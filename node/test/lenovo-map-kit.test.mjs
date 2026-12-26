@@ -13,7 +13,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, mount as mountIn, startAlpine, runLib, until, tick } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, mount as mountIn, startAlpine, runLib, until, tick } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow();
@@ -141,6 +141,27 @@ test('a diagram whose rows did not load is read again on the next visit', async 
   assert.ok(noted.includes('Session processing is left out'));
   Object.assign(gh.files, FILES);
   assert.equal(await visit(), '');
+});
+
+test('an address opens its card, full screen starts at it, and the scheduler says how many jobs are on', async () => {
+  const w = makeWindow({ url: 'https://localhost/app/?view=map&use=claude/x', html: '<!doctype html><html><body></body></html>' }).window;
+  fakeLayout(w, { width: 900 });
+  const A = await startAlpine(w, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/programs.js', 'lib/kits/figure-lanes.js', 'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js', 'lib/alpineComponents/diagram-map.js', 'lib/alpineComponents/lenovo-map.js']);
+  w.gh = { load: async () => {} };
+  w.__app = A.reactive({ hasToken: () => true, mapCtx: { job: 'step1' }, setMapCtx(s) { this.mapCtx = { ...this.mapCtx, ...s }; } });
+  w.GH = fakeGH({ files: { '.web-tools.json': { diagrams: DIAGRAMS }, ...FILES, 'jobs.csv': JOBS + 'schedule-runner,Scheduler,tick,2,script,each minute\n',
+    'data/design/scheduled-tasks.csv': 'id,runner,status\na,daemon,on\nb,daemon,off\nc,cloud,on\nd,daemon,on\n' } }).GH;
+  const m = await mountIn(w, TABS.Lenovo), text = (e) => e?.textContent.replace(/\s+/g, ' ').trim();
+  await until(() => /Step 1/.test(text(m.el.querySelector('[data-ls="head"]'))), 'the card the address names');
+  assert.ok([...m.el.querySelectorAll('[data-node="step1"]')].every((n) => n.getAttribute('aria-selected') === 'true'), 'marked in both drawings');
+  await until(() => /0 of 2 scheduled jobs/.test(text(m.el)), 'the jobs the daemon runs that are on');
+  m.el.querySelector('[data-swipe-cards]').click();
+  const head = await until(() => text([...w.document.querySelectorAll('.sd-header')].at(-1)), 'the cards full screen');
+  assert.match(head, /^Lenovo jobs ?2 ?\/ ?3/);
+  await until(() => /From ?Poller$/.test(text(w.document.querySelector('.sd-track').children[1])), 'the job the poller starts');
+  const kept = [...m.el.querySelectorAll('[data-lenovo-place]')].map((a) => a.getAttribute('href')).filter((h) => /view=/.test(h));
+  assert.ok(kept.length > 3 && kept.every((h) => new URL(h, w.location.href).searchParams.get('use') === 'claude/x'), 'its places open in the build that is open: ' + kept.join(' '));
+  m.done();
 });
 
 // ── A diagram with a series: the overview, its decks and the lanes ─────────

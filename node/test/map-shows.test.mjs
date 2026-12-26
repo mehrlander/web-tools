@@ -454,12 +454,39 @@ test('Growth ranks the documents by sessions, words or edits, and a file\'s pane
   await table('CLAUDE.md Instructions 44 9 1 docs/ a.md Doc 1.5k 5 3');
   await m.button('docs2');
   await table('docs/ a.md Doc 1.5k 5 3 docs/ README.md README 5 1 0');
-  await m.reads('2 of 4 documents');
+  await m.reads('2 of 4 documents ... Kind All 2 Instructions 0 Skill 0 README 1 Doc 1 ... Folder All 4 docs 2');
   const name = await m.tap('[data-growth-tip-trigger][data-part="title"]', 'docs/a.md');
   const panel = () => words(document.querySelector('[data-growth-tip-panel]'));
   await until(() => panel().endsWith('a.md Doc · 1 of 2 in this order · last edited 2026-01-14 1,500 words · 5 edits in 2 weeks · opened in 3 sessions'), 'the panel', 15000).catch(() => assert.fail(panel()));
   name.click();
   await until(() => !panel(), 'the panel to close');
+  await m.tap('[data-growth-tip-trigger][data-part="title"]', 'docs/README.md');
+  await until(() => panel().includes('2 of 2 in this order'), 'the other panel', 15000);
+  document.querySelector('[data-growth-file-panel] [aria-label="Read it in the file deck"]').click();
+  await deckReads('2 / 2');
+  assert.match(deck(), /^\[Close\] \[Contents\] docs\/README\.md/, 'the document asked for');
+  await deckShut();
+  await m.done();
+});
+
+test('Growth at an earlier week tips the counts of that week, and another repository is read with no folder picked', async () => {
+  const HOME = 'mehrlander/home', AT = 'data/growth.json';
+  const m = await see('growth', { ...GROWTH, [REGISTRY + ':state/configs.json']: { repos: { [HUB]: { config: { estate: true, growth: 'data/doc-growth/web-tools.json' } }, [HOME]: { config: { estate: true, growth: AT } } } },
+    [HOME + ':' + AT]: { repo: HOME, branch: 'main', ext: '.md', days: 7, generated: '2026-01-15', frames: weeks, groups: ['(root)', 'chron'],
+      files: [{ p: 'chron/day.md', g: 1, w: [30, 30, 30], e: [1, 0, 0], born: 0, edits: 1, le: '2026-01-02' }, { p: 'top.md', g: 0, w: [8, 8, 9], e: [1, 1, 0], born: 0, edits: 2, le: '2026-01-08' }] } }, { host: 'docs', token: true });
+  await m.reads('4 documents');
+  await m.reads('2026-01-15 opened to 01-20');
+  const slider = m.el.querySelector('[aria-label="sample"]');
+  slider.value = '1'; slider.dispatchEvent(new window.Event('input', { bubbles: true }));
+  await m.reads('2026-01-08');
+  const over = new window.MouseEvent('pointerenter'); Object.defineProperty(over, 'pointerType', { value: 'mouse' });
+  m.el.querySelector('[data-growth-row="docs/a.md"]').dispatchEvent(over);
+  await m.reads('docs/a.md 20 words · 1 edit · opened in 2 sessions · docs');
+
+  await m.button('docs2');
+  await m.reads('2 of 4 documents');
+  await m.button('home');
+  await m.reads('2 documents ... Folder All 2 (root) 1 chron 1 ... Document ... top.md Doc 9 2 chron/ day.md Log entry 30 1');
   await m.done();
 });
 

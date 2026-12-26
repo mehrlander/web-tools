@@ -366,6 +366,30 @@ test('a mark tapped on Records\' coverage strip brings its row into view', async
   m.done();
 });
 
+test('each Records filter leaves its rows, and the others count what they would leave', async () => {
+  // Loaded again, since the component keeps its rows for the life of the page.
+  runLib(window, 'lib/kits/crosswalk.js', 'lib/alpineComponents/records-map.js');
+  document.dispatchEvent(new window.CustomEvent('alpine:init'));
+  window.TOKEN = 'gh_test';
+  window.__app = Alpine.reactive({ hasToken: () => true, mapCtx: {}, setMapCtx(s) { this.mapCtx = { ...this.mapCtx, ...s }; } });
+  gh.files[REGISTRY + ':sessions/unified/crosswalk.csv'] = ['unified,concept,relation,notes,claude_code,codex,antigravity',
+    'title,,same,,title,title,title', 'cost,,same,,cost,,', 'place,,native,,place,,', 'model,,same,,engine,model,', 'branch,,same,,branch,branch,', 'turns,,analog,,turns,turns,'].join('\n') + '\n';
+  const m = await mount(window, 'recordsMap()');
+  const rows = () => [...m.el.querySelectorAll('[data-rec-field]')].map((r) => r.dataset.recField).join();
+  const pills = (name) => [...m.el.querySelectorAll(`[aria-label="${name}"] button`)].map((b) => readerSees(b).replace(/\n/g, ' '));
+  await until(() => rows() === 'title,cost,place,model,branch,turns', 'every field');
+  assert.deepEqual(pills('Kept by'), ['Claude + Codex 3', 'Claude only 2', 'All three 1'], 'the most fields first');
+  const same = m.el.querySelector('[data-rec-rel="same"]');
+  assert.equal(pills('Relation')[0], 'same 3', 'a field one program keeps has nothing to be the same as');
+  same.click();
+  await until(() => rows() === 'title,model,branch', 'the fields that compare as the same');
+  assert.deepEqual(pills('Relation'), ['same 3', 'analog 1', 'native 1'], 'what each of the others would leave');
+  assert.deepEqual(pills('Kept by'), ['Claude + Codex 2', 'Claude only 0', 'All three 1']);
+  m.el.querySelector('input[type="checkbox"]').click();
+  await until(() => rows() === 'model', 'the one renamed');
+  m.done();
+});
+
 test('leaving the Code tab leaves no listener or observer behind', async () => {
   runLib(window, 'lib/alpineComponents/code-map.js');
   document.dispatchEvent(new window.CustomEvent('alpine:init'));

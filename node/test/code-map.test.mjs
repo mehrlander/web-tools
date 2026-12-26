@@ -96,6 +96,36 @@ test('Backspace and a crumb go up a level, and Back returns to the one before', 
   await until(() => crumbs().join() === 'App build,Kits', 'the level before');
 });
 
+test('the pointer gets a card for the tile under it, and the arrow keys one for the next tile', async () => {
+  v.data.drill('app/kit');
+  await until(() => canvas().__treemap.root.title === 'Kits', 'the folder drawn');
+  const leaves = () => canvas().__treemap.scene.leaves, card = () => text(one('[data-at="code-hover"]'));
+  const point = (t) => canvas().dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: t.x + t.w / 2, clientY: t.y + t.h / 2 }));
+  const [more, save] = ['draw-more', 'save'].map((n) => leaves().find((t) => t.node.title === n));
+  point(more);
+  assert.match(card(), /^draw-more ?lib\/kits\/draw-more\.js ?9\.8 KB · 26\.3% of view · Kits ?tap for its files and links$/);
+  point(save);
+  assert.match(card(), /^save ?lib\/kits\/save\.js ?7\.8 KB · 21\.1% of view/, 'the card follows the pointer');
+  const area = (t) => t.w * t.h, draw = leaves().find((t) => t.node.title === 'draw');
+  assert.ok(Math.abs(area(draw) / area(more) - 2) < 0.1, 'twice the bytes is twice the area');
+
+  // The name read out for the tile the keys are on.
+  const said = () => text(canvas().nextElementSibling).split('.')[0];
+  const key = (k) => { canvas().dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true })); return said(); };
+  const { matches } = window.Element.prototype;   // jsdom knows no keyboard focus
+  canvas().matches = function (s) { return s === ':focus-visible' || matches.call(this, s); };
+  canvas().focus();
+  assert.ok(said(), 'the first tile, on focus');
+  const all = [...canvas().__treemap.scene.groups, ...leaves()].map((t) => t.node.title);
+  assert.deepEqual([key('Home'), key('End')], [all[0], all.at(-1)]);
+  for (let i = 0; i < 3; i++) key('ArrowLeft');
+  assert.match(said(), /^draw/, 'away from save, which stands at the right');
+  for (let i = 0; i < 3; i++) key('ArrowRight');
+  assert.equal(said(), 'save');
+  canvas().blur();
+  v.data.drill('app');
+});
+
 test('each measure draws its own parts: views by what they reach, pages, and the source', async () => {
   button('Views').click();
   await until(() => crumbs().join() === 'Views', 'the views');
@@ -121,6 +151,9 @@ test('a family says what it uses, who uses it and what data it shares, and a lin
   v.data.choose('route:lists', true); await opened('View: lists');
   assert.match(text(panel()), /3 files reached · 68 KB in dist\/app\.js/);
   assert.deepEqual(links('Frames').map((t) => t.slice(0, 4)), ['look']);
+  v.data.choose('file:lib/kits/draw.js', true); await opened('draw');
+  await until(() => /4\.9 KB source/.test(text(panel())), 'the file, after the family of its name');
+  assert.deepEqual([links('Uses'), links('Used by')], [['draw-more'], ['list', 'look']]);
 });
 
 test('Bands, Radial and Force draw every family, one tapped opens, and a layer narrows them', async () => {
@@ -136,6 +169,7 @@ test('Bands, Radial and Force draw every family, one tapped opens, and a layer n
   button('Bands').click();
   (await until(() => [...v.el.querySelectorAll('button')].find((b) => /^Kits ?2$/.test(text(b))), 'the families counted')).click();
   await until(() => nodes() === 'draw,save', 'the kits alone');
+  assert.match(text(one('[data-group="kit"]')), /2 files · 200 ln · 29 ?KB · used by 2/, 'a tile says how many families use it');
   button('Pages').click();
   await until(() => canvas() && crumbs().join() === 'Pages', 'a measure is drawn in the Overview');
   assert.equal(address().get('form'), null);
@@ -153,6 +187,9 @@ test('Force sizes by what this page read, joins families, and leaves out a kind 
   v.data.data = { ...v.data.data };   // the traffic is read as the map is
   await until(() => button('Reads'), 'a measure of this page\'s reads');
   const r = (key) => Number(one(`circle[data-node="${key}"]`).getAttribute('r'));
+  assert.ok(r('draw') > r('save') && r('list') > r('draw'), 'by the bytes each adds');
+  button('Fan-in').click();
+  await until(() => r('draw') > r('list') && r('list') > r('save'), 'by how many use it');
   button('Reads').click();
   await until(() => r('draw') > 2 * r('list'), 'the file that was read is the large one');
   delete window.__traffic;

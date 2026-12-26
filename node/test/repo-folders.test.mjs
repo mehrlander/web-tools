@@ -33,6 +33,15 @@ test('the figure gives each folder its files, and the list the picked folder, on
   assert.deepEqual([data.contents.dirs.map((d) => d.path + ' ' + d.files).join(), data.contents.files.map((f) => f.name).join()], ['lib/kits 2', 'a.js']);
 });
 
+test('a step of the breadcrumb goes back to that folder', async () => {
+  const button = (name) => [...el.querySelectorAll('[data-part="list"] button')].find((b) => b.textContent.trim().split(/\s+/)[0] === name);
+  const listed = () => [...el.querySelectorAll('[data-part="list"] li')].map((li) => li.textContent.trim().split(/\s+/)[0]).join();
+  button('kits').click();
+  await until(() => listed() === 'b.js,c.js', 'the folder in it');
+  button('lib').click();
+  await until(() => listed() === 'kits,a.js', 'the folder above');
+});
+
 test('Files opens the picked folder in the app that is open, in the build it runs', () => {
   el.querySelector('a[href*="view=files"]').click();
   assert.deepEqual(followed, ['?repo=' + HUB + '&view=files&path=lib&use=claude/x']);
@@ -56,5 +65,9 @@ test('a tree that could not be read says so, and is read again on asking', async
   down = false; gh.files['me/b:x/y.md'] = 'x';
   el.querySelector('[data-tree-err] button').click();
   await until(() => node('x'), 'the tree');
-  assert.doesNotMatch(await readerSettles(el), /Could not read/);
+  assert.doesNotMatch(await readerSettles(el), /Could not read|truncated/);
+  gh.answers['git/trees/**'] = { tree: [{ path: 'z/y.md', type: 'blob', size: 1 }], truncated: true };
+  await data.pick('me/large');
+  await until(() => node('z'), 'the part of the tree there is');
+  assert.match(await readerSettles(el), /GitHub truncated this tree, so the map is partial/);
 });

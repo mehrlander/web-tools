@@ -39,3 +39,16 @@ test('the anatomy draws every tab, says why it could not, and reads again', asyn
   const parts = new Set([...d.curRows].map((r) => r.part));
   for (const p of parts) assert.ok(d.anatomyFig.includes('>' + p + '<'), p + ' is in the flow');
 });
+
+test('a tab counts each source once, and the source most tabs read stands first', async () => {
+  const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+  window.GH = fakeGH({ files: { [PATH]: ['tab,label,template,pattern,departs,part,field,kind,from,key',
+    'one,First,Card,List,,Head,name,file,mehrlander/web-tools:a/alone.json,', 'one,First,Card,List,,Head,date,file,mehrlander/web-tools:a/alone.json,', 'one,First,Card,List,,Head,count,file,mehrlander/web-tools:a/shared.json,', 'one,First,Card,List,,Head,total,derived,count,',
+    'two,Second,Card,List,,Head,name,file,mehrlander/web-tools:a/shared.json,'].join('\n') } }).GH;
+  await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/repo-address.js', 'lib/kits/diagram.js', 'lib/alpineComponents/floor-anatomy.js']);
+  const { el } = await mount(window, 'floorAnatomy()');
+  const text = (e) => e.textContent.replace(/\s+/g, ' ').trim();
+  await until(() => el.querySelectorAll('[role="radio"]').length === 3, 'the tabs');
+  assert.deepEqual([...el.querySelectorAll('[role="radio"]')].map(text), ['All floor tabs', 'First2', 'Second1']);
+  assert.deepEqual([...el.querySelectorAll('[data-part="item"] th')].map(text), ['a/shared.json', 'a/alone.json']);
+});
