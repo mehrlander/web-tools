@@ -145,7 +145,7 @@ node/render/scenarios/annotate-triple-tap.mjs,"the buffer scrolled to its newest
 node/render/scenarios/annotate-units-demo.mjs,"the two unit modes, element pick and region drag, driven through real pointer events",node/render/scenarios,54,driver,,no,no,no
 node/render/scenarios/app-deck-subject.mjs,"the app's branch deck naming the document a slide is showing, two levels down: a real fab adopting it, and the drilled file deck taking the subject and handing it back",node/render/scenarios,120,driver,,no,no,no
 node/render/scenarios/app-dock-drag.mjs,,node/render/scenarios,56,driver,,no,no,no
-node/render/scenarios/app-dock-head.mjs,,node/render/scenarios,87,driver,,no,no,no
+node/render/scenarios/app-dock-head.mjs,,node/render/scenarios,98,driver,,no,no,no
 node/render/scenarios/app-dock-tab-drag.mjs,,node/render/scenarios,51,driver,,no,no,no
 node/render/scenarios/app-map-lenovo.mjs,,node/render/scenarios,66,driver,,no,no,no
 node/render/scenarios/app-program-search.mjs,,node/render/scenarios,27,driver,,no,no,no
@@ -526,7 +526,7 @@ skills/hooks/send-later-guard.sh,refuses a scheduled check-in other than the idl
 skills/hooks/session-activity.py,,skills/hooks,280,hook:SessionEnd,,no,yes,yes
 skills/hooks/session-detail-caption.py,"prints the session detail caption a reply closes with at each prompt, and again after a Bash call that changes its count of documentation edits awaiting sign-off",skills/hooks,1100,hook:UserPromptSubmit,skills/hooks/idle-prod.py;skills/hooks/standing-sessions.py;skills/hooks/topic-context.py,yes,yes,yes
 skills/hooks/session-dispatch.sh,the plugin's dispatcher: runs every checkout's own session-*.sh whatever the project root is,skills/hooks,250,hook:SessionStart,,no,yes,yes
-skills/hooks/session-record.sh,writes a session receipt at Stop where a checkout declares a sessions store; inert elsewhere,skills/hooks,100,hook:Stop,,no,no,yes
+skills/hooks/session-record.sh,writes a session receipt at Stop where a checkout declares a sessions store; inert elsewhere,skills/hooks,180,hook:Stop,,no,no,yes
 skills/hooks/standing-compact-window.py,raises autoCompactWindow in ~/.claude/settings.json to 400000 at session start when the session is a program's standing session,skills/hooks,160,hook:SessionStart,,yes,no,yes
 skills/hooks/standing-context.py,,skills/hooks,180,hook:SessionStart,,no,no,yes
 skills/hooks/standing-core.py,,skills/hooks,10,argv,,no,no,yes

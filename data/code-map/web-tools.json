@@ -10084,8 +10084,8 @@
    "path": "skills/hooks/session-record.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 103,
-   "bytes": 4066,
+   "lines": 176,
+   "bytes": 7727,
    "tests": 3,
    "invocation": "hook:Stop"
   },

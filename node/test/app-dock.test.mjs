@@ -196,11 +196,13 @@ test('?dock.<key>= carries the docked view\'s keys into the frame and back out o
 });
 
 test('the frame\'s own moves re-address the dock without reloading it, and the header names the tab', async () => {
-  const { shell } = makeShell();
+  const { shell, history } = makeShell(), stamped = [];
   shell.setDock('map', 'side', 'tab=overview');
   const src = shell._dockSrc;
+  history.replaceState = (...a) => stamped.push(a[2]);
   shell.dockFrameMoved({ location: { search: '?view=map&tab=reach&header=0&sidebar=0' }, document: frameOf(strip('tabs', 'Reach') + strip('subtabs')).document });
   assert.equal(shell.dockQuery, 'tab=reach');
+  assert.match(stamped.at(-1) || '', /dock\.tab=reach/, 'the page\'s address says the tab the frame moved to');
   assert.equal(shell._dockSrc, src, 'the iframe\'s src is untouched');
   assert.equal(shell.deepLinkParams(new URLSearchParams()).get('dock.tab'), 'reach');
   shell.dockFrameMoved({ location: { search: '?view=app&app=x' } });

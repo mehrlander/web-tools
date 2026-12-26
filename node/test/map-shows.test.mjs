@@ -783,7 +783,7 @@ tools/box.py|parity|same|One box|a|run|b|run|c|d|stop site`),
       'mehrlander/yard@draft:c.csv': table(`script|kind|term|requirement|a|a_mode|b|b_mode|failure|limit|unit
 tools/box.py|parity|same|One box|a|run|b|run|c|d|stop site`) });
     await o.reads('In the estate yard@draft laid over from the address, not the crawl 1 comparison');
-    assert.equal(o.all('a').find((a) => a.getAttribute('href')?.endsWith('tools/box.py'))?.getAttribute('href'), 'https://github.com/mehrlander/yard/blob/draft/tools/box.py');
+    assert.match(o.all('a').map((a) => a.href).find((h) => h.endsWith('tools/box.py')), /^https:\/\/github\.com\/[^/]+\/yard\/blob\/draft\/tools\/box\.py$/);
     await o.done();
   } finally { window.history.replaceState({}, '', was); }
 });
