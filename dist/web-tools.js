@@ -97249,7 +97249,7 @@ return (async () => {\n\
     const words = deck.cards.find(c => c.told);\n\
     root.innerHTML = `<div class=\"flex items-start gap-9 h-full\"><div data-series-drawn class=\"grow min-w-0 h-full\"></div>${words ? `<section data-series-card=\"${esc(words.id)}\" data-diagram=\"session-series-part\" aria-label=\"${esc(words.title)}\" class=\"shrink-0 w-[clamp(20rem,24%,38rem)] h-full flex flex-col outline-[var(--color-primary)] outline-offset-4 rounded-md\">\n\
       <h3 class=\"shrink-0 h-9 mb-3 border-b-2 border-slate-800 flex items-center gap-2 whitespace-nowrap text-lg @[100rem]:text-xl @[120rem]:text-2xl font-semibold text-slate-900\"><i class=\"ph ${esc(words.icon)} text-xl\" aria-hidden=\"true\"></i>${esc(words.title)}</h3>\n\
-      <div data-series-words class=\"grow min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] pr-2 pb-14\">${window.Told.html(words.told, { data })}</div></section>` : ''}</div>`;\n\
+      <div data-series-words class=\"grow min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] pr-2\">${window.Told.html(words.told, { data })}</div></section>` : ''}</div>`;\n\
     const el = root.querySelector('[data-series-drawn]');\n\
     const zones = s.zones?.length ? s.zones : [{ key: '', icon: 'ph-list-numbers', title: deck.title }];\n\
     const rank = c => Math.max(0, zones.findIndex(z => z.key === c.zone));\n\
@@ -97267,8 +97267,7 @@ return (async () => {\n\
       const part = (c, w) => `<section data-series-card=\"${esc(c.id)}\" data-diagram=\"session-series-part\" tabindex=\"0\" aria-label=\"${esc(c.title)}: open full screen\" class=\"group relative flex flex-col rounded-md cursor-zoom-in hover:bg-base-200 focus-visible:bg-base-200 outline-[var(--color-primary)] outline-offset-4 text-slate-700\">\n\
         ${named(c) ? `<div class=\"flex items-start gap-2 mb-2.5 ${big(w) ? 'text-xl leading-7' : 'text-base leading-6'}\"><i class=\"ph ${/^ph-[a-z0-9-]+$/.test(c.icon || '') ? c.icon : 'ph-dot'} text-xl leading-[inherit] text-slate-500\" aria-hidden=\"true\"></i><h4 class=\"min-w-0 grow font-semibold\">${esc(c.title)}</h4>${c.when ? `<span class=\"shrink-0 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 text-sm leading-6\"><i class=\"ph ph-clock\" aria-hidden=\"true\"></i>${esc(c.when)}</span>` : ''}</div>` : ''}\n\
         ${c.fault && !c.fault.below ? `<div class=\"flex mb-2\">${faultHtml(c)}</div>` : ''}${draw(c, c.title)}${c.fault?.below ? `<div class=\"flex mt-2\">${faultHtml(c)}</div>` : ''}<i class=\"ph ph-arrows-out absolute right-1 bottom-1 rounded-md bg-white p-1 text-lg text-primary shadow opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100\" aria-hidden=\"true\"></i></section>`;\n\
- \n\
-      el.innerHTML = `<div class=\"flex ${a.high > H + 1 ? 'pb-14 ' : ''}${a.cols.length > 1 ? 'justify-between' : 'justify-center'}\">${a.cols.map((col, k) => {\n\
+      el.innerHTML = `<div class=\"flex ${a.cols.length > 1 ? 'justify-between' : 'justify-center'}\">${a.cols.map((col, k) => {\n\
  \n\
         const extra = Math.min(48, Math.max(0, Math.max(a.high, H) - a.hs[k]) / Math.max(1, col.length - 1));\n\
         return `<div style=\"width:${a.ws[k]}px\" class=\"shrink-0\">${col.map((i, j) => {\n\
@@ -97315,7 +97314,6 @@ return (async () => {\n\
       ids: () => s.decks.flatMap(d => d.cards.map(c => c.id)), sel: id,\n\
       head: () => headHtml(s, cur.deck, cur.i),\n\
       body: x => { const at = find(s, x); return cardHtml(s, at.deck, at.i, { bare: true, data: o.data }); },\n\
-      slidePad: 'px-3.5 pt-3 pb-24',\n\
       onPick: (x, via) => { cur = find(s, x); mark(); setTimeout(cue, 120); if (via !== 'show') o.onPick?.(id()); },\n\
       deck: () => full(),\n\
     });\n\
