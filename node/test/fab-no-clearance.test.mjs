@@ -82,7 +82,7 @@ test('room under a comment that names the launcher is seen, and other spacing is
   assert.equal(seen("// Parts can be scrolled clear of the app's launcher.\nel.innerHTML = `<div class=\"flex ${high ? 'pb-14 ' : ''}\">`;"), 1, 'a class');
   assert.equal(seen('<!-- On a phone, clear of the FAB,\n     where the owner answers. -->\n<div class="py-2 pr-20 pl-4">'), 1, 'a comment of two lines');
   assert.equal(seen('<!-- Over the FAB, under the peek. -->\n<div class="fixed z-[82] p-4 py-10 pl-14 pr-2">'), 0, 'small, or on another side');
-  assert.equal(seen('// The launcher mounts here.\na();\nb();\nel.className = "pb-14";'), 0, 'past the reach');
+  assert.equal(seen('// The launcher mounts here.\na();\nb();\nel.innerHTML = `<p class="pb-14">`;'), 0, 'past the reach');
 });
 
 test('no page names or computes padding, margin or a gutter it keeps for the launcher (owner, 2026-12-07)', () => {
