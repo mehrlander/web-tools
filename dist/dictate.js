@@ -24575,10 +24575,9 @@ if (boot) {\n\
     const outputs = outputsOf(touched).filter(p => p !== addr.path);\n\
     const repairs = isDefault && touched.some(r => r.repair === 'yes');\n\
 \n\
-    // Bottom LEFT on a wide screen and lifted on a phone, because the corner the\n\
-    // card would otherwise take is the FAB's.\n\
+    // Bottom left on a wide screen, the full width on a phone, above the status bar.\n\
     const card = el('div', {\n\
-      class: 'not-prose fixed z-[85] bottom-24 left-3 right-3 sm:bottom-3 sm:right-auto sm:w-96 rounded-box border border-base-300 '\n\
+      class: 'not-prose fixed z-[85] bottom-[calc(.75rem+var(--deck-bottom,0px))] left-3 right-3 sm:right-auto sm:w-96 rounded-box border border-base-300 '\n\
            + 'bg-base-100 p-3 text-sm shadow-xl text-base-content',\n\
       'data-annotate-ui': '', 'data-md-edit-receipt': '', role: 'status',\n\
     });\n\
@@ -27440,7 +27439,7 @@ if (boot) {\n\
       bar.className = 'relative flex shrink-0 items-center gap-2 px-2 '\n\
         + (w ? 'h-10 border-b border-base-300' : 'h-12 pt-1.5 cursor-row-resize touch-none select-none');\n\
       grip.hidden = fold.hidden = w;\n\
-      host.className = 'min-w-0 pb-24 ' + (w ? 'px-6 pt-5' : 'px-4 pt-1');\n\
+      host.className = 'min-w-0 ' + (w ? 'px-6 py-5' : 'px-4 pt-1 pb-3');\n\
       if (w) right.replaceChildren(...[delta, chip, sw && el('span', { class: 'mx-1 h-5 w-px bg-base-300', 'aria-hidden': 'true' }), sw, publish].filter(Boolean));\n\
       else { right.replaceChildren(chip, publish); if (sw) swRow.append(sw); }\n\
       swRow.hidden = w || !sw || kb;\n\

@@ -487,8 +487,7 @@
   const blocksHTML = bs => bs.map(b => `<section class="rounded-lg bg-base-300/40 px-3.5 py-2.5">
         <p class="text-xs font-medium text-base-content/60">${esc(b.label || b.id)}</p>
         <p class="whitespace-pre-wrap [overflow-wrap:anywhere]">${esc(b.text)}</p></section>`).join('');
-  // The foot clears the corner button, so the last card's note is reachable.
-  const scrollHTML = (scope, big, inner) => `<div data-scope="${esc(scope)}" class="@container h-full min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-2.5 pb-20 [scrollbar-gutter:stable] ${big ? 'text-xl leading-8' : 'text-base leading-7 lg:text-lg lg:leading-8'}">
+  const scrollHTML = (scope, big, inner) => `<div data-scope="${esc(scope)}" class="@container h-full min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2.5 [scrollbar-gutter:stable] ${big ? 'text-xl leading-8' : 'text-base leading-7 lg:text-lg lg:leading-8'}">
       <div class="flex flex-col gap-3">${inner}</div></div>`;
   // An output's picture at the card's width, on white as an image draws, a
   // tall one capped so its words stay near; in the deck (full) at the

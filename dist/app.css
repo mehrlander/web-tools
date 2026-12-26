@@ -4056,9 +4056,6 @@
   .right-9 {
     right: calc(var(--spacing) * 9);
   }
-  .right-20 {
-    right: calc(var(--spacing) * 20);
-  }
   .right-\[24px\] {
     right: 24px;
   }
@@ -4104,11 +4101,11 @@
   .bottom-9 {
     bottom: calc(var(--spacing) * 9);
   }
-  .bottom-24 {
-    bottom: calc(var(--spacing) * 24);
-  }
   .bottom-\[0\.2em\] {
     bottom: 0.2em;
+  }
+  .bottom-\[calc\(\.75rem\+var\(--deck-bottom\,0px\)\)\] {
+    bottom: calc(.75rem + var(--deck-bottom,0px));
   }
   .bottom-\[calc\(1\.25rem\+1px\+env\(safe-area-inset-bottom\)\)\] {
     bottom: calc(1.25rem + 1px + env(safe-area-inset-bottom));
@@ -10335,9 +10332,6 @@
   .pb-20 {
     padding-bottom: calc(var(--spacing) * 20);
   }
-  .pb-24 {
-    padding-bottom: calc(var(--spacing) * 24);
-  }
   .pb-\[env\(safe-area-inset-bottom\)\] {
     padding-bottom: env(safe-area-inset-bottom);
   }
@@ -13861,9 +13855,6 @@
     .max-sm\:pr-6 {
       padding-right: calc(var(--spacing) * 6);
     }
-    .max-sm\:pr-20 {
-      padding-right: calc(var(--spacing) * 20);
-    }
     .max-sm\:pb-1 {
       padding-bottom: var(--spacing);
     }
@@ -13907,9 +13898,6 @@
     }
     .sm\:right-auto {
       right: auto;
-    }
-    .sm\:bottom-3 {
-      bottom: calc(var(--spacing) * 3);
     }
     .sm\:bottom-\[var\(--fab-floor\)\] {
       bottom: var(--fab-floor);
@@ -15058,9 +15046,6 @@
     .\@3xl\:col-start-5 {
       grid-column-start: 5;
     }
-    .\@3xl\:mr-16 {
-      margin-right: calc(var(--spacing) * 16);
-    }
     .\@3xl\:block {
       display: block;
     }
@@ -15336,9 +15321,6 @@
     }
     .\@3xl\:py-4 {
       padding-block: calc(var(--spacing) * 4);
-    }
-    .\@3xl\:pr-3 {
-      padding-right: calc(var(--spacing) * 3);
     }
     .\@3xl\:pl-6 {
       padding-left: calc(var(--spacing) * 6);
@@ -16148,9 +16130,6 @@
     .max-sm\:\[\&_\[data-doc-list\]\]\:hidden [data-doc-list] {
       display: none;
     }
-  }
-  .\[\&_\[data-doc-send\]\]\:mr-14 [data-doc-send] {
-    margin-right: calc(var(--spacing) * 14);
   }
   .\[\&_\[data-doc-words-total\]\>span\:first-child\]\:hidden [data-doc-words-total] > span:first-child {
     display: none;

@@ -4206,9 +4206,6 @@
   .right-9 {
     right: calc(var(--spacing) * 9);
   }
-  .right-20 {
-    right: calc(var(--spacing) * 20);
-  }
   .right-\[24px\] {
     right: 24px;
   }
@@ -4254,11 +4251,11 @@
   .bottom-9 {
     bottom: calc(var(--spacing) * 9);
   }
-  .bottom-24 {
-    bottom: calc(var(--spacing) * 24);
-  }
   .bottom-\[0\.2em\] {
     bottom: 0.2em;
+  }
+  .bottom-\[calc\(\.75rem\+var\(--deck-bottom\,0px\)\)\] {
+    bottom: calc(.75rem + var(--deck-bottom,0px));
   }
   .bottom-\[calc\(1\.25rem\+1px\+env\(safe-area-inset-bottom\)\)\] {
     bottom: calc(1.25rem + 1px + env(safe-area-inset-bottom));
@@ -11338,9 +11335,6 @@
   .pr-16 {
     padding-right: calc(var(--spacing) * 16);
   }
-  .pr-20 {
-    padding-right: calc(var(--spacing) * 20);
-  }
   .pr-px {
     padding-right: 1px;
   }
@@ -11382,12 +11376,6 @@
   }
   .pb-20 {
     padding-bottom: calc(var(--spacing) * 20);
-  }
-  .pb-24 {
-    padding-bottom: calc(var(--spacing) * 24);
-  }
-  .pb-28 {
-    padding-bottom: calc(var(--spacing) * 28);
   }
   .pb-\[env\(safe-area-inset-bottom\)\] {
     padding-bottom: env(safe-area-inset-bottom);
@@ -15990,9 +15978,6 @@
     .max-sm\:pr-6 {
       padding-right: calc(var(--spacing) * 6);
     }
-    .max-sm\:pr-20 {
-      padding-right: calc(var(--spacing) * 20);
-    }
     .max-sm\:pb-1 {
       padding-bottom: var(--spacing);
     }
@@ -16049,9 +16034,6 @@
     }
     .sm\:right-auto {
       right: auto;
-    }
-    .sm\:bottom-3 {
-      bottom: calc(var(--spacing) * 3);
     }
     .sm\:bottom-\[var\(--fab-floor\)\] {
       bottom: var(--fab-floor);
@@ -16836,9 +16818,6 @@
     .lg\:pr-3 {
       padding-right: calc(var(--spacing) * 3);
     }
-    .lg\:pb-24 {
-      padding-bottom: calc(var(--spacing) * 24);
-    }
     .lg\:text-2xl {
       font-size: var(--text-2xl);
       line-height: var(--tw-leading, var(--text-2xl--line-height));
@@ -17567,9 +17546,6 @@
     .\@3xl\:col-start-5 {
       grid-column-start: 5;
     }
-    .\@3xl\:mr-16 {
-      margin-right: calc(var(--spacing) * 16);
-    }
     .\@3xl\:block {
       display: block;
     }
@@ -17857,9 +17833,6 @@
     }
     .\@3xl\:py-4 {
       padding-block: calc(var(--spacing) * 4);
-    }
-    .\@3xl\:pr-3 {
-      padding-right: calc(var(--spacing) * 3);
     }
     .\@3xl\:pl-6 {
       padding-left: calc(var(--spacing) * 6);
@@ -18690,16 +18663,11 @@
   .\[\&_\.md-diff-doc\]\:pb-20 .md-diff-doc {
     padding-bottom: calc(var(--spacing) * 20);
   }
-  @media (width < 481px) {
-    .max-\[481px\]\:\[\&_\.md-diff-doc\]\:pb-36 .md-diff-doc {
-      padding-bottom: calc(var(--spacing) * 36);
-    }
-  }
   .\[\&_\.md-diff-nav\]\:fixed .md-diff-nav {
     position: fixed;
   }
-  .\[\&_\.md-diff-nav\]\:bottom-\[calc\(\.75rem\+env\(safe-area-inset-bottom\,0px\)\)\] .md-diff-nav {
-    bottom: calc(.75rem + env(safe-area-inset-bottom,0px));
+  .\[\&_\.md-diff-nav\]\:bottom-\[calc\(\.5rem\+var\(--deck-bottom\,env\(safe-area-inset-bottom\,0px\)\)\)\] .md-diff-nav {
+    bottom: calc(.5rem + var(--deck-bottom,env(safe-area-inset-bottom,0px)));
   }
   .\[\&_\.md-diff-nav\]\:left-1\/2 .md-diff-nav {
     left: calc(1 / 2 * 100%);
@@ -18716,11 +18684,6 @@
   }
   .\[\&_\.md-diff-nav\]\:bg-base-100 .md-diff-nav {
     background-color: var(--color-base-100);
-  }
-  @media (width < 384px) {
-    .max-\[384px\]\:\[\&_\.md-diff-nav\]\:bottom-\[calc\(5\.5rem\+env\(safe-area-inset-bottom\,0px\)\)\] .md-diff-nav {
-      bottom: calc(5.5rem + env(safe-area-inset-bottom,0px));
-    }
   }
   .\[\&_\.md-diff-nav_\.tabular-nums\]\:opacity-80 .md-diff-nav .tabular-nums {
     opacity: 80%;
@@ -18754,9 +18717,6 @@
     .max-sm\:\[\&_\[data-doc-list\]\]\:hidden [data-doc-list] {
       display: none;
     }
-  }
-  .\[\&_\[data-doc-send\]\]\:mr-14 [data-doc-send] {
-    margin-right: calc(var(--spacing) * 14);
   }
   .\[\&_\[data-doc-words-total\]\>span\:first-child\]\:hidden [data-doc-words-total] > span:first-child {
     display: none;

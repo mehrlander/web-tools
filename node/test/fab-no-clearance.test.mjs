@@ -9,9 +9,9 @@
 // fails on four signs of such room:
 //   1. a padding, margin or scroll-margin class or style computed from --fab-bottom;
 //   2. a constant or function named for the launcher's room (FAB_ROOM, fabRoom);
-//   3. a comment line that names the launcher (FAB, launcher, floater,
-//      floating panel button) and, on the same line, padding, margin or a
-//      gutter, or a spacing class (pb-20, pr-16, mr-16 and the like);
+//   3. a comment line that names the launcher (FAB, launcher, floater, floating
+//      button, panel button, corner button) and, on the same line, padding,
+//      margin or a gutter, or a spacing class (pb-20, pr-16, mr-16 and the like);
 //   4. a comment that names the launcher, with 40px or more of padding or margin
 //      on the right or bottom, as a class or a style, in one of the two lines
 //      of code after it. The launcher is 56px wide and stands at the lower
@@ -40,7 +40,7 @@ function* files(dir) {
 const SPACING_FROM_FAB = /\b(?:[\w-]+:)*-?(?:scroll-)?[pm][trblxyse]?-\[[^\]\s]*--fab-bottom/;
 const RULE_FROM_FAB = /\b(?:scroll-?)?(?:padding|margin)[\w-]*['"]?\s*[:=][^;}]*--fab-bottom/i;
 const ROOM_NAME = /\b(?:FAB_ROOM|fabRoom|LAUNCHER_ROOM|launcherRoom)\b/;
-const NAMES_LAUNCHER = /\b(?:FAB|fab|launcher|floater|floating (?:panel )?button)\b/i;
+const NAMES_LAUNCHER = /\b(?:FAB|fab|launcher|floater|(?:floating|panel|corner) button)\b/i;
 const NAMES_ROOM = /\b(?:padding|margin|gutter)\b|\b(?:p|m)[trblxyse]-(?:\d+|\[[^\]]+\])/;
 const REACH = 2, ROOM = 40;
 const px = (n, unit) => Math.abs(n) * (unit === 'px' ? 1 : unit ? 16 : 4);
@@ -81,6 +81,8 @@ test('room under a comment that names the launcher is seen, and other spacing is
   assert.equal(seen("// On a phone the panel ends above the launcher.\nconst size = () => {\n  el.style.marginBottom = wide ? '' : '3.5rem';"), 1, 'a style, one line on');
   assert.equal(seen("// Parts can be scrolled clear of the app's launcher.\nel.innerHTML = `<div class=\"flex ${high ? 'pb-14 ' : ''}\">`;"), 1, 'a class');
   assert.equal(seen('<!-- On a phone, clear of the FAB,\n     where the owner answers. -->\n<div class="py-2 pr-20 pl-4">'), 1, 'a comment of two lines');
+  assert.equal(seen("// The foot clears the corner button, so the last card's note is reachable.\nconst html = `<div class=\"px-3 pt-2.5 pb-20\">`;"), 1, 'the corner button');
+  assert.equal(seen('<!-- Ends above the panel button. -->\n<div class="p-2 pb-20">'), 1, 'the panel button');
   assert.equal(seen('<!-- Over the FAB, under the peek. -->\n<div class="fixed z-[82] p-4 py-10 pl-14 pr-2">'), 0, 'small, or on another side');
   assert.equal(seen('// The launcher mounts here.\na();\nb();\nel.innerHTML = `<p class="pb-14">`;'), 0, 'past the reach');
 });

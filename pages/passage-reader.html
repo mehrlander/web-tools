@@ -252,7 +252,7 @@ document.addEventListener('alpine:init', () => {
       this.$nextTick(() => {
         this.strip = swipeDeck.core(this.N, (i, el) => this.render(i, el), {
           innerClass: 'w-full', keys: this.$refs.main, behavior: 'instant', start: this.cur,
-          slidePad: 'px-4 pt-5 pb-28 sm:px-8 sm:pt-8',
+          slidePad: 'px-4 py-5 sm:px-8 sm:py-8',
         });
         this.$refs.track.append(this.strip.track);
         this.strip.onSlide(i => i !== this.cur && this.sync(i, 'strip'));
@@ -869,7 +869,7 @@ document.addEventListener('alpine:init', () => {
             <i class="ph text-lg" :class="wide ? 'ph-caret-double-up' : 'ph-caret-double-down'"></i></button>
         </div>
         <div x-ref="track" class="min-h-0 min-w-0 h-full" x-show="!about" :class="wide && 'max-lg:hidden'"></div>
-        <div x-show="about" class="min-h-0 overflow-y-auto px-4 pt-5 pb-28 sm:px-8 sm:pt-8" :class="wide && 'max-lg:hidden'" aria-label="About">
+        <div x-show="about" class="min-h-0 overflow-y-auto px-4 py-5 sm:px-8 sm:py-8" :class="wide && 'max-lg:hidden'" aria-label="About">
           <dl class="grid grid-cols-1 sm:grid-cols-[6.5rem_minmax(0,1fr)] gap-x-4 gap-y-1 sm:gap-y-3 text-lg leading-7 [&>dt:not(:first-child)]:max-sm:pt-4">
             <dt class="text-sm text-base-content/60 pt-1">Source</dt><dd x-text="R?.source?.note"></dd>
             <dt class="text-sm text-base-content/60 pt-1 lg:hidden">Gist</dt><dd class="lg:hidden" x-text="R?.gist"></dd>

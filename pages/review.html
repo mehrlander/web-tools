@@ -177,10 +177,8 @@
 <main class="mx-auto flex flex-col gap-3" :class="mode === 'file' ? [
   'review-single-file w-full min-w-0 [--md-diff-top:auto]',
   '[&_.md-diff-doc]:px-3 [&_.md-diff-doc]:pt-0 [&_.md-diff-doc]:pb-20',
-  'max-[481px]:[&_.md-diff-doc]:pb-36',
   '[&_.md-diff-nav]:fixed [&_.md-diff-nav]:left-1/2 [&_.md-diff-nav]:-translate-x-1/2',
-  '[&_.md-diff-nav]:bottom-[calc(.75rem+env(safe-area-inset-bottom,0px))]',
-  'max-[384px]:[&_.md-diff-nav]:bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))]',
+  '[&_.md-diff-nav]:bottom-[calc(.5rem+var(--deck-bottom,env(safe-area-inset-bottom,0px)))]',
   '[&_.md-diff-nav]:m-0 [&_.md-diff-nav]:z-30 [&_.md-diff-nav]:bg-base-100',
   '[&_.md-diff-nav_.tabular-nums]:opacity-80'
 ] : 'px-4 py-4'">
