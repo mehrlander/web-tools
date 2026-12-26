@@ -9902,10 +9902,9 @@
 
 ["comment",[
 "The Map's pane sets the height, so the list and the panel share one screen.",
-"On a phone the panel ends above the launcher."
+"Where that is short, the list scrolls and the panel keeps its room.",
+"Stacked, it takes the pane's bottom padding too and ends at the floor bar."
 ],[],[]],
-
-["comment","Past four steps, a stacked list pushes the panel down by a row each.",[],[]],
 
 ["comment","Again once the loading mark, which stood under it, has gone.",[],[]],
 
@@ -48946,8 +48945,8 @@
 ["header",[
 "diagram-series.js: a series of drawn diagrams, the steps of one process in",
 "order, as a list with a detail. The list has one numbered row per step and",
-"stays in view; the panel under it holds the selected step's diagram, whose",
-"numbered parts a strip of tabs counts and names.",
+"stays in view; the panel under it holds the selected step's diagram, one",
+"part at a time.",
 "",
 "  usable(series)               whether every drawing holds only the marks below",
 "  find(series, id)             { deck, i } for a deck's key or a card's id, or null",
@@ -48963,10 +48962,11 @@
 "the reader makes; action { icon, title, onClick }, a control beside the title.",
 "",
 "Under WHOLE pixels the list stands over a strip of parts",
-"(kits/linked-swiper.js), and a swipe past a step's last part goes on to the",
-"next step. From WHOLE up the steps stand across the top and every part of",
+"(kits/linked-swiper.js), one sequence through every step: the list marks the",
+"step on show, and a tap on a step goes to its first part. Dots over the part",
+"count its step's. Where the pane is short the list scrolls. From WHOLE up the steps stand across the top and every part of",
 "the selected one shows at once, under the headings the file names (`zones`),",
-"at the largest size at which all of them fit. There are no part tabs there.",
+"at the largest size at which all of them fit.",
 "The takeover opens from the panel's head, or at WHOLE from beside the title",
 "and from a click on a part. In a wide pane it draws the part as large as the",
 "height allows, with the parts before and after it at its sides.",
@@ -49026,6 +49026,12 @@
 ],[],[]],
 
 ["comment",[
+"The head over the strip: the part's icon and name, and a dot for each part",
+"of its step, as the takeover's pager draws them. The strip runs on through",
+"every step, and the list marks the step on show."
+],[],[]],
+
+["comment",[
 "── The wide form ────────────────────────────────────────────────────────",
 "Tries every way of breaking the parts, in order, into columns. A column is",
 "as wide as fills the height H, within lo to hi of a drawing's own size, and",
@@ -49046,9 +49052,9 @@
 
 ["comment","A title grows with its drawing, so it stays the larger of the two.",[],[]],
 
-["comment","Parts that scroll can be scrolled clear of the app's launcher.",[],[]],
-
 ["comment","A title's lines are estimated, so a fit is checked once drawn.",[],[]],
+
+["comment","The marked step stays in the list's view, clear of the fade at its foot.",[],[]],
 
 ["comment",[
 "The wide form of the selected step. A part an address or the takeover",
@@ -49059,6 +49065,8 @@
 "The panel's foot fades, with a button down, while the shown part runs on",
 "below it."
 ],[],[]],
+
+["comment","The list's foot fades the same way while a step stands below it.",[],[]],
 
 ["comment",[
 "Closing the takeover leaves its last part selected. The Back that closes",

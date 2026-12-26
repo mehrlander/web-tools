@@ -1053,17 +1053,17 @@
    "path": "lib/alpineComponents/diagram-map.js",
    "layer": "component",
    "family": "alpineComponents/diagram-map",
-   "lines": 341,
-   "bytes": 22020,
+   "lines": 342,
+   "bytes": 22007,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 18654,
-     "gz": 5908
+     "raw": 18619,
+     "gz": 5892
     },
     "lib": {
-     "raw": 18654,
-     "gz": 5908
+     "raw": 18619,
+     "gz": 5892
     }
    },
    "reads": [
@@ -3777,17 +3777,17 @@
    "path": "lib/kits/diagram-series.js",
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
-   "lines": 378,
-   "bytes": 32525,
+   "lines": 385,
+   "bytes": 32826,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 28184,
-     "gz": 8560
+     "raw": 28140,
+     "gz": 8555
     },
     "lib": {
-     "raw": 28184,
-     "gz": 8560
+     "raw": 28140,
+     "gz": 8555
     }
    }
   },
