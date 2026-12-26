@@ -356,7 +356,11 @@
     // Again once the document is in, since swapping src or srcdoc lands focus
     // back on the top document. Twice rather than once because the element is
     // focusable before its content arrives and the two moments are different.
-    frame.addEventListener('load', refocusFrame, { once: true });
+    // A moment after the load, not at it: focus given in the same instant can leave
+    // the browser sending keys nowhere, with the frame said to have the focus, until a
+    // click. In Chromium that was 17 of 600 openings of a payload page at the load,
+    // and none of 600 from 100 ms on.
+    frame.addEventListener('load', () => setTimeout(refocusFrame, 300), { once: true });
   }
 
   // ── THE FRAME IS THE CONTENT, so give it the keyboard ─────────────────────
@@ -396,13 +400,21 @@
   // lost to the frame at the reveal, back when the new document replaces the old,
   // and lost again when the reader clicks in. A click that comes quickly after the
   // new document leaves it lost throughout.
-  let frameHasKeys = false;
+  //
+  // That focus event can come just after the load it belongs to. The frame then
+  // seemed to have the keyboard at load and was passed over, so it is given it when
+  // the event comes. Only within a second, since a later one is the reader's own.
+  let frameHasKeys = false, passedOver = -1000;
   window.addEventListener('blur', () => { frameHasKeys = document.activeElement === frame; });
-  window.addEventListener('focus', () => { frameHasKeys = false; });
+  window.addEventListener('focus', () => {
+    frameHasKeys = false;
+    if (document.activeElement === frame && performance.now() - passedOver < 1000) refocusFrame();
+  });
   function refocusFrame() {
     const a = document.activeElement;
     if (a && a !== frame && a !== document.body) return;
-    if (frameHasKeys && document.hasFocus()) return;
+    passedOver = -1000;
+    if (frameHasKeys && document.hasFocus()) { passedOver = performance.now(); return; }
     try { if (frame.contentDocument?.hasFocus()) return; } catch (e) {}
     if (a === frame) frame.blur();
     focusFrame();

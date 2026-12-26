@@ -239,7 +239,7 @@ class GH {
         try {
           file = await this.get(full, { run: true });
         } catch (e) {
-          throw notLoaded(full, e.message);
+          file = await this._refused(full, e).catch(last => { throw notLoaded(full, last.message); });
         }
         text = file.text;
       }
@@ -249,6 +249,24 @@ class GH {
       C._loading -= 1;
       C._loadQuietAt = Date.now();
     }
+  }
+
+
+
+ 
+
+ 
+  async _refused(path, e) {
+    if (![401, 403, 429].includes(e.status)) throw e;
+    if (e.status !== 401) {
+      try {
+        const res = await fetch(this.rawUrl(path), { cache: 'no-store' });
+        if (res.ok) return { text: await res.text() };
+      } catch (last) {
+        if (typeof window !== 'undefined') window.__note?.(last, { where: 'gh-api.js', why: path + ' is asked for again' });
+      }
+    }
+    return this.get(path);
   }
 
  
@@ -749,8 +767,10 @@ class GH {
 
 
   async get(path, opts = {}) {
+ 
+ 
     const { run, ...rest } = opts;
-    const b = await this.bytes(path, rest);
+    const b = await this.bytes(path, run ? { ...rest, quiet: true } : rest);
     return {
       text: new TextDecoder().decode(b.bytes),
       sha: b.sha,
@@ -4322,13 +4342,20 @@ document.addEventListener('alpine:init', () => {\n\
       return [{ name: 'Sends events to', icon: 'ph-broadcast', cls: 'text-accent', items: side('out') },\n\
         { name: 'Hears events from', icon: 'ph-ear', cls: 'text-info', items: side('in') }];\n\
     },\n\
+ \n\
+ \n\
+    get selFam() {\n\
+      const k = this.sel;\n\
+      return k.startsWith('file:') ? this.famOfFile.get(k.slice(5)) || '' : k.startsWith('route:') ? '' : k;\n\
+    },\n\
     get lines() { return memo(this.data, 'lines', data => new Map((data?.files || []).map(f => [f.path, f.lines]))); },\n\
     get fileBy() { return memo(this.data, 'fileBy', data => new Map((data?.files || []).map(f => [f.path, f]))); },\n\
 \n\
  \n\
+\n\
  \n\
     choose(key, keep) {\n\
-      this.sel = this.sel === key && !keep ? '' : key;\n\
+      this.sel = this.sel === key && this.tipOpen && !keep ? '' : key;\n\
       if (this.sel) this.$nextTick(() => this.openTip()); else this.tipOpen = false;\n\
       try {\n\
         const u = new URL(location.href);\n\
@@ -4767,7 +4794,7 @@ document.addEventListener('alpine:init', () => {\n\
         : this.size === 'draw' ? Math.max(0, ...n.files.map(p => draw.get(p) || 0)) : n[this.size] || 0;\n\
       const max = Math.max(1, ...g.nodes.map(metric)), big = this.grain === 'families' ? 30 : 20;\n\
       const rad = n => 2.5 + Math.sqrt(metric(n) / max) * big;\n\
-      const sel = this.sel, touched = new Set();\n\
+      const sel = this.selFam, touched = new Set();\n\
       if (sel) for (const l of g.links) { const a = g.nodes[l.i], b = g.nodes[l.j]; if (a.fam === sel || b.fam === sel) { touched.add(a.fam); touched.add(b.fam); } }\n\
       let lines = '', rings = '', dots = '', labels = '';\n\
       for (const l of g.links) {\n\
@@ -4812,8 +4839,8 @@ document.addEventListener('alpine:init', () => {\n\
       const fileAt = new Map(), famAt = new Map();\n\
       let a = -Math.PI / 2, lines = '', dots = '', labels = '';\n\
       const out = new Set(), inn = new Set();\n\
-      for (const e of this.famEdges) { if (e.from === this.sel) out.add(e.to); if (e.to === this.sel) inn.add(e.from); }\n\
-      const hue = F => F.key === this.sel ? 'var(--color-primary)' : out.has(F.key) ? 'var(--color-accent)' : inn.has(F.key) ? 'var(--color-info)' : 'color-mix(in oklab,var(--color-base-content) 35%,transparent)';\n\
+      for (const e of this.famEdges) { if (e.from === this.selFam) out.add(e.to); if (e.to === this.selFam) inn.add(e.from); }\n\
+      const hue = F => F.key === this.selFam ? 'var(--color-primary)' : out.has(F.key) ? 'var(--color-accent)' : inn.has(F.key) ? 'var(--color-info)' : 'color-mix(in oklab,var(--color-base-content) 35%,transparent)';\n\
       const line = (p, q) => `<line x1=\"${p[0]}\" y1=\"${p[1]}\" x2=\"${q[0]}\" y2=\"${q[1]}\" class=\"stroke-[var(--color-base-300)]\" stroke-width=\"1\"/>`;\n\
       const label = (r, ang, text, size, bold, key) => {\n\
         const deg = ang * 180 / Math.PI, flip = Math.cos(ang) < 0, [x, y] = at(r, ang);\n\
@@ -4830,7 +4857,7 @@ document.addEventListener('alpine:init', () => {\n\
           const fs = 2 * Math.PI * F.files.length / total, fa = b + fs / 2, fp = at(rings[2], fa);\n\
           famAt.set(F.key, fa);\n\
           lines += line(lp, fp);\n\
-          const on = F.key === this.sel;\n\
+          const on = F.key === this.selFam;\n\
           dots += `<circle cx=\"${fp[0]}\" cy=\"${fp[1]}\" r=\"${on ? 7 : 5}\" fill=\"${hue(F)}\" data-node=\"${esc(F.key)}\" role=\"button\" tabindex=\"0\" aria-label=\"${esc(F.title)}\" class=\"cursor-pointer${on ? ' stroke-[var(--color-base-100)]' : ''}\"${on ? ' stroke-width=\"2\"' : ''}/>`;\n\
           if (on || (S >= 600 && (F.files.length > 1 || out.has(F.key) || inn.has(F.key)))) labels += label(rings[2], fa, F.title, 10, on, F.key);\n\
           F.files.forEach((p, i) => {\n\
@@ -4848,12 +4875,12 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
       let wires = '';\n\
       const famOf = this.famOfFile;\n\
-      if (this.sel) for (const e of data.edges) {\n\
+      if (this.selFam) for (const e of data.edges) {\n\
         const fa = famOf.get(e.from), fb = famOf.get(e.to);\n\
-        if (fa === fb || (fa !== this.sel && fb !== this.sel) || !fileAt.has(e.from) || !fileAt.has(e.to)) continue;\n\
+        if (fa === fb || (fa !== this.selFam && fb !== this.selFam) || !fileAt.has(e.from) || !fileAt.has(e.to)) continue;\n\
         const p = at(rings[3] - 4, fileAt.get(e.from)), q = at(rings[3] - 4, fileAt.get(e.to));\n\
         const m = at(rings[1] * 0.5, (fileAt.get(e.from) + fileAt.get(e.to)) / 2);\n\
-        wires += `<path d=\"M${p[0]} ${p[1]}Q${(m[0] + c) / 2} ${(m[1] + c) / 2} ${q[0]} ${q[1]}\" class=\"fill-none ${fa === this.sel ? 'stroke-[var(--color-accent)]' : 'stroke-[var(--color-info)]'} opacity-50\" stroke-width=\"1.25\"/>`;\n\
+        wires += `<path d=\"M${p[0]} ${p[1]}Q${(m[0] + c) / 2} ${(m[1] + c) / 2} ${q[0]} ${q[1]}\" class=\"fill-none ${fa === this.selFam ? 'stroke-[var(--color-accent)]' : 'stroke-[var(--color-info)]'} opacity-50\" stroke-width=\"1.25\"/>`;\n\
       }\n\
       dots += `<circle cx=\"${root[0]}\" cy=\"${root[1]}\" r=\"8\" class=\"fill-[var(--color-neutral)]\"/>`;\n\
       return `<svg viewBox=\"0 0 ${S} ${S}\" width=\"${S}\" height=\"${S}\" class=\"block\" font-family=\"inherit\" role=\"img\" aria-label=\"Web Tools source code as a radial tree: layers, families, files\">${lines}<g class=\"pointer-events-none\">${wires}</g>${dots}${labels}</svg>`;\n\
@@ -4869,8 +4896,8 @@ document.addEventListener('alpine:init', () => {\n\
       const W = Math.max(280, this.figW - 12), gap = 6;\n\
       const ncol = Math.max(2, Math.floor(W / 150)), cw = (W - gap * (ncol - 1)) / ncol;\n\
       const out = new Set(), inn = new Set(), users = this.famUsers;\n\
-      for (const e of this.famEdges) { if (e.from === this.sel) out.add(e.to); if (e.to === this.sel) inn.add(e.from); }\n\
-      const tone = F => F.key === this.sel ? 'primary' : out.has(F.key) ? 'accent' : inn.has(F.key) ? 'info' : F.kind === 'audience' ? 'ghost' : 'neutral';\n\
+      for (const e of this.famEdges) { if (e.from === this.selFam) out.add(e.to); if (e.to === this.selFam) inn.add(e.from); }\n\
+      const tone = F => F.key === this.selFam ? 'primary' : out.has(F.key) ? 'accent' : inn.has(F.key) ? 'info' : F.kind === 'audience' ? 'ghost' : 'neutral';\n\
       const main = [];\n\
       for (const L of data.layers) {\n\
         if (this.layer && this.layer !== L.key) continue;\n\
@@ -4887,7 +4914,7 @@ document.addEventListener('alpine:init', () => {\n\
             sub: [F.files.length > 1 ? F.files.length + ' files' : '', ln.toLocaleString() + ' ln', bun ? fmt(bun) : '', users.get(F.key) ? 'used by ' + users.get(F.key) : ''].filter(Boolean).join(' · '),\n\
             lines: others.length ? [others.slice(0, 5).join(' · ') + (others.length > 5 ? ' +' + (others.length - 5) : '')] : [] };\n\
           const c = colY.indexOf(Math.min(...colY)), x = c * (cw + gap);\n\
-          const b = D.box(nd, x, colY[c], cw, { sel: this.sel });\n\
+          const b = D.box(nd, x, colY[c], cw, { sel: this.selFam });\n\
           svg += b.svg; colY[c] += b.h + gap;\n\
         }\n\
         const H = Math.max(1, Math.ceil(Math.max(...colY) - gap));\n\
@@ -8238,6 +8265,8 @@ document.addEventListener('alpine:init', () => {\n\
         if (s.series) try {\n\
           if (!window.DiagramSeries) await window.gh.load('kits/diagram-series.js');\n\
           drawn = JSON.parse((await gh.get(s.series)).text);\n\
+\n\
+          if (drawn.told) await kit(window.Told, 'kits/told.js', 'What Gemini is told is left out');\n\
           if (!window.DiagramSeries.usable(drawn)) throw new Error('it is not in the shape kits/diagram-series.js draws');\n\
         } catch (e) { drawn = null; seriesErr = s.series + ' did not load: ' + noted(e, s.label + ' shows its jobs in place of its series'); }\n\
         return { ...s, nodeRows, edgeRows, drawn, seriesErr };\n\
@@ -8377,11 +8406,12 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
         const size = () => {\n\
           el.style.marginBottom = el.clientWidth >= 900 ? '' : '3.5rem';\n\
-          this.paneFit?.(el, 560);\n\
+\n\
+          this.paneFit?.(el, 560 + (el.clientWidth >= 900 ? 0 : 70 * Math.max(0, this.d.drawn.decks.length - 4)));\n\
         };\n\
         size();\n\
         series = window.DiagramSeries.attach(el, this.d.drawn, {\n\
-          sel: this.asked, onPick: id => this.picked(id),\n\
+          data: registry() + '@' + dataRef(), sel: this.asked, onPick: id => this.picked(id),\n\
           action: { icon: 'ph-code', title: 'Every job, with its scripts', onClick: () => this.toggleLanes() },\n\
         });\n\
         refit = size;\n\
@@ -14488,11 +14518,6 @@ const FLOOR_VIEWS = [\n\
 ];\n\
 \n\
 \n\
-\n\
- \n\
- \n\
-\n\
-\n\
  \n\
  \n\
 \n\
@@ -14536,40 +14561,34 @@ const FAB_KITS = {\n\
     doors: ['_bottomChanged', '_floorDraw', '_floorWhenDrawn', 'floorAddress', 'floorKey'],\n\
     rests: ['scrollConsole'] },\n\
   notes: { path: 'kits/fab-notes.js', ns: 'FabNotes', needs: ['inspect'],\n\
-    doors: [\n\
-      'loadNoteItems', 'noteSelection', 'openAnnotate', 'notesHeard', 'noteCopyAll',\n\
-    ],\n\
+    doors: ['loadNoteItems', 'notesHeard', 'noteCopyAll'],\n\
     rests: [\n\
       'noteViewportFit', 'noteProxyInput', 'noteSync', '_noteReselect', '_noteRepend', '_annSync',\n\
     ],\n\
     opens: { openNotes: 'floor', noteSelection: 'floor', openAnnotate: 'floor' } },\n\
   probe: { path: 'kits/fab-probe.js', ns: 'FabProbe', needs: ['token', 'floor'],\n\
-    doors: ['openProbe', 'probeOff'],\n\
+    doors: ['probeOff'],\n\
     opens: { openProbe: 'floor' } },\n\
   peek: { path: 'kits/fab-peek.js', ns: 'FabPeek', needs: ['take', 'floor'],\n\
-    doors: ['openPeek'],\n\
     opens: { openPeek: 'floor' } },\n\
   ring: { path: 'kits/fab-ring.js', ns: 'FabRing',\n\
-    doors: ['openRadial', 'startWalk'],\n\
     rests: [\n\
       'closeRadial', '_radialRecede', '_radialReturn', '_ringDrag', '_ringSave',\n\
     ],\n\
     opens: { openRadial: 'over', startWalk: 'over' } },\n\
   drop: { path: 'kits/fab-drop.js', ns: 'FabDrop', needs: ['ring'],\n\
     doors: [\n\
-      '_askDropButtons', 'readDropDir', 'openDropWheel', 'takeLinkDrop', 'receiveDrop', 'deliverDrop',\n\
+      '_askDropButtons', 'readDropDir', 'openDropWheel', 'deliverDrop',\n\
       'dropCardDo', 'riseFloor', 'floorCaught',\n\
     ],\n\
     rests: ['_dropButtonsHeard', 'dropLeave', 'floorSink', 'floorRelease'],\n\
     opens: { takeLinkDrop: '', receiveDrop: '' } },\n\
   stage: { path: 'kits/fab-stage.js', ns: 'FabStage', needs: ['drop', 'links'],\n\
-    doors: ['showStaged', 'stageOpenView'],\n\
+    doors: ['stageOpenView'],\n\
     opens: { showStaged: '' } },\n\
   token: { path: 'kits/fab-token.js', ns: 'FabToken',\n\
-    doors: ['openTokenCard'],\n\
     opens: { openTokenCard: 'over' } },\n\
   pad: { path: 'kits/fab-pad.js', ns: 'FabPad',\n\
-    doors: ['raisePad'],\n\
     rests: ['lowerPad'],\n\
     opens: { raisePad: 'over' } },\n\
   tuck: { path: 'kits/fab-tuck.js', ns: 'FabTuck',\n\
@@ -14582,13 +14601,11 @@ const FAB_KITS = {\n\
   page: { path: 'kits/fab-page.js', ns: 'FabPage', needs: ['new', 'refs', 'links', 'inspect'],\n\
     doors: ['loadFloorBranches'] },\n\
   new: { path: 'kits/fab-new.js', ns: 'FabNew', needs: ['links', 'finds'],\n\
-    doors: [\n\
-      'loadPages', 'loadRecent', '_recentActivity', 'pushTipToggle',\n\
-    ],\n\
+    doors: ['loadPages', 'loadRecent', '_recentActivity'],\n\
     rests: ['_floorAtApply'],\n\
     opens: { pushTipToggle: 'over' } },\n\
   search: { path: 'kits/fab-search.js', ns: 'FabSearch', needs: ['links', 'floor'],\n\
-    doors: ['floorSearchOpen', 'floorSearchShown', 'floorFilesOpen'],\n\
+    doors: ['floorSearchShown'],\n\
     opens: { floorSearchOpen: 'floor', floorFilesOpen: 'floor' } },\n\
   links: { path: 'kits/fab-links.js', ns: 'FabLinks' },\n\
   finds: { path: 'kits/fab-finds.js', ns: 'FabFinds', needs: ['links'],\n\
@@ -14599,28 +14616,7 @@ const FAB_KITS = {\n\
 const FLOOR_KIT = { branches: 'page', new: 'new', search: 'search', stage: 'stage', notes: 'notes', probe: 'probe' };\n\
 \n\
 \n\
-const FAB_SEAT = (name, when = '') => `<template data-fab-seat=\"${name}\" x-effect=\"${when}_seat($el, '${name}')\"></template>`;\n\
-\n\
-const kitsOf = (key, out = []) => {\n\
-  if (!out.includes(key)) { out.push(key); for (const k of FAB_KITS[key].needs || []) kitsOf(k, out); }\n\
-  return out;\n\
-};\n\
-const kitHere = (key) => !!window[FAB_KITS[key].ns]?.members;\n\
-\n\
-\n\
-\n\
-const kitsLay = (own, keys, live) => {\n\
-  for (const key of keys) {\n\
-    for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(window[FAB_KITS[key].ns].members()))) {\n\
-      if (live) live[name] = 'value' in d ? d.value : undefined;\n\
-      if (!live || !('value' in d)) Object.defineProperty(own, name, d);\n\
-    }\n\
-  }\n\
-  for (const key of keys) {\n\
-    Object.assign((live || own).kitSeats, window[FAB_KITS[key].ns].seats?.());\n\
-    (live || own).kitIn[key] = true;\n\
-  }\n\
-};\n\
+const FAB_SEAT = (name, when = '') => `<template data-fab-seat=\"${name}\" x-effect=\"${when}_seat($el, partSeats.${name})\"></template>`;\n\
 \n\
  \n\
 const whenPainted = (fn) => { if (document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(fn)); else fn(); };\n\
@@ -14633,12 +14629,6 @@ const windowWidth = () => wide ||= window.innerWidth;\n\
 \n\
 \n\
 const whenIdle = (fn) => { if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(fn); else setTimeout(fn, 200); };\n\
-\n\
-const kitStubs = () => Object.fromEntries(Object.entries(FAB_KITS).flatMap(([key, k]) => [\n\
-  ...(k.doors || []).map(name => [name, function (...args) { return this._door(key, name, args); }]),\n\
-  ...(k.rests || []).map(name => [name, () => {}]),\n\
-]));\n\
-\n\
  \n\
 \n\
 \n\
@@ -14708,23 +14698,22 @@ const FOOT_BTN = \"relative shrink-0 size-4 pointer-coarse:size-5 grid place-ite
 const registerFab = function() {\n\
   Alpine.data('fab', function() {\n\
  \n\
-\n\
  \n\
-\n\
  \n\
-    const joined = new Set(), told = new Set(), asks = new Map(), turns = {};\n\
+ \n\
+    const turns = {};\n\
     let missed = null, gone = false, noteT = 0;\n\
 \n\
     const off = new AbortController();\n\
     const on = (target, type, fn, opts) => target.addEventListener(type, fn, { ...opts, signal: off.signal });\n\
     const onSigns = (doc, attributeFilter, fn) => {\n\
+      if (gone) return;\n\
       const o = new MutationObserver(fn);\n\
       o.observe(doc.documentElement, { attributes: true, attributeFilter });\n\
       off.signal.addEventListener('abort', () => o.disconnect());\n\
     };\n\
     const reads = new Map();\n\
     const own = {\n\
-      ...kitStubs(),\n\
       description: 'Draggable floating button and view-mode indicator: its launcher marks a view rendered off the default branch or without a token, and opens a drawer whose tabs report what this page is, how it was delivered, and what it says, and take a note on it. The full account is docs/fab.md.',\n\
 \n\
       template: `\n\
@@ -14941,7 +14930,7 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-          <template x-if=\"bottom &amp;&amp; !kitIn.floor\"><div class=\"p-3 text-sm text-base-content/50\" x-text=\"kitError.floor || 'Loading…'\" data-fab-floor-wait></div></template>\n\
+          <template x-if=\"bottom &amp;&amp; !partIn.floor\"><div class=\"p-3 text-sm text-base-content/50\" x-text=\"partErr.floor || 'Loading…'\" data-fab-floor-wait></div></template>\n\
           ${FAB_SEAT('floor', '(bottom || bottomBuilt || floorRise) &amp;&amp; ')}\n\
         </div>\n\
         </div>\n\
@@ -14965,8 +14954,8 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-          <div x-show=\"opened &amp;&amp; !kitIn.drawer\" x-cloak data-fab-drawer-wait\n\
-               class=\"flex-1 min-h-0 bg-base-100 border-l border-base-300 shadow-2xl pointer-events-auto p-3 text-sm text-base-content/50\" x-text=\"kitError.drawer || 'Loading…'\"></div>\n\
+          <div x-show=\"opened &amp;&amp; !partIn.drawer\" x-cloak data-fab-drawer-wait\n\
+               class=\"flex-1 min-h-0 bg-base-100 border-l border-base-300 shadow-2xl pointer-events-auto p-3 text-sm text-base-content/50\" x-text=\"partErr.drawer || 'Loading…'\"></div>\n\
           ${FAB_SEAT('sidebar', 'opened &amp;&amp; ')}\n\
 \n\
           </div>\n\
@@ -15016,7 +15005,7 @@ const registerFab = function() {\n\
  \n\
  \n\
       _linkAwait(win) {\n\
-        try { on(win, 'dragenter', (e) => { if (Array.from(e.dataTransfer?.types || []).includes('text/uri-list')) this._kitLoad('drop'); }, { capture: true }); } catch (e) {   }\n\
+        try { on(win, 'dragenter', (e) => { if (Array.from(e.dataTransfer?.types || []).includes('text/uri-list')) this.openPart('drop'); }, { capture: true }); } catch (e) {   }\n\
       },\n\
       closeDropWheel() { this.linkOver = false; this.dropAim = ''; },\n\
 \n\
@@ -15232,7 +15221,7 @@ const registerFab = function() {\n\
         this.$watch('open', (v) => {\n\
           this.noteViewportFit();\n\
           if (v) {\n\
-            this._kitLoad('drawer');\n\
+            this.openPart('drawer');\n\
             this.ensurePicker();\n\
             this._requestBridgeRegistration();\n\
             if (this.activeTab === 'render') this.openAbout();\n\
@@ -15254,12 +15243,12 @@ const registerFab = function() {\n\
         whenIdle(() => {\n\
           if (gone || !this.footerOn) return;\n\
           this.$nextTick(() => this._primeClasses());\n\
-          if (window.__ghFiles?.['lib/alpineComponents/fab.js']?.inlined === false) this._kitLoad('floor');\n\
+          if (window.__ghFiles?.['lib/alpineComponents/fab.js']?.inlined === false) this.openPart('floor');\n\
         });\n\
         on(window, 'resize', () => { this.winH = window.innerHeight || 0; if (this._padWas != null) this._footerPad(); });\n\
  \n\
 \n\
-        on(window, 'look:start', () => { if (this._kitJoin('dock')) this._liftDocks(true); else this._kitLoad('dock'); });\n\
+        on(window, 'look:start', () => { if (this.partIn.dock) this._liftDocks(true); else this.openPart('dock'); });\n\
         on(window, 'wt:bridge-registration', () => this._syncBridgeUrl());\n\
         onSigns(document, ['data-wt-bridge-registered-url'], () => this._syncBridgeUrl());\n\
         this._requestBridgeRegistration();\n\
@@ -15274,7 +15263,7 @@ const registerFab = function() {\n\
  \n\
         this._selfLoad('kits/title-tip.js', () => !!window.TitleTip);\n\
         on(document, 'web-tools:hard-refresh', () => this.hardRefresh());\n\
-        on(window, 'mark-pad', (e) => { const up = !!e.detail?.shown; if (up || this.kitIn.tuck) this.padUp(up); });\n\
+        on(window, 'mark-pad', (e) => { const up = !!e.detail?.shown; if (up || this.partIn.tuck) this.padUp(up); });\n\
 \n\
 \n\
 \n\
@@ -15447,14 +15436,14 @@ const registerFab = function() {\n\
         if (this.open) this.opened = true;\n\
 \n\
         this._pageIdentWatch();\n\
- \n\
-        this._kitsTold();\n\
+        for (const key of Object.keys(FAB_KITS)) this.joinPart(key);\n\
       },\n\
 \n\
       destroy() {\n\
         if (this.footerOn) this._footerPad(false);\n\
         this._kitsTell('left');\n\
         gone = true;\n\
+        this.joinPart = () => false;\n\
         off.abort();\n\
         this._offConsole?.();\n\
         clearTimeout(this._pageIdentT);\n\
@@ -15609,7 +15598,7 @@ const registerFab = function() {\n\
 \n\
  \n\
  \n\
-      _offMain() { if (this.offRef && this.hasToken) this._kitLoad('newer'); },\n\
+      _offMain() { if (this.offRef && this.hasToken) this.openPart('newer'); },\n\
 \n\
       infer() {\n\
         const ds = this.$root.dataset || {};\n\
@@ -15662,8 +15651,8 @@ const registerFab = function() {\n\
         this._grabSelection();\n\
  \n\
  \n\
-        if (!this._secondary(e)) this._kitLoad('drawer');\n\
-        this._kitLoad('ring');\n\
+        if (!this._secondary(e)) this.openPart('drawer');\n\
+        this.openPart('ring');\n\
  \n\
  \n\
  \n\
@@ -15804,47 +15793,13 @@ const registerFab = function() {\n\
 \n\
       floorParts: {},\n\
       floorPartHandle(key, h) { this.floorParts[key] = h; },\n\
- \n\
- \n\
-      kitIn: {}, kitError: {}, kitSeats: {},\n\
 \n\
  \n\
-      _kitJoin(key) {\n\
-        if (joined.has(key)) return true;\n\
-        if (gone) return false;\n\
-        const set = kitsOf(key), fresh = set.filter(k => !joined.has(k));\n\
-        if (!set.every(kitHere)) return false;\n\
-        fresh.forEach(k => joined.add(k));\n\
-        kitsLay(own, fresh, window.Alpine.reactive(own));\n\
-        this._kitsTold();\n\
-        if (missed) for (const k of fresh) window[FAB_KITS[k].ns].subjectChanged?.call(this, missed);\n\
-        return true;\n\
-      },\n\
- \n\
-\n\
- \n\
-      _kitLoad(key) {\n\
-        if (this._kitJoin(key)) return Promise.resolve(true);\n\
-        if (!asks.has(key)) asks.set(key, (async () => {\n\
-          this.kitError[key] = '';\n\
-          await Promise.all(kitsOf(key).map(k => this._selfLoad(FAB_KITS[k].path, () => kitHere(k))));\n\
-          const ok = this._kitJoin(key);\n\
-          if (!ok) this.kitError[key] = 'This part of the launcher could not be loaded on this page.';\n\
-          return ok;\n\
-        })().finally(() => asks.delete(key)));\n\
-        return asks.get(key);\n\
-      },\n\
- \n\
-      _door(key, name, args) {\n\
-        if (this._kitJoin(key)) return this[name](...args);\n\
-        const place = FAB_KITS[key].opens?.[name], turn = turns[place] = {}, at = this._doorAt(place);\n\
-        return this._kitLoad(key).then(ok => {\n\
-          if (!ok && place != null && !gone) {\n\
-            this._say(this.kitError[key]);\n\
-          }\n\
-          if (!ok || place && (turn !== turns[place] || at !== this._doorAt(place))) return undefined;\n\
-          return this[name](...args);\n\
-        });\n\
+      async _door(key, name, args) {\n\
+        const place = FAB_KITS[key].opens[name], turn = turns[place] = {}, at = this._doorAt(place);\n\
+        const ok = await this.openPart(key);\n\
+        if (!ok && !gone) this._say(this.partErr[key]);\n\
+        if (ok && (!place || turn === turns[place] && at === this._doorAt(place))) return this[name](...args);\n\
       },\n\
 \n\
       doorNote: '',\n\
@@ -15856,27 +15811,15 @@ const registerFab = function() {\n\
       _doorAt(place) {\n\
         return (place === 'floor' ? [this.bottom, this._narrow() && this.open] : [this.bottom, this.open, this.padOn]).join();\n\
       },\n\
-      _kitsTold() {\n\
-        for (const key of joined) if (!told.has(key)) { told.add(key); window[FAB_KITS[key].ns].joined?.call(this); }\n\
+      _seat(el, html) {\n\
+        if (html && !el._partDrawn) this._primeClasses(html);\n\
+        this.drawPart(el, html);\n\
       },\n\
       _kitsTell(name, ...args) {\n\
-        for (const key of joined) window[FAB_KITS[key].ns][name]?.apply(this, args);\n\
-        if (name === 'subjectChanged' && this.open && joined.size < Object.keys(FAB_KITS).length)\n\
+        const here = Object.keys(own.partIn);\n\
+        for (const key of here) window[FAB_KITS[key].ns][name]?.apply(this, args);\n\
+        if (name === 'subjectChanged' && this.open && here.length < Object.keys(FAB_KITS).length)\n\
           missed = Object.fromEntries(Object.entries(args[0]).map(([k, v]) => [k, v || !!missed?.[k]]));\n\
-      },\n\
-\n\
-      _seat(el, name) {\n\
-        const html = this.kitSeats[name];\n\
-        if (!html || el._fabSeated) return;\n\
-        el._fabSeated = true;\n\
-        const box = document.createElement('template');\n\
-        box.innerHTML = html;\n\
-        this._primeClasses(box.content);\n\
-        const nodes = [...box.content.childNodes];\n\
-        window.Alpine.mutateDom(() => {\n\
-          el.after(...nodes);\n\
-          for (const n of nodes) if (n.nodeType === 1) window.Alpine.initTree(n);\n\
-        });\n\
       },\n\
  \n\
  \n\
@@ -16024,7 +15967,7 @@ const registerFab = function() {\n\
         const choice = this.walkChoice;\n\
         this.walkChoice = false;\n\
         if (this.padOn) { this.lowerPad(); return; }\n\
-        if (held && !this.open) { this.closeRadial(); if (!this.kitIn.notes) this._noteFoothold(); this.noteSelection(held); return; }\n\
+        if (held && !this.open) { this.closeRadial(); if (!this.partIn.notes) this._noteFoothold(); this.noteSelection(held); return; }\n\
         if (this.open) { this.closeRadial(); this.toggle(); return; }\n\
         if (this.bottom) { this.closeRadial(); this.closeFloor(); return; }\n\
         if (this.radial || choice) { this.closeRadial(); return; }\n\
@@ -16060,7 +16003,7 @@ const registerFab = function() {\n\
         const aim = low && nx >= L.x[1];\n\
         const pad = low && nx <= L.x[0];\n\
         if ((aim && !this.tuckAim) || (pad && !this.padAim)) { try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) {} }\n\
-        if (aim) this._kitLoad('tuck');\n\
+        if (aim) this.openPart('tuck');\n\
         this.tuckAim = aim;\n\
         this.padAim = pad;\n\
       },\n\
@@ -16340,23 +16283,15 @@ const registerFab = function() {\n\
 \n\
  \n\
  \n\
- \n\
+\n\
       _classesPrimed: false,\n\
-      _primeClasses(part = null) {\n\
-        if (part ? !this._classesPrimed : this._classesPrimed) return;\n\
+      _primeClasses(html = '') {\n\
+        if (html ? !this._classesPrimed : this._classesPrimed) return;\n\
         this._classesPrimed = true;\n\
         if (document.querySelector('[data-app-css]')) return;\n\
         const tokens = new Set();\n\
-        const scan = (root) => {\n\
-          for (const el of root.querySelectorAll('*')) {\n\
-            for (const a of el.attributes) {\n\
-              if (a.name !== ':class' && a.name !== 'x-bind:class') continue;\n\
-              for (const m of a.value.matchAll(/'([^']*)'/g)) for (const t of m[1].split(/\\s+/)) if (t) tokens.add(t);\n\
-            }\n\
-            if (el.tagName === 'TEMPLATE') scan(el.content);\n\
-          }\n\
-        };\n\
-        try { scan(part || this.$root); } catch (e) { return; }\n\
+        for (const [, bound] of (html || [this.template, ...Object.values(this.partSeats)].join('')).matchAll(/\\s(?:x-bind)?:class=\"([^\"]*)\"/g))\n\
+          for (const [, names] of bound.matchAll(/'([^']*)'/g)) for (const t of names.split(/\\s+/)) if (t) tokens.add(t);\n\
         if (!tokens.size) return;\n\
         const primer = this.$root.querySelector('[data-fab-class-primer]');\n\
         if (primer) { primer.classList.add(...tokens); return; }\n\
@@ -16405,8 +16340,8 @@ const registerFab = function() {\n\
         tab = this.FLOOR_ALIAS[tab] || tab || this.FLOOR_HOME;\n\
         if (tab === 'prompts') tab = this.floorList;\n\
         const part = FLOOR_PARTS[tab], kit = part ? part.needs : FLOOR_KIT[tab];\n\
-        this._kitLoad('floor');\n\
-        if (kit) this._kitLoad(kit);\n\
+        this.openPart('floor');\n\
+        if (kit) this.openPart(kit);\n\
         if (part) this._selfLoad(part.file, () => !!window.__floorParts?.[tab]);\n\
       },\n\
       floorPrebuild() {\n\
@@ -16422,7 +16357,7 @@ const registerFab = function() {\n\
  \n\
       _floorHeld: null,\n\
       floorPress(e) {\n\
-        if (!this.kitIn.floor) {\n\
+        if (!this.partIn.floor) {\n\
           this._floorHeld = e;\n\
           for (const type of ['pointerup', 'pointercancel']) on(window, type, () => { this._floorHeld = null; }, { capture: true, once: true });\n\
         }\n\
@@ -17024,16 +16959,25 @@ const registerFab = function() {\n\
  \n\
       HUB: 'mehrlander/web-tools', SITE: 'https://mehrlander.github.io/web-tools/',\n\
     };\n\
-    const here = Object.keys(FAB_KITS).filter(key => kitsOf(key).every(kitHere));\n\
-    here.forEach(key => joined.add(key));\n\
-    kitsLay(own, here, null);\n\
-    return own;\n\
+    for (const [key, { opens = {} }] of Object.entries(FAB_KITS)) for (const name of Object.keys(opens))\n\
+      own[name] ??= function (...args) { return this._door(key, name, args); };\n\
+    return window.viewParts(own, 'alpineComponents/fab.js', FAB_KITS, null, {\n\
+      load: (path, here) => own._selfLoad(path, here),\n\
+      failed: () => 'This part of the launcher could not be loaded on this page.',\n\
+      joined(key) {\n\
+        const kit = window[FAB_KITS[key].ns], self = window.Alpine.reactive(own);\n\
+        kit.joined?.call(self);\n\
+        if (missed) kit.subjectChanged?.call(self, missed);\n\
+      },\n\
+    });\n\
   });\n\
 };\n\
 if (window.Alpine && window.Alpine.data) {\n\
   registerFab();\n\
  \n\
-  for (const el of document.querySelectorAll('[x-data^=\"fab\"]')) if (el._x_dataStack && !el.hasAttribute('data-web-tools-fab')) { Alpine.destroyTree(el); Alpine.initTree(el); }\n\
+ \n\
+ \n\
+  for (const el of document.querySelectorAll('[x-data^=\"fab\"]')) if (el._x_dataStack && !el.hasAttribute('data-web-tools-fab')) { Alpine.destroyTree(el); queueMicrotask(() => Alpine.initTree(el)); }\n\
 } else document.addEventListener('alpine:init', registerFab);\n\
 ",
   "lib/alpineComponents/file-browser.js": " \n\
@@ -88784,6 +88728,14 @@ return (async () => {\n\
 \n\
  \n\
  \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
 (() => {\n\
   const WHOLE = 900;\n\
   const esc = s => window.esc(s ?? '');\n\
@@ -88791,9 +88743,19 @@ return (async () => {\n\
  \n\
   const TAGS = new Set(['g', 'path', 'rect', 'circle', 'ellipse', 'text']);\n\
   const plain = svg => typeof svg === 'string' && [...svg.matchAll(/<\\/?\\s*([^\\s/>]*)/g)].every(m => TAGS.has(m[1])) && !/\\son\\w+\\s*=|href|url\\(/i.test(svg);\n\
+ \n\
+  const adopt = s => {\n\
+    if (s.adopted || !window.Told) return s;\n\
+    s.adopted = true;\n\
+    for (const d of s.decks) {\n\
+      const told = (s.told || []).filter(x => x.step === d.key);\n\
+      if (window.Told.usable(told)) d.cards.push({ id: d.key + '-told', icon: 'ph-chat-centered-text', title: 'What Gemini is told', told });\n\
+    }\n\
+    return s;\n\
+  };\n\
   const usable = s => !!(s?.overview?.rows?.length && s.decks?.length\n\
     && s.overview.rows.every(r => plain(r.svg) && (!r.flow || plain(r.flow.svg)) && s.decks.some(d => d.key === r.deck))\n\
-    && s.decks.every(d => d.cards?.length && d.cards.every(c => plain(c.svg))));\n\
+    && s.decks.every(d => d.cards?.length && d.cards.every(c => c.told || plain(c.svg))));\n\
   const draw = (x, label, cls = '') => `<svg viewBox=\"0 0 358 ${+x.h || 100}\" class=\"${cls || 'block'} w-full h-auto overflow-visible\" role=\"img\" aria-label=\"${esc(label)}\">${x.svg}</svg>`;\n\
 \n\
   const badge = (n, cls) => `<span class=\"shrink-0 rounded-full bg-slate-900 text-white font-semibold grid place-items-center ${cls}\">${esc(n)}</span>`;\n\
@@ -88815,15 +88777,17 @@ return (async () => {\n\
 \n\
  \n\
   const waitHtml = w => `<span class=\"whitespace-nowrap inline-flex items-center gap-1 rounded-full px-2 text-sm leading-6 ${w.slow ? 'bg-amber-100 text-amber-800 border border-amber-600' : 'bg-slate-100'}\"><i class=\"ph ${/^ph-[a-z0-9-]+$/.test(w.icon || '') ? w.icon : w.slow ? 'ph-hourglass-medium' : 'ph-clock'}\" aria-hidden=\"true\"></i>${esc(w.label)}</span>`;\n\
+\n\
+  const crossed = (s, i) => s.overview.rows.filter((r, k) => k < i && strays(s, k) && k > feeder(s, i)).length;\n\
   const acrossHtml = s => { const n = s.overview.rows.length, at = i => (i + .5) / n * 100; return s.overview.rows.map((r, i) => `<button type=\"button\" role=\"option\" aria-selected=\"false\" data-series-deck=\"${esc(r.deck)}\"\n\
       class=\"relative text-left bg-white rounded-xl border-2 border-base-300 hover:border-primary/50 hover:bg-base-200 aria-selected:border-primary aria-selected:bg-primary/10 cursor-pointer px-3 py-2 flex flex-col justify-between gap-1.5 text-slate-700\">\n\
       <span class=\"flex gap-2.5 items-start\">${badge(i + 1, 'size-6 text-sm')}<span class=\"font-semibold tracking-tight text-base @[120rem]:text-lg leading-6\">${esc(r.title)}</span></span>\n\
       <span class=\"flex flex-wrap @[90rem]:flex-nowrap items-center justify-between gap-x-3 gap-y-1\">${r.flow ? `<svg viewBox=\"0 0 ${+r.flow.w} ${+r.flow.h}\" class=\"block min-w-0 w-full max-w-56 h-auto overflow-visible\" role=\"img\" aria-label=\"${esc(r.title)}\">${r.flow.svg}</svg>` : ''}${r.waits?.length ? `<span class=\"shrink-0 flex flex-wrap gap-1\">${r.waits.map(waitHtml).join('')}</span>` : ''}</span>\n\
       ${follows(s, i + 1) ? '<i class=\"ph-bold ph-arrow-right absolute top-1/2 -right-[1.5rem] -translate-y-1/2 text-lg text-slate-500\" aria-hidden=\"true\"></i>' : ''}\n\
-    </button>`).join('') + s.overview.rows.map((r, i) => strays(s, i) ? `<span data-series-from data-series-stray class=\"pointer-events-none absolute top-2.5 h-3 border-2 border-b-0 border-primary rounded-t-lg\" style=\"left:${at(feeder(s, i))}%;right:${100 - at(i)}%\"><i class=\"ph-fill ph-caret-down absolute -right-2 top-0.5 text-sm text-primary\" aria-hidden=\"true\"></i><span class=\"absolute right-8 -top-3 bg-base-100 px-2\">${stepLabel(feeder(s, i) + 1)}</span></span>` : '').join(''); };\n\
+    </button>`).join('') + s.overview.rows.map((r, i) => strays(s, i) ? `<span data-series-from data-series-stray class=\"pointer-events-none absolute border-2 border-b-0 border-primary rounded-t-lg\" style=\"top:${22 - 12 * (crossed(s, i) + 1)}px;height:${12 * (crossed(s, i) + 1)}px;left:${at(feeder(s, i))}%;right:${100 - at(i)}%\"><i class=\"ph-fill ph-caret-down absolute -right-2 -bottom-0.5 text-sm text-primary\" aria-hidden=\"true\"></i><span class=\"absolute right-8 -top-3 bg-base-100 px-2\">${stepLabel(feeder(s, i) + 1)}</span></span>` : '').join(''); };\n\
 \n\
   const find = (s, id) => {\n\
-    for (const deck of s.decks) {\n\
+    for (const deck of adopt(s).decks) {\n\
       if (deck.key === id) return { deck, i: 0 };\n\
       const i = deck.cards.findIndex(c => c.id === id);\n\
       if (i >= 0) return { deck, i };\n\
@@ -88846,7 +88810,7 @@ return (async () => {\n\
     return `<div class=\"mx-auto w-full max-w-md ${o.stage ? '@min-[900px]:max-w-none @min-[900px]:w-(--part)' : ''} flex flex-col gap-3 text-slate-700\" data-diagram=\"session-series-part\" data-series-card=\"${esc(c.id)}\">\n\
       ${o.bare ? '' : titleHtml(c)}\n\
       ${c.fault?.below ? '' : fault}\n\
-      ${draw(c, c.title)}\n\
+      ${c.told ? window.Told.html(c.told, { data: o.data }) : draw(c, c.title)}\n\
       ${c.fault?.below ? fault : ''}\n\
       ${next ? `<button type=\"button\" data-series-next=\"${esc(next.key)}\" class=\"btn btn-outline h-auto min-h-11 py-2 justify-between text-left font-normal mt-2 ${o.stage ? '@min-[900px]:hidden' : ''}\"><span>Next: ${esc(next.title)}</span><i class=\"ph ph-arrow-right text-lg shrink-0\" aria-hidden=\"true\"></i></button>` : ''}\n\
     </div>`;\n\
@@ -88854,9 +88818,12 @@ return (async () => {\n\
 \n\
  \n\
 \n\
-  const stageHtml = (s, deck, i) => {\n\
+  const stageHtml = (s, deck, i, o = {}) => {\n\
     const c = deck.cards[i], next = i === deck.cards.length - 1 && nextOf(s, deck);\n\
-    const side = (k, cls) => { const x = deck.cards[k]; return x ? `<button type=\"button\" data-series-go=\"${k}\" aria-label=\"${esc(x.title)}\" style=\"--side:min(100%,calc(var(--part) * .8),calc((60cqh - 3rem) * ${358 / x.h}))\"\n\
+ \n\
+\n\
+    if (c.told) return `<div class=\"mx-auto w-full @min-[900px]:w-[90cqw] @min-[1200px]:[&_[data-told-words]]:columns-2 [&_[data-told-words]]:gap-10\">${titleHtml(c)}<div class=\"pt-3\">${window.Told.html(c.told, { data: o.data })}</div></div>`;\n\
+    const side = (k, cls) => { const x = deck.cards[k]; return x && !x.told ? `<button type=\"button\" data-series-go=\"${k}\" aria-label=\"${esc(x.title)}\" style=\"--side:min(100%,calc(var(--part) * .8),calc((60cqh - 3rem) * ${358 / x.h}))\"\n\
         class=\"hidden @min-[900px]:flex w-(--side) ${cls} flex-col gap-2.5 text-left text-slate-700 opacity-50 hover:opacity-100 focus-visible:opacity-100 cursor-pointer transition-opacity\">\n\
         <span class=\"flex items-start gap-2\">${partMark(x, 'size-7')}<span class=\"font-semibold text-lg leading-7\">${esc(x.title)}</span></span>${draw(x, x.title)}</button>` : ''; };\n\
     const after = next ? `<button type=\"button\" data-series-next=\"${esc(next.key)}\" class=\"btn btn-outline hidden @min-[900px]:flex h-auto min-h-14 py-3 justify-self-start gap-3 text-left text-lg font-normal\"><span>Next: ${esc(next.title)}</span><i class=\"ph ph-arrow-right shrink-0\" aria-hidden=\"true\"></i></button>` : side(i + 1, 'justify-self-start');\n\
@@ -88916,16 +88883,22 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-  const wholeInto = (el, s, deck) => {\n\
+  const wholeInto = (root, s, deck, data) => {\n\
+\n\
+    const words = deck.cards.find(c => c.told);\n\
+    root.innerHTML = `<div class=\"flex items-start gap-9 h-full\"><div data-series-drawn class=\"grow min-w-0 h-full\"></div>${words ? `<section data-series-card=\"${esc(words.id)}\" data-diagram=\"session-series-part\" aria-label=\"${esc(words.title)}\" class=\"shrink-0 w-[clamp(20rem,24%,38rem)] h-full flex flex-col outline-[var(--color-primary)] outline-offset-4 rounded-md\">\n\
+      <h3 class=\"shrink-0 h-9 mb-3 border-b-2 border-slate-800 flex items-center gap-2 whitespace-nowrap text-lg @[100rem]:text-xl @[120rem]:text-2xl font-semibold text-slate-900\"><i class=\"ph ${esc(words.icon)} text-xl\" aria-hidden=\"true\"></i>${esc(words.title)}</h3>\n\
+      <div data-series-words class=\"grow min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] pr-2 pb-14\">${window.Told.html(words.told, { data })}</div></section>` : ''}</div>`;\n\
+    const el = root.querySelector('[data-series-drawn]');\n\
     const zones = s.zones?.length ? s.zones : [{ key: '', icon: 'ph-list-numbers', title: deck.title }];\n\
     const rank = c => Math.max(0, zones.findIndex(z => z.key === c.zone));\n\
-    const cards = deck.cards.slice().sort((a, b) => rank(a) - rank(b));\n\
+    const cards = deck.cards.filter(c => !c.told).sort((a, b) => rank(a) - rank(b));\n\
     const zone = i => rank(cards[i]), starts = i => !i || zone(i) !== zone(i - 1), named = c => c.title !== zones[rank(c)].title;\n\
 \n\
     const big = w => w >= 358 * 1.25;\n\
     const lines = (c, w) => Math.ceil(c.title.length * (big(w) ? 10.4 : 8.4) / (w - 30 - (c.when ? c.when.length * 7 + 40 : 0)));\n\
     const over = (i, w) => { const c = cards[i]; return (named(c) ? (big(w) ? 28 : 24) * lines(c, w) + 10 : 0) + (c.fault ? 40 : 0); };\n\
-    const W = el.clientWidth - 16;\n\
+    const W = el.clientWidth;\n\
     const paint = H => {\n\
       const a = columns(cards, W, H, { zone, over, head: (i, first) => first ? 48 : starts(i) ? 54 : 0 });\n\
       const slack = a.cols.length > 1 ? Math.floor((W - a.ws.reduce((x, w) => x + w, 0)) / (a.cols.length - 1)) : 0;\n\
@@ -88949,15 +88922,16 @@ return (async () => {\n\
       return a.high <= H + 1;\n\
     };\n\
 \n\
-    let H = el.clientHeight - 12;\n\
-    for (let k = 0; k < 4 && paint(H); k++) { const past = el.scrollHeight - el.clientHeight; if (past <= 0) break; H -= past + 2; }\n\
+    let H = root.clientHeight - 12;\n\
+    for (let k = 0; k < 4 && paint(H); k++) { const past = root.scrollHeight - root.clientHeight; if (past <= 0) break; H -= past + 2; }\n\
   };\n\
 \n\
   const attach = (root, s, o = {}) => {\n\
+    adopt(s);\n\
     let cur = find(s, o.sel) || { deck: s.decks[0], i: 0 }, shown = null, whole = null;\n\
     root.innerHTML = `<div data-diagram=\"session-series\" class=\"h-full min-w-0 min-h-0 flex flex-col gap-2\"><div class=\"flex items-center gap-1.5 min-w-0\">\n\
         <h3 class=\"min-w-0 truncate font-semibold text-base tracking-tight leading-tight\">${esc(s.overview.title)}</h3>\n\
-        <span class=\"shrink-0 text-xs text-base-content/60 whitespace-nowrap\">as of ${esc(day(s.read))}</span>\n\
+        <span data-series-read class=\"shrink-0 text-xs text-base-content/60 whitespace-nowrap\"></span>\n\
         <span class=\"grow\"></span><button type=\"button\" data-swipe-cards data-series-full hidden class=\"btn btn-ghost btn-sm px-1.5 font-normal text-base-content/70\" aria-label=\"Open full screen\"><i class=\"ph ph-arrows-out text-lg\" aria-hidden=\"true\"></i>Full screen</button>\n\
         ${o.action ? `<button type=\"button\" data-series-action class=\"btn btn-ghost btn-sm px-0.5 @3xl:px-1.5 font-normal text-base-content/70\" aria-label=\"${esc(o.action.title)}\" data-title-tip=\"${esc(o.action.title)}\"><i class=\"ph ${esc(o.action.icon)} text-lg\" aria-hidden=\"true\"></i><span class=\"hidden @3xl:inline\">${esc(o.action.title)}</span></button>` : ''}\n\
       </div>\n\
@@ -88967,13 +88941,13 @@ return (async () => {\n\
           <button type=\"button\" class=\"btn btn-xs rounded-full bg-white mb-1.5 shadow pointer-events-auto\" aria-label=\"Scroll down\"><i class=\"ph-bold ph-arrow-down\" aria-hidden=\"true\"></i></button></div></div></div>`;\n\
     const list = root.querySelector('[data-series-list]'), panel = root.querySelector('[data-series-panel]'), flow = root.querySelector('[data-series-whole]');\n\
     const id = () => cur.deck.cards[cur.i].id;\n\
-    const mark = () => { for (const b of list.querySelectorAll('[data-series-deck]')) b.setAttribute('aria-selected', String(b.dataset.seriesDeck === cur.deck.key)); };\n\
+    const mark = () => { root.querySelector('[data-series-read]').textContent = 'as of ' + day(cur.deck.read || s.read); for (const b of list.querySelectorAll('[data-series-deck]')) b.setAttribute('aria-selected', String(b.dataset.seriesDeck === cur.deck.key)); };\n\
     const wide = () => root.clientWidth >= WHOLE;\n\
     const strip = window.linkedSwiper.attach({\n\
       detail: panel, noun: 'part', width: () => root.clientWidth,\n\
       ids: () => s.decks.flatMap(d => d.cards.map(c => c.id)), sel: id,\n\
       head: () => headHtml(s, cur.deck, cur.i),\n\
-      body: x => { const at = find(s, x); return cardHtml(s, at.deck, at.i, { bare: true }); },\n\
+      body: x => { const at = find(s, x); return cardHtml(s, at.deck, at.i, { bare: true, data: o.data }); },\n\
       onPick: (x, via) => { cur = find(s, x); mark(); setTimeout(cue, 120); if (via !== 'show') o.onPick?.(id()); },\n\
       deck: () => full(),\n\
     });\n\
@@ -88982,7 +88956,7 @@ return (async () => {\n\
     let drawn = '';\n\
     const drawWhole = () => {\n\
       const key = [cur.deck.key, flow.clientWidth, flow.clientHeight].join();\n\
-      if (key !== drawn) { drawn = key; wholeInto(flow, s, cur.deck); flow.scrollTop = 0; }\n\
+      if (key !== drawn) { drawn = key; wholeInto(flow, s, cur.deck, o.data); flow.scrollTop = 0; }\n\
       for (const el of flow.querySelectorAll('[data-series-card]')) {\n\
         const on = cur.i > 0 && el.dataset.seriesCard === id();\n\
         el.classList.toggle('outline-2', on);\n\
@@ -89016,7 +88990,7 @@ return (async () => {\n\
 \n\
     const full = () => {\n\
       let last = id();\n\
-      shown ||= open(s, last, { onSlide: x => { last = x; if (x !== id()) go(x, 'deck'); }, onClose: () => { shown = null; setTimeout(() => { if (root.isConnected) go(last, 'deck'); }, 60); } });\n\
+      shown ||= open(s, last, { data: o.data, onSlide: x => { last = x; if (x !== id()) go(x, 'deck'); }, onClose: () => { shown = null; setTimeout(() => { if (root.isConnected) go(last, 'deck'); }, 60); } });\n\
     };\n\
  \n\
     const zoom = x => { if (x !== id()) go(x, 'list'); full(); };\n\
@@ -89025,7 +88999,7 @@ return (async () => {\n\
       if (hit('[data-series-action]')) return void o.action.onClick();\n\
       if (hit('[data-series-full]')) return void full();\n\
       const row = hit('[data-series-deck]')?.dataset.seriesDeck, part = hit('[data-series-part]')?.dataset.seriesPart;\n\
-      const card = flow.contains(e.target) && !hit('a') && hit('[data-series-card]')?.dataset.seriesCard;\n\
+      const card = flow.contains(e.target) && !hit('a, [data-told]') && hit('[data-series-card]')?.dataset.seriesCard;\n\
       if (card) return void zoom(card);\n\
       if (part || (row && row !== cur.deck.key)) go(part || row, 'list');\n\
     };\n\
@@ -89059,6 +89033,7 @@ return (async () => {\n\
   };\n\
 \n\
   const open = (s, id, o = {}) => {\n\
+    adopt(s);\n\
     const hit = find(s, id);\n\
     if (!hit || !window.swipeDeck) return null;\n\
  \n\
@@ -89066,7 +89041,7 @@ return (async () => {\n\
     const chips = () => {\n\
       const el = document.createElement('div');\n\
       el.className = 'flex flex-wrap gap-1.5 text-sm text-slate-600';\n\
-      el.innerHTML = `<h2 class=\"w-full lg:w-auto lg:mr-2 font-semibold text-base text-slate-700\">${esc(deck.title)}</h2>` + [...(deck.chips || []), 'as of ' + day(s.read)].map(t => `<span class=\"rounded-full bg-slate-100 px-2.5 py-0.5\">${esc(t)}</span>`).join('');\n\
+      el.innerHTML = `<h2 class=\"w-full lg:w-auto lg:mr-2 font-semibold text-base text-slate-700\">${esc(deck.title)}</h2>` + [...(deck.chips || []), 'as of ' + day(deck.read || s.read)].map(t => `<span class=\"rounded-full bg-slate-100 px-2.5 py-0.5\">${esc(t)}</span>`).join('');\n\
       return el;\n\
     };\n\
     const show = (d, i, replace) => {\n\
@@ -89077,7 +89052,7 @@ return (async () => {\n\
         innerClass: 'mx-auto', slideClass: '[container-type:size]',\n\
         index: k => ({ title: (d.cards[k].n ? d.cards[k].n + '. ' : '') + d.cards[k].title }),\n\
         render: (k, el) => {\n\
-          el.innerHTML = stageHtml(s, d, k);\n\
+          el.innerHTML = stageHtml(s, d, k, o);\n\
           for (const b of el.querySelectorAll('[data-series-go]')) b.addEventListener('click', () => own.deck.go(+b.dataset.seriesGo));\n\
           for (const b of el.querySelectorAll('[data-series-next]')) b.addEventListener('click', e => {\n\
             const to = find(s, e.currentTarget.dataset.seriesNext);\n\
@@ -102418,8 +102393,8 @@ window.FabDrawer = {\n\
 \n\
 \n\
 \n\
-              <div x-show=\"(activeTab === 'data' || activeTab === 'traffic' || activeTab === 'text') &amp;&amp; !kitIn[activeTab]\" class=\"p-3 text-sm text-base-content/50\"\n\
-                   x-text=\"kitError[activeTab] || 'Loading…'\" data-fab-pane-wait></div>\n\
+              <div x-show=\"(activeTab === 'data' || activeTab === 'traffic' || activeTab === 'text') &amp;&amp; !partIn[activeTab]\" class=\"p-3 text-sm text-base-content/50\"\n\
+                   x-text=\"partErr[activeTab] || 'Loading…'\" data-fab-pane-wait></div>\n\
               ${FAB_SEAT('data')}\n\
 \n\
               ${FAB_SEAT('traffic')}\n\
@@ -102841,7 +102816,7 @@ window.FabDrop = {\n\
         clearTimeout(this._floorRiseT);\n\
         if (!this.linkDrop || this.bottom || this.floorRise) return;\n\
         this._bottomRead();\n\
-        this._kitLoad('floor');\n\
+        this.openPart('floor');\n\
         this.floorRise = true;\n\
       },\n\
 \n\
@@ -103902,7 +103877,7 @@ window.FabFloor = {\n\
  \n\
 \n\
     const TURN = (tab) => `floorDrawn.${tab} &amp;&amp; `;\n\
-    const KIT_WAIT = (tab) => WAIT(`!kitIn.${KITS[tab]} &amp;&amp; (bottom === '${tab}' &amp;&amp; floorDrawn.${tab} || kitError.${KITS[tab]})`, 'kitError.' + KITS[tab]);\n\
+    const KIT_WAIT = (tab) => WAIT(`!partIn.${KITS[tab]} &amp;&amp; (bottom === '${tab}' &amp;&amp; floorDrawn.${tab} || partErr.${KITS[tab]})`, 'partErr.' + KITS[tab]);\n\
 \n\
  \n\
     const PART_BODY = (key) => WAIT(`!floorPartReady.${key} &amp;&amp; (floorShown === '${key}' || floorPartError.${key})`, 'floorPartError.' + key) + `\n\
@@ -104138,7 +104113,7 @@ window.FabFloor = {\n\
       async _floorPartLoad(key) {\n\
         const p = PARTS[key], here = () => !!window.__floorParts?.[key];\n\
         if (!p || this.floorPartReady[key]) return;\n\
-        const [file, kit] = await Promise.all([this._oneRead(p.file, () => this._selfLoad(p.file, here)), this._kitLoad(p.needs)]);\n\
+        const [file, kit] = await Promise.all([this._oneRead(p.file, () => this._selfLoad(p.file, here)), this.openPart(p.needs)]);\n\
         this.floorPartReady[key] = file && kit;\n\
         this.floorPartError[key] = file && kit ? '' : 'This tab could not be loaded on this page.';\n\
       },\n\
@@ -104273,7 +104248,7 @@ window.FabFloor = {\n\
       },\n\
       _floorDraw(tab) {\n\
         if (!this.floorDrawn[tab]) this.floorDrawn[tab] = true;\n\
-        if (KITS[tab]) this._kitLoad(KITS[tab]);\n\
+        if (KITS[tab]) this.openPart(KITS[tab]);\n\
         else if (tab === 'traffic') this._floorTrafficLoad();\n\
         else this._floorPartLoad(tab === 'prompts' ? this.floorList : tab);\n\
       },\n\
@@ -104287,7 +104262,7 @@ window.FabFloor = {\n\
       get floorSettled() {\n\
         const tab = this.bottom;\n\
         if (!this.FLOOR_SUBJECTS.includes(tab)) return '';\n\
-        const drawn = KITS[tab] ? this.floorDrawn[tab] && this.kitIn[KITS[tab]]\n\
+        const drawn = KITS[tab] ? this.floorDrawn[tab] && this.partIn[KITS[tab]]\n\
           : PARTS[this.floorShown] ? this.floorPartReady[this.floorShown] : this.floorTrafficReady;\n\
         return drawn && !this.floorLoading ? tab : '';\n\
       },\n\
@@ -104542,7 +104517,7 @@ window.FabFloor = {\n\
 \n\
         if (tab === 'search' && (search || files)) {\n\
           search = search || { q: '', group: 'files', ...files };\n\
-          if (this.bottom !== 'search' || !this._kitJoin('search') || !this.floorSearchIs?.(search)) { this.floorSearchOpen(search); return; }\n\
+          if (this.bottom !== 'search' || !this.partIn.search || !this.floorSearchIs?.(search)) { this.floorSearchOpen(search); return; }\n\
         }\n\
  \n\
 \n\
@@ -107736,7 +107711,7 @@ window.FabNotes = {\n\
         const subject = this._annSubject(doc);\n\
         this.notesView = 'card';\n\
         this.openFloor('notes');\n\
-        await this._kitLoad('floor'); await this.$nextTick();\n\
+        await this.openPart('floor'); await this.$nextTick();\n\
 \n\
  \n\
         const dock = this.$refs.noteDock || null;\n\
@@ -107858,7 +107833,7 @@ window.FabNotes = {\n\
         if (!K) return null;\n\
         doc = doc || this._subjectWin().document;\n\
         if (!(K.enabled && K.doc === doc)) {\n\
-          await this._kitLoad('floor'); await this.$nextTick();\n\
+          await this.openPart('floor'); await this.$nextTick();\n\
           K.enable({ doc, subject: this._annSubject(doc), host: this.$refs.noteHold || null });\n\
           this.annDocked = false;\n\
           this.annOn = true;\n\
@@ -107901,7 +107876,7 @@ window.FabNotes = {\n\
 \n\
         const again = () => { if (this.bottom === 'notes' && proxy && proxy.ownerDocument.activeElement === proxy) this._noteFocusField(); };\n\
         for (const ms of [50, 150, 400]) setTimeout(again, ms);\n\
-        this._kitLoad('floor').then(() => this.$nextTick(again));\n\
+        this.openPart('floor').then(() => this.$nextTick(again));\n\
       },\n\
 \n\
       _noteFocusField() {\n\
@@ -170590,6 +170565,100 @@ window.StageTransform = {\n\
   window.TitleTip = { open, close, refresh, text, fits, into, CSS, LINES, isOpen: () => !!current };\n\
 })();\n\
 ",
+  "lib/kits/told.js": "\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+(() => {\n\
+  const esc = s => window.esc(s ?? '');\n\
+  const ph = v => /^ph-[a-z0-9-]+$/.test(v || '') ? v : 'ph-dot';\n\
+  const num = v => Number(v).toLocaleString('en-US');\n\
+  const BYID = new Map();\n\
+  const usable = stages => Array.isArray(stages) && stages.length > 0 && stages.every(s => s?.id && s.title && typeof s.text === 'string');\n\
+\n\
+  const slotHtml = (s, name) => { const x = s.slots?.[name] || { label: name, icon: 'ph-brackets-curly' };\n\
+    return `<span data-told-slot=\"${esc(name)}\" class=\"inline-flex max-w-full items-center gap-1 rounded-md bg-slate-200 px-1.5 font-semibold text-slate-900\"><i class=\"ph ${ph(x.icon)} shrink-0\" aria-hidden=\"true\"></i>${esc(x.label)}</span>`; };\n\
+\n\
+\n\
+  const wordsHtml = (s, text) => text.replace(/([^\\n]{60,}[\\w,.;:)])\\n(?=[A-Za-z])/g, '$1 ').split(/(⟦\\w+⟧)/).map((p, i) => i % 2 ? slotHtml(s, p.slice(1, -1))\n\
+    : esc(p).replace(/^#{1,4} .*$/gm, m => `<b class=\"font-semibold text-slate-900\">${m}</b>`)).join('');\n\
+  const WORDS = 'whitespace-pre-wrap [overflow-wrap:anywhere] text-base leading-6.5 text-slate-800';\n\
+\n\
+  const limitsHtml = s => {\n\
+    const most = Math.max(1, ...(s.limits || []).filter(l => l.unit === 'characters').map(l => l.value));\n\
+    const key = s.api ? `<div class=\"contents\" data-title-tip=\"Answers instead where the Lenovo has a Gemini API key\"><i class=\"ph ph-key text-lg text-slate-500\" aria-hidden=\"true\"></i><span class=\"min-w-0\">with an API key</span><span class=\"hidden @sm:block\" aria-hidden=\"true\"></span><span class=\"text-right\">${esc(s.api)}</span></div>` : '';\n\
+    return key + (s.limits || []).map(l => `<div class=\"contents\"><i class=\"ph ${ph(l.icon)} text-lg text-slate-500\" aria-hidden=\"true\"></i><span class=\"min-w-0\">${esc(l.label)}</span>\n\
+      <span class=\"hidden @sm:block h-2 rounded-sm ${l.unit === 'characters' ? 'bg-slate-100' : ''}\" aria-hidden=\"true\">${l.unit === 'characters' ? `<span style=\"width:${Math.max(1, 100 * l.value / most)}%\" class=\"block h-full rounded-sm bg-slate-400\"></span>` : ''}</span>\n\
+      <span class=\"text-right tabular-nums\"><b class=\"font-semibold\">${num(l.value)}</b> ${esc(l.unit || '')}</span></div>`).join('');\n\
+  };\n\
+  const modelHtml = s => `<div class=\"flex flex-wrap items-center gap-x-4 gap-y-1\">\n\
+      <span class=\"inline-flex items-center gap-1.5 font-semibold text-slate-900\" data-title-tip=\"Answers on the Lenovo\"><i class=\"ph ph-robot text-xl text-primary\" aria-hidden=\"true\"></i>${esc(s.model)}</span></div>`;\n\
+\n\
+  const stageHtml = (s, o, on) => `<div data-told-stage=\"${esc(s.id)}\" ${on ? '' : 'hidden'} class=\"flex flex-col gap-3\">\n\
+      <div class=\"flex flex-wrap items-center justify-between gap-2\">${modelHtml(s)}\n\
+        ${s.cases ? `<span class=\"flex flex-wrap items-center gap-2\">${s.trial ? `<span class=\"inline-flex items-center gap-1 text-sm text-amber-800\" data-title-tip=\"These cases are a trial on ${esc(s.trial)}, not the daemon's runs\"><i class=\"ph ph-flask text-lg\" aria-hidden=\"true\"></i>trial on ${esc(s.trial)}</span>` : ''}${o.bare ? '' : `<button type=\"button\" data-told-cases=\"${esc(s.id)}\" data-told-data=\"${esc(o.data || '')}\" class=\"btn btn-primary btn-sm max-sm:h-11 max-sm:order-first gap-1.5\"><i class=\"ph ph-columns text-lg\" aria-hidden=\"true\"></i>Real cases</button>`}</span>` : ''}</div>\n\
+      <div class=\"@container max-sm:order-last\"><div class=\"grid grid-cols-[auto_minmax(0,1fr)_auto] @sm:grid-cols-[auto_auto_minmax(2rem,1fr)_auto] items-center gap-x-2 gap-y-1 text-sm text-slate-700\">${limitsHtml(s)}</div></div>\n\
+      <div data-told-words class=\"rounded-lg border border-slate-300 bg-white px-3.5 py-3 ${WORDS}\">${wordsHtml(s, s.text)}</div>\n\
+      ${(s.also || []).map(a => `<div class=\"flex flex-col gap-1.5\"><p class=\"flex items-start gap-1.5 text-sm font-semibold text-amber-800\"><i class=\"ph ph-arrow-bend-down-right text-lg\" aria-hidden=\"true\"></i>${esc(a.when)}</p>\n\
+        <div data-told-words class=\"rounded-lg border border-amber-600 bg-white px-3.5 py-3 ${WORDS}\">${wordsHtml(s, a.text)}</div></div>`).join('')}\n\
+    </div>`;\n\
+\n\
+  const html = (stages, o = {}) => {\n\
+    for (const s of stages) BYID.set(s.id, s);\n\
+    const at = stages.some(s => s.id === o.at) ? o.at : stages[0].id;\n\
+    return `<div data-told data-diagram=\"told-stage\" class=\"flex min-w-0 flex-col gap-3 text-slate-700\">\n\
+      ${stages.length > 1 ? `<div role=\"tablist\" aria-label=\"Instructions\" class=\"flex gap-1 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] sm:flex-wrap\">${stages.map(s => `<button type=\"button\" role=\"tab\" data-told-pick=\"${esc(s.id)}\" aria-selected=\"${s.id === at}\"\n\
+        class=\"inline-flex shrink-0 whitespace-nowrap min-h-8 max-sm:min-h-10 cursor-pointer items-center gap-1.5 rounded-md bg-slate-200 px-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-300 aria-selected:bg-slate-800 aria-selected:text-white\"><i class=\"ph ${ph(s.icon)} text-base\" aria-hidden=\"true\"></i>${esc(s.title)}</button>`).join('')}</div>` : ''}\n\
+      ${stages.map(s => stageHtml(s, o, s.id === at)).join('')}</div>`;\n\
+  };\n\
+\n\
+\n\
+ \n\
+  const frameUrl = (s, data) => {\n\
+    const u = new URL('../pages/inspection.html', location.href), use = new URLSearchParams(location.search).get('use');\n\
+    if (use) u.searchParams.set('use', use);\n\
+    u.hash = 'src=' + data + ':' + s.cases;\n\
+    return u.href;\n\
+  };\n\
+  const open = (s, o = {}) => window.swipeDeck?.open({\n\
+    count: 1, title: s.title, icon: 'ph-columns', slideScroll: false, innerClass: 'h-full w-full min-w-0', slideClass: '@container',\n\
+    render: (i, el) => {\n\
+      el.innerHTML = `<div class=\"grid h-full min-h-0 grid-cols-1 @min-[1500px]:grid-cols-[minmax(0,1fr)_minmax(0,2.6fr)]\">\n\
+        <div class=\"hidden min-h-0 overflow-y-auto border-r border-base-300 p-4 @min-[1500px]:block\">${html([s], { bare: true })}</div>\n\
+        <iframe src=\"${esc(frameUrl(s, o.data))}\" title=\"${esc(s.title)}: real cases\" class=\"block h-full w-full border-0 bg-base-200\"></iframe></div>`;\n\
+    },\n\
+  });\n\
+\n\
+  document.addEventListener('click', e => {\n\
+    const pick = e.target.closest?.('[data-told-pick]'), door = e.target.closest?.('[data-told-cases]');\n\
+    if (door) return void open(BYID.get(door.dataset.toldCases), { data: door.dataset.toldData });\n\
+    if (!pick) return;\n\
+    const root = pick.closest('[data-told]');\n\
+    for (const b of root.querySelectorAll('[data-told-pick]')) b.setAttribute('aria-selected', String(b === pick));\n\
+    for (const el of root.querySelectorAll('[data-told-stage]')) el.hidden = el.dataset.toldStage !== pick.dataset.toldPick;\n\
+  });\n\
+\n\
+  window.Told = { usable, html, open };\n\
+})();\n\
+",
   "lib/kits/traffic-log.js": "\n\
 \n\
  \n\
@@ -182603,11 +182672,8 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
 \n\
  \n\
  \n\
-\n\
-\n\
-\n\
  \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -182615,6 +182681,9 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
 \n\
  \n\
 \n\
+\n\
+ \n\
+\n\
  \n\
 \n\
  \n\
@@ -182622,48 +182691,78 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
 \n\
  \n\
  \n\
-window.viewParts = (own, where, table, shared) => {\n\
-  const asks = new Map(), live = () => window.Alpine.reactive(own)\n\
+ \n\
+ \n\
+\n\
+\n\
+window.viewParts = (own, where, table, shared, { load, failed, joined } = {}) => {\n\
+  const files = new Map(), asks = new Map(), live = () => window.Alpine.reactive(own)\n\
   const file = async (path) => window.gh?.load?.(path, { retry: true })\n\
-  const open = async (key) => {\n\
-    const { path, ns, needs = [], ahead = [] } = table[key]\n\
+  const here = (key) => !!window[table[key].ns]?.members\n\
+ \n\
+  const reach = (key, out = []) => {\n\
+    if (!out.includes(key)) { out.push(key); for (const k of table[key].needs || []) reach(k, out) }\n\
+    return out\n\
+  }\n\
+  load ??= file\n\
+  failed ??= (key, e) => {\n\
+    const why = window.GH.why(e), what = table[key].what\n\
+    window.__note?.(e, { where, why: what + ' did not load' })\n\
+    window.Alpine.store('toast')?.('warning', what + ' did not load: ' + why, 'alert-error', 5000)\n\
+    return why\n\
+  }\n\
+\n\
+  const once = (tries, key, make) => {\n\
+    if (tries.has(key)) return tries.get(key)\n\
     live().partErr[key] = ''\n\
+    tries.set(key, make(key).catch((e) => {\n\
+      tries.delete(key)\n\
+      live().partErr[key] = failed(key, e)\n\
+      return false\n\
+    }))\n\
+    return tries.get(key)\n\
+  }\n\
+  const bring = async (key) => {\n\
+    const { path, ns, ahead = [] } = table[key]\n\
     for (const p of ahead) file(p).catch(() => {})\n\
-    const [, ...up] = await Promise.all([file(path), ...needs.map(own.openPart)])\n\
-    if (up.includes(false)) throw new Error('a part it needs did not load')\n\
-    const part = window[ns]\n\
-    for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(part.members(shared)))) {\n\
-      live()[name] = d.value\n\
-      if (d.get) Object.defineProperty(own, name, d)\n\
-    }\n\
-    if (part.seats) {\n\
-      Object.assign(live().partSeats, part.seats(shared))\n\
-      await new Promise(drawn => window.Alpine.nextTick(drawn))\n\
-    }\n\
+    await load(path, () => here(key))\n\
+    if (!here(key)) throw new Error(path + ' set no window.' + ns)\n\
     return true\n\
   }\n\
+  const open = async (key) => {\n\
+    const [mine, ...up] = await Promise.all(reach(key).map(k => once(files, k, bring)))\n\
+    if (mine && up.includes(false)) throw new Error('a part it needs did not load')\n\
+    if (!mine || !own.joinPart(key)) { asks.delete(key); return false }\n\
+    return true\n\
+  }\n\
+  own.partIn = {}\n\
   own.partSeats = {}\n\
   own.partErr = {}\n\
  \n\
-\n\
  \n\
   own.drawPart = (el, html) => {\n\
-    if (html && !el.firstChild) queueMicrotask(() => {\n\
-      if (el.firstChild || !el.isConnected) return\n\
-      window.Alpine.mutateDom(() => { el.innerHTML = html })\n\
-      for (const child of [...el.children]) window.Alpine.initTree(child)\n\
+    if (!html || el._partDrawn) return\n\
+    el._partDrawn = true\n\
+    const box = document.createElement('template')\n\
+    box.innerHTML = html\n\
+    const nodes = [...box.content.childNodes]\n\
+    window.Alpine.mutateDom(() => {\n\
+      el.after(...nodes)\n\
+      for (const n of nodes) if (n.nodeType === 1) window.Alpine.initTree(n)\n\
     })\n\
   }\n\
-  own.openPart = (key) => {\n\
-    if (!asks.has(key)) asks.set(key, open(key).catch((e) => {\n\
-      asks.delete(key)\n\
-      const why = live().partErr[key] = window.GH.why(e), what = table[key].what\n\
-      window.__note?.(e, { where, why: what + ' did not load' })\n\
-      window.Alpine.store('toast')?.('warning', what + ' did not load: ' + why, 'alert-error', 5000)\n\
-      return false\n\
-    }))\n\
-    return asks.get(key)\n\
+  own.joinPart = (key) => {\n\
+    const fresh = reach(key).filter(k => !own.partIn[k]), view = live(), part = (k) => window[table[k].ns]\n\
+    if (!fresh.every(here)) return false\n\
+    for (const k of fresh) for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(part(k).members(shared)))) {\n\
+      view[name] = d.value\n\
+      if (d.get) Object.defineProperty(own, name, d)\n\
+    }\n\
+    for (const k of fresh) { Object.assign(view.partSeats, part(k).seats?.(shared)); view.partIn[k] = true }\n\
+    if (joined) fresh.forEach(joined)\n\
+    return true\n\
   }\n\
+  own.openPart = (key) => once(asks, key, open)\n\
   for (const [key, { doors = [], taps = [], rests = [] }] of Object.entries(table)) {\n\
     let last = null\n\
     for (const name of doors) own[name] = async function (...args) { if (await own.openPart(key)) return this[name](...args) }\n\
@@ -182676,7 +182775,7 @@ window.viewParts = (own, where, table, shared) => {\n\
   return own\n\
 }\n\
 \n\
-window.partSeat = (table, seat, key = '', again = '') => `<div class=\"contents\" x-effect=\"drawPart($el, partSeats.${seat})\"></div>${key && `\n\
+window.partSeat = (table, seat, key = '', again = '') => `<template data-part-seat=\"${seat}\" x-effect=\"drawPart($el, partSeats.${seat})\"></template>${key && `\n\
                 <div x-show=\"partErr.${key}\" x-cloak class=\"flex flex-wrap items-center gap-2 text-base text-error\" data-part-error>\n\
                   <span x-text=\"partErr.${key} &amp;&amp; '${table[key].what} did not load: ' + partErr.${key}\"></span>\n\
                   <button type=\"button\" @click=\"${again}\" class=\"btn btn-xs\">Try again</button></div>`}`\n\

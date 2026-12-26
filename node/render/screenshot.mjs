@@ -5,7 +5,10 @@
 //   node node/render/screenshot.mjs <page-path> [--build] [--ref <ref>]
 //       [--query <k=v&...>] [--hash <fragment>] [--out <png>] [--width N]
 //       [--height N] [--wait MS] [--full] [--touch] [--scale N] [--script <file>]
-//       [--eval <js>] [--measure] [--clip <selector>]
+//       [--eval <js>] [--measure] [--clip <selector>] [--now <ISO time>]
+//
+// --now starts the page's clock at that time, and it runs on from there: two
+// pictures of one page then show the same time, whenever each was taken.
 //
 // --eval runs a JS expression in the page after --script and before the shot,
 // and prints its result as `eval: <json>`, as home's tools/screenshot.mjs does,
@@ -86,6 +89,7 @@ function parseArgs(argv) {
     else if (a === '--script') o.script = argv[++i];
     else if (a === '--eval') o.eval = argv[++i];
     else if (a === '--clip') o.clip = argv[++i];
+    else if (a === '--now') { o.now = Date.parse(argv[++i]); if (Number.isNaN(o.now)) { console.error('--now takes an ISO time, such as 2026-01-02T03:04:00Z'); process.exit(2); } }
     else rest.push(a);
   }
   o.page = rest[0];
@@ -188,6 +192,11 @@ const ctx = await browser.newContext({
 if (process.env.SHOT_TOKEN) await ctx.addInitScript(() => {
   try { if (!localStorage.getItem('ghToken')) localStorage.setItem('ghToken', 'ghp_' + 'f'.repeat(36)); } catch {}
 });
+if (opts.now != null) await ctx.addInitScript((from) => {
+  // The date alone: Playwright's own clock takes over timers and frames too.
+  const Real = Date, now = () => Math.floor(from + performance.now());
+  window.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [now()])); } static now() { return now(); } };
+}, opts.now);
 const page = await ctx.newPage();
 
 // Intercept every request. Same-origin (loopback) goes to the static server;
