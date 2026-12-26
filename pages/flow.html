@@ -311,7 +311,7 @@ document.addEventListener('alpine:init', () => {
     build() {
       this.$refs.track.replaceChildren();
       this.deck = swipeDeck.core(this.n, (i, el) => this.render(i, el), {
-        start: this.cur, behavior: 'instant', innerClass: 'w-full', slidePad: 'px-4 pt-3 pb-24',
+        start: this.cur, behavior: 'instant', innerClass: 'w-full', slidePad: 'px-4 py-3',
       });
       this.$refs.track.append(this.deck.track);
       // While a move this page made is under way, the track reports the

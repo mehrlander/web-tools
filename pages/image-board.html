@@ -269,14 +269,14 @@
       ? `<button type="button" id="send" class="${ACT}" ${canSend() ? '' : 'disabled'}><i class="ph ph-paper-plane-tilt"></i><span>${sendLabel()}</span></button>`
       : `<button type="button" id="copy" class="${ACT}" ${S.picks.length ? '' : 'disabled'}><i class="ph ph-copy"></i><span>${S.copied === 'ok' ? 'Copied' : 'Copy'}</span></button>`;
     document.getElementById('foot').innerHTML = `
-      <div class="flex items-center gap-3 py-2.5 pl-4 pr-20">
+      <div class="flex items-center gap-3 py-2.5 px-4">
         <div class="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
           <span class="shrink-0 text-sm font-medium">${S.picks.length} picked</span>
           ${S.picks.map(p => `<button type="button" data-id="${esc(p.id)}" class="shrink-0 rounded border border-base-200 bg-base-100 p-1">${thumb(p)}</button>`).join('')}
         </div>
         ${action}
       </div>
-      ${S.call ? `<div class="flex flex-wrap items-center gap-x-3 gap-y-1 pb-2.5 pl-4 pr-20">
+      ${S.call ? `<div class="flex flex-wrap items-center gap-x-3 gap-y-1 pb-2.5 px-4">
         <input id="note" value="${esc(S.note)}" placeholder="Note" class="input input-sm min-w-0 flex-1 max-sm:text-base" ${closed() ? 'disabled' : ''}>
         ${pr && !closed() ? `<label class="flex items-center gap-1 text-sm"><input type="checkbox" id="post" class="checkbox checkbox-xs" ${S.post ? 'checked' : ''}>Post on #${esc(pr.n)}</label>` : ''}
         <span class="text-sm text-base-content/60">${closed() ? 'Closed' : S.sent ? `Sent ${(S.sent.picks || []).length} · ${window.GH.ago(S.sent.at)}` : 'Not sent'}</span>

@@ -49653,7 +49653,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
   <p x-show=\"left\" class=\"mx-4 mt-3 text-sm text-error break-words\" x-text=\"left?.text\" :data-title-tip=\"left?.tip || null\" data-matter-unread></p>\n\
   <div x-show=\"loading &amp;&amp; !m\" class=\"m-4 text-base-content/60\">Reading the matter…</div>\n\
     <template x-if=\"m\">\n\
-      <div class=\"pb-24\" data-part=\"matter-page\">\n\
+      <div class=\"pb-4\" data-part=\"matter-page\">\n\
   \n\
 \n\
         <header class=\"border-b border-base-300 px-4 pt-3 pb-3 lg:px-6\" data-part=\"matter\" data-at=\"matter\">\n\
@@ -63593,7 +63593,7 @@ document.addEventListener('alpine:init', function() {\n\
         scroll.className = 'min-h-0 flex-auto overflow-y-auto px-3.5 pt-3 pb-3';\n\
         const close = document.createElement('div');\n\
         close.setAttribute('data-at', 'turn-close');\n\
-        close.className = 'flex flex-none flex-col gap-0.5 border-t border-base-300 bg-base-100 py-1.5 pl-3.5 pr-16 empty:hidden';\n\
+        close.className = 'flex flex-none flex-col gap-0.5 border-t border-base-300 bg-base-100 px-3.5 py-1.5 empty:hidden';\n\
         shell.append(scroll, close);\n\
         el.replaceChildren(shell);\n\
         discussion(scroll, close);\n\
@@ -75640,7 +75640,7 @@ window.__trafficViewRegistered = true;\n\
                         </div>\n\
                       </template>\n\
                     </div>\n\
-                    <div class=\"shrink-0 flex items-end gap-2 max-sm:pr-20\" data-talk-compose>\n\
+                    <div class=\"shrink-0 flex items-end gap-2\" data-talk-compose>\n\
                       <textarea rows=\"2\" x-ref=\"talkDraft\" class=\"textarea textarea-sm text-base min-w-0 flex-1 resize-none leading-snug\" placeholder=\"Comment on this call\" aria-label=\"Comment on this call\"\n\
                                 x-model=\"talkDraft\" @keydown.enter=\"($event.metaKey || $event.ctrlKey) && ($event.preventDefault(), talkSend())\" data-talk-draft></textarea>\n\
                       <button type=\"button\" class=\"btn btn-sm btn-ghost border-base-300 shrink-0 gap-1.5\" :disabled=\"!!(!talkDraft.trim() || talkBusy)\" @click=\"talkSend()\"\n\
@@ -75936,8 +75936,7 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
 \n\
-\n\
-            <div x-show=\"aside && !asidesOff\" class=\"pointer-events-none absolute bottom-2 left-2 right-20 z-10 flex items-end gap-2\" data-aside>\n\
+            <div x-show=\"aside && !asidesOff\" class=\"pointer-events-none absolute inset-x-2 bottom-2 z-10 flex items-end gap-2\" data-aside>\n\
               <span class=\"pointer-events-auto inline-flex drop-shadow-sm\" x-html=\"sprite(aside?.who)\" :aria-label=\"castName(aside?.who)\"></span>\n\
               <div class=\"pointer-events-auto relative max-w-[28rem]\">\n\
                 <button type=\"button\" @click=\"asideAt++\" class=\"w-full rounded-2xl rounded-bl-sm border border-base-300 bg-base-100 py-1.5 pl-3 pr-6 text-left text-sm leading-snug shadow-md\">\n\
@@ -80737,7 +80736,7 @@ ${CARD}\n\
 \n\
         mount(el, 'userCallForm', { call: c, repo: c._repo, ref: c._ref, path: c._path, hosted: true, onAnswer: (entry) => this.answered(c, entry),\n\
                                     ...(inDeck ? { startView: c.id === deckCall ? deckView : '' } : { strip }) },\n\
-          '[&_.md-diff-change]:pt-3.5 [&_[data-call-card]]:pt-0 [&_[data-doc-send]]:mr-14 max-sm:[&_[data-doc-list]]:hidden max-sm:[&_[data-doc-drag-splitter]]:hidden!');\n\
+          '[&_.md-diff-change]:pt-3.5 [&_[data-call-card]]:pt-0 max-sm:[&_[data-doc-list]]:hidden max-sm:[&_[data-doc-drag-splitter]]:hidden!');\n\
       },\n\
  \n\
 \n\
@@ -114531,7 +114530,7 @@ window.FabFloor = {\n\
 \n\
 \n\
               ${LISTS_PAGE({ finds: '\\n                ' + FAB_SEAT('findTip') })}\n\
-              <div :aria-hidden=\"bottom === 'stage' ? 'false' : 'true'\" data-fab-floor-page=\"stage\" data-slide class=\"@container w-full shrink-0 h-full snap-start snap-always overflow-y-auto overscroll-y-contain p-2 pb-20\" data-fab-stage>${KIT_WAIT('stage')}\n\
+              <div :aria-hidden=\"bottom === 'stage' ? 'false' : 'true'\" data-fab-floor-page=\"stage\" data-slide class=\"@container w-full shrink-0 h-full snap-start snap-always overflow-y-auto overscroll-y-contain p-2\" data-fab-stage>${KIT_WAIT('stage')}\n\
                 ${FAB_SEAT('stage', TURN('stage'))}\n\
               </div>\n\
 \n\
@@ -122638,7 +122637,7 @@ window.FabStage = {\n\
 \n\
                 <div class=\"flex flex-col gap-2\">\n\
                 <template x-if=\"dropCard\">\n\
-                <article class=\"relative @3xl:mr-16 rounded-box border border-base-300 bg-base-100 shadow-sm overflow-hidden min-w-0\" data-fab-floor-drop :data-kind=\"dropCard.reading.kind\">\n\
+                <article class=\"relative rounded-box border border-base-300 bg-base-100 shadow-sm overflow-hidden min-w-0\" data-fab-floor-drop :data-kind=\"dropCard.reading.kind\">\n\
                   <a :href=\"dropCardPrimary?.href || dropCard.uri || null\" :target=\"dropCardPrimary?.how === 'link' ? '_blank' : null\" rel=\"noopener\"\n\
                      @click=\"dropCardPick(dropCardPrimary, $event)\" data-fab-drop-primary :data-fab-drop-do=\"dropCardPrimary?.how === 'link' ? null : dropCardPrimary?.how\"\n\
                      :data-fab-drop-elsewhere=\"dropCardPrimary?.how === 'link' ? '' : null\"\n\
@@ -122676,7 +122675,7 @@ window.FabStage = {\n\
                       </template>\n\
                     </div>\n\
                   </a>\n\
-                  <div class=\"flex items-center gap-1 min-w-0 border-t border-base-300 bg-base-200/40 pl-3 pr-16 @3xl:pr-3 py-1 text-xs text-base-content/50\" data-fab-drop-source>\n\
+                  <div class=\"flex items-center gap-1 min-w-0 border-t border-base-300 bg-base-200/40 px-3 py-1 text-xs text-base-content/50\" data-fab-drop-source>\n\
                     <i class=\"ph ph-link-simple shrink-0\"></i>\n\
                     <span class=\"min-w-0 truncate font-mono\" x-text=\"dropCardSource\" :data-title-tip=\"'Dropped link: ' + (dropCard.uri || dropCard.text)\" data-fab-drop-uri></span>\n\
                   </div>\n\
@@ -143949,7 +143948,7 @@ window.FabTuck = {\n\
       bar.className = 'relative flex shrink-0 items-center gap-2 px-2 '\n\
         + (w ? 'h-10 border-b border-base-300' : 'h-12 pt-1.5 cursor-row-resize touch-none select-none');\n\
       grip.hidden = fold.hidden = w;\n\
-      host.className = 'min-w-0 pb-24 ' + (w ? 'px-6 pt-5' : 'px-4 pt-1');\n\
+      host.className = 'min-w-0 ' + (w ? 'px-6 py-5' : 'px-4 pt-1 pb-3');\n\
       if (w) right.replaceChildren(...[delta, chip, sw && el('span', { class: 'mx-1 h-5 w-px bg-base-300', 'aria-hidden': 'true' }), sw, publish].filter(Boolean));\n\
       else { right.replaceChildren(chip, publish); if (sw) swRow.append(sw); }\n\
       swRow.hidden = w || !sw || kb;\n\
@@ -145797,9 +145796,8 @@ window.FabTuck = {\n\
     const repairs = isDefault && touched.some(r => r.repair === 'yes');\n\
 \n\
 \n\
- \n\
     const card = el('div', {\n\
-      class: 'not-prose fixed z-[85] bottom-24 left-3 right-3 sm:bottom-3 sm:right-auto sm:w-96 rounded-box border border-base-300 '\n\
+      class: 'not-prose fixed z-[85] bottom-3 left-3 right-3 sm:right-auto sm:w-96 rounded-box border border-base-300 '\n\
            + 'bg-base-100 p-3 text-sm shadow-xl text-base-content',\n\
       'data-annotate-ui': '', 'data-md-edit-receipt': '', role: 'status',\n\
     });\n\
@@ -188676,7 +188674,7 @@ window.StageTransform = {\n\
 \n\
     const close = document.createElement('div');\n\
     close.dataset.at = 'turn-close';\n\
-    close.className = 'flex flex-none flex-col gap-0.5 border-t border-base-300 bg-base-100 py-1.5 pl-3.5 pr-16 empty:hidden';\n\
+    close.className = 'flex flex-none flex-col gap-0.5 border-t border-base-300 bg-base-100 px-3.5 py-1.5 empty:hidden';\n\
     shell.append(talk, pane, close, foot, row);\n\
     el.append(shell);\n\
     o.discussion?.(talk, close);\n\
@@ -188797,7 +188795,7 @@ window.StageTransform = {\n\
       if (!v) return;\n\
       if (v.disc) {\n\
         const s = document.createElement('div');\n\
-        s.className = 'h-full overflow-y-auto px-3.5 pt-3 pb-20';\n\
+        s.className = 'h-full overflow-y-auto px-3.5 py-3';\n\
         s.dataset.at = 'discussion';\n\
         target.replaceChildren(s);\n\
         o.discussion(s);\n\
