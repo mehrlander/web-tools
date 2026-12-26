@@ -56,4 +56,17 @@ export default async (page) => {
   console.log('CLOSED ' + JSON.stringify(await said()));
   await press(OUT); await press(AT);
   console.log('AGAIN  ' + JSON.stringify(await said()));
+  // PIVOT_FIELD=rows:0 leaves that field's settings open in the shot.
+  if (process.env.PIVOT_FIELD) {
+    const field = page.locator(`[data-pivot-open="${process.env.PIVOT_FIELD}"]`);
+    await field.scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
+    await field.click(); await page.waitForTimeout(600);
+    console.log('FIELD  ' + JSON.stringify(await page.evaluate(() => {
+      const t = document.querySelector('[data-pivot-tip]'), r = t?.getBoundingClientRect();
+      const top = r && document.elementFromPoint(r.left + r.width / 2, r.top + 20);
+      return { open: !!t && !t.hidden, onTop: !!top && t.contains(top), at: r && [r.left, r.top, r.right, r.bottom].map(Math.round), text: t?.innerText.replace(/\s*\n\s*/g, ' | ') };
+    })));
+    // The shot resizes the window, which closes a panel-tip, so this takes its own.
+    if (process.env.PIVOT_SHOT) await page.screenshot({ path: process.env.PIVOT_SHOT });
+  }
 };

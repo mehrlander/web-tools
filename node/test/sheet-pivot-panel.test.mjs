@@ -2,7 +2,8 @@
 // the panel the Sheet mode shows while one of its cells is selected
 // (kits/viewer-sheet-pivot.js). The workbook is written here, with an area
 // filled in each way the reader words: filtered items, a page choice, a sort by
-// a value, a share of a total, a calculated field and grouped dates.
+// a value, a share of a total, a calculated field, grouped dates, a renamed
+// field, and the layout, subtotals and formats Excel keeps in its dialogs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
@@ -22,17 +23,17 @@ const CACHE = `<?xml version="1.0"?><pivotCacheDefinition xmlns="${MAIN}" record
     <cacheField name="Fund">${shared(['Trust', 'General', 'Roads', 'Old fund'])}</cacheField>
     <cacheField name="Agency">${shared(['DRS', 'OFM', 'WSP', 'LNI', null])}</cacheField>
     <cacheField name="Status">${shared(['Open', 'Closed'])}</cacheField>
-    <cacheField name="Date"><sharedItems/><fieldGroup base="3"><groupItems count="3"><s v="Jan"/><s v="Feb"/><s v="Mar"/></groupItems></fieldGroup></cacheField>
-    <cacheField name="Amount"><sharedItems containsNumber="1"/></cacheField>
+    <cacheField name="Date"><sharedItems/><fieldGroup base="3"><rangePr groupBy="months" startDate="2026-01-01T00:00:00" endDate="2026-04-01T00:00:00"/><groupItems count="3"><s v="Jan"/><s v="Feb"/><s v="Mar"/></groupItems></fieldGroup></cacheField>
+    <cacheField name="Amount"><sharedItems containsNumber="1" minValue="1" maxValue="2500"/></cacheField>
     <cacheField name="Net" formula="Amount*2" databaseField="0"/>
     <cacheField name="Memo"/>
   </cacheFields></pivotCacheDefinition>`;
 
 // As Excel ends a short one: with an <x14:pivotTableDefinition> of its own.
 const PIVOT = `<?xml version="1.0"?>
-<pivotTableDefinition xmlns="${MAIN}" name="By fund" cacheId="4"><location ref="A5:C8" firstHeaderRow="1" firstDataRow="1" firstDataCol="1" rowPageCount="2" colPageCount="1"/>
+<pivotTableDefinition xmlns="${MAIN}" name="By fund" cacheId="4" rowGrandTotals="0"><location ref="A5:C8" firstHeaderRow="1" firstDataRow="1" firstDataCol="1" rowPageCount="2" colPageCount="1"/>
   <pivotFields>
-    <pivotField axis="axisRow" sortType="descending">${items([[0], [1], [2], [3, 'm="1"']])}<autoSortScope><pivotArea><references><reference field="4294967294"><x v="1"/></reference></references></pivotArea></autoSortScope></pivotField>
+    <pivotField axis="axisRow" sortType="descending" name="Fund name" outline="0" showAll="0" defaultSubtotal="0" insertBlankRow="1">${items([[0], [1], [2], [3, 'm="1"']])}<autoSortScope><pivotArea><references><reference field="4294967294"><x v="1"/></reference></references></pivotArea></autoSortScope></pivotField>
     <pivotField axis="axisRow">${items([[2], [0, 'h="1"'], [1], [3], [4]])}</pivotField>
     <pivotField axis="axisPage">${items([[0], [1]])}</pivotField>
     <pivotField axis="axisCol">${items([[2], [0], [1]])}</pivotField>
@@ -41,7 +42,7 @@ const PIVOT = `<?xml version="1.0"?>
   <rowFields><field x="0"/><field x="1"/></rowFields>
   <colFields><field x="3"/><field x="-2"/></colFields>
   <pageFields><pageField fld="2" item="1"/><pageField fld="4"/></pageFields>
-  <dataFields><dataField name="Sum of Amount" fld="4"/><dataField name="Share" fld="5" subtotal="average" showDataAs="percentOfRow"/></dataFields>
+  <dataFields><dataField name="Sum of Amount" fld="4" numFmtId="4"/><dataField name="Share" fld="5" subtotal="average" showDataAs="percentOfRow"/></dataFields>
   <filters><filter fld="0" type="count" iMeasureFld="0"><autoFilter><filterColumn><top10 val="10"/></filterColumn></autoFilter></filter></filters>
   <extLst><ext><x14:pivotTableDefinition xmlns:x14="urn:x14" hideValuesRow="1"/></ext></extLst>
 </pivotTableDefinition>`;
@@ -83,11 +84,25 @@ test('a pivot names its fields by area, with its filters, sorts and sums in word
   assert.equal(p.name, 'By fund', 'Excel\'s own <x14:pivotTableDefinition> does not blank it');
   assert.deepEqual(said('filters'), ['Status | Closed', 'Amount | all']);
   assert.deepEqual(said('columns'), ['Date', 'Values'], 'months in their own order are not called a manual one');
-  assert.deepEqual(said('rows'), ['Fund | top 10 by Sum of Amount | ↓ by Share', 'Agency | without DRS | manual order']);
+  assert.deepEqual(said('rows'), ['Fund name | top 10 by Sum of Amount | ↓ by Share', 'Agency | without DRS | manual order']);
   assert.deepEqual(said('values'), ['Sum of Amount', 'Share | Average of Net | Amount*2 | % of row total']);
-  assert.deepEqual(p.fields.map(f => [f.name, f.areas.join()]), [['Fund', 'rows'], ['Agency', 'rows'], ['Status', 'filters'],
+  assert.deepEqual(p.fields.map(f => [f.name, f.areas.join()]), [['Fund name', 'rows'], ['Agency', 'rows'], ['Status', 'filters'],
     ['Date', 'columns'], ['Amount', 'filters,values'], ['Net', 'values'], ['Note to self', '']]);
   assert.deepEqual([p.source.text, p.source.place, p.source.records], ['Spending', { sheet: 'Data', ref: 'A1:B3' }, 2]);
+});
+
+test('a field says what Excel keeps in its settings dialogs, and leaves out what does not apply', () => {
+  const p = kit.pivotSetup(xl, part), about = (i) => p.fields[i].about.map(a => a.join(': '));
+  assert.deepEqual(about(0), ['Source name: Fund', 'Sort: ↓ by Share', 'Filter: top 10 by Sum of Amount', 'Subtotals: none', 'Layout: tabular, blank row after each']);
+  assert.deepEqual(about(1), ['Sort: manual order', 'Empty items: shown'], 'the last row field heads no group');
+  assert.deepEqual(about(3).slice(0, 2), ['Grouped: by month, 2026-01-01 → 2026-04-01', 'Empty items: shown']);
+  assert.deepEqual(about(4), ['Range: 1 → 2,500']);
+  assert.deepEqual(p.values.map(v => v.about.map(a => a.join(': '))), [['Source field: Amount', 'Summary: Sum', 'Format: 1,234.50'],
+    ['Source field: Net', 'Summary: Average', 'Shown as: % of row total', 'Formula: Amount*2']]);
+  assert.deepEqual(p.fields[1].items.map(x => (x.on ? '+' : '-') + x.name), ['+WSP', '-DRS', '+OFM', '+LNI', '+(blank)']);
+  assert.deepEqual(p.fields[2].items.map(x => (x.on ? '+' : '-') + x.name), ['-Open', '+Closed'], 'the one item a page filter picks');
+  assert.deepEqual(p.fields.filter(f => f.filtered).map(f => f.name), ['Fund name', 'Agency', 'Status']);
+  assert.deepEqual(p.layout, { form: 'tabular', totals: 'columns' });
 });
 
 test('a filter names the items it leaves or drops while they are few, and counts them after that', () => {
@@ -130,9 +145,9 @@ test('the panel shows while a cell of the pivot is selected, and leaves with the
   assert.equal(panel().hidden, true);
   tap('B6');
   assert.equal(panel().hidden, false);
-  assert.match(text(panel()), /^By fund Spending ?2 records/);
+  assert.match(text(panel()), /^PivotTable fields By fund Spending ?2 records/);
   assert.match(area('filters'), /^Filters ?Status ?Closed ?Amount ?all$/);
-  assert.match(area('values'), /Share ?Average of Net \(Amount\*2\) · % of row total$/);
+  assert.match(area('values'), /Share ?Average of Net · % of row total$/);
   tap('A10');
   assert.equal(panel().hidden, true, 'a cell below the pivot is outside it');
   tap('B2');
@@ -164,6 +179,28 @@ test('with a mouse it waits for the button to come up, so it never opens under t
   assert.equal(panel().hidden, true);
   press('pointerup', document);
   assert.equal(panel().hidden, false);
+});
+
+test('a field pressed opens its settings, and a second press, Escape or leaving the pivot closes them', async () => {
+  loadKit('panel-tip', { window });
+  tap('B6');
+  const tip = () => document.querySelector('[data-pivot-tip]'), agency = panel().querySelector('[data-pivot-open="rows:1"]');
+  fire(agency, 'click');
+  assert.equal(tip().hidden, false);
+  assert.equal(agency.getAttribute('aria-expanded'), 'true');
+  assert.match(text(tip()), /^Agency Rows Sort ?Manual order/);
+  assert.deepEqual([...tip().querySelectorAll('[data-off]')].map(text), ['DRS']);
+  fire(agency, 'click');
+  assert.equal(tip().hidden, true);
+  assert.equal(agency.getAttribute('aria-expanded'), 'false');
+  fire(panel().querySelector('[data-pivot-open="fields:6"]'), 'click');
+  assert.match(text(tip()), /Not in use/);
+  fire(document, 'keydown', 'KeyboardEvent', { key: 'Escape' });
+  assert.equal(tip().hidden, true);
+  fire(agency, 'click');
+  tap('A10');
+  assert.equal(tip().hidden, true);
+  tap('B6');
 });
 
 test('a field pointed at is marked in the list and in its areas, and the source link selects the source', async () => {
