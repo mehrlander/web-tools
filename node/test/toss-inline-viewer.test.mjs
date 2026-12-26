@@ -58,6 +58,15 @@ test('Toss mounts files into its own surface and keeps code and content refs dis
   assert.equal(h.win.__tossSurface, null);
 });
 
+// Beside the address, a walkthrough's keys start it once for the shell and once for the document.
+test('a document\'s address holds its walkthrough before the shell\'s files are asked for', async () => {
+  const h = harness();
+  h.win.history.replaceState(null, '', '#data=other/repo:readme.md&look=261226-abc123');
+  const shown = h.showFile('other/repo:readme.md', { fragment: 'look=261226-abc123' });
+  assert.equal(h.win.location.hash, '#data=other/repo:readme.md#look=261226-abc123');
+  await shown;
+});
+
 test('an inline envelope item remains local and pasted links stay distinct from HTML gz links', async () => {
   const h = harness({ name: 'inline.md', spec: null });
   await h.showData('# Local');

@@ -2071,6 +2071,11 @@ return (async () => {\n\
     };\n\
   }\n\
 \n\
+  // Alpine can reach a page's own mount before fab.js is in: Toss starts Alpine to draw\n\
+  // a document while its launcher is still on the way. This answers `fab()` until fab.js\n\
+  // registers the component of that name, which comes first from then on and starts the mount.\n\
+  if (typeof window !== 'undefined') window.fab = () => ({});\n\
+\n\
   // The FAB is standing equipment: every page that boots this chain gets one\n\
   // unless it mounts its own or opts out with data-no-fab on <html>/<body>.\n\
   // A page with no Alpine gets it pulled in, which is a real cost paid for a\n\

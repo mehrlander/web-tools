@@ -68,3 +68,16 @@ test('the open panel\'s own loop keeps the dock it found, and searches again whe
   f.frame();
   assert.equal(f.searches, 3, 'five seconds on, it looks again for a dock that came some other way');
 });
+
+// A walkthrough that restarts has the launcher leave the card and join the next one
+// while its colours are still fading back (Toss, on the owner's iPhone, 2026-12-26).
+test('the card is handed the launcher\'s colours whole, never one caught fading', async (t) => {
+  const { d, doc } = await mountFab(t, 'data-look');
+  const disc = doc.querySelector('[data-fab-wrap] > [role=button]');
+  const wearing = (color) => { disc.style.backgroundColor = color; return d._skin = d._readSkin(); };
+  assert.equal(wearing('rgba(0, 0, 0, 0)'), null, 'with none seen whole yet, the card keeps its own');
+  assert.equal(wearing('rgb(255, 255, 0)').face, 'rgb(255, 255, 0)');
+  assert.equal(wearing('rgba(255, 255, 0, 0.4)').face, 'rgb(255, 255, 0)');
+  assert.equal(wearing('rgba(0, 0, 0, 0)').face, 'rgb(255, 255, 0)');
+  assert.equal(wearing('rgb(9, 9, 9)').face, 'rgb(9, 9, 9)', 'a colour changed at rest is taken up');
+});

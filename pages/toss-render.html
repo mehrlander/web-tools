@@ -1928,8 +1928,12 @@ document.addEventListener('click',function(e){
     const address = local || !source || source === 'inline' ? '' : source;
     const ref = refForIn(SELECTED, {}, DATA_VIEWER_REPO, 'lib/alpineComponents/viewer.js') || options.codeRef || dataViewerRef();
     const routeHash = () => '#data=' + (address || 'inline') + (fragment ? '#' + fragment : '');
+    const keepAddress = () => { try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {} };
     try {
       if (options.text != null) fragment = 'gz=' + await gzipB64(options.text) + (fragment ? '&' + fragment : '');
+      // Written before the shell loads: a walkthrough's keys still beside the address
+      // (`&look=`) would have the shell start it now, and the document start it again.
+      keepAddress();
       if (forcedWidth) {
         // A real frame preserves viewport media queries at the requested width.
         const shellRef = refForIn(SELECTED, {}, DATA_VIEWER_REPO, 'pages/toss-render.html') || ref;
@@ -1938,10 +1942,10 @@ document.addEventListener('click',function(e){
         window.__tossDataAddress = item => {
           const params = new URLSearchParams(fragment); params.set('item', item); fragment = params.toString();
           dataRequest.options.fragment = fragment;
-          try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+          keepAddress();
         };
         tossLinkFn = async () => absUrl(routeHash());
-        try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+        keepAddress();
         return;
       }
       const runtime = await dataRuntime(ref);
@@ -1982,11 +1986,11 @@ document.addEventListener('click',function(e){
           fragment = window.UrlParams.withKey(fragment, 'item', item);
           dataRequest = { src: address, options: { ...options, text: undefined, gz: '', fragment } };
           try { if (window.__fabHosted) window.parent.__tossDataAddress?.(item); } catch (e) {}
-          try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+          keepAddress();
         },
       });
       tossLinkFn = async () => absUrl(routeHash());
-      try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+      keepAddress();
       applyWidth();
       await dataHost.ready;
       if (sequence !== dataSequence) return;
@@ -1995,7 +1999,7 @@ document.addEventListener('click',function(e){
         if (sequence !== dataSequence) return;
         fragment = window.UrlParams.withKey(fragment, key, value);
         dataRequest.options.fragment = fragment;
-        try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+        keepAddress();
       });
     } catch (e) {
       if (sequence === dataSequence) showEmpty('Could not read the file: ' + (e.message || e), /404|401|403/.test(String(e)));

@@ -2069,6 +2069,11 @@ return (async () => {\n\
   }\n\
 \n\
  \n\
+\n\
+ \n\
+  if (typeof window !== 'undefined') window.fab = () => ({});\n\
+\n\
+ \n\
  \n\
 \n\
 \n\
