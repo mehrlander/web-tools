@@ -4342,13 +4342,20 @@ document.addEventListener('alpine:init', () => {\n\
       return [{ name: 'Sends events to', icon: 'ph-broadcast', cls: 'text-accent', items: side('out') },\n\
         { name: 'Hears events from', icon: 'ph-ear', cls: 'text-info', items: side('in') }];\n\
     },\n\
+ \n\
+ \n\
+    get selFam() {\n\
+      const k = this.sel;\n\
+      return k.startsWith('file:') ? this.famOfFile.get(k.slice(5)) || '' : k.startsWith('route:') ? '' : k;\n\
+    },\n\
     get lines() { return memo(this.data, 'lines', data => new Map((data?.files || []).map(f => [f.path, f.lines]))); },\n\
     get fileBy() { return memo(this.data, 'fileBy', data => new Map((data?.files || []).map(f => [f.path, f]))); },\n\
 \n\
  \n\
+\n\
  \n\
     choose(key, keep) {\n\
-      this.sel = this.sel === key && !keep ? '' : key;\n\
+      this.sel = this.sel === key && this.tipOpen && !keep ? '' : key;\n\
       if (this.sel) this.$nextTick(() => this.openTip()); else this.tipOpen = false;\n\
       try {\n\
         const u = new URL(location.href);\n\
@@ -4787,7 +4794,7 @@ document.addEventListener('alpine:init', () => {\n\
         : this.size === 'draw' ? Math.max(0, ...n.files.map(p => draw.get(p) || 0)) : n[this.size] || 0;\n\
       const max = Math.max(1, ...g.nodes.map(metric)), big = this.grain === 'families' ? 30 : 20;\n\
       const rad = n => 2.5 + Math.sqrt(metric(n) / max) * big;\n\
-      const sel = this.sel, touched = new Set();\n\
+      const sel = this.selFam, touched = new Set();\n\
       if (sel) for (const l of g.links) { const a = g.nodes[l.i], b = g.nodes[l.j]; if (a.fam === sel || b.fam === sel) { touched.add(a.fam); touched.add(b.fam); } }\n\
       let lines = '', rings = '', dots = '', labels = '';\n\
       for (const l of g.links) {\n\
@@ -4832,8 +4839,8 @@ document.addEventListener('alpine:init', () => {\n\
       const fileAt = new Map(), famAt = new Map();\n\
       let a = -Math.PI / 2, lines = '', dots = '', labels = '';\n\
       const out = new Set(), inn = new Set();\n\
-      for (const e of this.famEdges) { if (e.from === this.sel) out.add(e.to); if (e.to === this.sel) inn.add(e.from); }\n\
-      const hue = F => F.key === this.sel ? 'var(--color-primary)' : out.has(F.key) ? 'var(--color-accent)' : inn.has(F.key) ? 'var(--color-info)' : 'color-mix(in oklab,var(--color-base-content) 35%,transparent)';\n\
+      for (const e of this.famEdges) { if (e.from === this.selFam) out.add(e.to); if (e.to === this.selFam) inn.add(e.from); }\n\
+      const hue = F => F.key === this.selFam ? 'var(--color-primary)' : out.has(F.key) ? 'var(--color-accent)' : inn.has(F.key) ? 'var(--color-info)' : 'color-mix(in oklab,var(--color-base-content) 35%,transparent)';\n\
       const line = (p, q) => `<line x1=\"${p[0]}\" y1=\"${p[1]}\" x2=\"${q[0]}\" y2=\"${q[1]}\" class=\"stroke-[var(--color-base-300)]\" stroke-width=\"1\"/>`;\n\
       const label = (r, ang, text, size, bold, key) => {\n\
         const deg = ang * 180 / Math.PI, flip = Math.cos(ang) < 0, [x, y] = at(r, ang);\n\
@@ -4850,7 +4857,7 @@ document.addEventListener('alpine:init', () => {\n\
           const fs = 2 * Math.PI * F.files.length / total, fa = b + fs / 2, fp = at(rings[2], fa);\n\
           famAt.set(F.key, fa);\n\
           lines += line(lp, fp);\n\
-          const on = F.key === this.sel;\n\
+          const on = F.key === this.selFam;\n\
           dots += `<circle cx=\"${fp[0]}\" cy=\"${fp[1]}\" r=\"${on ? 7 : 5}\" fill=\"${hue(F)}\" data-node=\"${esc(F.key)}\" role=\"button\" tabindex=\"0\" aria-label=\"${esc(F.title)}\" class=\"cursor-pointer${on ? ' stroke-[var(--color-base-100)]' : ''}\"${on ? ' stroke-width=\"2\"' : ''}/>`;\n\
           if (on || (S >= 600 && (F.files.length > 1 || out.has(F.key) || inn.has(F.key)))) labels += label(rings[2], fa, F.title, 10, on, F.key);\n\
           F.files.forEach((p, i) => {\n\
@@ -4868,12 +4875,12 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
       let wires = '';\n\
       const famOf = this.famOfFile;\n\
-      if (this.sel) for (const e of data.edges) {\n\
+      if (this.selFam) for (const e of data.edges) {\n\
         const fa = famOf.get(e.from), fb = famOf.get(e.to);\n\
-        if (fa === fb || (fa !== this.sel && fb !== this.sel) || !fileAt.has(e.from) || !fileAt.has(e.to)) continue;\n\
+        if (fa === fb || (fa !== this.selFam && fb !== this.selFam) || !fileAt.has(e.from) || !fileAt.has(e.to)) continue;\n\
         const p = at(rings[3] - 4, fileAt.get(e.from)), q = at(rings[3] - 4, fileAt.get(e.to));\n\
         const m = at(rings[1] * 0.5, (fileAt.get(e.from) + fileAt.get(e.to)) / 2);\n\
-        wires += `<path d=\"M${p[0]} ${p[1]}Q${(m[0] + c) / 2} ${(m[1] + c) / 2} ${q[0]} ${q[1]}\" class=\"fill-none ${fa === this.sel ? 'stroke-[var(--color-accent)]' : 'stroke-[var(--color-info)]'} opacity-50\" stroke-width=\"1.25\"/>`;\n\
+        wires += `<path d=\"M${p[0]} ${p[1]}Q${(m[0] + c) / 2} ${(m[1] + c) / 2} ${q[0]} ${q[1]}\" class=\"fill-none ${fa === this.selFam ? 'stroke-[var(--color-accent)]' : 'stroke-[var(--color-info)]'} opacity-50\" stroke-width=\"1.25\"/>`;\n\
       }\n\
       dots += `<circle cx=\"${root[0]}\" cy=\"${root[1]}\" r=\"8\" class=\"fill-[var(--color-neutral)]\"/>`;\n\
       return `<svg viewBox=\"0 0 ${S} ${S}\" width=\"${S}\" height=\"${S}\" class=\"block\" font-family=\"inherit\" role=\"img\" aria-label=\"Web Tools source code as a radial tree: layers, families, files\">${lines}<g class=\"pointer-events-none\">${wires}</g>${dots}${labels}</svg>`;\n\
@@ -4889,8 +4896,8 @@ document.addEventListener('alpine:init', () => {\n\
       const W = Math.max(280, this.figW - 12), gap = 6;\n\
       const ncol = Math.max(2, Math.floor(W / 150)), cw = (W - gap * (ncol - 1)) / ncol;\n\
       const out = new Set(), inn = new Set(), users = this.famUsers;\n\
-      for (const e of this.famEdges) { if (e.from === this.sel) out.add(e.to); if (e.to === this.sel) inn.add(e.from); }\n\
-      const tone = F => F.key === this.sel ? 'primary' : out.has(F.key) ? 'accent' : inn.has(F.key) ? 'info' : F.kind === 'audience' ? 'ghost' : 'neutral';\n\
+      for (const e of this.famEdges) { if (e.from === this.selFam) out.add(e.to); if (e.to === this.selFam) inn.add(e.from); }\n\
+      const tone = F => F.key === this.selFam ? 'primary' : out.has(F.key) ? 'accent' : inn.has(F.key) ? 'info' : F.kind === 'audience' ? 'ghost' : 'neutral';\n\
       const main = [];\n\
       for (const L of data.layers) {\n\
         if (this.layer && this.layer !== L.key) continue;\n\
@@ -4907,7 +4914,7 @@ document.addEventListener('alpine:init', () => {\n\
             sub: [F.files.length > 1 ? F.files.length + ' files' : '', ln.toLocaleString() + ' ln', bun ? fmt(bun) : '', users.get(F.key) ? 'used by ' + users.get(F.key) : ''].filter(Boolean).join(' · '),\n\
             lines: others.length ? [others.slice(0, 5).join(' · ') + (others.length > 5 ? ' +' + (others.length - 5) : '')] : [] };\n\
           const c = colY.indexOf(Math.min(...colY)), x = c * (cw + gap);\n\
-          const b = D.box(nd, x, colY[c], cw, { sel: this.sel });\n\
+          const b = D.box(nd, x, colY[c], cw, { sel: this.selFam });\n\
           svg += b.svg; colY[c] += b.h + gap;\n\
         }\n\
         const H = Math.max(1, Math.ceil(Math.max(...colY) - gap));\n\

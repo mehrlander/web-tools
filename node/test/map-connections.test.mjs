@@ -208,12 +208,29 @@ test('View by counts the references between two groups, and a group picked is th
   m.done();
 });
 
+test('More groups than the table holds are shown ten at a time, and a pick turns to the ten it is in', async () => {
+  const project = (i) => `home:projects/p${String(i + 10)}/a.md`;
+  const nodes = [...Array.from({ length: 12 }, (_, i) => [project(i), 'file:md', '']), ['home:top.md', 'file:md', '']];
+  const m = await connections({ ctx: { groupby: 'project' }, files: { [INDEX]: { ...SNAPSHOT, nodes, isolated: [], folders: [], subjects: {},
+    links: nodes.slice(0, 12).map((_, i) => [12, i, 2, 'Markdown link', 'direct', '']) } } });
+  const groups = () => m.all('[data-group]').map((b) => words(b));
+  await m.shows(/^1 to 10 of 12 groups · 12 of 13 linked items are in one$/m);
+  assert.deepEqual([groups()[0], groups().length], ['p10', 10]);
+  m.set('Choose a group', 'p21');
+  await m.shows(/^11 to 12 of 12 groups/m);
+  assert.deepEqual(groups(), ['p20', 'p21']);
+  await m.shows(/^1 in p21$/m);
+  m.done();
+});
+
 test('Subjects show what they share: a subject, a line and an item each open their own', async () => {
   const m = await connections({ ctx: { groupby: 'subject' } });
   const node = (k) => m.root.querySelector(`[data-subject-node="${k}"]`);
   const pairs = () => m.all('[data-overlap-pair]').map(words);
   await until(() => pairs().length === 2, 'the pairs');
   await m.shows(/3 subjects · 2 pairs · 3 shared items/);
+  const bars = () => m.all('[data-overlap-pair] [style*="width"]').map((b) => b.style.width);
+  assert.deepEqual(bars(), ['100%', '50%'], 'a bar as long as what the pair shares');
   assert.match(pairs()[0], /2$/); assert.match(pairs()[0], /Tools/); assert.match(pairs()[0], /Other/);
   const lines = () => [...m.root.querySelectorAll('[data-pair-index] title')].map((t) => t.textContent);
   assert.deepEqual(lines().sort(), ['Other × Tools · 2 shared items', 'Third × Tools · 1 shared item']);
@@ -304,6 +321,7 @@ test('Links filter by state and by the record that states them, and an item\'s o
   chip('code-map').click();
   await m.shows(/^1 link$/m); await m.shows(/^Code map: loads$/m); await m.shows(/^Clause 4$/m);
   assert.deepEqual(heads(), [['From', 'a.js'], ['To', 'x.csv']]);
+  assert.equal(words(chip('inquiry')), 'Inquiry 3', 'the others keep their counts');
   chip('code-map').click();
   await until(() => heads().length === 50, 'every record');
   m.set('Filter references', 'moved');
@@ -334,6 +352,7 @@ test('Gaps draw each repository by what is linked, and a part of a bar narrows t
   assert.equal(words(bar('*|missing').parentElement), 'Notes 1 unresolved', 'a source that is no repository has its own line');
   assert.equal(bar('home|file:md').getAttribute('aria-label'), 'home, unlinked Markdown, 1');
   assert.match(words(m.root.querySelector('[data-diagram="map-coverage-repos"]')), / home \S+ 5 unresolved 30 linked, 2 unlinked/);
+  assert.deepEqual([...words(m.root.querySelector('[data-diagram="map-coverage-repos"]')).matchAll(/(\d+) linked, (\d+) unlinked/g)].map((r) => r.slice(1).join()), ['30,2', '0,1', '1,0'], 'the largest repository first');
   await m.shows(/^2 missing targets, 6 references$/m);
   const sources = () => m.all('[data-target]')[0].querySelectorAll('[data-end="Source"]');
   assert.deepEqual([...sources()].map((b) => words(b).slice(0, 12)).length, 3, 'three of its sources');
