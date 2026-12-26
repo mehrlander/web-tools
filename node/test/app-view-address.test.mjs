@@ -105,6 +105,21 @@ test('a slug waits for the crawl it can only be resolved against', async () => {
     'loadEstateSidebar must be held as appViewsReady');
 });
 
+test('an address opened before the sidebar is read waits for it, and opens as the app view it names', async () => {
+  const { shell: app } = at(), opened = [];
+  let ready;
+  app.appViews = [];
+  app.appViewsReady = new Promise(r => { ready = r; });
+  app.goAppView = (v) => opened.push(['app view', v.key]);
+  app.ensureBrowser = async () => {};
+  app.openFile = (p) => opened.push(['file', p]);
+  const [repo, path] = DRS.key.split(':'), done = app.openAddress({ repo, path });
+  app.appViews = [DRS];
+  ready();
+  await done;
+  assert.deepEqual(opened, [['app view', DRS.key]]);
+});
+
 test('a slug naming nothing lands somewhere real', async () => {
   // A link that silently resolves to an empty frame is worse than one that
   // resolves to the front door.

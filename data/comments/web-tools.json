@@ -107827,6 +107827,7 @@
 ]],
 ["node/render/scenarios/app-deck-subject.mjs",[
 ["header",[
+"test:browser: app/index.html --width 390 --height 844",
 "The app's branch deck saying which document is being read, and the sidebar",
 "hearing it two levels down.",
 "",
@@ -107854,6 +107855,8 @@
 "Two readable documents and one file that stays in the list, so the strip",
 "has a position to be in and moving it is a real move."
 ],[],[]],
+
+["comment","A row opens a strip beside its list, whose head opens the deck.",[],[]],
 
 ["comment","The strip moves, and the drawer follows without being touched.",[],[]],
 
@@ -107887,8 +107890,9 @@
 ]],
 ["node/render/scenarios/app-dock-head.mjs",[
 ["header",[
+"test:browser: app/index.html --query view=docs --width 390 --height 844 --touch",
 "The launcher's home, the dock's header and the floor panel's bar, as a",
-"reader meets them: a tap at home opens the ring with no slide (fab.js,",
+"reader meets them: a hold at home opens the ring with no slide sideways (fab.js,",
 "HOME), the long-press menu carries no Dock row (since 2026-12-08), a dock",
 "opened by its address (?dock=recent&dockat=below) has a header that names",
 "it and offers a close and nothing else, and the floor panel's dark bar is",
@@ -107905,7 +107909,12 @@
 "or still carries a picker, or where the bar is taller than 26px."
 ],[],[]],
 
-["comment","A long press on the disc raises the menu, which no longer docks.",[],[]],
+["comment",[
+"The app's footer stands at the foot of the window, so the disc steps up to",
+"keep its lowest circle clear of it, and never sideways."
+],[],[]],
+
+["comment","Raised again, the ring still offers no docking.",[],[]],
 
 ["comment","The dock by its address: the same shell, the New page docked below.",[],[]]
 ]],
@@ -113364,6 +113373,7 @@
 ]],
 ["node/render/scenarios/project-docs.mjs",[
 ["header",[
+"test:browser: app/index.html",
 "screenshot.mjs interaction scenario: the PROJECT VIEW's Docs pill — the",
 "workspace's markdown surfaced from one recursive tree read, root files first,",
 "then one group per folder, with the curated DOCS.md lead and the path filter.",
@@ -113384,6 +113394,7 @@
 ]],
 ["node/render/scenarios/project-outpost.mjs",[
 ["header",[
+"test:browser: app/index.html",
 "screenshot.mjs interaction scenario: the PROJECT VIEW's Outpost tab, which a",
 "workspace that declares a `powershellOutpost` manifest gains: the",
 "PowerShell outpost view (lib/alpineComponents/powershell-outpost-view.js),",
@@ -113401,6 +113412,8 @@
 "manifest of four areas, plus a two-row applications table so the shot",
 "carries the application pills. Nothing private reaches a public shot."
 ],["data/ui-units/codebook.md"],[]],
+
+["comment","The view reads through clients of its own, so the answers go on the class too.",[],[]],
 
 ["comment","The shell reads a repo's workspaces from its parsed manifest (repoProjects).",[],[]]
 ]],
@@ -113515,6 +113528,7 @@
 ]],
 ["node/render/scenarios/ref-switch.mjs",[
 ["header",[
+"test:browser: app/index.html",
 "Drive the app's header ref switch to a seeded, token-free state, so the",
 "control renders headlessly. Its branch list normally comes from a GraphQL",
 "scan over the viewer's token, which the sandbox has neither of; this stubs",
@@ -113733,6 +113747,7 @@
 ]],
 ["node/render/scenarios/satellites.mjs",[
 ["header",[
+"test:browser: app/index.html --width 390",
 "screenshot.mjs interaction scenario: SATELLITES, repos off the estate that",
 "belong to a member or to one of its projects, by name (the member's name or",
 "a project folder's, then \"-\") or by the member's `satellites` field (the",
@@ -113755,8 +113770,8 @@
 ],[],[]],
 
 ["comment",[
-"The estate lists the switchers and the sidebar read, through their real",
-"read path over the stubbed cache."
+"The estate lists the switchers and the sidebar read, drawn as the page draws",
+"them from the stubbed cache."
 ],[],[]],
 
 ["comment",[
@@ -114189,6 +114204,7 @@
 ]],
 ["node/render/scenarios/sidebar-compare.mjs",[
 ["header",[
+"test:browser: app/index.html --width 430 --height 932",
 "The sidebar owns the second ref, and the file surface does what it is told.",
 "",
 "  node node/render/screenshot.mjs app/index.html \\",
@@ -114229,6 +114245,8 @@
 "moved base is visible in the bytes rather than only in the state."
 ],[],[]],
 
+["comment","A row opens a strip beside its list, whose head opens the deck.",[],[]],
+
 ["comment","Down to a file.",[],[]],
 
 ["comment","The drawer, over the slide, with the compare bar in it.",[],[]],
@@ -114254,12 +114272,7 @@
 "already going through the handle, so only the comment was wrong.)"
 ],[],[]],
 
-["comment",[
-"DOES THE ROW STILL FIT with that name in it? The card's picker draws the",
-"ref beside its glyph only on the diff pane, so that is where to look.",
-"jsdom holds the four classes that make this work; only a browser can say",
-"whether they do (file-review-card, \"the compare picker shrinks\")."
-],[],[]],
+["comment","Does the deck's header still fit with the comparison on that name?",[],[]],
 
 ["comment",[
 "Where the shot is pointed. Default is the bar in place under the ref bar;",
@@ -114299,17 +114312,17 @@
 ]],
 ["node/render/scenarios/sidebar-repo-menus.mjs",[
 ["header",[
+"test:browser: app/index.html",
 "Drive the app's sidebar Repos index to a seeded, token-free state and open",
-"one of the two menus a row carries, so the pair renders headlessly: the index",
+"the menu a row carries, so it renders headlessly: the index",
 "is normally filled from the private registry's config cache over the viewer's",
 "token, which the sandbox has neither of. Fills `estateRepos`/`estateConfigs`",
-"directly (the groups and both item lists are pure getters over them), so what",
+"directly (the groups and the menu's items are pure getters over them), so what",
 "the shot proves is the rendering, not the load.",
 "",
 "  npm run shot -- app/index.html --script node/render/scenarios/sidebar-repo-menus.mjs",
 "",
-"MENU=github opens a row's GitHub links menu (the default), MENU=actions its",
-"actions menu, MENU=none leaves both closed for a shot of the rows alone.",
+"MENU=none leaves the menu closed for a shot of the rows alone.",
 "HOVER=1 opens by hovering rather than clicking, which is what proves the",
 "desktop path; the headless browser reports a fine pointer, so the hover guard",
 "passes there the same way it does on a laptop."
@@ -114321,9 +114334,9 @@
 ],[],[]],
 
 ["comment",[
-"The row's two trailing buttons, found by their titles rather than by",
-"position, so this keeps working if the row's layout moves. A suffix match:",
-"the actions title leads with the repo's public/private state."
+"The row's trailing button, found by its tip rather than by position, so this",
+"keeps working if the row's layout moves. A suffix match: the tip leads with",
+"the repo's public/private state."
 ],[],[]],
 
 ["comment","clears the ~140 ms open delay",[],[]]
@@ -143663,6 +143676,8 @@
 "it only while loading the panel-tip kit happens to take longer. Wait."
 ],[],[]],
 
+["comment","A due read that fails starts the wait over: the next second asks nothing.",[],[]],
+
 ["comment","A second open within the minute reads nothing.",[],[]],
 
 ["comment","A tap renders through the showing rules, and marks its card seen.",[],[]],
@@ -149496,7 +149511,11 @@
 
 ["comment","own way: one place of the page, in the scope of a shell the case made",[],[]],
 
-["comment","── A drop, a paste, a link ──────────────────────────────────────────────────",[],[]]
+["comment","── A drop, a paste, a link ──────────────────────────────────────────────────",[],[]],
+
+["comment","The branch being read is the open repository's; another one's links open it at its own.",[],[]],
+
+["comment","The view it stepped to stands in the same pane, and takes a swipe of its own once still.",[],[]]
 ]],
 ["node/test/shell-powershell-intake.test.mjs",[
 ["header",[
