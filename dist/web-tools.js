@@ -77780,6 +77780,7 @@ const VIEW_KITS = {\n\
   sheet: { path: 'kits/viewer-sheet.js', ns: 'ViewerSheet' },\n\
   sheetDraw: { path: 'kits/viewer-sheet-draw.js', ns: 'ViewerSheetDraw' },\n\
   sheetSelect: { path: 'kits/viewer-sheet-select.js', ns: 'ViewerSheetSelect' },\n\
+  sheetPivot: { path: 'kits/viewer-sheet-pivot.js', ns: 'ViewerSheetPivot' },\n\
   grid: { path: 'kits/viewer-grid.js', ns: 'ViewerGrid' },\n\
   structure: { path: 'kits/viewer-structure.js', ns: 'ViewerStructure' },\n\
 };\n\
@@ -78639,7 +78640,7 @@ const ViewRegistry = {\n\
       test: (f) => ViewRegistry.isPdf(f.ext),\n\
     },\n\
     {\n\
-      id: 'sheet', label: 'Sheet', icon: 'ph-microsoft-excel-logo', kits: ['workbook', 'sheet', 'sheetDraw', 'sheetSelect'], ahead: WORKBOOK,\n\
+      id: 'sheet', label: 'Sheet', icon: 'ph-microsoft-excel-logo', kits: ['workbook', 'sheet', 'sheetDraw', 'sheetSelect', 'sheetPivot'], ahead: WORKBOOK,\n\
       exclusive: true,\n\
       test: (f) => ViewRegistry.isWorkbook(f.ext),\n\
     },\n\
@@ -193083,6 +193084,134 @@ window.ViewerSheetDraw = (ViewRegistry) => ({\n\
   },\n\
 });\n\
 ",
+  "lib/kits/viewer-sheet-pivot.js": "\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+window.ViewerSheetPivot = (ViewRegistry) => ({\n\
+ \n\
+\n\
+  PIVOT_AREAS: [\n\
+    ['filters', 'Filters', 'ph-funnel'],\n\
+    ['columns', 'Columns', 'ph-columns'],\n\
+    ['rows', 'Rows', 'ph-rows'],\n\
+    ['values', 'Values', 'ph-sigma'],\n\
+  ],\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  mountPivotPanel(stage, pane, ctx, { go, shown, signal } = {}) {\n\
+    const kit = window.xlsxKit, esc = this.esc;\n\
+    stage.classList.add('@container');\n\
+    const panel = document.createElement('aside');\n\
+    panel.setAttribute('data-sheet', 'pivot');\n\
+    panel.setAttribute('data-sd-taps', '');\n\
+    panel.className = 'absolute inset-x-0 bottom-0 flex h-[45%] flex-col border-t border-base-300 bg-base-100 text-sm ' +\n\
+      '@2xl:left-auto @2xl:h-full @2xl:w-80 @2xl:border-t-0 @2xl:border-l';\n\
+    panel.hidden = true;\n\
+    stage.append(panel);\n\
+    const ROOM = ['bottom-[45%]', '@2xl:bottom-0', '@2xl:right-80'];\n\
+\n\
+    const note = (t) => t ? `<div class=\"text-xs text-base-content/60 wrap-anywhere\">${esc(t)}</div>` : '';\n\
+    const mark = (i) => i == null ? '' : ` data-pivot-field=\"${i}\"`;\n\
+    const HIT = 'data-hit:bg-primary/10';\n\
+    const entry = (f) => `<li${mark(f.field)} class=\"rounded px-1.5 py-0.5 ${HIT}\">` +\n\
+      `<div class=\"wrap-anywhere${f.values ? ' text-base-content/60' : ''}\">${f.values ? 'Σ ' : ''}${esc(f.name.trim())}</div>` +\n\
+      note([f.by && f.by + (f.formula ? ` (${f.formula})` : ''), f.show, f.filter, f.sort].filter(Boolean).join(' · ')) + '</li>';\n\
+    const html = (p) => {\n\
+      const icon = Object.fromEntries(this.PIVOT_AREAS.map(([k, , i]) => [k, i]));\n\
+      const src = p.source;\n\
+      const from = !src ? '' : src.place\n\
+        ? `<button type=\"button\" data-pivot-go class=\"min-w-0 cursor-pointer text-left text-primary hover:underline wrap-anywhere\">${esc(src.text)}</button>`\n\
+        : `<span class=\"min-w-0 wrap-anywhere\">${esc(src.text)}</span>`;\n\
+      return `<div class=\"flex shrink-0 items-start gap-2 border-b border-base-200 py-1.5 pl-3 pr-1.5\">\n\
+          <div class=\"min-w-0 grow\"><div class=\"font-semibold wrap-anywhere\">${esc(p.name || 'PivotTable')}</div>\n\
+            ${src ? `<div class=\"flex items-baseline gap-2\">${from}${src.records\n\
+              ? `<span class=\"shrink-0 text-xs text-base-content/60\">${window.plural(src.records, 'record')}</span>` : ''}</div>` : ''}</div>\n\
+          <button type=\"button\" data-pivot-close aria-label=\"Close\" class=\"btn btn-ghost btn-xs btn-square shrink-0\"><i class=\"ph ph-x text-base\"></i></button>\n\
+        </div>\n\
+        <div class=\"flex min-h-0 grow flex-col overflow-auto @2xl:overflow-hidden\">\n\
+          <div class=\"order-1 grid shrink-0 grid-cols-2 border-b border-base-300 @2xl:order-2 @2xl:max-h-[65%] @2xl:overflow-auto @2xl:border-b-0 @2xl:border-t\">\n\
+            ${this.PIVOT_AREAS.map(([k, label, i]) => `<section data-pivot-area=\"${k}\" aria-label=\"${label}\" class=\"min-w-0 px-1.5 @2xl:min-h-20 py-1.5 even:border-l nth-[n+3]:border-t border-base-200\">\n\
+              <h3 class=\"flex items-center gap-1.5 px-1.5 text-xs font-semibold text-base-content/60\"><i class=\"ph ${i} text-sm\" aria-hidden=\"true\"></i>${label}</h3>\n\
+              <ul class=\"mt-0.5\">${p[k].map(entry).join('')}</ul></section>`).join('')}\n\
+          </div>\n\
+          <ul data-pivot-fields aria-label=\"Fields\" class=\"order-2 shrink-0 px-1.5 py-1.5 @2xl:order-1 @2xl:min-h-0 @2xl:shrink @2xl:grow @2xl:overflow-auto\">\n\
+            ${p.fields.map(f => `<li${mark(f.field)} class=\"flex items-baseline gap-2 rounded px-1.5 py-0.5 ${HIT}\">\n\
+              <span class=\"min-w-0 grow wrap-anywhere ${f.areas.length ? 'font-semibold' : 'text-base-content/60'}\">${esc(f.name.trim())}</span>${\n\
+              f.areas.map(a => `<i class=\"ph ${icon[a]} shrink-0 text-base-content/60\" aria-label=\"${this.PIVOT_AREAS.find(x => x[0] === a)[1]}\"></i>`).join('')}</li>`).join('')}\n\
+          </ul>\n\
+        </div>`;\n\
+    };\n\
+\n\
+    let at = null, setup = null, drawn = null, closed = false;\n\
+    const open = (on) => {\n\
+      if (panel.hidden === !on) return;\n\
+      panel.hidden = !on;\n\
+      for (const c of ROOM) pane.classList.toggle(c, on);\n\
+      if (on) shown?.();\n\
+    };\n\
+    const draw = () => {\n\
+      if (at && !closed && drawn !== at) {\n\
+        setup = kit.pivotSetup(ctx().xl, at);\n\
+        panel.innerHTML = html(setup);\n\
+        drawn = at;\n\
+      }\n\
+      open(!!at && !closed);\n\
+    };\n\
+\n\
+\n\
+\n\
+ \n\
+    let pressed = false;\n\
+    pane.addEventListener('pointerdown', (e) => { pressed = e.pointerType === 'mouse'; }, true);\n\
+    for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => {\n\
+      if (!pressed) return;\n\
+      pressed = false;\n\
+      draw();\n\
+    }, { signal });\n\
+\n\
+    panel.addEventListener('click', (e) => {\n\
+      if (e.target.closest('[data-pivot-close]')) { closed = true; draw(); return; }\n\
+      if (!e.target.closest('[data-pivot-go]')) return;\n\
+      const { sheet, ref } = setup.source.place;\n\
+      const [cell, to] = ref.replace(/\\$/g, '').split(':');\n\
+      go?.({ sheet, cell, to });\n\
+    });\n\
+\n\
+    const hit = (e) => {\n\
+      const i = e.type === 'pointerleave' ? null : e.target.closest('[data-pivot-field]')?.dataset.pivotField;\n\
+      for (const el of panel.querySelectorAll('[data-pivot-field]')) el.toggleAttribute('data-hit', el.dataset.pivotField === i);\n\
+    };\n\
+    for (const t of ['pointerover', 'click', 'pointerleave']) panel.addEventListener(t, hit);\n\
+\n\
+    return {\n\
+      on(range) {\n\
+        const m = range?.kind === 'cell' && /^([A-Z]+)(\\d+)$/.exec(range.active);\n\
+        const { s, xl } = ctx();\n\
+ \n\
+ \n\
+        const next = m && xl && kit.pivotAt?.(xl, s, Number(m[2]), kit.colIndex(range.active)) || null;\n\
+        if (next !== at) closed = false;\n\
+        at = next;\n\
+        if (!pressed) draw();\n\
+      },\n\
+      items: () => at && closed ? [{ heading: 'PivotTable' },\n\
+        { label: 'Show fields', icon: 'ph-sidebar-simple', run: () => { closed = false; draw(); } }] : [],\n\
+    };\n\
+  },\n\
+});\n\
+",
   "lib/kits/viewer-sheet-select.js": " \n\
  \n\
  \n\
@@ -193133,7 +193262,8 @@ window.ViewerSheetSelect = (ViewRegistry) => ({\n\
  \n\
  \n\
  \n\
-\n\
+ \n\
+ \n\
  \n\
  \n\
  \n\
@@ -193805,6 +193935,7 @@ window.ViewerSheetSelect = (ViewRegistry) => ({\n\
       },\n\
       range,\n\
       tsv,\n\
+      keepInView: () => { if (focus?.td) keep(focus.td); },\n\
     };\n\
   },\n\
 });\n\
@@ -193815,7 +193946,8 @@ window.ViewerSheetSelect = (ViewRegistry) => ({\n\
 \n\
 \n\
 \n\
- \n\
+\n\
+\n\
 window.ViewerSheet = (ViewRegistry) => ({\n\
   modes: {\n\
     sheet: {\n\
@@ -193895,14 +194027,17 @@ window.ViewerSheet = (ViewRegistry) => ({\n\
             rangeNotes?.mark();\n\
           };\n\
           let drawnNow = null, rangeNotes = null;\n\
+          const pivot = ViewRegistry.mountPivotPanel(stage, pane, () => drawnNow || {},\n\
+            { signal: host.signal, go: (place) => locate(place), shown: () => select.keepInView() });\n\
  \n\
  \n\
  \n\
           const select = ViewRegistry.mountSheetSelect(root, pane, () => drawnNow || {}, (range) => {\n\
+            pivot.on(range);\n\
             if (stale() || !host?.root) return;\n\
             if (host.root.__sheets) host.root.__sheets.selection = range;\n\
             host.root.dispatchEvent(new CustomEvent('sheet-select', { detail: range }));\n\
-          }, { signal: host.signal, follow: (ref) => followRef(ref), more: (range) => rangeNotes?.items(range) });\n\
+          }, { signal: host.signal, follow: (ref) => followRef(ref), more: (range) => [...(rangeNotes?.items(range) || []), ...pivot.items()] });\n\
 \n\
 \n\
  \n\
@@ -201598,7 +201733,9 @@ return (async () => {\n\
 \n\
  \n\
 \n\
-  const PREFIXED = /<([\\w.-]+):(?:worksheet|workbook|sst|styleSheet|comments|table|pivotTableDefinition|pivotCacheDefinition|pivotCacheRecords|calcChain|connections)[\\s>]/;\n\
+ \n\
+\n\
+  const PREFIXED = /^\\uFEFF?(?:\\s|<\\?[^>]*\\?>|<!--[\\s\\S]*?-->)*<([\\w.-]+):(?:worksheet|workbook|sst|styleSheet|comments|table|pivotTableDefinition|pivotCacheDefinition|pivotCacheRecords|calcChain|connections)[\\s>]/;\n\
   const unprefixed = (xml) => {\n\
     const p = PREFIXED.exec(xml.slice(0, 4096))?.[1];\n\
     return p ? xml.replace(new RegExp('(</?)' + p.replace(/[.]/g, '\\\\.') + ':', 'g'), '$1') : xml;\n\
@@ -202025,6 +202162,49 @@ return (async () => {\n\
       case 'e': return v ?? '#N/A';\n\
       case 'm': return null;\n\
       default: return undefined;\n\
+    }\n\
+  }\n\
+\n\
+ \n\
+  function readPivotSetup(node, path, setup) {\n\
+    const at = (k) => node.getAttribute(k);\n\
+    const num = (v) => v == null ? null : Number(v);\n\
+    const flag = (k) => at(k) === '1' || at(k) === 'true';\n\
+    if (node.nodeName === 'rowFields') setup.rows = kidsNamed(node, 'field').map(f => Number(f.getAttribute('x')));\n\
+    if (node.nodeName === 'colFields') setup.columns = kidsNamed(node, 'field').map(f => Number(f.getAttribute('x')));\n\
+    if (node.nodeName === 'pageFields') setup.filters = kidsNamed(node, 'pageField')\n\
+      .map(f => ({ field: Number(f.getAttribute('fld')), item: num(f.getAttribute('item')) }));\n\
+    if (node.nodeName === 'dataField' && path.endsWith('dataFields.dataField')) {\n\
+ \n\
+      const later = [...(node.getElementsByTagName?.('*') || [])].map(e => e.getAttribute('pivotShowAs')).find(Boolean);\n\
+      setup.values.push({\n\
+        field: Number(at('fld')), name: unescapeXlsx(at('name') || ''), by: at('subtotal') || 'sum',\n\
+        showAs: later || at('showDataAs') || 'normal', baseField: num(at('baseField')), baseItem: num(at('baseItem')),\n\
+      });\n\
+    }\n\
+    if (node.nodeName === 'pivotField' && path.endsWith('pivotFields.pivotField')) {\n\
+ \n\
+\n\
+      const by = [...(kidNamed(node, 'autoSortScope')?.getElementsByTagName?.('*') || [])]\n\
+        .find(e => tag(e) === 'reference' && e.getAttribute('field') === '4294967294');\n\
+      setup.fields.push({\n\
+        name: unescapeXlsx(at('name') || ''), sort: at('sortType') || 'manual',\n\
+        sortBy: by ? Number(kidNamed(by, 'x')?.getAttribute('v') || 0) : null,\n\
+        items: kidsNamed(kidNamed(node, 'items'), 'item').map(i => {\n\
+          const on = (k) => /^(1|true)$/.test(i.getAttribute(k) || '');\n\
+          return { x: num(i.getAttribute('x')), kind: i.getAttribute('t') || 'data', name: unescapeXlsx(i.getAttribute('n') || ''), hidden: on('h'), gone: on('m') };\n\
+        }),\n\
+      });\n\
+    }\n\
+    if (node.nodeName === 'filter' && path.endsWith('filters.filter') && at('fld') != null) {\n\
+      const top = [...(node.getElementsByTagName?.('*') || [])].find(e => tag(e) === 'top10');\n\
+      const vals = [...(node.getElementsByTagName?.('*') || [])].filter(e => tag(e) === 'customFilter').map(e => e.getAttribute('val') || '');\n\
+      setup.conditions.push({\n\
+        field: Number(at('fld')), type: at('type') || '', by: num(at('iMeasureFld')),\n\
+        one: unescapeXlsx(at('stringValue1') || top?.getAttribute('val') || vals[0] || ''),\n\
+        two: unescapeXlsx(at('stringValue2') || vals[1] || ''),\n\
+        bottom: !!top && /^(0|false)$/.test(top.getAttribute('top') || ''),\n\
+      });\n\
     }\n\
   }\n\
 \n\
@@ -202832,7 +203012,9 @@ return (async () => {\n\
         touch(fn, 'pivot-cache', ALL_SHEETS);\n\
         const cache = (xl.pivotCaches[fn] ??= {\n\
           recordCount: null, source: null, fields: [], sharedItems: [], recordsPart: null,\n\
+          connectionId: '', groupItems: [], formulas: [],\n\
         });\n\
+        if (node.nodeName === 'cacheSource') cache.connectionId = node.getAttribute('connectionId') || '';\n\
         if (node.nodeName === 'pivotCacheDefinition') {\n\
           const n = Number(node.getAttribute('recordCount'));\n\
           cache.recordCount = isFinite(n) ? n : null;\n\
@@ -202845,6 +203027,8 @@ return (async () => {\n\
             sheet: unescapeXlsx(node.getAttribute('sheet') || ''),\n\
             ref: node.getAttribute('ref') || '',\n\
             name: unescapeXlsx(node.getAttribute('name') || ''),\n\
+ \n\
+            external: !!relId(node),\n\
           };\n\
         }\n\
         if (node.nodeName === 'cacheField' && path.endsWith('cacheFields.cacheField')) {\n\
@@ -202854,6 +203038,13 @@ return (async () => {\n\
 \n\
 \n\
           cache.sharedItems.push([]);\n\
+          cache.groupItems.push([]);\n\
+          cache.formulas.push(unescapeXlsx(node.getAttribute('formula') || ''));\n\
+        }\n\
+\n\
+        if (path.endsWith(`cacheFields.cacheField.fieldGroup.groupItems.${node.nodeName}`)) {\n\
+          const value = cacheValue(node);\n\
+          if (value !== undefined) cache.groupItems[cache.groupItems.length - 1]?.push(value);\n\
         }\n\
 \n\
 \n\
@@ -202926,6 +203117,10 @@ return (async () => {\n\
           name: '', cacheId: '', ref: '', sheet: null, cachePart: null,\n\
           rowFields: 0, colFields: 0, pageFields: 0, dataFields: [],\n\
           firstHeaderRow: 1, firstDataRow: 1, firstDataCol: 1, styleInfo: null, rowGrandTotals: true,\n\
+\n\
+\n\
+          setup: { rows: [], columns: [], filters: [], values: [], fields: [], conditions: [] },\n\
+          pageRows: 0, pageCols: 0,\n\
         });\n\
         if (node.nodeName === 'pivotTableDefinition') {\n\
           pt.name = unescapeXlsx(node.getAttribute('name') || '');\n\
@@ -202940,6 +203135,8 @@ return (async () => {\n\
           if (fdr != null) pt.firstDataRow = Number(fdr);\n\
           const fdc = node.getAttribute('firstDataCol');\n\
           if (fdc != null) pt.firstDataCol = Number(fdc);\n\
+          pt.pageRows = Number(node.getAttribute('rowPageCount')) || 0;\n\
+          pt.pageCols = Number(node.getAttribute('colPageCount')) || 0;\n\
         }\n\
         if (node.nodeName === 'pivotTableStyleInfo') {\n\
           pt.styleInfo = {\n\
@@ -202957,6 +203154,7 @@ return (async () => {\n\
  \n\
         if (node.nodeName === 'dataField' && path.endsWith('dataFields.dataField'))\n\
           pt.dataFields.push(unescapeXlsx(node.getAttribute('name') || ''));\n\
+        readPivotSetup(node, path, pt.setup);\n\
       }\n\
 \n\
 \n\
@@ -204635,6 +204833,131 @@ return (async () => {\n\
     };\n\
   }\n\
 \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  const PIVOT_BY = { sum: 'Sum', count: 'Count', average: 'Average', max: 'Max', min: 'Min', product: 'Product',\n\
+    countNums: 'Count of numbers', stdDev: 'StdDev', stdDevp: 'StdDevp', var: 'Var', varp: 'Varp' };\n\
+  const PIVOT_SHOW = { percentOfTotal: '% of grand total', percentOfRow: '% of row total', percentOfCol: '% of column total',\n\
+    percentOfParentRow: '% of parent row total', percentOfParentCol: '% of parent column total', percentOfParent: '% of parent total, by',\n\
+    percent: '% of', difference: 'difference from', percentDiff: '% difference from', runTotal: 'running total in',\n\
+    percentOfRunningTotal: '% running total in', rankAscending: 'rank, smallest first, in', rankDescending: 'rank, largest first, in', index: 'index' };\n\
+  const PIVOT_TEST = { Equal: '=', NotEqual: '≠', BeginsWith: 'begins with', NotBeginsWith: 'does not begin with', EndsWith: 'ends with',\n\
+    NotEndsWith: 'does not end with', Contains: 'contains', NotContains: 'does not contain', GreaterThan: '>', GreaterThanOrEqual: '≥',\n\
+    LessThan: '<', LessThanOrEqual: '≤', Between: 'between', NotBetween: 'not between', OlderThan: 'before', OlderThanOrEqual: 'on or before',\n\
+    NewerThan: 'after', NewerThanOrEqual: 'on or after' };\n\
+  function pivotSetup(xl, part) {\n\
+    const pt = xl?.pivotTables?.[part];\n\
+    if (!pt) return null;\n\
+    const cache = pt.cachePart ? xl.pivotCaches[pt.cachePart] : null;\n\
+    const { rows, columns, filters, values, fields: props, conditions } = pt.setup;\n\
+\n\
+    const short = (n) => /^\\[.*\\]$/.test(n) ? n.slice(1, -1).split('].[').pop() : n;\n\
+    const nameOf = (i) => props[i]?.name || short(cache?.fields[i] || '') || `Field ${i + 1}`;\n\
+    const say = (v) => v == null || v === '' ? '(blank)' : v === true ? 'TRUE' : v === false ? 'FALSE'\n\
+      : String(v).replace(/^(\\d{4}-\\d\\d-\\d\\d)T00:00:00$/, '$1');\n\
+    const itemName = (i, item) => {\n\
+      if (item?.name) return item.name;\n\
+      const list = cache?.groupItems[i]?.length ? cache.groupItems[i] : cache?.sharedItems[i];\n\
+      return item?.x != null && list && item.x < list.length ? say(list[item.x]) : null;\n\
+    };\n\
+    const valueName = (k) => values[k] ? values[k].name || `${PIVOT_BY[values[k].by] || values[k].by} of ${nameOf(values[k].field)}` : '';\n\
+    const condition = (c) => {\n\
+      if (/^(count|percent|sum)$/.test(c.type))\n\
+        return `${c.bottom ? 'bottom' : 'top'} ${c.one}${c.type === 'percent' ? '%' : ''}${c.by != null ? ` by ${valueName(c.by)}` : ''}`;\n\
+      const m = /^(caption|value|date)(\\w+)$/.exec(c.type);\n\
+      const test = m && PIVOT_TEST[m[2]];\n\
+\n\
+      if (!test) return c.type.replace(/^M(\\d+)$/, 'month $1').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^q(\\d)$/, 'Q$1');\n\
+      return [m[1] === 'value' && c.by != null ? valueName(c.by) : '', test, c.one, c.two && 'and ' + c.two].filter(Boolean).join(' ');\n\
+    };\n\
+ \n\
+\n\
+    const shown = (i) => {\n\
+      const items = (props[i]?.items || []).filter(x => x.kind === 'data' && !x.gone);\n\
+      const off = items.filter(x => x.hidden), on = items.filter(x => !x.hidden);\n\
+      if (!off.length) return '';\n\
+      const names = (l) => l.length <= 3 && l.every(x => itemName(i, x) != null) ? l.map(x => itemName(i, x)).join(', ') : null;\n\
+      const kept = on.length ? names(on) : null, left = names(off);\n\
+      return kept != null && on.length <= off.length ? 'only ' + kept : left != null ? 'without ' + left : `${on.length} of ${items.length} items`;\n\
+    };\n\
+    const filterOf = (i) => [shown(i), ...conditions.filter(c => c.field === i).map(condition)].filter(Boolean).join('; ');\n\
+ \n\
+\n\
+    const sortOf = (i) => {\n\
+      const p = props[i];\n\
+      if (!p) return '';\n\
+      const by = p.sortBy != null ? ` by ${valueName(p.sortBy)}` : '';\n\
+      const list = p.items.filter(x => x.kind === 'data' && !x.gone && x.x != null).map(x => itemName(i, x)).filter(n => n != null && n !== '(blank)');\n\
+      if (p.sort !== 'manual') {\n\
+        const ends = !list.length ? ['', ''] : list.every(n => /^\\d{4}-\\d\\d-\\d\\d/.test(n)) ? ['oldest', 'newest']\n\
+          : list.every(n => isFinite(n)) ? ['smallest', 'largest'] : ['A', 'Z'];\n\
+        const down = p.sort === 'descending';\n\
+        return (down ? '↓' : '↑') + (by || (ends[0] ? ` ${ends[+down]} to ${ends[+!down]}` : down ? ' descending' : ' ascending'));\n\
+      }\n\
+      if (cache?.groupItems[i]?.length) return '';\n\
+      if (list.length < 3 || list.every(n => /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun)/i.test(n))) return '';\n\
+      const cmp = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: list.every(n => n !== '' && isFinite(n)) });\n\
+      const way = (d) => list.every((n, k) => !k || cmp(list[k - 1], n) * d <= 0);\n\
+      return way(1) || way(-1) ? '' : 'manual order';\n\
+    };\n\
+    const placed = (i) => i === -2 ? { field: null, name: 'Values', values: true, filter: '', sort: '' }\n\
+      : { field: i, name: nameOf(i), filter: filterOf(i), sort: sortOf(i) };\n\
+    const out = {\n\
+      name: pt.name, sheet: xl.sheets[pt.sheet]?.name || pt.sheet || '', ref: pt.ref,\n\
+      rows: rows.map(placed), columns: columns.map(placed),\n\
+      filters: filters.map(({ field, item }) => {\n\
+        const one = item != null ? itemName(field, props[field]?.items[item]) : null;\n\
+        return { field, name: nameOf(field), filter: one != null ? one : filterOf(field) || 'all', sort: '' };\n\
+      }),\n\
+      values: values.map((v, k) => {\n\
+        const by = `${PIVOT_BY[v.by] || v.by} of ${nameOf(v.field)}`, name = valueName(k);\n\
+        const show = PIVOT_SHOW[v.showAs] || '';\n\
+        const base = v.baseField != null && / (of|from|in|by)$|^% of$/.test(show) ? ' ' + nameOf(v.baseField) : '';\n\
+\n\
+        const from = !/^(percent|difference|percentDiff)$/.test(v.showAs) ? '' : v.baseItem === 1048828 ? ', the previous item'\n\
+          : v.baseItem === 1048829 ? ', the next item' : ((n) => n != null ? ': ' + n : '')(itemName(v.baseField, props[v.baseField]?.items[v.baseItem]));\n\
+        return { field: v.field, name, by: name.trim().toLowerCase() === by.toLowerCase() ? '' : by, formula: cache?.formulas[v.field] || '', show: show ? show + base + from : '' };\n\
+      }),\n\
+    };\n\
+    const area = {};\n\
+    for (const k of ['filters', 'columns', 'rows', 'values']) for (const f of out[k]) if (f.field != null) (area[f.field] ??= []).push(k);\n\
+    out.fields = (cache?.fields || props).map((_, i) => ({ field: i, name: nameOf(i), areas: area[i] || [], filter: filterOf(i) }));\n\
+    out.source = pivotSource(xl, cache);\n\
+    return out;\n\
+  }\n\
+\n\
+ \n\
+\n\
+  function pivotSource(xl, cache) {\n\
+    if (!cache) return null;\n\
+    const records = cache.recordCount || cache.recordsPart && xl.pivotRecords[cache.recordsPart]?.total || 0;\n\
+    const src = cache.source;\n\
+    if (!src) {\n\
+      const c = xl.connections.find(c => String(c.id) === cache.connectionId);\n\
+      return c ? { text: c.name, place: null, records } : null;\n\
+    }\n\
+    const table = !src.sheet && src.name ? Object.values(xl.tables)\n\
+      .find(t => [t.displayName, t.name].some(n => n && n.toLowerCase() === src.name.toLowerCase())) : null;\n\
+    const place = src.external ? null : table ? { sheet: xl.sheets[table.sheet]?.name || table.sheet, ref: table.ref }\n\
+      : src.sheet && src.ref ? { sheet: src.sheet, ref: src.ref } : null;\n\
+    return { text: src.name || (src.sheet ? `${src.sheet}!${src.ref}` : src.ref), name: src.external ? '' : src.name, place, records };\n\
+  }\n\
+\n\
+ \n\
+ \n\
+ \n\
+  function pivotAt(xl, sheet, row, col) {\n\
+    const has = (q) => q && row >= q.r1 && row <= q.r2 && col >= q.c1 && col <= q.c2;\n\
+    return (sheet?.pivotTables || []).find(part => {\n\
+      const pt = xl.pivotTables[part], [q] = parseSqref(pt?.ref);\n\
+      return q && (has(q) || (pt.pageRows && has({ r1: q.r1 - 1 - pt.pageRows, r2: q.r1 - 2, c1: q.c1, c2: q.c1 + 3 * Math.max(1, pt.pageCols) - 2 })));\n\
+    }) || null;\n\
+  }\n\
+\n\
  \n\
 \n\
  \n\
@@ -204988,7 +205311,7 @@ return (async () => {\n\
       sources: sourcesView, pivots: pivotsView,\n\
     },\n\
     profileColumns, profileRows,\n\
-    pivotRecords,\n\
+    pivotRecords, pivotSetup, pivotAt,\n\
     sheetRows,\n\
     sheetLayout,\n\
     workbookNotes,\n\

@@ -75641,6 +75641,7 @@ const VIEW_KITS = {\n\
   sheet: { path: 'kits/viewer-sheet.js', ns: 'ViewerSheet' },\n\
   sheetDraw: { path: 'kits/viewer-sheet-draw.js', ns: 'ViewerSheetDraw' },\n\
   sheetSelect: { path: 'kits/viewer-sheet-select.js', ns: 'ViewerSheetSelect' },\n\
+  sheetPivot: { path: 'kits/viewer-sheet-pivot.js', ns: 'ViewerSheetPivot' },\n\
   grid: { path: 'kits/viewer-grid.js', ns: 'ViewerGrid' },\n\
   structure: { path: 'kits/viewer-structure.js', ns: 'ViewerStructure' },\n\
 };\n\
@@ -76500,7 +76501,7 @@ const ViewRegistry = {\n\
       test: (f) => ViewRegistry.isPdf(f.ext),\n\
     },\n\
     {\n\
-      id: 'sheet', label: 'Sheet', icon: 'ph-microsoft-excel-logo', kits: ['workbook', 'sheet', 'sheetDraw', 'sheetSelect'], ahead: WORKBOOK,\n\
+      id: 'sheet', label: 'Sheet', icon: 'ph-microsoft-excel-logo', kits: ['workbook', 'sheet', 'sheetDraw', 'sheetSelect', 'sheetPivot'], ahead: WORKBOOK,\n\
       exclusive: true,\n\
       test: (f) => ViewRegistry.isWorkbook(f.ext),\n\
     },\n\
@@ -177187,6 +177188,134 @@ window.ViewerSheetDraw = (ViewRegistry) => ({\n\
   },\n\
 });\n\
 ",
+  "lib/kits/viewer-sheet-pivot.js": "\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+window.ViewerSheetPivot = (ViewRegistry) => ({\n\
+ \n\
+\n\
+  PIVOT_AREAS: [\n\
+    ['filters', 'Filters', 'ph-funnel'],\n\
+    ['columns', 'Columns', 'ph-columns'],\n\
+    ['rows', 'Rows', 'ph-rows'],\n\
+    ['values', 'Values', 'ph-sigma'],\n\
+  ],\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  mountPivotPanel(stage, pane, ctx, { go, shown, signal } = {}) {\n\
+    const kit = window.xlsxKit, esc = this.esc;\n\
+    stage.classList.add('@container');\n\
+    const panel = document.createElement('aside');\n\
+    panel.setAttribute('data-sheet', 'pivot');\n\
+    panel.setAttribute('data-sd-taps', '');\n\
+    panel.className = 'absolute inset-x-0 bottom-0 flex h-[45%] flex-col border-t border-base-300 bg-base-100 text-sm ' +\n\
+      '@2xl:left-auto @2xl:h-full @2xl:w-80 @2xl:border-t-0 @2xl:border-l';\n\
+    panel.hidden = true;\n\
+    stage.append(panel);\n\
+    const ROOM = ['bottom-[45%]', '@2xl:bottom-0', '@2xl:right-80'];\n\
+\n\
+    const note = (t) => t ? `<div class=\"text-xs text-base-content/60 wrap-anywhere\">${esc(t)}</div>` : '';\n\
+    const mark = (i) => i == null ? '' : ` data-pivot-field=\"${i}\"`;\n\
+    const HIT = 'data-hit:bg-primary/10';\n\
+    const entry = (f) => `<li${mark(f.field)} class=\"rounded px-1.5 py-0.5 ${HIT}\">` +\n\
+      `<div class=\"wrap-anywhere${f.values ? ' text-base-content/60' : ''}\">${f.values ? 'Σ ' : ''}${esc(f.name.trim())}</div>` +\n\
+      note([f.by && f.by + (f.formula ? ` (${f.formula})` : ''), f.show, f.filter, f.sort].filter(Boolean).join(' · ')) + '</li>';\n\
+    const html = (p) => {\n\
+      const icon = Object.fromEntries(this.PIVOT_AREAS.map(([k, , i]) => [k, i]));\n\
+      const src = p.source;\n\
+      const from = !src ? '' : src.place\n\
+        ? `<button type=\"button\" data-pivot-go class=\"min-w-0 cursor-pointer text-left text-primary hover:underline wrap-anywhere\">${esc(src.text)}</button>`\n\
+        : `<span class=\"min-w-0 wrap-anywhere\">${esc(src.text)}</span>`;\n\
+      return `<div class=\"flex shrink-0 items-start gap-2 border-b border-base-200 py-1.5 pl-3 pr-1.5\">\n\
+          <div class=\"min-w-0 grow\"><div class=\"font-semibold wrap-anywhere\">${esc(p.name || 'PivotTable')}</div>\n\
+            ${src ? `<div class=\"flex items-baseline gap-2\">${from}${src.records\n\
+              ? `<span class=\"shrink-0 text-xs text-base-content/60\">${window.plural(src.records, 'record')}</span>` : ''}</div>` : ''}</div>\n\
+          <button type=\"button\" data-pivot-close aria-label=\"Close\" class=\"btn btn-ghost btn-xs btn-square shrink-0\"><i class=\"ph ph-x text-base\"></i></button>\n\
+        </div>\n\
+        <div class=\"flex min-h-0 grow flex-col overflow-auto @2xl:overflow-hidden\">\n\
+          <div class=\"order-1 grid shrink-0 grid-cols-2 border-b border-base-300 @2xl:order-2 @2xl:max-h-[65%] @2xl:overflow-auto @2xl:border-b-0 @2xl:border-t\">\n\
+            ${this.PIVOT_AREAS.map(([k, label, i]) => `<section data-pivot-area=\"${k}\" aria-label=\"${label}\" class=\"min-w-0 px-1.5 @2xl:min-h-20 py-1.5 even:border-l nth-[n+3]:border-t border-base-200\">\n\
+              <h3 class=\"flex items-center gap-1.5 px-1.5 text-xs font-semibold text-base-content/60\"><i class=\"ph ${i} text-sm\" aria-hidden=\"true\"></i>${label}</h3>\n\
+              <ul class=\"mt-0.5\">${p[k].map(entry).join('')}</ul></section>`).join('')}\n\
+          </div>\n\
+          <ul data-pivot-fields aria-label=\"Fields\" class=\"order-2 shrink-0 px-1.5 py-1.5 @2xl:order-1 @2xl:min-h-0 @2xl:shrink @2xl:grow @2xl:overflow-auto\">\n\
+            ${p.fields.map(f => `<li${mark(f.field)} class=\"flex items-baseline gap-2 rounded px-1.5 py-0.5 ${HIT}\">\n\
+              <span class=\"min-w-0 grow wrap-anywhere ${f.areas.length ? 'font-semibold' : 'text-base-content/60'}\">${esc(f.name.trim())}</span>${\n\
+              f.areas.map(a => `<i class=\"ph ${icon[a]} shrink-0 text-base-content/60\" aria-label=\"${this.PIVOT_AREAS.find(x => x[0] === a)[1]}\"></i>`).join('')}</li>`).join('')}\n\
+          </ul>\n\
+        </div>`;\n\
+    };\n\
+\n\
+    let at = null, setup = null, drawn = null, closed = false;\n\
+    const open = (on) => {\n\
+      if (panel.hidden === !on) return;\n\
+      panel.hidden = !on;\n\
+      for (const c of ROOM) pane.classList.toggle(c, on);\n\
+      if (on) shown?.();\n\
+    };\n\
+    const draw = () => {\n\
+      if (at && !closed && drawn !== at) {\n\
+        setup = kit.pivotSetup(ctx().xl, at);\n\
+        panel.innerHTML = html(setup);\n\
+        drawn = at;\n\
+      }\n\
+      open(!!at && !closed);\n\
+    };\n\
+\n\
+\n\
+\n\
+ \n\
+    let pressed = false;\n\
+    pane.addEventListener('pointerdown', (e) => { pressed = e.pointerType === 'mouse'; }, true);\n\
+    for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => {\n\
+      if (!pressed) return;\n\
+      pressed = false;\n\
+      draw();\n\
+    }, { signal });\n\
+\n\
+    panel.addEventListener('click', (e) => {\n\
+      if (e.target.closest('[data-pivot-close]')) { closed = true; draw(); return; }\n\
+      if (!e.target.closest('[data-pivot-go]')) return;\n\
+      const { sheet, ref } = setup.source.place;\n\
+      const [cell, to] = ref.replace(/\\$/g, '').split(':');\n\
+      go?.({ sheet, cell, to });\n\
+    });\n\
+\n\
+    const hit = (e) => {\n\
+      const i = e.type === 'pointerleave' ? null : e.target.closest('[data-pivot-field]')?.dataset.pivotField;\n\
+      for (const el of panel.querySelectorAll('[data-pivot-field]')) el.toggleAttribute('data-hit', el.dataset.pivotField === i);\n\
+    };\n\
+    for (const t of ['pointerover', 'click', 'pointerleave']) panel.addEventListener(t, hit);\n\
+\n\
+    return {\n\
+      on(range) {\n\
+        const m = range?.kind === 'cell' && /^([A-Z]+)(\\d+)$/.exec(range.active);\n\
+        const { s, xl } = ctx();\n\
+ \n\
+ \n\
+        const next = m && xl && kit.pivotAt?.(xl, s, Number(m[2]), kit.colIndex(range.active)) || null;\n\
+        if (next !== at) closed = false;\n\
+        at = next;\n\
+        if (!pressed) draw();\n\
+      },\n\
+      items: () => at && closed ? [{ heading: 'PivotTable' },\n\
+        { label: 'Show fields', icon: 'ph-sidebar-simple', run: () => { closed = false; draw(); } }] : [],\n\
+    };\n\
+  },\n\
+});\n\
+",
   "lib/kits/viewer-sheet-select.js": " \n\
  \n\
  \n\
@@ -177237,7 +177366,8 @@ window.ViewerSheetSelect = (ViewRegistry) => ({\n\
  \n\
  \n\
  \n\
-\n\
+ \n\
+ \n\
  \n\
  \n\
  \n\
@@ -177909,6 +178039,7 @@ window.ViewerSheetSelect = (ViewRegistry) => ({\n\
       },\n\
       range,\n\
       tsv,\n\
+      keepInView: () => { if (focus?.td) keep(focus.td); },\n\
     };\n\
   },\n\
 });\n\
@@ -177919,7 +178050,8 @@ window.ViewerSheetSelect = (ViewRegistry) => ({\n\
 \n\
 \n\
 \n\
- \n\
+\n\
+\n\
 window.ViewerSheet = (ViewRegistry) => ({\n\
   modes: {\n\
     sheet: {\n\
@@ -177999,14 +178131,17 @@ window.ViewerSheet = (ViewRegistry) => ({\n\
             rangeNotes?.mark();\n\
           };\n\
           let drawnNow = null, rangeNotes = null;\n\
+          const pivot = ViewRegistry.mountPivotPanel(stage, pane, () => drawnNow || {},\n\
+            { signal: host.signal, go: (place) => locate(place), shown: () => select.keepInView() });\n\
  \n\
  \n\
  \n\
           const select = ViewRegistry.mountSheetSelect(root, pane, () => drawnNow || {}, (range) => {\n\
+            pivot.on(range);\n\
             if (stale() || !host?.root) return;\n\
             if (host.root.__sheets) host.root.__sheets.selection = range;\n\
             host.root.dispatchEvent(new CustomEvent('sheet-select', { detail: range }));\n\
-          }, { signal: host.signal, follow: (ref) => followRef(ref), more: (range) => rangeNotes?.items(range) });\n\
+          }, { signal: host.signal, follow: (ref) => followRef(ref), more: (range) => [...(rangeNotes?.items(range) || []), ...pivot.items()] });\n\
 \n\
 \n\
  \n\
