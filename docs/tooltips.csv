@@ -84,7 +84,7 @@ alpineComponents/code-map/f-page-reaches-f-bundletext-of-dist-web-tools-js,lib/a
 alpineComponents/code-map/drawn-in-ms-on-this-page,lib/alpineComponents/code-map.js,200,title-tip,template,Drawn in {…} ms on this page,'Drawn in ' + f.draw + ' ms on this page',,
 alpineComponents/code-map/f-tests-f-tests-node-test-files-name-it-no-node,lib/alpineComponents/code-map.js,201,title-tip,expression,,f.tests ? f.tests + ' node/test files name it' : 'No node/test file names it',,
 alpineComponents/code-map/r-via,lib/alpineComponents/code-map.js,211,title-tip,expression,,r.via,,
-alpineComponents/code-map/el-this-refs-hovertip-html-n-self-tipfor-n,lib/alpineComponents/code-map.js,589,tip-prop,expression,,"{ el: this.$refs.hoverTip, html: n => self.tipFor(n) }",,
+alpineComponents/code-map/el-this-refs-hovertip-html-n-self-tipfor-n,lib/alpineComponents/code-map.js,596,tip-prop,expression,,"{ el: this.$refs.hoverTip, html: n => self.tipFor(n) }",,
 alpineComponents/compactions/compactions-in-web-tools,lib/alpineComponents/compactions.js,266,title-tip,literal,Compactions in Web Tools,,4,
 alpineComponents/compress-input-cm/detected,lib/alpineComponents/compress-input-cm.js,12,title-tip-lead,template,Detected: {…},'Detected: ' + inputType,,
 alpineComponents/compress-input-cm/typehelp,lib/alpineComponents/compress-input-cm.js,12,title-tip,expression,,typeHelp(),,

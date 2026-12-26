@@ -819,17 +819,17 @@
    "path": "lib/alpineComponents/code-map.js",
    "layer": "component",
    "family": "alpineComponents/code-map",
-   "lines": 900,
-   "bytes": 66260,
+   "lines": 907,
+   "bytes": 66667,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 60364,
-     "gz": 16896
+     "raw": 60606,
+     "gz": 16938
     },
     "lib": {
-     "raw": 60364,
-     "gz": 16896
+     "raw": 60606,
+     "gz": 16938
     }
    },
    "reads": [
@@ -7272,7 +7272,7 @@
    "family": "shared:both",
    "lines": 2129,
    "bytes": 121912,
-   "tests": 85,
+   "tests": 86,
    "bundle": {
     "app": {
      "raw": 52647,

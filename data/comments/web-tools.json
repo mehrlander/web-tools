@@ -8527,8 +8527,14 @@
 ],["docs/components.csv"],[]],
 
 ["comment",[
+"The family Bands, Radial and Force mark: the picked one, or the picked",
+"file's. A picked view has none."
+],[],[]],
+
+["comment",[
 "A pick opens its detail as a panel-tip on the tapped node; a second tap",
-"on the same node, the ✕, Escape or a press outside closes it."
+"on the same node, the ✕, Escape or a press outside closes it. A tap on",
+"the picked node once its detail is closed opens it again."
 ],[],[]],
 
 ["comment",[
@@ -121398,6 +121404,12 @@
 
 ["comment","The tile a title stands on, tapped at its middle; a group is tapped on its header.",[],[]],
 
+["comment","The name read out for the tile the keys are on.",[],[]],
+
+["comment","jsdom knows no keyboard focus",[],[]],
+
+["comment","what ✕ and Escape do",[],[]],
+
 ["comment","the traffic is read as the map is",[],[]]
 ]],
 ["node/test/comment-view.test.mjs",[
@@ -137348,6 +137360,8 @@
 ["comment","The two folders of one zone.",[],[]],
 
 ["comment","── Records and Code, components of their own ──────────────────────────────",[],[]],
+
+["comment","Loaded again, since the component keeps its rows for the life of the page.",[],[]],
 
 ["comment","The hub's own glyph is the thirteenth, and the leaf and the house are one icon each.",[],[]],
 
