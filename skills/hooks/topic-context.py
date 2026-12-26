@@ -50,6 +50,9 @@ commits on main and the companions on background from 11-13 to 11-21.
   later than its `fired`. schedule_runner.py there retries a failed run hourly
   and clears `tried` and `error` when one succeeds. The line names the job and
   quotes its `error` when the row has one.
+- Records behind: the rows of state/record-watch.json on background, which
+  record_watch.py there writes each hour: sessions whose last work is not in
+  their record, or whose recorder is out of date. Its docstring has the rules.
 Mail to the owner when no session is open is the Lenovo Companion's job
 (web-tools#1397); this hook only tells sessions.
 
@@ -96,6 +99,8 @@ VIA = " via Gemini daemon"
 TOPICS = "sessions/topics/"
 SCHEDULED = "state/scheduled-daemon.json"
 MAIN_CHECKS = "state/main-checks"   # pr_checks.py --main: the latest verdict on each repo's main, per check
+RECORD_WATCH = "state/record-watch.json"   # record_watch.py: the sessions whose record is behind their work
+RECORD_LINES = 3
 NO_TOPICS = "the archive has no background branch"
 WAITS = {"owner": "the owner", "session": "this session", "external": "someone outside"}
 
@@ -352,6 +357,23 @@ def red_mains(records, when):
     return found
 
 
+def records_behind(doc, when):
+    """A line and a key for each session record_watch.py lists, RECORD_LINES at
+    most and the rest as a count."""
+    rows = [r for r in (doc.get("behind") if isinstance(doc, dict) else None) or [] if isinstance(r, dict) and r.get("id")]
+    found = []
+    for r in rows[:RECORD_LINES]:
+        who = f"{r['name']} ({r['id']})" if r.get("name") else f"session {r['id']}"
+        saved = f"saved through {when(iso(r['saved']))}" if r.get("saved") else "never saved"
+        line = (f"The record of {who} is written by tools main replaced over a day ago, {saved}."
+                if r.get("problem") == "recorder"
+                else f"The record of {who} lacks its last work: active at {when(iso(r.get('active')))}, {saved}.")
+        found.append((line, ["record", r["id"], r.get("problem")]))
+    if len(rows) > RECORD_LINES:
+        found.append((f"And {len(rows) - RECORD_LINES} more records are behind.", ["records", len(rows)]))
+    return found
+
+
 def read(m, short, now):
     """What there is to say, as (lines, keys); the keys are the parts whose
     change is worth saying again."""
@@ -367,7 +389,8 @@ def read(m, short, now):
     checked = [m.oid("refs/heads/background", p) for p in sorted(
         (m.git("ls-tree", "-r", "-z", "--name-only", "refs/heads/background", "--", MAIN_CHECKS) or "").split("\0"))
         if p.endswith(".json")]
-    got = m.blobs([oid, fixes, scheduled, *checked])
+    watched = m.oid("refs/heads/background", RECORD_WATCH)
+    got = m.blobs([oid, fixes, scheduled, watched, *checked])
     try:
         companion = json.loads(got[oid]) if oid in got else None
     except ValueError:
@@ -456,6 +479,17 @@ def read(m, short, now):
     if red:
         lines.append("No pull request waits on these checks. If this session works in one of those "
                      "repositories, fix its main there or name the failure to the owner.")
+
+    try:
+        behind = records_behind(json.loads(got.get(watched) or "{}"), when)
+    except ValueError:
+        behind = []
+    for line, key in behind:
+        lines.append(line)
+        keys.append(key)
+    if behind:
+        lines.append("A record is written when its session stops, so work left out of it is lost if the session's "
+                     "container goes first. Name these to the owner if this session looks after session logging.")
     return lines, keys
 
 

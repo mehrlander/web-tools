@@ -203,6 +203,24 @@ test('a repo whose main fails its Lenovo check is named, with its log; a passing
   assert.match(msg, /No pull request waits on these checks\./);
 });
 
+test('a session whose record is behind its work is named, with what is saved; past three they are counted', () => {
+  const s = topicArchive();
+  fresh(s);
+  const watch = (behind) => s.commit('background', { 'state/record-watch.json': JSON.stringify({ version: 1, sessions: 9, behind }) },
+    ago(5 * MIN), 'Scheduled task record-watch via Gemini daemon');
+  const row = (id, more) => ({ id, name: '', problem: 'unsaved', active: '2026-11-14T17:16:00.000Z', saved: null, ...more });
+  watch([]);
+  assert.doesNotMatch(context(s.run()), /The record of/);
+  watch([row('537f7a2a', { name: 'Testing', saved: '2026-11-14T16:00:00.000Z' }), row('aaaaaaaa'),
+    row('bbbbbbbb', { problem: 'recorder', saved: '2026-11-14T17:16:00.000Z' }), row('cccccccc'), row('dddddddd')]);
+  const msg = context(s.run({ source: 'compact' }));
+  assert.match(msg, /\nThe record of Testing \(537f7a2a\) lacks its last work: active at 9:16am, saved through 8:00am\.\n/);
+  assert.match(msg, /\nThe record of session aaaaaaaa lacks its last work: active at 9:16am, never saved\.\n/);
+  assert.match(msg, /\nThe record of session bbbbbbbb is written by tools main replaced over a day ago, saved through 9:16am\.\n/);
+  assert.match(msg, /\nAnd 2 more records are behind\.\n/);
+  assert.doesNotMatch(msg, /cccccccc/);
+});
+
 test('corrections the companion has not taken in apply over it, later lines over earlier', () => {
   const s = topicArchive();
   const blob = s.record(ago(50 * MIN));
