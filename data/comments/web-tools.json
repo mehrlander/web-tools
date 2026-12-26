@@ -80396,7 +80396,8 @@
 ["comment",[
 "No ref named means the page's selection decides (refs=, ?use= for",
 "the hub), and main where it names none, so a preview link can pin",
-"the branch that changes a mark."
+"the branch that changes a mark.",
+"Quiet: a mark refused for want of a token is not worth the page (gh-auth.js)."
 ],[],[]],
 
 ["comment","{ src, ink } for a drawable SVG, and null for anything else.",[],[]],
@@ -176249,6 +176250,11 @@
 ["comment",[
 "Framed in the app, this page's location is about:srcdoc or a blob,",
 "so the app is found from the document's base, else the hosted one."
+],[],[]],
+
+["comment",[
+"A read refused once the document is up, such as its repository's file list,",
+"costs what it would have drawn and not the page (gh-auth.js, the token form)."
 ],[],[]],
 
 ["comment",[
