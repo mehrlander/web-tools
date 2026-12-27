@@ -2,7 +2,7 @@
 <html lang="en" data-theme="winter" class="h-full">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Diff</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🔀</text></svg>">
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
@@ -133,11 +133,10 @@
 
   .dhead { position: sticky; top: 0; z-index: 2; background: var(--color-base-100, #fff);
            border-bottom: 1px solid var(--color-base-300, #d4d4d4);
-           font: 600 10px/1.4 ui-sans-serif, system-ui; letter-spacing: .06em; text-transform: uppercase;
-           padding: .5em .7em; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+           font: 600 12px/1.4 ui-sans-serif, system-ui; padding: .5em .7em; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dgap { grid-column: 1 / -1; display: flex; align-items: center; gap: .5em; padding: .25em .8em;
           background: var(--color-base-200, #f2f2f2); cursor: pointer;
-          font: 500 11px/1.6 ui-sans-serif, system-ui;
+          font: 500 12px/1.6 ui-sans-serif, system-ui;
           border-top: 1px solid var(--color-base-300, #d4d4d4);
           border-bottom: 1px solid var(--color-base-300, #d4d4d4); }
   .dgap:hover { background: var(--color-base-300, #e4e4e4); }
@@ -156,7 +155,7 @@
            background: var(--color-base-300, #d4d4d4); margin: 0 .25rem; }
 
   textarea.slot { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-                  font-size: 12px; line-height: 1.6; }
+                  font-size: var(--dsz, 13px); line-height: 1.65; }
 
   /* One height for every control in a slot's loader row. daisyUI's -xs sizes do
      not agree across input, select and btn, so a joined input and button came
@@ -195,12 +194,6 @@
     /* The diff body has its own control (fontStep); this moves its floor, and
        a reader who sets a size still wins, since applySize writes the variable. */
     .dbody { font-size: var(--dsz, 15px); }
-    /* The file header holds two filenames and is the thing most likely to be
-       truncated on a phone, so it stops shouting: uppercasing destroys the
-       camelCase that carries meaning in a name like fetchUser.js, and the
-       tracking spends width on a line that has none to spare. Desktop keeps the
-       label treatment, where the names fit and the row reads as chrome. */
-    .dhead { font-size: 12px; text-transform: none; letter-spacing: 0; }
     /* The gap row is a TAP TARGET with words in it ("Expand 3 unchanged
        lines"), not a caption, so it takes the chrome size and a row height a
        finger can find. It sits inside the diff grid rather than among the
@@ -250,7 +243,7 @@
   <div class="grow min-w-0 hidden items-baseline gap-1.5 font-mono text-xs opacity-70 px-1"
        :class="tab !== 'sources' && (slots.A.name || slots.B.name) && 'sm:flex'">
     <span class="truncate" x-text="slots.A.name || 'A'"></span>
-    <i class="ph ph-arrow-right text-xs shrink-0"></i>
+    <span class="shrink-0">→</span>
     <span class="truncate" x-text="slots.B.name || 'B'"></span>
   </div>
   <div class="grow" :class="tab !== 'sources' && (slots.A.name || slots.B.name) && 'sm:hidden'"></div>
@@ -265,9 +258,9 @@
     <ul tabindex="0" class="dropdown-content menu menu-sm bg-base-100 rounded-box border border-base-300 shadow-lg z-50 w-64 mt-1">
       <li><a @click="shareLink()"><i class="ph ph-link"></i>Copy share link</a></li>
       <li x-show="earlier"><a @click="bringBack()"><i class="ph ph-clock-counter-clockwise"></i>My earlier texts</a></li>
-      <li><a @click="saveJSON()"><i class="ph ph-floppy-disk"></i>Save comparison (.json)</a></li>
+      <li><a @click="saveJSON()"><i class="ph ph-download-simple"></i>Save comparison (.json)</a></li>
       <li><a @click="$refs.stateFile.click()"><i class="ph ph-folder-open"></i>Open comparison or .patch</a></li>
-      <li><a @click="copyForLLM()"><i class="ph ph-robot"></i>Copy patch for an LLM</a></li>
+      <li><a @click="copyForLLM()"><i class="ph ph-copy"></i>Copy patch for an LLM</a></li>
       <li class="menu-title pt-2">Display</li>
       <li>
         <label class="flex items-center justify-between cursor-pointer">
@@ -323,14 +316,14 @@
         <div class="join">
           <button class="btn btn-xs btn-ghost border border-base-300 join-item" :disabled="!numChanges"
                   @click="goChange(-1)" data-title-tip="Previous change (p)"><i class="ph ph-caret-up"></i></button>
-          <span class="btn btn-xs join-item no-animation pointer-events-none border border-base-300 border-x-0 font-mono font-normal"
+          <span class="btn btn-xs join-item no-animation pointer-events-none border border-base-300 border-x-0 font-mono font-normal tabular-nums min-w-24"
                 x-text="numChanges ? (curChange + 1) + ' / ' + numChanges : 'no changes'"></span>
           <button class="btn btn-xs btn-ghost border border-base-300 join-item" :disabled="!numChanges"
                   @click="goChange(1)" data-title-tip="Next change (n)"><i class="ph ph-caret-down"></i></button>
         </div>
 
         <button class="btn btn-xs btn-ghost border border-base-300" x-show="gapCount" @click="expandAll()">
-          <i class="ph ph-arrows-out-line-vertical"></i><span class="hidden sm:inline ml-1">Expand all</span></button>
+          <i class="ph ph-caret-down"></i>Expand all</button>
 
         <!-- On a phone these three stand in the diff's own head, below. -->
         <span class="badge badge-sm badge-success badge-soft font-mono max-sm:hidden" x-text="'+' + stats.add"></span>
@@ -352,7 +345,7 @@
         <button class="btn btn-xs btn-ghost border border-base-300" @click="copy(patch, 'Patch copied')">
           <i class="ph ph-copy"></i><span class="hidden sm:inline ml-1">Copy</span></button>
         <button class="btn btn-xs btn-ghost border border-base-300" @click="copyMarkdown()">
-          <i class="ph ph-markdown-logo"></i><span class="hidden sm:inline ml-1">Markdown</span></button>
+          <i class="ph ph-copy"></i>Markdown</button>
         <button class="btn btn-xs btn-ghost border border-base-300" @click="downloadPatch()">
           <i class="ph ph-download-simple"></i><span class="hidden sm:inline ml-1">.patch</span></button>
         <span class="text-xs opacity-60 font-mono whitespace-nowrap"
@@ -368,7 +361,7 @@
         <span class="vrule max-sm:order-last" x-show="comparing"></span>
         <button class="btn btn-xs" :class="normActive ? 'btn-primary' : 'btn-ghost border border-base-300'"
                 @click="normOpen = !normOpen">
-          <i class="ph" :class="normOpen ? 'ph-caret-down' : 'ph-caret-right'"></i>
+          <i class="ph" :class="normOpen ? 'ph-caret-up' : 'ph-caret-down'"></i>
           <i class="ph ph-funnel"></i><span class="ml-1">Normalize</span>
           <span class="badge badge-xs badge-neutral" x-show="activeRuleCount" x-text="activeRuleCount"></span>
           <span x-show="stripHtml" class="ml-1">HTML stripped</span>
@@ -433,8 +426,7 @@
                class="input input-xs join-item w-28 sm:w-40 font-mono text-xs"
                :class="r.bad ? 'input-error' : 'input-bordered'"
                :data-title-tip="r.bad ? 'Not a valid regular expression' : 'Regular expression, applied to both sides'">
-        <span class="btn btn-xs join-item no-animation pointer-events-none border border-base-300 border-x-0 px-1">
-          <i class="ph ph-arrow-right"></i></span>
+        <span class="btn btn-xs join-item no-animation pointer-events-none border border-base-300 border-x-0 px-1">→</span>
         <input x-model="r.replace" @input.debounce.400="onRules()" placeholder="replace"
                data-title-tip="$1 is a capture group; \n and \t are a new line and a tab"
                class="input input-xs input-bordered join-item w-20 sm:w-28 font-mono text-xs">
@@ -566,7 +558,7 @@
         <div class="contents">
           <template x-if="row.gap">
             <div class="dgap" @click="expand(row.id)">
-              <i class="ph ph-arrows-out-line-vertical"></i>
+              <i class="ph ph-caret-down"></i>
               <span x-text="'Expand ' + row.count + ' unchanged line' + (row.count > 1 ? 's' : '')"></span>
             </div>
           </template>
@@ -591,7 +583,7 @@
         <div class="contents">
           <template x-if="line.gap">
             <div class="dgap" @click="expand(line.id)">
-              <i class="ph ph-arrows-out-line-vertical"></i>
+              <i class="ph ph-caret-down"></i>
               <span x-text="'Expand ' + line.count + ' unchanged line' + (line.count > 1 ? 's' : '')"></span>
             </div>
           </template>

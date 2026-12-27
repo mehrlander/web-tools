@@ -25,12 +25,19 @@ test('a corpus, whose rows carry no flags, is drawn without an error', async () 
   const p = await open(store());
   await p.tap('notes');
   await p.says('A note office');
+  await p.says('precision not judged');
   assert.deepEqual(problems, []);
 });
 
 test('the precision beside a label is the one in the index', async () => {
   for (const [l, words] of [['ORG', '23% precision, of the top 10 judged'], ['GPE', '21% precision, of a judged sample'], ['LAW', 'precision not judged']])
     await (await open(store(), '#label=' + l)).says(words);
+});
+
+test('the Scan view lists each judged sample and each repository\'s files', async () => {
+  const p = await open(store(), '#view=scan');
+  const rows = [...p.root.querySelectorAll('section:last-of-type tbody tr')].map((r) => [...r.cells].map((c) => c.textContent.trim()).join('|'));
+  assert.deepEqual(rows, ['ORG|top 10 per repo|23%|70', 'ORG|whole list|19%|68', 'GPE|whole list|21%|63', 'home|1|2|0|0']);
 });
 
 test('an index that could not be read says why and is read again at a tap', async () => {

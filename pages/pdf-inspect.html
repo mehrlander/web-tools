@@ -42,7 +42,6 @@
   /* exempt(no-utility): Alpine's [x-cloak] attribute selector has no utility, and must hide before Tailwind compiles */
   [x-cloak] { display: none !important; }
   .layer { position: absolute; inset: 0; pointer-events: none; }
-  .lbl { font: 9px/1 ui-monospace, monospace; }
 
   /* One rhythm for the whole panel. Sections declare themselves by a rule and a
      small caps heading rather than by boxes, so eight of them stack without the
@@ -121,7 +120,7 @@
       <button class="btn btn-sm lg:btn-xs join-item px-2" @click="go(-1)" :disabled="pageNum<=1"
               data-title-tip="Previous page"><i class="ph ph-caret-left"></i></button>
       <span class="btn btn-sm lg:btn-xs join-item no-animation pointer-events-none font-mono whitespace-nowrap px-2"
-            x-text="`${pageNum}/${numPages||'-'}`"></span>
+            x-text="`${ofTotal(pageNum, numPages)}/${numPages||'-'}`"></span>
       <button class="btn btn-sm lg:btn-xs join-item px-2" @click="go(1)" :disabled="pageNum>=numPages"
               data-title-tip="Next page"><i class="ph ph-caret-right"></i></button>
     </div>
@@ -267,7 +266,7 @@
       <div class="sec-h"><i class="ph ph-table"></i>Table
         <span x-show="!splitOn && tables > 1" class="join">
           <button class="btn btn-xs join-item px-1.5" :disabled="tableAt === 0" @click="tableAt--; readTable(pageNum)" aria-label="Previous table"><i class="ph ph-caret-left"></i></button>
-          <span class="btn btn-xs join-item no-animation pointer-events-none font-mono" x-text="(tableAt + 1) + '/' + tables"></span>
+          <span class="btn btn-xs join-item no-animation pointer-events-none font-mono" x-text="ofTotal(tableAt + 1, tables) + '/' + tables"></span>
           <button class="btn btn-xs join-item px-1.5" :disabled="tableAt >= tables - 1" @click="tableAt++; readTable(pageNum)" aria-label="Next table"><i class="ph ph-caret-right"></i></button>
         </span>
         <span class="tail">
@@ -307,10 +306,11 @@
       <div class="text-xs mb-1.5 opacity-70" x-show="tableInfo" x-text="tableInfo"></div>
       <div class="overflow-auto max-h-72 rounded border border-base-300" x-show="matrix.length">
         <table class="table table-xs">
-          <tbody>
+          <tbody @pointerleave="$event.pointerType === 'touch' || clearProbe()">
             <template x-for="(row,r) in matrix" :key="r">
               <tr :class="r === 0 && 'bg-base-200 font-medium'">
-                <template x-for="(c,i) in row" :key="i"><td class="font-mono" :class="differ.has(r + ',' + i) && 'bg-warning/40'" x-text="c"></td></template>
+                <template x-for="(c,i) in row" :key="i"><td class="text-sm tabular-nums cursor-pointer" :class="[differ.has(r + ',' + i) && 'bg-warning/40', at === r + ',' + i && 'outline-2 -outline-offset-2 outline-primary']"
+                      @pointerenter="markCell(r, i)" @click="markCell(r, i, true)" x-text="c"></td></template>
               </tr>
             </template>
           </tbody>
@@ -335,7 +335,7 @@
         <button class="btn btn-sm lg:btn-xs btn-ghost" x-show="sel.length" @click="clearSel()">clear</button>
       </div>
       <div class="text-xs font-mono opacity-65 mt-2" x-text="selInfo"></div>
-      <div class="max-h-40 overflow-auto text-sm lg:text-xs font-mono bg-base-200 rounded p-2 mt-1.5" x-show="sel.length">
+      <div class="max-h-40 overflow-auto text-sm bg-base-200 rounded p-2 mt-1.5" x-show="sel.length">
         <template x-for="(t,i) in sel.slice(0,60)" :key="i"><div class="truncate" x-text="t"></div></template>
       </div>
     </div>
@@ -400,9 +400,15 @@
            whole reason this exists. -->
       <div class="sec-h mt-3 mb-1.5">Views
         <span class="tail">
-          <button class="link link-hover" @click="saveView()">＋ keep this one</button>
+          <button class="link link-hover" x-show="naming == null" @click="naming = suggestViewName(); $nextTick(() => $refs.viewName.select())">＋ keep this one</button>
         </span>
       </div>
+      <form class="join w-full mb-1.5" x-show="naming != null" @submit.prevent="saveView()">
+        <input class="input input-sm join-item flex-1 min-w-0" x-ref="viewName" x-model="naming" aria-label="Name of this view"
+               @keydown.escape.stop.prevent="naming = null">
+        <button class="btn btn-sm btn-primary join-item">Keep</button>
+        <button type="button" class="btn btn-sm join-item" @click="naming = null">Cancel</button>
+      </form>
       <div class="flex flex-wrap gap-1">
         <template x-for="v in presets" :key="v.name">
           <button class="btn btn-sm lg:btn-xs" :class="isCurrent(v) && 'btn-active'"
@@ -419,12 +425,6 @@
           </span>
         </template>
       </div>
-
-      <p class="text-xs opacity-50 leading-snug mt-2">
-        Dragging the stack orbits it. In a sheet or an in-app browser that
-        gesture can be taken as a swipe to dismiss, so the control above is the
-        one that always works.
-      </p>
     </div>
 
     <!-- The four hues carry meaning and nothing on the canvas says so. -->
@@ -451,10 +451,7 @@
       <div class="sec-h"><i class="ph ph-scissors"></i>Trim
         <span class="tail" x-text="trimMode"></span>
       </div>
-      <p class="text-xs opacity-55 leading-snug mb-2">
-        Six numbers, not a gesture: a depth cannot be dragged honestly in a
-        projection, so the cut planes are set here and drawn there.
-      </p>
+      <!-- Sliders, since a depth cannot be dragged truly in a projection. -->
       <template x-for="f in trimFields" :key="f.key">
         <label class="row text-sm lg:text-xs">
           <span class="k" x-text="f.label"></span>
@@ -478,10 +475,12 @@
                 data-title-tip="Copy the text the trim keeps"><i class="ph ph-copy"></i></button>
       </div>
       <div class="text-xs font-mono opacity-65 mt-2" x-text="trimInfo"></div>
-      <div class="max-h-40 overflow-auto text-xs font-mono bg-base-200 rounded p-2 mt-1.5" x-show="furniture.length">
+      <div class="max-h-40 overflow-auto text-sm bg-base-200 rounded p-2 mt-1.5" x-show="furniture.length">
         <template x-for="(f,i) in furniture.slice(0,40)" :key="i">
-          <div class="truncate" :class="!f.varies && 'text-success'"
-               x-text="`${String(Math.round(f.ratio*100)).padStart(3)}%  y${Math.round(f.base)}  ${f.varies?'~':'='}  ${f.samples[0]}`"></div>
+          <div class="flex items-baseline gap-2" :class="!f.varies && 'text-success'">
+            <span class="text-xs font-mono whitespace-pre shrink-0" x-text="`${String(Math.round(f.ratio*100)).padStart(3)}%  y${String(Math.round(f.base)).padEnd(4)} ${f.varies?'~':'='}`"></span>
+            <span class="truncate" x-text="f.samples[0]"></span>
+          </div>
         </template>
       </div>
     </div>
@@ -544,7 +543,8 @@ const G = { pts: new Map(), pinch: null, spent: false, press: null, divider: nul
 
 // One hue per column the dividers make, cycled. The overlay fills each text
 // item with its column's hue, from the same `split` result the table reads.
-const COLUMN_HUES = ['#0ea5e9', '#f97316', '#22c55e', '#a855f7', '#ef4444', '#eab308', '#14b8a6', '#ec4899'];
+// None is a layer's hue, and no two neighbours share one.
+const COLUMN_HUES = ['#0f766e', '#1d4ed8', '#d946ef', '#78350f'];
 // How long a still finger must rest before it selects, and how far it may
 // wander while resting.
 const LONG_PRESS_MS = 400, LONG_PRESS_SLOP = 8;
@@ -577,7 +577,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   W: 0, H: 0, status: 'no document', layerList: LAYERS,
   layers: { items: true, glyphs: false, rules: true, unused: true, decor: true, columns: false, gutters: false, cells: true },
   counts: {}, sel: [], selMode: 'contain', selInfo: '', drag: null, dragStyle: '',
-  matrix: [], tableInfo: '', agree: false,
+  matrix: [], at: '', tableInfo: '', agree: false,
   // The ruled tables on the page, the one shown, which reading of it, each
   // reading's size, and the cells (`row,col`) where the two readings differ.
   tables: 0, tableAt: 0, lattice: false, reading: 'lattice', sizes: {}, differ: new Set(),
@@ -592,7 +592,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     spread: { min: 4,    max: 70,  step: 1, nudge: 4,  unit: '' },
   },
   docName: '',
-  busy: false, error: '', dropping: false, probe: null, toast: '',
+  busy: false, error: '', dropping: false, probe: null, naming: null, toast: '',
   // The address this document came from, when it came from one. Null for the
   // sample and for anything dropped, which is what keeps the header honest:
   // a local file has no address and must not be shown wearing one.
@@ -758,7 +758,8 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   },
 
   saveView() {
-    const name = (prompt('Name this view', this.suggestViewName()) || '').trim();
+    const name = (this.naming || '').trim();
+    this.naming = null;
     if (!name) return;
     const v = { name, yaw: Math.round(this.yaw), pitch: Math.round(this.pitch), spread: this.spread };
     const at = this.views.findIndex(x => x.name === name);
@@ -766,6 +767,9 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     this.persistViews();
     this.flash(`kept "${name}"`);
   },
+
+  // A count padded to its total's digits, so the button after it stays put.
+  ofTotal(n, total) { return String(n).padStart(String(total || 1).length, '\u00a0'); },
 
   // A name that says where you are, so an unnamed save is still findable.
   suggestViewName() {
@@ -1048,7 +1052,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
       // Stagger the labels down a short ladder: adjacent columns are routinely
       // a few points apart (a 60pt body margin beside a 66pt cell inset), and
       // at that spacing the captions overprint into an unreadable smear.
-      add('text', { x: b.left + 3, y: 12 + (colLabel++ % 4) * 11, fill: c.columns, class: 'lbl' })
+      add('text', { x: b.left + 3, y: 14 + (colLabel++ % 4) * 14, fill: c.columns, class: 'text-xs font-mono' })
         .textContent = `${Math.round(col.at)} ${col.edge} ×${col.count}`;
     }
     if (this.layers.cells) for (const g of grids) for (const cell of g.cells) {
@@ -1060,7 +1064,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
       // Its label, where the space above the cell's text holds one.
       const first = Math.min(b.top + b.h, ...S.projected.filter(p => p.str.trim() && p.left < b.left + b.w && p.left + p.w > b.left
         && p.top < b.top + b.h && p.top + p.h > b.top).map(p => p.top));
-      if (first - b.top >= 9) add('text', { x: b.left + 2, y: b.top + 9, fill: c.cells, class: 'lbl' })
+      if (first - b.top >= 11) add('text', { x: b.left + 2, y: b.top + 11, fill: c.cells, class: 'text-xs font-mono' })
         .textContent = `${cell.row},${cell.col}` + (cell.colspan > 1 || cell.rowspan > 1 ? `+${cell.colspan}x${cell.rowspan}` : '');
     }
     // Three kinds of rule, a layer each, because "what was extracted" and "what
@@ -1350,6 +1354,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     if (this.splitOn) {
       S.split = window.pdf.stream.split(S.items, this.splits);
       this.matrix = S.split.map(r => r.cells);
+      S.table = { rows: S.split };
       return;
     }
     const grids = S.doc.grids(n);
@@ -1358,7 +1363,9 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     this.tableAt = Math.max(0, Math.min(this.tableAt, grids.length - 1));
     if (!grids.length) {
       const cols = window.pdf.stream.columns(items).map(c => c.x1);
-      this.matrix = window.pdf.stream.split(items, cols).map(r => r.cells);
+      const rows = window.pdf.stream.split(items, cols);
+      this.matrix = rows.map(r => r.cells);
+      S.table = { rows };
       this.tableInfo = 'Stream only: no ruled table';
       return;
     }
@@ -1366,7 +1373,8 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     const inside = items.filter(i =>
       i.x1 >= g.x1 - 1 && i.x2 <= g.x2 + 1 && i.base >= g.y1 - 1 && i.base <= g.y2 + 1);
     const cols = window.pdf.stream.columns(inside).map(c => c.x1);
-    const stream = window.pdf.stream.split(inside, cols).map(r => r.cells);
+    const rows = window.pdf.stream.split(inside, cols);
+    const stream = rows.map(r => r.cells);
     this.lattice = true;
     this.agree = JSON.stringify(g.matrix) === JSON.stringify(stream);
     const differ = new Set();
@@ -1376,6 +1384,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     this.differ = differ;
     this.sizes = { lattice: `${g.rows}×${g.cols}`, stream: `${stream.length}×${cols.length}` };
     this.matrix = this.reading === 'stream' ? stream : g.matrix;
+    S.table = this.reading === 'stream' ? { rows } : { cells: g.cells };
     // An edge placed from text is the evidence stream reads, so agreement over
     // it is weaker than agreement over drawn rules; say which edges those are.
     const inferred = (g.inferred ?? []).map(e => `${e.edge} (${e.basis})`);
@@ -1557,14 +1566,8 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     // is most of the reason to hover something in the first place.
     const cell = (S.doc.grids(this.pageNum)[0]?.cells ?? [])
       .find(c => it.x1 >= c.x1 - 1 && it.x2 <= c.x2 + 1 && it.base >= c.y1 - 1 && it.base <= c.y2 + 1);
-    const mark = document.getElementById('probeMark');
-    mark.innerHTML = '';
-    Object.assign(mark.appendChild(document.createElement('div')).style, {
-      position: 'absolute', left: hit.left + 'px', top: hit.top + 'px',
-      width: Math.max(hit.w, 2) + 'px', height: Math.max(hit.h, 2) + 'px',
-      outline: '2px solid oklch(var(--p))', outlineOffset: '1px',
-      background: 'oklch(var(--p) / 0.12)', borderRadius: '2px',
-    });
+    this.mark([hit]);
+    this.at = this.tableCell(it);
     this.probe = {
       str: it.str, x1: it.x1, x2: it.x2, w: it.w, h: it.h, base: it.base,
       font: it.fontName || 'unknown', fontSize: it.fontSize,
@@ -1574,8 +1577,38 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     };
   },
 
+  // Boxes tinted on the page, over every layer.
+  mark(boxes) {
+    document.getElementById('probeMark').replaceChildren(...boxes.map(b => {
+      const el = document.createElement('div');
+      el.className = 'absolute outline-2 outline-offset-1 outline-primary bg-primary/15 rounded-sm';
+      Object.assign(el.style, { left: b.left + 'px', top: b.top + 'px', width: Math.max(b.w, 2) + 'px', height: Math.max(b.h, 2) + 'px' });
+      return el;
+    }));
+  },
+  // The table's cell and its text on the page mark each other. A lattice cell
+  // is its ruled box; a stream or divider cell is the items `split` put in it.
+  tableCell(it) {
+    const { rows, cells } = S.table ?? {};
+    const c = cells?.find(c => it.x1 >= c.x1 - 1 && it.x2 <= c.x2 + 1 && it.base >= c.y1 - 1 && it.base <= c.y2 + 1);
+    if (c) return c.row + ',' + c.col;
+    for (const [r, row] of (rows ?? []).entries()) {
+      const k = row.parts.findIndex(col => col.some(ch => ch.items.includes(it)));
+      if (k >= 0) return r + ',' + k;
+    }
+    return '';
+  },
+  markCell(r, k, show) {
+    const { rows, cells } = S.table ?? {};
+    const c = cells?.find(c => c.row === r && c.col === k);
+    const held = new Set((rows?.[r]?.parts[k] ?? []).flatMap(ch => ch.items));
+    this.mark(c ? [S.v.box(c)] : S.projected.filter(p => held.has(p.source) && p.str.trim()));
+    this.at = r + ',' + k;
+    if (show) document.getElementById('probeMark').firstChild?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  },
+
   clearProbe() {
-    this.probe = null;
+    this.probe = null; this.at = '';
     const m = document.getElementById('probeMark');
     if (m) m.innerHTML = '';
   },
