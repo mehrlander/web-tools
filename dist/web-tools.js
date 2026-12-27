@@ -21756,7 +21756,9 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
               <div class=\"relative bg-base-200/40 border-b border-base-300 aspect-[16/10] overflow-hidden\" data-part=\"body\">\n\
                 <a :href=\"p.href\" x-show=\"p.view==='shot'\" class=\"block w-full h-full\">\n\
-                  <img :src=\"p.thumb\" :alt=\"p.label\" loading=\"lazy\"\n\
+\n\
+\n\
+                  <img :src=\"p.thumb || null\" :alt=\"p.label\" loading=\"lazy\"\n\
                        class=\"w-full h-full object-cover object-top\"\n\
                        @error=\"p.shotMissing = true; p.shotWhy = 'failed'\" x-show=\"!p.shotMissing\">\n\
                   <div x-show=\"p.shotMissing\"\n\
@@ -58670,7 +58672,7 @@ document.addEventListener('alpine:init', () => {\n\
           <div x-show=\"texts.repo.loading\" class=\"flex justify-center py-16\">\n\
             <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
           </div>\n\
-          <article x-show=\"texts.repo.html\" data-pattern=\"document\" class=\"prose !text-xl !leading-8 !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content\"\n\
+          <article x-show=\"texts.repo.html\" data-pattern=\"document\" class=\"prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content\"\n\
                    @click=\"followDocLink($event)\"\n\
                    x-html=\"texts.repo.html\"></article>\n\
           <p x-show=\"texts.repo.error\" class=\"text-error text-base py-8\" x-text=\"texts.repo.error\"></p>\n\
