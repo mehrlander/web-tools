@@ -42,6 +42,10 @@ test('lib/gh-fetch.js exposes its query documents by name', () => {
     'GH.queries is how a checker reads the documents without sending one');
 });
 
+// How each query is sent, where not by the method of its own name with no arguments.
+const fifty = (at) => (gh) => Promise.all(Array.from({ length: 50 }, (_, i) => gh.joinedText(at(i))));
+const SENT = { folderTexts: (gh) => gh.folderFiles('docs'), mergedFiles: (gh) => gh.mergedFiles(['PR_1']), branchesForPath: (gh) => gh.branchesForPath('docs/a.md'),
+  lastCommits: (gh) => gh.lastCommits(['docs/a.md'], 'main'), blobTexts: fifty((i) => String(i).padStart(40, '0')), fileTexts: fifty((i) => 'main:docs/' + i) };
 for (const name of Object.keys(window.GH.queries || {})) {
   test(`${name} validates against the published schema`, () => {
     assert.deepEqual(errorsFor(QUERIES[name]), []);
@@ -49,10 +53,9 @@ for (const name of Object.keys(window.GH.queries || {})) {
 
   test(`${name} is the document a method sends`, async () => {
     const gh = Object.create(window.GH.prototype), sent = [];
-    Object.assign(gh, { repo: 'o/r', readRef: () => 'main', graphql: async (doc, vars) => { sent.push([doc, vars]); return {}; } });
-    // One query is read by a method of another name, which refuses an empty answer.
-    const [method, ...args] = { folderTexts: ['folderFiles', 'docs'], mergedFiles: [name, ['PR_1']], branchesForPath: [name, 'docs/a.md'], lastCommits: [name, ['docs/a.md'], 'main'] }[name] || [name];
-    await gh[method](...args).catch(() => {});
+    Object.assign(gh, { repo: 'o/r', headers: { Authorization: 'Bearer t' }, readRef: () => 'main', graphql: async (doc, vars) => { sent.push([doc, vars]); return {}; } });
+    // An empty answer is refused by some.
+    await (SENT[name] || (() => gh[name]()))(gh).catch(() => {});
     assert.equal(sent[0]?.[0], QUERIES[name]);
     const declared = parse(sent[0][0]).definitions[0].variableDefinitions;
     assert.deepEqual(Object.keys(sent[0][1]).filter(v => !declared.some(d => d.variable.name.value === v)), [], 'variables it does not declare');

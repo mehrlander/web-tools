@@ -29764,24 +29764,21 @@ document.addEventListener('alpine:init', function() {\n\
       requestAnimationFrame(() => requestAnimationFrame(keep));\n\
     },\n\
 \n\
-\n\
-\n\
+ \n\
  \n\
     async read() {\n\
       if (!window.UserCalls) await gh.load('kits/user-calls.js');\n\
+      if (!window.KeptFiles) await gh.load('kits/kept-files.js');\n\
       const g = this.gh, store = window.UserCalls.shaStore(DB);\n\
       const kept = (p) => p.catch((e) => { window.__note?.(e, { where: WHERE, why: 'This device keeps no walkthroughs, so each visit reads them again' }); });\n\
       const tree = await GH.found(g.req('git/trees/main:' + ROOT + '?recursive=1', GH.FRESH));\n\
       const files = (tree?.tree || []).filter((f) => f.type === 'blob' && f.path.endsWith('.json'));\n\
-      const texts = await kept(store.getMany(files.map((f) => f.sha))) || new Map(), months = new Map(), fresh = [];\n\
-      for (const f of files) if (!texts.has(f.sha)) {\n\
-        const m = f.path.slice(0, f.path.lastIndexOf('/'));\n\
-        months.set(m, [...(months.get(m) || []), f.sha]);\n\
-      }\n\
-      const add = (sha, text) => { texts.set(sha, text); fresh.push([sha, text]); };\n\
-      await Promise.all([...months].map(async ([m, shas]) => { for (const e of await g.folderTexts(ROOT + '/' + m, shas)) add(...e); }));\n\
+      const texts = await kept(store.getMany(files.map((f) => f.sha))) || new Map(), fresh = [];\n\
       const { got, unread } = await GH.readEach(files, async (f) => {\n\
-        if (!texts.has(f.sha)) add(f.sha, new TextDecoder().decode(await g._blobBytes(f.sha)));\n\
+        if (!texts.has(f.sha)) {\n\
+          texts.set(f.sha, await window.KeptFiles.text(g, f.sha));\n\
+          fresh.push([f.sha, texts.get(f.sha)]);\n\
+        }\n\
         const rec = JSON.parse(texts.get(f.sha));\n\
         return { ...rec, id: rec.id || f.path.split('/').pop().slice(0, -5) };\n\
       }, { where: WHERE, what: 'walkthrough', id: (f) => f.path });\n\
@@ -29798,6 +29795,24 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 function registerMapAims() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapAims', function () {\n\
     const {\n\
       mapToolbar, mapChip, mapChipOn, mapChipOff,\n\
@@ -29966,6 +29981,22 @@ else document.addEventListener('alpine:init', registerMapAims);\n\
 \n\
  \n\
 function registerMapAttributes() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapAttributes', function () {\n\
     const {\n\
       tally, selRef, PROPS_VOCAB, mapStickGroup, mapToolbar, repoStrip, mapChip, mapChipOn, mapChipOff, openDetail, closeDetail,\n\
@@ -31294,6 +31325,27 @@ else document.addEventListener('alpine:init', registerMapComponents);\n\
 \n\
  \n\
 function registerMapContext() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapContext', function () {\n\
     const {\n\
       useRef, CTX_MANIFEST, CTX_TOPICS, mapPillStrip, mapToolbar, ctxPrivRef, CTX_HOOKS, tipOn, tipPanel, mapQuestionGrid,\n\
@@ -34806,6 +34858,20 @@ else document.addEventListener('alpine:init', registerMapKits);\n\
 \n\
  \n\
 function registerMapLifetimes() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapLifetimes', function () {\n\
     const { LT_DATA } = window.MapUi;\n\
 \n\
@@ -35275,6 +35341,27 @@ else document.addEventListener('alpine:init', registerMapLifetimes);\n\
 \n\
  \n\
 function registerMapModel() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapModel', function () {\n\
     const {\n\
       esc, UI_CODEBOOK, mapChip, mapChipOff, C, figureFrame,\n\
@@ -36408,6 +36495,22 @@ else document.addEventListener('alpine:init', registerMapOverview);\n\
 \n\
  \n\
 function registerMapPeeves() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapPeeves', function () {\n\
     const {\n\
       useRef, tally, treeOpener, mapToolbar, PEEVES_LIST, segBars, memo,\n\
@@ -39050,6 +39153,21 @@ else document.addEventListener('alpine:init', registerMapRegistries);\n\
 \n\
  \n\
 function registerMapRelations() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapRelations', function () {\n\
     const {\n\
       esc, PROPS_MANIFEST, PROPS_DECLS, tally, mapToolbar,\n\
@@ -39243,6 +39361,26 @@ else document.addEventListener('alpine:init', registerMapRelations);\n\
 \n\
 \n\
 function registerMapSet() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapSet', function () {\n\
     const {\n\
       PROPS_VOCAB, mapToolbar, MACHINES_CSV,\n\
@@ -43321,6 +43459,22 @@ else document.addEventListener('alpine:init', registerMapThemes);\n\
 \n\
  \n\
 function registerMapTools() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapTools', function () {\n\
     const {\n\
       esc, tally, PROPS_VOCAB, treeOpener, mapToolbar, mapChip, mapChipOn, mapChipOff, mapPillStrip,\n\
@@ -45476,6 +45630,25 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
 \n\
  \n\
 function registerMapViews() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapViews', function () {\n\
     const {\n\
       useRef, esc, tally, mapToolbar,\n\
@@ -70598,7 +70771,7 @@ window.__trafficViewRegistered = true;\n\
     GzPayload: \"gz-payload\", dragSplitter: \"drag-splitter\" };\n\
   const kit = async (name) => {\n\
     if (!window[name] && ghRef?.load) {\n\
-      try { await ghRef.load(\"kits/\" + KITS[name] + \".js\"); } catch (e) { note(e, \"kits/\" + KITS[name] + \".js did not load\"); }\n\
+      try { await window.GH.job(\"Load kits/\" + KITS[name] + \".js\", () => ghRef.load(\"kits/\" + KITS[name] + \".js\")); } catch (e) { note(e, \"kits/\" + KITS[name] + \".js did not load\"); }\n\
     }\n\
     return window[name] || null;\n\
   };\n\
@@ -81717,6 +81890,18 @@ return (async () => {\n\
  \n\
  \n\
   const SLOTS = Array.from({ length: 20 }, (_, i) => i);\n\
+ \n\
+\n\
+  const TEXTS = 50;\n\
+  const textsQuery = (name, by, type) => (n) => {\n\
+    const at = Array.from({ length: n }, (_, i) => i);\n\
+    return `query ${name}($owner:String!, $name:String!, ${at.map(i => `$t${i}:${type}!`).join(', ')}) {\n\
+      repository(owner:$owner, name:$name) {\n\
+        ${at.map(i => `t${i}: object(${by}:$t${i}) { ... on Blob { text byteSize } }`).join('\\n        ')}\n\
+      }\n\
+    }`;\n\
+  };\n\
+  const BLOB_TEXTS = textsQuery('BlobTexts', 'oid', 'GitObjectID'), FILE_TEXTS = textsQuery('FileTexts', 'expression', 'String');\n\
   const QUERIES = {\n\
  \n\
  \n\
@@ -81763,6 +81948,8 @@ return (async () => {\n\
         entries { name oid object { ... on Blob { text isTruncated } } }\n\
       } } }\n\
     }`,\n\
+    blobTexts: BLOB_TEXTS(TEXTS),\n\
+    fileTexts: FILE_TEXTS(TEXTS),\n\
  \n\
  \n\
     lastCommits: `query LastCommits($owner:String!, $name:String!, $at:String!, ${SLOTS.map(i => `$p${i}:String`).join(', ')}) {\n\
@@ -81801,8 +81988,8 @@ return (async () => {\n\
   };\n\
 \n\
  \n\
- \n\
- \n\
+\n\
+\n\
   proto.folderFiles = async function(path) {\n\
     const [owner, name] = this.repo.split('/');\n\
     const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: this.readRef(path + '/') + ':' + path });\n\
@@ -81813,28 +82000,78 @@ return (async () => {\n\
   };\n\
 \n\
  \n\
-\n\
  \n\
 \n\
 \n\
 \n\
-  const FOLDER_MANY = 8;\n\
-  let folderRefused = false;\n\
-  proto.folderTexts = async function(dir, shas, ref = 'main') {\n\
-    const texts = new Map(), want = new Set(shas);\n\
-    if (want.size < FOLDER_MANY || folderRefused) return texts;\n\
-    const [owner, name] = this.repo.split('/');\n\
-    try {\n\
-      const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: ref + ':' + dir });\n\
-      for (const e of data?.repository?.object?.entries || [])\n\
-        if (want.has(e.oid) && typeof e.object?.text === 'string' && !e.object.isTruncated) texts.set(e.oid, e.object.text);\n\
-    } catch (e) {\n\
  \n\
-      folderRefused = !!e?.status;\n\
-      window.__note?.(e, { where: 'gh-fetch.js', why: 'The files of ' + dir + ' are read one at a time' });\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  const FEW = 8;\n\
+  const joining = new Map();\n\
+  const out = new Map();\n\
+  let refused = '';\n\
+  proto.joinedText = async function(at) {\n\
+    const token = this.headers.Authorization, here = token + ' ' + this.repo + ' ';\n\
+    if (!token || token === refused) return undefined;\n\
+    let turn = out.get(here + at) || joining.get(here);\n\
+    const first = !turn;\n\
+    if (first) {\n\
+      turn = { ask: new Set() };\n\
+      turn.texts = new Promise((r) => { turn.done = r; });\n\
+      joining.set(here, turn);\n\
     }\n\
-    return texts;\n\
+    turn.ask.add(at);\n\
+    out.set(here + at, turn);\n\
+ \n\
+ \n\
+    if (first) {\n\
+      await null;\n\
+      joining.delete(here);\n\
+      const texts = await joined(this, [...turn.ask]);\n\
+      for (const x of turn.ask) out.delete(here + x);\n\
+      turn.done(texts);\n\
+    }\n\
+    return (await turn.texts).get(at);\n\
   };\n\
+  proto.textAt = async function(path, opts) {\n\
+    const text = await this.joinedText(this.readRef(path) + ':' + path);\n\
+    return text !== undefined ? text : (await window.GH.found(this.get(path, opts)))?.text ?? null;\n\
+  };\n\
+  async function joined(gh, ask) {\n\
+    const [owner, name] = gh.repo.split('/'), isSha = (x) => /^[0-9a-f]{40}$/.test(x), texts = new Map(), asks = [];\n\
+    for (const [list, query] of [[ask.filter(isSha), BLOB_TEXTS], [ask.filter((x) => !isSha(x)), FILE_TEXTS]])\n\
+      for (let i = 0; list.length >= FEW && i < list.length; i += TEXTS) asks.push([list.slice(i, i + TEXTS), query]);\n\
+    await Promise.all(asks.map(async ([list, query]) => {\n\
+      try {\n\
+        const errors = [], { repository } = await gh.graphql(query(list.length), { owner, name, ...Object.fromEntries(list.map((x, i) => ['t' + i, x])) }, { errors });\n\
+        list.forEach((x, i) => {\n\
+          const b = repository?.['t' + i];\n\
+ \n\
+          if (b === null && !errors.length) return texts.set(x, null);\n\
+          const bytes = typeof b?.text === 'string' && new TextEncoder().encode(b.text);\n\
+ \n\
+          if (bytes && bytes.length === b.byteSize) texts.set(x, new TextDecoder().decode(bytes));\n\
+        });\n\
+      } catch (e) {\n\
+\n\
+        if (e?.status >= 400 && e.status < 500) refused = gh.headers.Authorization;\n\
+        window.__note?.(e, { where: 'gh-fetch.js', why: list.length + ' files of ' + gh.repo + ' are read one at a time' });\n\
+      }\n\
+    }));\n\
+    return texts;\n\
+  }\n\
 \n\
   proto.repos = async function(user = 'anthropics', opts = {}) {\n\
     const endpoint = this.headers.Authorization ? '/user/repos' : `/users/${user}/repos`, out = [];\n\
@@ -91366,9 +91603,8 @@ return (async () => {\n\
 \n\
  \n\
  \n\
- \n\
 \n\
-  async function fromTree(entries, { text, many = null, store = defaultStore(), made = null }) {\n\
+  async function fromTree(entries, { text, store = defaultStore(), made = null }) {\n\
     const blobs = new Map((entries || []).filter((e) => e.type === 'blob').map((e) => [e.path, e.sha]));\n\
     const names = [...blobs.keys()];\n\
     const decsOf = new Map(names.filter((n) => n.endsWith('.decisions.jsonl'))\n\
@@ -91378,12 +91614,12 @@ return (async () => {\n\
     const wanted = [...new Set([...relNames.map((n) => blobs.get(n)), ...decsOf.values()])];\n\
     let have = new Map();\n\
     try { if (store) have = await store.getMany(wanted); } catch {}\n\
-    const fetched = [], bulk = await many?.(wanted.filter((sha) => !have.has(sha)));\n\
+    const fetched = [];\n\
     const read = (sha) => {\n\
       if (have.has(sha)) return have.get(sha);\n\
       const p = (async () => {\n\
         if (!text) throw new Error('not kept on this device');\n\
-        try { const t = bulk?.get(sha) ?? await text(sha); fetched.push([sha, t]); return t; } catch (e) { have.delete(sha); throw e; }\n\
+        try { const t = await text(sha); fetched.push([sha, t]); return t; } catch (e) { have.delete(sha); throw e; }\n\
       })();\n\
       have.set(sha, p);\n\
       return p;\n\
@@ -91393,9 +91629,8 @@ return (async () => {\n\
       const shas = [n, blobs.get(n), decsOf.get(key)].join();\n\
       if (made?.has(shas)) return made.get(shas);\n\
       try {\n\
-        const r = JSON.parse(await read(blobs.get(n)));\n\
-        const decisions = decsOf.has(key) ? decisionsIn(await read(decsOf.get(key))) : [];\n\
-        const hold = shape(r, id, decisions, dir + '/' + file);\n\
+        const [record, log] = await Promise.all([read(blobs.get(n)), decsOf.has(key) && read(decsOf.get(key))]);\n\
+        const hold = shape(JSON.parse(record), id, decisionsIn(log), dir + '/' + file);\n\
         made?.set(shas, hold);\n\
         return hold;\n\
       } catch (e) {\n\
@@ -91436,15 +91671,11 @@ return (async () => {\n\
     const now = memo('releases', fresh, () => K.whole(g, [...DIRS, 'propositions'], async (again) => {\n\
 \n\
       const [at, ...trees] = await Promise.all([P?.read({ token, fresh: fresh || again }), ...DIRS.map((d) => K.tree(g, d))]);\n\
-      const many = async (shas) => new Map((await Promise.all(DIRS.map((d, i) => {\n\
-        const here = new Set((trees[i].entries || []).map((e) => e.sha));\n\
-        return g.folderTexts?.(d, shas.filter((sha) => here.has(sha)));\n\
-      }))).flatMap((m) => [...(m || [])]));\n\
-      const all = await assemble(P, at, trees, { text: (sha) => K.text(g, sha), many });\n\
+      const all = await assemble(P, at, trees, { text: (sha) => K.text(g, sha) });\n\
       DIRS.forEach((d, i) => K.keepTree(g, d, trees[i]));\n\
       last = new Map(all.map((r) => [r.id, r]));\n\
       return all;\n\
-    }));\n\
+    }, 'Read the held documents'));\n\
     return early ? K.first(now, () => kept({ token }), early) : now;\n\
   }\n\
   async function kept({ token } = {}) {\n\
@@ -100728,8 +100959,8 @@ window.EstateStanding = {\n\
         const read = {};\n\
  \n\
         const { unread } = await window.GH.readEach(due, async (r) => {\n\
-          const path = W.topicPath(r.day + '-' + r.id), file = path && await window.GH.found(this.regGH('background').get(path));\n\
-          if (file) read[r.id] = W.lastState(JSON.parse(file.text));\n\
+          const path = W.topicPath(r.day + '-' + r.id), text = path && await this.regGH('background').textAt(path);\n\
+          if (text) read[r.id] = W.lastState(JSON.parse(text));\n\
         }, { where: WHERE, what: 'last line of session', id: (r) => r.id });\n\
         this.standingLast = { ...this.standingLast, ...read };\n\
         return unread.map(u => 'last:' + u.id);\n\
@@ -100778,10 +101009,9 @@ window.EstateStanding = {\n\
       standingUse(r){ return this.standingUsage[r.row?.id] || null; },\n\
       async loadStandingUsage(due){\n\
         const { unread } = await window.GH.readEach(due, async ({ id, day }) => {\n\
-          const path = 'sessions/usage/' + day.slice(0, 4) + '/' + day.slice(5, 7) + '/' + day + '-' + id + '.json';\n\
-          const file = await window.GH.found(this.regGH().get(path));\n\
-          if (!file) return;\n\
-          const u = JSON.parse(file.text), cs = Array.isArray(u.compactions) ? u.compactions : [], c = cs[cs.length - 1];\n\
+          const text = await this.regGH().textAt('sessions/usage/' + day.slice(0, 4) + '/' + day.slice(5, 7) + '/' + day + '-' + id + '.json');\n\
+          if (!text) return;\n\
+          const u = JSON.parse(text), cs = Array.isArray(u.compactions) ? u.compactions : [], c = cs[cs.length - 1];\n\
 \n\
  \n\
           const stamp = c?.at ? c.at.replace(/\\.\\d+Z$/, 'Z').replace(/[-:]/g, '') : '';\n\
@@ -102445,7 +102675,7 @@ window.FabData = {\n\
                 <template x-if=\"open && activeTab === 'data'\">\n\
                   <div data-fab-data data-at=\"fab-data\" class=\"p-3\" x-data=\"{ id: null, at: '', tabs: [], pick: null, m: null, f: null, wait: false, fresh: true, failed: false,\n\
                       bare: false, load() { if (typeof location === 'undefined') return; const { D, id, own, live } = this.dataSubject();\n\
-                        const q = new URLSearchParams(own ? location.search : ''), at = q.get('tab') || (id === 'program' && !q.get('program') ? 'all' : '');\n\
+                        const q = new URLSearchParams(own ? location.search : ''), at = q.get('tab') || (id === 'program' && !q.get('program') ? 'all' : own && id === 'map' ? window.__app?.mapTab || '' : '');\n\
                         if (id !== this.id || at !== this.at) { this.id = id; this.at = at; this.pick = null; }\n\
                         this.page = String(id || '').startsWith('page/');\n\
                         this.name = (this.page ? id.slice(5) + '.html' : q.get('view') || id || '') + (at ? ' / ' + at : '');\n\
@@ -102455,13 +102685,14 @@ window.FabData = {\n\
                         this.failed = !!D && !this.tabs.length && D.modelsFailed(); this.bare = !D || !this.tabs.length && D.modelsLoaded();\n\
                         const m = D ? D.modelFor(id, this.pick ?? at) : null;\n\
                         this.m = m; this.f = !m ? null : live ? D.fetched(m, undefined, id) : { sources: m.sources };\n\
-                        this.file = D && m ? D.modelFile(id) : ''; },\n\
+                        this.file = D && m ? D.modelFile(id, m.tab) : ''; },\n\
                       name: '', page: false, file: '',\n\
                       read(retry) { const { D } = this.dataSubject(); this.wait = true; this.failed = false;\n\
                         D.loadModels(null, { retry }).then(() => { this.wait = false; this.failed = D.modelsFailed(); }); },\n\
                       seen(a) { return a && Reflect.ownKeys(a).filter(k => /^(view|programName)$|Tab$/.test(String(k))).map(k => a[k]); },\n\
                       none() { return this.wait ? 'Reading the declared models.' : this.failed ? 'The declared models could not be read.' : !this.tabs.length ? 'No data model declared for this ' + (this.page ? 'page.' : 'view.') : (this.pick ?? this.at) ? 'No data model declared for this tab.' : 'This tab shows no rows.'; },\n\
                       icon(s) { return s.kind === 'endpoint' ? 'ph-plugs-connected' : s.kind === 'browser' ? 'ph-browser' : /[/*]$/.test(s.source) ? 'ph-folder' : 'ph-file'; },\n\
+                      label(t) { return t.label || (this.id === 'map' && window.MapTabs?.find(t.tab)?.n) || t.tab || 'list'; },\n\
                       shape() { return this.SHAPES[this.m?.shape] || this.SHAPES.collection; },\n\
                       SHAPES: {\n\
                         collection: { icon: 'ph-list-bullets', says: 'A list. Each row is', base: 'The rows come from', joined: 'Added to each row' },\n\
@@ -102489,7 +102720,7 @@ window.FabData = {\n\
                     <div x-show=\"tabs.length > 1\" class=\"flex gap-1 overflow-x-auto pb-1\" data-fab-data-tabs>\n\
                       <template x-for=\"t in tabs\" :key=\"t.tab\">\n\
                         <button type=\"button\" class=\"btn btn-xs max-sm:h-11 shrink-0 font-normal\" :class=\"m && t.tab === m.tab ? 'btn-neutral' : 'btn-ghost'\"\n\
-                                @click=\"pick = t.tab\" x-text=\"t.label || t.tab || 'list'\"></button>\n\
+                                @click=\"pick = t.tab\" x-text=\"label(t)\"></button>\n\
                       </template>\n\
                     </div>\n\
                     <template x-if=\"m\">\n\
@@ -107877,8 +108108,11 @@ window.FabNew = {\n\
  \n\
 \n\
  \n\
+\n\
  \n\
 \n\
+ \n\
+ \n\
       MERGED_DAYS: 14,\n\
       MERGED_PER_PAGE: 100,\n\
       MERGED_PAGES: 10,\n\
@@ -107911,15 +108145,21 @@ window.FabNew = {\n\
         };\n\
         if (lists.size && !land.rows.length) draw();\n\
         const merged = 'is:pr is:merged merged:>=' + iso(from).slice(0, 10) + ' ';\n\
-        const asks = repos.filter(r => !lists.has(r)).map(repo => ({ repo, id: repo, q: merged + 'repo:' + repo }));\n\
+        const absent = repos.filter(r => !lists.has(r)), few = absent.filter(r => this._recentRepos[r]?.prReach < iso(from));\n\
+        const asks = absent.filter(r => !few.includes(r)).map(repo => ({ of: [repo], id: repo, q: merged + 'repo:' + repo }));\n\
+        for (const owner of new Set(few.map(r => r.split('/')[0]))) {\n\
+          const its = repos.filter(r => r.startsWith(owner + '/')), of = its.filter(r => few.includes(r));\n\
+          asks.push({ of, id: of.join(' and '), q: merged + 'user:' + owner + its.filter(r => !of.includes(r)).map(r => ' -repo:' + r).join('') });\n\
+        }\n\
 \n\
         if (lists.size) asks.push({ id: 'what merged since ' + iso(kept.at), q: merged + 'updated:>=' + iso(kept.at - 3600000).slice(0, 19) + 'Z '\n\
           + [...new Set([...lists.keys()].map(r => 'user:' + r.split('/')[0]))].join(' ') });\n\
-        const { got, unread } = await window.GH.readEach(asks, async a => ({ ...a, ...await this._mergedSearch(a.q, from, token, R) }), { where: 'kits/fab-new.js', what: 'list of', id: a => a.id });\n\
+        const { got, unread: failed } = await window.GH.readEach(asks, async a => ({ ...a, ...await this._mergedSearch(a.q, from, token, R) }), { where: 'kits/fab-new.js', what: 'list of', id: a => a.id });\n\
+        const unread = failed.flatMap(({ id, error }) => (asks.find(a => a.id === id).of || [id]).map(id => ({ id, error })));\n\
         if (!got.length && unread.length) throw new Error(unread[0].error);\n\
-        for (const { repo, items } of got) {\n\
-          if (repo) lists.set(repo, new Map());\n\
-          for (const { repo: own, ...i } of items) lists.get(repo || own)?.set(i.number, i);\n\
+        for (const { of = [], items } of got) {\n\
+          for (const repo of of) lists.set(repo, new Map());\n\
+          for (const { repo, ...i } of items) lists.get(repo || of[0])?.set(i.number, i);\n\
         }\n\
         draw();\n\
         land.unread = unread;\n\
@@ -121164,26 +121404,34 @@ window.FabTuck = {\n\
  \n\
 \n\
  \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
  \n\
  \n\
 \n\
 \n\
  \n\
-\n\
- \n\
  \n\
 \n\
  \n\
+\n\
  \n\
 \n\
 \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -121200,7 +121448,7 @@ window.FabTuck = {\n\
 \n\
  \n\
 (() => {\n\
-  const DB = 'web-tools-kept-files', MARK = 'wt:kept', INDEX = 'index', MOST = 20e6, WHERE = 'kits/kept-files.js';\n\
+  const DB = 'web-tools-kept-files', MARK = 'wt:kept', INDEX = 'index', MOST = 20e6, LARGE = 500e3, WHERE = 'kits/kept-files.js';\n\
   const drawn = new Set();\n\
   let era = 0;\n\
   window.addEventListener?.('web-tools:token-changed', () => { era++; });\n\
@@ -121275,8 +121523,9 @@ window.FabTuck = {\n\
   }\n\
   const keepTree = (gh, dir, { at, entries }) => remember(gh, [['tree:' + dir, { at, entries: entries && entries.map(({ path, type, sha }) => ({ path, type, sha })) }]]);\n\
   const lastTree = async (gh, dir) => (await recall(gh, ['tree:' + dir])).get('tree:' + dir) || null;\n\
-  const text = async (gh, sha, opts, size) => window.LastWrite?.text(sha) ?? textOf(await gh._blobBytes(sha, opts), size);\n\
-  async function whole(gh, dirs, read) {\n\
+  const text = async (gh, sha, opts, size) => window.LastWrite?.text(sha) ?? (size > LARGE ? null : await gh.joinedText?.(sha)) ?? textOf(await gh._blobBytes(sha, opts), size);\n\
+  async function whole(gh, dirs, read, job) {\n\
+    if (job) return window.GH.job(job, window.__jobOf?.()?.job?.cause || '', () => whole(gh, dirs, read));\n\
     const saves = () => dirs.map((d) => window.LastWrite?.count(gh.repo, d) || 0).join();\n\
     for (let again = false; ; again = true) {\n\
       const from = saves(), got = await read(again);\n\
@@ -129613,7 +129862,7 @@ window.FabTuck = {\n\
 \n\
  \n\
 \n\
-  async function assemble(now, entries, text, many) {\n\
+  async function assemble(now, entries, text) {\n\
     const P = window.Propositions, made = now ? [...now.props.values()].map(P.matter) : [];\n\
  \n\
     const idOf = (f) => f.path.slice(0, -'.json'.length);\n\
@@ -129621,13 +129870,13 @@ window.FabTuck = {\n\
     const store = window.UserCalls?.shaStore?.(DB) || null;\n\
     let have = new Map();\n\
     try { if (store) have = await store.getMany(files.map((f) => f.sha)); } catch {}\n\
-    const fetched = [], bulk = await many?.(files.map((f) => f.sha).filter((sha) => !have.has(sha)));\n\
+    const fetched = [];\n\
  \n\
     const { got: old, unread: missed } = await window.GH.readEach(files, async (f) => {\n\
       let t = have.get(f.sha);\n\
       if (t == null) {\n\
         if (!text) throw new Error('not kept on this device');\n\
-        t = bulk?.get(f.sha) ?? await text(f.sha); fetched.push([f.sha, t]);\n\
+        t = await text(f.sha); fetched.push([f.sha, t]);\n\
       }\n\
       const m = JSON.parse(t), errs = check(m);\n\
       if (errs.length) throw new Error(errs[0]);\n\
@@ -129653,10 +129902,10 @@ window.FabTuck = {\n\
         try {\n\
           return (listed = await K.whole(g, [DIR, 'propositions'], async (again) => {\n\
             const [now, tree] = await Promise.all([P?.read({ token, fresh: fresh || again }), K.tree(g, DIR)]);\n\
-            const got = await assemble(now, tree.entries, (sha) => K.text(g, sha), (shas) => g.folderTexts?.(DIR, shas));\n\
+            const got = await assemble(now, tree.entries, (sha) => K.text(g, sha));\n\
             K.keepTree(g, DIR, tree);\n\
             return got;\n\
-          }));\n\
+          }, 'Read the matters'));\n\
         } catch (e) { if (cached === p) cached = null; throw e; }\n\
       })();\n\
     }\n\
@@ -137457,7 +137706,7 @@ window.FabTuck = {\n\
 \n\
  \n\
   let me = null;\n\
-  const author = async (gh) => me || (me = (await gh.req('/user')).login);\n\
+  const author = async (gh) => me || (me = (await window.GH.job('Notes: who is signed in', () => gh.req('/user'))).login);\n\
 \n\
   window.Notes = { PATH, isLocator, KINDS, subject, kind, title, VOTES, parse, make, thread, threads, count, listItem, fromUrl, load, append, author };\n\
 })();\n\
@@ -145092,15 +145341,19 @@ window.ProgramTalk = {\n\
       if (!p?.iconFile || !window.GH) return '';\n\
       icons ||= window.Alpine?.reactive ? window.Alpine.reactive({}) : {};\n\
       colors ||= window.Alpine?.reactive ? window.Alpine.reactive({}) : {};\n\
-      const key = p.repo + '@' + (p.ref || '') + ':' + p.iconFile;\n\
+      const key = p.repo + '@' + (p.ref || 'main') + ':' + p.iconFile;\n\
       if (!(ICONS_ASKED.get(key) > Date.now())) {\n\
         ICONS_ASKED.set(key, Infinity);\n\
-        const read = () => new window.GH({ token: window.TOKEN, repo: p.repo, ref: p.ref || 'main' }).get(p.iconFile)\n\
-          .then(j => { icons[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(j.text); colors[key] = fillOf(j.text); })\n\
-          .catch(e => {\n\
+        const read = async () => {\n\
+          try {\n\
+            const svg = await new window.GH({ token: window.TOKEN, repo: p.repo, ref: p.ref || 'main' }).textAt(p.iconFile);\n\
+            if (svg == null) throw new Error('GitHub has no ' + p.iconFile);\n\
+            icons[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); colors[key] = fillOf(svg);\n\
+          } catch (e) {\n\
             ICONS_ASKED.set(key, Date.now() + 60_000);\n\
             window.__note?.(e, { where: 'kits/programs.js', why: 'The program ' + p.label + ' shows a stock icon' });\n\
-          });\n\
+          }\n\
+        };\n\
         queueMicrotask(() => window.__job('Program: icon', { cause: 'arrival' }, read));\n\
       }\n\
       return icons[key] || '';\n\
@@ -145109,7 +145362,7 @@ window.ProgramTalk = {\n\
     color(p){\n\
       if (!p?.iconFile) return '';\n\
       window.Programs.iconSrc(p);\n\
-      return colors?.[p.repo + '@' + (p.ref || '') + ':' + p.iconFile] || '';\n\
+      return colors?.[p.repo + '@' + (p.ref || 'main') + ':' + p.iconFile] || '';\n\
     },\n\
     mdLinks(md){\n\
       const out = [], re = /\\[((?:[^[\\]]|\\[[^\\]]*\\])*)\\]\\(\\s*<?([^)\\s>]+)>?(?:\\s+[\"'][^\"']*[\"'])?\\s*\\)/g;\n\
@@ -145614,18 +145867,18 @@ window.ProgramTalk = {\n\
   const client = (token) => new window.GH({ token: token ?? window.TOKEN, repo: STORE, ref: 'main' });\n\
 \n\
 \n\
-  async function stateOf(entries, text, many) {\n\
+  async function stateOf(entries, text) {\n\
     const files = (entries || []).filter((e) => e.type === 'blob' && /^(ids\\.json|\\d+\\.(json|decisions\\.jsonl))$/.test(e.path));\n\
     const store = window.UserCalls?.shaStore?.(DB) || null;\n\
     let have = new Map();\n\
     try { if (store) have = await store.getMany(files.map((f) => f.sha)); } catch {}\n\
-    const fetched = [], bulk = await many?.(files.map((f) => f.sha).filter((sha) => !have.has(sha)));\n\
+    const fetched = [];\n\
     const texts = await Promise.all(files.map(async (f) => {\n\
       try {\n\
         let t = have.get(f.sha);\n\
         if (t == null) {\n\
           if (!text) throw new Error('not kept on this device');\n\
-          t = bulk?.get(f.sha) ?? await text(f.sha); fetched.push([f.sha, t]);\n\
+          t = await text(f.sha); fetched.push([f.sha, t]);\n\
         }\n\
         return [f.path, t];\n\
       } catch (e) { return [f.path, e]; }\n\
@@ -145647,10 +145900,10 @@ window.ProgramTalk = {\n\
         try {\n\
           return (got = await K.whole(g, [DIR], async () => {\n\
             const tree = await K.tree(g, DIR);\n\
-            const state = await stateOf(tree.entries, (sha) => K.text(g, sha), (shas) => g.folderTexts?.(DIR, shas));\n\
+            const state = await stateOf(tree.entries, (sha) => K.text(g, sha));\n\
             K.keepTree(g, DIR, tree);\n\
             return state;\n\
-          }));\n\
+          }, 'Read the propositions'));\n\
         } catch (e) { if (cached === p) cached = null; throw e; }\n\
       })();\n\
     }\n\
@@ -148465,24 +148718,28 @@ window.ProgramTalk = {\n\
 \n\
  \n\
 \n\
+\n\
  \n\
+\n\
   let missed = 0;\n\
-  async function once(map, key, { repo, ref, path }, make, why) {\n\
+  const failed = new Map();\n\
+  async function once(map, key, { repo, ref, path }, make, why, job) {\n\
     if (!window.GH) return null;\n\
+    if (Date.now() - failed.get(why) < RETRY_MS) { missed++; return null; }\n\
     try {\n\
-      return await window.GH.once(map, key, async () => {\n\
+      return await window.GH.once(map, key, () => window.GH.job(job, 'arrival', async () => {\n\
 \n\
 \n\
 \n\
  \n\
-        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).get(path, { quiet: true }));\n\
-        return file && make(file.text);\n\
-      });\n\
-    } catch (e) { missed++; window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
+        const text = await new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).textAt(path, { quiet: true });\n\
+        return text == null ? null : make(text);\n\
+      }));\n\
+    } catch (e) { missed++; failed.set(why, Date.now()); window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
   }\n\
 \n\
   const FILES = new Map();\n\
-  const readSvg = (ref) => once(FILES, ref.repo + '@' + ref.ref + ':' + ref.path, ref, drawable, ref.repo + ':' + ref.path + ' is not drawn');\n\
+  const readSvg = (ref) => once(FILES, ref.repo + '@' + ref.ref + ':' + ref.path, ref, drawable, ref.repo + ':' + ref.path + ' is not drawn', 'Icons and marks');\n\
 \n\
  \n\
   function drawable(text) {\n\
@@ -148503,7 +148760,7 @@ window.ProgramTalk = {\n\
     const key = repo + '@' + ref + ':' + path;\n\
     if (!wanted.has(key)) {\n\
       wanted.add(key);\n\
-      queueMicrotask(() => window.GH.job('Icons and marks', 'arrival', () => readSvg({ repo, ref, path })).then((s) => { drawings[key] = s; }));\n\
+      queueMicrotask(() => readSvg({ repo, ref, path }).then((s) => { drawings[key] = s; }));\n\
     }\n\
     return drawings[key];\n\
   }\n\
@@ -148521,7 +148778,7 @@ window.ProgramTalk = {\n\
 \n\
 \n\
   const MARKS = new Map(), CONFIGS = new Map(), RETRY_MS = 60000;\n\
-  const manifest = (repo) => once(CONFIGS, repo, { repo, path: '.web-tools.json' }, JSON.parse, repo + ' is drawn without its manifest');\n\
+  const manifest = (repo) => once(CONFIGS, repo, { repo, path: '.web-tools.json' }, JSON.parse, repo + ' is drawn without its manifest', 'Read a repository manifest');\n\
   function of(repo) {\n\
     const hit = MARKS.get(repo);\n\
     if (hit && Date.now() < hit.until) return hit.p;\n\
@@ -148613,7 +148870,7 @@ window.ProgramTalk = {\n\
         const key = s.mark.repo + '@' + s.mark.ref + ':' + s.mark.path;\n\
         if (!asked.has(key)) {\n\
           asked.add(key);\n\
-          queueMicrotask(() => window.GH.job('Repository mark', 'draw', () => load(s)).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
+          queueMicrotask(() => load(s).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
         }\n\
         return key in this.markSvgs ? { ...s, svg: this.markSvgs[key] } : s;\n\
       },\n\
@@ -161173,7 +161430,7 @@ window.StageErrands = {\n\
           this.errandsErr = String(e?.message || e);\n\
         } finally { this.errandsLoading = false; }\n\
         if (!this.pointer) {\n\
-          try { this.pointer = (await this.srcGh(COURIER_REPO, 'main').get(COURIER_POINTER)).text.trim(); }\n\
+          try { this.pointer = (await window.GH.job('Stage: courier bookmarklet', () => this.srcGh(COURIER_REPO, 'main').get(COURIER_POINTER))).text.trim(); }\n\
           catch (e) { window.__note?.(e, { where: 'kits/stage-errands.js', why: 'The courier bookmarklet is not offered' }); }\n\
         }\n\
       },\n\
@@ -173963,8 +174220,8 @@ window.StageTransform = {\n\
     const { got: calls, unread } = await window.GH.readEach(callNames, async (n) => {\n\
       const id = idOf(n), key = [n, blobs.get(n), answersOf.get(id)].join();\n\
       if (made?.has(key)) return made.get(key);\n\
-      const c = JSON.parse(await read(blobs.get(n)));\n\
-      const answers = answersOf.has(id) ? answersIn(await read(answersOf.get(id))) : [];\n\
+      const [record, lines] = await Promise.all([read(blobs.get(n)), answersOf.has(id) && read(answersOf.get(id))]);\n\
+      const c = JSON.parse(record), answers = answersIn(lines);\n\
       const call = { ...c, id: c.id || id, _repo: STORE, _ref: 'main', _path: DIR + '/' + n, answers,\n\
                      open: c.status !== 'closed' && !answers.length };\n\
       made?.set(key, call);\n\
@@ -174000,7 +174257,7 @@ window.StageTransform = {\n\
       const calls = await listed(tree.entries, { text: (sha) => K.text(g, sha) });\n\
       K.keepTree(g, DIR, tree);\n\
       return calls;\n\
-    }));\n\
+    }, 'Read the user calls'));\n\
     return kept ? K.first(now, async () => { const was = await K.lastTree(g, DIR); return was && [await listed(was.entries || []), was.at]; }, kept) : now;\n\
   }\n\
 \n\
@@ -174195,6 +174452,13 @@ window.StageTransform = {\n\
  \n\
 \n\
 \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
  \n\
 \n\
 \n\
@@ -174261,14 +174525,17 @@ window.StageTransform = {\n\
     const tabs = (Array.isArray(m.tabs) ? m.tabs : [m]).map(t => ({\n\
       tab: String(t?.tab || ''), label: String(t?.label || ''),\n\
       shape: MODEL_SHAPES.includes(t?.shape) ? t.shape : 'collection', row: String(t?.row || ''), key: String(t?.key || ''),\n\
+      file: String(t?.file || ''),\n\
       sources: [].concat(t?.sources || []).filter(s => s && s.source).map(s => ({\n\
         source: String(s.source), kind: MODEL_KINDS.includes(s.kind) ? s.kind : 'file',\n\
         role: MODEL_ROLES.includes(s.role) ? s.role : 'base',\n\
         on: String(s.on || ''), cache: String(s.cache || ''), note: String(s.note || ''),\n\
       })),\n\
     })).filter(t => t.row && t.sources.length);\n\
-    return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), tabs } : null;\n\
+    return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), part: !!m.part, tabs } : null;\n\
   };\n\
+\n\
+  const withPart = (m, part) => ({ ...m, tabs: [...m.tabs.filter(t => !part.tabs.some(x => x.tab === t.tab)), ...part.tabs] });\n\
   const normRefresh = (r) => ({ ...r, busy: false, kind: KINDS.includes(r.kind) ? r.kind : 're-read' });\n\
 \n\
 \n\
@@ -174388,7 +174655,11 @@ window.StageTransform = {\n\
     });\n\
     return { sources };\n\
   };\n\
-  const held = (id) => (id == null ? null : views.get(String(id))?.model || (built && built[String(id)]) || null);\n\
+  const held = (id) => {\n\
+    if (id == null) return null;\n\
+    const own = views.get(String(id))?.model || null, all = built?.[String(id)] || null;\n\
+    return own?.part && all ? withPart(all, own) : own || all;\n\
+  };\n\
 \n\
   const api = {\n\
     KINDS, SEARCH_KINDS, MODEL_SHAPES, MODEL_KINDS, MODEL_ROLES, RELOAD_MS,\n\
@@ -174397,7 +174668,10 @@ window.StageTransform = {\n\
       id = String(id || 'page');\n\
       const held = views.get(id) || { id, search: null, refresh: [], model: null, at: 0 };\n\
       if (entry.search !== undefined) held.search = normSearch(entry.search);\n\
-      if (entry.model !== undefined) held.model = normModel(entry.model);\n\
+      if (entry.model !== undefined) {\n\
+        const m = normModel(entry.model);\n\
+        held.model = m?.part && held.model?.part ? withPart(held.model, m) : m;\n\
+      }\n\
       for (const r of [].concat(entry.refresh || [])) {\n\
         if (!r || !r.label || typeof r.run !== 'function') continue;\n\
         const n = normRefresh(r);\n\
@@ -174454,6 +174728,7 @@ window.StageTransform = {\n\
  \n\
  \n\
  \n\
+ \n\
 \n\
     model(id = api.modelId()) { return held(id)?.tabs || []; },\n\
     modelFor(id = api.modelId(), tab = '') {\n\
@@ -174463,7 +174738,7 @@ window.StageTransform = {\n\
       const want = String(tab || '');\n\
       const exact = (t) => m.tabs.find(x => x.tab === t) || null;\n\
       if (want) return exact(want) || m.tabs.find(x => /^\\{.*\\}$/.test(x.tab)) || null;\n\
-      return m.default == null ? m.tabs[0] : exact(m.default);\n\
+      return m.default != null ? exact(m.default) : m.part ? null : m.tabs[0];\n\
     },\n\
 \n\
     fill(id, values) {\n\
@@ -174473,9 +174748,10 @@ window.StageTransform = {\n\
     },\n\
  \n\
  \n\
-    modelFile(id = api.modelId()) {\n\
+ \n\
+    modelFile(id = api.modelId(), tab = '') {\n\
       const page = String(id || '').match(/^page\\/(.+)$/);\n\
-      return page ? 'pages/' + page[1] + '.html' : (built?.[String(id)]?.file || '');\n\
+      return page ? 'pages/' + page[1] + '.html' : (built?.[String(id)]?.tabs.find(t => t.tab === tab)?.file || built?.[String(id)]?.file || '');\n\
     },\n\
  \n\
 \n\
@@ -182709,7 +182985,17 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/lists-view.js");
   await window.gh.load("alpineComponents/local-work.js");
   await window.gh.load("alpineComponents/looks.js");
+  await window.gh.load("alpineComponents/map-aims.js");
+  await window.gh.load("alpineComponents/map-attributes.js");
+  await window.gh.load("alpineComponents/map-context.js");
+  await window.gh.load("alpineComponents/map-lifetimes.js");
+  await window.gh.load("alpineComponents/map-model.js");
+  await window.gh.load("alpineComponents/map-peeves.js");
+  await window.gh.load("alpineComponents/map-relations.js");
+  await window.gh.load("alpineComponents/map-set.js");
   await window.gh.load("alpineComponents/map-tests.js");
+  await window.gh.load("alpineComponents/map-tools.js");
+  await window.gh.load("alpineComponents/map-views.js");
   await window.gh.load("alpineComponents/map.js");
   await window.gh.load("alpineComponents/matter-brief.js");
   await window.gh.load("alpineComponents/path-picker.js");
