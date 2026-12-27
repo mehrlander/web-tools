@@ -138408,7 +138408,9 @@
 "tabs read is tried on two of them: this is slow enough."
 ],[],[]],
 
-["comment","A file kept from an earlier opening is not asked for again.",[],[]]
+["comment","A file kept from an earlier opening is not asked for again.",[],[]],
+
+["comment","Some tabs say it elsewhere, so every tenth look reads the whole tab.",[],[]]
 ]],
 ["node/test/map-openers.test.mjs",[
 ["header",[
