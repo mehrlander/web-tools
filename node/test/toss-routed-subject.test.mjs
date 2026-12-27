@@ -57,6 +57,7 @@ function harness({ routes, fail, query = '' } = {}) {
     'showAddress', 'showEmpty', 'splitFrag', 'absUrl', 'setFavicon', 'adoptSubjectIcon', 'baseIcon',
     'clearMark', 'queryParams',
     `let tossLinkFn = null, cancelIconWatch = null;
+     ${/let turns = 0;\n.*\n/.exec(src)[0]}
      ${refForInSrc}
      ${parseRefsSrc}
      // The renderer's SELECTED, built from its query the way the page builds it.

@@ -29,6 +29,7 @@ function harness(item = { name: 'readme.md', spec: { repo: 'other/repo', ref: 'a
      const applyDataLook=async()=>{order.push('markers');};
      const absUrl=frag=>'https://example.test/pages/toss-render.html?lib=viewer-code'+frag;
      const gzipB64=async text=>'encoded-payload',showEmpty=message=>{throw Error(message)};
+     const say=()=>{},note=()=>{};${/let turns = 0;\n.*\n/.exec(SRC)[0]}
      ${lift(SRC, 'clearDataView')}${lift(SRC, 'setSubject')}${lift(SRC, 'showFile')}${lift(SRC, 'showData')}
      return {showFile,showData,clearDataView,setWidth:v=>{forcedWidth=v;},request:()=>dataRequest,link:()=>tossLinkFn()};`);
   win.UrlParams = { withKey: (p,k,v) => { const q=new URLSearchParams(p);q.set(k,v);return q.toString(); } };
@@ -92,7 +93,7 @@ test('the data route invokes the direct viewer and specialized routes retain the
   const log = [], framed = [];
   const fn = new Function('showFile', 'showAddress', 'TOSS_ROUTES', 'splitFrag',
     `const showEmpty=()=>{},window={},SELECTED={},refForIn=()=>'',history={replaceState(){}},location={pathname:'',search:''},absUrl=v=>v;
-     let tossLinkFn; ${lift(SRC, 'showRoute')} return showRoute`);
+     let tossLinkFn; ${/let turns = 0;\n.*\n/.exec(SRC)[0]}${lift(SRC, 'showRoute')} return showRoute`);
   const show = fn((src,opts)=>log.push({src,opts}), async addr=>framed.push(addr),
     {data:{}, inspection:{repo:'mehrlander/web-tools', ref:'main', path:'pages/inspection.html'}}, v=>v.split('#'));
   await show('data', 'other/repo:rows.csv#item=2');
@@ -298,4 +299,19 @@ test('a file keeps a visible walkthrough status when equipment cannot load',asyn
     assert.match(h.win.document.querySelector('[data-data-look-error]').textContent,/walkthrough could not be opened.*equipment unavailable/);
     assert.ok(h.win.document.querySelector('#toss-data h2'));
   }finally{h.off();h.win.close();}
+});
+
+test('a viewer that did not load is asked for again', async () => {
+  const SRC2 = readFileSync(new URL('../../pages/toss-render.html', import.meta.url), 'utf8');
+  let loads = 0, up = false;
+  const window = { gh: { load: async () => {} }, Alpine: { directive() {} }, DataViewHost: 'host' };
+  window.GH = class { async load() { loads++; if (!up) throw new Error('503'); } };
+  const dataRuntime = new Function('window', 'bring', `const dataRuntimes = new Map(), DATA_VIEWER_REPO = 'o/r', SELECTED = {}, refForIn = () => '', savedToken = () => '';
+    ${lift(SRC2, 'dataRuntime').replace(/import\(/g, 'bring(')} return dataRuntime;`)(window, async () => {});
+  await assert.rejects(dataRuntime('main'), /503/);
+  up = true;
+  assert.equal((await dataRuntime('main')).host, 'host');
+  const were = loads;
+  await dataRuntime('main');
+  assert.equal(loads, were, 'and once it is in, it is kept');
 });
