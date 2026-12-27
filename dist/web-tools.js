@@ -150823,7 +150823,7 @@ window.FabTuck = {\n\
         place(at);\n\
       });\n\
       const menu = el('ul', 'menu menu-sm absolute bottom-full left-0 sm:left-auto sm:right-0 mb-2 w-72 max-w-[calc(100vw-1.5rem)] rounded-box border border-base-300 bg-base-100 shadow-lg hidden');\n\
-      const path = menuItem('ph-map-pin', 'Copy the address', 'The file and the lines the edit touches', async () => {\n\
+      const path = menuItem('ph-map-pin', 'Copy address', 'The file and the lines the edit touches', async () => {\n\
         const [o, n] = full(file, base, st.text);\n\
         copy(where(file, o, n), 'address');\n\
       });\n\
@@ -150832,15 +150832,15 @@ window.FabTuck = {\n\
         st.__note.focus({ preventScroll: true });\n\
       });\n\
       path.dataset.mdTrackRemote = ticket.dataset.mdTrackRemote = '';\n\
-      menu.append(menuItem('ph-git-diff', 'Copy the patch', 'A unified diff that git apply takes', async () => {\n\
+      menu.append(menuItem('ph-git-diff', 'Copy patch', 'A unified diff that git apply takes', async () => {\n\
         const p = patchOf(file, base, st.text);\n\
         if (!p) { say('info', 'Nothing has changed'); return; }\n\
         copy(p, 'patch');\n\
       }), path, ticket);\n\
-      if (st.old) menu.append(menuItem('ph-clock-counter-clockwise', 'Copy the earlier edits', 'Typed on an earlier version of this file, as a patch', () => copy(st.old, 'earlier edits')));\n\
+      if (st.old) menu.append(menuItem('ph-clock-counter-clockwise', 'Copy earlier edits', 'Typed on an earlier version of this file, as a patch', () => copy(st.old, 'earlier edits')));\n\
       bar.__menu = menu;\n\
       bar.__sheet = buildSheet();\n\
-      const send = btn('ph-dots-three-vertical', 'Copy the patch or the address, or submit a ticket', () => {\n\
+      const send = btn('ph-dots-three-vertical', 'Copy patch or address, or submit ticket', () => {\n\
         bar.__sheet.classList.add('hidden');\n\
         menu.classList.toggle('hidden');\n\
       });\n\

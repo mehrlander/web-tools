@@ -104,10 +104,10 @@ test('the menu says a copy was refused rather than made', async () => {
   T._drafts.set('me/x@main:a.md', { base: 'One.\n', text: 'Two.\n', undo: [], redo: [] });
   const track = T.attach(box, { base: 'One.\n', html: (s) => s, file });
   const item = (label) => [...window.document.querySelectorAll('.menu button')].find((b) => b.textContent.includes(label));
-  assert.ok(await until(() => item('Copy the patch')), 'the bar is up');
+  assert.ok(await until(() => item('Copy patch')), 'the bar is up');
   for (const [made, patch, address] of [[true, 'Copied the patch', 'Copied the address'], [false, 'The browser refused the clipboard', 'The browser refused the clipboard']]) {
     window.copy = { text: async () => made };
-    for (const [label, says] of [['Copy the patch', patch], ['Copy the address', address]]) {
+    for (const [label, says] of [['Copy patch', patch], ['Copy address', address]]) {
       said.length = 0;
       item(label).click();
       await until(() => said.length);
