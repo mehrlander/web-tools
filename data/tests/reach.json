@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "f1e1f144a90caa685430f988cf78553536094ac7",
-    "head_sha": "f1e1f144a90caa685430f988cf78553536094ac7",
+    "checkout_sha": "b21566d59227ba58610d3ab1db82d93538b7ca9f",
+    "head_sha": "b21566d59227ba58610d3ab1db82d93538b7ca9f",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-27T12:26:20.189Z",
+  "finished_at": "2026-12-27T13:19:34.079Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -44394,6 +44394,7 @@
         "lib/kits/authored-tip.js",
         "lib/kits/claude-mark.js",
         "lib/kits/doc-kinds.js",
+        "lib/kits/guide-render.js",
         "lib/kits/repo-address.js",
         "lib/kits/repo-mark.js",
         "lib/kits/traffic.js",
@@ -49991,6 +49992,7 @@
         "lib/f080.js",
         "lib/f081.js",
         "lib/f169.js",
+        "lib/f170.js",
         "lib/f171.js",
         "lib/gh-api.js",
         "lib/gh-boot.js",
@@ -50045,6 +50047,7 @@
         "lib/f080.js",
         "lib/f081.js",
         "lib/f169.js",
+        "lib/f170.js",
         "lib/f171.js",
         "state/scheduled-daemon.json",
         "state/scheduled-tasks.json"
@@ -95903,6 +95906,7 @@
         "lib/kits/authored-tip.js",
         "lib/kits/claude-mark.js",
         "lib/kits/doc-kinds.js",
+        "lib/kits/panel-tip.js",
         "lib/kits/repo-address.js",
         "lib/kits/repo-mark.js",
         "lib/kits/traffic.js",
