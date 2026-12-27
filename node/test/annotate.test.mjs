@@ -36,6 +36,13 @@ const key = (init) => {
   doc.dispatchEvent(e);
   return e;
 };
+// The text the expand carries to the dictation page, caught at the handover.
+const carried = async (note) => {
+  const kept = window.dictateHandoff, puts = [];
+  window.dictateHandoff = { put: (text) => { puts.push(text); return false; } };
+  try { await A.goDictate(doc.createElement('button'), note); } finally { window.dictateHandoff = kept; }
+  return puts[0];
+};
 const down = (el) => el.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
 const click = (el) => el.dispatchEvent(new window.Event('click', { bubbles: true }));
 const tapAt = (el, y = 20) => el.dispatchEvent(Object.assign(new window.Event('pointerup', { bubbles: true }), { clientX: 20, clientY: y }));
@@ -358,20 +365,15 @@ test('announcements climb to the top window, since a listener is usually up ther
   // stub window. That is honest to the case anyway: a second kit instance in a
   // second window is exactly what a toss produces.
   const seen = { self: [], top: [] };
-  const topWin = { claim: false,
-    dispatchEvent(e) { seen.top.push(e.type); return !topWin.claim; } };
+  const topWin = { dispatchEvent(e) { seen.top.push(e.type); return true; } };
   const frameWin = { dispatchEvent(e) { seen.self.push(e.type); return true; } };
   frameWin.top = topWin;
   loadKit('annotate.js', { window: frameWin });
   const F = frameWin.Annotate;
 
-  assert.equal(F._announce('annotate:change'), false, 'nobody claimed it');
+  F._announce('annotate:change');
   assert.deepEqual(seen.self, ['annotate:change']);
   assert.deepEqual(seen.top, ['annotate:change'], 'and it reached the shell one frame up');
-
-  topWin.claim = true;
-  assert.equal(F._announce('annotate:change', true), true,
-    'and a listener one frame up can claim it');
 
   // Unframed, top IS the window, and one dispatch must not become two: a
   // doubled change event is a doubled re-read of the whole set.
@@ -630,28 +632,19 @@ test('the armed stitch backs out on a touch of the words, and step back re-aims 
   assert.equal(S.compMend, false, 'a change in the text ends it');
 });
 
-test('noteSelection takes a range handed in when nothing is staged', () => {
-  // The fab's selection offer turns the annotator on BECAUSE of a selection,
-  // so the kit has no stage when the call arrives; the passage travels as the
-  // Range the offer read, which is also what survives a platform that
-  // collapses the selection on the tap.
+test('targetFor quotes a range of the page, and refuses one inside the card', () => {
   A.enable({ doc, subject: { title: 'x', url: '' } });
   A.clear();
-  const S = A._state;
-  assert.equal(S.sel, null);
+  A.notePage({ listen: false });
   const p1 = doc.getElementById('p1').firstChild;
   const r = doc.createRange();
   r.setStart(p1, 4); r.setEnd(p1, 19);
-  assert.equal(A.noteSelection({ range: r }), true);
-  assert.ok(S.draft, 'a draft opened');
-  assert.equal(S.draft.target.type, 'text');
-  assert.equal(S.draft.target.quote.exact, 'quick brown fox');
-  assert.equal(S.compose.style.display, 'flex');
-  // A range inside the card's own UI is refused, as the live path refuses it.
+  const t = A.targetFor(r);
+  assert.equal(t.type, 'text');
+  assert.equal(t.quote.exact, 'quick brown fox');
   const r2 = doc.createRange();
-  r2.selectNodeContents(S.compCap);
-  S.draft = null; S.sel = null;
-  assert.equal(A.noteSelection({ range: r2 }), false);
+  r2.selectNodeContents(A._state.compCap);
+  assert.equal(A.targetFor(r2), null);
 });
 
 // ── The expand's two rooms ──────────────────────────────────────────────────
@@ -981,7 +974,8 @@ test('an aim taken while editing re-aims that note rather than starting another'
   const p1 = doc.getElementById('p1').firstChild;
   const r = doc.createRange();
   r.setStart(p1, 4); r.setEnd(p1, 19);            // "quick brown fox"
-  A.noteSelection({ range: r });
+  S.sel = A.targetFor(r);
+  A.noteSelection();
   S.dict.text = 'this phrase is the one';
   click(A._state.compSave);
   const it = A.items[0];
@@ -1033,13 +1027,14 @@ test('a draft that was never a note still opens fresh, with no aim to carry', ()
   const p1 = doc.getElementById('p1').firstChild;
   const r = doc.createRange();
   r.setStart(p1, 4); r.setEnd(p1, 19);
-  A.noteSelection({ range: r });
+  S.sel = A.targetFor(r);
+  A.noteSelection();
   assert.equal(S.draft.editId, undefined);
   assert.equal(S.dict.text, '', 'and re-aiming a draft that is not a note starts it over');
 });
 
 // ── The expand, on the note it expands ──────────────────────────────────────
-test('the expand sits on each note and on the draft, not on the panel header', () => {
+test('the expand sits on each note and on the draft, not on the panel header', async () => {
   // It sat on the header row, where a control means "the panel", and it never
   // carried the panel: goDictate assembles ONE note and refuses when there is
   // none. Its behaviour was per-note and its position said per-card.
@@ -1056,8 +1051,8 @@ test('the expand sits on each note and on the draft, not on the panel header', (
   assert.equal(rowKeys(0)[1]._icon.className, 'ph ph-arrows-out', 'every row has its own');
 
   // And it carries THAT note, not the draft and not the newest.
-  assert.equal(A.handoffText(a).split('\n').pop(), 'the first note');
-  assert.equal(A.handoffText(A.items[1]).split('\n').pop(), 'the second note');
+  assert.equal((await carried(a)).split('\n').pop(), 'the first note');
+  assert.equal((await carried(A.items[1])).split('\n').pop(), 'the second note');
 
   // The draft keeps one too, on the caption, which is where the composer names
   // what the words are about.
@@ -1065,7 +1060,7 @@ test('the expand sits on each note and on the draft, not on the panel header', (
   S.dict.text = 'words being written now';
   assert.ok(S.outBtn, 'the draft has an expand');
   assert.equal(S.compCap.parentNode, S.outBtn.parentNode, 'on the caption row, beside what it is about');
-  assert.equal(A.handoffText().split('\n').pop(), 'words being written now',
+  assert.equal((await carried()).split('\n').pop(), 'words being written now',
     'and with no note named it carries the draft, as it always did');
 });
 
@@ -2737,7 +2732,7 @@ test('the staged-passage guard never compares against the raw selection string',
 // worth pinning: the address has to LEAD, since a prompt aimed at a coding
 // session is read from the top and where-to-look is the half nobody would type.
 
-test('the handoff leads with where, then the words', () => {
+test('the handoff leads with where, then the words', async () => {
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state;
   S.dict = { text: 'this heading is doing two jobs', stop() {} };
@@ -2747,7 +2742,7 @@ test('the handoff leads with where, then the words', () => {
   // read off the notes it holds.
   A.add({ type: 'element', selector: '#li1', label: 'Doc title \u203a Section two' }, 'promote to heading');
 
-  const out = A.handoffText();
+  const out = await carried();
   const lines = out.split('\n');
   assert.match(lines[0], /^On https?:\/\//, 'the page comes first');
   assert.match(out, /#li1|li:nth|li\b/, 'the aim resolves to something addressable');
@@ -2755,7 +2750,7 @@ test('the handoff leads with where, then the words', () => {
     'the words are last, so a reader edits the top and speaks at the bottom');
 });
 
-test('with nothing aimed the handoff is still the words plus the page', () => {
+test('with nothing aimed the handoff is still the words plus the page', async () => {
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state;
   S.dict = { text: 'just a thought', stop() {} };
@@ -2764,7 +2759,7 @@ test('with nothing aimed the handoff is still the words plus the page', () => {
   // the note set, so emptying it is how a card with no subject is built.
   S.items = []; S.selId = null; S.draft = null;
 
-  const out = A.handoffText();
+  const out = await carried();
   assert.match(out, /^On https?:\/\/[^]*just a thought$/);
   assert.equal(out.includes('undefined'), false, 'an unresolved aim costs the line, not the handoff');
 });
@@ -2777,7 +2772,6 @@ test('an empty draft assembles to nothing worth carrying, and the button refuses
   S.items = []; S.selId = null; S.draft = null;
   // The header still renders, so goDictate checks the words themselves and
   // refuses on the button rather than carrying an address alone.
-  assert.equal(A.handoffText().replace(/^On .*$/m, '').trim(), '');
   const kept = window.dictateHandoff, puts = [];
   window.dictateHandoff = { put: (text) => { puts.push(text); return false; } };
   try {
@@ -2858,7 +2852,7 @@ test('docked, a selection stages on the card and draws no chip at the words', as
   } finally { done(); }
 });
 
-test('the launcher\'s draft on a docked card is idle, and says so to the launcher', () => {
+test('a draft that opens on a docked card says so to the launcher', () => {
   const { fd, dock, done } = docked();
   let heard = 0;
   const hear = () => { heard++; };
@@ -2867,18 +2861,13 @@ test('the launcher\'s draft on a docked card is idle, and says so to the launche
     A.enable({ doc: fd, host: dock, subject: { title: 'x', url: '' } });
     A.clear();
     const S = A._state;
-    assert.equal(A.noteSelection({ range: rangeIn(fd, 0, 5), listen: false }), true);
+    S.sel = A.targetFor(rangeIn(fd, 0, 5));
+    assert.equal(A.noteSelection(), true);
     assert.equal(S.draft.target.type, 'text');
     assert.equal(S.draft.target.quote.exact, 'Words');
-    assert.equal(S.dict.listening, false, 'no microphone the reader did not start');
-    assert.equal(S.editing, false, 'and no keyboard either: a phone keeps the passage in view');
     // A draft that opens while the drawer is shut (a pick, a region) has to
     // bring the drawer back, so a docked card announces it.
     assert.ok(heard >= 1, 'annotate:draft announced');
-
-    A.clear();
-    assert.equal(A.noteSelection({ range: rangeIn(fd, 9, 12), listen: false, type: true }), true);
-    assert.equal(S.editing, true, 'type: true opens the keyboard editor, the desktop\'s way in');
   } finally { window.removeEventListener('annotate:draft', hear); done(); }
 });
 
@@ -2920,7 +2909,8 @@ test('a text draft keeps its passage painted, since opening it clears the select
     r.setStart(p1, 4); r.setEnd(p1, 19);                  // "quick brown fox"
     const sel = window.getSelection();
     sel.removeAllRanges(); sel.addRange(r);
-    assert.equal(A.noteSelection({ range: r, listen: false }), true);
+    S.sel = A.targetFor(r);
+    assert.equal(A.noteSelection(), true);
     assert.equal(sel.rangeCount, 0, 'the selection is cleared, callout and all');
     assert.deepEqual(painted('annotate-notes-draft'), ['quick brown fox'], 'and the draft paints the passage in its place');
 

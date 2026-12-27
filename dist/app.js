@@ -90825,20 +90825,6 @@ return (async () => {\n\
 \n\
  \n\
 (() => {\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-  const KIND = Object.freeze({\n\
-    kind: 'document',\n\
-    label: 'Word document',\n\
-    unit: 'page',\n\
-    aim: '',\n\
-    aimLabel: '',\n\
-    aimHint: '',\n\
-  });\n\
-\n\
   const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';\n\
   const W14 = 'http://schemas.microsoft.com/office/word/2010/wordml';\n\
 \n\
@@ -102497,17 +102483,6 @@ window.FabDrawer = {\n\
         return L.typeLabel ? name + ' · ' + L.typeLabel : name;\n\
       },\n\
 \n\
-      get subjectHead() {\n\
-        const L = this.layers[this.layerIndex];\n\
-        if (!L || L.sealed || !L.type) return '';\n\
-        const t = L.type.charAt(0).toUpperCase() + L.type.slice(1);\n\
-        return L.typeLabel ? t + ' · ' + L.typeLabel : t;\n\
-      },\n\
-      get subjectIcon() {\n\
-        const L = this.layers[this.layerIndex];\n\
-        return (L && SUBJECT_ICON[L.type]) || '';\n\
-      },\n\
-\n\
  \n\
 \n\
       selectLayer(i) {\n\
@@ -107932,19 +107907,6 @@ window.FabNotes = {\n\
         if (!window.Peek) await this._selfLoad('kits/peek.js', () => !!window.Peek);\n\
         await this._need('kits/annotate.js', 'Annotate');\n\
       },\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-      get annBlind() { return !!(this.subjectFramed && !this.subjectReached); },\n\
 \n\
       _annKit() {\n\
         const mine = window.Annotate;\n\
@@ -116191,17 +116153,6 @@ window.FabTuck = {\n\
 \n\
 \n\
  \n\
-  function paths(entry) {\n\
-    const out = [];\n\
-    for (const [dir, v] of Object.entries(entry?.dirs || {})) {\n\
-      if (!Array.isArray(v)) continue;\n\
-      for (const name of v) out.push(dir ? dir + '/' + name : name);\n\
-    }\n\
-    return out;\n\
-  }\n\
-\n\
-\n\
- \n\
  \n\
  \n\
   async function readTree(gh, ref, { blobs: keep = null } = {}) {\n\
@@ -116323,7 +116274,7 @@ window.FabTuck = {\n\
     return top + (Object.keys(head).length ? ',' : '') + '\"repos\":{\\n' + lines.join('\\n') + '\\n}}\\n';\n\
   }\n\
 \n\
-  window.FileIndex = { CACHE_PATH, FOLDER_CAP, byFolder, encode, paths, readTree, crawlRepo, buildIndex, changedRepos, search, serialize };\n\
+  window.FileIndex = { CACHE_PATH, FOLDER_CAP, byFolder, encode, readTree, crawlRepo, buildIndex, changedRepos, search, serialize };\n\
 })();\n\
 ",
   "lib/kits/findings.js": "\n\
@@ -117355,13 +117306,10 @@ window.FabTuck = {\n\
 \n\
 \n\
 (function () {\n\
-  const BASE = 'https://github.com/';\n\
  \n\
   const G = () => window.RepoAddress.github;\n\
 \n\
   window.GithubLinks = {\n\
-    BASE,\n\
-\n\
 \n\
 \n\
     repoUrl(repo, ref, defaultRef) {\n\
@@ -117397,13 +117345,6 @@ window.FabTuck = {\n\
       if (!clean) return '';\n\
       const isFile = /\\.[^./]+$/.test(clean.split('/').pop());\n\
       return isFile ? G().blob(repo, ref, clean) : G().tree(repo, ref, clean);\n\
-    },\n\
-\n\
-\n\
-\n\
-    url(repo, key, opts = {}) {\n\
-      const row = this.rows(repo, opts).find(r => r.key === key);\n\
-      return row ? row.url : '';\n\
     },\n\
 \n\
 \n\
@@ -117881,11 +117822,6 @@ window.FabTuck = {\n\
 \n\
  \n\
 \n\
-\n\
-\n\
- \n\
-\n\
- \n\
  \n\
 \n\
  \n\
@@ -117896,10 +117832,7 @@ window.FabTuck = {\n\
   const DIR = 'progress/headlines';\n\
   const SCHEMA = 'progress-headlines/1';\n\
 \n\
-  const PROGRAMS = ['content', 'sessions', 'alignment', 'testing', 'discovery', 'domain'];\n\
-\n\
   const keyOf = h => 'headline ' + h.week + '/' + h.id;\n\
-  const label = p => String(p || 'other').replace(/^./, c => c.toUpperCase());\n\
 \n\
   function flatten(docs) {\n\
     const out = [];\n\
@@ -117911,41 +117844,11 @@ window.FabTuck = {\n\
     return out;\n\
   }\n\
 \n\
-  function open(list, reviewed) {\n\
-    const done = reviewed || {};\n\
-    return (list || []).filter(h => !done[h.key]);\n\
-  }\n\
-\n\
-  function byProgram(list) {\n\
-    const at = new Map();\n\
-    for (const h of list || []) {\n\
-      const p = h.program || 'other';\n\
-      if (!at.has(p)) at.set(p, []);\n\
-      at.get(p).push(h);\n\
-    }\n\
-    const rank = p => { const i = PROGRAMS.indexOf(p); return i < 0 ? PROGRAMS.length : i; };\n\
-    return [...at.keys()]\n\
-      .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))\n\
-      .map(p => ({ program: p, label: label(p),\n\
-        rows: at.get(p).slice().sort((a, b) => String(b.date).localeCompare(String(a.date))) }));\n\
-  }\n\
-\n\
 \n\
   function pull(pr) {\n\
     const m = String(pr || '').match(/^([\\w.-]+\\/[\\w.-]+)#(\\d+)$/);\n\
     return m ? { repo: m[1], n: +m[2], url: window.RepoAddress ? window.RepoAddress.github.pull(m[1], m[2]) : '' } : null;\n\
   }\n\
- \n\
-  function prLabel(pr) {\n\
-    const p = pull(pr);\n\
-    if (!p) return String(pr || '');\n\
-    const name = p.repo.split('/')[1];\n\
-    return (name === 'web-tools' ? '' : name.replace(/^web-tools-/, '')) + '#' + p.n;\n\
-  }\n\
-\n\
- \n\
- \n\
-  const lineHtml = s => window.esc(String(s ?? '')).replace(/`([^`]+)`/g, '<code>$1</code>');\n\
 \n\
   function check(doc) {\n\
     const bad = [];\n\
@@ -117988,7 +117891,7 @@ window.FabTuck = {\n\
     return flatten(docs.filter(Boolean));\n\
   }\n\
 \n\
-  window.Headlines = { DIR, SCHEMA, PROGRAMS, keyOf, label, flatten, open, byProgram, pull, prLabel, lineHtml, check, load };\n\
+  window.Headlines = { DIR, SCHEMA, keyOf, flatten, pull, check, load };\n\
 })();\n\
 ",
   "lib/kits/held-edits.js": " \n\
@@ -118457,9 +118360,6 @@ window.FabTuck = {\n\
  \n\
  \n\
 \n\
- \n\
-\n\
-\n\
 \n\
  \n\
 \n\
@@ -118689,11 +118589,6 @@ window.FabTuck = {\n\
   const byAction = (rows) => [...rows].sort((a, b) => acted(b).localeCompare(acted(a))\n\
     || (b.opened || '').localeCompare(a.opened || '') || a.title.localeCompare(b.title));\n\
   const statusRank = (st) => { const i = STATUS.indexOf(st); return i < 0 ? STATUS.length : i; };\n\
-\n\
-  function order(rows) {\n\
-    const statuses = [...new Set(rows.map((r) => r.status))].sort((a, b) => statusRank(a) - statusRank(b) || a.localeCompare(b));\n\
-    return statuses.map((status) => ({ status, rows: byAction(rows.filter((r) => r.status === status)) }));\n\
-  }\n\
 \n\
 \n\
  \n\
@@ -119327,7 +119222,7 @@ window.FabTuck = {\n\
       };\n\
     }).sort((x, y) => (y.at || '').localeCompare(x.at || ''));\n\
   }\n\
-  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, list, get, readAll, STATUS, markOf, QSTATE, front, sections, parse, order, byAction, acted, statusRank, subject, siblingId, callIds,\n\
+  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, list, get, readAll, STATUS, markOf, QSTATE, front, sections, parse, byAction, acted, statusRank, subject, siblingId, callIds,\n\
     read, addressed, sessions, thread, questionState, questionRefs, sessionRefs, prRefs, actors, picks, inline, markdown, plain };\n\
 })();\n\
 ",

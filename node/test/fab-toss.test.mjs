@@ -302,10 +302,6 @@ test('a deck subject retargets the drawer without pretending to be a frame', asy
     assert.equal(d.ref, 'claude/some-branch', 'at the ref the deck is reading it');
     assert.equal(d.subjectRoute, 'deck');
     assert.equal(d.subjectFramed, false, 'there is no frame, and nothing should look for one');
-    // The annotator is NOT blind: the slide is in this document, so a note
-    // lands on the thing being described. `viaToss && !subjectReached` used to
-    // say otherwise, which is the bug this flag exists to fix.
-    assert.equal(d.annBlind, false);
     // And the fab fills in the app, since it recorded its own page before any
     // subject arrived and the announcer should not have to know what it is
     // inside of.
@@ -323,7 +319,6 @@ test('a framed subject still reads as framed', async () => {
   const d = Alpine.$data(el);
   try {
     assert.equal(d.subjectFramed, true);
-    assert.equal(d.annBlind, true, 'a frame not yet reached is exactly what the warning is for');
   } finally {
     window.__tossSubject = null; window.__tossFrame = null;
     window.dispatchEvent(new window.CustomEvent('toss-subject'));

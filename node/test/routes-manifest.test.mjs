@@ -383,8 +383,8 @@ test('the kinds table and the viewer classifier agree', () => {
   }
 });
 
-// Every kind that names a kit inlines its own row there, the way toss-render
-// inlines TOSS_ROUTES: the registry declares, the code carries a copy so no
+// Every kit that declares its kind on what it renders inlines that kind's row,
+// the way toss-render inlines TOSS_ROUTES: the registry declares, the code carries a copy so no
 // render path takes a fetch, and adding to one alone fails here.
 function inlinedKind(src, file) {
   const block = src.match(/const KIND = Object\.freeze\(\{([\s\S]*?)\n {2}\}\);/);
@@ -394,8 +394,9 @@ function inlinedKind(src, file) {
   return lit;
 }
 
-test('every kind that names a kit inlines its own row there', () => {
-  const declaring = manifest.kinds.filter(k => k.kit);
+test('every kit that declares its kind inlines the registry row', () => {
+  const declaring = manifest.kinds.filter(k => k.kit
+    && /\bsrcDoc\.declare\(/.test(readFileSync(path.join(repoRoot, k.kit), 'utf8')));
   assert.ok(declaring.length >= 2, 'a contract with one implementer is a rename');
   for (const row of declaring) {
     const src = readFileSync(path.join(repoRoot, row.kit), 'utf8');

@@ -3275,7 +3275,7 @@ return (async () => {\n\
 //   .range .hasSelection            the selection, {start,end} into the buffer\n\
 //   .select(a,b) .selectWordAt(i) .caretAt(i) .clearRange() .moveEdge(w,i)\n\
 //   .insert(s) .recase('upper'|'lower'|'title')\n\
-//   .breakAt(i) .join(i) .split(i) .canSplit(i)   a paragraph break: find it, close it, open one\n\
+//   .split(i) .canSplit(i)   open a paragraph break\n\
 //   .move(a, b, to, asPara)          carry a range elsewhere, or out as its own paragraph\n\
 //   .stitch() .canStitch    close a sentence break: the caret's, else the newest\n\
 //   .stitchAim              which of those it would be: 'caret' / 'back' / ''\n\
@@ -3815,32 +3815,9 @@ return (async () => {\n\
         return true;\n\
       },\n\
 \n\
-      // ── Paragraphs: close a break, open one, carry words across ────────\n\
+      // ── Paragraphs: open a break, carry words across ───────────────────\n\
       // A BREAK is a run of whitespace holding a blank line, which is what a\n\
-      // paragraph boundary is in markdown and in a note alike. `breakAt`\n\
-      // answers for any offset inside that run or touching it, so a caret at\n\
-      // the start of a paragraph, at the end of the one before, or anywhere\n\
-      // in the blank line between means the same break.\n\
-      breakAt(i) {\n\
-        const at = clamp(i ?? (range ? range.start : text.length));\n\
-        let s = at, e = at;\n\
-        while (s > 0 && /\\s/.test(text[s - 1])) s--;\n\
-        while (e < text.length && /\\s/.test(text[e])) e++;\n\
-        if (!s || e >= text.length) return null;\n\
-        return /\\n[^\\S\\n]*\\n/.test(text.slice(s, e)) ? { start: s, end: e } : null;\n\
-      },\n\
-      // CLOSING a break is one space, whatever the run held: the sentence\n\
-      // marks either side are the reader's and stay, which is what separates\n\
-      // this from the stitch, whose break was invented by a pause.\n\
-      join(i) {\n\
-        const b = api.breakAt(i);\n\
-        if (!b) return false;\n\
-        record();\n\
-        text = text.slice(0, b.start) + ' ' + text.slice(b.end);\n\
-        range = { start: b.start + 1, end: b.start + 1 };\n\
-        onText(text);\n\
-        return true;\n\
-      },\n\
+      // paragraph boundary is in markdown and in a note alike.\n\
       // OPENING one at the caret, or at the start of a selection. The spaces\n\
       // either side of the cut go, so neither paragraph ends or begins with\n\
       // one, and the caret lands at the start of the new paragraph. A cut at\n\
@@ -12160,7 +12137,6 @@ return (async () => {\n\
 //   DictateRecord.refind(notes, base)             notes found again by their quotes\n\
 //   DictateRecord.build({ target, at, author, base, text, units, notes, accepted })\n\
 //   DictateRecord.markdown(record) / prompt(record)\n\
-//   DictateRecord.notesFrom(record, base)         a record's notes, anchored again\n\
 //\n\
 // Reads window.mdDiff (kits/md-diff.js) for rebase only. Attaches\n\
 // window.DictateRecord, loaded via gh.load('kits/dictate-record.js').\n\
@@ -12366,26 +12342,6 @@ return (async () => {\n\
     return rec;\n\
   };\n\
 \n\
-  // Back from a record: its notes, anchored again in `base` by their quotes,\n\
-  // with the line numbers as the starting guess. The reader that opens a\n\
-  // record rides on this; so does the test that holds a record to round-trip.\n\
-  const notesFrom = (rec, base) => {\n\
-    const starts = [0];\n\
-    for (let i = 0; i < base.length; i++) if (base.charCodeAt(i) === 10) starts.push(i + 1);\n\
-    const lineStart = (n) => starts[Math.min(Math.max(n, 1), starts.length) - 1] || 0;\n\
-    const seed = (r) => {\n\
-      if (r.unplaced) return { o: null, e: null };\n\
-      const o = r.lines ? lineStart(r.lines.start) : r.after != null ? lineStart(r.after + 1) : 0;\n\
-      return r.lines ? { o, e: o + r.anchor.exact.length } : { o, e: o };\n\
-    };\n\
-    const notes = (rec.notes || []).map((r) => ({ id: r.id, at: r.at, ...seed(r),\n\
-      exact: r.anchor.exact, prefix: r.anchor.prefix, suffix: r.anchor.suffix, text: r.text }));\n\
-    // A note the record says is unplaced stays so: refind would look for it\n\
-    // again, which is the right thing when the copy moves and not on a read.\n\
-    const placed = refind(notes.filter((n) => n.o != null), base);\n\
-    return notes.map((n) => (n.o == null ? n : placed.shift()));\n\
-  };\n\
-\n\
   // ── Markdown, for a chat or a session ─────────────────────────────────────\n\
   // annotate's reading (kits/annotate.js itemMarkdown): one heading per item,\n\
   // the passage quoted or the change as a diff, and the reader's own words\n\
@@ -12461,7 +12417,7 @@ return (async () => {\n\
       + ' and open a PR for anything you change.\\n\\n' + markdown(rec);\n\
   };\n\
 \n\
-  window.DictateRecord = { KIND, newId, stamp, quote, make, place, refresh, rebase, refind, build, notesFrom, markdown, prompt };\n\
+  window.DictateRecord = { KIND, newId, stamp, quote, make, place, refresh, rebase, refind, build, markdown, prompt };\n\
 })();\n\
 ",
   "lib/kits/row-menu.js": "// ── row-menu: a tap on a row, and what you can do with it ───────────────────\n\
