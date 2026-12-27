@@ -66224,7 +66224,8 @@ document.addEventListener('alpine:init', function() {\n\
       if (named && this.ids.includes(named) && !this._swiper) this.sel = named;\n\
       if (!this.ids.includes(this.sel)) this.sel = this.ids.includes(kept) ? kept : ALL;\n\
       if (!this.m.repos.length) return;\n\
-      if (!this._swiper) { this.$nextTick(() => { if (!this._swiper) this.mount(); }); return; }\n\
+\n\
+      if (!this._swiper) { this.$nextTick(() => { if (!this._swiper && this.$root.isConnected) this.mount(); }); return; }\n\
       this.$refs.list.innerHTML = this.listHtml();\n\
       this._swiper.mount();\n\
       this.paintList();\n\
