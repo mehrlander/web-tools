@@ -409,7 +409,8 @@ test('close moves the call and its answers into closed/, and the store still rea
   assert.equal(run(dir, ['add'], JSON.stringify(NEW)).status, 0);
   const r = run(dir, ['close', id, 'Close all']);
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(JSON.parse(onMain(dir, `closed/${id}.json`)).closed.answer, 'Close all');
+  const closed = JSON.parse(onMain(dir, `closed/${id}.json`));
+  assert.deepEqual([closed.status, closed.closed.answer], ['closed', 'Close all']);
   assert.ok(onMain(dir, `closed/${id}.answers.jsonl`).includes('Good cuts.'), 'the answers move beside it');
   const live = git(dir, 'ls-tree', '--name-only', 'origin/main', 'user-calls/');
   assert.ok(!live.includes(`user-calls/${id}.json`) && !live.includes(`user-calls/${id}.answers.jsonl`), live);
