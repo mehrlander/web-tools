@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "e26b641f39a6a4a56d1337a80005d0ed9a6de07c",
-    "head_sha": "e26b641f39a6a4a56d1337a80005d0ed9a6de07c",
+    "checkout_sha": "33f16d141b6fe3daaae505befa99721998d74bd4",
+    "head_sha": "33f16d141b6fe3daaae505befa99721998d74bd4",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-27T11:03:11.857Z",
+  "finished_at": "2026-12-27T11:37:51.122Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -12615,6 +12615,7 @@
         "node/test/fab-floor-branches.test.mjs",
         "node/test/fab-floor-dock.test.mjs",
         "node/test/fab-floor-lists.test.mjs",
+        "node/test/fab-focus-zoom.test.mjs",
         "node/test/fab-guide.test.mjs",
         "node/test/fab-inline-surface.test.mjs",
         "node/test/fab-kits.test.mjs",
@@ -14688,6 +14689,7 @@
         "node/test/fab-floor-branches.test.mjs",
         "node/test/fab-floor-dock.test.mjs",
         "node/test/fab-floor-lists.test.mjs",
+        "node/test/fab-focus-zoom.test.mjs",
         "node/test/fab-guide.test.mjs",
         "node/test/fab-inline-surface.test.mjs",
         "node/test/fab-kits.test.mjs",
@@ -17438,6 +17440,7 @@
         "node/test/fab-floor-branches.test.mjs",
         "node/test/fab-floor-dock.test.mjs",
         "node/test/fab-floor-lists.test.mjs",
+        "node/test/fab-focus-zoom.test.mjs",
         "node/test/fab-guide.test.mjs",
         "node/test/fab-inline-surface.test.mjs",
         "node/test/fab-kits.test.mjs",
@@ -20763,6 +20766,7 @@
         "node/test/fab-floor-branches.test.mjs",
         "node/test/fab-floor-dock.test.mjs",
         "node/test/fab-floor-lists.test.mjs",
+        "node/test/fab-focus-zoom.test.mjs",
         "node/test/fab-guide.test.mjs",
         "node/test/fab-inline-surface.test.mjs",
         "node/test/fab-kits.test.mjs",
@@ -22054,7 +22058,13 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
     },
     {
       "path": "node/test/dictate-handoff.test.mjs",
@@ -27915,6 +27925,20 @@
           "parent": "node_modules/jsdom/lib/jsdom/utils.js"
         }
       ]
+    },
+    {
+      "path": "node/test/fab-focus-zoom.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "lib/alpineComponents/fab.js",
+        "node/repo-root.mjs",
+        "node/test/fab-focus-zoom.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": []
     },
     {
       "path": "node/test/fab-guide.test.mjs",
@@ -34325,6 +34349,7 @@
         "node/test/fab-floor-branches.test.mjs",
         "node/test/fab-floor-dock.test.mjs",
         "node/test/fab-floor-lists.test.mjs",
+        "node/test/fab-focus-zoom.test.mjs",
         "node/test/fab-guide.test.mjs",
         "node/test/fab-inline-surface.test.mjs",
         "node/test/fab-kits.test.mjs",
@@ -41366,6 +41391,7 @@
         "node/test/fab-floor-branches.test.mjs",
         "node/test/fab-floor-dock.test.mjs",
         "node/test/fab-floor-lists.test.mjs",
+        "node/test/fab-focus-zoom.test.mjs",
         "node/test/fab-guide.test.mjs",
         "node/test/fab-inline-surface.test.mjs",
         "node/test/fab-kits.test.mjs",
@@ -48303,6 +48329,7 @@
         "node/test/fab-floor-branches.test.mjs",
         "node/test/fab-floor-dock.test.mjs",
         "node/test/fab-floor-lists.test.mjs",
+        "node/test/fab-focus-zoom.test.mjs",
         "node/test/fab-guide.test.mjs",
         "node/test/fab-inline-surface.test.mjs",
         "node/test/fab-kits.test.mjs",
@@ -56047,6 +56074,7 @@
         "node/test/fab-floor-branches.test.mjs",
         "node/test/fab-floor-dock.test.mjs",
         "node/test/fab-floor-lists.test.mjs",
+        "node/test/fab-focus-zoom.test.mjs",
         "node/test/fab-guide.test.mjs",
         "node/test/fab-inline-surface.test.mjs",
         "node/test/fab-kits.test.mjs",
@@ -61175,6 +61203,7 @@
         "node/test/fab-floor-branches.test.mjs",
         "node/test/fab-floor-dock.test.mjs",
         "node/test/fab-floor-lists.test.mjs",
+        "node/test/fab-focus-zoom.test.mjs",
         "node/test/fab-guide.test.mjs",
         "node/test/fab-inline-surface.test.mjs",
         "node/test/fab-kits.test.mjs",
@@ -64877,6 +64906,7 @@
         "node/test/fab-floor-branches.test.mjs",
         "node/test/fab-floor-dock.test.mjs",
         "node/test/fab-floor-lists.test.mjs",
+        "node/test/fab-focus-zoom.test.mjs",
         "node/test/fab-guide.test.mjs",
         "node/test/fab-inline-surface.test.mjs",
         "node/test/fab-kits.test.mjs",
@@ -68390,6 +68420,7 @@
         "node/test/fab-floor-branches.test.mjs",
         "node/test/fab-floor-dock.test.mjs",
         "node/test/fab-floor-lists.test.mjs",
+        "node/test/fab-focus-zoom.test.mjs",
         "node/test/fab-guide.test.mjs",
         "node/test/fab-inline-surface.test.mjs",
         "node/test/fab-kits.test.mjs",
@@ -70304,6 +70335,7 @@
         "node/test/fab-floor-branches.test.mjs",
         "node/test/fab-floor-dock.test.mjs",
         "node/test/fab-floor-lists.test.mjs",
+        "node/test/fab-focus-zoom.test.mjs",
         "node/test/fab-guide.test.mjs",
         "node/test/fab-inline-surface.test.mjs",
         "node/test/fab-kits.test.mjs",
@@ -77755,6 +77787,7 @@
         "node/test/fab-floor-branches.test.mjs",
         "node/test/fab-floor-dock.test.mjs",
         "node/test/fab-floor-lists.test.mjs",
+        "node/test/fab-focus-zoom.test.mjs",
         "node/test/fab-guide.test.mjs",
         "node/test/fab-inline-surface.test.mjs",
         "node/test/fab-kits.test.mjs",
@@ -83415,6 +83448,7 @@
         "node/test/fab-floor-branches.test.mjs",
         "node/test/fab-floor-dock.test.mjs",
         "node/test/fab-floor-lists.test.mjs",
+        "node/test/fab-focus-zoom.test.mjs",
         "node/test/fab-guide.test.mjs",
         "node/test/fab-inline-surface.test.mjs",
         "node/test/fab-kits.test.mjs",
@@ -84364,6 +84398,7 @@
         "node/test/fab-floor-branches.test.mjs",
         "node/test/fab-floor-dock.test.mjs",
         "node/test/fab-floor-lists.test.mjs",
+        "node/test/fab-focus-zoom.test.mjs",
         "node/test/fab-guide.test.mjs",
         "node/test/fab-inline-surface.test.mjs",
         "node/test/fab-kits.test.mjs",
@@ -86682,6 +86717,7 @@
         "node/test/fab-floor-branches.test.mjs",
         "node/test/fab-floor-dock.test.mjs",
         "node/test/fab-floor-lists.test.mjs",
+        "node/test/fab-focus-zoom.test.mjs",
         "node/test/fab-guide.test.mjs",
         "node/test/fab-inline-surface.test.mjs",
         "node/test/fab-kits.test.mjs",
@@ -93349,6 +93385,7 @@
         "node/test/fab-floor-branches.test.mjs",
         "node/test/fab-floor-dock.test.mjs",
         "node/test/fab-floor-lists.test.mjs",
+        "node/test/fab-focus-zoom.test.mjs",
         "node/test/fab-guide.test.mjs",
         "node/test/fab-inline-surface.test.mjs",
         "node/test/fab-kits.test.mjs",
