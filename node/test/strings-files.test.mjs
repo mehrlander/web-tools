@@ -1,7 +1,8 @@
-// The words the hooks and some scripts send a session are the rows of
-// *-strings.csv: those in skills/hooks for the hooks, and one file beside each
-// script. strings_file.py reads them and, in a hook that prints from the shell,
-// strings_file.sh. A live hook that informs stays silent where its key is
+// The words the hooks, some scripts and the app send a session are the rows of
+// *-strings.csv: those in skills/hooks for the hooks, one file beside each
+// script, and one for the app. strings_file.py reads them and, in a hook that
+// prints from the shell, strings_file.sh; node/build/agent-prompts.mjs writes
+// the app's into the files that send them. A live hook that informs stays silent where its key is
 // missing, and a script prints a plain line, so the key is named here; a row
 // nothing asks for is wording no session can receive. A hook or a script that
 // refuses must refuse without its words too.
@@ -10,7 +11,9 @@ import assert from 'node:assert';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import * as acorn from 'acorn';
 import { repoRoot } from '../repo-root.mjs';
+import { TABLE, render, targets } from '../build/agent-prompts.mjs';
 import { loadKit } from '../build/kit-shim.mjs';
 import { py } from './python.mjs';
 import { GIT_ENV, scratch, scratchRepo } from './scratch-git.mjs';
@@ -72,7 +75,7 @@ test('a hook that refuses an action still refuses it without its strings file', 
 // The scripts with a strings file beside them. Each asks for a key by name, in
 // wording("key", blank=value) or refusal("key", blank=value).
 const scripts = execFileSync('git', ['ls-files', '*-strings.csv'], { cwd: repoRoot, encoding: 'utf8' }).trim().split('\n')
-  .filter(f => !f.startsWith('skills/hooks/')).map(f => f.replace(/-strings\.csv$/, '.py'));
+  .filter(f => !f.startsWith('skills/hooks/') && f !== TABLE).map(f => f.replace(/-strings\.csv$/, '.py'));
 const said = py('skills/hooks/strings_file.py', `
 import ast, csv, string
 def script(path):
@@ -128,4 +131,32 @@ test('a script a session can fetch alone runs without its neighbors', () => {
     assert.match(r.stdout + r.stderr, beside);
     assert.ok((r.stdout + r.stderr).includes(`${key}: its words are in `), name);
   }
+});
+
+// The app's prompts. derived-artifacts.test.mjs holds each file's region to the
+// table; a key or a blank is wrong in the code that asks, so it is read there.
+const at = (file) => readFileSync(path.join(repoRoot, file), 'utf8');
+// The call that starts `text`, up to the parenthesis that ends it.
+function callAt(text) {
+  for (let end = text.indexOf(')'); end > 0; end = text.indexOf(')', end + 1))
+    try { return acorn.parseExpressionAt(text.slice(0, end + 1), 0, { ecmaVersion: 'latest' }); } catch { /* not yet its end */ }
+}
+test('every prompt an app file asks for is a row with text, its blanks are filled, and every row is asked for', () => {
+  const rows = Csv.rows(at(TABLE)), asked = new Set();
+  for (const file of targets()) for (const m of at(file).matchAll(/\bwording\('/g)) {
+    const [{ value: key }, blanks] = callAt(at(file).slice(m.index)).arguments, row = rows.find(r => r.key === key);
+    assert.ok(row?.text, `${file}: ${TABLE} has text under ${key}`);
+    assert.deepEqual((blanks?.properties || []).map(p => p.key.name).sort(),
+      [...new Set(row.text.match(/(?<=\{)\w+(?=\})/g))].sort(), `${file} fills the blanks of ${key}`);
+    asked.add(key);
+  }
+  assert.deepEqual(rows.map(r => r.key).sort(), [...asked].sort(), 'every row is one a file asks for, once');
+});
+
+test('a file that holds the app\'s prompts is one the commit rule writes, and one that asks for a missing row is not written', () => {
+  const held = execFileSync('git', ['grep', '-l', '-F', `// <agent-prompts from ${TABLE}>`, '--', 'lib', 'app', 'pages', 'popups', 'userscripts'], { cwd: repoRoot, encoding: 'utf8' }).trim().split('\n');
+  assert.deepEqual(targets().toSorted(), held.toSorted());
+  const [file] = held;
+  assert.throws(() => render(file, at(file) + "\nwording('no_such_key')", Csv.rows(at(TABLE))), /asks for no_such_key/);
+  assert.throws(() => render(file, at(file).replace('// </agent-prompts>', ''), []), /has 0 regions/);
 });

@@ -52,6 +52,7 @@
     "policy-skills": "node node/build/policy-skills.mjs",
     "peeves-csv": "node node/build/peeves-csv.mjs",
     "skill-flows": "node node/build/skill-flows.mjs",
+    "agent-prompts": "node node/build/agent-prompts.mjs",
     "toss-inline": "node node/build/toss-inline.mjs",
     "dropped-reads": "node node/build/dropped-reads.mjs --lower",
     "registries-reach": "node node/build/registries-reach.mjs",
