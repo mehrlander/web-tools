@@ -79,7 +79,7 @@ test('net-harness refuses by default, and hands an allowed read to the caller\'s
     let handler; const reqs = [], did = [];
     await guardAndRecord({ route: async (_, h) => { handler = h; }, on() {} },
       { origin: 'http://127.0.0.1:9', root: repoRoot, reqs, live });
-    await handler({ request: () => ({ url: () => USER, method: () => 'GET', resourceType: () => 'fetch', frame: () => null }),
+    await handler({ request: () => ({ url: () => USER, method: () => 'GET', resourceType: () => 'fetch', postData: () => null, frame: () => null }),
       fulfill: (f) => did.push('fulfill ' + f.status), continue: () => did.push('continue') });
     return [...did, reqs[0].kind];
   };

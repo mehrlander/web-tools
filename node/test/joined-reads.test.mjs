@@ -18,6 +18,7 @@ const calls = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => ['us
 // Job names come from the real ledger, run once on a window of its own.
 class Loader { async load() {} async get() { return { text: '', sha: '', size: 0 }; } async read() {} }
 const ledger = Object.assign(new EventTarget(), { gh: new Loader(), fetch: async () => new Response(''), location: { hash: '' } });
+// own way: gh-boot.js takes a loader as well as a window
 await new Function('gh', 'window', 'document', readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8'))(ledger.gh, ledger, undefined);
 
 let gh, storage, notes, senders, token;
