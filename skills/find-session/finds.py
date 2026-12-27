@@ -99,7 +99,7 @@ def find_store(explicit):
         if key in seen or not os.path.isdir(os.path.join(repo, ".git")):
             continue
         seen.add(key)
-        if git(repo, "ls-tree", "--name-only", "origin/main", "--", LIST, check=False).stdout:
+        if git(repo, "ls-tree", "-z", "--name-only", "origin/main", "--", LIST, check=False).stdout:
             return repo
     raise SystemExit(f"finds.py: no checkout holds {LIST} on origin/main; clone web-tools-private or pass --repo")
 

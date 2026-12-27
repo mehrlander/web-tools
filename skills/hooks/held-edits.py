@@ -91,7 +91,7 @@ def held_anywhere(root):
     folders changes on its main."""
     key = hashlib.sha1(f"{os.path.realpath(root)}\0{os.environ.get('CLAUDE_PROJECT_DIR')}".encode()).hexdigest()[:16]
     kept = os.path.join(KEEP, f"store-{key}.json")
-    stamp = lambda k: route.git(k["store"], "ls-tree", "origin/main", "--", *k["folders"]) if k.get("store") else None
+    stamp = lambda k: route.git(k["store"], "ls-tree", "-z", "origin/main", "--", *k["folders"]) if k.get("store") else None
     try:
         with open(kept, encoding="utf-8") as fh:
             k = json.load(fh)
