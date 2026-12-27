@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runLib } from './bootstrap.mjs';
 import { put, scratch, scratchRepo } from './scratch-git.mjs';
-import { seed, fold } from '../doc-authors-seed.mjs';
+import { readFileSync } from 'node:fs';
+import { main as seedDocs, seed, fold } from '../doc-authors-seed.mjs';
 
 const win = runLib({}, 'lib/kits/assistant-mark.js', 'lib/kits/doc-authors.js');
 const A = win.DocAuthors;
@@ -171,6 +172,20 @@ test('local Git seeding covers documents alone, preserves Unicode rename lineage
   assert.equal(main.complete, true);
   const folded = fold({ generatedAt: 'new crawl', repos: { 'me/tools': { sha: 'newer', words: 9, pending: 2 } } }, { 'me/tools': { main } });
   assert.deepEqual(folded, { generatedAt: 'new crawl', repos: { 'me/tools': { sha: 'newer', words: 9, pending: 2, authorship: { main } } } });
+});
+
+test('--write keeps the branches\' evidence and the file\'s one line a folder', () => {
+  const win = runLib({}, 'lib/kits/file-index.js', 'lib/kits/doc-index.js'), D = win.DocIndex;
+  const main = { sha: 'old', complete: true, files: {} }, refs = { 'docs/x': { sha: 'held1', base: 'old', complete: true, files: {} } };
+  // No checkout of it is found, so what is written is the file folded on nothing.
+  const doc = { generatedAt: 't', repos: { 'me/nowhere': { sha: 's', docs: 1, words: 3, pending: 0, authorship: { version: 1, main, refs }, dirs: { docs: { 'a.md': [3, 'b1'] } } } } };
+  const registry = put(scratch('registry-'), { 'state/docs.json': D.serialize(doc) });
+  const log = console.log;
+  console.log = () => {};
+  try { seedDocs(['--registry', registry, '--write']); } finally { console.log = log; }
+  assert.equal(readFileSync(registry + '/state/docs.json', 'utf8'), D.serialize(doc));
+  const next = { version: 1, main: { ...main, sha: 'new' }, refs: {} };
+  assert.deepEqual(fold(doc, { 'me/nowhere': next }).repos['me/nowhere'].authorship, { ...next, refs });
 });
 
 test('a walk that cannot go on keeps why and since when, until it can', async () => {

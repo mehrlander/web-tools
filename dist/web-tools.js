@@ -84408,7 +84408,8 @@ return (async () => {\n\
       repo: this.repo, at: new Date().toISOString(), duration: Date.now() - t0, query, variables: { owner, name, per: Math.min(per, max), depth },\n\
       raw: { repository: repo, ...(errors.length && { _errors: errors }) }, branches, sessions, capped,\n\
     };\n\
-    return { branches, sessions, capped };\n\
+\n\
+    return { branches, sessions, capped, ...(errors.length && { errors }) };\n\
   };\n\
 \n\
  \n\
@@ -85065,9 +85066,7 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
+ \n\
  \n\
  \n\
  \n\
@@ -85134,9 +85133,10 @@ return (async () => {\n\
  \n\
 \n\
  \n\
+  const undatedScan = (scan) => scan?.listCapped === null;\n\
   function needsScan(entry, pushedAt) {\n\
     const stored = entry?.scan;\n\
-    if (!stored?.branches?.length) return true;\n\
+    if (!stored?.branches?.length || undatedScan(stored)) return true;\n\
     const pushed = Date.parse(pushedAt || '');\n\
     const seen = Date.parse(stored.scannedAt || '');\n\
     if (!Number.isFinite(pushed) || !Number.isFinite(seen)) return true;\n\
@@ -85172,7 +85172,10 @@ return (async () => {\n\
       ? (await checks.probe(cfg.checks, checkReader(g, def))).map(c => (c.unread && factOf.get(JSON.stringify(c.check))) || c)\n\
       : [];\n\
     const [recentCommits, openPRs, branchPulls, branchWalk] = await Promise.all([\n\
-      g.commits(caps.recentCommits).catch(() => []),\n\
+ \n\
+\n\
+ \n\
+      g.commits(caps.recentCommits).catch(e => { if (e?.status === 409) return []; throw e; }),\n\
       g.pulls('open', 30).catch(() => null),\n\
  \n\
  \n\
@@ -85181,10 +85184,11 @@ return (async () => {\n\
       g.branchPulls(caps.prReach).catch(() => null),\n\
  \n\
  \n\
- \n\
-\n\
       g.branchesDatedSessions().catch(() => null),\n\
     ]);\n\
+\n\
+    const undated = !branchWalk || !!branchWalk.errors;\n\
+    if (undated && stored?.scan && !undatedScan(stored.scan)) throw new Error('its branches did not read');\n\
     const branchSessions = branchWalk?.sessions || {};\n\
  \n\
     const pulls = openPRs || stored?.openPRs || [];\n\
@@ -85372,6 +85376,7 @@ return (async () => {\n\
  \n\
  \n\
       ...(deep && counts ? {} : { partial: true }),\n\
+      ...(undated ? { undated: true } : {}),\n\
       ...(counts ? { counts } : {}),\n\
  \n\
 \n\
@@ -85383,13 +85388,14 @@ return (async () => {\n\
  \n\
 \n\
  \n\
+ \n\
       ...(deep && counts ? { scan: { scannedAt: new Date(now).toISOString(), cap: caps.scanCap,\n\
                              keep: caps.scanKeep,\n\
                              mainSha,\n\
                              scanned: counts.scanned, older: counts.older, truncated,\n\
                              pending: scanned.pending || 0,\n\
                              beyondHorizon: scanned.beyondHorizon || 0,\n\
-                             listCapped: branchWalk ? !!branchWalk.capped : null,\n\
+                             listCapped: undated ? null : !!branchWalk.capped,\n\
                              branches } } : {}),\n\
 \n\
 \n\
@@ -96193,7 +96199,7 @@ return (async () => {\n\
     const t = await window.FileIndex.readTree(gh, sha, { blobs: (p) => !!indexable(repo, p) });\n\
     let calls = t.calls || 1;\n\
     const entries = {};\n\
-    let fetched = 0, pending = 0;\n\
+    let fetched = 0, pending = 0, unread = 0, why = '';\n\
     for (const b of t.blobs || []) {\n\
       const kind = indexable(repo, b.path, b.size ?? null);\n\
       if (!kind) continue;\n\
@@ -96205,14 +96211,17 @@ return (async () => {\n\
       let text = null;\n\
       if (fetched < fetchCap) {\n\
         fetched++; calls++;\n\
-        text = await gh.get(b.path, { ref: sha }).then(r => r.text).catch(() => null);\n\
+        text = await gh.get(b.path, { ref: sha }).then(r => r.text)\n\
+          .catch(e => { unread++; why ||= e?.status ? 'GitHub answered ' + e.status : 'No answer'; return null; });\n\
       }\n\
       if (text == null) { pending++; if (o) entries[b.path] = o; continue; }\n\
       entries[b.path] = { blob, terms: termsOf(kind, text) };\n\
     }\n\
+\n\
+    if (unread) console.warn(`Content index: ${repo}: ${unread} not read, left for the next run. ${why}`);\n\
     const paths = Object.keys(entries);\n\
     return { sha, rules: RULES, read: READ, docs: paths.length, pending, kinds: countKinds(paths),\n\
-             shards: split(repo, entries, prev?.shards), calls, truncated: !!t.truncated };\n\
+             shards: split(repo, entries, prev?.shards), calls, unread, truncated: !!t.truncated };\n\
   }\n\
 \n\
   const list = (xs) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);\n\
@@ -101300,12 +101309,12 @@ return (async () => {\n\
       fetched++; calls++;\n\
       let words = null;\n\
       try { words = countWords((await gh.get(d.path, { ref: headSha })).text); }\n\
-      catch (e) { unread++; why ||= String(e?.message || e); }\n\
+      catch (e) { unread++; why ||= e?.status ? 'GitHub answered ' + e.status : 'No answer'; }\n\
       docs.push({ path: d.path, blob: b12, words });\n\
     }\n\
  \n\
     if (unread) console.warn(`Doc index: ${repo}: ${unread} not read, left for the next run. ${why}`);\n\
-    return { sha: headSha, at: new Date().toISOString(), truncated, calls, ...encode(docs), ...(authorship ? { authorship } : {}) };\n\
+    return { sha: headSha, at: new Date().toISOString(), truncated, calls, ...(unread && { unread }), ...encode(docs), ...(authorship ? { authorship } : {}) };\n\
   }\n\
 \n\
  \n\
@@ -127123,7 +127132,7 @@ window.FabTuck = {\n\
     for (const repo of members) {\n\
       const e = fetched[repo] || prev?.repos?.[repo];\n\
       if (!e) continue;\n\
-      const { carried, calls, ...keep } = e;\n\
+      const { carried, calls, unread, ...keep } = e;\n\
       repos[repo] = keep;\n\
     }\n\
     return { generatedAt: nowISO, folderCap: FOLDER_CAP, repos };\n\
@@ -161775,6 +161784,8 @@ window.ProgramTalk = {\n\
                                                        b.firstDate || '', (b.sessions || []).join(',') || b.session || '',\n\
                                                        (b.pages || []).join(','), pathsKey(b),\n\
                                                        ...(b.state ? [b.state] : [])]),\n\
+ \n\
+      ...(entry.scan?.listCapped === null ? { undated: true } : {}),\n\
 \n\
 \n\
  \n\
@@ -171671,8 +171682,8 @@ window.ShellCrawls = {\n\
               fetched[repo] = await window.ActivityCrawl.crawlRepo(repo, meta, now, {\n\
                 makeGH: (r, ref) => new window.GH({ token: window.TOKEN, repo: r, ref }),\n\
                 B: window.BranchStatus, checks: window.RepoChecks, cfg: configs[repo].config, deep, prev });\n\
- \n\
-              if (deep && fetched[repo]?.partial) failed.push(repo);\n\
+\n\
+              if ((deep && fetched[repo]?.partial) || fetched[repo]?.undated) failed.push(repo);\n\
             } catch (e) { this.crawlMissed(failed, repo, e); }\n\
             active.splice(active.indexOf(repo), 1); done++; tick();\n\
           }\n\

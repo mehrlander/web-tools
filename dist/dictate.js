@@ -14933,7 +14933,8 @@ window.copy.text = (text) => {\n\
       repo: this.repo, at: new Date().toISOString(), duration: Date.now() - t0, query, variables: { owner, name, per: Math.min(per, max), depth },\n\
       raw: { repository: repo, ...(errors.length && { _errors: errors }) }, branches, sessions, capped,\n\
     };\n\
-    return { branches, sessions, capped };\n\
+    // `errors` only where GitHub sent some beside the data: the list is then partial.\n\
+    return { branches, sessions, capped, ...(errors.length && { errors }) };\n\
   };\n\
 \n\
   // The dated list with the blob id of one path at each branch (null where the\n\
@@ -29658,7 +29659,7 @@ if (boot) {\n\
     const t = await window.FileIndex.readTree(gh, sha, { blobs: (p) => !!indexable(repo, p) });\n\
     let calls = t.calls || 1;\n\
     const entries = {};\n\
-    let fetched = 0, pending = 0;\n\
+    let fetched = 0, pending = 0, unread = 0, why = '';\n\
     for (const b of t.blobs || []) {\n\
       const kind = indexable(repo, b.path, b.size ?? null);\n\
       if (!kind) continue;\n\
@@ -29670,14 +29671,17 @@ if (boot) {\n\
       let text = null;\n\
       if (fetched < fetchCap) {\n\
         fetched++; calls++;\n\
-        text = await gh.get(b.path, { ref: sha }).then(r => r.text).catch(() => null);\n\
+        text = await gh.get(b.path, { ref: sha }).then(r => r.text)\n\
+          .catch(e => { unread++; why ||= e?.status ? 'GitHub answered ' + e.status : 'No answer'; return null; });\n\
       }\n\
       if (text == null) { pending++; if (o) entries[b.path] = o; continue; }\n\
       entries[b.path] = { blob, terms: termsOf(kind, text) };\n\
     }\n\
+    // No path here, as in kits/doc-index.js: the crawl prints this in a public log.\n\
+    if (unread) console.warn(`Content index: ${repo}: ${unread} not read, left for the next run. ${why}`);\n\
     const paths = Object.keys(entries);\n\
     return { sha, rules: RULES, read: READ, docs: paths.length, pending, kinds: countKinds(paths),\n\
-             shards: split(repo, entries, prev?.shards), calls, truncated: !!t.truncated };\n\
+             shards: split(repo, entries, prev?.shards), calls, unread, truncated: !!t.truncated };\n\
   }\n\
 \n\
   const list = (xs) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);\n\

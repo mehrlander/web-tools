@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
@@ -85,4 +85,38 @@ test('the budget-drs app is read from its own repo and its rows stay in home', (
   const files = parseCsv(readFileSync(path.join(estate, 'home/data/ui-units/signals.csv'), 'utf8')).map(f => f.file);
   assert.ok(files.includes('budget-drs:app/view/views/funding.js'), files.join(', '));
   assert.ok(!files.some(f => f.startsWith('home:projects/budget-drs')), files.join(', '));
+});
+
+// Each of these wrote the store without the rows and exited 0. `--store home`
+// with a throwaway estate, so no case can reach the public tables.
+const HELD = 'unit\nbudget-drs:view/funding\n';
+const estateOf = ({ home = {}, bd = {} } = {}) => {
+  const at = scratch('ui-units-kept-');
+  repo(path.join(at, 'home'), { '.web-tools.json': JSON.stringify({ pages: [] }), 'data/ui-units/units.csv': HELD, ...home });
+  if (bd) repo(path.join(at, 'budget-drs'), { '.web-tools.json': JSON.stringify({ pages: [] }), 'app/view/app.html': APP,
+    'app/view/views/funding.js': 'function renderFunding() {}\n', 'data/design/views.csv': 'view,title,kind\n', 'data/design/view-tabs.csv': 'view,tab,control\n', ...bd });
+  return at;
+};
+const units = (at, ...args) => {
+  const r = spawnSync(process.execPath, [path.join(repoRoot, 'node/ui-units.mjs'), '--estate', at, ...args], { encoding: 'utf8' });
+  return { ...r, held: readFileSync(path.join(at, 'home/data/ui-units/units.csv'), 'utf8') };
+};
+const HOME = ['--write', '--store', 'home'];
+
+test('home\'s store keeps its rows where a repository or a declaration it needs is missing', () => {
+  const kept = (what, r, says) => { assert.notEqual(r.status, 0, what); assert.match(r.stderr, says, what); assert.equal(r.held, HELD, what); };
+  kept('budget-drs not checked out', units(estateOf({ bd: null }), ...HOME), /budget-drs not checked out/);
+  kept('VIEWS written another way', units(estateOf({ bd: { 'app/view/app.html': APP.replace('VIEWS = {', 'VIEWS={') } }), ...HOME), /no views found/);
+  kept('RENDER written another way', units(estateOf({ bd: { 'app/view/app.html': APP.replace('RENDER = {', 'RENDER={') } }), ...HOME), /nothing found after "const RENDER/);
+  kept('home\'s manifest does not parse', units(estateOf({ home: { '.web-tools.json': '{bad' } }), ...HOME), /home\/\.web-tools\.json did not read/);
+});
+
+test('a broken manifest is named, and one in another repository stops no write', () => {
+  const at = estateOf();
+  repo(path.join(at, 'elsewhere'), { '.web-tools.json': '{bad' });
+  const r = units(at, ...HOME);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /elsewhere\/\.web-tools\.json did not read/);
+  assert.match(r.held, /budget-drs:view\/funding/);
+  assert.equal(units(estateOf({ home: { '.web-tools.json': '{bad' } })).status, 0, 'and a summary is still printed');
 });
