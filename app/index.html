@@ -401,7 +401,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            class="mr-2 shrink-0" :class="sidebarOpen && showSidebar ? 'hidden' : 'max-lg:hidden'"></div>
       <!-- data-slot names the unit slot an element fills (data/ui-units/
            codebook.md, "Slots"): these view buttons are the shell's Tabs. -->
-      <nav class="flex items-center gap-0.5 min-w-0 overflow-x-auto no-scrollbar max-lg:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]" data-slot="frame:tabs"
+      <nav class="flex items-center gap-0.5 min-w-0 overflow-x-auto no-scrollbar scroll-strip" data-slot="frame:tabs"
            x-ref="topNav" x-effect="revealNav(view, appView?.key, appNav.length)">
         <!-- An entry's badge is a count waiting on the reader (the open user calls). -->
         <template x-for="v in estateNav" :key="v.view">
@@ -1065,7 +1065,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
     <div x-show="view==='docs'" data-pane="docs" class="h-full flex flex-col overflow-hidden">
       <template x-if="docsSeen">
         <div class="shrink-0 px-4 pt-3 lg:px-6 lg:pt-6">
-          <div class="flex overflow-x-auto [scrollbar-width:none] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit max-w-full"
+          <div class="scroll-strip flex overflow-x-auto [scrollbar-width:none] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit max-w-full"
                role="tablist" aria-label="Context sections" data-docs-sections data-slot="frame:tabs">
             <template x-for="s in [...docsLead.map(docsSectionTab), { k: '', n: 'Documents', i: 'ph-files' }, { k: 'default', n: 'Default', i: 'ph-package' }, { k: 'sources', n: 'Sources', i: 'ph-circles-three' }, { k: 'invocations', n: 'Invocations', i: 'ph-megaphone' }, ...docsSections.filter(k => !docsLead.includes(k)).map(docsSectionTab)]" :key="s.k">
               <!-- A tab opened from an address can sit past the strip's edge: scroll the strip alone. -->
