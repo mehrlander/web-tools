@@ -30,6 +30,7 @@ import { buildGraph } from './graph.mjs';
 import { loadKit } from './kit-shim.mjs';
 import { readLf } from './bundle-text.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { behind } from './commit-rules.mjs';
 
 const REPO = 'mehrlander/web-tools';
 
@@ -86,7 +87,7 @@ if (process.argv.includes('--check')) {
   let cur = '';
   try { cur = await readFile(outPath, 'utf8'); } catch {}
   if (cur !== out) {
-    console.error(`build: dist/${baseName}.js is stale — run \`node node/build/build.mjs ${arg}\`.`);
+    console.error(behind(`dist/${baseName}.js`, { sources: ['lib/', arg], command: `node node/build/build.mjs ${arg}` }));
     process.exit(1);
   }
   console.log(`build: dist/${baseName}.js is up to date.`);

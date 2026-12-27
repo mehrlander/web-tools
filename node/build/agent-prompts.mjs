@@ -22,7 +22,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { isMain, repoRoot } from '../repo-root.mjs';
-import { readRules } from './commit-rules.mjs';
+import { behind, readRules } from './commit-rules.mjs';
 import { parseCsv } from './registries-load.mjs';
 
 export const TABLE = 'lib/kits/agent-prompts-strings.csv';
@@ -46,14 +46,14 @@ export function render(file, text, rows) {
 if (isMain(import.meta.url)) {
   const read = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
   const rows = parseCsv(read(TABLE));
-  const behind = targets().map(file => ({ file, was: read(file) })).map(t => ({ ...t, now: render(t.file, t.was, rows) })).filter(t => t.was !== t.now);
+  const stale = targets().map(file => ({ file, was: read(file) })).map(t => ({ ...t, now: render(t.file, t.was, rows) })).filter(t => t.was !== t.now);
   if (process.argv.includes('--check')) {
-    if (behind.length) {
-      console.error(`${behind.map(t => t.file).join(', ')} is behind ${TABLE}. Run npm run agent-prompts and commit the result.`);
+    if (stale.length) {
+      console.error(behind(stale.map(t => t.file)));
       process.exit(1);
     }
   } else {
-    for (const t of behind) writeFileSync(path.join(repoRoot, t.file), t.now);
-    console.log(`agent-prompts: wrote ${behind.length} of ${targets().length} files`);
+    for (const t of stale) writeFileSync(path.join(repoRoot, t.file), t.now);
+    console.log(`agent-prompts: wrote ${stale.length} of ${targets().length} files`);
   }
 }

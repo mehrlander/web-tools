@@ -6,10 +6,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { readRules, KINDS, dependsOn, mainOnly } from '../build/commit-rules.mjs';
+import { behind, readRules, KINDS, dependsOn, mainOnly } from '../build/commit-rules.mjs';
 import { GIT_ENV, scratch, scratchRepo } from './scratch-git.mjs';
 
 const rules = readRules(repoRoot);
@@ -70,6 +70,17 @@ test('no rule a commit runs reads a main-only file', () => {
   for (const b of rules.filter(r => !mainOnly(r) && r.outputs.length))
     for (const o of late) if (!b.outputs.includes(o))
       assert.equal(dependsOn(b, { rule: o, command: o, sources: ['-'], outputs: [o] }, [b]), false, `${b.rule} reads ${o}`);
+});
+
+test('a file behind its sources is reported with them and the command of the rule that writes it, and every --check says so', () => {
+  const lib = rules.find(r => r.rule === 'pre-build');
+  assert.equal(behind('dist/web-tools.js', { command: 'npm run old' }), `dist/web-tools.js is behind its sources (${lib.sources.join(', ')}). Run ${lib.command} and commit the result.`);
+  assert.match(behind('data/skill-flows/a.json'), /Run npm run skill-flows /, 'a file in a folder a rule writes');
+  assert.doesNotMatch(behind('pages/toss-render.html'), /\(.*pages\/toss-render\.html/, 'a file written in part is not its own source');
+  assert.equal(behind(['x.csv', 'y.csv'], { sources: ['a', 'b'], command: 'npm run x', note: 'one row short' }), 'x.csv, y.csv are behind their sources (a, b): one row short. Run npm run x and commit the result.');
+  const at = path.join(repoRoot, 'node/build'), own = readdirSync(at).filter(f => /'--check'/.test(readFileSync(path.join(at, f), 'utf8')));
+  assert.ok(own.length > 9);
+  assert.deepEqual(own.filter(f => !/\bbehind\(/.test(readFileSync(path.join(at, f), 'utf8'))), [], 'use behind() from commit-rules.mjs');
 });
 
 // The hook over a small repository, with node standing in for each generator.

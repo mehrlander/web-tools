@@ -26,6 +26,7 @@ import { readFileSync, readdirSync, mkdirSync, writeFileSync, statSync } from 'n
 import path from 'node:path';
 import { loadKit } from './kit-shim.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { behind } from './commit-rules.mjs';
 
 const REPO = 'mehrlander/web-tools';
 const libDir = path.join(repoRoot, 'lib');
@@ -111,7 +112,7 @@ if (process.argv.includes('--check')) {
     let cur = '';
     try { cur = readFileSync(path.join(distDir, file), 'utf8'); } catch {}
     if (cur !== expected) {
-      console.error('build:lib: dist/' + file + ' is stale. Run npm run build:lib.');
+      console.error(behind('dist/' + file));
       process.exit(1);
     }
   }

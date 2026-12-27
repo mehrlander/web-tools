@@ -36,6 +36,7 @@ import { readFileSync, readdirSync, mkdirSync, writeFileSync, statSync, existsSy
 import path from 'node:path';
 import { loadKit } from './kit-shim.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { behind } from './commit-rules.mjs';
 
 const REPO = 'mehrlander/web-tools';
 const PAGE = 'app/index.html';
@@ -153,7 +154,7 @@ if (process.argv.includes('--check')) {
   let cur = '';
   try { cur = readFileSync(outPath, 'utf8'); } catch {}
   if (cur !== out) {
-    console.error(`build:app: ${OUT} is stale — run \`npm run build:app\`.`);
+    console.error(behind(OUT));
     process.exit(1);
   }
   console.log(`build:app: ${OUT} is up to date.`);

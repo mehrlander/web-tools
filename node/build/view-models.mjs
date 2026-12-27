@@ -48,6 +48,7 @@ import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { isMain, repoRoot } from '../repo-root.mjs';
 import { writeCsv, parseCsv } from './registries-load.mjs';
+import { behind } from './commit-rules.mjs';
 import { FAB, floorViews, floorFiles, readDeclaration } from './floor-anatomy.mjs';
 
 export const OUT = 'docs/view-models.csv';
@@ -193,7 +194,7 @@ if (isMain(import.meta.url)) {
     for (const [rel, bytes] of want) {
       let current = null;
       try { current = readFileSync(path.join(repoRoot, rel), 'utf8'); } catch { /* absent counts as stale */ }
-      if (current !== bytes) { console.error(rel + ' is behind the views\' declarations; run: npm run view-models'); process.exit(1); }
+      if (current !== bytes) { console.error(behind(rel)); process.exit(1); }
     }
     process.exit(0);
   }
