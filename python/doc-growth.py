@@ -28,10 +28,11 @@ def words(text):
     return len(text.split())
 
 
-# Markdown the hub's and home's commit hooks write. Their edit counts measure the
+# Markdown the hub's and home's commit hooks write (docs/commit-rules.csv). Their edit counts measure the
 # hook, so the chart leaves them out.
 GENERATED = [r'(^|/)tracker/board\.md$', r'^trackers\.md$', r'^full-picture\.md$',
              r'^chron/(blog/)?index\.md$', r'^pages/README\.md$', r'^docs/README\.md$',
+             r'^docs/house-policies\.md$', r'^plugins/h/skills/',
              r'^skills/default/(CONVERSATION|QUALIFIED-WRITING|WORKING-MANDATE)\.md$']
 
 
@@ -66,6 +67,9 @@ def main():
     repo, containers = a.repo, set(a.containers.split(','))
     generated = [re.compile(g) for g in (a.generated or GENERATED)]
 
+    if git(repo, 'rev-parse', '--is-shallow-repository').strip() == 'true':
+        sys.exit(f'doc-growth: {repo} is a shallow clone, so its history starts at the cut; '
+                 'run git fetch --unshallow there first. Nothing written.')
     stamps = [int(x) for x in git(repo, 'log', '--format=%ct', a.branch).split()]
     first, last = min(stamps), max(stamps)
     step = a.days * 86400
@@ -111,7 +115,10 @@ def main():
                     continue
                 meta, path = row.split('\t', 1)
                 if path.endswith(a.ext):
-                    snap[alias.get(path, path)] = meta.split()[2]      # blob sha
+                    snap[path] = meta.split()[2]      # blob sha
+            # Filed under today's name, unless a file of that name stands beside
+            # it: then this one took the old name after the rename.
+            snap = {p if alias.get(p, p) in snap else alias[p]: blob for p, blob in snap.items()}
             frames.append(datetime.fromtimestamp(min(t, last), timezone.utc)
                           .strftime('%Y-%m-%d'))
             trees.append(snap)

@@ -773,9 +773,10 @@ class Package:
         rels = {r['Id']: r for r in _rels(self.read(self.main_rels))}
         self.sheets = []
         for tag in re.findall(r'<(?:\w+:)?sheet\b[^>]*>', wb):
-            rid = next((v for k, v in re.findall(r'\s([\w:]+)\s*=\s*"([^"]*)"', tag) if k.endswith(':id')), None)
+            rid = next((v for k, _, v in re.findall(r'\s([\w:]+)\s*=\s*(["\'])(.*?)\2', tag) if k.endswith(':id')), None)
             rel = rels.get(rid)
             if not rel:
+                print('note: sheet %s names no part of the workbook, so it gets no document module' % _attr(tag, 'name'), file=sys.stderr)
                 continue
             part = _resolve(self.main_dir, rel['Target'])
             if not rel['Type'].endswith('/worksheet'):
@@ -901,6 +902,10 @@ def cmd_list(args):
 
 def cmd_extract(args):
     _, proj = load_project(args.workbook)
+    # The workbook chooses these names, so one could lead out of the folder.
+    for m in proj.modules:
+        if re.search(r'[/\\:\x00]', m.name) or m.name in ('', '.', '..'):
+            raise SystemExit('%s: module name %r is not a file name; nothing written' % (args.workbook, m.name))
     os.makedirs(args.dir, exist_ok=True)
     for m in proj.modules:
         ext = {'standard': '.bas', 'form': '.frm'}.get(m.kind, '.cls')

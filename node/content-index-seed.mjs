@@ -22,6 +22,8 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, unlink
 import { execFileSync, spawnSync } from 'node:child_process';
 import { gzipSync } from 'node:zlib';
 import path from 'node:path';
+import { loadKit } from './build/kit-shim.mjs';
+import { createGitBatch } from './git-gh.mjs';
 import { repoRoot as root } from './repo-root.mjs';
 import { findRepositoryCheckout } from './workspace-paths.mjs';
 
@@ -35,7 +37,7 @@ const write = argv.includes('--write');
 
 const win = {};
 for (const f of ['lib/kits/file-index.js', 'lib/kits/session-index.js', 'lib/kits/content-index.js'])
-  new Function('window', readFileSync(path.join(root, f), 'utf8'))(win);
+  loadKit(root, f, win);
 globalThis.window = win;
 const CI = win.ContentIndex;
 
@@ -44,22 +46,25 @@ const manPath = path.join(registry, CI.MANIFEST);
 const prevMan = existsSync(manPath) ? JSON.parse(readFileSync(manPath, 'utf8')) : null;
 const git = (dir, ...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8', maxBuffer: 1 << 28 });
 
-// cat-file --batch over `shas`: "<sha> <type> <size>\n<bytes>\n" per object.
-function readBlobs(dir, shas) {
-  const buf = spawnSync('git', ['-C', dir, 'cat-file', '--batch'], { input: shas.join('\n') + '\n', maxBuffer: 2 ** 31 }).stdout;
-  const out = [];
-  let at = 0;
-  for (let i = 0; i < shas.length; i++) {
-    const nl = buf.indexOf(10, at);
-    const size = +buf.toString('latin1', at, nl).split(' ')[2];
-    out.push(buf.toString('utf8', nl + 1, nl + 1 + size));
-    at = nl + 1 + size + 1;
-  }
+// Both throw where git stops early or lacks a file: one stored with no words
+// would keep them while its blob holds.
+async function readBlobs(dir, shas) {
+  const out = [], batch = createGitBatch(dir);
+  try {
+    for (const sha of shas) {
+      const read = await batch.read(sha);
+      if (!read) throw new Error('a file is not in this clone');
+      out.push(read.content);
+    }
+  } finally { await batch.close(); }
   return out;
 }
 function sizesOf(dir, shas) {
+  if (!shas.length) return [];
   const res = spawnSync('git', ['-C', dir, 'cat-file', '--batch-check=%(objectsize)'], { input: shas.join('\n') + '\n', encoding: 'utf8', maxBuffer: 1 << 28 });
-  return res.stdout.trim().split('\n').map(Number);
+  const sizes = (res.stdout || '').trim().split('\n').map(Number);
+  if (res.status !== 0 || sizes.length !== shas.length || sizes.some(Number.isNaN)) throw new Error((res.stderr || '').trim() || 'git did not size every file');
+  return sizes;
 }
 
 const got = {};
@@ -76,9 +81,16 @@ for (const repo of Object.keys(files.repos || {})) {
     const m = /^\d+ blob ([0-9a-f]{40})\t(.+)$/s.exec(line);
     return m && CI.indexable(repo, m[2]) ? [{ blob: m[1], path: m[2] }] : [];
   });
-  const sizes = sizesOf(dir, listed.map(b => b.blob));
-  const keep = listed.filter((b, i) => CI.indexable(repo, b.path, sizes[i]));
-  const texts = readBlobs(dir, keep.map(b => b.blob));
+  let keep, texts;
+  try {
+    const sizes = sizesOf(dir, listed.map(b => b.blob));
+    keep = listed.filter((b, i) => CI.indexable(repo, b.path, sizes[i]));
+    texts = await readBlobs(dir, keep.map(b => b.blob));
+  } catch (e) {
+    console.error(`${repo}: not read to the end, left to the crawl (${e.message})`);
+    process.exitCode = 1;
+    continue;
+  }
   const entries = {};
   keep.forEach((b, i) => { entries[b.path] = { blob: b.blob.slice(0, 12), terms: CI.termsOf(CI.kindOf(b.path), texts[i]) }; });
   const paths = Object.keys(entries);
@@ -100,7 +112,7 @@ const raw = all.reduce((n, s) => n + JSON.stringify(s.doc).length, 0);
 const gz = all.reduce((n, s) => n + gzipSync(JSON.stringify(s.doc)).length, 0);
 console.log(`Seeded ${Object.keys(got).length} repo(s): ${all.length} shards, ${(raw / 1e6).toFixed(2)} MB, ${(gz / 1e6).toFixed(2)} MB gzipped, in ${Date.now() - t0} ms.`);
 console.log('Coverage: ' + man.coverage.statement);
-if (!write) { console.log(`Dry run: would write ${path.relative(root, manPath)} and its shards.`); process.exit(0); }
+if (!write) { console.log(`Dry run: would write ${path.relative(root, manPath)} and its shards.`); process.exit(); }
 mkdirSync(path.join(registry, CI.SHARD_DIR), { recursive: true });
 for (const s of all) writeFileSync(path.join(registry, s.path), JSON.stringify(s.doc));
 writeFileSync(manPath, JSON.stringify(man, null, 1));

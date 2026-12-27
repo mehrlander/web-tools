@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { publishRun, publishReach, reachSnapshot, baselineEligible, runLocation, githubContents } from '../testing/publish.mjs';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import yaml from 'js-yaml';
+import { repoRoot } from '../repo-root.mjs';
+import { publishRun, publishReach, catchUp, CATCH_UP, recordNote, reachSnapshot, baselineEligible, runLocation, githubContents } from '../testing/publish.mjs';
 import { markdownSummary } from '../testing/summary.mjs';
 
 const record = (id = '1', date = '2026-11-23T10:00:00Z') => ({
@@ -15,6 +20,9 @@ function store(branch = 'background') {
   const files = new Map(), writes = [];
   let sequence = 0;
   return { files, writes, request: async (method, file, data) => {
+    if (method === 'BLOB') return [...files.values()].find(held => held.sha === file);
+    if (method === 'TREE') return { truncated: false, tree: [...files].filter(([name]) => name.startsWith(file + '/'))
+      .map(([name, held]) => ({ path: name.slice(file.length + 1), type: 'blob', sha: held.sha })) };
     if (method === 'GET') {
       if (!files.has(file)) { const error = new Error('absent'); error.status = 404; throw error; }
       return files.get(file);
@@ -66,7 +74,7 @@ test('a racing pointer writer is reread before retrying', async () => {
     }
     return held.request(method, file, data);
   };
-  assert.equal((await publishRun(record(), { request })).latest, true);
+  assert.equal((await publishRun(record(), { request, wait: async () => {} })).latest, true);
   assert.equal(collided, true);
 });
 
@@ -199,7 +207,7 @@ test('the daily series folds runs in any order into the bytes a rebuild gives', 
   const { dailyFromRecords, DAILY_PATH } = await import('../testing/daily.mjs');
   const runs = [record('1', '2026-11-23T10:00:00Z'), { ...record('2', '2026-11-23T12:00:00Z'), wall_ms: 400, sum_process_wall_ms: 900 },
     { ...record('3', '2026-11-23T13:00:00Z'), exit_code: 1, wall_ms: 50 }, record('4', '2026-11-24T09:00:00Z'),
-    { ...record('5', '2026-11-24T10:00:00Z'), complete: false }, { ...record('6', '2026-11-24T11:00:00Z'), mode: 'selected' }];
+    { ...record('5', '2026-11-24T10:00:00Z'), signal: 'SIGTERM', complete: false }, { ...record('6', '2026-11-24T11:00:00Z'), mode: 'selected' }];
   const rebuilt = dailyFromRecords(runs);
   for (const sequence of [runs, [...runs].reverse()]) {
     const held = store();
@@ -218,7 +226,7 @@ test('the daily series folds runs in any order into the bytes a rebuild gives', 
 test('the daily series refuses to replace a file of another shape', async () => {
   const { foldDaily } = await import('../testing/daily.mjs');
   assert.throws(() => foldDaily({ schema: 'other' }, record()), /another shape/);
-  assert.equal(foldDaily(null, { ...record(), complete: false }), null);
+  assert.equal(foldDaily(null, { ...record(), signal: 'SIGTERM', complete: false }), null);
 });
 
 // A full run with two failing files, beside the shadow selection's proposal.
@@ -276,4 +284,160 @@ test('the daily series keeps failing files and the proposal, and an older sample
   const lastRows = Object.fromEntries(foldDaily(held, { ...record('9', '2026-12-08T08:00:00Z') }).latest.rows);
   assert.equal(lastRows['Failing files'], 'not collected', 'the latest sample is the older one, built before failures were kept');
   assert.equal(lastRows['Proposed subset'], 'not collected');
+});
+
+test('a passing run whose record is not whole says why, and so does one left out; a counted or failed one says nothing', () => {
+  const run = record();
+  assert.equal(recordNote(run), '');
+  assert.equal(recordNote({ ...run, exit_code: 1, complete: false }), '');
+  assert.match(recordNote({ ...run, complete: false, observation_errors: ['a.json: Invalid path', 'b', 'c', 'd'] }), /cannot be the selection baseline: a\.json: Invalid path; b; c; and 1 more$/);
+  assert.match(recordNote({ ...run, complete: false, tests: [{ path: 'node/test/one.test.mjs', complete: false }] }), /no record of node\/test\/one\.test\.mjs$/);
+  assert.match(recordNote({ ...run, exit_code: 1, signal: 'SIGTERM', complete: false }), /daily\.json does not hold this run: it was stopped by SIGTERM$/);
+});
+
+const held = (files, name) => JSON.parse(Buffer.from(files.get(name).content, 'base64').toString());
+const row = (file, more = {}) => ({ path: `node/test/${file}.test.mjs`, elapsed_ms: 100, complete: true, exit_code: 0, files: [], directories: [], missing: [], opaque: [], ...more });
+const lost = file => row(file, { complete: false, exit_code: null, elapsed_ms: null, opaque: ['missing-observation'] });
+
+test('a finished full run counts with a worker row missing, and what the missing row hides stays empty', async () => {
+  const { dailyFromRecords, dailySample, DAILY_PATH } = await import('../testing/daily.mjs');
+  const candidate_selection = { mode: 'selected', reason: 'reach', selected: 1, total: 2, tests: [{ path: 'node/test/a.test.mjs' }] };
+  const short = { ...record('2', '2026-11-23T12:00:00Z'), exit_code: 1, complete: false, sum_process_wall_ms: 100, tests: [row('a', { exit_code: 1 }), lost('b')], candidate_selection };
+  const sample = dailySample(short);
+  assert.deepEqual([sample.incomplete, sample.exit_code, sample.wall_ms, sample.files], [true, 1, 200, 2]);
+  assert.deepEqual([sample.process_ms, sample.failing, sample.candidate.omitted_failures], [null, null, null]);
+  const kept = store();
+  const result = await publishRun(short, kept);
+  assert.deepEqual([result.daily, result.baseline], [true, false]);
+  const latest = Object.fromEntries(held(kept.files, DAILY_PATH).latest.rows);
+  for (const name of ['Accumulated process time', 'Failing files', 'Omitted failing files']) assert.equal(latest[name], 'unknown', name);
+  assert.equal(latest['Worker observations'], 'incomplete');
+
+  // A passing run short of a row counts as passed and leaves the process median to the others.
+  const [day] = dailyFromRecords([record(), { ...record('3', '2026-11-23T13:00:00Z'), wall_ms: 400, complete: false, sum_process_wall_ms: 1, tests: [row('a'), lost('b')] }, short]).days;
+  assert.deepEqual([day.runs, day.values], [{ passed: 2, failed: 1 }, { wall_s: 0.3, process_s: 0.4, files: 2 }]);
+});
+
+test('a run with a stray worker row keeps its figures, since every test file has its own', async () => {
+  const { dailySample } = await import('../testing/daily.mjs');
+  const stray = dailySample({ ...record(), complete: false, observation_errors: ['x.json: Invalid path'] });
+  assert.deepEqual([stray.incomplete, stray.process_ms, stray.failing], [true, 350, []]);
+  assert.equal('incomplete' in dailySample(record()), false, 'a whole sample keeps the bytes it had');
+});
+
+// Captured runs that never reached the daily series.
+async function behind(count) {
+  const kept = store();
+  await publishRun(record('1000'), kept);
+  for (let i = 1; i <= count; i++) {
+    const run = record(String(1000 - i), '2026-11-22T10:00:00Z');
+    kept.files.set(runLocation(run), { content: Buffer.from(JSON.stringify(run)).toString('base64'), sha: 'run' + i });
+  }
+  return kept;
+}
+const daily = files => held(files, 'data/tests/daily.json').days.flatMap(day => day.samples.map(sample => sample.run));
+
+test('a publish folds in the captured runs the daily series lacks, newest first, a fixed number at a time', async () => {
+  const kept = await behind(CATCH_UP + 3), wait = async () => {};
+  const first = await catchUp({ ...kept, wait });
+  assert.deepEqual([first.missing, first.added.length, first.left], [CATCH_UP + 3, CATCH_UP, 3]);
+  assert.deepEqual(first.added.slice(0, 2), ['999-1', '998-1']);
+  assert.equal(daily(kept.files).length, CATCH_UP + 1);
+  assert.deepEqual((await catchUp({ ...kept, wait })).left, 0);
+  const writes = kept.writes.length;
+  assert.deepEqual(await catchUp({ ...kept, wait }), { missing: 0, added: [], leftOut: [], left: 0, failed: [] });
+  assert.equal(kept.writes.length, writes, 'nothing missing, nothing written');
+});
+
+test('newest is by run number, not by its spelling', async () => {
+  const kept = await behind(3);
+  assert.deepEqual((await catchUp({ ...kept, limit: 1 })).added, ['999-1']);
+  const older = record('99', '2026-11-22T10:00:00Z');
+  const fresh = store();
+  await publishRun(record('1000'), fresh);
+  for (const run of [older, record('100', '2026-11-22T10:00:00Z')]) fresh.files.set(runLocation(run), { content: Buffer.from(JSON.stringify(run)).toString('base64'), sha: run.run.id });
+  assert.deepEqual((await catchUp({ ...fresh, limit: 1 })).added, ['100-1']);
+});
+
+test('a captured run that cannot be read or counted is named, and the others are folded in', async () => {
+  const kept = await behind(3), wait = async () => {};
+  const stopped = { ...record('998', '2026-11-22T10:00:00Z'), signal: 'SIGTERM' };
+  kept.files.get(runLocation(stopped)).content = Buffer.from(JSON.stringify(stopped)).toString('base64');
+  const request = (method, file, data) => method === 'BLOB' && file === 'run1' ? Promise.reject(new Error('HTTP 500')) : kept.request(method, file, data);
+  const result = await catchUp({ request, wait });
+  assert.deepEqual(result.added, ['997-1']);
+  assert.deepEqual([result.failed, result.leftOut, result.left], [['999-1: HTTP 500'], ['998-1'], 1]);
+  // The next one tries the unread run again and does not read the stopped one twice.
+  await publishRun(record('1001'), kept);
+  assert.deepEqual(await catchUp({ ...kept, wait }), { missing: 1, added: ['999-1'], leftOut: [], left: 0, failed: [] });
+});
+
+test('catching up stops reading at its time limit and refuses a list GitHub cut short', async () => {
+  const kept = await behind(3);
+  let clock = 0;
+  const slow = await catchUp({ ...kept, seconds: 10, now: () => (clock += 4000) });
+  assert.equal(slow.added.length, 2);
+  assert.equal(slow.left, 1);
+  await assert.rejects(catchUp({ request: async (method, ...rest) => method === 'TREE' ? { truncated: true, tree: [] } : kept.request(method, ...rest) }), /cut the list/);
+});
+
+test('a server error or a lost answer is tried again a fixed number of times, and a refusal is not', async () => {
+  const run = async (answers, method = 'GET') => {
+    const waits = [];
+    let calls = 0;
+    const request = githubContents({ token: 'fake', wait: async attempt => { waits.push(attempt); }, fetchImpl: async () => {
+      const answer = answers[Math.min(calls++, answers.length - 1)];
+      if (answer === 'timeout') throw new Error('The operation was aborted due to timeout');
+      return { ok: answer === 200, status: answer, json: async () => ({ done: true }) };
+    } });
+    const outcome = await request(method, 'a.json', { ref: 'background' }).then(value => value.done, error => error.message);
+    return { outcome, calls, waits };
+  };
+  assert.deepEqual(await run([502, 'timeout', 200]), { outcome: true, calls: 3, waits: [1, 2] });
+  assert.deepEqual(await run([503]), { outcome: 'Run publication GET failed with HTTP 503', calls: 3, waits: [1, 2] });
+  assert.deepEqual(await run([500, 200], 'BLOB'), { outcome: true, calls: 2, waits: [1] });
+  assert.equal((await run([409, 200], 'PUT')).calls, 1);
+  assert.equal((await run([403, 200])).calls, 1);
+});
+
+test('a listing for catching up is read through the git tree', async () => {
+  const urls = [];
+  const request = githubContents({ token: 'fake', fetchImpl: async url => { urls.push(String(url)); return { ok: true, json: async () => ({ tree: [] }) }; } });
+  await request('TREE', 'data/tests/runs', { ref: 'background' });
+  assert.deepEqual(urls, ['https://api.github.com/repos/mehrlander/web-tools-private/git/trees/background%3Adata%2Ftests%2Fruns?recursive=1']);
+});
+
+test('a writer that keeps meeting another waits before each try', async () => {
+  const race = kept => async (method, ...rest) => { if (method === 'PUT') throw Object.assign(new Error('race'), { status: 409 }); return kept.request(method, ...rest); };
+  for (const [publish, branch] of [[publishRun, 'background'], [publishReach, 'main']]) {
+    const waits = [];
+    await assert.rejects(publish(record(), { request: race(store(branch)), wait: async attempt => { waits.push(attempt); } }), /race/);
+    assert.deepEqual(waits, [1, 2, 3, 4]);
+  }
+});
+
+test('a missing token is named by the variable it was read from', () => {
+  const file = path.join(repoRoot, 'package.json');
+  for (const [name, args] of [['REGISTRY_WRITE_TOKEN', []], ['GITHUB_TOKEN', ['--public-reach']]]) {
+    const env = { ...process.env, REGISTRY_WRITE_TOKEN: '', GITHUB_TOKEN: '' };
+    const r = spawnSync(process.execPath, [path.join(repoRoot, 'node/testing/publish.mjs'), file, ...args], { env, encoding: 'utf8' });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, new RegExp(`${name} is absent`));
+  }
+});
+
+test('a publish step that fails leaves main green and prints a warning', () => {
+  const job = yaml.load(readFileSync(path.join(repoRoot, '.github/workflows/test.yml'), 'utf8')).jobs['publish-observations'];
+  const lenient = job.steps.filter(step => step['continue-on-error']), say = job.steps.at(-1);
+  assert.deepEqual(lenient.map(step => step.id), ['observations', 'retained', 'reach']);
+  assert.ok(lenient.reduce((sum, step) => sum + (step['timeout-minutes'] || 0), 0) < job['timeout-minutes'], 'a step stops before its job does');
+  assert.match(say.if, /always\(\)/);
+  for (const { id } of lenient) {
+    assert.ok(say.if.includes(`steps.${id}.outcome == 'failure'`), id);
+    const [name] = Object.entries(say.env).find(([, value]) => value.includes(`steps.${id}.outcome`));
+    const env = { ...process.env, ...Object.fromEntries(Object.keys(say.env).map(key => [key, 'success'])), [name]: 'failure' };
+    const r = spawnSync('bash', ['-e', '-c', say.run], { env, encoding: 'utf8' });
+    assert.equal(r.status, 0);
+    assert.match(r.stdout, /^::warning title=[^\n]+\n$/, id);
+  }
 });

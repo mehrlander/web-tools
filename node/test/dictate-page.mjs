@@ -142,8 +142,8 @@ try {
     const r = (el) => el ? el.getBoundingClientRect().toJSON() : null;
     return {
       copy: r([...document.querySelectorAll('button')].find(b => /Copy/.test(b.textContent))),
-      drop: r([...document.querySelectorAll('button')].find(b => /Drop/.test(b.textContent))),
-      pad: r(document.querySelector('[data-dictate-ui] button:has(i.ph-crosshair)')),
+      drop: r([...document.querySelectorAll('button')].find(b => /To dump/.test(b.textContent))),
+      pad: r(document.querySelector('[data-dictate-ui] button:has([data-pad-icon])')),
       mic: r(document.querySelector('button[data-title-tip*="listening"], button[data-title-tip*="Recording"]')),
       back: r(document.querySelector('button:has(i.ph-backspace)')),
       fab: r(document.querySelector('.fixed[class*="bottom-[var(--fab-bottom"]')),
@@ -206,7 +206,7 @@ try {
   const four = await page.evaluate(() => new Promise(done =>
     requestAnimationFrame(() => requestAnimationFrame(() => {
       done([...document.querySelectorAll('[data-dictate-ui] button')]
-        .filter(x => x.offsetParent && /^(Copy|Send|Jot|Drop)$/.test(x.textContent.trim()))
+        .filter(x => x.offsetParent && /^(Copy|Send|To jots|To dump)$/.test(x.textContent.trim()))
         .map(x => ({ name: x.textContent.trim(), ...x.getBoundingClientRect().toJSON() })));
     }))));
   ok('all four fit the row at phone width', four.length === 4
@@ -329,7 +329,7 @@ try {
       view: cs('[x-ref="view"]'),
       layer: cs('[x-ref="layer"]'),
       marks: cs('[x-ref="layer"] ~ div button'),
-      pad: cs('[data-dictate-ui] button:has(i.ph-crosshair)'),
+      pad: cs('[data-dictate-ui] button:has([data-pad-icon])'),
       root: cs('[data-dictate-ui]'),
     };
   });
@@ -410,7 +410,7 @@ try {
   // The pad is pressed and dragged. The caret starts at the end (a null
   // range), so the first drag has to place one; dragging LEFT walks it back
   // through the buffer, which is the whole of what the control does.
-  const padBox = await page.locator('[data-dictate-ui] button:has(i.ph-crosshair):visible').boundingBox();
+  const padBox = await page.locator('[data-dictate-ui] button:has([data-pad-icon]):visible').boundingBox();
   await page.mouse.move(padBox.x + padBox.width / 2, padBox.y + padBox.height / 2);
   await page.mouse.down();
   for (let i = 0; i < 14; i++) {
@@ -429,7 +429,7 @@ try {
   // THE TARGET'S TAP HALF. Tap it and the caret becomes one end of a
   // selection; the next tap in the text is the other end. Two taps for an
   // arbitrary range, where the long press gives only a word.
-  const target = page.locator('[data-dictate-ui] button:has(i.ph-crosshair):visible');
+  const target = page.locator('[data-dictate-ui] button:has([data-pad-icon]):visible');
   const armed = () => page.evaluate(() =>
     document.querySelector('[x-data="dictate"]')._x_dataStack[0].armed);
   const targetRed = () => target.evaluate(el => el.className.includes('btn-error'));
@@ -828,7 +828,7 @@ try {
       return seen;
     };
     return {
-      pad: probe(document.querySelector('[data-dictate-ui] button:has(i.ph-crosshair)')),
+      pad: probe(document.querySelector('[data-dictate-ui] button:has([data-pad-icon])')),
       pin: probe(document.querySelector('[x-ref="layer"] [data-edge]')),
     };
   });
@@ -929,8 +929,8 @@ try {
   // false. Both writing destinations were dead, with a token present, and
   // nothing anywhere said why.
   ok('Drop is live when a token is present',
-    await page.locator('button:has-text("Drop")').isEnabled());
-  await page.locator('button:has-text("Drop")').click();
+    await page.locator('button:has-text("To dump")').isEnabled());
+  await page.locator('button:has-text("To dump")').click();
   await page.waitForTimeout(600);
   ok('Drop wrote one file', writes.length === 1, JSON.stringify(writes.map(w => w.url)));
   ok('into the dated tray', /chron%2Fdump|chron\/dump/.test(writes[0]?.url || ''), writes[0]?.url);
@@ -1074,7 +1074,7 @@ try {
     await page.evaluate(() => {
       const b = document.querySelector('button:has(i.ph-backspace)');
       if (!b) return false;
-      const shift = [...document.querySelectorAll('button')].find(x => /^(·!¶|abc)$/.test(x.textContent.trim()));
+      const shift = document.querySelector('button[aria-label="The other three marks"]');
       if (!shift || b.parentElement !== shift.parentElement) return false;
       const kids = [...b.parentElement.children];
       const rule = kids.find(e => e.tagName === 'DIV' && e.className.includes('w-px'));
@@ -1622,7 +1622,7 @@ try {
   });
   const fileTarget = await page.evaluate(() => {
     const vis = (el) => el && el.getClientRects().length > 0;
-    const t = [...document.querySelectorAll('[data-dictate-ui] button:has(i.ph-crosshair), [data-target]')].filter(vis);
+    const t = [...document.querySelectorAll('[data-dictate-ui] button:has([data-pad-icon]), [data-target]')].filter(vis);
     const b = document.querySelector('[data-target]').getBoundingClientRect();
     return { shown: t.length, bottom: b.top > innerHeight / 2, centre: Math.abs(b.left + b.width / 2 - innerWidth / 2) };
   });
@@ -2600,6 +2600,75 @@ try {
       tip: !!x.$refs.md.querySelector('[data-md-block-badge][data-title-tip]') }; })()`);
     ok('with a paragraph\'s badge up, a click on its first word places the caret and opens no note', first.badge && !first.info && first.caret, JSON.stringify(first));
     ok('on a desk the badge keeps its title-tip, where a pointer can hover it', first.tip, JSON.stringify(first));
+    await cx.close();
+  }
+
+  // WHAT A FAILURE LEAVES ON SCREEN. dictate-keeps.test.mjs holds what is kept;
+  // here are the parts that need a browser: that the document is drawn while a
+  // script is late and marked once it comes, and that each way on can be tapped.
+  console.log('what a failure leaves:');
+  {
+    const FIX = 'tools/test/keeps-fixture.md', DOC = '# Title\n\nFirst para.\n\nSecond para.\n';
+    const key = 'dictate:file:mehrlander/web-tools@main:' + FIX, C = 'document.querySelector(\'[x-data="dictate"]\')._x_dataStack[0]';
+    const cx = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true });
+    await cx.addInitScript(() => { try { localStorage.setItem('ghToken', 'test-token'); } catch {}
+      window.__shared = []; Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ text }) => { window.__shared.push(text); } }); });
+    const pg = await cx.newPage(), put = [];
+    await pg.route('**/*', routeAll);
+    pg.on('pageerror', e => console.log(`  [pageerror] ${e.message}`));
+    let down = false, late = null;
+    await pg.route(`**/repos/mehrlander/web-tools/contents/${FIX}*`, (route) => {
+      if (down) return route.abort();
+      if (route.request().method() === 'PUT') { put.push(route.request().postData()); return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ content: { sha: 'k2' } }) }); }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: Buffer.from(DOC).toString('base64'), encoding: 'base64', sha: 'k', size: DOC.length }) });
+    });
+    await pg.route('**/diff.min.js', async (route) => { await late; return route.fallback(); });
+    const arrive = async (held) => {
+      await pg.goto(`${origin}/node/test/none.html`).catch(() => {});
+      await pg.evaluate(([k, v]) => { localStorage.removeItem(k); if (v) localStorage.setItem(k, JSON.stringify(v)); }, [key, held]);
+      await pg.goto(`${origin}/pages/dictate.html?file=mehrlander/web-tools:${FIX}`, { waitUntil: 'domcontentloaded' });
+      await pg.waitForFunction(() => { const x = document.querySelector('[x-data="dictate"]')?._x_dataStack?.[0]; return x && !x.fileLoading && (x.fileErr || x.rendered); }, null, { timeout: 20000 });
+      await pg.waitForTimeout(400);
+    };
+    const wide = () => pg.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    const edit = { text: DOC.replace('Second para.', 'Second para, mine.'), sha: 'k', base: 'k', confirmed: {}, notes: [] };
+
+    await arrive(null);
+    const undo = pg.locator('button[data-title-tip="Undo"]');
+    ok('Undo is off on a file just opened', await undo.isDisabled());
+
+    let come;
+    late = new Promise((r) => { come = r; });
+    await arrive(edit);
+    const before = await pg.evaluate(`({ shown: ${C}.$refs.md.textContent, cards: ${C}.$refs.md.querySelectorAll('[data-md-card]').length })`);
+    ok('a document is drawn while jsdiff is on its way', /Second para, mine/.test(before.shown) && before.cards === 0, JSON.stringify(before));
+    come(); late = null;
+    await pg.waitForSelector('[data-md-card]', { timeout: 10000 });
+    ok('and its changes are marked once it comes', await pg.locator('[data-md-card] ins').count() > 0);
+    ok('with nothing to undo: the edit is what the page opened on', await undo.isDisabled());
+
+    await pg.locator('button:has-text("Send")').first().tap();
+    await pg.locator('button:has-text("Share")').tap();
+    await pg.waitForTimeout(300);
+    const shared = await pg.evaluate(() => window.__shared);
+    ok('Share hands over the changes the sheet showed, and closes it', shared.length === 1 && /Second para, mine/.test(shared[0]) && !(await pg.locator('[data-send-what="record"]').isVisible()), JSON.stringify(shared));
+
+    down = true;
+    await arrive(edit);
+    const err = pg.locator('[data-file-err]');
+    ok('a file that did not open says the edit is kept, inside the screen', /kept on this device/.test(await err.innerText()) && await wide() <= 0, await err.innerText());
+    ok('and takes no words meanwhile', await pg.locator('button[data-title-tip="Start listening"]').isDisabled());
+    down = false;
+    await err.locator('button').tap();
+    await pg.waitForSelector('[data-md-card]', { timeout: 15000 });
+    ok('Try again brings the edit back', (await pg.evaluate(`${C}.text`)) === edit.text);
+
+    // The page's own code, which holds the notice every other failure uses.
+    await pg.route('**/dist/dictate.js', (route) => route.abort());
+    await pg.goto(`${origin}/pages/dictate.html`, { waitUntil: 'domcontentloaded' });
+    await pg.waitForSelector('[role=alert]', { timeout: 10000 });
+    const alert = await pg.locator('[role=alert]').innerText();
+    ok('a page whose own code did not come says so, and that the words are kept', /could not start/.test(alert) && /kept on this device/.test(alert) && await wide() <= 0, alert);
     await cx.close();
   }
 

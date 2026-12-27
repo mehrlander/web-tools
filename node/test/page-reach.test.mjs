@@ -43,6 +43,9 @@ test('a walkthrough\'s page names its target, and a page-focused list groups cha
   assert.equal(R.ofPage('/app/index.html?view=calls'), 'web-tools:view/calls');
   assert.equal(R.ofPage('pages/turn.html#id=1'), 'web-tools:pages/turn.html');
   assert.equal(R.ofPage('docs/APP.md'), '');
+  const table = /OLD_VIEWS = (\{[^}]*\})/.exec(readFileSync(repoRoot + '/lib/kits/link-route.js', 'utf8'))[1];
+  for (const [old, now] of Object.entries(JSON.parse(table.replace(/(\w+):/g, '"$1":').replace(/'/g, '"').replace(/,\s*}/, '}'))))
+    assert.equal(R.ofPage('app/?view=' + old), 'web-tools:view/' + now, 'an older key names the view it opens');
   const out = R.targets(R.index(rows), [
     { number: 1, title: 'one', merged: '2026-12-01', files: ['lib/alpineComponents/local-work.js', 'lib/alpineComponents/fab.js'] },
     { number: 2, title: 'two', merged: '2026-12-02', files: ['lib/alpineComponents/fab.js'] },

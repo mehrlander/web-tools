@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { py } from './python.mjs';
-import { GIT_ENV, scratchRepo } from './scratch-git.mjs';
+import { GIT_ENV, gitWith, scratchRepo } from './scratch-git.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/session-detail-caption.py');
 const HOOKS_JSON = JSON.parse(
@@ -544,6 +544,91 @@ test(`a decision on a hold in archive/${folder} is named at the next prompt`, ()
     writeFileSync(held + '.decisions.jsonl', JSON.stringify({ answer: 'keep', at: '2026-12-12T10:05:00Z' }) + '\n');
     land();
     const second = JSON.parse(s.run(entries, { prompt: 'p1' })).hookSpecificOutput.additionalContext;
-    assert.match(second, /Your doc releases changed since the last prompt: f701fa79-guide-rel \(1 new decision\)\. Read them with doc-release\.py decisions <id>\./);
+    assert.match(second, /Your propositions changed since the last prompt: f701fa79-guide-rel \(1 new decision\)\. Read them with doc-hold\.py decisions <id>\./);
   } finally { s.done(); }
+});
+
+const spoken = (out) => JSON.parse(out).hookSpecificOutput.additionalContext;
+const row = (at, more = {}) => JSON.stringify({ answer: 'yes', at, ...more }) + '\n';
+
+test('a call filed and answered between two prompts is named, and a session is not told of its own decision', () => {
+  const s = scratch();
+  try {
+    const { land } = landing(s), at = (n) => ({ SESSION_CAPTION_NOW: String(NOW / 1000 + n * 3600) }), entries = [typed('one'), reply(50_000)];
+    const when = (h) => new Date(NOW + h * HOUR).toISOString();
+    land({ 'propositions/ids.json': {}, 'propositions/9.decisions.jsonl': row(when(-3)) + row(when(-2)) });
+    s.run(entries, { prompt: 'p0' }, at(0));
+    // The session's first call, and its first wording in a proposition with old decisions.
+    land({ 'user-calls/f701fa79-first.json': {}, 'user-calls/f701fa79-first.answers.jsonl': row(when(0.5)), 'propositions/ids.json': { 'f701fa79-x': 9 } });
+    const second = spoken(s.run(entries, { prompt: 'p1' }, at(1)));
+    assert.match(second, /Your user calls changed since the last prompt: f701fa79-first \(1 new answer\)\./);
+    assert.doesNotMatch(second, /propositions changed/, 'nor of decisions older than its part in one');
+    assert.doesNotMatch(spoken(s.run(entries, { prompt: 'p2' }, at(2))), /changed since/, 'each is said once');
+    // Its own decision under a grant is no news; the owner's beside it is.
+    const old = row(when(-3)) + row(when(-2));
+    land({ 'propositions/9.decisions.jsonl': old + row(when(2.2), { by: 'claude:f701fa79' }) });
+    assert.doesNotMatch(spoken(s.run(entries, { prompt: 'p3' }, at(3))), /changed since/);
+    land({ 'propositions/9.decisions.jsonl': old + row(when(2.2), { by: 'claude:f701fa79' }) + row(when(3.5), { by: 'owner' }) });
+    assert.match(spoken(s.run(entries, { prompt: 'p4' }, at(4))), /Your propositions changed since the last prompt: 9 \(1 new decision\)\./);
+  } finally { s.done(); }
+});
+
+test('answers git could not read are told once they are read, and known ones never as new', () => {
+  const s = scratch();
+  try {
+    const { land } = landing(s), entries = [typed('one'), reply(50_000)], call = 'user-calls/f701fa79-a';
+    land({ [call + '.json']: {}, [call + '.answers.jsonl']: row(ago(HOUR)) });
+    s.run(entries, { prompt: 'p0' });
+    const down = { PATH: gitWith('case " $* " in *" cat-file "*) exit 128;; esac').PATH };
+    assert.doesNotMatch(spoken(s.run(entries, { prompt: 'p1' }, down)), /changed since/);
+    assert.doesNotMatch(spoken(s.run(entries, { prompt: 'p2' })), /changed since/, 'the answer it knew is not given as new');
+    land({ [call + '.answers.jsonl']: row(ago(HOUR)) + row(SUBMIT) });
+    s.run(entries, { prompt: 'p3' }, down);
+    assert.match(spoken(s.run(entries, { prompt: 'p4' })), /f701fa79-a \(1 new answer\)/);
+  } finally { s.done(); }
+});
+
+test('where git cannot count what waits, the line says so in place of leaving the mark off', () => {
+  const s = scratch();
+  try {
+    landing(s).land({});
+    const entries = [typed('one'), reply(50_000)];
+    const none = s.run(entries, { prompt: 'p0' });
+    assert.doesNotMatch(none, /🗳️/, 'nothing waits, so no mark');
+    const down = { PATH: gitWith('case " $* " in *" grep "*) exit 128;; esac').PATH };
+    assert.ok(caption(s.run(entries, { prompt: 'p1' }, down)).endsWith(' ' + MINE('?')));
+    assert.equal(s.run(entries, { hook_event_name: 'PostToolUse', tool_name: 'Bash' }, down), '', 'and a Bash call says nothing of it');
+    assert.doesNotMatch(s.run(entries, { prompt: 'p2' }), /🗳️/);
+  } finally { s.done(); }
+});
+
+test('a shallow archive is fetched to a bounded depth that keeps its own commits on main', async () => {
+  const day = (n) => new Date(Date.parse('2026-11-01T00:00:00Z') + n * 86_400_000).toISOString();
+  const repo = scratchRepo({ files: { 'a.md': 'a\n' }, origin: true });
+  for (let i = 0; i < 300; i++) execFileSync('git', ['-C', repo.dir, 'commit', '-q', '--allow-empty', '-m', 'old ' + i], { env: GIT_ENV });
+  repo.git('branch', 'side');
+  for (let i = 5; i < 9; i++) repo.commit('main ' + i, { 'main.md': i + '\n' }, day(i));
+  repo.git('push', '-q', 'origin', 'main');
+  const url = 'file://' + repo.git('remote', 'get-url', 'origin');
+  const at = path.join(repo.dir, '..', 'shallow');
+  const git = (...args) => execFileSync('git', ['-C', at, ...args], { env: GIT_ENV, encoding: 'utf8' }).trim();
+  execFileSync('git', ['clone', '-q', '--depth=2', url, at], { env: GIT_ENV });
+  writeFileSync(path.join(at, 'own.md'), 'own\n');
+  git('add', '.'); git('commit', '-q', '-m', 'own');
+  repo.git('checkout', '-q', 'side');
+  repo.commit('late side', { 'side.md': 's\n' }, day(4));
+  repo.git('checkout', '-q', 'main');
+  execFileSync('git', ['-C', repo.dir, 'merge', '-q', '--no-ff', '-m', 'merge side', 'side'],
+    { env: { ...GIT_ENV, GIT_AUTHOR_DATE: day(10), GIT_COMMITTER_DATE: day(10) } });
+  repo.git('push', '-q', 'origin', 'main');
+  const bound = () => py('skills/hooks/session-detail-caption.py', `import subprocess
+m.fetch_bound(lambda *a: subprocess.run(["git", "-C", args["at"], *a], capture_output=True).stdout)`, { args: { at }, env: GIT_ENV });
+  const args = bound();
+  assert.equal(args.length, 1);
+  git('fetch', '-q', ...args, 'origin', 'main');
+  assert.equal(git('rev-parse', 'origin/main'), repo.git('rev-parse', 'main'));
+  assert.ok(git('merge-base', 'HEAD', 'origin/main'), 'the checkout\'s own commit still has its place on main');
+  assert.throws(() => git('cat-file', '-e', repo.git('rev-parse', 'side~250')), 'the side\'s oldest commits did not come');
+  git('fetch', '-q', '--unshallow', 'origin');
+  assert.deepEqual(bound(), [], 'a full checkout is not made shallow');
 });

@@ -20,7 +20,7 @@ import { APP, unasked } from './part-facts.mjs';
 
 const INLINE = [
   'connections', 'links', 'coverage', 'estate', 'anatomy', 'lenovo', 'records',
-  'session-processing', 'code',
+  'processes', 'code',
 ];
 
 const read = f => readFileSync(path.join(repoRoot, f), 'utf8');

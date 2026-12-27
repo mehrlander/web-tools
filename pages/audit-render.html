@@ -52,8 +52,7 @@
 
 /* The health readout's tone, set as an attribute so painting it cannot rewrite
    the class list (an earlier version stripped text-xs along with the colour). */
-#audit-faults[data-tone="wait"]  { color: color-mix(in oklch, currentColor 50%, transparent); }
-#audit-faults[data-tone="ok"]    { color: var(--color-success); }
+#audit-faults:not([data-tone="error"]) { display: none; }
 #audit-faults[data-tone="error"] { color: var(--color-error); }
 [x-ref="pins"][data-audit-drag] [data-edge] { pointer-events: none; }
 </style>
@@ -73,7 +72,7 @@ window.__audit = {
    "path": "docs/CONVENTIONS.md",
    "repo": "mehrlander/web-tools",
    "ref": "main",
-   "url": "https://github.com/mehrlander/web-tools/blob/main/docs/CONVENTIONS.md",
+   "url": "https://github.com/mehrlander/web-tools/commits/main/docs/CONVENTIONS.md",
    "bytes": 2773,
    "sha256": "445681137336d57d8690d2127e806c0e8391f072d2d6088d01fc9d513951a7dd"
   },
@@ -462,7 +461,7 @@ window.__audit = {
   await window.markdownHtml.load().catch((e) => window.__note?.(e, { where: 'pages/audit-render.html', why: 'The text is shown as its source' }));
 
   // One hue per label. Side decides the family; the label picks the shade.
-  const HUE = { WHAT: '16,185,129', HOW: '13,148,136', WHY: '245,158,11',
+  const HUE = { WHAT: '16,185,129', HOW: '14,165,233', WHY: '245,158,11',
                 PROV: '219,39,119', EVID: '192,38,211', NAV: '79,70,229',
                 META: '148,163,184' };
   // ANY VOCABULARY. A label this table does not know takes the color its
@@ -572,7 +571,7 @@ window.__audit = {
     // time they identify anything.
     const kits = ['Standoff', 'mdDoc', 'Dictate', 'marked'];
     const gone = kits.filter(k => !window[k]);
-    tone(window.__auditReady && !gone.length ? 'ok' : 'wait');
+    tone(!window.__auditReady ? 'wait' : gone.length ? 'error' : 'ok');
     box.textContent = !window.__auditReady ? 'checking…'
       : gone.length ? `not loaded: ${gone.join(', ')}`
       : 'no faults';
@@ -890,9 +889,31 @@ window.__audit = {
         Math.round(100 * this.units.filter(u => u.label === v.label)
                             .reduce((n, u) => n + u.words, 0) / t)]));
     },
+    // What the header says under the title: the run's date, from the standoff's
+    // own path, since the document may have moved on; and the question, where
+    // the legend's headings do not already answer it.
+    get subtitle() {
+      const day = /\d{4}-\d{2}-\d{2}/.exec(this.so.self?.path || '')?.[0];
+      return [day && 'as of ' + day, this.binding ? '' : this.so.question].filter(Boolean).join(' · ');
+    },
+    get binding() { return /^is this unit binding\?$/i.test(this.so.question || ''); },
+    // The legend's groups: the labels in use, by side. The binding question's
+    // two plain answers stand in for the names of their sides.
+    get groups() {
+      const name = s => (this.binding && { declaration: 'Binding', apparatus: 'Not binding' }[s]) || (s ? s[0].toUpperCase() + s.slice(1) : '');
+      const out = [];
+      for (const k of this.axis) {
+        const s = this.side(k), g = out.find(g => g.side === s);
+        if (g) g.keys.push(k); else out.push({ side: s, name: name(s), keys: [k] });
+      }
+      return out;
+    },
     HUE: RGB,
     get so() { return this.a.standoff; },
     get units() { return this.so.units; },
+    // The document's address as a link. The payload may come whole in the page's own
+    // address, so only a web address counts.
+    get docUrl() { const u = this.so.target?.url || ''; return /^https?:\/\//i.test(u) ? u : null; },
     get raw() { return JSON.stringify(this.so, null, 1); },
     // WHICH PAGE IS ON SCREEN, said by the page rather than assumed from a link.
     // Two rounds of "no change" were spent on a `?use=` address, which swaps the
@@ -2102,11 +2123,17 @@ window.__audit = {
       // so a ref detached by the deck (the legend in Spans) stops resolving.
       const r = { ctrls: this.$refs.ctrls, legend: this.$refs.legend, main: this.$refs.main },
             home = [r.ctrls, r.legend, r.main].map(el => [el, el.parentNode, el.nextSibling]);
+      // On a phone the controls take a row of their own above the legend, so
+      // the header keeps the document's name.
+      const phone = matchMedia('(max-width: 639px)').matches;
+      const sub = document.createElement('div');
+      sub.className = 'grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-2';
+      sub.append(...(phone ? [r.ctrls, r.legend] : [r.legend]));
       this.inDeck = true;
       this._viewer = swipeDeck.open({
-        count: 1, title: this.a.title, subtitle: this.so.question, icon: 'ph-highlighter',
+        count: 1, title: this.a.title, subtitle: this.subtitle, icon: 'ph-highlighter',
         slideScroll: false, innerClass: 'h-full w-full min-w-0',
-        actions: [r.ctrls], subheader: r.legend,
+        actions: phone ? [] : [r.ctrls], subheader: sub,
         render: (i, slide) => { slide.append(r.main); },
         // The legend row is the document's; in Spans the deck carries no
         // subheader at all, rather than an empty bordered strip.
@@ -2117,13 +2144,15 @@ window.__audit = {
           this.$nextTick(() => this.paint());
         },
       });
-      this.$watch('view', v => this._viewer?.setSubheader(v === 'standoff' ? null : r.legend));
+      this.$watch('view', v => this._viewer?.setSubheader(v === 'standoff' && !phone ? null : sub));
+      // The viewer is this page, so there is nothing to close it to.
+      this._viewer.el.querySelector('.sd-header [aria-label="Close"]')?.remove();
       this.$nextTick(() => this.paint());
     },
     deck() {
       const secs = this.sections;
       (this._viewer ? (o) => swipeDeck.drill(this._viewer, o) : (o) => swipeDeck.open(o))({
-        count: secs.length, title: this.a.title, subtitle: this.so.question,
+        count: secs.length, title: this.a.title, subtitle: this.subtitle,
         render: (i, slide) => {
           const s = secs[i];
           // Each label's share of the section's words, drawn as the legend's
@@ -2169,47 +2198,36 @@ window.__audit = {
     <header x-ref="hdr" class="sticky top-0 z-20 bg-base-100/90 backdrop-blur border-b border-base-300">
       <div class="px-4 py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
         <span class="font-semibold" x-text="a.title"></span>
-        <span class="text-xs opacity-60" x-text="so.question"></span>
-        <a class="text-xs link link-primary" :href="so.target.url" x-show="so.target.url">source</a>
-        <div id="audit-faults" class="text-xs font-mono w-full whitespace-pre-line leading-tight
-                    text-base-content/50"
-             @click="window.__auditFaults.length = 0; window.__auditSettled()">checking…</div>
-
-        <!-- Reporting is the normal state, so this is a fact about the page
-             rather than a warning, and there is nothing on it to act on. It
-             stays visible because a page that files reports must be answerable
-             to whoever is holding it; the address carries ?report=off for one
-             load, and the kit's disable() for good. -->
-        <div class="text-xs font-mono w-full opacity-30 leading-tight"
-             x-text="reportStatus" x-show="reportStatus"
-             data-title-tip="this page files its own diagnostics when something goes wrong"></div>
-
+        <span class="text-xs opacity-60" x-text="subtitle"></span>
         <!-- Two different objects: the document, tinted by its annotation, or
              the annotation itself as data. How the document is shown (rendered
              or raw markdown) is a display choice, so it sits on the legend row
              with the other two. -->
         <!-- The view controls. In the deck viewer they ride in its header. -->
-        <div x-ref="ctrls" class="flex items-center gap-1 ml-auto">
+        <div x-ref="ctrls" class="flex flex-wrap items-center gap-1 sm:ml-auto">
         <div class="join border border-base-300 overflow-hidden rounded-[var(--radius-field)]" aria-label="what is on screen">
-          <button class="join-item btn btn-xs h-6 min-h-0 px-2.5 border-none transition-none font-normal" :class="view === 'read' || view === 'source' ? 'btn-neutral' : 'btn-ghost bg-base-100'"
+          <button class="join-item btn btn-xs h-6 min-h-0 px-2.5 max-sm:px-2 border-none transition-none font-normal" :class="view === 'read' || view === 'source' ? 'btn-neutral' : 'btn-ghost bg-base-100'"
                   @click="view = docView; paint()">Doc</button>
-          <button class="join-item btn btn-xs h-6 min-h-0 px-2.5 border-none transition-none font-normal" :class="view === 'standoff' ? 'btn-neutral' : 'btn-ghost bg-base-100'"
+          <button class="join-item btn btn-xs h-6 min-h-0 px-2.5 max-sm:px-2 border-none transition-none font-normal" :class="view === 'standoff' ? 'btn-neutral' : 'btn-ghost bg-base-100'"
                   @click="view = 'standoff'">Spans</button>
-          <button class="join-item btn btn-xs h-6 min-h-0 px-2.5 border-none transition-none font-normal" :class="view === 'review' ? 'btn-neutral' : 'btn-ghost bg-base-100'"
+          <button class="join-item btn btn-xs h-6 min-h-0 px-2.5 max-sm:px-2 border-none transition-none font-normal" :class="view === 'review' ? 'btn-neutral' : 'btn-ghost bg-base-100'"
                   @click="view = 'review'">Review<span x-show="decided" class="inline-flex items-center gap-0.5 ml-1 opacity-70"
                   aria-label="units removed"><i class="ph ph-scissors"></i><span class="font-mono tabular-nums" x-text="decided"></span></span></button>
         </div>
         <!-- Rendered, on or off, for whichever object is on screen: the
              formatted document or the spans table when on, the markdown or
              standoff.json when off. -->
-        <button class="inline-grid place-items-center h-7 w-7 cursor-pointer rounded-field focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
-                :class="form === 'rendered' ? 'text-primary' : 'text-base-content/35'"
-                :aria-pressed="form === 'rendered'" x-show="view !== 'review'"
-                :data-title-tip="form === 'rendered' ? 'Rendered; tap for raw' : 'Raw; tap for rendered'"
-                aria-label="rendered" @click="setForm(form === 'rendered' ? 'raw' : 'rendered')">
-          <i class="ph-bold ph-eye text-lg"></i></button>
+        <div class="join border border-base-300 overflow-hidden rounded-[var(--radius-field)]" role="group" aria-label="format" x-show="view !== 'review'">
+          <template x-for="f in ['rendered', 'raw']" :key="f">
+            <button class="join-item btn btn-xs h-6 min-h-0 px-2.5 max-sm:px-2 border-none transition-none font-normal" :data-form="f"
+                    :class="form === f ? 'btn-neutral' : 'btn-ghost bg-base-100'" :aria-pressed="form === f" @click="setForm(f)"
+                    x-text="view === 'standoff' ? { rendered: 'Table', raw: 'JSON' }[f] : { rendered: 'Formatted', raw: 'Markdown' }[f]"></button>
+          </template>
+        </div>
         <button class="btn btn-sm btn-ghost btn-square" @click="deck()" x-show="view !== 'review'"
                 data-title-tip="Read by section" aria-label="Read by section"><i class="ph ph-cards-three text-lg max-sm:text-xl"></i></button>
+        <a class="btn btn-sm btn-ghost btn-square" :href="docUrl" x-show="docUrl" target="_blank" rel="noopener"
+           data-title-tip="The source on GitHub" aria-label="The source on GitHub"><i class="ph ph-github-logo text-lg max-sm:text-xl"></i></a>
         <!-- On a phone the pair shrinks to undo and the count, so the deck's
              header keeps its title: redo stays in the unit panel and on the
              keyboard. -->
@@ -2234,14 +2252,17 @@ window.__audit = {
            scroll sideways when a vocabulary has more labels than fit. -->
       <div x-ref="legend" class="flex flex-wrap items-center gap-x-2 gap-y-1" :class="inDeck ? 'w-full' : 'px-4 pb-2'"
            x-show="view !== 'standoff'">
-        <div class="flex-1 min-w-0 flex gap-1 overflow-x-auto [scrollbar-width:none]">
+        <div class="flex-1 min-w-0 flex gap-1 overflow-x-auto max-sm:flex-wrap [scrollbar-width:none]">
         <button class="btn btn-xs gap-1.5 border-0 shrink-0 bg-base-200" x-show="view === 'review' && noted.length" x-cloak
                 :class="{ 'ring-1 ring-[var(--color-base-content)]': rKey === NOTED }" :aria-pressed="rKey === NOTED"
                 @click="rPickCat(NOTED)">
           <i class="ph ph-note-pencil"></i><span>Notes</span>
           <span class="opacity-60 font-mono" x-text="noted.length"></span>
         </button>
-        <template x-for="k in axis" :key="k">
+        <template x-for="g in groups" :key="g.side">
+          <div class="flex shrink-0 items-center gap-1 pr-2">
+          <span class="px-1 text-xs opacity-75" x-show="g.name" x-text="g.name"></span>
+          <template x-for="k in g.keys" :key="k">
           <button class="btn btn-xs gap-1.5 border-0 shrink-0"
                   :style="`background:rgba(${HUE[k]},${view !== 'review' && off[k] ? 0.05 : lit === k || (view === 'review' && rKey === k) ? 0.4 : 0.22});
                            box-shadow:inset 2px 0 0 0 rgba(${HUE[k]},${view !== 'review' && off[k] ? 0.2 : 0.9})`"
@@ -2253,6 +2274,8 @@ window.__audit = {
             <span x-text="k"></span>
             <span class="opacity-60 font-mono" x-text="tally(k)"></span>
           </button>
+          </template>
+          </div>
         </template>
         </div>
         <!-- How the document's units are drawn. -->
@@ -2275,7 +2298,7 @@ window.__audit = {
              A chip set aside dims its segment. -->
         <div class="basis-full flex h-1.5 rounded-full overflow-hidden" x-show="view !== 'review' && axis.length > 1"
              aria-hidden="true">
-          <template x-for="k in axis" :key="k">
+          <template x-for="k in groups.flatMap(g => g.keys)" :key="k">
             <div :style="`flex:${wordsOf(k)} 0 0;background:rgba(${HUE[k]},${off[k] ? 0.15 : 0.85})`"></div>
           </template>
         </div>
@@ -2285,6 +2308,9 @@ window.__audit = {
     <!-- Everything below the header. In the deck viewer this is the one slide,
          and it scrolls inside itself: the whole document, top to bottom. -->
     <div x-ref="main" :class="inDeck && 'h-full overflow-y-auto'">
+    <!-- Shown only when the page has a fault to report. -->
+    <div id="audit-faults" class="px-4 py-2 text-sm font-mono whitespace-pre-line leading-tight"
+         @click="window.__auditFaults.length = 0; window.__auditSettled()">checking…</div>
     <div class="relative">
     <div x-ref="doc" class="px-4 py-4" x-show="view === 'read' || view === 'source'"></div>
       <!-- The pin layer. It overlays the doc box exactly, takes no taps of its
@@ -2377,7 +2403,7 @@ window.__audit = {
          :style="{ height: inDeck ? '100%' : `calc(100dvh - ${hdrH}px)` }">
       <div class="shrink-0 flex flex-wrap gap-x-4 gap-y-1 text-xs font-mono mb-2">
         <span x-text="so.kind"></span>
-        <a class="link link-primary" :href="so.target.url" x-text="so.target.path"></a>
+        <a class="link link-primary" :href="docUrl" x-text="so.target.path"></a>
         <span x-text="so.target.bytes + ' bytes'"></span>
         <span class="opacity-60" x-text="'sha256 ' + so.target.sha256.slice(0,16)"></span>
         <a class="link" :href="srcHref" download="standoff.json">download</a>

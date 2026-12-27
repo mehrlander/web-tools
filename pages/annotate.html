@@ -79,8 +79,12 @@
     err: '',
     loading: false,
     pasted: false,
+    from: null,      // the file on screen: {repo, ref, path, url}, or null for pasted text
+    mark: '',        // its repository's mark, drawn once its manifest is read
+    card: false,     // the notes card is up, so a wide window keeps a column for it
 
     async init() {
+      window.addEventListener('annotate:change', () => { this.card = !!window.Annotate?.enabled && !window.Annotate._state.host; });
       const h = new URLSearchParams(location.hash.slice(1));
       const q = new URLSearchParams(location.search);
       this.spec = h.get('doc') || q.get('doc') || DEFAULT_DOC;
@@ -119,7 +123,7 @@
       const isMd = /\.(md|markdown)$/i.test(name) || name === 'pasted text' && /^#{1,6}\s/m.test(text);
       if (isMd) {
         el.innerHTML = window.markdownHtml(text);
-        el.className = 'max-w-none leading-relaxed';
+        el.className = 'max-w-none leading-relaxed [overflow-wrap:anywhere] [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:[overflow-wrap:normal]';
         // DECLARE the render, which is what turns this page from a viewer into
         // the thing the annotator was built against: every heading gets a menu
         // over that section's SOURCE, and a note anywhere in the box reads
@@ -144,6 +148,11 @@
         el.className = 'max-w-none';
         el.appendChild(pre);
       }
+      const s = parseSpec(name), repo = s.repo || 'mehrlander/web-tools';
+      this.from = this.pasted ? null
+        : { repo, ref: s.ref || window.GH?.refFor?.(repo, s.path) || 'main', path: s.path, url: blobUrl(name) };
+      this.mark = '';
+      if (this.from) window.RepoMark?.of(repo).then((m) => { if (m && this.from?.repo === repo) this.mark = window.RepoMark.html(m, {}); });
       document.title = 'Annotate — ' + name;
       window.Annotate.enable({
         subject: this.pasted
@@ -157,9 +166,15 @@
 </script>
 </head>
 <body class="bg-base-100 min-h-screen" x-data="annotatePage()" x-init="init()">
-  <div class="mx-auto px-4 py-4">
+  <div class="px-4 py-4" :class="card && 'xl:pl-[24.5rem]'">
     <div class="flex flex-wrap items-center gap-2 mb-4">
-      <span class="font-bold text-lg">✎ Annotate</span>
+      <span class="text-base text-base-content/70">✎ Annotate</span>
+      <template x-if="from">
+        <a :href="from.url" target="_blank" rel="noopener" class="flex items-center gap-1.5 text-base font-semibold hover:text-primary">
+          <span class="inline-flex text-lg" x-html="mark"></span>
+          <span x-text="from.repo.split('/').pop() + '@' + from.ref"></span><i class="ph ph-arrow-square-out"></i>
+        </a>
+      </template>
       <!-- text-[16px]: anything smaller makes iOS Safari zoom the page when
            the field is focused, same rule the note bubble honors. -->
       <input x-model="spec" @keydown.enter="load()" spellcheck="false"

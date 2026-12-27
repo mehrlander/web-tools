@@ -121,3 +121,17 @@ test('a bubble sits at its edits and its sessions, sized by its words; a mark dr
   assert.ok(Math.abs(at('chron/2026/10/note.md').y - at('docs/once.md').y) <= 24, 'presence alone leaves a file at zero, spread no more than its offsets');
   assert.ok(!pts.some(q => q.f.p === 'docs/gone.md'), 'a file gone at the sample is not drawn');
 });
+
+test('the hues go to the folders with the most files at the last sample, not the most that ever existed', () => {
+  const d = payload();
+  d.groups = ['docs', 'tracker'];
+  for (let i = 0; i < 9; i++) d.files.push(file('tracker/t' + i + '.md', [300, 300, null], [1, 0, 0], { g: 1 }));
+  assert.deepEqual(G.groups(G.join(d, null, '')), ['docs']);
+});
+
+test('with no session counts a host can place files by their words', () => {
+  const cv = { clientWidth: 400, clientHeight: 300, getContext: () => new Proxy({}, { get: (t, k) => k in t ? t[k] : () => {}, set: (t, k, v) => { t[k] = v; return true; } }) };
+  const pts = G.draw(cv, G.join(payload(), null, ''), { t: 2, up: 'words' });
+  const y = p => pts.find(q => q.f.p === p).y;
+  assert.ok(y('docs/long.md') < y('docs/short.md') && y('docs/short.md') < y('chron/2026/10/note.md'));
+});

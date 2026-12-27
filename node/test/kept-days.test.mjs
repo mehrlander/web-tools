@@ -57,9 +57,13 @@ test('a failure a caller noted is kept once, with its job, and one nothing caugh
   const thrown = new ReferenceError('fab is not defined');
   window.dispatchEvent(new window.ErrorEvent('error', { error: thrown, message: thrown.message }));
   window.dispatchEvent(new window.ErrorEvent('error', { message: 'ResizeObserver loop completed' }));
+  // Alpine throws what an expression did wrong, with the expression on it.
+  const bound = Object.assign(new TypeError("Cannot read properties of undefined (reading 'name')"), { expression: 'row.owner.name' });
+  for (let i = 0; i < 3; i++) window.dispatchEvent(new window.ErrorEvent('error', { error: bound, message: bound.message }));
   await b.time.advance(1500);
   assert.deepEqual(today().failures.map((f) => [f.where, f.why, f.message, f.job, f.count]),
-    [['a.js', 'No lists', 'gone', 'Read the lists', 1], ['web-tools/pages/a.html', 'Nothing caught this error', 'fab is not defined', undefined, 1]]);
+    [['a.js', 'No lists', 'gone', 'Read the lists', 1], ['web-tools/pages/a.html', 'Nothing caught this error', 'fab is not defined', undefined, 1],
+      ['web-tools/pages/a.html', 'Nothing caught this error, in row.owner.name', "Cannot read properties of undefined (reading 'name')", undefined, 1]]);
   assert.deepEqual(today().failures[0].views, ['web-tools/pages/a.html'], 'a page with no views is its own, without its query');
 });
 
@@ -167,7 +171,7 @@ test('a slow load says what it waited on, and is in the day\'s file', async (t) 
 });
 
 test('a load names its library\'s source where the browser says, and says unknown where it does not', async (t) => {
-  const b = browser(t, 5), of = async (i, o) => {
+  const b = browser(t, 6), of = async (i, o) => {
     b.kept = {};
     const p = await b.boot(i, o);
     p.window.__loadReady('map'); await b.time.advance(2500);
@@ -180,6 +184,9 @@ test('a load names its library\'s source where the browser says, and says unknow
   assert.deepEqual((await of(2, { resources: [appJs(none)] })).library, { bytes: 'unknown', from: 'cache' });
   const blind = await of(4, { resources: [appJs({ ...none, name: 'https://raw.githubusercontent.com/o/r/abc/dist/app.js' })], nav: { responseStart: 0 } });
   assert.deepEqual([blind.library, blind.waits['first byte']], [{ bytes: 'unknown', from: 'unknown' }, 'unknown']);
+  // A pre-build of one page, and a package's own dist/, which is none of ours.
+  const dictate = [{ ...css, name: 'https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js' }, appJs({ name: 'https://mehrlander.github.io/web-tools/dist/dictate.js' })];
+  assert.deepEqual((await of(5, { resources: dictate })).library, { bytes: 1200000, from: 'network' });
   // A page with no pre-build: the files it loaded, one by one.
   b.kept = {};
   const chain = await b.boot(3, { at: '/web-tools/pages/a.html', app: false });
@@ -214,6 +221,66 @@ test('a load the reader left is kept with how long they waited, and one opened o
   q.window.__loadReady('map');
   await b.time.advance(2500);
   assert.equal(q.today()?.loads.length ?? 0, 0);
+});
+
+test('a page that marks nothing is not taken for one the reader gave up on', async (t) => {
+  const b = browser(t, 4);
+  // The page as the reader leaves it, eight seconds in.
+  const leftAt = async (i, html, paint = 240) => {
+    b.kept = {};
+    const p = await b.boot(i, { at: '/web-tools/pages/links.html', app: false }), { document: doc } = p.window;
+    if (paint) p.window.__loadTiming.paint['largest-contentful-paint'] = paint;
+    doc.dispatchEvent(new p.window.Event('alpine:init'));
+    doc.body.innerHTML = html;
+    await b.time.advance(8000);
+    p.leave();
+    return p.today().loads[0];
+  };
+  const read = await leftAt(0, '<main>the board</main><i class="loading" style="display: none"></i>');
+  assert.deepEqual([read.ms, read.waits.painted, read.open, 'left' in read.waits], [240, 60, 8000, false], 'a board read for eight seconds was up at once');
+  for (const [i, html, paint] of [[1, '<span class="loading loading-dots"></span>', 240], [2, '', 0]]) {
+    const gone = await leftAt(i, html, paint);
+    assert.deepEqual([gone.ms, gone.longest, 'open' in gone], [8000, 'left', false], 'and one left on its three dots, or on nothing, was given up on');
+  }
+  // Blank until Alpine starts, whatever was painted before.
+  b.kept = {};
+  const p = await b.boot(3, { at: '/web-tools/pages/links.html', app: false });
+  p.window.__loadTiming.paint['largest-contentful-paint'] = 240;
+  p.window.document.body.innerHTML = '<main x-data></main>';
+  await b.time.advance(8000);
+  p.leave();
+  assert.equal(p.today().loads[0].longest, 'left');
+});
+
+test('a page on no screen is no time anybody waited, though the browser never called it hidden', async (t) => {
+  const b = browser(t, 5), here = (w) => () => w.document.body;
+  // What a page says of its opening view, `ms` after it was asked for.
+  const drawn = async (p, ms) => {
+    await b.time.advance(ms);
+    const { hidden } = p.window.__loadReady('map');
+    await b.time.advance(2500);
+    const load = Object.values(p.window.TrafficLog.stores().hours).at(-1).load;
+    return { hidden, kept: p.today()?.loads.length ?? 0, counted: load.hidden, timed: load.drawn?.cold.map?.n ?? 0, load: !!p.window.__loadOf() };
+  };
+  const fine = { hidden: false, kept: 1, counted: 0, timed: 1, load: true }, unseen = { hidden: true, kept: 0, counted: 1, timed: 0, load: false };
+  // Behind a locked screen no frame is drawn, and timers run on time.
+  const noFrames = async (i, late = 0) => {
+    b.kept = {};
+    const p = await b.boot(i), { setTimeout: set } = p.window;
+    p.window.requestAnimationFrame = () => 0;
+    if (late) p.window.setTimeout = (fn, ms, ...a) => set(fn, ms + late, ...a);
+    p.window.__loadPlace('map', here(p.window), { asked: true });
+    return drawn(p, 20000);
+  };
+  assert.deepEqual(await noFrames(0), unseen);
+  assert.deepEqual(await noFrames(1, 500), fine, 'a page too busy to draw is late with its timers too, and is waited for');
+  // Shown again before the library ran, which Chrome tells and Safari does not.
+  b.kept = {};
+  assert.deepEqual(await drawn(await b.boot(2, { seen: [{ name: 'visible', startTime: 0 }, { name: 'hidden', startTime: 400 }, { name: 'visible', startTime: 9000 }] }), 9500), unseen);
+  b.kept = {};
+  assert.deepEqual(await drawn(await b.boot(3), 30 * 60000), unseen, 'and the clock alone says it past five minutes');
+  b.kept = {};
+  assert.deepEqual(await drawn(await b.boot(4), 4 * 60000), fine);
 });
 
 test('the Traffic pane\'s Live page lists the week, a failure once over its days', async (t) => {
