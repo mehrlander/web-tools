@@ -58,9 +58,14 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'hooks'))
-import hook_strings  # noqa: E402
+try:
+    from hook_strings import beside  # noqa: E402
+except ImportError:
+    # Fetched alone, by a session without the plugin.
+    def beside(_):
+        return lambda key, /, **_: f'{key}: its words are in in-flight-strings.csv, beside this script in mehrlander/web-tools.'
 
-wording = hook_strings.beside(__file__)
+wording = beside(__file__)
 
 CLAIM_STATUS = 'in-progress'
 # A claim's mark in the report: a tracker task's ticket, an inquiry's compass.

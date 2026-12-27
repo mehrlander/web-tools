@@ -93,9 +93,14 @@ from pathlib import Path
 # What this tells a session or the critic to do is in user-call-strings.csv
 # beside it. A rule a call breaks and what a flag takes are said here.
 sys.path.append(str(Path(__file__).resolve().parent.parent / "hooks"))
-import hook_strings  # noqa: E402
+try:
+    from hook_strings import beside  # noqa: E402
+except ImportError:
+    # Fetched alone, by a session without the plugin.
+    def beside(_):
+        return lambda key, /, **_: f"{key}: its words are in user-call-strings.csv, beside this script in mehrlander/web-tools."
 
-wording = hook_strings.beside(__file__)
+wording = beside(__file__)
 
 
 def refusal(key, /, **blanks):

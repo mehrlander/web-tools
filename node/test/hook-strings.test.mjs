@@ -117,3 +117,15 @@ test('a script still refuses, or still reports, without its strings file', () =>
     assert.ok((r.stdout + r.stderr).includes(`${key}: its words could not be read from ${path.join(dir, script).replace(/\.py$/, '-strings.csv')}.`), script);
   }
 });
+
+test('a script a session can fetch alone runs without its neighbors', () => {
+  const dir = scratch('script-alone-');
+  for (const script of ['skills/in-flight/in-flight.py', 'skills/user-calls/user-call.py']) {
+    const { args, input, status, key, beside } = RUNS[script], name = path.basename(script);
+    cpSync(path.join(repoRoot, script), path.join(dir, name));
+    const r = spawnSync('python3', ['-B', path.join(dir, name), ...args], { cwd: repo, input, encoding: 'utf8', env: GIT_ENV });
+    assert.equal(r.status, status, `${name}: ${r.stderr}`);
+    assert.match(r.stdout + r.stderr, beside);
+    assert.ok((r.stdout + r.stderr).includes(`${key}: its words are in `), name);
+  }
+});
