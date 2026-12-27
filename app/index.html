@@ -705,16 +705,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                 :class="view==='pages' ? 'bg-primary/10 text-primary font-semibold' : 'text-base-content/80'">
           <i class="ph ph-squares-four text-base"></i><span>Pages</span>
         </button>
-        <!-- A repo's own declared front page, when it names one. It renders
-             through the app view rather than a landing kind of its own, since
-             this shell already knows how to show a repo's page as an
-             addressable view. -->
-        <button x-show="repoLandingView" @click="goAppView(repoLandingView)"
-                class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-base hover:bg-base-200 transition-colors"
-                :class="view==='app' && appView && repoLandingView && appView.key===repoLandingView.key
-                          ? 'bg-primary/10 text-primary font-semibold' : 'text-base-content/80'">
-          <i class="ph ph-planet text-base"></i><span>Landing</span>
-        </button>
         <button @click="goAtlas()"
                 class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-base hover:bg-base-200 transition-colors"
                 :class="view==='atlas' ? 'bg-primary/10 text-primary font-semibold' : 'text-base-content/80'">
@@ -2221,15 +2211,6 @@ function app(){
     if (s.repo === this.DEFAULT_REPO) return true;   // the hub's catalog is pages.json, not the manifest
     return Array.isArray(s.config?.pages) && s.config.pages.length > 0;
   },
-  // The repo's declared landing page as an app view, null where it names none.
-  get repoLandingView(){
-    const s = Alpine.store('browser');
-    if (!s.config?.landing) return null;
-    return { repo: s.repo, ref: '', path: s.config.landing,
-             label: 'Landing', icon: 'ph-planet',
-             key: s.repo + ':' + s.config.landing };
-  },
-
   // What the Files view has open, as a bare path, so that a pin or a recent row can
   // light.
   get openFilePath(){ return this.view === 'files' ? this.filesFile || '' : ''; },
