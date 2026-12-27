@@ -198,7 +198,7 @@
     return `<button type="button" data-pill data-field="${esc(field)}" data-from="${from}" ${twin ? 'data-twin' : ''}
       class="inline-flex items-stretch h-7 cursor-pointer max-w-full shrink-0 rounded-full border overflow-hidden font-mono text-[13px] leading-none touch-none select-none [-webkit-touch-callout:none]
         ${placed ? 'bg-primary/10 border-primary/40' : 'bg-base-100 border-base-300'} ${num ? 'text-secondary' : 'text-base-content'}
-        ${sel ? 'ring-2 ring-[var(--color-primary)] ring-offset-1 ring-offset-base-100' : twin ? 'outline-2 outline-primary/50' : ''} ${cls}">
+        ${sel ? 'ring-2 ring-[var(--color-primary)] ring-offset-1 ring-offset-base-100' : twin ? 'outline-2 outline-[color-mix(in_oklab,var(--color-primary)_50%,transparent)]' : ''} ${cls}">
       ${agg}<span class="inline-flex items-center gap-1 ${isValue ? 'pl-1.5' : 'pl-2.5'} pr-1.5 min-w-0">${roleIcon && placed ? `<i class="ph ${ICON[role]} text-xs opacity-70"></i>` : ''}<span class="truncate" ${tipAttrs(field)}>${esc(label ?? field)}</span></span>${kept}<span data-info class="${seg} px-1.5 text-base-content/50" aria-label="About ${esc(field)}"><i class="ph ph-caret-down text-xs"></i></span></button>`;
   }
   const empty = (zone, text) => `<span class="text-xs text-base-content/40 italic px-1" data-empty="${zone}">${text}</span>`;
@@ -626,7 +626,7 @@
   document.addEventListener('pointerover', (e) => {
     const p = !drag && e.target.closest('[data-pill]');
     for (const x of document.querySelectorAll('[data-pill]:not([data-twin])'))
-      for (const c of ['outline-2', 'outline-primary/50']) x.classList.toggle(c, !!p && x !== p && x.dataset.field === p.dataset.field);
+      for (const c of ['outline-2', 'outline-[color-mix(in_oklab,var(--color-primary)_50%,transparent)]']) x.classList.toggle(c, !!p && x !== p && x.dataset.field === p.dataset.field);
   });
 
   render();
