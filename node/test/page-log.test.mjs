@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { makeWindow, startAlpine, mount } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const dir = path.join(repoRoot, 'pages/logs');
@@ -80,7 +80,7 @@ test('a sidebar carried over from the last page reads its Render tab, as a tap o
   d.open = false;
   window.sessionStorage.setItem(d._DRAWER_KEY, JSON.stringify({ tab: 'render', t: Date.now() }));
   d._restoreDrawer();
-  await new Promise(r => setTimeout(r, 30));
+  await until(() => guide);
   assert.equal(d.open, true);
   assert.equal(guide, 1);
 });
