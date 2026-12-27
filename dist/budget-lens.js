@@ -7234,6 +7234,13 @@ window.copy.text = (text) => {\n\
  \n\
 \n\
 \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
  \n\
 \n\
 \n\
@@ -7300,14 +7307,17 @@ window.copy.text = (text) => {\n\
     const tabs = (Array.isArray(m.tabs) ? m.tabs : [m]).map(t => ({\n\
       tab: String(t?.tab || ''), label: String(t?.label || ''),\n\
       shape: MODEL_SHAPES.includes(t?.shape) ? t.shape : 'collection', row: String(t?.row || ''), key: String(t?.key || ''),\n\
+      file: String(t?.file || ''),\n\
       sources: [].concat(t?.sources || []).filter(s => s && s.source).map(s => ({\n\
         source: String(s.source), kind: MODEL_KINDS.includes(s.kind) ? s.kind : 'file',\n\
         role: MODEL_ROLES.includes(s.role) ? s.role : 'base',\n\
         on: String(s.on || ''), cache: String(s.cache || ''), note: String(s.note || ''),\n\
       })),\n\
     })).filter(t => t.row && t.sources.length);\n\
-    return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), tabs } : null;\n\
+    return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), part: !!m.part, tabs } : null;\n\
   };\n\
+\n\
+  const withPart = (m, part) => ({ ...m, tabs: [...m.tabs.filter(t => !part.tabs.some(x => x.tab === t.tab)), ...part.tabs] });\n\
   const normRefresh = (r) => ({ ...r, busy: false, kind: KINDS.includes(r.kind) ? r.kind : 're-read' });\n\
 \n\
 \n\
@@ -7427,7 +7437,11 @@ window.copy.text = (text) => {\n\
     });\n\
     return { sources };\n\
   };\n\
-  const held = (id) => (id == null ? null : views.get(String(id))?.model || (built && built[String(id)]) || null);\n\
+  const held = (id) => {\n\
+    if (id == null) return null;\n\
+    const own = views.get(String(id))?.model || null, all = built?.[String(id)] || null;\n\
+    return own?.part && all ? withPart(all, own) : own || all;\n\
+  };\n\
 \n\
   const api = {\n\
     KINDS, SEARCH_KINDS, MODEL_SHAPES, MODEL_KINDS, MODEL_ROLES, RELOAD_MS,\n\
@@ -7436,7 +7450,10 @@ window.copy.text = (text) => {\n\
       id = String(id || 'page');\n\
       const held = views.get(id) || { id, search: null, refresh: [], model: null, at: 0 };\n\
       if (entry.search !== undefined) held.search = normSearch(entry.search);\n\
-      if (entry.model !== undefined) held.model = normModel(entry.model);\n\
+      if (entry.model !== undefined) {\n\
+        const m = normModel(entry.model);\n\
+        held.model = m?.part && held.model?.part ? withPart(held.model, m) : m;\n\
+      }\n\
       for (const r of [].concat(entry.refresh || [])) {\n\
         if (!r || !r.label || typeof r.run !== 'function') continue;\n\
         const n = normRefresh(r);\n\
@@ -7493,6 +7510,7 @@ window.copy.text = (text) => {\n\
  \n\
  \n\
  \n\
+ \n\
 \n\
     model(id = api.modelId()) { return held(id)?.tabs || []; },\n\
     modelFor(id = api.modelId(), tab = '') {\n\
@@ -7502,7 +7520,7 @@ window.copy.text = (text) => {\n\
       const want = String(tab || '');\n\
       const exact = (t) => m.tabs.find(x => x.tab === t) || null;\n\
       if (want) return exact(want) || m.tabs.find(x => /^\\{.*\\}$/.test(x.tab)) || null;\n\
-      return m.default == null ? m.tabs[0] : exact(m.default);\n\
+      return m.default != null ? exact(m.default) : m.part ? null : m.tabs[0];\n\
     },\n\
 \n\
     fill(id, values) {\n\
@@ -7512,9 +7530,10 @@ window.copy.text = (text) => {\n\
     },\n\
  \n\
  \n\
-    modelFile(id = api.modelId()) {\n\
+ \n\
+    modelFile(id = api.modelId(), tab = '') {\n\
       const page = String(id || '').match(/^page\\/(.+)$/);\n\
-      return page ? 'pages/' + page[1] + '.html' : (built?.[String(id)]?.file || '');\n\
+      return page ? 'pages/' + page[1] + '.html' : (built?.[String(id)]?.tabs.find(t => t.tab === tab)?.file || built?.[String(id)]?.file || '');\n\
     },\n\
  \n\
 \n\
