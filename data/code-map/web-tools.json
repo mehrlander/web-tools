@@ -336,8 +336,8 @@
    "path": "pages/inspection.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 1238,
-   "bytes": 86757,
+   "lines": 1237,
+   "bytes": 86677,
    "tests": 3,
    "boot": "prebuild"
   },
@@ -672,7 +672,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 43,
-   "bytes": 2223,
+   "bytes": 2226,
    "tests": 0,
    "boot": "loader"
   },
@@ -5794,7 +5794,7 @@
    "family": "shared:both",
    "lines": 335,
    "bytes": 19215,
-   "tests": 21,
+   "tests": 22,
    "bundle": {
     "app": {
      "raw": 7592,

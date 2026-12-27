@@ -129339,7 +129339,7 @@
 "layout for the sake of the FAB.\"",
 "",
 "The test reads every .js and .html file under lib/, app/ and pages/ and",
-"fails on four signs of such room:",
+"fails on five signs of such room:",
 "  1. a padding, margin or scroll-margin class or style computed from --fab-bottom;",
 "  2. a constant or function named for the launcher's room (FAB_ROOM, fabRoom);",
 "  3. a comment line that names the launcher (FAB, launcher, floater, floating",
@@ -129348,12 +129348,18 @@
 "  4. a comment that names the launcher, with 40px or more of padding or margin",
 "     on the right or bottom, as a class or a style, in one of the two lines",
 "     of code after it. The launcher is 56px wide and stands at the lower",
-"     right, so a smaller space, or one on another side, is not room for it.",
-"Room that says nothing of what it is for, such as a bare pb-24, is not seen.",
+"     right, so a smaller space, or one on another side, is not room for it;",
+"  5. a comment that names the launcher, with an `edge:` over 8px in one of the",
+"     two lines of code after it. That is the margin PanelTip.place",
+"     (lib/kits/panel-tip.js) keeps, 8px by default, and it already ends above the bar.",
+"Room that says nothing of what it is for, such as a bare pb-24 or a height",
+"short of the window's, is not seen.",
 "Setting --fab-bottom itself moves the launcher, not the page, and passes."
 ],[],[]],
 
 ["comment","The widest right or bottom padding or margin a line of code sets, in px.",[],[]],
+
+["comment","The margin a line of code gives PanelTip.place, in px.",[],[]],
 
 ["comment","The hits of one file's text, each `<line> <what>`.",[],[]]
 ]],
@@ -167761,10 +167767,7 @@
 
 ["comment","A picked robot's pill can be off either end of the row: bring it to the middle.",[],[]],
 
-["comment",[
-"Under the whole roster, not the pill, so the other pills stay in reach;",
-"the edge clears the FAB's bar along the foot of the page."
-],[],[]],
+["comment","Under the whole roster, not the pill, so the other pills stay in reach.",[],[]],
 
 ["comment","What a drawn card leaves to fill: each version's change container.",[],[]],
 
