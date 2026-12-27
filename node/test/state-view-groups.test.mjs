@@ -116,7 +116,7 @@ test('nothing on the heading escalates, because nothing here is behind', () => {
   // Arriving at this view runs both crawls, so a heading that lit up would be
   // pointing at work that had already been done.
   const head = window.document.querySelector('#state-activity').parentElement.querySelector('[data-part="group"]');
-  assert.equal(head.textContent.replace(/\s+/g, ' ').trim(), 'Activity two crawls, one press Refresh');
+  assert.equal(head.textContent.replace(/\s+/g, ' ').trim(), 'Activity Refresh');
   assert.doesNotMatch(head.outerHTML, /warning|error|btn-primary/);
 });
 

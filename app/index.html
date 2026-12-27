@@ -1133,15 +1133,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         </template>
       </div>
     </div>
-    <!-- The Tending view: the findings tending passes left (lib/kits/findings.js). -->
-    <div x-show="view==='tending'" data-pane="tending" class="h-full overflow-y-auto">
-      <div class="mx-auto px-4 lg:px-6 pt-4 pb-8 lg:pt-6 !max-w-none">
-        <template x-if="tendingSeen">
-          <div x-data="tending()"></div>
-        </template>
-      </div>
-    </div>
-
     <!-- The Tools view: every page the estate declares, in a list beside a
          live preview, with the hub utilities from docs/tools.csv among them.
          Estate-level, its own component and lazy mount. The pane does not
@@ -1703,7 +1694,7 @@ function app(){
   tokenUsageSeen: false, // mount the Token usage pane on its first visit, and keep it
   renderedSeen: false, // mount the Rendered pane on its first visit, and keep it
   renderedTab: '',  // '' (By page) | 'walkthroughs'
-  renderedItem: '', // the open row's target, as pages/<name>.html or view/<key>
+  renderedItem: '', // the open row's target, or the page Walkthroughs is narrowed to, as pages/<name>.html or view/<key>
   tendingTab: '',   // '' (Open) | 'settled'
   tendingItem: '',  // a finding's note id, when a link names one
   tendingRepo: '',  // a filter handed in from a card or a row; not stamped
@@ -3123,10 +3114,11 @@ function app(){
     // Rendered: each page or app view with the merged changes that reached it
     // and the walkthroughs that open on it, an Activity pill
     // (lib/alpineComponents/looks.js). `tab` is its Walkthroughs tab when not
-    // the default By page, and `item` the open row's target.
+    // the default By page, and `item` the open row's target, or the page
+    // the Walkthroughs tab is narrowed to.
     { key: 'rendered', open(u){ this.goRendered({ tab: u.tab, item: u.item }); },
       stamp(p){
-        put(p, { tab: this.renderedTab, item: !this.renderedTab && this.renderedItem });
+        put(p, { tab: this.renderedTab, item: this.renderedItem });
       } },
     // App views, by the promoted page and not the open repository. ?app= takes a slug a
     // manifest declares, or `owner/repo[@ref]:path`; the five appRepo… keys, the older
@@ -3648,7 +3640,7 @@ function app(){
   },
 
   // The views the estate component draws, on one mount.
-  get isEstate(){ return ['stage', 'lists', 'branches', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'props', 'calls', 'research', 'token-usage'].includes(this.view); },
+  get isEstate(){ return ['stage', 'lists', 'branches', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'props', 'calls', 'research', 'token-usage', 'tending'].includes(this.view); },
   // The panes that fill the pane and scroll inside themselves, so the page must not and
   // the chain down to them needs a definite height. Here, since the two ancestors that
   // take the classes are this file's.
@@ -4213,7 +4205,7 @@ function app(){
   // `repo` is a filter a Repos card or a branch row hands in, deliberately not
   // stamped: it narrows a reading, and a shared link should open the whole set.
   goTending(opts = {}){
-    this.tendingSeen = true; this.view = 'tending';
+    this.estateSeen = true; this.tendingSeen = true; this.view = 'tending';
     this.tendingTab = opts.tab === 'settled' ? 'settled' : '';
     this.tendingItem = opts.item || '';
     if ('repo' in opts) this.tendingRepo = opts.repo || '';

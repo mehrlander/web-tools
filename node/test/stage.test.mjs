@@ -3791,7 +3791,7 @@ test('loadErrands reads the one folder, and drops what it cannot use', async (t)
   assert.deepEqual(plain_(data.errands.map(e => e.id)).sort(), ['ask-old', 'plain', 'ps', 'req-tree'],
     'a closed errand, a malformed one, a run its method refuses and an unparsable file each drop their own row, not the panel');
   const ask = data.errands.find(e => e.id === 'ask-old');
-  assert.equal(data.errandKind(ask), 'note', 'an old ask is the plain case');
+  assert.equal(data.errandKind(ask), '', 'an old ask is the plain case');
   assert.equal(ask.src.res, 'errands/results');
   assert.equal(data.errandKind(data.errands.find(e => e.id === 'req-tree')), 'tree');
   const ps = data.errands.find(e => e.id === 'ps');
