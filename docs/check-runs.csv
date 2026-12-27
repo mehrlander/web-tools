@@ -1,5 +1,5 @@
 repo,file,run,occasion,name,covers,decides,acts
-mehrlander/web-tools,.githooks/commit-msg,,a commit,Commit message hook,,blocking,the commit waits until its author fixes it
+mehrlander/web-tools,.githooks/commit-msg,commit-msg,a commit,Commit message hook,,blocking,the commit waits until its author fixes it
 mehrlander/web-tools,.github/workflows/test.yml,test,a pull request,Test suite,suite,blocking,the merge waits for a pass
 mehrlander/web-tools,.github/workflows/test.yml,test,a push to main,Test suite,suite,after the fact,the Testing standing session arranges a fix
 mehrlander/web-tools,.github/workflows/test.yml,edit-policy,a pull request,Edit policy,,blocking,the merge waits for a pass
@@ -11,9 +11,9 @@ mehrlander/web-tools,.github/workflows/doc-route.yml,route,a pull request,Docume
 mehrlander/web-tools,.github/workflows/doc-route.yml,route,a push to main,Document holds,,after the fact,a report; the job never fails here
 mehrlander/web-tools,.github/workflows/walkthrough.yml,walkthrough,a pull request opened or edited,Walkthrough line,,blocking,the merge of a page change waits for the line; the job itself stays green
 mehrlander/web-tools,.github/workflows/page-measures.yml,measure,a pull request that changes a page,Page measures,npm run test:page-measures,non-blocking,the session that opened the pull request reads the report
-mehrlander/web-tools,node/testing/run.mjs,,"a request, while editing",Tests for the changed files,,non-blocking,the author reads it before committing
+mehrlander/web-tools,node/testing/run.mjs,changed files,"a request, while editing",Tests for the changed files,,non-blocking,the author reads it before committing
 mehrlander/web-tools,.github/workflows/browser-checks.yml,run,a nightly run on main,Browser checks,browser,after the fact,the Testing standing session arranges a fix
-mehrlander/web-tools,package.json,,a request,"Live-site checks, one npm script each",npm run test:showing-live;npm run test:showing-refs-live;npm run test:top-mode-live;npm run test:webkit-reload-isolate,non-blocking,whoever started it reads the output
+mehrlander/web-tools,package.json,live site,a request,"Live-site checks, one npm script each",npm run test:showing-live;npm run test:showing-refs-live;npm run test:top-mode-live;npm run test:webkit-reload-isolate,non-blocking,whoever started it reads the output
 mehrlander/web-tools,package.json,probes,a request,Probes that print a measurement,npm run test:drop-cue-shots;npm run test:pdf-versions;npm run test:showing-modes;npm run test:showing-refs;npm run test:showing-selection;npm run test:showing-version-map;npm run test:toss-top-probe,no decision,nobody: the script holds nothing to its measurement
 mehrlander/home,.github/workflows/verify.yml,artifacts,a request,"Home artifacts, on GitHub",,non-blocking,whoever started it reads the output
 mehrlander/home,.github/workflows/verify.yml,windows-regressions,a request,"Home on Windows, on GitHub",,non-blocking,whoever started it reads the output
