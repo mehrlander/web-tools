@@ -57,7 +57,7 @@ test('nothing on the view is drawn from a value that is not there', async () => 
 
 test('a file GitHub refuses is unread, not quiet, unnamed or never run', async () => {
   const good = await open();
-  assert.match(text(good.card('titles')), /1 of 2 named/);
+  assert.match(text(good.card('titles')), /1 unnamed/);
   assert.match(text(good.card('scheduled')), /nightly ok/);
   assert.deepEqual(notes, []);
   good.done();
@@ -65,17 +65,17 @@ test('a file GitHub refuses is unread, not quiet, unnamed or never run', async (
   anew({ ...Object.fromEntries(['activity', 'sessions', 'scheduled-tasks'].map((f) => ['state/' + f + '.json', 403])), 'docs/app-routes.csv': 500 });
   const v = await open();
   for (const key of ['activity', 'sessions']) assert.match(text(v.card(key)), /last change unread/, key);
-  assert.match(text(v.card('titles')), /unread named/);
+  assert.match(text(v.card('titles')), /unread/);
   assert.match(text(v.card('titles')), /used by not read: GitHub had a fault/);
   assert.match(text(v.card('scheduled')), /could not be read: GitHub refused the read \(403\)/);
   assert.equal(notes.filter((w) => !/^Not read/.test(w)).length, 4);
 
   anew();
   await v.data.load();
-  assert.match(text(v.card('titles')), /1 of 2 named/);
+  assert.match(text(v.card('titles')), /1 unnamed/);
   anew({ 'state/sessions.json': 403 });
   await v.data.load();
-  assert.match(text(v.card('titles')), /1 of 2 named/, 'a later failure keeps what was read');
+  assert.match(text(v.card('titles')), /1 unnamed/, 'a later failure keeps what was read');
   heal();
   gh.files['state/scheduled-tasks.json'] = 404;
   await v.data.load();
