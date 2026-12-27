@@ -125,7 +125,7 @@
     <div class="flex flex-wrap items-center gap-3">
       <div class="badge badge-outline gap-1.5 py-3 text-xs">
         <span class="w-2 h-2 rounded-full bg-success"></span>
-        <span id="activeDatasetLabel">AFRS Actuals &amp; Allocations (24 rows)</span>
+        <span id="activeDatasetLabel">Made-up figures (24 rows)</span>
       </div>
       <div class="join">
         <button id="btnTabPivot" class="btn btn-sm join-item btn-primary" onclick="setTab('pivot')">
@@ -329,7 +329,7 @@
       <span class="badge badge-sm badge-success">Live Engine</span>
       <span>Form: <strong>Tabular Hierarchy</strong></span>
       <span class="opacity-30">|</span>
-      <span id="footerRecordSummary">24 Records | 4 Divisions | 8 Programs</span>
+      <span id="footerRecordSummary"></span>
     </div>
     <div class="opacity-60 font-mono">
       web-tools &bull; pages/pivot-table.html
@@ -408,10 +408,12 @@
     // -------------------------------------------------------------
     // Formatters
     // -------------------------------------------------------------
-    function formatAccounting(val, isFTE = false) {
+    // `unit` is what the figure counts: 'usd', 'fte' or, for a count of records, 'count'.
+    function formatAccounting(val, unit = 'usd') {
       if (val === null || val === undefined || isNaN(val)) return '-';
       if (val === 0) return '-';
-      if (isFTE) return val.toFixed(1);
+      if (unit === 'count') return val.toLocaleString('en-US');
+      if (unit === 'fte') return val.toFixed(1);
       const absVal = Math.round(Math.abs(val)).toLocaleString('en-US');
       if (val < 0) return `($${absVal})`;
       return `$${absVal}`;
@@ -460,7 +462,7 @@
       const useDataBars = document.getElementById('chkDataBars').checked;
 
       const hasHierarchy = row2Field !== 'None' && row2Field !== row1Field;
-      const isFTE = measureField === 'FTE';
+      const unit = aggFunc === 'COUNT' ? 'count' : measureField === 'FTE' ? 'fte' : 'usd';
 
       // Column dimension values
       const colKeys = [...new Set(RAW_RECORDS.map(d => d[colField]))].sort();
@@ -581,10 +583,10 @@
 
           colKeys.forEach(c => {
             const v = r1SubtotalAggs[c];
-            rowHtml += `<td class="pivot-num font-semibold">${formatAccounting(v, isFTE)}</td>`;
+            rowHtml += `<td class="pivot-num font-semibold">${formatAccounting(v, unit)}</td>`;
           });
           if (showGrandTotals) {
-            rowHtml += `<td class="pivot-num font-bold bg-base-200/50">${formatAccounting(r1RowSubtotal, isFTE)}</td>`;
+            rowHtml += `<td class="pivot-num font-bold bg-base-200/50">${formatAccounting(r1RowSubtotal, unit)}</td>`;
           }
           tr.innerHTML = rowHtml;
           tbody.appendChild(tr);
@@ -617,7 +619,7 @@
             childRowAccum.push(...rawVals);
 
             let cellStyle = '';
-            let contentHtml = formatAccounting(agg, isFTE);
+            let contentHtml = formatAccounting(agg, unit);
 
             if (useHeatmap && agg !== 0) {
               const ratio = (agg - minVal) / (maxVal - minVal || 1);
@@ -629,7 +631,7 @@
               contentHtml = `
                 <div class="data-bar-wrapper">
                   <div class="data-bar-fill ${isPos ? 'bar-pos' : 'bar-neg'}" style="${isPos ? 'left:50%' : 'right:50%'}; width:${barWidth / 2}%;"></div>
-                  <span class="relative z-10 w-full text-right">${formatAccounting(agg, isFTE)}</span>
+                  <span class="relative z-10 w-full text-right">${formatAccounting(agg, unit)}</span>
                 </div>
               `;
             }
@@ -639,7 +641,7 @@
 
           if (showGrandTotals) {
             const rowTot = computeAgg(childRowAccum);
-            rowHtml += `<td class="pivot-num font-semibold bg-base-200/30">${formatAccounting(rowTot, isFTE)}</td>`;
+            rowHtml += `<td class="pivot-num font-semibold bg-base-200/30">${formatAccounting(rowTot, unit)}</td>`;
           }
 
           tr.innerHTML = rowHtml;
@@ -653,42 +655,40 @@
           let subHtml = `<td class="pl-4 font-bold">Total ${r1}</td>`;
 
           colKeys.forEach(c => {
-            subHtml += `<td class="pivot-num font-semibold">${formatAccounting(r1SubtotalAggs[c], isFTE)}</td>`;
+            subHtml += `<td class="pivot-num font-semibold">${formatAccounting(r1SubtotalAggs[c], unit)}</td>`;
           });
           if (showGrandTotals) {
-            subHtml += `<td class="pivot-num font-bold">${formatAccounting(r1RowSubtotal, isFTE)}</td>`;
+            subHtml += `<td class="pivot-num font-bold">${formatAccounting(r1RowSubtotal, unit)}</td>`;
           }
           subTr.innerHTML = subHtml;
           tbody.appendChild(subTr);
         }
       });
 
-      // Grand Total Row
+      // Grand Total Row, and the card above that names the total either way
+      const overallTotal = computeAgg(colKeys.flatMap(c => colGrandValues[c]));
+      document.getElementById('statGrandTotal').textContent = formatAccounting(overallTotal, unit);
       if (showGrandTotals) {
         const grandTr = document.createElement('tr');
         grandTr.className = 'grandtotal-row';
         let grandHtml = `<td ${hasHierarchy ? 'colspan="2"' : ''}>Grand Total</td>`;
 
-        let allValuesEverywhere = [];
         colKeys.forEach(c => {
           const colAgg = computeAgg(colGrandValues[c]);
-          allValuesEverywhere.push(...colGrandValues[c]);
-          grandHtml += `<td class="pivot-num font-bold">${formatAccounting(colAgg, isFTE)}</td>`;
+          grandHtml += `<td class="pivot-num font-bold">${formatAccounting(colAgg, unit)}</td>`;
         });
-        const overallTotal = computeAgg(allValuesEverywhere);
-        grandHtml += `<td class="pivot-num font-bold">${formatAccounting(overallTotal, isFTE)}</td>`;
+        grandHtml += `<td class="pivot-num font-bold">${formatAccounting(overallTotal, unit)}</td>`;
 
         grandTr.innerHTML = grandHtml;
         tbody.appendChild(grandTr);
-
-        // Update stats
-        document.getElementById('statGrandTotal').textContent = formatAccounting(overallTotal, isFTE);
       }
 
       table.appendChild(tbody);
 
       // Header summary stats
       document.getElementById('statSourceRecords').textContent = RAW_RECORDS.length;
+      const kinds = key => new Set(RAW_RECORDS.map(r => r[key])).size;
+      document.getElementById('footerRecordSummary').textContent = `${RAW_RECORDS.length} Records | ${kinds('Division')} Divisions | ${kinds('Program')} Programs`;
       document.getElementById('statComputedCells').textContent = totalComputedCells;
       document.getElementById('statActiveAgg').textContent = `${aggFunc} (${measureField})`;
     }

@@ -37,7 +37,8 @@
     document.body?.replaceChildren(box);
   };
   try {
-    const ref = new URLSearchParams(location.search).get('use');
+    const q = new URLSearchParams(location.search);
+    const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
     if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
     else await import('../dist/web-tools.js');
     try {
@@ -67,7 +68,7 @@
     <span class="flex-none text-xs text-base-content/60">Group</span>
     <template x-for="g in GROUPINGS" :key="g.key">
       <button type="button" class="btn btn-xs flex-none gap-1 rounded-full" :class="by === g.key ? 'btn-primary' : 'btn-ghost border-base-300'"
-              :aria-pressed="by === g.key" @click="group(g.key)">
+              :aria-pressed="by === g.key" @click="group(g.key)" :data-title-tip="g.key === 'initiative' && unnamed || null">
         <i class="ph" :class="g.icon"></i><span x-text="g.label"></span>
         <span class="font-mono tabular-nums opacity-70" x-text="groupCount(g.key)"></span>
       </button>
@@ -82,7 +83,8 @@
       <span class="loading loading-spinner loading-sm"></span><span x-text="src"></span>
     </div>
     <div x-show="error" role="alert" class="flex flex-wrap items-center gap-2 rounded-lg border border-base-300 bg-base-100 p-4 text-sm">
-      <i class="ph ph-warning text-error"></i><span x-text="error"></span>
+      <i class="ph ph-warning text-error"></i><span class="text-base" x-text="error"></span>
+      <button type="button" class="btn btn-sm" @click="init()">Try again</button>
       <button type="button" class="btn btn-xs btn-outline" @click="window.ghAuth?.prompt('Paste a GitHub token for private repos and branches.')">
         <i class="ph ph-key"></i> Token
       </button>
@@ -189,9 +191,10 @@
         { key: 'initiative', label: 'Initiative', icon: 'ph-flag' },
         { key: 'area', label: 'Area', icon: 'ph-folder-simple' },
       ],
-      src: '', s: null, _inits: null, error: '', by: 'workstream', sel: '', day: '', mdUrl: '',
+      src: '', s: null, _inits: null, error: '', unnamed: '', by: 'workstream', sel: '', day: '', mdUrl: '',
       async init() {
         await window.__depsReady;
+        this.error = '';
         const h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
         const q = new URLSearchParams(location.search);
         this.src = h.get('src') || q.get('src') || '';
@@ -200,13 +203,21 @@
         if (!this.src) return;
         const a = window.RepoAddress.parse(this.src);
         if (!a || !a.path) { this.error = 'Not a survey address: ' + this.src; return; }
-        const gh = (repo, ref) => new window.GH({ token: window.TOKEN, repo, ref });
+        if (!this.listening) {
+          this.listening = true;
+          window.addEventListener('hashchange', () => { if ((new URLSearchParams(location.hash.slice(1)).get('src') || this.src) !== this.src) location.reload(); });
+        }
+        const noted = (e, why) => window.__note?.(e, { where: 'pages/session-survey.html', why });
+        const read = (repo, ref, path) => window.GH.job('Session survey: read', 'arrival', () => new window.GH({ token: window.TOKEN, repo, ref }).get(path));
         let s;
-        try { s = JSON.parse((await gh(a.repo, a.ref || 'main').get(a.path)).text); }
-        catch (err) { this.error = `${a.repo}:${a.path} could not be read (${err.status || err.message || err})`; return; }
+        try { s = JSON.parse((await read(a.repo, a.ref || 'main', a.path)).text); }
+        catch (err) { this.error = `${a.repo}:${a.path} could not be read: ${window.GH.why(err)}`; return noted(err, 'The survey is not shown'); }
         let inits = [];
-        try { inits = this.csv((await gh('mehrlander/web-tools', 'main').get('docs/aims-initiatives.csv')).text); } catch {}
-        this.load(s, inits, a);
+        this.unnamed = '';
+        try { inits = window.Csv.rows((await read('mehrlander/web-tools', 'main', 'docs/aims-initiatives.csv')).text); }
+        catch (err) { this.unnamed = 'Their names could not be read, so the groups are headed by their keys: ' + window.GH.why(err); noted(err, 'The initiatives are shown by their keys'); }
+        try { this.load(s, inits, a); }
+        catch (err) { this.s = null; this.error = `${a.repo}:${a.path} is not a survey/1 file.`; noted(err, 'The survey is not shown'); }
       },
       // The file, given: the test calls this with a fixture.
       load(s, inits = [], a = null) {
@@ -218,13 +229,8 @@
         this.s = s;
         this.$nextTick(() => this.mount());
       },
-      csv(text) {
-        const rows = String(text).trim().split(/\r?\n/).map(l => [...l.matchAll(/("([^"]*(?:""[^"]*)*)"|[^,]*)(,|$)/g)]
-          .slice(0, -1).map(m => (m[2] !== undefined ? m[2].replace(/""/g, '"') : m[1])));
-        const [head, ...body] = rows;
-        return body.map(r => Object.fromEntries(head.map((k, i) => [k, r[i] ?? ''])));
-      },
-      groupCount(key) { return model && this.s ? model.groups[key].length : ''; },
+      // `s` first: a redraw waits for what it read, and `model` is a plain variable.
+      groupCount(key) { return this.s && model ? model.groups[key].length : ''; },
       group(key) {
         if (this.by === key) return;
         this.by = key;
