@@ -146919,11 +146919,11 @@ window.ProgramTalk = {\n\
 \n\
  \n\
 \n\
+\n\
  \n\
- \n\
-  function shardPlan(prev, next, listed) {\n\
+  function shardPlan(prev, next, listed, behind = []) {\n\
     const have = new Set(listed || []);\n\
-    const moved = new Set(changedRepos(prev, next));\n\
+    const moved = new Set([...changedRepos(prev, next), ...behind]);\n\
     const repos = Object.keys(next?.repos || {}).sort();\n\
     const want = new Set(repos.map(shardPath));\n\
     return {\n\
@@ -146937,15 +146937,39 @@ window.ProgramTalk = {\n\
 \n\
 \n\
  \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
   async function saveShards(reg, prev, next, { via = '', dryRun = false } = {}) {\n\
-    const listed = await reg.ls(SHARD_DIR, { ...(reg.constructor.FRESH || {}), ref: 'main' })\n\
-      .then(fs => fs.filter(f => f.type === 'file').map(f => f.path))\n\
+    const now = { ...(reg.constructor.FRESH || {}), ref: 'main' };\n\
+    const found = await reg.ls(SHARD_DIR, now)\n\
+      .then(fs => fs.filter(f => f.type === 'file'))\n\
       .catch(e => { if (e?.status === 404) return []; throw e; });\n\
-    const plan = shardPlan(prev, next, listed);\n\
-    if (!plan.write.length && !plan.remove.length) return null;\n\
-    if (dryRun) return plan;\n\
+    const shaAt = new Map(found.map(f => [f.path, f.sha]));\n\
+    const bytes = (doc, r) => new TextEncoder().encode(JSON.stringify(shardDoc(r, doc.repos[r])));\n\
+    const planFor = async (was, doc) => {\n\
+      const behind = [];\n\
+      for (const r of Object.keys(doc?.repos || {})) {\n\
+        const sha = shaAt.get(shardPath(r));\n\
+ \n\
+        if (sha && await reg.constructor.gitSha(bytes(doc, r)).catch(() => sha) !== sha) behind.push(r);\n\
+      }\n\
+      const plan = shardPlan(was, doc, found.map(f => f.path), behind);\n\
+      return plan.write.length || plan.remove.length ? plan : null;\n\
+    };\n\
+ \n\
+ \n\
+    const moved = changedRepos(prev, next).length;\n\
+    let doc = moved ? next : prev, plan = await planFor(prev, doc);\n\
+    if (plan && !moved) {\n\
+      doc = JSON.parse((await reg.get(CACHE_PATH, now)).text);\n\
+      plan = await planFor(doc, doc);\n\
+    }\n\
+    if (!plan || dryRun) return plan;\n\
     const files = [\n\
-      ...plan.write.map(r => ({ path: shardPath(r), bytes: new TextEncoder().encode(JSON.stringify(shardDoc(r, next.repos[r]))) })),\n\
+      ...plan.write.map(r => ({ path: shardPath(r), bytes: bytes(doc, r) })),\n\
       ...plan.remove.map(p => ({ path: p, sha: null })),\n\
     ];\n\
     await reg.commitFiles(files, { branch: 'main', message: 'Update activity cache (state/activity/)' + via });\n\
