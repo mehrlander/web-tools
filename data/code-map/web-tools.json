@@ -235,8 +235,8 @@
    "path": "pages/dictate.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 5424,
-   "bytes": 330953,
+   "lines": 5649,
+   "bytes": 347106,
    "tests": 13,
    "boot": "standalone",
    "reads": [
@@ -736,7 +736,7 @@
    "family": "loader",
    "lines": 402,
    "bytes": 21103,
-   "tests": 137,
+   "tests": 138,
    "bundle": {
     "app": {
      "raw": 12987,
@@ -2771,17 +2771,17 @@
    "path": "lib/alpineComponents/session-repos.js",
    "layer": "component",
    "family": "alpineComponents/session-repos",
-   "lines": 498,
-   "bytes": 31990,
+   "lines": 499,
+   "bytes": 32086,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 25628,
-     "gz": 8122
+     "raw": 25658,
+     "gz": 8140
     },
     "lib": {
-     "raw": 25628,
-     "gz": 8122
+     "raw": 25658,
+     "gz": 8140
     }
    }
   },
@@ -3084,7 +3084,7 @@
    "family": "loader",
    "lines": 312,
    "bytes": 15605,
-   "tests": 13,
+   "tests": 14,
    "bundle": {
     "app": {
      "raw": 10058,
@@ -3850,7 +3850,7 @@
    "family": "kits/dictate-*",
    "lines": 330,
    "bytes": 17059,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "lib": {
      "raw": 11588,
@@ -5546,7 +5546,7 @@
    "family": "kits/md-*",
    "lines": 977,
    "bytes": 53480,
-   "tests": 14,
+   "tests": 15,
    "bundle": {
     "app": {
      "raw": 25036,
@@ -5689,7 +5689,7 @@
    "family": "kits/md-*",
    "lines": 329,
    "bytes": 18671,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "lib": {
      "raw": 10334,
@@ -17098,11 +17098,6 @@
   {
    "from": "pages/dictate.html",
    "to": "lib/gh-store.js",
-   "kind": "loads"
-  },
-  {
-   "from": "pages/dictate.html",
-   "to": "lib/gh-transfer.js",
    "kind": "loads"
   },
   {

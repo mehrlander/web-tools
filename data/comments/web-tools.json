@@ -33186,6 +33186,8 @@
 "first fold that holds repos is the one that mounts."
 ],[],[]],
 
+["comment","The tab may have been left by then, with nothing to draw in.",[],[]],
+
 ["comment","the tab was left before this tick",[],[]],
 
 ["comment",[
@@ -123478,6 +123480,40 @@
 "rather than mocked away."
 ],[],[]]
 ]],
+["node/test/dictate-keeps.test.mjs",[
+["header",[
+"pages/dictate.html keeps what was said and typed until its reader sends it or",
+"lets it go: a file that does not open, a script or a kit that does not load, a",
+"save that answers late, a browser that stores nothing.",
+"",
+"The page's own component runs over its own markup, with the real Alpine, the",
+"real kits and the real client over a map of files (fake-gh.mjs). jsdom has no",
+"layout, so nothing is drawn: what a face looks like, and the gestures, are",
+"dictate-page.mjs's, in a browser."
+],[],[]],
+
+["comment","Open the page at an address. `missing` are the scripts that do not load.",[],[]],
+
+["comment","own way: the page's inline script, which is no file of lib/",[],[]],
+
+["comment","A button in sight, by its words. Null compares safely where a missing one is the point.",[],[]],
+
+["comment","A line that stays above the text, by its key.",[],[]],
+
+["comment","GitHub's copy moved while an edit of the one before it was held here.",[],[]],
+
+["comment","Jot and Drop, with the save held while something else happens on the page.",[],[]],
+
+["comment","Half past six in the evening, where the UTC day is already the next one.",[],[]],
+
+["comment","The Send sheet, and what each of its buttons hands over.",[],[]],
+
+["comment","gh-auth.js puts its form up for a refusal of any request that is not quiet.",[],[]],
+
+["comment","The autocorrect list, a file of the registry that others write too.",[],[]],
+
+["comment","as it is once the page has been hidden",[],[]]
+]],
 ["node/test/dictate-offer.test.mjs",[
 ["header",[
 "dictate-offer.test.mjs — \"Bring back\" outlives a silence.",
@@ -124360,6 +124396,14 @@
 "The mouse rests on a paragraph, which puts its badge up, and a click on",
 "that paragraph's first word places the caret rather than opening a note."
 ],[],[]],
+
+["comment",[
+"WHAT A FAILURE LEAVES ON SCREEN. dictate-keeps.test.mjs holds what is kept;",
+"here are the parts that need a browser: that the document is drawn while a",
+"script is late and marked once it comes, and that each way on can be tapped."
+],[],[]],
+
+["comment","The page's own code, which holds the notice every other failure uses.",[],[]],
 
 ["comment",[
 "THE PROPOSAL QUEUE: with &proposed, the Text collection's proposals for",
@@ -132469,8 +132513,6 @@
 "says a file is not there. GitHub's client gives a dropped connection the",
 "status 0 (lib/gh-api.js), so a test that a status is set lets it through."
 ],[],[]],
-
-["comment","Dictate's autocorrect list, the method taken from the page as it stands.",[],[]],
 
 ["comment",[
 "The app's crawls fold what they read into a stored file (state/configs.json,",
@@ -165491,15 +165533,13 @@
 "  SAVE TO GITHUB as the first row, so committing is one destination among",
 "  the places the edit can go rather than a button of its own.",
 "",
-"  SAVE WRITES WITH THE SHA IT LOADED, AND NOTHING ELSE. It does not go",
-"  through GH.prototype.save, whose recovery answers a 409 by fetching the",
-"  current sha and writing again: right for the estate's own JSON, and a",
-"  silent overwrite of somebody else's edit here. A conflict is reported, the",
-"  buffer stays, and Reload is the way back to what GitHub holds.",
+"  SAVE WRITES WITH THE SHA IT LOADED, AND NOTHING ELSE (putFile), so a file",
+"  somebody else has changed since is refused, never written over.",
 "",
-"  THE DRAFT IS KEYED TO THE FILE and carries the sha it was begun from, so an",
-"  interrupted edit reopens in the file it belongs to, and a save of it still",
-"  conflicts if the file moved in the meantime.",
+"  THE DRAFT IS KEYED TO THE FILE and carries the sha it was begun from. Where",
+"  the file has moved by the next arrival, the edit is put onto the newer copy",
+"  (bringOnto) and the page says so; where both changed the same lines it is",
+"  left as it was, and saving it is still refused.",
 "",
 "  NOTHING STARTS LISTENING ON ARRIVAL. The remembered grant opens a blank",
 "  page into the microphone, which is what a blank page is for; a document is",
@@ -165629,7 +165669,7 @@
 "",
 "The build is the same loader with GH.prototype.get served from an inlined",
 "cache, so every gh.load below still runs and simply costs no network. One",
-"same-origin request of 189k (64k over the wire) replaces the fourteen.",
+"same-origin request replaces the fourteen.",
 "",
 "It is walked from THIS page's reach (node/build/build.mjs), not the whole",
 "library: dist/web-tools.js would be 1.4 MB gzipped for a page that touches",
@@ -165638,7 +165678,10 @@
 "",
 "?use=<ref> keeps working the way the app's does: the build is fetched from",
 "raw.githubusercontent at that ref and blob-imported, since jsDelivr's /gh/",
-"cache holds a branch name for hours and a preview has to be the tip."
+"cache holds a branch name for hours and a preview has to be the tip.",
+"",
+"NOTHING ELSE CAN SAY THAT THIS DID NOT COME: the notice for a page that did",
+"not start is in it (lib/gh-auth.js). So the page says it, in its own styles."
 ],[],[]],
 
 ["comment",[
@@ -165669,6 +165712,11 @@
 ],[],[]],
 
 ["comment",[
+"The menu the unsaved mark opens. Loaded for every arrival, since a file that",
+"is not markdown never loads the rendered view's kits."
+],[],[]],
+
+["comment",[
 "What a handoff displaced, kept so replacing is not discarding. One slot,",
 "overwritten by the next arrival and spent by restoring it: a queue here",
 "would be a second draft store nobody asked for."
@@ -165678,6 +165726,13 @@
 "Which selection: 'native' (the default) or 'painted'. A new key on",
 "2026-10-01, when native became the default, so a 'painted' left under the",
 "old 'dictate:sel' by trying the option before then holds nobody back."
+],[],[]],
+
+["comment","Whether it was stored. A browser with no room, or told to keep nothing, throws.",[],[]],
+
+["comment",[
+"A failure the page goes on without: `why` is what is missing. window.__note",
+"(lib/gh-boot.js) keeps it, where a toast is gone in seconds. `fail` says it too."
 ],[],[]],
 
 ["comment",[
@@ -165693,15 +165748,25 @@
 ],[],[]],
 
 ["comment",[
-"The proposal queue, reviewed: meaningful only beside ?file=. A value",
-"stages one kind of proposal (mdVariants.kind: 'edit' or 'tighten'), which",
-"is how each of the Waiting view's two tabs opens only what it listed."
+"ONE FILE, ONE DRAFT, whichever way its address is written: main is the branch",
+"read where an address names none. A draft from before 2026-12-28 can be under",
+"the bare form (OLD_DRAFT), and storedDraft looks there second."
 ],[],[]],
 
 ["comment",[
-"Base64 of UTF-8, through gh-api.js's chunked encoder: a spread of a whole",
-"document's bytes into String.fromCharCode overruns the argument limit",
-"somewhere past 100 KB."
+"The proposal queue, reviewed: meaningful only beside ?file=. A value",
+"stages one kind of proposal (mdVariants.kind: 'edit' or 'tighten')."
+],[],[]],
+
+["comment",[
+"THE PAGE WORKS IN LF, whatever the file's lines end with: a text field turns",
+"CRLF into LF as it is typed in, which rewrote every line of such a file. What",
+"is written goes back to the file's own ends (`asFile`)."
+],[],[]],
+
+["comment",[
+"Two edits of one text as one text, by lines (D is jsdiff). A change both made",
+"is made once; null where they changed the same or touching lines differently."
 ],[],[]],
 
 ["comment",[
@@ -165733,6 +165798,10 @@
 
 ["comment","null = never fetched, [] = fetched and empty",[],[]],
 
+["comment","the list says the file's repository is private",[],[]],
+
+["comment","why the list did not read; a change to it on its way",[],[]],
+
 ["comment",[
 "how many characters came back from a draft",
 "Of those, how many arrived from a composer on another page, and what",
@@ -165745,21 +165814,40 @@
 "ordinary case: nothing was here, or it has already been brought back."
 ],[],[]],
 
+["comment","The offer to bring it back, made again on the page a filing left blank.",[],[]],
+
 ["comment",[
 "── File mode ───────────────────────────────────────────────────────",
 "`fileBase` is the text GitHub holds at `fileSha`, as far as this page",
 "knows, and `dirty` is the buffer measured against it."
 ],[],[]],
 
+["comment",[
+"No file on screen yet, or a newer copy on its way over the one there:",
+"words written now would go when it arrives, so the mic and the keys wait."
+],[],[]],
+
+["comment",[
+"the browser refused to store what is on the page",
+"The file's copy on GitHub is newer than the one the edit was begun from:",
+"'brought' onto it, left 'apart' from it, or a save 'refused' for it."
+],[],[]],
+
+["comment","?proposed= showed none: 'held' behind an edit, or why they did not read",[],[]],
+
+["comment",[
+"WHAT STAYS TRUE UNTIL SOMEBODY ACTS ON IT, a line each above the text. A",
+"toast is gone in seconds, and the page behind it then looks sound."
+],[],[]],
+
 ["comment","The line under the name on a phone: the repository and the folders.",[],[]],
 
 ["comment",[
-"Which face of the file the pane shows. Rendered is where a markdown file",
-"opens: the document as it reads, still aimed at by offset into its source",
-"through kits/md-surface.js, so the pad, the pins, the long press and the",
-"voice all work on it. Source is the markdown itself; Changes is the",
-"document against what GitHub holds, read-only.",
-"A stored 'changes' is from before that face was retired, and opens Rendered."
+"Rendered is where a markdown file opens: the document as it reads, still",
+"aimed at by offset into its source through kits/md-surface.js, so the pad,",
+"the pins, the long press and the voice all work on it. Source is the",
+"markdown itself. The six faces (FACES) are these two with the marks on or",
+"off, or GitHub's copy in their place (setFace)."
 ],[],[]],
 
 ["comment",[
@@ -165767,6 +165855,11 @@
 "The reader's notes, as records anchored to GitHub's copy (kits/",
 "dictate-record.js), on a block whether or not it changed. They are not",
 "part of any commit: they leave the page in the record Send hands over."
+],[],[]],
+
+["comment",[
+"A draft's notes as they were stored, { notes, base }, while the kit that",
+"places them is not there (placeNotes). save() writes them back so."
 ],[],[]],
 
 ["comment","the blob fileBase is; the record's line numbers count in it",[],[]],
@@ -165817,10 +165910,7 @@
 "the card a mouse is over, for its bar",
 "the unchanged block a mouse is over, for its outline (markBlock)",
 "a card picked by its number: { i, at }, while the caret stays at `at`",
-"a desk's card taken by a click beside its words: keys turn it, no caret"
-],[],[]],
-
-["comment",[
+"a desk's card taken by a click beside its words: keys turn it, no caret",
 "File mode's Send: what rides. The record (changes and notes, kits/",
 "dictate-record.js), the edit as a patch, or the whole file; the record",
 "as markdown or as JSON; and whether the sheet shows it."
@@ -165855,6 +165945,20 @@
 "The seam itself is not held here: it is read from the kit each paint,",
 "so the step-back key moves the marker by moving the caret and no second",
 "notion of \"where\" can drift from the first."
+],[],[]],
+
+["comment",[
+"THE TEXT THE PAGE OPENED ON IS THE FIRST STEP, and Undo stops at it. The",
+"kit counts putting it there as a change to an empty page, so one Undo on",
+"a file just opened emptied it, and Save would then commit an empty file.",
+"`opened` is that text, and `atOpen` whether nothing has changed since."
+],[],[]],
+
+["comment",[
+"The edit Clear all edits took away where that also brought a newer copy of",
+"the file, { text, sha, moved }. Undo past it is back to an edit of the",
+"older copy, so the older sha is back with it, and a save is refused",
+"instead of taking out what somebody else had added. Redo brings the newer."
 ],[],[]],
 
 ["comment",[
@@ -165981,6 +166085,11 @@
 ],[],[]],
 
 ["comment",[
+"Typed words are kept as they are typed, as spoken ones are: a phone can",
+"close the page under an open keyboard."
+],[],[]],
+
+["comment",[
 "Paint AFTER binding, not only from onText. A restored draft is",
 "assigned in init(), which runs before $refs.body exists, so its",
 "paint had nowhere to land and the page came back blank with the",
@@ -166002,19 +166111,26 @@
 
 ["comment",[
 "── File mode: load and save ──────────────────────────────────────",
+"The draft this device holds of the file, or null."
+],[],[]],
+
+["comment",[
 "A held draft wins over the file, with the sha it was begun from, so",
 "saving it conflicts if the file moved since. `fresh` discards it,",
-"which is what Reload and the band's Start fresh mean here."
+"which is what Clear all edits means here."
 ],[],[]],
 
 ["comment","Read-modify-write: pinned to the ref the save PUTs to, never the selection.",[],[]],
 
 ["comment",[
-"NOTES OUTLIVE THE EDIT. A fresh start (Clear all edits, Reload)",
-"drops the changes and keeps the notes, which are about the file",
-"rather than about the edit; where GitHub's copy moved since they",
-"were written, each is found again by its quote, and one that",
-"cannot be is kept unplaced and said so."
+"NOTES OUTLIVE THE EDIT. A fresh start (Clear all edits) drops the",
+"changes and keeps the notes, which are about the file rather than",
+"about the edit."
+],[],[]],
+
+["comment",[
+"After Clear all edits one Undo reaches the edit, so only the first",
+"text is the opening one."
 ],[],[]],
 
 ["comment",[
@@ -166023,10 +166139,24 @@
 ],[],[]],
 
 ["comment",[
+"Left apart, the edit keeps the sha it was begun from, so GitHub goes",
+"on refusing to save it over the newer copy."
+],[],[]],
+
+["comment",[
 "A document opens at its top with the caret there, so the first",
 "spoken word lands where the reader is looking. The painter follows",
 "growth to the end when no range is set, which is right for a note",
 "and would open every file on its last line."
+],[],[]],
+
+["comment","The time to the file's text, or to the line that stands for it (lib/gh-boot.js).",[],[]],
+
+["comment",[
+"A HELD EDIT, ON THE COPY GITHUB HOLDS NOW: the lines it changed in the copy",
+"it was begun from, changed in the new one, so the text has both. Null where",
+"both changed the same lines, or the older copy or jsdiff does not load; a",
+"guess there would take somebody's lines out."
 ],[],[]],
 
 ["comment",[
@@ -166038,14 +166168,16 @@
 "for a yes or no. A failure says so and opens the file as it stands."
 ],[],[]],
 
+["comment","its blocks are what a proposal is for",[],[]],
+
 ["comment",[
 "Rejected in the Docs reader or Text Lab: a down vote in reviews.jsonl",
 "with no up vote. It stays rejected, so it is not staged again."
 ],[],[]],
 
 ["comment",[
-"The block's pick decides its kind, as it does in the Waiting",
-"view's count, so a link from there opens what it counted."
+"The block's pick decides its kind, as it does where the proposals",
+"are counted (kits/md-variants.js)."
 ],[],[]],
 
 ["comment",[
@@ -166053,12 +166185,6 @@
 "The renderers load on first use, so a blank page and a source-only",
 "session pay nothing for them. Literal paths, so the pre-build carries",
 "them all the same."
-],[],[]],
-
-["comment",[
-"jsdiff, for the change marks, through md-diff's own loader so the",
-"Changes face and the marks share one copy. Without it the marks are",
-"simply absent."
 ],[],[]],
 
 ["comment",[
@@ -166073,6 +166199,19 @@
 "What the notes and the record need, and nothing that draws: the",
 "alignment (md-diff, md-surface's units) and the record kit. A Source",
 "session pays for these and not for the renderer."
+],[],[]],
+
+["comment",[
+"JSDIFF COMES FROM ANOTHER SITE, AND NOTHING WAITS FOR IT. It marks the",
+"changes and sorts them into the record, so the text is up first and the",
+"page paints again when it is there. Without it the document reads and",
+"edits as ever, unmarked, and Send offers the whole file (`diffs`)."
+],[],[]],
+
+["comment",[
+"The draft's notes, found in the copy on screen. Where GitHub's copy moved",
+"since they were written, each is found again by its quote, and one that",
+"cannot be is kept unplaced and said so."
 ],[],[]],
 
 ["comment",[
@@ -166092,6 +166231,12 @@
 ],[],[]],
 
 ["comment","the base moved, so the change marks clear",[],[]],
+
+["comment",[
+"ONE COMMIT OF THE FILE, for Save and for Apply, under the sha the text was",
+"made from. gh.save's `strict` hands a conflict back rather than putting",
+"again over the newer copy."
+],[],[]],
 
 ["comment",[
 "── The two modifier taps ─────────────────────────────────────────",
@@ -166183,7 +166328,9 @@
 ["comment",[
 "A phone that dims and locks takes the microphone with it, and the",
 "reader is given no reason. Absent in a browser without the API,",
-"which loses nothing that was working before."
+"which loses nothing that was working before.",
+"The browser lets go of the lock whenever the page is hidden, and the",
+"object stays behind, so it is the lock's own word that counts."
 ],[],[]],
 
 ["comment","Before the file has loaded, the buffer is not an edit of anything.",[],[]],
@@ -167098,7 +167245,7 @@
 ],[],[]],
 
 ["comment",[
-"Only while the menu is open: Alpine evaluates the menu's bindings even",
+"Only while the sheet is open: Alpine evaluates its bindings even",
 "hidden, and a whole-file diff per keystroke is not free."
 ],[],[]],
 
@@ -167341,6 +167488,11 @@
 "drop line) so Move here makes them a paragraph of their own there."
 ],[],[]],
 
+["comment",[
+"Both ways words are carried end here: a drag the system interrupts, and",
+"words held for a move, which come back selected."
+],[],[]],
+
 ["comment","Inside a word, the nearer of its edges, as a dropped carry does.",[],[]],
 
 ["comment",[
@@ -167508,6 +167660,11 @@
 ],[],[]],
 
 ["comment",[
+"The notes from one of GitHub's copies onto the next, by where their blocks",
+"went, or by their quotes where jsdiff is not there to say."
+],[],[]],
+
+["comment",[
 "The notes a unit holds, by its span in GitHub's copy, which no edit",
 "moves, so an Info opened on a block keeps finding its notes while the",
 "reader types elsewhere."
@@ -167576,9 +167733,7 @@
 ["comment",[
 "APPLY: one commit of confirmedText. To the file's own branch, it then",
 "is the base, so the applied cards go and the rest stay as edits,",
-"keeping their notes. To a NEW branch, the file's branch has not moved, so the page keeps everything as",
-"it was and the commit is reported by its link. Returns the commit as",
-"{ target, url }, or null when nothing landed."
+"keeping their notes."
 ],[],[]],
 
 ["comment",[
@@ -167723,7 +167878,9 @@
 ["comment",[
 "CLEAR ALL EDITS: the file as GitHub holds it, the local edit gone and",
 "the notes kept (loadFile). One undo still reaches the edit. Offered",
-"from the unsaved mark itself and from the menu."
+"from the unsaved mark itself and from the menu.",
+"With no file on screen there is nothing to clear, and the same row reads",
+"Reload: it tries again and keeps the draft."
 ],[],[]],
 
 ["comment",[
@@ -167795,6 +167952,11 @@
 ],[],[]],
 
 ["comment",[
+"Stored here, where a face is picked: a view the page fell back to is",
+"nobody's choice, and must not open the next file."
+],[],[]],
+
+["comment",[
 "── Formatting, file mode ─────────────────────────────────────────",
 "Each is ONE write to the buffer, so one undo takes it back, and each",
 "leaves the words it acted on selected, so a second tap undoes it or the",
@@ -167806,6 +167968,11 @@
 ["comment",[
 "'H' cycles as the key does; 'H0'..'H6' (the shortcuts) set a",
 "level, and asking for the level a line already has clears it."
+],[],[]],
+
+["comment",[
+"Back on the opening text. Whether the opening is the one step left is",
+"asked by taking it and putting it back, which onText sits out."
 ],[],[]],
 
 ["comment",[
@@ -167878,6 +168045,11 @@
 ],[],[]],
 
 ["comment",[
+"`quiet`: a refused token here must not put the token form in place of",
+"the words (lib/gh-auth.js). Jot and Drop still ask for one."
+],[],[]],
+
+["comment",[
 "Case is carried across: a correction fired at the head of a sentence",
 "keeps its capital, since the recognizer's own capitalization is the",
 "only signal available about where a sentence started."
@@ -167887,13 +168059,7 @@
 "Add and remove share one read-modify-write, since they differ only in",
 "what they do to the list in between. A list you can only add to makes",
 "a mistyped entry permanent from the page's side, which is the state",
-"the reader is most likely to want out of."
-],[],[]],
-
-["comment",[
-"404 alone is a list not begun. A read that failed any other way,",
-"a dropped connection included, would save this one change over",
-"every entry the file holds."
+"the reader is most likely to want out of. Answers whether it was saved."
 ],[],[]],
 
 ["comment",[
@@ -167904,7 +168070,8 @@
 
 ["comment",[
 "The sheet STAYS OPEN. The list under the fields is the confirmation,",
-"and closing on save would hide the one thing that says it worked."
+"and closing on save would hide the one thing that says it worked. The",
+"fields empty once it has."
 ],[],[]],
 
 ["comment",[
@@ -167915,6 +168082,19 @@
 "getter with a side effect is a trap set for the first template that",
 "reads it. Committing is right whichever way the words go out, since",
 "the reader has READ the grey text and then tapped save."
+],[],[]],
+
+["comment",[
+"THE SAME WORDS, READ AND NOT COMMITTED, for the Send sheet, which draws",
+"them again at every change: a getter that committed would write down each",
+"guess the engine makes. It reads `text`, which Alpine follows; the kit's",
+"own buffer it does not, and the sheet then went on showing, and sending,",
+"what the page held when it was first drawn."
+],[],[]],
+
+["comment",[
+"What a button of the sheet hands over, the words still being heard with",
+"it. Nothing is handed over as if it were something."
 ],[],[]],
 
 ["comment",[
@@ -167934,12 +168114,39 @@
 ["comment",[
 "Rather than a silent no-op: a clipboard write can be refused, and",
 "a reader who thinks they have the words and does not is worse off",
-"than one who is told to use Share."
+"than one who is told of another way."
 ],[],[]],
+
+["comment",[
+"Taken before the sheet closes: the record and the patch are made only",
+"while it is open."
+],[],[]],
+
+["comment","the reader closed it",[],[]],
 
 ["comment",[
 "Jot and Drop file it, so both clear: the note has a home now and the",
 "page goes back to being blank, which is the state it is for."
+],[],[]],
+
+["comment","The day and the hour are this device's, as the reader would date it.",[],[]],
+
+["comment",[
+"A note of the same minute and opening words has that name. This one",
+"goes beside it, told apart by its second."
+],[],[]],
+
+["comment",[
+"THE WORDS THAT WENT LEAVE THE PAGE, and no others. GitHub takes a second or",
+"more to answer, and what is said or typed meanwhile was not in the save.",
+"`sent` is the page as it stood at the tap; where its start has been changed",
+"since, there is no telling what went, so all of it stays. One Undo brings",
+"the filed words back. Answers what the toast adds."
+],[],[]],
+
+["comment",[
+"Blank again, and the draft an arrival set aside is still nobody's to",
+"drop: it is offered once more."
 ],[],[]],
 
 ["comment",[
@@ -167971,9 +168178,14 @@
 ],[],[]],
 
 ["comment",[
+"`quiet`: a refused token here must not put the token form in place of",
+"the words (lib/gh-auth.js)."
+],[],[]],
+
+["comment",[
 "Named rather than swallowed: with no list and no message the sheet",
 "reads as \"you have no repositories\", which is a different and",
-"wrong claim."
+"wrong claim. The list stays null, so opening the sheet again asks again."
 ],[],[]],
 
 ["comment",[
@@ -167993,6 +168205,8 @@
 "the ones that need a repository or a warning read first; Share needs",
 "neither and should cost what Copy costs."
 ],[],[]],
+
+["comment","A row that sends on arrival puts the file's words in an address.",[],[]],
 
 ["comment",[
 "What rides. A session or a chat gets the patch WITH a line saying where",
@@ -168021,6 +168235,8 @@
 "The cap belongs to the query string. Share hands the buffer over as",
 "text with no address to fit it into, so it is never over."
 ],[],[]],
+
+["comment","The words still being heard join here, and can be the ones over the limit.",[],[]],
 
 ["comment",[
 "A new tab, never this one. The words are still here and the draft is",
@@ -168452,9 +168668,9 @@
 "out because it had a paragraph underneath saying why; a row has nowhere",
 "to put that sentence except a permanent line between these buttons and",
 "the keys, costing 34px on every screen to explain a state most readers",
-"are never in. So the tap is left live and `commit()` answers it with the",
-"toast it already carried and the sheet made unreachable: no token here,",
-"use Copy or Share. The explanation arrives when it is asked for."
+"are never in. So the tap is left live and `commit()` answers it with a",
+"toast: no token here, use Copy. The explanation arrives when it is asked",
+"for."
 ],[],[]],
 
 ["comment",[
