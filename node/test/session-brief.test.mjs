@@ -1143,7 +1143,7 @@ test("a standing session's header names the role and the days it was held, now o
   await until(() => was.data.seat);
   assert.equal(strip(was.data).day, 'Dec 1 \u2192 Dec 23');
   const other = await brief(put('aaaa0003', 'session_01NoRoleAtAll000000000000'));
-  await tick(5);
+  await other.data.loadSeat();
   assert.equal(other.data.seat, null);
   assert.equal(other.data.head.title, 'described aaaa0003');
 });

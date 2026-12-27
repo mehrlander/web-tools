@@ -11,7 +11,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, mount, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, mount, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 process.env.TZ = 'UTC';
@@ -78,7 +78,7 @@ const TOPICS = { topics: ['Alpha', 'Beta'],
   turns: [{ turn: 0, headline: 'Alpha begins' }, { turn: 1, headline: 'The mid call is shaped' }, { turn: 2, headline: 'Beta lands' }] };
 
 window.document.addEventListener('alpine:init', () => window.Alpine.data('userCallForm', (o) => ({ c: o.call, init() { this.$el.innerHTML = FORM; } })));
-window.Element.prototype.scrollTo = function (x, y) { this.scrollLeft = typeof x === 'object' ? x.left || 0 : x; };
+fakeLayout(window, { width: 390 });
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/panel-tip.js',
   'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js',
   'lib/kits/user-calls.js', 'lib/alpine-bundle.js', 'lib/kits/session-record.js', 'lib/alpineComponents/session-brief.js']);
