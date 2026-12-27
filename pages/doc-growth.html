@@ -58,6 +58,7 @@
       <div class="relative">
         <canvas x-ref="cv" class="w-full block rounded-lg touch-pan-y"
                 style="height:clamp(360px,58vh,620px)"
+                @pointerdown="touched = $event.pointerType === 'touch'"
                 @pointermove="hover($event)" @pointerleave="hovered = null"
                 @click="pick($event)"></canvas>
         <!-- The size key: rings at the sizes the chart draws. -->
@@ -70,11 +71,13 @@
              class="pointer-events-none absolute inset-0 grid place-content-center">
           <p class="text-sm opacity-50">No file this size existed yet.</p>
         </div>
-        <div x-show="hovered" x-cloak
+        <!-- The file pointed at, or the one a finger tapped, until it is
+             tapped again: a touch screen has no pointing. -->
+        <div x-show="hovered || pin" x-cloak
              class="pointer-events-none absolute z-10 rounded-md bg-neutral text-neutral-content
                     text-xs px-2 py-1.5 shadow-lg max-w-[16rem]"
-             :style="`left:${tipX}px; top:${tipY}px`">
-          <div class="font-mono break-all" x-text="hovered?.p"></div>
+             :style="hovered ? `left:${tipX}px; top:${tipY}px` : pin ? `left:${pin.x}px; top:${pin.y}px${pin.up ? '; transform:translateY(-100%)' : ''}` : ''" data-growth-tip>
+          <div class="font-mono break-all" x-text="(hovered || pin?.f)?.p"></div>
           <div class="opacity-70 mt-0.5" x-text="tipMeta"></div>
         </div>
       </div>
@@ -110,16 +113,18 @@
   <div x-show="data && view==='table'" class="card bg-base-100 shadow-sm">
     <div class="card-body p-2 sm:p-4">
       <div class="overflow-x-auto">
-        <table class="table table-xs table-pin-rows">
-          <thead><tr>
-            <th>File</th><th>Group</th><th class="text-right">Words</th>
+        <!-- On a phone a path has a line of its own over its figures, and the
+             folder it opens with is its group. -->
+        <table class="table table-xs table-pin-rows max-sm:block">
+          <thead class="max-sm:block"><tr class="max-sm:grid" :class="data?.reads ? 'max-sm:grid-cols-3' : 'max-sm:grid-cols-2'">
+            <th class="max-sm:hidden">File</th><th class="max-sm:hidden">Group</th><th class="text-right">Words</th>
             <th class="text-right">Commits</th><th class="text-right" x-show="data?.reads">Opened</th>
           </tr></thead>
-          <tbody>
+          <tbody class="max-sm:block">
             <template x-for="r in tableRows" :key="r.p">
-              <tr>
-                <td class="font-mono text-[11px] break-all" x-text="r.p"></td>
-                <td class="opacity-60" x-text="r.g"></td>
+              <tr class="max-sm:grid" :class="data.reads ? 'max-sm:grid-cols-3' : 'max-sm:grid-cols-2'">
+                <td class="font-mono text-[11px] max-sm:text-xs break-all max-sm:col-span-full max-sm:pb-0" x-text="r.p"></td>
+                <td class="opacity-60 max-sm:hidden" x-text="r.g"></td>
                 <td class="text-right tabular-nums" x-text="r.w.toLocaleString()"></td>
                 <td class="text-right tabular-nums" x-text="r.e"></td>
                 <td class="text-right tabular-nums font-medium" x-show="data.reads" x-text="r.o"></td>
@@ -141,7 +146,7 @@ function growth() {
   return {
     HUE: DocGrowth.HUES,
     data: null, err: '', readsSay: 'session counts still loading', t: 0, playing: false, raf: 0,
-    picked: null, hovered: null, tipX: 0, tipY: 0, view: 'chart',
+    picked: null, hovered: null, tipX: 0, tipY: 0, pin: null, touched: false, view: 'chart',
     visible: 0, counts: {}, folders: [], sizes: [], groups: [], _pts: [],
 
     async boot() {
@@ -181,7 +186,7 @@ function growth() {
 
     get frameLabel() { return this.data?.frames[Math.round(this.t)] ?? ''; },
     get tipMeta() {
-      const f = this.hovered; if (!f) return '';
+      const f = this.hovered || this.pin?.f; if (!f) return '';
       const k = Math.round(this.t);
       return `${(f.w[k] ?? 0).toLocaleString()} words · ${f.ec[k]} commits${this.data.reads ? ` · opened in ${f.o[k]} sessions` : ''} · ${this.data.groups[f.g]}`;
     },
@@ -214,6 +219,10 @@ function growth() {
         t: this.t, groups: this.groups, picked: this.picked, hovered: this.hovered, trails: true,
         top: 2 * (rings.at(-1)?.r || 0) + 6, up: this.data.reads ? '' : 'words' });
       this.visible = this._pts.length;
+      // The tapped file's tip follows its dot, on the side with the room.
+      const p = this.touched && this.picked && this._pts.find(q => q.f === this.picked);
+      const up = p && p.y > cv.clientHeight / 2;
+      this.pin = p ? { f: p.f, up, x: Math.max(0, Math.min(p.x - 20, cv.clientWidth - 260)), y: up ? p.y - p.r - 18 : p.y + p.r + 8 } : null;
       const counts = {};
       for (const { f } of this._pts) { const g = this.data.groups[f.g]; counts[g] = (counts[g] || 0) + 1; }
       this.counts = counts;
@@ -234,6 +243,7 @@ function growth() {
     pick(ev) {
       const p = this.nearest(ev);
       this.picked = p && p.f !== this.picked ? p.f : null;
+      if (this.touched) this.hovered = null;
       this.draw();
     },
   };
