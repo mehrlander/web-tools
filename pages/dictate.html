@@ -4766,7 +4766,7 @@
       <!-- RECORD, and the state readout as well as the switch: red and pulsing
            while live, so the one question a capture surface has to answer
            without being asked is answered by the control that changes it. -->
-      <button @click="mic()" :disabled="edit || waiting"
+      <button @click="mic()" :disabled="!!(edit || waiting)"
               class="btn btn-md btn-square shrink-0"
               :class="listening ? 'btn-error' : 'btn-ghost'"
               :data-title-tip="listening ? 'Recording. Tap to stop.' : 'Start listening'">
@@ -4832,7 +4832,7 @@
            does the other thing, and it is the reason it exists rather than
            being a second route to the same place: whatever is selected comes
            across selected, so the first thing typed replaces it. -->
-      <button @click="editOpen()" @pointerdown.prevent :disabled="edit || waiting"
+      <button @click="editOpen()" @pointerdown.prevent :disabled="!!(edit || waiting)"
               class="btn btn-md btn-square" :class="typing ? 'btn-info' : 'btn-ghost'"
               data-title-tip="Type. Anything selected comes across selected, so typing replaces it.">
         <i class="ph ph-keyboard text-xl"></i>
@@ -5604,7 +5604,7 @@
 
       <input x-model="autoFrom" placeholder="heard" class="input input-bordered w-full text-lg">
       <input x-model="autoTo" x-ref="autoTo" placeholder="meant" class="input input-bordered w-full text-lg">
-      <button @click="saveAuto()" :disabled="!autoFrom.trim() || !autoTo.trim() || !token || autoSaving"
+      <button @click="saveAuto()" :disabled="!!(!autoFrom.trim() || !autoTo.trim() || !token || autoSaving)"
               class="btn btn-primary w-full">Add</button>
       <p x-show="autoErr" data-auto-err class="text-sm text-error"><span x-text="'The list could not be read: ' + autoErr + '.'"></span>
         <button @click="loadCorrections()" class="link link-hover font-medium">Try again</button></p>

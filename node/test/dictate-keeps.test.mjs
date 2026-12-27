@@ -47,16 +47,17 @@ async function open(query, { files = {}, answers = {}, held = {}, missing = [], 
   };
   for (const p of BOOT) await load(p);
   window.gh = { load };
+  // own way: the page's inline script, which is no file of lib/
   await new window.Function('gh', 'q', 'return (async () => {' + SCRIPT + '\n})()')(window.gh, new URLSearchParams(query));
   window.document.dispatchEvent(new window.Event('alpine:init'));
   const page = await mount(window, BODY);
-  await tick(3);
+  await tick();
   return { ...page, page: page.data, github, out };
 }
 const opened = async (query, given) => {
   const at = await open(query, given);
   await until(() => !at.page.fileLoading, 'the file to have been read');
-  await tick(3);
+  await tick();
   return at;
 };
 const draft = (key = AT) => JSON.parse(store.getItem(key) || 'null');
@@ -166,7 +167,7 @@ test('no words are taken while a file is on its way, or where none came', async 
   assert.equal(page.text, '');
   answer(BASE);
   await until(() => !page.fileLoading, 'the file');
-  await tick(3);
+  await tick();
   assert.deepEqual(live(), [true, true]);
   github.files[FILE] = 500;
   done();
@@ -214,7 +215,7 @@ test('the unsaved mark asks before it clears, on a file that is not markdown too
   const at = 'dictate:file:me/repo@main:notes.txt';
   const { page, el, done } = await opened('file=me/repo:notes.txt', { files: { 'notes.txt': 'one\n' }, held: { [at]: { text: 'one\nmine\n', sha: blobSha('one\n') } } });
   el.querySelector('[data-unsaved]').click();
-  await tick(3);
+  await tick();
   assert.equal(page.text, 'one\nmine\n');
   assert.equal(draft(at).text, 'one\nmine\n');
   window.rowMenu.close?.();
