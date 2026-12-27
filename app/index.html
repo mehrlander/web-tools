@@ -985,7 +985,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
     </div>
 
     <!-- Public browse: a public repository's files, for a reader with no token. -->
-    <div x-show="view==='public'" data-find-hoist class="h-full overflow-y-auto [&_label:has(>input[data-find-input])]:hidden">
+    <div x-show="view==='public'" data-find-hoist class="h-full overflow-y-auto [&_label:has(>input[data-find-input])]:hidden [&_div:has(>label>input[data-find-input])]:hidden">
       <div class="mx-auto px-6 py-8 !max-w-none">
         <template x-if="publicSeen">
           <div x-data="publicBrowse()"></div>
