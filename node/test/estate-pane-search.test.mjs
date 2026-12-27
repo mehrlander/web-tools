@@ -49,7 +49,6 @@ const Alpine = await startAlpine(window, [
   'lib/kits/repo-sessions-cache.js',
   'lib/kits/chat-archive.js',
   'lib/kits/branch-status.js',
-  'lib/kits/surface.js',
   ...ESTATE_FILES,
   'lib/alpineComponents/chats-view.js',
 ]);

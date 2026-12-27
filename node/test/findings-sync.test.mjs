@@ -23,7 +23,7 @@ window.GH = gh.GH;
 window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLinks: [], hasToken: () => true,
                    _authState: 'auth', tendingTab: '', tendingItem: '', tendingRepo: '', goTending() {} };
 const Alpine = await startAlpine(window, [
-  'lib/alpine-bundle.js', 'lib/kits/branch-status.js', 'lib/kits/surface.js',
+  'lib/alpine-bundle.js', 'lib/kits/branch-status.js',
   'lib/kits/notes.js', 'lib/kits/findings.js',
   ...ESTATE_FILES, 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js', 'lib/alpineComponents/tending.js',
 ]);

@@ -93,7 +93,6 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js', ...STATE_FILES,
   'lib/kits/closing-state.js',
   'lib/kits/repo-sessions-cache.js',
-  'lib/kits/surface.js',
   // The session row's lifespan runs through the BRANCH row's helpers, so this
   // fixture loads what app/index.html loads rather than a second copy of the
   // rule.

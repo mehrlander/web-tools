@@ -46,7 +46,6 @@ const Alpine = await startAlpine(window, [
   'lib/kits/branch-status.js',
   'lib/kits/swipe-deck.js',
   'lib/kits/subject-channel.js',
-  'lib/kits/surface.js',
   ...ESTATE_FILES,
 ]);
 

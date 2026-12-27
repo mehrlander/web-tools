@@ -104,7 +104,6 @@ const Alpine = await startAlpine(window, [
   // The app loads every kit before any component, so this mirrors the
   // page's own order rather than adding a dependency the page lacks.
   'lib/kits/errands.js',
-  'lib/kits/surface.js',
   'lib/kits/text-diff.js',
   'lib/kits/git-change.js',
   // The reader's shell, and the channel it tells the sidebar what it is

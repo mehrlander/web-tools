@@ -57,7 +57,6 @@ const Alpine = await startAlpine(window, [
   'lib/kits/repo-config.js',
   'lib/vanilla-bundle.js',
   'lib/alpine-bundle.js', ...STATE_FILES,
-  'lib/kits/surface.js',
   ...ESTATE_FILES, 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
 

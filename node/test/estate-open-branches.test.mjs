@@ -55,7 +55,6 @@ const Alpine = await startAlpine(window, [
   'lib/kits/swipe-deck.js',         // the takeover IS one
   // The shelf reads every surface through the shared envelope model, which
   // gh-boot loads ahead of the components for exactly this reason.
-  'lib/kits/surface.js',
   ...ESTATE_FILES,
 ]);
 // A slide mounts the real branch view, which reads the network and has its own

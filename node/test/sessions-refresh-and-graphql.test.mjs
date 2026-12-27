@@ -9,7 +9,7 @@ import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 Object.assign(window, { TOKEN: 'tok', GH: fakeGH({ answers: { '/user/repos': [] } }).GH, gh: { load: async () => {} } });
-await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/branch-status.js', 'lib/kits/surface.js', ...ESTATE_FILES]);
+await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/branch-status.js', ...ESTATE_FILES]);
 
 // The estate over a shell of the case's own.
 async function estate(t, shell) {

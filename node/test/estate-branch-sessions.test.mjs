@@ -119,7 +119,6 @@ const Alpine = await startAlpine(window, [
   'lib/kits/branch-status.js',
   // The shelf reads every surface through the shared envelope model, which
   // gh-boot loads ahead of the components for exactly this reason.
-  'lib/kits/surface.js',
   ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));

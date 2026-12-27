@@ -45,7 +45,6 @@ const Alpine = await startAlpine(window, [
   'lib/kits/swipe-deck.js',
   'lib/kits/panel-tip.js',
   'lib/kits/subject-channel.js',
-  'lib/kits/surface.js',
   ...ESTATE_FILES,
 ]);
 

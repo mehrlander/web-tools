@@ -753,8 +753,6 @@ stranded-titles.test.mjs
 stranded-triage.test.mjs
 subject-channel.test.mjs
   load 1
-surface.test.mjs
-  load 2
 swipe-deck-count.test.mjs
 swipe-deck-download.test.mjs
 swipe-deck-immersive-taps.test.mjs

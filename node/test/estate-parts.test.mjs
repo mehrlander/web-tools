@@ -50,7 +50,7 @@ window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLi
   refreshConfigCache() {}, refreshActivity() {}, refreshSessions() {}, loadRouteJoin: async () => {}, anchorMenu: (ev) => { const el = ev?.nodeType === 1 ? ev : ev?.currentTarget; return el ? { x: 1, y: 1, el } : null; },
   menuStyle: (at) => (at ? 'left:1px' : 'left:-9999px'), goActivity() { this.view = 'branches'; } };
 doc.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
-const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/branch-status.js', 'lib/kits/write-kinds.js', 'lib/kits/surface.js', ESTATE]);
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/branch-status.js', 'lib/kits/write-kinds.js', ESTATE]);
 Alpine.data('branchBrief', (o) => ({ o, init() { this.$el.textContent = o.branch; } }));
 Alpine.store('toast', (icon, text) => { said.push(text); });
 const partsAsked = () => asked.map(([p]) => p).filter((p) => /kits\/estate-/.test(p)).map((p) => /estate-([\w-]+)/.exec(p)[1]);

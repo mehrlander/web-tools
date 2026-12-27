@@ -40,7 +40,6 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/branch-status.js',
   'lib/kits/closing-state.js',
-  'lib/kits/surface.js',
   'lib/kits/repo-sessions-cache.js',
   'lib/kits/watch-feed.js',
   ...ESTATE_FILES,
