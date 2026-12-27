@@ -170,7 +170,7 @@ test('a link that lands on a matter gets the docket beneath it; Escape and Back 
 
     // An unknown id says so, with the docket still behind it.
     d.mattersOpen('nope');
-    await until(() => shown() && /No matter nope/.test(overlay().textContent), 'the reason');
+    await until(() => shown() && /No proposition nope/.test(overlay().textContent), 'the reason');
     await back(); await until(() => !shown(), 'the docket');
   } finally { await done(); }
 });

@@ -9339,7 +9339,7 @@ document.addEventListener('alpine:init', () => {\n\
   };\n\
   const ALL_FACETS = [\n\
 \n\
-    { key: 'matter', label: 'Matter', icon: 'ph-target', value: (r) => (r.held ? r.matterIds : ''), group: true },\n\
+    { key: 'matter', label: 'Proposition', icon: 'ph-target', value: (r) => (r.held ? r.matterIds : ''), group: true },\n\
     { key: 'repo', label: 'Repo', icon: 'ph-book-bookmark', value: (r) => r.repo, filter: true, group: true },\n\
     { key: 'program', label: 'Program', icon: 'ph-compass', value: (r) => r.program, filter: true, group: true },\n\
     { key: 'author', label: 'Author', icon: 'ph-pen-nib', value: (r) => r.authors, filter: true, group: true },\n\
@@ -9567,7 +9567,7 @@ document.addEventListener('alpine:init', () => {\n\
                 <template x-if=\"${v}.matter\">\n\
                   <span class=\"flex min-w-0 flex-1 basis-40 items-baseline gap-1.5\">\n\
                     <a :href=\"window.Matters?.page?.({ id: ${v}.matter })\" target=\"_blank\" rel=\"noopener\" @click=\"matterLink($event, ${v}.matter)\" class=\"min-w-0 truncate cursor-pointer text-base-content hover:text-primary\"\n\
-                       :class=\"${v}.level ? '' : 'font-medium'\" :data-title-tip=\"${v}.why\" :data-title-tip-lead=\"${v}.label\" :aria-label=\"${v}.label + ': open the matter page'\"\n\
+                       :class=\"${v}.level ? '' : 'font-medium'\" :data-title-tip=\"${v}.why\" :data-title-tip-lead=\"${v}.label\" :aria-label=\"${v}.label + ': open the proposition page'\"\n\
                        data-docs-head-label data-docs-matter-page data-at=\"docs-matter-head\" x-text=\"${v}.label\"></a>\n\
                     <span x-show=\"${v}.net?.tool\" class=\"shrink-0 self-center text-base leading-none\" role=\"img\" :aria-label=\"${v}.net?.tool?.key\" :data-title-tip=\"${v}.net?.tool?.tip\" x-text=\"${v}.net?.tool?.glyph\" data-docs-matter-tool></span>\n\
                     <i x-show=\"${v}.drafted\" class=\"ph ph-scribble-loop shrink-0 self-center text-base text-base-content/50\" role=\"img\" aria-label=\"Drafted\"\n\
@@ -9779,7 +9779,7 @@ document.addEventListener('alpine:init', () => {\n\
 ${ROW(v)}\n\
                   <template x-if=\"${v}.inMatter && r.held && editsOpen === r.id\">\n\
                     <div class=\"mt-1 mb-1 ml-[1.625rem] flex min-w-0 flex-col gap-0.5 rounded-lg bg-base-200/60 px-2.5 py-2 text-sm text-base-content/80\" data-docs-matter-edits data-at=\"docs-matter-edits\"\n\
-                         role=\"region\" aria-label=\"The held edits this matter covers\">\n\
+                         role=\"region\" aria-label=\"The held edits this proposition covers\">\n\
                       <span x-show=\"matterEdits(${v}.inMatter, r).head\" class=\"text-base-content/60\" x-text=\"matterEdits(${v}.inMatter, r).head\"></span>\n\
                       <template x-for=\"e in matterEdits(${v}.inMatter, r).lines\" :key=\"e.n\">\n\
                         <span class=\"flex min-w-0 gap-1.5\"><span class=\"w-4 shrink-0 text-right tabular-nums text-base-content/50\" x-text=\"e.n\"></span><span class=\"min-w-0 truncate\" x-html=\"e.html\" :data-title-tip=\"e.tip\"></span></span>\n\
@@ -10227,8 +10227,8 @@ ${ROWS('h')}\n\
         this.mattersErr = '';\n\
         this.asOfs.matters = 0; this.mattersReadAt = from;\n\
       } catch (e) {\n\
-        this.mattersErr = (some() ? 'Could not refresh the matters: ' : 'The matters could not be read: ') + window.GH.why(e);\n\
-        window.__note?.(e, { where: WHERE, why: some() ? 'The matters are shown as last read' : 'Every held document is listed under No matter' });\n\
+        this.mattersErr = (some() ? 'Could not refresh the propositions: ' : 'The propositions could not be read: ') + window.GH.why(e);\n\
+        window.__note?.(e, { where: WHERE, why: some() ? 'The propositions are shown as last read' : 'Every held document is listed under No proposition' });\n\
       } finally { given(); }\n\
     },\n\
 \n\
@@ -10277,7 +10277,7 @@ ${ROWS('h')}\n\
         return lines;\n\
       };\n\
       let lines = null;\n\
-      const tip = (nums.length === 1 ? '1 held edit' : nums.length + ' held edits') + (head ? ' of this document\\'s ' + edits.length : '') + ' in this matter; tap to list';\n\
+      const tip = (nums.length === 1 ? '1 held edit' : nums.length + ' held edits') + (head ? ' of this document\\'s ' + edits.length : '') + ' in this proposition; tap to list';\n\
       return { head, get lines() { return lines ||= linesOf(); }, n: nums.length, tip };\n\
     },\n\
 \n\
@@ -11036,7 +11036,7 @@ ${ROWS('h')}\n\
       const repo = list[0].repo;\n\
       if (key === 'matter') {\n\
         const m = this.matterIdx.byId.get(value);\n\
-        if (!m) return { label: 'No matter', tip: 'Held edits no matter in matters/ covers yet, and documents with nothing held' };\n\
+        if (!m) return { label: 'No proposition', tip: 'Held edits no proposition covers yet, and documents with nothing held' };\n\
         const n = m.proposition?.n;\n\
         return { label: (n ? (m.proposition.animal ? m.proposition.animal + ' ' : '') + n + '. ' : '') + (m.title || m.why), why: m.why, drafted: !!m.drafted, matter: m.id, net: this.matterNet(m),\n\
                  tip: m.title + ' (' + (n ? 'Proposition ' : '') + m.id + ', ' + m.status + ')' };\n\
@@ -15341,7 +15341,7 @@ const FLOOR_VIEWS = [\n\
   { key: 'new',      label: 'New',      again: 'the pull requests', timed: true, attrs: 'data-fab-bottom-new' },\n\
   { key: 'search',   label: 'Files',    again: 'the folder', attrs: 'data-fab-bottom-search data-fab-bottom-files' },\n\
   { key: 'threads',  label: 'Threads',  again: 'the threads', attrs: 'data-fab-bottom-threads' },\n\
-  { key: 'matters',  label: 'Matters',  again: 'the matters', attrs: 'data-fab-bottom-matters' },\n\
+  { key: 'matters',  label: 'Propositions',  again: 'the propositions', attrs: 'data-fab-bottom-matters' },\n\
   { key: 'standing', label: 'Standing', again: 'the session index', timed: true, attrs: 'data-fab-bottom-standing' },\n\
   { key: 'prompts',  label: 'Prompts',  attrs: 'data-fab-bottom-prompts' },\n\
   { key: 'stage',    label: 'Stage',    again: 'the staged repo files', extra: FLOOR_EXTRA.stage, attrs: 'data-fab-bottom-stage' },\n\
@@ -20835,9 +20835,9 @@ function registerFloorMatters() {\n\
 \n\
     mattersGroupTip(g) {\n\
       const n = g.items.length, docs = g.docs || [];\n\
-      if (!docs.length) return n + ' matters have edits in the same ' + (g.shared.length === 1 ? 'hold' : g.shared.length + ' holds');\n\
+      if (!docs.length) return n + ' propositions have edits in the same ' + (g.shared.length === 1 ? 'hold' : g.shared.length + ' holds');\n\
       const what = docs.length <= 3 ? docs.join(', ') : docs.length + ' documents';\n\
-      return n + ' matters have edits held on the same ' + (docs.length === 1 ? 'document' : 'documents') + ': ' + what;\n\
+      return n + ' propositions have edits held on the same ' + (docs.length === 1 ? 'document' : 'documents') + ': ' + what;\n\
     },\n\
     init() {\n\
       this.floorPartHandle('matters', { refresh: () => this.loadMatters(true), busy: () => this.mattersLoading });\n\
@@ -20873,7 +20873,7 @@ function registerFloorMatters() {\n\
       this.mattersTipShut();\n\
     },\n\
     loadMatters(force) {\n\
-      return this._readList(this, 'matters', { what: 'the matters', force, unsigned: 'Save a GitHub token to read the matters: they are in a private repository.' },\n\
+      return this._readList(this, 'matters', { what: 'the propositions', force, unsigned: 'Save a GitHub token to read the propositions: they are in a private repository.' },\n\
         (token) => this._mattersRead(token, force)).then(() => {\n\
           if (this.mattersError && this.mattersItems.length) this.mattersError = this.mattersError.replace('Could not read', 'Could not refresh');\n\
         });\n\
@@ -20990,7 +20990,7 @@ function registerFloorMatters() {\n\
       if (this.mattersBriefReady) return;\n\
       this.mattersBriefError = '';\n\
       this.mattersBriefReady = await this._selfLoad('alpineComponents/matter-brief.js', () => !!window.__matterBriefRegistered);\n\
-      if (!this.mattersBriefReady) this.mattersBriefError = 'The matter could not be shown: alpineComponents/matter-brief.js did not load.';\n\
+      if (!this.mattersBriefReady) this.mattersBriefError = 'The proposition could not be shown: alpineComponents/matter-brief.js did not load.';\n\
     },\n\
 \n\
 \n\
@@ -21016,10 +21016,10 @@ function registerFloorMatters() {\n\
     mattersTipRows(kind, x) {\n\
       if (kind === 'docs') return { head: window.plural(x.documents.length, 'document') + ' its edits touch',\n\
         rows: x.documents.map(d => ({ key: d.repo + ':' + d.path, label: d.path, repo: d.repo, href: d.href, mono: true, path: true })) };\n\
-      if (kind === 'doc') return { head: x.items.length ? this.mattersAtLeast(x.items.length) + (x.items.length === 1 ? ' open matter has' : ' open matters have') + ' edits on it' : this.mattersUnread.length ? 'No matter that was read has edits on it' : 'No open matter has edits on it',\n\
+      if (kind === 'doc') return { head: x.items.length ? this.mattersAtLeast(x.items.length) + (x.items.length === 1 ? ' open proposition has' : ' open propositions have') + ' edits on it' : this.mattersUnread.length ? 'No proposition that was read has edits on it' : 'No open proposition has edits on it',\n\
         rows: [{ key: x.path, label: x.path, repo: x.repo, href: x.href, mono: true, path: true },\n\
                ...x.items.map(it => ({ key: it.id, label: it.title, href: this.mattersPage(it), mono: false }))] };\n\
-      if (kind === 'holds') return { head: 'The holds these ' + x.items.length + ' matters have edits in',\n\
+      if (kind === 'holds') return { head: 'The holds these ' + x.items.length + ' propositions have edits in',\n\
         rows: x.shared.map(h => ({ key: h.id, label: h.id, sub: h.doc || '', href: h.href, mono: true })) };\n\
 \n\
  \n\
@@ -21070,9 +21070,9 @@ function registerFloorMatters() {\n\
           </div>\n\
           <div x-show=\"mattersError\" class=\"shrink-0 text-sm text-base-content/60 px-1 py-2\" x-text=\"mattersError\"></div>\n\
           <div x-show=\"mattersLeftOut\" class=\"shrink-0 text-sm text-error px-1 py-1 break-words\" x-text=\"mattersLeftOut?.text\" :data-title-tip=\"mattersLeftOut?.tip || null\" data-fab-matters-unread></div>\n\
-          <div x-show=\"!mattersError &amp;&amp; mattersLoading &amp;&amp; !mattersSections.length\" class=\"shrink-0 text-sm text-base-content/50 px-1 py-2\">Reading the matters…</div>\n\
-          <div x-show=\"!mattersError &amp;&amp; !mattersLoading &amp;&amp; mattersAt &amp;&amp; !mattersItems.length &amp;&amp; !mattersLeftOut\" class=\"shrink-0 text-sm text-base-content/50 px-1 py-2\">No matter is open.</div>\n\
-          <div x-show=\"mattersSections.length\" class=\"flex-1 min-h-0 overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable] flex flex-col gap-2 pb-2\" aria-label=\"Matter docket\" data-fab-matters-list>\n\
+          <div x-show=\"!mattersError &amp;&amp; mattersLoading &amp;&amp; !mattersSections.length\" class=\"shrink-0 text-sm text-base-content/50 px-1 py-2\">Reading the propositions…</div>\n\
+          <div x-show=\"!mattersError &amp;&amp; !mattersLoading &amp;&amp; mattersAt &amp;&amp; !mattersItems.length &amp;&amp; !mattersLeftOut\" class=\"shrink-0 text-sm text-base-content/50 px-1 py-2\">No proposition is open.</div>\n\
+          <div x-show=\"mattersSections.length\" class=\"flex-1 min-h-0 overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable] flex flex-col gap-2 pb-2\" aria-label=\"Proposition docket\" data-fab-matters-list>\n\
             <template x-for=\"(s, si) in mattersParts\" :key=\"s.key\">\n\
               <section class=\"grid content-start gap-x-6 @2xl:grid-cols-2\" :class=\"si ? 'border-t-2 border-base-300 pt-1' : ''\" :data-fab-matters-section=\"s.key\" :aria-label=\"s.docs ? s.label : mattersMark(s.key).tip\">\n\
                 <template x-if=\"s.docs\">\n\
@@ -21130,7 +21130,7 @@ function registerFloorMatters() {\n\
                               <i class=\"ph ph-file-text text-base\"></i><span x-text=\"it.documents.length\"></span>\n\
                             </button>\n\
                             <span class=\"shrink-0 inline-flex items-center gap-0.5\" :class=\"it.live ? '' : 'opacity-60'\" data-fab-matter-count\n\
-                                  :data-title-tip=\"(it.live ? 'Held edits this matter covers' : 'Held edits, from the Words audit') + ': ' + mattersCount(it).edits\">\n\
+                                  :data-title-tip=\"(it.live ? 'Held edits this proposition covers' : 'Held edits, from the Words audit') + ': ' + mattersCount(it).edits\">\n\
                               <i class=\"ph ph-git-diff text-base\" role=\"img\" aria-label=\"Edits\"></i><span x-text=\"mattersCount(it).edits\"></span>\n\
                             </span>\n\
                             <span class=\"shrink-0 font-mono text-xs\" :class=\"it.live ? '' : 'opacity-60'\" data-title-tip=\"Words removed and added\">\n\
@@ -21148,8 +21148,8 @@ function registerFloorMatters() {\n\
                                     class=\"relative shrink-0 cursor-pointer hover:text-primary before:absolute before:left-1/2 before:top-1/2 before:size-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']\"\n\
                                     :aria-label=\"mattersCopied === it.id ? 'Copied' : 'Copy reference to these edits'\" :data-title-tip=\"mattersCopied === it.id ? 'Copied' : 'Copy reference to these edits'\">\n\
                               <i class=\"ph text-base\" :class=\"mattersCopied === it.id ? 'ph-check text-success' : 'ph-copy'\"></i></button>\n\
-                            <a :href=\"mattersStandalone(it)\" target=\"_blank\" rel=\"noopener\" class=\"shrink-0 cursor-pointer hover:text-primary\" aria-label=\"Open the matter page in a new tab\"\n\
-                               data-title-tip=\"Open the matter page in a new tab\" data-fab-matter-page><i class=\"ph ph-arrow-square-out text-base\"></i></a>\n\
+                            <a :href=\"mattersStandalone(it)\" target=\"_blank\" rel=\"noopener\" class=\"shrink-0 cursor-pointer hover:text-primary\" aria-label=\"Open the proposition page in a new tab\"\n\
+                               data-title-tip=\"Open the proposition page in a new tab\" data-fab-matter-page><i class=\"ph ph-arrow-square-out text-base\"></i></a>\n\
                             <a :href=\"mattersDocs(it)\" @click=\"floorLink($event, mattersDocs(it))\" class=\"shrink-0 cursor-pointer hover:text-primary\" aria-label=\"Its group in the Props view\"\n\
                                data-title-tip=\"Its group in the Props view\" data-fab-matter-docs><i class=\"ph ph-files text-base\"></i></a>\n\
                           </div>\n\
@@ -21182,7 +21182,7 @@ function registerFloorMatters() {\n\
             </div>\n\
           </template>\n\
           <template x-teleport=\"body\">\n\
-            <div x-show=\"floorMatter &amp;&amp; (bottom === 'matters' || floorDocked === 'matters')\" x-cloak role=\"dialog\" :aria-label=\"'The matter ' + floorMatter\" data-fab-matter-overlay\n\
+            <div x-show=\"floorMatter &amp;&amp; (bottom === 'matters' || floorDocked === 'matters')\" x-cloak role=\"dialog\" :aria-label=\"'The proposition ' + floorMatter\" data-fab-matter-overlay\n\
                  @keydown.escape.window=\"!$event.defaultPrevented &amp;&amp; floorMatter &amp;&amp; (bottom === 'matters' || floorDocked === 'matters') &amp;&amp; mattersClose()\"\n\
                  class=\"fixed inset-x-0 top-0 z-[2147482870] flex flex-col bg-base-100 text-base-content shadow-xl lg:top-[var(--deck-top,0px)] lg:left-[var(--deck-left,0px)] lg:border-b lg:border-base-300\"\n\
                  :style=\"'bottom:' + mattersOverlayBottom + 'px'\">\n\
@@ -21195,8 +21195,8 @@ function registerFloorMatters() {\n\
                   </div>\n\
                 </template>\n\
                 <div x-show=\"!mattersBriefReady\" class=\"flex items-start gap-3 p-4 text-base-content/60\">\n\
-                  <span class=\"flex-1\" x-text=\"mattersBriefError || 'Reading the matter…'\"></span>\n\
-                  <button type=\"button\" @click=\"mattersClose()\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Close the matter\" data-title-tip=\"Close, back to the matters\" data-part=\"close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
+                  <span class=\"flex-1\" x-text=\"mattersBriefError || 'Reading the proposition…'\"></span>\n\
+                  <button type=\"button\" @click=\"mattersClose()\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Close the proposition\" data-title-tip=\"Close, back to the propositions\" data-part=\"close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
                 </div>\n\
               </div>\n\
             </div>\n\
@@ -49750,11 +49750,11 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 <div class=\"flex h-full min-h-0 grow flex-col bg-base-100 text-base-content\" data-part=\"matter-view\">\n\
   <div x-show=\"!!opts.onClose &amp;&amp; !m\" class=\"flex justify-end px-4 pt-3 text-base-content/60\">\n\
     <button type=\"button\" @click=\"opts.onClose()\" class=\"relative cursor-pointer hover:text-primary before:absolute before:left-1/2 before:top-1/2 before:size-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']\"\n\
-            aria-label=\"Close the matter\" data-title-tip=\"Close, back to the matters\" data-part=\"close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
+            aria-label=\"Close the proposition\" data-title-tip=\"Close, back to the propositions\" data-part=\"close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
   </div>\n\
   <div x-show=\"err\" class=\"m-4 alert alert-warning\" x-text=\"err\"></div>\n\
   <p x-show=\"left\" class=\"mx-4 mt-3 text-sm text-error break-words\" x-text=\"left?.text\" :data-title-tip=\"left?.tip || null\" data-matter-unread></p>\n\
-  <div x-show=\"loading &amp;&amp; !m\" class=\"m-4 text-base-content/60\">Reading the matter…</div>\n\
+  <div x-show=\"loading &amp;&amp; !m\" class=\"m-4 text-base-content/60\">Reading the proposition…</div>\n\
     <template x-if=\"m\">\n\
       <div class=\"flex min-h-0 grow flex-col\" data-part=\"matter-page\">\n\
   \n\
@@ -49763,7 +49763,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           <div class=\"flex items-center gap-x-2 text-sm text-base-content/60\">\n\
             <i x-show=\"!m.proposition?.animal\" class=\"ph ph-target text-base\"></i>\n\
             <span x-show=\"m.proposition?.animal\" class=\"text-lg leading-none text-base-content\" aria-hidden=\"true\" x-text=\"m.proposition?.animal\" data-part=\"animal\"></span>\n\
-            <span class=\"shrink-0 font-semibold tabular-nums\" data-part=\"kind\"><span class=\"max-sm:sr-only\" x-text=\"n ? 'Proposition' : 'Matter'\"></span> <span x-text=\"n || ''\"></span></span>\n\
+            <span class=\"shrink-0 font-semibold tabular-nums\" data-part=\"kind\"><span class=\"max-sm:sr-only\" x-text=\"n ? 'Proposition' : 'Proposition'\"></span> <span x-text=\"n || ''\"></span></span>\n\
             <span class=\"badge badge-sm border shrink-0\" :class=\"statusTone().pill\" x-text=\"m.status\" data-part=\"status\"></span>\n\
             <span x-show=\"tool\" class=\"shrink-0 text-base leading-none\" role=\"img\" :aria-label=\"tool?.key\" :data-title-tip=\"tool?.tip\" x-text=\"tool?.glyph\" data-part=\"tool\"></span>\n\
             <template x-for=\"t in tags\" :key=\"t.word\">\n\
@@ -49773,16 +49773,16 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
                data-title-tip-lead=\"Drafted\" data-title-tip=\"Drafted by a session from the release's own rationale, for the owner's review\"></i>\n\
             <span class=\"grow\"></span>\n\
             <span class=\"shrink-0 font-mono text-xs tabular-nums\" x-text=\"monthDay(m.updated)\" :data-title-tip=\"'Updated ' + shortDate(m.updated)\"></span>\n\
-            <a x-show=\"opts.appLink\" :href=\"appHref\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Open this matter in the app\"\n\
-               data-title-tip=\"Open this matter in the app\" data-part=\"app-link\"><i class=\"ph ph-app-window text-lg\"></i></a>\n\
+            <a x-show=\"opts.appLink\" :href=\"appHref\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Open this proposition in the app\"\n\
+               data-title-tip=\"Open this proposition in the app\" data-part=\"app-link\"><i class=\"ph ph-app-window text-lg\"></i></a>\n\
             <a :href=\"docsHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Its group in the Props view\"\n\
                data-title-tip=\"Its group in the Props view\"><i class=\"ph ph-list-magnifying-glass text-lg\"></i></a>\n\
-            <a :href=\"fileHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"The matter file on GitHub\"\n\
-               data-title-tip=\"The matter file on GitHub\"><i class=\"ph ph-github-logo text-lg\"></i></a>\n\
-            <a x-show=\"!!opts.standalone\" :href=\"standaloneHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Open the matter page in a new tab\"\n\
-               data-title-tip=\"Open the matter page in a new tab\" data-part=\"standalone\"><i class=\"ph ph-arrow-square-out text-lg\"></i></a>\n\
+            <a :href=\"fileHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"The proposition file on GitHub\"\n\
+               data-title-tip=\"The proposition file on GitHub\"><i class=\"ph ph-github-logo text-lg\"></i></a>\n\
+            <a x-show=\"!!opts.standalone\" :href=\"standaloneHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Open the proposition page in a new tab\"\n\
+               data-title-tip=\"Open the proposition page in a new tab\" data-part=\"standalone\"><i class=\"ph ph-arrow-square-out text-lg\"></i></a>\n\
             <button x-show=\"!!opts.onClose\" type=\"button\" @click=\"opts.onClose()\" class=\"relative cursor-pointer hover:text-primary before:absolute before:left-1/2 before:top-1/2 before:size-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']\"\n\
-                    aria-label=\"Close the matter\" data-title-tip=\"Close, back to the matters\" data-part=\"close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
+                    aria-label=\"Close the proposition\" data-title-tip=\"Close, back to the propositions\" data-part=\"close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
           </div>\n\
           <h1 x-show=\"!opts.titled\" class=\"mt-1 text-xl font-semibold leading-tight lg:text-2xl\" x-text=\"m.title\"></h1>\n\
           <p class=\"mt-0.5 text-base leading-6 text-base-content/75\" x-text=\"m.why\" data-part=\"why\"></p>\n\
@@ -49833,7 +49833,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     async init() {\n\
       window.mountTemplate(this);\n\
       this.loading = true;\n\
-      try { await need(); } catch (e) { this.err = 'Could not load the matter view: ' + (e?.message || e); this.loading = false; return; }\n\
+      try { await need(); } catch (e) { this.err = 'Could not load the proposition view: ' + (e?.message || e); this.loading = false; return; }\n\
       if (this.id) await this.open();\n\
     },\n\
 \n\
@@ -49843,7 +49843,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
  \n\
 \n\
-    open(fresh = false) { return window.__job('Matter', { cause: fresh ? 'refresh' : 'arrival' }, () => this.read(fresh)); },\n\
+    open(fresh = false) { return window.__job('Proposition', { cause: fresh ? 'refresh' : 'arrival' }, () => this.read(fresh)); },\n\
     async read(fresh) {\n\
       window.Matters.readPairs?.({ token: token() }).then((read) => { this.pairRead = read; if (this.m) this.pairs = window.Matters.pairsOf(this.m, read); });\n\
       this.err = ''; this.loading = true; this.quotes = []; this.quotesRead = false; this.quotesErr = ''; this.asOf = 0;\n\
@@ -49871,7 +49871,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         }\n\
         if (!fresh && !was && window.Matters.one && window.DocReleases.some) {\n\
 \n\
-          const early = (p) => p.catch((e) => window.__note?.(e, { where: WHERE, why: 'The matter waits for the whole store' }));\n\
+          const early = (p) => p.catch((e) => window.__note?.(e, { where: WHERE, why: 'The proposition waits for the whole store' }));\n\
           const m0 = await early(window.Matters.one(this.id, { token: token() }));\n\
           if (m0) {\n\
             this.id = m0.id;\n\
@@ -49889,8 +49889,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         this.id = window.Matters.canon?.(this.id) ?? this.id;\n\
         const m = all.find((x) => x.id === this.id);\n\
         const bad = !m && (all.unread || []).find((u) => u.id === this.id);\n\
-        if (bad) throw new Error('The matter ' + this.id + ' could not be read: ' + bad.error);\n\
-        if (!m) throw new Error('No matter ' + this.id + ' in ' + STORE + ' matters/.');\n\
+        if (bad) throw new Error('The proposition ' + this.id + ' could not be read: ' + bad.error);\n\
+        if (!m) throw new Error('No proposition ' + this.id + ' in ' + STORE + ' matters/.');\n\
         if (!this.m) opts.onMeta?.(m);\n\
         if (was !== all.rev + rels.rev || rels.unread) {\n\
           take(all, rels);\n\
@@ -49899,9 +49899,9 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         }\n\
         this.asOf = 0;\n\
       } catch (e) {\n\
-        window.__note?.(e, { where: WHERE, why: this.m ? 'The matter is not known to be current' : 'No matter is shown' });\n\
+        window.__note?.(e, { where: WHERE, why: this.m ? 'The proposition is not known to be current' : 'No proposition is shown' });\n\
         if (this.m) this.err = 'Could not refresh: ' + window.GH.why(e);\n\
-        else this.err = (e?.message || String(e)) + (token() ? '' : ' Save a GitHub token: the matters are in a private repository.');\n\
+        else this.err = (e?.message || String(e)) + (token() ? '' : ' Save a GitHub token: the propositions are in a private repository.');\n\
       } finally { this.loading = false; }\n\
       if (this.m) await Promise.all([this.checkCode(), this.readQuotes(), this.readNear()]);\n\
     },\n\
@@ -50129,7 +50129,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       const d = x.doc, box = document.createElement('div');\n\
       box.dataset.card = x.id;\n\
       box.innerHTML = ''\n\
-        + (d.others ? '<p class=\"mb-2 text-sm text-base-content/60\">' + esc(window.plural(d.others, 'more edit') + ' of this release under other matters') + '</p>' : '')\n\
+        + (d.others ? '<p class=\"mb-2 text-sm text-base-content/60\">' + esc(window.plural(d.others, 'more edit') + ' of this release under other propositions') + '</p>' : '')\n\
         + '<ol class=\"flex flex-col gap-4\" data-part=\"edits\" data-at=\"edits\"></ol>';\n\
       const ol = box.querySelector('ol');\n\
       for (const e of d.edits) {\n\
@@ -50257,7 +50257,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         this.relist();\n\
       } catch (e) {\n\
         this.quotesErr = 'The owner\\'s words could not be read: ' + window.GH.why(e);\n\
-        window.__note?.(e, { where: WHERE, why: 'A matter is shown without the owner\\'s words' });\n\
+        window.__note?.(e, { where: WHERE, why: 'A proposition is shown without the owner\\'s words' });\n\
       }\n\
     },\n\
 \n\
@@ -50275,7 +50275,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
           const d = list[this.at], mine = new Set(this.pending(d).map((e) => e.edit));\n\
           const decisions = d.r.new ? null : (d.r.edits || []).map((_, i) => (mine.has(i + 1) ? 'confirmed' : 'open'));\n\
-          await window.CallAnswer.releaseCall(d.r, { token: token(), from: 'the matter page',\n\
+          await window.CallAnswer.releaseCall(d.r, { token: token(), from: 'the proposition page',\n\
             ...(decisions ? { decisions } : {}), note: 'Approved ' + this.noun + ' ' + this.m.id });\n\
           done.push(d.r.id);\n\
         }\n\
