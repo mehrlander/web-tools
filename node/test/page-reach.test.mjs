@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { repoRoot } from '../repo-root.mjs';
+import { parseCsv } from '../build/registries-load.mjs';
 const window = {};
 new Function('window', readFileSync(repoRoot + '/lib/kits/page-reach.js', 'utf8'))(window);
 const R = window.PageReach;
@@ -78,4 +79,20 @@ test('a page\'s own files are the page and the registry files reaching it alone'
   assert.deepEqual(R.ownFiles(reach, 'web-tools:pages/turn.html'), ['lib/kits/turn-only.js', 'pages/turn.html']);
   assert.deepEqual(R.ownFiles(reach, 'web-tools:view/local'), ['lib/alpineComponents/local-work.js', 'lib/kits/local-work.js']);
   assert.ok(!R.ownFiles(reach, 'web-tools:pages/branch.html').includes('lib/alpineComponents/fab.js'), 'a shared file is no page\'s own');
+});
+
+test('a Map tab names the file that draws it, so its change list has files to read', () => {
+  const reach = R.index(parseCsv(readFileSync(repoRoot + '/docs/components.csv', 'utf8')), parseCsv(readFileSync(repoRoot + '/docs/kits.csv', 'utf8')));
+  const src = readFileSync(repoRoot + '/lib/alpineComponents/map.js', 'utf8');
+  const parts = [...src.match(/const MAP_PARTS = \{([\s\S]*?)\n\s*\};/)[1].matchAll(/file: '([^']+)',.*?tabs: \[([^\]]*)\]/g)]
+    .map(m => ['lib/' + m[1], [...m[2].matchAll(/'([\w-]+)'/g)].map(t => t[1])]);
+  assert.ok(parts.length > 20, 'MAP_PARTS reads');
+  // A file drawing tabs of both the Map and the Context view is shared by the two.
+  const missing = parts.flatMap(([file, tabs]) => tabs.map(tab => {
+    const units = [R.unitAt('map', tab), R.unitAt('docs', tab)].filter(u => reach.get(file)?.has(u));
+    return units.length ? '' : file + ' ' + tab;
+  })).filter(Boolean);
+  assert.deepEqual(missing, [], 'refresh data/ui-units/units.csv: node node/ui-units.mjs --write --store public');
+  assert.equal(R.ownFiles(reach, 'web-tools:view/map', R.unitAt('map', 'tests'))[0], 'lib/alpineComponents/map-tests.js');
+  assert.ok(R.ownFiles(reach, 'web-tools:view/map').length > 8, 'with no tab, the whole Map');
 });

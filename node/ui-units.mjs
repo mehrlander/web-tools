@@ -109,6 +109,20 @@ const mapWithin = new Map([...(mapSrc.match(/\n\s*WITHIN:\s*\[([\s\S]*?)\n\s*\],
 // Docs group until 2026-12-08: units of the Docs view, not of the Map, though
 // docs/map-tabs.csv keeps their sentences.
 const mapDocs = new Set(optionsIn(mapSrc.match(/\n\s*DOCS:\s*\[([\s\S]*?)\n\s*\],/)?.[1]).map(o => o.k));
+// The files that draw one tab: its part's own (map()'s MAP_PARTS) or the
+// component the tab mounts whole (`<div x-data="lenovoMap()">` in its
+// section), then map.js, which draws the strip and seats both.
+const MAP_JS = 'lib/alpineComponents/map.js';
+const mapPart = new Map([...(mapSrc.match(/\n\s*const MAP_PARTS = \{([\s\S]*?)\n\s*\};/)?.[1] || '')
+  .matchAll(/file: '([^']+)',[^\n]*?tabs: \[([^\]]*)\]/g)].flatMap(m => [...m[2].matchAll(/'([\w-]+)'/g)].map(t => [t[1], 'lib/' + m[1]])));
+if (!mapPart.size) throw new Error(`${MAP_JS}: no tab found in MAP_PARTS`);
+const componentFile = new Map(readdirSync(path.join(HUB, 'lib/alpineComponents')).filter(f => f.endsWith('.js') && f !== 'map.js')
+  .flatMap(f => [...read('web-tools', 'lib/alpineComponents/' + f).matchAll(/Alpine\.data\('(\w+)'/g)].map(m => [m[1], 'lib/alpineComponents/' + f])));
+for (const [, shown, body] of mapSrc.matchAll(/<section x-show="(mapTab===[^"]+)"([\s\S]*?)<\/section>/g)) {
+  const file = componentFile.get(body.match(/<div[^>]*\bx-data="(\w+)\(/)?.[1]);
+  if (file) for (const t of shown.matchAll(/mapTab==='([\w-]+)'/g)) if (!mapPart.has(t[1])) mapPart.set(t[1], file);
+}
+const mapFiles = (tab) => [mapPart.get(tab), MAP_JS].filter(Boolean).join(';');
 const mapLabel = (k) => {
   const within = mapWithin.get(k);
   if (within) return mapLabel(within.host) + ' › ' + within.n;
@@ -144,7 +158,7 @@ for (const r of routes) {
   if (r.key === 'map') {
     for (const t of mapTabs.filter(t => !mapDocs.has(t.tab))) add({ ...base, unit: `web-tools:map/${t.tab}`, kind: 'tab', tab: t.tab,
       label: mapLabel(t.tab), ring_basis: 'docs/map-tabs.csv', address: `?view=map&tab=${t.tab}`,
-      files: 'lib/alpineComponents/map.js', attribution: 'shared' });
+      files: mapFiles(t.tab), attribution: 'shared' });
     continue;
   }
   const tabs = (r.tabs || '').split(';').map(x => x.trim()).filter(Boolean);
@@ -155,7 +169,7 @@ for (const r of routes) {
       label: `${r.label}: ${title(t)}`, address: `?view=${r.key}&tab=${t}`, files: own.join(';'), attribution: 'shared' };
     if (OWN_TABS[r.key] && !OWN_TABS[r.key].includes(t)) { add({ ...tab, files: 'app/index.html', attribution: 'shell' }); continue; }
     // A Docs view section is drawn by map() (map({ host: 'docs' })).
-    if (r.key === 'docs' && mapDocs.has(t)) { add({ ...tab, files: 'lib/alpineComponents/map.js' }); continue; }
+    if (r.key === 'docs' && mapDocs.has(t)) { add({ ...tab, files: mapFiles(t) }); continue; }
     add(tab);
   }
 }

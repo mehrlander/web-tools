@@ -61181,8 +61181,8 @@
 ],[],[]],
 
 ["comment",[
-"The app view on screen, for the change list: the app's ?view= read",
-"from the window showing it (the subject frame inside a toss). '' on",
+"The app view and tab on screen, for the change list: ?view= and ?tab= read",
+"from the window showing it (the subject frame inside a toss). Both '' on",
 "a page, and on the app with no view named."
 ],[],[]],
 
@@ -75327,6 +75327,11 @@
 ],[],[]],
 
 ["comment",[
+"The unit an app address names: view=map&tab=tests → web-tools:map/tests,",
+"view=docs&tab=types → web-tools:view/docs/types; '' where it names no tab."
+],[],[]],
+
+["comment",[
 "One file: own (one target), shared (several), or none (no page reaches",
 "it, such as a doc or a test). A page file reaches itself."
 ],[],[]],
@@ -75359,7 +75364,9 @@
 "The files that are one target's own: the page file itself, and each",
 "registry file that reaches that target alone. The FAB's Render tab reads",
 "the commits of these files for the page's change list (inquiry",
-"page-changes-abbayb); a shared file is left out, as in `targets`."
+"page-changes-abbayb); a shared file is left out, as in `targets`. Given a",
+"`unit` of that target (one Map tab), the files that draw the unit, where",
+"it has any, with a file drawing fewer units first."
 ],[],[]]
 ]],
 ["lib/kits/page-report.js",[
@@ -124026,7 +124033,11 @@
 
 ["comment","own way: the page's inline script, which is no file of lib/",[],[]],
 
-["comment","A button in sight, by its words. Null compares safely where a missing one is the point.",[],[]],
+["comment",[
+"A button in sight, by its words. Null compares safely where a missing one is the point.",
+"Alpine writes text at once but shows and hides (x-show) a frame later, so words on",
+"the page do not mean that the button beside them is in sight yet: wait for the button."
+],[],[]],
 
 ["comment","A line that stays above the text, by its key.",[],[]],
 
@@ -141280,6 +141291,9 @@
 "",
 "Exits nonzero on any failure. Not part of `npm test` (drives a browser)."
 ],[],[]]
+]],
+["node/test/page-reach.test.mjs",[
+["comment","A file drawing tabs of both the Map and the Context view is shared by the two.",[],[]]
 ]],
 ["node/test/page-report.test.mjs",[
 ["header",[
@@ -163139,6 +163153,12 @@
 ],["docs/map-tabs.csv"],[]],
 
 ["comment",[
+"The files that draw one tab: its part's own (map()'s MAP_PARTS) or the",
+"component the tab mounts whole (`<div x-data=\"lenovoMap()\">` in its",
+"section), then map.js, which draws the strip and seats both."
+],[],[]],
+
+["comment",[
 "Which of a route's tabs its declared files draw, where that is not all of",
 "them. The Project view's route names the PowerShell outpost view's files,",
 "which draw its Outpost tab; every other Project tab (the README Overview, a",
@@ -175584,7 +175604,7 @@
 ],[],[]],
 
 ["comment",[
-"── a list with a detail ──────────────────────────────────────────",
+"── a list and its swiper ──────────────────────────────────────────",
 "The pieces draw as a list beside a card once they are read."
 ],[],[]],
 
@@ -175962,7 +175982,7 @@
 ],[],[]],
 
 ["comment",[
-"── a list with a detail ──────────────────────────────────────────",
+"── a list and its swiper ──────────────────────────────────────────",
 "html-style rule 11, drawn by kits/linked-swiper.js: the list beside",
 "the card when the page is wide, over it when narrow, each scrolling",
 "inside itself. The rows and the cards are built in script",
