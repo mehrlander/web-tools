@@ -1045,7 +1045,7 @@
 
 ["comment",[
 "the Stage's sub-address; 'errands' opens the errand panel",
-"the open calls that wait on the owner, Activity's badge. '3+' or '?' where some or all did not read"
+"the open calls, Activity's badge: what the Calls view's All counts. '3+' or '?' where some or all did not read"
 ],[],[]],
 
 ["comment",[
@@ -1574,7 +1574,7 @@
 ],[],[]],
 
 ["comment",[
-"How many calls wait on the owner: a listing of the store and a read per call, so it",
+"How many calls are open, as the Calls view's All counts them: a listing of the store and a read per call, so it",
 "runs at boot. The Text collection's proposed edits are not counted."
 ],[],[]],
 
@@ -1753,6 +1753,11 @@
 "The open repository's front page: its masthead, and the tabs below it.",
 "'overview' | 'app' | 'pages' | 'files'",
 "page query for app if any"
+],[],[]],
+
+["comment",[
+"Pages, Files and Atlas are views of their own, which the sidebar opens too:",
+"both menus go to the one address. The front page keeps Overview and App."
 ],[],[]],
 
 ["comment",[
@@ -9688,6 +9693,11 @@
 "first word sorts the links; the rest is read out in words."
 ],[],[]],
 
+["comment",[
+"Every place that records a reference: a row the code map and a registry",
+"both report counts under each."
+],[],[]],
+
 ["comment","A user call names an inquiry's clause by its number alone.",[],[]],
 
 ["comment",[
@@ -10162,7 +10172,9 @@
 "",
 "Top to bottom: the compact form, one screen tall; a strip of cards, one per",
 "box, that swipes and opens full screen (kits/linked-swiper.js over",
-"kits/swipe-deck.js); the full drawing. A wider pane stands the strip beside",
+"kits/swipe-deck.js); the full drawing, which a phone leaves out for jobs in",
+"lanes, since the card holds what a box adds: its note and the other diagram",
+"that shows it. A wider pane stands the strip beside",
 "the compact form, and the widest beside both drawings, where it stays in",
 "view. The picked box is marked in both drawings and",
 "held in the Map's sub-address (`&job=`, `&lane=`; MAP_ITEM_KEY in",
@@ -10233,6 +10245,8 @@
 
 ["comment","A part goes on to the part under the same heading.",[],[]],
 
+["comment","What a job's box says and its record's rows above leave out.",[],[]],
+
 ["comment","The kits the cards stand on; without them the column says so.",[],[]],
 
 ["comment",[
@@ -10243,6 +10257,12 @@
 ["comment","The tab opened from down the other's page starts at its top.",[],[]],
 
 ["comment","Every card full screen; the strip and the drawings follow its slide.",[],[]],
+
+["comment",[
+"The deck stands outside the element choose() listens on, and over",
+"the other diagram. It closes by going Back, so the move waits for",
+"onClose, and for the shell to answer the same Back."
+],[],[]],
 
 ["comment","The one place a pick lands, whoever made it.",[],[]],
 
@@ -15133,11 +15153,13 @@
 "there moves this position too. Browsing and searching are separate surfaces:",
 "the floor panel's Search page finds; this view walks one scope's tree.",
 "",
-"  <div x-data=\"fileBrowser({ repo, ref, dir, start, file })\"></div>",
+"  <div x-data=\"fileBrowser({ repo, ref, dir, start, file, wait })\"></div>",
 "",
 "`dir` is the folder the tree is based at ('' for the repo root), and the",
 "crumbs never climb above it. `start` is a folder under it to open on.",
-"`file`, a path inside the repo, is selected on mount. The host remounts the",
+"`file`, a path inside the repo, is selected on mount. `wait` gives the tree",
+"the full height in `dir` itself until a file is tapped, for a host that shows",
+"that folder's README elsewhere; a folder below still opens on its own. The host remounts the",
 "component for a new scope; nothing here follows a scope change.",
 "",
 "The slides are built in plain DOM rather than an x-for, the way the deck's",
@@ -15180,7 +15202,8 @@
 
 ["comment",[
 "The swiper: one header row, then the strip. Hidden for a folder",
-"with no files of its own, which has nothing to read."
+"with no files of its own, which has nothing to read, and while",
+"the wait option holds."
 ],[],[]],
 
 ["comment",[
@@ -15221,6 +15244,8 @@
 ["comment","Focus walks with the selection, once the tree has marked it.",[],[]],
 
 ["comment","The files directly in the folder the tree is showing, as repo paths.",[],[]],
+
+["comment","Whether the lower half has something to show (`wait`, above).",[],[]],
 
 ["comment",[
 "A folder with no files has no selection, so the picker's cursor,",
@@ -17439,9 +17464,11 @@
 ],[],[]],
 
 ["comment",[
-"Who writes each key, where the code says so. A key matching nothing is",
-"shown without a label rather than called unknown: some keys are built at",
-"runtime, and a missing label is not a claim that nothing writes it."
+"Who writes each key, where the code says so: what it holds, in a few",
+"words, and the file that writes it, which heads its keys in the list. A",
+"key matching nothing is shown without a label rather than called unknown:",
+"some keys are built at runtime, and a missing label is not a claim that",
+"nothing writes it."
 ],[],[]],
 
 ["comment",[
@@ -17468,6 +17495,8 @@
 "One viewer in one host, handed one item, as the Stage reader mounts its",
 "own (kits/stage-reader.js, _rRender). A card and a deck slide both come through here."
 ],[],[]],
+
+["comment","The most records of one store a courier's page sends (kits/page-storage.js).",[],[]],
 
 ["comment",[
 "The strip's driver (swipeDeck.strip) and the open deck with the item in",
@@ -17500,6 +17529,8 @@
 "component (lib/alpineComponents/state-view.js) reads the state",
 "files on mount."
 ],[],[]],
+
+["comment","Left out where the live check below gives the same answer.",[],[]],
 
 ["comment",[
 "The failed request runs the full width under its label: a",
@@ -17555,6 +17586,18 @@
 ["comment","── Where the reader came from ─────────────────────────────────────────",[],[]],
 
 ["comment",[
+"The way back named as the bar at the foot names a place: a view and its",
+"tab, or a page by its file."
+],[],[]],
+
+["comment",[
+"Whether Status already says what the failed read said: the saved token",
+"is refused. While the check is out, it is waited for."
+],[],[]],
+
+["comment","A new token is what mends this, so its box leads.",[],[]],
+
+["comment",[
 "The request line as gh-api.js sent it, method and API path, cut after",
 "each slash, ? and & so the template can offer a line break there."
 ],[],[]],
@@ -17588,15 +17631,19 @@
 ],[],[]],
 
 ["comment",[
-"The estimate covers quota-managed storage (IndexedDB, caches), not the",
-"HTTP cache, and Web Storage is counted separately by lsSummary.",
-"Persistent is the browser's promise not to clear storage on its own."
+"The estimate covers IndexedDB and caches, never localStorage, which",
+"lsSummary counts."
+],[],[]],
+
+["comment",[
+"Persistent is the browser's promise not to clear storage on its own.",
+"Where it does not say, the site's name stands here."
 ],[],[]],
 
 ["comment",[
 "── Tabs and the item in view, both part of the address ────────────────",
 "Held on the shell (hereTab, hereItem) and stamped by its route row, so",
-"?view=here&tab=stored&item=ls:visits names what is on screen. A tab is",
+"?view=here&tab=stored&item=ls:wt:navHistory names what is on screen. A tab is",
 "a history entry; the item is written in place, since a swipe through",
 "twenty cards is not twenty places to go Back to. An item id is",
 "`ls:<key>` or `idb:<database>/<store>`.",
@@ -17663,6 +17710,8 @@
 "reader may have scrolled away from."
 ],[],[]],
 
+["comment","The section heading holds at the list's top, over the rows.",[],[]],
+
 ["comment",[
 "── The expander: the deck takeover over the same items ────────────────",
 "Opened on the card in view; a swipe in the deck moves the selection,",
@@ -17678,6 +17727,11 @@
 ],[],[]],
 
 ["comment","UTF-16 code units, as Traffic counts them",[],[]],
+
+["comment",[
+"By the file that writes them, each named once above its keys; the",
+"keys nothing here names come last."
+],[],[]],
 
 ["comment",[
 "The strip's cards exist once the list does: land on the item in",
@@ -22478,7 +22532,11 @@
 "opener where that is registered at another."
 ],[],[]],
 
+["comment","A view the Map's tree does not draw (diagramsTree): all of its diagrams.",[],[]],
+
 ["comment","The Map's Code tab opens a view of its own (setTab).",[],[]],
+
+["comment","The views outside the Map, so the tiles' numbers add to the gallery's count.",[],[]],
 
 ["comment",[
 "Each tile carries the number of diagrams its tab draws. On a phone the",
@@ -22668,6 +22726,11 @@
 ],[],[]],
 
 ["comment",[
+"The last day of the records the session estimates were made from",
+"(skills/peeves/SKILL.md, Columns)."
+],["skills/peeves/SKILL.md"],[]],
+
+["comment",[
 "A peeve link, or Back and Forward to one; none named is the first. The",
 "search clears, since a narrowed list may not hold the entry."
 ],[],[]],
@@ -22692,6 +22755,11 @@
 ],[],[]],
 
 ["comment","The registry's session counts are orders of magnitude (docs/properties.csv).",["docs/properties.csv"],[]],
+
+["comment",[
+"An entry first quoted after the records the estimates were made from has",
+"no estimate worth reading, so it shows its first quote's day."
+],[],[]],
 
 ["comment","A reader checks nearly all of them, so only another check is named.",[],[]],
 
@@ -27745,9 +27813,7 @@
 "corpus has, so a tap never moves the row under the finger. Each",
 "row is labelled, as the Map's test dimensions are, because rows",
 "of chips that compose otherwise read as rivals. A label names its",
-"chips and sits below them in size: the budget-drs data explorer's",
-"strip label (9px, uppercase, /40) under btn-xs text at 11px. The",
-"labels share a grid column, and leading-6 matches a btn-xs, so a",
+"chips. The labels share a grid column, and leading-6 matches a btn-xs, so a",
 "label sits level with the first line of its chips. Below lg each row is",
 "one line that scrolls sideways, as the Map's tab strips do; from",
 "lg up it wraps, since a hidden scrollbar would hide chips from a",
@@ -27795,6 +27861,8 @@
 ],[],[]],
 
 ["comment","The selected file: where it goes, what is known, what to do next.",[],[]],
+
+["comment","Before a pick: the files waiting on the work computer.",[],[]],
 
 ["comment",[
 "The whole column takes a dropped work copy for the selected",
@@ -27952,6 +28020,11 @@
 "count is the files passing the area and application pills.",
 "One pill per stage, in the order a change moves through them, each",
 "counting the files that pass the area and application pills."
+],[],[]],
+
+["comment",[
+"The files a reader acts on, drawn where a picked file would be: a change",
+"not adopted yet, or a work copy that differs, within the pills picked."
 ],[],[]],
 
 ["comment",[
@@ -28914,14 +28987,14 @@
 
 ["comment",[
 "One line: the project's mark, which opens the switcher among the repo's",
-"projects, its name, the App button where it declares a landing, and the",
-"repo."
+"projects, its name, and the repo."
 ],[],[]],
 
 ["comment",[
 "The tabs. Below sm a tab is its label alone, so that five fit a phone.",
-"Pages is disabled where the catalog has none for the project. Docs is a",
-"mode of Files, not a tab."
+"App stands first where the project declares a landing, and Pages where the",
+"catalog has a page for it that App does not open. Docs is a mode of",
+"Files, not a tab."
 ],[],[]],
 
 ["comment",[
@@ -28936,7 +29009,7 @@
 ],[],[]],
 
 ["comment",[
-"App: the project's landing page, opened from the App button, or at a",
+"App: the project's landing page, opened from the App tab, or at a",
 "route (a page query, stamped as &item=) from a route card in Pages."
 ],[],[]],
 
@@ -28949,15 +29022,14 @@
 
 ["comment",[
 "THE OVERVIEW IS THE README, in every workspace, the promise a",
-"repo's Overview makes one level up. A landing is the App (the",
-"icon beside the name) and a PowerShell outpost its own tab."
+"repo's Overview makes one level up. A landing is the App tab and a PowerShell outpost its own tab."
 ],[],[]],
 
 ["comment",[
 "Pages: the project's slice of the repo's catalog, as lean cards. A",
 "ROUTE card, the landing page with a query, is a door into the app:",
-"its face is the cached shot of that route or the project's icon, and",
-"it opens the App tab at the route (openProjectApp) through a real",
+"its face is the cached shot of that route, or where there is none",
+"the project's icon beside its name, and it opens the App tab at the route (openProjectApp) through a real",
 "link, so it still opens in a new tab."
 ],[],[]],
 
@@ -28971,9 +29043,9 @@
 "Files › Docs: every markdown file in the project, from one recursive",
 "tree read, as a folder tree. A document reads beside the tree and",
 "rides as &item=; before one is picked, the reader shows",
-"docs/README.md where the project keeps one. Source packages are",
+"the project's own map of its documents, marked in the tree. Source packages are",
 "counted, not listed."
-],["docs/README.md"],[]],
+],[],[]],
 
 ["comment",[
 "Outpost: the PowerShell outpost view",
@@ -28985,18 +29057,35 @@
 ["comment","the README, the document open in Docs, and what stands there before one is",[],[]],
 
 ["comment",[
-"a route card's cached shot by thumb path, as a data URL ('' when the cache has none)",
+"a route card's cached shot by thumb path, as a data URL: '' while it is read, null where there is none",
 "grouped listing; null = not loaded (or the tree read failed)"
 ],[],[]],
 
-["comment","GitHub sent only part of the repository's list",[],[]],
+["comment",[
+"GitHub sent only part of the repository's list",
+"the project's own map of its documents, open until a document is picked"
+],[],[]],
 
 ["comment","markdown inside source packages, counted rather than listed",[],[]],
 
 ["comment",[
-"folder -> open, where the reader has toggled it; the first level starts open",
+"folder -> open, where the reader has toggled it; all start closed",
+"Whether Pages has a page that the App tab does not open."
+],[],[]],
+
+["comment",[
+"The tab drawn: the shell's (projectPane), except that Pages with no tab",
+"of its own is the Overview."
+],[],[]],
+
+["comment",[
+"Where the App tab goes: the project's own section of the landing, where the",
+"catalog names exactly one for it, else the landing's front."
+],[],[]],
+
+["comment",[
 "The App tab at a route into the app ('' for its front), which is where",
-"the App button goes and where a route card in Pages goes. The frame's",
+"the tab goes and where a route card in Pages goes. The frame's",
 "address carries the route, so changing it reloads the app there."
 ],[],[]],
 
@@ -29022,8 +29111,8 @@
 "that name it with a `project` key.",
 "Where an entry's page is the project's own landing, the card is a ROUTE into the",
 "app (`route` is its query), and the landing with no query is left out, since the",
-"App tab is that. A route card shows its cached shot (loadProjectPageThumbs) or the",
-"project's icon and never a live preview: a private landing is inlined file by file",
+"App tab is that. A route card shows its cached shot (loadProjectPageThumbs), or is a",
+"row with the project's icon, and never a live preview: a private landing is inlined file by file",
 "at each mount, 46 files and 9.7 MB for budget-drs."
 ],[],[]],
 
@@ -29049,7 +29138,7 @@
 
 ["comment",[
 "The map a workspace keeps of its own documents stands beside the list:",
-"docs/README.md, or DOCS.md, its older name."
+"docs/README.md, or DOCS.md, its older name, or the folder's own README."
 ],["docs/README.md"],["DOCS.md"]],
 
 ["comment",[
@@ -29069,8 +29158,8 @@
 
 ["comment",[
 "Files › Docs as a tree: the grouped listing nested by folder, each folder",
-"counting everything below it. The first level starts open and a toggled",
-"folder keeps the reader's choice; a filter opens every folder, since a",
+"counting everything below it. Folders lead, closed, as in the file browser,",
+"and a toggled one keeps the reader's choice; a filter opens every folder, since a",
 "match hidden under a closed one would read as no match."
 ],[],[]],
 
@@ -29116,7 +29205,14 @@
 "the picked path in a standard attribute beside its class."
 ],["data/ui-units/codebook.md"],[]],
 
+["comment",[
+"No padding or border on the row: the app hides the label, and",
+"find-pill.js reads whether the view is shown off the row."
+],[],[]],
+
 ["comment","data-find-input: the way this view's file list is narrowed.",[],[]],
+
+["comment","A long path gives up its folder before its name.",[],[]],
 
 ["comment",[
 "THE VIEW'S DATA MODEL (kits/view-declarations.js): what one row is and",
@@ -29143,6 +29239,8 @@
 ],[],[]],
 
 ["comment","HEAD is the repository's own default branch, whatever it is called.",[],[]],
+
+["comment","The repository's README stands open until a file is picked, else its first file.",[],[]],
 
 ["comment","Specific over vague: name why the listing is empty, and what to do.",[],[]]
 ]],
@@ -35533,8 +35631,8 @@
 "the owner's to trim (inquiry top-level-views in web-tools-private).",
 "",
 "THE SCHEMES. Question 1 of that inquiry asks whether the three are the",
-"right values, so two alternatives sit beside them, picked by the Scheme",
-"row or ?kinds=: two folds operational and tool into system against the",
+"right values, so two alternatives sit beside them, reached",
+"by ?kinds= until it is answered: two folds operational and tool into system against the",
 "subject; four splits reference (glossaries, guides, explainers) out of",
 "the other two. Each is read off the three-kind value and the page's",
 "words, so a declaration in any scheme still lands. The Inferred chip",
@@ -35558,12 +35656,20 @@
 
 ["comment",[
 "The kind a page gets when it declares none: a hub utility listed in",
-"docs/tools.csv is a tool; otherwise its title and path are read for a",
-"utility's or a report's words, and a page in a subject repository that",
+"docs/tools.csv is a tool; otherwise its title and file name are read for",
+"a utility's or a report's words (not its folders: a map can sit in tools/; an",
+"index.html goes by its folder's name), and a page in a subject repository that",
 "matches neither is that repository's domain."
 ],["docs/tools.csv"],[]],
 
 ["comment","What the hub's two files gave, null for one that could not be read.",[],[]],
+
+["comment",[
+"A row picks the page for the preview; where the pane is too",
+"narrow for one, it opens the page in the app."
+],[],[]],
+
+["comment","The kind, by its pill's icon; filled where the page declares it.",[],[]],
 
 ["comment",[
 "Keyed on the address, so each page picked is a new frame: a",
@@ -35604,6 +35710,11 @@
 ["comment","A utility a manifest already declares keeps that row.",[],[]],
 
 ["comment","Repos with pages, in the sidebar's order: group, order, name.",[],[]],
+
+["comment",[
+"A row's click selects while the preview is drawn, and is otherwise the",
+"link the row is. A click with a modifier is always the link."
+],[],[]],
 
 ["comment",[
 "Up and Down move the selection through the visible rows and keep the",
@@ -39412,7 +39523,8 @@
 "ONE ROW FOR EVERY LIST (owner, 2026-12-25): the Inquiries list's type",
 "and rules, so Calls reads at the size of its neighbours. A name, the",
 "recommendation under it, then the program and inquiry the call belongs",
-"to, less whichever the grouping's heading already says."
+"to, less whichever the grouping's heading already says. The kind's mark",
+"leaves the Decisions tab, where every row would wear the same one."
 ],[],[]],
 
 ["comment",[
@@ -48903,6 +49015,12 @@
 ["comment","The index assigns chat: keys to Claude conversation links.",[],[]],
 
 ["comment",[
+"A registry that lists a file's callers, users or mounts states from the",
+"other end the use the code map reads from the code. The code map's",
+"reference stands for both and names the registry in `also`."
+],[],[]],
+
+["comment",[
 "A folder README describes the unlinked files under it. Nobody wrote that",
 "reference, so it stays out of the links, their counts and the graph."
 ],[],[]],
@@ -52276,7 +52394,7 @@
 "  DocGrowth.rank(data, { by })      -> rows { p, w, e, o, c, via, last, g, k },",
 "                                       most first (by reads, edits or words)",
 "  DocGrowth.kind(path)              -> what the file is, a key of KINDS",
-"  DocGrowth.groups(data)            -> the three folders with the most files, for hue",
+"  DocGrowth.groups(data)            -> the three folders with the most files at the last sample, for hue",
 "  DocGrowth.draw(canvas, data, s)   -> the points drawn, for hit testing",
 "  DocGrowth.radius(w, h, data)      -> words -> a bubble's radius on a canvas that size",
 "  DocGrowth.nearest(points, x, y)   -> the point under (x, y), or null",
@@ -52336,7 +52454,7 @@
 
 ["comment","Every file the last sample still holds, with words to show.",[],[]],
 
-["comment","The full page's hue: the three folders holding the most files.",[],[]],
+["comment","The full page's hue: the three folders holding the most files now.",[],[]],
 
 ["comment",[
 "Ink and gridlines from the canvas's own computed text colour, so the",
@@ -52349,7 +52467,9 @@
 ],[],[]],
 
 ["comment",[
-"s: { t, groups, picked, hovered, trails, mark, hue, top, titles, unread }",
+"s: { t, groups, picked, hovered, trails, mark, hue, top, titles, unread, up }",
+"`up: 'words'` places a file by its words instead of its sessions, for a host",
+"with no session counts, whose files would otherwise all lie at zero.",
 "`unread` hatches the plot above the zero band: the sample is from before",
 "the session records, so no file there has an opening to show.",
 "`titles: false` leaves the axis titles to the host, which can set them",
@@ -52395,6 +52515,8 @@
 ["comment","a surface ring keeps overlapping marks separable",[],[]],
 
 ["comment","the scale's numbers and, unless the host sets them, the axis titles",[],[]],
+
+["comment","Words run to five digits, so their title stands over the scale, not beside it.",[],[]],
 
 ["comment","direct label for the pinned file",[],[]]
 ]],
@@ -66956,10 +67078,17 @@
 "                 //   included (the Schema view's arrows open the tree and the table)",
 "    schemaPanel, // false keeps Schema a view of its own beside a filled tree, for a",
 "                 //   host whose own switch reaches it (the session page's Record tab)",
+"    stored,      // true for a value that is not a file, such as a localStorage key: the",
+"                 //   panel names no file, Schema states no size (the host's list has the",
+"                 //   size stored, key included), and a number that is a time in",
+"                 //   milliseconds shows its date. On a phone, and for a value with nothing",
+"                 //   nested, the panel waits for a picked row and Schema is a tab.",
 "  }) -> { destroy, setView, focusChunk, updateSearch, copy, profile }"
 ],[],[]],
 
 ["comment","vanilla-bundle.js, as is copy.text",[],[]],
+
+["comment","A number read as a time in milliseconds, from 2001 to 2099, as its date.",[],[]],
 
 ["comment","How long ago a dated value was, blank for any other text and for a date to come.",[],[]],
 
@@ -67124,6 +67253,8 @@
 "A list or an object as indented JSON, cut at JSON_CAP characters with a",
 "label saying so, since a multi-megabyte file would stall the pane."
 ],[],[]],
+
+["comment","the splitter's own display outranks the hidden class",[],[]],
 
 ["comment",[
 "the rows a drawing of the tree has come to, past ROW_CAP counted and not drawn",
@@ -80425,6 +80556,8 @@
 "  titleField which field is the card's headline. Defaults to the first",
 "             non-numeric column, since that is nearly always the name of the",
 "             thing: `vendor`, `agency`, `path`, `title`.",
+"  titleFields the fields that can name a record, best first: each slide is",
+"             headed by the first one it fills. `titleField` alone is a list of one.",
 "  describe   (field) => string | null, an optional per-column note rendered",
 "             under its label. The hook exists because SOME hosts know what",
 "             their columns mean (budget-drs carries a column dictionary at",
@@ -80506,6 +80639,8 @@
 "URL in one cell is all it takes, so nothing here may set its own width."
 ],[],[]],
 
+["comment","A web address opens, as it does in the grid; every other value copies on a tap.",[],[]],
+
 ["comment",[
 "Mono and tabular for a number, but NOT right-aligned. Right alignment",
 "earns its keep in a table, where a column of numbers stacks and the",
@@ -80522,9 +80657,11 @@
 "is mostly blank on any given row, and printing every blank turns the one",
 "format that was supposed to make a wide record readable into ninety lines",
 "of nothing. Hiding them silently is the other failure: the reader cannot",
-"tell a field that is empty from a field the format dropped. So they are",
-"collapsed, COUNTED, and one tap away."
+"tell a field that is empty from a field the format dropped. So their names",
+"close the slide in one run of text."
 ],[],[]],
+
+["comment","The field in the headline is not said again: its name and note stand by it.",[],[]],
 
 ["comment",[
 "Copy the record the reader is ON, which is the one thing the deck's own",
@@ -92604,7 +92741,7 @@
 "    rows,          // [{}], raw record array",
 "    columns,       // optional [{ field, title, ... }]",
 "    name,          // file name for titles & downloads",
-"    opts,          // optional { filter, onWorkbench, ... }",
+"    opts,          // optional { filter, onWorkbench, filtersFrom, ... }",
 "  }) -> { destroy, setView, dock(on), fit(width), place(field, zone),",
 "          remove(field, zone), state(), ... }",
 "  window.TabularExplorer.PivotFields  -> the pivot pane's pure field state"
@@ -92667,6 +92804,11 @@
 ],[],[]],
 
 ["comment","drag-splitter.js styles its handle unlayered, so a wrapper hides it.",[],[]],
+
+["comment",[
+"`filtersFrom`: a table with fewer rows opens without the filter boxes,",
+"which Show header filters in Options brings back."
+],[],[]],
 
 ["comment",[
 "A value tapped in Columns stands in its header box and matches whole;",
@@ -103870,7 +104012,9 @@
 
 ["comment","The registered paths .gitattributes holds write-once: the records.",[],[]],
 
-["comment","The tracked files under docs/ the registry leaves out, as their extensions.",[],[]]
+["comment","The tracked files under docs/ the registry leaves out, as their extensions.",[],[]],
+
+["comment","A record is not expected to be pointed at, so it is counted and not marked.",[],[]]
 ]],
 ["node/build/dropped-reads.mjs",[
 ["header",[
@@ -113782,8 +113926,7 @@
 ["header",[
 "screenshot.mjs interaction scenario: the PROJECT VIEW's App tab, which a",
 "workspace that declares a `landing` page gains: that page whole in a frame",
-"(app/index.html, projectLandingUrl), opened by the App button beside the",
-"project name, under a mark drawn as the project's `icon` SVG.",
+"(app/index.html, projectLandingUrl), opened from the App tab, under a mark drawn as the project's `icon` SVG.",
 "",
 "  node node/render/screenshot.mjs app/index.html \\",
 "    --script node/render/scenarios/project-app.mjs \\",
@@ -135001,6 +135144,8 @@
 
 ["comment","own way: a table of names, held against the code that opens the databases",[],[]],
 
+["comment","own way: a table inside the component, held against the files it names",[],[]],
+
 ["comment",[
 "Measured on github.com on 2026-10-15: its policy refuses the reader, and the",
 "list beneath the reason still said \"localStorage none\", a claim about storage",
@@ -136247,6 +136392,10 @@
 ["comment","── With a token: the declaration read, drawn and linked ───────────────────",[],[]],
 
 ["comment","The set is kept once per page, so this component starts from its own copy.",[],[]],
+
+["comment","The strip has a track too; the last one is the full screen deck's.",[],[]],
+
+["comment","The link on a full screen card closes the cards, then opens the other diagram.",[],[]],
 
 ["comment","── A diagram with a series: the overview, its decks and the lanes ─────────",[],[]],
 
@@ -137771,6 +137920,10 @@
 ["comment","An item with a box of its own picks it; one with an address goes there.",[],[]],
 
 ["comment","The head of a tab's tiles, a tile under it, and the one the search keeps.",[],[]],
+
+["comment","A view outside the Map has a tile too, so the tiles add to the gallery.",[],[]],
+
+["comment","Its tone is its own, and the legend counts every tile once.",[],[]],
 
 ["comment","An address the app could not reach in place is loaded outright.",[],[]]
 ]],
@@ -144536,7 +144689,7 @@
 "",
 "  - a bare array of records needs no configuration, and a RAGGED one still",
 "    shows every field, which is the failure a first-row read would have;",
-"  - empty fields are collapsed and COUNTED rather than dropped, since a",
+"  - empty fields are NAMED at the foot rather than dropped, since a",
 "    90-column fact table is mostly blank on any row and a reader cannot tell",
 "    a blank field from a field the format lost;",
 "  - zero is not empty;",
@@ -144564,6 +144717,8 @@
 ],[],[]],
 
 ["comment","An explicit titleField outranks the heuristic for a host that knows.",[],[]],
+
+["comment","Several naming fields: each record takes the first it fills.",[],[]],
 
 ["comment",[
 "A Tabulator stand-in at exactly the depth the adapter uses it. The point",
@@ -150491,11 +150646,21 @@
 "no project falls through to the landing instead of opening an empty pane."
 ],[],[]],
 
-["comment","The App button opens the landing at its front, unless the app takes the window.",[],[]],
+["comment","The App tab opens the landing at its front, unless the app takes the window.",[],[]],
 
 ["comment","The docs tree, and the reader beside it.",[],[]],
 
-["comment","No outpost and no landing: neither control. No pages: the tab stays, disabled.",[],[]],
+["comment",[
+"No outpost, no landing and no pages: none of the three tabs, and an address",
+"that names Pages draws the Overview."
+],[],[]],
+
+["comment",[
+"Where the catalog names one route of the app for the project, the App tab opens",
+"that, and Pages, which would hold the same one door, is not shown."
+],[],[]],
+
+["comment","An address that names that hidden Pages draws the Overview too, with its tab lit.",[],[]],
 
 ["comment",[
 "The estate's nested rows and the repo sidebar's section are written twice",
@@ -150629,7 +150794,10 @@
 
 ["comment","2. Each tab opens its pane.",[],[]],
 
-["comment","3. The file browser is on the browsed ref.",[],[]],
+["comment",[
+"3. Pages, Files and Atlas open the views the sidebar opens; an old ?tab=",
+"address still draws its pane, and the file browser is on the browsed ref."
+],[],[]],
 
 ["comment",[
 "4. The README has !max-w-none (reading column house style).",
@@ -168939,7 +169107,7 @@
 "Gapminder-style animated bubble chart of a repo's markdown over time: every",
 "file is a bubble whose area is its words, x is the commits that changed it to date and y is",
 "the sessions that opened it to date, so the cloud drifts right as files are",
-"edited and up as they are read. Data comes from python/doc-growth.py as one",
+"edited and up as they are read. Without the session counts y is its words. Data comes from python/doc-growth.py as one",
 "JSON payload and python/doc-reads.py as the session counts; see",
 "docs/doc-growth.md.",
 "",
@@ -168950,13 +169118,23 @@
 "table view and the always-on tooltip are it."
 ],["docs/doc-growth.md"],[]],
 
-["comment","legend: three hue slots, everything else recessive",[],[]],
+["comment","The size key: rings at the sizes the chart draws.",[],[]],
+
+["comment",[
+"legend: three hue slots, everything else recessive, each with its",
+"files at the date in view"
+],[],[]],
 
 ["comment","table view: the relief the light-mode contrast warn obliges",[],[]],
 
 ["comment",[
 "The chart and its arithmetic are kits/doc-growth.js, which the Map's Docs →",
 "Growth tab draws with too; this page holds the state and the controls."
+],[],[]],
+
+["comment",[
+"The folders with the most files now first; one with none now keeps its",
+"place at the end, since the play sweeps through the dates it had some."
 ],[],[]],
 
 ["comment",[
@@ -168989,7 +169167,7 @@
 ["comment",[
 "The session counts the y axis reads: `?reads=owner/repo[@ref]:path`, else",
 "the private registry's at main, through the viewer's stored token. Any",
-"failure is null, and every file sits at zero up the chart."
+"failure is null, and the chart's height is the files' words."
 ],[],[]],
 
 ["comment",[

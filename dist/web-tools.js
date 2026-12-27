@@ -163250,6 +163250,8 @@ window.ProgramTalk = {\n\
  \n\
 \n\
 \n\
+\n\
+\n\
  \n\
 \n\
  \n\
@@ -163363,9 +163365,10 @@ window.ProgramTalk = {\n\
     return best.field;\n\
   };\n\
 \n\
-  const headlineOf = (row, field, i) => {\n\
-    const v = field ? asText(row?.[field]) : '';\n\
-    return v.trim() ? v : `Record ${i + 1}`;\n\
+  const headField = (row, fields) => fields.find(f => !isEmpty(row?.[f]));\n\
+  const headlineOf = (row, fields, i) => {\n\
+    const f = headField(row, fields);\n\
+    return f ? asText(row[f]) : `Record ${i + 1}`;\n\
   };\n\
 \n\
   const wireCopy = (el, text) => {\n\
@@ -163391,7 +163394,10 @@ window.ProgramTalk = {\n\
     const note = describe ? describe(col.field) : null;\n\
     const dt = h('dt', { class: 'min-w-0 break-words text-[11px] uppercase tracking-wider text-base-content/40' },\n\
       h('span', { text: col.title ?? col.field }),\n\
-      note ? h('span', { class: 'mt-0.5 block normal-case tracking-normal text-base-content/40', text: note }) : null);\n\
+      note ? h('span', { class: 'mt-0.5 block normal-case tracking-normal text-base-content/70', text: note }) : null);\n\
+\n\
+    const link = /^https?:\\/\\/\\S+$/.test(text)\n\
+      ? h('a', { class: 'link link-primary', href: text, target: '_blank', rel: 'noopener', text: text.replace(/^https?:\\/\\//, '') }) : null;\n\
     const dd = h('dd', {\n\
  \n\
  \n\
@@ -163401,9 +163407,9 @@ window.ProgramTalk = {\n\
 \n\
       class: 'min-w-0 break-words text-[15px] leading-snug '\n\
         + (col.num ? 'font-mono tabular-nums' : ''),\n\
-      text: text || '—',\n\
-    });\n\
-    if (text) wireCopy(dd, text);\n\
+      text: link ? null : text || '—',\n\
+    }, link);\n\
+    if (text && !link) wireCopy(dd, text);\n\
     return h('div', { class: 'grid grid-cols-1 gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]' },\n\
       dt, dd);\n\
   };\n\
@@ -163414,37 +163420,33 @@ window.ProgramTalk = {\n\
  \n\
  \n\
  \n\
- \n\
+\n\
 \n\
   const renderRecord = (slide, row, i, o) => {\n\
     const columns = o.columns;\n\
-    const filled = [], empty = [];\n\
-    for (const c of columns) (isEmpty(row?.[c.field]) ? empty : filled).push(c);\n\
+    const filled = [], empty = [], named = headField(row, o.titleFields);\n\
 \n\
+    for (const c of columns) {\n\
+      if (c.field === named) continue;\n\
+      (isEmpty(row?.[c.field]) ? empty : filled).push(c);\n\
+    }\n\
+\n\
+    const note = named && o.describe ? o.describe(named) : null;\n\
     const list = h('dl', { class: '' },\n\
       ...filled.map(c => fieldRow(c, row?.[c.field], o.describe)));\n\
 \n\
     const head = h('div', { class: 'pb-3' },\n\
+      named\n\
+        ? h('p', { class: 'text-[11px] uppercase tracking-wider text-base-content/60', text: columns.find(c => c.field === named)?.title }) : null,\n\
       h('h2', { class: 'break-words text-lg font-semibold leading-snug',\n\
-                text: headlineOf(row, o.titleField, i) }),\n\
-      h('p', { class: 'mt-0.5 text-xs text-base-content/50',\n\
-               text: `${filled.length} of ${columns.length} fields` }));\n\
+                text: headlineOf(row, o.titleFields, i) }),\n\
+      note ? h('p', { class: 'mt-0.5 text-[11px] text-base-content/70', text: note }) : null);\n\
 \n\
     slide.replaceChildren(head, list);\n\
 \n\
     if (!empty.length) return;\n\
-    const emptyList = h('dl', { class: 'hidden opacity-60' },\n\
-      ...empty.map(c => fieldRow(c, '', o.describe)));\n\
-    const toggle = h('button', {\n\
-      type: 'button',\n\
-      class: 'btn btn-ghost btn-xs mt-3 gap-1.5 text-base-content/50',\n\
-    }, h('i', { class: 'ph ph-eye-slash' }),\n\
-       h('span', { text: `${empty.length} empty ${empty.length === 1 ? 'field' : 'fields'}` }));\n\
-    toggle.addEventListener('click', () => {\n\
-      const hidden = emptyList.classList.toggle('hidden');\n\
-      toggle.querySelector('i').className = hidden ? 'ph ph-eye-slash' : 'ph ph-eye';\n\
-    });\n\
-    slide.append(toggle, emptyList);\n\
+    slide.append(h('p', { class: 'mt-3 break-words text-sm text-base-content/70',\n\
+      text: 'Empty: ' + empty.map(c => c.title || c.field).join(', ') }));\n\
   };\n\
 \n\
   function open(o = {}) {\n\
@@ -163453,19 +163455,20 @@ window.ProgramTalk = {\n\
     if (!rows.length) return null;\n\
     const columns = (o.columns && o.columns.length ? o.columns : deriveColumns(rows))\n\
       .map(c => ({ field: c.field, title: c.title ?? c.field, num: !!c.num }));\n\
-    const opts = { columns, titleField: o.titleField || pickTitleField(columns, rows), describe: o.describe };\n\
+    const opts = { columns, titleFields: o.titleFields?.length ? o.titleFields : [o.titleField || pickTitleField(columns, rows)], describe: o.describe };\n\
     const start = Math.max(0, Math.min(o.start || 0, rows.length - 1));\n\
-    const sub = (i) => headlineOf(rows[i], opts.titleField, i);\n\
+    const sub = (i) => headlineOf(rows[i], opts.titleFields, i);\n\
 \n\
  \n\
  \n\
  \n\
     const actions = [{\n\
-      icon: 'ph-copy', title: 'Copy this record as JSON',\n\
+      icon: 'ph-copy', title: 'Copy this record for a spreadsheet',\n\
       onClick: async (deck, btn) => {\n\
         const row = rows[deck.active()], icon = btn.firstElementChild;\n\
         if (!row) return;\n\
-        const ok = await window.copy.text(JSON.stringify(row, null, 2));\n\
+        const ok = await window.copy.text([columns.map(c => c.title), columns.map(c => asText(row[c.field]))]\n\
+          .map(line => line.map(v => String(v).replace(/[\\t\\r\\n]+/g, ' ')).join('\\t')).join('\\n'));\n\
         icon.className = `ph ${ok ? 'ph-check text-success' : 'ph-warning-circle text-error'} text-base`;\n\
         setTimeout(() => { icon.className = 'ph ph-copy text-base'; }, 1200);\n\
       },\n\
