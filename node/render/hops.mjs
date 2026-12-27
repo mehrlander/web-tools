@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { serveRepo, newContext, guardAndRecord } from './net-harness.mjs';
 import { endRender } from './api-tally.mjs';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 
 export const CSV = 'docs/hop-addresses.csv';
@@ -125,4 +125,4 @@ async function main() {
   if (o.strict && out.some(r => r.why.length)) process.exitCode = 1;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) await main();
+if (isMain(import.meta.url)) await main();

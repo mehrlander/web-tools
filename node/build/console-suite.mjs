@@ -9,8 +9,7 @@
 // adding a module means adding it here, which keeps assembly order explicit.
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { repoRoot as root } from '../repo-root.mjs';
+import { isMain, repoRoot as root } from '../repo-root.mjs';
 
 // core first (kernels + onSet bus every mod uses), recipe last (it wraps the
 // verbs the others install).
@@ -44,7 +43,7 @@ export function assemble() {
   ].join('\n');
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   writeFileSync(path.join(root, 'console', 'suite.js'), assemble());
   console.log(`console/suite.js ← base.js + ${MODS.length} mods (${MODS.join(', ')})`);
 }

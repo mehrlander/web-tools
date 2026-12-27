@@ -22,7 +22,7 @@
 //   gloss      the first sentence of the first `description:` string in the
 //              file, else of its leading comment block (or pages.csv note for
 //              pages/*.html); blank where none opens with a sentence
-//   lines      file or inline function length, about (counts.mjs)
+//   lines      file or inline function length
 //   routes     how many rows of docs/app-routes.csv name the file among their
 //              files (or match the inline route): above zero, the component
 //              draws an app view
@@ -81,11 +81,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { writeCsv, parseCsv } from './registries-load.mjs';
 import { matcher } from './needles.mjs';
 import { headlineOf } from './kits-index.mjs';
-import { repoRoot } from '../repo-root.mjs';
+import { countLines } from './counts.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
 
 // Fixed here so a restamp cannot reorder the file.
 export const COMPONENTS_COLS = ['path', 'names', 'source', 'gloss', 'lines', 'routes', 'views', 'leads', 'loads', 'mounts', 'mounted_by', 'pages', 'patterns', 'kits', 'events', 'options', 'hears', 'codes', 'parts', 'setups', 'seen_at', 'seen_label', 'tested'];
@@ -281,7 +281,7 @@ export function deriveComponents(root) {
       names: names.join(';'),
       source: 'library',
       gloss: glossOf(src, base),
-      lines: src.split(/\r?\n/).length,
+      lines: countLines(src),
       routes: named.length,
       views: named.map(r => r.key).join(';'),
       // Filled below, once every row's mounted_by is known.
@@ -349,7 +349,7 @@ export function deriveComponents(root) {
         names: name,
         source: 'shell',
         gloss: glossOf(fnSrc, name + '.js'),
-        lines: fnSrc.split(/\r?\n/).length,
+        lines: countLines(fnSrc),
         routes: meta.routes.length,
         views: meta.routes.join(';'),
         leads: meta.leads.join(';'),
@@ -391,7 +391,7 @@ export function deriveComponents(root) {
       names: names.join(';'),
       source: 'page',
       gloss: glossOfPage(src, pageNotes.get(rel) || ''),
-      lines: src.split(/\r?\n/).length,
+      lines: countLines(src),
       routes: named.length,
       views: named.map(r => r.key).join(';'),
       leads: '',
@@ -422,7 +422,7 @@ export function deriveComponents(root) {
 // does not: docs/components.csv is written on main (docs/commit-rules.csv).
 // python/look-link.py reads it that way.
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   const rows = deriveComponents(repoRoot), bytes = writeCsv(rows, COMPONENTS_COLS);
   if (process.argv.includes('--print')) process.stdout.write(bytes);
   else {
