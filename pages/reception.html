@@ -68,13 +68,13 @@
     <div class="flex flex-wrap items-center gap-2">
       <span class="font-semibold">Result</span>
       <span class="text-sm opacity-60" x-text="outShape"></span>
-      <button class="btn btn-sm btn-primary ml-auto" @click="copy()"><i class="ph ph-copy"></i><span x-text="copied ? 'Copied' : 'Copy result'"></span></button>
-      <button x-show="spec.dest" class="btn btn-sm btn-outline" @click="send()"><i class="ph ph-paper-plane-tilt"></i>Send</button>
+      <button class="btn btn-sm btn-primary ml-auto" @click="copy()"><i class="ph ph-copy"></i><span class="min-w-[4.25rem] text-left" x-text="copied ? 'Copied' : 'Copy result'"></span></button>
+      <button x-show="spec.dest" class="btn btn-sm btn-outline" @click="send()"><i class="ph ph-arrow-square-out"></i>Open in the Stage</button>
     </div>
     <p x-show="sent" class="text-sm opacity-70" x-text="sent"></p>
     <template x-if="table">
-      <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
-        <table class="table table-sm">
+      <div class="max-h-[75dvh] overflow-auto rounded-box border border-base-300 bg-base-100">
+        <table class="table table-sm table-pin-rows">
           <thead><tr><template x-for="c in table.cols" :key="c"><th x-text="c"></th></template></tr></thead>
           <tbody>
             <template x-for="(r, i) in table.shown" :key="i">
@@ -84,7 +84,7 @@
         </table>
       </div>
     </template>
-    <template x-if="!table"><pre class="overflow-x-auto rounded-box border border-base-300 bg-base-100 p-3 font-mono text-xs leading-5" x-text="outText"></pre></template>
+    <template x-if="!table"><pre class="overflow-x-auto rounded-box border border-base-300 bg-base-100 p-3" :class="typeof out === 'string' ? 'whitespace-pre-wrap font-sans text-base' : 'text-sm'" x-text="outText"></pre></template>
   </section>
 </main>
 

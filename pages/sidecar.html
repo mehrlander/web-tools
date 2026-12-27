@@ -252,9 +252,9 @@
       get youCount() { return this.calls.length + this.asks.length + (this.ownerMove ? 1 : 0); },
 
       label(s) {
-        const r = this.names[s.id] || String(s.response || '').split('\n').find(l => l.trim()) || '';
-        if (!s.updatedAt) return `${s.id} · no recent signal`;
-        return `${s.id} · ${window.GH.agoShort(s.updatedAt, this.now)} · ${r.replace(/[*`#]/g, '').replace(/…$/, '').slice(0, 60)}`;
+        // The words that name it; the id alone where it has none.
+        const r = String(this.names[s.id] || String(s.response || '').split('\n').find(l => l.trim()) || '').replace(/[*`#]/g, '').replace(/…$/, '').trim().slice(0, 60);
+        return `${r || s.id} · ${s.updatedAt ? window.GH.agoShort(s.updatedAt, this.now) : 'no recent signal'}`;
       },
       // The time of day, and for another day its age.
       clock(at) { return !at ? '' : new Date(at).toDateString() !== new Date(this.now).toDateString() ? window.GH.ago(at, this.now) : new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(' ', ''); },
@@ -284,7 +284,7 @@
 <div class="h-dvh grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto]">
 
   <header class="border-b border-base-300 px-3 py-2 flex items-center gap-2">
-    <select class="select select-sm select-ghost min-w-0 grow font-semibold" :value="short" @change="pick($event.target.value)" aria-label="Session in focus">
+    <select class="select select-sm select-ghost overflow-clip [overflow-clip-margin:content-box] min-w-0 grow font-semibold" :value="short" @change="pick($event.target.value)" aria-label="Session in focus">
       <template x-for="s in sessions" :key="s.id">
         <option :value="s.id" x-text="label(s)" :selected="s.id === short"></option>
       </template>
@@ -371,7 +371,7 @@
       <button class="btn btn-sm btn-primary flex-1 cursor-pointer" :disabled="!draft.trim()" @click="copy(draft, 'draft')">
         <i class="ph" :class="copyIcon('draft')"></i>Copy draft
       </button>
-      <a x-show="chatUrl" class="btn btn-sm cursor-pointer" :href="chatUrl" target="_blank" aria-label="Open the session"><i class="ph ph-chat-circle-text"></i></a>
+      <a x-show="chatUrl" class="btn btn-sm cursor-pointer" :href="chatUrl" target="_blank" aria-label="Open the session"><i class="ph ph-arrow-square-out"></i></a>
       <a class="btn btn-sm cursor-pointer" :href="sessionUrl" target="_blank" aria-label="Session page"><i class="ph ph-notebook"></i></a>
     </div>
   </footer>

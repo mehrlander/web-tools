@@ -3,6 +3,8 @@
 // another device saved.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { marked } from 'marked';
+import createDOMPurify from 'dompurify';
 import { makeWindow, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { openPage } from './open-page.mjs';
@@ -41,6 +43,20 @@ test('a word typed while a save is under way stays, and is saved by the next one
     assert.deepEqual([saved(), d.dirty, d.editing], ['Typed during the save', false, false]);
     await until(() => !p.button('commit'), 'the bar to go');
   }
+});
+
+test('an entry shows its note, is marked with its copy in the rail, and an area\'s notes keep their headings and lists', async () => {
+  fresh();
+  const b = board('One'); Object.assign(b.areas[0].items[0], { note: 'What it is for', rail: true });
+  const p = await open(store({ [AT]: b, [NOTES]: '# Top\n\n## Costs\n\n- first' })), d = p.data();
+  await p.says('What it is for');
+  d.hot = 'iOne';
+  await until(() => [...window.document.querySelectorAll('span.underline')].filter((e) => e.textContent === 'One').length === 2, 'both copies marked');
+  assert.match(d.render('# Top\n\n## Costs\n\n- first'), /## Costs\n\n- first/, 'as written until the parser is here');
+  Object.assign(window, { marked, DOMPurify: createDOMPurify(window) });
+  d.toggleDossier(d.board.areas[0]);
+  await until(() => d.drawn, 'the parser');
+  assert.match(d.render('# Top\n\n## Costs\n\n- first'), /^<h2[^>]*>Costs<\/h2>\s*<ul>/);
 });
 
 test('what another device saved since the page was read stays, beside this one\'s edits', async () => {

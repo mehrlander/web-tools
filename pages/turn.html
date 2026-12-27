@@ -144,11 +144,12 @@
           </a>
         </template>
       </nav>
-      <button type="button" @click="askOpen = !askOpen" data-at="ask"
+      <button type="button" @click="askOpen = !askOpen" data-at="ask" @resize.window="measureAsk()" :aria-expanded="askLong ? String(askOpen) : null"
               class="flex items-start gap-2 text-left cursor-pointer hover:text-primary">
         <i class="ph ph-user text-base mt-0.5 shrink-0 text-base-content/50"></i>
-        <span class="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-base leading-6"
+        <span x-ref="ask" class="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-base leading-6"
               :class="askOpen ? 'max-h-[40vh] overflow-y-auto' : 'line-clamp-2'" x-text="ask"></span>
+        <i x-show="askLong" class="ph text-base mt-0.5 shrink-0" :class="askOpen ? 'ph-caret-up' : 'ph-caret-down'"></i>
       </button>
       <div x-show="turn.closing" class="flex items-start gap-2 text-base leading-6" data-at="closing">
         <span class="shrink-0" x-text="turn.closing?.glyph"></span>
@@ -168,7 +169,7 @@
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('turnPage', () => ({
-      input: '', typed: false, recent: [], want: null, busy: false, archiving: '', err: '', noToken: false, askOpen: false,
+      input: '', typed: false, recent: [], want: null, busy: false, archiving: '', err: '', noToken: false, askOpen: false, askLong: false,
       record: null, turn: null, pending: false, path: '', card: 0, turnAt: 0,
       framed: (() => { try { return window.self !== window.top; } catch { return true; } })(),
 
@@ -281,7 +282,7 @@
           // A file, by `card` (0-based); -1, the default, is the discussion.
           this.card = this.want.card >= 0 && t.files.length ? Math.min(this.want.card, t.files.length - 1) : -1;
           document.title = 'Turn ' + t.n + ' · ' + this.short;
-          this.$nextTick(() => this.mountView());
+          this.$nextTick(() => { this.measureAsk(); this.mountView(); });
         } catch (e) {
           if (e?.status != null) window.__note?.(e, { where: 'pages/turn.html', why: 'A turn is not shown' });
           this.err = e?.status != null ? 'Could not open ' + this.want.id + ': ' + window.GH.why(e) : e?.message || String(e);
@@ -293,9 +294,14 @@
       get short() { return String(this.record?.short || this.want?.id || '').replace(/^\d{4}-\d{2}-\d{2}-/, ''); },
       get title() {
         const r = this.record || {}, from = new Date(this.turn?.from || NaN);
-        return [(r.repos || []).map((x) => x.name).filter(Boolean).slice(0, 2).join(', '), this.short,
+        return [(r.repos || []).map((x) => x.name).filter(Boolean).slice(0, 2).join(', '),
           isNaN(from) ? '' : from.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })]
-          .filter(Boolean).join(' · ');
+          .filter(Boolean).join(' · ') || this.short;
+      },
+      // Whether the ask runs past its two lines, which is when tapping it does something.
+      measureAsk() {
+        const el = this.$refs.ask;
+        if (el && !this.askOpen) this.askLong = el.scrollHeight > el.clientHeight + 2;
       },
       get ask() {
         // A wake's prompt is the harness's envelope; its first line names it.

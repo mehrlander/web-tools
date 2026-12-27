@@ -102,12 +102,11 @@
 
         <div x-show="step.action" class="flex flex-col gap-1">
           <a :href="step.action" @click="mark('opened', true)" target="_blank" rel="noopener"
-             class="btn btn-primary self-start gap-2 text-base">
+             class="btn btn-primary self-start max-w-full gap-2 text-base">
             <i class="ph" :class="isShortcut(step.action) ? 'ph-lightning' : 'ph-arrow-square-out'"></i>
-            <span x-text="isShortcut(step.action) ? 'Run shortcut' : 'Open page'"></span>
+            <span class="min-w-0 truncate" x-text="actionLabel(step.action)"></span>
             <i x-show="ans.opened" class="ph ph-check"></i>
           </a>
-          <span class="font-mono text-sm opacity-60 break-all" x-text="step.action"></span>
         </div>
 
         <div x-show="step.expect" class="flex gap-2 text-xl leading-8">
@@ -148,7 +147,7 @@
 
   <div x-show="sent" class="alert alert-success">
     <i class="ph ph-check-circle"></i>
-    <span>Submitted: <a :href="resultUrl" target="_blank" rel="noopener" class="link font-mono break-all" x-text="resultPath"></a></span>
+    <span>Submitted, with <a :href="resultUrl" target="_blank" rel="noopener" class="link">the result</a></span>
   </div>
 </main>
 
@@ -213,6 +212,13 @@ document.addEventListener('alpine:init', () => {
     },
 
     isShortcut(u) { return /^shortcuts:/i.test(String(u || '')); },
+    // The shortcut a step runs, or the site its page is on.
+    actionLabel(u) {
+      let at = null;
+      try { at = new URL(u); } catch {}
+      if (this.isShortcut(u)) return 'Run ' + (at?.searchParams.get('name') || 'shortcut');
+      return 'Open ' + (at?.host || 'page');
+    },
     typing(ev) { return /^(TEXTAREA|INPUT)$/.test(ev.target?.tagName || ''); },
     go(d) { this.i = Math.max(0, Math.min(this.steps.length - 1, this.i + d)); window.scrollTo(0, 0); },
 
