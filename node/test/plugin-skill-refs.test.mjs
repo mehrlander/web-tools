@@ -36,6 +36,10 @@ const carried = new Set(portable.skills.map(s => path.posix.basename(s)));
 // plugin. Each entry says where it comes from.
 const PLATFORM = new Map([]);
 
+// Skills that live in another of the owner's repositories. A plugin skill may name
+// one in a file that also names its repository, so a reader knows where to look.
+const ELSEWHERE = new Map([['search-chats', 'mehrlander/chat-histories']]);
+
 const upstreams = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'upstream-skills.csv'), 'utf8'));
 const referenced = upstreams.filter(r => r.status === 'referenced').map(r => {
   const [repo, folder] = r.upstream.split(':');
@@ -68,7 +72,8 @@ test('every skill a plugin skill names is carried by the plugin', () => {
       const text = readFileSync(file, 'utf8');
       for (const re of PATTERNS) {
         for (const [, name] of text.matchAll(re)) {
-          if (!carried.has(name) && !referencedNames.has(name) && !PLATFORM.has(name)) {
+          if (!carried.has(name) && !referencedNames.has(name) && !PLATFORM.has(name)
+              && !(ELSEWHERE.has(name) && text.includes(ELSEWHERE.get(name)))) {
             missing.push(`${path.relative(repoRoot, file)} names "${name}"`);
           }
         }

@@ -52,6 +52,8 @@ const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-b
   'lib/kits/user-calls.js', ...STATE_FILES, 'lib/kits/call-answer.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/waiting.js', 'lib/alpineComponents/docs-held.js',
   'lib/alpineComponents/inquiries.js']);
 Alpine.data('heldDoc', () => ({}));
+// A card of the Inquiries view draws this one when the runner is slow enough.
+Alpine.data('inquiryBrief', () => ({}));
 runLib(window, 'lib/kits/matters.js', 'lib/kits/propositions.js', 'lib/kits/doc-releases.js');
 
 async function props({ session = '', role = '' }) {
