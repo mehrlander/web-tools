@@ -1404,7 +1404,7 @@ const framedWindow = () => { try { return !!window.top && window.self !== window
 // Repos tab's repo, the Compactions tab's summary. A session open over those keeps
 // `&session=`. On Calls and Props `session` keeps one session's rows, and opens none.
 const SESSION_TAB_ITEM = ['repos', 'compactions'];
-const sessionOf = p => viewOf(p) !== 'sessions' ? '' : (!SESSION_TAB_ITEM.includes(sessionTabOf(p)) && p.get('item')) || p.get('session') || '';
+const sessionOf = p => ['calls', 'props', 'docs'].includes(viewOf(p)) ? '' : (viewOf(p) === 'sessions' && !SESSION_TAB_ITEM.includes(sessionTabOf(p)) && p.get('item')) || p.get('session') || '';
 
 // The data of the component a name mounts, null before it is.
 const dataOf = name => {
