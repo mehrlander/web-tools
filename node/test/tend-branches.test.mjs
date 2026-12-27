@@ -2,7 +2,7 @@
 // for each, through the real command line.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { GIT_ENV, git, put, scratch, scratchRepo } from './scratch-git.mjs';
@@ -83,4 +83,27 @@ test('a novel branch a finding names is covered until it is pushed again, and ag
   rows = run();
   assert.equal(rows['claude/named'].covered, id);
   assert.ok(rows['claude/named'].moved, 'a covered branch pushed after the finding is due again');
+});
+
+test('new work under a name main knows, and work that only takes away, are listed', () => {
+  const store = repo({ '.web-tools.json': '{"notes":"notes"}\n', 'notes/.keep': '', 'state/activity.json': '{"repos":{}}' });
+  const six = 'one\ntwo\nthree\nfour\nfive\nsix\n';
+  const ev = repo({ 'keep.md': six, 'page.md': six, 'a/run.py': 'print(1)\n', 'b/guide.md': six, 'old/plan.txt': 'x\n' });
+  git(ev, 'rm', '-q', 'old/plan.txt'); git(ev, 'commit', '-qm', 'drop the plan'); git(ev, 'push', '-q', 'origin', 'main');
+  branch(ev, 'claude/same-name', { 'c/run.py': 'def new():\n  return 2\n' });
+  branch(ev, 'claude/moved', { 'd/guide.md': six + 'seven\n' });
+  branch(ev, 'claude/new-plan', { 'old/plan.txt': 'a new plan\n' });
+  branch(ev, 'claude/deletes', { 'keep.md': null });
+  branch(ev, 'claude/cuts', { 'page.md': 'one\n' });
+  git(ev, 'fetch', '-q', 'origin');
+  const list = (...a) => spawnSync('python3', [path.join(repoRoot, 'skills/tend/branches.py'), '--store', path.join(store, 'notes'), ...a],
+    { encoding: 'utf8', env: { ...GIT_ENV, FINDINGS_CHECKOUTS: JSON.stringify({ 'acme/ev': ev }) }, cwd: store });
+  const cls = Object.fromEntries(JSON.parse(list('--json').stdout).map(r => [r.branch, r.class]));
+  assert.deepEqual(cls, { 'claude/same-name': 'novel', 'claude/moved': 'content-settled', 'claude/new-plan': 'novel',
+    'claude/deletes': 'novel', 'claude/cuts': 'novel' });
+  const plain = list();
+  assert.match(plain.stdout, /acme\/ev@claude\/cuts [^\n]* 0 lines in 1 path\(s\), 5 taken away that main keeps/);
+  assert.equal(plain.stderr, '');
+  git(store, 'rm', '-q', 'state/activity.json'); git(store, 'commit', '-qm', 'x'); git(store, 'push', '-q', 'origin', 'main');
+  assert.match(list().stderr, /open pull requests unknown: state\/activity\.json could not be read/);
 });

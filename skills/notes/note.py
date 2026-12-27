@@ -18,10 +18,9 @@ checkout), searched in the project root, its children and its siblings, then
 in the checkout holding this script, its children and its siblings.
 --store overrides.
 
-Writes land on the store's origin/main by git plumbing, never through the
-working tree, so the checkout can sit on any branch. A push that loses a race
-refetches and retries on the new tip. Reads come from origin/main after a fetch,
-not from the working tree, which may be days behind.
+Reads and writes go to the store's main on its remote, through a clone of their
+own (store_main.py beside this file), so the checkout can sit on any branch, be
+shallow or be days behind, and is left as it is.
 
 Usage:
   note.py add <about> <text> [--author A] [--anchor JSON] [--vote up|down|withdraw] [--kind run]
@@ -38,9 +37,11 @@ import re
 import string
 import subprocess
 import sys
-import tempfile
 import time
 from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from store_main import lines, main_of  # noqa: E402
 
 for stream in (sys.stdout, sys.stderr):
     if hasattr(stream, "reconfigure"):
@@ -181,47 +182,22 @@ def new_id():
     return "n" + s + "".join(random.choices(digits, k=4))
 
 
-def file_at(repo, ref, path):
-    """The file's text, "" when `ref` has no such file. A read that fails for any
-    other reason stops the command: taken for an empty store, it would be saved
-    over every note. A blobless clone fetches the file here, so it can fail."""
-    if not git(repo, "ls-tree", "-z", "--name-only", ref, "--", path).stdout:
-        return ""
-    return git(repo, "show", f"{ref}:{path}").stdout
-
-
 def read_notes(repo, store):
-    git(repo, "fetch", "-q", "origin", "main")
-    return [json.loads(line) for line in file_at(repo, "origin/main", f"{store}/{NOTES_FILE}").splitlines() if line.strip()]
+    return [json.loads(line) for line in lines(main_of(repo, "note.py").read(f"{store}/{NOTES_FILE}"))]
 
 
-def append(repo, store, note, attempts=5):
-    """Commit one appended line onto origin/main without touching the working tree."""
-    path = f"{store}/{NOTES_FILE}"
-    for _ in range(attempts):
-        git(repo, "fetch", "-q", "origin", "main")
-        tip = git(repo, "rev-parse", "origin/main").stdout.strip()
-        body = file_at(repo, tip, path)
-        if body and not body.endswith("\n"):
-            body += "\n"
-        body += json.dumps(note, ensure_ascii=False) + "\n"
-        # Bytes, not text: a text pipe on Windows turns each LF into CRLF, and
-        # hash-object --stdin applies no .gitattributes conversion.
-        blob = subprocess.run(["git", "-C", repo, "hash-object", "-w", "--stdin"], input=body.encode("utf-8"),
-                              capture_output=True, check=True).stdout.decode().strip()
-        with tempfile.TemporaryDirectory() as tmp:
-            env = {"GIT_INDEX_FILE": os.path.join(tmp, "index")}
-            git(repo, "read-tree", tip, env=env)
-            git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
-            # --missing-ok: without it, write-tree checks every blob in the tree,
-            # and a --filter=blob:none clone fetches each one it lacks.
-            tree = git(repo, "write-tree", "--missing-ok", env=env).stdout.strip()
-        msg = f"note: {note['about']}\n\n{note['text'][:200]}"
-        commit = git(repo, "commit-tree", tree, "-p", tip, "-m", msg).stdout.strip()
-        if git(repo, "push", "-q", "origin", f"{commit}:refs/heads/main", check=False).returncode == 0:
-            return
-        time.sleep(1)
-    raise SystemExit("note.py: push to main kept losing the race; nothing was written")
+def appended(body, *notes):
+    """The text of a notes file with these notes added at its end."""
+    body = body or ""
+    return (body + "\n" if body and not body.endswith("\n") else body) + "".join(
+        json.dumps(n, ensure_ascii=False) + "\n" for n in notes)
+
+
+def append(repo, store, *notes):
+    """Add the notes to the file on main in one commit."""
+    path, main = f"{store}/{NOTES_FILE}", main_of(repo, "note.py")
+    main.save(lambda: {path: appended(main.read(path), *notes)},
+              "note: " + ", ".join(n["about"] for n in notes) + "\n\n" + "\n".join(n["text"][:200] for n in notes))
 
 
 def thread(notes, about, depth=0):

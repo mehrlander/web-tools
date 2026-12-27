@@ -31,7 +31,7 @@ git(reg, 'push', '-q', 'origin', 'main');
 git(reg, 'checkout', '-qb', 'claude/elsewhere');
 
 const run = (...args) => spawnSync('python3', [FINDS, '--repo', reg, ...args], { env: ENV, encoding: 'utf8' });
-const onMain = () => JSON.parse(git(reg, 'show', 'origin/main:lists/finds.json')).items;
+const onMain = () => JSON.parse(git(path.join(tmp, 'origin.git'), 'show', 'main:lists/finds.json')).items;
 
 const SESSION = 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca';
 const PR = 'https://github.com/mehrlander/web-tools/pull/1705';
