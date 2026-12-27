@@ -74,6 +74,10 @@ if (typeof window !== 'undefined' && !window.__refFor) {
       if (use && !E['mehrlander/web-tools']) E['mehrlander/web-tools'] = use;
     } catch (e) {}
     window.__refs = E;
+    // What imported this as a blob, or stamped __refs, has asked own-version.js
+    // about these; at its own address this file asks before anything of them runs.
+    const asked = Object.entries(E).map(([k, ref]) => [k.split(':')[0], ref]);
+    if (asked.length && /^(https?|file):/.test(import.meta.url)) await import('../lib/own-version.js').then(m => m.own(asked).catch(m.stop));
   }
   if (!window.__refsImplied) window.__refsImplied = {};
   window.__refFor = function (repo, path, pathOnly) {
@@ -22110,6 +22114,10 @@ if (typeof window !== 'undefined' && !window.__refFor) {\n\
       if (use && !E['mehrlander/web-tools']) E['mehrlander/web-tools'] = use;\n\
     } catch (e) {}\n\
     window.__refs = E;\n\
+    // What imported this as a blob, or stamped __refs, has asked own-version.js\n\
+    // about these; at its own address this file asks before anything of them runs.\n\
+    const asked = Object.entries(E).map(([k, ref]) => [k.split(':')[0], ref]);\n\
+    if (asked.length && /^(https?|file):/.test(import.meta.url)) await import('../lib/own-version.js').then(m => m.own(asked).catch(m.stop));\n\
   }\n\
   if (!window.__refsImplied) window.__refsImplied = {};\n\
   window.__refFor = function (repo, path, pathOnly) {\n\

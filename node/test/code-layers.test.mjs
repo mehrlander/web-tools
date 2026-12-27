@@ -12,8 +12,8 @@
 //     is the stronger commitment);
 //   - Alpine.data beats a window namespace (ref-switch.js, stage.js, viewer.js
 //     each register one beside their component and stay components);
-//   - the loader (gh-api.js defines GH itself, and entry.js is the one import
-//     that brings it in) and the *-bundle.js boot bundles are root by definition.
+//   - the loader (gh-api.js defines GH itself, entry.js is the one import that
+//     brings it in, and own-version.js is asked which version may run) and the *-bundle.js boot bundles are root by definition.
 // Boot membership is deliberately NOT tested here: it is a cost, not a
 // structure, and lives in gh-boot.js's declared BOOT manifest.
 
@@ -48,11 +48,11 @@ test('lib/kits/: every file registers a window namespace and no component', () =
   assert.deepEqual(odd.map(r => r.path).sort(), EXCUSED);
 });
 
-const isLoader = r => r.path === 'lib/gh-api.js' || r.path === 'lib/entry.js';
+const isLoader = r => ['lib/gh-api.js', 'lib/entry.js', 'lib/own-version.js'].includes(r.path);
 
 test('lib/ root: only the loader, prototype extenders, and boot bundles', () => {
   for (const r of rows.filter(r => r.layer === 'lib')) {
-    if (isLoader(r)) continue; // gh-api.js defines GH; entry.js imports it
+    if (isLoader(r)) continue;
     if (isBundle(r)) continue;
     assert.ok(extendsProto(r),
       `${r.path} sits in lib/ root but does not extend GH.prototype; ` +

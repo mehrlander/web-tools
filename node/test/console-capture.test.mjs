@@ -12,8 +12,7 @@ const said = [];
 const con = Object.fromEntries(['log', 'info', 'warn', 'error', 'debug', 'table', 'clear'].map((k) => [k, (...a) => said.push(k)]));
 const run = (code) => new Function('window', 'console', 'CustomEvent', code)(window, con, window.CustomEvent);
 
-run(text('lib/build.js'));
-run(window.buildKit.stripLoader(text('lib/gh-api.js')));
+run(text('lib/gh-api.js').split('\n// THE SELECTION')[0]);   // the rest runs only as a module
 con.warn('early');
 run(text('lib/kits/console.js'));
 const last = () => window.consoleKit.history.at(-1);

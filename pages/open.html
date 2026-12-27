@@ -33,15 +33,8 @@
     }
   };
   try {
-    if (use) {
-      if (/\.\.|%/.test(use)) throw new Error('?use= names no ref of this repository: ' + use);
-      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${use}/dist/web-tools.js`, { cache: 'no-store' });
-      if (!src.ok) throw new Error(`?use=${use}: could not fetch the bundle (HTTP ${src.status})`);
-      const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
-      try { await import(url); } finally { URL.revokeObjectURL(url); }
-    } else {
-      await import('../dist/web-tools.js');
-    }
+    if (use) await import('../lib/own-version.js').then(m => m.runAt(use, 'dist/web-tools.js'));
+    else await import('../dist/web-tools.js');
     for (const k of ['kits/repo-address.js', 'kits/csv.js', 'kits/format-id.js']) await gh.load(k);
 
     const addr = new URLSearchParams(location.hash.slice(1)).get('src') || q.get('src') || '';

@@ -1665,6 +1665,12 @@ document.addEventListener('click',function(e){
   }
   // </toss-inline:address>
 
+  // Nothing of a version this link chose runs until lib/own-version.js, from
+  // the deployed site, answers for it: the versions given here, and those of
+  // SELECTED and of a renderer around this one. '' when it may, else the reason.
+  const refusal = named => import('../lib/own-version.js').then(m => m.own([...named(m), [DATA_VIEWER_REPO, window.__lib],
+    ...Object.entries(SELECTED).map(([k, ref]) => [k.split(':')[0], ref])])).then(() => '', e => e.message);
+
   async function showAddress(addr) {
     // <owner>/<repo>[@<ref>]:<path>[?<query>][#<frag>] — ':' can't appear in a
     // git ref name. Neither suffix reaches the API: both are handed to the
@@ -1705,6 +1711,7 @@ document.addEventListener('click',function(e){
     const url = repoContentsUrl(owner, name, path, ref);
     if (!url) return showEmpty('Invalid repository or file path in address: ' + addr);
     const apiBase = 'https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(name);
+    const refused = refusal(m => m.inAddress(addr));
     let res;
     try {
       res = await fetch(url, { headers: ghHeaders(RAW_MEDIA) });
@@ -1726,6 +1733,7 @@ document.addEventListener('click',function(e){
       return showEmpty(at + ' — fetched OK, but the response could not be decoded (' +
         (e.message || e) + '). A renderer decoding failure, not a token or access problem.');
     }
+    if (await refused) return showEmpty(await refused);
     // Inline the page's relative script/CSS deps from the same ref, so a
     // private/un-deployed page that uses ordinary references renders whole.
     // A dependency's ref: the selection for it, else the ref the ADDRESS named.
@@ -1891,6 +1899,8 @@ document.addEventListener('click',function(e){
   const dataRuntimes = new Map();
   async function dataRuntime(ref) {
     if (!dataRuntimes.has(ref)) dataRuntimes.set(ref, (async () => {
+      const refused = await refusal(() => [[DATA_VIEWER_REPO, ref]]);
+      if (refused) throw new Error(refused);
       await import('https://mehrlander.github.io/web-tools/lib/entry.js?ref=main');
       await window.gh.load('alpine-bundle.js');
       if (!window.Alpine?.directive) await new Promise(resolve => document.addEventListener('alpine:initialized', resolve, { once: true }));

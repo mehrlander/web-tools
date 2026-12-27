@@ -98,6 +98,7 @@
         <i class="ph-bold ph-warning"></i> offline copy
       </span>
     </div>
+    <p x-show="refused" x-cloak class="text-sm text-error" x-text="refused + ' The bookmarklet below is the bundled copy.'"></p>
 
     <textarea readonly rows="4"
       class="textarea textarea-bordered w-full font-mono text-xs leading-relaxed break-all"
@@ -179,7 +180,7 @@ function launcherSetup() {
     // and the popup list is read at it so the list matches what will run.
     token: '', repo: 'mehrlander/web-tools', ref: 'main',
     show: false, remember: false, copied: false, hintDrag: false,
-    template: EMBEDDED_BOOTSTRAP, liveSource: false,
+    template: EMBEDDED_BOOTSTRAP, liveSource: false, refused: '',
     popups: [], popupsError: '',
 
     get repoOwner() { return (this.repo.split('/')[0] || 'mehrlander'); },
@@ -200,6 +201,9 @@ function launcherSetup() {
     },
 
     async fetchTemplate() {
+      // The bookmarklet carries the token, so its text is only ever this repository's own.
+      try { if (CANON.ref !== 'main') await import('../lib/own-version.js').then(m => m.own([[CANON.repo, CANON.ref]])); }
+      catch (e) { this.refused = e.message; return; }
       try {
         const url = `https://api.github.com/repos/${CANON.repo}/contents/bookmarklets/popup-launcher.js?ref=${CANON.ref}`;
         const txt = await fetch(url, { headers: { Accept: 'application/vnd.github.raw' } }).then(r => {

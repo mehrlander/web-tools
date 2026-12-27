@@ -60,8 +60,6 @@
   const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
   try {
     if (ref) {
-      // Two dots would climb out of this repository to another account's code.
-      if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
       let sha = /^[0-9a-f]{40}$/.test(ref) ? ref : '';
       if (!sha) {
         // Before the bundle, so before the traffic ledger exists: the call is
@@ -79,7 +77,11 @@
         row.ms = Date.now() - row.t;
       }
       const at = sha || ref;
-      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${at}/dist/app.js`, sha ? {} : { cache: 'no-store' });
+      // Nothing of the ref runs until lib/own-version.js has answered for the address.
+      const [src] = await Promise.all([
+        fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${at}/dist/app.js`, sha ? {} : { cache: 'no-store' }),
+        import('../lib/own-version.js').then(m => m.own()),
+      ]);
       if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
       // The ref's own stylesheet too: raw serves text/plain, which a <link>
       // refuses, so its text goes into a <style> in the link's place. On a

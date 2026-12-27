@@ -240,6 +240,7 @@ document.addEventListener('alpine:init', () => Alpine.data('edit', () => ({
     }
     this.loading = true;
     try {
+      if (REF !== 'main') await import('../lib/own-version.js').then(m => m.own([[TOOLS, REF]]));
       const want = Q.get('proposal');
       const r = await fetch(`https://api.github.com/repos/${TOOLS}/contents/proposals?ref=${encodeURIComponent(REF)}`, { cache: 'no-store' });
       const files = r.ok ? (await r.json()).filter(f => f.name.endsWith('.json')).map(f => f.name) : [];

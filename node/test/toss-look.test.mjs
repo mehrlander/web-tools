@@ -113,7 +113,7 @@ test('showAddress adds the look kit to addressHtml\'s output, not addressHtml to
     const showAddress = new Function('TOP', 'withLook', 'out', `
       const SELECTED = {}, OWNERS = ['o'], RAW_MEDIA = '', forcedWidth = 0, window = {};
       const parse = () => ({ repo: 'o/r', ref: 'b', path: 'a.html#show=x' });
-      const refForIn = () => '', repoContentsUrl = () => 'u', ghHeaders = () => ({}), libRef = () => 'v1';
+      const refusal = async () => '', refForIn = () => '', repoContentsUrl = () => 'u', ghHeaders = () => ({}), libRef = () => 'v1';
       const fetch = async () => ({ ok: true }), readContents = async () => 'page', inlineRelativeDeps = async t => t + ' inlined';
       const topHidden = () => ['gh'], param = () => 'o/r:a.html', topAddressInQuery = () => {}, setSubject = () => {};
       const addressHtml = t => 'prelude + ' + t, showEmpty = m => { throw new Error(m); };
