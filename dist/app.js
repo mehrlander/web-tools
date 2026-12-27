@@ -8254,8 +8254,9 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
+\n\
+ \n\
 \n\
  \n\
 \n\
@@ -8273,7 +8274,7 @@ document.addEventListener('alpine:init', () => {\n\
   const TABS = { gemini: { tab: 'lenovo', item: 'job', rest: { id: 'schedule-runner', file: 'data/design/scheduled-tasks.csv', counts: r => r.runner === 'daemon' && r.status === 'on', tab: 'scheduled', noun: 'scheduled jobs' } }, 'session-flow': { tab: 'processes', item: 'lane' } };\n\
   const LAYOUTS = ['lanes', 'stages'];\n\
   const registry = () => window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private';\n\
-  const dataRef = () => { const r = new URLSearchParams(location.search).get('data') || ''; return /^[\\w][\\w./-]*$/.test(r) ? r : 'main'; };\n\
+  const dataRef = () => { const r = new URLSearchParams(location.search).get('data') || ''; return /^[\\w][\\w./-]*$/.test(r) ? r : window.GH?.refFor?.(registry()) || 'main'; };\n\
   const hasToken = () => !!window.__app?.hasToken?.();\n\
   const kitReady = () => !!(window.Programs && window.FigureLanes);\n\
   const noted = (e, why) => { window.__note?.(e, { where: 'diagram-map.js', why }); return window.GH.why(e); };\n\

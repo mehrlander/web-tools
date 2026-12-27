@@ -334,12 +334,15 @@ test('a diagram with several series picks among them, holding the heading, and a
   w.__app = A.reactive({ hasToken: () => true, mapCtx: { lane: '' }, setMapCtx(s) { this.mapCtx = { ...this.mapCtx, ...s }; }, goMapItem() {} });
   const series = [{ label: 'Bills', file: 'b.json' }, { label: 'Notes', file: 'n.json' }, { label: 'Lost', file: 'gone.json' }];
   const files = { ...FILES, 'b.json': JSON.stringify(FACTS('bill')), 'n.json': JSON.stringify(FACTS('note')), 'gone.json': 404, '.web-tools.json': JSON.stringify({ diagrams: [DIAGRAMS[0], { ...DIAGRAMS[1], series }] }) };
-  w.GH = fakeGH({ files }).GH;
+  const gh = fakeGH({ files });
+  w.GH = gh.GH;
+  w.GH.refFor = () => 'claude/x';
   w.gh = { load: async f => { if (/programs\.js|figure-lanes\.js|diagram-series\.js|linked-swiper\.js/.test(f)) runLib(w, 'lib/' + f); } };
   const { el: host } = await mountIn(w, TABS.Processes);
   const picked = () => host.querySelector('[role="radio"][aria-checked="true"]')?.textContent, step = () => host.querySelector('[data-series-deck][aria-selected="true"]')?.dataset.seriesDeck, part = () => host.querySelector('[data-ls="head"] h3')?.textContent;
   const shows = (process, name) => until(() => picked() === process && part() === name, process + ', ' + name);
   await shows('Bills', 'How it is made');
+  assert.ok(gh.requests.length && gh.requests.every(r => /claude\/x/.test(JSON.stringify(r))), 'read at the ref the page selects for the registry');
   assert.match(host.textContent, /gone\.json did not load/, 'a series that does not load is named, and the others draw');
   w.__app.mapCtx = { lane: 'bill-fetch-checked' };
   await shows('Bills', 'Who checked it');
