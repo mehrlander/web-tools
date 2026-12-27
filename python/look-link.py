@@ -349,10 +349,9 @@ def asked(info, show=None, tap=None, walkthrough=None, steps=None, path=None):
             return [f"the page declares no walkthrough named {walkthrough!r}"]
         return []
     ats = anchors_of(show, tap, steps, path)
-    return [f"{a!r} is a CSS selector; the kit reads it as a name, so write css:{a}" for a in ats
-            if looks_like_selector(str(a))] \
+    return [x for x in map(miswritten, ats) if x] \
         + [f"{a!r} is not an anchor on this page" for a in ats
-           if not looks_like_selector(str(a)) and resolve(info, str(a)) is None]
+           if not miswritten(a) and resolve(info, str(a)) is None]
 
 
 # A bare selector is read by the kit as a name, so it lands nowhere; a page that
@@ -360,6 +359,21 @@ def asked(info, show=None, tap=None, walkthrough=None, steps=None, path=None):
 # links in one session, each "Not on this page" on the reader's screen). A name
 # may carry ':', '/', '.' and '-' (`table:docs/x.csv`), never these.
 SELECTOR = re.compile(r"[\[\]=>*~+\s]|^[.#]")
+
+
+# `anchors` prints a name and its kind side by side, which reads as `id:card`;
+# the name alone is the anchor.
+PREFIXED_NAME = re.compile(r"(?:id|at):.")
+
+
+def miswritten(at):
+    """What to write in place of an anchor in a form the kit does not define, else ''."""
+    at = str(at)
+    if looks_like_selector(at):
+        return f"{at!r} is a CSS selector; the kit reads it as a name, so write css:{at}"
+    if PREFIXED_NAME.match(at):
+        return f"{at!r} is not an anchor; write the name or id alone: {at[3:]}"
+    return ""
 
 
 def looks_like_selector(at):
@@ -704,8 +718,8 @@ def check_saved_steps(page, steps):
     for i, step in enumerate(steps, 1):
         destination, anchor = address(step.get("at"))
         destination = destination or step.get("page") or page
-        if anchor and looks_like_selector(anchor):
-            raise ValueError(f"step {i}: {anchor!r} is a CSS selector; write css:{anchor}")
+        if miswritten(anchor):
+            raise ValueError(f"step {i}: {miswritten(anchor)}")
         u = urlsplit(destination)
         if u.scheme or u.netloc:
             print(f"note: step {i} is on another site, so it is unchecked here", file=sys.stderr)

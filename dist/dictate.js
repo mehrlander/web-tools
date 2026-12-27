@@ -19655,7 +19655,10 @@ window.copy.text = (text) => {\n\
     if (at.startsWith('component:')) return component(at.slice(10), doc);\n\
     // Compared, not selected: an anchor needs no escaping to be a name.\n\
     const named = [...doc.querySelectorAll('[data-at]')].filter(e => e.getAttribute('data-at') === at);\n\
-    return prefer(named) || doc.getElementById(at);\n\
+    const el = prefer(named) || doc.getElementById(at);\n\
+    // `id:card` and `at:card` are not anchors, but saved links hold them: read\n\
+    // as the name after the prefix, once no element has the whole as its name.\n\
+    return el || !/^(?:id|at):./.test(at) ? el : findIn(at.slice(3), doc);\n\
   }\n\
   // This document first, then the frames it shows (docs): the first match\n\
   // drawn on screen, else the first match at all.\n\

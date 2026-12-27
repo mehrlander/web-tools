@@ -84,6 +84,19 @@ test('make refuses a bare CSS selector, which the kit would read as a name', () 
   assert.equal(name.status, 0, 'a name is still a name');
 });
 
+test('make and save refuse id:<id> and at:<name>, and say to write the name alone', () => {
+  // A page that names its elements from script passes any string as unchecked,
+  // so a saved walkthrough's id:card reached the reader and found nothing.
+  const [made, saved, alone] = runs([[['make', FIXTURE, '--show', 'id:plain']],
+    dryRun('app/?app=budget-drs', [{ at: 'at:detail-sponsor' }]), [['make', FIXTURE, '--show', 'plain']]]);
+  assert.equal(made.status, 1);
+  assert.equal(made.stdout, '');
+  assert.match(made.stderr, /'id:plain' is not an anchor; write the name or id alone: plain/);
+  assert.notEqual(saved.status, 0);
+  assert.match(saved.stderr, /step 1: 'at:detail-sponsor' .*alone: detail-sponsor/);
+  assert.equal(alone.status, 0, alone.stderr);
+});
+
 test('check passes a page whose walkthroughs and openers all resolve', () => {
   const r = py('check', FIXTURE);
   assert.equal(r.status, 0, r.stdout + r.stderr);

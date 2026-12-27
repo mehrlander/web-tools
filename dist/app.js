@@ -128123,7 +128123,10 @@ window.FabTuck = {\n\
     if (at.startsWith('component:')) return component(at.slice(10), doc);\n\
 \n\
     const named = [...doc.querySelectorAll('[data-at]')].filter(e => e.getAttribute('data-at') === at);\n\
-    return prefer(named) || doc.getElementById(at);\n\
+    const el = prefer(named) || doc.getElementById(at);\n\
+ \n\
+\n\
+    return el || !/^(?:id|at):./.test(at) ? el : findIn(at.slice(3), doc);\n\
   }\n\
 \n\
  \n\
