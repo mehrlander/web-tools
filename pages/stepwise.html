@@ -201,8 +201,8 @@ document.addEventListener('alpine:init', () => {
   const noteOf = s => String(s.note || '').replace(/^(Review): critic \d+, proxy \d+\.$/, '$1');
   // The runs bundled with the page, under demos/.
   const RUNS = [
-    { file: 'stepwise-writing-sprint', title: 'Writing Sprint, run 5 (2026-11-25)' },
-    { file: 'stepwise-writing-sprint-run4', title: 'Writing Sprint, run 4 (2026-11-24)' },
+    { file: 'stepwise-writing-sprint', title: 'Writing Sprint, run 5 with pointers (2026-11-25)' },
+    { file: 'stepwise-writing-sprint-run4', title: 'Writing Sprint, run 4 with panels (2026-11-24)' },
   ];
   const calm = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -827,8 +827,10 @@ document.addEventListener('alpine:init', () => {
     <i class="ph ph-stairs text-xl"></i>
     <div class="min-w-0">
       <h1 x-show="!run" class="font-semibold text-lg truncate" x-text="B ? B.title : 'Stepwise'"></h1>
-      <h1 x-show="run" class="min-w-0">
-        <select class="select select-ghost h-8 w-auto max-w-full truncate pl-0 pr-7 text-lg font-semibold" aria-label="Run" @change="open($event.target.value)">
+      <!-- The run's own title, whole, with the picker laid clear over it: a select cuts its text on a phone. -->
+      <h1 x-show="run" class="relative w-fit max-w-full flex items-center gap-1.5 rounded text-lg leading-6 font-semibold has-[:focus-visible]:outline-2">
+        <span class="min-w-0" x-text="B?.title"></span><i class="ph ph-caret-down text-base text-base-content/60"></i>
+        <select class="absolute inset-0 w-full opacity-0 cursor-pointer" aria-label="Run" @change="open($event.target.value)">
           <template x-for="r in runs" :key="r.file"><option :value="r.file" :selected="r.file === run" x-text="r.title"></option></template>
         </select>
       </h1>
