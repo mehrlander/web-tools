@@ -26418,7 +26418,7 @@ document.addEventListener('alpine:init', function () {\n\
           </template>\n\
         </div>`;\n\
  \n\
-  const EMPH = /(?<![\\w/*])(\\*{1,3})(?=\\S)(.+?)(?<=\\S)\\1/g;\n\
+  const EMPH = /(?<![*\\w/])(\\*{1,3})(?=\\S)(.+?)(?<=\\S)\\1/g;\n\
  \n\
   const clip = (s, n) => (s.length > n ? s.slice(0, n - 1).replace(/\\s+\\S*$/, '') + '…' : s);\n\
 \n\
