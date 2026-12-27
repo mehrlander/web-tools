@@ -403,7 +403,7 @@ test('Showing answers its three questions from the made-up rows, and a form or a
 
 test('FAB groups its signals by the part they change, a glyph in the order it is tried, and what is planned last', async () => {
   const m = await see('fab', FAB);
-  await m.reads(`Colour Home branch ... Glyph Drawer Pad ... Drawer ... Badge Newer copy ... Planned Late job
+  await m.reads(`Colour Home branch ... Glyph, the first that applies Drawer Pad ... Drawer ... Badge Newer copy ... Planned Late job
     ... Colour Home branch ... 1/5 ... The live copy When on main`);
   await m.tap('[data-fab-signal="glyph-pad-aim"]');
   await m.reads('Pad ... 2/5 ... Aims it When the pad is out Letting go A note');
@@ -706,8 +706,8 @@ test('Projects, Probes, Routes, Distribution and Outposts tell what each reposit
   await d.reads('3 of 7 artifacts ... Fetched live 2 ... Adopt once 1');
   await d.done();
   const o = await see('outposts', CONFIGS, { token: true });
-  await o.reads(`The shed [The document that owns this outpost: docs/shed.md] out the back [The home repository] home [Not compared here] Not read you report weekly Declared home:projects/shed/data/o.json Observed a copy pasted in Check lib/kits/s.js Record home:projects/shed/data/ How files arrive by hand When it is behind review it
-    The attic ... up the stairs [The den repository] den [Not compared here] Not read reports itself daily Declared den:a.json`);
+  await o.reads(`The shed [The document that owns this outpost: docs/shed.md] out the back [The home repository] home Last reading [Not compared here] Not read you report weekly Declared home:projects/shed/data/o.json Observed a copy pasted in Check lib/kits/s.js Record home:projects/shed/data/ How files arrive by hand When it is behind review it
+    The attic ... up the stairs [The den repository] den Last reading [Not compared here] Not read reports itself daily Declared den:a.json`);
   await o.done();
 });
 
@@ -896,7 +896,7 @@ signs|glyph|♥️|Heart|a kind word`),
 
 test('Icons lists each family under its group, what shares a glyph first, and a search leaves the families it finds', async () => {
   const m = await see('icons', ICONS, { token: true });
-  await m.reads(`8 icons 12 uses 3 icons with more than one use ... Cutting board tools/trim.py Tools brisk Moods ... Heart Signs tools/love.py Tools ... tools/rake.py Tools calm Moods
+  await m.reads(`8 icons 12 uses 3 icons with more than one use ... Cutting board , tools/trim.py Tools brisk Moods ... Heart Signs tools/love.py Tools ... tools/rake.py Tools calm Moods
     Drawn marks Marks 2 marks/ barn [2 alternatives] pond Projects 1 .web-tools.json web-tools Zinc
     Phosphor glyphs Tools 4 tools.csv ... Cutting board +2 others tools/rake.py +1 other ♥ tools/love.py +1 other tools/trim.py +2 others Moods 3 moods.csv calm day +1 other calm night brisk +2 others Lost ones 0 lost.csv Not read.
     Emoji Signs 2 signs.csv ... Toss ... Heart +1 other`);
