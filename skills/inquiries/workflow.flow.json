@@ -1,0 +1,276 @@
+{
+  "schema": "flow/1",
+  "title": "Inquiry workflow, from opening to close",
+  "repo": "mehrlander/web-tools",
+  "gloss": "Drawn by hand from the inquiries skill. The hook steps follow skills/hooks/inquiry-pending.py and skills/hooks/idle-prod.py, and the drop step follows the tend skill.",
+  "source": {
+    "path": "skills/inquiries/SKILL.md"
+  },
+  "actors": [
+    {
+      "id": "any",
+      "label": "Any session",
+      "icon": "ph-chat-circle"
+    },
+    {
+      "id": "hook",
+      "label": "Hooks",
+      "icon": "ph-bell"
+    },
+    {
+      "id": "keeper",
+      "label": "Program's standing session",
+      "icon": "ph-robot"
+    },
+    {
+      "id": "owner",
+      "label": "Owner",
+      "icon": "ph-user"
+    }
+  ],
+  "steps": [
+    {
+      "id": "A",
+      "actor": "any",
+      "label": "A question may need an inquiry",
+      "gloss": "An inquiry is for a question on which two or more sessions take different positions, a question that spans programs, work that outlasts one session, or one the owner asks for. When one session owns the work, its pull request is the record."
+    },
+    {
+      "id": "B",
+      "actor": "any",
+      "label": "Run inquiry_check.py related",
+      "gloss": "The session runs inquiry_check.py related with the question's key words, the paths it touches and the pull requests involved."
+    },
+    {
+      "id": "B2",
+      "actor": "any",
+      "label": "An open record contains it?",
+      "gloss": "Where an open record's question contains the new one, the session adds a position or a log entry there.",
+      "exits": [
+        {
+          "to": "P",
+          "label": "yes"
+        },
+        {
+          "to": "C",
+          "label": "no"
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "actor": "owner",
+      "label": "Owner assents to opening",
+      "gloss": "Opening an inquiry needs the owner's assent."
+    },
+    {
+      "id": "D",
+      "actor": "any",
+      "label": "Write the record",
+      "gloss": "inquiry_check.py mint prints the id. The front matter names the program whose standing session keeps the record, and the intro states the Goal. Each related record links back to the new one."
+    },
+    {
+      "id": "E",
+      "actor": "any",
+      "label": "Leave the record at draft?",
+      "gloss": "The opener may leave the record at status: draft for the program's standing session.",
+      "exits": [
+        {
+          "to": "F",
+          "label": "yes"
+        },
+        {
+          "to": "G",
+          "label": "no"
+        }
+      ]
+    },
+    {
+      "id": "F",
+      "actor": "any",
+      "label": "Record waits at status: draft",
+      "gloss": "The record waits for its program's standing session to take it up.",
+      "exits": [
+        {
+          "to": "G",
+          "label": "taken up"
+        },
+        {
+          "to": "H",
+          "label": "not taken up"
+        }
+      ],
+      "end": true
+    },
+    {
+      "id": "H",
+      "actor": "hook",
+      "label": "Start hook names the draft",
+      "gloss": "inquiry-pending.py names each draft to its program's standing session at start, resume and compaction.",
+      "exits": [
+        {
+          "to": "F",
+          "label": "still draft"
+        }
+      ],
+      "end": true
+    },
+    {
+      "id": "G",
+      "actor": "keeper",
+      "label": "status: open",
+      "gloss": "The program's standing session sets status: open when it takes up a draft, and keeps the record from here.",
+      "exits": [
+        {
+          "to": "N",
+          "label": "next"
+        }
+      ],
+      "end": true
+    },
+    {
+      "id": "I",
+      "actor": "hook",
+      "label": "Hooks name the open record's Next: step",
+      "gloss": "inquiry-pending.py and idle-prod.py name open records whose Next: names the session.",
+      "exits": [
+        {
+          "to": "N",
+          "label": "next"
+        }
+      ],
+      "end": true
+    },
+    {
+      "id": "N",
+      "actor": "keeper",
+      "label": "Take the step Next: names",
+      "gloss": "Every log entry ends with Next:, the next step and the actor who takes it. The standing session takes the steps that name it.",
+      "exits": [
+        {
+          "to": "K",
+          "label": "brief"
+        },
+        {
+          "to": "P",
+          "label": "own position"
+        }
+      ]
+    },
+    {
+      "id": "K",
+      "actor": "keeper",
+      "label": "Brief another session",
+      "gloss": "To have another session work the question, brief it with the work-caster skill, naming the record."
+    },
+    {
+      "id": "P",
+      "actor": "any",
+      "label": "Add a position, one per session",
+      "gloss": "A session adds its position to the record directly. The standing session's position answers the Questions one to one, numbered as they are."
+    },
+    {
+      "id": "R",
+      "actor": "keeper",
+      "label": "Question's route?",
+      "gloss": "Each question names its route to an answer: the owner, a step someone takes, or evidence someone gathers.",
+      "exits": [
+        {
+          "to": "N",
+          "label": "step or evidence"
+        },
+        {
+          "to": "U",
+          "label": "owner"
+        }
+      ]
+    },
+    {
+      "id": "U",
+      "actor": "keeper",
+      "label": "File a user call",
+      "gloss": "The standing session files a user call for the owner. A tend pass files one for an owner step that has none."
+    },
+    {
+      "id": "Q",
+      "actor": "owner",
+      "label": "Owner decides, by user call or message",
+      "gloss": "The answer to the user call, or the message quoted with its time, goes under Decisions."
+    },
+    {
+      "id": "L",
+      "actor": "keeper",
+      "label": "Land the decisions",
+      "gloss": "The pull requests and tasks that carry out the decisions are listed under Landing, each with its state.",
+      "exits": [
+        {
+          "to": "X",
+          "label": "check"
+        },
+        {
+          "to": "W",
+          "label": "wording"
+        }
+      ]
+    },
+    {
+      "id": "X",
+      "actor": "keeper",
+      "label": "Every question decided?",
+      "gloss": "The record closes once the owner has decided every question, no code work remains, and only wording approvals are open.",
+      "exits": [
+        {
+          "to": "N",
+          "label": "no"
+        },
+        {
+          "to": "Y",
+          "label": "yes"
+        },
+        {
+          "to": "Z",
+          "label": "drop",
+          "when": "The record is abandoned or overtaken."
+        }
+      ]
+    },
+    {
+      "id": "Y",
+      "actor": "keeper",
+      "label": "Set status: closed",
+      "gloss": "The standing session sets status: closed and the date, lists each open wording approval under Landing, and logs why the record closed.",
+      "end": true
+    },
+    {
+      "id": "Z",
+      "actor": "owner",
+      "label": "Drop the record",
+      "gloss": "Dropping a record is reserved to the owner. The record then takes status: dropped and the date.",
+      "end": true
+    },
+    {
+      "id": "W",
+      "actor": "owner",
+      "label": "Owner approves wording",
+      "gloss": "Wording approvals may still be open when the record closes.",
+      "end": true
+    },
+    {
+      "id": "T",
+      "actor": "any",
+      "label": "Tend pass: group each Next: by its actor",
+      "gloss": "inquiry_check.py queue groups the open records by the actor named in Next:.",
+      "exits": [
+        {
+          "to": "N",
+          "label": "a session's step"
+        },
+        {
+          "to": "U",
+          "label": "owner's step"
+        }
+      ],
+      "end": true
+    }
+  ]
+}
