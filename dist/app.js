@@ -15263,7 +15263,7 @@ const registerFab = function() {\n\
           this.subjectLabel = s.label || '';\n\
           this.repo = s.repo || '';\n\
           this.path = s.path || '';\n\
-          this.ref = s.ref || 'main';\n\
+          this.ref = s.ref || '';\n\
           this.subjectBranch = s.branch || '';\n\
  \n\
 \n\
@@ -15315,7 +15315,9 @@ const registerFab = function() {\n\
 \n\
 \n\
  \n\
-        const refChanged = this.repo !== was.repo || this.ref !== was.ref;\n\
+\n\
+        const named = (ref) => ref || this.defaultBranch || 'main';\n\
+        const refChanged = this.repo !== was.repo || named(this.ref) !== named(was.ref);\n\
         const pathChanged = this.path !== was.path;\n\
         if (this.repo !== was.repo) this._scanForget();\n\
         if (refChanged) {\n\
@@ -16293,7 +16295,7 @@ const registerFab = function() {\n\
  \n\
  \n\
  \n\
-        if (this.viaToss) return this._offDefault(this.ref || 'main');\n\
+        if (this.viaToss) return this._offDefault(this.ref);\n\
  \n\
  \n\
 \n\
@@ -16425,7 +16427,7 @@ const registerFab = function() {\n\
           if (surface?.root?.isConnected) {\n\
             const s = this._resolveSubject(w.__tossSubject);\n\
             if (s && (s.repo || s.local)) {\n\
-              out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || 'main',\n\
+              out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || '',\n\
                 local: !!s.local, label: s.label || '', route: s.route || '', via: s.via || null,\n\
                 lib: this._inlineLib(surface, s) });\n\
             }\n\
@@ -16453,7 +16455,7 @@ const registerFab = function() {\n\
             let s = null;\n\
             try { s = this._resolveSubject(w.__tossSubject); } catch (e) {}\n\
             if (!s || !(s.repo || s.local)) break;\n\
-            out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || 'main',\n\
+            out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || '',\n\
                        local: !!s.local, label: s.label || '', route: s.route || '',\n\
                        via: s.via || null, named: false,\n\
                        lib: this._libOf(kid.win, (s.via && s.via.repo) || s.repo || '', (s.via && s.via.ref) || s.ref || 'main',\n\
@@ -16471,7 +16473,7 @@ const registerFab = function() {\n\
           const same = out.some(L => !L.sealed && L.repo === (own.repo || '')\n\
                                      && (L.path || '') === (own.path || ''));\n\
           if (!same) {\n\
-            out.push({ repo: own.repo || '', path: own.path || '', ref: own.ref || 'main',\n\
+            out.push({ repo: own.repo || '', path: own.path || '', ref: own.ref || '',\n\
                        local: !!own.local, label: own.label || '', route: own.route || '',\n\
                        via: own.via || null });\n\
           }\n\
@@ -16528,7 +16530,7 @@ const registerFab = function() {\n\
         this.layerIndex = i;\n\
         this.repo = L.repo || '';\n\
         this.path = L.path || '';\n\
-        this.ref = L.ref || 'main';\n\
+        this.ref = L.ref || '';\n\
         this.subjectLocal = !!L.local;\n\
         this.subjectLabel = L.label || '';\n\
         this.subjectRoute = L.route || '';\n\
@@ -162677,7 +162679,7 @@ window.StageReader = {\n\
         if (!it || !this._rChan) return;\n\
         this._rChan.announce(it.local\n\
           ? { local: true, label: this._rName(n), route: 'stage' }\n\
-          : { repo: it.repo, ref: it.ref || 'main', path: it.path, route: 'stage' });\n\
+          : { repo: it.repo, ref: it.ref || '', path: it.path, route: 'stage' });\n\
       },\n\
 \n\
 \n\
