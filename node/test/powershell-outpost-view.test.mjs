@@ -224,6 +224,7 @@ test('mounts with the corpus grouped by area and the local areas beside it', () 
   const text = el.textContent;
   assert.match(text, /Only on the work computer/); assert.match(text, /Leg/); assert.match(text, /unresolved/);
   assert.equal(q('[data-waiting] a').length, data.waiting.length, 'the pane lists the files waiting on the work computer');
+  assert.match(el.querySelector('[data-waiting]').textContent, /Modules \/ Forms/, 'each under its module, since names repeat');
   assert.match(text, /reportedly bill collections/, 'the shape reads on the row');
   // The explanation is linked, not copied onto the pane, and nothing on it
   // parks a fact in a title where a phone and a screenshot cannot reach it.

@@ -766,6 +766,10 @@ test('every tab and mode of the project pane can be pressed, and draws what it n
   assert.deepEqual(tabs(), ['App', 'Overview', 'Outpost', 'Files']);
   await press('[data-project-app]');
   assert.equal(shell.projectAppRoute, 'view=a');
+  // An address that names that hidden Pages draws the Overview too, with its tab lit.
+  app.goProject('projects/a', 'pages');
+  await drawn();
+  assert.equal(tab('Overview').getAttribute('aria-selected'), 'true');
 });
 
 test('repoProjects carries a project\'s icon root-relative, with or without a landing', () => {
