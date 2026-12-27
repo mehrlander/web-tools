@@ -142465,7 +142465,7 @@ window.ProgramMeasures = {\n\
 \n\
 \n\
 \n\
-                            <div class=\"flex flex-wrap items-center gap-1.5 mb-3\" role=\"radiogroup\" aria-label=\"Marked category\">\n\
+                            <div x-show=\"measureView(m)?.weeks.length\" class=\"flex flex-wrap items-center gap-1.5 mb-3\" role=\"radiogroup\" aria-label=\"Marked category\">\n\
                               <span x-show=\"measureWeek(m)\" class=\"text-sm text-base-content/60 mr-1\" data-measure-week x-text=\"'Week of ' + weekLabel(measureWeek(m)?.week || '')\"></span>\n\
                               <template x-for=\"c in measureCats(m)\" :key=\"c.key\">\n\
                                 <button type=\"button\" role=\"radio\" :aria-checked=\"String(measureMarkOf(m) === c.key)\"\n\
@@ -142474,7 +142474,7 @@ window.ProgramMeasures = {\n\
                                   <span x-text=\"c.glyph && measureMarkOf(m) !== c.key ? c.glyph : c.label\"></span><span class=\"opacity-60 tabular-nums\" x-text=\"c.last\"></span></button>\n\
                               </template>\n\
                             </div>\n\
-                            <div class=\"overflow-x-auto\" x-init=\"requestAnimationFrame(() => requestAnimationFrame(() => $el.scrollLeft = $el.scrollWidth))\">\n\
+                            <div x-show=\"measureView(m)?.weeks.length\" class=\"overflow-x-auto\" x-init=\"requestAnimationFrame(() => requestAnimationFrame(() => $el.scrollLeft = $el.scrollWidth))\">\n\
                               <div class=\"w-max min-w-full flex items-stretch gap-1 sm:gap-1.5\">\n\
                                 <div class=\"shrink-0 sticky left-0 z-[1] bg-base-100 flex flex-col items-end gap-1 pr-1 text-xs text-base-content/75\" aria-hidden=\"true\">\n\
                                   <span>&nbsp;</span><span class=\"h-36\"></span><span class=\"leading-4\">&nbsp;<br>week</span>\n\
@@ -142503,7 +142503,7 @@ window.ProgramMeasures = {\n\
 \n\
 \n\
 \n\
-                            <div x-show=\"measureView(m)?.vals.length\" class=\"mt-5\" data-measure-daily>\n\
+                            <div x-show=\"measureView(m)?.vals.length\" :class=\"measureView(m)?.weeks.length && 'mt-5'\" data-measure-daily>\n\
                               <p x-show=\"measureDailyLabel(m)\" class=\"text-xs font-medium text-base-content/55 mb-1.5\" data-measure-daily-label x-text=\"measureDailyLabel(m)\"></p>\n\
                               <div class=\"flex flex-wrap items-center gap-1.5 mb-3\" role=\"radiogroup\" aria-label=\"Daily figure\">\n\
                                 <template x-for=\"c in measureView(m)?.vals || []\" :key=\"c.key\">\n\
@@ -142634,6 +142634,21 @@ window.ProgramMeasures = {\n\
         title: 'Are vendored copies in sync with their sources?',\n\
       },\n\
     };\n\
+\n\
+ \n\
+\n\
+    const dailyOf = d => {\n\
+      const vt = d.values && typeof d.values === 'object' && !Array.isArray(d.values) ? d.values : {};\n\
+      const vals = Object.entries(vt).map(([key, name]) => ({ key, name: String(name) }));\n\
+      const at = new Map(d.days.filter(r => r?.day).map(r => [String(r.day).slice(0, 10), r.values || {}]));\n\
+      const daily = [], ends = [...at.keys()].sort();\n\
+      if (vals.length && ends.length)\n\
+        for (let t = new Date(ends[0] + 'T00:00:00Z'); t.toISOString().slice(0, 10) <= ends[ends.length - 1]; t.setUTCDate(t.getUTCDate() + 1)) {\n\
+          const day = t.toISOString().slice(0, 10), v = at.get(day) || {};\n\
+          daily.push({ day, values: Object.fromEntries(vals.map(c => [c.key, Number.isFinite(+v[c.key]) && v[c.key] !== null ? +v[c.key] : null])) });\n\
+        }\n\
+      return { vals, daily };\n\
+    };\n\
     return {\n\
       measureMark: {},\n\
       measureValue: {},\n\
@@ -142651,6 +142666,7 @@ window.ProgramMeasures = {\n\
  \n\
  \n\
  \n\
+\n\
 \n\
       measureName(m){ return window.Programs.measureName(m); },\n\
       measureTitle(p, m){\n\
@@ -142715,18 +142731,7 @@ window.ProgramMeasures = {\n\
             }));\n\
             const cols = Array.isArray(d.summary?.columns) ? d.summary.columns.map(String) : [];\n\
             const lead = cols.slice(3).map(c => cats.find(x => c === x.name || (!ascii(x.key) && c.includes(x.key)))).find(Boolean);\n\
- \n\
- \n\
- \n\
-            const vt = d.values && typeof d.values === 'object' && !Array.isArray(d.values) ? d.values : {};\n\
-            const vals = Object.entries(vt).map(([key, name]) => ({ key, name: String(name) }));\n\
-            const at = new Map(d.days.filter(r => r?.day).map(r => [String(r.day).slice(0, 10), r.values || {}]));\n\
-            const daily = [];\n\
-            if (vals.length && firstDay)\n\
-              for (let t = new Date(firstDay.slice(0, 10) + 'T00:00:00Z'); t.toISOString().slice(0, 10) <= lastDay.slice(0, 10); t.setUTCDate(t.getUTCDate() + 1)) {\n\
-                const day = t.toISOString().slice(0, 10), v = at.get(day) || {};\n\
-                daily.push({ day, values: Object.fromEntries(vals.map(c => [c.key, Number.isFinite(+v[c.key]) && v[c.key] !== null ? +v[c.key] : null])) });\n\
-              }\n\
+            const { vals, daily } = dailyOf(d);\n\
 \n\
             const lt = d.latest && Array.isArray(d.latest.rows) ? d.latest : null;\n\
             view = { kind: 'categorical', cats, weeks, unit: (cols[2] || 'turns').toLowerCase(), lead: (lead || cats[0])?.key || '',\n\
@@ -142736,6 +142741,11 @@ window.ProgramMeasures = {\n\
                      seriesLabel: String(d.series_label || ''), dailyLabel: String(d.daily_label || ''),\n\
                      generated: String(d.generated || ''), generatedVerb: 'written', caveats: Array.isArray(d.caveats) ? d.caveats.map(String) : [] };\n\
           }\n\
+        } else if (Array.isArray(d.days) && dailyOf(d).daily.length) {\n\
+          view = { kind: 'daily', cats: [], weeks: [], unit: '', lead: '', ...dailyOf(d), latest: null,\n\
+                   title: String(d.question || d.title || ''), workingMeans: String(d.working_means || d.target || ''),\n\
+                   seriesLabel: '', dailyLabel: String(d.daily_label || ''),\n\
+                   generated: String(d.generated || ''), generatedVerb: 'written', caveats: Array.isArray(d.caveats) ? d.caveats.map(String) : [] };\n\
         } else if (Array.isArray(d.weeks) && d.weeks.some(r => r?.week && (r.sessions != null || r.total != null || r.n != null))) {\n\
           const sample = d.weeks.find(r => r?.week) || {};\n\
           const denomKey = ['sessions', 'total', 'n'].find(k => typeof sample[k] === 'number') || 'sessions';\n\
@@ -142847,8 +142857,8 @@ window.ProgramMeasures = {\n\
 \n\
  \n\
       measureValueOf(m){ return this.measureValue[m] || this.measureView(m)?.vals[0]?.key || ''; },\n\
-      measureDays(m){\n\
-        const v = this.measureView(m), k = this.measureValueOf(m);\n\
+      measureDays(m, k = this.measureValueOf(m)){\n\
+        const v = this.measureView(m);\n\
         if (!v?.daily.length) return [];\n\
         const top = Math.max(0, ...v.daily.map(d => d.values[k] ?? 0));\n\
  \n\
@@ -143114,6 +143124,22 @@ window.ProgramPlots = {\n\
                                                   :class=\"[w.partial ? 'opacity-50' : '', chartTipIs('a:' + t.a.key + ':' + w.week) ? 'ring-2 ring-[${pc}]/40' : '']\">\n\
                                             <span class=\"block w-full shrink-0 bg-[${pc}]\" :style=\"'height:' + markedPct(t.a.measure.addr, w) + '%'\"></span>\n\
                                           </button>\n\
+                                        </template>\n\
+                                      </div>\n\
+                                    </div>\n\
+\n\
+\n\
+                                    <div x-show=\"measureView(t.a.measure.addr)?.kind === 'daily'\" class=\"flex flex-col gap-1 min-w-0 text-sm\" data-area-daily>\n\
+                                      <div class=\"flex items-center gap-1.5 min-w-0\">\n\
+                                        <span class=\"flex-1 truncate\" x-text=\"measureView(t.a.measure.addr)?.vals[0]?.name\"></span>\n\
+                                        <span class=\"shrink-0 font-semibold tabular-nums\" x-text=\"measureDayLast(t.a.measure.addr, measureView(t.a.measure.addr)?.vals[0]?.key)\"></span>\n\
+                                        ${meansButton('inline-flex text-base-content/40 transition-colors', 'text-sm')}\n\
+                                      </div>\n\
+                                      <div class=\"h-6 flex items-stretch justify-end gap-px min-w-0 overflow-hidden\">\n\
+                                        <template x-for=\"d in tileDays(t.a.measure.addr)\" :key=\"d.day\">\n\
+                                          <span class=\"flex-1 min-w-0.5 max-w-3 flex flex-col-reverse rounded-xs overflow-hidden bg-base-content/10\" :data-title-tip=\"d.day + ': ' + d.label\">\n\
+                                            <span class=\"block w-full shrink-0 bg-[${pc}]\" :style=\"'height:' + d.pct + '%'\"></span>\n\
+                                          </span>\n\
                                         </template>\n\
                                       </div>\n\
                                     </div>\n\
@@ -143723,6 +143749,12 @@ window.ProgramPlots = {\n\
  \n\
  \n\
       tileWeeks(m){ return this.measureWeeks(m).slice(-TILE_WEEKS); },\n\
+ \n\
+\n\
+      tileDays(m){\n\
+        const v = this.measureView(m);\n\
+        return v?.kind === 'daily' ? this.measureDays(m, v.vals[0].key).slice(-30) : [];\n\
+      },\n\
       measureRange(m){\n\
         const w = this.tileWeeks(m);\n\
         if (!w.length) return '';\n\
