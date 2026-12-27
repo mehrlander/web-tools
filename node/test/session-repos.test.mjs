@@ -111,6 +111,18 @@ test('the tab draws again on a second visit, and says nothing is being drawn onc
     host.replaceChildren();
     await A.nextTick();
   }
+  // Only the days a stored session was left out of are shaded, a run at a time.
+  const hub = { days: { '2026-11-01': 2, '2026-11-20': 1 }, first: '2026-11-01', last: '2026-11-20' };
+  const { d: tab } = await visit();
+  tab.m = { all: hub, repos: [], none: {} };
+  w.cfg.capped = () => ['2026-11-05', '2026-11-06', '2026-11-06', '2026-11-10'];
+  const chart = w.document.createElement('div');
+  chart.innerHTML = tab.whenHtml('*', hub);
+  assert.deepEqual([...chart.querySelectorAll('[data-sr-partial]')].map((b) => b.dataset.titleTip.split(':')[0] + ' ' + b.textContent), ['11-05 to 11-06 partial', '11-10 to 11-10 ']);
+  assert.equal(chart.querySelector('[data-sr-peak]').textContent, '11-012', 'a busiest day at an end has its date over its count');
+  delete w.cfg.capped;
+  host.replaceChildren();
+  await A.nextTick();
   rows = [...ROWS, { ...row('z', '2026-11-05', []), assistant: 'gemini' }, { ...row('y', '2026-11-05', []), assistant: 'codex' }];
   const mixed = await visit();
   const rest = await until(() => mixed.el.querySelector('[data-sr-none]'), 'the sessions that name no repo');
