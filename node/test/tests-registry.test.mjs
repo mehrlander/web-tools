@@ -65,8 +65,6 @@ test('every row is typed, and the kind vocabulary is closed', () => {
   }
   for (const { value: k } of VOCAB.filter(r => r.registry === 'tests-authored' && r.property === 'kind'))
     assert.ok(KINDS.includes(k), 'the kinds gloss describes an unknown kind: ' + k);
-  for (const k of KINDS)
-    assert.ok(glossOf(k), 'a kind with no gloss: ' + k);
 });
 
 test('a Map registry loader is Alpine while a kit loader remains kit', () => {

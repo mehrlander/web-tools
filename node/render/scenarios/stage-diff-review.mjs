@@ -1,6 +1,6 @@
 // Drive the app's Stage → Diff lens into a rendered state for a pixel check:
-// stage two local text items (a before/after edit, no token needed), switch to
-// the Diff tab, run the diff. Shows the diff table plus the review-prompts panel.
+// stage two local text items (a before/after edit, no token needed), open
+// the comparison. Shows the diff table plus the review-prompts panel.
 export default async (page) => {
   await page.evaluate(async () => {
     const store = window.Alpine.store('browser');
@@ -19,9 +19,8 @@ export default async (page) => {
         { label: 'FTE count', ask: 'Did the FTE figure stay consistent between A and B?' },
         { label: 'Fund split', ask: 'The after adds a 70/30 fund split; is that supported?' },
       ];
-      stager.outTab = 'diff';
-      await stager.openPart('compare');
-      await stager.runDiff();
+      await stager.view(stager.items[0]);
+      await stager.openCompare();
     }
     await new Promise(r => setTimeout(r, 200));
   });

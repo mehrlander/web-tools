@@ -6,7 +6,7 @@ Reference docs that don't belong at the repo root. This index is generated from 
 
 **Reach** (derived by `node/build/docs-reach.mjs`):
 3 arrive in every session's context, 19 are named by CLAUDE.md,
-37 by a skill, 43 by a page or component. The remaining 59 are
+37 by a skill, 42 by a page or component. The remaining 60 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -59,7 +59,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`stage.md`](stage.md) — the stage: bench and Saved, intake, the walkable preview and diff, Out, save-as-surface, and the #stage= link grammar
 - [`tests.csv`](tests.csv) — the test registry: every check's test count, names, method and runner
 - [`text-content.md`](text-content.md) *(measured, orphan)* — the estate's authored text: whether the data files holding it are organized, and how much never reached one
-- [`text-fields.csv`](text-fields.csv) — the names a prose-bearing CSV column or JSON key may take
+- [`text-fields.csv`](text-fields.csv) *(orphan)* — the names a prose-bearing CSV column or JSON key may take
 - [`text-tools.md`](text-tools.md) *(orphan)* — the FAB's Text tab: why it exists, why the join is the path rather than a term, and an assessment of what it is not
 - [`themes.csv`](themes.csv) *(measured)* — the duplication graph as committed data: every pair of markdown files sharing at least three ten-word windows, weighted, with the repeated passages themselves. Clusters of it are the Map view's themes, and which clusters exist is a function of the weight threshold, so the payload carries every edge and the reader carries the dial
 - [`tools.csv`](tools.csv) — which pages the Tools view shows, and the icon each is given

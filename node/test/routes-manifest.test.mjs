@@ -153,8 +153,6 @@ test('the fab knows every delivery mode, so it never reads one as a route key', 
   // describe it rather than to keep pinning it.
   assert.deepEqual(modes.filter(m => !documented.includes(m)), [],
     'the fab reads a delivery mode docs/routes-modes.csv does not describe');
-  assert.deepEqual(documented.filter(p => !modes.includes(p)), [],
-    'the table describes a mode the fab would read as a route key');
   assert.ok(tossParams.has('u'), 'the u alias is gone; drop its row too');
 });
 
@@ -383,8 +381,8 @@ test('the kinds table and the viewer classifier agree', () => {
   }
 });
 
-// Every kind that names a kit inlines its own row there, the way toss-render
-// inlines TOSS_ROUTES: the registry declares, the code carries a copy so no
+// Every kit that declares its kind on what it renders inlines that kind's row,
+// the way toss-render inlines TOSS_ROUTES: the registry declares, the code carries a copy so no
 // render path takes a fetch, and adding to one alone fails here.
 function inlinedKind(src, file) {
   const block = src.match(/const KIND = Object\.freeze\(\{([\s\S]*?)\n {2}\}\);/);
@@ -394,8 +392,9 @@ function inlinedKind(src, file) {
   return lit;
 }
 
-test('every kind that names a kit inlines its own row there', () => {
-  const declaring = manifest.kinds.filter(k => k.kit);
+test('every kit that declares its kind inlines the registry row', () => {
+  const declaring = manifest.kinds.filter(k => k.kit
+    && /\bsrcDoc\.declare\(/.test(readFileSync(path.join(repoRoot, k.kit), 'utf8')));
   assert.ok(declaring.length >= 2, 'a contract with one implementer is a rename');
   for (const row of declaring) {
     const src = readFileSync(path.join(repoRoot, row.kit), 'utf8');

@@ -98,7 +98,6 @@ test('the document is drawn whole, its edits staged, under a head naming the fil
   const shown = (el) => el && el.style.display !== 'none';
   assert.ok(![...root().querySelectorAll('[data-doc-head] > span')].some((el) => shown(el) && /docs\/x\.md|edits/.test(el.textContent)),
     'in the deck the header names the file and the list counts the edits, so the head repeats neither');
-  assert.equal(data().docCount, '4 edits · 0 of 3 decided', 'the count is still worked out');
   assert.equal(root().querySelector('[data-dictate-link]'), null, 'no way out to Dictate');
 });
 

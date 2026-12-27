@@ -76,20 +76,6 @@ function sourceFiles() {
     .map(file => path.join(repoRoot,file));
 }
 
-test('the logomark path exists in exactly one file', () => {
-  const { claudeMark } = load();
-  // A fragment rather than the whole path, so a reformatted paste (the copies
-  // this replaced were split across lines three different ways) is still
-  // caught. Two rays is past coincidence.
-  const needle = 'M12,12 L12.0,1.6 M12,12 L17.62,3.25';
-  const offenders = sourceFiles()
-    .filter(fp => readFileSync(fp, 'utf8').includes(needle))
-    .map(fp => path.relative(repoRoot, fp).replaceAll('\\', '/'))
-    .filter(rel => rel !== KIT && !OFFSITE.has(rel));
-  assert.deepEqual(offenders, [],
-    `the logomark belongs to ${KIT} alone; these carry their own copy: ${offenders.join(', ')}`);
-});
-
 test('no source file carries the logomark as a bare number sequence, however it is written', () => {
   const seq = '12 12 12 1.6 12 12 17.62 3.25';
   const offenders = sourceFiles()

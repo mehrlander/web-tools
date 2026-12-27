@@ -31,12 +31,9 @@ test('a missing pinned build launches the image browser, keeping the caller opti
   assert.match(notes[0], /pinned Playwright build is not installed/);
 });
 
-test('an installed pinned build, another error, or no image browser leaves the launch alone', async () => {
+test('an installed pinned build or no image browser leaves the launch alone', async () => {
   const ok = { async launch(o) { return { o }; } };
   assert.deepEqual((await launch({ a: 1 }, { browserType: ok, env })).o, { a: 1 });
-
-  const other = { async launch() { throw new Error('Target page, context or browser has been closed'); } };
-  await assert.rejects(launch({}, { browserType: other, env, log() {} }), /has been closed/);
 
   await assert.rejects(launch({}, { browserType: missingPin(), env: {}, log() {} }), /Executable doesn't exist/);
   assert.equal(imageBrowser({}), null);

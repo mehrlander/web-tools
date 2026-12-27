@@ -11801,12 +11801,6 @@
       outline-color: color-mix(in oklab,var(--color-base-content) 60%,transparent);
     }
   }
-  .outline-\[color-mix\(in_oklab\,var\(--color-warning\)_40\%\,transparent\)\] {
-    outline-color: var(--color-warning);
-    @supports (color: color-mix(in lab, red, red)) {
-      outline-color: color-mix(in oklab,var(--color-warning) 40%,transparent);
-    }
-  }
   .outline-\[var\(--color-base-content\)\] {
     outline-color: var(--color-base-content);
   }
