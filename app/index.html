@@ -1381,6 +1381,9 @@ const recordOf = (p, view, legacy) => (viewOf(p) === view && p.get('item')) || p
 // The floor panel's address (?floor=, &floor.session=; the app's
 // readFloorParams says what each means). A filter with no view names New,
 // the panel's Pages list.
+// `&floor.activity=1` (fab.js ACTIVITY) is read here, as the page opens: fab.js can load
+// after the first address write, which has to keep the key for it.
+const FLOOR_ACTIVITY = new URLSearchParams(location.search).get('floor.activity') === '1';
 const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new', calls: 'new', activity: 'new', files: 'search' };
 // `&floor.at=` names the row a reload left from (kits/fab-links.js _floorCarry), and
 // `&floor.find=` the find the Finds page opens on: read once, then taken out.
@@ -5372,7 +5375,7 @@ function app(){
     if (f.tab) p.set('floor', f.tab); else p.delete('floor');
     if (f.tab && f.session) p.set('floor.session', f.session); else p.delete('floor.session');
     if (f.tab === 'matters' && f.matter) p.set('floor.matter', f.matter); else p.delete('floor.matter');
-    if (window.FabParts?.floor?.activity) p.set('floor.activity', '1');
+    if (FLOOR_ACTIVITY) p.set('floor.activity', '1');
     p.delete('floor.at');
     p.delete('floor.find');
     if (window.SearchGroups) window.SearchGroups.floorParams(p, f.tab === 'search' ? f.search : null);
