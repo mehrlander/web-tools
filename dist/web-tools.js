@@ -117505,10 +117505,10 @@ const THREAD_HEAD = `\n\
               <i class=\"ph text-sm shrink-0 self-center\" :class=\"threadStateMark(b.thread.state)\" :data-title-tip=\"b.thread.state\" :aria-label=\"b.thread.state\"></i>\n\
               <a :href=\"threadHref(b.thread)\" @click.prevent=\"threadGo(b.thread)\" data-fab-activity-link\n\
                  class=\"min-w-0 flex-1 truncate text-sm font-semibold cursor-pointer hover:text-primary\" x-text=\"b.thread.title\" :data-title-tip=\"b.thread.title\"></a>\n\
-              <span x-show=\"b.thread.waitsOn\" class=\"inline-flex items-center gap-1 shrink-0 text-xs text-base-content/60\" :data-title-tip=\"'Waits on ' + b.thread.waitsOn + (b.thread.waiting ? ': ' + b.thread.waiting : '')\">\n\
+              <span x-show=\"b.thread.waitsOn\" class=\"inline-flex items-center self-center gap-1 shrink-0 text-xs text-base-content/60\" :data-title-tip=\"'Waits on ' + b.thread.waitsOn + (b.thread.waiting ? ': ' + b.thread.waiting : '')\">\n\
                 <i class=\"ph text-sm\" :class=\"{ owner: 'ph-user', session: 'ph-robot', external: 'ph-globe-simple' }[b.thread.waitsOn] || 'ph-hourglass'\" aria-hidden=\"true\"></i><span x-text=\"b.thread.waitsOn\"></span>\n\
               </span>\n\
-              <span x-show=\"b.thread.at\" class=\"shrink-0 font-mono text-xs tabular-nums text-base-content/50\" x-text=\"window.GH.agoShort(b.thread.at)\" :data-title-tip=\"'Last activity ' + b.thread.at\"></span>\n\
+              <span x-show=\"b.thread.at\" class=\"shrink-0 self-center font-mono text-xs tabular-nums text-base-content/50\" x-text=\"window.GH.agoShort(b.thread.at)\" :data-title-tip=\"'Last activity ' + b.thread.at\"></span>\n\
             </div>\n\
             <div x-show=\"b.thread.next\" class=\"flex items-start gap-1.5 text-xs text-base-content/70 min-w-0\">\n\
               <i class=\"ph ph-arrow-bend-down-right text-sm shrink-0\" aria-label=\"Next\"></i>\n\
@@ -117555,7 +117555,7 @@ const PAGES_BODY = `\n\
     <template x-for=\"b in pageBandsShown\" :key=\"b.key\">\n\
       <section class=\"flex flex-col min-w-0\" :data-fab-pages-band=\"b.key\">\n\
         <h3 x-show=\"b.label\" class=\"flex items-center gap-1.5 px-1 pb-0.5 text-xs font-semibold uppercase tracking-wide text-base-content/60\">\n\
-          <span x-text=\"b.label\"></span><span class=\"font-mono tabular-nums\" x-text=\"b.n\"></span>\n\
+          <span x-text=\"b.label\"></span><span class=\"font-mono tabular-nums normal-case\" x-text=\"b.n\"></span>\n\
         </h3>\n\
         <template x-if=\"b.thread\">${THREAD_HEAD}\n\
         </template>\n\
