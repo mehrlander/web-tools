@@ -30912,6 +30912,24 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 function registerMapAims() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapAims', function () {\n\
     const {\n\
       mapToolbar, mapChip, mapChipOn, mapChipOff,\n\
@@ -31080,6 +31098,22 @@ else document.addEventListener('alpine:init', registerMapAims);\n\
 \n\
  \n\
 function registerMapAttributes() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapAttributes', function () {\n\
     const {\n\
       tally, selRef, PROPS_VOCAB, mapStickGroup, mapToolbar, repoStrip, mapChip, mapChipOn, mapChipOff, openDetail, closeDetail,\n\
@@ -32408,6 +32442,27 @@ else document.addEventListener('alpine:init', registerMapComponents);\n\
 \n\
  \n\
 function registerMapContext() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapContext', function () {\n\
     const {\n\
       useRef, CTX_MANIFEST, CTX_TOPICS, mapPillStrip, mapToolbar, ctxPrivRef, CTX_HOOKS, tipOn, tipPanel, mapQuestionGrid,\n\
@@ -35920,6 +35975,20 @@ else document.addEventListener('alpine:init', registerMapKits);\n\
 \n\
  \n\
 function registerMapLifetimes() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapLifetimes', function () {\n\
     const { LT_DATA } = window.MapUi;\n\
 \n\
@@ -36343,6 +36412,27 @@ else document.addEventListener('alpine:init', registerMapLifetimes);\n\
 \n\
  \n\
 function registerMapModel() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapModel', function () {\n\
     const {\n\
       esc, UI_CODEBOOK, mapChip, mapChipOff, C, figureFrame,\n\
@@ -37476,6 +37566,22 @@ else document.addEventListener('alpine:init', registerMapOverview);\n\
 \n\
  \n\
 function registerMapPeeves() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapPeeves', function () {\n\
     const {\n\
       useRef, tally, treeOpener, mapToolbar, PEEVES_LIST, segBars, memo,\n\
@@ -40118,6 +40224,21 @@ else document.addEventListener('alpine:init', registerMapRegistries);\n\
 \n\
  \n\
 function registerMapRelations() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapRelations', function () {\n\
     const {\n\
       esc, PROPS_MANIFEST, PROPS_DECLS, tally, mapToolbar,\n\
@@ -40311,6 +40432,26 @@ else document.addEventListener('alpine:init', registerMapRelations);\n\
 \n\
 \n\
 function registerMapSet() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapSet', function () {\n\
     const {\n\
       PROPS_VOCAB, mapToolbar, MACHINES_CSV,\n\
@@ -44389,6 +44530,22 @@ else document.addEventListener('alpine:init', registerMapThemes);\n\
 \n\
  \n\
 function registerMapTools() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapTools', function () {\n\
     const {\n\
       esc, tally, PROPS_VOCAB, treeOpener, mapToolbar, mapChip, mapChipOn, mapChipOff, mapPillStrip,\n\
@@ -46544,6 +46701,25 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
 \n\
  \n\
 function registerMapViews() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapViews', function () {\n\
     const {\n\
       useRef, esc, tally, mapToolbar,\n\
@@ -112539,7 +112715,7 @@ window.FabData = {\n\
                 <template x-if=\"open && activeTab === 'data'\">\n\
                   <div data-fab-data data-at=\"fab-data\" class=\"p-3\" x-data=\"{ id: null, at: '', tabs: [], pick: null, m: null, f: null, wait: false, fresh: true, failed: false,\n\
                       bare: false, load() { if (typeof location === 'undefined') return; const { D, id, own, live } = this.dataSubject();\n\
-                        const q = new URLSearchParams(own ? location.search : ''), at = q.get('tab') || (id === 'program' && !q.get('program') ? 'all' : '');\n\
+                        const q = new URLSearchParams(own ? location.search : ''), at = q.get('tab') || (id === 'program' && !q.get('program') ? 'all' : own && id === 'map' ? window.__app?.mapTab || '' : '');\n\
                         if (id !== this.id || at !== this.at) { this.id = id; this.at = at; this.pick = null; }\n\
                         this.page = String(id || '').startsWith('page/');\n\
                         this.name = (this.page ? id.slice(5) + '.html' : q.get('view') || id || '') + (at ? ' / ' + at : '');\n\
@@ -112549,13 +112725,14 @@ window.FabData = {\n\
                         this.failed = !!D && !this.tabs.length && D.modelsFailed(); this.bare = !D || !this.tabs.length && D.modelsLoaded();\n\
                         const m = D ? D.modelFor(id, this.pick ?? at) : null;\n\
                         this.m = m; this.f = !m ? null : live ? D.fetched(m, undefined, id) : { sources: m.sources };\n\
-                        this.file = D && m ? D.modelFile(id) : ''; },\n\
+                        this.file = D && m ? D.modelFile(id, m.tab) : ''; },\n\
                       name: '', page: false, file: '',\n\
                       read(retry) { const { D } = this.dataSubject(); this.wait = true; this.failed = false;\n\
                         D.loadModels(null, { retry }).then(() => { this.wait = false; this.failed = D.modelsFailed(); }); },\n\
                       seen(a) { return a && Object.keys(a).filter(k => k === 'view' || k === 'programName' || k.endsWith('Tab')).map(k => a[k]); },\n\
                       none() { return this.wait ? 'Reading the declared models.' : this.failed ? 'The declared models could not be read.' : !this.tabs.length ? 'No data model declared for this ' + (this.page ? 'page.' : 'view.') : (this.pick ?? this.at) ? 'No data model declared for this tab.' : 'This tab shows no rows.'; },\n\
                       icon(s) { return s.kind === 'endpoint' ? 'ph-plugs-connected' : s.kind === 'browser' ? 'ph-browser' : /[/*]$/.test(s.source) ? 'ph-folder' : 'ph-file'; },\n\
+                      label(t) { return t.label || (this.id === 'map' && window.MapTabs?.find(t.tab)?.n) || t.tab || 'list'; },\n\
                       shape() { return this.SHAPES[this.m?.shape] || this.SHAPES.collection; },\n\
                       SHAPES: {\n\
                         collection: { icon: 'ph-list-bullets', says: 'A list. Each row is', base: 'The rows come from', joined: 'Added to each row' },\n\
@@ -112583,7 +112760,7 @@ window.FabData = {\n\
                     <div x-show=\"tabs.length > 1\" class=\"flex gap-1 overflow-x-auto pb-1\" data-fab-data-tabs>\n\
                       <template x-for=\"t in tabs\" :key=\"t.tab\">\n\
                         <button type=\"button\" class=\"btn btn-xs max-sm:h-11 shrink-0 font-normal\" :class=\"m && t.tab === m.tab ? 'btn-neutral' : 'btn-ghost'\"\n\
-                                @click=\"pick = t.tab\" x-text=\"t.label || t.tab || 'list'\"></button>\n\
+                                @click=\"pick = t.tab\" x-text=\"label(t)\"></button>\n\
                       </template>\n\
                     </div>\n\
                     <template x-if=\"m\">\n\
@@ -189912,6 +190089,13 @@ window.StageTransform = {\n\
  \n\
 \n\
 \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
  \n\
 \n\
 \n\
@@ -189978,14 +190162,17 @@ window.StageTransform = {\n\
     const tabs = (Array.isArray(m.tabs) ? m.tabs : [m]).map(t => ({\n\
       tab: String(t?.tab || ''), label: String(t?.label || ''),\n\
       shape: MODEL_SHAPES.includes(t?.shape) ? t.shape : 'collection', row: String(t?.row || ''), key: String(t?.key || ''),\n\
+      file: String(t?.file || ''),\n\
       sources: [].concat(t?.sources || []).filter(s => s && s.source).map(s => ({\n\
         source: String(s.source), kind: MODEL_KINDS.includes(s.kind) ? s.kind : 'file',\n\
         role: MODEL_ROLES.includes(s.role) ? s.role : 'base',\n\
         on: String(s.on || ''), cache: String(s.cache || ''), note: String(s.note || ''),\n\
       })),\n\
     })).filter(t => t.row && t.sources.length);\n\
-    return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), tabs } : null;\n\
+    return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), part: !!m.part, tabs } : null;\n\
   };\n\
+\n\
+  const withPart = (m, part) => ({ ...m, tabs: [...m.tabs.filter(t => !part.tabs.some(x => x.tab === t.tab)), ...part.tabs] });\n\
   const normRefresh = (r) => ({ ...r, busy: false, kind: KINDS.includes(r.kind) ? r.kind : 're-read' });\n\
 \n\
 \n\
@@ -190105,7 +190292,11 @@ window.StageTransform = {\n\
     });\n\
     return { sources };\n\
   };\n\
-  const held = (id) => (id == null ? null : views.get(String(id))?.model || (built && built[String(id)]) || null);\n\
+  const held = (id) => {\n\
+    if (id == null) return null;\n\
+    const own = views.get(String(id))?.model || null, all = built?.[String(id)] || null;\n\
+    return own?.part && all ? withPart(all, own) : own || all;\n\
+  };\n\
 \n\
   const api = {\n\
     KINDS, SEARCH_KINDS, MODEL_SHAPES, MODEL_KINDS, MODEL_ROLES, RELOAD_MS,\n\
@@ -190114,7 +190305,10 @@ window.StageTransform = {\n\
       id = String(id || 'page');\n\
       const held = views.get(id) || { id, search: null, refresh: [], model: null, at: 0 };\n\
       if (entry.search !== undefined) held.search = normSearch(entry.search);\n\
-      if (entry.model !== undefined) held.model = normModel(entry.model);\n\
+      if (entry.model !== undefined) {\n\
+        const m = normModel(entry.model);\n\
+        held.model = m?.part && held.model?.part ? withPart(held.model, m) : m;\n\
+      }\n\
       for (const r of [].concat(entry.refresh || [])) {\n\
         if (!r || !r.label || typeof r.run !== 'function') continue;\n\
         const n = normRefresh(r);\n\
@@ -190171,6 +190365,7 @@ window.StageTransform = {\n\
  \n\
  \n\
  \n\
+ \n\
 \n\
     model(id = api.modelId()) { return held(id)?.tabs || []; },\n\
     modelFor(id = api.modelId(), tab = '') {\n\
@@ -190180,7 +190375,7 @@ window.StageTransform = {\n\
       const want = String(tab || '');\n\
       const exact = (t) => m.tabs.find(x => x.tab === t) || null;\n\
       if (want) return exact(want) || m.tabs.find(x => /^\\{.*\\}$/.test(x.tab)) || null;\n\
-      return m.default == null ? m.tabs[0] : exact(m.default);\n\
+      return m.default != null ? exact(m.default) : m.part ? null : m.tabs[0];\n\
     },\n\
 \n\
     fill(id, values) {\n\
@@ -190190,9 +190385,10 @@ window.StageTransform = {\n\
     },\n\
  \n\
  \n\
-    modelFile(id = api.modelId()) {\n\
+ \n\
+    modelFile(id = api.modelId(), tab = '') {\n\
       const page = String(id || '').match(/^page\\/(.+)$/);\n\
-      return page ? 'pages/' + page[1] + '.html' : (built?.[String(id)]?.file || '');\n\
+      return page ? 'pages/' + page[1] + '.html' : (built?.[String(id)]?.tabs.find(t => t.tab === tab)?.file || built?.[String(id)]?.file || '');\n\
     },\n\
  \n\
 \n\
@@ -205571,7 +205767,17 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/lists-view.js");
   await window.gh.load("alpineComponents/local-work.js");
   await window.gh.load("alpineComponents/looks.js");
+  await window.gh.load("alpineComponents/map-aims.js");
+  await window.gh.load("alpineComponents/map-attributes.js");
+  await window.gh.load("alpineComponents/map-context.js");
+  await window.gh.load("alpineComponents/map-lifetimes.js");
+  await window.gh.load("alpineComponents/map-model.js");
+  await window.gh.load("alpineComponents/map-peeves.js");
+  await window.gh.load("alpineComponents/map-relations.js");
+  await window.gh.load("alpineComponents/map-set.js");
   await window.gh.load("alpineComponents/map-tests.js");
+  await window.gh.load("alpineComponents/map-tools.js");
+  await window.gh.load("alpineComponents/map-views.js");
   await window.gh.load("alpineComponents/map.js");
   await window.gh.load("alpineComponents/matter-brief.js");
   await window.gh.load("alpineComponents/mention.js");
