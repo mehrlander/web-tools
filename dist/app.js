@@ -34616,7 +34616,7 @@ function registerMapLifetimes() {\n\
           <i x-show=\"b.id\" class=\"ph text-lg shrink-0\" :class=\"ltIcon(ltEff(b.id))\" :data-title-tip=\"ltEff(b.id)?.label\"></i>\n\
         </div>\n\
         <div class=\"text-sm\" x-text=\"b.lifetime\"></div>\n\
-        <div class=\"text-sm text-base-content/60\" x-text=\"b.holds.join(', ')\"></div>\n\
+        <div class=\"text-sm text-base-content/60\" x-text=\"b.holds.join(' · ')\"></div>\n\
       </div>`;\n\
 \n\
     return {\n\
@@ -34657,7 +34657,8 @@ function registerMapLifetimes() {\n\
                         </div>\n\
                         <template x-if=\"g.inner\">\n\
                           <div class=\"rounded-xl border border-base-300 bg-base-200 p-3 flex flex-col gap-2 min-w-0\">\n\
-                            <h4 class=\"text-xs font-semibold uppercase tracking-wide text-base-content/60\"><span :data-title-tip=\"g.inner.gloss\" x-text=\"g.inner.name\"></span></h4>\n\
+                            <h4 class=\"text-xs font-semibold uppercase tracking-wide text-base-content/60\" x-text=\"g.inner.name\"></h4>\n\
+                            <div class=\"text-sm\" x-text=\"g.inner.gloss\"></div>\n\
                             <template x-for=\"b in g.inner.boxes\" :key=\"b.name\">${LT_BOX}</template>\n\
                           </div>\n\
                         </template>\n\

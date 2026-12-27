@@ -239,7 +239,7 @@
       "boxes": [{ "layer": "snapshot" }],
       "inner": {
         "name": "Container",
-        "gloss": "a disk and the machine running on it: a restart replaces the machine, a reclaim replaces both",
+        "gloss": "a disk and the machine running on it; a restart replaces the machine, a reclaim both",
         "boxes": [{ "layer": "disk" }, { "layer": "boot" }]
       }
     }
