@@ -317,7 +317,7 @@ test('Relations names each registry on both sides and each join in words, and a 
     [HUB + ':docs/registries.csv']: 'id,title,path,key\npages,Pages,p.csv,path\nkinds,Kinds,k.csv,kind\nroles,Roles,r.csv,role\nloose,Loose,l.csv,id\n',
     [HUB + ':docs/properties.csv']: 'registry,property,references,gloss\npages,kind,kinds,\npages,role,roles,\nkinds,under,kinds,\nroles,title,,\n' } });
   const box = await until(() => m.el.querySelector('[data-diagram="map-relations-matrix"]'), 'the matrix');
-  await until(() => /3\s+registries\s*by a declared reference\s*1\s*no declared reference/.test(m.sees()), 'how many of them join another');
+  await until(() => /3\s+registries\s*joined by a declared reference\s*1\s*no declared reference/.test(m.sees()), 'how many of them join another');
   const label = b => [words(b), b.dataset.titleTip];
   assert.deepEqual([...box.querySelectorAll('[data-rel^="r:"]')].map(label), [['Kinds', 'k.csv'], ['Roles', 'r.csv'], ['Pages', 'p.csv'], ['Kinds', 'k.csv']], 'the columns, then the rows');
   assert.deepEqual([...box.querySelectorAll('[data-rel^="e:"]')].map(b => b.getAttribute('aria-label')), ['Pages, kind → Kinds', 'Pages, role → Roles', 'Kinds, under → itself']);
