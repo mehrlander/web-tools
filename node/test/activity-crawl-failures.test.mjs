@@ -109,7 +109,7 @@ const WRONG = {
   'a branch list that came with errors beside it': { graphql: 'partial' },
 };
 for (const [what, wrong] of Object.entries(WRONG)) {
-  test(what + ' keeps the entry and its indexes, fails the run, and the next pass reads it again', () => {
+  test(`${what} keeps the entry and its indexes, fails the run, and the next pass reads it again`, () => {
     const g = github('me/a');
     const first = g.pass();
     assert.equal(first.status, 0, first.said);

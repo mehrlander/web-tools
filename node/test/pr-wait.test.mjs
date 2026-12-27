@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { scratch } from './scratch-git.mjs';
 import { askGate, gh, parseArgs, prWait } from '../pr-wait.mjs';
 
 const SHA = 'a'.repeat(40), NEW = 'b'.repeat(40);
@@ -113,13 +114,13 @@ test('a merge whose gate did not run goes ahead, and says so', { skip: process.p
   const r = await play({ merge: true, gate: () => null });
   assert.deepEqual([r.outcome, r.text], ['merged', 'as c1; the merge gate did not run']);
   assert.equal((await play({ merge: true })).text, 'as c1');
-  const dir = mkdtempSync(path.join(tmpdir(), 'pr-wait-')), old = process.env.PATH;
+  const dir = scratch('pr-wait-'), old = process.env.PATH;
   try {
     process.env.PATH = dir;
     assert.equal(askGate('o/r', 5), null, 'a machine without python3');
     writeFileSync(path.join(dir, 'python3'), '#!/bin/sh\nexit 1\n'); chmodSync(path.join(dir, 'python3'), 0o755);
     assert.equal(askGate('o/r', 5), null, 'a gate that crashed');
-  } finally { process.env.PATH = old; rmSync(dir, { recursive: true, force: true }); }
+  } finally { process.env.PATH = old; }
 });
 
 test('a real gh call reads the status, the body and how long a refusal lasts', { skip: process.platform === 'win32' }, () => {
