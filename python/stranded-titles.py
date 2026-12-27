@@ -199,7 +199,7 @@ def mask_js(src, whole_file):
                     i = end
                     continue
                 if nxt != '/':
-                    word = re.search(r'([A-Za-z_$][\w$]*)\s*$', src[a:i])
+                    word = re.search(r'([A-Za-z_$][\w$]*)\s*$', src[max(a, i - 64):i])
                     starts_regex = (prev in REGEX_OK_BEFORE
                                     or (word and word.group(1) in KEYWORD_BEFORE))
                     if starts_regex:

@@ -14,6 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { makeWindow, repoRoot, runLib } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { py } from './python.mjs';
+import { GIT_ENV, scratchRepo } from './scratch-git.mjs';
 import { lookPage, KIT, card, said, loaded, wait } from './look-realm.mjs';
 
 const ID = '261201-abc123';
@@ -410,4 +411,17 @@ test('Rendered\'s By page rows link each change to its PR, the target at the mer
   const card = L.cardHtml(local);
   assert.ok(card.includes('data-part="own"') && card.includes('data-part="shared"') && !card.includes('data-part="looks"'));
   w.close();
+});
+
+test('a failed git command never prints the registry\'s address, which can hold a token', () => {
+  const { dir, git } = scratchRepo();
+  git('remote', 'add', 'origin', 'nowhere://someone:s3cr3t-token@example.invalid/registry');
+  const [said, masked] = py('python/look-link.py', `
+def why():
+    try: m.push(args, 'looks/x.json', '{}', 'x')
+    except RuntimeError as e: return str(e)
+[why(), m.masked("fatal: unable to access 'https://x:s3cr3t-token@github.com/o/r/': no")]`, { args: dir, env: GIT_ENV });
+  assert.match(said, /^git clone failed: /);
+  assert.doesNotMatch(said + masked, /s3cr3t|someone/);
+  assert.match(masked, /https:\/\/github\.com\/o\/r/);
 });

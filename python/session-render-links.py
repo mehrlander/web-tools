@@ -42,6 +42,8 @@ SHOWING = Path(__file__).resolve().parent / "showing.py"
 NOTE = re.compile(r"^(why: |look: |! |\()")
 # What showing.py prints when no link reaches a change; these pass through.
 UNREACHED = re.compile(r"^(No render link: |CANNOT TELL: )")
+# The repositories whose merge state was not asked, since `gh` is not installed.
+NO_GH = []
 # A showing.py link line whose label is a page.
 PAGE_LINK = re.compile(r"^\S+ \[[^\]]*\.html\b[^\]]*\]\(")
 
@@ -122,7 +124,7 @@ def refs_of(checkout):
 
 def scan(root):
     """Each checkout under root whose branch has commits origin/main lacks, as
-    {checkout, branch, head, url}."""
+    {checkout, branch, head, url}, and the checkouts git gave no count for."""
     rows = []
     for d in discover_checkouts(root):
         r = refs_of(d)
@@ -135,7 +137,9 @@ def scan(root):
         if branch and branch not in ("HEAD", "main", "master") and head:
             rows.append({"checkout": d, "branch": branch, "head": head, "url": url})
     counts = gits([(f["checkout"], ("rev-list", "--count", "origin/main..HEAD")) for f in rows])
-    return [f for f, n in zip(rows, counts) if n and n != "0"]
+    # No count at all (no origin/main here, or git too slow) is not a count of none.
+    return ([f for f, n in zip(rows, counts) if n and n != "0"],
+            [f["checkout"] for f, n in zip(rows, counts) if not n])
 
 
 def showing(checkout):
@@ -159,9 +163,14 @@ def merged(slug, branch, head):
     if os.environ.get("SESSION_RENDER_LINKS_NO_GH") == "1":
         return False
     owner = slug.split("/")[0]
-    r = subprocess.run(["gh", "api", "-X", "GET", f"repos/{slug}/pulls",
-                        "-f", f"head={owner}:{branch}", "-f", "state=all", "-f", "per_page=1"],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    try:
+        r = subprocess.run(["gh", "api", "-X", "GET", f"repos/{slug}/pulls",
+                            "-f", f"head={owner}:{branch}", "-f", "state=all", "-f", "per_page=1"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        if isinstance(e, FileNotFoundError):
+            NO_GH.append(slug)
+        return False
     try:
         pr = (json.loads(r.stdout) or [None])[0] if r.returncode == 0 else None
     except ValueError:
@@ -177,9 +186,11 @@ def unpushed(checkout, branch):
 
 
 def branches(root):
-    """Each active checkout as {checkout, repo, slug, branch, head}, no network."""
+    """Each active checkout as {checkout, repo, slug, branch, head}, no network,
+    and the names of those that could not be compared with origin/main."""
+    ahead, unknown = scan(root)
     return [{"checkout": f["checkout"], "repo": repository_name(f["checkout"]), "slug": slug_from(f["url"]),
-             "branch": f["branch"], "head": f["head"]} for f in scan(root)]
+             "branch": f["branch"], "head": f["head"]} for f in ahead], [repository_name(d) for d in unknown]
 
 
 def main():
@@ -193,20 +204,30 @@ def main():
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
     root = Path(a.root).resolve() if a.root else project_root()
-    found = [dict(f, merged=bool(f["slug"] and merged(f["slug"], f["branch"], f["head"]))) for f in branches(root)]
+    ahead, unknown = branches(root)
+    found = [dict(f, merged=bool(f["slug"] and merged(f["slug"], f["branch"], f["head"]))) for f in ahead]
     for f in found:
         checkout = f.pop("checkout")
         f.pop("head")
         f["unpushed"] = unpushed(checkout, f["branch"])
-        f["lines"], f["notes"] = showing(checkout)
+        plain = not (a.json or a.each)
+        f["lines"], f["notes"] = ([], []) if f["merged"] and plain else showing(checkout)
         f["pages"] = bool(git(checkout, "diff", "--name-only", "-z", "--diff-filter=d", "origin/main...HEAD",
                               "--", "*.html"))
 
+    # On stderr beside the JSON, which a program reads.
+    said = sys.stderr if a.json else sys.stdout
+    if unknown:
+        print("CANNOT TELL: git gave no count of commits past origin/main in " + ", ".join(unknown)
+              + ", as where a checkout has no origin/main.", file=said)
+    if NO_GH:
+        print("`gh` is not installed, so a merged branch is listed as if it were not.", file=said)
     if a.json:
         print(json.dumps(found, indent=2, ensure_ascii=False))
         return
-    if not found:
+    if not found and not unknown:
         print("No render link: no checkout under " + str(root) + " has commits origin/main lacks.")
+    if not found:
         return
     many = len(found) > 1
     tag = lambda f: (f["repo"] + ": ") if many else ""
@@ -225,6 +246,7 @@ def main():
             continue
         if not f["slug"]:
             print(f"No render link: {f['repo']}@{f['branch']} has no GitHub origin, so no link can show it.")
+            f["lines"] = [l for l in f["lines"] if UNREACHED.match(l)]
         elif f["unpushed"]:
             k = f["unpushed"]
             print(f"No render link: {tag(f)}{k} commit{'s' * (k != 1)} on {f['branch']} "

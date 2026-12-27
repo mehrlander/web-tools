@@ -494,6 +494,12 @@ def working_branch(cwd="."):
     return m.group(1), branch
 
 
+def masked(text):
+    """`text` with the user part of any address removed: a remote's address can
+    hold a token, and git repeats the address in what it says."""
+    return re.sub(r"(\w+://)[^/\s@]+@", r"\1", text)
+
+
 def git(repo, *args, env=None, inp=None, check=True):
     # Bytes in, so Windows does not turn LF into CRLF on the way to hash-object;
     # the output is decoded as text mode would, line endings included.
@@ -505,8 +511,9 @@ def git(repo, *args, env=None, inp=None, check=True):
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"git {args[0]} timed out") from None
     r.stdout, r.stderr = (b.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n") for b in (r.stdout, r.stderr))
+    r.stderr = masked(r.stderr)
     if check and r.returncode:
-        raise RuntimeError(f"git {' '.join(args)} failed: {r.stderr.strip()}")
+        raise RuntimeError(f"git {args[0]} failed: {r.stderr.strip()}")
     return r
 
 

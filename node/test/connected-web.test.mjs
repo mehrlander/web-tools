@@ -1,7 +1,7 @@
 // The index's folder tier: a derived edge, never mixed with the references people wrote.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -111,4 +111,37 @@ test('a proposition lists what links to it or names it, by its number, a documen
   const named = Object.fromEntries(Object.entries(propositions).map(([n, list]) => [n, list.map((b) => [b.l, b.f])]));
   assert.deepEqual(named, { 40: [['One', 'inquiry prose link'], ['Two', 'inquiry names proposition']], 7: [['Two', 'inquiry names proposition']] });
   assert.match(propositions[7][0].c, /^Proposition 40 waits/);
+});
+
+test('a record that does not parse is counted, and the index is written without it', () => {
+  const call = id => JSON.stringify({ id, name: id, inquiry_record: 'thing-abc123' });
+  const good = { 'inquiries/thing-abc123.md': '# Thing\n', 'user-calls/a.json': call('a'), 'user-calls/b.json': call('b'),
+    'notes/notes.jsonl': '{"id":"n1","about":"mehrlander/home"}\n', 'propositions/ids.json': '{}' };
+  assert.equal(build({ 'README.md': 'x\n' }, good).summary.unread, 0);
+  const { summary, csv } = build({ 'README.md': 'x\n', 'chron/chat-catalog.json': '[' },
+    { ...good, 'user-calls/b.json': '{bad', 'notes/notes.jsonl': '{bad\n' + good['notes/notes.jsonl'],
+      'propositions/ids.json': '{bad', 'inquiries/thing-abc123.md': '# Thing\nproposition 3\n' });
+  assert.equal(summary.unread, 4);
+  assert.match(csv, /user-calls\/a\.json/);
+  assert.match(csv, /note:n1/);
+});
+
+test('the workflow publishes the index first and then fails on the count, printing no name', () => {
+  const yml = readFileSync(path.join(repoRoot, '.github/workflows/connected-web.yml'), 'utf8');
+  const last = yml.slice(yml.lastIndexOf('- name:'));
+  assert.ok(yml.indexOf('Publish the private snapshot') < yml.lastIndexOf('- name:'));
+  const code = /<<'PY'\n([^]*?)\n +PY/.exec(last)[1].replace(/^ {10}/gm, '');
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'connected-web-'));
+  try {
+    const at = path.join(dir, 'private/state/connected-web');
+    mkdirSync(at, { recursive: true });
+    const check = unread => {
+      writeFileSync(path.join(at, 'summary.json'), JSON.stringify({ unread }));
+      return spawnSync('python3', ['-c', code], { cwd: dir, encoding: 'utf8' });
+    };
+    assert.equal(check(0).status, 0);
+    const red = check(2);
+    assert.equal(red.status, 1);
+    assert.equal(red.stderr.trim(), '2 record(s) could not be read and are left out of the index');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

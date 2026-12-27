@@ -93,6 +93,7 @@ class Estate:
                     dirs.add(d); d = os.path.dirname(d)
             self.folders[r] = dirs
         self.edges = []
+        self.unread = 0                         # records whose JSON does not parse
         self.proposition_ids = None
         self.subjects = {}
         self.labels = {}                        # node id -> label
@@ -158,7 +159,7 @@ class Estate:
         record had (propositions/ids.json), else None."""
         if self.proposition_ids is None:
             try: self.proposition_ids = json.loads(self.read('web-tools-private', 'propositions/ids.json') or '{}')
-            except ValueError: self.proposition_ids = {}
+            except ValueError: self.proposition_ids = {}; self.unread += 1
         old = self.proposition_ids.get(i)
         n = str((old[0] if isinstance(old, list) else old) if old else i).split('-')[0]
         if not n.isdigit(): return None
@@ -340,7 +341,7 @@ class Estate:
         for path in sorted(self.files['web-tools-private']):
             if self.file_kind('web-tools-private', path) != 'user-call': continue
             try: d = json.loads(self.read('web-tools-private', path))
-            except ValueError: continue
+            except ValueError: self.unread += 1; continue
             if not isinstance(d, dict): continue
             src = f'web-tools-private:{path}'
             self.labels[src] = clip(d.get('name') or d.get('question') or d.get('id') or path, 160)
@@ -371,7 +372,7 @@ class Estate:
         for line in self.read('web-tools-private', 'notes/notes.jsonl').split('\n'):
             if not line.strip(): continue
             try: n = json.loads(line)
-            except ValueError: continue
+            except ValueError: self.unread += 1; continue
             src = f'note:{n.get("id")}'
             # The note's text is each edge's clause, so the label names the note instead.
             self.labels[src] = ('Note, ' + str(n.get('at') or '')[:10]).rstrip(', ')
@@ -442,6 +443,7 @@ class Estate:
         try:
             rows = json.loads(self.read('home', 'chron/chat-catalog.json'))
         except ValueError:
+            self.unread += 1
             return
         if not isinstance(rows, list): return
         wanted = {e[4] for e in self.edges if e[5] == 'chat'} - self.labels.keys()
@@ -547,16 +549,19 @@ def write(out, est, edges, contained, refs, skipped):
                       fh, ensure_ascii=False, separators=(',', ':'), sort_keys=False)
             fh.write('\n')
     with open(os.path.join(out, 'summary.json'), 'w', encoding='utf-8') as fh:
-        json.dump(summary(edges + contained, refs, skipped), fh, ensure_ascii=False, indent=1)
+        json.dump(summary(edges + contained, refs, skipped, est.unread), fh, ensure_ascii=False, indent=1)
         fh.write('\n')
 
 
-def summary(edges, refs, skipped):
+def summary(edges, refs, skipped, unread=0):
+    """`unread` counts the records left out because their JSON does not parse.
+    The workflow publishes the index and then fails on it, so one broken record
+    neither passes unseen nor holds back the rest."""
     by_tier = collections.Counter(e[0] for e in edges)
     by_field = collections.Counter((e[0], e[1]) for e in edges)
     res = collections.Counter(e[6] for e in edges)
     return {'schema': 'connected-web-summary/1', 'record': 'inquiries/connected-web-0o5clv.md',
-            'refs': refs, 'skipped': skipped, 'edges': len(edges),
+            'refs': refs, 'skipped': skipped, 'unread': unread, 'edges': len(edges),
             'tiers': {str(t): by_tier[t] for t in sorted(by_tier)},
             'resolution': dict(sorted(res.items())),
             'fields': [{'tier': t, 'field': f, 'edges': n} for (t, f), n in sorted(by_field.items())]}
@@ -581,7 +586,8 @@ def main():
     contained = est.contained(edges)
     refs = {r: subprocess.run(['git', '-C', p, 'rev-parse', '--short=9', 'HEAD'], capture_output=True, text=True).stdout.strip()
             for r, p in sorted(repos.items())}
-    s = summary(edges + contained, refs, skipped)
+    s = summary(edges + contained, refs, skipped, est.unread)
+    if est.unread: print(f'connected-web: {est.unread} record(s) could not be read and are left out', file=sys.stderr)
     print(f"{s['edges']} edges: " + ', '.join(f'tier {t} {n}' for t, n in s['tiers'].items())
           + '; ' + ', '.join(f'{k} {n}' for k, n in s['resolution'].items()))
     for f in s['fields']: print(f"  {f['tier']}  {f['edges']:>6}  {f['field']}")
