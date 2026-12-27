@@ -22,7 +22,7 @@ const noRepo = async () => { throw Object.assign(new Error('GitHub Error 404'), 
 let githubReq = noRepo;
 
 // A GH stand-in: srcGh builds `new base.constructor(...)`, so the methods must
-// live on the class. copyTo (refs), save/saveBytes (local bytes), get (reads).
+// live on the class. getRaw (refs), save/saveBytes (local bytes), get (reads).
 class FakeGH {
   // The deposit reaches the encoder through the class, as gh-api.js's static
   // GH.toBase64, so the fake carries the real one.
@@ -42,7 +42,6 @@ class FakeGH {
     if (this.repo === 'me/fav') return [{ path: 'docs/mid.md', date: '2026-07-17T10:00:00Z', sha: 'c' }];
     return [];
   }
-  async copyTo(dest, paths) { calls.push({ kind: 'copyTo', from: this.repo, dest, paths }); return paths.map(p => ({ path: p, status: 'ok' })); }
   // The deposit reads every source, then writes once. getRaw hands back base64
   // so the commit body can be decoded and checked byte for byte.
   async getRaw(path) {
@@ -90,7 +89,7 @@ window.URL.revokeObjectURL = (u) => { liveUrls.delete(u); };
 // pathPicker, and its inline reader mounts a viewer, so all three must be
 // registered before it mounts. kits/text-diff.js is the Diff lens's engine,
 // shared with pages/diff-tool.html: it attaches window.textDiff, which the
-// stager's diffLines requires.
+// comparison requires.
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   // The param read and the address grammar, ahead of the components: read
@@ -144,9 +143,8 @@ const reset = () => {
   store.stage = []; store.stageFocus = ''; store.stageOffers = []; data.reader = null;
   data.diffA = 0; data.diffB = 0; data._diffTouched = false; data.diffRows = null;
   data.gitChangeVerified = 'idle'; data.gitChangeVerificationError = '';
-  data.gitChangeApplyArmed = false; data.gitChangeApplying = false;
+  data.gitChangeApplying = false;
   data.gitChangeApplyStatus = ''; data.gitChangeApplyError = '';
-  data.gitChangeCommitResult = null; data.gitChangePrCreated = null;
   data.gitChangeLinkError = '';
   calls.length = 0;
 };
@@ -313,23 +311,16 @@ test('the reader walks the staged set, and every position opens', async () => {
 
   // A binary local file is a position like any other: it opens with a note
   // instead of a viewer, so stepping past it never skips or dead-ends.
-  await data.readerStep(1);
+  await data.view(data.items[1]);
   await shown();
   assert.equal(data.reader.i, 1);
   assert.match(data.reader.note, /Binary/);
   assert.equal(data.reader.name, 'bin.png');
 
-  await data.readerStep(1);
+  await data.view(data.items[2]);
   await shown();
   assert.equal(data.reader.i, 2);
   assert.equal(data.reader.note, '');
-
-  // The ends hold.
-  await data.readerStep(1);
-  assert.equal(data.reader.i, 2, 'past the last is a no-op');
-  await data.readerStep(-1); await data.readerStep(-1); await data.readerStep(-1);
-  await shown();
-  assert.equal(data.reader.i, 0, 'before the first is a no-op');
 });
 
 test('the reader lists the staged set, each item named and placed', async () => {
@@ -535,7 +526,8 @@ test('a comparison arriving while Stage is hidden waits until Stage is shown', a
   await shown();
   assert.equal(store.stageCompare, null, 'the visible Stage consumes the request');
   assert.ok(data._cmpDeck, 'the comparison is open');
-  assert.equal(data.diffStat, 'identical');
+  await until(() => data._cmpDiffs[0], 'the comparison');
+  assert.equal(data._cmpDiffs[0].stat, 'identical');
   delete window.__app;
   reset();
 });
@@ -1268,7 +1260,6 @@ test('a converter that will not load is reported, not swallowed', async (t) => {
   await data.runAction(data.offers[0], { id: 'markdown', label: 'Markdown' });
   assert.equal(data.localItems.length, 1, 'nothing half-made is staged');
   assert.match(said[0] || '', /^Markdown: the markdown converter is not loaded/);
-  assert.equal(data.mdBusy, false, 'and the pill stops spinning');
 });
 
 test('a second paste under the same sniffed name is converted again', async () => {
@@ -1583,7 +1574,7 @@ test('groups covers only refs; local items render on their own', () => {
   assert.equal(data.localItems.length, 1);
 });
 
-// ---- one deposit: refs via copyTo, local bytes via saveBytes/save --------
+// ---- one deposit: refs and local bytes in one commit ---------------------
 
 test('a deposit is ONE commit, refs and pasted files together', async () => {
   reset();
@@ -1608,7 +1599,7 @@ test('a deposit is ONE commit, refs and pasted files together', async () => {
   assert.equal(atob(commits[0].files[2].content), 'yo', 'text rides as base64');
   assert.deepEqual([...atob(commits[0].files[1].content)].map(c => c.charCodeAt(0)), [9, 9],
     'bytes ride byte-exact');
-  assert.ok(!calls.some(c => c.kind === 'save' || c.kind === 'saveBytes' || c.kind === 'copyTo'),
+  assert.ok(!calls.some(c => c.kind === 'save' || c.kind === 'saveBytes'),
     'the per-file write paths are not used, which is what made a deposit N commits');
 });
 
@@ -2026,34 +2017,26 @@ test('a repo whose tree could not be read says so, and is read again', async () 
   }
 });
 
-test('diffLines marks adds and dels around a trimmed common middle', () => {
-  const rows = data.diffLines('a\nb\nc\nd', 'a\nB\nc\nd');
-  assert.deepEqual(plain_(rows), [
-    { t: 'ctx', line: 'a' },
-    { t: 'del', line: 'b' },
-    { t: 'add', line: 'B' },
-    { t: 'ctx', line: 'c' },
-    { t: 'ctx', line: 'd' },
-  ]);
-});
+// The first pair compared as the reader's Compare button compares it, and its
+// slide's own answer: { rows, stat, ... }, or { error }.
+const compared = async () => {
+  data._cmpDrop();
+  await data.view(data.items[0]);
+  await data.openCompare();
+  await until(() => data._cmpDiffs[0], 'the comparison');
+  return data._cmpDiffs[0];
+};
 
-test('diffLines on identical text is all context', () => {
-  const rows = data.diffLines('x\ny', 'x\ny');
-  assert.ok(rows.every(r => r.t === 'ctx'));
-  assert.equal(rows.length, 2);
-});
-
-test('runDiff resolves a local text item against a ref item', async () => {
+test('a comparison reads a local text item against a ref item', async () => {
   reset();
   store.stage = [
     { repo: 'me/a', ref: '', path: 'lib/x.js' },
     { local: true, id: 97, name: 'pasted.txt', path: 'pasted.txt', size: 4, isText: true, text: 'CONTENT me/a:lib/x.js\nextra' },
   ];
-  data.diffA = 0; data.diffB = 1;
-  await data.runDiff();
+  const { stat } = await compared();
   assert.ok(data.diffRows, 'diff produced');
   assert.deepEqual(plain_(data.diffRows.filter(r => r.t !== 'ctx')), [{ t: 'add', line: 'extra' }]);
-  assert.equal(data.diffStat, '+1 \u22120');
+  assert.equal(stat, '+1 \u22120');
 });
 
 test('a staged file is compared, copied and prompted with its own indentation', async () => {
@@ -2067,12 +2050,9 @@ test('a staged file is compared, copied and prompted with its own indentation', 
       { local: true, id: 610, name: 'f.py', isText: true, text },
       { local: true, id: 611, name: 'shot.png', isText: false, size: 2048 },
     ];
-    data.diffA = 0; data.diffB = 1;
-    await data.runDiff();
-    assert.equal(data.diffStat, 'identical', 'before the bundle is built');
+    assert.equal((await compared()).stat, 'identical', 'before the bundle is built');
     await data.rebuild();
-    await data.runDiff();
-    assert.equal(data.diffStat, 'identical', 'and from its cache');
+    assert.equal((await compared()).stat, 'identical', 'and from its cache');
     assert.equal(data.bundleText, '// === me/indent:f.py ===\n' + text + '\n\n// === (local) f.py ===\n' + text
       + '\n\n// === (local) shot.png ===\n// (binary, ' + data.fmtSize(2048) + ', staged for copy)');
     clipWrites.length = 0;
@@ -2089,8 +2069,7 @@ test('a file that failed to load is not compared as if its error were its text',
   ];
   await data.ensureBundle();
   assert.match(data.bundleText, /^\/\/ === me\/missing:a\.md ===\n\/\/ Could not read me\/missing:a\.md: GitHub has no such file/);
-  data.diffA = 0; data.diffB = 1;
-  await data.runDiff();
+  assert.ok((await compared()).error);
   assert.equal(data.diffRows, null);
 });
 
@@ -2105,9 +2084,7 @@ test('correspondence diff folds line endings for PowerShell and XAML display but
     const local = { local: true, id: 601, name: path.split('/').pop(), isText: true,
       text: submitted, correspondenceFor: data.itemKey(ref) };
     store.stage = [ref, local];
-    data.diffA = 0; data.diffB = 1;
-    await data.runDiff();
-    assert.equal(data.diffStat, 'identical', path);
+    assert.equal((await compared()).stat, 'identical', path);
     assert.ok(data.diffRows.every(row => row.t === 'ctx'), path);
     assert.equal(data._diffTextA, repository, path);
     assert.equal(data._diffTextB, submitted, path);
@@ -2120,19 +2097,16 @@ test('correspondence diff folds line endings for PowerShell and XAML display but
   reset();
   const ref = { repo: 'me/a', ref: 'revision', path: 'unrelated.ps1', correspondenceText: 'a\nb\n' };
   store.stage = [ref, { local: true, id: 602, name: 'other.ps1', isText: true, text: 'a\r\nb\r\n' }];
-  data.diffA = 0; data.diffB = 1;
-  await data.runDiff();
-  assert.notEqual(data.diffStat, 'identical', 'ordinary Stage pairs still show raw line-ending differences');
+  assert.notEqual((await compared()).stat, 'identical', 'ordinary Stage pairs still show raw line-ending differences');
 });
 
-test('diffHandoff builds the Diff page address from the staged pair', () => {
+test('a comparison builds the Diff page address from the staged pair', () => {
   reset();
   store.stage = [
     { repo: 'me/a', ref: '', path: 'lib/x.js' },
     { repo: 'me/b', ref: 'feat/y', path: 'docs/z.md' },
   ];
-  data.diffA = 0; data.diffB = 1;
-  const u = new URL(data.diffHandoff);
+  const u = new URL(data._diffHandoffFor(0, 1));
   assert.match(u.pathname, /\/pages\/diff-tool\.html$/, 'points at the Diff page, which lives under pages/');
   assert.equal(u.searchParams.get('a'), 'me/a:lib/x.js');
   assert.equal(u.searchParams.get('b'), 'me/b@feat/y:docs/z.md');
@@ -2143,17 +2117,15 @@ test('diffHandoff builds the Diff page address from the staged pair', () => {
   // handoff is how a staged pair gets there.
 });
 
-test('diffHandoff hides when either side is a local file', () => {
+test('the Diff page link hides when either side is a local file', () => {
   reset();
   store.stage = [
     { repo: 'me/a', ref: '', path: 'lib/x.js' },
     { local: true, id: 98, name: 'pasted.txt', path: 'pasted.txt', size: 4, isText: true, text: 'hi' },
     { repo: 'me/b', ref: '', path: 'lib/x.js' },
   ];
-  data.diffA = 0; data.diffB = 1;
-  assert.equal(data.diffHandoff, '', 'a dropped file has no address to hand over');
-  data.diffB = 2;
-  assert.ok(data.diffHandoff, 'two repo items are handoffable');
+  assert.equal(data._diffHandoffFor(0, 1), '', 'a dropped file has no address to hand over');
+  assert.ok(data._diffHandoffFor(0, 2), 'two repo items are handoffable');
 });
 
 test('whereFrom reads as repo short name, then the folder', () => {
@@ -2714,7 +2686,7 @@ test('the reader says which staged file is on screen, and keeps saying it', asyn
   assert.equal(said().via, undefined,
     'and the stage does not guess what app it is inside; the fab fills that in');
 
-  data.readerStep(1);
+  await data.view(data.items[1]);
   await shown();
   assert.equal(said().path, 'docs/z.md', 'and it follows the reader');
   assert.equal(said().ref, 'main', 'a staged item with no ref reads at the default');
@@ -2953,9 +2925,8 @@ test('a version diff is two staged addresses, not a typed ref', () => {
     { repo: 'me/a', ref: 'dev', path: 'x.js' },
   ];
   assert.equal(data.items.length, 2, 'the same path at two refs is two items');
-  data.diffA = 0; data.diffB = 1;
-  assert.equal(new URL(data.diffHandoff).searchParams.get('a'), 'me/a@main:x.js');
-  assert.equal(new URL(data.diffHandoff).searchParams.get('b'), 'me/a@dev:x.js');
+  assert.equal(new URL(data._diffHandoffFor(0, 1)).searchParams.get('a'), 'me/a@main:x.js');
+  assert.equal(new URL(data._diffHandoffFor(0, 1)).searchParams.get('b'), 'me/a@dev:x.js');
 });
 
 test('diffDump renders a labeled header over the tagged rows', () => {
@@ -2989,12 +2960,11 @@ test('copyDiff copies the diff dump and flips diffCopied', async () => {
 test('invalidateDiff drops a shown diff so a stale copy can\'t mismatch the selection', () => {
   reset();
   data.diffRows = [{ t: 'add', line: 'x' }];
-  data._diffTextA = 'old A'; data._diffTextB = 'old B'; data.diffStat = '+1 −0';
+  data._diffTextA = 'old A'; data._diffTextB = 'old B';
   data.invalidateDiff();
   assert.equal(data.diffRows, null, 'rows cleared');
   assert.equal(data._diffTextA, '', 'stored A text cleared');
   assert.equal(data._diffTextB, '', 'stored B text cleared');
-  assert.equal(data.diffStat, '', 'stat cleared');
 });
 
 test('removing a staged item clamps an out-of-range pair and clears the stale diff', async () => {
@@ -3345,8 +3315,7 @@ test('copyPrompt assembles both texts, the diff, and the specific ask', async ()
     { repo: 'me/a', ref: '', path: 'lib/x.js' },
     { local: true, id: 201, name: 'pasted.txt', path: 'pasted.txt', size: 4, isText: true, text: 'CONTENT me/a:lib/x.js\nextra' },
   ];
-  data.diffA = 0; data.diffB = 1;
-  await data.runDiff();
+  await compared();
   await data.copyPrompt('Make it more succinct.', 0);
   assert.equal(clipWrites.length, 1);
   const t = clipWrites[0];
@@ -3602,30 +3571,6 @@ test('the stage paints through the kit and its pad turns into casing keys', asyn
   // trailing mark off is the backspace's job, which is exactly why the stitch
   // stopped answering for one (kits/dictate.js, stitchAim).
   assert.deepEqual(plain_(data.dictMarks), ['.', ',', '?'], 'and the marks came back');
-  data.dictCancel();
-});
-
-test('an armed pin puts arrows where Stage was, and they walk that edge', async () => {
-  reset();
-  window.SpeechRecognition = FakeSR;
-  await data.dictStart();
-  FakeSR.last.say('the quick brown fox', true);
-  await tick();
-  data._dict.selectWordAt(6);            // "quick"
-  data.dictPaint();
-  assert.equal(data.dictArmed, null, 'a selection alone arms nothing');
-
-  data.dictArmed = 'end';
-  data.dictNudge(1);
-  assert.deepEqual(plain_(data._dict.range), { start: 4, end: 10 });
-  data.dictNudge(-1);
-  assert.deepEqual(plain_(data._dict.range), { start: 4, end: 9 });
-
-  // Nothing armed, nothing to move: the arrows are the armed state's controls
-  // and a pair that needs a prior tap to mean anything is worse than none.
-  data.dictArmed = null;
-  data.dictNudge(1);
-  assert.deepEqual(plain_(data._dict.range), { start: 4, end: 9 }, 'unchanged');
   data.dictCancel();
 });
 
@@ -3978,53 +3923,6 @@ test('a plain errand is graded against the bench, and a decline must say why', a
   reset();
 });
 
-// ── The bench's Paste button, and what it says when it takes nothing ────────
-//
-// One question only: an empty clipboard must not be reported in the error
-// colour. Tapping Paste before copying anything is the ordinary outcome, and
-// red there reads as "this button is broken" rather than "there was nothing to
-// take" (reported from a phone, 2026-08-19).
-//
-// The read is the real one: io.pasteItems is stubbed, and everything from
-// takeClipboard down runs as it ships. That matters because pasteItems returns
-// an empty list for BOTH a genuinely empty clipboard and a read the platform
-// refused without throwing, which is why the message says what happened rather
-// than guessing why.
-
-const toastLog = [];
-window.Alpine.store('toast', (icon, msg, cls = 'alert-info', ms = 3000) =>
-  toastLog.push({ icon, msg, cls, ms }));
-
-test('paste: an empty clipboard is information, not an error', async () => {
-  toastLog.length = 0;
-  window.io = { pasteItems: async () => [] };
-  await data.pasteIn();
-  assert.equal(toastLog.length, 1);
-  assert.equal(toastLog[0].cls, 'alert-info');
-  assert.doesNotMatch(toastLog[0].msg, /is empty/i,
-    'the read cannot tell an empty clipboard from a refused one, so it must not claim either');
-});
-
-test('paste: a read that throws keeps the error colour', async () => {
-  toastLog.length = 0;
-  window.io = null;   // takeClipboard throws rather than lazily fetching the kit
-  await data.pasteIn();
-  assert.equal(toastLog.length, 1);
-  assert.equal(toastLog[0].cls, 'alert-error',
-    'a failure a fix could remove is what the error colour is for');
-});
-
-test('paste: something arriving is staged and reported as a success', async () => {
-  toastLog.length = 0;
-  store.stage = [];
-  const CSV = 'code,jul\nAA,186927\nBA,9448';
-  window.io = { pasteItems: async () => [{ kind: 'text', type: 'text/plain', text: CSV, size: CSV.length }] };
-  await data.pasteIn();
-  window.io = io;
-  assert.equal(store.stage.length, 1);
-  assert.match(toastLog[0].msg, /^Staged /);
-});
-
 // ── Standoff notes ──────────────────────────────────────────────────────────
 // A comment about a staged file is a FILE: it lands beside its subject, named
 // for it, carrying a pointer back. These hold the three things that makes true
@@ -4292,16 +4190,10 @@ test('stager recognizes gitChangeItem and verifies SHA-256 integrity', async () 
   assert.equal(data.gitChangeVerified, 'mismatch');
 });
 
-test('stager two-step arm and manual CLI instructions generation', () => {
+test('a change package gives the git commands that apply it by hand', () => {
   reset();
   const { json } = makeTestGitChange();
   store.stage = [window.StageIntake.textItem('change.git-change.json', json)];
-  assert.equal(data.gitChangeApplyArmed, false);
-  data.armGitChangeApply();
-  assert.equal(data.gitChangeApplyArmed, true);
-  data.disarmGitChangeApply();
-  assert.equal(data.gitChangeApplyArmed, false);
-
   clipWrites.length = 0;
   data.copyGitChangeInstructions();
   assert.match(clipWrites[0], /git fetch test-change\.git-bundle refs\/heads\/codex\/test-change:codex\/test-change/);
@@ -4338,9 +4230,6 @@ test('executeGitChangeApply commits changes to target branch and opens draft PR'
   assert.ok(prCall, 'calls createPull');
   assert.equal(prCall.head, branch);
   assert.equal(prCall.draft, true);
-
-  assert.equal(data.gitChangeCommitResult.sha, 'c0ffee1234');
-  assert.equal(data.gitChangePrCreated.number, 42);
 });
 
 test('a change that deletes, renames and moves files lands as the tree it was packaged from', async () => {

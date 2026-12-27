@@ -20,7 +20,7 @@ import { MAP_FILES } from './map-source.mjs';
 
 export const HUB = 'mehrlander/web-tools', REGISTRY = 'mehrlander/web-tools-private';
 export const committed = (...paths) => Object.fromEntries(paths.map((p) => [HUB + ':' + p, readFileSync(path.join(repoRoot, p), 'utf8')]));
-const SHARED = committed('docs/registries.csv', 'docs/properties.csv', 'docs/vocabularies.csv', 'docs/text-fields.csv', 'docs/map-tabs.csv', 'docs/portable.csv', '.web-tools.json');
+const SHARED = committed('docs/registries.csv', 'docs/properties.csv', 'docs/vocabularies.csv', 'docs/map-tabs.csv', 'docs/portable.csv', '.web-tools.json');
 
 export async function mapPage({ answers = {} } = {}) {
   const made = makeWindow(), { window } = made;

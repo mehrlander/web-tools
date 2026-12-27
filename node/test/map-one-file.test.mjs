@@ -62,7 +62,7 @@ test('a failure the tab shows is not said twice, and one it has no words for is 
   await until(() => SAID.test(m.sees()), 'the tab\'s own words');
   assert.equal(readerSees(left(m)), '');
   m.done();
-  failing = HUB + ':docs/text-fields.csv';
+  failing = HUB + ':docs/vocabularies.csv';
   m = await show('tools');
   await until(() => /Registries did not load: GitHub had a fault/.test(readerSees(left(m))), 'the line above the tab');
   failing = '';

@@ -211,7 +211,7 @@ registries|key_primitive|id|Names|keyed by a name|
 registries|key_primitive|locator|Places|keyed by a place|
 properties|column_primitive|id|Name|names a thing|
 properties|column_primitive|value|Value|a fact|`),
-  'docs/text-fields.csv': 'field,audience,gloss,use_when,instead_of\n', 'docs/docs.csv': 'path,subject,state\ndocs/a.md,Ash,new\ndocs/b.md,Birch,old\n', 'pages/pages.csv': 'href,title\na.html,Ash\n', 'docs/tools.csv': 'icon,path\nph-x,pages/a.html\n',
+  'docs/docs.csv': 'path,subject,state\ndocs/a.md,Ash,new\ndocs/b.md,Birch,old\n', 'pages/pages.csv': 'href,title\na.html,Ash\n', 'docs/tools.csv': 'icon,path\nph-x,pages/a.html\n',
   '.web-tools.json': { estate: true, data: { census: 'data/csv-census.csv' } },
   'data/csv-census.csv': 'path,rows,columns,bytes,headers\ndata/csv-census.csv,4,5,300,"[""path"",""rows"",""columns"",""bytes"",""headers""]"\ndocs/pots.csv,12,3,2048,"[""path"",""size"",""stray""]"\ndata/loose.csv,7,1,90,"[""only""]"\n' });
 const WATCH = { ...committed('docs/machines.csv'), [REGISTRY + ':data/design/triggers.csv']: table(`id|machine|path|starts|direct|indirect|limits|runs|as|worst|response|response_note|checked|sources
