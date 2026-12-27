@@ -47,7 +47,10 @@ test('without the first file the page says why, and reads it again at a tap', as
 
 test('a chapter\'s bills open under it', async () => {
   const { p } = await open({ [BILLS]: bills(5), [REG]: reg });
-  await p.tap('bills');
+  const opener = p.root.querySelector('td button');
+  assert.equal(opener.textContent.trim(), '3');
+  await p.tap(opener);
+  assert.equal(opener.getAttribute('aria-expanded'), 'true');
   await p.says('heaviest citers of RCW 3.01');
   const body = [...p.root.querySelectorAll('tbody')].find((b) => /RCW 3\.01/.test(b.textContent));
   assert.match(body.textContent, /HB 3/);
