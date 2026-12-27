@@ -50,8 +50,15 @@
 <script type="module">
   const q = new URLSearchParams(location.search);
   const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-  if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
-  else await import('../dist/web-tools.js');
+  try {
+    if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
+    else await import('../dist/web-tools.js');
+  } catch (e) {
+    // The library says what else did not load (lib/gh-auth.js), once it is here.
+    document.body.innerHTML = '<p role="alert" style="margin:2rem 1rem;font:16px/1.5 system-ui,sans-serif"> <button onclick="location.reload()">Reload</button></p>';
+    document.body.firstChild.prepend('This page could not start: ' + (e?.message || e));
+    throw e;
+  }
   try {
     await gh.load('kits/gz-payload.js');   // the #gz= codec
     await gh.load('kits/url-params.js');
@@ -124,20 +131,13 @@ document.addEventListener('alpine:init', () => {
   const numBadge = (n, mark) => `<span class="absolute left-full bottom-full -translate-x-[5px] translate-y-[5px] grid pointer-events-none ${NUM} ${mark}" aria-hidden="true">${n}</span>`;
   const VERB = { anaphor: 'refers to', elaborates: 'elaborates', 'rests-on': 'rests on', narrows: 'narrows', contrasts: 'contrasts with', supports: 'supports' };
 
-  const tokenNow = () => {
-    if (window.TOKEN) return window.TOKEN;
-    return window.ghAuth?.resolve() || '';
-  };
+  const tokenNow = () => window.GH.token();
   const param = k => UrlParams.get(k);
+  const subject = () => ['src', 'gz'].map(param).join(' ');
   const blob = (repo, ref, path) => window.RepoAddress.github.blob(repo, ref || 'main', path);
   // Inline code keeps its backticks in the data, where quotes are matched.
   const plain = s => String(s ?? '').replace(/`/g, '');
-  // A quote's first two words stay together, so a line never ends on its opening mark.
-  const quote = (s, within) => {
-    if (!within) return `“${esc(plain(s)).replace(' ', '&nbsp;')}”`;
-    const a = within.indexOf(s);
-    return `“${esc(plain(within.slice(0, a)))}<b>${esc(plain(s))}</b>${esc(plain(within.slice(a + s.length)))}”`;
-  };
+
 
   // Where a quote sits in its sentence; `within` is a longer unique span for
   // a quote that repeats (each "its" in a sentence).
@@ -160,7 +160,8 @@ document.addEventListener('alpine:init', () => {
   // only as its badge.
   function index(R) {
     const S = R.sentences, topic = R.topic, by = {}, firstNamed = {}, firstAny = {};
-    S.forEach((s, i) => { if (!Number.isInteger(s.n)) s.n = i + 1; });
+    R.entities ||= {};
+    S.forEach((s, i) => { if (!Number.isInteger(s.n)) s.n = i + 1; for (const k of ['mentions', 'links', 'atoms']) s[k] ||= []; });
     for (const s of S) {
       by[s.n] = s;
       s.mentions.forEach((m, i) => {
@@ -237,8 +238,16 @@ document.addEventListener('alpine:init', () => {
 
     async init() {
       await window.__depsReady;
-      try { this.R = await this.read(); this.X = index(this.R); }
-      catch (e) { this.err = e.message; return; }
+      // Another reading opened in this tab. A sentence, which the page writes itself, is not one.
+      const was = subject();
+      addEventListener('hashchange', () => { if (subject() !== was) location.reload(); });
+      try {
+        this.R = await window.GH.job('Passage reader: read it', 'arrival', async () => { const R = await this.read(); this.X = index(R); return R; });
+      } catch (e) {
+        this.err = e.message;
+        window.__loadReady?.('passage reader', 'content', 'failed');
+        return;
+      }
       this.cur = Math.max(0, this.R.sentences.findIndex(s => String(s.n) === param('s')));
       try { this.arrows = localStorage.getItem('passage-reader:arrows') !== '0'; } catch (e) {}
       addEventListener('keydown', e => { if (e.key === 'Escape' && this.gapOpen) { this.gapOpen = null; document.querySelectorAll('[data-gap][data-open]').forEach(x => x.removeAttribute('data-open')); this.light(null); } });
@@ -251,11 +260,17 @@ document.addEventListener('alpine:init', () => {
         });
         this.$refs.track.append(this.strip.track);
         this.strip.onSlide(i => i !== this.cur && this.sync(i, 'strip'));
-        requestAnimationFrame(() => { this.strip.go(this.cur, 'instant'); this.revealLit(); this.drawArrows(); });
+        requestAnimationFrame(() => { this.strip.go(this.cur, 'instant'); this.revealLit(); this.drawArrows(); window.__loadReady?.('passage reader', 'content'); });
       });
     },
 
     async read() {
+      const R = await this.file(), kind = R?.schema ?? R?.format;
+      if (kind !== 'passage-reading/1') throw new Error('Not a passage reading (schema: ' + (kind ?? 'none') + ')');
+      if (!Array.isArray(R.sentences) || !R.sentences.length) throw new Error('This reading has no sentences');
+      return R;
+    },
+    async file() {
       const gz = param('gz'), spec = param('src');
       if (gz) {
         this.src = {};
@@ -266,7 +281,7 @@ document.addEventListener('alpine:init', () => {
         if (!a) throw new Error(`Not an owner/repo[@ref]:path address: ${spec}`);
         this.src = a;
         try { return JSON.parse((await new GH({ token: tokenNow(), repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text); }
-        catch (e) { throw new Error(`Could not read ${spec}${tokenNow() ? '' : ' without a stored GitHub token'}: ${e.message}`); }
+        catch (e) { throw new Error(`Could not read ${spec}${tokenNow() ? '' : ' without a stored GitHub token'}: ${window.GH.why(e)}`); }
       }
       this.src = { ...SAMPLE };
       const r = await fetch('../' + SAMPLE.path);
@@ -461,8 +476,8 @@ document.addEventListener('alpine:init', () => {
     // mention of the entities n names, in the position colours; the topic's in
     // sentence n only, as on its card (the passage mentions it throughout, and
     // its row shows where).
-    // `ends`: both spans of every connection touching n either way, tinted
-    // grey, joined by an arrow (`near`); only while the arrows are on.
+    // `ends`: both spans of every connection touching n either way, underlined
+    // and joined by an arrow (`near`); only while the arrows are on.
     focus(n) {
       const X = this.X, fill = new Set(), ends = new Set(), near = new Set();
       for (const e of this.named(n)) (X.keysOf[e] || []).forEach(k => { if (e !== this.R.topic || X.at[k] === n) fill.add(k); });
@@ -491,11 +506,10 @@ document.addEventListener('alpine:init', () => {
       }).join(' ');
     },
 
-    // Arrows behind the passage, with Connections active, one for every
-    // connection in it, from the referring span straight through the lines
-    // between to the span it leans on; the text paints over them. Those
-    // touching the current sentence are darker, and a hovered row's darker
-    // still. Entities draws none.
+    // Arrows behind the passage, with Connections active, one for each
+    // connection touching the current sentence, from the referring span straight
+    // through the lines between to the span it leans on; the text paints over
+    // them. A hovered row's are darker.
     drawArrows() {
       const wrap = this.$refs.pwrap, text = this.$refs.ptext, layer = this.$refs.arrows;
       if (!wrap || !text || !layer || !this.R) return;
@@ -583,8 +597,7 @@ document.addEventListener('alpine:init', () => {
       return line([this.chip(it.here, it.keys[0], it.within, tone(it.keys[0])), verb(VERB[it.kind] || esc(it.kind)), this.chip(it.there, it.keys[1], it.thereIn, tone(it.keys[1]))]);
     },
     flag(ok) { return ok === false ? '<span class="text-sm text-error">quote not found</span>' : ''; },
-    // A mention's tip: the entity's label as its lead, its gloss, then where
-    // this mention stands in the entity's thread through the passage.
+
     // A mention's tip carries the reading's own words for it: the entity's
     // label, kind and gloss, and the mention's note. Where the entity is
     // introduced and mentioned again is on the card, in its Entities row.
@@ -690,7 +703,7 @@ document.addEventListener('alpine:init', () => {
     },
 
     // The sentence with the marks the passage uses: its entities' mentions
-    // filled, its connections' ends tinted grey. Hovering one lights its row
+    // filled, its connections' ends underlined. Hovering one lights its row
     // below, and a mention shows its tip.
     sentenceHtml(n, sel) {
       const X = this.X, len = {}, by = {};
@@ -797,8 +810,8 @@ document.addEventListener('alpine:init', () => {
 });
 </script>
 </head>
-<body class="bg-base-100 text-base-content">
-<div x-data="passageReader()" x-cloak class="[&[x-cloak]]:hidden h-dvh grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
+<body class="h-dvh bg-base-100 text-base-content">
+<div x-data="passageReader()" x-cloak class="[&[x-cloak]]:hidden h-full grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
 
   <header class="bg-base-100 border-b border-base-300 px-4 py-2 flex items-center gap-3">
     <i class="ph ph-book-open-text text-xl"></i>
@@ -817,7 +830,8 @@ document.addEventListener('alpine:init', () => {
     </template>
   </header>
 
-  <div x-show="err" class="px-4 py-3 text-error" x-text="err"></div>
+  <div x-show="err" class="px-4 py-3 text-error"><span x-text="err"></span> <button type="button" class="link" @click="location.reload()">Try again</button></div>
+  <div x-show="!R && !err" class="grid place-items-center"><span class="loading loading-dots loading-lg text-primary"></span></div>
 
   <template x-if="R">
     <main x-ref="main" data-pattern="linked-swiper"

@@ -11,7 +11,10 @@
 
   <script type="module">
     // ?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.
-    await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+    await import('https://mehrlander.github.io/web-tools/lib/entry.js').catch((e) => {
+      document.body.replaceChildren('This page could not start: ' + (e?.message || e));
+      throw e;
+    });
     await gh.load('kits/gz-payload.js');
     await gh.load('kits/url-params.js');
     await gh.load('kits/repo-address.js');
@@ -68,12 +71,15 @@
         async init() {
           this.src = UrlParams.get('src') || '';
           const gz = UrlParams.get('gz');
+          // Another ledger opened in this tab. One typed into the page is already on it.
+          addEventListener('hashchange', () => { if ((UrlParams.get('gz') || '') !== (gz || '') || (UrlParams.get('src') || '') !== this.src) location.reload(); });
           try {
             await GuideRender.needMarked();
             this.mdClass = GuideRender.bodyClass('page');
             if (gz) this.take(JSON.parse(await GzPayload.decode(gz)));
-            else if (this.src) await this.fetch();
-          } catch (e) { this.err = String(e?.message || e); }
+            else if (this.src) await this.fetch('arrival');
+          } catch (e) { this.err = GH.why(e); window.__note?.(e, { where: 'pages/swarm.html', why: 'The ledger is not shown' }); }
+          if (gz || this.src) window.__loadReady?.('swarm', 'content', this.led ? 'content' : 'failed');
           this.$watch('tab', t => { if (t === 'edits') this.$nextTick(() => this.mountLadder()); });
           addEventListener('keydown', (e) => {
             if (e.target.closest('input')) return;
@@ -82,19 +88,26 @@
             else if (e.key === 'Escape') this.sel = null;
           });
         },
-        async fetch() {
+        // Read the file `src` names: from GitHub, not from the last minute's answer, when
+        // asked for by hand, since a run in progress adds to it.
+        async fetch(cause = 'tap') {
+          if (!this.src || this.loading) return;
           this.loading = true; this.err = '';
           try {
             const spec = RepoAddress.parse(this.src);
-            const g = new GH({ token: window.TOKEN, repo: spec ? spec.repo : 'mehrlander/web-tools', ...(spec && spec.ref ? { ref: spec.ref } : {}) });
+            const g = new GH({ repo: spec ? spec.repo : 'mehrlander/web-tools', ...(spec && spec.ref ? { ref: spec.ref } : {}) });
             const atEnd = !this.led || this.k === this.R - 1;
-            this.take(JSON.parse((await g.get(spec ? spec.path : this.src)).text), atEnd);
-          } catch (e) { this.err = String(e?.message || e); }
+            await GH.job('Swarm: read the ledger', cause, async () =>
+              this.take(JSON.parse((await g.get(spec ? spec.path : this.src, cause === 'tap' ? GH.FRESH : {})).text), atEnd));
+            if (UrlParams.get('src') !== this.src) history.replaceState(null, '', '#' + UrlParams.withKey(UrlParams.withKey(location.hash.slice(1), 'gz', ''), 'src', this.src));
+          } catch (e) { this.err = GH.why(e); window.__note?.(e, { where: 'pages/swarm.html', why: this.led ? 'The ledger shown is an older one' : 'The ledger is not shown' }); }
           this.loading = false;
         },
         take(led, follow = true) {
-          this.led = led;
+          // Not by its schema: links already handed out hold ledgers with `kind` in its place.
+          if (typeof led?.source?.text !== 'string' || !(Array.isArray(led.rounds) || Array.isArray(led.blocks))) throw new Error('This file is not a swarm, ladder or dome ledger');
           led.rounds = led.rounds || [];
+          this.led = led;
           if (follow || this.k >= led.rounds.length) this.k = Math.max(0, led.rounds.length - 1);
           this.srcHtml = GuideRender.render(led.source.text).html;
           this.resHtml = {};
@@ -125,7 +138,7 @@
         get cur() { return this.led ? this.led.rounds[this.k] || null : null; },
         get n() { return this.cur ? this.cur.n : 0; },
         get h() { return this.cur ? this.cur.harvest || null : null; },
-        get last() { const hs = this.led ? this.led.rounds.filter(r => r.harvest) : []; return hs.length ? hs[hs.length - 1].harvest : null; },
+
         get heading() {
           if (!this.led) return 'Reduction swarm';
           const u = (this.led.units || [])[0];
@@ -145,10 +158,7 @@
           return p ? p.text : this.led.source.text;
         },
         get prevLabel() { return this.k > 0 ? 'round ' + this.led.rounds[this.k - 1].n : 'the original'; },
-        get dsegs() {
-          const md = (t) => t.replace(/^#+\s*/gm, '').replace(/\*\*|`/g, '');
-          return Diff.diffWords(md(this.prevText), md(this.h ? this.h.text : '')).map(p => ({ t: p.value, k: p.added ? 'add' : p.removed ? 'del' : '' }));
-        },
+
 
         // Rounds: who read, what each added, what the result came to.
         get table() {
@@ -300,10 +310,11 @@
           flush();
           return out;
         },
-        diffHtml(a, b) {
-          return this.diffRuns(a, b).map(r => r.k === 'add' ? '<span class="' + ADD + '">' + window.esc(r.t) + '</span>'
+        runsHtml(runs) {
+          return runs.map(r => r.k === 'add' ? '<span class="' + ADD + '">' + window.esc(r.t) + '</span>'
             : r.k === 'del' ? '<span class="' + DEL + '">' + window.esc(r.t) + '</span>' : window.esc(r.t)).join('');
         },
+        diffHtml(a, b) { return this.runsHtml(this.diffRuns(a, b)); },
         get shown() { return this.para ? this.steps.filter(s => s.blocks.includes(this.para)) : this.steps; },
         stepIds() { return ['0', ...this.shown.map(s => s.edit)]; },
         stepAt(id) {
@@ -353,9 +364,7 @@
               r.t.split(/\n\n+/).forEach((t, j) => { if (j) paras.push([]); if (t) paras[paras.length - 1].push({ k: '', t }); });
             } else paras[paras.length - 1].push(r);
           }
-          const html = p => p.map(r => r.k === 'add' ? '<span class="' + ADD + '">' + window.esc(r.t) + '</span>'
-            : r.k === 'del' ? '<span class="' + DEL + '">' + window.esc(r.t) + '</span>' : window.esc(r.t)).join('');
-          return paras.filter(p => p.some(r => r.k)).map(p => '<p>' + html(p) + '</p>').join('<p class="opacity-40 text-center">⋯</p>');
+          return paras.filter(p => p.some(r => r.k)).map(p => '<p>' + this.runsHtml(p) + '</p>').join('<p class="opacity-40 text-center">⋯</p>');
         },
         // A dome's list, each bout's edits under a row naming the bout.
         listHtml(ids) {
@@ -471,8 +480,10 @@
   </script>
 </head>
 
-<body class="bg-base-100 text-base-content [--fab-bottom:calc(env(safe-area-inset-bottom)+4.5rem)]">
-<div x-data="swarmView()" class="fixed inset-0 grid grid-rows-[auto_auto_minmax(0,1fr)_auto]">
+<!-- The launcher stands over the rounds, with the floor bar under them and without. -->
+<body class="bg-base-100 text-base-content [--fab-bottom:calc(env(safe-area-inset-bottom)+4.5rem)]
+             has-[[data-fab-standing-footer]]:[&_[data-fab-wrap]]:[--fab-bottom:calc(env(safe-area-inset-bottom)+6rem)]!">
+<div x-data="swarmView()" class="fixed inset-x-0 top-0 bottom-[var(--deck-bottom,0px)] grid grid-rows-[auto_auto_minmax(0,1fr)_auto]">
 
   <!-- header: what passage, where it lives, what it came to -->
   <header class="flex items-center gap-3 px-4 py-2 border-b border-base-300 min-w-0">
@@ -481,6 +492,7 @@
       <template x-if="led">
         <a class="link font-mono text-xs opacity-80" :href="led.source.url || '#'" target="_blank" rel="noopener" x-text="where"></a>
       </template>
+      <div class="text-error text-sm" x-show="!!err && !!led" x-text="'Not read again: ' + err"></div>
     </div>
     <button class="btn btn-ghost btn-sm btn-square" x-show="!!src" @click="fetch()" :disabled="!!loading" aria-label="Reload">
       <i class="ph ph-arrows-clockwise text-lg" :class="loading && 'animate-spin'"></i>

@@ -98,6 +98,7 @@ const WITH_REPLACE = '==name==\nAlpha\nChoose-Thing\nMenu-Thing\n'
 const WITHOUT_REPLACE = '==name==\nAlpha\nChoose-Thing\nMenu-Thing\n'
                       + 'Fresh-Install\n==folder==\nAgentic\n';
 let MANIFEST = WITH_REPLACE;
+let DOWN = 0;                    // the status every private read answers with, when it is not 0
 // Two rows for Alpha, newest first. The paste is the case that read wrong until
 // 2026-09-26: its `build` is Library-Paste's own stamp (fff999) and Alpha's is
 // `target`, so a page reading `build` called a fresh paste stale. The older run
@@ -124,14 +125,14 @@ const cdn = new Map();
 const handler = async route => {
   const url = route.request().url();
   if (url.includes('shortcut-tools') && url.includes('catalog.json')) return json(route, CATALOG);
-  if (url.includes('/contents/shortcuts/library.json')) return contents(route, JSON.stringify(LIBRARY));
-  if (url.includes('/contents/shortcuts/manifests'))
-    return json(route, [{ name: '2026-09-14.txt', download_url: origin + '/__man' }]);
+  if (!DOWN && url.includes('/contents/shortcuts/library.json')) return contents(route, JSON.stringify(LIBRARY));
+  if (DOWN && url.includes('/web-tools-private/contents/shortcuts/')) return json(route, { message: 'held back' }, DOWN);
+  if (url.includes('/contents/shortcuts/manifests/')) return contents(route, MANIFEST);
+  if (url.includes('/contents/shortcuts/manifests')) return json(route, [{ name: '2026-09-14.txt' }]);
   const logFile = url.match(/\/contents\/shortcuts\/log\/([^?]+)/);
   if (logFile) return contents(route, LOG[decodeURIComponent(logFile[1])] || '');
   if (url.includes('/contents/shortcuts/log'))
     return json(route, Object.keys(LOG).map(name => ({ name, path: 'shortcuts/log/' + name })));
-  if (url.endsWith('/__man')) return route.fulfill({ status: 200, body: MANIFEST });
   // The library boot, served from this checkout: hitting the real CDN and the
   // real API would make this check depend on the network and on rate limits.
   if (url.includes('/lib/gh-api.js'))
@@ -307,8 +308,8 @@ ok('its survey figures are stated', /kept · authored · called · 9 actions/.te
 // that IS a workflow here becomes a link back into the catalog.
 ok('its calls and callers are shown',
    dev.chips.includes('Alpha') && dev.chips.includes('Menu-Thing'), dev.chips.join(','));
-ok('and a call that is a workflow here links to it',
-   dev.chipLinks.join() === '?name=Alpha', dev.chipLinks.join());
+ok('and each that has a page here links to it',
+   dev.chipLinks.join() === '?name=Alpha,?name=Menu-Thing', dev.chipLinks.join());
 
 // In the manifest and not in the survey. 89 names were in that gap on
 // 2026-09-19, and no listing exists for any of them until the next dump runs.
@@ -403,6 +404,37 @@ ok('carrying the name, the packed address and the build',
    decodeURIComponent(pasteHref));
 ok('a workflow with file-level settings says a paste cannot set them',
    /cannot set/.test(await pasteBtn.getAttribute('data-title-tip') || ''));
+
+// ── the phone's records cannot be read ─────────────────────────────────────
+// Until 2026-12-27 a refused read was dropped, so the header said the device was
+// read and every workflow said not installed.
+const phone = async (status) => {
+  DOWN = status;
+  await open();
+  await page.waitForFunction(() => document.getElementById('refresh') && !document.getElementById('refresh').disabled);
+  return page.evaluate(() => ({ status: document.getElementById('status')?.textContent, rows: document.querySelectorAll('#rows > tr').length,
+    marks: document.querySelectorAll('#rows > tr td:nth-child(4) i').length, pills: [...document.querySelectorAll('#view button')].map(b => b.dataset.view),
+    said: document.getElementById('unread')?.textContent || '', notes: (window.__notes || []).length }));
+};
+for (const [status, why] of [[403, /refused the read \(403\)/], [404, /This token cannot see/]]) {
+  const x = await phone(status);
+  ok(`${status}: the header says the phone was not read`, x.status === 'phone not read', x.status);
+  ok(`${status}: no workflow claims a state, and none is counted as needing an install`, x.rows === 3 && !x.marks && !x.pills.includes('stale'), JSON.stringify(x));
+  ok(`${status}: the reason is on the page and on record`, why.test(x.said) && x.notes > 0, x.said + ' / ' + x.notes);
+}
+DOWN = 0;
+await page.locator('#refresh').click();
+await page.waitForFunction(() => /^phone, /.test(document.getElementById('status').textContent), null, { timeout: 8000 });
+ok('a reload asks again, and the reason goes', await page.locator('#unread').isHidden());
+
+// ── the place in the list ──────────────────────────────────────────────────
+await page.setViewportSize({ width: 430, height: 300 });
+const scrolled = () => page.evaluate(() => document.querySelector('main').scrollTop);
+await page.evaluate(() => { document.querySelector('main').scrollTop = 60; });
+await page.locator('#rows a.link', { hasText: 'Beta' }).first().click();
+ok('a workflow opens at its top', await scrolled() === 0, String(await scrolled()));
+await page.goBack();
+ok('Back returns to the place in the list', await scrolled() === 60, String(await scrolled()));
 
 await browser.close();
 server.close();
