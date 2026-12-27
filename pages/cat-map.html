@@ -138,7 +138,7 @@ document.addEventListener('alpine:init', () => {
                 <div class="rounded-2xl p-3 sm:p-4 grid content-start gap-1.5" :class="c.word ? 'bg-primary/10' : c.impossible ? 'bg-[repeating-linear-gradient(45deg,transparent_0_6px,rgba(0,0,0,0.05)_6px_12px)]' : 'border-2 border-dashed border-base-300'">
                   <div class="leading-none" :class="c.word ? 'text-2xl sm:text-[32px] font-bold text-primary' : 'text-xl sm:text-[26px] italic text-base-content/50'" x-text="c.word || (c.impossible ? 'impossible' : 'no word yet')"></div>
                   <div class="text-base sm:text-lg leading-6" x-text="c.gloss"></div>
-                  <ul class="font-mono text-sm sm:text-base leading-6 sm:leading-7 [overflow-wrap:anywhere]">
+                  <ul class="text-base sm:text-lg leading-6 sm:leading-7 [overflow-wrap:anywhere]">
                     <template x-for="e in c.examples || []" :key="e">
                       <li>
                         <span x-text="e"></span>
@@ -155,7 +155,7 @@ document.addEventListener('alpine:init', () => {
                     <div class="mt-1 border-l-4 border-primary/40 pl-3 grid gap-1">
                       <div class="leading-none text-xl sm:text-2xl font-bold text-primary" x-text="c.sub.word"></div>
                       <div class="text-base sm:text-lg leading-6" x-text="c.sub.gloss"></div>
-                      <div class="font-mono text-sm sm:text-base leading-6 [overflow-wrap:anywhere]" x-text="c.sub.examples.join(', ')"></div>
+                      <div class="text-base sm:text-lg leading-6 [overflow-wrap:anywhere]" x-text="c.sub.examples.join(', ')"></div>
                     </div>
                   </template>
                 </div>
@@ -173,7 +173,7 @@ document.addEventListener('alpine:init', () => {
             <div class="rounded-2xl border border-base-300 p-4 grid content-start gap-1">
               <div class="flex items-center gap-2 text-xl sm:text-[24px] font-bold"><i class="ph text-primary" :class="'ph-' + (w.icon || 'plus')"></i><span x-text="w.word"></span></div>
               <div class="text-base sm:text-lg leading-6" x-text="w.gloss"></div>
-              <ul class="font-mono text-sm sm:text-base leading-6 sm:leading-7 [overflow-wrap:anywhere]">
+              <ul class="text-base sm:text-lg leading-6 sm:leading-7 [overflow-wrap:anywhere]">
                 <template x-for="e in w.examples || []" :key="e">
                   <li>
                     <span x-text="e"></span>
@@ -199,7 +199,7 @@ document.addEventListener('alpine:init', () => {
           <template x-for="(n, k) in A.renames || []" :key="k">
             <div class="grid gap-0.5 text-base sm:text-lg leading-6 rounded -mx-2 px-2" :data-rename="k" :class="on === n && 'ring-2 ring-warning'" @mouseenter="on = n" @mouseleave="on = null">
               <div><span x-text="names(n.things) + ', now called '"></span><span class="text-red-700 line-through" x-text="n.from"></span></div>
-              <div class="flex items-baseline gap-2"><i class="ph ph-arrow-right text-base-content/40"></i><span class="font-semibold" x-text="n.becomes"></span></div>
+              <div class="flex items-baseline gap-2"><span class="text-base-content/40" aria-hidden="true">→</span><span class="font-semibold" x-text="n.becomes"></span></div>
               <div x-show="!poster" class="text-base-content/60" x-text="n.why"></div>
               <button x-show="from?.n === n" class="link link-primary link-hover justify-self-start inline-flex items-center gap-1 min-h-11" @click="goBack()"><i class="ph ph-arrow-up"></i>Back</button>
             </div>

@@ -286,7 +286,7 @@
     // Two buttons in one card: the picture and its name pick, and the strip
     // under them opens the near-alike icons folded into this one.
     return `<div class="flex flex-col overflow-hidden rounded-box border ${on ? 'border-primary bg-primary/10 ring-2 ring-[var(--color-primary)]' : member ? 'border-dashed border-base-300 bg-base-200' : 'border-base-200 bg-base-100 hover:border-base-300'}">
-      <button type="button" data-id="${esc(item.id)}" aria-pressed="${on}" ${item.from ? `data-title-tip="${esc(item.label)}" data-title-tip-lead="${esc(item.from)}"` : ''} class="relative flex grow cursor-pointer flex-col items-center gap-1.5 p-2.5">
+      <button type="button" data-id="${esc(item.id)}" aria-pressed="${on}" ${item.from ? `data-title-tip="${esc(item.label)}" data-title-tip-lead="${esc(item.from)}"` : ''} class="relative flex grow cursor-pointer flex-col items-center gap-1.5 data-same:bg-primary/25 p-2.5">
         ${img}<span class="flex w-full flex-col text-xs"><span class="truncate text-base-content/80">${esc(item.label)}</span>${item.from ? `<span class="truncate text-base-content/60">${esc(item.from)}</span>` : ''}</span>
         ${on ? '<i class="ph-fill ph-check-circle absolute right-1 top-1 text-lg text-primary"></i>' : ''}</button>
       ${more ? `<button type="button" data-expand="${esc(item.id)}" aria-expanded="${!!open}" aria-label="${more} more like ${esc(item.label)}" class="flex h-8 cursor-pointer items-center justify-center gap-1 border-t border-base-200 text-xs tabular-nums hover:text-primary ${open ? 'bg-base-200' : ''}">+${more}<i class="ph ${open ? 'ph-caret-up' : 'ph-caret-down'}"></i></button>` : ''}</div>`;
@@ -321,7 +321,13 @@
   // One part of the page, written only when it changed, so an answer that
   // arrives leaves a word being typed alone.
   const drawn = {};
-  const put = (id, html) => { if (drawn[id] !== html) document.getElementById(id).innerHTML = drawn[id] = html; };
+  // A row scrolled sideways in it keeps its place.
+  const put = (id, html) => {
+    if (drawn[id] === html) return;
+    const el = document.getElementById(id), at = el.querySelector('[data-row]')?.scrollLeft;
+    el.innerHTML = drawn[id] = html;
+    if (at) el.querySelector('[data-row]').scrollLeft = at;
+  };
   function render() {
     const pr = S.call?.pr ? window.CallAnswer.prOf(S.call.pr) : null;
     put('top', `
@@ -333,7 +339,7 @@
     const word = document.querySelector('#add input')?.value || '';
     put('head', `
       <div class="flex items-center gap-2 px-4 py-2">
-        <div class="flex min-w-0 items-center gap-1.5 overflow-x-auto">
+        <div data-row class="flex min-w-0 items-center gap-1.5 overflow-x-auto">
           ${S.queries.map(q => `<span class="badge badge-ghost h-8 shrink-0 gap-0 whitespace-nowrap p-0"><a href="#q-${esc(q)}" data-jump="${esc(q)}" class="py-1.5 pl-3 pr-1">${esc(q)}</a><button type="button" data-drop="${esc(q)}" aria-label="Remove ${esc(q)}" class="grid h-8 w-7 cursor-pointer place-items-center hover:text-primary"><i class="ph ph-x text-xs"></i></button></span>`).join('')}
         </div>
         <form id="add" class="join shrink-0"><input name="q" placeholder="Add a word" aria-label="Add a word" class="input input-sm join-item w-28 max-sm:text-base"><button class="btn btn-sm btn-square join-item" aria-label="Add"><i class="ph ph-plus"></i></button></form>
@@ -348,13 +354,13 @@
         : `<span class="block max-w-24 truncate px-1 font-mono text-xs">${esc(p.id.split(/[ :]/).pop())}</span>`; };
     const action = S.call
       ? `<button type="button" id="send" class="${ACT}" ${canSend() ? '' : 'disabled'}><i class="ph ph-paper-plane-tilt"></i><span>${sendLabel()}</span></button>`
-      : `<button type="button" id="copy" class="${ACT}" ${S.picks.length ? '' : 'disabled'}><i class="ph ph-copy"></i><span>${S.copied === 'ok' ? 'Copied' : 'Copy'}</span></button>`;
+      : `<button type="button" id="copy" class="${ACT}" ${S.picks.length ? '' : 'disabled'}><i class="ph ph-copy"></i><span class="min-w-[5.5ch] text-left">${S.copied === 'ok' ? 'Copied' : 'Copy'}</span></button>`;
     put('act', `
       <div class="flex items-center gap-3 px-4 py-2.5">
         ${action}
-        <div class="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
-          <span class="shrink-0 text-sm font-medium">${S.picks.length} picked</span>
-          ${S.picks.map(p => `<button type="button" data-id="${esc(p.id)}" class="shrink-0 rounded border border-base-200 bg-base-100 p-1">${thumb(p)}</button>`).join('')}
+        <span class="min-w-[4.5rem] shrink-0 text-sm font-medium tabular-nums">${S.picks.length} picked</span>
+        <div data-row class="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
+          ${S.picks.map(p => `<button type="button" data-id="${esc(p.id)}" aria-label="Remove ${esc(byId(p.id)?.label || p.id.split(/[ :]/).pop())}" class="shrink-0 cursor-pointer rounded border border-base-200 bg-base-100 data-same:bg-primary/25 p-1">${thumb(p)}</button>`).join('')}
         </div>
       </div>`);
     put('say', `
@@ -393,6 +399,12 @@
     }
     const item = byId(t.dataset.id); if (item) toggle(item);
   });
+  // A picked image is in its search's grid and in the row of picks: the one
+  // under the pointer marks the other.
+  const same = (t, on) => { const x = t.closest?.('[data-id]');
+    if (x) for (const y of document.querySelectorAll('[data-id]')) if (y !== x && y.dataset.id === x.dataset.id) y.toggleAttribute('data-same', on); };
+  addEventListener('pointerover', e => same(e.target, true));
+  addEventListener('pointerout', e => same(e.target, false));
   addEventListener('submit', e => {
     e.preventDefault();
     const q = new FormData(e.target).get('q')?.trim();
