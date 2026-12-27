@@ -111,10 +111,22 @@ test('the tab draws again on a second visit, and says nothing is being drawn onc
     host.replaceChildren();
     await A.nextTick();
   }
+  // Only the days a stored session was left out of are shaded, a run at a time.
+  const hub = { days: { '2026-11-01': 2, '2026-11-20': 1 }, first: '2026-11-01', last: '2026-11-20' };
+  const { d: tab } = await visit();
+  tab.m = { all: hub, repos: [], none: {} };
+  w.cfg.capped = () => ['2026-11-05', '2026-11-06', '2026-11-06', '2026-11-10'];
+  const chart = w.document.createElement('div');
+  chart.innerHTML = tab.whenHtml('*', hub);
+  assert.deepEqual([...chart.querySelectorAll('[data-sr-partial]')].map((b) => b.dataset.titleTip.split(':')[0] + ' ' + b.textContent), ['11-05 to 11-06 partial', '11-10 to 11-10 ']);
+  assert.equal(chart.querySelector('[data-sr-peak]').textContent, '11-012', 'a busiest day at an end has its date over its count');
+  delete w.cfg.capped;
+  host.replaceChildren();
+  await A.nextTick();
   rows = [...ROWS, { ...row('z', '2026-11-05', []), assistant: 'gemini' }, { ...row('y', '2026-11-05', []), assistant: 'codex' }];
   const mixed = await visit();
   const rest = await until(() => mixed.el.querySelector('[data-sr-none]'), 'the sessions that name no repo');
-  assert.match(rest.textContent.replace(/\s+/g, ' '), /^No repo recorded ?1 Claude, 1 Gemini, 1 Codex/);
+  assert.deepEqual([...rest.querySelectorAll('[data-sr-who]')].map((b) => b.dataset.srWho + ' ' + b.textContent.trim()), ['claude 1', 'gemini 1', 'codex 1']);
   host.replaceChildren();
   await A.nextTick();
   rows = []; state = 'failed';
@@ -122,4 +134,18 @@ test('the tab draws again on a second visit, and says nothing is being drawn onc
   // The spinner's x-show runs a tick after the paragraph is in the page, so wait for what it settles on.
   await until(() => el.querySelector('.loading')?.parentElement.style.display === 'none', 'the spinner gone: the view above says the read failed');
   assert.equal(el.querySelector('p').style.display, 'none', 'and no claim is made of the store');
+});
+
+test('Attached counts the repos a session was given, and a checkout folder is no repo', () => {
+  const R = window.SessionRepos, known = new Set(['web-tools', 'home']);
+  const rows = [
+    { id: 'a', day: '2026-12-01', repos: [{ name: 'me/web-tools', branch: 'claude/x' }, { name: 'wt-docs', branch: 'claude/y' }], attached: ['web-tools', 'home', 'wt-docs'] },
+    { id: 'b', day: '2026-12-02', assistant: 'codex', repos: [{ name: 'home' }] },
+    { id: 'c', day: '2026-12-02', repos: [{ name: 'session' }] },
+  ];
+  const run = R.model(rows, { known }), att = R.model(rows, { known, attached: true });
+  assert.equal(run.repos.map((e) => e.name + ' ' + e.sessions).join(), 'home 1,web-tools 1');
+  assert.equal(att.repos.map((e) => e.name + ' ' + e.sessions).join(), 'home 2,web-tools 1', 'a record that names no attached repo counts by the one it ran in');
+  assert.equal(run.all.branches, 1);
+  assert.equal(run.noneIds.claude.join(), 'c');
 });

@@ -76,6 +76,8 @@ def where(path, l0, l1):
 
 def init(run, path, l0, l1, title=None):
     run = Path(run); run.mkdir(parents=True, exist_ok=True)
+    if (run / 'ledger.json').exists():
+        sys.exit(f'{run}/ledger.json holds a run already; choose another folder')
     raw = Path(path).read_text(encoding='utf-8').split('\n')
     base = sum(len(x) + 1 for x in raw[:l0 - 1])
     chunk = '\n'.join(raw[l0 - 1:l1])
@@ -192,6 +194,7 @@ def check_harvest(led, o):
         at = text.find(q, pos) if q else -1
         if at < 0: errs.append(f'map {k}: quote not found in text after the previous quote: "{q[:60]}"'); continue
         pos = at + len(q); covered += len(re.sub(r'\W', '', q))
+        if 'from' not in m: errs.append(f'map {k}: needs "from", the units it came from (an empty list for none)')
         bad = [a for a in m.get('from', []) if a not in uids]
         if bad: errs.append(f'map {k}: unknown units {bad}')
         bad = [u for u in m.get('uses', []) if u not in ids]
@@ -220,7 +223,7 @@ def check(run, out):
     return not errs
 
 
-def merge(run, n, model='sonnet'):
+def merge(run, n, model=''):
     run, n, led = Path(run), int(n), load(run)
     if any(r['n'] == n for r in led['rounds']):
         sys.exit(f'round {n} is already merged')
@@ -254,7 +257,7 @@ def merge(run, n, model='sonnet'):
     print(f"round {n}: " + '; '.join(f"{r['role']} {len(r['entries'])} entries, {r['votes']} votes" for r in rnd['readers']))
 
 
-def harvest(run, n, model='sonnet'):
+def harvest(run, n, model=''):
     run, n, led = Path(run), int(n), load(run)
     rnd = next((r for r in led['rounds'] if r['n'] == n), None)
     if not rnd:
@@ -298,7 +301,7 @@ if __name__ == '__main__':
     elif a[0] == 'check':
         sys.exit(0 if check(a[1], a[2]) else 1)
     elif a[0] in ('merge', 'harvest'):
-        m = a[a.index('--model') + 1] if '--model' in a else 'sonnet'
+        m = a[a.index('--model') + 1] if '--model' in a else ''
         (merge if a[0] == 'merge' else harvest)(a[1], a[2], m)
     else:
         {'context': context, 'merge': merge, 'harvest': harvest, 'status': status, 'gz': gz}[a[0]](*a[1:])

@@ -88,7 +88,11 @@ def discover_checkouts(root):
     # remain available without importing a package or traversing working files.
     found = []
     try:
-        for top in sorted(root.iterdir()):
+        tops = sorted(root.iterdir())
+    except OSError:
+        return []
+    for top in tops:
+        try:
             if top.name.casefold() == '_archive' or top.name.startswith('.workspace-migration-') or not _plain(top):
                 continue
             if _marker(top):
@@ -99,9 +103,9 @@ def discover_checkouts(root):
                 tasks = top / 'worktrees'
                 if _plain(tasks) and not _marker(tasks):
                     found.extend(path for path in sorted(tasks.iterdir()) if _plain(path) and _marker(path))
-        return found
-    except OSError:
-        return []
+        except OSError:
+            continue  # one folder that cannot be read hides only itself
+    return found
 
 
 def resolve_repository(root, name):

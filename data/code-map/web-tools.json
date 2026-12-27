@@ -63,9 +63,9 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 5439,
-   "bytes": 314752,
-   "tests": 132,
+   "lines": 5441,
+   "bytes": 314882,
+   "tests": 133,
    "reads": [
     "state/activity.json",
     "state/configs.json",
@@ -123,15 +123,15 @@
    "family": "pages:prebuild",
    "lines": 374,
    "bytes": 20532,
-   "tests": 3,
+   "tests": 4,
    "boot": "prebuild"
   },
   {
    "path": "pages/audit-render.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 2618,
-   "bytes": 141861,
+   "lines": 2621,
+   "bytes": 142074,
    "tests": 3,
    "boot": "loader",
    "reads": [
@@ -265,7 +265,7 @@
    "layer": "page",
    "family": "pages:standalone",
    "lines": 297,
-   "bytes": 12954,
+   "bytes": 12976,
    "tests": 8,
    "boot": "standalone"
   },
@@ -294,9 +294,9 @@
    "path": "pages/gist-editor.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 242,
-   "bytes": 11089,
-   "tests": 0,
+   "lines": 252,
+   "bytes": 11539,
+   "tests": 1,
    "boot": "loader"
   },
   {
@@ -323,7 +323,7 @@
    "family": "pages:loader",
    "lines": 1427,
    "bytes": 60185,
-   "tests": 132,
+   "tests": 133,
    "boot": "loader"
   },
   {
@@ -339,9 +339,9 @@
    "path": "pages/inspection.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 1258,
-   "bytes": 88493,
-   "tests": 3,
+   "lines": 1257,
+   "bytes": 88670,
+   "tests": 4,
    "boot": "prebuild"
   },
   {
@@ -397,7 +397,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 917,
-   "bytes": 62622,
+   "bytes": 62632,
    "tests": 0,
    "boot": "prebuild",
    "reads": [
@@ -489,8 +489,8 @@
    "path": "pages/repo-atlas.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 1310,
-   "bytes": 72157,
+   "lines": 1356,
+   "bytes": 74848,
    "tests": 5,
    "boot": "loader",
    "routes": [
@@ -797,17 +797,17 @@
    "path": "lib/alpineComponents/chats-view.js",
    "layer": "component",
    "family": "alpineComponents/chats-view",
-   "lines": 447,
-   "bytes": 27860,
+   "lines": 464,
+   "bytes": 29299,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 18531,
-     "gz": 4636
+     "raw": 19920,
+     "gz": 5008
     },
     "lib": {
-     "raw": 18531,
-     "gz": 4636
+     "raw": 19920,
+     "gz": 5008
     }
    }
   },
@@ -829,17 +829,17 @@
    "path": "lib/alpineComponents/code-map.js",
    "layer": "component",
    "family": "alpineComponents/code-map",
-   "lines": 906,
-   "bytes": 66662,
+   "lines": 950,
+   "bytes": 69728,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 60603,
-     "gz": 16944
+     "raw": 62850,
+     "gz": 17534
     },
     "lib": {
-     "raw": 60603,
-     "gz": 16944
+     "raw": 62850,
+     "gz": 17534
     }
    },
    "reads": [
@@ -850,17 +850,17 @@
    "path": "lib/alpineComponents/compactions.js",
    "layer": "component",
    "family": "alpineComponents/compactions",
-   "lines": 858,
-   "bytes": 42929,
+   "lines": 879,
+   "bytes": 44207,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 33161,
-     "gz": 9890
+     "raw": 34343,
+     "gz": 10191
     },
     "lib": {
-     "raw": 33161,
-     "gz": 9890
+     "raw": 34343,
+     "gz": 10191
     }
    },
    "emits": [
@@ -899,17 +899,17 @@
    "path": "lib/alpineComponents/config.js",
    "layer": "component",
    "family": "alpineComponents/config",
-   "lines": 760,
-   "bytes": 48715,
+   "lines": 789,
+   "bytes": 50953,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 40396,
-     "gz": 8475
+     "raw": 42526,
+     "gz": 8997
     },
     "lib": {
-     "raw": 40396,
-     "gz": 8475
+     "raw": 42526,
+     "gz": 8997
     }
    },
    "reads": [
@@ -927,17 +927,17 @@
    "path": "lib/alpineComponents/connections-map.js",
    "layer": "component",
    "family": "alpineComponents/connections-map",
-   "lines": 958,
-   "bytes": 77460,
+   "lines": 987,
+   "bytes": 80898,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 77979,
-     "gz": 19903
+     "raw": 80944,
+     "gz": 20713
     },
     "lib": {
-     "raw": 77979,
-     "gz": 19903
+     "raw": 80944,
+     "gz": 20713
     }
    },
    "reads": [
@@ -1034,17 +1034,17 @@
    "path": "lib/alpineComponents/default-bundle.js",
    "layer": "component",
    "family": "alpineComponents/default-bundle",
-   "lines": 193,
-   "bytes": 13223,
+   "lines": 197,
+   "bytes": 13472,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 12302,
-     "gz": 3962
+     "raw": 12489,
+     "gz": 3965
     },
     "lib": {
-     "raw": 12302,
-     "gz": 3962
+     "raw": 12489,
+     "gz": 3965
     }
    },
    "reads": [
@@ -1063,17 +1063,17 @@
    "path": "lib/alpineComponents/diagram-map.js",
    "layer": "component",
    "family": "alpineComponents/diagram-map",
-   "lines": 364,
-   "bytes": 23804,
+   "lines": 365,
+   "bytes": 23898,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 19940,
-     "gz": 6354
+     "raw": 19961,
+     "gz": 6365
     },
     "lib": {
-     "raw": 19940,
-     "gz": 6354
+     "raw": 19961,
+     "gz": 6365
     }
    },
    "reads": [
@@ -1084,17 +1084,17 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1854,
-   "bytes": 130261,
+   "lines": 1864,
+   "bytes": 131586,
    "tests": 10,
    "bundle": {
     "app": {
-     "raw": 92479,
-     "gz": 24427
+     "raw": 93539,
+     "gz": 24661
     },
     "lib": {
-     "raw": 92479,
-     "gz": 24427
+     "raw": 93539,
+     "gz": 24661
     }
    },
    "reads": [
@@ -1142,17 +1142,17 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 3529,
-   "bytes": 221454,
+   "lines": 3568,
+   "bytes": 224232,
    "tests": 47,
    "bundle": {
     "app": {
-     "raw": 113499,
-     "gz": 28659
+     "raw": 115548,
+     "gz": 29217
     },
     "lib": {
-     "raw": 113499,
-     "gz": 28659
+     "raw": 115548,
+     "gz": 29217
     }
    },
    "reads": [
@@ -1269,17 +1269,17 @@
    "path": "lib/alpineComponents/floor-anatomy.js",
    "layer": "component",
    "family": "alpineComponents/floor-anatomy",
-   "lines": 231,
-   "bytes": 14933,
+   "lines": 234,
+   "bytes": 15334,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 13619,
-     "gz": 4375
+     "raw": 13937,
+     "gz": 4517
     },
     "lib": {
-     "raw": 13619,
-     "gz": 4375
+     "raw": 13937,
+     "gz": 4517
     }
    },
    "reads": [
@@ -1430,17 +1430,17 @@
    "path": "lib/alpineComponents/held-doc.js",
    "layer": "component",
    "family": "alpineComponents/held-doc",
-   "lines": 270,
-   "bytes": 18551,
+   "lines": 283,
+   "bytes": 19849,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 14435,
-     "gz": 4463
+     "raw": 15504,
+     "gz": 4822
     },
     "lib": {
-     "raw": 14435,
-     "gz": 4463
+     "raw": 15504,
+     "gz": 4822
     }
    }
   },
@@ -1518,17 +1518,17 @@
    "path": "lib/alpineComponents/inquiries.js",
    "layer": "component",
    "family": "alpineComponents/inquiries",
-   "lines": 1129,
-   "bytes": 72255,
+   "lines": 1136,
+   "bytes": 72866,
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 54424,
-     "gz": 14945
+     "raw": 54898,
+     "gz": 15094
     },
     "lib": {
-     "raw": 54424,
-     "gz": 14945
+     "raw": 54898,
+     "gz": 15094
     }
    }
   },
@@ -1536,17 +1536,17 @@
    "path": "lib/alpineComponents/inquiry-brief.js",
    "layer": "component",
    "family": "alpineComponents/inquiry-brief",
-   "lines": 1389,
-   "bytes": 100425,
+   "lines": 1410,
+   "bytes": 102469,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 87237,
-     "gz": 21373
+     "raw": 88701,
+     "gz": 21722
     },
     "lib": {
-     "raw": 87237,
-     "gz": 21373
+     "raw": 88701,
+     "gz": 21722
     }
    },
    "reads": [
@@ -1579,16 +1579,16 @@
    "layer": "component",
    "family": "alpineComponents/lists-view",
    "lines": 3371,
-   "bytes": 227699,
+   "bytes": 227881,
    "tests": 17,
    "bundle": {
     "app": {
-     "raw": 173396,
-     "gz": 35340
+     "raw": 173580,
+     "gz": 35402
     },
     "lib": {
-     "raw": 173396,
-     "gz": 35340
+     "raw": 173580,
+     "gz": 35402
     }
    },
    "reads": [
@@ -1608,17 +1608,17 @@
    "path": "lib/alpineComponents/local-work.js",
    "layer": "component",
    "family": "alpineComponents/local-work",
-   "lines": 295,
-   "bytes": 24105,
+   "lines": 312,
+   "bytes": 25756,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 22795,
-     "gz": 6183
+     "raw": 24185,
+     "gz": 6560
     },
     "lib": {
-     "raw": 22795,
-     "gz": 6183
+     "raw": 24185,
+     "gz": 6560
     }
    },
    "reads": [
@@ -1651,17 +1651,17 @@
    "path": "lib/alpineComponents/map-aims.js",
    "layer": "component",
    "family": "alpineComponents/map-aims",
-   "lines": 186,
-   "bytes": 11496,
+   "lines": 193,
+   "bytes": 12157,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 9917,
-     "gz": 2901
+     "raw": 10581,
+     "gz": 3025
     },
     "lib": {
-     "raw": 9917,
-     "gz": 2901
+     "raw": 10581,
+     "gz": 3025
     }
    },
    "reads": [
@@ -1675,35 +1675,38 @@
    "path": "lib/alpineComponents/map-attributes.js",
    "layer": "component",
    "family": "alpineComponents/map-attributes",
-   "lines": 254,
-   "bytes": 19297,
+   "lines": 274,
+   "bytes": 21372,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 16400,
-     "gz": 4808
+     "raw": 17801,
+     "gz": 5295
     },
     "lib": {
-     "raw": 16400,
-     "gz": 4808
+     "raw": 17801,
+     "gz": 5295
     }
-   }
+   },
+   "reads": [
+    "docs/commit-rules.csv"
+   ]
   },
   {
    "path": "lib/alpineComponents/map-comments.js",
    "layer": "component",
    "family": "alpineComponents/map-comments",
    "lines": 296,
-   "bytes": 19921,
+   "bytes": 20081,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 18030,
-     "gz": 5739
+     "raw": 18192,
+     "gz": 5809
     },
     "lib": {
-     "raw": 18030,
-     "gz": 5739
+     "raw": 18192,
+     "gz": 5809
     }
    },
    "reads": [
@@ -1714,17 +1717,17 @@
    "path": "lib/alpineComponents/map-components.js",
    "layer": "component",
    "family": "alpineComponents/map-components",
-   "lines": 790,
-   "bytes": 60721,
+   "lines": 803,
+   "bytes": 61912,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 50606,
-     "gz": 12953
+     "raw": 51599,
+     "gz": 13148
     },
     "lib": {
-     "raw": 50606,
-     "gz": 12953
+     "raw": 51599,
+     "gz": 13148
     }
    },
    "reads": [
@@ -1737,17 +1740,17 @@
    "path": "lib/alpineComponents/map-context.js",
    "layer": "component",
    "family": "alpineComponents/map-context",
-   "lines": 727,
-   "bytes": 52863,
+   "lines": 760,
+   "bytes": 55977,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 47302,
-     "gz": 11383
+     "raw": 50039,
+     "gz": 11938
     },
     "lib": {
-     "raw": 47302,
-     "gz": 11383
+     "raw": 50039,
+     "gz": 11938
     }
    },
    "reads": [
@@ -1760,17 +1763,17 @@
    "path": "lib/alpineComponents/map-glossary.js",
    "layer": "component",
    "family": "alpineComponents/map-glossary",
-   "lines": 171,
-   "bytes": 11602,
+   "lines": 178,
+   "bytes": 11944,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 11047,
-     "gz": 3560
+     "raw": 11192,
+     "gz": 3605
     },
     "lib": {
-     "raw": 11047,
-     "gz": 3560
+     "raw": 11192,
+     "gz": 3605
     }
    },
    "reads": [
@@ -1784,17 +1787,17 @@
    "path": "lib/alpineComponents/map-growth.js",
    "layer": "component",
    "family": "alpineComponents/map-growth",
-   "lines": 638,
-   "bytes": 42639,
+   "lines": 649,
+   "bytes": 44112,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 34374,
-     "gz": 9197
+     "raw": 35701,
+     "gz": 9578
     },
     "lib": {
-     "raw": 34374,
-     "gz": 9197
+     "raw": 35701,
+     "gz": 9578
     }
    },
    "reads": [
@@ -1805,17 +1808,17 @@
    "path": "lib/alpineComponents/map-harness.js",
    "layer": "component",
    "family": "alpineComponents/map-harness",
-   "lines": 1255,
-   "bytes": 93559,
+   "lines": 1346,
+   "bytes": 102892,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 83070,
-     "gz": 20862
+     "raw": 91118,
+     "gz": 22848
     },
     "lib": {
-     "raw": 83070,
-     "gz": 20862
+     "raw": 91118,
+     "gz": 22848
     }
    },
    "reads": [
@@ -1830,17 +1833,17 @@
    "path": "lib/alpineComponents/map-icons.js",
    "layer": "component",
    "family": "alpineComponents/map-icons",
-   "lines": 546,
-   "bytes": 40044,
+   "lines": 574,
+   "bytes": 42640,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 34770,
-     "gz": 9159
+     "raw": 37101,
+     "gz": 9565
     },
     "lib": {
-     "raw": 34770,
-     "gz": 9159
+     "raw": 37101,
+     "gz": 9565
     }
    },
    "reads": [
@@ -1853,17 +1856,17 @@
    "path": "lib/alpineComponents/map-kits.js",
    "layer": "component",
    "family": "alpineComponents/map-kits",
-   "lines": 190,
-   "bytes": 14850,
+   "lines": 200,
+   "bytes": 15511,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 14056,
-     "gz": 4498
+     "raw": 14534,
+     "gz": 4670
     },
     "lib": {
-     "raw": 14056,
-     "gz": 4498
+     "raw": 14534,
+     "gz": 4670
     }
    }
   },
@@ -1871,17 +1874,17 @@
    "path": "lib/alpineComponents/map-lifetimes.js",
    "layer": "component",
    "family": "alpineComponents/map-lifetimes",
-   "lines": 482,
-   "bytes": 34946,
+   "lines": 492,
+   "bytes": 35518,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 30248,
-     "gz": 6841
+     "raw": 30786,
+     "gz": 6990
     },
     "lib": {
-     "raw": 30248,
-     "gz": 6841
+     "raw": 30786,
+     "gz": 6990
     }
    },
    "reads": [
@@ -1892,17 +1895,17 @@
    "path": "lib/alpineComponents/map-model.js",
    "layer": "component",
    "family": "alpineComponents/map-model",
-   "lines": 365,
-   "bytes": 28822,
+   "lines": 376,
+   "bytes": 29574,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 22667,
-     "gz": 6544
+     "raw": 23387,
+     "gz": 6682
     },
     "lib": {
-     "raw": 22667,
-     "gz": 6544
+     "raw": 23387,
+     "gz": 6682
     }
    }
   },
@@ -1910,17 +1913,17 @@
    "path": "lib/alpineComponents/map-overview.js",
    "layer": "component",
    "family": "alpineComponents/map-overview",
-   "lines": 787,
-   "bytes": 58521,
+   "lines": 809,
+   "bytes": 60635,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 50660,
-     "gz": 13666
+     "raw": 52441,
+     "gz": 14130
     },
     "lib": {
-     "raw": 50660,
-     "gz": 13666
+     "raw": 52441,
+     "gz": 14130
     }
    },
    "reads": [
@@ -1933,17 +1936,17 @@
    "path": "lib/alpineComponents/map-peeves.js",
    "layer": "component",
    "family": "alpineComponents/map-peeves",
-   "lines": 267,
-   "bytes": 17076,
+   "lines": 280,
+   "bytes": 18188,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 15236,
-     "gz": 4938
+     "raw": 16035,
+     "gz": 5142
     },
     "lib": {
-     "raw": 15236,
-     "gz": 4938
+     "raw": 16035,
+     "gz": 5142
     }
    },
    "reads": [
@@ -1955,17 +1958,17 @@
    "path": "lib/alpineComponents/map-policy.js",
    "layer": "component",
    "family": "alpineComponents/map-policy",
-   "lines": 303,
-   "bytes": 19889,
+   "lines": 306,
+   "bytes": 20185,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 18665,
-     "gz": 5780
+     "raw": 18900,
+     "gz": 5872
     },
     "lib": {
-     "raw": 18665,
-     "gz": 5780
+     "raw": 18900,
+     "gz": 5872
     }
    },
    "reads": [
@@ -1977,17 +1980,17 @@
    "path": "lib/alpineComponents/map-projects.js",
    "layer": "component",
    "family": "alpineComponents/map-projects",
-   "lines": 254,
-   "bytes": 19649,
+   "lines": 285,
+   "bytes": 21729,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 17996,
-     "gz": 4961
+     "raw": 19757,
+     "gz": 5466
     },
     "lib": {
-     "raw": 17996,
-     "gz": 4961
+     "raw": 19757,
+     "gz": 5466
     }
    },
    "reads": [
@@ -2000,17 +2003,17 @@
    "path": "lib/alpineComponents/map-reach.js",
    "layer": "component",
    "family": "alpineComponents/map-reach",
-   "lines": 774,
-   "bytes": 54320,
+   "lines": 782,
+   "bytes": 55127,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 48076,
-     "gz": 12406
+     "raw": 48772,
+     "gz": 12583
     },
     "lib": {
-     "raw": 48076,
-     "gz": 12406
+     "raw": 48772,
+     "gz": 12583
     }
    },
    "reads": [
@@ -2023,17 +2026,17 @@
    "path": "lib/alpineComponents/map-registries.js",
    "layer": "component",
    "family": "alpineComponents/map-registries",
-   "lines": 1055,
-   "bytes": 76077,
+   "lines": 1058,
+   "bytes": 76268,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 68382,
-     "gz": 15838
+     "raw": 68386,
+     "gz": 15859
     },
     "lib": {
-     "raw": 68382,
-     "gz": 15838
+     "raw": 68386,
+     "gz": 15859
     }
    },
    "reads": [
@@ -2049,17 +2052,17 @@
    "path": "lib/alpineComponents/map-relations.js",
    "layer": "component",
    "family": "alpineComponents/map-relations",
-   "lines": 203,
-   "bytes": 16345,
+   "lines": 221,
+   "bytes": 17510,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 13177,
-     "gz": 4295
+     "raw": 13961,
+     "gz": 4545
     },
     "lib": {
-     "raw": 13177,
-     "gz": 4295
+     "raw": 13961,
+     "gz": 4545
     }
    }
   },
@@ -2067,17 +2070,17 @@
    "path": "lib/alpineComponents/map-set.js",
    "layer": "component",
    "family": "alpineComponents/map-set",
-   "lines": 352,
-   "bytes": 25997,
+   "lines": 369,
+   "bytes": 27699,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 21231,
-     "gz": 5938
+     "raw": 22854,
+     "gz": 6308
     },
     "lib": {
-     "raw": 21231,
-     "gz": 5938
+     "raw": 22854,
+     "gz": 6308
     }
    },
    "reads": [
@@ -2092,17 +2095,17 @@
    "path": "lib/alpineComponents/map-showing.js",
    "layer": "component",
    "family": "alpineComponents/map-showing",
-   "lines": 479,
-   "bytes": 34297,
+   "lines": 502,
+   "bytes": 36225,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 31579,
-     "gz": 8929
+     "raw": 33150,
+     "gz": 9350
     },
     "lib": {
-     "raw": 31579,
-     "gz": 8929
+     "raw": 33150,
+     "gz": 9350
     }
    },
    "reads": [
@@ -2114,17 +2117,17 @@
    "path": "lib/alpineComponents/map-skills.js",
    "layer": "component",
    "family": "alpineComponents/map-skills",
-   "lines": 1296,
-   "bytes": 92085,
+   "lines": 1344,
+   "bytes": 96123,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 77558,
-     "gz": 19782
+     "raw": 81074,
+     "gz": 20802
     },
     "lib": {
-     "raw": 77558,
-     "gz": 19782
+     "raw": 81074,
+     "gz": 20802
     }
    },
    "reads": [
@@ -2138,17 +2141,17 @@
    "path": "lib/alpineComponents/map-tests.js",
    "layer": "component",
    "family": "alpineComponents/map-tests",
-   "lines": 1326,
-   "bytes": 97513,
+   "lines": 1325,
+   "bytes": 98712,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 92528,
-     "gz": 21615
+     "raw": 93267,
+     "gz": 21959
     },
     "lib": {
-     "raw": 92528,
-     "gz": 21615
+     "raw": 93267,
+     "gz": 21959
     }
    },
    "reads": [
@@ -2163,17 +2166,17 @@
    "path": "lib/alpineComponents/map-themes.js",
    "layer": "component",
    "family": "alpineComponents/map-themes",
-   "lines": 644,
-   "bytes": 46201,
+   "lines": 652,
+   "bytes": 47196,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 37174,
-     "gz": 10967
+     "raw": 37964,
+     "gz": 11192
     },
     "lib": {
-     "raw": 37174,
-     "gz": 10967
+     "raw": 37964,
+     "gz": 11192
     }
    },
    "reads": [
@@ -2185,17 +2188,17 @@
    "path": "lib/alpineComponents/map-tools.js",
    "layer": "component",
    "family": "alpineComponents/map-tools",
-   "lines": 349,
-   "bytes": 29186,
+   "lines": 357,
+   "bytes": 30737,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 27105,
-     "gz": 7157
+     "raw": 28541,
+     "gz": 7431
     },
     "lib": {
-     "raw": 27105,
-     "gz": 7157
+     "raw": 28541,
+     "gz": 7431
     }
    },
    "reads": [
@@ -2233,17 +2236,17 @@
    "path": "lib/alpineComponents/map-units.js",
    "layer": "component",
    "family": "alpineComponents/map-units",
-   "lines": 1471,
-   "bytes": 109059,
+   "lines": 1618,
+   "bytes": 120749,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 89574,
-     "gz": 21490
+     "raw": 99935,
+     "gz": 24238
     },
     "lib": {
-     "raw": 89574,
-     "gz": 21490
+     "raw": 99935,
+     "gz": 24238
     }
    },
    "reads": [
@@ -2254,17 +2257,17 @@
    "path": "lib/alpineComponents/map-views.js",
    "layer": "component",
    "family": "alpineComponents/map-views",
-   "lines": 300,
-   "bytes": 21504,
+   "lines": 307,
+   "bytes": 22247,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 14768,
-     "gz": 4309
+     "raw": 15642,
+     "gz": 4529
     },
     "lib": {
-     "raw": 14768,
-     "gz": 4309
+     "raw": 15642,
+     "gz": 4529
     }
    },
    "reads": [
@@ -2275,17 +2278,17 @@
    "path": "lib/alpineComponents/map-watch.js",
    "layer": "component",
    "family": "alpineComponents/map-watch",
-   "lines": 431,
-   "bytes": 34828,
+   "lines": 462,
+   "bytes": 37648,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 32889,
-     "gz": 8429
+     "raw": 35321,
+     "gz": 9105
     },
     "lib": {
-     "raw": 32889,
-     "gz": 8429
+     "raw": 35321,
+     "gz": 9105
     }
    },
    "reads": [
@@ -2297,17 +2300,17 @@
    "path": "lib/alpineComponents/map-zoning.js",
    "layer": "component",
    "family": "alpineComponents/map-zoning",
-   "lines": 457,
-   "bytes": 32597,
+   "lines": 486,
+   "bytes": 35612,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 27094,
-     "gz": 8655
+     "raw": 29380,
+     "gz": 9298
     },
     "lib": {
-     "raw": 27094,
-     "gz": 8655
+     "raw": 29380,
+     "gz": 9298
     }
    },
    "reads": [
@@ -2398,17 +2401,17 @@
    "path": "lib/alpineComponents/path-picker.js",
    "layer": "component",
    "family": "alpineComponents/path-picker",
-   "lines": 516,
-   "bytes": 28065,
+   "lines": 517,
+   "bytes": 28235,
    "tests": 50,
    "bundle": {
     "app": {
-     "raw": 19206,
-     "gz": 5140
+     "raw": 19346,
+     "gz": 5197
     },
     "lib": {
-     "raw": 19206,
-     "gz": 5140
+     "raw": 19346,
+     "gz": 5197
     }
    },
    "emits": [
@@ -2568,17 +2571,17 @@
    "path": "lib/alpineComponents/records-map.js",
    "layer": "component",
    "family": "alpineComponents/records-map",
-   "lines": 236,
-   "bytes": 17150,
+   "lines": 238,
+   "bytes": 17386,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 16463,
-     "gz": 4455
+     "raw": 16759,
+     "gz": 4513
     },
     "lib": {
-     "raw": 16463,
-     "gz": 4455
+     "raw": 16759,
+     "gz": 4513
     }
    },
    "reads": [
@@ -2705,17 +2708,17 @@
    "path": "lib/alpineComponents/repos-view.js",
    "layer": "component",
    "family": "alpineComponents/repos-view",
-   "lines": 987,
-   "bytes": 63943,
+   "lines": 1006,
+   "bytes": 65560,
    "tests": 11,
    "bundle": {
     "app": {
-     "raw": 46315,
-     "gz": 10831
+     "raw": 47489,
+     "gz": 11125
     },
     "lib": {
-     "raw": 46315,
-     "gz": 10831
+     "raw": 47489,
+     "gz": 11125
     }
    },
    "emits": [
@@ -2768,17 +2771,17 @@
    "path": "lib/alpineComponents/session-repos.js",
    "layer": "component",
    "family": "alpineComponents/session-repos",
-   "lines": 449,
-   "bytes": 27117,
+   "lines": 497,
+   "bytes": 31915,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 21716,
-     "gz": 6865
+     "raw": 25589,
+     "gz": 8117
     },
     "lib": {
-     "raw": 21716,
-     "gz": 6865
+     "raw": 25589,
+     "gz": 8117
     }
    }
   },
@@ -2896,7 +2899,7 @@
    "family": "alpineComponents/tools",
    "lines": 425,
    "bytes": 27657,
-   "tests": 126,
+   "tests": 127,
    "bundle": {
     "app": {
      "raw": 23155,
@@ -3002,17 +3005,17 @@
    "path": "lib/alpineComponents/waiting.js",
    "layer": "component",
    "family": "alpineComponents/waiting",
-   "lines": 2069,
-   "bytes": 149357,
+   "lines": 2081,
+   "bytes": 150410,
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 120087,
-     "gz": 29379
+     "raw": 121038,
+     "gz": 29667
     },
     "lib": {
-     "raw": 120087,
-     "gz": 29379
+     "raw": 121038,
+     "gz": 29667
     }
    },
    "reads": [
@@ -3097,17 +3100,17 @@
    "path": "lib/gh-boot.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 1537,
-   "bytes": 85188,
-   "tests": 37,
+   "lines": 1554,
+   "bytes": 86310,
+   "tests": 38,
    "bundle": {
     "app": {
-     "raw": 50463,
-     "gz": 14484
+     "raw": 51179,
+     "gz": 14683
     },
     "lib": {
-     "raw": 50463,
-     "gz": 14484
+     "raw": 51179,
+     "gz": 14683
     }
    }
   },
@@ -3298,16 +3301,16 @@
    "layer": "kit",
    "family": "kits/branch-*",
    "lines": 346,
-   "bytes": 19416,
+   "bytes": 19421,
    "tests": 15,
    "bundle": {
     "app": {
-     "raw": 9064,
-     "gz": 2829
+     "raw": 9069,
+     "gz": 2826
     },
     "lib": {
-     "raw": 9064,
-     "gz": 2829
+     "raw": 9069,
+     "gz": 2826
     }
    }
   },
@@ -3423,17 +3426,17 @@
    "path": "lib/kits/chat-archive.js",
    "layer": "kit",
    "family": "kits/chat-*",
-   "lines": 326,
-   "bytes": 16274,
+   "lines": 325,
+   "bytes": 16332,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 7714,
-     "gz": 2452
+     "raw": 7723,
+     "gz": 2442
     },
     "lib": {
-     "raw": 7714,
-     "gz": 2452
+     "raw": 7723,
+     "gz": 2442
     }
    }
   },
@@ -3550,16 +3553,16 @@
    "layer": "kit",
    "family": "shared:app",
    "lines": 493,
-   "bytes": 26105,
+   "bytes": 26071,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 23254,
-     "gz": 7126
+     "raw": 23199,
+     "gz": 7099
     },
     "lib": {
-     "raw": 23254,
-     "gz": 7126
+     "raw": 23199,
+     "gz": 7099
     }
    }
   },
@@ -3677,17 +3680,17 @@
    "path": "lib/kits/crosswalk.js",
    "layer": "kit",
    "family": "alpineComponents/records-map",
-   "lines": 69,
-   "bytes": 3527,
+   "lines": 75,
+   "bytes": 4082,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 2122,
-     "gz": 834
+     "raw": 2397,
+     "gz": 957
     },
     "lib": {
-     "raw": 2122,
-     "gz": 834
+     "raw": 2397,
+     "gz": 957
     }
    }
   },
@@ -3809,17 +3812,17 @@
    "path": "lib/kits/diagram.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 599,
-   "bytes": 39271,
+   "lines": 606,
+   "bytes": 40181,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 29380,
-     "gz": 7997
+     "raw": 30033,
+     "gz": 8184
     },
     "lib": {
-     "raw": 29380,
-     "gz": 7997
+     "raw": 30033,
+     "gz": 8184
     }
    }
   },
@@ -3912,17 +3915,17 @@
    "path": "lib/kits/doc-growth.js",
    "layer": "kit",
    "family": "alpineComponents/map-growth",
-   "lines": 294,
-   "bytes": 15210,
+   "lines": 308,
+   "bytes": 15973,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 10507,
-     "gz": 3759
+     "raw": 10987,
+     "gz": 3886
     },
     "lib": {
-     "raw": 10507,
-     "gz": 3759
+     "raw": 10987,
+     "gz": 3886
     }
    }
   },
@@ -4091,17 +4094,17 @@
    "path": "lib/kits/estate-branches.js",
    "layer": "kit",
    "family": "alpineComponents/estate",
-   "lines": 301,
-   "bytes": 21179,
+   "lines": 318,
+   "bytes": 22490,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 13948,
-     "gz": 3798
+     "raw": 15016,
+     "gz": 4163
     },
     "lib": {
-     "raw": 13948,
-     "gz": 3798
+     "raw": 15016,
+     "gz": 4163
     }
    }
   },
@@ -4163,17 +4166,17 @@
    "path": "lib/kits/estate-gemini.js",
    "layer": "kit",
    "family": "alpineComponents/estate",
-   "lines": 557,
-   "bytes": 40064,
+   "lines": 558,
+   "bytes": 40301,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 34550,
-     "gz": 8691
+     "raw": 34792,
+     "gz": 8750
     },
     "lib": {
-     "raw": 34550,
-     "gz": 8691
+     "raw": 34792,
+     "gz": 8750
     }
    },
    "reads": [
@@ -4225,17 +4228,17 @@
    "path": "lib/kits/estate-sessions.js",
    "layer": "kit",
    "family": "alpineComponents/estate",
-   "lines": 1667,
-   "bytes": 118449,
+   "lines": 1691,
+   "bytes": 120983,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 70677,
-     "gz": 15595
+     "raw": 72795,
+     "gz": 15969
     },
     "lib": {
-     "raw": 70677,
-     "gz": 15595
+     "raw": 72795,
+     "gz": 15969
     }
    }
   },
@@ -4243,17 +4246,17 @@
    "path": "lib/kits/estate-standing.js",
    "layer": "kit",
    "family": "alpineComponents/estate",
-   "lines": 325,
-   "bytes": 26589,
+   "lines": 327,
+   "bytes": 26952,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 22594,
-     "gz": 5910
+     "raw": 22854,
+     "gz": 5973
     },
     "lib": {
-     "raw": 22594,
-     "gz": 5910
+     "raw": 22854,
+     "gz": 5973
     }
    }
   },
@@ -4261,17 +4264,17 @@
    "path": "lib/kits/estate-table.js",
    "layer": "kit",
    "family": "alpineComponents/estate",
-   "lines": 1098,
-   "bytes": 68958,
+   "lines": 1159,
+   "bytes": 73247,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 37613,
-     "gz": 8982
+     "raw": 40474,
+     "gz": 9771
     },
     "lib": {
-     "raw": 37613,
-     "gz": 8982
+     "raw": 40474,
+     "gz": 9771
     }
    }
   },
@@ -4511,7 +4514,7 @@
    "family": "alpineComponents/fab",
    "lines": 843,
    "bytes": 61502,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 44043,
@@ -4551,7 +4554,7 @@
    "family": "alpineComponents/fab",
    "lines": 466,
    "bytes": 25439,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 18885,
@@ -4694,15 +4697,15 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 579,
-   "bytes": 41689,
+   "bytes": 41651,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 34324,
+     "raw": 34323,
      "gz": 8035
     },
     "lib": {
-     "raw": 34324,
+     "raw": 34323,
      "gz": 8035
     }
    }
@@ -4807,17 +4810,17 @@
    "path": "lib/kits/figure-lanes.js",
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
-   "lines": 697,
-   "bytes": 58454,
+   "lines": 698,
+   "bytes": 58371,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 51975,
-     "gz": 13546
+     "raw": 51807,
+     "gz": 13520
     },
     "lib": {
-     "raw": 51975,
-     "gz": 13546
+     "raw": 51807,
+     "gz": 13520
     }
    }
   },
@@ -4935,7 +4938,7 @@
   {
    "path": "lib/kits/git-attributes.js",
    "layer": "kit",
-   "family": "alpineComponents/map-attributes",
+   "family": "shared:both",
    "lines": 174,
    "bytes": 8321,
    "tests": 1,
@@ -5062,17 +5065,17 @@
    "path": "lib/kits/inquiry-records.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 924,
-   "bytes": 58139,
+   "lines": 929,
+   "bytes": 58678,
    "tests": 19,
    "bundle": {
     "app": {
-     "raw": 43680,
-     "gz": 13588
+     "raw": 44077,
+     "gz": 13720
     },
     "lib": {
-     "raw": 43680,
-     "gz": 13588
+     "raw": 44077,
+     "gz": 13720
     }
    },
    "reads": [
@@ -5324,17 +5327,17 @@
    "path": "lib/kits/local-work.js",
    "layer": "kit",
    "family": "alpineComponents/local-work",
-   "lines": 143,
-   "bytes": 8645,
+   "lines": 148,
+   "bytes": 9035,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 8904,
-     "gz": 2755
+     "raw": 9227,
+     "gz": 2874
     },
     "lib": {
-     "raw": 8904,
-     "gz": 2755
+     "raw": 9227,
+     "gz": 2874
     }
    }
   },
@@ -5383,17 +5386,17 @@
    "path": "lib/kits/map-patterns.js",
    "layer": "kit",
    "family": "kits/map-*",
-   "lines": 208,
-   "bytes": 12562,
+   "lines": 210,
+   "bytes": 12757,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 9259,
-     "gz": 3062
+     "raw": 9460,
+     "gz": 3108
     },
     "lib": {
-     "raw": 9259,
-     "gz": 3062
+     "raw": 9460,
+     "gz": 3108
     }
    }
   },
@@ -5402,16 +5405,16 @@
    "layer": "kit",
    "family": "kits/map-*",
    "lines": 693,
-   "bytes": 48221,
+   "bytes": 48237,
    "tests": 10,
    "bundle": {
     "app": {
-     "raw": 32571,
-     "gz": 10093
+     "raw": 32587,
+     "gz": 10096
     },
     "lib": {
-     "raw": 32571,
-     "gz": 10093
+     "raw": 32587,
+     "gz": 10096
     }
    },
    "reads": [
@@ -5523,17 +5526,17 @@
    "path": "lib/kits/md-diff.js",
    "layer": "kit",
    "family": "kits/md-*",
-   "lines": 2233,
-   "bytes": 122936,
+   "lines": 2234,
+   "bytes": 123027,
    "tests": 12,
    "bundle": {
     "app": {
-     "raw": 67628,
-     "gz": 18698
+     "raw": 67598,
+     "gz": 18686
     },
     "lib": {
-     "raw": 67628,
-     "gz": 18698
+     "raw": 67598,
+     "gz": 18686
     }
    }
   },
@@ -5732,7 +5735,7 @@
    "family": "shared:both",
    "lines": 256,
    "bytes": 13867,
-   "tests": 45,
+   "tests": 47,
    "bundle": {
     "app": {
      "raw": 9694,
@@ -6082,17 +6085,17 @@
    "path": "lib/kits/program-list.js",
    "layer": "kit",
    "family": "alpineComponents/program",
-   "lines": 108,
-   "bytes": 7628,
+   "lines": 124,
+   "bytes": 9269,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 7566,
-     "gz": 2275
+     "raw": 9083,
+     "gz": 2662
     },
     "lib": {
-     "raw": 7566,
-     "gz": 2275
+     "raw": 9083,
+     "gz": 2662
     }
    }
   },
@@ -6268,16 +6271,16 @@
    "layer": "kit",
    "family": "shared:both",
    "lines": 250,
-   "bytes": 15294,
+   "bytes": 15337,
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 11965,
-     "gz": 3994
+     "raw": 12008,
+     "gz": 3996
     },
     "lib": {
-     "raw": 11965,
-     "gz": 3994
+     "raw": 12008,
+     "gz": 3996
     }
    }
   },
@@ -6426,7 +6429,7 @@
    "family": "kits/repo-*",
    "lines": 309,
    "bytes": 17944,
-   "tests": 92,
+   "tests": 93,
    "bundle": {
     "app": {
      "raw": 7879,
@@ -6536,16 +6539,16 @@
    "layer": "kit",
    "family": "kits/repo-*",
    "lines": 2260,
-   "bytes": 126855,
+   "bytes": 126870,
    "tests": 47,
    "bundle": {
     "app": {
-     "raw": 52262,
-     "gz": 13983
+     "raw": 52277,
+     "gz": 13987
     },
     "lib": {
-     "raw": 52262,
-     "gz": 13983
+     "raw": 52277,
+     "gz": 13987
     }
    },
    "reads": [
@@ -6628,16 +6631,16 @@
    "layer": "kit",
    "family": "kits/route-*",
    "lines": 350,
-   "bytes": 17679,
+   "bytes": 17677,
    "tests": 7,
    "bundle": {
     "app": {
-     "raw": 8007,
-     "gz": 2446
+     "raw": 8005,
+     "gz": 2448
     },
     "lib": {
-     "raw": 8007,
-     "gz": 2446
+     "raw": 8005,
+     "gz": 2448
     }
    }
   },
@@ -7234,7 +7237,7 @@
    "family": "shared:both",
    "lines": 667,
    "bytes": 36605,
-   "tests": 7,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 18448,
@@ -7534,17 +7537,17 @@
    "path": "lib/kits/treemap.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 764,
-   "bytes": 36732,
+   "lines": 785,
+   "bytes": 38458,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 29117,
-     "gz": 8839
+     "raw": 30382,
+     "gz": 9180
     },
     "lib": {
-     "raw": 29117,
-     "gz": 8839
+     "raw": 30382,
+     "gz": 9180
     }
    }
   },
@@ -8197,9 +8200,9 @@
    "path": ".github/workflows/connected-web.yml",
    "layer": "script",
    "family": "scripts:.github/workflows",
-   "lines": 89,
-   "bytes": 3138,
-   "tests": 0,
+   "lines": 98,
+   "bytes": 3617,
+   "tests": 1,
    "invocation": "ci:workflow_dispatch"
   },
   {
@@ -8261,7 +8264,7 @@
    "layer": "script",
    "family": "scripts:.github/workflows",
    "lines": 91,
-   "bytes": 3598,
+   "bytes": 3656,
    "tests": 0,
    "invocation": "ci:workflow_dispatch"
   },
@@ -8440,8 +8443,8 @@
    "path": "node/build/components-index.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 435,
-   "bytes": 22535,
+   "lines": 458,
+   "bytes": 23702,
    "tests": 2,
    "invocation": "npm:components-index"
   },
@@ -8485,8 +8488,8 @@
    "path": "node/build/docs-reach.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 349,
-   "bytes": 18226,
+   "lines": 350,
+   "bytes": 18379,
    "tests": 4,
    "invocation": "npm:docs-reach"
   },
@@ -8494,8 +8497,8 @@
    "path": "node/build/docs-readme.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 86,
-   "bytes": 4086,
+   "lines": 98,
+   "bytes": 4768,
    "tests": 1,
    "invocation": "npm:docs-readme"
   },
@@ -8548,8 +8551,8 @@
    "path": "node/build/kits-index.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 167,
-   "bytes": 8427,
+   "lines": 179,
+   "bytes": 8935,
    "tests": 0,
    "invocation": "npm:kits-index"
   },
@@ -8683,8 +8686,8 @@
    "path": "node/build/tools-index.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 456,
-   "bytes": 22882,
+   "lines": 478,
+   "bytes": 24158,
    "tests": 2,
    "invocation": "npm:tools-index"
   },
@@ -8794,7 +8797,7 @@
    "lines": 105,
    "bytes": 5747,
    "tests": 2,
-   "invocation": "imported"
+   "invocation": "argv"
   },
   {
    "path": "node/doc-index-seed.mjs",
@@ -8881,9 +8884,9 @@
    "path": "node/render/api-tally.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 189,
-   "bytes": 8555,
-   "tests": 2,
+   "lines": 194,
+   "bytes": 8659,
+   "tests": 3,
    "invocation": "imported"
   },
   {
@@ -8892,7 +8895,7 @@
    "family": "scripts:node/render",
    "lines": 100,
    "bytes": 5351,
-   "tests": 1,
+   "tests": 2,
    "invocation": "imported"
   },
   {
@@ -8900,53 +8903,53 @@
    "layer": "script",
    "family": "scripts:node/render",
    "lines": 176,
-   "bytes": 9658,
-   "tests": 1,
+   "bytes": 9716,
+   "tests": 2,
    "invocation": "imported"
   },
   {
    "path": "node/render/boot/capture.mjs",
    "layer": "script",
    "family": "scripts:node/render/boot",
-   "lines": 304,
-   "bytes": 19654,
-   "tests": 0,
+   "lines": 325,
+   "bytes": 20720,
+   "tests": 1,
    "invocation": "none found"
   },
   {
    "path": "node/render/boot/filmstrip.py",
    "layer": "script",
    "family": "scripts:node/render/boot",
-   "lines": 21,
-   "bytes": 1385,
-   "tests": 0,
+   "lines": 22,
+   "bytes": 1387,
+   "tests": 1,
    "invocation": "none found"
   },
   {
    "path": "node/render/boot/milestones.py",
    "layer": "script",
    "family": "scripts:node/render/boot",
-   "lines": 33,
-   "bytes": 1461,
-   "tests": 0,
+   "lines": 34,
+   "bytes": 1506,
+   "tests": 1,
    "invocation": "none found"
   },
   {
    "path": "node/render/boot/views.py",
    "layer": "script",
    "family": "scripts:node/render/boot",
-   "lines": 70,
-   "bytes": 3827,
-   "tests": 0,
+   "lines": 73,
+   "bytes": 3973,
+   "tests": 1,
    "invocation": "none found"
   },
   {
    "path": "node/render/cdn.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 1032,
-   "bytes": 58523,
-   "tests": 11,
+   "lines": 1069,
+   "bytes": 60936,
+   "tests": 12,
    "invocation": "imported"
   },
   {
@@ -8971,54 +8974,54 @@
    "path": "node/render/fab-parts.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 11,
-   "bytes": 692,
-   "tests": 0,
+   "lines": 13,
+   "bytes": 907,
+   "tests": 1,
    "invocation": "imported"
   },
   {
    "path": "node/render/fab-surfaces.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 308,
-   "bytes": 31326,
-   "tests": 0,
+   "lines": 314,
+   "bytes": 31899,
+   "tests": 1,
    "invocation": "argv"
   },
   {
    "path": "node/render/floor-timing.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 174,
-   "bytes": 11315,
-   "tests": 1,
+   "lines": 175,
+   "bytes": 11319,
+   "tests": 2,
    "invocation": "argv"
   },
   {
    "path": "node/render/git-reads.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 127,
-   "bytes": 8013,
-   "tests": 1,
+   "lines": 136,
+   "bytes": 8605,
+   "tests": 2,
    "invocation": "imported"
   },
   {
    "path": "node/render/hops.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 128,
-   "bytes": 7030,
-   "tests": 2,
+   "lines": 130,
+   "bytes": 7241,
+   "tests": 3,
    "invocation": "npm:hops"
   },
   {
    "path": "node/render/hover-latency.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 222,
-   "bytes": 14713,
-   "tests": 0,
+   "lines": 227,
+   "bytes": 15065,
+   "tests": 1,
    "invocation": "npm:hover-idle"
   },
   {
@@ -9026,7 +9029,7 @@
    "layer": "script",
    "family": "scripts:node/render",
    "lines": 106,
-   "bytes": 6066,
+   "bytes": 6102,
    "tests": 2,
    "invocation": "imported"
   },
@@ -9034,54 +9037,54 @@
    "path": "node/render/live-proxy.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 103,
-   "bytes": 5824,
-   "tests": 2,
+   "lines": 115,
+   "bytes": 6391,
+   "tests": 3,
    "invocation": "imported"
   },
   {
    "path": "node/render/map-tabs.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 195,
-   "bytes": 13802,
-   "tests": 0,
+   "lines": 200,
+   "bytes": 14194,
+   "tests": 1,
    "invocation": "argv"
   },
   {
    "path": "node/render/measure.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 189,
-   "bytes": 11019,
-   "tests": 0,
+   "lines": 190,
+   "bytes": 11110,
+   "tests": 1,
    "invocation": "imported"
   },
   {
    "path": "node/render/net-harness.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 121,
-   "bytes": 6909,
-   "tests": 1,
+   "lines": 135,
+   "bytes": 7668,
+   "tests": 2,
    "invocation": "imported"
   },
   {
    "path": "node/render/net-wait-calibrate.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 57,
-   "bytes": 3230,
-   "tests": 0,
+   "lines": 64,
+   "bytes": 3759,
+   "tests": 1,
    "invocation": "npm:net-wait:calibrate"
   },
   {
    "path": "node/render/net-wait-sweep.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 272,
-   "bytes": 16694,
-   "tests": 1,
+   "lines": 277,
+   "bytes": 17211,
+   "tests": 2,
    "invocation": "npm:net-wait"
   },
   {
@@ -9097,18 +9100,18 @@
    "path": "node/render/netlog.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 116,
-   "bytes": 6927,
-   "tests": 0,
+   "lines": 114,
+   "bytes": 6742,
+   "tests": 1,
    "invocation": "argv"
   },
   {
    "path": "node/render/page-measures.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 127,
-   "bytes": 6839,
-   "tests": 0,
+   "lines": 130,
+   "bytes": 7252,
+   "tests": 1,
    "invocation": "npm:page-measures"
   },
   {
@@ -9124,18 +9127,18 @@
    "path": "node/render/route-audit.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 531,
-   "bytes": 27870,
-   "tests": 2,
-   "invocation": "imported"
+   "lines": 534,
+   "bytes": 28210,
+   "tests": 3,
+   "invocation": "argv"
   },
   {
    "path": "node/render/screenshot.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 366,
-   "bytes": 19548,
-   "tests": 6,
+   "lines": 374,
+   "bytes": 20241,
+   "tests": 7,
    "invocation": "npm:shot"
   },
   {
@@ -9145,7 +9148,7 @@
    "lines": 555,
    "bytes": 30898,
    "tests": 1,
-   "invocation": "imported"
+   "invocation": "argv"
   },
   {
    "path": "node/repo-root.mjs",
@@ -9153,7 +9156,7 @@
    "family": "scripts:node",
    "lines": 32,
    "bytes": 1763,
-   "tests": 274,
+   "tests": 285,
    "invocation": "imported"
   },
   {
@@ -9190,7 +9193,7 @@
    "lines": 10,
    "bytes": 557,
    "tests": 0,
-   "invocation": "none found"
+   "invocation": "imported"
   },
   {
    "path": "node/testing/breaks.mjs",
@@ -9207,7 +9210,7 @@
    "family": "scripts:node/testing",
    "lines": 195,
    "bytes": 10415,
-   "tests": 13,
+   "tests": 14,
    "invocation": "npm:test:browser"
   },
   {
@@ -9289,7 +9292,7 @@
    "lines": 10,
    "bytes": 657,
    "tests": 1,
-   "invocation": "none found"
+   "invocation": "npm:test:slow-frames"
   },
   {
    "path": "node/testing/suite.mjs",
@@ -9342,7 +9345,7 @@
    "family": "scripts:node",
    "lines": 49,
    "bytes": 2144,
-   "tests": 2,
+   "tests": 3,
    "invocation": "imported"
   },
   {
@@ -9358,8 +9361,8 @@
    "path": "python/annotate/anchors.py",
    "layer": "script",
    "family": "scripts:python/annotate",
-   "lines": 346,
-   "bytes": 14505,
+   "lines": 357,
+   "bytes": 15095,
    "tests": 2,
    "invocation": "imported"
   },
@@ -9367,9 +9370,9 @@
    "path": "python/annotate/audit-payload.py",
    "layer": "script",
    "family": "scripts:python/annotate",
-   "lines": 156,
-   "bytes": 8360,
-   "tests": 1,
+   "lines": 184,
+   "bytes": 10254,
+   "tests": 2,
    "invocation": "argv"
   },
   {
@@ -9430,8 +9433,8 @@
    "path": "python/blank-icons.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 181,
-   "bytes": 7532,
+   "lines": 185,
+   "bytes": 7701,
    "tests": 2,
    "invocation": "npm:icon-scan"
   },
@@ -9439,8 +9442,8 @@
    "path": "python/bound-boolean-attrs.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 244,
-   "bytes": 10672,
+   "lines": 253,
+   "bytes": 10994,
    "tests": 1,
    "invocation": "npm:bool-attr-scan"
   },
@@ -9448,17 +9451,17 @@
    "path": "python/build-tooltips.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 340,
-   "bytes": 14094,
-   "tests": 0,
+   "lines": 343,
+   "bytes": 14193,
+   "tests": 1,
    "invocation": "imported"
   },
   {
    "path": "python/build-tree.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 251,
-   "bytes": 9547,
+   "lines": 257,
+   "bytes": 10088,
    "tests": 0,
    "invocation": "argv"
   },
@@ -9466,8 +9469,8 @@
    "path": "python/cite.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 277,
-   "bytes": 12254,
+   "lines": 279,
+   "bytes": 12335,
    "tests": 5,
    "invocation": "npm:cite"
   },
@@ -9475,8 +9478,8 @@
    "path": "python/code-shape.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 381,
-   "bytes": 15494,
+   "lines": 396,
+   "bytes": 16031,
    "tests": 1,
    "invocation": "npm:code-shape"
   },
@@ -9484,8 +9487,8 @@
    "path": "python/comment-blocks.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 327,
-   "bytes": 12477,
+   "lines": 342,
+   "bytes": 13374,
    "tests": 2,
    "invocation": "npm:comment-blocks"
   },
@@ -9493,8 +9496,8 @@
    "path": "python/connected-web.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 596,
-   "bytes": 35018,
+   "lines": 615,
+   "bytes": 36453,
    "tests": 1,
    "invocation": "imported"
   },
@@ -9511,8 +9514,8 @@
    "path": "python/css-blocks.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 615,
-   "bytes": 26710,
+   "lines": 624,
+   "bytes": 27209,
    "tests": 1,
    "invocation": "npm:css-scan"
   },
@@ -9520,8 +9523,8 @@
    "path": "python/csv-census.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 198,
-   "bytes": 8465,
+   "lines": 201,
+   "bytes": 8587,
    "tests": 2,
    "invocation": "imported"
   },
@@ -9530,16 +9533,16 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 219,
-   "bytes": 10785,
-   "tests": 1,
+   "bytes": 10727,
+   "tests": 2,
    "invocation": "npm:family-scan"
   },
   {
    "path": "python/dead-links.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 519,
-   "bytes": 24152,
+   "lines": 538,
+   "bytes": 24666,
    "tests": 6,
    "invocation": "argv"
   },
@@ -9547,8 +9550,8 @@
    "path": "python/dead-opacity.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 240,
-   "bytes": 10373,
+   "lines": 249,
+   "bytes": 10874,
    "tests": 4,
    "invocation": "npm:opacity-scan"
   },
@@ -9574,8 +9577,8 @@
    "path": "python/doc-catalog.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 285,
-   "bytes": 12404,
+   "lines": 308,
+   "bytes": 13465,
    "tests": 2,
    "invocation": "npm:doc-catalog"
   },
@@ -9583,17 +9586,17 @@
    "path": "python/doc-growth.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 188,
-   "bytes": 8474,
-   "tests": 0,
+   "lines": 195,
+   "bytes": 9040,
+   "tests": 1,
    "invocation": "npm:doc-growth"
   },
   {
    "path": "python/doc-overlap-gold.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 439,
-   "bytes": 23361,
+   "lines": 449,
+   "bytes": 24146,
    "tests": 1,
    "invocation": "argv"
   },
@@ -9601,8 +9604,8 @@
    "path": "python/doc-overlap.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 206,
-   "bytes": 8833,
+   "lines": 219,
+   "bytes": 9221,
    "tests": 1,
    "invocation": "npm:doc-overlap"
   },
@@ -9610,8 +9613,8 @@
    "path": "python/doc-placement.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 122,
-   "bytes": 4911,
+   "lines": 124,
+   "bytes": 5019,
    "tests": 0,
    "invocation": "npm:doc-placement"
   },
@@ -9619,8 +9622,8 @@
    "path": "python/doc-reads.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 591,
-   "bytes": 27427,
+   "lines": 598,
+   "bytes": 27728,
    "tests": 3,
    "invocation": "argv"
   },
@@ -9628,8 +9631,8 @@
    "path": "python/duplicated-claims.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 259,
-   "bytes": 11182,
+   "lines": 264,
+   "bytes": 11292,
    "tests": 1,
    "invocation": "npm:claims-scan"
   },
@@ -9637,8 +9640,8 @@
    "path": "python/embedded-prose.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 848,
-   "bytes": 33464,
+   "lines": 854,
+   "bytes": 33850,
    "tests": 1,
    "invocation": "imported"
   },
@@ -9646,9 +9649,9 @@
    "path": "python/glossary-stats.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 191,
-   "bytes": 7686,
-   "tests": 0,
+   "lines": 193,
+   "bytes": 7761,
+   "tests": 1,
    "invocation": "npm:glossary-stats"
   },
   {
@@ -9664,8 +9667,8 @@
    "path": "python/look-link.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 897,
-   "bytes": 42603,
+   "lines": 906,
+   "bytes": 43124,
    "tests": 8,
    "invocation": "imported"
   },
@@ -9700,9 +9703,9 @@
    "path": "python/pip-steps.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 208,
-   "bytes": 7512,
-   "tests": 0,
+   "lines": 219,
+   "bytes": 8029,
+   "tests": 1,
    "invocation": "argv"
   },
   {
@@ -9718,8 +9721,8 @@
    "path": "python/probes.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 122,
-   "bytes": 5550,
+   "lines": 128,
+   "bytes": 5920,
    "tests": 1,
    "invocation": "argv"
   },
@@ -9727,8 +9730,8 @@
    "path": "python/progress-digest.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 544,
-   "bytes": 24913,
+   "lines": 591,
+   "bytes": 27382,
    "tests": 4,
    "invocation": "imported"
   },
@@ -9746,7 +9749,7 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 131,
-   "bytes": 5330,
+   "bytes": 5355,
    "tests": 0,
    "invocation": "argv"
   },
@@ -9754,8 +9757,8 @@
    "path": "python/scheduled-tasks.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 584,
-   "bytes": 27702,
+   "lines": 609,
+   "bytes": 29494,
    "tests": 3,
    "invocation": "imported"
   },
@@ -9763,8 +9766,8 @@
    "path": "python/session-render-links.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 245,
-   "bytes": 10606,
+   "lines": 267,
+   "bytes": 11831,
    "tests": 2,
    "invocation": "npm:session-render-links"
   },
@@ -9772,8 +9775,8 @@
    "path": "python/showing.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 1525,
-   "bytes": 81485,
+   "lines": 1566,
+   "bytes": 83504,
    "tests": 13,
    "invocation": "npm:showing"
   },
@@ -9781,8 +9784,8 @@
    "path": "python/skill-output.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 403,
-   "bytes": 15833,
+   "lines": 431,
+   "bytes": 16981,
    "tests": 1,
    "invocation": "argv"
   },
@@ -9790,8 +9793,8 @@
    "path": "python/source-bundles.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 396,
-   "bytes": 16571,
+   "lines": 401,
+   "bytes": 16964,
    "tests": 1,
    "invocation": "argv"
   },
@@ -9799,8 +9802,8 @@
    "path": "python/stranded-titles.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 385,
-   "bytes": 16437,
+   "lines": 392,
+   "bytes": 16748,
    "tests": 2,
    "invocation": "npm:stranded-titles"
   },
@@ -9808,8 +9811,8 @@
    "path": "python/stranded-triage.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 267,
-   "bytes": 12189,
+   "lines": 295,
+   "bytes": 13652,
    "tests": 3,
    "invocation": "argv"
   },
@@ -9817,17 +9820,17 @@
    "path": "python/sunset-scan.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 110,
-   "bytes": 4003,
-   "tests": 2,
+   "lines": 116,
+   "bytes": 4500,
+   "tests": 3,
    "invocation": "npm:sunset"
   },
   {
    "path": "python/swarm/dome.py",
    "layer": "script",
    "family": "scripts:python/swarm",
-   "lines": 505,
-   "bytes": 23684,
+   "lines": 528,
+   "bytes": 24640,
    "tests": 1,
    "invocation": "argv"
   },
@@ -9835,44 +9838,44 @@
    "path": "python/swarm/ladder.py",
    "layer": "script",
    "family": "scripts:python/swarm",
-   "lines": 454,
-   "bytes": 22150,
-   "tests": 0,
+   "lines": 466,
+   "bytes": 22836,
+   "tests": 1,
    "invocation": "argv"
   },
   {
    "path": "python/swarm/swarm.py",
    "layer": "script",
    "family": "scripts:python/swarm",
-   "lines": 304,
-   "bytes": 14280,
-   "tests": 0,
+   "lines": 307,
+   "bytes": 14498,
+   "tests": 1,
    "invocation": "argv"
   },
   {
    "path": "python/text-carriers.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 553,
-   "bytes": 24337,
+   "lines": 569,
+   "bytes": 25445,
    "tests": 2,
-   "invocation": "imported"
+   "invocation": "argv"
   },
   {
    "path": "python/unclaimed-code.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 186,
-   "bytes": 7499,
-   "tests": 0,
+   "lines": 200,
+   "bytes": 8193,
+   "tests": 1,
    "invocation": "npm:code-scan"
   },
   {
    "path": "python/upstream-skills.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 193,
-   "bytes": 7887,
+   "lines": 212,
+   "bytes": 8741,
    "tests": 1,
    "invocation": "npm:upstreams"
   },
@@ -9880,8 +9883,8 @@
    "path": "python/userscript-stub.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 238,
-   "bytes": 10835,
+   "lines": 232,
+   "bytes": 10664,
    "tests": 1,
    "invocation": "argv"
   },
@@ -9889,8 +9892,8 @@
    "path": "python/vba-project.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 993,
-   "bytes": 41309,
+   "lines": 998,
+   "bytes": 41747,
    "tests": 1,
    "invocation": "argv"
   },
@@ -9898,18 +9901,18 @@
    "path": "python/vendored-copies.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 40,
-   "bytes": 1470,
-   "tests": 1,
+   "lines": 42,
+   "bytes": 1691,
+   "tests": 2,
    "invocation": "imported"
   },
   {
    "path": "python/web_tools_workspace_paths.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 127,
-   "bytes": 4868,
-   "tests": 0,
+   "lines": 131,
+   "bytes": 4990,
+   "tests": 1,
    "invocation": "none found"
   },
   {
@@ -10008,7 +10011,7 @@
    "family": "scripts:skills/hooks",
    "lines": 797,
    "bytes": 37308,
-   "tests": 4,
+   "tests": 3,
    "invocation": "hook:UserPromptSubmit"
   },
   {
@@ -10161,7 +10164,7 @@
    "family": "scripts:skills/hooks",
    "lines": 274,
    "bytes": 12344,
-   "tests": 2,
+   "tests": 1,
    "invocation": "hook:SessionEnd"
   },
   {
@@ -10170,7 +10173,7 @@
    "family": "scripts:skills/hooks",
    "lines": 902,
    "bytes": 42730,
-   "tests": 8,
+   "tests": 7,
    "invocation": "hook:UserPromptSubmit"
   },
   {
@@ -10803,8 +10806,7 @@
    "kind": "household",
    "layer": "component",
    "files": [
-    "lib/alpineComponents/map-attributes.js",
-    "lib/kits/git-attributes.js"
+    "lib/alpineComponents/map-attributes.js"
    ],
    "head": "lib/alpineComponents/map-attributes.js"
   },
@@ -11990,6 +11992,7 @@
     "lib/kits/errands.js",
     "lib/kits/estate-search.js",
     "lib/kits/format-id.js",
+    "lib/kits/git-attributes.js",
     "lib/kits/guide-render.js",
     "lib/kits/gz-payload.js",
     "lib/kits/inquiry-records.js",
@@ -13005,6 +13008,11 @@
   {
    "from": "lib/alpineComponents/config.js",
    "to": "lib/kits/repo-config.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/config.js",
+   "to": "lib/kits/text-diff.js",
    "kind": "loads"
   },
   {
@@ -17554,6 +17562,11 @@
   },
   {
    "from": "pages/repo-atlas.html",
+   "to": "lib/kits/git-attributes.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/repo-atlas.html",
    "to": "lib/kits/treemap.js",
    "kind": "loads"
   },
@@ -18984,7 +18997,22 @@
   },
   {
    "from": "node/render/boot/capture.mjs",
+   "to": "node/render/cdn.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/boot/capture.mjs",
+   "to": "node/render/chromium.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/boot/capture.mjs",
    "to": "node/render/live-budget.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/boot/capture.mjs",
+   "to": "node/render/live-proxy.mjs",
    "kind": "calls"
   },
   {
@@ -18995,6 +19023,11 @@
   {
    "from": "node/render/fab-surfaces.mjs",
    "to": "node/render/chromium.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/floor-timing.mjs",
+   "to": "node/render/boot-stats.mjs",
    "kind": "calls"
   },
   {
@@ -19064,6 +19097,11 @@
   },
   {
    "from": "node/render/live-proxy.mjs",
+   "to": "node/render/cdn.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/live-proxy.mjs",
    "to": "node/render/git-reads.mjs",
    "kind": "calls"
   },
@@ -19093,6 +19131,11 @@
    "kind": "calls"
   },
   {
+   "from": "node/render/measure.mjs",
+   "to": "node/workspace-paths.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/render/net-harness.mjs",
    "to": "node/render/api-tally.mjs",
    "kind": "calls"
@@ -19104,7 +19147,17 @@
   },
   {
    "from": "node/render/net-wait-calibrate.mjs",
+   "to": "node/render/net-harness.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-calibrate.mjs",
    "to": "node/render/net-wait.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-calibrate.mjs",
+   "to": "node/workspace-paths.mjs",
    "kind": "calls"
   },
   {
@@ -19115,6 +19168,11 @@
   {
    "from": "node/render/net-wait-sweep.mjs",
    "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-sweep.mjs",
+   "to": "node/render/boot-stats.mjs",
    "kind": "calls"
   },
   {
@@ -19165,6 +19223,11 @@
   {
    "from": "node/render/page-measures.mjs",
    "to": "node/render/measure.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/page-measures.mjs",
+   "to": "node/render/net-harness.mjs",
    "kind": "calls"
   },
   {
@@ -19290,6 +19353,11 @@
   {
    "from": "node/testing/browser.mjs",
    "to": "node/build/tests-index.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/testing/browser.mjs",
+   "to": "node/testing/block-github.mjs",
    "kind": "calls"
   },
   {
@@ -19583,6 +19651,11 @@
    "kind": "calls"
   },
   {
+   "from": "skills/hooks/reading-column-guard.sh",
+   "to": "skills/hooks/reading-column.py",
+   "kind": "calls"
+  },
+  {
    "from": "skills/hooks/standing-context.py",
    "to": "skills/hooks/standing-sessions.py",
    "kind": "calls"
@@ -19600,6 +19673,11 @@
   {
    "from": "skills/hooks/standing-sessions.py",
    "to": "skills/hooks/session-detail-caption.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/stat-cards-guard.sh",
+   "to": "skills/hooks/stat-cards.py",
    "kind": "calls"
   },
   {
@@ -19940,6 +20018,7 @@
     "skills/manifest.csv",
     "lib/alpineComponents/map.js",
     "lib/alpineComponents/map-aims.js",
+    "lib/alpineComponents/map-attributes.js",
     "lib/alpineComponents/map-comments.js",
     "lib/alpineComponents/map-components.js",
     "lib/alpineComponents/map-context.js",
@@ -19949,16 +20028,21 @@
     "lib/alpineComponents/map-icons.js",
     "lib/alpineComponents/map-kits.js",
     "lib/alpineComponents/map-lifetimes.js",
+    "lib/alpineComponents/map-model.js",
     "lib/alpineComponents/map-overview.js",
     "lib/alpineComponents/map-peeves.js",
     "lib/alpineComponents/map-policy.js",
     "lib/alpineComponents/map-projects.js",
     "lib/alpineComponents/map-reach.js",
     "lib/alpineComponents/map-registries.js",
+    "lib/alpineComponents/map-relations.js",
     "lib/alpineComponents/map-set.js",
     "lib/alpineComponents/map-showing.js",
+    "lib/alpineComponents/map-skills.js",
     "lib/alpineComponents/map-tests.js",
     "lib/alpineComponents/map-themes.js",
+    "lib/alpineComponents/map-tools.js",
+    "lib/alpineComponents/map-types.js",
     "lib/alpineComponents/map-units.js",
     "lib/alpineComponents/map-views.js",
     "lib/alpineComponents/map-watch.js",

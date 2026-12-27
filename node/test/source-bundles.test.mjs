@@ -173,3 +173,22 @@ test('a repository with no declaration is told so', t => {
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /declares no `bundles`/);
 });
+
+test('a list at the margin is read, and a file of a merge in progress is refused', t => {
+  const root = fixture(t);
+  put(root, 'proj/source/a/README.md', README('title: "A"\nacquired: "2026-01-01"\nnot_taken:\n- "the PDFs"\n- what: "the notes"\n  why: "private"\npublisher: "OFM"'));
+  git(root, 'add', '.');
+  assert.equal(run(root).status, 0);
+  const [b] = table(root, 'proj/catalog/bundles.csv');
+  assert.equal(b.publisher, 'OFM');
+  assert.match(Object.values(b).join('|'), /the PDFs; ?the notes \(private\)/);
+  const blob = git(root, 'rev-parse', ':proj/source/a/README.md').trim();
+  const conflict = file => execFileSync('git', ['update-index', '--index-info'], { cwd: root,
+    input: `0 ${'0'.repeat(40)}\t${file}\n` + [1, 2, 3].map(n => `100644 ${blob} ${n}\t${file}\n`).join('') });
+  conflict('proj/catalog/bundles.csv');
+  assert.equal(run(root).status, 0, 'the tables are written again');
+  conflict('proj/source/a/README.md');
+  const r = run(root);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr + r.stdout, /unmerged file in a bundle: proj\/source\/a\/README\.md/);
+});

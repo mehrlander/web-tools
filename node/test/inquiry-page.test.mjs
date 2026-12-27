@@ -224,7 +224,7 @@ const ROW = { id: 'sample-abc123', name: 'sample-abc123', title: 'A sample inqui
 
 test('the Inquiries view links each row and card to the page', () => {
   const c = inquiries([ROW]);
-  for (const [html, what] of [[c.rowHtml(ROW, false), 'the row'], [c.briefOpts(ROW).headHtml, 'the card']]) {
+  for (const [html, what] of [[c.rowHtml(ROW, false), 'the row'], [c.briefOpts(ROW).tailHtml, 'the card']]) {
     const el = document.createElement('div');
     el.innerHTML = html;
     assert.equal($('a[data-inquiry-page="sample-abc123"]', el)?.href, PAGE + '#id=sample-abc123', what);

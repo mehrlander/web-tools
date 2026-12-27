@@ -11295,8 +11295,9 @@ return (async () => {\n\
     // covers the case where a line runs under it.\n\
     const stops = el('div', 'md-diff-stops ' + PILL + ' right-9 gap-0.5 px-0.5 py-0.5');\n\
     const tabs = modes.map((m) => {\n\
-      const b = el('button', 'cursor-pointer rounded-full px-1.5 py-0.5 transition-colors '\n\
-                           + `text-[${mix(m, 85)}]`, LABEL[m] || m);\n\
+      // The word stays dark at every stop, so an unlit one still reads; the\n\
+      // reading's hue is the lit stop's ground.\n\
+      const b = el('button', 'cursor-pointer rounded-full px-1.5 py-0.5 text-base-content transition-colors', LABEL[m] || m);\n\
       b.dataset.on = `bg-[${mix(m, 20)}]`;\n\
       stops.append(b);\n\
       return b;\n\
@@ -11404,7 +11405,7 @@ return (async () => {\n\
         b.classList.toggle(b.dataset.on, n === a);\n\
         b.classList.toggle('font-medium', n === a);\n\
         b.classList.toggle('opacity-100', n === a);\n\
-        b.classList.toggle('opacity-55', n !== a);\n\
+        b.classList.toggle('opacity-75', n !== a);\n\
       });\n\
       // The pill's own edge follows the reading too, so the group reads as\n\
       // belonging to a block showing `old` rather than as chrome parked on it.\n\

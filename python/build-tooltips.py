@@ -263,7 +263,8 @@ def scan(path):
                 hi = mid - 1
         return lo + 1
 
-    rows, taken = [], comments(src, path.endswith((".js", ".mjs")))
+    noted = comments(src, path.endswith((".js", ".mjs")))
+    rows, taken = [], list(noted)
     script = path.endswith((".js", ".mjs"))
 
     def add(pos, end, mech, how, v):
@@ -293,6 +294,8 @@ def scan(path):
         v = js_value(src, m.end())
         add(m.start(), m.end() + len(v), MECH[m.group("name")], "js", v)
     for m in WIRE.finditer(src):
+        if any(a <= m.start() < b for a, b in noted):
+            continue
         call = src[m.start():src.find(")", m.end()) + 200]
         if re.search(r"stale\s*:\s*['\"]geometry", call.split(";")[0]):
             continue        # wire() serving a title-tip, not a panel

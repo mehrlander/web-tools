@@ -14,7 +14,7 @@ const PAGES = {
     sentences: [{ n: 1, text: 'One word here.', mentions: [{ e: MARK, quote: 'word' }], links: [], atoms: [{ id: 'a', type: 'rule', claim: 'A word is one.', on: [MARK], quote: 'One word' }] }] } },
   'inspection.html': { tap: '[data-picture] a', of: { schema: 'inspection/1', title: 'A picture', question: 'q?', runs: [{ id: 'r', title: 'Run', source: { blocks: [{ id: 'b', text: 'Some text.' }] },
     outputs: [{ id: 'o', title: 'Out', text: 'Out', sketch: `<p class="p-4"><a href="java\tscript:void(${RUN})">picture</a></p>` }] }] } },
-  'audit-render.html': { first: 'button:text-is("Spans")', tap: 'a:text-is("made.md")', of: { kind: 'audit/1', title: 'made.md', text: 'One here.\n', standoff: { kind: 'standoff/1', question: 'q?',
+  'audit-render.html': { first: 'button:text-is("Spans")', tap: 'a:text-is("made.md")', of: { schema: 'audit/1', title: 'made.md', text: 'One here.\n', standoff: { kind: 'standoff/1', question: 'q?',
     target: { repo: 'mehrlander/web-tools', path: 'made.md', url: `javascript:void(${RUN})`, bytes: 1, sha256: '0'.repeat(64) }, vocabulary: [{ label: 'WHAT', side: 'a', gloss: 'what' }],
     verdicts: [{ verdict: 'KEEP', gloss: '' }], units: [{ uid: 'u-001', start: 0, end: 10, kind: 'sent', words: 2, label: 'WHAT', verdict: 'KEEP' }] } } },
   'swarm.html': { tap: 'header a.link', of: { schema: 'swarm/1', title: 'A swarm', source: { path: 'a.md', url: `javascript:void(${RUN})`, text: '# A\n\nOne.', words: 1 }, units: [], entries: [], rounds: [] } },

@@ -24,6 +24,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
 import { repoRoot as ROOT } from '../repo-root.mjs';
+import { py } from './python.mjs';
 import { until } from './bootstrap.mjs';
 import { makeShell } from './shell.mjs';
 
@@ -885,4 +886,19 @@ test('real generated launcher.user.js stub passes closure GM across fresh instal
   } finally {
     cspMount.dom.window.close();
   }
+});
+
+test('a stub is pinned to main unless a branch is named', () => {
+  const [ref] = py('python/userscript-stub.py', `
+import pathlib, re, shutil, tempfile
+at = pathlib.Path(tempfile.mkdtemp())
+(at / 'userscripts/lib').mkdir(parents=True); (at / 'bookmarklets').mkdir()
+(at / 'userscripts/lib/demo.js').write_text("const BUILD = 'x';\\nconst REF = 'x';\\nwindow.wtDemo = 1;\\n")
+m.ROOT = at
+sys.argv = ['x', 'demo', '--name', 'n', '--description', 'd', '--match', '*']
+m.main()
+got = re.findall(r"REF = '(.*)'", (at / 'userscripts/lib/demo.js').read_text())
+shutil.rmtree(at)
+got`);
+  assert.equal(ref, 'main');
 });
