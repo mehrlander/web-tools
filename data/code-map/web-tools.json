@@ -3919,17 +3919,17 @@
    "path": "lib/kits/doc-index.js",
    "layer": "kit",
    "family": "kits/doc-*",
-   "lines": 118,
-   "bytes": 6005,
+   "lines": 119,
+   "bytes": 6070,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 4223,
-     "gz": 1557
+     "raw": 4218,
+     "gz": 1550
     },
     "lib": {
-     "raw": 4223,
-     "gz": 1557
+     "raw": 4218,
+     "gz": 1550
     }
    },
    "reads": [
@@ -8129,8 +8129,8 @@
    "path": ".github/workflows/activity-cache.yml",
    "layer": "script",
    "family": "scripts:.github/workflows",
-   "lines": 170,
-   "bytes": 8419,
+   "lines": 163,
+   "bytes": 8140,
    "tests": 3,
    "invocation": "ci:push+repository_dispatch+workflow_dispatch"
   },

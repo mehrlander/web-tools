@@ -51426,6 +51426,8 @@
 "is pending. `headSha` is the default-branch tip the caller already read."
 ],[],[]],
 
+["comment","No path here: the hourly crawl prints this in a public Actions log.",[],[]],
+
 ["comment","The next document, scoped to `members`, run facts stripped.",[],[]],
 
 ["comment",[
@@ -158825,6 +158827,11 @@
 "web-tools#2435 looked clean while a colon and a space in one `run:` line kept the",
 "suite from starting. This runs where the suite runs, so for test.yml itself it",
 "speaks in a local run and not on GitHub."
+],[],[]],
+
+["comment",[
+"A public repository's caches and artifacts can be read outside it, so a job",
+"that holds a token for private repositories leaves nothing there."
 ],[],[]]
 ]],
 ["node/test/workspace-paths.test.mjs",[
