@@ -15,8 +15,8 @@
 // in the SECONDS (default 5) a place is watched. One row a place that asked again,
 // with the address asked for most.
 //
-// test:browser: skip, every place takes fifteen minutes; run it after a change to
-// how lists ask for what they lack
+// Every place takes fifteen minutes, so this is run by hand, after a change to how
+// lists ask for what they lack.
 
 const MOST = +(process.env.MOST || 6), SECONDS = +(process.env.SECONDS || 5);
 
