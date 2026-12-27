@@ -495,7 +495,8 @@ test('Next shows the record\'s own words, with what it points back to before the
   const plain = next({ next: 'the owner decides the names.', text: '', lead: '' });
   assert.equal(plain.nextWords(), 'the owner decides the names.');
   const back = next({ next: 'the owner answers those two.', text: 'An aside. Two points are open. Both are small.', lead: '' });
-  assert.equal(back.nextWords(), 'Two points are open. Both are small. the owner answers those two.');
+  assert.equal(back.nextWords(), 'Two points are open. Both are small. … the owner answers those two.');
+  assert.match(back.nextHtml(), /data-part="next-lead">Two points are open\. Both are small\.<\/div>the owner answers those two\./);
 });
 
 test('every record on disk draws each answer once and loses none', { skip: !dir && privateSkip(R.DIR) }, () => {

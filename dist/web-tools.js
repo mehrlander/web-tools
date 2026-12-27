@@ -26187,7 +26187,7 @@ document.addEventListener('alpine:init', function () {\n\
   const cardHtml = (key, full = false) => `\n\
         <div class=\"@container flex h-full min-h-0 min-w-0 flex-col bg-base-100 text-base-content\" data-part=\"card\" data-key=\"${key}\"\n\
              x-data=\"{ cardKey: '${key}', cardFull: ${full}, cardW: 0, card() { return this.cardOf(this.cardKey); } }\" x-init=\"sizeCard($el, (w) => { cardW = w; })\">\n\
-          <div class=\"min-h-0 grow text-base leading-7 [&_a]:link [overflow-wrap:anywhere]\" :class=\"columns(card(), cardW) ? 'overflow-x-auto overflow-y-hidden overscroll-x-contain' : 'overflow-y-auto px-4 pt-3 pb-6 @5xl:px-6'\" data-part=\"detail-body\">\n\
+          <div class=\"min-h-0 grow ${full ? 'text-xl leading-8' : 'text-base leading-7'} [&_a]:link [overflow-wrap:anywhere]\" :class=\"columns(card(), cardW) ? 'overflow-x-auto overflow-y-hidden overscroll-x-contain' : 'overflow-y-auto px-4 pt-3 pb-6 @5xl:px-6'\" data-part=\"detail-body\">\n\
             <template x-if=\"card().qu\">\n\
 \n\
 \n\
@@ -26371,7 +26371,7 @@ document.addEventListener('alpine:init', function () {\n\
                       <div x-show=\"writeups[s.key]?.question\" class=\"line-clamp-2 text-base-content/70\" x-text=\"writeups[s.key]?.question\"></div>\n\
                       <div x-show=\"s.files.length\" class=\"flex flex-wrap gap-x-3\">\n\
                         <template x-for=\"f in s.files\" :key=\"f\">\n\
-                          <a class=\"inline-flex min-w-0 cursor-pointer items-center gap-1 text-sm text-base-content/70 hover:text-primary\" :href=\"studyFileHref(s, f)\" target=\"_blank\" rel=\"noopener\">\n\
+                          <a class=\"inline-flex min-w-0 cursor-pointer items-center gap-1 text-base-content/70 hover:text-primary\" :href=\"studyFileHref(s, f)\" target=\"_blank\" rel=\"noopener\">\n\
                             <i class=\"ph ph-arrow-square-out\"></i><span class=\"truncate font-mono\" x-text=\"f.slice(s.path.lastIndexOf('/') + 1)\"></span></a>\n\
                         </template>\n\
                       </div>\n\
@@ -26384,7 +26384,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
             <template x-if=\"card().key === 'backlinks'\">\n\
               <div data-part=\"backlinks\" data-at=\"backlinks\">\n\
-                <p x-show=\"backlinksErr\" class=\"text-sm text-error\" x-text=\"backlinksErr\"></p>\n\
+                <p x-show=\"backlinksErr\" class=\"text-error\" x-text=\"backlinksErr\"></p>\n\
                 <template x-for=\"g in backlinkTiers()\" :key=\"g.t\">\n\
                   <div class=\"mb-4\">\n\
                     <h3 class=\"mb-1 text-sm font-medium text-base-content/60\" x-text=\"g.label\"></h3>\n\
@@ -26413,7 +26413,7 @@ document.addEventListener('alpine:init', function () {\n\
               <template x-for=\"c in callsFor(card().qu.n)\" :key=\"c.id\">\n\
                 <span class=\"contents\" x-html=\"callHtml(c)\"></span>\n\
               </template>\n\
-              <span x-show=\"!callsFor(card().qu.n).length\" class=\"flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-base-content/70\"><span class=\"whitespace-nowrap\">No open user call<span x-show=\"keeper()?.claude\">, reply in</span></span><span x-show=\"keeper()?.claude\" class=\"contents\" x-html=\"talkHtml()\"></span></span>\n\
+              <span x-show=\"!callsFor(card().qu.n).length\" class=\"flex min-w-0 flex-wrap items-center gap-x-2 text-base text-base-content/70\"><span class=\"whitespace-nowrap\">No open user call<span x-show=\"keeper()?.claude\">, reply in</span></span><span x-show=\"keeper()?.claude\" class=\"contents\" x-html=\"talkHtml()\"></span></span>\n\
             </div>\n\
           </template>\n\
         </div>`;\n\
@@ -26595,8 +26595,8 @@ document.addEventListener('alpine:init', function () {\n\
         </template>\n\
 \n\
             <section x-show=\"pane === 'timeline'\" data-part=\"timeline\">\n\
-              <p x-show=\"prsUnread\" class=\"pt-2 text-sm text-error\" x-text=\"window.plural(prsUnread, 'pull request') + ' could not be read, so what happened to ' + (prsUnread === 1 ? 'it' : 'them') + ' is not here'\"></p>\n\
-              <div x-show=\"moved().items.length || seen\" class=\"flex flex-wrap items-center gap-x-3 pt-2 text-sm text-base-content/80\" data-part=\"moved\" x-html=\"movedHtml()\"></div>\n\
+              <p x-show=\"prsUnread\" class=\"pt-2 text-base text-error\" x-text=\"window.plural(prsUnread, 'pull request') + ' could not be read, so what happened to ' + (prsUnread === 1 ? 'it' : 'them') + ' is not here'\"></p>\n\
+              <div x-show=\"moved().items.length || seen\" class=\"flex flex-wrap items-center gap-x-3 pt-2 text-base text-base-content/80\" data-part=\"moved\" x-html=\"movedHtml()\"></div>\n\
               <ol class=\"relative flex flex-col\">\n\
                 <template x-for=\"(g, gi) in eventDays()\" :key=\"g.date\">\n\
                   <li class=\"flex flex-col\">\n\
@@ -26678,7 +26678,7 @@ document.addEventListener('alpine:init', function () {\n\
       </div>\n\
       <button type=\"button\" x-show=\"done() && !wide && pane !== 'timeline'\" @click.stop=\"wholeNote()\" class=\"ml-auto inline-flex h-8 cursor-pointer items-center gap-1 px-1 text-sm hover:text-primary\" data-part=\"whole-note\"><i class=\"ph ph-clock-counter-clockwise text-lg\"></i>Whole note</button>\n\
       </div>\n\
-      <div class=\"min-w-0 text-base leading-6 [scrollbar-width:thin] [&_a]:link\" :class=\"done() && !wide ? 'line-clamp-2' : 'max-h-60 overflow-y-auto'\" :data-title-tip=\"nextWhen()\" x-html=\"inl(done() ? lastWords() : nextWords())\"></div>\n\
+      <div class=\"min-w-0 text-base leading-6 [scrollbar-width:thin] [&_a]:link\" :class=\"done() && !wide ? 'line-clamp-2' : 'max-h-60 overflow-y-auto'\" :data-title-tip=\"nextWhen()\" x-html=\"done() ? inl(lastWords()) : nextHtml()\"></div>\n\
     </section>\n\
   </div>\n\
   </template>\n\
@@ -26928,7 +26928,7 @@ document.addEventListener('alpine:init', function () {\n\
         : this.studyFileHref(s, s.path.replace(/\\/README\\.md$/, ''));\n\
     },\n\
     studyFileHref(s, f) { return window.RepoAddress.github[/\\.\\w+$/.test(f) ? 'blob' : 'tree'](s.repo, 'main', f); },\n\
-    sourceIcon(k) { return SOURCE_ICON[k] || (String(k).startsWith('file:') ? 'ph-file' : 'ph-arrow-square-in'); },\n\
+    sourceIcon(k) { return SOURCE_ICON[k] || (String(k).startsWith('file:') ? 'ph-file' : 'ph-arrow-elbow-down-left'); },\n\
     sourceName(s) { return String(s).replace(/^[\\w.-]+:/, ''); },\n\
     fieldName(f) { return String(f).replace(/^(inquiry|user-call|note|find) /, '').replace(/^## /, ''); },\n\
     async renderRecord() {\n\
@@ -26974,7 +26974,12 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
 \n\
-    nextWords() { return [this.nextLead(), this.rec.next?.next].filter(Boolean).join(' '); },\n\
+\n\
+    nextWords() { return [this.nextLead(), this.rec.next?.next].filter(Boolean).join(' … '); },\n\
+    nextHtml() {\n\
+      const lead = this.nextLead();\n\
+      return (lead ? `<div class=\"mb-1 border-l-2 border-amber-300 pl-2 text-base-content/70\" data-part=\"next-lead\">${this.inl(lead)}</div>` : '') + this.inl(this.rec.next?.next || '');\n\
+    },\n\
     nextLead() {\n\
       const n = this.rec.next;\n\
       if (!n || !/\\b(?:those|these|above)\\b/i.test(n.next)) return '';\n\
@@ -27198,10 +27203,12 @@ document.addEventListener('alpine:init', function () {\n\
       }\n\
       return { by, none };\n\
     },\n\
+ \n\
+ \n\
     opening(text) {\n\
-      const t = window.InquiryRecords.plain(text).replace(/\\*/g, '').split('\\n')[0];\n\
-      const s = (/^.*?[.:;](?=\\s|$)/.exec(t) || [t])[0].replace(/[:;.]$/, '');\n\
-      return clip(s, 110);\n\
+      const all = window.InquiryRecords.plain(text).replace(/\\*/g, '').trim(), t = all.split('\\n')[0];\n\
+      const s = (/^.*?[.:;](?=\\s|$)/.exec(t) || [t])[0], cut = clip(s, 110);\n\
+      return cut === s && s.length < all.length ? s + ' …' : cut;\n\
     },\n\
 \n\
     ownerNext() { return !this.done() && this.rec.next?.actors[0]?.kind === 'owner'; },\n\
@@ -27406,7 +27413,7 @@ document.addEventListener('alpine:init', function () {\n\
         { key: 'landing', label: 'Landing', icon: 'ph-git-merge', n: r.landing.length, on: r.landing.length },\n\
         { key: 'related', label: 'Related', icon: 'ph-seal-question', n: r.related.length, on: r.related.length },\n\
         { key: 'research', label: 'Research', icon: 'ph-flask', n: this.studies().length, on: this.studies().length },\n\
-        { key: 'backlinks', label: 'Linked from', icon: 'ph-arrow-square-in', n: this.backlinks?.length || 0, on: this.backlinks?.length || this.backlinksErr },\n\
+        { key: 'backlinks', label: 'Linked from', icon: 'ph-arrow-elbow-down-left', n: this.backlinks?.length || 0, on: this.backlinks?.length || this.backlinksErr },\n\
       ].filter((p) => p.on);\n\
     },\n\
 \n\
