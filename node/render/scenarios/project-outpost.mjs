@@ -1,3 +1,4 @@
+// test:browser: app/index.html
 // screenshot.mjs interaction scenario: the PROJECT VIEW's Outpost tab, which a
 // workspace that declares a `powershellOutpost` manifest gains: the
 // PowerShell outpost view (lib/alpineComponents/powershell-outpost-view.js),
@@ -47,8 +48,8 @@ export default async function (page) {
     };
     const missing = () => { const e = new Error('404'); e.status = 404; throw e; };
     const sha = (p) => (p.length.toString(16) + 'b'.repeat(40)).slice(0, 40);
-    store.gh = {
-      repo: 'mehrlander/web-tools', ref: 'main',
+    // The view reads through clients of its own, so the answers go on the class too.
+    const gh = {
       async get(p) {
         if (p === '.web-tools.json') return { text: JSON.stringify(MANIFEST) };
         return p in FILES ? { text: FILES[p], sha: sha(p) } : missing();
@@ -59,8 +60,9 @@ export default async function (page) {
           tree: Object.keys(FILES).map(path => ({ type: 'blob', path, sha: sha(path), size: FILES[path].length })) };
         return missing();
       },
-      ago: () => 'just now',
     };
+    Object.assign(window.GH.prototype, gh);
+    store.gh = { repo: 'mehrlander/web-tools', ref: 'main', ...gh };
     // The shell reads a repo's workspaces from its parsed manifest (repoProjects).
     store.config = MANIFEST;
     store.defaultRef = 'main';

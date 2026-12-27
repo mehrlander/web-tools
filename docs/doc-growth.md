@@ -128,23 +128,20 @@ the history of `docs/SURFACING.md`. A move across repositories is not followed.
 ## The session counts
 
 ```bash
-python3 python/doc-reads.py <store clone> --ref origin/main \
+python3 python/doc-reads.py <store clone> --ref origin/main --keep origin/background \
     --repo mehrlander/web-tools=<clone> --repo mehrlander/home=<clone> \
     -o <store clone>/state/doc-reads.json
 ```
 
-The store is web-tools-private, whose `sessions/` holds one record per session;
-the script reads the records at `--ref` through `git cat-file`, so the store's
-working tree is not touched. Each `--repo` names a repository by the label its
-growth data file carries and a clone of it, read at `--branch` (default `main`)
-for its Markdown paths, renames, plugin sources and vendored copies. The output holds, per
-repository and file, `opened` and `context`, each a list of one day per session
-counted as days after `from`, the first record's day; `via`, the opening
-sessions by route; and `basis`, the context sessions by how the record knows
-(`receipt` or `reconstructed`). It is derived from the records, so it stays in
-web-tools-private, never in a public repository. The Lenovo daemon rebuilds it
-daily on that repository's `background` branch; the `doc-reads` row of its
-`data/design/scheduled-tasks.csv` schedules the run.
+The store is web-tools-private, whose `sessions/` holds one record per session until archived to `mehrlander/session-histories`. The script reads the records at `--ref` through `git cat-file`, so the store's working tree is not touched.
+
+Each `--repo` names a repository by the label its growth data file carries and a clone of it, read at `--branch` (default `main`) for its Markdown paths, renames, plugin sources and vendored copies.
+
+`--keep` names the prior output ref whose archived-session counts carry forward; without it, archived sessions are omitted.
+
+The output holds, per repository and file, `opened` and `context`, each a list of one day per session counted as days after `from`, the first record's day; `via`, the opening sessions by route; and `basis`, the context sessions by how the record knows (`receipt` or `reconstructed`). A file carries `kept` when some archived sessions may be missing; see [`python/doc-reads.py`](../python/doc-reads.py).
+
+The output is derived from the records, so it stays in web-tools-private, never in a public repository. The Lenovo daemon rebuilds it daily on that repository's `background` branch; the `doc-reads` row of its `data/design/scheduled-tasks.csv` schedules the run.
 
 ## Opening a data file
 

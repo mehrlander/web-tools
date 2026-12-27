@@ -30,10 +30,10 @@ test('fragment and query pair lists', () => {
 });
 
 test('slashed branch names survive the #gh= form', () => {
-  const t = parse('#gh=mehrlander/web-tools@claude/some-branch-1x2y:lib/kits/cm6-merge.js&base=main');
+  const t = parse('#gh=mehrlander/web-tools@claude/some-branch-1x2y:lib/kits/cm6-merge.js&base=claude/older-branch');
   assert.equal(t.ref, 'claude/some-branch-1x2y');
   assert.equal(t.path, 'lib/kits/cm6-merge.js');
-  assert.equal(t.base, 'main');
+  assert.equal(t.base, 'claude/older-branch');
 });
 
 test('github compare URL', () => {
@@ -53,6 +53,23 @@ test('github blob / tree / pull / bare URLs', () => {
     { kind: 'pull', repo: 'o/r', number: 226 });
   assert.deepEqual(parse('https://github.com/o/r'), { kind: 'ref', repo: 'o/r' });
   assert.equal(parse('https://example.com/nope'), null);
+});
+
+test('github commit and history URLs', () => {
+  assert.deepEqual(parse('https://github.com/o/r/commit/08635d9'),
+    { kind: 'ref', repo: 'o/r', ref: '08635d9', base: '08635d9^' }, 'a commit is itself against its parent');
+  assert.equal(mint(parse('https://github.com/o/r/commit/08635d9')), 'gh=o/r@08635d9&base=08635d9%5E');
+  assert.equal(parse('#gh=o/r@08635d9&base=08635d9%5E').base, '08635d9^');
+  assert.deepEqual(parse('https://github.com/o/r/commits/main'), { kind: 'ref', repo: 'o/r', ref: 'main' });
+  assert.deepEqual(parse('https://github.com/o/r/commits/feat/x'), { kind: 'ref', repo: 'o/r', ref: 'feat/x' });
+  assert.deepEqual(parse('https://github.com/o/r/commits/main/docs/x.md'),
+    { kind: 'ref', repo: 'o/r', ref: 'main', path: 'docs/x.md' }, 'a file\'s history names the file');
+  assert.deepEqual(parse('https://github.com/o/r/commits'), { kind: 'ref', repo: 'o/r' });
+});
+
+test('a GitHub page with nothing to review in it is not read as its repository', () => {
+  for (const rest of ['issues/3', 'releases/tag/v1', 'actions', 'commit/not-a-sha', 'pull/x', 'blob/main'])
+    assert.equal(parse('https://github.com/o/r/' + rest), null, rest);
 });
 
 test('review-page URL recurses on its own fragment', () => {

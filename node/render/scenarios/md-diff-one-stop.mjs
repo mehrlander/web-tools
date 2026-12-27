@@ -24,6 +24,8 @@
 // change carries the rule, and that a deck which does NOT ask for it is
 // unchanged, since the cost lands on a deck that is flicked through rather than
 // stepped.
+//
+// test:browser: lib/kits/demos/md-diff.html --width 390 --height 700
 export default async function (page) {
   const seen = await page.evaluate(() => {
     const track = document.querySelector('.md-diff-change .sd-track');

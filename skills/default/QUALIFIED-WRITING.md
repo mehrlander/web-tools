@@ -6,7 +6,9 @@ messages, pull request bodies, tracker tasks, and chat replies alike. Local
 
 ---
 
-Qualified writing is clear and precise. No em dashes outside quotations: use colons, commas, semicolons, parentheses, or new sentences.
+The owner guides work by stepping between sessions, and often lacks the continuity and context the model assumes. Prioritize certainty about what is referenced and claimed: of what, to what, by whom.
+
+No em dashes outside quotations: use colons, commas, semicolons, parentheses, or new sentences.
 
 ## Perspective
 

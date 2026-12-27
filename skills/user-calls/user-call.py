@@ -2,6 +2,13 @@
 """user-call.py: writes, closes and reads user calls. The format is web-tools
 docs/envelopes/user-call.md; SKILL.md beside this script says how to run it.
 
+    For manual review, add consultation with a request and invitees, each
+    with to and question. Set purpose to consultation on a decision form
+    without options or recommend when the owner need not decide. Keep
+    inquiry_record as the lead and list other ids in related_inquiries.
+    Copy invitations in Calls. Read signed comments with answers and record
+    the conclusion with close when the discussion ends.
+
     user-call.py add < call.json [--store D]              write (validates, stamps)
           [--replaces ID[,ID]]                            and close those open calls as Replaced, in one commit
     user-call.py close <id> <answer> [note] [--by WHO] [--store D]
@@ -52,9 +59,9 @@ Existing calls remain readable without either field.
 
 `brief` prints the open calls (of one session, given its short id) as one
 block per inquiry record, then a block for the calls naming none. With a
-session it first prints the session detail caption's ✍️ figure, counted by the
-caption hook's own function (skills/hooks/session-detail-caption.py, waiting);
-the changed documents no call names count only for the session running it.
+session it first prints the propositions holding that session's wording that
+wait on the owner, counted by the session detail caption's own function
+(skills/hooks/session-detail-caption.py, open_items).
 
 A draft may edit entries of a list instead of a document: its
 file names lists/<name>.json, with #<id> for one entry, and each edit names its
@@ -110,6 +117,7 @@ def task_refs(c):
     out += [x for x in c.get("depends_on") or [] if isinstance(x, str) and re.fullmatch(TASK_REF, x)]
     return [str(r) for r in out]
 CALL_ID = r"[0-9a-f]{8}-[a-z0-9-]+"
+PROPOSITION_DOC = r"[1-9]\d*-[1-9]\d*"  # 41-2, the second document of proposition 41
 # A call's inquiry_record: an inquiry record's id, with the numbers of the
 # questions the call answers after a #.
 INQUIRY_RECORD = r"([a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-z]{6})(?:#(\d+(?:,\d+)*))?"
@@ -151,6 +159,23 @@ def check(c):
         errs.append("slug must be a lowercase slug")
     if c.get("kind", "decision") not in KINDS:
         errs.append(f"kind must be one of {sorted(KINDS)}")
+    if c.get("purpose", "decision") not in ("decision", "consultation"):
+        errs.append("purpose must be decision or consultation")
+    if c.get("purpose") == "consultation" and c.get("kind", "decision") != "decision":
+        errs.append("a consultation alone uses the decision form")
+    if "consultation" in c or c.get("purpose") == "consultation":
+        discussion = c.get("consultation")
+        def filled(value):
+            return isinstance(value, str) and bool(value.strip())
+        if not isinstance(discussion, dict) or not filled(discussion.get("request")):
+            errs.append("consultation needs a request")
+        invitations = discussion.get("invitees") if isinstance(discussion, dict) else None
+        if not isinstance(invitations, list) or not invitations or not all(
+                isinstance(i, dict) and filled(i.get("to")) and filled(i.get("question")) for i in invitations):
+            errs.append("consultation.invitees needs a recipient (to) and question for each invitation")
+    related = c.get("related_inquiries", [])
+    if not isinstance(related, list) or not all(isinstance(i, str) and "#" not in i and re.fullmatch(INQUIRY_RECORD, i) for i in related):
+        errs.append("related_inquiries must list inquiry ids")
     if c.get("background"):
         errs.append("no background: put depth in materials")
     if c.get("kind", "decision") == "merge":
@@ -216,7 +241,10 @@ def check(c):
         if len(why) > 100:
             errs.append("why is one clause, 100 characters at most")
         opts = c.get("options")
-        if opts is None:
+        if c.get("purpose") == "consultation":
+            if opts is not None or c.get("recommend"):
+                errs.append("a consultation alone has no answer options or recommendation")
+        elif opts is None:
             if not 0 < len(str(c.get("recommend") or "").strip()) <= 20:
                 errs.append("a decision recommends its answer in recommend, 20 characters at most: the owner takes it or adjusts it")
         else:
@@ -490,7 +518,7 @@ def edit_ref_errors(x, at, n_edits, self_n=None):
     if not isinstance(k, int) or isinstance(k, bool) or k < 1:
         return [f"{at}.edit is an edit's number, counting from 1"]
     if "call" in x:
-        if not re.fullmatch(CALL_ID, str(x["call"])):
+        if not re.fullmatch(f"{CALL_ID}|{PROPOSITION_DOC}", str(x["call"])):
             return [f"{at}.call is another call's id, <session>-<slug>"]
         return []
     if k > n_edits:
@@ -1718,12 +1746,12 @@ def grounding_errors(c, record, programs):
         return [f"program {explicit!r} is not a programs[] name in the user-call store's .web-tools.json on main"]
     ref = c.get("inquiry_record")
     if ref:
-        # Match InquiryRecords.front: literal trimmed values, the last duplicate
-        # key wins. Do not accept a quoted or commented name the reader rejects.
+        # Match InquiryRecords.front: trimmed values, one quoted whole without
+        # its quotes, the last duplicate key wins. A commented name stays rejected.
         front = re.match(r"^---\n(.*?)\n---\n", (record or "").replace("\r\n", "\n"), re.S)
         fields = dict(tuple(part.strip() for part in line.split(":", 1))
                       for line in front.group(1).splitlines() if ":" in line) if front else {}
-        inherited = fields.get("program", "")
+        inherited = re.sub(r"""^(["'])([^"']*)\1$""", r"\2", fields.get("program", ""))
         if not inherited:
             return [f"inquiry_record {ref!r}: the record has no program on main"]
         if inherited not in names:
@@ -1738,7 +1766,7 @@ def grounding_errors(c, record, programs):
 
 def caption_hook():
     """skills/hooks/session-detail-caption.py, loaded by path since its name is
-    hyphenated, so brief counts ✍️ with the hook's own functions."""
+    hyphenated, so brief counts 🗳️ with the hook's own function."""
     import importlib.util
     path = Path(__file__).resolve().parent.parent / "hooks" / "session-detail-caption.py"
     spec = importlib.util.spec_from_file_location("session_detail_caption", path)
@@ -1764,7 +1792,7 @@ def cite(kind, **fields):
 
 
 def brief_lines(calls, titles, page, waiting=None):
-    """The chat blocks for `brief`: the ✍️ figure when given, then one block per
+    """The chat blocks for `brief`: the 🗳️ figure when given, then one block per
     inquiry record the open calls name, by id, and last the calls naming none.
     `titles` maps a record id to its title; `page(id)` is a call's page."""
     groups = {}
@@ -1773,14 +1801,16 @@ def brief_lines(calls, titles, page, waiting=None):
             continue
         m = re.fullmatch(INQUIRY_RECORD, str(c.get("inquiry_record") or ""))
         groups.setdefault(m.group(1) if m else "", []).append((c, m.group(2) if m else None))
-    out = [] if waiting is None else [f"✍️ {waiting} document{'' if waiting == 1 else 's'} waiting on sign-off", ""]
+    out = [] if waiting is None else [f"🗳️ {waiting} proposition{'' if waiting == 1 else 's'} waiting on the owner", ""]
     for rid in sorted(k for k in groups if k) + ([""] if "" in groups else []):
         head = (f"**[{rid}](https://github.com/{PRIVATE_REPO}/blob/main/{INQUIRIES}/{rid}.md)**"
                 + (f": {titles[rid]}" if titles.get(rid) else "")) if rid else "**No inquiry**"
         out.append(head)
         for c, qs in groups[rid]:
             tail = f" (question{'s' if qs and ',' in qs else ''} {qs})" if qs else ""
-            out.append(f"- [⚖️ {c.get('question', c['id'])}]({page(c['id'])}) `{c.get('kind', 'decision')}`{tail}")
+            review = c.get("purpose") == "consultation"
+            icon, label = ("💬", "RfC") if review else ("⚖️", c.get("kind", "decision"))
+            out.append(f"- [{icon} {c.get('question', c['id'])}]({page(c['id'])}) `{label}`{tail}")
         out.append("")
     if not groups:
         out.append("No open user calls.")
@@ -1956,7 +1986,7 @@ class Store:
                     git(self.repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
                 for path in gone:
                     git(self.repo, "update-index", "--force-remove", "--", path, env=env)
-                tree = git(self.repo, "write-tree", env=env).stdout.decode().strip()
+                tree = git(self.repo, "write-tree", "--missing-ok", env=env).stdout.decode().strip()
             commit = git(self.repo, "commit-tree", tree, "-p", tip, "-m", msg).stdout.decode().strip()
             if git(self.repo, "push", "-q", "origin", f"{commit}:refs/heads/main", check=False).returncode == 0:
                 git(self.repo, "fetch", "-q", "origin", "main", check=False)
@@ -2369,7 +2399,7 @@ def main(argv):
         replaces = [r.strip() for r in (replaces or "").split(",") if r.strip()]
         c = json.load(sys.stdin)
         if c.get("kind") == "documentation":
-            sys.exit("user-call: a documentation change is not a user call; hold it in doc-releases/ with skills/documentation/doc-release.py")
+            sys.exit("user-call: a documentation change is not a user call; hold it in doc-holds/ with skills/documentation/doc-hold.py")
         if c.get("kind") == "merge":
             sys.exit("user-call: a merge is not a call; list the pull requests ready to merge in the "
                      "reply, each linked to its branch view")
@@ -2381,6 +2411,8 @@ def main(argv):
         ref = c.get("inquiry_record")
         record = store.record(re.fullmatch(INQUIRY_RECORD, ref).group(1)) if ref else None
         errs = record_errors(ref, lambda _: record) if ref else []
+        for related in c.get("related_inquiries", []):
+            errs.extend(record_errors(related, store.record))
         if not errs:
             errs = grounding_errors(c, record, store.programs())
         if errs:
@@ -2468,15 +2500,7 @@ def main(argv):
             titles[rid] = title.group(1).strip() if title else ""
         waiting = None
         if short:
-            hook = caption_hook()
-            root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-            repos = hook.checkouts(root)
-            # The caption counts this session's held doc releases, read from
-            # this store's checkout, and its changed documents that no held
-            # release names; another session's checkouts are not here to read.
-            mine = os.environ.get("CLAUDE_CODE_SESSION_ID", "")[:8] == short
-            names = hook.changed(repos) if mine else [[] for _ in repos]
-            waiting = hook.awaiting(repos, names, store.repo, short)[0]
+            waiting = len(caption_hook().open_items(store.repo, short)[0])
         page = lambda cid: cite("user-call", repo=PRIVATE_REPO, path=f"{store.path}/{cid}.json")
         print("\n".join(brief_lines(calls, titles, page, waiting)))
 

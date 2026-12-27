@@ -35,7 +35,7 @@ function swapIcons(html) {
     const file = `${CORE}/${folder}/${name}${folder === 'regular' ? '' : '-' + folder}.svg`;
     const carry = toks.filter(t => t !== weight && !t.startsWith('ph-')).concat('inline-block', 'size-[1em]').join(' ');
     const keep = attrs.replace(/class="[^"]*"/, `class="${carry}"`);
-    return fs.readFileSync(file, 'utf8').trim().replace('<svg ', `<svg ${keep} `);
+    return fs.readFileSync(file, 'utf8').trim().replace('<svg ', () => `<svg ${keep} `);
   });
 }
 

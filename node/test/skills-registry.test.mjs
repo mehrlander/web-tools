@@ -50,7 +50,10 @@ test('the skill that fetches the library names this repo and this folder', () =>
   // The URL used to be copied into the manifest as `source`. It is stated by
   // load-skill, which is the thing that does the fetching, so it is read there.
   const skill = readFileSync(path.join(repoRoot, 'skills/load-skill/SKILL.md'), 'utf8');
-  assert.match(skill, /mehrlander\/web-tools\/main\/skills/,
+  // Every library address it gives, but the one it shows as another source.
+  const from = [...skill.matchAll(/raw\.githubusercontent\.com\/([^\s`"]*?\/skills)\b/g)].map(m => m[1]).filter(a => !a.startsWith('other/repo/'));
+  assert.ok(from.length);
+  assert.deepEqual([...new Set(from)], ['mehrlander/web-tools/main/skills'],
     'the loader skill must name this repo and this folder; other repos fetch against it');
 });
 

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
 import { makeWindow, startAlpine, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body><div id="surface"></div><aside id="shell">Shell</aside></body></html>' });
 window.marked = marked;
@@ -12,13 +13,10 @@ const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-b
 window.ViewRegistry.loadAsset = async () => {};
 const root = window.document.getElementById('surface');
 let mounted;
-const loader = {
-  req: async (url) => {
-    assert.match(url, /\/repos\/other\/repo\/contents\/docs\/readme\.md\?ref=content-branch/);
-    return { content: Buffer.from('# Addressed\n').toString('base64') };
-  },
-  decode: text => Buffer.from(text, 'base64').toString('utf8'),
-};
+let answer = '# Addressed\n';
+const gh = fakeGH({ files: { 'other/repo@content-branch:docs/readme.md': () => answer, 'other/repo:old/notes.md': '# Notes\n' } });
+window.GH = gh.GH;
+const loader = new gh.GH({ token: 'tok' });
 async function mount(opts) {
   mounted?.destroy();
   mounted = window.DataViewHost.mount(root, { loader, ...opts });
@@ -39,6 +37,14 @@ test('an addressed file mounts the real viewer directly and preserves its conten
   assert.match(root.textContent, /Addressed/);
 });
 
+test('an address that names no branch is read at the repository\'s own default one', async () => {
+  gh.requests.length = 0;
+  await mount({ src: 'other/repo:old/notes.md' });
+  assert.match(root.textContent, /Notes/);
+  const reads = gh.requests.filter(r => r.path === 'contents/old/notes.md');
+  assert.deepEqual(reads.map(r => r.query.ref), [undefined], 'GitHub picks the branch where the request names none');
+});
+
 test('an envelope retains notes, item selection, and local identity for inline items', async () => {
   const addresses = [], seen = [];
   const payload = { kind: 'data-view/1', title: 'Bundle', note: 'Bundle note', items: [
@@ -54,6 +60,18 @@ test('an envelope retains notes, item selection, and local identity for inline i
   assert.equal(root.querySelector('#dv-viewer').__viewer.fileContext.local, true);
   assert.deepEqual(addresses, ['readme.md', 'first.md']);
   assert.match(root.textContent, /Bundle note/);
+});
+
+test('notes start tucked away on a phone, and the info button shows them', async () => {
+  await mount({ text: JSON.stringify({ kind: 'data-view/1', title: 'Bundle', note: 'Bundle note', items: [
+    { name: 'first.md', content: '# First\n', note: 'Item note' }, { name: 'second.md', content: '# Second\n' },
+  ] }) });
+  const notes = ['Bundle note', 'Item note'].map(text => [...root.querySelectorAll('p')].find(p => p.textContent === text));
+  const tucked = () => notes.map(p => p.classList.contains('hidden'));
+  assert.deepEqual(tucked(), [true, true], 'both notes start tucked away');
+  root.querySelector('header button').click();
+  await window.Alpine.nextTick();
+  assert.deepEqual(tucked(), [false, false], 'and the button shows both');
 });
 
 test('a real item-strip click uses the host viewer rather than the clicked button', async () => {
@@ -97,13 +115,13 @@ test('direct Markdown cannot install shell CSS and HTML preview stays sandboxed'
 
 test('a late item fetch cannot replace the selected item', async () => {
   const slow = Promise.withResolvers();
-  const pendingLoader = { ...loader, req: () => slow.promise };
+  answer = slow.promise;
   const state = await mount({ text: JSON.stringify({ kind: 'data-view/1', items: [
     { name: 'local.md', content: '# Local\n' }, { src: 'other/repo@content-branch:docs/readme.md' },
-  ] }), loader: pendingLoader });
+  ] }) });
   const pending = state.open(1);
   await state.open(0);
-  slow.resolve({ content: Buffer.from('# Late\n').toString('base64') });
+  slow.resolve('# Late\n');
   await pending;
   assert.equal(root.querySelector('#dv-viewer').__viewer.file, 'local.md');
   assert.match(root.textContent, /Local/);

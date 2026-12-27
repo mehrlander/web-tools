@@ -1,0 +1,71 @@
+{
+  "schema": "flow/1",
+  "title": "Document Audit",
+  "repo": "mehrlander/web-tools",
+  "source": {
+    "path": "skills/doc-audit/SKILL.md",
+    "section": "Process"
+  },
+  "actors": [
+    {
+      "id": "skill",
+      "label": "doc-audit",
+      "icon": "ph-sparkle"
+    }
+  ],
+  "steps": [
+    {
+      "id": "fix-the-document",
+      "actor": "skill",
+      "label": "Fix the document",
+      "gloss": "Copy it, at the revision to be approved, into `$RUN` under its own file name, which becomes the payload's title, and segment it: `python3 python/annotate/segment.py $RUN/<name>.md 1 <last line> > $RUN/units.jsonl`."
+    },
+    {
+      "id": "slice-it",
+      "actor": "skill",
+      "label": "Slice it",
+      "gloss": "`python3 $S/scripts/run.py slices $RUN` writes `slice-A.tsv` and `slice-B.tsv`, two halves of equal word count."
+    },
+    {
+      "id": "read-it",
+      "actor": "skill",
+      "label": "Read it",
+      "gloss": "Start five Sonnet agents in one round.",
+      "more": "Four take a half each, two per half: each gets the whole document, its slice, `vocab.tsv` and the reader brief below, and writes `$RUN/read-<half>-<n>.tsv`. The fifth reads the whole document for findings that span units (one thing under two names, a rule stated twice, a passage in the wrong section) and returns a numbered list, each item naming its uids. In the same round, run the `peeves-critic` agent over the document."
+    },
+    {
+      "id": "merge",
+      "actor": "skill",
+      "label": "Merge",
+      "gloss": "`python3 $S/scripts/run.py merge $RUN` writes `labels.tsv` and `notes.json`.",
+      "more": "A unit both readers flag takes the more confident reader's label, and DROP only if both said DROP; a unit one reader flags stays OK and keeps that reader's note."
+    },
+    {
+      "id": "build-the-payload",
+      "actor": "skill",
+      "label": "Build the payload",
+      "gloss": "",
+      "more": "`python3 python/annotate/audit-payload.py standoff $RUN/<name>.md $RUN --vocab $S/vocab.tsv --question \"is this unit's wording weak or wrong?\" --addr <owner/repo@ref:path>`\n`python3 python/annotate/ops.py $RUN/standoff.json $RUN/notes.json $RUN/<name>.md --write`\n`python3 python/annotate/audit-payload.py payload $RUN/<name>.md $RUN > $RUN/payload.json`"
+    },
+    {
+      "id": "check-provenance",
+      "actor": "skill",
+      "label": "Check provenance",
+      "gloss": "For each DROP, and each note that cuts a phrase, run `python3 $S/scripts/run.py provenance <sessions-store> \"<phrase>\"`, where the store is the checkout the `session-logging` skill attaches, and read its top hits."
+    },
+    {
+      "id": "hand-it-over",
+      "actor": "skill",
+      "label": "Hand it over",
+      "gloss": "`python3 $S/scripts/run.py link $RUN/payload.json` prints the link.",
+      "more": "Hand it over as `🔷 Document audit: <document>`, followed by the fifth reader's findings, the peeves-critic's, and any provenance match."
+    },
+    {
+      "id": "apply-the-review",
+      "actor": "skill",
+      "label": "Apply the review",
+      "gloss": "The owner's verdicts return as the patch the page's patch dialog copies or downloads, or in chat.",
+      "more": "`python3 python/annotate/ops.py $RUN/standoff.json <patch.json> $RUN/<name>.md --write` applies a patch. `python3 python/annotate/materialize.py $RUN/standoff.json $RUN/<name>.md --out <draft.md>` then removes the DROP units and lists each kept unit's note as the brief for the rewrite."
+    }
+  ]
+}

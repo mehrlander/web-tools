@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Naming study</title>
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
   naming-study.html: one naming study (the naming skill's output, Markdown in
@@ -333,7 +333,7 @@
       return r.text();
     },
     async read(a, spec) {
-      const token = window.TOKEN || window.ghAuth?.resolve() || '';
+      const token = window.GH.token();
       try { return (await new GH({ token, repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text; }
       catch (e) { throw new Error(`Could not read ${spec}${token ? '' : ' without a stored GitHub token'}: ${e.message}`); }
     },
@@ -685,10 +685,10 @@
     async renderDoc() {
       if (this.docHtml || !this.md) return;
       try {
-        if (!(window.marked && window.DOMPurify)) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/combine/npm/marked@12.0.2/marked.min.js,npm/dompurify@3.1.6/dist/purify.min.js'; sc.onload = res; sc.onerror = () => rej(new Error('the Markdown renderer did not load')); document.head.appendChild(sc); });
+        await window.markdownHtml.load();
         const body = this.md.replace(/^---\n[\s\S]*?\n---\n/, '');
-        this.docHtml = DOMPurify.sanitize(marked.parse(body));
-      } catch (e) { this.src = 'md'; }
+        this.docHtml = window.markdownHtml(body);
+      } catch (e) { this.src = 'md'; window.__note?.(e, { where: 'pages/naming-study.html', why: 'The study is shown as its source' }); }
     },
     open(id) {
       const it = this.L.items.find(x => x.c.id === id), d = it.dot;
@@ -709,7 +709,6 @@
       return PanelTip.place(a, t, { width: Math.min(360, this.w - 24), align: 'center', gutter: 12, gap: 0 }).style;
     },
     get tipStyle() { return this.tip ? this.tipPos : ''; },
-    get closeHTML() { return window.PanelTip ? PanelTip.closeHTML(!!this.pin) : ''; },
   })));
 })();
 </script>
@@ -718,6 +717,7 @@
   const q = new URLSearchParams(location.search);
   const ref = q.get('use');
   if (ref) {
+    if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
     const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
     if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
     const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
@@ -835,7 +835,6 @@
                 <template x-for="c in tc.cs" :key="c.id"><span class="inline-flex items-center gap-1"><i class="ph-bold" :class="icon(fieldOf(c).name)" :style="`color:${hue(c.field)}`"></i><span x-text="fshort(fieldOf(c).name)"></span></span></template>
               </div>
             </div>
-            <span class="shrink-0" x-html="closeHTML"></span>
           </div>
           <p x-show="tc.c.meaning" x-html="md2(tc.c.meaning)"></p>
           <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 text-xs" x-show="bars(tc.c).length">

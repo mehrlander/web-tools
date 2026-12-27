@@ -271,3 +271,36 @@ test('replaceAll closes its connection when JSON normalization fails', async (t)
   assert.equal(closed, true);
   assert.deepEqual(await persistence.idb.readAll(name, 'rows'), [{ id: 1, name: 'original' }]);
 });
+
+const openRaw = (name, version, stores = []) => new Promise((resolve, reject) => {
+  const req = indexedDB.open(name, version);
+  req.onupgradeneeded = () => { for (const s of stores) req.result.createObjectStore(s); };
+  req.onsuccess = () => resolve(req.result);
+  req.onerror = () => reject(req.error);
+});
+
+test('stores that are new to a database and opened at the same moment are all made', async () => {
+  (await openRaw('crowd', 1, ['theirs'])).close();
+  await Promise.all(['a', 'b', 'c'].map((s) => persistence.save(`crowd.${s}.k`, s)));
+  assert.deepEqual(await Promise.all(['a', 'b', 'c'].map((s) => persistence.load(`crowd.${s}.k`))), ['a', 'b', 'c']);
+});
+
+test('an open that was blocked for a moment is tried again by the next call', async () => {
+  const other = await openRaw('held', 1, ['theirs']);   // another tab, which does not let go
+  await assert.rejects(persistence.save('held.mine.k', 1), /blocked/);
+  other.close();
+  await persistence.save('held.mine.k', 2);
+  assert.equal(await persistence.load('held.mine.k'), 2);
+});
+
+test('asking about a database that does not exist does not make one', async () => {
+  const { idb } = persistence;
+  assert.deepEqual([await idb.stores('ghost'), await idb.storesDetail('ghost'), await idb.count('ghost', 's'),
+    await idb.readAll('ghost', 's'), await idb.readEntries('ghost', 's')], [[], [], 0, [], []]);
+  assert.ok(!(await idb.databases()).some((d) => d.name === 'ghost'));
+});
+
+test('a refused list of databases is a failure, not an empty list', async (t) => {
+  t.mock.method(indexedDB, 'databases', () => Promise.reject(new Error('refused')));
+  await assert.rejects(persistence.idb.databases(), /refused/);
+});

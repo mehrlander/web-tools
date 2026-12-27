@@ -2,7 +2,7 @@
 // ears (lib/alpineComponents/fab.js, THE DROP EARS). This scenario starts a
 // real drag in Chromium: a link injected into the app's document, picked up
 // with the mouse, so the browser's own hit test sends dragenter and dragover.
-// It then rests the pointer on the Stage ear, lit, for the shot.
+// It then rests the pointer on the Go ear, lit, for the shot.
 //
 //   npm run shot -- app/index.html --script node/render/scenarios/fab-drop-ears.mjs
 //   npm run shot -- app/index.html --width 390 --height 760 --script node/render/scenarios/fab-drop-ears.mjs
@@ -38,7 +38,7 @@ export default async (page) => {
   });
   // A real browser repeats dragover while the pointer rests; headless
   // Chromium sends one only per mouse move, and the app ends a link drag
-  // 700ms after the last dragover (app/index.html, noteLinkDrag). So a hold
+  // 700ms after the last dragover (kits/shell-intake.js, noteLinkDrag). So a hold
   // nudges the pointer a pixel every 120ms.
   let at = { x: 20, y: 18 };
   const move = async (x, y, steps = 1) => { at = { x, y }; await page.mouse.move(x, y, { steps }); };
@@ -67,8 +67,8 @@ export default async (page) => {
     const lit = await page.evaluate(([key, t0]) => window.__aimLog.find(r => r.kind === 'class' && r.key === key && r.lit && r.t >= t0), [key, t0]);
     aims.push({ key, ms: lit ? Math.round(lit.t - t0) : null });
   };
-  const rest = process.env.FAB_EAR || 'stage';
-  await visit(rest === 'stage' ? 'go' : 'stage');
+  const rest = process.env.FAB_EAR || 'go';
+  await visit(rest === 'go' ? 'open' : 'go');
   await visit(rest);
   console.log('EARS ' + JSON.stringify(await ears()));
   console.log('AIM ' + JSON.stringify(aims));

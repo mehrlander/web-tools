@@ -40,6 +40,7 @@
 
 import http from 'node:http';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import JSZip from 'jszip';
@@ -187,12 +188,16 @@ await page.route('**/*', route => {
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 // JSZip as the global both the kit and the painter read; the CDN shim cannot
 // synthesize its ESM entry (see viewer-xlsx.mjs).
 await page.addInitScript({ content: JSZIP_UMD });
 page.on('pageerror', e => console.log(`  [pageerror] ${e.message}`));
+
+// The size a header line ends in, held to the file's own byte count: a tenth
+// of a KB under ten, whole KB above it (Traffic.fmtBytes in kits/traffic.js).
+const sizeOf = (bytes) => { const kb = bytes / 1024; return `${kb < 9.95 ? kb.toFixed(1) : Math.round(kb)} KB`; };
 
 const state = () => page.evaluate(() => {
   const host = document.getElementById('dv-viewer');
@@ -239,17 +244,15 @@ try {
   };
 
   console.log(`a document carried as a data URI (${name}):`);
-  await page.goto(`${origin}/pages/data-view.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(400);
-  await page.evaluate(async (payload) => {
-    const bytes = new TextEncoder().encode(payload);
-    const gz = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
-    const buf = new Uint8Array(await new Response(gz).arrayBuffer());
-    let str = ''; for (const b of buf) str += String.fromCharCode(b);
-    location.hash = 'gz=' + btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    location.reload();
-  }, JSON.stringify(env));
-  await page.waitForTimeout(real ? 8000 : 5000);
+  // The payload rides in the address the page is opened at. data-view.html is
+  // a redirect into toss-render.html since 2198cc4e5, so a hash set after
+  // opening it bare lands on the renderer, which does not read it.
+  const gz = gzipSync(JSON.stringify(env)).toString('base64url');
+  await page.goto(`${origin}/pages/data-view.html#gz=${gz}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => {
+    const root = document.querySelector('[data-page="root"]');
+    return root && root.querySelector('section[class^="wd"]') && !root.querySelector('[data-page="msg"]');
+  }, null, { timeout: 30000 }).catch(() => {});
 
   const s = await state();
   // Claim 1.
@@ -259,7 +262,8 @@ try {
   ok('the loading line got out of the way', s.msg === '(gone)', s.msg);
   // Claim 2.
   ok('the render is at least one page', s.pages >= 1, String(s.pages));
-  ok('the header line states pages and bytes', /^\d+ pages? · (\d+ controls? · )?\d+\.\d KB$/.test(s.stats), s.stats);
+  ok('the header line states pages and bytes', /^\d+ pages?\s· (\d+ controls?\s· )?[^·]+$/.test(s.stats)
+     && s.stats.endsWith(` ${sizeOf(Buffer.from(b64, 'base64').length)}`), s.stats);
   ok('the pane does not scroll sideways', (s.scrollWidth || 0) <= (s.clientWidth || 0) + 1,
      `scrollWidth ${s.scrollWidth} clientWidth ${s.clientWidth} zoom ${s.zoom}`);
 

@@ -14,17 +14,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { lift } from './lift.mjs';
 
 const SRC = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
-const decl = SRC.match(/const LOOK_BOOT = \[[^\]]*\];/);
-assert.ok(decl, 'LOOK_BOOT is declared in gh-boot.js');
-const start = SRC.indexOf('function lookOnDemand(');
-let depth = 0, end = -1;
-for (let j = SRC.indexOf('{', SRC.indexOf(')', start)); j < SRC.length; j++) {
-  if (SRC[j] === '{') depth++;
-  else if (SRC[j] === '}' && --depth === 0) { end = j + 1; break; }
-}
-const lookOnDemand = new Function(`${decl[0]}\n${SRC.slice(start, end)}\nreturn lookOnDemand;`)();
+const notes = [];
+const lookOnDemand = new Function('window', lift(SRC, 'LOOK_BOOT', 'lookOnDemand') + 'return lookOnDemand;')({ __note: (e, { why }) => notes.push(why) });
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -50,6 +44,13 @@ test('a look key at boot loads Land, then Look', async () => {
   const { loaded } = run('#tab=x&tap=btn-export&say=here');
   await tick(); await tick();
   assert.deepEqual(loaded, ['kits/land.js', 'kits/look.js']);
+  // The whole boot asks for them too.
+  const all = [], win = Object.assign(new EventTarget(), { location: { hash: '#show=row', search: '' } });
+  win.gh = new (class { async load(p) { all.push(p); } async get() {} async read() {} })();
+  // own way: the boot file itself, given a loader and a window that only record
+  await new Function('gh', 'window', 'document', 'console', SRC)(win.gh, win, undefined, { log() {}, warn() {} });
+  await tick(); await tick();
+  assert.deepEqual(all.filter(p => loaded.includes(p)), loaded);
 });
 
 test('a look key arriving later loads them then, once', async () => {
@@ -77,8 +78,15 @@ test('nor when the page fragment carries two look keys, which split on & would s
   }
 });
 
-test('Look still arrives when Land cannot be loaded', async () => {
-  const { loaded } = run('#show=x', ['kits/land.js']);
+test('Look still arrives when Land cannot be loaded, the failure is noted, and the next look link tries again', async () => {
+  const failing = ['kits/land.js'];
+  const { loaded, go } = run('#show=x', failing);
   await tick(); await tick();
   assert.deepEqual(loaded, ['kits/land.js', 'kits/look.js']);
+  assert.deepEqual(notes, ['A look link is shown without kits/land.js']);
+  failing.pop();
+  await go('#show=y');
+  assert.deepEqual(loaded.slice(2), ['kits/land.js', 'kits/look.js']);
+  await go('#show=z');
+  assert.equal(loaded.length, 4, 'and once it is there, no more');
 });

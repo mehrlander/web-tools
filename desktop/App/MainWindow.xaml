@@ -34,9 +34,9 @@
       <Grid Margin="18,0,14,0">
         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
         <Button x:Name="ActivityButton" Click="ShowLenovo" Padding="5,5" HorizontalAlignment="Left" ToolTip="See current activity">
-          <StackPanel Orientation="Horizontal"><Ellipse x:Name="ActivityDot" Fill="#73977D" Width="7" Height="7" Margin="0,0,9,0" /><TextBlock x:Name="ActivityText" Text="Reading current activity…" FontSize="12" /></StackPanel>
+          <DockPanel><Ellipse x:Name="ActivityDot" Fill="#73977D" Width="7" Height="7" Margin="0,0,9,0" /><TextBlock TextTrimming="CharacterEllipsis" x:Name="ActivityText" Text="Reading current activity…" FontSize="12" /></DockPanel>
         </Button>
-        <TextBlock x:Name="SyncText" Grid.Column="1" Text="Starting…" FontSize="11" Foreground="#758178" VerticalAlignment="Center" Margin="12,0" />
+        <TextBlock x:Name="SyncText" Grid.Column="1" Text="Starting…" FontSize="12" Foreground="#445D50" VerticalAlignment="Center" Margin="12,0" />
       </Grid>
     </Border>
     <ProgressBar x:Name="LoadingProgress" Grid.Row="1" Height="2" VerticalAlignment="Bottom" IsIndeterminate="True" Visibility="Collapsed" Foreground="#73977D" Background="Transparent" BorderThickness="0" />

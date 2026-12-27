@@ -2,26 +2,45 @@
 // reads through the sandbox's agent proxy (node/render/live-proxy.mjs for
 // screenshot.mjs with SHOT_LIVE_API=proxy, node/render/boot/capture.mjs).
 //
-// Why: those reads leave with no Authorization header, so the proxy attaches
-// its own credential, which the owner's daemon jobs also spend. `gh api
-// rate_limit` reports another credential's figure, so it does not guard this
-// one. On 2026-12-15 measurement runs spent this credential's hourly core
-// limit and the daemon jobs failed with 403 until it reset.
+// Why: those reads spend a credential of the owner's with 15,000 calls an
+// hour, and GitHub counts all of a user's tokens together. The owner's daemon
+// jobs and browser are limited to 5,000, so they are refused once the shared
+// use passes that, while this credential still has thousands left. It
+// happened on 2026-12-15, 12-22 and 12-25 (snag
+// live-renders-spend-the-daemons-allowance in web-tools-private).
 //
-// The guard reads that credential's figure off one live repository read (see
-// readBudget), prints it and whose credential it is, and refuses to start
-// below the floor. During the run, note() reads each live answer's
-// x-ratelimit-remaining and trips once the core figure falls below the floor;
-// a harness then answers further live reads locally.
+// The guard reads the credential's figure off one live repository read (see
+// readBudget), prints it, and refuses to start below the floor. During the
+// run, note() reads each live answer's x-ratelimit-remaining and trips once
+// the core figure falls below the floor; a harness then answers further live
+// reads locally. Every run reads the shared figure, so sessions that render at
+// the same time are added up.
 //
-// LIVE_FLOOR sets the floor (default 1,000 remaining).
+// The floor is a count of calls left: the credential's limit less SHARED_USE
+// (3,500), so 11,500 of 15,000, and never under 1,000. LIVE_FLOOR sets another
+// count. One below the usual floor is refused unless LIVE_FLOOR_REASON says
+// why; both are then printed at the start and on the run's render-api line.
 
 import { readFileSync, existsSync } from 'node:fs';
 import { EnvHttpProxyAgent, fetch } from 'undici';
-import { noteApi, noteRate } from './api-tally.mjs';
+import { noteApi, noteFloor, noteRate } from './api-tally.mjs';
 
 const CA = '/root/.ccr/ca-bundle.crt';
-export const FLOOR = Number(process.env.LIVE_FLOOR || 1000);
+export const SHARED_USE = 3500;
+
+// The floor for a credential of this limit: the calls left below which no
+// live read is made.
+export function floorFor(limit, env = process.env) {
+  const usual = Math.max(1000, (Number(limit) || 0) - SHARED_USE);
+  if (!env.LIVE_FLOOR) return usual;
+  const floor = Number(env.LIVE_FLOOR), reason = (env.LIVE_FLOOR_REASON || '').trim();
+  if (!Number.isFinite(floor)) throw new Error(`live-budget: LIVE_FLOOR=${env.LIVE_FLOOR} is not a number`);
+  if (floor >= usual) return floor;
+  if (!reason) throw new Error(`live-budget: LIVE_FLOOR=${floor} is below the usual floor of ${usual}, which keeps the owner's jobs and browser from being refused. ` +
+    'Unset it, or say why this run needs it in LIVE_FLOOR_REASON');
+  noteFloor({ floor, usual, reason });
+  return floor;
+}
 
 let agent = null;
 export function proxyDispatcher() {
@@ -56,15 +75,18 @@ export const describe = (b) => `${b.remaining.toLocaleString('en-US')} of ${b.li
 
 // A run's guard: start() refuses below the floor; note(headers) trips when a
 // live answer's core figure falls below it. `headers` is a plain object or a
-// Headers instance.
-export function budgetGuard({ floor = FLOOR, log = (s) => console.error(s), read = readBudget } = {}) {
+// Headers instance. A floor passed in is kept; otherwise the floor is set
+// from the limit the first reading reports (floorFor).
+export function budgetGuard({ floor, log = (s) => console.error(s), read = readBudget } = {}) {
   const g = {
-    floor, tripped: false, remaining: null,
+    floor: floor ?? null, tripped: false, remaining: null,
     async start() {
       const b = await read();
       g.remaining = b.remaining;
       log('live-budget: ' + describe(b));
-      if (b.remaining < floor) throw new Error(`live-budget: ${b.remaining} remaining is below the floor of ${floor}; refusing to start (LIVE_FLOOR sets it)`);
+      if (g.floor == null) g.floor = floorFor(b.limit);
+      if (process.env.LIVE_FLOOR) log(`live-budget: LIVE_FLOOR sets the floor to ${g.floor}` + (process.env.LIVE_FLOOR_REASON ? `, reason: ${process.env.LIVE_FLOOR_REASON}` : ''));
+      if (b.remaining < g.floor) throw new Error(`live-budget: ${b.remaining} remaining is below the floor of ${g.floor}; refusing to start`);
       return b;
     },
     note(headers) {
@@ -72,9 +94,10 @@ export function budgetGuard({ floor = FLOOR, log = (s) => console.error(s), read
       const rem = h('x-ratelimit-remaining'), res = h('x-ratelimit-resource');
       if (rem == null || rem === '' || (res && res !== 'core')) return g.tripped;
       g.remaining = Number(rem);
-      if (!g.tripped && g.remaining < floor) {
+      if (g.floor == null) g.floor = floorFor(h('x-ratelimit-limit'));
+      if (!g.tripped && g.remaining < g.floor) {
         g.tripped = true;
-        log(`live-budget: ${g.remaining} remaining is below the floor of ${floor}; live reads stop for the rest of this run`);
+        log(`live-budget: ${g.remaining} remaining is below the floor of ${g.floor}; live reads stop for the rest of this run`);
       }
       return g.tripped;
     },

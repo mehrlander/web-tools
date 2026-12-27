@@ -1,9 +1,15 @@
 name: Refresh derived files
 
-# Runs the commit rules' repair pass (`npm run artifacts:refresh`, which is
-# `node node/build/commit-rules.mjs --all`) on main after each push, and commits
-# what moved. A write through GitHub's API, an MCP push, an edit on github.com
-# or a web merge never runs the commit hook, so it leaves generated files stale.
+# Runs the commit rules (docs/commit-rules.csv) on main after each push, and
+# commits what moved, in two passes:
+#
+#   artifacts:refresh  the files a commit writes with its sources. A write
+#                      through GitHub's API, an MCP push, an edit on github.com
+#                      or a web merge never runs the commit hook, so it leaves
+#                      these stale.
+#   artifacts:main     the files written nowhere else: counts and indexes of the
+#                      whole tree. Main's copies are a few minutes behind each
+#                      merge, and no test compares them.
 #
 # It repairs only what a generator can recompute. A change that needs a person
 # stays red in test.yml.
@@ -46,13 +52,24 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
 
       - name: Run the repair pass
-        run: npm run artifacts:refresh
+        id: repair
+        run: |
+          npm run artifacts:refresh
+          git diff --cached --quiet && echo "repaired=no" >> "$GITHUB_OUTPUT" || echo "repaired=yes" >> "$GITHUB_OUTPUT"
+          npm run artifacts:main
 
       # --no-verify: the pre-commit hook has just run, and the commit-msg
-      # consent gate is for sessions. A rejected push means main moved; the
-      # newer push's run repairs the newer tree.
+      # consent gate is for sessions. A rejected push means main moved, often by
+      # test.yml's own bot commit, which starts no run of this workflow; so the
+      # commit is put on top and pushed again. If it no longer applies, a merge
+      # changed the same files, and that push's run repairs the newer tree.
+      #
+      # pushed is `yes` when the first pass repaired a file the suite compares
+      # with its source, and `measures` when only main-only files moved.
       - name: Commit and push what moved
         id: push
+        env:
+          REPAIRED: ${{ steps.repair.outputs.repaired }}
         run: |
           git status --porcelain
           if git diff --cached --quiet; then
@@ -64,13 +81,21 @@ jobs:
               -c user.email='github-actions[bot]@users.noreply.github.com' \
               commit --no-verify -m "Refresh derived files after ${GITHUB_SHA::7}" \
                      -m "$(git diff --cached --name-only)"
-          if git push origin HEAD:main; then
-            echo "pushed=yes" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice title=Refresh derived files::main moved during the pass; the newer push's run repairs it."
-            echo "pushed=superseded" >> "$GITHUB_OUTPUT"
-          fi
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              [ "$REPAIRED" = yes ] && echo "pushed=yes" >> "$GITHUB_OUTPUT" || echo "pushed=measures" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            git -c user.name='github-actions[bot]' \
+                -c user.email='github-actions[bot]@users.noreply.github.com' \
+                pull --rebase origin main || { git rebase --abort || true; break; }
+          done
+          echo "::notice title=Refresh derived files::main moved during the pass; the newer push's run repairs it."
+          echo "pushed=superseded" >> "$GITHUB_OUTPUT"
 
+      # Skipped when only main-only files moved, which is after nearly every
+      # merge: the suite compares none of them with their sources, and test.yml's
+      # own run on the merge push has already tested everything else in the tree.
       - name: Dispatch the suite onto the repaired head
         if: steps.push.outputs.pushed == 'yes'
         env:

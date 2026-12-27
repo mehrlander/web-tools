@@ -313,8 +313,8 @@ The first has a second reason to move.
 regex-parses those `blurb` strings back out of `app.html` so the Views manifest
 can reuse them, and carries two guards against "regex shape drift." The guards
 are the tell. The builder is doing the right thing about the wrong file: the
-app shell is being treated as the registry, which inverts the rule the rest of
-the repo follows. A CSV with `view, title, lens, blurb` would let the shell and
+registry it reads is `app.html`, a page file rather than a CSV. A CSV with
+`view, title, lens, blurb` would let `app.html` and
 the manifest read the same rows, and the regexes would go away.
 
 ---
@@ -414,13 +414,12 @@ beside `view-grains.csv` and `view-tabs.csv`, which are the same kind of
 manifest about the same views, and that placement was not a preference: the
 verify suite's leaf-homing rule rejected it anywhere else.
 
-What the shell keeps is the structural half of each entry (lens/kind, icon,
-source, data links, embed), and it merges the text in from a generated
-`views-data.js` at module scope, so every consumer still reads one `VIEWS`
-object. `build-data-explorer.py` reads the CSV directly, and the two drift
-guards it carried against its own regexes are gone, replaced by a stronger
-check: the CSV and the shell have to agree about which views exist, which
-neither could notice before.
+What `app.html` keeps is the structural half of each entry (lens/kind, icon,
+source, data links, embed). It merges the text in from a generated
+`views-data.js` at module scope. Every consumer still reads one `VIEWS`
+object. `build-data-explorer.py` reads the CSV directly. The two drift
+guards it ran against its own regexes are gone. A stronger check replaces
+them: the CSV and `app.html` have to agree about which views exist.
 
 `app/data-explorer/data.js` came out **byte-identical**, which is what a refactor
 onto a structured stage is supposed to leave behind.
@@ -432,7 +431,7 @@ Three things the migration turned up that generalize:
   runtime and exactly wrong to leave unchecked, since a stale payload renders as
   a plausible header with the prose silently gone.
   [`verify-views-text.mjs`](https://github.com/mehrlander/budget-drs/blob/main/app/view/tools/verify-views-text.mjs)
-  walks the CSV to the payload to the shell and was confirmed against a negative
+  walks the CSV to `views-data.js` to `app.html` and was confirmed against a negative
   control.
 * **Two verify scripts were reading the fields being moved.** Both now read the
   CSV, which is a better place to read them from.

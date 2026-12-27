@@ -1,5 +1,6 @@
 // derived-artifacts.test.mjs — every deterministic derived artifact matches
-// the source it is generated from.
+// the source it is generated from, or, where only main writes it, can still be
+// written.
 //
 // CLAUDE.md says the configured git hooks own the refresh, and they do for
 // ordinary commits and automatic local merge commits. The verification stays
@@ -15,190 +16,94 @@
 //
 // If one fails, run the command it names and commit the result.
 
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
-import { join } from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { mainOnly, readRules } from '../build/commit-rules.mjs';
+import { parseCsv } from '../build/registries-load.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { scratch } from './scratch-git.mjs';
 
-const check = (args) => spawnSync(process.execPath, args, { cwd: repoRoot, encoding: 'utf8' });
-
-test('dist/web-tools.js matches lib/', () => {
-  const r = check(['node/build/build-lib.mjs', '--check']);
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'build:lib --check failed');
+// Each file or folder, the builder that writes it, and what it is held to.
+const CHECKS = [
+  ['dist/web-tools.js matches lib/', 'build-lib.mjs'],
+  ['dist/app.js matches lib/ and the app page', 'build-app.mjs'],
+  ['dist/app.css matches the app\'s sources', 'build-app-css.mjs'],
+  ['dist/pages.css matches the pages\' sources', 'build-pages-css.mjs'],
+  ['dist/dictate.js matches lib/ and the dictation page', 'build.mjs', 'pages/dictate.html'],
+  ['pages/toss-render.html\'s generated copies match their sources', 'toss-inline.mjs'],
+  ['the page catalogs match pages/', 'pages-index.mjs'],
+  // The plugin carries its own copies, so that injecting them is a file read
+  // and not a fetch. A stale one is silent: it governs a session by old rules.
+  ['the default skill\'s vendored docs match docs/', 'vendor-docs.mjs'],
+  ['docs/house-policies.md matches its list', 'lists-md.mjs'],
+  ['the h plugin\'s skills match docs/house-policies.md', 'policy-skills.mjs'],
+  ['skills/peeves/peeves.csv matches lists/peeves.json', 'peeves-csv.mjs'],
+  ['data/skill-flows/ matches the skills\' Process sections', 'skill-flows.mjs'],
+  // An .xlsx is a ZIP, whose diff shows nothing, so this check alone holds the
+  // committed sample to its generator. Every entry is written with one date.
+  ['docs/examples/allotment-ledger.xlsx matches its generator', 'sample-workbook.mjs'],
+];
+describe('a generated file matches its sources', { concurrency: 4 }, () => {
+  for (const [name, builder, ...args] of CHECKS) test(name, async () => {
+    const child = spawn(process.execPath, ['node/build/' + builder, ...args, '--check'], { cwd: repoRoot, stdio: ['ignore', 'ignore', 'pipe'] });
+    let said = '';
+    child.stderr.on('data', (s) => { said += s; });
+    const [code] = await once(child, 'close');
+    assert.equal(code, 0, said.trim() || `${builder} --check failed`);
+  });
 });
 
-test('dist/app.js matches lib/ and the app page', () => {
-  const r = check(['node/build/build-app.mjs', '--check']);
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'build:app --check failed');
-});
-
-test('dist/dictate.js matches lib/ and the dictation page', () => {
-  const r = check(['node/build/build.mjs', 'pages/dictate.html', '--check']);
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'build:dictate --check failed');
-});
-
-test('pages/toss-render.html\'s generated copies match their sources', () => {
-  const r = check(['node/build/toss-inline.mjs', '--check']);
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'toss-inline --check failed');
-});
-
-test('the page catalogs match pages/', () => {
-  const r = check(['node/build/pages-index.mjs', '--check']);
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'pages-index --check failed');
-});
-
-test('the default skill\'s vendored docs match docs/', () => {
-  const r = check(['node/build/vendor-docs.mjs', '--check']);
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'vendor-docs --check failed');
-});
-
-test('docs/house-policies.md matches its list', () => {
-  const r = check(['node/build/lists-md.mjs', '--check']);
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'lists-md --check failed');
-});
-
-test('the h plugin\'s skills match docs/house-policies.md', () => {
-  const r = check(['node/build/policy-skills.mjs', '--check']);
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'policy-skills --check failed');
-});
-
-test('skills/peeves/peeves.csv matches lists/peeves.json', () => {
-  const r = check(['node/build/peeves-csv.mjs', '--check']);
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'peeves-csv --check failed');
-});
-
-test('docs/README.md matches the documentation registry', () => {
-  const r = check(['node/build/docs-readme.mjs', '--check']);
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'docs-readme --check failed');
-});
-
-test('the harness registry matches node/ and python/', () => {
-  const r = check(['node/build/tools-index.mjs', '--check']);
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'tools-index --check failed');
-});
-
-// The third hook-owned artifact, and it had no owner here until 2026-08-05.
-// That gap hid a real defect rather than a merely theoretical one: the JSON
-// projection the board carried until 2026-08-18 emitted its per-task keys by
-// iterating a set, so Python's per-process string hash randomization reordered
-// them on every run. Same input, different bytes, which is exactly the property
-// the generator's own closing comment claims. It went unnoticed because the
-// projection is read by machines and diffed by nobody, and because the estate
-// had only one board carrying it. It now has ten.
-test('the kits registry matches lib/kits/', () => {
-  const r = check(['node/build/kits-index.mjs', '--check']);
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'kits-index --check failed');
-});
-
-test('the components registry matches lib/alpineComponents/', () => {
-  const r = check(['node/build/components-index.mjs', '--check']);
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'components-index --check failed');
-});
-
-test('docs/examples/allotment-ledger.xlsx matches its generator', () => {
-  // A .xlsx is a ZIP and a diff cannot show what changed inside one, so the
-  // check is the only thing standing between the committed sample and a
-  // generator that has moved on. It only works because every zip entry is
-  // written with a pinned date; JSZip stamps `new Date()` by default.
-  const r = check(['node/build/sample-workbook.mjs', '--check']);
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'sample-workbook --check failed');
-});
-
-
-
-test('docs/themes.csv matches the corpus the theme graph is read from', () => {
-  const r = spawnSync('python3', ['python/duplicated-claims.py', '--emit', 'docs/themes.csv', '--check'],
-                      { cwd: repoRoot, encoding: 'utf8' });
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'themes-graph --check failed');
-});
-
-test('docs/glossary/stats.csv matches the glossary and the prose it counts', () => {
-  const r = spawnSync('python3', ['python/glossary-stats.py', '--emit', 'docs/glossary/stats.csv', '--check'],
-                      { cwd: repoRoot, encoding: 'utf8' });
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'glossary-stats --check failed');
-});
-
-test('data/comments/web-tools.json matches the comment blocks in the code', () => {
-  const r = spawnSync('python3', ['python/comment-blocks.py', '.', '--skip', 'archive/', '--skip', 'dump/', '--skip', 'research/',
-                                  '--emit', 'data/comments/web-tools.json', '--check'], { cwd: repoRoot, encoding: 'utf8' });
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'comment-blocks --check failed');
-});
-
-
-function trackerFixture() {
-  const root = mkdtempSync(join(os.tmpdir(), 'tracker-board-'));
-  const tasksDir = join(root, 'tracker', 'tasks');
-  mkdirSync(tasksDir, { recursive: true });
-  writeFileSync(join(tasksDir, 'sample-a-111111.md'), `---
-id: sample-a-111111
-title: Sample task A
-status: in-progress
-project: sessions
-opened: 2026-11-01
-session: gemini/sample
-priority: high
----
-# Sample task A
-
-- 2026-11-01: Opened.
-`);
-  writeFileSync(join(tasksDir, 'sample-b-222222.md'), `---
-id: sample-b-222222
-title: Sample task B
-status: done
-opened: 2026-10-20
-closed: 2026-10-25
----
-# Sample task B
-
-- 2026-10-25: Done.
-`);
-  return root;
-}
-
-test('the tracker board matches tracker/tasks/', () => {
-  const root = trackerFixture();
-  try {
-    const gen = spawnSync('python3',
-      [join(repoRoot, 'skills/tasks/build-board.py'), 'tracker/tasks', 'tracker/board.md'],
-      { cwd: root, encoding: 'utf8' });
-    assert.equal(gen.status, 0, (gen.stderr || '').trim() || 'build-board failed');
-    const r = spawnSync('python3',
-      [join(repoRoot, 'skills/tasks/build-board.py'), 'tracker/tasks', 'tracker/board.md', '--check'],
-      { cwd: root, encoding: 'utf8' });
-    assert.equal(r.status, 0, (r.stderr || '').trim() || 'build-board --check failed');
-  } finally {
-    rmSync(root, { recursive: true, force: true });
+// The files docs/commit-rules.csv has written on main only. refresh-derived.yml
+// writes them after each push to main, so the tree's own copies are behind it
+// and are never compared with their sources. A branch can still break the
+// writing of them, and would then break it on main. So the command that
+// workflow runs is run here, on a copy of the tree with those files emptied,
+// and then a second time, which must change nothing.
+test('the files written on main only can be written from this tree, in full, and the same twice', () => {
+  const dir = scratch('main-only-');
+  const run = (cmd, args, cwd = dir) => {
+    const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28 });
+    assert.equal(r.status, 0, `${cmd} ${args.join(' ')}: ${r.stderr || r.stdout || r.error?.message}`);
+    return r;
+  };
+  for (const f of run('git', ['ls-files', '-z', '-co', '--exclude-standard'], repoRoot).stdout.split('\0')) {
+    if (!f || !existsSync(path.join(repoRoot, f))) continue;
+    mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    copyFileSync(path.join(repoRoot, f), path.join(dir, f));
   }
-});
+  // own way: git add has to find this repository's own blobs, which scratchRepo would store again
+  run('git', ['init', '-q']);
+  writeFileSync(path.join(dir, '.git/objects/info/alternates'),
+    run('git', ['rev-parse', '--path-format=absolute', '--git-path', 'objects'], repoRoot).stdout);
+  run('git', ['add', '-Af']);
+  symlinkSync(path.join(repoRoot, 'node_modules'), path.join(dir, 'node_modules'), 'junction');
 
-// Determinism is the property the check above depends on, so assert it directly
-// rather than inferring it from one passing run: two runs over the same input
-// must produce identical bytes. A nondeterministic generator makes this gate
-// test flaky rather than false, which is the harder failure to diagnose.
-test('the board generator is byte-deterministic', () => {
-  const root = trackerFixture();
-  try {
-    const run = () => spawnSync('python3',
-      [join(repoRoot, 'skills/tasks/build-board.py'), 'tracker/tasks', 'tracker/board.md'],
-      { cwd: root, encoding: 'utf8', env: { ...process.env, PYTHONHASHSEED: 'random' } });
-    // Both CSV projections, since the fixed column order and the tag sort are
-    // separate guarantees and either could drift alone.
-    const read = () => ['tracker/board.csv', 'tracker/board-tags.csv']
-      .map(f => readFileSync(join(root, f), 'utf8')).join('\n\0\n');
-    run(); const first = read();
-    run(); const second = read();
-    assert.equal(second, first, 'build-board.py emitted different bytes for identical input');
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+  const outputs = [...new Set(readRules(repoRoot).filter(mainOnly).flatMap(r => r.outputs))];
+  const edit = run('git', ['check-attr', '-z', 'edit', '--', ...outputs]).stdout.split('\0');
+  const read = (root, f) => readFileSync(path.join(root, f), 'utf8');
+  const rows = (f, text) => (f.endsWith('.csv') ? parseCsv(text) : f.endsWith('.json') ? JSON.parse(text).files : text.match(/^- \[/gm) || []).length;
+  // A file with authored columns keeps its rows, and has its computed cells filled.
+  outputs.forEach((f, i) => { if (edit[i * 3 + 2] === 'regenerated') writeFileSync(path.join(dir, f), ''); });
 
-// The plugin carries its own copies of the two conventions docs so that
-// injecting them is a file read instead of a fetch. A copy is the easiest kind
-// of derived artifact to forget, because nothing about editing docs/ suggests
-// that a second file exists, and a stale copy is silent: it injects confidently
-// and governs the session with last month's rules.
+  const write = () => {
+    const said = run(process.execPath, ['node/build/commit-rules.mjs', '--all', '--main']).stderr;
+    assert.equal(said.split('\n').filter(l => l.startsWith('commit-rules:')).join('\n'), '');
+    return outputs.map(f => read(dir, f));
+  };
+  const first = write();
+  outputs.forEach((f, i) => {
+    const n = rows(f, first[i]), held = rows(f, read(repoRoot, f));
+    assert.ok(n && n * 2 >= held, `${f}: ${n} rows written, where the copy from main has ${held}`);
+  });
+  write().forEach((text, i) => assert.ok(text === first[i], `${outputs[i]}: a second run wrote different bytes`));
+
+  // With the files current, the registries' own checks hold in full.
+  const env = { ...process.env, MAIN_ONLY_FILES: 'current' };
+  delete env.NODE_TEST_CONTEXT;
+  const r = spawnSync(process.execPath, ['node/test/properties-registry.test.mjs'], { cwd: dir, env, encoding: 'utf8' });
+  assert.equal(r.status, 0, 'written from this tree, a registry breaks a rule of properties-registry.test.mjs:\n' + r.stdout.slice(r.stdout.search(/^not ok/m)));
+});

@@ -28,6 +28,12 @@ Files: [`map/`](map/), one mark for each of the Map's tab groups, each a miniatu
 
 Files: [`primitives/`](primitives/), one mark for each column primitive in [column-primitives.md](../column-primitives.md#the-four), named for its value. [`docs/vocabularies.csv`](../vocabularies.csv) names each file in the `icon` column of that primitive's row, and the Map's Data tab draws it, in the primitive's colour, on each column declared with that primitive.
 
+### Lineup mark
+
+<img src="lineup.svg" width="48" height="48" alt="lineup mark">
+
+File: [`lineup.svg`](lineup.svg), drawn by [`lib/kits/lineup.js`](../../lib/kits/lineup.js) at the start of a lineup's option strip ([choice forms](../forms/README.md)).
+
 ## Drawn marks
 
 Project, program and agent icons, and the repository and Map marks above, are SVGs drawn to these rules:

@@ -51,6 +51,7 @@ export default async (page) => {
   const name = 'range-notes.xlsx';
   await page.evaluate(async ({ bytes, name, REPO, PATH }) => {
     const VR = window.ViewRegistry;
+    await VR.prepare('sheet');   // so that mountRangeNotes, below, is there to wrap
     await VR.loadLib('kits/notes.js');
     window.TOKEN = 'scenario';
     const about = (sheet, a) => `${REPO}:${PATH}#${encodeURIComponent(sheet)}!${a}`;

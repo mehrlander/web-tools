@@ -32,55 +32,47 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { put, scratch } from './scratch-git.mjs';
 
 const script = path.join(repoRoot, 'python', 'bound-boolean-attrs.py');
 
 // Returns { code, out }. The script exits 1 under --check when it finds
 // anything, so a non-zero exit is an outcome here rather than a failure.
-function run(args) {
-  try {
-    const out = execFileSync('python3', [script, ...args], { cwd: repoRoot, encoding: 'utf8' });
-    return { code: 0, out };
-  } catch (e) {
-    return { code: e.status, out: (e.stdout || '') + (e.stderr || '') };
-  }
-}
+const run = (args, cwd = repoRoot) => {
+  const r = spawnSync('python3', [script, ...args], { cwd, encoding: 'utf8' });
+  return { code: r.status, out: r.stdout + r.stderr };
+};
 
-function withFile(body, fn) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'boolattr-'));
-  const f = path.join(dir, 'probe.html');
-  writeFileSync(f, body);
-  try { return fn(f); } finally { rmSync(dir, { recursive: true, force: true }); }
-}
+const withFile = (body, fn) => fn(path.join(put(scratch('boolattr-'), { 'probe.html': body }), 'probe.html'));
 
-// One line per case, so a failure names the shape rather than a line number.
-const flag = (expr) => withFile(`<button :disabled="${expr}"></button>`, (f) => run([f]).out);
+// Every expression on a line of its own in one probe: scan() is the whole
+// report, flagged() the expressions reported.
+const scan = (...exprs) => withFile(exprs.map((e) => `<button :disabled="${e}"></button>\n`).join(''), (f) => run([f]).out);
+const flagged = (...exprs) => {
+  const lines = new Set([...scan(...exprs).matchAll(/probe\.html:(\d+): /g)].map((m) => +m[1]));
+  return exprs.filter((e, i) => lines.has(i + 1));
+};
 
 test('a bare property read is flagged, and the fix is offered', () => {
-  const out = flag('L.sealed');
+  const out = scan('L.sealed');
+  assert.match(out, /an undefined here SETS the attribute/);
   assert.match(out, /:disabled="L\.sealed"/);
   assert.match(out, /:disabled="!!L\.sealed"/, 'the fix is always the same');
 });
 
 test('every accessor shape that only fetches is flagged', () => {
-  for (const expr of ['L.sealed', 'a?.b', 'a.b.c', 'slots[id].loading', 'aSeg().busy', 'a().b?.c']) {
-    assert.match(flag(expr), /an undefined here SETS the attribute/, expr);
-  }
+  const all = ['L.sealed', 'a?.b', 'a.b.c', 'slots[id].loading', 'aSeg().busy', 'a().b?.c'];
+  assert.deepEqual(flagged(...all), all);
 });
 
 test('an operator that ANSWERS FOR ITS TYPE is left alone', () => {
   // This is the half a looser scan gets wrong, and it is most of the tree.
   // Negation, comparison and a ternary all produce their own value; `||` and
   // `&&` do not, which is the next test.
-  for (const expr of ['!!L.sealed', '!a.b', 'a.b === 1',
-                      'a.b ? 1 : 0', 'guard.on !== false']) {
-    assert.match(flag(expr), /bound-boolean-attrs: none/, expr);
-  }
+  assert.deepEqual(flagged('!!L.sealed', '!a.b', 'a.b === 1', 'a.b ? 1 : 0', 'guard.on !== false'), []);
 });
 
 // ── The last operand of || and && ────────────────────────────────────────
@@ -97,40 +89,33 @@ test('an operator that ANSWERS FOR ITS TYPE is left alone', () => {
 // because bind() removes an attribute only for null, undefined and false.
 
 test('the last operand of a || or && chain IS the value, so a bare one is flagged', () => {
-  for (const expr of ['!token || saving', 'a.b || c.d', '!a.b && x.y', 'loading || err',
-                      'a || b || c']) {
-    assert.match(flag(expr), /an undefined here SETS the attribute/, expr);
-  }
-  assert.match(flag('!token || saving'), /:disabled="!!\(!token \|\| saving\)"/,
+  const all = ['!token || saving', 'a.b || c.d', '!a.b && x.y', 'loading || err', 'a || b || c'];
+  assert.deepEqual(flagged(...all), all);
+  assert.match(scan('!token || saving'), /:disabled="!!\(!token \|\| saving\)"/,
     'the fix WRAPS, since !! in front would negate only the first operand');
 });
 
 test('a last operand that answers for itself ends the chain', () => {
-  for (const expr of ['!token || !!saving', "s || 'x'", 'a || b === 1', 'x && !y.z',
-                      'a || fn(b, c)', 'a || (b ? 1 : 0)']) {
-    assert.match(flag(expr), /bound-boolean-attrs: none/, expr);
-  }
+  assert.deepEqual(flagged('!token || !!saving', "s || 'x'", 'a || b === 1', 'x && !y.z', 'a || fn(b, c)', 'a || (b ? 1 : 0)'), []);
 });
 
 test('splitting is by TOP-LEVEL operator only', () => {
-  // An operator inside a call, an index, or a string does not divide the
-  // expression, so none of these is read as a chain with a bare tail.
-  for (const expr of ['fn(a || b)', 'items[i || 0].ready === true', '!!(a || b)']) {
-    assert.match(flag(expr), /bound-boolean-attrs: none/, expr);
-  }
+  // An operator inside a call or an index does not divide the expression, so
+  // none of these is read as a chain with a bare tail.
+  assert.deepEqual(flagged('fn(a || b)', 'items[i || 0].ready === true', '!!(a || b)'), []);
+  // A bracket inside a string opens nothing, so the && after it still divides.
+  assert.deepEqual(flagged("s !== '(' && x.y"), ["s !== '(' && x.y"]);
 });
 
 test('a call with arguments is a contract, not a field that may be missing', () => {
   // `isStaging(row.repo, row.name)` and its kind are the noise a chain-ending
   // rule would add; the author wrote the function to answer this question.
-  assert.match(flag('isStaging(row.repo, row.name)'), /none/);
-  assert.match(flag('fn(a.b)'), /none/);
+  assert.deepEqual(flagged('isStaging(row.repo, row.name)', 'fn(a.b)'), []);
 });
 
 test('an expression with no dot cannot reach the coercion at all', () => {
   // Alpine's own condition: it fires only on expression.match(/\./).
-  assert.match(flag('busy'), /none/);
-  assert.match(flag('flags[key]'), /none/);
+  assert.deepEqual(flagged('busy', 'flags[key]'), []);
 });
 
 test('only Alpine boolean attributes are in scope', () => {
@@ -157,4 +142,10 @@ test('--check exits non-zero on a finding and zero on a clean tree', () => {
 test('no bound boolean attribute in lib, pages, app, popups or a skill demo can be undefined', () => {
   const { code, out } = run(['--check']);
   assert.equal(code, 0, 'bound-boolean-attrs found bindings that set the attribute:\n' + out);
+});
+
+test('with no paths given, lib, pages, app, popups and the skill demos are all scanned', () => {
+  const files = ['lib/a.js', 'pages/a.html', 'app/index.html', 'popups/a.html', 'skills/demo/demo.html'];
+  const { out } = run([], put(scratch('boolattr-roots-'), Object.fromEntries(files.map((f) => [f, '<button :disabled="a.b"></button>']))));
+  for (const f of files) assert.ok(out.includes(path.normalize(f) + ':1:'), `${f} is scanned: ${out}`);
 });

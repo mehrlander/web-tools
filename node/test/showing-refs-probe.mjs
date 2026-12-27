@@ -24,6 +24,8 @@
 // go to the deployed renderer, which the harness serves from this working tree,
 // so they measure the renderer as it will be once merged, not as it is live.
 // Not part of `npm test` (needs a browser).
+//
+// test:browser: skip, prints what an experiment measured, and holds nothing to it
 
 import http from 'node:http';
 import path from 'node:path';

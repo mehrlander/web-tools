@@ -49,14 +49,32 @@ test('target prefers the toss route, and a row with neither opens nowhere', () =
   assert.equal(FormatId.target(by('audit/1'), ADDR), `pages/toss-render.html#audit=${ADDR}`);
   assert.equal(FormatId.target(by('user-call/1'), ADDR), `pages/user-call.html#src=${ADDR}`);
   assert.equal(FormatId.target(by('swarm/1'), ADDR), `pages/swarm.html#src=${ADDR}`);
+  assert.equal(FormatId.target({ route: 'audit', opens: 'pages/user-call.html#src' }, ADDR), `pages/toss-render.html#audit=${ADDR}`);
   assert.equal(FormatId.target(by('note'), ADDR), null);
 });
+
+test('a page that reads its store by name takes the file name, and an address with no .json file opens nowhere', () => {
+  const by = (id) => rows.find((r) => r.id === id);
+  assert.equal(FormatId.pick({ schema: 'matter/1', id: 'held-wording-2' }, rows).id, 'matter/1');
+  assert.equal(FormatId.target(by('matter/1'), 'mehrlander/web-tools-private@main:matters/held-wording-2.json'), 'pages/matter.html#id=held-wording-2');
+  assert.equal(FormatId.target(by('compaction/1'), 'mehrlander/web-tools-private:sessions/compactions/2026/11/2026-11-26-28cc5a0f-20261128T045132Z.json'),
+    'pages/compactions.html#at=2026-11-26-28cc5a0f-20261128T045132Z');
+  assert.equal(FormatId.target(by('matter/1'), 'mehrlander/web-tools-private:matters/'), null);
+});
+
+// The ids a document writes, read here rather than by the kit, so a key the kit
+// stops reading is a miss.
+const written = (doc) => [doc?.manifest, doc].flatMap((at) => ['profile', 'schema', 'kind', 'format', 'envelope'].map((key) => {
+  const v = at?.[key];
+  return { key, id: typeof v === 'string' ? v : `${v?.name}/${v?.version}` };
+}));
 
 // Reads every tracked JSON file. Test selection cannot skip it on a JSON change.
 test('the tracked corpus: a document that writes a registered id resolves to its row', (t) => {
   const ids = new Set(rows.map((r) => r.id));
   const files = spawnSync('git', ['-c', 'core.quotepath=off', 'ls-files', '-z', '*.json', '*.surface'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1e8 })
     .stdout.split('\0').filter((f) => f && !/^(dist|data\/comments)\//.test(f));
+  for (const r of rows.filter((r) => r.id_key !== 'none' && r.id.includes('/'))) assert.equal(FormatId.pick({ [r.id_key]: r.id }, rows)?.id, r.id, `${r.id} under ${r.id_key}`);
   let parsed = 0, skipped = 0, resolved = 0;
   const misses = [];
   for (const f of files) {
@@ -64,7 +82,7 @@ test('the tracked corpus: a document that writes a registered id resolves to its
     let doc;
     try { if (statSync(p).size > 3e6) throw 0; doc = JSON.parse(readFileSync(p, 'utf8')); } catch { skipped++; continue; }
     parsed++;
-    const claims = FormatId.identify(doc).filter((c) => ids.has(c.id));
+    const claims = written(doc).filter((c) => ids.has(c.id));
     const hit = FormatId.pick(doc, rows);
     if (hit) resolved++;
     else if (claims.length) misses.push(`${f}: writes ${claims.map((c) => `${c.id} under ${c.key}`).join(', ')}; the row says ${claims.map((c) => rows.find((r) => r.id === c.id).id_key).join(', ')}`);

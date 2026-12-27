@@ -11,7 +11,6 @@
   await gh.load('kits/cm6.js');
   await gh.load('kits/proof.js');
   await gh.load('kits/vanilla-demo.js');
-  await gh.load('kits/io.js');     // io.pick() supplies the real file/gesture
   await gh.load('kits/xlsx.js');   // host-kind snippets call window.xlsxKit
 
   // The drop target is the repo's own component, and an Alpine component has
@@ -79,14 +78,19 @@ Alpine.initTree(zone);`
     },
     {
       title: 'Read a real .xlsx',
-      intro: 'The other way in, for a page with no drop target: press Run and io.pick() opens a file dialog. It lands on the same window.__xlsx, so either section arms the ones below.',
+      intro: 'The other way in, for a page with no drop target: press Run and a file dialog opens. It lands on the same window.__xlsx, so either section arms the ones below.',
       examples: [
         {
           title: 'readZip + summary',
           prose: `<code class="${c()}">readZip</code> unzips the file (lazy-loading JSZip on first call) and walks every <code class="${c()}">.xml</code>/<code class="${c()}">.rels</code> part. <code class="${c()}">summary</code> reduces the result to one line: how many XML element-paths were found, and how many are wired into something the kit recognizes (a sheet, shared strings, styles, comments, calc chain, relationships…).`,
           lang: 'js', kind: 'parent',
           code:
-`const buf = await io.pick('.xlsx');
+`const file = await new Promise((done) => {
+  const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.xlsx' });
+  input.onchange = () => done(input.files[0]);
+  input.click();
+});
+const buf = await file.arrayBuffer();
 const result = await xlsxKit.readZip(buf);
 window.__xlsx = result;   // stashed for the snippets below
 

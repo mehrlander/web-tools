@@ -8,11 +8,12 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, rmSync, writeFileSync, chmodSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync, writeFileSync, chmodSync, mkdirSync, symlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { put, scratch } from './scratch-git.mjs';
 
 const GUARD = path.join(repoRoot, 'skills/hooks/ask-question-guard.sh');
 const REFRESH = path.join(repoRoot, 'skills/hooks/refresh-plugin.sh');
@@ -44,6 +45,23 @@ test('both hooks are registered once, through the plugin root', () => {
   assert.equal(r[0].hooks.length, 1);
   assert.equal(r[0].matcher, 'startup|resume', 'resume too: an expired session reopens in a fresh container');
   for (const e of [...g, ...r]) assert.match(e.hooks[0].command, /\$\{CLAUDE_PLUGIN_ROOT\}/);
+});
+
+const WRAPUP = path.join(repoRoot, 'skills/hooks/wrapup-guard.sh');
+const wrapup = (payload) => execFileSync('bash', [WRAPUP], { input: payload, encoding: 'utf8' }).trim();
+
+test('the WrapUp guard denies WrapUp, points to the closing state, and is silent otherwise', () => {
+  const d = JSON.parse(wrapup(JSON.stringify({ tool_name: 'WrapUp', tool_input: { recap: 'x' } }))).hookSpecificOutput;
+  assert.equal(d.permissionDecision, 'deny');
+  assert.match(d.permissionDecisionReason, /closing state/);
+  for (const payload of ['not json', '{}', JSON.stringify({ tool_name: 'AskUserQuestion' }),
+                         JSON.stringify({ tool_name: 'mcp__x__WrapUp' })]) {
+    assert.equal(wrapup(payload), '', `silent on ${payload.slice(0, 30)}`);
+  }
+  const g = (HOOKS.PreToolUse || []).filter(e => e.hooks.some(h => h.command.includes('wrapup-guard.sh')));
+  assert.equal(g.length, 1);
+  assert.equal(g[0].matcher, 'WrapUp');
+  assert.match(g[0].hooks[0].command, /\$\{CLAUDE_PLUGIN_ROOT\}/);
 });
 
 // The refresher drives the claude CLI. A stub on PATH records the calls and
@@ -88,9 +106,11 @@ exit 0
 });
 
 test('the refresher exits quietly where there is no claude CLI', () => {
-  const out = execFileSync('bash', [REFRESH], {
-    input: '', encoding: 'utf8', env: { ...process.env, PATH: '/usr/bin:/bin' },
-  });
+  // A home with a plugin pin, and a PATH that holds only what the script runs.
+  const home = scratch('refresh-plugin-');
+  put(home, { '.claude/plugins/installed_plugins.json': { plugins: { 'portable@web-tools': [{ scope: 'user', version: 'aaa' }] } } });
+  for (const tool of ['bash', 'cat', 'python3']) symlinkSync(execFileSync('which', [tool], { encoding: 'utf8' }).trim(), path.join(home, tool));
+  const out = execFileSync('bash', [REFRESH], { input: '', encoding: 'utf8', env: { HOME: home, PATH: home } });
   assert.equal(out.trim(), '');
 });
 

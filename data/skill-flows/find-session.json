@@ -1,0 +1,66 @@
+{
+  "schema": "flow/1",
+  "title": "find-session",
+  "repo": "mehrlander/web-tools",
+  "source": {
+    "path": "skills/find-session/SKILL.md",
+    "section": "Process"
+  },
+  "actors": [
+    {
+      "id": "skill",
+      "label": "find-session",
+      "icon": "ph-sparkle"
+    }
+  ],
+  "steps": [
+    {
+      "id": "reach-the-archive",
+      "actor": "skill",
+      "label": "Reach the archive",
+      "gloss": "The session archive in web-tools-private records the Claude Code sessions that had it checked out.",
+      "more": "Work in a web-tools-private checkout. Where none is in or beside the project root, attach and clone one as the `session-logging` skill describes. Run `git pull --ff-only origin main` in it first.",
+      "artifacts": [
+        {
+          "kind": "skill",
+          "label": "session-logging",
+          "path": "skills/session-logging/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "actor": "skill",
+      "label": "Search",
+      "gloss": "Search with `sessions/tools/search.py`, starting from the most distinctive phrase the request offers.",
+      "more": "Its `--help` lists the filters, which combine with AND. Do not raw-grep session files; sharded rows are missed.\n- For a pull request, the session is named by the `Claude-Session` line in its head commit's message.",
+      "artifacts": [
+        {
+          "kind": "script",
+          "label": "sessions/tools/search.py",
+          "path": "sessions/tools/search.py",
+          "repo": "mehrlander/web-tools-private"
+        }
+      ]
+    },
+    {
+      "id": "answer",
+      "actor": "skill",
+      "label": "Answer",
+      "gloss": "Answer in the shape above, the clause drawn from the prompt that matched."
+    },
+    {
+      "id": "log-the-find",
+      "actor": "skill",
+      "label": "Log the find",
+      "gloss": "Log the find on the floor panel's Finds page using `finds.py` (`finds.py add \"<summary>\" --ask \"<owner's words>\" --hit session <link> \"<title>\"`, or `finds.py again <id>` for an existing entry) and paste its output.",
+      "artifacts": [
+        {
+          "kind": "script",
+          "label": "finds.py",
+          "path": "skills/find-session/finds.py"
+        }
+      ]
+    }
+  ]
+}

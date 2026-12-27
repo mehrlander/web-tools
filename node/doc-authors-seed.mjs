@@ -43,7 +43,7 @@ export function history(dir, ref, base = '') {
 // records, which name no branch to scan, so the index is all the seed reads.
 function registryFiles(registry, ref = '') {
   if (!ref) return new Map([['state/docs.json', readFileSync(path.join(registry, 'state/docs.json'), 'utf8')]]);
-  const entries = git(registry, 'ls-tree', '-r', ref, '--', 'state/docs.json').trim().split('\n').flatMap(line => {
+  const entries = git(registry, 'ls-tree', '-r', '-z', ref, '--', 'state/docs.json').split('\0').flatMap(line => {
     const m = /^\d+ blob ([0-9a-f]+)\t(.+)$/.exec(line);
     return m ? [{ sha: m[1], path: m[2] }] : [];
   });

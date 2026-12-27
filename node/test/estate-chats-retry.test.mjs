@@ -17,13 +17,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
 const CHATS = 'me/chats';
-
-// Every frontier read, so the test can count attempts rather than infer them.
-let FRONTIER_READS = 0;
-let FRONTIER_OK = false;
 
 const FRONTIER = {
   archived_through: '2026-06-01',
@@ -35,36 +33,24 @@ const JULY = [
   { url: 'https://claude.ai/chat/aaa', date: '2026-07-06', title: 'One', tags: ['x'], summary: 's' },
 ];
 
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'recently'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async req() { return { default_branch: 'main', description: '', private: true, pushed_at: '' }; }
-  async save() { return {}; }
-  async get(name) {
-    if (this.repo !== CHATS) throw Object.assign(new Error('404'), { status: 404 });
-    if (name.endsWith('frontier.json')) {
-      FRONTIER_READS++;
-      // A runaway loader starves the test rather than failing it: the mounted
-      // x-effect spins in the microtask queue and nothing else gets to run, so
-      // a regression would surface as a suite TIMEOUT with no message. This cap
-      // turns it back into a loud, located failure.
-      if (FRONTIER_READS > 50) throw new Error('runaway loader: frontier read ' + FRONTIER_READS + ' times');
-      if (!FRONTIER_OK) throw Object.assign(new Error('404'), { status: 404 });
-      return { text: JSON.stringify(FRONTIER) };
-    }
-    if (name.endsWith('summaries/by-month/2026-07.json')) return { text: JSON.stringify(JULY) };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-}
+const FRONTIER_FILE = 'annotations/catalog/frontier.json', JULY_FILE = 'annotations/summaries/by-month/2026-07.json';
+const gh = fakeGH({ answers: { '/user/repos': [] } });
+const reads = () => gh.reads.filter(r => r.endsWith('frontier.json')).length;
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.gh = { load: async () => {} };
+// Attempts are counted at the kit, since inside its failure backoff a second one
+// is refused without a read. A runaway loader starts with the mount and would
+// starve the test rather than fail it, so past a limit the load never answers.
+let attempts = 0, kit;
+Object.defineProperty(window, 'chatArchive', { get: () => kit, set(v) {
+  const load = v.loadFrontier;
+  kit = { ...v, loadFrontier: (o) => ++attempts > 20 ? new Promise(() => {}) : load(o) };
+} });
 const shell = {
   REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', CHATS_REPO: CHATS,
   quickLinks: [], hasToken: () => true, _authState: 'auth', view: 'chats',
@@ -83,10 +69,12 @@ const Alpine = await startAlpine(window, [
   'lib/kits/repo-sessions-cache.js',
   'lib/kits/surface.js',
   'lib/kits/chat-archive.js',
-  'lib/alpineComponents/estate.js',
+  'lib/kits/assistant-mark.js',
+  ...ESTATE_FILES,
   'lib/alpineComponents/chats-view.js',
 ]);
 const estate = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(estate);
 // The pane is its own component, mounted inside the estate.
 const data = await until(() => Alpine.$data(window.document.querySelector('[x-data^="chatsView"]')), 'the Chats pane mounts');
 
@@ -98,16 +86,16 @@ test('chats is an Activity sub-tab and resolves its own view key', () => {
 });
 
 test('a failing load is attempted once, however often the loader is re-entered', async () => {
-  FRONTIER_OK = false;
   // Mounting the component already ran the effect once, which is itself the
   // guard working; reset to a known pre-attempt state so the count below is
   // about re-entry rather than about what mounting did.
-  FRONTIER_READS = 0;
+  gh.reads.length = 0;
+  attempts = 0;
   data.chatsTried = false;
   data.chatsErr = '';
   window.chatArchive.forget();
   await data.loadChats();
-  assert.equal(FRONTIER_READS, 1, 'the first attempt reads');
+  assert.equal(reads(), 1, 'the first attempt reads');
   assert.ok(data.chatsErr, 'and the failure is reported rather than swallowed');
   assert.equal(data.chatsBusy, false, 'the spinner clears');
 
@@ -115,7 +103,7 @@ test('a failing load is attempted once, however often the loader is re-entered',
   // true then false, chatsErr was set). Each of those re-entries is the loop's
   // first iteration; none of them may start a second load.
   for (let i = 0; i < 25; i++) await data.loadChats();
-  assert.equal(FRONTIER_READS, 1, 'a failed load never relaunches itself');
+  assert.equal(attempts, 1, 'a failed load never relaunches itself');
 });
 
 test('the error survives re-entry, so the pane keeps saying what went wrong', async () => {
@@ -125,9 +113,9 @@ test('the error survives re-entry, so the pane keeps saying what went wrong', as
 });
 
 test('an explicit retry clears the guard and the backoff, and succeeds', async () => {
-  FRONTIER_OK = true;
+  Object.assign(gh.files, { [`${CHATS}:${FRONTIER_FILE}`]: FRONTIER, [`${CHATS}:${JULY_FILE}`]: JULY });
   await data.retryChats();
-  assert.equal(FRONTIER_READS, 2, 'Retry re-reads rather than being refused by the backoff');
+  assert.equal(reads(), 2, 'Retry re-reads rather than being refused by the backoff');
   assert.equal(data.chatsErr, '', 'and the error clears on success');
   assert.equal(data.chatBanner.archivedThrough, '2026-06-01');
   // Alpine hands back reactive proxies: structurally equal, never
@@ -138,7 +126,31 @@ test('an explicit retry clears the guard and the backoff, and succeeds', async (
 });
 
 test('a settled load is not re-attempted either', async () => {
-  const before = FRONTIER_READS;
+  const before = reads();
   for (let i = 0; i < 10; i++) await data.loadChats();
-  assert.equal(FRONTIER_READS, before, 'the success path is idempotent for the same reason');
+  assert.equal(reads(), before, 'the success path is idempotent for the same reason');
+});
+
+test('a refused month is a failure to retry, never an empty month', async () => {
+  FRONTIER.providers.Claude.months = ['2026-06', '2026-07'];
+  data.chatFrontier = JSON.parse(JSON.stringify(FRONTIER));
+  gh.files['annotations/summaries/by-month/2026-06.json'] = 403;
+  await data.loadMoreChats();
+  assert.match(data.chatsErr, /403/, 'the status reaches the reader');
+  assert.deepEqual([...data.chatLoadedMonths], ['2026-07'], 'and the month does not count as loaded');
+  gh.files['annotations/summaries/by-month/2026-06.json'] = [];
+  await data.retryChats();
+  assert.equal(data.chatsErr, '');
+  assert.deepEqual([...data.chatLoadedMonths], ['2026-07', '2026-06'], 'Retry asks for the month that failed');
+});
+
+test('reading again sees an export that landed since: the frontier and its months', async () => {
+  JULY.push({ url: 'https://chatgpt.com/c/bbb', date: '2026-07-20', title: 'Two', tags: [], summary: 's' });
+  FRONTIER.providers.Claude.months = ['2026-07', '2026-08'];
+  await data.retryChats();
+  assert.deepEqual([...data.chatLoadedMonths], ['2026-08'], 'opened at the month the export added');
+  await data.loadMoreChats();
+  assert.equal(data.chatRows.length, 2, 'and an older month as the export left it');
+  const marks = () => [...window.document.querySelectorAll('[data-part="item"] > div > [role="img"]')].filter((m) => m.querySelector('svg')).map((m) => m.getAttribute('aria-label'));
+  await until(() => marks().sort().join() === 'ChatGPT,Claude', 'each chat under its provider\'s mark and name');
 });

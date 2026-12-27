@@ -1,5 +1,9 @@
 namespace WebTools.Desktop;
 
+public record PhoneResultFile(string Name, string Path, long Bytes);
+public record PhoneResult(string Reply, string SourceKind, string? Message, DateTimeOffset RecordedAt,
+    string SourceUrl, List<PhoneResultFile> Files, bool FilesUnavailable = false);
+
 public record PhoneItem(string Key, string Id, string Kind, string Provider, string Location,
     string Title, string State, string Detail, DateTimeOffset At, DateTimeOffset CreatedAt,
     bool NeedsAttention, bool IsNew, string? Url, SessionCheckpoint? Checkpoint = null, SessionTurn? Turn = null, LocalWork? Work = null, string? SessionUrl = null,
@@ -101,5 +105,14 @@ public static class PhoneActivity
         if (job is null) return null;
         var text = job.State == "declined" ? Activity.Nonblank(job.Message, job.Reply) : Activity.Nonblank(job.Reply, job.Message);
         return text[..Math.Min(text.Length, 20000)];
+    }
+
+    public static PhoneResult? Result(LenovoSnapshot snapshot, string id)
+    {
+        if (!Activity.ValidId(id) || Reply(snapshot, id) is not { } reply) return null;
+        var job = snapshot.Activity.Errands.Single(j => j.Id == id);
+        var message = job.Message;
+        if (message?.Length > 20000) message = message[..20000];
+        return new(reply, job.ReplySourceKind, message, job.UpdatedAt, NavigationPolicy.ErrandUrl(id, true), []);
     }
 }

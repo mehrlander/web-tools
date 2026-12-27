@@ -115,10 +115,7 @@ def js_comments(src, base_line=1):
             out.append((line, "block", body))
             line += body.count("\n")
             i = j + 2
-        elif c == "/" and not (
-            PREV_OPERAND.search(_tail(src, i))
-            and not KEYWORD_BEFORE_REGEX.search(_tail(src, i))
-        ):
+        elif c == "/" and _regex_at(src, i):
             i = _skip_regex(src, i, n)
         elif c in "\"'":
             j, i = i, _skip_quoted(src, i, n, c)
@@ -142,6 +139,12 @@ def _tail(src, i):
     while j >= 0 and src[j].isspace():
         j -= 1
     return src[max(0, j - 63):j + 1]
+
+
+def _regex_at(src, i):
+    """Whether the '/' at `i` opens a regex literal rather than divides."""
+    before = _tail(src, i)
+    return not (PREV_OPERAND.search(before) and not KEYWORD_BEFORE_REGEX.search(before))
 
 
 def _skip_regex(src, i, n):
@@ -176,21 +179,47 @@ def _skip_quoted(src, i, n, q):
 
 
 def _skip_template(src, i, n):
-    j, depth = i + 1, 0
-    while j < n:
+    j = i + 1
+    while j < n and src[j] != "`":
         if src[j] == "\\":
             j += 2
-            continue
-        if src[j] == "$" and j + 1 < n and src[j + 1] == "{":
-            depth += 1
-            j += 2
-            continue
-        if depth and src[j] == "}":
-            depth -= 1
-        elif src[j] == "`" and not depth:
-            break
-        j += 1
+        elif src[j] == "$" and src[j + 1:j + 2] == "{":
+            j = _skip_interpolation(src, j + 2, n)
+        else:
+            j += 1
     return j + 1
+
+
+def _skip_interpolation(src, j, n):
+    """Past the closing brace of a template's `${ }`, from just after its opening.
+
+    What stands in it is code, with braces, strings, templates, comments and
+    regexes of its own. lib/kits/comment-view.js holds the same walk.
+    """
+    depth = 1
+    while j < n:
+        c, following = src[j], src[j + 1:j + 2]
+        if c in "\"'":
+            j = _skip_quoted(src, j, n, c)
+        elif c == "`":
+            j = _skip_template(src, j, n)
+        elif c == "/" and following == "/":
+            end = src.find("\n", j)
+            j = n if end < 0 else end
+        elif c == "/" and following == "*":
+            end = src.find("*/", j + 2)
+            j = n if end < 0 else end + 2
+        elif c == "/" and _regex_at(src, j):
+            j = _skip_regex(src, j, n)
+        else:
+            j += 1
+            if c == "{":
+                depth += 1
+            elif c == "}":
+                depth -= 1
+                if not depth:
+                    return j
+    return j
 
 
 def coalesce(comments):

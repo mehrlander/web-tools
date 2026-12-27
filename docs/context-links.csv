@@ -4,3 +4,4 @@ hook-dispatch,wt-session-hooks,runs,Runs eligible checkout .claude/hooks/session
 hook-invoke-default,plugin-default,prompts,Asks the assistant to invoke /portable:default when the conventions did not arrive through imports.
 plugin-default,plugin-surfacing,asks to read,Reading the instructions requires a separate assistant action after skill invocation.
 plugin-default,plugin-writing,asks to read,Reading the instructions requires a separate assistant action after skill invocation.
+plugin-default,plugin-mandate,asks to read,Reading the instructions requires a separate assistant action after skill invocation.

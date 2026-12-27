@@ -22,6 +22,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, repoRoot, startAlpine } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 
 const load = (rel) => {
   const w = {};
@@ -163,9 +164,10 @@ const Alpine = await startAlpine(window, [
   'lib/kits/branch-status.js',
   'lib/kits/guide-render.js',
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 
 const SESS = (id) => `https://claude.ai/code/session_${id}`;
 const setUp = ({ branches, records, showing }) => {
@@ -227,4 +229,17 @@ test('a session with no branches has no strip, and the detail draws none', () =>
                                     ended: '2026-09-14T00:10:00Z', repos: [], branches: [],
                                     mins: 10, ask: 'read something' }] });
   assert.deepEqual([...data.sessionPages({ id: 'lone' })], []);
+});
+
+test('a branch listed twice under a session gives each page once', () => {
+  const row = { sessions: [SESS('BBB')] };
+  setUp({
+    branches: [branchRow('claude/one', ['pages/solo.html'], row), branchRow('claude/one', ['pages/solo.html'], row)],
+    records: [{ id: 'rec2', agent: SESS('BBB'), day: '2026-09-14',
+                started: '2026-09-14T00:00:00Z', ended: '2026-09-14T01:00:00Z',
+                repos: [], branches: [], mins: 60, ask: 'build the thing' }],
+    showing: SHOWING,
+  });
+  assert.equal(data.sessionBranchesById.get('rec2').length, 2, 'the join keeps both rows');
+  assert.deepEqual([...data.sessionPages({ id: 'rec2' }).map(c => c.label)], ['solo.html']);
 });

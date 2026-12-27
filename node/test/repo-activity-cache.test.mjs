@@ -6,14 +6,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit, runLib, withReads, STATE_FILES } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
-const src = readFileSync(path.join(repoRoot, 'lib/kits/repo-activity-cache.js'), 'utf8');
-const window = {};
-new Function('window', src)(window);
-const A = window.RepoActivityCache;
+const A = loadKit('repo-activity-cache').RepoActivityCache;
 
 const commit = (sha, day) => ({ sha, msg: 'c' + sha, date: `2026-07-${String(day).padStart(2, '0')}T00:00:00Z`, author: 'me' });
 
@@ -115,6 +111,8 @@ test('changedRepos names movers and membership changes, sorted', () => {
   const left = A.buildCache(a, { 'o/a': { counts: { branches: 1 } } }, 't4');
   assert.deepEqual(A.changedRepos(a, left), ['o/b']);          // so does a leaver
   assert.equal(A.cacheChanged(a, left), true);                 // and the gate agrees
+  const both = A.buildCache(a, { 'o/b': { counts: { branches: 2 } }, 'o/a': { counts: { branches: 2 } }, 'o/0': {} }, 't5');
+  assert.deepEqual(A.changedRepos(a, both), ['o/0', 'o/a', 'o/b'], 'by name, whatever order the crawl met them in');
 });
 
 test('recentStream merges and caps across repos, newest-first, repo-tagged', () => {
@@ -304,6 +302,7 @@ const STATE_SUBJECTS = [
   'Log activity crawl calls (state/calls.json)',
   'Log tab traffic (logs/traffic)',
   'Store traffic (logs/traffic-store)',
+  'Update activity cache (state/activity/) via Actions',
 ];
 const ACTIVITY_SUBJECTS = ['sessions: 2026-10-29-7674990d', 'Merge pull request #12 from o/b',
   'notes: a finding', 'Update README.md', 'Snag: a daisyUI join drawn by x-for has a square left end'];
@@ -311,8 +310,7 @@ const ACTIVITY_SUBJECTS = ['sessions: 2026-10-29-7674990d', 'Merge pull request 
 test('a state write is told from activity by its subject, as write-kinds.js classifies it', () => {
   for (const msg of STATE_SUBJECTS) assert.ok(A.stateWrite({ msg }), msg);
   for (const msg of ACTIVITY_SUBJECTS) assert.ok(!A.stateWrite({ msg }), msg);
-  const kinds = {};
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/write-kinds.js'), 'utf8'))(kinds);
+  const kinds = loadKit('write-kinds');
   for (const msg of STATE_SUBJECTS) assert.ok(kinds.WriteKinds.classify({ msg, author: 'mehrlander' }).state, msg);
 });
 
@@ -326,4 +324,72 @@ test("a repo's entry hashes the same when only state writes or pushedAt moved", 
   assert.equal(A.contentHead(recommitted.recentCommits), 'a');
   assert.equal(A.contentHead(worked.recentCommits), 'b');
   assert.equal(A.contentHead([own('o3', 9)]), '');
+});
+
+// ── One file per repo beside the whole ─────────────────────────────────────
+
+test('newly-learned paths are material, on scan rows and on PRs', () => {
+  const row = { name: 'b', sha: 's', group: 'active' };
+  const without = { scan: { branches: [row] }, openPRs: [{ number: 1 }] };
+  const scanWith = { scan: { branches: [{ ...row, paths: ['a.js'] }] }, openPRs: [{ number: 1 }] };
+  const prWith = { scan: { branches: [row] }, openPRs: [{ number: 1, paths: ['a.js'] }] };
+  assert.notEqual(A.hashEntry(without), A.hashEntry(scanWith));
+  assert.notEqual(A.hashEntry(without), A.hashEntry(prWith));
+  assert.notEqual(A.hashEntry(scanWith), A.hashEntry({ scan: { branches: [{ ...row, paths: ['a.js'], pathsCapped: true }] }, openPRs: [{ number: 1 }] }));
+});
+
+test('a shard path names the repo in one file under state/activity/', () => {
+  assert.equal(A.shardPath('mehrlander/budget-drs'), 'state/activity/mehrlander__budget-drs.json');
+});
+
+test('shardPlan writes movers and missing shards, and deletes the shards of departed repos', () => {
+  const e = h => ({ hash: h });
+  const prev = { repos: { 'o/a': e('1'), 'o/b': e('2') } };
+  const next = { repos: { 'o/a': e('1'), 'o/b': e('3'), 'o/c': e('4') } };
+  const listed = ['state/activity/o__a.json', 'state/activity/o__b.json', 'state/activity/o__gone.json'];
+  assert.deepEqual(A.shardPlan(prev, next, listed), { write: ['o/b', 'o/c'], remove: ['state/activity/o__gone.json'] });
+  // A first pass, with no folder, backfills every repo.
+  assert.deepEqual(A.shardPlan(prev, prev, []).write, ['o/a', 'o/b']);
+  assert.deepEqual(A.shardPlan(prev, prev, ['state/activity/o__a.json', 'state/activity/o__b.json']), { write: [], remove: [] });
+});
+
+const fakeReg = (files, calls = []) => ({
+  constructor: { FRESH: { cache: 'no-store' } },
+  async get(p){ calls.push(p); if (!(p in files)) throw Object.assign(new Error('404'), { status: 404 }); return { text: files[p] }; },
+  async ls(dir){ return Object.keys(files).filter(p => p.startsWith(dir + '/')).map(path => ({ path, type: 'file' })); },
+  async commitFiles(list, opts){ calls.push({ list, opts }); },
+});
+
+test('readRepo reads one repo’s shard, and the page\'s copy of the whole file only while the shard is missing', async () => {
+  const gh = fakeGH({ files: { 'state/activity/o__a.json': { repo: 'o/a', hash: 'h' }, 'state/activity.json': { repos: { 'o/b': { hash: 'w' } } } } });
+  const { readRepo } = runLib(withReads({ GH: gh.GH }), ...STATE_FILES, 'lib/kits/repo-activity-cache.js').RepoActivityCache;
+  const reg = new gh.GH({ repo: 'me/registry', token: 't' }), read = () => gh.reads.splice(0).map(p => p.split(':')[1]);
+  assert.deepEqual(await readRepo(reg, 'o/a'), { hash: 'h' });
+  assert.deepEqual(read(), ['state/activity/o__a.json'], 'the whole file is not read');
+  assert.deepEqual(await readRepo(reg, 'o/b'), { hash: 'w' });
+  assert.equal(await readRepo(reg, 'o/c'), null);
+  assert.equal(read().filter(p => p === 'state/activity.json').length, 1, 'once for both');
+});
+
+test('saveShards lands every write and deletion as one commit, and nothing when level', async () => {
+  const calls = [];
+  const reg = fakeReg({ 'state/activity/o__gone.json': '{}' }, calls);
+  const next = { repos: { 'o/a': { hash: '1' } } };
+  const plan = await A.saveShards(reg, next, next, { via: ' via Actions' });
+  assert.deepEqual(plan, { write: ['o/a'], remove: ['state/activity/o__gone.json'] });
+  const commit = calls.find(c => c.list);
+  assert.equal(commit.opts.message, 'Update activity cache (state/activity/) via Actions');
+  assert.deepEqual(commit.list.map(f => f.path), ['state/activity/o__a.json', 'state/activity/o__gone.json']);
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(commit.list[0].bytes)), { repo: 'o/a', hash: '1' });
+  assert.equal(commit.list[1].sha, null);
+  const level = fakeReg({ 'state/activity/o__a.json': '{}' });
+  assert.equal(await A.saveShards(level, next, next), null);
+  const dry = [];
+  assert.deepEqual(await A.saveShards(fakeReg({}, dry), next, next, { dryRun: true }), { write: ['o/a'], remove: [] });
+  assert.deepEqual(dry, [], 'a dry run writes nothing');
+});
+
+test('any part of a check\'s declaration is material', () => {
+  const entry = (check) => ({ checks: [{ check: { kind: 'tracker', path: 'a', ...check }, fact: { n: 1 } }] });
+  assert.notEqual(A.hashEntry(entry({ awaitingOver: 5 })), A.hashEntry(entry({ awaitingOver: 6 })));
 });

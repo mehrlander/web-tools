@@ -18,6 +18,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openEstateParts } from '../estate-parts.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const registry = path.resolve(here, '..', '..', '..', '..', 'web-tools-private');
@@ -28,6 +29,7 @@ export default async (page) => {
   const topics = json(process.env.TOPICS ? path.resolve(process.env.TOPICS) : path.join(registry, 'state/session-topics.json'));
   const companion = process.env.COMPANION ? json(path.resolve(process.env.COMPANION)) : null;
   const id = process.env.ID || '';
+  await openEstateParts(page, 'card');
   await page.evaluate(({ cache, topics, companion, id }) => {
     const st = window.Alpine.$data(document.querySelector('[x-data^="estate"]'));
     st.authed = true;

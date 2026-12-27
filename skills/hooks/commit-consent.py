@@ -16,8 +16,8 @@ THE TWO TRIGGERS, both narrow on purpose.
   a MODIFIED documentation file, on main -> Doc-change-approved, or Approved
   a document off its holding branch  -> Doc-branch-approved
 
-Unapproved documentation edits are held in doc-releases/ on web-tools-private
-main via doc-release.py rather than committed on feature branches or main. If
+Unapproved documentation edits are held in doc-holds/ on web-tools-private
+main via doc-hold.py rather than committed on feature branches or main. If
 a commit touches a document on a branch not holding it (including main or an
 unapproved feature branch), it is refused unless the commit quotes owner
 approval (`Doc-change-approved:` on main, `Doc-branch-approved:` on a feature
@@ -128,8 +128,8 @@ def is_copy(root, rel):
     identical, and a copy that has drifted from its source is authored again and
     is caught again."""
     name = os.path.basename(rel)
-    listed = git(root, "ls-files", "--full-name", "*/" + name, name).split()
-    twins = [t for t in listed if t != rel]
+    listed = git(root, "ls-files", "-z", "--full-name", "*/" + name, name).split("\0")
+    twins = [t for t in listed if t and t != rel]
     if not twins:
         return False
     blob = git(root, "show", f":{rel}")
@@ -148,13 +148,18 @@ def on_branch(root):
 
 def staged(root):
     """(status, path) for what this commit carries. A rename reports its new
-    path, which is the one a reader will look for."""
-    out = git(root, "diff", "--cached", "--name-status", "--find-renames")
+    path, which is the one a reader will look for. NUL-separated: otherwise git
+    quotes a path that is not plain ASCII, and `"docs/M\\303\\270de.md"` matches no
+    document pattern, so the gate let its change through."""
+    parts = iter(git(root, "diff", "--cached", "--name-status", "--find-renames", "-z").split("\0"))
     rows = []
-    for line in out.splitlines():
-        parts = line.split("\t")
-        if len(parts) >= 2:
-            rows.append((parts[0][0], parts[-1]))
+    for status in parts:
+        if not status:
+            continue
+        path = next(parts, "")
+        if status[0] in "RC":
+            path = next(parts, "")
+        rows.append((status[0], path))
     return rows
 
 
@@ -185,7 +190,7 @@ def verdict_for(root, ident):
     """The approval record a citation resolves to, or None. Searched rather than
     computed from one path, since reply_to's directory is the envelope's choice
     and a gate that hardcoded it would break the first time it moved."""
-    hits = [p for p in git(root, "ls-files").splitlines()
+    hits = [p for p in git(root, "ls-files", "-z").split("\0")
             if os.path.basename(p) == f"{ident}.verdict.json"]
     for p in hits:
         try:
@@ -286,7 +291,7 @@ def main(argv):
         if held:
             what = "another branch holds " + ", ".join(held[:3])
         else:
-            what = "hold documentation changes in doc-releases/ (doc-release.py) instead of committing on this branch for " + ", ".join(p for p, _ in misplaced[:3])
+            what = "hold documentation changes in doc-holds/ (doc-hold.py) instead of committing on this branch for " + ", ".join(p for p, _ in misplaced[:3])
         print(DOC_PROMPT.format(what=what, route=route), file=sys.stderr)
         return 1
 

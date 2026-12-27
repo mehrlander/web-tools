@@ -1,0 +1,46 @@
+{
+  "schema": "flow/1",
+  "title": "Passage Reading",
+  "repo": "mehrlander/web-tools",
+  "source": {
+    "path": "skills/passage-reading/SKILL.md",
+    "section": "Process"
+  },
+  "actors": [
+    {
+      "id": "skill",
+      "label": "passage-reading",
+      "icon": "ph-sparkle"
+    }
+  ],
+  "steps": [
+    {
+      "id": "fix-the-passage-and-its-context",
+      "actor": "skill",
+      "label": "Fix the passage and its context",
+      "gloss": "Copy the passage verbatim.",
+      "more": "List the context documents (the file the passage belongs to, files it names or leans on), each at a commit on the remote, since the page links to it. A document belongs in `context` when a gloss quotes it or the reading leans on it. A document you could not read is not context; a gloss resting on it second-hand says so. A pasted passage has no `repo`; its `source.path` says where it came from."
+    },
+    {
+      "id": "write-the-reading",
+      "actor": "skill",
+      "label": "Write the reading",
+      "gloss": "Read the contract, then the example.",
+      "more": "Write the file outside any repo unless the owner wants it kept."
+    },
+    {
+      "id": "check-it",
+      "actor": "skill",
+      "label": "Check it",
+      "gloss": "Run `python3 -I \"${CLAUDE_PLUGIN_ROOT}/passage-reading/scripts/check.py\" READING.json --root CHECKOUT --link` where `CHECKOUT` holds the context documents (repeat `--root` for several).",
+      "more": "Where the plugin is absent, fetch the script from `https://raw.githubusercontent.com/mehrlander/web-tools/main/skills/passage-reading/scripts/check.py`. Fix every error and run it again. Then read the cards it prints as the reader will (see \"The cards are the test\")."
+    },
+    {
+      "id": "hand-it-over",
+      "actor": "skill",
+      "label": "Hand it over",
+      "gloss": "With `--link`, the script's last line is a URL to the hosted page carrying the reading in its fragment; hand it over as `🔷 <title>`.",
+      "more": "No commit is needed and the fragment never reaches a server. For a reading the owner keeps, commit it where it belongs and link `https://mehrlander.github.io/web-tools/pages/toss-render.html#passage-reading=<owner>/<repo>@<ref>:<path>`. Where the context could not be checked (`--no-context`), say so."
+    }
+  ]
+}

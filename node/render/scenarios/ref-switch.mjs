@@ -1,3 +1,4 @@
+// test:browser: app/index.html
 // Drive the app's header ref switch to a seeded, token-free state, so the
 // control renders headlessly. Its branch list normally comes from a GraphQL
 // scan over the viewer's token, which the sandbox has neither of; this stubs
@@ -34,10 +35,7 @@ export default async (page) => {
   await page.waitForFunction(() => window.__app && window.Alpine, null, { timeout: 15000 });
 
   await page.evaluate((branches) => {
-    window.GH = class {
-      constructor(opts) { this.repo = opts.repo; }
-      async branchesForPath() { return { defaultBranch: 'main', defaultOid: 'd0', branches }; }
-    };
+    window.GH.prototype.branchesForPath = async () => ({ defaultBranch: 'main', defaultOid: 'd0', branches });
   }, BRANCHES);
 
   // The mount is the only refSwitch on the page.
@@ -53,4 +51,8 @@ export default async (page) => {
     await page.waitForTimeout(400);
   }
   await page.waitForTimeout(400);
+  if (STATE !== 'open') return;
+  const listed = await page.evaluate(() => [...document.querySelectorAll('[x-data^="refSwitch"] button')]
+    .filter((b) => b.getClientRects().length).map((b) => b.innerText).join(' '));
+  if (!/project-pages-docs-udzi51/.test(listed)) throw new Error('the open switch lists: ' + listed);
 };

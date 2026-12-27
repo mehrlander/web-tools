@@ -5,19 +5,15 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
 
-const src = readFileSync(path.join(repoRoot, 'lib/kits/repo-config-cache.js'), 'utf8');
-const window = {};
-new Function('window', src)(window);
-const C = window.RepoConfigCache;
+const C = loadKit('repo-config-cache').RepoConfigCache;
 
 test('hashConfig is stable, order-preserving, and separates null', () => {
   assert.equal(C.hashConfig({ a: 1, b: 2 }), C.hashConfig({ a: 1, b: 2 }));
   assert.notEqual(C.hashConfig({ a: 1 }), C.hashConfig({ a: 2 }));
   assert.notEqual(C.hashConfig(null), C.hashConfig({}));
+  assert.equal(C.hashConfig(undefined), C.hashConfig(null), 'an absent config is none');
   assert.notEqual(C.hashConfig({ a: 1, b: 2 }), C.hashConfig({ b: 2, a: 1 }));
   assert.notEqual(C.hashConfig({ s: { x: 1 } }), C.hashConfig({ s: { x: 2 } }));
 });

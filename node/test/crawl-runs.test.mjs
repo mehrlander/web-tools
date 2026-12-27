@@ -104,3 +104,9 @@ test('an empty or absent ring joins to nothing rather than throwing', () => {
   assert.deepEqual(matchRuns(commits, undefined), [null, null, null]);
   assert.deepEqual(matchRuns([], [runFor('2026-08-09T12:00:00Z', 1)]), []);
 });
+
+test('two commits closer than the slack each take their own run', () => {
+  const at = (s) => '2026-12-01T10:00:' + s + 'Z';
+  const runs = [{ at: at('05'), ms: 1 }, { at: at('35'), ms: 2 }];
+  assert.deepEqual(matchRuns([{ date: at('40') }, { date: at('10') }], runs).map((r) => r?.ms), [2, 1]);
+});

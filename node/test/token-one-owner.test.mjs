@@ -37,10 +37,11 @@ const READERS = {
 const WRITERS = { 'lib/gh-auth.js': 2, 'pages/launcher.html': 2 };
 
 // Bracket and property forms read or write the same key; `localStorage.ghToken`
-// is anchored to code position (not after a quote, backtick, or word char) so
-// prose and comment mentions of it are not counted.
-const READ_ALT = /localStorage\[\s*['"]ghToken['"]\s*\]|(?<![\w'"`.])localStorage\.ghToken\b(?!\s*=[^=])(?=\s*[;,)|&?:\]}]|\s*$)/gm;
-const WRITE_ALT = /localStorage\[\s*['"]ghToken['"]\s*\]\s*=(?!=)|(?<![\w'"`.])(?:localStorage\.ghToken\s*=(?!=)|delete\s+localStorage\.ghToken\b)/g;
+// is anchored to code position (not after a quote, backtick, or word char, and
+// before an operator, a member or a line's end) so prose and comment mentions
+// of it are not counted.
+const READ_ALT = /localStorage\[\s*['"]ghToken['"]\s*\](?!\s*=[^=])|(?<![\w'"`.])(?:(?:window|self|globalThis)\.)?localStorage\??\.ghToken\b(?!\s*=[^=])(?=\s*[=!+;,)|&?:\]}]|\??\.\w|\s*$)/gm;
+const WRITE_ALT = /localStorage\[\s*['"]ghToken['"]\s*\]\s*=(?!=)|(?<![\w'"`.])(?:delete\s+)?(?:(?:window|self|globalThis)\.)?localStorage\.ghToken\s*=(?!=)|\bdelete\s+(?:(?:window|self|globalThis)\.)?localStorage\.ghToken\b/g;
 
 const files = execFileSync('git', ['ls-files', 'lib', 'pages', 'app', 'popups'], { cwd: repoRoot, encoding: 'utf8' })
   .split('\n').filter((f) => /\.(js|html)$/.test(f) && !f.startsWith('pages/scratch/'));
@@ -59,6 +60,12 @@ test('only gh-auth.js and the library-free launcher write it', () => {
 });
 
 test('no bracket-form or property-form access to the saved token hides outside the owners', () => {
+  const reads = ["t = localStorage['ghToken']", 'a(localStorage.ghToken)', 'if (window.localStorage.ghToken) x()', 't = globalThis.localStorage.ghToken || ""',
+    'localStorage.ghToken.trim()', 'localStorage?.ghToken?.length', 'localStorage.ghToken === t'];
+  const writes = ["localStorage['ghToken'] = t", 'localStorage.ghToken = t', 'window.localStorage.ghToken = t', 'delete window.localStorage.ghToken'];
+  for (const s of reads) assert.deepEqual([s.match(READ_ALT)?.length, s.match(WRITE_ALT)], [1, null], s);
+  for (const s of writes) assert.equal(s.match(WRITE_ALT)?.length, 1, s);
+  assert.equal('pasted into localStorage.ghToken to raise the limit'.match(READ_ALT), null);
   assert.deepEqual(count(READ_ALT), {}, "localStorage['ghToken'] read: ask window.ghAuth.resolve()");
   assert.deepEqual(count(WRITE_ALT), {}, 'a bracket or property write skips ghAuth.save');
 });

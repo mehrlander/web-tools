@@ -12,11 +12,9 @@ import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit, repoRoot } from './bootstrap.mjs';
 
-const win = {};
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/standoff.js'), 'utf8'))(win);
-const S = win.Standoff;
+const S = loadKit('standoff').Standoff;
 
 // One rule with its reason fused on, and a second sentence after it. Small
 // enough that every offset below is countable by hand.
@@ -482,9 +480,31 @@ test('either side survives with the same provenance, since one boundary went', (
   assert.equal(r.units[0].from, l.units[0].from);
 });
 
+test('a refusal names the step, whichever way it is keyed', () => {
+  const refused = (op) => S.apply(base(), [op], DOC).complaints[0];
+  assert.equal(refused({ op: 'shift', after: 'u-002', to: 50 }), 'op 1: shift the boundary after u-002 was refused');
+  assert.equal(refused({ op: 'insert', after: 'nope', text: 'x' }), 'op 1: insert the boundary after nope was refused');
+  assert.match(refused({ op: 'insert', after: null, text: 'x', as: 'run' }), /^op 1 \(insert the head of the document\): /);
+  assert.equal(refused({ op: 'split', uid: 'u-001', at: 900 }), 'op 1: split u-001 was refused');
+});
+
+test('units stored out of order are edited where they stand in the document', () => {
+  const THREE = DOC + '\n\nThen go.';
+  const so = { ...base(), units: [...base().units, { uid: 'u-003', start: 61, end: 69, kind: 'sent', words: 2, label: 'WHAT' }] };
+  so.units = [so.units[2], so.units[0], so.units[1]];
+  for (const op of [{ op: 'split', uid: 'u-001', at: 15 }, { op: 'merge', uid: 'u-002' }, { op: 'shift', after: 'u-001', to: 30 }]) {
+    const got = S.apply(so, [op], THREE);
+    assert.deepEqual(got.complaints, [], op.op);
+    const spans = Object.fromEntries(got.so.units.map((u) => [u.uid, [u.start, u.end]]));
+    assert.deepEqual(spans, { split: { 'u-001a': [0, 15], 'u-001b': [15, 42], 'u-002': [44, 59], 'u-003': [61, 69] },
+      merge: { 'u-001': [0, 42], 'u-002': [44, 69] }, shift: { 'u-001': [0, 30], 'u-002': [30, 59], 'u-003': [61, 69] } }[op.op]);
+  }
+});
+
 test('merge and the Python that owns it agree on both sides', () => {
   for (const keep of ['left', 'right']) {
-    const so = base();
+    // Text placed after the second unit stays at that boundary, under the name that is left.
+    const so = { ...base(), insertions: [{ after: 'u-002', text: 'And lock it.' }] };
     so.units[1].label = 'WHY-MOT';
     so.units[1].verdict = 'DROP';
     const dir = mkdtempSync(path.join(tmpdir(), 'merge-'));
@@ -498,11 +518,14 @@ test('merge and the Python that owns it agree on both sides', () => {
                                path.join(dir, 'doc.md'), '--write'],
                    { cwd: repoRoot, stdio: ['ignore', 'ignore', 'pipe'] });
       const py = JSON.parse(readFileSync(path.join(dir, 'so.json'), 'utf8'));
-      const js = base();
+      const js = { ...base(), insertions: [{ after: 'u-002', text: 'And lock it.' }] };
       js.units[1].label = 'WHY-MOT';
       js.units[1].verdict = 'DROP';
       S.ops.merge(js, DOC, { uid: 'u-001', keep });
       assert.deepEqual(js.units, py.units, `keep:'${keep}'`);
+      assert.deepEqual(js.insertions, py.insertions, `keep:'${keep}'`);
+      assert.deepEqual(js.insertions[0].after, keep === 'right' ? 'u-002' : 'u-001');
+      assert.deepEqual(S.check(js, DOC), []);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }
 });

@@ -3,18 +3,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, mount, readerSees, startAlpine, tick, repoRoot, until, STATE_FILES } from './bootstrap.mjs';
 import { marked } from 'marked';
+import { MAP_FILES, mapScope } from './map-source.mjs';
 
-const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></div>' });
+const { window, problems } = makeWindow();
 // A declaration outside web-tools-private is ignored with one console warning
 // per repository (Programs.rows); the fixture holds some on purpose, so
 // those warnings are checked on their own and set aside here.
 const strayWarning = ([level, msg]) => level === 'warn' && /^Programs: \S+ declares programs/.test(msg);
 const unexpected = () => problems.filter(p => !strayWarning(p));
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js', 'lib/kits/research-parts.js', ...STATE_FILES, 'lib/kits/work-declarations.js',
+  'lib/kits/programs.js', ...MAP_FILES]);
 window.__app = Alpine.reactive({ mapTab: 'research', _authState: 'public',
   hasToken(){ return this._authState === 'auth'; } });
 window.history.replaceState({}, '', '?view=map&tab=research&use=codex/research-preview');
@@ -84,10 +84,6 @@ window.GH = class {
       if (failures.has(this.opts.repo)) throw new Error('Temporary failure');
       return { text: JSON.stringify(manifests[this.opts.repo]) };
     }
-    if (file === 'boards/text.csv') return { text: 'id,title,status\na,A,backlog\nb,B,in-progress\nc,C,blocked\nd,D,done\n' };
-    if (file === 'tracker/board.csv' && this.opts.repo === priv)
-      return { text: 'id,title,status,project,href\na,A,backlog,surfacing,tasks/a.md\nb,B,done,surfacing,tasks/b.md\n'
-        + 'c,C,in-progress,app,tasks/c.md\ne,Draft the page,in-progress,surfacing,tasks/e.md\n' };
     if (file === 'programs/surfacing/README.md') return { text: charterMd };
     if (file === 'programs/plain/README.md') return { text: '# Plain\n\nA charter with [no areas](../../docs/APP.md).\n\n## Measures\n\n| A | B |\n| --- | --- |\n| x | y |\n' };
     if (file === 'notes/notes.jsonl' && this.opts.repo === 'mehrlander/web-tools-private')
@@ -98,17 +94,11 @@ window.GH = class {
     return { text: readFileSync(path.join(repoRoot, file), 'utf8') };
   }
 };
-// program.js carries window.Programs, the reading of a program declaration the
-// Map's Programs list shares with the Program view.
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js', 'lib/kits/research-parts.js', 'lib/kits/work-declarations.js',
-  'lib/alpineComponents/program.js', 'lib/alpineComponents/map.js'])
-  new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
-Alpine.start();
-const el = window.document.getElementById('map'), data = Alpine.$data(el);
+const { el } = await mount(window, 'map()');
+const data = await mapScope(el, Alpine, tick);
 async function settled(){
   await tick(3);
-  for (let i = 0; data.workLoading && i < 30; i++) await tick();
-  assert.equal(data.workLoading, false);
+  await until(() => !data.workLoading, 'the declarations to settle');
   await tick();
 }
 await settled();
@@ -132,17 +122,12 @@ test('auth arrival includes declared member research and preserves the live hub'
   assert.equal(el.querySelector('[data-map-research] b'), null, 'labels render as text');
 });
 
-test('projects may omit a tracker, and research belongs to the nearest project', () => {
-  const group = data.workProjectGroups.find(g => g.repo === home);
-  assert.equal(group.projects[0].tracker, '');
-  assert.equal(group.projects[0].researchCount, 2);
-  assert.equal(group.projects[1].tracker, 'boards/text.md');
-  assert.equal(group.projects[1].researchCount, 1);
-  assert.equal(group.projects[2].tracker, 'projects/budget/tracker/board.md');
-  const url = new URL(data.workTrackerUrl(group.projects[1]));
-  assert.equal(url.searchParams.get('project'), 'projects/text/nested');
-  assert.equal(url.searchParams.get('tab'), 'board');
-  assert.equal(url.searchParams.get('use'), 'codex/research-preview');
+// Tracker tasks were retired on 2026-12-09. A `tracker` key another repo's
+// .web-tools.json still carries is ignored, not an error.
+test('a leftover tracker key is ignored, and research belongs to the nearest project', () => {
+  const rows = data.workRows.filter(r => r.repo === home);
+  assert.deepEqual([...rows.map(r => 'tracker' in r)], [false, false, false, false]);
+  assert.deepEqual([...rows.slice(1, 3).map(r => r.probes + r.explorations)], [2, 1]);
 });
 
 test('a folder account lists the files beside its write-up by kind', async () => {
@@ -151,6 +136,11 @@ test('a folder account lists the files beside its write-up by kind', async () =>
   assert.deepEqual([...data.researchParts(text).map(p => p.key + ':' + p.files.length)], ['pages:1', 'data:1', 'scripts:1']);
   assert.deepEqual([...data.researchParts(data.researchAccounts.find(r => r.label === 'Excel findings'))], []);
   assert.equal(data.researchDate({ path: 'research/2026-11-16-x/README.md' }), '2026-11-16');
+  const was = data.openFileDeck; let deck;
+  data.openFileDeck = (rows, at) => { deck = rows[at]; };
+  data.openResearchAccount(text);
+  data.openFileDeck = was;
+  assert.deepEqual([deck.subject, deck.path], ['Text findings', home + '@main:projects/text/probes/README.md'], 'its title opens it under its label');
   // A probe's card links its page, at the version the view runs at.
   assert.equal(data.probeHref(text), '../pages/toss-render.html#gh=' + hub + '@codex/research-preview:pages/probe.html?src='
     + encodeURIComponent(home + ':projects/text/probes/README.md'));
@@ -171,105 +161,51 @@ test('a repository on the registry hidden list leaves research, its strip and pr
     assert.deepEqual([...data.workSources.map(s => s.repo)], [hub, home, priv], 'the read is unchanged');
     assert.deepEqual([...data.researchAccounts.map(r => r.repo)], [hub]);
     assert.ok(!data.researchRepoItems.some(i => i.key === home));
-    assert.ok(!data.workProjectGroups.some(g => g.repo === home));
+    assert.ok(!data.workRows.some(r => r.repo === home));
   } finally { window.__app.estateHidden = []; }
   await tick();
   assert.equal(data.researchAccounts.length, 5);
 });
 
-test('project research chooses the populated tab and filters without moving files', () => {
-  data.showProjectResearch(data.workProjectGroups.find(g => g.repo === home).projects[2]);
+test('an exploration count opens the Exploration tab on that project, and filters without moving files', () => {
+  data.showProjectResearch(data.workRows.filter(r => r.repo === home && r.kind === 'project')[2], 'exploration');
   assert.equal(data.mapTab, 'exploration');
   assert.deepEqual([...data.researchRows.map(r => r.label)], ['Outside reports']);
   data.researchQ = 'absent'; assert.equal(data.researchRows.length, 0);
   data.researchQ = ''; data.researchProject = ''; data.researchRepo = ''; data.setTab('research');
 });
 
-test('Projects lists each repository as a workspace with its projects on shared columns', async () => {
+test('Projects lists each repository as a workspace with its projects and the parts each has', async () => {
   const rows = data.workRows, at = key => rows.find(r => r.key === key);
   assert.deepEqual([...rows.map(r => r.kind)], ['repo', 'repo', 'project', 'project', 'project', 'repo']);
-  assert.equal(at(hub).research, 1, 'a repository counts research filed under no project');
-  assert.equal(at(home).research, 0);
-  assert.equal(at(home + ':projects/text').research, 2);
-  const nested = at(home + ':projects/text/nested');
-  data.workTasks(nested); await tick(3);
-  const { deck, doing, blocked } = data.workTasks(nested);
-  assert.deepEqual({ deck, doing, blocked }, { deck: 1, doing: 1, blocked: 1 }, 'done tasks are not open');
-  assert.equal(data.workTaskLine(nested), '1 in progress · 1 on deck · 1 blocked');
-  assert.equal(data.workTasks(at(home + ':projects/budget')), null, 'an unreadable board stays a dash');
-  assert.equal(data.workTasks(at(home + ':projects/text')), null, 'tracker: false has no board');
+  const held = r => r.probes + r.explorations;
+  assert.equal(held(at(home)), data.researchAccounts.filter(r => r.repo === home).length, 'a repository counts its projects\' research too');
+  assert.equal(held(at(home + ':projects/text')), 2);
+  assert.ok(rows.every(r => data.workParts(r).every(p => p.n && (p.href || p.kind || p.k === 'projects'))), 'every part but the project count opens something');
+  assert.ok(rows.every(r => !('tracker' in r)), 'a leftover tracker key reaches no row');
   data.workQ = 'nested';
   assert.deepEqual([...data.workRows.map(r => r.key)], [home, home + ':projects/text/nested'], 'a match keeps its repository as heading');
   data.workQ = '';
 });
 
-test('a repository row opens the research filed under no project', () => {
-  data.showProjectResearch(data.workRows.find(r => r.key === hub));
-  assert.equal(data.researchProject, '.');
-  assert.deepEqual([...data.researchRows.map(r => r.label)], ['Excel findings']);
+test('a research count opens a list of as many accounts', () => {
+  for (const row of data.workRows) for (const [kind, n] of [['probe', row.probes], ['exploration', row.explorations]]) {
+    if (!n) continue;
+    data.showProjectResearch(row, kind);
+    assert.equal(data.researchRows.length, n, row.key + ' ' + kind);
+  }
   data.researchProject = ''; data.researchRepo = ''; data.setTab('research');
 });
 
-test('Programs lists each declaration on shared columns, with its open tasks from the tracker', async () => {
+test('Map keeps program declarations for agent ownership without a Programs tab', () => {
   const rows = data.programRows;
   assert.deepEqual([...rows.map(p => p.key)], [priv + ':surfacing'],
     'a program without a name is not a row, and one declared outside web-tools-private is not read');
   const p = rows[0];
   assert.deepEqual([...p.watches.map(w => w.repo + ':' + w.path)], [priv + ':docs/CONVERSATION.md', priv + ':python/showing.py'],
     '`governs` read as the alias of `watches`, each path in the declaring repo');
-  data.programTasks(p); await tick(3);
-  assert.equal(data.programTasks(p), 2, 'open rows whose project is the program');
-  assert.equal(data.measureName(p.measures[0]), 'closings.json');
-  assert.equal(data.programViewLabel(p.views[0]), 'Showing');
-  data.openProgramView(p.views[0]);
-  assert.equal(data.mapTab, 'showing');
-  data.setTab('research');
-});
-
-// A program's page is the Program view since 2026-11-18 (program-view.test.mjs
-// holds the page). The list opens it: a title on its first tab, a measure's
-// name on Measures. A row is its title, one row of flair (an icon and a count
-// each) and its views; a list among the flair opens in the chart panel-tip
-// rather than under the row.
-test("a program's title opens the Program view, and a measure's name opens it on Measures", async () => {
-  const opened = [];
-  window.__app.goProgram = (name, tab) => opened.push([name, tab]);
-  const tip = () => el.querySelector('[data-map-chart-tip]');
-  try {
-    data.setTab('programs'); await settled();
-    const row = el.querySelector('[data-map-programs] [data-map-program="surfacing"]');
-    row.querySelector('[data-map-program-open]').click();
-    assert.deepEqual(opened.at(-1), ['surfacing', undefined]);
-    const flair = [...row.querySelectorAll('[data-map-program-flair]')];
-    assert.deepEqual(flair.map(f => f.dataset.mapProgramFlair), ['watches', 'tasks', 'measures', 'reviewers'], 'one row, in one order');
-    assert.deepEqual(flair.map(f => f.textContent.trim()), ['2', '2', '1', ''], 'counts, the reviewers by their icons');
-    assert.equal(row.querySelector('[data-map-program-measure]'), null, 'no list sits in the row');
-
-    row.querySelector('[data-map-program-flair="measures"]').click(); await settled();
-    assert.equal(data.chartTip?.key, 'measures:' + priv + ':surfacing');
-    assert.equal(data.chartTip.pinned, true, 'a tap pins it');
-    tip().querySelector('[data-chart-tip-link="measure:owner/private@background:state/closings.json"]').click();
-    assert.deepEqual(opened.at(-1), ['surfacing', 'measures']);
-    assert.equal(data.chartTip, null, 'following a link closes the panel-tip');
-
-    row.querySelector('[data-map-program-flair="watches"]').click(); await settled();
-    assert.deepEqual([...tip().querySelectorAll('[x-blob]')].slice(1).map(a => a.textContent), ['CONVERSATION.md', 'showing.py'],
-      'the watched paths, by folder, each its own link');
-    assert.deepEqual([...data.chartTip.body.groups.map(g => g.dir)], ['docs/', 'python/']);
-    row.querySelector('[data-map-program-flair="watches"]').click(); await settled();
-    assert.equal(data.chartTip, null, 'its own flair closes it again');
-
-    row.querySelector('[data-map-program-flair="reviewers"]').click(); await settled();
-    assert.deepEqual([...data.chartTip.body.links.map(l => l.label)], ['owner-proxy']);
-    data.closeChartTip();
-
-    const views = row.querySelector('[data-map-program-views]');
-    assert.match(views.className, /overflow-x-auto/, 'the views run on one line that scrolls sideways');
-    assert.match(views.className, /flex-nowrap/);
-    assert.equal(el.querySelector('[data-map-program-page]'), null, 'the Map draws no page of its own');
-    assert.equal(el.querySelector('[data-map-programs] [data-program-measures]'), null, 'nor any measure charts');
-    assert.notEqual(el.querySelector('[data-map-programs]').style.display, 'none', 'the list stays');
-  } finally { delete window.__app.goProgram; data.closeChartTip(); data.setTab('research'); }
+  assert.equal(data.drawsTab('programs'), false);
+  assert.doesNotMatch(readerSees(el), /\bPrograms\b|Surfacing/, 'and the page offers no list of them');
 });
 
 test('Docs omits research folders and declared studies while keeping neighboring documents', () => {
@@ -311,16 +247,17 @@ test('failed source reads remain retryable, and a slow earlier request cannot ov
 // without being one of the tabs above, so a refresh must re-read what was asked
 // for rather than what the open tab needs.
 test('a config refresh re-reads declarations asked for from any tab', async () => {
-  data.setTab('harness');
+  data.setTab('aims');
   await data.loadWorkDeclarations(true);
+  asked.length = 0;
   window.document.dispatchEvent(new window.Event('web-tools:configs-refreshed'));
   await settled();
-  assert.equal(data.workLoading, false);
-  assert.ok(data.workSources?.some(s => s.repo === home), 'the private repository is read again');
+  assert.ok(asked.some(a => a.repo === home && a.file === '.web-tools.json'), 'the private repository is read again');
+  assert.ok(data.workSources.some(s => s.repo === home));
 });
 
 test('signing out removes private research even while another tab is open', async () => {
-  data.setTab('harness');
+  data.setTab('aims');
   window.TOKEN = ''; window.__app._authState = 'public';
   await settled();
   assert.deepEqual([...data.workSources.map(s => s.repo)], [hub]);

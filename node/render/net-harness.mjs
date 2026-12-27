@@ -1,16 +1,22 @@
 // The pieces netlog.mjs and hops.mjs share: the loopback static server over the
 // working tree, and the request route that answers CDN and same-repo API calls
 // from local files (cdn.mjs) and refuses every write to api.github.com. A
-// GraphQL read is the one non-GET let through, so a run can never write to any
-// repo. Each request is recorded as { t, method, url, kind, bytes, type,
-// status, frame } in the array the caller passes.
+// GraphQL read is the one non-GET cdn.mjs is asked about, so a run can never
+// write to any repo. A read cdn.mjs has no answer for is refused too, unless
+// SHOT_LIVE_API allows it (cdn.mjs's header), and is recorded as `blocked`.
+// Each request is recorded as { t, method, url, kind, bytes, type, status,
+// frame } in the array the caller passes. `bytes` counts the body
+// uncompressed. A locally answered api.github.com request also carries `body`,
+// out of JSON.stringify's sight, so a caller can gzip it once the page is done.
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { resolveCdn, typeFor } from './cdn.mjs';
+import { resolveCdn, typeFor, siblingRoot } from './cdn.mjs';
 import { armTally, noteApi, watchPage } from './api-tally.mjs';
+
+const keepBody = (rec, body) => Object.defineProperty(rec, 'body', { value: body, enumerable: false });
 
 /** Serve `root` on 127.0.0.1 at a free port. Returns { origin, close }. */
 export async function serveRepo(root) {
@@ -29,10 +35,14 @@ export async function serveRepo(root) {
   return { origin: `http://127.0.0.1:${server.address().port}`, close: () => server.close() };
 }
 
-/** A browser context through the session proxy (when set), with a token seeded when given. */
-export async function newContext(browser, { token = '', viewport = { width: 1280, height: 800 } } = {}) {
+/**
+ * A browser context through the session proxy (when set), with a token seeded
+ * when given. Other options (isMobile, hasTouch, deviceScaleFactor) pass to
+ * browser.newContext.
+ */
+export async function newContext(browser, { token = '', viewport = { width: 1280, height: 800 }, ...options } = {}) {
   const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
-  const ctx = await browser.newContext({ viewport, ignoreHTTPSErrors: true,
+  const ctx = await browser.newContext({ ...options, viewport, ignoreHTTPSErrors: true,
     ...(proxy ? { proxy: { server: proxy, bypass: '127.0.0.1,localhost' } } : {}) });
   if (token) await ctx.addInitScript(t => { try { localStorage.setItem('ghToken', t); } catch {} }, token);
   return ctx;
@@ -47,7 +57,7 @@ export async function newContext(browser, { token = '', viewport = { width: 1280
 export function siblingTree(url, root) {
   const m = /^https:\/\/api\.github\.com\/repos\/[^/]+\/([\w.-]+)\/git\/trees\/[^/?]+\?recursive=1$/.exec(url);
   if (!m) return null;
-  const dir = path.resolve(root, '..', m[1]);
+  const dir = siblingRoot(root, m[1]);
   if (dir === path.resolve(root) || !existsSync(path.join(dir, '.git'))) return null;
   const r = spawnSync('git', ['-C', dir, 'ls-files', '-z'], { encoding: 'utf8', maxBuffer: 256 << 20 });
   if (r.status !== 0) return null;
@@ -59,9 +69,16 @@ export function siblingTree(url, root) {
  * Route every request of `page` (or a context): loopback passes, writes to
  * api.github.com are answered 403 and marked WRITE-BLOCKED, the rest resolve
  * through cdn.mjs. Records into `reqs`, timed from `t0`. With `siblingTrees`,
- * a sibling checkout's recursive tree is answered by siblingTree above.
+ * a sibling checkout's recursive tree is answered by siblingTree above. With
+ * `live`, an api.github.com read no rule answered and SHOT_LIVE_API allowed is
+ * handed to live(route, rec) instead of passing to the network
+ * (route-audit.mjs, which sets the variable: the agent proxy or the machine's
+ * own token, behind live-budget.mjs's guard). `writeStatus` is the status a
+ * refused write gets (default 403); a run with a token seeded passes 409, since
+ * the app reads a 403 as a bad token and opens its token view, as
+ * live-proxy.mjs explains.
  */
-export async function guardAndRecord(page, { origin, root, reqs, t0 = Date.now(), siblingTrees = false }) {
+export async function guardAndRecord(page, { origin, root, reqs, t0 = Date.now(), siblingTrees = false, live = null, writeStatus = 403 }) {
   armTally();
   watchPage(page);
   await page.route('**/*', route => {
@@ -76,15 +93,17 @@ export async function guardAndRecord(page, { origin, root, reqs, t0 = Date.now()
     if (host === 'api.github.com' && r.method() !== 'GET' && !(r.method() === 'POST' && /\/graphql/.test(url))) {
       rec.kind = 'WRITE-BLOCKED';
       noteApi(url, 'blocked');
-      return route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"blocked by harness"}' });
+      return route.fulfill({ status: writeStatus, contentType: 'application/json', body: '{"message":"blocked by harness"}' });
     }
     const tree = siblingTrees && r.method() === 'GET' && siblingTree(url, root);
-    if (tree) { noteApi(url, 'local'); rec.kind = 'fulfill'; rec.bytes = tree.length; return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: tree }); }
+    if (tree) { noteApi(url, 'local'); rec.kind = 'fulfill'; rec.bytes = tree.length; keepBody(rec, tree); return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: tree }); }
     const c = resolveCdn(url, root, null);
-    rec.kind = c.kind;
+    rec.kind = c.refused ? 'blocked' : c.kind;
+    if (c.kind === 'continue' && live && host === 'api.github.com') return live(route, rec);
     if (c.kind === 'continue') return route.continue();
     if (c.kind === 'empty') return route.fulfill({ status: 200, contentType: c.contentType, body: '' });
     rec.bytes = Buffer.byteLength(c.body);
+    if (host === 'api.github.com') keepBody(rec, c.body);
     return route.fulfill({ status: c.status || 200, contentType: c.contentType, body: c.body });
   });
   page.on('response', async resp => {

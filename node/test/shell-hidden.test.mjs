@@ -13,9 +13,11 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fakeGH } from './fake-gh.mjs';
 import { makeShell } from './shell.mjs';
 
 const REGISTRY = 'mehrlander/web-tools-private';
+const MANIFEST = REGISTRY + ':.web-tools.json';
 
 const CACHE = () => ({
   repos: {
@@ -30,34 +32,19 @@ const CACHE = () => ({
   },
 });
 
-// Serves the two reads the hide path makes (the config cache, and the
-// registry's own manifest) and records every save.
-function fakeGH({ cache, regCfg }, log) {
-  class FakeGH {
-    constructor(opts = {}) { this.opts = opts; }
-    async get(p) {
-      if (this.opts.repo === REGISTRY && p === 'state/configs.json')
-        return { text: JSON.stringify(cache) };
-      if (this.opts.repo === REGISTRY && p === '.web-tools.json')
-        return { text: JSON.stringify(regCfg), sha: 'sha1' };
-      const e = new Error('GitHub Error 404'); e.status = 404; throw e;
-    }
-    async save(p, doc) { log.push({ repo: this.opts.repo, path: p, doc }); }
-    async repos() { return Object.keys(cache.repos).map(n => ({ full_name: n, private: true })); }
-  }
-  FakeGH.FRESH = {};
-  return FakeGH;
-}
-
+// The hide path reads two files, the config cache and the registry's own
+// manifest, and saves the second.
 function hiddenShell(hidden = []) {
-  const log = [];
-  const cache = CACHE();
-  const regCfg = cache.repos[REGISTRY].config;
-  regCfg.hidden = [...hidden];
+  const cache = CACHE(), manifest = { ...cache.repos[REGISTRY].config, hidden: [...hidden] };
+  cache.repos[REGISTRY].config = manifest;
+  const gh = fakeGH({
+    files: { [REGISTRY + ':state/configs.json']: cache, [MANIFEST]: manifest },
+    answers: { '/user/repos': Object.keys(cache.repos).map((full_name) => ({ full_name, private: true })) },
+  });
   const { shell, win, toasts } = makeShell();
   win.TOKEN = 'tok';
-  win.GH = fakeGH({ cache, regCfg }, log);
-  return { shell, win, log, toasts, cache, regCfg };
+  win.GH = gh.GH;
+  return { shell, win, gh, toasts, cache, manifest };
 }
 
 test('a hidden repo leaves the sidebar index and takes its app views with it', async () => {
@@ -96,21 +83,21 @@ test('a repo that is neither a member nor hidden gets no hide row', async () => 
 });
 
 test('hiding writes the REGISTRY manifest and nothing else', async () => {
-  const { shell, log } = hiddenShell([]);
+  const { shell, gh } = hiddenShell([]);
   await shell.loadEstateSidebar();
   await shell.toggleRepoHidden('me/fun');
-  assert.deepEqual(log.map(w => [w.repo, w.path]), [[REGISTRY, '.web-tools.json']]);
-  assert.deepEqual(log[0].doc.hidden, ['me/fun']);
-  assert.equal(log[0].doc.estate, true, 'the registry keeps its own fields');
+  assert.deepEqual(gh.writes.map(w => [w.repo, w.path]), [[REGISTRY, '.web-tools.json']]);
+  assert.deepEqual(gh.writes[0].value.hidden, ['me/fun']);
+  assert.equal(gh.writes[0].value.estate, true, 'the registry keeps its own fields');
   assert.equal(shell.isRepoHidden('me/fun'), true);
   assert.deepEqual(shell.estateRepos.map(r => r.repo).sort(), ['me/home', REGISTRY]);
 });
 
 test('showing again drops the key rather than writing an empty list', async () => {
-  const { shell, log } = hiddenShell(['me/fun']);
+  const { shell, gh } = hiddenShell(['me/fun']);
   await shell.loadEstateSidebar();
   await shell.toggleRepoHidden('me/fun');
-  assert.equal('hidden' in log[0].doc, false, 'hiding nothing reads as never mentioning it');
+  assert.equal('hidden' in gh.writes[0].value, false, 'hiding nothing reads as never mentioning it');
   assert.equal(shell.isRepoHidden('me/fun'), false);
 });
 
@@ -124,7 +111,39 @@ test('the override survives a reload the config crawl has not caught up with', a
   assert.equal(shell.isRepoHidden('me/fun'), true, 'a just-hidden repo does not bounce back');
   // Once the crawl agrees, the override retires itself.
   cache.repos[REGISTRY].config.hidden = ['me/fun'];
-  await shell.loadEstateSidebar();
+  await shell.confirmCache('configs', { fresh: true });
   assert.equal(shell._hiddenOverride, null);
   assert.equal(shell.isRepoHidden('me/fun'), true);
+});
+
+test('a manifest saved elsewhere since it was read is not replaced', async () => {
+  const { shell, gh, toasts, manifest } = hiddenShell([]);
+  await shell.loadEstateSidebar();
+  let reads = 0;
+  gh.files[MANIFEST] = () => reads++ ? { ...manifest, order: 9 } : manifest;
+  await shell.toggleRepoHidden('me/fun');
+  assert.ok(reads > 1, 'a save was tried');
+  assert.deepEqual(gh.writes, [], 'the other change stands');
+  assert.equal(shell.isRepoHidden('me/fun'), false);
+  assert.equal(toasts.length, 1, 'and the failure is shown');
+});
+
+test('a failed manifest read stops the toggle before any write, and says so', async () => {
+  // Saving after a read that failed for any reason but a 404 would replace the
+  // registry's whole manifest with a stub holding only the hide list; the
+  // store's retry refetches the sha, so the stub would land.
+  for (const [why, answer] of [
+    ['a server error', 502],
+    ['a network failure', 0],
+    ['unparseable JSON', '{ "estate": true, '],
+    ['a JSON array', '[]'],
+  ]) {
+    const { shell, gh, toasts } = hiddenShell([]);
+    await shell.loadEstateSidebar();
+    gh.files[MANIFEST] = answer;
+    await shell.toggleRepoHidden('me/fun');
+    assert.deepEqual(gh.writes, [], why + ': nothing was written');
+    assert.equal(shell.isRepoHidden('me/fun'), false, why + ': the repo is not shown as hidden');
+    assert.ok(toasts.some(t => /nothing was saved/.test(t.msg)), why + ': the failure is shown');
+  }
 });

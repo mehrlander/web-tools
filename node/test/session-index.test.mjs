@@ -94,6 +94,10 @@ test('a query is normalized the way a run is, or it cannot match at all', () => 
   assert.equal(X.normalize('/lib/kits/'), 'lib/kits');
   assert.equal(X.normalize('ROW_V'), 'row_v');
   assert.equal(X.normalize('...'), '');
+  const shard = X.buildShard({ one: X.tokens('Fixed web-tools#1234 with (gzip), see https://claude.ai/code/x and .claude/uploads') });
+  for (const q of ['#1234', 'gzip,', '(gzip)', 'https://claude.ai/code/x', '.claude/uploads', '"gzip"', 'gzip #'])
+    assert.deepEqual([...X.search([shard], q)], ['one'], q);
+  assert.equal(X.search([shard], ' # ( ').size, 0, 'no word at all finds nothing');
 });
 
 test('a shard is byte-deterministic, whatever order it was built in', () => {
@@ -282,6 +286,14 @@ test('turns are filed under the month they were said, and the months joined are 
   assert.ok(!by['2026-12'].text.includes('scaffold'), 'a technical prompt is not prose');
   const joined = new Set(Object.values(by).flatMap(e => [...X.tokens(e.text)]));
   assert.deepEqual([...joined].sort(), [...X.tokens(X.docText(r))].sort());
+});
+
+test('an opening ask a prompt repeats is counted once', () => {
+  const r = { opening_ask: 'one two three', prompts: [{ at: '2026-11-01T00:00:00Z', text: 'one two three' }] };
+  const m = X.turnsByMonth(r)['2026-11'];
+  assert.deepEqual([m.prompts, m.words, m.text], [1, 3, 'one two three']);
+  assert.equal(X.docText(r), 'one two three');
+  assert.equal(X.turnsByMonth({ ...r, prompts: [] }, '2026-11')['2026-11'].words, 3, 'a record that kept no prompt still has its ask');
 });
 
 test('a record with no stamps files under the start month the caller passes', () => {

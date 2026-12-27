@@ -3,7 +3,7 @@
 // page, so the shell's identity check never runs; every read is answered from
 // the web-tools-private checkout beside this one. ITEM in the environment
 // names the record (default inquiry-page-pqfs2g); PANE=record taps the card's
-// pencil, which opens its Record tab; SCROLL=<px> scrolls the card's body that
+// Record icon, which opens its panel; SCROLL=<px> scrolls the card's body that
 // far, to show the head and tabs held at the top.
 export default async (page) => {
   const item = process.env.ITEM || 'inquiry-page-pqfs2g';
@@ -15,7 +15,7 @@ export default async (page) => {
   if (!pane && !scroll) return;
   await page.evaluate(({ p, y }) => {
     const shown = (el) => { const r = el.getBoundingClientRect(); return r.width && r.x >= 0 && r.x < window.innerWidth; };
-    if (p === 'record') [...document.querySelectorAll('[data-part=edit]')].find(shown)?.click();
+    if (p === 'record') [...document.querySelectorAll('[data-flair=record]')].find(shown)?.click();
     if (y) {
       let el = [...document.querySelectorAll('[data-part=head]')].find(shown);
       while (el && !(el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement;

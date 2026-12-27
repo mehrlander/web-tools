@@ -7,38 +7,29 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tapUndo } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
 
-let FILES = {};    // "<path>" -> parsed JSON served from the registry
-let SAVES = [];    // every save call: { repo, path, value, message }
-let READS = [];    // every get call: { path, opts }
-let BUILT = 0;     // how many GH instances the component has constructed
+const gh = fakeGH();
+let BUILT = 0;     // how many clients the component has constructed
+class GH extends gh.GH { constructor(conf) { super(conf); BUILT++; } }
 
-class FakeGH {
-  static FRESH = { cache: 'no-store' };
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; BUILT++; }
-  ago() { return 'recently'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async get(name, opts) {
-    READS.push({ path: name, opts });
-    if (this.repo === REGISTRY && FILES[name]) return { text: JSON.stringify(FILES[name]) };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async req(path) {
-    if (typeof path === 'string' && path.startsWith('/repos/'))
-      return { default_branch: 'main', description: '', private: true, pushed_at: '' };
-    return {};
-  }
-  async save(path, value, message) {
-    SAVES.push({ repo: this.repo, path, value, message });
-    if (this.repo === REGISTRY) FILES[path] = JSON.parse(JSON.stringify(value));
-    return {};
-  }
-  async del(path) { delete FILES[path]; return {}; }
-}
+// Put these files in the registry, in place of what a case before left there,
+// and count what is asked from here on.
+const seedFiles = (files) => {
+  for (const k of Object.keys(gh.files)) delete gh.files[k];
+  Object.assign(gh.files, files);
+  for (const log of [gh.reads, gh.writes, gh.requests]) log.length = 0;
+};
+// The items a list file holds now.
+const held = (path) => {
+  const v = gh.files[Object.keys(gh.files).find(k => k.endsWith(path))];
+  return (typeof v === 'string' ? JSON.parse(v) : v).items;
+};
+// Another writer adds an item to one.
+const land = (path, item) => { gh.files[Object.keys(gh.files).find(k => k.endsWith(path))] = { items: [...held(path), item] }; };
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -46,7 +37,7 @@ const { window, problems } = makeWindow({
   </body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = GH;
 window.__app = {
   REGISTRY_REPO: REGISTRY,
   DEFAULT_REPO: 'me/tools',
@@ -67,34 +58,33 @@ const Alpine = await startAlpine(window, [
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
-const reg = () => new FakeGH({ repo: REGISTRY });
+const reg = () => new GH({ repo: REGISTRY });
 
 test('mounts with no startup warnings or errors', () => {
   assert.deepEqual(problems, []);
 });
 
 test('loadJots reads lists/jot.json; a missing file is an empty pile, not an error', async () => {
-  FILES = {};
+  seedFiles({});
   await data.loadJots(reg());
   assert.equal(data.jotItems.length, 0);
   assert.equal(data.jotErr, '');
 
-  FILES = { 'lists/jot.json': { items: [{ id: 'j1', text: 'an idea', created_at: '2026-07-20T10:00:00Z' }] } };
+  seedFiles({ 'lists/jot.json': { items: [{ id: 'j1', text: 'an idea', created_at: '2026-07-20T10:00:00Z' }] } });
   await data.loadJots(reg());
   assert.equal(data.jotItems.length, 1);
   assert.equal(data.jotItems[0].text, 'an idea');
 });
 
-test('a non-404 load failure is surfaced in jotErr', async () => {
-  const bad = reg();
-  bad.get = async () => { throw Object.assign(new Error('boom'), { status: 500 }); };
-  await data.loadJots(bad);
-  assert.equal(data.jotItems.length, 0);
-  assert.match(data.jotErr, /boom/);
+test('a load that fails says so and leaves the jots on screen', async () => {
+  seedFiles({ 'lists/jot.json': 500 });
+  await data.loadJots(reg());
+  assert.equal(data.jotItems.length, 1);
+  assert.match(data.jotErr, /500|Server Error/);
 });
 
 test('addJot appends {id, text, created_at}, clears the draft, and saves with the text in the message', async () => {
-  FILES = {}; SAVES = [];
+  seedFiles({});
   await data.loadJots(reg());
   data.jotDraft = '  try the lightbulb icon  ';
   await data.addJot();
@@ -103,19 +93,19 @@ test('addJot appends {id, text, created_at}, clears the draft, and saves with th
   const it = data.jotItems[0];
   assert.equal(it.text, 'try the lightbulb icon');            // trimmed
   assert.ok(it.id && it.created_at && !('done' in it));       // no done state on a jot
-  assert.equal(SAVES.length, 1);
-  assert.equal(SAVES[0].repo, REGISTRY);
-  assert.equal(SAVES[0].path, 'lists/jot.json');             // authored content lives under lists/
-  assert.match(SAVES[0].message, /Jot "try the lightbulb icon" via Web Tools/);
-  assert.deepEqual(SAVES[0].value.items, data.jotItems);
+  assert.equal(gh.writes.length, 1);
+  assert.equal(gh.writes[0].repo, REGISTRY);
+  assert.equal(gh.writes[0].path, 'lists/jot.json');             // authored content lives under lists/
+  assert.match(gh.writes[0].message, /Jot "try the lightbulb icon" via Web Tools/);
+  assert.deepEqual(gh.writes[0].value.items, JSON.parse(JSON.stringify(data.jotItems)));
 });
 
 test('a long jot is clipped in the commit message, intact in the item', async () => {
-  SAVES = [];
+  gh.writes.length = 0;
   const long = 'x'.repeat(100);
   data.jotDraft = long;
   await data.addJot();
-  const saved = SAVES[0];
+  const saved = gh.writes[0];
   assert.equal(saved.value.items.at(-1).text, long);          // full text stored
   assert.match(saved.message, /^Jot "x{59}…" via Web Tools$/); // subject clipped
 });
@@ -130,105 +120,97 @@ test('jotPile orders newest first regardless of stored order', () => {
 });
 
 test('deleteJot removes the item and saves the remainder', async () => {
-  SAVES = [];
-  // The file is the source of truth (every write re-reads before saving), so
-  // the fixture seeds it to match the pane's local copy.
-  FILES = { 'lists/jot.json': { items: [...data.jotItems] } };
-  const [a, , b] = data.jotItems;   // delete the middle one ('c', text "new")
-  await data.deleteJot(data.jotItems[1]);
-  assert.deepEqual([...data.jotItems.map(i => i.id)], [a.id, b.id]);
-  assert.equal(SAVES[0].path, 'lists/jot.json');
-  assert.match(SAVES[0].message, /^Delete jot "new" via Web Tools$/);
+  seedFiles({ 'lists/jot.json': { items: ['old', 'new', 'mid'].map((text) => ({ id: text, text })) } });
+  await data.loadJots(reg());
+  await data.deleteItem(data.JOT_PATH, data.jotItems[1]);
+  assert.deepEqual([...data.jotItems.map(i => i.id)], ['old', 'mid']);
+  assert.equal(gh.writes[0].path, 'lists/jot.json');
+  assert.match(gh.writes[0].message, /^Delete jot "new" via Web Tools$/);
 });
 
 test('the to-do and pin lists also live under lists/ (moved out of state/)', async () => {
-  SAVES = [];
-  await data.writeTodos(items => items, 'probe');
-  await data.writePins(items => items, 'probe');
-  assert.deepEqual(SAVES.map(s => s.path), ['lists/to-do.json', 'lists/pin.json']);
+  gh.writes.length = 0;
+  await data.writeList(data.TODO_PATH, items => items, 'probe');
+  await data.writeList(data.PIN_PATH, items => items, 'probe');
+  assert.deepEqual(gh.writes.map(s => s.path), ['lists/to-do.json', 'lists/pin.json']);
 });
 
 test('a write merges against a FRESH read, so a jot added elsewhere survives (the spine regression)', async () => {
-  SAVES = [];
+  gh.writes.length = 0;
   // The pane loaded when only A existed…
-  FILES = { 'lists/jot.json': { items: [{ id: 'jA', text: 'A', created_at: '2026-01-01T00:00:00Z' }] } };
+  seedFiles({ 'lists/jot.json': { items: [{ id: 'jA', text: 'A', created_at: '2026-01-01T00:00:00Z' }] } });
   await data.loadJots(reg());
   // …then something else (the sidebar finder, a second tab) wrote B.
-  FILES['lists/jot.json'].items = [
-    { id: 'jA', text: 'A', created_at: '2026-01-01T00:00:00Z' },
-    { id: 'jB', text: 'B', created_at: '2026-01-02T00:00:00Z' },
-  ];
+  land('lists/jot.json', { id: 'jB', text: 'B', created_at: '2026-01-02T00:00:00Z' });
   data.jotDraft = 'C';
   await data.addJot();
   // The save carries all three: B was not clobbered by the pane's stale copy.
-  assert.deepEqual([...SAVES.at(-1).value.items.map(i => i.text)], ['A', 'B', 'C']);
+  assert.deepEqual([...gh.writes.at(-1).value.items.map(i => i.text)], ['A', 'B', 'C']);
   // Deletion goes through the same fresh read.
-  FILES['lists/jot.json'] = SAVES.at(-1).value;
-  await data.deleteJot({ id: 'jB', text: 'B' });
-  assert.deepEqual([...SAVES.at(-1).value.items.map(i => i.text)], ['A', 'C']);
+  await data.deleteItem(data.JOT_PATH, { id: 'jB', text: 'B' });
+  assert.deepEqual([...gh.writes.at(-1).value.items.map(i => i.text)], ['A', 'C']);
 });
 
-// The test above passed for months against a read that was not fresh at all.
-// A fake GH has no HTTP cache, so nothing in this file could see that the real
-// one was answering the merge read out of the browser's 60-second cache and
-// handing the mutation a pre-write copy. The only thing a unit test can hold is
-// the option itself, so it holds it: every list read carries GH.FRESH.
+// The test above passed for months against a read that was not fresh at all: the
+// browser answered the merge read out of its 60-second cache and handed the
+// mutation a pre-write copy. What a unit test can hold is the option itself, so
+// it holds it: every list read carries GH.FRESH.
 test('every list read asks to bypass the HTTP cache', async () => {
+  const asked = () => gh.requests.filter(r => r.method === 'GET').map(r => [r.path, r.cache]);
   for (const [load, path] of [[data.loadJots, 'lists/jot.json'],
                               [data.loadTodos, 'lists/to-do.json'],
-                              [data.loadPins, 'lists/pin.json']]) {
-    READS = []; FILES = { [path]: { items: [] } };
+                              [data.loadPins, 'lists/pin.json'],
+                              [data.loadSnags, 'lists/snag.json']]) {
+    seedFiles({ [path]: { items: [] } });
     await load.call(data, reg());
-    assert.equal(READS.length, 1, path + ': one read');
-    assert.equal(READS[0].path, path);
-    assert.equal(READS[0].opts?.cache, 'no-store', path + ': a list read feeds a write, so it must be fresh');
+    assert.deepEqual(asked(), [['contents/' + path, 'no-store']], 'a list read feeds a write, so it must be fresh');
   }
   // And the read a jot write merges against, which is the one with a documented
   // lost-update guard behind it.
-  READS = []; FILES = { 'lists/jot.json': { items: [] } };
+  seedFiles({ 'lists/jot.json': { items: [] } });
   data.jotDraft = 'x';
   await data.addJot();
-  assert.equal(READS.at(-1).opts?.cache, 'no-store');
+  assert.equal(asked().at(-1)[1], 'no-store');
 });
 
 // Until 2026-10-19 the To-do and Pin savers wrote the pane's own copy back,
 // so anything written since the pane loaded (an item an agent session added,
 // a second tab) was dropped by the next check-off or unpin.
 test('a to-do or pin gesture keeps an item written elsewhere since the pane loaded', async () => {
-  FILES = { 'lists/to-do.json': { items: [{ id: 't1', text: 'mine', done: false }] },
-            'lists/pin.json': { items: [{ id: 'p1', target: 'me/home:a.md', title: 'A' }] } };
+  seedFiles({ 'lists/to-do.json': { items: [{ id: 't1', text: 'mine', done: false }] },
+            'lists/pin.json': { items: [{ id: 'p1', target: 'me/home:a.md', title: 'A' }] } });
   await data.loadTodos(reg());
   await data.loadPins(reg());
-  FILES['lists/to-do.json'].items.push({ id: 't2', text: 'from a session', done: false });
-  FILES['lists/pin.json'].items.push({ id: 'p2', target: 'me/home:b.md', title: 'B' });
+  land('lists/to-do.json', { id: 't2', text: 'from a session', done: false });
+  land('lists/pin.json', { id: 'p2', target: 'me/home:b.md', title: 'B' });
   await data.toggleTodo(data.todoItems[0]);
-  await data.deletePin(data.pinItems[0]);
-  assert.deepEqual(FILES['lists/to-do.json'].items.map(i => [i.id, i.done]), [['t1', true], ['t2', false]]);
-  assert.deepEqual(FILES['lists/pin.json'].items.map(i => i.id), ['p2']);
+  await data.deleteItem(data.PIN_PATH, data.pinItems[0]);
+  assert.deepEqual(held('lists/to-do.json').map(i => [i.id, i.done]), [['t1', true], ['t2', false]]);
+  assert.deepEqual(held('lists/pin.json').map(i => i.id), ['p2']);
   assert.deepEqual([...data.todoItems.map(i => i.id)], ['t1', 't2'], 'and the pane shows what the file holds');
 });
 
 test('an undo puts back the one item, and keeps what landed since', async () => {
-  FILES = { 'lists/to-do.json': { items: [{ id: 't1', text: 'a', done: false }, { id: 't2', text: 'b', done: false }] } };
+  seedFiles({ 'lists/to-do.json': { items: [{ id: 't1', text: 'a', done: false }, { id: 't2', text: 'b', done: false }] } });
   await data.loadTodos(reg());
-  await data.deleteTodo(data.todoItems[0]);
-  FILES['lists/to-do.json'].items.push({ id: 't3', text: 'from a phone', done: false });
-  await data.takeUndo();
-  assert.deepEqual(FILES['lists/to-do.json'].items.map(i => i.id), ['t1', 't2', 't3']);
+  await data.deleteItem(data.TODO_PATH, data.todoItems[0]);
+  land('lists/to-do.json', { id: 't3', text: 'from a phone', done: false });
+  await tapUndo(Alpine, gh.writes);
+  assert.deepEqual(held('lists/to-do.json').map(i => i.id), ['t1', 't2', 't3']);
 });
 
 test('an undo puts a deleted item back at its old position, middle or alone', async () => {
   const t = id => ({ id, text: id, done: false });
-  FILES = { 'lists/to-do.json': { items: [t('t1'), t('t2'), t('t3')] } };
+  seedFiles({ 'lists/to-do.json': { items: [t('t1'), t('t2'), t('t3')] } });
   await data.loadTodos(reg());
-  await data.deleteTodo(data.todoItems[1]);
-  await data.takeUndo();
-  assert.deepEqual(FILES['lists/to-do.json'].items.map(i => i.id), ['t1', 't2', 't3']);
-  FILES = { 'lists/to-do.json': { items: [t('t1')] } };
+  await data.deleteItem(data.TODO_PATH, data.todoItems[1]);
+  await tapUndo(Alpine, gh.writes);
+  assert.deepEqual(held('lists/to-do.json').map(i => i.id), ['t1', 't2', 't3']);
+  seedFiles({ 'lists/to-do.json': { items: [t('t1')] } });
   await data.loadTodos(reg());
-  await data.deleteTodo(data.todoItems[0]);
-  await data.takeUndo();
-  assert.deepEqual(FILES['lists/to-do.json'].items.map(i => i.id), ['t1']);
+  await data.deleteItem(data.TODO_PATH, data.todoItems[0]);
+  await tapUndo(Alpine, gh.writes);
+  assert.deepEqual(held('lists/to-do.json').map(i => i.id), ['t1']);
 });
 
 // The three files took their lists' names on 2026-10-19 (todo, jots and pins
@@ -241,8 +223,8 @@ test('an undo puts a deleted item back at its old position, middle or alone', as
 test('the registry client is held, not rebuilt per gesture', async () => {
   const first = data.regGH();
   BUILT = 0;
-  await data.writeTodos(items => items, 'probe');
-  await data.writePins(items => items, 'probe');
+  await data.writeList(data.TODO_PATH, items => [...items], 'probe');
+  await data.writeList(data.PIN_PATH, items => [...items], 'probe');
   await data.reloadTodos();
   assert.equal(BUILT, 0, 'no gesture builds its own client');
   assert.equal(data.regGH(), first, 'and they all share the one the writes cache their shas on');
@@ -253,18 +235,17 @@ test('the registry client is held, not rebuilt per gesture', async () => {
 // cleared, so "never urgent" and "no longer urgent" read identically in the
 // file and the shape stays the smallest thing that works.
 test('toggleUrgent sets the flag, and clearing it removes the key', async () => {
-  SAVES = [];
-  FILES = { 'lists/to-do.json': { items: [{ id: 't1', text: 'Internal allotment by August 15', done: false, created_at: '2026-08-06T00:00:00Z' }] } };
+  seedFiles({ 'lists/to-do.json': { items: [{ id: 't1', text: 'Internal allotment by August 15', done: false, created_at: '2026-08-06T00:00:00Z' }] } });
   await data.loadTodos(reg());
 
   await data.toggleUrgent(data.todoItems[0]);
   assert.equal(data.todoItems[0].urgent, true);
-  assert.equal(SAVES.at(-1).value.items[0].urgent, true);
-  assert.match(SAVES.at(-1).message, /^Flag "Internal allotment by August 15" urgent via Web Tools$/);
+  assert.equal(gh.writes.at(-1).value.items[0].urgent, true);
+  assert.match(gh.writes.at(-1).message, /^Flag "Internal allotment by August 15" urgent via Web Tools$/);
 
   await data.toggleUrgent(data.todoItems[0]);
   assert.equal('urgent' in data.todoItems[0], false, 'cleared means absent, not false');
-  assert.match(SAVES.at(-1).message, /^Clear urgent on "Internal allotment by August 15" via Web Tools$/);
+  assert.match(gh.writes.at(-1).message, /^Clear urgent on "Internal allotment by August 15" via Web Tools$/);
 });
 
 test('urgent items sort above the rest, keeping file order within each band', () => {
@@ -326,22 +307,21 @@ test('the chip colors by band', () => {
 });
 
 test('setDue stores a plain date, and anything else clears it', async () => {
-  SAVES = [];
-  FILES = { 'lists/to-do.json': { items: [{ id: 't1', text: 'Internal allotment', done: false }] } };
+  seedFiles({ 'lists/to-do.json': { items: [{ id: 't1', text: 'Internal allotment', done: false }] } });
   await data.loadTodos(reg());
   const it = () => data.todoItems[0];
 
   await data.setDue(it(), '2026-08-15');
   assert.equal(it().due, '2026-08-15');
-  assert.match(SAVES.at(-1).message, /^Set "Internal allotment" due 2026-08-15 via Web Tools$/);
+  assert.match(gh.writes.at(-1).message, /^Set "Internal allotment" due 2026-08-15 via Web Tools$/);
 
-  const before = SAVES.length;
+  const before = gh.writes.length;
   await data.setDue(it(), '2026-08-15');
-  assert.equal(SAVES.length, before, 'no write when the value did not change');
+  assert.equal(gh.writes.length, before, 'no write when the value did not change');
 
   await data.setDue(it(), '');                     // the picker's own clear control
   assert.equal('due' in it(), false, 'cleared means absent, not empty');
-  assert.match(SAVES.at(-1).message, /^Clear due date on "Internal allotment" via Web Tools$/);
+  assert.match(gh.writes.at(-1).message, /^Clear due date on "Internal allotment" via Web Tools$/);
 
   await data.setDue(it(), '2026-8-1');             // half-typed: not a stored value
   assert.equal('due' in it(), false);
@@ -357,11 +337,10 @@ test('urgent and due are independent, and either one alone is enough', () => {
 // A long text is clipped in the subject the same way every other gesture clips
 // it, so the file's history stays readable as a log.
 test('a long to-do is clipped in the urgent commit message', async () => {
-  SAVES = [];
-  FILES = { 'lists/to-do.json': { items: [{ id: 't1', text: 'y'.repeat(100), done: false }] } };
+  seedFiles({ 'lists/to-do.json': { items: [{ id: 't1', text: 'y'.repeat(100), done: false }] } });
   await data.loadTodos(reg());
   await data.toggleUrgent(data.todoItems[0]);
-  assert.match(SAVES.at(-1).message, /^Flag "y{59}…" urgent via Web Tools$/);
+  assert.match(gh.writes.at(-1).message, /^Flag "y{59}…" urgent via Web Tools$/);
 });
 
 // The pane must not be the only thing that can write this field: the file is
@@ -369,12 +348,12 @@ test('a long to-do is clipped in the urgent commit message', async () => {
 // read of the file. This is the property that made `urgent` possible to add
 // without a migration, so it is worth holding.
 test('a key the pane does not know survives a round trip', async () => {
-  SAVES = [];
-  FILES = { 'lists/to-do.json': { items: [{ id: 't1', text: 'x', done: false, due: '2026-08-15', urgent: true }] } };
+  seedFiles({ 'lists/to-do.json': { items: [{ id: 't1', text: 'x', done: false, due: '2026-08-15', urgent: true, owner_tag: 'kept' }] } });
   await data.loadTodos(reg());
   await data.toggleTodo(data.todoItems[0]);
-  const saved = SAVES.at(-1).value.items[0];
-  assert.equal(saved.due, '2026-08-15', 'an unrecognized field is preserved');
+  const saved = gh.writes.at(-1).value.items[0];
+  assert.equal(saved.owner_tag, 'kept', 'an unrecognized field is preserved');
+  assert.equal(saved.due, '2026-08-15');
   assert.equal(saved.urgent, true);
   assert.equal(saved.done, true);
 });
@@ -385,4 +364,9 @@ test('swapping the registry repo or the token gets a new client', () => {
   const after = data.regGH();
   assert.notEqual(after, before, 'a new token must not write through the old identity');
   window.TOKEN = 'tkn';
+  const mine = data.regGH();
+  window.__app.REGISTRY_REPO = 'other/registry';
+  try { assert.equal(data.regGH().repo, 'other/registry'); }
+  finally { window.__app.REGISTRY_REPO = REGISTRY; }
+  assert.equal(mine.repo, REGISTRY);
 });

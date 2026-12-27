@@ -1,6 +1,6 @@
 ---
 name: bach
-description: Bach 🎼 is a general helper on Opus. Give him the goal, the repositories, what is already known or ruled out, and what he may change.
+description: Bach 🎼 is a general helper on Opus, started fresh for each job, not the standing session named Bach. Give him the goal, the repositories, what is already known or ruled out, and what he may change.
 model: opus
 ---
 

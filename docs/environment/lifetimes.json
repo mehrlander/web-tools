@@ -154,7 +154,7 @@
         {
           "from": 62,
           "to": 600,
-          "style": "fade"
+          "style": "dashed"
         }
       ],
       "ticks": [
@@ -719,7 +719,6 @@
       "name": "unpushed work",
       "layer": "disk",
       "arrives": "model",
-      "saved": "a push saves it to GitHub",
       "gloss": "commits and edits made in a checkout and not yet pushed",
       "effects": {
         "start": {
@@ -1031,15 +1030,15 @@
           "badge": "gone"
         },
         "restart": {
-          "state": "untouched",
+          "state": "unknown",
           "label": "not measured"
         },
         "reclaim": {
-          "state": "untouched",
+          "state": "unknown",
           "label": "not measured"
         },
         "rebuild": {
-          "state": "untouched",
+          "state": "unknown",
           "label": "not measured"
         },
         "sync": {
@@ -1180,7 +1179,7 @@
           "source": "carries"
         },
         "cache": {
-          "state": "untouched",
+          "state": "unknown",
           "label": "not measured"
         }
       }
@@ -1225,7 +1224,7 @@
           "source": "outlive"
         },
         "cache": {
-          "state": "untouched",
+          "state": "unknown",
           "label": "not measured"
         }
       }
@@ -1268,7 +1267,7 @@
           "label": "untouched"
         },
         "cache": {
-          "state": "untouched",
+          "state": "unknown",
           "label": "not measured"
         }
       }
@@ -1301,7 +1300,7 @@
           "label": "untouched"
         },
         "disk": {
-          "state": "used",
+          "state": "new",
           "label": "sends commits, takes updates",
           "evidence": "measured",
           "source": "concurrent"
@@ -1402,7 +1401,7 @@
       {
         "lane": "a",
         "from": 3.25,
-        "to": 4.1,
+        "to": 6.35,
         "kind": "idle",
         "label": "idle",
         "ev": {
@@ -1459,7 +1458,7 @@
         "lane": "a",
         "at": 2.75,
         "kind": "restart",
-        "label": "restart: disk kept",
+        "label": "restart",
         "ev": {
           "restart": "lost"
         }
@@ -1468,14 +1467,14 @@
         "lane": "a",
         "at": 3.29,
         "kind": "cliff",
-        "label": "cache cliff: 1 h idle",
+        "label": "cache cliff",
         "ev": {
           "cliff": "lost"
         }
       },
       {
         "lane": "a",
-        "at": 4.1,
+        "at": 6.35,
         "kind": "reclaim",
         "label": "reclaimed",
         "ev": {
@@ -1554,7 +1553,7 @@
       {
         "from": "c",
         "to": "snapshot",
-        "at": 6.6,
+        "at": 4.6,
         "kind": "never",
         "label": "never",
         "ev": {
@@ -1593,7 +1592,7 @@
       "gloss": "set in the claude.ai interface, and editable only there"
     },
     "copy": {
-      "icon": "ph-copy",
+      "icon": "ph-files",
       "word": "copied in",
       "gloss": "a verbatim copy of something stored elsewhere"
     },

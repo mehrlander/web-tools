@@ -16,3 +16,4 @@ closing-states,emoji,Closing states,lib/kits/closing-state.js,,,docs/CONVERSATIO
 conversation,emoji,Conversation rules,docs/CONVERSATION.md,,,docs/CONVERSATION.md
 showing,emoji,Showing mechanisms,docs/showing-mechanisms.csv,glyph,label,docs/CONVERSATION.md#a-reply-that-changed-files
 vocabulary-values,drawn,Vocabulary values,docs/vocabularies.csv,icon,value,docs/favicons/README.md#primitive-marks
+action-icons,phosphor,Action icons,docs/action-icons.csv,glyph,label,docs/action-icons.csv

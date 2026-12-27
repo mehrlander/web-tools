@@ -6,7 +6,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { XMLParser } from 'fast-xml-parser';
 import { flatten } from 'flat';
-import { loadKit } from './bootstrap.mjs';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { KIT_IMPORTS, loadKit, repoRoot } from './bootstrap.mjs';
 
 const { wslCore } = loadKit('wsl-core');
 
@@ -69,8 +71,8 @@ test('per-bill URL defaults follow the open biennium and its own two years', () 
 
 test('consolidate merges records sharing a primary key, pipe-joining conflicts', () => {
   const out = wslCore.consolidate([
-    { BillId: 'HB 1000', Status: 'IntroducedFirst', Sponsor: 'A' },
     { BillId: 'HB 1000', Status: 'PassedHouse', Sponsor: 'A' },
+    { BillId: 'HB 1000', Status: 'IntroducedFirst', Sponsor: 'A' },
     { BillId: 'HB 2000', Status: 'IntroducedFirst' },
   ]);
   const merged = out.find(r => r.BillId === 'HB 1000');
@@ -274,4 +276,75 @@ test('parseActionsXml flattens committee actions and recommendations', () => {
   assert.equal(a['r.MajorityCode'], 'DP');
   assert.equal(a['r.MajoritySigned'], '20');   // tag text, never coerced
   assert.equal(a.ReferredTo, null);
+});
+
+test('an answer that is no list from the Legislature is refused, not read as empty', () => {
+  for (const parse of ['parseLegislationXml', 'parsePrefilesXml', 'parseSponsorsXml', 'parseRcwXml', 'parseHistoryXml', 'parseActionsXml']) {
+    assert.throws(() => parsers[parse]('<html><body><h1>Service Unavailable</h1></body></html>', '1000'), /Not a list from the Legislature: Service Unavailable/, parse);
+    assert.doesNotThrow(() => parsers[parse]('<?xml version="1.0"?><ArrayOfThing xmlns="http://WSLWebServices.leg.wa.gov/" />', '1000'), parse);
+  }
+});
+
+// ---- wsl.js: the snapshot, and what this browser fetched itself --------
+
+const OPEN = wslCore.openBiennium(), BEFORE = wslCore.bienniumBefore(OPEN);
+
+// The kit over a folder of files and a browser's saved copies. A file that is
+// not there is a 404; a number is the status of a failed read.
+async function kit(t, files, { saved = {}, search = '' } = {}) {
+  const kept = new Map(Object.entries(saved)), notes = [];
+  const w = { __note: (e, about) => notes.push(about.why) };
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const at = files[String(url).replace(/^\.\/data\//, '')] ?? 404;
+    return typeof at === 'number' ? new Response('', { status: at }) : new Response(JSON.stringify(at));
+  });
+  globalThis.gh = { load: async (p) => { loadKit(p.replace(/^kits\//, ''), { window: w }); } };
+  globalThis.location = { search };
+  t.after(() => { delete globalThis.gh; delete globalThis.location; });
+  loadKit('wsl.js', { window: w, imports: { ...KIT_IMPORTS, 'https://cdn.jsdelivr.net/npm/idb-keyval@6/+esm': () => ({ get: async (k) => kept.get(k), set: async (k, v) => { kept.set(k, v); } }) } });
+  await w.__kitReturn;
+  return { wsl: w.wsl, notes, kept };
+}
+
+test('the biennium shown is the open one once it has a snapshot, with a way to the other', async (t) => {
+  const meta = { fetchedAt: '2026-12-08T00:00:00.000Z' };
+  const shown = async (files, opts) => { const { wsl } = await kit(t, files, opts); t.mock.restoreAll(); return [wsl.BIENNIUM, wsl.OTHER]; };
+  assert.deepEqual(await shown({ [BEFORE + '/meta.json']: meta }), [BEFORE, '']);
+  const both = { [OPEN + '/meta.json']: meta, [BEFORE + '/meta.json']: meta };
+  assert.deepEqual(await shown(both), [OPEN, BEFORE]);
+  assert.deepEqual(await shown(both, { search: '?use=main&biennium=' + BEFORE }), [BEFORE, OPEN]);
+});
+
+test('a bill in the file and in this browser is read from the newer of the two', async (t) => {
+  const files = { [OPEN + '/meta.json']: { fetchedAt: '2027-02-01T00:00:00.000Z' }, [OPEN + '/history.json']: { 1000: ['file'], 1001: ['file'] } };
+  const key = 'wsl-' + OPEN + '-history', mine = { 1000: ['mine'], 1002: ['mine'] };
+  for (const [at, first] of [[undefined, 'file'], ['2027-01-01T00:00:00.000Z', 'file'], ['2027-03-01T00:00:00.000Z', 'mine']]) {
+    const { wsl } = await kit(t, files, { saved: { [key]: mine, ...(at && { [key + '-at']: at }) } });
+    const { history } = await wsl.loadStore({ stores: ['history'] });
+    assert.deepEqual(history, { 1000: [first], 1001: ['file'], 1002: ['mine'] }, String(at));
+    t.mock.restoreAll();
+  }
+});
+
+test('a snapshot file that does not load is named, and one that is not there is empty', async (t) => {
+  const { wsl, notes } = await kit(t, { [OPEN + '/meta.json']: {}, [OPEN + '/rcws.json']: 500, [OPEN + '/legislation.json']: [{ BillId: 'HB 1' }] },
+    { saved: { ['wsl-' + OPEN + '-rcws']: { 'HB 2': {} } } });
+  const { unread, ...store } = await wsl.loadStore({ stores: ['legislation', 'prefiles', 'rcws'] });
+  assert.deepEqual(store, { legislation: [{ BillId: 'HB 1' }], prefiles: [], rcws: { 'HB 2': {} } }, "this browser's own copy still shows");
+  assert.deepEqual(unread.map((u) => u.id), ['rcws']);
+  assert.deepEqual(notes, ['The snapshot file rcws is left out']);
+  t.mock.restoreAll();
+  const lost = await kit(t, { [BEFORE + '/meta.json']: 502 });
+  assert.deepEqual(lost.notes, ['The snapshot of ' + BEFORE + ' could not be looked up'], 'and one that is not there yet is no fault');
+  await assert.rejects(wsl.getHistoryFor({ BillNumber: '1' }), /The Legislature answered 404 for GetLegislativeStatusChangesByBillNumber/);
+});
+
+test('the pension map page keeps the same chapters, ranges and special sections', () => {
+  const html = readFileSync(path.join(repoRoot, 'pages/wsl-sync/pension-map.html'), 'utf8');
+  // own way: the page's own literal, read as data
+  const page = new Function('return ' + /const PMAP = (\{[^]*?\n\});/.exec(html)[1])(), M = wslCore.PENSION_MAP;
+  assert.deepEqual(page.systems.map(({ sys, ch, plans, rcws }) => ({ sys, ch, plans, rcws })),
+    Object.entries(M.systems).map(([sys, { ch, plans, rcws }]) => ({ sys, ch, plans, rcws })));
+  assert.deepEqual([page.general, page.governance, page.special], [M.general, M.governance, M.special]);
+  assert.deepEqual(Object.keys(page.adjacent), Object.keys(M.adjacent), 'the page writes its labels out longer');
 });

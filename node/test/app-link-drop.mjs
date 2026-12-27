@@ -11,11 +11,11 @@
 // that restoreFromUrl lands on the view the address names, that history grows
 // by one entry, that Back returns, and that a repo page opens as its app view.
 //
-// A link is taken where a target is lit: the FAB's disc and its drop ears.
-// Each drop here lands on an ear (Go unless named), after a dragenter
-// over the page announces the drag and one on the launcher raises the ears;
-// a drop on the disc opens the reception card, and one on the page itself is
-// a miss.
+// A link is taken as its target says: the FAB's ears (Go and Open), its disc,
+// which opens the reception card, and the floor panel, which stages. The page
+// itself stages too, its default since 495ff2359; a framed page is a miss.
+// Each drop here lands on Go unless named, after a dragenter over the page
+// announces the drag and one on the launcher raises the ears.
 //
 // Exits nonzero on any failure. Not part of `npm test` (needs a browser).
 // --shot <png> also saves the bands and the FAB's hint mid-drag.
@@ -55,7 +55,7 @@ await page.route('**/*', route => {
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 page.on('pageerror', e => console.log(`  [pageerror] ${e.message}`));
 
@@ -63,7 +63,8 @@ const shotAt = process.argv.indexOf('--shot');
 const shotPath = shotAt > 0 ? process.argv[shotAt + 1] : '';
 
 // Fire a drag event on the body with a DataTransfer holding one link.
-// `on`: 'page' (the body), 'fab' (the launcher's disc) or an ear's key.
+// `on`: 'page' (the body), 'fab' (the launcher's disc), 'floor' (the floor
+// panel) or an ear's key.
 // A drop on the FAB is preceded by a dragover on the page and a dragenter on
 // the launcher, with a pause for the FAB to light and raise its ears, as a
 // pointer's travel gives it.
@@ -85,6 +86,7 @@ const fireAt = (type, url, on) => page.evaluate(([type, url, on]) => {
   const fire = (el, t) => { const e = new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt }); el.dispatchEvent(e); return e; };
   const launcher = document.querySelector('[data-fab-wrap] > [role=button]');
   const el = on === 'page' ? document.body : on === 'fab' ? launcher
+    : on === 'floor' ? document.querySelector('[data-fab-bottom]')
     : document.querySelector(`[data-fab-drop-wheel] [data-fab-drop="${on}"]`);
   return fire(el, type).defaultPrevented;
 }, [type, url, on]);
@@ -106,19 +108,19 @@ try {
     fab: document.querySelector('[data-link-drop]')?.getAttribute('data-link-drop') || '',
     hint: !!document.querySelector('[data-fab-drop-hint]')?.checkVisibility?.(),
     pageCue: !!document.querySelector('[data-app-drop-cue]') }));
-  ok('both dock bands show', cue.bands.join() === 'side,below', JSON.stringify(cue));
+  ok('both dock bands show', cue.bands.sort().join() === 'below,side', JSON.stringify(cue));
   ok('the FAB lights, with no text hint', cue.fab === 'lit' && !cue.hint, JSON.stringify(cue));
   ok('no whole-page cue', !cue.pageCue);
   if (shotPath) { await page.screenshot({ path: shotPath }); console.log(`  shot  ${shotPath}`); }
 
-  console.log('a link dropped on the page, off every target:');
+  console.log('a link dropped on the page, off every target, which stages:');
   const missedBefore = await now();
   const missPrevented = await drag('drop', `${origin}/web-tools/app/?view=sessions`, 'page');
-  await page.waitForTimeout(600);
+  await page.waitForFunction((n) => (Alpine.store('browser')?.stage || []).length > n, missedBefore.staged, { timeout: 10000 }).catch(() => {});
   let miss = await now();
   let s;
   ok('the drop is prevented, so the tab stays', missPrevented === true);
-  ok('nothing opens or stages', miss.view === 'map' && miss.len === missedBefore.len && miss.staged === 0, JSON.stringify(miss));
+  ok('it stages, and nothing opens', miss.view === 'map' && miss.len === missedBefore.len && miss.staged === missedBefore.staged + 1, JSON.stringify(miss));
 
   console.log('an app address, on the Go ear:');
   const before = await now();
@@ -135,12 +137,12 @@ try {
   console.log('a link dropped on the disc:');
   const discBefore = await now();
   await drag('drop', `${origin}/web-tools/app/?view=sessions`, 'fab');
-  await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop]'), { timeout: 10000 }).catch(() => {});
-  const disc = await page.evaluate(() => ({ kind: document.querySelector('[data-fab-drop-kind]')?.textContent || '',
+  await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop] [data-fab-drop-title]'), null, { timeout: 10000 }).catch(() => {});
+  const disc = await page.evaluate(() => ({ kind: document.querySelector('[data-fab-floor-drop] [data-fab-drop-noun]')?.textContent.trim() || '',
     bottom: Alpine.$data(document.querySelector('[x-data="fab()"]')).bottom }));
   s = await now();
-  ok('the reception card opens on the floor panel\'s Stage page, naming the kind', disc.bottom === 'stage' && disc.kind === 'app address', JSON.stringify(disc));
-  ok('nothing opens or stages until the card says so', s.view === 'map' && s.len === discBefore.len && s.staged === 0, JSON.stringify(s));
+  ok('the reception card opens on the floor panel\'s Stage page, naming the kind', disc.bottom === 'stage' && disc.kind === 'View', JSON.stringify(disc));
+  ok('nothing opens or stages until the card says so', s.view === 'map' && s.len === discBefore.len && s.staged === discBefore.staged, JSON.stringify(s));
   await page.evaluate(() => document.querySelector('[data-fab-drop-do="go"]').click());
   await page.waitForFunction(() => window.__app.view === 'sessions', { timeout: 10000 }).catch(() => {});
   s = await now();
@@ -153,7 +155,7 @@ try {
   await page.waitForFunction(() => window.__app.view === 'app', { timeout: 10000 }).catch(() => {});
   s = await now();
   ok('the page opens as its app view', s.view === 'app' && s.appPath === 'pages/turn.html', JSON.stringify(s));
-  ok('its fragment rides as the view\'s fragment', /#id=01abcdef&at=/.test(s.path), s.path);
+  ok('its fragment rides as the view\'s fragment', /#id=01abcdef&turn=3$/.test(s.path), s.path);
 
   console.log('a link dropped on the framed page:');
   // The app view hosts the page two frames down (app → toss-render → page).
@@ -178,12 +180,14 @@ try {
     ok('a drop on the framed page is a miss: the app stays on the page', s.view === 'app', JSON.stringify(s));
   }
 
-  console.log('the Stage ear, on a Web Tools link:');
-  await drag('drop', `${origin}/web-tools/app/?view=sessions`, 'stage');
-  await page.waitForTimeout(1500);
+  // The Stage ear was removed and the panel took its place (6654b7ca6).
+  console.log('the floor panel, on a Web Tools link:');
+  const stagedBefore = (await now()).staged;
+  await drag('drop', `${origin}/web-tools/app/?view=lists`, 'floor');
+  await page.waitForFunction((n) => (Alpine.store('browser')?.stage || []).length > n, stagedBefore, { timeout: 10000 }).catch(() => {});
   s = await now();
   const ear = await page.evaluate(() => Alpine.$data(document.querySelector('[x-data="fab()"]')).bottom);
-  ok('it stages onto the floor panel\'s Stage page rather than opening', s.view !== 'sessions' && s.staged > 0 && ear === 'stage', JSON.stringify({ ...s, ear }));
+  ok('it stages onto the panel\'s Stage page rather than opening', s.view === 'app' && s.staged === stagedBefore + 1 && ear === 'stage', JSON.stringify({ ...s, ear }));
 
   console.log('a render link:');
   // A toss-render link opens the page its #gh= names, not the renderer.
@@ -195,7 +199,7 @@ try {
   // the check is on what the drop decides: the page, not the renderer, and
   // the page's query as the fragment.
   ok('the address names the page, its query in the fragment',
-    !/toss-render/.test(s.path) && /appPath=pages%2Fturn\.html/.test(s.path) && s.path.endsWith('#id=01abcdef'), s.path);
+    !/toss-render/.test(s.path) && /appPath=pages\/turn\.html/.test(s.path) && s.path.endsWith('#id=01abcdef'), s.path);
 
   console.log('a foreign link:');
   await drag('drop', 'https://example.com/notes.md');
@@ -208,13 +212,16 @@ try {
   console.log('a render link to a full app:');
   // fullAppKeys comes from a token-gated estate crawl, which this headless
   // browser cannot run, so the flag is stubbed. What is exercised is the
-  // route after it: the drop lands where ?app= lands, leaveForFullApp.
+  // route after it: the drop lands where ?app= lands, which since question 1
+  // (B) of inquiries/full-app-address-q2zvuy.md is the app's own address, the
+  // page framed with the app's header and sidebar hidden.
   await page.evaluate(() => { window.__app.fullAppKeys = ['mehrlander/web-tools:pages/turn.html']; });
   await drag('drop', `${origin}/web-tools/pages/toss-render.html#gh=mehrlander/web-tools@main:pages/turn.html?id=01abcdef`);
-  await page.waitForURL(/\/pages\/toss-render\.html#gh=/, { timeout: 10000 }).catch(() => {});
-  const left = page.url();
-  ok('a full app leaves for its own render address, as ?app= does',
-    left.endsWith('/web-tools/pages/toss-render.html#gh=mehrlander/web-tools@main:pages/turn.html?id=01abcdef'), left);
+  await page.waitForFunction(() => window.__app.appView?.ref === 'main', null, { timeout: 10000 }).catch(() => {});
+  s = await now();
+  const full = await page.evaluate(() => ({ framed: window.__app.fullAppFramed, header: document.querySelector('header').offsetParent !== null }));
+  ok('a full app opens at the app address with the app\'s chrome hidden, as ?app= does',
+    s.appPath === 'pages/turn.html' && s.path.startsWith('/web-tools/app/') && full.framed === true && !full.header, JSON.stringify({ ...s, ...full }));
 } finally {
   await browser.close();
   server.close();

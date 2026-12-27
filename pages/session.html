@@ -9,8 +9,9 @@
      prose runs are markdown, and Tailwind's preflight strips list markers, so
      without it a bulleted reply renders as unmarked lines that read as
      separate paragraphs. -->
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5,npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<link href="https://cdn.jsdelivr.net/npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
   session.html — one recorded session as a readable conversation.
@@ -84,7 +85,7 @@
     if (!/^[0-9a-f]{8}$/.test(sid) || !want) return;
     const id = want.startsWith(sid + '-') ? want : sid + '-' + want;
     const to = new URL('../app/', location.href);
-    to.search = new URLSearchParams({ view: 'docs', item: id, session: sid, ...(q.get('use') ? { use: q.get('use') } : {}) }).toString();
+    to.search = new URLSearchParams({ view: 'props', item: id, session: sid, ...(q.get('use') ? { use: q.get('use') } : {}) }).toString();
     location.replace(to.href);
   })();
   window.__depsReady = new Promise(r => { window.__depsDone = r; });
@@ -138,6 +139,7 @@
     const q = new URLSearchParams(location.search);
     const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
     if (ref) {
+      if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
       const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
       if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
       const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
@@ -145,14 +147,11 @@
     } else {
       await import('../dist/web-tools.js');
     }
-    // proof.js backs chat-render's sandboxed Render frames; swipe-deck owns the
-    // track and the takeover; chat-render renders a turn. session-render sits on
-    // all three, and session-export reads session-render, so the chain is strictly
-    // ordered from the bottom up. kits/claude-mark.js is the fourth and is not
-    // listed: gh-boot carries it as standing equipment, so it is already here.
+    // swipe-deck owns the track and the takeover; chat-render renders a turn;
+    // session-render sits on both, and session-export reads session-render, so
+    // the chain is strictly ordered from the bottom up.
     try {
       await gh.load('kits/gz-payload.js');   // the #gz= codec
-      await gh.load('kits/proof.js');
       await gh.load('kits/swipe-deck.js');
       await gh.load('kits/chat-render.js');
       await gh.load('kits/session-render.js');
@@ -239,6 +238,30 @@
         // Before anything reads window.sessionRender: Alpine booted inside the
         // pre-build's import, so this page's own chain has not run yet.
         await window.__depsReady;
+        window.ViewDeclarations?.declare?.('page/session', { model: /* view-model */ {
+          shape: 'record', row: "One recorded session, the one the page's address names, with its exchanges, topics, calls, branches and files.",
+          key: 'the short session id, which with the day names the record file',
+          sources: [
+            { source: 'mehrlander/web-tools-private:sessions/{yyyy}/{mm}/{day}-{id}.json', kind: 'file', role: 'base', note: "an address with no day is resolved over a listing of the store's main branch" },
+            { source: 'mehrlander/session-histories:{folder}/{yyyy}/{mm}/{day}-{id}.json', kind: 'file', role: 'base', note: 'the archive, read by blob id when the store no longer holds the record; the file may be gzipped' },
+            { source: 'mehrlander/web-tools-private:{shard path}', kind: 'file', role: 'joined', on: "the shard paths in the record's head", note: 'under sessions/shards/, only for a record stored in shards' },
+            { source: 'GET /repos/{owner}/{repo}/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: "the blob ids in the record's evidence_encoding", note: 'only for a record whose evidence is stored in chunks' },
+            { source: 'mehrlander/web-tools-private:sessions/topics/{yyyy}/{mm}/{day}-{id}.json', kind: 'file', role: 'joined', on: 'session day and short id', note: "read at the background branch: Gemini's topics, agenda and summary" },
+            { source: 'mehrlander/web-tools-private:sessions/{yyyy}/{mm}/{day}-{id}.now.json', kind: 'file', role: 'joined', on: 'session day and short id', note: 'the action message, where the session wrote one' },
+            { source: 'mehrlander/web-tools-private:sessions/{yyyy}/{mm}/{day}-{id}.now.answers.jsonl', kind: 'file', role: 'joined', on: 'session day and short id, then the ask id' },
+            { source: '{owner}/{repo}:user-calls/{id}.json', kind: 'file', role: 'joined', on: 'the short session id that begins the call id', note: 'the store and each repository the session touched' },
+            { source: '{owner}/{repo}:user-calls/closed/{id}.json', kind: 'file', role: 'joined', on: 'the short session id that begins the call id' },
+            { source: '{owner}/{repo}:user-calls/{id}.answers.jsonl', kind: 'file', role: 'joined', on: 'the call id', note: 'beside the call file, in closed/ for a closed call' },
+            { source: 'GET /repos/{owner}/{repo}/compare/{base}...{branch}', kind: 'endpoint', role: 'joined', on: 'each repository and branch in the record', note: "the branch's changed files, against main" },
+            { source: 'GET /repos/{owner}/{repo}/pulls', kind: 'endpoint', role: 'joined', on: 'each repository and branch in the record', note: "the branch's pull requests, and the open threads in the newest one's body" },
+            { source: 'GET /repos/{owner}/{repo}/commits', kind: 'endpoint', role: 'joined', on: 'branch and file path', note: 'dates each changed page and document on the Views tab' },
+            { source: '{owner}/{repo}:{path}', kind: 'file', role: 'joined', on: 'each Markdown file a branch changed', note: 'read at the branch and drawn on the Views tab' },
+            { source: '{owner}/{repo}:.web-tools.json', kind: 'file', role: 'joined', on: 'repository', note: "the repository's icon and mark, and how its page links are built" },
+            { source: "{owner}/{repo}:{mark file named in that repository's config}", kind: 'file', role: 'joined', on: 'repository' },
+            { source: 'mehrlander/web-tools:docs/favicons/repos/{repo}.svg', kind: 'file', role: 'joined', on: 'repository', note: 'the mark drawn for a repository whose config names none' },
+            { source: 'mehrlander/web-tools-private:state/sessions.json', kind: 'file', role: 'joined', on: 'the Claude session id of the other session in a message', note: "read when a message between sessions is tapped, to link that session's page" },
+          ],
+        } /* /view-model */ });
         const t = this.resolve();
         if (!t) return;
         this.input = t.label || '';
@@ -332,29 +355,8 @@
           } else if (t.kind === 'id') {
             opts = { id: t.id, repo: STORE };
           } else {
-            // ── THE ADDRESS GRAMMAR THIS PAGE DOCUMENTS, ACTUALLY PARSED ──────
-            // The header above promises `#gh=owner/repo[@ref]:path` and this
-            // line could not deliver it: `parseSpec` lives in kits/data-payload.js
-            // and NOTHING on this page ever loaded that kit, so the optional
-            // chaining swallowed the miss and the whole "owner/repo:path" string
-            // became the path, which 404s against the default store. Silent by
-            // construction, and it shipped that way (found 2026-09-06).
-            //
-            // Loaded HERE rather than in the boot chain above, and only for an
-            // address that could be one: parseSpec returns null for a bare path,
-            // so `#gh=sessions/2026/…json` needs no parser and pays nothing.
-            // repo-address.js first, since data-payload throws without it.
-            if (String(t.spec).includes(':') && !window.DataPayload) {
-              try {
-                await gh.load('kits/repo-address.js');
-                await gh.load('kits/data-payload.js');
-              } catch { /* fall through to the bare-path reading below */ }
-            }
-            // `|| {}` still stands, and it is the bare-path case rather than a
-            // guard against the kit being absent: parseSpec REPORTS null for a
-            // string that is not an address, so a caller can read it as a path
-            // in the default store, which is what this does.
-            const spec = window.DataPayload?.parseSpec?.(t.spec) || {};
+            // `#gh=owner/repo[@ref]:path`, or a bare path in the default store.
+            const spec = window.RepoAddress.parse(t.spec) || {};
             opts = { repo: spec.repo || STORE, path: spec.path || t.spec };
           }
           // `framed: false` for the inline mount: the brief's `framed` says a
@@ -398,7 +400,7 @@
         const ref = window.gh?.ref || 'main';
         const run = ref === 'main' ? '' : 'running ' + (/^[0-9a-f]{7,40}$/i.test(ref) ? ref.slice(0, 7) : ref);
         const sub = (path) => {
-          const m = String(path || '').match(/(\d{4}-\d{2}-\d{2})-([0-9a-f]{8})\.json$/);
+          const m = String(path || '').match(/(\d{4}-\d{2}-\d{2})-([0-9a-f]{8,16})\.json$/);
           return [m ? m[1] : opts.day || '', m ? m[2] : opts.id || '', run].filter(Boolean).join(' · ');
         };
         let deck = null;

@@ -12,21 +12,25 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, appendFileSync, re
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { py } from './python.mjs';
+import { GIT_ENV, scratchRepo } from './scratch-git.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/session-detail-caption.py');
 const HOOKS_JSON = JSON.parse(
   readFileSync(path.join(repoRoot, 'skills/hooks/hooks.json'), 'utf8'));
 const PAGES = 'https://mehrlander.github.io/web-tools/pages/';
 const SESSION = 'f701fa79-e1c0-5997-b6c3-709182f8e137';
-// The ✍️ link: the app's Calls view on Docs, holding the session's calls.
-const CALLS = 'https://mehrlander.github.io/web-tools/app/?view=docs&session=f701fa79';
+const APP = 'https://mehrlander.github.io/web-tools/app/';
+// The 🗳️ mark: the Props view on one session's or one role's propositions, by
+// proposition, and the 🎫 mark: a program's open inquiries.
+const MINE = (n) => `[🗳️${n}](${APP}?view=props&group=matter&session=f701fa79)`;
+const ROLE = (n, role) => `[🗳️${n}](${APP}?view=props&group=matter&role=${role})`;
+const INQ = (n, program) => `[🎫${n}](${APP}?view=inquiries&program=${program}&status=open)`;
 // The 💬 link: the turn page at an ask's instant, the session's own by default.
 const TURN = (at, id = 'f701fa79') => PAGES + 'turn.html#id=' + id + '&at=' + at;
 // The closing mark: the Sessions program's emoji, linking its page.
 const MARK = '[🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)';
 const SESSIONS = { name: 'sessions', emoji: '🎙️' };  // the declaration the mark reads
-// The 🌿 mark: the app's Branches view as a deck on the session's branches.
-const DECK = (...specs) => `[🌿${specs.length}](https://mehrlander.github.io/web-tools/app/?view=branches&branches=${specs.join(',')})`;
 const GAP = ' \u00a0';  // between two code spans; one space between any other two parts
 const CLOSE = 'Close the reply with that line, unchanged, as its session detail caption.';
 const WAKE = '<task-notification>\n<task-id>a1</task-id>';  // a prompt that is not the owner's, of no kind it names
@@ -35,9 +39,6 @@ const NOW = Date.parse('2026-11-14T18:14:00Z');
 const SUBMIT = new Date(NOW).toISOString();  // an ask being submitted: the hook's own clock
 const STAMP = '11/14 10:14am';  // NOW in America/Los_Angeles
 const ago = (ms) => new Date(NOW - ms).toISOString();
-// A commit made by a suite running inside a git hook must land in the scratch
-// checkout, not in the repository the hook belongs to.
-const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
 
 // ── Transcript entries, in the shapes the harness writes ───────────────────
 const line = (entry) => JSON.stringify({ isSidechain: false, ...entry });
@@ -74,7 +75,7 @@ function scratch({ archive = true } = {}) {
     return execFileSync('python3', [hook], {
       input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', transcript_path: transcript,
         session_id: SESSION, cwd: root, ...payload }),
-      env: { ...ENV, TMPDIR: dir, CLAUDE_PROJECT_DIR: root, SESSIONS_STORE: '', SESSION_RENDER_LINKS_NO_GH: '1',
+      env: { ...GIT_ENV, TMPDIR: dir, CLAUDE_PROJECT_DIR: root, SESSIONS_STORE: '', SESSION_RENDER_LINKS_NO_GH: '1',
         SESSION_CAPTION_NOW: String(NOW / 1000), OWNER_TZ: 'America/Los_Angeles',
         WEB_TOOLS_PROGRAMS: path.join(dir, 'programs.json'), ...env },
       encoding: 'utf8',
@@ -93,19 +94,13 @@ function store(repo) {
 
 // A checkout with an origin/main and a branch `changed` files ahead of it.
 function checkout(root, name, { changed = 0, branch = 'claude/work' } = {}) {
-  const repo = path.join(root, name);
-  mkdirSync(repo, { recursive: true });
-  const git = (...args) => execFileSync('git',
-    ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args],
-    { cwd: repo, env: ENV, encoding: 'utf8' });
+  const { dir: repo, git } = scratchRepo({ files: { 'base-0.txt': 'base\n' }, at: path.join(root, name) });
   const commit = (label, count) => {
     for (let i = 0; i < count; i++) writeFileSync(path.join(repo, `${label}-${i}.txt`), label + '\n');
     git('add', '.');
     git('commit', '-q', '-m', label);
   };
-  git('init', '-q', '-b', 'main');
   git('remote', 'add', 'origin', `https://github.com/acme/${name}.git`);
-  commit('base', 1);
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
   if (branch) git('checkout', '-q', '-b', branch);
   if (changed) commit('first', changed);
@@ -131,110 +126,98 @@ const caption = (out, event = 'UserPromptSubmit') => {
   return line.slice(head.length, -tail.length);
 };
 
-test('the line: the count as the turn link, then the context and the waiting docs', () => {
+// A proposition as doc-hold.py files one, with one held document unless the
+// case names its own.
+const T0 = '2026-11-14T10:00:00+00:00';
+const held = (file = 'docs/a.md', more = {}) => ({ status: 'held', draft: 1, session: 'f701fa79', slug: 's', file: 'acme/app:' + file,
+  created: T0, summary: 'S', edits: [{ from: 'a', to: 'b' }, { from: 'c', to: 'd' }], ...more });
+const prop = (n, more = {}) => ({ schema: 'proposition/1', n, title: 'Title ' + n, why: 'W', pairs: [], status: 'open', created: T0, updated: T0,
+  sessions: ['f701fa79'], documents: [held()], ...more });
+const inquiry = (program, status = 'open') => `---\nid: x-aaaaaa\ntitle: "X: y"\nprogram: ${program}\nstatus: ${status}\n---\n\n# X\n\nprogram: other\n`;
+// The scratch archive as a repository whose origin/main holds what land() puts.
+function landing(s) {
+  const at = path.join(s.root, 'archive');
+  const { git, put } = scratchRepo({ files: {}, at });
+  const land = (files) => { put(files); git('add', '.'); git('commit', '-q', '--allow-empty', '-m', 'land'); git('update-ref', 'refs/remotes/origin/main', 'HEAD'); };
+  return { at, git, put, land };
+}
+
+test('the line: the count as the turn link, then the context and what is open', () => {
   const s = scratch();
   try {
+    const { land } = landing(s);
     checkout(s.root, 'app', { changed: 1 });
     const out = s.run([typed('It is a new day.', ago(26 * HOUR + 30 * MIN)), reply(120_000),
       typed('Ok go ahead.'), reply(815_600)], { prompt: 'What next?' });
-    assert.equal(caption(out), `💬[3](${TURN(SUBMIT)}) \`816k\` ${DECK('acme/app@claude/work')}`, 'changed files that are not docs show no ✍️');
-    doc(checkout(s.root, 'docs-app'), 'docs/guide.md');
-    assert.equal(caption(s.run(null, { prompt: 'And now?' })),
-      `💬[3](${TURN(SUBMIT)}) \`816k\` [✍️1](${CALLS}) ${DECK('acme/app@claude/work', 'acme/docs-app@claude/work')}`);
+    assert.equal(caption(out), `💬[3](${TURN(SUBMIT)}) \`816k\``, 'a branch ahead of main shows nothing');
+    land({ 'propositions/1.json': prop(1) });
+    assert.equal(caption(s.run(null, { prompt: 'And now?' })), `💬[3](${TURN(SUBMIT)}) \`816k\` ${MINE(1)}`);
   } finally { s.done(); }
 });
 
-// A committed change to each of `paths` on the checkout's branch.
-function doc(co, ...paths) {
-  for (const p of paths) {
-    mkdirSync(path.join(co.repo, path.dirname(p)), { recursive: true });
-    writeFileSync(path.join(co.repo, p), '# ' + p + '\n');
+const counts = (line) => line.match(/\[(?:🗳️|🎫)\d+\]\([^)]*\)/g) || [];
+
+test('🗳️ counts the propositions with wording of this session\'s that waits on the owner, from origin/main', () => {
+  const s = scratch();
+  try {
+    let i = 0;
+    const { land, put, git } = landing(s), open = () => counts(caption(s.run([typed('one'), reply(50_000)], { prompt: 'p' + i++ })));
+    land({});
+    assert.deepEqual(open(), [], 'none');
+    const said = (document, draft, ...ds) => JSON.stringify({ answer: 'approved', at: T0, document, draft, decisions: ds.map((decision, k) => ({ edit: k + 1, decision })) }) + '\n';
+    land({
+      'propositions/1.json': prop(1, { documents: [held(), held('docs/b.md')] }),
+      'propositions/2.json': prop(2, { documents: [held('docs/a.md', { session: 'aaaa1111' })] }),
+      'propositions/3.json': prop(3, { status: 'dropped', documents: [held('docs/a.md', { status: 'discarded' })] }),
+      'propositions/4.json': prop(4, { documents: [held('docs/a.md', { session: 'aaaa1111' }), held('docs/b.md', { status: 'released' })] }),
+      'propositions/5.json': prop(5), 'propositions/5.decisions.jsonl': said(1, 1, 'confirmed', 'discarded'),
+      'propositions/6.json': prop(6), 'propositions/6.decisions.jsonl': said(1, 1, 'confirmed', 'sent back'),
+      'propositions/7.json': prop(7, { documents: [held('docs/a.md', { draft: 2 })] }), 'propositions/7.decisions.jsonl': said(1, 1, 'confirmed', 'confirmed'),
+      'propositions/8.json': '{"n": 8, "session": "f701fa79"',
+    });
+    assert.deepEqual(open(), [MINE(3)], '1 once for two documents, 6 with an edit undecided, 7 redrafted since; not another session\'s, a closed, a decided or an unreadable one');
+    put({ 'propositions/9.json': prop(9) });
+    git('add', '.'); git('commit', '-q', '-m', 'not fetched');
+    assert.deepEqual(open(), [MINE(3)], 'the checkout\'s own copy is not what the view reads');
+    land({ '.web-tools.json': { sessions: 'sessions', hidden: ['acme/app'] } });
+    assert.deepEqual(open(), [], 'a repository the estate hides is not in the view');
+  } finally { s.done(); }
+});
+
+test('a session holding a role is counted by the role, a program with its open inquiries', () => {
+  const s = scratch();
+  try {
+    const declared = path.join(s.dir, 'declared.json');
+    writeFileSync(declared, JSON.stringify({ programs: [SESSIONS, { name: 'testing', emoji: '🛡️', session: 'session_01Abc' }],
+      standing: [{ name: 'bach', emoji: '🎼', session: 'session_01Cast' }] }));
+    let i = 0;
+    const { land } = landing(s);
+    const as = (id) => JSON.parse(s.run([typed('one'), reply(50_000)], { prompt: 'r' + i++ }, { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_' + id, WEB_TOOLS_PROGRAMS: declared }))
+      .hookSpecificOutput.additionalContext.split('\n')[0];
+    const other = [held('docs/a.md', { session: 'aaaa1111' })];
+    land({ 'propositions/1.json': prop(1), 'propositions/2.json': prop(2, { role: 'testing', documents: other }), 'propositions/3.json': prop(3, { role: 'testing' }),
+      'propositions/4.json': prop(4, { role: 'bach', documents: other }), 'propositions/5.json': prop(5, { role: 'testing-more' }),
+      'inquiries/a.md': inquiry('testing'), 'inquiries/b.md': inquiry('testing', 'closed'), 'inquiries/c.md': inquiry('testing-more'), 'inquiries/d.md': inquiry('bach'),
+      'inquiries/README.md': 'program: testing\n' });
+    const program = as('01Abc');
+    assert.deepEqual(counts(program), [ROLE(2, 'testing'), INQ(1, 'testing')], 'whoever wrote them; the session\'s own without the role are not counted');
+    assert.ok(program.endsWith(' [🛡️](' + APP + '?view=program&program=testing)'), program);
+    const cast = as('01Cast');
+    assert.deepEqual(counts(cast), [ROLE(1, 'bach')], 'the cast has no inquiries of its own');
+    assert.ok(cast.endsWith(' ' + MARK), 'and closes on the Sessions program');
+    assert.deepEqual(counts(as('01Nobody')), [MINE(3)], 'no role: by the session');
+    land({ 'propositions/2.json': null, 'propositions/3.json': null, 'inquiries/a.md': null });
+    assert.deepEqual(counts(as('01Abc')), [], 'zeros are left off');
+  } finally { s.done(); }
+});
+
+test('without the archive, or where it has no origin/main, nothing is counted', () => {
+  for (const archive of [false, true]) {
+    const s = scratch({ archive });
+    try {
+      assert.match(caption(s.run([typed('one'), reply(50_000)])), / ?`50k`$/);
+    } finally { s.done(); }
   }
-  co.git('add', '.');
-  co.git('commit', '-q', '-m', 'docs');
-}
-
-// A doc release in the scratch archive, as doc-release.py holds one: `open`
-// is held, `closed` is released.
-function call(root, slug, { file, status = 'open', created, session = 'f701fa79' } = {}) {
-  const dir = path.join(root, 'archive', 'doc-releases');
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, `${session}-${slug}.json`), JSON.stringify({
-    schema: 'doc-release/1', id: `${session}-${slug}`, status: status === 'open' ? 'held' : 'released', session, slug, file,
-    created: created || '2026-11-14T10:00:00+00:00' }));
-}
-// A documentation call in the archive's user-call store, as one was filed
-// before doc releases: no longer read.
-function docCall(root, slug, file) {
-  const dir = path.join(root, 'archive', 'user-calls');
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, `f701fa79-${slug}.json`), JSON.stringify({
-    schema: 'user-call/1', id: `f701fa79-${slug}`, kind: 'documentation', status: 'open', file,
-    created: '2026-11-14T10:00:00+00:00' }));
-}
-
-test('✍️ counts the changed documents still waiting on the owner\'s sign-off, linked to the Docs view', () => {
-  const s = scratch();
-  try {
-    const entries = [typed('one'), reply(50_000)];
-    const waiting = (i) => caption(s.run(entries, { prompt: 'p' + i })).match(/\[✍️\d+\]\([^)]*\)/)?.[0];
-    const app = checkout(s.root, 'app', { changed: 1 });
-    doc(app, 'chron/2026/11/entry.md', 'notes/dump/raw.md');
-    assert.equal(waiting(0), undefined, 'no docs: changed files that are not documentation show nothing');
-
-    doc(app, 'docs/guide.md');
-    assert.equal(waiting(1), `[✍️1](${CALLS})`, 'a doc with no call waits, linked to the Docs view');
-    docCall(s.root, 'guide-old', 'acme/app@claude/work:docs/guide.md');
-    assert.equal(waiting('1b'), `[✍️1](${CALLS})`, 'a documentation call in the user-call store is not read');
-
-    call(s.root, 'guide-words', { file: 'acme/app@claude/work:docs/guide.md' });
-    assert.equal(waiting(2), `[✍️1](${CALLS}&item=f701fa79-guide-words)`, 'an open call: it waits, linked to the call');
-
-    call(s.root, 'guide-words', { file: 'acme/app@claude/work:docs/guide.md', status: 'closed' });
-    assert.equal(waiting(3), undefined, 'a closed call signs it off');
-
-    doc(app, 'README.md', 'docs/other.md', 'skills/x/SKILL.md');
-    call(s.root, 'other-old', { file: 'acme/app:docs/other.md', status: 'closed', created: '2026-11-14T09:00:00+00:00' });
-    call(s.root, 'other-new', { file: 'acme/app@abc:docs/other.md', created: '2026-11-14T11:00:00+00:00' });
-    call(s.root, 'readme-reopened', { file: 'acme/app:README.md', created: '2026-11-14T11:30:00+00:00' });
-    call(s.root, 'readme-done', { file: 'acme/app:README.md', status: 'closed', created: '2026-11-14T12:00:00+00:00' });
-    call(s.root, 'skill-elsewhere', { file: 'acme/lib:skills/x/SKILL.md', status: 'closed' });
-    call(s.root, 'skill-other-session', { file: 'acme/app:skills/x/SKILL.md', status: 'closed', session: 'a0000001' });
-    assert.equal(waiting(4), `[✍️2](${CALLS}&item=f701fa79-other-new)`,
-      'mixed: the latest release for a path decides, another repo\'s or session\'s does not cover it, and the link is the first held release');
-  } finally { s.done(); }
-});
-
-test('✍️ counts an open call on a path the test does not take for documentation, and a copy once', () => {
-  const s = scratch();
-  try {
-    const entries = [typed('one'), reply(50_000)];
-    const waiting = (i) => caption(s.run(entries, { prompt: 'q' + i })).match(/\[✍️\d+\]\([^)]*\)/)?.[0];
-    const app = checkout(s.root, 'app', { changed: 1 });
-    doc(app, 'notes/dump/raw.md');
-    call(s.root, 'raw-words', { file: 'acme/other@claude/work:notes/dump/raw.md' });
-    assert.equal(waiting(0), `[✍️1](${CALLS}&item=f701fa79-raw-words)`, 'an open call waits, whatever its path');
-
-    call(s.root, 'raw-words', { file: 'acme/other@claude/work:notes/dump/raw.md', status: 'closed' });
-    for (const p of ['docs/guide.md', 'skills/default/guide.md']) {
-      mkdirSync(path.join(app.repo, path.dirname(p)), { recursive: true });
-      writeFileSync(path.join(app.repo, p), '# the same text\n');
-    }
-    app.git('add', '.');
-    app.git('commit', '-q', '-m', 'a doc and its copy');
-    assert.equal(waiting(1), `[✍️1](${CALLS})`, 'a doc and a copy of it with the same text wait as one');
-
-    call(s.root, 'guide-words', { file: 'acme/app@claude/work:docs/guide.md', status: 'closed' });
-    assert.equal(waiting(2), undefined, 'signing off the source signs off its copy');
-  } finally { s.done(); }
-});
-
-test('without the archive there is no ✍️', () => {
-  const s = scratch({ archive: false });
-  try {
-    doc(checkout(s.root, 'app'), 'docs/guide.md');
-    assert.match(caption(s.run([typed('one'), reply(50_000)])), / `50k` \[🌿1\]\([^)]*\)$/);
-  } finally { s.done(); }
 });
 
 test('it counts what the owner typed, and a mid-turn message once', () => {
@@ -242,10 +225,10 @@ test('it counts what the owner typed, and a mid-turn message once', () => {
   try {
     const out = s.run([
       typed('one'),
-      line({ type: 'user', timestamp: ago(MIN), toolUseResult: { stdout: 'x' },
+      line({ type: 'user', origin: { kind: 'human' }, timestamp: ago(MIN), toolUseResult: { stdout: 'x' },
         message: { role: 'user', content: [{ type: 'tool_result', content: '{"origin":{"kind":"human"}}' }] } }),
-      line({ type: 'user', isMeta: true, message: { role: 'user', content: 'Base directory for this skill: /x' } }),
-      line({ type: 'user', isCompactSummary: true, message: { role: 'user', content: 'This session is being continued' } }),
+      line({ type: 'user', origin: { kind: 'human' }, isMeta: true, message: { role: 'user', content: 'Base directory for this skill: /x' } }),
+      line({ type: 'user', origin: { kind: 'human' }, isCompactSummary: true, message: { role: 'user', content: 'This session is being continued' } }),
       line({ type: 'user', origin: { kind: 'task-notification' }, message: { role: 'user', content: WAKE } }),
       line({ type: 'user', origin: { kind: 'peer', from: 'a1' }, isMeta: true,
         message: { role: 'user', content: 'Another Claude session sent a message' } }),
@@ -254,6 +237,7 @@ test('it counts what the owner typed, and a mid-turn message once', () => {
       ...midTurn('Could we say less?', { kind: 'human' }),
       ...midTurn('<agent-message from="a1">\nreport', { kind: 'peer', from: 'a1' }, 'beef01'),
       ...midTurn(WAKE, { kind: 'task-notification' }, 'beef02'),
+      ...midTurn('human', { kind: 'peer', from: 'a1' }, 'beef03'),
       JSON.stringify({ type: 'queue-operation', operation: 'enqueue', timestamp: ago(MIN), content: 'two' }),
       typed('two'),
       reply(41_000),
@@ -311,8 +295,9 @@ test('a turn the owner did not start folds a glyph for its source into the count
       ['[SYSTEM] wake', ''],
       ['<system-reminder>x</system-reminder>', ''],
     ];
-    kinds.forEach(([prompt, glyphs], i) => assert.equal(caption(s.run(entries, { prompt, session_id: 'kind-' + i })),
-      `💬[1${glyphs}](${TURN(ago(5 * MIN), 'kind-' + i)}) \`50k\``, prompt.slice(0, 60)));
+    const shown = py(HOOK, '[m.counted(1, m.started_by("UserPromptSubmit", {"prompt": p})) for p in args]', { args: kinds.map(([p]) => p) });
+    kinds.forEach(([prompt, glyphs], i) => assert.equal(shown[i], '1' + glyphs, prompt.slice(0, 60)));
+    assert.equal(caption(s.run(entries, { prompt: kinds[0][0], session_id: 'kind' })), `💬[1 ◷](${TURN(ago(5 * MIN), 'kind')}) \`50k\``);
 
     assert.equal(caption(s.run(entries, { prompt: 'What next?', session_id: 'owner' })),
       `💬[2](${TURN(SUBMIT, 'owner')}) \`50k\``, 'an owner\'s prompt keeps the line as it was');
@@ -346,27 +331,6 @@ test('the context is the last main-conversation response that used any, rounded 
   } finally { s.done(); }
 });
 
-test('waiting docs are summed over the checkouts under the root, and a zero sum is left off', () => {
-  const s = scratch();
-  try {
-    const entries = [typed('one'), reply(50_000)];
-    const waiting = (payload, env) => caption(s.run(entries, payload, env)).match(/\[✍️\d+\]\([^)]*\)/)?.[0];
-    mkdirSync(path.join(s.root, 'notes'));
-    checkout(s.root, 'quiet');
-    assert.equal(waiting(), undefined, 'nothing changed: no part and no separator');
-    const app = checkout(s.root, 'app');
-    doc(app, 'docs/a.md');
-    assert.equal(waiting(), `[✍️1](${CALLS})`);
-    doc(checkout(s.root, 'lib'), 'docs/a.md', 'docs/b.md');
-    assert.equal(waiting(), `[✍️3](${CALLS})`);
-    assert.equal(waiting({ cwd: app.repo }, { CLAUDE_PROJECT_DIR: app.repo }), `[✍️1](${CALLS})`,
-      'a session rooted in one checkout, the archive its sibling');
-    store(path.join(app.repo, 'src', 'private'));
-    assert.equal(waiting({ cwd: path.join(app.repo, 'src') }, { CLAUDE_PROJECT_DIR: '' }), `[✍️1](${CALLS})`,
-      'with no project root named, the working directory\'s checkout');
-  } finally { s.done(); }
-});
-
 test('with the archive checked out the count links the turn page, wherever the store sits', () => {
   const s = scratch({ archive: false });
   try {
@@ -379,7 +343,7 @@ test('with the archive checked out the count links the turn page, wherever the s
     store(far);
     assert.match(caption(s.run(entries)), /^🗨️/, 'and not found unnamed');
     assert.equal(caption(s.run(entries, {}, { SESSIONS_STORE: path.join(far, 'sessions') })),
-      `💬[1](${TURN(ago(5 * MIN))}) \`50k\` ${DECK('acme/app@claude/work')}`, 'named by SESSIONS_STORE');
+      `💬[1](${TURN(ago(5 * MIN))}) \`50k\``, 'named by SESSIONS_STORE');
     store(path.join(s.root, 'private'));
     assert.match(caption(s.run(entries)), /^💬\[1\]\(/, 'a child of the root');
     assert.match(caption(s.run(entries, { cwd: app.repo }, { CLAUDE_PROJECT_DIR: app.repo })), /^💬\[1\]\(/, 'a sibling of the root');
@@ -397,130 +361,51 @@ test('without the archive the count links the branch page of the current checkou
     const app = checkout(s.root, 'app', { changed: 1 });
     const lib = checkout(s.root, 'lib', { changed: 2, branch: 'claude/busy-bell' });
     assert.equal(caption(s.run(entries)),
-      `🗨️[1](${PAGES}branch.html#gh=acme/lib@claude/busy-bell) \`50k\` ${DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell')}`,
+      `🗨️[1](${PAGES}branch.html#gh=acme/lib@claude/busy-bell) \`50k\``,
       'from above the checkouts, the one with the most files changed');
     assert.equal(caption(s.run(entries, { cwd: path.join(app.repo, 'src') })),
-      `🗨️[1](${PAGES}branch.html#gh=acme/app@claude/work) \`50k\` ${DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell')}`, 'the one the working directory is in');
+      `🗨️[1](${PAGES}branch.html#gh=acme/app@claude/work) \`50k\``, 'the one the working directory is in');
     lib.git('checkout', '-q', '--detach');
     assert.match(caption(s.run(entries)), /^🗨️\[1\]\(\S+branch\.html#gh=acme\/lib\) /, 'a detached HEAD names no branch');
   } finally { s.done(); }
 });
 
-test('after a Bash call it speaks only when the ✍️ count moved, and asks git only when something did', () => {
+test('after a Bash call it speaks only when a count moved, and asks git only when something did', () => {
   const s = scratch();
   try {
-    const app = checkout(s.root, 'app');
-    doc(app, 'docs/a.md');
+    const { land, at } = landing(s);
+    land({ 'propositions/1.json': prop(1) });
     const bash = (more = {}) => s.run(null, { hook_event_name: 'PostToolUse', tool_name: 'Bash', prompt: undefined, ...more });
-    assert.equal(caption(s.run([typed('one'), reply(50_000)], { prompt: 'two' })),
-      `💬[2](${TURN(SUBMIT)}) \`50k\` [✍️1](${CALLS}) ${DECK('acme/app@claude/work')}`);
+    assert.equal(caption(s.run([typed('one'), reply(50_000)], { prompt: 'two' })), `💬[2](${TURN(SUBMIT)}) \`50k\` ${MINE(1)}`);
     appendFileSync(s.transcript, typed('two') + '\n' + reply(60_000) + '\n');
     assert.equal(bash(), '', 'nothing moved');
 
     // Nothing moved, so git is not asked: with the objects gone it would
     // answer differently, and the hook would speak.
-    renameSync(path.join(app.repo, '.git', 'objects'), path.join(app.repo, '.git', 'objects.away'));
+    renameSync(path.join(at, '.git', 'objects'), path.join(at, '.git', 'objects.away'));
     assert.equal(bash(), '', 'the stat mark alone decides');
-    renameSync(path.join(app.repo, '.git', 'objects.away'), path.join(app.repo, '.git', 'objects'));
+    renameSync(path.join(at, '.git', 'objects.away'), path.join(at, '.git', 'objects'));
 
-    app.commit('code', 2);
-    assert.equal(bash(), '', 'a commit of files that are not documentation leaves the count where it was');
-
-    doc(app, 'docs/b.md');
+    land({ 'notes/a.md': 'x\n' });
+    assert.equal(bash(), '', 'a commit of anything else leaves the count where it was');
+    land({ 'propositions/2.json': prop(2) });
     assert.equal(bash({ agent_id: 'a1' }), '', 'a subagent\'s Bash call is passed over');
-    assert.equal(caption(bash(), 'PostToolUse'),
-      `💬[2](${TURN(ago(5 * MIN))}) \`60k\` [✍️2](${CALLS}) ${DECK('acme/app@claude/work')}`, 'a commit of a doc moved the count');
+    assert.equal(caption(bash(), 'PostToolUse'), `💬[2](${TURN(ago(5 * MIN))}) \`60k\` ${MINE(2)}`, 'a proposition filed moved the count');
     assert.equal(bash(), '', 'said once');
-
-    app.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-    assert.equal(caption(bash(), 'PostToolUse'), `💬[2](${TURN(ago(5 * MIN))}) \`60k\``, 'main caught up: the part goes');
-    app.git('checkout', '-q', '-b', 'claude/next');
-    assert.equal(bash(), '', 'a new branch on the same commit');
+    land({ 'propositions/1.json': null, 'propositions/2.json': null });
+    assert.equal(caption(bash(), 'PostToolUse'), `💬[2](${TURN(ago(5 * MIN))}) \`60k\``, 'none left: the part goes');
   } finally { s.done(); }
 });
 
-test('🌿 counts the branches ahead of main, links their deck, and leaves out one whose pull request merged', () => {
+// The installed plugin is a copy of skills/ alone, so python/ is not beside the
+// hook there. The rule for what waits and the URLs come from skills/ too.
+test('in the installed plugin layout, skills/ without python/, the counts still print', () => {
   const s = scratch();
   try {
-    const entries = [typed('one'), reply(50_000)];
-    const deck = (i) => caption(s.run(entries, { session_id: 'deck-' + i })).match(/\[🌿\d+\]\([^)]*\)/)?.[0];
-    const app = checkout(s.root, 'app');
-    checkout(s.root, 'quiet', { branch: '' });
-    assert.equal(deck(0), undefined, 'a branch with nothing origin/main lacks, and a checkout on main: no mark');
-    app.commit('work', 1);
-    assert.equal(deck(1), DECK('acme/app@claude/work'), 'after ✍️, one branch');
-    const lib = checkout(s.root, 'lib', { changed: 1, branch: 'claude/busy-bell' });
-    assert.equal(deck(2), DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell'), 'two branches, one deck');
-
-    const cache = path.join(s.dir, 'session-render-links', 'merged.json');
-    mkdirSync(path.dirname(cache), { recursive: true });
-    const head = lib.git('rev-parse', 'HEAD').trim();
-    writeFileSync(cache, JSON.stringify({ 'acme/lib@claude/busy-bell': { head, merged: true, at: 0 } }));
-    assert.equal(deck(3), DECK('acme/app@claude/work'), 'a merged verdict for the head leaves the branch out');
-    lib.commit('more', 1);
-    assert.equal(deck(4), DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell'), 'a commit since the merge brings it back');
-    writeFileSync(cache, '{not json');
-    assert.equal(deck(5), DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell'), 'an unreadable cache counts every branch');
-  } finally { s.done(); }
-});
-
-// The 📄 mark: pages this session put on main, linking the floor panel's
-// Pages list narrowed to the session's work.
-const CLOUD = '01FloorTestSession0001';
-const PAGES_MARK = (n) => `[📄${n}](https://mehrlander.github.io/web-tools/app/?floor=new&floor.session=${CLOUD})`;
-
-test('📄 counts the pages this session\'s commits put on main and are still there, and links the Pages list narrowed to the session', () => {
-  const s = scratch();
-  try {
-    const entries = [typed('one'), reply(50_000)];
-    const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_' + CLOUD };
-    const mark = (i, more = env) => caption(s.run(entries, { session_id: 'pages-' + i }, more)).match(/\[📄\d+\]\([^)]*\)/)?.[0];
-    const app = checkout(s.root, 'app', { branch: '' });
-    const trailer = (id) => `\n\nClaude-Session: https://claude.ai/code/session_${id}`;
-    const land = (files, id = CLOUD, rm = []) => {
-      for (const f of files) { mkdirSync(path.dirname(path.join(app.repo, f)), { recursive: true }); writeFileSync(path.join(app.repo, f), f); }
-      for (const f of rm) app.git('rm', '-q', f);
-      app.git('add', '.');
-      app.git('commit', '-q', '-m', 'work' + trailer(id));
-      app.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-    };
-    assert.equal(mark(0), undefined, 'nothing landed: no mark');
-    land(['pages/a.html', 'docs/a.md', 'pages/index.html']);
-    assert.equal(mark(1), PAGES_MARK(1), 'a page counts; a document and the generated catalog page do not');
-    land(['pages/b.html'], '01SomeoneElseEntirely');
-    assert.equal(mark(2), PAGES_MARK(1), 'another session\'s page is not this one\'s');
-    land(['tools/c.html']);
-    assert.equal(mark(3), PAGES_MARK(2), 'a page anywhere in the tree counts');
-    land([], CLOUD, ['pages/a.html']);
-    assert.equal(mark(4), PAGES_MARK(1), 'a page since removed from main is not there to see');
-    app.git('checkout', '-q', '-b', 'claude/more');
-    land(['pages/d.html']);
-    app.git('update-ref', 'refs/remotes/origin/main', 'HEAD~1');
-    assert.equal(mark(5), PAGES_MARK(1), 'a page on a branch alone has not landed');
-    assert.equal(mark(6, { CLAUDE_CODE_REMOTE_SESSION_ID: '' }), undefined, 'without a claude.ai id there is no mark');
-  } finally { s.done(); }
-});
-
-// The installed plugin is a copy of skills/ alone, so python/ is not beside
-// the hook there; the mark comes from a session checkout that holds the script.
-// skills/default/ travels with it, since the hook fills its URLs from
-// cite-kinds.csv there.
-test('🌿 in the installed plugin layout reads session-render-links.py from a checkout', () => {
-  const s = scratch();
-  try {
-    const plugin = path.join(s.dir, 'plugin', 'hooks');
-    cpSync(path.dirname(HOOK), plugin, { recursive: true });
-    cpSync(path.join(path.dirname(HOOK), '..', 'default'), path.join(s.dir, 'plugin', 'default'), { recursive: true });
-    const hook = path.join(plugin, path.basename(HOOK));
-    const entries = [typed('one'), reply(50_000)];
-    const deck = (i) => caption(s.run(entries, { session_id: 'plugin-' + i }, {}, hook)).match(/\[🌿\d+\]\([^)]*\)/)?.[0];
-    const app = checkout(s.root, 'app');
-    app.commit('work', 1);
-    assert.equal(deck(0), undefined, 'no checkout holds the script: no mark');
-    mkdirSync(path.join(app.repo, 'python'), { recursive: true });
-    for (const f of ['session-render-links.py', 'web_tools_workspace_paths.py'])
-      cpSync(path.join(repoRoot, 'python', f), path.join(app.repo, 'python', f));
-    assert.equal(deck(1), DECK('acme/app@claude/work'), 'a checkout holds it: the mark');
+    const plugin = path.join(s.dir, 'plugin');
+    for (const d of ['hooks', 'default', 'documentation']) cpSync(path.join(repoRoot, 'skills', d), path.join(plugin, d), { recursive: true });
+    landing(s).land({ 'propositions/1.json': prop(1) });
+    assert.deepEqual(counts(caption(s.run([typed('one'), reply(50_000)], {}, {}, path.join(plugin, 'hooks', path.basename(HOOK))))), [MINE(1)]);
   } finally { s.done(); }
 });
 
@@ -530,7 +415,7 @@ test('a Bash call with no caption printed yet prints one', () => {
     checkout(s.root, 'app', { changed: 1 });
     writeFileSync(s.transcript, [typed('one'), reply(50_000)].join('\n') + '\n');
     const bash = () => s.run(null, { hook_event_name: 'PostToolUse', tool_name: 'Bash', prompt: undefined });
-    assert.equal(caption(bash(), 'PostToolUse'), `💬[1](${TURN(ago(5 * MIN))}) \`50k\` ${DECK('acme/app@claude/work')}`);
+    assert.equal(caption(bash(), 'PostToolUse'), `💬[1](${TURN(ago(5 * MIN))}) \`50k\``);
     assert.equal(bash(), '');
   } finally { s.done(); }
 });
@@ -583,28 +468,25 @@ test('anything it was not aimed at passes silently, and it never fails a turn', 
     for (const input of ['not json', '{}', '[1]', JSON.stringify({ transcript_path: s.transcript }),
       JSON.stringify({ transcript_path: s.transcript, session_id: '../etc' })]) {
       assert.equal(execFileSync('python3', [HOOK], { input,
-        env: { ...ENV, TMPDIR: s.dir, CLAUDE_PROJECT_DIR: s.root, SESSIONS_STORE: '' },
+        env: { ...GIT_ENV, TMPDIR: s.dir, CLAUDE_PROJECT_DIR: s.root, SESSIONS_STORE: '' },
         encoding: 'utf8' }).trim(), '', `silent on ${input.slice(0, 40)}`);
     }
+    // A folder that is a number, which main() cannot read past.
+    assert.equal(s.run(null, { cwd: 5 }, { CLAUDE_PROJECT_DIR: '' }), '');
     writeFileSync(path.join(s.dir, 'session-detail-caption', SESSION), 'not json');
     assert.equal(caption(s.run(null)), `💬[1](${TURN(ago(5 * MIN))})`, 'a state file it cannot read is started again');
   } finally { s.done(); }
 });
 
 test('the clock: the owner\'s month/day and 12-hour time, or UTC with a Z', () => {
-  const s = scratch();
-  try {
-    const at = (iso, i, zone = 'America/Los_Angeles') => /^`([^`]+)` /.exec(JSON.parse(s.run([typed('one', ago(5 * MIN))],
-      { session_id: 'clock-' + i }, { SESSION_CAPTION_NOW: String(Date.parse(iso) / 1000), OWNER_TZ: zone }))
-      .hookSpecificOutput.additionalContext)[1];
-    const cases = [['2026-11-14T18:14:00Z', '11/14 10:14am'], ['2026-11-14T23:07:00Z', '11/14 3:07pm'],
-      ['2026-11-14T20:05:00Z', '11/14 12:05pm', 'noon'], ['2026-11-15T08:05:00Z', '11/15 12:05am', 'midnight'],
-      ['2026-07-04T16:30:00Z', '7/4 9:30am', 'one-digit month and day, in daylight time'],
-      ['2026-12-01T07:59:00Z', '11/30 11:59pm', 'the day before in the owner\'s zone']];
-    cases.forEach(([iso, want, why], i) => assert.equal(at(iso, i), want, why || iso));
-    assert.equal(at('2026-11-14T18:14:00Z', 'utc', 'Nowhere/Atlantis'), '11/14 18:14Z', 'a zone that will not load');
-    assert.equal(at('2026-11-14T08:04:00Z', 'utc2', 'Nowhere/Atlantis'), '11/14 8:04Z');
-  } finally { s.done(); }
+  const cases = [['2026-11-14T18:14:00Z', '11/14 10:14am'], ['2026-11-14T23:07:00Z', '11/14 3:07pm'],
+    ['2026-11-14T20:05:00Z', '11/14 12:05pm', 'noon'], ['2026-11-15T08:05:00Z', '11/15 12:05am', 'midnight'],
+    ['2026-07-04T16:30:00Z', '7/4 9:30am', 'one-digit month and day, in daylight time'],
+    ['2026-12-01T07:59:00Z', '11/30 11:59pm', 'the day before in the owner\'s zone']];
+  const at = (cases, zone) => py(HOOK, '[m.clock(at / 1000) for at in args]',
+    { args: cases.map(([iso]) => Date.parse(iso)), env: { ...process.env, OWNER_TZ: zone } });
+  at(cases, 'America/Los_Angeles').forEach((said, i) => assert.equal(said, cases[i][1], cases[i][2] || cases[i][0]));
+  assert.deepEqual(at([['2026-11-14T18:14:00Z'], ['2026-11-14T08:04:00Z']], 'Nowhere/Atlantis'), ['11/14 18:14Z', '11/14 8:04Z'], 'a zone that will not load');
 });
 
 test('it is registered on both events, through the plugin root', () => {
@@ -645,61 +527,22 @@ test('a program\'s standing session closes on its program\'s emoji, linking its 
   } finally { s.done(); }
 });
 
-test('✍️ counts branch-free doc-releases in archive/doc-releases and surfaces new decisions via doc-release.py', () => {
+for (const [folder, schema] of [['doc-releases', 'doc-release/1'], ['doc-holds', 'doc-hold/1']])
+test(`a decision on a hold in archive/${folder} is named at the next prompt`, () => {
   const s = scratch();
   try {
     const entries = [typed('one'), reply(50_000)];
-    const arch = path.join(s.root, 'archive');
-    const relDir = path.join(arch, 'doc-releases');
-    mkdirSync(relDir, { recursive: true });
-    writeFileSync(path.join(relDir, 'f701fa79-guide-rel.json'), JSON.stringify({
-      schema: 'doc-release/1', id: 'f701fa79-guide-rel', status: 'held',
-      session: 'f701fa79', slug: 'guide-rel', file: 'acme/app:docs/guide.md',
-      created: '2026-12-12T10:00:00+00:00',
-    }));
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'init', '-q', '-b', 'main'], { env: ENV });
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'add', '.'], { env: ENV });
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'commit', '-q', '-m', 'hold'], { env: ENV });
-    execFileSync('git', ['-C', arch, 'update-ref', 'refs/remotes/origin/main', 'HEAD'], { env: ENV });
-    const first = JSON.parse(s.run(entries, { prompt: 'p0' })).hookSpecificOutput.additionalContext;
-    assert.match(first, /\[✍️1\]\(https:\/\/mehrlander\.github\.io\/web-tools\/app\/\?view=docs&session=f701fa79&item=f701fa79-guide-rel\)/);
+    const arch = path.join(s.root, 'archive'), held = path.join(arch, folder, 'f701fa79-guide-rel');
+    mkdirSync(path.dirname(held));
+    const { git } = scratchRepo({ files: {}, at: arch });
+    const land = () => { git('add', '.'); git('commit', '-q', '-m', 'hold'); git('update-ref', 'refs/remotes/origin/main', 'HEAD'); };
+    writeFileSync(held + '.json', JSON.stringify({ schema, id: 'f701fa79-guide-rel', status: 'held',
+      session: 'f701fa79', slug: 'guide-rel', file: 'acme/app:docs/guide.md', created: '2026-12-12T10:00:00+00:00' }));
+    land();
+    s.run(entries, { prompt: 'p0' });
 
-    writeFileSync(path.join(relDir, 'f701fa79-guide-rel.decisions.jsonl'),
-      JSON.stringify({ answer: 'keep', at: '2026-12-12T10:05:00Z' }) + '\n');
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'add', '.'], { env: ENV });
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'commit', '-q', '-m', 'dec'], { env: ENV });
-    execFileSync('git', ['-C', arch, 'update-ref', 'refs/remotes/origin/main', 'HEAD'], { env: ENV });
-
-    const second = JSON.parse(s.run(entries, { prompt: 'p1' })).hookSpecificOutput.additionalContext;
-    assert.match(second, /Your doc releases changed since the last prompt: f701fa79-guide-rel \(1 new decision\)\. Read them with doc-release\.py decisions <id>\./);
-  } finally { s.done(); }
-});
-
-test('✍️ counts a doc hold in archive/doc-holds, the new folder name, and surfaces its decisions', () => {
-  const s = scratch();
-  try {
-    const entries = [typed('one'), reply(50_000)];
-    const arch = path.join(s.root, 'archive');
-    const relDir = path.join(arch, 'doc-holds');
-    mkdirSync(relDir, { recursive: true });
-    writeFileSync(path.join(relDir, 'f701fa79-guide-rel.json'), JSON.stringify({
-      schema: 'doc-hold/1', id: 'f701fa79-guide-rel', status: 'held',
-      session: 'f701fa79', slug: 'guide-rel', file: 'acme/app:docs/guide.md',
-      created: '2026-12-12T10:00:00+00:00',
-    }));
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'init', '-q', '-b', 'main'], { env: ENV });
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'add', '.'], { env: ENV });
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'commit', '-q', '-m', 'hold'], { env: ENV });
-    execFileSync('git', ['-C', arch, 'update-ref', 'refs/remotes/origin/main', 'HEAD'], { env: ENV });
-    const first = JSON.parse(s.run(entries, { prompt: 'p0' })).hookSpecificOutput.additionalContext;
-    assert.match(first, /\[✍️1\]\(https:\/\/mehrlander\.github\.io\/web-tools\/app\/\?view=docs&session=f701fa79&item=f701fa79-guide-rel\)/);
-
-    writeFileSync(path.join(relDir, 'f701fa79-guide-rel.decisions.jsonl'),
-      JSON.stringify({ answer: 'keep', at: '2026-12-12T10:05:00Z' }) + '\n');
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'add', '.'], { env: ENV });
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'commit', '-q', '-m', 'dec'], { env: ENV });
-    execFileSync('git', ['-C', arch, 'update-ref', 'refs/remotes/origin/main', 'HEAD'], { env: ENV });
-
+    writeFileSync(held + '.decisions.jsonl', JSON.stringify({ answer: 'keep', at: '2026-12-12T10:05:00Z' }) + '\n');
+    land();
     const second = JSON.parse(s.run(entries, { prompt: 'p1' })).hookSpecificOutput.additionalContext;
     assert.match(second, /Your doc releases changed since the last prompt: f701fa79-guide-rel \(1 new decision\)\. Read them with doc-release\.py decisions <id>\./);
   } finally { s.done(); }

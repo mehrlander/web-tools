@@ -139,13 +139,8 @@ test('--check exits non-zero only when something would be defanged', () => {
   assert.equal(run(`[r](${url(LONG, 150)})`), 1);
 });
 
-// The instruction surfaces that feed the write path. The caption skill states
-// the slash-joined pair as the chat row shape, which is correct and stays; what
-// must not come back is the guide-body sync telling a session to write that list
-// into a PR body. It did until 2026-08-25, contradicting CONVERSATION.md's own
-// "The body does not enumerate files" since 2026-08-08.
-test('the guide-body sync does not prescribe a file list in the body', () => {
-  // The rule lives in CONVERSATION.md's "The PR guide", which every session loads.
+// What a session writes into a PR body follows "The PR guide" in docs/CONVERSATION.md.
+test('the PR guide leaves files out, asks for prose and names the checker', () => {
   const doc = readFileSync(path.join(repoRoot, 'docs', 'CONVERSATION.md'), 'utf8');
   const at = doc.indexOf('* **The PR guide');
   assert.ok(at >= 0, 'CONVERSATION.md should carry the PR guide rule');

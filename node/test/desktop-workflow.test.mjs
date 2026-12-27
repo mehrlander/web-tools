@@ -24,16 +24,18 @@ test('desktop workflow cancels stale runs, bounds job timeout, and uses pwsh', (
   assert.ok(typeof workflow.concurrency?.group === 'string' && workflow.concurrency.group.length > 0,
     'desktop.yml concurrency must define a group');
 
-  const timeout = workflow.jobs?.desktop?.['timeout-minutes'];
-  assert.ok(Number.isFinite(timeout) && timeout > 0 && timeout <= 60,
-    `desktop job timeout-minutes must be finite and <= 60, got ${timeout}`);
-
-  const shell = workflow.jobs?.desktop?.defaults?.run?.shell ?? workflow.defaults?.run?.shell;
-  assert.equal(shell, 'pwsh', 'desktop workflow must default to pwsh so PS7 native error preference applies');
+  assert.ok(workflow.jobs?.desktop, 'desktop.yml must define the desktop job');
+  for (const [name, job] of Object.entries(workflow.jobs)) {
+    const timeout = job['timeout-minutes'];
+    assert.ok(Number.isFinite(timeout) && timeout > 0 && timeout <= 60,
+      `${name} job timeout-minutes must be finite and <= 60, got ${timeout}`);
+    assert.equal(job.defaults?.run?.shell ?? workflow.defaults?.run?.shell, 'pwsh',
+      `${name} job must default to pwsh so PS7 native error preference applies`);
+  }
 });
 
 test('multi-command PowerShell blocks enable native error termination before running commands', () => {
-  const steps = workflow.jobs?.desktop?.steps || [];
+  const steps = Object.values(workflow.jobs).flatMap((job) => job.steps || []);
   assert.ok(steps.length > 0, 'desktop job must define steps');
 
   for (const step of steps) {

@@ -105,6 +105,23 @@ test('a LONG turn followed by calls: the deck keeps it, the card does not', () =
     'the card keeps neither: one is narration, the other is the closing reply');
 });
 
+test('an answer stays on the card when the session ended in calls after its last words', () => {
+  const rec = { schema: 4,
+    prompts: [{ at: at(0), text: 'ask' }, { at: at(3), text: 'again' }],
+    replies: [{ at: at(1), text: 'The first answer.' }, { at: at(4), text: 'Pushing it now.' }],
+    calls: [{ at: at(5), name: 'Bash', ok: true }] };
+  assert.equal(S.closingReply(rec), 'Pushing it now.');
+  assert.deepEqual([...cardKeeps(rec)], ['The first answer.']);
+});
+
+test('two replies at one instant: the glyph is of the reply the row closes on', () => {
+  const rec = { schema: 4, prompts: [], replies: [
+    { at: at(1), ordinal: 2, text: '\u{1F7E3} **Merged:** it shipped.' },
+    { at: at(1), ordinal: 1, text: '\u{1F7E2} **Ready to continue:** next.' }] };
+  assert.match(S.closingReply(rec), /Merged/);
+  assert.equal(S.closingState(rec), 'merged');
+});
+
 test('the card never keeps a turn the deck folds', () => {
   // The failure this gate exists to catch. A card holding narration the deck
   // hides would be putting fragments on the surface with the least room for
@@ -118,6 +135,7 @@ test('the card never keeps a turn the deck folds', () => {
               { at: at(7), text: 'closing' }],
     calls: [{ at: at(2), name: 'Read', ok: true }, { at: at(4), name: 'Bash', ok: true }],
   }];
+  assert.ok(cardKeeps(recs[1]).includes(S.head(long(900), S.TURN_HEAD).text), 'the card keeps the answer, so there is something to compare');
   for (const r of recs) {
     const deck = new Set(asHeads(deckExpanded(r)));
     for (const kept of cardKeeps(r)) assert.ok(deck.has(kept), 'not in the deck: ' + kept);
@@ -448,6 +466,10 @@ test('the row carries the turns, and the version moved for them', () => {
     started: at(0), ended: at(5), opening_ask: 'do the thing', repos: [],
   }, 'sha');
   assert.deepEqual(row.turns, [], 'one exchange: the ask and the reply, both already on the row');
+  const two = { ...TYPICAL, prompts: [...TYPICAL.prompts, { at: at(6), text: 'and again' }],
+    replies: [...TYPICAL.replies, { at: at(7), text: 'closing' }] };
+  assert.deepEqual(S.summarize({ ...two, session_id: 'abc12345-x', repos: [] }, 'sha').turns.map(([k]) => k), ['a', 'u'],
+    'two exchanges: the first answer and the second ask');
   assert.ok(!('turnsCut' in row), 'and no cut field beside it: there is no cap left to report');
-  assert.ok(row.v >= 6, 'a row built before `turns` existed must be refetched, and v is the only signal');
+  assert.equal(row.v, S.ROW_V, 'a row built before `turns` existed must be refetched, and v is the only signal');
 });

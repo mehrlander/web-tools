@@ -6,38 +6,34 @@
 // counts, with no control on the pane to bring it back, and `attached` (every
 // checkout the container held) does not count as working there.
 //
-// Driven over the same fake GH as estate-session-scope; no network, no pixels.
+// Driven over a fake GitHub; no network, no pixels.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, readerSees, startAlpine, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
 
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'just now'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async get() { throw Object.assign(new Error('404'), { status: 404 }); }
-  async req() { return { default_branch: 'main' }; }
-  async save() { return {}; }
-}
+const gh = fakeGH({ answers: { '/user/repos': [], commits: [] } });
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.gh = { load: async () => {} };
 window.__app = {
   REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: [],
-  hasToken: () => true, _authState: 'auth', view: 'activity',
+  hasToken: () => true, _authState: 'auth', view: 'sessions',
   refreshConfigCache() {}, refreshActivity() {}, refreshSessions() {},
   anchorMenu: () => ({}),
   estateHidden: ['mehrlander/fun'], estateHiddenReady: true,
   accountRepoNames: ['mehrlander/budget-drs-acfr', 'mehrlander/site.github.io'],
 };
+
+window.document.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
@@ -46,10 +42,11 @@ const Alpine = await startAlpine(window, [
   'lib/kits/surface.js',
   'lib/kits/branch-status.js',
   'lib/kits/prompt-link.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 const now = new Date().toISOString();
 const row = (id, repos, attached = []) => ({
   id, day: now.slice(0, 10), started: now, ended: now,
@@ -73,7 +70,10 @@ test('a session that worked in a hidden repo leaves the rows and the tree', () =
   assert.equal(data.sessionRepos.some(r => r.repo === 'fun'), false, 'no chip for the hidden repo');
 });
 
-test('the pane has no control that shows it again', () => {
+test('the pane has no control that shows it again', async () => {
+  const pane = window.document.getElementById('es');
+  await until(() => /aaaaaaaa/.test(pane.innerHTML), 'the rows to be drawn');
+  assert.doesNotMatch(readerSees(pane), /hidden (repo|session)|show hidden|bbbbbbbb/i);
   assert.equal('showHiddenSessions' in data, false);
   assert.equal('hiddenSessionCount' in data, false);
 });
@@ -112,4 +112,19 @@ test('?showhidden= shows hidden repos without touching the stored list', () => {
     setQuery('?view=sessions');
   }
   assert.deepEqual(ids(data.scopedSessions), ['aaaaaaaa', 'cccccccc'], 'without the parameter it is hidden again');
+});
+
+test('hiding a repo reaches the Counts tab and the strip of turns above the list', () => {
+  const shell = window.__app, was = shell.estateHidden, rows = data.sessionRows_;
+  data.sessionRows_ = rows.map((r) => ({ ...r, started: new Date(Date.now() - 3600e3).toISOString(), beats: [0] }));
+  data.sessionScope = 'all';
+  const count = () => data.countsBranchesPerSession.reduce((n, r) => n + r.n, 0), turns = () => data.sessionRailAll.reduce((n, m) => n + m.n, 0);
+  try {
+    shell.estateHidden = [];
+    const [c, t] = [count(), turns()];
+    shell.estateHidden = ['mehrlander/fun'];
+    assert.equal(count(), data.shownSessionRows.length);
+    assert.ok(count() < c);
+    assert.ok(turns() < t);
+  } finally { shell.estateHidden = was; data.sessionRows_ = rows; }
 });

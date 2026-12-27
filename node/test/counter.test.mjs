@@ -44,6 +44,11 @@ test('dec and reset', async () => {
   await tick();
   assert.equal(data.count, -1);
   assert.equal(window.document.getElementById('n').textContent, '-1');
+  data.count = 5;
+  data.step = 2;
+  data.dec();
+  assert.equal(data.count, 3, 'dec takes the step off the count it had');
+  data.step = 1;
   data.reset();
   await tick();
   assert.equal(window.document.getElementById('n').textContent, '0');

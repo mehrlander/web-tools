@@ -23,9 +23,11 @@ the variable is unset and the hook is silent.
 
 The records are read from inquiry stores at the project root, directly under
 it, or in the private sibling checkout, accepting container main and task
-layouts as well as legacy siblings, in the working tree as checked out. The
-parsing is inquiry_check.py's own, imported from beside this hook, so the
-hook and `inquiry_check.py pending` print the same records.
+layouts as well as legacy siblings. Each store is read at its origin/main,
+fetched first, and in the working tree only where that cannot be read: a
+long-lived session's checkout is often days behind. The reading and parsing are
+inquiry_check.py's own (main_records), imported from beside this hook, so the
+hook and `inquiry_check.py pending --main` print the same records.
 
 Never fails into the session: every path exits 0, and it prints nothing when
 there is nothing to name.
@@ -33,6 +35,7 @@ there is nothing to name.
 import importlib.util
 import os
 import sys
+import time
 from datetime import date
 from pathlib import Path
 
@@ -83,10 +86,10 @@ def lines(environ, today=None):
     if not found:
         return []
     today = today or date.today()
-    out = []
+    out, deadline = [], time.monotonic() + ic.MAIN_WAIT
     for repo in found:
         where = ic.inquiry_dir(repo).relative_to(repo).as_posix()
-        rows = ic.pending(ic.records(repo), today, remote, ic.programs(environ, repo))
+        rows = ic.pending(ic.main_records(repo, deadline), today, remote, ic.programs(environ, repo))
         for row in rows["drafts"]:
             out.append(f"Draft inquiry your program keeps, not yet taken up: {where}/{row['id']}.md, "
                        f"\"{row['title']}\" ({ic.age_text(row)}). Take it up and set status: open, "
@@ -99,7 +102,7 @@ def lines(environ, today=None):
     out = list(dict.fromkeys(out))
     if len(out) > MAX:
         more = len(out) - (MAX - 1)
-        out = out[:MAX - 1] + [f"+{more} more; `inquiry_check.py pending {remote}` lists them all."]
+        out = out[:MAX - 1] + [f"+{more} more; `inquiry_check.py pending {remote} --main` lists them all."]
     return out
 
 

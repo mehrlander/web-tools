@@ -10,6 +10,8 @@
 //
 //   npm run shot -- pages/audit-render.html --width 430 \
 //     --script node/render/scenarios/audit-to-shorter.mjs
+//
+// test:browser: pages/audit-render.html --width 430
 
 export default async function (page) {
   await page.waitForSelector('[x-ref="doc"] span');

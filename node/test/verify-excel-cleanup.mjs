@@ -45,7 +45,7 @@ try {
     if (url.startsWith(origin + '/') || /^(data|blob):/.test(url)) return route.continue();
     const result = resolveCdn(url, root, null);
     if (result.kind === 'continue') { report.blockedRequests.push(url); return route.abort(); }
-    return route.fulfill({ status: 200, contentType: result.contentType, body: result.kind === 'empty' ? '' : result.body });
+    return route.fulfill({ status: result.status || 200, contentType: result.contentType, body: result.kind === 'empty' ? '' : result.body });
   });
   await page.addInitScript({ content: await readFile(path.join(root, 'node_modules/jszip/dist/jszip.min.js'), 'utf8') });
   for (const [id, file, names] of fixtures) {

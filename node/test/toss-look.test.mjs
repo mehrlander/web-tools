@@ -8,34 +8,17 @@
 // the page's own scripts, at the Web Tools version the render boots, and a
 // failed fetch must cost the marker and nothing else.
 //
-// Lifted out of the page by brace matching and run against stubs, the tactic
+// Lifted out of the page and run against stubs, the tactic
 // toss-inline-deps.test.mjs uses for the inliner beside it.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
+import { lift } from './lift.mjs';
 
 const SRC = fs.readFileSync(new URL('../../pages/toss-render.html', import.meta.url), 'utf8');
 const shell = new JSDOM(SRC).window;
-
-function lift(name) {
-  let start = SRC.indexOf(`function ${name}(`);
-  assert.notEqual(start, -1, `${name} not found in toss-render.html`);
-  if (SRC.slice(start - 6, start) === 'async ') start -= 6;
-  const open = SRC.indexOf('(', start);
-  let depth = 0, after = -1;
-  for (let j = open; j < SRC.length; j++) {
-    if (SRC[j] === '(') depth++;
-    else if (SRC[j] === ')' && --depth === 0) { after = j + 1; break; }
-  }
-  depth = 0;
-  for (let j = SRC.indexOf('{', after); j < SRC.length; j++) {
-    if (SRC[j] === '{') depth++;
-    else if (SRC[j] === '}' && --depth === 0) return SRC.slice(start, j + 1);
-  }
-  throw new Error(`unbalanced braces lifting ${name}`);
-}
 
 const KITS = {
   'lib/kits/land.js': 'window.Land = { mark() {} };',
@@ -50,7 +33,7 @@ function build(files = KITS, manifest = CHUNKS) {
   const fetched = [];
   const styleFetches = [], warnings = [];
   const fn = new Function('ghText', 'document', 'fetch', 'console',
-    `${lift('escapeClose')}\n${lift('lookEquipment')}\n${lift('lookThemeHref')}\n${lift('withLook')}\nreturn withLook;`);
+    lift(SRC, 'escapeClose', 'lookEquipment', 'lookThemeHref', 'withLook') + 'return withLook;');
   const ghText = async (owner, name, ref, p) => {
     fetched.push(`${owner}/${name}@${ref}:${p}`);
     if (!(p in files)) throw new Error('HTTP 404');
@@ -67,7 +50,7 @@ function equipment(html = PAGE, state = {}) {
   const w = new JSDOM(html).window;
   Object.assign(w, state);
   const warnings = [];
-  const run = new Function('window', 'document', 'console', lift('lookEquipment') + '\nreturn lookEquipment;')(
+  const run = new Function('window', 'document', 'console', lift(SRC, 'lookEquipment') + 'return lookEquipment;')(
     w, w.document, { warn: (...args) => warnings.push(args) });
   return { run, w, warnings };
 }
@@ -124,11 +107,27 @@ test('a page with no closing body still gets the kit, at the end', async () => {
   assert.ok(out.startsWith('<p>bare fragment of html<script>window.Land'));
 });
 
-test('showAddress adds the look kit to addressHtml\'s output, not addressHtml to the kit\'s', () => {
-  // A source scan: lifting showAddress would need the whole renderer.
-  const show = SRC.slice(SRC.indexOf('async function showAddress('));
-  assert.equal((show.match(/withLook\(addressHtml\(/g) || []).length, 2, 'both the top-mode and the framed render');
-  assert.match(show, /writeTop\(await withLook\(addressHtml\([\s\S]*?pageFrag, lib, true, baked\)\)/, 'top mode asks for standing equipment based on the original page');
+test('showAddress adds the look kit to addressHtml\'s output, not addressHtml to the kit\'s', async () => {
+  const shown = async (TOP) => {
+    const looked = [], out = [];
+    const showAddress = new Function('TOP', 'withLook', 'out', `
+      const SELECTED = {}, OWNERS = ['o'], RAW_MEDIA = '', forcedWidth = 0, window = {};
+      const parse = () => ({ repo: 'o/r', ref: 'b', path: 'a.html#show=x' });
+      const refForIn = () => '', repoContentsUrl = () => 'u', ghHeaders = () => ({}), libRef = () => 'v1';
+      const fetch = async () => ({ ok: true }), readContents = async () => 'page', inlineRelativeDeps = async t => t + ' inlined';
+      const topHidden = () => ['gh'], param = () => 'o/r:a.html', topAddressInQuery = () => {}, setSubject = () => {};
+      const addressHtml = t => 'prelude + ' + t, showEmpty = m => { throw new Error(m); };
+      const writeTop = h => out.push(['top', h]), showTrusted = h => out.push(['frame', h]);
+      ${lift(SRC, 'showAddress')} return showAddress;`)(TOP, async (...a) => { looked.push(a); return a[0] + ' + look'; }, out);
+    await showAddress('o/r@b:a.html#show=x');
+    return { looked, out };
+  };
+  const top = await shown(true), framed = await shown(false);
+  assert.deepEqual(top.out, [['top', 'prelude + page inlined + look']]);
+  assert.deepEqual(framed.out, [['frame', 'prelude + page inlined + look']]);
+  assert.deepEqual(top.looked, [['prelude + page inlined', 'show=x', 'v1', true, 'page inlined']],
+    'top mode asks for standing equipment based on the original page');
+  assert.deepEqual(framed.looked, [['prelude + page inlined', 'show=x', 'v1']]);
 });
 
 test('a plain top-mode walkthrough gets the shared loader and the shell\'s styling stack', async () => {
@@ -174,7 +173,7 @@ test('an address prelude naming a selected loader file is not mistaken for the p
   // Exercise the real address prelude. Its history, params and fetch shims
   // are unrelated to the equipment decision and can be empty here.
   const wrap = new Function('SELECTED', 'refForSource', 'topHistoryShim', 'topParamsShim', 'hashNavigationShim', 'fetchShim',
-    lift('addressHtml') + '\nreturn addressHtml;');
+    lift(SRC, 'addressHtml') + 'return addressHtml;');
   for (const path of ['lib/gh-api.js', 'dist/app.js']) {
     const addressHtml = wrap({ ['mehrlander/web-tools:' + path]: 'preview' }, 'function(){}', () => '', () => '', () => '', () => '');
     const html = addressHtml(PAGE, { owner: 'mehrlander', name: 'web-tools-private', ref: 'private-pin', path: 'research/map.html',
@@ -223,6 +222,16 @@ test('existing page styles are reused, and mentioning a loader does not suppress
   assert.ok(out.includes('lookEquipment("main")'));
 });
 
+test('a plain page on a prebuilt stylesheet gets neither half of the equipment', async () => {
+  const { withLook, styleFetches } = build();
+  const own = PAGE.replace('<head>', '<head><link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />');
+  const out = await withLook(own, 'steps=W10', 'main', true);
+  assert.ok(!out.includes('data-toss-equipment'), 'no compiler or daisyUI sheet over the prebuilt one');
+  assert.deepEqual(styleFetches, []);
+  assert.ok(out.includes('lookEquipment("main")'), 'the walkthrough still boots');
+});
+
+// The installed daisyUI's own list, so a new release can fail this case alone.
 test('the official chunk manifest is read once and stays below the CDN combine address limit', async () => {
   const official = fs.readFileSync(new URL('../../node_modules/daisyui/chunks.css', import.meta.url), 'utf8');
   const { withLook, styleFetches } = build(KITS, official);
@@ -286,9 +295,11 @@ test('runtime equipment guards honor opt-out and an existing FAB without loading
   for (const html of [PAGE.replace('<html>', '<html data-no-fab>'),
     PAGE.replace('<body>', '<body data-no-fab>'),
     PAGE.replace('<body>', '<body><div x-data="fab()"></div>')]) {
-    const { run, w } = equipment(html);
-    try { await run('main', async () => assert.fail('equipment was already supplied or declined')); }
-    finally { w.close(); }
+    const { run, w, warnings } = equipment(html), loaded = [];
+    try {
+      await run('main', async (src) => { loaded.push(src); });
+      assert.deepEqual([loaded, warnings], [[], []], 'equipment was already supplied or declined: ' + html);
+    } finally { w.close(); }
   }
 });
 

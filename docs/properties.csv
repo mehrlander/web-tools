@@ -1,12 +1,12 @@
 registry,property,mode,deriver,required,form,exclusive,values,references,column_primitive,gloss
-csv-census,rows,computed,python/csv-census.py,value,column,yes,,,value,number of CSV records after the header record
+csv-census,rows,computed,python/csv-census.py,value,column,yes,,,value,"number of CSV records after the header record, about: two significant figures, moved only when more than a tenth off (node/build/counts.mjs)"
 csv-census,columns,computed,python/csv-census.py,value,column,yes,,,value,number of fields in the first CSV record
-csv-census,bytes,computed,python/csv-census.py,value,column,yes,,,value,physical byte length of the indexed CSV blob
+csv-census,bytes,computed,python/csv-census.py,value,column,yes,,,value,"physical byte length of the indexed CSV blob, about: two significant figures, moved only when more than a tenth off (node/build/counts.mjs)"
 csv-census,headers,computed,python/csv-census.py,value,column,yes,,,value,JSON array of parsed header strings preserving blanks and duplicates
 docs,subject,recorded,,none,column,yes,,,value,"what the document is about, one line"
 docs,status,recorded,,none,column,yes,living;measured,,label,whether the document is kept true or derived from measurement
 docs,reach,computed,node/build/docs-reach.mjs,value,column,yes,injected;project;skill;app;orphan,,label,"who can get to the document: injected at session start, reachable from project instructions, a skill, the app, or nothing"
-docs,words,computed,node/build/docs-reach.mjs,value,column,yes,,,value,"the document's size, and its share of the folder"
+docs,words,computed,node/build/docs-reach.mjs,value,column,yes,,,value,"the document's size and its share of the folder, about: two significant figures, moved only when more than a tenth off (node/build/counts.mjs)"
 docs,maintenance,recorded,,counted,column,yes,,,value,who keeps the document true; a bare row is counted by the registry rather than hidden
 docs,formerly,recorded,,none,column,yes,,,locator,"prior paths of the same document, semicolon-separated; a read of one is a read of this row, so a rename keeps its readership"
 tests-authored,kind,recorded,,value,column,yes,behavior;gate,,label,whether the test checks code behavior or that a committed file still matches its source or a rule
@@ -18,18 +18,19 @@ tests,runner,computed,node/build/tests-index.mjs,value,column,yes,,,locator,"sui
 tests,boot_smoke,computed,node/build/tests-index.mjs,counted,column,no,,,label,"which tests only check a component mounts, as indices into test_names; the property is per assertion, so a file-level count is the length rather than the record. Blank on the same browser-driven checks, for the same reason"
 harness,role,recorded,,counted,column,yes,,,value,what the file is for; blanks are counted rather than hidden
 harness,layer,computed,node/build/tools-index.mjs,value,column,yes,python;python/annotate;python/swarm;node;node/build;node/render;node/render/scenarios;node/render/boot;node/testing;.githooks;.claude;.claude/hooks;skills/hooks;.github/workflows,,label,"which folder the file sits in. The domain is closed and owned by harness.csv's own layers glossary block, the same arrangement as manifest-fields.consumer; docs/code-layers.md is the prose behind it"
-harness,lines,computed,node/build/tools-index.mjs,value,column,yes,,,value,file length
+harness,lines,computed,node/build/tools-index.mjs,value,column,yes,,,value,"file length, about: two significant figures, moved only when more than a tenth off (node/build/counts.mjs)"
 harness,invocation,computed,node/build/tools-index.mjs,value,column,yes,,,value,"the route execution arrives on: pulled (npm:<script>, argv, imported, driver) or event-fired (env:build, git:<name>, session:SessionStart, hook:<event>, ci:<events>), with 'none found' the warning state"
-harness,callers,computed,node/build/tools-index.mjs,none,list,yes,,,locator,"what runs the file: a harness file that imports it, runs it by path, runs its npm script or finds it through plugin_script; node/test/ when the suite imports it; a tracked .md that gives the command to run it"
+harness,callers,computed,node/build/tools-index.mjs,none,list,yes,,,locator,"what runs the file: a harness file that imports it, runs it by path, runs its npm script or finds it through plugin_script; node/test/ when the suite imports it; a tracked .md that gives the command to run it. A file more than 40 others run lists their top folders instead"
 harness,emits,computed,node/build/tools-index.mjs,value,column,yes,yes;no,,label,writes a file: a generator rather than a reader
 harness,named,computed,node/build/tools-index.mjs,value,column,yes,yes;no,,label,its path or basename appears in tracked prose
 harness,tested,computed,node/build/tools-index.mjs,value,column,yes,yes;no,,label,a file under node/test/ exercises it
 commit-rules,order,recorded,,value,column,yes,,,value,the rule's position in the run; a rule can read what an earlier rule wrote
 commit-rules,kind,recorded,,value,column,yes,build;generate;package;check,,label,"build for a bundle, generate for a catalog, registry or index, package for a copy a plugin ships, check for a warning that writes nothing"
-commit-rules,sources,recorded,,none,list,yes,,,locator,git pathspecs whose pending change runs the rule in a commit; empty for a rule that runs on every commit
+commit-rules,sources,recorded,,none,list,yes,,,locator,git pathspecs whose pending change runs the rule in a commit; empty for a rule that runs on every commit. For a main-only rule they place it after the rules whose files it reads
 commit-rules,command,recorded,,value,column,yes,,,value,"the command the rule runs, from the repository root"
 commit-rules,outputs,recorded,,none,list,yes,,,locator,the files the command writes and the rule stages when it succeeds; empty for a check
-commit-rules,repair,recorded,,value,column,yes,yes;no,,label,"whether --all runs the rule, as npm run artifacts:refresh and refresh-derived.yml on main do"
+commit-rules,written,recorded,,none,column,yes,commit;main,,label,"where the outputs are written: commit for a rule the hook runs in each commit that changes a source, main for one refresh-derived.yml runs on main after each push; empty for a check"
+commit-rules,repair,recorded,,value,column,yes,yes;no,,label,"whether --all runs the rule, as npm run artifacts:refresh and artifacts:main do in refresh-derived.yml"
 commit-rules,description,recorded,,value,column,yes,,,value,"what the outputs are, or what the check looks for"
 components,names,computed,node/build/components-index.mjs,value,column,yes,,,value,"every name the component registers with Alpine.data or defines for x-data, in file order; blank is the warning state for a file in lib/alpineComponents/ that registers nothing"
 components,source,computed,node/build/components-index.mjs,value,column,yes,library;shell;page,,label,"where the component is defined: library (lib/alpineComponents/*.js), shell (inline in app/index.html), or page (inline in pages/*.html)"
@@ -196,7 +197,7 @@ subjects,label,recorded,,value,column,yes,,,value,"the type's display name, whic
 subjects,needs,recorded,,value,column,yes,,,value,"what has to exist for this type to reach a screen, in the showing frame's words: renders itself, needs a renderer, needs a viewer, needs an envelope, needs a browser, needs a form"
 subjects,carrier,recorded,,value,column,yes,,,locator,"the page or mode that draws a subject of this type, which the FAB's layer strip names as the row above it"
 subjects,detect,recorded,,value,column,yes,,,value,"the rule that recognizes this type from an address, as the FAB's readLayers applies it; routes-kinds refines page, file, data and fileset one level down"
-subjects,icon,recorded,,value,column,yes,,,value,the phosphor glyph the FAB's layer row wears for this type; owner of fab.js's SUBJECT_ICON literal
+subjects,icon,recorded,,value,column,yes,,,value,the phosphor glyph the FAB's layer row wears for this type; owner of kits/fab-drawer.js's SUBJECT_ICON literal
 subjects,gloss,recorded,,value,column,yes,,,value,what an object of this type is
 cite-kinds,glyph,recorded,,none,column,yes,,,label,the emoji that is the link text in a sentence; blank where the kind keeps a name instead
 cite-kinds,text,recorded,,none,column,yes,,,value,"the link text template where the kind keeps a name ({name}#{n} for a pull request), or wraps a caption ({label}); blank means the glyph"
@@ -206,6 +207,8 @@ cite-kinds,defaults,recorded,,none,column,yes,,,value,"values for groups an id m
 cite-kinds,template,recorded,,value,column,yes,,,value,"the URL, {name} filled from the id's fields and a [segment] dropped whole when a field in it is empty"
 cite-kinds,example,recorded,,value,column,yes,,,value,"an id in one of the kind's forms, which the gate fills and compares with what cite.py prints"
 cite-kinds,gloss,recorded,,value,column,yes,,,value,what the kind cites and how its id is written
+idle-prod-strings,when,recorded,,value,column,yes,,,value,the case in which the hook sends the string or the larger string it fills
+idle-prod-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that idle-prod.py fills"
 run-methods,machines,recorded,,none,list,no,,machines,value,"the machines this method's script runs on, docs/machines.csv keys, where the machine decides what the script reaches; none for a script run in a browser page. An errand's run.venue must be one when the method lists any"
 run-methods,filed_by,recorded,,value,list,no,,writers,value,"the writers that file an errand of this method, docs/writers.csv keys: a Claude session for most methods, Codex or Gemini on the Lenovo for claude-errand. The harness map draws each errand route from a filer's machine to a machine the method runs on"
 run-methods,output_return,recorded,,value,column,yes,direct-to-clipboard;courier-message;report-pasted;job-log;self-filed,,value,how the script's output comes back; filled into run.outputReturn when a record omits it
@@ -224,10 +227,11 @@ writers,mode,recorded,,value,list,no,,,value,"how it sets: replace a file, appen
 writers,write_kind,recorded,,counted,list,no,,,value,the Writes view kinds its commits read as (lib/kits/write-kinds.js); blank where not yet measured
 writers,defined_in,recorded,,value,column,yes,,,locator,"the file that defines or documents it, a path here or owner/repo@ref:path"
 writers,gloss,recorded,,value,column,yes,,,value,what it does
-machines,label,recorded,,value,column,yes,,,value,"the machine as a reader names it, as the Set tab boxes it"
+machines,label,recorded,,value,column,yes,,,value,"the machine as a reader names it, as the Writers tab boxes it"
 machines,icon,recorded,,value,column,yes,,,value,the Phosphor icon the app shows beside the label
-machines,gloss,recorded,,value,column,yes,,,value,"what the machine is, in one line, as the Set tab shows it on hover"
+machines,gloss,recorded,,value,column,yes,,,value,"what the machine is, in one line, as the Writers tab shows it on hover"
 machines,reaches,recorded,,value,column,yes,,,value,"what work there can read and change; who works there, and what starts them, are docs/writers.csv's"
+machines,runners,recorded,,none,list,no,,,value,"the runners of scheduled tasks that run on this machine, as the runner column of web-tools-private's data/design/scheduled-tasks.csv names them, semicolon-separated; blank where no scheduled task runs. The Writers tab links the Scheduled tab from a machine that has one"
 credentials,label,recorded,,value,column,yes,,,value,the credential as a reader names it
 credentials,kind,recorded,,value,column,yes,,,label,"what sort of credential it is: an app installation, a personal access token, a git credential, a web session or a workflow token"
 credentials,held_at,recorded,,none,column,yes,,machines,label,"the machine that holds it, a docs/machines.csv key; blank for what a browser keeps, a token saved in it or a signed-in session, which each browser holds on its own"
@@ -238,8 +242,8 @@ direct-to-main,path_pattern,recorded,,value,list,no,,,value,"the paths the proce
 direct-to-main,writer,recorded,,value,list,no,,writers,value,"the writers that run it, by their key in docs/writers.csv"
 direct-to-main,sync_discipline,recorded,,value,column,yes,,,value,"when the process pushes, in words: on every commit, throttled, or once per run"
 direct-to-main,gloss,recorded,,value,column,yes,,,value,what the paths hold and why they skip a pull request
-intents,label,recorded,,value,column,yes,,,value,"the how-to question the row answers, as the Set tab lists it"
-intents,path,recorded,,value,list,no,,,value,"start:<what starts it>, then the writers that carry it in order by their writers key, then dest:<where it lands>; every step a line the Set diagram draws"
+intents,label,recorded,,value,column,yes,,,value,"the how-to question the row answers, as the Writers tab lists it"
+intents,path,recorded,,value,list,no,,,value,"start:<what starts it>, then the writers that carry it in order by their writers key, then dest:<where it lands>; every step a line the Writers tab draws"
 intents,caveat,recorded,,value,column,yes,,,value,"the one thing to know at the step it concerns, in a few words, shown under that step while the path is lit"
 intents,caveat_at,recorded,,value,column,yes,,,value,"the step of the path the caveat belongs to: a writer key, start:<what> or dest:<where>"
 intents,doc,recorded,,none,column,yes,,,locator,"the document that owns the route, a path in this tree"
@@ -274,6 +278,7 @@ hook-events,basis,recorded,,value,column,yes,changelog;package,,label,"how the r
 map-tabs,gloss,recorded,,value,column,yes,,,value,"what the rows at this address are, in one sentence, never what the reader can do with them; listed with every other in the Overview, the Map's front door, and opening the address's own Sources and methods panel"
 map-tabs,refs,recorded,,counted,list,no,,,locator,"the description's links: phrase=path pairs, each phrase a verbatim span of the gloss and each path the file or folder (ending in /) it opens"
 map-tabs,narrative,recorded,,value,column,yes,,,value,"what the tab shows and where its data comes from, in a few sentences; the account the component's description carried until 2026-09-28"
+map-tabs,opener,recorded,,none,column,yes,,figures,value,"the diagram the tab opens with, a key into docs/figures.csv, drawn first in the tab below only its own controls; blank where the tab opens with none"
 doc-overlap-docs,sha,computed,python/doc-overlap.py,value,column,yes,,,value,first 12 hex digits of sha256 over the file as scanned; a file that no longer hashes to it has stale offsets
 doc-overlap-docs,prose_words,computed,python/doc-overlap.py,value,column,yes,,,value,"words in the file's analyzed prose passages (headings, code and tables excluded), the denominator of its passage share; not docs.csv's words, which counts the whole file"
 doc-overlap-docs,passages,computed,python/doc-overlap.py,value,column,yes,,,value,how many passages the file was cut into
@@ -359,12 +364,19 @@ peeves,sessions,recorded,,value,column,yes,,,value,"roughly how many recorded se
 peeves,status,recorded,,value,column,yes,active;guidance,,label,active peeves appear in one list; guidance is contextual; merged rows inherit their target status
 peeves,merged_into,recorded,,counted,column,yes,,peeves,locator,"the retained peeve ID that receives examples, references and evidence from this row; a merged row stays available by its original ID"
 css-baseline,declarations,computed,python/css-blocks.py,value,column,yes,,,value,the most unexempt hand-written declarations the file may carry; --write lowers it to the measurement and never raises it
+dropped-reads,dropped,computed,node/build/dropped-reads.mjs,value,column,yes,,,value,"the most catches that drop a failed read the file may hold; the commit hook lowers it to the count, and it is never raised"
 icon-families,group,recorded,,value,column,yes,drawn;phosphor;emoji,,label,"how the family's icons are made: an SVG drawn for the estate, a Phosphor glyph named by its class, or an emoji"
 icon-families,label,recorded,,value,column,yes,,,value,the family name a reader sees
 icon-families,source,recorded,,value,column,yes,,,locator,"the file or folder that declares the family's members: a CSV, a folder of SVG files, one SVG, the .web-tools.json that declares them, or the code holding a literal table"
 icon-families,icon_column,recorded,,none,column,yes,,,value,"for a CSV source, the column holding each member's icon; blank otherwise"
 icon-families,name_column,recorded,,none,column,yes,,,value,"for a CSV source, the column naming each member; blank otherwise"
 icon-families,doc,recorded,,value,column,yes,,,locator,"the passage that discusses the family's icons: a Markdown file's section by its heading's anchor, a CSV's row by its key after #, or a whole file"
+action-icons,glyph,recorded,,value,column,yes,,,value,"the Phosphor class a control performing this action wears, as ph-<name>; one action per glyph"
+action-icons,label,recorded,,value,column,yes,,,value,the action's name as a reader sees it
+action-icons,leaves,recorded,,value,column,yes,yes;no,,value,"yes when the action takes the reader out of the app, so the glyph must not sit on a link that stays in it"
+action-icons,words,recorded,,value,column,yes,,,value,"a case-insensitive JavaScript regular expression matching a control label that names this action; the check flags a member glyph whose label matches another row's words and not its own"
+action-icons,retires,recorded,,none,column,yes,,,value,"glyphs in use for this action that the row replaces, separated by semicolons; the check flags one whose label matches this row's words"
+action-icons,gloss,recorded,,value,column,yes,,,value,what a control performing this action does
 fab-signals,facet,recorded,,value,column,yes,version;viewer;subject;action,,label,"which question the signal answers: which version is shown (version), who is viewing (viewer) or what is shown (subject); or action, for an offer to act on what is on screen"
 fab-signals,part,recorded,,value,column,yes,tint;glyph;top-right;bottom-right;top-left,,label,"where on the FAB the signal shows: its colour, the glyph at its centre, or a badge in one of three corners"
 fab-signals,label,recorded,,value,column,yes,,,value,the signal's name as a reader sees it
@@ -427,14 +439,17 @@ figures,gloss,recorded,,value,column,yes,,,value,"what the figure's marks stand 
 figures,source,recorded,,value,column,yes,,,value,"what the figure reads: registry or cache paths, semicolon-separated, or literal for constants in the code"
 figures,layout,recorded,,value,column,yes,,,label,"the figure's arrangement, such as scatter, bars, tree, layered, swimlane or overlay-edges; open while the inventory grows"
 figures,interactive,recorded,,value,column,yes,yes;no,,label,"yes where a tap or hover on a mark navigates, selects or highlights a linked element; no where marks only carry a tooltip or nothing"
+figures,drawn,recorded,,value,column,yes,yes;no,,label,"yes where a view calls the function and the figure carries data-diagram with its id; no where the function has no caller in the app"
+figures,name,recorded,,value,column,yes,,,value,"the few words the gallery shows for the diagram, taken from words the app shows where it draws it: a program declaration's label, else the tab's name, with one distinguishing word after a colon where a tab has several; unique"
+figures,phone,recorded,,value,column,yes,yes;no,,label,"yes where a phone-width pane shows the diagram as a different drawing, so diagram-shots stores a second picture of it from a 390 px window; no where the same drawing reflows"
 apps,name,recorded,,value,column,yes,,,value,"the app's name, as the switcher's row shows it"
 apps,mark,recorded,,value,column,yes,,,locator,"the app's mark, an SVG path in this repository, which the switcher draws from the deployed site"
 apps,address,recorded,,value,column,yes,,,locator,"the absolute address of the app's home, which the switcher's row opens"
 floor-anatomy,label,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,"the tab's name on the floor panel's strip, from FLOOR_VIEWS"
-floor-anatomy,template,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,"the constant in lib/alpineComponents/fab.js that holds the tab's markup, or inline where the page holds it directly"
+floor-anatomy,template,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,"the constant in the tab's own file that holds its markup, or inline where the page holds it directly"
 floor-anatomy,pattern,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,the UI codebook Body pattern the tab's template is closest to
 floor-anatomy,departs,computed,node/build/floor-anatomy.mjs,counted,column,yes,,,value,how the tab departs from its Body pattern; blank where it does not
-floor-anatomy,loaders,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,"the component methods in fab.js that read the tab's data, `;`-joined"
+floor-anatomy,loaders,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,"the launcher's methods that read the tab's data, `;`-joined"
 floor-anatomy,kind,computed,node/build/floor-anatomy.mjs,value,column,yes,file;endpoint;browser;derived,,label,"what the field's binding is: a file in a repository, a GitHub endpoint, what the browser holds, or another field it is derived from"
 floor-anatomy,from,computed,node/build/floor-anatomy.mjs,value,column,yes,,,locator,"the binding's source: repo:path for a file, the method and path for an endpoint, what the browser holds, or the field a derived value is computed from"
 floor-anatomy,key,computed,node/build/floor-anatomy.mjs,counted,column,yes,,,value,the JSON key path read within a file source; blank where the field reads the whole source or is derived
@@ -442,3 +457,36 @@ floor-anatomy,note,computed,node/build/floor-anatomy.mjs,counted,column,yes,,,va
 floor-anatomy,tab,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,"the floor tab's key in FLOOR_VIEWS, which openFloor takes"
 floor-anatomy,part,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,the UI codebook part that shows the field (data/ui-units/parts.csv names)
 floor-anatomy,field,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,one value the reader sees in the part
+tooltips,file,computed,python/build-tooltips.py,value,column,yes,,,locator,the file the tooltip is written in
+tooltips,line,computed,python/build-tooltips.py,value,column,yes,,,value,"the line its attribute, assignment or call starts on"
+tooltips,mechanism,computed,python/build-tooltips.py,value,column,yes,,,label,"how the tooltip reaches the reader: title-tip, title-tip-lead, title, data-tip, tip-prop (an object property a view hands to a tip) or panel-tip"
+tooltips,form,computed,python/build-tooltips.py,value,column,yes,literal;template;expression,,label,"whether the tooltip's words are fixed, fixed around runtime values, or computed"
+tooltips,text,computed,python/build-tooltips.py,counted,column,yes,,,value,"the fixed words, with each runtime value of a template shown as {…}; blank for an expression"
+tooltips,expression,computed,python/build-tooltips.py,counted,column,yes,,,value,the code that computes a template or an expression; blank for a literal
+tooltips,words,computed,python/build-tooltips.py,counted,column,yes,,,value,the number of words in a literal; blank otherwise
+tooltips,source,computed,python/build-tooltips.py,counted,column,yes,,,locator,"the data cell a tooltip's words come from, as path#column; blank while no data cell is listed"
+doc-versions,date,recorded,,value,column,yes,,,value,the UTC day doc-hold.py apply or the commit hook wrote the version
+doc-versions,propositions,recorded,,counted,list,yes,,,value,"the ids of the doc holds whose wording the version landed, semicolon-separated, 44-2 being the second document of proposition 44; blank on a first version and on one the commit hook added"
+view-models,view,computed,node/build/view-models.mjs,value,column,yes,,,label,"the route's key in docs/app-routes.csv, with /tab where the view's row differs by tab; floor/ and the tab's key for a tab of the FAB's floor panel, with /list where the tab draws more than one kind of row"
+view-models,shape,computed,node/build/view-models.mjs,value,column,yes,,,label,"what the view shows: collection for a list, record for one item with its parts, summary for counts, mixed for several kinds of item, tool for work on what the reader enters"
+view-models,row,computed,node/build/view-models.mjs,value,column,yes,,,value,"what one row of the view is, in one sentence"
+view-models,key,computed,node/build/view-models.mjs,value,column,yes,,,value,what identifies a row
+view-models,source,computed,node/build/view-models.mjs,value,column,yes,,,locator,"one source of the rows: owner/repo:path for a repository file, the method and path for an endpoint, or the store and name for what the browser holds; {placeholders} stand for parts computed at run time"
+view-models,kind,computed,node/build/view-models.mjs,value,column,yes,,,label,"what the source is: file, endpoint or browser"
+view-models,role,computed,node/build/view-models.mjs,value,column,yes,,,label,"base where the source supplies the rows, joined where it adds to them"
+view-models,on,computed,node/build/view-models.mjs,counted,column,yes,,,value,the value a joined source is matched to a row by; blank for a source that is not joined
+view-models,cache,computed,node/build/view-models.mjs,counted,column,yes,,,value,a browser store that can serve the source without a fetch; blank where the declaration names none
+view-models,note,computed,node/build/view-models.mjs,counted,column,yes,,,value,a remark the declaration makes on the source; blank where none
+view-models,file,computed,node/build/view-models.mjs,value,column,yes,,,locator,the file that holds the declaration
+document-kinds,zone,recorded,,value,column,yes,garden;managed;unmanaged;scaffold,,label,the upkeep promised to documents of this kind
+document-kinds,title,recorded,,value,column,yes,,,value,the kind as a reader sees it
+document-kinds,gloss,recorded,,value,column,yes,,,value,the sentence that defines the kind
+document-types,kind,recorded,,counted,column,yes,policy;resources;description;process;research;records;papers,document-kinds,label,"the kind the type belongs to, a row of document-kinds.csv; blank for a draft, which has only a zone, and for a source bundle, which has neither"
+document-types,zone,recorded,,none,column,yes,scaffold,,label,"the zone, only where the type has no kind to take it from"
+document-types,title,recorded,,value,column,yes,,,value,the type as a reader sees it
+document-types,gloss,recorded,,value,column,yes,,,value,"what one document of this type is, in a sentence"
+document-types,unit,recorded,,value,column,yes,file;folder;item,,label,what counts as one document of this type
+document-types,properties,recorded,,counted,list,no,,,value,the properties the type's contract or check asks of every document; blank where none is stated yet
+document-types,held_in,recorded,,counted,column,yes,front-matter;json;registry;body,,label,where the properties are kept; blank where none is stated yet
+document-types,contract,recorded,,counted,column,yes,,,locator,the document that states the type's form; blank where none does yet
+document-types,check,recorded,,counted,column,yes,,,locator,the script or test that reads a document of this type and reports a missing property; blank where none does yet

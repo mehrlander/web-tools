@@ -8,19 +8,13 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, mount, readerSettles, startAlpine, tick, until } from './bootstrap.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
     <div id="tools" x-data="tools()"></div>
   </body></html>`,
 });
-
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
 
 // The hub's utilities, docs/tools.csv's { path, icon } shape: one hub page, one
 // cross-repo page, and one a manifest below already declares.
@@ -37,16 +31,19 @@ const pages = [
   'diff-tool.html,Diff,Side-by-side text diff tool.',
   'doc-growth.html,Doc Growth,Words over time.',
 ].join('\n') + '\n';
-const getLog = [];
+const getLog = [], noted = [], failing = new Set();
+window.__note = (e, about) => noted.push(about.why);
 window.TOKEN = 'ignored-in-test';
 window.GH = class {
   constructor(opts) { this.opts = opts; }
   async get(p) {
     getLog.push([this.opts.repo, p]);
+    if (failing.has(p)) throw Object.assign(new Error('GitHub Error 502'), { status: 502 });
     if (p === 'pages/pages.csv') return { text: pages };
     return { text: manifest };
   }
   async req() {
+    if (failing.has(this.opts.repo)) return { tree: [], truncated: true };
     if (this.opts.repo === 'example/budget') {
       return { tree: [
         { type: 'blob', path: 'app/view/app.html' },
@@ -66,7 +63,7 @@ window.__app = {
   DEFAULT_REPO: 'mehrlander/web-tools',
   estateConfigs: {
     'example/registry': { hidden: ['example/secret'] },
-    'mehrlander/web-tools': { pages: [{ path: 'pages/doc-growth.html', title: 'Growth', icon: 'ph-chart-line' }] },
+    'mehrlander/web-tools': { pages: [{ path: 'pages/doc-growth.html', title: 'Growth', query: 'view=words', icon: 'ph-chart-line' }] },
     'example/budget': { icon: 'ph-scales', group: 'data', pages: [
       { path: 'app/view/app.html', title: 'Budget', query: 'route=home', order: 1 },
       { path: 'app/view/app.html', title: 'Spend', query: '?route=spend', order: 2 },
@@ -80,10 +77,7 @@ window.__app = {
   appViewAddress(v) { return 'frame:' + v.repo + (v.ref ? '@' + v.ref : '') + ':' + v.path + (v.query ? '?' + v.query : ''); },
 };
 
-new window.Function('window', readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))(window);
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/tools.js'), 'utf8'))();
-Alpine.start();
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/alpineComponents/tools.js']);
 await tick(4);
 
 const el = window.document.getElementById('tools');
@@ -126,7 +120,7 @@ test('the utilities join the hub group, take the gallery identity, and defer to 
 test('a row previews where the shell would frame it; a full app at its own address', () => {
   const spend = byTitle('Spend');
   assert.equal(spend.previewUrl, 'frame:example/budget:app/view/app.html?route=spend');
-  assert.equal(spend.appHref, '?app=example/budget:app/view/app.html');
+  assert.equal(spend.appHref, '?app=example/budget:app/view/app.html&on=route%3Dspend', 'the button opens the route the preview shows');
   const own = byTitle('Standalone');
   assert.equal(own.previewUrl, 'https://example.github.io/budget/standalone.html');
   assert.equal(own.appHref, own.ownUrl);
@@ -167,4 +161,35 @@ test('the scan lists undeclared pages and skips folders that are not pages', asy
   const g = data.groups.find(x => x.repo === 'example/budget');
   assert.equal(g.declared, 4);
   assert.equal(g.rows.at(-1).undeclared, true);
+});
+
+test('a kind row adds up within the repository picked, and each page picked is a frame of its own', async () => {
+  data.pageRepo = 'example/budget';
+  assert.equal(data.kindCount(), data.schemeKinds.reduce((n, k) => n + data.kindCount(k.k), 0));
+  const frame = await until(() => el.querySelector('iframe'), 'the preview');
+  data.select(byTitle('Standalone').key);
+  await until(() => el.querySelector('iframe')?.getAttribute('src') === byTitle('Standalone').previewUrl, 'the next preview');
+  assert.notEqual(el.querySelector('iframe'), frame, 'Back is left to the app');
+  data.pageRepo = '';
+});
+
+test('a hub file that could not be read costs its own rows and is named', async () => {
+  noted.length = 0; ['docs/tools.csv', 'pages/pages.csv', 'example/budget'].forEach((f) => failing.add(f));
+  const m = await mount(window, 'tools()');
+  await until(() => m.data.unread, 'the reason');
+  assert.deepEqual(m.data.rows.map((r) => r.title).join(), 'Growth,Budget,Spend,Standalone,Dev');
+  assert.match(await readerSettles(m.el), /Not read: hub utilities \(GitHub had a fault of its own \(502\)\), titles of hub utilities/);
+  await m.data.scanUndeclared();
+  assert.match(await readerSettles(m.el), /2 repos could not be read: /, 'the hub without its catalog, and the tree cut short');
+  assert.equal(noted.length, 4);
+  failing.clear(); m.done();
+});
+
+test('settings the shell reads again are listed without a reload', async () => {
+  const shell = window.Alpine.reactive(window.__app); window.__app = shell;
+  const m = await mount(window, 'tools()');
+  await until(() => m.data.rows.length === 7, 'the list');
+  shell.estateConfigs = { ...shell.estateConfigs, 'me/new': { pages: [{ path: 'a.html', title: 'Fresh' }] } };
+  await until(() => m.data.rows.some((r) => r.title === 'Fresh'), 'the new page');
+  m.done();
 });

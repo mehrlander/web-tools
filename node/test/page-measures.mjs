@@ -51,6 +51,8 @@ ok('the flat prose block is found and the sized one is not', d.flatProse === 1, 
 ok('daisyUI stats are found and a class merely named stat is not',
   d.statCards === 2 && names(d.statCardsAt, 'stat-card') && !names(d.statCardsAt, 'custom-stat'), JSON.stringify(d.statCardsAt));
 ok('the daisyUI tooltip is found', d.daisyTips === 1, `daisyTips=${d.daisyTips}`);
+ok('weight counts hidden elements, the deepest nesting and each [x-data] root',
+  d.components === 2 && d.maxDepth === 12 && d.elements > 12, `elements=${d.elements} depth=${d.maxDepth} components=${d.components}`);
 ok('a page with no thumbnail says so rather than comparing', m.pixels.changedPct === undefined && !m.pixels.thumbPath);
 
 console.log(failures.length ? `\n${failures.length} failure(s)` : '\nall measures fire on their plant and spare their near miss');

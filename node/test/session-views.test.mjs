@@ -13,9 +13,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, mount, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const record = { schema: 13, short: 'ab12cd34', day: '2026-10-01', repos: [], prompts: [], replies: [] };
 const { window, problems } = makeWindow({ html: '<html><body><div id="v" x-data="sessionBrief(window.__v)"></div></body></html>' });
@@ -25,41 +24,29 @@ window.chatRender = { ready: async () => {} };
 window.readAloud = {};
 window.TitleTip = {};
 window.marked = { parse: (t) => '<p>' + t + '</p>' };
-for (const file of ['lib/vanilla-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/closing-state.js', 'lib/kits/session-render.js',
-                    'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, file), 'utf8'))(window);
-}
-window.sessionRender.open = async () => ({});
+window.DOMPurify = { sanitize: (h) => h };
 window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
-window.Element.prototype.scrollIntoView = function () {};
-window.Element.prototype.scrollTo = function () {};
-// The Markdown reads, by path.
-class FakeGH {
-  constructor(c = {}) { this.repo = c.repo; this.ref = c.ref; }
-  async get(p) { if (p.endsWith('.md')) return { text: 'body of ' + p }; throw Object.assign(new Error('404'), { status: 404 }); }
-  async req() { return []; }
-}
-window.GH = FakeGH;
+fakeLayout(window);
+// The Markdown reads, and each file's last commit, by path.
+const DATED = { 'pages/session.html': '2026-10-03', 'docs/README.md': '2026-10-02', 'projects/mail/README.md': '2026-10-01' };
+const gh = fakeGH({ files: { 'docs/README.md': 'body of docs/README.md', 'projects/mail/README.md': '---\nname: mail\n---\nbody of the mail notes' },
+  answers: { 'commits': (r) => [{ commit: { committer: { date: DATED[r.query.path] + 'T00:00:00Z' } } }] } });
+window.GH = gh.GH;
 window.TOKEN = 't';
+window.__v = { record, repo: 'me/private', path: 'sessions/2026/10/2026-10-01-ab12cd34.json', lent: true };
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/session-render.js', 'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js',
+  'lib/alpine-bundle.js', 'lib/kits/session-record.js', 'lib/alpineComponents/user-call-form.js', 'lib/alpineComponents/session-brief.js']);
 // Opened decks, with their onSlide, so a test can move one.
 const decks = [];
 window.swipeDeck.open = (o) => { const h = { o, setTitle() {}, setSubtitle() {}, setIcon() {} }; decks.push(h); return h; };
-window.__v = { record, repo: 'me/private', path: 'sessions/2026/10/2026-10-01-ab12cd34.json', lent: true };
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-window.Alpine = Alpine;
-captureAlpineErrors(Alpine);
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpine-bundle.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8'))();
-Alpine.start();
-await tick(6);
 const el = window.document.getElementById('v');
 const d = Alpine.$data(el);
-const until = async (ok) => { for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 20)); return ok(); };
 const view = (slug, branch, p, kind = /\.md$/.test(p) ? 'md' : 'html') => ({
-  key: slug + '@' + branch + ':' + p, kind, path: p, slug, branch, repoShort: slug.split('/').pop(),
-  short: branch.split('/').pop(), name: p.split('/').pop(), dir: '', icon: 'ph-git-branch', html: '', url: 'about:blank#' + p, ago: '2h ago' });
-d.work.views = [view('me/web-tools', 'claude/a', 'pages/session.html'), view('me/web-tools', 'claude/a', 'docs/README.md'),
-                view('me/home', 'claude/a', 'projects/mail/README.md')];
+  key: slug + '@' + branch + ':' + p, kind, path: p, slug, branch, repo: slug, ref: branch, repoShort: slug.split('/').pop(),
+  short: branch.split('/').pop(), name: p.split('/').pop(), dir: '', icon: 'ph-git-branch', html: '', url: 'about:blank#' + p });
+d.work.views = [view('me/home', 'claude/a', 'projects/mail/README.md'), view('me/web-tools', 'claude/a', 'docs/README.md'),
+                view('me/web-tools', 'claude/a', 'pages/session.html')];
+const dated = () => gh.requests.filter((r) => r.path === 'commits').length, datedBefore = dated();
 d.show('views');
 await until(() => d._viewSwiper);
 await tick(4);
@@ -68,11 +55,16 @@ const rows = () => [...el.querySelectorAll('[data-view-list] [data-view]')];
 test('mounting is quiet', () => assert.deepEqual(problems, []));
 
 test('the list names each file by its last two segments, under its repository and branch', () => {
-  assert.deepEqual(rows().map((r) => r.textContent.replace(/\s*2h ago$/, '').trim()),
+  assert.deepEqual(rows().map((r) => r.querySelector('.truncate').textContent),
     ['pages/session.html', 'docs/README.md', 'mail/README.md'], 'two README.md files stay apart');
   const heads = [...el.querySelectorAll('[data-view-list] .sticky')].map((h) => h.textContent);
   assert.deepEqual(heads, ['web-tools · a', 'home · a']);
   assert.equal(el.querySelector('[data-view-list-btn]'), null, 'no dropdown inside the card');
+});
+
+test('the first visit dates the files: the branch and the file that changed last lead', () => {
+  assert.deepEqual([datedBefore, dated()], [0, 3]);
+  assert.ok(rows().every((r) => r.lastElementChild.textContent), 'each row says when');
 });
 
 test('a pick in the list shows its card, and the strip moving picks its row', async () => {
@@ -105,8 +97,24 @@ test('the card\'s door opens every view full screen at the one in view, and the 
   assert.equal(decks.length, 1);
   assert.equal(decks[0].o.start, 1);
   assert.equal(decks[0].o.title, 'docs/README.md', 'the deck names the file the same way');
+  // A document the strip has not drawn yet is read for the deck, without its fields.
+  const slide = window.document.createElement('div');
+  window.document.body.append(slide);
+  decks[0].o.render(2, slide);
+  await until(() => /body of/.test(slide.textContent));
+  assert.equal(slide.textContent.trim(), 'body of the mail notes');
   decks[0].o.onSlide(2);
   await tick(2);
   assert.equal(d.vAt, 2, 'closing returns to the view last read');
   assert.equal(rows()[2].getAttribute('aria-selected'), 'true');
+});
+
+test('past twenty-four files the tab says how many are left to the branch pages', async () => {
+  const { el: div, data: d2 } = await mount(window, 'sessionBrief', { props: { ...window.__v } });
+  await until(() => !d2.loading);
+  d2.work.views = Array.from({ length: 27 }, (_, i) => view('me/web-tools', 'claude/b', 'pages/p' + i + '.html'));
+  d2.show('views');
+  await until(() => d2._viewSwiper);
+  assert.equal(div.querySelectorAll('[data-view-list] [data-view]').length, 24);
+  assert.equal(div.querySelector('[data-views-left]').textContent, '3 more on the branch pages');
 });

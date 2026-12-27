@@ -3,12 +3,12 @@
 // hands files to the host by dispatching a bubbling `drop-file` event; these
 // tests drive the accept/size gates and the emit path without real files by
 // feeding synthetic File-like objects (arrayBuffer() + size + name + type).
-// Not covered here (needs real pixels/gestures): drag hover visuals, the
+// Not covered here (needs real pixels/gestures): how a hover looks, the
 // native paste event, the file dialog.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -105,6 +105,25 @@ test('take() honors multiple=false (first file only)', async () => {
   data.take([fakeFile('one.json', [1]), fakeFile('two.json', [2])]);
   await tick();
   assert.deepEqual(seen, ['one.json']);
+});
+
+test('the zone answers a drag of files and lets any other drag pass', async () => {
+  const zone = dz.querySelector('[role="button"]');
+  const drag = async (type, types, files = []) => {
+    const e = Object.assign(new window.Event(type, { bubbles: true, cancelable: true }), { dataTransfer: { types, files } });
+    zone.dispatchEvent(e);
+    await tick();
+    return e.defaultPrevented;
+  };
+  last = null;
+  for (const type of ['dragenter', 'dragover', 'drop']) assert.equal(await drag(type, ['text/plain']), false, type + ' of text is left to the page');
+  assert.equal(data.hot, false);
+  assert.equal(await drag('dragenter', ['Files']), true);
+  assert.equal(data.hot, true, 'the zone lights up');
+  assert.equal(await drag('dragover', ['Files']), true, 'or the browser opens the file');
+  assert.equal(await drag('drop', ['Files'], [fakeFile('d.json', [1])]), true);
+  assert.equal(data.hot, false);
+  await until(() => last?.name === 'd.json', 'the dropped file');
 });
 
 test('pasted text emits a text payload', async () => {

@@ -95,6 +95,7 @@ WAITING_CHARS = 90
 VIA = " via Gemini daemon"
 TOPICS = "sessions/topics/"
 SCHEDULED = "state/scheduled-daemon.json"
+MAIN_CHECKS = "state/main-checks"   # pr_checks.py --main: the latest verdict on each repo's main, per check
 NO_TOPICS = "the archive has no background branch"
 WAITS = {"owner": "the owner", "session": "this session", "external": "someone outside"}
 
@@ -291,8 +292,8 @@ def record_path(m, short, now):
     """This session's record on main, for a session with no companion yet."""
     found = []
     for folder in dict.fromkeys((utc(now, "%Y/%m"), utc(now - 31 * DAY, "%Y/%m"))):
-        listed = m.git("ls-tree", "--name-only", "refs/heads/main", "--", f"sessions/{folder}/") or ""
-        found += [p for p in listed.split() if p.endswith(f"-{short}.json")]
+        listed = m.git("ls-tree", "-z", "--name-only", "refs/heads/main", "--", f"sessions/{folder}/") or ""
+        found += [p for p in listed.split("\0") if p.endswith(f"-{short}.json")]
     return sorted(found)[-1] if found else ""
 
 
@@ -334,6 +335,23 @@ def failing(rows, when):
     return found
 
 
+def red_mains(records, when):
+    """A line and a key for each repo's main whose latest Lenovo check failed or
+    could not run (state/main-checks/*.json, written by pr_checks.py --main)."""
+    found = []
+    for rec in records:
+        if not isinstance(rec, dict) or rec.get("state") not in ("failure", "error"):
+            continue
+        repo, context, sha = rec.get("repo"), rec.get("context"), str(rec.get("sha") or "")
+        verb = "fails" if rec["state"] == "failure" else "could not run"
+        said = " ".join(str(rec.get("description") or "").split())
+        log = f" Log: {rec['url']}" if rec.get("url") else ""
+        found.append((f"Main of {repo} {verb} {context} at {sha[:9]}, checked {when(iso(rec.get('checked')))}"
+                      + (f": {said}." if said else ".") + log,
+                      ["red main", repo, context, sha, rec["state"]]))
+    return found
+
+
 def read(m, short, now):
     """What there is to say, as (lines, keys); the keys are the parts whose
     change is worth saying again."""
@@ -341,12 +359,15 @@ def read(m, short, now):
     lines, keys, warnings = [], [], []
 
     # The blobs: this session's companion and corrections, and the jobs' state.
-    listed = m.git("ls-tree", "-r", "--name-only", "refs/heads/background", "--", TOPICS) or ""
-    mine = sorted(p for p in listed.split() if p.endswith(f"-{short}.json"))
+    listed = m.git("ls-tree", "-r", "-z", "--name-only", "refs/heads/background", "--", TOPICS) or ""
+    mine = sorted(p for p in listed.split("\0") if p.endswith(f"-{short}.json"))
     oid = m.oid("refs/heads/background", mine[-1]) if mine else ""
     fixes = m.oid("refs/heads/background", mine[-1][:-len(".json")] + ".corrections.jsonl") if mine else ""
     scheduled = m.oid("refs/heads/background", SCHEDULED)
-    got = m.blobs([oid, fixes, scheduled])
+    checked = [m.oid("refs/heads/background", p) for p in sorted(
+        (m.git("ls-tree", "-r", "-z", "--name-only", "refs/heads/background", "--", MAIN_CHECKS) or "").split("\0"))
+        if p.endswith(".json")]
+    got = m.blobs([oid, fixes, scheduled, *checked])
     try:
         companion = json.loads(got[oid]) if oid in got else None
     except ValueError:
@@ -421,6 +442,20 @@ def read(m, short, now):
 
     if warnings:
         lines += warnings + ["Mention this to the owner if your work waits on Gemini."]
+
+    records = []
+    for c in checked:
+        try:
+            records.append(json.loads(got.get(c) or "{}"))
+        except ValueError:
+            pass
+    red = red_mains(records, when)
+    for line, key in red:
+        lines.append(line)
+        keys.append(key)
+    if red:
+        lines.append("No pull request waits on these checks. If this session works in one of those "
+                     "repositories, fix its main there or name the failure to the owner.")
     return lines, keys
 
 

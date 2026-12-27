@@ -13,9 +13,8 @@
 //      load is attempted and nothing fails (web-tools PR #419)
 //
 // Each is provoked here rather than described: the test edits a lib file, runs
-// a real shot, reads the log, and puts the file back. A `finally` restores from
-// a copy taken before anything is touched, so a crash mid-run cannot leave the
-// tree broken.
+// a real shot and reads the log. It does so in a copy of the working tree, so
+// another check can render the real one meanwhile and a killed run breaks nothing.
 //
 // The third case is the control, and it matters as much as the other two: a
 // clean run must print NO warning block. A warning that fires every time is a
@@ -26,13 +25,26 @@
 
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, copyFileSync, unlinkSync, existsSync } from 'node:fs';
-import { repoRoot as root } from '../repo-root.mjs';
+import { readFileSync, writeFileSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync } from 'node:fs';
+import os from 'node:os';
+import { repoRoot } from '../repo-root.mjs';
+
+const root = mkdtempSync(path.join(os.tmpdir(), 'shot-warnings-'));
+process.on('exit', () => rmSync(root, { recursive: true, force: true }));
+const listed = spawnSync('git', ['ls-files', '-co', '--exclude-standard', '-z'],
+                         { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1 << 28 }).stdout.split('\0');
+for (const rel of listed.filter(Boolean)) {
+  const from = path.join(repoRoot, rel), to = path.join(root, rel);
+  if (!statSync(from, { throwIfNoEntry: false })?.isFile()) continue;
+  mkdirSync(path.dirname(to), { recursive: true });
+  copyFileSync(from, to);
+}
+symlinkSync(path.join(repoRoot, 'node_modules'), path.join(root, 'node_modules'));
+mkdirSync(path.join(root, 'node/.preview'), { recursive: true });
 
 const SHOT = path.join(root, 'node/render/screenshot.mjs');
-const PAGE = 'pages/data-view.html';           // boots the gh.load chain
+const PAGE = 'pages/data-view.html';           // lands on the renderer, which boots the gh.load chain
 const VICTIM = path.join(root, 'lib/kits/url-params.js');   // a file that page loads
-const BACKUP = path.join(root, 'node/.preview/.url-params.bak');
 const OUT = path.join(root, 'node/.preview/shot-warnings.png');
 
 const failures = [];
@@ -54,11 +66,9 @@ const warningBlock = (out) => {
 };
 
 try {
-  copyFileSync(VICTIM, BACKUP);
   const clean = readFileSync(VICTIM, 'utf8');
 
   console.log('a clean run (the control):');
-  spawnSync(process.execPath, [path.join(root, 'node/build/build-lib.mjs')], { cwd: root });
   let out = shot();
   ok('says nothing', !out.includes('!!! WARNINGS !!!'), warningBlock(out).slice(0, 200));
 
@@ -77,7 +87,7 @@ try {
   writeFileSync(VICTIM, clean + '\n// a change that has not been built\n');
   out = shot();
   block = warningBlock(out);
-  // data-view boots the gh.load chain, so it reads the edited file directly and
+  // That page boots the gh.load chain, so it reads the edited file directly and
   // this case must NOT fire for it: the staleness warning is for a page that
   // boots the pre-build. Assert the discrimination rather than the warning.
   ok('a gh.load page is not warned about the pre-build', !/BEHIND lib/.test(block), block.slice(0, 200));
@@ -87,12 +97,10 @@ try {
                       { cwd: root, encoding: 'utf8', timeout: 180000 });
   block = warningBlock((r.stdout || '') + (r.stderr || ''));
   ok('a pre-build page is', /BEHIND lib/.test(block), block.slice(0, 200));
-  ok('and is told what to run', /npm run build:lib/.test(block), block.slice(0, 200));
+  // The app boots an artifact of its own, so it is named with its own command.
+  ok('and is told what to run', /dist\/app\.js is BEHIND/.test(block) && /npm run build:app\b/.test(block), block.slice(0, 300));
 } finally {
-  if (existsSync(BACKUP)) { copyFileSync(BACKUP, VICTIM); unlinkSync(BACKUP); }
-  // Leave the pre-build matching the restored tree, so a failed run does not
-  // hand the next command a stale artifact it did not cause.
-  spawnSync(process.execPath, [path.join(root, 'node/build/build-lib.mjs')], { cwd: root });
+  rmSync(root, { recursive: true, force: true });
 }
 
 console.log(failures.length ? `\n${failures.length} failure(s): ${failures.join(', ')}` : '\nall checks passed');
