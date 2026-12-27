@@ -136,16 +136,15 @@ test('what landed stops asking once GitHub refuses, and asks for the same commit
   const { d } = await mountFab();
   const asked = [], prev = window.GH;
   let refuse = true;
-  window.GH = class {
-    constructor(o) { this.repo = o.repo; }
-    async req(url) {
-      if (url.startsWith('commits?')) return Array.from({ length: 60 }, (_, i) => ({ sha: 'r' + i, commit: { message: 'Work ' + i } }));
-      asked.push(url);
-      if (refuse) throw Object.assign(new Error('GitHub Error 403: rate limit'), { status: 403 });
-      const n = 500 + Number(/r(\d+)/.exec(url)[1]);
+  window.GH = fakeGH({ answers: {
+    commits: Array.from({ length: 60 }, (_, i) => ({ sha: 'r' + i, commit: { message: 'Work ' + i } })),
+    'commits/*/pulls': ({ path }) => {
+      asked.push(path);
+      if (refuse) return 403;
+      const n = 500 + Number(/r(\d+)/.exec(path)[1]);
       return [{ number: n, title: 'T' + n, merged_at: iso(1), base: { ref: 'main' }, head: { ref: 'h' + n }, body: '' }];
-    }
-  };
+    },
+  } }).GH;
   try {
     await d._floorLandedRead(true, 'o/r', 'app/index.html', 'tok');
     assert.equal(asked.length, d.MERGED_FETCH, 'one batch, not every commit');
@@ -410,12 +409,8 @@ test('the rows the cache answers for are drawn while GitHub is still asked about
   const { d, host } = await mountFab();
   const page = 'app/index.html', prev = window.GH;
   let answer;
-  window.GH = class {
-    constructor(o) { this.repo = o.repo; }
-    async pulls() { return []; }
-    async req() { return []; }
-    compare() { return new Promise(go => { answer = () => go({ files: [{ filename: page }] }); }); }
-  };
+  window.GH = fakeGH({ answers: { pulls: [], commits: [],
+    'compare/**': () => new Promise(go => { answer = () => go({ files: [{ filename: page }] }); }) } }).GH;
   try {
     window.localStorage.setItem('ghToken', 'tok');
     d.repo = 'o/r'; d.path = page; d.detect = () => {}; d.refreshLayers = () => {};
