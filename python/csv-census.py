@@ -116,10 +116,13 @@ def measure(root, rel, oid, batch):
     # A valid field can occupy almost the whole blob. The parser's small
     # default limit should not exclude it from an otherwise exhaustive census.
     csv.field_size_limit(max(csv.field_size_limit(), len(raw)))
-    with io.StringIO(raw.decode("utf-8-sig"), newline="") as stream:
-        records = csv.reader(stream, strict=True)
-        header = next(records, [])
-        rows = sum(1 for _ in records)
+    try:
+        with io.StringIO(raw.decode("utf-8-sig"), newline="") as stream:
+            records = csv.reader(stream, strict=True)
+            header = next(records, [])
+            rows = sum(1 for _ in records)
+    except (csv.Error, UnicodeError) as exc:
+        raise ValueError(f"{rel}: {exc}") from None
     return [rel, rows, len(header), len(raw), json.dumps(header, ensure_ascii=True, separators=(",", ":"))]
 
 

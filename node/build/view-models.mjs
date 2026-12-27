@@ -46,8 +46,7 @@
 
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
 import { writeCsv, parseCsv } from './registries-load.mjs';
 import { FAB, floorViews, floorFiles, readDeclaration } from './floor-anatomy.mjs';
 
@@ -126,12 +125,12 @@ export function declarations(root = repoRoot) {
   });
 }
 
-// The app's view ids in route order. A route's id is the ?view= value of its
-// address (docs/app-routes.csv keys the Content view `tools` and the Context
-// view `docs`; on screen they are `content` and `context`), else its key.
+// The app's view ids in route order: each route's key in docs/app-routes.csv,
+// which is not always the ?view= value of its address (`tools` opens at
+// ?view=content and `docs` at ?view=context).
 export function routeIds(root = repoRoot) {
   return parseCsv(readFileSync(path.join(root, ROUTES), 'utf8')).map(r => ({
-    key: r.key, id: r.key,
+    id: r.key,
     files: String(r.files || '').split(';').map(x => x.trim()).filter(Boolean),
   }));
 }
@@ -187,7 +186,7 @@ export function deriveJson(root = repoRoot) {
   return JSON.stringify(out) + '\n';
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   const rows = deriveRows();
   const want = [[OUT, writeCsv(rows, COLS)], [JSON_OUT, deriveJson()]];
   if (process.argv.includes('--check')) {

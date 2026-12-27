@@ -13,7 +13,7 @@
 // cached under key 'lib/P' (what gh.get receives). http(s) args are third-party
 // (Alpine/Tailwind stay on their CDN tags) and are skipped.
 
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 // Every gh-booted page imports gh-api.js, whose bootstrap loads gh-boot.js;
@@ -87,7 +87,7 @@ export function readPageBoot(repoRoot, pagePath) {
 }
 
 // Walk the graph from a page. Returns:
-//   { files: [{ key, rel, src }], misses: [string], seeds: [string] }
+//   { files: [{ key, rel, src }], misses: [string], lost: [string], seeds: [string] }
 // where key = 'lib/<load-path>' (the gh.get cache key) and rel is the repo path.
 export function buildGraph(repoRoot, pagePath) {
   const { isGhBooted, loads, defaultRef } = readPageBoot(repoRoot, pagePath);
@@ -105,11 +105,16 @@ export function buildGraph(repoRoot, pagePath) {
     const rel = 'lib/' + loadPath;
     if (files.has(rel)) continue;
     const fp = path.join(repoRoot, rel);
-    if (!existsSync(fp)) { misses.add(loadPath); continue; }
+    // A computed path, load('kits/' + name), leaves its folder here: a miss.
+    if (!statSync(fp, { throwIfNoEntry: false })?.isFile()) { misses.add(loadPath); continue; }
     const src = readFileSync(fp, 'utf8');
     files.set(rel, { key: rel, rel, src });
     for (const child of scanLoads(src)) queue.push(child);
   }
 
-  return { files: [...files.values()], misses: [...misses], seeds, defaultRef };
+  // Of the misses, those named as a file of lib/ or a folder in it: the page loads each,
+  // and a build without it would send the page to the network, or offline to
+  // nothing. The rest are computed paths and file names used for other things.
+  const lost = [...misses].filter(m => /^(?:(?:kits|alpineComponents|ops)\/)?[\w.-]+\.js$/.test(m));
+  return { files: [...files.values()], misses: [...misses], lost, seeds, defaultRef };
 }

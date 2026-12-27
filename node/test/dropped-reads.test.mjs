@@ -1,8 +1,8 @@
 // A read that failed is not a read that found nothing. Where a catch drops the
 // failure, a view draws a refused read as an empty list, a zero or a section
 // that is not there. node/build/dropped-reads.mjs finds each such catch, and
-// docs/dropped-reads.csv holds how many a file may still have. The commit hook
-// lowers a count as its file is converted; nothing raises one.
+// docs/dropped-reads.csv holds how many a file may still have. On main,
+// refresh-derived.yml lowers a count as its file is converted; nothing raises one.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { all, allowed, dropped } from '../build/dropped-reads.mjs';

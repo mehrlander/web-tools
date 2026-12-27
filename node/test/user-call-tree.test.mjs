@@ -201,6 +201,7 @@ test('a tree, a glossary and views that do not read leave the question and its b
   assert.match(says, /Ship it this week\?/);
   assert.match(says, /The widget is ready\./);
   assert.match(says, /The sketch\n/);
-  assert.equal(el.querySelector('[role=tablist]').parentElement.style.display, 'none', 'no tabs over one way in');
+  // The tree, the glossary and the views each fail in their own time, and the last one leaves one way in.
+  await until(() => el.querySelector('[role=tablist]').parentElement.style.display === 'none', 'no tabs over one way in');
   done();
 });

@@ -3,8 +3,9 @@
 //
 //   node node/build/dropped-reads.mjs [file...]   each one, with its line
 //   npm run dropped-reads                         lowers the counts to what is
-//                                                 there now and raises none. The
-//                                                 commit hook runs it
+//                                                 there now and raises none.
+//                                                 refresh-derived.yml runs it
+//                                                 on main
 //
 // A READ is a call that asks GitHub: a method of the client (gh.get, gh.req),
 // a fetch, a function named read, fetch or scan, or a waited-for call that is
@@ -20,9 +21,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
 import { parseLib } from './bundle-text.mjs';
+import { parseCsv, writeCsv } from './registries-load.mjs';
 
 export const TABLE = 'docs/dropped-reads.csv';
 
@@ -143,16 +144,16 @@ const files = () => execFileSync('git', ['-C', repoRoot, 'ls-files', '-z', 'lib'
   .filter((f) => /\.(js|mjs|html)$/.test(f) && !/\/demos\//.test(f) && existsSync(path.join(repoRoot, f)));
 // path -> its dropped reads, for each file that has any.
 export const all = (of = files()) => new Map(of.map((f) => [f, dropped(readFileSync(path.join(repoRoot, f), 'utf8'), f)]).filter(([, d]) => d.length));
-export const allowed = () => new Map(readFileSync(path.join(repoRoot, TABLE), 'utf8').trim().split('\n').slice(1).map((l) => l.split(',')).map(([f, n]) => [f, +n]));
+export const allowed = () => new Map(parseCsv(readFileSync(path.join(repoRoot, TABLE), 'utf8')).map((r) => [r.path, +r.dropped]));
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   if (args[0] === '--lower') {
     // With no table, every count is written as it is: for a change to what the
     // scan finds.
     const at = path.join(repoRoot, TABLE), was = existsSync(at) && readFileSync(at, 'utf8') ? allowed() : null;
-    const rows = [...all()].map(([f, d]) => [f, was ? Math.min(d.length, was.get(f) ?? 0) : d.length]).filter(([, n]) => n);
-    writeFileSync(path.join(repoRoot, TABLE), 'path,dropped\n' + rows.map((r) => r.join(',') + '\n').join(''));
+    const rows = [...all()].map(([f, d]) => ({ path: f, dropped: was ? Math.min(d.length, was.get(f) ?? 0) : d.length })).filter((r) => r.dropped);
+    writeFileSync(at, writeCsv(rows, ['path', 'dropped']));
   } else {
     const found = all(args.length ? args : undefined);
     for (const [f, d] of found) for (const { line, text } of d) console.log(`${f}:${line}  ${text}`);

@@ -103,11 +103,21 @@ gd = load(os.path.join(HERE, "..", "skills", "hooks", "governing-docs.py"), "gov
 wa = load(os.path.join(HERE, "..", "skills", "programs", "watches.py"), "watches")
 
 
+# Checkouts whose manifest did not parse: the table is still written, and the
+# run then fails.
+BROKEN = []
+
+
 def manifest(root):
     try:
         with open(os.path.join(root, ".web-tools.json"), encoding="utf-8") as fh:
             data = json.load(fh)
-    except (OSError, ValueError):
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:
+        BROKEN.append(root)
+        print(f"doc-catalog: {root}/.web-tools.json could not be read, so its programs and research folders "
+              f"are missing here: {e}", file=sys.stderr)
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -165,6 +175,7 @@ def link_index(roots):
     """{(repo, path): {(repo, file), ...}} for every file that names the path."""
     index = defaultdict(set)
     names = set(roots)
+    large = []
     for name in names:
         root = str(roots[name])
         for f in dp.tracked(root):
@@ -174,7 +185,9 @@ def link_index(roots):
                 continue
             full = os.path.join(root, f)
             try:
-                if os.path.getsize(full) > MAX_BYTES:
+                size = os.path.getsize(full)
+                if size > MAX_BYTES:
+                    large.append(size)
                     continue
                 with open(full, encoding="utf-8", errors="ignore") as fh:
                     text = fh.read()
@@ -199,6 +212,9 @@ def link_index(roots):
                 tgt = (m.group(1), unquote(m.group(2)).rstrip("/.,;:"))
                 if tgt != src:
                     index[tgt].add(src)
+    if large:
+        print(f"doc-catalog: links_in leaves out {len(large)} file(s) over {MAX_BYTES // 10**6} MB, "
+              f"{sum(large) // 10**6} MB in all", file=sys.stderr)
     return index
 
 
@@ -238,6 +254,10 @@ def main(argv):
     names = list(dict.fromkeys(REPOS + ([opts['repo']] if opts['repo'] else [])))
     roots = {name: path for name in names if (path := resolve_repository(parent, name)) is not None}
     present = list(roots)
+    absent = [name for name in names if name not in roots]
+    if absent and not lookups:
+        print(f"doc-catalog: no checkout under {parent} of {', '.join(absent)}, so their links and programs are not counted",
+              file=sys.stderr)
     if opts['repo'] and opts['repo'] not in roots:
         print(f"doc-catalog: no {opts['repo']} checkout under {parent}", file=sys.stderr)
         return 2
@@ -252,6 +272,9 @@ def main(argv):
             name, _, rel = spec.partition(":")
             if name not in repos or not rel:
                 print(f"doc-catalog: {spec} is not repo:path for a checkout under {parent}", file=sys.stderr)
+                return 2
+            if not os.path.isfile(os.path.join(repos[name].root, rel)):
+                print(f"doc-catalog: {spec} names no file", file=sys.stderr)
                 return 2
             wanted.append((name, rel))
     else:
@@ -278,7 +301,7 @@ def main(argv):
         print(f"{len(rows)} files", file=summary)
         for key in ("position", "folder_kind", "role_by_path"):
             table(rows, key, summary)
-    return 0
+    return 1 if BROKEN else 0
 
 
 if __name__ == "__main__":

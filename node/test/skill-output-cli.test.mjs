@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { py } from './python.mjs';
 
 const SCRIPT = path.join(repoRoot, 'python', 'skill-output.py');
 const PYTHON = process.platform === 'win32' ? 'python' : 'python3';
@@ -126,4 +127,45 @@ test('validate rejects wrong schema and mismatched folder name', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('a second bundle with the same date and slug is refused unless --replace is given', () => {
+  const dir = makeTemp();
+  try {
+    const a = path.join(dir, 'a.md'), b = path.join(dir, 'b.md');
+    writeFileSync(a, 'one\n'); writeFileSync(b, 'two\n');
+    // own way: init is this script's command, not git's
+    const init = (...more) => run(['init', 'x', 's', '--title', 'First', '--entry', 'e.json', '--date', '2026-12-18', '--root', dir, ...more]);
+    const diff = (...more) => run(['diff', a, b, '--slug', 'd', '--label', 'L', '--date', '2026-12-18', '--root', dir, ...more]);
+    for (const make of [init, diff]) {
+      const at = path.join(make().stdout.trim(), 'output.json'), before = readFileSync(at, 'utf8');
+      const again = make('--title', 'Second');
+      assert.equal(again.status, 1);
+      assert.match(again.stderr, /holds a bundle already.*--replace/);
+      assert.equal(readFileSync(at, 'utf8'), before);
+      assert.equal(make('--title', 'Second', '--replace').status, 0);
+      assert.match(readFileSync(at, 'utf8'), /Second/);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a date the calendar lacks is refused, and the day is the one in Los Angeles', () => {
+  // own way: init is this script's command, not git's
+  const r = run(['init', 'x', 's', '--title', 'T', '--entry', 'e.json', '--date', '2026-02-30', '--root', tmpdir()]);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /invalid date/);
+  const [day, bare] = py('python/skill-output.py', `
+import datetime
+class Clock(datetime.datetime):
+    @classmethod
+    def now(cls, tz=None): return datetime.datetime(2026, 12, 18, 5, tzinfo=datetime.timezone.utc).astimezone(tz)
+m.datetime.datetime = Clock
+got = m.today()
+def none(name): raise m.zoneinfo.ZoneInfoNotFoundError(name)
+m.zoneinfo.ZoneInfo = none
+[got, m.today() == datetime.date.today().isoformat()]`);
+  assert.equal(day, '2026-12-17');
+  assert.equal(bare, true);
 });

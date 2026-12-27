@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { GIT_ENV, scratchRepo } from './scratch-git.mjs';
+import { GIT_ENV, put, scratchRepo } from './scratch-git.mjs';
 
 const REPO = 'mehrlander/fixture', BG = 'refs/heads/background';
 const LEDGER = 'state/measure-sessions/doc-reads.json';
@@ -129,4 +129,19 @@ test('a run that cannot read its past, or finds no records, writes nothing', () 
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /no session records/);
   assert.throws(() => s.read('state/doc-reads.json'));
+});
+
+test('a record that cannot be read is counted in the output and on stdout', () => {
+  const s = store();
+  s.publish({ 'x.json': {} });
+  s.records(A, B);
+  assert.equal('skipped' in s.count(), false);
+  put(s.dir, { 'sessions/2026/10/2026-10-02-bad.json': '{bad' });
+  s.git('add', '-A'); s.git('commit', '-qm', 'bad');
+  const r = s.run('--ref', 'main', '--repo', `${REPO}=${s.dir}`, '--keep', BG);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^1 record\(s\) could not be read/m);
+  assert.doesNotMatch(r.stdout, /2026-10-02-bad/);
+  const doc = s.read('state/doc-reads.json');
+  assert.deepEqual([doc.sessions, doc.skipped], [2, 1]);
 });

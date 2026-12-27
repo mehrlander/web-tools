@@ -16,7 +16,7 @@ function fixture() {
   const window = withReads({ GH: {}, __app: {} });
   const ctx = { window, TextDecoder, document: { addEventListener: (_, fn) => fn() },
     Alpine: { raw: (x) => x, data: (_, fn) => { factory = fn; } } };
-  for (const p of ['lib/vanilla-bundle.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/inquiry-records.js', 'lib/alpineComponents/waiting.js'])
+  for (const p of ['lib/vanilla-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/inquiry-records.js', 'lib/alpineComponents/waiting.js'])
     vm.runInNewContext(source(p), ctx);
   const data = factory();
   data.$nextTick = () => {};

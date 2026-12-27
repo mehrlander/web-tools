@@ -71,6 +71,11 @@ if (!opts.repo || !opts.root || !opts.out) {
 }
 const sourceRoot = path.resolve(opts.root);
 const outRoot = path.resolve(opts.out);
+// A page can show private data, and this repository is public.
+if (!path.relative(webToolsRoot, outRoot).startsWith('..') && !path.isAbsolute(path.relative(webToolsRoot, outRoot))) {
+  console.error(`repo-pages-shots: --out ${outRoot} is inside this public repository; name a folder outside it.`);
+  process.exit(2);
+}
 
 const manifestPath = path.join(sourceRoot, '.web-tools.json');
 if (!existsSync(manifestPath)) {
@@ -85,7 +90,8 @@ if (!catalog.length) {
 }
 
 // Keep the local, this-repo entries; note the cross-repo ones so the skip is visible.
-const targets = [];
+const targets = [], reached = new Set();
+let missing = 0;
 for (const entry of catalog) {
   if (!entry || !entry.path) continue;
   const t = RepoAddress.from(entry.path, opts.repo);
@@ -93,9 +99,15 @@ for (const entry of catalog) {
   const query = typeof entry.query === 'string' ? entry.query.replace(/^\?/, '') : '';
   const named = query ? t.path + '?' + query : t.path;
   if (opts.pages.length && !opts.pages.includes(t.path) && !opts.pages.includes(named)) continue;
+  reached.add(t.path).add(named);
   const abs = path.join(sourceRoot, t.path);
-  if (!existsSync(abs)) { console.log(`skip (missing) ${t.path}`); continue; }
+  if (!existsSync(abs)) { console.log(`skip (missing) ${t.path}`); missing++; continue; }
   targets.push({ path: t.path, query, named, abs });
+}
+const unmatched = opts.pages.filter(p => !reached.has(p));
+if (unmatched.length) {
+  for (const p of unmatched) console.error(`repo-pages-shots: ${p} names no entry of the catalog`);
+  process.exit(1);
 }
 if (!targets.length) { console.error('No shootable pages resolved.'); process.exit(1); }
 
@@ -167,10 +179,11 @@ for (const t of targets) {
 await browser.close();
 server.close();
 
-console.log(`\n=== repo-pages-shots ${opts.repo}: ${results.filter(r => r.ok).length}/${results.length} ok ===`);
+console.log(`\n=== repo-pages-shots ${opts.repo}: ${results.filter(r => r.ok).length}/${results.length} ok${missing ? `, ${missing} in the catalog with no file here` : ''} ===`);
 for (const r of results) {
   const rel = path.relative(process.cwd(), r.out);
   if (!r.ok) console.log(`  FAILED  ${r.path}`);
   else console.log(`  ${rel}${r.errors.length ? `  (${r.errors.length} page error(s))` : ''}`);
+  for (const l of r.errors) console.log('            ' + l.split('\n')[0].slice(0, 300));
 }
 process.exit(results.every(r => r.ok) ? 0 : 1);

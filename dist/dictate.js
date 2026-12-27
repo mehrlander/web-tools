@@ -1985,6 +1985,23 @@ return (async () => {\n\
     } catch (e) { /* no window to listen on */ }\n\
   }\n\
 \n\
+  // ── No script behind a link ─────────────────────────────────────────────\n\
+  // A page may take its content whole from the address that opened it, so a link in\n\
+  // that content is whatever its author wrote. One that is a script would run with the\n\
+  // reader's saved token, so a click on it goes nowhere. A bookmarklet offered to be\n\
+  // dragged says draggable=\"true\".\n\
+  if (typeof document !== 'undefined' && !window.__scriptLinks) {\n\
+    window.__scriptLinks = true;\n\
+    document.addEventListener('click', (e) => {\n\
+      const a = e.composedPath().find((n) => n.localName === 'a'), href = a && (a.getAttribute('href') || a.getAttribute('xlink:href'));\n\
+      if (!href || a.getAttribute('draggable') === 'true') return;\n\
+      let to = ''; try { to = new URL(href, document.baseURI).protocol; } catch { return; }\n\
+      if (to !== 'javascript:') return;\n\
+      e.preventDefault();\n\
+      window.__note?.(new Error('The link is a script'), { where: 'gh-boot.js', why: 'A link in this page is not followed' });\n\
+    }, true);\n\
+  }\n\
+\n\
   // ── The traffic ledger ──────────────────────────────────────────────────\n\
   // window.__traffic records every programmatic request the page makes, so the\n\
   // FAB's Traffic tab can answer \"what is this thing pulling\" without dev\n\
@@ -11367,8 +11384,9 @@ return (async () => {\n\
     // covers the case where a line runs under it.\n\
     const stops = el('div', 'md-diff-stops ' + PILL + ' right-9 gap-0.5 px-0.5 py-0.5');\n\
     const tabs = modes.map((m) => {\n\
-      const b = el('button', 'cursor-pointer rounded-full px-1.5 py-0.5 transition-colors '\n\
-                           + `text-[${mix(m, 85)}]`, LABEL[m] || m);\n\
+      // The word stays dark at every stop, so an unlit one still reads; the\n\
+      // reading's hue is the lit stop's ground.\n\
+      const b = el('button', 'cursor-pointer rounded-full px-1.5 py-0.5 text-base-content transition-colors', LABEL[m] || m);\n\
       b.dataset.on = `bg-[${mix(m, 20)}]`;\n\
       stops.append(b);\n\
       return b;\n\
@@ -11476,7 +11494,7 @@ return (async () => {\n\
         b.classList.toggle(b.dataset.on, n === a);\n\
         b.classList.toggle('font-medium', n === a);\n\
         b.classList.toggle('opacity-100', n === a);\n\
-        b.classList.toggle('opacity-55', n !== a);\n\
+        b.classList.toggle('opacity-75', n !== a);\n\
       });\n\
       // The pill's own edge follows the reading too, so the group reads as\n\
       // belonging to a block showing `old` rather than as chrome parked on it.\n\
@@ -15140,7 +15158,8 @@ window.copy.text = (text) => {\n\
       repo: this.repo, at: new Date().toISOString(), duration: Date.now() - t0, query, variables: { owner, name, per: Math.min(per, max), depth },\n\
       raw: { repository: repo, ...(errors.length && { _errors: errors }) }, branches, sessions, capped,\n\
     };\n\
-    return { branches, sessions, capped };\n\
+    // `errors` only where GitHub sent some beside the data: the list is then partial.\n\
+    return { branches, sessions, capped, ...(errors.length && { errors }) };\n\
   };\n\
 \n\
   // The dated list with the blob id of one path at each branch (null where the\n\
@@ -29898,7 +29917,7 @@ if (boot) {\n\
     const t = await window.FileIndex.readTree(gh, sha, { blobs: (p) => !!indexable(repo, p) });\n\
     let calls = t.calls || 1;\n\
     const entries = {};\n\
-    let fetched = 0, pending = 0;\n\
+    let fetched = 0, pending = 0, unread = 0, why = '';\n\
     for (const b of t.blobs || []) {\n\
       const kind = indexable(repo, b.path, b.size ?? null);\n\
       if (!kind) continue;\n\
@@ -29910,14 +29929,17 @@ if (boot) {\n\
       let text = null;\n\
       if (fetched < fetchCap) {\n\
         fetched++; calls++;\n\
-        text = await gh.get(b.path, { ref: sha }).then(r => r.text).catch(() => null);\n\
+        text = await gh.get(b.path, { ref: sha }).then(r => r.text)\n\
+          .catch(e => { unread++; why ||= e?.status ? 'GitHub answered ' + e.status : 'No answer'; return null; });\n\
       }\n\
       if (text == null) { pending++; if (o) entries[b.path] = o; continue; }\n\
       entries[b.path] = { blob, terms: termsOf(kind, text) };\n\
     }\n\
+    // No path here, as in kits/doc-index.js: the crawl prints this in a public log.\n\
+    if (unread) console.warn(`Content index: ${repo}: ${unread} not read, left for the next run. ${why}`);\n\
     const paths = Object.keys(entries);\n\
     return { sha, rules: RULES, read: READ, docs: paths.length, pending, kinds: countKinds(paths),\n\
-             shards: split(repo, entries, prev?.shards), calls, truncated: !!t.truncated };\n\
+             shards: split(repo, entries, prev?.shards), calls, unread, truncated: !!t.truncated };\n\
   }\n\
 \n\
   const list = (xs) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);\n\

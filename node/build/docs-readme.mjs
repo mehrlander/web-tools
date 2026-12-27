@@ -11,7 +11,7 @@
 // edit=write-once, read here through `git check-attr`.
 
 import { readFile, writeFile } from 'node:fs/promises';
-import { spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { parseCsv } from './registries-load.mjs';
 import { repoRoot } from '../repo-root.mjs';
@@ -35,11 +35,20 @@ function groups(documents) {
 
 // The registered paths .gitattributes holds write-once: the records.
 function writeOnce(paths) {
-  const out = spawnSync('git', ['check-attr', '--stdin', '-z', 'edit'],
-    { cwd: repoRoot, input: paths.join('\0') }).stdout.toString().split('\0');
+  const out = execFileSync('git', ['check-attr', '--stdin', '-z', 'edit'],
+    { cwd: repoRoot, input: paths.join('\0') }).toString().split('\0');
   const found = new Set();
   for (let i = 0; i + 2 < out.length; i += 3) if (out[i + 2] === 'write-once') found.add(out[i]);
   return found;
+}
+
+// The tracked files under docs/ the registry leaves out, as their extensions.
+function unlisted(paths) {
+  const have = new Set([...paths, 'docs/README.md']), exts = new Set();
+  for (const p of execFileSync('git', ['ls-files', '-z', 'docs'], { cwd: repoRoot }).toString().split('\0')) {
+    if (p && !have.has(p)) exts.add(path.extname(p) || path.basename(p));
+  }
+  return [...exts].sort();
 }
 
 function render(reg) {
@@ -56,9 +65,12 @@ function render(reg) {
   const reach = {};
   for (const d of reg.documents) reach[d.reach] = (reach[d.reach] || 0) + 1;
   lines.push('**Reach** (derived by `node/build/docs-reach.mjs`):');
-  lines.push(`${reach.injected || 0} arrive in every session's context, ${reach.project || 0} are named by CLAUDE.md,`);
+  lines.push(`${reg.documents.length} files, each counted once, under the strongest channel that reaches it:`);
+  lines.push(`${reach.injected || 0} arrive in every session's context, ${reach.project || 0} are named by a document sessions load,`);
   lines.push(`${reach.skill || 0} by a skill, ${reach.app || 0} by a page or component. The remaining ${reach.orphan || 0} are`);
-  lines.push('marked *(orphan)* below: nothing points at them except this index.');
+  lines.push('marked *(orphan)* below: none of those names them. Other documents here may.');
+  const left = unlisted(reg.documents.map(d => d.path));
+  if (left.length) lines.push(`Files of these types are not listed: ${left.join(', ')}.`);
   lines.push('');
   const records = writeOnce(reg.documents.map(d => d.path));
   for (const [dir, docs] of groups(reg.documents)) {

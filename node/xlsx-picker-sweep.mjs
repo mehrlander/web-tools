@@ -21,7 +21,7 @@
 // it exercises the drop path on every file that has more than one sheet.
 //
 // Recorded run, 2026-09-14, against the OFM 2027-29 budget instruction forms
-// in mehrlander/home (projects/budget-drs/submittal/source-docs/
+// in mehrlander/budget-drs (submittal/source-docs/
 // 2026-06-13-ofm-instructions/part1-operating-transportation/forms): thirteen
 // files, every one rebuilt, every one passing verify(). No cell holding a
 // value, a formula, or a style that renders was lost. What was lost, in full:

@@ -9,10 +9,11 @@
 // --prs, so this drives it on a fixture hub and registry.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { py } from './python.mjs';
 import { scratch } from './scratch-git.mjs';
 
 const script = path.join(repoRoot, 'python/progress-digest.py');
@@ -165,4 +166,77 @@ test('a program declared in web-tools-private keeps the notes at its charter\'s 
   assert.equal(by('new').kind, 'charter-note');
   assert.deepEqual(by('new').why, { domain: ['watches mehrlander/web-tools-private:programs/domain/README.md'] }, 'the current address as before');
   assert.deepEqual(by('other').programs, [], 'another folder is not this charter');
+});
+
+// GitHub's lists, 100 at a time, from a stand-in for `gh`.
+test('a pull request of more than 100 files is read whole, and one GitHub cuts off says so', () => {
+  const [paged, item, md] = py('python/progress-digest.py', `
+def fake(path):
+    page = int(path.rsplit('=', 1)[1])
+    if '/pulls?' in path:
+        return [dict(number=1, title='Big', html_url='u', created_at='2026-12-02T17:00:00Z', updated_at='2026-12-02T17:00:00Z')] if 'web-tools-private' in path else []
+    if '/files' in path: return [dict(filename=f'f{page}-{i}') for i in range(100 if page < args else 1)]
+    return [dict(commit=dict(message='x session_' + str(page) * 24)) for i in range(100 if page < 3 else 1)]
+m.gh = fake
+def read():
+    [pr] = m.fetch_prs(m.parse_at('2026-12-01'))
+    return pr
+pr = read()
+args = 31
+cut = read()
+m.gather = lambda w, h, p, prs: ([], [dict(kind='pr-opened', at=cut['created_at'], title='Big', url='u', programs=[], why={}, ref='x#1')], {'notes': 2})
+d = m.digest(m.day_window('2026-12-02'), None, None, [])
+[[len(pr['files']), len(pr['sessions']), pr.get('files_cut')], cut['files_cut'], m.to_markdown(d)]`, { args: 3 });
+  assert.deepEqual(paged, [201, 3, null]);
+  assert.equal(item, true);
+  assert.match(md, /Not read, since the JSON does not parse: 2 of the notes\./);
+  const cut = path.join(root, 'cut.json');
+  put(cut, JSON.stringify([{ ...JSON.parse(readFileSync(prs, 'utf8'))[0], files_cut: true }]));
+  assert.match(run('--day', '2026-12-02', '--prs', cut), /Hook change: GitHub lists only its first 3000 files\./);
+});
+
+test('a dropped call is asked again, a refusal is not, and a read that fails ends the run in one line', () => {
+  const bin = path.join(root, 'bin'), count = path.join(root, 'calls');
+  put(path.join(bin, 'gh'), `#!/bin/sh\necho x >> ${count}\necho "gh: $SAID" >&2\nexit 1\n`);
+  chmodSync(path.join(bin, 'gh'), 0o755);
+  const go = SAID => {
+    put(count, '');
+    const r = spawnSync('python3', [script, '--hub', hub, '--private', priv, '--day', '2026-12-02', '--write'],
+      { encoding: 'utf8', env: { ...process.env, PATH: bin + ':' + process.env.PATH, SAID } });
+    assert.equal(r.status, 1);
+    assert.doesNotMatch(r.stderr, /Traceback/);
+    return [r.stderr.trim().split('\n').at(-1), readFileSync(count, 'utf8').trim().split('\n').length];
+  };
+  const [why, tries] = go('Bad gateway (HTTP 502)');
+  assert.match(why, /^progress-digest: gh api repos\/.*HTTP 502/);
+  assert.equal(tries, 3);
+  assert.equal(go('Not Found (HTTP 404)')[1], 1);
+});
+
+test('what cannot be parsed is counted, and a broken manifest stops the digest', () => {
+  const at = path.join(root, 'broken');
+  put(path.join(at, 'user-calls/a.json'), '{bad');
+  put(path.join(at, 'notes/notes.jsonl'), '{bad\n{bad\n');
+  put(path.join(at, 'inquiries/q.md'), '---\ntitle: "Quoted: yes"\n---\n## Catalogue\n- 2026-12-02: no\n## Log\n- **2026-12-02:** bold\n- 2026-12-02: plain\n');
+  const go = (h, ...more) => spawnSync('python3', [script, '--hub', h, '--private', at, '--prs', prs, '--day', '2026-12-02', ...more], { encoding: 'utf8' });
+  const d = JSON.parse(go(hub, '--json').stdout);
+  assert.deepEqual(d.unread, { 'user calls': 1, notes: 2 });
+  assert.deepEqual(d.items.filter(i => i.kind === 'inquiry-log').map(i => [i.title, i.text]), [['Quoted: yes', 'bold'], ['Quoted: yes', 'plain']]);
+  const bad = path.join(root, 'bad-hub');
+  put(path.join(bad, '.web-tools.json'), '{bad');
+  const r = go(bad);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^progress-digest: mehrlander\/web-tools \.web-tools\.json does not parse/m);
+  // The index names a day it leaves out and a day no run wrote.
+  put(path.join(at, 'progress/daily/2026-11-29.json'), '{"window": {"label": "2026-11-29"}}');
+  put(path.join(at, 'progress/daily/2026-12-01.json'), '{bad');
+  const said = go(hub, '--write').stderr;
+  assert.match(said, /daily\/2026-12-01\.json does not parse/);
+  assert.match(said, /no digest for 2026-11-30, 2026-12-01;/);
+});
+
+test('--backfill 0 is refused in words', () => {
+  const r = spawnSync('python3', [script, '--hub', hub, '--private', priv, '--prs', prs, '--backfill', '0'], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /1 or more/);
 });

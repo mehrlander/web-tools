@@ -6,7 +6,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -46,5 +46,19 @@ test('--changed reaches a committed page, and the default roots still do not', (
     git('commit', '-qm', 'page');
     assert.match(py(dir, 'dead-opacity.py', ['--changed']), /dump\/page\.html/);
     assert.match(py(dir, 'dead-opacity.py', []), /dead-opacity: none/);
+  });
+});
+
+test('--changed compares with origin/main where there is no main, and refuses where there is neither', () => {
+  scratch((dir, git) => {
+    git('update-ref', 'refs/remotes/origin/main', 'main');
+    git('branch', '-qD', 'main');
+    assert.match(py(dir, 'dead-opacity.py', ['--changed']), /dump\/page\.html:2/);
+    git('update-ref', '-d', 'refs/remotes/origin/main');
+    for (const s of ['dead-opacity.py', 'stranded-titles.py']) {
+      const r = spawnSync('python3', [path.join(repoRoot, 'python', s), '--changed'], { cwd: dir, encoding: 'utf8' });
+      assert.equal(r.status, 2, s);
+      assert.match(r.stderr, /cannot compare with main/);
+    }
   });
 });

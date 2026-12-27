@@ -35,6 +35,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { stats } from '../build/commit-times.mjs';
 
 const REPO = 'mehrlander/web-tools-private';
@@ -99,7 +100,8 @@ export function days(lines, from, to) {
   const out = [];
   for (let t = from; t < to; t += DAY) {
     const end = Math.min(t + DAY, to), h = (spans) => length(clip(spans, t, end)) / 3600e3;
-    const passes = of('pass').filter(r => r.b >= t && r.b < end);
+    // A part day ends with the last line read, which belongs to it.
+    const passes = of('pass').filter(r => r.b >= t && (r.b < end || (r.b === end && end - t < DAY)));
     out.push({ day: new Date(t).toISOString().slice(0, 10), hours: (end - t) / 3600e3, inJobs: h(inJobs), working: h(working), inPass: h(inPass), unclear: h(lost),
       passes: passes.reduce((n, r) => n + (r.count || 1), 0), idle: passes.filter(r => r.outcome === 'idle').reduce((n, r) => n + (r.count || 1), 0) });
   }
@@ -108,21 +110,22 @@ export function days(lines, from, to) {
 
 const table = (head, rows) => [head, head.map(() => '---'), ...rows].map(r => `| ${r.join(' | ')} |`).join('\n');
 const sec = (n) => (n === undefined || n === null ? '' : String(Math.round(n)));
-const pct = (n, of) => `${(100 * n / of).toFixed(0)}%`;
+const pct = (n, of) => `${of ? (100 * n / of).toFixed(0) : 0}%`;
 
 export function report({ from, to, jobs, days, bad }) {
-  const sum = (k) => days.reduce((n, d) => n + d[k], 0), all = sum('hours');
+  // A day with no journal is unknown, so its zeros count in no total.
+  const known = days.filter(d => !d.missing), sum = (k) => known.reduce((n, d) => n + d[k], 0);
   const share = (d) => [d.inJobs, d.working, d.inPass].map(h => `${h.toFixed(1)} h, ${pct(h, d.hours)}`);
   const total = Object.fromEntries(['hours', 'inJobs', 'working', 'inPass', 'unclear', 'passes', 'idle'].map(k => [k, sum(k)]));
   const checks = jobs.filter(j => j.checks);
-  return [`Background jobs, ${new Date(from).toISOString().slice(0, 16)}Z to ${new Date(to).toISOString().slice(0, 16)}Z (${(all / 24).toFixed(1)} days), from the daemon's journal.`,
+  return [`Background jobs, ${new Date(from).toISOString().slice(0, 16)}Z to ${new Date(to).toISOString().slice(0, 16)}Z (${((to - from) / DAY).toFixed(1)} days), from the daemon's journal.`,
     '## Jobs, by total time', table(['job', 'runs', 'failed', 'median ok, s', 'longest, s', 'total, h'],
       jobs.map(j => [j.job, j.runs, j.failed, sec(j.ok?.median), sec(j.all.max), j.hours.toFixed(2)])),
     ...(checks.length ? ['## Pull request checks: firings that ran a check, and firings with nothing to check',
       table(['job', 'ran a check', 'median, s', 'longest, s', 'nothing to check', 'median, s', 'failed firings'],
         checks.map(j => [j.job, j.checks.runs, sec(j.checks.ok?.median), sec(j.checks.ok?.max), j.quiet.runs, sec(j.quiet.ok?.median), j.failed]))] : []),
     '## The day', table(['UTC day', 'in jobs', 'working', 'in a pass', 'timed out or laptop probably asleep, h', 'passes', 'idle passes'],
-      [...days, { day: '**all**', ...total }].map(d => [d.day + (d.hours < 24 ? ' (part)' : ''), ...share(d), d.unclear.toFixed(1), d.passes, d.idle])),
+      [...days, { day: '**all**', ...total }].map(d => d.missing ? [d.day, 'no journal', '', '', '', '', ''] : [d.day + (d.day !== '**all**' && d.hours < 24 ? ' (part)' : ''), ...share(d), d.unclear.toFixed(1), d.passes, d.idle])),
     ...(bad ? [`${bad} journal lines could not be read.`] : [])].join('\n\n') + '\n';
 }
 
@@ -144,22 +147,25 @@ function read(name, dir) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const argv = process.argv.slice(2), val = (k) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : undefined);
-  if (argv.includes('--help')) {
-    const head = readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\nimport ')[0].split('\n').slice(1);
-    console.log(head.map(l => l.replace(/^\/\/ ?/, '')).join('\n').trim());
-  } else try {
-    const n = Number(val('--days') ?? 7), midnight = Math.floor(Date.now() / DAY) * DAY, from = midnight - n * DAY;
+  try {
+    const { values: v } = parseArgs({ options: { days: { type: 'string', default: '7' }, dir: { type: 'string' }, json: { type: 'string' },
+      today: { type: 'boolean' }, help: { type: 'boolean' } } });
+    if (v.help) {
+      const head = readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\nimport ')[0].split('\n').slice(1);
+      console.log(head.map(l => l.replace(/^\/\/ ?/, '')).join('\n').trim());
+      process.exit();
+    }
+    const n = Number(v.days), midnight = Math.floor(Date.now() / DAY) * DAY, from = midnight - n * DAY;
     if (!Number.isInteger(n) || n < 1) throw new Error('--days takes a whole number');
-    const files = names(from, midnight).map(name => [name, read(name, val('--dir'))]);
+    const files = names(from, midnight).map(name => [name, read(name, v.dir)]);
     const missing = files.filter(([, t]) => t === null).map(([name]) => name);
     if (missing.length) console.error(`job-times: no journal for ${missing.join(', ')}`);
     const { lines, bad } = parseJournal(files.map(([, t]) => t || '').join('\n'));
     if (!lines.length) throw new Error('no journal lines in that window');
-    const to = argv.includes('--today') ? Math.max(midnight, ...lines.map(r => r.b)) : midnight;
-    const ended = lines.filter(r => r.b >= from && r.b < to + (argv.includes('--today') ? 1 : 0));
-    const result = { from, to, jobs: jobs(ended), days: days(lines, from, to), bad: bad.length };
-    if (val('--json')) writeFileSync(val('--json'), JSON.stringify(result, null, 1) + '\n');
+    const to = v.today ? Math.max(midnight, ...lines.map(r => r.b)) : midnight;
+    const ended = lines.filter(r => r.b >= from && r.b < to + (v.today ? 1 : 0));
+    const result = { from, to, jobs: jobs(ended), days: days(lines, from, to).map(d => missing.includes(d.day + '.jsonl') ? { ...d, missing: true } : d), bad: bad.length };
+    if (v.json) writeFileSync(v.json, JSON.stringify(result, null, 1) + '\n');
     console.log(report(result));
   } catch (e) { console.error('job-times: ' + e.message); process.exitCode = 1; }
 }

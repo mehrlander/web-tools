@@ -47,7 +47,7 @@ const forms = () => {
 test('Forms lists forms only: every answer the codes or the README name, and every subject', () => {
   const row = forms();
   assert.deepEqual([...data.formRows].map(r => r.id),
-    ['answer:approval', 'answer:questionnaire', 'answer:inspection', 'subject:branch', 'subject:program', 'subject:topic', 'inbox']);
+    ['answer:approval', 'answer:questionnaire', 'answer:inspection', 'subject:branch', 'subject:program', 'subject:topic', 'inbox'].sort((a, b) => !row(a).all.length - !row(b).all.length), 'those no page is coded for last');
   assert.equal(row('subject:program').units.length, 1, 'a type marked ? is still its subject');
   assert.equal(row('answer:inspection').units.length, 1, 'an answer only the README names finds its page');
   assert.ok(row('answer:inspection').named && !row('answer:questionnaire').named);

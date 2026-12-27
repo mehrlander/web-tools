@@ -208,8 +208,11 @@ def read_fresh(info):
         return False
     info["fresh"] = True
     try:
-        out = subprocess.run(["node", str(builder), "--print"], cwd=root, capture_output=True, check=True).stdout
-    except (OSError, subprocess.CalledProcessError):
+        out = subprocess.run(["node", str(builder), "--print"], cwd=root, capture_output=True, check=True, timeout=60).stdout
+    except (OSError, subprocess.SubprocessError) as e:
+        said = (getattr(e, "stderr", None) or b"").decode("utf-8", "replace").strip().splitlines()
+        print(f"! the component registry could not be read afresh, so a component this branch adds reads as "
+              f"a miss: {said[-1] if said else e}", file=sys.stderr)
         return False
     read_mounted(info, out.decode("utf-8"))
     return True
@@ -253,7 +256,6 @@ def component_names():
     reg = Path(__file__).resolve().parent.parent / "docs" / "components.csv"
     if not reg.is_file():
         return None
-    import csv
     with reg.open(newline="", encoding="utf-8") as f:
         return {n for row in csv.DictReader(f) for n in (row.get("names") or "").split(";") if n}
 
@@ -494,6 +496,12 @@ def working_branch(cwd="."):
     return m.group(1), branch
 
 
+def masked(text):
+    """`text` with the user part of any address removed: a remote's address can
+    hold a token, and git repeats the address in what it says."""
+    return re.sub(r"(\w+://)[^/\s@]+@", r"\1", text)
+
+
 def git(repo, *args, env=None, inp=None, check=True):
     # Bytes in, so Windows does not turn LF into CRLF on the way to hash-object;
     # the output is decoded as text mode would, line endings included.
@@ -505,8 +513,9 @@ def git(repo, *args, env=None, inp=None, check=True):
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"git {args[0]} timed out") from None
     r.stdout, r.stderr = (b.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n") for b in (r.stdout, r.stderr))
+    r.stderr = masked(r.stderr)
     if check and r.returncode:
-        raise RuntimeError(f"git {' '.join(args)} failed: {r.stderr.strip()}")
+        raise RuntimeError(f"git {args[0]} failed: {r.stderr.strip()}")
     return r
 
 
