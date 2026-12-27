@@ -4599,17 +4599,17 @@
    "path": "lib/kits/fab-page.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 581,
-   "bytes": 41232,
+   "lines": 584,
+   "bytes": 41531,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 27757,
-     "gz": 7111
+     "raw": 27890,
+     "gz": 7167
     },
     "lib": {
-     "raw": 27757,
-     "gz": 7111
+     "raw": 27890,
+     "gz": 7167
     }
    }
   },

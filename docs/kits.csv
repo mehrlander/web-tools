@@ -77,7 +77,7 @@ lib/kits/fab-new.js,FabNew,"the floor panel's New tab, one row per change with t
 lib/kits/fab-newer.js,FabNewer,where a view off the default branch stands (window.FabNewer).,178,no,no,1,lib/alpineComponents/fab.js,no
 lib/kits/fab-notes.js,FabNotes,"the floor panel's Notes tab, a note written on the page in view (window.FabNotes).",466,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-pad.js,FabPad,"the arrow pad, four chevrons round the launcher that send arrow keys to the page (window.FabPad).",127,no,no,1,lib/alpineComponents/fab.js,yes
-lib/kits/fab-page.js,FabPage,"the floor panel's Page tab, the branches and merges that change the page in view (window.FabPage).",581,no,no,1,lib/alpineComponents/fab.js,yes
+lib/kits/fab-page.js,FabPage,"the floor panel's Page tab, the branches and merges that change the page in view (window.FabPage).",584,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-peek.js,FabPeek,"Peek on the page in view, and what an element picked with it can do (window.FabPeek).",81,no,no,1,lib/alpineComponents/fab.js,no
 lib/kits/fab-probe.js,FabProbe,"the floor panel's Probe tab, a page's events and timings as they happen (window.FabProbe).",255,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-refs.js,FabRefs,"the head of the sidebar's Render tab, the repository, branch, commit and file a view is rendered at (window.FabRefs).",1425,no,no,1,lib/alpineComponents/fab.js,no
