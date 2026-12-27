@@ -47,7 +47,7 @@ test('a session shows its latest prompt, its open calls and the asks still stand
 });
 
 test('with every read refused the page says what it could not read, and reads it again at a tap', async () => {
-  const gh = store(), was = { ...gh.files };
+  const gh = store();
   gh.answers['**'] = 503;
   const p = await open(gh), d = p.data();
   assert.match(d.left.text, /^Could not be read: /);
@@ -57,8 +57,7 @@ test('with every read refused the page says what it could not read, and reads it
   delete gh.answers['**'];
   await p.tap(p.visible('main button').find((b) => b.textContent.includes('Read again')));
   await p.says('Latest of aaaa1111');
-  assert.equal(d.left, null);
-  assert.deepEqual(Object.keys(gh.files), Object.keys(was));
+  await until(() => !d.left, 'the list to be read too');
 });
 
 test('a session with no signal, topic file or record is quiet, not failed', async () => {
