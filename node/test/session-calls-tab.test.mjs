@@ -6,17 +6,17 @@
 //
 // Driven over a fake GH holding one session with two calls, one answered, and
 // a second with two pick calls, one closed. The tab comes first, and
-// since 2026-12-02 it is a list of one line a call, each opening the call in
-// the app's Calls view, where every call is answered.
+// it is a list of one line a call over a strip of cards, the call picked read
+// in the call page's own form. Every call is answered in the app's Calls view.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, mount, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, mount, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 process.env.TZ = 'UTC';
 
-const STORE = 'me/private', APP = 'https://mehrlander.github.io/web-tools/app/';
+const STORE = 'me/private';
 const record = {
   schema: 4, short: 'c0ffee01', day: '2026-10-15', started: '2026-10-15T10:00:00Z', ended: '2026-10-15T12:00:00Z',
   repos: [{ name: 'widget', branch: 'claude/x' }], exchanges: 1,
@@ -48,6 +48,8 @@ for (const [slug, kind, created] of [['early', 'pick', AT('10:05')], ['done', 'p
 }
 const ANSWERS = { 'user-calls/c0ffee01-two.answers.jsonl': '{"answer":"Take","at":"2026-10-16T00:00:00Z"}\n',
                   'user-calls/a9e0da01-done.answers.jsonl': '{"answer":"A","at":"2026-10-20T10:40:00Z"}\n' };
+// The call page's form, as a card that shows which call it was handed.
+const FORM = '<p data-form x-text="c.question"></p>';
 const gh = fakeGH({ files: Object.fromEntries(Object.entries({ ...CALLS, ...ANSWERS, 'user-calls/deadbeef-other.json': {} }).map(([f, v]) => [STORE + ':' + f, v])) });
 const { window, problems } = makeWindow({ html: `<!doctype html><html><body>
   <div id="slide" x-data="sessionBrief(window.__slide)"></div>
@@ -75,7 +77,10 @@ const TOPICS = { topics: ['Alpha', 'Beta'],
            { topic: 'Beta', turns: [2, 2], at: AT('12:00'), state: { glyph: '🟣', name: 'Done', line: '' } }],
   turns: [{ turn: 0, headline: 'Alpha begins' }, { turn: 1, headline: 'The mid call is shaped' }, { turn: 2, headline: 'Beta lands' }] };
 
+window.document.addEventListener('alpine:init', () => window.Alpine.data('userCallForm', (o) => ({ c: o.call, init() { this.$el.innerHTML = FORM; } })));
+fakeLayout(window, { width: 390 });
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/panel-tip.js',
+  'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js',
   'lib/kits/user-calls.js', 'lib/alpine-bundle.js', 'lib/kits/session-record.js', 'lib/alpineComponents/session-brief.js']);
 const el = (id) => window.document.getElementById(id);
 const data = (id) => Alpine.$data(el(id));
@@ -144,14 +149,12 @@ test('an address asking for Calls on a session with none lands on the overview',
 // A ROW IS ONE LINE (2026-12-02): the kind's glyph, the call's name (else its
 // question), its kind, and a check in
 // a slot every row keeps for a call that no longer waits, its row drawn pale.
-// The row is a link to the call in the Calls view, on its tab, holding the
-// session's calls, in this tab.
-test('a row is one line linking to the call in the Calls view', () => {
+// The row picks its call, which opens in the strip under the list and leaves
+// the reader on the page.
+test('a row is one line that picks its call', () => {
   const rows = [...el('slide').querySelectorAll('[data-call-list] [data-call]')];
-  assert.deepEqual(rows.map((r) => r.tagName), ['A', 'A']);
-  assert.deepEqual(rows.map((r) => r.getAttribute('href')),
-    [APP + '?view=calls&tab=decision&item=c0ffee01-size&session=c0ffee01', APP + '?view=calls&tab=decision&item=c0ffee01-two&session=c0ffee01']);
-  assert.ok(rows.every((r) => !r.target), 'the same tab');
+  assert.deepEqual(rows.map((r) => r.getAttribute('role')), ['option', 'option']);
+  assert.equal(el('slide').querySelector('[data-call-list] a[href]'), null, 'no row leaves the page');
   const [size, two] = rows;
   assert.match(size.textContent, /^\s*Topic Size\s*Approval\s*$/, 'the name and the kind, no question, no Open');
   assert.equal(size.querySelector('[data-call-state]'), null, 'a waiting call is the row at full strength');
@@ -161,7 +164,6 @@ test('a row is one line linking to the call in the Calls view', () => {
   assert.equal(two.querySelector('[data-call-state]').getAttribute('aria-label'), 'Answered: Take');
   const docs = [...el('docs').querySelectorAll('[data-call-list] [data-call]')];
   assert.deepEqual(docs.map((r) => r.dataset.call), ['d0c5e001-readme', 'd0c5e001-old']);
-  assert.equal(docs[0].getAttribute('href'), APP + '?view=calls&tab=other&item=d0c5e001-readme&session=d0c5e001');
   assert.match(docs[1].textContent, /^\s*Old pick\?\s*Choice\s*$/, 'no name, so the question');
   assert.equal(docs[1].querySelector('[data-call-state]').getAttribute('aria-label'), 'Closed');
   assert.equal(docs[1].querySelectorAll('.opacity-50').length, 3, 'the glyph, the name and the kind are drawn pale');
@@ -200,9 +202,18 @@ test("a turn is marked by its calls that wait: not one answered, nor a request f
   } finally { s.calls = keep; s.cardOfPrompt = at; }
 });
 
-test('nothing on the tab answers a call: no card, no form, no reply box', () => {
-  const pane = el('slide').querySelector('[data-session-calls]');
-  assert.equal(pane.querySelector('[data-call-strip], [data-session-call], [data-session-call-note], textarea, form'), null);
+test('the call picked opens in the strip under the list, and a pick moves it', async () => {
+  const s = data('slide'), pane = el('slide').querySelector('[data-session-calls]');
+  const shown = () => pane.querySelector('[data-call-list] [aria-selected="true"]')?.dataset.call;
+  await until(() => pane.querySelector('[data-call-strip] [data-form]'));
+  const read = () => [...pane.querySelectorAll('[data-call-strip] [data-form]')].map((e) => e.textContent);
+  assert.equal(shown(), 'c0ffee01-size', 'the first row leads');
+  assert.ok(read().includes('Split topics?'), "the call's own form is what the card holds");
+  pane.querySelector('[data-call="c0ffee01-two"]').click();
+  await until(() => shown() === 'c0ffee01-two');
+  assert.equal(s.cSel, 'c0ffee01-two');
+  assert.ok(read().includes('Two steps?'));
+  pane.querySelector('[data-call="c0ffee01-size"]').click();
 });
 
 // THE TOPICS (owner, 2026-11-21): a call is placed by the turn it was filed in
@@ -238,7 +249,7 @@ test('the list groups the calls under their topics, waiting calls before settled
   s.mountCalls();
   const list = el('topics').querySelector('[data-call-list]');
   assert.deepEqual([...list.querySelectorAll('[data-call-group]')].map((h) => h.textContent),
-    ['\u{1F7E2}Alpha', '\u{1F7E3}Beta', "After the record's end"]);
+    ['Alpha', 'Beta', "After the record's end"]);
   assert.deepEqual([...list.querySelectorAll('[data-call]')].map((r) => r.dataset.call),
     ['a9e0da01-early', 'a9e0da01-mid', 'a9e0da01-done', 'a9e0da01-beta', 'a9e0da01-late'],
     'within a topic, the waiting calls first, then the answered one');
@@ -291,14 +302,19 @@ test('a topic past six turns shows its first three and last three, a return to i
   } finally { s.factTip = null; s.topics = keep; }
 });
 
-test("each topic on the Overview counts its calls, and the count opens the Calls view at the topic's first", async () => {
+test("each topic on the Overview counts its calls, and the count opens the Calls tab at the topic's first", async () => {
   const pill = (k) => el('topics').querySelector('[data-topic="' + k + '"] [data-topic-calls]');
   assert.equal(pill('alpha').textContent.trim(), '2');
   assert.equal(pill('alpha').dataset.titleTip, '2 calls waiting on you, of 3 filed in this topic');
   assert.equal(pill('beta').dataset.titleTip, '1 call waiting on you, of 1 filed in this topic');
-  assert.equal(pill('alpha').tagName, 'A');
-  assert.equal(pill('alpha').getAttribute('href'), APP + '?view=calls&tab=other&item=a9e0da01-early&session=a9e0da01');
-  assert.equal(pill('beta').getAttribute('href'), APP + '?view=calls&tab=other&item=a9e0da01-beta&session=a9e0da01');
+  data('topics').asked = 'overview';
+  pill('alpha').click();
+  await tick(2);
+  assert.deepEqual([data('topics').pane, data('topics').cSel], ['calls', 'a9e0da01-early']);
+  data('topics').asked = 'overview';
+  pill('beta').click();
+  await tick(2);
+  assert.equal(data('topics').cSel, 'a9e0da01-beta');
 });
 
 test('a session whose turns cannot be timed keeps the order the calls were read in', () => {

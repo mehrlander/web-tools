@@ -63134,6 +63134,11 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
       callSettled: {},\n\
+\n\
+      cSel: '', _callSwiper: null, _callKeys: '',\n\
+ \n\
+ \n\
+      seat: null,\n\
  \n\
       tSel: '',\n\
 \n\
@@ -63774,11 +63779,11 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
                 <template x-for=\"c in calls.length ? [topicCalls(t)] : []\" :key=\"t.topic\">\n\
-                  <a :href=\"callHref(c.first) || null\" data-topic-calls\n\
+                  <button type=\"button\" @click=\"c.first && openCall(c.first.id)\" data-topic-calls\n\
                      class=\"badge badge-sm min-w-12 shrink-0 justify-start gap-1 font-mono tabular-nums cursor-pointer hover:opacity-75\"\n\
                      :class=\"[!c.n && 'invisible', c.open ? 'border-transparent bg-warning/30 text-warning-content' : 'badge-ghost']\"\n\
                      :data-title-tip=\"c.tip\" :aria-label=\"c.tip\">\n\
-                    <i class=\"ph\" :class=\"c.open ? 'ph-gavel' : 'ph-check'\"></i><span x-text=\"c.open || c.n\"></span></a>\n\
+                    <i class=\"ph\" :class=\"c.open ? 'ph-gavel' : 'ph-check'\"></i><span x-text=\"c.open || c.n\"></span></button>\n\
                 </template>\n\
               </li>\n\
             </template>\n\
@@ -64010,15 +64015,18 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
+\n\
           <template x-if=\"!compact\">\n\
           <div x-show=\"pane === 'calls'\" x-cloak data-session-calls class=\"flex flex-col pb-3 min-h-0 grow\">\n\
             <div x-show=\"callsLoading && !calls.length\" class=\"flex py-3\"><span class=\"loading loading-dots loading-sm opacity-40\"></span></div>\n\
 \n\
 \n\
-            <div x-ref=\"callList\" aria-label=\"Calls this session filed\" data-call-list\n\
-                 class=\"min-h-0 overflow-y-auto overscroll-y-contain rounded-box border border-base-300 bg-base-100\"\n\
+            <div x-ref=\"callRoot\" class=\"min-h-0 grow\">\n\
+            <div x-ref=\"callList\" role=\"listbox\" aria-label=\"Calls this session filed\" data-call-list\n\
                  @click=\"callHeadTap($event)\" @mouseover=\"callHeadOver($event)\" @mouseout=\"callHeadOut($event)\"\n\
                  @scroll.passive=\"factTip?.kind === 'topic' && closeFactTip()\"></div>\n\
+            <div x-ref=\"callCard\" data-call-strip></div>\n\
+            </div>\n\
           </div>\n\
           </template>\n\
           </div>\n\
@@ -64060,6 +64068,7 @@ document.addEventListener('alpine:init', function() {\n\
         clearTimeout(this._findT);\n\
         this._viewSwiper?.destroy(); this._viewSwiper = null;\n\
         this._turnSwiper?.destroy(); this._turnSwiper = null;\n\
+        this._callSwiper?.destroy(); this._callSwiper = null;\n\
         this._fileSwiper?.destroy(); this._fileSwiper = null;\n\
  \n\
  \n\
@@ -64461,7 +64470,11 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
  \n\
+ \n\
+ \n\
+\n\
       get head() {\n\
+        if (this.seat) return { title: [this.seat.emoji, this.seat.label].filter(Boolean).join(' '), subtitle: '' };\n\
         if (this.record && window.sessionRender) return window.sessionRender.describe(this.record);\n\
         return { title: this.facts?.title || this.facts?.name || this.shortId, subtitle: '' };\n\
       },\n\
@@ -64488,13 +64501,47 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
         return [\n\
-          ['day', this.friendlyDay(r), 'session start', '', 'time'],\n\
+          ['day', this.seatDays || this.friendlyDay(r), this.seat ? 'in this standing role' : 'session start', '', 'time'],\n\
           ['calls', r.calls_total, r.failures ? `tool calls, ${r.failures} failed` : 'tool calls', 'ph-wrench', 'tools'],\n\
           ['agents', agents || null, agents === 1 ? 'subagent dispatched' : 'subagents dispatched',\n\
            'ph-tree-structure', 'tools', r.agents_unaccounted ? 'text-warning' : ''],\n\
           ['repos', this.scopeNames, 'Checked out', '', 'scope'],\n\
         ].filter(([, v]) => v || v === 0)\n\
          .map(([k, v, t, icon, panel, tone]) => ({ k, v, t, icon: icon || '', panel: panel || '', tone: tone || '' }));\n\
+      },\n\
+\n\
+ \n\
+\n\
+      get seatDays() {\n\
+        const s = this.seat, day = (v) => { const t = Date.parse(v || ''); return t ? dayOf(t, {}) : ''; };\n\
+        if (!s) return '';\n\
+        const from = day(s.since), to = day(s.to);\n\
+        return to ? (from ? from + ' \\u2192 ' : 'until ') + to : from && 'since ' + from;\n\
+      },\n\
+ \n\
+\n\
+ \n\
+      async loadSeat() {\n\
+        const id = (u) => window.RepoAddress.sessionId(u), key = id(this.agentUrl);\n\
+        if (!key || this.seat || !window.GH) return;\n\
+        try {\n\
+          const c = JSON.parse((await aside(STORE, 'main').get('.web-tools.json')).text);\n\
+          for (const p of [...(c.programs || []), ...(c.standing || [])]) {\n\
+            const label = p.label || p.name || '', emoji = p.emoji || '';\n\
+            const past = (p.past || []).find((x) => id(x.session) === key);\n\
+            if (id(p.session) === key) this.seat = { label, emoji, since: p.since || '', to: '' };\n\
+            else if (past) this.seat = { label, emoji, since: past.since || '', to: past.to || '' };\n\
+            if (this.seat) return this.tellHost();\n\
+          }\n\
+        } catch (e) { window.__note?.(e, { where: WHERE, why: 'A standing session is not named by its role' }); }\n\
+      },\n\
+ \n\
+      tellHost() {\n\
+        if (typeof o.onMeta !== 'function') return;\n\
+        try {\n\
+          o.onMeta({ title: this.head.title, agent: this.agentUrl, cards: this.cards,\n\
+                     path: this.path });\n\
+        } catch (e) { window.__note?.(e, { where: WHERE, why: 'The header keeps the title it was lent' }); }\n\
       },\n\
 \n\
 \n\
@@ -65734,7 +65781,7 @@ document.addEventListener('alpine:init', function() {\n\
                                parent: window.swipeDeck?.top?.() || undefined });\n\
       },\n\
 \n\
- \n\
+\n\
  \n\
 \n\
  \n\
@@ -65806,11 +65853,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       get launchCard() {\n\
         return this.launch ? this.turnInfo.cards.findIndex((card) => card.some((t) => t.launch)) : -1;\n\
-      },\n\
-\n\
-      topicGlyph(key) {\n\
-        const t = this.gist.list.find((x) => x.topic.toLowerCase() === key);\n\
-        return t?.state?.glyph || '·';\n\
       },\n\
 \n\
 \n\
@@ -65891,7 +65933,7 @@ document.addEventListener('alpine:init', function() {\n\
         };\n\
       },\n\
  \n\
- \n\
+\n\
       topicCalls(t) {\n\
         const k = t.topic.toLowerCase(), agenda = this.gist.agenda;\n\
         const mine = this.calls.filter((c) => this.callOrigin(c, agenda).key === k);\n\
@@ -65907,17 +65949,51 @@ document.addEventListener('alpine:init', function() {\n\
         if (!c) return '';\n\
         return c.name || c.question || this.callKindLabel(c);\n\
       },\n\
-      mountCalls() {\n\
-        const list = this.$refs.callList;\n\
-        if (!list || !this.calls.length) return;\n\
+\n\
+      openCall(id) {\n\
+        this.cSel = id;\n\
+        this.show('calls');\n\
+        this._callSwiper?.show(id);\n\
+      },\n\
+      async mountCalls() {\n\
+        const root = this.$refs.callRoot, list = this.$refs.callList, card = this.$refs.callCard;\n\
+        if (!root || !list || !card || !this.calls.length) return;\n\
         list.innerHTML = this.callRows();\n\
+        if (!window.linkedSwiper && window.gh?.load) await window.gh.load('kits/linked-swiper.js').catch(() => {});\n\
+        if (!window.UserCallForm && window.gh?.load) await window.gh.load('alpineComponents/user-call-form.js').catch(() => {});\n\
+        if (!window.linkedSwiper) return;\n\
+        const ids = () => this.callOrder.map((c) => c.id), sel = () => (this.callById(this.cSel) ? this.cSel : ids()[0]);\n\
+ \n\
+\n\
+        const keys = ids().join();\n\
+        if (this._callSwiper) {\n\
+          if (keys !== this._callKeys) { this._callKeys = keys; this._callSwiper.mount(); } else this._callSwiper.show(sel());\n\
+          return;\n\
+        }\n\
+        this._callKeys = keys;\n\
+        this._callSwiper = window.linkedSwiper.attach({\n\
+          root, list, detail: card, key: 'call', noun: 'call', ids, sel,\n\
+          name: (id) => ({ title: this.callTitle(this.callById(id)) }),\n\
+          innerClass: 'h-full w-full', slidePad: 'p-0',\n\
+          body: (id, el) => {\n\
+            const c = this.callById(id);\n\
+            if (!c || !window.Alpine) return;\n\
+            const box = document.createElement('div');\n\
+            box.className = 'h-full';\n\
+            box.setAttribute('x-data', 'userCallForm(callOpts)');\n\
+            window.Alpine.addScopeToNode(box, { callOpts: { call: c, repo: c._repo, ref: c._ref, path: c._path, embedded: true } });\n\
+            el.append(box);\n\
+            window.Alpine.initTree(box);\n\
+          },\n\
+          onPick: (id) => { this.cSel = id; },\n\
+        });\n\
       },\n\
  \n\
 \n\
  \n\
-\n\
  \n\
-\n\
+ \n\
+ \n\
 \n\
  \n\
       callRows() {\n\
@@ -65934,18 +66010,17 @@ document.addEventListener('alpine:init', function() {\n\
               : o.place === 'before' ? 'Before the first prompt'\n\
               : o.place === 'after' ? \"After the record's end\"\n\
               : o.topic || \"After Gemini's reading\";\n\
-            const head = 'sticky top-0 z-10 flex w-full items-baseline gap-2 border-b border-base-200 bg-base-200 px-3 py-1 text-left text-sm';\n\
+            const head = 'sticky top-0 z-10 flex w-full items-baseline gap-2 border-b border-base-200 bg-base-200 px-3 py-0.5 text-left text-xs';\n\
             out += o?.topic\n\
-              ? '<button type=\"button\" class=\"' + head + ' cursor-pointer font-medium text-base-content/80 hover:bg-base-300\" data-call-group=\"' + esc(g) + '\"'\n\
+              ? '<button type=\"button\" class=\"' + head + ' cursor-pointer text-base-content/60 hover:bg-base-300\" data-call-group=\"' + esc(g) + '\"'\n\
                 + ' data-call-topic=\"' + esc(g) + '\" aria-haspopup=\"dialog\">'\n\
-                + '<span class=\"w-4 shrink-0 text-center\">' + esc(this.topicGlyph(o.key)) + '</span>'\n\
                 + '<span class=\"min-w-0 truncate\">' + esc(name) + '</span>'\n\
                 + '<i class=\"ph ph-info ml-auto shrink-0 self-center font-normal text-base-content/45\"></i></button>'\n\
               : '<div class=\"' + head + ' text-base-content/55\" data-call-group=\"' + esc(g) + '\">'\n\
                 + '<span class=\"min-w-0 truncate\">' + esc(name) + '</span></div>';\n\
           }\n\
           const pale = open ? '' : ' opacity-50';\n\
-          out += '<a href=\"' + esc(this.callHref(c)) + '\" data-call=\"' + esc(c.id) + '\"'\n\
+          out += '<div role=\"option\" tabindex=\"-1\" data-call=\"' + esc(c.id) + '\"'\n\
             + ' class=\"flex cursor-pointer items-center gap-2 border-b border-base-200 px-3 py-1.5 last:border-0 hover:bg-base-200/60 hover:text-primary\">'\n\
             + '<i class=\"ph ' + this.callKindIcon(c) + pale + ' shrink-0 text-base text-base-content/50\" aria-hidden=\"true\"></i>'\n\
             + '<span class=\"min-w-0 flex-1 truncate text-sm' + pale + '\">' + esc(this.callTitle(c)) + '</span>'\n\
@@ -65954,7 +66029,7 @@ document.addEventListener('alpine:init', function() {\n\
               : '<span class=\"flex w-4 shrink-0 justify-center\" role=\"img\" aria-label=\"' + esc(this.callState(c)) + '\" data-call-state'\n\
                 + ' data-title-tip=\"' + esc(this.callState(c)) + '\">'\n\
                 + '<i class=\"ph ' + (unread ? 'ph-warning text-error' : 'ph-check text-base-content/60') + ' text-base\"></i></span>')\n\
-            + '</a>';\n\
+            + '</div>';\n\
         }\n\
         return out;\n\
       },\n\
@@ -66287,12 +66362,8 @@ document.addEventListener('alpine:init', function() {\n\
         const topicsRead = this.loadTopics();\n\
         this.loadMarks();\n\
         this.fitBox();\n\
-        if (typeof o.onMeta === 'function') {\n\
-          try {\n\
-            o.onMeta({ title: this.head.title, agent: this.agentUrl, cards: this.cards,\n\
-                       path: this.path });\n\
-          } catch (e) { window.__note?.(e, { where: WHERE, why: 'The header keeps the title it was lent' }); }\n\
-        }\n\
+        this.tellHost();\n\
+        this.loadSeat();\n\
         this.$nextTick(async () => {\n\
           this.runFind(false, true);\n\
           if (Number.isInteger(o.start)) { this.tSel = String(o.start); this.openDeck(o.start); }\n\
@@ -77137,11 +77208,14 @@ window.__trafficViewRegistered = true;\n\
 \n\
  \n\
 \n\
-\n\
+ \n\
+ \n\
  \n\
 \n\
 \n\
 \n\
+ \n\
+ \n\
  \n\
  \n\
 \n\
@@ -77578,7 +77652,7 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
         <div class=\"flex-1 min-h-0 flex flex-col\" :class=\"c.kind === 'documentation' ? '' : 'gap-2 p-3 bg-base-200/40'\" data-call-ground>\n\
-          <div class=\"bg-base-100 px-4 gap-2 [&_[data-lit]]:rounded-[3px] [&_[data-lit]]:bg-[color-mix(in_oklab,var(--color-primary)_14%,transparent)]\" :class=\"[c.kind === 'documentation' ? 'flex-1 min-h-0 flex flex-col overflow-hidden pt-2.5' : 'shrink-0 rounded-xl border border-base-300 py-2.5 grid grid-cols-[minmax(0,1fr)] overflow-y-auto', c.tree ? 'max-h-[62%]' : c.kind === 'documentation' ? '' : 'max-h-[40%]']\"\n\
+          <div class=\"bg-base-100 px-4 gap-2 [&_[data-lit]]:rounded-[3px] [&_[data-lit]]:bg-[color-mix(in_oklab,var(--color-primary)_14%,transparent)]\" :class=\"[c.kind === 'documentation' ? 'flex-1 min-h-0 flex flex-col overflow-hidden pt-2.5' : 'shrink-0 rounded-xl border border-base-300 py-2.5 grid grid-cols-[minmax(0,1fr)] overflow-y-auto', c.tree || embedded ? 'max-h-[62%]' : c.kind === 'documentation' ? '' : 'max-h-[40%]']\"\n\
                @pointerenter=\"inCard = true\" @pointerover=\"entOver($event)\" @pointerleave=\"inCard = false; entLeave($event)\" @click=\"entClick($event)\" @focusin=\"entFocus($event)\" data-call-card>\n\
 \n\
 \n\
@@ -78267,7 +78341,7 @@ window.__trafficViewRegistered = true;\n\
         gloss: [], kinds: [], act: null, pin: null, _glossRead: null,\n\
         doc: { base: null, raw: '', at: '', filed: false, status: [], dec: [], notes: [], amend: [], wording: {}, was: null, note: '', sent: '', sentKey: '', err: '', ready: false }, docView: 'changes', docActive: -1, docSel: -1, docCopied: false, docListH: listH(), criticBy: 'edit',\n\
         prOpen: false, prAt: null, _prWired: false,\n\
-        kit: !!window.CallAnswer, hosted: !!o.hosted, viewsHosted: !!o.strip, _onKey: null, _vEl: null, vOpen: false, vAt: null, KIND_TONE, facts: null, factsErr: '', answers: [], board: '', at: 0, listOpen: false, seen: {}, hovered: false, inCard: false, _onBlur: null, _lastFocus: null, _afterGo: null, _offKeys: null,\n\
+        kit: !!window.CallAnswer, hosted: !!o.hosted, embedded: !!o.embedded, viewsHosted: !!o.strip, _onKey: null, _vEl: null, vOpen: false, vAt: null, KIND_TONE, facts: null, factsErr: '', answers: [], board: '', at: 0, listOpen: false, seen: {}, hovered: false, inCard: false, _onBlur: null, _lastFocus: null, _afterGo: null, _offKeys: null,\n\
 \n\
  \n\
 \n\
@@ -116047,6 +116121,10 @@ window.FabDrawer = {\n\
                 </div>\n\
               </div>\n\
               <div class=\"flex items-center gap-1 shrink-0\">\n\
+                <button x-show=\"activeTab === 'render' && path && !subjectLocal\" @click=\"guideRefresh()\" :disabled=\"guideReading\" class=\"btn btn-ghost btn-xs btn-square\" data-guide-refresh\n\
+                        data-title-tip=\"Read this tab's pull requests, history and changes again\" aria-label=\"Read pull requests, history and changes again\">\n\
+                  <i class=\"ph ph-arrows-clockwise\" :class=\"guideReading && 'animate-spin'\"></i>\n\
+                </button>\n\
                 <button x-show=\"activeTab === 'inspect'\" @click=\"detect()\" class=\"btn btn-ghost btn-xs btn-square\" data-title-tip=\"Rescan page\" aria-label=\"Rescan\">\n\
                   <i class=\"ph ph-arrows-clockwise\"></i>\n\
                 </button>\n\
@@ -118453,15 +118531,6 @@ window.FabGuide = {\n\
                           </button>\n\
                           <div x-show=\"verLoading\" class=\"text-[12px] opacity-50\">checking version…</div>\n\
                           <div x-show=\"verError\" data-shown=\"failed\" class=\"text-[12px] text-error/70 break-all\" x-text=\"verError\"></div>\n\
-\n\
-                          <div class=\"flex flex-wrap gap-1\">\n\
-\n\
-\n\
-                            <button @click=\"guideRefresh()\" aria-label=\"Refresh the branch and page history\"\n\
-                                    class=\"inline-flex items-center gap-1.5 px-2 py-1 rounded border border-base-300 hover:border-primary hover:text-primary transition-colors text-[12px]\">\n\
-                              <i class=\"ph ph-arrows-clockwise\"></i><span>Refresh history</span>\n\
-                            </button>\n\
-                          </div>\n\
                         </div>\n\
                         <div class=\"mt-2 flex flex-col gap-2\">\n\
 \n\
@@ -118906,10 +118975,14 @@ window.FabGuide = {\n\
         window.GH.job('Launcher: guide', 'arrival', () => Promise.all([this.loadRepoFacts(), this.loadBranchPrs(), this.loadPageLast(), this.loadPageChanges()]));\n\
       },\n\
 \n\
+ \n\
+ \n\
       guideRefresh() {\n\
         window.GH?.freshFor?.();\n\
-        this.loadVersion(true); this.loadPageLast(); this.loadPageChanges(true);\n\
+        this._prsFor = '';\n\
+        this.loadBranchPrs(); this.loadVersion(true); this.loadPageLast(); this.loadPageChanges(true);\n\
       },\n\
+      get guideReading() { return this.verLoading || this.pageChangesBusy || !!this._prsBusy; },\n\
       _guideGh() { return new window.GH({ repo: this.repo || this.HUB, token: this._savedToken() }); },\n\
       async loadPageLast() {\n\
         const ref = this.viewingRef, path = this.path, key = this._pageKey() + '@' + ref;\n\
