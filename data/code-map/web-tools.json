@@ -6792,17 +6792,17 @@
    "path": "lib/kits/session-record.js",
    "layer": "kit",
    "family": "kits/session-*",
-   "lines": 295,
-   "bytes": 15721,
+   "lines": 334,
+   "bytes": 17831,
    "tests": 17,
    "bundle": {
     "app": {
-     "raw": 10683,
-     "gz": 3598
+     "raw": 12651,
+     "gz": 4165
     },
     "lib": {
-     "raw": 10683,
-     "gz": 3598
+     "raw": 12651,
+     "gz": 4165
     }
    }
   },
@@ -9655,8 +9655,8 @@
    "path": "python/doc-reads.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 598,
-   "bytes": 27728,
+   "lines": 636,
+   "bytes": 29243,
    "tests": 3,
    "invocation": "argv"
   },

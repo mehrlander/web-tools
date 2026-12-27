@@ -85711,8 +85711,15 @@
 ],[],[]],
 
 ["comment",[
+"A new row: `row` with its patch applied, in the order shards.py states:",
+"the keys dropped, the values set, the splices on its nested lists, then the",
+"order of the keys."
+],[],[]],
+
+["comment",[
 "A field's ops in the order listed, each against the list as the previous",
-"op left it. Mutates `state`."
+"op left it: a splice of rows, or a patch of the one row it names. Any other",
+"op is refused. Mutates `state`."
 ],[],[]],
 
 ["comment",[
@@ -150452,6 +150459,13 @@
 "the sessions crawl and python/doc-reads.py."
 ],[],[]],
 
+["comment",[
+"── A changed agent as a patch of its row ──────────────────────────────────",
+"fixtures/session-patches is prepare over four Stops, the last two with",
+"patches on: a longer list, then an agent inserted before a patched one, with",
+"keys dropped, added and reordered."
+],[],[]],
+
 ["comment","── The crawl reads a head by its blob and its shards by the listing's shas ──",[],[]],
 
 ["comment","A shard the listing does not hold fails the record rather than halving it.",[],[]],
@@ -182814,11 +182828,13 @@
 "walk of the filesystem stands in for a loader nothing observes."
 ],[],[]],
 
+["docstring","A new row: `row` with a patch op's `patch` applied.",[],[]],
+
 ["docstring",[
 "The full record of a sharded head (format \"sharded/1\"), its shards read",
 "through `read(path)` -> bytes or None; any other record as read. Mirrors",
 "web-tools-private sessions/tools/shards.py (assemble_state, apply_ops,",
-"full_record), which owns the format."
+"patched, full_record), which owns the format."
 ],[],[]],
 
 ["docstring",[
