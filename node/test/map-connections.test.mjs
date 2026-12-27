@@ -222,6 +222,28 @@ test('Saved Role links retain the chosen group until the reader changes views', 
   m.done();
 });
 
+test('A turned page opens at its heading, in Links, in Connections and in the shared items', async () => {
+  const both = Array.from({ length: 9 }, (_, i) => `home:docs/s${i}.md`);
+  const nodes = [...NODES, ...both.map((k) => [k, 'file:md', ''])], at = (k) => nodes.findIndex((n) => n[0] === k);
+  const files = { [INDEX]: { ...SNAPSHOT, nodes, links: [...LINKS, ...both.flatMap((k) => [tools, other].map((t) => [at(t), at(k), 2, 'thread manifest link', 'direct', '']))] } };
+  const turned = async (opts, heading, ready) => {
+    const m = await connections(opts);
+    await ready?.(m);
+    await m.shows(/^1 \/ 2$/m);
+    for (const [way, page] of [['Next', /^2 \/ 2$/m], ['Previous', /^1 \/ 2$/m]]) {
+      shown.length = 0;
+      await m.tap(way);
+      await m.shows(page);
+      await until(() => shown.length, 'the turned page brought into view after ' + way);
+      assert.deepEqual(shown.map((el) => el === m.root ? 'the whole tab' : words(el)), [words(m.root.querySelector(heading))], way);
+    }
+    m.done();
+  };
+  await turned({ tab: 'links' }, '[data-at="connection-links"] h2');
+  await turned({ ctx: { groupby: 'items' } }, '[data-results] strong', (m) => m.search('d'));
+  await turned({ ctx: { groupby: 'subject', bucket: '*' }, files }, '[data-overlap-results] > p');
+});
+
 test('An item can be filtered by the description on its own source link', async () => {
   const files = {[INDEX]:{...SNAPSHOT, links:[...LINKS,link(alpha,beta,'Markdown link','the cost estimate')]}};
   const m = await connections({ctx:{focus:alpha},files});

@@ -7275,7 +7275,13 @@ document.addEventListener('alpine:init', () => {\n\
         this.navigate({focus:'',bucket:'',subjectkey:'',matchwords:'',nearby:''});\n\
       },\n\
       openLinks() { window.__app.goMapTab('links'); },\n\
-      turn(step) { this.refresh(this.page+step); if (this.showOverlaps) return this.showResults(); this.$root.scrollIntoView({block:'nearest'}); },\n\
+\n\
+\n\
+      turn(step) {\n\
+        const root = this.$root;\n\
+        this.refresh(this.page+step);\n\
+        this.$nextTick(() => root.querySelector('[data-overlap-results] > p, [data-results] strong, [data-at=\"connection-links\"] h2')?.scrollIntoView({block:'nearest'}));\n\
+      },\n\
       ends(r) {\n\
         if (!('field' in r)) return [{side:'File',node:r.a}].concat(r.b ? [{side:'Folder README',node:r.b}] : []);\n\
         const both = [{side:this.focused ? 'Linked from' : 'From',node:r.a},{side:this.focused ? 'Links to' : 'To',node:r.b,missing:r.resolution==='missing'}];\n\
