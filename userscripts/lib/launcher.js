@@ -45,8 +45,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = '9c37d01';
-const BUILT = '2026-12-27T04:37:57Z';
+const BUILD = 'f488138';
+const BUILT = '2026-12-27T04:55:15Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -492,13 +492,13 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
 
   // What is left out of a reading of `top`. A <header> in the article or in the
   // container chosen for it holds the headline; one over the whole page does not.
-  // Words the page does not show are left out too, unless Full is on, which
-  // takes everything there is.
+  // Words the page does not show are left out too, but not when Full is on.
+  const inArticle = el => !!el.closest('article, main, [role="article"], [role="main"]');
   const leftOut = (el, top) => {
     if (el.id === ID || el.closest?.('#' + ID)) return true;
     const tag = (el.tagName || '').toUpperCase();
     if (tag === 'HEADER') {
-      if (/^(BODY|HTML)$/i.test(top?.tagName) && !el.closest('article, main, [role="article"], [role="main"]')) return true;
+      if (/^(BODY|HTML)$/i.test(top?.tagName) && !inArticle(el)) return true;
     } else if (SKIP_TEXT_TAGS.test(tag)) return true;
     if (el === top || state.mdScope === 'full') return false;
     const looks = el.ownerDocument.defaultView?.getComputedStyle(el);
@@ -711,7 +711,9 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     let added = 0;
     const targetDoc = getActiveDoc();
     const process = el => {
-      if (el.closest?.('nav, header, footer, aside') || el.closest?.('#' + ID)) return;
+      if (el.closest?.('nav, footer, aside') || el.closest?.('#' + ID)) return;
+      const header = el.closest?.('header');
+      if (header && !inArticle(header)) return;
       if (el.tagName && el.tagName.toUpperCase() === 'DIV') {
         if (el.querySelector?.(BLOCK_CHILD_SEL)) return;
       }

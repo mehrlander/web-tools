@@ -1363,7 +1363,8 @@ test('an article is captured as it is written: code, outlines, tables, its heade
 
 test('collecting takes every sentence once, whatever it stands in, and lets one grow', () => {
   const says = n => `Sentence ${n} is long enough to be collected.`;
-  const away = mountWithClipboard(`<!doctype html><html><body><main>
+  const away = mountWithClipboard(`<!doctype html><html><body><header><p>The header of the whole site.</p></header><main>
+    <header><h1>${says(6)}</h1></header>
     <blockquote><p>${says(1)}</p><p>${says(2)}</p>Said without a paragraph.</blockquote>
     <ul><li>Outer item<ul><li>${says(3)}</li><li>Short one</li></ul></li></ul>
     <p id="grows">An answer that is</p><p id="row">${says(4)}</p></main></body></html>`);
@@ -1375,8 +1376,9 @@ test('collecting takes every sentence once, whatever it stands in, and lets one 
     for (const grown of [' still being written', ' still being written, and now is done.']) { at('grows').textContent = 'An answer that is' + grown; collected(); }
     at('row').textContent = says(5);
     const found = collected();
-    for (const words of [says(1), says(2), says(3), says(4), says(5), 'Said without a paragraph.', 'Outer item', 'Short one', 'An answer that is']) assert.equal(count(found, words), 1, words);
+    for (const words of [says(1), says(2), says(3), says(4), says(5), says(6), 'Said without a paragraph.', 'Outer item', 'Short one', 'An answer that is']) assert.equal(count(found, words), 1, words);
     assert.match(found, /and now is done\./);
+    assert.doesNotMatch(found, /whole site/);
   } finally { away.dom.window.close(); }
 });
 
