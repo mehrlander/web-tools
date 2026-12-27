@@ -184176,8 +184176,6 @@
 
 ["docstring","Reject authoring data the runtime would drop, truncate or misinterpret.",[],[]],
 
-["comment","The badge's length as the kit counts it (lib/kits/look.js), in UTF-16 units.",[],[]],
-
 ["docstring","A destination on this deployed site, resolved against this hub checkout.",[],[]],
 
 ["docstring","Renderers and framed apps receive anchors from their rendered content.",[],[]],
