@@ -600,6 +600,7 @@ test('cacheChanged ignores the crawl stamp and the blob sha', () => {
   // Same content, later crawl, and a blob sha that moved because the file was
   // rewritten byte-identically. Nothing to commit.
   const b = S.buildCache(a, { [p]: { record: record(), sha: 'sha2' } }, [p], '2026-08-05T19:00:00Z');
+  assert.equal(b.generatedAt, '2026-08-05T19:00:00Z', 'the pass stamps what it hands over');
   assert.equal(S.cacheChanged(a, b), false);
 
   const c = S.buildCache(b, { [p]: { record: record({ exchanges: 11 }), sha: 'sha2' } }, [p], '2026-08-05T20:00:00Z');
