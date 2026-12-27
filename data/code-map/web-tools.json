@@ -40,7 +40,7 @@
  "edge_kinds": {
   "loads": "names the file as a lib path",
   "mounts": "names the component in x-data",
-  "imports": "a page imports the loader, lib/entry.js",
+  "imports": "a page imports its start, lib/start.js or lib/entry.js",
   "frames": "the shell frames the page in a route (docs/app-routes.csv)",
   "reads": "names a repo data file (files[].reads)",
   "calls": "invokes or imports the script, per docs/harness.csv callers",
@@ -122,8 +122,8 @@
    "path": "pages/approve.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 285,
-   "bytes": 14449,
+   "lines": 268,
+   "bytes": 13952,
    "tests": 6,
    "boot": "prebuild"
   },
@@ -152,8 +152,8 @@
    "path": "pages/branch.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 436,
-   "bytes": 25141,
+   "lines": 375,
+   "bytes": 22192,
    "tests": 47,
    "boot": "prebuild"
   },
@@ -161,8 +161,8 @@
    "path": "pages/cat-map.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 226,
-   "bytes": 14198,
+   "lines": 219,
+   "bytes": 14023,
    "tests": 2,
    "boot": "prebuild"
   },
@@ -191,8 +191,8 @@
    "path": "pages/compactions.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 45,
-   "bytes": 2056,
+   "lines": 38,
+   "bytes": 1898,
    "tests": 1,
    "boot": "prebuild"
   },
@@ -238,7 +238,7 @@
    "family": "pages:standalone",
    "lines": 5680,
    "bytes": 349259,
-   "tests": 15,
+   "tests": 14,
    "boot": "standalone",
    "reads": [
     "lists/autocorrect.json",
@@ -286,8 +286,8 @@
    "path": "pages/flow.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 953,
-   "bytes": 60712,
+   "lines": 937,
+   "bytes": 59920,
    "tests": 2,
    "boot": "prebuild"
   },
@@ -304,8 +304,8 @@
    "path": "pages/idea-board.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 46,
-   "bytes": 2065,
+   "lines": 41,
+   "bytes": 1955,
    "tests": 3,
    "boot": "prebuild"
   },
@@ -313,8 +313,8 @@
    "path": "pages/image-board.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 449,
-   "bytes": 30004,
+   "lines": 440,
+   "bytes": 29793,
    "tests": 3,
    "boot": "prebuild"
   },
@@ -331,8 +331,8 @@
    "path": "pages/inquiry.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 234,
-   "bytes": 13349,
+   "lines": 206,
+   "bytes": 12210,
    "tests": 7,
    "boot": "prebuild"
   },
@@ -340,8 +340,8 @@
    "path": "pages/inspection.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 1303,
-   "bytes": 92068,
+   "lines": 1291,
+   "bytes": 91792,
    "tests": 6,
    "boot": "prebuild"
   },
@@ -367,8 +367,8 @@
    "path": "pages/matter.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 140,
-   "bytes": 9167,
+   "lines": 116,
+   "bytes": 8426,
    "tests": 6,
    "boot": "prebuild"
   },
@@ -376,8 +376,8 @@
    "path": "pages/naming-study.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 930,
-   "bytes": 66783,
+   "lines": 916,
+   "bytes": 66145,
    "tests": 2,
    "boot": "prebuild"
   },
@@ -385,8 +385,8 @@
    "path": "pages/open.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 81,
-   "bytes": 4038,
+   "lines": 80,
+   "bytes": 4114,
    "tests": 2,
    "boot": "prebuild",
    "reads": [
@@ -397,8 +397,8 @@
    "path": "pages/passage-reader.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 941,
-   "bytes": 64910,
+   "lines": 927,
+   "bytes": 64386,
    "tests": 1,
    "boot": "prebuild",
    "reads": [
@@ -454,9 +454,9 @@
    "path": "pages/probe-snap.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 183,
-   "bytes": 9026,
-   "tests": 2,
+   "lines": 177,
+   "bytes": 8959,
+   "tests": 1,
    "boot": "prebuild"
   },
   {
@@ -472,8 +472,8 @@
    "path": "pages/probe.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 49,
-   "bytes": 2178,
+   "lines": 34,
+   "bytes": 1632,
    "tests": 16,
    "boot": "prebuild"
   },
@@ -505,8 +505,8 @@
    "path": "pages/review.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 584,
-   "bytes": 31771,
+   "lines": 555,
+   "bytes": 30486,
    "tests": 2,
    "boot": "prebuild",
    "emits": [
@@ -517,8 +517,8 @@
    "path": "pages/session-survey.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 433,
-   "bytes": 27206,
+   "lines": 414,
+   "bytes": 26628,
    "tests": 1,
    "boot": "prebuild",
    "reads": [
@@ -529,8 +529,8 @@
    "path": "pages/session.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 490,
-   "bytes": 29937,
+   "lines": 435,
+   "bytes": 27130,
    "tests": 36,
    "boot": "prebuild",
    "reads": [
@@ -553,8 +553,8 @@
    "path": "pages/shortcut-errand.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 365,
-   "bytes": 19664,
+   "lines": 353,
+   "bytes": 19198,
    "tests": 2,
    "boot": "prebuild"
   },
@@ -598,8 +598,8 @@
    "path": "pages/sidecar.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 380,
-   "bytes": 21639,
+   "lines": 368,
+   "bytes": 21268,
    "tests": 1,
    "boot": "prebuild",
    "reads": [
@@ -619,8 +619,8 @@
    "path": "pages/standing.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 418,
-   "bytes": 24844,
+   "lines": 390,
+   "bytes": 23820,
    "tests": 6,
    "boot": "prebuild",
    "reads": [
@@ -631,8 +631,8 @@
    "path": "pages/stepwise.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 883,
-   "bytes": 49055,
+   "lines": 866,
+   "bytes": 48269,
    "tests": 0,
    "boot": "prebuild",
    "reads": [
@@ -662,7 +662,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 2333,
-   "bytes": 129192,
+   "bytes": 129198,
    "tests": 64,
    "boot": "loader",
    "routes": [
@@ -690,9 +690,9 @@
    "path": "pages/turn.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 420,
-   "bytes": 25886,
-   "tests": 18,
+   "lines": 395,
+   "bytes": 25022,
+   "tests": 19,
    "boot": "prebuild",
    "reads": [
     "state/session-menu.json"
@@ -705,8 +705,8 @@
    "path": "pages/user-call.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 135,
-   "bytes": 7243,
+   "lines": 113,
+   "bytes": 6514,
    "tests": 10,
    "boot": "prebuild"
   },
@@ -714,8 +714,8 @@
    "path": "pages/walkthrough.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 675,
-   "bytes": 41467,
+   "lines": 657,
+   "bytes": 40956,
    "tests": 3,
    "boot": "prebuild"
   },
@@ -2910,7 +2910,7 @@
    "family": "alpineComponents/tools",
    "lines": 422,
    "bytes": 27676,
-   "tests": 132,
+   "tests": 131,
    "bundle": {
     "app": {
      "raw": 22512,
@@ -3095,7 +3095,7 @@
    "family": "loader",
    "lines": 387,
    "bytes": 21312,
-   "tests": 16,
+   "tests": 17,
    "bundle": {
     "app": {
      "raw": 14017,
@@ -6441,7 +6441,7 @@
    "family": "kits/repo-*",
    "lines": 309,
    "bytes": 17944,
-   "tests": 102,
+   "tests": 101,
    "bundle": {
     "app": {
      "raw": 7879,
@@ -7605,7 +7605,7 @@
    "family": "shared:pages",
    "lines": 148,
    "bytes": 7548,
-   "tests": 16,
+   "tests": 15,
    "bundle": {
     "app": {
      "raw": 2649,
@@ -8133,6 +8133,20 @@
    }
   },
   {
+   "path": "lib/start.js",
+   "layer": "scaffolding",
+   "family": "loader",
+   "lines": 53,
+   "bytes": 2798,
+   "tests": 9,
+   "bundle": {
+    "lib": {
+     "raw": 1325,
+     "gz": 727
+    }
+   }
+  },
+  {
    "path": "lib/vanilla-bundle.js",
    "layer": "scaffolding",
    "family": "loader",
@@ -8399,7 +8413,7 @@
    "family": "scripts:node/build",
    "lines": 131,
    "bytes": 6328,
-   "tests": 3,
+   "tests": 2,
    "invocation": "npm:build:lib"
   },
   {
@@ -8442,8 +8456,8 @@
    "path": "node/build/code-map.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 295,
-   "bytes": 18311,
+   "lines": 296,
+   "bytes": 18375,
    "tests": 4,
    "invocation": "npm:code-map"
   },
@@ -8559,9 +8573,9 @@
    "path": "node/build/graph.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 120,
-   "bytes": 6200,
-   "tests": 1,
+   "lines": 124,
+   "bytes": 6461,
+   "tests": 0,
    "invocation": "imported"
   },
   {
@@ -9181,7 +9195,7 @@
    "layer": "script",
    "family": "scripts:node/render",
    "lines": 374,
-   "bytes": 20241,
+   "bytes": 20271,
    "tests": 7,
    "invocation": "npm:shot"
   },
@@ -9577,7 +9591,7 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 219,
-   "bytes": 10727,
+   "bytes": 10737,
    "tests": 2,
    "invocation": "npm:family-scan"
   },
@@ -9595,7 +9609,7 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 249,
-   "bytes": 10874,
+   "bytes": 10884,
    "tests": 4,
    "invocation": "npm:opacity-scan"
   },
@@ -9721,7 +9735,7 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 925,
-   "bytes": 43900,
+   "bytes": 43920,
    "tests": 8,
    "invocation": "imported"
   },
@@ -9828,8 +9842,8 @@
    "path": "python/showing.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 1551,
-   "bytes": 80910,
+   "lines": 1553,
+   "bytes": 81099,
    "tests": 14,
    "invocation": "npm:showing"
   },
@@ -11930,6 +11944,7 @@
     "lib/gh-store.js",
     "lib/gh-transfer.js",
     "lib/own-version.js",
+    "lib/start.js",
     "lib/vanilla-bundle.js"
    ],
    "head": ""
@@ -16943,6 +16958,11 @@
    "kind": "loads"
   },
   {
+   "from": "pages/approve.html",
+   "to": "lib/start.js",
+   "kind": "imports"
+  },
+  {
    "from": "pages/audit-render.html",
    "to": "lib/alpine-bundle.js",
    "kind": "loads"
@@ -17068,9 +17088,19 @@
    "kind": "loads"
   },
   {
+   "from": "pages/branch.html",
+   "to": "lib/start.js",
+   "kind": "imports"
+  },
+  {
    "from": "pages/cat-map.html",
    "to": "lib/kits/gz-payload.js",
    "kind": "loads"
+  },
+  {
+   "from": "pages/cat-map.html",
+   "to": "lib/start.js",
+   "kind": "imports"
   },
   {
    "from": "pages/chat-results.html",
@@ -17116,6 +17146,11 @@
    "from": "pages/compactions.html",
    "to": "lib/alpineComponents/compactions.js",
    "kind": "mounts"
+  },
+  {
+   "from": "pages/compactions.html",
+   "to": "lib/start.js",
+   "kind": "imports"
   },
   {
    "from": "pages/compression-helper.html",
@@ -17353,6 +17388,11 @@
    "kind": "loads"
   },
   {
+   "from": "pages/flow.html",
+   "to": "lib/start.js",
+   "kind": "imports"
+  },
+  {
    "from": "pages/gist-editor.html",
    "to": "lib/alpine-bundle.js",
    "kind": "loads"
@@ -17368,6 +17408,11 @@
    "kind": "mounts"
   },
   {
+   "from": "pages/idea-board.html",
+   "to": "lib/start.js",
+   "kind": "imports"
+  },
+  {
    "from": "pages/image-board.html",
    "to": "lib/kits/call-answer.js",
    "kind": "loads"
@@ -17381,6 +17426,11 @@
    "from": "pages/image-board.html",
    "to": "lib/kits/title-tip.js",
    "kind": "loads"
+  },
+  {
+   "from": "pages/image-board.html",
+   "to": "lib/start.js",
+   "kind": "imports"
   },
   {
    "from": "pages/index.html",
@@ -17433,6 +17483,11 @@
    "kind": "loads"
   },
   {
+   "from": "pages/inquiry.html",
+   "to": "lib/start.js",
+   "kind": "imports"
+  },
+  {
    "from": "pages/inspection.html",
    "to": "lib/kits/call-answer.js",
    "kind": "loads"
@@ -17471,6 +17526,11 @@
    "from": "pages/inspection.html",
    "to": "lib/kits/title-tip.js",
    "kind": "loads"
+  },
+  {
+   "from": "pages/inspection.html",
+   "to": "lib/start.js",
+   "kind": "imports"
   },
   {
    "from": "pages/links.html",
@@ -17528,6 +17588,11 @@
    "kind": "loads"
   },
   {
+   "from": "pages/matter.html",
+   "to": "lib/start.js",
+   "kind": "imports"
+  },
+  {
    "from": "pages/naming-study.html",
    "to": "lib/kits/gz-payload.js",
    "kind": "loads"
@@ -17543,6 +17608,11 @@
    "kind": "loads"
   },
   {
+   "from": "pages/naming-study.html",
+   "to": "lib/start.js",
+   "kind": "imports"
+  },
+  {
    "from": "pages/open.html",
    "to": "lib/kits/csv.js",
    "kind": "loads"
@@ -17556,6 +17626,11 @@
    "from": "pages/open.html",
    "to": "lib/kits/repo-address.js",
    "kind": "loads"
+  },
+  {
+   "from": "pages/open.html",
+   "to": "lib/start.js",
+   "kind": "imports"
   },
   {
    "from": "pages/passage-reader.html",
@@ -17581,6 +17656,11 @@
    "from": "pages/passage-reader.html",
    "to": "lib/kits/url-params.js",
    "kind": "loads"
+  },
+  {
+   "from": "pages/passage-reader.html",
+   "to": "lib/start.js",
+   "kind": "imports"
   },
   {
    "from": "pages/pdf-inspect.html",
@@ -17628,6 +17708,11 @@
    "kind": "loads"
   },
   {
+   "from": "pages/probe-snap.html",
+   "to": "lib/start.js",
+   "kind": "imports"
+  },
+  {
    "from": "pages/probe-window.html",
    "to": "lib/kits/probe.js",
    "kind": "loads"
@@ -17636,6 +17721,11 @@
    "from": "pages/probe.html",
    "to": "lib/alpineComponents/probe-record.js",
    "kind": "mounts"
+  },
+  {
+   "from": "pages/probe.html",
+   "to": "lib/start.js",
+   "kind": "imports"
   },
   {
    "from": "pages/repo-atlas.html",
@@ -17693,6 +17783,11 @@
    "kind": "loads"
   },
   {
+   "from": "pages/review.html",
+   "to": "lib/start.js",
+   "kind": "imports"
+  },
+  {
    "from": "pages/session-survey.html",
    "to": "lib/kits/drag-splitter.js",
    "kind": "loads"
@@ -17711,6 +17806,11 @@
    "from": "pages/session-survey.html",
    "to": "lib/kits/title-tip.js",
    "kind": "loads"
+  },
+  {
+   "from": "pages/session-survey.html",
+   "to": "lib/start.js",
+   "kind": "imports"
   },
   {
    "from": "pages/session.html",
@@ -17743,6 +17843,11 @@
    "kind": "loads"
   },
   {
+   "from": "pages/session.html",
+   "to": "lib/start.js",
+   "kind": "imports"
+  },
+  {
    "from": "pages/shortcut-errand.html",
    "to": "lib/gh-store.js",
    "kind": "loads"
@@ -17766,6 +17871,11 @@
    "from": "pages/shortcut-errand.html",
    "to": "lib/kits/repo-address.js",
    "kind": "loads"
+  },
+  {
+   "from": "pages/shortcut-errand.html",
+   "to": "lib/start.js",
+   "kind": "imports"
   },
   {
    "from": "pages/shortcut-log.html",
@@ -17851,6 +17961,11 @@
    "from": "pages/sidecar.html",
    "to": "lib/kits/user-calls.js",
    "kind": "loads"
+  },
+  {
+   "from": "pages/sidecar.html",
+   "to": "lib/start.js",
+   "kind": "imports"
   },
   {
    "from": "pages/skill-lab.html",
@@ -17953,6 +18068,11 @@
    "kind": "loads"
   },
   {
+   "from": "pages/standing.html",
+   "to": "lib/start.js",
+   "kind": "imports"
+  },
+  {
    "from": "pages/stepwise.html",
    "to": "lib/kits/csv.js",
    "kind": "loads"
@@ -17991,6 +18111,11 @@
    "from": "pages/stepwise.html",
    "to": "lib/kits/title-tip.js",
    "kind": "loads"
+  },
+  {
+   "from": "pages/stepwise.html",
+   "to": "lib/start.js",
+   "kind": "imports"
   },
   {
    "from": "pages/swarm.html",
@@ -18238,6 +18363,11 @@
    "kind": "loads"
   },
   {
+   "from": "pages/turn.html",
+   "to": "lib/start.js",
+   "kind": "imports"
+  },
+  {
    "from": "pages/user-call.html",
    "to": "lib/alpineComponents/user-call-form.js",
    "kind": "mounts"
@@ -18251,6 +18381,11 @@
    "from": "pages/user-call.html",
    "to": "lib/kits/guide-render.js",
    "kind": "loads"
+  },
+  {
+   "from": "pages/user-call.html",
+   "to": "lib/start.js",
+   "kind": "imports"
   },
   {
    "from": "pages/walkthrough.html",
@@ -18306,6 +18441,11 @@
    "from": "pages/walkthrough.html",
    "to": "lib/kits/swipe-deck.js",
    "kind": "loads"
+  },
+  {
+   "from": "pages/walkthrough.html",
+   "to": "lib/start.js",
+   "kind": "imports"
   },
   {
    "from": "pages/xlsx-picker.html",

@@ -111,7 +111,7 @@ lib/alpineComponents/xlsx-picker.js,xlsxPicker,library,the reactive wrapper over
 pages/annotate.html,annotatePage,page,,81,0,,,0,1,pages/annotate.html,web-tools:pages/annotate.html,0,annotate;dictate;md-doc;peek;src-doc,,,annotate:change,,,0,,,yes
 pages/approve.html,approveApp,page,,195,0,,,0,1,pages/approve.html,web-tools:pages/approve.html,0,annotate;cm6-merge;file-deck;gz-payload;subject-channel;swipe-deck,,,,,,0,,,yes
 pages/audit-render.html,auditPage,page,,1517,0,,,0,1,pages/audit-render.html,web-tools:pages/audit-render.html,0,dictate;guide-render;gz-payload;md-doc;page-report;panel-tip;standoff;swipe-deck;title-tip,,,,,,0,,,yes
-pages/branch.html,branchPage,page,,253,0,,,0,1,pages/branch.html,web-tools:pages/branch.html,0,branch-brief;branch-status;cm6-merge;content-registry;csv;guide-render;gz-payload;review-target;route-activity;swipe-deck,,,,,,0,,,yes
+pages/branch.html,branchPage,page,,250,0,,,0,1,pages/branch.html,web-tools:pages/branch.html,0,branch-brief;branch-status;cm6-merge;content-registry;csv;guide-render;gz-payload;review-target;route-activity;swipe-deck,,,,,,0,,,yes
 pages/cat-map.html,catMap,page,What kind of thing is it?,53,0,,,0,1,pages/cat-map.html,web-tools:pages/cat-map.html,0,gz-payload,,,,,,0,,,yes
 pages/chat-results.html,app,page,,148,0,,,0,1,pages/chat-results.html,web-tools:pages/chat-results.html,0,chat-render;gz-payload;swipe-deck;url-params,,,,,,0,,,yes
 pages/citations.html,citations,page,,67,0,,,0,1,pages/citations.html,web-tools:pages/citations.html,0,,,,,,,0,,,yes
@@ -133,9 +133,9 @@ pages/pdf-inspect.html,pdfInspect,page,,1130,0,,,0,1,pages/pdf-inspect.html,web-
 pages/pip-steps.html,pip,page,"Steps that float over another app, through iOS Picture-in-Picture.",80,0,,,0,1,pages/pip-steps.html,web-tools:pages/pip-steps.html,0,,,,,,,0,,,yes
 pages/probe-window.html,probeWindow,page,,80,0,,,0,1,pages/probe-window.html,web-tools:pages/probe-window.html,0,probe,,,,,,0,,,yes
 pages/reception.html,reception,page,,73,0,,,0,1,pages/reception.html,web-tools:pages/reception.html,0,,,,,,,0,,,yes
-pages/review.html,reviewApp,page,"A branch changeset or file, reviewed: CM6 diffs vs a base, links, patch dumps — the 🔍 target.",282,0,,,0,1,pages/review.html,web-tools:pages/review.html,0,cm6-merge;file-deck;review-target;subject-channel;swipe-deck,web-tools:compare-ref,,,,,0,,,yes
+pages/review.html,reviewApp,page,"A branch changeset or file, reviewed: CM6 diffs vs a base, links, patch dumps — the 🔍 target.",279,0,,,0,1,pages/review.html,web-tools:pages/review.html,0,cm6-merge;file-deck;review-target;subject-channel;swipe-deck,web-tools:compare-ref,,,,,0,,,yes
 pages/session-survey.html,surveyPage,page,,248,0,,,0,1,pages/session-survey.html,web-tools:pages/session-survey.html,0,drag-splitter;linked-swiper;swipe-deck;title-tip,,,,,detail;list,0,,,yes
-pages/session.html,sessionPage,page,,280,0,,,0,1,pages/session.html,web-tools:pages/session.html,0,chat-render;gz-payload;session-export;session-render;swipe-deck,,,web-tools:token-changed,,,0,,,yes
+pages/session.html,sessionPage,page,,278,0,,,0,1,pages/session.html,web-tools:pages/session.html,0,chat-render;gz-payload;session-export;session-render;swipe-deck,,,web-tools:token-changed,,,0,,,yes
 pages/shortcut-edit.html,edit,page,,322,0,,,0,1,pages/shortcut-edit.html,web-tools:pages/shortcut-edit.html,1,,,,,list:1,item;list;meta;summary;title,0,,,yes
 pages/shortcut-errand.html,stepErrand,page,,173,0,,,0,1,pages/shortcut-errand.html,web-tools:pages/shortcut-errand.html,0,errands;gz-payload;persistence;repo-address,,,,,,0,,,yes
 pages/shortcut-log.html,shortcutLog,page,,481,0,,,0,1,pages/shortcut-log.html,web-tools:pages/shortcut-log.html,1,shortcut-evidence;sync-status,,,,list-detail:1,detail;group;item;list;meta;title,0,,,yes

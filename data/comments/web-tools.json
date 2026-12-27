@@ -102820,6 +102820,46 @@
 "read past the cache. The page says what is thrown here."
 ],[],[]]
 ]],
+["lib/start.js",[
+["header",[
+"start.js: the start of a page that takes the whole library in one file.",
+"",
+"  <link rel=\"modulepreload\" href=\"../lib/start.js\">",
+"  <script>(q => q.has('use') || q.has('refs') || document.write('<link rel=\"modulepreload\" href=\"../dist/web-tools.js\">'))(new URLSearchParams(location.search))</script>",
+"  <script type=\"module\" onerror=\"document.documentElement.prepend('This page could not start: …')\">",
+"    import { start } from '../lib/start.js';",
+"    await start(['kits/guide-render.js', 'kits/chat-render.js']);",
+"  </script>",
+"",
+"The first two lines go ahead of the head's stylesheets. They fetch this file,",
+"and main's library where the link asks for no other version, while the page is",
+"still being read. The onerror is for the one failure this file cannot say: its",
+"own. node/test/page-starts.test.mjs holds each page to them.",
+"",
+"The list is the files of lib/ the page needs itself, run in that order once",
+"the library is in; one the library has loaded already costs nothing. The",
+"library starts Alpine as it comes in, so a component's init() runs before the",
+"list has, and awaits window.__depsReady first (docs/loader.md).",
+"",
+"A module served from GitHub Pages, so it is always main's: a page at another",
+"version calls this one, and what start() takes can grow but not change."
+],["docs/loader.md"],[]],
+
+["comment",[
+"The version a link asks for, in the order lib/entry.js reads it: a renderer's",
+"own choice, refs=, use=. main is the library beside this file."
+],[],[]],
+
+["comment",[
+"Until the library is in, nothing else can say so, and a page hidden until",
+"Alpine starts would stay blank."
+],[],[]],
+
+["comment",[
+"A file that does not come is said by the library (lib/gh-auth.js), over a",
+"page that goes on without it."
+],[],[]]
+]],
 ["lib/vanilla-bundle.js",[
 ["header",[
 "Idempotency guard: vanilla-bundle is now auto-loaded on every page",
@@ -105000,6 +105040,8 @@
 "that is not own code lands in `misses`, which the build reports."
 ],[],[]],
 
+["comment","The list a page gives lib/start.js: start(['X', 'Y']).",[],[]],
+
 ["comment",[
 "Drop comment-only lines so doc examples (e.g. `// gh.load('something.js')`)",
 "aren't mistaken for real loads. In-code loads sit on non-comment lines."
@@ -105007,8 +105049,8 @@
 
 ["comment",[
 "Pull the gh.load args out of a page's <script type=\"module\"> boot block, and",
-"confirm the page actually boots the loader (imports lib/entry.js, or its own",
-"build). Returns { isGhBooted, loads:Set, defaultRef }.",
+"confirm the page actually boots the loader (imports lib/entry.js, lib/start.js,",
+"or its own build). Returns { isGhBooted, loads:Set, defaultRef }.",
 "",
 "A PAGE THAT HAS ADOPTED ITS BUILD IS STILL A gh.load PAGE, which is the",
 "circularity this second pattern breaks: adopting the build replaces the",
@@ -117158,7 +117200,7 @@
 "from the page's own source, since that is what decides which code runs, and",
 "it is the precondition for the staleness warning built after the render.",
 "Which pre-build, if any: the app imports its walked build (dist/app.js),",
-"other pre-build pages the whole library (dist/web-tools.js)."
+"other pre-build pages the whole library (dist/web-tools.js, by lib/start.js)."
 ],[],[]],
 
 ["comment",[
@@ -137125,6 +137167,8 @@
 "node/render/scenarios/inquiry-page.mjs."
 ],[],[]],
 
+["comment","as lib/start.js does",[],[]],
+
 ["comment","Run in this realm, so its lists compare with the ones written here.",[],[]],
 
 ["comment","An item naming no question lands them all only on a closed record.",[],[]],
@@ -141951,6 +141995,8 @@
 "needs: ['kits/user-calls.js']."
 ],[],[]],
 
+["comment","lib/start.js as a page's own script has it, with the library found here.",[],[]],
+
 ["comment",[
 "window -> the library files it has",
 "window -> takes back what the page before listened for"
@@ -141964,6 +142010,8 @@
 "Its scripts, a module after the others as in a browser; the one that brings",
 "the library in finds it here."
 ],[],[]],
+
+["comment","fetches the library ahead, which is found here",[],[]],
 
 ["comment","A classic script, whose functions are the window's.",[],[]]
 ]],
@@ -142290,68 +142338,31 @@
 ]],
 ["node/test/page-deps-gate.test.mjs",[
 ["header",[
-"The ready gate every pre-build page needs, checked statically.",
+"The ready gate of a page that takes the whole library in one file, checked statically.",
 "",
-"The hazard: importing dist/web-tools.js BOOTS ALPINE as part of the import,",
-"because alpine-bundle.js is the last entry in its auto-boot chain. So a page",
-"written as",
+"Importing dist/web-tools.js BOOTS ALPINE as part of the import, because",
+"alpine-bundle.js is the last entry in its auto-boot chain. So a component of the page",
+"has run its init() by the time lib/start.js loads the files the page listed. Whichever",
+"of them init() touches first is the one that appears undefined, so the same bug reports",
+"differently depending on the page and on how far init gets: measured 2026-08-07 as",
+"`reviewTarget.parse` on one path and `BranchBrief.fetchBrief` one await later on",
+"another, from a real browser.",
 "",
-"    await import('../dist/web-tools.js');   // ← Alpine starts in here",
-"    await gh.load('kits/whatever.js');      // ← runs after init() already did",
-"",
-"has already run its components' init() by the time it loads the kits those",
-"components read. Whichever kit init() touches first is the one that appears",
-"undefined, so the same bug reports differently depending on the page and on",
-"how far init gets: measured 2026-08-07 as `reviewTarget.parse` on one path",
-"and `BranchBrief.fetchBrief` one await later on another, from a real browser.",
-"",
-"The build already fixed this for its own two cases, forcing url-params.js and",
-"repo-address.js into the auto-boot chain \"because a page's own gh.load chain",
-"runs AFTER this import\" (node/build/build-lib.mjs). That does not extend to a",
-"kit only one page wants, so each such page states its own readiness.",
-"",
-"This is a STATIC check and that is its honest limit: it proves the gate is",
-"declared, resolved, and awaited, not that a given component awaits it before",
-"every kit it touches. It exists because the failure is a race, so a passing",
-"run proves nothing on its own and only the shape can be pinned."
+"lib/start.js makes the promise, window.__depsReady, and opens it once the files are in",
+"or one has failed (page-starts.test.mjs). This holds each page to waiting for it. It is",
+"a STATIC check and that is its honest limit: it proves the gate is awaited, not that a",
+"given component awaits it before every kit it touches. The failure is a race, so a",
+"passing run proves nothing on its own and only the shape can be pinned."
 ],[],[]],
 
 ["comment",[
-"The pages at risk: they import the pre-build AND then load more of their own.",
-"A page that imports it and loads nothing else has nothing to race."
+"Read from code, not from comments, whole spans of them: a page's header says these",
+"words too."
 ],[],[]],
 
 ["comment",[
-"READ FROM CODE, NOT FROM COMMENTS, the same guard node/build/graph.mjs",
-"puts on its own scanner. A page explaining why it does NOT import the",
-"whole-library build says the name in prose, and this selector then put it",
-"in the at-risk set and failed it for lacking a gate it does not need:",
-"pages/dictate.html, 2026-09-08, whose own build boots no Alpine.",
-"A BLOCK COMMENT IS NOT ITS FIRST LINE. The line filter below drops the",
-"line a comment OPENS on and leaves every line after it, so a page whose",
-"header comment runs to thirty lines had twenty-nine of them read as code.",
-"Caught 2026-09-18 by pages/probe-snap.html, whose comment says the words",
-"\"no Alpine\" and was therefore counted as using it. Whole `<!-- -->` and",
-"`/* */` spans go first, then the line filter takes what is left."
-],[],[]],
-
-["comment",[
-"AND IT NEEDS A COMPONENT TO RACE. The hazard above is a component's",
-"`init()` running during the import, before the page's own `gh.load` chain",
-"has finished. A page with no Alpine component has no `init()`, so its",
-"loader script IS the ordering: everything after its awaits is already",
-"after them, and a gate would be a promise the same script resolves and",
-"then waits on. pages/probe-snap.html, 2026-09-18, is that page — a",
-"framework-free side test for a kit.",
-"",
-"Deliberately broad on what counts as a component, since a false negative",
-"here is a real race let through and a false positive is only ceremony:",
-"any `x-data`, any `x-init`, or any reference to `Alpine` in code."
-],[],[]],
-
-["comment",[
-"The call inside the finally's own braces: a nearby finally, such as the",
-"one that revokes the import's blob URL, does not open the gate."
+"The page lists files of its own, and has a component to race: with no Alpine",
+"component there is no init(), and what follows the awaited start() is after them."
 ],[],[]]
 ]],
 ["node/test/page-design-loop.test.mjs",[
@@ -142449,14 +142460,36 @@
 "library that does not come is said on the page. Until Alpine starts such a page is",
 "hidden or has buttons that do nothing, and nothing of the library can speak for it.",
 "",
-"A page that takes the whole library in one file (dist/web-tools.js) takes a chosen",
-"version of it through lib/own-version.js; one that takes it in parts imports lib/entry.js. These are the pages held",
-"to it so far; add one here as its start is repaired."
+"A page that takes the whole library in one file (dist/web-tools.js) does so through",
+"lib/start.js, which is run here; one that takes it in parts imports lib/entry.js.",
+"PARTS are the latter held to it so far; add one here as its start is repaired."
 ],[],[]],
 
-["comment","The page's module script, up to where the library is in, run with an import that fails.",[],[]],
+["comment",[
+"`code` as a module of a page at `search`, where a file of the library that is imported",
+"fails (`comes` false) and GitHub answers with `ok`. `log` is what happened, in order."
+],[],[]],
 
-["comment","own-version.js reads the page's own",[],[]]
+["comment","own-version.js reads the page's own",[],[]],
+
+["comment","own way: start.js is a module, and what it imports is answered here",[],[]],
+
+["comment","shut, this case never ends",[],[]],
+
+["comment","A component that starts as the library comes in finds the promise.",[],[]],
+
+["comment","A page that has to take dist/web-tools.js itself, with its reason.",[],[]],
+
+["comment","own way: which file a page imports is said by its text alone",[],[]],
+
+["comment",[
+"Its first two lines fetch lib/start.js and main's library, and only main's: another version's",
+"is fetched by its name. A stylesheet or a script ahead of them would hold them up."
+],[],[]],
+
+["comment","own way: a browser waits by the order of the tags, which jsdom does not",[],[]],
+
+["comment","own way: the tag's handler is run, not a file of lib/",[],[]]
 ]],
 ["node/test/page-storage.test.mjs",[
 ["header",[
@@ -158921,6 +158954,11 @@
 ],[],[]],
 
 ["comment",[
+"lib/start.js answers the same question for a page on the whole library, so",
+"every case below is put to it too."
+],[],[]],
+
+["comment",[
 "Frame one tossed page: the prelude toss-render stamps into it, mounted in a",
 "realm of its own, then entry.js's ref resolved inside that realm.",
 "`asked` is the renderer's own ?lib=; showAddress resolves it through libRef",
@@ -158934,6 +158972,12 @@
 "the address names a shortcut-tools branch, and it is handed to the page as",
 "`use`, which entry.js reads as a WEB-TOOLS ref: a 404 on raw, or, where the",
 "same branch name exists in both repos, that web-tools branch in silence."
+],[],[]],
+
+["comment",[
+"The page's relative addresses resolve against the prelude's <base>, so at any",
+"version the page asks the deployed site for lib/start.js. Main's library is",
+"fetched ahead of it only where the toss asks for no other."
 ],[],[]],
 
 ["comment",[
@@ -160107,7 +160151,8 @@
 "a FAB on it. The suite was green, because no test sets `use` and the toss's",
 "#gh= route is what injects it. Some sixty pages carried their own copy of the",
 "block then. Since 2026-09-26 there is one copy, in lib/entry.js, and since",
-"2026-12-27 the pre-build pages share one too, runAt in lib/own-version.js.",
+"2026-12-27 the pre-build pages share one too, runAt in lib/own-version.js,",
+"which lib/start.js calls (page-starts.test.mjs).",
 "Two pages fetch dist/<bundle>.js themselves: the app and pages/dictate.html,",
 "which name the commit a branch stands at first.",
 "",
@@ -160117,8 +160162,8 @@
 ],[],[]],
 
 ["comment",[
-"The raw fetch is what identifies a hand-written ?use= block: the pre-build",
-"pages fetch dist/<bundle>.js. (The chain block lives in lib/entry.js, below.)"
+"The raw fetch is what identifies a hand-written ?use= block: it asks for",
+"dist/<bundle>.js. (The chain block lives in lib/entry.js, below.)"
 ],[],[]],
 
 ["comment",[
@@ -164971,8 +165016,6 @@
 "decision rather than a standalone reading."
 ],["docs/envelopes/approval.md"],[]],
 
-["comment","the #gz= codec",[],[]],
-
 ["comment",[
 "No page header: the set is a swipe deck of the files, with the verdict in its",
 "header. The body holds only the states before the deck opens; the deck's own",
@@ -166568,55 +166611,7 @@
 "renders only in a browser holding the viewer's ghToken. Public repos read",
 "anonymously.",
 "",
-"?use=<branch|tag|sha> pins this page's own lib chain to a ref, fetched from",
-"raw.githubusercontent with `cache: 'no-store'`. Both halves are needed: the",
-"blob import defeats the MODULE cache, and no-store defeats the HTTP one. A",
-"branch ref MOVES, so a plain fetch happily served a bundle from an earlier",
-"push and the preview showed old code with no way to tell (2026-08-07)."
-],[],[]],
-
-["comment",[
-"The ready gate, and why it is a plain script ABOVE the module.",
-"",
-"Importing the pre-build boots Alpine as part of the import: alpine-bundle.js",
-"is the last entry in its auto-boot chain. So by the time the module below",
-"resumes to run its own gh.load calls, Alpine has already started, walked the",
-"DOM, and run this page's `init()`. Any kit the page loads for itself is",
-"therefore undefined at component-init time, and which one you notice depends",
-"only on how far init gets before it touches one: `reviewTarget.parse` in",
-"resolve(), or `BranchBrief.readBrief` one await later. Both were live, and",
-"the second was reported from a real browser on 2026-08-07.",
-"",
-"The build already solved this once, for itself: url-params.js and",
-"repo-address.js are forced into the auto-boot chain precisely because \"a",
-"page's own gh.load chain runs AFTER this import\" (node/build/build-lib.mjs).",
-"That fix does not extend to a kit only one page wants, so the page has to",
-"state its own readiness.",
-"",
-"The promise is created HERE, before the module, because a component that",
-"starts during the import would otherwise find the promise itself undefined",
-"and sail straight past the gate."
-],[],[]],
-
-["comment","the #gz= codec",[],[]],
-
-["comment","branch-brief reads compareFields from BranchStatus, so it loads first.",[],[]],
-
-["comment",[
-"The content-registry reader: the file list groups changed files by",
-"creation mode where the repo declares data/design/content.csv."
-],[],[]],
-
-["comment",[
-"The route join behind the Look row above the sections: which of the app's",
-"own views this branch changes. Listed here for the plain chain, as the",
-"registry reader above is; the component lazy-loads it either way, which",
-"is what keeps it reaching a ?use= preview before this line is deployed."
-],[],[]],
-
-["comment",[
-"Released in `finally`: a page that failed one load should render its own",
-"error, not hang behind a gate that never opens."
+"?use=<branch|tag|sha> chooses the version of the library (lib/start.js)."
 ],[],[]],
 
 ["comment",[
@@ -166652,12 +166647,6 @@
 "what the page took for the base when it could not read it",
 "The addresses this page gave itself. Closing the deck goes back to one of",
 "them, and any other is a new thing to open."
-],[],[]],
-
-["comment",[
-"Before resolve(), which reads window.reviewTarget: Alpine booted",
-"inside the pre-build's import, so nothing this page loaded for",
-"itself exists yet. See the gate above the module script."
 ],[],[]],
 
 ["comment",[
@@ -166984,8 +166973,7 @@
 "page brings the header and the `#at=` address, and the session links go to",
 "pages/session.html, since it holds no sessions index of its own.",
 "",
-"The component loads the kits it draws with, so the module below imports",
-"the pre-build and nothing else.",
+"The component loads the kits it draws with.",
 "",
 "The session view's Cost tab links each compaction mark here."
 ],[],[]]
@@ -167257,13 +167245,7 @@
 ],[],[]]
 ]],
 ["pages/demos/prebuild-demo.html",[
-["header",[
-"The pre-build: ONE import brings in the whole lib/ and boots Alpine — no",
-"per-file gh.load chain. ?use=<ref> re-pins to that ref for review, loaded by",
-"fetch + blob-import from raw.githubusercontent (not jsDelivr's /gh/ CDN,",
-"whose branch-tip listing lags a fresh push ~12h), with cache: 'no-store' so a",
-"moving branch ref is not served from the HTTP cache."
-],[],[]]
+["header","One call brings in the whole of lib/ (dist/web-tools.js) and starts Alpine.",[],[]]
 ]],
 ["pages/demos/repo-drag.html",[
 ["comment","The selection's ref when a renderer stamped one, else the default branch.",[],[]]
@@ -171764,20 +171746,6 @@
 "this browser and reset by a double-click."
 ],[],[]],
 
-["comment","The library says what else did not load (lib/gh-auth.js), once it is here.",[],[]],
-
-["comment",[
-"the #gz= codec",
-"the track",
-"the seam between map and step",
-"a changed sentence's change container"
-],[],[]],
-
-["comment",[
-"the background mark on a change",
-"and the tip it opens  // a file's peek card, from its icon in a node or its link on a card"
-],[],[]],
-
 ["comment","Text with `code` spans, built as nodes so nothing in the payload is HTML.",[],[]],
 
 ["comment",[
@@ -172200,7 +172168,7 @@
 "drawn, and docs/idea-board.md states the address grammar and the fields.",
 "This page brings the window and the address (#src= or #gh=, #gz=, #user-call=); with",
 "none it draws demos/idea-board.json. The component loads the kits it draws",
-"with, so the module below imports the pre-build and nothing else."
+"with."
 ],["docs/idea-board.md"],[]],
 
 ["comment",[
@@ -172340,25 +172308,8 @@
 "The records are private, so #id= and #gh= read through the viewer's stored",
 "token; #gz= carries the text and needs none.",
 "",
-"?use=<branch|tag|sha> pins this page's own lib chain to a ref, as on",
-"session.html, fetched with `cache: 'no-store'`."
+"?use=<branch|tag|sha> chooses the version of the library (lib/start.js)."
 ],["docs/forms/README.md"],[]],
-
-["comment",[
-"The ready gate: importing the pre-build boots Alpine as part of the",
-"import, so this page's own gh.load calls have not run by the time a",
-"component's init() does. Full account in pages/branch.html."
-],[],[]],
-
-["comment",[
-"A boot failure has to say so: the body is x-cloak until Alpine starts,",
-"so a throw here would otherwise leave a white page (session.html)."
-],[],[]],
-
-["comment",[
-"the #gz= codec",
-"the record's reader"
-],[],[]],
 
 ["comment","Shown only while no record is named: the page's one way in.",[],[]],
 
@@ -172430,8 +172381,6 @@
 "input for it, over a footer with the output's flair, verdict and note. A",
 "block of an input belongs to the assignment its id names, else to all."
 ],["docs/envelopes/inspection.md"],[]],
-
-["comment","The library says what else did not load (lib/gh-auth.js), once it is here.",[],[]],
 
 ["comment",[
 "The sample: two of the house style's rules, as a preference flagger",
@@ -173143,7 +173092,7 @@
 "inquiryBrief; the floor panel's Propositions tab opens this page in the",
 "app's page area.",
 "",
-"?use=<branch|tag|sha> pins the lib chain to a ref, as on inquiry.html."
+"?use=<branch|tag|sha> chooses the version of the library (lib/start.js)."
 ],[],[]],
 
 ["comment","THE VIEW IS NOT HERE: alpineComponents/matter-brief.js, mounted below.",[],[]],
@@ -173309,10 +173258,6 @@
 "else over it where there is more room, centred, inside the window. A",
 "scroll of the stage closes it (@scroll), so it is placed only on open."
 ],[],[]],
-
-["comment","The library says what else did not load (lib/gh-auth.js), once it is here.",[],[]],
-
-["comment","The kits this page reads beyond the pre-build's boot list, behind the ready gate init() awaits.",[],[]],
 
 ["comment","The key to size and to the underline, read before the words.",[],[]],
 
@@ -173535,10 +173480,6 @@
 "draws an arrow to the words it stands for, and the sentence's own words stay",
 "as written."
 ],["docs/envelopes/passage-reading.md"],[]],
-
-["comment","The library says what else did not load (lib/gh-auth.js), once it is here.",[],[]],
-
-["comment","the #gz= codec",[],[]],
 
 ["comment",[
 "An atom's type: what kind of statement it is, shown as an icon on every atom,",
@@ -174899,8 +174840,7 @@
 "The record is alpineComponents/probe-record.js, the same component the",
 "Activity group's Research pane (?view=research) shows as its detail, so the",
 "page and the pane draw one body. This page only boots the library and mounts",
-"it on the address. ?use=<ref> pins this page's lib chain to a ref, as on",
-"session.html."
+"it on the address."
 ],["docs/probes.md"],[]]
 ]],
 ["pages/reception.html",[
@@ -175280,19 +175220,7 @@
 "patches, capped) for pasting into an LLM session — the return path from a",
 "review to a working session.",
 "",
-"?use=<branch|tag|sha> pins this page's own lib chain to a ref (the repo's",
-"standard preview mechanism). The reffed bundle loads by fetch + blob-import",
-"from raw.githubusercontent, not jsDelivr's /gh/ CDN whose branch-tip listing",
-"lags a fresh push ~12h. The fetch sets `cache: 'no-store'`, since a branch",
-"ref moves and the HTTP cache is keyed by URL alone (2026-08-07)."
-],[],[]],
-
-["comment",[
-"The ready gate: importing the pre-build boots Alpine as part of the import, so",
-"this page's own gh.load calls below have not run by the time a component's",
-"init() does. The promise is created here, above the module, because a",
-"component that starts during the import would otherwise find it undefined.",
-"Full account in pages/branch.html, where the failure was first measured."
+"?use=<branch|tag|sha> chooses the version of the library (lib/start.js)."
 ],[],[]],
 
 ["comment","── Empty state: paste anything, or spell out the target ──────────────",[],[]],
@@ -175328,12 +175256,6 @@
 "deletion (which is why they address SHAs, not the merged branch names).",
 "They also make the empty state actionable inside a toss, where the address",
 "fragment cannot reach the rendered page (srcdoc iframe = empty hash)."
-],[],[]],
-
-["comment",[
-"Before boot(), which reads window.reviewTarget: Alpine booted inside the",
-"pre-build's import, so this page's own gh.load chain has not run yet.",
-"See the gate above the module script."
 ],[],[]],
 
 ["comment",[
@@ -175879,7 +175801,7 @@
 "",
 "The survey file is written beside its survey.md. Read through the viewer's",
 "stored token, since surveys live in the private store, as user-call.html",
-"reads a call. ?use=<ref> pins the lib chain to a ref.",
+"reads a call.",
 "",
 "The list gives the next steps first, then the items in groups. `by` picks",
 "the grouping: a workstream is the items joined by the survey's connections",
@@ -175936,6 +175858,18 @@
 ]],
 ["pages/session.html",[
 ["header",[
+"#id=<short id>&user-call=<slug> (or `call`) names a user call, which the",
+"app answers: a documentation call in the Docs view, any other in Calls.",
+"It is sent there before anything loads. Waiting for this page to read the",
+"session and list its calls, to learn the call's kind, was the long way",
+"round (2026-12-07); the Docs view hands a call of another kind on to",
+"Calls itself (waiting.js, focusCall). An address naming the session by",
+"gh= or branch= still goes the long way (session-brief.js, loadCalls),",
+"since only the record knows its short id. A blob frame's address is its",
+"host's, so a toss keeps this page."
+],[],[]],
+
+["comment",[
 "Typography rides along, as it does on chat-results.html: chat-render's",
 "prose runs are markdown, and Tailwind's preflight strips list markers, so",
 "without it a bulleted reply renders as unmarked lines that read as",
@@ -175984,51 +175918,8 @@
 "states each gap in the deck's first card rather than letting an absence read",
 "as a quiet session. Nothing here reconstructs what was never captured.",
 "",
-"?use=<branch|tag|sha> pins this page's own lib chain to a ref, fetched from",
-"raw.githubusercontent. The blob import passes the module cache and no-store the",
-"HTTP one: without them a branch, which moves, shows an earlier push's bundle."
+"?use=<branch|tag|sha> chooses the version of the library (lib/start.js)."
 ],[],[]],
-
-["comment",[
-"The ready gate: importing the pre-build boots Alpine as part of the import, so",
-"this page's own gh.load calls below have not run by the time a component's",
-"init() does. The promise is created here, above the module, because a",
-"component that starts during the import would otherwise find it undefined.",
-"Full account in pages/branch.html, where the failure was first measured."
-],[],[]],
-
-["comment",[
-"#id=<short id>&user-call=<slug> (or `call`) names a user call, which the",
-"app answers: a documentation call in the Docs view, any other in Calls.",
-"It is sent there before anything loads. Waiting for this page to read the",
-"session and list its calls, to learn the call's kind, was the long way",
-"round (2026-12-07); the Docs view hands a call of another kind on to",
-"Calls itself (waiting.js, focusCall). An address naming the session by",
-"gh= or branch= still goes the long way (session-brief.js, loadCalls),",
-"since only the record knows its short id. A blob frame's address is its",
-"host's, so a toss keeps this page."
-],[],[]],
-
-["comment",[
-"Alpine removes x-cloak, and only that shows this page, so a throw anywhere here",
-"has to remove it and say what failed. In inline styles: the stylesheet may have",
-"failed for the same reason."
-],[],[]],
-
-["comment",[
-"The ref is echoed because a MISTYPED one is the common case and it is the",
-"one thing the reader can check without a console."
-],[],[]],
-
-["comment",[
-"swipe-deck owns the track and the takeover; chat-render renders a turn;",
-"session-render sits on both, and session-export reads session-render, so",
-"the chain is strictly ordered from the bottom up."
-],[],[]],
-
-["comment","the #gz= codec",[],[]],
-
-["comment","and the console still gets the stack",[],[]],
 
 ["comment",[
 "min-h and not h: a record taller than the screen is cut off otherwise.",
@@ -176064,11 +175955,6 @@
 ["comment",[
 "Whether this PAGE sits in an iframe (a toss). Not handed to the brief;",
 "it decides only whether a named session opens in the takeover."
-],[],[]],
-
-["comment",[
-"Before anything reads window.sessionRender: Alpine booted inside the",
-"pre-build's import, so this page's own chain has not run yet."
 ],[],[]],
 
 ["comment",[
@@ -176345,7 +176231,6 @@
 "  &registry=owner/repo          another registry than web-tools-private",
 "  #gz=<base64url gzip>          the request inline, for a reader with no",
 "                                token; submitting still needs one",
-"A ?use=<ref> loads that ref's bundle, as on every page.",
 "",
 "Answers are kept in this browser until submit, because opening a Shortcuts",
 "link leaves Safari and iOS may reload the tab on the way back: the words in",
@@ -177192,8 +177077,7 @@
 "pane beside this one. The page opts out of the FAB (data-no-fab): in a",
 "column this narrow the FAB covers the draft box.",
 "",
-"  #id=<short>   the session in focus",
-"  ?use=<ref>    pins the lib chain, as session.html's does"
+"  #id=<short>   the session in focus"
 ],[],["inquiries/session-companion-k7rm2q.md"]],
 
 ["comment",[
@@ -177778,11 +177662,8 @@
 "the component session.html mounts (alpineComponents/session-brief.js), so",
 "stepping between them needs no navigation between pages.",
 "",
-"  #open=<program>   opens the deck on that program's session",
-"  ?use=<ref>        pins the lib chain, as session.html's does"
+"  #open=<program>   opens the deck on that program's session"
 ],[],[]],
-
-["comment","session.html's chain: the deck's slides are session briefs.",[],[]],
 
 ["comment",[
 "One row per program. The columns line up from lg, so the five compare",
@@ -177933,19 +177814,6 @@
 "takes them back to the start and brings them in one at a time; the arrows",
 "there, a swipe on the detail and the arrow keys move by step."
 ],["docs/text-fields.csv","pages/demos/stepwise-run-template.md"],[]],
-
-["comment","The library says what else did not load (lib/gh-auth.js), once it is here.",[],[]],
-
-["comment",[
-"the #gz= codec",
-"the track",
-"the seams between list and detail",
-"the list over the detail",
-"Markdown to HTML",
-"the redline",
-"skills/peeves/peeves.csv",
-"a peeve pill's name and sentence"
-],[],[]],
 
 ["comment","Leading frontmatter, split from the body it heads.",[],[]],
 
@@ -180135,10 +180003,7 @@
 "the deck the session panel's cards button opens) at this turn, with the",
 "turn's files and notes (kits/turn-view.js) a level down from its card;",
 "closing goes to the turn's card on session.html. Inside a toss it stays",
-"the inline view. Inquiry one-turn-view-mr3l9p settled this form.",
-"",
-"Boot is session.html's: the pre-build, then the kits by name; the ready gate",
-"is the same promise for the same reason (pages/branch.html has the account)."
+"the inline view. Inquiry one-turn-view-mr3l9p settled this form."
 ],[],[]],
 
 ["comment",[
@@ -180244,8 +180109,7 @@
 "Read through the viewer's stored token, since calls usually live in the",
 "private store. Also read from ?query, for a context that strips fragments.",
 "An address with no @ref is main, whatever refs= chooses: the form writes the",
-"answer back where it read the call.",
-"?use=<ref> pins this page's lib chain to a ref, as session.html's does."
+"answer back where it read the call."
 ],["docs/envelopes/user-call.md"],[]],
 
 ["comment",[
@@ -184173,8 +184037,8 @@
 
 ["comment",[
 "Booting the web-tools loader, which loads the kit itself when a fragment asks",
-"for a look marker (lib/gh-boot.js, LOOK_BOOT): an import of entry.js or",
-"gh-api.js, or of a pre-build."
+"for a look marker (lib/gh-boot.js, LOOK_BOOT): an import of entry.js,",
+"start.js or gh-api.js, or of a pre-build."
 ],[],[]],
 
 ["docstring","Whether a look link reaches this page without the toss renderer.",[],[]],
@@ -185257,9 +185121,10 @@
 
 ["docstring",[
 "lib path -> the pages that load it. Read from the pages themselves: a",
-"gh.load argument is a path under lib/, and a page importing the pre-build",
-"adopts the whole of it. Derived rather than declared, because a declared",
-"copy is a second list to keep in step with the imports it describes.",
+"gh.load argument, or a file of the list a page gives lib/start.js, is a path",
+"under lib/, and a page on a pre-build adopts the whole of it. Derived rather",
+"than declared, because a declared copy is a second list to keep in step with",
+"the imports it describes.",
 "",
 "The third map is the pages that load a lib file by a relative <script src>",
 "(pages/doc-growth.html loads its kit that way). ?use= is a loader",
