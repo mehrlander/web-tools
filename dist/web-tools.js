@@ -141719,615 +141719,6 @@ window.FabTuck = {\n\
                    linkRepoFiles, linkInRepo, repoPath, chain, headOf, _slugify: slugify };\n\
 })();\n\
 ",
-  "lib/kits/md-edit-studio.js": " \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-(() => {\n\
-  window.mdEditVariants = window.mdEditVariants || {};\n\
-  const VARIANTS = window.mdEditVariants;\n\
-  if (VARIANTS.studio) return;\n\
-\n\
-\n\
-  const el = (tag, attrs = {}, ...kids) => {\n\
-    const n = document.createElement(tag);\n\
-    for (const [k, v] of Object.entries(attrs)) {\n\
-      if (v == null || v === false) continue;\n\
-      if (k === 'text') n.textContent = v;\n\
-      else if (k === 'class') n.className = v;\n\
-      else n.setAttribute(k, v === true ? '' : v);\n\
-    }\n\
-    for (const k of kids.flat()) if (k != null && k !== false) n.append(k);\n\
-    return n;\n\
-  };\n\
-  const icon = (name, cls = '') => el('i', { class: ('ph ' + name + ' ' + cls).trim(), 'aria-hidden': 'true' });\n\
-  const spin = () => el('span', { class: 'loading loading-spinner loading-xs mt-0.5 shrink-0' });\n\
-\n\
-  const MAC = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '');\n\
-  const keyName = (k) => (MAC ? '⌘' : 'Ctrl+') + k;\n\
-  const isMod = (e) => (MAC ? e.metaKey : e.ctrlKey) && !e.altKey;\n\
-\n\
-  const BY_KEY = { b: 'bold', i: 'italic', k: 'link' };\n\
-\n\
-  const LEVEL = {\n\
-    warn: ['ph-warning', 'text-warning'], ok: ['ph-check-circle', 'text-success'],\n\
-    info: ['ph-info', 'text-base-content/60'], bad: ['ph-x-circle', 'text-error'],\n\
-  };\n\
-\n\
-  const RENDER_MS = 300;\n\
-  const ASYNC_MS = 800;\n\
-  const KEYBOARD = 120;\n\
-  const PREF = 'mdEdit:studio';\n\
-\n\
-  const TA = 'absolute inset-0 block size-full resize-none appearance-none rounded-none border-0 bg-transparent '\n\
-           + 'font-mono text-base text-base-content outline-none caret-[var(--color-primary)]';\n\
-  const NUM = 'absolute left-0 top-0 w-12 select-none pr-4 text-right font-mono text-xs tabular-nums';\n\
-\n\
-  function mount(api) {\n\
-    let alive = true;\n\
-    const off = [];\n\
-    const on = (t, ev, fn, o) => { if (!t) return; t.addEventListener(ev, fn, o); off.push(() => t.removeEventListener(ev, fn, o)); };\n\
-    const later = (fn, ms) => { const id = setTimeout(() => { if (alive) fn(); }, ms); off.push(() => clearTimeout(id)); return id; };\n\
-\n\
-\n\
-    const prefs = (() => { try { return JSON.parse(localStorage.getItem(PREF) || '{}') || {}; } catch { return {}; } })();\n\
-    let view = prefs.view === 'clean' ? 'clean' : 'changes';\n\
-    let split = Number.isFinite(prefs.split) ? Math.min(80, Math.max(20, prefs.split)) : 42;\n\
-    let userOpen = prefs.open !== false;\n\
-    const savePrefs = () => { try { localStorage.setItem(PREF, JSON.stringify({ view, split, open: userOpen })); } catch {   } };\n\
-\n\
-    const addr = api.addr || {};\n\
-    const base = String(addr.path || '').split('/').pop();\n\
-    const de = document.documentElement, bd = document.body;\n\
-\n\
-\n\
-\n\
-\n\
-    const cancel = el('button', {\n\
-      type: 'button', class: 'btn btn-ghost btn-sm pointer-coarse:btn-md min-w-9 shrink-0 px-2 pointer-coarse:min-w-10',\n\
-      'data-md-edit-cancel': '',\n\
-    }, icon('ph-x', 'text-lg'), el('span', { class: 'sr-only', text: 'Close' }));\n\
-\n\
-    const title = el('div', { class: 'truncate text-sm font-semibold leading-5', text: api.title });\n\
-    const sub = el('div', { class: 'flex h-4 min-w-0 items-center gap-1.5 font-mono text-xs leading-4 text-base-content/60' });\n\
-    const titleBox = el('div', { class: 'min-w-0 flex-1 pl-1' }, title, sub);\n\
-    const where = el('span', { class: 'truncate' });\n\
-    const restoredEl = el('span', { class: 'flex items-center gap-1 font-sans' },\n\
-      icon('ph-clock-counter-clockwise'), el('span', { text: 'Draft restored' }));\n\
-\n\
-    const plus = el('span', { class: 'text-success' }), minus = el('span', { class: 'text-error' });\n\
-    const delta = el('span', { class: 'flex shrink-0 items-center gap-1.5 font-mono text-xs tabular-nums', hidden: true }, plus, minus);\n\
-\n\
-    const chipIcon = icon('ph-check-circle', 'text-lg');\n\
-    const chipN = el('span', { class: 'font-mono text-xs tabular-nums', hidden: true });\n\
-    const chip = el('button', {\n\
-      type: 'button', class: 'btn btn-ghost btn-sm pointer-coarse:btn-md shrink-0 gap-1 px-2',\n\
-      'aria-label': 'Checks', 'aria-expanded': 'false', 'data-title-tip': 'Checks', hidden: true,\n\
-    }, chipIcon, chipN);\n\
-\n\
-    const publish = el('button', {\n\
-      type: 'button', class: 'btn btn-primary btn-sm pointer-coarse:btn-md shrink-0 px-4',\n\
-      'data-md-edit-publish': '', 'data-title-tip': 'Publish ' + keyName(MAC ? '↵' : 'Enter'),\n\
-    }, 'Publish');\n\
-\n\
-    const sw = api.compareSwitch();\n\
-    const right = el('div', { class: 'flex shrink-0 items-center gap-1 sm:gap-2' });\n\
-    const head = el('header', {\n\
-      class: 'relative z-20 flex h-14 shrink-0 items-center gap-1 border-b border-base-300 px-1.5 sm:gap-2 sm:px-3',\n\
-    }, cancel, titleBox, right);\n\
-    const swRow = el('div', { class: 'flex shrink-0 justify-center border-b border-base-300 px-2 py-1.5', hidden: true });\n\
-\n\
- \n\
-    const lines = el('div', { class: 'absolute inset-x-0 top-0' });\n\
-    const back = el('div', { class: 'pointer-events-none absolute inset-0 overflow-hidden', 'aria-hidden': 'true' }, lines);\n\
-    const ta = el('textarea', {\n\
-      class: TA, 'data-md-edit-source': '', 'aria-label': 'Markdown of § ' + api.title,\n\
-      spellcheck: 'true', autocapitalize: 'sentences', wrap: 'soft',\n\
-    });\n\
-    const mirror = el('div', {\n\
-      class: 'invisible pointer-events-none absolute left-0 top-0 h-0 overflow-hidden whitespace-pre-wrap break-words font-mono text-base',\n\
-      'aria-hidden': 'true',\n\
-    });\n\
-    const srcCol = el('section', { class: 'relative flex min-h-0 min-w-0 flex-1 flex-col', 'aria-label': 'Markdown' },\n\
-      el('div', { class: 'relative min-h-0 flex-1' }, back, ta, mirror));\n\
-\n\
- \n\
-    const grip = el('span', { class: 'pointer-events-none absolute left-1/2 top-1.5 h-1 w-9 -translate-x-1/2 rounded-full bg-base-content/20', 'aria-hidden': 'true' });\n\
-    const tab = (id, glyph, label) => el('button', { type: 'button', role: 'tab', class: 'tab gap-1.5', 'data-md-edit-tab': id },\n\
-      icon(glyph), el('span', { text: label }));\n\
-    const tChanges = tab('changes', 'ph-git-diff', 'Changes'), tClean = tab('clean', 'ph-eye', 'Clean');\n\
-    const tabs = el('div', { class: 'tabs tabs-box tabs-xs pointer-coarse:tabs-sm', role: 'tablist', 'aria-label': 'Reading' }, tChanges, tClean);\n\
-    const fold = el('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-square pointer-coarse:btn-md' }, icon('ph-caret-down', 'text-lg'));\n\
-    const bar = el('div', {}, grip, tabs, el('div', { class: 'flex-1' }), fold);\n\
-    const host = el('div', { class: 'min-w-0' }, el('span', { class: 'loading loading-spinner loading-sm opacity-40' }));\n\
-    const pane = el('div', { class: 'min-h-0 flex-1 overflow-y-auto overscroll-contain' }, host);\n\
-    const readCol = el('section', { 'aria-label': 'Reading' }, bar, pane);\n\
-\n\
-    const body = el('div', { class: 'relative flex min-h-0 flex-1' }, srcCol, readCol);\n\
-\n\
- \n\
-    const list = el('ul', { class: 'grid gap-0.5 text-sm' });\n\
-    const closeX = el('button', { type: 'button', class: 'btn btn-ghost btn-xs btn-square pointer-coarse:btn-sm', 'aria-label': 'Close checks' }, icon('ph-x'));\n\
-    const sheet = el('div', { role: 'dialog', 'aria-label': 'Checks', hidden: true },\n\
-      el('div', { class: 'flex items-center justify-between pb-1 pl-2' },\n\
-        el('span', { class: 'text-xs font-medium text-base-content/60', text: 'Checks' }), closeX),\n\
-      list);\n\
-    const scrim = el('div', { class: 'absolute inset-0 z-30 bg-black/30', hidden: true });\n\
-\n\
-    const root = el('div', {\n\
-      class: 'fixed inset-x-0 top-0 z-[90] flex h-dvh touch-manipulation flex-col overflow-hidden overscroll-none bg-base-100 text-base-content',\n\
-      'data-md-edit-variant': 'studio', 'data-annotate-ui': '',\n\
-      role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Edit § ' + api.title,\n\
-    }, head, swRow, body, scrim);\n\
-\n\
- \n\
-    let wide = null, kb = false, peek = false;\n\
- \n\
- \n\
- \n\
-    const vv = window.visualViewport;\n\
-    let baseH = Math.max(vv ? vv.height : 0, innerHeight), baseW = innerWidth;\n\
-    const isWide = () => innerWidth >= 768 && Math.max(baseH, innerHeight) >= 480;\n\
-    const shown = () => wide || (kb ? peek : userOpen);\n\
-\n\
-    const applySplit = () => {\n\
-      if (wide) { readCol.style.height = ''; pane.hidden = false; return; }\n\
-      const s = shown();\n\
-      readCol.style.height = s ? split + '%' : '';\n\
-      pane.hidden = !s;\n\
-      const label = s ? 'Fold the reading' : 'Open the reading';\n\
-      fold.setAttribute('aria-label', label);\n\
-      fold.setAttribute('data-title-tip', label);\n\
-      fold.setAttribute('aria-expanded', String(s));\n\
-      fold.firstElementChild.className = 'ph ' + (s ? 'ph-caret-down' : 'ph-caret-up') + ' text-lg';\n\
-    };\n\
-    const setShown = (v) => {\n\
-      if (kb) peek = v; else { userOpen = v; savePrefs(); }\n\
-      applySplit();\n\
-      measureSoon();\n\
-    };\n\
-\n\
-    const layout = () => {\n\
-      const w = isWide();\n\
-      if (w === wide) return false;\n\
-      wide = w;\n\
-      root.dataset.layout = w ? 'wide' : 'stacked';\n\
-      body.classList.toggle('flex-col', !w);\n\
-      ta.className = TA + ' ' + (w ? 'pl-14 pr-6 py-5 leading-7' : 'px-4 py-3 leading-relaxed');\n\
-      readCol.className = 'relative flex min-h-0 min-w-0 flex-col '\n\
-        + (w ? 'flex-1 border-l border-base-300' : 'shrink-0 border-t border-base-300');\n\
-      bar.className = 'relative flex shrink-0 items-center gap-2 px-2 '\n\
-        + (w ? 'h-10 border-b border-base-300' : 'h-12 pt-1.5 cursor-row-resize touch-none select-none');\n\
-      grip.hidden = fold.hidden = w;\n\
-      host.className = 'min-w-0 ' + (w ? 'px-6 py-5' : 'px-4 pt-1 pb-3');\n\
-      if (w) right.replaceChildren(...[delta, chip, sw && el('span', { class: 'mx-1 h-5 w-px bg-base-300', 'aria-hidden': 'true' }), sw, publish].filter(Boolean));\n\
-      else { right.replaceChildren(chip, publish); if (sw) swRow.append(sw); }\n\
-      swRow.hidden = w || !sw || kb;\n\
-      if (checksOpen) closeChecks();\n\
-      paintSub();\n\
-      applySplit();\n\
-      measureSoon();\n\
-      return true;\n\
-    };\n\
-\n\
-\n\
-    const fit = () => {\n\
-      if (!alive) return;\n\
-      if (innerWidth !== baseW) { baseW = innerWidth; baseH = Math.max(vv ? vv.height : 0, innerHeight); }\n\
-      layout();\n\
-      if (vv) {\n\
-        const zoomed = Math.abs((vv.scale || 1) - 1) > 0.01;\n\
-        root.style.top = zoomed ? '' : vv.offsetTop + 'px';\n\
-        root.style.height = zoomed ? '' : vv.height + 'px';\n\
-        if (!zoomed) baseH = Math.max(baseH, vv.height);\n\
-        const up = !zoomed && api.narrow() && document.activeElement === ta && vv.height < baseH - KEYBOARD;\n\
-        if (up !== kb) { kb = up; if (!kb) peek = false; applySplit(); }\n\
-      }\n\
- \n\
-      swRow.hidden = wide || !sw || kb;\n\
-      measureSoon();\n\
-    };\n\
-\n\
-\n\
-    let rows = [], warnAt = new Set(), curLine = -1, lineH = '', raf = 0;\n\
-    const lineEl = () => el('div', { class: 'absolute inset-x-0' },\n\
-      el('div', { class: 'absolute inset-0 bg-warning/10' }),\n\
-      el('div', { class: 'absolute bottom-0 left-0 top-0 w-[3px] rounded-r-sm bg-warning' }),\n\
-      el('span', { class: NUM }));\n\
-    const scrollPaint = () => { lines.style.transform = 'translateY(' + (-ta.scrollTop) + 'px)'; };\n\
-    const paint = () => {\n\
-      while (lines.childElementCount < rows.length) lines.append(lineEl());\n\
-      while (lines.childElementCount > rows.length) lines.lastElementChild.remove();\n\
-      rows.forEach((r, i) => {\n\
-        const d = lines.children[i], [band, mark, num] = d.children;\n\
-        d.style.top = r.top + 'px';\n\
-        d.style.height = r.h + 'px';\n\
-        const warn = warnAt.has(i);\n\
-        band.hidden = mark.hidden = !warn;\n\
-        num.hidden = !wide;\n\
-        if (!wide) return;\n\
-        num.textContent = String((api.fileLine || 1) + i);\n\
-        num.style.lineHeight = lineH;\n\
-        num.className = NUM + (warn ? ' font-semibold text-warning' : i === curLine ? ' text-base-content/70' : ' text-base-content/30');\n\
-      });\n\
-      scrollPaint();\n\
-    };\n\
-    const measure = () => {\n\
-      if (!alive) return;\n\
-      const cs = getComputedStyle(ta);\n\
-      const pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0, pt = parseFloat(cs.paddingTop) || 0;\n\
-      const w = ta.clientWidth - pl - pr;\n\
-      if (w <= 0) return;\n\
-      lineH = cs.lineHeight;\n\
-      mirror.style.width = w + 'px';\n\
-      mirror.style.lineHeight = lineH;\n\
-      const src = ta.value.split('\\n');\n\
-      while (mirror.childElementCount < src.length) mirror.append(el('div'));\n\
-      while (mirror.childElementCount > src.length) mirror.lastElementChild.remove();\n\
-      src.forEach((l, i) => { const d = mirror.children[i], t = l || '\\u200b'; if (d.textContent !== t) d.textContent = t; });\n\
-      let y = pt;\n\
-      rows = src.map((_, i) => { const h = mirror.children[i].offsetHeight; const r = { top: y, h }; y += h; return r; });\n\
-      paint();\n\
-      fabLift();\n\
-    };\n\
- \n\
- \n\
-\n\
- \n\
-    const fabWas = bd.style.getPropertyValue('--fab-bottom');\n\
-    const fabSet = (px) => {\n\
-      if (px) bd.style.setProperty('--fab-bottom', 'calc(' + Math.round(px) + 'px + 0.75rem)');\n\
-      else if (fabWas) bd.style.setProperty('--fab-bottom', fabWas);\n\
-      else bd.style.removeProperty('--fab-bottom');\n\
-    };\n\
-    const fabLift = () => {\n\
-      if (!alive || wide) return fabSet(0);\n\
-      if (checksOpen) return fabSet(sheet.offsetHeight);\n\
-      fabSet(shown() ? 0 : readCol.offsetHeight);\n\
-    };\n\
-    off.push(() => fabSet(0));\n\
-    const measureSoon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; measure(); }); };\n\
-    const caretLine = () => {\n\
-      const c = document.activeElement === ta ? ta.value.slice(0, ta.selectionStart).split('\\n').length - 1 : -1;\n\
-      if (c !== curLine) { curLine = c; if (wide) paint(); }\n\
-    };\n\
-\n\
- \n\
-    let found = [], restoredOn = !!api.restored;\n\
-    let asyncText = null, asyncRows = null, asyncSeq = 0, asyncT = 0, checksOpen = false;\n\
-    const paintSub = () => {\n\
-      where.textContent = (wide ? addr.path : base) + ' · ' + addr.ref;\n\
-      if (restoredOn) sub.replaceChildren(restoredEl);\n\
-      else if (!wide && !delta.hidden) sub.replaceChildren(delta);\n\
-      else sub.replaceChildren(where);\n\
-      if (wide && delta.parentNode !== right) right.prepend(delta);\n\
-    };\n\
-    const update = () => {\n\
-      const text = ta.value;\n\
-      const d = api.changed(text);\n\
-      found = d.any ? api.check(text) : [];\n\
-      warnAt = new Set(found.filter(c => c.level === 'warn' && c.at).flatMap(c => c.at));\n\
-      plus.textContent = '+' + d.added;\n\
-      minus.textContent = '−' + d.removed;\n\
-      delta.hidden = !d.any;\n\
-      const settled = asyncText === text && asyncRows ? asyncRows : [];\n\
-      const n = [...found, ...settled].filter(c => c.level === 'warn').length;\n\
-      chip.hidden = !d.any;\n\
-      chipIcon.className = 'ph text-lg ' + (n ? 'ph-warning text-warning' : 'ph-check-circle text-base-content/50');\n\
-      chipN.textContent = String(n);\n\
-      chipN.hidden = !n;\n\
-      chip.setAttribute('aria-label', n ? 'Checks: ' + window.plural(n, 'warning') : 'Checks');\n\
-      publish.disabled = !d.any;\n\
-      paintSub();\n\
-      if (checksOpen) paintChecks();\n\
-    };\n\
-\n\
- \n\
-    let seq = 0, renderT = 0, driver = 'src';\n\
-    const follow = (a, b) => {\n\
-      const ma = a.scrollHeight - a.clientHeight, mb = b.scrollHeight - b.clientHeight;\n\
-      if (mb > 0) b.scrollTop = ma > 0 ? (a.scrollTop / ma) * mb : 0;\n\
-    };\n\
- \n\
- \n\
-    const render = async () => {\n\
-      clearTimeout(renderT);\n\
-      const my = ++seq, text = ta.value, scratch = el('div');\n\
-      try {\n\
-        if (view === 'clean') api.preview(scratch, text);\n\
-        else await api.changes(scratch, text);\n\
-      } catch {\n\
-        scratch.replaceChildren(el('pre', { class: 'whitespace-pre-wrap font-mono text-sm', text }));\n\
-      }\n\
-      if (!alive || my !== seq) return;\n\
-      host.replaceChildren(...scratch.childNodes);\n\
-      if (driver === 'src') follow(ta, pane);\n\
-    };\n\
-    const setView = (v) => {\n\
-      view = v;\n\
-      savePrefs();\n\
-      for (const [b, id] of [[tChanges, 'changes'], [tClean, 'clean']]) {\n\
-        b.classList.toggle('tab-active', id === v);\n\
-        b.setAttribute('aria-selected', String(id === v));\n\
-      }\n\
-      if (!shown()) setShown(true);\n\
-      render();\n\
-    };\n\
-\n\
- \n\
- \n\
- \n\
-    const pendingRows = (text) => {\n\
-      const out = [];\n\
-      const n = window.mdEdit && window.mdEdit.newLinks ? window.mdEdit.newLinks(api.original, text).length : 0;\n\
-      if (n) out.push({ level: 'wait', text: 'Checking ' + window.plural(n, 'new link') });\n\
-      const a = found.find(r => r.id === 'anchor');\n\
-      if (a) out.push({ level: 'wait', text: 'Looking for links to #' + a.slug + ' in other files' });\n\
-      return out;\n\
-    };\n\
-    const lineStart = (v, i) => { let at = 0; for (let k = 0; k < i; k++) { const nl = v.indexOf('\\n', at); if (nl < 0) return v.length; at = nl + 1; } return at; };\n\
-    const select = (a, b) => {\n\
-      ta.focus({ preventScroll: true });\n\
-      ta.setSelectionRange(a, b);\n\
-      driver = 'src';\n\
-      const r = rows[ta.value.slice(0, a).split('\\n').length - 1];\n\
-      if (r) ta.scrollTop = Math.max(0, r.top - ta.clientHeight / 3);\n\
-      caretLine();\n\
-    };\n\
- \n\
-\n\
-    const jump = (c, btn) => {\n\
-      const v = ta.value;\n\
-      if (c.at && c.at.length) {\n\
-        const k = (+btn.dataset.step || 0) % c.at.length;\n\
-        btn.dataset.step = String(k + 1);\n\
-        const a = lineStart(v, c.at[k]), nl = v.indexOf('\\n', a);\n\
-        if (!wide) closeChecks();\n\
-        select(a, nl < 0 ? v.length : nl);\n\
-      } else if (c.targets && c.targets.length) {\n\
-        const a = v.indexOf(c.targets[0]);\n\
-        if (a < 0) return;\n\
-        if (!wide) closeChecks();\n\
-        select(a, a + c.targets[0].length);\n\
-      }\n\
-    };\n\
-    const checkRow = (c) => {\n\
-      const [glyph, tone] = LEVEL[c.level] || LEVEL.info;\n\
-      const mark = c.level === 'wait' ? spin() : icon(glyph, tone + ' mt-0.5 shrink-0');\n\
-      const text = el('span', { class: 'min-w-0 flex-1', text: c.text });\n\
-      const goes = (c.at && c.at.length) || (c.targets && c.targets.length);\n\
-      if (!goes) return el('li', { class: 'flex items-start gap-2 px-2 py-1.5' }, mark, text);\n\
-      const tail = c.at && c.at.length\n\
-        ? el('span', { class: 'mt-0.5 shrink-0 font-mono text-xs text-base-content/50', text: 'L' + ((api.fileLine || 1) + c.at[0]) })\n\
-        : icon('ph-caret-right', 'mt-1 shrink-0 text-base-content/40');\n\
-      const b = el('button', {\n\
-        type: 'button', class: 'flex w-full items-start gap-2 rounded-field px-2 py-1.5 text-left hover:bg-base-200 pointer-coarse:py-2.5',\n\
-      }, mark, text, tail);\n\
-      b.addEventListener('click', () => jump(c, b));\n\
-      return el('li', {}, b);\n\
-    };\n\
-    const paintChecks = () => {\n\
-      const text = ta.value;\n\
-      const rowsOut = found.length ? [...found] : [{ level: 'ok', text: 'Heading and level kept' }];\n\
-      if (asyncText === text && asyncRows) rowsOut.push(...asyncRows);\n\
-      else rowsOut.push(...pendingRows(text));\n\
-      list.replaceChildren(...rowsOut.map(checkRow));\n\
-    };\n\
-    const runAsync = (ms = ASYNC_MS) => {\n\
-      clearTimeout(asyncT);\n\
-      const text = ta.value;\n\
-      if (asyncText === text || !api.changed(text).any) return;\n\
-      asyncT = setTimeout(async () => {\n\
-        if (!alive) return;\n\
-        const my = ++asyncSeq;\n\
-        let got;\n\
-        try { got = await api.checkAsync(text); }\n\
-        catch { got = [{ level: 'info', text: 'Could not run the network checks' }]; }\n\
-        if (!alive || my !== asyncSeq) return;\n\
-        asyncText = text;\n\
-        asyncRows = got || [];\n\
-        update();\n\
-      }, ms);\n\
-    };\n\
-    const openChecks = () => {\n\
-      checksOpen = true;\n\
-      sheet.className = wide\n\
-        ? 'absolute right-2 top-full z-30 mt-1 max-h-[60vh] w-[22rem] overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1.5 shadow-xl'\n\
-        : 'absolute inset-x-0 bottom-0 z-40 max-h-[70%] overflow-y-auto rounded-t-box border-t border-base-300 bg-base-100 px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl';\n\
-      (wide ? head : root).append(sheet);\n\
-      sheet.hidden = false;\n\
-      scrim.hidden = wide;\n\
-      chip.setAttribute('aria-expanded', 'true');\n\
-      paintChecks();\n\
-      runAsync(0);\n\
-      measureSoon();\n\
-    };\n\
-    const closeChecks = () => {\n\
-      if (!checksOpen) return;\n\
-      checksOpen = false;\n\
-      sheet.hidden = scrim.hidden = true;\n\
-      chip.setAttribute('aria-expanded', 'false');\n\
-      clearTimeout(asyncT);\n\
-      measureSoon();\n\
-    };\n\
-\n\
-    const doPublish = () => {\n\
-      closeChecks();\n\
-      if (api.narrow()) ta.blur();\n\
-      api.publish();\n\
-    };\n\
-\n\
- \n\
-    on(cancel, 'click', () => api.confirmCancel(cancel));\n\
-    on(publish, 'click', doPublish);\n\
-    on(chip, 'click', () => (checksOpen ? closeChecks() : openChecks()));\n\
-    on(closeX, 'click', closeChecks);\n\
-    on(scrim, 'click', closeChecks);\n\
-    on(document, 'pointerdown', (e) => {\n\
-      if (checksOpen && wide && !sheet.contains(e.target) && !chip.contains(e.target)) closeChecks();\n\
-    }, true);\n\
-    on(tChanges, 'click', () => setView('changes'));\n\
-    on(tClean, 'click', () => setView('clean'));\n\
-    on(fold, 'click', () => setShown(!shown()));\n\
-\n\
-    on(ta, 'input', () => {\n\
-      api.saveDraft(ta.value);\n\
-      if (restoredOn) restoredOn = false;\n\
-      update();\n\
-      measureSoon();\n\
-      caretLine();\n\
-      clearTimeout(renderT);\n\
-      renderT = setTimeout(render, RENDER_MS);\n\
-      if (checksOpen) runAsync();\n\
-    });\n\
-    on(ta, 'scroll', () => { scrollPaint(); if (driver === 'src') follow(ta, pane); });\n\
-    on(pane, 'scroll', () => { if (driver === 'pane') follow(pane, ta); });\n\
-    for (const ev of ['pointerdown', 'wheel', 'touchstart', 'keydown', 'focus']) on(ta, ev, () => { driver = 'src'; }, { passive: true });\n\
-    for (const ev of ['pointerdown', 'wheel', 'touchstart']) on(pane, ev, () => { driver = 'pane'; }, { passive: true });\n\
-    on(document, 'selectionchange', caretLine);\n\
-    on(ta, 'focus', fit);\n\
-    on(ta, 'blur', () => { caretLine(); later(fit, 0); });\n\
-\n\
- \n\
-\n\
-\n\
-    on(bar, 'pointerdown', (e) => {\n\
-      if (wide || (e.button != null && e.button > 0) || e.target.closest('button')) return;\n\
-      const box = body.getBoundingClientRect(), top0 = readCol.getBoundingClientRect().top, y0 = e.clientY;\n\
-      const least = bar.offsetHeight + 1;\n\
-      let moved = false, h = 0;\n\
-      try { bar.setPointerCapture(e.pointerId); } catch {   }\n\
-      const move = (ev) => {\n\
-        if (!alive) return;\n\
-        if (!moved && Math.abs(ev.clientY - y0) < 6) return;\n\
-        if (!moved) { moved = true; pane.hidden = false; }\n\
-        h = Math.max(least, Math.min(box.height * 0.85, box.bottom - (top0 + ev.clientY - y0)));\n\
-        readCol.style.height = h + 'px';\n\
-      };\n\
-      const up = () => {\n\
-        window.removeEventListener('pointermove', move);\n\
-        window.removeEventListener('pointerup', up);\n\
-        window.removeEventListener('pointercancel', up);\n\
-        if (!alive) return;\n\
-        if (!moved) { setShown(!shown()); return; }\n\
-        if (h < least + 56) { setShown(false); return; }\n\
-        split = Math.min(80, Math.max(20, Math.round((h / box.height) * 100)));\n\
-        setShown(true);\n\
-      };\n\
-      window.addEventListener('pointermove', move);\n\
-      window.addEventListener('pointerup', up);\n\
-      window.addEventListener('pointercancel', up);\n\
-    });\n\
-\n\
-    on(document, 'keydown', (e) => {\n\
-      if (!alive || e.isComposing || document.querySelector('dialog[open]')) return;\n\
-      if (e.key === 'Escape') {\n\
-        e.preventDefault();\n\
-        if (checksOpen) { closeChecks(); return; }\n\
-        if (ta.value === api.original) { api.confirmCancel(cancel); return; }\n\
-        if (!cancel.dataset.armed) { api.confirmCancel(cancel); cancel.focus(); }\n\
-        return;\n\
-      }\n\
-      if (isMod(e) && e.key === 'Enter') {\n\
-        e.preventDefault();\n\
-        if (!publish.disabled) doPublish();\n\
-        return;\n\
-      }\n\
-      if (isMod(e) && !e.shiftKey && document.activeElement === ta) {\n\
-        const kind = BY_KEY[String(e.key).toLowerCase()];\n\
-        if (kind) { e.preventDefault(); api.format(ta, kind); }\n\
-      }\n\
-    });\n\
-\n\
-    on(vv, 'resize', fit);\n\
-    on(vv, 'scroll', fit);\n\
-    on(window, 'resize', fit);\n\
-    if (typeof ResizeObserver === 'function') {\n\
-      const ro = new ResizeObserver(() => measureSoon());\n\
-      ro.observe(ta);\n\
-      off.push(() => ro.disconnect());\n\
-    }\n\
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (alive) measureSoon(); });\n\
-\n\
- \n\
-    const was = [de.style.overflow, bd.style.overflow];\n\
-    de.style.overflow = 'hidden';\n\
-    bd.style.overflow = 'hidden';\n\
-    off.push(() => { de.style.overflow = was[0]; bd.style.overflow = was[1]; });\n\
-\n\
-\n\
-    ta.value = api.initial;\n\
-    api.content.replaceChildren(el('div', { class: 'flex items-center gap-2 text-sm text-base-content/60' },\n\
-      icon('ph-pencil-simple-line'), el('span', { class: 'truncate', text: api.title })));\n\
-    document.body.append(root);\n\
-    fit();\n\
-    update();\n\
-    setView(view);\n\
-    if (restoredOn) later(() => { restoredOn = false; paintSub(); }, 6000);\n\
-    ta.focus({ preventScroll: true });\n\
-    ta.setSelectionRange(0, 0);\n\
-    ta.scrollTop = 0;\n\
- \n\
- \n\
-    later(measureSoon, 120);\n\
-    later(measureSoon, 600);\n\
-\n\
-    const unmount = () => {\n\
-      if (!alive) return;\n\
-      alive = false;\n\
-      clearTimeout(renderT);\n\
-      clearTimeout(asyncT);\n\
-      if (raf) cancelAnimationFrame(raf);\n\
-      for (const f of off.splice(0)) { try { f(); } catch {   } }\n\
-      root.remove();\n\
-    };\n\
-    return { text: () => ta.value, unmount };\n\
-  }\n\
-\n\
-  VARIANTS.studio = { mount };\n\
-})();\n\
-",
   "lib/kits/md-edit-tabs.js": " \n\
 \n\
  \n\
@@ -142376,8 +141767,7 @@ window.FabTuck = {\n\
 \n\
 \n\
 (() => {\n\
-  window.mdEditVariants = window.mdEditVariants || {};\n\
-  if (window.mdEditVariants.tabs) return;\n\
+  if (window.mdEditTabs) return;\n\
 \n\
   const el = (tag, attrs = {}, ...kids) => {\n\
     const n = document.createElement(tag);\n\
@@ -142474,7 +141864,6 @@ window.FabTuck = {\n\
     }, icon('ph-warning', 'text-base text-warning'), chipCount);\n\
     chip.addEventListener('mousedown', (e) => e.preventDefault());\n\
     chip.addEventListener('click', () => nextWarning());\n\
-    const sw = api.compareSwitch();\n\
 \n\
     const go = () => { if (api.changed(ta.value).any) api.publish(); };\n\
 \n\
@@ -142492,7 +141881,7 @@ window.FabTuck = {\n\
       publishBtn = el('button', { type: 'button', class: 'btn btn-primary btn-sm', 'data-md-edit-publish': '',\n\
                                   'data-title-tip': KEY(MAC ? '↵' : 'Enter') }, 'Publish changes');\n\
       const bar = el('div', { class: 'sticky top-0 z-10 flex min-h-11 items-center gap-1 border-b border-base-300 bg-base-200 pl-2 pr-1.5' },\n\
-        el('div', { class: 'flex self-end' }, tablist), el('div', { class: 'grow' }), sw);\n\
+        el('div', { class: 'flex self-end' }, tablist), el('div', { class: 'grow' }));\n\
       const foot = el('div', { class: 'flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-base-300 px-3 py-2' },\n\
         delta, chip, restoredNote, el('div', { class: 'grow' }),\n\
         el('div', { class: 'flex items-center gap-2' }, cancelBtn, publishBtn));\n\
@@ -142517,14 +141906,11 @@ window.FabTuck = {\n\
       const strip = el('div', { class: 'flex shrink-0 items-end gap-2 border-b border-base-300 pl-1 pr-2' },\n\
         tablist, el('div', { class: 'grow' }),\n\
         el('div', { class: 'flex shrink-0 items-center gap-2 self-center' }, chip, delta));\n\
-\n\
-\n\
-      const swRow = sw ? el('div', { class: 'flex shrink-0 justify-center border-b border-base-300 px-2 py-1.5' }, sw) : null;\n\
       scroller = el('div', { class: 'relative min-h-0 flex-1 overflow-y-auto overscroll-contain' }, write, preview, changes);\n\
  \n\
 \n\
 \n\
-      const sheet = el('div', { class: 'absolute inset-x-0 top-0 flex h-full flex-col' }, head, swRow, strip, scroller);\n\
+      const sheet = el('div', { class: 'absolute inset-x-0 top-0 flex h-full flex-col' }, head, strip, scroller);\n\
       const root = el('div', {\n\
         class: 'fixed inset-0 z-[90] touch-manipulation bg-base-100 text-base-content',\n\
         role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Edit § ' + api.title,\n\
@@ -142883,7 +142269,7 @@ window.FabTuck = {\n\
     };\n\
   }\n\
 \n\
-  window.mdEditVariants.tabs = { mount };\n\
+  window.mdEditTabs = { mount };\n\
 })();\n\
 ",
   "lib/kits/md-edit.js": " \n\
@@ -142892,7 +142278,7 @@ window.FabTuck = {\n\
 \n\
  \n\
 \n\
- \n\
+\n\
 \n\
 \n\
 \n\
@@ -143262,7 +142648,7 @@ window.FabTuck = {\n\
       if (gen) { letGo(); refuse('Generated file. ' + gen.why); return; }\n\
       const write = () => {\n\
         content.replaceChildren(spin());\n\
-        mount({ sec, addr, full, at, body, rules, meta, panel, content, close, edit, rerender }, pickVariant());\n\
+        mount({ sec, addr, full, at, body, rules, meta, panel, content, close, edit, rerender });\n\
       };\n\
 \n\
  \n\
@@ -143312,31 +142698,10 @@ window.FabTuck = {\n\
  \n\
  \n\
 \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
 \n\
 \n\
-  const VARIANTS = ['tabs', 'studio'];\n\
-  const query = (k) => { try { return new URLSearchParams(location.search).get(k); } catch { return null; } };\n\
-  const pickVariant = () => {\n\
-    const q = query('editor');\n\
-    if (VARIANTS.includes(q)) return q;\n\
-    try { const v = localStorage.getItem('mdEdit:editor'); if (VARIANTS.includes(v)) return v; } catch {   }\n\
-    return 'tabs';\n\
-  };\n\
- \n\
-  const needVariant = (name) => {\n\
-    const have = (window.mdEditVariants || {})[name];\n\
-    if (have) return Promise.resolve(have);\n\
-    const load = name === 'studio' ? ghRef.load('kits/md-edit-studio.js') : ghRef.load('kits/md-edit-tabs.js');\n\
-    return load.then(() => (window.mdEditVariants || {})[name] || null).catch(() => null);\n\
-  };\n\
+  const needEditor = () => window.mdEditTabs ? Promise.resolve(window.mdEditTabs)\n\
+    : ghRef.load('kits/md-edit-tabs.js').then(() => window.mdEditTabs || null).catch(() => null);\n\
   const needMdDiff = () => window.mdDiff ? Promise.resolve() : ghRef.load('kits/md-diff.js');\n\
 \n\
  \n\
@@ -143361,7 +142726,6 @@ window.FabTuck = {\n\
  \n\
 \n\
  \n\
-\n\
 \n\
  \n\
  \n\
@@ -143394,18 +142758,6 @@ window.FabTuck = {\n\
     if (kind === 'bold') return wrap('**', '**', 'bold text');\n\
     if (kind === 'italic') return wrap('_', '_', 'italic text');\n\
     if (kind === 'link') { const t = sel || 'link text'; return put('[' + t + '](url)', a, b, t.length + 3, t.length + 6); }\n\
-  }\n\
-\n\
- \n\
-  function switcher(current, go) {\n\
-    const wrap = el('div', { class: 'join', 'data-md-edit-switch': '' });\n\
-    for (const [id, label] of [['tabs', 'Wikipedia'], ['studio', 'Studio']]) {\n\
-      const b = el('button', { type: 'button', class: 'btn btn-xs join-item' + (id === current ? ' btn-active' : ''),\n\
-                               'data-md-edit-switch-to': id, text: label });\n\
-      if (id !== current) b.addEventListener('click', () => go(id));\n\
-      wrap.append(b);\n\
-    }\n\
-    return wrap;\n\
   }\n\
 \n\
 \n\
@@ -143455,22 +142807,18 @@ window.FabTuck = {\n\
     };\n\
   }\n\
 \n\
-  async function mount(s, name, carried) {\n\
+  async function mount(s) {\n\
     const { sec, addr, panel, content, close } = s;\n\
     const key = s.key || (s.key = draftKey(addr, sec));\n\
-    let initial = carried, restored = false;\n\
-    if (initial == null) {\n\
-      const saved = drafts.get(key);\n\
-      restored = !!(saved && saved.base === sec.raw && saved.raw !== sec.raw);\n\
-      initial = restored ? saved.raw : sec.raw;\n\
-    }\n\
-    const V = (await needVariant(name)) || BASIC;\n\
+    const saved = drafts.get(key);\n\
+    const restored = !!(saved && saved.base === sec.raw && saved.raw !== sec.raw);\n\
+    const initial = restored ? saved.raw : sec.raw;\n\
+    const V = (await needEditor()) || BASIC;\n\
     if (!panel.isConnected) return;\n\
     let handle = null, t = null;\n\
     const bodyAfter = (text) => place(s.body, 0, sec, text);\n\
     const api = {\n\
-      name: V === BASIC ? 'basic' : name,\n\
-      sec, addr, title: sec.title, depth: sec.depth, fileLine: sec.startLine,\n\
+      sec, addr, title: sec.title, depth: sec.depth,\n\
       original: sec.raw, initial, restored, panel, content,\n\
  \n\
  \n\
@@ -143483,8 +142831,6 @@ window.FabTuck = {\n\
         }, 400);\n\
       },\n\
       check: (text) => checks(sec, text, { body: bodyAfter(text), line: sec.startLine }),\n\
-\n\
-      checkAsync: (text) => Promise.all(asyncJobs(s, text, bodyAfter(text), api.check(text)).map(j => j.done)),\n\
       changed: (text) => changedLines(sec.raw, text),\n\
       preview: (host, text) => preview(host, text),\n\
       changes: (host, text) => changesInto(host, sec.raw, text),\n\
@@ -143502,13 +142848,6 @@ window.FabTuck = {\n\
         setTimeout(() => { delete button.dataset.armed; button.innerHTML = label; button.classList.remove('text-error'); }, 3000);\n\
       },\n\
       cancel: () => { clearTimeout(t); if (handle) handle.unmount(); drafts.drop(key); close(); },\n\
-      compareSwitch: () => query('editor') == null ? null : switcher(api.name, async (to) => {\n\
-        const text = handle.text();\n\
-        handle.unmount();\n\
-        content.replaceChildren(spin());\n\
-        try { localStorage.setItem('mdEdit:editor', to); } catch {   }\n\
-        await mount(s, to, text);\n\
-      }),\n\
     };\n\
     content.replaceChildren();\n\
     const free = capZoom();\n\
@@ -143872,7 +143211,7 @@ window.FabTuck = {\n\
 \n\
     offsetOf, splice, place, rebase, heading, checks, addedLines, newLinks,\n\
     matches, generated, rulesFor, outputsOf, reviewText, summarize, editableRef,\n\
-    REVIEW, changedLines, format, pickVariant,\n\
+    REVIEW, changedLines, format,\n\
     _commit: commit, _asyncJobs: asyncJobs,\n\
   };\n\
 })();\n\

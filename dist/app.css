@@ -5948,9 +5948,6 @@
   .max-h-\[62\%\] {
     max-height: 62%;
   }
-  .max-h-\[70\%\] {
-    max-height: 70%;
-  }
   .max-h-\[70vh\] {
     max-height: 70vh;
   }
@@ -6247,9 +6244,6 @@
   .w-\[11px\] {
     width: 11px;
   }
-  .w-\[22rem\] {
-    width: 22rem;
-  }
   .w-\[30\%\] {
     width: 30%;
   }
@@ -6513,9 +6507,6 @@
   }
   .min-w-8 {
     min-width: calc(var(--spacing) * 8);
-  }
-  .min-w-9 {
-    min-width: calc(var(--spacing) * 9);
   }
   .min-w-12 {
     min-width: calc(var(--spacing) * 12);
@@ -6860,9 +6851,6 @@
   }
   .cursor-pointer {
     cursor: pointer;
-  }
-  .cursor-row-resize {
-    cursor: row-resize;
   }
   .cursor-zoom-in {
     cursor: zoom-in;
@@ -7527,9 +7515,6 @@
   .overscroll-contain {
     overscroll-behavior: contain;
   }
-  .overscroll-none {
-    overscroll-behavior: none;
-  }
   .overscroll-x-contain {
     overscroll-behavior-x: contain;
   }
@@ -7664,10 +7649,6 @@
   .rounded-r-md {
     border-top-right-radius: var(--radius-md);
     border-bottom-right-radius: var(--radius-md);
-  }
-  .rounded-r-sm {
-    border-top-right-radius: var(--radius-sm);
-    border-bottom-right-radius: var(--radius-sm);
   }
   .rounded-b-\[4px\] {
     border-bottom-right-radius: 4px;
@@ -10350,9 +10331,6 @@
   .pb-\[max\(0\.32rem\,env\(safe-area-inset-bottom\,0px\)\)\] {
     padding-bottom: max(0.32rem, env(safe-area-inset-bottom,0px));
   }
-  .pb-\[max\(0\.75rem\,env\(safe-area-inset-bottom\)\)\] {
-    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
-  }
   .pl-0\.5 {
     padding-left: calc(var(--spacing) * 0.5);
   }
@@ -11483,9 +11461,6 @@
   }
   .underline-offset-4 {
     text-underline-offset: 4px;
-  }
-  .caret-\[var\(--color-primary\)\] {
-    caret-color: var(--color-primary);
   }
   .\!opacity-100 {
     opacity: 100% !important;
@@ -16067,9 +16042,6 @@
     .pointer-coarse\:min-h-\[42px\] {
       min-height: 42px;
     }
-    .pointer-coarse\:min-w-10 {
-      min-width: calc(var(--spacing) * 10);
-    }
     .pointer-coarse\:translate-y-\[calc\(100\%-1\.875rem-env\(safe-area-inset-bottom\)\)\] {
       --tw-translate-y: calc(100% - 1.875rem - env(safe-area-inset-bottom));
       translate: var(--tw-translate-x) var(--tw-translate-y);
@@ -16083,30 +16055,8 @@
     .pointer-coarse\:py-2\.5 {
       padding-block: calc(var(--spacing) * 2.5);
     }
-    @layer daisyui.l1.l2 {
-      .pointer-coarse\:tabs-sm {
-        --tab-height: calc(var(--size-field, 0.25rem) * 8);
-      }
-      .pointer-coarse\:tabs-sm > .tab {
-        font-size: 0.875rem;
-        --tab-p: 0.5rem;
-        --tab-radius-min: calc(0.5rem - var(--border));
-      }
-    }
     .pointer-coarse\:opacity-60 {
       opacity: 60%;
-    }
-    @layer daisyui.l1.l2 {
-      .pointer-coarse\:btn-md {
-        --fontsize: 0.875rem;
-        --btn-p: 1rem;
-        --size: calc(var(--size-field, 0.25rem) * 10);
-      }
-      .pointer-coarse\:btn-sm {
-        --fontsize: 0.75rem;
-        --btn-p: 0.75rem;
-        --size: calc(var(--size-field, 0.25rem) * 8);
-      }
     }
     .pointer-coarse\:before\:-inset-2\.5::before {
       content: var(--tw-content);

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Editing a markdown section in the viewer, end to end in a browser.
 //
-//   node node/test/md-edit-live.mjs [--editor tabs|studio] [--shots <dir>] [--width 390]
+//   node node/test/md-edit-live.mjs [--shots <dir>] [--width 390]
 //
 // node/test/md-edit.test.mjs proves what gets written; this proves the path a
 // reader takes to write it: the heading's pencil opens an editor, Publish shows
@@ -11,12 +11,9 @@
 // someone else changed in the meantime (nothing is written), and a generated
 // file (the pencil says why and offers no editor).
 //
-// ANY EDITOR VARIANT, through the attributes every variant carries (see
-// "Variants" in lib/kits/md-edit.js): [data-md-edit-source] is the text box,
-// [data-md-edit-publish] opens the commit sheet, [data-md-edit-tab] marks a
-// view a shot should visit. `--editor` puts `?editor=` on the address, which
-// also shows the switch between variants; the check uses it to prove the text
-// goes across.
+// The attributes it goes by are on every editor lib/kits/md-edit.js mounts:
+// [data-md-edit-source] is the text box, [data-md-edit-publish] opens the commit
+// sheet, [data-md-edit-tab] marks a view a shot should visit.
 //
 // GitHub is an in-memory file behind intercepted routes; everything else is the
 // working tree, served the way node/test/viewer-find.mjs serves it. Not part of
@@ -35,7 +32,6 @@ const REPO = 'mehrlander/web-tools';
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
 const SHOTS = arg('--shots', null);
 const WIDTH = +arg('--width', 390);
-const EDITOR = arg('--editor', '');
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 const failures = [];
@@ -153,7 +149,7 @@ const shot = async (name) => {
   console.log(`  shot   ${path.join(SHOTS, name + '.png')}`);
 };
 const open = async (file) => {
-  await page.goto(`${origin}/pages/data-view.html?src=${encodeURIComponent(`${REPO}@main:${file}`)}${EDITOR ? '&editor=' + EDITOR : ''}`,
+  await page.goto(`${origin}/pages/data-view.html?src=${encodeURIComponent(`${REPO}@main:${file}`)}`,
                   { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('[data-md-act="copy"]', { timeout: 20000 });
 };
@@ -186,7 +182,7 @@ try {
   ok('a saved token carries straight on into the editor', true);
   const variant = await page.evaluate(() => document.querySelector('[data-md-edit-variant]')?.dataset.mdEditVariant || 'basic');
   console.log('  variant ' + variant);
-  if (EDITOR) ok('the requested editor mounted', variant === EDITOR, variant);
+  ok('the editor mounted', variant === 'tabs', variant);
   const ta = page.locator('[data-md-edit-source]');
   ok('the section becomes its source', (await ta.inputValue()) === '## Second\n\nThe second section says another.');
   ok('the rest of the document stays rendered underneath',
@@ -260,15 +256,6 @@ try {
   await pencil('First');
   await page.waitForSelector('[data-md-edit-source]');
   await page.locator('[data-md-edit-source]').fill('## First\n\nMy version of the first section.');
-  if (EDITOR && await page.locator('[data-md-edit-switch]').count()) {
-    const other = EDITOR === 'tabs' ? 'studio' : 'tabs';
-    await page.locator(`[data-md-edit-switch-to="${other}"]`).first().click();
-    await page.waitForSelector('[data-md-edit-source]', { timeout: 15000 });
-    await page.waitForTimeout(300);
-    ok('switching editors carries the text across',
-       (await page.locator('[data-md-edit-source]').inputValue()) === '## First\n\nMy version of the first section.');
-    if (IOS) ok('the switched-to editor keeps the zoom cap', /maximum-scale=1/.test(await viewport()), await viewport());
-  }
   files[DOC] = { text: files[DOC].text.replace('The first section says one thing.', 'Their version.'), sha: '9'.repeat(40) };
   const before = puts.length;
   await page.locator('[data-md-edit-publish]').first().click();
