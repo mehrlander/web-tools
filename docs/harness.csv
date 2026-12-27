@@ -41,7 +41,7 @@ node/build/diagram-shots.mjs,,node/build,190,npm:diagram-shots,,,yes,yes,yes
 node/build/doc-versions.mjs,,node/build,110,npm:doc-versions,node/build/commit-rules.mjs;node/test/,,yes,no,yes
 node/build/docs-reach.mjs,restamp the derived reach and words fields of docs/docs.csv,node/build,360,npm:docs-reach,node/build/cache-readers.mjs;node/build/commit-rules.mjs;node/build/registries-reach.mjs;node/test/,node/build/cache-readers.mjs;node/build/registries-reach.mjs;node/test/,yes,yes,yes
 node/build/docs-readme.mjs,regenerate docs/README.md from docs/docs.csv,node/build,98,npm:docs-readme,node/build/commit-rules.mjs,,yes,yes,yes
-node/build/dropped-reads.mjs,"finds each catch in lib/, app/ and pages/ that drops a failed read, from the syntax tree, and lowers docs/dropped-reads.csv to what is left; imported by its test",node/build,140,npm:dropped-reads,node/build/commit-rules.mjs;node/test/,node/test/,yes,no,yes
+node/build/dropped-reads.mjs,"finds each catch in lib/, app/ and pages/ that drops a failed read, from the syntax tree, and lowers docs/dropped-reads.csv to what is left; imported by its test",node/build,160,npm:dropped-reads,node/build/commit-rules.mjs;node/test/,node/test/,yes,no,yes
 node/build/floor-anatomy.mjs,,node/build,100,npm:floor-anatomy,node/build/commit-rules.mjs;node/build/view-models.mjs;node/test/,node/build/view-models.mjs;node/test/,yes,no,yes
 node/build/graph.mjs,the static resolver for a page's gh.load chain; feeds build.mjs its cache,node/build,120,imported,node/build/bake.mjs;node/build/build.mjs,node/build/bake.mjs;node/build/build.mjs,no,yes,yes
 node/build/graphql-schema.mjs,regenerate the pruned GitHub GraphQL schema the suite typechecks queries against,node/build,230,npm:graphql-schema,node/test/,,yes,no,no
@@ -117,7 +117,7 @@ node/render/scenarios/activity-findings.mjs,,node/render/scenarios,41,driver,,,n
 node/render/scenarios/activity-pr-abandoned.mjs,the same seed opened on the Abandoned scope chip,node/render/scenarios,11,driver,,,no,no,no
 node/render/scenarios/activity-pr-state.mjs,"the Branches pane with every PR state seeded (merged, closed, draft, none, unknown)",node/render/scenarios,80,driver,node/render/scenarios/activity-pr-abandoned.mjs;node/render/scenarios/repos-abandoned-badge.mjs,node/render/scenarios/activity-pr-abandoned.mjs;node/render/scenarios/repos-abandoned-badge.mjs,no,no,no
 node/render/scenarios/activity-strips.mjs,,node/render/scenarios,75,driver,,,no,no,no
-node/render/scenarios/alpine-errors-kept.mjs,,node/render/scenarios,,,,,,,
+node/render/scenarios/alpine-errors-kept.mjs,,node/render/scenarios,23,driver,,,no,no,no
 node/render/scenarios/annotate-caret-wrap.mjs,"a sweep of 560 caret positions inside one long word at every distance from the wrap point, reporting each one where the caret broke its own word: 82 while the caret was an atomic inline, 0 as a plain inline with a border. Needs a real line box, so it cannot be a test",node/render/scenarios,54,driver,,,no,no,yes
 node/render/scenarios/annotate-cursor-pad.mjs,"the cursor pad mid-drag, in both its subjects: the caret walking back through wrapped lines, and (STATE=pin) an armed selection edge dragged by the same gesture, which is what retired the arrow cluster. The half jsdom cannot see, since it maps a virtual point to an offset through caret-from-point",node/render/scenarios,53,driver,,,no,no,yes
 node/render/scenarios/annotate-dictate-demo.mjs,"the voice-first compose surface with SpeechRecognition stubbed: committed text, a live interim, the punctuation bar, and a resume across a pause, which is the case that shows the period and the capital coming back off together",node/render/scenarios,67,driver,,,no,no,no
@@ -263,7 +263,7 @@ node/render/scenarios/inquiries-group.mjs,,node/render/scenarios,13,driver,,,no,
 node/render/scenarios/inquiries-item.mjs,,node/render/scenarios,27,driver,,,no,no,no
 node/render/scenarios/inquiry-page.mjs,,node/render/scenarios,39,driver,,,no,no,yes
 node/render/scenarios/inspection-picture.mjs,,node/render/scenarios,14,driver,,,no,no,no
-node/render/scenarios/late-file.mjs,,node/render/scenarios,,,,,,,
+node/render/scenarios/late-file.mjs,,node/render/scenarios,17,driver,,,no,no,no
 node/render/scenarios/links-carry-no-script.mjs,,node/render/scenarios,40,driver,,,no,no,yes
 node/render/scenarios/list-filter.mjs,,node/render/scenarios,19,driver,,,no,no,no
 node/render/scenarios/local-work.mjs,,node/render/scenarios,46,driver,,,no,no,no
@@ -367,7 +367,7 @@ node/render/scenarios/subject-action-probe.mjs,"probe: can the shell invoke a to
 node/render/scenarios/tending-findings.mjs,,node/render/scenarios,36,driver,,,no,no,yes
 node/render/scenarios/tending-stand-in.mjs,,node/render/scenarios,48,driver,,,no,no,no
 node/render/scenarios/time-pictures.mjs,,node/render/scenarios,90,driver,,,no,no,no
-node/render/scenarios/token-form-keeps-edits.mjs,,node/render/scenarios,,,,,,,
+node/render/scenarios/token-form-keeps-edits.mjs,,node/render/scenarios,42,driver,,,no,no,no
 node/render/scenarios/token-usage-view.mjs,"the Activity row's Token usage tab over stand-in usage extracts, token-free",node/render/scenarios,140,driver,,,no,no,no
 node/render/scenarios/toss-fragment.mjs,prove toss-render hands a trailing #frag to the rendered page in both trust postures,node/render/scenarios,96,driver,,,no,no,no
 node/render/scenarios/toss-look-documents.mjs,,node/render/scenarios,58,driver,,,no,no,no
