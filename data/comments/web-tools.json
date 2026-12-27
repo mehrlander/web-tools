@@ -20273,9 +20273,8 @@
 ],[],[]],
 
 ["comment",[
-"The folder's list, then the texts this device has not kept: many of one",
-"month in one request, the rest one by one. A folder that is not there yet",
-"is an empty store, not a failure."
+"The folder's list, then the texts this device has not kept. A folder that",
+"is not there yet is an empty store, not a failure."
 ],[],[]]
 ]],
 ["lib/alpineComponents/map-aims.js",[
@@ -26221,7 +26220,7 @@
 "The rest are flairs in the head, an icon and a count each, opening a panel",
 "of the records behind it (owner, 2026-12-26: \"make use of the icon flare",
 "more\"): what it needs, other propositions on the same documents, inquiries,",
-"user calls, work threads, pull requests, mentions, sessions and history.",
+"user calls, work threads, pull requests, mentions, pages, sessions and history.",
 "",
 "The foot holds Approve, and names what is outstanding.",
 "",
@@ -26262,6 +26261,8 @@
 ["comment","The kits the view reads through, where the host has not loaded them.",[],[]],
 
 ["comment","Where a related thing stands, as its row draws it.",[],[]],
+
+["comment","Pages that draw the record their address names (pageRefs).",[],[]],
 
 ["comment",[
 "A document by the name a reader knows it by: a skill by its folder, any",
@@ -26367,6 +26368,13 @@
 ["comment",[
 "Its documents, then every record the flairs open: { id, kindKey, title,",
 "kind, state, tip, href, sub }, `sub` the line under a record's title."
+],[],[]],
+
+["comment",[
+"The hub's pages a reader can open to see what the change is about: each",
+"page and app view its wording names, and the program whose charter it",
+"edits. A page that draws whichever record its address names is a link to",
+"that record, not a subject, and is left out."
 ],[],[]],
 
 ["comment","Pull requests its reason or its edits' reasons name, past those it needs.",[],[]],
@@ -41204,6 +41212,11 @@
 ],[],[]],
 
 ["comment",[
+"The texts of up to TEXTS files of one repository, each an object of its own,",
+"`by` its blob sha or an expression, 'ref:path'."
+],[],[]],
+
+["comment",[
 "Every walk of branches is newest first, so a cap cuts the oldest. GitHub's",
 "own order is by name, and 500 of home's 644 branches by name left out 23 of",
 "the 98 active in two weeks (2026-09-09). TAG_COMMIT_DATE orders any ref by",
@@ -41233,20 +41246,47 @@
 
 ["comment",[
 "Every whole text file directly in one folder, as [{ name, text }], in one",
-"call where REST takes a call per file. Unlike folderTexts, a folder that is",
-"not there, or a refused read, throws."
+"call where REST takes a call per file. A folder that is not there, or a",
+"refused read, throws."
 ],[],[]],
 
 ["comment",[
-"The texts of a store's files that a caller has not kept, as a Map from blob",
-"sha to text: one read of the folder in place of one a file. `shas` are the",
-"ones wanted of `dir` at `ref`. The Map is empty for a few, which cost less",
-"read singly, and where GraphQL is refused, which is asked once a page; it",
-"leaves out a file GraphQL gives no whole text for. The caller reads what is",
-"missing by sha."
+"── Many files in one request ─────────────────────────────────────────────",
+"The files asked for in one turn of the page go out together, TEXTS to a",
+"request, where REST takes a request a file.",
+"",
+"  await gh.joinedText(at)   one file's whole text, `at` its blob sha or",
+"                            'ref:path'; null where GitHub says there is no",
+"                            such file; undefined where the caller is to read",
+"                            it alone, which says nothing of the file: fewer",
+"                            than FEW were asked for, GraphQL refused or has",
+"                            no token, or it gave no whole text. Never throws",
+"  await gh.textAt(path, o)  a file's text that way, read alone (get, with",
+"                            `o`) where it has to be. Null where there is none",
+"",
+"A refusal is remembered for the token: a cloud session's proxy refuses",
+"every query. Two who ask for one file share its request.",
+"",
+"THE COST. GitHub counts GraphQL apart from REST, 5,000 points an hour, and a",
+"query of these takes one, having no lists in it (docs.github.com, \"Rate",
+"limits and query limits for the GraphQL API\")."
 ],[],[]],
 
-["comment","A dropped connection says nothing about GraphQL: the next folder asks again.",[],[]],
+["comment",[
+"a token and a repository -> the turn being gathered",
+"those and a file -> its turn, until that is read"
+],[],[]],
+
+["comment",[
+"The first to ask sends for all, inside its own await, so that the",
+"requests belong to its job (gh-boot.js, the job ledger)."
+],[],[]],
+
+["comment","Nothing for a file is GitHub saying there is none, unless it says of any that it failed.",[],[]],
+
+["comment","Only the file byte for byte, so not one cut short, decoded as a read alone decodes it.",[],[]],
+
+["comment","A dropped connection, or a fault of GitHub's, says nothing about the next request.",[],[]],
 
 ["comment",[
 "`opts` rides through to fetch for the same reason get()'s does: a listing",
@@ -51676,9 +51716,8 @@
 ],[],[]],
 
 ["comment",[
-"`many(shas)`, where given, reads a set of texts at once, as a Map by sha;",
-"`text` reads what it leaves out. Without `text` the store's texts are all",
-"there are, and it is left as it is.",
+"`text(sha)` reads a text the store lacks. Without it the store's texts are",
+"all there are, and it is left as it is.",
 "`made` holds the holds already built, by their files' shas."
 ],[],[]],
 
@@ -60633,8 +60672,11 @@
 "each repository the activity cache covers, from GitHub's search, which",
 "allows 30 questions a minute. This device keeps the list",
 "(kits/kept-files.js), so it is drawn at once and one question brings what",
-"has changed since. A repository with no kept list is asked for by itself,",
-"MERGED_PER_PAGE at a time."
+"has changed since. Of the repositories with no kept list, those whose newest",
+"hundred pull requests, as the cache has them (prReach), go back past those",
+"days share a question for each owner; each other is asked for by itself,",
+"since search answers a thousand results at most. The app counts these rows",
+"on every view, so they are asked for as it opens."
 ],[],[]],
 
 ["comment","repository -> its merged pull requests, by number",[],[]],
@@ -66189,11 +66231,18 @@
 "                              that lags behind it (kits/last-write.js)",
 "  KeptFiles.keepTree(gh, dir, tree)   keeps that, once its texts are kept",
 "  KeptFiles.lastTree(gh, dir) -> the one last kept, or null",
-"  KeptFiles.text(gh, sha)     -> a blob's text",
-"  KeptFiles.whole(gh, dirs, read)   what `read(again)` gives, `again` false,",
+"  KeptFiles.text(gh, sha)     -> a blob's text. Many asked for in one turn, as a",
+"                              kit asks for the files its store lacks, are read",
+"                              together (gh-fetch.js, joinedText), and one alone",
+"                              where that gives none: a few, one cut short, or",
+"                              every one where GitHub refuses the joined read",
+"  KeptFiles.whole(gh, dirs, read, job)   what `read(again)` gives, `again` false,",
 "                              and once more, true, each time this page saved",
 "                              a file of those folders while it ran, since",
-"                              what was asked for before a save would undo it",
+"                              what was asked for before a save would undo it.",
+"                              `job`, where given, names it in the job ledger,",
+"                              with the cause of the job that asked first: a read",
+"                              two of them wait for belongs to neither",
 "  KeptFiles.first(now, last, kept)   what `now`, a promise, comes to. Where",
 "                              `last()`, null or [answer, at], comes before it",
 "                              or it fails, `kept(answer, at)` is called first",
@@ -66206,9 +66255,10 @@
 "strict of a file a feed draws.",
 "",
 "THE READS. A folder some of whose files are kept is settled by one tree read,",
-"which names every file's sha, and a blob read for each that moved. All its",
-"files then come from one commit. A folder with nothing kept is read a file at",
-"a time, each drawn as it arrives, which costs no round trip more than before.",
+"which names every file's sha, and a read of the blobs that moved, a file past",
+"LARGE bytes by itself. All its files then come from one commit. A folder with",
+"nothing kept is read a file at a time, each drawn as it arrives, which costs no",
+"round trip more than before.",
 "Two feeds asking at once share each request (gh-api.js). A file this page saved",
 "is drawn as it saved it, over an answer that lags behind the save and by a read",
 "that was out when it was made (kits/last-write.js).",
@@ -70162,7 +70212,7 @@
 "The matters of a proposition state `now` and of a listing of matters/, each",
 "text from UserCalls.shaStore's sha cache where it is loaded, as",
 "kits/doc-releases.js reads releases, and, where `text` says how, the ones it",
-"lacks by sha, in one read where there are many (gh-fetch.js, folderTexts)."
+"lacks by sha."
 ],[],[]],
 
 ["comment","A proposition stands in for the matter it was made from.",[],[]],
@@ -80540,8 +80590,12 @@
 ["comment",[
 "A file's text, read once per repository, ref and path for the page's life,",
 "through `make`; null where there is no such file. One that could not be",
-"read is null too, noted as `why`, and asked for again."
+"read is null too, noted as `why`, and asked for again after RETRY_MS: a list",
+"asks once a row. The read is a job of its own, `job`, since one that two wait",
+"for belongs to neither's."
 ],[],[]],
+
+["comment","`why` -> when it failed",[],[]],
 
 ["comment",[
 "No ref named means the page's selection decides (refs=, ?use= for",
@@ -105471,9 +105525,10 @@
 "     unpkg, both blocked in this sandbox. Each maps to an npm-installed copy",
 "     under node_modules.",
 "",
-"resolveCdn(url, repoRoot, ref?, headers?) classifies a request URL and returns one of:",
+"resolveCdn(url, repoRoot, ref?, headers?, post?) classifies a request URL and returns one of:",
 "(ref is the render's --ref value, used to strip a slashed branch name from a",
-"raw.githubusercontent own-code URL; optional, only the raw case reads it.)",
+"raw.githubusercontent own-code URL; optional, only the raw case reads it.",
+"post is a POST's body, without which no GraphQL query is answered.)",
 "  { kind:'fulfill', body, contentType }  serve these local bytes",
 "  { kind:'empty',   contentType }        a known-but-unvendored dep: serve",
 "                                         nothing (don't break on it), and the",
@@ -105743,6 +105798,12 @@
 "(api-tally.mjs): a pass-through as live-anon, which live-proxy.mjs moves to",
 "live-proxy when it relays the request, a refused request as blocked, and any",
 "other answer as local."
+],[],[]],
+
+["comment",[
+"The GraphQL queries that read files' texts (lib/gh-fetch.js), from what the",
+"rules below answer for the same files over REST. Null for any other query,",
+"which is refused as a live read is."
 ],[],[]],
 
 ["comment",[
@@ -106096,13 +106157,10 @@
 "earlier (fab.js, floorPrebuild), so a reader's tap is at least this fast.",
 "",
 "No request reaches the network: every read resolves through cdn.mjs from the",
-"working tree and the sibling checkouts, and one nothing answers is a 404. The",
-"one GraphQL read answered is a folder's texts (gh-fetch.js, folderTexts).",
+"working tree and the sibling checkouts, and one nothing answers is a 404.",
 "The figures compare two versions on one machine; they are no gate, and the",
 "suite does not run this."
 ],[],[]],
-
-["comment","A folder's texts in one read, from the tree and the blobs cdn.mjs answers.",[],[]],
 
 ["comment",[
 "The registry's file at `edit`, a newline longer: its own answer, its folder's",
@@ -109481,6 +109539,31 @@
 "What the pointer would meet: each target's centre must hit the target",
 "itself, and the open panel's top edge under the wheel must hit the panel."
 ],[],[]]
+]],
+["node/render/scenarios/endless-reads.mjs",[
+["header",[
+"Whether a read that fails for good is asked for without end.",
+"",
+"  SHOT_TOKEN=1 npm run shot -- app/index.html \\",
+"    --script node/render/scenarios/endless-reads.mjs",
+"  PLACES=view:context,map:tests,floor:new ... for some of the places",
+"",
+"A list drawn by an x-effect can ask for what it lacks, get a failure, replace",
+"its rows all the same, and so run again: 451 requests for one pull request in 30",
+"seconds, on 2026-12-27. Each place, a view, a tab of the Map or a page of the",
+"floor panel, is opened twice, each time with half of the GitHub addresses failing",
+"(500) and the other half answered from local files, so a list that reads has rows",
+"whose own reads fail. A search has no local answer, so a page that starts from",
+"one, such as New, shows no rows here: node/test/floor-new-reads.test.mjs has its case. The halves are by address, so each address fails in one.",
+"It fails when an address that fails is asked for more than MOST (default 6) times",
+"in the SECONDS (default 5) a place is watched. One row a place that asked again,",
+"with the address asked for most.",
+"",
+"Every place takes fifteen minutes, so this is run by hand, after a change to how",
+"lists ask for what they lack."
+],[],[]],
+
+["comment","gh-api.js stops asking after a few failures (GH.BRAKE), which would hide the loop.",[],[]]
 ]],
 ["node/render/scenarios/entities-stub.mjs",[
 ["header",[
@@ -114812,6 +114895,8 @@
 "both the session rows and the discussion index start completely cold."
 ],[],[]],
 
+["comment","A GraphQL read is a POST too. Refused here, the page reads file by file.",[],[]],
+
 ["comment",[
 "The Activity filter is the header's find pill: the pane's own box is hidden",
 "(data-find-hoist), so the term is typed where a reader types it. Blurring",
@@ -119283,6 +119368,11 @@
 "A contents request for a file that is not here answers 404, as GitHub does.",
 "It answered an empty 200, so a page that shows an absent state on a 404",
 "parsed nothing instead and rendered a different branch than it does live."
+],[],[]],
+
+["comment",[
+"The queries that read files' texts (lib/gh-fetch.js) get what the same files",
+"get over REST, and any other query is refused."
 ],[],[]]
 ]],
 ["node/test/cdn-ref-newest.test.mjs",[
@@ -130922,8 +131012,11 @@
 "  window.GH = gh.GH;                       or, for a kit: new gh.GH({ repo: 'me/home' })",
 "",
 "WHAT IT ANSWERS. From `files`: reading, listing, saving and deleting a file, a",
-"blob by its sha, a recursive tree and one folder's. A value is text, bytes, an object sent as",
-"JSON, or a function called for one of these at each read, which may be async.",
+"blob by its sha, a recursive tree and one folder's, and the texts of many files",
+"in one GraphQL request (lib/gh-fetch.js, joinedText), one past CUT bytes cut",
+"short and one whose read fails an error beside the others. A value is text,",
+"bytes, an object sent as JSON, or a function called for one of these at each",
+"read, which may be async.",
 "The files are read live, so a test changes the page's GitHub by assigning to",
 "gh.files. A file that is not there is GitHub's 404, and a save under a stale",
 "sha its 409.",
@@ -134017,6 +134110,20 @@
 
 ["comment","Root above the checkouts; the store is a child.",[],[]]
 ]],
+["node/test/joined-reads.test.mjs",[
+["header",[
+"Many small files read in few requests (lib/gh-fetch.js, joinedText and textAt),",
+"and the stores that read theirs so (lib/kits/kept-files.js, `text`). Run with",
+"the real client over a fake GitHub that answers the joined queries, and",
+"fake-indexeddb. A page is a new window over the same storage."
+],[],[]],
+
+["comment","Job names come from the real ledger, run once on a window of its own.",[],[]],
+
+["comment","own way: gh-boot.js takes a loader as well as a window",[],[]],
+
+["comment","a refusal is remembered for its token",[],[]]
+]],
 ["node/test/jsdom-frames.test.mjs",[
 ["header",[
 "bootstrap.mjs gives a test window a browser's order of frames: what one",
@@ -137084,12 +137191,8 @@
 "The docket's first section and the categories (kits/matter-docket.js,",
 "kits/matters.js): the default skill's documents are always listed and are",
 "the ones the skill has a session read, a matter shows once, and a category",
-"comes from the record first and the classification CSV after. And how the",
-"store is read by a browser that has kept none of it: its folder at once",
-"(gh-fetch.js, folderTexts), a file a read only where that is refused."
-],[],[]],
-
-["comment","gh-fetch.js adds to the class gh-api.js makes, of which only the methods it adds are used here.",[],[]]
+"comes from the record first and the classification CSV after."
+],[],[]]
 ]],
 ["node/test/matter-shared-release.test.mjs",[
 ["header",[
@@ -159759,6 +159862,8 @@
 "a <DataMashup> element, which is the shape Excel writes."
 ],[],[]],
 
+["comment","One date for all, or two of these made either side of a second differ in bytes.",[],[]],
+
 ["comment","3 bytes, no header",[],[]],
 
 ["comment","The rest of the analysis is unaffected by the extra part.",[],[]],
@@ -160230,6 +160335,8 @@
 ],[],[]]
 ]],
 ["node/testing/publish.mjs",[
+["comment","Why a passing full run is left out of the daily series, in one line; '' for one that is in it.",[],[]],
+
 ["comment",[
 "The caller supplies the Contents API adapter. Captures are immutable; only",
 "latest pointers are replaced, with SHA checks and a bounded retry on races."
@@ -184487,6 +184594,18 @@
 ["comment","the view leaves out a record it cannot read, too",[],[]],
 
 ["comment","seconds between background fetches of the archive",[],[]],
+
+["comment","commits a shallow archive's fetch reaches past what it is known to be behind",[],[]],
+
+["docstring",[
+"The history limit for a shallow archive's fetch, as arguments; none for a",
+"full one, which a limit would make shallow. Without it, a merge on main whose",
+"other parent is older than the checkout's history brings that whole history:",
+"gigabytes, cut off by the 90 s limit at each try, each try leaving its part",
+"in .git/objects/pack. The depth is the commits the checkout is behind its",
+"last fetched main and a margin for those since, so its own commits keep their",
+"place on main. --shallow-since does not serve: it cuts at that merge itself."
+],[],[]],
 
 ["docstring",[
 "One line naming this session's calls or doc-releases that gained an answer,",
