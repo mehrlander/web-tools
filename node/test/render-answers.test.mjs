@@ -38,7 +38,7 @@ const STORE = API + 'mehrlander/web-tools-private/';
 
 test('SHOT_SIBLINGS keeps an unnamed checkout out of every answer, git\'s included', async () => {
   const asks = ['contents/notes/a.txt', 'contents/notes/a.txt?ref=main', 'contents/notes?ref=main', 'branches/main', 'commits?sha=main', 'git/trees/main:notes']
-    .map(p => STORE + p).concat(API + REPO + '/pulls/7', 'https://raw.githubusercontent.com/mehrlander/web-tools-private/main/notes/a.txt');
+    .map(p => STORE + p).concat(API + REPO + '/pulls/7', STORE.replace('api.github.com/repos', 'raw.githubusercontent.com') + 'main/notes/a.txt');
   for (const SHOT_GIT_API of [undefined, '1', 'siblings']) await withEnv({ SHOT_SIBLINGS: '', SHOT_GIT_API }, () => {
     for (const url of asks) assert.ok(!/^2/.test(resolveCdn(url, own.dir, null, RAW).status ?? 200) || resolveCdn(url, own.dir, null, RAW).kind === 'continue', `${url} with SHOT_GIT_API=${SHOT_GIT_API}`);
     assert.equal(siblingTree(STORE + 'git/trees/main?recursive=1', own.dir), null);
