@@ -88,7 +88,7 @@
     {
       "id": "F",
       "actor": "any",
-      "label": "status: draft",
+      "label": "Record waits at status: draft",
       "gloss": "The record waits for its program's standing session to take it up.",
       "exits": [
         {
@@ -229,7 +229,8 @@
         },
         {
           "to": "Z",
-          "label": "abandoned or overtaken"
+          "label": "drop",
+          "when": "The record is abandoned or overtaken."
         }
       ]
     },
