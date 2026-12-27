@@ -2924,88 +2924,18 @@ return (async () => {\n\
     return { rows: shown.map(hitRow), more: hits.length - shown.length };\n\
   };\n\
 \n\
-  // WHAT A FIND TURNED UP: an item's `hits`, each { kind, url, title?,\n\
-  // glyph? }, drawn by kind. `icon` is the Phosphor icon a hit row shows\n\
-  // for that kind where it has no glyph. The emoji a hit row leads with is hitRow's\n\
-  // (above), the vocabulary skills/find-session/finds.py prints in chat, so\n\
-  // the Finds detail and the reply cannot disagree. `pane` is where a hit\n\
-  // reads: the session reader, the shared file viewer, or a link out.\n\
+  // The Phosphor icon a hit row shows for its kind, where it has no glyph. The\n\
+  // emoji a hit row leads with is hitRow's (above).\n\
   const HITS = {\n\
-    session: { icon: 'ph-chat-circle-text', label: 'Session', pane: 'session' },\n\
-    chat:    { icon: 'ph-chats-circle',     label: 'Chat',    pane: 'link' },\n\
-    inquiry: { icon: 'ph-seal-question',    label: 'Inquiry', pane: 'file' },\n\
-    task:    { icon: 'ph-ticket',           label: 'Task',    pane: 'file' },\n\
-    branch:  { icon: 'ph-git-branch',       label: 'Branch',  pane: 'link' },\n\
-    pr:      { icon: 'ph-git-merge',        label: 'PR',      pane: 'link' },\n\
-    commit:  { icon: 'ph-git-commit',       label: 'Commit',  pane: 'link' },\n\
-    file:    { icon: 'ph-file-text',        label: 'File',    pane: 'file' },\n\
-    page:    { icon: 'ph-app-window',       label: 'Page',    pane: 'link' },\n\
-  };\n\
-  // A github.com URL's parts, by pathname segment: owner/repo, then what the\n\
-  // URL is of. A ref holding a slash cannot be told from the path after it,\n\
-  // so the first segment is the ref, which is what every hit written so far\n\
-  // carries (main).\n\
-  const ghParts = (url) => {\n\
-    let u; try { u = new URL(String(url || '')); } catch { return null; }\n\
-    if (u.hostname !== 'github.com') return null;\n\
-    const seg = u.pathname.split('/').filter(Boolean).map(decodeURIComponent);\n\
-    return seg.length >= 2 ? { repo: seg[0] + '/' + seg[1], kind: seg[2] || '', rest: seg.slice(3) } : null;\n\
-  };\n\
-  // A session hit's short id, as a session page's address names it: eight hex\n\
-  // characters for a Claude Code record, sixteen for a Codex or Antigravity one.\n\
-  const sessionId = (url) => (String(url || '').match(/[#&?]id=([0-9a-f]{8}(?:[0-9a-f]{8})?)\\b/) || [])[1] || '';\n\
-  // One hit as a row draws it. `lead` is the id that names a PR or a commit\n\
-  // (`web-tools#1705`, a nine-character hash), `code` true where the lead or\n\
-  // the title is set in code font; `file` is { repo, ref, path } for a hit the\n\
-  // file viewer can read; `out` says where a link-out goes.\n\
-  function hitOf(h) {\n\
-    const kind = h && Object.hasOwn(HITS, h.kind) ? h.kind : '';\n\
-    if (!kind || typeof h.url !== 'string' || !/^https:\\/\\//.test(h.url)) return null;\n\
-    const def = HITS[kind], url = h.url, title = String(h.title || '').trim();\n\
-    const gh = ghParts(url);\n\
-    const row = { kind, url, title, icon: def.icon, label: def.label, glyph: hitRow(h).glyph, pane: def.pane,\n\
-                  lead: '', code: false, file: null, session: '', out: '' };\n\
-    if (kind === 'session') {\n\
-      row.session = sessionId(url);\n\
-      if (!row.session) row.pane = 'link';\n\
-      row.title = title || 'Session ' + row.session;\n\
-      row.out = 'the session page';\n\
-    } else if (kind === 'pr') {\n\
-      const n = gh && gh.kind === 'pull' ? gh.rest[0] : '';\n\
-      row.lead = n ? gh.repo.split('/')[1] + '#' + n : '';\n\
-      row.out = 'the pull request on GitHub';\n\
-    } else if (kind === 'commit') {\n\
-      const sha = gh && gh.kind === 'commit' ? gh.rest[0] || '' : '';\n\
-      row.lead = /^[0-9a-f]{7,40}$/.test(sha) ? sha.slice(0, 9) : '';\n\
-      row.code = !!row.lead;\n\
-      row.out = 'the commit on GitHub';\n\
-    } else if (def.pane === 'file') {\n\
-      if (gh && gh.kind === 'blob' && gh.rest.length >= 2) {\n\
-        row.file = { repo: gh.repo, ref: gh.rest[0], path: gh.rest.slice(1).join('/') };\n\
-      } else row.pane = 'link';\n\
-      if (kind === 'file') { row.lead = row.file ? row.file.path : ''; row.code = !!row.lead; }\n\
-      else if (!title) row.title = row.file ? row.file.path.split('/').pop().replace(/\\.md$/, '') : url;\n\
-      row.out = 'the file on GitHub';\n\
-    } else if (kind === 'chat') {\n\
-      row.title = title || 'Chat';\n\
-      row.out = 'the chat on its provider\\u2019s site';\n\
-    } else if (kind === 'branch') {\n\
-      row.title = title || url.slice(url.lastIndexOf('@') + 1);\n\
-      row.out = 'the branch page';\n\
-    } else if (kind === 'page') {\n\
-      row.title = title || 'Page';\n\
-      row.out = 'the page';\n\
-    }\n\
-    if (!row.lead && !row.title) row.title = url;\n\
-    return row;\n\
-  }\n\
-  const hitsOf = (it) => (it && Array.isArray(it.hits) ? it.hits.map(hitOf).filter(Boolean) : []);\n\
-  // One entry per kind of hit an item holds, in HITS\n\
-  // order, with how many.\n\
-  const hitKinds = (it) => {\n\
-    const n = {};\n\
-    for (const h of hitsOf(it)) n[h.kind] = (n[h.kind] || 0) + 1;\n\
-    return Object.keys(HITS).filter(k => n[k]).map(k => ({ kind: k, count: n[k], icon: HITS[k].icon, label: HITS[k].label }));\n\
+    session: { icon: 'ph-chat-circle-text' },\n\
+    chat:    { icon: 'ph-chats-circle' },\n\
+    inquiry: { icon: 'ph-seal-question' },\n\
+    task:    { icon: 'ph-ticket' },\n\
+    branch:  { icon: 'ph-git-branch' },\n\
+    pr:      { icon: 'ph-git-merge' },\n\
+    commit:  { icon: 'ph-git-commit' },\n\
+    file:    { icon: 'ph-file-text' },\n\
+    page:    { icon: 'ph-app-window' },\n\
   };\n\
 \n\
   const split = (raw) => {\n\
@@ -3198,7 +3128,7 @@ return (async () => {\n\
   }));\n\
 \n\
   window.Lists = { DIR, DEFAULT_ICON, CAPABILITIES, OPEN, BUILT_IN, isBuiltIn, icon, slug, pathFor,\n\
-                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, hitOf, hitsOf, hitKinds, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
+                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
 })();\n\
 ",
   "lib/kits/dictate.js": "// kits/dictate.js: voice input as a plain text buffer: start the engine, speak,\n\
@@ -6732,15 +6662,11 @@ return (async () => {\n\
 //   mdDoc.locate(node)               -> { addr, sections, section } for any node in a render\n\
 //   mdDoc.sourceRef(node)            -> \"docs/APP.md § Mechanism (lines 16-28)\"\n\
 //   mdDoc.chain(sections, i)         -> section i and its ancestors by rank, innermost first\n\
-//   mdDoc.children(sections, i)      -> the sections exactly one rank finer under i\n\
 //   mdDoc.headOf(box, index)         -> the heading node for a section index\n\
-//   mdDoc.stats(raw)                 -> { words, paragraphs, listItems, code, tables, ... }\n\
-//                                       counted off the source, not the DOM\n\
 //   mdDoc.KIND                       -> the frozen kind row every declaration carries\n\
 //                                       (owned by docs/routes-kinds.csv)\n\
 //   mdDoc.declare(box, state)        -> box, stamped with KIND through kits/src-doc.js\n\
 //                                       (warns once and declares nothing without it)\n\
-//   mdDoc.declaredIn(doc)            -> src-doc's declared render in doc, or null\n\
 //\n\
 // `addr` is `{ repo, ref, path, url }`, all optional. It is what makes a copied\n\
 // section worth pasting: a section with no address is a passage nobody can find\n\
@@ -7378,11 +7304,6 @@ return (async () => {\n\
     });\n\
   }\n\
 \n\
-  // Kept as an alias so a markdown-specific caller reads as one; both\n\
-  // conditions (this kind declares an aim, and the render has sections in it)\n\
-  // are src-doc's now, since every kind needs the same pair.\n\
-  const declaredIn = (doc) => (window.srcDoc ? window.srcDoc.declaredIn(doc) : null);\n\
-\n\
   // Which section a node is in: walk up to the node's top-level ancestor inside\n\
   // the box, then back through its previous siblings to the nearest heading\n\
   // that render() stamped. That is the same rule the reader applies by eye,\n\
@@ -7657,54 +7578,9 @@ return (async () => {\n\
     return box.querySelector('[data-md-section=\"' + index + '\"]');\n\
   }\n\
 \n\
-  // The sections DIRECTLY under this one: the runs whose depth is exactly one\n\
-  // rank finer, before the next section of equal or higher rank closes it.\n\
-  function children(sections, i) {\n\
-    const sec = sections[i];\n\
-    if (!sec) return [];\n\
-    const out = [];\n\
-    for (let j = i + 1; j < sections.length; j++) {\n\
-      if (sections[j].depth <= sec.depth) break;\n\
-      if (sections[j].depth === sec.depth + 1) out.push(sections[j]);\n\
-    }\n\
-    return out;\n\
-  }\n\
-\n\
-  // WHAT A SECTION IS MADE OF, counted in markdown's own units rather than the\n\
-  // DOM's. A reader asking about a passage wants to know it is four paragraphs\n\
-  // and a table, not that it is a div containing nine elements. Counted off the\n\
-  // source, so a fence's contents cannot be mistaken for the structures they\n\
-  // resemble: a ``` block full of hyphens is one code block, not a list.\n\
-  function stats(raw) {\n\
-    const src = String(raw ?? '');\n\
-    let inFence = false, fences = 0, paras = 0, blank = true;\n\
-    let bullets = 0, tables = 0, quotes = 0, heads = 0;\n\
-    for (const line of src.split('\\n')) {\n\
-      if (/^\\s{0,3}(```|~~~)/.test(line)) {\n\
-        if (!inFence) fences++;\n\
-        inFence = !inFence; blank = true; continue;\n\
-      }\n\
-      if (inFence) continue;\n\
-      if (!line.trim()) { blank = true; continue; }\n\
-      if (/^\\s{0,3}#{1,6}\\s/.test(line)) { heads++; blank = true; continue; }\n\
-      if (/^\\s*([-*+]|\\d+[.)])\\s/.test(line)) { bullets++; blank = false; continue; }\n\
-      if (/^\\s{0,3}\\|/.test(line)) { if (blank) tables++; blank = false; continue; }\n\
-      if (/^\\s{0,3}>/.test(line)) { if (blank) quotes++; blank = false; continue; }\n\
-      if (blank) paras++;\n\
-      blank = false;\n\
-    }\n\
-    const words = src.replace(/```[\\s\\S]*?```/g, ' ').split(/\\s+/).filter(Boolean).length;\n\
-    return {\n\
-      words, chars: src.length, lines: src.split('\\n').length,\n\
-      headings: Math.max(0, heads - 1),   // its own heading is not a child\n\
-      paragraphs: paras, listItems: bullets, code: fences, tables, quotes,\n\
-      links: (src.match(/\\[[^\\]]*\\]\\([^)]*\\)/g) || []).length,\n\
-    };\n\
-  }\n\
-\n\
   window.mdDoc = {\n\
-    KIND, split, reference, payload, html, render, enhance, contain, declare, declaredIn, locate, sourceRef, withoutFront,\n\
-                   linkRepoFiles, linkInRepo, repoPath, chain, children, stats, headOf, _slugify: slugify };\n\
+    KIND, split, reference, payload, html, render, enhance, contain, declare, locate, sourceRef, withoutFront,\n\
+                   linkRepoFiles, linkInRepo, repoPath, chain, headOf, _slugify: slugify };\n\
 })();\n\
 ",
   "lib/kits/guide-render.js": "// kits/guide-render.js — a guide PR body, rendered as something you can walk.\n\

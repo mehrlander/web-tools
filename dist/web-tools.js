@@ -51302,7 +51302,7 @@ document.addEventListener('alpine:init', () => {\n\
     return {\n\
       item: null, inline: false, outerTabs: false, ready: false, loading: true, error: '', notice: '', pane: 'code', editing: false, plain: false,\n\
       text: '', base: null, draft: false, ansi: false, saveState: '', discardAsk: false,\n\
-      analysis: { symbols: [], diagnostics: [], references: [] }, diffRows: [],\n\
+      analysis: { symbols: [], diagnostics: [] }, diffRows: [],\n\
 \n\
       template: `\n\
         <div class=\"flex flex-col h-full min-h-0\" data-ps-file>\n\
@@ -130458,26 +130458,11 @@ window.FabTuck = {\n\
     analyze(data) {\n\
       let nodeCount = 0;\n\
       let maxDepth = 0;\n\
-      const typeCounts = { object: 0, array: 0, string: 0, number: 0, boolean: 0, null: 0 };\n\
 \n\
       const walk = (val, depth = 0) => {\n\
         nodeCount++;\n\
         if (depth > maxDepth) maxDepth = depth;\n\
-        if (val === null) {\n\
-          typeCounts.null++;\n\
-        } else if (Array.isArray(val)) {\n\
-          typeCounts.array++;\n\
-          for (let i = 0; i < val.length; i++) walk(val[i], depth + 1);\n\
-        } else if (typeof val === 'object') {\n\
-          typeCounts.object++;\n\
-          for (const k in val) walk(val[k], depth + 1);\n\
-        } else if (typeof val === 'string') {\n\
-          typeCounts.string++;\n\
-        } else if (typeof val === 'number') {\n\
-          typeCounts.number++;\n\
-        } else if (typeof val === 'boolean') {\n\
-          typeCounts.boolean++;\n\
-        }\n\
+        if (val && typeof val === 'object') for (const k in val) walk(val[k], depth + 1);\n\
       };\n\
 \n\
       walk(data, 0);\n\
@@ -130530,7 +130515,6 @@ window.FabTuck = {\n\
       return {\n\
         nodeCount,\n\
         maxDepth,\n\
-        typeCounts,\n\
         rootEntries,\n\
         collections,\n\
       };\n\
@@ -134745,88 +134729,18 @@ window.FabTuck = {\n\
     return { rows: shown.map(hitRow), more: hits.length - shown.length };\n\
   };\n\
 \n\
- \n\
- \n\
 \n\
 \n\
-\n\
- \n\
   const HITS = {\n\
-    session: { icon: 'ph-chat-circle-text', label: 'Session', pane: 'session' },\n\
-    chat:    { icon: 'ph-chats-circle',     label: 'Chat',    pane: 'link' },\n\
-    inquiry: { icon: 'ph-seal-question',    label: 'Inquiry', pane: 'file' },\n\
-    task:    { icon: 'ph-ticket',           label: 'Task',    pane: 'file' },\n\
-    branch:  { icon: 'ph-git-branch',       label: 'Branch',  pane: 'link' },\n\
-    pr:      { icon: 'ph-git-merge',        label: 'PR',      pane: 'link' },\n\
-    commit:  { icon: 'ph-git-commit',       label: 'Commit',  pane: 'link' },\n\
-    file:    { icon: 'ph-file-text',        label: 'File',    pane: 'file' },\n\
-    page:    { icon: 'ph-app-window',       label: 'Page',    pane: 'link' },\n\
-  };\n\
-\n\
-\n\
-\n\
-\n\
-  const ghParts = (url) => {\n\
-    let u; try { u = new URL(String(url || '')); } catch { return null; }\n\
-    if (u.hostname !== 'github.com') return null;\n\
-    const seg = u.pathname.split('/').filter(Boolean).map(decodeURIComponent);\n\
-    return seg.length >= 2 ? { repo: seg[0] + '/' + seg[1], kind: seg[2] || '', rest: seg.slice(3) } : null;\n\
-  };\n\
-\n\
-\n\
-  const sessionId = (url) => (String(url || '').match(/[#&?]id=([0-9a-f]{8}(?:[0-9a-f]{8})?)\\b/) || [])[1] || '';\n\
-\n\
- \n\
-\n\
- \n\
-  function hitOf(h) {\n\
-    const kind = h && Object.hasOwn(HITS, h.kind) ? h.kind : '';\n\
-    if (!kind || typeof h.url !== 'string' || !/^https:\\/\\//.test(h.url)) return null;\n\
-    const def = HITS[kind], url = h.url, title = String(h.title || '').trim();\n\
-    const gh = ghParts(url);\n\
-    const row = { kind, url, title, icon: def.icon, label: def.label, glyph: hitRow(h).glyph, pane: def.pane,\n\
-                  lead: '', code: false, file: null, session: '', out: '' };\n\
-    if (kind === 'session') {\n\
-      row.session = sessionId(url);\n\
-      if (!row.session) row.pane = 'link';\n\
-      row.title = title || 'Session ' + row.session;\n\
-      row.out = 'the session page';\n\
-    } else if (kind === 'pr') {\n\
-      const n = gh && gh.kind === 'pull' ? gh.rest[0] : '';\n\
-      row.lead = n ? gh.repo.split('/')[1] + '#' + n : '';\n\
-      row.out = 'the pull request on GitHub';\n\
-    } else if (kind === 'commit') {\n\
-      const sha = gh && gh.kind === 'commit' ? gh.rest[0] || '' : '';\n\
-      row.lead = /^[0-9a-f]{7,40}$/.test(sha) ? sha.slice(0, 9) : '';\n\
-      row.code = !!row.lead;\n\
-      row.out = 'the commit on GitHub';\n\
-    } else if (def.pane === 'file') {\n\
-      if (gh && gh.kind === 'blob' && gh.rest.length >= 2) {\n\
-        row.file = { repo: gh.repo, ref: gh.rest[0], path: gh.rest.slice(1).join('/') };\n\
-      } else row.pane = 'link';\n\
-      if (kind === 'file') { row.lead = row.file ? row.file.path : ''; row.code = !!row.lead; }\n\
-      else if (!title) row.title = row.file ? row.file.path.split('/').pop().replace(/\\.md$/, '') : url;\n\
-      row.out = 'the file on GitHub';\n\
-    } else if (kind === 'chat') {\n\
-      row.title = title || 'Chat';\n\
-      row.out = 'the chat on its provider\\u2019s site';\n\
-    } else if (kind === 'branch') {\n\
-      row.title = title || url.slice(url.lastIndexOf('@') + 1);\n\
-      row.out = 'the branch page';\n\
-    } else if (kind === 'page') {\n\
-      row.title = title || 'Page';\n\
-      row.out = 'the page';\n\
-    }\n\
-    if (!row.lead && !row.title) row.title = url;\n\
-    return row;\n\
-  }\n\
-  const hitsOf = (it) => (it && Array.isArray(it.hits) ? it.hits.map(hitOf).filter(Boolean) : []);\n\
- \n\
- \n\
-  const hitKinds = (it) => {\n\
-    const n = {};\n\
-    for (const h of hitsOf(it)) n[h.kind] = (n[h.kind] || 0) + 1;\n\
-    return Object.keys(HITS).filter(k => n[k]).map(k => ({ kind: k, count: n[k], icon: HITS[k].icon, label: HITS[k].label }));\n\
+    session: { icon: 'ph-chat-circle-text' },\n\
+    chat:    { icon: 'ph-chats-circle' },\n\
+    inquiry: { icon: 'ph-seal-question' },\n\
+    task:    { icon: 'ph-ticket' },\n\
+    branch:  { icon: 'ph-git-branch' },\n\
+    pr:      { icon: 'ph-git-merge' },\n\
+    commit:  { icon: 'ph-git-commit' },\n\
+    file:    { icon: 'ph-file-text' },\n\
+    page:    { icon: 'ph-app-window' },\n\
   };\n\
 \n\
   const split = (raw) => {\n\
@@ -135019,7 +134933,7 @@ window.FabTuck = {\n\
   }));\n\
 \n\
   window.Lists = { DIR, DEFAULT_ICON, CAPABILITIES, OPEN, BUILT_IN, isBuiltIn, icon, slug, pathFor,\n\
-                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, hitOf, hitsOf, hitKinds, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
+                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
 })();\n\
 ",
   "lib/kits/load-timing.js": "\n\
@@ -143066,15 +142980,11 @@ window.FabTuck = {\n\
  \n\
  \n\
  \n\
- \n\
 \n\
 \n\
 \n\
 \n\
 \n\
-\n\
-\n\
- \n\
 \n\
  \n\
 \n\
@@ -143713,11 +143623,6 @@ window.FabTuck = {\n\
   }\n\
 \n\
  \n\
-\n\
-\n\
-  const declaredIn = (doc) => (window.srcDoc ? window.srcDoc.declaredIn(doc) : null);\n\
-\n\
- \n\
  \n\
 \n\
  \n\
@@ -143991,54 +143896,9 @@ window.FabTuck = {\n\
     return box.querySelector('[data-md-section=\"' + index + '\"]');\n\
   }\n\
 \n\
- \n\
- \n\
-  function children(sections, i) {\n\
-    const sec = sections[i];\n\
-    if (!sec) return [];\n\
-    const out = [];\n\
-    for (let j = i + 1; j < sections.length; j++) {\n\
-      if (sections[j].depth <= sec.depth) break;\n\
-      if (sections[j].depth === sec.depth + 1) out.push(sections[j]);\n\
-    }\n\
-    return out;\n\
-  }\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-  function stats(raw) {\n\
-    const src = String(raw ?? '');\n\
-    let inFence = false, fences = 0, paras = 0, blank = true;\n\
-    let bullets = 0, tables = 0, quotes = 0, heads = 0;\n\
-    for (const line of src.split('\\n')) {\n\
-      if (/^\\s{0,3}(```|~~~)/.test(line)) {\n\
-        if (!inFence) fences++;\n\
-        inFence = !inFence; blank = true; continue;\n\
-      }\n\
-      if (inFence) continue;\n\
-      if (!line.trim()) { blank = true; continue; }\n\
-      if (/^\\s{0,3}#{1,6}\\s/.test(line)) { heads++; blank = true; continue; }\n\
-      if (/^\\s*([-*+]|\\d+[.)])\\s/.test(line)) { bullets++; blank = false; continue; }\n\
-      if (/^\\s{0,3}\\|/.test(line)) { if (blank) tables++; blank = false; continue; }\n\
-      if (/^\\s{0,3}>/.test(line)) { if (blank) quotes++; blank = false; continue; }\n\
-      if (blank) paras++;\n\
-      blank = false;\n\
-    }\n\
-    const words = src.replace(/```[\\s\\S]*?```/g, ' ').split(/\\s+/).filter(Boolean).length;\n\
-    return {\n\
-      words, chars: src.length, lines: src.split('\\n').length,\n\
-      headings: Math.max(0, heads - 1),\n\
-      paragraphs: paras, listItems: bullets, code: fences, tables, quotes,\n\
-      links: (src.match(/\\[[^\\]]*\\]\\([^)]*\\)/g) || []).length,\n\
-    };\n\
-  }\n\
-\n\
   window.mdDoc = {\n\
-    KIND, split, reference, payload, html, render, enhance, contain, declare, declaredIn, locate, sourceRef, withoutFront,\n\
-                   linkRepoFiles, linkInRepo, repoPath, chain, children, stats, headOf, _slugify: slugify };\n\
+    KIND, split, reference, payload, html, render, enhance, contain, declare, locate, sourceRef, withoutFront,\n\
+                   linkRepoFiles, linkInRepo, repoPath, chain, headOf, _slugify: slugify };\n\
 })();\n\
 ",
   "lib/kits/md-edit-studio.js": " \n\
@@ -149201,17 +149061,6 @@ window.FabTuck = {\n\
     const targets = [...new Set(units.map(target))].sort();\n\
     return { path, kind: targets.length === 0 ? 'none' : targets.length === 1 ? 'own' : 'shared', targets, units };\n\
   }\n\
-\n\
-\n\
-  function change(index, paths) {\n\
-    const own = {}, shared = [];\n\
-    for (const p of paths || []) {\n\
-      const r = of(index, p);\n\
-      if (r.kind === 'own') (own[r.targets[0]] ||= []).push(p);\n\
-      else if (r.kind === 'shared') shared.push({ path: p, targets: r.targets.length });\n\
-    }\n\
-    return { own, shared };\n\
-  }\n\
  \n\
 \n\
   function ofPage(page) {\n\
@@ -149278,7 +149127,7 @@ window.FabTuck = {\n\
     }\n\
     return [...out].sort();\n\
   }\n\
-  window.PageReach = { index, of, change, target, ofPage, targets, ownFiles };\n\
+  window.PageReach = { index, of, target, ofPage, targets, ownFiles };\n\
 })();\n\
 ",
   "lib/kits/page-report.js": " \n\
@@ -154074,7 +153923,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 (() => {\n\
-  const DESCRIPTION = 'Heuristic PowerShell symbols, explicit WPF references, XAML controls and resources, DynamicResource keys missing from a form and Theme.xaml, the command names a file calls, a controller\\'s event wiring against its XAML, and selected Windows PowerShell 5.1 compatibility observations. Does not execute or validate code.';\n\
+  const DESCRIPTION = 'Heuristic PowerShell symbols, XAML controls and resources, DynamicResource keys missing from a form and Theme.xaml, the command names a file calls, a controller\\'s event wiring against its XAML, and selected Windows PowerShell 5.1 compatibility observations. Does not execute or validate code.';\n\
   const lineReader = text => {\n\
     const starts = [0];\n\
     for (let i = 0; i < text.length; i++) if (text[i] === '\\n') starts.push(i + 1);\n\
@@ -154222,39 +154071,13 @@ ${body.outerHTML}\n\
   }\n\
 \n\
   function inspectPowerShell(text) {\n\
-    const { code, strings, comments, diagnostics, lineAt } = lex(text);\n\
-    const symbols = [], references = [], controls = [], resources = [];\n\
-    const argumentAt = start => argumentIn(text, code, strings, start);\n\
+    const { code, comments, diagnostics, lineAt } = lex(text);\n\
+    const symbols = [];\n\
     for (const d of declared(text, code, lineAt)) symbols.push({ name: d.name, kind: d.kind, line: d.line, detail: d.params.map(p => p.name).join(', ') }, ...d.params);\n\
  \n\
 \n\
     const own = paramAt(code, 0);\n\
     if (own >= 0) symbols.push(...parameters(text, code, own, lineAt, 'script'));\n\
-\n\
-    for (const match of code.matchAll(/(?:^|[;{}\\r\\n])[ \\t]*\\.[ \\t]+/g)) {\n\
-      const start = match.index + match[0].lastIndexOf('.') + 1, arg = argumentAt(start);\n\
-      if (arg) references.push({ name: arg.name, kind: 'dot-source', line: lineAt(start), detail: 'Path expression; not resolved in the browser' });\n\
-    }\n\
-    for (const match of code.matchAll(/(?:^|[;|{}\\r\\n])\\s*(Import-Module|using\\s+module|Add-Type)\\b/gi)) {\n\
-      const command = match[1].toLowerCase();\n\
-      let start = match.index + match[0].length;\n\
-      const option = /^[ \\t]+-(Name|AssemblyName)\\b/i.exec(code.slice(start));\n\
-      if (option) start += option[0].length;\n\
-      if (command === 'add-type' && option?.[1].toLowerCase() !== 'assemblyname') continue;\n\
-      const arg = argumentAt(start);\n\
-      if (arg && !arg.name.startsWith('-')) references.push({ name: arg.name, kind: command === 'add-type' ? 'assembly' : 'module', line: lineAt(match.index + match[0].indexOf(match[1])), detail: arg.literal ? 'Declared reference' : 'Expression; not resolved in the browser' });\n\
-    }\n\
-    for (const match of code.matchAll(/\\$([\\w:]+)\\s*\\.\\s*FindName\\s*\\(/gi)) {\n\
-      const arg = argumentAt(match.index + match[0].length);\n\
-      if (!arg?.literal || !/^[A-Za-z_][\\w]*$/.test(arg.name) || code[afterSpace(code, arg.end)] !== ')') continue;\n\
-      const reference = { name: arg.name, kind: 'control', line: lineAt(match.index), detail: 'FindName lookup' };\n\
-      references.push(reference);\n\
-    }\n\
-    for (const match of code.matchAll(/\\$([\\w]+)\\s*\\.\\s*add_([\\w]+)\\s*\\(/gi)) {\n\
- \n\
-\n\
-      references.push({ name: '$' + match[1], kind: 'event', line: lineAt(match.index), detail: match[2] });\n\
-    }\n\
 \n\
     const compatibility = (match, message, rule) => diagnostics.push({ line: lineAt(match.index), severity: 'warning', message, rule });\n\
 \n\
@@ -154271,12 +154094,11 @@ ${body.outerHTML}\n\
       const [major, minor = 0] = version ? version[1].split('.').map(Number) : [0];\n\
       if (major > 5 || (major === 5 && minor > 1)) diagnostics.push({ line: lineAt(comment.start), severity: 'warning', rule: 'ps51-requires', message: '#requires declares PowerShell ' + version[1] + ', above the Windows PowerShell 5.1 target.' });\n\
     }\n\
-    return { language: 'powershell', heuristic: true, symbols: symbols.sort((a, b) => a.line - b.line), diagnostics: diagnostics.sort((a, b) => a.line - b.line), controls, resources, references: references.sort((a, b) => a.line - b.line) };\n\
+    return { language: 'powershell', heuristic: true, symbols: symbols.sort((a, b) => a.line - b.line), diagnostics: diagnostics.sort((a, b) => a.line - b.line), controls: [], resources: [] };\n\
   }\n\
 \n\
   function inspectXaml(text) {\n\
-    const lineAt = lineReader(text), controls = [], resources = [], references = [], symbols = [], diagnostics = [];\n\
-    const eventNames = new Set(['Click', 'Checked', 'Unchecked', 'SelectionChanged', 'TextChanged', 'KeyDown', 'KeyUp', 'Loaded', 'Unloaded', 'Closing', 'Closed', 'MouseDoubleClick', 'MouseDown', 'MouseUp', 'GotFocus', 'LostFocus', 'ValueChanged']);\n\
+    const lineAt = lineReader(text), controls = [], resources = [], symbols = [], diagnostics = [];\n\
  \n\
  \n\
 \n\
@@ -154313,7 +154135,6 @@ ${body.outerHTML}\n\
           const key = match[2].replace(/^ResourceKey\\s*=\\s*/, '').trim();\n\
           resources.push({ name: key, kind: match[1] === 'DynamicResource' ? 'dynamic' : 'static', line: attr.line });\n\
         }\n\
-        if (eventNames.has(attr.name) && /^[\\w]+$/.test(attr.value)) references.push({ name: attr.value, kind: 'handler', line: attr.line, detail: attr.name });\n\
       }\n\
       i++;\n\
     }\n\
@@ -154328,25 +154149,14 @@ ${body.outerHTML}\n\
     }\n\
     for (const { uses, symbol } of seen.values()) { symbol.detail = uses > 1 ? uses + ' uses' : ''; symbols.push(symbol); }\n\
     symbols.sort((a, b) => a.line - b.line);\n\
-    return { language: 'xaml', heuristic: true, symbols, diagnostics, controls, resources, references };\n\
+    return { language: 'xaml', heuristic: true, symbols, diagnostics, controls, resources };\n\
   }\n\
 \n\
   function inspect(source, path = 'script.ps1') {\n\
     const text = String(source ?? '');\n\
     return /\\.(?:xaml|xml|ps1xml)$/i.test(path) ? inspectXaml(text) : inspectPowerShell(text);\n\
   }\n\
-  function compareCompanions(script, xaml) {\n\
-    const ps = typeof script === 'string' ? inspectPowerShell(script) : script;\n\
-    const form = typeof xaml === 'string' ? inspectXaml(xaml) : xaml;\n\
-    const controlRefs = ps?.references?.filter(r => r.kind === 'control') || [], definitions = form?.controls || [];\n\
- \n\
- \n\
-    const names = new Set(definitions.map(c => c.name)), used = new Set(controlRefs.map(r => r.name));\n\
-    const matched = definitions.filter(c => used.has(c.name));\n\
-    const unreferenced = definitions.filter(c => !used.has(c.name));\n\
-    const missing = controlRefs.filter(r => !names.has(r.name));\n\
-    return { heuristic: true, matched, unreferenced, missing, diagnostics: missing.map(r => ({ line: r.line, severity: 'info', rule: 'companion-control', message: 'FindName references ' + r.name + ', which was not found among named controls in this companion. Check namescopes and dynamically added controls.' })) };\n\
-  }\n\
+\n\
 \n\
  \n\
 \n\
@@ -154502,7 +154312,7 @@ ${body.outerHTML}\n\
     return { heuristic: true, controls, window, elsewhere: [...off.values()], methods, handlers };\n\
   }\n\
 \n\
-  window.PowerShellLanguage = { description: DESCRIPTION, inspect, compareCompanions, compareTheme, compareStructure, functions, calls, formWiring };\n\
+  window.PowerShellLanguage = { description: DESCRIPTION, inspect, compareTheme, compareStructure, functions, calls, formWiring };\n\
 })();\n\
 ",
   "lib/kits/powershell-match.js": "\n\
