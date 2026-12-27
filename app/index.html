@@ -1272,7 +1272,7 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // than in map(), since the shell reads ?tab= before that mounts. A tab shares its key
 // with the subview it lands on.
 const MAP_TABS = ['connections', 'structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
-const MAP_SUBVIEWS = ['links', 'coverage', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'session-processing', 'set', 'tests', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'public', 'names'];
+const MAP_SUBVIEWS = ['links', 'coverage', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'set', 'tests', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'processes', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Public landing page and fallback for legacy Structure links with &node=:
 // the Overview's Structure chart (inquiry app-structure-089kht).
@@ -1284,9 +1284,9 @@ const mapContextTab = tab => ['links', 'coverage'].includes(tab) ? 'connections'
 // documents inventory's, which the Docs view stamps.
 const MAP_CTX_TAB = { groupby: 'connections', subjectkey: 'connections', matchwords: 'connections', nearby: 'connections', bucket: 'connections', focus: 'connections', ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context', ctxsource: 'context', setintent: 'set',
                       growthrepo: 'growth', h: 'policy', form: 'forms', peeve: 'peeves', about: 'comments', skill: 'skills', step: 'skills', agent: 'agents', field: 'records',
-                      doc: 'docs', tool: 'harness', job: 'lenovo', lane: 'session-processing', node: 'structure', term: 'model', component: 'components', floortab: 'anatomy', diagram: 'diagrams' };
+                      doc: 'docs', tool: 'harness', job: 'lenovo', lane: 'processes', node: 'structure', term: 'model', component: 'components', floortab: 'anatomy', diagram: 'diagrams' };
 // The Map tabs that mark one item by name, and the address key each uses.
-const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', records: 'field', harness: 'tool', lenovo: 'job', 'session-processing': 'lane', components: 'component' };
+const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', records: 'field', harness: 'tool', lenovo: 'job', processes: 'lane', components: 'component' };
 // The Docs view's sections beside its list, each a section of the Map component under
 // its Map key, so its &tab= and sub-addresses (MAP_CTX_TAB) read the same in both.
 const DOCS_SECTIONS = ['skills', 'growth', 'policy', 'themes', 'glossary', 'comments', 'zoning', 'types'];
@@ -1353,7 +1353,7 @@ const sessionTopicsRedirect = p => {
 // The Background program's two diagram tabs are Map tabs since 2026-12-23
 // (the owner), so an address for either opens the Map tab that draws its
 // diagram, its picked box (`item`) as that tab's own key.
-const PROGRAM_DIAGRAM_TAB = { gemini: 'lenovo', 'session-flow': 'session-processing' };
+const PROGRAM_DIAGRAM_TAB = { gemini: 'lenovo', 'session-flow': 'processes' };
 const programDiagramRedirect = p => {
   const tab = p.get('view') === 'program' && p.get('program') === 'background' && PROGRAM_DIAGRAM_TAB[p.get('tab')];
   if (!tab) return p;
@@ -1405,9 +1405,9 @@ const floorSpecOf = (q) => {
 const framedWindow = () => { try { return !!window.top && window.self !== window.top; } catch { return true; } };
 // On Sessions, `&item=` names the open session, but on two tabs their own record: the
 // Repos tab's repo, the Compactions tab's summary. A session open over those keeps
-// `&session=`.
+// `&session=`. On Calls and Props `session` keeps one session's rows, and opens none.
 const SESSION_TAB_ITEM = ['repos', 'compactions'];
-const sessionOf = p => (viewOf(p) === 'sessions' && !SESSION_TAB_ITEM.includes(sessionTabOf(p)) && p.get('item')) || p.get('session') || '';
+const sessionOf = p => ['calls', 'props', 'docs'].includes(viewOf(p)) ? '' : (viewOf(p) === 'sessions' && !SESSION_TAB_ITEM.includes(sessionTabOf(p)) && p.get('item')) || p.get('session') || '';
 
 // The data of the component a name mounts, null before it is.
 const dataOf = name => {
@@ -3252,6 +3252,10 @@ function app(){
     // The Map's Figures tab is Diagrams since 2026-12-16 (the owner's term,
     // inquiry diagram-kit-o08dnw): ?view=map&tab=figures opens it.
     if (p.get('view') === 'map' && p.get('tab') === 'figures') p.set('tab', 'diagrams');
+    // Harness › Session processing is the first process of Data › Processes since
+    // 2026-12-27 (inquiry projection-diagrams-s0ptpj): its address opens that
+    // tab, keeping &lane=.
+    if (p.get('view') === 'map' && p.get('tab') === 'session-processing') p.set('tab', 'processes');
     // The Repos view is the Map's Estate › Repos subview (key estate) since 2026-12-16
     // (inquiry estate-split-qo2am1): ?view=repos, and ?view=estate before it,
     // open it there.
