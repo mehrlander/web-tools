@@ -31,11 +31,10 @@ test('gzip labels ride in the prefix and surface via detect', async () => {
   assert.equal(await gzip.decompress(packed), 'content');
 });
 
-test('gzip raw variants emit/consume bare base64; sizeOf reports byte length', async () => {
+test('gzip raw variants emit/consume bare base64', async () => {
   const b64 = await gzip.compressRaw('abc abc abc');
   assert.doesNotMatch(b64, /^GZ64/);
   assert.equal(await gzip.decompressRaw(b64), 'abc abc abc');
-  assert.equal(await gzip.sizeOf('abc abc abc'), atob(b64).length);
 });
 
 // ---- brotli (vendored wasm) -------------------------------------------

@@ -12054,7 +12054,6 @@ return (async () => {\n\
 //   DictateRecord.refind(notes, base)             notes found again by their quotes\n\
 //   DictateRecord.build({ target, at, author, base, text, units, notes, accepted })\n\
 //   DictateRecord.markdown(record) / prompt(record)\n\
-//   DictateRecord.notesFrom(record, base)         a record's notes, anchored again\n\
 //\n\
 // Reads window.mdDiff (kits/md-diff.js) for rebase only. Attaches\n\
 // window.DictateRecord, loaded via gh.load('kits/dictate-record.js').\n\
@@ -12260,26 +12259,6 @@ return (async () => {\n\
     return rec;\n\
   };\n\
 \n\
-  // Back from a record: its notes, anchored again in `base` by their quotes,\n\
-  // with the line numbers as the starting guess. The reader that opens a\n\
-  // record rides on this; so does the test that holds a record to round-trip.\n\
-  const notesFrom = (rec, base) => {\n\
-    const starts = [0];\n\
-    for (let i = 0; i < base.length; i++) if (base.charCodeAt(i) === 10) starts.push(i + 1);\n\
-    const lineStart = (n) => starts[Math.min(Math.max(n, 1), starts.length) - 1] || 0;\n\
-    const seed = (r) => {\n\
-      if (r.unplaced) return { o: null, e: null };\n\
-      const o = r.lines ? lineStart(r.lines.start) : r.after != null ? lineStart(r.after + 1) : 0;\n\
-      return r.lines ? { o, e: o + r.anchor.exact.length } : { o, e: o };\n\
-    };\n\
-    const notes = (rec.notes || []).map((r) => ({ id: r.id, at: r.at, ...seed(r),\n\
-      exact: r.anchor.exact, prefix: r.anchor.prefix, suffix: r.anchor.suffix, text: r.text }));\n\
-    // A note the record says is unplaced stays so: refind would look for it\n\
-    // again, which is the right thing when the copy moves and not on a read.\n\
-    const placed = refind(notes.filter((n) => n.o != null), base);\n\
-    return notes.map((n) => (n.o == null ? n : placed.shift()));\n\
-  };\n\
-\n\
   // ── Markdown, for a chat or a session ─────────────────────────────────────\n\
   // annotate's reading (kits/annotate.js itemMarkdown): one heading per item,\n\
   // the passage quoted or the change as a diff, and the reader's own words\n\
@@ -12355,7 +12334,7 @@ return (async () => {\n\
       + ' and open a PR for anything you change.\\n\\n' + markdown(rec);\n\
   };\n\
 \n\
-  window.DictateRecord = { KIND, newId, stamp, quote, make, place, refresh, rebase, refind, build, notesFrom, markdown, prompt };\n\
+  window.DictateRecord = { KIND, newId, stamp, quote, make, place, refresh, rebase, refind, build, markdown, prompt };\n\
 })();\n\
 ",
   "lib/kits/row-menu.js": "// ── row-menu: a tap on a row, and what you can do with it ───────────────────\n\
@@ -12932,18 +12911,14 @@ return (async () => {\n\
     throw new Error('gh-transfer.js requires window.GH (load gh-api.js first)');\n\
   }\n\
 \n\
-  // Cross-repo file copy on top of the GH client. Loaded on demand (the\n\
-  // navigator lazy-loads it on first send), not by the boot chain.\n\
+  // Cross-repo file copy on top of the GH client. Loaded on demand, not by the\n\
+  // boot chain.\n\
   //\n\
   // The payload travels as base64 and is never read as text, so an image or a\n\
   // zip copies whole.\n\
   //\n\
-  // Two routes, and the difference is the destination's history. copyTo writes\n\
-  // through the Contents API, one request and one commit per file, so an\n\
-  // eight-file deposit reads as eight commits. commitFiles writes through the\n\
-  // Git Data API (blobs → tree → commit → ref) and lands the whole set as one.\n\
-  //\n\
-  // The Stage lands a deposit with commitFiles.\n\
+  // commitFiles writes through the Git Data API (blobs → tree → commit → ref),\n\
+  // so a deposit lands as one commit.\n\
 \n\
   const proto = window.GH.prototype, { GH } = window, encodePath = GH.path;\n\
 \n\
@@ -12953,77 +12928,12 @@ return (async () => {\n\
     return { content: GH.toBase64(f.bytes), sha: f.sha, size: f.size };\n\
   };\n\
 \n\
-  // Contents PUT of base64 content, with the same stale-SHA recovery as\n\
-  // gh-store's save(): 409/422 means the file already exists (or a racing\n\
-  // write beat us), so refetch the current SHA and retry once. Writes to\n\
-  // `branch` when given, else the repo's default branch.\n\
-  proto.saveRaw = async function(path, content, message, branch) {\n\
-    const put = (sha) => {\n\
-      const body = { message, content };\n\
-      if (sha) body.sha = sha;\n\
-      if (branch) body.branch = branch;\n\
-      return this.req('contents/' + encodePath(path), { method: 'PUT', body: JSON.stringify(body) });\n\
-    };\n\
-    try {\n\
-      return await put();\n\
-    } catch (e) {\n\
-      if (e.status !== 409 && e.status !== 422) throw e;\n\
-      // Borrow the branch for one read and give it back exactly, pin included:\n\
-      // assigning gh.ref pins a client (gh-api.js), and a client that followed\n\
-      // the page's selection for its reads should still follow it afterwards.\n\
-      const prevRef = this._ref, prevPinned = this._pinned, prevPaths = this._pathsOnly;\n\
-      let sha;\n\
-      try {\n\
-        if (branch) this.ref = branch;\n\
-        sha = (await this.getRaw(path, GH.FRESH)).sha;\n\
-      } finally {\n\
-        this._ref = prevRef; this._pinned = prevPinned; this._pathsOnly = prevPaths;\n\
-      }\n\
-      return put(sha);\n\
-    }\n\
-  };\n\
-\n\
-  // Copy `paths` from this repo@ref into dest = { repo, dir, ref }, one commit\n\
-  // per file. For one commit over the whole set, read with getRaw and hand the\n\
-  // result to commitFiles below; that is what the stage's deposit does.\n\
-  // Sequential on purpose: ordered commits at the destination, no rate-limit\n\
-  // bursts. Each source path keeps its full path under dest.dir (provenance\n\
-  // preserved, collisions impossible). A failed file doesn't abort the batch;\n\
-  // the per-file result carries status 'ok' | 'error'.\n\
-  //   opts.message                 override the per-file commit message\n\
-  //   opts.onProgress(done, total, path, status)\n\
-  // Returns [{ path, to, status, error? }].\n\
-  proto.copyTo = async function(dest, paths, opts = {}) {\n\
-    if (!dest || !dest.repo) throw new Error('copyTo needs a destination repo');\n\
-    const destGh = new this.constructor({ token: this.token, repo: dest.repo });\n\
-    destGh.ref = dest.ref || ''; // '' = the destination's default branch\n\
-    const dir = (dest.dir || '').replace(/^\\/+|\\/+$/g, '');\n\
-    const results = [];\n\
-    for (let i = 0; i < paths.length; i++) {\n\
-      const path = paths[i];\n\
-      const to = (dir ? dir + '/' : '') + path;\n\
-      opts.onProgress?.(i, paths.length, path, 'copying');\n\
-      let r;\n\
-      try {\n\
-        const src = await this.getRaw(path);\n\
-        const msg = opts.message || `Copy ${path} from ${this.repo}@${this.ref}`;\n\
-        await destGh.saveRaw(to, src.content, msg, dest.ref || '');\n\
-        r = { path, to, status: 'ok' };\n\
-      } catch (e) {\n\
-        r = { path, to, status: 'error', error: e.message || String(e) };\n\
-      }\n\
-      results.push(r);\n\
-      opts.onProgress?.(i + 1, paths.length, path, r.status);\n\
-    }\n\
-    return results;\n\
-  };\n\
-\n\
   // ── One commit for a whole fileset ────────────────────────────────────────\n\
 \n\
   // The Contents API writes one path per request and makes one commit per\n\
   // request, so a deposit of N files arrives at the destination as N commits.\n\
   // A reader of that history sees a burst rather than a change, and there is no\n\
-  // single sha to revert or cite. This is the other route: upload each file as\n\
+  // single sha to revert or cite. So: upload each file as\n\
   // a blob, build one tree over the branch's current one, make one commit, move\n\
   // the ref.\n\
   //\n\
@@ -13036,7 +12946,7 @@ return (async () => {\n\
   //\n\
   // One limit this does NOT lift: a file's mode is not carried, since the\n\
   // Contents API never returned one and never took one, so every file lands\n\
-  // 100644, exactly as copyTo already left it. The read-side cap that used to\n\
+  // 100644, whatever it was at the source. The read-side cap that used to\n\
   // sit beside it is gone; getRaw above falls back to this same Git Data API,\n\
   // so read and write now meet at roughly 100 MB instead of 1 MB apart.\n\
   proto.commitFiles = async function(files, opts = {}) {\n\
@@ -26832,18 +26742,24 @@ if (boot) {\n\
     return n;\n\
   }\n\
 \n\
+  // The notes under each subject, oldest first. Grouped in one pass, since a\n\
+  // search of every note for each one's replies held a page for half a second.\n\
+  const bySubject = (notes) => {\n\
+    const by = new Map();\n\
+    for (const n of [...notes].sort((a, b) => a.at.localeCompare(b.at))) by.set(n.about, by.get(n.about) || []).get(n.about).push(n);\n\
+    return by;\n\
+  };\n\
+  const nest = (by, about) => (by.get(about) || []).map(n => ({ ...n, replies: nest(by, 'note:' + n.id) }));\n\
+\n\
   // Notes about `about`, oldest first, each with its replies nested the same way.\n\
-  function thread(notes, about) {\n\
-    return notes.filter(n => n.about === about)\n\
-      .sort((a, b) => a.at.localeCompare(b.at))\n\
-      .map(n => ({ ...n, replies: thread(notes, 'note:' + n.id) }));\n\
-  }\n\
+  const thread = (notes, about) => nest(bySubject(notes), about);\n\
 \n\
   // Top-level notes whose subject passes `test`, newest first, threaded.\n\
   function threads(notes, test) {\n\
+    const by = bySubject(notes);\n\
     return notes.filter(n => !n.about.startsWith('note:') && test(n.about))\n\
       .sort((a, b) => b.at.localeCompare(a.at))\n\
-      .map(n => ({ ...n, replies: thread(notes, 'note:' + n.id) }));\n\
+      .map(n => ({ ...n, replies: nest(by, 'note:' + n.id) }));\n\
   }\n\
 \n\
   // How many notes sit in a subject's threads, replies included.\n\
@@ -30283,9 +30199,6 @@ if (boot) {\n\
 ",
   "lib/kits/user-calls.js": "// kits/user-calls.js — what waits on the owner (window.UserCalls).\n\
 //\n\
-// Two queues. The Calls view reads the first; the second marks documents on the\n\
-// Map with the edits proposed for them.\n\
-//\n\
 //   USER CALLS: one decision a session needs from the owner, one file each in\n\
 //   web-tools-private user-calls/ (user-call/1, written by user-call.py). A\n\
 //   call is open while its status is open and no answer line has come back in\n\
@@ -30294,20 +30207,6 @@ if (boot) {\n\
 //   its files to user-calls/closed/ (user-call.py close), so the live folder\n\
 //   holds the calls still in play and the list reads that folder alone; a\n\
 //   closed call is read one at a time, by `get` or `readAt`, when asked for.\n\
-//\n\
-//   PROPOSED EDITS: the Text collection's proposals in mehrlander/home\n\
-//   (projects/text/proposals.jsonl), each a passage pair put forward for one\n\
-//   file. The collection keeps a proposal after it is applied (\"the file\n\
-//   either carries the new text or it does not\"), so what counts is what\n\
-//   Dictate's &proposed would stage on the file as it stands: its own matcher,\n\
-//   mdVariants.plan, run over each named file at main, counting the blocks\n\
-//   whose picked variant is proposed for that file. Raw rows overcount badly\n\
-//   (582 rows, 2026-10-04), and so does any looser match: a passage spanning\n\
-//   two blocks, or one found only inside a longer block, is never staged, so a\n\
-//   marker promising it would open on nothing. Those are kept apart, each with\n\
-//   the reason Dictate cannot stage it, so a view can say they exist rather\n\
-//   than leave a file silently short. The plan needs the collection's\n\
-//   passages (4.5MB), so this is read when a view asks, never at boot.\n\
 //\n\
 //   UserCalls.list({ token, fresh, kept })    -> every live user call (the top of\n\
 //                                                user-calls/, never closed/), newest\n\
@@ -30334,25 +30233,6 @@ if (boot) {\n\
 //   UserCalls.answersAt(gh, path, how)        -> the answer lines beside a call file; [] when\n\
 //                                                none is filed. Both throw when a read fails\n\
 //   UserCalls.closedPath(path)                -> user-calls/closed/<f> for user-calls/<f>\n\
-//   UserCalls.pendingEdits({ token, fresh })  -> Map 'owner/repo:path' ->\n\
-//                                                { file, staged, items, bases, unstaged, moot }\n\
-//                                                items: [{ from, to, author, purpose, kind, basis, gloss,\n\
-//                                                          fromId, toId, notes }]\n\
-//                                                gloss: the purpose's definition in purposes.csv\n\
-//                                                fromId, toId: the passage ids a review row names\n\
-//                                                notes: the comments reviews.jsonl holds on the pair\n\
-//                                                A proposal a reader voted down is not pending:\n\
-//                                                rejecting is what that vote records.\n\
-//                                                kind: mdVariants.kind(purpose), 'edit' | 'tighten'\n\
-//                                                unstaged: the file's other open proposals, which\n\
-//                                                Dictate cannot stage (mdVariants.unstaged) and a\n\
-//                                                person still could by hand: the items' fields,\n\
-//                                                less the ids and notes, plus `reason`\n\
-//                                                moot: the same for those whose text or file is\n\
-//                                                gone (reason 'gone' or 'file'), which no one\n\
-//                                                can act on; an applied one is left out.\n\
-//                                                A file that did not read is in the\n\
-//                                                Map's `unread`, [{ id, error }]\n\
 //   UserCalls.where(call)                     -> owner/repo[@ref]:path of a call\n\
 //   UserCalls.inquiryRecord(call)             -> { id, questions } the call's\n\
 //                                                `inquiry_record` names, or null\n\
@@ -30364,15 +30244,10 @@ if (boot) {\n\
 //                                                invalid or unreadable context\n\
 //   UserCalls.href(call)                      -> where a call is answered\n\
 //   UserCalls.sessionHref(call)               -> the session page that filed it\n\
-//   UserCalls.dictateHref({ file, proposed })\n\
-//                                             -> Dictate on a file, its\n\
-//                                                proposals staged;\n\
-//                                                `proposed` true stages all of\n\
-//                                                them, 'edit' or 'tighten' one kind\n\
 //\n\
 // Links are built at the version of web-tools the page runs at (the\n\
 // selection, GH.refFor), so a view opened from a branch hands the reader the\n\
-// branch's Dictate rather than main's. Both reads are cached for the page;\n\
+// branch's call page rather than main's. The list is cached for the page;\n\
 // `fresh` reads again. The calls' own files are also kept across loads in\n\
 // IndexedDB by blob sha (see list), so a fresh read costs the tree and the\n\
 // files that changed.\n\
@@ -30383,7 +30258,6 @@ if (boot) {\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const DIR = 'user-calls';\n\
   const CLOSED = DIR + '/closed';\n\
-  const HUB = 'mehrlander/web-tools';\n\
   const cache = new Map();\n\
 \n\
   const client = (repo, token) => new window.GH({ token: token ?? window.TOKEN, repo, ref: 'main' });\n\
@@ -30402,8 +30276,6 @@ if (boot) {\n\
   // left out, it would show an answered call as open.\n\
   const answersIn = (text) => String(text || '').split('\\n').filter((l) => l.trim())\n\
     .map((l) => { try { return JSON.parse(l); } catch { throw new Error('the answers file is not JSON'); } });\n\
-  // The reasons no one can act on: the text a proposal changes, or its file, is gone.\n\
-  const MOOT = new Set(['gone', 'file']);\n\
   // 'owner/repo@ref:path' and 'owner/repo:path' name the same document here:\n\
   // a proposal names no ref, and a call's ref only says where to read it.\n\
   const fileKey = (f) => { const s = String(f || ''), i = s.indexOf(':'); return i < 0 ? s : s.slice(0, i).replace(/@.*$/, '') + s.slice(i); };\n\
@@ -30585,62 +30457,8 @@ if (boot) {\n\
     return memo('call:' + id, fresh, () => window.GH.found(readCall(client(STORE, token), DIR + '/' + id + '.json', fresh ? window.GH.FRESH : undefined)));\n\
   }\n\
 \n\
-  function pendingEdits({ token, fresh = false } = {}) {\n\
-    return memo('pending', fresh, async () => {\n\
-      const by = new Map();\n\
-      const at = (file) => {\n\
-        const k = fileKey(file);\n\
-        if (!by.has(k)) by.set(k, { file: k, staged: 0, items: [], bases: [], unstaged: [], moot: [] });\n\
-        return by.get(k);\n\
-      };\n\
-      if (!window.mdVariants) await window.gh?.load?.('kits/md-variants.js');\n\
-      if (!window.mdDiff) await window.gh?.load?.('kits/md-diff.js');\n\
-      const V = window.mdVariants;\n\
-      const index = V && window.mdDiff ? await V.index({ token, fresh }) : null;\n\
-      const named = new Set((index?.proposals || []).map((p) => p.repo + ':' + p.path));\n\
-      const { unread } = await window.GH.readEach([...named], async (k) => {\n\
-        const i = k.indexOf(':'), repo = k.slice(0, i), path = k.slice(i + 1);\n\
-        // A file main no longer holds is a reason, not a failure.\n\
-        const text = (await window.GH.found(client(repo, token).get(path, fresh ? window.GH.FRESH : undefined)))?.text ?? null;\n\
-        const file = { repo, path };\n\
-        const mine = (v) => (v?.proposals || []).filter((p) => p.repo === repo && p.path === path);\n\
-        // A rejection is a down vote in reviews.jsonl (Text Lab's and the\n\
-        // Docs reader's), and it sticks: a proposal some reader voted down and\n\
-        // none voted up is no longer waiting on anyone.\n\
-        const T = window.TextCollection;\n\
-        const reviews = (from, to) => (T?.reviewsFor && from ? T.reviewsFor(index, from, to) : { up: [], down: [], notes: [] });\n\
-        const live = (from, to) => { const r = reviews(from, to); return !(r.down.length && !r.up.length); };\n\
-        // Each staged block as the detail draws it: the file's block as it\n\
-        // stands, the proposed text, and who proposed it on what basis.\n\
-        const planned = text == null ? null : V.plan(text, index, { file });\n\
-        const items = (planned?.blocks || [])\n\
-          .map((b) => ({ b, v: b.variants[b.pick] })).filter(({ v }) => mine(v).length && live(v.from?.passage_id, v.to?.passage_id))\n\
-          .map(({ b, v }) => ({ from: b.block.text, to: v.to?.text || '', author: v.author || '', purpose: v.purpose || '',\n\
-                                kind: V.kind(v.purpose), basis: mine(v)[0].basis || '', why: mine(v)[0].why || '',\n\
-                                gloss: index?.purposes?.[v.purpose]?.gloss || '',\n\
-                                fromId: v.from?.passage_id || '', toId: v.to?.passage_id || '',\n\
-                                notes: reviews(v.from?.passage_id, v.to?.passage_id).notes }));\n\
-        // What Dictate cannot stage, so a file is never silently short: an\n\
-        // applied pair and a rejected one have been answered, and are left out.\n\
-        // One whose text or file is gone is moot, apart from the rest.\n\
-        const missed = (V.unstaged?.(text, index, { file, planned }) || [])\n\
-          .filter((u) => u.reason !== 'applied' && live(u.from, u.to))\n\
-          .map((u) => ({ from: index.passages[u.from] || '', to: index.passages[u.to] || '', author: u.variant?.author || '',\n\
-                         purpose: u.variant?.purpose || '', kind: u.kind, basis: u.proposal.basis || '', why: u.proposal.why || '',\n\
-                         reason: u.reason }));\n\
-        if (items.length) Object.assign(at(k), { staged: items.length, items, bases: [...new Set(items.map((x) => x.basis).filter(Boolean))] });\n\
-        if (missed.length) Object.assign(at(k), { unstaged: missed.filter((u) => !MOOT.has(u.reason)),\n\
-                                                  moot: missed.filter((u) => MOOT.has(u.reason)) });\n\
-      }, { where: 'kits/user-calls.js', what: 'list of edits on' });\n\
-      return unread.length ? Object.assign(by, { unread }) : by;\n\
-    });\n\
-  }\n\
-\n\
   const where = (c) => c._repo + (c._ref && c._ref !== 'main' ? '@' + c._ref : '') + ':' + c._path;\n\
   const page = (name, tail) => window.RepoAddress.page(name, tail);\n\
-  const dictateHref = ({ file, proposed } = {}) =>\n\
-    page('dictate.html', '?file=' + fileKey(file)\n\
-      + (proposed ? '&proposed' + (typeof proposed === 'string' ? '=' + proposed : '') : ''));\n\
   // A pick call is answered on its board: an idea board (board.ideas) in the\n\
   // app, in a takeover over the content program, and any other on the image\n\
   // board. Every other kind is answered on its call page.\n\
@@ -30748,7 +30566,7 @@ if (boot) {\n\
     return discussion;\n\
   }\n\
 \n\
-  window.UserCalls = { invitation, addInvite, STORE, DIR, CLOSED, list, get, readAt, readCall, answersAt, closedPath, inquiryRecord, byInquiry, context, fromTree, memStore, shaStore, pendingEdits, where, href, boardHref, dictateHref, sessionHref, fileKey,\n\
+  window.UserCalls = { invitation, addInvite, STORE, DIR, CLOSED, list, get, readAt, readCall, answersAt, closedPath, inquiryRecord, byInquiry, context, fromTree, memStore, shaStore, where, href, boardHref, sessionHref, fileKey,\n\
                        clear() { cache.clear(); made.clear(); } };\n\
 })();\n\
 ",
