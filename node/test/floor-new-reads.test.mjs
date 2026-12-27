@@ -115,15 +115,22 @@ test('a pull request whose files could not be read keeps its row, and the page n
   assert.equal(d.pagesLeft, null, 'the next read asks for it again');
 });
 
-test('while New is open, a pull request whose files do not read is not asked for without end', async () => {
-  github([merged(811)], { 'pulls/811/files': 500 });
+test('a pull request whose files do not read is asked for once an opening, however often the list is drawn', async () => {
+  github([merged(811), merged(812), merged(813)], { 'pulls/*/files': (r) => /811/.test(r.path) ? 500 : [{ filename: 'pages/a.html', status: 'modified' }] });
+  const times = () => asked(/pulls\/811\/files$/), named = () => /Could not be read: web-tools#811/.test(host.querySelector('[data-fab-pages-left]')?.textContent);
   d.openFloor('new');
-  await until(() => host.querySelector('[data-fab-pages-list]'), 'the list');
-  await d.loadPages(true); await read();
-  await tick(60);   // what the opening itself asks for
-  const n = asked(/pulls\/811\/files$/);
-  await tick(200);
-  assert.equal(asked(/pulls\/811\/files$/), n);
+  await until(named, 'the page to name it');
+  await tick(120);
+  assert.equal(times(), 1);
+  // Each asks what the rows shown lack, as a redraw does: here, thirty.
+  for (let i = 0; i < 30; i++) { d._pagesFill(); d.landedNow.rows = [...d.landedNow.rows]; await tick(2); }
+  assert.equal(times(), 1);
+  assert.ok(named(), 'and it is still named');
+  d.closeFloor(); await tick(5);
+  d.openFloor('new');
+  await until(() => times() === 2, 'the next opening to ask again');
+  await tick(120);
+  assert.equal(times(), 2);
 });
 
 test('the merges that arrive while the open rows\' titles are being read get their pages', async () => {

@@ -23388,7 +23388,7 @@ document.addEventListener('alpine:init', function () {\n\
       this.markWaiting();\n\
       this.redraw();\n\
 \n\
-      for (const el of document.querySelectorAll('[data-calls-for]')) this.paintCalls(el.dataset.callsFor);\n\
+      for (const el of this.el('card')?.querySelectorAll('[data-calls-for]') || []) this.paintCalls(el.dataset.callsFor);\n\
     },\n\
 \n\
  \n\
@@ -106670,8 +106670,13 @@ window.FabNew = {\n\
     new: `\n\
                 ${PAGES_BODY}` }),\n\
   members() {\n\
-    const DAY = 86400000, NOTHING = Object.freeze({ rows: [], at: 0, loading: false, error: '', unread: [], older: 0 });\n\
+    const DAY = 86400000, NOTHING = Object.freeze({ rows: [], at: 0, loading: false, error: '', unread: [], bare: [], older: 0 });\n\
+ \n\
+ \n\
+ \n\
+ \n\
     let fills = 0;\n\
+    const tried = { true: new Set(), false: new Set() };\n\
     return {\n\
 \n\
 \n\
@@ -106831,12 +106836,13 @@ window.FabNew = {\n\
       get pagesLeft() {\n\
         const land = this.landedNow, text = this.recentError || land.error;\n\
         if (!this.pageRows.length) return null;\n\
-        return text ? { text, tip: '' } : window.GH?.leftOut?.([...this.recentUnread, ...land.unread]) || null;\n\
+        return text ? { text, tip: '' } : window.GH?.leftOut?.([...this.recentUnread, ...land.unread, ...(land.bare || []).filter(u => land.rows.some(m => m.pr === u.id))]) || null;\n\
       },\n\
 \n\
 \n\
 \n\
       async loadPages(force) {\n\
+        tried.true.clear(); tried.false.clear();\n\
         const news = this.loadNews(force);\n\
         await this.loadRecent(force);\n\
         await this._landedLoad(force);\n\
@@ -106867,15 +106873,14 @@ window.FabNew = {\n\
         if (!token) return Promise.resolve();\n\
         fills++;\n\
         return this._oneRead('rows of New ' + shows, () => window.GH.job('Floor: the rows of New', shows ? 'arrival' : 'boot', async () => {\n\
-          const tried = new Set(), rows = () => this.pageRows.slice(0, this.pagesShown);\n\
-          for (let more = true, land; more;) {\n\
-            const asked = fills;\n\
-            if (land !== this.landedNow) { land = this.landedNow; tried.clear(); }\n\
-            const on = new Set(rows().map(r => r.id)), some = land.rows.filter(m => !m.targets && on.has(m.pr) && !tried.has(m.pr));\n\
-            some.forEach(m => tried.add(m.pr));\n\
+          const had = tried[shows], rows = () => this.pageRows.slice(0, this.pagesShown);\n\
+          for (let more = true; more;) {\n\
+            const asked = fills, land = this.landedNow;\n\
+            const on = new Set(rows().map(r => r.id)), some = land.rows.filter(m => !m.targets && on.has(m.pr) && !had.has(m.pr));\n\
+            some.forEach(m => had.add(m.pr));\n\
             if (some.length) await this._targetsFill(land, some, token, shows);\n\
-            const urls = rows().map(r => r.walk).filter(u => u && !tried.has(u));\n\
-            urls.forEach(u => tried.add(u));\n\
+            const urls = rows().map(r => r.walk).filter(u => u && !had.has(u));\n\
+            urls.forEach(u => had.add(u));\n\
             await Promise.all([this._labelsFill(token, rows()).then(() => this._recentPlan(rows())), this._walkShapesFill(token, urls)]);\n\
  \n\
             more = some.length + urls.length > 0 || fills > asked;\n\
@@ -106892,9 +106897,9 @@ window.FabNew = {\n\
         const { unread: more } = await window.GH.readEach(loose, async m => files.set(m.pr, await P.commitFiles(m.repo, m.sha, token)),\n\
           { where: 'kits/fab-new.js', what: 'commit', id: m => m.pr });\n\
 \n\
- \n\
+\n\
         if (files.size) land.rows = land.rows.map(m => files.has(m.pr) ? { ...m, targets: window.RecentRenders.targets(m.repo, files.get(m.pr), routes, window.routeActivity) } : m);\n\
-        land.unread = [...land.unread.filter(u => !some.some(m => m.pr === u.id)), ...unread, ...more];\n\
+        land.bare = [...(land.bare || []).filter(u => !some.some(m => m.pr === u.id)), ...unread, ...more];\n\
       },\n\
  \n\
  \n\
@@ -107029,6 +107034,7 @@ window.FabNew = {\n\
 \n\
  \n\
  \n\
+\n\
 \n\
  \n\
 \n\
