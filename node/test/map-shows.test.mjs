@@ -976,6 +976,10 @@ ready|k|w|session-start|x|||observe||none|on`), [REGISTRY + ':data/design/schedu
   assert.equal(task('often').querySelectorAll('path').length, 2, 'a tick at each start');
   await mark(m, chart, 'task:often');
   await markTip(m, 'often ... Lenovo · on ... Show in the list');
+  // A Tuesday: the weekly task leaves the chart, its key and the list.
+  m.part.schedDate = '2026-12-29';
+  await m.reads('Tuesday, 3 tasks ... on 3 ... GitHub Actions 1');
+  assert.deepEqual(m.all('[data-sched-task]').map((r) => r.dataset.schedTask).sort(), ['dawn', 'often', 'ready']);
   await m.done();
 
   const h = await see('tools', { ...TOOLS, ...hub({ 'docs/harness-tools.csv': table(`harness|name|family|summary|version|arrived|basis|evidence|first_use|first_use_session
