@@ -3205,7 +3205,7 @@ return (async () => {\n\
 //   .range .hasSelection            the selection, {start,end} into the buffer\n\
 //   .select(a,b) .selectWordAt(i) .caretAt(i) .clearRange() .moveEdge(w,i)\n\
 //   .insert(s) .recase('upper'|'lower'|'title')\n\
-//   .split(i) .canSplit(i)   open a paragraph break\n\
+//   .breakAt(i) .join(i) .split(i) .canSplit(i)   a paragraph break: find it, close it, open one\n\
 //   .move(a, b, to, asPara)          carry a range elsewhere, or out as its own paragraph\n\
 //   .stitch() .canStitch    close a sentence break: the caret's, else the newest\n\
 //   .stitchAim              which of those it would be: 'caret' / 'back' / ''\n\
@@ -3745,9 +3745,32 @@ return (async () => {\n\
         return true;\n\
       },\n\
 \n\
-      // ── Paragraphs: open a break, carry words across ───────────────────\n\
+      // ── Paragraphs: close a break, open one, carry words across ────────\n\
       // A BREAK is a run of whitespace holding a blank line, which is what a\n\
-      // paragraph boundary is in markdown and in a note alike.\n\
+      // paragraph boundary is in markdown and in a note alike. `breakAt`\n\
+      // answers for any offset inside that run or touching it, so a caret at\n\
+      // the start of a paragraph, at the end of the one before, or anywhere\n\
+      // in the blank line between means the same break.\n\
+      breakAt(i) {\n\
+        const at = clamp(i ?? (range ? range.start : text.length));\n\
+        let s = at, e = at;\n\
+        while (s > 0 && /\\s/.test(text[s - 1])) s--;\n\
+        while (e < text.length && /\\s/.test(text[e])) e++;\n\
+        if (!s || e >= text.length) return null;\n\
+        return /\\n[^\\S\\n]*\\n/.test(text.slice(s, e)) ? { start: s, end: e } : null;\n\
+      },\n\
+      // CLOSING a break is one space, whatever the run held: the sentence\n\
+      // marks either side are the reader's and stay, which is what separates\n\
+      // this from the stitch, whose break was invented by a pause.\n\
+      join(i) {\n\
+        const b = api.breakAt(i);\n\
+        if (!b) return false;\n\
+        record();\n\
+        text = text.slice(0, b.start) + ' ' + text.slice(b.end);\n\
+        range = { start: b.start + 1, end: b.start + 1 };\n\
+        onText(text);\n\
+        return true;\n\
+      },\n\
       // OPENING one at the caret, or at the start of a selection. The spaces\n\
       // either side of the cut go, so neither paragraph ends or begins with\n\
       // one, and the caret lands at the start of the new paragraph. A cut at\n\

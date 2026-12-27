@@ -1728,10 +1728,28 @@ test('the marker takes the screen from the caret while it is up', () => {
     'a caret inside the marker is a second thing to look at in a one-question moment');
 });
 
-// ── Paragraphs: split, move ────────────────────────────────────────────────
+// ── Paragraphs: join, split, move ──────────────────────────────────────────
 // The edits behind the Rendered view's seam and the drag. Each is one undo
 // step, and each tidies both seams it touches the way the delete key does.
 const doc = (t, caret) => { const d = engine(); d.text = t; if (caret != null) d.caretAt(caret); return d; };
+
+test('a paragraph break is found from either side of it and from the blank line', () => {
+  const t = 'One ends.\n\nTwo starts.';
+  const d = doc(t);
+  for (const i of [9, 10, 11]) assert.deepEqual(d.breakAt(i), { start: 9, end: 11 }, `at ${i}`);
+  assert.equal(d.breakAt(3), null, 'inside a word is not a break');
+  assert.equal(doc('one\ntwo').breakAt(3), null, 'a single newline is a soft wrap, not a break');
+});
+
+test('join closes a break to one space and keeps both sentences as written', () => {
+  const d = doc('One ends.\n\nTwo starts.\n\nThree.');
+  assert.equal(d.join(11), true);
+  assert.equal(d.text, 'One ends. Two starts.\n\nThree.');
+  assert.deepEqual(d.range, { start: 10, end: 10 }, 'the caret sits where the second began');
+  d.undo();
+  assert.equal(d.text, 'One ends.\n\nTwo starts.\n\nThree.', 'one step back');
+  assert.equal(d.join(3), false, 'no break, no edit');
+});
 
 test('split opens a break at the caret and takes the spaces with it', () => {
   const d = doc('First half. Second half.', 11);

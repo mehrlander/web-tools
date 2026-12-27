@@ -98825,6 +98825,29 @@ return (async () => {\n\
  \n\
  \n\
  \n\
+ \n\
+ \n\
+ \n\
+      breakAt(i) {\n\
+        const at = clamp(i ?? (range ? range.start : text.length));\n\
+        let s = at, e = at;\n\
+        while (s > 0 && /\\s/.test(text[s - 1])) s--;\n\
+        while (e < text.length && /\\s/.test(text[e])) e++;\n\
+        if (!s || e >= text.length) return null;\n\
+        return /\\n[^\\S\\n]*\\n/.test(text.slice(s, e)) ? { start: s, end: e } : null;\n\
+      },\n\
+\n\
+\n\
+ \n\
+      join(i) {\n\
+        const b = api.breakAt(i);\n\
+        if (!b) return false;\n\
+        record();\n\
+        text = text.slice(0, b.start) + ' ' + text.slice(b.end);\n\
+        range = { start: b.start + 1, end: b.start + 1 };\n\
+        onText(text);\n\
+        return true;\n\
+      },\n\
 \n\
 \n\
 \n\
