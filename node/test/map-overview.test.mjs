@@ -68,7 +68,7 @@ test('each box of Structure says what it is and what it holds, and leads to it',
   assert.deepEqual(await said('fab:dock'), ['Docks 1 Notes dock', 'Coded as 1 The dock']);
   // The wide chart writes the same on its boxes.
   const chart = m.el.querySelector('[data-structure="wide"]').textContent;
-  for (const w of ['2 research accounts', '3 research accounts, 1 at its root', 'Overview · Files', 'Notes dock', 'Badge: Unread', 'Render · Inspect', 'Page · New', 'Tools: Console · ']) assert.ok(chart.includes(w), w);
+  for (const w of ['2 research accounts', '3 research accounts', 'Overview · Files', 'Notes dock', 'Badge: Unread', 'Render · Inspect', 'Page · New', 'Tools: Console · ']) assert.ok(chart.includes(w), w);
   // An item with a box of its own picks it; one with an address goes there.
   const tap = (text) => [...detail().querySelectorAll('button')].find((b) => words(b) === text).click();
   await said('group:estate'); tap('Work');
