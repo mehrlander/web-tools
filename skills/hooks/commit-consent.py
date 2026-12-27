@@ -148,7 +148,8 @@ def on_branch(root):
 
 def staged(root):
     """(status, path) for what this commit carries. A rename reports its new
-    path, which is the one a reader will look for. NUL-separated: otherwise git
+    path, which is the one a reader will look for, and reads M where its words
+    changed with the move: R100 is a move alone. NUL-separated: otherwise git
     quotes a path that is not plain ASCII, and `"docs/M\\303\\270de.md"` matches no
     document pattern, so the gate let its change through."""
     parts = iter(git(root, "diff", "--cached", "--name-status", "--find-renames", "-z").split("\0"))
@@ -159,7 +160,7 @@ def staged(root):
         path = next(parts, "")
         if status[0] in "RC":
             path = next(parts, "")
-        rows.append((status[0], path))
+        rows.append(("M" if status[0] == "R" and status != "R100" else status[0], path))
     return rows
 
 
