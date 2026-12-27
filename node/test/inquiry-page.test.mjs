@@ -286,10 +286,24 @@ test('the frame has a measured height, and the list and the open question each s
   // own way: jsdom lays nothing out, so the class is what says how many lines
   assert.ok(title.classList.contains('line-clamp-2'), 'a question takes two lines at most in the list');
   const after = (a, b) => Boolean(a.compareDocumentPosition(b) & window.Node.DOCUMENT_POSITION_FOLLOWING);
-  assert.ok(after($('[data-part="frame"] aside'), part('next')) && !part('next').closest('aside, main, article'), 'Next stands at the foot, outside what scrolls');
+  assert.ok(!part('next').closest('aside, main, article'), 'Next stands at the foot, outside what scrolls');
   const open = $('[data-part="detail"] [data-key="q1"]'), body = $('[data-part="detail-body"]', open), head = $('[data-ls="head"]');
   assert.ok(after(head, body) && !body.contains(head) && /First.*1\/4/.test(words(head)), 'the title and the count stay above what scrolls');
   for (const el of [part('options'), part('position'), ...[/Which one/, /Please proceed/].map((re) => [...open.querySelectorAll('*')].findLast((x) => re.test(x.textContent)))]) assert.ok(body.contains(el));
+});
+
+// Owner, 2026-12-27, of the panels: "I want the placement of drop downs not to
+// do that kind of thing where it's thrown off into some other part of the page."
+test('a panel is placed from the button that opens it', async () => {
+  const brief = window.Alpine.$data(document.getElementById('mount'));
+  const place = window.PanelTip.place, from = [];
+  window.PanelTip.place = (el, ...rest) => { from.push(el.dataset.flair); return place(el, ...rest); };
+  for (const name of ['sessions', 'record', 'timeline']) {
+    if (brief.pane === name) $(`[data-flair="${name}"]`).click();
+    $(`[data-flair="${name}"]`).click();
+    await until(() => from.at(-1) === name && /top:\s*\d/.test(part('panel').style.cssText), name + ' placed');
+  }
+  window.PanelTip.place = place;
 });
 
 // Owner, 2026-12-25: "If it's a list detail concept it shouldn't need to use the

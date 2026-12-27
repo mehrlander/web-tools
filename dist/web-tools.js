@@ -26065,7 +26065,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
 \n\
- \n\
+\n\
  \n\
  \n\
 \n\
@@ -26440,6 +26440,7 @@ document.addEventListener('alpine:init', function () {\n\
     opts,\n\
     rec: null, err: '', loading: true,\n\
     repo: opts.repo || REGISTRY, ref: opts.ref || 'main', file: '',\n\
+    paneBox: '',\n\
     pane: opts.pane || 'questions', q: /^\\d+$/.test(opts.q ?? '') ? +opts.q : null, hot: '',\n\
     part: '',\n\
     wide: false,\n\
@@ -26470,7 +26471,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-  <div class=\"flex min-h-0 flex-col overflow-hidden\" :class=\"solo() ? '@max-3xl:overflow-y-auto' : ''\" :style=\"fit ? 'height:' + fit + 'px' : ''\" data-part=\"frame\">\n\
+  <div class=\"relative flex min-h-0 flex-col overflow-hidden\" :class=\"solo() ? '@max-3xl:overflow-y-auto' : ''\" :style=\"fit ? 'height:' + fit + 'px' : ''\" data-part=\"frame\">\n\
     <header class=\"flex-none border-b border-base-300 bg-base-100 px-4 pt-3 pb-2 @5xl:px-6\" :class=\"fills() ? '@max-3xl:hidden' : ''\" data-part=\"head\">\n\
       <div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/70 @max-md:gap-x-1\">\n\
 \n\
@@ -26552,11 +26553,48 @@ document.addEventListener('alpine:init', function () {\n\
           </article>\n\
         </div>\n\
       </template>\n\
+    </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+    <template x-if=\"solo() && !done() && rec.next\">\n\
+      <div class=\"sticky bottom-0 z-10 -mb-10 flex h-10 flex-none cursor-pointer items-center gap-1.5 border-t border-l-4 px-3 @3xl:hidden\" :class=\"nextTone()\" data-part=\"next-line\"\n\
+           @click=\"$event.target.closest('a') || toNext()\">\n\
+        <span class=\"flex-none text-sm font-semibold uppercase tracking-wide text-base-content/60\">Next</span>\n\
+        <span class=\"max-w-[45%] flex-none truncate\" x-html=\"holders()[0] ? chipHtml(holders()[0]) : ''\"></span>\n\
+        <button type=\"button\" class=\"min-w-0 flex-1 cursor-pointer truncate text-left text-base\" x-text=\"nextPlain()\"></button>\n\
+        <i class=\"ph ph-arrow-down flex-none text-base-content/60\" aria-hidden=\"true\"></i>\n\
+      </div>\n\
+    </template>\n\
+    <section x-show=\"done() ? rec.log.length : rec.next\" data-part=\"next\"\n\
+             class=\"relative z-20 flex flex-none flex-col gap-1 border-t border-l-4 px-3 py-1.5 @5xl:px-5\"\n\
+             :class=\"(done() ? 'border-base-300 bg-base-200/50' : nextTone()) + (opened() ? ' @max-3xl:hidden' : '')\">\n\
+      <div class=\"flex flex-wrap items-center gap-1.5\" data-part=\"next-who\">\n\
+        <span x-show=\"done()\" class=\"mr-1 text-sm font-semibold uppercase tracking-wide text-base-content/60\" x-text=\"status().label\"></span>\n\
+        <button x-show=\"!done()\" type=\"button\" @click.stop=\"openNext()\" class=\"mr-1 cursor-pointer text-sm font-semibold uppercase tracking-wide text-base-content/60 hover:text-primary\" aria-label=\"Next: open its Progress log entry\" data-part=\"next-entry\">Next<span x-show=\"nextOld()\" class=\"ml-1 font-mono text-xs font-normal normal-case\" x-text=\"nextOld()\"></span></button>\n\
+        <template x-for=\"(a, i) in done() ? [] : holders()\" :key=\"i\">\n\
+          <span class=\"inline-flex min-w-0 items-center gap-1.5\"><span x-show=\"i && a.then\" role=\"img\" aria-label=\"then\">→</span><span class=\"min-w-0\" x-html=\"chipHtml(a)\"></span></span>\n\
+        </template>\n\
+      <div x-show=\"openCalls().length || (ownerNext() && keeper()?.claude)\" class=\"flex min-w-0 flex-wrap items-center gap-1.5\" data-part=\"answer\">\n\
+        <template x-for=\"c in openCalls()\" :key=\"c.id\">\n\
+          <span class=\"contents\" x-html=\"callHtml(c, true)\"></span>\n\
+        </template>\n\
+        <span x-show=\"!openCalls().length\" class=\"contents\" x-html=\"talkHtml('Reply')\"></span>\n\
+      </div>\n\
+      <button type=\"button\" x-show=\"done() && !wide && pane !== 'timeline'\" @click.stop=\"wholeNote()\" class=\"ml-auto inline-flex h-8 cursor-pointer items-center gap-1 px-1 text-sm hover:text-primary\" data-part=\"whole-note\"><i class=\"ph ph-clock-counter-clockwise text-lg\"></i>Whole note</button>\n\
+      </div>\n\
+      <div class=\"min-w-0 text-base leading-6 [scrollbar-width:thin] [&_a]:link\" :class=\"done() && !wide ? 'line-clamp-2' : 'max-h-60 overflow-y-auto'\" :data-title-tip=\"nextWhen()\" x-html=\"done() ? inl(lastWords()) : nextHtml()\"></div>\n\
+    </section>\n\
 \n\
 \n\
       <template x-if=\"pane !== 'questions'\">\n\
-        <aside class=\"absolute top-1 right-2 z-20 flex max-h-[calc(100%-0.5rem)] flex-col rounded-box border border-base-300 bg-base-100 shadow-lg @max-3xl:left-2 @3xl:right-4\"\n\
-               :class=\"pane === 'compare' || pane === 'record' ? '@3xl:left-4' : '@3xl:w-[34rem]'\" data-part=\"panel\" @click.outside=\"if ($event.target.isConnected) setPane('questions')\">\n\
+        <aside class=\"absolute z-30 flex flex-col rounded-box border border-base-300 bg-base-100 shadow-lg\" :style=\"paneBox\" x-effect=\"flairs(); placePane()\" data-part=\"panel\" @click.outside=\"if ($event.target.isConnected) setPane('questions')\">\n\
           <div class=\"flex flex-none items-center gap-2 border-b border-base-200 py-1 pr-1 pl-4 font-semibold\">\n\
             <span class=\"flex-1\" x-text=\"flairs().find((f) => f.key === pane)?.label || ''\"></span>\n\
             <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square\" @click=\"setPane('questions')\" aria-label=\"Close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
@@ -26642,44 +26680,6 @@ document.addEventListener('alpine:init', function () {\n\
           </div>\n\
         </aside>\n\
       </template>\n\
-    </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-    <template x-if=\"solo() && !done() && rec.next\">\n\
-      <div class=\"sticky bottom-0 z-10 -mb-10 flex h-10 flex-none cursor-pointer items-center gap-1.5 border-t border-l-4 px-3 @3xl:hidden\" :class=\"nextTone()\" data-part=\"next-line\"\n\
-           @click=\"$event.target.closest('a') || toNext()\">\n\
-        <span class=\"flex-none text-sm font-semibold uppercase tracking-wide text-base-content/60\">Next</span>\n\
-        <span class=\"max-w-[45%] flex-none truncate\" x-html=\"holders()[0] ? chipHtml(holders()[0]) : ''\"></span>\n\
-        <button type=\"button\" class=\"min-w-0 flex-1 cursor-pointer truncate text-left text-base\" x-text=\"nextPlain()\"></button>\n\
-        <i class=\"ph ph-arrow-down flex-none text-base-content/60\" aria-hidden=\"true\"></i>\n\
-      </div>\n\
-    </template>\n\
-    <section x-show=\"done() ? rec.log.length : rec.next\" data-part=\"next\"\n\
-             class=\"relative z-20 flex flex-none flex-col gap-1 border-t border-l-4 px-3 py-1.5 @5xl:px-5\"\n\
-             :class=\"(done() ? 'border-base-300 bg-base-200/50' : nextTone()) + (opened() ? ' @max-3xl:hidden' : '')\">\n\
-      <div class=\"flex flex-wrap items-center gap-1.5\" data-part=\"next-who\">\n\
-        <span x-show=\"done()\" class=\"mr-1 text-sm font-semibold uppercase tracking-wide text-base-content/60\" x-text=\"status().label\"></span>\n\
-        <button x-show=\"!done()\" type=\"button\" @click.stop=\"openNext()\" class=\"mr-1 cursor-pointer text-sm font-semibold uppercase tracking-wide text-base-content/60 hover:text-primary\" aria-label=\"Next: open its Progress log entry\" data-part=\"next-entry\">Next<span x-show=\"nextOld()\" class=\"ml-1 font-mono text-xs font-normal normal-case\" x-text=\"nextOld()\"></span></button>\n\
-        <template x-for=\"(a, i) in done() ? [] : holders()\" :key=\"i\">\n\
-          <span class=\"inline-flex min-w-0 items-center gap-1.5\"><span x-show=\"i && a.then\" role=\"img\" aria-label=\"then\">→</span><span class=\"min-w-0\" x-html=\"chipHtml(a)\"></span></span>\n\
-        </template>\n\
-      <div x-show=\"openCalls().length || (ownerNext() && keeper()?.claude)\" class=\"flex min-w-0 flex-wrap items-center gap-1.5\" data-part=\"answer\">\n\
-        <template x-for=\"c in openCalls()\" :key=\"c.id\">\n\
-          <span class=\"contents\" x-html=\"callHtml(c, true)\"></span>\n\
-        </template>\n\
-        <span x-show=\"!openCalls().length\" class=\"contents\" x-html=\"talkHtml('Reply')\"></span>\n\
-      </div>\n\
-      <button type=\"button\" x-show=\"done() && !wide && pane !== 'timeline'\" @click.stop=\"wholeNote()\" class=\"ml-auto inline-flex h-8 cursor-pointer items-center gap-1 px-1 text-sm hover:text-primary\" data-part=\"whole-note\"><i class=\"ph ph-clock-counter-clockwise text-lg\"></i>Whole note</button>\n\
-      </div>\n\
-      <div class=\"min-w-0 text-base leading-6 [scrollbar-width:thin] [&_a]:link\" :class=\"done() && !wide ? 'line-clamp-2' : 'max-h-60 overflow-y-auto'\" :data-title-tip=\"nextWhen()\" x-html=\"done() ? inl(lastWords()) : nextHtml()\"></div>\n\
-    </section>\n\
   </div>\n\
   </template>\n\
 </div>`,\n\
@@ -26765,7 +26765,7 @@ document.addEventListener('alpine:init', function () {\n\
       try {\n\
         if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js');\n\
         if (!window.TitleTip) await window.gh.load('kits/title-tip.js');\n\
-        for (const [name, kit] of [['swipeDeck', 'swipe-deck'], ['dragSplitter', 'drag-splitter'], ['linkedSwiper', 'linked-swiper']])\n\
+        for (const [name, kit] of [['PanelTip', 'panel-tip'], ['swipeDeck', 'swipe-deck'], ['dragSplitter', 'drag-splitter'], ['linkedSwiper', 'linked-swiper']])\n\
           if (!window[name]) await window.gh.load('kits/' + kit + '.js');\n\
       } catch (e) { this.err = 'Could not load the page: ' + (e?.message || e); this.loading = false; return; }\n\
       const R = window.InquiryRecords;\n\
@@ -27368,7 +27368,7 @@ document.addEventListener('alpine:init', function () {\n\
     },\n\
 \n\
  \n\
-\n\
+ \n\
     flairs() {\n\
       return [\n\
         ...(this.wide && this.table().authors.length > 1 ? [{ key: 'compare', label: 'Compare answers', icon: 'ph-table', n: '' }] : []),\n\
@@ -27381,6 +27381,19 @@ document.addEventListener('alpine:init', function () {\n\
       this.pane = p;\n\
       if (p === 'record') this.$nextTick(() => this.renderRecord());\n\
       this.opts.onState?.({ pane: p === 'questions' ? '' : p });\n\
+    },\n\
+ \n\
+\n\
+    placePane() {\n\
+      const { pane, wide, fit } = this;\n\
+      this.$nextTick(() => {\n\
+        const frame = host.querySelector('[data-part=frame]'), btn = frame?.querySelector('[data-flair=\"' + pane + '\"]');\n\
+        if (!btn) return;\n\
+        const f = frame.getBoundingClientRect(), broad = pane === 'compare' || pane === 'record';\n\
+        const at = window.PanelTip.place(btn, null, { width: Math.min(wide ? (broad ? 1100 : 544) : Infinity, f.width - 16), gutter: 8 });\n\
+        const left = Math.max(8, Math.min(at.left - f.left, f.width - at.width - 8)), top = at.top - f.top + frame.scrollTop;\n\
+        this.paneBox = `left:${left}px;top:${top}px;width:${at.width}px;max-height:${Math.max(160, Math.min(at.maxHeight, fit - (at.top - f.top) - 8))}px`;\n\
+      });\n\
     },\n\
 \n\
  \n\
