@@ -338,7 +338,8 @@ function addRange(r) {
 }
 
 const rangeAt = i => ranges.findIndex(r => i >= r.a && i <= r.b);
-const rangeText = r => texts.slice(r.a, r.b + 1).join(' ');
+// A paragraph ends where no gap follows a word.
+const rangeText = r => texts.slice(r.a, r.b + 1).map((t, k) => t + (r.a + k === r.b ? '' : gaps[r.a + k] ? ' ' : '\n\n')).join('');
 
 // ---- paint ---------------------------------------------------------------
 
@@ -619,8 +620,9 @@ function finish(e) {
   mouseArmed = false;
 }
 
-pane.addEventListener('pointerup', finish);
-pane.addEventListener('pointercancel', finish);
+// On the window: a press may be let go outside the text.
+window.addEventListener('pointerup', finish);
+window.addEventListener('pointercancel', finish);
 
 function tap(e) {
   const pad = e.target.closest('.pad');
