@@ -74,7 +74,10 @@ export default async function (page) {
 
   await visit('map&tab=kits');
   const box = () => page.evaluate(() => document.querySelector('main input[placeholder^="Kits by"]')?.value), offer = page.locator('[data-read-offer]');
-  await page.keyboard.type('swipe');   // into the view's own find box, by way of the header's
+  // Typed in the header's find box, once that has found the view's, which it writes to.
+  await page.waitForFunction(() => document.getElementById('find-pill-box')?.placeholder.startsWith('Kits by'));
+  await page.keyboard.type('swipe');
+  await page.waitForFunction(() => document.querySelector('main input[placeholder^="Kits by"]')?.value === 'swipe');
   await page.evaluate((t) => window.ghAuth.save(t), TOKENS[1]);
   await offer.waitFor();
   assert.equal(await box(), 'swipe', 'what was typed stays');
