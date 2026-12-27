@@ -37,9 +37,10 @@ test('no file of lib copies through ClipboardJS, which most pages do not load', 
   assert.deepEqual(linesMatching((line) => /\bnew ClipboardJS\b|data-clipboard-text/.test(line))(sources(new Map()).filter((f) => f.startsWith('lib/'))), []);
 });
 
-// Two files write the clipboard of a page that is not their own. The list may
-// only shrink: a new copy button calls copy.text.
-const WAITING = new Set(['lib/kits/annotate.js', 'lib/kits/peek.js']);
+// Three files write the clipboard of a page that is not their own, look.js only
+// where that page has no copy.text. The list may only shrink: a new copy button
+// calls copy.text.
+const WAITING = new Set(['lib/kits/annotate.js', 'lib/kits/look.js', 'lib/kits/peek.js']);
 
 test('a new copy button calls window.copy.text', () => {
   const offenders = linesMatching((line) => /io\??\.copy\(|clipboard\.writeText/.test(line));

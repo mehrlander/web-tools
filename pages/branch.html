@@ -236,6 +236,7 @@
             { source: 'mehrlander/web-tools:docs/map-tabs.csv', kind: 'file', role: 'joined', on: 'changed file path', note: 'on web-tools branches only: the Map tab a change reaches' },
             { source: 'mehrlander/web-tools:docs/vocabularies.csv', kind: 'file', role: 'joined', on: 'the route key', note: 'on web-tools branches only: what each route is' },
             { source: '{owner}/{repo}:{envelope}.json', kind: 'file', role: 'joined', on: "the address's src", note: 'written context for the branch, where the link carries one' },
+            { source: "memory:the written context packed in the address's gz", kind: 'browser', role: 'joined', on: "the address's gz", note: 'in place of the file' },
           ],
         } /* /view-model */ });
         const t = this.resolve();
@@ -397,7 +398,7 @@
         let deck = null;
         deck = window.swipeDeck.open({
           count: 1, slideScroll: false, innerClass: 'h-full w-full min-w-0',
-          icon: 'ph-git-branch', title: t.repo.split('/').pop(), subtitle: t.branch,
+          icon: 'ph-git-branch', title: t.branch, subtitle: t.repo.split('/').pop(),
           render: (i, slide, ctx) => {
             window.__branchSlide = { ...t, framed: true, chrome: ctx?.setChrome,
               onMeta: (m) => {

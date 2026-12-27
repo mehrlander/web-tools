@@ -172,6 +172,16 @@ test('Stop ends a run that would not end, and the tabs say so', async () => {
   done();
 });
 
+test('a host\'s own copy button, of the class the workbench has always served, copies its text', () => {
+  const box = window.document.createElement('div');
+  box.innerHTML = '<button class="btn tf-copy-btn" data-clipboard-text="[1,2]"><i></i></button><button class="btn tf-copy-btn" data-clipboard-text=""></button>';
+  window.document.body.append(box);
+  const from = clip.length;
+  box.querySelector('i').click(); box.lastChild.click();
+  assert.deepEqual(clip.slice(from), ['[1,2]']);
+  box.remove();
+});
+
 test('a copy that did not happen is not marked as one, and Layout hands over the rows it shows', async () => {
   const { wb, el, done, sees } = await open();
   for (const label of ['Copy the bundle', 'Download the bundle']) assert.equal(el.querySelector(`[aria-label="${label}"]`).disabled, true, label + ' waits for a run');

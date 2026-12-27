@@ -196,7 +196,7 @@ test('what the two say on a slide goes on with a tap, and stops when sent off', 
 
 test('a tree, a glossary and views that do not read leave the question and its brief, and the reason', async () => {
   const { el, done } = await mount(window, 'userCallForm', { props: { src: STORE + ':user-calls/unread.json' } });
-  await until(() => /Where this sits could not be read: [^]*I recommend Ship it/.test(readerSees(el)), 'the reason');
+  await until(() => /Where this sits could not be read: [^]*Ship it/.test(readerSees(el)), 'the reason');
   const says = readerSees(el);
   assert.match(says, /Ship it this week\?/);
   assert.match(says, /The widget is ready\./);

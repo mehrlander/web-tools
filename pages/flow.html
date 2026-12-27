@@ -209,10 +209,22 @@ document.addEventListener('alpine:init', () => {
     actorOf(s) { return this.F.actors.find(a => a.id === s.actor) || { label: s.actor, icon: 'ph-circle' }; },
     col(s) { return Math.max(0, this.F.actors.findIndex(a => a.id === s.actor)) + 1; },
     count(vid) { return this.F ? this.F.steps.filter(s => !vid || !s.in || s.in.includes(vid)).length : 0; },
+    // How many steps differ between the versions, and how many of those both have, reworded.
+    get reworded() { return (this.F?.steps || []).filter(s => Array.isArray(s.gloss) && (!s.in || s.in.length === this.variants.length)).length; },
+    get changed() { return (this.F?.steps || []).filter(s => s.in && s.in.length < this.variants.length).length + this.reworded; },
+    // A step's number in a version, so a number quoted from one view finds the
+    // same step in another. Where both versions show and give the step two
+    // numbers, both, first to second.
+    no(s, vid) {
+      const at = id => this.F.steps.filter(x => this.inV(x, id)).indexOf(s) + 1;
+      if (vid) return String(at(vid));
+      if (!this.variants.length) return String(this.F.steps.indexOf(s) + 1);
+      return [...new Set(this.active().filter(id => this.inV(s, id)).map(at))].join('→');
+    },
     nodeClass(i) {
-      if (i === this.cur) return 'border-primary ring-2 ring-primary/30' + (this.status(this.vis[i]).k === 'changed' ? ' border-l-4 border-l-warning' : '');
+      if (i === this.cur) return 'border-primary ring-2 ring-primary/30' + (this.status(this.vis[i]).k === 'changed' ? ' border-l-[5px] border-l-amber-500' : '');
       const st = this.status(this.vis[i]);
-      if (st.k === 'changed') return 'border-base-300 border-l-4 border-l-warning bg-base-100 hover:bg-base-200';
+      if (st.k === 'changed') return 'border-base-300 border-l-[5px] border-l-amber-500 bg-base-100 hover:bg-base-200';
       return st.k === 'only' ? st.hue.node : 'border-base-300 bg-base-100 hover:bg-base-200';
     },
     nodeStyle(i) {
@@ -395,6 +407,9 @@ document.addEventListener('alpine:init', () => {
       this.$nextTick(() => {
         this.nodeEl(this.step?.id || '')
           ?.scrollIntoView({ block: 'nearest', inline: this.o === 'h' ? 'center' : 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+        // The current dot stays in the row, where the steps are too many to fit.
+        const row = this.$refs.dots, dot = row?.querySelector('[aria-current]');
+        if (dot) row.scrollLeft += dot.getBoundingClientRect().left + dot.offsetWidth / 2 - row.getBoundingClientRect().left - row.clientWidth / 2;
       });
     },
 
@@ -555,8 +570,8 @@ document.addEventListener('alpine:init', () => {
 
     // Each edge label as a bubble sitting on its own edge. A bubble tries points
     // along the edge, its preferred point first and then outward from the
-    // middle, and at each point tries just over and under the line, then
-    // slides along it in 12px steps; it takes the
+    // middle, and at each point slides along the line in 12px steps, then
+    // tries just over and under it; it takes the
     // first place that covers no step and no bubble already placed, else the
     // place that covers least, nearest its point.
     bubbles(pills, nodes, maxX = Infinity) {
@@ -582,8 +597,13 @@ document.addEventListener('alpine:init', () => {
         for (const dist of at) {
           const c = this._path.getPointAtLength(dist);
           const slide = Array.from({ length: 24 }, (_, k) => (k >> 1) * 12 + 12).map((v, k) => [k % 2 ? -v : v, 0]);
-          for (const [dx, dy] of [[0, 0], [0, -(H + 2)], [0, H + 2], ...slide, [0, -(2 * H + 4)], [0, 2 * H + 4]]) {
-            const r = { x: Math.max(2, Math.min(c.x + dx - W / 2, maxX - W - 2)), y: c.y + dy - H / 2, w: W, h: H };
+          // A second label of the same edge goes beside the first, the two readings
+          // of one arrow side by side.
+          const twin = placed.findLast(q => q.d === pl.d);
+          const beside = twin ? [[twin.x + twin.w + 4 + W / 2 - c.x, twin.y + H / 2 - c.y], [twin.x - 4 - W / 2 - c.x, twin.y + H / 2 - c.y],
+            [0, twin.y + H * 1.5 + 2 - c.y], [0, twin.y - H / 2 - 2 - c.y]] : [];
+          for (const [dx, dy] of [...beside, [0, 0], ...slide, [0, -(H + 2)], [0, H + 2], [0, -(2 * H + 4)], [0, 2 * H + 4]]) {
+            const r = { x: Math.max(2, Math.min(c.x + dx - W / 2, maxX - W - 2)), y: c.y + dy - H / 2, w: W, h: H, d: pl.d };
             const k = cover(r);
             if (!best || k < best.k) best = { r, k };
             if (!k) break;
@@ -703,7 +723,7 @@ document.addEventListener('alpine:init', () => {
           const lab = h('span', 'badge badge-neutral badge-sm gap-1', x.label || (back ? 'loop' : 'branch'));
           b.append(lab);
           const t = inline(h('span', 'min-w-0'), x.when || '');
-          t.append(h('span', 'ml-2 text-xs text-base-content/60 whitespace-nowrap', (back ? '↺ ' : '→ ') + (j + 1) + '. ' + this.vis[j].label));
+          t.append(h('span', 'ml-2 text-xs text-base-content/60 whitespace-nowrap', (back ? '↺ ' : '→ ') + this.no(this.vis[j]) + '. ' + this.vis[j].label));
           b.append(t);
           // A changed branch's background, behind a book mark on its label.
           let wrap = null;
@@ -744,12 +764,12 @@ document.addEventListener('alpine:init', () => {
 </script>
 </head>
 <body class="bg-base-100 text-base-content [--fab-bottom:4.5rem]">
-<div x-data="flow()" class="fixed inset-0 grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]">
+<div x-data="flow()" class="fixed inset-x-0 top-0 bottom-[var(--deck-bottom,0px)] grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]">
 
   <header class="border-b border-base-300 px-4 py-2 grid gap-1">
     <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
       <i class="ph ph-flow-arrow text-xl"></i>
-      <h1 class="font-semibold text-lg truncate" x-text="F ? F.title : 'Flow'"></h1>
+      <h1 class="font-semibold text-lg leading-6 line-clamp-2 sm:line-clamp-1" x-text="F ? F.title : 'Flow'"></h1>
       <span x-show="F" class="flex items-center gap-2 text-sm text-base-content/70 tabular-nums">
         <span class="inline-flex" data-at="flow-gloss" x-effect="if (F?.gloss && !$el.firstChild) $el.append(bookEl(F.gloss, document.body))"></span>
         <a x-show="F?.source?.path" :href="sourceHref" :data-peek="sourcePeek" target="_blank" rel="noopener" class="flex items-center text-lg hover:text-primary"
@@ -762,10 +782,9 @@ document.addEventListener('alpine:init', () => {
         <span class="min-w-[7ch] text-right" x-text="(cur + 1) + ' / ' + n"></span>
       </span>
     </div>
-    <nav x-show="variants.length > 1" aria-label="Version" class="flex items-center gap-2 overflow-x-auto text-xs min-w-0">
-      <span class="text-base-content/60 shrink-0">Version</span>
+    <nav x-show="variants.length > 1" aria-label="Version" class="flex flex-wrap items-center gap-x-1 sm:gap-x-2 gap-y-1 text-xs min-w-0">
       <button type="button" class="btn btn-xs rounded-full shrink-0 gap-1" :class="!v ? 'btn-neutral' : 'btn-ghost'" @click="setV('')">
-        Changes <span class="tabular-nums opacity-70" x-text="count('')"></span>
+        Changes <span class="tabular-nums opacity-70" x-text="changed"></span>
       </button>
       <button type="button" class="btn btn-xs rounded-full shrink-0 gap-1" :class="v === 'compare' ? 'btn-neutral' : 'btn-ghost'" @click="setV('compare')">
         <i class="ph ph-rows"></i> Compare
@@ -776,6 +795,9 @@ document.addEventListener('alpine:init', () => {
           <span x-text="x.label"></span><span class="tabular-nums opacity-70" x-text="count(x.id)"></span>
         </button>
       </template>
+      <span x-show="both && reworded" class="inline-flex items-center gap-1 px-2 font-semibold">
+        <span class="w-1.5 h-4 rounded-l-full bg-amber-500"></span> Reworded <span class="tabular-nums opacity-70" x-text="reworded"></span>
+      </span>
     </nav>
   </header>
 
@@ -821,7 +843,7 @@ document.addEventListener('alpine:init', () => {
                   :data-step="nodeKey(c.s, c.blk)" @click="pick(c)" :aria-current="c.i === cur ? 'step' : null"
                   class="relative z-[1] scroll-my-20 scroll-mx-24 justify-self-center w-fit text-left rounded-box border px-2 py-1.5 text-sm leading-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-1.5"
                   :class="nodeClass(i) + (o === 'h' ? ' self-center max-w-[10rem]' : ' max-w-full')" :style="nodeAt(s, i, bi) + nodeStyle(i)">
-            <span class="tabular-nums text-xs opacity-60 pt-px" x-text="i + 1"></span>
+            <span class="tabular-nums text-xs opacity-60 pt-px" x-text="no(s, c.blk)"></span>
             <span class="grid">
               <span class="min-w-0 [overflow-wrap:anywhere]" :class="status(s).k === 'only' ? status(s).hue.strike : ''" x-text="s.label"></span>
               <span x-show="files(s).length || (cmp && changedNote(s))" class="flex gap-0.5 mt-0.5">
@@ -846,15 +868,15 @@ document.addEventListener('alpine:init', () => {
     </section>
   </main>
 
-  <footer x-show="F" class="border-t border-base-300 px-2 py-1 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1">
+  <footer x-show="F" class="border-t border-base-300 pl-2 pr-24 py-1 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1">
     <button type="button" class="btn btn-ghost btn-square" aria-label="Previous step" @click="go(cur - 1)" :disabled="cur === 0">
       <i class="ph ph-caret-left text-xl"></i>
     </button>
-    <div class="min-w-0 flex justify-center-safe overflow-x-auto">
+    <div x-ref="dots" class="min-w-0 flex justify-center-safe overflow-x-auto">
       <template x-if="n <= 25">
-        <div class="flex">
+        <div class="flex max-w-full">
           <template x-for="(s, i) in vis" :key="s.id + v">
-            <button type="button" class="h-10 w-6 shrink-0 grid place-items-center" :aria-label="'Step ' + (i + 1) + ', ' + s.label"
+            <button type="button" class="h-10 w-6 min-w-[1.125rem] grid place-items-center" :aria-label="'Step ' + (i + 1) + ', ' + s.label"
                     :aria-current="i === cur ? 'step' : null" @click="go(i)">
               <span class="rounded-full" :class="i === cur ? 'h-4 w-4 bg-neutral' : 'h-2.5 w-2.5 bg-base-content/30'"></span>
             </button>

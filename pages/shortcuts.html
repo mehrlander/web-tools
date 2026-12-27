@@ -82,16 +82,20 @@
 -->
 </head>
 <body class="bg-base-200">
-<div class="fixed inset-0 grid grid-rows-[auto_1fr_auto] grid-cols-[minmax(0,1fr)]">
+<!-- In the flow and not fixed: the app's bar at the foot of the window pads the
+     body, and a fixed root ignores that and runs its footer under the bar. -->
+<div class="h-[calc(100dvh-var(--deck-bottom,0px))] grid grid-rows-[auto_1fr_auto] grid-cols-[minmax(0,1fr)]">
 
-  <header class="bg-base-100 border-b border-base-300 px-3 py-2 flex flex-col gap-2">
-    <div class="flex items-center gap-2">
+  <header id="head" class="group bg-base-100 border-b border-base-300 px-3 py-2 flex flex-col gap-2">
+    <!-- On a phone a workflow's own page gives this line to its name and state,
+         and the phone's date (#status) takes the line under it. -->
+    <div class="flex items-center gap-2 max-sm:group-data-[detail]:flex-wrap max-sm:group-data-[detail]:gap-y-1">
       <a id="back" class="btn btn-xs btn-ghost btn-circle hidden" href="#" aria-label="All workflows">
         <i class="ph ph-arrow-left"></i>
       </a>
       <h1 id="title" class="text-lg font-bold truncate min-w-0">Workflows</h1>
-      <span id="tally" class="text-xs opacity-60 font-mono truncate min-w-0">loading</span>
-      <span id="status" class="badge badge-ghost badge-sm ml-auto">…</span>
+      <span id="tally" class="grow text-xs opacity-60 font-mono truncate min-w-0">loading</span>
+      <span id="status" class="shrink-0 text-xs tabular-nums max-sm:group-data-[detail]:order-last max-sm:group-data-[detail]:basis-full">…</span>
       <button id="refresh" class="btn btn-xs btn-ghost" aria-label="Refresh">
         <i class="ph ph-arrows-clockwise"></i>
       </button>
@@ -101,7 +105,7 @@
          both, and a footer cannot hold them without truncating on a phone. -->
     <div id="meta" class="hidden text-xs opacity-60 font-mono"></div>
     <div id="filters" class="flex flex-col sm:flex-row sm:items-center gap-2">
-      <input id="q" type="search" placeholder="filter by name" data-slot="frame:search"
+      <input id="q" type="search" placeholder="name, description or file" data-slot="frame:search"
              class="input input-sm input-bordered w-full sm:flex-1 sm:min-w-0">
       <div id="view" class="flex flex-wrap items-center gap-1" data-slot="frame:count-chips"></div>
     </div>
@@ -117,7 +121,7 @@
         <thead>
           <tr class="text-xs">
             <th>Workflow</th>
-            <th class="text-right hidden sm:table-cell">Cards</th>
+            <th class="text-right hidden sm:table-cell">Actions</th>
             <th class="hidden sm:table-cell">Build</th>
             <th>Device</th>
             <th></th>
@@ -186,9 +190,7 @@ const priv = new window.GH({ repo: PRIVATE, ref: 'main' });
 // over on 401/403. So the device half is attempted, and a failure leaves the
 // Device column blank rather than stranding the page: the catalog is public and
 // the table is worth reading on its own.
-const NEED_TOKEN =
-  'Device state lives in a private repo, so it needs a GitHub token with repo scope. '
-  + 'Storage is per-app: a token saved in Safari is not visible inside the Shortcuts sheet.';
+const NEED_TOKEN = 'GitHub token for web-tools-private';
 
 const node = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -258,13 +260,14 @@ const PASTE_NOTE = 'A paste cannot set this shortcut\'s file-level settings; '
 // for a state nobody looked up.
 function installTarget(s) {
   if (SIGNER_DOWN) return PASTE;
-  const present = s === 'current' || s === 'stale' || s === 'on device';
-  return (present && device && device.have.has(REPLACE)) ? REPLACE : IMPORT;
+  return (onPhone(s) && device && device.have.has(REPLACE)) ? REPLACE : IMPORT;
 }
-// The button says which of the two it is about to do, because "Reinstall"
-// described the intent and hid the mechanism, and the mechanism is the part
-// that leaves a duplicate when it is the wrong one.
-const installLabel = t => t === PASTE ? 'Paste' : t === REPLACE ? 'Replace' : 'Install';
+// The button says what will happen to the phone's copy. A paste deletes any
+// copy by that name first, so over a name the phone holds it is a replace too;
+// Library-Import is never that, whatever the phone holds.
+const onPhone = s => s === 'current' || s === 'stale' || s === 'on device';
+const installLabel = (t, s) => t === REPLACE || (t === PASTE && onPhone(s)) ? 'Replace' : 'Install';
+const INSTALL_ICON = 'ph-device-mobile';
 
 // A missing file does not always arrive as a status: a CDN can answer 200 with
 // an empty body, and `await r.json()` then fails with a parser message naming
@@ -300,6 +303,7 @@ async function loadDevice() {
   const ran  = new Map();            // name -> build id of its newest logged run
   const lib  = new Map();            // name -> its survey row, for a name off the catalog
   let dumped = null;                 // the dump every lib row came from
+  let listed = '';                   // the stamp of the phone's newest list of its own names
 
   // library.json, the last dump, surveyed. A snapshot, so it misses anything
   // newer. It replaced index.json here on 2026-09-19 and the swap is free: both
@@ -316,7 +320,7 @@ async function loadDevice() {
     // whole survey. Stated rather than inferred, because the gap between it and
     // the manifest is exactly what makes a name unlistable.
     for (const r of lib.values()) if (r.from && (!dumped || r.from > dumped)) dumped = r.from;
-  } catch (e) { if (e && e.status === 404) { window.ghAuth.prompt(NEED_TOKEN); return null } }
+  } catch (e) { if (e && e.status === 404) { window.ghAuth.prompt(NEED_TOKEN, { title: 'Workflows' }); return null } }
 
   // The newest manifest, which is newer than the dump and settles the names
   // installed since it.
@@ -326,6 +330,7 @@ async function loadDevice() {
                        .sort((a, b) => b.name.localeCompare(a.name))[0];
     if (newest) {
       const t = await (await fetch(newest.download_url, { cache: 'no-store' })).text();
+      listed = newest.name.replace(/\.txt$/, '');
       for (const n of manifestNames(t)) have.add(n);
     }
   } catch {}
@@ -346,7 +351,7 @@ async function loadDevice() {
     for (const [n, b] of seen.builds) ran.set(n, b.build);
   } catch {}
 
-  return { have, ran, lib, dumped };
+  return { have, ran, lib, dumped, listed };
 }
 
 // ---- state ----------------------------------------------------------------
@@ -367,14 +372,18 @@ function state(row) {
 const LOOK = {
   'current':       { icon: 'current', word: 'current' },
   'stale':         { icon: 'behind',  word: 'behind' },
-  'on device':     { icon: 'assumed', word: 'on device' },
+  // Grey: the name is on the phone and nothing says which build. Green is kept
+  // for a build that was read and matches.
+  'on device':     { icon: 'assumed', word: 'on device', quiet: true },
   'not on device': { icon: 'new',     word: 'not installed' },
 };
 const mark = s => {
   const m = node('span', 'inline-flex items-center gap-1 whitespace-nowrap text-sm');
   // Icon only on a phone, as the Overview's list draws it; the word returns
   // where there is room, and the detail header always says it.
-  m.append(node('i', 'text-xl ' + window.SyncStatus.ICON[LOOK[s].icon]), node('span', 'hidden sm:inline', LOOK[s].word));
+  const icon = window.SyncStatus.ICON[LOOK[s].icon];
+  m.append(node('i', 'text-xl ' + (LOOK[s].quiet ? icon.replace('text-success', 'text-base-content/40') : icon)),
+           node('span', 'hidden sm:inline' + (LOOK[s].quiet ? ' text-base-content/60' : ''), LOOK[s].word));
   m.setAttribute('aria-label', LOOK[s].word);
   return m;
 };
@@ -413,6 +422,23 @@ const nav = a => { a.onclick = e => { if (!e.metaKey && !e.ctrlKey) { e.preventD
 
 const byName = n => catalog.rows.find(r => r.name === n);
 const byFile = f => catalog.rows.find(r => r.file === f);
+
+// What a workflow calls or opens, one node per target: a shortcut is a link to
+// its own page here, an address is a globe and its site, and a name worked out
+// while the shortcut runs is the placeholder character alone in the catalog.
+const AT_RUN = /^\uFFFC$/, ADDRESS = /^https?:\/\//;
+function target(t, cls) {
+  const iconed = (n, icon, text) => { n.append(node('i', 'ph ' + icon), node('span', 'wrap-anywhere', text)); return n };
+  const shape = cls + ' inline-flex max-w-full items-center gap-1';
+  if (AT_RUN.test(t)) return iconed(node('span', shape), 'ph-brackets-curly', 'chosen at run time');
+  if (ADDRESS.test(t)) {
+    const u = new URL(t), n = link(shape + ' hover:text-primary', t);
+    n.target = '_blank'; n.rel = 'noopener';
+    return iconed(n, 'ph-globe', u.host + u.pathname.replace(/\/$/, '') + u.search);
+  }
+  const known = byName(t) || device && device.have.has(t);
+  return known ? nav(link(cls + ' hover:text-primary hover:underline', href({ name: t }), t)) : node('span', cls, t);
+}
 
 // ---- render: the list -----------------------------------------------------
 
@@ -464,16 +490,21 @@ function paint() {
   for (const row of shown) {
     const tr = part(node('tr', 'hover'), 'item');
 
-    const first = node('td', 'align-top');
+    const first = node('td', 'align-top max-sm:w-full');
     first.append(part(nav(link('link link-hover font-medium', href(row),
                           row.name || row.file.replace(/\.json$/, ''))), 'title'));
-    first.append(part(node('div', 'text-xs opacity-60', gist(row)), 'summary'));
-    if (row.targets.length)
-      first.append(part(node('div', 'text-xs opacity-40 font-mono', '→ ' + row.targets.join(' · ')), 'meta'));
+    first.append(part(node('div', 'text-xs text-base-content/70', gist(row)), 'summary'));
+    if (row.targets.length) {
+      const to = part(node('div', 'flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-base-content/70'), 'meta');
+      if (row.targets.some(t => !ADDRESS.test(t))) to.append(node('i', 'ph ph-arrow-right'));
+      // Shortcuts first, so the arrow, which means "calls", never points at an address.
+      for (const t of [...row.targets].sort((a, b) => ADDRESS.test(a) - ADDRESS.test(b))) to.append(target(t, 'max-sm:py-1'));
+      first.append(to);
+    }
     // A phone has no room for a column per figure, so the two that are only
     // reference material ride here instead of scrolling off the right edge.
-    first.append(part(node('div', 'text-xs opacity-40 font-mono sm:hidden',
-      [row.actions + ' cards', row.name ? row.build : null].filter(Boolean).join(' · ')), 'meta'));
+    first.append(part(node('div', 'text-xs text-base-content/60 font-mono sm:hidden',
+      [window.plural(row.actions, 'action'), row.name ? row.build : null].filter(Boolean).join(' · ')), 'meta'));
     tr.append(first);
 
     tr.append(part(node('td', 'align-top text-right font-mono text-xs hidden sm:table-cell',
@@ -487,22 +518,24 @@ function paint() {
     tr.append(dev);
 
     const acts = part(node('td', 'align-top'), 'actions');
-    const bar = node('div', 'flex flex-col sm:flex-row items-end sm:items-center gap-1 sm:justify-end');
-    const act = (cls, to, label, icon) => {
-      const a = link(cls + ' whitespace-nowrap', to, null);
-      a.append(node('i', 'ph ' + icon));
-      a.append(node('span', 'hidden sm:inline', label));
-      a.setAttribute('aria-label', label);
+    const bar = node('div', 'flex items-center gap-1 justify-end');
+    // On a phone the row carries one button, big enough to tap: Run, or
+    // Install where the phone does not have the shortcut. The rest are on the
+    // workflow's own page.
+    const lead = s === 'not on device' ? 'install' : 'run';
+    const act = (cls, to, label, icon, first) => {
+      const a = link(`btn sm:btn-xs whitespace-nowrap ${cls} ${first ? 'max-sm:h-11 max-sm:px-3' : 'max-sm:hidden'}`, to, null);
+      a.append(node('i', 'ph ' + icon), node('span', '', label));
       return a;
     };
     if (row.name) {
       const t = installTarget(s);
-      const b = act('btn btn-xs', installLink(row, t), installLabel(t), 'ph-download-simple');
+      const b = act('', installLink(row, t), installLabel(t, s), INSTALL_ICON, lead === 'install');
       if (t === PASTE && row.settings) b.dataset.titleTip = PASTE_NOTE;
       bar.append(b);
-      bar.append(act('btn btn-xs btn-ghost', runLink(row.name), 'Run', 'ph-play'));
+      bar.append(act('btn-ghost max-sm:btn-outline', runLink(row.name), 'Run', 'ph-play', lead === 'run'));
     }
-    bar.append(act('btn btn-xs btn-ghost', BLOB(row.file), 'Source', 'ph-file-code'));
+    bar.append(act('btn-ghost', BLOB(row.file), 'Source', 'ph-file-code'));
     acts.append(bar);
     tr.append(acts);
 
@@ -604,12 +637,7 @@ function chips(label, names) {
   if (!names.length) return null;
   const wrap = node('div', 'flex flex-wrap items-baseline gap-2');
   wrap.append(node('span', 'text-xs uppercase tracking-wide opacity-50 w-20 shrink-0', label));
-  for (const n of names) {
-    const row = byName(n);
-    wrap.append(row
-      ? nav(link('badge badge-ghost badge-sm hover:badge-primary', href(row), n))
-      : node('span', 'badge badge-outline badge-sm opacity-60', n));
-  }
+  for (const n of names) wrap.append(target(n, 'badge badge-ghost badge-sm'));
   return wrap;
 }
 
@@ -630,7 +658,7 @@ function detail(row) {
   };
   if (row.name) {
     const t = installTarget(s);
-    const b = btn('btn-primary', installLink(row, t), installLabel(t), 'ph-download-simple');
+    const b = btn('btn-primary', installLink(row, t), installLabel(t, s), INSTALL_ICON);
     if (t === PASTE && row.settings) b.dataset.titleTip = PASTE_NOTE;
     bar.append(b);
     bar.append(btn('', runLink(row.name), 'Run', 'ph-play'));
@@ -648,7 +676,7 @@ function detail(row) {
   const callers = catalog.rows.filter(r => r.name && r.targets.includes(row.name))
                               .map(r => r.name);
   const rel = node('div', 'flex flex-col gap-2');
-  for (const c of [chips('Calls', row.targets), chips('Called by', callers)])
+  for (const c of [chips('Calls', row.targets.filter(t => !ADDRESS.test(t))), chips('Opens', row.targets.filter(t => ADDRESS.test(t))), chips('Called by', callers)])
     if (c) rel.append(c);
   if (rel.children.length) wrap.append(rel);
 
@@ -663,7 +691,7 @@ function detail(row) {
     head.push('ran ' + device.ran.get(row.name));
   el('tally').textContent = head.join(' · ');
   el('meta').textContent = [row.file, row.name ? row.build : null,
-                            row.actions + ' cards',
+                            window.plural(row.actions, 'action'),
                             row.settings ? 'file settings' : null,
                             REF !== 'main' ? REF : null].filter(Boolean).join(' · ');
   el('count').textContent = '';
@@ -724,7 +752,7 @@ function missing(what) {
         if (c) rel.append(c);
       if (rel.children.length) wrap.append(rel);
       el('meta').textContent = [row.tier, row.provenance, row.connectivity,
-                                row.actions + ' cards', 'from ' + row.from]
+                                window.plural(row.actions, 'action'), 'from ' + row.from]
                                .filter(Boolean).join(' · ');
       el('tally').textContent = 'on device';
     } else {
@@ -768,6 +796,7 @@ function route() {
 
   el('list').classList.toggle('hidden', detailed);
   el('detail').classList.toggle('hidden', !detailed);
+  el('head').toggleAttribute('data-detail', detailed);
   el('filters').classList.toggle('hidden', detailed);
   el('meta').classList.toggle('hidden', !detailed);
   el('back').classList.toggle('hidden', !detailed);
@@ -782,19 +811,29 @@ function route() {
 // counts are on the filter pills.
 function tally() { el('tally').textContent = REF !== 'main' ? REF : ''; }
 
+// When the phone last listed its own shortcuts, which is what the Device column
+// rests on: "phone, Dec 26 02:00". The stamp is the phone's own clock.
+function phoneAsOf() {
+  const m = /^(\d{4})-(\d\d)-(\d\d)(?:-(\d\d)(\d\d))?/.exec(device.listed || device.dumped || '');
+  if (!m) return 'phone, undated';
+  return 'phone, ' + new Date(+m[1], m[2] - 1, +m[3]).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    + (device.listed && m[4] ? ` ${m[4]}:${m[5]}` : '');
+}
+const say = (text, tone = '') => {
+  el('status').className = 'shrink-0 text-xs tabular-nums max-sm:group-data-[detail]:order-last max-sm:group-data-[detail]:basis-full ' + tone;
+  el('status').textContent = text;
+};
+
 async function load() {
-  el('status').className = 'badge badge-ghost badge-sm';
-  el('status').textContent = 'loading';
+  say('loading');
   try {
     await loadCatalog();
     route();                                  // the public half paints immediately
     device = await loadDevice();
     route();
-    el('status').className = device ? 'badge badge-success badge-sm' : 'badge badge-warning badge-sm';
-    el('status').textContent = device ? 'device read' : 'no token';
+    if (device) say(phoneAsOf()); else say('no token', 'font-semibold text-warning');
   } catch (e) {
-    el('status').className = 'badge badge-error badge-sm';
-    el('status').textContent = String(e.message || e);
+    say(String(e.message || e), 'text-error');
   }
 }
 
