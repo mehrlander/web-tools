@@ -44,8 +44,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = '8e7d1cb';
-const BUILT = '2026-12-27T04:25:17Z';
+const BUILD = '93bc125';
+const BUILT = '2026-12-27T04:31:04Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -306,6 +306,11 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     .replace(/ ?\n ?/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+  // Code, and the indent of a list in a list, keep their spaces through tidy():
+  // they travel as marks it does not touch, and showMarks puts them back.
+  const markCode = s => s.replace(/ /g, '\u0003').replace(/\t/g, '\u0004').replace(/^$/gm, '\u0005');
+  const showMarks = s => s.replace(/\u0003/g, ' ').replace(/\u0004/g, '\t').replace(/\u0005/g, '');
+  const codeOf = pre => markCode((pre.innerText || pre.textContent || '').replace(/^(?:[^\S\n]*\n)+|\s+$/g, ''));
   const quoteMd = s => String(s).split('\n').map(l => l ? '> ' + l : '>').join('\n');
 
   // "3h ago" is readable without a second number to compare it to, which a hash
@@ -491,34 +496,47 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   ]);
   const SKIP_TEXT_TAGS = /^(SCRIPT|STYLE|NAV|HEADER|FOOTER|ASIDE|SVG|NOSCRIPT|IFRAME|BUTTON|INPUT|TEXTAREA|SELECT|OPTION)$/;
 
-  const extractTextFromTree = (rootNode, maxDepth = 40) => {
-    const walkText = (node, depth) => {
-      if (depth > maxDepth || !node) return '';
+  // What is left out of a reading of `top`. A <header> in the article or in the
+  // container chosen for it holds the headline; one over the whole page does not.
+  // Words the page does not show are left out too, unless Full is on, which
+  // takes everything there is.
+  const leftOut = (el, top) => {
+    if (el.id === ID || el.closest?.('#' + ID)) return true;
+    const tag = (el.tagName || '').toUpperCase();
+    if (tag === 'HEADER') {
+      if (/^(BODY|HTML)$/i.test(top?.tagName) && !el.closest('article, main, [role="article"], [role="main"]')) return true;
+    } else if (SKIP_TEXT_TAGS.test(tag)) return true;
+    if (el === top || state.mdScope === 'full') return false;
+    const looks = el.ownerDocument.defaultView?.getComputedStyle(el);
+    if (looks?.visibility === 'hidden') return !hiddenAt(el.parentElement); // a closed menu, not a page still hidden whole
+    return looks?.display === 'none';
+  };
+  const hiddenAt = el => el?.ownerDocument.defaultView?.getComputedStyle(el).visibility === 'hidden';
+
+  const extractTextFromTree = rootNode => {
+    const walkText = node => {
+      if (!node) return '';
       if (node.nodeType === Node.TEXT_NODE) {
         return node.textContent.replace(/[^\S\n]+/g, ' ');
       }
       if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return '';
-      if (node.nodeType === Node.ELEMENT_NODE) {
-        if (node.id === ID || node.closest?.('#' + ID)) return '';
-        const tag = (node.tagName || '').toUpperCase();
-        if (SKIP_TEXT_TAGS.test(tag)) return '';
+      const tag = (node.tagName || '').toUpperCase();
+      if (tag) {
+        if (leftOut(node, rootNode)) return '';
         if (tag === 'BR') return '\n';
+        if (tag === 'PRE') return `\n\n${codeOf(node)}\n\n`;
       }
       const childNodes = [];
       if (node.shadowRoot) childNodes.push(...Array.from(node.shadowRoot.childNodes));
       childNodes.push(...Array.from(node.childNodes || []));
-      const inner = childNodes.map(c => walkText(c, depth + 1)).join('');
-      if (node.nodeType === Node.ELEMENT_NODE && BLOCK_TAGS.has((node.tagName || '').toUpperCase())) {
+      const inner = childNodes.map(walkText).join('');
+      if (BLOCK_TAGS.has(tag)) {
         const trimmed = inner.trim();
         return trimmed ? `\n\n${trimmed}\n\n` : '';
       }
-      return inner;
+      return /^T[DH]$/.test(tag) ? inner + ' ' : inner;
     };
-    return walkText(rootNode, 0)
-      .replace(/[^\S\n]+/g, ' ')
-      .replace(/ ?\n ?/g, '\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
+    return showMarks(tidy(walkText(rootNode)));
   };
 
   const isHiddenEl = el => {
@@ -620,7 +638,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       let bestScore = 0;
       for (const el of pool) {
         if (SKIP_TEXT_TAGS.test((el.tagName || '').toUpperCase())) continue;
-        const t = clean(el.innerText || '') || extractTextFromTree(el, 15);
+        const t = clean(el.innerText || '') || extractTextFromTree(el);
         if (t.length < minChars) continue;
         const s = scoreContainer(el, t.length);
         if (s > bestScore) {
@@ -671,12 +689,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       const bodyTxt = extractTextFromTree(targetDoc.body);
       if (bodyTxt.length > txt.length) txt = bodyTxt;
     }
-    return String(txt || '')
-      .replace(/[^\S\n]+/g, ' ')
-      .replace(/ ?\n ?/g, '\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim()
-      .slice(0, 100000);
+    return txt;
   };
 
   // Paragraph-level collection, which is what a VIRTUAL SCROLL needs and the
@@ -688,6 +701,18 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   const BLOCKS = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, dd, figcaption, td, pre, div';
   const BLOCK_CHILD_SEL = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, dd, figcaption, td, pre, div, section, article, ul, ol, table';
   const COLLECT_MAX = 200000;
+  // 25 characters is a paragraph rather than a label.
+  const COLLECT_MIN = 25;
+  const wordsOf = el => clean(el.innerText || '') || clean(extractTextFromTree(el));
+  const standsAlone = el => el.matches(BLOCKS) && !(/^div$/i.test(el.tagName) && el.querySelector(BLOCK_CHILD_SEL)) &&
+    wordsOf(el).length >= COLLECT_MIN;
+  // The words of a block that no block inside it is collected with: an item's
+  // own, over the list inside it, and the parts too short to stand alone.
+  const ownWords = el => Array.from(el.childNodes).map(c => {
+    if (c.nodeType === Node.TEXT_NODE) return c.textContent;
+    if (c.nodeType !== Node.ELEMENT_NODE || leftOut(c, el) || standsAlone(c)) return ' ';
+    return c.matches(BLOCKS) ? ` ${ownWords(c)} ` : ownWords(c);
+  }).join('');
   const collectBlocks = () => {
     let added = 0;
     const targetDoc = getActiveDoc();
@@ -696,14 +721,23 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       if (el.tagName && el.tagName.toUpperCase() === 'DIV') {
         if (el.querySelector?.(BLOCK_CHILD_SEL)) return;
       }
-      const t = clean(el.innerText || '') || clean(extractTextFromTree(el, 8));
-      // 25 characters is a paragraph rather than a label, and the cap keeps an
-      // infinite feed from becoming an infinite capture.
-      if (t.length < 25 || state.seen.has(t)) return;
+      const whole = wordsOf(el);
+      if (whole.length < COLLECT_MIN) return;
+      const t = el.querySelector?.(BLOCKS) ? clean(ownWords(el)) : whole;
+      if (!t || state.seen.has(t)) return;
+      // The cap keeps an infinite feed from becoming an infinite capture.
       if (state.blockChars > COLLECT_MAX) { state.collectFull = true; return; }
       state.seen.add(t);
-      state.blocks.push(t);
-      state.blockChars += t.length;
+      // A paragraph that grows, as an answer does while it is written, keeps its
+      // place. One with other words is a row the feed has used again.
+      const at = state.places.get(el), before = state.blocks[at];
+      if (before && t.startsWith(before)) {
+        state.blocks[at] = t;
+        state.blockChars += t.length - before.length;
+      } else {
+        state.places.set(el, state.blocks.push(t) - 1);
+        state.blockChars += t.length;
+      }
       added++;
     };
     for (const el of targetDoc.querySelectorAll(BLOCKS)) process(el);
@@ -770,7 +804,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   const state = {
     slide: 0, links: [], text: '', picked: new Set(),
     sel: '', selHtml: '', appendMode: false, seen: new Set(),
-    blocks: [], blockChars: 0, collectFull: false, seenLinks: new Map(),
+    blocks: [], blockChars: 0, collectFull: false, places: new WeakMap(), seenLinks: new Map(),
     localMd: null, jinaMd: null, jinaError: '', jinaBusy: false, mdEngine: 'local', mdView: 'preview', mdScope: 'auto',
     formattedHtml: null, htmlLines: 0,
     shadowRoots: [], frames: [], activeFrameIndex: -1,
@@ -830,24 +864,6 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       : item.text
   ).join('\n\n---\n\n');
 
-  const extractLinksFromText = text => {
-    if (!text) return [];
-    const map = new Map();
-    const mdRe = /\[([^\]]+)\]\((https?:\/\/[^\s\)]+)\)/g;
-    let m;
-    while ((m = mdRe.exec(text)) !== null) {
-      const label = clean(m[1]);
-      const url = m[2];
-      if (!map.has(url)) map.set(url, label || url.replace(/^https?:\/\//, ''));
-    }
-    const urlRe = /(?<!\()https?:\/\/[^\s<>)"'`]+/g;
-    while ((m = urlRe.exec(text)) !== null) {
-      const url = m[0].replace(/[.,;:!?]+$/, '');
-      if (!map.has(url)) map.set(url, url.replace(/^https?:\/\//, ''));
-    }
-    return [...map].map(([href, label]) => ({ href, text: label.slice(0, 120) }));
-  };
-
   const escapeMdLabel = s => clean(s)
     .replace(/^(?:#{1,6}|>|[-*+]|\d+\.)\s+/, '')
     .replace(/\[/g, '\\[')
@@ -858,11 +874,6 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     .replace(/\(/g, '%28')
     .replace(/\)/g, '%29');
   const cleanInlineMd = s => String(s || '').replace(/\s+/g, ' ').trim();
-  const normalizeBlockMd = s => String(s || '')
-    .replace(/[^\S\n]+/g, ' ')
-    .replace(/ ?\n ?/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
 
   // DOM-to-Markdown extractor: converts article/main or content dense tree into
   // clean, structured Markdown, preserving headings, quotes, code blocks, lists,
@@ -871,24 +882,30 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     const targetDoc = getActiveDoc();
     let target = contentRoot(targetDoc, scope);
 
-    const walk = (node, depth = 0) => {
-      if (depth > 40 || !node) return '';
+    // The lines after an item's first stand under its words, not its mark.
+    const itemMd = (mark, md) => {
+      const [first, ...rest] = tidy(md).replace(/\n\n(?=\u0003*(?:- |\d+\. ))/g, '\n').split('\n');
+      return first && [mark + first, ...rest.map(l => l && '\u0003'.repeat(mark.length) + l)].join('\n');
+    };
+
+    let top = target;
+    const walk = node => {
+      if (!node) return '';
       if (node.nodeType === Node.TEXT_NODE) {
         return node.textContent.replace(/[^\S\n]+/g, ' ');
       }
       if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return '';
       if (node.nodeType === Node.ELEMENT_NODE) {
         const tag = node.tagName.toUpperCase();
-        if (SKIP_TEXT_TAGS.test(tag)) return '';
-        if (node.id === ID || node.closest?.('#' + ID)) return '';
+        if (leftOut(node, top)) return '';
 
         const kids = () => {
           const childs = [];
           if (node.shadowRoot) childs.push(...Array.from(node.shadowRoot.childNodes));
           childs.push(...Array.from(node.childNodes));
-          return childs.map(c => walk(c, depth + 1)).join('');
+          return childs.map(walk).join('');
         };
-        const text = () => clean(node.innerText || '') || clean(extractTextFromTree(node, 10));
+        const text = () => clean(node.innerText || '') || clean(extractTextFromTree(node));
 
         switch (tag) {
           case 'H1': { const t = cleanInlineMd(kids()) || text(); return t ? `\n\n# ${t}\n\n` : ''; }
@@ -902,6 +919,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
             return inner ? `\n\n${inner}\n\n` : '';
           }
           case 'DIV':
+          case 'HEADER':
           case 'SECTION':
           case 'ARTICLE':
           case 'MAIN': {
@@ -911,11 +929,11 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
             return hasBlockChild ? `\n\n${inner}\n\n` : `\n${inner}\n`;
           }
           case 'BLOCKQUOTE': {
-            const inner = normalizeBlockMd(kids()) || extractTextFromTree(node, 15);
-            return inner ? `\n\n> ${inner.replace(/\n+/g, '\n> ')}\n\n` : '';
+            const inner = tidy(kids()) || extractTextFromTree(node);
+            return inner ? `\n\n${quoteMd(inner)}\n\n` : '';
           }
           case 'PRE': {
-            const code = (node.innerText || extractTextFromTree(node, 10)).trim();
+            const code = codeOf(node);
             return code ? `\n\n\`\`\`\n${code}\n\`\`\`\n\n` : '';
           }
           case 'CODE': {
@@ -924,12 +942,14 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
             return code ? `\`${code}\`` : '';
           }
           case 'TABLE': {
-            const rows = Array.from(node.querySelectorAll('tr')).map(tr =>
-              Array.from(tr.querySelectorAll('th, td')).map(cell => {
-                const cellMd = cleanInlineMd(walk(cell, depth + 1)) || clean(cell.innerText || extractTextFromTree(cell, 6));
-                return cellMd.replace(/\|/g, '\\|');
-              })
-            ).filter(r => r.length > 0 && r.some(Boolean));
+            // Its own rows and cells: those of a table inside it are that table's.
+            const cells = Array.from(node.rows).map(tr => Array.from(tr.cells));
+            // One that holds another table is a layout, and its cells are blocks.
+            if (node.querySelector('table')) return cells.flat().map(c => `\n\n${walk(c).trim()}\n\n`).join('');
+            const rows = cells.map(r => r.map(cell => {
+              const cellMd = cleanInlineMd(walk(cell)) || clean(cell.innerText || extractTextFromTree(cell));
+              return cellMd.replace(/\|/g, '\\|');
+            })).filter(r => r.some(Boolean));
             if (!rows.length) return '';
             const colCount = Math.max(...rows.map(r => r.length));
             const norm = rows.map(r => {
@@ -943,15 +963,12 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
           }
           case 'UL':
           case 'OL': {
-            const items = Array.from(node.children)
-              .filter(c => c.tagName === 'LI')
-              .map((li, idx) => {
-                const liText = Array.from(li.childNodes).map(c => walk(c, depth + 1)).join('').trim();
-                return tag === 'OL' ? `${idx + 1}. ${liText}` : `- ${liText}`;
-              })
-              .filter(Boolean)
-              .join('\n');
-            return items ? `\n\n${items}\n\n` : '';
+            let n = node.start ?? 1;
+            const items = Array.from(node.children).filter(c => !leftOut(c, top)).map(c => {
+              if (c.tagName !== 'LI') return itemMd('\u0003'.repeat(tag === 'OL' ? 3 : 2), walk(c)); // a list set straight in a list
+              return itemMd(tag === 'OL' ? `${n++}. ` : '- ', Array.from(c.childNodes).map(walk).join(''));
+            }).filter(Boolean);
+            return items.length ? `\n\n${items.join('\n')}\n\n` : '';
           }
           case 'LI': {
             const inner = kids().trim();
@@ -983,7 +1000,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
             });
             const labelBase = protectedMd
               ? escapeMdLabel(protectedMd).replace(/\u0001IMG(\d+)\u0001/g, (_, idx) => imgs[idx])
-              : escapeMdLabel(text() || node.getAttribute?.('aria-label') || img?.alt || href);
+              : escapeMdLabel(text() || node.getAttribute?.('aria-label') || img?.alt || clean(node.textContent) || href);
             return `[${labelBase}](${safeUrl})`;
           }
           case 'STRONG':
@@ -1006,14 +1023,16 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
             const alt = clean(node.alt || node.title || '');
             return `![${escapeMdLabel(alt)}](${encodeMdUrl(src)})`;
           }
-          default:
-            return kids();
+          default: {
+            const inner = kids();
+            return BLOCK_TAGS.has(tag) && inner.trim() ? `\n\n${inner.trim()}\n\n` : inner;
+          }
         }
       }
       const childs = [];
       if (node.shadowRoot) childs.push(...Array.from(node.shadowRoot.childNodes));
       childs.push(...Array.from(node.childNodes || []));
-      return childs.map(c => walk(c, depth + 1)).join('');
+      return childs.map(walk).join('');
     };
 
     const out = [`# ${getActiveDocTitle()}`, '', getActiveDocHref()];
@@ -1022,10 +1041,11 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
 
     let bodyContent = state.blocks.length
       ? state.blocks.join('\n\n')
-      : normalizeBlockMd(walk(target));
+      : showMarks(tidy(walk(target)));
 
     if (bodyContent.length < 80 && !state.blocks.length && targetDoc.body && target !== targetDoc.body) {
-      const fallbackBody = normalizeBlockMd(walk(targetDoc.body));
+      top = targetDoc.body;
+      const fallbackBody = showMarks(tidy(walk(top)));
       if (fallbackBody.length > bodyContent.length) bodyContent = fallbackBody;
     }
 
@@ -1144,7 +1164,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     let raw = esc(md);
     const codeBlocks = [];
     raw = raw.replace(/```([\s\S]*?)```/g, (_, code) => {
-      codeBlocks.push(code.trim());
+      codeBlocks.push(code.replace(/^\s*\n|\s+$/g, ''));
       return `\n%%BLOCK_${codeBlocks.length - 1}%%\n`;
     });
     const formatInlineText = s => String(s || '')
@@ -1288,9 +1308,26 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
         inQuote = false;
       }
     };
+    // Items by their indent and number: a list in a list, and a numbered one
+    // from the number it starts with.
+    const listHtml = () => {
+      let i = 0, html = '';
+      const level = () => {
+        const { depth, n } = listItems[i];
+        let items = '';
+        while (i < listItems.length && listItems[i].depth >= depth && (listItems[i].n === null) === (n === null)) {
+          items += `<li class="md-li">${listItems[i++].html}`;
+          while (i < listItems.length && listItems[i].depth > depth) items += level();
+          items += '</li>';
+        }
+        return n === null ? `<ul class="md-ul">${items}</ul>` : `<ol class="md-ul" start="${n}">${items}</ol>`;
+      };
+      while (i < listItems.length) html += level();
+      return html;
+    };
     const flushList = () => {
       if (inList) {
-        out.push(`<ul class="md-ul" data-tts-block="${blockIdx++}">${listItems.join('')}</ul>`);
+        out.push(`<div data-tts-block="${blockIdx++}">${listHtml()}</div>`);
         listItems = [];
         inList = false;
       }
@@ -1361,7 +1398,8 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       if (/^(?:[-*+]|\d+\.)\s/.test(trimmed)) {
         flushQuote();
         inList = true;
-        listItems.push(`<li class="md-li">${inlineFmt(trimmed.replace(/^(?:[-*+]|\d+\.)\s+/, ''))}</li>`);
+        const [mark, num] = trimmed.match(/^(?:[-*+]|(\d+)\.)\s+/);
+        listItems.push({ depth: line.search(/\S/), n: num ? Number(num) : null, html: inlineFmt(trimmed.slice(mark.length)) });
         continue;
       } else {
         flushList();
@@ -2017,6 +2055,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     }
     .md-prose .md-ul { margin: .375rem 0 .625rem 1.125rem; padding: 0; }
     .md-prose .md-li { margin-bottom: .2rem; }
+    .md-prose .md-li .md-ul { margin-block: .2rem 0; }
     .md-prose .md-hr { border: 0; border-top: 1px solid var(--wt-b300); margin: 1rem 0; }
     .md-prose .md-table-wrap { overflow-x: auto; margin: .625rem 0; }
     .md-prose .md-table {
@@ -5041,6 +5080,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     state.blocks = [];
     state.blockChars = 0;
     state.collectFull = false;
+    state.places = new WeakMap();
     state.seen.clear();
     state.seenLinks.clear();
     state.links = [];

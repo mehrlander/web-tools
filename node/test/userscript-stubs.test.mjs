@@ -1289,3 +1289,74 @@ test('a page that changes its address without a load is captured under its new n
     assert.equal(m.q('.md-text-wrap').textContent, 'Words of two.');
   } finally { m.dom.window.close(); }
 });
+
+// One page of the shapes a capture has to carry, and what it comes to.
+const SHAPES = `<!doctype html><html><head><title>Shapes</title></head><body>
+<header><p>The site's own header.</p></header>
+<article>
+<header><h1>The headline</h1><p>By the writer</p></header>
+<p>${'An opening paragraph long enough to be the content. '.repeat(5)}</p>
+<pre>def f(x):
+    if x:
+
+        return 1</pre>
+<ul><li>A<ul><li>B<ol start="3"><li>C</li><li>D</li></ol></li></ul></li><li>E</li></ul>
+<table><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody><tr><td>x</td><td>9</td></tr></tbody></table>
+<table><tr><td><table><tr><td>Laid out once.</td></tr></table></td></tr></table>
+<p style="display:none">Words the page hides.</p>
+<div style="visibility:hidden"><p>A closed menu.</p></div>
+${'<div>'.repeat(45)}<p>Words forty-five deep.</p>${'</div>'.repeat(45)}
+<footer>Share this.</footer>
+</article></body></html>`;
+const opening = 'An opening paragraph long enough to be the content. '.repeat(5).trim();
+
+test('an article is captured as it is written: code, outlines, tables, its header and its depth', () => {
+  const m = mountWithClipboard(SHAPES);
+  try {
+    assert.equal(m.q('.md-raw-wrap').textContent, ['# Shapes', '', 'https://example.test/article', '', '---', '',
+      '# The headline', '', 'By the writer', '', opening, '',
+      '```', 'def f(x):', '    if x:', '', '        return 1', '```', '',
+      '- A', '  - B', '    3. C', '    4. D', '- E', '',
+      '| Key | Value |', '| --- | --- |', '| x | 9 |', '',
+      '| Laid out once. |', '| --- |', '',
+      'Words forty-five deep.'].join('\n'));
+
+    const list = m.q('.md-preview-wrap ol');
+    assert.equal(list.getAttribute('start'), '3', 'the preview keeps the numbers');
+    assert.deepEqual([...list.children].map(li => li.textContent), ['C', 'D']);
+    assert.equal(list.parentElement.closest('ul').parentElement.closest('ul').children.length, 2, 'and the depth');
+    assert.equal(m.q('.md-preview-wrap pre').textContent, 'def f(x):\n    if x:\n\n        return 1');
+
+    m.click('.slide-tools [data-md-engine="text"]');
+    assert.equal(m.q('.md-text-wrap').textContent, ['The headline', 'By the writer', opening,
+      'def f(x):\n    if x:\n\n        return 1', 'A', 'B', 'C', 'D', 'E', 'Key Value', 'x 9', 'Laid out once.', 'Words forty-five deep.'].join('\n\n'));
+    m.click('.slide-tools [data-md-scope]');
+    assert.match(m.q('.md-text-wrap').textContent, /Words the page hides\./, 'Full takes what the page hides');
+    assert.doesNotMatch(m.q('.md-text-wrap').textContent, /The site's own header/);
+  } finally { m.dom.window.close(); }
+
+  const long = mountWithClipboard(`<!doctype html><html><body><main><p>${'word '.repeat(24000)}the end</p></main></body></html>`);
+  try {
+    long.click('.slide-tools [data-md-engine="text"]');
+    assert.match(long.q('.md-text-wrap').textContent, /the end$/);
+  } finally { long.dom.window.close(); }
+});
+
+test('collecting takes every sentence once, whatever it stands in, and lets one grow', () => {
+  const says = n => `Sentence ${n} is long enough to be collected.`;
+  const m = mountWithClipboard(`<!doctype html><html><body><main>
+    <blockquote><p>${says(1)}</p><p>${says(2)}</p>Said without a paragraph.</blockquote>
+    <ul><li>Outer item<ul><li>${says(3)}</li><li>Short one</li></ul></li></ul>
+    <p id="grows">An answer that is</p><p id="row">${says(4)}</p></main></body></html>`);
+  const at = id => m.window.document.getElementById(id);
+  const collected = () => { m.click('.btn-collect-now'); return m.q('.md-raw-wrap').textContent; };
+  const count = (text, words) => text.split(words).length - 1;
+  try {
+    m.click('.btn-merge');
+    for (const grown of [' still being written', ' still being written, and now is done.']) { at('grows').textContent = 'An answer that is' + grown; collected(); }
+    at('row').textContent = says(5);
+    const text = collected();
+    for (const words of [says(1), says(2), says(3), says(4), says(5), 'Said without a paragraph.', 'Outer item', 'Short one', 'An answer that is']) assert.equal(count(text, words), 1, words);
+    assert.match(text, /and now is done\./);
+  } finally { m.dom.window.close(); }
+});
