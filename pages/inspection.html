@@ -914,8 +914,8 @@
   }
 
   // Every run's pictures as one deck, run by run, at the one tapped, each
-  // over its words; over an open deck it is a level down. In a lineup, the
-  // open assignment's pictures alone.
+  // over its words; over an open deck it is a level down. With shared assignments,
+  // the open assignment's pictures alone.
   function openPictures(key) {
     const all = P.runs.flatMap(r => r.outputs.filter(o => o.picture && (!A || o.id === A.id)).map(o => ({ r, o })));
     const start = Math.max(0, all.findIndex(x => keyOf(x.r.id, x.o.id) === key));
