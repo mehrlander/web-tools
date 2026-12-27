@@ -40,7 +40,7 @@
 # trust it.
 set -uo pipefail
 
-HOOK_PAYLOAD="$(cat)" python3 <<'PY' 2>/dev/null || exit 0
+HOOK="${BASH_SOURCE[0]}" HOOK_PAYLOAD="$(cat)" python3 <<'PY' 2>/dev/null || exit 0
 import json, os, re, sys
 
 try:
@@ -58,15 +58,11 @@ message = given.get("message") if isinstance(given, dict) else None
 if isinstance(message, str) and re.match("\\s*\u23f1\ufe0f? (?:idle-prod|check-in)", message):
     sys.exit(0)
 
+sys.path.insert(0, os.path.dirname(os.environ["HOOK"]))
+import hook_strings
 print(json.dumps({"hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": (
-        "Refused: PR events already wake this session, and a timed check-in on a PR "
-        "usually finds only that main moved. Do not retry or route around it. End the turn; "
-        "fix a red or conflicted PR now. For a reminder the reader asked for, use "
-        "create_trigger. The one send_later that passes is the idle-prod hook's message, "
-        "sent exactly as that hook wrote it."
-    ),
+    "permissionDecisionReason": hook_strings.refusal("hook-strings.csv", "send_later_guard"),
 }}))
 PY

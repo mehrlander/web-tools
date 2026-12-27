@@ -82,7 +82,10 @@ import sys
 import time
 from datetime import datetime, timezone
 
+import hook_strings
+
 HERE = os.path.dirname(os.path.abspath(__file__))
+wording = hook_strings.read("hook-strings.csv")
 MIN, HOUR, DAY = 60, 3600, 86400
 ESTATE_BEHIND = 60 * MIN
 SESSION_BEHIND = 3 * HOUR
@@ -444,7 +447,7 @@ def read(m, short, now):
         keys.append(key)
 
     if warnings:
-        lines += warnings + ["Mention this to the owner if your work waits on Gemini."]
+        lines += warnings + [wording("topic_context_gemini")]
 
     records = []
     for c in checked:
@@ -457,8 +460,7 @@ def read(m, short, now):
         lines.append(line)
         keys.append(key)
     if red:
-        lines.append("No pull request waits on these checks. If this session works in one of those "
-                     "repositories, fix its main there or name the failure to the owner.")
+        lines.append(wording("topic_context_main"))
     return lines, keys
 
 

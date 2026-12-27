@@ -96,6 +96,7 @@ export WEB_TOOLS_OUTPUT_BUDGET="$OUTPUT_BUDGET"
 # resolve in a plain shell.
 WEB_TOOLS_HOOKS=$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd) || WEB_TOOLS_HOOKS=""
 export WEB_TOOLS_HOOKS
+source "$WEB_TOOLS_HOOKS/hook_strings.sh"
 
 ROOT=${CLAUDE_PROJECT_DIR:-$PWD}
 [ -d "$ROOT" ] || exit 0
@@ -157,10 +158,10 @@ for ((r = 0; r < n; r++)); do
   grep -q '"SessionStart"' "$cfg" 2>/dev/null || continue
   name=$(basename "${repolist[$r]}")
   if [ "${repohas[$r]}" = "1" ]; then
-    notes+=("[$name] .claude/settings.json still declares SessionStart, and session-*.sh files exist. Those run twice when $name is the project root. Drop the SessionStart block; this dispatcher owns them now.")
+    note=$(wording session-dispatch-strings.csv twice name="$name")
   else
-    notes+=("[$name] .claude/settings.json declares SessionStart, but no .claude/hooks/session-*.sh exists, so none of $name's session work ran here. Give each entry its own session-*.sh file to make it discoverable from any project root.")
-  fi
+    note=$(wording session-dispatch-strings.csv none name="$name")
+  fi && notes+=("$note")
 done
 
 if [ "${#scripts[@]}" -eq 0 ]; then
@@ -241,8 +242,8 @@ if [ "${#ASSEMBLED}" -gt "$OUTPUT_BUDGET" ]; then
   echo "The harness passes along only the first ~2,000 bytes of a payload this size and"
   echo "writes the rest to a file nothing reads, so MOST OF WHAT FOLLOWS DID NOT ARRIVE."
   [ -n "$biggest" ] && echo "Largest contributor: $biggest at ${biggest_n} bytes."
-  echo "Whatever a session-start script was meant to tell you, assume it did not. Run"
-  echo "/portable:default for the conventions, and shrink the script named above."
+  wording session-dispatch-strings.csv cut_assume
+  wording session-dispatch-strings.csv cut_run
   echo
 fi
 

@@ -26,6 +26,6 @@ sha=$(sed -n 's/^# commit //p' "$RAN" | head -1)
 echo "Environment built ${ran:-at an unknown time} from .claude/environment-setup.sh at ${sha:0:7}."
 
 if [ -f "$CUR" ] && ! diff -q <(sed '1,2d' "$RAN") "$CUR" >/dev/null 2>&1; then
-  echo "The setup script on web-tools main has changed since; edit the environment settings to rebuild."
+  source "$(dirname "${BASH_SOURCE[0]}")/hook_strings.sh" && wording hook-strings.csv environment_report
 fi
 exit 0

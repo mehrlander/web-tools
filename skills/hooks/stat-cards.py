@@ -37,12 +37,7 @@ OPT_OUT = 'stat-card-ok'
 EXTENSIONS = _rc.EXTENSIONS
 SKIP_DIRS = _rc.SKIP_DIRS
 
-MESSAGE = (
-    '{cls} is a daisyUI stat card (html-style rule 1): a label over a big '
-    'number spends the page\'s best space on a figure with no comparison. Show '
-    'the count with the content or control that gives it context, such as a '
-    'filter pill or a table caption.'
-)
+hook_strings = _rc.hook_strings
 
 
 def scan_text(text, path):
@@ -54,7 +49,7 @@ def scan_text(text, path):
             continue
         for run in _rc._class_runs(line):
             for m in STAT.finditer(run):
-                out.append((path, i, m.group(1), MESSAGE.format(cls=m.group(1))))
+                out.append((path, i, m.group(1), hook_strings.refusal("hook-strings.csv", "stat_card", cls=m.group(1))))
     return out
 
 

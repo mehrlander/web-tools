@@ -34,7 +34,7 @@ set -uo pipefail
 # it unread risks EPIPE upstream on the runs where we print nothing.
 cat >/dev/null 2>&1
 
-ROOT="${CLAUDE_PROJECT_DIR:-$PWD}" python3 <<'PY' 2>/dev/null || exit 0
+HOOK="${BASH_SOURCE[0]}" ROOT="${CLAUDE_PROJECT_DIR:-$PWD}" python3 <<'PY' 2>/dev/null || exit 0
 import json, os, sys
 
 root = os.environ.get("ROOT") or "."
@@ -92,7 +92,9 @@ if not pointer:
 # action needs. The repo name is included, unlike invoke-default's directive,
 # because here it is not a term the reader lacks context for; it is the
 # argument to the clone.
-print(f"Invoke /portable:session-logging now so this session is recorded; it attaches "
-      f"and clones {pointer} beside the project root.")
+sys.path.insert(0, os.path.dirname(os.environ["HOOK"]))
+import hook_strings
+wording = hook_strings.read("hook-strings.csv")
+print(wording("invoke_session_logging").format(store=pointer))
 PY
 exit 0
