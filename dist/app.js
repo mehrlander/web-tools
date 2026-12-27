@@ -139960,7 +139960,7 @@ window.FabTuck = {\n\
         if (!p) { say('info', 'Nothing has changed'); return; }\n\
         copy(p, 'patch');\n\
       }), path, ticket);\n\
-      if (st.old) menu.append(menuItem('ph-clock-counter-clockwise', 'Copy the earlier edits', 'Typed on an earlier version of this file, as a patch', () => copy(st.old, 'earlier edits')));\n\
+      if (st.old) menu.append(menuItem('ph-clock-counter-clockwise', 'Copy earlier edits', 'Typed on an earlier version of this file, as a patch', () => copy(st.old, 'earlier edits')));\n\
       bar.__menu = menu;\n\
       bar.__sheet = buildSheet();\n\
       const send = btn('ph-dots-three-vertical', 'Copy patch or address, or submit ticket', () => {\n\
