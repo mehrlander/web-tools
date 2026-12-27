@@ -61,10 +61,6 @@ Text reads what the page says, as against Render, Inspect and Traffic, which rep
 
 The tab treats a page as an app when its text runs, the pieces of text between tags, average fewer than 6 words. On an app it withholds those two counts. [`node/test/fab-text.test.mjs`](../node/test/fab-text.test.mjs) checks what each section reports and when the counts are withheld.
 
-A setting on the tab, stored in this browser, shows or hides the variant marks. [`kits/md-variants.js`](../lib/kits/md-variants.js) draws a mark beside each paragraph of a previewed markdown document that has a retained variant.
-
-A filled mark means a proposal is queued: a variant filed for one file, with the PR or commit that makes the old text wrong. [Dictate](../pages/dictate.html), opened with `&proposed`, applies the proposals the reader confirms. [`kits/text-collection.js`](../lib/kits/text-collection.js) reads variants and proposals.
-
 The file viewer's History mode ([`kits/md-history.js`](../lib/kits/md-history.js)) shows each paragraph's earlier wordings from git, paired between versions by shared words.
 
 ## Notes and the annotator
