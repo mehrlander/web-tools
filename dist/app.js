@@ -24805,7 +24805,7 @@ document.addEventListener('alpine:init', function () {\n\
       <div class=\"flex flex-wrap items-center gap-1.5\" data-part=\"next-who\">\n\
         <span class=\"mr-1 text-sm font-semibold uppercase tracking-wide text-base-content/60\" x-text=\"done() ? status().label + (rec.front.closed ? ' ' + rec.front.closed : '') : 'Next'\"></span>\n\
         <template x-for=\"(a, i) in done() ? [] : holders()\" :key=\"i\">\n\
-          <span class=\"inline-flex min-w-0 items-center gap-1.5\"><i x-show=\"i && a.then\" class=\"ph ph-arrow-right\" role=\"img\" aria-label=\"then\"></i><span class=\"min-w-0\" x-html=\"chipHtml(a)\"></span></span>\n\
+          <span class=\"inline-flex min-w-0 items-center gap-1.5\"><span x-show=\"i && a.then\" role=\"img\" aria-label=\"then\">→</span><span class=\"min-w-0\" x-html=\"chipHtml(a)\"></span></span>\n\
         </template>\n\
       <div x-show=\"openCalls().length || (ownerNext() && keeper()?.claude)\" class=\"flex min-w-0 flex-wrap items-center gap-1.5\" data-part=\"answer\">\n\
         <template x-for=\"c in openCalls()\" :key=\"c.id\">\n\

@@ -351,6 +351,7 @@ test('a 404 compare is a finding, not a failure', async () => {
 
 test('a branch GitHub does not have is told apart from one with no shared history', async () => {
   const compare404 = async () => { throw Object.assign(new Error('404'), { status: 404 }); };
+  // own way: the first commits page answers 404 or one commit, by whether the branch exists
   const gh = (has) => ({ compare: compare404, req: async (p) => {
     if (!p.startsWith('commits?')) return [];
     if (!has) throw Object.assign(new Error('404'), { status: 404 });

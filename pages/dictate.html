@@ -4570,7 +4570,7 @@
     <!-- The target in the header, for a note; in file mode it is in the
          bottom row. See the one there for what it does, and why neither is
          drawn on a desk. -->
-    <button x-show="!file && !desk" x-init="bindPad($el)" :disabled="edit || blank" style="touch-action:none"
+    <button x-show="!file && !desk" x-init="bindPad($el)" :disabled="!!(edit || blank)" style="touch-action:none"
             class="btn btn-md btn-square justify-self-center disabled:opacity-40"
             :class="armed ? 'btn-error btn-outline' : (padDrag ? 'btn-info' : 'btn-ghost')"
             :data-title-tip="armed === 'anchor' ? 'Now tap where the selection should end (tap here again to cancel)'

@@ -300,9 +300,8 @@
     const action = S.call
       ? `<button type="button" id="send" class="${ACT}" ${canSend() ? '' : 'disabled'}><i class="ph ph-paper-plane-tilt"></i><span>${sendLabel()}</span></button>`
       : `<button type="button" id="copy" class="${ACT}" ${S.picks.length ? '' : 'disabled'}><i class="ph ph-copy"></i><span>${S.copied === 'ok' ? 'Copied' : 'Copy'}</span></button>`;
-    // The action leads the row: the app's floating button covers the right end.
     document.getElementById('foot').innerHTML = `
-      <div class="flex items-center gap-3 py-2.5 pl-4 pr-20">
+      <div class="flex items-center gap-3 px-4 py-2.5">
         ${action}
         <div class="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
           <span class="shrink-0 text-sm font-medium">${S.picks.length} picked</span>
