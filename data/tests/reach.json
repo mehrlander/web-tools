@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "6ada9bf5e8c22e39e2163ebbaa1f98a751c7403f",
-    "head_sha": "6ada9bf5e8c22e39e2163ebbaa1f98a751c7403f",
+    "checkout_sha": "ce0f1c8de993ae3950d25ddd26a607dcca52780f",
+    "head_sha": "ce0f1c8de993ae3950d25ddd26a607dcca52780f",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-27T05:15:58.838Z",
+  "finished_at": "2026-12-27T05:44:43.659Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -46852,7 +46852,6 @@
         "lib/f000.js",
         "lib/f001.js",
         "lib/f003.js",
-        "lib/f077.js",
         "lib/f078.js",
         "lib/f079.js",
         "lib/f080.js",
@@ -46906,7 +46905,6 @@
         "lib/f000.js",
         "lib/f001.js",
         "lib/f003.js",
-        "lib/f077.js",
         "lib/f078.js",
         "lib/f079.js",
         "lib/f080.js",
