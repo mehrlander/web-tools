@@ -76641,7 +76641,7 @@ window.__trafficViewRegistered = true;\n\
           D.fill('page/user-call', { owner, repo, id: c.id,\n\
             [base + (closed ? '{id}.json' : 'closed/{id}.json')]: null,\n\
             material: (c.materials || []).filter((m) => m?.kind === 'file').map((m) => ref(m.ref)),\n\
-            tree: ref(c.tree), glossary: ref(c.glossary), views: ref(c.views),\n\
+            tree: ref(c.tree), 'other id': c.tree ? undefined : null, glossary: ref(c.glossary), views: ref(c.views),\n\
             number: this.pr?.n ? String(this.pr.n) : null, sha: this.pr?.n ? undefined : null,\n\
             document: doc ? undefined : null, 'mehrlander/web-tools:skills/peeves/peeves.csv': doc ? undefined : null });\n\
         },\n\
