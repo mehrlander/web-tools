@@ -228,8 +228,9 @@
       },
       // The newest sessions, those that hold the words in the box.
       get listed() {
-        const w = this.err ? [] : String(this.input || '').toLowerCase().split(/\s+/).filter(Boolean);
-        return this.recent.filter((s) => w.every((x) => (s.id + ' ' + s.name).toLowerCase().includes(x)));
+        if (this.err || !this.input) return this.recent;
+        const has = window.hasWords(this.input);
+        return this.recent.filter((s) => has(s.id, s.name));
       },
 
       // A caption link is often tapped in the seconds between the reply and

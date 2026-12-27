@@ -311,9 +311,9 @@
       },
 
       get shown() {
-        const words = this.probeQ.toLowerCase().split(/\s+/).filter(Boolean);
+        const has = this.probeQ ? window.hasWords(this.probeQ) : () => true;
         return this.probes.filter(p =>
-          words.every(w => [p.title, p.question, ...p.concepts].join(' ').toLowerCase().includes(w))
+          has(p.title, p.question, ...p.concepts)
           && (!this.concept || p.concepts.includes(this.concept))
           && (!this.probeRun || p.run === this.probeRun)
           && Object.entries(this.badgeFilter).every(([dim, value]) => p[dim] === value));
