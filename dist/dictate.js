@@ -18773,7 +18773,8 @@ window.copy.text = (text) => {\n\
 //\n\
 // A HIDDEN TARGET IS REVEALED BY ITS REGION. A hidden ancestor carrying\n\
 // data-at-open=\"<anchor>\" names the control that shows it, so a link into a\n\
-// closed tab opens the tab first. Regions open outermost first, each opener\n\
+// closed tab opens the tab first. A region laid out beyond the window's left\n\
+// or right edge, such as a closed sidebar, is opened the same way. Regions open outermost first, each opener\n\
 // clicked once, since a second click on a toggle closes what the first opened.\n\
 // A target that still resolves to nothing visible says so on screen: a miss\n\
 // is an answer to \"did this land\", and silence is not.\n\

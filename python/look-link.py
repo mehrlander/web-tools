@@ -625,6 +625,11 @@ def read_steps(source):
     return validate_steps(json.loads(text))
 
 
+# What a stored step may hold. The kit ignores any other key, so a target written
+# as `show` drew the note with nothing marked, and the test passed it as a note.
+STEP_KEYS = {"at", "say", "page", "mark", "tap"}
+
+
 def validate_steps(steps):
     """Reject authoring data the runtime would drop, truncate or misinterpret."""
     if not isinstance(steps, list) or not 1 <= len(steps) <= 50:
@@ -632,6 +637,10 @@ def validate_steps(steps):
     for i, step in enumerate(steps, 1):
         if not isinstance(step, dict):
             raise ValueError(f"step {i} must be an object with an `at` or a `say`")
+        unknown = sorted(set(step) - STEP_KEYS)
+        if unknown:
+            raise ValueError(f"step {i}: {', '.join(unknown)} is not a step key; a step takes "
+                             + ", ".join(sorted(STEP_KEYS)) + ". The target goes in `at`")
         for key in ("at", "say", "page", "mark"):
             if key in step and not isinstance(step[key], str):
                 raise ValueError(f"step {i}: {key} must be text")
