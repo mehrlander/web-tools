@@ -100174,9 +100174,10 @@ window.EstateSessions = {\n\
 \n\
 \n\
 \n\
+\n\
+\n\
             <div x-show=\"authed\" class=\"flex items-center gap-2 flex-wrap\" :class=\"(sessionLayoutTab || sessionTab === 'gemini') ? 'mb-2' : 'mb-3'\">\n\
-              <div class=\"flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto [scrollbar-width:none] rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:subtabs\"\n\
-                   x-effect=\"sessionTab; requestAnimationFrame(() => tabInView($el))\">\n\
+              <div class=\"flex flex-none items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:subtabs\">\n\
                 <template x-for=\"l in [\n\
                     { key: 'sessions', label: 'Sessions', icon: 'ph-clock-counter-clockwise', note: 'The standing sessions, then every other session grouped by the standing session that started it, as cards with the branches each left behind nested under it, or as a sortable, queryable table' },\n\
                     { key: 'repos',    label: 'Repos',    icon: 'ph-graph', note: 'Each repo and the repos it is worked with: nearer the more of its sessions they shared' },\n\
@@ -100187,9 +100188,9 @@ window.EstateSessions = {\n\
                   ]\" :key=\"l.key\">\n\
                   <button role=\"tab\" @click=\"l.key === 'sessions' ? openSessionsTab() : setSessionTab(l.key)\" :data-at=\"'session-tab-' + l.key\" :data-title-tip=\"l.note\" :data-title-tip-lead=\"l.label\"\n\
                           :aria-selected=\"l.key === 'sessions' ? sessionLayoutTab : sessionTab === l.key\" :aria-label=\"l.label\"\n\
-                          class=\"flex flex-none items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
+                          class=\"flex flex-none items-center gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
                           :class=\"(l.key === 'sessions' ? sessionLayoutTab : sessionTab === l.key) ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                    <i class=\"ph text-lg\" :class=\"l.icon\"></i><span x-text=\"l.label\"></span></button>\n\
+                    <i class=\"ph text-lg\" :class=\"l.icon\"></i><span class=\"hidden sm:inline\" x-text=\"l.label\"></span></button>\n\
                 </template>\n\
               </div>\n\
 \n\
