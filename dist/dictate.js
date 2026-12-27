@@ -12015,12 +12015,12 @@ return (async () => {\n\
 // the caret rather than words in the flow: splicing it into the rendered tree\n\
 // would re-render on every partial result.\n\
 //\n\
-// WHAT A CHANGE COSTS, measured 2026-09-24 in headless Chromium on a desktop\n\
-// CPU: 12ms on docs/CONVERSATION.md (6k characters), about 80ms on docs/loader.md\n\
-// (37k) and 210ms on docs/SNAGS.md (160k), mostly layout of the whole document.\n\
-// A phone is slower by a factor not measured. The next step, if it is needed,\n\
-// is re-rendering only the blocks that changed; content-visibility:auto was\n\
-// tried and measured the caret a line off (see pages/dictate.html ensureMd).\n\
+// AND THEN ONLY THE BLOCKS THAT CHANGED, where it is drawn block by block\n\
+// (`track`; see renderTracked). A text drawn whole is redrawn whole: with marks\n\
+// off, or without jsdiff. node/render/scenarios/dictate-typing.mjs times a key on\n\
+// pages/dictate.html, and compares the page with a full drawing after random\n\
+// edits. content-visibility:auto was tried and measured the caret a line off\n\
+// (see pages/dictate.html ensureMd).\n\
 //\n\
 // Reads window.mdDoc (the render), window.Standoff (the map), window.Dictate\n\
 // (the pins), window.marked and window.esc (raw blocks), all loaded by the caller.\n\
@@ -12031,10 +12031,12 @@ return (async () => {\n\
   // A fence's language tag is text the source does not hold in that place.\n\
   // Mapped, its search would run ahead to a later match and every node after\n\
   // it would go unstamped, so it is set aside for the mapping and put back.\n\
-  const map = (root, text, from, skip) => {\n\
+  // A block drawn alone is looked for in its own source (`to` is its end): a word\n\
+  // the source writes another way must not take a later block's copy of it.\n\
+  const map = (root, text, from, skip, to = text.length) => {\n\
     const tags = [...root.querySelectorAll('.md-fence-lang')].map((t) => [t, t.parentNode]);\n\
     for (const [t] of tags) t.remove();\n\
-    window.Standoff.mapText(root, text, from, skip ? { skip } : {});\n\
+    window.Standoff.mapText(root, to < text.length ? text.slice(0, to) : text, from, skip ? { skip } : {});\n\
     for (const [t, p] of tags) p.appendChild(t);\n\
   };\n\
 \n\
@@ -12047,13 +12049,21 @@ return (async () => {\n\
   // where the item starts in it; without them it draws at the outer level.\n\
   const ITEM = /^( *)([-*+]|\\d{1,9}[.)])(?:[ \\t]|$)/;\n\
   const DEPTH = ['', 'pl-6', 'pl-12', 'pl-18', 'pl-24'];\n\
+  // The whole lines above an offset, nearest first, read only as far as asked.\n\
+  const linesAbove = function* (whole, at) {\n\
+    for (let e = whole.lastIndexOf('\\n', at - 1); at > 0 && e >= 0;) {\n\
+      const s = e > 0 ? whole.lastIndexOf('\\n', e - 1) : -1;\n\
+      yield whole.slice(s + 1, e);\n\
+      e = s;\n\
+    }\n\
+  };\n\
   const depthAt = (whole, at) => {\n\
     let ind = (ITEM.exec(whole.slice(at)) || ['', ''])[1].length, d = 0;\n\
-    const lines = whole.slice(0, at).split('\\n');\n\
-    for (let k = lines.length - 1; k >= 0 && ind > 0; k--) {\n\
-      const l = lines[k], li = l.length - l.trimStart().length;\n\
+    if (ind) for (const l of linesAbove(whole, at)) {\n\
+      const li = l.length - l.trimStart().length;\n\
       if (!l.trim()) continue;\n\
       if (ITEM.test(l) && li < ind) { d++; ind = li; } else if (li === 0) break;\n\
+      if (!ind) break;\n\
     }\n\
     return d;\n\
   };\n\
@@ -12064,11 +12074,9 @@ return (async () => {\n\
   // the items' own 2px is the gap. `!` because guide-body's rules are not in\n\
   // a layer and would win over a utility.\n\
   const listAbove = (whole, at) => {\n\
-    const lines = whole.slice(0, at).split('\\n');\n\
-    lines.pop();\n\
-    for (let k = lines.length - 1; k >= 0; k--) {\n\
-      if (!lines[k].trim()) return false;\n\
-      if (ITEM.test(lines[k])) return true;\n\
+    for (const l of linesAbove(whole, at)) {\n\
+      if (!l.trim()) return false;\n\
+      if (ITEM.test(l)) return true;\n\
     }\n\
     return false;\n\
   };\n\
@@ -12077,37 +12085,41 @@ return (async () => {\n\
   // never sees that line, so the link drew as literal brackets. Each block is\n\
   // drawn with the document's definitions after it; marked draws a definition\n\
   // as nothing, so the map, which stamps rendered text, is untouched. Held\n\
-  // for one text at a time, since every block of a paint shares it.\n\
-  let defs = { whole: null, tail: '' };\n\
+  // for the two texts of a paint, since every block of it shares them.\n\
+  const defs = [];\n\
   const defsTail = (whole) => {\n\
     if (whole == null) return '';\n\
-    if (defs.whole !== whole) {\n\
-      const d = whole.match(/^ {0,3}\\[[^\\]\\n]+\\]:[ \\t]*\\S.*$/gm) || [];\n\
-      defs = { whole, tail: d.length ? '\\n\\n' + d.join('\\n') + '\\n' : '' };\n\
+    let held = defs.find((d) => d.whole === whole);\n\
+    if (!held) {\n\
+      // An address and at most a title, or it is text: a footnote (`[^1]: As said`)\n\
+      // or a line of code (`[Net.Dns]::Resolve(\"x\")`) was drawn after every block.\n\
+      const d = whole.match(/^ {0,3}\\[[^\\]\\n]+\\]:(?!:)[ \\t]*(?:<[^>\\n]*>|[^\\s<]\\S*)(?:[ \\t]+(?:\"[^\"\\n]*\"|'[^'\\n]*'|\\([^)\\n]*\\)))?[ \\t]*$/gm) || [];\n\
+      defs.unshift(held = { whole, tail: d.length ? '\\n\\n' + d.join('\\n') + '\\n' : '' });\n\
+      defs.length = Math.min(defs.length, 2);\n\
     }\n\
-    return defs.tail;\n\
+    return held.tail;\n\
   };\n\
   // Set by paint for the length of one paint, so every block it draws is drawn\n\
   // the same way. One host per page draws through here.\n\
   let RAW = false;\n\
-  const rawHtml = (src, whole, at) => {\n\
-    const body = src.replace(/\\s+$/, '');\n\
-    const after = src.slice(body.length) + (whole != null && at != null ? whole.slice(at + src.length) : '\\n\\n');\n\
-    const gap = /^[ \\t]*\\r?\\n[ \\t]*\\r?\\n/.test(after);\n\
-    // The Source face's type (pages/dictate.html), so Raw · changes and Raw ·\n\
-    // after differ only by the cards.\n\
-    return '<div data-md-raw class=\"whitespace-pre-wrap break-words leading-[1.65] tracking-[-0.01em]'\n\
-      + (gap ? ' mb-[1.1em]' : '') + '\">' + window.esc(body) + '</div>';\n\
+  const gapAfter = (src, whole, at) => {\n\
+    const after = /\\s*$/.exec(src)[0] + (whole != null && at != null ? whole.slice(at + src.length) : '\\n\\n');\n\
+    return /^[ \\t]*\\r?\\n[ \\t]*\\r?\\n/.test(after) ? ' mb-[1.1em]' : '';\n\
   };\n\
+  // The Source face's type (pages/dictate.html), so Raw · changes and Raw ·\n\
+  // after differ only by the cards.\n\
+  const rawHtml = (src, cls) => '<div data-md-raw class=\"whitespace-pre-wrap break-words leading-[1.65] tracking-[-0.01em]'\n\
+    + cls + '\">' + window.esc(src.trimEnd()) + '</div>';\n\
   // What a block reads as, for comparing old and new: its rendered words, or\n\
   // under RAW the source itself.\n\
   const textOf = (src) => (RAW ? src : window.mdDiff._textOf(src));\n\
-  const blockHtml = (src, whole, at) => {\n\
-    if (RAW) return rawHtml(src, whole, at);\n\
-    const m = ITEM.exec(src);\n\
-    if (!m) return window.mdDoc.html(src + defsTail(whole), { proseClass: '' });\n\
-    const n = m[1].length;\n\
-    const body = n ? src.split('\\n').map((l) => l.replace(new RegExp('^ {0,' + n + '}'), '')).join('\\n') : src;\n\
+  // WHAT A BLOCK TAKES FROM THE TEXT AROUND IT, as the classes it is drawn in:\n\
+  // an item's depth and its neighbours in the list, or in Raw the blank line\n\
+  // after it. A block is drawn from this, its source and the document's\n\
+  // definitions, and from nothing else (renderTracked keeps one by these).\n\
+  const setting = (src, whole, at) => {\n\
+    if (RAW) return gapAfter(src, whole, at);\n\
+    if (!ITEM.test(src)) return '';\n\
     const known = whole != null && at != null;\n\
     const cls = [DEPTH[Math.min(known ? depthAt(whole, at) : 0, DEPTH.length - 1)]];\n\
     if (known) {\n\
@@ -12115,14 +12127,30 @@ return (async () => {\n\
       if (listAbove(whole, at)) cls.push('[&>ul]:mt-0! [&>ol]:mt-0!');\n\
       if (nl >= 0 && ITEM.test(whole.slice(nl + 1))) cls.push('[&>ul]:mb-0! [&>ol]:mb-0!');\n\
     }\n\
-    return '<div data-md-item class=\"' + cls.join(' ').trim() + '\">' + window.mdDoc.html(body + defsTail(whole), { proseClass: '' }) + '</div>';\n\
+    return cls.join(' ').trim();\n\
+  };\n\
+  // A FENCE'S LANGUAGE COMES OFF THE CODE (the label reads it from the <pre>).\n\
+  // Prism colours every `language-` element on the page once, as it arrives, and\n\
+  // writes the code anew without the offsets: a tap in a file just opened put the\n\
+  // caret at the end of the paragraph above. Drawn by a later edit the code was\n\
+  // plain, so it is plain from the start.\n\
+  const drawn = (md) => window.mdDoc.html(md, { proseClass: '' }).replace(/<code class=\"language-[^\"]*\"/g, '<code');\n\
+  const blockHtml = (src, whole, at) => {\n\
+    const cls = setting(src, whole, at);\n\
+    if (RAW) return rawHtml(src, cls);\n\
+    const m = ITEM.exec(src);\n\
+    if (!m) return drawn(src + defsTail(whole));\n\
+    const n = m[1].length;\n\
+    const body = n ? src.split('\\n').map((l) => l.replace(new RegExp('^ {0,' + n + '}'), '')).join('\\n') : src;\n\
+    return '<div data-md-item class=\"' + cls + '\">' + drawn(body + defsTail(whole)) + '</div>';\n\
   };\n\
 \n\
   const render = (host, text) => {\n\
-    host.innerHTML = RAW ? rawHtml(text) : window.mdDoc.html(text, { proseClass: '' });\n\
+    host.innerHTML = RAW ? rawHtml(text, gapAfter(text)) : drawn(text);\n\
     map(host, text, 0);\n\
     host.__cards = [];\n\
     host.__units = [];\n\
+    host.__drawn = null;\n\
   };\n\
 \n\
   // ── TRACKED: the edit as cards in the document ───────────────────────────\n\
@@ -12340,29 +12368,50 @@ return (async () => {\n\
   const marked = (draw) => {\n\
     try { draw(); } catch (e) { window.__note?.(e, { where: 'kits/md-surface.js', why: 'A card shows its words without all its marks' }); }\n\
   };\n\
+  // What the drawing of one run reads, as a string: where two are the same, so\n\
+  // are the drawings, but for the offsets and the numbers in them.\n\
+  const drawnFrom = (r, text, base, mode) => {\n\
+    if (!Array.isArray(r)) {\n\
+      const src = text.slice(r.newRange.start, r.newRange.end);\n\
+      return setting(src, text, r.newRange.start) + '\\n' + src;\n\
+    }\n\
+    const side = (whole, key) => {\n\
+      const rs = r.map((e) => e[key]), own = rs.filter(Boolean);\n\
+      if (!own.length) return null;\n\
+      const a = Math.min(...own.map((x) => x.start)), b = Math.max(...own.map((x) => x.end));\n\
+      return [whole.slice(a, b), rs.map((x) => x && [x.start - a, x.end - a, setting(whole.slice(x.start, x.end), whole, x.start)])];\n\
+    };\n\
+    return JSON.stringify([mode, side(base, 'oldRange'), side(text, 'newRange')]);\n\
+  };\n\
+  // A drawn run told its number and its card's, wherever it says them.\n\
+  const number = (wrap, u, i) => {\n\
+    wrap.dataset.mdUnit = u;\n\
+    if (i == null) { wrap.dataset.mdBlock = u; return; }\n\
+    wrap.dataset.mdCard = i;\n\
+    for (const b of wrap.querySelectorAll('[data-md-card-badge]')) { b.dataset.mdCardBadge = i; b.firstChild.data = i + 1; }\n\
+    for (const b of wrap.querySelectorAll('[data-md-card-read]')) b.dataset.mdCardRead = i + ':' + b.dataset.mdCardRead.split(':')[1];\n\
+    for (const b of wrap.querySelectorAll('[data-md-card-bar]')) b.dataset.mdCardBar = i;\n\
+  };\n\
+  // AN EDIT REDRAWS THE BLOCKS IT CHANGED AND KEEPS THE REST. The two texts are\n\
+  // cut into blocks and lined up whole at every edit, which is a small part of\n\
+  // the cost, so a letter that opens a fence, joins a list or parts a paragraph\n\
+  // needs no rule of its own: the blocks it changed come out different. A run\n\
+  // whose drawing would read what it read last time (drawnFrom) keeps its\n\
+  // element, with its offsets moved and its numbers set. node/test/md-surface.test.mjs\n\
+  // compares the result with a drawing made from nothing, over random edits.\n\
   const renderTracked = (host, text, base, actions) => {\n\
     const doc = host.ownerDocument;\n\
     const readings = host.__readings || (host.__readings = {});\n\
-    host.innerHTML = '';\n\
-    const runs = runsOf(base, text);\n\
+    const runs = runsOf(base, text), placed = [];\n\
     const cards = [], keys = [];\n\
-    for (const [u, r] of runs.entries()) {\n\
+    const drawBlock = (r) => {\n\
       const wrap = doc.createElement('div');\n\
-      wrap.dataset.mdUnit = u;\n\
-      if (!Array.isArray(r)) {\n\
-        wrap.innerHTML = blockHtml(text.slice(r.newRange.start, r.newRange.end), text, r.newRange.start);\n\
-        map(wrap, text, r.newRange.start);\n\
-        // An unchanged block says so, so a host can find the one under a\n\
-        // point or the caret the way it finds a card.\n\
-        wrap.dataset.mdBlock = u;\n\
-        host.appendChild(wrap);\n\
-        continue;\n\
-      }\n\
-      const i = cards.length;\n\
-      cards.push(r);\n\
-      keys.push(keyOf(r, i));\n\
-      const modes = modesOf(r);\n\
-      const mode = modes.includes(readings[keys[i]]) ? readings[keys[i]] : 'inline';\n\
+      wrap.innerHTML = blockHtml(text.slice(r.newRange.start, r.newRange.end), text, r.newRange.start);\n\
+      map(wrap, text, r.newRange.start, '', r.newRange.end);\n\
+      return wrap;\n\
+    };\n\
+    const drawCard = (r, i, modes, mode) => {\n\
+      const wrap = doc.createElement('div');\n\
       // THE CARD'S EDGE SAYS WHICH READING IS ON SCREEN, in the Changes view's\n\
       // vocabulary (kits/md-diff.js): red for the original, green for the new\n\
       // text, neutral for the marked reading, whose marks carry the colour. A\n\
@@ -12381,12 +12430,11 @@ return (async () => {\n\
         }\n\
       };\n\
       wrap.className = CARD + ' ' + EDGE(hue(mode), mode === 'inline' ? 30 : 70);\n\
-      wrap.dataset.mdCard = i;\n\
       wrap.style.touchAction = 'pan-y';           // a sideways drag is the card's, not the page's\n\
       const badge = doc.createElement('button');\n\
       badge.className = PILL + ' left-1 px-2.5 py-[3.5px] font-medium tabular-nums cursor-pointer';\n\
-      badge.textContent = String(i + 1);\n\
-      badge.dataset.mdCardBadge = i;\n\
+      badge.textContent = '0';\n\
+      badge.dataset.mdCardBadge = '';\n\
       badge.dataset.mdUi = '';\n\
       wrap.appendChild(badge);\n\
       if (modes.length > 1) {\n\
@@ -12399,7 +12447,7 @@ return (async () => {\n\
           const b = doc.createElement('button');\n\
           b.className = stopCls(m, m === mode);\n\
           b.textContent = m;\n\
-          b.dataset.mdCardRead = i + ':' + m;\n\
+          b.dataset.mdCardRead = ':' + m;\n\
           b.dataset.mdUi = '';\n\
           stops.appendChild(b);\n\
         }\n\
@@ -12415,7 +12463,7 @@ return (async () => {\n\
           + 'rounded-full border border-amber-400 bg-base-100 '\n\
           + 'transition-[opacity,scale] duration-200 ease-[cubic-bezier(.34,1.56,.64,1)] motion-reduce:transition-none '\n\
           + 'text-[13px] leading-none select-none whitespace-nowrap';\n\
-        bar.dataset.mdUi = ''; bar.dataset.mdCardBar = i;\n\
+        bar.dataset.mdUi = ''; bar.dataset.mdCardBar = '';\n\
         actions.forEach((a, k) => {\n\
           if (k) bar.appendChild(Object.assign(doc.createElement('span'), { className: 'w-px h-3 bg-amber-300' }));\n\
           const b = doc.createElement('button');\n\
@@ -12486,7 +12534,7 @@ return (async () => {\n\
             const body = layer.appendChild(doc.createElement('div'));\n\
             body.innerHTML = newHtml[k];\n\
             for (const c of B.closed) if (c.k === k) marked(() => seamAt(body, c.n + 1));\n\
-            if (live) map(body, text, e.newRange.start, '[data-md-ui]');\n\
+            if (live) map(body, text, e.newRange.start, '[data-md-ui]', e.newRange.end);\n\
           });\n\
         } else if (!nws.length) {\n\
           for (const e of r) {\n\
@@ -12511,10 +12559,9 @@ return (async () => {\n\
           const was = olds.map((e) => e.old).join('\\n\\n');\n\
           marked(() => window.mdDiff.mark(layer, window.mdDiff.runs(was ? textOf(was) : '', layer.textContent)));\n\
           for (const c of B.closed) marked(() => seamAt(bodies[c.k], c.n + 1, 'closed'));\n\
-          if (live) bodies.forEach((body, k) => map(body, text, nws[k].newRange.start, 'del, [data-md-ui]'));\n\
+          if (live) bodies.forEach((body, k) => map(body, text, nws[k].newRange.start, 'del, [data-md-ui]', nws[k].newRange.end));\n\
         }\n\
       }\n\
-      host.appendChild(wrap);\n\
       // The track opens on the card's reading, and a scroll that comes to\n\
       // rest on another one names it: a `md-card-reading` event on the host,\n\
       // { i, mode }, for the page to set and repaint. Settled by a quiet\n\
@@ -12536,11 +12583,9 @@ return (async () => {\n\
       const open = () => {\n\
         if (!held && !shown && !stage.__asked && at > 0 && stage.scrollLeft < 1) stage.scrollLeft = at * stage.clientWidth;\n\
       };\n\
-      open();\n\
       const win = doc.defaultView;\n\
       const raf = win.requestAnimationFrame ? (f) => win.requestAnimationFrame(f) : (f) => win.setTimeout(f, 16);\n\
-      raf(() => { open(); raf(open); });\n\
-      win.setTimeout(open, 150);\n\
+      placed.push(() => { open(); raf(() => { open(); raf(open); }); win.setTimeout(open, 150); });\n\
       const others = (hide) => { shown = !hide; for (const l of stage.querySelectorAll('[data-md-off]')) l.classList.toggle('invisible', hide); };\n\
       // THE RELEASE GLIDES, SHORT. The platform's snap after a finger lifts\n\
       // coasts for half a second or more on iOS, with no way to shorten it,\n\
@@ -12557,7 +12602,7 @@ return (async () => {\n\
       const take = (k) => {\n\
         clearTimeout(quiet);\n\
         if (modes[k] !== lit) light(lit = modes[k]);\n\
-        if (modes[k] !== mode) host.dispatchEvent(new doc.defaultView.CustomEvent('md-card-reading', { detail: { i, mode: modes[k] } }));\n\
+        if (modes[k] !== mode) host.dispatchEvent(new doc.defaultView.CustomEvent('md-card-reading', { detail: { i: +wrap.dataset.mdCard, mode: modes[k] } }));\n\
         else others(true);\n\
       };\n\
       const glide = () => {\n\
@@ -12613,7 +12658,52 @@ return (async () => {\n\
       }, { passive: true });\n\
       stage.addEventListener('touchend', () => { held = false; if (!glide()) settle(); }, { passive: true });\n\
       stage.addEventListener('touchcancel', () => { held = false; settle(); }, { passive: true });\n\
+      return wrap;\n\
+    };\n\
+\n\
+    // What every run's drawing reads beside its own. Where it changed, or the\n\
+    // host was drawn whole or emptied, nothing on screen is kept.\n\
+    const shared = JSON.stringify([RAW, defsTail(text), defsTail(base), actions || null]);\n\
+    const had = host.__drawn, kept = had && had.shared === shared && had.runs.length === host.childElementCount\n\
+      && had.runs.every((d) => d.wrap.parentNode === host) ? had.runs : [];\n\
+    host.__drawn = null;                       // until this is done, there is no telling\n\
+    const next = runs.map((r) => {\n\
+      if (!Array.isArray(r)) return { r, i: null, at: r.newRange.start, from: drawnFrom(r, text, base) };\n\
+      const i = cards.length, modes = modesOf(r), first = r.find((e) => e.newRange);\n\
+      cards.push(r);\n\
+      keys.push(keyOf(r, i));\n\
+      const mode = modes.includes(readings[keys[i]]) ? readings[keys[i]] : 'inline';\n\
+      return { r, i, modes, mode, at: first ? first.newRange.start : 0, from: drawnFrom(r, text, base, mode) };\n\
+    });\n\
+    // From both ends, then what stands between, in order.\n\
+    let a = 0, z = 0;\n\
+    while (a < kept.length && a < next.length && kept[a].from === next[a].from) next[a].was = kept[a++];\n\
+    while (z < kept.length - a && z < next.length - a && kept[kept.length - 1 - z].from === next[next.length - 1 - z].from) {\n\
+      next[next.length - 1 - z].was = kept[kept.length - 1 - z]; z++;\n\
     }\n\
+    for (let n = a, k = a; n < next.length - z; n++) {\n\
+      const j = kept.findIndex((d, x) => x >= k && x < kept.length - z && d.from === next[n].from);\n\
+      if (j >= 0) { next[n].was = kept[j]; k = j + 1; }\n\
+    }\n\
+    const stay = new Set(next.map((d) => d.was));\n\
+    if (!kept.length) host.textContent = '';\n\
+    for (const d of kept) if (!stay.has(d)) d.wrap.remove();\n\
+    let after = host.firstChild;\n\
+    next.forEach((d, u) => {\n\
+      if (d.was) {\n\
+        d.wrap = d.was.wrap;\n\
+        const by = d.at - d.was.at;\n\
+        if (by) for (const sp of d.wrap.querySelectorAll('[data-src]')) sp.dataset.src = +sp.dataset.src + by;\n\
+        after = d.wrap.nextSibling;\n\
+      } else {\n\
+        d.wrap = d.i == null ? drawBlock(d.r) : drawCard(d.r, d.i, d.modes, d.mode);\n\
+        host.insertBefore(d.wrap, after);\n\
+      }\n\
+      if (!d.was || d.was.u !== u || d.was.i !== d.i) number(d.wrap, u, d.i);\n\
+      d.u = u;\n\
+    });\n\
+    for (const f of placed) f();\n\
+    host.__drawn = { shared, runs: next.map(({ wrap, from, at, u, i }) => ({ wrap, from, at, u, i })) };\n\
     host.__cards = cards;\n\
     host.__cardKeys = keys;\n\
     // Which two texts they were taken from, so a host can tell them current.\n\
@@ -12739,15 +12829,15 @@ return (async () => {\n\
     RAW = !!o.raw;\n\
     const key = (RAW ? 'raw\\u0000' : '') + text + '\\u0000' + (track ? o.base + '\\u0000' + JSON.stringify(host.__readings || {}) : '');\n\
     if (host.__mdKey !== key) {\n\
-      // THE HEIGHT IS HELD WHILE THE BLOCKS ARE REBUILT. The rebuild empties\n\
-      // the host first, and anything that reads layout mid-rebuild (a card's\n\
-      // track measuring its width) lays out a document one screen tall, so\n\
-      // the scroller holding it clamps its scroll to the top and stays there.\n\
-      // Settling a card's swipe rebuilds, and sent the reader to the top.\n\
-      const hold = host.offsetHeight;\n\
-      if (hold) host.style.minHeight = hold + 'px';\n\
+      // THE PLATFORM'S SELECTION IS LET GO, wherever it stands: its ends name\n\
+      // words by element, and elements that stay while the text moves would name\n\
+      // other offsets than the host set. The host writes its own again.\n\
+      const sel = doc.getSelection && doc.getSelection();\n\
+      if (sel && sel.rangeCount && (host.contains(sel.anchorNode) || host.contains(sel.focusNode))) sel.removeAllRanges();\n\
+      // NOTHING MEASURES UNTIL THE WHOLE DOCUMENT IS IN (`placed` above). A\n\
+      // card's track measured its width with the host half filled, the page laid\n\
+      // out one screen tall, and the scroller holding it went to the top.\n\
       if (track) renderTracked(host, text, o.base, o.cardActions); else render(host, text);\n\
-      host.style.minHeight = '';\n\
       host.__mdKey = key; host.__mdText = text; host.__index = null;\n\
     }\n\
     const r = o.range;\n\

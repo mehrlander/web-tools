@@ -11,7 +11,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import * as Diff from 'diff';
-import { fakeSpeech, makeWindow, mount, repoRoot, runLib, startAlpine, tick, until } from './bootstrap.mjs';
+import createDOMPurify from 'dompurify';
+import { marked } from 'marked';
+import { fakeSpeech, makeWindow, mount, repoRoot, runLib, startAlpine, tick, until, withMarkdown } from './bootstrap.mjs';
 import { blobSha, fakeGH } from './fake-gh.mjs';
 
 const PAGE = readFileSync(path.join(repoRoot, 'pages/dictate.html'), 'utf8');
@@ -584,4 +586,116 @@ test('typed words are kept as they are typed', async () => {
   file.page.editOpen(); file.page.draft = EDIT;
   await until(() => draft()?.text === EDIT, 'the draft of the file');
   file.done();
+});
+
+// Typing into the Rendered view. jsdom lays nothing out, so every element answers
+// one box and the page draws. A key does to the sink what a browser does to it.
+const TYPED = ['# Head', 'First words with **bold ones** in them.', 'Second paragraph, unedited.', '- one\n- two\n- three', '```js\nconst a = 1;\n```', 'Before last.', 'Last words.'].join('\n\n') + '\n';
+async function typing(t) {
+  const boxes = [[window.Element.prototype, 'getClientRects', () => [{ left: 0, top: 0, right: 9, bottom: 9, width: 9, height: 9 }]],
+    [window.Range.prototype, 'getClientRects', () => []],
+    [window.Range.prototype, 'getBoundingClientRect', () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 })]];
+  for (const [on, name, fn] of boxes) { const was = on[name]; on[name] = fn; t.after(() => { if (was) on[name] = was; else delete on[name]; }); }
+  window.marked = marked; window.DOMPurify ??= createDOMPurify(window); withMarkdown(window);
+  const { page, done } = await opened('file=me/repo:' + FILE, { files: { [FILE]: TYPED }, held: { 'dictate:view': 'rendered' } });
+  const md = page.$refs.md, k = page.$refs.sink, S = window.MdSurface;
+  await until(() => md.querySelector('[data-md-block]') && page.diffs, 'the document drawn');
+  t.after(done);
+  const say = (type, kind) => { const e = new window.InputEvent(type, { bubbles: true, cancelable: true, inputType: kind }); k.dispatchEvent(e); return !e.defaultPrevented; };
+  const put = (s, kind) => { k.setRangeText(s, k.selectionStart, k.selectionEnd, 'end'); say('input', kind); };
+  return { page, md, S,
+    at: (words, side = 'end') => { const i = page.text.indexOf(words); assert.ok(i >= 0, words); page.startTyping(i + (side === 'end' ? words.length : 0)); },
+    type: (s) => { for (const c of s) if (say('beforeinput', 'insertText')) put(c, 'insertText'); },
+    paste: (s) => { if (say('beforeinput', 'insertFromPaste')) put(s, 'insertFromPaste'); },
+    enter: () => { say('beforeinput', 'insertParagraph'); },
+    back: (n = 1) => { while (n--) if (say('beforeinput', 'deleteContentBackward')) { if (k.selectionStart === k.selectionEnd) k.selectionStart--; put('', 'deleteContentBackward'); } },
+    forward: () => { if (say('beforeinput', 'deleteContentForward')) { k.selectionEnd++; put('', 'deleteContentForward'); } } };
+}
+// What a reader of the document counts on: each word drawn is the text's at its own
+// offset, the caret is before `next`, the marks are these, and each note is on its words.
+const asDrawn = ({ page, md, S }, { after, next, marks, notes = {} }, why) => {
+  const text = page.text, r = page.d.range ?? { start: text.length, end: text.length };
+  for (const sp of md.querySelectorAll('[data-src]')) assert.equal(text.substr(+sp.dataset.src, sp.textContent.length).replace(/\s/g, ' '), sp.textContent.replace(/\s/g, ' '), `${why}: a word drawn at its own offset`);
+  if (after != null) assert.ok(text.slice(0, r.start).endsWith(after), `${why}: the caret after ${JSON.stringify(after)}, not ${JSON.stringify(text.slice(r.start - 20, r.start))}`);
+  if (next != null) assert.ok(text.slice(r.start).startsWith(next), `${why}: the caret before ${JSON.stringify(next)}, not ${JSON.stringify(text.slice(r.start, r.start + 20))}`);
+  const last = S._pointAt(md, Math.max(0, r.start - 1));
+  if (/\S/.test(text[r.start - 1] || ' ') && last.offset < last.node.length) assert.equal(last.node.data[last.offset], text[r.start - 1], `${why}: the letter behind the caret is on screen`);
+  const seen = (tag) => [...md.querySelectorAll(`[data-md-reading="inline"] ${tag}, [data-md-ghost]:not([data-md-reading])`)].filter((e) => tag === 'del' || e.tagName === 'INS').map((e) => e.textContent.trim()).filter(Boolean);
+  if (marks) assert.deepEqual([seen('ins'), seen('del')], marks, `${why}: the marks`);
+  assert.deepEqual([md.__units.base === page.fileBase, md.__units.text === text], [true, true], `${why}: the units are this text's`);
+  const at = window.DictateRecord.place(page.notes, page.unitsNow(), text);
+  for (const n of page.notes) {
+    const u = at.get(n.id), el = md.querySelector(`[data-md-unit="${md.__units.indexOf(u)}"]`), words = notes[n.text] ?? n.exact.replace('- ', '');
+    assert.ok(el?.textContent.includes(words), `${why}: the note "${n.text}" is on ${JSON.stringify(words)}, not ${JSON.stringify(el?.textContent)}`);
+    if (u.card == null) assert.equal(el.querySelector('[data-md-block-badge]')?.textContent, 'note', `${why}: and its block says so`);
+    else assert.ok(el.querySelector('[data-md-card-badge] [data-note-mark]'), `${why}: and its card says so`);
+  }
+};
+const noteOn = ({ page }, words, text) => { const u = page.unitsNow().find((x) => page.text.slice(...x.n).includes(words)); page.notes = [...page.notes, window.DictateRecord.make(u, page.fileBase, page.text, text)]; page.paint(); };
+
+test('the Rendered view keeps the caret, the marks and the notes through every kind of edit, and back', async (t) => {
+  const at = await typing(t), { page } = at, seen = [];
+  noteOn(at, 'Second paragraph', 'on the second'); noteOn(at, 'Last words', 'on the last'); noteOn(at, '- two', 'on the item');
+  const holds = (want, why) => { asDrawn(at, want, why); seen.push([page.text, page.d.range?.start]); };
+  asDrawn(at, { marks: [[], []] }, 'as opened');
+  at.at('First words'); at.type(' typed');
+  holds({ after: 'First words typed', next: ' with **bold', marks: [['typed'], []] }, 'letters typed in a paragraph');
+  at.at('bold ones'); at.type('x');
+  holds({ after: '**bold onesx', next: '** in them', marks: [['typed', 'onesx'], ['ones']] }, 'a letter typed at the end of bold words');
+  at.back(1);
+  holds({ after: '**bold ones', next: '** in them', marks: [['typed'], []] }, 'and deleted');
+  at.at('First words typed'); at.back(6);
+  holds({ after: 'First words', next: ' with', marks: [[], []] }, 'the words typed, deleted');
+  at.at('Before last.'); at.paste(' Pasted.\n\nA paragraph more.\n\n- an item');
+  holds({ after: '- an item', next: '\n\nLast words' }, 'several lines pasted');
+  assert.equal(at.md.querySelectorAll('[data-md-card] li').length > 0, true, 'and drawn as what they are');
+  at.at('Last words', 'start'); at.back(1);
+  holds({ next: 'Last words', notes: { 'on the last': 'Last words' } }, 'two blocks joined');
+  at.at('Second'); at.enter();
+  holds({ after: 'Second\n\n', next: ' paragraph, unedited', notes: { 'on the second': 'paragraph, unedited' } }, 'a paragraph split');
+  at.type('Now'); holds({ after: 'Now', next: ' paragraph, unedited', notes: { 'on the second': 'paragraph, unedited' } }, 'typed in the second half');
+  at.at('- one'); at.enter(); at.type('one and a half');
+  holds({ after: '- one and a half', next: '\n- two' }, 'an item opened in a list');
+  at.at('const a'); at.type('b');
+  holds({ after: 'const ab', next: ' = 1;' }, 'a letter typed in code');
+  at.at('= 1;\n```', 'end'); at.back(1);
+  holds({ after: '= 1;\n``', notes: { 'on the last': 'Last words', 'on the item': 'two' } }, 'a fence opened, so the code runs to the end');
+  at.type('`'); holds({ after: '= 1;\n```' }, 'and closed');
+  at.at('# Head', 'start'); page.d.select(0, 6); at.type('T');
+  holds({ after: 'T', next: '\n\nFirst words' }, 'a heading typed over');
+  // Back through every step and forward again: each text with the caret it had.
+  const states = [], now = () => JSON.stringify([page.text, page.d.range]);
+  const end = now();
+  while (page.canUndo) { page.undo(); asDrawn(at, { notes: { 'on the last': 'Last words', 'on the second': 'aragraph', 'on the item': 'two' } }, 'undone'); states.push(now()); }
+  assert.equal(page.text, TYPED); asDrawn(at, { marks: [[], []] }, 'all taken back');
+  for (states.pop(); page.canRedo;) { page.redo(); asDrawn(at, { notes: { 'on the last': 'Last words', 'on the second': 'aragraph', 'on the item': 'two' } }, 'redone'); assert.equal(now(), states.pop() ?? end); }
+  assert.equal(now(), end);
+});
+
+test('spoken words land where the caret was left, on the marks they make, whatever was typed before', async (t) => {
+  const at = await typing(t), { page } = at;
+  const hear = (words) => { page.d.start(); speech.last.say([{ t: words, final: true }]); page.d.stop(); };
+  at.at('Second paragraph', 'start'); at.type('A '); page.stopTyping();
+  at.at('First words'); page.stopTyping(); hear('spoken here');
+  asDrawn(at, { after: 'First words spoken here', next: ' with **bold', marks: [['spoken here', 'A'], []] }, 'words spoken above an edit');
+  at.at('two'); at.enter(); at.type('new'); page.stopTyping(); hear('item said');
+  asDrawn(at, { after: '- new item said', next: '\n- three' }, 'words spoken into an item just made');
+  page.d.select(page.text.indexOf('Before'), page.text.indexOf('Before') + 6); page.paint(); hear('just before');
+  assert.match(page.text, /\n\nJust before last\.|\n\njust before last\./);
+  asDrawn(at, {}, 'words spoken over a selection');
+  assert.equal(page.text.slice(page.d.range.start, page.d.range.end).toLowerCase(), 'just before', 'which they take');
+  page.d.caretAt(page.text.length); page.paint(); hear('the end');
+  assert.match(page.text.trimEnd(), /Last words\.\s+the end\.?$/i);
+  asDrawn(at, {}, 'words spoken at the end');
+  while (page.canUndo) { page.undo(); asDrawn(at, {}, 'undone'); }
+  assert.equal(page.text, TYPED);
+});
+
+test('what is drawn over the document has the browser style no more than itself', () => {
+  // The shape only, since nothing here lays out: node/render/scenarios/dictate-typing.mjs times it.
+  const body = /<body[^>]*class="([^"]*)"/.exec(PAGE)[1].split(/\s+/);
+  assert.deepEqual(body.filter((c) => /^has-\[.*\]:\[&[_>]|&:has\([^)]*\)[_>]/.test(c)), [], 'the body is not asked :has() for something inside it');
+  const box = window.document.createElement('div');
+  box.innerHTML = BODY;
+  assert.ok(!box.querySelector('[x-ref="layer"]').lastElementChild.querySelector('[x-ref="md"]'), 'the document is never the last child of the layer the caret goes into');
 });
