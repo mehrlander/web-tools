@@ -101,6 +101,7 @@ const repo = scratchRepo({ files: { 'a.txt': 'a\n' }, origin: true }).dir;
 const RUNS = {
   'python/showing.py': { args: ['--files', 'docs/a.md', '--query', 'refs=o/r@x'], status: 0, key: 'refs_misplaced', beside: /^🥏 \[docs\/a\.md\]/ },
   'skills/in-flight/in-flight.py': { args: [repo, '--paths', 'a.txt'], status: 0, key: 'clear', beside: /^# In flight: / },
+  'skills/user-calls/user-call.py': { args: ['add'], input: '{"kind": "merge"}', status: 1, key: 'merge_elsewhere', beside: /^user-call: / },
 };
 
 test('a script still refuses, or still reports, without its strings file', () => {

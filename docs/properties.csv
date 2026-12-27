@@ -228,6 +228,8 @@ in-flight-strings,when,recorded,,value,column,yes,,,value,the case in which the 
 in-flight-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that in-flight.py fills"
 showing-strings,when,recorded,,value,column,yes,,,value,the case in which the script prints the string or the larger string it fills
 showing-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that showing.py fills"
+user-call-strings,when,recorded,,value,column,yes,,,value,the case in which the script prints the string or the larger string it fills
+user-call-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that user-call.py fills"
 run-methods,machines,recorded,,none,list,no,,machines,value,"the machines this method's script runs on, docs/machines.csv keys, where the machine decides what the script reaches; none for a script run in a browser page. An errand's run.venue must be one when the method lists any"
 run-methods,filed_by,recorded,,value,list,no,,writers,value,"the writers that file an errand of this method, docs/writers.csv keys: a Claude session for most methods, Codex or Gemini on the Lenovo for claude-errand. The harness map draws each errand route from a filer's machine to a machine the method runs on"
 run-methods,output_return,recorded,,value,column,yes,direct-to-clipboard;courier-message;report-pasted;job-log;self-filed,,value,how the script's output comes back; filled into run.outputReturn when a record omits it

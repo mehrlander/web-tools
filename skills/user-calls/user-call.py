@@ -90,11 +90,22 @@ import tarfile
 import time
 from pathlib import Path
 
+# What this tells a session or the critic to do is in user-call-strings.csv
+# beside it. A rule a call breaks and what a flag takes are said here.
+sys.path.append(str(Path(__file__).resolve().parent.parent / "hooks"))
+import hook_strings  # noqa: E402
+
+wording = hook_strings.beside(__file__)
+
+
+def refusal(key, /, **blanks):
+    return "user-call: " + wording(key, **blanks)
+
+
 KINDS = {"decision", "pick"}
 PICK_SOURCES = {"icons", "commons"}
 PICK_GROUPS = {"off", "tight", "medium", "loose"}
 TAKE_ADJUST = ["Take", "Adjust"]
-THEN = {"go": "make the change and carry on", "return": "draft the change and file a new call before acting"}
 LINKS = {"pr", "branch", "file", "card", "url", "view", "task"}
 SIZES = ("XS", "S", "M", "L", "XL", "?")
 CONFIDENCE = {"firm", "lean"}
@@ -104,15 +115,12 @@ NOTE_KINDS = {"correct", "clarify"}
 # can name as a task link or wait on.
 TASK_REF = r"[^/\s]+/[^@:\s]+(@[^:\s]+)?:(\S+/)?tracker/tasks/[a-z0-9-]+\.md"
 PR_REF = r"[^/\s]+/[^#\s]+#\d+"
-# Tracker tasks were retired on 2026-12-09 in favor of inquiry records. Calls
-# filed before then keep their task links and waits; a call filed now names
-# the inquiry record it answers in inquiry_record instead.
-TASKS_RETIRED = ("tracker tasks are retired: name the inquiry record the call answers in "
-                 "inquiry_record, and wait on a PR or another call")
 
 
 def task_refs(c):
-    """The task paths a call names, as a material or in depends_on."""
+    """The task paths a call names, as a material or in depends_on. Tracker
+    tasks were retired on 2026-12-09 in favor of inquiry records: calls filed
+    before then keep their task links and waits, and `add` refuses new ones."""
     out = [l.get("ref") for l in c.get("materials") or [] if isinstance(l, dict) and l.get("kind") == "task"]
     out += [x for x in c.get("depends_on") or [] if isinstance(x, str) and re.fullmatch(TASK_REF, x)]
     return [str(r) for r in out]
@@ -399,12 +407,9 @@ def list_reading(json_text, ids):
 def list_spans_text(path, ids, reading):
     """The block for the critic's prompt on a list call: each edit's span is
     its entry, by id, and the entries follow as the critic is to read them."""
-    out = [f"The edits to {path}, one entry each, by id:"]
+    out = [wording("edits_by_entry", path=path)]
     out += [f"E{k}  entry {i}" for k, i in enumerate(ids, 1)]
-    out += ["", "The entries, each its term in bold and then its note:", "", reading, ""]
-    out.append('Tag each trip with its edit, as P<id> · E<n> · <where> · "<quote>" · <clause>, and a trip '
-               "outside every edit with E-. Quote the words exactly as the entry has them. End with "
-               "`Verdict: PASS` when no trip falls inside an edit, and `Verdict: FAIL` otherwise.")
+    out += ["", wording("entries_follow"), "", reading, "", wording("tag_trips", source="entry")]
     return "\n".join(out)
 
 
@@ -666,7 +671,7 @@ def review_errors(r):
             errs.append(f"{at}.reflow is a count of blocks rewrapped")
             reflow = 0
         if (changes or reflow) and i == len(runs) - 1:
-            errs.append(f"{at} has changes after it: run the critic again on the text as filed")
+            errs.append(wording("critic_run_again", run=at))
         if len(str(run.get("note") or "")) > 200:
             errs.append(f"{at}.note is one line, 200 characters at most")
         answered = set()
@@ -703,8 +708,7 @@ def review_errors(r):
             if a is None and e == 0:
                 pass
             elif a not in TRIP_ANSWERS:
-                errs.append(f"{tat} ({t['peeve']}) has no answer: changed, or kept with why "
-                            f"(doc-hold.py review DRAFT --kept {i + 1}.{j + 1} WHY)")
+                errs.append(wording("trip_unanswered", trip=tat, peeve=t["peeve"], n=f"{i + 1}.{j + 1}"))
             elif a == "kept" and not 0 < len(str(t.get("why") or "").strip()) <= 200:
                 errs.append(f"{tat} is kept, so it says why in one line, 200 characters at most")
             elif a == "changed" and not (changes or reflow):
@@ -1178,15 +1182,12 @@ def spans_text(path, spans):
     """The block a session pastes into the critic's prompt: the spans, then
     apart from them, how to tag a trip with one (a critic read the line right
     under the last span as that edit's text)."""
-    out = [f"The edits to {path}, as lines of the file as you read it:"]
+    out = [wording("edits_by_line", path=path)]
     for k, s in enumerate(spans, 1):
         if s:
             a, b = s["lines"]
             out.append(f"E{k}  {'line ' + str(a) if a == b else f'lines {a}-{b}'}")
-    out.append("")
-    out.append('Tag each trip with its edit, as P<id> · E<n> · <where> · "<quote>" · <clause>, and a trip '
-               "outside every edit with E-. Quote the words exactly as the file has them. End with "
-               "`Verdict: PASS` when no trip falls inside an edit, and `Verdict: FAIL` otherwise.")
+    out += ["", wording("tag_trips", source="file")]
     return "\n".join(out)
 
 
@@ -1271,8 +1272,7 @@ def wrap_warnings(c, text, spans):
             out.append(f"E{k} wraps a paragraph the rest of the document keeps on one line")
             seen.add(k)
     if out:
-        out.append("settle the wrapping before the critic's first run: a later rewrap is reflow, "
-                   "and it makes a whole paragraph read as changed")
+        out.append(wording("settle_wrapping"))
     return out
 
 
@@ -1365,7 +1365,7 @@ def answer_change(draft, which, trips):
     else:
         n = next((k for k in range(len(runs), 0, -1) if runs[k - 1].get("changes")), 0)
         if not n:
-            raise ValueError("no run has changes after it yet: record the next run first")
+            raise ValueError(wording("next_run_first"))
     run = runs[n - 1]
     changes, ts = run.get("changes") or [], run.get("trips") or []
     k = int(m.group(2))
@@ -1526,7 +1526,7 @@ def change_lines(run, n, nxt):
                    + (f"  answers {', '.join(f'{n}.{x}' for x in ch['answers'])}" if ch.get("answers")
                       else f"  quotes {', '.join(held)}" if held else ""))
     if hint:
-        out.append(f"  record what each answers: doc-hold.py review DRAFT --answers {hint}")
+        out.append("  " + wording("answers_unsaid", change=hint))
     return out
 
 
@@ -1908,7 +1908,7 @@ class Store:
             top = git(probe, "rev-parse", "--show-toplevel").stdout.decode().strip()
             rel = os.path.relpath(path, top)
             if rel in (".", ""):   # the whole checkout is not a store, and reading it all can exhaust memory
-                sys.exit(f"user-call: --store {explicit} is the checkout's root; pass its user-calls folder")
+                sys.exit(refusal("store_is_root", store=explicit))
             return top, rel
         root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
         def kids(base):
@@ -1937,8 +1937,7 @@ class Store:
                 continue
             if isinstance(declared, str) and declared:
                 return repo, declared.strip("/")
-        sys.exit('user-call: no checkout declares a user-call store (.web-tools.json "user-calls"); '
-                 "attach the store repo or pass --store")
+        sys.exit(refusal("store_undeclared"))
 
     def file(self, path):
         """A file's text at `ref` by its path in the checkout, or None where
@@ -2092,7 +2091,10 @@ def answer_lines(r, call=None):
     """One answer line as printed by `answers`: its summary, and for a
     documentation answer each decision, the edit it is on, and the notes."""
     note = f'  "{r["note"]}"' if r.get("note") else ""
-    then = f", then {r['then']} ({THEN.get(r['then'], '?')})" if r.get("then") else ""
+    then = ""
+    if r.get("then"):
+        steps = {"go": wording("then_go"), "return": wording("then_return")}
+        then = f", then {r['then']} ({steps.get(r['then'], '?')})"
     out = [f"{r['answer']}{then}  ({r.get('by', '')} {r.get('at', '')}){note}"]
     if r.get("commit") or r.get("target"):
         out.append(f"  committed to {r.get('target') or 'the file'}: {r.get('commit', '')}".rstrip(": "))
@@ -2396,8 +2398,8 @@ def main(argv):
             spans = [{"item": i} for i in ids]
             if want_spans:
                 if not ids or missing:
-                    sys.exit("user-call: " + (f"edit {', '.join(map(str, missing))} names an entry {argv[3]} does not hold"
-                                              if missing else "the draft holds no edits: give it a base, as \"base\": \"main\", or its edits"))
+                    sys.exit(f"user-call: edit {', '.join(map(str, missing))} names an entry {argv[3]} does not hold"
+                             if missing else refusal("edits_missing"))
                 draft_path.write_text(json.dumps(draft, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
                 block = list_spans_text(argv[3], ids, text)
                 if out_path:
@@ -2419,7 +2421,7 @@ def main(argv):
                 old, why = text_at(argv[3], ref)
                 if old is None:
                     sys.exit(f"user-call: could not read {argv[3]} at {ref}: "
-                             + ("it is new there, so the call is \"new\": true" if why == "new" else why))
+                             + (wording("file_is_new") if why == "new" else why))
                 try:
                     dropped = refresh_edits(draft, edits(old, text))
                 except ValueError as e:
@@ -2430,9 +2432,8 @@ def main(argv):
             missing = [k for k, s in enumerate(spans, 1) if s is None]
             if want_spans:
                 if not spans or missing:
-                    sys.exit("user-call: " + (f"edit {', '.join(map(str, missing))} is not in {argv[3]} as it stands: "
-                                              "give the draft its base, or refresh its edits" if missing else
-                                              "the draft holds no edits: give it a base, as \"base\": \"main\", or its edits"))
+                    sys.exit(refusal("edits_unplaced", edits=missing, path=argv[3])
+                             if missing else refusal("edits_missing"))
                 draft_path.write_text(json.dumps(draft, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
                 if not runs:
                     warn(wrap_warnings(draft, text, spans))
@@ -2516,10 +2517,9 @@ def main(argv):
         replaces = [r.strip() for r in (replaces or "").split(",") if r.strip()]
         c = json.load(sys.stdin)
         if c.get("kind") == "documentation":
-            sys.exit("user-call: a documentation change is not a user call; hold it in doc-holds/ with skills/documentation/doc-hold.py")
+            sys.exit(refusal("documentation_elsewhere"))
         if c.get("kind") == "merge":
-            sys.exit("user-call: a merge is not a call; list the pull requests ready to merge in the "
-                     "reply, each linked to its branch view")
+            sys.exit(refusal("merge_elsewhere"))
         errs = check(c)
         if errs:
             sys.exit("user-call: " + "; ".join(errs))
@@ -2543,11 +2543,9 @@ def main(argv):
                 sys.exit(f"user-call: the name {c['name']!r} is already {other}'s")
             old = parsed(store.read(f"{cid}.json") or "{}", f"{cid}.json")
             if not old and task_refs(c):
-                sys.exit(f"user-call: {TASKS_RETIRED} (names {', '.join(task_refs(c)[:3])})")
+                sys.exit(refusal("tasks_retired", tasks=task_refs(c)[:3]))
             if old and not keep and (had := store.answers(cid)):
-                sys.exit(f"user-call: {cid} already has {len(had)} answer(s), the latest {had[-1].get('answer', '')!r}, which "
-                         "would read as the answer to this call. File it under another slug, or pass --keep-answers "
-                         "where they still answer it")
+                sys.exit(refusal("answered_before", call=cid, n=len(had), answer=repr(had[-1].get("answer", ""))))
             files = {}
             for rid in replaces:
                 r = parsed(calls[rid], f"{rid}.json") if rid in calls else None
@@ -2574,8 +2572,8 @@ def main(argv):
             c, now = store.call(cid), stamp()
             if c.get("status", "open") != "open":
                 was = c.get("closed") or {}
-                sys.exit(f"user-call: {cid} is already {c['status']}: {was.get('answer', '')} ({was.get('by', '')} {was.get('at', '')}). "
-                         "To correct that, leave a note on the call (skills/notes/note.py)")
+                sys.exit(refusal("closed_before", call=cid, status=c["status"], answer=was.get("answer", ""),
+                                 by=was.get("by", ""), at=was.get("at", "")))
             no_new_answer(store, cid, seen)
             c.update(status="closed", updated=now, closed={"at": now, "answer": argv[3], "note": argv[4] if len(argv) > 4 else ""})
             who = by or closer()
