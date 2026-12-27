@@ -228,6 +228,27 @@ test('the section in view goes with the reader on a swipe and inside a session, 
   assert.deepEqual(own(c.neighbours(b1)), [b2]);
 });
 
+test('the open number is whole once its strip is narrowed to the numbers that fit', async () => {
+  const c = await listed(), last = c.order[2];
+  c.sel = last;
+  mounted(c);
+  const tab = c.$refs.list.querySelector(`[data-ls-sub="${last}"]`), strip = tab.parentElement;
+  // Three numbers 30 wide in a strip 80 wide, slid to its end.
+  let at = 10;
+  const width = () => Math.min(80, parseFloat(strip.style.maxWidth) || 80);
+  for (const k of ['offsetWidth', 'clientWidth']) Object.defineProperty(strip, k, { get: width });
+  Object.defineProperty(strip, 'scrollWidth', { value: 90 });
+  Object.defineProperty(strip, 'scrollLeft', { get: () => at, set: (v) => { at = Math.max(0, Math.min(90 - width(), v)); } });
+  [...strip.children].forEach((t, i) => {
+    Object.defineProperty(t, 'offsetWidth', { value: 30 });
+    t.getBoundingClientRect = () => ({ left: 30 * i - at, right: 30 * i + 30 - at });
+  });
+  strip.getBoundingClientRect = () => ({ left: 0, right: width() });
+  c.toLatest();
+  assert.equal(width(), 64, 'two numbers and the padding');
+  assert.ok(tab.getBoundingClientRect().right <= width(), 'the open number ends inside the strip');
+});
+
 test("a note the summary's writer put after a heading's name is kept, in lighter type", () => {
   const c = factory(null);
   const h = c.head({ n: 3, name: 'Files and Code Sections (referenced; no edits survive)' });

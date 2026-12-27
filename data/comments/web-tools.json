@@ -834,7 +834,7 @@
 ["comment",[
 "On Sessions, `&item=` names the open session, but on two tabs their own record: the",
 "Repos tab's repo, the Compactions tab's summary. A session open over those keeps",
-"`&session=`."
+"`&session=`. On Calls and Props `session` keeps one session's rows, and opens none."
 ],[],[]],
 
 ["comment","The data of the component a name mounts, null before it is.",[],[]],
@@ -2187,6 +2187,12 @@
 ["comment",[
 "The Map's Figures tab is Diagrams since 2026-12-16 (the owner's term,",
 "inquiry diagram-kit-o08dnw): ?view=map&tab=figures opens it."
+],[],[]],
+
+["comment",[
+"Harness › Session processing is the first process of Data › Processes since",
+"2026-12-27 (inquiry projection-diagrams-s0ptpj): its address opens that",
+"tab, keeping &lane=."
 ],[],[]],
 
 ["comment",[
@@ -8885,8 +8891,9 @@
 ["comment",[
 "A long strip of tabs starts at its latest end, so the last number, which",
 "is how many times the session was compacted, is the one in view. The",
-"open row's strip stays on its open tab. A strip that scrolls is narrowed",
-"to the tabs that fit whole, so no number shows half its digits."
+"open row's strip is on its open tab. A strip that scrolls is narrowed to",
+"the tabs that fit whole, so no number shows half its digits, and only then",
+"slid: a slide made at the wider width leaves the open tab cut."
 ],[],[]],
 
 ["comment",[
@@ -9409,6 +9416,8 @@
 
 ["comment","read now: the control tapped may be gone by then, and with it the way to the root",[],[]],
 
+["comment","A role's name with no groupby is an address from before Program came first.",[],[]],
+
 ["comment","Program and Most linked are lists of records. The others split the linked items into groups.",[],[]],
 
 ["comment",[
@@ -9823,8 +9832,8 @@
 ["lib/alpineComponents/diagram-map.js",[
 ["header",[
 "diagram-map.js: one declared diagram as the body of a Map tab. The Lenovo",
-"tab (alpineComponents/lenovo-map.js) draws `gemini` with it, and the Session",
-"processing tab (alpineComponents/map.js) draws `session-flow`.",
+"tab (alpineComponents/lenovo-map.js) draws `gemini` with it, and the Processes",
+"tab (alpineComponents/map.js) draws `session-flow`.",
 "",
 "  <div x-data=\"diagramMap('session-flow')\"></div>",
 "  <div x-data=\"diagramMap('gemini', { heading: true })\"></div>   its label over it",
@@ -9836,13 +9845,16 @@
 "the other diagram's rows.",
 "",
 "A diagram may name a `series`, a JSON file of drawn diagrams",
-"(kits/diagram-series.js). Its tab then opens on the series: its steps, over a",
+"(kits/diagram-series.js), or a list of them, [{ label, file }], one per",
+"process, which a picker beside the title names. The first is the process the",
+"nodes and edges CSVs draw. Its tab then opens on the series: its steps, over a",
 "panel of the selected step's diagram, whose part is held in the sub-address.",
-"A control beside the title opens the form below, as an address that names one",
+"On the first, a control beside the title opens the form below, as an address that names one",
 "of its boxes does.",
 "",
-"`?data=<branch>` reads the registry at that branch instead of main, to look",
-"at a change to a diagram's files before it merges.",
+"`?data=<branch>`, or the page's `refs=` entry for the registry, reads the",
+"registry at that branch instead of main, to look at a change to a diagram's",
+"files before it merges.",
 "",
 "Top to bottom: the compact form, one screen tall; a strip of cards, one per",
 "box, that swipes and opens full screen (kits/linked-swiper.js over",
@@ -9869,7 +9881,10 @@
 
 ["comment","A diagram whose rows do not load carries its own error, so the others draw.",[],[]],
 
-["comment","A series that does not load leaves the lanes, and says why.",[],[]],
+["comment",[
+"A series that does not load says why and leaves the others, or the",
+"lanes where the first one is missing."
+],[],[]],
 
 ["comment","Without it the series stands, less the parts it draws.",[],[]],
 
@@ -9883,7 +9898,10 @@
 "false."
 ],[],[]],
 
-["comment","The address's pick, when Back, Forward or a link changes it.",[],[]],
+["comment",[
+"The address's pick, when Back, Forward or a link changes it. Read",
+"again here: a second pick made before this runs has moved it on."
+],[],[]],
 
 ["comment","The diagram stands without this count, so a failed read leaves it out.",[],[]],
 
@@ -9904,6 +9922,12 @@
 ],[],[]],
 
 ["comment","Again once the loading mark, which stood under it, has gone.",[],[]],
+
+["comment","The series that holds a part, by its place in the list, or -1.",[],[]],
+
+["comment","Draws one of the diagram's series. The lanes hold the first one's jobs.",[],[]],
+
+["comment","A part goes on to the part under the same heading.",[],[]],
 
 ["comment","The kits the cards stand on; without them the column says so.",[],[]],
 
@@ -10818,7 +10842,8 @@
 "read on arrival. The shell's recordOf and sessionOf, for the readers",
 "here that take the address straight from location. On the Sessions",
 "view's Repos and Compactions tabs (the shell's SESSION_TAB_ITEM), `item`",
-"is the tab's own and a session keeps `session`."
+"is the tab's own and a session keeps `session`. On another view, `session`",
+"is that view's: Calls and Props keep one session's rows by it."
 ],["docs/APP.md"],[]],
 
 ["comment",[
@@ -11115,8 +11140,9 @@
 ["comment",[
 "ONE LINE, SCROLLING SIDEWAYS (html-style rule 4). Every tab",
 "draws its icon and its name at every width, as the owner asked.",
-"A set wider than the line scrolls, and the row's x-effect",
-"scrolls the open tab into view."
+"A set wider than the line scrolls, and the open tab is",
+"kept in view: when it changes, and when the row changes width",
+"under it, as it does when a tab's count arrives."
 ],[],[]],
 
 ["comment",[
@@ -11561,6 +11587,8 @@
 "off. Without it a tap on \"14 branches\" would land on Recent and say",
 "nothing matched."
 ],[],[]],
+
+["comment","The pane row slides sideways alone, so the page stays where it was scrolled.",[],[]],
 
 ["comment",[
 "One GH for the registry per branch and token, held for the life of the",
@@ -12316,8 +12344,10 @@
 
 ["comment",[
 "Escape closes the strip on screen, and only when nothing is open over",
-"it: a deck, a pinned tip or the time menu takes the key first. Heard on",
-"the way down, before any of those has closed itself."
+"it: a deck, a pinned tip or the time menu takes the key first. Those are",
+"looked for on the way down, before any of them has closed itself. The",
+"strip closes on the way back up, so a field inside it that keeps the",
+"key, as Find in conversation does, keeps it from the strip too."
 ],[],[]],
 
 ["comment",[
@@ -17794,6 +17824,8 @@
 
 ["comment","the calls stay as they were",[],[]],
 
+["comment","A card is drawn from the records alone where they were in first.",[],[]],
+
 ["comment",[
 "The question numbers a call names for this record, or null when it",
 "does not name the record."
@@ -17914,6 +17946,8 @@
 "A decision is labelled by its name, else its question, so the line",
 "beneath is its `addresses` alone: the name would repeat the label."
 ],[],[]],
+
+["comment","A drawn card's calls, again: its panel, and their count in its head.",[],[]],
 
 ["comment",[
 "── The rows ──────────────────────────────────────────────────────────",
@@ -18290,6 +18324,8 @@
 ],[],[]],
 
 ["comment","The FAB sets the footer's reserve as a style on the body, after this mounts.",[],[]],
+
+["comment","What stands above it takes from its room: the Calls panel over a card.",[],[]],
 
 ["comment","A page opened signed out reads its record once the reader signs in.",[],[]],
 
@@ -18676,6 +18712,11 @@
 "it sits at the same place on every row, the age last."
 ],[],[]],
 
+["comment",[
+"A to-do's date field: saved on a pick (duePicked) and when it is left, `then`",
+"following each."
+],[],[]],
+
 ["comment","A card's links: one row that scrolls sideways, as a filter's pills do.",[],[]],
 
 ["comment",[
@@ -18970,8 +19011,8 @@
 "phone and with a pointer alike: five icon buttons",
 "took half of a phone-width row from its text. The",
 "date item is the same transparent date input as the",
-"chip's. It saves, and closes the menu, when the",
-"picker lets go of it (dueFrom)."
+"chip's. It saves, and closes the menu, on a pick, or",
+"when it is left (duePicked)."
 ],[],[]],
 
 ["comment",[
@@ -19423,8 +19464,14 @@
 ],[],[]],
 
 ["comment",[
-"From a date field, when it is left: a browser reports a change for each",
-"key that makes or breaks a date. One left half typed changes nothing."
+"From a date field (dueField), when it is left. One left half typed changes",
+"nothing."
+],[],[]],
+
+["comment",[
+"Whether a change is a date picked, to be saved at once: a mouse's pick leaves",
+"the focus in the field. Not one for each key that makes or breaks a date, nor",
+"for each turn of an iPhone's wheels, whose picker leaves the field as it closes."
 ],[],[]],
 
 ["comment","Anything but YYYY-MM-DD clears the date.",[],[]],
@@ -19803,7 +19850,8 @@
 "year's session records on main, for whether work is waiting on it. Ping's own",
 "questions count as well. Silence cannot tell a running daemon from a",
 "stopped one, so Check files a `status` errand, which the daemon",
-"answers at once. A read that fails leaves the dot off rather than calling the daemon quiet."
+"answers at once. A read that fails leaves the dot off rather than calling the",
+"daemon quiet, and says why beside the Check."
 ],[],[]],
 
 ["comment","The reading as a status dot's class, for the Ping row and the Ping tab.",[],[]],
@@ -21552,6 +21600,13 @@
 ],[],[]],
 
 ["comment",[
+"One box of the nest: a layer, or a part of the session the events do not",
+"track (`boxes` entries without a `layer`), which keeps a neutral edge. On a",
+"narrow pane it is one line, name and `short` lifetime, so the picture",
+"fits one phone screen; what it holds is in the detail below."
+],[],[]],
+
+["comment",[
 "── Lifetimes ──────────────────────────────────────────────────",
 "The layers a web session runs on and what each event does to",
 "them, from docs/environment/lifetimes.json. A List and detail:",
@@ -21563,10 +21618,17 @@
 ],[],[]],
 
 ["comment",[
+"What sits inside what: a box per layer, inside the box of",
+"what holds it, each with its lifetime and its items. The",
+"edge takes the picked event's effect, as every mark on the",
+"tab does."
+],[],[]],
+
+["comment",[
 "The events, one line each. The dot columns are the",
 "layers, in the order the detail lists them; the head",
 "row names them. The trigger is the name's tip here and",
-"a line in the detail. The tab's opening diagram: a",
+"a line in the detail. A",
 "matrix of events by layers, unchanged on a phone."
 ],[],[]],
 
@@ -21615,6 +21677,8 @@
 "brought in from the right; a lane's bar counts only when no mark or",
 "arrow is lit, since it can run the whole week."
 ],[],[]],
+
+["comment","The nest's boxes, each layer's filled in from its own row and items.",[],[]],
 
 ["comment",[
 "The items a layer holds. Each carries one arrival, the icon before its",
@@ -23250,12 +23314,6 @@
 ["comment","The programs an agent's file is matched to, by their watched paths.",[],[]],
 
 ["comment",[
-"A program's icon, read at the revision its declaration came from, so a",
-"branch that adds or moves a mark shows it; the shell's project icons",
-"read at the browsed revision, which a render of a branch leaves at main."
-],[],[]],
-
-["comment",[
 "── Skills by week ───────────────────────────────────────────────────",
 "Per Monday week, the recorded sessions that started in it and, per",
 "skill, how many of them invoked it, counted from the sessions cache.",
@@ -23448,7 +23506,10 @@
 
 ["comment","A link to a skill's own card in the Skills tab.",[],[]],
 
-["comment","The card is drawn once, often before the program's own icon is read, so the picture is bound.",[],[]],
+["comment",[
+"The card is drawn once, often before the program's own icon is read, so the picture is bound,",
+"and to the kit itself, since a card full screen stands outside this part."
+],[],[]],
 
 ["comment",[
 "── A skill's process ─────────────────────────────────────────────────",
@@ -23487,6 +23548,8 @@
 ],[],[]],
 
 ["comment","A run with no manifest is named by its files.",[],[]],
+
+["comment","A run that did not read stands under its folder's name, with why.",[],[]],
 
 ["comment",[
 "The files in a skill's folder beside SKILL.md, two folders deep, read",
@@ -24937,7 +25000,7 @@
 ],[],[]],
 
 ["comment",[
-"One view: what it shows, the pull requests and files it stands on with",
+"One view: what it shows, the note kept for it, the pull requests and files it stands on with",
 "their dates, its tabs, and its address in full."
 ],[],[]],
 
@@ -25343,11 +25406,6 @@
 ],[],[]],
 
 ["comment",[
-"Session processing: how a session becomes a record and what is made",
-"from it (alpineComponents/diagram-map.js, `session-flow`)."
-],[],[]],
-
-["comment",[
 "Browser: what the apps put on screen and the code that draws it. The",
 "model first, every concept and how they relate; then the two concepts",
 "under their own names, the units (one card per view, tab or page) and",
@@ -25370,6 +25428,11 @@
 "same list narrowed to the hub's registries, is drawn inside it.",
 "Attributes is what .gitattributes gives each file, by pattern."
 ],["docs/column-primitives.md"],[]],
+
+["comment",[
+"Processes: how sessions, bills and fiscal notes are processed, step by",
+"step (alpineComponents/diagram-map.js, `session-flow`)."
+],[],[]],
 
 ["comment",[
 "Watch: what to keep an eye on, from the private registry: the paths",
@@ -25527,10 +25590,10 @@
 ],[],[]],
 
 ["comment",[
-"── Session processing: from a session to what is made of it ──",
+"── Processes: sessions, bills and fiscal notes, step by step ──",
 "lib/alpineComponents/diagram-map.js draws the session-flow",
-"diagram declared beside Lenovo's: its lanes in stages, sources,",
-"the record and the processing, a card a lane (&lane=)."
+"diagram declared beside Lenovo's: a series of steps per process,",
+"and for sessions the lanes, a card a lane (&lane=)."
 ],[],[]],
 
 ["comment",[
@@ -25676,6 +25739,8 @@
 "section is open."
 ],[],[]],
 
+["comment","Alpine would start what the old page left here before init() replaces it.",[],[]],
+
 ["comment",[
 "Measure the pinned navigation so the group heading holds just below",
 "it, without adding a nested scroller. A wrapping strip or a late",
@@ -25770,8 +25835,11 @@
 ["comment",[
 "A caught failure, kept where the Traffic page lists them and said on the",
 "tab: `why` says what the page goes without. Under the tab '' it is the",
-"Map's own, which About says, and Overview."
+"Map's own, which About says, and Overview. `member` is as saidOrLeftOut has",
+"it, and a read that can be asked again names one."
 ],[],[]],
+
+["comment","The read behind a member is asked again, so what it left out is no longer so.",[],[]],
 
 ["comment",[
 "A failure a member holds: said above the tab unless the tab shows that",
@@ -25832,6 +25900,8 @@
 "  picked(id, via)  after a pick, for the address",
 "  deck             { title, icon } for the cards full screen, or a function",
 "                   that opens them its own way; none, and there is no door",
+"  later            true while the rows are up and their order is still to come:",
+"                   a tap is kept and nothing is built",
 "  noun, splitter, listMax, head, floor   as kits/linked-swiper.js has them;",
 "                   `splitter` is dragSplitter, `floor` the least height",
 "  upTo             for a long list, the member that holds how many rows are",
@@ -25843,6 +25913,8 @@
 "                   when rows() gives another list. A browser that cannot",
 "                   say what is in view gets every row."
 ],[],[]],
+
+["comment","The rows are up before the kits that hear a tap on them, so one made meanwhile waits here.",[],[]],
 
 ["comment","Draws row i and the one after it, which an arrow key goes to next.",[],[]],
 
@@ -27981,7 +28053,10 @@
 "only where both failed."
 ],[],[]],
 
-["comment","Its window and count, said as a heat grid's are.",[],[]],
+["comment",[
+"Its window and count, said as a heat grid's are: the side panel's, or the",
+"tab's, whose badge counts every area."
+],[],[]],
 
 ["comment",[
 "An area's icon as its tile draws it: a Phosphor glyph in duotone, and",
@@ -33052,6 +33127,11 @@
 ],[],[]],
 
 ["comment",[
+"ONE SAVE for every control here, by the kit the shell also asks for as it",
+"starts. It says whether the file went, and why it did not."
+],[],[]],
+
+["comment",[
 "Whether to offer dictation at all. A getter, not an init-time field:",
 "asked of the window directly so the button is decided before the kit",
 "is loaded (it arrives on the first tap), and read at render so nothing",
@@ -34115,6 +34195,8 @@
 "The source's newest event where the row has a stream, the cache's own",
 "commit where it has none: never one for the other."
 ],[],[]],
+
+["comment","An empty `builtAt` is a history read and found empty; none at all, one not read.",[],[]],
 
 ["comment","What stands where a reading is missing: refused, still coming, or `none`.",[],[]],
 
@@ -35889,6 +35971,11 @@
 "x-bind turns into '' for any dotted expression, and '' is not a",
 "value bind() treats as absent: the attribute went on and the",
 "whole checklist was unclickable."
+],[],[]],
+
+["comment",[
+"A host's own copy button is served here: one of class tf-copy-btn, with its",
+"text in dataset.clipboardText (budget-drs, app/view/views/transform.js)."
 ],[],[]]
 ]],
 ["lib/alpineComponents/user-call-form.js",[
@@ -37272,6 +37359,13 @@
 ]],
 ["lib/alpineComponents/viewer.js",[
 ["comment","A page of this site, on the branch this page runs from (?use=), if any.",[],[]],
+
+["comment",[
+"An HTML file as an iframe's srcdoc. Such a document resolves \"#far\" against the",
+"page that holds it, so a contents link would put that page in the frame in place",
+"of the file: the script sends it to the document's own address instead. The",
+"doctype stays first."
+],[],[]],
 
 ["comment","The libraries more than one mode needs, each at one address.",[],[]],
 
@@ -39802,6 +39896,25 @@
 ],[],[]],
 
 ["comment","\"Validation Failed\" alone says nothing: which field, or why, is in `errors`.",[],[]],
+
+["comment",[
+"AN ADDRESS THAT KEEPS FAILING IS NOT ASKED WITHOUT END. A list that asks for",
+"what it lacks each time it is drawn, and is drawn again when the answer fails,",
+"asked for one pull request 451 times in 30 seconds (2026-12-27); an hour of it",
+"is more calls than GitHub allows. So a read that has failed BRAKE.fails times",
+"within BRAKE.ms fails again with the last failure, after a pause that slows such",
+"a loop down, and no call is made. The error keeps its status and says it was not",
+"asked again (`again`) and when it last was (`at`). A reader's own tap still asks,",
+"once a second at most. A read that succeeds, any write, or another token",
+"(memoClear) starts the count over."
+],[],[]],
+
+["comment","address -> { at: [when it failed], error }",[],[]],
+
+["comment",[
+"Undefined for an address that may be asked, so that no wait comes between a call and",
+"the job whose stack names it (gh-boot.js, __jobOf); else a promise that fails."
+],[],[]],
 
 ["comment",[
 "One fetch, retried once on a dropped connection when the call is a read.",
@@ -49073,7 +49186,9 @@
 "                               takeover; opts { onSlide(id), onClose() }",
 "",
 "attach() opts: sel, the id to start on; onPick(cardId), told of each move",
-"the reader makes; action { icon, title, onClick }, a control beside the title.",
+"the reader makes; action { icon, title, onClick }, a control beside the title;",
+"among { labels, on, onPick(i, zone) }, a picker of the series this one is one",
+"of, told the heading of the part shown.",
 "",
 "Under WHOLE pixels the list stands over a strip of parts",
 "(kits/linked-swiper.js), one sequence through every step: the list marks the",
@@ -49090,7 +49205,9 @@
 "overview: { title, rows }, decks: [{ key, title, chips, cards }] }. A card's",
 "`zone` names the heading it stands under, and `zones` keeps their order. A",
 "row's `from` names the step whose output it reads. Each `svg` is the inside",
-"of a drawing 358 wide. Every word and count drawn comes from that file, with",
+"of a drawing 358 wide. A card's `notes` [{ head, text }] are the sentences",
+"behind its labels, which the takeover shows beside the drawing. Where every",
+"step has one part to a heading, the headings keep the same places. Every word and count drawn comes from that file, with",
 "the date it was read beside the title; a deck read on another date states its",
 "own `read`.",
 "",
@@ -49118,6 +49235,11 @@
 ],[],[]],
 
 ["comment","Where two of these lines run over one another, the longer stands higher.",[],[]],
+
+["comment",[
+"Where a row's flow names its output in words, a narrow card shows the words",
+"in the flow's place."
+],[],[]],
 
 ["comment","o.bare leaves the title to the panel's head, which shows it under the tabs.",[],[]],
 
@@ -49152,7 +49274,8 @@
 "the widest give way first when they pass W together. It keeps the break",
 "that covers the most of the pane or, when none fits, the one that scrolls",
 "least. o.head(i, first) is the height that stands above part i, o.over(i, w)",
-"the height of its title and link at width w, and o.zone(i) its heading."
+"the height of its title and link at width w, and o.zone(i) its heading.",
+"o.equal gives each part a column of one width, where W has room for it."
 ],[],[]],
 
 ["comment","A heading that starts at a column's foot and runs on to the next.",[],[]],
@@ -49736,6 +49859,7 @@
 "  .start() .stop() .toggle()",
 "  .punct(p)      write a real mark ('¶' for a paragraph break)",
 "  .flush()       commit the words still being heard, return the whole buffer",
+"  .drop()        let go of them, for a buffer whose words are thrown away",
 "  .backWord()    delete the last word, or the mark clinging to it",
 "  .segments      [{text, start, gap}] per finalized segment",
 "  .paragraphs(ms) the buffer with breaks proposed at the long pauses",
@@ -49784,9 +49908,11 @@
 ],[],[]],
 
 ["comment",[
-"How many words of each of this engine's results are in `interim`, and how",
-"many flush() has written. The engine still finalizes a flushed result, so",
-"onresult takes from it only the words past those."
+"How many words of the phrase being heard are in `interim`, and how many",
+"flush() has written. The engine still finalizes a flushed phrase, so",
+"onresult takes from it only the words past those. They are counted over",
+"the phrase, since Chrome can give one phrase as two results, the likely",
+"words and the less likely, and finalizes them as one."
 ],[],[]],
 
 ["comment",[
@@ -50502,6 +50628,12 @@
 ],[],[]],
 
 ["comment",[
+"The words still being heard and the marks waiting on the engine's end",
+"go with the text they belonged to. Clearing the buffer alone leaves",
+"both to arrive in whatever the buffer holds next."
+],[],[]],
+
+["comment",[
 "Delete the last word, or the punctuation clinging to it, WITHOUT",
 "stopping the engine: a misheard word is the common case, and having to",
 "stop, fix, and restart to drop one is what makes voice input feel",
@@ -50580,6 +50712,11 @@
 ["comment",[
 "A separator between hypotheses: normalize() trims each, and an",
 "engine may return several in one event."
+],[],[]],
+
+["comment",[
+"With nothing open the phrase is over, even one that ended with fewer",
+"words than were written: the next one's are all new."
 ],[],[]],
 
 ["comment",[
@@ -51319,6 +51456,8 @@
 "One repo's entry, or the stored one when its tip has not moved and nothing",
 "is pending. `headSha` is the default-branch tip the caller already read."
 ],[],[]],
+
+["comment","No path here: the hourly crawl prints this in a public Actions log.",[],[]],
 
 ["comment","The next document, scoped to `members`, run facts stripped.",[],[]],
 
@@ -56155,11 +56294,11 @@
 "same two caches the list does, so a tab costs one render and",
 "no fetch.",
 "",
-"ONE LINE, as the pane row above: an icon per tab, with every",
-"tab's name from sm up."
+"ONE LINE: an icon per tab, with every tab's name from sm up.",
+"On a phone the open tab shows its icon alone too, as the owner",
+"asked, so the row keeps its width at each tap. The pane row",
+"above is the other case: there every tab keeps its name."
 ],[],[]],
-
-["comment","On a phone the lit tab keeps its word, which names the view.",[],[]],
 
 ["comment",[
 "The topic filter, lit, wherever it narrows what is drawn:",
@@ -57970,8 +58109,9 @@
 "enters, and on the shell's view and tab fields (seen, which",
 "also reads the program's name, since the Program view with",
 "none named lists every program and has a model of its own),",
-"on the next tick, once the address is written. There is no",
-"timer. A tab a view keeps to itself shows here once the",
+"on the next tick, once the address is written (the shell is",
+"Alpine's merged proxy, whose names Object.keys does not give).",
+"There is no timer. A tab a view keeps to itself shows here once the",
 "pointer is back over the tab. A page booted from a",
 "bundle holds no app view's model: the first redraw asks the",
 "registry to read dist/view-models.json, once, and the event",
@@ -60230,6 +60370,13 @@
 ],[],[]],
 
 ["comment",[
+"What the rows show (_pagesFill): how often it has been asked for, and what has",
+"been asked of GitHub since the list was last read, by whether New is on screen.",
+"One that did not read is asked for again when the list is next read, not each",
+"time it is drawn."
+],[],[]],
+
+["comment",[
 "The open pull requests of the activity cache, one card each",
 "(kits/recent-renders.js), whose newest push the header names."
 ],[],[]],
@@ -60327,8 +60474,10 @@
 "where a tap on each leads, and what a walkthrough shows: asked for the",
 "rows on screen and, as more are shown, for those. While New is not on",
 "screen (the header counts its rows at boot) only what costs few",
-"requests is read."
+"requests is read. The app may show it beside its view (?dock=recent)."
 ],[],[]],
+
+["comment","Asked for while this one read, it may be for rows that came since.",[],[]],
 
 ["comment",[
 "The renderables a landed change reached, on its row: this app's views and",
@@ -60346,6 +60495,8 @@
 "repo's tone and page titles (its .web-tools.json), for the repos the",
 "rows name, each read once per page load."
 ],[],[]],
+
+["comment","The app's routes, without their groups, which no row shows.",[],[]],
 
 ["comment","Where a tap on each page leads (_planOf).",[],[]],
 
@@ -60385,7 +60536,8 @@
 "waits for it nor takes its answer. A row: { pr, repo, number, at, title,",
 "walk, summary, targets }, `targets` once _targetsFill has read its files;",
 "a commit no pull request brought in has `sha` and no number. `unread`",
-"names what was left out for a failed read, `older` counts what GitHub's",
+"names what was left out for a failed read, `bare` the rows whose files did",
+"not read, `older` counts what GitHub's",
 "search or SESSION_COMMITS cut off.",
 "",
 "EVERYONE'S is the pull requests merged in the last MERGED_DAYS days in",
@@ -60659,6 +60811,8 @@
 "the Item/Page choice from moving words to a different record."
 ],[],[]],
 
+["comment","which brings window.Notes",[],[]],
+
 ["comment",[
 "A LIT LAUNCHER TAPPED: this tab opens with the passage quoted over an",
 "empty field, and nothing listens: the reader may have wanted the panel.",
@@ -60848,6 +61002,8 @@
 "and the older list draw the same row."
 ],[],[]],
 
+["comment","The list of open pull requests, as a line names it when it was not read.",[],[]],
+
 ["comment","The tab is about the page in view, so it follows it.",[],[]],
 
 ["comment",[
@@ -60924,6 +61080,11 @@
 ],[],[]],
 
 ["comment",[
+"The branches are listed all the same, and the page's own line names",
+"what this reading lacks (floorLeft)."
+],[],[]],
+
+["comment",[
 "The touch answer the activity cache gives for one branch at one tip:",
 "a listed page touches, an unlisted one does not unless the list was",
 "capped, and a tip other than the crawl's is no answer (null)."
@@ -60963,7 +61124,8 @@
 
 ["comment",[
 "The same question of every branch the scan found with another copy of",
-"the page, for the older list."
+"the page, for the older list. Gives back what it could not read, or null",
+"where it had nothing to ask."
 ],[],[]],
 
 ["comment",[
@@ -61457,6 +61619,11 @@
 ],[],[]],
 
 ["comment",[
+"What the branch menu lacks: the comparison of the branches (scanNote), or",
+"their pull requests (pullsNote)."
+],[],[]],
+
+["comment",[
 "Does the subject's repo serve GitHub Pages? null until asked, which",
 "liveTwin reads as \"assume yes\": the behavior every Pages-served page had",
 "before the question existed."
@@ -61580,7 +61747,7 @@
 "One GraphQL read (branchesForPath) compares the page's blob id at every",
 "branch tip against the default branch's. Where it cannot run, the plain",
 "dated list stands in, its rows 'unknown', still selectable, and",
-"`branchNote` says why. A scan belongs to the page it was asked for",
+"`scanNote` says why. A scan belongs to the page it was asked for",
 "(_pageKey): one that lands after the view has moved on is dropped."
 ],[],[]],
 
@@ -66296,9 +66463,9 @@
 "at mount. Framework-free and DOM-only, like title-tip.js and swipe-deck.js;",
 "a page that wants Alpine state binds `@lineup:change.window`.",
 "",
-"The word: \"lineup\" names this form (lineup-form-r7993a, question 1).",
-"pages/inspection.html also calls a set of runs that took the same",
-"assignments a lineup; that page's word is the one to change.",
+"The word: \"lineup\" names this form alone (lineup-form-r7993a, question 1).",
+"Runs that took the same assignments, in pages/inspection.html, have shared",
+"assignments.",
 "",
 "With look.js loaded and no walkthrough in the address, the kit starts the",
 "panel folded, one step per option with the option's mark in place of a",
@@ -68429,7 +68596,9 @@
 "The short for a claude.ai id, or the claude.ai id for a short, from the",
 "sessions cache rows: the phone's copy first, which is small and holds",
 "every session that worked a branch, then the page's copy of the whole cache",
-"(kits/state-files.js), asked for only when the link itself needs the short."
+"(kits/state-files.js), asked for only when the link itself needs the short.",
+"That kit fetches the one under it through window.gh, which a page the toss",
+"renderer showed does not have, so both are loaded here."
 ],[],[]],
 
 ["comment",[
@@ -68654,6 +68823,8 @@
 ],[],[]],
 
 ["comment","Any sign of the reader taking the page over ends the settling above.",[],[]],
+
+["comment","A page the toss renderer showed has this kit and no window.copy.",[],[]],
 
 ["comment",[
 "Copy the walkthrough's JSON or the failure report, whichever box holds",
@@ -70041,7 +70212,8 @@
 
 ["comment",[
 "What a drawing needs; `deck` for one with containers. A script that does",
-"not load rejects with its name."
+"not load rejects with its name, except md-doc.js, whose copy buttons and",
+"fence labels a comparison can do without."
 ],[],[]],
 
 ["comment",[
@@ -76155,9 +76327,10 @@
 
 ["comment",[
 "Whether a paste is worth matching at all: a variable, a function's opening",
-"or a command by one of PowerShell's own verbs. The app asks before sending a",
-"page-wide paste here with no file open, so prose, a price in it and links",
-"still go to the Stage."
+"or a command by one of PowerShell's own verbs: all that Get-Verb lists, and",
+"the four of ForEach-, Sort-, Tee- and Where-Object. The app asks before",
+"sending a page-wide paste here with no file open, so prose, a price in it",
+"and links still go to the Stage."
 ],[],[]]
 ]],
 ["lib/kits/powershell-outpost.js",[
@@ -77134,6 +77307,12 @@
 ],[],[]],
 
 ["comment",[
+"The figures a file gives each day: it names them in `values` (key to",
+"label) and gives each day its own, drawn a bar a day, every day from the",
+"first to the last."
+],[],[]],
+
+["comment",[
 "── The measures, drawn ──────────────────────────────────────────────",
 "A measure is declared as an owner/repo@ref:path address. Its weeks draw",
 "one column each, the column the whole of that week's count, so a share",
@@ -77146,18 +77325,13 @@
 "   optionally with per-day `values` and one recorded `latest` run.",
 "2. Weekly rate series (`weeks[]` with a denominator such as `sessions`",
 "   and one or more numerator keys such as `opens`/`asks`).",
-"3. Point-in-time health snapshot (`summary` + `files[]`, such as vendored copies)."
+"3. Daily figures alone (`values` + `days[]` with `values`, such as held wording).",
+"4. Point-in-time health snapshot (`summary` + `files[]`, such as vendored copies)."
 ],[],[]],
 
 ["comment",[
 "A week the file covers only part of: the one it starts in and",
 "the one still running."
-],[],[]],
-
-["comment",[
-"A file that also times or counts something each day names it",
-"in `values` (key to label) and gives each day its figures;",
-"drawn a bar a day, every day from the first to the last."
 ],[],[]],
 
 ["comment","One recorded run beside the series: `latest`, label and value rows.",[],[]],
@@ -77291,6 +77465,11 @@
 "sparkline the panel's width, a bar a week,",
 "the share on the baseline in the program's",
 "colour."
+],[],[]],
+
+["comment",[
+"A daily measure: its first figure, the",
+"last day's value, and a bar a day."
 ],[],[]],
 
 ["comment",[
@@ -77539,6 +77718,11 @@
 ["comment",[
 "A tile's sparkline: the newest weeks, and the months they run over,",
 "said once in place of an axis."
+],[],[]],
+
+["comment",[
+"The same for a measure with figures by day: its first figure, whatever",
+"the Measures tab has picked, over the last thirty days."
 ],[],[]],
 
 ["comment",[
@@ -79977,6 +80161,8 @@
 "card renders cached facts against the reader's clock, and a test needs to",
 "fix it."
 ],[],[]],
+
+["comment","The activity cache can still hold a retired check an earlier crawl probed.",[],[]],
 
 ["comment","Live path: probe and judge in one go. What the repo view calls.",[],[]],
 
@@ -88020,6 +88206,8 @@
 "after a '#' when one is present, else the whole string."
 ],[],[]],
 
+["comment","Decoded, or as it came where it does not decode.",[],[]],
+
 ["comment",[
 "Accepts a full location.hash (leading '#' and all) or a bare spec, and",
 "returns the whole object: { items, prompts }. parse() below is the refs-only",
@@ -88077,7 +88265,8 @@
 "miss, so a truncated link that kept the fragment key but lost its value",
 "falls back to a populated ?stage= instead of silently staging nothing.",
 "Either way parseLink takes it raw, not through UrlParams.get: paths encode",
-"'&' as %26, which URLSearchParams would decode into a live delimiter."
+"'&' as %26, which URLSearchParams would decode into a live delimiter. In a",
+"query the address before each ':' can come encoded too, \"@\" above all."
 ],[],[]],
 
 ["comment",[
@@ -89975,6 +90164,11 @@
 "down, since Alpine destroys on removal; `release(i, slide)` is the hook",
 "for a caller holding anything of its own, such as the keyed global a",
 "mount travelled through."
+],[],[]],
+
+["comment",[
+"Before the observer below has put the track on `want`, its scrollLeft is 0",
+"whatever slide the deck opened on, so the answer is `want`."
 ],[],[]],
 
 ["comment",[
@@ -92280,6 +92474,8 @@
 "and which the ledger records like any other call."
 ],[],[]],
 
+["comment","Quiet, since nobody asked: a refused token shows at the reader's next read.",[],[]],
+
 ["comment",[
 "Read, add and write in one turn, after the await, so another tab's",
 "write in between is kept."
@@ -93144,7 +93340,8 @@
 
 ["comment",[
 "── Notes ─────────────────────────────────────────────────────────────",
-"one read of the store per page, shared by every view"
+"one read of the store per page, shared by every view",
+"The store's client, once window.Notes is there to use it."
 ],[],[]],
 
 ["comment","The files with no render, as a list: each its path and a link to it.",[],[]],
@@ -93444,8 +93641,9 @@
 ],[],[]],
 
 ["comment",[
-"'' for none. '/', '@' and ':' are legal in a query and are this app's own",
-"separators, so they stay plain: ?app=drs@claude/x."
+"'' for none. '/', '@', ':', ',' and ';' are legal in a query and are this",
+"app's own separators, so they stay plain: ?app=drs@claude/x, and a ?stage=",
+"list, whose reader takes an encoded comma for part of a file's name."
 ],[],[]]
 ]],
 ["lib/kits/usage-chart.js",[
@@ -107250,14 +107448,14 @@
 ["node/render/scenarios/app-map-lenovo.mjs",[
 ["header",[
 "screenshot.mjs interaction scenario: the Map's two diagram tabs, Lenovo and",
-"Session processing (Harness), drawn from the `diagrams` a web-tools-private",
+"Processes (Data), drawn from the `diagrams` a web-tools-private",
 "checkout declares, read through a contents shim.",
 "",
 "  WEB_TOOLS_PRIVATE_DIR=<checkout> node node/render/screenshot.mjs app/index.html \\",
 "    --script node/render/scenarios/app-map-lenovo.mjs --out node/.preview/app-map-lenovo.png",
 "  (a phone: add --width 390 --height 844 --touch)",
 "",
-"  FIG_TAB=lenovo        (default) the tab: lenovo or session-processing",
+"  FIG_TAB=lenovo        (default) the tab: lenovo or processes",
 "  FIG_PICK=<node id>    tap that box, so its card shows",
 "  FIG_IN=compact        (default) the drawing the box is tapped in: compact or figure",
 "  FIG_DECK=1            open the cards full screen",
@@ -115575,6 +115773,10 @@
 "save key is live for a note that was typed."
 ],[],[]],
 
+["comment","A real engine ends a moment after it is told to, with its words settled or not.",[],[]],
+
+["comment","An edit aimed at something else is the same note, so there they stay.",[],[]],
+
 ["comment",[
 "It hung off the body at fixed coordinates read from the button, which a",
 "pinch-zoomed phone put most of a screen away from it: the card's position",
@@ -119486,6 +119688,13 @@
 "should start scrolling."
 ],[],[]]
 ]],
+["node/test/check-names.test.mjs",[
+["header",[
+"skills/naming/check-names.py over a workspace of small repositories: each",
+"lookup finds what is there, joins a longer name's words, and says what it",
+"could not read."
+],[],[]]
+]],
 ["node/test/checkout-setup.test.mjs",[
 ["header",[
 "The explicit checkout setup and its read-only readiness report, exercised in",
@@ -119650,8 +119859,9 @@
 ],[],[]],
 
 ["comment",[
-"Two files write the clipboard of a page that is not their own. The list may",
-"only shrink: a new copy button calls copy.text."
+"Three files write the clipboard of a page that is not their own, look.js only",
+"where that page has no copy.text. The list may only shrink: a new copy button",
+"calls copy.text."
 ],[],[]],
 
 ["comment",[
@@ -120047,7 +120257,9 @@
 
 ["comment","Results come from the jsdom realm; copied out so deepEqual compares values.",[],[]],
 
-["comment","The component on the kit, as its template mounts it. Nothing is read.",[],[]]
+["comment","The component on the kit, as its template mounts it. Nothing is read.",[],[]],
+
+["comment","Three numbers 30 wide in a strip 80 wide, slid to its end.",[],[]]
 ]],
 ["node/test/compactions-usage-chart.test.mjs",[
 ["header",[
@@ -125170,7 +125382,9 @@
 "read is said, not shown as none."
 ],[],[]],
 
-["comment","what the next PUTs answer: a status, or a function of the request",[],[]]
+["comment","what the next PUTs answer: a status, or a function of the request",[],[]],
+
+["comment","An iPhone's wheels report each date they pass, and its picker leaves the field as it closes.",[],[]]
 ]],
 ["node/test/estate-lists-tabs.test.mjs",[
 ["header",[
@@ -125500,12 +125714,16 @@
 "The branch view in a slide is a stub; its own suite covers it."
 ],["data/ui-units/codebook.md"],[]],
 
+["comment","What the page watches for a change of size as it mounts, so a test can say one happened.",[],[]],
+
 ["comment","jsdom has no offsetParent, by which the list finds the marked row on screen.",[],[]],
 
 ["comment",[
 "vanilla-bundle for window.esc, which a branch row's repository mark escapes",
 "through; gh-boot loads it first on every page."
 ],[],[]],
+
+["comment","the decks below size themselves by hand",[],[]],
 
 ["comment",[
 "A pane mounts on its first visit. The shell here is a plain object, so setting",
@@ -128564,6 +128782,11 @@
 ["comment",[
 "Traffic is a component of its own already (traffic-view.js), which fab-floor.js",
 "mounts; Console and Peek are kits (console.js, peek.js) given a place here."
+],[],[]],
+
+["comment",[
+"Any page mounts the launcher. The Stage tab has rows only where the page has a",
+"stage, which brings its own kits (stageHere)."
 ],[],[]],
 
 ["comment",[
@@ -131826,6 +132049,12 @@
 "seconds in a browser, for one pull request (2026-12-27)."
 ],[],[]],
 
+["comment","The list drawn anew asks for what its rows lack, and so does each of these.",[],[]],
+
+["comment","as the list does for its new row",[],[]],
+
+["comment","The list as the app's dock holds it (app/index.html, DOCKS.recent).",[],[]],
+
 ["comment","Noon on 2 November 2026 in New York is 37 hours after midnight on 1 November.",[],[]]
 ]],
 ["node/test/floor-page-reads.test.mjs",[
@@ -131835,7 +132064,9 @@
 "fab-floor-branches.test.mjs's."
 ],[],[]],
 
-["comment","What the page says in one of its parts, once it is open there.",[],[]]
+["comment","What the page says in one of its parts, once it is open there.",[],[]],
+
+["comment","A later reading that has them takes the reason away.",[],[]]
 ]],
 ["node/test/floor-parts.test.mjs",[
 ["header",[
@@ -132099,6 +132330,8 @@
 
 ["comment","Found, absent or unread: what the shared reads make of each answer.",[],[]],
 
+["comment","The clock and the pause are the case's own, so a minute passes at once.",[],[]],
+
 ["comment","── A library file the API refuses ──────────────────────────────────────────",[],[]],
 
 ["comment","What load() asked, in order: 'api quiet', 'api', or the raw address.",[],[]]
@@ -132143,7 +132376,12 @@
 
 ["comment","── A page that did not start ───────────────────────────────────────────────",[],[]],
 
-["comment","as it is once a module script awaits anything",[],[]]
+["comment","as it is once a module script awaits anything",[],[]],
+
+["comment",[
+"In a frame no floor button brings Alpine either, so an error of any kind, an",
+"hour in, put the notice over Repo Atlas and Peek."
+],[],[]]
 ]],
 ["node/test/gh-blob-inflight.test.mjs",[
 ["header",[
@@ -132949,6 +133187,12 @@
 
 ["comment","The copy in doc-releases/ is an old one, so it does not stand in for it.",[],[]]
 ]],
+["node/test/held-wording.test.mjs",[
+["header",[
+"python/held-wording.py: what counts as held at the end of a day, and the",
+"shape of the file the Measures tab draws. Runs over stores made in a folder."
+],[],[]]
+]],
 ["node/test/here-page.test.mjs",[
 ["header",[
 "alpineComponents/here-view.js: This browser's Page tab, which lists what the",
@@ -133410,6 +133654,8 @@
 "The list's grouping and its words are inquiries-grouping.test.mjs's."
 ],[],[]],
 
+["comment","the store of calls, read after the records",[],[]],
+
 ["comment","The record's own page has its own suite (inquiry-page.test.mjs); here it shows what it was handed.",[],[]]
 ]],
 ["node/test/inquiry-brief-reads.test.mjs",[
@@ -133418,7 +133664,11 @@
 "answer, fail, or answer after the reader signs in, and what it does with a",
 "tap, Escape and the clipboard. Two cards on one page share what they read and",
 "nothing else."
-],[],[]]
+],[],[]],
+
+["comment","[element, what hears that its size changed]",[],[]],
+
+["comment","the Calls panel, once the calls are read",[],[]]
 ]],
 ["node/test/inquiry-check.test.mjs",[
 ["header",[
@@ -133871,6 +134121,11 @@
 "wsl.js's first move is gh.load('kits/wsl-core.js'); satisfy it locally.",
 "It references `gh` bare, which resolves in the Node global scope here.",
 "Genuinely asynchronous, as gh.load is: a kit that does not await it reads window.wslCore too early."
+],[],[]],
+
+["comment",[
+"Which kits a file must load for itself is held for the files of a component",
+"(holdParts, part-facts.mjs). This half holds for every file."
 ],[],[]]
 ]],
 ["node/test/land-geometry.mjs",[
@@ -134151,7 +134406,7 @@
 ["node/test/lenovo-map-kit.test.mjs",[
 ["header",[
 "The Map's two diagram tabs, Lenovo (lib/alpineComponents/lenovo-map.js) and",
-"Session processing, drawn by one component, diagramMap",
+"Processes, drawn by one component, diagramMap",
 "(lib/alpineComponents/diagram-map.js), from two files its getters read off",
 "window: kits/programs.js (window.Programs) and",
 "kits/figure-lanes.js. window is not reactive, so the component's `kit` flag",
@@ -134181,7 +134436,9 @@
 
 ["comment","A long title takes its room from its drawing, so both still fit the pane.",[],[]],
 
-["comment","The set is read once per page, so this component starts from its own copy.",[],[]]
+["comment","The set is read once per page, so this component starts from its own copy.",[],[]],
+
+["comment","Series of a facts file: one part to a heading, sentences behind each part.",[],[]]
 ]],
 ["node/test/lib-parses.test.mjs",[
 ["header",[
@@ -134812,7 +135069,13 @@
 "refuse a copy, as Safari does outside a tap."
 ],[],[]],
 
-["comment","a text: anchor is looked for every 200 ms",[],[]]
+["comment","a text: anchor is looked for every 200 ms",[],[]],
+
+["comment",[
+"A page the toss renderer shows gets lib/kits/land.js and look.js and no more",
+"(pages/toss-render.html, withLook), so it has no window.copy. For two days a",
+"tap on Copy there did nothing."
+],[],[]]
 ]],
 ["node/test/look-source.test.mjs",[
 ["header",[
@@ -135803,6 +136066,8 @@
 
 ["comment","A row's name also says which file it opens.",[],[]],
 
+["comment","own way: jsdom lays nothing out, and without this class the row's text runs past a phone's edge",[],[]],
+
 ["comment","A branch the reader names in the address, its file opened on that branch.",[],[]],
 
 ["comment","Six families of icons over three groups: one that does not read, a glyph three families share, a drawn mark with two others in its folder.",[],[]],
@@ -135974,6 +136239,9 @@
 "2026-12-16: Lenovo joins Harness beside Tools, the Background program's",
 "Gemini jobs figure and where the laptop's material is kept, at the owner's",
 "request.",
+"2026-12-27: Processes joins Data, holding how sessions, bills and fiscal",
+"notes are processed; Harness › Session processing, its first process,",
+"leaves (inquiry projection-diagrams-s0ptpj).",
 "2026-12-02: Categories joins Docs, the documentation catalog's",
 "dimensions as facets, at the owner's request.",
 "2026-12-06: Inventory leaves Docs for the Docs view's Documents tab",
@@ -138734,6 +139002,10 @@
 "  - no name is defined twice, and a name one file reads or sets is there when it",
 "    does: its own, the component's, that of a part it needs, or a door, a tap or a rest.",
 "    `uncalled` are members nothing but a test calls, so no part is opened for them.",
+"  - a kit a file cannot do without is loaded by that file, before it is used",
+"    (unasked, below). `more` are the component's files that are no part in the",
+"    table, and `ready` the files that have run before it opens: PAGE for one that",
+"    any page may mount, APP for one that the app alone does.",
 "It answers what it read, for a check of the component's own: `core` and `parts` (facts),",
 "`owner` (a part's member -> the part), `stubs` (the doors, taps and rests) and `reach`",
 "(a part and those it needs).",
@@ -138755,6 +139027,28 @@
 ["comment","an object literal's key",[],[]],
 
 ["comment","read whole, below",[],[]],
+
+["comment",[
+"── The kits a component's files use ────────────────────────────────────────",
+"PAGE is what every page has run before a component starts (gh-boot.js, BOOT), and",
+"APP what the app has run too: its build's list and the page's own."
+],[],[]],
+
+["comment","A name on `window`, and the lib files that put it there.",[],[]],
+
+["comment",[
+"The reads of a kit's name that would find nothing on a page where no other file has",
+"loaded that kit: `files` are one component's, and `ready` what has run before it. A",
+"file asks for a kit by its path, or by calling a function of the component that names",
+"that path (`this._watchKits()`). A read with no such call in its file is `never asked",
+"for`. One whose own function asks, but only after it, is `used before it is asked for`:",
+"`window.Notes.load(await this._noteStore())` looks Notes up first. A read that is ready",
+"for nothing (`window.X?.`, `window.X && …`, `if (!window.X) return`) is left alone."
+],[],[]],
+
+["comment","a function's name -> the files it names",[],[]],
+
+["comment","Each read, with the nodes around it, outermost first.",[],[]],
 
 ["comment","A part brings its members' starting values, so one set before it opens is lost.",[],[]]
 ]],
@@ -153246,6 +153540,12 @@
 ["comment","display:none: the width goes to 0 and the engine resets scrollLeft.",[],[]],
 
 ["comment",[
+"The Stage's Compare opened on the second of three files headed itself, and",
+"copied, the first pair: its slide draws in the deck's first frame, before the",
+"track has been moved to where it opens, and it asks the deck where it is."
+],[],[]],
+
+["comment",[
 "Owner report, 2026-12-16: the Held tab still opened change blocks on `old`",
 "with `inline` lit, after the fix above. The tab regroups its list when the",
 "matters arrive, and its strip's keyed x-for moves each card element: remove",
@@ -156633,7 +156933,10 @@
 
 ["comment","The launcher around the pane, less everything but whether it is open.",[],[]],
 
-["comment","The shell's view changes, and the bundle holds no model for this one.",[],[]],
+["comment",[
+"The shell's view changes, and the bundle holds no model for this one.",
+"The shell is the component's own scope, as app/index.html's init gives it."
+],[],[]],
 
 ["comment","Alpine runs timers of its own, so a run cannot tell these.",[],[]]
 ]],
@@ -157124,6 +157427,12 @@
 "stands, the same mode chosen again draws afresh, a library that does not load",
 "is said, what a mode leaves outside its pane goes when the mode does, and a",
 "file's bytes are asked for under its own name at the ref its text is read at."
+],[],[]],
+
+["comment",[
+"Found by a review of the rewrite: with the file in srcdoc, a tap on a contents",
+"link showed the page holding the viewer in the file's place. jsdom does not",
+"follow links, so this runs the script the file is given and reads where it goes."
 ],[],[]]
 ]],
 ["node/test/viewer-mount.test.mjs",[
@@ -158554,6 +158863,11 @@
 "web-tools#2435 looked clean while a colon and a space in one `run:` line kept the",
 "suite from starting. This runs where the suite runs, so for test.yml itself it",
 "speaks in a local run and not on GitHub."
+],[],[]],
+
+["comment",[
+"A public repository's caches and artifacts can be read outside it, so a job",
+"that holds a token for private repositories leaves nothing there."
 ],[],[]]
 ]],
 ["node/test/workspace-paths.test.mjs",[
@@ -167522,8 +167836,8 @@
 "run's pictures as a deck, full size. A payload's shared input leads the list",
 "and the strip as a card of its own.",
 "",
-"As a lineup, where every run took the same assignments (its outputs share",
-"their ids across runs), a row of pills under the header picks one, whose",
+"With shared assignments, where every run took the same ones (its outputs",
+"share their ids across runs), a row of pills under the header picks one, whose",
 "question is the header's subtitle, and every card draws that assignment:",
 "tabs for its picture, sized to fit, its text as Markdown, and the run's",
 "input for it, over a footer with the output's flair, verdict and note. A",
@@ -167602,8 +167916,8 @@
 ],[],[]],
 
 ["comment",[
-"A lineup: as versions, every run holds the same outputs by id, each an",
-"assignment every run took. Named by its id, asked by its title."
+"Shared assignments: as versions, every run holds the same outputs by id,",
+"each an assignment every run took. Named by its id, asked by its title."
 ],[],[]],
 
 ["comment","The tags' one width, so every output's text starts at one edge (rule 15).",[],[]],
@@ -167629,7 +167943,7 @@
 "theme's own pale info and success do not. The icon's tip is its label."
 ],[],[]],
 
-["comment","The lineup's open assignment, from #asg= or the first.",[],[]],
+["comment","The open one of the shared assignments, from #asg= or the first.",[],[]],
 
 ["comment",[
 "A badge's colours: primary on the card's own output, as its tab and the",
@@ -167738,7 +168052,7 @@
 ["comment","A tab opens its pane at its top, in every card that shows the run.",[],[]],
 
 ["comment",[
-"── the lineup ──────────────────────────────────────────────────────────",
+"── shared assignments ──────────────────────────────────────────────────",
 "A text as Markdown, through the Guide Renderer, its HTML cleaned as a",
 "sketch's is; plain text where marked did not load."
 ],[],[]],
@@ -167751,7 +168065,7 @@
 ],[],[]],
 
 ["comment",[
-"A text lineup: every output is words, with no picture. Its versions",
+"Text assignments: every output is words, with no picture. Their versions",
 "(a 20- and a 50-word one, say) are tabs in each run's row, so one swipe",
 "walks every version of every run; by author, a run's card holds all of",
 "its versions in order instead."
@@ -167781,7 +168095,7 @@
 ],[],[]],
 
 ["comment",[
-"A text lineup's card: one version, or by author every version in order,",
+"A card of text assignments: one version, or by author every version in order,",
 "each over its note."
 ],[],[]],
 
@@ -167842,7 +168156,7 @@
 ],[],[]],
 
 ["comment",[
-"A text lineup's background, over the list behind its own button: the",
+"The background of text assignments, over the list behind its own button: the",
 "diagram, the roster (each name drops its writer's panel) and the prompt."
 ],[],[]],
 
@@ -167869,7 +168183,7 @@
 ],[],[]],
 
 ["comment",[
-"Every card showing a lineup drawn again, after a tab or an assignment",
+"Every card showing an assignment drawn again, after a tab or an assignment",
 "changed."
 ],[],[]],
 
@@ -167877,8 +168191,8 @@
 
 ["comment",[
 "Every run's pictures as one deck, run by run, at the one tapped, each",
-"over its words; over an open deck it is a level down. In a lineup, the",
-"open assignment's pictures alone."
+"over its words; over an open deck it is a level down. With shared assignments,",
+"the open assignment's pictures alone."
 ],[],[]],
 
 ["comment","A card already showing the run keeps its input where it was and glides.",[],[]],
@@ -167902,7 +168216,7 @@
 
 ["comment",[
 "── mount ───────────────────────────────────────────────────────────────",
-"A lineup's texts are Markdown; without marked they show as written."
+"An assignment's texts are Markdown; without marked they show as written."
 ],[],[]],
 
 ["comment",[
@@ -167917,7 +168231,7 @@
 
 ["comment",[
 "Versions show every output on the run's card: no tabs, no places.",
-"A text lineup's versions are tabs too, by version; by author, none."
+"The versions of text assignments are tabs too, by version; by author, none."
 ],[],[]],
 
 ["comment",[
@@ -167935,8 +168249,8 @@
 ],[],[]],
 
 ["comment",[
-"A lineup's card tabs sit in the head row, before the counter.",
-"A text lineup's head is its group's icon, the run and the version."
+"An assignment's card tabs sit in the head row, before the counter.",
+"For text assignments the head is its group's icon, the run and the version."
 ],[],[]],
 
 ["comment",[
@@ -169284,6 +169598,8 @@
 "?use=<branch|tag|sha> pins the lib chain to a ref for previewing edits."
 ],[],[]],
 
+["comment","no Alpine here to say the page has started",[],[]],
+
 ["comment","A table: a tap lands on a link, the row is three levels up.",[],[]],
 
 ["comment","A card grid: the card is what you mean, the tap lands on a word.",[],[]],
@@ -169817,6 +170133,8 @@
 ],[],[]],
 
 ["comment","?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.",[],[]],
+
+["comment","no Alpine here to say the page has started",[],[]],
 
 ["comment",[
 "data-slot names the unit slot an element fills (web-tools",
@@ -178188,6 +178506,27 @@
 "would move every score whenever the format document is edited."
 ],[],[]]
 ]],
+["python/held-wording.py",[
+["header",[
+"Count the documentation changes held for the owner's approval, day by day.",
+"",
+"A documentation change waits in web-tools-private's `propositions/` store, one",
+"entry per document. This writes, for the end of each day (UTC), how many",
+"entries were held, their median age, and how many were older than seven days:",
+"the file the Program view's Measures tab draws.",
+"",
+"    python3 python/held-wording.py [--store <web-tools-private checkout>]",
+"        [--out state/held-wording.json] [--now 2026-12-27T00:00:00Z]",
+"",
+"An entry is held from its `created` until its `closed.at`. Both dates stay in",
+"the records, so every run recounts every day and no earlier output is read.",
+"`doc-holds/`, the store before 2026-12-24, keeps the entries closed by then.",
+"The checkout is read as it stands; bring it to `main` first. Without --out the",
+"JSON goes to standard output."
+],[],[]],
+
+["docstring","(held from, held until or None) for each held change on record.",[],[]]
+]],
 ["python/look-link.py",[
 ["header",[
 "Make a look link for a page, and check its anchors against the page's source.",
@@ -184814,6 +185153,49 @@
 ["docstring","Open records whose current Next: names the session, with each record's Goal and Next.",[],[]],
 
 ["docstring","What waits on the session: drafts its program keeps, then open records whose Next: names it.",[],[]]
+]],
+["skills/naming/check-names.py",[
+["header",[
+"Look up candidate names: what each already means, where it is used, since when.",
+"",
+"    python3 skills/naming/check-names.py \"session pipeline\" digest",
+"        [--repo DIR ...] [--web-tools DIR] [--invocations FILE]",
+"        [--hits N] [--since-when] [--json]",
+"",
+"For each candidate it reports:",
+"",
+"  Glossary     its rows in docs/glossary/terms.csv (as a term, or as another",
+"               term's variant) and senses.csv, a retired sense with what",
+"               replaced it.",
+"  Invocations  the words the owner uses as requests (lists/invocations.json in",
+"               web-tools-private): an entry with that text, or one whose",
+"               patterns match the candidate.",
+"  Taken        a skill, agent, registry, page or app route with that name.",
+"  Files        in each repository, how many tracked files use it, less dist/",
+"               and node_modules/. --hits N quotes a line from N of them.",
+"  First use    with --since-when, the oldest commit that added it, for each",
+"               repository that uses it. It reads history, so it is slow. In a",
+"               shallow clone the oldest commit at hand is not the first use,",
+"               and the report says so. A partial clone's history is not read.",
+"",
+"A candidate is matched as whole words in any case. The words of a longer one",
+"may be joined by a space, a hyphen or an underscore. A plural is another",
+"candidate. The script reports what it finds and ranks nothing.",
+"",
+"Repositories default to the web-tools checkout and those beside it. The",
+"glossary is read from that checkout: the one this file is in, else one at or",
+"above the working folder. A source that is not found is named, never skipped",
+"in silence. No network, no writes."
+],["docs/glossary/terms.csv"],[]],
+
+["comment",[
+"Reading history in a partial clone makes git download each file version it",
+"lacks. With no protocol allowed, git fails there instead."
+],[],[]],
+
+["comment","A second checkout of web-tools would count each of its files twice.",[],[]],
+
+["comment","A shallow clone's first commit appears to add every file it holds.",[],[]]
 ]],
 ["skills/notes/board.py",[
 ["header",[
