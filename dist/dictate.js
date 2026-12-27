@@ -485,6 +485,7 @@ class GH {
     GH._freshLive.clear();
     GH._etags.clear();
     GH._blobCache.clear();
+    GH._failing.clear();
     authScopes.clear();
     nextAuthScope = 1;
   }
@@ -556,8 +557,42 @@ class GH {
       detail = [message, ...(errors || []).map((x) => x.message || [x.field, x.code].join(' '))].filter(Boolean).join(': ');
     } catch {}
     try { window.__noteApiError?.(url, res.status, detail); } catch {}
-    return Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),
+    const error = Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),
       { status: res.status, detail, rateRemaining: limit == null ? null : Number(limit) });
+    const failing = GH._failing.get(url);
+    if (failing) failing.error = error;
+    return error;
+  }
+
+  // AN ADDRESS THAT KEEPS FAILING IS NOT ASKED WITHOUT END. A list that asks for
+  // what it lacks each time it is drawn, and is drawn again when the answer fails,
+  // asked for one pull request 451 times in 30 seconds (2026-12-27); an hour of it
+  // is more calls than GitHub allows. So a read that has failed BRAKE.fails times
+  // within BRAKE.ms fails again with the last failure, after a pause that slows such
+  // a loop down, and no call is made. The error keeps its status and says it was not
+  // asked again (`again`) and when it last was (`at`). A reader's own tap still asks,
+  // once a second at most. A read that succeeds, any write, or another token
+  // (memoClear) starts the count over.
+  static BRAKE = { fails: 5, ms: 60000, pause: 1000 };
+  static _failing = new Map();   // address -> { at: [when it failed], error }
+  static _tapped() { try { return !!navigator.userActivation?.isActive; } catch { return false; } }
+  static _failed(url, error) {
+    const now = Date.now(), F = GH._failing, was = F.get(url);
+    F.delete(url);
+    F.set(url, { at: [...(was?.at || []).filter(t => now - t < GH.BRAKE.ms), now], error: error || was?.error, said: was?.said });
+    if (F.size > 500) F.delete(F.keys().next().value);
+  }
+  // Undefined for an address that may be asked, so that no wait comes between a call and
+  // the job whose stack names it (gh-boot.js, __jobOf); else a promise that fails.
+  static _held(url) {
+    const { fails, ms, pause } = GH.BRAKE, now = Date.now(), f = GH._failing.get(url);
+    if (!f?.error || f.at.filter(t => now - t < ms).length < fails) return;
+    const last = f.at.at(-1);
+    if (GH._tapped() && now - last >= pause) return;
+    if (!f.said) { f.said = true; try { window.__note?.(f.error, { where: 'gh-api.js', why: 'Not asked again for a minute, after ' + fails + ' failures: ' + url.replace(/^https:\/\/api\.github\.com\/(repos\/)?/, '').replace(/\?.*$/, '') }); } catch {} }
+    const e = new Error(f.error.message + `. It failed ${fails} times within a minute, so it was not asked again`);
+    Object.assign(e, { status: f.error.status, detail: f.error.detail, rateRemaining: f.error.rateRemaining, cause: f.error.cause, again: true, at: last });
+    return new Promise((_, no) => setTimeout(() => no(e), pause));
   }
 
   // One fetch, retried once on a dropped connection when the call is a read.
@@ -574,13 +609,21 @@ class GH {
       window.__ghCaller = caller;
       try { return fetch(url, { headers: this.headers, ...init }); } finally { window.__ghCaller = was; }
     };
+    const held = method === 'GET' && GH._held(url);
+    if (held) await held;
     for (let attempt = 1; ; attempt++) {
-      try { return await send(); }
-      catch (e) {
+      try {
+        const res = await send();
+        if (method !== 'GET') { if (res.ok) GH._failing.clear(); }
+        else if (res.status >= 400) GH._failed(url);
+        else GH._failing.delete(url);
+        return res;
+      } catch (e) {
         if (idempotent && attempt === 1) { await new Promise(r => setTimeout(r, 600)); continue; }
         const err = new Error(`Network error on ${method} ${path}: ${e?.message || e}`);
         err.status = 0;
         err.cause = e;
+        if (method === 'GET') GH._failed(url, err);
         throw err;
       }
     }
@@ -22584,6 +22627,7 @@ export default class GH {\n\
     GH._freshLive.clear();\n\
     GH._etags.clear();\n\
     GH._blobCache.clear();\n\
+    GH._failing.clear();\n\
     authScopes.clear();\n\
     nextAuthScope = 1;\n\
   }\n\
@@ -22655,8 +22699,42 @@ export default class GH {\n\
       detail = [message, ...(errors || []).map((x) => x.message || [x.field, x.code].join(' '))].filter(Boolean).join(': ');\n\
     } catch {}\n\
     try { window.__noteApiError?.(url, res.status, detail); } catch {}\n\
-    return Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),\n\
+    const error = Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),\n\
       { status: res.status, detail, rateRemaining: limit == null ? null : Number(limit) });\n\
+    const failing = GH._failing.get(url);\n\
+    if (failing) failing.error = error;\n\
+    return error;\n\
+  }\n\
+\n\
+  // AN ADDRESS THAT KEEPS FAILING IS NOT ASKED WITHOUT END. A list that asks for\n\
+  // what it lacks each time it is drawn, and is drawn again when the answer fails,\n\
+  // asked for one pull request 451 times in 30 seconds (2026-12-27); an hour of it\n\
+  // is more calls than GitHub allows. So a read that has failed BRAKE.fails times\n\
+  // within BRAKE.ms fails again with the last failure, after a pause that slows such\n\
+  // a loop down, and no call is made. The error keeps its status and says it was not\n\
+  // asked again (`again`) and when it last was (`at`). A reader's own tap still asks,\n\
+  // once a second at most. A read that succeeds, any write, or another token\n\
+  // (memoClear) starts the count over.\n\
+  static BRAKE = { fails: 5, ms: 60000, pause: 1000 };\n\
+  static _failing = new Map();   // address -> { at: [when it failed], error }\n\
+  static _tapped() { try { return !!navigator.userActivation?.isActive; } catch { return false; } }\n\
+  static _failed(url, error) {\n\
+    const now = Date.now(), F = GH._failing, was = F.get(url);\n\
+    F.delete(url);\n\
+    F.set(url, { at: [...(was?.at || []).filter(t => now - t < GH.BRAKE.ms), now], error: error || was?.error, said: was?.said });\n\
+    if (F.size > 500) F.delete(F.keys().next().value);\n\
+  }\n\
+  // Undefined for an address that may be asked, so that no wait comes between a call and\n\
+  // the job whose stack names it (gh-boot.js, __jobOf); else a promise that fails.\n\
+  static _held(url) {\n\
+    const { fails, ms, pause } = GH.BRAKE, now = Date.now(), f = GH._failing.get(url);\n\
+    if (!f?.error || f.at.filter(t => now - t < ms).length < fails) return;\n\
+    const last = f.at.at(-1);\n\
+    if (GH._tapped() && now - last >= pause) return;\n\
+    if (!f.said) { f.said = true; try { window.__note?.(f.error, { where: 'gh-api.js', why: 'Not asked again for a minute, after ' + fails + ' failures: ' + url.replace(/^https:\\/\\/api\\.github\\.com\\/(repos\\/)?/, '').replace(/\\?.*$/, '') }); } catch {} }\n\
+    const e = new Error(f.error.message + `. It failed ${fails} times within a minute, so it was not asked again`);\n\
+    Object.assign(e, { status: f.error.status, detail: f.error.detail, rateRemaining: f.error.rateRemaining, cause: f.error.cause, again: true, at: last });\n\
+    return new Promise((_, no) => setTimeout(() => no(e), pause));\n\
   }\n\
 \n\
   // One fetch, retried once on a dropped connection when the call is a read.\n\
@@ -22673,13 +22751,21 @@ export default class GH {\n\
       window.__ghCaller = caller;\n\
       try { return fetch(url, { headers: this.headers, ...init }); } finally { window.__ghCaller = was; }\n\
     };\n\
+    const held = method === 'GET' && GH._held(url);\n\
+    if (held) await held;\n\
     for (let attempt = 1; ; attempt++) {\n\
-      try { return await send(); }\n\
-      catch (e) {\n\
+      try {\n\
+        const res = await send();\n\
+        if (method !== 'GET') { if (res.ok) GH._failing.clear(); }\n\
+        else if (res.status >= 400) GH._failed(url);\n\
+        else GH._failing.delete(url);\n\
+        return res;\n\
+      } catch (e) {\n\
         if (idempotent && attempt === 1) { await new Promise(r => setTimeout(r, 600)); continue; }\n\
         const err = new Error(`Network error on ${method} ${path}: ${e?.message || e}`);\n\
         err.status = 0;\n\
         err.cause = e;\n\
+        if (method === 'GET') GH._failed(url, err);\n\
         throw err;\n\
       }\n\
     }\n\

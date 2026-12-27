@@ -479,7 +479,8 @@ test('the Data tab is built only while open, with no timer and one listener', as
   assert.equal(gh.reads.length, 0, 'a declared model needs no read');
 
   // The shell's view changes, and the bundle holds no model for this one.
-  window.__app = window.Alpine.reactive({ view });
+  // The shell is the component's own scope, as app/index.html's init gives it.
+  window.__app = (await mount(window, `<div x-data="{ view: 'one', listsTab: 'todo' }"></div>`)).data;
   data.open = false; await tick(); assert.ok(!tab(), 'shut, it is taken down');
   data.open = true; await until(() => at('row'), 'the model again');
   view = window.__app.view = 'inquiries';
@@ -494,6 +495,9 @@ test('the Data tab is built only while open, with no timer and one listener', as
   await until(() => at('row'), 'the model the bundle left out');
   assert.equal(gh.reads.length, 2, 'Try again does');
   assert.match(at('row').textContent, /inquiry/);
+  window.history.replaceState(null, '', '?view=inquiries&tab=done');
+  window.__app.listsTab = 'done';
+  await until(() => /inquiries \/ done/.test(at('view').textContent), 'a tab inside the view');
 
   data.activeTab = 'session'; await tick();
   assert.ok(!tab(), 'another tab takes it down too');
