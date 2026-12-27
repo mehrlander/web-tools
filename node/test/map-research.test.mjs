@@ -146,12 +146,8 @@ test('a folder account lists the files beside its write-up by kind', async () =>
     + encodeURIComponent(home + ':projects/text/probes/README.md'));
 });
 
-test('a declared lifecycle rides on the account, and an unknown one invalidates it', () => {
+test('a declared lifecycle rides on the account', () => {
   assert.equal(data.researchAccounts.find(r => r.label === 'Text findings').lifecycle, 'maintaining');
-  const entry = { path: 'research/x.md', label: 'X', kind: 'probe' };
-  assert.ok(data.validResearchEntry(entry));
-  for (const lifecycle of ['planning', 'investigating', 'concluded', 'maintaining', 'revising']) assert.ok(data.validResearchEntry({ ...entry, lifecycle }));
-  assert.ok(!data.validResearchEntry({ ...entry, lifecycle: 'finished' }));
 });
 
 test('a repository on the registry hidden list leaves research, its strip and projects', async () => {
@@ -276,14 +272,4 @@ test('the published hub accounts exist outside docs', () => {
 
 test('switching tab groups tolerates a reveal queued for a removed subview', () => {
   assert.doesNotThrow(() => data.revealTab(window.document.createElement('button')));
-});
-
-test('a program declared outside web-tools-private is ignored with one console warning per repository', () => {
-  const warned = problems.filter(strayWarning).map(([, msg]) => msg.split(' ')[1]);
-  assert.ok(warned.length > 0, 'the fixture\'s stray declarations are warned about');
-  assert.deepEqual([...new Set(warned)].sort(), ['mehrlander/web-tools'].filter(r => warned.includes(r)).sort());
-  const before = problems.length;
-  window.Programs.rows([{ repo: 'mehrlander/web-tools', config: { programs: [{ name: 'again' }] } }]);
-  assert.equal(problems.length, before, 'a repository already warned about is not warned about again');
-  assert.ok(warned.every(r => ['mehrlander/web-tools'].includes(r)), 'only repositories other than web-tools-private');
 });

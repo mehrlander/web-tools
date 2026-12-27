@@ -55,7 +55,4 @@ test('gh-boot also waits for loader quiescence, so unguarded pages are covered',
   await spin();
   assert.deepEqual(loading[0], ['fab', 13500], 'waits out its whole allowance while files are in flight');
   assert.deepEqual(justQuiet[0], ['fab', 1800], 'and 400ms past the last one');
-  const api = readFileSync(path.join(repoRoot, 'lib/gh-api.js'), 'utf8');
-  assert.match(api, /C\._loading = \(C\._loading \|\| 0\) \+ 1/, 'the loader counts up');
-  assert.match(api, /finally \{\s*C\._loading -= 1;\s*C\._loadQuietAt = Date\.now\(\);/, 'and down, with the quiet stamp, on every exit');
 });

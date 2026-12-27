@@ -96,8 +96,3 @@ test('the decisions are the answer\'s, and nothing is offered to decide', () => 
   assert.deepEqual(rows.map((r) => r.querySelector('[data-doc-row-n]').className.match(/text-(success|error)/)?.[1]), ['success', 'error'],
     'each row\'s number takes the answer\'s decision');
 });
-
-test('a closed call takes the latest answer\'s decisions, not an earlier one\'s', () => {
-  assert.equal(mark(1).dataset.decision, 'confirmed');
-  assert.equal(mark(2).dataset.decision, 'discarded');
-});

@@ -303,7 +303,7 @@
           "freshness": "tip",
           "copy": true,
           "goes": true,
-          "note": "held byte-identical by two tests, not one: portable-manifest.test.mjs and derived-artifacts.test.mjs."
+          "note": "held byte-identical by derived-artifacts.test.mjs."
         },
         {
           "id": "clone-docs",

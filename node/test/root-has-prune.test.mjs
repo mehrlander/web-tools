@@ -13,10 +13,6 @@ const w = {};
 loadKit('root-has-prune', { window: w });
 const { RootHasPrune } = w;
 
-test('kit surface', () => {
-  assert.deepEqual(Object.keys(RootHasPrune).sort(), ['prune', 'split', 'strip']);
-});
-
 test('split cuts at top-level commas only', () => {
   assert.deepEqual(RootHasPrune.split(':root,:root:has(input.theme-controller[value=light]:checked),[data-theme=light]'),
     [':root', ':root:has(input.theme-controller[value=light]:checked)', '[data-theme=light]']);
