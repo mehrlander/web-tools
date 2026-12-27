@@ -16936,7 +16936,8 @@ const registerFab = function() {\n\
         if (this.stow === 'out' || this.stow === 'at') return 'transform:' + this.STOWED;\n\
         if (this.tuckNow) return 'transform:none';\n\
         const c = this.dropCentred ? this.dropShift : null;\n\
-        const lift = this.launchLift, foot = !this.bottom && this.subjectFoot;\n\
+\n\
+        const lift = this.launchLift, foot = !this.bottom && (this.subjectFoot || (lift && getComputedStyle(document.body).getPropertyValue('--fab-bottom').trim()));\n\
         return (foot ? `--fab-bottom:calc(${foot} + ${lift}px);` : lift ? `--fab-bottom:${this.HOME + lift}px;` : '') + `transform:translate(${this.x + (f ? f.dx : 0) + (c ? c.dx : 0)}px,${this.yShown + (f ? f.dy : 0) + (c ? c.dy : 0)}px)`;\n\
       },\n\
  \n\
@@ -63373,7 +63374,17 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
 \n\
+\n\
+\n\
+ \n\
+      _timed(outcome) {\n\
+        this.$nextTick(() => {\n\
+          const at = this.$root?.getBoundingClientRect();\n\
+          if (at?.width && at.left < window.innerWidth && at.right > 0) window.__loadReady?.('session', 'content', outcome);\n\
+        });\n\
+      },\n\
       async load() {\n\
+        if (this.framed || window.__app) window.__loadAsk?.('session');\n\
         this.loading = true; this.err = ''; this.archiving = '';\n\
         try {\n\
 \n\
@@ -63407,7 +63418,8 @@ document.addEventListener('alpine:init', function() {\n\
           this.settle();\n\
         } catch (e) {\n\
           this.err = 'Could not open ' + (this.id || this.branch || this.path) + ': ' + window.GH.why(e);\n\
-        } finally { this.loading = false; this.archiving = ''; }\n\
+          window.__note?.(e, { where: WHERE, why: 'The session ' + (this.id || this.branch || this.path) + ' is not shown' });\n\
+        } finally { this.loading = false; this.archiving = ''; this._timed(this.err ? 'failed' : 'content'); }\n\
       },\n\
 \n\
  \n\
@@ -82995,8 +83007,8 @@ try {\n\
     let drafts = [];\n\
     try { drafts = Object.keys(localStorage).filter((k) => DRAFTS.test(k)); } catch {}\n\
     const n = drafts.length, them = n === 1 ? 'The unsaved draft' : 'The ' + n + ' unsaved drafts';\n\
-    if (!confirm('Remove the saved GitHub token from this browser?' + (n ? ' ' + them + ' on this device will stay.' : ''))) return false;\n\
-    if (n && confirm(them + ' can be deleted too. There is no other copy. Delete ' + (n === 1 ? 'it' : 'them') + '?')) for (const k of drafts) localStorage.removeItem(k);\n\
+    if (!window.confirm('Remove the saved GitHub token from this browser?' + (n ? ' ' + them + ' on this device will stay.' : ''))) return false;\n\
+    if (n && window.confirm(them + ' can be deleted too. There is no other copy. Delete ' + (n === 1 ? 'it' : 'them') + '?')) for (const k of drafts) localStorage.removeItem(k);\n\
     writeSaved('');\n\
     return true;\n\
   };\n\
@@ -129830,7 +129842,16 @@ window.FabTuck = {\n\
   };\n\
 \n\
   const encode = async (text) => toB64url(await gzip(text));\n\
-  const decode = async (s) => gunzip(fromB64url(s));\n\
+ \n\
+ \n\
+  const decode = async (s) => {\n\
+    try { return await gunzip(fromB64url(s)); }\n\
+    catch (cause) {\n\
+      const e = new Error('This link was cut short or is damaged, so what it carries cannot be read', { cause });\n\
+      window.__note?.(e, { where: 'kits/gz-payload.js', why: 'What the link carries is not shown' });\n\
+      throw e;\n\
+    }\n\
+  };\n\
   const encodeJson = async (value) => encode(JSON.stringify(value));\n\
   const decodeJson = async (s) => JSON.parse(await decode(s));\n\
 \n\

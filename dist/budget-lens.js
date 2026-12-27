@@ -3186,8 +3186,8 @@ window.copy.text = (text) => {\n\
     let drafts = [];\n\
     try { drafts = Object.keys(localStorage).filter((k) => DRAFTS.test(k)); } catch {}\n\
     const n = drafts.length, them = n === 1 ? 'The unsaved draft' : 'The ' + n + ' unsaved drafts';\n\
-    if (!confirm('Remove the saved GitHub token from this browser?' + (n ? ' ' + them + ' on this device will stay.' : ''))) return false;\n\
-    if (n && confirm(them + ' can be deleted too. There is no other copy. Delete ' + (n === 1 ? 'it' : 'them') + '?')) for (const k of drafts) localStorage.removeItem(k);\n\
+    if (!window.confirm('Remove the saved GitHub token from this browser?' + (n ? ' ' + them + ' on this device will stay.' : ''))) return false;\n\
+    if (n && window.confirm(them + ' can be deleted too. There is no other copy. Delete ' + (n === 1 ? 'it' : 'them') + '?')) for (const k of drafts) localStorage.removeItem(k);\n\
     writeSaved('');\n\
     return true;\n\
   };\n\

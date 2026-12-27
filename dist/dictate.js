@@ -2726,8 +2726,8 @@ return (async () => {\n\
     let drafts = [];\n\
     try { drafts = Object.keys(localStorage).filter((k) => DRAFTS.test(k)); } catch {}\n\
     const n = drafts.length, them = n === 1 ? 'The unsaved draft' : 'The ' + n + ' unsaved drafts';\n\
-    if (!confirm('Remove the saved GitHub token from this browser?' + (n ? ' ' + them + ' on this device will stay.' : ''))) return false;\n\
-    if (n && confirm(them + ' can be deleted too. There is no other copy. Delete ' + (n === 1 ? 'it' : 'them') + '?')) for (const k of drafts) localStorage.removeItem(k);\n\
+    if (!window.confirm('Remove the saved GitHub token from this browser?' + (n ? ' ' + them + ' on this device will stay.' : ''))) return false;\n\
+    if (n && window.confirm(them + ' can be deleted too. There is no other copy. Delete ' + (n === 1 ? 'it' : 'them') + '?')) for (const k of drafts) localStorage.removeItem(k);\n\
     writeSaved('');\n\
     return true;\n\
   };\n\
@@ -31559,7 +31559,16 @@ if (boot) {\n\
   };\n\
 \n\
   const encode = async (text) => toB64url(await gzip(text));\n\
-  const decode = async (s) => gunzip(fromB64url(s));\n\
+  // A link cut short on its way fails here, and Chrome's word for that is\n\
+  // \"Failed to fetch\", though nothing was fetched.\n\
+  const decode = async (s) => {\n\
+    try { return await gunzip(fromB64url(s)); }\n\
+    catch (cause) {\n\
+      const e = new Error('This link was cut short or is damaged, so what it carries cannot be read', { cause });\n\
+      window.__note?.(e, { where: 'kits/gz-payload.js', why: 'What the link carries is not shown' });\n\
+      throw e;\n\
+    }\n\
+  };\n\
   const encodeJson = async (value) => encode(JSON.stringify(value));\n\
   const decodeJson = async (s) => JSON.parse(await decode(s));\n\
 \n\
