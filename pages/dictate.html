@@ -2693,10 +2693,14 @@
         if (!this.typing) return;
         const k = this.$refs.sink, old = this._sinkVal ?? '', nw = k.value, base = this._sinkBase ?? 0;
         if (old === nw) return;
-        let p = 0;
-        while (p < old.length && p < nw.length && old[p] === nw[p]) p++;
+        // The sink's caret stands where the edit ended, so what follows it is
+        // matched first. Matched from the front, a space typed before a space or
+        // a letter before its double read as the one after it, and the caret went
+        // past it: a word typed between two others joined the second.
         let q = 0;
-        while (q < old.length - p && q < nw.length - p && old[old.length - 1 - q] === nw[nw.length - 1 - q]) q++;
+        while (q < nw.length - k.selectionEnd && q < old.length && old[old.length - 1 - q] === nw[nw.length - 1 - q]) q++;
+        let p = 0;
+        while (p < old.length - q && p < nw.length - q && old[p] === nw[p]) p++;
         const a = base + p, b = base + old.length - q, ins = nw.slice(p, nw.length - q);
         const r = this.d.range;
         const atCaret = r && r.start === r.end && r.start === b;
