@@ -1746,9 +1746,9 @@ document.addEventListener('click',function(e){
 
   // Nothing of a version this link chose runs until lib/own-version.js, from
   // the deployed site, answers for it: the versions given here, and those of
-  // SELECTED and of a renderer around this one. '' when it may, else the reason.
+  // SELECTED and of a renderer around this one. null when it may, else the error.
   const refusal = named => import('../lib/own-version.js').then(m => m.own([...named(m), [DATA_VIEWER_REPO, window.__lib],
-    ...Object.entries(SELECTED).map(([k, ref]) => [k.split(':')[0], ref])])).then(() => '', e => e.message);
+    ...Object.entries(SELECTED).map(([k, ref]) => [k.split(':')[0], ref])])).then(() => null, e => e);
 
   async function showAddress(addr) {
     const late = turn();
@@ -1823,7 +1823,7 @@ document.addEventListener('click',function(e){
     }
     const no = await refused;
     if (late()) return;
-    if (no) return showEmpty(no);
+    if (no && !no.commit) return showEmpty(no.message);
     // Inline the page's relative script/CSS deps from the same ref, so a
     // private/un-deployed page that uses ordinary references renders whole.
     // A dependency's ref: the selection for it, else the ref the ADDRESS named.
@@ -1847,13 +1847,20 @@ document.addEventListener('click',function(e){
     // Only an address the link carries runs top-level. One pasted into the
     // panel has no URL to reload from, and pasted text reaches here with its
     // payload in the fragment, which must stay opaque in a frame.
-    if (TOP && !forcedWidth && topHidden().some(k => k !== 'top' && param(k))) {
+    if (TOP && !no && !forcedWidth && topHidden().some(k => k !== 'top' && param(k))) {
       topAddressInQuery(pageFrag);
       // withLook runs on addressHtml's output: addressHtml writes its prelude at the first <head> or <html> in its text.
       return writeTop(await withLook(addressHtml(baked, { ...opts, top: { addr, repo: repoKey, path } }), pageFrag, lib, true, baked));
     }
     const shown = await withLook(addressHtml(baked, opts), pageFrag, lib);
     if (late()) return;
+    // A commit nobody vouched for is drawn as a payload is: it runs, and cannot
+    // read what this site keeps. The mark at the top says so.
+    if (no) {
+      showHtml(shown, pageFrag);
+      tossLinkFn = async () => absUrl('#gh=' + addr);
+      return say(no.message + ' The page is shown without it.');
+    }
     showTrusted(shown, 'Toss · ' + name + (ref ? '@' + ref : '') + '/' + path, addr, pageFrag);
     if (unread.length) say('Shown without ' + unread.map(u => u.path.split('/').pop() + ' (' + (u.error?.message || u.error) + ')').join(', ') + ', which could not be read.');
     // A pinned address's branch rides on the subject, so the FAB can tell
@@ -1993,7 +2000,7 @@ document.addEventListener('click',function(e){
   async function dataRuntime(ref) {
     if (!dataRuntimes.has(ref)) dataRuntimes.set(ref, (async () => {
       const refused = await refusal(() => [[DATA_VIEWER_REPO, ref]]);
-      if (refused) throw new Error(refused);
+      if (refused) throw refused;
       await import('https://mehrlander.github.io/web-tools/lib/entry.js?ref=main');
       await window.gh.load('alpine-bundle.js', { retry: true });
       if (!window.Alpine?.directive) await new Promise(resolve => document.addEventListener('alpine:initialized', resolve, { once: true }));
