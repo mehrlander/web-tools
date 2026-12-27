@@ -1385,7 +1385,15 @@ return (async () => {\n\
   };\n\
   const viewName = () => { try { return String((window.__trafficWhere && window.__trafficWhere()) || pageName()); } catch (e) { return ''; } };\n\
   let keeping = true, visit = '';\n\
-  const keptDays = window.__keptDays = () => { try { return JSON.parse(localStorage.getItem(KEPT.key)) || {}; } catch (e) { return {}; } };\n\
+ \n\
+  const sound = (d) => !!d && ['failures', 'loads', 'openings', 'pages'].every((k) => Array.isArray(d[k])) && Number.isFinite(d.leftOut)\n\
+    && d.failures.every((f) => f && [f.where, f.why, f.message].every((x) => typeof x === 'string') && Array.isArray(f.views) && f.visits && f.count > 0)\n\
+    && [...d.loads, ...d.openings].every((r) => r && r.ms >= 0);\n\
+  const keptDays = window.__keptDays = () => {\n\
+    let kept = null;\n\
+    try { kept = JSON.parse(localStorage.getItem(KEPT.key)); } catch (e) {   }\n\
+    return Object.fromEntries(Object.entries(kept || {}).filter(([k, d]) => /^\\d{4}-\\d\\d-\\d\\d$/.test(k) && sound(d)));\n\
+  };\n\
   const keepToday = (change) => {\n\
     if (!keeping) return;\n\
     try {\n\
@@ -1422,14 +1430,18 @@ return (async () => {\n\
   const sameFailure = (n) => [n.where, n.why, n.message.replace(/\\d+/g, '#')].join('\\n');\n\
 \n\
  \n\
-  let waiting = [], keepT = 0;\n\
+  let waiting = [], keepT = 0, failures = 0;\n\
   const met = new Set();\n\
   const keepFailures = () => {\n\
     clearTimeout(keepT); keepT = 0;\n\
     const rows = waiting.splice(0);\n\
     if (rows.length) keepToday((day) => {\n\
-      for (const { t, view, after, ...f } of rows) {\n\
-        const key = sameFailure(f);\n\
+      for (const { t, view, after, instead, ...f } of rows) {\n\
+        const key = sameFailure(f), job = instead && day.failures.find((x) => sameFailure(x) === sameFailure(instead));\n\
+        if (job) {\n\
+          if (!--job.visits[visit]) delete job.visits[visit];\n\
+          if (!--job.count) day.failures.splice(day.failures.indexOf(job), 1);\n\
+        }\n\
         let was = day.failures.find((x) => sameFailure(x) === key);\n\
         if (!was && day.failures.length >= KEPT.failures) { day.leftOut++; continue; }\n\
         if (!was) day.failures.push(was = { ...f, count: 0, first: t, last: t, after, views: [], visits: {} });\n\
@@ -1440,6 +1452,7 @@ return (async () => {\n\
     });\n\
   };\n\
   const keepFailure = (f) => {\n\
+    failures++;\n\
     if (!keeping) return;\n\
     waiting.push({ ...f, t: Date.now(), view: viewName(), after: sinceOpen() });\n\
     const key = sameFailure(f);\n\
@@ -1474,6 +1487,26 @@ return (async () => {\n\
 \n\
 \n\
  \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
 \n\
  \n\
 \n\
@@ -1508,20 +1541,78 @@ return (async () => {\n\
       }, 3000);\n\
     });\n\
     watch('largest-contentful-paint', (e) => { LT.paint['largest-contentful-paint'] = Math.round(e.startTime); });\n\
-    window.__loadAsk = (view) => { if (view) LT.asked[view] = clock(); };\n\
-    window.__loadReady = (view, kind = 'drawn') => {\n\
+    window.__loadAsk = (view, at = clock()) => { if (view) LT.asked[view] = at; };\n\
+    window.__loadReady = (view, kind = 'drawn', outcome = kind === 'content' ? kind : undefined) => {\n\
       if (!view) return null;\n\
       const ask = LT.asked[view] ?? 0;\n\
       if (LT.views.some((r) => r.view === view && r.kind === kind && r.ask === Math.round(ask))) return null;\n\
       const at = clock();\n\
-      const row = { n: ++LT.n, view: String(view), kind, ask: Math.round(ask), at: Math.round(at),\n\
+      const row = { n: ++LT.n, view: String(view), kind, ...(outcome && { outcome }), ask: Math.round(ask), at: Math.round(at),\n\
                     ms: Math.round(at - ask), cold: ask === 0,\n\
                     hidden: hiddenNow() || (LT.lastHidden != null && LT.lastHidden >= Math.round(ask)) };\n\
       LT.views.push(row);\n\
       if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n\
       upTo('__adoptTiming', { ...row, t: Math.round(origin() + at) });\n\
       if (row.cold) loadSoon();\n\
+      else if (outcome && !row.hidden && row.ms >= KEPT.slowMs) {\n\
+        keepSlow('openings', { t: Math.round(origin() + ask), page: pageName(), view: row.view, outcome, ms: row.ms, ...readsIn(origin() + ask, origin() + at) });\n\
+      }\n\
       return row;\n\
+    };\n\
+ \n\
+    const readsIn = (from, to) => {\n\
+      let reads = 0, readMs = 0, upTo = from;\n\
+      for (const e of [...(window.__traffic || [])].sort((a, b) => a.t - b.t)) {\n\
+        const end = Math.min(to, e.status || e.error ? e.t + e.ms : to);\n\
+        if (e.t >= to || end <= from) continue;\n\
+        reads++;\n\
+        if (end > upTo) { readMs += end - Math.max(upTo, e.t); upTo = end; }\n\
+      }\n\
+      return { reads, readMs: Math.round(readMs) };\n\
+    };\n\
+ \n\
+    const tapped = () => {\n\
+      const now = clock(), e = window.event, at = e && e.isTrusted ? e.timeStamp : now;\n\
+      return at > 0 && at <= now && now - at < 30000 ? at : now;\n\
+    };\n\
+\n\
+\n\
+\n\
+    const inSight = (box, sel) => [...box.querySelectorAll(sel.split(', ').map((s) => s + ':not([hidden], [hidden] *, [style*=\"display: none\"], [style*=\"display: none\"] *)').join(', '))];\n\
+    const seen = (el) => !el.checkVisibility || el.checkVisibility({ checkVisibilityCSS: true });\n\
+    const looking = new Map();\n\
+    window.__loadPlace = (place, root, { rows = '[data-part=\"item\"]', asked = false, fresh = false } = {}) => {\n\
+      if (!place) return;\n\
+      if (!asked) window.__loadAsk(place, tapped());\n\
+      const ask = LT.asked[place], kind = asked || fresh ? 'view' : place.split(':')[0], from = clock(), was = failures;\n\
+      let before = null, frames = 0;\n\
+      const says = (box) => {\n\
+        const shown = (el) => !before?.has(el) && seen(el);\n\
+        let said = '';\n\
+        for (const el of inSight(box, rows + ', [data-shown]')) {\n\
+          if (!shown(el)) continue;\n\
+          said = el.dataset.shown || 'content';\n\
+          if (said !== 'empty') return said;\n\
+        }\n\
+        const err = failures > was && inSight(box, '.text-error:not(:empty), .alert-error, [role=\"alert\"]').some(shown);\n\
+        return err && !inSight(box, '.loading').some(shown) ? 'failed' : said;\n\
+      };\n\
+      const look = () => {\n\
+        if (looking.get(kind) !== look) return;\n\
+        const t = clock();\n\
+        let said = '';\n\
+        try { const box = asked && ++frames < 3 ? null : root(); said = box && says(box); } catch (e) {   }\n\
+        if (said) { looking.delete(kind); setTimeout(() => { if (LT.asked[place] === ask) window.__loadReady(place, 'content', said); }, 0); return; }\n\
+        if (t - from > 60000) { looking.delete(kind); return; }\n\
+        const rest = Math.max((clock() - t) * 8, t - from > 5000 ? 100 : 0);\n\
+        if (rest < 16) requestAnimationFrame(look); else setTimeout(() => requestAnimationFrame(look), rest);\n\
+      };\n\
+      look.opening = asked && ask === undefined;\n\
+      looking.set(kind, look);\n\
+      try {\n\
+        if (fresh) before = new Set(inSight(root(), rows + ', [data-shown]'));\n\
+        requestAnimationFrame(look);\n\
+      } catch (e) { looking.delete(kind); }\n\
     };\n\
  \n\
 \n\
@@ -1541,7 +1632,9 @@ return (async () => {\n\
  \n\
 \n\
  \n\
+\n\
  \n\
+\n\
  \n\
 \n\
 \n\
@@ -1572,9 +1665,9 @@ return (async () => {\n\
       const at = { 'first byte': whole(nav.responseStart), page: whole(nav.responseEnd), library: libAt, code: LT.ran };\n\
       if (LT.alpine != null) at.Alpine = LT.alpine;\n\
       const cold = LT.views.filter((r) => r.cold && !r.frame);\n\
-      for (const r of cold) at[r.kind] ??= r.at;\n\
+      for (const r of cold) at[r.outcome || r.kind] ??= r.at;\n\
       const paint = LT.paint['largest-contentful-paint'] ?? LT.paint['first-contentful-paint'];\n\
-      const left = !cold.length && leaving;\n\
+      const left = leaving && !cold.some((r) => r.kind === 'content') && (!cold.length || !!looking.get('view')?.opening);\n\
       if (left) at.left = Math.round(clock());\n\
       else if (!cold.length) { if (paint == null) return null; at.painted = paint; }\n\
       const waits = {}, ends = Object.entries(at).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]);\n\
@@ -1620,13 +1713,21 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-  const failedIn = new WeakMap();\n\
-  const jobFailed = (job, e) => {\n\
-    const held = e && typeof e === 'object';\n\
-    if (held) failedIn.set(e, job.name);\n\
-    setTimeout(() => {\n\
-      try { if (!held || failedIn.get(e)) keepFailure({ where: 'job', why: plain(job.name), message: plain(e) }); } catch (err) {   }\n\
-    }, 0);\n\
+\n\
+  const untold = [], told = new WeakSet();\n\
+  const jobFailed = (job, error) => {\n\
+    try {\n\
+      const f = { where: 'job', why: plain(job.name), message: plain(error) };\n\
+      if (error && typeof error === 'object') told.add(error);\n\
+      untold.push({ f, error });\n\
+      if (untold.length > 60) untold.shift();\n\
+      keepFailure(f);\n\
+    } catch (e) {   }\n\
+  };\n\
+  const jobOf = (error, message) => {\n\
+    const said = (x) => x.replace(/\\d+/g, '#');\n\
+    const u = untold.findLast((u) => u.error === error) || untold.findLast((u) => said(u.f.message) === said(message));\n\
+    return u ? untold.splice(untold.indexOf(u), 1)[0].f : null;\n\
   };\n\
 \n\
  \n\
@@ -1764,22 +1865,22 @@ return (async () => {\n\
       try {\n\
         const where = String((about && about.where) || ''), why = String((about && about.why) || '').slice(0, 200);\n\
         const message = plain(error), now = Date.now(), list = window.__notes;\n\
-        const owner = window.__jobOf ? window.__jobOf() : null, held = error && typeof error === 'object';\n\
-        const job = (owner && owner.job && owner.job.name) || (held && failedIn.get(error)) || '';\n\
-        if (held) failedIn.set(error, '');\n\
+        const owner = window.__jobOf ? window.__jobOf() : null, ended = jobOf(error, message);\n\
+        const job = (owner && owner.job && owner.job.name) || (ended && ended.why) || '';\n\
+        if (error && typeof error === 'object') told.add(error);\n\
         const key = sameFailure({ where, why, message }), at = list.findIndex((n) => sameFailure(n) === key);\n\
         const was = at < 0 ? null : list.splice(at, 1)[0];\n\
         list.push(was ? { ...was, message, job: job || was.job, last: now, count: was.count + 1 }\n\
                       : { id: ++noted, where, why, message, job, t: now, last: now, count: 1 });\n\
         if (list.length > NOTES_CAP) list.splice(0, list.length - NOTES_CAP);\n\
         fireTraffic();\n\
-        keepFailure({ where, why: plain(why), message, ...(job && { job: plain(job) }) });\n\
+        keepFailure({ where, why: plain(why), message, ...(job && { job: plain(job) }), ...(ended && { instead: ended }) });\n\
       } catch (e) {   }\n\
     };\n\
  \n\
 \n\
     const uncaught = (e) => {\n\
-      if (e && !failedIn.has(e)) window.__note?.(e, { where: (window.__trafficCallerOf && window.__trafficCallerOf(e.stack)) || pageName(), why: 'Nothing caught this error' });\n\
+      if (e && !told.has(e)) window.__note?.(e, { where: (window.__trafficCallerOf && window.__trafficCallerOf(e.stack)) || pageName(), why: 'Nothing caught this error' });\n\
     };\n\
     try {\n\
       window.addEventListener('error', (ev) => uncaught(ev.error));\n\

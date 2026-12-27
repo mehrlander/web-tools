@@ -69,7 +69,7 @@ def openings(doc):
                 waits, 'library: ' + ', '.join(filter(None, [came, size(lib.get('bytes')), many(lib['files'], 'file') if lib.get('files') else '']))])
     for x in doc.get('openings', []):
         reads = x.get('reads')
-        yield (x['ms'], when(doc, x['t']), f"{x['view']}, {VISITS.get(x.get('visit'), '')}",
+        yield (x['ms'], when(doc, x['t']), f"{x['view']}{'' if x.get('outcome') == 'content' else ', ' + str(x.get('outcome'))}, {VISITS.get(x.get('visit'), '')}",
                [f"{many(reads, 'read')} under way for {secs(x['readMs'])} of it" if reads else 'no read under way'])
     if doc.get('v', 1) < 2:
         for name, s in doc.get('paint', {}).items():

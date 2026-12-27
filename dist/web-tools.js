@@ -3634,7 +3634,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <div x-show=\"authed && chatsErr\" class=\"rounded-xl border border-warning/40 bg-warning/10 p-4\">\n\
+          <div data-shown=\"failed\" x-show=\"authed && chatsErr\" class=\"rounded-xl border border-warning/40 bg-warning/10 p-4\">\n\
             <div class=\"flex items-start gap-2\">\n\
               <i class=\"ph ph-warning-circle text-lg text-warning shrink-0 mt-0.5\"></i>\n\
               <div class=\"min-w-0\">\n\
@@ -4213,7 +4213,7 @@ document.addEventListener('alpine:init', () => {\n\
           <div x-show=\"!data && !err\" class=\"flex justify-center py-10\"><span class=\"loading loading-dots loading-md opacity-30\"></span></div>\n\
           <div x-show=\"err\" class=\"text-error font-mono\" x-text=\"err\"></div>\n\
           <template x-if=\"data\">\n\
-            <div class=\"min-w-0 flex flex-col flex-1 min-h-0\">\n\
+            <div data-shown=\"content\" class=\"min-w-0 flex flex-col flex-1 min-h-0\">\n\
                 <div class=\"flex items-center gap-1.5 overflow-x-auto pb-2 shrink-0\" role=\"group\" aria-label=\"Layers\" data-part=\"filters\" data-at=\"code-layers\">\n\
                   <div class=\"join shrink-0 mr-1\" role=\"group\" aria-label=\"Form\" data-at=\"code-form\">\n\
                     <button type=\"button\" class=\"btn btn-sm join-item cursor-pointer\" :class=\"form === 'overview' && 'btn-active'\" @click=\"setForm('overview')\" aria-label=\"Overview\" data-title-tip=\"A treemap by bytes\"><i class=\"ph ph-stack text-lg\"></i></button>\n\
@@ -4371,7 +4371,7 @@ document.addEventListener('alpine:init', () => {\n\
         const missing = [!window.treemap?.view && 'kits/treemap.js', !window.Diagram && 'kits/diagram.js'].filter(Boolean);\n\
         if (missing.length) this.err = 'Not every form can be drawn: ' + missing.join(' and ') + ' did not load.';\n\
       } catch (e) { this.err = 'Code map load failed: ' + window.GH.why(e); window.__note?.(e, { where: 'code-map.js', why: 'The Code tab is empty' }); }\n\
-      if (this.data) this.$nextTick(() => { window.__loadReady?.(this.host === 'view' ? 'code' : 'map'); if (this.sel) this.openTip(); });\n\
+      if (this.data) this.$nextTick(() => { if (this.sel) this.openTip(); });\n\
     },\n\
 \n\
     get hub() { return HUB() + (useRef() === 'main' ? '' : '@' + useRef()); },\n\
@@ -4763,7 +4763,7 @@ document.addEventListener('alpine:init', () => {\n\
     get liveDraw() {\n\
       const ms = new Map(), out = new Map();\n\
       for (const v of window.LoadTiming?.read?.()?.views || window.__loadTiming?.views || [])\n\
-        if (!v.hidden && v.ms != null) ms.set(v.view, Math.max(ms.get(v.view) || 0, v.ms));\n\
+        if (!v.hidden && v.ms != null && (v.kind || 'drawn') === 'drawn') ms.set(v.view, Math.max(ms.get(v.view) || 0, v.ms));\n\
       for (const r of this.data?.routes || []) if (ms.has(r.key)) for (const f of r.files) out.set(f, Math.max(out.get(f) || 0, ms.get(r.key)));\n\
       return out;\n\
     },\n\
@@ -6345,7 +6345,7 @@ document.addEventListener('alpine:init', () => {\n\
             <button :class=\"readErr ? '' : 'hidden'\" @click=\"load()\" class=\"btn btn-ghost btn-sm text-base\">Read again</button>\n\
           </div>\n\
 \n\
-          <div x-show=\"!loading && !readErr\" class=\"flex flex-col @3xl:flex-row @3xl:gap-8 @3xl:items-start\">\n\
+          <div data-shown=\"content\" x-show=\"!loading && !readErr\" class=\"flex flex-col @3xl:flex-row @3xl:gap-8 @3xl:items-start\">\n\
 \n\
 \n\
 \n\
@@ -7190,7 +7190,7 @@ document.addEventListener('alpine:init', () => {\n\
           <a x-show=\"address\" :href=\"address\" class=\"btn btn-sm btn-outline shrink-0\">Open <i aria-hidden=\"true\" class=\"ph ph-arrow-up-right\"></i></a>\n\
         </div>\n\
         <template x-if=\"showOverlaps\">\n\
-          <section data-at=\"subject-overlap\" class=\"grid gap-4 min-w-0 @4xl:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)]\">\n\
+          <section data-shown=\"content\" data-at=\"subject-overlap\" class=\"grid gap-4 min-w-0 @4xl:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)]\">\n\
             <div class=\"min-w-0\">\n\
               <div class=\"flex items-baseline justify-between gap-2 flex-wrap mb-2\">\n\
                 <h2 class=\"font-semibold text-base\" x-text=\"networkTotals\"></h2>\n\
@@ -7273,7 +7273,7 @@ document.addEventListener('alpine:init', () => {\n\
           </section>\n\
         </template>\n\
         <template x-if=\"mode==='connections' && selected\">\n\
-          <section class=\"grid gap-x-6 gap-y-4 min-w-0 items-start @5xl:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)_minmax(0,1fr)]\" data-at=\"connection-item\">\n\
+          <section data-shown=\"content\" class=\"grid gap-x-6 gap-y-4 min-w-0 items-start @5xl:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)_minmax(0,1fr)]\" data-at=\"connection-item\">\n\
             <div class=\"min-w-0 @5xl:order-2 rounded-xl border-2 border-base-300 bg-base-200/40 p-3\">\n\
               <button type=\"button\" class=\"btn btn-xs btn-ghost -ml-1 mb-1\" @click=\"navigate({focus:''})\"><i aria-hidden=\"true\" class=\"ph ph-arrow-left\"></i>Back</button>\n\
               <h2 data-picked class=\"font-semibold text-lg leading-tight break-words\"><i class=\"ph mr-1.5 align-[-0.1em] text-base-content/60\" :class=\"icon(selected.type)\" :aria-label=\"selected.type\" :data-title-tip=\"selected.type\"></i><span x-text=\"selected.name\"></span></h2>\n\
@@ -7318,7 +7318,7 @@ document.addEventListener('alpine:init', () => {\n\
           </section>\n\
         </template>\n\
         <template x-if=\"mode==='connections' && !selected && !showOverlaps\">\n\
-          <div class=\"grid gap-x-8 gap-y-5 min-w-0 items-start\" :class=\"(showWall || grouped) && '@4xl:grid-cols-[minmax(22rem,33rem)_minmax(0,1fr)]'\" data-at=\"connection-groups\">\n\
+          <div data-shown=\"content\" class=\"grid gap-x-8 gap-y-5 min-w-0 items-start\" :class=\"(showWall || grouped) && '@4xl:grid-cols-[minmax(22rem,33rem)_minmax(0,1fr)]'\" data-at=\"connection-groups\">\n\
             <div class=\"min-w-0\" x-show=\"showWall || grouped\" data-pattern=\"figure\" data-diagram=\"map-connections\">\n\
               <table class=\"w-full table-fixed text-sm border-separate border-spacing-0.5\">\n\
                 <colgroup><col class=\"w-[7.25rem] @lg:w-40\"><col class=\"w-9 @lg:w-16\"><template x-for=\"c in grid.cols\" :key=\"c.key\"><col></template></colgroup>\n\
@@ -7426,7 +7426,7 @@ document.addEventListener('alpine:init', () => {\n\
             <div class=\"flex items-center gap-2 mb-2 min-w-0\"><h2 class=\"font-semibold text-sm\" x-text=\"heading\"></h2>\n\
               <button type=\"button\" class=\"btn btn-xs btn-ghost\" x-show=\"mode==='coverage' && covPick\" @click=\"covPick=''; refresh()\"><i class=\"ph ph-x\" aria-hidden=\"true\"></i>All repositories</button></div>\n\
             <template x-if=\"mode==='coverage' && !unlinked\">\n\
-              <div>\n\
+              <div data-shown=\"content\">\n\
                 <template x-for=\"t in targets\" :key=\"t.node.id\">\n\
                   <div class=\"py-3 border-t border-base-300 text-sm min-w-0\" data-target>\n\
                     <div class=\"flex items-baseline gap-2 min-w-0\">\n\
@@ -7448,7 +7448,7 @@ document.addEventListener('alpine:init', () => {\n\
               </div>\n\
             </template>\n\
             <template x-if=\"mode!=='coverage' || unlinked\">\n\
-              <div>\n\
+              <div data-shown=\"content\">\n\
                 <div class=\"hidden gap-3 text-xs font-semibold uppercase tracking-wide text-base-content/55 py-2\" :class=\"gridClass && '@2xl:grid '+gridClass\">\n\
                   <template x-for=\"h in heads\" :key=\"h\"><span x-text=\"h\"></span></template>\n\
                 </div>\n\
@@ -8319,7 +8319,7 @@ document.addEventListener('alpine:init', () => {\n\
             <a class=\"btn btn-ghost btn-sm gap-1\" :href=\"sourceHref\" target=\"_blank\" rel=\"noopener\"><i class=\"ph ph-github-logo\"></i>Source</a>\n\
           </div>\n\
         </div>\n\
-        <div class=\"alert alert-warning text-sm\" x-show=\"err\" x-text=\"err\"></div>\n\
+        <div class=\"alert alert-warning text-sm\" data-shown=\"failed\" x-show=\"err\" x-text=\"err\"></div>\n\
 \n\
         <template x-if=\"mode === 'sources'\">\n\
           <div class=\"flex flex-col gap-4\">\n\
@@ -8328,7 +8328,7 @@ document.addEventListener('alpine:init', () => {\n\
                 <h3 class=\"text-sm font-semibold text-base-content/70\"><span x-text=\"g.n\"></span> <span class=\"font-normal text-base-content/40\" x-text=\"g.rows.length\"></span></h3>\n\
                 <ul class=\"divide-y divide-[var(--color-base-200)] rounded-box border border-base-200\">\n\
                   <template x-for=\"r in g.rows\" :key=\"r.id\">\n\
-                    <li :data-context-source=\"r.id\" class=\"px-3 py-2\" :class=\"sel === r.id ? 'bg-primary/5' : ''\">\n\
+                    <li data-shown=\"content\" :data-context-source=\"r.id\" class=\"px-3 py-2\" :class=\"sel === r.id ? 'bg-primary/5' : ''\">\n\
                       <div class=\"flex flex-wrap items-baseline gap-x-2 gap-y-0.5\">\n\
                         <button class=\"text-left font-medium hover:text-primary\" @click=\"pick(r.id)\" x-text=\"r.title\"></button>\n\
                         <a class=\"link link-hover font-mono text-xs text-base-content/50 break-all\" :href=\"blob(r.repo, r.path)\" target=\"_blank\" rel=\"noopener\" x-text=\"r.path\" x-show=\"r.path\"></a>\n\
@@ -8346,7 +8346,7 @@ document.addEventListener('alpine:init', () => {\n\
         <template x-if=\"mode === 'invocations'\">\n\
           <ul class=\"divide-y divide-[var(--color-base-200)] rounded-box border border-base-200\">\n\
             <template x-for=\"r in shown\" :key=\"r.id\">\n\
-              <li :data-invocation=\"r.id\" class=\"px-3 py-2\" :class=\"sel === r.id ? 'bg-primary/5' : ''\">\n\
+              <li data-shown=\"content\" :data-invocation=\"r.id\" class=\"px-3 py-2\" :class=\"sel === r.id ? 'bg-primary/5' : ''\">\n\
                 <div class=\"flex items-baseline gap-2\">\n\
                   <button class=\"text-left font-semibold hover:text-primary\" @click=\"pick(r.id)\" x-text=\"r.title\"></button>\n\
                   <span class=\"ml-auto shrink-0 text-xs text-base-content/40\" x-text=\"r.at\"></span>\n\
@@ -8738,7 +8738,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
           <template x-for=\"(p, i) in B.PARTS\" :key=\"p.path\">\n\
-            <div role=\"listitem\" class=\"flex min-w-0 cursor-pointer flex-col gap-1 border-b border-base-200 px-2 py-2\"\n\
+            <div data-shown=\"content\" role=\"listitem\" class=\"flex min-w-0 cursor-pointer flex-col gap-1 border-b border-base-200 px-2 py-2\"\n\
                  :class=\"[isOn(p) ? 'bg-primary/10' : 'hover:bg-base-200/50', p.read ? 'ml-4 border-l-2 border-l-base-300 pl-4' : 'rounded-sm', !p.read && first(i) && 'mt-6']\" :aria-current=\"isOn(p) ? 'true' : null\"\n\
                  :data-default-part=\"p.path\" @click=\"pick(p.path)\">\n\
               <div class=\"flex min-w-0 items-center gap-2\">\n\
@@ -8953,14 +8953,14 @@ document.addEventListener('alpine:init', () => {\n\
             <div x-show=\"error\" class=\"text-error font-mono text-sm break-words\" role=\"alert\" x-text=\"error\"></div>\n\
             <div x-show=\"ready && d?.seriesErr\" class=\"text-error font-mono text-sm break-words\" role=\"alert\" x-text=\"d?.seriesErr\"></div>\n\
             <template x-if=\"ready && d.drawn\">\n\
-              <div class=\"flex flex-col gap-3 min-w-0\">\n\
+              <div data-shown=\"content\" class=\"flex flex-col gap-3 min-w-0\">\n\
                 <template x-if=\"!lanes\"><div data-part=\"series\" data-at=\"${at.tab}-overview\" x-init=\"mountSeries($el)\"></div></template>\n\
                 <button x-show=\"lanes\" type=\"button\" class=\"btn btn-ghost btn-sm max-sm:h-11 self-start gap-1.5 px-2 font-normal text-base-content/70\" data-at=\"${at.tab}-lanes\" @click=\"toggleLanes()\">\n\
                   <i class=\"ph ph-arrow-left text-lg\" aria-hidden=\"true\"></i><span x-text=\"d.drawn.overview.title\"></span></button>\n\
               </div>\n\
             </template>\n\
             <template x-if=\"ready && (lanes || !d.drawn)\">\n\
-              <div class=\"flex flex-col gap-2 min-w-0\">\n\
+              <div data-shown=\"content\" class=\"flex flex-col gap-2 min-w-0\">\n\
                 <p x-show=\"d.caption\" class=\"text-sm text-base-content/60\" data-part=\"caption\" x-text=\"d.caption\"></p>\n\
                 <div class=\"grid grid-cols-1 @3xl:grid-cols-[auto_minmax(0,1fr)] @5xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] gap-4 items-start min-w-0\" data-figure-swiper data-part=\"columns\"\n\
                      @click=\"choose($event)\" @keydown.enter=\"chooseKey($event)\" @keydown.space=\"chooseKey($event)\">\n\
@@ -9855,7 +9855,7 @@ ${SESSIONS('ml-[1.625rem]')}\n\
         <p x-show=\"leftOut\" class=\"text-sm text-error break-words\" x-text=\"leftOut\" :data-title-tip=\"leftTip || null\" data-docs-unread></p>\n\
 \n\
 <!--CONTROLS-->\n\
-        <p x-show=\"!loading && token && !shown.length && !(PROPS && !calls.length && (error || leftOut))\" class=\"text-base text-base-content/60\"\n\
+        <p data-shown=\"empty\" x-show=\"!loading && token && !shown.length && !(PROPS && !calls.length && (error || leftOut))\" class=\"text-base text-base-content/60\"\n\
            x-text=\"PROPS && !calls.length ? 'No documentation is held.' : 'No document matches.'\"></p>\n\
 \n\
         <div class=\"flex min-w-0 flex-col gap-2 rounded data-[pill-armed]:outline-2 data-[pill-armed]:outline-dashed data-[pill-armed]:-outline-offset-1 data-[pill-armed]:outline-[color-mix(in_oklab,var(--color-primary)_55%,transparent)] data-[pill-over]:outline-solid data-[pill-over]:outline-[var(--color-primary)] data-[pill-over]:bg-primary/10\" data-pattern=\"list\" data-part=\"list\" data-group-drop\n\
@@ -15332,6 +15332,14 @@ const FLOOR_VIEWS = [\n\
 \n\
 \n\
  \n\
+const FLOOR_ROWS = {\n\
+  branches: '[data-fab-floor-branch], [data-fab-floor-landed], [x-text=\"floorBranchesNote\"]', new: '[data-fab-page-row]', search: '[data-fab-search-hit]',\n\
+  threads: '[data-fab-thread]', matters: '[data-fab-matter]', standing: '[data-fab-front-session]', prompts: '[data-fab-prompt]',\n\
+  finds: '[data-fab-find]', questions: '[data-fab-question]', stage: '[data-fab-stage-bar], [data-fab-stage-away]', traffic: '[data-fab-floor-traffic-view] > *',\n\
+};\n\
+\n\
+\n\
+ \n\
  \n\
 \n\
  \n\
@@ -15935,8 +15943,13 @@ const registerFab = function() {\n\
 \n\
       TABS: FAB_SIDEBAR_TABS,\n\
 \n\
+\n\
+      _timeTab() {\n\
+        window.__loadPlace?.('sidebar: ' + this.activeTab, () => this.$root.querySelector('[data-fab-pane=\"' + this.activeTab + '\"]'));\n\
+      },\n\
       setTab(key) {\n\
         this.activeTab = key;\n\
+        this._timeTab();\n\
         this.noteViewportFit();\n\
         const t = this.TABS.find(x => x.key === key);\n\
         if (t && typeof this[t.on] === 'function') this[t.on]();\n\
@@ -16542,7 +16555,10 @@ const registerFab = function() {\n\
  \n\
       longPress() {\n\
         this.walkChoice = false;\n\
-        if (!this.radial) this.openRadial();\n\
+        if (!this.radial) {\n\
+          window.__loadPlace?.('ring', () => this.$root.querySelector('[data-fab-radial]'), { rows: '[data-fab-radial-item]' });\n\
+          this.openRadial();\n\
+        }\n\
         return true;\n\
       },\n\
 \n\
@@ -16933,6 +16949,7 @@ const registerFab = function() {\n\
         this.refreshLayers();\n\
         this._crumb('open');\n\
         this.open = true;\n\
+        this._timeTab();\n\
         if (this.bottom && this._narrow()) this.closeFloor();\n\
 \n\
  \n\
@@ -17202,6 +17219,10 @@ const registerFab = function() {\n\
         if (!this.FLOOR_SUBJECTS.includes(tab) && !this.FLOOR_TOOLS.includes(tab)) tab = this.FLOOR_HOME;\n\
         if (!this.bottom) this._bottomRead();\n\
         this.bottomBuilt = true;\n\
+        const shown = tab === 'prompts' ? this.floorList : tab;\n\
+        if (FLOOR_ROWS[shown] && (tab !== this.bottom || tab === 'prompts')) {\n\
+          window.__loadPlace?.('floor: ' + shown, () => this.$root.querySelector('[data-fab-floor-page=\"' + tab + '\"]'), { rows: FLOOR_ROWS[shown] });\n\
+        }\n\
         this._floorFiles(tab);\n\
         this.bottom = tab;\n\
         if (this.open && this._narrow()) this.close();\n\
@@ -20603,9 +20624,9 @@ function registerFloorFinds() {\n\
       });\n\
     },\n\
     template: `\n\
-          <div x-show=\"floorFindsError &amp;&amp; !floorFinds.length\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorFindsError\"></div>\n\
+          <div data-shown=\"failed\" x-show=\"floorFindsError &amp;&amp; !floorFinds.length\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorFindsError\"></div>\n\
           <div x-show=\"!floorFindsError &amp;&amp; floorFindsLoading &amp;&amp; !floorFinds.length\" class=\"text-sm text-base-content/50 px-1 py-2\">Reading the finds…</div>\n\
-          <div x-show=\"!floorFindsError &amp;&amp; !floorFindsLoading &amp;&amp; floorFindsAt &amp;&amp; !floorFinds.length\" class=\"text-sm text-base-content/50 px-1 py-2\">No find is logged.</div>\n\
+          <div data-shown=\"empty\" x-show=\"!floorFindsError &amp;&amp; !floorFindsLoading &amp;&amp; floorFindsAt &amp;&amp; !floorFinds.length\" class=\"text-sm text-base-content/50 px-1 py-2\">No find is logged.</div>\n\
           <ul x-show=\"floorFinds.length\" class=\"grid gap-x-6 @2xl:grid-cols-2\" role=\"list\" aria-label=\"Finds\">\n\
             <template x-for=\"f in floorFinds.slice(0, floorReach.finds)\" :key=\"f.id\">\n\
               <li class=\"flex flex-col gap-0.5 min-w-0 py-1.5 border-b border-base-300\" :data-fab-find=\"f.id\" x-init=\"floorFindWatch($el)\"\n\
@@ -21050,10 +21071,10 @@ function registerFloorMatters() {\n\
                   data-title-tip=\"Counts from the Words audit until the holds are read\"></span>\n\
             <span x-show=\"mattersAsOf\" class=\"ml-auto text-xs text-base-content/50\" data-fab-matters-asof x-text=\"mattersAsOf &amp;&amp; clockNow ? 'as of ' + window.GH.ago(mattersAsOf) : ''\"></span>\n\
           </div>\n\
-          <div x-show=\"mattersError\" class=\"shrink-0 text-sm text-base-content/60 px-1 py-2\" x-text=\"mattersError\"></div>\n\
+          <div data-shown=\"failed\" x-show=\"mattersError\" class=\"shrink-0 text-sm text-base-content/60 px-1 py-2\" x-text=\"mattersError\"></div>\n\
           <div x-show=\"mattersLeftOut\" class=\"shrink-0 text-sm text-error px-1 py-1 break-words\" x-text=\"mattersLeftOut?.text\" :data-title-tip=\"mattersLeftOut?.tip || null\" data-fab-matters-unread></div>\n\
           <div x-show=\"!mattersError &amp;&amp; mattersLoading &amp;&amp; !mattersSections.length\" class=\"shrink-0 text-sm text-base-content/50 px-1 py-2\">Reading the matters…</div>\n\
-          <div x-show=\"!mattersError &amp;&amp; !mattersLoading &amp;&amp; mattersAt &amp;&amp; !mattersItems.length &amp;&amp; !mattersLeftOut\" class=\"shrink-0 text-sm text-base-content/50 px-1 py-2\">No matter is open.</div>\n\
+          <div data-shown=\"empty\" x-show=\"!mattersError &amp;&amp; !mattersLoading &amp;&amp; mattersAt &amp;&amp; !mattersItems.length &amp;&amp; !mattersLeftOut\" class=\"shrink-0 text-sm text-base-content/50 px-1 py-2\">No matter is open.</div>\n\
           <div x-show=\"mattersSections.length\" class=\"flex-1 min-h-0 overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable] flex flex-col gap-2 pb-2\" aria-label=\"Matter docket\" data-fab-matters-list>\n\
             <template x-for=\"(s, si) in mattersParts\" :key=\"s.key\">\n\
               <section class=\"grid content-start gap-x-6 @2xl:grid-cols-2\" :class=\"si ? 'border-t-2 border-base-300 pt-1' : ''\" :data-fab-matters-section=\"s.key\" :aria-label=\"s.docs ? s.label : mattersMark(s.key).tip\">\n\
@@ -21442,9 +21463,9 @@ function registerFloorPrompts() {\n\
       this.floorParts.finds?.apply?.();\n\
     },\n\
     template: `\n\
-          <div x-show=\"floorPromptsError &amp;&amp; !floorPrompts.length\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorPromptsError\"></div>\n\
+          <div data-shown=\"failed\" x-show=\"floorPromptsError &amp;&amp; !floorPrompts.length\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorPromptsError\"></div>\n\
           <div x-show=\"!floorPromptsError &amp;&amp; floorPromptsLoading &amp;&amp; !floorPrompts.length\" class=\"text-sm text-base-content/50 px-1 py-2\">Reading the prompts…</div>\n\
-          <div x-show=\"!floorPromptsError &amp;&amp; !floorPromptsLoading &amp;&amp; floorPromptsAt &amp;&amp; !floorPrompts.length\" class=\"text-sm text-base-content/50 px-1 py-2\">No prompt is indexed.</div>\n\
+          <div data-shown=\"empty\" x-show=\"!floorPromptsError &amp;&amp; !floorPromptsLoading &amp;&amp; floorPromptsAt &amp;&amp; !floorPrompts.length\" class=\"text-sm text-base-content/50 px-1 py-2\">No prompt is indexed.</div>\n\
           <ul x-show=\"floorPrompts.length\" class=\"grid gap-x-6 @2xl:grid-cols-2\" role=\"list\" aria-label=\"Prompts\">\n\
             <template x-for=\"p in floorPrompts\" :key=\"p.id\">\n\
               <li class=\"flex items-center gap-x-1.5 min-w-0 px-1 py-1 border-b border-base-300\" :data-fab-prompt=\"p.id\"\n\
@@ -21619,9 +21640,9 @@ function registerFloorQuestions() {\n\
       });\n\
     },\n\
     template: `\n\
-          <div x-show=\"floorQuestionsError &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorQuestionsError\"></div>\n\
+          <div data-shown=\"failed\" x-show=\"floorQuestionsError &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorQuestionsError\"></div>\n\
           <div x-show=\"!floorQuestionsError &amp;&amp; floorQuestionsLoading &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/50 px-1 py-2\">Reading the questions…</div>\n\
-          <div x-show=\"!floorQuestionsError &amp;&amp; !floorQuestionsLoading &amp;&amp; floorQuestionsAt &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/50 px-1 py-2\">No question is logged.</div>\n\
+          <div data-shown=\"empty\" x-show=\"!floorQuestionsError &amp;&amp; !floorQuestionsLoading &amp;&amp; floorQuestionsAt &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/50 px-1 py-2\">No question is logged.</div>\n\
           <ul x-show=\"floorQuestions.length\" class=\"grid gap-x-6 @2xl:grid-cols-2\" role=\"list\" aria-label=\"Questions\">\n\
             <template x-for=\"q in floorQuestions\" :key=\"q.id\">\n\
               <li class=\"flex items-center gap-x-2 min-w-0 px-1 py-1 border-b border-base-300\" :data-fab-question=\"q.id\" :data-times=\"q.times\"\n\
@@ -21784,10 +21805,10 @@ function registerFloorStanding() {\n\
     },\n\
     template: `\n\
     <section class=\"flex flex-col gap-1 min-w-0 h-full\" data-fab-floor-standing>\n\
-      <div x-show=\"standingError\" class=\"text-sm text-base-content/60 px-1\" x-text=\"standingError\"></div>\n\
+      <div data-shown=\"failed\" x-show=\"standingError\" class=\"text-sm text-base-content/60 px-1\" x-text=\"standingError\"></div>\n\
       <div x-show=\"standingLeft\" class=\"text-sm text-error px-1\" x-text=\"standingLeft?.text\" :data-title-tip=\"standingLeft?.tip || null\" data-fab-standing-left></div>\n\
       <div x-show=\"!standingError &amp;&amp; standingLoading &amp;&amp; !standingList.length\" class=\"text-sm text-base-content/50 px-1\">Reading the session index…</div>\n\
-      <div x-show=\"!standingError &amp;&amp; !standingLoading &amp;&amp; standingAt &amp;&amp; !standingList.length\" class=\"text-sm text-base-content/50 px-1\">No session is standing.</div>\n\
+      <div data-shown=\"empty\" x-show=\"!standingError &amp;&amp; !standingLoading &amp;&amp; standingAt &amp;&amp; !standingList.length\" class=\"text-sm text-base-content/50 px-1\">No session is standing.</div>\n\
       <ul class=\"flex-1 min-h-0 overflow-y-auto overscroll-y-contain content-start grid gap-x-6 @2xl:grid-cols-2\" role=\"list\" aria-label=\"Standing sessions\" data-fab-standing-list>\n\
         <template x-for=\"p in standingRows\" :key=\"p.id\">\n\
           <li class=\"min-w-0 flex flex-col border-b border-base-300\" data-fab-front-session :data-ask=\"p.ask\">\n\
@@ -21962,10 +21983,10 @@ function registerFloorThreads() {\n\
       else window.open(t.href, '_blank', 'noopener');\n\
     },\n\
     template: `\n\
-          <div x-show=\"floorThreadsError\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorThreadsError\"></div>\n\
+          <div data-shown=\"failed\" x-show=\"floorThreadsError\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorThreadsError\"></div>\n\
           <div x-show=\"!floorThreadsError &amp;&amp; floorThreadsLoading &amp;&amp; !floorThreads.length\" class=\"text-sm text-base-content/50 px-1 py-2\">Reading the threads…</div>\n\
           <div x-show=\"floorThreadsLeft\" class=\"text-sm text-error px-1 py-1\" x-text=\"floorThreadsLeft?.text\" :data-title-tip=\"floorThreadsLeft?.tip || null\" data-fab-threads-left></div>\n\
-          <div x-show=\"!floorThreadsError &amp;&amp; !floorThreadsLoading &amp;&amp; floorThreadsAt &amp;&amp; !floorThreads.length &amp;&amp; !floorThreadsLeft\" class=\"text-sm text-base-content/50 px-1 py-2\">No inquiry is open.</div>\n\
+          <div data-shown=\"empty\" x-show=\"!floorThreadsError &amp;&amp; !floorThreadsLoading &amp;&amp; floorThreadsAt &amp;&amp; !floorThreads.length &amp;&amp; !floorThreadsLeft\" class=\"text-sm text-base-content/50 px-1 py-2\">No inquiry is open.</div>\n\
           <div x-show=\"floorThreads.length\" class=\"flex items-baseline gap-2 px-1 pb-1 text-xs text-base-content/60\" data-fab-threads-head>\n\
             <span class=\"tabular-nums\" x-text=\"floorThreads.length + (floorThreadsSource === 'workthreads' ? (floorThreads.length === 1 ? ' workthread' : ' workthreads') : (floorThreads.length === 1 ? ' open inquiry' : ' open inquiries'))\"></span>\n\
             <span x-show=\"floorThreadsMade\" class=\"font-mono tabular-nums text-base-content/50\" x-text=\"'listed ' + window.GH.agoShort(floorThreadsMade)\" :data-title-tip=\"'Listed ' + floorThreadsMade + (floorThreadsEngine ? ' by ' + floorThreadsEngine : '')\" data-fab-threads-made></span>\n\
@@ -22868,7 +22889,7 @@ document.addEventListener('alpine:init', function () {\n\
           </div>\n\
 \n\
           <div x-show=\"tab === 'token'\" class=\"flex-1 min-h-0 overflow-y-auto overscroll-contain\">\n\
-            <div class=\"max-w-5xl flex flex-col gap-3 pb-4\" data-pattern=\"fields\">\n\
+            <div class=\"max-w-5xl flex flex-col gap-3 pb-4\" data-shown=\"content\" data-pattern=\"fields\">\n\
               <div class=\"text-sm text-base-content/60\" x-text=\"contextLine\"></div>\n\
               <div class=\"flex flex-wrap items-center gap-2\">\n\
                 <label class=\"input input-bordered input-sm flex items-center gap-2 flex-1 min-w-56\">\n\
@@ -28101,7 +28122,7 @@ document.addEventListener('alpine:init', function() {\n\
                 </div>\n\
                 <div data-part=\"detail\"></div>\n\
               </div>\n\
-              <p x-show=\"!snagLoading && !snagRows.length && !snagErr\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\"\n\
+              <p data-shown=\"empty\" x-show=\"!snagLoading && !snagRows.length && !snagErr\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\"\n\
                  x-text=\"snagDraft.trim() ? 'No snag matches. + files this one.' : 'No snags yet. What tripped you goes above.'\"></p>\n\
               <div x-show=\"snagErr\" class=\"text-base text-error font-mono mt-1\" x-text=\"snagErr\"></div>\n\
             </section>\n\
@@ -28308,7 +28329,7 @@ document.addEventListener('alpine:init', function() {\n\
               <div class=\"flex-1 min-h-0 overflow-y-auto\">\n\
                 <div class=\"flex flex-col gap-3 pb-4\">\n\
                   <template x-for=\"post in boardPosts\" :key=\"post.id\">\n\
-                    <article class=\"rounded-2xl bg-base-100 px-4 pt-3 pb-1.5 shadow-sm ring-1 ring-base-300/70\" data-part=\"post\">\n\
+                    <article class=\"rounded-2xl bg-base-100 px-4 pt-3 pb-1.5 shadow-sm ring-1 ring-base-300/70\" data-shown=\"content\" data-part=\"post\">\n\
                       <div x-show=\"post.pinned\" class=\"mb-1 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-primary\">\n\
                         <i class=\"ph-fill ph-push-pin\"></i><span>Pinned</span></div>\n\
                       <h3 class=\"text-lg font-semibold leading-snug break-words\" x-text=\"boardTitleOf(post)\" data-part=\"title\"></h3>\n\
@@ -28353,7 +28374,7 @@ document.addEventListener('alpine:init', function() {\n\
                       </form>\n\
                     </article>\n\
                   </template>\n\
-                  <p x-show=\"boardKitReady && !boardPosts.length\" class=\"text-base text-base-content/50 py-4\">No posts yet. New post starts one.</p>\n\
+                  <p data-shown=\"empty\" x-show=\"boardKitReady && !boardPosts.length\" class=\"text-base text-base-content/50 py-4\">No posts yet. New post starts one.</p>\n\
                   <p x-show=\"boardErr\" class=\"text-base text-error py-4\" x-text=\"boardErr\"></p>\n\
                 </div>\n\
               </div>\n\
@@ -28421,7 +28442,7 @@ document.addEventListener('alpine:init', function() {\n\
                     </div>\n\
                   </div>\n\
                 </template>\n\
-                <p x-show=\"!pingLoading && !pingItems.length && !pingErr\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\">\n\
+                <p data-shown=\"empty\" x-show=\"!pingLoading && !pingItems.length && !pingErr\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\">\n\
                   No pings yet. Ping Gemini above.\n\
                 </p>\n\
               </div>\n\
@@ -28513,7 +28534,7 @@ document.addEventListener('alpine:init', function() {\n\
                 </div>\n\
                 <div data-part=\"detail\"></div>\n\
               </div>\n\
-              <p x-show=\"!noteLoading && !noteList.length && !noteErr\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\"\n\
+              <p data-shown=\"empty\" x-show=\"!noteLoading && !noteList.length && !noteErr\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\"\n\
                  x-text=\"noteThreads.length ? 'No notes of this kind.' : noteAbout.trim() ? 'No notes about ' + noteAbout.trim() + '.' : 'No notes yet.'\"></p>\n\
               <div x-show=\"noteErr\" class=\"text-base text-error font-mono mt-1\" x-text=\"noteErr\"></div>\n\
             </section>\n\
@@ -30912,7 +30933,7 @@ document.addEventListener('alpine:init', function() {\n\
           <div x-show=\"pagesBusy\" class=\"flex items-center gap-2 py-3 text-base text-base-content/70\">\n\
             <span class=\"loading loading-spinner loading-sm\"></span> Reading merged pull requests\n\
           </div>\n\
-          <div x-show=\"pagesError\" class=\"alert alert-error px-3 py-2\">\n\
+          <div data-shown=\"failed\" x-show=\"pagesError\" class=\"alert alert-error px-3 py-2\">\n\
             <i class=\"ph ph-warning-circle\"></i><span x-text=\"pagesError\"></span>\n\
           </div>\n\
           <p x-show=\"!pagesBusy && !pagesError && (error || left)\" class=\"px-1 text-sm text-error\" x-text=\"error || left?.text\" :data-title-tip=\"left?.tip || null\" data-at=\"rendered-unread\"></p>\n\
@@ -30928,10 +30949,10 @@ document.addEventListener('alpine:init', function() {\n\
         <div x-show=\"loading\" class=\"flex items-center gap-2 py-3 text-base text-base-content/70\">\n\
           <span class=\"loading loading-spinner loading-sm\"></span> Listing walkthroughs\n\
         </div>\n\
-        <div x-show=\"error\" class=\"alert alert-error px-3 py-2\">\n\
+        <div data-shown=\"failed\" x-show=\"error\" class=\"alert alert-error px-3 py-2\">\n\
           <i class=\"ph ph-warning-circle\"></i><span x-text=\"error\"></span>\n\
         </div>\n\
-        <p x-show=\"!loading && !error && !rows.length\" class=\"py-3 text-base text-base-content/60\">No walkthrough is stored yet.</p>\n\
+        <p data-shown=\"empty\" x-show=\"!loading && !error && !rows.length\" class=\"py-3 text-base text-base-content/60\">No walkthrough is stored yet.</p>\n\
         <ul x-show=\"rows.length\" class=\"flex min-w-0 flex-col rounded-box border border-base-200 bg-base-100\" role=\"list\" data-pattern=\"list\" data-part=\"list\">\n\
           <template x-for=\"r in rows\" :key=\"r.id\">\n\
             <li class=\"flex min-w-0 items-center gap-3 border-t border-base-200 px-3 py-2 first:border-t-0\" data-part=\"item\" :data-at=\"'look-' + r.id\">\n\
@@ -31154,7 +31175,7 @@ function registerMapAims() {\n\
               <div class=\"text-error text-sm mb-4\" x-text=\"aimsErr\"></div>\n\
             </template>\n\
             <template x-if=\"aims\">\n\
-              <div class=\"flex flex-col gap-10\" data-pattern=\"fields\">\n\
+              <div data-shown=\"content\" class=\"flex flex-col gap-10\" data-pattern=\"fields\">\n\
                 <div class=\"grid gap-x-8 gap-y-3 @3xl:grid-cols-[7rem_1fr]\">\n\
                   <div class=\"text-sm uppercase tracking-widest text-base-content/40\">Mission</div>\n\
                   <p class=\"text-2xl leading-9 font-medium\" x-text=\"aims.mission\"></p>\n\
@@ -32806,7 +32827,7 @@ function registerMapContext() {\n\
             <p x-show=\"ctxPrivateErr\" class=\"text-sm text-error/80 border border-dashed border-base-300 rounded-lg p-3 mb-4\" x-text=\"ctxPrivateErr\"></p>\n\
 \n\
             <template x-if=\"ctxReg\">\n\
-              <div class=\"flex flex-col gap-3 min-w-0\" data-context-workspace>\n\
+              <div class=\"flex flex-col gap-3 min-w-0\" data-shown=\"content\" data-context-workspace>\n\
 \n\
                 <p x-show=\"!ctxSpectraVisible.length\" class=\"text-base text-base-content/60\">No sources for this assistant.</p>\n\
 \n\
@@ -38596,7 +38617,7 @@ function registerMapReach() {\n\
             <div x-show=\"reachLoading && !reachRepos\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
-            <div x-show=\"reachRepos\" class=\"@container\" data-at=\"diagram-map-reach-routes\">\n\
+            <div data-shown=\"content\" x-show=\"reachRepos\" class=\"@container\" data-at=\"diagram-map-reach-routes\">\n\
 \n\
               <div class=\"grid grid-cols-1 @7xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6 items-start\">\n\
                 <div x-ref=\"reach\" data-pattern=\"figure\" data-reach data-diagram=\"map-reach-routes\"\n\
@@ -39633,7 +39654,7 @@ function registerMapRegistries() {\n\
               <div data-pattern=\"list\" data-part=\"list\">\n\
                 <template x-for=\"g in tablesRead ? tableGroups : []\" :key=\"g.key\">\n\
                   <div class=\"mb-4 min-w-0\" :data-table-group=\"g.key\">\n\
-                    <div class=\"flex items-center gap-2 text-sm font-medium border-b border-base-300 pb-1 mb-1 min-w-0 ${mapStickGroup}\" data-part=\"group\" data-map-sticky=\"group\">\n\
+                    <div class=\"flex items-center gap-2 text-sm font-medium border-b border-base-300 pb-1 mb-1 min-w-0 ${mapStickGroup}\" data-shown=\"content\" data-part=\"group\" data-map-sticky=\"group\">\n\
                       ${primMarkEl('g.mark', 'size-4')}\n\
                       <i x-show=\"!g.mark\" class=\"ph ph-folder text-base-content/50 shrink-0\" aria-hidden=\"true\"></i>\n\
                       <span class=\"truncate\" :data-title-tip=\"g.gloss || null\" x-text=\"g.label\"></span>\n\
@@ -47655,7 +47676,7 @@ function registerMapZoning() {\n\
             <div data-at=\"diagram-map-zoning-lots\">${treeOpener('map-zoning-lots', 'zoneMapHtml', 'zoneMapTap')}</div>\n\
             <div x-show=\"zoneView.length && zoneMapTried\" data-zones class=\"flex flex-col gap-3 min-w-0 pt-3 pb-3\">\n\
               <template x-for=\"z in zoneView.filter(z => z.key === zoneShown)\" :key=\"z.key\">\n\
-                <section :data-zone=\"z.key\" :aria-label=\"z.label + ' zone, ' + z.n.toLocaleString() + ' files'\"\n\
+                <section data-shown=\"content\" :data-zone=\"z.key\" :aria-label=\"z.label + ' zone, ' + z.n.toLocaleString() + ' files'\"\n\
                          class=\"rounded-box border-2 p-2 min-w-0 sm:p-3\" :class=\"z.tone.box\">\n\
                   <header class=\"flex flex-wrap items-center gap-x-2 px-1 pb-2 min-w-0\">\n\
                     <i class=\"ph-fill text-xl shrink-0\" :class=\"[z.icon, z.tone.text]\" aria-hidden=\"true\"></i>\n\
@@ -55239,12 +55260,12 @@ document.addEventListener('alpine:init', () => {\n\
           <div x-show=\"texts.project.loading\" class=\"flex justify-center py-16\">\n\
             <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
           </div>\n\
-          <article x-show=\"texts.project.html\" data-pattern=\"document\"\n\
+          <article data-shown=\"content\" x-show=\"texts.project.html\" data-pattern=\"document\"\n\
                    class=\"prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content\"\n\
                    @click=\"followDocLink($event)\"\n\
                    x-html=\"texts.project.html\"></article>\n\
           <p x-show=\"texts.project.error\" class=\"text-error text-base py-8\" x-text=\"texts.project.error\"></p>\n\
-          <p x-show=\"texts.project.key && !texts.project.loading && !texts.project.html\" class=\"text-base-content/40 italic text-base py-8\">\n\
+          <p data-shown=\"empty\" x-show=\"texts.project.key && !texts.project.loading && !texts.project.html\" class=\"text-base-content/40 italic text-base py-8\">\n\
             No README in this workspace on this ref. Open its files.\n\
           </p>\n\
         </div>\n\
@@ -55353,11 +55374,11 @@ document.addEventListener('alpine:init', () => {\n\
                 <div x-show=\"projectDocSel && texts.doc.loading\" class=\"flex justify-center py-16\">\n\
                   <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
                 </div>\n\
-                <article x-show=\"projectDocSel && !texts.doc.loading\" data-pattern=\"document\"\n\
+                <article data-shown=\"content\" x-show=\"projectDocSel && !texts.doc.loading\" data-pattern=\"document\"\n\
                          class=\"prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content\"\n\
                          @click=\"followDocLink($event)\" x-html=\"texts.doc.html\"></article>\n\
                 <p x-show=\"projectDocSel && texts.doc.error\" class=\"text-error text-base\" x-text=\"texts.doc.error\"></p>\n\
-                <p x-show=\"projectDocSel && texts.doc.key && !texts.doc.loading && !texts.doc.html\" class=\"text-base-content/40 italic text-base\">No such document on this ref.</p>\n\
+                <p data-shown=\"empty\" x-show=\"projectDocSel && texts.doc.key && !texts.doc.loading && !texts.doc.html\" class=\"text-base-content/40 italic text-base\">No such document on this ref.</p>\n\
                 <article x-show=\"!projectDocSel && texts.map.html\"\n\
                          class=\"prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content\"\n\
                          @click=\"followDocLink($event)\" x-html=\"texts.map.html\"></article>\n\
@@ -55700,7 +55721,7 @@ document.addEventListener('alpine:init', function() {\n\
             </button>\n\
           </div>\n\
 \n\
-          <div x-show=\"error\" class=\"alert alert-warning py-2 px-3 text-base mb-4\">\n\
+          <div data-shown=\"failed\" x-show=\"error\" class=\"alert alert-warning py-2 px-3 text-base mb-4\">\n\
             <i class=\"ph ph-warning shrink-0\"></i><span x-text=\"error\"></span>\n\
           </div>\n\
 \n\
@@ -57372,7 +57393,7 @@ document.addEventListener('alpine:init', () => {\n\
           <div x-show=\"authed && !rows && !err\" class=\"flex justify-center py-10\"><span class=\"loading loading-dots loading-md opacity-30\"></span></div>\n\
           <div x-show=\"err\" class=\"text-error font-mono\" x-text=\"err\"></div>\n\
           <template x-if=\"rows\">\n\
-            <div class=\"flex flex-col gap-3 min-w-0\">\n\
+            <div data-shown=\"content\" class=\"flex flex-col gap-3 min-w-0\">\n\
               <div class=\"flex flex-col gap-1.5 min-w-0 text-sm\" data-part=\"filters\" data-slot=\"frame:filters\" data-at=\"records-filters\">\n\
                 <div class=\"${pillRow}\" role=\"radiogroup\" aria-label=\"Relation\">\n\
                   <span class=\"${rowLabel}\">relation</span>\n\
@@ -58791,11 +58812,11 @@ document.addEventListener('alpine:init', () => {\n\
           <div x-show=\"texts.repo.loading\" class=\"flex justify-center py-16\">\n\
             <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
           </div>\n\
-          <article x-show=\"texts.repo.html\" data-pattern=\"document\" class=\"prose !text-xl !leading-8 !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content\"\n\
+          <article data-shown=\"content\" x-show=\"texts.repo.html\" data-pattern=\"document\" class=\"prose !text-xl !leading-8 !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content\"\n\
                    @click=\"followDocLink($event)\"\n\
                    x-html=\"texts.repo.html\"></article>\n\
           <p x-show=\"texts.repo.error\" class=\"text-error text-base py-8\" x-text=\"texts.repo.error\"></p>\n\
-          <p x-show=\"texts.repo.key && !texts.repo.loading && !texts.repo.html\" class=\"text-base-content/40 italic text-base py-8\">\n\
+          <p data-shown=\"empty\" x-show=\"texts.repo.key && !texts.repo.loading && !texts.repo.html\" class=\"text-base-content/40 italic text-base py-8\">\n\
             No README found on this ref. Use the tabs above to browse files, or open the atlas.\n\
           </p>\n\
         </div>\n\
@@ -60669,7 +60690,7 @@ document.addEventListener('alpine:init', function() {\n\
         <p x-show=\"!loading && !hasToken()\" class=\"flex-none text-sm text-base-content/60\">Showing Web Tools. Sign in to include your other repositories.</p>\n\
         <div x-show=\"loading && !rows.length\" class=\"flex flex-none items-center gap-2 py-3 text-base text-base-content/70\">\n\
           <span class=\"loading loading-spinner loading-sm\"></span> Reading the declarations</div>\n\
-        <p x-show=\"!loading && !rows.length && !err\" class=\"flex-none py-3 text-base text-base-content/60\">No research is declared.</p>\n\
+        <p data-shown=\"empty\" x-show=\"!loading && !rows.length && !err\" class=\"flex-none py-3 text-base text-base-content/60\">No research is declared.</p>\n\
         <div x-show=\"rows.length\" class=\"flex min-h-0 flex-1 flex-col\">\n\
           <div x-ref=\"root\" class=\"max-sm:-mx-4\" data-pattern=\"linked-swiper\">\n\
             <div x-ref=\"list\" role=\"listbox\" aria-label=\"Research entries\" data-part=\"list\" class=\"max-sm:px-4\"></div>\n\
@@ -64778,7 +64799,7 @@ document.addEventListener('alpine:init', function() {\n\
       <div x-show=\"loading || (!rowCount && cfg.state() === 'reading')\" class=\"flex items-center gap-2 py-3 text-base text-base-content/70\">\n\
         <span class=\"loading loading-spinner loading-sm\"></span> Drawing repos\n\
       </div>\n\
-      <p x-show=\"!loading && !m.repos.length && (rowCount || cfg.state() === 'read')\" class=\"text-base text-base-content/60\">No session in this store names a repo.</p>\n\
+      <p data-shown=\"empty\" x-show=\"!loading && !m.repos.length && (rowCount || cfg.state() === 'read')\" class=\"text-base text-base-content/60\">No session in this store names a repo.</p>\n\
       <div x-show=\"!loading && m.repos.length\" class=\"flex min-h-0 flex-1 flex-col\">\n\
         <div x-ref=\"root\">\n\
           <div x-ref=\"list\" role=\"listbox\" aria-label=\"Repos the sessions worked in\" data-part=\"list\"></div>\n\
@@ -65895,7 +65916,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
                 <div x-show=\"recentOpen\" class=\"flex flex-col max-h-72 lg:max-h-[28rem] xl:max-h-[34rem] overflow-y-auto overscroll-contain rounded-lg\">\n\
                   <template x-for=\"row in addRows()\" :key=\"row.key\">\n\
-                    <div class=\"group flex items-center rounded-lg hover:bg-base-200 transition-colors\">\n\
+                    <div data-shown=\"content\" class=\"group flex items-center rounded-lg hover:bg-base-200 transition-colors\">\n\
 \n\
 \n\
 \n\
@@ -65923,7 +65944,7 @@ document.addEventListener('alpine:init', function() {\n\
                   </template>\n\
 \n\
                   <div x-show=\"addErr\" class=\"px-2 py-1.5 text-base text-error whitespace-pre-wrap\" x-text=\"addErr\"></div>\n\
-                  <div x-show=\"addEmpty\" class=\"py-4 text-center text-base text-base-content/50\" x-text=\"addEmpty\"></div>\n\
+                  <div data-shown=\"empty\" x-show=\"addEmpty\" class=\"py-4 text-center text-base text-base-content/50\" x-text=\"addEmpty\"></div>\n\
                 </div>\n\
               </div>\n\
             </div>\n\
@@ -69319,7 +69340,7 @@ document.addEventListener('alpine:init', function() {\n\
           <p x-show=\"!hasToken()\" class=\"text-base text-base-content/60\">Set a token (Repos, top right) to read findings.</p>\n\
           <p x-show=\"err\" class=\"text-base text-error font-mono\" x-text=\"err\"></p>\n\
           <div x-show=\"loading && !notes.length\" class=\"flex justify-center py-12\"><span class=\"loading loading-spinner\"></span></div>\n\
-          <p x-show=\"!loading && hasToken() && !shown.length && !err\" class=\"text-base text-base-content/50 py-8 text-center\"\n\
+          <p data-shown=\"empty\" x-show=\"!loading && hasToken() && !shown.length && !err\" class=\"text-base text-base-content/50 py-8 text-center\"\n\
              x-text=\"tab === 'attention' ? 'Nothing open.' : 'Nothing settled yet.'\"></p>\n\
 \n\
 \n\
@@ -69868,7 +69889,7 @@ document.addEventListener('alpine:init', function() {\n\
         </div>\n\
         <p x-show=\"missed || old\" class=\"text-base\" data-usage-unread><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"unreadNote\"></span></p>\n\
 \n\
-        <div x-show=\"r\" data-pattern=\"figure\" class=\"min-w-0\">\n\
+        <div data-shown=\"content\" x-show=\"r\" data-pattern=\"figure\" class=\"min-w-0\">\n\
 \n\
           <section x-show=\"pane === 'spend'\" data-at=\"usage-spend\" data-at-open=\"usage-tab-spend\" class=\"min-w-0\">\n\
             <template x-if=\"r && pane === 'spend'\">\n\
@@ -70594,7 +70615,7 @@ document.addEventListener('alpine:init', function() {\n\
                   </template>\n\
                 </div>\n\
               </template>\n\
-              <div x-show=\"!shownGroups.length\" class=\"p-3 text-base-content/50\">No page matches.</div>\n\
+              <div data-shown=\"empty\" x-show=\"!shownGroups.length\" class=\"p-3 text-base-content/50\">No page matches.</div>\n\
             </div>\n\
 \n\
             <div class=\"min-h-0 flex flex-col border border-base-300 rounded-box overflow-hidden\" data-part=\"detail\">\n\
@@ -72250,7 +72271,7 @@ ${storedChips}\n\
 \n\
 \n\
       waitLine(s) {\n\
-        if (!s.waits) return s.reads ? window.plural(s.reads, 'read') + ' under way for ' + this.ms(s.readMs) + ' of it' : 'no read under way';\n\
+        if (!s.waits) return (s.outcome === 'content' ? '' : s.outcome + ', ') + (s.reads ? window.plural(s.reads, 'read') + ' under way for ' + this.ms(s.readMs) + ' of it' : 'no read under way');\n\
         return 'longest: ' + s.longest + ' ' + this.ms(s.waits[s.longest]) + (s.on ? ', ' + s.on.file : '')\n\
           + (s.longest === 'library' ? ' (' + (s.library.from === 'unknown' ? 'from the network or the cache, not said' : s.library.from) + ')' : '');\n\
       },\n\
@@ -79314,6 +79335,9 @@ function registerViewer() {\n\
 \n\
       init() {\n\
         this.$root.__viewer = this;\n\
+\n\
+ \n\
+        if (!bindStore) { this._asked = true; window.__loadAsk?.('file'); }\n\
  \n\
 \n\
 \n\
@@ -79526,7 +79550,21 @@ function registerViewer() {\n\
         return modes.find(m => m.id === id) || modes.find(m => m.id === 'raw') || modes[0];\n\
       },\n\
 \n\
+\n\
+\n\
+\n\
+      _asked: false,\n\
+      _timeFile(outcome) {\n\
+        const pane = this.$root.querySelector('[data-view-body]'), at = pane?.getBoundingClientRect();\n\
+        if (!outcome) {\n\
+          if (!pane || pane.querySelector('.loading') || !(pane.textContent.trim() || pane.querySelector('img, canvas, iframe, svg'))) return;\n\
+          outcome = 'content';\n\
+        }\n\
+        requestAnimationFrame(() => setTimeout(() => { if (at?.width && at.left < window.innerWidth && at.right > 0) window.__loadReady?.('file', 'content', outcome); }, 0));\n\
+      },\n\
       async show(file, content, origin) {\n\
+        if (!this._asked) window.__loadAsk?.('file');\n\
+        this._asked = false;\n\
         this.file = file;\n\
         this.content = content;\n\
         this.origin = origin || null;\n\
@@ -79578,6 +79616,7 @@ function registerViewer() {\n\
           this.mode = id;\n\
           pane.innerHTML = `<p class=\"p-6 text-sm text-error\">${ViewRegistry.esc(e?.message || e)}, so the file cannot be shown this way. The Raw mode needs nothing loaded.</p>`;\n\
           this.viewLoading = false;\n\
+          this._timeFile('failed');\n\
           return;\n\
         }\n\
         if (!current()) return;\n\
@@ -79613,6 +79652,7 @@ function registerViewer() {\n\
           opts: moduleOpts[id] || {},\n\
         }));\n\
         this.viewLoading = false;\n\
+        this.$nextTick(() => current() && this._timeFile());\n\
 \n\
 \n\
 \n\
@@ -79621,8 +79661,8 @@ function registerViewer() {\n\
  \n\
 \n\
 \n\
-        try { await mounting; }\n\
-        catch (e) { console.error(`viewer: the ${id} module failed to mount`, e); }\n\
+        try { await mounting; if (current()) this._timeFile(this.content || this.binaryMode ? '' : 'empty'); }\n\
+        catch (e) { console.error(`viewer: the ${id} module failed to mount`, e); if (current()) this._timeFile('failed'); }\n\
       },\n\
 \n\
       controlSlot() { return this.$root.querySelector('[data-view-controls]'); },\n\
@@ -80335,7 +80375,7 @@ ${LIST_STATE('tabCalls')}\n\
 \n\
 \n\
               <div x-show=\"!isDoc(cur)\" data-waiting-head class=\"flex items-center gap-1 shrink-0 min-h-11 pl-3 pr-1 py-0.5 border-b border-base-300 bg-base-200/60 max-sm:pl-1\">\n\
-                <span x-show=\"!cur\" class=\"grow text-sm text-base-content/50\" x-text=\"emptyLine\"></span>\n\
+                <span :data-shown=\"/^No /.test(emptyLine) ? 'empty' : null\" x-show=\"!cur\" class=\"grow text-sm text-base-content/50\" x-text=\"emptyLine\"></span>\n\
                 <div x-show=\"rows.length > 1\" data-waiting-pager class=\"flex items-center shrink-0 sm:-ml-2 max-sm:pr-1\">\n\
                   <button type=\"button\" class=\"btn btn-xs btn-ghost btn-square max-sm:hidden\" @click=\"go(at - 1)\"\n\
                           :disabled=\"at <= 0\" data-title-tip=\"Previous\" aria-label=\"Previous\"><i class=\"ph ph-caret-left\"></i></button>\n\
@@ -82944,7 +82984,15 @@ return (async () => {\n\
   };\n\
   const viewName = () => { try { return String((window.__trafficWhere && window.__trafficWhere()) || pageName()); } catch (e) { return ''; } };\n\
   let keeping = true, visit = '';\n\
-  const keptDays = window.__keptDays = () => { try { return JSON.parse(localStorage.getItem(KEPT.key)) || {}; } catch (e) { return {}; } };\n\
+ \n\
+  const sound = (d) => !!d && ['failures', 'loads', 'openings', 'pages'].every((k) => Array.isArray(d[k])) && Number.isFinite(d.leftOut)\n\
+    && d.failures.every((f) => f && [f.where, f.why, f.message].every((x) => typeof x === 'string') && Array.isArray(f.views) && f.visits && f.count > 0)\n\
+    && [...d.loads, ...d.openings].every((r) => r && r.ms >= 0);\n\
+  const keptDays = window.__keptDays = () => {\n\
+    let kept = null;\n\
+    try { kept = JSON.parse(localStorage.getItem(KEPT.key)); } catch (e) {   }\n\
+    return Object.fromEntries(Object.entries(kept || {}).filter(([k, d]) => /^\\d{4}-\\d\\d-\\d\\d$/.test(k) && sound(d)));\n\
+  };\n\
   const keepToday = (change) => {\n\
     if (!keeping) return;\n\
     try {\n\
@@ -82981,14 +83029,18 @@ return (async () => {\n\
   const sameFailure = (n) => [n.where, n.why, n.message.replace(/\\d+/g, '#')].join('\\n');\n\
 \n\
  \n\
-  let waiting = [], keepT = 0;\n\
+  let waiting = [], keepT = 0, failures = 0;\n\
   const met = new Set();\n\
   const keepFailures = () => {\n\
     clearTimeout(keepT); keepT = 0;\n\
     const rows = waiting.splice(0);\n\
     if (rows.length) keepToday((day) => {\n\
-      for (const { t, view, after, ...f } of rows) {\n\
-        const key = sameFailure(f);\n\
+      for (const { t, view, after, instead, ...f } of rows) {\n\
+        const key = sameFailure(f), job = instead && day.failures.find((x) => sameFailure(x) === sameFailure(instead));\n\
+        if (job) {\n\
+          if (!--job.visits[visit]) delete job.visits[visit];\n\
+          if (!--job.count) day.failures.splice(day.failures.indexOf(job), 1);\n\
+        }\n\
         let was = day.failures.find((x) => sameFailure(x) === key);\n\
         if (!was && day.failures.length >= KEPT.failures) { day.leftOut++; continue; }\n\
         if (!was) day.failures.push(was = { ...f, count: 0, first: t, last: t, after, views: [], visits: {} });\n\
@@ -82999,6 +83051,7 @@ return (async () => {\n\
     });\n\
   };\n\
   const keepFailure = (f) => {\n\
+    failures++;\n\
     if (!keeping) return;\n\
     waiting.push({ ...f, t: Date.now(), view: viewName(), after: sinceOpen() });\n\
     const key = sameFailure(f);\n\
@@ -83033,6 +83086,26 @@ return (async () => {\n\
 \n\
 \n\
  \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
 \n\
  \n\
 \n\
@@ -83067,20 +83140,78 @@ return (async () => {\n\
       }, 3000);\n\
     });\n\
     watch('largest-contentful-paint', (e) => { LT.paint['largest-contentful-paint'] = Math.round(e.startTime); });\n\
-    window.__loadAsk = (view) => { if (view) LT.asked[view] = clock(); };\n\
-    window.__loadReady = (view, kind = 'drawn') => {\n\
+    window.__loadAsk = (view, at = clock()) => { if (view) LT.asked[view] = at; };\n\
+    window.__loadReady = (view, kind = 'drawn', outcome = kind === 'content' ? kind : undefined) => {\n\
       if (!view) return null;\n\
       const ask = LT.asked[view] ?? 0;\n\
       if (LT.views.some((r) => r.view === view && r.kind === kind && r.ask === Math.round(ask))) return null;\n\
       const at = clock();\n\
-      const row = { n: ++LT.n, view: String(view), kind, ask: Math.round(ask), at: Math.round(at),\n\
+      const row = { n: ++LT.n, view: String(view), kind, ...(outcome && { outcome }), ask: Math.round(ask), at: Math.round(at),\n\
                     ms: Math.round(at - ask), cold: ask === 0,\n\
                     hidden: hiddenNow() || (LT.lastHidden != null && LT.lastHidden >= Math.round(ask)) };\n\
       LT.views.push(row);\n\
       if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n\
       upTo('__adoptTiming', { ...row, t: Math.round(origin() + at) });\n\
       if (row.cold) loadSoon();\n\
+      else if (outcome && !row.hidden && row.ms >= KEPT.slowMs) {\n\
+        keepSlow('openings', { t: Math.round(origin() + ask), page: pageName(), view: row.view, outcome, ms: row.ms, ...readsIn(origin() + ask, origin() + at) });\n\
+      }\n\
       return row;\n\
+    };\n\
+ \n\
+    const readsIn = (from, to) => {\n\
+      let reads = 0, readMs = 0, upTo = from;\n\
+      for (const e of [...(window.__traffic || [])].sort((a, b) => a.t - b.t)) {\n\
+        const end = Math.min(to, e.status || e.error ? e.t + e.ms : to);\n\
+        if (e.t >= to || end <= from) continue;\n\
+        reads++;\n\
+        if (end > upTo) { readMs += end - Math.max(upTo, e.t); upTo = end; }\n\
+      }\n\
+      return { reads, readMs: Math.round(readMs) };\n\
+    };\n\
+ \n\
+    const tapped = () => {\n\
+      const now = clock(), e = window.event, at = e && e.isTrusted ? e.timeStamp : now;\n\
+      return at > 0 && at <= now && now - at < 30000 ? at : now;\n\
+    };\n\
+\n\
+\n\
+\n\
+    const inSight = (box, sel) => [...box.querySelectorAll(sel.split(', ').map((s) => s + ':not([hidden], [hidden] *, [style*=\"display: none\"], [style*=\"display: none\"] *)').join(', '))];\n\
+    const seen = (el) => !el.checkVisibility || el.checkVisibility({ checkVisibilityCSS: true });\n\
+    const looking = new Map();\n\
+    window.__loadPlace = (place, root, { rows = '[data-part=\"item\"]', asked = false, fresh = false } = {}) => {\n\
+      if (!place) return;\n\
+      if (!asked) window.__loadAsk(place, tapped());\n\
+      const ask = LT.asked[place], kind = asked || fresh ? 'view' : place.split(':')[0], from = clock(), was = failures;\n\
+      let before = null, frames = 0;\n\
+      const says = (box) => {\n\
+        const shown = (el) => !before?.has(el) && seen(el);\n\
+        let said = '';\n\
+        for (const el of inSight(box, rows + ', [data-shown]')) {\n\
+          if (!shown(el)) continue;\n\
+          said = el.dataset.shown || 'content';\n\
+          if (said !== 'empty') return said;\n\
+        }\n\
+        const err = failures > was && inSight(box, '.text-error:not(:empty), .alert-error, [role=\"alert\"]').some(shown);\n\
+        return err && !inSight(box, '.loading').some(shown) ? 'failed' : said;\n\
+      };\n\
+      const look = () => {\n\
+        if (looking.get(kind) !== look) return;\n\
+        const t = clock();\n\
+        let said = '';\n\
+        try { const box = asked && ++frames < 3 ? null : root(); said = box && says(box); } catch (e) {   }\n\
+        if (said) { looking.delete(kind); setTimeout(() => { if (LT.asked[place] === ask) window.__loadReady(place, 'content', said); }, 0); return; }\n\
+        if (t - from > 60000) { looking.delete(kind); return; }\n\
+        const rest = Math.max((clock() - t) * 8, t - from > 5000 ? 100 : 0);\n\
+        if (rest < 16) requestAnimationFrame(look); else setTimeout(() => requestAnimationFrame(look), rest);\n\
+      };\n\
+      look.opening = asked && ask === undefined;\n\
+      looking.set(kind, look);\n\
+      try {\n\
+        if (fresh) before = new Set(inSight(root(), rows + ', [data-shown]'));\n\
+        requestAnimationFrame(look);\n\
+      } catch (e) { looking.delete(kind); }\n\
     };\n\
  \n\
 \n\
@@ -83100,7 +83231,9 @@ return (async () => {\n\
  \n\
 \n\
  \n\
+\n\
  \n\
+\n\
  \n\
 \n\
 \n\
@@ -83131,9 +83264,9 @@ return (async () => {\n\
       const at = { 'first byte': whole(nav.responseStart), page: whole(nav.responseEnd), library: libAt, code: LT.ran };\n\
       if (LT.alpine != null) at.Alpine = LT.alpine;\n\
       const cold = LT.views.filter((r) => r.cold && !r.frame);\n\
-      for (const r of cold) at[r.kind] ??= r.at;\n\
+      for (const r of cold) at[r.outcome || r.kind] ??= r.at;\n\
       const paint = LT.paint['largest-contentful-paint'] ?? LT.paint['first-contentful-paint'];\n\
-      const left = !cold.length && leaving;\n\
+      const left = leaving && !cold.some((r) => r.kind === 'content') && (!cold.length || !!looking.get('view')?.opening);\n\
       if (left) at.left = Math.round(clock());\n\
       else if (!cold.length) { if (paint == null) return null; at.painted = paint; }\n\
       const waits = {}, ends = Object.entries(at).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]);\n\
@@ -83179,13 +83312,21 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-  const failedIn = new WeakMap();\n\
-  const jobFailed = (job, e) => {\n\
-    const held = e && typeof e === 'object';\n\
-    if (held) failedIn.set(e, job.name);\n\
-    setTimeout(() => {\n\
-      try { if (!held || failedIn.get(e)) keepFailure({ where: 'job', why: plain(job.name), message: plain(e) }); } catch (err) {   }\n\
-    }, 0);\n\
+\n\
+  const untold = [], told = new WeakSet();\n\
+  const jobFailed = (job, error) => {\n\
+    try {\n\
+      const f = { where: 'job', why: plain(job.name), message: plain(error) };\n\
+      if (error && typeof error === 'object') told.add(error);\n\
+      untold.push({ f, error });\n\
+      if (untold.length > 60) untold.shift();\n\
+      keepFailure(f);\n\
+    } catch (e) {   }\n\
+  };\n\
+  const jobOf = (error, message) => {\n\
+    const said = (x) => x.replace(/\\d+/g, '#');\n\
+    const u = untold.findLast((u) => u.error === error) || untold.findLast((u) => said(u.f.message) === said(message));\n\
+    return u ? untold.splice(untold.indexOf(u), 1)[0].f : null;\n\
   };\n\
 \n\
  \n\
@@ -83323,22 +83464,22 @@ return (async () => {\n\
       try {\n\
         const where = String((about && about.where) || ''), why = String((about && about.why) || '').slice(0, 200);\n\
         const message = plain(error), now = Date.now(), list = window.__notes;\n\
-        const owner = window.__jobOf ? window.__jobOf() : null, held = error && typeof error === 'object';\n\
-        const job = (owner && owner.job && owner.job.name) || (held && failedIn.get(error)) || '';\n\
-        if (held) failedIn.set(error, '');\n\
+        const owner = window.__jobOf ? window.__jobOf() : null, ended = jobOf(error, message);\n\
+        const job = (owner && owner.job && owner.job.name) || (ended && ended.why) || '';\n\
+        if (error && typeof error === 'object') told.add(error);\n\
         const key = sameFailure({ where, why, message }), at = list.findIndex((n) => sameFailure(n) === key);\n\
         const was = at < 0 ? null : list.splice(at, 1)[0];\n\
         list.push(was ? { ...was, message, job: job || was.job, last: now, count: was.count + 1 }\n\
                       : { id: ++noted, where, why, message, job, t: now, last: now, count: 1 });\n\
         if (list.length > NOTES_CAP) list.splice(0, list.length - NOTES_CAP);\n\
         fireTraffic();\n\
-        keepFailure({ where, why: plain(why), message, ...(job && { job: plain(job) }) });\n\
+        keepFailure({ where, why: plain(why), message, ...(job && { job: plain(job) }), ...(ended && { instead: ended }) });\n\
       } catch (e) {   }\n\
     };\n\
  \n\
 \n\
     const uncaught = (e) => {\n\
-      if (e && !failedIn.has(e)) window.__note?.(e, { where: (window.__trafficCallerOf && window.__trafficCallerOf(e.stack)) || pageName(), why: 'Nothing caught this error' });\n\
+      if (e && !told.has(e)) window.__note?.(e, { where: (window.__trafficCallerOf && window.__trafficCallerOf(e.stack)) || pageName(), why: 'Nothing caught this error' });\n\
     };\n\
     try {\n\
       window.addEventListener('error', (ev) => uncaught(ev.error));\n\
@@ -106241,7 +106382,7 @@ window.EstateCounts = {\n\
                 <p class=\"text-base text-base-content/50 mb-2\">\n\
                   From the session records: the repo-branches a session committed to.</p>\n\
                 <template x-for=\"r in countsBranchesPerSession\" :key=\"r.k\">\n\
-                  <div class=\"flex items-center gap-2 text-base\">\n\
+                  <div data-shown=\"content\" class=\"flex items-center gap-2 text-base\">\n\
                     <span class=\"w-6 text-right tabular-nums text-base-content/50\" x-text=\"r.k\"></span>\n\
                     <div class=\"h-4 rounded-sm bg-primary/70\" :style=\"'width:' + r.pct + '%'\"></div>\n\
                     <span class=\"tabular-nums text-base-content/50\" x-text=\"r.n\"></span>\n\
@@ -106253,7 +106394,7 @@ window.EstateCounts = {\n\
                 <p class=\"text-base text-base-content/50 mb-2\">\n\
                   From the branch crawl: sessions read off each branch's commit trailers.</p>\n\
                 <template x-for=\"r in countsSessionsPerBranch\" :key=\"r.k\">\n\
-                  <div class=\"flex items-center gap-2 text-base\">\n\
+                  <div data-shown=\"content\" class=\"flex items-center gap-2 text-base\">\n\
                     <span class=\"w-6 text-right tabular-nums text-base-content/50\" x-text=\"r.k\"></span>\n\
                     <div class=\"h-4 rounded-sm bg-secondary/70\" :style=\"'width:' + r.pct + '%'\"></div>\n\
                     <span class=\"tabular-nums text-base-content/50\" x-text=\"r.n\"></span>\n\
@@ -112575,11 +112716,11 @@ window.FabData = {\n\
 \n\
 \n\
 \n\
-              <div x-show=\"activeTab === 'data'\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\" data-fab-data-pane\n\
+              <div x-show=\"activeTab === 'data'\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\" data-fab-data-pane data-fab-pane=\"data\"\n\
                    x-data=\"{ tick: 0 }\" x-init=\"document.addEventListener('web-tools:views-declared', () => { if (open && activeTab === 'data') tick++; })\" @pointerenter=\"tick++\">\n\
                 <template x-if=\"open && activeTab === 'data'\">\n\
                   <div data-fab-data data-at=\"fab-data\" class=\"p-3\" x-data=\"{ id: null, at: '', tabs: [], pick: null, m: null, f: null, wait: false, fresh: true, failed: false,\n\
-                      load() { if (typeof location === 'undefined') return; const { D, id, own, live } = this.dataSubject();\n\
+                      bare: false, load() { if (typeof location === 'undefined') return; const { D, id, own, live } = this.dataSubject();\n\
                         const q = new URLSearchParams(own ? location.search : ''), at = q.get('tab') || (id === 'program' && !q.get('program') ? 'all' : '');\n\
                         if (id !== this.id || at !== this.at) { this.id = id; this.at = at; this.pick = null; }\n\
                         this.page = String(id || '').startsWith('page/');\n\
@@ -112587,7 +112728,7 @@ window.FabData = {\n\
                         this.tabs = D ? D.model(id) : [];\n\
                         const fresh = this.fresh; this.fresh = false;\n\
                         if (D && !this.tabs.length && !D.modelsLoaded() && !this.wait && (fresh || !D.modelsFailed())) this.read(fresh);\n\
-                        this.failed = !!D && !this.tabs.length && D.modelsFailed();\n\
+                        this.failed = !!D && !this.tabs.length && D.modelsFailed(); this.bare = !D || !this.tabs.length && D.modelsLoaded();\n\
                         const m = D ? D.modelFor(id, this.pick ?? at) : null;\n\
                         this.m = m; this.f = !m ? null : live ? D.fetched(m, undefined, id) : { sources: m.sources };\n\
                         this.file = D && m ? D.modelFile(id) : ''; },\n\
@@ -112617,7 +112758,7 @@ window.FabData = {\n\
                     <div class=\"flex items-baseline gap-2 mb-1\">\n\
                       <span class=\"font-mono text-[12px] text-base-content/70 break-all\" data-fab-data-view x-text=\"name\"></span>\n\
                     </div>\n\
-                    <p x-show=\"!m\" class=\"text-[12px] text-base-content/55 py-1 flex items-center gap-2\" data-fab-data-none>\n\
+                    <p x-show=\"!m\" :data-shown=\"failed ? 'failed' : bare ? 'empty' : null\" class=\"text-[12px] text-base-content/55 py-1 flex items-center gap-2\" data-fab-data-none>\n\
                       <span x-text=\"none()\"></span>\n\
                       <button x-show=\"failed && !wait\" type=\"button\" class=\"btn btn-xs max-sm:h-11 font-normal\" data-fab-data-retry @click=\"read(true)\">Try again</button>\n\
                     </p>\n\
@@ -112628,7 +112769,7 @@ window.FabData = {\n\
                       </template>\n\
                     </div>\n\
                     <template x-if=\"m\">\n\
-                      <div class=\"space-y-2\">\n\
+                      <div class=\"space-y-2\" data-shown=\"content\">\n\
                         <div data-fab-data-row :data-shape=\"m.shape\">\n\
                           <div class=\"text-[13px] font-medium flex items-center gap-1.5\"><i class=\"ph text-base text-base-content/60\" :class=\"shape().icon\" aria-hidden=\"true\"></i><span data-fab-data-shape x-text=\"shape().says\"></span></div>\n\
                           <div class=\"text-[13px] leading-5\" x-text=\"m.row\"></div>\n\
@@ -115383,8 +115524,8 @@ window.FabGuide = {\n\
     }\n\
   },\n\
   seats: () => ({ guide: `\n\
-              <div x-init=\"_crumbD('d:render-body')\" x-show=\"activeTab === 'render'\" class=\"min-h-0 flex-1 flex flex-col\">\n\
-                <div x-show=\"!path\" class=\"text-sm text-base-content/50 italic px-3 py-6 text-center\">\n\
+              <div x-init=\"_crumbD('d:render-body')\" x-show=\"activeTab === 'render'\" class=\"min-h-0 flex-1 flex flex-col\" data-fab-pane=\"render\">\n\
+                <div data-shown=\"empty\" x-show=\"!path\" class=\"text-sm text-base-content/50 italic px-3 py-6 text-center\">\n\
                   No page path detected on this URL.\n\
                 </div>\n\
                 <template x-if=\"path\">\n\
@@ -115515,7 +115656,7 @@ window.FabGuide = {\n\
 \n\
                           <div x-show=\"ver\" data-ref-history\n\
                                class=\"mt-1 text-[12px] uppercase tracking-wider opacity-50 font-semibold\">Branch history</div>\n\
-                          <div x-show=\"ver\" class=\"flex flex-col gap-0.5 rounded border border-base-300/70 bg-base-200/40 px-2 py-1.5 text-[12px] min-w-0\">\n\
+                          <div x-show=\"ver\" data-shown=\"content\" class=\"flex flex-col gap-0.5 rounded border border-base-300/70 bg-base-200/40 px-2 py-1.5 text-[12px] min-w-0\">\n\
                             <div class=\"flex items-center gap-1.5 min-w-0\">\n\
                               <i class=\"ph ph-git-merge opacity-50 shrink-0\"></i>\n\
                               <span class=\"shrink-0 opacity-60\">Last merge</span>\n\
@@ -115558,7 +115699,7 @@ window.FabGuide = {\n\
                             <span x-text=\"window.plural(otherVersions.length, 'branch carries', 'branches carry') + ' another version'\"></span>\n\
                           </button>\n\
                           <div x-show=\"verLoading\" class=\"text-[12px] opacity-50\">checking version…</div>\n\
-                          <div x-show=\"verError\" class=\"text-[12px] text-error/70 break-all\" x-text=\"verError\"></div>\n\
+                          <div x-show=\"verError\" data-shown=\"failed\" class=\"text-[12px] text-error/70 break-all\" x-text=\"verError\"></div>\n\
 \n\
                           <div class=\"flex flex-wrap gap-1\">\n\
 \n\
@@ -116254,17 +116395,17 @@ window.FabInspect = {\n\
 \n\
 \n\
 \n\
-              <div x-init=\"_crumbD('d:inspect')\" x-show=\"activeTab === 'inspect'\" class=\"min-h-0 flex-1 flex flex-col\">\n\
+              <div x-init=\"_crumbD('d:inspect')\" x-show=\"activeTab === 'inspect'\" class=\"min-h-0 flex-1 flex flex-col\" data-fab-pane=\"inspect\">\n\
                 <div x-show=\"viaToss && !subjectInspect\" class=\"px-2.5 pt-2 flex items-center gap-1 text-[12px] text-base-content/50 shrink-0\">\n\
                   <i class=\"ph ph-disc shrink-0\"></i>\n\
                   <span>These describe the toss-render shell, not the tossed page.</span>\n\
                 </div>\n\
 \n\
                 <div class=\"px-2.5 pt-2 pb-0.5 text-[12px] uppercase tracking-wider text-base-content/50 font-semibold shrink-0\">Scripts</div>\n\
-                <div x-show=\"inspectScripts.length === 0\" class=\"text-sm text-base-content/50 italic px-3 py-3 text-center shrink-0\">\n\
+                <div x-show=\"inspectScripts.length === 0\" data-shown=\"empty\" class=\"text-sm text-base-content/50 italic px-3 py-3 text-center shrink-0\">\n\
                   No scripts tracked. gh-boot.js installs the registry; older cached gh-api.js won't populate it.\n\
                 </div>\n\
-                <div x-show=\"inspectScripts.length > 0\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 pt-1 space-y-1\">\n\
+                <div x-show=\"inspectScripts.length > 0\" data-shown=\"content\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 pt-1 space-y-1\">\n\
                   <template x-for=\"(s, idx) in inspectScripts\" :key=\"idx\">\n\
                     <div class=\"rounded bg-base-200/40 border border-base-300/60 overflow-hidden\">\n\
                       <div class=\"flex items-center gap-2 px-2 py-1.5\">\n\
@@ -117491,10 +117632,10 @@ const PAGES_BODY = `\n\
   </div>\n\
   <div x-show=\"pageRows.length &amp;&amp; newsError\" class=\"px-1 pb-1 text-sm text-error\" x-text=\"newsError\" data-fab-news-error></div>\n\
   <div x-show=\"pagesLeft\" class=\"px-1 pb-1 text-sm text-error\" x-text=\"pagesLeft?.text\" :data-title-tip=\"pagesLeft?.tip || null\" data-fab-pages-left></div>\n\
-  <div x-show=\"pagesError\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"pagesError\"></div>\n\
+  <div x-show=\"pagesError\" data-shown=\"failed\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"pagesError\"></div>\n\
   <div x-show=\"!pagesError &amp;&amp; pagesLoading &amp;&amp; !pageRows.length\" class=\"text-sm text-base-content/50 px-1 py-2\"\n\
        x-text=\"pagesSession ? 'Reading the activity cache and this session\\\\'s commits…' : 'Reading the activity cache and the merged pull requests…'\"></div>\n\
-  <div x-show=\"!pagesError &amp;&amp; !pagesLoading &amp;&amp; pagesAt &amp;&amp; !pageRows.length\" class=\"text-sm text-base-content/50 px-1 py-2\"\n\
+  <div x-show=\"!pagesError &amp;&amp; !pagesLoading &amp;&amp; pagesAt &amp;&amp; !pageRows.length\" data-shown=\"empty\" class=\"text-sm text-base-content/50 px-1 py-2\"\n\
        x-text=\"pagesSession ? 'This session has no open or merged pull request yet.' : 'No pull request is open or recently merged.'\"></div>\n\
   <div class=\"flex flex-col gap-2 min-w-0\" data-fab-pages-list x-effect=\"_pagesReach(Math.min(pagesShown, pageRows.length))\">\n\
     <template x-for=\"b in pageBandsShown\" :key=\"b.key\">\n\
@@ -119094,7 +119235,7 @@ window.FabPage = {\n\
                   <span class=\"min-w-0 truncate font-mono text-base-content/70\" x-text=\"(repo ? repo + ':' : '') + (path || 'no page')\"></span>\n\
                 </div>\n\
                 <div x-show=\"floorFirstLoading\" class=\"flex justify-center py-3\"><span class=\"loading loading-dots loading-md opacity-50\"></span></div>\n\
-                <div x-show=\"!floorFirstLoading &amp;&amp; floorBranchesNote\" class=\"px-1 py-1 text-sm text-base-content/60\" x-text=\"floorBranchesNote\"></div>\n\
+                <div data-shown=\"empty\" x-show=\"!floorFirstLoading &amp;&amp; floorBranchesNote\" class=\"px-1 py-1 text-sm text-base-content/60\" x-text=\"floorBranchesNote\"></div>\n\
                 <div x-show=\"!floorFirstLoading &amp;&amp; floorLeft\" class=\"px-1 py-1 text-sm text-error\" x-text=\"floorLeft?.text\" :data-title-tip=\"floorLeft?.tip || null\" data-fab-floor-left></div>\n\
                 <div x-show=\"floorBranches.length\" class=\"px-1 pb-1 text-xs font-semibold text-base-content/60\" data-fab-floor-pending-head>Pending · not on the default branch</div>\n\
                 <ul x-show=\"floorBranches.length\" class=\"flex flex-col divide-y divide-base-300/60 rounded-box border border-base-300/70 bg-base-100 min-w-0\">\n\
@@ -122146,10 +122287,10 @@ const SEARCH_BODY = `\n\
   </div>\n\
   <div class=\"flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-2 border-t border-base-300\" data-fab-search-scroll data-at=\"floor-search-list\">\n\
     <p x-show=\"floorSearchStatement &amp;&amp; floorSearchStatementOpen\" class=\"text-xs leading-snug text-base-content/60 my-1.5 pl-2 border-l-2 border-base-300\" x-text=\"floorSearchStatement\" data-fab-search-statement></p>\n\
-    <div x-show=\"floorSearchNote\" class=\"text-sm text-base-content/60 px-1 py-1\" x-text=\"floorSearchNote\" :data-title-tip=\"floorSearchNoteTip || null\" data-fab-search-note></div>\n\
+    <div :data-shown=\"/^Could not/.test(floorSearchNote) ? 'failed' : null\" x-show=\"floorSearchNote\" class=\"text-sm text-base-content/60 px-1 py-1\" x-text=\"floorSearchNote\" :data-title-tip=\"floorSearchNoteTip || null\" data-fab-search-note></div>\n\
     <div x-show=\"floorSearchBusy &amp;&amp; !floorSearchHits.length\" class=\"text-sm text-base-content/50 px-1 py-2\" x-text=\"floorSearchProgress || (floorSearchBrowsing ? 'Reading the folder…' : 'Searching…')\"></div>\n\
     <div x-show=\"!floorSearchRan &amp;&amp; !floorSearchBusy &amp;&amp; !floorSearchNote\" class=\"text-sm text-base-content/50 px-1 py-2\" data-fab-search-hint x-text=\"floorSearchHint\"></div>\n\
-    <div x-show=\"floorSearchRan &amp;&amp; !floorSearchBusy &amp;&amp; !floorSearchHits.length &amp;&amp; !floorSearchNote\" class=\"text-sm text-base-content/50 px-1 py-2\" data-fab-search-empty\n\
+    <div data-shown=\"empty\" x-show=\"floorSearchRan &amp;&amp; !floorSearchBusy &amp;&amp; !floorSearchHits.length &amp;&amp; !floorSearchNote\" class=\"text-sm text-base-content/50 px-1 py-2\" data-fab-search-empty\n\
          x-text=\"floorSearchBrowsing ? 'This folder is empty.' : 'No ' + (floorSearchGroupDef.label || 'result').toLowerCase() + ' found.'\"></div>\n\
     <div x-show=\"floorSearchHits.length &amp;&amp; !floorSearchBrowsing\" class=\"flex items-center gap-1.5 px-1 pt-1.5 pb-0.5 text-xs font-semibold uppercase tracking-wide text-base-content/60\">\n\
       <span x-text=\"floorSearchGroupDef.label\"></span><span class=\"font-mono tabular-nums\" x-text=\"floorSearchCount\" data-fab-search-count></span>\n\
@@ -123005,7 +123146,7 @@ window.FabStage = {\n\
                     </template>\n\
                   </div>\n\
                   <p x-show=\"stageSendNote\" class=\"px-1 text-xs text-base-content/70 break-words\" x-text=\"stageSendNote\" data-fab-stage-sent></p>\n\
-                  <div x-show=\"!floorStaged.length &amp;&amp; !dropCard\" class=\"flex items-center gap-2 px-1 py-2 text-sm text-base-content/50\" data-fab-stage-empty>\n\
+                  <div x-show=\"!floorStaged.length &amp;&amp; !dropCard\" data-shown=\"empty\" class=\"flex items-center gap-2 px-1 py-2 text-sm text-base-content/50\" data-fab-stage-empty>\n\
                     <i class=\"ph ph-tray-arrow-down text-lg shrink-0\"></i><span>Nothing staged</span>\n\
                   </div>\n\
                   <div x-show=\"floorStaged.length\" class=\"grid gap-2 items-start min-w-0\" :class=\"stageSel ? '@3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : ''\">\n\
@@ -124001,7 +124142,7 @@ window.FabText = {\n\
 \n\
 \n\
 \n\
-              <div x-show=\"activeTab === 'text'\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\">\n\
+              <div x-show=\"activeTab === 'text'\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\" data-fab-pane=\"text\">\n\
 \n\
 \n\
 \n\
@@ -124046,12 +124187,12 @@ window.FabText = {\n\
                           class=\"link link-hover text-base-content/50\">whole page</button>\n\
                 </div>\n\
 \n\
-                <div x-show=\"!textStats\" class=\"text-sm text-base-content/50 italic px-3 py-6 text-center\">\n\
+                <div :data-shown=\"textScanned ? 'empty' : null\" x-show=\"!textStats\" class=\"text-sm text-base-content/50 italic px-3 py-6 text-center\">\n\
                   Nothing readable on this page.\n\
                 </div>\n\
 \n\
                 <template x-if=\"textStats\">\n\
-                  <div>\n\
+                  <div data-shown=\"content\">\n\
 \n\
 \n\
 \n\
@@ -125083,8 +125224,8 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-              <div x-init=\"_crumbD('d:traffic')\" x-show=\"activeTab === 'traffic'\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\">\n\
-                <div x-show=\"trafficError\" class=\"text-sm text-base-content/50 italic px-3 py-6 text-center\" x-text=\"trafficError\"></div>\n\
+              <div x-init=\"_crumbD('d:traffic')\" x-show=\"activeTab === 'traffic'\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\" data-fab-pane=\"traffic\">\n\
+                <div x-show=\"trafficError\" data-shown=\"failed\" class=\"text-sm text-base-content/50 italic px-3 py-6 text-center\" x-text=\"trafficError\"></div>\n\
 \n\
 \n\
 \n\
@@ -125109,7 +125250,7 @@ window.FabTraffic = {\n\
                 </div>\n\
 \n\
                 <template x-if=\"trafBoot\">\n\
-                  <div>\n\
+                  <div data-shown=\"content\">\n\
                     <div class=\"px-2.5 pt-2 pb-0.5 flex items-baseline justify-between gap-2\">\n\
                       <div class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold\">Boot</div>\n\
                       <div class=\"text-[11px] text-base-content/40\">this page load</div>\n\
@@ -134980,7 +135121,12 @@ window.FabTuck = {\n\
  \n\
 \n\
  \n\
- \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
 \n\
  \n\
  \n\
@@ -135087,7 +135233,7 @@ window.FabTuck = {\n\
         if (r.lcp != null) addStat(P.lcp ||= stat(), r.lcp);\n\
         continue;\n\
       }\n\
-      const k = L[r.kind || 'drawn'] ||= { cold: {}, warm: {} };\n\
+      const k = L[r.outcome || r.kind || 'drawn'] ||= { cold: {}, warm: {} };\n\
       const side = k[r.cold ? 'cold' : 'warm'];\n\
       addStat(side[r.frame ? r.frame + ' · ' + r.view : r.view] ||= stat(), r.ms);\n\
     }\n\
@@ -139894,7 +140040,7 @@ window.FabTuck = {\n\
             <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square cursor-pointer hover:text-primary\" @click=\"figStep('${id}', ${rows}, -1)\" aria-label=\"Previous\" data-title-tip=\"Previous\"><i class=\"ph ph-caret-up text-base\"></i></button>\n\
             <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square cursor-pointer hover:text-primary\" @click=\"figStep('${id}', ${rows}, 1)\" aria-label=\"Next\" data-title-tip=\"Next\"><i class=\"ph ph-caret-down text-base\"></i></button>`;\n\
   const figureFrame = ({ id, figures, detail, rows, title, phone = '' }) => `\n\
-    <div class=\"@container\" data-figure=\"${id}\">\n\
+    <div class=\"@container\" data-shown=\"content\" data-figure=\"${id}\">\n\
       <div class=\"hidden @3xl:grid gap-6 items-start\" :class=\"figSel('${id}') ? '@3xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]' : ''\">\n\
         <div class=\"min-w-0\" x-init=\"figMeasure('${id}', $el)\" @click=\"figTap('${id}', $event)\" @keydown.enter.prevent=\"figTap('${id}', $event)\" @keydown.space.prevent=\"figTap('${id}', $event)\">${figures}</div>\n\
         <aside x-show=\"figSel('${id}')\" x-cloak data-part=\"detail\" data-at=\"${id}-detail\" class=\"@container sticky top-2 rounded-box border border-base-300 bg-base-100 p-4 flex flex-col gap-3 min-w-0\">\n\
@@ -156854,12 +157000,12 @@ window.ProgramList = {\n\
                 <span class=\"text-base-content/60 tabular-nums\" x-text=\"rows.length\"></span>\n\
                 <button type=\"button\" @click=\"refresh()\" :disabled=\"loading\" class=\"btn btn-ghost btn-sm ml-auto\"><i class=\"ph ph-arrows-clockwise\"></i>Refresh</button>\n\
               </header>\n\
-              <p x-show=\"!rows.length && !loading && !error\" class=\"text-base-content/60\">No programs available.</p>\n\
+              <p data-shown=\"empty\" x-show=\"!rows.length && !loading && !error\" class=\"text-base-content/60\">No programs available.</p>\n\
               <div class=\"sticky top-0 z-[1] bg-base-100 grid grid-cols-4 @3xl:grid-cols-[minmax(0,1fr)_repeat(4,5.5rem)] items-center text-center text-sm font-medium text-base-content/60 py-2\" data-compare-head>\n\
                 <span class=\"hidden @3xl:block\"></span><span>Paths</span><span>Measures</span><span>Reviewers</span><span>Inquiries</span>\n\
               </div>\n\
               <template x-for=\"p in rows\" :key=\"p.key\">\n\
-                <article class=\"grid grid-cols-4 @3xl:grid-cols-[minmax(0,1fr)_repeat(4,5.5rem)] gap-y-2 py-3 items-center border-t border-base-200\" :data-compare-program=\"p.name\">\n\
+                <article class=\"grid grid-cols-4 @3xl:grid-cols-[minmax(0,1fr)_repeat(4,5.5rem)] gap-y-2 py-3 items-center border-t border-base-200\" data-shown=\"content\" :data-compare-program=\"p.name\">\n\
                   <div class=\"col-span-full @3xl:col-span-1 flex items-start gap-3 min-w-0 pr-2\">\n\
                     <button type=\"button\" class=\"mt-0.5 shrink-0\" @click=\"openComparison(p)\" :aria-label=\"'Open ' + p.label\">\n\
                       <img x-show=\"iconSrc(p)\" :src=\"iconSrc(p)\" alt=\"\" class=\"size-8\">\n\
@@ -158330,11 +158476,11 @@ window.ProgramProgress = {\n\
                       <i class=\"ph ph-file-text\"></i><span>Every program</span></a>\n\
                   </div>\n\
                   <p x-show=\"(progressDigest() || progressIndex()).state === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
-                  <p x-show=\"progressIndex().state === 'none'\" class=\"text-base text-base-content/50\">No digests yet.</p>\n\
+                  <p data-shown=\"empty\" x-show=\"progressIndex().state === 'none'\" class=\"text-base text-base-content/50\">No digests yet.</p>\n\
                   <p x-show=\"(progressDigest() || progressIndex()).state === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"(progressDigest() || progressIndex()).err\"></p>\n\
-                  <p x-show=\"progressDigest()?.state === 'ok' && !progressGroups(p).length\" data-progress-empty class=\"text-base text-base-content/50\">Nothing moved for this program.</p>\n\
+                  <p data-shown=\"empty\" x-show=\"progressDigest()?.state === 'ok' && !progressGroups(p).length\" data-progress-empty class=\"text-base text-base-content/50\">Nothing moved for this program.</p>\n\
                   <template x-for=\"g in progressGroups(p)\" :key=\"g.k\">\n\
-                    <div class=\"flex flex-col gap-1 min-w-0\" data-progress-group :data-kind=\"g.k\">\n\
+                    <div data-shown=\"content\" class=\"flex flex-col gap-1 min-w-0\" data-progress-group :data-kind=\"g.k\">\n\
                       <h3 class=\"text-sm font-medium text-base-content/60\"><span x-text=\"g.n\"></span> <span class=\"tabular-nums\" x-text=\"g.items.length\"></span></h3>\n\
                       <ul class=\"flex flex-col gap-1\">\n\
                         <template x-for=\"(i, n) in g.items\" :key=\"g.k + n\">\n\

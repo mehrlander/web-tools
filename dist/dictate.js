@@ -1388,7 +1388,15 @@ return (async () => {\n\
   };\n\
   const viewName = () => { try { return String((window.__trafficWhere && window.__trafficWhere()) || pageName()); } catch (e) { return ''; } };\n\
   let keeping = true, visit = '';\n\
-  const keptDays = window.__keptDays = () => { try { return JSON.parse(localStorage.getItem(KEPT.key)) || {}; } catch (e) { return {}; } };\n\
+  // A day that is not in this shape is left out, so the next write mends the record.\n\
+  const sound = (d) => !!d && ['failures', 'loads', 'openings', 'pages'].every((k) => Array.isArray(d[k])) && Number.isFinite(d.leftOut)\n\
+    && d.failures.every((f) => f && [f.where, f.why, f.message].every((x) => typeof x === 'string') && Array.isArray(f.views) && f.visits && f.count > 0)\n\
+    && [...d.loads, ...d.openings].every((r) => r && r.ms >= 0);\n\
+  const keptDays = window.__keptDays = () => {\n\
+    let kept = null;\n\
+    try { kept = JSON.parse(localStorage.getItem(KEPT.key)); } catch (e) { /* not JSON: kept anew */ }\n\
+    return Object.fromEntries(Object.entries(kept || {}).filter(([k, d]) => /^\\d{4}-\\d\\d-\\d\\d$/.test(k) && sound(d)));\n\
+  };\n\
   const keepToday = (change) => {\n\
     if (!keeping) return;\n\
     try {\n\
@@ -1425,14 +1433,18 @@ return (async () => {\n\
   const sameFailure = (n) => [n.where, n.why, n.message.replace(/\\d+/g, '#')].join('\\n');\n\
   // A failure new to this page is written at once; one met again, a second\n\
   // later with the others, or as the page is left.\n\
-  let waiting = [], keepT = 0;\n\
+  let waiting = [], keepT = 0, failures = 0;\n\
   const met = new Set();\n\
   const keepFailures = () => {\n\
     clearTimeout(keepT); keepT = 0;\n\
     const rows = waiting.splice(0);\n\
     if (rows.length) keepToday((day) => {\n\
-      for (const { t, view, after, ...f } of rows) {\n\
-        const key = sameFailure(f);\n\
+      for (const { t, view, after, instead, ...f } of rows) {\n\
+        const key = sameFailure(f), job = instead && day.failures.find((x) => sameFailure(x) === sameFailure(instead));\n\
+        if (job) {\n\
+          if (!--job.visits[visit]) delete job.visits[visit];\n\
+          if (!--job.count) day.failures.splice(day.failures.indexOf(job), 1);\n\
+        }\n\
         let was = day.failures.find((x) => sameFailure(x) === key);\n\
         if (!was && day.failures.length >= KEPT.failures) { day.leftOut++; continue; }\n\
         if (!was) day.failures.push(was = { ...f, count: 0, first: t, last: t, after, views: [], visits: {} });\n\
@@ -1443,6 +1455,7 @@ return (async () => {\n\
     });\n\
   };\n\
   const keepFailure = (f) => {\n\
+    failures++;\n\
     if (!keeping) return;\n\
     waiting.push({ ...f, t: Date.now(), view: viewName(), after: sinceOpen() });\n\
     const key = sameFailure(f);\n\
@@ -1475,8 +1488,28 @@ return (async () => {\n\
   //\n\
   // __loadReady(view, kind) records the first time a view is drawn for each\n\
   // ask: a second call for the same ask is ignored. `kind` defaults to\n\
-  // 'drawn' (the pane is on screen); a view that later has its data can say\n\
-  // so under another kind. Bounded to the newest LOAD_CAP rows.\n\
+  // 'drawn', the pane on screen, which says nothing of what is in it. Its\n\
+  // first content is a second row, of kind 'content', whose `outcome` says what\n\
+  // came: 'content', or the message that stands in its place, 'empty' or\n\
+  // 'failed'. Bounded to the newest LOAD_CAP rows.\n\
+  //\n\
+  // __loadPlace(place, root) times that content for a place: a view, or a tab,\n\
+  // the ring or a file, named 'map: tests'. It asks for the place at the tap\n\
+  // being handled, else now (`asked` leaves an ask already made), and then looks\n\
+  // on each frame, in the element root() gives, for the first thing in sight\n\
+  // that what draws there has marked:\n\
+  //   data-part=\"item\"   content, one row or card of a list, which most views\n\
+  //                      mark already (data/ui-units/codes.csv), or what `rows`\n\
+  //                      selects\n\
+  //   data-shown=\"…\"     content that is no list, or a message: its value is the outcome\n\
+  // An error's text or box counts as 'failed' once a failure has been noted since\n\
+  // the ask and nothing there still loads. What the last place drew is still up for\n\
+  // a frame or two: a view (`asked`) is looked at from the third, and a tab\n\
+  // (`fresh`) counts nothing that was in sight at the tap. Looking takes at most\n\
+  // an eighth of the page's time: where one look is slow the next waits, and the\n\
+  // reading is late by as much. One place of a kind is timed at a time, the newest,\n\
+  // for up to a minute. A place that marks nothing leaves no row\n\
+  // (docs/unmarked-content.csv lists them).\n\
   //\n\
   // In a framed window each row also goes up to the ledger host, above, with\n\
   // `t`, its wall time; and the page's paints go up once, as one `page` row,\n\
@@ -1511,20 +1544,78 @@ return (async () => {\n\
       }, 3000);\n\
     });\n\
     watch('largest-contentful-paint', (e) => { LT.paint['largest-contentful-paint'] = Math.round(e.startTime); });\n\
-    window.__loadAsk = (view) => { if (view) LT.asked[view] = clock(); };\n\
-    window.__loadReady = (view, kind = 'drawn') => {\n\
+    window.__loadAsk = (view, at = clock()) => { if (view) LT.asked[view] = at; };\n\
+    window.__loadReady = (view, kind = 'drawn', outcome = kind === 'content' ? kind : undefined) => {\n\
       if (!view) return null;\n\
       const ask = LT.asked[view] ?? 0;\n\
       if (LT.views.some((r) => r.view === view && r.kind === kind && r.ask === Math.round(ask))) return null;\n\
       const at = clock();\n\
-      const row = { n: ++LT.n, view: String(view), kind, ask: Math.round(ask), at: Math.round(at),\n\
+      const row = { n: ++LT.n, view: String(view), kind, ...(outcome && { outcome }), ask: Math.round(ask), at: Math.round(at),\n\
                     ms: Math.round(at - ask), cold: ask === 0,\n\
                     hidden: hiddenNow() || (LT.lastHidden != null && LT.lastHidden >= Math.round(ask)) };\n\
       LT.views.push(row);\n\
       if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n\
       upTo('__adoptTiming', { ...row, t: Math.round(origin() + at) });\n\
       if (row.cold) loadSoon();\n\
+      else if (outcome && !row.hidden && row.ms >= KEPT.slowMs) {\n\
+        keepSlow('openings', { t: Math.round(origin() + ask), page: pageName(), view: row.view, outcome, ms: row.ms, ...readsIn(origin() + ask, origin() + at) });\n\
+      }\n\
       return row;\n\
+    };\n\
+    // The calls under way in a stretch of time, and how much of it they filled.\n\
+    const readsIn = (from, to) => {\n\
+      let reads = 0, readMs = 0, upTo = from;\n\
+      for (const e of [...(window.__traffic || [])].sort((a, b) => a.t - b.t)) {\n\
+        const end = Math.min(to, e.status || e.error ? e.t + e.ms : to);\n\
+        if (e.t >= to || end <= from) continue;\n\
+        reads++;\n\
+        if (end > upTo) { readMs += end - Math.max(upTo, e.t); upTo = end; }\n\
+      }\n\
+      return { reads, readMs: Math.round(readMs) };\n\
+    };\n\
+    // When the tap being handled was made, which is before its handler ran where the page was busy.\n\
+    const tapped = () => {\n\
+      const now = clock(), e = window.event, at = e && e.isTrusted ? e.timeStamp : now;\n\
+      return at > 0 && at <= now && now - at < 30000 ? at : now;\n\
+    };\n\
+    // What a selector finds in a box and nothing has put away. checkVisibility alone is\n\
+    // slow to answer for an element in a hidden part, and a view keeps every tab it has\n\
+    // drawn, so the selector leaves out what x-show hides and is asked first.\n\
+    const inSight = (box, sel) => [...box.querySelectorAll(sel.split(', ').map((s) => s + ':not([hidden], [hidden] *, [style*=\"display: none\"], [style*=\"display: none\"] *)').join(', '))];\n\
+    const seen = (el) => !el.checkVisibility || el.checkVisibility({ checkVisibilityCSS: true });\n\
+    const looking = new Map();\n\
+    window.__loadPlace = (place, root, { rows = '[data-part=\"item\"]', asked = false, fresh = false } = {}) => {\n\
+      if (!place) return;\n\
+      if (!asked) window.__loadAsk(place, tapped());\n\
+      const ask = LT.asked[place], kind = asked || fresh ? 'view' : place.split(':')[0], from = clock(), was = failures;\n\
+      let before = null, frames = 0;\n\
+      const says = (box) => {\n\
+        const shown = (el) => !before?.has(el) && seen(el);\n\
+        let said = '';\n\
+        for (const el of inSight(box, rows + ', [data-shown]')) {\n\
+          if (!shown(el)) continue;\n\
+          said = el.dataset.shown || 'content';\n\
+          if (said !== 'empty') return said;\n\
+        }\n\
+        const err = failures > was && inSight(box, '.text-error:not(:empty), .alert-error, [role=\"alert\"]').some(shown);\n\
+        return err && !inSight(box, '.loading').some(shown) ? 'failed' : said;\n\
+      };\n\
+      const look = () => {\n\
+        if (looking.get(kind) !== look) return;\n\
+        const t = clock();\n\
+        let said = '';\n\
+        try { const box = asked && ++frames < 3 ? null : root(); said = box && says(box); } catch (e) { /* looked for again */ }\n\
+        if (said) { looking.delete(kind); setTimeout(() => { if (LT.asked[place] === ask) window.__loadReady(place, 'content', said); }, 0); return; }\n\
+        if (t - from > 60000) { looking.delete(kind); return; }\n\
+        const rest = Math.max((clock() - t) * 8, t - from > 5000 ? 100 : 0);\n\
+        if (rest < 16) requestAnimationFrame(look); else setTimeout(() => requestAnimationFrame(look), rest);\n\
+      };\n\
+      look.opening = asked && ask === undefined;   // the view this page opened on\n\
+      looking.set(kind, look);\n\
+      try {\n\
+        if (fresh) before = new Set(inSight(root(), rows + ', [data-shown]'));\n\
+        requestAnimationFrame(look);\n\
+      } catch (e) { looking.delete(kind); }\n\
     };\n\
     // A framed window's row, as above: kept with this window's numbering and\n\
     // the frame's name. Its `t` stays the frame's own wall time.\n\
@@ -1544,8 +1635,10 @@ return (async () => {\n\
     //   code      the library began to run, here\n\
     //   Alpine    Alpine started\n\
     //   drawn     the view the page opened on was drawn, and `content`, its first\n\
-    //             content, where that is marked; else `painted`, the largest paint\n\
-    //   left      the reader left or reloaded with none of those three yet\n\
+    //             content, or `empty` or `failed` for the message there instead;\n\
+    //             else `painted`, the largest paint\n\
+    //   left      the reader left or reloaded with none of those yet, or with the\n\
+    //             view drawn and still waiting for its content\n\
     // A moment the browser does not report is 'unknown', last, and its wait falls\n\
     // into the next. A browser gives no size for a file from another site, and\n\
     // Safari none for one of this site's that it held in its cache.\n\
@@ -1575,9 +1668,9 @@ return (async () => {\n\
       const at = { 'first byte': whole(nav.responseStart), page: whole(nav.responseEnd), library: libAt, code: LT.ran };\n\
       if (LT.alpine != null) at.Alpine = LT.alpine;\n\
       const cold = LT.views.filter((r) => r.cold && !r.frame);\n\
-      for (const r of cold) at[r.kind] ??= r.at;\n\
+      for (const r of cold) at[r.outcome || r.kind] ??= r.at;\n\
       const paint = LT.paint['largest-contentful-paint'] ?? LT.paint['first-contentful-paint'];\n\
-      const left = !cold.length && leaving;\n\
+      const left = leaving && !cold.some((r) => r.kind === 'content') && (!cold.length || !!looking.get('view')?.opening);\n\
       if (left) at.left = Math.round(clock());\n\
       else if (!cold.length) { if (paint == null) return null; at.painted = paint; }\n\
       const waits = {}, ends = Object.entries(at).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]);\n\
@@ -1620,16 +1713,24 @@ return (async () => {\n\
       .replace(/(https?:\\/\\/[^\\s?#]+)[?#][^\\s)]*/g, '$1')\n\
       .replace(/\\s+/g, ' ').trim().slice(0, 200);\n\
   };\n\
-  // The errors that ended a job, each with the job's name, or '' once a note has\n\
-  // told it. The caller's catch runs before the timer, so a failure it noted is\n\
-  // kept as that note and not again as the job's.\n\
-  const failedIn = new WeakMap();\n\
-  const jobFailed = (job, e) => {\n\
-    const held = e && typeof e === 'object';\n\
-    if (held) failedIn.set(e, job.name);\n\
-    setTimeout(() => {\n\
-      try { if (!held || failedIn.get(e)) keepFailure({ where: 'job', why: plain(job.name), message: plain(e) }); } catch (err) { /* its message cannot be read */ }\n\
-    }, 0);\n\
+  // A job that fails is kept at once. The caller usually catches the same error and\n\
+  // notes it, at once or after a read of its own, and that note is then kept in the\n\
+  // job's place, with the job's name. The two are joined by the error, or by what it\n\
+  // says where the caller made one of its own.\n\
+  const untold = [], told = new WeakSet();\n\
+  const jobFailed = (job, error) => {\n\
+    try {\n\
+      const f = { where: 'job', why: plain(job.name), message: plain(error) };\n\
+      if (error && typeof error === 'object') told.add(error);\n\
+      untold.push({ f, error });\n\
+      if (untold.length > 60) untold.shift();\n\
+      keepFailure(f);\n\
+    } catch (e) { /* its message cannot be read */ }\n\
+  };\n\
+  const jobOf = (error, message) => {\n\
+    const said = (x) => x.replace(/\\d+/g, '#');\n\
+    const u = untold.findLast((u) => u.error === error) || untold.findLast((u) => said(u.f.message) === said(message));\n\
+    return u ? untold.splice(untold.indexOf(u), 1)[0].f : null;\n\
   };\n\
 \n\
   // ── The job ledger ──────────────────────────────────────────────────────\n\
@@ -1767,22 +1868,22 @@ return (async () => {\n\
       try {\n\
         const where = String((about && about.where) || ''), why = String((about && about.why) || '').slice(0, 200);\n\
         const message = plain(error), now = Date.now(), list = window.__notes;\n\
-        const owner = window.__jobOf ? window.__jobOf() : null, held = error && typeof error === 'object';\n\
-        const job = (owner && owner.job && owner.job.name) || (held && failedIn.get(error)) || '';\n\
-        if (held) failedIn.set(error, '');\n\
+        const owner = window.__jobOf ? window.__jobOf() : null, ended = jobOf(error, message);\n\
+        const job = (owner && owner.job && owner.job.name) || (ended && ended.why) || '';\n\
+        if (error && typeof error === 'object') told.add(error);\n\
         const key = sameFailure({ where, why, message }), at = list.findIndex((n) => sameFailure(n) === key);\n\
         const was = at < 0 ? null : list.splice(at, 1)[0];\n\
         list.push(was ? { ...was, message, job: job || was.job, last: now, count: was.count + 1 }\n\
                       : { id: ++noted, where, why, message, job, t: now, last: now, count: 1 });\n\
         if (list.length > NOTES_CAP) list.splice(0, list.length - NOTES_CAP);\n\
         fireTraffic();\n\
-        keepFailure({ where, why: plain(why), message, ...(job && { job: plain(job) }) });\n\
+        keepFailure({ where, why: plain(why), message, ...(job && { job: plain(job) }), ...(ended && { instead: ended }) });\n\
       } catch (e) { /* the record is never what breaks the page */ }\n\
     };\n\
     // And an error nothing caught, such as a binding that names something not\n\
     // loaded yet, unless a note or a failed job has told it already.\n\
     const uncaught = (e) => {\n\
-      if (e && !failedIn.has(e)) window.__note?.(e, { where: (window.__trafficCallerOf && window.__trafficCallerOf(e.stack)) || pageName(), why: 'Nothing caught this error' });\n\
+      if (e && !told.has(e)) window.__note?.(e, { where: (window.__trafficCallerOf && window.__trafficCallerOf(e.stack)) || pageName(), why: 'Nothing caught this error' });\n\
     };\n\
     try {\n\
       window.addEventListener('error', (ev) => uncaught(ev.error));\n\

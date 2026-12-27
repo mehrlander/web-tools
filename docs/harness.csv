@@ -289,6 +289,7 @@ node/render/scenarios/failed-start.mjs,,node/render/scenarios,23,driver,,no,no,n
 node/render/scenarios/fence-label-clear.mjs,,node/render/scenarios,64,driver,,no,no,no
 node/render/scenarios/files-view-tap-and-deck.mjs,,node/render/scenarios,61,driver,,no,no,yes
 node/render/scenarios/finder-lists.mjs,,node/render/scenarios,69,driver,,no,no,no
+node/render/scenarios/floor-times.mjs,"whether the time the page keeps for a floor tab's first content is the frame that first showed one of its rows, with GitHub's answers held back",node/render/scenarios,,,,,,
 node/render/scenarios/here-expired-token.mjs,,node/render/scenarios,50,driver,node/render/scenarios/here-stored.mjs,no,no,no
 node/render/scenarios/here-page.mjs,,node/render/scenarios,76,driver,,no,no,no
 node/render/scenarios/here-stored.mjs,,node/render/scenarios,19,driver,,no,no,no

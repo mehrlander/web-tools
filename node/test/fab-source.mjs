@@ -20,6 +20,7 @@ const literal = (name) => {
 };
 export const FAB_KITS = literal('FAB_KITS');
 export const FLOOR_PARTS = literal('FLOOR_PARTS');
+export const FLOOR_ROWS = literal('FLOOR_ROWS');   // a floor tab's first content, by selector
 export const KIT_FILES = Object.values(FAB_KITS).map(k => 'lib/' + k.path);
 export const PART_FILES = Object.values(FLOOR_PARTS).map(p => 'lib/' + p.file);
 export const FAB_FILES = [FRAME, ...KIT_FILES, ...PART_FILES];

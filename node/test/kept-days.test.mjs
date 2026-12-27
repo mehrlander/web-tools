@@ -1,42 +1,16 @@
 // What a browser keeps past the page and files once a day (lib/gh-boot.js, "What
 // is kept past the page"; kits/traffic-log.js, fileTiming; kits/load-timing.js,
 // digest), the Traffic pane's week, and python/device-record.py, which reads the
-// files. Each page here is a jsdom window running the real files, and a browser
-// is the storage that goes from one page to the next.
+// files. page-loads.mjs is the browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { fakeClock, makeWindow, mount, repoRoot, runLib, startAlpine, until } from './bootstrap.mjs';
-import { fakeGH } from './fake-gh.mjs';
+import { makeWindow, mount, repoRoot, startAlpine, until } from './bootstrap.mjs';
+import { browser, gh } from './page-loads.mjs';
 import { put, scratch } from './scratch-git.mjs';
 
-const DAY = 86400000, STORE = 'loadTiming:days', APP = '/web-tools/app/index.html';
-const gh = fakeGH({ files: {}, methods: { load: async () => {} } });
-
-// `pages` windows on one faked clock. boot(i, page) loads one with what the
-// browser had kept, and leave() is the reader going, or `tidy: false` the tab dying.
-function browser(t, pages) {
-  const all = Array.from({ length: pages }, () => makeWindow({ html: '<!doctype html><html data-no-fab><body></body></html>', url: 'https://mehrlander.github.io' + APP }));
-  const time = fakeClock(t, ...all.map((p) => p.window));
-  return { time, all, kept: {}, async boot(i, { type = 'navigate', at = APP, resources = [], nav = {}, refuse = false, app = true } = {}) {
-    const { window } = all[i], origin = Date.now(), store = window.localStorage;
-    global.window = window;
-    window.history.replaceState(null, '', at);
-    for (const [k, v] of Object.entries(this.kept)) store.setItem(k, v);
-    const entries = { navigation: [{ type, responseStart: 120, responseEnd: 180, ...nav }], resource: resources };
-    Object.defineProperties(window.performance, { timeOrigin: { value: origin }, now: { value: () => Date.now() - origin }, getEntriesByType: { value: (k) => entries[k] || [] } });
-    if (refuse) Object.defineProperty(window, 'localStorage', { value: { getItem: () => null, setItem() { throw new Error('The quota has been exceeded.'); }, removeItem() {} } });
-    window.fetch = async () => new Response('{}');
-    window.GH = gh.GH; window.gh = new gh.GH({ repo: 'mehrlander/web-tools' }); window.ghAuth = { resolve: () => 'ghp_fixture' };
-    delete window.__job;   // makeWindow's stand-in, for gh-boot's own
-    runLib(window, 'lib/gh-boot.js', 'lib/kits/load-timing.js', 'lib/kits/traffic-log.js');
-    if (app) window.__trafficWhere = () => 'map';
-    const keep = () => { this.kept = Object.fromEntries(Object.entries(store)); };
-    return { window, today: () => Object.values(JSON.parse(store.getItem(STORE) || '{}')).at(-1),
-      leave: ({ tidy = true } = {}) => { if (tidy) window.dispatchEvent(new window.Event('pagehide')); keep(); } };
-  } };
-}
+const DAY = 86400000, STORE = 'loadTiming:days';
 const filed = () => gh.writes.splice(0).map((w) => ({ path: w.path, doc: w.value }));
 const refused = (left) => new Error('GitHub Error 403: API rate limit exceeded (Rate Rem: ' + left + ')');
 
@@ -89,6 +63,41 @@ test('a failure a caller noted is kept once, with its job, and one nothing caugh
   assert.deepEqual(today().failures[0].views, ['web-tools/pages/a.html'], 'a page with no views is its own, without its query');
 });
 
+test('a job\'s failure its caller notes later, or in words of its own, is still one failure', async (t) => {
+  const b = browser(t, 1), { window, today } = await b.boot(0);
+  // own way: the caller's own read between the failure and its note, on the faked clock
+  const wait = (ms) => new Promise((r) => { window.setTimeout(r, ms); });
+  const run = (name, say, slow) => window.__job(name, {}, async () => { throw new Error(name + ' refused (Rate Rem: 7)'); })
+    .catch(async (e) => { await wait(slow); window.__note(say(e), { where: 'a.js', why: 'No ' + name }); });
+  const both = [run('lists', (e) => e, 5000), run('notes', (e) => new Error(e.message.replace('7', '6')), 9000)];
+  await b.time.advance(3000);
+  assert.deepEqual(today().failures.map((f) => [f.where, f.why]), [['job', 'lists'], ['job', 'notes']], 'each is kept before its note');
+  await b.time.advance(9000);
+  await Promise.all(both);
+  await window.__job('lists', {}, async () => { throw new Error('lists refused (Rate Rem: 5)'); }).catch(() => {});
+  await b.time.advance(1500);
+  assert.equal(JSON.stringify(today().failures.map((f) => [f.where, f.why, f.job, f.count, f.visits])),
+    JSON.stringify([['a.js', 'No lists', 'lists', 1, { first: 1 }], ['a.js', 'No notes', 'notes', 1, { first: 1 }], ['job', 'lists', undefined, 1, { first: 1 }]]));
+});
+
+test('a kept record that is not in shape is dropped a day at a time, and the page goes on keeping', async (t) => {
+  const b = browser(t, 1), at = { where: 'a.js', why: 'x' }, day = (n) => new Date(Date.now() - n * DAY).toLocaleDateString('sv');
+  const good = { failures: [], leftOut: 0, loads: [], openings: [], pages: ['x'] };
+  b.kept[STORE] = JSON.stringify({ [day(3)]: good, [day(2)]: { failures: [] }, [day(1)]: { ...good, failures: [null] }, [day(0)]: { ...good, loads: 'no' }, junk: good });
+  const { window, today } = await b.boot(0), week = () => window.TrafficLog.week();
+  assert.equal(week().failures.length, 0, 'and reading it is safe');
+  window.__note(new Error('one'), at);
+  window.__note(new Error('two'), at);
+  assert.deepEqual(Object.keys(window.__keptDays()).sort(), [day(3), day(0)]);
+  assert.equal(today().failures.length, 2);
+  for (const bad of ['[1, 2', '7', '[]', '"x"', 'null']) {
+    window.localStorage.setItem(STORE, bad);
+    window.__note(new Error('three'), { ...at, why: 'after ' + bad });
+    assert.equal(today().failures.length, 1, bad);
+  }
+  assert.ok(!window.__notes.some((n) => /not kept/.test(n.why)));
+});
+
 test('a token, a query and quoted file text are not in what is kept', async (t) => {
   const b = browser(t, 1), { window, today } = await b.boot(0);
   window.TOKEN = 'plain-secret-value';
@@ -108,7 +117,7 @@ test('a day keeps 40 different failures and counts the rest, and an old or overl
   assert.equal(today().failures.length, 40);
   assert.equal(today().leftOut + today().failures.reduce((n, f) => n + f.count, 0), 300, 'every one is counted');
   leave();
-  const day = (n) => new Date(Date.now() - n * DAY).toISOString().slice(0, 10), long = (n) => ({ failures: [{ where: 'a', why: 'b'.repeat(n), message: '', views: [], visits: {} }], leftOut: 0, loads: [], openings: [], pages: [] });
+  const day = (n) => new Date(Date.now() - n * DAY).toLocaleDateString('sv'), long = (n) => ({ failures: [{ where: 'a', why: 'b'.repeat(n), message: '', count: 1, views: [], visits: {} }], leftOut: 0, loads: [], openings: [], pages: [] });
   await b.time.advance(DAY);
   b.kept[STORE] = JSON.stringify({ [day(9)]: long(1), [day(4)]: long(30000), [day(3)]: long(30000) });
   const later = await b.boot(1);
@@ -175,11 +184,20 @@ test('a load names its library\'s source where the browser says, and says unknow
 });
 
 test('a load the reader left is kept with how long they waited, and one opened out of sight is not', async (t) => {
-  const b = browser(t, 2), p = await b.boot(0, { resources: [appJs()] });
+  const b = browser(t, 3), p = await b.boot(0, { resources: [appJs()] });
   await b.time.advance(12000);
   p.leave();
   const [load] = p.today().loads;
   assert.deepEqual([load.ms, load.longest, load.waits.left], [12000, 'library', 3000]);
+  // Drawn, and still without its content.
+  b.kept = {};
+  const w = await b.boot(2);
+  await b.time.advance(500);
+  w.window.__loadReady('map');
+  w.window.__loadPlace('map', () => w.window.document.body, { asked: true });
+  await b.time.advance(7500);
+  w.leave();
+  assert.deepEqual([w.today().loads[0].waits.left, w.today().loads[0].longest], [7500, 'left']);
   b.kept = {};
   Object.defineProperty(b.all[1].window.document, 'hidden', { value: true });
   const q = await b.boot(1);
@@ -192,7 +210,7 @@ test('a load the reader left is kept with how long they waited, and one opened o
 test('the Traffic pane\'s Live page lists the week, a failure once over its days', async (t) => {
   const { window } = makeWindow();
   const f = (o) => ({ where: 'kits/lists.js', why: 'lists/a.json is left out', message: 'GitHub Error 403 (Rem: 1)', count: 2, first: Date.now() - DAY, last: Date.now() - DAY, after: 5, views: ['map'], visits: { first: 2 }, ...o });
-  const day = (o) => ({ failures: [], leftOut: 0, loads: [], openings: [], pages: [], ...o }), key = (n) => new Date(Date.now() - n * DAY).toISOString().slice(0, 10);
+  const day = (o) => ({ failures: [], leftOut: 0, loads: [], openings: [], pages: [], ...o }), key = (n) => new Date(Date.now() - n * DAY).toLocaleDateString('sv');
   const week = { [key(1)]: day({ failures: [f()], leftOut: 3 }), [key(0)]: day({
     failures: [f({ message: 'GitHub Error 403 (Rem: 0)', count: 1, last: Date.now(), visits: { refresh: 1 } })],
     loads: [{ t: 5, page: 'web-tools/app/index.html', view: 'map', ms: 28485, waits: { 'first byte': 400, library: 21000, drawn: 7085 }, longest: 'library', on: { file: 'mehrlander.github.io app.js', ms: 20900 }, library: { from: 'network', bytes: 1200000 }, visit: 'again' }] }) };
@@ -217,7 +235,7 @@ test('device-record.py adds up two browsers\' days, and reads the files from bef
     '2026-12-25/aaa.json': { v: 1, browser: 'iPhone Safari', offset: 480, paint: { lcp: { n: 4, max: 28485 } }, views: { drawn: { map: { cold: { n: 3, max: 27922 } } } } },
     '2026-12-26/aaa.json': file({ failures: [{ ...f, message: 'left 12', count: 2 }], leftOut: 7,
       loads: [{ t: f.last, page: 'web-tools/app/index.html', view: 'map', visit: 'first', ms: 30000, waits: { library: 29000, code: 'unknown', drawn: 1000 }, longest: 'library', on: null, library: { from: 'network', bytes: 1258291 } }],
-      openings: [{ t: f.last, page: 'web-tools/app/index.html', view: 'floor: prompts', kind: 'content', ms: 4200, reads: 1, readMs: 3900, visit: 'first' }] }),
+      openings: [{ t: f.last, page: 'web-tools/app/index.html', view: 'floor: prompts', outcome: 'content', ms: 4200, reads: 1, readMs: 3900, visit: 'first' }] }),
     '2026-12-26/bbb.json': file({ browser: 'Windows Chrome', failures: [{ ...f, message: 'left 3', count: 1, visits: { refresh: 1 } }] }),
     '2026-12-26/ccc.json': '{ cut short',
   });

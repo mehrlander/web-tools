@@ -979,7 +979,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            (followSubjectRoute). appFrameNonce reloads it at the same address. -->
       <template x-for="src in (appView && !fullAppExit ? [appViewUrl] : [])" :key="src + ' ' + appFrameNonce">
         <iframe :src="src" data-pattern="host" class="relative w-full h-full border-0 bg-base-100"
-                x-init="appFrameUp = false" @load="watchAppFrame($el)" :class="appFrameUp || 'opacity-0'"
+                x-init="appFrameUp = false" @load="watchAppFrame($el)" :data-shown="appFrameUp ? 'content' : null" :class="appFrameUp || 'opacity-0'"
                 sandbox="allow-scripts allow-same-origin allow-popups allow-downloads"></iframe>
       </template>
     </div>
@@ -1966,8 +1966,12 @@ function app(){
     window.__trafficWhere = () => this.view;
     window.TrafficLog?.start();
     // Load timing (kits/load-timing.js): a view is asked for as its key changes and
-    // drawn once the browser has painted the frame after it.
-    const drawn = (view) => requestAnimationFrame(() => setTimeout(() => window.__loadReady?.(view), 0));
+    // drawn once the browser has painted the frame after it. What is in it comes
+    // later, and is timed apart (gh-boot.js, __loadPlace).
+    const drawn = (view) => {
+      requestAnimationFrame(() => setTimeout(() => window.__loadReady?.(view), 0));
+      window.__loadPlace?.(view, () => document.querySelector('main'), { asked: true });
+    };
     drawn(this.view);
     this.$watch('view', (v) => { window.__loadAsk?.(v); drawn(v); if (this._bootRouted) this.syncRepoSidebar(); });
   },
@@ -3450,12 +3454,19 @@ function app(){
     // bookmark and a home-screen tile all cut a title from the right.
     this.stampTitle();
     this.recordNavHistory();
+    // A tab of the view on screen, by the address's own word for it. Before Alpine
+    // draws it, so that what the last tab shows is known (gh-boot.js, __loadPlace). A
+    // view that changes is timed as itself (init).
+    const tab = new URLSearchParams(qs).get('tab') || '', was = this._placeOf;
+    this._placeOf = this.view + ': ' + tab;
+    if (was?.startsWith(this.view + ': ') && was !== this._placeOf) window.__loadPlace?.(tab ? this._placeOf : this.view + ': its first tab', () => document.querySelector('main'), { fresh: true });
     // Every route change passes through here, so this is the one place that
     // reliably sees an app view being LEFT. A watcher on `view` would miss the
     // boot case, where the shell arrives on a route without ever changing it.
     if (this.view !== 'app') { this._appTitle = ''; this.resetAppIcon(); }
   },
 
+  _placeOf: '',
   navHistory(){
     try {
       const list = JSON.parse(localStorage.getItem('wt:navHistory') || '[]');
