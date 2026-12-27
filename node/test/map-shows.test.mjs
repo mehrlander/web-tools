@@ -568,10 +568,9 @@ test('Watch shows each way in by machine, the public files by their marks and th
   const docs = () => p.el.querySelector('[data-watch-folder="docs"] button');
   docs().click();
   await until(() => docs().getAttribute('aria-expanded') === 'false', 'the folder closed');
-  p.part.watchQ = 'old';
-  p.part.watchDirs = {};
-  await until(() => docs().getAttribute('aria-expanded') === 'true', 'a search opens every folder');
-  p.part.watchQ = '';
+  p.type('old');
+  await until(() => docs().getAttribute('aria-expanded') === 'true', 'a search opens every folder, one the reader closed too');
+  p.type('');
   await p.button('All');
   await p.reads('4 files ... (root) 1 ... docs 3');
   assert.equal(docs().getAttribute('aria-expanded'), 'false', 'All opens on its folders');
