@@ -5,18 +5,15 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { JSDOM } from 'jsdom';
-import { loadKit } from './bootstrap.mjs';
-import { repoRoot } from '../repo-root.mjs';
+import { runLib } from './bootstrap.mjs';
 
-const win = {};
-new Function('window', readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), 'utf8'))(win);
 const { document } = new JSDOM('').window;
 globalThis.requestAnimationFrame ||= f => setTimeout(f, 0);
 const strip = { attach: () => ({ mount() {}, pick() {}, destroy() {} }) };
-const { DiagramSeries: S } = loadKit('diagram-series.js', { window: { esc: win.esc, linkedSwiper: strip } });
+const window = { linkedSwiper: strip };
+runLib(window, 'lib/vanilla-bundle.js', 'lib/kits/diagram-series.js');
+const S = window.DiagramSeries;
 
 const svg = '<g><text>a</text></g>';
 const series = (steps, more = {}) => ({
