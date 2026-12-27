@@ -116,33 +116,15 @@ node/render/scenarios/activity-fake.mjs,seed fake activity data so the token-gat
 node/render/scenarios/activity-findings.mjs,,node/render/scenarios,41,driver,,no,no,no
 node/render/scenarios/activity-pr-abandoned.mjs,the same seed opened on the Abandoned scope chip,node/render/scenarios,11,driver,,no,no,no
 node/render/scenarios/activity-pr-state.mjs,"the Branches pane with every PR state seeded (merged, closed, draft, none, unknown)",node/render/scenarios,80,driver,node/render/scenarios/activity-pr-abandoned.mjs;node/render/scenarios/repos-abandoned-badge.mjs,no,no,no
-node/render/scenarios/activity-standing.mjs,,node/render/scenarios,31,driver,,no,no,no
 node/render/scenarios/activity-strips.mjs,,node/render/scenarios,75,driver,,no,no,no
-node/render/scenarios/annotate-canvas-tap.mjs,"the three readings of a tap on the blank canvas below the last line: with a pin armed it takes that pin to the end of the buffer (select-to-end, the extent with no other gesture), with nothing armed it is still the one-tap way out of selection mode, and doubled it opens the keyboard with the caret at the end. All need layout, since jsdom has no client rects for hitsText to tell canvas from text",node/render/scenarios,84,driver,,no,no,no
-node/render/scenarios/annotate-caret-interim.mjs,"a caret placed mid-buffer with speech stubbed: the pulsing caret, and the hypothesis painting at the insertion point rather than at the end of the buffer",node/render/scenarios,48,driver,,no,no,no
 node/render/scenarios/annotate-caret-wrap.mjs,"a sweep of 560 caret positions inside one long word at every distance from the wrap point, reporting each one where the caret broke its own word: 82 while the caret was an atomic inline, 0 as a plain inline with a border. Needs a real line box, so it cannot be a test",node/render/scenarios,54,driver,,no,no,yes
 node/render/scenarios/annotate-cursor-pad.mjs,"the cursor pad mid-drag, in both its subjects: the caret walking back through wrapped lines, and (STATE=pin) an armed selection edge dragged by the same gesture, which is what retired the arrow cluster. The half jsdom cannot see, since it maps a virtual point to an offset through caret-from-point",node/render/scenarios,53,driver,,no,no,yes
-node/render/scenarios/annotate-demo.mjs,"a text selection annotated end to end: bubble, draft, saved note, painted highlight",node/render/scenarios,68,driver,,no,no,no
 node/render/scenarios/annotate-dictate-demo.mjs,"the voice-first compose surface with SpeechRecognition stubbed: committed text, a live interim, the punctuation bar, and a resume across a pause, which is the case that shows the period and the capital coming back off together",node/render/scenarios,67,driver,,no,no,no
 node/render/scenarios/annotate-dom-crumb.mjs,tap the DOM reading's ancestor trail and check the outline follows the crumb,node/render/scenarios,55,driver,,no,no,no
 node/render/scenarios/annotate-dom-reading.mjs,drive the annotate card to its DOM reading and step the element pick up its ancestor chain,node/render/scenarios,85,driver,,no,no,no
-node/render/scenarios/annotate-double-tap.mjs,"a double tap on a word opening the keyboard with the caret inside that word, and the long press still taking the word: the two gestures that traded places on 2026-08-13, both needing a real caret-from-point that jsdom stubs",node/render/scenarios,62,driver,,no,no,no
 node/render/scenarios/annotate-drop-stage.mjs,"letting go of a stage in all three aims: the ✕, a pick that lands on nothing, a tap on the card that is not a miss, and a selection across blocks keeping its chip",node/render/scenarios,170,driver,,no,no,no
-node/render/scenarios/annotate-edit-row.mjs,"the pencil folding a note out of the list while it is open in the composer, and the row coming back on save. Needs a browser: the two states are one DOM apart and the point is that only one copy of the note is on screen at a time",node/render/scenarios,46,driver,,no,no,no
-node/render/scenarios/annotate-expander.mjs,"the card's own reading of the set, which jsdom cannot photograph: the expander grown UPWARD from the card's pinned bottom edge, the readings strip and the set's actions arriving with it, and a serialization shown at real size. `reading=` picks which of the three (notes | md | json); the scope knob went with the scope chip, since a serialization is of the set",node/render/scenarios,110,driver,,no,no,no
-node/render/scenarios/annotate-header-centre.mjs,"whether the notes card's reading keys are CENTRED in the header, which no node test can answer: the suite is browser-free and jsdom has no layout engine. Reports the gap either side of the group, to the nearest LAID-OUT neighbour and to the nearest VISIBLE one, since a control holding its place with visibility:hidden occupies layout an eye cannot",node/render/scenarios,54,driver,,no,no,no
-node/render/scenarios/annotate-in-place.mjs,"annotate's three touch-only paths: an element picked by a plain tap, a selection noted from the card's bar, and the set read in place",node/render/scenarios,100,driver,,no,no,no
-node/render/scenarios/annotate-keyboard-mode.mjs,"the composer with the keyboard open: whether the way out wears a microphone, and whether the mic still holds its slot",node/render/scenarios,98,driver,,no,no,no
-node/render/scenarios/annotate-page-note.mjs,"the page-level note through the real path (Page chip, typed, saved) plus the two controls it shipped with: the review button reading the drawer's state, and the launcher's long-press menu",node/render/scenarios,51,driver,,no,no,no
 node/render/scenarios/annotate-row-keys.mjs,"a note row's three floating keys and the edit one of them leads to: edit, copy and remove sitting over the note where a kebab menu used to open, and the note reopened in the composer with its text loaded",node/render/scenarios,35,driver,,no,no,no
-node/render/scenarios/annotate-section-reading.mjs,drive the section aim's markdown reading and step its rank hierarchy,node/render/scenarios,67,driver,,no,no,no
-node/render/scenarios/annotate-select-text.mjs,"the composer's own selection driven the way a thumb drives it: long press to take a word, tap to arm a pin, tap to place it",node/render/scenarios,85,driver,,no,no,no
-node/render/scenarios/annotate-select.mjs,a note selected by clicking its highlight in the document rather than its row,node/render/scenarios,63,driver,,no,no,no
 node/render/scenarios/annotate-stitch.mjs,"the composer pad's stitch key: a caret dropped in a sentence gap turns the full-stop cell into the cell that takes one back, and one tap drops the mark and the capital the pause invented",node/render/scenarios,38,driver,,no,no,no
-node/render/scenarios/annotate-tap-canvas.mjs,"a tap on the blank canvas below the text, which jsdom cannot judge: whether it reaches a listener at all, and whether the painted rects say it missed the words",node/render/scenarios,100,driver,,no,no,no
-node/render/scenarios/annotate-touch-scroll.mjs,"drag real touch events through CDP and check every state still scrolls, the page included",node/render/scenarios,100,driver,,no,no,no
-node/render/scenarios/annotate-triple-tap.mjs,"the buffer scrolled to its newest line in a box of whole lines, then three taps in a run taking the whole thing",node/render/scenarios,100,driver,,no,no,no
-node/render/scenarios/annotate-units-demo.mjs,"the two unit modes, element pick and region drag, driven through real pointer events",node/render/scenarios,54,driver,,no,no,no
 node/render/scenarios/app-deck-subject.mjs,"the app's branch deck naming the document a slide is showing, two levels down: a real fab adopting it, and the drilled file deck taking the subject and handing it back",node/render/scenarios,120,driver,,no,no,no
 node/render/scenarios/app-dock-drag.mjs,,node/render/scenarios,56,driver,,no,no,no
 node/render/scenarios/app-dock-head.mjs,,node/render/scenarios,98,driver,,no,no,no
@@ -156,9 +138,7 @@ node/render/scenarios/approve-header.mjs,,node/render/scenarios,290,driver,,no,n
 node/render/scenarios/audit-absorb.mjs,,node/render/scenarios,180,driver,,no,no,no
 node/render/scenarios/audit-boots.mjs,,node/render/scenarios,79,driver,,no,no,no
 node/render/scenarios/audit-deck.mjs,"the audit render in the swipe deck, one document section per slide",node/render/scenarios,22,driver,,no,no,no
-node/render/scenarios/audit-edges.mjs,"drive the audit render's edge gestures on real touch against the RENDERED text: two pins per unit, each stem measured against the line it marks, a tapped pinhead going red, a tap in the text placing the boundary, the ballistic pad walking it, and the pin itself dragged. Every gesture starts from a fresh selection: chaining them read as a series of dead controls and was not, since an earlier one left a two-character unit behind and every later gesture was correctly refused for having nowhere to go. It also probes twenty offsets inside markup and asserts all twenty come back empty. STATE=look arms an edge and stops, for the picture",node/render/scenarios,280,driver,,no,no,no
 node/render/scenarios/audit-edit.mjs,"drive the audit render's grain edits and read back the patch: split a fused unit at its connective, relabel the reason half, note the rule half, then assert the units still tile and the patch names exactly the operations that moved them. The touched units are printed so they can be diffed against skills/state-the-rule/ops.py over the same patch, which is the property that makes the optimistic view a preview rather than a second implementation. stop=menu photographs the offer instead of the result",node/render/scenarios,130,driver,,no,yes,yes
-node/render/scenarios/audit-fab-crumb.mjs,,node/render/scenarios,130,driver,,no,no,no
 node/render/scenarios/audit-heading.mjs,"drive a boundary into a heading's own line on the audit render, and back out of it, asserting the heading stays one heading element carrying two units. This is the case that motivated rendering the document once: under the per-unit render the same drag moved the previous unit's text into a heading and dropped the heading's own words to a paragraph, so one drag changed the document's outline. Both directions are driven because the report named both. The offsets are read off the render rather than typed, so it does not go stale when the payload is refreshed. audit-list.mjs guards the same property for list items",node/render/scenarios,130,driver,,no,no,no
 node/render/scenarios/audit-insert.mjs,"drive an insertion on the audit render: arm a boundary, push text the document does not have, and assert the anchor the page recorded, the place it drew, and that no offset can be found inside the drawn text. The last one is what a picture cannot show: an insertion is inert with respect to every span invariant, so a page that mapped the inserted text would look exactly right while offering a boundary inside characters the document does not contain. stop=head drives the head of the document instead, the boundary that follows no unit",node/render/scenarios,150,driver,,no,no,no
 node/render/scenarios/audit-list.mjs,,node/render/scenarios,73,driver,,no,no,no
@@ -168,7 +148,6 @@ node/render/scenarios/audit-pin-overlap.mjs,,node/render/scenarios,150,driver,,n
 node/render/scenarios/audit-pin-touch.mjs,,node/render/scenarios,86,driver,,no,no,no
 node/render/scenarios/audit-read.mjs,"the audit render's Read view, framed on the units that cannot render alone",node/render/scenarios,19,driver,,no,no,no
 node/render/scenarios/audit-report.mjs,,node/render/scenarios,90,driver,,no,no,yes
-node/render/scenarios/audit-split-offers.mjs,"drive what the audit render's split menu offers and what it refuses. A heading is one unit, so nothing is offered inside one: its colon fired the clause branch and the menu offered to cut three of CONVENTIONS.md's section titles from their own claims. A unit spanning a blank line offers that line, which the clause regex cannot see, and the assertion is a round trip: a shift across a blank line makes a mixed unit, and splitting at the offered boundary puts both kinds back, which a boundary one character off would not do. Also constructs the case reaching both branches at one offset, since the payload holds none",node/render/scenarios,130,driver,,no,no,no
 node/render/scenarios/audit-standoff.mjs,the audit render's Standoff view: the annotation as rows over spans,node/render/scenarios,12,driver,,no,no,no
 node/render/scenarios/audit-table.mjs,measure the audit render's table cells under the guide renderer,node/render/scenarios,16,driver,,no,no,no
 node/render/scenarios/audit-to-shorter.mjs,,node/render/scenarios,59,driver,,no,no,no
@@ -177,10 +156,7 @@ node/render/scenarios/audit-verdict.mjs,,node/render/scenarios,26,driver,,no,no,
 node/render/scenarios/branch-address.mjs,,node/render/scenarios,83,driver,,no,no,yes
 node/render/scenarios/branch-brief-errors.mjs,"the branch page's failure states, driven through the real load() path",node/render/scenarios,59,driver,,no,no,no
 node/render/scenarios/branch-deck.mjs,,node/render/scenarios,130,driver,,no,no,no
-node/render/scenarios/branch-file-card.mjs,a branch row's file pair opened as a card over the seeded Activity view,node/render/scenarios,140,driver,,no,no,no
 node/render/scenarios/branch-guide.mjs,the branch page showing a branch with its guide PR body rendered in place,node/render/scenarios,88,driver,,no,no,yes
-node/render/scenarios/branch-page-cold.mjs,"the branch view mounted as a PAGE, with no host lending it facts or a verdict",node/render/scenarios,110,driver,,no,no,no
-node/render/scenarios/branch-page-subject.mjs,"the branch page announcing which of its documents is showing, and a real fab adopting it: the compare bar that gating hid",node/render/scenarios,130,driver,,no,no,no
 node/render/scenarios/branch-panes.mjs,,node/render/scenarios,100,driver,,no,no,no
 node/render/scenarios/branch-reach.mjs,"shoot the Branches pane's coverage line, patching the scan block after load since only a real crawl writes the fields it reads",node/render/scenarios,28,driver,,no,no,no
 node/render/scenarios/branch-strip.mjs,,node/render/scenarios,56,driver,,no,no,no
@@ -199,10 +175,7 @@ node/render/scenarios/calls-docs-talk.mjs,,node/render/scenarios,23,driver,,no,n
 node/render/scenarios/calls-docs.mjs,,node/render/scenarios,20,driver,node/render/scenarios/calls-docs-drag.mjs;node/render/scenarios/calls-docs-edit.mjs;node/render/scenarios/calls-docs-group.mjs;node/render/scenarios/calls-docs-reword.mjs;node/render/scenarios/calls-docs-selected-edit.mjs;node/render/scenarios/calls-docs-sort.mjs;node/render/scenarios/calls-docs-talk.mjs,no,no,no
 node/render/scenarios/calls-other.mjs,,node/render/scenarios,16,driver,,no,no,no
 node/render/scenarios/calls-tabs.mjs,,node/render/scenarios,82,driver,,no,no,no
-node/render/scenarios/chats-paging.mjs,"the Chats pane's paging control: one earlier month loaded on demand, shot at the footer",node/render/scenarios,20,driver,,no,no,no
 node/render/scenarios/chats-pane.mjs,the estate's Chats pane with the sibling-repo archive actually loaded,node/render/scenarios,20,driver,,no,no,no
-node/render/scenarios/chats-probe.mjs,"diagnostic: whether the Chats pane's failure state is a pending request or a pegged main thread, counted in animation frames",node/render/scenarios,22,driver,,no,no,no
-node/render/scenarios/chats-query.mjs,the Chats pane's text box over fixture rows,node/render/scenarios,74,driver,,no,no,no
 node/render/scenarios/code-layers-guide-lower.mjs,scroll the code-layers guide to its lower tabs for the pixel check,node/render/scenarios,14,driver,,no,no,no
 node/render/scenarios/css-pages.mjs,,node/render/scenarios,82,driver,,no,no,no
 node/render/scenarios/css-probe-audit.mjs,,node/render/scenarios,41,driver,,no,no,no
@@ -223,16 +196,13 @@ node/render/scenarios/diff-tool-grab.mjs,"the Sources tab with both slots in Git
 node/render/scenarios/diff-tool-loaded.mjs,diff-tool in its loaded state: two versions diffed on the Diff tab,node/render/scenarios,65,driver,,no,no,no
 node/render/scenarios/diff-tool-roots.mjs,the browse panel's root list over a stubbed repo listing,node/render/scenarios,42,driver,,no,no,no
 node/render/scenarios/diff-tool-sources.mjs,the Sources tab with the normalization strip open and two prose drafts loaded,node/render/scenarios,25,driver,,no,no,no
-node/render/scenarios/docs-authors.mjs,,node/render/scenarios,98,driver,,no,no,no
 node/render/scenarios/docs-default-held.mjs,,node/render/scenarios,33,driver,,no,no,no
 node/render/scenarios/docs-held-copy.mjs,,node/render/scenarios,64,driver,,no,no,no
 node/render/scenarios/docs-held-doc.mjs,,node/render/scenarios,61,driver,node/render/scenarios/docs-unified.mjs,no,no,no
 node/render/scenarios/docs-held-marks.mjs,,node/render/scenarios,110,driver,node/render/scenarios/docs-authors.mjs,no,no,no
 node/render/scenarios/docs-held-matters.mjs,,node/render/scenarios,100,driver,,no,no,no
 node/render/scenarios/docs-held-net.mjs,,node/render/scenarios,58,driver,,no,no,no
-node/render/scenarios/docs-types.mjs,,node/render/scenarios,58,driver,,no,no,no
 node/render/scenarios/docs-unified.mjs,,node/render/scenarios,51,driver,,no,no,no
-node/render/scenarios/docs-zoning.mjs,,node/render/scenarios,79,driver,,no,no,no
 node/render/scenarios/drag-wheel.mjs,,node/render/scenarios,37,driver,,no,no,no
 node/render/scenarios/drop-reception.mjs,,node/render/scenarios,54,driver,,no,no,yes
 node/render/scenarios/drop-targets.mjs,,node/render/scenarios,87,driver,,no,no,yes
@@ -249,7 +219,6 @@ node/render/scenarios/estate-skills.mjs,,node/render/scenarios,110,driver,,no,no
 node/render/scenarios/estate-snags.mjs,,node/render/scenarios,120,driver,,no,no,no
 node/render/scenarios/estate-surfaces-embed.mjs,"the Surfaces view rendering a kind:embed item, collapsed",node/render/scenarios,81,driver,,no,no,no
 node/render/scenarios/estate-unfiled.mjs,,node/render/scenarios,99,driver,,no,no,no
-node/render/scenarios/fab-bottom-tabs.mjs,,node/render/scenarios,69,driver,,no,no,no
 node/render/scenarios/fab-branch-view.mjs,,node/render/scenarios,120,driver,,no,no,no
 node/render/scenarios/fab-console-cost.mjs,,node/render/scenarios,70,driver,,no,no,no
 node/render/scenarios/fab-dom-shot.mjs,the FAB's View/Page/Region DOM screenshot controls and preview output,node/render/scenarios,93,driver,,no,no,no
@@ -257,10 +226,7 @@ node/render/scenarios/fab-drop-ears.mjs,,node/render/scenarios,76,driver,,no,no,
 node/render/scenarios/fab-export.mjs,the FAB's Export controls,node/render/scenarios,31,driver,,no,yes,no
 node/render/scenarios/fab-finds-page.mjs,,node/render/scenarios,29,driver,,no,no,no
 node/render/scenarios/fab-floor-page-cost.mjs,,node/render/scenarios,150,driver,,yes,no,no
-node/render/scenarios/fab-floor-pills.mjs,,node/render/scenarios,70,driver,,no,no,no
 node/render/scenarios/fab-guide.mjs,the fab's Render tab seeded token-free so the guide pane renders,node/render/scenarios,150,driver,,no,no,no
-node/render/scenarios/fab-hosted-offref.mjs,,node/render/scenarios,54,driver,,no,no,no
-node/render/scenarios/fab-item-notes.mjs,Checks item and page note targeting with fixture writes plus failed saves and phone keyboard geometry.,node/render/scenarios,100,driver,,no,no,no
 node/render/scenarios/fab-no-clearance.mjs,,node/render/scenarios,59,driver,,no,no,no
 node/render/scenarios/fab-page-changes.mjs,,node/render/scenarios,46,driver,,no,no,no
 node/render/scenarios/fab-pages-list.mjs,,node/render/scenarios,150,driver,,no,no,no
@@ -272,18 +238,15 @@ node/render/scenarios/fab-radial.mjs,,node/render/scenarios,140,driver,,no,no,no
 node/render/scenarios/fab-recent.mjs,,node/render/scenarios,79,driver,,no,no,no
 node/render/scenarios/fab-reports-anywhere.mjs,,node/render/scenarios,52,driver,,no,no,no
 node/render/scenarios/fab-ring-grow.mjs,,node/render/scenarios,91,driver,,no,no,no
-node/render/scenarios/fab-ring-home.mjs,,node/render/scenarios,47,driver,,no,no,no
 node/render/scenarios/fab-search-page.mjs,,node/render/scenarios,61,driver,,no,no,no
 node/render/scenarios/fab-search-session-scope.mjs,,node/render/scenarios,53,driver,,no,no,no
 node/render/scenarios/fab-stage-page.mjs,,node/render/scenarios,63,driver,,no,no,no
 node/render/scenarios/fab-standing-page.mjs,,node/render/scenarios,54,driver,,no,no,no
-node/render/scenarios/fab-take-deck.mjs,the FAB Take browser after moving from deferred HTML to live Capture JSON,node/render/scenarios,51,driver,,no,no,no
 node/render/scenarios/fab-text-match.mjs,"drive the Text tab for a shot: the read is real, the tree and registry reads are seeded, and STATE picks the un-run pane, the resolved match, or a selection-scoped read",node/render/scenarios,89,driver,,no,no,no
 node/render/scenarios/fab-threads-page.mjs,,node/render/scenarios,63,driver,,no,no,no
 node/render/scenarios/fab-toss.mjs,toss-render address mode with the fab's toss integration and singleton guard,node/render/scenarios,49,driver,,no,no,no
 node/render/scenarios/fab-traffic-toss.mjs,"the Traffic tab inside a toss: the bands describe the tossed page, not the shell",node/render/scenarios,56,driver,,no,no,no
 node/render/scenarios/fab-traffic.mjs,the fab's Traffic tab with a real BOOT band from the loopback render,node/render/scenarios,90,driver,,no,no,no
-node/render/scenarios/fab-watch.mjs,,node/render/scenarios,140,driver,,no,no,no
 node/render/scenarios/fab-width-bar.mjs,"the FAB Render tab's width bar, shot on toss-render where the lever is live",node/render/scenarios,30,driver,,no,no,no
 node/render/scenarios/failed-start.mjs,,node/render/scenarios,23,driver,,no,no,no
 node/render/scenarios/fence-label-clear.mjs,,node/render/scenarios,64,driver,,no,no,no
@@ -295,11 +258,8 @@ node/render/scenarios/here-stored.mjs,,node/render/scenarios,19,driver,,no,no,no
 node/render/scenarios/inbox-demo.mjs,the inbox resolution with the armed redirect button on screen,node/render/scenarios,36,driver,,no,no,no
 node/render/scenarios/inquiries-group.mjs,,node/render/scenarios,13,driver,,no,no,no
 node/render/scenarios/inquiries-item.mjs,,node/render/scenarios,27,driver,,no,no,no
-node/render/scenarios/inquiry-heights.mjs,,node/render/scenarios,32,driver,,no,no,no
 node/render/scenarios/inquiry-page.mjs,,node/render/scenarios,39,driver,,no,no,yes
 node/render/scenarios/inspection-picture.mjs,,node/render/scenarios,14,driver,,no,no,no
-node/render/scenarios/jumpover-coverage.mjs,the exact-file jump-overs rendered headlessly with seeded rows,node/render/scenarios,67,driver,,no,no,no
-node/render/scenarios/kind-labels-the-aim.mjs,the aim menu labelling itself from the declared kind,node/render/scenarios,53,driver,,no,no,no
 node/render/scenarios/list-filter.mjs,,node/render/scenarios,19,driver,,no,no,no
 node/render/scenarios/local-work.mjs,,node/render/scenarios,46,driver,,no,no,no
 node/render/scenarios/map-context.mjs,"Context grouping and list-detail flow: visible questions, source navigation, usage sorting and phone layout.",node/render/scenarios,140,driver,,no,no,no
@@ -315,7 +275,6 @@ node/render/scenarios/map-skill-uses.mjs,"the Map's Skills tab with the invocati
 node/render/scenarios/map-skills.mjs,"the Map's Skills tab with all three sets live: the committed library and plugin manifests served through a stubbed GH, plus a fixture config cache for the estate; SKILLS_SET and SKILLS_Q drive the control and the search",node/render/scenarios,95,driver,,no,no,no
 node/render/scenarios/map-tables.mjs,"drive the Map view's Data tab, Tables, for a screenshot, serving the real registry pair, census and drawn marks through a stubbed GH; TABLES_TAB=registries narrows to the registries, and TABLES_ESTATE adds a budget-drs checkout's column lineage as a declared data.columns registry",node/render/scenarios,83,driver,,no,no,no
 node/render/scenarios/map-test-execution.mjs,,node/render/scenarios,42,driver,,no,no,no
-node/render/scenarios/map-tests-compared.mjs,"the Map view's Tests tab with the compared toggle on: the comparison-grain reading under each explained file, and the estate section fed by budget-drs's own file",node/render/scenarios,99,driver,,no,no,no
 node/render/scenarios/map-tests.mjs,the Map view's Tests tab: the test registry rendered live with assertion names expanded,node/render/scenarios,65,driver,,no,no,no
 node/render/scenarios/map-views.mjs,,node/render/scenarios,30,driver,,no,no,no
 node/render/scenarios/matter-docket.mjs,,node/render/scenarios,77,driver,,no,no,no
@@ -353,13 +312,11 @@ node/render/scenarios/project-view.mjs,the project view with a workspace selecte
 node/render/scenarios/record-deck-wide.mjs,,node/render/scenarios,68,driver,,no,no,no
 node/render/scenarios/record-deck.mjs,,node/render/scenarios,37,driver,,no,no,no
 node/render/scenarios/ref-switch.mjs,the header ref switch seeded token-free,node/render/scenarios,57,driver,,no,no,no
-node/render/scenarios/rendered-compare.mjs,,node/render/scenarios,220,driver,,no,no,no
 node/render/scenarios/rendered.mjs,,node/render/scenarios,64,driver,,no,no,yes
 node/render/scenarios/repo-landing-row.mjs,"the per-repo sidebar for a repo declaring a `landing`: the Landing row beside Overview, which no real repo produces",node/render/scenarios,56,driver,,no,no,no
 node/render/scenarios/report-layout-by-year.mjs,"Shoots the report-layout demo on its second committed layout, the half a default shot cannot reach: the same rows banded on fiscal year instead of on budget version.",node/render/scenarios,13,driver,,no,no,no
 node/render/scenarios/repos-abandoned-badge.mjs,"the repo card's abandoned-branch badge, beside stranded and open PRs",node/render/scenarios,22,driver,,no,no,no
 node/render/scenarios/routed-subject.mjs,"the drawer over a routed subject, the file as the reported identity",node/render/scenarios,54,driver,,no,no,no
-node/render/scenarios/routes-pane.mjs,"Renders Activity's Routes pane with real data for a headless shot: the manifest from the served tree, each declared file's last-commit date derived from git log at render time rather than frozen, and a set of open PRs covering the on/near/no-match cases.",node/render/scenarios,77,driver,,no,no,no
 node/render/scenarios/satellites.mjs,,node/render/scenarios,140,driver,,no,no,no
 node/render/scenarios/section-structure.mjs,"the section rules a markdown aim draws, at two widths",node/render/scenarios,47,driver,,no,no,no
 node/render/scenarios/session-contents.mjs,"enters the session deck from the outline the page opens on, then opens the deck's own contents list: the rows readable at 390px, the reader marked, and one pager gap per exchange",node/render/scenarios,65,driver,,no,no,no
