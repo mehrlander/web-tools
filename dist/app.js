@@ -22082,6 +22082,8 @@ document.addEventListener('alpine:init', function () {\n\
       [/^loadTiming:browser$/, 'Name on filed load times', KIT + 'traffic-log.js'],\n\
       [/^diffTool\\.v2$/, 'Diff tool', 'pages/diff-tool.html'],\n\
       [/^diff_url[AB]$/, 'Diff tool', 'pages/drop/diff-tool.html'],\n\
+      [/^links:/, 'Links board edits, not saved', 'pages/links.html'],\n\
+      [/^audit:edits$/, 'Audit edits, not saved, 14 days', 'pages/audit-render.html'],\n\
       [/^wt:signedOut$/, 'Stores to delete after signing out', 'lib/gh-auth.js'],\n\
       [/^(wt:(appViews|fullApps)|wt_bridge_url$)/, 'App state', APP],\n\
       [/^wt:defaultFilesAt:/, 'Default skill versions', KIT + 'estate-sessions.js'],\n\
@@ -22123,6 +22125,8 @@ document.addEventListener('alpine:init', function () {\n\
       'web-tools-traffic-store': { label: 'Stored traffic files', src: 'lib/kits/traffic-log.js' },\n\
       'web-tools-load-timing': { label: 'Filed load times', src: 'lib/kits/filed-times.js' },\n\
       'web-tools-looks': { label: 'Walkthroughs the Rendered view has read', src: 'lib/alpineComponents/looks.js' },\n\
+      'web-tools-shorter': { label: 'Texts being shortened, 60 days', src: 'pages/shorter.html' },\n\
+      'web-tools-errand-shots': { label: 'Screenshots for shortcut errands, not sent', src: 'pages/shortcut-errand.html' },\n\
       'web-tools-thumbs': { label: 'Page thumbnails', src: 'lib/kits/page-thumbs.js' },\n\
       'demo-persistence': { label: 'The persistence kit\\'s page', src: 'lib/kits/demos/persistence.html' },\n\
       DataJarDB: { label: 'DataJar, the older bookmarklet', legacy: true },\n\
@@ -81817,9 +81821,12 @@ ${CARD}\n\
       const by = e.submitter?.name;\n\
       if (by === 'close') { closed = true; close(); return; }\n\
       const t = by === 'clear' ? '' : f.querySelector('[name=t]').value.trim();\n\
-      if (touched) heldFrames(t);\n\
+      if (touched && !t && readSaved()) heldFrames();\n\
       if (!writeSaved(t) && t) { says.textContent = NOT_SAVED; return; }\n\
       if (!touched) { location.reload(); return; }\n\
+      form.changed(t);\n\
+    };\n\
+    form.changed = (t) => {\n\
       f.innerHTML = `\n\
         <h2 class=\"font-semibold text-lg mb-2\">${t ? 'Token saved' : 'Token removed'}</h2>\n\
         <p class=\"text-base mb-4\">The page is as you left it. Save or open again what was refused. Reloading loses what is not saved yet.</p>\n\
@@ -81837,8 +81844,8 @@ ${CARD}\n\
   };\n\
  \n\
  \n\
-  const heldFrames = (token) => {\n\
-    try { for (let w = window; w !== w.parent;) { w = w.parent; w.__tokenFromFrame = token; } } catch {   }\n\
+  const heldFrames = () => {\n\
+    try { for (let w = window; w !== w.parent;) { w = w.parent; w.__signedOutInFrame = true; } } catch {   }\n\
   };\n\
 \n\
 \n\
@@ -81908,18 +81915,21 @@ ${CARD}\n\
 \n\
  \n\
 \n\
+\n\
+\n\
  \n\
 \n\
  \n\
 \n\
   window.addEventListener('storage', (e) => {\n\
     if (e.key !== null && e.key !== 'ghToken') return;\n\
-    const token = readSaved(), held = window.__tokenFromFrame === token;\n\
-    delete window.__tokenFromFrame;\n\
+    const token = readSaved(), held = window.__signedOutInFrame;\n\
+    delete window.__signedOutInFrame;\n\
     if (e.oldValue && e.oldValue.trim() !== token.trim()) replaced.add(e.oldValue.trim());\n\
     replaced.delete(token.trim());\n\
     announceToken(token);\n\
-    if (!held) location.reload();\n\
+    if (token) { closed = false; form?.changed(token); }\n\
+    else if (!held) location.reload();\n\
   });\n\
 \n\
   window.ghAuth = {\n\

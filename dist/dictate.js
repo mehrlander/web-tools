@@ -2836,9 +2836,12 @@ return (async () => {\n\
       const by = e.submitter?.name;\n\
       if (by === 'close') { closed = true; close(); return; }\n\
       const t = by === 'clear' ? '' : f.querySelector('[name=t]').value.trim();\n\
-      if (touched) heldFrames(t);\n\
+      if (touched && !t && readSaved()) heldFrames();\n\
       if (!writeSaved(t) && t) { says.textContent = NOT_SAVED; return; }\n\
       if (!touched) { location.reload(); return; }\n\
+      form.changed(t);\n\
+    };\n\
+    form.changed = (t) => {\n\
       f.innerHTML = `\n\
         <h2 class=\"font-semibold text-lg mb-2\">${t ? 'Token saved' : 'Token removed'}</h2>\n\
         <p class=\"text-base mb-4\">The page is as you left it. Save or open again what was refused. Reloading loses what is not saved yet.</p>\n\
@@ -2855,9 +2858,9 @@ return (async () => {\n\
     if (held && form.showModal) form.showModal(); else form.setAttribute('open', '');\n\
   };\n\
   // A page in a frame keeps its edits only while the pages around it stay: each\n\
-  // hears the change of token (`storage`, below), and is told that it came from here.\n\
-  const heldFrames = (token) => {\n\
-    try { for (let w = window; w !== w.parent;) { w = w.parent; w.__tokenFromFrame = token; } } catch { /* another site's page */ }\n\
+  // hears that the token went (`storage`, below), and is told that it was from here.\n\
+  const heldFrames = () => {\n\
+    try { for (let w = window; w !== w.parent;) { w = w.parent; w.__signedOutInFrame = true; } } catch { /* another site's page */ }\n\
   };\n\
 \n\
   // opts.quiet keeps the form away for that one request: callers\n\
@@ -2925,20 +2928,23 @@ return (async () => {\n\
   window.addEventListener('error', (ev) => uncaught(ev.error));\n\
   window.addEventListener('unhandledrejection', (ev) => uncaught(ev.reason));\n\
 \n\
-  // A token changed in another same-origin tab is the same account boundary.\n\
-  // Reload atomically rather than trying to enumerate every mounted private\n\
-  // component and every in-flight request that could repaint from the old one.\n\
+  // The token changed in another same-origin tab. One saved there does not reload\n\
+  // this page, whose edits would go: it goes on with the new token (`replaced`), and\n\
+  // a form standing here says that it is saved. One removed there is a sign-out, and\n\
+  // the page reloads rather than trying to enumerate every mounted private component\n\
+  // and every in-flight request that could repaint from the old one.\n\
   // key === null is another tab calling localStorage.clear(), which takes the\n\
   // saved token with it. Reading the value back covers both shapes without\n\
   // trusting the event to carry it.\n\
   window.addEventListener('storage', (e) => {\n\
     if (e.key !== null && e.key !== 'ghToken') return;\n\
-    const token = readSaved(), held = window.__tokenFromFrame === token;\n\
-    delete window.__tokenFromFrame;\n\
+    const token = readSaved(), held = window.__signedOutInFrame;\n\
+    delete window.__signedOutInFrame;\n\
     if (e.oldValue && e.oldValue.trim() !== token.trim()) replaced.add(e.oldValue.trim());\n\
     replaced.delete(token.trim());\n\
     announceToken(token);\n\
-    if (!held) location.reload();\n\
+    if (token) { closed = false; form?.changed(token); }\n\
+    else if (!held) location.reload();\n\
   });\n\
 \n\
   window.ghAuth = {\n\
