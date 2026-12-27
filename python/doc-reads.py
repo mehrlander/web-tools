@@ -347,11 +347,52 @@ class ShardError(Exception):
     pass
 
 
+def splice(rows, at, n, new, what):
+    if at < 0 or n < 0 or at + n > len(rows):
+        raise ShardError(f'op out of range on {what}: at {at} del {n} of {len(rows)}')
+    rows[at:at + n] = new
+
+
+def patched(row, patch, what):
+    """A new row: `row` with a patch op's `patch` applied."""
+    if not set(patch) <= {'drop', 'set', 'lists', 'keys'}:
+        raise ShardError(f"unknown patch on {what}: {', '.join(sorted(patch))}")
+    out = dict(row)
+    for k in patch.get('drop', ()):
+        if k not in out:
+            raise ShardError(f'patch on {what} drops {k}, which the row lacks')
+        del out[k]
+    out.update(patch.get('set', {}))
+    for k, ops in patch.get('lists', {}).items():
+        if not isinstance(out.get(k, []), list):
+            raise ShardError(f'patch on {what} edits {k}, which is not a list')
+        out[k] = list(out.get(k, []))
+        for at, n, new in ops:
+            splice(out[k], at, n, new, f'{what}.{k}')
+    if 'keys' in patch:
+        if sorted(patch['keys']) != sorted(out):
+            raise ShardError(f'patch on {what} orders keys the row does not have')
+        out = {k: out[k] for k in patch['keys']}
+    return out
+
+
+def apply_op(rows, op, field):
+    if set(op) == {'at', 'del', 'rows'}:
+        splice(rows, op['at'], op['del'], op['rows'], field)
+    elif set(op) == {'at', 'id', 'patch'}:
+        at = op['at']
+        if not 0 <= at < len(rows) or rows[at].get('id') != op['id']:
+            raise ShardError(f"patch on {field} at {at} of {len(rows)} does not find row {op['id']}")
+        rows[at] = patched(rows[at], op['patch'], f"{field} {op['id']}")
+    else:
+        raise ShardError(f"unknown op on {field}: {', '.join(sorted(op))}")
+
+
 def assemble(head, read):
     """The full record of a sharded head (format "sharded/1"), its shards read
     through `read(path)` -> bytes or None; any other record as read. Mirrors
     web-tools-private sessions/tools/shards.py (assemble_state, apply_ops,
-    full_record), which owns the format."""
+    patched, full_record), which owns the format."""
     if not (isinstance(head, dict) and head.get('format') == 'sharded/1'
             and isinstance(head.get('shards'), list)):
         return head
@@ -365,10 +406,7 @@ def assemble(head, read):
         for field, ops in json.loads(raw.decode('utf-8'))['ops'].items():
             rows = state.setdefault(field, [])
             for op in ops:
-                at, n = op['at'], op['del']
-                if at < 0 or at + n > len(rows):
-                    raise ShardError(f'op out of range on {field}: at {at} del {n} of {len(rows)}')
-                rows[at:at + n] = op['rows']
+                apply_op(rows, op, field)
     return {k: head[k] if k in head else state.get(k, []) for k in head['keys']}
 
 
