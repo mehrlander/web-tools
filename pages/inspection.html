@@ -1090,7 +1090,9 @@
     if (!P) { head.innerHTML = `<h1 class="text-lg font-semibold">Inspection</h1>`; return; }
     const n = dirtyKeys().length;
     const status = S.savedAt && !n ? `<span class="text-sm text-base-content/60">Saved ${S.savedN} · ${window.GH.ago(S.savedAt)}</span>`
-      : !S.target && n && !S.keepErr ? '<span class="text-sm text-base-content/60">Kept in this browser</span>' : '';
+      : !S.target && n && !S.keepErr ? '<span class="text-sm text-base-content/60">Kept in this browser</span>'
+      // On a phone the line is held before the first answer, so that answer moves nothing.
+      : S.target ? '' : '<span class="hidden text-sm max-sm:block" aria-hidden="true">&nbsp;</span>';
     const errs = [S.absent, S.saveErr, S.keepErr, S.readErr].filter(Boolean);
     // On a phone the status goes under the button, so the title keeps its width.
     head.innerHTML = `

@@ -298,7 +298,7 @@
     const groups = Array.isArray(r) && S.src === 'icons' ? `<span class="ml-auto text-sm tabular-nums text-base-content/70">${grouping(q) ? window.plural(groupsOf(r, levelOf(q)).length, 'group') : 'not grouped'}</span>` : '';
     const levels = S.src !== 'icons' ? '' : `<div class="join ${groups ? '' : 'ml-auto'}" role="radiogroup" aria-label="Grouping for ${esc(q)}">${LEVELS.map(([k, icon, name]) =>
       `<button type="button" role="radio" aria-checked="${levelOf(q) === k}" aria-label="${name}" data-title-tip="${name}" data-level="${k}" data-q="${esc(q)}"
-        class="btn btn-xs btn-square join-item ${levelOf(q) === k ? 'btn-neutral' : 'btn-ghost'}"><i class="ph-bold ${icon} text-base"></i></button>`).join('')}</div>`;
+        class="btn btn-xs btn-square max-sm:btn-sm join-item ${levelOf(q) === k ? 'btn-neutral' : 'btn-ghost'}"><i class="ph-bold ${icon} text-base"></i></button>`).join('')}</div>`;
     return `<section id="q-${esc(q)}" class="flex flex-col gap-2.5">
       <h2 class="flex items-center gap-2 pt-4">
         <span class="font-semibold">${esc(q)}</span>

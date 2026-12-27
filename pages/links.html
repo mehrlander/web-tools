@@ -513,38 +513,42 @@
             <div x-show="editing" class="space-y-4">
               <template x-for="it in a.items" :key="it.id">
                <div>
-                <div class="flex items-center gap-1.5">
+                <!-- On a phone the fields take the full width, two short ones to a line,
+                     and the five controls their own row, delete apart from the rest. -->
+                <div class="flex items-center gap-1.5 max-sm:flex-wrap">
                   <i class="ph text-sm shrink-0 text-[var(--a)] opacity-50" :class="icon(it, a)"></i>
-                  <div class="flex flex-col gap-1.5 grow min-w-0">
-                    <select class="select select-xs select-bordered w-24" x-model="it.kind">
+                  <div class="flex flex-col gap-1.5 grow min-w-0 max-sm:grid max-sm:grid-cols-2 max-sm:basis-[80%]">
+                    <select class="select select-xs select-bordered w-24 max-sm:w-full" x-model="it.kind">
                       <template x-for="(v, k) in KIND" :key="k">
                         <option :value="k" x-text="v.label"></option>
                       </template>
                     </select>
-                    <input class="input input-xs input-bordered w-full" x-model="it.group" placeholder="group">
-                    <input class="input input-xs input-bordered w-full" x-model="it.title" placeholder="title">
+                    <input class="input input-xs input-bordered w-full max-sm:order-3" x-model="it.group" placeholder="group">
+                    <input class="input input-xs input-bordered w-full max-sm:order-1 max-sm:col-span-2" x-model="it.title" placeholder="title">
                     <input class="input input-xs input-bordered w-full font-mono text-[11px]" x-model="it.icon" placeholder="icon">
-                    <input class="input input-xs input-bordered w-full font-mono text-[11px]" x-model="it.url" placeholder="url">
-                    <input class="input input-xs input-bordered w-full" x-model="it.note" placeholder="note">
+                    <input class="input input-xs input-bordered w-full font-mono text-[11px] max-sm:order-2 max-sm:col-span-2" x-model="it.url" placeholder="url">
+                    <input class="input input-xs input-bordered w-full max-sm:order-3" x-model="it.note" placeholder="note">
                   </div>
-                  <button class="px-1" :class="it.rail ? 'text-[var(--a)]' : 'opacity-25'" @click="it.rail = !it.rail">
-                    <i class="ph-push-pin text-xs" :class="it.rail ? 'ph-fill' : 'ph'"></i>
-                  </button>
-                  <button class="px-0.5 opacity-35 hover:opacity-100" @click="move(a, it, -1)"><i class="ph ph-caret-up text-xs"></i></button>
-                  <button class="px-0.5 opacity-35 hover:opacity-100" @click="move(a, it, 1)"><i class="ph ph-caret-down text-xs"></i></button>
-                  <button class="px-1 opacity-30 hover:opacity-100" @click="addDoor(it)" data-title-tip="Add a door">
-                    <i class="ph ph-door-open text-xs"></i>
-                  </button>
-                  <button class="px-1 text-error opacity-60 hover:opacity-100" @click="remove(a, it)"><i class="ph ph-x text-xs"></i></button>
+                  <div class="contents max-sm:flex max-sm:w-full max-sm:gap-1 max-sm:text-xs max-sm:[&>button]:min-h-10 max-sm:[&>button]:px-2 max-sm:[&>button]:inline-flex max-sm:[&>button]:items-center max-sm:[&>button]:gap-1">
+                    <button class="px-1" :class="it.rail ? 'text-[var(--a)]' : 'opacity-25 max-sm:opacity-60'" aria-label="Pin to the top" :aria-pressed="!!it.rail" @click="it.rail = !it.rail">
+                      <i class="ph-push-pin text-xs" :class="it.rail ? 'ph-fill' : 'ph'"></i><span class="sm:hidden">Pin</span>
+                    </button>
+                    <button class="px-0.5 opacity-35 max-sm:opacity-60 hover:opacity-100" aria-label="Move up" @click="move(a, it, -1)"><i class="ph ph-caret-up text-xs"></i><span class="sm:hidden">Up</span></button>
+                    <button class="px-0.5 opacity-35 max-sm:opacity-60 hover:opacity-100" aria-label="Move down" @click="move(a, it, 1)"><i class="ph ph-caret-down text-xs"></i><span class="sm:hidden">Down</span></button>
+                    <button class="px-1 opacity-30 max-sm:opacity-60 hover:opacity-100" aria-label="Add a door" @click="addDoor(it)" data-title-tip="Add a door">
+                      <i class="ph ph-door-open text-xs"></i><span class="sm:hidden">Add door</span>
+                    </button>
+                    <button class="px-1 text-error opacity-60 max-sm:opacity-100 hover:opacity-100 max-sm:ml-auto" aria-label="Delete the entry" @click="remove(a, it)"><i class="ph ph-x text-xs"></i><span class="sm:hidden">Delete</span></button>
+                  </div>
                 </div>
 
-                <div x-show="it.doors?.length" class="pl-8 mt-1 space-y-1">
+                <div x-show="it.doors?.length" class="pl-8 max-sm:pl-0 mt-1 space-y-1">
                   <template x-for="(d, di) in (it.doors || [])" :key="di">
                     <div class="flex items-center gap-1.5">
                       <i class="ph ph-arrow-elbow-down-right text-xs shrink-0 opacity-25"></i>
-                      <input class="input input-xs input-bordered w-24" x-model="d.label" placeholder="door">
-                      <input class="input input-xs input-bordered grow font-mono text-[11px]" x-model="d.url" placeholder="url">
-                      <button class="px-1 text-error opacity-60 hover:opacity-100" @click="removeDoor(it, d)"><i class="ph ph-x text-xs"></i></button>
+                      <input class="input input-xs input-bordered w-24 max-sm:w-20 shrink-0" x-model="d.label" placeholder="door">
+                      <input class="input input-xs input-bordered grow min-w-0 font-mono text-[11px]" x-model="d.url" placeholder="url">
+                      <button class="px-1 max-sm:min-h-10 max-sm:min-w-10 text-error opacity-60 hover:opacity-100" aria-label="Delete the door" @click="removeDoor(it, d)"><i class="ph ph-x text-xs"></i></button>
                     </div>
                   </template>
                 </div>
@@ -591,7 +595,8 @@
       </template>
 
       <!-- ── the write path ───────────────────────────────────────────── -->
-      <div x-show="dirty" x-transition class="sticky bottom-[var(--deck-bottom,0px)] -mx-5 sm:-mx-7 px-5 sm:px-7 py-3 mt-8 bg-base-100/90 backdrop-blur">
+      <!-- On a phone the floating button stands at its right end, clear of commit. -->
+      <div x-show="dirty" x-transition class="sticky bottom-[var(--deck-bottom,0px)] -mx-5 sm:-mx-7 px-5 max-sm:pr-22 sm:px-7 py-3 mt-8 bg-base-100/90 backdrop-blur">
         <div class="h-px mb-3 bg-[color-mix(in_oklch,var(--a)_22%,transparent)]"></div>
         <p x-show="commitError" role="alert" class="text-sm text-error mb-2" x-text="commitError"></p>
         <div class="flex items-center gap-4">

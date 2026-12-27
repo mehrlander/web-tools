@@ -1248,6 +1248,16 @@
           (!this.filterState || r.state === this.filterState)
           && (!this.rate || this.list(r.rates).includes(this.rate)));
       },
+      // The entries a tapped property leaves come into view where the table fills the pane.
+      showEntries(el) {
+        const pane = el.closest('main');
+        this.$nextTick(() => {
+          const first = pane.querySelector('[data-entries]');
+          if (!first) return;
+          const at = first.getBoundingClientRect().top, p = pane.getBoundingClientRect();
+          if (at > p.bottom - 80) pane.scrollBy({ top: at - p.top - 12, behavior: 'smooth' });
+        });
+      },
       resGroups() {
         return ['held', 'fetched', 'absent']
           .map(state => ({ state, items: this.shownResources.filter(r => r.state === state) }))
@@ -1595,7 +1605,7 @@
           <tbody>
             <template x-for="row in matrix" :key="row.name">
               <tr class="border-t border-base-200 cursor-pointer hover:bg-base-200"
-                  @click="rate = rate === row.name ? '' : row.name">
+                  @click="rate = rate === row.name ? '' : row.name; rate && showEntries($el)">
                 <td class="py-1.5 pr-6 whitespace-nowrap"
                     :class="rate === row.name ? 'font-medium' : 'opacity-70'" x-text="row.name"></td>
                 <template x-for="s in ['held','fetched','absent']" :key="s">
@@ -1610,7 +1620,7 @@
       </div>
 
       <template x-for="g in resGroups()" :key="g.state">
-        <section class="mb-10">
+        <section class="mb-10" data-entries>
           <h2 class="font-mono text-xs uppercase tracking-wide mb-1" :class="STATES[g.state].text">
             <span x-text="g.state"></span>
             <span class="opacity-70" x-text="g.items.length"></span>
@@ -1618,8 +1628,8 @@
 
           <template x-for="r in g.items" :key="r.id">
             <article class="border-t border-base-300 py-4">
-              <div class="flex items-baseline gap-4">
-                <div class="text-lg leading-7 font-medium grow min-w-0" x-text="r.name"></div>
+              <div class="flex items-baseline gap-4 max-sm:flex-wrap max-sm:gap-y-0">
+                <div class="text-lg leading-7 font-medium grow min-w-0 max-sm:basis-full" x-text="r.name"></div>
                 <div class="font-mono text-xs opacity-70 shrink-0" x-show="!!r.rows" x-text="(+r.rows).toLocaleString() + ' rows'"></div>
                 <a class="font-mono text-xs opacity-70 hover:opacity-100 transition-opacity shrink-0"
                    x-show="!!resourceUrl(r.locator)" :href="resourceUrl(r.locator)" target="_blank" rel="noopener">
@@ -1629,7 +1639,7 @@
                       x-show="!!r.locator && !resourceUrl(r.locator)" x-text="r.locator"></span>
               </div>
 
-              <p class="text-lg leading-7 mt-0.5" x-text="r.note"></p>
+              <p class="text-lg leading-7 mt-0.5 [overflow-wrap:anywhere]" x-text="r.note"></p>
 
               <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-xs mt-2">
                 <template x-for="p in list(r.rates)" :key="p">
