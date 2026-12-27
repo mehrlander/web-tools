@@ -163,7 +163,6 @@
     "ui-instances": "node node/build/ui-instances.mjs",
     "test:shortcut-log": "node node/test/shortcut-log-page.mjs",
     "test:shortcuts-page": "node node/test/shortcuts-page.mjs",
-    "test:bench-page": "node node/test/bench-page.mjs",
     "test:playground": "node node/test/playground-pass.mjs",
     "tools-index": "node node/build/tools-index.mjs",
     "doc-growth": "python3 python/doc-growth.py",

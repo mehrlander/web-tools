@@ -53,7 +53,7 @@ test('nor does anything under lib, pages or app split one at its @ by hand', () 
   // src.split(':'); const [repo, ref] = addr.split('@')`. Four were found
   // after the regex sweep, which could not see them. Two pages that load no
   // library keep theirs; kits/brief.js splits npm specs, not addresses.
-  const SPLIT_OK = new Set(['pages/doc-growth.html', 'pages/delivery.html', 'lib/kits/brief.js', ...Object.keys(ALLOWED)]);
+  const SPLIT_OK = new Set(['pages/doc-growth.html', 'lib/kits/brief.js', ...Object.keys(ALLOWED)]);
   const files = execFileSync('git', ['ls-files', 'lib', 'pages', 'app'], { cwd: repoRoot, encoding: 'utf8' })
     .split('\n').filter((f) => /\.(js|html)$/.test(f) && !SKIP.test(f) && !SPLIT_OK.has(f));
   const offenders = linesMatching((line) => SPLIT.test(line))(files);

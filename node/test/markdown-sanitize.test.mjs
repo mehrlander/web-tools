@@ -176,12 +176,7 @@ test('md-doc takes no way around the sanitizer', () => {
 // (marked.lexer) is not a render and is allowed.
 const OWNER = 'lib/vanilla-bundle.js';
 // How many such calls each exception may hold, and why it is one.
-const EXCEPT = {
-  // `md` answers with HTML that the page shows as text, and `mdplain` reads
-  // text out of a parsed document in which nothing loads or runs. The page
-  // boots no library.
-  'pages/bench.html': 2,
-};
+const EXCEPT = {};
 const RENDERS = /\bmarked\s*(?:\?\.|\.)\s*(?:parse|parseInline|parser|marked|Parser|Marked)\b|\.parseInline\b|(?:\bparse\b|\bparseInline\b)[^{}]*\}\s*=\s*(?:window\.|globalThis\.|self\.)?marked\b|\b(?:markdown-it|markdownit|micromark|showdown|snarkdown|commonmark)\b/g;
 const code = (src) => src.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, '').replace(/\s\/\/ .*$/gm, '');
 const renders = (src) => code(src).match(RENDERS) || [];

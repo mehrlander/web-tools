@@ -2,7 +2,6 @@ top,group,label,title,href,thumb,code,note
 main,,annotate,Annotate,annotate.html,thumbs/mehrlander/web-tools/pages/annotate.png,https://github.com/mehrlander/web-tools/blob/main/pages/annotate.html,
 main,,approve,Approve,approve.html,thumbs/mehrlander/web-tools/pages/approve.png,https://github.com/mehrlander/web-tools/blob/main/pages/approve.html,
 main,,audit-render,Audit render,audit-render.html,thumbs/mehrlander/web-tools/pages/audit-render.png,https://github.com/mehrlander/web-tools/blob/main/pages/audit-render.html,
-main,,bench,Bench,bench.html,thumbs/mehrlander/web-tools/pages/bench.png,https://github.com/mehrlander/web-tools/blob/main/pages/bench.html,
 main,,branch,Branch,branch.html,thumbs/mehrlander/web-tools/pages/branch.png,https://github.com/mehrlander/web-tools/blob/main/pages/branch.html,
 main,,cat-map,Category map,cat-map.html,thumbs/mehrlander/web-tools/pages/cat-map.png,https://github.com/mehrlander/web-tools/blob/main/pages/cat-map.html,"What kind of thing is it? A poster per question: the two characteristics that decide the word, the estate's own files in each box, the words that add to it, the names to fix and the calls left open."
 main,,chat-results,Chat Search Results,chat-results.html,thumbs/mehrlander/web-tools/pages/chat-results.png,https://github.com/mehrlander/web-tools/blob/main/pages/chat-results.html,
@@ -11,7 +10,6 @@ main,,compactions,Compactions,compactions.html,thumbs/mehrlander/web-tools/pages
 main,,compression-helper,Compression Helper (v5),compression-helper.html,thumbs/mehrlander/web-tools/pages/compression-helper.png,https://github.com/mehrlander/web-tools/blob/main/pages/compression-helper.html,Compression bookmarklet packer.
 main,,console-playground,Console Suite Guide,console-playground.html,thumbs/mehrlander/web-tools/pages/console-playground.png,https://github.com/mehrlander/web-tools/blob/main/pages/console-playground.html,
 main,,data-view,Open in Toss,data-view.html,thumbs/mehrlander/web-tools/pages/data-view.png,https://github.com/mehrlander/web-tools/blob/main/pages/data-view.html,
-main,,delivery,Conventions Delivery History,delivery.html,thumbs/mehrlander/web-tools/pages/delivery.png,https://github.com/mehrlander/web-tools/blob/main/pages/delivery.html,
 main,,dictate,Dictate,dictate.html,thumbs/mehrlander/web-tools/pages/dictate.png,https://github.com/mehrlander/web-tools/blob/main/pages/dictate.html,"The blank page you talk at: a full-viewport voice buffer with the mark pad under your thumb, and Copy, Send, Jot or Drop at the end of it. With ?file=, it opens a repo file instead and saves it back."
 main,,diff-tool,Diff,diff-tool.html,thumbs/mehrlander/web-tools/pages/diff-tool.png,https://github.com/mehrlander/web-tools/blob/main/pages/diff-tool.html,Side-by-side text diff tool.
 main,,doc-growth,Doc Growth,doc-growth.html,thumbs/mehrlander/web-tools/pages/doc-growth.png,https://github.com/mehrlander/web-tools/blob/main/pages/doc-growth.html,

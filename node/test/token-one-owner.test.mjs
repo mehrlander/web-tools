@@ -30,7 +30,6 @@ const READERS = {
   // Pages that load no library at all.
   'pages/toss-render.html': [2, 'its render path loads no lib, by design'],
   'pages/doc-growth.html': [1, 'loads no lib'],
-  'pages/delivery.html': [1, 'loads no lib'],
   'pages/launcher.html': [1, 'loads no lib; it is the token form'],
   'pages/shortcut-edit.html': [1, 'loads no lib'],
 };

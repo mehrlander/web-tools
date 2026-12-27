@@ -36,9 +36,7 @@ const ALLOWED = {
   // Sample chat turns that quote the API as text.
   'pages/chat-results.html': { n: 3, why: 'quoted sample code, not code that runs' },
   // Pages that load no library at all, so gh-api.js is not there to call.
-  'pages/bench.html': { n: 2, why: 'loads no lib' },
   'pages/doc-growth.html': { n: 2, why: 'loads no lib' },
-  'pages/delivery.html': { n: 1, why: 'loads no lib' },
   'pages/shortcut-edit.html': { n: 2, why: 'loads no lib' },
   'pages/wsl-sync/pension-map.html': { n: 1, why: 'loads no lib' },
   'popups/render-engine-editor.html': { n: 1, why: 'loads no lib' },
