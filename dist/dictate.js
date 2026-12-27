@@ -2744,7 +2744,7 @@ return (async () => {\n\
   // The reader's own unsaved words, and what they quote, by the key each page keeps\n\
   // them under. There is no other copy, so no page that empties the token deletes\n\
   // them. A control that signs out says that they stay, and offers to (signOut).\n\
-  const DRAFTS = /^(dictate:(draft$|aside$|file:)|diffTool\\.v2$|mdEdit:.+@|map:call-answer:|sidecar-draft-|inspection:draft:|turn-notes:|shortcut-errand:)/;\n\
+  const DRAFTS = /^(dictate:(draft$|aside$|file:)|diffTool\\.v2$|mdEdit:.+@|map:call-answer:|sidecar-draft-|inspection:draft:|turn-notes:|shortcut-errand:|links:|audit:edits)/;\n\
   const signOut = () => {\n\
     let drafts = [];\n\
     try { drafts = Object.keys(localStorage).filter((k) => DRAFTS.test(k)); } catch {}\n\

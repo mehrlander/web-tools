@@ -3204,7 +3204,7 @@ window.copy.text = (text) => {\n\
  \n\
  \n\
  \n\
-  const DRAFTS = /^(dictate:(draft$|aside$|file:)|diffTool\\.v2$|mdEdit:.+@|map:call-answer:|sidecar-draft-|inspection:draft:|turn-notes:|shortcut-errand:)/;\n\
+  const DRAFTS = /^(dictate:(draft$|aside$|file:)|diffTool\\.v2$|mdEdit:.+@|map:call-answer:|sidecar-draft-|inspection:draft:|turn-notes:|shortcut-errand:|links:|audit:edits)/;\n\
   const signOut = () => {\n\
     let drafts = [];\n\
     try { drafts = Object.keys(localStorage).filter((k) => DRAFTS.test(k)); } catch {}\n\
