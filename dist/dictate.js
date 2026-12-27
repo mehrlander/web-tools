@@ -17383,17 +17383,6 @@ window.copy.text = (text) => {\n\
 \n\
   // The strip's words, shared by both places that draw it.\n\
   const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
-  function counterFig(c) {\n\
-    const l = c && c.latest;\n\
-    if (!l) return 'not sampled yet';\n\
-    const span = c.range === 'six' ? 'last 6 hours' : 'last hour';\n\
-    return [\n\
-      l.used.toLocaleString() + (l.limit ? ' of ' + l.limit.toLocaleString() : '') + ' used',\n\
-      'resets ' + clock(l.reset * 1000),\n\
-      span + ': ' + (c.sampled ? c.spent.toLocaleString() + ' charged' : 'nothing measured'),\n\
-      c.mine.toLocaleString() + ' sent from this browser',\n\
-    ].join(' · ');\n\
-  }\n\
   function counterTip(b, step = 1) {\n\
     const at = clock(b.t) + (step > 1 ? ' to ' + clock(b.t + step * MIN) : '');\n\
     const sent = b.mine + ' sent from this browser';\n\
@@ -17417,7 +17406,7 @@ window.copy.text = (text) => {\n\
     RANGES, keepFor, binKey, binStart, emptyBin, addBins, pruneBins, lastBins, recordStart, dayBaseline, niceMax, axisMarks,\n\
     CALLER_CAP, CALLER_RANGES, isApi, callerOf, callerRows,\n\
     TRIPWIRES, tripwires, counterBaseline,\n\
-    counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterFig, counterTip, COUNTER_SOURCE,\n\
+    counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterTip, COUNTER_SOURCE,\n\
 \n\
     // Live reads (readLive above).\n\
     readBoot() { return readLive(boot); },\n\
@@ -17511,7 +17500,6 @@ window.copy.text = (text) => {\n\
 //\n\
 //   sessionMarks.entries(urls, o?) -> [{ url, page, label, day }]\n\
 //   sessionMarks.html(urls, o?)    -> markup, for x-html\n\
-//   sessionMarks.el(urls, o?)      -> a node, for a DOM kit's append()\n\
 //\n\
 // Rendering options: `mark` (the mark's classes), `btn` (the control's\n\
 // classes), `title` (the single mark's tooltip, which only the caller can word,\n\
@@ -17574,12 +17562,6 @@ window.copy.text = (text) => {\n\
       + items + `</ul></details>`;\n\
   }\n\
 \n\
-  function el(urls, o) {\n\
-    const box = document.createElement('div');\n\
-    box.innerHTML = html(urls, o);\n\
-    return box.firstElementChild;\n\
-  }\n\
-\n\
   // One listener for every menu on the page: a click outside an open menu\n\
   // closes it, as a menu is expected to.\n\
   document.addEventListener('click', (e) => {\n\
@@ -17601,7 +17583,7 @@ window.copy.text = (text) => {\n\
     if (dx) ul.style.translate = Math.round(dx) + 'px 0';\n\
   }, true);\n\
 \n\
-  window.sessionMarks = { entries, html, el };\n\
+  window.sessionMarks = { entries, html };\n\
 })();\n\
 ",
   "lib/kits/assistant-mark.js": "// assistant-mark.js: logomarks and attribution classifier for AI assistants\n\
@@ -30317,14 +30299,10 @@ if (boot) {\n\
   const FORMAT = 'sharded/1';\n\
   const POOL = 4;   // shards read at once\n\
   const TTL_MS = 60000;   // how long a read is kept\n\
-  const SHARD_PATH = /^sessions\\/shards\\//;\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const ARCHIVE = 'mehrlander/session-histories';\n\
 \n\
   const isSharded = (head) => !!head && typeof head === 'object' && head.format === FORMAT && Array.isArray(head.shards);\n\
-  // A shard file, which a listing of records must never take for a record.\n\
-  const isShardPath = (p) => SHARD_PATH.test(String(p || ''));\n\
-\n\
   function rawBytes(value, path) {\n\
     if (typeof value === 'string') return new TextEncoder().encode(value);\n\
     if (value instanceof ArrayBuffer) return new Uint8Array(value);\n\
@@ -30567,7 +30545,7 @@ if (boot) {\n\
   // The same for a path `locate` found in the archive, or '' for one on main.\n\
   const archiveLineAt = (repo, path) => { const place = kept(repo, path); return place ? archiveLine(place) : ''; };\n\
 \n\
-  window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, isShardPath, applyOps, assemble, fromClient,\n\
+  window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, applyOps, assemble, fromClient,\n\
                            requestText, ownerText, listing, locate, archived, readArchived, archiveLine, archiveLineAt,\n\
                            whole, read };\n\
 })();\n\

@@ -12,7 +12,7 @@ import { lift } from './lift.mjs';
 
 const win = { URLSearchParams };
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/url-params.js'), 'utf8')).call(win, win);
-const { get, first, source, withKey, subject } = win.UrlParams;
+const { get, source, withKey, subject } = win.UrlParams;
 
 const loc = (hash, search) => ({ hash: hash || '', search: search || '' });
 
@@ -45,12 +45,6 @@ test('values arrive URLSearchParams-decoded, so an address survives escaping', (
     'mehrlander/home@main:data.csv');
   assert.equal(get('src', loc('#src=mehrlander/home@main:data.csv', '')),
     'mehrlander/home@main:data.csv', 'the unescaped form reads the same');
-});
-
-test('first() takes the earliest key that has a value, in declared order', () => {
-  assert.deepEqual(first(['gz', 'src'], loc('#gz=payload', '?src=addr')), ['gz', 'payload']);
-  assert.deepEqual(first(['gz', 'src'], loc('', '?src=addr')), ['src', 'addr']);
-  assert.deepEqual(first(['gz', 'src'], loc('', '')), [null, null]);
 });
 
 test('source names the half get() would take, under the same rule', () => {

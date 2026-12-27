@@ -154559,7 +154559,6 @@ window.ProgramTalk = {\n\
 \n\
 \n\
 \n\
-\n\
  \n\
 \n\
  \n\
@@ -154621,12 +154620,6 @@ window.ProgramTalk = {\n\
       + items + `</ul></details>`;\n\
   }\n\
 \n\
-  function el(urls, o) {\n\
-    const box = document.createElement('div');\n\
-    box.innerHTML = html(urls, o);\n\
-    return box.firstElementChild;\n\
-  }\n\
-\n\
 \n\
  \n\
   document.addEventListener('click', (e) => {\n\
@@ -154648,7 +154641,7 @@ window.ProgramTalk = {\n\
     if (dx) ul.style.translate = Math.round(dx) + 'px 0';\n\
   }, true);\n\
 \n\
-  window.sessionMarks = { entries, html, el };\n\
+  window.sessionMarks = { entries, html };\n\
 })();\n\
 ",
   "lib/kits/session-record.js": " \n\
@@ -154696,14 +154689,10 @@ window.ProgramTalk = {\n\
   const FORMAT = 'sharded/1';\n\
   const POOL = 4;\n\
   const TTL_MS = 60000;\n\
-  const SHARD_PATH = /^sessions\\/shards\\//;\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const ARCHIVE = 'mehrlander/session-histories';\n\
 \n\
   const isSharded = (head) => !!head && typeof head === 'object' && head.format === FORMAT && Array.isArray(head.shards);\n\
-\n\
-  const isShardPath = (p) => SHARD_PATH.test(String(p || ''));\n\
-\n\
   function rawBytes(value, path) {\n\
     if (typeof value === 'string') return new TextEncoder().encode(value);\n\
     if (value instanceof ArrayBuffer) return new Uint8Array(value);\n\
@@ -154946,7 +154935,7 @@ window.ProgramTalk = {\n\
 \n\
   const archiveLineAt = (repo, path) => { const place = kept(repo, path); return place ? archiveLine(place) : ''; };\n\
 \n\
-  window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, isShardPath, applyOps, assemble, fromClient,\n\
+  window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, applyOps, assemble, fromClient,\n\
                            requestText, ownerText, listing, locate, archived, readArchived, archiveLine, archiveLineAt,\n\
                            whole, read };\n\
 })();\n\
@@ -162049,13 +162038,6 @@ window.StageErrands = {\n\
             ? { kind: 'text', type: it.type || 'text/plain', text: it.text }\n\
             : null)).filter(Boolean);\n\
     },\n\
-\n\
- \n\
- \n\
-\n\
-    pending() {\n\
-      try { return !!window.localStorage.getItem(KEY); } catch (e) { return false; }\n\
-    },\n\
   };\n\
 })();\n\
 ",
@@ -167833,7 +167815,7 @@ window.StageTransform = {\n\
  \n\
 \n\
   const PivotFields = {\n\
-    blank: () => ({ rows: [], cols: [], value: null, agg: 'sum', filters: [], pick: {}, excluded: {}, ranges: {} }),\n\
+    blank: () => ({ rows: [], cols: [], value: null, agg: 'sum', filters: [], excluded: {}, ranges: {} }),\n\
     roleOf: (s, f) => s.rows.includes(f) ? 'rows' : s.cols.includes(f) ? 'cols' : s.value === f ? 'value' : null,\n\
     list: (s, zone) => zone === 'value' ? (s.value ? [s.value] : []) : s[zone],\n\
     isEmpty: (s) => !s.rows.length && !s.cols.length && !s.value && !s.filters.length,\n\
@@ -167842,7 +167824,6 @@ window.StageTransform = {\n\
       rows: [...s.rows],\n\
       cols: [...s.cols],\n\
       filters: [...s.filters],\n\
-      pick: { ...(s.pick || {}) },\n\
       excluded: Object.fromEntries(Object.entries(s.excluded || {}).map(([k, v]) => [k, [...v]])),\n\
       ranges: Object.fromEntries(Object.entries(s.ranges || {}).map(([k, v]) => [k, { ...v }])),\n\
     }),\n\
@@ -167863,7 +167844,6 @@ window.StageTransform = {\n\
       const n = PivotFields.copy(s);\n\
       if (zone === 'filters') {\n\
         n.filters = n.filters.filter(x => x !== field);\n\
-        delete n.pick[field];\n\
         delete n.excluded[field];\n\
         delete n.ranges[field];\n\
         return n;\n\
@@ -167872,7 +167852,6 @@ window.StageTransform = {\n\
       n.cols = n.cols.filter(x => x !== field);\n\
       if (n.value === field) n.value = null;\n\
       if (!n.rows.includes(field) && !n.cols.includes(field) && n.value !== field && !n.filters.includes(field)) {\n\
-        delete n.pick[field];\n\
         delete n.excluded[field];\n\
         delete n.ranges[field];\n\
       }\n\
@@ -167885,7 +167864,6 @@ window.StageTransform = {\n\
     },\n\
     toggleExclude(s, field, value) {\n\
       const n = PivotFields.copy(s);\n\
-      delete n.pick[field];\n\
       const set = new Set(n.excluded[field] || []);\n\
       const v = String(value ?? '');\n\
       if (set.has(v)) set.delete(v); else set.add(v);\n\
@@ -167895,7 +167873,6 @@ window.StageTransform = {\n\
     },\n\
     setExcluded(s, field, values) {\n\
       const n = PivotFields.copy(s);\n\
-      delete n.pick[field];\n\
       const arr = [...new Set((values || []).map((v) => String(v ?? '')))].sort();\n\
       if (arr.length) n.excluded[field] = arr;\n\
       else delete n.excluded[field];\n\
@@ -167911,7 +167888,6 @@ window.StageTransform = {\n\
       return n;\n\
     },\n\
     isFiltered(s, field) {\n\
-      if (s.pick?.[field] != null) return true;\n\
       if (s.excluded?.[field]?.length) return true;\n\
       const g = s.ranges?.[field];\n\
       return !!(g && (g.lo != null || g.hi != null));\n\
@@ -167922,21 +167898,18 @@ window.StageTransform = {\n\
         return (g.lo != null ? '≥' + g.lo : '') + (g.lo != null && g.hi != null ? ' ' : '') + (g.hi != null ? '≤' + g.hi : '');\n\
       }\n\
       const total = allValues.length;\n\
-      if (s.pick?.[field] != null) return total > 0 ? '1/' + total : '1';\n\
       const ex = s.excluded?.[field]?.length || 0;\n\
       if (!ex) return '';\n\
       return total > 0 ? Math.max(0, total - ex) + '/' + total : '−' + ex;\n\
     },\n\
-\n\
+ \n\
     keep(s, rows) {\n\
-      const pickKeys = Object.keys(s.pick || {}).filter((f) => s.pick[f] != null);\n\
       const exKeys = Object.keys(s.excluded || {}).filter((f) => s.excluded[f]?.length);\n\
       const rangeKeys = Object.keys(s.ranges || {}).filter((f) => s.ranges[f] && (s.ranges[f].lo != null || s.ranges[f].hi != null));\n\
-      if (!pickKeys.length && !exKeys.length && !rangeKeys.length) return rows;\n\
+      if (!exKeys.length && !rangeKeys.length) return rows;\n\
       const exSets = Object.fromEntries(exKeys.map((f) => [f, new Set(s.excluded[f])]));\n\
       const parseNum = window.TableStats?.parseNum || ((v) => { const n = Number(v); return Number.isFinite(n) ? n : null; });\n\
       return rows.filter((r) => {\n\
-        if (!pickKeys.every((f) => String(r[f] ?? '') === s.pick[f])) return false;\n\
         if (!exKeys.every((f) => !exSets[f].has(String(r[f] ?? '')))) return false;\n\
         if (!rangeKeys.every((f) => {\n\
           const g = s.ranges[f], v = parseNum(r[f]);\n\
@@ -168892,10 +168865,7 @@ window.StageTransform = {\n\
       };\n\
       const VALUES_DRAWN = 500;\n\
       const allValsOf = (f) => valueCountsOf(f).map(([v]) => v);\n\
-      const isValKept = (f, v) => {\n\
-        if (pv.pick?.[f] != null) return v === pv.pick[f];\n\
-        return !(pv.excluded?.[f]?.includes(v));\n\
-      };\n\
+      const isValKept = (f, v) => !pv.excluded?.[f]?.includes(v);\n\
       const onDocDown = (e) => {\n\
         if (!filterCard || filterCard.classList.contains('hidden')) return;\n\
         if (!filterCard.contains(e.target) && !e.target?.closest?.('[data-pivot-filter]')) closeFilterCard();\n\
@@ -168949,12 +168919,7 @@ window.StageTransform = {\n\
               type: 'checkbox', class: 'checkbox checkbox-xs flex-none', 'data-pivot-check': v,\n\
               ...(kept ? { checked: 'checked' } : {}),\n\
               onChange: () => {\n\
-                let next = pv;\n\
-                if (next.pick?.[field] != null) {\n\
-                  const only = next.pick[field];\n\
-                  next = PivotFields.setExcluded(next, field, allVals.filter((x) => x !== only));\n\
-                }\n\
-                setPivot(PivotFields.toggleExclude(next, field, v));\n\
+                setPivot(PivotFields.toggleExclude(pv, field, v));\n\
                 renderFilterCardBody(field);\n\
               },\n\
             });\n\
@@ -172213,17 +172178,6 @@ window.StageTransform = {\n\
 \n\
 \n\
   const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
-  function counterFig(c) {\n\
-    const l = c && c.latest;\n\
-    if (!l) return 'not sampled yet';\n\
-    const span = c.range === 'six' ? 'last 6 hours' : 'last hour';\n\
-    return [\n\
-      l.used.toLocaleString() + (l.limit ? ' of ' + l.limit.toLocaleString() : '') + ' used',\n\
-      'resets ' + clock(l.reset * 1000),\n\
-      span + ': ' + (c.sampled ? c.spent.toLocaleString() + ' charged' : 'nothing measured'),\n\
-      c.mine.toLocaleString() + ' sent from this browser',\n\
-    ].join(' · ');\n\
-  }\n\
   function counterTip(b, step = 1) {\n\
     const at = clock(b.t) + (step > 1 ? ' to ' + clock(b.t + step * MIN) : '');\n\
     const sent = b.mine + ' sent from this browser';\n\
@@ -172247,7 +172201,7 @@ window.StageTransform = {\n\
     RANGES, keepFor, binKey, binStart, emptyBin, addBins, pruneBins, lastBins, recordStart, dayBaseline, niceMax, axisMarks,\n\
     CALLER_CAP, CALLER_RANGES, isApi, callerOf, callerRows,\n\
     TRIPWIRES, tripwires, counterBaseline,\n\
-    counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterFig, counterTip, COUNTER_SOURCE,\n\
+    counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterTip, COUNTER_SOURCE,\n\
 \n\
  \n\
     readBoot() { return readLive(boot); },\n\
@@ -173820,17 +173774,6 @@ window.StageTransform = {\n\
     return parse(l.search, /^\\?/).get(key) || null;\n\
   };\n\
 \n\
- \n\
- \n\
- \n\
-  const first = (keys, loc) => {\n\
-    for (const k of keys || []) {\n\
-      const v = get(k, loc);\n\
-      if (v) return [k, v];\n\
-    }\n\
-    return [null, null];\n\
-  };\n\
-\n\
 \n\
 \n\
  \n\
@@ -173919,7 +173862,7 @@ window.StageTransform = {\n\
   };\n\
   const restamp = (params) => { try { history.replaceState(history.state, '', location.pathname + text(params) + location.hash); } catch {} };\n\
 \n\
-  window.UrlParams = { get, first, source, withKey, subject, text, restamp };\n\
+  window.UrlParams = { get, source, withKey, subject, text, restamp };\n\
 })();\n\
 ",
   "lib/kits/usage-chart.js": " \n\
@@ -180137,23 +180080,16 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
  \n\
 \n\
 \n\
-\n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
 \n\
 \n\
 \n\
 \n\
  \n\
 \n\
- \n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -180221,49 +180157,9 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
       .map((t) => ({ turn: t.turn, at: t.at || '', headline: t.headline }));\n\
     const waiting = (doc.topic_status || []).filter((s) => s && s.status === 'open')\n\
       .map((s) => ({ topic: s.topic || '', waitsOn: s.waits_on || '', waiting: s.waiting || '' }));\n\
-    const flags = [];\n\
-    for (const t of doc.turns || []) {\n\
-      for (const f of (t && t.flags) || []) {\n\
-        if (f && f.quote) flags.push({ quote: f.quote, stance: f.stance || '', about: f.about || '', turn: t.turn, at: t.at || '' });\n\
-      }\n\
-    }\n\
-    flags.sort((a, b) => String(b.at).localeCompare(String(a.at)) || b.turn - a.turn);\n\
     return { short, name, title: doc.title || '', day: doc.day || '', turnCount: doc.turn_count || all.length,\n\
              at: at || doc.analyzed_at || '', analyzedAt: doc.analyzed_at || '',\n\
-             headlines: heads, waiting, state: lastState(doc), flags, prs: Object.keys(doc.prs || {}) };\n\
-  }\n\
-\n\
- \n\
-\n\
-  function flagFeed(sessions, { cap = 30 } = {}) {\n\
-    const out = [];\n\
-    for (const s of sessions || []) for (const f of s?.flags || []) out.push({ ...f, short: s.short, title: s.title });\n\
-    out.sort((a, b) => String(b.at).localeCompare(String(a.at)));\n\
-    return out.slice(0, cap);\n\
-  }\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-  function flagGroups(flags) {\n\
-    const out = [], by = new Map();\n\
-    for (const f of flags || []) {\n\
-      const key = (f.short || '') + '|' + f.turn + '|' + f.quote;\n\
-      let g = by.get(key);\n\
-      if (!g) { g = { key, quote: f.quote, short: f.short || '', title: f.title || '', turn: f.turn, at: f.at || '', stances: [] }; by.set(key, g); out.push(g); }\n\
-      if (!g.stances.some(x => x.stance === f.stance && x.about === f.about)) g.stances.push({ stance: f.stance || '', about: f.about || '' });\n\
-    }\n\
-    return out;\n\
-  }\n\
-\n\
- \n\
-  function openCalls(calls, { cap = 40 } = {}) {\n\
-    return (calls || []).filter((c) => c && c.open)\n\
-      .sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')))\n\
-      .slice(0, cap)\n\
-      .map((c) => ({ id: c.id, kind: c.kind || '', question: c.question || c.id, created: c.created || '',\n\
-                     session: c.session || '', file: c.file || '', call: c }));\n\
+             headlines: heads, waiting, state: lastState(doc), prs: Object.keys(doc.prs || {}) };\n\
   }\n\
 \n\
  \n\
@@ -180365,7 +180261,7 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
     return 'quiet';\n\
   }\n\
 \n\
-  window.WatchFeed = { topicPath, shortOf, topicNames, pathsIn, lastState, session, flagFeed, flagGroups, openCalls, prKey, turnPage,\n\
+  window.WatchFeed = { topicPath, shortOf, topicNames, pathsIn, lastState, session, prKey, turnPage,\n\
                        standing, current, ASKS, ask, lastTopicWrite, daemonCommit, geminiHealth, BEHIND_MS };\n\
 })();\n\
 ",
@@ -180694,16 +180590,7 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
     return out;\n\
   }\n\
 \n\
-\n\
- \n\
- \n\
-  function stateShare(commits) {\n\
-    const list = commits || [];\n\
-    if (!list.length) return 0;\n\
-    return list.filter(c => classify(c).state).length / list.length;\n\
-  }\n\
-\n\
-  window.WriteKinds = { KINDS, BY_KEY, classify, tally, stateShare };\n\
+  window.WriteKinds = { KINDS, BY_KEY, classify, tally };\n\
 })();\n\
 ",
   "lib/kits/xlsx-chart.js": "\n\
