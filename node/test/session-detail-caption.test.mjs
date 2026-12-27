@@ -538,7 +538,8 @@ test('a session holding a cast role closes on the role\'s emoji, linking the rol
     const as = (remote) => JSON.parse(s.run([typed('Hi.'), reply(120_000)], { prompt: 'Hi.' },
       { CLAUDE_CODE_REMOTE_SESSION_ID: remote, WEB_TOOLS_PROGRAMS: declared }))
       .hookSpecificOutput.additionalContext.split('\n')[0];
-    assert.ok(as('cse_01Cast').endsWith(' [📇](https://github.com/mehrlander/web-tools-private/blob/main/cast/ranganathan.md)'), as('cse_01Cast'));
+    // The role page is in the registry; public-github-links keeps its address out of this file.
+    assert.match(as('cse_01Cast'), / \[📇\]\(https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/blob\/main\/cast\/ranganathan\.md\)$/);
     assert.ok(as('cse_01Bare').endsWith(` ${MARK}`), 'a role with no page closes on the Sessions program');
     assert.ok(as('cse_01Abc').endsWith(' [🛡️](https://mehrlander.github.io/web-tools/app/?view=program&program=testing)'), 'a program session keeps its program');
   } finally { s.done(); }
