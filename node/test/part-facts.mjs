@@ -12,6 +12,10 @@
 //   - no name is defined twice, and a name one file reads or sets is there when it
 //     does: its own, the component's, that of a part it needs, or a door, a tap or a rest.
 //     `uncalled` are members nothing but a test calls, so no part is opened for them.
+//   - a kit a file cannot do without is loaded by that file, before it is used
+//     (unasked, below). `more` are the component's files that are no part in the
+//     table, and `ready` the files that have run before it opens: PAGE for one that
+//     any page may mount, APP for one that the app alone does.
 // It answers what it read, for a check of the component's own: `core` and `parts` (facts),
 // `owner` (a part's member -> the part), `stubs` (the doors, taps and rests) and `reach`
 // (a part and those it needs).
@@ -24,9 +28,11 @@
 // window[ns] = { members() { return {…} } }. A page's own component is read from its
 // script and its markup: facts('app/index.html', ownObject).
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { parseLib } from '../build/bundle-text.mjs';
+import { manifest } from '../build/registrations.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 const acorn = createRequire(import.meta.url)('acorn');
@@ -58,9 +64,10 @@ export const markupReads = (html) => {
   }
   return out;
 };
+const scriptOf = (file) => file.endsWith('.html') ? /<script>\r?\n(window\.TOKEN[^]*?)<\/script>/.exec(read(file))[1] : read(file);
 export function facts(file, find, uncalled = []) {
   const text = read(file), page = file.endsWith('.html');
-  const src = page ? /<script>\r?\n(window\.TOKEN[^]*?)<\/script>/.exec(text)[1] : text, ast = acorn.parse(src, { ecmaVersion: 'latest' });
+  const src = scriptOf(file), ast = acorn.parse(src, { ecmaVersion: 'latest' });
   const obj = find(ast), defs = new Map(), sets = new Set(), reads = new Map(), twice = [];
   for (const p of obj.properties) {
     const k = nameOf(p); if (!k) continue;
@@ -99,7 +106,68 @@ export const partObject = (ns) => (ast) => {
   return out;
 };
 
-export function holdParts(test, { component, table, kits, loads = [], theirs = /swipeDeck(?!\?\.top)|loadAsset|loadLib/, uncalled = [] }) {
+// ── The kits a component's files use ────────────────────────────────────────
+// PAGE is what every page has run before a component starts (gh-boot.js, BOOT), and
+// APP what the app has run too: its build's list and the page's own.
+export const PAGE = ['lib/gh-api.js', 'lib/gh-boot.js', 'lib/alpine-bundle.js', ...manifest(read('lib/gh-boot.js')).map(p => 'lib/' + p)];
+export const APP = [...PAGE, ...[...(read('dist/app.js') + read('app/index.html')).matchAll(/^ *await (?:window\.)?gh\.load\(['"]([^'"]+)['"]\);/gm)].map(m => 'lib/' + m[1])];
+// A name on `window`, and the lib files that put it there.
+const setBy = new Map();
+for (const dir of ['lib', 'lib/kits', 'lib/alpineComponents']) for (const f of readdirSync(path.join(repoRoot, dir)).filter(f => f.endsWith('.js')))
+  for (const [, name] of read(dir + '/' + f).matchAll(/^\s*(?:if \(.*\) )?window\.(\w+) = (?!window)/gm)) setBy.set(name, (setBy.get(name) || new Set()).add(dir + '/' + f));
+const isFn = (n) => /Function/.test(n?.type), LIB_PATH = /^(?:(?:kits|alpineComponents)\/[\w-]+|gh-\w+)\.js$/;
+
+// The reads of a kit's name that would find nothing on a page where no other file has
+// loaded that kit: `files` are one component's, and `ready` what has run before it. A
+// file asks for a kit by its path, or by calling a function of the component that names
+// that path (`this._watchKits()`). A read with no such call in its file is `never asked
+// for`. One whose own function asks, but only after it, is `used before it is asked for`:
+// `window.Notes.load(await this._noteStore())` looks Notes up first. A read that is ready
+// for nothing (`window.X?.`, `window.X && …`, `if (!window.X) return`) is left alone.
+export function unasked(files, ready = PAGE) {
+  const all = files.map(file => { const src = scriptOf(file); return { file, src, ast: parseLib(src) }; });
+  const paths = (n) => { const out = []; walk(n, x => { if (x.type === 'Literal' && LIB_PATH.test(x.value)) out.push([x.start, 'lib/' + x.value]); }); return out; };
+  const asks = new Map();   // a function's name -> the files it names
+  for (const { ast } of all) walk(ast, n => {
+    const [name, fn] = n.type === 'Property' ? [nameOf(n), n.value] : n.type === 'VariableDeclarator' ? [n.id.name, n.init] : n.type === 'FunctionDeclaration' ? [n.id.name, n] : [];
+    if (name && isFn(fn)) asks.set(name, [...asks.get(name) || [], ...paths(fn.body).map(([, p]) => p)]);
+  });
+  const bad = [];
+  for (const { file, src, ast } of all) {
+    const text = (n) => src.slice(n.start, n.end), loads = paths(ast), reads = [];
+    // Each read, with the nodes around it, outermost first.
+    (function down(n, up) {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) return n.forEach(x => down(x, up));
+      if (n.type === 'CallExpression') {
+        const c = n.callee, name = c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' && c.object.type === 'ThisExpression' ? c.property.name : '';
+        for (const p of asks.get(name) || []) loads.push([n.start, p]);
+      }
+      if (n.type === 'MemberExpression' && !n.computed && n.object.name === 'window' && setBy.has(n.property.name)) reads.push({ n, up });
+      const around = n.type ? [...up, n] : up;
+      for (const k in n) if (k !== 'type' && k !== 'start' && k !== 'end') down(n[k], around);
+    })(ast, []);
+    for (const { n, up } of reads) {
+      const name = n.property.name, from = [...setBy.get(name)], by = up.at(-1), says = (x) => new RegExp(`window\\.${name}\\b`).test(text(x));
+      if (from.some(f => ready.includes(f) || files.includes(f))) continue;
+      const own = up.findLast(isFn), its = by.type === 'VariableDeclarator' && by.id.name;
+      if (by.type === 'MemberExpression' && by.object === n ? by.optional
+        : by.type === 'VariableDeclarator' ? its && new RegExp(`!${its}\\b|\\b${its}(?: &&|\\?\\.| \\?)`).test(src.slice(by.end, own?.end))
+        : !(by.type === 'CallExpression' && by.callee === n)) continue;
+      if (up.some((u, i) => {
+        const kid = up[i + 1] || n;
+        return u.type === 'LogicalExpression' && kid === u.right && says(u.left) || /^(If|Conditional)/.test(u.type) && kid !== u.test && says(u.test)
+          || u.type === 'BlockStatement' && u.body.some(s => s.start < kid.start && s.type === 'IfStatement' && says(s.test) && /\b(return|throw)\b/.test(text(s.consequent)));
+      })) continue;
+      const asked = loads.filter(([, f]) => from.includes(f)).map(([at]) => at), here = asked.filter(at => own && at > own.start && at < own.end);
+      const why = !asked.length ? 'never asked for' : here.length && !here.some(at => at < n.start) ? 'used before it is asked for' : '';
+      if (why) bad.push(`window.${name} in ${file}, line ${src.slice(0, n.start).split('\n').length}: ${why}`);
+    }
+  }
+  return bad;
+}
+
+export function holdParts(test, { component, table, kits, more = [], ready = APP, loads = [], theirs = /swipeDeck(?!\?\.top)|loadAsset|loadLib/, uncalled = [] }) {
   const file = path.basename(component), partFile = (key) => 'lib/' + table[key].path;
   const core = facts(component, ownObject, uncalled);
   const parts = Object.fromEntries(Object.entries(table).map(([key, p]) => [key, facts(partFile(key), partObject(p.ns), uncalled)]));
@@ -130,6 +198,11 @@ export function holdParts(test, { component, table, kits, loads = [], theirs = /
       for (const n of f.defs.keys()) { if (seen.has(n) && !(seen.get(n) === file && opens.includes(n))) bad.push(`${n} in ${seen.get(n)} and ${at}`); seen.set(n, at); }
     }
     assert.deepEqual(bad, []);
+  });
+
+  test('a kit a file cannot do without is loaded by that file, before it is used', () => {
+    assert.deepEqual(unasked([component, ...Object.keys(table).map(partFile), ...more], ready), [],
+      'another tab or view may have loaded the kit, and may not: load it where it is used');
   });
 
   for (const [key, f] of [[file, core], ...Object.entries(parts)]) test(`${key}: each member it reads or sets is there when it does`, () => {

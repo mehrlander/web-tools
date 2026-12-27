@@ -187,7 +187,7 @@
             { source: 'mehrlander/web-tools-private:{shard path}', kind: 'file', role: 'joined', on: "the shard paths in the record's head", note: 'under sessions/shards/, only for a record stored in shards' },
             { source: 'GET /repos/{owner}/{repo}/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: "the blob ids in the record's evidence_encoding", note: 'only for a record whose evidence is stored in chunks' },
             { source: 'GET /repos/{owner}/{repo}/commits', kind: 'endpoint', role: 'joined', on: 'the repository, branch and path of each file the turn changed', note: 'the commit the file stood at when the turn ended' },
-            { source: '{owner}/{repo}:{path}', kind: 'file', role: 'joined', on: 'the repository, branch and path of each file the turn changed', note: 'read only to see that the file exists, when no commit in the turn touched it' },
+            { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}:{folder}', kind: 'endpoint', role: 'joined', on: 'the repository, branch and path of each file the turn changed', note: 'whether the branch, or else main, still holds the file, when no commit in the turn touched it' },
             { source: '{owner}/{repo}:.web-tools.json', kind: 'file', role: 'joined', on: 'repository', note: 'how its page links are built' },
             { source: 'mehrlander/web-tools-private:notes/notes.jsonl', kind: 'file', role: 'joined', on: 'the repository, branch and path of a file the turn changed', note: 'notes already sent' },
             { source: 'localStorage:turn-notes:{id}:{turn}', kind: 'browser', role: 'joined', on: 'short session id and turn number', note: 'notes not yet sent' },

@@ -15346,6 +15346,9 @@
     .\@3xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,1fr\)\] {
       grid-template-columns: minmax(0,1fr) minmax(0,1fr);
     }
+    .\@3xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,1fr\)_minmax\(0\,2fr\)\] {
+      grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);
+    }
     .\@3xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,18rem\)\] {
       grid-template-columns: minmax(0,1fr) minmax(0,18rem);
     }
@@ -15403,6 +15406,9 @@
     .\@3xl\:gap-1\.5 {
       gap: calc(var(--spacing) * 1.5);
     }
+    .\@3xl\:gap-2 {
+      gap: calc(var(--spacing) * 2);
+    }
     .\@3xl\:gap-3 {
       gap: calc(var(--spacing) * 3);
     }
@@ -15456,6 +15462,9 @@
     }
     .\@3xl\:p-0\! {
       padding: 0px !important;
+    }
+    .\@3xl\:p-3 {
+      padding: calc(var(--spacing) * 3);
     }
     .\@3xl\:px-0 {
       padding-inline: 0px;

@@ -80,3 +80,28 @@ test('what landed says it could not be read', async () => {
   assert.equal(d.floorLandedError, '');
   assert.deepEqual([...d.floorLandedRows].map((r) => r.number), [7]);
 });
+
+test('the older branches are listed though the open pull requests did not read, and the page says which it lacks', async () => {
+  const tip = (name, days, oid) => ({ name, target: { oid: name + '-tip', committedDate: iso(days), messageHeadline: '', file: { oid } } });
+  gh.answers['POST /graphql'] = (r) => /BranchesForPath/.test(r.body.query)
+    ? { data: { repository: { defaultBranchRef: { name: 'trunk', target: { file: { oid: 'f0' } } }, refs: { pageInfo: {}, nodes: [tip('trunk', 0, 'f0'), tip('claude/old', 90, 'f1'), tip('claude/older', 95, 'f2')] } } } } : 403;
+  gh.answers[''] = { default_branch: 'trunk' };
+  gh.answers.branches = [];
+  gh.answers.pulls = 500;
+  await says('older', /Older branches/);
+  const line = host.querySelector('[data-fab-floor-older]');
+  line.click();
+  await until(() => /2 older branches differ from trunk here/.test(line.textContent), 'the count');
+  const rows = host.querySelector('[data-fab-floor-older] + ul');
+  await until(() => rows.querySelectorAll('li').length === 2 && /pull request not read/.test(readerSees(rows)), 'the rows');
+  await says('left', /open pull requests/);
+
+  // A later reading that has them takes the reason away.
+  gh.answers.pulls = [{ ...pull(4, 'claude/old'), title: 'The old one' }];
+  gh.answers['pulls/4/files'] = [{ filename: 'z.html', status: 'modified' }];
+  d._scanForget();
+  await d.loadFloorBranches(true);
+  assert.equal(d.floorOlderLabel, '2 older branches differ from trunk here');
+  assert.equal(d.floorLeft, null);
+  await until(() => /The old one/.test(rows.textContent), 'the pull request');
+});
