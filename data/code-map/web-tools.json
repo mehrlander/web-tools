@@ -108,7 +108,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 187,
-   "bytes": 10332,
+   "bytes": 10360,
    "tests": 2,
    "boot": "loader",
    "reads": [
@@ -122,8 +122,8 @@
    "path": "pages/approve.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 282,
-   "bytes": 14278,
+   "lines": 285,
+   "bytes": 14449,
    "tests": 5,
    "boot": "prebuild"
   },
@@ -131,8 +131,8 @@
    "path": "pages/audit-render.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 2718,
-   "bytes": 148102,
+   "lines": 2698,
+   "bytes": 147114,
    "tests": 5,
    "boot": "loader",
    "reads": [
@@ -152,8 +152,8 @@
    "path": "pages/branch.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 442,
-   "bytes": 25398,
+   "lines": 436,
+   "bytes": 25141,
    "tests": 47,
    "boot": "prebuild"
   },
@@ -162,7 +162,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 226,
-   "bytes": 14218,
+   "bytes": 14198,
    "tests": 2,
    "boot": "prebuild"
   },
@@ -170,7 +170,7 @@
    "path": "pages/chat-results.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 433,
+   "lines": 427,
    "bytes": 25222,
    "tests": 6,
    "boot": "loader"
@@ -179,8 +179,8 @@
    "path": "pages/citations.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 256,
-   "bytes": 13568,
+   "lines": 216,
+   "bytes": 11638,
    "tests": 2,
    "boot": "loader",
    "reads": [
@@ -252,8 +252,8 @@
    "path": "pages/diff-tool.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 1523,
-   "bytes": 80166,
+   "lines": 1515,
+   "bytes": 79466,
    "tests": 7,
    "boot": "loader",
    "hears": [
@@ -265,8 +265,8 @@
    "path": "pages/doc-growth.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 331,
-   "bytes": 16486,
+   "lines": 339,
+   "bytes": 16912,
    "tests": 9,
    "boot": "standalone"
   },
@@ -274,8 +274,8 @@
    "path": "pages/entities.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 421,
-   "bytes": 23108,
+   "lines": 387,
+   "bytes": 21241,
    "tests": 1,
    "boot": "loader",
    "reads": [
@@ -286,8 +286,8 @@
    "path": "pages/flow.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 950,
-   "bytes": 60322,
+   "lines": 953,
+   "bytes": 60712,
    "tests": 1,
    "boot": "prebuild"
   },
@@ -313,8 +313,8 @@
    "path": "pages/image-board.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 437,
-   "bytes": 29136,
+   "lines": 449,
+   "bytes": 30004,
    "tests": 3,
    "boot": "prebuild"
   },
@@ -341,7 +341,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 1303,
-   "bytes": 92078,
+   "bytes": 92068,
    "tests": 5,
    "boot": "prebuild"
   },
@@ -358,9 +358,9 @@
    "path": "pages/links.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 617,
-   "bytes": 37456,
-   "tests": 8,
+   "lines": 610,
+   "bytes": 37075,
+   "tests": 7,
    "boot": "loader"
   },
   {
@@ -376,8 +376,8 @@
    "path": "pages/naming-study.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 971,
-   "bytes": 70013,
+   "lines": 930,
+   "bytes": 66783,
    "tests": 2,
    "boot": "prebuild"
   },
@@ -385,8 +385,8 @@
    "path": "pages/open.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 79,
-   "bytes": 3882,
+   "lines": 81,
+   "bytes": 4038,
    "tests": 2,
    "boot": "prebuild",
    "reads": [
@@ -397,8 +397,8 @@
    "path": "pages/passage-reader.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 940,
-   "bytes": 64519,
+   "lines": 941,
+   "bytes": 64910,
    "tests": 1,
    "boot": "prebuild",
    "reads": [
@@ -409,8 +409,8 @@
    "path": "pages/pdf-inspect.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 1612,
-   "bytes": 83006,
+   "lines": 1646,
+   "bytes": 85120,
    "tests": 3,
    "boot": "loader"
   },
@@ -436,8 +436,8 @@
    "path": "pages/pivot-concepts.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 627,
-   "bytes": 44545,
+   "lines": 636,
+   "bytes": 45273,
    "tests": 1,
    "boot": "standalone"
   },
@@ -445,8 +445,8 @@
    "path": "pages/pivot-table.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 701,
-   "bytes": 34240,
+   "lines": 594,
+   "bytes": 28036,
    "tests": 0,
    "boot": "standalone"
   },
@@ -455,7 +455,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 183,
-   "bytes": 9033,
+   "bytes": 9026,
    "tests": 2,
    "boot": "prebuild"
   },
@@ -463,8 +463,8 @@
    "path": "pages/probe-window.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 197,
-   "bytes": 9261,
+   "lines": 195,
+   "bytes": 9189,
    "tests": 1,
    "boot": "standalone"
   },
@@ -482,7 +482,7 @@
    "layer": "page",
    "family": "pages:standalone",
    "lines": 184,
-   "bytes": 11238,
+   "bytes": 11373,
    "tests": 2,
    "boot": "standalone"
   },
@@ -490,8 +490,8 @@
    "path": "pages/repo-atlas.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 1394,
-   "bytes": 77267,
+   "lines": 1413,
+   "bytes": 78655,
    "tests": 5,
    "boot": "loader",
    "routes": [
@@ -506,7 +506,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 584,
-   "bytes": 31742,
+   "bytes": 31771,
    "tests": 2,
    "boot": "prebuild",
    "emits": [
@@ -517,8 +517,8 @@
    "path": "pages/session-survey.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 428,
-   "bytes": 26669,
+   "lines": 433,
+   "bytes": 27206,
    "tests": 1,
    "boot": "prebuild",
    "reads": [
@@ -553,8 +553,8 @@
    "path": "pages/shortcut-errand.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 358,
-   "bytes": 19371,
+   "lines": 365,
+   "bytes": 19664,
    "tests": 2,
    "boot": "prebuild"
   },
@@ -562,8 +562,8 @@
    "path": "pages/shortcut-log.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 755,
-   "bytes": 43045,
+   "lines": 745,
+   "bytes": 42560,
    "tests": 2,
    "boot": "loader"
   },
@@ -589,8 +589,8 @@
    "path": "pages/shorter.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 691,
-   "bytes": 38254,
+   "lines": 697,
+   "bytes": 39157,
    "tests": 5,
    "boot": "loader"
   },
@@ -599,7 +599,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 380,
-   "bytes": 21540,
+   "bytes": 21639,
    "tests": 1,
    "boot": "prebuild",
    "reads": [
@@ -611,7 +611,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 1140,
-   "bytes": 67569,
+   "bytes": 67553,
    "tests": 1,
    "boot": "loader"
   },
@@ -619,8 +619,8 @@
    "path": "pages/standing.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 408,
-   "bytes": 24206,
+   "lines": 418,
+   "bytes": 24844,
    "tests": 6,
    "boot": "prebuild",
    "reads": [
@@ -631,8 +631,8 @@
    "path": "pages/stepwise.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 866,
-   "bytes": 48083,
+   "lines": 883,
+   "bytes": 49055,
    "tests": 0,
    "boot": "prebuild",
    "reads": [
@@ -643,8 +643,8 @@
    "path": "pages/swarm.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 798,
-   "bytes": 50345,
+   "lines": 813,
+   "bytes": 51727,
    "tests": 1,
    "boot": "loader"
   },
@@ -652,8 +652,8 @@
    "path": "pages/text-lab.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 1762,
-   "bytes": 100064,
+   "lines": 1780,
+   "bytes": 101008,
    "tests": 4,
    "boot": "loader"
   },
@@ -661,8 +661,8 @@
    "path": "pages/toss-render.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 2336,
-   "bytes": 129748,
+   "lines": 2333,
+   "bytes": 129192,
    "tests": 65,
    "boot": "loader",
    "routes": [
@@ -681,8 +681,8 @@
    "path": "pages/transform.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 43,
-   "bytes": 2237,
+   "lines": 40,
+   "bytes": 2049,
    "tests": 1,
    "boot": "loader"
   },
@@ -690,8 +690,8 @@
    "path": "pages/turn.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 414,
-   "bytes": 25373,
+   "lines": 420,
+   "bytes": 25886,
    "tests": 18,
    "boot": "prebuild",
    "reads": [
@@ -705,8 +705,8 @@
    "path": "pages/user-call.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 128,
-   "bytes": 6860,
+   "lines": 135,
+   "bytes": 7243,
    "tests": 10,
    "boot": "prebuild"
   },
@@ -714,8 +714,8 @@
    "path": "pages/walkthrough.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 659,
-   "bytes": 40261,
+   "lines": 675,
+   "bytes": 41467,
    "tests": 3,
    "boot": "prebuild"
   },
@@ -723,8 +723,8 @@
    "path": "pages/word-select.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 726,
-   "bytes": 26208,
+   "lines": 712,
+   "bytes": 25841,
    "tests": 1,
    "boot": "standalone"
   },
@@ -732,8 +732,8 @@
    "path": "pages/xlsx-picker.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 294,
-   "bytes": 15162,
+   "lines": 288,
+   "bytes": 14958,
    "tests": 0,
    "boot": "loader"
   },
@@ -5836,7 +5836,7 @@
    "family": "shared:both",
    "lines": 334,
    "bytes": 19215,
-   "tests": 22,
+   "tests": 23,
    "bundle": {
     "app": {
      "raw": 7592,
@@ -16923,6 +16923,11 @@
   },
   {
    "from": "pages/audit-render.html",
+   "to": "lib/kits/panel-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/audit-render.html",
    "to": "lib/kits/standoff.js",
    "kind": "loads"
   },
@@ -17422,6 +17427,11 @@
    "kind": "loads"
   },
   {
+   "from": "pages/links.html",
+   "to": "lib/kits/guide-render.js",
+   "kind": "loads"
+  },
+  {
    "from": "pages/matter.html",
    "to": "lib/alpineComponents/matter-brief.js",
    "kind": "loads"
@@ -17574,6 +17584,11 @@
   {
    "from": "pages/repo-atlas.html",
    "to": "lib/kits/git-attributes.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/repo-atlas.html",
+   "to": "lib/kits/panel-tip.js",
    "kind": "loads"
   },
   {
@@ -17948,6 +17963,11 @@
   },
   {
    "from": "pages/swarm.html",
+   "to": "lib/kits/md-diff.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/swarm.html",
    "to": "lib/kits/repo-address.js",
    "kind": "loads"
   },
@@ -18209,6 +18229,11 @@
   {
    "from": "pages/walkthrough.html",
    "to": "lib/kits/linked-swiper.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/walkthrough.html",
+   "to": "lib/kits/panel-tip.js",
    "kind": "loads"
   },
   {

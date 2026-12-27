@@ -126624,7 +126624,11 @@
 ["comment",[
 "── pages/doc-growth.html ──────────────────────────────────────────────────",
 "The full-page chart's own state, over made-up answers."
-],[],[]]
+],[],[]],
+
+["comment","own way: the page's own function, which no file of lib/ holds",[],[]],
+
+["comment","no slot is empty: it takes the oldest one's",[],[]]
 ]],
 ["node/test/doc-growth.test.mjs",[
 ["header",[
@@ -140383,7 +140387,9 @@
 ["comment",[
 "pages/links.html draws a dossier with a few rules of its own rather than",
 "marked, so the scan above cannot see it."
-],[],[]]
+],[],[]],
+
+["comment","the kit reads the page's own",[],[]]
 ]],
 ["node/test/markup-nesting.test.mjs",[
 ["header",[
@@ -153949,6 +153955,8 @@
 "another."
 ],[],[]],
 
+["comment","The picker leads with the words that name a session, its id alone where it has none.",[],[]],
+
 ["comment","A prompt the timer reads settles an ask older than it.",[],[]]
 ]],
 ["node/test/skill-lab-exemplars.test.mjs",[
@@ -162708,6 +162716,8 @@
 "read says why."
 ],[],[]],
 
+["comment","jsdom has none",[],[]],
+
 ["comment","The strip and the deck are kits; the page gives them its rows and hears its picks.",[],[]]
 ]],
 ["node/test/walkthrough-run.test.mjs",[
@@ -164799,11 +164809,14 @@
 
 ["comment",[
 "No page header: the set is a swipe deck of the files, with the verdict in its",
-"header. Normal flow rather than `fixed inset-0`, since the page is framed as",
-"an app view (house style rule 5)."
+"header. The body holds only the states before the deck opens; the deck's own",
+"root is the kit's, fixed over the page."
 ],[],[]],
 
-["comment","The verdict on file, given here or elsewhere, and why the last one was not recorded.",[],[]],
+["comment",[
+"the file the deck was closed on",
+"The verdict on file, given here or elsewhere, and why the last one was not recorded."
+],[],[]],
 
 ["comment",[
 "ONE BUTTON, IN THE DECK'S HEADER: the annotator is started from the FAB,",
@@ -164862,7 +164875,7 @@
 
 ["comment",[
 "The deck is the page, so closing it opens it again rather than leave",
-"an empty screen."
+"an empty screen, on the file it was closed on."
 ],[],[]],
 
 ["comment",[
@@ -164939,6 +164952,7 @@
 
 ["comment",[
 "the chips' title-tips",
+"the unit panel's and the patch's ways out",
 "md-doc sanitizes through DOMPurify and shows the source as text without",
 "it: a #gz= payload is whatever the link's author put there. A failed load",
 "leaves the text view, not a dead page."
@@ -165157,12 +165171,11 @@
 ["comment","?deck=off keeps the plain page, for a caller that frames it itself.",[],[]],
 
 ["comment",[
-"Clicking off every unit clears the selection. Until now the only way",
-"out was the panel's own close button, which is the one control a",
-"reader is not looking at once they have decided they are done. Capture",
-"phase, so it settles before a unit's own handler runs; the early",
-"return is what lets a unit, a pin, the panel and the chrome keep their",
-"taps."
+"Pressing off every unit, or Escape, clears the selection. The press is",
+"heard in the capture phase, so it settles before a unit's own handler",
+"runs; `except` is what lets a unit, a pin, the panel and the chrome",
+"keep their taps. The panel follows its unit through a scroll, so it is",
+"not stale after one."
 ],[],[]],
 
 ["comment",[
@@ -165221,29 +165234,9 @@
 ],[],[]],
 
 ["comment",[
-"Why there is no handle on an edge. It said \"start and end sits in",
-"markup\", which disagreed with itself and was usually not the reason: a",
-"boundary is undraggable when it falls where the rendered text has no",
-"character to put a pin beside, and a list marker or a `**` is only the",
-"commonest case of that.",
-"TWO DIFFERENT REASONS, and naming the wrong one is worse than saying",
-"nothing. A boundary may have no place on screen to put a pin, which is",
-"markup at the render's edges and what this sentence used to assume; or it",
-"may be the head or tail of the DOCUMENT, which has a unit on one side",
-"only, so there is nothing to relocate it between. The second arrived with",
-"insert, which needs one side where shift needs two, and it is the case",
-"where a boundary the reader can plainly see, and can plainly put text at,",
-"still cannot be moved.",
-"WHICH EDGE, AND WHAT THE OTHER ONE DOES. This said \"the head of the",
-"document takes text and cannot be dragged\" over a unit whose END pin",
-"drags perfectly well, and both pins are painted, so the reader read a",
-"flat refusal, moved the other pin, and watched it work. True about one",
-"edge, unreadable as written.",
-"",
-"x-text evaluates whether or not x-show is displaying it, so the empty",
-"case is a real branch and not a hypothetical one: without it this read",
-"\"the undefined edge cannot be dragged\" in the DOM of every unit whose",
-"boundaries are both fine."
+"Which edges take no drag, and the reason: one that ends the document has",
+"no unit on its other side, and one in markup has no rendered character to",
+"hold a pin. The other edge, unnamed, still moves."
 ],[],[]],
 
 ["comment",[
@@ -165550,6 +165543,8 @@
 "Hovering a chip lights its units, where a pointer can hover and the",
 "document is on screen."
 ],[],[]],
+
+["comment","The patch, under the count that opens it.",[],[]],
 
 ["comment",[
 "ONE TAP, ONE THING, ON A TOUCHSCREEN. title-tip.js opens a chip's tip on",
@@ -166728,6 +166723,11 @@
 ["comment","narrative: how the search was prosecuted, what it concluded",[],[]],
 
 ["comment",[
+"filter bar, which stays while the cards pass under it: the words, the",
+"count and the copies, then a line of chips for each kind of facet"
+],[],[]],
+
+["comment",[
 "copy-out: serialize the filtered set to markdown. The point of a",
 "search result is something to carry off, not just browse."
 ],[],[]],
@@ -166757,11 +166757,16 @@
 "703 bills and named 109 times in home and 125 in fn-data.",
 "",
 "Built to skills/html-style: no stat cards (the header line carries the join",
-"rate with its denominator), no page prose (the method sits in the info",
-"dialog), full-viewport takeover, content at text-xl.",
+"rate with its denominator), no page prose, full-viewport takeover, content at text-xl.",
 "",
 "Accent discipline: `accent` marks a chapter the reading repos also discuss,",
 "and means nothing else on the page.",
+"",
+"Limits: a section rolls up to its chapter; the index keeps the ten heaviest",
+"citers of each; session-law and bill citations are extracted but not indexed;",
+"the mentions come from Markdown only, so a repo of PDF or XML reads low. Both",
+"halves were read by regex, since a recognizer tried on 150 bills returned 2%",
+"confirmable organization names.",
 "",
 "Both sources are private and token-gated; ?use= pins the lib chain. Each",
 "data read takes ?data= (both repos, as before), else the link's selection",
@@ -171101,6 +171106,12 @@
 "place at the end, since the play sweeps through the dates it had some."
 ],[],[]],
 
+["comment",[
+"A folder keeps its hue while others come and go: one taken out leaves",
+"its slot empty, and one put in takes the first empty slot, or the slot",
+"of the folder put in longest ago."
+],[],[]],
+
 ["comment","the slider was moved",[],[]],
 
 ["comment","The tapped file's tip follows its dot, on the side with the room.",[],[]],
@@ -171409,8 +171420,8 @@
 "  about this page most likely to be misread; the list's name and mention",
 "  totals head its columns; the flag rate labels the control that hides the",
 "  flagged. Four tiles reading 177 / 291 / 5,414 / 19% would say nothing.",
-"  No page prose. Method, caveats, and the precision table live in the info",
-"  dialog. Where a qualifier has to stay attached to what it qualifies, it is",
+"  No page prose. The precision and scope tables are the Scan view. Where a",
+"  qualifier has to stay attached to what it qualifies, it is",
 "  a LABEL: the contrast section is headed \"errors included\" rather than",
 "  explained in a paragraph, and an unjudged label reads \"not judged\" in the",
 "  row itself.",
@@ -171418,7 +171429,16 @@
 "  fixed inset-0, thin header, content, thin footer.",
 "",
 "Accent discipline: `warning` means a measured-weak number, `primary` marks",
-"the selected repo. Neither is used decoratively.",
+"the selected pill. Neither is used decoratively.",
+"",
+"Method. A type is an OntoNotes label and a name a surface form; mentions are",
+"counted, and names are not resolved to entities, so DRS and Department of",
+"Retirement Systems are two rows. One rater judged the precision samples",
+"against the OntoNotes definitions. The flag rate measures something else:",
+"Pearson r against precision is -0.54 over 14 repo and label pairs. Only",
+"Markdown prose is scanned, so a data repo shows what its notes discuss. Each",
+"repo's data/design/content.csv excludes files and names each file's corpus,",
+"and the sampling runs per corpus.",
 "",
 "Data: mehrlander/web-tools-private state/entities.json, private because the",
 "names come from private repos. ?use=<ref> pins the lib chain; &data=<ref>",
@@ -171465,6 +171485,13 @@
 "repository, or of a sample from the whole list, as it was judged."
 ],[],[]],
 
+["comment","measured over the pooled names",[],[]],
+
+["comment",[
+"Every judged sample: the ten most mentioned in each repository, and a",
+"draw from the whole list. The index holds no count for the first four."
+],[],[]],
+
 ["comment",[
 "Columns are the named labels any repo actually carries, in a fixed",
 "order so a column means the same thing in every row."
@@ -171476,10 +171503,9 @@
 ],[],[]],
 
 ["comment",[
-"Buttons, not a select: x-model on a <select> binds before x-for has",
-"rendered its options, so the control showed \"all corpora\" while the",
-"data underneath was correctly filtered. Buttons also match the view",
-"and repo controls beside them."
+"A row to each filter, its pills scrolling sideways. Pills, not a select:",
+"x-model on a <select> binds before x-for has rendered its options, so",
+"the control showed \"all corpora\" while the data was filtered."
 ],[],[]],
 
 ["comment","EXTRACTED: everything the model returned",[],[]],
@@ -171516,7 +171542,7 @@
 "corner rather than a paragraph."
 ],[],[]],
 
-["comment","── the method, one tap away rather than on the page ─────────────────",[],[]]
+["comment","SCAN: how far the names can be trusted, and what was read for them.",[],[]]
 ]],
 ["pages/flow.html",[
 ["header",[
@@ -171831,6 +171857,8 @@
 
 ["comment","The scripts, skills and records the step touches, a line each.",[],[]],
 
+["comment","Beside the title, so the first loop taken does not move the lane switch.",[],[]],
+
 ["comment","Not over both versions, merged or compared: the cards then number each version's steps, and this counts the merged list.",[],[]],
 
 ["comment","Lanes down: a backdrop under the lane heads, the map's full width, so an edge scrolled beneath them stays hidden.",[],[]],
@@ -172091,9 +172119,16 @@
 "arrives leaves a word being typed alone."
 ],[],[]],
 
+["comment","A row scrolled sideways in it keeps its place.",[],[]],
+
 ["comment",[
 "The sticky header's height varies (a call's brief, a phone's wrap), so",
 "a jump measures it rather than assuming a scroll margin."
+],[],[]],
+
+["comment",[
+"A picked image is in its search's grid and in the row of picks: the one",
+"under the pointer marks the other."
 ],[],[]],
 
 ["comment",[
@@ -172797,6 +172832,8 @@
 "pins which ref of home the content is read from (defaults to main)."
 ],[],[]],
 
+["comment","an area's notes",[],[]],
+
 ["comment",[
 "What `mine` changed since `was`, on top of `theirs`: area by area, entry by",
 "entry and field by field, so what two devices did both stays. Where both",
@@ -172874,13 +172911,17 @@
 "is saved is what stood here when it began."
 ],[],[]],
 
+["comment","the entry under the pointer, marked in the rail and in its area alike",[],[]],
+
 ["comment",[
-"── markdown-lite, enough for a dossier ──────────────────────────────",
-"Classes are baked into the output rather than applied by a descendant",
-"rule, since x-html injects this markup and a utility cannot reach it."
+"An area's notes, drawn as the house draws Markdown, and as they are",
+"written until the parser is here or where it does not load."
 ],[],[]],
 
-["comment","Escaped first, and a link keeps its address only on a web or mail scheme.",[],[]],
+["comment",[
+"Their first heading is the area's name, which stands over them. A link",
+"keeps its address and opens beside the board, never over it."
+],[],[]],
 
 ["comment","One line on a phone, swiped sideways, since its rows repeat in the areas below.",[],[]],
 
@@ -172964,7 +173005,6 @@
 "           measures come from the study: files in use, per repo, letters,",
 "           collision places, fields.",
 "  study    the Markdown rendered, as written, or parsed.",
-"  help     what each mark and control means.",
 "",
 "Hover or tap a word for its panel-tip; a click pins it. A tap on empty",
 "plot says what that position means. The row under the header filters: a",
@@ -172976,7 +173016,7 @@
 "the room. Address: #src=owner/repo[@ref]:path (also #gh=), read with the",
 "stored GitHub token; #gz= a gzipped Markdown study (GzPayload); with none it",
 "draws demos/naming-study.md. #bank=owner/repo[@ref]:path reads the word bank",
-"from another file. #view=cloud|plot|bank|source|help, #plot=scatter, #x= and",
+"from another file. #view=cloud|plot|bank|source, #plot=scatter, #x= and",
 "#y= the measures, #size=0 every word one size."
 ],["pages/demos/naming-study.md"],[]],
 
@@ -173118,9 +173158,7 @@
 
 ["comment","A tap on empty space: what that position means.",[],[]],
 
-["comment","Word bank: clusters of plain words; a word the study also lists carries its field's colour.",[],[]],
-
-["comment","Help: what the page plots, one line per mark or control.",[],[]]
+["comment","Word bank: clusters of plain words; a word the study also lists carries its field's colour.",[],[]]
 ]],
 ["pages/news/news.html",[
 ["header",[
@@ -173287,6 +173325,8 @@
 "?use=<ref>, or refs=mehrlander/web-tools@<ref>, pins the code and the registry.",
 "The next page receives both."
 ],["docs/formats.csv"],[]],
+
+["comment","A row with no name is a sentence; the others are addresses and ids.",[],[]],
 
 ["comment","With no @ref in the address, the version refs= chose for the file, else main.",[],[]]
 ]],
@@ -173624,7 +173664,8 @@
 ["comment",[
 "The card: the sentence alone under its bar, a rule, then its atoms and",
 "each list, each under a heading; a list's heading carries a key naming",
-"the parts present."
+"the parts present.",
+"`big` is the takeover's reading size; the strip's card shares the passage's."
 ],[],[]],
 
 ["comment",[
@@ -173737,6 +173778,8 @@
 
 ["comment","The four hues carry meaning and nothing on the canvas says so.",[],[]],
 
+["comment","Sliders, since a depth cannot be dragged truly in a projection.",[],[]],
+
 ["comment",[
 "The canonical boot (README.md). entry.js boots window.gh and chains",
 "gh-boot.js, which auto-loads gh-auth.js, gh-fetch.js, kits/console.js, and",
@@ -173768,7 +173811,8 @@
 
 ["comment",[
 "One hue per column the dividers make, cycled. The overlay fills each text",
-"item with its column's hue, from the same `split` result the table reads."
+"item with its column's hue, from the same `split` result the table reads.",
+"None is a layer's hue, and no two neighbours share one."
 ],[],[]],
 
 ["comment",[
@@ -173887,6 +173931,8 @@
 ],[],[]],
 
 ["comment","Not written over views that could not be read.",[],[]],
+
+["comment","A count padded to its total's digits, so the button after it stays put.",[],[]],
 
 ["comment","A name that says where you are, so an unnamed save is still findable.",[],[]],
 
@@ -174091,6 +174137,8 @@
 "readings are actually answerable against each other."
 ],[],[]],
 
+["comment","its cell and its mark are the last reading's",[],[]],
+
 ["comment",[
 "An edge placed from text is the evidence stream reads, so agreement over",
 "it is weaker than agreement over drawn rules; say which edges those are."
@@ -174157,6 +174205,13 @@
 ["comment",[
 "Which lattice cell, if any, claims it. Answering \"where did this land\"",
 "is most of the reason to hover something in the first place."
+],[],[]],
+
+["comment","Boxes tinted on the page, over every layer.",[],[]],
+
+["comment",[
+"The table's cell and its text on the page mark each other. A lattice cell",
+"is its ruled box; a stream or divider cell is the items `split` put in it."
 ],[],[]]
 ]],
 ["pages/peek.html",[
@@ -174328,6 +174383,8 @@
 "Tap builder, which has no shelves to say a pill's role, shows a role icon."
 ],[],[]],
 
+["comment","The same field's other pill, as a filter beside its shelf.",[],[]],
+
 ["comment",[
 "THE VALUE'S FUNCTION, a small pill inside its pill: sum, avg, min, max,",
 "each three letters, so the pill keeps one width whichever is in use. A",
@@ -174375,6 +174432,11 @@
 "The header says it all in one line: the name, what it holds, how many",
 "distinct values (the figure that decides whether a field can group),",
 "and its role. Fill and blank counts were a row of tiles nobody read."
+],[],[]],
+
+["comment",[
+"A press outside and Escape close it, by the panel-tip kit. Not its other",
+"guards: a phone's keyboard, up for a bound, resizes the window."
 ],[],[]],
 
 ["comment","Placed against the window, so a scroll of the page closes it, and one of its own list does not.",[],[]],
@@ -174443,7 +174505,9 @@
 ["comment",[
 "The card's own inputs: ticks and bounds apply as they change, and the card",
 "stays open over the redrawn page."
-],[],[]]
+],[],[]],
+
+["comment","Over one of a field's two pills, the other is outlined too.",[],[]]
 ]],
 ["pages/pivot-table.html",[
 ["header",[
@@ -174451,8 +174515,12 @@
 "",
 "Demonstrates pure client-side cross-tabulation, multi-level hierarchy grouping",
 "with expand/collapse, subtotal and grand total rows, Excel-grade accounting",
-"number formatting ($#,##0;($#,##0);-), bi-directional data bars, and HSL",
-"heatmaps across state budget and pension administration datasets."
+"number formatting ($#,##0;($#,##0);-), bi-directional data bars, and",
+"heatmaps across state budget and pension administration datasets.",
+"",
+"An .xlsx holds a pivot as a definition, a cache of records and the cells Excel",
+"last drew. kits/viewer.js draws those cells as they are; this page builds the",
+"table from records like those xlsxKit.pivotRecords recovers."
 ],[],[]],
 
 ["comment","Active Dataset Pill",[],[]],
@@ -174463,8 +174531,6 @@
 
 ["comment","Tab 1: Pivot View",[],[]],
 
-["comment","Quick Metric Stat Pills",[],[]],
-
 ["comment","Pivot Table Container",[],[]],
 
 ["comment","Populated by JavaScript",[],[]],
@@ -174473,13 +174539,16 @@
 
 ["comment","Populated by JavaScript",[],[]],
 
-["comment","Tab 3: Architecture & Context",[],[]],
-
-["comment","Footer Status Bar",[],[]],
-
 ["comment","Compute derived variance",[],[]],
 
 ["comment","Track collapsed hierarchy state",[],[]],
+
+["comment","A row's name folds and unfolds it.",[],[]],
+
+["comment",[
+"Over budget is red and under it green, as in the raw table; any other",
+"figure is neither good nor bad, and takes one blue."
+],[],[]],
 
 ["comment",[
 "-------------------------------------------------------------",
@@ -174508,9 +174577,7 @@
 
 ["comment","Subtotal row for this primary category",[],[]],
 
-["comment","Grand Total Row, and the card above that names the total either way",[],[]],
-
-["comment","Header summary stats",[],[]],
+["comment","Grand Total Row",[],[]],
 
 ["comment","Initialize on load",[],[]]
 ]],
@@ -174739,6 +174806,8 @@
 "its Filter rail, and the map its body."
 ],["data/ui-units/codebook.md"],[]],
 
+["comment","In the box, whose right end is kept for it, so a filter moves nothing.",[],[]],
+
 ["comment","Wraps on a phone, so a tab is never cut to make room for the controls.",[],[]],
 
 ["comment",[
@@ -174841,6 +174910,8 @@
 
 ["comment","selection is a paint-level overlay — no scene rebuild needed",[],[]],
 
+["comment","Each paint marks the hovered tile's row too.",[],[]],
+
 ["comment","search / category filters — a file \"matches\" if it passes both",[],[]],
 
 ["comment",[
@@ -174872,6 +174943,11 @@
 ],["pages/README.md"],[]],
 
 ["comment","locate on hover: ride the hover ring the map already paints",[],[]],
+
+["comment",[
+"The rows of the list that show what is hovered or selected on the map. A tile",
+"of the constellation lies in its repo's row. Called by every paint."
+],[],[]],
 
 ["comment",[
 "The selection has one panel: at the foot of the rail on a wide window, in the",
@@ -174906,12 +174982,20 @@
 
 ["comment","The tree with or without the generated files.",[],[]],
 
+["comment",[
+"The keys, as a panel-tip: opened and closed by its button, with kits/panel-tip.js",
+"placing it and owning its other ways out. A click opens it, so the pointer",
+"may leave it."
+],[],[]],
+
 ["comment","toBlob + object URL: no base64 copy of the canvas held in an attribute",[],[]],
 
 ["comment",[
 "only the search field's Esc clears the filter — leaving repo/ref",
 "inputs must not wipe an active search"
 ],[],[]],
+
+["comment","the keys panel spends the one that closes it",[],[]],
 
 ["comment","selection-only clear skips the rebuild",[],[]],
 
@@ -175662,6 +175746,13 @@
 
 ["comment","Rows tied to the picked one carry data-linked (html-style rule 16).",[],[]],
 
+["comment",[
+"── The cards ────────────────────────────────────────────────────────",
+"An item is named by its id too, which the survey's prose cites; a step is not."
+],[],[]],
+
+["comment","`big` is the takeover's reading size; the strip's card is a working surface.",[],[]],
+
 ["comment","── The strip and the takeover ───────────────────────────────────────",[],[]],
 
 ["comment",[
@@ -175674,7 +175765,7 @@
 
 ["comment",[
 "A card's link to another item marks that item's row while hovered",
-"or focused (html-style rule 16)."
+"or focused, and a row the links to it (html-style rule 16)."
 ],[],[]]
 ]],
 ["pages/session.html",[
@@ -176108,6 +176199,11 @@
 ["comment","The note past its first line when that line is the title, as the Stage's card shows it.",[],[]],
 
 ["comment",[
+"The shortcut a step runs, or the site its page is on. Only a run link's",
+"`name` is a shortcut it runs; an import link's is one it adds."
+],[],[]],
+
+["comment",[
 "`id` is the step the answer is for, where it comes after the reader may",
 "have gone on to another."
 ],[],[]],
@@ -176310,9 +176406,8 @@
 ["comment","What a sitting held, in words: \"3 installs, 1 dump\".",[],[]],
 
 ["comment",[
-"What the title does not say: where an install came from, and what a dump",
-"zipped. A plain run has nothing to add, and the log does not record who",
-"started it."
+"What the title and the facts under it do not say: an entry that could not",
+"be read, and a dump that took more than it was given."
 ],[],[]],
 
 ["comment",[
@@ -176790,6 +176885,7 @@
 
 ["comment",[
 "paragraphs whose draft ran into its cap, which keep the original",
+"whether the words each choice takes out stand struck beside it",
 "the two texts the review on hand was built from",
 "popover"
 ],[],[]],
@@ -176860,6 +176956,10 @@
 "it holds four sentences. The trailing alternative keeps a tail that",
 "never terminates, so nothing is dropped."
 ],["CLAUDE.md"],[]],
+
+["comment","The original words of a span that something else now stands in for.",[],[]],
+
+["comment","A removal wears its tint while its words stand struck in it.",[],[]],
 
 ["comment","prefer an explicit change; else the shortest non-... option.",[],[]],
 
@@ -176987,6 +177087,8 @@
 ],[],[]],
 
 ["comment","The latest reply's closing state, when it holds a move for the owner.",[],[]],
+
+["comment","The words that name it; the id alone where it has none.",[],[]],
 
 ["comment","The time of day, and for another day its age.",[],[]],
 
@@ -177542,6 +177644,8 @@
 "one of these past CHECKIN_MIN reads as a session that may have stalled."
 ],[],[]],
 
+["comment","the session the deck was closed on, marked in the list",[],[]],
+
 ["comment",[
 "One read and how its failure is told: null where GitHub has no such",
 "thing, undefined where it could not be read, and then `what` is named",
@@ -177573,6 +177677,8 @@
 "past CHECKIN_MIN on a state where it holds the move, or with no record",
 "IDLE_MIN after it was started; otherwise idle with work unresolved."
 ],[],[]],
+
+["comment","Once the deck has given the page its scroll back.",[],[]],
 
 ["comment",[
 "The record's path from the index row, so the brief reads it without",
@@ -177686,7 +177792,7 @@
 
 ["comment",[
 "A panel's speakers, each a hue of its own in roster order: theme hues the",
-"critic, the proxy and the owner do not hold."
+"critic, the proxy, the owner and a changed answer do not hold."
 ],[],[]],
 
 ["comment",[
@@ -177812,7 +177918,7 @@
 "(reviewer, peeve, answer), its words, and its rationale muted after it."
 ],[],[]],
 
-["comment","Two lines at rest; a tap reads the rest.",[],[]],
+["comment","Two lines at rest; the caret, shown where there is more, reads the rest.",[],[]],
 
 ["comment",[
 "The step's note leads its detail; the head row above carries its stage",
@@ -177915,7 +178021,7 @@
 
 ["comment","Ledger kinds, as the page names them.",[],[]],
 
-["comment","What each role does, as a label beside its name.",[],[]],
+["comment","What each role does, beside its name where the rounds first show it.",[],[]],
 
 ["comment","A diff reads as GitHub's does: removed words struck on red, added words on green.",[],[]],
 
@@ -177936,6 +178042,8 @@
 ],[],[]],
 
 ["comment","Rounds: who read, what each added, what the result came to.",[],[]],
+
+["comment","Whether this is the first round a role read in: the table says what a role does there.",[],[]],
 
 ["comment","Notes: the ledger, by round and reader, for one sentence or all.",[],[]],
 
@@ -177982,6 +178090,13 @@
 ["comment",[
 "Before / after, either kind: the result the controls name, and the",
 "version it is compared with."
+],[],[]],
+
+["comment",[
+"The result as its document, with what changed marked in it. Each",
+"choice draws into a box of its own, so a slower draw of an earlier",
+"one lands in a box already taken away. The marks' bars stand in its",
+"side padding."
 ],[],[]],
 
 ["comment","Must keep: each fact against each round's result.",[],[]],
@@ -178130,6 +178245,8 @@
 "tinted. The raised segmented control (SEG) is kept for a switch of",
 "view, such as how the list is grouped."
 ],[],[]],
+
+["comment","the property under the pointer, marked in the grid and under each resource",[],[]],
 
 ["comment","a comment typed and not yet saved, by variant id",[],[]],
 
@@ -178402,6 +178519,16 @@
 ],[],[]],
 
 ["comment","Declared first: the deck can report its first slide before open returns.",[],[]],
+
+["comment",[
+"The list returns to the last variant the deck showed, marked as an",
+"addressed one is."
+],[],[]],
+
+["comment",[
+"The floor's bar makes the page a little taller than the window,",
+"and the call above scrolls that too, taking the heading away."
+],[],[]],
 
 ["comment",[
 "Text collection runs: folders under projects/text/runs/ that name their",
@@ -179902,6 +180029,8 @@
 "one names no record."
 ],[],[]],
 
+["comment","Whether the ask runs past its two lines, which is when tapping it does something.",[],[]],
+
 ["comment","A wake's prompt is the harness's envelope; its first line names it.",[],[]],
 
 ["comment","This turn's card on the session page, at the file in view here.",[],[]],
@@ -179959,6 +180088,8 @@
 ],[],[]],
 
 ["comment","A link to another call changes the fragment alone, which loads nothing.",[],[]],
+
+["comment","An address typed or pasted, with or without the link before it.",[],[]],
 
 ["comment",[
 "A fresh element: Alpine will not re-initialise a node it has",
@@ -180079,6 +180210,13 @@
 ["comment",[
 "On a phone the readings share the name's row, so the counter gives way:",
 "the list just above already marks the position."
+],[],[]],
+
+["comment","The repositories and the surface's address, under the header's button.",[],[]],
+
+["comment",[
+"An item under the pointer, in the list or in a card, marks its other",
+"places (html-style rule 16)."
 ],[],[]],
 
 ["comment",[
@@ -180448,6 +180586,11 @@
 "source's beside its name, the rebuilt package's on the button that saves",
 "it. The sheet count heads the sheet list, and a hidden sheet is badged in",
 "its own row."
+],[],[]],
+
+["comment",[
+"There before its result, so that its size arriving moves nothing. An",
+"empty phone page leaves it out, since it would take a second row."
 ],[],[]],
 
 ["comment","nothing open yet: the drop target IS the instruction",[],[]],
