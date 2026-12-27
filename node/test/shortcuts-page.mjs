@@ -178,7 +178,7 @@ const list = await page.evaluate(() => ({
 }));
 const st = JSON.stringify(list.states);
 ok('page boots with no error', errors.length === 0, errors[0]);
-ok('the device half is read with a token', list.status === 'device read', list.status);
+ok('the device half is read with a token', /^phone, Sep 14/.test(list.status), list.status);
 ok('the default view is the installable workflows', list.rows === 3, String(list.rows));
 ok('every workflow name is a link to its own page',
    list.hrefs.every(h => /^\?(name|file)=/.test(h)), list.hrefs.join(' '));
@@ -214,7 +214,7 @@ const d = await page.evaluate(() => {
 });
 ok('?name= opens that workflow instead of the list', d.listHidden && d.filtersHidden && d.title === 'Alpha',
    `${d.title} list=${d.listHidden}`);
-ok('the figures move to the header', /alpha\.json · aaa111 · 6 cards · file settings/.test(d.meta), d.meta);
+ok('the figures move to the header', /alpha\.json · aaa111 · 6 actions · file settings/.test(d.meta), d.meta);
 ok('every action is listed', d.lines === 6, String(d.lines));
 ok('the nesting survives', d.text[2].startsWith('  run '), JSON.stringify(d.text[2]));
 ok('a literal is marked as a literal', d.literal.join() === '"hello there"', d.literal.join());
@@ -302,7 +302,7 @@ ok('and is never offered for install, having no plist here',
    !dev.buttons.some(t => /Install|Replace/.test(t)), dev.buttons.join(','));
 ok('what it offers instead is Open',
    dev.hrefs.some(h => h.includes('name=Library-Open')), dev.hrefs.join(' '));
-ok('its survey figures are stated', /kept · authored · called · 9 cards/.test(dev.meta), dev.meta);
+ok('its survey figures are stated', /kept · authored · called · 9 actions/.test(dev.meta), dev.meta);
 // survey.py computes both directions for these, so both are shown, and a name
 // that IS a workflow here becomes a link back into the catalog.
 ok('its calls and callers are shown',
@@ -396,7 +396,7 @@ await oldPage.waitForFunction(() => document.getElementById('status').textConten
                               { timeout: 8000 });
 const pasteBtn = oldPage.locator('#detail a.btn-primary');
 const pasteHref = await pasteBtn.getAttribute('href');
-ok('with the signer down, an install is a paste', (await pasteBtn.textContent()).includes('Paste'));
+ok('with the signer down, a paste over a name the phone holds says Replace', (await pasteBtn.textContent()).includes('Replace'));
 ok('and its link names Library-Paste', pasteHref.includes('name=Library-Paste'), pasteHref);
 ok('carrying the name, the packed address and the build',
    decodeURIComponent(pasteHref).endsWith('text=Alpha\nhttps://raw.githubusercontent.com/mehrlander/shortcut-tools/main/packed/alpha.json\naaa111'),

@@ -5,6 +5,7 @@
   "source": {
     "repo": "mehrlander/web-tools",
     "path": "skills/skill-prefs/SKILL.md",
+    "draft": true,
     "note": "A newer draft of the guidance on writing a skill's description. The committed file holds an older, shorter Trigger bullet in its place."
   },
   "gist": "Defines a skill's description by the one decision it serves and the budget it lives under, draws the rules for writing it from those two facts, and closes with the exception for skills that are only summoned.",
