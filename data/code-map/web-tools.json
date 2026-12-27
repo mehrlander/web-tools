@@ -9701,8 +9701,8 @@
    "path": "python/look-link.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 906,
-   "bytes": 43124,
+   "lines": 911,
+   "bytes": 43521,
    "tests": 8,
    "invocation": "imported"
   },
