@@ -35,7 +35,7 @@ commit-rules,description,recorded,,value,column,yes,,,value,"what the outputs ar
 components,names,computed,node/build/components-index.mjs,value,column,yes,,,value,"every name the component registers with Alpine.data or defines for x-data, in file order; blank is the warning state for a file in lib/alpineComponents/ that registers nothing"
 components,source,computed,node/build/components-index.mjs,value,column,yes,library;shell;page,,label,"where the component is defined: library (lib/alpineComponents/*.js), shell (inline in app/index.html), or page (inline in pages/*.html)"
 components,gloss,computed,node/build/components-index.mjs,counted,column,yes,,,value,"the first sentence of the component's own description property, or of its leading comment where it has none. Read rather than authored; blank where neither opens with a sentence"
-components,lines,computed,node/build/components-index.mjs,value,column,yes,,,value,file length
+components,lines,computed,node/build/components-index.mjs,value,column,yes,,,value,"the component's own lines: the whole file in lib/alpineComponents/, and the factory it names where a page or the shell defines it"
 components,routes,computed,node/build/components-index.mjs,value,column,yes,,,value,how many rows of docs/app-routes.csv name the file among their files
 components,views,computed,node/build/components-index.mjs,none,column,yes,,,value,"the keys of the docs/app-routes.csv rows that name the file, in that file's order; ?view=<key> opens each"
 components,leads,computed,node/build/components-index.mjs,none,column,yes,,,value,"the app views it draws whole: the keys of the docs/app-routes.csv rows where, of the components the row names, no other mounts this one"

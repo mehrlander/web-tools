@@ -41,8 +41,8 @@ test('each box of Structure says what it is and what it holds, and leads to it',
   await until(() => m.part.structureTree && m.part.componentsReg && m.part.patReg && m.part.figuresReg && m.frame.workSources?.length > 1, 'the chart');
   const box = (key) => m.el.querySelector(`[data-at="structure-list"] [data-node="${key}"]`);
   await until(() => box('fab:dock'), 'the list');
-  assert.deepEqual([...m.el.querySelectorAll('[data-at="structure-list"] [data-node]')].map(words), ['Web Tools app app/index.html 4', 'Shell 1', 'Home ?view=home', 'Repo 2', 'Project ?view=project 1', 'home 2', 'Budget', 'road',
-    'Files ?view=files', 'Estate 2', 'Map ?view=map', 'Work 2 views', 'Lists ?view=lists', 'Board ?view=board', 'FAB lib/alpineComponents/fab.js 4', 'Ring docs/fab-signals.csv', 'Sidebar', 'Floor panel', 'Dock']);
+  assert.deepEqual([...m.el.querySelectorAll('[data-at="structure-list"] [data-node]')].map(words), ['Web Tools app 4', 'Shell 1', 'Home', 'Repo 2', 'Project 1', 'home 2', 'Budget', 'road',
+    'Files', 'Estate 2', 'Map', 'Work 2', 'Lists', 'Board', 'FAB 4', 'Ring', 'Sidebar', 'Floor panel', 'Dock']);
   const detail = () => m.el.querySelector('[data-at="structure-detail-phone"]');
   // What the detail of a box says, a line for each of its sections.
   const said = async (key) => {
@@ -52,28 +52,28 @@ test('each box of Structure says what it is and what it holds, and leads to it',
     await tick(2);
     return [...detail().querySelectorAll('[data-structure-section]')].map(words).filter(Boolean);
   };
-  assert.deepEqual(await said('app'), ['Groups 4 Shell Repo Estate FAB lib/alpineComponents/fab.js', 'Code 1 index.html app/index.html', 'Coded as 1 The shell Body: Host', 'About Holds the router .']);
+  assert.deepEqual(await said('app'), ['Groups 4 Shell Repo Estate FAB', 'Files 1 app/ index.html', 'Coded as 1 The shell Body: Host', 'About Holds the router .']);
   assert.equal(detail().querySelector('[data-structure-section="About"] code').textContent, 'router');
-  assert.deepEqual(await said('group:estate'), ['Views 2 Map ?view=map Work 2 views', "About Above any repo: the view's subject is the estate (docs/subjects.csv), the constellation read as one thing."]);
-  assert.deepEqual(await said('stop:Work'), ['Views 2 Lists ?view=lists Board ?view=board']);
-  assert.deepEqual(await said('project'), ['Tabs 2 overview files', 'Code 1 one.js Draws one thing 1,200 lines', 'Projects 1 home', 'Activity 1 Last change and open work Map › Browser › Views', 'About One folder of a repo.']);
-  assert.deepEqual((await said('map')).filter((s) => !/^Tabs/.test(s)), ['Code 2 one.js Draws one thing 1,200 lines two.js lib/two.js', 'Coded as 1 Map: One Body: List · Phone: Same · Frame: Tabs',
+  assert.deepEqual(await said('group:estate'), ['Views 2 Map Work', "About Above any repo: the view's subject is the estate (docs/subjects.csv), the constellation read as one thing."]);
+  assert.deepEqual(await said('stop:Work'), ['Views 2 Lists Board']);
+  assert.deepEqual(await said('project'), ['Tabs 2 Overview Files', 'Files 1 lib/ one.js Draws one thing 1,200 lines', 'Projects 1 home', 'Activity 1 Last change and open work Map › Browser › Views', 'About One folder of a repo.']);
+  assert.deepEqual((await said('map')).filter((s) => !/^Tabs/.test(s)), ['Files 2 lib/ one.js Draws one thing 1,200 lines two.js', 'Coded as 1 Map: One Body: List · Phone: Same · Frame: Tabs',
     'Diagrams 1 lit A drawing.', 'Reads 2 configs registries', 'Activity 1 Last change and open work Map › Browser › Views', 'About The app and its parts.']);
   assert.deepEqual(await said('repo:' + HOME), ['Projects 2 Budget road', 'Research at its root 1 Loose end loose.md']);
   assert.deepEqual(await said('project:' + HOME + ':budget'), ['Research 2 Why budgets budget/why.md A look budget/look.md']);
-  assert.deepEqual(await said('fab'), ['Parts 4 Ring docs/fab-signals.csv Sidebar Floor panel Dock', 'Code 1 fab.js lib/alpineComponents/fab.js', 'Coded as 1 The FAB Body: Tool']);
+  assert.deepEqual(await said('fab'), ['Parts 4 Ring Sidebar Floor panel Dock', 'Files 1 lib/alpineComponents/ fab.js', 'Coded as 1 The FAB Body: Tool']);
   assert.deepEqual(await said('fab:ring'), ['Colour 1 Off-branch another branch is shown', 'Glyph 1 Branch mark a branch is named', 'Badge 1 Unread a note waits']);
   assert.match((await said('fab:sidebar')).join(), /^Tabs \d+ Render Inspect/);
   assert.match((await said('fab:floor')).join(), /^Views \d+ Page .*,Tools \d+ Console/);
   assert.deepEqual(await said('fab:dock'), ['Docks 1 Notes dock', 'Coded as 1 The dock']);
   // The wide chart writes the same on its boxes.
   const chart = m.el.querySelector('[data-structure="wide"]').textContent;
-  for (const w of ['1 research account', '2 research accounts', 'overview · files', 'Notes dock', 'Badge: Unread', 'Render · Inspect', 'Page · New', 'Tools: Console · ']) assert.ok(chart.includes(w), w);
+  for (const w of ['2 research accounts', '3 research accounts, 1 at its root', 'Overview · Files', 'Notes dock', 'Badge: Unread', 'Render · Inspect', 'Page · New', 'Tools: Console · ']) assert.ok(chart.includes(w), w);
   // An item with a box of its own picks it; one with an address goes there.
   const tap = (text) => [...detail().querySelectorAll('button')].find((b) => words(b) === text).click();
   await said('group:estate'); tap('Work');
   await until(() => m.part.structureDetail?.key === 'stop:Work', 'the box picked');
-  await said('files'); tap('tree'); tap('Open');
+  await said('files'); tap('Tree'); tap('Open');
   await said('map'); tap('lit');
   assert.deepEqual(went, ['{"view":"files","tab":"tree"}', '{"view":"files"}', 'map model']);
   m.done();
@@ -146,7 +146,7 @@ test('a tile of the tree says how its tab meets a diagram, opens the tab, and br
   press(/Open Kits/);
   assert.equal(m.frame.mapTab, 'kits');
   m.frame.mapTab = 'diagrams';
-  await tap('forms', /^Forms Holds the diagrams Growth: bubbles, Growth: lines, lower down .*Open Forms Its 2 cards$/);
+  await tap('forms', /^Forms Holds the diagrams Growth: bubbles, Growth: lines, further in .*Open Forms Its 2 cards$/);
   shown.length = 0;
   press(/Its 2 cards/);
   const ringed = () => [...m.el.querySelectorAll('[data-map-figures] [data-lit]')].map((e) => e.dataset.figure);

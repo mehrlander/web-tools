@@ -478,3 +478,11 @@ test('the manifest builder keeps the shell out of the routes and names it twice'
   assert.ok(manifest.groups.length > 1, 'group glosses came from the vocabulary');
   assert.equal(manifest.groups.every(g => g.key && g.label), true);
 });
+
+test('the map row names every file the Map loads as a part', () => {
+  const map = readFileSync(path.join(repoRoot, 'lib/alpineComponents/map.js'), 'utf8');
+  const parts = [...map.matchAll(/file: '(alpineComponents\/map-[\w-]+\.js)', data:/g)].map(m => 'lib/' + m[1]);
+  assert.ok(parts.length > 20, 'parts parsed short: ' + parts.length);
+  const row = rows('app-routes.csv').find(r => r.key === 'map');
+  assert.deepEqual(parts.filter(p => !splitList(row.files).includes(p)), []);
+});
