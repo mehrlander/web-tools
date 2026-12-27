@@ -567,11 +567,8 @@ test('a shallow archive is fetched to a bounded depth that keeps its own commits
   execFileSync('git', ['-C', repo.dir, 'merge', '-q', '--no-ff', '-m', 'merge side', 'side'],
     { env: { ...GIT_ENV, GIT_AUTHOR_DATE: day(10), GIT_COMMITTER_DATE: day(10) } });
   repo.git('push', '-q', 'origin', 'main');
-  const bound = () => execFileSync('python3', ['-c', `
-import importlib.util, subprocess, sys
-spec = importlib.util.spec_from_file_location("caption", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-print(*m.fetch_bound(lambda *a: subprocess.run(["git", "-C", sys.argv[2], *a], capture_output=True).stdout))`, HOOK, at],
-  { env: GIT_ENV, encoding: 'utf8' }).trim().split(' ').filter(Boolean);
+  const bound = () => py('skills/hooks/session-detail-caption.py', `import subprocess
+m.fetch_bound(lambda *a: subprocess.run(["git", "-C", args["at"], *a], capture_output=True).stdout)`, { args: { at }, env: GIT_ENV });
   const args = bound();
   assert.equal(args.length, 1);
   git('fetch', '-q', ...args, 'origin', 'main');
