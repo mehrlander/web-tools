@@ -41201,6 +41201,9 @@ function registerMapTests() {\n\
 \n\
 \n\
     const TESTS_AUTHORED = 'docs/tests-authored.csv';\n\
+ \n\
+\n\
+    const CHECK_RUNS = 'docs/check-runs.csv';\n\
     const TESTS_REACH = 'data/tests/reach.json';\n\
     const TESTS_LATEST = 'data/tests/latest.json';\n\
     const TESTS_BUILDER = 'node/build/tests-index.mjs';\n\
@@ -41265,6 +41268,9 @@ function registerMapTests() {\n\
       browser: 'driven by a real browser, so it is named without .test. and node --test never globs it. It uses its own harness, which is why it reports no comparable test count and why the suite\\'s pass total does not speak for it',\n\
     };\n\
  \n\
+ \n\
+    const DECIDES = ['blocking', 'non-blocking', 'after the fact', 'no decision'];\n\
+\n\
 \n\
 \n\
     const DIMENSIONS = [\n\
@@ -41275,6 +41281,8 @@ function registerMapTests() {\n\
       { key: 'runner', label: 'runner', question: 'what runs the file',\n\
         values: ['suite', 'browser'], of: t => (t.runner === 'suite' ? 'suite' : 'browser'),\n\
         hint: v => RUNNER_HINT[v] || '' },\n\
+      { key: 'result', label: 'result', question: 'what does its result decide', icon: true,\n\
+        values: DECIDES, of: t => t.decides, hint: (v, reg) => reg?.decides?.[v]?.gloss || '' },\n\
     ];\n\
 \n\
     return {\n\
@@ -41308,7 +41316,7 @@ function registerMapTests() {\n\
       },\n\
 \n\
       tabSources({ add, config }) {\n\
-        add(TESTS_MANIFEST); add(TESTS_AUTHORED, 'Data', 'What each check is and protects'); add(PROPS_VOCAB, 'Vocabulary', 'What each kind means'); add(TESTS_BUILDER, 'Builder'); add(TESTS_EXPLAIN, 'Comparison explanations', 'Covers a subset of checks');\n\
+        add(TESTS_MANIFEST); add(TESTS_AUTHORED, 'Data', 'What each check is and protects'); add(CHECK_RUNS, 'Data', 'What each result decides'); add(PROPS_VOCAB, 'Vocabulary', 'What each kind means'); add(TESTS_BUILDER, 'Builder'); add(TESTS_EXPLAIN, 'Comparison explanations', 'Covers a subset of checks');\n\
         add(TESTS_REACH, 'Observed reach', 'Captured source revision');\n\
         if (this.hasToken()) add(SCHED_TASKS, 'Private registry', \"The Lenovo's checking jobs\", this.registry(), ctxPrivRef());\n\
         if (this.hasToken()) add(TESTS_LATEST, 'Last observed cost', 'Captured run and venue', this.registry(), 'background');\n\
@@ -41477,6 +41485,7 @@ function registerMapTests() {\n\
                                 class=\"flex items-center gap-1.5 px-2 py-1 rounded-md border transition-colors\"\n\
                                 :class=\"testPick[d.key] === c.value ? 'border-primary bg-primary/10' : 'border-base-300 hover:bg-base-200'\">\n\
                           <span x-show=\"c.dot\" class=\"w-2 h-2 rounded-full shrink-0\" :class=\"c.dot\"></span>\n\
+                          <i x-show=\"c.icon\" class=\"ph shrink-0 text-base-content/75\" :class=\"c.icon\" aria-hidden=\"true\"></i>\n\
                           <span class=\"text-sm\" x-text=\"c.value\"></span>\n\
 \n\
                           <span class=\"flex items-center gap-2 text-xs tabular-nums text-base-content/75\">\n\
@@ -41621,6 +41630,22 @@ function registerMapTests() {\n\
                 ${testTop('testRuns')}\n\
                 <button type=\"button\" class=\"btn btn-sm btn-ghost ml-auto\" @click=\"loadTestExecution(true)\" :disabled=\"testExecutionLoading\"><i class=\"ph ph-arrows-clockwise\" aria-hidden=\"true\"></i>Refresh</button>\n\
               </div>\n\
+              <table x-show=\"testRunsTable.length\" class=\"w-full text-left\" data-check-runs>\n\
+                <thead class=\"max-sm:sr-only text-sm text-base-content/75\"><tr><th class=\"font-medium py-1 pr-4\">Check</th><th class=\"font-medium py-1 pr-4\">Runs on</th><th class=\"font-medium py-1\">What follows</th></tr></thead>\n\
+                <template x-for=\"k in testRunsTable\" :key=\"k.value\">\n\
+                  <tbody class=\"border-t border-base-300\">\n\
+                    <tr><th colspan=\"3\" class=\"pt-3 pb-1 font-semibold max-sm:block\"><span class=\"flex flex-wrap items-center gap-x-2\"><i class=\"ph text-lg\" :class=\"decidesIcon(k.value)\" aria-hidden=\"true\"></i><span class=\"whitespace-nowrap\" x-text=\"k.value\"></span>\n\
+                      <span class=\"font-normal text-sm tabular-nums text-base-content/75\" x-text=\"k.rows.length\"></span><span class=\"font-normal text-sm text-base-content/75\" x-text=\"testsReg.decides[k.value]?.gloss\"></span></span></th></tr>\n\
+                    <template x-for=\"r in k.rows\" :key=\"r.repo + r.file + r.run + r.occasion\">\n\
+                      <tr class=\"align-top max-sm:block max-sm:py-2\" data-check-run>\n\
+                        <td class=\"py-1 pr-4 max-sm:block max-sm:py-0\"><a :href=\"testRunUrl(r)\" class=\"hover:text-primary font-medium\" target=\"_blank\" rel=\"noopener\" x-text=\"r.name\"></a></td>\n\
+                        <td class=\"py-1 pr-4 max-sm:block max-sm:py-0 text-base-content/75\" x-text=\"r.occasion\"></td>\n\
+                        <td class=\"py-1 max-sm:block max-sm:py-0\" x-text=\"r.acts\"></td>\n\
+                      </tr>\n\
+                    </template>\n\
+                  </tbody>\n\
+                </template>\n\
+              </table>\n\
               <p x-show=\"!hasToken()\" class=\"text-sm text-base-content/75\">Sign in to include the other repositories' declarations.</p>\n\
               <p x-show=\"testExecutionLoading\" class=\"text-sm text-base-content/75\">Reading workflow files…</p>\n\
               <p x-show=\"testExecutionError\" class=\"text-sm text-error\" role=\"alert\" x-text=\"testExecutionError\"></p>\n\
@@ -41637,6 +41662,9 @@ function registerMapTests() {\n\
                         <a :href=\"window.RepoAddress.github.repo(g.repo, 'actions/workflows/' + window.RepoAddress.github.enc(r.workflow.split('/').pop()))\" class=\"link\" target=\"_blank\" rel=\"noopener\">Results on GitHub</a>\n\
                       </div>\n\
                       <p class=\"text-error\" x-show=\"r.error\" x-text=\"r.error\"></p>\n\
+                      <template x-for=\"k in cardRuns(g.repo, r.workflow, r.job)\" :key=\"k.occasion\"><p class=\"flex items-start gap-2\" data-card-decides>\n\
+                        <i class=\"ph text-lg shrink-0\" :class=\"decidesIcon(k.decides)\" aria-hidden=\"true\"></i>\n\
+                        <span class=\"min-w-0\"><span class=\"font-medium\" x-text=\"k.decides\"></span><span class=\"text-base-content/75\" x-text=\"' on ' + k.occasion + ': ' + k.acts\"></span></span></p></template>\n\
                       <p x-text=\"r.purpose\"></p>\n\
                       <template x-if=\"!r.error\">\n\
                         <div class=\"flex flex-col gap-2 min-w-0\">\n\
@@ -41658,6 +41686,9 @@ function registerMapTests() {\n\
                         <a :href=\"j.sourceUrl\" class=\"link break-all\" target=\"_blank\" rel=\"noopener\" x-text=\"j.source\"></a>\n\
                         <a x-show=\"j.resultsUrl\" :href=\"j.resultsUrl\" class=\"link\" target=\"_blank\" rel=\"noopener\">Results on GitHub</a>\n\
                       </div>\n\
+                      <template x-for=\"k in cardRuns(registry(), SCHED_TASKS, j.path)\" :key=\"k.occasion\"><p class=\"flex items-start gap-2\" data-card-decides>\n\
+                        <i class=\"ph text-lg shrink-0\" :class=\"decidesIcon(k.decides)\" aria-hidden=\"true\"></i>\n\
+                        <span class=\"min-w-0\"><span class=\"font-medium\" x-text=\"k.decides\"></span><span class=\"text-base-content/75\" x-text=\"' on ' + k.occasion + ': ' + k.acts\"></span></span></p></template>\n\
                       <p class=\"break-words\" x-text=\"j.checks\"></p>\n\
                       <p class=\"text-base-content/75\" x-text=\"j.when\"></p>\n\
                       <p class=\"flex items-start gap-2 min-w-0\" data-lenovo-result>\n\
@@ -41775,6 +41806,7 @@ function registerMapTests() {\n\
 \n\
       TESTS_MANIFEST,\n\
       TESTS_BUILDER,\n\
+      SCHED_TASKS,\n\
 \n\
  \n\
       testExecutionGroups: [],\n\
@@ -42120,7 +42152,8 @@ function registerMapTests() {\n\
       testExplainChanged: null,\n\
       loadTestsReg(){\n\
         return this.readOnce('testsReg', 'tests', 'Test registry', async gh => {\n\
-          const [raw, rawAuthored, vocab] = await Promise.all([gh.get(TESTS_MANIFEST).then(r => r.text), gh.get(TESTS_AUTHORED).then(r => r.text),\n\
+          const [raw, rawAuthored, rawRuns, vocab] = await Promise.all([gh.get(TESTS_MANIFEST).then(r => r.text), gh.get(TESTS_AUTHORED).then(r => r.text),\n\
+            gh.get(CHECK_RUNS).then(r => r.text).catch(e => { this.noteOf(e, 'What each result decides is left out'); return ''; }),\n\
             gh.get(PROPS_VOCAB).then(r => window.Csv.rows(r.text)).catch(e => { this.noteOf(e, 'The kinds show without their meanings'); return []; })]);\n\
           const derived = new Map(window.Csv.rows(raw).map(t => [t.path, t]));\n\
 \n\
@@ -42134,11 +42167,31 @@ function registerMapTests() {\n\
             test_names: t.test_count === '' ? null : window.Csv.list(t.test_names),\n\
           }));\n\
           if (!tests.length) throw new Error('no tests block');\n\
+          const runs = window.Csv.rows(rawRuns).map(r => ({ ...r, covers: window.Csv.list(r.covers) }));\n\
+          for (const t of tests) t.decides = this.testRunsOf(t, runs)[0]?.decides || '';\n\
           window.SourcePeek?.seed(this.peek(TESTS_MANIFEST), raw);\n\
           window.SourcePeek?.seed(this.peek(TESTS_AUTHORED), rawAuthored);\n\
-          return Object.freeze({ tests, kinds: Object.fromEntries(vocab.filter(v => v.registry === 'tests-authored' && v.property === 'kind').map(v => [v.value, v.gloss])) });\n\
+          const decides = Object.fromEntries(vocab.filter(v => v.registry === 'check-runs' && v.property === 'decides').map(v => [v.value, v]));\n\
+          return Object.freeze({ tests, runs, decides, kinds: Object.fromEntries(vocab.filter(v => v.registry === 'tests-authored' && v.property === 'kind').map(v => [v.value, v.gloss])) });\n\
         });\n\
       },\n\
+ \n\
+ \n\
+      testRunsOf(t, runs = this.testsReg?.runs || []){\n\
+        const of = runner => runs.filter(r => r.covers.includes(runner));\n\
+        const own = of(t.runner);\n\
+        return (own.length || !t.runner || t.runner === 'suite' ? own : of('browser')).slice().sort((a, b) => DECIDES.indexOf(a.decides) - DECIDES.indexOf(b.decides));\n\
+      },\n\
+      decidesIcon(v){ return this.testsReg?.decides?.[v]?.icon || 'ph-question'; },\n\
+ \n\
+      get testRunsTable(){\n\
+        const runs = this.testsReg?.runs || [];\n\
+        return DECIDES.map(value => ({ value, rows: runs.filter(r => r.decides === value) })).filter(g => g.rows.length);\n\
+      },\n\
+      testRunUrl(r){ return window.RepoAddress.github.blob(r.repo, r.repo === this.hub() ? useRef() : selRef(r.repo), r.file); },\n\
+\n\
+ \n\
+      cardRuns(repo, file, run){ return (this.testsReg?.runs || []).filter(r => r.repo === repo && r.file === file && r.run === run); },\n\
 \n\
 \n\
  \n\
@@ -42329,6 +42382,7 @@ function registerMapTests() {\n\
                 counted: hit.some(t => t.test_count !== null),\n\
                 hint: d.hint(v, this.testsReg),\n\
                 dot: d.dot ? this.kindDot(v) : '',\n\
+                icon: d.icon ? this.decidesIcon(v) : '',\n\
               };\n\
             })\n\
             .filter(c => c.files),\n\
@@ -42438,6 +42492,7 @@ function registerMapTests() {\n\
           + `<button type=\"button\" class=\"text-base font-medium hover:text-primary text-left break-words min-w-0\" data-title-tip=\"Read ${path} here\" data-part=\"title\">${esc(this.testTitle(t))}</button>`\n\
           + `<span class=\"badge badge-sm badge-ghost gap-1.5\" data-part=\"meta\"><span class=\"size-2 rounded-full ${this.kindDot(t.kind)}\"></span><span>${esc(t.kind)}</span></span>`\n\
           + (smoke ? `<span class=\"badge badge-sm badge-warning tabular-nums\" data-part=\"meta\" data-title-tip=\"Tests that only check the component mounts; open the count to see which\">${smoke} smoke</span>` : '')\n\
+          + (t.decides ? `<span class=\"inline-flex items-center gap-1 text-sm text-base-content/75\" data-part=\"meta\" data-test-decides=\"${esc(t.decides)}\" data-title-tip=\"${esc(this.testRunsOf(t).map(r => r.decides + ', on ' + r.occasion + ': ' + r.acts).join('; '))}\"><i class=\"ph ${esc(this.decidesIcon(t.decides))}\" aria-hidden=\"true\"></i>${esc(t.decides)}</span>` : '')\n\
           + `</div>`\n\
           + `<button type=\"button\" data-test-count=\"${path}\" data-test-tip-trigger aria-haspopup=\"dialog\" aria-controls=\"map-test-tip\" aria-expanded=\"false\" aria-label=\"${esc(this.testCountLabel(t) + ' in ' + this.testTitle(t) + ': view details')}\"`\n\
           + ` class=\"inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 min-h-8 max-sm:min-h-11 shrink-0 text-sm tabular-nums text-base-content/75 hover:bg-base-200 hover:text-primary aria-expanded:bg-primary/10 aria-expanded:text-primary\">`\n\

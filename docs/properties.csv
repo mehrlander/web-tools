@@ -11,6 +11,10 @@ docs,maintenance,recorded,,counted,column,yes,,,value,who keeps the document tru
 docs,formerly,recorded,,none,column,yes,,,locator,"prior paths of the same document, semicolon-separated; a read of one is a read of this row, so a rename keeps its readership"
 tests-authored,kind,recorded,,value,column,yes,behavior;gate,,label,whether the test checks code behavior or that a committed file still matches its source or a rule
 tests-authored,protects,recorded,,counted,column,yes,,,value,what breaks if the test is deleted; blanks are counted
+check-runs,name,recorded,,value,column,yes,,,value,"what a reader calls the check"
+check-runs,covers,recorded,,none,list,no,,,value,"the test files of docs/tests.csv this occasion runs, by their runner value: suite, browser for every other runner no row names, or the npm script itself"
+check-runs,decides,recorded,,value,column,yes,blocking;non-blocking;after the fact;no decision,,label,"what waits on the result, or what the result leads to"
+check-runs,acts,recorded,,value,column,yes,,,value,"what waits for a pass, or who acts on the result"
 tests,test_count,computed,node/build/tests-index.mjs,counted,column,yes,,,value,"how many top-level test() calls the file writes, a static lower bound, not a count of the assert calls inside them. Blank, never zero, on the browser-driven checks that are not node:test files, because test() is not their unit; the blank is the honest reading and the count is the ledger figure"
 tests,test_names,computed,node/build/tests-index.mjs,counted,column,no,,,value,"what each top-level test() call is named, in source order; the file's own account of its coverage, so protects need not restate it. A parameterized name is carried as its template text. Blank on the same browser-driven checks as its count, for the same reason: test() is not their unit"
 tests,method,computed,node/build/tests-index.mjs,value,column,yes,kit;alpine;spawn;read;pure,,label,"how the check reaches its subject, strongest present wins"
