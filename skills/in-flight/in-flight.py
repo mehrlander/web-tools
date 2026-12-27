@@ -42,7 +42,9 @@
 #                     the base branch (the default; tracker state lives on base)
 #   --json            emit the finding as JSON instead of markdown
 #
-# Exit status is 0 whatever it finds; this is a report, not a gate.
+# Exit status is 0 whatever it finds; this is a report, not a gate. What it could
+# not read (a fetch that failed, branches the clone does not hold) is said in the
+# report, and 2 is for a run that scanned no repo, as with a base nobody has.
 
 import argparse
 import json
@@ -61,9 +63,27 @@ MARK = {'task': '🎫', 'inquiry': '🧭'}
 
 # ── git ─────────────────────────────────────────────────────────────────────
 
+class Unread(Exception):
+    """A git command whose answer the report rests on failed; why, in git's words."""
+
+
+def must(repo, *args, timeout=120):
+    """Run a git command, returning stdout, and raise Unread where it fails."""
+    try:
+        r = subprocess.run(['git', '-C', repo, *args],
+                           capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise Unread(f'git {args[0]} took more than {timeout} seconds')
+    except OSError as e:
+        raise Unread(str(e))
+    if r.returncode:
+        raise Unread((r.stderr.strip().splitlines() or [f'git {args[0]} failed'])[-1])
+    return r.stdout
+
+
 def git(repo, *args):
-    """Run a git command, returning stdout. Failure yields '' rather than raising:
-    every call site here treats absence as a legitimate answer."""
+    """Run a git command, returning stdout. Failure yields '' rather than raising,
+    for the calls that treat absence as a legitimate answer; must() is the other."""
     try:
         r = subprocess.run(['git', '-C', repo, *args],
                            capture_output=True, text=True, timeout=120)
@@ -137,9 +157,18 @@ def fetch_age(repo):
         gitdir = os.path.join(repo, gitdir)
     fh = os.path.join(gitdir, 'FETCH_HEAD')
     try:
-        return time.time() - os.path.getmtime(fh)
+        # A fetch that failed leaves the file empty, with the time it failed.
+        return time.time() - os.path.getmtime(fh) if os.path.getsize(fh) else None
     except OSError:
         return None
+
+
+def fetched_only(repo):
+    """The branches this clone fetches where it does not fetch every one, else
+    []: in a clone of main alone, no other branch is there to be found."""
+    specs = git(repo, 'config', '--get-all', 'remote.origin.fetch').split()
+    names = [s.lstrip('+').split(':')[0].removeprefix('refs/heads/') for s in specs]
+    return [] if '*' in names else names
 
 
 # ── branch classification ───────────────────────────────────────────────────
@@ -160,34 +189,25 @@ def classify_branches(repo, base, shallow=False):
     forced the distinction. Reporting the ambiguous case as `unrelated` states
     a conclusion the object store cannot support.
 
-    Ordered so the expensive per-branch calls run over the smallest set that
-    still needs them. `--merged` settles the landed group in one invocation;
-    merge-base then runs only over the remainder, and the ahead-count only over
-    what survives that. The merge-base probes run on a thread pool because they
-    are independent and spend their time in a subprocess, not in Python.
-
-    The remainder is probed one branch at a time on purpose. Deciding it in bulk
-    with `for-each-ref --contains <roots>` is tempting and wrong: a base branch
-    with several root commits (this repo has three) makes that filter
-    misclassify, and it was measured dropping a genuinely related branch. An
-    exact answer over a few hundred refs is worth more than a fast wrong one.
+    One for-each-ref gives every branch's commits ahead of and behind the base.
+    A branch behind by every commit the base has shares none with it, which is
+    the case of no merge-base. Git before 2.41 has no such field, so there each
+    branch is asked by itself, for the same two numbers.
     """
-    fmt = '%(committerdate:unix)%09%(committerdate:short)%09%(refname:short)%09%(symref)%09%(subject)'
-    out = git(repo, 'for-each-ref', 'refs/remotes/origin', '--format', fmt)
+    fields = '%(committerdate:unix)%09%(committerdate:short)%09%(refname:short)%09%(symref)%09'
+    refs = lambda own: must(repo, 'for-each-ref', 'refs/remotes/origin', '--format', fields + own + '%09%(subject)')
+    try:
+        out = refs(f'%(ahead-behind:{base})')
+    except Unread:
+        out = refs('')
     base_short = base.split('/', 1)[-1]
-    merged = {r[len('origin/'):] if r.startswith('origin/') else r
-              for r in git(repo, 'for-each-ref', 'refs/remotes/origin', '--merged',
-                           base, '--format', '%(refname:short)').split('\n') if r}
+    total = int(must(repo, 'rev-list', '--count', base))
     now = time.time()
     landed, unrelated, unknown, live = [], [], [], []
     rest = []
 
     for line in out.splitlines():
-        parts = line.split('\t')
-        if len(parts) < 4:
-            continue
-        unix, iso, ref, symref = parts[:4]
-        subject = parts[4] if len(parts) > 4 else ''
+        unix, iso, ref, symref, own, subject = line.split('\t', 5)
         name = ref[len('origin/'):] if ref.startswith('origin/') else ref
         # origin/HEAD is an alias of another branch. Its short name is `origin`,
         # so it is told by where it points.
@@ -198,29 +218,19 @@ def classify_branches(repo, base, shallow=False):
         except ValueError:
             days = None
 
-        rec = {'branch': name, 'days': days, 'subject': subject, 'last': iso}
-        if name in merged:
-            rec['ahead'] = 0
-            landed.append(rec)
-        else:
-            rest.append(rec)
+        rest.append(({'branch': name, 'days': days, 'subject': subject, 'last': iso}, own))
 
+    apart = lambda r: ' '.join(must(repo, 'rev-list', '--left-right', '--count',
+                                    f"origin/{r[0]['branch']}...{base}").split())
     with ThreadPoolExecutor(max_workers=8) as pool:
-        related = list(pool.map(
-            lambda r: git_ok(repo, 'merge-base', base, 'origin/' + r['branch']), rest))
-        maybe = [r for r, ok in zip(rest, related) if ok]
-        no_base = [r for r, ok in zip(rest, related) if not ok]
-        if shallow:
-            unknown = no_base
-        else:
-            unrelated = no_base
-        counts = list(pool.map(
-            lambda r: git(repo, 'rev-list', '--count',
-                          'origin/' + r['branch'], '--not', base).strip(), maybe))
-
-    for rec, ahead in zip(maybe, counts):
-        rec['ahead'] = int(ahead) if ahead.isdigit() else None
-        (landed if rec['ahead'] == 0 else live).append(rec)
+        counts = [own for _, own in rest] if all(own for _, own in rest) else list(pool.map(apart, rest))
+    for (rec, _), own in zip(rest, counts):
+        ahead, behind = map(int, own.split())
+        if ahead and behind == total:
+            (unknown if shallow else unrelated).append(rec)
+            continue
+        rec['ahead'] = ahead
+        (live if ahead else landed).append(rec)
 
     live.sort(key=lambda r: (r['days'] is None, r['days']))
     return {'live': live, 'landed': landed, 'unrelated': unrelated,
@@ -233,11 +243,11 @@ def content_signal(repo, base, branch):
     reached base by another route (a squash), so the ahead-count alone would
     overstate it. Only ever run over the live set, which is small."""
     ref = f'origin/{branch}'
-    touched = {p for p in git(repo, 'log', '--no-merges', '--format=',
+    touched = {p for p in must(repo, 'log', '--no-merges', '--format=',
                               '--name-only', '-z', ref, '--not', base).split('\0') if p}
     if not touched:
         return {'touched': [], 'unlanded': []}
-    differ = {p for p in git(repo, 'diff', '--name-only', '-z', base, ref).split('\0') if p}
+    differ = {p for p in must(repo, 'diff', '--name-only', '-z', base, ref).split('\0') if p}
     return {'touched': sorted(touched), 'unlanded': sorted(touched & differ)}
 
 
@@ -489,19 +499,26 @@ def reconcile(claims, index, quiet_days):
 
 def scan(repo, args, all_prs):
     base = args.base or default_base(repo)
+    if not git_ok(repo, 'rev-parse', '--verify', '--quiet', base + '^{commit}'):
+        raise Unread(f'no such base branch {base}')
     slug = repo_slug(repo)
     shallow = is_shallow(repo)
     prs_by_head = prs_for(all_prs, slug)
     groups = classify_branches(repo, base, shallow)
 
-    for rec in groups['live']:
-        sig = content_signal(repo, base, rec['branch'])
-        rec['touched'] = len(sig['touched'])
-        rec['unlanded'] = len(sig['unlanded'])
-        rec['unlanded_paths'] = sig['unlanded'][:12]
+    def look(rec):
         rec['sessions'] = sessions_for(repo, base, rec['branch'])
-        if args.paths:
-            rec['hits'] = touches(sig['touched'], args.paths)
+        rec['hits'] = []
+        try:
+            sig = content_signal(repo, base, rec['branch'])
+        except Unread as e:
+            rec.update(touched=None, unlanded=None, unlanded_paths=[], unread=str(e))
+            return
+        rec.update(touched=len(sig['touched']), unlanded=len(sig['unlanded']), unlanded_paths=sig['unlanded'][:12])
+        # A file whose change is on base already is no longer worked on there.
+        rec['hits'] = touches(sig['unlanded'], args.paths)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(look, groups['live']))
 
     index = {}
     for state in ('live', 'landed', 'unrelated', 'unknown'):
@@ -544,8 +561,10 @@ def scan(repo, args, all_prs):
         'slug': slug,
         'base': base,
         'shallow': shallow,
+        'fetched_only': fetched_only(repo),
         'fetch_age': fetch_age(repo),
         'counts': {k: len(v) for k, v in groups.items()},
+        'unplaced': {'count': len(groups['unknown']), 'newest': max(x['last'] for x in groups['unknown'])} if groups['unknown'] else None,
         'total_branches': sum(len(v) for v in groups.values()),
         'total_tasks': total_tasks,
         'claims_source': claims_source,
@@ -591,6 +610,26 @@ def humanize(seconds):
     return f'{int(seconds // 86400)}d ago'
 
 
+def fetched(r):
+    return 'not fetched since it was cloned, or its last fetch failed' if r['fetch_age'] is None else f"fetched {humanize(r['fetch_age'])}"
+
+
+def unlooked(results):
+    """What the scan did not see, one line each: where there is any, that no
+    live branch was found does not say that none is there."""
+    out = []
+    for r in results:
+        name = r['slug'] or os.path.basename(r['repo'])
+        if r['fetched_only']:
+            out.append(f"{name}: this clone fetches only {', '.join(r['fetched_only'])}")
+        if r.get('fetch_error'):
+            out.append(f'{name}: the fetch failed, so a branch pushed since is not here')
+        unread = [x['branch'] for x in r['live'] if x.get('unread')]
+        if unread:
+            out.append(f"{name}: git could not read what {', '.join(unread[:5])}{' and others' if len(unread) > 5 else ''} changed")
+    return out
+
+
 def render(results, args):
     out = [f'# In flight: {date.today().isoformat()}', '']
     out.append('> Generated by `in-flight.py` (read-only). '
@@ -611,8 +650,15 @@ def render(results, args):
                 else f"{c.get('unknown', 0)} undecidable")
         out.append(f"{r['total_branches']} branches: **{c['live']} live**, "
                    f"{c['landed']} fully merged, {tail}. "
-                   f"Base `{r['base']}`, fetched {humanize(r['fetch_age'])}.")
+                   f"Base `{r['base']}`, {fetched(r)}.")
         out.append('')
+        if r.get('fetch_error'):
+            out.append(f"⚠ **The fetch failed** ({r['fetch_error']}), so the branches are as they were {fetched(r)}.")
+            out.append('')
+        if r['fetched_only']:
+            out.append(f"⚠ **This clone fetches only {', '.join(r['fetched_only'])}**, so another branch is not here to be "
+                       'found. To bring every one: `git remote set-branches origin "*" && git fetch origin`.')
+            out.append('')
         if r.get('shallow'):
             n = c.get('unknown', 0)
             out.append(f"⚠ **This clone is shallow, so {n} "
@@ -674,7 +720,7 @@ def render(results, args):
                     blink(r['slug'], x['branch']),
                     str(x['ahead']),
                     x['last'],
-                    f"{unl}/{x['touched']}" + (' ⚠' if unl == 0 else ''),
+                    'not read' if unl is None else f"{unl}/{x['touched']}" + (' ⚠' if unl == 0 else ''),
                     plink(r['slug'], x['pr']) if x.get('pr') else '**none**',
                     slink(x.get('sessions') or [], x.get('session_from')),
                     ('🎫 ' + x['claim']) if x.get('claim') else '**none**',
@@ -710,6 +756,9 @@ def render(results, args):
     # The verdict. This is what a session reads before deciding to start.
     out.append('## Read')
     out.append('')
+    missed = unlooked(results)
+    far = '; '.join(f"{r['unplaced']['count']} of {r['total_branches']} in {r['slug'] or os.path.basename(r['repo'])} could not, "
+                    f"the newest from {r['unplaced']['newest']}" for r in results if r['unplaced'])
     if args.paths:
         scoped = [(r, x) for r in results for x in r['live'] if x.get('hits')]
         tgt = ', '.join(f'`{p}`' for p in args.paths)
@@ -721,17 +770,27 @@ def render(results, args):
                            f"({', '.join(x['hits'])}), {x['unlanded']} unlanded paths"
                            + (f", {plink(r['slug'], x['pr'])}" if x.get('pr') else ', no PR'))
             out.append('')
-            out.append('Read those branches before starting. Anything not listed above is '
-                       'merged or on a dead history line and cannot conflict.')
+            out.append('Read those branches before starting.' + ('' if missed or far else
+                       ' Anything not listed above is merged or on a dead history line and cannot conflict.'))
+        elif missed:
+            out.append(f'**Not known for {tgt}.** No live branch that could be read touches them, and some could not be.')
+        elif far:
+            out.append(f'**No live branch touches {tgt}**, of the branches this shallow clone could place: {far}.')
         else:
             out.append(f'**Clear on {tgt}.** No live branch touches them. '
                        'Safe to start.')
+    elif not any_live and missed:
+        out.append('No live branch was found, and some could not be read.')
+    elif not any_live and far:
+        out.append(f'Nothing is live among the branches this shallow clone could place: {far}.')
     elif not any_live:
         out.append('Nothing is live in any scanned repo. Any branch you find is history.')
     else:
         out.append('Live work is listed above. Only those branches can conflict with '
                    'new work; everything else in the estate is merged or orphaned.')
     out.append('')
+    if missed:
+        out += ['Not seen by this scan:', '', *('- ' + x for x in missed), '']
     if any(r.get('shallow') for r in results):
         out.append('One or more clones are shallow, so the reading above is partial. '
                    'Re-run after `git fetch --unshallow` before acting on an absence.')
@@ -741,12 +800,12 @@ def render(results, args):
                    'work is underway when its branch has landed or vanished. Fixing them '
                    'is a task-file edit committed to the base branch, not branch work.')
         out.append('')
-    stale_fetch = [r for r in results if r['fetch_age'] is None or r['fetch_age'] > 3600]
-    if stale_fetch and not args.fetch:
-        names = ', '.join(r['slug'] or os.path.basename(r['repo']) for r in stale_fetch)
-        out.append(f'Refs for {names} were last fetched over an hour ago. Rerun with '
-                   '`--fetch` for a current picture.')
-        out.append('')
+    for said, old in (('were last fetched over an hour ago', lambda age: age and age > 3600),
+                      ('carry no time of a fetch', lambda age: age is None)):
+        names = ', '.join(r['slug'] or os.path.basename(r['repo']) for r in results if old(r['fetch_age']))
+        if names and not args.fetch:
+            out.append(f'Refs for {names} {said}. Rerun with `--fetch` for a current picture.')
+            out.append('')
     return '\n'.join(out).rstrip() + '\n'
 
 
@@ -834,10 +893,20 @@ def main():
         if not is_repo(repo):
             print(f'in-flight: not a git repo, skipping: {repo}', file=sys.stderr)
             continue
-        if args.fetch:
-            subprocess.run(['git', '-C', repo, 'fetch', 'origin', '--prune'],
-                           capture_output=True, text=True, timeout=300)
-        results.append(scan(repo, args, prs_by_head))
+        failed, before = '', fetch_age(repo)
+        try:
+            if args.fetch:
+                try:
+                    must(repo, 'fetch', 'origin', '--prune', timeout=300)
+                except Unread as e:
+                    failed = str(e)
+            r = scan(repo, args, prs_by_head)
+        except Unread as e:
+            print(f'in-flight: {repo} was not scanned: {e}', file=sys.stderr)
+            continue
+        if failed:
+            r.update(fetch_error=failed, fetch_age=before)
+        results.append(r)
 
     if not results:
         print('in-flight: no repos scanned', file=sys.stderr)

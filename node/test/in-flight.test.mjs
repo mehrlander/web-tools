@@ -6,11 +6,11 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { rmSync, writeFileSync, mkdirSync, utimesSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { scratch } from './scratch-git.mjs';
+import { gitWith, scratch } from './scratch-git.mjs';
 
 // Deliberately not ./bootstrap.mjs: that pulls in jsdom, and this suite drives
 // a stdlib-only python script through its CLI. Keeping the test's dependencies
@@ -303,6 +303,84 @@ test('--paths matches an exact file without matching its prefix-siblings', () =>
   const r = run(dir, ['--paths', 'src/live.txt']);
   assert.deepEqual(r.live.find((b) => b.branch === 'live-b').hits, ['src/live.txt']);
   assert.deepEqual(r.live.find((b) => b.branch === 'squashed-b').hits, []);
+});
+
+// ── what could not be read ──────────────────────────────────────────────────
+// "Clear" says no live branch touches a file, so it is said only where every
+// branch was looked at.
+
+const report = (d, extra = [], env = ENV) => {
+  const r = spawnSync('python3', [SCRIPT, d, ...extra], { encoding: 'utf8', env });
+  return { code: r.status, text: r.stdout, err: r.stderr };
+};
+// A bare origin with main and a branch that changes a.txt, and a clone of it.
+function cloned(...how) {
+  const at = scratch('inflight-origin-'), seed = path.join(at, 'seed'), bare = path.join(at, 'acme', 'widget.git'), d = path.join(at, 'clone');
+  git(at, 'init', '-q', '-b', 'main', seed);
+  commit(seed, 'a.txt', 'base\n');
+  git(seed, 'checkout', '-q', '-b', 'busy');
+  commit(seed, 'a.txt', 'changed\n');
+  git(seed, 'checkout', '-q', 'main');
+  git(at, 'clone', '-q', '--bare', seed, bare);
+  git(at, 'clone', '-q', '-b', 'main', ...how, 'file://' + bare, d);
+  return { d, bare };
+}
+
+test('a clone of main alone never says a file is clear', () => {
+  const { d } = cloned('--single-branch');
+  for (const extra of [[], ['--fetch']]) {
+    const { text } = report(d, ['--paths', 'a.txt', ...extra]);
+    assert.doesNotMatch(text, /Safe to start/);
+    assert.match(text, /Not known for `a\.txt`[^]*this clone fetches only main/);
+    assert.match(text, /git remote set-branches origin "\*" && git fetch origin/);
+  }
+  assert.doesNotMatch(report(d).text, /Any branch you find is history/);
+  // One that fetches every branch finds the change, and is clear on the rest.
+  const whole = cloned().d;
+  assert.match(report(whole, ['--paths', 'a.txt']).text, /Collision on `a\.txt`[^]*busy/);
+  assert.match(report(whole, ['--paths', 'b.txt']).text, /Clear on `b\.txt`[^]*Safe to start/);
+});
+
+test('a fetch that failed is said, with the age of the branches as they were', () => {
+  const { d, bare } = cloned();
+  git(d, 'fetch', '-q', 'origin');
+  const old = (Date.now() - 3 * 86400 * 1000) / 1000;
+  utimesSync(path.join(d, '.git/FETCH_HEAD'), old, old);
+  rmSync(bare, { recursive: true });
+  const { code, text } = report(d, ['--fetch', '--paths', 'b.txt']);
+  assert.equal(code, 0);
+  assert.match(text, /\*\*The fetch failed\*\* \(.+\), so the branches are as they were fetched 3d ago/);
+  assert.doesNotMatch(text, /Safe to start|fetched 0m ago/);
+  assert.doesNotMatch(report(d).text, /fetched 0m ago/, 'nor does the next run take the failed fetch for one');
+  assert.doesNotMatch(report(cloned().d).text, /fetched never fetched|over an hour ago/);
+});
+
+test('a base that is not there, and a branch git cannot read, are no answer of clear', () => {
+  const r = report(dir, ['--base', 'origin/mian', '--paths', 'src/live.txt']);
+  assert.equal(r.code, 2);
+  assert.equal(r.text, '');
+  assert.match(r.err, /was not scanned: no such base branch origin\/mian/);
+  const cut = report(dir, ['--paths', 'src/live.txt'], { ...ENV, PATH: gitWith('case "$*" in *"log --no-merges --format= "*origin/live-b*) echo "fatal: no answer" >&2; exit 128;; esac').PATH });
+  assert.match(cut.text, /live-b[^\n]*\| not read \|/);
+  assert.match(cut.text, /Not known for `src\/live\.txt`[^]*git could not read what live-b changed/);
+});
+
+test('a file whose change is on main already is no collision', () => {
+  assert.match(report(dir, ['--paths', 'src/squashed.txt']).text, /Clear on `src\/squashed\.txt`/);
+});
+
+test('the branches are sorted by one git command, and the same where git is too old for it', () => {
+  const log = path.join(scratch('calls-'), 'log');
+  const calls = (d) => { rmSync(log, { force: true }); writeFileSync(log, '');
+    const r = report(d, ['--json'], { ...ENV, PATH: gitWith(`echo "$*" >> "${log}"`).PATH });
+    return [execFileSync('grep', ['-c', '', log], { encoding: 'utf8' }).trim(), JSON.parse(r.text)[0]]; };
+  const many = fixture(), [few] = calls(many);
+  for (let i = 0; i < 12; i++) git(many, 'update-ref', `refs/remotes/origin/landed-${i}`, git(many, 'rev-parse', 'merged-b'));
+  const [same, now] = calls(many);
+  assert.equal(same, few, 'twelve more merged branches cost no command');
+  const old = JSON.parse(report(many, ['--json'], { ...ENV, PATH: gitWith('case "$*" in *ahead-behind*) echo "fatal: unknown field name" >&2; exit 128;; esac').PATH }).text)[0];
+  assert.deepEqual(old.counts, now.counts);
+  assert.deepEqual(old.live.map((b) => [b.branch, b.ahead]), now.live.map((b) => [b.branch, b.ahead]));
 });
 
 test('an open PR attaches to its live branch', () => {
