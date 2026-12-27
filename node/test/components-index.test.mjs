@@ -75,6 +75,13 @@ test('the index holds no mount a file only mentions', () => {
   assert.ok(!mountedBy('repo.js').includes('lib/alpineComponents/stage.js'), 'stage hands the path picker a repo and does not mount one');
 });
 
+test('a file loads a component where it writes the load path as a string, not where a note or comment names it', () => {
+  const loads = f => +byPath.get('lib/alpineComponents/' + f).loads;
+  assert.equal(loads('transform-workbench.js'), 3, 'stage, stage-transform and pages/transform.html');
+  assert.equal(loads('data-view.js'), 1, 'pages/toss-render.html; data-payload names it in a comment');
+  assert.equal(loads('idb-tree.js'), 0, 'a table in pages/guides/code-layers.html lists it');
+});
+
 test('a description is stored whole', () => {
   assert.deepEqual(rows.filter(r => r.gloss.endsWith('…')).map(r => r.path), []);
 });

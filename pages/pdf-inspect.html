@@ -323,6 +323,7 @@
           <button class="btn btn-sm lg:btn-xs join-item" :class="selMode==='contain' && 'btn-active'"
                   @click="selMode='contain'">inside</button>
         </div>
+        <span class="ml-1 text-sm opacity-65" x-show="!sel.length"><span class="pointer-coarse:hidden">Drag on the page</span><span class="hidden pointer-coarse:inline">Hold, then drag</span></span>
         <button class="btn btn-sm lg:btn-xs btn-ghost gap-1 ml-auto" x-show="sel.length"
                 @click="copy(sel.join('\n'), 'selection')"><i class="ph ph-copy"></i></button>
         <button class="btn btn-sm lg:btn-xs btn-ghost" x-show="sel.length" @click="clearSel()">clear</button>

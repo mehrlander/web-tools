@@ -6918,6 +6918,19 @@
 ],[],[]],
 
 ["comment",[
+"class=\"scroll-strip\"  marks a row of tabs or chips that scrolls sideways.",
+"Each end with more past it fades out, and the open tab is kept in view",
+"with PEEK of the next one showing: when it changes, and when the row or",
+"what it holds changes width, unless the reader has scrolled it away. The",
+"row alone is scrolled. A class, so a shared class string can carry it."
+],[],[]],
+
+["comment",[
+"The reader's own scroll, by the input that makes it: a row that",
+"changes width can move its scrollLeft with no reader at all."
+],[],[]],
+
+["comment",[
 "Small Alpine directives. Five tiers: class shortcuts (x-lines,",
 "x-btn, x-toolbar), reactive renderers (x-save-indicator, x-metric),",
 "behavior wrappers (x-action), address binding (x-blob), and registration",
@@ -9786,14 +9799,14 @@
 "sections make. The bucket holds a program, or two joined by +."
 ],[],[]],
 
+["comment","A seed is an idea logged before it is an inquiry, and may name no program.",[],[]],
+
 ["comment","An inquiry that names no program keeps its pairs in a last row and column.",[],[]],
 
 ["comment",[
 "The picked program's side stays on the left. Each side holds its own",
 "record's words about the other."
-],[],[]],
-
-["comment","A seed is an idea logged before it is an inquiry, and may name no program.",[],[]]
+],[],[]]
 ]],
 ["lib/alpineComponents/console.js",[
 ["header",[
@@ -11490,9 +11503,8 @@
 ["comment",[
 "ONE LINE, SCROLLING SIDEWAYS (html-style rule 4). Every tab",
 "draws its icon and its name at every width, as the owner asked.",
-"A set wider than the line scrolls, and the open tab is",
-"kept in view: when it changes, and when the row changes width",
-"under it, as it does when a tab's count arrives."
+"A set wider than the line scrolls: scroll-strip (alpine-bundle.js)",
+"fades the end with more past it and keeps the open tab in view."
 ],[],[]],
 
 ["comment",[
@@ -11949,8 +11961,6 @@
 "off. Without it a tap on \"14 branches\" would land on Recent and say",
 "nothing matched."
 ],[],[]],
-
-["comment","The pane row slides sideways alone, so the page stays where it was scrolled.",[],[]],
 
 ["comment",[
 "One GH for the registry per branch and token, held for the life of the",
@@ -18837,6 +18847,8 @@
 "what its own entry said to pick up, else that entry's last sentences."
 ],[],[]],
 
+["comment","The Owner chip above the step names its subject, so the step starts at the verb.",[],[]],
+
 ["comment","The step's own date, where the log has moved on without one.",[],[]],
 
 ["comment","The owner's steps are amber (they wait on a person, rule 9); a session's are blue.",[],[]],
@@ -21003,6 +21015,8 @@
 
 ["comment","Mounted by a kit or the shell, which is no component: that file.",[],[]],
 
+["comment","Fetched by path and mounted by no name: how many files do.",[],[]],
+
 ["comment",[
 "TWO ROWS OF PILLS, because they answer two different questions. The",
 "first is what KIND of component a file is, the fact its row icon",
@@ -22578,6 +22592,11 @@
 
 ["comment","The Map's Code tab opens a view of its own (setTab).",[],[]],
 
+["comment",[
+"The diagram a tab starts with: its opener, or the chart a wide pane",
+"draws where a phone lists (Structure's figureFrame, from 48rem)."
+],[],[]],
+
 ["comment","The views outside the Map, so the tiles' numbers add to the gallery's count.",[],[]],
 
 ["comment",[
@@ -23608,10 +23627,12 @@
 "column, Itself, for a registry that references its own keys. A cell",
 "holds a mark where the row's registry has a column naming the column's",
 "registry, and the count where it has more than one. Every coordinate is",
-"computed here, so the figure is the same size at every pane width.",
+"computed here, so the figure has one size on a phone and one elsewhere.",
 "relationsPick is 'r:<registry>' or 'e:<from>:<to>' ('e:<id>:<id>' for",
 "a self-reference); before a tap it is the first mark."
 ],[],[]],
+
+["comment","A phone's pane holds every column at the narrower measures.",[],[]],
 
 ["comment",[
 "Each place along an axis, a gap further where the group changes. The",
@@ -23858,7 +23879,8 @@
 ["comment",[
 "The conditions ticked in the Glyph group, and the one glyph they leave:",
 "the first that applies, in the FAB's own order. Off-branch also gives a",
-"glyph that takes the FAB's colour the off-branch one."
+"glyph that takes the FAB's colour the off-branch one. Until a box is",
+"ticked they are the conditions this screen's FAB is in."
 ],[],[]],
 
 ["comment",[
@@ -25264,7 +25286,8 @@
 ],["data/ui-units/codebook.md"],[]],
 
 ["comment",[
-"The section's header row, one line at every width and",
+"The section's header row, one line where the",
+"kinds fit beside the name and two on a phone, each",
 "no taller than its name: the deck button's phone-sized",
 "hit area overhangs the row (negative margin) rather",
 "than setting its height. Held at the top of the Map",
@@ -35597,8 +35620,6 @@
 "marks of the reading that closed go with it."
 ],[],[]],
 
-["comment","A pill cut by the strip's edge comes whole into it.",[],[]],
-
 ["comment","A bin's count, short from a hundred thousand: its column is six characters.",[],[]],
 
 ["comment",[
@@ -35767,7 +35788,10 @@
 "narrow for one, it opens the page in the app."
 ],[],[]],
 
-["comment","The kind, by its pill's icon; filled where the page declares it.",[],[]],
+["comment",[
+"The kind, by its pill's icon. The Inferred pill and the preview's",
+"head tell a declared kind from an inferred one."
+],[],[]],
 
 ["comment",[
 "Keyed on the address, so each page picked is a new frame: a",
@@ -71091,8 +71115,8 @@
 
 ["comment",[
 "Collection controls keep their own semantics and share this compact row.",
-"`filters` is markup, or { html, show } when the filters row should hide",
-"with what it holds (a repository row with no choice to offer)."
+"`controls` and `filters` are each markup, or { html, show } when the row",
+"should hide with what it holds (a repository row with no choice to offer)."
 ],[],[]],
 
 ["comment",[
@@ -94872,11 +94896,16 @@
 "surfaces instead of flat fields; hue (the identity channel) unchanged"
 ],[],[]],
 
-["comment","A band with room for it carries its own size, `note`, at its corner.",[],[]],
+["comment",[
+"A band with room for it carries its own size, `note`, at its top",
+"corner, or its bottom one where the top would meet the tile's label."
+],[],[]],
 
 ["comment","labels: centered pair on big tiles, corner label on small ones",[],[]],
 
 ["comment","A tile with room for two lines alone gives both to a broken name.",[],[]],
+
+["comment","whole or not at all: a cut size loses its unit",[],[]],
 
 ["comment",[
 "Cross-zoom between two rendered scenes. `r` is the anchor rect: for 'in'",
@@ -103644,8 +103673,9 @@
 "             file-browser mounts the other two, so it alone leads Files.",
 "             A component that leads a view draws that view whole; one a",
 "             route names without leading is a piece inside it",
-"  loads      how many other files under lib/, pages/ and app/ name its load",
-"             path (alpineComponents/<name>.js)",
+"  loads      how many other files under lib/, pages/ and app/ write its load",
+"             path (alpineComponents/<name>.js) as a string, outside a",
+"             comment",
 "  mounts     how many files there mount it: one of its names opens an x-data",
 "             value, or a parts table's row names it (mountTest). A component",
 "             that draws its own root is loaded and never mounted by name, so",
@@ -104534,7 +104564,8 @@
 "  users      how many other files under lib/, pages/, app/ and",
 "             docs/prototypes/ load the kit:",
 "             their code names its load path (kits/<name>.js, or",
-"             ../<name>.js in a demo) outside a comment, or the app's",
+"             ../<name>.js in a demo) outside a comment, or builds it from",
+"             a list or table of names (builtLoads), or the app's",
 "             bundle lists it (build-app.mjs); the demo counts, the kit",
 "             itself does not",
 "  used_by    those files, `;`-joined, so a reader can tell which pages",
@@ -104586,6 +104617,22 @@
 "Kit load paths the app's boot script awaits one after another. Its lines are",
 "indented once; a load inside a function, made on demand, is deeper."
 ],[],[]],
+
+["comment","The text of the bracketed literal that opens at or after `at`.",[],[]],
+
+["comment",[
+"*",
+"The kits whose load path a file joins from a name as it runs, as in",
+"gh.load('kits/' + kit + '.js'), _need(`kits/${kit}.js`) or a table's",
+"'kits/' + KITS[name] + '.js'. The names are the strings of the list the loop",
+"runs over, or of the table, written there or in a const of the file; a name",
+"that comes from anywhere else is not read.",
+"@param {string} code a file's text, its comments cut",
+"@param {Set<string>} names every kit's basename, without .js",
+"@returns {Set<string>} load paths, kits/<name>.js"
+],[],[]],
+
+["comment","The nearest loop before the call that names the variable.",[],[]],
 
 ["comment",[
 "*",
@@ -104717,6 +104764,11 @@
 "a promise it cannot keep. Listed by path rather than sniffed, since \"has a",
 "location.replace\" would also catch a real page that routes on boot."
 ],[],[]],
+
+["comment",[
+"A stub the index and pages.csv leave out while pages/README.md, whose rows",
+"change only with the owner's approval, still lists it."
+],["pages/README.md"],[]],
 
 ["comment",[
 "Read title once per page; carry the metadata both outputs need. Each entry's",
@@ -124033,7 +124085,11 @@
 
 ["comment","own way: the page's inline script, which is no file of lib/",[],[]],
 
-["comment","A button in sight, by its words. Null compares safely where a missing one is the point.",[],[]],
+["comment",[
+"A button in sight, by its words. Null compares safely where a missing one is the point.",
+"Alpine writes text at once but shows and hides (x-show) a frame later, so words on",
+"the page do not mean that the button beside them is in sight yet: wait for the button."
+],[],[]],
 
 ["comment","A line that stays above the text, by its key.",[],[]],
 
@@ -135441,6 +135497,8 @@
 
 ["comment","A row reads by its PR's guide line: #1900 has one and a walkthrough.",[],[]],
 
+["comment","own way: jsdom lays nothing out, so the class is the only sign of three lines on a phone and one from sm up",[],[]],
+
 ["comment",[
 "A change with no page is its guide line alone, with no pill and no",
 "word \"Walkthrough\", then how many steps it has and which kinds of",
@@ -136566,6 +136624,12 @@
 ["comment","The rows any element of which is built again.",[],[]],
 
 ["comment","The Inquiries component's object, without mounting its view.",[],[]]
+]],
+["node/test/kits-index.test.mjs",[
+["header",[
+"The reader of kit use (node/build/kits-index.mjs, docs/kits.csv users): the",
+"loads a file writes out, and those whose path it joins as it runs."
+],["docs/kits.csv"],[]]
 ]],
 ["node/test/kits-register.test.mjs",[
 ["header",[
@@ -170609,6 +170673,8 @@
 
 ["comment","The scripts, skills and records the step touches, a line each.",[],[]],
 
+["comment","Not over both versions, merged or compared: the cards then number each version's steps, and this counts the merged list.",[],[]],
+
 ["comment","Lanes down: a backdrop under the lane heads, the map's full width, so an edge scrolled beneath them stays hidden.",[],[]],
 
 ["comment","Each lane is a band the height of its steps, headed above by a medallion and a name, so who does a step is read from where it sits.",[],[]],
@@ -171328,6 +171394,8 @@
 
 ["comment","Where the payload names no answers file, the lines that would be saved.",[],[]],
 
+["comment","On a phone the status goes under the button, so the title keeps its width.",[],[]],
+
 ["comment",[
 "── mount ───────────────────────────────────────────────────────────────",
 "An assignment's texts are Markdown; without marked they show as written."
@@ -171898,7 +171966,10 @@
 
 ["comment","Facet switch: the two facets of the panel.",[],[]],
 
-["comment","On a phone the search box takes a line, and the switches and the pills one line each that scrolls sideways.",[],[]],
+["comment",[
+"On a phone the search box takes a line, and the switches and the pills one line each that scrolls sideways,",
+"and the dates and Clear stand outside the scrolling line so neither is hidden past its edge."
+],[],[]],
 
 ["comment","Empty after filter",[],[]],
 
@@ -173466,7 +173537,7 @@
 "strip under the map on a phone, where the rail is folded away."
 ],[],[]],
 
-["comment","no headings over an empty rail",[],[]],
+["comment","No headings over an empty rail, and no phone button for a rail that is not drawn.",[],[]],
 
 ["comment",[
 "A drill is a history entry, so Back steps up a level (?path= carries the",

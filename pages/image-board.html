@@ -225,7 +225,7 @@
   const sendLabel = () => S.sending ? 'Sending' : sentNow() ? 'Sent' : S.sent ? 'Send again' : 'Send';
   const canSend = () => S.picks.length && !S.sending && !sentNow() && !closed();
   // The call form's answer button: ghost, tinted with the primary colour.
-  const ACT = 'btn btn-sm btn-ghost shrink-0 gap-1 border-[color-mix(in_srgb,var(--color-primary)_45%,var(--color-base-100))] bg-primary/10 text-primary hover:bg-primary/15';
+  const ACT = 'btn btn-sm btn-ghost shrink-0 gap-1 border-[color-mix(in_srgb,var(--color-primary)_45%,var(--color-base-100))] bg-primary/10 text-primary hover:bg-primary/15 disabled:opacity-40';
   const pickText = () => S.picks.map(p => `${p.id}  ${p.href || p.img}`).join('\n');
   async function copy() {
     const text = pickText();
