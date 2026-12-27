@@ -24967,14 +24967,14 @@ document.addEventListener('alpine:init', function () {\n\
                       <div class=\"min-w-0 flex-1\">\n\
                         <div x-html=\"rich(o.text)\"></div>\n\
                         <div x-show=\"ballot(card().qu).by[o.key].length\" class=\"mt-1 flex flex-wrap items-center gap-x-2 gap-y-1\" data-part=\"recommended\">\n\
-                          <span class=\"text-sm text-base-content/60\">Recommended by</span>\n\
+                          <span class=\"text-base-content/60\">Recommended by</span>\n\
                           <template x-for=\"(a, k) in ballot(card().qu).by[o.key]\" :key=\"k\"><span class=\"inline-flex items-center gap-1\" :class=\"hotCls(a.chip)\"><span x-html=\"chipHtml(a.chip)\"></span><span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.date)\"></span></span></template>\n\
                         </div>\n\
                       </div>\n\
                     </div>\n\
                   </template>\n\
                   <template x-for=\"(a, k) in ballot(card().qu).none\" :key=\"'n' + k\">\n\
-                    <div class=\"flex flex-wrap items-center gap-x-2 border-t border-base-200 px-3 py-2\" data-part=\"no-option\">\n\
+                    <div class=\"flex flex-wrap items-center gap-x-2 border-t border-base-200 px-3 py-2\" :class=\"hotCls(a.chip)\" data-part=\"no-option\">\n\
                       <span x-html=\"chipHtml(a.chip)\"></span><span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.date)\"></span><span class=\"text-base-content/80\" x-text=\"opening(a.text)\"></span></div>\n\
                   </template>\n\
                 </div>\n\
@@ -25027,7 +25027,7 @@ document.addEventListener('alpine:init', function () {\n\
             <template x-if=\"card().key === 'positions'\">\n\
               <div>\n\
                 <template x-for=\"(p, i) in allPositions()\" :key=\"p.i\">\n\
-                  <section class=\"pb-5\" :class=\"i ? 'border-t border-base-300 pt-3' : ''\" :data-position=\"p.i\">\n\
+                  <section class=\"pb-5\" :class=\"[i ? 'border-t border-base-300 pt-3' : '', hotCls(p.chip)]\" :data-position=\"p.i\">\n\
                     <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1\">\n\
                       <span x-html=\"chipHtml(p.chip)\"></span>\n\
                       <span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(p.date) + (p.time ? ' ' + p.time + 'Z' : '')\"></span>\n\
@@ -25137,7 +25137,7 @@ document.addEventListener('alpine:init', function () {\n\
                 <p x-show=\"backlinksErr\" class=\"text-error\" x-text=\"backlinksErr\"></p>\n\
                 <template x-for=\"g in backlinkTiers()\" :key=\"g.t\">\n\
                   <div class=\"mb-4\">\n\
-                    <h3 class=\"mb-1 text-sm font-medium text-base-content/60\" x-text=\"g.label\"></h3>\n\
+                    <h3 class=\"mb-1 font-medium text-base-content/60\" x-text=\"g.label\"></h3>\n\
                     <div class=\"flex flex-col gap-1\">\n\
                       <template x-for=\"(b, i) in g.items\" :key=\"i\">\n\
                         <div class=\"flex items-start gap-2\" :data-field=\"b.f\">\n\
@@ -25167,6 +25167,8 @@ document.addEventListener('alpine:init', function () {\n\
             </div>\n\
           </template>\n\
         </div>`;\n\
+ \n\
+  const EMPH = /(?<![\\w/*])(\\*{1,3})(?=\\S)(.+?)(?<=\\S)\\1/g;\n\
  \n\
   const clip = (s, n) => (s.length > n ? s.slice(0, n - 1).replace(/\\s+\\S*$/, '') + '…' : s);\n\
 \n\
@@ -25329,7 +25331,7 @@ document.addEventListener('alpine:init', function () {\n\
         <span x-show=\"done()\" class=\"mr-1 text-sm font-semibold uppercase tracking-wide text-base-content/60\" x-text=\"status().label\"></span>\n\
         <button x-show=\"!done()\" type=\"button\" @click.stop=\"openNext()\" class=\"mr-1 cursor-pointer text-sm font-semibold uppercase tracking-wide text-base-content/60 hover:text-primary\" aria-label=\"Next: open its Progress log entry\" data-part=\"next-entry\">Next<span x-show=\"nextOld()\" class=\"ml-1 font-mono text-xs font-normal normal-case\" x-text=\"nextOld()\"></span></button>\n\
         <template x-for=\"(a, i) in done() ? [] : holders()\" :key=\"i\">\n\
-          <span class=\"inline-flex min-w-0 items-center gap-1.5\"><span x-show=\"i && a.then\" role=\"img\" aria-label=\"then\">→</span><span class=\"min-w-0\" x-html=\"chipHtml(a)\"></span></span>\n\
+          <span class=\"inline-flex min-w-0 items-center gap-1.5\"><span x-show=\"i && a.then\" role=\"img\" aria-label=\"then\">→</span><span class=\"min-w-0\" :class=\"hotCls(a)\" x-html=\"chipHtml(a)\"></span></span>\n\
         </template>\n\
       <div x-show=\"openCalls().length || (ownerNext() && keeper()?.claude)\" class=\"flex min-w-0 flex-wrap items-center gap-1.5\" data-part=\"answer\">\n\
         <template x-for=\"c in openCalls()\" :key=\"c.id\">\n\
@@ -25357,7 +25359,7 @@ document.addEventListener('alpine:init', function () {\n\
               <thead><tr>\n\
                 <th class=\"sticky top-0 left-0 z-[2] w-80 border-b border-base-300 bg-base-100\"><span class=\"sr-only\">Question</span></th>\n\
                 <template x-for=\"a in table().authors\" :key=\"a.chip.key\">\n\
-                  <th class=\"sticky top-0 z-[1] border-b border-base-300 bg-base-100 px-2 py-2 text-left font-normal\"><span class=\"flex min-w-0 items-center gap-1.5\"><span class=\"min-w-0\" x-html=\"chipHtml(a.chip)\"></span><span class=\"flex-none font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.last)\"></span></span></th>\n\
+                  <th class=\"sticky top-0 z-[1] border-b border-base-300 bg-base-100 px-2 py-2 text-left font-normal\"><span :class=\"hotCls(a.chip)\" class=\"flex min-w-0 items-center gap-1.5\"><span class=\"min-w-0\" x-html=\"chipHtml(a.chip)\"></span><span class=\"flex-none font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.last)\"></span></span></th>\n\
                 </template>\n\
               </tr></thead>\n\
               <tbody>\n\
@@ -25728,7 +25730,7 @@ document.addEventListener('alpine:init', function () {\n\
     nextWords() { return [this.nextLead(), this.rec.next?.next].filter(Boolean).join(' … '); },\n\
     nextHtml() {\n\
       const lead = this.nextLead();\n\
-      return (lead ? `<div class=\"mb-1 border-l-2 border-amber-300 pl-2 text-base-content/70\" data-part=\"next-lead\">${this.inl(lead)}</div>` : '') + this.inl(this.rec.next?.next || '');\n\
+      return (lead ? `<div class=\"mb-1 border-l-2 border-base-300 pl-2 text-base-content/70\" data-part=\"next-lead\">${this.inl(lead)}</div>` : '') + this.inl(this.rec.next?.next || '');\n\
     },\n\
     nextLead() {\n\
       const n = this.rec.next;\n\
@@ -25936,7 +25938,7 @@ document.addEventListener('alpine:init', function () {\n\
       const a = as[0], n = as.length;\n\
       const mark = a.picks.length ? a.picks.map((k) => `<span class=\"flex size-6 flex-none items-center justify-center rounded bg-sky-600 font-mono text-sm font-semibold text-white\">${esc(k)}</span>`).join('')\n\
         : `<i class=\"ph ${a.under !== null ? 'ph-arrow-bend-left-up' : 'ph-chat-centered-text'} w-6 flex-none text-center text-lg leading-6 text-base-content/50\"></i>`;\n\
-      const line = window.InquiryRecords.plain(a.text.split('\\n').find((l) => l.trim()) || '').replace(/^(?:[-*]|\\d+\\.|#+|\\|)\\s+/, '').replace(/\\*+/g, '').replace(a.picks.length ? /^\\([A-J]\\)[\\s:,.;]*/ : /^$/, '').trim();\n\
+      const line = window.InquiryRecords.plain(a.text.split('\\n').find((l) => l.trim()) || '').replace(/^(?:[-*]|\\d+\\.|#+|\\|)\\s+/, '').replace(EMPH, '$2').replace(a.picks.length ? /^\\([A-J]\\)[\\s:,.;]*/ : /^$/, '').trim();\n\
       return mark + `<span class=\"line-clamp-2 min-w-0 flex-1${a.under !== null ? ' text-base-content/60' : ''}\">${esc(a.under !== null ? 'under question ' + a.under : line.slice(0, 220))}</span>`\n\
         + (n > 1 ? `<span class=\"flex-none font-mono text-xs leading-6 text-base-content/60\" aria-label=\"${n} answers\">×${n}</span>` : '');\n\
     },\n\
@@ -25956,7 +25958,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
     opening(text) {\n\
-      const all = window.InquiryRecords.plain(text).replace(/\\*/g, '').trim(), t = all.split('\\n')[0];\n\
+      const all = window.InquiryRecords.plain(text).replace(EMPH, '$2').trim(), t = all.split('\\n')[0];\n\
       const s = (/^.*?[.:;](?=\\s|$)/.exec(t) || [t])[0], cut = clip(s, 110);\n\
       return cut === s && s.length < all.length ? s + ' …' : cut;\n\
     },\n\

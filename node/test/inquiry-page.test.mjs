@@ -504,6 +504,12 @@ test('Compare has a column a session and says whether their picks agree', () => 
   assert.deepEqual([b.columns({ qu: q1 }, 700), b.columns({ qu: q1 }, 720), b.columns({ qu: null }, 720)], [false, true, false], 'the answers stand beside the question where its card has room');
 });
 
+test('an answer\'s first words keep what it holds and mark what is cut', () => {
+  const b = briefOf(R.read(RECORD));
+  assert.equal(b.opening('**Keep** all of lib/*.js and docs/*.md. The rest goes.'), 'Keep all of lib/*.js and docs/*.md. …');
+  assert.equal(b.opening('Yes.'), 'Yes.');
+});
+
 test('Next shows the record\'s own words, with what it points back to before them', () => {
   const next = (n) => Object.assign(briefOf(R.read(RECORD)), { rec: { questions: [], next: n } });
   const plain = next({ next: 'the owner decides the names.', text: '', lead: '' });
