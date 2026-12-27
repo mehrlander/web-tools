@@ -413,6 +413,9 @@
     restore(); render();
     if (!asked || S.call) loadAll();
   }
+  // Another board in the same tab. The picks and the note are kept, so nothing goes.
+  const address = () => ['user-call', 'q', 'src', 'sets', 'title'].map(k => new URLSearchParams(location.hash.slice(1) || location.search.slice(1)).get(k)).join(), opened = address();
+  addEventListener('hashchange', () => { if (address() !== opened) location.reload(); });
   window.__loadAsk?.('page/image-board', 0);
   window.__loadPlace?.('page/image-board', () => document.getElementById('grid'), { asked: true, rows: '[data-id]' });
   open();

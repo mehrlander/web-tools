@@ -103,6 +103,8 @@
       // look's, leave the page as it is.
       const at = () => (UrlParams.get('src') || '') + ' ' + (UrlParams.get('gz') || ''), opened = at();
       window.addEventListener('hashchange', () => { if (at() !== opened) location.reload(); });
+      window.__loadAsk?.('page/chat-results', 0);
+      window.__loadPlace?.('page/chat-results', () => this.$root, { asked: true, rows: '[data-card]' });
       return this.open();
     },
     async open() {
