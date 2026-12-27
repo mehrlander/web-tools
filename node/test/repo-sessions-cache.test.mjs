@@ -1817,30 +1817,19 @@ const W_ROWS = [
     { topic: 'Decision package memo', kind: 'new', area: 'Budget DRS', turns: [2, 3], at: '2026-12-02T10:00:00Z' }]) },
 ];
 
-test('drsSubArea places a Budget DRS topic by the first rule its name matches', () => {
-  assert.equal(S.drsSubArea('Decision package memo'), 'DRS packages');
-  assert.equal(S.drsSubArea('Fund 600 ledger'), 'DRS ledgers and spend');
-  assert.equal(S.drsSubArea('ACFR trends'), 'DRS pensions and ACFR');
-  assert.equal(S.drsSubArea('Zzz'), 'DRS other', 'the last rule takes what no other does');
-  assert.equal(S.DRS_SUB_AREAS.length, 9);
-});
-
 test('topicItems: one item per topic of a session, asides left out, newest first', () => {
   const items = S.topicItems(W_ROWS);
   assert.deepEqual(items.map(i => i.key), ['w3|chip spacing', 'w3|decision package memo', 'w2|pill row', 'w1|fund 600 ledger', 'w1|pill row']);
   const fund = items.find(i => i.key === 'w1|fund 600 ledger');
   assert.equal(fund.kind, 'new', 'a topic keeps the kind of its first stretch');
   assert.deepEqual(fund.prs, ['budget-drs#5', 'budget-drs#6'], 'and the pull requests of all its stretches');
-  assert.equal(fund.sub, 'DRS ledgers and spend');
-  assert.equal(items.find(i => i.key === 'w1|pill row').sub, '', 'only Budget DRS topics take a sub-area');
   assert.deepEqual(fund.inquiries, ['topics-view-b7jhda']);
 });
 
-test('topicAreaMonths counts areas by month, with Budget DRS carrying its draft split', () => {
+test('topicAreaMonths counts areas by month, largest first', () => {
   const g = S.topicAreaMonths(S.topicItems(W_ROWS));
   assert.deepEqual(g.months, ['2026-11', '2026-12']);
   assert.deepEqual(g.areas.map(a => [a.area, a.total, a.cells]), [['App shell', 3, [1, 2]], ['Budget DRS', 2, [1, 1]]]);
-  assert.deepEqual(g.areas[1].subs.map(x => [x.area, x.total]), [['DRS packages', 1], ['DRS ledgers and spend', 1]], 'ties keep the order of the rules');
   assert.equal(g.max, 2);
 });
 
