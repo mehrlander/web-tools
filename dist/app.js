@@ -107167,6 +107167,7 @@ window.FabNew = {\n\
                 ${PAGES_BODY}` }),\n\
   members() {\n\
     const DAY = 86400000, NOTHING = Object.freeze({ rows: [], at: 0, loading: false, error: '', unread: [], older: 0 });\n\
+    let fills = 0;\n\
     return {\n\
 \n\
 \n\
@@ -107360,16 +107361,20 @@ window.FabNew = {\n\
       _pagesFill() {\n\
         const token = this._savedToken(), shows = this._newShows();\n\
         if (!token) return Promise.resolve();\n\
+        fills++;\n\
         return this._oneRead('rows of New ' + shows, () => window.GH.job('Floor: the rows of New', shows ? 'arrival' : 'boot', async () => {\n\
-          const land = this.landedNow, tried = new Set(), rows = () => this.pageRows.slice(0, this.pagesShown);\n\
-          for (let more = true; more;) {\n\
+          const tried = new Set(), rows = () => this.pageRows.slice(0, this.pagesShown);\n\
+          for (let more = true, land; more;) {\n\
+            const asked = fills;\n\
+            if (land !== this.landedNow) { land = this.landedNow; tried.clear(); }\n\
             const on = new Set(rows().map(r => r.id)), some = land.rows.filter(m => !m.targets && on.has(m.pr) && !tried.has(m.pr));\n\
             some.forEach(m => tried.add(m.pr));\n\
             if (some.length) await this._targetsFill(land, some, token, shows);\n\
             const urls = rows().map(r => r.walk).filter(u => u && !tried.has(u));\n\
             urls.forEach(u => tried.add(u));\n\
             await Promise.all([this._labelsFill(token, rows()).then(() => this._recentPlan(rows())), this._walkShapesFill(token, urls)]);\n\
-            more = some.length + urls.length > 0;\n\
+ \n\
+            more = some.length + urls.length > 0 || fills > asked;\n\
           }\n\
         })).catch(e => window.__note?.(e, { where: 'kits/fab-new.js', why: 'Rows of New show no pages' }));\n\
       },\n\

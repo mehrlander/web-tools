@@ -7,6 +7,7 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, mount, tick, until, STATE_FILES } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
+import { later } from './lists-github.mjs';
 
 const HUB = 'mehrlander/web-tools';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://mehrlander.github.io/web-tools/pages/a.html' });
@@ -123,6 +124,22 @@ test('while New is open, a pull request whose files do not read is not asked for
   const n = asked(/pulls\/811\/files$/);
   await tick(200);
   assert.equal(asked(/pulls\/811\/files$/), n);
+});
+
+test('the merges that arrive while the open rows\' titles are being read get their pages', async () => {
+  const titles = later(), search = later();
+  github([merged(861)], { '/search/issues': async (r) => { await search.wait; return page(r, [merged(861)]); } }, {
+    'state/activity.json': { repos: { [HUB]: { defaultBranch: 'main', openPRs: [{ number: 860, title: 'Open', head: 'claude/x', updatedAt: new Date().toISOString(), pages: ['pages/a.html'] }] } } },
+    'pages/pages.csv': async () => { await titles.wait; return 'href,title\n'; } });
+  d.openFloor('new');
+  const all = d.loadPages(true);
+  await until(() => gh.reads.some((r) => r.endsWith('pages/pages.csv')), 'the titles to be asked for');
+  search.go();
+  await until(() => d.pageRows.length === 2, 'the merge');
+  await tick(5);
+  titles.go();
+  await all;
+  await until(() => d.pageRows.every((r) => r.items.length), 'the pages of both');
 });
 
 test('beside the app\'s view, the rows Show more adds get their pages too', async (t) => {
