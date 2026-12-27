@@ -1,6 +1,7 @@
 document,version,date,propositions
 docs/APP.md,1,2026-12-24,
 docs/CONSTELLATION.md,1,2026-12-24,
+docs/CONSTELLATION.md,2,2026-12-27,25-1
 docs/CONVERSATION.md,1,2026-12-24,
 docs/CONVERSATION.md,2,2026-12-24,57-1
 docs/CONVERSATION.md,3,2026-12-25,64-1
@@ -51,14 +52,17 @@ skills/document-visual-mapping/SKILL.md,1,2026-12-24,
 skills/documentation/SKILL.md,1,2026-12-24,
 skills/documentation/SKILL.md,2,2026-12-24,57-2
 skills/documentation/SKILL.md,3,2026-12-25,59-1
+skills/documentation/SKILL.md,4,2026-12-27,41-1
 skills/drop-link/SKILL.md,1,2026-12-24,
 skills/errands/SKILL.md,1,2026-12-24,
+skills/errands/SKILL.md,2,2026-12-27,17-1
 skills/excel-com/SKILL.md,1,2026-12-24,
 skills/exemplars/SKILL.md,1,2026-12-24,
 skills/facets/SKILL.md,1,2026-12-24,
 skills/fan-out/SKILL.md,1,2026-12-24,
 skills/file-retrieval/SKILL.md,1,2026-12-24,
 skills/find-session/SKILL.md,1,2026-12-24,
+skills/find-session/SKILL.md,2,2026-12-27,35-1
 skills/gold-set/SKILL.md,1,2026-12-24,
 skills/html-style/SKILL.md,1,2026-12-24,
 skills/in-flight/SKILL.md,1,2026-12-24,

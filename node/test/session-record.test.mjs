@@ -77,7 +77,6 @@ test('shard paths are never record paths', async () => {
   for (const f of ['lib/kits/csv.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js'])
     new Function('window', readFileSync(path.join(repoRoot, f), 'utf8'))(win);
   for (const p of files.keys()) if (p.startsWith('sessions/shards/')) {
-    assert.equal(R.isShardPath(p), true);
     assert.equal(win.RepoSessionsCache.isRecordPath(p), false, p);
   }
   assert.equal(win.RepoSessionsCache.isRecordPath(REL), true);

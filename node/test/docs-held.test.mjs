@@ -67,7 +67,7 @@ test('the list opens grouped by matter: the title heads each group, its document
   await tick();
   assert.equal(data.group, 'matter');
   assert.deepEqual(Array.from(data.groups, (g) => g.label),
-    ['Forms wording', 'Skill x', 'No matter']);
+    ['Forms wording', 'Skill x', 'No proposition']);
   const forms = data.groups[0];
   assert.deepEqual(Array.from(forms.rows, (r) => r.id).sort(), ['c1', 'c2']);
   assert.equal(forms.why, 'The forms README and kinds page say the same thing two ways.');

@@ -88,17 +88,8 @@ test('buildCache prunes a repo that is no longer in scope', () => {
   assert.deepEqual(Object.keys(next.repos), ['o/a']);
 });
 
-test('cacheChanged ignores timestamps, catches hash and membership', () => {
-  const a = A.buildCache(null, { 'o/a': { counts: { branches: 1 }, recentCommits: [commit('a', 5)] } }, 't0');
-  const same = A.buildCache(a, { 'o/a': { counts: { branches: 1 }, recentCommits: [commit('a', 5)] } }, 't1');
-  assert.equal(A.cacheChanged(a, same), false);
-  const changed = A.buildCache(a, { 'o/a': { counts: { branches: 2 }, recentCommits: [commit('a', 5)] } }, 't2');
-  assert.equal(A.cacheChanged(a, changed), true);
-});
-
-// The count behind the refresh toast. cacheChanged is defined as this list
-// being non-empty, so the gate that skips the commit and the number the toast
-// reports can never disagree.
+// The count behind the refresh toast, and the gate that skips the commit when
+// it is empty.
 test('changedRepos names movers and membership changes, sorted', () => {
   const a = A.buildCache(null, { 'o/a': { counts: { branches: 1 } }, 'o/b': { counts: { branches: 1 } } }, 't0');
   const same = A.buildCache(a, { 'o/a': { counts: { branches: 1 } }, 'o/b': { counts: { branches: 1 } } }, 't1');
@@ -110,7 +101,6 @@ test('changedRepos names movers and membership changes, sorted', () => {
   assert.deepEqual(A.changedRepos(a, joined), ['o/c']);        // a joiner counts
   const left = A.buildCache(a, { 'o/a': { counts: { branches: 1 } } }, 't4');
   assert.deepEqual(A.changedRepos(a, left), ['o/b']);          // so does a leaver
-  assert.equal(A.cacheChanged(a, left), true);                 // and the gate agrees
   const both = A.buildCache(a, { 'o/b': { counts: { branches: 2 } }, 'o/a': { counts: { branches: 2 } }, 'o/0': {} }, 't5');
   assert.deepEqual(A.changedRepos(a, both), ['o/0', 'o/a', 'o/b'], 'by name, whatever order the crawl met them in');
 });
@@ -186,7 +176,7 @@ test('an unchanged check fact hashes identically, so a quiet crawl skips the com
   // A later crawl, same repo content: only the crawl stamp differs.
   const b = A.mergeRepo(a, fetched, '2026-09-30T00:00:00Z');
   assert.equal(a.hash, b.hash, 'a fact that did not change must not move the hash');
-  assert.equal(A.cacheChanged({ repos: { r: a } }, { repos: { r: b } }), false);
+  assert.deepEqual(A.changedRepos({ repos: { r: a } }, { repos: { r: b } }), []);
 });
 
 test('a changed check fact does move the hash, or the card would never update', () => {
