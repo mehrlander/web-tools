@@ -202,6 +202,19 @@ test('the page owns the address and mounts inquiryBrief behind its ready gate', 
   await until(() => part('options'), 'question 1');
 });
 
+test('a link to another question or panel of the record already open turns to it', async () => {
+  for (const m of ['scrollTo', 'scrollIntoView']) window.Element.prototype[m] ??= () => {};
+  const mounted = document.getElementById('mount'), brief = window.Alpine.$data(mounted);
+  const follow = async (hash) => { window.history.replaceState(null, '', PAGE + hash); window.dispatchEvent(new window.Event('hashchange')); await tick(); };
+  await follow('#id=sample-abc123&q=4&pane=sessions');
+  assert.deepEqual([brief.q, brief.pane, window.location.hash], [4, 'sessions', '#id=sample-abc123&q=4&pane=sessions']);
+  await follow('#id=sample-abc123&q=1');
+  assert.deepEqual([brief.q, brief.pane], [1, 'questions']);
+  assert.equal(document.getElementById('mount'), mounted, 'and the record is not read again');
+  brief.pane = 'timeline';
+  await until(() => part('options'), 'question 1');
+});
+
 // The Inquiries view's own component, its rows given and its list not drawn.
 let view;
 const Stand = { data: (_, f) => { view = f; } };

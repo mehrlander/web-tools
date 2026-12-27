@@ -21,7 +21,7 @@
      before Alpine starts the page. -->
 <script type="module">import GH from "../lib/gh-api.js"; window.GH = GH;</script>
 <script src="../lib/kits/gz-payload.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js" crossorigin="anonymous" defer onerror="document.body.prepend('This page did not start, because Alpine did not load. Reload it to try again.')"></script>
 </head>
 <!--
   A RECEPTION LINK: a reception one errand sets up. Like the receptions a repo
@@ -110,6 +110,7 @@ function reception() {
   return {
     spec: {}, err: "", shape: "", running: false, runErr: "", hasOut: false,
     out: null, table: null, outText: "", outShape: "", copied: false, sent: "", worker: null,
+    ran: "",   // the text the function ran on last: a paste is heard twice
     async init() {
       const gz = new URLSearchParams(location.hash.slice(1)).get("gz");
       if (!gz) { this.err = "This link carries no function."; return; }
@@ -119,7 +120,9 @@ function reception() {
       this.$nextTick(() => this.$refs.box && this.$refs.box.focus());
     },
     take(text) {
-      if (!text || !text.trim()) return;
+      if (!text || !text.trim() || text === this.ran) return;
+      if (!window.Papa) { this.err = "The table reader did not load, so the paste was not read. Reload the page and paste again."; return; }
+      this.ran = text;
       const p = Papa.parse(text.replace(/\r\n?/g, "\n"), { header: true, skipEmptyLines: true });
       const rows = p.data, cols = (p.meta.fields || []).length;
       this.shape = rows.length && cols > 1 ? `${rows.length.toLocaleString()} rows × ${cols} columns` : `${text.length.toLocaleString()} characters`;
@@ -168,7 +171,8 @@ function reception() {
       let url = base + "#gz=" + gz + "&dest=" + dest;
       if (gz.length > 24 * 1024) {
         url = base + "?view=stage&dest=" + dest;
-        try { await navigator.clipboard.writeText(this.outText); } catch (e) {}
+        try { await navigator.clipboard.writeText(this.outText); }
+        catch (e) { this.sent = `Not sent: the result is too long for a link, and the clipboard refused it (${e.message}). The Stage was not opened.`; return; }
         this.sent = `The Stage opened aimed at ${s.dest}; the result is on the clipboard: paste it there as ${file}, then Send.`;
       } else this.sent = `The Stage opened with ${file}, aimed at ${s.dest}; Send there is the commit.`;
       window.open(url, "_blank", "noopener");

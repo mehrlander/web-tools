@@ -31,7 +31,8 @@
     document.body?.replaceChildren(box);
   };
   try {
-    const ref = new URLSearchParams(location.search).get('use');
+    const q = new URLSearchParams(location.search);
+    const ref = q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean) || q.get('use');
     if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
     else await import('../dist/web-tools.js');
   } catch (e) {

@@ -275,7 +275,11 @@
   // The repo's standard boot. ?use=<ref> pins the chain to a branch so an
   // edit can be previewed before it is on main, exactly as the other
   // loader-based pages do.
-  await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+  try { await import('https://mehrlander.github.io/web-tools/lib/entry.js'); }
+  catch (e) {
+    if (!window.ghAuth) document.body.textContent = 'Web Tools did not load. ' + (e?.message || e);
+    throw e;
+  }
 
   // The reader first: kits/xlsx-write.js reads window.xlsxKit and refuses to
   // run without it, which is the dependency stated rather than assumed.
