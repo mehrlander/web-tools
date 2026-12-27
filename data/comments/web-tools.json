@@ -7742,6 +7742,8 @@
 "that read the same."
 ],[],[]],
 
+["comment","Nothing to compare and no recent files to show in its place.",[],[]],
+
 ["comment",[
 "── The guide ────────────────────────────────────────────────────────",
 "Whether there is a judgment layer at all: a PR body, or an envelope",
@@ -17415,7 +17417,8 @@
 "strip of cards below, and the full-screen deck the strip expands into, all",
 "three moved by sync(). The brief opens the strip as a card of its own, as the",
 "selection closes it; the header's Brief button selects it, so the list holds",
-"only the ideas and the selection, and no dialog hides the brief (html-style",
+"only the ideas and the selection (named Proposed on screen, since the",
+"reader's own choice is what the stars pick), and no dialog hides the brief (html-style",
 "rule 12). An SVG sketch renders as an image, so it cannot run script and its",
 "marker ids cannot collide; an HTML sketch renders inline, cleaned first.",
 "Picks and notes stay in this browser, keyed by the board's address without",
@@ -17434,19 +17437,25 @@
 "not register the component twice."
 ],["docs/idea-board.md"],[]],
 
+["comment","Narrower than 32rem the name takes a line of its own, above the controls.",[],[]],
+
 ["comment","The brief is the strip's first card; this button selects it, pressed while it is in view.",[],[]],
 
 ["comment",[
 "The call form's answer button: ghost, tinted with the primary colour, as the image board's is.",
-"Shown on every board and disabled without a call, so its absence is never read as a missing feature."
+"Shown where a call is there to answer; on any other board Copy is the one way out."
 ],[],[]],
 
 ["comment","The list on top, kept in step with the strip below and with the deck the strip expands into",[],[]],
 
 ["comment",[
 "The row in view is the list's one tab stop (roving tabindex), and listKey moves through the grid the",
-"list lays out. The brief is not a row: the header's Brief button selects it."
+"list lays out. The brief is not a row: the header's Brief button selects it.",
+"The height is a whole number of 65px rows and half of one more, so a list that goes on is cut",
+"through a row and never ends on an edge."
 ],[],[]],
+
+["comment","Out of the tab order: the row is the list's one tab stop, and its card carries the same star.",[],[]],
 
 ["comment",[
 "An HTML sketch is drawn inline, so it can use the page's Tailwind and",
@@ -18154,7 +18163,7 @@
 ["comment",[
 "@3xl, the least height a frame can work in, and the height under",
 "which (a strip card) what stands above the questions gives way to them",
-"The list's width on a wide frame, and the least width the open question",
+"The list's least width on a wide frame (it takes 30% past that), and the least width the open question",
 "needs before its answers stand beside it: two columns of 22rem."
 ],[],[]],
 
@@ -18215,6 +18224,8 @@
 "the record's Markdown, as read; declared so it stays this card's own and is not set on a host's scope"
 ],[],[]],
 
+["comment","the phone's menu of ways out of the record",[],[]],
+
 ["comment",[
 "THE FRAME fits what holds it; each part scrolls inside it. On a phone an",
 "open row takes the whole frame, and a record with no questions scrolls",
@@ -18226,7 +18237,11 @@
 "session keeps the record."
 ],[],[]],
 
-["comment","What is not a question opens from here, in a panel under the head",[],[]],
+["comment",[
+"What is not a question opens from here, in a panel under the head.",
+"On a phone these take a row of their own, and the ways out of the",
+"record stand behind More."
+],[],[]],
 
 ["comment",[
 "On a phone everything between the head and Next scrolls as one; on a",
@@ -18234,7 +18249,7 @@
 ],[],[]],
 
 ["comment",[
-"THE LIST: one line a question, in the record's order; the open one",
+"THE LIST: a question to a row, in the record's order; the open one",
 "shows the rest. The record's other parts stand under it. A record",
 "with no questions has the parts alone, over its text."
 ],[],[]],
@@ -18270,7 +18285,9 @@
 
 ["comment",[
 "NEXT: the step the record waits on, who holds it and where the owner",
-"answers, in two lines at the foot. Longer text scrolls inside it."
+"answers, over the step itself. The way to answer stands beside the",
+"holders, clear of the page's launcher at the right. A closed",
+"record's last words take two lines on a phone, whole in the Timeline."
 ],[],[]],
 
 ["comment",[
@@ -18369,6 +18386,8 @@
 "A position's author: its linked session, else the program it names,",
 "else its words."
 ],[],[]],
+
+["comment","Who the step waits on, each marked `then` where it puts their part after the one before.",[],[]],
 
 ["comment","names no one this page can resolve; the text says it",[],[]],
 
@@ -18475,8 +18494,10 @@
 
 ["comment",[
 "── The reader's moves ────────────────────────────────────────────────",
-"The icons in the head, each opening its panel over the questions."
+"The buttons in the head, each opening its panel over the questions."
 ],[],[]],
+
+["comment","The record's last words, whole, at their place in the Timeline.",[],[]],
 
 ["comment","The session that keeps the record, as a link to its conversation.",[],[]],
 
@@ -26227,6 +26248,12 @@
 "that is not on main. Nothing outstanding says nothing."
 ],[],[]],
 
+["comment",[
+"Its close: the day, and the commit its closing note names. Eight digits",
+"are a session's short id in these notes, so they are read as a commit only",
+"after \"main as\" or \"main in\"."
+],[],[]],
+
 ["comment","1. THE MATTER: one line of facts at any width, then its title and why",[],[]],
 
 ["comment","The panel a flair opens, over the documents",[],[]],
@@ -26259,6 +26286,13 @@
 "The holds a proposition was made from: those still in the old store",
 "are closed, and are its history; the rest are its documents."
 ],[],[]],
+
+["comment",[
+"A closed proposition's documents are those it closed with; a hold",
+"another replaced on the way is its history alone."
+],[],[]],
+
+["comment","what it needed is on main, or no longer matters",[],[]],
 
 ["comment",[
 "── The list ──────────────────────────────────────────────────────────",
@@ -30496,6 +30530,8 @@
 "            the instant of the ask that opened the selected turn",
 "  file      with turn: open that card on its file-th changed file (1-based)",
 "  find      find captured prose in this session after loading",
+"  onEntry   called with the id, branch or path typed after a failed read, for",
+"            a host that owns the address; without it the box is not drawn",
 "  onFind    called with the submitted query, for an address-owning host",
 "",
 "`facts` is the same contract branch-brief states and exists for the same",
@@ -30728,6 +30764,11 @@
 "aria-busy while the record or Gemini's file is being read, which a",
 "look link waits on (lib/kits/look.js) before it says its target is",
 "not on the page. The data-at names below are its anchors."
+],[],[]],
+
+["comment",[
+"A record that did not open: another id, the same one again, or a",
+"token for a store this browser cannot read."
 ],[],[]],
 
 ["comment",[
@@ -31134,6 +31175,8 @@
 "on either side of a fetch. Provisional by contract: every field here is",
 "overwritten by the record."
 ],[],[]],
+
+["comment","The read failed and no row's facts stand in for it: nothing to draw.",[],[]],
 
 ["comment",[
 "The follow-up's summary and topics, from the host's row (estate.js",
@@ -32183,6 +32226,11 @@
 "A stem (2026-11-27-98ef6a5c) carries its day, and a known day saves",
 "the store listing: one blob read in place of a whole-tree read.",
 "`archive: false` asks about main alone."
+],[],[]],
+
+["comment",[
+"The newest sessions, [{ id, ended, name }], from `path`, the phone menu's small",
+"index; none where it cannot be read."
 ],[],[]],
 
 ["comment",[
@@ -36163,6 +36211,10 @@
 "call's first row: beside the question, a merge's verdict or a tree's tabs."
 ],["docs/action-icons.csv"],[]],
 
+["comment","A call read on its own page is answered in the Calls view, at the call.",[],[]],
+
+["comment","When it was filed and whether it still stands, for its own page alone.",[],[]],
+
 ["comment","The call's pull request as a chip in its state's colour, opening its panel.",[],[]],
 
 ["comment",[
@@ -36186,6 +36238,11 @@
 "In the deck a documentation call's header already names its",
 "document, so the question is not repeated (owner, 2026-11-07);",
 "on its own page the question is the only title it has."
+],[],[]],
+
+["comment",[
+"On a phone these stand in a row under the recommendation, so",
+"the question has the card's width."
 ],[],[]],
 
 ["comment",[
@@ -36672,6 +36729,13 @@
 ["comment",[
 "A decision's body: its attribute lines, then the decisions that serve",
 "it, each joined by a branch; the line down the left runs to the last."
+],[],[]],
+
+["comment","'open since Dec 7', or 'closed'.",[],[]],
+
+["comment",[
+"The reason, a call it names by its session linked where that call is",
+"among the materials."
 ],[],[]],
 
 ["comment","A line of the call's own text, escaped, with its entities marked.",[],[]],
@@ -40203,6 +40267,11 @@
 ["comment","'' where it was not stored",[],[]],
 
 ["comment",[
+"opts.title names the page the form stands in for. opts.required says the",
+"page reads nothing without a token, so the form offers no way on without one."
+],[],[]],
+
+["comment",[
 "GitHub's own prefixes, plus the 40-hex classic token. A string that does",
 "not match, saved anyway, fails later as a 401 on some unrelated read."
 ],[],[]],
@@ -42380,6 +42449,11 @@
 ["comment","── Reading the set in place ──────────────────────────────────────────────",[],[]],
 
 ["comment",[
+"Hidden, not removed, while there is no note to place: the readings beside",
+"it keep their spot when the first note arrives."
+],[],[]],
+
+["comment",[
 "The list folds away rather than the card: the header is the way back, and",
 "a mode with no exit visible is the defect the capture chips already fixed",
 "once. What is left is one 30px strip, which a screenshot can live with.",
@@ -43590,11 +43664,10 @@
 ],[],[]],
 
 ["comment",[
-"WHERE NOTES COME FROM, said once, to the reader who opened an empty set.",
-"It names the aims the header offers and the one gesture no control can",
-"carry, which is the one nobody guesses: selecting text on the page.",
-"This is the card's only line of instruction, and it earns the exception",
-"by being visible only when there is nothing else to show."
+"WHERE NOTES COME FROM, on the card of an empty set: the one gesture no",
+"control can carry, selecting text on the page, and a key for each aim the",
+"header's menu holds. A press runs the menu row's own act, and syncChips",
+"keeps both faces the same."
 ],[],[]],
 
 ["comment",[
@@ -45456,6 +45529,9 @@
 "              history line, structurally unable to be current work",
 "  live        carries commits the base lacks",
 "",
+"`assemble` adds two the compare cannot say: `closed`, a branch whose pull",
+"request was closed without merging, and `gone`, a name GitHub does not have.",
+"",
 "The same three-way call `skills/in-flight/in-flight.py` makes at",
 "the CLI, so a row and the page agree about what a branch is."
 ],[],[]],
@@ -45509,6 +45585,8 @@
 "which is this."
 ],[],[]],
 
+["comment","A 404 for the other reason: no such branch, or none this token can see.",[],[]],
+
 ["comment",[
 "A host's ahead count answers the same question the compare does, so it",
 "runs through the same three-way call rather than a second rule."
@@ -45561,8 +45639,9 @@
 "of a megabyte, 88% of it one generated file nobody opens. Measured on",
 "web-tools 2026-08-14: 1.82 MB of patch over 23 files, 1.60 MB of it",
 "`dist/web-tools.js`, whose own diff is 52 lines, three of them a quarter of",
-"a megabyte each. A 404 means no merge base, which is a finding rather than",
-"a failure, so it is reported as `noBase` and not thrown.",
+"a megabyte each. A 404 means no merge base or no such branch, a finding",
+"rather than a failure, so it is reported as `noBase`, with `gone` for the",
+"second, and not thrown.",
 "",
 "Splitting them is what lets a reader open the guide without paying for the",
 "diff. `readBrief` runs both together, or the guide alone under `defer`; the",
@@ -45578,6 +45657,12 @@
 "Once a branch has merged, or GitHub has pruned its ref, its own compare",
 "shows no commits or 404s. Where `pull` names the two shas it merged, the",
 "comparison of those stands in for it, `prFallback`, and is kept in its place."
+],[],[]],
+
+["comment",[
+"`early`: asked again with the pull request",
+"A 404 is given for a missing branch too. Commits answer for a branch, a",
+"tag or a sha; a read that fails leaves the question open."
 ],[],[]],
 
 ["comment",[
@@ -47036,7 +47121,10 @@
 "Wrapping is behavior, not decoration: a paste holds lines far wider than a",
 "phone, and a `<pre>` that does not wrap scrolls sideways forever. It goes",
 "in the style attribute rather than in Tailwind classes so it holds even",
-"where the host page's CSS has not loaded."
+"where the host page's CSS has not loaded.",
+"",
+"A prompt short enough to show whole is mostly typed prose, so it is set as",
+"the reply is; a longer paste keeps the monospace its columns need."
 ],[],[]],
 
 ["comment",[
@@ -65422,7 +65510,10 @@
 "session\"), the record's lead, a worker or helper, a session by link.",
 "`kind` is owner | program | lead | worker | session; a program carries",
 "its `label` as written. `labels`, the programs' labels, also lets a",
-"program be named bare (\"then Content merges it\")."
+"program be named bare (\"then Content merges it\"). `then` marks one whose",
+"own step the text puts after the step before it (\"then the owner decides\",",
+"\"the owner then decides\"). A closing \"(Written by ...)\" signs the entry and",
+"names nobody who acts."
 ],[],[]],
 
 ["comment","Lines less the indentation they share, blank ends dropped.",[],[]],
@@ -107914,7 +108005,7 @@
 "clientWidth in both views and inside the doc container."
 ],[],[]],
 
-["comment","the eye: off is the raw source",[],[]]
+["comment","the raw source",[],[]]
 ]],
 ["node/render/scenarios/audit-panel-fit.mjs",[
 ["header",[
@@ -118453,6 +118544,8 @@
 "The profile is the format this page should eventually take; reading it now",
 "is what lets that happen without the page changing."
 ],[],[]],
+
+["comment","own way: the first commits page answers 404 or one commit, by whether the branch exists",[],[]],
 
 ["comment",[
 "── the two reads run together ──────────────────────────────────────────────",
@@ -133560,7 +133653,7 @@
 "question needs a tighter height budget.\""
 ],[],[]],
 
-["comment","own way: jsdom lays nothing out, so the class is what says it is one line",[],[]],
+["comment","own way: jsdom lays nothing out, so the class is what says how many lines",[],[]],
 
 ["comment","The component itself, its methods run on a record with no page drawn.",[],[]],
 
@@ -160426,6 +160519,12 @@
 
 ["comment","No @ref: the selection's ref for this file, else the default branch.",[],[]],
 
+["comment",[
+"the file on screen: {repo, ref, path, url}, or null for pasted text",
+"its repository's mark, drawn once its manifest is read",
+"the notes card is up, so a wide window keeps a column for it"
+],[],[]],
+
 ["comment","Paste mode: annotate text that lives nowhere, straight from the clipboard.",[],[]],
 
 ["comment",[
@@ -161065,6 +161164,17 @@
 ["comment",[
 "Words, not units: a one-line NAV pointer and a four-sentence provenance",
 "paragraph are one unit each and are not the same amount of document."
+],[],[]],
+
+["comment",[
+"What the header says under the title: the run's date, from the standoff's",
+"own path, since the document may have moved on; and the question, where",
+"the legend's headings do not already answer it."
+],[],[]],
+
+["comment",[
+"The legend's groups: the labels in use, by side. The binding question's",
+"two plain answers stand in for the names of their sides."
 ],[],[]],
 
 ["comment",[
@@ -161838,9 +161948,16 @@
 ],[],[]],
 
 ["comment",[
+"On a phone the controls take a row of their own above the legend, so",
+"the header keeps the document's name."
+],[],[]],
+
+["comment",[
 "The legend row is the document's; in Spans the deck carries no",
 "subheader at all, rather than an empty bordered strip."
 ],[],[]],
+
+["comment","The viewer is this page, so there is nothing to close it to.",[],[]],
 
 ["comment",[
 "Each label's share of the section's words, drawn as the legend's",
@@ -161859,14 +161976,6 @@
 "to a reading column. No line of totals: each legend chip counts its",
 "units and its note gives its share of words, the strip under the",
 "legend draws those shares, and Review counts what has been removed."
-],[],[]],
-
-["comment",[
-"Reporting is the normal state, so this is a fact about the page",
-"rather than a warning, and there is nothing on it to act on. It",
-"stays visible because a page that files reports must be answerable",
-"to whoever is holding it; the address carries ?report=off for one",
-"load, and the kit's disable() for good."
 ],[],[]],
 
 ["comment",[
@@ -161923,6 +162032,8 @@
 "Everything below the header. In the deck viewer this is the one slide,",
 "and it scrolls inside itself: the whole document, top to bottom."
 ],[],[]],
+
+["comment","Shown only when the page has a fault to report.",[],[]],
 
 ["comment",[
 "The pin layer. It overlays the doc box exactly, takes no taps of its",
@@ -162437,7 +162548,7 @@
 
 ["comment","#src= is a path beside this page on the same host, such as an answer committed to web-tools.",[],[]],
 
-["comment","An example the answer renames carries its current, wrong name.",[],[]],
+["comment","The rename an example is waiting for, if any, and the example or rename being pointed at.",[],[]],
 
 ["comment","On a phone each row's label sits above its cells, so the cells keep the full width.",[],[]]
 ]],
@@ -162454,7 +162565,8 @@
 "                    private-safe: never reaches a server)",
 "  ?src=<path>       envelope JSON fetched via the GitHub contents API;",
 "                    plain path = this repo, or owner/repo@ref:path",
-"  (neither)         a small built-in demo envelope",
+"  (neither)         a small built-in example, each card marked so, under the",
+"                    searches saved in chat-histories/results where they read",
 "Each key is read fragment first, query as fallback (lib/kits/url-params.js), so",
 "?gz= and #src= work too. Prefer the forms above: the payload wants '#'",
 "because a query string is capped at roughly 8KB by the Pages edge, and the",
@@ -162491,7 +162603,15 @@
 "toss delivers an address through toss-render's params shim."
 ],[],[]],
 
-["comment","── filtering: facet chips (union) ∩ search text ──",[],[]],
+["comment","The archive is private, so a browser without a token gets the example alone.",[],[]],
+
+["comment",[
+"── filtering: facet chips ∩ search text ──",
+"Chips of one kind widen the list and the two kinds narrow each other. A",
+"facet whose id starts `found-by` says how a chat matched, not its topic."
+],[],[]],
+
+["comment","What a chip holds under the words typed and the other kind's chips.",[],[]],
 
 ["comment","── imperative mounts (chat-render builds real DOM) ──",[],[]],
 
@@ -162515,13 +162635,6 @@
 
 ["comment","header: the question, then the filter bar",[],[]],
 
-["comment",[
-"The eyebrow doubles as the contract link: docs/envelopes/chat-results.md",
-"was named only from comments, which the docs registry refuses to",
-"count, so the page that renders the envelope links its contract",
-"where a reader can tap it."
-],["docs/envelopes/chat-results.md"],[]],
-
 ["comment","narrative: how the search was prosecuted, what it concluded",[],[]],
 
 ["comment",[
@@ -162529,11 +162642,7 @@
 "search result is something to carry off, not just browse."
 ],[],[]],
 
-["comment",[
-"Read chat rides the title row as an icon. It used to sit in a",
-"full-width footer bar of its own, which spent a band of card",
-"the height of a turn on one button."
-],[],[]],
+["comment","Read keeps the card's top right corner, whatever the title's length.",[],[]],
 
 ["comment","excerpts: the matched passages, rendered as chat turns",[],[]],
 
@@ -165765,6 +165874,11 @@
 ],[],[]],
 
 ["comment",[
+"One over the other: side by side they pushed the buttons at the",
+"other end into each other on a phone."
+],[],[]],
+
+["comment",[
 "The armed capital has nothing on screen to show yet: the word it",
 "applies to has not been said. So it wears the ring red the pins and",
 "the target wear, which is this page's one word for \"live\"."
@@ -165772,7 +165886,8 @@
 
 ["comment",[
 "The target in the header, for a note; in file mode it is in the",
-"bottom row. See the one there for what it does."
+"bottom row. See the one there for what it does, and why neither is",
+"drawn on a desk."
 ],[],[]],
 
 ["comment",[
@@ -166341,7 +166456,7 @@
 "makes comparing two documents (rather than two source files) readable. It",
 "descends from pages/drop/diff-tool.html, the legislative version-comparison",
 "tool this page absorbs: strip HTML to text, then an ordered list of regex",
-"rules. The `Prose` preset breaks on sentence ends so two drafts diff sentence",
+"rules. The `One sentence per line` preset breaks on sentence ends so two drafts diff sentence",
 "by sentence instead of showing one enormous changed paragraph. When either",
 "side looks like HTML the tags found in it appear as chips, and clicking one",
 "adds a rule that strips it.",
@@ -166369,7 +166484,11 @@
 "the bar, which is what keeps the header intact at 390px."
 ],[],[]],
 
-["comment","The normalization strip belongs to the input tabs.",[],[]],
+["comment",[
+"On every tab, since a diff, its match and its patch read the two texts",
+"after these rules. On Diff and Patch it shows once there is one or while its",
+"strip is open, and on a phone it comes first there, so it is in view."
+],[],[]],
 
 ["comment",[
 "THE NOTICE GETS ITS OWN ROW, and it is a correctness fix rather than a",
@@ -166393,9 +166512,7 @@
 "button at all (reported 2026-08-19). It is an intake action ON",
 "the slot, the same class of thing as clearing it, so it belongs",
 "beside the clear button where it cannot move; pasteInto writes",
-"the content directly and does not care which source is selected.",
-"The select keeps its Paste option, which is the mode where the",
-"textarea below is the input."
+"the content directly and does not care which source is selected."
 ],[],[]],
 
 ["comment",[
@@ -166459,6 +166576,8 @@
 "argument is a SETTER, so probing it would assign undefined and unregister",
 "the very component being checked. Measured, not assumed."
 ],[],[]],
+
+["comment","The strip does not follow from Sources or Apply onto a comparison no rule touches.",[],[]],
 
 ["comment",[
 "Every input change funnels here: one diff, then the patch off the same",
@@ -167181,6 +167300,14 @@
 
 ["comment","What kind of change a step is, and the sentence that says what it does.",[],[]],
 
+["comment","How many steps differ between the versions, and how many of those both have, reworded.",[],[]],
+
+["comment",[
+"A step's number in a version, so a number quoted from one view finds the",
+"same step in another. Where both versions show and give the step two",
+"numbers, both, first to second."
+],[],[]],
+
 ["comment",[
 "On a screen under 40rem the lanes run down unless the address says",
 "otherwise: steps stack in the screen's width, and the map takes the",
@@ -167226,6 +167353,8 @@
 "The selected node stays in view in the map; its scroll margin keeps a row",
 "either side, and with lanes across it is centred so the steps on both sides show."
 ],[],[]],
+
+["comment","The current dot stays in the row, where the steps are too many to fit.",[],[]],
 
 ["comment",[
 "Every edge the map draws: the path each version takes from step to step,",
@@ -167285,10 +167414,15 @@
 ["comment",[
 "Each edge label as a bubble sitting on its own edge. A bubble tries points",
 "along the edge, its preferred point first and then outward from the",
-"middle, and at each point tries just over and under the line, then",
-"slides along it in 12px steps; it takes the",
+"middle, and at each point slides along the line in 12px steps, then",
+"tries just over and under it; it takes the",
 "first place that covers no step and no bubble already placed, else the",
 "place that covers least, nearest its point."
+],[],[]],
+
+["comment",[
+"A second label of the same edge goes beside the first, the two readings",
+"of one arrow side by side."
 ],[],[]],
 
 ["comment",[
@@ -167499,7 +167633,13 @@
 
 ["comment","Fewer dots, broader groups: nine for every icon, one for the loosest fold.",[],[]],
 
-["comment","Each source answers a search with items { id, img, label, href }.",[],[]],
+["comment",[
+"Each source answers a search with items { id, img, label, href, from },",
+"asked for n at most, and more of a search is the same search with a larger",
+"n. S.full says the answer filled n, so the source holds more. MOST is where",
+"the asking stops: Iconify answers 128 icons to any search (measured",
+"2026-12-27), and Commons is asked in pages of 48."
+],[],[]],
 
 ["comment",[
 "One request per set, not per icon: a search's results are grouped by",
@@ -167520,12 +167660,24 @@
 "asked one search at a time, and each search gets one retry."
 ],[],[]],
 
+["comment","the source was switched while this was asked",[],[]],
+
 ["comment",[
 "As the call form answers: the line beside the call, and where the call",
 "names a PR, the same answer commented there, which wakes a waiting session."
 ],[],[]],
 
 ["comment","The call form's answer button: ghost, tinted with the primary colour.",[],[]],
+
+["comment",[
+"Two buttons in one card: the picture and its name pick, and the strip",
+"under them opens the near-alike icons folded into this one."
+],[],[]],
+
+["comment",[
+"The switch between sources: beside the title on a phone, so the row of",
+"words keeps its box, and at the end of that row on a wider screen."
+],[],[]],
 
 ["comment",[
 "The sticky header's height varies (a call's brief, a phone's wrap), so",
@@ -167614,6 +167766,8 @@
 "it already owns (session.html's note)."
 ],[],[]],
 
+["comment","The launcher stands above the band at the foot, however many lines it takes.",[],[]],
+
 ["comment",[
 "The reader's question and tab, written back to the address in place,",
 "where the address belongs to this page (not inside a toss frame)."
@@ -167678,7 +167832,8 @@
 "A passage's number: a 14px disc on its top-left corner, out of the line,",
 "between the caps under it and the line over it. The input pane's leading",
 "(INPUT) and the gap between turns (TURN.gap) leave it that room, in the",
-"strip and in the deck."
+"strip and in the deck.",
+"Its tap area reaches past it, over the words it stands by."
 ],[],[]],
 
 ["comment",[
@@ -167689,6 +167844,11 @@
 "run of quiet ones is a fold, an outlined tag and a dashed rule, that opens",
 "in place.",
 "A turn's tag: the number its label ends with, else the whole label."
+],[],[]],
+
+["comment",[
+"An output resting on passages is lettered, since its passages' turns are",
+"numbered; a version keeps its number."
 ],[],[]],
 
 ["comment",[
@@ -168028,6 +168188,8 @@
 
 ["comment","A fold opens in place, in every card of its run that shows it.",[],[]],
 
+["comment","Where the payload names no answers file, the lines that would be saved.",[],[]],
+
 ["comment",[
 "── mount ───────────────────────────────────────────────────────────────",
 "An assignment's texts are Markdown; without marked they show as written."
@@ -168061,6 +168223,8 @@
 "tabs, so a row is its title, and the card keeps the room its",
 "outputs share."
 ],[],[]],
+
+["comment","Counted within its run, as its tabs are.",[],[]],
 
 ["comment",[
 "An assignment's card tabs sit in the head row, before the counter.",
@@ -168144,7 +168308,7 @@
 "            the groups and their membership; an item with no group falls",
 "            under the column's lead run.",
 "  item      one line: glyph, title, doors. Nothing else; a note rides the",
-"            row's title attribute, where it costs no ink.",
+"            row's title-tip, where it costs no ink.",
 "  doors     further ways into the SAME destination (Claude, code, usage),",
 "            inline after the title. One row, three places.",
 "  dossier   an area's own markdown, opened full width below the columns,",
@@ -168156,8 +168320,9 @@
 "  link      an href",
 "  action    an href that performs rather than shows; filled glyph",
 "  repo      owner/repo, opened in the app; monospaced title",
-"  snippet   javascript: or data:, which no page can follow, so it copies;",
-"            dotted underline",
+"  snippet   javascript: or data:, which no page can follow, so it copies:",
+"            the copy glyph, and plain ink where a link is blue; the row says",
+"            Copied for a moment after",
 "An item with no url at all is not a link: it renders in plain weight, for a",
 "reference that has no address.",
 "",
@@ -168209,10 +168374,7 @@
 "Two mastheads is one too many, so the title stands down when framed."
 ],[],[]],
 
-["comment",[
-"Counts are of destinations, not rows: a door is a place you can go, so",
-"folding three Claude entries into one must not read as losing two."
-],[],[]],
+["comment","For the commit message alone. It counts destinations, so a door counts.",[],[]],
 
 ["comment",[
 "An item's own icon wins. Failing that, a plain link borrows its area's",
@@ -168231,6 +168393,8 @@
 "common case and retyping the label every time is friction."
 ],[],[]],
 
+["comment","id of the snippet just copied, or of the one that would not copy, with a minus",[],[]],
+
 ["comment",[
 "── markdown-lite, enough for a dossier ──────────────────────────────",
 "Classes are baked into the output rather than applied by a descendant",
@@ -168238,6 +168402,8 @@
 ],[],[]],
 
 ["comment","Escaped first, and a link keeps its address only on a web or mail scheme.",[],[]],
+
+["comment","One line on a phone, swiped sideways, since its rows repeat in the areas below.",[],[]],
 
 ["comment",[
 "A grid with items-start, not CSS column-count: balancing minimises",
@@ -168377,6 +168543,10 @@
 
 ["comment","A field's short name: the table's, else the heading cut to its head words.",[],[]],
 
+["comment","\"Fieldwork: archaeology, geology\" names itself before the colon; one word after it names it better.",[],[]],
+
+["comment","The launcher's standing footer pads the body: the page is sized to what is above it.",[],[]],
+
 ["comment","The bank's words that the study also lists, by lowercase name, to the study's word.",[],[]],
 
 ["comment","One word per name: a name listed under two fields is one word carrying both entries.",[],[]],
@@ -168426,7 +168596,9 @@
 
 ["comment","Axes: the x measure across, the y measure down, and the free-and-short corner.",[],[]],
 
-["comment","Collision: the word runs from ink toward red, redder the more places the clashing sense lives.",[],[]],
+["comment","A word the study did not count is an outline: its size says nothing.",[],[]],
+
+["comment","Collision: a red underline, stronger the more places the clashing sense lives.",[],[]],
 
 ["comment","Leader lines appear once the words have landed.",[],[]],
 
@@ -168442,6 +168614,8 @@
 ],[],[]],
 
 ["comment","The kits this page reads beyond the pre-build's boot list, behind the ready gate init() awaits.",[],[]],
+
+["comment","The key to size and to the underline, read before the words.",[],[]],
 
 ["comment","The chart's title, top left, beside the floating controls.",[],[]],
 
@@ -168502,6 +168676,11 @@
 ],[],[]],
 
 ["comment",[
+"The param a row of each kind cannot do without: KINDS in home's",
+"news/tools/fetch.py, which refuses the whole spec over one bad row."
+],[],[]],
+
+["comment",[
 "── control-facet state ──────────────────────────────────────────────",
 "working copy of sources; edits mutate this",
 "source id whose param editor is open"
@@ -168514,17 +168693,44 @@
 "topic | date"
 ],[],[]],
 
+["comment","The group headings stick under the page header, whose height varies.",[],[]],
+
 ["comment","Seed the SHA so a later save() PUTs against the version we read.",[],[]],
 
 ["comment","Newest first, by published_at, falling back to fetched_at.",[],[]],
 
-["comment","── derived: the topic + kind universe (from items and the spec) ──────",[],[]],
+["comment","read only, and thousands of them",[],[]],
+
+["comment",[
+"── derived: the topic + kind universe (from items and the spec) ──────",
+"One pill per topic and per kind, in the order the groups below take:",
+"fullest first over every item, so typing in the search never moves a",
+"pill. `n` is what the pill would show under the other filters."
+],[],[]],
 
 ["comment","── derived: the filtered, grouped result ────────────────────────────",[],[]],
+
+["comment","The items every filter but `skip` lets through.",[],[]],
 
 ["comment","newest day first",[],[]],
 
 ["comment","fullest topic first",[],[]],
+
+["comment",[
+"The days the items on show were published, so a backfilled item sets",
+"the start only where backfilled items are shown."
+],[],[]],
+
+["comment","newest first already",[],[]],
+
+["comment","An item's site, where it is not the site its source reads.",[],[]],
+
+["comment","A feed that opens its summary with the title: the summary from there on.",[],[]],
+
+["comment",[
+"A comma, a letter or a lower-case word next means the summary's first",
+"sentence only begins with the title, so it is kept whole."
+],[],[]],
 
 ["comment",[
 "── control facet: sources.json as a subscription list ───────────────",
@@ -168539,6 +168745,8 @@
 
 ["comment","The identifying param per kind, for the one-line row summary.",[],[]],
 
+["comment","A param held as a list is edited one entry a line and stays a list.",[],[]],
+
 ["comment","Per-row diff vs the original spec: followed/unfollowed or params edited.",[],[]],
 
 ["comment",[
@@ -168546,9 +168754,13 @@
 "the commit on the required param per kind being present and non-empty."
 ],[],[]],
 
+["comment","The words name the field at fault; '' when the row can be committed.",[],[]],
+
 ["comment","commit becomes the new baseline",[],[]],
 
 ["comment","Facet switch: the two facets of the panel.",[],[]],
+
+["comment","On a phone the search box takes a line, and the switches and the pills one line each that scrolls sideways.",[],[]],
 
 ["comment","Empty after filter",[],[]],
 
@@ -168603,7 +168815,7 @@
 "underlined in amber, in the passage and on the card; a line rather than a",
 "fill, so the entity fills inside the quote do not hide it. The passage marks",
 "only what touches the current sentence, one mark per kind: every mention of",
-"its entities, the topic aside, filled and numbered by entity, so mentions of",
+"its entities, the topic only in the current sentence, filled and numbered by entity, so mentions of",
 "one entity match without a line; every relation between statements touching",
 "it, drawn as a purple arrow between underlined ends, which the arrow button",
 "in the card bar shows or hides.",
@@ -168621,7 +168833,10 @@
 
 ["comment","the #gz= codec",[],[]],
 
-["comment","An atom's type: what kind of statement it is, shown as an icon on every atom.",[],[]],
+["comment",[
+"An atom's type: what kind of statement it is, shown as an icon on every atom,",
+"with its name beside it on a phone, where the bar has no room for one."
+],[],[]],
 
 ["comment","An entity's kind, when the reading gives one: a glance cue before its label.",[],[]],
 
@@ -168658,7 +168873,8 @@
 
 ["comment",[
 "An entity's number on a mention, off the top-right corner of its last",
-"piece, overlapping the corner only, so it covers none of the words."
+"piece, overlapping the corner only, so it covers none of the words. Square, where a",
+"sentence's number is round."
 ],[],[]],
 
 ["comment",[
@@ -168691,7 +168907,7 @@
 "would move the shell as well."
 ],[],[]],
 
-["comment","The sentence's number and kind, the type of its first atom.",[],[]],
+["comment","The sentence's number and the kinds of statement it makes, one per type of atom.",[],[]],
 
 ["comment","Sentences tied to the lit one by a link, either way.",[],[]],
 
@@ -168778,8 +168994,9 @@
 
 ["comment",[
 "What the passage shows for sentence n, one mark per kind. `fill`: every",
-"mention of the entities n names, the topic aside (the passage mentions",
-"it throughout, and its row shows where), in the position colours.",
+"mention of the entities n names, in the position colours; the topic's in",
+"sentence n only, as on its card (the passage mentions it throughout, and",
+"its row shows where).",
 "`ends`: both spans of every connection touching n either way, tinted",
 "grey, joined by an arrow (`near`); only while the arrows are on."
 ],[],[]],
@@ -168845,7 +169062,8 @@
 
 ["comment",[
 "The sentences an entity is mentioned in, each a badge that goes there,",
-"in the colour of where it sits; the current one solid."
+"in the colour of where it sits; the current one solid. A sentence that",
+"only leaves it out carries the gap's raised question mark."
 ],[],[]],
 
 ["comment","An entity's tip: its label as the lead, its gloss, and any further lines.",[],[]],
@@ -168951,7 +169169,7 @@
 "  - drop a PDF anywhere on the stage",
 "  - hover or tap a text box to read its own numbers, font, and cell",
 "  - drag a rectangle to select, which re-runs the column detector on it",
-"  - keys: arrows page, p/s mode, c controls, +/- zoom, 0 reset, 1-6 layers",
+"  - keys: arrows page, p/s mode, c controls, +/- zoom, 0 reset, 1-8 layers",
 "",
 "Headless: npm run shot -- pages/pdf-inspect.html [--width 390] [--script ...]"
 ],[],[]],
@@ -168960,6 +169178,10 @@
 "Toolbar: one row at every width, and it never scrolls. What cannot fit on",
 "a phone moves into the panel rather than wrapping into the layer list."
 ],[],[]],
+
+["comment","On a phone it is in the panel.",[],[]],
+
+["comment","What is open; an addressed document's own link names it instead.",[],[]],
 
 ["comment",[
 "Where an addressed document came from, linked to the file on GitHub.",
@@ -168974,6 +169196,13 @@
 ["comment","backdrop, phone only",[],[]],
 
 ["comment","controls: a static column from lg up, an off-canvas drawer below it",[],[]],
+
+["comment","A stroke for a layer of lines, a box for a layer of boxes.",[],[]],
+
+["comment",[
+"The two readings of one ruled region, each with its size, and the",
+"sign between them says whether they came out the same."
+],[],[]],
 
 ["comment",[
 "What the pointer is over. An inspector should answer \"what is this box\"",
@@ -169040,6 +169269,11 @@
 "The four that ship. A preset is a whole view, not just an orientation, so",
 "recalling one restores the spread too; a stack read at 8pt spacing and one",
 "read at 60 are different pictures and the name should mean both."
+],[],[]],
+
+["comment",[
+"The ruled tables on the page, the one shown, which reading of it, each",
+"reading's size, and the cells (`row,col`) where the two readings differ."
 ],[],[]],
 
 ["comment",[
@@ -169197,6 +169431,8 @@
 "multiplies by scale or subtracts from height."
 ],[],[]],
 
+["comment","Counted as drawn, so without the blank ones.",[],[]],
+
 ["comment","Painted back to front, so the fine detail is never buried.",[],[]],
 
 ["comment",[
@@ -169210,15 +169446,17 @@
 "or a header split. Solid means every side traces to ink."
 ],[],[]],
 
+["comment","Its label, where the space above the cell's text holds one.",[],[]],
+
 ["comment",[
-"Three states, three treatments, because \"what was extracted\" and \"what",
-"the lattice walks\" are different sets and the gap between them is the",
-"whole white-rule story. Solid: a rule that survives geom.usable and",
-"will be walked. Dashed and faint: extracted but discarded, because it",
-"is the page colour or too short. Rose: a rule the kit resolved as",
-"decoration, which is how underline detection becomes visible instead of",
-"staying a boolean in a console dump."
+"Three kinds of rule, a layer each, because \"what was extracted\" and \"what",
+"the lattice walks\" are different sets. Used, solid: a rule that survives",
+"geom.usable and will be walked. Discarded, dashed and faint: the page",
+"colour, or too short. Rose: a rule the kit resolved as a strike or an",
+"underline, whichever of the two it would otherwise be."
 ],[],[]],
+
+["comment","A dot of a leader row can pass for a strike, so a role needs some length.",[],[]],
 
 ["comment",[
 "The dividers' layer. Each text item is filled with its column's hue from",
@@ -169957,6 +170195,8 @@
 "its Filter rail, and the map its body."
 ],["data/ui-units/codebook.md"],[]],
 
+["comment","Wraps on a phone, so a tab is never cut to make room for the controls.",[],[]],
+
 ["comment",[
 "On a phone the rail folds away so the map takes the full width; the",
 "details chip lays it over the map's right side."
@@ -170006,6 +170246,7 @@
 ["comment","'github' | 'local' | 'constellation'",[],[]],
 
 ["comment",[
+"when the constellation snapshot was committed, once read",
 "raw state/constellation-atlas.json payload",
 "'map' | 'hygiene'",
 "full tree root node",
@@ -170055,7 +170296,20 @@
 "its chip stays inert."
 ],[],[]],
 
+["comment",[
+"The snapshot holds no time of its own, so its date is that of the commit",
+"that wrote it (snapshotDate)."
+],[],[]],
+
 ["comment","At a repo's root the header already holds these figures.",[],[]],
+
+["comment",[
+"A constellation tile is a folder coloured by its main type, so adding up",
+"tiles would give each folder's every byte to that type. The snapshot counts",
+"the types file by file, for the estate and for each repo; read those."
+],[],[]],
+
+["comment","A type no tile is coloured by has nothing to isolate, so its row is no button.",[],[]],
 
 ["comment",[
 "Each row names its folder on the page, muted, since a name alone (README.md)",
@@ -170068,6 +170322,8 @@
 "The selection has one panel: at the foot of the rail on a wide window, in the",
 "strip under the map on a phone, where the rail is folded away."
 ],[],[]],
+
+["comment","no headings over an empty rail",[],[]],
 
 ["comment",[
 "A drill is a history entry, so Back steps up a level (?path= carries the",
@@ -170121,6 +170377,11 @@
 ["comment",[
 "entry.isFile (not just the File object) — a dropped FOLDER named",
 "\"dist.zip\" also yields a File, and must take the folder path"
+],[],[]],
+
+["comment",[
+"What a failed private read offers: the token form where none is stored, else",
+"the file or repo itself, whose GitHub page settles whether it is there."
 ],[],[]],
 
 ["comment",[
@@ -171088,7 +171349,9 @@
 "spec carries a colon, a branch carries a slash without one, and an id",
 "is eight bare hex characters. Typing a branch here is the same route",
 "the shortcut takes."
-],[],[]]
+],[],[]],
+
+["comment","A deck in the way opens the new address as it closes.",[],[]]
 ]],
 ["pages/shortcut-edit.html",[
 ["header",[
@@ -171284,6 +171547,8 @@
 "reports."
 ],[],[]],
 
+["comment","Each pill counts the loaded entries it would show; the line beside the title says how far back those go.",[],[]],
+
 ["comment",[
 "The run handed over from chat: the shortcut, and the link it was sent as,",
 "read back as code, one argument a row with its value decoded."
@@ -171297,6 +171562,8 @@
 ],["data/ui-units/codebook.md"],[]],
 
 ["comment","The list: one line per entry, grouped by day.",[],[]],
+
+["comment","A run of nights is one line; opened, its entries follow as days of their own.",[],[]],
 
 ["comment","The detail: in place of the list on a phone, beside it when there is room.",[],[]],
 
@@ -171312,8 +171579,15 @@
 
 ["comment",[
 "Shortcuts that run from a Shortcuts automation, not a tap. Nothing in a log",
-"row says who started it, so this is a list, and a name missing from it reads",
-"as a person's action. Probe-Unattended is the 02:00 automation."
+"row says who started it, so this is a list, and a name missing from it is",
+"drawn as a plain run. Probe-Unattended is the 02:00 automation."
+],[],[]],
+
+["comment",[
+"The 02:00 automation writes two rows a night, stamped 0200xx, and by",
+"2026-12-27 they filled the whole first window of 30. The page counts its",
+"window in the other files, and draws each unbroken run of nights as one line",
+"that opens (`nights`). pages/shortcuts.html skips the same files."
 ],[],[]],
 
 ["comment","main: the device log folder is written there by the phone, not previewed.",[],[]],
@@ -171338,7 +171612,10 @@
 ["comment",[
 "every log file name, newest first",
 "stem -> raw text, fetched once",
-"parsed, newest first, the loaded window"
+"parsed, newest first, the loaded window",
+"how many files other than the nightly ones are loaded",
+"how many matches to look for while a filter or a name is on",
+"key of a run of nights -> open"
 ],[],[]],
 
 ["comment","?name= opens on one shortcut; Workflows links here that way",[],[]],
@@ -171358,6 +171635,21 @@
 ],[],[]],
 
 ["comment",[
+"With a filter or a name on, older files are read until enough match or",
+"the log ends, so an empty list means the log holds none."
+],[],[]],
+
+["comment","a filter was changed, or a run of nights opened, while a read was under way",[],[]],
+
+["comment","The files the window counts, and the runs of nightly ones between them.",[],[]],
+
+["comment","older than the window",[],[]],
+
+["comment","Keyed by its oldest file, which a new night does not change.",[],[]],
+
+["comment","Fetch and score what the window now names.",[],[]],
+
+["comment",[
 "The lookups a verdict needs: builds.json on main, at every source ref, and",
 "at the head of every open PR a source ref belongs to. A commit's builds",
 "never change, so a sha stays cached; main and PR membership are re-read",
@@ -171365,9 +171657,16 @@
 ],[],[]],
 
 ["comment",[
+"The runs of nights stand where they fall among the entries, except under",
+"a name or a filter they cannot match."
+],[],[]],
+
+["comment",[
 "Within a day, rows closer than SITTING belong to one sitting. Rows are",
 "newest first, so a sitting's span reads from its last row to its first."
 ],[],[]],
+
+["comment","How far back the loaded entries go, while the log holds older ones.",[],[]],
 
 ["comment",[
 "A dump that found more shortcuts than it was given names has matched",
@@ -171376,7 +171675,11 @@
 
 ["comment","What a sitting held, in words: \"3 installs, 1 dump\".",[],[]],
 
-["comment","One sentence for the detail: what happened, said the way a person would.",[],[]],
+["comment",[
+"What the title does not say: where an install came from, and what a dump",
+"zipped. A plain run has nothing to add, and the log does not record who",
+"started it."
+],[],[]],
 
 ["comment",[
 "The small mono word after the title: what happened, or for a row with no",
@@ -171507,6 +171810,16 @@
 ],[],["workflows/README.md"]],
 
 ["comment",[
+"In the flow and not fixed: the app's bar at the foot of the window pads the",
+"body, and a fixed root ignores that and runs its footer under the bar."
+],[],[]],
+
+["comment",[
+"On a phone a workflow's own page gives this line to its name and state,",
+"and the phone's date (#status) takes the line under it."
+],[],[]],
+
+["comment",[
 "The header's second line is the filters in the list and the workflow's own",
 "figures in the detail view: one slot, since a reader is never doing",
 "both, and a footer cannot hold them without truncating on a phone."
@@ -171614,9 +171927,9 @@
 ],[],[]],
 
 ["comment",[
-"The button says which of the two it is about to do, because \"Reinstall\"",
-"described the intent and hid the mechanism, and the mechanism is the part",
-"that leaves a duplicate when it is the wrong one."
+"The button says what will happen to the phone's copy. A paste deletes any",
+"copy by that name first, so over a name the phone holds it is a replace too;",
+"Library-Import is never that, whatever the phone holds."
 ],[],[]],
 
 ["comment",[
@@ -171635,7 +171948,8 @@
 "every name the device is known to hold",
 "name -> build id of its newest logged run",
 "name -> its survey row, for a name off the catalog",
-"the dump every lib row came from"
+"the dump every lib row came from",
+"the stamp of the phone's newest list of its own names"
 ],[],[]],
 
 ["comment",[
@@ -171679,6 +171993,11 @@
 ],[],[]],
 
 ["comment",[
+"Grey: the name is on the phone and nothing says which build. Green is kept",
+"for a build that was read and matches."
+],[],[]],
+
+["comment",[
 "Icon only on a phone, as the Overview's list draws it; the word returns",
 "where there is room, and the detail header always says it."
 ],[],[]],
@@ -171696,6 +172015,12 @@
 ],[],[]],
 
 ["comment",[
+"What a workflow calls or opens, one node per target: a shortcut is a link to",
+"its own page here, an address is a globe and its site, and a name worked out",
+"while the shortcut runs is the placeholder character alone in the catalog."
+],[],[]],
+
+["comment",[
 "A label reads \"Name: what it does (N actions)\". The name is already the first",
 "column and the count is already a column, so the row shows the middle."
 ],[],[]],
@@ -171706,9 +172031,17 @@
 "row's answer to them is unknown rather than zero."
 ],[],[]],
 
+["comment","Shortcuts first, so the arrow, which means \"calls\", never points at an address.",[],[]],
+
 ["comment",[
 "A phone has no room for a column per figure, so the two that are only",
 "reference material ride here instead of scrolling off the right edge."
+],[],[]],
+
+["comment",[
+"On a phone the row carries one button, big enough to tap: Run, or",
+"Install where the phone does not have the shortcut. The rest are on the",
+"workflow's own page."
 ],[],[]],
 
 ["comment",[
@@ -171786,6 +172119,11 @@
 "counts are on the filter pills."
 ],[],[]],
 
+["comment",[
+"When the phone last listed its own shortcuts, which is what the Device column",
+"rests on: \"phone, Dec 26 02:00\". The stamp is the phone's own clock."
+],[],[]],
+
 ["comment","the public half paints immediately",[],[]]
 ]],
 ["pages/shorter.html",[
@@ -171812,11 +172150,12 @@
 "page is the part that was expensive: going through it piece by piece.",
 "",
 "The local model (Llama-3.2-1B via web-llm, WebGPU) is OPTIONAL and lazy.",
-"Nothing is fetched from huggingface.co until you press a ✨ Shorten",
-"action, so the review flow works with zero model, and a network that",
+"Nothing is fetched from huggingface.co until you press a Draft or",
+"Shorten button, so the review flow works with zero model, and a network that",
 "can't reach the weights (cert/proxy) no longer breaks page load. web-llm",
 "still needs a real https origin (github.io) and a WebGPU browser; when a",
-"✨ action can't get there, the failure is reported inline, on the span.",
+"model can't run, the failure is reported inline: on the span, or in the",
+"empty box a draft was asked for.",
 "",
 "Input by URL, first match wins (contract: docs/envelopes/shorter.md):",
 "  #gz=<base64url>   gzipped text or envelope in the fragment",
@@ -171834,12 +172173,7 @@
 "text-primary tint, and the faint fill gives it stone weight."
 ],[],[]],
 
-["comment",[
-"The contract link is a reader affordance and a reach channel at",
-"once: docs/envelopes/shorter.md was named only from comments, which",
-"the docs registry rightly refuses to count, so the page it serves now",
-"links it where a reader can tap it."
-],["docs/envelopes/shorter.md"],[]],
+["comment","The model's state, once it has been asked for.",[],[]],
 
 ["comment","── EDIT MODE : the two inputs ───────────────────────────────────",[],[]],
 
@@ -171863,6 +172197,12 @@
 ["comment","── shared popover for one edit ──────────────────────────────────",[],[]],
 
 ["comment",[
+"paragraphs whose draft ran into its cap, which keep the original",
+"the two texts the review on hand was built from",
+"popover"
+],[],[]],
+
+["comment",[
 "Input by URL. Fragment first, query as fallback, per key",
 "(lib/kits/url-params.js): the text wants '#' because a query string is",
 "capped at roughly 8KB by the Pages edge, while ?src= is how a routed",
@@ -171884,7 +172224,17 @@
 
 ["comment","The #gz= codec is kits/gz-payload.js's.",[],[]],
 
-["comment","No proposal supplied: draft one with the local model over the whole text.",[],[]],
+["comment",[
+"── building the diff ────────────────────────────────────────────",
+"The two boxes read as the review on hand was built, so going forward returns to it."
+],[],[]],
+
+["comment","Draft with the local model, a paragraph at a time, then open the review.",[],[]],
+
+["comment",[
+"Choices, model rewrites and the reader's own wording, brought over from",
+"the last review to every span of the new one that covers the same text."
+],[],[]],
 
 ["comment","1. coarse equal / change nodes",[],[]],
 
@@ -171895,7 +172245,7 @@
 
 ["comment",[
 "3. expand to segments; equal runs split to sentences so each is a",
-"click target for the ✨ rewrite."
+"click target for a rewrite."
 ],[],[]],
 
 ["comment",[
@@ -171911,12 +172261,18 @@
 
 ["comment","prefer an explicit change; else the shortest non-... option.",[],[]],
 
+["comment","Above the bottom bar and the floating button, which would take the taps on its buttons.",[],[]],
+
+["comment","Under the span, or over it where there is more room above.",[],[]],
+
+["comment","An unchanged sentence becomes an edit when it first gets another wording.",[],[]],
+
+["comment","The span keeps the space around the wording it replaces.",[],[]],
+
 ["comment",[
 "Regenerate one span with the model. Works on an unchanged sentence",
 "(converts it into an edit) or on an existing edit (appends a variant)."
-],[],[]],
-
-["comment","Promote an equal sentence to an editable span first.",[],[]]
+],[],[]]
 ]],
 ["pages/show-repo/show-repo.html",[
 ["header",[
@@ -172640,14 +172996,15 @@
 "its ref, else in mehrlander/web-tools on main; relative links in the text",
 "resolve against it the same way.",
 "",
+"With neither address the title is a picker over the bundled runs (RUNS).",
+"",
 "The page is a list over a detail, kits/linked-swiper.js mounted as",
-"pages/inspection.html mounts it (html-style rule 11): the steps as rows, each",
-"with its stage, its maker and, where it has builds, numbered tabs for them;",
-"the current step's detail below, beside the list on a wide screen. A step's",
-"builds are sub-items that are places in its card (swipeDeck.core `card`), so",
-"moving between them redraws the card in place. The detail's head row holds",
-"the button group that steps through every place, builds and steps alike; a",
-"swipe on the detail and the arrow keys do the same."
+"pages/inspection.html mounts it (html-style rule 11): the steps as rows under",
+"their stage, each with its maker and, where it has builds, how many; the",
+"current step's detail below, beside the list on a wide screen. A step opens",
+"with every build shown. The control in the detail's head row that names them",
+"takes them back to the start and brings them in one at a time; the arrows",
+"there, a swipe on the detail and the arrow keys move by step."
 ],["docs/text-fields.csv","pages/demos/stepwise-run-template.md"],[]],
 
 ["comment",[
@@ -172690,6 +173047,17 @@
 "was read at."
 ],[],[]],
 
+["comment","A step's builds, by kind.",[],[]],
+
+["comment",[
+"Who made a step, as [maker, comments]: a review's reviewers, each with how",
+"many it made."
+],[],[]],
+
+["comment","A review's note may only repeat its counts, which the badges carry.",[],[]],
+
+["comment","The runs bundled with the page, under demos/.",[],[]],
+
 ["comment",[
 "A comment's quote in rendered text. The quote is from the source, so its",
 "inline Markdown is dropped and whitespace is compared collapsed; struck",
@@ -172697,15 +173065,15 @@
 ],[],[]],
 
 ["comment",[
-"`cur` is a PLACE: a step, or one build of a step. places[] maps it to",
-"{ step, b }, b the builds shown."
+"`cur` is the step. `shown` is the number of its builds shown while they",
+"are brought in one at a time, or null: all of them."
 ],[],[]],
 
 ["comment",[
 "A step's builds (`kind`, `units`, set in init): a panel's turns, the",
-"first shown on arrival; a review's comments; the bullets the owner adds",
-"to the request, or an intent step's Asked and Wants bullets, none shown",
-"on arrival."
+"first of which is always shown; a review's comments; the bullets the owner",
+"adds to the request, or an intent step's Asked and Wants bullets. `lo` is",
+"where bringing them in one at a time starts."
 ],[],[]],
 
 ["comment","The last step before i in a stage, or -1.",[],[]],
@@ -172726,44 +173094,18 @@
 
 ["comment",[
 "THE LIST OVER THE DETAIL, kits/linked-swiper.js as pages/inspection.html",
-"mounts it: the steps as rows, each step's builds as sub-items that are",
-"places in its card, so a step's builds have numbered tabs on its row and",
-"a move between them redraws the card in place. The head row's button",
-"group steps through every place, builds and steps alike; a swipe on the",
-"card does the same."
+"mounts it: the steps as rows, one card a step."
 ],[],[]],
 
-["comment",[
-"Side by side, the kit's own seam sets the list's width; stacked, the",
-"list's cap is --sw-list, which the row seam below sets."
-],[],[]],
+["comment","The kit's own seam: the list's width side by side, its height stacked.",[],[]],
+
+["comment","The step left goes back to whole.",[],[]],
+
+["comment","Show b of the step's builds, or all of them (null).",[],[]],
 
 ["comment",[
-"THE SEAM BETWEEN THE STACKED LIST AND THE DETAIL, kits/drag-splitter.js as",
-"lib/alpineComponents/user-call-form.js places its seam under the list of",
-"edits: the kit owns the gesture and the list's height is ours. A drag",
-"runs from the list's top to the foot of the page, so the pointer's place",
-"is the list's height, from one row up to the whole list, never so tall",
-"that the detail keeps under 160px. The height is kept in this browser on",
-"release; a double-click goes back to the default cap (38% of the view).",
-"It shows only while the list is stacked (the kit's data-ls-stacked)."
-],[],[]],
-
-["comment",[
-"Shown only while stacked. Inline, because drag-splitter's stylesheet is",
-"unlayered and outranks the `hidden` utility, as linked-swiper notes",
-"for its own seam."
-],[],[]],
-
-["comment",[
-"Measured from half the seam's height below the list's top, so the",
-"grip, which sits that far under the list's foot, does not jump when",
-"it is taken."
-],[],[]],
-
-["comment",[
-"The detail's head row: the step's stage and maker, and the button group",
-"that steps through places, its middle the builds shown or the step."
+"The detail's head row: the step's stage and makers, its builds, and the",
+"arrows that move by step."
 ],[],[]],
 
 ["comment",[
@@ -172772,11 +173114,13 @@
 ],[],[]],
 
 ["comment",[
-"The address as a place: &step=10 is step 10 unbuilt, &step=10.3 the",
-"same step with three comments shown."
+"&step=10 is step 10, &step=10.3 the same step with three of its",
+"comments shown."
 ],[],[]],
 
 ["comment","Rewrites only `step`, so a #gz=, #src= or #gh= value keeps its own spelling.",[],[]],
+
+["comment","Another bundled run, from its first step.",[],[]],
 
 ["comment","A step that opens a stage enters, each time the reader arrives on it.",[],[]],
 
@@ -172792,7 +173136,10 @@
 
 ["comment","A removal reads struck and quiet rather than as a red block.",[],[]],
 
-["comment","The owner's words, as a quotation.",[],[]],
+["comment",[
+"The owner's words, as a quotation; captioned where the card's head names",
+"someone else."
+],[],[]],
 
 ["comment","A container for earlier work kept in reach: collapsed, a tap to open.",[],[]],
 
@@ -172807,11 +173154,6 @@
 ],[],[]],
 
 ["comment","Two lines at rest; a tap reads the rest.",[],[]],
-
-["comment",[
-"`i` is a place. A place on the step the slide already shows is a build:",
-"only the comments shown change."
-],[],[]],
 
 ["comment",[
 "The step's note leads its detail; the head row above carries its stage",
@@ -172875,7 +173217,7 @@
 "reduced motion it appears without moving."
 ],[],[]],
 
-["comment","Stacked (data-ls-stacked), a third row holds the seam between the list and the detail.",[],[]]
+["comment","The run's own title, whole, with the picker laid clear over it: a select cuts its text on a phone.",[],[]]
 ]],
 ["pages/stories/bookmarklets-story.html",[
 ["header",[
@@ -173059,7 +173401,7 @@
 "links.html does over the same repo.",
 "",
 "The probes pane takes no colour. A probe's finding is its summary, in words;",
-"the list is read by its titles and grouped by date or a badge.",
+"the list is read by its titles and grouped by month or a badge.",
 "",
 "Address params:",
 "  ?use=<ref>   pins this page's own lib chain to a ref.",
@@ -173151,6 +173493,11 @@
 ],[],[]],
 
 ["comment",[
+"Shared terms, largest first; one a single probe carries is reached by",
+"the search box, and is listed here only while it is the one picked."
+],[],[]],
+
+["comment",[
 "A badge is a value from a short list (home projects/text/vocabulary.csv).",
 "The words here are how a value reads on a row; an unlisted value shows",
 "as itself."
@@ -173166,6 +173513,8 @@
 "A probe the current filters hide is shown by clearing them: the reader",
 "asked for the probe, not for the filter."
 ],[],[]],
+
+["comment","A month group's heading, '2026-12' as 'December 2026'; any other as it is.",[],[]],
 
 ["comment",[
 "A probe's card: the question as its headline, what was found, the",
@@ -173194,6 +173543,8 @@
 "selected row, and a tap on a row still picks it."
 ],[],[]],
 
+["comment","the arrows stay on a phone",[],[]],
+
 ["comment",[
 "One listener per card and per list, for the lifetime of the page: the",
 "kit redraws their contents and leaves the elements themselves alone."
@@ -173204,12 +173555,7 @@
 "not. Both open in this view, so Back returns to the list."
 ],[],[]],
 
-["comment",[
-"Sixteen probes are three working sessions, not sixteen loose questions,",
-"and ten of them share one date. Grouping turns that repetition into",
-"structure and takes the date off every row, where it was the same",
-"string ten times over."
-],[],[]],
+["comment","By month, since most days hold one or two probes; a row carries its day.",[],[]],
 
 ["comment",[
 "The two render kits load here rather than in the boot chain. The",
@@ -173466,6 +173812,8 @@
 ],[],[]],
 
 ["comment","The end of what is drawn: nearing it draws the next batch.",[],[]],
+
+["comment","On a phone a row stacks under its first cell, so no column is off the side.",[],[]],
 
 ["comment",[
 "── resources ──────────────────────────────────────────────────────",
@@ -174745,6 +175093,13 @@
 "Read through URLSearchParams: inside a toss, the renderer's shim",
 "patches get() and leaves location.search empty (session.html's note)."
 ],[],[]],
+
+["comment",[
+"Typing starts a new search: the message about the last one, and the",
+"address that did not open, go."
+],[],[]],
+
+["comment","The newest sessions; once the box is typed in, those that hold its words.",[],[]],
 
 ["comment",[
 "A caption link is often tapped in the seconds between the reply and",
