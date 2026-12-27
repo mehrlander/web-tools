@@ -492,6 +492,7 @@ class GH {
     GH._freshLive.clear();
     GH._etags.clear();
     GH._blobCache.clear();
+    GH._failing.clear();
     authScopes.clear();
     nextAuthScope = 1;
   }
@@ -563,8 +564,42 @@ class GH {
       detail = [message, ...(errors || []).map((x) => x.message || [x.field, x.code].join(' '))].filter(Boolean).join(': ');
     } catch {}
     try { window.__noteApiError?.(url, res.status, detail); } catch {}
-    return Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),
+    const error = Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),
       { status: res.status, detail, rateRemaining: limit == null ? null : Number(limit) });
+    const failing = GH._failing.get(url);
+    if (failing) failing.error = error;
+    return error;
+  }
+
+ 
+
+ 
+
+
+ 
+
+ 
+
+  static BRAKE = { fails: 5, ms: 60000, pause: 1000 };
+  static _failing = new Map();
+  static _tapped() { try { return !!navigator.userActivation?.isActive; } catch { return false; } }
+  static _failed(url, error) {
+    const now = Date.now(), F = GH._failing, was = F.get(url);
+    F.delete(url);
+    F.set(url, { at: [...(was?.at || []).filter(t => now - t < GH.BRAKE.ms), now], error: error || was?.error, said: was?.said });
+    if (F.size > 500) F.delete(F.keys().next().value);
+  }
+ 
+
+  static _held(url) {
+    const { fails, ms, pause } = GH.BRAKE, now = Date.now(), f = GH._failing.get(url);
+    if (!f?.error || f.at.filter(t => now - t < ms).length < fails) return;
+    const last = f.at.at(-1);
+    if (GH._tapped() && now - last >= pause) return;
+    if (!f.said) { f.said = true; try { window.__note?.(f.error, { where: 'gh-api.js', why: 'Not asked again for a minute, after ' + fails + ' failures: ' + url.replace(/^https:\/\/api\.github\.com\/(repos\/)?/, '').replace(/\?.*$/, '') }); } catch {} }
+    const e = new Error(f.error.message + `. It failed ${fails} times within a minute, so it was not asked again`);
+    Object.assign(e, { status: f.error.status, detail: f.error.detail, rateRemaining: f.error.rateRemaining, cause: f.error.cause, again: true, at: last });
+    return new Promise((_, no) => setTimeout(() => no(e), pause));
   }
 
 
@@ -581,13 +616,21 @@ class GH {
       window.__ghCaller = caller;
       try { return fetch(url, { headers: this.headers, ...init }); } finally { window.__ghCaller = was; }
     };
+    const held = method === 'GET' && GH._held(url);
+    if (held) await held;
     for (let attempt = 1; ; attempt++) {
-      try { return await send(); }
-      catch (e) {
+      try {
+        const res = await send();
+        if (method !== 'GET') { if (res.ok) GH._failing.clear(); }
+        else if (res.status >= 400) GH._failed(url);
+        else GH._failing.delete(url);
+        return res;
+      } catch (e) {
         if (idempotent && attempt === 1) { await new Promise(r => setTimeout(r, 600)); continue; }
         const err = new Error(`Network error on ${method} ${path}: ${e?.message || e}`);
         err.status = 0;
         err.cause = e;
+        if (method === 'GET') GH._failed(url, err);
         throw err;
       }
     }
@@ -3619,7 +3662,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <div x-show=\"authed && chatsErr\" class=\"rounded-xl border border-warning/40 bg-warning/10 p-4\">\n\
+          <div data-shown=\"failed\" x-show=\"authed && chatsErr\" class=\"rounded-xl border border-warning/40 bg-warning/10 p-4\">\n\
             <div class=\"flex items-start gap-2\">\n\
               <i class=\"ph ph-warning-circle text-lg text-warning shrink-0 mt-0.5\"></i>\n\
               <div class=\"min-w-0\">\n\
@@ -4142,7 +4185,7 @@ document.addEventListener('alpine:init', () => {\n\
           <div x-show=\"!data && !err\" class=\"flex justify-center py-10\"><span class=\"loading loading-dots loading-md opacity-30\"></span></div>\n\
           <div x-show=\"err\" class=\"text-error font-mono\" x-text=\"err\"></div>\n\
           <template x-if=\"data\">\n\
-            <div class=\"min-w-0 flex flex-col flex-1 min-h-0\">\n\
+            <div data-shown=\"content\" class=\"min-w-0 flex flex-col flex-1 min-h-0\">\n\
                 <div class=\"flex flex-wrap items-center gap-1.5 pb-2 shrink-0 min-w-0\" data-part=\"filters\">\n\
                 <div class=\"flex items-center gap-1.5 overflow-x-auto min-w-0 max-w-full\" role=\"group\" aria-label=\"Layers\" data-at=\"code-layers\">\n\
                   <div class=\"join shrink-0 mr-1\" role=\"group\" aria-label=\"Form\" data-at=\"code-form\">\n\
@@ -4310,7 +4353,7 @@ document.addEventListener('alpine:init', () => {\n\
         const missing = [!window.treemap?.view && 'kits/treemap.js', !window.Diagram && 'kits/diagram.js'].filter(Boolean);\n\
         if (missing.length) this.err = 'Not every form can be drawn: ' + missing.join(' and ') + ' did not load.';\n\
       } catch (e) { this.err = 'Code map load failed: ' + window.GH.why(e); window.__note?.(e, { where: 'code-map.js', why: 'The Code tab is empty' }); }\n\
-      if (this.data) this.$nextTick(() => { window.__loadReady?.(this.host === 'view' ? 'code' : 'map'); if (this.sel) this.openTip(); });\n\
+      if (this.data) this.$nextTick(() => { if (this.sel) this.openTip(); });\n\
     },\n\
 \n\
     get hub() { return HUB() + (useRef() === 'main' ? '' : '@' + useRef()); },\n\
@@ -4728,7 +4771,7 @@ document.addEventListener('alpine:init', () => {\n\
     get liveDraw() {\n\
       const ms = new Map(), out = new Map();\n\
       for (const v of window.LoadTiming?.read?.()?.views || window.__loadTiming?.views || [])\n\
-        if (!v.hidden && v.ms != null) ms.set(v.view, Math.max(ms.get(v.view) || 0, v.ms));\n\
+        if (!v.hidden && v.ms != null && (v.kind || 'drawn') === 'drawn') ms.set(v.view, Math.max(ms.get(v.view) || 0, v.ms));\n\
       for (const r of this.data?.routes || []) if (ms.has(r.key)) for (const f of r.files) out.set(f, Math.max(out.get(f) || 0, ms.get(r.key)));\n\
       return out;\n\
     },\n\
@@ -5431,22 +5474,26 @@ document.addEventListener('alpine:init', () => {\n\
     },\n\
 \n\
 \n\
-\n\
-\n\
+ \n\
+ \n\
+ \n\
     toLatest() {\n\
-      for (const s of this.$refs.list?.querySelectorAll('[data-ls-tabs]') || []) {\n\
+      const list = this.$refs.list;\n\
+      if (!list) return;\n\
+      for (const s of list.querySelectorAll('[data-ls-tabs]')) {\n\
         if (s.scrollWidth <= s.clientWidth) continue;\n\
         const pad = s.offsetWidth - s.clientWidth + 4, tabs = [...s.children].map(t => t.offsetWidth).reverse();\n\
         let w = 0;\n\
         for (const t of tabs) { if (w + t + pad > s.offsetWidth) break; w += t; }\n\
         if (w) s.style.maxWidth = (w + pad) + 'px';\n\
       }\n\
-      for (const s of this.$refs.list?.querySelectorAll('[data-cmp]:not([aria-selected=\"true\"]) [data-ls-tabs]') || []) s.scrollLeft = s.scrollWidth;\n\
+      for (const s of list.querySelectorAll('[data-cmp]:not([aria-selected=\"true\"]) [data-ls-tabs]')) s.scrollLeft = s.scrollWidth;\n\
  \n\
-      for (const s of this.$refs.list?.querySelectorAll('[data-ls-tabs]') || []) {\n\
+      for (const s of list.querySelectorAll('[data-ls-tabs]')) {\n\
         if (!s.__fades) { s.__fades = true; s.addEventListener('scroll', () => this.fadeEnds(s), { passive: true }); }\n\
         this.fadeEnds(s);\n\
       }\n\
+      linkedSwiper.mark(list, 'cmp', recordName(this.sel), this.sel);\n\
     },\n\
     fadeEnds(s) {\n\
       const far = s.scrollWidth - s.clientWidth;\n\
@@ -5495,8 +5542,7 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
       this._onScroll = (e) => this.cardScroll(e);\n\
       this.$refs.card.addEventListener('scroll', this._onScroll, true);\n\
-      const keep = () => { linkedSwiper.mark(this.$refs.list, 'cmp', recordName(this.sel), this.sel); this.toLatest(); };\n\
-      requestAnimationFrame(() => requestAnimationFrame(keep));\n\
+      requestAnimationFrame(() => requestAnimationFrame(() => this.toLatest()));\n\
     },\n\
 \n\
 \n\
@@ -5932,7 +5978,7 @@ document.addEventListener('alpine:init', () => {\n\
             <button :class=\"readErr ? '' : 'hidden'\" @click=\"load()\" class=\"btn btn-ghost btn-sm text-base\">Read again</button>\n\
           </div>\n\
 \n\
-          <div x-show=\"!loading && !readErr\" class=\"flex flex-col @3xl:flex-row @3xl:gap-8 @3xl:items-start\">\n\
+          <div data-shown=\"content\" x-show=\"!loading && !readErr\" class=\"flex flex-col @3xl:flex-row @3xl:gap-8 @3xl:items-start\">\n\
 \n\
 \n\
 \n\
@@ -6808,7 +6854,7 @@ document.addEventListener('alpine:init', () => {\n\
           <a x-show=\"address\" :href=\"address\" rel=\"noreferrer\" class=\"btn btn-sm btn-outline shrink-0\">Open <i aria-hidden=\"true\" class=\"ph ph-arrow-up-right\"></i></a>\n\
         </div>\n\
         <template x-if=\"showOverlaps\">\n\
-          <section data-at=\"subject-overlap\" class=\"grid gap-4 min-w-0 @4xl:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)]\">\n\
+          <section data-shown=\"content\" data-at=\"subject-overlap\" class=\"grid gap-4 min-w-0 @4xl:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)]\">\n\
             <div class=\"min-w-0\">\n\
               <div class=\"flex items-baseline justify-between gap-2 flex-wrap mb-2\">\n\
                 <h2 class=\"font-semibold text-base\" x-text=\"networkTotals\"></h2>\n\
@@ -6891,7 +6937,7 @@ document.addEventListener('alpine:init', () => {\n\
           </section>\n\
         </template>\n\
         <template x-if=\"mode==='connections' && selected\">\n\
-          <section class=\"grid gap-x-6 gap-y-4 min-w-0 items-start @5xl:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)_minmax(0,1fr)]\" data-at=\"connection-item\">\n\
+          <section data-shown=\"content\" class=\"grid gap-x-6 gap-y-4 min-w-0 items-start @5xl:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)_minmax(0,1fr)]\" data-at=\"connection-item\">\n\
             <div class=\"min-w-0 @5xl:order-2 rounded-xl border-2 border-base-300 bg-base-200/40 p-3\">\n\
               <button type=\"button\" class=\"btn btn-xs btn-ghost -ml-1 mb-1\" @click=\"navigate({focus:''})\"><i aria-hidden=\"true\" class=\"ph ph-arrow-left\"></i>Back</button>\n\
               <h2 data-picked class=\"font-semibold text-lg leading-tight break-words\"><i class=\"ph mr-1.5 align-[-0.1em] text-base-content/60\" :class=\"icon(selected.type)\" :aria-label=\"selected.type\" :data-title-tip=\"selected.type\"></i><span x-text=\"selected.name\"></span></h2>\n\
@@ -6936,7 +6982,7 @@ document.addEventListener('alpine:init', () => {\n\
           </section>\n\
         </template>\n\
         <template x-if=\"mode==='connections' && !selected && !showOverlaps\">\n\
-          <div class=\"grid gap-x-8 gap-y-5 min-w-0 items-start\" :class=\"(showWall || grouped) && '@4xl:grid-cols-[minmax(22rem,33rem)_minmax(0,1fr)]'\" data-at=\"connection-groups\">\n\
+          <div data-shown=\"content\" class=\"grid gap-x-8 gap-y-5 min-w-0 items-start\" :class=\"(showWall || grouped) && '@4xl:grid-cols-[minmax(22rem,33rem)_minmax(0,1fr)]'\" data-at=\"connection-groups\">\n\
             <div class=\"min-w-0\" x-show=\"showWall || grouped\" data-pattern=\"figure\" data-diagram=\"map-connections\">\n\
               <table class=\"w-full table-fixed text-sm border-separate border-spacing-0.5\">\n\
                 <colgroup><col class=\"w-[7.25rem] @lg:w-40\"><col class=\"w-9 @lg:w-16\"><template x-for=\"c in grid.cols\" :key=\"c.key\"><col></template></colgroup>\n\
@@ -7046,7 +7092,7 @@ document.addEventListener('alpine:init', () => {\n\
                 <a class=\"link link-hover text-base-content/60\" :href=\"r.url\" :aria-label=\"r.repo+' as indexed at '+r.sha\" x-text=\"r.date\"></a></span></template>\n\
               <button type=\"button\" class=\"btn btn-xs btn-ghost\" x-show=\"mode==='coverage' && covPick\" @click=\"covPick=''; refresh()\"><i class=\"ph ph-x\" aria-hidden=\"true\"></i>All repositories</button></div>\n\
             <template x-if=\"mode==='coverage' && !unlinked\">\n\
-              <div>\n\
+              <div data-shown=\"content\">\n\
                 <template x-for=\"t in targets\" :key=\"t.node.id\">\n\
                   <div class=\"py-3 border-t border-base-300 text-sm min-w-0\" data-target>\n\
                     <div class=\"flex items-baseline gap-2 min-w-0\">\n\
@@ -7069,7 +7115,7 @@ document.addEventListener('alpine:init', () => {\n\
               </div>\n\
             </template>\n\
             <template x-if=\"mode!=='coverage' || unlinked\">\n\
-              <div>\n\
+              <div data-shown=\"content\">\n\
                 <div class=\"hidden gap-3 text-xs font-semibold uppercase tracking-wide text-base-content/55 py-2\" :class=\"gridClass && '@2xl:grid '+gridClass\">\n\
                   <template x-for=\"h in heads\" :key=\"h\"><span x-text=\"h\"></span></template>\n\
                 </div>\n\
@@ -7285,7 +7331,12 @@ document.addEventListener('alpine:init', () => {\n\
         });\n\
       },\n\
       get ctx() { return window.__app.mapCtx; },\n\
-      get lens() { return LENSES.includes(this.ctx.groupby) ? this.ctx.groupby : 'program'; },\n\
+\n\
+      get lens() {\n\
+        const {groupby,bucket} = this.ctx;\n\
+        if (LENSES.includes(groupby)) return groupby;\n\
+        return this.ready && window.ConnectionIndex.roles.includes(bucket) && !(window.__app.sidebarPrograms || []).some(p => p.name === bucket) ? 'role' : 'program';\n\
+      },\n\
 \n\
       get grouped() { return ['type','project','repo','role'].includes(this.lens); },\n\
  \n\
@@ -7325,7 +7376,7 @@ document.addEventListener('alpine:init', () => {\n\
       },\n\
       chooseGroup(name) {\n\
         const root = this.$root;\n\
-        this.navigate({bucket:name===this.groupName ? '' : name});\n\
+        this.navigate({groupby:this.lens==='program' ? '' : this.lens,bucket:name===this.groupName ? '' : name});\n\
         this.$nextTick(() => {\n\
           const panel = root.querySelector('[data-results]');\n\
           if (this.groupName && panel && panel.getBoundingClientRect().top > window.innerHeight*.6) panel.scrollIntoView({block:'start'});\n\
@@ -7413,7 +7464,13 @@ document.addEventListener('alpine:init', () => {\n\
         this.navigate({focus:'',bucket:'',subjectkey:'',matchwords:'',nearby:''});\n\
       },\n\
       openLinks() { window.__app.goMapTab('links'); },\n\
-      turn(step) { this.refresh(this.page+step); if (this.showOverlaps) return this.showResults(); this.$root.scrollIntoView({block:'nearest'}); },\n\
+\n\
+\n\
+      turn(step) {\n\
+        const root = this.$root;\n\
+        this.refresh(this.page+step);\n\
+        this.$nextTick(() => root.querySelector('[data-overlap-results] > p, [data-results] strong, [data-at=\"connection-links\"] h2')?.scrollIntoView({block:'nearest'}));\n\
+      },\n\
       ends(r) {\n\
         if (!('field' in r)) return [{side:'File',node:r.a}].concat(r.b ? [{side:'Folder README',node:r.b}] : []);\n\
         const both = [{side:this.focused ? 'Linked from' : 'From',node:r.a},{side:this.focused ? 'Links to' : 'To',node:r.b,missing:r.resolution==='missing'}];\n\
@@ -7972,7 +8029,7 @@ document.addEventListener('alpine:init', () => {\n\
             <a class=\"btn btn-ghost btn-sm gap-1\" :href=\"sourceHref\" target=\"_blank\" rel=\"noopener\"><i class=\"ph ph-github-logo\"></i>Source</a>\n\
           </div>\n\
         </div>\n\
-        <div class=\"alert alert-warning text-sm\" x-show=\"err\" x-text=\"err\"></div>\n\
+        <div class=\"alert alert-warning text-sm\" data-shown=\"failed\" x-show=\"err\" x-text=\"err\"></div>\n\
 \n\
         <template x-if=\"mode === 'sources'\">\n\
           <div class=\"flex flex-col gap-4\">\n\
@@ -7981,7 +8038,7 @@ document.addEventListener('alpine:init', () => {\n\
                 <h3 class=\"text-sm font-semibold text-base-content/70\"><span x-text=\"g.n\"></span> <span class=\"font-normal text-base-content/40\" x-text=\"g.rows.length\"></span></h3>\n\
                 <ul class=\"divide-y divide-[var(--color-base-200)] rounded-box border border-base-200\">\n\
                   <template x-for=\"r in g.rows\" :key=\"r.id\">\n\
-                    <li :data-context-source=\"r.id\" class=\"px-3 py-2\" :class=\"sel === r.id ? 'bg-primary/5' : ''\">\n\
+                    <li data-shown=\"content\" :data-context-source=\"r.id\" class=\"px-3 py-2\" :class=\"sel === r.id ? 'bg-primary/5' : ''\">\n\
                       <div class=\"flex flex-wrap items-baseline gap-x-2 gap-y-0.5\">\n\
                         <button class=\"text-left font-medium hover:text-primary\" @click=\"pick(r.id)\" x-text=\"r.title\"></button>\n\
                         <a class=\"link link-hover font-mono text-xs text-base-content/50 break-all\" :href=\"blob(r.repo, r.path)\" target=\"_blank\" rel=\"noopener\" x-text=\"r.path\" x-show=\"r.path\"></a>\n\
@@ -7999,7 +8056,7 @@ document.addEventListener('alpine:init', () => {\n\
         <template x-if=\"mode === 'invocations'\">\n\
           <ul class=\"divide-y divide-[var(--color-base-200)] rounded-box border border-base-200\">\n\
             <template x-for=\"r in shown\" :key=\"r.id\">\n\
-              <li :data-invocation=\"r.id\" class=\"px-3 py-2\" :class=\"sel === r.id ? 'bg-primary/5' : ''\">\n\
+              <li data-shown=\"content\" :data-invocation=\"r.id\" class=\"px-3 py-2\" :class=\"sel === r.id ? 'bg-primary/5' : ''\">\n\
                 <div class=\"flex items-baseline gap-2\">\n\
                   <button class=\"text-left font-semibold hover:text-primary\" @click=\"pick(r.id)\" x-text=\"r.title\"></button>\n\
                   <span class=\"ml-auto shrink-0 text-xs text-base-content/40\" x-text=\"r.at\"></span>\n\
@@ -8219,7 +8276,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
           <template x-for=\"(p, i) in B.PARTS\" :key=\"p.path\">\n\
-            <div role=\"listitem\" class=\"flex min-w-0 cursor-pointer flex-col gap-1 border-b border-base-200 px-2 py-2\"\n\
+            <div data-shown=\"content\" role=\"listitem\" class=\"flex min-w-0 cursor-pointer flex-col gap-1 border-b border-base-200 px-2 py-2\"\n\
                  :class=\"[isOn(p) ? 'bg-primary/10' : 'hover:bg-base-200/50', p.under ? 'ml-4 border-l-2 border-l-base-300 pl-4' : 'rounded-sm', first(i) && 'mt-6']\" :aria-current=\"isOn(p) ? 'true' : null\"\n\
                  :data-default-part=\"p.path\" @click=\"pick(p.path)\">\n\
               <div class=\"flex min-w-0 items-center gap-2\">\n\
@@ -8346,13 +8403,16 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
  \n\
+\n\
+ \n\
  \n\
 \n\
 \n\
 \n\
 \n\
- \n\
 \n\
+\n\
+ \n\
 \n\
  \n\
 \n\
@@ -8367,10 +8427,10 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 \n\
 \n\
-  const TABS = { gemini: { tab: 'lenovo', item: 'job', rest: { id: 'schedule-runner', file: 'data/design/scheduled-tasks.csv', counts: r => r.runner === 'daemon' && r.status === 'on', tab: 'scheduled', noun: 'rows' } }, 'session-flow': { tab: 'session-processing', item: 'lane' } };\n\
+  const TABS = { gemini: { tab: 'lenovo', item: 'job', rest: { id: 'schedule-runner', file: 'data/design/scheduled-tasks.csv', counts: r => r.runner === 'daemon' && r.status === 'on', tab: 'scheduled', noun: 'rows' } }, 'session-flow': { tab: 'processes', item: 'lane' } };\n\
   const LAYOUTS = ['lanes', 'stages'];\n\
   const registry = () => window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private';\n\
-  const dataRef = () => { const r = new URLSearchParams(location.search).get('data') || ''; return /^[\\w][\\w./-]*$/.test(r) ? r : 'main'; };\n\
+  const dataRef = () => { const r = new URLSearchParams(location.search).get('data') || ''; return /^[\\w][\\w./-]*$/.test(r) ? r : window.GH?.refFor?.(registry()) || 'main'; };\n\
   const hasToken = () => !!window.__app?.hasToken?.();\n\
   const kitReady = () => !!(window.Programs && window.FigureLanes);\n\
   const noted = (e, why) => { window.__note?.(e, { where: 'diagram-map.js', why }); return window.GH.why(e); };\n\
@@ -8382,7 +8442,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
   let FOLLOWED = '';\n\
 \n\
-  const shape = d => ({ key: d.key, label: d.label || d.key, icon: icon(d.icon), caption: d.caption || '', nodes: d.nodes, edges: d.edges, series: d.series || '',\n\
+  const shape = d => ({ key: d.key, label: d.label || d.key, icon: icon(d.icon), caption: d.caption || '', nodes: d.nodes, edges: d.edges, series: Array.isArray(d.series) ? d.series.filter(x => x?.file) : d.series ? [{ label: d.label || d.key, file: d.series }] : [],\n\
     layout: LAYOUTS.includes(d.layout) ? d.layout : '', decl: d.layout === 'lanes' ? d.lanes : d.layout === 'stages' ? d.stages : null,\n\
     bands: typeof d.bands?.by === 'string' && Array.isArray(d.bands.rows) ? d.bands : null });\n\
   async function read() {\n\
@@ -8397,16 +8457,20 @@ document.addEventListener('alpine:init', () => {\n\
       try {\n\
         if (!s.layout) throw new Error('its `layout` is not one of ' + LAYOUTS.join(', '));\n\
         const [nodeRows, edgeRows] = await Promise.all([s.nodes, s.edges].map(rowsOf));\n\
+ \n\
+ \n\
+        const got = [], errs = [];\n\
+        if (s.series.length) await kit(window.DiagramSeries, 'kits/diagram-series.js', s.label + ' shows its jobs in place of its series');\n\
+        await Promise.all(s.series.map(async (x, i) => {\n\
+          try {\n\
+            const one = JSON.parse((await gh.get(x.file)).text);\n\
 \n\
-        let drawn = null, seriesErr = '';\n\
-        if (s.series) try {\n\
-          if (!window.DiagramSeries) await window.gh.load('kits/diagram-series.js');\n\
-          drawn = JSON.parse((await gh.get(s.series)).text);\n\
-\n\
-          if (drawn.told) await kit(window.Told, 'kits/told.js', 'What Gemini is told is left out');\n\
-          if (!window.DiagramSeries.usable(drawn)) throw new Error('it is not in the shape kits/diagram-series.js draws');\n\
-        } catch (e) { drawn = null; seriesErr = s.series + ' did not load: ' + noted(e, s.label + ' shows its jobs in place of its series'); }\n\
-        return { ...s, nodeRows, edgeRows, drawn, seriesErr };\n\
+            if (one.told) await kit(window.Told, 'kits/told.js', 'What Gemini is told is left out');\n\
+            if (!window.DiagramSeries?.usable(one)) throw new Error('it is not in the shape kits/diagram-series.js draws');\n\
+            got[i] = { label: x.label || one.overview.title, s: one, first: !i };\n\
+          } catch (e) { errs.push(x.file + ' did not load: ' + noted(e, (x.label || s.label) + ' is left out of the series')); }\n\
+        }));\n\
+        return { ...s, nodeRows, edgeRows, all: got.filter(Boolean), drawn: got[0]?.s || null, seriesErr: errs.join('; ') };\n\
       } catch (e) { return { ...s, err: s.label + ' did not load: ' + noted(e, s.label + ' is left out') }; }\n\
     }));\n\
     return { diagrams, labels: Object.fromEntries((manifest.programs || []).map(p => [p.name, p.label || p.name])) };\n\
@@ -8414,7 +8478,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
   Alpine.data('diagramMap', (key, { heading = false } = {}) => {\n\
 \n\
-    let strip = null, series = null, refit = null;\n\
+    let strip = null, series = null, refit = null, seriesEl = null, shownAt = 0;\n\
     const at = TABS[key] || {};\n\
     return {\n\
  \n\
@@ -8433,14 +8497,14 @@ document.addEventListener('alpine:init', () => {\n\
             <div x-show=\"error\" class=\"text-error font-mono text-sm break-words\" role=\"alert\" x-text=\"error\"></div>\n\
             <div x-show=\"ready && d?.seriesErr\" class=\"text-error font-mono text-sm break-words\" role=\"alert\" x-text=\"d?.seriesErr\"></div>\n\
             <template x-if=\"ready && d.drawn\">\n\
-              <div class=\"flex flex-col gap-3 min-w-0\">\n\
+              <div data-shown=\"content\" class=\"flex flex-col gap-3 min-w-0\">\n\
                 <template x-if=\"!lanes\"><div data-part=\"series\" data-at=\"${at.tab}-overview\" x-init=\"mountSeries($el)\"></div></template>\n\
                 <button x-show=\"lanes\" type=\"button\" class=\"btn btn-ghost btn-sm max-sm:h-11 self-start gap-1.5 px-2 font-normal text-base-content/70\" data-at=\"${at.tab}-lanes\" @click=\"toggleLanes()\">\n\
                   <i class=\"ph ph-arrow-left text-lg\" aria-hidden=\"true\"></i><span x-text=\"d.drawn.overview.title\"></span></button>\n\
               </div>\n\
             </template>\n\
             <template x-if=\"ready && (lanes || !d.drawn)\">\n\
-              <div class=\"flex flex-col gap-2 min-w-0\">\n\
+              <div data-shown=\"content\" class=\"flex flex-col gap-2 min-w-0\">\n\
                 <p x-show=\"d.caption\" class=\"text-sm text-base-content/60\" data-part=\"caption\" x-text=\"d.caption\"></p>\n\
                 <div class=\"grid grid-cols-1 @3xl:grid-cols-[auto_minmax(0,1fr)] @5xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] gap-4 items-start min-w-0\" data-figure-swiper data-part=\"columns\"\n\
                      @click=\"choose($event)\" @keydown.enter=\"chooseKey($event)\" @keydown.space=\"chooseKey($event)\">\n\
@@ -8454,8 +8518,9 @@ document.addEventListener('alpine:init', () => {\n\
             </template>\n\
           </div>`);\n\
         this.load();\n\
-\n\
-        this.$watch(() => this.asked, id => { if (this.land(id)) return; const to = id || this.items[0]?.id; if (to && to !== this.pick) this.show(to); });\n\
+ \n\
+ \n\
+        this.$watch(() => this.asked, () => { const id = this.asked; if (this.land(id)) return; const to = id || this.items[0]?.id; if (to && to !== this.pick) this.show(to); });\n\
       },\n\
       destroy() { strip?.destroy?.(); strip = null; this.dropSeries(); },\n\
 \n\
@@ -8529,9 +8594,10 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
       land(id) {\n\
         if (!this.ready || !this.d.drawn) return false;\n\
-        if (window.DiagramSeries.find(this.d.drawn, id)) {\n\
+        const n = this.holding(id);\n\
+        if (n >= 0) {\n\
           if (this.lanes) { strip?.destroy?.(); strip = null; this.lanes = false; }\n\
-          series?.show(id);\n\
+          if (series && n !== shownAt) this.among(n, id); else series?.show(id);\n\
           return true;\n\
         }\n\
         if (id && this.items.some(x => x.id === id)) { this.dropSeries(); this.lanes = true; }\n\
@@ -8548,18 +8614,32 @@ document.addEventListener('alpine:init', () => {\n\
           this.paneFit?.(el, wide ? 560 : 460);\n\
         };\n\
         size();\n\
-        series = window.DiagramSeries.attach(el, this.d.drawn, {\n\
-          data: registry() + '@' + dataRef(), sel: this.asked, onPick: id => this.picked(id),\n\
-          action: { icon: 'ph-code', title: 'Every job, with its scripts', onClick: () => this.toggleLanes() },\n\
-        });\n\
-        refit = size;\n\
+        seriesEl = el; refit = size;\n\
+        this.among(Math.max(0, this.holding(this.asked)), this.asked);\n\
         window.addEventListener('resize', refit);\n\
 \n\
         requestAnimationFrame(() => requestAnimationFrame(() => refit === size && size()));\n\
       },\n\
+\n\
+      holding(id) { return this.d.all.findIndex(x => window.DiagramSeries.find(x.s, id)); },\n\
+\n\
+      among(n, sel) {\n\
+        const all = this.d.all;\n\
+        series?.destroy(); shownAt = n;\n\
+        series = window.DiagramSeries.attach(seriesEl, all[n].s, {\n\
+          data: registry() + '@' + dataRef(), sel, onPick: id => this.picked(id),\n\
+          ...(all[n].first ? { action: { icon: 'ph-code', title: 'Every job, with its scripts', onClick: () => this.toggleLanes() } } : {}),\n\
+ \n\
+          ...(all.length > 1 ? { among: { labels: all.map(x => x.label), on: n, onPick: (to, zone) => {\n\
+            const cards = all[to].s.decks[0].cards, id = (zone && cards.find(c => c.zone === zone) || cards[0]).id;\n\
+            this.among(to, id); this.picked(id);\n\
+            seriesEl.querySelector('[role=\"radio\"][aria-checked=\"true\"]')?.focus({ preventScroll: true });\n\
+          } } } : {}),\n\
+        });\n\
+      },\n\
       dropSeries() {\n\
         if (refit) window.removeEventListener('resize', refit);\n\
-        series?.destroy(); series = refit = null;\n\
+        series?.destroy(); series = refit = seriesEl = null;\n\
       },\n\
       toggleLanes() {\n\
         strip?.destroy?.(); strip = null;\n\
@@ -9321,7 +9401,7 @@ ${SESSIONS('ml-[1.625rem]')}\n\
         <p x-show=\"leftOut\" class=\"text-sm text-error break-words\" x-text=\"leftOut\" :data-title-tip=\"leftTip || null\" data-docs-unread></p>\n\
 \n\
 <!--CONTROLS-->\n\
-        <p x-show=\"!loading && token && !shown.length && !(PROPS && !calls.length && (error || leftOut))\" class=\"text-base text-base-content/60\"\n\
+        <p data-shown=\"empty\" x-show=\"!loading && token && !shown.length && !(PROPS && !calls.length && (error || leftOut))\" class=\"text-base text-base-content/60\"\n\
            x-text=\"PROPS && !calls.length ? 'No documentation is held.' : 'No document matches.'\"></p>\n\
 \n\
         <div class=\"flex min-w-0 flex-col gap-2 rounded data-[pill-armed]:outline-2 data-[pill-armed]:outline-dashed data-[pill-armed]:-outline-offset-1 data-[pill-armed]:outline-[color-mix(in_oklab,var(--color-primary)_55%,transparent)] data-[pill-over]:outline-solid data-[pill-over]:outline-[var(--color-primary)] data-[pill-over]:bg-primary/10\" data-pattern=\"list\" data-part=\"list\" data-group-drop\n\
@@ -10691,10 +10771,12 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
-\n\
+ \n\
+ \n\
   const addressRecord = (view, legacy) => {\n\
-    const p = new URLSearchParams(location.search);\n\
-    const own = p.get('view') === view && !(view === 'sessions' && ['repos', 'compactions'].includes(p.get('tab') || p.get('lens')));\n\
+    const p = new URLSearchParams(location.search), here = p.get('view') === view;\n\
+    if (view === 'sessions' && !here) return '';\n\
+    const own = here && !(view === 'sessions' && ['repos', 'compactions'].includes(p.get('tab') || p.get('lens')));\n\
     return (own && p.get('item')) || p.get(legacy) || '';\n\
   };\n\
 \n\
@@ -11094,8 +11176,9 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
           <div x-show=\"isActivityTab\" data-activity-tabs class=\"flex items-center gap-1 mb-4\">\n\
-          <div x-effect=\"tab; requestAnimationFrame(() => $el.querySelector('[role=tab][aria-selected=true]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }))\"\n\
+          <div x-init=\"keepTabShown($el)\" x-effect=\"tab; requestAnimationFrame(() => showTab($el))\"\n\
                class=\"flex min-w-0 items-center gap-2 -mx-1 px-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
+\n\
 \n\
 \n\
 \n\
@@ -11875,6 +11958,16 @@ document.addEventListener('alpine:init', function() {\n\
         else if (pane === 'writes') this.writeKind = '';\n\
         else if (pane === 'chats') chatsPane?.clearChatChips();\n\
         if (pane !== this.tab) this.goSub(pane);\n\
+      },\n\
+ \n\
+      showTab(row){\n\
+        const t = row.querySelector('[role=tab][aria-selected=true]')?.getBoundingClientRect(), r = row.getBoundingClientRect();\n\
+        if (t) row.scrollLeft += Math.min(0, t.left - r.left) || Math.max(0, t.right - r.right);\n\
+      },\n\
+      keepTabShown(row){\n\
+        if (!window.ResizeObserver) return;\n\
+        const seen = new ResizeObserver(() => this.showTab(row));\n\
+        for (const el of [row, ...row.querySelectorAll('[role=tablist]')]) seen.observe(el);\n\
       },\n\
       goSub(key){\n\
         const s = window.__app, p = paneOf(key);\n\
@@ -13070,9 +13163,12 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
  \n\
  \n\
+ \n\
+ \n\
 \n\
+      seeEscape(){ this._overStrip = !!(window.swipeDeck?.top?.() || this.branchTip || this.geminiTip || this.timeMenu); },\n\
       escapeStrip(kind){\n\
-        if (this.tab === kind && this.strips[kind] && !window.swipeDeck?.top?.() && !this.branchTip && !this.geminiTip && !this.timeMenu) this.closeStrip(kind);\n\
+        if (this.tab === kind && this.strips[kind] && !this._overStrip) this.closeStrip(kind);\n\
       },\n\
 \n\
 \n\
@@ -14436,6 +14532,14 @@ const FLOOR_VIEWS = [\n\
 \n\
 \n\
  \n\
+const FLOOR_ROWS = {\n\
+  branches: '[data-fab-floor-branch], [data-fab-floor-landed], [x-text=\"floorBranchesNote\"]', new: '[data-fab-page-row]', search: '[data-fab-search-hit]',\n\
+  threads: '[data-fab-thread]', matters: '[data-fab-matter]', standing: '[data-fab-front-session]', prompts: '[data-fab-prompt]',\n\
+  finds: '[data-fab-find]', questions: '[data-fab-question]', stage: '[data-fab-stage-bar], [data-fab-stage-away]', traffic: '[data-fab-floor-traffic-view] > *',\n\
+};\n\
+\n\
+\n\
+ \n\
  \n\
 \n\
  \n\
@@ -15039,8 +15143,13 @@ const registerFab = function() {\n\
 \n\
       TABS: FAB_SIDEBAR_TABS,\n\
 \n\
+\n\
+      _timeTab() {\n\
+        window.__loadPlace?.('sidebar: ' + this.activeTab, () => this.$root.querySelector('[data-fab-pane=\"' + this.activeTab + '\"]'));\n\
+      },\n\
       setTab(key) {\n\
         this.activeTab = key;\n\
+        this._timeTab();\n\
         this.noteViewportFit();\n\
         const t = this.TABS.find(x => x.key === key);\n\
         if (t && typeof this[t.on] === 'function') this[t.on]();\n\
@@ -15441,7 +15550,7 @@ const registerFab = function() {\n\
           this.subjectLabel = s.label || '';\n\
           this.repo = s.repo || '';\n\
           this.path = s.path || '';\n\
-          this.ref = s.ref || 'main';\n\
+          this.ref = s.ref || '';\n\
           this.subjectBranch = s.branch || '';\n\
  \n\
 \n\
@@ -15493,7 +15602,9 @@ const registerFab = function() {\n\
 \n\
 \n\
  \n\
-        const refChanged = this.repo !== was.repo || this.ref !== was.ref;\n\
+\n\
+        const named = (ref) => ref || this.defaultBranch || 'main';\n\
+        const refChanged = this.repo !== was.repo || named(this.ref) !== named(was.ref);\n\
         const pathChanged = this.path !== was.path;\n\
         if (this.repo !== was.repo) this._scanForget();\n\
         if (refChanged) {\n\
@@ -15646,7 +15757,10 @@ const registerFab = function() {\n\
  \n\
       longPress() {\n\
         this.walkChoice = false;\n\
-        if (!this.radial) this.openRadial();\n\
+        if (!this.radial) {\n\
+          window.__loadPlace?.('ring', () => this.$root.querySelector('[data-fab-radial]'), { rows: '[data-fab-radial-item]' });\n\
+          this.openRadial();\n\
+        }\n\
         return true;\n\
       },\n\
 \n\
@@ -16037,6 +16151,7 @@ const registerFab = function() {\n\
         this.refreshLayers();\n\
         this._crumb('open');\n\
         this.open = true;\n\
+        this._timeTab();\n\
         if (this.bottom && this._narrow()) this.closeFloor();\n\
 \n\
  \n\
@@ -16306,6 +16421,10 @@ const registerFab = function() {\n\
         if (!this.FLOOR_SUBJECTS.includes(tab) && !this.FLOOR_TOOLS.includes(tab)) tab = this.FLOOR_HOME;\n\
         if (!this.bottom) this._bottomRead();\n\
         this.bottomBuilt = true;\n\
+        const shown = tab === 'prompts' ? this.floorList : tab;\n\
+        if (FLOOR_ROWS[shown] && (tab !== this.bottom || tab === 'prompts')) {\n\
+          window.__loadPlace?.('floor: ' + shown, () => this.$root.querySelector('[data-fab-floor-page=\"' + tab + '\"]'), { rows: FLOOR_ROWS[shown] });\n\
+        }\n\
         this._floorFiles(tab);\n\
         this.bottom = tab;\n\
         if (this.open && this._narrow()) this.close();\n\
@@ -16463,7 +16582,7 @@ const registerFab = function() {\n\
  \n\
  \n\
  \n\
-        if (this.viaToss) return this._offDefault(this.ref || 'main');\n\
+        if (this.viaToss) return this._offDefault(this.ref);\n\
  \n\
  \n\
 \n\
@@ -16595,7 +16714,7 @@ const registerFab = function() {\n\
           if (surface?.root?.isConnected) {\n\
             const s = this._resolveSubject(w.__tossSubject);\n\
             if (s && (s.repo || s.local)) {\n\
-              out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || 'main',\n\
+              out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || '',\n\
                 local: !!s.local, label: s.label || '', route: s.route || '', via: s.via || null,\n\
                 lib: this._inlineLib(surface, s) });\n\
             }\n\
@@ -16623,7 +16742,7 @@ const registerFab = function() {\n\
             let s = null;\n\
             try { s = this._resolveSubject(w.__tossSubject); } catch (e) {}\n\
             if (!s || !(s.repo || s.local)) break;\n\
-            out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || 'main',\n\
+            out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || '',\n\
                        local: !!s.local, label: s.label || '', route: s.route || '',\n\
                        via: s.via || null, named: false,\n\
                        lib: this._libOf(kid.win, (s.via && s.via.repo) || s.repo || '', (s.via && s.via.ref) || s.ref || 'main',\n\
@@ -16641,7 +16760,7 @@ const registerFab = function() {\n\
           const same = out.some(L => !L.sealed && L.repo === (own.repo || '')\n\
                                      && (L.path || '') === (own.path || ''));\n\
           if (!same) {\n\
-            out.push({ repo: own.repo || '', path: own.path || '', ref: own.ref || 'main',\n\
+            out.push({ repo: own.repo || '', path: own.path || '', ref: own.ref || '',\n\
                        local: !!own.local, label: own.label || '', route: own.route || '',\n\
                        via: own.via || null });\n\
           }\n\
@@ -16698,7 +16817,7 @@ const registerFab = function() {\n\
         this.layerIndex = i;\n\
         this.repo = L.repo || '';\n\
         this.path = L.path || '';\n\
-        this.ref = L.ref || 'main';\n\
+        this.ref = L.ref || '';\n\
         this.subjectLocal = !!L.local;\n\
         this.subjectLabel = L.label || '';\n\
         this.subjectRoute = L.route || '';\n\
@@ -19661,7 +19780,8 @@ function registerFloorFinds() {\n\
     _floorFindsMark() { this._findHitStates(this.floorFinds.filter(f => seen.has(f.id)).flatMap(f => f.hits)); },\n\
  \n\
 \n\
- \n\
+\n\
+\n\
  \n\
  \n\
 \n\
@@ -19676,7 +19796,7 @@ function registerFloorFinds() {\n\
           const hit = r => ({ ...r, icon: (L.HITS[r.kind] || {}).icon || 'ph-link', glyph: this._hitGlyph(r, seats || {}),\n\
                               after: r.after && r.after.startsWith(r.label) ? r.after.slice(r.label.length).trim() : r.after });\n\
           return {\n\
-            id: String(it.id), n: Number.isInteger(it.n) && it.n > 0 ? it.n : 0, more,\n\
+            id: String(it.id), n: Number.isInteger(it.n) && it.n > 0 ? it.n : 0, more, dish: it.kind === 'dish',\n\
             asked: this._askedMark(L.askedIn(it), seats),\n\
             ask: String(it.ask || '').trim(), backfill: it.backfill === true,\n\
             all: L.hitRows(it, true).rows.map(hit),\n\
@@ -19706,9 +19826,9 @@ function registerFloorFinds() {\n\
       });\n\
     },\n\
     template: `\n\
-          <div x-show=\"floorFindsError &amp;&amp; !floorFinds.length\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorFindsError\"></div>\n\
+          <div data-shown=\"failed\" x-show=\"floorFindsError &amp;&amp; !floorFinds.length\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorFindsError\"></div>\n\
           <div x-show=\"!floorFindsError &amp;&amp; floorFindsLoading &amp;&amp; !floorFinds.length\" class=\"text-sm text-base-content/50 px-1 py-2\">Reading the finds…</div>\n\
-          <div x-show=\"!floorFindsError &amp;&amp; !floorFindsLoading &amp;&amp; floorFindsAt &amp;&amp; !floorFinds.length\" class=\"text-sm text-base-content/50 px-1 py-2\">No find is logged.</div>\n\
+          <div data-shown=\"empty\" x-show=\"!floorFindsError &amp;&amp; !floorFindsLoading &amp;&amp; floorFindsAt &amp;&amp; !floorFinds.length\" class=\"text-sm text-base-content/50 px-1 py-2\">No find is logged.</div>\n\
           <ul x-show=\"floorFinds.length\" class=\"grid gap-x-6 @2xl:grid-cols-2\" role=\"list\" aria-label=\"Finds\">\n\
             <template x-for=\"f in floorFinds.slice(0, floorReach.finds)\" :key=\"f.id\">\n\
               <li class=\"flex flex-col gap-0.5 min-w-0 py-1.5 border-b border-base-300\" :data-fab-find=\"f.id\" x-init=\"floorFindWatch($el)\"\n\
@@ -19720,6 +19840,7 @@ function registerFloorFinds() {\n\
                      :aria-expanded=\"findTip &amp;&amp; findTip.id === f.id &amp;&amp; !findTip.kind ? 'true' : 'false'\"\n\
                      class=\"min-w-0 flex-1 truncate text-left text-sm text-base-content/80 rounded hover:text-primary cursor-pointer [&_strong]:font-semibold [&_strong]:text-base-content\"\n\
                      x-html=\"f.cueHtml\" :aria-label=\"(f.n ? 'F' + f.n + ' ' : '') + f.cuePlain\"></button>\n\
+                  <span x-show=\"f.dish\" class=\"shrink-0 self-center flex text-base-content/60\" data-fab-find-dish role=\"img\" aria-label=\"Asked for everything on the topic\" data-title-tip=\"Asked for everything on the topic\"><i class=\"ph ph-bowl-food text-sm\" aria-hidden=\"true\"></i></span>\n\
                   <span class=\"shrink-0 font-mono text-xs tabular-nums text-base-content/50\" x-text=\"f.age\" :data-title-tip=\"f.when\" data-fab-find-age></span>\n\
                 </div>\n\
                 <div class=\"flex flex-col min-w-0 ml-10\" role=\"list\" :aria-label=\"'Found for ' + (f.n ? 'F' + f.n : 'this find')\" data-fab-find-hits>\n\
@@ -20153,10 +20274,10 @@ function registerFloorMatters() {\n\
                   data-title-tip=\"Counts from the Words audit until the holds are read\"></span>\n\
             <span x-show=\"mattersAsOf\" class=\"ml-auto text-xs text-base-content/50\" data-fab-matters-asof x-text=\"mattersAsOf &amp;&amp; clockNow ? 'as of ' + window.GH.ago(mattersAsOf) : ''\"></span>\n\
           </div>\n\
-          <div x-show=\"mattersError\" class=\"shrink-0 text-sm text-base-content/60 px-1 py-2\" x-text=\"mattersError\"></div>\n\
+          <div data-shown=\"failed\" x-show=\"mattersError\" class=\"shrink-0 text-sm text-base-content/60 px-1 py-2\" x-text=\"mattersError\"></div>\n\
           <div x-show=\"mattersLeftOut\" class=\"shrink-0 text-sm text-error px-1 py-1 break-words\" x-text=\"mattersLeftOut?.text\" :data-title-tip=\"mattersLeftOut?.tip || null\" data-fab-matters-unread></div>\n\
           <div x-show=\"!mattersError &amp;&amp; mattersLoading &amp;&amp; !mattersSections.length\" class=\"shrink-0 text-sm text-base-content/50 px-1 py-2\">Reading the propositions…</div>\n\
-          <div x-show=\"!mattersError &amp;&amp; !mattersLoading &amp;&amp; mattersAt &amp;&amp; !mattersItems.length &amp;&amp; !mattersLeftOut\" class=\"shrink-0 text-sm text-base-content/50 px-1 py-2\">No proposition is open.</div>\n\
+          <div data-shown=\"empty\" x-show=\"!mattersError &amp;&amp; !mattersLoading &amp;&amp; mattersAt &amp;&amp; !mattersItems.length &amp;&amp; !mattersLeftOut\" class=\"shrink-0 text-sm text-base-content/50 px-1 py-2\">No proposition is open.</div>\n\
           <div x-show=\"mattersSections.length\" class=\"flex-1 min-h-0 overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable] flex flex-col gap-2 pb-2\" aria-label=\"Proposition docket\" data-fab-matters-list>\n\
             <template x-for=\"(s, si) in mattersParts\" :key=\"s.key\">\n\
               <section class=\"grid content-start gap-x-6 @2xl:grid-cols-2\" :class=\"si ? 'border-t-2 border-base-300 pt-1' : ''\" :data-fab-matters-section=\"s.key\" :aria-label=\"s.docs ? s.label : mattersMark(s.key).tip\">\n\
@@ -20545,9 +20666,9 @@ function registerFloorPrompts() {\n\
       this.floorParts.finds?.apply?.();\n\
     },\n\
     template: `\n\
-          <div x-show=\"floorPromptsError &amp;&amp; !floorPrompts.length\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorPromptsError\"></div>\n\
+          <div data-shown=\"failed\" x-show=\"floorPromptsError &amp;&amp; !floorPrompts.length\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorPromptsError\"></div>\n\
           <div x-show=\"!floorPromptsError &amp;&amp; floorPromptsLoading &amp;&amp; !floorPrompts.length\" class=\"text-sm text-base-content/50 px-1 py-2\">Reading the prompts…</div>\n\
-          <div x-show=\"!floorPromptsError &amp;&amp; !floorPromptsLoading &amp;&amp; floorPromptsAt &amp;&amp; !floorPrompts.length\" class=\"text-sm text-base-content/50 px-1 py-2\">No prompt is indexed.</div>\n\
+          <div data-shown=\"empty\" x-show=\"!floorPromptsError &amp;&amp; !floorPromptsLoading &amp;&amp; floorPromptsAt &amp;&amp; !floorPrompts.length\" class=\"text-sm text-base-content/50 px-1 py-2\">No prompt is indexed.</div>\n\
           <ul x-show=\"floorPrompts.length\" class=\"grid gap-x-6 @2xl:grid-cols-2\" role=\"list\" aria-label=\"Prompts\">\n\
             <template x-for=\"p in floorPrompts\" :key=\"p.id\">\n\
               <li class=\"flex items-center gap-x-1.5 min-w-0 px-1 py-1 border-b border-base-300\" :data-fab-prompt=\"p.id\"\n\
@@ -20722,9 +20843,9 @@ function registerFloorQuestions() {\n\
       });\n\
     },\n\
     template: `\n\
-          <div x-show=\"floorQuestionsError &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorQuestionsError\"></div>\n\
+          <div data-shown=\"failed\" x-show=\"floorQuestionsError &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorQuestionsError\"></div>\n\
           <div x-show=\"!floorQuestionsError &amp;&amp; floorQuestionsLoading &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/50 px-1 py-2\">Reading the questions…</div>\n\
-          <div x-show=\"!floorQuestionsError &amp;&amp; !floorQuestionsLoading &amp;&amp; floorQuestionsAt &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/50 px-1 py-2\">No question is logged.</div>\n\
+          <div data-shown=\"empty\" x-show=\"!floorQuestionsError &amp;&amp; !floorQuestionsLoading &amp;&amp; floorQuestionsAt &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/50 px-1 py-2\">No question is logged.</div>\n\
           <ul x-show=\"floorQuestions.length\" class=\"grid gap-x-6 @2xl:grid-cols-2\" role=\"list\" aria-label=\"Questions\">\n\
             <template x-for=\"q in floorQuestions\" :key=\"q.id\">\n\
               <li class=\"flex items-center gap-x-2 min-w-0 px-1 py-1 border-b border-base-300\" :data-fab-question=\"q.id\" :data-times=\"q.times\"\n\
@@ -20839,9 +20960,9 @@ function registerFloorStanding() {\n\
     loadStanding(force) {\n\
       return this._readList(this, 'standing', { what: 'the session index', every: 300000, force,\n\
         unsigned: 'Save a GitHub token to read the standing sessions: the session index is in a private repository.' }, async (token) => {\n\
-        const [W, S] = await Promise.all([this._watchKits(), this._need('kits/state-files.js', 'StateFiles'), this._selfLoad('kits/closing-state.js', () => !!window.ClosingState)]);\n\
+        const [W, S, K] = await Promise.all([this._watchKits(), this._need('kits/state-files.js', 'StateFiles'), this._need('kits/kept-files.js', 'KeptFiles'), this._selfLoad('kits/closing-state.js', () => !!window.ClosingState)]);\n\
         const [reg, bg] = ['main', 'background'].map(ref => new window.GH({ token, repo: this.noteRegistry(), ref })), left = [], LINES = 'closing lines';\n\
-        const lines = this.standingList.length ? {} : (await window.KeptFiles.recall(bg, [LINES])).get(LINES) || {};\n\
+        const lines = this.standingList.length ? {} : (await K.recall(bg, [LINES])).get(LINES) || {};\n\
         const early = (doc) => { if (!this.standingList.length) this.standingList = W.standing(doc?.rows).map(p => ({ ...p, last: lines[p.id], pending: !lines[p.id] })); };\n\
         const list = W.standing((await S.read(reg, 'state/sessions.json', { fresh: !!force, draw: early })).doc?.rows);\n\
 \n\
@@ -20862,7 +20983,7 @@ function registerFloorStanding() {\n\
         }\n\
         await lastOf(late);\n\
         this.standingList = list;\n\
-        window.KeptFiles.remember(bg, [[LINES, Object.fromEntries(list.filter(p => p.last).map(p => [p.id, p.last]))]]);\n\
+        K.remember(bg, [[LINES, Object.fromEntries(list.filter(p => p.last).map(p => [p.id, p.last]))]]);\n\
         this.standingLeft = window.GH.leftOut(left, 'closing line');\n\
       });\n\
     },\n\
@@ -20887,10 +21008,10 @@ function registerFloorStanding() {\n\
     },\n\
     template: `\n\
     <section class=\"flex flex-col gap-1 min-w-0 h-full\" data-fab-floor-standing>\n\
-      <div x-show=\"standingError\" class=\"text-sm text-base-content/60 px-1\" x-text=\"standingError\"></div>\n\
+      <div data-shown=\"failed\" x-show=\"standingError\" class=\"text-sm text-base-content/60 px-1\" x-text=\"standingError\"></div>\n\
       <div x-show=\"standingLeft\" class=\"text-sm text-error px-1\" x-text=\"standingLeft?.text\" :data-title-tip=\"standingLeft?.tip || null\" data-fab-standing-left></div>\n\
       <div x-show=\"!standingError &amp;&amp; standingLoading &amp;&amp; !standingList.length\" class=\"text-sm text-base-content/50 px-1\">Reading the session index…</div>\n\
-      <div x-show=\"!standingError &amp;&amp; !standingLoading &amp;&amp; standingAt &amp;&amp; !standingList.length\" class=\"text-sm text-base-content/50 px-1\">No session is standing.</div>\n\
+      <div data-shown=\"empty\" x-show=\"!standingError &amp;&amp; !standingLoading &amp;&amp; standingAt &amp;&amp; !standingList.length\" class=\"text-sm text-base-content/50 px-1\">No session is standing.</div>\n\
       <ul class=\"flex-1 min-h-0 overflow-y-auto overscroll-y-contain content-start grid gap-x-6 @2xl:grid-cols-2\" role=\"list\" aria-label=\"Standing sessions\" data-fab-standing-list>\n\
         <template x-for=\"p in standingRows\" :key=\"p.id\">\n\
           <li class=\"min-w-0 flex flex-col border-b border-base-300\" data-fab-front-session :data-ask=\"p.ask\">\n\
@@ -21065,10 +21186,10 @@ function registerFloorThreads() {\n\
       else window.open(t.href, '_blank', 'noopener');\n\
     },\n\
     template: `\n\
-          <div x-show=\"floorThreadsError\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorThreadsError\"></div>\n\
+          <div data-shown=\"failed\" x-show=\"floorThreadsError\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorThreadsError\"></div>\n\
           <div x-show=\"!floorThreadsError &amp;&amp; floorThreadsLoading &amp;&amp; !floorThreads.length\" class=\"text-sm text-base-content/50 px-1 py-2\">Reading the threads…</div>\n\
           <div x-show=\"floorThreadsLeft\" class=\"text-sm text-error px-1 py-1\" x-text=\"floorThreadsLeft?.text\" :data-title-tip=\"floorThreadsLeft?.tip || null\" data-fab-threads-left></div>\n\
-          <div x-show=\"!floorThreadsError &amp;&amp; !floorThreadsLoading &amp;&amp; floorThreadsAt &amp;&amp; !floorThreads.length &amp;&amp; !floorThreadsLeft\" class=\"text-sm text-base-content/50 px-1 py-2\">No inquiry is open.</div>\n\
+          <div data-shown=\"empty\" x-show=\"!floorThreadsError &amp;&amp; !floorThreadsLoading &amp;&amp; floorThreadsAt &amp;&amp; !floorThreads.length &amp;&amp; !floorThreadsLeft\" class=\"text-sm text-base-content/50 px-1 py-2\">No inquiry is open.</div>\n\
           <div x-show=\"floorThreads.length\" class=\"flex items-baseline gap-2 px-1 pb-1 text-xs text-base-content/60\" data-fab-threads-head>\n\
             <span class=\"tabular-nums\" x-text=\"floorThreads.length + (floorThreadsSource === 'workthreads' ? (floorThreads.length === 1 ? ' workthread' : ' workthreads') : (floorThreads.length === 1 ? ' open inquiry' : ' open inquiries'))\"></span>\n\
             <span x-show=\"floorThreadsMade\" class=\"font-mono tabular-nums text-base-content/50\" x-text=\"'listed ' + window.GH.agoShort(floorThreadsMade)\" :data-title-tip=\"'Listed ' + floorThreadsMade + (floorThreadsEngine ? ' by ' + floorThreadsEngine : '')\" data-fab-threads-made></span>\n\
@@ -21144,7 +21265,9 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
               <div class=\"relative bg-base-200/40 border-b border-base-300 aspect-[16/10] overflow-hidden\" data-part=\"body\">\n\
                 <a :href=\"p.href\" x-show=\"p.view==='shot'\" class=\"block w-full h-full\">\n\
-                  <img :src=\"p.thumb\" :alt=\"p.label\" loading=\"lazy\"\n\
+\n\
+\n\
+                  <img :src=\"p.thumb || null\" :alt=\"p.label\" loading=\"lazy\"\n\
                        class=\"w-full h-full object-cover object-top\"\n\
                        @error=\"p.shotMissing = true; p.shotWhy = 'failed'\" x-show=\"!p.shotMissing\">\n\
                   <div x-show=\"p.shotMissing\"\n\
@@ -21852,6 +21975,7 @@ document.addEventListener('alpine:init', function () {\n\
       'web-tools-matters': { label: 'Matters', src: 'lib/kits/matters.js' },\n\
       'web-tools-errand-files': { label: 'Files errands name', src: 'lib/alpineComponents/lists-view.js' },\n\
       'web-tools-traffic-store': { label: 'Stored traffic files', src: 'lib/kits/traffic-log.js' },\n\
+      'web-tools-load-timing': { label: 'Filed load times', src: 'lib/kits/filed-times.js' },\n\
       'web-tools-looks': { label: 'Walkthroughs the Rendered view has read', src: 'lib/alpineComponents/looks.js' },\n\
       'web-tools-thumbs': { label: 'Page thumbnails', src: 'the app shell' },\n\
       'demo-persistence': { label: 'The persistence kit\\'s page', src: 'lib/kits/demos/persistence.html' },\n\
@@ -21984,7 +22108,7 @@ document.addEventListener('alpine:init', function () {\n\
           </div>\n\
 \n\
           <div x-show=\"tab === 'token'\" class=\"flex-1 min-h-0 overflow-y-auto overscroll-contain\">\n\
-            <div class=\"max-w-5xl flex flex-col gap-3 pb-4\" data-pattern=\"fields\">\n\
+            <div class=\"max-w-5xl flex flex-col gap-3 pb-4\" data-shown=\"content\" data-pattern=\"fields\">\n\
               <div class=\"text-sm text-base-content/60\" x-text=\"contextLine\"></div>\n\
               <div class=\"flex flex-wrap items-center gap-2\">\n\
                 <label class=\"input input-bordered input-sm flex items-center gap-2 flex-1 min-w-56\">\n\
@@ -23606,6 +23730,8 @@ document.addEventListener('alpine:init', function () {\n\
       }\n\
       this.markWaiting();\n\
       this.redraw();\n\
+\n\
+      for (const el of this.el('card')?.querySelectorAll('[data-calls-for]') || []) this.paintCalls(el.dataset.callsFor);\n\
     },\n\
 \n\
  \n\
@@ -23938,12 +24064,15 @@ document.addEventListener('alpine:init', function () {\n\
                            String(c.addresses || '').trim());\n\
     },\n\
 \n\
+\n\
     paintCalls(id) {\n\
       const r = this.rowOf(id);\n\
       if (!r) return;\n\
+      const html = this.callsPanel(r);\n\
       for (const el of document.querySelectorAll('[data-calls-for=\"' + CSS.escape(id) + '\"]')) {\n\
-        el.innerHTML = this.callsPanel(r);\n\
-        el.hidden = !el.innerHTML;\n\
+        if (el.__calls !== html) { el.innerHTML = el.__calls = html; el.hidden = !html; }\n\
+        const { opts } = window.Alpine.$data(el.nextElementSibling);\n\
+        if (opts) opts.headHtml = this.briefHead(r);\n\
       }\n\
     },\n\
 \n\
@@ -24336,8 +24465,8 @@ document.addEventListener('alpine:init', function () {\n\
       const calls = document.createElement('div');\n\
       calls.dataset.callsFor = id;\n\
       calls.className = 'mb-2 max-sm:px-[10px]';\n\
-      calls.innerHTML = this.callsPanel(r);\n\
-      calls.hidden = !calls.innerHTML;\n\
+      calls.innerHTML = calls.__calls = this.callsPanel(r);\n\
+      calls.hidden = !calls.__calls;\n\
       this.loadClosed(r);\n\
       const slot = document.createElement('div');\n\
       slot.className = 'flex min-w-0 flex-col';\n\
@@ -24366,6 +24495,7 @@ document.addEventListener('alpine:init', function () {\n\
         this._swiper?.pick(sib, 'follow');\n\
       }, true);\n\
     },\n\
+    briefHead(r) { return [this.callBadge(r, true), this.subjectFlair(r)].filter(Boolean).join(''); },\n\
  \n\
 \n\
  \n\
@@ -24373,7 +24503,7 @@ document.addEventListener('alpine:init', function () {\n\
       return {\n\
         id: r.id, text: TEXT.get(r.id), repo: this.registry(), ref: 'main', path: r.file, inView: true,\n\
         shared: { textOf: (id) => TEXT.get(id), callOf: (id) => CALLS.get(id) },\n\
-        headHtml: [this.callBadge(r, true), this.subjectFlair(r)].filter(Boolean).join(''),\n\
+        headHtml: this.briefHead(r),\n\
         tailHtml: this.pageLink(r, true), acted: window.InquiryRecords.acted(r),\n\
         reader: (box, text) => this.readRecord(box, r, text),\n\
         mark: (name, tip) => (this.progs[name] ? this.programMark(name, 'size-5', tip) : ''),\n\
@@ -25091,6 +25221,8 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
       const sized = new ResizeObserver(again), styled = new MutationObserver(again);\n\
       sized.observe(root); sized.observe(document.body);\n\
+\n\
+      for (let above = root.previousElementSibling; above; above = above.previousElementSibling) sized.observe(above);\n\
       styled.observe(document.body, { attributes: true, attributeFilter: ['style'] });\n\
       off.push(() => { sized.disconnect(); styled.disconnect(); cancelAnimationFrame(frame); clearTimeout(seenTimer); });\n\
       on('resize', again);\n\
@@ -26045,6 +26177,10 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
     const rowMeta = 'flex items-center gap-x-1.5 text-sm text-base-content/60';\n\
+ \n\
+\n\
+    const dueField = (then = '') => `:value=\"it.due || ''\" @pointerdown=\"$el._typed = false\" @keydown=\"$el._typed ||= !$event.altKey && /^(\\\\d|Backspace|Delete|Arrow(Up|Down))$/.test($event.key)\" @keydown.enter.prevent=\"$el.blur()\"\n\
+                                 @change=\"if (duePicked($el)) { dueFrom(it, $el)${then} }\" @blur=\"dueFrom(it, $el)${then}; $el._typed = false\"`;\n\
     const rowCount = 'flex w-8 shrink-0 items-center justify-end gap-0.5 tabular-nums';\n\
     const rowAge = 'w-9 shrink-0 text-right tabular-nums';\n\
 \n\
@@ -26640,7 +26776,7 @@ document.addEventListener('alpine:init', function() {\n\
                         <span x-show=\"it.due\" class=\"p-2 -my-2 -mx-0.5 rounded-md relative shrink-0 flex items-center\">\n\
                           <span class=\"badge badge-sm font-mono whitespace-nowrap\"\n\
                                 :class=\"dueClass(it.due)\" x-text=\"dueLabel(it.due)\"></span>\n\
-                          <input type=\"date\" :value=\"it.due || ''\" @blur=\"dueFrom(it, $el)\" @keydown.enter.prevent=\"$el.blur()\"\n\
+                          <input type=\"date\" ${dueField()}\n\
                                  :data-title-tip=\"'Due ' + it.due\"\n\
                                  class=\"absolute inset-0 w-full h-full opacity-0 cursor-pointer\">\n\
                         </span>\n\
@@ -26664,7 +26800,7 @@ document.addEventListener('alpine:init', function() {\n\
                       ${rowMenu(`\n\
                             <li><label class=\"relative\" role=\"menuitem\" :aria-label=\"it.due ? 'Change the due date' : 'Set a due date'\">\n\
                               <i class=\"ph ph-calendar-blank\"></i><span x-text=\"it.due ? 'Change the due date' : 'Set a due date'\"></span>\n\
-                              <input type=\"date\" :value=\"it.due || ''\" @blur=\"dueFrom(it, $el); menu = false\" @keydown.enter.prevent=\"$el.blur()\"\n\
+                              <input type=\"date\" ${dueField('; menu = false')}\n\
                                      class=\"absolute inset-0 h-full w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer\"></label></li>\n\
                             <li><button type=\"button\" role=\"menuitem\" :aria-label=\"it.urgent ? 'Clear urgent' : 'Mark urgent'\" @click=\"menu = false; toggleUrgent(it)\">\n\
                               <i :class=\"it.urgent ? 'ph-fill ph-flag text-error' : 'ph ph-flag'\"></i><span x-text=\"it.urgent ? 'Clear urgent' : 'Mark urgent'\"></span></button></li>`\n\
@@ -26897,7 +27033,7 @@ document.addEventListener('alpine:init', function() {\n\
                 </div>\n\
                 <div data-part=\"detail\"></div>\n\
               </div>\n\
-              <p x-show=\"!snagLoading && !snagRows.length && !snagErr\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\"\n\
+              <p data-shown=\"empty\" x-show=\"!snagLoading && !snagRows.length && !snagErr\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\"\n\
                  x-text=\"snagDraft.trim() ? 'No snag matches. + files this one.' : 'No snags yet. What tripped you goes above.'\"></p>\n\
               <div x-show=\"snagErr\" class=\"text-base text-error font-mono mt-1\" x-text=\"snagErr\"></div>\n\
             </section>\n\
@@ -27104,7 +27240,7 @@ document.addEventListener('alpine:init', function() {\n\
               <div class=\"flex-1 min-h-0 overflow-y-auto\">\n\
                 <div class=\"flex flex-col gap-3 pb-4\">\n\
                   <template x-for=\"post in boardPosts\" :key=\"post.id\">\n\
-                    <article class=\"rounded-2xl bg-base-100 px-4 pt-3 pb-1.5 shadow-sm ring-1 ring-base-300/70\" data-part=\"post\">\n\
+                    <article class=\"rounded-2xl bg-base-100 px-4 pt-3 pb-1.5 shadow-sm ring-1 ring-base-300/70\" data-shown=\"content\" data-part=\"post\">\n\
                       <div x-show=\"post.pinned\" class=\"mb-1 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-primary\">\n\
                         <i class=\"ph-fill ph-push-pin\"></i><span>Pinned</span></div>\n\
                       <h3 class=\"text-lg font-semibold leading-snug break-words\" x-text=\"boardTitleOf(post)\" data-part=\"title\"></h3>\n\
@@ -27149,7 +27285,7 @@ document.addEventListener('alpine:init', function() {\n\
                       </form>\n\
                     </article>\n\
                   </template>\n\
-                  <p x-show=\"boardKitReady && !boardPosts.length\" class=\"text-base text-base-content/50 py-4\">No posts yet. New post starts one.</p>\n\
+                  <p data-shown=\"empty\" x-show=\"boardKitReady && !boardPosts.length\" class=\"text-base text-base-content/50 py-4\">No posts yet. New post starts one.</p>\n\
                   <p x-show=\"boardErr\" class=\"text-base text-error py-4\" x-text=\"boardErr\"></p>\n\
                 </div>\n\
               </div>\n\
@@ -27178,7 +27314,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
                 <span x-show=\"daemonHealth\" class=\"flex items-center gap-1.5 text-sm text-base-content/60 min-w-0\">\n\
                   <i class=\"ph ph-laptop text-base shrink-0\"></i>\n\
-                  <span class=\"status status-md shrink-0\" :class=\"daemonDot\"></span>\n\
+                  <span x-show=\"daemonDot\" class=\"status status-md shrink-0\" :class=\"daemonDot\"></span>\n\
                   <span class=\"truncate\" x-text=\"daemonText\"></span>\n\
                   <button type=\"button\" x-show=\"daemonHealth && daemonHealth.level !== 'up' && daemonHealth.level !== 'checking'\"\n\
                           @click=\"checkDaemon()\" class=\"link link-hover text-secondary shrink-0\">Check</button>\n\
@@ -27217,7 +27353,7 @@ document.addEventListener('alpine:init', function() {\n\
                     </div>\n\
                   </div>\n\
                 </template>\n\
-                <p x-show=\"!pingLoading && !pingItems.length && !pingErr\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\">\n\
+                <p data-shown=\"empty\" x-show=\"!pingLoading && !pingItems.length && !pingErr\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\">\n\
                   No pings yet. Ping Gemini above.\n\
                 </p>\n\
               </div>\n\
@@ -27309,7 +27445,7 @@ document.addEventListener('alpine:init', function() {\n\
                 </div>\n\
                 <div data-part=\"detail\"></div>\n\
               </div>\n\
-              <p x-show=\"!noteLoading && !noteList.length && !noteErr\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\"\n\
+              <p data-shown=\"empty\" x-show=\"!noteLoading && !noteList.length && !noteErr\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\"\n\
                  x-text=\"noteThreads.length ? 'No notes of this kind.' : noteAbout.trim() ? 'No notes about ' + noteAbout.trim() + '.' : 'No notes yet.'\"></p>\n\
               <div x-show=\"noteErr\" class=\"text-base text-error font-mono mt-1\" x-text=\"noteErr\"></div>\n\
             </section>\n\
@@ -27862,12 +27998,16 @@ document.addEventListener('alpine:init', function() {\n\
           (urgent ? 'Flag \"' + clip(it.text) + '\" urgent'\n\
                   : 'Clear urgent on \"' + clip(it.text) + '\"') + ' via Web Tools');\n\
       },\n\
-\n\
-\n\
+ \n\
+ \n\
       dueFrom(it, el){\n\
         if (el.validity?.badInput) el.value = it.due || '';\n\
         else this.setDue(it, el.value);\n\
       },\n\
+\n\
+\n\
+\n\
+      duePicked(el){ return !el._typed && !/^iP/.test(window.BrowserKind?.detect().os || ''); },\n\
  \n\
       async setDue(it, value){\n\
         const v = /^\\d{4}-\\d{2}-\\d{2}$/.test(value || '') ? value : '';\n\
@@ -28603,7 +28743,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
-\n\
+ \n\
+ \n\
       async loadDaemon(reg){\n\
         try {\n\
           const E = await this.errandsKit();\n\
@@ -28614,31 +28755,33 @@ document.addEventListener('alpine:init', function() {\n\
           const lastTopicsAt = Object.values(roll?.sessions || {}).map(r => r.analyzed_at || '')\n\
             .filter(Boolean).sort().pop() || '';\n\
           const c = Array.isArray(commits) ? commits[0] : null;\n\
-          this.daemon = { ...this.daemon, read: true, lastTopicsAt,\n\
+          this.daemon = { ...this.daemon, read: true, why: '', lastTopicsAt,\n\
                           lastRecordAt: c?.commit?.committer?.date || c?.commit?.author?.date || '' };\n\
         } catch (e) {\n\
-          this.daemon = { ...this.daemon, read: false };\n\
+          this.daemon = { ...this.daemon, read: false, why: window.GH.why(e), lastTopicsAt: '', lastRecordAt: '' };\n\
           window.__note?.(e, { where: 'lists-view.js', why: 'whether the daemon is running' });\n\
         }\n\
       },\n\
  \n\
       get daemonDot(){\n\
         const h = this.daemonHealth;\n\
-        if (!h) return '';\n\
+        if (!h || h.level === 'unread') return '';\n\
         if (h.level === 'up') return 'status-success';\n\
         if (h.level === 'checking') return 'status-info animate-pulse';\n\
         if (h.level === 'behind') return h.why === 'check' ? 'status-error' : 'status-warning';\n\
         return 'bg-base-content/30';\n\
       },\n\
       get daemonHealth(){\n\
-        if (!this.daemon.read || !window.Errands) return null;\n\
-        const { lastTopicsAt, lastRecordAt, check } = this.daemon;\n\
+        const { read, why, lastTopicsAt, lastRecordAt, check } = this.daemon;\n\
+        if (!read && !check) return why ? { level: 'unread' } : null;\n\
+        if (!window.Errands) return null;\n\
         return window.Errands.daemonHealth({ lastTopicsAt, lastRecordAt, check, pings: this.pingItems });\n\
       },\n\
       get daemonText(){\n\
         const h = this.daemonHealth;\n\
         if (!h) return '';\n\
         const ago = h.at ? window.GH.agoShort(h.at) : '';\n\
+        if (h.level === 'unread') return 'Could not read whether the daemon is running: ' + this.daemon.why;\n\
         if (h.level === 'checking') return 'Checking the daemon';\n\
         if (h.level === 'up') return ago === 'now' ? 'Daemon active just now' : 'Daemon active ' + ago + ' ago';\n\
         if (h.level === 'quiet') return 'Daemon quiet for ' + ago;\n\
@@ -29710,7 +29853,7 @@ document.addEventListener('alpine:init', function() {\n\
           <div x-show=\"pagesBusy\" class=\"flex items-center gap-2 py-3 text-base text-base-content/70\">\n\
             <span class=\"loading loading-spinner loading-sm\"></span> Reading merged pull requests\n\
           </div>\n\
-          <div x-show=\"pagesError\" class=\"alert alert-error px-3 py-2\">\n\
+          <div data-shown=\"failed\" x-show=\"pagesError\" class=\"alert alert-error px-3 py-2\">\n\
             <i class=\"ph ph-warning-circle\"></i><span x-text=\"pagesError\"></span>\n\
           </div>\n\
           <p x-show=\"!pagesBusy && !pagesError && (error || left)\" class=\"px-1 text-sm text-error\" x-text=\"error || left?.text\" :data-title-tip=\"left?.tip || null\" data-at=\"rendered-unread\"></p>\n\
@@ -29726,10 +29869,10 @@ document.addEventListener('alpine:init', function() {\n\
         <div x-show=\"loading\" class=\"flex items-center gap-2 py-3 text-base text-base-content/70\">\n\
           <span class=\"loading loading-spinner loading-sm\"></span> Listing walkthroughs\n\
         </div>\n\
-        <div x-show=\"error\" class=\"alert alert-error px-3 py-2\">\n\
+        <div data-shown=\"failed\" x-show=\"error\" class=\"alert alert-error px-3 py-2\">\n\
           <i class=\"ph ph-warning-circle\"></i><span x-text=\"error\"></span>\n\
         </div>\n\
-        <p x-show=\"!loading && !error && !rows.length\" class=\"py-3 text-base text-base-content/60\">No walkthrough is stored yet.</p>\n\
+        <p data-shown=\"empty\" x-show=\"!loading && !error && !rows.length\" class=\"py-3 text-base text-base-content/60\">No walkthrough is stored yet.</p>\n\
         <ul x-show=\"rows.length\" class=\"flex min-w-0 flex-col rounded-box border border-base-200 bg-base-100\" role=\"list\" data-pattern=\"list\" data-part=\"list\">\n\
           <template x-for=\"r in rows\" :key=\"r.id\">\n\
             <li class=\"flex min-w-0 items-center gap-3 border-t border-base-200 px-3 py-2 first:border-t-0\" data-part=\"item\" :data-at=\"'look-' + r.id\">\n\
@@ -29885,24 +30028,21 @@ document.addEventListener('alpine:init', function() {\n\
       requestAnimationFrame(() => requestAnimationFrame(keep));\n\
     },\n\
 \n\
-\n\
-\n\
+ \n\
  \n\
     async read() {\n\
       if (!window.UserCalls) await gh.load('kits/user-calls.js');\n\
+      if (!window.KeptFiles) await gh.load('kits/kept-files.js');\n\
       const g = this.gh, store = window.UserCalls.shaStore(DB);\n\
       const kept = (p) => p.catch((e) => { window.__note?.(e, { where: WHERE, why: 'This device keeps no walkthroughs, so each visit reads them again' }); });\n\
       const tree = await GH.found(g.req('git/trees/main:' + ROOT + '?recursive=1', GH.FRESH));\n\
       const files = (tree?.tree || []).filter((f) => f.type === 'blob' && f.path.endsWith('.json'));\n\
-      const texts = await kept(store.getMany(files.map((f) => f.sha))) || new Map(), months = new Map(), fresh = [];\n\
-      for (const f of files) if (!texts.has(f.sha)) {\n\
-        const m = f.path.slice(0, f.path.lastIndexOf('/'));\n\
-        months.set(m, [...(months.get(m) || []), f.sha]);\n\
-      }\n\
-      const add = (sha, text) => { texts.set(sha, text); fresh.push([sha, text]); };\n\
-      await Promise.all([...months].map(async ([m, shas]) => { for (const e of await g.folderTexts(ROOT + '/' + m, shas)) add(...e); }));\n\
+      const texts = await kept(store.getMany(files.map((f) => f.sha))) || new Map(), fresh = [];\n\
       const { got, unread } = await GH.readEach(files, async (f) => {\n\
-        if (!texts.has(f.sha)) add(f.sha, new TextDecoder().decode(await g._blobBytes(f.sha)));\n\
+        if (!texts.has(f.sha)) {\n\
+          texts.set(f.sha, await window.KeptFiles.text(g, f.sha));\n\
+          fresh.push([f.sha, texts.get(f.sha)]);\n\
+        }\n\
         const rec = JSON.parse(texts.get(f.sha));\n\
         return { ...rec, id: rec.id || f.path.split('/').pop().slice(0, -5) };\n\
       }, { where: WHERE, what: 'walkthrough', id: (f) => f.path });\n\
@@ -29919,6 +30059,24 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 function registerMapAims() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapAims', function () {\n\
     const {\n\
       mapToolbar, mapChip, mapChipOn, mapChipOff,\n\
@@ -29952,7 +30110,7 @@ function registerMapAims() {\n\
               <div class=\"text-error text-sm mb-4\" x-text=\"aimsErr\"></div>\n\
             </template>\n\
             <template x-if=\"aims\">\n\
-              <div class=\"flex flex-col gap-10\" data-pattern=\"fields\">\n\
+              <div data-shown=\"content\" class=\"flex flex-col gap-10\" data-pattern=\"fields\">\n\
                 <div class=\"grid gap-x-8 gap-y-3 @3xl:grid-cols-[7rem_1fr]\">\n\
                   <div class=\"text-sm uppercase tracking-widest text-base-content/40\">Mission</div>\n\
                   <p class=\"text-2xl leading-9 font-medium\" x-text=\"aims.mission\"></p>\n\
@@ -30094,6 +30252,23 @@ else document.addEventListener('alpine:init', registerMapAims);\n\
 \n\
  \n\
 function registerMapAttributes() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapAttributes', function () {\n\
     const {\n\
       tally, selRef, PROPS_VOCAB, mapStickGroup, mapToolbar, repoStrip, mapChip, mapChipOn, mapChipOff, openDetail, closeDetail,\n\
@@ -30722,7 +30897,7 @@ function registerMapComponents() {\n\
 \n\
 \n\
 \n\
-            <div x-show=\"componentsReg && componentRows.length\" data-components-root data-pattern=\"linked-swiper\" data-at=\"component-strip\"\n\
+            <div x-show=\"componentsReg && componentRows.length\" data-components-root data-pattern=\"linked-swiper\" data-at=\"component-strip\" @click=\"componentClick($event, $el)\"\n\
                  x-effect=\"mapTab === 'components' && componentRows.length && (patThumbs, patMarks, patErr, patReg, componentShots, componentKind, componentFilter, componentPane, componentDemoAt, $nextTick(() => componentMount($el)))\">\n\
               <div data-components-list role=\"listbox\" aria-label=\"Components\" data-slot=\"list\" data-part=\"list\">\n\
                 <div class=\"sticky top-0 z-10 flex justify-end gap-2 bg-base-200 px-2.5 py-0.5 text-sm text-base-content/70\" aria-hidden=\"true\"><span class=\"px-1.5\">pages</span><span class=\"w-[5.875rem] text-right\">lines</span></div>\n\
@@ -31392,8 +31567,7 @@ function registerMapComponents() {\n\
           this._compShown = pick;\n\
           this.componentSel = pick;\n\
         }\n\
-        const fresh = !this.stripAt(root);\n\
-        const sw = await this.strip(root, { sel: 'componentSel', rows, id: c => c.path, floor: 360, name: c => ({ title: c.name }),\n\
+        await this.strip(root, { sel: 'componentSel', rows, id: c => c.path, floor: 360, name: c => ({ title: c.name }),\n\
           head: ({ i, n, tight }) => rows()[i] ? this.componentHead(rows()[i], i, n, tight) : '',\n\
           card: c => this.componentCard(c), drawn: () => this.queueComponentFrames(),\n\
           picked: (id, via) => {\n\
@@ -31405,7 +31579,6 @@ function registerMapComponents() {\n\
             if (via !== 'deck') deck?.deck.go(rows().findIndex(c => c.path === id), 'instant');\n\
           },\n\
           noun: 'component', splitter: 'map-components', listMax: 'max-h-[24vh]', deck: () => this.componentDeck(root) });\n\
-        if (sw && fresh) root.addEventListener('click', e => this.componentClick(e, root));\n\
         this.queueComponentFrames();\n\
       },\n\
  \n\
@@ -31456,6 +31629,27 @@ else document.addEventListener('alpine:init', registerMapComponents);\n\
 \n\
  \n\
 function registerMapContext() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapContext', function () {\n\
     const {\n\
       useRef, CTX_MANIFEST, CTX_TOPICS, mapPillStrip, mapToolbar, ctxPrivRef, CTX_HOOKS, tipOn, tipPanel, mapQuestionGrid,\n\
@@ -31646,7 +31840,7 @@ function registerMapContext() {\n\
             <p x-show=\"ctxPrivateErr\" class=\"text-sm text-error/80 border border-dashed border-base-300 rounded-lg p-3 mb-4\" x-text=\"ctxPrivateErr\"></p>\n\
 \n\
             <template x-if=\"ctxReg\">\n\
-              <div class=\"flex flex-col gap-3 min-w-0\" data-context-workspace>\n\
+              <div class=\"flex flex-col gap-3 min-w-0\" data-shown=\"content\" data-context-workspace>\n\
 \n\
                 <p x-show=\"!ctxSpectraVisible.length\" class=\"text-base text-base-content/60\">No sources for this assistant.</p>\n\
 \n\
@@ -35148,6 +35342,20 @@ else document.addEventListener('alpine:init', registerMapKits);\n\
 \n\
  \n\
 function registerMapLifetimes() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapLifetimes', function () {\n\
     const { LT_DATA } = window.MapUi;\n\
 \n\
@@ -35173,6 +35381,22 @@ function registerMapLifetimes() {\n\
       { at: 720, label: '' }, { at: 'lasting', label: '∞' },\n\
     ];\n\
 \n\
+ \n\
+\n\
+ \n\
+ \n\
+    const LT_BOX = `\n\
+      <div class=\"rounded-lg border-2 px-3 py-0.5 @3xl:py-2 min-w-0 flex flex-col gap-0.5 transition-colors bg-base-100\" :class=\"b.id ? ltBand(ltEff(b.id)) : 'border-base-300'\" data-part=\"item\">\n\
+        <div class=\"flex items-center gap-2 min-w-0\">\n\
+          <i class=\"ph text-lg shrink-0\" :class=\"b.icon\"></i>\n\
+          <span class=\"font-semibold grow min-w-0\" x-text=\"b.name\"></span>\n\
+          <span class=\"@3xl:hidden text-sm\" x-text=\"b.short\"></span>\n\
+          <i x-show=\"b.id\" class=\"ph text-lg shrink-0\" :class=\"ltIcon(ltEff(b.id))\" :data-title-tip=\"ltEff(b.id)?.label\"></i>\n\
+        </div>\n\
+        <div class=\"hidden @3xl:block text-sm\" x-text=\"b.lifetime\"></div>\n\
+        <div class=\"hidden @3xl:block text-sm text-base-content/60\" x-text=\"b.holds.join(' · ')\"></div>\n\
+      </div>`;\n\
+\n\
     return {\n\
       tabReads() { return this.loadLifetimes(); },\n\
 \n\
@@ -35196,6 +35420,30 @@ function registerMapLifetimes() {\n\
             <div x-show=\"ltErr\" class=\"text-base text-error font-mono\" x-text=\"ltErr\"></div>\n\
             <template x-if=\"ltReg\">\n\
               <div class=\"flex flex-col gap-5\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <div class=\"grid gap-2 @3xl:gap-3 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] items-stretch\" data-diagram=\"map-lifetimes-nest\">\n\
+                  <template x-for=\"g in ltNest\" :key=\"g.name\">\n\
+                    <div class=\"rounded-xl border border-base-300 bg-base-200/50 p-2 @3xl:p-3 flex flex-col gap-1 @3xl:gap-2 min-w-0\">\n\
+                      <h4 class=\"text-xs font-semibold uppercase tracking-wide text-base-content/60\" x-text=\"g.name\"></h4>\n\
+                      <div class=\"grid gap-1 @3xl:gap-2\" :class=\"g.inner && '@3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'\">\n\
+                        <div class=\"flex flex-col gap-1 @3xl:gap-2 min-w-0\">\n\
+                          <template x-for=\"b in g.boxes\" :key=\"b.name\">${LT_BOX}</template>\n\
+                        </div>\n\
+                        <template x-if=\"g.inner\">\n\
+                          <div class=\"rounded-xl border border-base-300 bg-base-200 p-2 @3xl:p-3 flex flex-col gap-1 @3xl:gap-2 min-w-0\">\n\
+                            <h4 class=\"text-xs font-semibold uppercase tracking-wide text-base-content/60\" x-text=\"g.inner.name\"></h4>\n\
+                            <div class=\"text-sm\" x-text=\"g.inner.gloss\"></div>\n\
+                            <template x-for=\"b in g.inner.boxes\" :key=\"b.name\">${LT_BOX}</template>\n\
+                          </div>\n\
+                        </template>\n\
+                      </div>\n\
+                    </div>\n\
+                  </template>\n\
+                </div>\n\
 \n\
                 <div class=\"grid gap-5 @4xl:grid-cols-[minmax(0,23rem)_minmax(0,1fr)] @4xl:grid-rows-[auto_1fr] items-start\" data-pattern=\"list-detail\">\n\
 \n\
@@ -35416,6 +35664,12 @@ function registerMapLifetimes() {\n\
         const at = [...lit(w.marks), ...lit(w.links)], first = Math.min(...(at.length ? at : lit(w.bars)));\n\
         if (isFinite(first)) box.scrollTo({ left: (120 + first * 120 - 150) / 1100 * box.scrollWidth, behavior: 'smooth' });\n\
       },\n\
+ \n\
+      get ltNest(){\n\
+        const box = b => b.layer ? { ...this.ltLayer(b.layer), short: b.short, holds: this.ltItems(b.layer).map(it => it.name) } : b;\n\
+        const fill = g => ({ ...g, boxes: g.boxes.map(box), inner: g.inner && fill(g.inner) });\n\
+        return (this.ltReg?.nest || []).map(fill);\n\
+      },\n\
       ltEff(layerId){ return this.ltEv?.effects[layerId] || null; },\n\
       ltBand(e){ return e ? LT_STATE[e.state].band : 'border-base-300'; },\n\
       ltIcon(e){ return e ? LT_STATE[e.state].icon + ' ' + LT_STATE[e.state].ink : ''; },\n\
@@ -35581,6 +35835,27 @@ else document.addEventListener('alpine:init', registerMapLifetimes);\n\
 \n\
  \n\
 function registerMapModel() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapModel', function () {\n\
     const {\n\
       esc, UI_CODEBOOK, mapChip, mapChipOff, C, figureFrame,\n\
@@ -36747,6 +37022,22 @@ else document.addEventListener('alpine:init', registerMapOverview);\n\
 \n\
  \n\
 function registerMapPeeves() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapPeeves', function () {\n\
     const {\n\
       useRef, tally, treeOpener, mapToolbar, PEEVES_LIST, segBars, memo,\n\
@@ -37696,7 +37987,7 @@ function registerMapReach() {\n\
             <div x-show=\"reachLoading && !reachRepos\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
-            <div x-show=\"reachRepos\" class=\"@container\" data-at=\"diagram-map-reach-routes\">\n\
+            <div data-shown=\"content\" x-show=\"reachRepos\" class=\"@container\" data-at=\"diagram-map-reach-routes\">\n\
 \n\
               <div class=\"grid grid-cols-1 @7xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6 items-start\">\n\
                 <div x-ref=\"reach\" data-pattern=\"figure\" data-reach data-diagram=\"map-reach-routes\"\n\
@@ -38741,7 +39032,7 @@ function registerMapRegistries() {\n\
               <div data-pattern=\"list\" data-part=\"list\">\n\
                 <template x-for=\"g in tablesRead ? tableGroups : []\" :key=\"g.key\">\n\
                   <div class=\"mb-4 min-w-0\" :data-table-group=\"g.key\">\n\
-                    <div class=\"flex items-center gap-2 text-sm font-medium border-b border-base-300 pb-1 mb-1 min-w-0 ${mapStickGroup}\" data-part=\"group\" data-map-sticky=\"group\">\n\
+                    <div class=\"flex items-center gap-2 text-sm font-medium border-b border-base-300 pb-1 mb-1 min-w-0 ${mapStickGroup}\" data-shown=\"content\" data-part=\"group\" data-map-sticky=\"group\">\n\
                       ${primMarkEl('g.mark', 'size-4')}\n\
                       <i x-show=\"!g.mark\" class=\"ph ph-folder text-base-content/50 shrink-0\" aria-hidden=\"true\"></i>\n\
                       <span class=\"truncate\" :data-title-tip=\"g.gloss || null\" x-text=\"g.label\"></span>\n\
@@ -39447,6 +39738,21 @@ else document.addEventListener('alpine:init', registerMapRegistries);\n\
 \n\
  \n\
 function registerMapRelations() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapRelations', function () {\n\
     const {\n\
       esc, PROPS_MANIFEST, PROPS_DECLS, tally, mapToolbar, mapChip, mapChipOn, mapChipOff,\n\
@@ -39658,6 +39964,26 @@ else document.addEventListener('alpine:init', registerMapRelations);\n\
 \n\
 \n\
 function registerMapSet() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapSet', function () {\n\
     const {\n\
       PROPS_VOCAB, mapToolbar, MACHINES_CSV,\n\
@@ -40852,10 +41178,6 @@ function registerMapSkills() {\n\
 \n\
  \n\
       get programRows(){ return window.Programs?.rows(this.shownWorkSources) || []; },\n\
- \n\
- \n\
-\n\
-      programImg(p){ return window.Programs?.iconSrc(p) || ''; },\n\
 \n\
  \n\
 \n\
@@ -41414,7 +41736,8 @@ function registerMapSkills() {\n\
       harnessProgramChip(p){\n\
         if (!p) return '';\n\
 \n\
-        const at = JSON.stringify({ repo: p.repo, ref: p.ref, iconFile: p.iconFile, label: p.label }), img = `programImg(${esc(at)})`;\n\
+\n\
+        const at = JSON.stringify({ repo: p.repo, ref: p.ref, iconFile: p.iconFile, label: p.label }), img = `window.Programs.iconSrc(${esc(at)})`;\n\
         return `<button type=\"button\" data-harness-program=\"${esc(p.name)}\" aria-label=\"${esc('Open the ' + p.label + ' program')}\" class=\"inline-flex items-center gap-1 text-sm text-base-content/60 hover:text-primary\">`\n\
           + `<img x-show=\"${img}\" :src=\"${img}\" alt=\"\" class=\"size-4\"><i x-show=\"!${img}\" class=\"ph ${esc(p.icon || 'ph-gauge')}\" aria-hidden=\"true\"></i>`\n\
           + `<span>${esc(p.label)}</span></button>`;\n\
@@ -41631,7 +41954,7 @@ function registerMapSkills() {\n\
         return `<div class=\"flex flex-col gap-0.5 rounded-md border border-base-300/70 px-2.5 py-1.5\">`\n\
           + `<div class=\"flex items-center gap-2 min-w-0\">${titleHtml}${badge}<span class=\"grow\"></span>`\n\
           + `<a href=\"${esc(folderUrl)}\" target=\"_blank\" rel=\"noopener\" class=\"shrink-0 text-base-content/40 hover:text-primary\" data-title-tip=\"Open folder on GitHub\" aria-label=\"Open folder on GitHub\"><i class=\"ph ph-folder-open text-base\"></i></a></div>`\n\
-          + `<div class=\"flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-base-content/50\"><span class=\"font-mono\">${esc(b.folder)}</span>${siblings}</div>`\n\
+          + `<div class=\"flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-base-content/50\"><span class=\"font-mono\">${esc(b.folder)}</span>${b.error ? `<span class=\"text-error\">${esc('Not read: ' + b.error)}</span>` : ''}${siblings}</div>`\n\
           + `</div>`;\n\
       },\n\
 \n\
@@ -41645,14 +41968,17 @@ function registerMapSkills() {\n\
           const gh = new window.GH({ token: window.TOKEN, repo: reg });\n\
           const listed = await gh.req('contents/' + SO.ROOT + '/' + encodeURIComponent(skill));\n\
           const dirs = SO.sortRunDirs((Array.isArray(listed) ? listed : []).filter(e => e.type === 'dir').map(e => e.name)).slice(0, 10);\n\
-          return Promise.all(dirs.map(async folder => {\n\
+          const { got, unread } = await window.GH.readEach(dirs, async folder => {\n\
             const base = SO.ROOT + '/' + skill + '/' + folder;\n\
  \n\
             const manifest = await window.GH.found(gh.get(base + '/' + SO.MANIFEST));\n\
             if (manifest) return SO.normalizeManifest(manifest.text, { skill, folder });\n\
             const files = (await gh.req('contents/' + base)).filter(e => e.type === 'file').map(e => e.name);\n\
             return SO.normalizeManifest(null, { skill, folder, files });\n\
-          }));\n\
+          }, { where: 'Map: skills', what: 'run' });\n\
+ \n\
+          const runs = dirs.map(folder => got.find(b => b.folder === folder) || { ...SO.normalizeManifest(null, { skill, folder }), error: unread.find(u => u.id === folder).error });\n\
+          return Object.assign(runs, { unread });\n\
         });\n\
       },\n\
 \n\
@@ -42548,12 +42874,13 @@ function registerMapTests() {\n\
         const run = ++this._testExecutionRun, authed = this.hasToken(), token = window.TOKEN;\n\
         this.testExecutionLoading = true;\n\
         this.testExecutionError = '';\n\
-        const groups = [];\n\
+        this.asksAgain('testExecutionError');\n\
+        const tab = this.mapTab, groups = [], left = [];\n\
         try {\n\
           const lenovo = [], reading = authed ? this.loadLenovoJobs(force).catch(e => { lenovo.push(e); return []; }) : [];\n\
           const { sources, readErrors: errors } = await window.WorkDeclarations.readSources({ hub: this.hub(), hubRef: useRef(),\n\
             registry: this.registry(), token, authed, force, selRef });\n\
-          for (const e of errors) this.noteOf(new Error(e), 'How checks run leaves it out');\n\
+          for (const e of errors) left.push([new Error(e), 'How checks run leaves it out']);\n\
           for (const s of sources) {\n\
             const declarations = s.config?.checking?.execution;\n\
             if (declarations === undefined) continue;\n\
@@ -42568,7 +42895,7 @@ function registerMapTests() {\n\
                 }\n\
                 runs.push(this.executionRow(d, files.get(d.workflow)));\n\
               } catch (e) {\n\
-                this.noteOf(e, 'A workflow run shows no detail');\n\
+                left.push([e, 'A workflow run shows no detail']);\n\
                 errors.push(s.repo + ': ' + window.GH.why(e));\n\
                 if (d && this.workPath(d.workflow) && /^\\.github\\/workflows\\/[^/]+\\.ya?ml$/.test(d.workflow))\n\
                   runs.push({ workflow: d.workflow, title: d.step || d.workflow, purpose: d.purpose || '', limits: d.limits || '', checks: [], error: window.GH.why(e) });\n\
@@ -42577,7 +42904,7 @@ function registerMapTests() {\n\
             if (runs.length) groups.push({ repo: s.repo, ref: s.ref, runs });\n\
           }\n\
           const jobs = await reading;\n\
-          for (const e of lenovo) { this.noteOf(e, 'The Lenovo jobs are left out'); errors.push(window.GH.why(e)); }\n\
+          for (const e of lenovo) { left.push([e, 'The Lenovo jobs are left out']); errors.push(window.GH.why(e)); }\n\
           if (jobs.length) {\n\
             const own = groups.find(g => g.repo === this.registry());\n\
             if (own) own.jobs = jobs;\n\
@@ -42586,6 +42913,7 @@ function registerMapTests() {\n\
           if (run !== this._testExecutionRun) return;\n\
           this.testExecutionGroups = groups;\n\
           this.testExecutionError = errors.join(' ');\n\
+          for (const [e, why] of left) this.noteOf(e, why, tab, 'testExecutionError');\n\
           this._testExecutionLoaded = !errors.length;\n\
         } finally { if (run === this._testExecutionRun) this.testExecutionLoading = false; }\n\
       },\n\
@@ -42677,6 +43005,8 @@ function registerMapTests() {\n\
         this.testObservedRecord = '';\n\
         this.testObservationError = '';\n\
         this.testObservationPrivateError = '';\n\
+        for (const member of ['testObservationError', 'testObservationPrivateError']) this.asksAgain(member);\n\
+        const tab = this.mapTab;\n\
         const read = async (repo, at, file) => JSON.parse((await new window.GH({ repo, ref: at, token }).get(file, window.GH.FRESH)).text);\n\
         try {\n\
           try {\n\
@@ -42685,7 +43015,7 @@ function registerMapTests() {\n\
           } catch (error) {\n\
             if (!current()) return;\n\
             this.testObservationError = 'Observed reach unavailable: ' + window.GH.why(error);\n\
-            this.noteOf(error, 'Observed reach is left out');\n\
+            this.noteOf(error, 'Observed reach is left out', tab, 'testObservationError');\n\
           }\n\
           if (!current()) return;\n\
           if (authed) {\n\
@@ -42700,7 +43030,7 @@ function registerMapTests() {\n\
             } catch (error) {\n\
               if (!current()) return;\n\
               this.testObservationPrivateError = 'Last observed cost unavailable: ' + window.GH.why(error);\n\
-              this.noteOf(error, 'Last observed cost is left out');\n\
+              this.noteOf(error, 'Last observed cost is left out', tab, 'testObservationPrivateError');\n\
             }\n\
           }\n\
           if (current()) this._testObservationLoaded = true;\n\
@@ -42926,10 +43256,12 @@ function registerMapTests() {\n\
         try { query = new URLSearchParams(location.search).get(CHECKING_KEY) || query; } catch {}\n\
         if (!authed && !query) return;\n\
         this.estateCheckingErr = '';\n\
+        this.asksAgain('estateCheckingErr');\n\
+        const tab = this.mapTab;\n\
         const failed = why => e => { this.noteOf(e, why); return null; };\n\
         const cache = authed && await readConfigsCache(this.registry(), window.TOKEN).catch(e => {\n\
-          this.noteOf(e, 'The other repositories\\' checks are left out');\n\
           if (run === this._testReadingRun) this.estateCheckingErr = 'The other repositories\\' declarations were not read: ' + window.GH.why(e);\n\
+          this.noteOf(e, 'The other repositories\\' checks are left out', tab, 'estateCheckingErr');\n\
           return null;\n\
         });\n\
         const groups = await Promise.all(this.checkingSources(cache, query).map(async src => {\n\
@@ -43120,8 +43452,8 @@ function registerMapTests() {\n\
           + `<button type=\"button\" data-test-count=\"${path}\" data-test-tip-trigger aria-haspopup=\"dialog\" aria-controls=\"map-test-tip\" aria-expanded=\"false\" aria-label=\"${esc(this.testCountLabel(t) + ' in ' + this.testTitle(t) + ': view details')}\"`\n\
           + ` class=\"inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 min-h-8 max-sm:min-h-11 shrink-0 text-sm tabular-nums text-base-content/75 hover:bg-base-200 hover:text-primary aria-expanded:bg-primary/10 aria-expanded:text-primary\">`\n\
           + `<i class=\"ph text-base ${t.runner === 'suite' ? 'ph-flask' : 'ph-browser'}\" aria-hidden=\"true\"></i><span>${t.test_count === null ? '—' : t.test_count.toLocaleString()}</span></button>`\n\
-          + `<p class=\"basis-full text-base text-base-content/75 break-words\" data-part=\"summary\">${esc(t.protects)}</p>`\n\
-          + (t.runner !== 'suite' ? `<p class=\"basis-full text-sm text-base-content/75\" data-part=\"meta\"><code>${esc(t.runner)}</code></p>` : '') + `</div>`;\n\
+          + `<p class=\"basis-full min-w-0 text-base text-base-content/75 break-words\" data-part=\"summary\">${esc(t.protects)}</p>`\n\
+          + (t.runner !== 'suite' ? `<p class=\"basis-full min-w-0 text-sm text-base-content/75 break-words\" data-part=\"meta\"><code>${esc(t.runner)}</code></p>` : '') + `</div>`;\n\
       },\n\
       testOf(el){\n\
         const path = el.closest('[data-test-row]')?.getAttribute('data-test-row');\n\
@@ -43825,6 +44157,22 @@ else document.addEventListener('alpine:init', registerMapThemes);\n\
 \n\
  \n\
 function registerMapTools() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapTools', function () {\n\
     const {\n\
       esc, tally, PROPS_VOCAB, treeOpener, mapToolbar, mapChip, mapChipOn, mapChipOff, mapPillStrip,\n\
@@ -46135,6 +46483,25 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
 \n\
  \n\
 function registerMapViews() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapViews', function () {\n\
     const {\n\
       useRef, esc, tally, mapToolbar,\n\
@@ -46219,7 +46586,7 @@ function registerMapViews() {\n\
 \n\
 \n\
             <div x-show=\"authedHub && viewRows.length\" data-views-root data-pattern=\"linked-swiper\" data-at=\"view-strip\"\n\
-                 x-effect=\"mapTab === 'views' && !viewsBusy && viewIds && $nextTick(() => viewMount($el))\">\n\
+                 x-effect=\"mapTab === 'views' && viewIds && [viewsBusy] && $nextTick(() => viewMount($el))\">\n\
               <div data-views-list role=\"listbox\" aria-label=\"Views\" data-slot=\"list\" data-part=\"list\">\n\
               <template x-for=\"s in viewStops\" :key=\"s.stop\">\n\
                 <div role=\"group\" :aria-label=\"s.stop\">\n\
@@ -46337,6 +46704,7 @@ function registerMapViews() {\n\
         return '<article class=\"flex flex-col gap-4 text-base leading-relaxed\" data-view-card=\"' + esc(r.key) + '\"><p>' + esc(r.what) + '</p>'\n\
           + '<div class=\"flex flex-wrap items-center gap-3\">' + (this.viewIsOpenable(r) ? '<button type=\"button\" class=\"btn btn-sm btn-primary btn-soft\" data-view-open=\"' + esc(r.key) + '\">Go to ' + esc(r.label) + '<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>' : '')\n\
           + '<code class=\"font-mono text-sm text-base-content/60 break-all\">' + esc(r.address) + '</code><span class=\"text-sm text-base-content/60\">Scope: ' + esc(this.viewGroupLabel(r.group)) + '</span></div>'\n\
+          + block('Note', r.note ? ['<p>' + esc(r.note) + '</p>'] : [])\n\
           + block('Last change', r.lastTouch ? [row(link(r.lastTouch.url, r.lastTouch.subject), esc(window.GH.agoShort(r.lastTouch.date)))] : [])\n\
           + block('Open pull requests', r.branches.map(pr)) + block('Open on a shared file', r.nearBranches.map(pr))\n\
           + (r.files.length ? block('Files', r.files.map(f => row(link(window.RepoAddress.github.blob(window.__app?.ROUTES_REPO || this.hub(), this.viewsRef, f.path), f.path),\n\
@@ -46346,7 +46714,7 @@ function registerMapViews() {\n\
       },\n\
       viewMount(root){\n\
         const rows = () => this.viewStops.flatMap(s => s.rows);\n\
-        return this.strip(root, { sel: 'viewSel', rows, id: r => r.key, name: r => ({ title: r.label }), card: r => this.viewCard(r),\n\
+        return this.strip(root, { sel: 'viewSel', rows, later: this.viewsBusy, id: r => r.key, name: r => ({ title: r.label }), card: r => this.viewCard(r),\n\
           drawn: el => {\n\
             for (const b of el.querySelectorAll('[data-view-open]')) b.onclick = () => this.openAppView(rows().find(r => r.key === b.dataset.viewOpen));\n\
             for (const b of el.querySelectorAll('[data-view-pick]')) b.onclick = () => root.querySelector('[data-row=\"' + b.dataset.viewPick + '\"]')?.click();\n\
@@ -46362,6 +46730,7 @@ function registerMapViews() {\n\
         if (!this.authedHub || this.viewsBusy || (this.viewsLoadedAt && !force)) return;\n\
         this.viewsBusy = true;\n\
         this.viewsError = '';\n\
+        this.asksAgain('viewsError');\n\
         this.viewsLeft = null;\n\
         try {\n\
  \n\
@@ -46390,7 +46759,7 @@ function registerMapViews() {\n\
           this.viewsLoadedAt = new Date().toISOString();\n\
         } catch (e) {\n\
           this.viewsError = (e.at ? e.at + ': ' : '') + window.GH.why(e);\n\
-          this.noteOf(e, 'The views show no dates', '');\n\
+          this.noteOf(e, 'The views show no dates', undefined, 'viewsError');\n\
         } finally { this.viewsBusy = false; }\n\
       },\n\
 \n\
@@ -47079,7 +47448,7 @@ function registerMapZoning() {\n\
             <div data-at=\"diagram-map-zoning-lots\">${treeOpener('map-zoning-lots', 'zoneMapHtml', 'zoneMapTap')}</div>\n\
             <div x-show=\"zoneView.length && zoneMapTried\" data-zones class=\"flex flex-col gap-3 min-w-0 pt-3 pb-3\">\n\
               <template x-for=\"z in zoneView.filter(z => z.key === zoneShown)\" :key=\"z.key\">\n\
-                <section :data-zone=\"z.key\" :aria-label=\"z.label + ' zone, ' + z.n.toLocaleString() + ' files'\"\n\
+                <section data-shown=\"content\" :data-zone=\"z.key\" :aria-label=\"z.label + ' zone, ' + z.n.toLocaleString() + ' files'\"\n\
                          class=\"rounded-box border-2 p-2 min-w-0 sm:p-3\" :class=\"z.tone.box\">\n\
                   <header class=\"flex flex-wrap items-center gap-x-2 px-1 pb-2 min-w-0\">\n\
                     <i class=\"ph-fill text-xl shrink-0\" :class=\"[z.icon, z.tone.text]\" aria-hidden=\"true\"></i>\n\
@@ -47459,9 +47828,6 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
 \n\
 \n\
         { k: 'records', n: 'Records', i: 'ph-columns' },\n\
- \n\
-\n\
-        { k: 'session-processing', n: 'Session processing', i: 'ph-path' },\n\
         { k: 'set', n: 'Writers', i: 'ph-flow-arrow' },\n\
         { k: 'tests', n: 'Tests', i: 'ph-flask' },\n\
         { k: 'distribution', n: 'Distribution', i: 'ph-package' },\n\
@@ -47501,6 +47867,9 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
         { k: 'data', n: 'Tables', i: 'ph-table' },\n\
         { k: 'relations', n: 'Relations', i: 'ph-tree-view' },\n\
         { k: 'attributes', n: 'Attributes', i: 'ph-tag' },\n\
+\n\
+\n\
+        { k: 'processes', n: 'Processes', i: 'ph-path' },\n\
       ],\n\
  \n\
 \n\
@@ -47640,7 +48009,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
  \n\
  \n\
 \n\
-    const reading = new Map(), runs = new Map(), picks = new Map(), opened = new Set(), strips = new Map(), fits = new Map(), tips = new Map(), decks = new Map();\n\
+    const reading = new Map(), runs = new Map(), picks = new Map(), opened = new Set(), strips = new Map(), early = new Map(), fits = new Map(), tips = new Map(), decks = new Map();\n\
     const mapStickNav = mapStick + ' max-lg:top-0 max-lg:z-30 max-lg:pt-2 max-lg:-mt-2';\n\
  \n\
  \n\
@@ -47738,8 +48107,8 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
 \n\
 \n\
 \n\
-          <section x-show=\"mapTab==='session-processing'\" data-map-session-processing data-at=\"map-session-processing\">\n\
-            <template x-if=\"mapTab==='session-processing'\"><div class=\"py-1 min-w-0\" x-data=\"diagramMap('session-flow')\"></div></template>\n\
+          <section x-show=\"mapTab==='processes'\" data-map-processes data-at=\"map-processes\">\n\
+            <template x-if=\"mapTab==='processes'\"><div class=\"py-1 min-w-0\" x-data=\"diagramMap('session-flow')\"></div></template>\n\
           </section>\n\
 \n\
 \n\
@@ -47934,9 +48303,11 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
             add('programs/background/gemini-edges.csv', 'Edges', 'Requires a token', this.registry(), 'main');\n\
             add('programs/background/README.md', 'Reference', 'The Background program', this.registry(), 'main');\n\
             add('lib/kits/figure-lanes.js', 'Kit'); add('lib/alpineComponents/diagram-map.js', 'Component'); add('lib/alpineComponents/lenovo-map.js', 'Component'); break;\n\
-          case 'session-processing':\n\
+          case 'processes':\n\
             add('.web-tools.json', 'Declaration', 'Its `diagrams` field; requires a token', this.registry(), 'main');\n\
             add('programs/background/session-diagrams.json', 'Drawings', 'Written by session-diagrams.mjs beside it; requires a token', this.registry(), 'main');\n\
+            add('programs/background/process/bills.json', 'Drawings', 'Written by process-diagrams.mjs from budget-drs:session/bill-process.json; requires a token', this.registry(), 'main');\n\
+            add('programs/background/process/fiscal-notes.json', 'Drawings', 'Written by process-diagrams.mjs from fn-data:process/note-process.json; requires a token', this.registry(), 'main');\n\
             add('programs/background/session-flow.csv', 'Lanes', 'Requires a token', this.registry(), 'main');\n\
             add('programs/background/session-flow-edges.csv', 'Edges', 'Requires a token', this.registry(), 'main');\n\
             add('programs/background/README.md', 'Reference', 'The Background program', this.registry(), 'main');\n\
@@ -48085,6 +48456,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         const el = this.$root;\n\
         window.GH?.freshFor?.(8000);\n\
         Alpine.destroyTree(el);\n\
+ \n\
+        el.replaceChildren();\n\
         Alpine.initTree(el);\n\
       },\n\
 \n\
@@ -48260,14 +48633,21 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
 \n\
  \n\
-      noteOf(e, why, tab = this.mapTab){\n\
+\n\
+      noteOf(e, why, tab = this.mapTab, member = ''){\n\
         window.__note?.(e, { where: 'Map: ' + this.mapTab, why });\n\
-        this.goesWithout(tab, why, window.GH.why(e));\n\
+        if (member) this.saidOrLeftOut(member, tab, why, window.GH.why(e));\n\
+        else this.goesWithout(tab, why, window.GH.why(e));\n\
       },\n\
       leftOut: {},\n\
-      goesWithout(tab, why, error){\n\
+      goesWithout(tab, why, error, member = ''){\n\
         const had = this.leftOut[tab] || [];\n\
-        if (!had.some(x => x.why === why)) this.leftOut = { ...this.leftOut, [tab]: [...had, { why, error }] };\n\
+        if (!had.some(x => x.why === why)) this.leftOut = { ...this.leftOut, [tab]: [...had, { why, error, member }] };\n\
+      },\n\
+\n\
+      asksAgain(member){\n\
+        for (const [tab, left] of Object.entries(this.leftOut))\n\
+          if (left.some(x => x.member === member)) this.leftOut = { ...this.leftOut, [tab]: left.filter(x => x.member !== member) };\n\
       },\n\
       leftOutText(tab){\n\
         const left = this.leftOut[tab] || [], more = left.length - 3;\n\
@@ -48279,7 +48659,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       saidOrLeftOut(member, tab, why, error){\n\
         this.$nextTick(() => {\n\
           const shown = member && [...document.querySelectorAll('[data-pane=\"map\"] [x-text*=\"' + member + '\"], [data-map-part] [x-text*=\"' + member + '\"]')].some(p => !p.parentElement.closest('[style*=\"display: none\"]'));\n\
-          if (!tab || !shown) this.goesWithout(tab, why, error);\n\
+          if (!tab || !shown) this.goesWithout(tab, why, error, member);\n\
         });\n\
       },\n\
 \n\
@@ -48302,6 +48682,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         return own.done = (async () => {\n\
           this[stem + 'Loading'] = true;\n\
           this[stem + 'Err'] = '';\n\
+          this.asksAgain(stem + 'Err');\n\
           try {\n\
             const got = await read(this.hubGh());\n\
             if (now()) this[into] = got;\n\
@@ -48325,17 +48706,20 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
  \n\
       async readPick(into, stem, what, key, read){\n\
-        const run = (runs.get(into) || 0) + 1, now = () => runs.get(into) === run;\n\
+        const run = (runs.get(into) || 0) + 1, now = () => runs.get(into) === run, tab = this.mapTab;\n\
         runs.set(into, run);\n\
         this[stem + 'Err'] = '';\n\
+        this.asksAgain(stem + 'Err');\n\
         this[stem + 'Loading'] = this[into]?._key !== key;\n\
         if (!this[stem + 'Loading']) return;\n\
         try {\n\
           const got = await window.GH.once(picks, into + ' ' + key, async () => Object.assign(await read(), { _key: key }));\n\
           if (now()) this[into] = got;\n\
         } catch (e) {\n\
-          if (now()) this[stem + 'Err'] = what + ' load failed: ' + window.GH.why(e);\n\
-          this.noteOf(e, what + ' did not load');\n\
+          const why = what + ' did not load';\n\
+          if (!now()) return void window.__note?.(e, { where: 'Map: ' + tab, why });\n\
+          this[stem + 'Err'] = what + ' load failed: ' + window.GH.why(e);\n\
+          this.noteOf(e, why, tab, stem + 'Err');\n\
         } finally { if (now()) this[stem + 'Loading'] = false; }\n\
       },\n\
 \n\
@@ -48373,6 +48757,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
  \n\
 \n\
+ \n\
+\n\
 \n\
  \n\
  \n\
@@ -48386,6 +48772,15 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       async strip(root, o){\n\
         const id = o.id || (r => r.id), rows = o.rows, find = x => rows().find(r => id(r) === x), at = x => rows().findIndex(r => id(r) === x);\n\
         if (!root || !rows().length) return;\n\
+ \n\
+        if (!strips.has(root) && !early.has(root)) {\n\
+          early.set(root, '');\n\
+          root.addEventListener('click', e => {\n\
+            const row = !strips.has(root) && !e.target.closest('a, button') && e.target.closest('[data-part=\"list\"] [data-row]');\n\
+            if (row) early.set(root, row.dataset.row);\n\
+          });\n\
+        }\n\
+        if (o.later) return;\n\
         await new Promise(requestAnimationFrame);\n\
         if (!root.getClientRects().length || !rows().length) return;\n\
         if (!find(this[o.sel])) this[o.sel] = id(rows()[0]);\n\
@@ -48445,6 +48840,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           swiper.watch();\n\
         }\n\
         strips.set(root, swiper);\n\
+        if (rows().some(r => String(id(r)) === early.get(root))) swiper.pick(early.get(root), 'list');\n\
         return swiper;\n\
       },\n\
       stripAt(root){ return strips.get(root) || null; },\n\
@@ -48655,6 +49051,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         const tab = this.mapTab;\n\
         this.workLoading = true;\n\
         this.workError = '';\n\
+        this.asksAgain('workError');\n\
         try {\n\
           if (!window.WorkDeclarations) await window.gh.load('kits/work-declarations.js');\n\
           const { sources, errors } = await window.WorkDeclarations.readSources({ hub: this.hub(), hubRef: useRef(),\n\
@@ -48665,7 +49062,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           if (errors.length) this.saidOrLeftOut('workError', tab, 'Some declarations are left out', this.workError);\n\
         } catch (e) {\n\
           if (run === this._workRun) this.workError = 'The declarations were not read: ' + window.GH.why(e);\n\
-          this.noteOf(e, 'The estate\\'s declarations are left out', tab);\n\
+          this.noteOf(e, 'The estate\\'s declarations are left out', tab, 'workError');\n\
         } finally { if (run === this._workRun) this.workLoading = false; }\n\
       },\n\
       workPath(path){ return window.WorkDeclarations.workPath(path); },\n\
@@ -48969,7 +49366,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
  \n\
 \n\
- \n\
+\n\
 \n\
 \n\
 \n\
@@ -49042,9 +49439,12 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     { key: 'thread', icon: 'ph-git-commit', label: 'Work threads' },\n\
     { key: 'pr', icon: 'ph-git-pull-request', label: 'Pull requests' },\n\
     { key: 'ref', icon: 'ph-quotes', label: 'Mentioned in' },\n\
+    { key: 'page', icon: 'ph-browser', label: 'Pages' },\n\
     { key: 'session', icon: 'ph-chat-circle', label: 'Sessions' },\n\
     { key: 'history', icon: 'ph-clock-counter-clockwise', label: 'History' },\n\
   ];\n\
+\n\
+  const RECORD_PAGES = new Set(['branch', 'data-view', 'inquiry', 'matter', 'session', 'toss-render', 'turn', 'user-call']);\n\
 \n\
 \n\
   const docName = (path) => {\n\
@@ -49138,12 +49538,14 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       return { icon: '', text: '' };\n\
     },\n\
 \n\
- \n\
+\n\
+\n\
     get landing() {\n\
       if (!this.m || this.m.status === 'open') return null;\n\
       const closes = this.held.map((d) => ({ d, c: d.r.closed })).filter((x) => x.c).sort((a, b) => String(b.c.at).localeCompare(String(a.c.at)));\n\
       if (!closes.length) return null;\n\
-      const [{ d, c }] = closes, sha = String(c.note || '').match(/\\b(?=[a-f]*\\d)(?![0-9a-f]{8}\\b)[0-9a-f]{7,40}\\b/)?.[0] || '';\n\
+      const [{ d, c }] = closes, note = String(c.note || '');\n\
+      const sha = (note.match(/\\bmain (?:as|in) ([0-9a-f]{7,40})\\b/)?.[1]) || note.match(/\\b(?=[a-f]*\\d)(?![0-9a-f]{8}\\b)[0-9a-f]{7,40}\\b/)?.[0] || '';\n\
       return { at: c.at, sha: sha.slice(0, 7), href: sha && this.m.status === 'released' && d.repo ? window.RepoAddress.github.commit(d.repo, sha) : '' };\n\
     },\n\
     get docs() { return this.items.filter((x) => x.doc); },\n\
@@ -49444,10 +49846,34 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         href: window.RepoAddress.app({ view: 'threads', thread: t.id }), sub: t.next ? 'Next: ' + t.next : t.goal || '' });\n\
       for (const ref of this.pullRefs(m)) add('pr', prRow(...ref));\n\
       for (const b of seen) if (!['inquiry', 'user-call'].includes(b.k)) add('ref', { id: 'ref:' + b.s, icon: 'ph-file-text', title: b.l || b.s.replace(/^[\\w.-]+:/, ''), kind: 'Mentioned in', href: b.u, sub: b.c || b.s });\n\
+      for (const p of this.pageRefs()) add('page', { id: 'page:' + p.href, icon: 'ph-browser', kind: 'Page', ...p });\n\
       for (const s of m.sessions || []) add('session', { id: 'ses:' + s, icon: 'ph-chat-circle', title: this.near.titles[s] || s, kind: 'Session', href: window.RepoAddress.session(s) });\n\
       for (const x of this.neighbors(m)) add('props', propRow(x.id, { put: { sub: [...new Set(x.paths)].map((p) => docName(p).title).join(', ') } }));\n\
 \n\
       return out;\n\
+    },\n\
+ \n\
+ \n\
+\n\
+ \n\
+    pageRefs() {\n\
+      const got = new Map(), named = (s) => s[0].toUpperCase() + s.slice(1).replace(/-/g, ' ');\n\
+      const put = (href, title, sub) => { if (!got.has(href)) got.set(href, { href, title, sub }); };\n\
+      const program = (name, sub) => put(window.RepoAddress.app({ view: 'program', program: name }), named(name) + ' program', sub);\n\
+      for (const d of this.held) {\n\
+        const own = d.repo === 'mehrlander/web-tools', by = 'Named in ' + docName(d.path).title;\n\
+        const charter = d.path.match(/^programs\\/([\\w-]+)\\/README\\.md$/);\n\
+        if (charter && d.repo === STORE) program(charter[1], 'Its charter is ' + d.path);\n\
+        const text = [d.r.content, ...d.edits.map((e) => e.to)].filter(Boolean).join('\\n');\n\
+        for (const x of text.matchAll(/([\\w.:/-]*?)(?:pages\\/([\\w-]+)\\.html|app\\/\\?view=([\\w-]+)((?:&[\\w-]+=[\\w-]+)*))/g)) {\n\
+          if (/:\\/\\//.test(x[1]) ? !/\\/web-tools\\//.test(x[1]) : !own) continue;\n\
+          const q = new URLSearchParams(x[4] || '');\n\
+          if (x[2]) { if (!RECORD_PAGES.has(x[2])) put(window.RepoAddress.page(x[2] + '.html'), named(x[2]), by); }\n\
+          else if (x[3] === 'program') { if (q.get('program')) program(q.get('program'), by); }\n\
+          else put(window.RepoAddress.app({ view: x[3], ...(q.get('tab') ? { tab: q.get('tab') } : {}) }), named(x[3]) + ' view' + (q.get('tab') ? ', ' + named(q.get('tab')) + ' tab' : ''), by);\n\
+        }\n\
+      }\n\
+      return [...got.values()].slice(0, 8);\n\
     },\n\
 \n\
     pullRefs(m) {\n\
@@ -53745,6 +54171,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
+\n\
+\n\
  \n\
  \n\
  \n\
@@ -53906,7 +54334,7 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
       tabCountTip(p, k){\n\
-        return k === 'changes' ? this.railTip(p) : null;\n\
+        return k === 'changes' ? this.railTip(p, this.railAll(p)) : null;\n\
       },\n\
 \n\
 \n\
@@ -54168,9 +54596,10 @@ document.addEventListener('alpine:init', function() {\n\
         return c === 'error' && a !== 'ok' ? 'error' : 'ok';\n\
       },\n\
 \n\
-      railTip(p){\n\
+ \n\
+      railTip(p, rail = this.railOf(p)){\n\
         const t = new Date(), first = window.Programs.heatStart(t.getTime(), PROGRAM_HEAT_WEEKS);\n\
-        return dayWords(first) + ' → ' + dayWords(t) + ' · ' + window.plural(this.railOf(p).count, 'commit');\n\
+        return dayWords(first) + ' → ' + dayWords(t) + ' · ' + window.plural(rail.count, 'commit');\n\
       },\n\
       dayLabel(day){ return dayWords(day, { weekday: 'short' }); },\n\
       pathName(path){ return path ? docName(path) : ''; },\n\
@@ -54429,12 +54858,12 @@ document.addEventListener('alpine:init', () => {\n\
           <div x-show=\"texts.project.loading\" class=\"flex justify-center py-16\">\n\
             <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
           </div>\n\
-          <article x-show=\"texts.project.html\" data-pattern=\"document\"\n\
+          <article data-shown=\"content\" x-show=\"texts.project.html\" data-pattern=\"document\"\n\
                    class=\"prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content\"\n\
                    @click=\"followDocLink($event)\"\n\
                    x-html=\"texts.project.html\"></article>\n\
           <p x-show=\"texts.project.error\" class=\"text-error text-base py-8\" x-text=\"texts.project.error\"></p>\n\
-          <p x-show=\"texts.project.key && !texts.project.loading && !texts.project.html\" class=\"text-base-content/40 italic text-base py-8\">\n\
+          <p data-shown=\"empty\" x-show=\"texts.project.key && !texts.project.loading && !texts.project.html\" class=\"text-base-content/40 italic text-base py-8\">\n\
             No README in this workspace on this ref. Open its files.\n\
           </p>\n\
         </div>\n\
@@ -54543,11 +54972,11 @@ document.addEventListener('alpine:init', () => {\n\
                 <div x-show=\"projectDocSel && texts.doc.loading\" class=\"flex justify-center py-16\">\n\
                   <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
                 </div>\n\
-                <article x-show=\"projectDocSel && !texts.doc.loading\" data-pattern=\"document\"\n\
+                <article data-shown=\"content\" x-show=\"projectDocSel && !texts.doc.loading\" data-pattern=\"document\"\n\
                          class=\"prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content\"\n\
                          @click=\"followDocLink($event)\" x-html=\"texts.doc.html\"></article>\n\
                 <p x-show=\"projectDocSel && texts.doc.error\" class=\"text-error text-base\" x-text=\"texts.doc.error\"></p>\n\
-                <p x-show=\"projectDocSel && texts.doc.key && !texts.doc.loading && !texts.doc.html\" class=\"text-base-content/40 italic text-base\">No such document on this ref.</p>\n\
+                <p data-shown=\"empty\" x-show=\"projectDocSel && texts.doc.key && !texts.doc.loading && !texts.doc.html\" class=\"text-base-content/40 italic text-base\">No such document on this ref.</p>\n\
                 <article x-show=\"!projectDocSel && texts.map.html\"\n\
                          class=\"prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content\"\n\
                          @click=\"followDocLink($event)\" x-html=\"texts.map.html\"></article>\n\
@@ -54890,7 +55319,7 @@ document.addEventListener('alpine:init', function() {\n\
             </button>\n\
           </div>\n\
 \n\
-          <div x-show=\"error\" class=\"alert alert-warning py-2 px-3 text-base mb-4\">\n\
+          <div data-shown=\"failed\" x-show=\"error\" class=\"alert alert-warning py-2 px-3 text-base mb-4\">\n\
             <i class=\"ph ph-warning shrink-0\"></i><span x-text=\"error\"></span>\n\
           </div>\n\
 \n\
@@ -55178,6 +55607,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
+\n\
+\n\
  \n\
 \n\
 \n\
@@ -55327,7 +55758,7 @@ document.addEventListener('alpine:init', function () {\n\
       { ex: '@', about: 'walk repo, then folder, then file' },\n\
       { ex: 'h:', about: 'house policies by name; policy: too' },\n\
       { ex: 'skill:', about: 'every skill, narrowed by what follows; also agent:, inquiry:, call:' },\n\
-      { ex: 'list:', about: 'every list in the Lists view, narrowed by title, then by item text' },\n\
+      { ex: 'list:', about: 'every list in the Lists view, and your prompts and questions, narrowed by title, then by item text' },\n\
       { ex: '+', about: 'add an idea to the Jot list' },\n\
       { ex: 'owner/repo:path', about: 'a pasted address opens the file or branch' },\n\
       { ex: '3485aecb', about: 'a session id, Codex thread id or claude.ai link opens that session' },\n\
@@ -55341,7 +55772,7 @@ document.addEventListener('alpine:init', function () {\n\
     const GROUPS = [\n\
       { id: 'repos', title: 'Repos', icon: 'ph-folder', about: 'estate repositories by name; opens one in the sidebar' },\n\
       { id: 'views', title: 'Views', icon: 'ph-square', about: 'the app\\'s views by name' },\n\
-      { id: 'lists', title: 'Lists', icon: 'ph-list-bullets', about: 'the Lists view\\'s lists by title, then their items by text; opens the list' },\n\
+      { id: 'lists', title: 'Lists', icon: 'ph-list-bullets', about: 'the Lists view\\'s lists by title, then their items by text, your prompts and questions among them; opens the list, or the turn a prompt was sent in' },\n\
       { id: 'policies', title: 'Policies', icon: 'ph-tree-structure', about: 'house policies by name or title; opens the Map\\'s Policy tab' },\n\
     ];\n\
     const TAIL_GROUPS = [\n\
@@ -55583,9 +56014,9 @@ document.addEventListener('alpine:init', function () {\n\
         this.rev_++;\n\
       },\n\
 \n\
- \n\
- \n\
- \n\
+\n\
+\n\
+\n\
 \n\
  \n\
       async ensureLists() {\n\
@@ -55940,11 +56371,11 @@ document.addEventListener('alpine:init', function () {\n\
           const listRow = (l) => ({\n\
             key: 'l:' + l.repo + ':' + l.path, icon: 'ph-' + l.icon, label: l.title,\n\
             sub: window.plural(l.items.length, 'item'),\n\
-            kind: 'list', tab: listTab(l),\n\
+            kind: 'list', tab: listTab(l), floor: window.Lists.floorOf(l),\n\
           });\n\
           const itemRow = ({ l, it, text }) => ({\n\
-            key: 'li:' + l.repo + ':' + l.path + ':' + (it.id ?? text), icon: 'ph-' + l.icon,\n\
-            label: text, sub: l.title, kind: 'list', tab: listTab(l),\n\
+            key: 'li:' + l.repo + ':' + l.path + ':' + (it.id ?? it.created_at ?? text), icon: 'ph-' + l.icon,\n\
+            label: text, sub: l.title, kind: 'list', tab: listTab(l), floor: window.Lists.floorOf(l), turn: window.Lists.turnOf(l, it),\n\
           });\n\
           return { rows: [...lists.map(listRow), ...items.slice(0, CAP).map(itemRow)], total: lists.length + items.length };\n\
         };\n\
@@ -56398,6 +56829,12 @@ document.addEventListener('alpine:init', function () {\n\
         else if (r.kind === 'policy') S?.goPolicy?.(r.id);\n\
         else if (r.kind === 'policies-tab') { S?.goMap?.('policy'); if (r.frag) this.seedView(r.frag); }\n\
         else if (r.kind === 'view-seed') { r.vp.go(S); if (r.frag) this.seedView(r.frag); }\n\
+        else if (r.kind === 'list' && r.turn) {\n\
+\n\
+          const use = new URLSearchParams(location.search).get('use');\n\
+          S?.openLinkRoute?.({ kind: 'app', here: true, href: '?' + new URLSearchParams({ ...r.turn, ...(use && { use }) }) });\n\
+        }\n\
+        else if (r.kind === 'list' && r.floor) S?._fabData?.()?.openFloor?.(r.floor);\n\
         else if (r.kind === 'list') S?.goLists?.(r.tab);\n\
         else if (r.kind === 'branch') {\n\
           document.dispatchEvent(new CustomEvent('web-tools:open-branch-detail',\n\
@@ -56561,7 +56998,7 @@ document.addEventListener('alpine:init', () => {\n\
           <div x-show=\"authed && !rows && !err\" class=\"flex justify-center py-10\"><span class=\"loading loading-dots loading-md opacity-30\"></span></div>\n\
           <div x-show=\"err\" class=\"text-error font-mono\" x-text=\"err\"></div>\n\
           <template x-if=\"rows\">\n\
-            <div class=\"flex flex-col gap-3 min-w-0\">\n\
+            <div data-shown=\"content\" class=\"flex flex-col gap-3 min-w-0\">\n\
               <div class=\"flex flex-col gap-1.5 min-w-0 text-sm\" data-part=\"filters\" data-slot=\"frame:filters\" data-at=\"records-filters\">\n\
                 <div class=\"${pillRow}\" role=\"radiogroup\" aria-label=\"Relation\">\n\
                   <span class=\"${rowLabel}\">relation</span>\n\
@@ -57757,11 +58194,11 @@ document.addEventListener('alpine:init', () => {\n\
           <div x-show=\"texts.repo.loading\" class=\"flex justify-center py-16\">\n\
             <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
           </div>\n\
-          <article x-show=\"texts.repo.html\" data-pattern=\"document\" class=\"prose !text-xl !leading-8 !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content\"\n\
+          <article data-shown=\"content\" x-show=\"texts.repo.html\" data-pattern=\"document\" class=\"prose !text-xl !leading-8 !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content\"\n\
                    @click=\"followDocLink($event)\"\n\
                    x-html=\"texts.repo.html\"></article>\n\
           <p x-show=\"texts.repo.error\" class=\"text-error text-base py-8\" x-text=\"texts.repo.error\"></p>\n\
-          <p x-show=\"texts.repo.key && !texts.repo.loading && !texts.repo.html\" class=\"text-base-content/40 italic text-base py-8\">\n\
+          <p data-shown=\"empty\" x-show=\"texts.repo.key && !texts.repo.loading && !texts.repo.html\" class=\"text-base-content/40 italic text-base py-8\">\n\
             No README found on this ref. Use the tabs above to browse files, or open the atlas.\n\
           </p>\n\
         </div>\n\
@@ -59654,7 +60091,7 @@ document.addEventListener('alpine:init', function() {\n\
         <p x-show=\"!loading && !hasToken()\" class=\"flex-none text-sm text-base-content/60\">Showing Web Tools. Sign in to include your other repositories.</p>\n\
         <div x-show=\"loading && !rows.length\" class=\"flex flex-none items-center gap-2 py-3 text-base text-base-content/70\">\n\
           <span class=\"loading loading-spinner loading-sm\"></span> Reading the declarations</div>\n\
-        <p x-show=\"!loading && !rows.length && !err\" class=\"flex-none py-3 text-base text-base-content/60\">No research is declared.</p>\n\
+        <p data-shown=\"empty\" x-show=\"!loading && !rows.length && !err\" class=\"flex-none py-3 text-base text-base-content/60\">No research is declared.</p>\n\
         <div x-show=\"rows.length\" class=\"flex min-h-0 flex-1 flex-col\">\n\
           <div x-ref=\"root\" class=\"max-sm:-mx-4\" data-pattern=\"linked-swiper\">\n\
             <div x-ref=\"list\" role=\"listbox\" aria-label=\"Research entries\" data-part=\"list\" class=\"max-sm:px-4\"></div>\n\
@@ -62237,7 +62674,10 @@ document.addEventListener('alpine:init', function() {\n\
         try {\n\
           const g = aside(this.repo || STORE, this.nowRef);\n\
           const file = await window.GH.found(g.get(this.answersPath(), window.GH.FRESH));\n\
-          this.answers = (file?.text || '').split('\\n').filter(Boolean).map((l) => JSON.parse(l));\n\
+          const lines = (file?.text || '').split('\\n').filter(Boolean);\n\
+          this.answers = lines.flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });\n\
+          const bad = lines.length - this.answers.length;\n\
+          if (bad) this.nowErr = bad + ' of the ' + window.plural(lines.length, 'answer') + ' already given could not be read';\n\
         } catch (e) { this.answers = []; this.nowErr = 'The answers already given could not be read: ' + window.GH.why(e); }\n\
       },\n\
 \n\
@@ -63759,7 +64199,7 @@ document.addEventListener('alpine:init', function() {\n\
       <div x-show=\"loading || (!rowCount && cfg.state() === 'reading')\" class=\"flex items-center gap-2 py-3 text-base text-base-content/70\">\n\
         <span class=\"loading loading-spinner loading-sm\"></span> Drawing repos\n\
       </div>\n\
-      <p x-show=\"!loading && !m.repos.length && (rowCount || cfg.state() === 'read')\" class=\"text-base text-base-content/60\">No session in this store names a repo.</p>\n\
+      <p data-shown=\"empty\" x-show=\"!loading && !m.repos.length && (rowCount || cfg.state() === 'read')\" class=\"text-base text-base-content/60\">No session in this store names a repo.</p>\n\
       <div x-show=\"!loading && m.repos.length\" class=\"flex min-h-0 flex-1 flex-col\">\n\
 \n\
         <div class=\"mb-2 flex w-fit items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"group\" aria-label=\"Count a session for\" data-at=\"session-repos-by\">\n\
@@ -64709,7 +65149,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
                 <div x-show=\"recentOpen\" class=\"flex flex-col max-h-72 lg:max-h-[28rem] xl:max-h-[34rem] overflow-y-auto overscroll-contain rounded-lg\">\n\
                   <template x-for=\"row in addRows()\" :key=\"row.key\">\n\
-                    <div class=\"group flex items-center rounded-lg hover:bg-base-200 transition-colors\">\n\
+                    <div data-shown=\"content\" class=\"group flex items-center rounded-lg hover:bg-base-200 transition-colors\">\n\
 \n\
 \n\
 \n\
@@ -64737,7 +65177,7 @@ document.addEventListener('alpine:init', function() {\n\
                   </template>\n\
 \n\
                   <div x-show=\"addErr\" class=\"px-2 py-1.5 text-base text-error whitespace-pre-wrap\" x-text=\"addErr\"></div>\n\
-                  <div x-show=\"addEmpty\" class=\"py-4 text-center text-base text-base-content/50\" x-text=\"addEmpty\"></div>\n\
+                  <div data-shown=\"empty\" x-show=\"addEmpty\" class=\"py-4 text-center text-base text-base-content/50\" x-text=\"addEmpty\"></div>\n\
                 </div>\n\
               </div>\n\
             </div>\n\
@@ -65045,6 +65485,19 @@ document.addEventListener('alpine:init', function() {\n\
         }\n\
         if (!ok || said) Alpine.store('toast')?.(ok ? icon : 'warning', ok ? said : 'Copy failed', ok ? 'alert-success' : 'alert-error', ok ? 2500 : 5000);\n\
         return ok;\n\
+      },\n\
+\n\
+\n\
+ \n\
+      async saveFile(data, name, type) {\n\
+        try {\n\
+          if (!window.io) await window.gh.load('kits/io.js', { retry: true });\n\
+          window.io.save(data, name, type);\n\
+          return true;\n\
+        } catch (e) {\n\
+          Alpine.store('toast')?.('warning', 'Could not save ' + name + ': ' + window.GH.why(e), 'alert-error', 5000);\n\
+          return false;\n\
+        }\n\
       },\n\
 \n\
  \n\
@@ -65917,8 +66370,8 @@ document.addEventListener('alpine:init', function() {\n\
         return this.bundleOut(n => this.copied(this.bundleText, 'Copied ' + n + ' as text', 'bundleCopied'));\n\
       },\n\
       download() {\n\
-        return this.bundleOut(n => {\n\
-          window.io.save(this.bundleText, 'stage-bundle.txt', 'text/plain');\n\
+        return this.bundleOut(async n => {\n\
+          if (!await this.saveFile(this.bundleText, 'stage-bundle.txt', 'text/plain')) return false;\n\
           Alpine.store('toast')('download-simple', 'Downloaded ' + n + ' as stage-bundle.txt', 'alert-success', 2500);\n\
           return true;\n\
         });\n\
@@ -67844,7 +68297,8 @@ document.addEventListener('alpine:init', function() {\n\
         return p?.newest ? this.ago(p.newest) : p ? 'none in ' + spanLabel(SPANS[0])\n\
           : this.pulseErr[r.key] ? 'unread' : this.note ? 'unknown' : 'reading';\n\
       },\n\
-      builtAgo(r) { return this.ago(r.builtAt) || this.unreadOr(r, 'unknown'); },\n\
+\n\
+      builtAgo(r) { return this.ago(r.builtAt) || this.unreadOr(r, r.builtAt === '' ? 'not yet' : 'unknown'); },\n\
 \n\
       unreadOr(r, none) { return r.unread || r.err ? 'unread' : this.loading ? 'reading' : none; },\n\
       changeTitle(r) {\n\
@@ -68107,7 +68561,7 @@ document.addEventListener('alpine:init', function() {\n\
           <p x-show=\"!hasToken()\" class=\"text-base text-base-content/60\">Set a token (Repos, top right) to read findings.</p>\n\
           <p x-show=\"err\" class=\"text-base text-error font-mono\" x-text=\"err\"></p>\n\
           <div x-show=\"loading && !notes.length\" class=\"flex justify-center py-12\"><span class=\"loading loading-spinner\"></span></div>\n\
-          <p x-show=\"!loading && hasToken() && !shown.length && !err\" class=\"text-base text-base-content/50 py-8 text-center\"\n\
+          <p data-shown=\"empty\" x-show=\"!loading && hasToken() && !shown.length && !err\" class=\"text-base text-base-content/50 py-8 text-center\"\n\
              x-text=\"tab === 'attention' ? 'Nothing open.' : 'Nothing settled yet.'\"></p>\n\
 \n\
 \n\
@@ -68656,7 +69110,7 @@ document.addEventListener('alpine:init', function() {\n\
         </div>\n\
         <p x-show=\"missed || old\" class=\"text-base\" data-usage-unread><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"unreadNote\"></span></p>\n\
 \n\
-        <div x-show=\"r\" data-pattern=\"figure\" class=\"min-w-0\">\n\
+        <div data-shown=\"content\" x-show=\"r\" data-pattern=\"figure\" class=\"min-w-0\">\n\
 \n\
           <section x-show=\"pane === 'spend'\" data-at=\"usage-spend\" data-at-open=\"usage-tab-spend\" class=\"min-w-0\">\n\
             <template x-if=\"r && pane === 'spend'\">\n\
@@ -69382,7 +69836,7 @@ document.addEventListener('alpine:init', function() {\n\
                   </template>\n\
                 </div>\n\
               </template>\n\
-              <div x-show=\"!shownGroups.length\" class=\"p-3 text-base-content/50\">No page matches.</div>\n\
+              <div data-shown=\"empty\" x-show=\"!shownGroups.length\" class=\"p-3 text-base-content/50\">No page matches.</div>\n\
             </div>\n\
 \n\
             <div class=\"min-h-0 flex flex-col border border-base-300 rounded-box overflow-hidden\" data-part=\"detail\">\n\
@@ -69635,8 +70089,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
  \n\
-\n\
-\n\
  \n\
  \n\
 \n\
@@ -69645,80 +70097,9 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
  \n\
  \n\
 \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -69729,6 +70110,86 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
 \n\
  \n\
  \n\
@@ -69742,6 +70203,17 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
  \n\
  \n\
  \n\
@@ -69782,7 +70254,7 @@ function registerTrafficView() {\n\
     const PAGE_ALIAS = { day: 'history', stored: 'history', tab: 'live' };\n\
     const VALID_PAGES = ['now', 'history', 'live', 'routes', 'browser'];\n\
     const T = () => window.Traffic;\n\
-    const LIMIT = { jobs: 24, calls: 50, flags: 8, stored: 60, minutes: 60, nowCallers: 25, callers: 15, routes: 40, scripts: 5 };\n\
+    const LIMIT = { lanes: 8, jobs: 24, calls: 50, flags: 8, stored: 60, minutes: 60, nowCallers: 25, callers: 15, routes: 40, scripts: 5, week: 5 };\n\
     const more = (n, lim, step) => `\n\
                 <button type=\"button\" x-show=\"${n} > ${lim}\" class=\"w-full text-left px-1.5 py-0.5 border-t border-base-200 font-mono text-[11px] text-base-content/60 hover:bg-base-200/60 cursor-pointer\"\n\
                         @click=\"${lim} += ${step}\" x-text=\"'Show ' + Math.min(${step}, ${n} - ${lim}) + ' more of ' + ${n}.toLocaleString()\"></button>`;\n\
@@ -69819,6 +70291,7 @@ function registerTrafficView() {\n\
 \n\
     let laneAt = 0, perfAt = 0, tick = 0, readT = 0, readAt = 0, readGap = 1000, stale = false, storedReq = 0;\n\
     let ro = null, tipWire = null, tipEl = null;\n\
+    let opened = null, laneTipWire = null, laneTipEl = null;\n\
     const on = {};\n\
     const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/traffic-view.js', why });\n\
  \n\
@@ -69852,6 +70325,17 @@ function registerTrafficView() {\n\
                       <span x-show=\"bar(${r}, 'wire', false)\" class=\"bg-primary/50 rounded-r-[2px]\" :style=\"'width:' + bar(${r}, 'wire', false) + '%'\"></span>\n\
                     </span>\n\
                   </span>`;\n\
+\n\
+\n\
+    const fact = (attr, icon, title, tip, said, meta, tone = 'text-error') => `\n\
+                    <div class=\"grid grid-cols-[0.875rem_minmax(0,1fr)] gap-x-1.5 items-baseline px-1.5 py-0.5 border-t border-base-200\" ${attr}>\n\
+                      <i class=\"ph ${icon}\"></i>\n\
+                      <span class=\"min-w-0\">\n\
+                        <span class=\"block truncate\" :data-title-tip=\"${tip}\" x-text=\"${title}\"></span>\n\
+                        <span class=\"block truncate font-mono text-[11px] ${tone}\" :data-title-tip=\"${said}\" x-text=\"${said}\"></span>\n\
+                        <span class=\"block truncate ${DIM}\" x-text=\"[${meta}].filter(Boolean).join(' · ')\"></span>\n\
+                      </span>\n\
+                    </div>`;\n\
  \n\
     const storedChips = `\n\
                     <div x-show=\"canRead() && stored?.files?.length\" class=\"flex flex-wrap content-start gap-1 min-w-0\">\n\
@@ -69871,7 +70355,7 @@ function registerTrafficView() {\n\
     const wait = (ms) => ms < 59500 ? Math.max(0, Math.round(ms / 1000)) + 's' : window.Traffic.fmtSpan(ms / 60000);\n\
 \n\
     return {\n\
-      jobs: [], calls: [], armed: {}, notes: [],\n\
+      jobs: [], calls: [], armed: {}, notes: [], week: { failures: [], leftOut: 0, slow: [] },\n\
       rows: { jobs: [], free: [] }, tt: {}, shown: [],\n\
       files: null, fileRows: [], load: null,\n\
       range: 'day', ranges: [], bins: [], scaleMax: 0, marks: [], start: null,\n\
@@ -69890,6 +70374,11 @@ function registerTrafficView() {\n\
       showFlags: false,\n\
       navRows: [], routeLimit: LIMIT.routes,\n\
       jobLimit: LIMIT.jobs, callLimit: LIMIT.calls, flagLimit: LIMIT.flags,\n\
+      weekLimit: LIMIT.week, slowLimit: LIMIT.week,\n\
+ \n\
+\n\
+      openings: [], openingPick: '', openingOn: '', openingSaid: '', openingDrawn: '', openingsErr: '',\n\
+      laneLimit: LIMIT.lanes, laneTip: null, laneTipAt: '',\n\
       storedLimit: LIMIT.stored, minuteLimit: LIMIT.minutes,\n\
       nowCallerLimit: LIMIT.nowCallers, callerLimit: LIMIT.callers, scriptLimit: LIMIT.scripts,\n\
       page: 'now',\n\
@@ -70260,8 +70749,46 @@ ${storedChips}\n\
                 ${seg('liveSub', [['jobs', 'Jobs'], ['calls', 'Calls']])}\n\
                 <span class=\"${DIM} ml-auto\" x-text=\"'since ' + clockTime(loadedAt)\"></span>\n\
               </div>\n\
+\n\
+              <div x-ref=\"laneTip\" x-show=\"laneTip\" role=\"dialog\" :aria-label=\"laneTip?.title\"\n\
+                   class=\"fixed z-[1000] overflow-y-auto overscroll-contain rounded-xl border border-base-300 bg-base-100 shadow-lg px-3 py-2 text-xs leading-5\"\n\
+                   :style=\"laneTipAt\">\n\
+                <template x-if=\"laneTip\">\n\
+                  <div class=\"grid gap-1 min-w-0\" data-opening-tip>\n\
+                    <span class=\"font-medium min-w-0 break-words\" x-text=\"laneTip.title\"></span>\n\
+                    <template x-for=\"f in laneTip.fails\" :key=\"f.at + f.message\">\n\
+                      <div class=\"min-w-0 border-l-2 border-error pl-1.5\"><span class=\"block break-words\" x-text=\"f.why\"></span><span class=\"block break-words font-mono text-[11px] text-error\" x-text=\"f.message\"></span></div>\n\
+                    </template>\n\
+                    <dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-2\">\n\
+                      <template x-for=\"f in laneTip.facts\" :key=\"f[0]\"><div class=\"contents\"><dt class=\"text-base-content/60\" x-text=\"f[0]\"></dt><dd class=\"min-w-0 break-words\" x-text=\"f[1]\"></dd></div></template>\n\
+                    </dl>\n\
+                    <template x-for=\"(r, i) in laneTip.rows.slice(0, 40)\" :key=\"i\">\n\
+                      <div class=\"grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 border-t border-base-200 font-mono text-[11px]\" data-opening-read>\n\
+                        <span class=\"min-w-0 [overflow-wrap:anywhere]\" x-text=\"r.path + (r.repo ? ' · ' + r.repo : '')\"></span>\n\
+                        <span class=\"text-right tabular-nums whitespace-nowrap text-base-content/60\" x-text=\"[r.size, r.ms].filter(Boolean).join(' · ')\"></span>\n\
+                        <span x-show=\"r.failed || r.status || r.came\" class=\"col-span-2\" :class=\"r.failed ? 'text-error' : 'text-base-content/60'\" x-text=\"r.failed || r.status || r.came\"></span>\n\
+                      </div>\n\
+                    </template>\n\
+                    <span x-show=\"laneTip.rows.length > 40\" class=\"${DIM}\" x-text=\"'and ' + (laneTip.rows.length - 40) + ' more'\"></span>\n\
+                  </div>\n\
+                </template>\n\
+              </div>\n\
               <div class=\"flex-1 min-h-0 grid gap-x-3 gap-y-1.5\" :class=\"{ split: 'grid-rows-1', stack: 'grid-rows-[minmax(0,1fr)_minmax(0,1fr)]', side: 'grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]' }[mode]\" data-pattern=\"list-detail\">\n\
                 <div x-show=\"!split || liveSub === 'jobs'\" data-scroll-area class=\"${SCROLL} @container\" data-part=\"list\">\n\
+                  <div x-show=\"openingsErr\" class=\"px-1.5 py-0.5 text-error\" x-text=\"openingsErr\"></div>\n\
+                  <div x-show=\"openings.length\" class=\"grid gap-1 pb-2 min-w-0\" data-openings>\n\
+                    <div class=\"flex gap-1 px-1.5 overflow-x-auto\" role=\"group\" aria-label=\"Openings\">\n\
+                      <template x-for=\"o in openings\" :key=\"o.key\">\n\
+                        <button type=\"button\" class=\"btn btn-xs shrink-0 gap-1 font-normal cursor-pointer\" :class=\"openingOn === o.key ? 'btn-active' : 'btn-ghost'\"\n\
+                                :aria-pressed=\"openingOn === o.key ? 'true' : 'false'\" @click=\"pickOpening(o.key)\" data-opening>\n\
+                          <i class=\"ph\" :class=\"cause(o.cold ? 'boot' : 'tap').icon\"></i><span x-text=\"o.name\"></span>\n\
+                          <span class=\"font-mono text-[11px] tabular-nums text-base-content/60\" x-text=\"o.ms\"></span>\n\
+                        </button>\n\
+                      </template>\n\
+                    </div>\n\
+                    <p class=\"px-1.5 text-sm leading-5\" data-opening-said x-text=\"openingSaid\"></p>\n\
+                    <div x-html=\"openingDrawn\" @click=\"tapOpening($event)\"></div>\n\
+                  </div>\n\
                   <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 ${JOB_GRID} px-1.5 py-0.5 ${HEAD}\">\n\
                     <span></span><span class=\"truncate\" x-text=\"'Since ' + clockTime(loadedAt)\"></span>\n\
                     <span class=\"hidden @2xl:block\">Why</span>\n\
@@ -70290,17 +70817,22 @@ ${storedChips}\n\
                   </template>\n\
 \n\
                   <div x-show=\"notes.length\" class=\"${GROUP}\" data-part=\"group\" x-text=\"'Failures ' + notes.length\"></div>\n\
-                  <template x-for=\"n in notes\" :key=\"n.id\">\n\
-                    <div class=\"grid grid-cols-[0.875rem_minmax(0,1fr)] gap-x-1.5 items-baseline px-1.5 py-0.5 border-t border-base-200\" data-failure>\n\
-                      <i class=\"ph ph-warning-circle text-error\"></i>\n\
-                      <span class=\"min-w-0\">\n\
-                        <span class=\"block truncate\" :data-title-tip=\"n.why || n.where\" x-text=\"n.why || n.where\"></span>\n\
-                        <span class=\"block truncate font-mono text-[11px] text-error\" :data-title-tip=\"n.message\" x-text=\"n.message\"></span>\n\
-                        <span class=\"block truncate ${DIM}\"\n\
-                              x-text=\"[clockTime(n.last), n.count > 1 ? n.count + ' times' : '', n.job, n.why ? n.where : ''].filter(Boolean).join(' · ')\"></span>\n\
-                      </span>\n\
-                    </div>\n\
+                  <template x-for=\"n in notes\" :key=\"n.id\">${fact('data-failure', 'ph-warning-circle text-error', 'n.why || n.where', 'n.why || n.where', 'n.message',\n\
+    \"clockTime(n.last), n.count > 1 ? n.count + ' times' : '', n.job, n.why ? n.where : ''\")}\n\
                   </template>\n\
+\n\
+                  <div x-show=\"week.failures.length\" class=\"${GROUP}\" data-part=\"group\" data-title-tip=\"On every page of this site in this browser, kept 7 days and filed once a day\"\n\
+                       x-text=\"'Failures, 7 days ' + week.failures.length + (week.leftOut ? ', and ' + week.leftOut + ' not listed' : '')\"></div>\n\
+                  <template x-for=\"f in week.failures.slice(0, weekLimit)\" :key=\"f.key\">${fact('data-week-failure', 'ph-warning-circle text-error/60', 'f.why || f.where', 'f.why || f.where', 'f.message',\n\
+    \"dayTime(f.last), f.count > 1 ? f.count + ' times on ' + window.plural(f.days, 'day') : '', visitsOf(f), f.job, f.why ? f.where : '', f.views.join(', ')\")}\n\
+                  </template>\n\
+                  ${more('week.failures.length', 'weekLimit', 20)}\n\
+                  <div x-show=\"week.slow.length\" class=\"${GROUP}\" data-part=\"group\" data-title-tip=\"The ten slowest page loads of each day, and the ten slowest openings of a second or more\"\n\
+                       x-text=\"'Slow openings, 7 days ' + week.slow.length\"></div>\n\
+                  <template x-for=\"s in week.slow.slice(0, slowLimit)\" :key=\"s.t + ':' + (s.view || s.page)\">${fact('data-week-slow', 'ph-hourglass-medium text-base-content/40',\n\
+    \"ms(s.ms) + ' ' + (s.waits ? 'page load' : s.view)\", 'waitTip(s)', 'waitLine(s)', \"dayTime(s.t), visitsOf(s), s.page\", 'text-base-content/60')}\n\
+                  </template>\n\
+                  ${more('week.slow.length', 'slowLimit', 20)}\n\
 \n\
                   <div class=\"${GROUP}\" data-part=\"group\" x-text=\"'Jobs ' + (rows.jobs.length || '')\"></div>\n\
                   <template x-if=\"!rows.jobs.length\">\n\
@@ -70522,7 +71054,7 @@ ${storedChips}\n\
         window.mountTemplate(this);\n\
         try {\n\
           ro = new ResizeObserver((entries) => {\n\
-            for (const e of entries) if (e.target !== this.$el) this.cue(e.target.closest('[data-scroll-area]'));\n\
+            for (const e of entries) { const area = e.target !== this.$el && e.target.closest('[data-scroll-area]'); if (area) this.cue(area); }\n\
             const h = this.$el.clientHeight, w = this.$el.clientWidth;\n\
             this.compact = h < 300;\n\
             this.tall = h >= 480;\n\
@@ -70578,6 +71110,7 @@ ${storedChips}\n\
         clearInterval(tick);\n\
         ro?.disconnect();\n\
         tipWire?.detach();\n\
+        laneTipWire?.detach();\n\
       },\n\
       src() {\n\
         if (typeof opts.source !== 'function') return window;\n\
@@ -70604,6 +71137,7 @@ ${storedChips}\n\
         jobNames = new Map(this.jobs.map(j => [j.id, j.name]));\n\
         this.armed = { ...(w.__jobArmed || {}) };\n\
         this.notes = keepNotes([...(w.__notes || [])].reverse(), n => n.id);\n\
+        if (this.page === 'live') { this.readWeek(); this.readOpenings(); }\n\
         this.now = Date.now();\n\
         if (!T()) return;\n\
         const rows = T().jobRows(this.jobs, this.calls, this.now);\n\
@@ -70919,12 +71453,15 @@ ${storedChips}\n\
       async wireTip() {\n\
         const el = this.$refs.barTip;\n\
         if (!el || tipEl === el) return;\n\
-        try { if (!window.PanelTip) await window.gh?.load?.('kits/panel-tip.js'); }\n\
-        catch (e) { note(e, 'a bar of the chart opens no list'); }\n\
-        if (!window.PanelTip) return;\n\
+        if (!await this.tipKit('a bar of the chart opens no list')) return;\n\
         tipWire?.detach();\n\
         tipEl = el;\n\
         tipWire = window.PanelTip.wire(el, { onClose: () => this.closeTip(), except: ['[data-lane]'], stale: 'geometry' });\n\
+      },\n\
+      async tipKit(why) {\n\
+        try { if (!window.PanelTip) await window.gh?.load?.('kits/panel-tip.js'); }\n\
+        catch (e) { note(e, why); }\n\
+        return !!window.PanelTip;\n\
       },\n\
       openTip(i) {\n\
         const lane = this.lane();\n\
@@ -71000,6 +71537,82 @@ ${storedChips}\n\
         this.page = next;\n\
         if (next === 'history') this.$nextTick(() => { this.drawLanes(); this.listStored(); });\n\
         if (next === 'routes') this.readNavHistory();\n\
+        if (next === 'live') { this.readWeek(); this.readOpenings(); }\n\
+      },\n\
+ \n\
+      async readOpenings() {\n\
+        if (!window.TrafficOpenings) {\n\
+          try { await window.gh?.load?.('kits/traffic-openings.js', { retry: true }); this.openingsErr = ''; }\n\
+          catch (e) { note(e, 'The openings of this page are not drawn'); this.openingsErr = 'The openings are not drawn: ' + (window.GH?.why?.(e) || e.message); }\n\
+        }\n\
+        const O = window.TrafficOpenings;\n\
+        if (!O || !T() || this.page !== 'live') return;\n\
+        const L = O.ledgers(this.src()), all = O.list(L.lt).slice(0, 20);\n\
+        this.openings = all.map(o => ({ key: o.key, cold: o.cold, name: this.placeLabel(o.view), ms: O.secs(o.content ?? o.frame) }));\n\
+        const o = all.find(x => x.key === this.openingPick) || all.find(x => x.view !== 'floor: traffic') || all[0];\n\
+        if (!o) return;\n\
+        opened = { model: O.model(o, L), key: o.key };\n\
+        this.openingOn = o.key;\n\
+        this.openingSaid = O.said(o, opened.model, this.placeLabel(o.view));\n\
+        this.drawOpening();\n\
+      },\n\
+      drawOpening() {\n\
+        if (opened) this.openingDrawn = window.TrafficOpenings.html(opened.model, { limit: this.laneLimit });\n\
+        this.cues();\n\
+      },\n\
+      pickOpening(k) { this.closeLane(); this.openingPick = k; this.laneLimit = LIMIT.lanes; this.readOpenings(); },\n\
+ \n\
+      placeLabel(v) { const [a, ...tab] = v.split(': '), name = this.whereLabel(a); return name.charAt(0).toUpperCase() + name.slice(1) + (tab.length ? ': ' + tab.join(': ') : ''); },\n\
+\n\
+      async tapOpening(e) {\n\
+        if (e.target.closest('[data-opening-more]')) { this.laneLimit += 12; return this.drawOpening(); }\n\
+        const at = e.target.closest('[data-opening-lane]'), key = at?.dataset.openingLane, lane = opened?.model.lanes.find(l => l.key === key);\n\
+        if (!lane) return;\n\
+        const bar = e.target.closest('[data-opening-bar]')?.dataset.openingBar, pick = key + '|' + (bar ?? '');\n\
+        if (this.laneTip?.pick === pick) return this.closeLane();\n\
+        if (laneTipEl !== this.$refs.laneTip) {\n\
+          if (!await this.tipKit('a lane of the opening opens no list')) return;\n\
+          laneTipWire?.detach();\n\
+          laneTipEl = this.$refs.laneTip;\n\
+          laneTipWire = window.PanelTip.wire(laneTipEl, { onClose: () => this.closeLane(), except: ['[data-opening-lane]'], stale: 'geometry' });\n\
+        }\n\
+        this.laneTip = { ...window.TrafficOpenings.detail(lane, bar ?? -1, { cause: c => this.cause(c).label, view: v => this.placeLabel(v) }), key, pick };\n\
+        const r = at.getBoundingClientRect(), place = (t) => {\n\
+          const p = window.PanelTip.place(r, t, { width: 340, align: 'center', gutter: 8, gap: 4 }), off = this.tipOffset();\n\
+          this.laneTipAt = `left:${p.left - off.left}px;top:${p.top - off.top}px;width:${p.width}px;max-height:${p.maxHeight}px`;\n\
+        };\n\
+        place(null);\n\
+        this.$nextTick(() => requestAnimationFrame(() => { if (this.laneTip && this.$refs.laneTip) place(this.$refs.laneTip); }));\n\
+        this.markLane(at);\n\
+      },\n\
+ \n\
+\n\
+      tipOffset() {\n\
+        const probe = document.createElement('span');\n\
+        probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0';\n\
+        this.$root.append(probe);\n\
+        const { left, top } = probe.getBoundingClientRect();\n\
+        probe.remove();\n\
+        return { left, top };\n\
+      },\n\
+      closeLane() { if (!this.laneTip) return; this.laneTip = null; this.markLane(null); },\n\
+      markLane(on) { for (const el of this.$root.querySelectorAll('[data-opening-lane]')) el.setAttribute('aria-expanded', String(el === on)); },\n\
+      readWeek() { this.week = window.TrafficLog?.week?.() || this.week; },\n\
+ \n\
+\n\
+      visitsOf(x) {\n\
+        const says = { first: 'first visit', again: 'a later visit', refresh: 'after a refresh' };\n\
+        return x.visit ? says[x.visit] : Object.entries(x.visits || {}).map(([k, n]) => says[k] + (n > 1 ? ' ' + n : '')).join(', ');\n\
+      },\n\
+\n\
+\n\
+      waitLine(s) {\n\
+        if (!s.waits) return (s.outcome === 'content' ? '' : s.outcome + ', ') + (s.reads ? window.plural(s.reads, 'read') + ' under way for ' + this.ms(s.readMs) + ' of it' : 'no read under way');\n\
+        return 'longest: ' + s.longest + ' ' + this.ms(s.waits[s.longest]) + (s.on ? ', ' + s.on.file : '')\n\
+          + (s.longest === 'library' ? ' (' + (s.library.from === 'unknown' ? 'from the network or the cache, not said' : s.library.from) + ')' : '');\n\
+      },\n\
+      waitTip(s) {\n\
+        return s.waits ? Object.entries(s.waits).map(([k, v]) => k + ' ' + (typeof v === 'number' ? this.ms(v) : v)).join(' · ') : s.view;\n\
       },\n\
       pills() {\n\
         return [\n\
@@ -71265,7 +71878,7 @@ window.__trafficViewRegistered = true;\n\
     GzPayload: \"gz-payload\", dragSplitter: \"drag-splitter\" };\n\
   const kit = async (name) => {\n\
     if (!window[name] && ghRef?.load) {\n\
-      try { await ghRef.load(\"kits/\" + KITS[name] + \".js\"); } catch (e) { note(e, \"kits/\" + KITS[name] + \".js did not load\"); }\n\
+      try { await window.GH.job(\"Load kits/\" + KITS[name] + \".js\", () => ghRef.load(\"kits/\" + KITS[name] + \".js\")); } catch (e) { note(e, \"kits/\" + KITS[name] + \".js did not load\"); }\n\
     }\n\
     return window[name] || null;\n\
   };\n\
@@ -73571,6 +74184,12 @@ window.__trafficViewRegistered = true;\n\
   </div>`;\n\
   }\n\
 \n\
+\n\
+\n\
+  if (!window.TransformWorkbench) document.addEventListener(\"click\", (e) => {\n\
+    const text = e.target.closest?.(\".tf-copy-btn\")?.dataset.clipboardText;\n\
+    if (text) window.copy.text(text);\n\
+  });\n\
   window.TransformWorkbench = { panelHTML };\n\
 })();\n\
 ",
@@ -75326,7 +75945,7 @@ window.__trafficViewRegistered = true;\n\
           D.fill('page/user-call', { owner, repo, id: c.id,\n\
             [base + (closed ? '{id}.json' : 'closed/{id}.json')]: null,\n\
             material: (c.materials || []).filter((m) => m?.kind === 'file').map((m) => ref(m.ref)),\n\
-            tree: ref(c.tree), glossary: ref(c.glossary), views: ref(c.views),\n\
+            tree: ref(c.tree), 'other id': c.tree ? undefined : null, glossary: ref(c.glossary), views: ref(c.views),\n\
             number: this.pr?.n ? String(this.pr.n) : null, sha: this.pr?.n ? undefined : null,\n\
             document: doc ? undefined : null, 'mehrlander/web-tools:skills/peeves/peeves.csv': doc ? undefined : null });\n\
         },\n\
@@ -76561,6 +77180,16 @@ const sitePage = (path) => {\n\
   const use = window.GH?.refFor?.('mehrlander/web-tools') || new URLSearchParams(location.search).get('use');\n\
   return 'https://mehrlander.github.io/web-tools/pages/' + path + (use ? '?use=' + encodeURIComponent(use) : '');\n\
 };\n\
+ \n\
+ \n\
+ \n\
+\n\
+const framedHtml = (html) => String(html ?? '').replace(/^(?:(?:\\s|<!--(?:(?!-->)[^])*-->)*<!doctype[^>]*>)?/i, (start) => start + `<script>addEventListener('click', (e) => {\n\
+  const a = e.target.closest?.('a[href^=\"#\"]');\n\
+  if (!a || e.defaultPrevented) return;\n\
+  e.preventDefault();\n\
+  location.href = 'about:srcdoc' + a.getAttribute('href');\n\
+});<\\/script>`);\n\
 \n\
 const TABULATOR = [\n\
   'https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator_simple.min.css',\n\
@@ -76845,7 +77474,7 @@ const ViewRegistry = {\n\
       assets: MARKDOWN,\n\
       render: (f) => {\n\
         if (f.ext === 'html') {\n\
-          return `<iframe srcdoc=\"${ViewRegistry.esc(f.content)}\" class=\"w-full h-full bg-white\" sandbox=\"allow-scripts allow-modals\"></iframe>`;\n\
+          return `<iframe srcdoc=\"${ViewRegistry.esc(framedHtml(f.content))}\" class=\"w-full h-full bg-white\" sandbox=\"allow-scripts allow-modals\"></iframe>`;\n\
         }\n\
  \n\
  \n\
@@ -78088,6 +78717,9 @@ function registerViewer() {\n\
 \n\
       init() {\n\
         this.$root.__viewer = this;\n\
+\n\
+ \n\
+        if (!bindStore) { this._asked = true; window.__loadAsk?.('file'); }\n\
  \n\
 \n\
 \n\
@@ -78300,7 +78932,21 @@ function registerViewer() {\n\
         return modes.find(m => m.id === id) || modes.find(m => m.id === 'raw') || modes[0];\n\
       },\n\
 \n\
+\n\
+\n\
+\n\
+      _asked: false,\n\
+      _timeFile(outcome) {\n\
+        const pane = this.$root.querySelector('[data-view-body]'), at = pane?.getBoundingClientRect();\n\
+        if (!outcome) {\n\
+          if (!pane || pane.querySelector('.loading') || !(pane.textContent.trim() || pane.querySelector('img, canvas, iframe, svg'))) return;\n\
+          outcome = 'content';\n\
+        }\n\
+        requestAnimationFrame(() => setTimeout(() => { if (at?.width && at.left < window.innerWidth && at.right > 0) window.__loadReady?.('file', 'content', outcome); }, 0));\n\
+      },\n\
       async show(file, content, origin) {\n\
+        if (!this._asked) window.__loadAsk?.('file');\n\
+        this._asked = false;\n\
         this.file = file;\n\
         this.content = content;\n\
         this.origin = origin || null;\n\
@@ -78352,6 +78998,7 @@ function registerViewer() {\n\
           this.mode = id;\n\
           pane.innerHTML = `<p class=\"p-6 text-sm text-error\">${ViewRegistry.esc(e?.message || e)}, so the file cannot be shown this way. The Raw mode needs nothing loaded.</p>`;\n\
           this.viewLoading = false;\n\
+          this._timeFile('failed');\n\
           return;\n\
         }\n\
         if (!current()) return;\n\
@@ -78387,6 +79034,7 @@ function registerViewer() {\n\
           opts: moduleOpts[id] || {},\n\
         }));\n\
         this.viewLoading = false;\n\
+        this.$nextTick(() => current() && this._timeFile());\n\
 \n\
 \n\
 \n\
@@ -78395,8 +79043,8 @@ function registerViewer() {\n\
  \n\
 \n\
 \n\
-        try { await mounting; }\n\
-        catch (e) { console.error(`viewer: the ${id} module failed to mount`, e); }\n\
+        try { await mounting; if (current()) this._timeFile(this.content || this.binaryMode ? '' : 'empty'); }\n\
+        catch (e) { console.error(`viewer: the ${id} module failed to mount`, e); if (current()) this._timeFile('failed'); }\n\
       },\n\
 \n\
       controlSlot() { return this.$root.querySelector('[data-view-controls]'); },\n\
@@ -79120,7 +79768,7 @@ ${LIST_STATE('tabCalls')}\n\
 \n\
 \n\
               <div x-show=\"!isDoc(cur)\" data-waiting-head class=\"flex items-center gap-1 shrink-0 min-h-11 pl-3 pr-1 py-0.5 border-b border-base-300 bg-base-200/60 max-sm:pl-1\">\n\
-                <span x-show=\"!cur\" class=\"grow text-sm text-base-content/50\" x-text=\"emptyLine\"></span>\n\
+                <span :data-shown=\"/^No /.test(emptyLine) ? 'empty' : null\" x-show=\"!cur\" class=\"grow text-sm text-base-content/50\" x-text=\"emptyLine\"></span>\n\
                 <div x-show=\"rows.length > 1\" data-waiting-pager class=\"flex items-center shrink-0 sm:-ml-2 max-sm:pr-1\">\n\
                   <button type=\"button\" class=\"btn btn-xs btn-ghost btn-square max-sm:hidden\" @click=\"go(at - 1)\"\n\
                           :disabled=\"at <= 0\" data-title-tip=\"Previous\" aria-label=\"Previous\"><i class=\"ph ph-caret-left\"></i></button>\n\
@@ -80593,12 +81241,14 @@ ${CARD}\n\
  \n\
  \n\
   const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths', 'usage',\n\
-    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'looks', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
+    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'looks', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store', 'load-timing'].map((n) => 'web-tools-' + n)];\n\
   const OWED = 'wt:signedOut';\n\
   const gone = (name) => new Promise((ok) => { try { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = ok; } catch { ok(); } });\n\
   const dropPrivate = async () => {\n\
     const first = PRIVATE.map(gone);\n\
     try {\n\
+      localStorage.removeItem('loadTiming:days');\n\
+      window.__keptForget?.();\n\
       localStorage.setItem(OWED, '1');\n\
       const names = (await indexedDB.databases?.() || []).map((d) => d.name);\n\
       await Promise.all([...first, ...names.filter((n) => /^web-tools-/.test(n)).map(gone)]);\n\
@@ -81197,6 +81847,119 @@ return (async () => {\n\
   };\n\
 \n\
  \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+  const KEPT = { key: 'loadTiming:days', days: 7, chars: 60000, failures: 40, slowest: 10, slowMs: 1000, mostMs: 300000 };\n\
+  const localDay = (t) => { const d = new Date(t), two = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); };\n\
+  const sinceOpen = () => { try { return Math.round(performance.now()); } catch (e) { return 0; } };\n\
+ \n\
+  const pageName = () => {\n\
+    try { if (window.parent && window.parent !== window) return frameName(); } catch (e) {}\n\
+    try { return location.pathname.replace(/^\\//, '').replace(/(^|\\/)$/, '$1index.html'); } catch (e) { return ''; }\n\
+  };\n\
+  const viewName = () => { try { return String((window.__trafficWhere && window.__trafficWhere()) || pageName()); } catch (e) { return ''; } };\n\
+  let keeping = true, visit = '';\n\
+ \n\
+  const sound = (d) => !!d && ['failures', 'loads', 'openings', 'pages'].every((k) => Array.isArray(d[k])) && Number.isFinite(d.leftOut)\n\
+    && d.failures.every((f) => f && [f.where, f.why, f.message].every((x) => typeof x === 'string') && Array.isArray(f.views) && f.visits && f.count > 0)\n\
+    && [...d.loads, ...d.openings].every((r) => r && r.ms >= 0);\n\
+  const keptDays = window.__keptDays = () => {\n\
+    let kept = null;\n\
+    try { kept = JSON.parse(localStorage.getItem(KEPT.key)); } catch (e) {   }\n\
+    return Object.fromEntries(Object.entries(kept || {}).filter(([k, d]) => /^\\d{4}-\\d\\d-\\d\\d$/.test(k) && sound(d)));\n\
+  };\n\
+  const keepToday = (change) => {\n\
+    if (!keeping) return;\n\
+    try {\n\
+      if (typeof localStorage === 'undefined') { keeping = false; return; }\n\
+      const now = Date.now(), today = localDay(now), from = localDay(now - (KEPT.days - 1) * 86400000), page = pageName(), kept = keptDays();\n\
+      for (const d of Object.keys(kept)) if (d < from) delete kept[d];\n\
+ \n\
+      if (!visit) {\n\
+        let type = '';\n\
+        try { type = performance.getEntriesByType('navigation')[0].type; } catch (e) {}\n\
+        visit = type === 'reload' ? 'refresh' : type === 'back_forward' || Object.values(kept).some((d) => d.pages.includes(page)) ? 'again' : 'first';\n\
+      }\n\
+      const day = kept[today] ||= { failures: [], leftOut: 0, loads: [], openings: [], pages: [] };\n\
+      if (!day.pages.includes(page)) day.pages.push(page);\n\
+      change(day);\n\
+      for (;;) {\n\
+        const text = JSON.stringify(kept), oldest = Object.keys(kept).sort()[0];\n\
+        try { if (text.length <= KEPT.chars || oldest === today) return localStorage.setItem(KEPT.key, text); }\n\
+        catch (e) { if (oldest === today) throw e; }\n\
+        delete kept[oldest];\n\
+      }\n\
+    } catch (e) {\n\
+      keeping = false;\n\
+      window.__note?.(e, { where: 'gh-boot.js', why: 'Failures and slow openings are not kept past this page' });\n\
+    }\n\
+  };\n\
+\n\
+  const keepSlow = (list, row) => keepToday((day) => {\n\
+    day[list] = [...day[list].filter((r) => r.t !== row.t || r.page !== row.page), { ...row, visit }]\n\
+      .sort((a, b) => b.ms - a.ms).slice(0, KEPT.slowest);\n\
+  });\n\
+ \n\
+\n\
+  const sameFailure = (n) => [n.where, n.why, n.message.replace(/\\d+/g, '#')].join('\\n');\n\
+\n\
+ \n\
+  let waiting = [], keepT = 0, failures = 0;\n\
+  const met = new Set();\n\
+  const keepFailures = () => {\n\
+    clearTimeout(keepT); keepT = 0;\n\
+    const rows = waiting.splice(0);\n\
+    if (rows.length) keepToday((day) => {\n\
+      for (const { t, view, after, instead, ...f } of rows) {\n\
+        const key = sameFailure(f), job = instead && day.failures.find((x) => sameFailure(x) === sameFailure(instead));\n\
+        if (job) {\n\
+          if (!--job.visits[visit]) delete job.visits[visit];\n\
+          if (!--job.count) day.failures.splice(day.failures.indexOf(job), 1);\n\
+        }\n\
+        let was = day.failures.find((x) => sameFailure(x) === key);\n\
+        if (!was && day.failures.length >= KEPT.failures) { day.leftOut++; continue; }\n\
+        if (!was) day.failures.push(was = { ...f, count: 0, first: t, last: t, after, views: [], visits: {} });\n\
+        was.count++; was.last = t; was.message = f.message;\n\
+        was.visits[visit] = (was.visits[visit] || 0) + 1;\n\
+        if (!was.views.includes(view) && was.views.length < 5) was.views.push(view);\n\
+      }\n\
+    });\n\
+  };\n\
+  const keepFailure = (f) => {\n\
+    failures++;\n\
+    if (!keeping) return;\n\
+    waiting.push({ ...f, t: Date.now(), view: viewName(), after: sinceOpen() });\n\
+    const key = sameFailure(f);\n\
+    if (!met.has(key) && met.size < KEPT.failures) { met.add(key); keepFailures(); }\n\
+    else keepT ||= setTimeout(keepFailures, 1000);\n\
+  };\n\
+  const leaving = (fn) => {\n\
+    try { document.addEventListener('visibilitychange', () => { if (document.hidden) fn(); }); } catch (e) {}\n\
+    try { window.addEventListener('pagehide', fn); } catch (e) {}\n\
+  };\n\
+  leaving(keepFailures);\n\
+\n\
+  window.__keptForget = () => {\n\
+    waiting = [];\n\
+    try { localStorage.removeItem(KEPT.key); } catch (e) {   }\n\
+  };\n\
+\n\
+ \n\
  \n\
  \n\
  \n\
@@ -81215,9 +81978,36 @@ return (async () => {\n\
 \n\
 \n\
  \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
 \n\
 \n\
  \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
 \n\
  \n\
 \n\
@@ -81229,6 +82019,11 @@ return (async () => {\n\
     const LT = window.__loadTiming = { paint: {}, views: [], asked: {}, hidden: null, lastHidden: null, n: 0 };\n\
     const clock = () => { try { return performance.now(); } catch (e) { return 0; } };\n\
     if (hiddenNow()) LT.hidden = LT.lastHidden = 0;\n\
+\n\
+    try {\n\
+      const was = performance.getEntriesByType('visibility-state').findLast((e) => e.name === 'hidden');\n\
+      if (was) LT.hidden = LT.lastHidden = Math.round(was.startTime);\n\
+    } catch (e) {}\n\
     try {\n\
       document.addEventListener('visibilitychange', () => {\n\
         if (!document.hidden) return;\n\
@@ -81244,26 +82039,111 @@ return (async () => {\n\
       if (LT.paint[e.name] != null) return;\n\
       LT.paint[e.name] = Math.round(e.startTime);\n\
       if (e.name !== 'first-contentful-paint') return;\n\
+      loadSoon();\n\
       setTimeout(() => {\n\
         const fcp = LT.paint['first-contentful-paint'], lcp = LT.paint['largest-contentful-paint'] ?? null;\n\
         upTo('__adoptTiming', { page: true, t: Math.round(origin() + fcp), fcp, lcp,\n\
-                                hidden: LT.hidden != null && LT.hidden <= (lcp ?? fcp) });\n\
+                                hidden: fcp > KEPT.mostMs || (LT.hidden != null && LT.hidden <= (lcp ?? fcp)) });\n\
       }, 3000);\n\
     });\n\
     watch('largest-contentful-paint', (e) => { LT.paint['largest-contentful-paint'] = Math.round(e.startTime); });\n\
-    window.__loadAsk = (view) => { if (view) LT.asked[view] = clock(); };\n\
-    window.__loadReady = (view, kind = 'drawn') => {\n\
+    window.__loadAsk = (view, at = clock()) => { if (view) LT.asked[view] = at; };\n\
+    window.__loadReady = (view, kind = 'drawn', outcome = kind === 'content' ? kind : undefined, at = clock()) => {\n\
       if (!view) return null;\n\
       const ask = LT.asked[view] ?? 0;\n\
       if (LT.views.some((r) => r.view === view && r.kind === kind && r.ask === Math.round(ask))) return null;\n\
-      const at = clock();\n\
-      const row = { n: ++LT.n, view: String(view), kind, ask: Math.round(ask), at: Math.round(at),\n\
+      const row = { n: ++LT.n, view: String(view), kind, ...(outcome && { outcome }), ask: Math.round(ask), at: Math.round(at),\n\
                     ms: Math.round(at - ask), cold: ask === 0,\n\
-                    hidden: hiddenNow() || (LT.lastHidden != null && LT.lastHidden >= Math.round(ask)) };\n\
+                    hidden: hiddenNow() || at - ask > KEPT.mostMs || (LT.lastHidden != null && LT.lastHidden >= Math.round(ask)) };\n\
       LT.views.push(row);\n\
       if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n\
       upTo('__adoptTiming', { ...row, t: Math.round(origin() + at) });\n\
+      if (row.cold) loadSoon();\n\
+      else if (outcome && !row.hidden && row.ms >= KEPT.slowMs) {\n\
+        keepSlow('openings', { t: Math.round(origin() + ask), page: pageName(), view: row.view, outcome, ms: row.ms, ...readsIn(origin() + ask, origin() + at) });\n\
+      }\n\
       return row;\n\
+    };\n\
+ \n\
+    const readsIn = (from, to) => {\n\
+      let reads = 0, readMs = 0, upTo = from;\n\
+      for (const e of [...(window.__traffic || [])].sort((a, b) => a.t - b.t)) {\n\
+        const end = Math.min(to, e.status || e.error ? e.t + e.ms : to);\n\
+        if (e.t >= to || end <= from) continue;\n\
+        reads++;\n\
+        if (end > upTo) { readMs += end - Math.max(upTo, e.t); upTo = end; }\n\
+      }\n\
+      return { reads, readMs: Math.round(readMs) };\n\
+    };\n\
+ \n\
+    const tapped = () => {\n\
+      const now = clock(), e = window.event, at = e && e.isTrusted ? e.timeStamp : now;\n\
+      return at > 0 && at <= now && now - at < 30000 ? at : now;\n\
+    };\n\
+\n\
+\n\
+\n\
+    const inSight = (box, sel) => [...box.querySelectorAll(sel.split(', ').map((s) => s + ':not([hidden], [hidden] *, [style*=\"display: none\"], [style*=\"display: none\"] *)').join(', '))];\n\
+    const seen = (el) => !el.checkVisibility || el.checkVisibility({ checkVisibilityCSS: true });\n\
+    const looking = new Map();\n\
+\n\
+\n\
+    let frameDue = false;\n\
+    const seeFrames = () => {\n\
+      if (frameDue || hiddenNow()) return;\n\
+      let calm = 0, was = clock();\n\
+      frameDue = true;\n\
+      requestAnimationFrame(() => { frameDue = false; });\n\
+      const tick = () => {\n\
+        if (!frameDue || hiddenNow()) { frameDue = false; return; }\n\
+        const now = clock();\n\
+        calm = now - was < 300 ? calm + 1 : 0; was = now;\n\
+        if (calm < 5) { setTimeout(tick, 200); return; }\n\
+        frameDue = false;\n\
+        LT.lastHidden = Math.round(now);\n\
+        LT.hidden ??= LT.lastHidden;\n\
+      };\n\
+      setTimeout(tick, 200);\n\
+    };\n\
+    window.__loadPlace = (place, root, { rows = '[data-part=\"item\"]', asked = false, fresh = false } = {}) => {\n\
+      if (!place) return;\n\
+      if (!asked) window.__loadAsk(place, tapped());\n\
+      const ask = LT.asked[place], kind = asked || fresh ? 'view' : place.split(':')[0], from = clock(), was = failures;\n\
+      let before = null, frames = 0;\n\
+      const says = (box) => {\n\
+        const shown = (el) => !before?.has(el) && seen(el);\n\
+        let said = '';\n\
+        for (const el of inSight(box, rows + ', [data-shown]')) {\n\
+          if (!shown(el)) continue;\n\
+          said = el.dataset.shown || 'content';\n\
+          if (said !== 'empty') return said;\n\
+        }\n\
+        const err = failures > was && inSight(box, '.text-error:not(:empty), .alert-error, [role=\"alert\"]').some(shown);\n\
+        return err && !inSight(box, '.loading').some(shown) ? 'failed' : said;\n\
+      };\n\
+      const look = () => {\n\
+        if (looking.get(kind) !== look) return;\n\
+        const t = clock();\n\
+        let said = '';\n\
+        try { const box = asked && ++frames < 3 ? null : root(); said = box && says(box); } catch (e) {   }\n\
+        if (said) {\n\
+ \n\
+          const at = clock();\n\
+          looking.delete(kind);\n\
+          setTimeout(() => { if (LT.asked[place] === ask) window.__loadReady(place, 'content', said, at); }, 0);\n\
+          return;\n\
+        }\n\
+        if (t - from > 60000) { looking.delete(kind); return; }\n\
+        const rest = Math.max((clock() - t) * 8, t - from > 5000 ? 100 : 0);\n\
+        if (rest < 16) requestAnimationFrame(look); else setTimeout(() => requestAnimationFrame(look), rest);\n\
+      };\n\
+      look.opening = asked && ask === undefined;\n\
+      looking.set(kind, look);\n\
+      try {\n\
+        if (fresh) before = new Set(inSight(root(), rows + ', [data-shown]'));\n\
+        requestAnimationFrame(look);\n\
+        seeFrames();\n\
+      } catch (e) { looking.delete(kind); }\n\
     };\n\
  \n\
 \n\
@@ -81272,7 +82152,115 @@ return (async () => {\n\
       LT.views.push({ ...row, n: ++LT.n, frame: String(from || 'frame') });\n\
       if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n\
     };\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+    LT.ran = Math.round(clock());\n\
+    try { document.addEventListener('alpine:init', () => { LT.alpine ??= Math.round(clock()); }); } catch (e) {}\n\
+    const entries = (type) => { try { return performance.getEntriesByType(type); } catch (e) { return []; } };\n\
+    const whole = (v) => (v > 0 ? Math.round(v) : null);\n\
+    const library = () => {\n\
+      const r = entries('resource').find((e) => /\\/dist\\/(app|web-tools)\\.js(\\?|$)/.test(e.name));\n\
+      if (r) {\n\
+        const bytes = r.encodedBodySize || r.decodedBodySize || 0, says = r.transferSize != null && (bytes || new URL(r.name).origin === location.origin);\n\
+        return { at: whole(r.responseEnd), bytes: bytes || 'unknown', from: r.deliveryType === 'cache' ? 'cache' : !says ? 'unknown'\n\
+          : r.transferSize === 0 ? 'cache' : r.transferSize < bytes ? 'checked' : 'network' };\n\
+      }\n\
+      const files = (window.__loadedScripts || []).filter((f) => f.status === 'ok' && !(f.endT - origin() > LT.alpine));\n\
+      const bytes = files.reduce((n, f) => n + (window.__ghFiles?.['lib/' + f.path]?.bytes || 0), 0);\n\
+      return { at: whole(Math.max(0, ...files.map((f) => f.endT - origin()))), files: files.length, bytes: bytes || 'unknown', from: 'unknown' };\n\
+    };\n\
+    const fileOf = (url) => {\n\
+      const u = new URL(url), name = u.pathname.split('/').pop();\n\
+      return u.host === 'api.github.com' ? u.host : [u.host, name].filter(Boolean).join(' ');\n\
+    };\n\
+    const loadOf = (leaving) => {\n\
+      const nav = entries('navigation')[0] || {}, { at: libAt, ...lib } = library();\n\
+      const at = { 'first byte': whole(nav.responseStart), page: whole(nav.responseEnd), library: libAt, code: LT.ran };\n\
+      if (LT.alpine != null) at.Alpine = LT.alpine;\n\
+      const cold = LT.views.filter((r) => r.cold && !r.frame);\n\
+      for (const r of cold) at[r.outcome || r.kind] ??= r.at;\n\
+      const paint = LT.paint['largest-contentful-paint'] ?? LT.paint['first-contentful-paint'];\n\
+      const left = leaving && !cold.some((r) => r.kind === 'content') && (!cold.length || !!looking.get('view')?.opening);\n\
+      if (left) at.left = Math.round(clock());\n\
+      else if (!cold.length) { if (paint == null) return null; at.painted = paint; }\n\
+      const waits = {}, ends = Object.entries(at).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]);\n\
+      let ms = 0, longest = null, on = null;\n\
+      for (const [name, v] of ends) {\n\
+        waits[name] = v - ms;\n\
+        if (!longest || v - ms > longest.ms) longest = { name, ms: v - ms, from: ms };\n\
+        ms = v;\n\
+      }\n\
+      for (const name of Object.keys(at)) waits[name] ??= 'unknown';\n\
+      if (ms > KEPT.mostMs || (LT.hidden != null && LT.hidden < ms - (left ? 100 : 0))) return null;\n\
+      for (const r of entries('resource')) {\n\
+        const under = Math.min(longest.from + longest.ms, r.responseEnd) - Math.max(longest.from, r.startTime);\n\
+        if (/^http/.test(r.name) && under > (on ? on.ms : longest.ms / 2)) on = { file: fileOf(r.name), ms: Math.round(under) };\n\
+      }\n\
+      return { t: Math.round(origin()), page: pageName(), view: cold[0]?.view || viewName(), ms, waits, longest: longest.name, on, library: lib };\n\
+    };\n\
+    window.__loadOf = () => loadOf(false);\n\
+\n\
+    let loadT = 0, loadDone = '';\n\
+    const keepLoad = (leaving) => {\n\
+      clearTimeout(loadT);\n\
+      try {\n\
+        const load = loadOf(leaving), now = JSON.stringify(load);\n\
+        if (!load || now === loadDone || (load.waits.left != null && load.ms < KEPT.slowMs)) return;\n\
+        loadDone = now;\n\
+        keepSlow('loads', load);\n\
+      } catch (e) { window.__note?.(e, { where: 'gh-boot.js', why: 'What this load waited on is not kept' }); }\n\
+    };\n\
+    const loadSoon = () => { clearTimeout(loadT); loadT = setTimeout(keepLoad, 2000); };\n\
+    leaving(() => keepLoad(true));\n\
   }\n\
+\n\
+\n\
+ \n\
+  const plain = (e) => {\n\
+    let s = String((e && e.message) || e || 'no reason given');\n\
+    if (/JSON/.test(s)) s = s.replace(/(?:\\.\\.\\.)?\"[\\s\\S]*\"(?:\\.\\.\\.)?/, 'the file');\n\
+    if (window.TOKEN && String(window.TOKEN).length > 7) s = s.split(String(window.TOKEN)).join('(token)');\n\
+    return redact(s).replace(/\\b(bearer|basic|token)\\s+[\\w.~+/=-]{8,}/gi, '$1 (token)')\n\
+      .replace(/(https?:\\/\\/[^\\s?#]+)[?#][^\\s)]*/g, '$1')\n\
+      .replace(/\\s+/g, ' ').trim().slice(0, 200);\n\
+  };\n\
+\n\
+ \n\
+ \n\
+\n\
+  const untold = [], told = new WeakSet();\n\
+  const jobFailed = (job, error) => {\n\
+    try {\n\
+      const f = { where: 'job', why: plain(job.name), message: plain(error) };\n\
+      if (error && typeof error === 'object') told.add(error);\n\
+      untold.push({ f, error });\n\
+      if (untold.length > 60) untold.shift();\n\
+      keepFailure(f);\n\
+    } catch (e) {   }\n\
+  };\n\
+  const jobOf = (error, message) => {\n\
+    const said = (x) => x.replace(/\\d+/g, '#');\n\
+    const u = untold.findLast((u) => u.error === error) || untold.findLast((u) => said(u.f.message) === said(message));\n\
+    return u ? untold.splice(untold.indexOf(u), 1)[0].f : null;\n\
+  };\n\
 \n\
  \n\
  \n\
@@ -81348,10 +82336,12 @@ return (async () => {\n\
       return run().then((v) => {\n\
         job.result = outcome(v);\n\
         settle(job.result && job.result.error ? 'failed' : 'done');\n\
+        if (job.state === 'failed') jobFailed(job, job.result.error);\n\
         return v;\n\
       }, (e) => {\n\
         job.error = String((e && e.message) || e).slice(0, 300);\n\
         settle('failed');\n\
+        jobFailed(job, e);\n\
         throw e;\n\
       });\n\
     };\n\
@@ -81403,30 +82393,31 @@ return (async () => {\n\
     const NOTES_CAP = 60;\n\
     window.__notes = window.__notes || [];\n\
     let noted = 0;\n\
-\n\
- \n\
-    const plain = (e) => {\n\
-      let s = String((e && e.message) || e || 'no reason given');\n\
-      if (/JSON/.test(s)) s = s.replace(/(?:\\.\\.\\.)?\"[\\s\\S]*\"(?:\\.\\.\\.)?/, 'the file');\n\
-      if (window.TOKEN && String(window.TOKEN).length > 7) s = s.split(String(window.TOKEN)).join('(token)');\n\
-      return redact(s).replace(/\\b(bearer|basic|token)\\s+[\\w.~+/=-]{8,}/gi, '$1 (token)')\n\
-        .replace(/(https?:\\/\\/[^\\s?#]+)[?#][^\\s)]*/g, '$1')\n\
-        .replace(/\\s+/g, ' ').trim().slice(0, 200);\n\
-    };\n\
     window.__note = function (error, about) {\n\
       try {\n\
         const where = String((about && about.where) || ''), why = String((about && about.why) || '').slice(0, 200);\n\
         const message = plain(error), now = Date.now(), list = window.__notes;\n\
-        const owner = window.__jobOf ? window.__jobOf() : null, job = (owner && owner.job && owner.job.name) || '';\n\
-        const key = (n) => [n.where, n.why, n.message.replace(/\\d+/g, '#')].join('\\n');\n\
-        const at = list.findIndex((n) => key(n) === key({ where, why, message }));\n\
+        const owner = window.__jobOf ? window.__jobOf() : null, ended = jobOf(error, message);\n\
+        const job = (owner && owner.job && owner.job.name) || (ended && ended.why) || '';\n\
+        if (error && typeof error === 'object') told.add(error);\n\
+        const key = sameFailure({ where, why, message }), at = list.findIndex((n) => sameFailure(n) === key);\n\
         const was = at < 0 ? null : list.splice(at, 1)[0];\n\
         list.push(was ? { ...was, message, job: job || was.job, last: now, count: was.count + 1 }\n\
                       : { id: ++noted, where, why, message, job, t: now, last: now, count: 1 });\n\
         if (list.length > NOTES_CAP) list.splice(0, list.length - NOTES_CAP);\n\
         fireTraffic();\n\
+        keepFailure({ where, why: plain(why), message, ...(job && { job: plain(job) }), ...(ended && { instead: ended }) });\n\
       } catch (e) {   }\n\
     };\n\
+ \n\
+\n\
+    const uncaught = (e) => {\n\
+      if (e && !told.has(e)) window.__note?.(e, { where: (window.__trafficCallerOf && window.__trafficCallerOf(e.stack)) || pageName(), why: 'Nothing caught this error' });\n\
+    };\n\
+    try {\n\
+      window.addEventListener('error', (ev) => uncaught(ev.error));\n\
+      window.addEventListener('unhandledrejection', (ev) => uncaught(ev.reason));\n\
+    } catch (e) {   }\n\
   }\n\
 \n\
  \n\
@@ -82051,6 +83042,18 @@ return (async () => {\n\
  \n\
  \n\
   const SLOTS = Array.from({ length: 20 }, (_, i) => i);\n\
+ \n\
+\n\
+  const TEXTS = 50;\n\
+  const textsQuery = (name, by, type) => (n) => {\n\
+    const at = Array.from({ length: n }, (_, i) => i);\n\
+    return `query ${name}($owner:String!, $name:String!, ${at.map(i => `$t${i}:${type}!`).join(', ')}) {\n\
+      repository(owner:$owner, name:$name) {\n\
+        ${at.map(i => `t${i}: object(${by}:$t${i}) { ... on Blob { text byteSize } }`).join('\\n        ')}\n\
+      }\n\
+    }`;\n\
+  };\n\
+  const BLOB_TEXTS = textsQuery('BlobTexts', 'oid', 'GitObjectID'), FILE_TEXTS = textsQuery('FileTexts', 'expression', 'String');\n\
   const QUERIES = {\n\
  \n\
  \n\
@@ -82097,6 +83100,8 @@ return (async () => {\n\
         entries { name oid object { ... on Blob { text isTruncated } } }\n\
       } } }\n\
     }`,\n\
+    blobTexts: BLOB_TEXTS(TEXTS),\n\
+    fileTexts: FILE_TEXTS(TEXTS),\n\
  \n\
  \n\
     lastCommits: `query LastCommits($owner:String!, $name:String!, $at:String!, ${SLOTS.map(i => `$p${i}:String`).join(', ')}) {\n\
@@ -82135,8 +83140,8 @@ return (async () => {\n\
   };\n\
 \n\
  \n\
- \n\
- \n\
+\n\
+\n\
   proto.folderFiles = async function(path) {\n\
     const [owner, name] = this.repo.split('/');\n\
     const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: this.readRef(path + '/') + ':' + path });\n\
@@ -82147,28 +83152,78 @@ return (async () => {\n\
   };\n\
 \n\
  \n\
-\n\
  \n\
 \n\
 \n\
 \n\
-  const FOLDER_MANY = 8;\n\
-  let folderRefused = false;\n\
-  proto.folderTexts = async function(dir, shas, ref = 'main') {\n\
-    const texts = new Map(), want = new Set(shas);\n\
-    if (want.size < FOLDER_MANY || folderRefused) return texts;\n\
-    const [owner, name] = this.repo.split('/');\n\
-    try {\n\
-      const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: ref + ':' + dir });\n\
-      for (const e of data?.repository?.object?.entries || [])\n\
-        if (want.has(e.oid) && typeof e.object?.text === 'string' && !e.object.isTruncated) texts.set(e.oid, e.object.text);\n\
-    } catch (e) {\n\
  \n\
-      folderRefused = !!e?.status;\n\
-      window.__note?.(e, { where: 'gh-fetch.js', why: 'The files of ' + dir + ' are read one at a time' });\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  const FEW = 8;\n\
+  const joining = new Map();\n\
+  const out = new Map();\n\
+  let refused = '';\n\
+  proto.joinedText = async function(at) {\n\
+    const token = this.headers.Authorization, here = token + ' ' + this.repo + ' ';\n\
+    if (!token || token === refused) return undefined;\n\
+    let turn = out.get(here + at) || joining.get(here);\n\
+    const first = !turn;\n\
+    if (first) {\n\
+      turn = { ask: new Set() };\n\
+      turn.texts = new Promise((r) => { turn.done = r; });\n\
+      joining.set(here, turn);\n\
     }\n\
-    return texts;\n\
+    turn.ask.add(at);\n\
+    out.set(here + at, turn);\n\
+ \n\
+ \n\
+    if (first) {\n\
+      await null;\n\
+      joining.delete(here);\n\
+      const texts = await joined(this, [...turn.ask]);\n\
+      for (const x of turn.ask) out.delete(here + x);\n\
+      turn.done(texts);\n\
+    }\n\
+    return (await turn.texts).get(at);\n\
   };\n\
+  proto.textAt = async function(path, opts) {\n\
+    const text = await this.joinedText(this.readRef(path) + ':' + path);\n\
+    return text !== undefined ? text : (await window.GH.found(this.get(path, opts)))?.text ?? null;\n\
+  };\n\
+  async function joined(gh, ask) {\n\
+    const [owner, name] = gh.repo.split('/'), isSha = (x) => /^[0-9a-f]{40}$/.test(x), texts = new Map(), asks = [];\n\
+    for (const [list, query] of [[ask.filter(isSha), BLOB_TEXTS], [ask.filter((x) => !isSha(x)), FILE_TEXTS]])\n\
+      for (let i = 0; list.length >= FEW && i < list.length; i += TEXTS) asks.push([list.slice(i, i + TEXTS), query]);\n\
+    await Promise.all(asks.map(async ([list, query]) => {\n\
+      try {\n\
+        const errors = [], { repository } = await gh.graphql(query(list.length), { owner, name, ...Object.fromEntries(list.map((x, i) => ['t' + i, x])) }, { errors });\n\
+        list.forEach((x, i) => {\n\
+          const b = repository?.['t' + i];\n\
+ \n\
+          if (b === null && !errors.length) return texts.set(x, null);\n\
+          const bytes = typeof b?.text === 'string' && new TextEncoder().encode(b.text);\n\
+ \n\
+          if (bytes && bytes.length === b.byteSize) texts.set(x, new TextDecoder().decode(bytes));\n\
+        });\n\
+      } catch (e) {\n\
+\n\
+        if (e?.status >= 400 && e.status < 500) refused = gh.headers.Authorization;\n\
+        window.__note?.(e, { where: 'gh-fetch.js', why: list.length + ' files of ' + gh.repo + ' are read one at a time' });\n\
+      }\n\
+    }));\n\
+    return texts;\n\
+  }\n\
 \n\
   proto.repos = async function(user = 'anthropics', opts = {}) {\n\
     const endpoint = this.headers.Authorization ? '/user/repos' : `/users/${user}/repos`, out = [];\n\
@@ -82330,7 +83385,8 @@ return (async () => {\n\
       repo: this.repo, at: new Date().toISOString(), duration: Date.now() - t0, query, variables: { owner, name, per: Math.min(per, max), depth },\n\
       raw: { repository: repo, ...(errors.length && { _errors: errors }) }, branches, sessions, capped,\n\
     };\n\
-    return { branches, sessions, capped };\n\
+\n\
+    return { branches, sessions, capped, ...(errors.length && { errors }) };\n\
   };\n\
 \n\
  \n\
@@ -82987,9 +84043,7 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
+ \n\
  \n\
  \n\
  \n\
@@ -83056,9 +84110,10 @@ return (async () => {\n\
  \n\
 \n\
  \n\
+  const undatedScan = (scan) => scan?.listCapped === null;\n\
   function needsScan(entry, pushedAt) {\n\
     const stored = entry?.scan;\n\
-    if (!stored?.branches?.length) return true;\n\
+    if (!stored?.branches?.length || undatedScan(stored)) return true;\n\
     const pushed = Date.parse(pushedAt || '');\n\
     const seen = Date.parse(stored.scannedAt || '');\n\
     if (!Number.isFinite(pushed) || !Number.isFinite(seen)) return true;\n\
@@ -83094,7 +84149,10 @@ return (async () => {\n\
       ? (await checks.probe(cfg.checks, checkReader(g, def))).map(c => (c.unread && factOf.get(JSON.stringify(c.check))) || c)\n\
       : [];\n\
     const [recentCommits, openPRs, branchPulls, branchWalk] = await Promise.all([\n\
-      g.commits(caps.recentCommits).catch(() => []),\n\
+ \n\
+\n\
+ \n\
+      g.commits(caps.recentCommits).catch(e => { if (e?.status === 409) return []; throw e; }),\n\
       g.pulls('open', 30).catch(() => null),\n\
  \n\
  \n\
@@ -83103,10 +84161,11 @@ return (async () => {\n\
       g.branchPulls(caps.prReach).catch(() => null),\n\
  \n\
  \n\
- \n\
-\n\
       g.branchesDatedSessions().catch(() => null),\n\
     ]);\n\
+\n\
+    const undated = !branchWalk || !!branchWalk.errors;\n\
+    if (undated && stored?.scan && !undatedScan(stored.scan)) throw new Error('its branches did not read');\n\
     const branchSessions = branchWalk?.sessions || {};\n\
  \n\
     const pulls = openPRs || stored?.openPRs || [];\n\
@@ -83294,6 +84353,7 @@ return (async () => {\n\
  \n\
  \n\
       ...(deep && counts ? {} : { partial: true }),\n\
+      ...(undated ? { undated: true } : {}),\n\
       ...(counts ? { counts } : {}),\n\
  \n\
 \n\
@@ -83305,13 +84365,14 @@ return (async () => {\n\
  \n\
 \n\
  \n\
+ \n\
       ...(deep && counts ? { scan: { scannedAt: new Date(now).toISOString(), cap: caps.scanCap,\n\
                              keep: caps.scanKeep,\n\
                              mainSha,\n\
                              scanned: counts.scanned, older: counts.older, truncated,\n\
                              pending: scanned.pending || 0,\n\
                              beyondHorizon: scanned.beyondHorizon || 0,\n\
-                             listCapped: branchWalk ? !!branchWalk.capped : null,\n\
+                             listCapped: undated ? null : !!branchWalk.capped,\n\
                              branches } } : {}),\n\
 \n\
 \n\
@@ -88656,7 +89717,7 @@ return (async () => {\n\
     return { ...atlas({ranked,edges}, data), byKey, nodes, edges, ranked, missing, neighbors, related: records => related(edges, records),\n\
       isolated: data.isolated.map(id => nodes[id]), refs: data.refs || {}, dates: data.dates || {}, skipped: data.skipped || [] };\n\
   }\n\
-  window.ConnectionIndex = { read, url, icon: type => typeIcons[type] || 'ph-map-pin' };\n\
+  window.ConnectionIndex = { read, url, roles: roles.map(([name]) => name), icon: type => typeIcons[type] || 'ph-map-pin' };\n\
 })();\n\
 ",
   "lib/kits/console.js": "\n\
@@ -89010,7 +90071,7 @@ return (async () => {\n\
     const t = await window.FileIndex.readTree(gh, sha, { blobs: (p) => !!indexable(repo, p) });\n\
     let calls = t.calls || 1;\n\
     const entries = {};\n\
-    let fetched = 0, pending = 0;\n\
+    let fetched = 0, pending = 0, unread = 0, why = '';\n\
     for (const b of t.blobs || []) {\n\
       const kind = indexable(repo, b.path, b.size ?? null);\n\
       if (!kind) continue;\n\
@@ -89022,14 +90083,17 @@ return (async () => {\n\
       let text = null;\n\
       if (fetched < fetchCap) {\n\
         fetched++; calls++;\n\
-        text = await gh.get(b.path, { ref: sha }).then(r => r.text).catch(() => null);\n\
+        text = await gh.get(b.path, { ref: sha }).then(r => r.text)\n\
+          .catch(e => { unread++; why ||= e?.status ? 'GitHub answered ' + e.status : 'No answer'; return null; });\n\
       }\n\
       if (text == null) { pending++; if (o) entries[b.path] = o; continue; }\n\
       entries[b.path] = { blob, terms: termsOf(kind, text) };\n\
     }\n\
+\n\
+    if (unread) console.warn(`Content index: ${repo}: ${unread} not read, left for the next run. ${why}`);\n\
     const paths = Object.keys(entries);\n\
     return { sha, rules: RULES, read: READ, docs: paths.length, pending, kinds: countKinds(paths),\n\
-             shards: split(repo, entries, prev?.shards), calls, truncated: !!t.truncated };\n\
+             shards: split(repo, entries, prev?.shards), calls, unread, truncated: !!t.truncated };\n\
   }\n\
 \n\
   const list = (xs) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);\n\
@@ -89698,6 +90762,8 @@ return (async () => {\n\
 \n\
 \n\
 \n\
+\n\
+\n\
  \n\
 \n\
  \n\
@@ -89714,6 +90780,8 @@ return (async () => {\n\
 \n\
 \n\
  \n\
+\n\
+\n\
  \n\
  \n\
 \n\
@@ -89763,13 +90831,16 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-  const waitHtml = w => `<span class=\"whitespace-nowrap inline-flex items-center gap-1 rounded-full px-2 text-sm leading-6 ${w.slow ? 'bg-amber-100 text-amber-800 border border-amber-600' : 'bg-slate-100'}\"><i class=\"ph ${/^ph-[a-z0-9-]+$/.test(w.icon || '') ? w.icon : w.slow ? 'ph-hourglass-medium' : 'ph-clock'}\" aria-hidden=\"true\"></i>${esc(w.label)}</span>`;\n\
+  const waitHtml = (w, small) => `<span ${w.back ? 'data-series-back ' : ''}class=\"whitespace-nowrap inline-flex items-center gap-1 rounded-full ${small ? 'px-1.5 @[90rem]:px-2 text-xs @[90rem]:text-sm leading-5 @[90rem]:leading-6' : 'px-2 text-sm leading-6'} ${w.slow ? 'bg-amber-100 text-amber-800 border border-amber-600' : w.back ? 'bg-teal-50 text-teal-700 border border-teal-600' : 'bg-slate-100'}\"><i class=\"${small && !w.back ? 'hidden @[90rem]:inline-block ' : ''}ph ${/^ph-[a-z0-9-]+$/.test(w.icon || '') ? w.icon : w.slow ? 'ph-hourglass-medium' : 'ph-clock'}\" aria-hidden=\"true\"></i>${esc(w.label)}</span>`;\n\
 \n\
   const crossed = (s, i) => s.overview.rows.filter((r, k) => k < i && strays(s, k) && k > feeder(s, i)).length;\n\
-  const acrossHtml = s => { const n = s.overview.rows.length, at = i => (i + .5) / n * 100; return s.overview.rows.map((r, i) => `<button type=\"button\" role=\"option\" aria-selected=\"false\" data-series-deck=\"${esc(r.deck)}\"\n\
-      class=\"relative text-left bg-white rounded-xl border-2 border-base-300 hover:border-primary/50 hover:bg-base-200 aria-selected:border-primary aria-selected:bg-primary/10 cursor-pointer px-2 @[75rem]:px-3 py-2 flex flex-col justify-between gap-1.5 text-slate-700\">\n\
+\n\
+\n\
+  const acrossHtml = s => { const n = s.overview.rows.length, worded = s.overview.rows.some(r => r.flow?.out), at = i => (i + .5) / n * 100; return s.overview.rows.map((r, i) => `<button type=\"button\" role=\"option\" aria-selected=\"false\" data-series-deck=\"${esc(r.deck)}\"\n\
+      class=\"relative text-left bg-white rounded-xl border-2 border-base-300 hover:border-primary/50 hover:bg-base-200 aria-selected:border-primary aria-selected:bg-primary/10 cursor-pointer px-2 ${worded ? '@[90rem]:px-3' : '@[75rem]:px-3'} py-2 min-w-0 flex flex-col justify-between gap-1.5 text-slate-700\">\n\
       <span class=\"flex gap-1.5 @[75rem]:gap-2.5 items-start\">${badge(i + 1, 'size-5 text-xs @[75rem]:size-6 @[75rem]:text-sm')}<span class=\"font-semibold tracking-tight text-sm @[75rem]:text-base @[120rem]:text-lg leading-5 @[75rem]:leading-6\">${esc(r.title)}</span></span>\n\
-      <span class=\"flex flex-wrap ${r.waits?.length > 1 ? '' : '@[90rem]:flex-nowrap'} items-center justify-between gap-x-3 gap-y-1\">${r.flow ? `<svg viewBox=\"0 0 ${+r.flow.w} ${+r.flow.h}\" class=\"block min-w-0 w-full max-w-56 h-auto overflow-visible\" role=\"img\" aria-label=\"${esc(r.title)}\">${r.flow.svg}</svg>` : ''}${r.waits?.length ? `<span class=\"@[75rem]:shrink-0 flex flex-wrap gap-1\">${r.waits.map(waitHtml).join('')}</span>` : ''}</span>\n\
+      ${r.flow?.out ? `<span class=\"@[90rem]:hidden text-sm font-semibold text-primary leading-tight\">${esc(r.flow.out)}</span>` : ''}\n\
+      <span class=\"flex flex-wrap ${worded || r.waits?.length > 1 ? '' : '@[90rem]:flex-nowrap'} items-center justify-between gap-x-3 gap-y-1\">${r.flow ? `<svg viewBox=\"0 0 ${+r.flow.w} ${+r.flow.h}\" class=\"block ${worded ? (r.flow.out ? 'hidden @[90rem]:block ' : '') + 'shrink-0 h-6 w-auto max-w-full' : 'min-w-0 w-full max-w-56 h-auto'} overflow-visible\" role=\"img\" aria-label=\"${esc(r.title)}\">${r.flow.svg}</svg>` : ''}${r.waits?.length ? `<span class=\"${worded ? 'basis-full' : '@[75rem]:shrink-0'} flex flex-wrap gap-1\">${r.waits.map(w => waitHtml(w, worded)).join('')}</span>` : ''}</span>\n\
       ${follows(s, i + 1) ? '<i class=\"ph-bold ph-arrow-right absolute top-1/2 -right-[1.5rem] -translate-y-1/2 text-lg text-slate-500\" aria-hidden=\"true\"></i>' : ''}\n\
     </button>`).join('') + s.overview.rows.map((r, i) => strays(s, i) ? `<span data-series-from data-series-stray class=\"pointer-events-none absolute border-2 border-b-0 border-primary rounded-t-lg\" style=\"top:${22 - 12 * (crossed(s, i) + 1)}px;height:${12 * (crossed(s, i) + 1)}px;left:${at(feeder(s, i))}%;right:${100 - at(i)}%\"><i class=\"ph-fill ph-caret-down absolute -right-2 -bottom-0.5 text-sm text-primary\" aria-hidden=\"true\"></i><span class=\"absolute right-8 -top-3 bg-base-100 px-2\">${stepLabel(feeder(s, i) + 1)}</span></span>` : '').join(''); };\n\
 \n\
@@ -89805,6 +90876,7 @@ return (async () => {\n\
 \n\
  \n\
 \n\
+  const notesHtml = c => c.notes?.length ? `<dl data-series-notes class=\"mx-auto w-full max-w-md @min-[900px]:mx-0 @min-[900px]:w-[min(30rem,30cqw)] @min-[900px]:max-w-none pt-4 @min-[900px]:pt-1 flex flex-col gap-3 text-slate-700 text-base @min-[900px]:text-lg\">${c.notes.map(n => `<div><dt class=\"font-semibold\">${esc(n.head)}</dt><dd class=\"leading-snug text-slate-600 wrap-anywhere\">${esc(n.text)}</dd></div>`).join('')}</dl>` : '';\n\
   const stageHtml = (s, deck, i, o = {}) => {\n\
     const c = deck.cards[i], next = i === deck.cards.length - 1 && nextOf(s, deck);\n\
  \n\
@@ -89814,8 +90886,8 @@ return (async () => {\n\
         class=\"hidden @min-[900px]:flex w-(--side) ${cls} flex-col gap-2.5 text-left text-slate-700 opacity-50 hover:opacity-100 focus-visible:opacity-100 cursor-pointer transition-opacity\">\n\
         <span class=\"flex items-start gap-2\">${partMark(x, 'size-7')}<span class=\"font-semibold text-lg leading-7\">${esc(x.title)}</span></span>${draw(x, x.title)}</button>` : ''; };\n\
     const after = next ? `<button type=\"button\" data-series-next=\"${esc(next.key)}\" class=\"btn btn-outline hidden @min-[900px]:flex h-auto min-h-14 py-3 justify-self-start gap-3 text-left text-lg font-normal\"><span>Next: ${esc(next.title)}</span><i class=\"ph ph-arrow-right shrink-0\" aria-hidden=\"true\"></i></button>` : side(i + 1, 'justify-self-start');\n\
-    return `<div style=\"--part:max(24rem,min(1250px,54cqw,calc((100cqh - ${c.fault ? 6.5 : 3.5}rem) * ${358 / c.h})))\" class=\"@min-[900px]:grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-x-[3cqw] items-start\">\n\
-      ${side(i - 1, 'justify-self-end') || '<span class=\"hidden @min-[900px]:block\"></span>'}${cardHtml(s, deck, i, { next: true, stage: true })}${after || ''}</div>`;\n\
+    return `<div style=\"--part:max(24rem,min(1250px,${c.notes?.length ? 34 : 54}cqw,calc((100cqh - ${c.fault ? 6.5 : 3.5}rem) * ${358 / c.h})))\" class=\"@min-[900px]:grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-x-[3cqw] items-start\">\n\
+      ${side(i - 1, 'justify-self-end') || '<span class=\"hidden @min-[900px]:block\"></span>'}${c.notes?.length ? `<div class=\"@min-[900px]:flex gap-[3cqw]\">${cardHtml(s, deck, i, { next: true, stage: true })}${notesHtml(c)}</div>` : cardHtml(s, deck, i, { next: true, stage: true })}${after || ''}</div>`;\n\
   };\n\
 \n\
  \n\
@@ -89842,9 +90914,15 @@ return (async () => {\n\
 \n\
 \n\
 \n\
+\n\
   const PARTS = 22;\n\
-  const columns = (cards, W, H, { lo = .86, hi = 1.6, gap = 28, head = () => 0, over = () => 0, zone = () => '' } = {}) => {\n\
-    const n = cards.length, tall = (col, w) => col.reduce((y, i, k) => y + (k ? PARTS : 0) + head(i, !k) + over(i, w) + cards[i].h * w / 358, 0);\n\
+  const columns = (cards, W, H, { lo = .86, hi = 1.6, gap = 28, head = () => 0, over = () => 0, zone = () => '', equal = false } = {}) => {\n\
+    const n = cards.length, even = Math.floor(Math.min((W - gap * (n - 1)) / n, 358 * hi));\n\
+    const tall = (col, w) => col.reduce((y, i, k) => y + (k ? PARTS : 0) + head(i, !k) + over(i, w) + cards[i].h * w / 358, 0);\n\
+    if (equal && n > 1 && even >= 358 * lo) {\n\
+      const cols = cards.map((c, i) => [i]), hs = cols.map(c => tall(c, even));\n\
+      return { cols, ws: cols.map(() => even), hs, high: Math.max(...hs) };\n\
+    }\n\
     let best = null, least = null;\n\
     for (let m = 0; m < 1 << (n - 1); m++) {\n\
       const cols = [[0]];\n\
@@ -89882,13 +90960,14 @@ return (async () => {\n\
     const rank = c => Math.max(0, zones.findIndex(z => z.key === c.zone));\n\
     const cards = deck.cards.filter(c => !c.told).sort((a, b) => rank(a) - rank(b));\n\
     const zone = i => rank(cards[i]), starts = i => !i || zone(i) !== zone(i - 1), named = c => c.title !== zones[rank(c)].title;\n\
+    const equal = s.decks.every(d => { const z = d.cards.filter(c => !c.told).map(rank); return new Set(z).size === z.length; });\n\
 \n\
     const big = w => w >= 358 * 1.25;\n\
     const lines = (c, w) => Math.ceil(c.title.length * (big(w) ? 10.4 : 8.4) / (w - 30 - (c.when ? c.when.length * 7 + 40 : 0)));\n\
     const over = (i, w) => { const c = cards[i]; return (named(c) ? (big(w) ? 28 : 24) * lines(c, w) + 10 : 0) + (c.fault ? 40 : 0); };\n\
     const W = el.clientWidth;\n\
     const paint = H => {\n\
-      const a = columns(cards, W, H, { zone, over, head: (i, first) => first ? 48 : starts(i) ? 54 : 0 });\n\
+      const a = columns(cards, W, H, { zone, over, equal, head: (i, first) => first ? 48 : starts(i) ? 54 : 0 });\n\
       const slack = a.cols.length > 1 ? Math.floor((W - a.ws.reduce((x, w) => x + w, 0)) / (a.cols.length - 1)) : 0;\n\
       const line = 'relative h-9 mb-3 border-b-2 border-slate-800';\n\
       const part = (c, w) => `<section data-series-card=\"${esc(c.id)}\" data-diagram=\"session-series-part\" tabindex=\"0\" aria-label=\"${esc(c.title)}: open full screen\" class=\"group relative flex flex-col rounded-md cursor-zoom-in hover:bg-base-200 focus-visible:bg-base-200 outline-[var(--color-primary)] outline-offset-4 text-slate-700\">\n\
@@ -89916,10 +90995,11 @@ return (async () => {\n\
   const attach = (root, s, o = {}) => {\n\
     adopt(s);\n\
     let cur = find(s, o.sel) || { deck: s.decks[0], i: 0 }, shown = null, whole = null;\n\
-    root.innerHTML = `<div data-diagram=\"session-series\" class=\"h-full min-w-0 min-h-0 flex flex-col gap-2\"><div class=\"flex items-center gap-1.5 min-w-0\">\n\
-        <h3 class=\"min-w-0 truncate font-semibold text-base tracking-tight leading-tight\">${esc(s.overview.title)}</h3>\n\
+    root.innerHTML = `<div data-diagram=\"session-series\" class=\"h-full min-w-0 min-h-0 flex flex-col gap-2\"><div class=\"flex items-center gap-1.5 min-w-0 ${o.among ? 'max-sm:flex-wrap' : ''}\">\n\
+        ${o.among ? `<div role=\"radiogroup\" aria-label=\"Process\" class=\"shrink-0 max-sm:w-full flex rounded-lg bg-base-200 p-0.5 mr-2 max-sm:mr-0\">${o.among.labels.map((l, i) => `<button type=\"button\" role=\"radio\" data-series-among=\"${i}\" aria-checked=\"${i === o.among.on}\" class=\"max-sm:grow rounded-md px-3 h-8 text-sm font-medium cursor-pointer text-base-content/70 hover:text-base-content aria-checked:bg-white aria-checked:text-primary aria-checked:shadow-sm\">${esc(l)}</button>`).join('')}</div>` : ''}\n\
+        <h3 class=\"min-w-0 ${o.among ? 'max-sm:text-sm max-sm:basis-1/2 max-sm:grow' : ''} truncate font-semibold text-base tracking-tight leading-tight\">${esc(s.overview.title)}</h3>\n\
         <span data-series-read class=\"shrink-0 text-xs text-base-content/60 whitespace-nowrap\"></span>\n\
-        <span class=\"grow\"></span><button type=\"button\" data-swipe-cards data-series-full hidden class=\"btn btn-ghost btn-sm px-1.5 font-normal text-base-content/70\" aria-label=\"Open full screen\"><i class=\"ph ph-arrows-out text-lg\" aria-hidden=\"true\"></i>Full screen</button>\n\
+        <span class=\"grow ${o.among ? 'max-sm:hidden' : ''}\"></span><button type=\"button\" data-swipe-cards data-series-full hidden class=\"btn btn-ghost btn-sm px-1.5 font-normal text-base-content/70\" aria-label=\"Open full screen\"><i class=\"ph ph-arrows-out text-lg\" aria-hidden=\"true\"></i>Full screen</button>\n\
         ${o.action ? `<button type=\"button\" data-series-action class=\"btn btn-ghost btn-sm px-0.5 @3xl:px-1.5 font-normal text-base-content/70\" aria-label=\"${esc(o.action.title)}\" data-title-tip=\"${esc(o.action.title)}\"><i class=\"ph ${esc(o.action.icon)} text-lg\" aria-hidden=\"true\"></i><span class=\"hidden @3xl:inline\">${esc(o.action.title)}</span></button>` : ''}\n\
       </div>\n\
       <div role=\"listbox\" aria-label=\"${esc(s.overview.title)}\" data-series-list></div>\n\
@@ -89991,6 +91071,8 @@ return (async () => {\n\
       const hit = q => e.target.closest?.(q);\n\
       if (hit('[data-series-action]')) return void o.action.onClick();\n\
       if (hit('[data-series-full]')) return void full();\n\
+      const other = hit('[data-series-among]')?.dataset.seriesAmong;\n\
+      if (other) return void (+other !== o.among.on && o.among.onPick(+other, cur.i > 0 ? cur.deck.cards[cur.i].zone : ''));\n\
       const row = hit('[data-series-deck]')?.dataset.seriesDeck;\n\
       const card = flow.contains(e.target) && !hit('a, [data-told]') && hit('[data-series-card]')?.dataset.seriesCard;\n\
       if (card) return void zoom(card);\n\
@@ -90012,7 +91094,7 @@ return (async () => {\n\
     const fullBtn = root.querySelector('[data-series-full]');\n\
     const form = w => {\n\
       whole = w;\n\
-      list.className = 'relative grid ' + (w ? 'shrink-0 grid-flow-col auto-cols-fr gap-7 pt-6' : 'min-h-44 overflow-y-auto overscroll-contain grid-cols-1 @3xl:grid-cols-2 @3xl:gap-1.5');\n\
+      list.className = 'relative grid ' + (w ? 'shrink-0 grid-flow-col auto-cols-fr pt-6 ' + (s.overview.rows.length > 6 ? 'gap-2 @[90rem]:gap-5' : 'gap-7') : 'min-h-44 overflow-y-auto overscroll-contain grid-cols-1 @3xl:grid-cols-2 @3xl:gap-1.5');\n\
       list.innerHTML = listHtml(s, w);\n\
       panel.hidden = w; flow.hidden = !w; fullBtn.hidden = !w; drawn = '';\n\
       mark();\n\
@@ -90034,14 +91116,14 @@ return (async () => {\n\
     const chips = () => {\n\
       const el = document.createElement('div');\n\
       el.className = 'flex flex-wrap gap-1.5 text-sm text-slate-600';\n\
-      el.innerHTML = `<h2 class=\"w-full lg:w-auto lg:mr-2 font-semibold text-base text-slate-700\">${esc(deck.title)}</h2>` + [...(deck.chips || []), 'as of ' + day(deck.read || s.read)].map(t => `<span class=\"rounded-full bg-slate-100 px-2.5 py-0.5\">${esc(t)}</span>`).join('');\n\
+      el.innerHTML = `<h2 class=\"w-full lg:w-auto lg:mr-2 font-semibold text-base text-slate-700\">${esc(deck.title)}</h2>` + [`step ${s.decks.indexOf(deck) + 1} of ${s.decks.length}`, ...(deck.chips || []), 'as of ' + day(deck.read || s.read)].map(t => `<span class=\"rounded-full bg-slate-100 px-2.5 py-0.5\">${esc(t)}</span>`).join('');\n\
       return el;\n\
     };\n\
     const show = (d, i, replace) => {\n\
       deck = d;\n\
       const mine = live = {};\n\
       const own = handle = window.swipeDeck.open({\n\
-        count: d.cards.length, start: i, title: `Step ${s.decks.indexOf(d) + 1} of ${s.decks.length}`, part: 'part', icon: 'ph-list-numbers', subheader: chips(), replace,\n\
+        count: d.cards.length, start: i, title: s.overview.title, part: 'part', icon: 'ph-list-numbers', subheader: chips(), replace,\n\
         innerClass: 'mx-auto', slideClass: '[container-type:size]',\n\
         index: k => ({ title: (d.cards[k].n ? d.cards[k].n + '. ' : '') + d.cards[k].title }),\n\
         render: (k, el) => {\n\
@@ -90807,16 +91889,17 @@ return (async () => {\n\
   }\n\
 \n\
  \n\
+ \n\
 \n\
  \n\
   const SPENT = 'authorship budget';\n\
-  async function refresh(gh, head, previous, { refs = {}, budget = 20 } = {}) {\n\
-    let calls = 0;\n\
-    const request = async p => { if (calls >= budget) throw new Error(SPENT); calls++; return gh.req(p, { quiet: true }); };\n\
-    const detail = async (c, pending, ceiling = budget) => {\n\
+  async function refresh(gh, head, previous, { refs = {}, budget = 20, walkBudget = budget } = {}) {\n\
+    let calls = 0, most = walkBudget;\n\
+    const request = async p => { if (calls >= most) throw new Error(SPENT); calls++; return gh.req(p, { quiet: true }); };\n\
+    const detail = async (c, pending) => {\n\
       if ((c.parents || []).length > 1) return { done: { ...c, files: [] } };\n\
       const scan = pending || { sha: c.sha, next: 1, files: [], message: '', parents: c.parents || [] };\n\
-      while (calls < ceiling) {\n\
+      while (calls < most) {\n\
         const d = await request('commits/' + encodeURIComponent(scan.sha) + '?per_page=100&page=' + scan.next);\n\
         if (!Array.isArray(d.files)) throw new Error('authorship commit file page is unavailable');\n\
         scan.message = d.commit?.message || scan.message;\n\
@@ -90836,11 +91919,10 @@ return (async () => {\n\
     a.refs ||= {};\n\
  \n\
 \n\
-    if (a.main.sha && a.main.sha !== head && calls < budget) {\n\
+    if (a.main.sha && a.main.sha !== head) {\n\
       try {\n\
         const walk = a.main.walk || { base: a.main.sha, sha: head, next: 1, processed: 0, files: {} };\n\
-        const ceiling = Math.min(8, budget);\n\
-        while (calls < ceiling) {\n\
+        while (calls < most) {\n\
           if (!walk.commits?.length) {\n\
             const c = await request('compare/' + encodeURIComponent(walk.base) + '...' + encodeURIComponent(walk.sha)\n\
               + '?per_page=6&page=' + walk.next);\n\
@@ -90848,12 +91930,14 @@ return (async () => {\n\
             if (!Array.isArray(c.commits) || !Number.isInteger(c.total_commits)) throw new Error('authorship comparison is incomplete');\n\
             walk.commits = c.commits;\n\
             walk.total = c.total_commits;\n\
+\n\
+            if (c.ahead_by > c.total_commits) walk.partial = true;\n\
             walk.next++;\n\
             if (!walk.commits.length && walk.processed < walk.total) throw new Error('authorship comparison page is incomplete');\n\
             a.main.walk = walk;\n\
           }\n\
           if (walk.commits.length) {\n\
-            const read = await detail(walk.commits[0], a.main.scan, ceiling);\n\
+            const read = await detail(walk.commits[0], a.main.scan);\n\
             if (read.pending) { a.main.scan = read.pending; break; }\n\
             apply(walk.files, read.done, a.main.files);\n\
             if (read.done.partial) walk.partial = true;\n\
@@ -90879,9 +91963,10 @@ return (async () => {\n\
  \n\
 \n\
     if (a.main.sha !== head) return { authorship: a, calls };\n\
+    most = calls + budget;\n\
     const names = [...new Set([...Object.keys(a.refs), ...Object.keys(refs)])].sort();\n\
     const start = names.length ? (a.nextRef || 0) % names.length : 0;\n\
-    for (let i = 0; i < names.length && calls < budget; i++) {\n\
+    for (let i = 0; i < names.length && calls < most; i++) {\n\
       const at = (start + i) % names.length, ref = names[at];\n\
       a.nextRef = (at + 1) % names.length;\n\
       let old = a.refs[ref];\n\
@@ -91446,10 +92531,10 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-  async function crawlRepo(repo, headSha, { makeGH, prev = null, fetchCap = FETCH_CAP, refs = {}, authorBudget = 20 } = {}) {\n\
+  async function crawlRepo(repo, headSha, { makeGH, prev = null, fetchCap = FETCH_CAP, refs = {}, authorBudget = 20, authorWalk = authorBudget } = {}) {\n\
     if (!headSha) return prev ? { ...prev, carried: true } : null;\n\
     const gh = makeGH(repo);\n\
-    const authored = window.DocAuthors ? await window.DocAuthors.refresh(gh, headSha, prev?.authorship, { refs, budget: authorBudget }) : null;\n\
+    const authored = window.DocAuthors ? await window.DocAuthors.refresh(gh, headSha, prev?.authorship, { refs, budget: authorBudget, walkBudget: authorWalk }) : null;\n\
     const authorship = authored?.authorship || prev?.authorship;\n\
     if (prev?.sha === headSha && !prev.pending) return { ...prev, ...(authorship ? { authorship } : {}), calls: authored?.calls || 0,\n\
       carried: !authored?.calls && JSON.stringify(authorship) === JSON.stringify(prev.authorship) };\n\
@@ -91474,11 +92559,12 @@ return (async () => {\n\
       fetched++; calls++;\n\
       let words = null;\n\
       try { words = countWords((await gh.get(d.path, { ref: headSha })).text); }\n\
-      catch (e) { unread++; why ||= d.path + ': ' + (e?.message || e); }\n\
+      catch (e) { unread++; why ||= e?.status ? 'GitHub answered ' + e.status : 'No answer'; }\n\
       docs.push({ path: d.path, blob: b12, words });\n\
     }\n\
+ \n\
     if (unread) console.warn(`Doc index: ${repo}: ${unread} not read, left for the next run. ${why}`);\n\
-    return { sha: headSha, at: new Date().toISOString(), truncated, calls, ...encode(docs), ...(authorship ? { authorship } : {}) };\n\
+    return { sha: headSha, at: new Date().toISOString(), truncated, calls, ...(unread && { unread }), ...encode(docs), ...(authorship ? { authorship } : {}) };\n\
   }\n\
 \n\
  \n\
@@ -91707,9 +92793,8 @@ return (async () => {\n\
 \n\
  \n\
  \n\
- \n\
 \n\
-  async function fromTree(entries, { text, many = null, store = defaultStore(), made = null }) {\n\
+  async function fromTree(entries, { text, store = defaultStore(), made = null }) {\n\
     const blobs = new Map((entries || []).filter((e) => e.type === 'blob').map((e) => [e.path, e.sha]));\n\
     const names = [...blobs.keys()];\n\
     const decsOf = new Map(names.filter((n) => n.endsWith('.decisions.jsonl'))\n\
@@ -91719,12 +92804,12 @@ return (async () => {\n\
     const wanted = [...new Set([...relNames.map((n) => blobs.get(n)), ...decsOf.values()])];\n\
     let have = new Map();\n\
     try { if (store) have = await store.getMany(wanted); } catch {}\n\
-    const fetched = [], bulk = await many?.(wanted.filter((sha) => !have.has(sha)));\n\
+    const fetched = [];\n\
     const read = (sha) => {\n\
       if (have.has(sha)) return have.get(sha);\n\
       const p = (async () => {\n\
         if (!text) throw new Error('not kept on this device');\n\
-        try { const t = bulk?.get(sha) ?? await text(sha); fetched.push([sha, t]); return t; } catch (e) { have.delete(sha); throw e; }\n\
+        try { const t = await text(sha); fetched.push([sha, t]); return t; } catch (e) { have.delete(sha); throw e; }\n\
       })();\n\
       have.set(sha, p);\n\
       return p;\n\
@@ -91734,9 +92819,8 @@ return (async () => {\n\
       const shas = [n, blobs.get(n), decsOf.get(key)].join();\n\
       if (made?.has(shas)) return made.get(shas);\n\
       try {\n\
-        const r = JSON.parse(await read(blobs.get(n)));\n\
-        const decisions = decsOf.has(key) ? decisionsIn(await read(decsOf.get(key))) : [];\n\
-        const hold = shape(r, id, decisions, dir + '/' + file);\n\
+        const [record, log] = await Promise.all([read(blobs.get(n)), decsOf.has(key) && read(decsOf.get(key))]);\n\
+        const hold = shape(JSON.parse(record), id, decisionsIn(log), dir + '/' + file);\n\
         made?.set(shas, hold);\n\
         return hold;\n\
       } catch (e) {\n\
@@ -91777,15 +92861,11 @@ return (async () => {\n\
     const now = memo('releases', fresh, () => K.whole(g, [...DIRS, 'propositions'], async (again) => {\n\
 \n\
       const [at, ...trees] = await Promise.all([P?.read({ token, fresh: fresh || again }), ...DIRS.map((d) => K.tree(g, d))]);\n\
-      const many = async (shas) => new Map((await Promise.all(DIRS.map((d, i) => {\n\
-        const here = new Set((trees[i].entries || []).map((e) => e.sha));\n\
-        return g.folderTexts?.(d, shas.filter((sha) => here.has(sha)));\n\
-      }))).flatMap((m) => [...(m || [])]));\n\
-      const all = await assemble(P, at, trees, { text: (sha) => K.text(g, sha), many });\n\
+      const all = await assemble(P, at, trees, { text: (sha) => K.text(g, sha) });\n\
       DIRS.forEach((d, i) => K.keepTree(g, d, trees[i]));\n\
       last = new Map(all.map((r) => [r.id, r]));\n\
       return all;\n\
-    }));\n\
+    }, 'Read the held documents'));\n\
     return early ? K.first(now, () => kept({ token }), early) : now;\n\
   }\n\
   async function kept({ token } = {}) {\n\
@@ -96480,7 +97560,7 @@ window.EstateCounts = {\n\
                 <p class=\"text-base text-base-content/50 mb-2\">\n\
                   From the session records: the repo-branches a session committed to.</p>\n\
                 <template x-for=\"r in countsBranchesPerSession\" :key=\"r.k\">\n\
-                  <div class=\"flex items-center gap-2 text-base\">\n\
+                  <div data-shown=\"content\" class=\"flex items-center gap-2 text-base\">\n\
                     <span class=\"w-6 text-right tabular-nums text-base-content/50\" x-text=\"r.k\"></span>\n\
                     <div class=\"h-4 rounded-sm bg-primary/70\" :style=\"'width:' + r.pct + '%'\"></div>\n\
                     <span class=\"tabular-nums text-base-content/50\" x-text=\"r.n\"></span>\n\
@@ -96492,7 +97572,7 @@ window.EstateCounts = {\n\
                 <p class=\"text-base text-base-content/50 mb-2\">\n\
                   From the branch crawl: sessions read off each branch's commit trailers.</p>\n\
                 <template x-for=\"r in countsSessionsPerBranch\" :key=\"r.k\">\n\
-                  <div class=\"flex items-center gap-2 text-base\">\n\
+                  <div data-shown=\"content\" class=\"flex items-center gap-2 text-base\">\n\
                     <span class=\"w-6 text-right tabular-nums text-base-content/50\" x-text=\"r.k\"></span>\n\
                     <div class=\"h-4 rounded-sm bg-secondary/70\" :style=\"'width:' + r.pct + '%'\"></div>\n\
                     <span class=\"tabular-nums text-base-content/50\" x-text=\"r.n\"></span>\n\
@@ -97090,7 +98170,7 @@ window.EstateDecks = {\n\
  \n\
     const strip = (kind, { at, key, nouns, id, rail, tip, line, under }) => `\n\
             <div x-show=\"authed && strips.${kind} && stripHere('${kind}')\" x-cloak class=\"flex flex-col gap-2 min-w-0\"\n\
-                 data-at=\"${at}\" @keydown.escape.window.capture=\"escapeStrip('${kind}')\">\n\
+                 data-at=\"${at}\" @keydown.escape.window.capture=\"seeEscape()\" @keydown.escape.window=\"escapeStrip('${kind}')\">\n\
               <div class=\"flex items-center gap-2\">\n\
                 <button type=\"button\" @click=\"closeStrip('${kind}')\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\"\n\
                         data-at=\"${at}-close\" data-title-tip=\"Back to all ${kind} (Esc)\">\n\
@@ -97464,7 +98544,7 @@ window.EstateGemini = {\n\
                           :aria-checked=\"geminiOrder === v.key\" :aria-label=\"v.label\"\n\
                           class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
                           :class=\"geminiOrder === v.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'\">\n\
-                    <i class=\"ph text-base\" :class=\"v.icon\"></i><span :class=\"geminiOrder !== v.key && 'max-sm:hidden'\" x-text=\"v.label\"></span></button>\n\
+                    <i class=\"ph text-base\" :class=\"v.icon\"></i><span class=\"max-sm:hidden\" x-text=\"v.label\"></span></button>\n\
                 </template>\n\
               </div>\n\
 \n\
@@ -97477,7 +98557,7 @@ window.EstateGemini = {\n\
                       :aria-label=\"'Gemini topic writes: ' + geminiBadge\" :aria-expanded=\"geminiTip ? 'true' : 'false'\"\n\
                       class=\"ml-auto flex flex-none items-center gap-1.5 rounded-full bg-base-200/60 px-2.5 py-1 text-sm font-medium text-base-content/70 cursor-pointer hover:text-primary\">\n\
                 <span class=\"size-2 shrink-0 rounded-full\" :class=\"gemini.health ? (gemini.health.behind ? 'bg-warning' : 'bg-success') : 'bg-base-content/30'\"></span>\n\
-                <i class=\"ph ph-sparkle text-base\"></i>\n\
+                <i class=\"ph ph-sparkle text-base max-sm:hidden\"></i>\n\
                 <span class=\"font-mono tabular-nums\" x-text=\"geminiBadge\"></span>\n\
                 <span x-show=\"gemini.health?.waiting\" class=\"tabular-nums text-base-content/50\" data-at=\"gemini-unread\" x-text=\"gemini.health?.waiting + ' newer'\"></span>\n\
               </button>\n\
@@ -99955,6 +101035,8 @@ window.EstateSessions = {\n\
 \n\
 \n\
 \n\
+\n\
+\n\
             <div x-show=\"authed\" class=\"flex items-center gap-2 flex-wrap\" :class=\"(sessionLayoutTab || sessionTab === 'gemini') ? 'mb-2' : 'mb-3'\">\n\
               <div class=\"flex flex-none items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:subtabs\">\n\
                 <template x-for=\"l in [\n\
@@ -99969,7 +101051,7 @@ window.EstateSessions = {\n\
                           :aria-selected=\"l.key === 'sessions' ? sessionLayoutTab : sessionTab === l.key\" :aria-label=\"l.label\"\n\
                           class=\"flex flex-none items-center gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
                           :class=\"(l.key === 'sessions' ? sessionLayoutTab : sessionTab === l.key) ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                    <i class=\"ph text-lg\" :class=\"l.icon\"></i><span class=\"sm:inline\" :class=\"(l.key === 'sessions' ? sessionLayoutTab : sessionTab === l.key) ? '' : 'hidden'\" x-text=\"l.label\"></span></button>\n\
+                    <i class=\"ph text-lg\" :class=\"l.icon\"></i><span class=\"hidden sm:inline\" x-text=\"l.label\"></span></button>\n\
                 </template>\n\
               </div>\n\
 \n\
@@ -101109,8 +102191,8 @@ window.EstateStanding = {\n\
         const read = {};\n\
  \n\
         const { unread } = await window.GH.readEach(due, async (r) => {\n\
-          const path = W.topicPath(r.day + '-' + r.id), file = path && await window.GH.found(this.regGH('background').get(path));\n\
-          if (file) read[r.id] = W.lastState(JSON.parse(file.text));\n\
+          const path = W.topicPath(r.day + '-' + r.id), text = path && await this.regGH('background').textAt(path);\n\
+          if (text) read[r.id] = W.lastState(JSON.parse(text));\n\
         }, { where: WHERE, what: 'last line of session', id: (r) => r.id });\n\
         this.standingLast = { ...this.standingLast, ...read };\n\
         return unread.map(u => 'last:' + u.id);\n\
@@ -101159,10 +102241,9 @@ window.EstateStanding = {\n\
       standingUse(r){ return this.standingUsage[r.row?.id] || null; },\n\
       async loadStandingUsage(due){\n\
         const { unread } = await window.GH.readEach(due, async ({ id, day }) => {\n\
-          const path = 'sessions/usage/' + day.slice(0, 4) + '/' + day.slice(5, 7) + '/' + day + '-' + id + '.json';\n\
-          const file = await window.GH.found(this.regGH().get(path));\n\
-          if (!file) return;\n\
-          const u = JSON.parse(file.text), cs = Array.isArray(u.compactions) ? u.compactions : [], c = cs[cs.length - 1];\n\
+          const text = await this.regGH().textAt('sessions/usage/' + day.slice(0, 4) + '/' + day.slice(5, 7) + '/' + day + '-' + id + '.json');\n\
+          if (!text) return;\n\
+          const u = JSON.parse(text), cs = Array.isArray(u.compactions) ? u.compactions : [], c = cs[cs.length - 1];\n\
 \n\
  \n\
           const stamp = c?.at ? c.at.replace(/\\.\\d+Z$/, 'Z').replace(/[-:]/g, '') : '';\n\
@@ -102883,28 +103964,30 @@ window.FabData = {\n\
 \n\
 \n\
 \n\
-              <div x-show=\"activeTab === 'data'\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\" data-fab-data-pane\n\
+\n\
+              <div x-show=\"activeTab === 'data'\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\" data-fab-data-pane data-fab-pane=\"data\"\n\
                    x-data=\"{ tick: 0 }\" x-init=\"document.addEventListener('web-tools:views-declared', () => { if (open && activeTab === 'data') tick++; })\" @pointerenter=\"tick++\">\n\
                 <template x-if=\"open && activeTab === 'data'\">\n\
                   <div data-fab-data data-at=\"fab-data\" class=\"p-3\" x-data=\"{ id: null, at: '', tabs: [], pick: null, m: null, f: null, wait: false, fresh: true, failed: false,\n\
-                      load() { if (typeof location === 'undefined') return; const { D, id, own, live } = this.dataSubject();\n\
-                        const q = new URLSearchParams(own ? location.search : ''), at = q.get('tab') || (id === 'program' && !q.get('program') ? 'all' : '');\n\
+                      bare: false, load() { if (typeof location === 'undefined') return; const { D, id, own, live } = this.dataSubject();\n\
+                        const q = new URLSearchParams(own ? location.search : ''), at = q.get('tab') || (id === 'program' && !q.get('program') ? 'all' : own && id === 'map' ? window.__app?.mapTab || '' : '');\n\
                         if (id !== this.id || at !== this.at) { this.id = id; this.at = at; this.pick = null; }\n\
                         this.page = String(id || '').startsWith('page/');\n\
                         this.name = (this.page ? id.slice(5) + '.html' : q.get('view') || id || '') + (at ? ' / ' + at : '');\n\
                         this.tabs = D ? D.model(id) : [];\n\
                         const fresh = this.fresh; this.fresh = false;\n\
                         if (D && !this.tabs.length && !D.modelsLoaded() && !this.wait && (fresh || !D.modelsFailed())) this.read(fresh);\n\
-                        this.failed = !!D && !this.tabs.length && D.modelsFailed();\n\
+                        this.failed = !!D && !this.tabs.length && D.modelsFailed(); this.bare = !D || !this.tabs.length && D.modelsLoaded();\n\
                         const m = D ? D.modelFor(id, this.pick ?? at) : null;\n\
                         this.m = m; this.f = !m ? null : live ? D.fetched(m, undefined, id) : { sources: m.sources };\n\
-                        this.file = D && m ? D.modelFile(id) : ''; },\n\
+                        this.file = D && m ? D.modelFile(id, m.tab) : ''; },\n\
                       name: '', page: false, file: '',\n\
                       read(retry) { const { D } = this.dataSubject(); this.wait = true; this.failed = false;\n\
                         D.loadModels(null, { retry }).then(() => { this.wait = false; this.failed = D.modelsFailed(); }); },\n\
-                      seen(a) { return a && Object.keys(a).filter(k => k === 'view' || k === 'programName' || k.endsWith('Tab')).map(k => a[k]); },\n\
+                      seen(a) { return a && Reflect.ownKeys(a).filter(k => /^(view|programName)$|Tab$/.test(String(k))).map(k => a[k]); },\n\
                       none() { return this.wait ? 'Reading the declared models.' : this.failed ? 'The declared models could not be read.' : !this.tabs.length ? 'No data model declared for this ' + (this.page ? 'page.' : 'view.') : (this.pick ?? this.at) ? 'No data model declared for this tab.' : 'This tab shows no rows.'; },\n\
                       icon(s) { return s.kind === 'endpoint' ? 'ph-plugs-connected' : s.kind === 'browser' ? 'ph-browser' : /[/*]$/.test(s.source) ? 'ph-folder' : 'ph-file'; },\n\
+                      label(t) { return t.label || (this.id === 'map' && window.MapTabs?.find(t.tab)?.n) || t.tab || 'list'; },\n\
                       shape() { return this.SHAPES[this.m?.shape] || this.SHAPES.collection; },\n\
                       SHAPES: {\n\
                         collection: { icon: 'ph-list-bullets', says: 'A list. Each row is', base: 'The rows come from', joined: 'Added to each row' },\n\
@@ -102925,18 +104008,18 @@ window.FabData = {\n\
                     <div class=\"flex items-baseline gap-2 mb-1\">\n\
                       <span class=\"font-mono text-[12px] text-base-content/70 break-all\" data-fab-data-view x-text=\"name\"></span>\n\
                     </div>\n\
-                    <p x-show=\"!m\" class=\"text-[12px] text-base-content/55 py-1 flex items-center gap-2\" data-fab-data-none>\n\
+                    <p x-show=\"!m\" :data-shown=\"failed ? 'failed' : bare ? 'empty' : null\" class=\"text-[12px] text-base-content/55 py-1 flex items-center gap-2\" data-fab-data-none>\n\
                       <span x-text=\"none()\"></span>\n\
                       <button x-show=\"failed && !wait\" type=\"button\" class=\"btn btn-xs max-sm:h-11 font-normal\" data-fab-data-retry @click=\"read(true)\">Try again</button>\n\
                     </p>\n\
                     <div x-show=\"tabs.length > 1\" class=\"flex gap-1 overflow-x-auto pb-1\" data-fab-data-tabs>\n\
                       <template x-for=\"t in tabs\" :key=\"t.tab\">\n\
                         <button type=\"button\" class=\"btn btn-xs max-sm:h-11 shrink-0 font-normal\" :class=\"m && t.tab === m.tab ? 'btn-neutral' : 'btn-ghost'\"\n\
-                                @click=\"pick = t.tab\" x-text=\"t.label || t.tab || 'list'\"></button>\n\
+                                @click=\"pick = t.tab\" x-text=\"label(t)\"></button>\n\
                       </template>\n\
                     </div>\n\
                     <template x-if=\"m\">\n\
-                      <div class=\"space-y-2\">\n\
+                      <div class=\"space-y-2\" data-shown=\"content\">\n\
                         <div data-fab-data-row :data-shape=\"m.shape\">\n\
                           <div class=\"text-[13px] font-medium flex items-center gap-1.5\"><i class=\"ph text-base text-base-content/60\" :class=\"shape().icon\" aria-hidden=\"true\"></i><span data-fab-data-shape x-text=\"shape().says\"></span></div>\n\
                           <div class=\"text-[13px] leading-5\" x-text=\"m.row\"></div>\n\
@@ -105680,8 +106763,8 @@ window.FabGuide = {\n\
     }\n\
   },\n\
   seats: () => ({ guide: `\n\
-              <div x-init=\"_crumbD('d:render-body')\" x-show=\"activeTab === 'render'\" class=\"min-h-0 flex-1 flex flex-col\">\n\
-                <div x-show=\"!path\" class=\"text-sm text-base-content/50 italic px-3 py-6 text-center\">\n\
+              <div x-init=\"_crumbD('d:render-body')\" x-show=\"activeTab === 'render'\" class=\"min-h-0 flex-1 flex flex-col\" data-fab-pane=\"render\">\n\
+                <div data-shown=\"empty\" x-show=\"!path\" class=\"text-sm text-base-content/50 italic px-3 py-6 text-center\">\n\
                   No page path detected on this URL.\n\
                 </div>\n\
                 <template x-if=\"path\">\n\
@@ -105812,7 +106895,7 @@ window.FabGuide = {\n\
 \n\
                           <div x-show=\"ver\" data-ref-history\n\
                                class=\"mt-1 text-[12px] uppercase tracking-wider opacity-50 font-semibold\">Branch history</div>\n\
-                          <div x-show=\"ver\" class=\"flex flex-col gap-0.5 rounded border border-base-300/70 bg-base-200/40 px-2 py-1.5 text-[12px] min-w-0\">\n\
+                          <div x-show=\"ver\" data-shown=\"content\" class=\"flex flex-col gap-0.5 rounded border border-base-300/70 bg-base-200/40 px-2 py-1.5 text-[12px] min-w-0\">\n\
                             <div class=\"flex items-center gap-1.5 min-w-0\">\n\
                               <i class=\"ph ph-git-merge opacity-50 shrink-0\"></i>\n\
                               <span class=\"shrink-0 opacity-60\">Last merge</span>\n\
@@ -105855,7 +106938,7 @@ window.FabGuide = {\n\
                             <span x-text=\"window.plural(otherVersions.length, 'branch carries', 'branches carry') + ' another version'\"></span>\n\
                           </button>\n\
                           <div x-show=\"verLoading\" class=\"text-[12px] opacity-50\">checking version…</div>\n\
-                          <div x-show=\"verError\" class=\"text-[12px] text-error/70 break-all\" x-text=\"verError\"></div>\n\
+                          <div x-show=\"verError\" data-shown=\"failed\" class=\"text-[12px] text-error/70 break-all\" x-text=\"verError\"></div>\n\
 \n\
                           <div class=\"flex flex-wrap gap-1\">\n\
 \n\
@@ -106551,17 +107634,17 @@ window.FabInspect = {\n\
 \n\
 \n\
 \n\
-              <div x-init=\"_crumbD('d:inspect')\" x-show=\"activeTab === 'inspect'\" class=\"min-h-0 flex-1 flex flex-col\">\n\
+              <div x-init=\"_crumbD('d:inspect')\" x-show=\"activeTab === 'inspect'\" class=\"min-h-0 flex-1 flex flex-col\" data-fab-pane=\"inspect\">\n\
                 <div x-show=\"viaToss && !subjectInspect\" class=\"px-2.5 pt-2 flex items-center gap-1 text-[12px] text-base-content/50 shrink-0\">\n\
                   <i class=\"ph ph-disc shrink-0\"></i>\n\
                   <span>These describe the toss-render shell, not the tossed page.</span>\n\
                 </div>\n\
 \n\
                 <div class=\"px-2.5 pt-2 pb-0.5 text-[12px] uppercase tracking-wider text-base-content/50 font-semibold shrink-0\">Scripts</div>\n\
-                <div x-show=\"inspectScripts.length === 0\" class=\"text-sm text-base-content/50 italic px-3 py-3 text-center shrink-0\">\n\
+                <div x-show=\"inspectScripts.length === 0\" data-shown=\"empty\" class=\"text-sm text-base-content/50 italic px-3 py-3 text-center shrink-0\">\n\
                   No scripts tracked. gh-boot.js installs the registry; older cached gh-api.js won't populate it.\n\
                 </div>\n\
-                <div x-show=\"inspectScripts.length > 0\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 pt-1 space-y-1\">\n\
+                <div x-show=\"inspectScripts.length > 0\" data-shown=\"content\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 pt-1 space-y-1\">\n\
                   <template x-for=\"(s, idx) in inspectScripts\" :key=\"idx\">\n\
                     <div class=\"rounded bg-base-200/40 border border-base-300/60 overflow-hidden\">\n\
                       <div class=\"flex items-center gap-2 px-2 py-1.5\">\n\
@@ -107682,7 +108765,6 @@ window.FabLinks = {\n\
 \n\
  \n\
 \n\
-\n\
  \n\
  \n\
  \n\
@@ -107725,9 +108807,6 @@ window.FabLinks = {\n\
 \n\
  \n\
  \n\
- \n\
- \n\
-\n\
  \n\
  \n\
  \n\
@@ -107788,10 +108867,10 @@ const PAGES_BODY = `\n\
   </div>\n\
   <div x-show=\"pageRows.length &amp;&amp; newsError\" class=\"px-1 pb-1 text-sm text-error\" x-text=\"newsError\" data-fab-news-error></div>\n\
   <div x-show=\"pagesLeft\" class=\"px-1 pb-1 text-sm text-error\" x-text=\"pagesLeft?.text\" :data-title-tip=\"pagesLeft?.tip || null\" data-fab-pages-left></div>\n\
-  <div x-show=\"pagesError\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"pagesError\"></div>\n\
+  <div x-show=\"pagesError\" data-shown=\"failed\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"pagesError\"></div>\n\
   <div x-show=\"!pagesError &amp;&amp; pagesLoading &amp;&amp; !pageRows.length\" class=\"text-sm text-base-content/50 px-1 py-2\"\n\
        x-text=\"pagesSession ? 'Reading the activity cache and this session\\\\'s commits…' : 'Reading the activity cache and the merged pull requests…'\"></div>\n\
-  <div x-show=\"!pagesError &amp;&amp; !pagesLoading &amp;&amp; pagesAt &amp;&amp; !pageRows.length\" class=\"text-sm text-base-content/50 px-1 py-2\"\n\
+  <div x-show=\"!pagesError &amp;&amp; !pagesLoading &amp;&amp; pagesAt &amp;&amp; !pageRows.length\" data-shown=\"empty\" class=\"text-sm text-base-content/50 px-1 py-2\"\n\
        x-text=\"pagesSession ? 'This session has no open or merged pull request yet.' : 'No pull request is open or recently merged.'\"></div>\n\
   <div class=\"flex flex-col gap-2 min-w-0\" data-fab-pages-list x-effect=\"_pagesReach(Math.min(pagesShown, pageRows.length))\">\n\
     <template x-for=\"b in pageBandsShown\" :key=\"b.key\">\n\
@@ -107952,7 +109031,13 @@ window.FabNew = {\n\
     new: `\n\
                 ${PAGES_BODY}` }),\n\
   members() {\n\
-    const DAY = 86400000, NOTHING = Object.freeze({ rows: [], at: 0, loading: false, error: '', unread: [], older: 0 });\n\
+    const DAY = 86400000, NOTHING = Object.freeze({ rows: [], at: 0, loading: false, error: '', unread: [], bare: [], older: 0 });\n\
+ \n\
+ \n\
+ \n\
+ \n\
+    let fills = 0;\n\
+    const tried = { true: new Set(), false: new Set() };\n\
     return {\n\
 \n\
 \n\
@@ -108112,12 +109197,13 @@ window.FabNew = {\n\
       get pagesLeft() {\n\
         const land = this.landedNow, text = this.recentError || land.error;\n\
         if (!this.pageRows.length) return null;\n\
-        return text ? { text, tip: '' } : window.GH?.leftOut?.([...this.recentUnread, ...land.unread]) || null;\n\
+        return text ? { text, tip: '' } : window.GH?.leftOut?.([...this.recentUnread, ...land.unread, ...(land.bare || []).filter(u => land.rows.some(m => m.pr === u.id))]) || null;\n\
       },\n\
 \n\
 \n\
 \n\
       async loadPages(force) {\n\
+        tried.true.clear(); tried.false.clear();\n\
         const news = this.loadNews(force);\n\
         await this.loadRecent(force);\n\
         await this._landedLoad(force);\n\
@@ -108141,21 +109227,24 @@ window.FabNew = {\n\
 \n\
 \n\
  \n\
-\n\
-      _newShows() { return this.bottom === 'new' || this.floorDocked === 'new'; },\n\
+ \n\
+      _newShows() { return this.bottom === 'new' || this.floorDocked === 'new' || window.__app?.dock === 'recent'; },\n\
       _pagesFill() {\n\
         const token = this._savedToken(), shows = this._newShows();\n\
         if (!token) return Promise.resolve();\n\
+        fills++;\n\
         return this._oneRead('rows of New ' + shows, () => window.GH.job('Floor: the rows of New', shows ? 'arrival' : 'boot', async () => {\n\
-          const land = this.landedNow, tried = new Set(), rows = () => this.pageRows.slice(0, this.pagesShown);\n\
+          const had = tried[shows], rows = () => this.pageRows.slice(0, this.pagesShown);\n\
           for (let more = true; more;) {\n\
-            const on = new Set(rows().map(r => r.id)), some = land.rows.filter(m => !m.targets && on.has(m.pr) && !tried.has(m.pr));\n\
-            some.forEach(m => tried.add(m.pr));\n\
+            const asked = fills, land = this.landedNow;\n\
+            const on = new Set(rows().map(r => r.id)), some = land.rows.filter(m => !m.targets && on.has(m.pr) && !had.has(m.pr));\n\
+            some.forEach(m => had.add(m.pr));\n\
             if (some.length) await this._targetsFill(land, some, token, shows);\n\
-            const urls = rows().map(r => r.walk).filter(u => u && !tried.has(u));\n\
-            urls.forEach(u => tried.add(u));\n\
+            const urls = rows().map(r => r.walk).filter(u => u && !had.has(u));\n\
+            urls.forEach(u => had.add(u));\n\
             await Promise.all([this._labelsFill(token, rows()).then(() => this._recentPlan(rows())), this._walkShapesFill(token, urls)]);\n\
-            more = some.length + urls.length > 0;\n\
+ \n\
+            more = some.length + urls.length > 0 || fills > asked;\n\
           }\n\
         })).catch(e => window.__note?.(e, { where: 'kits/fab-new.js', why: 'Rows of New show no pages' }));\n\
       },\n\
@@ -108168,8 +109257,10 @@ window.FabNew = {\n\
         const loose = alone ? some.filter(m => !m.number) : [];\n\
         const { unread: more } = await window.GH.readEach(loose, async m => files.set(m.pr, await P.commitFiles(m.repo, m.sha, token)),\n\
           { where: 'kits/fab-new.js', what: 'commit', id: m => m.pr });\n\
-        land.rows = land.rows.map(m => files.has(m.pr) ? { ...m, targets: window.RecentRenders.targets(m.repo, files.get(m.pr), routes, window.routeActivity) } : m);\n\
-        land.unread = [...land.unread.filter(u => !some.some(m => m.pr === u.id)), ...unread, ...more];\n\
+\n\
+\n\
+        if (files.size) land.rows = land.rows.map(m => files.has(m.pr) ? { ...m, targets: window.RecentRenders.targets(m.repo, files.get(m.pr), routes, window.routeActivity) } : m);\n\
+        land.bare = [...(land.bare || []).filter(u => !some.some(m => m.pr === u.id)), ...unread, ...more];\n\
       },\n\
  \n\
  \n\
@@ -108199,12 +109290,12 @@ window.FabNew = {\n\
         }\n\
         return out;\n\
       },\n\
+ \n\
       async _routeManifest(token) {\n\
         if (this._routes) return this._routes;\n\
         const RA = await this._need('kits/route-activity.js', 'routeActivity'), C = await this._need('kits/csv.js', 'Csv');\n\
-        const gh = new window.GH({ repo: this.HUB, token, ref: 'main' });\n\
-        const [routes, vocab] = await Promise.all(['docs/app-routes.csv', 'docs/vocabularies.csv'].map(p => gh.get(p)));\n\
-        return this._routes = RA.manifest(C.rows(routes.text).map(r => ({ ...r, files: C.list(r.files), tabs: C.list(r.tabs) })), C.rows(vocab.text));\n\
+        const { text } = await new window.GH({ repo: this.HUB, token, ref: 'main' }).get('docs/app-routes.csv');\n\
+        return this._routes = RA.manifest(C.rows(text).map(r => ({ ...r, files: C.list(r.files), tabs: C.list(r.tabs) })), []);\n\
       },\n\
  \n\
       async _recentPlan(rows = this.pageRows) {\n\
@@ -108305,14 +109396,18 @@ window.FabNew = {\n\
  \n\
  \n\
 \n\
+\n\
  \n\
 \n\
  \n\
  \n\
 \n\
  \n\
+\n\
  \n\
 \n\
+ \n\
+ \n\
       MERGED_DAYS: 14,\n\
       MERGED_PER_PAGE: 100,\n\
       MERGED_PAGES: 10,\n\
@@ -108345,15 +109440,21 @@ window.FabNew = {\n\
         };\n\
         if (lists.size && !land.rows.length) draw();\n\
         const merged = 'is:pr is:merged merged:>=' + iso(from).slice(0, 10) + ' ';\n\
-        const asks = repos.filter(r => !lists.has(r)).map(repo => ({ repo, id: repo, q: merged + 'repo:' + repo }));\n\
+        const absent = repos.filter(r => !lists.has(r)), few = absent.filter(r => this._recentRepos[r]?.prReach < iso(from));\n\
+        const asks = absent.filter(r => !few.includes(r)).map(repo => ({ of: [repo], id: repo, q: merged + 'repo:' + repo }));\n\
+        for (const owner of new Set(few.map(r => r.split('/')[0]))) {\n\
+          const its = repos.filter(r => r.startsWith(owner + '/')), of = its.filter(r => few.includes(r));\n\
+          asks.push({ of, id: of.join(' and '), q: merged + 'user:' + owner + its.filter(r => !of.includes(r)).map(r => ' -repo:' + r).join('') });\n\
+        }\n\
 \n\
         if (lists.size) asks.push({ id: 'what merged since ' + iso(kept.at), q: merged + 'updated:>=' + iso(kept.at - 3600000).slice(0, 19) + 'Z '\n\
           + [...new Set([...lists.keys()].map(r => 'user:' + r.split('/')[0]))].join(' ') });\n\
-        const { got, unread } = await window.GH.readEach(asks, async a => ({ ...a, ...await this._mergedSearch(a.q, from, token, R) }), { where: 'kits/fab-new.js', what: 'list of', id: a => a.id });\n\
+        const { got, unread: failed } = await window.GH.readEach(asks, async a => ({ ...a, ...await this._mergedSearch(a.q, from, token, R) }), { where: 'kits/fab-new.js', what: 'list of', id: a => a.id });\n\
+        const unread = failed.flatMap(({ id, error }) => (asks.find(a => a.id === id).of || [id]).map(id => ({ id, error })));\n\
         if (!got.length && unread.length) throw new Error(unread[0].error);\n\
-        for (const { repo, items } of got) {\n\
-          if (repo) lists.set(repo, new Map());\n\
-          for (const { repo: own, ...i } of items) lists.get(repo || own)?.set(i.number, i);\n\
+        for (const { of = [], items } of got) {\n\
+          for (const repo of of) lists.set(repo, new Map());\n\
+          for (const { repo, ...i } of items) lists.get(repo || of[0])?.set(i.number, i);\n\
         }\n\
         draw();\n\
         land.unread = unread;\n\
@@ -108847,7 +109948,10 @@ window.FabNotes = {\n\
         const epoch = this.noteEpoch;\n\
         this.noteLoading = true;\n\
         try {\n\
-          const items = await window.GH.job('Notes: read', 'arrival', async () => window.Notes.load(await this._noteStore()));\n\
+          const items = await window.GH.job('Notes: read', 'arrival', async () => {\n\
+            const reg = await this._noteStore();\n\
+            return window.Notes.load(reg);\n\
+          });\n\
           if (epoch !== this.noteEpoch) return;\n\
           this.noteItems = items;\n\
           this.noteLoaded = true;\n\
@@ -109346,11 +110450,14 @@ const FLOOR_BRANCH_ROW = `\n\
                               <span class=\"min-w-0 truncate text-base-content/70\" x-text=\"b.prRow.title\"></span>\n\
                             </span>\n\
                           </template>\n\
-                          <span x-show=\"!b.prRow\" class=\"text-base-content/50 italic\">no pull request</span>\n\
+                          <span x-show=\"!b.prRow\" class=\"text-base-content/50 italic\" x-text=\"floorPrsUnread ? 'pull request not read' : 'no pull request'\"></span>\n\
                         </span>\n\
                       </button>\n\
                     </li>\n\
 `;\n\
+\n\
+\n\
+const OPEN_PRS = 'open pull requests';\n\
 \n\
 window.FabPage = {\n\
   joined() {\n\
@@ -109378,7 +110485,7 @@ window.FabPage = {\n\
                   <span class=\"min-w-0 truncate font-mono text-base-content/70\" x-text=\"(repo ? repo + ':' : '') + (path || 'no page')\"></span>\n\
                 </div>\n\
                 <div x-show=\"floorFirstLoading\" class=\"flex justify-center py-3\"><span class=\"loading loading-dots loading-md opacity-50\"></span></div>\n\
-                <div x-show=\"!floorFirstLoading &amp;&amp; floorBranchesNote\" class=\"px-1 py-1 text-sm text-base-content/60\" x-text=\"floorBranchesNote\"></div>\n\
+                <div data-shown=\"empty\" x-show=\"!floorFirstLoading &amp;&amp; floorBranchesNote\" class=\"px-1 py-1 text-sm text-base-content/60\" x-text=\"floorBranchesNote\"></div>\n\
                 <div x-show=\"!floorFirstLoading &amp;&amp; floorLeft\" class=\"px-1 py-1 text-sm text-error\" x-text=\"floorLeft?.text\" :data-title-tip=\"floorLeft?.tip || null\" data-fab-floor-left></div>\n\
                 <div x-show=\"floorBranches.length\" class=\"px-1 pb-1 text-xs font-semibold text-base-content/60\" data-fab-floor-pending-head>Pending · not on the default branch</div>\n\
                 <ul x-show=\"floorBranches.length\" class=\"flex flex-col divide-y divide-base-300/60 rounded-box border border-base-300/70 bg-base-100 min-w-0\">\n\
@@ -109491,12 +110598,16 @@ window.FabPage = {\n\
         return this._oneRead('older branches ' + key, async () => {\n\
           this.floorScanBusy = true; this.floorScanError = '';\n\
           try {\n\
+            let unread = null;\n\
             await window.GH.job('Floor: older branches', force ? 'tap' : 'arrival', async () => {\n\
               await this.loadPageBranches(force);\n\
-              if (token) await this._floorTouchRead(force, repo, path, token);\n\
+              if (token) unread = await this._floorTouchRead(force, repo, path, token);\n\
             });\n\
             if (this._pageKey() !== key) return;\n\
-            this.floorScanError = this.pageBranchesLoaded ? this.branchNote : this.frameError;\n\
+\n\
+ \n\
+            if (unread) this.floorUnread = [...this.floorUnread.filter(u => u.id !== OPEN_PRS && !unread.some(x => x.id === u.id)), ...unread];\n\
+            this.floorScanError = this.pageBranchesLoaded ? this.scanNote : this.frameError;\n\
             if (this.pageBranchesLoaded) this.floorScanFor = key;\n\
           } finally { this.floorScanBusy = false; }\n\
         });\n\
@@ -109566,7 +110677,7 @@ window.FabPage = {\n\
               const gh = new window.GH({ repo, token });\n\
               let pulls = [];\n\
               const { unread } = await window.GH.readEach([\n\
-                ['open pull requests', async () => { pulls = await this._scanRead('pulls|' + repo, () => gh.pulls('open', 100)) || []; }],\n\
+                [OPEN_PRS, async () => { pulls = await this._scanRead('pulls|' + repo, () => gh.pulls('open', 100)) || []; }],\n\
                 ['recent branches', () => this._floorActRead(force, repo, token)],\n\
               ], ([, read]) => read(), { where: 'kits/fab-page.js', what: 'list of', id: ([name]) => name });\n\
               if (this._pageKey() !== key) return;\n\
@@ -109612,14 +110723,19 @@ window.FabPage = {\n\
       },\n\
  \n\
 \n\
+\n\
       async _floorTouchRead(force, repo, path, token) {\n\
         const key = repo + '|' + path;\n\
-        if (!force && this.floorTouchScanFor === key) return;\n\
-        const gh = new window.GH({ repo, token }), pulls = await this._scanRead('pulls|' + repo, () => gh.pulls('open', 100)) || [];\n\
-        const { touch, unread } = await this._floorTouchOf(repo, path, token, pulls, this.pageBranches.filter(b => b.status === 'differs'), this.FLOOR_CUTOFF_DAYS);\n\
-        if (this._pageKey() !== key) return;\n\
+        if (!force && this.floorTouchScanFor === key) return null;\n\
+        const gh = new window.GH({ repo, token });\n\
+        const { got, unread: none } = await window.GH.readEach([OPEN_PRS], () => this._scanRead('pulls|' + repo, () => gh.pulls('open', 100)), { where: 'kits/fab-page.js', what: 'list of' });\n\
+        const pulls = got[0] || (none.length && this.floorTouchFor === key ? this.floorPulls : []);\n\
+        const { touch, unread: more } = await this._floorTouchOf(repo, path, token, pulls, this.pageBranches.filter(b => b.status === 'differs'), this.FLOOR_CUTOFF_DAYS);\n\
+        if (this._pageKey() !== key) return null;\n\
+        const unread = [...none, ...more];\n\
         this._floorTouchKeep(key, pulls, touch);\n\
         this.floorTouchScanFor = unread.length ? '' : key;\n\
+        return unread;\n\
       },\n\
  \n\
 \n\
@@ -109795,6 +110911,7 @@ window.FabPage = {\n\
       get floorLanded() {\n\
         return this.repo && this.path && this.floorLandedFor === this._pageKey() ? this.floorLandedRows : [];\n\
       },\n\
+      get floorPrsUnread() { return this.floorUnread.some(u => u.id === OPEN_PRS); },\n\
       get floorLeft() { return this.floorFirstFor === this._pageKey() ? window.GH?.leftOut?.(this.floorUnread) || null : null; },\n\
       get floorBranchesNote() {\n\
         if (this.subjectLocal || !this.path) return 'This view is not a file in a repository.';\n\
@@ -110166,7 +111283,7 @@ window.FabRefs = {\n\
     this.compareMenu = false;\n\
     if (repo) { this._div = {}; this.subjectPages = null; }\n\
     if (ref || path) {\n\
-      this.pageBranches = []; this.pageBranchesLoaded = false; this.branchNote = '';\n\
+      this.pageBranches = []; this.pageBranchesLoaded = false; this.scanNote = this.pullsNote = '';\n\
       this.docCopies = null; this.showUnsanctioned = false;\n\
     }\n\
   },\n\
@@ -110662,7 +111779,10 @@ window.FabRefs = {\n\
 \n\
  \n\
       docCopies: null, showUnsanctioned: false,\n\
-      branchNote: '',\n\
+ \n\
+\n\
+      scanNote: '', pullsNote: '',\n\
+      get branchNote() { return [this.scanNote, this.pullsNote].filter(Boolean).join(' '); },\n\
  \n\
  \n\
  \n\
@@ -110850,7 +111970,7 @@ window.FabRefs = {\n\
         else if (this.pageBranchesLoaded) return Promise.resolve();\n\
         return this._oneRead('branches ' + key, async () => {\n\
           this.pageBranchesLoading = key;\n\
-          this.frameError = ''; this.branchNote = '';\n\
+          this.frameError = ''; this.scanNote = this.pullsNote = '';\n\
           try { await window.GH.job('Launcher: branches of the page', force ? 'tap' : 'arrival', () => this._loadPageBranches(key)); }\n\
           catch (e) {\n\
             window.__note?.(e, { where: 'kits/fab-refs.js', why: 'The branch menu is empty' });\n\
@@ -110876,7 +111996,7 @@ window.FabRefs = {\n\
         }\n\
         if (this._pageKey() !== key) return;\n\
         if (seen) this.defaultBranch = seen.defaultBranch || 'main';\n\
-        this.branchNote = note;\n\
+        this.scanNote = note;\n\
         this.pageBranches = this.classifyRows(seen ? seen.branches : list, this.defaultBranch, seen ? seen.defaultOid : null);\n\
         this.pageBranchesLoaded = true;\n\
         this._branchGh = gh;\n\
@@ -110960,7 +112080,7 @@ window.FabRefs = {\n\
         try { pulls = await this._scanRead('pulls|' + this.repo, () => gh.pulls('open', 100)) || []; }\n\
         catch (e) {\n\
           window.__note?.(e, { where: 'kits/fab-refs.js', why: 'Branches show no open pull request' });\n\
-          if (this._pageKey() === key) this.branchNote = (this.branchNote + ' The open pull requests could not be read: ' + window.GH.why(e) + '.').trim();\n\
+          if (this._pageKey() === key) this.pullsNote = 'The open pull requests could not be read: ' + window.GH.why(e) + '.';\n\
         }\n\
         if (this._pageKey() !== key) return;\n\
         const byHead = new Map(pulls.map(p => [p.head, p]));\n\
@@ -112430,10 +113550,10 @@ const SEARCH_BODY = `\n\
   </div>\n\
   <div class=\"flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-2 border-t border-base-300\" data-fab-search-scroll data-at=\"floor-search-list\">\n\
     <p x-show=\"floorSearchStatement &amp;&amp; floorSearchStatementOpen\" class=\"text-xs leading-snug text-base-content/60 my-1.5 pl-2 border-l-2 border-base-300\" x-text=\"floorSearchStatement\" data-fab-search-statement></p>\n\
-    <div x-show=\"floorSearchNote\" class=\"text-sm text-base-content/60 px-1 py-1\" x-text=\"floorSearchNote\" :data-title-tip=\"floorSearchNoteTip || null\" data-fab-search-note></div>\n\
+    <div :data-shown=\"/^Could not/.test(floorSearchNote) ? 'failed' : null\" x-show=\"floorSearchNote\" class=\"text-sm text-base-content/60 px-1 py-1\" x-text=\"floorSearchNote\" :data-title-tip=\"floorSearchNoteTip || null\" data-fab-search-note></div>\n\
     <div x-show=\"floorSearchBusy &amp;&amp; !floorSearchHits.length\" class=\"text-sm text-base-content/50 px-1 py-2\" x-text=\"floorSearchProgress || (floorSearchBrowsing ? 'Reading the folder…' : 'Searching…')\"></div>\n\
     <div x-show=\"!floorSearchRan &amp;&amp; !floorSearchBusy &amp;&amp; !floorSearchNote\" class=\"text-sm text-base-content/50 px-1 py-2\" data-fab-search-hint x-text=\"floorSearchHint\"></div>\n\
-    <div x-show=\"floorSearchRan &amp;&amp; !floorSearchBusy &amp;&amp; !floorSearchHits.length &amp;&amp; !floorSearchNote\" class=\"text-sm text-base-content/50 px-1 py-2\" data-fab-search-empty\n\
+    <div data-shown=\"empty\" x-show=\"floorSearchRan &amp;&amp; !floorSearchBusy &amp;&amp; !floorSearchHits.length &amp;&amp; !floorSearchNote\" class=\"text-sm text-base-content/50 px-1 py-2\" data-fab-search-empty\n\
          x-text=\"floorSearchBrowsing ? 'This folder is empty.' : 'No ' + (floorSearchGroupDef.label || 'result').toLowerCase() + ' found.'\"></div>\n\
     <div x-show=\"floorSearchHits.length &amp;&amp; !floorSearchBrowsing\" class=\"flex items-center gap-1.5 px-1 pt-1.5 pb-0.5 text-xs font-semibold uppercase tracking-wide text-base-content/60\">\n\
       <span x-text=\"floorSearchGroupDef.label\"></span><span class=\"font-mono tabular-nums\" x-text=\"floorSearchCount\" data-fab-search-count></span>\n\
@@ -112943,6 +114063,7 @@ window.FabSearch = {\n\
  \n\
  \n\
 \n\
+ \n\
       async _fsListsRead(token) {\n\
         const got = this._floorLists;\n\
         if (got && (!got.unread || Date.now() - this._floorListsAt < 60000)) return got;\n\
@@ -112960,13 +114081,14 @@ window.FabSearch = {\n\
         const lists = await this._fsListsRead(token), left = window.GH.leftOut(lists.unread), ql = q.toLowerCase(), rows = [];\n\
         for (const l of lists) if (String(l.title || '').toLowerCase().includes(ql)) {\n\
           rows.push({ key: 'l:' + l.repo + ':' + l.path, kind: 'list', tab: this._fsListTab(l), icon: 'ph-' + (l.icon || 'list-bullets'), tint: 'text-success',\n\
-                      label: l.title, sub: (l.items || []).length + ' items', tip: 'Opens the list in the Lists view above' });\n\
+                      label: l.title, sub: (l.items || []).length + ' items', floor: window.Lists.floorOf(l), tip: window.Lists.floorOf(l) ? 'Opens the list here in the panel' : 'Opens the list in the Lists view above' });\n\
         }\n\
         for (const l of lists) for (const it of (l.items || [])) {\n\
           const text = String(it.text || it.title || ''), name = window.Lists.itemName(it);\n\
           if (![text, name].some(s => s.toLowerCase().includes(ql))) continue;\n\
-          rows.push({ key: 'li:' + l.path + ':' + (it.id || text.slice(0, 40)), kind: 'list', tab: this._fsListTab(l), icon: 'ph-dot-outline', tint: 'text-base-content/50',\n\
-                      label: text.replace(/\\s+/g, ' ').slice(0, 140), sub: l.title, tip: 'Opens ' + l.title + ' in the Lists view above' });\n\
+          const turn = window.Lists.turnOf(l, it);\n\
+          rows.push({ key: 'li:' + l.path + ':' + (it.id || it.created_at || text.slice(0, 40)), kind: 'list', turn, tab: this._fsListTab(l), icon: 'ph-dot-outline', tint: 'text-base-content/50',\n\
+                      label: text.replace(/\\s+/g, ' ').slice(0, 140), sub: l.title, tip: turn ? 'Opens the turn in its session above' : 'Opens ' + l.title + ' in the Lists view above' });\n\
         }\n\
         return { rows: rows.slice(0, cap), total: rows.length, note: left?.text, noteTip: left?.tip };\n\
       },\n\
@@ -113001,7 +114123,7 @@ window.FabSearch = {\n\
       },\n\
 \n\
 \n\
-\n\
+ \n\
  \n\
       async floorSearchGo(h) {\n\
         if (!h) return;\n\
@@ -113019,6 +114141,8 @@ window.FabSearch = {\n\
           return;\n\
         }\n\
         if (h.kind === 'policy') return this._floorSearchApp({ view: 'map', tab: 'policy', h: h.id });\n\
+        if (h.kind === 'list' && h.turn) return this._floorSearchApp(h.turn);\n\
+        if (h.kind === 'list' && h.floor) return this.openFloor(h.floor);\n\
         if (h.kind === 'list') return this._floorSearchApp({ view: 'lists', tab: h.tab });\n\
         if (h.kind === 'pr') {\n\
           if (this._appRouter()) { document.dispatchEvent(new CustomEvent('web-tools:open-branch-detail', { detail: { repo: h.repo, name: h.head } })); return; }\n\
@@ -113289,7 +114413,7 @@ window.FabStage = {\n\
                     </template>\n\
                   </div>\n\
                   <p x-show=\"stageSendNote\" class=\"px-1 text-xs text-base-content/70 break-words\" x-text=\"stageSendNote\" data-fab-stage-sent></p>\n\
-                  <div x-show=\"!floorStaged.length &amp;&amp; !dropCard\" class=\"flex items-center gap-2 px-1 py-2 text-sm text-base-content/50\" data-fab-stage-empty>\n\
+                  <div x-show=\"!floorStaged.length &amp;&amp; !dropCard\" data-shown=\"empty\" class=\"flex items-center gap-2 px-1 py-2 text-sm text-base-content/50\" data-fab-stage-empty>\n\
                     <i class=\"ph ph-tray-arrow-down text-lg shrink-0\"></i><span>Nothing staged</span>\n\
                   </div>\n\
                   <div x-show=\"floorStaged.length\" class=\"grid gap-2 items-start min-w-0\" :class=\"stageSel ? '@3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : ''\">\n\
@@ -114285,7 +115409,7 @@ window.FabText = {\n\
 \n\
 \n\
 \n\
-              <div x-show=\"activeTab === 'text'\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\">\n\
+              <div x-show=\"activeTab === 'text'\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\" data-fab-pane=\"text\">\n\
 \n\
 \n\
 \n\
@@ -114330,12 +115454,12 @@ window.FabText = {\n\
                           class=\"link link-hover text-base-content/50\">whole page</button>\n\
                 </div>\n\
 \n\
-                <div x-show=\"!textStats\" class=\"text-sm text-base-content/50 italic px-3 py-6 text-center\">\n\
+                <div :data-shown=\"textScanned ? 'empty' : null\" x-show=\"!textStats\" class=\"text-sm text-base-content/50 italic px-3 py-6 text-center\">\n\
                   Nothing readable on this page.\n\
                 </div>\n\
 \n\
                 <template x-if=\"textStats\">\n\
-                  <div>\n\
+                  <div data-shown=\"content\">\n\
 \n\
 \n\
 \n\
@@ -115367,8 +116491,8 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-              <div x-init=\"_crumbD('d:traffic')\" x-show=\"activeTab === 'traffic'\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\">\n\
-                <div x-show=\"trafficError\" class=\"text-sm text-base-content/50 italic px-3 py-6 text-center\" x-text=\"trafficError\"></div>\n\
+              <div x-init=\"_crumbD('d:traffic')\" x-show=\"activeTab === 'traffic'\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\" data-fab-pane=\"traffic\">\n\
+                <div x-show=\"trafficError\" data-shown=\"failed\" class=\"text-sm text-base-content/50 italic px-3 py-6 text-center\" x-text=\"trafficError\"></div>\n\
 \n\
 \n\
 \n\
@@ -115393,7 +116517,7 @@ window.FabTraffic = {\n\
                 </div>\n\
 \n\
                 <template x-if=\"trafBoot\">\n\
-                  <div>\n\
+                  <div data-shown=\"content\">\n\
                     <div class=\"px-2.5 pt-2 pb-0.5 flex items-baseline justify-between gap-2\">\n\
                       <div class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold\">Boot</div>\n\
                       <div class=\"text-[11px] text-base-content/40\">this page load</div>\n\
@@ -117388,7 +118512,7 @@ window.FabTuck = {\n\
     for (const repo of members) {\n\
       const e = fetched[repo] || prev?.repos?.[repo];\n\
       if (!e) continue;\n\
-      const { carried, calls, ...keep } = e;\n\
+      const { carried, calls, unread, ...keep } = e;\n\
       repos[repo] = keep;\n\
     }\n\
     return { generatedAt: nowISO, folderCap: FOLDER_CAP, repos };\n\
@@ -117457,6 +118581,261 @@ window.FabTuck = {\n\
   }\n\
 \n\
   window.FileIndex = { CACHE_PATH, FOLDER_CAP, byFolder, encode, readTree, crawlRepo, buildIndex, changedRepos, search, serialize };\n\
+})();\n\
+",
+  "lib/kits/filed-times.js": " \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+(function () {\n\
+  const DAYS = 14, CACHE = 'web-tools-load-timing', TALL = 8000;\n\
+  const esc = (s) => window.esc(s);\n\
+  const secs = (ms) => ms < 1000 ? Math.round(ms) + ' ms' : ms < 60000 ? (ms / 1000).toFixed(1) + ' s' : Math.round(ms / 60000) + ' min';\n\
+  const short = (ms) => ms < 9950 ? (ms / 1000).toFixed(1) : String(Math.round(ms / 1000));\n\
+  const plural = (n, one) => window.plural(n, one);\n\
+  const dayName = (d, o = { month: 'short', day: 'numeric' }) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', o);\n\
+  const addDays = (d, n) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };\n\
+\n\
+\n\
+  async function read(gh, dir) {\n\
+    const at = dir.replace(/\\/$/, '');\n\
+    for (const [name, path] of [['LoadTiming', 'kits/load-timing.js'], ['UserCalls', 'kits/user-calls.js']]) if (!window[name]) await window.gh.load(path);\n\
+    const tree = await gh.req('git/trees/' + encodeURIComponent(gh.ref || 'main') + ':' + at + '?recursive=1', window.GH.FRESH);\n\
+    const all = (tree.tree || []).filter((e) => e.type === 'blob' && /^\\d{4}-\\d\\d-\\d\\d\\/[^/]+\\.json$/.test(e.path)).map((e) => ({ day: e.path.slice(0, 10), sha: e.sha, path: at + '/' + e.path }));\n\
+    const newest = all.reduce((m, f) => (f.day > m ? f.day : m), ''), want = all.filter((f) => f.day > addDays(newest || '2000-01-01', -DAYS));\n\
+    const store = window.UserCalls.shaStore(CACHE), kept = await store.getMany(want.map((f) => f.sha)).catch(() => new Map()), fresh = [];\n\
+    const files = await Promise.all(want.map(async (f) => {\n\
+      let text = kept.get(f.sha);\n\
+      if (typeof text !== 'string') { text = new TextDecoder().decode(await gh._blobBytes(f.sha)); fresh.push([f.sha, text]); }\n\
+      return { ...JSON.parse(text), day: f.day };\n\
+    }));\n\
+    if (fresh.length) await store.putMany(fresh).catch((e) => window.__note?.(e, { where: 'kits/filed-times.js', why: 'The filed load times are read again next time' }));\n\
+    await store.keep(new Set(want.map((f) => f.sha))).catch(() => {});\n\
+    return files;\n\
+  }\n\
+\n\
+\n\
+  function readings(stat, edges = window.LoadTiming.BUCKETS, most = window.LoadTiming.MOST_MS) {\n\
+    let { n, sum, max } = stat;\n\
+    const h = [...stat.h], left = [], last = h.length - 1;\n\
+    if (max > most) {\n\
+      left.push(max);\n\
+      n--; sum -= max; h[last]--; max = n === 1 ? sum : null;\n\
+\n\
+      const over = sum - h.slice(0, last).reduce((t, c, i) => t + c * edges[i], 0);\n\
+      if (h[last] > 0 && over / h[last] > most) return { values: [], about: false, left: [...left, ...Array(h[last]).fill(null)] };\n\
+    }\n\
+    if (n <= 0) return { values: [], about: false, left };\n\
+    if (n === 1) return { values: [sum], about: false, left };\n\
+    if (n === 2 && max != null) return { values: [sum - max, max], about: false, left };\n\
+    const at = h.flatMap((c, i) => {\n\
+      const lo = i ? edges[i - 1] : 0, hi = Math.max(lo, Math.min(edges[i] ?? max ?? most, max ?? most));\n\
+      return Array.from({ length: c }, (_, k) => ({ ms: lo + (hi - lo) * (k + 0.5) / c, lo, hi }));\n\
+    });\n\
+    if (max != null) at[at.length - 1] = { ms: max, lo: max, hi: max };\n\
+    for (let turn = 0; turn < 8; turn++) {\n\
+      const off = sum - at.reduce((t, r) => t + r.ms, 0), free = at.filter((r) => (off > 0 ? r.ms < r.hi : r.ms > r.lo));\n\
+      if (Math.abs(off) < 1 || !free.length) break;\n\
+      for (const r of free) r.ms = Math.max(r.lo, Math.min(r.hi, r.ms + off / free.length));\n\
+    }\n\
+    return { values: at.map((r) => r.ms), about: true, left };\n\
+  }\n\
+  const middle = (v) => { const s = [...v].sort((a, b) => a - b), i = s.length / 2; return s.length % 2 ? s[Math.floor(i)] : (s[i - 1] + s[i]) / 2; };\n\
+  const figure = (values, about) => ({ n: values.length, usual: middle(values), worst: Math.max(...values), about: about && values.length > 2 });\n\
+\n\
+ \n\
+  function model(files, { kind = '', side = 'cold', own = '' } = {}) {\n\
+    const days = [], sorted = files.map((f) => f.day).sort(), first = sorted[0], end = sorted[sorted.length - 1];\n\
+    for (let d = first; d && d <= end; d = addDays(d, 1)) days.push(d);\n\
+    const has = (k, ds = files) => new Set(ds.filter((f) => Object.keys(f.views?.[k] || {}).length).map((f) => f.day)).size;\n\
+    const by = new Map();\n\
+    for (const f of files) by.set(f.browserId, [...(by.get(f.browserId) || []), f]);\n\
+\n\
+    kind ||= [...by.values()].every((fs) => has('content', fs)) ? 'content' : 'drawn';\n\
+    const devices = [...by].map(([id, fs]) => {\n\
+      const newest = fs.reduce((a, b) => (a.day > b.day ? a : b)), rows = new Map(), left = [];\n\
+      for (const f of fs) for (const [k, views] of Object.entries(f.views || {})) for (const [view, sides] of Object.entries(views)) for (const [s, brief] of Object.entries(sides)) {\n\
+        const got = readings(brief.stat, f.buckets);\n\
+        if (k !== kind || s !== side) continue;\n\
+        for (const ms of got.left) left.push({ ms, view, day: f.day });\n\
+        if (!got.values.length) continue;\n\
+        const row = rows.get(view) || rows.set(view, { view, all: [], about: false, days: {} }).get(view);\n\
+        row.all.push(...got.values); row.about ||= got.about;\n\
+        row.days[f.day] = figure(got.values, got.about);\n\
+      }\n\
+      return { id, name: newest.browserNote || newest.browser || newest.device || id, own: id === own, filed: new Set(fs.filter((f) => kind === 'drawn' || f.v >= 2).map((f) => f.day)), left, hidden: fs.reduce((n, f) => n + (f.hidden || 0), 0),\n\
+               rows: [...rows.values()].map((r) => ({ view: r.view, days: r.days, ...figure(r.all, r.about) })).sort((a, b) => b.usual - a.usual || b.worst - a.worst),\n\
+               waits: waits(fs), opened: openings(fs) };\n\
+    });\n\
+    for (const d of devices) d.n = d.rows.reduce((n, r) => n + r.n, 0);\n\
+\n\
+    for (const d of devices) if (devices.some((x) => x !== d && x.name === d.name)) d.label = d.name + ' ' + d.id;\n\
+    devices.sort((a, b) => b.own - a.own || b.n - a.n);\n\
+    return { days, kind, side, devices, kinds: { drawn: has('drawn'), content: has('content') }, failures: failures(files), told: new Set(files.filter((f) => f.v >= 2).map((f) => f.day)) };\n\
+  }\n\
+\n\
+\n\
+ \n\
+  function waits(files) {\n\
+    const loads = files.flatMap((f) => f.loads || []).filter((l) => l.ms <= window.LoadTiming.MOST_MS && l.waits), by = new Map();\n\
+    let all = 0;\n\
+    for (const l of loads) for (const [name, ms] of Object.entries(l.waits)) {\n\
+      if (!(ms >= 0)) continue;\n\
+      const w = by.get(name) || by.set(name, { name, longest: 0, times: [], files: new Map() }).get(name);\n\
+      w.times.push(ms); all += ms;\n\
+      if (l.longest !== name) continue;\n\
+      w.longest++;\n\
+      if (l.on?.file) w.files.set(l.on.file, (w.files.get(l.on.file) || 0) + 1);\n\
+    }\n\
+    return { n: loads.length, rows: [...by.values()].map((w) => { const ms = w.times.reduce((a, b) => a + b, 0), on = [...w.files].sort((a, b) => b[1] - a[1])[0];\n\
+      return { name: w.name, longest: w.longest, usual: middle(w.times), share: all ? ms / all : 0, on: on ? on[0] : '' }; }).sort((a, b) => b.share - a.share) };\n\
+  }\n\
+\n\
+  function openings(files) {\n\
+    const all = files.flatMap((f) => f.openings || []).filter((o) => o.ms <= window.LoadTiming.MOST_MS), ms = all.reduce((n, o) => n + o.ms, 0);\n\
+    return { n: all.length, share: ms ? all.reduce((n, o) => n + (o.readMs || 0), 0) / ms : 0 };\n\
+  }\n\
+\n\
+\n\
+  function failures(files) {\n\
+    const by = new Map();\n\
+    for (const f of files) for (const x of f.failures || []) {\n\
+      const key = [x.where, x.why, x.message.replace(/\\d+/g, '#')].join('\\n');\n\
+      const was = by.get(key) || by.set(key, { key, where: x.where, why: x.why, message: x.message, job: x.job || '', count: 0, days: new Set(), on: new Set(), views: new Set() }).get(key);\n\
+      was.count += x.count; was.days.add(f.day); was.on.add(f.browserNote || f.browser || f.browserId);\n\
+      for (const v of x.views || []) was.views.add(v);\n\
+    }\n\
+    return [...by.values()].sort((a, b) => b.days.size - a.days.size || b.on.size - a.on.size || b.count - a.count);\n\
+  }\n\
+\n\
+ \n\
+\n\
+  function label(view, name = (v) => v) {\n\
+    const framed = /^([\\w.-]+):(.+?) · (.+)$/.exec(view);\n\
+    if (framed) return (framed[1] === 'web-tools' ? framed[2].split('/').pop().replace(/\\.html$/, '') : framed[1]) + ' · ' + framed[3];\n\
+    const [a, ...tab] = view.split(': '), says = name(a) || a;\n\
+    return says.charAt(0).toUpperCase() + says.slice(1) + (tab.length ? ': ' + tab.join(': ') : '');\n\
+  }\n\
+  const about = (f, ms = f.usual) => (f.about ? '~' : '') + secs(ms);\n\
+  const TO = { drawn: 'its frame', content: 'its first content' };\n\
+  const times = (f) => f.n === 1 ? secs(f.usual) + ' the one time it opened' : 'usually ' + about(f) + ' over ' + f.n + ' openings, ' + secs(f.worst) + ' at worst';\n\
+  function said(d, m, pick = null, name) {\n\
+    const end = m.days[m.days.length - 1], r = pick && d.rows.find((x) => x.view === pick.view);\n\
+    if (r) {\n\
+      const day = pick.day || end, on = r.days[day], last = Object.keys(r.days).sort().pop(), who = label(r.view, name);\n\
+      const then = (at) => { const f = r.days[at]; return f.n === 1 ? secs(f.usual) : about(f) + ' over ' + f.n + ' openings, ' + secs(f.worst) + ' at worst'; };\n\
+      if (on) return who + ' on ' + dayName(day) + ' took ' + then(day) + ' to ' + TO[m.kind] + '.';\n\
+      return who + ' was not opened on ' + dayName(day) + (d.filed.has(day) ? '' : ', a day with no such time from this device') + '. Last on ' + dayName(last) + ': ' + then(last) + ' to ' + TO[m.kind] + '.';\n\
+    }\n\
+    const [top] = d.rows, often = d.rows.find((x) => x.n > 1);\n\
+    if (!top) return '';\n\
+    return 'Slowest: ' + label(top.view, name) + ', ' + times(top) + (top.n === 1 && often ? '. Of those opened more than once: ' + label(often.view, name) + ', ' + times(often) : '') + '.';\n\
+  }\n\
+\n\
+ \n\
+  const DIM = 'font-mono text-xs text-base-content/60';\n\
+  const GRID = 'grid grid-cols-[minmax(0,1fr)_minmax(5rem,1fr)_2.75rem_2.5rem_2.25rem_2.25rem] @xl:grid-cols-[minmax(0,1fr)_minmax(8rem,1.4fr)_3rem_3rem_3rem_2.5rem] gap-x-1.5 items-center';\n\
+ \n\
+ \n\
+  function strip(d, r, m, pick) {\n\
+    return `<span class=\"flex items-end gap-px h-7 min-w-0\">` + m.days.map((day) => {\n\
+      const f = r.days[day], h = f ? Math.max(6, Math.min(100, f.usual / TALL * 100)) : 0, on = pick?.view === r.view && pick.day === day;\n\
+      return `<span class=\"flex-1 min-w-0 h-full flex flex-col justify-end items-center ${on ? 'bg-primary/15' : ''}\" data-times-day=\"${day}\">`\n\
+        + (f ? `<span class=\"w-full rounded-t-[1px] ${f.usual > TALL ? 'bg-primary border-t-2 border-base-content' : 'bg-primary/60'}\" style=\"height:${h.toFixed(1)}%\"></span>`\n\
+          : d.filed.has(day) ? '<span class=\"size-0.5 rounded-full bg-base-content/30\"></span>' : '') + `</span>`;\n\
+    }).join('') + `</span>`;\n\
+  }\n\
+  function row(d, r, m, { pick, name }) {\n\
+    const last = Object.keys(r.days).sort().pop(), picked = pick?.view === r.view && pick.id === d.id;\n\
+    const cell = (text, under = '') => `<span class=\"text-right tabular-nums text-sm leading-4 whitespace-nowrap\">${text}${under && `<span class=\"block ${DIM} leading-4\">${under}</span>`}</span>`, usual = (x) => (x.about ? '~' : '') + short(x.usual);\n\
+    return `<button type=\"button\" data-times-row=\"${esc(r.view)}\" data-times-device=\"${esc(d.id)}\" aria-pressed=\"${picked}\" class=\"${GRID} w-full text-left px-1 border-t border-base-200 cursor-pointer hover:bg-base-200/60${picked ? ' bg-primary/10' : ''}\">`\n\
+      + `<span class=\"min-w-0 truncate text-sm leading-7\">${esc(label(r.view, name))}</span>${strip(d, r, m, picked ? pick : null)}`\n\
+      + cell(usual(r.days[last]), dayName(last)) + cell(usual(r)) + cell(short(r.worst)) + `<span class=\"text-right ${DIM} tabular-nums\">${r.n}</span></button>`;\n\
+  }\n\
+  const left = (d, name) => [\n\
+    d.left.length && plural(d.left.length, 'reading') + ' left out, ' + d.left.map((x) => (x.ms ? secs(x.ms) + ' for ' : '') + label(x.view, name) + ' on ' + dayName(x.day)).join(' and ') + ': the page was on no screen',\n\
+    d.hidden && plural(d.hidden, 'reading') + ' in a hidden tab left out',\n\
+  ].filter(Boolean).join('. ');\n\
+\n\
+ \n\
+\n\
+  function html(m, { pick = null, name, limits = {} } = {}) {\n\
+    if (!m.days.length) return '<p class=\"text-base text-base-content/50\">No day is filed yet.</p>';\n\
+    const end = m.days[m.days.length - 1], span = dayName(m.days[0]) + ' to ' + (m.days[0].slice(0, 7) === end.slice(0, 7) ? dayName(end, { day: 'numeric' }) : dayName(end));\n\
+    const seg = (attr, on, list) => `<span class=\"join\" role=\"group\">${list.map(([k, text]) => `<button type=\"button\" ${attr}=\"${k}\" aria-pressed=\"${k === on}\" class=\"btn btn-xs sm:btn-sm join-item font-normal cursor-pointer${k === on ? ' btn-active' : ''}\">${text}</button>`).join('')}</span>`;\n\
+    const head = `<div class=\"flex flex-wrap items-center gap-x-3 gap-y-1.5 mb-3\">`\n\
+      + seg('data-times-side', m.side, [['cold', 'Page load'], ['warm', 'Tap']])\n\
+      + (m.kinds.content ? seg('data-times-kind', m.kind, [['drawn', 'To the frame'], ['content', 'To first content']]) : `<span class=\"text-sm text-base-content/60\">To the view's frame</span>`)\n\
+      + `<span class=\"${DIM}\">${span}, seconds</span></div>`;\n\
+    const device = (d) => {\n\
+      const n = limits[d.id] || 8, more = d.rows.length - n, says = said(d, m, pick?.id === d.id ? pick : null, name), out = left(d, name);\n\
+      return `<section class=\"@container min-w-0\" data-times-of=\"${esc(d.id)}\"><h4 class=\"font-semibold\">${esc(d.label || d.name)}</h4>`\n\
+        + `<p class=\"text-sm leading-5 min-h-15\" data-times-said>${esc(says) || (m.side === 'cold' ? 'No view was opened by a page load.' : 'No view was opened by a tap.')}</p>`\n\
+        + (d.rows.length ? `<div class=\"${GRID} px-1 ${DIM}\"><span></span><span class=\"whitespace-nowrap\">${dayName(m.days[0])} →</span>`\n\
+          + `<span class=\"text-right\">last</span><span class=\"text-right\">usual</span><span class=\"text-right\">worst</span><span class=\"text-right\">opens</span></div>` : '')\n\
+        + d.rows.slice(0, n).map((r) => row(d, r, m, { pick, name })).join('')\n\
+        + (more > 0 ? `<button type=\"button\" data-times-more=\"${esc(d.id)}\" class=\"w-full text-left px-1 py-1 border-t border-base-200 text-sm text-base-content/60 hover:bg-base-200/60 cursor-pointer\">Show ${more} more</button>` : '')\n\
+        + (out ? `<p class=\"mt-1 text-xs leading-4 text-base-content/60\" data-times-left>${esc(out)}.</p>` : '') + `</section>`;\n\
+    };\n\
+ \n\
+    const WAIT = { page: 'the page', library: 'the library', code: 'its code', drawn: 'the frame', content: 'first content', painted: 'largest paint', left: 'the reader left', empty: 'nothing to show', failed: 'said it failed' };\n\
+    const loads = (d) => {\n\
+      const w = d.waits, o = d.opened;\n\
+      return `<section class=\"min-w-0\" data-times-waits=\"${esc(d.id)}\"><h4 class=\"font-semibold\">${esc(d.label || d.name)}</h4>`\n\
+        + (w.n || o.n ? '' : '<p class=\"text-sm text-base-content/60\">No file from this device says yet.</p>')\n\
+        + (w.n ? `<p class=\"text-sm leading-5\" data-times-waited>Longest wait of ${plural(w.n, 'slow page load')}: ${esc(WAIT[w.rows[0].name] || w.rows[0].name)}, ${Math.round(w.rows[0].share * 100)}% of ${w.n === 1 ? 'its' : 'their'} time.</p>` + w.rows.map((x) =>\n\
+          `<div class=\"grid grid-cols-[6.5rem_minmax(0,1fr)_2.25rem_4.5rem] gap-x-2 items-center border-t border-base-200 text-sm\" data-times-wait=\"${esc(x.name)}\"><span class=\"truncate leading-7\">${esc(WAIT[x.name] || x.name)}</span>`\n\
+          + `<span class=\"min-w-0 flex items-center gap-1.5\"><span class=\"h-2 shrink-0 rounded-[2px] bg-primary/60\" style=\"width:${(x.share * 60).toFixed(1)}%\"></span><span class=\"min-w-0 truncate ${DIM}\">${esc(x.on)}</span></span>`\n\
+          + `<span class=\"text-right tabular-nums\">${short(x.usual)}</span><span class=\"text-right ${DIM}\">${x.longest ? 'longest ' + x.longest : ''}</span></div>`).join('') : '')\n\
+        + (o.n ? `<p class=\"mt-1 text-sm leading-5\">${plural(o.n, 'slow tap')}: a read was under way for ${Math.round(o.share * 100)}% of ${o.n === 1 ? 'its' : 'their'} time.</p>` : '') + `</section>`;\n\
+    };\n\
+    const fails = m.failures, shown = fails.slice(0, limits.failures || 8);\n\
+    const failure = (f) => `<div class=\"grid grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[minmax(0,1fr)_8rem_5rem] gap-x-2 items-start border-t border-base-200 py-1\" data-times-failure>`\n\
+      + `<span class=\"min-w-0 col-span-2 @xl:col-span-1\"><span class=\"block text-sm leading-5 break-words\">${esc(f.why || f.where)}</span><span class=\"block text-xs leading-4 font-mono text-error break-words line-clamp-2\">${esc(f.message)}</span><span class=\"block truncate ${DIM}\">${esc([[...f.on].join(', '), f.job, f.where].filter(Boolean).join(' · '))}</span></span>`\n\
+      + `<span class=\"flex gap-px h-5 items-center\">${m.days.map((d) => `<span class=\"flex-1 min-w-0 flex justify-center\">${f.days.has(d) ? '<span class=\"size-1.5 rounded-full bg-error/70\"></span>' : m.told.has(d) ? '<span class=\"size-0.5 rounded-full bg-base-content/20\"></span>' : ''}</span>`).join('')}</span>`\n\
+      + `<span class=\"text-right ${DIM} leading-5 whitespace-nowrap\">${plural(f.days.size, 'day')} · ${f.count}×</span></div>`;\n\
+    const TWO = 'grid grid-cols-1 @3xl:grid-cols-2 gap-x-10 gap-y-6';\n\
+    return `<div data-diagram=\"filed-times\" class=\"min-w-0\">${head}<div class=\"${TWO}\">${m.devices.map(device).join('')}</div>`\n\
+      + `<h3 class=\"mt-7 mb-2 text-base font-semibold\">What slow openings waited on</h3><div class=\"${TWO}\">${m.devices.map(loads).join('')}</div>`\n\
+      + `<h3 class=\"mt-7 mb-2 text-base font-semibold\">Failures by the days that met them</h3>`\n\
+      + (fails.length ? shown.map(failure).join('') + (fails.length > shown.length ? `<button type=\"button\" data-times-more=\"failures\" class=\"w-full text-left px-1 py-1 border-t border-base-200 text-sm text-base-content/60 hover:bg-base-200/60 cursor-pointer\">Show ${Math.min(20, fails.length - shown.length)} more of ${fails.length}</button>` : '')\n\
+        : `<p class=\"text-sm text-base-content/60\">No file says yet.</p>`) + `</div>`;\n\
+  }\n\
+\n\
+\n\
+  function tile(m, { name } = {}) {\n\
+    return m.devices.map((d) => `<div class=\"min-w-0\" data-times-tile=\"${esc(d.id)}\"><div class=\"truncate text-xs leading-5 text-base-content/60\">${esc(d.label || d.name)}</div>`\n\
+      + d.rows.slice(0, 3).map((r) => `<div class=\"flex gap-2 text-sm leading-5\"><span class=\"min-w-0 flex-1 truncate\">${esc(label(r.view, name))}</span><span class=\"shrink-0 tabular-nums font-semibold\">${about(r)}</span></div>`).join('') + `</div>`).join('');\n\
+  }\n\
+\n\
+  window.FiledTimes = { DAYS, CACHE, read, readings, model, said, html, tile, label };\n\
 })();\n\
 ",
   "lib/kits/findings.js": "\n\
@@ -121581,26 +122960,34 @@ window.FabTuck = {\n\
  \n\
 \n\
  \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
  \n\
  \n\
 \n\
 \n\
  \n\
-\n\
- \n\
  \n\
 \n\
  \n\
+\n\
  \n\
 \n\
 \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -121617,7 +123004,7 @@ window.FabTuck = {\n\
 \n\
  \n\
 (() => {\n\
-  const DB = 'web-tools-kept-files', MARK = 'wt:kept', INDEX = 'index', MOST = 20e6, WHERE = 'kits/kept-files.js';\n\
+  const DB = 'web-tools-kept-files', MARK = 'wt:kept', INDEX = 'index', MOST = 20e6, LARGE = 500e3, WHERE = 'kits/kept-files.js';\n\
   const drawn = new Set();\n\
   let era = 0;\n\
   window.addEventListener?.('web-tools:token-changed', () => { era++; });\n\
@@ -121692,8 +123079,9 @@ window.FabTuck = {\n\
   }\n\
   const keepTree = (gh, dir, { at, entries }) => remember(gh, [['tree:' + dir, { at, entries: entries && entries.map(({ path, type, sha }) => ({ path, type, sha })) }]]);\n\
   const lastTree = async (gh, dir) => (await recall(gh, ['tree:' + dir])).get('tree:' + dir) || null;\n\
-  const text = async (gh, sha, opts, size) => window.LastWrite?.text(sha) ?? textOf(await gh._blobBytes(sha, opts), size);\n\
-  async function whole(gh, dirs, read) {\n\
+  const text = async (gh, sha, opts, size) => window.LastWrite?.text(sha) ?? (size > LARGE ? null : await gh.joinedText?.(sha)) ?? textOf(await gh._blobBytes(sha, opts), size);\n\
+  async function whole(gh, dirs, read, job) {\n\
+    if (job) return window.GH.job(job, window.__jobOf?.()?.job?.cause || '', () => whole(gh, dirs, read));\n\
     const saves = () => dirs.map((d) => window.LastWrite?.count(gh.repo, d) || 0).join();\n\
     for (let again = false; ; again = true) {\n\
       const from = saves(), got = await read(again);\n\
@@ -124599,7 +125987,16 @@ window.FabTuck = {\n\
  \n\
  \n\
 \n\
+\n\
+\n\
   const ELSEWHERE = { 'lists/finds.json': 'floor:finds', 'lists/questions.json': 'floor:questions', 'lists/prompts.json': 'floor:prompts' };\n\
+  const SEARCHED = ['lists/questions.json', 'lists/prompts.json'];\n\
+\n\
+\n\
+ \n\
+  const floorOf = (l) => (ELSEWHERE[l?.path] || '').replace(/^floor:/, '');\n\
+  const turnOf = (l, it) => (floorOf(l) && it?.session && it.created_at\n\
+    ? { view: 'sessions', item: String(it.session), itemtab: 'turns', at: String(it.created_at) } : null);\n\
 \n\
  \n\
 \n\
@@ -124874,16 +126271,17 @@ window.FabTuck = {\n\
 \n\
  \n\
  \n\
-\n\
+ \n\
+ \n\
   const WHERE = 'kits/lists.js';\n\
   const byTitle = (a, b) => a.title.localeCompare(b.title);\n\
   const naming = (lists, unread) => (unread.length ? Object.assign(lists, { unread }) : lists);\n\
-  async function discover(reg) {\n\
+  async function discover(reg, also = []) {\n\
     const entries = await window.GH.found(reg.req('contents/' + DIR, window.GH.FRESH), []);\n\
     const paths = (Array.isArray(entries) ? entries : [])\n\
       .filter(e => e && e.type === 'file' && /\\.json$/.test(e.name || ''))\n\
       .map(e => DIR + '/' + e.name)\n\
-      .filter(p => !isBuiltIn(p) && !Object.hasOwn(ELSEWHERE, p));\n\
+      .filter(p => !isBuiltIn(p) && (!Object.hasOwn(ELSEWHERE, p) || also.includes(p)));\n\
     const { got, unread } = await window.GH.readEach(paths, async (path) => {\n\
       const { header, items, text } = await read(reg, path);\n\
       return isList({ ...header, items }) ? { ...describe(path, header), header, items, text } : null;\n\
@@ -124892,9 +126290,9 @@ window.FabTuck = {\n\
   }\n\
  \n\
  \n\
-  async function created(homes) {\n\
+  async function created(homes, also) {\n\
     const { got, unread } = await window.GH.readEach(homes, async ([reg, repo]) => {\n\
-      const lists = await discover(reg);\n\
+      const lists = await discover(reg, also);\n\
       return { lists: lists.map(l => ({ ...l, repo })), unread: lists.unread || [] };\n\
     }, { where: WHERE, what: 'folder', id: ([, repo]) => 'lists in ' + repo.split('/').pop() });\n\
     return naming(got.flatMap(h => h.lists).sort(byTitle), [...unread, ...got.flatMap(h => h.unread)]);\n\
@@ -124902,14 +126300,13 @@ window.FabTuck = {\n\
 \n\
  \n\
 \n\
-\n\
   async function all(gh, reg, hub) {\n\
     const [own, made] = await Promise.all([\n\
       window.GH.readEach(BUILT_IN, async (b) => {\n\
         const { header, items } = await read(gh(reg), b.path);\n\
         return { ...describe(b.path, header), items, repo: reg };\n\
       }, { where: WHERE, what: 'list', id: (b) => b.path }),\n\
-      created([...new Set([reg, hub])].map(repo => [gh(repo), repo])),\n\
+      created([...new Set([reg, hub])].map(repo => [gh(repo), repo]), SEARCHED),\n\
     ]);\n\
     return naming([...own.got, ...made.map(({ text, header, ...l }) => l)], [...own.unread, ...(made.unread || [])]);\n\
   }\n\
@@ -124962,7 +126359,7 @@ window.FabTuck = {\n\
   }));\n\
 \n\
   window.Lists = { DIR, DEFAULT_ICON, CAPABILITIES, OPEN, BUILT_IN, isBuiltIn, icon, slug, pathFor,\n\
-                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
+                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, floorOf, turnOf, HITS, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
 })();\n\
 ",
   "lib/kits/load-timing.js": "\n\
@@ -124978,7 +126375,12 @@ window.FabTuck = {\n\
  \n\
 \n\
  \n\
- \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
 \n\
  \n\
  \n\
@@ -124986,10 +126388,16 @@ window.FabTuck = {\n\
 \n\
 \n\
 \n\
+ \n\
+\n\
+ \n\
 \n\
 \n\
  \n\
  \n\
+ \n\
+\n\
+\n\
  \n\
 \n\
  \n\
@@ -124997,6 +126405,7 @@ window.FabTuck = {\n\
  \n\
 (function () {\n\
   const BUCKETS = [250, 500, 1000, 2000, 4000, 8000];\n\
+  const MOST_MS = 300000;\n\
   const PAINTS = { 'first-contentful-paint': 'fcp', 'largest-contentful-paint': 'lcp' };\n\
 \n\
   const stat = () => ({ n: 0, sum: 0, max: 0, h: new Array(BUCKETS.length + 1).fill(0) });\n\
@@ -125055,7 +126464,7 @@ window.FabTuck = {\n\
     const out = [];\n\
     if (o.page && reading.paint && reading.paint.fcp != null) {\n\
       out.push({ page: true, t: origin + reading.paint.fcp, fcp: reading.paint.fcp, lcp: reading.paint.lcp,\n\
-                 hidden: reading.hidden != null && reading.hidden <= (reading.paint.lcp ?? reading.paint.fcp) });\n\
+                 hidden: reading.paint.fcp > MOST_MS || (reading.hidden != null && reading.hidden <= (reading.paint.lcp ?? reading.paint.fcp)) });\n\
     }\n\
 \n\
  \n\
@@ -125082,7 +126491,7 @@ window.FabTuck = {\n\
         if (r.lcp != null) addStat(P.lcp ||= stat(), r.lcp);\n\
         continue;\n\
       }\n\
-      const k = L[r.kind || 'drawn'] ||= { cold: {}, warm: {} };\n\
+      const k = L[r.outcome || r.kind || 'drawn'] ||= { cold: {}, warm: {} };\n\
       const side = k[r.cold ? 'cold' : 'warm'];\n\
       addStat(side[r.frame ? r.frame + ' · ' + r.view : r.view] ||= stat(), r.ms);\n\
     }\n\
@@ -125094,7 +126503,10 @@ window.FabTuck = {\n\
  \n\
 \n\
  \n\
-  function digest(bins, day) {\n\
+ \n\
+\n\
+ \n\
+  function digest(bins, day, kept = null) {\n\
     const paint = {}, kinds = {}, frames = {};\n\
     let hidden = 0, any = false;\n\
     for (const [k, b] of Object.entries(bins || {})) {\n\
@@ -125116,7 +126528,8 @@ window.FabTuck = {\n\
         }\n\
       }\n\
     }\n\
-    if (!any) return null;\n\
+    if (!any && !kept) return null;\n\
+    const { failures = [], leftOut = 0, loads = [], openings = [] } = kept || {};\n\
     const withBrief = (byName) => Object.fromEntries(Object.entries(byName).map(([k, s]) => [k, { ...brief(s), stat: s }]));\n\
     const views = {};\n\
     for (const [kind, byView] of Object.entries(kinds)) {\n\
@@ -125129,12 +126542,12 @@ window.FabTuck = {\n\
       day, buckets: BUCKETS,\n\
       paint: withBrief(paint),\n\
       frames: Object.fromEntries(Object.entries(frames).map(([f, ps]) => [f, withBrief(ps)])),\n\
-      views, hidden,\n\
+      views, hidden, failures, leftOut, loads, openings,\n\
     };\n\
   }\n\
 \n\
   window.LoadTiming = {\n\
-    BUCKETS, PAINTS, stat, addStat, mergeStat, quantile, brief,\n\
+    BUCKETS, PAINTS, MOST_MS, stat, addStat, mergeStat, quantile, brief,\n\
     read, rows, addTiming, digest,\n\
   };\n\
 })();\n\
@@ -127058,22 +128471,25 @@ window.FabTuck = {\n\
 \n\
  \n\
 \n\
-  async function sourcePair(reg, src) {\n\
+\n\
+ \n\
+  async function sourcePair(loader, reg, src) {\n\
     const hit = (pairs) => pairs.find(([id, k]) => id && k && (src.agent ? k === src.agent : id === src.short));\n\
     const menu = await readJson(reg, 'state/session-menu.json');\n\
     let m = menu && hit([...(menu.recent || []), ...Object.values(menu.branches || {})].map(e => [e[0], keyOf(e[3])]));\n\
     if (!m && !src.short) {\n\
       try {\n\
-        if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+        if (!window.KeptFiles) await loader.load('kits/kept-files.js');\n\
+        if (!window.StateFiles) await loader.load('kits/state-files.js');\n\
         m = hit(((await window.StateFiles.read(reg, 'state/sessions.json')).doc?.rows || []).map(r => [r.id, keyOf(r.agent)]));\n\
       } catch (e) { window.__note?.(e, { where: 'kits/look.js', why: 'The walkthrough may not name its session' }); }\n\
     }\n\
     if (m) { src.short ||= m[0]; src.agent ||= m[1]; }\n\
   }\n\
   async function sourceSession(src) {\n\
-    const { token } = await registryToken();\n\
+    const { loader, token } = await registryToken();\n\
     const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
-    if (!src.short || !src.agent) await sourcePair(reg, src);\n\
+    if (!src.short || !src.agent) await sourcePair(loader, reg, src);\n\
     const conf = src.agent ? await readJson(reg, '.web-tools.json') : null;\n\
     const held = (list) => (Array.isArray(list) ? list : []).find(x => x && keyOf(x.session) === src.agent);\n\
     const program = held(conf && conf.programs), p = program || held(conf && conf.standing);\n\
@@ -127715,6 +129131,12 @@ window.FabTuck = {\n\
     return true;\n\
   }\n\
 \n\
+ \n\
+  const copied = async (text) => {\n\
+    if (window.copy) return window.copy.text(text);\n\
+    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
+  };\n\
+\n\
 \n\
  \n\
 \n\
@@ -127724,7 +129146,7 @@ window.FabTuck = {\n\
     let pre = area ? null : btn.closest('[data-look=\"spec\"]')?.querySelector('pre');\n\
     if (!area && !pre) return;\n\
     const text = area ? reportOf(r) : pre.textContent;\n\
-    if (await window.copy.text(text)) {\n\
+    if (await copied(text)) {\n\
       btn.replaceChildren(icon('ph-check'));\n\
       setTimeout(() => { if (btn.isConnected) btn.replaceChildren(icon('ph-copy')); }, 1500);\n\
     } else {\n\
@@ -129418,7 +130840,7 @@ window.FabTuck = {\n\
             <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square cursor-pointer hover:text-primary\" @click=\"figStep('${id}', ${rows}, -1)\" aria-label=\"Previous\" data-title-tip=\"Previous\"><i class=\"ph ph-caret-up text-base\"></i></button>\n\
             <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square cursor-pointer hover:text-primary\" @click=\"figStep('${id}', ${rows}, 1)\" aria-label=\"Next\" data-title-tip=\"Next\"><i class=\"ph ph-caret-down text-base\"></i></button>`;\n\
   const figureFrame = ({ id, figures, detail, rows, title, phone = '' }) => `\n\
-    <div class=\"@container\" data-figure=\"${id}\">\n\
+    <div class=\"@container\" data-shown=\"content\" data-figure=\"${id}\">\n\
       <div class=\"hidden @3xl:grid gap-6 items-start\" :class=\"figSel('${id}') ? '@3xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]' : ''\">\n\
         <div class=\"min-w-0\" x-init=\"figMeasure('${id}', $el)\" @click=\"figTap('${id}', $event)\" @keydown.enter.prevent=\"figTap('${id}', $event)\" @keydown.space.prevent=\"figTap('${id}', $event)\">${figures}</div>\n\
         <aside x-show=\"figSel('${id}')\" x-cloak data-part=\"detail\" data-at=\"${id}-detail\" class=\"@container sticky top-2 rounded-box border border-base-300 bg-base-100 p-4 flex flex-col gap-3 min-w-0\">\n\
@@ -130007,7 +131429,7 @@ window.FabTuck = {\n\
 \n\
  \n\
 \n\
-  async function assemble(now, entries, text, many) {\n\
+  async function assemble(now, entries, text) {\n\
     const P = window.Propositions, made = now ? [...now.props.values()].map(P.matter) : [];\n\
  \n\
     const idOf = (f) => f.path.slice(0, -'.json'.length);\n\
@@ -130015,13 +131437,13 @@ window.FabTuck = {\n\
     const store = window.UserCalls?.shaStore?.(DB) || null;\n\
     let have = new Map();\n\
     try { if (store) have = await store.getMany(files.map((f) => f.sha)); } catch {}\n\
-    const fetched = [], bulk = await many?.(files.map((f) => f.sha).filter((sha) => !have.has(sha)));\n\
+    const fetched = [];\n\
  \n\
     const { got: old, unread: missed } = await window.GH.readEach(files, async (f) => {\n\
       let t = have.get(f.sha);\n\
       if (t == null) {\n\
         if (!text) throw new Error('not kept on this device');\n\
-        t = bulk?.get(f.sha) ?? await text(f.sha); fetched.push([f.sha, t]);\n\
+        t = await text(f.sha); fetched.push([f.sha, t]);\n\
       }\n\
       const m = JSON.parse(t), errs = check(m);\n\
       if (errs.length) throw new Error(errs[0]);\n\
@@ -130047,10 +131469,10 @@ window.FabTuck = {\n\
         try {\n\
           return (listed = await K.whole(g, [DIR, 'propositions'], async (again) => {\n\
             const [now, tree] = await Promise.all([P?.read({ token, fresh: fresh || again }), K.tree(g, DIR)]);\n\
-            const got = await assemble(now, tree.entries, (sha) => K.text(g, sha), (shas) => g.folderTexts?.(DIR, shas));\n\
+            const got = await assemble(now, tree.entries, (sha) => K.text(g, sha));\n\
             K.keepTree(g, DIR, tree);\n\
             return got;\n\
-          }));\n\
+          }, 'Read the matters'));\n\
         } catch (e) { if (cached === p) cached = null; throw e; }\n\
       })();\n\
     }\n\
@@ -130211,11 +131633,12 @@ window.FabTuck = {\n\
   }\n\
 \n\
  \n\
+ \n\
 \n\
   async function need(deck) {\n\
     const load = (n, have) => (have || !window.gh ? null : window.gh.load(n));\n\
     await Promise.all([needDiff(), load('kits/guide-render.js', window.GuideRender),\n\
-      load('kits/md-doc.js', window.mdDoc), deck && load('kits/swipe-deck.js', window.swipeDeck)]);\n\
+      load('kits/md-doc.js', window.mdDoc)?.catch((e) => window.__note?.(e, { where: 'kits/md-diff.js', why: 'A comparison is drawn without its copy buttons' })), deck && load('kits/swipe-deck.js', window.swipeDeck)]);\n\
     await window.GuideRender.needMarked?.();\n\
   }\n\
 \n\
@@ -137851,7 +139274,7 @@ window.FabTuck = {\n\
 \n\
  \n\
   let me = null;\n\
-  const author = async (gh) => me || (me = (await gh.req('/user')).login);\n\
+  const author = async (gh) => me || (me = (await window.GH.job('Notes: who is signed in', () => gh.req('/user'))).login);\n\
 \n\
   window.Notes = { PATH, isLocator, KINDS, subject, kind, title, VOTES, parse, make, thread, threads, count, listItem, fromUrl, load, append, author };\n\
 })();\n\
@@ -140831,11 +142254,12 @@ ${body.outerHTML}\n\
         .sort((a, b) => b.share - a.share) };\n\
   };\n\
  \n\
+\n\
+\n\
  \n\
-\n\
-\n\
-  const VERBS = 'Add|Clear|Close|Compare|Convert|ConvertFrom|ConvertTo|Copy|Disable|Enable|Enter|Exit|Export|Find|ForEach|Format|Get|Group|Import|Install|Invoke|Join|Measure|Merge|Move|New|Open|Out|Pop|Push|Read|Receive|Register|Remove|Rename|Reset|Resolve|Restart|Restore|Resume|Save|Search|Select|Send|Set|Show|Sort|Split|Start|Stop|Submit|Switch|Sync|Tee|Test|Trace|Unblock|Undo|Uninstall|Unregister|Update|Use|Wait|Watch|Where|Write';\n\
-  const CODE = new RegExp('\\\\$(?:[A-Za-z_]|\\\\{)|\\\\bfunction\\\\s+[\\\\w:-]+\\\\s*[({]|\\\\b(?:' + VERBS + ')-[A-Z][A-Za-z]+\\\\b');\n\
+ \n\
+  const VERBS = 'Add|Approve|Assert|Backup|Block|Build|Checkpoint|Clear|Close|Compare|Complete|Compress|Confirm|Connect|Convert|ConvertFrom|ConvertTo|Copy|Debug|Deny|Deploy|Disable|Disconnect|Dismount|Edit|Enable|Enter|Exit|Expand|Export|Find|ForEach|Format|Get|Grant|Group|Hide|Import|Initialize|Install|Invoke|Join|Limit|Lock|Measure|Merge|Mount|Move|New|Open|Optimize|Out|Ping|Pop|Protect|Publish|Push|Read|Receive|Redo|Register|Remove|Rename|Repair|Request|Reset|Resize|Resolve|Restart|Restore|Resume|Revoke|Save|Search|Select|Send|Set|Show|Skip|Sort|Split|Start|Step|Stop|Submit|Suspend|Switch|Sync|Tee|Test|Trace|Unblock|Undo|Uninstall|Unlock|Unprotect|Unpublish|Unregister|Update|Use|Wait|Watch|Where|Write';\n\
+  const CODE = new RegExp('\\\\$(?:[A-Za-z_]|\\\\{)|\\\\bfunction\\\\s+[\\\\w:-]+\\\\s*[({]|\\\\b(?:' + VERBS + ')-[A-Z][A-Za-z]+\\\\b(?!-)');\n\
   const looksLike = text => CODE.test(String(text || ''));\n\
   window.PowerShellMatch = { description: 'Which repository file pasted PowerShell belongs to: units scored by shared 4-token runs against an index of files, then grouped by file.', tokens, grams, containment, index, add, rank, looksLike, STRONG, WEAK };\n\
 })();\n\
@@ -143060,12 +144484,12 @@ window.ProgramList = {\n\
                 <span class=\"text-base-content/60 tabular-nums\" x-text=\"rows.length\"></span>\n\
                 <button type=\"button\" @click=\"refresh()\" :disabled=\"loading\" class=\"btn btn-ghost btn-sm ml-auto\"><i class=\"ph ph-arrows-clockwise\"></i>Refresh</button>\n\
               </header>\n\
-              <p x-show=\"!rows.length && !loading && !error\" class=\"text-base-content/60\">No programs available.</p>\n\
+              <p data-shown=\"empty\" x-show=\"!rows.length && !loading && !error\" class=\"text-base-content/60\">No programs available.</p>\n\
               <div class=\"sticky top-0 z-[1] bg-base-100 grid grid-cols-4 @3xl:grid-cols-[minmax(0,1fr)_repeat(4,8rem)] items-center text-center text-sm font-medium text-base-content/60 py-2\" data-compare-head>\n\
                 <span class=\"hidden @3xl:block\"></span><span>Watched paths</span><span>Measure files</span><span>Reviewers</span><span>Open inquiries</span>\n\
               </div>\n\
               <template x-for=\"p in rows\" :key=\"p.key\">\n\
-                <article class=\"grid grid-cols-4 @3xl:grid-cols-[minmax(0,1fr)_repeat(4,8rem)] gap-y-2 py-3 items-center border-t border-base-200\" :data-compare-program=\"p.name\">\n\
+                <article class=\"grid grid-cols-4 @3xl:grid-cols-[minmax(0,1fr)_repeat(4,8rem)] gap-y-2 py-3 items-center border-t border-base-200\" data-shown=\"content\" :data-compare-program=\"p.name\">\n\
                   <div class=\"col-span-full @3xl:col-span-1 flex items-start gap-3 min-w-0 pr-2\">\n\
                     <button type=\"button\" class=\"mt-0.5 shrink-0\" @click=\"openComparison(p)\" :aria-label=\"'Open ' + p.label\">\n\
                       <img x-show=\"iconSrc(p)\" :src=\"iconSrc(p)\" alt=\"\" class=\"size-8\">\n\
@@ -143184,11 +144608,12 @@ window.ProgramMeasures = {\n\
     const measures = `\n\
                   <div x-show=\"p.measures.length\" class=\"grid grid-cols-1 gap-x-10 gap-y-8 pt-1 pb-5\" :class=\"p.measures.length > 1 && '@4xl:grid-cols-2'\">\n\
                     <template x-for=\"m in p.measures\" :key=\"m\">\n\
-                      <div class=\"min-w-0 flex flex-col\" :data-program-measure=\"measureName(m)\">\n\
+                      <div class=\"min-w-0 flex flex-col\" :class=\"measureFolder(m) && '@4xl:col-span-2'\" :data-program-measure=\"measureName(m)\">\n\
                         <div class=\"mb-3\">\n\
                           <h3 class=\"text-base font-semibold leading-snug\" data-measure-title x-text=\"measureTitle(p, m)\"></h3>\n\
                           <div class=\"flex items-center gap-2 flex-wrap mt-0.5 text-xs text-base-content/50\">\n\
-                            <a x-blob=\"measurePeek(m)\" class=\"font-mono hover:text-primary\" data-measure-source x-text=\"measureName(m)\"></a>\n\
+                            <template x-if=\"!measureFolder(m)\"><a x-blob=\"measurePeek(m)\" class=\"font-mono hover:text-primary\" data-measure-source x-text=\"measureName(m)\"></a></template>\n\
+                            <template x-if=\"measureFolder(m)\"><a :href=\"folderHref(m)\" target=\"_blank\" rel=\"noopener\" class=\"font-mono hover:text-primary\" data-measure-source x-text=\"measureName(m)\"></a></template>\n\
                             <span x-show=\"measureView(m)?.generated\"\n\
                                   x-text=\"(measureView(m)?.generatedVerb || 'written') + ' ' + window.GH.ago(measureView(m)?.generated || '')\"></span>\n\
                             <button type=\"button\" x-show=\"measureView(m)?.caveats.length\" data-chart-tip\n\
@@ -143206,13 +144631,13 @@ window.ProgramMeasures = {\n\
                           Not written yet at <span class=\"font-mono text-sm\" x-text=\"m\"></span></p>\n\
                         <p x-show=\"measureState(m) === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"measureData[m]?.err\"></p>\n\
                         <p x-show=\"measureState(m) === 'ok' && !measureView(m)\" class=\"text-base text-base-content/50\">Not a shape this view draws.</p>\n\
-                        <template x-if=\"measureView(m) && measureView(m).kind !== 'snapshot'\">\n\
+                        <template x-if=\"measureView(m) && !['snapshot', 'filed'].includes(measureView(m).kind)\">\n\
                           <div>\n\
                             <p x-show=\"measureSeriesLabel(m)\" class=\"text-xs font-medium text-base-content/55 mb-1.5\" data-measure-series-label x-text=\"measureSeriesLabel(m)\"></p>\n\
 \n\
 \n\
 \n\
-                            <div class=\"flex flex-wrap items-center gap-1.5 mb-3\" role=\"radiogroup\" aria-label=\"Marked category\">\n\
+                            <div x-show=\"measureView(m)?.weeks.length\" class=\"flex flex-wrap items-center gap-1.5 mb-3\" role=\"radiogroup\" aria-label=\"Marked category\">\n\
                               <span x-show=\"measureWeek(m)\" class=\"text-sm text-base-content/60 mr-1\" data-measure-week x-text=\"'Week of ' + weekLabel(measureWeek(m)?.week || '')\"></span>\n\
                               <template x-for=\"c in measureCats(m)\" :key=\"c.key\">\n\
                                 <button type=\"button\" role=\"radio\" :aria-checked=\"String(measureMarkOf(m) === c.key)\"\n\
@@ -143221,7 +144646,7 @@ window.ProgramMeasures = {\n\
                                   <span x-text=\"c.glyph && measureMarkOf(m) !== c.key ? c.glyph : c.label\"></span><span class=\"opacity-60 tabular-nums\" x-text=\"c.last\"></span></button>\n\
                               </template>\n\
                             </div>\n\
-                            <div class=\"overflow-x-auto\" x-init=\"requestAnimationFrame(() => requestAnimationFrame(() => $el.scrollLeft = $el.scrollWidth))\">\n\
+                            <div x-show=\"measureView(m)?.weeks.length\" class=\"overflow-x-auto\" x-init=\"requestAnimationFrame(() => requestAnimationFrame(() => $el.scrollLeft = $el.scrollWidth))\">\n\
                               <div class=\"w-max min-w-full flex items-stretch gap-1 sm:gap-1.5\">\n\
                                 <div class=\"shrink-0 sticky left-0 z-[1] bg-base-100 flex flex-col items-end gap-1 pr-1 text-xs text-base-content/75\" aria-hidden=\"true\">\n\
                                   <span>&nbsp;</span><span class=\"h-36\"></span><span class=\"leading-4\">&nbsp;<br>week</span>\n\
@@ -143250,7 +144675,7 @@ window.ProgramMeasures = {\n\
 \n\
 \n\
 \n\
-                            <div x-show=\"measureView(m)?.vals.length\" class=\"mt-5\" data-measure-daily>\n\
+                            <div x-show=\"measureView(m)?.vals.length\" :class=\"measureView(m)?.weeks.length && 'mt-5'\" data-measure-daily>\n\
                               <p x-show=\"measureDailyLabel(m)\" class=\"text-xs font-medium text-base-content/55 mb-1.5\" data-measure-daily-label x-text=\"measureDailyLabel(m)\"></p>\n\
                               <div class=\"flex flex-wrap items-center gap-1.5 mb-3\" role=\"radiogroup\" aria-label=\"Daily figure\">\n\
                                 <template x-for=\"c in measureView(m)?.vals || []\" :key=\"c.key\">\n\
@@ -143289,6 +144714,10 @@ window.ProgramMeasures = {\n\
                               </div>\n\
                             </template>\n\
                           </div>\n\
+                        </template>\n\
+\n\
+                        <template x-if=\"measureView(m)?.kind === 'filed'\">\n\
+                          <div class=\"@container min-w-0\" data-measure-filed x-html=\"filedHtml(m)\" @click=\"tapFiled(m, $event)\"></div>\n\
                         </template>\n\
 \n\
 \n\
@@ -143381,10 +144810,26 @@ window.ProgramMeasures = {\n\
         title: 'Are vendored copies in sync with their sources?',\n\
       },\n\
     };\n\
+\n\
+ \n\
+\n\
+    const dailyOf = d => {\n\
+      const vt = d.values && typeof d.values === 'object' && !Array.isArray(d.values) ? d.values : {};\n\
+      const vals = Object.entries(vt).map(([key, name]) => ({ key, name: String(name) }));\n\
+      const at = new Map(d.days.filter(r => r?.day).map(r => [String(r.day).slice(0, 10), r.values || {}]));\n\
+      const daily = [], ends = [...at.keys()].sort();\n\
+      if (vals.length && ends.length)\n\
+        for (let t = new Date(ends[0] + 'T00:00:00Z'); t.toISOString().slice(0, 10) <= ends[ends.length - 1]; t.setUTCDate(t.getUTCDate() + 1)) {\n\
+          const day = t.toISOString().slice(0, 10), v = at.get(day) || {};\n\
+          daily.push({ day, values: Object.fromEntries(vals.map(c => [c.key, Number.isFinite(+v[c.key]) && v[c.key] !== null ? +v[c.key] : null])) });\n\
+        }\n\
+      return { vals, daily };\n\
+    };\n\
     return {\n\
       measureMark: {},\n\
       measureValue: {},\n\
       measureFilter: {},\n\
+      filedShown: {},\n\
 \n\
 \n\
  \n\
@@ -143399,6 +144844,9 @@ window.ProgramMeasures = {\n\
  \n\
  \n\
 \n\
+\n\
+\n\
+ \n\
       measureName(m){ return window.Programs.measureName(m); },\n\
       measureTitle(p, m){\n\
         return this.measureView(m)?.title\n\
@@ -143421,9 +144869,44 @@ window.ProgramMeasures = {\n\
           const at = window.RepoAddress.parse(m);\n\
           if (!at) this.measureData[m] ||= { state: 'error', err: 'Not an owner/repo@ref:path address' };\n\
           else if (!this.hasToken() && at.repo !== HUB) this.measureData[m] ||= { state: 'locked' };\n\
+          else if (this.measureFolder(m)) keep(this.measureData, m, 'measures', 'The measure ' + this.measureName(m), async () => {\n\
+            if (!window.FiledTimes) await window.gh.load('kits/filed-times.js');\n\
+            const [filed, names] = await Promise.all([window.FiledTimes.read(this.ghAt(at.repo, at.ref), at.path), this.viewNames()]);\n\
+            return { data: { filed, names } };\n\
+          }, { absent: 'missing' });\n\
           else keep(this.measureData, m, 'measures', 'The measure ' + this.measureName(m),\n\
             async () => ({ data: JSON.parse((await this.ghAt(at.repo, at.ref).get(at.path, window.GH.FRESH)).text) }), { absent: 'missing' });\n\
         }\n\
+      },\n\
+      measureFolder(m){ return m.endsWith('/'); },\n\
+      folderHref(m){ const at = window.RepoAddress.parse(m); return at ? window.RepoAddress.github.tree(at.repo, at.ref || 'main', at.path.replace(/\\/$/, '')) : ''; },\n\
+ \n\
+ \n\
+      filedModel(m){\n\
+        const s = this.filedShown[m] || {}, d = this.measureData[m]?.data?.filed;\n\
+        let own = '';\n\
+        try { own = localStorage.getItem('loadTiming:browser') || ''; } catch (e) {   }\n\
+        return window.FiledTimes.model(window.Alpine?.raw ? window.Alpine.raw(d) : d, { kind: s.kind, side: s.side, own });\n\
+      },\n\
+\n\
+      async viewNames(){\n\
+        try {\n\
+          const routes = window.__app?.routeManifest?.routes || window.Csv.rows((await this.ghAt(HUB, 'main').get('docs/app-routes.csv')).text);\n\
+          return Object.fromEntries(routes.map(r => [r.key, r.label]));\n\
+        } catch (e) { window.__note?.(e, { where: 'kits/program-measures.js', why: 'The views go by their keys' }); return {}; }\n\
+      },\n\
+      filedHtml(m){ return window.FiledTimes.html(this.filedModel(m), { ...this.filedShown[m], name: v => this.measureData[m].data.names[v] }); },\n\
+      filedTile(m){ return window.FiledTimes.tile(this.filedModel(m), { name: v => this.measureData[m].data.names[v] }); },\n\
+      tapFiled(m, e){\n\
+        const s = this.filedShown[m] || {}, at = k => e.target.closest('[data-times-' + k + ']')?.getAttribute('data-times-' + k);\n\
+        const set = x => { this.filedShown[m] = { ...s, ...x }; };\n\
+        if (at('side')) return set({ side: at('side'), pick: null });\n\
+        if (at('kind')) return set({ kind: at('kind'), pick: null });\n\
+        if (at('more')) { const k = at('more'); return set({ limits: { ...s.limits, [k]: k === 'failures' ? (s.limits?.failures || 8) + 20 : 200 } }); }\n\
+        const view = at('row'), id = at('device');\n\
+        if (!view) return;\n\
+        const day = at('day') || '', same = s.pick?.view === view && s.pick.id === id && s.pick.day === day;\n\
+        set({ pick: same ? null : { view, id, day } });\n\
       },\n\
       measureState(m){ return this.measureData[m]?.state || 'loading'; },\n\
       measureView(m){\n\
@@ -143433,7 +144916,9 @@ window.ProgramMeasures = {\n\
         if (MEASURE_VIEWS.has(raw)) return MEASURE_VIEWS.get(raw);\n\
         const table = d.states || d.outcomes;\n\
         let view = null;\n\
-        if (table && typeof table === 'object' && Array.isArray(d.days)) {\n\
+        if (d.filed) view = { kind: 'filed', cats: [], weeks: [], vals: [], daily: [], latest: null, unit: '', lead: '', title: 'How long does each view take to open?', workingMeans: '', seriesLabel: '', dailyLabel: '',\n\
+          generated: d.filed.reduce((t, f) => (f.at > t ? f.at : t), ''), generatedVerb: 'last filed', caveats: [] };\n\
+        else if (table && typeof table === 'object' && Array.isArray(d.days)) {\n\
           const ascii = k => /^[\\x20-\\x7e]+$/.test(k);\n\
           const cats = Object.entries(table).map(([key, name]) => ({ key, name: String(name), glyph: ascii(key) ? '' : key, label: ascii(key) ? String(name) : key + ' ' + name }));\n\
           const known = new Set(cats.map(c => c.key)), retired = d.retired || {}, byWeek = new Map();\n\
@@ -143462,18 +144947,7 @@ window.ProgramMeasures = {\n\
             }));\n\
             const cols = Array.isArray(d.summary?.columns) ? d.summary.columns.map(String) : [];\n\
             const lead = cols.slice(3).map(c => cats.find(x => c === x.name || (!ascii(x.key) && c.includes(x.key)))).find(Boolean);\n\
- \n\
- \n\
- \n\
-            const vt = d.values && typeof d.values === 'object' && !Array.isArray(d.values) ? d.values : {};\n\
-            const vals = Object.entries(vt).map(([key, name]) => ({ key, name: String(name) }));\n\
-            const at = new Map(d.days.filter(r => r?.day).map(r => [String(r.day).slice(0, 10), r.values || {}]));\n\
-            const daily = [];\n\
-            if (vals.length && firstDay)\n\
-              for (let t = new Date(firstDay.slice(0, 10) + 'T00:00:00Z'); t.toISOString().slice(0, 10) <= lastDay.slice(0, 10); t.setUTCDate(t.getUTCDate() + 1)) {\n\
-                const day = t.toISOString().slice(0, 10), v = at.get(day) || {};\n\
-                daily.push({ day, values: Object.fromEntries(vals.map(c => [c.key, Number.isFinite(+v[c.key]) && v[c.key] !== null ? +v[c.key] : null])) });\n\
-              }\n\
+            const { vals, daily } = dailyOf(d);\n\
 \n\
             const lt = d.latest && Array.isArray(d.latest.rows) ? d.latest : null;\n\
             view = { kind: 'categorical', cats, weeks, unit: (cols[2] || 'turns').toLowerCase(), lead: (lead || cats[0])?.key || '',\n\
@@ -143483,6 +144957,11 @@ window.ProgramMeasures = {\n\
                      seriesLabel: String(d.series_label || ''), dailyLabel: String(d.daily_label || ''),\n\
                      generated: String(d.generated || ''), generatedVerb: 'written', caveats: Array.isArray(d.caveats) ? d.caveats.map(String) : [] };\n\
           }\n\
+        } else if (Array.isArray(d.days) && dailyOf(d).daily.length) {\n\
+          view = { kind: 'daily', cats: [], weeks: [], unit: '', lead: '', ...dailyOf(d), latest: null,\n\
+                   title: String(d.question || d.title || ''), workingMeans: String(d.working_means || d.target || ''),\n\
+                   seriesLabel: '', dailyLabel: String(d.daily_label || ''),\n\
+                   generated: String(d.generated || ''), generatedVerb: 'written', caveats: Array.isArray(d.caveats) ? d.caveats.map(String) : [] };\n\
         } else if (Array.isArray(d.weeks) && d.weeks.some(r => r?.week && (r.sessions != null || r.total != null || r.n != null))) {\n\
           const sample = d.weeks.find(r => r?.week) || {};\n\
           const denomKey = ['sessions', 'total', 'n'].find(k => typeof sample[k] === 'number') || 'sessions';\n\
@@ -143594,8 +145073,8 @@ window.ProgramMeasures = {\n\
 \n\
  \n\
       measureValueOf(m){ return this.measureValue[m] || this.measureView(m)?.vals[0]?.key || ''; },\n\
-      measureDays(m){\n\
-        const v = this.measureView(m), k = this.measureValueOf(m);\n\
+      measureDays(m, k = this.measureValueOf(m)){\n\
+        const v = this.measureView(m);\n\
         if (!v?.daily.length) return [];\n\
         const top = Math.max(0, ...v.daily.map(d => d.values[k] ?? 0));\n\
  \n\
@@ -143843,7 +145322,7 @@ window.ProgramPlots = {\n\
 \n\
                                 <template x-if=\"pn.kind === 'measure' && t.a.measure.addr\">\n\
                                   <div class=\"flex flex-col gap-1.5 min-w-0\" data-area-measure :data-measure=\"measureName(t.a.measure.addr)\">\n\
-                                    ${panelHead('ph-chart-bar', `<a x-blob=\"measurePeek(t.a.measure.addr)\" class=\"min-w-0 truncate font-mono hover:text-primary\" x-text=\"measureName(t.a.measure.addr).replace(/\\\\.json$/, '')\"></a>`, 'measureRange(t.a.measure.addr)', '', true)}\n\
+                                    ${panelHead('ph-chart-bar', `<template x-if=\"!measureFolder(t.a.measure.addr)\"><a x-blob=\"measurePeek(t.a.measure.addr)\" class=\"min-w-0 truncate font-mono hover:text-primary\" x-text=\"measureName(t.a.measure.addr).replace(/\\\\.json$/, '')\"></a></template><template x-if=\"measureFolder(t.a.measure.addr)\"><a :href=\"folderHref(t.a.measure.addr)\" target=\"_blank\" rel=\"noopener\" class=\"min-w-0 truncate font-mono hover:text-primary\" x-text=\"measureName(t.a.measure.addr)\"></a></template>`, 'measureRange(t.a.measure.addr)', '', true)}\n\
                                     ${panelState('measureState(t.a.measure.addr)')}\n\
                                     <div x-show=\"measureView(t.a.measure.addr)?.weeks?.length\" class=\"flex flex-col gap-1 min-w-0 text-sm\" data-area-spark>\n\
                                       <div class=\"flex items-center gap-1.5 min-w-0\">\n\
@@ -143864,6 +145343,26 @@ window.ProgramPlots = {\n\
                                         </template>\n\
                                       </div>\n\
                                     </div>\n\
+\n\
+\n\
+                                    <div x-show=\"measureView(t.a.measure.addr)?.kind === 'daily'\" class=\"flex flex-col gap-1 min-w-0 text-sm\" data-area-daily>\n\
+                                      <div class=\"flex items-center gap-1.5 min-w-0\">\n\
+                                        <span class=\"flex-1 truncate\" x-text=\"measureView(t.a.measure.addr)?.vals[0]?.name\"></span>\n\
+                                        <span class=\"shrink-0 font-semibold tabular-nums\" x-text=\"measureDayLast(t.a.measure.addr, measureView(t.a.measure.addr)?.vals[0]?.key)\"></span>\n\
+                                        ${meansButton('inline-flex text-base-content/40 transition-colors', 'text-sm')}\n\
+                                      </div>\n\
+                                      <div class=\"h-6 flex items-stretch justify-end gap-px min-w-0 overflow-hidden\">\n\
+                                        <template x-for=\"d in tileDays(t.a.measure.addr)\" :key=\"d.day\">\n\
+                                          <span class=\"flex-1 min-w-0.5 max-w-3 flex flex-col-reverse rounded-xs overflow-hidden bg-base-content/10\" :data-title-tip=\"d.day + ': ' + d.label\">\n\
+                                            <span class=\"block w-full shrink-0 bg-[${pc}]\" :style=\"'height:' + d.pct + '%'\"></span>\n\
+                                          </span>\n\
+                                        </template>\n\
+                                      </div>\n\
+                                    </div>\n\
+\n\
+                                    <template x-if=\"measureView(t.a.measure.addr)?.kind === 'filed'\">\n\
+                                      <button type=\"button\" class=\"grid gap-2 min-w-0 text-left cursor-pointer hover:text-primary\" data-area-filed @click=\"setTab('measures')\" x-html=\"filedTile(t.a.measure.addr)\"></button>\n\
+                                    </template>\n\
                                     <div x-show=\"measureView(t.a.measure.addr)?.kind === 'snapshot'\" class=\"flex flex-col gap-1 min-w-0 text-sm\" data-area-snapshot>\n\
                                       <div class=\"flex items-center gap-1.5 min-w-0\">\n\
                                         <span class=\"flex-1 truncate\" x-text=\"(measureView(t.a.measure.addr)?.snapshot?.inSync ?? 0) + '/' + (measureView(t.a.measure.addr)?.snapshot?.total ?? 0) + ' in sync'\"></span>\n\
@@ -144470,7 +145969,15 @@ window.ProgramPlots = {\n\
  \n\
  \n\
       tileWeeks(m){ return this.measureWeeks(m).slice(-TILE_WEEKS); },\n\
+ \n\
+\n\
+      tileDays(m){\n\
+        const v = this.measureView(m);\n\
+        return v?.kind === 'daily' ? this.measureDays(m, v.vals[0].key).slice(-30) : [];\n\
+      },\n\
       measureRange(m){\n\
+        const filed = this.measureView(m)?.kind === 'filed' && this.filedModel(m).days;\n\
+        if (filed?.length) return dayWords(filed[0]) + ' → ' + dayWords(filed[filed.length - 1]);\n\
         const w = this.tileWeeks(m);\n\
         if (!w.length) return '';\n\
         const mon = wk => new Date(wk + 'T00:00:00Z').toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });\n\
@@ -144552,11 +146059,11 @@ window.ProgramProgress = {\n\
                       <i class=\"ph ph-file-text\"></i><span>Every program</span></a>\n\
                   </div>\n\
                   <p x-show=\"(progressDigest() || progressIndex()).state === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
-                  <p x-show=\"progressIndex().state === 'none'\" class=\"text-base text-base-content/50\">No digests yet.</p>\n\
+                  <p data-shown=\"empty\" x-show=\"progressIndex().state === 'none'\" class=\"text-base text-base-content/50\">No digests yet.</p>\n\
                   <p x-show=\"(progressDigest() || progressIndex()).state === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"(progressDigest() || progressIndex()).err\"></p>\n\
-                  <p x-show=\"progressDigest()?.state === 'ok' && !progressGroups(p).length\" data-progress-empty class=\"text-base text-base-content/50\">Nothing moved for this program.</p>\n\
+                  <p data-shown=\"empty\" x-show=\"progressDigest()?.state === 'ok' && !progressGroups(p).length\" data-progress-empty class=\"text-base text-base-content/50\">Nothing moved for this program.</p>\n\
                   <template x-for=\"g in progressGroups(p)\" :key=\"g.k\">\n\
-                    <div class=\"flex flex-col gap-1 min-w-0\" data-progress-group :data-kind=\"g.k\">\n\
+                    <div data-shown=\"content\" class=\"flex flex-col gap-1 min-w-0\" data-progress-group :data-kind=\"g.k\">\n\
                       <h3 class=\"text-sm font-medium text-base-content/60\"><span x-text=\"g.n\"></span> <span class=\"tabular-nums\" x-text=\"g.items.length\"></span></h3>\n\
                       <ul class=\"flex flex-col gap-1\">\n\
                         <template x-for=\"(i, n) in g.items\" :key=\"g.k + n\">\n\
@@ -145469,15 +146976,19 @@ window.ProgramTalk = {\n\
       if (!p?.iconFile || !window.GH) return '';\n\
       icons ||= window.Alpine?.reactive ? window.Alpine.reactive({}) : {};\n\
       colors ||= window.Alpine?.reactive ? window.Alpine.reactive({}) : {};\n\
-      const key = p.repo + '@' + (p.ref || '') + ':' + p.iconFile;\n\
+      const key = p.repo + '@' + (p.ref || 'main') + ':' + p.iconFile;\n\
       if (!(ICONS_ASKED.get(key) > Date.now())) {\n\
         ICONS_ASKED.set(key, Infinity);\n\
-        const read = () => new window.GH({ token: window.TOKEN, repo: p.repo, ref: p.ref || 'main' }).get(p.iconFile)\n\
-          .then(j => { icons[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(j.text); colors[key] = fillOf(j.text); })\n\
-          .catch(e => {\n\
+        const read = async () => {\n\
+          try {\n\
+            const svg = await new window.GH({ token: window.TOKEN, repo: p.repo, ref: p.ref || 'main' }).textAt(p.iconFile);\n\
+            if (svg == null) throw new Error('GitHub has no ' + p.iconFile);\n\
+            icons[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); colors[key] = fillOf(svg);\n\
+          } catch (e) {\n\
             ICONS_ASKED.set(key, Date.now() + 60_000);\n\
             window.__note?.(e, { where: 'kits/programs.js', why: 'The program ' + p.label + ' shows a stock icon' });\n\
-          });\n\
+          }\n\
+        };\n\
         queueMicrotask(() => window.__job('Program: icon', { cause: 'arrival' }, read));\n\
       }\n\
       return icons[key] || '';\n\
@@ -145486,7 +146997,7 @@ window.ProgramTalk = {\n\
     color(p){\n\
       if (!p?.iconFile) return '';\n\
       window.Programs.iconSrc(p);\n\
-      return colors?.[p.repo + '@' + (p.ref || '') + ':' + p.iconFile] || '';\n\
+      return colors?.[p.repo + '@' + (p.ref || 'main') + ':' + p.iconFile] || '';\n\
     },\n\
     mdLinks(md){\n\
       const out = [], re = /\\[((?:[^[\\]]|\\[[^\\]]*\\])*)\\]\\(\\s*<?([^)\\s>]+)>?(?:\\s+[\"'][^\"']*[\"'])?\\s*\\)/g;\n\
@@ -145603,7 +147114,7 @@ window.ProgramTalk = {\n\
       return { byProgram, unread: unread || [] };\n\
     },\n\
  \n\
-    measureName(m){ return String(m).split(':').pop().split('/').pop(); },\n\
+    measureName(m){ return String(m).split(':').pop().replace(/\\/$/, '').split('/').pop(); },\n\
     viewLabel(v){\n\
       const hit = viewTab(v), view = viewQuery(v).get('view') || '';\n\
       return hit ? hit.n : view ? view[0].toUpperCase() + view.slice(1) : String(v);\n\
@@ -145991,18 +147502,18 @@ window.ProgramTalk = {\n\
   const client = (token) => new window.GH({ token: token ?? window.TOKEN, repo: STORE, ref: 'main' });\n\
 \n\
 \n\
-  async function stateOf(entries, text, many) {\n\
+  async function stateOf(entries, text) {\n\
     const files = (entries || []).filter((e) => e.type === 'blob' && /^(ids\\.json|\\d+\\.(json|decisions\\.jsonl))$/.test(e.path));\n\
     const store = window.UserCalls?.shaStore?.(DB) || null;\n\
     let have = new Map();\n\
     try { if (store) have = await store.getMany(files.map((f) => f.sha)); } catch {}\n\
-    const fetched = [], bulk = await many?.(files.map((f) => f.sha).filter((sha) => !have.has(sha)));\n\
+    const fetched = [];\n\
     const texts = await Promise.all(files.map(async (f) => {\n\
       try {\n\
         let t = have.get(f.sha);\n\
         if (t == null) {\n\
           if (!text) throw new Error('not kept on this device');\n\
-          t = bulk?.get(f.sha) ?? await text(f.sha); fetched.push([f.sha, t]);\n\
+          t = await text(f.sha); fetched.push([f.sha, t]);\n\
         }\n\
         return [f.path, t];\n\
       } catch (e) { return [f.path, e]; }\n\
@@ -146024,10 +147535,10 @@ window.ProgramTalk = {\n\
         try {\n\
           return (got = await K.whole(g, [DIR], async () => {\n\
             const tree = await K.tree(g, DIR);\n\
-            const state = await stateOf(tree.entries, (sha) => K.text(g, sha), (shas) => g.folderTexts?.(DIR, shas));\n\
+            const state = await stateOf(tree.entries, (sha) => K.text(g, sha));\n\
             K.keepTree(g, DIR, tree);\n\
             return state;\n\
-          }));\n\
+          }, 'Read the propositions'));\n\
         } catch (e) { if (cached === p) cached = null; throw e; }\n\
       })();\n\
     }\n\
@@ -147628,6 +149139,8 @@ window.ProgramTalk = {\n\
                                                        b.firstDate || '', (b.sessions || []).join(',') || b.session || '',\n\
                                                        (b.pages || []).join(','), pathsKey(b),\n\
                                                        ...(b.state ? [b.state] : [])]),\n\
+ \n\
+      ...(entry.scan?.listCapped === null ? { undated: true } : {}),\n\
 \n\
 \n\
  \n\
@@ -147765,11 +149278,11 @@ window.ProgramTalk = {\n\
 \n\
  \n\
 \n\
+\n\
  \n\
- \n\
-  function shardPlan(prev, next, listed) {\n\
+  function shardPlan(prev, next, listed, behind = []) {\n\
     const have = new Set(listed || []);\n\
-    const moved = new Set(changedRepos(prev, next));\n\
+    const moved = new Set([...changedRepos(prev, next), ...behind]);\n\
     const repos = Object.keys(next?.repos || {}).sort();\n\
     const want = new Set(repos.map(shardPath));\n\
     return {\n\
@@ -147783,15 +149296,39 @@ window.ProgramTalk = {\n\
 \n\
 \n\
  \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
   async function saveShards(reg, prev, next, { via = '', dryRun = false } = {}) {\n\
-    const listed = await reg.ls(SHARD_DIR, { ...(reg.constructor.FRESH || {}), ref: 'main' })\n\
-      .then(fs => fs.filter(f => f.type === 'file').map(f => f.path))\n\
+    const now = { ...(reg.constructor.FRESH || {}), ref: 'main' };\n\
+    const found = await reg.ls(SHARD_DIR, now)\n\
+      .then(fs => fs.filter(f => f.type === 'file'))\n\
       .catch(e => { if (e?.status === 404) return []; throw e; });\n\
-    const plan = shardPlan(prev, next, listed);\n\
-    if (!plan.write.length && !plan.remove.length) return null;\n\
-    if (dryRun) return plan;\n\
+    const shaAt = new Map(found.map(f => [f.path, f.sha]));\n\
+    const bytes = (doc, r) => new TextEncoder().encode(JSON.stringify(shardDoc(r, doc.repos[r])));\n\
+    const planFor = async (was, doc) => {\n\
+      const behind = [];\n\
+      for (const r of Object.keys(doc?.repos || {})) {\n\
+        const sha = shaAt.get(shardPath(r));\n\
+ \n\
+        if (sha && await reg.constructor.gitSha(bytes(doc, r)).catch(() => sha) !== sha) behind.push(r);\n\
+      }\n\
+      const plan = shardPlan(was, doc, found.map(f => f.path), behind);\n\
+      return plan.write.length || plan.remove.length ? plan : null;\n\
+    };\n\
+ \n\
+ \n\
+    const moved = changedRepos(prev, next).length;\n\
+    let doc = moved ? next : prev, plan = await planFor(prev, doc);\n\
+    if (plan && !moved) {\n\
+      doc = JSON.parse((await reg.get(CACHE_PATH, now)).text);\n\
+      plan = await planFor(doc, doc);\n\
+    }\n\
+    if (!plan || dryRun) return plan;\n\
     const files = [\n\
-      ...plan.write.map(r => ({ path: shardPath(r), bytes: new TextEncoder().encode(JSON.stringify(shardDoc(r, next.repos[r]))) })),\n\
+      ...plan.write.map(r => ({ path: shardPath(r), bytes: bytes(doc, r) })),\n\
       ...plan.remove.map(p => ({ path: p, sha: null })),\n\
     ];\n\
     await reg.commitFiles(files, { branch: 'main', message: 'Update activity cache (state/activity/)' + via });\n\
@@ -148204,6 +149741,7 @@ window.ProgramTalk = {\n\
  \n\
 \n\
   const RETIRED = ['tracker'];\n\
+  const kept = (c) => !RETIRED.includes(c?.kind);\n\
   const DAY = 86400000;\n\
 \n\
  \n\
@@ -148328,7 +149866,7 @@ window.ProgramTalk = {\n\
  \n\
  \n\
   async function probe(checks, reader) {\n\
-    const list = (Array.isArray(checks) ? checks : []).filter(c => !(c && RETIRED.includes(c.kind)));\n\
+    const list = (Array.isArray(checks) ? checks : []).filter(kept);\n\
     if (!list.length) return [];\n\
     return Promise.all(list.map(c =>\n\
       probeOne(c, reader).catch(e => ({\n\
@@ -148390,8 +149928,8 @@ window.ProgramTalk = {\n\
 \n\
   function verdict(probed, now) {\n\
     const at = now || new Date();\n\
- \n\
-    return (probed || []).filter(p => !RETIRED.includes(p?.check?.kind)).map(p => verdictOne(p, at));\n\
+\n\
+    return (probed || []).filter(p => kept(p?.check)).map(p => verdictOne(p, at));\n\
   }\n\
 \n\
 \n\
@@ -148841,24 +150379,28 @@ window.ProgramTalk = {\n\
 \n\
  \n\
 \n\
+\n\
  \n\
+\n\
   let missed = 0;\n\
-  async function once(map, key, { repo, ref, path }, make, why) {\n\
+  const failed = new Map();\n\
+  async function once(map, key, { repo, ref, path }, make, why, job) {\n\
     if (!window.GH) return null;\n\
+    if (Date.now() - failed.get(why) < RETRY_MS) { missed++; return null; }\n\
     try {\n\
-      return await window.GH.once(map, key, async () => {\n\
+      return await window.GH.once(map, key, () => window.GH.job(job, 'arrival', async () => {\n\
 \n\
 \n\
 \n\
  \n\
-        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).get(path, { quiet: true }));\n\
-        return file && make(file.text);\n\
-      });\n\
-    } catch (e) { missed++; window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
+        const text = await new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).textAt(path, { quiet: true });\n\
+        return text == null ? null : make(text);\n\
+      }));\n\
+    } catch (e) { missed++; failed.set(why, Date.now()); window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
   }\n\
 \n\
   const FILES = new Map();\n\
-  const readSvg = (ref) => once(FILES, ref.repo + '@' + ref.ref + ':' + ref.path, ref, drawable, ref.repo + ':' + ref.path + ' is not drawn');\n\
+  const readSvg = (ref) => once(FILES, ref.repo + '@' + ref.ref + ':' + ref.path, ref, drawable, ref.repo + ':' + ref.path + ' is not drawn', 'Icons and marks');\n\
 \n\
  \n\
   function drawable(text) {\n\
@@ -148879,7 +150421,7 @@ window.ProgramTalk = {\n\
     const key = repo + '@' + ref + ':' + path;\n\
     if (!wanted.has(key)) {\n\
       wanted.add(key);\n\
-      queueMicrotask(() => window.GH.job('Icons and marks', 'arrival', () => readSvg({ repo, ref, path })).then((s) => { drawings[key] = s; }));\n\
+      queueMicrotask(() => readSvg({ repo, ref, path }).then((s) => { drawings[key] = s; }));\n\
     }\n\
     return drawings[key];\n\
   }\n\
@@ -148897,7 +150439,7 @@ window.ProgramTalk = {\n\
 \n\
 \n\
   const MARKS = new Map(), CONFIGS = new Map(), RETRY_MS = 60000;\n\
-  const manifest = (repo) => once(CONFIGS, repo, { repo, path: '.web-tools.json' }, JSON.parse, repo + ' is drawn without its manifest');\n\
+  const manifest = (repo) => once(CONFIGS, repo, { repo, path: '.web-tools.json' }, JSON.parse, repo + ' is drawn without its manifest', 'Read a repository manifest');\n\
   function of(repo) {\n\
     const hit = MARKS.get(repo);\n\
     if (hit && Date.now() < hit.until) return hit.p;\n\
@@ -148989,7 +150531,7 @@ window.ProgramTalk = {\n\
         const key = s.mark.repo + '@' + s.mark.ref + ':' + s.mark.path;\n\
         if (!asked.has(key)) {\n\
           asked.add(key);\n\
-          queueMicrotask(() => window.GH.job('Repository mark', 'draw', () => load(s)).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
+          queueMicrotask(() => load(s).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
         }\n\
         return key in this.markSvgs ? { ...s, svg: this.markSvgs[key] } : s;\n\
       },\n\
@@ -152579,7 +154121,7 @@ window.ProgramTalk = {\n\
       covers: 'House policies by name and title, from the hub\\'s docs/house-policies.md.' },\n\
     { key: 'lists', label: 'Lists', icon: 'ph-list-bullets',\n\
       placeholder: 'A list\\'s title or an item\\'s words…',\n\
-      covers: 'The Lists view\\'s lists by title, then their items by text.' },\n\
+      covers: 'The Lists view\\'s lists by title, then their items by text, your prompts and questions among them.' },\n\
     { key: 'prs', label: 'Pull requests', icon: 'ph-git-pull-request',\n\
       placeholder: 'Words in a pull request\\'s title…',\n\
       covers: 'Open pull requests by title, from the hourly activity cache.' },\n\
@@ -157218,8 +158760,8 @@ window.ShellCrawls = {\n\
               fetched[repo] = await window.ActivityCrawl.crawlRepo(repo, meta, now, {\n\
                 makeGH: (r, ref) => new window.GH({ token: window.TOKEN, repo: r, ref }),\n\
                 B: window.BranchStatus, checks: window.RepoChecks, cfg: configs[repo].config, deep, prev });\n\
- \n\
-              if (deep && fetched[repo]?.partial) failed.push(repo);\n\
+\n\
+              if ((deep && fetched[repo]?.partial) || fetched[repo]?.undated) failed.push(repo);\n\
             } catch (e) { this.crawlMissed(failed, repo, e); }\n\
             active.splice(active.indexOf(repo), 1); done++; tick();\n\
           }\n\
@@ -159893,17 +161435,16 @@ window.StageChange = {\n\
 \n\
       downloadGitChangeEnvelope() {\n\
         const it = this.gitChangeItem;\n\
-        if (it?.text) window.io.save(it.text, it.name || 'change.git-change.json', 'application/json');\n\
+        if (it?.text) return this.saveFile(it.text, it.name || 'change.git-change.json', 'application/json');\n\
       },\n\
 \n\
       downloadGitBundle() {\n\
         const env = this.gitChangeEnv;\n\
         if (!env?.payload?.data) return;\n\
-        try {\n\
-          window.io.save(window.GH.decodeBytes(env.payload.data), changeSlug(env.proposed_branch) + '.git-bundle');\n\
-        } catch (e) {\n\
-          Alpine.store('toast')?.('warning', 'Bundle download failed: ' + e.message, 'alert-error', 4000);\n\
-        }\n\
+        let bytes;\n\
+        try { bytes = window.GH.decodeBytes(env.payload.data); }\n\
+        catch (e) { return Alpine.store('toast')?.('warning', 'Bundle download failed: ' + e.message, 'alert-error', 4000); }\n\
+        return this.saveFile(bytes, changeSlug(env.proposed_branch) + '.git-bundle');\n\
       },\n\
 \n\
       copyGitChangeInstructions() {\n\
@@ -161550,7 +163091,7 @@ window.StageErrands = {\n\
           this.errandsErr = String(e?.message || e);\n\
         } finally { this.errandsLoading = false; }\n\
         if (!this.pointer) {\n\
-          try { this.pointer = (await this.srcGh(COURIER_REPO, 'main').get(COURIER_POINTER)).text.trim(); }\n\
+          try { this.pointer = (await window.GH.job('Stage: courier bookmarklet', () => this.srcGh(COURIER_REPO, 'main').get(COURIER_POINTER))).text.trim(); }\n\
           catch (e) { window.__note?.(e, { where: 'kits/stage-errands.js', why: 'The courier bookmarklet is not offered' }); }\n\
         }\n\
       },\n\
@@ -162718,6 +164259,9 @@ window.StageLink = (() => {\n\
   };\n\
 \n\
  \n\
+  const plain = (s) => { try { return decodeURIComponent(s); } catch { return s; } };\n\
+\n\
+ \n\
 \n\
  \n\
   const parseLink = (hash) => {\n\
@@ -162742,8 +164286,7 @@ window.StageLink = (() => {\n\
 \n\
  \n\
  \n\
-    let dest = '';\n\
-    if (p.dest != null) { try { dest = decodeURIComponent(p.dest); } catch { dest = p.dest; } }\n\
+    const dest = plain(p.dest || '');\n\
  \n\
  \n\
 \n\
@@ -162752,8 +164295,7 @@ window.StageLink = (() => {\n\
 \n\
  \n\
 \n\
-    let cmp = '';\n\
-    if (p.cmp != null) { try { cmp = decodeURIComponent(p.cmp); } catch { cmp = p.cmp; } }\n\
+    const cmp = plain(p.cmp || '');\n\
     const view = VIEWS.includes(p.view) ? p.view : '';\n\
  \n\
  \n\
@@ -162789,11 +164331,13 @@ window.StageLink = (() => {\n\
  \n\
  \n\
 \n\
+\n\
   const read = (loc) => {\n\
     const l = loc || (typeof location !== 'undefined' ? location : {});\n\
     if (!window.UrlParams) throw new Error('stage-link.js requires window.UrlParams (load url-params.js first)');\n\
     if (window.UrlParams.source('stage', l) === 'search') {\n\
-      return parseLink(String(l.search || '').replace(/^\\?/, '#'));\n\
+      return parseLink(String(l.search || '').replace(/^\\?/, '#').replace(/([#&]stage=)([^&]*)/,\n\
+        (_, key, spec) => key + spec.split(';').map((group) => group.replace(/^[^:]*(?=:)/, plain)).join(';')));\n\
     }\n\
     const out = parseLink(String(l.hash || ''));\n\
 \n\
@@ -163526,7 +165070,7 @@ window.StageReader = {\n\
         if (!it || !this._rChan) return;\n\
         this._rChan.announce(it.local\n\
           ? { local: true, label: this._rName(n), route: 'stage' }\n\
-          : { repo: it.repo, ref: it.ref || 'main', path: it.path, route: 'stage' });\n\
+          : { repo: it.repo, ref: it.ref || '', path: it.path, route: 'stage' });\n\
       },\n\
 \n\
 \n\
@@ -165516,7 +167060,9 @@ window.StageTransform = {\n\
     };\n\
     const prune = a => { for (let i = 0; i < count; i++) if (Math.abs(i - a) > KEEP) drop(i); };\n\
     const width = () => track.clientWidth || 1;\n\
-    const active = () => Math.round(track.scrollLeft / width());\n\
+\n\
+\n\
+    const active = () => ro && (blind() || track.clientWidth !== seenW) ? want : Math.round(track.scrollLeft / width());\n\
  \n\
  \n\
  \n\
@@ -170418,6 +171964,10 @@ window.StageTransform = {\n\
  \n\
  \n\
 \n\
+ \n\
+\n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -170503,7 +172053,7 @@ window.StageTransform = {\n\
   }\n\
 \n\
  \n\
- \n\
+\n\
  \n\
  \n\
   const TIMING = { dir: 'logs/load-timing', filedKey: 'loadTiming:filed', browserKey: 'loadTiming:browser', days: 7 };\n\
@@ -170524,8 +172074,8 @@ window.StageTransform = {\n\
     const days = [];\n\
     for (let i = TIMING.days; i >= 1; i--) { const d = localDay(now - i * 86400000); if (d > filed) days.push(d); }\n\
     if (!days.length) return { ok: false, why: 'filed' };\n\
-    const hours = stores().hours || {};\n\
-    const due = days.map((day) => L.digest(hours, day)).filter(Boolean);\n\
+    const hours = stores().hours || {}, kept = window.__keptDays?.() || {};\n\
+    const due = days.map((day) => L.digest(hours, day, kept[day])).filter(Boolean);\n\
     if (!due.length) { set(TIMING.filedKey, days[days.length - 1]); return { ok: false, why: 'no timing' }; }\n\
     const gh = new GH({ repo: CFG.repo, ref: '' });\n\
     if (!token(gh)) return { ok: false, why: 'no token' };\n\
@@ -170534,7 +172084,7 @@ window.StageTransform = {\n\
     try {\n\
       for (const d of due) {\n\
         const doc = {\n\
-          v: 1, at: new Date().toISOString(), why, browserId: browserName(),\n\
+          v: 2, at: new Date().toISOString(), why, browserId: browserName(),\n\
           browser: window.BrowserKind ? window.BrowserKind.kind() : null,\n\
           browserNote: (window.BrowserKind && window.BrowserKind.note()) || null,\n\
           device: (() => { try { return matchMedia('(pointer: coarse)').matches ? 'touch' : 'pointer'; } catch (e) { return null; } })(),\n\
@@ -170552,6 +172102,27 @@ window.StageTransform = {\n\
       if (missed) set(TIMING.filedKey, localDay(Date.parse(missed.day + 'T12:00:00') - 86400000));\n\
       return { ok: false, why: why(e), paths, at: now };\n\
     }\n\
+  }\n\
+\n\
+ \n\
+\n\
+\n\
+  function week() {\n\
+    const failures = new Map(), days = Object.entries(window.__keptDays?.() || {}).sort(([a], [b]) => (a < b ? -1 : 1));\n\
+    for (const [, day] of days) {\n\
+      for (const f of day.failures) {\n\
+        const key = [f.where, f.why, f.message.replace(/\\d+/g, '#')].join('\\n'), was = failures.get(key);\n\
+        const visits = { ...was?.visits };\n\
+        for (const [k, n] of Object.entries(f.visits)) visits[k] = (visits[k] || 0) + n;\n\
+        failures.set(key, { ...f, key, visits, first: was?.first ?? f.first, count: f.count + (was?.count || 0), days: 1 + (was?.days || 0),\n\
+                            views: [...new Set([...(was?.views || []), ...f.views])] });\n\
+      }\n\
+    }\n\
+    return {\n\
+      failures: [...failures.values()].sort((a, b) => b.last - a.last),\n\
+      leftOut: days.reduce((n, [, day]) => n + day.leftOut, 0),\n\
+      slow: days.flatMap(([, day]) => [...day.loads, ...day.openings]).sort((a, b) => b.ms - a.ms),\n\
+    };\n\
   }\n\
 \n\
 \n\
@@ -170576,7 +172147,8 @@ window.StageTransform = {\n\
         const gh = new GH({ repo: CFG.repo, ref: '' });\n\
         if (token(gh)) {\n\
           try {\n\
-            const c = (await GH.job('Traffic counter', 'timer', () => gh.req('/rate_limit', GH.FRESH))).resources.core;\n\
+ \n\
+            const c = (await GH.job('Traffic counter', 'timer', () => gh.req('/rate_limit', { ...GH.FRESH, quiet: true }))).resources.core;\n\
             sample = { used: c.used, limit: c.limit, reset: c.reset, at: Date.now() };\n\
           } catch (e) { note(e, 'A minute has no reading of the call counter'); }\n\
         }\n\
@@ -170847,6 +172419,7 @@ window.StageTransform = {\n\
     counterStore,\n\
     watch,\n\
     flags: flagStore,\n\
+    week,\n\
     fileTiming,\n\
     keep,\n\
     store,\n\
@@ -170856,6 +172429,278 @@ window.StageTransform = {\n\
     disable() { set(OFF_KEY, '1'); return this; },\n\
     enable() { drop(OFF_KEY); return this; },\n\
   };\n\
+})();\n\
+",
+  "lib/kits/traffic-openings.js": " \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+(function () {\n\
+  const FOLD = 3, LINES = 4;\n\
+  const esc = (s) => window.esc(s);\n\
+  const secs = (ms) => ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(ms < 9950 ? 1 : 0) + ' s';\n\
+  const bytes = (n) => window.Traffic.fmtBytes(n);\n\
+  const plural = (n, one) => window.plural(n, one);\n\
+\n\
+  function ledgers(w) {\n\
+    const perf = w.performance, entries = (t) => { try { return perf.getEntriesByType(t); } catch (e) { return []; } };\n\
+    let load = null;\n\
+    try { load = w.__loadOf?.() || null; } catch (e) {   }\n\
+    return {\n\
+      lt: w.__loadTiming || null, jobs: w.__jobs || [], calls: w.__traffic || [], notes: w.__notes || [], scripts: w.__loadedScripts || [],\n\
+      sizes: w.__ghFiles || {}, nav: entries('navigation')[0] || null, load,\n\
+      library: entries('resource').find((e) => /\\/dist\\/(app|web-tools)\\.js(\\?|$)/.test(e.name)) || null,\n\
+      origin: perf.timeOrigin, now: perf.now(),\n\
+    };\n\
+  }\n\
+\n\
+  function list(lt) {\n\
+    const by = new Map();\n\
+    for (const r of lt?.views || []) {\n\
+      if (r.frame) continue;\n\
+      const key = r.view + '@' + r.ask;\n\
+      if (!by.has(key)) by.set(key, { key, view: r.view, ask: r.ask, cold: !!r.cold, frame: null, content: null, outcome: '', hidden: false });\n\
+      const o = by.get(key);\n\
+      if (r.kind === 'drawn') o.frame = r.ms;\n\
+      else if (r.kind === 'content') { o.content = r.ms; o.outcome = r.outcome || 'content'; }\n\
+      o.hidden ||= !!r.hidden;\n\
+    }\n\
+    return [...by.values()].sort((a, b) => b.ask - a.ask);\n\
+  }\n\
+\n\
+\n\
+\n\
+  function where(e) {\n\
+    if (e.via) return { path: e.via, repo: '' };\n\
+    const s = String(e.url || ''), api = /^https:\\/\\/api\\.github\\.com\\/(?:repos\\/([^/?#]+\\/[^/?#]+)\\/?)?([^?#]*)/.exec(s);\n\
+    if (!api) return { path: window.Traffic.label(s), repo: '' };\n\
+    const file = /^contents\\/(.+)$/.exec(api[2]);\n\
+    return { path: decodeURIComponent(file ? file[1] : api[2] || '/'), repo: (api[1] || '').split('/').pop() };\n\
+  }\n\
+  const base = (p) => p.replace(/\\/$/, '').split('/').pop() || p;\n\
+\n\
+  const folder = (p) => p.replace(/\\/?[^/]*$/, '').replace(/(\\/\\d{4}(\\/\\d{2})?|\\/\\d{4}-\\d{2}-\\d{2})+$/, '') || p;\n\
+\n\
+  const union = (spans) => {\n\
+    let ms = 0, to = -Infinity;\n\
+    for (const [a, b] of spans.filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0])) { ms += Math.max(0, b - Math.max(a, to)); to = Math.max(to, b); }\n\
+    return ms;\n\
+  };\n\
+\n\
+\n\
+\n\
+  function bars(items) {\n\
+    const one = (r) => ({ from: r.from, to: r.to, label: r.short, n: 1, items: [r], failed: r.failed });\n\
+    const fold = (rs, label) => ({ from: Math.min(...rs.map((r) => r.from)), to: Math.max(...rs.map((r) => r.to)), n: rs.length, items: rs,\n\
+                                   label: rs.length + ' × ' + label, failed: rs.some((r) => r.failed) });\n\
+    let out = items.map(one);\n\
+    if (items.length > FOLD) {\n\
+      const by = new Map(), [a, b] = [...items].sort((p, q) => (q.to - q.from) - (p.to - p.from)), alone = a.to - a.from >= 1.5 * (b.to - b.from) ? a : null;\n\
+      for (const r of items) if (r === alone) by.set(r, [r]); else by.set(r.folder, [...(by.get(r.folder) || []), r]);\n\
+      out = [...by].map(([f, rs]) => rs.length === 1 ? one(rs[0]) : fold(rs, f));\n\
+      if (out.length > LINES) {\n\
+        const long = [...out].sort((a, b) => (b.to - b.from) - (a.to - a.from)), rest = long.slice(LINES - 1).flatMap((b) => b.items);\n\
+        out = [...long.slice(0, LINES - 1), fold(rest, 'other reads')];\n\
+      }\n\
+    }\n\
+    return out.sort((a, b) => a.from - b.from);\n\
+  }\n\
+\n\
+ \n\
+  function model(o, L) {\n\
+    const wall = (t) => t - L.origin - o.ask;\n\
+    const now = L.now - o.ask, wait = o.content ?? o.frame ?? 0;\n\
+    const lanes = [], next = (L.lt?.views || []).map((r) => r.ask - o.ask).filter((d) => d > wait).sort((a, b) => a - b)[0] ?? Infinity;\n\
+\n\
+ \n\
+\n\
+    const code = [], ran = (from, to) => L.scripts.filter((f) => f.status === 'ok' && wall(f.t) >= from && wall(f.t) < to);\n\
+    const size = (f) => L.sizes['lib/' + f.path]?.bytes ?? null;\n\
+    const asRead = (f) => ({ from: wall(f.t), to: Math.max(wall(f.t), wall(f.endT || f.t)), short: base(f.path), path: 'lib/' + f.path, folder: 'files run', size: size(f), by: f.by?.file || '', kind: 'code' });\n\
+    if (o.cold) {\n\
+      const { ran: began, alpine } = L.lt || {}, first = o.frame ?? wait;\n\
+      if (L.nav?.responseEnd) code.push({ from: 0, to: L.nav.responseEnd, short: 'the page', path: 'the page itself', size: L.nav.encodedBodySize || null, download: true, kind: 'code' });\n\
+      if (L.library?.responseEnd) code.push({ from: L.library.startTime, to: L.library.responseEnd, short: 'the library', path: new URL(L.library.name).pathname, download: true, kind: 'code',\n\
+        size: L.library.encodedBodySize || null, came: { network: 'from the network', cache: \"from the browser's cache\", checked: 'a kept copy, checked' }[L.load?.library?.from] || '' });\n\
+      if (began != null) code.push({ from: began, to: alpine ?? first, short: 'its code', path: plural(ran(began - 5, alpine ?? first).length, 'file') + ' run', size: null, kind: 'code' });\n\
+      if (alpine != null && first > alpine) code.push({ from: alpine, to: first, short: 'Alpine, to the frame', path: 'Alpine starts the page and draws its frame', size: null, kind: 'code' });\n\
+      if (code.length) lanes.push({ key: 'code', name: 'Code', kind: 'code', bars: code.sort((a, b) => a.from - b.from).map((r) => ({ from: r.from, to: r.to, label: r.short, n: 1, items: [r] })) });\n\
+    } else {\n\
+      const files = ran(0, Math.min(next, Math.max(wait, 1))).map(asRead);\n\
+      if (files.length) lanes.push({ key: 'code', name: 'Code', kind: 'code', bars: bars(files) });\n\
+    }\n\
+\n\
+    const read = (e) => {\n\
+      const { path, repo } = where(e), over = e.status || e.error;\n\
+      return { from: wall(e.t), to: over ? wall(e.t) + e.ms : now, short: base(path), path, repo, folder: folder(path), size: e.wire, by: e.caller || '', running: !over,\n\
+               write: window.Traffic.isWrite(e), status: e.status, failed: !!over && window.Traffic.isFailed(e), said: e.error || e.msg || '', view: e.where, kind: 'read' };\n\
+    };\n\
+\n\
+    const until = o.content == null ? wait + 1000 : wait, during = (from, to) => to > 0 && from <= until;\n\
+    const byName = new Map();\n\
+    for (const j of L.jobs) {\n\
+      const from = wall(j.t), to = j.end ? wall(j.end) : now;\n\
+      if (!during(from, to)) continue;\n\
+      const lane = byName.get(j.name) || byName.set(j.name, { key: 'job:' + j.name, name: j.name, kind: 'job', n: 0, ids: new Set(), causes: new Set(), spans: [], failed: '', running: false }).get(j.name);\n\
+      lane.n++; lane.ids.add(j.id); lane.spans.push([from, to]);\n\
+      if (j.cause) lane.causes.add(j.cause);\n\
+      if (j.state === 'running') lane.running = true;\n\
+      if (j.state === 'failed') lane.failed = j.error || j.result?.error || 'failed';\n\
+    }\n\
+    for (const lane of byName.values()) {\n\
+      lane.from = Math.min(...lane.spans.map(([a]) => a)); lane.to = Math.max(...lane.spans.map(([, b]) => b));\n\
+      lane.bars = bars(L.calls.filter((e) => lane.ids.has(e.job)).map(read));\n\
+    }\n\
+    const free = L.calls.filter((e) => e.job == null && !e.frame).map(read).filter((r) => during(r.from, r.to));\n\
+    lanes.push(...[...byName.values()].sort((a, b) => a.from - b.from));\n\
+    if (free.length) lanes.push({ key: 'free', name: 'Not in a job', kind: 'free', bars: bars(free) });\n\
+    for (const l of lanes) {\n\
+      l.from ??= Math.min(...l.bars.map((b) => b.from)); l.to ??= Math.max(...l.bars.map((b) => b.to));\n\
+      l.items = l.bars.flatMap((b) => b.items);\n\
+      l.size = l.items.reduce((n, r) => n + (r.size || 0), 0);\n\
+      l.fails = [];\n\
+    }\n\
+\n\
+\n\
+\n\
+    const last = Math.max(wait, ...lanes.map((l) => l.to)), end = Math.max(wait * 1.1, Math.min(last, wait * 3, next), 1);\n\
+    const loose = [];\n\
+    for (const n of L.notes) {\n\
+      const at = [n.t, n.last].map(wall).find((t) => t >= 0 && t <= end);\n\
+      if (at == null) continue;\n\
+      const f = { at, why: n.why || n.where, message: n.message, where: n.where };\n\
+      (lanes.find((l) => l.name === n.job)?.fails || loose).push(f);\n\
+    }\n\
+    if (loose.length) lanes.push({ key: 'loose', name: 'Failed outside a job', kind: 'free', bars: [], items: [], size: 0, from: Math.min(...loose.map((f) => f.at)), to: Math.max(...loose.map((f) => f.at)), fails: loose });\n\
+\n\
+    for (const l of lanes) if (l.failed && !l.fails.length && l.to <= end) l.fails.push({ at: l.to, why: '', message: l.failed, where: '' });\n\
+\n\
+ \n\
+    const waited = [], done = (b) => b.to <= wait + 5, clip = (b) => [Math.max(0, b.from), Math.min(wait, b.to)];\n\
+    for (const l of lanes) for (const b of l.bars) {\n\
+      const own = b.items.filter((r) => (r.kind === 'read' || r.download) && done(r));\n\
+      if (!own.length) continue;\n\
+\n\
+      const ms = union(own.map(clip)), one = own.find((r) => union([clip(r)]) >= 0.9 * ms);\n\
+      waited.push({ ms, what: one ? one.short : own.length + ' files of ' + own[0].folder, many: !one, download: own[0].download, spans: own.map(clip) });\n\
+    }\n\
+    const top = waited.sort((a, b) => b.ms - a.ms)[0] || null, idle = Math.max(0, wait - union(waited.flatMap((x) => x.spans)));\n\
+ \n\
+ \n\
+    for (const l of lanes) l.weight = union(l.kind === 'job' ? l.spans.map(([from, to]) => clip({ from, to })) : l.bars.map(clip)) + (l.fails.length ? 1e9 : 0);\n\
+    const read3 = lanes.map((l) => [union(l.items.filter((r) => r.kind === 'read' && done(r)).map(clip)), l]).filter(([ms]) => ms > 0).sort((a, b) => b[0] - a[0]).slice(0, 3);\n\
+    for (const [ms, l] of read3) l.weight = 2e9 + ms;\n\
+    if (lanes[0]?.key === 'code') lanes[0].weight = Infinity;\n\
+    const kept = L.calls[0], left = !!kept && kept.n > 1 && wall(kept.t) > 0;\n\
+    return { wait, end, frame: o.frame, content: o.content, outcome: o.outcome, lanes, left, top, idle, fails: lanes.flatMap((l) => l.fails.map((f) => ({ ...f, lane: l.name }))) };\n\
+  }\n\
+\n\
+  function said(o, m, name) {\n\
+    const since = o.cold ? ' after the page was asked for' : ' after the tap';\n\
+    const parts = [];\n\
+    if (o.content == null) parts.push(name + ' showed its frame ' + secs(m.wait) + since + '. Its first content is not timed.');\n\
+    else {\n\
+      const what = { failed: ' said it could not load ', empty: ' said it has nothing to show ' }[o.outcome] || ' showed its first content ';\n\
+      const of = m.top && m.top.ms >= m.idle ? '; for ' + secs(m.top.ms) + ' of that ' + m.top.what + (m.top.many ? ' were' : ' was') + ' being ' + (m.top.download ? 'fetched' : 'read')\n\
+        : m.idle >= 1 ? '; ' + (m.idle > m.wait * 0.99 ? 'nothing was being read' : 'for ' + secs(m.idle) + ' of that nothing was being read') : '';\n\
+      parts.push(name + what + secs(m.wait) + since + of + '.');\n\
+    }\n\
+    if (o.hidden) parts.push('The page was out of sight for part of it.');\n\
+    return parts.join(' ');\n\
+  }\n\
+\n\
+ \n\
+\n\
+\n\
+  const GRID = 'grid grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[11rem_minmax(0,1fr)_6.5rem] gap-x-2 px-1.5';\n\
+  const DIM = 'font-mono text-[11px] text-base-content/60';\n\
+  const TRACK = 'relative col-span-2 @xl:col-span-1 order-3 @xl:order-2 min-w-0';\n\
+  const step = (end) => { const raw = end / 4, mag = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => s >= raw); };\n\
+  const tick = (ms, by) => ms === 0 ? '0' : ms < 1000 && by < 1000 ? Math.round(ms) + ' ms' : +(ms / 1000).toFixed(2) + ' s';\n\
+\n\
+  function html(m, { limit = 8 } = {}) {\n\
+    const x = (ms) => Math.max(0, Math.min(100, ms / m.end * 100)), at = (v) => +v.toFixed(2);\n\
+    const show = new Set([...m.lanes].sort((a, b) => b.weight - a.weight).slice(0, limit)), lanes = m.lanes.filter((l) => show.has(l));\n\
+    const line = (ms, cls) => ms == null ? '' : `<span class=\"absolute inset-y-0 w-px ${cls}\" style=\"left:${at(x(ms))}%\"></span>`;\n\
+    const FRAME = 'border-l border-dashed border-base-content/50', CONTENT = 'bg-base-content';\n\
+    const marks = line(m.content == null ? m.frame : m.frame !== m.content ? m.frame : null, FRAME) + line(m.content, CONTENT);\n\
+\n\
+\n\
+ \n\
+    const bar = (b, i, tone) => {\n\
+      const l = x(b.from), r = x(b.to), w = Math.max(0.4, r - l), need = (b.label.length * 6.7 + 8) / 340 * 100;\n\
+      const side = w >= need ? 'in' : 100 - r >= need ? 'right' : l >= need ? 'left' : 'in';\n\
+      const text = `<span class=\"absolute inset-y-0 z-20 max-w-full truncate leading-[14px] text-[11px] font-mono pointer-events-none ${side === 'in' ? 'text-base-content' : 'bg-base-100 text-base-content/70'}\" style=\"${side === 'left' ? `right:${at(100 - l)}%;padding-right:4px` : `left:${at(side === 'right' ? r : l)}%;padding-left:4px` + (side === 'in' ? `;max-width:${at(100 - l)}%` : '')}\">${esc(b.label)}</span>`;\n\
+      return `<span class=\"relative block h-[14px] mt-px\" data-opening-bar=\"${i}\"><span class=\"absolute inset-y-[2px] bg-base-100\" style=\"left:${at(l)}%;width:${at(w)}%\"><span class=\"block h-full rounded-[2px] ${b.failed ? 'bg-error/50' : tone}\"></span></span>${text}</span>`;\n\
+    };\n\
+    const lane = (l) => {\n\
+      const tone = l.kind === 'code' ? 'bg-base-content/25' : 'bg-primary/40';\n\
+      const spans = l.kind === 'job' ? l.spans.map(([a, b]) => `<span class=\"absolute top-0 h-0.5 bg-base-300\" style=\"left:${at(x(a))}%;width:${at(Math.max(0.4, x(b) - x(a)))}%\"></span>`).join('') : '';\n\
+      const fig = [l.size ? bytes(l.size) : '', l.kind === 'code' && m.content != null ? '' : l.running ? 'running' : secs(l.to - l.from)].filter(Boolean).join(' · ');\n\
+      const flags = l.fails.map((f) => `<span class=\"absolute inset-y-0 z-10 w-0.5 -ml-px bg-error\" style=\"left:${at(x(f.at))}%\"></span>`).join('');\n\
+      const says = l.fails.slice(0, 2).map((f) => f.why || f.message).concat(l.fails.length > 2 ? 'and ' + (l.fails.length - 2) + ' more' : []);\n\
+      return `<button type=\"button\" data-opening-lane=\"${esc(l.key)}\" class=\"${GRID} w-full text-left py-0.5 items-start cursor-pointer hover:bg-base-200/60 aria-expanded:bg-primary/10\" aria-expanded=\"false\">`\n\
+        + `<span class=\"order-1 min-w-0 truncate leading-4\">${esc(l.name)}${l.n > 1 ? ` <span class=\"${DIM}\">${l.n}×</span>` : ''}</span>`\n\
+        + `<span class=\"order-2 @xl:order-3 ${DIM} leading-4 tabular-nums text-right whitespace-nowrap\">${esc(fig)}</span>`\n\
+        + `<span class=\"${TRACK} isolate block min-h-[15px] pt-0.5 bg-base-100\">${spans}${marks}${flags}${l.bars.map((b, i) => bar(b, i, tone)).join('')}</span>`\n\
+        + says.map((t, i) => `<span class=\"order-4 col-span-2 @xl:col-span-1 @xl:col-start-2 min-w-0 truncate leading-4 text-error\" data-opening-fail>${i < 2 ? '<i class=\"ph-fill ph-x-circle\"></i> ' : ''}${esc(t)}</span>`).join('')\n\
+        + `</button>`;\n\
+    };\n\
+    const by = step(m.end), ticks = Array.from({ length: Math.floor(m.end / by * 0.97) + 1 }, (_, i) => i * by);\n\
+    const key = (mark, text) => `<span class=\"inline-flex items-center gap-1 whitespace-nowrap\"><span class=\"inline-block h-3 w-0 ${mark}\"></span>${text}</span>`;\n\
+    const legend = [m.frame != null && key('border-l border-dashed border-base-content/50', 'frame ' + secs(m.frame)),\n\
+      m.content != null && key('border-l border-base-content', ({ failed: 'said it failed ', empty: 'said it is empty ' }[m.outcome] || 'first content ') + secs(m.content))].filter(Boolean);\n\
+    return `<div data-diagram=\"opening-timeline\" class=\"min-w-0\">`\n\
+      + `<div class=\"flex flex-wrap gap-x-3 px-1.5 ${DIM}\" data-opening-marks>${legend.join('')}${m.fails.length ? `<span class=\"inline-flex items-center gap-1 whitespace-nowrap text-error\"><i class=\"ph-fill ph-x-circle\"></i>${m.fails.length} failed</span>` : ''}</div>`\n\
+      + `<div class=\"${GRID}\" aria-hidden=\"true\"><span class=\"hidden @xl:block order-1\"></span><span class=\"${TRACK} block h-4 border-b border-base-300\">${ticks.map((t, i) => `<span class=\"absolute bottom-0 ${DIM} leading-4 whitespace-nowrap ${i ? '-translate-x-1/2' : ''}\" style=\"left:${at(x(t))}%\">${tick(t, by)}</span>`).join('')}</span></div>`\n\
+      + lanes.map(lane).join('')\n\
+      + (m.left ? `<p class=\"px-1.5 ${DIM}\">Its first reads have scrolled out of the 400 kept</p>` : '')\n\
+      + (m.lanes.length > lanes.length ? `<button type=\"button\" data-opening-more class=\"w-full text-left px-1.5 py-0.5 border-t border-base-200 ${DIM} hover:bg-base-200/60 cursor-pointer\">Show ${Math.min(12, m.lanes.length - lanes.length)} more of ${m.lanes.length}</button>` : '')\n\
+      + `</div>`;\n\
+  }\n\
+\n\
+ \n\
+\n\
+  function detail(l, i, { cause = (c) => c, view = (v) => v } = {}) {\n\
+    const b = l.bars[i] || null, rs = (b ? b.items : l.items), own = [...l.bars.flatMap((x) => x.items)];\n\
+    const callers = [...new Set(own.map((r) => r.by).filter(Boolean))], views = [...new Set(own.map((r) => r.view).filter(Boolean))].map(view);\n\
+    const facts = [\n\
+      l.kind === 'job' && l.causes.size && ['Began on', [...l.causes].map(cause).join(', ')],\n\
+      callers.length && ['Asked by', callers.join(', ')],\n\
+      views.length && ['While on', views.join(', ')],\n\
+      ['From', secs(Math.max(0, (b || l).from)) + ' to ' + secs((b || l).to)],\n\
+      rs.length > 1 && ['Files', String(rs.length)],\n\
+      rs.some((r) => r.size) && ['Came', bytes(rs.reduce((n, r) => n + (r.size || 0), 0))],\n\
+    ].filter(Boolean);\n\
+    return { title: l.name, facts, fails: l.fails,\n\
+             rows: [...rs].sort((p, q) => (q.to - q.from) - (p.to - p.from)).map((r) => ({ path: r.path, repo: r.repo || '', came: r.came || '', ms: secs(r.to - r.from), size: r.size ? bytes(r.size) : '', failed: r.failed ? r.said || String(r.status) : '', status: r.status === 404 ? 'not found' : r.running ? 'still out' : '' })) };\n\
+  }\n\
+\n\
+  window.TrafficOpenings = { ledgers, list, model, said, html, detail, secs };\n\
 })();\n\
 ",
   "lib/kits/traffic-store.js": "\n\
@@ -172861,12 +174706,16 @@ window.StageTransform = {\n\
 \n\
  \n\
   const SENT = new Map();\n\
+\n\
   async function registry() {\n\
     if (!window.TOKEN) throw new Error('no GitHub token is saved in this browser');\n\
     if (!window.Notes) await window.gh.load('kits/notes.js');\n\
     return new window.GH({ token: window.TOKEN, repo: STORE, ref: 'main' });\n\
   }\n\
-  const loadSent = () => window.GH.once(SENT, 'notes', () => job('sent notes', async () => window.Notes.load(await registry())));\n\
+  const loadSent = () => window.GH.once(SENT, 'notes', () => job('sent notes', async () => {\n\
+    const g = await registry();\n\
+    return window.Notes.load(g);\n\
+  }));\n\
 \n\
   function model({ record, path, n, store }) {\n\
     const turn = window.TurnViews.of(record, n);\n\
@@ -173642,9 +175491,10 @@ window.StageTransform = {\n\
   };\n\
 \n\
  \n\
+ \n\
 \n\
   const text = (params) => {\n\
-    const q = String(params).replace(/%2F/gi, '/').replace(/%40/g, '@').replace(/%3A/gi, ':');\n\
+    const q = String(params).replace(/%2F/gi, '/').replace(/%40/g, '@').replace(/%3A/gi, ':').replace(/%2C/gi, ',').replace(/%3B/gi, ';');\n\
     return q ? '?' + q : '';\n\
   };\n\
   const restamp = (params) => { try { history.replaceState(history.state, '', location.pathname + text(params) + location.hash); } catch {} };\n\
@@ -174324,8 +176174,8 @@ window.StageTransform = {\n\
     const { got: calls, unread } = await window.GH.readEach(callNames, async (n) => {\n\
       const id = idOf(n), key = [n, blobs.get(n), answersOf.get(id)].join();\n\
       if (made?.has(key)) return made.get(key);\n\
-      const c = JSON.parse(await read(blobs.get(n)));\n\
-      const answers = answersOf.has(id) ? answersIn(await read(answersOf.get(id))) : [];\n\
+      const [record, lines] = await Promise.all([read(blobs.get(n)), answersOf.has(id) && read(answersOf.get(id))]);\n\
+      const c = JSON.parse(record), answers = answersIn(lines);\n\
       const call = { ...c, id: c.id || id, _repo: STORE, _ref: 'main', _path: DIR + '/' + n, answers,\n\
                      open: c.status !== 'closed' && !answers.length };\n\
       made?.set(key, call);\n\
@@ -174361,7 +176211,7 @@ window.StageTransform = {\n\
       const calls = await listed(tree.entries, { text: (sha) => K.text(g, sha) });\n\
       K.keepTree(g, DIR, tree);\n\
       return calls;\n\
-    }));\n\
+    }, 'Read the user calls'));\n\
     return kept ? K.first(now, async () => { const was = await K.lastTree(g, DIR); return was && [await listed(was.entries || []), was.at]; }, kept) : now;\n\
   }\n\
 \n\
@@ -174556,6 +176406,13 @@ window.StageTransform = {\n\
  \n\
 \n\
 \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
  \n\
 \n\
 \n\
@@ -174622,14 +176479,17 @@ window.StageTransform = {\n\
     const tabs = (Array.isArray(m.tabs) ? m.tabs : [m]).map(t => ({\n\
       tab: String(t?.tab || ''), label: String(t?.label || ''),\n\
       shape: MODEL_SHAPES.includes(t?.shape) ? t.shape : 'collection', row: String(t?.row || ''), key: String(t?.key || ''),\n\
+      file: String(t?.file || ''),\n\
       sources: [].concat(t?.sources || []).filter(s => s && s.source).map(s => ({\n\
         source: String(s.source), kind: MODEL_KINDS.includes(s.kind) ? s.kind : 'file',\n\
         role: MODEL_ROLES.includes(s.role) ? s.role : 'base',\n\
         on: String(s.on || ''), cache: String(s.cache || ''), note: String(s.note || ''),\n\
       })),\n\
     })).filter(t => t.row && t.sources.length);\n\
-    return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), tabs } : null;\n\
+    return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), part: !!m.part, tabs } : null;\n\
   };\n\
+\n\
+  const withPart = (m, part) => ({ ...m, tabs: [...m.tabs.filter(t => !part.tabs.some(x => x.tab === t.tab)), ...part.tabs] });\n\
   const normRefresh = (r) => ({ ...r, busy: false, kind: KINDS.includes(r.kind) ? r.kind : 're-read' });\n\
 \n\
 \n\
@@ -174749,7 +176609,11 @@ window.StageTransform = {\n\
     });\n\
     return { sources };\n\
   };\n\
-  const held = (id) => (id == null ? null : views.get(String(id))?.model || (built && built[String(id)]) || null);\n\
+  const held = (id) => {\n\
+    if (id == null) return null;\n\
+    const own = views.get(String(id))?.model || null, all = built?.[String(id)] || null;\n\
+    return own?.part && all ? withPart(all, own) : own || all;\n\
+  };\n\
 \n\
   const api = {\n\
     KINDS, SEARCH_KINDS, MODEL_SHAPES, MODEL_KINDS, MODEL_ROLES, RELOAD_MS,\n\
@@ -174758,7 +176622,10 @@ window.StageTransform = {\n\
       id = String(id || 'page');\n\
       const held = views.get(id) || { id, search: null, refresh: [], model: null, at: 0 };\n\
       if (entry.search !== undefined) held.search = normSearch(entry.search);\n\
-      if (entry.model !== undefined) held.model = normModel(entry.model);\n\
+      if (entry.model !== undefined) {\n\
+        const m = normModel(entry.model);\n\
+        held.model = m?.part && held.model?.part ? withPart(held.model, m) : m;\n\
+      }\n\
       for (const r of [].concat(entry.refresh || [])) {\n\
         if (!r || !r.label || typeof r.run !== 'function') continue;\n\
         const n = normRefresh(r);\n\
@@ -174815,6 +176682,7 @@ window.StageTransform = {\n\
  \n\
  \n\
  \n\
+ \n\
 \n\
     model(id = api.modelId()) { return held(id)?.tabs || []; },\n\
     modelFor(id = api.modelId(), tab = '') {\n\
@@ -174824,7 +176692,7 @@ window.StageTransform = {\n\
       const want = String(tab || '');\n\
       const exact = (t) => m.tabs.find(x => x.tab === t) || null;\n\
       if (want) return exact(want) || m.tabs.find(x => /^\\{.*\\}$/.test(x.tab)) || null;\n\
-      return m.default == null ? m.tabs[0] : exact(m.default);\n\
+      return m.default != null ? exact(m.default) : m.part ? null : m.tabs[0];\n\
     },\n\
 \n\
     fill(id, values) {\n\
@@ -174834,9 +176702,10 @@ window.StageTransform = {\n\
     },\n\
  \n\
  \n\
-    modelFile(id = api.modelId()) {\n\
+ \n\
+    modelFile(id = api.modelId(), tab = '') {\n\
       const page = String(id || '').match(/^page\\/(.+)$/);\n\
-      return page ? 'pages/' + page[1] + '.html' : (built?.[String(id)]?.file || '');\n\
+      return page ? 'pages/' + page[1] + '.html' : (built?.[String(id)]?.tabs.find(t => t.tab === tab)?.file || built?.[String(id)]?.file || '');\n\
     },\n\
  \n\
 \n\
@@ -183070,7 +184939,17 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/lists-view.js");
   await window.gh.load("alpineComponents/local-work.js");
   await window.gh.load("alpineComponents/looks.js");
+  await window.gh.load("alpineComponents/map-aims.js");
+  await window.gh.load("alpineComponents/map-attributes.js");
+  await window.gh.load("alpineComponents/map-context.js");
+  await window.gh.load("alpineComponents/map-lifetimes.js");
+  await window.gh.load("alpineComponents/map-model.js");
+  await window.gh.load("alpineComponents/map-peeves.js");
+  await window.gh.load("alpineComponents/map-relations.js");
+  await window.gh.load("alpineComponents/map-set.js");
   await window.gh.load("alpineComponents/map-tests.js");
+  await window.gh.load("alpineComponents/map-tools.js");
+  await window.gh.load("alpineComponents/map-views.js");
   await window.gh.load("alpineComponents/map.js");
   await window.gh.load("alpineComponents/matter-brief.js");
   await window.gh.load("alpineComponents/path-picker.js");

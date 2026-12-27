@@ -21,8 +21,7 @@
 
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { repoRoot as root } from '../repo-root.mjs';
+import { isMain, repoRoot as root } from '../repo-root.mjs';
 import {
   parse, buildSchema, validate, print,
   TypeInfo, visit, visitWithTypeInfo, getNamedType,
@@ -183,7 +182,7 @@ async function main() {
   let sdl = null, last = '';
   for (let attempt = 1; attempt <= 5 && sdl === null; attempt++) {
     try {
-      const res = await fetch(SCHEMA_URL);
+      const res = await fetch(SCHEMA_URL, { signal: AbortSignal.timeout(60000) });   // the download too, over a megabyte
       if (res.ok) sdl = await res.text();
       else last = `HTTP ${res.status}`;
     } catch (e) { last = e.message; }
@@ -226,4 +225,4 @@ async function main() {
     (current === text ? ' (unchanged)' : ''));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+if (isMain(import.meta.url)) await main();

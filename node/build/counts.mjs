@@ -13,6 +13,9 @@
 
 export const about = (n) => { const k = 10 ** Math.max(0, String(n).length - 2); return Math.round(n / k) * k; };
 
+// A file's lines, the empty text after a last newline not counted as one.
+export const countLines = (text) => text.split('\n').length - (text === '' || text.endsWith('\n') ? 1 : 0);
+
 // The value to store for `n`, given the one stored now ('' or undefined for none).
 export const keepCount = (stored, n) => {
   const s = Number(stored);

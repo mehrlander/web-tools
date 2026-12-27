@@ -12,9 +12,9 @@
 //      too: no token, no network, and uncommitted edits render. ANOTHER repo's
 //      contents are answered from its checkout beside this one where there is
 //      one, and otherwise miss rather than reaching the network (see the
-//      sibling branch), as are a sibling's one-directory git tree and its
+//      sibling branch), as are a sibling folder's git tree and its
 //      blobs by sha (the sibling git branch). Nothing else: another repo's
-//      metadata and recursive trees match no branch here, so they are refused
+//      metadata and whole tree match no branch here, so they are refused
 //      (LIVE GITHUB API READS, below). Identity endpoints (/user, /user/repos) are NOT
 //      impersonated, since "who am I" has no local answer; pages must keep
 //      first paint off them (see testing.md).
@@ -22,9 +22,10 @@
 //      unpkg, both blocked in this sandbox. Each maps to an npm-installed copy
 //      under node_modules.
 //
-// resolveCdn(url, repoRoot, ref?, headers?) classifies a request URL and returns one of:
+// resolveCdn(url, repoRoot, ref?, headers?, post?) classifies a request URL and returns one of:
 // (ref is the render's --ref value, used to strip a slashed branch name from a
-// raw.githubusercontent own-code URL; optional, only the raw case reads it.)
+// raw.githubusercontent own-code URL; optional, only the raw case reads it.
+// post is a POST's body, without which no GraphQL query is answered.)
 //   { kind:'fulfill', body, contentType }  serve these local bytes
 //   { kind:'empty',   contentType }        a known-but-unvendored dep: serve
 //                                          nothing (don't break on it), and the
@@ -587,12 +588,42 @@ export function relayLiveReads() { relayed = true; }
 // (api-tally.mjs): a pass-through as live-anon, which live-proxy.mjs moves to
 // live-proxy when it relays the request, a refused request as blocked, and any
 // other answer as local.
-export function resolveCdn(rawUrl, repoRoot, ref, headers = {}) {
+export function resolveCdn(rawUrl, repoRoot, ref, headers = {}, post = null) {
   armTally();
-  const r = resolve(rawUrl, repoRoot, ref, headers);
+  const r = rawUrl === 'https://api.github.com/graphql' && localTexts(post, repoRoot, ref) || resolve(rawUrl, repoRoot, ref, headers);
   if (r.refused) noteRefused(rawUrl);
   else noteApi(rawUrl, r.kind === 'continue' ? 'live-anon' : 'local');
   return r;
+}
+
+// The GraphQL queries that read files' texts (lib/gh-fetch.js), from what the
+// rules below answer for the same files over REST. Null for any other query,
+// which is refused as a live read is.
+function localTexts(post, repoRoot, ref) {
+  let q; try { q = JSON.parse(post); } catch { return null; }
+  const op = /^query (FolderTexts|BlobTexts|FileTexts)\b/.exec(q?.query || '')?.[1];
+  if (!op) return null;
+  const { owner, name, at, ...asked } = q.variables;
+  const read = (path) => {
+    const r = resolve(`https://api.github.com/repos/${owner}/${name}/${path}`, repoRoot, ref, {});
+    return r.kind === 'fulfill' && (r.status || 200) === 200 ? JSON.parse(r.body) : null;
+  };
+  const blob = (path) => {
+    const content = read(path)?.content;
+    if (content == null) return null;
+    const bytes = Buffer.from(content, 'base64'), text = bytes.toString('utf8');
+    return { text: Buffer.from(text).equals(bytes) ? text : null, byteSize: bytes.length, isTruncated: false };
+  };
+  const bySha = (sha) => blob('git/blobs/' + sha);
+  const byPath = (spec) => {   // 'ref:path'
+    const [, on, path] = /^([^:]*):(.*)$/s.exec(spec);
+    return blob('contents/' + path.split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(on));
+  };
+  const tree = op === 'FolderTexts' && read('git/trees/' + at)?.tree;
+  const repository = op === 'FolderTexts'
+    ? { object: tree ? { entries: tree.map((e) => ({ name: e.path, oid: e.sha, object: e.type === 'blob' ? bySha(e.sha) : {} })) } : null }
+    : Object.fromEntries(Object.entries(asked).map(([k, v]) => [k, op === 'BlobTexts' ? bySha(v) : byPath(v)]));
+  return json(200, { data: { repository } }, `api ${name} ${op}`);
 }
 
 function resolve(rawUrl, repoRoot, ref, headers) {
@@ -870,15 +901,17 @@ function resolve(rawUrl, repoRoot, ref, headers) {
     if (!existsSync(path.join(root, '.git'))) return notFound(`MISS api ${name} git/${what}`);
     if (what === 'trees') {
       const spec = decodeURIComponent(arg), i = spec.indexOf(':');
-      if (i < 0 || u.searchParams.get('recursive')) return notFound(`MISS api ${name} tree ${spec} (only <ref>:<dir>)`);
+      if (i < 0) return notFound(`MISS api ${name} tree ${spec} (only <ref>:<dir>)`);
       const rel = spec.slice(i + 1).replace(/\/$/, ''), dir = path.join(root, rel);
       if (!existsSync(dir) || !statSync(dir).isDirectory()) return notFound(`MISS api ${name} tree ${spec}`);
-      const tree = readdirSync(dir, { withFileTypes: true }).map((e) => {
-        if (e.isDirectory()) return { path: e.name, mode: '040000', type: 'tree', sha: 'local' };
-        const fp = path.join(dir, e.name), bytes = readFileSync(fp), sha = blobSha(bytes);
+      const list = (from, under = '') => readdirSync(from, { withFileTypes: true }).flatMap((e) => {
+        const fp = path.join(from, e.name), at = under + e.name;
+        if (e.isDirectory()) return [{ path: at, mode: '040000', type: 'tree', sha: 'local' }, ...(u.searchParams.get('recursive') ? list(fp, at + '/') : [])];
+        const bytes = readFileSync(fp), sha = blobSha(bytes);
         siblingBlobs.set(name + ' ' + sha, fp);
-        return { path: e.name, mode: '100644', type: 'blob', sha, size: bytes.length };
+        return [{ path: at, mode: '100644', type: 'blob', sha, size: bytes.length }];
       });
+      const tree = list(dir);
       return { kind: 'fulfill', contentType: 'application/json; charset=utf-8', tag: `api ${name} tree ${rel}`,
                body: JSON.stringify({ sha: 'local', truncated: false, tree }) };
     }

@@ -355,6 +355,19 @@ test('an open compaction is not taken for a session, on a reload or a shared lin
   } finally { data.openItem = real; }
 });
 
+test('an address that keeps one session\'s calls or props opens no session over them', () => {
+  const opened = [], real = data.openItem;
+  data.openItem = (kind, row) => opened.push(row.id);
+  try {
+    for (const view of ['props', 'calls', 'docs']) {
+      data._fromUrl.sessions = false;
+      window.history.replaceState(null, '', '/?view=' + view + '&session=aaaa1111');
+      data.openItemFromUrl('sessions');
+    }
+    assert.deepEqual(opened, []);
+  } finally { data.openItem = real; }
+});
+
 test('a copied link holds what it opens, and nothing of the view it was copied from', () => {
   const here = '/?view=sessions&tab=table&grain=edge&item=aaaa1111&itemtab=turns&at=3&aq=deck&use=claude/x', q = (url) => Object.fromEntries(new URL(url).searchParams);
   window.history.replaceState(null, '', here);

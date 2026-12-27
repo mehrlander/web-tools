@@ -6,7 +6,7 @@ Reference docs that don't belong at the repo root. This index is generated from 
 
 **Reach** (derived by `node/build/docs-reach.mjs`):
 3 arrive in every session's context, 19 are named by CLAUDE.md,
-37 by a skill, 42 by a page or component. The remaining 60 are
+37 by a skill, 41 by a page or component. The remaining 62 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -89,6 +89,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`house-policies.md`](house-policies.md) — the house policies: one entry per policy, each a preference with its h: name and what backs it
 - [`css-baseline.csv`](css-baseline.csv) *(measured)* — the CSS baseline: the most unexempt hand-written CSS declarations each file may carry, a ratchet on the house rule against vanilla CSS
 - [`dropped-reads.csv`](dropped-reads.csv) *(measured, orphan)* — the failed reads each file may still drop: a count per file, held by a test, which converting a file lowers
+- [`unmarked-content.csv`](unmarked-content.csv) *(measured, orphan)* — the views, tabs and pages whose first content the app does not time, each with why: a row goes as its place is marked
 - [`hook-events.csv`](hook-events.csv) — every event Claude Code accepts a hook on, with the summary its /hooks menu gives
 - [`source-bundles.md`](source-bundles.md) *(orphan)* — the shared source-bundle convention: what a bundle is, its README frontmatter, the two tables and how a repository declares them
 - [`probes.md`](probes.md) *(orphan)* — what a probe is and how probes are filed: alone, or several in a folder with a probes.csv registry that python/probes.py checks
@@ -114,7 +115,7 @@ marked *(orphan)* below: nothing points at them except this index.
 ## docs/envelopes/
 
 - [`README.md`](envelopes/README.md) *(orphan)* — the content-envelope family: members, shared grammar, and the sibling decision
-- [`chat-results.md`](envelopes/chat-results.md) — the chat-results envelope contract
+- [`chat-results.md`](envelopes/chat-results.md) *(orphan)* — the chat-results envelope contract
 - [`data-view.md`](envelopes/data-view.md) *(orphan)* — the data-view envelope contract
 - [`proposition.md`](envelopes/proposition.md) — the proposition/1 contract: one numbered record of a proposed documentation change, its storage, its fields and its categories
 - [`shorter.md`](envelopes/shorter.md) — the shorter envelope contract: a document and a shortening to adjudicate

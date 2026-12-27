@@ -9,6 +9,7 @@ import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { until } from './bootstrap.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { AHEAD } from '../build/registrations.mjs';
 
 const boot = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
 const src = /^function pageLoads\(doc\) \{[\s\S]*?^\}/m.exec(boot)?.[0];
@@ -129,7 +130,7 @@ test('a page that names a kit loads it, or boots with it', () => {
   const kitOf = new Map(), literals = (t) => [...t.matchAll(/['"`](?:lib\/)?(kits\/[\w-]+\.js)['"`]/g)].map((m) => m[1]);
   for (const f of readdirSync(path.join(repoRoot, 'lib/kits'))) if (f.endsWith('.js'))
     for (const [, name] of at('lib/kits/' + f).matchAll(/^ *window\.([A-Za-z]\w+) *= *[^=]/gm)) if (!kitOf.has(name)) kitOf.set(name, 'kits/' + f);
-  const booted = literals(boot), prebuilt = literals(/const booted = \[[^\]]*\]/.exec(at('node/build/build-lib.mjs'))[0]);
+  const booted = literals(boot), prebuilt = AHEAD;
   const reads = {                            // only where something else has loaded it
     'app/index.html': ['swipeDeck'],         // an open deck's
     'pages/dictate.html': ['TextCollection'],   // md-variants.js's index()

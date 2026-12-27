@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { sources } from './one-home.mjs';
 
 const SRC = readFileSync(path.join(repoRoot, 'lib/gh-auth.js'), 'utf8');
 
@@ -53,8 +54,10 @@ test('save updates the shared token, clears request state, and emits no credenti
 test('clear removes the saved and shared token through the same boundary', () => {
   const h = harness();
   h.window.ghAuth.save('account-a');
+  h.window.localStorage.setItem('loadTiming:days', '{}');
   assert.deepEqual(h.deleted, [], 'a new token leaves the kept private texts');
   h.window.ghAuth.clear();
+  assert.equal(h.window.localStorage.getItem('loadTiming:days'), null, 'the week of failures names private files');
   // The whole list is held in kept-files.test.mjs.
   for (const n of ['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs']) assert.ok(h.deleted.includes('web-tools-' + n), n);
   assert.equal(h.window.localStorage.getItem('ghToken'), null);
@@ -278,6 +281,15 @@ test('bootDone says a page without Alpine has started', () => {
   window.ghAuth.bootDone();
   raise(window, 'error', new Error('a tap went wrong'));
   assert.equal(says(window), '');
+});
+
+// In a frame no floor button brings Alpine either, so an error of any kind, an
+// hour in, put the notice over Repo Atlas and Peek.
+test('a page that boots the library brings Alpine, or says when it has started', () => {
+  const boots = (text) => /import\(['"][^'"]*lib\/entry\.js/.test(text), ends = /gh\.load\('alpine-bundle\.js'|ghAuth\.bootDone\(\)/;
+  const pages = sources(new Set()).filter((f) => /^pages\/.*\.html$/.test(f)).map((f) => [f, readFileSync(path.join(repoRoot, f), 'utf8')]).filter(([, text]) => boots(text));
+  assert.ok(pages.length > 20);
+  assert.deepEqual(pages.filter(([, text]) => !ends.test(text)).map(([f]) => f), []);
 });
 
 test('the notice leaves a page that said so itself, and the token form, alone', async () => {

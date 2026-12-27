@@ -215,7 +215,9 @@ jobs:
     needs: test
     if: ${{ always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Above the limits of its two writing steps together: a job stopped at its own
+    # limit is red, and a refused record would then read as a broken main.
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
@@ -231,8 +233,10 @@ jobs:
           name: test-observations-${{ github.run_attempt }}
           path: node/.test-observations
       - name: Retain the run in the private testing record
+        id: retained
         if: ${{ steps.observations.outcome == 'success' }}
         continue-on-error: true
+        timeout-minutes: 5
         env:
           # The crawl token is the fallback, as in activity-cache.yml and
           # scheduled-tasks.yml; the owner chose one broad token over a narrow
@@ -242,14 +246,33 @@ jobs:
           if [ -n "$REGISTRY_WRITE_TOKEN" ]; then
             node node/testing/publish.mjs node/.test-observations/run.json
           else
-            echo '::notice::Run observations remain available in the workflow artifact.'
+            echo '::warning title=Test run not recorded::REGISTRY_WRITE_TOKEN is absent. Run observations remain available in the workflow artifact.'
           fi
       - name: Publish observed reach for fresh checkouts
+        id: reach
         if: ${{ steps.observations.outcome == 'success' }}
         continue-on-error: true
+        timeout-minutes: 2
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node node/testing/publish.mjs node/.test-observations/run.json --public-reach
+      # The steps above may fail without turning main red, so their failure is said here.
+      - name: Say what was not recorded
+        if: ${{ always() && (steps.observations.outcome == 'failure' || steps.retained.outcome == 'failure' || steps.reach.outcome == 'failure') }}
+        env:
+          OBSERVATIONS: ${{ steps.observations.outcome }}
+          RETAINED: ${{ steps.retained.outcome }}
+          REACH: ${{ steps.reach.outcome }}
+        run: |
+          if [ "$OBSERVATIONS" = failure ]; then
+            echo '::warning title=Test run not recorded::The test job left no observations to read, or they could not be downloaded.'
+          fi
+          if [ "$RETAINED" = failure ]; then
+            echo '::warning title=Test run not recorded::The private testing record was not fully written. The step "Retain the run in the private testing record" says why.'
+          fi
+          if [ "$REACH" = failure ]; then
+            echo '::warning title=Selection baseline not published::The step "Publish observed reach for fresh checkouts" says why.'
+          fi
 
   edit-policy:
     # A job of its own because it needs what the suite's checkout leaves out:

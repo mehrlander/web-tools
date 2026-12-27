@@ -179,7 +179,14 @@ const pageId = (declaringRepo, p) => {
 const promoted = new Map();   // "repo:path" -> [declaring repo, ...]
 const listed = new Map();
 for (const repo of repos) {
-  let cfg; try { cfg = json(repo, '.web-tools.json'); } catch { continue; }
+  let cfg;
+  try { cfg = json(repo, '.web-tools.json'); }
+  catch (e) {
+    // Its pages lose their ring, so a store that holds its rows is not written.
+    if (WRITE && (PUBLIC.has(repo) ? ONLY !== 'home' : HOME_STORE.has(repo) && ONLY !== 'public')) throw new Error(`${repo}/.web-tools.json did not read: ${e.message}`);
+    console.error(`${repo}/.web-tools.json did not read, so its pages are left out: ${e.message}`);
+    continue;
+  }
   for (const p of cfg.pages || []) {
     const id = pageId(repo, p.path); const k = `${id.repo}:${id.path}`;
     const into = p.appView ? promoted : listed;
@@ -207,6 +214,8 @@ if (has(BD, bdApp)) {
   const renderStart = html.indexOf('const RENDER = {');
   const renderBody = html.slice(renderStart, html.indexOf('};', renderStart));
   const RENDER = Object.fromEntries([...renderBody.matchAll(/(\w+):\s*(\w+)/g)].map(x => [x[1], x[2]]));
+  if (start < 0 || !keys.length) throw new Error(`${BD}:${bdApp}: no views found after "const VIEWS = {"`);
+  if (renderStart < 0 || !Object.keys(RENDER).length) throw new Error(`${BD}:${bdApp}: nothing found after "const RENDER = {"`);
 
   // Which views/*.js defines which top-level function, so RENDER's function
   // names resolve to a file, and a file's calls into a sibling resolve too.
@@ -467,8 +476,15 @@ const groups = new Map();
 const put = (row, k) => { const d = destOf(row); if (!d) return; (groups.get(d) || groups.set(d, { u: [], f: [] }).get(d))[k].push(row); };
 for (const u of units) put(u, 'u');
 for (const f of files) put(f, 'f');
+// Home's store holds the rows of both, so one written without either loses them.
+const absent = [...HOME_STORE].filter(r => !has(r));
+if (WRITE && ONLY !== 'public' && absent.length) {
+  console.error(`home's store is not written: ${absent.join(' and ')} not checked out in ${ESTATE}. --store public writes this repository's alone.`);
+  process.exitCode = 1;
+}
 for (const [d, g] of groups) {
   if (ONLY && d !== WRITE_TO[ONLY]) continue;
+  if (d === WRITE_TO.home && absent.length) continue;
   if (!existsSync(path.dirname(d))) continue;
   if (WRITE) {
     mkdirSync(d, { recursive: true });

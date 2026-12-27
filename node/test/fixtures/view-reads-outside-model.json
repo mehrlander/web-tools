@@ -57,6 +57,18 @@
   "mehrlander/web-tools-private:state/session-titles.json",
   "mehrlander/web-tools-private:state/sessions.json"
  ],
+ "lib/alpineComponents/map-lifetimes.js": [
+  "mehrlander/web-tools:docs/environment/container.md"
+ ],
+ "lib/alpineComponents/map-peeves.js": [
+  "mehrlander/web-tools-private:lists/peeves.json"
+ ],
+ "lib/alpineComponents/map-set.js": [
+  "mehrlander/web-tools:docs/machines.md"
+ ],
+ "lib/alpineComponents/map-tools.js": [
+  "mehrlander/web-tools:docs/environment/README.md"
+ ],
  "lib/alpineComponents/program.js": [
   "mehrlander/web-tools-private:lists/finds.json",
   "mehrlander/web-tools-private:progress/index.json",

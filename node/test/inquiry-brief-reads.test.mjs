@@ -64,7 +64,8 @@ const gh = fakeGH({
 const { window } = makeWindow({ url: 'https://localhost/web-tools/app/' });
 window.TOKEN = 't';
 window.GH = gh.GH;
-window.ResizeObserver = class { observe() {} disconnect() {} };
+const sized = [];   // [element, what hears that its size changed]
+window.ResizeObserver = class { constructor(fn) { this.fn = fn; } observe(el) { sized.push([el, this.fn]); } disconnect() {} };
 window.gh = { load: async (p) => { runLib(window, 'lib/' + p); } };
 await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/programs.js', 'lib/alpineComponents/inquiry-brief.js']);
 const sessionsPane = { id: 'sample-abc123', pane: 'sessions' };
@@ -168,6 +169,20 @@ test('Copied is said only when the browser copied', async () => {
   await m.data.copy();
   assert.equal(m.data.copied, true);
   m.done();
+});
+
+test('the frame ends inside what holds it when something above the card grows', async (t) => {
+  const { el: box, done } = await mount(window, '<div style="overflow-y: auto"><div class="above"></div><div x-data="inquiryBrief({ id: \'sample-abc123\', inView: true })"></div></div>');
+  t.after(done);
+  const [above, slot] = box.children, card = window.Alpine.$data(slot);
+  let high = 0;
+  Object.defineProperty(box, 'clientHeight', { value: 800 });
+  slot.getBoundingClientRect = () => ({ top: high });
+  window.dispatchEvent(new window.Event('resize'));
+  await until(() => !card.loading && card.fit === 800, 'the frame at its full height');
+  high = 182;   // the Calls panel, once the calls are read
+  for (const [el, heard] of sized) if (el === above) heard();
+  await until(() => card.fit === 618, 'the frame less what is above it');
 });
 
 test('the Research row lists the studies the record links, with each one\'s question once it opens', async () => {
