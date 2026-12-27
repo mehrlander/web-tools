@@ -8,9 +8,13 @@ hook_strings.sh.
     wording("early").format(d=5)
 
 The file is read at the first key asked for, so a hook with nothing to say does
-not open it. A key the file lacks, or a file that cannot be read, raises, and the
-hook then stays silent, as at any failure. node/test/hook-strings.test.mjs names
-a missing key, and a row that no hook asks for.
+not open it. A hook that informs asks through read, which raises where the words
+cannot be read, and the hook then stays silent. A hook that refuses an action
+asks through refusal, which never raises, so the action is still refused, in one
+plain line that names the key and the file.
+
+node/test/hook-strings.test.mjs names a missing key, and a row that no hook asks
+for, and holds each refusal without its file.
 """
 import os
 
@@ -29,3 +33,16 @@ def read(name):
         return text[key]
 
     return wording
+
+
+def refusal(name, key, /, **blanks):
+    """The text under `key` in the strings file `name` with its blanks filled,
+    or a plain line in its place. A text asked for with no blanks is returned as
+    it stands, braces included."""
+    try:
+        text = read(name)(key)
+        if text:
+            return text.format(**blanks) if blanks else text
+    except Exception:
+        pass
+    return f"Refused by the {key} hook. Its words could not be read from {name}."

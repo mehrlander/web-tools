@@ -38,7 +38,6 @@ EXTENSIONS = _rc.EXTENSIONS
 SKIP_DIRS = _rc.SKIP_DIRS
 
 hook_strings = _rc.hook_strings
-wording = hook_strings.read("hook-strings.csv")
 
 
 def scan_text(text, path):
@@ -50,7 +49,7 @@ def scan_text(text, path):
             continue
         for run in _rc._class_runs(line):
             for m in STAT.finditer(run):
-                out.append((path, i, m.group(1), wording("stat_card").format(cls=m.group(1))))
+                out.append((path, i, m.group(1), hook_strings.refusal("hook-strings.csv", "stat_card", cls=m.group(1))))
     return out
 
 

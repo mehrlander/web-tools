@@ -1,5 +1,5 @@
 key,when,text
-refusal,"reading-column-guard.sh refuses an edit; {findings} is one of the next rows for each class found, with its lines","{file} would still narrow text to a reading column after this edit.
+reading_column_guard,"reading-column-guard.sh refuses an edit; {findings} is one of the next rows for each class found, with its lines","{file} would still narrow text to a reading column after this edit.
 
 {findings}
 

@@ -71,10 +71,10 @@ if not method:
 
 sys.path.insert(0, os.path.dirname(os.environ["HOOK"]))
 import hook_strings
-wording = hook_strings.read("hook-strings.csv")
 print(json.dumps({"hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": wording("merge_method_guard").format(method=method, marker=method.capitalize()),
+    "permissionDecisionReason": hook_strings.refusal(
+        "hook-strings.csv", "merge_method_guard", method=method, marker=method.capitalize()),
 }}))
 PY

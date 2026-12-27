@@ -27,10 +27,9 @@ if d.get("tool_name") != "AskUserQuestion":
 
 sys.path.insert(0, os.path.dirname(os.environ["HOOK"]))
 import hook_strings
-wording = hook_strings.read("hook-strings.csv")
 print(json.dumps({"hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": wording("ask_question_guard"),
+    "permissionDecisionReason": hook_strings.refusal("hook-strings.csv", "ask_question_guard"),
 }}))
 PY

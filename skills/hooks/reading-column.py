@@ -77,8 +77,6 @@ CLASS_ATTR = re.compile(
 SKIP_DIRS = {'.git', 'node_modules', 'dist', 'archive', '.preview', 'thumbs'}
 EXTENSIONS = {'.html', '.js', '.mjs'}
 
-wording = hook_strings.read("reading-column-strings.csv")
-
 
 def _class_runs(line):
     """Every class-attribute value on the line."""
@@ -111,20 +109,20 @@ def scan_text(text, path):
             if {'container', 'mx-auto'} <= set(re.split(EDGE + '+', run)):
                 caps.append('container mx-auto')
             for cls in caps:
-                out.append((path, i, cls, wording("named").format(cls=cls)))
+                out.append((path, i, cls, hook_strings.refusal("reading-column-strings.csv", "named", cls=cls)))
             if PROSE.search(run) and '!max-w-none' not in run:
-                out.append((path, i, 'prose', wording("prose")))
+                out.append((path, i, 'prose', hook_strings.refusal("reading-column-strings.csv", "prose")))
             for m in ARBITRARY.finditer(run):
                 value, unit = float(m.group(1)), m.group(2)
                 if unit == 'ch':
-                    why = wording("value_ch")
+                    why = hook_strings.refusal("reading-column-strings.csv", "value_ch")
                 else:
                     px = value * PX_PER[unit]
                     if not (BAND_MIN <= px < BAND_MAX):
                         continue
-                    why = wording("value_band").format(px=f"{px:.0f}")
+                    why = hook_strings.refusal("reading-column-strings.csv", "value_band", px=f"{px:.0f}")
                 out.append((path, i, m.group(0),
-                            wording("value").format(cls=m.group(0), why=why)))
+                            hook_strings.refusal("reading-column-strings.csv", "value", cls=m.group(0), why=why)))
     return out
 
 
