@@ -26188,15 +26188,16 @@
 "(kits/linked-swiper.js), one card a document, a swipe or a tap moving both.",
 "One document alone fills the page without a list. A card shows the",
 "document's edits (kits/word-counts.js counts them, by doc-hold.py stats's",
-"rule), and an edit whose passage another open proposition rewrites says so",
-"under itself and shows that wording on a tap.",
+"rule). Another proposition's edit to the same passage is not a conflict and is",
+"not marked: doc-hold.py refuses a hold that changes a line an open one",
+"changes (touching), and moves the rest onto the landed text (refit).",
 "",
 "The rest are flairs in the head, an icon and a count each, opening a panel",
 "of the records behind it (owner, 2026-12-26: \"make use of the icon flare",
 "more\"): what it needs, other propositions on the same documents, inquiries,",
 "user calls, work threads, pull requests, mentions, sessions and history.",
 "",
-"The foot holds Approve, and names what is outstanding or overlaps.",
+"The foot holds Approve, and names what is outstanding.",
 "",
 "WHAT IS RELATED comes from the record's own links, the store, the connected",
 "web's index of what links to a proposition (python/connected-web.py,",
@@ -26235,8 +26236,6 @@
 ["comment","The kits the view reads through, where the host has not loaded them.",[],[]],
 
 ["comment","Where a related thing stands, as its row draws it.",[],[]],
-
-["comment","Two wordings of one passage: either old text holds the other.",[],[]],
 
 ["comment",[
 "A document by the name a reader knows it by: a skill by its folder, any",
@@ -26283,11 +26282,8 @@
 
 ["comment",[
 "What is outstanding, in the foot's words and naming it: what it needs",
-"that is not on main, else an open proposition rewriting one of its",
-"passages. Nothing outstanding says nothing."
+"that is not on main. Nothing outstanding says nothing."
 ],[],[]],
-
-["comment","The document and the edit where the overlap is, its other wording shown.",[],[]],
 
 ["comment","1. THE MATTER: one line of facts at any width, then its title and why",[],[]],
 
@@ -26336,18 +26332,11 @@
 
 ["comment","Pull requests its reason or its edits' reasons name, past those it needs.",[],[]],
 
-["comment","Other open propositions' edits to the passage edit `e` rewrites.",[],[]],
-
 ["comment","One document needs no list: its card is the page.",[],[]],
 
 ["comment",[
 "The records behind a flair, each a link with where it stands and one",
 "line about it; history as dated lines, after the owner's words."
-],[],[]],
-
-["comment",[
-"Another proposition's wording for the passage above, under it: who, and",
-"on a tap its own edit, drawn the same way."
 ],[],[]],
 
 ["comment","A document's edits, each as the Props view reads it (drawEdit).",[],[]],
