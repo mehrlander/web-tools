@@ -134,12 +134,16 @@ test('a folder that cannot be read is named, and the other repository\'s lists s
   assert.equal(data.createdErr, '');
 });
 
-test('To-do, Jot, Snag and Pin say a dropped connection, and stay quiet for a list not begun', async () => {
-  const lists = [['loadTodos', 'todoErr'], ['loadJots', 'jotErr'], ['loadSnags', 'snagErr'], ['loadPins', 'pinErr']];
-  for (const [load, err] of lists) {
-    gh.answers['contents/lists/*'] = 0;
-    await data[load](reg());
-    assert.match(data[err], /^Load failed: .*Failed to fetch/, load);
+test('To-do, Jot, Snag and Pin say a dropped connection or a server error, keep what is on screen, and stay quiet for a list not begun', async () => {
+  const lists = [['loadTodos', 'todoErr', 'todoItems'], ['loadJots', 'jotErr', 'jotItems'], ['loadSnags', 'snagErr', 'snagItems'], ['loadPins', 'pinErr', 'pinItems']];
+  for (const [load, err, items] of lists) {
+    data[items] = [{ id: 'kept', text: 'on screen' }];
+    for (const [status, said] of [[0, /^Load failed: .*Failed to fetch/], [500, /^Load failed: .*500/]]) {
+      gh.answers['contents/lists/*'] = status;
+      await data[load](reg());
+      assert.match(data[err], said, load);
+      assert.deepEqual(plain(data[items].map(i => i.id)), ['kept'], load);
+    }
     delete gh.answers['contents/lists/*'];
     await data[load](reg());
     assert.equal(data[err], '', load);

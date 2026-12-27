@@ -84,14 +84,6 @@ test('several notes append as one write, and survive a write between the read an
   assert.equal(gh.S.puts, 2, 'one refused PUT and one that carried all three');
 });
 
-test('a note written between the read and the write survives the append', async () => {
-  const gh = registry({ interfere: () => gh.commit(gh.text() + JSON.stringify(note('a/b', 'theirs')) + '\n') });
-  gh.commit(JSON.stringify(note('a/b', 'mine')) + '\n');
-  const all = await N.append(gh, note('a/b', 'later'));
-  assert.deepEqual(all.map(n => n.text), ['mine', 'theirs', 'later']);
-  assert.equal(gh.S.puts, 2, 'the first PUT was refused and the second re-read');
-});
-
 test('a read served the copy this page just replaced is read as the copy it wrote', async () => {
   const gh = registry();
   await N.append(gh, note('a/b', 'one'));
