@@ -9190,7 +9190,7 @@
    "family": "scripts:node",
    "lines": 32,
    "bytes": 1763,
-   "tests": 290,
+   "tests": 291,
    "invocation": "imported"
   },
   {
@@ -10130,6 +10130,15 @@
    "invocation": "hook:PreToolUse"
   },
   {
+   "path": "skills/hooks/partial-fetches.py",
+   "layer": "script",
+   "family": "scripts:skills/hooks",
+   "lines": 144,
+   "bytes": 5300,
+   "tests": 1,
+   "invocation": "hook:SessionStart"
+  },
+  {
    "path": "skills/hooks/pr_cache.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
@@ -10205,8 +10214,8 @@
    "path": "skills/hooks/session-activity.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 275,
-   "bytes": 12405,
+   "lines": 276,
+   "bytes": 12447,
    "tests": 1,
    "invocation": "hook:SessionEnd"
   },
@@ -12440,6 +12449,7 @@
     "skills/hooks/mcp-fail-hint.sh",
     "skills/hooks/merge-gate.py",
     "skills/hooks/merge-method-guard.sh",
+    "skills/hooks/partial-fetches.py",
     "skills/hooks/pr-conflict-hint.py",
     "skills/hooks/pr-subscribe-hint.sh",
     "skills/hooks/pr_cache.py",
@@ -19719,6 +19729,11 @@
   {
    "from": "skills/hooks/merge-gate.py",
    "to": "skills/hooks/governing-docs.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/partial-fetches.py",
+   "to": "skills/hooks/hook_log.py",
    "kind": "calls"
   },
   {

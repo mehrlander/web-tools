@@ -142617,6 +142617,17 @@
 
 ["comment","A part brings its members' starting values, so one set before it opens is lost.",[],[]]
 ]],
+["node/test/partial-fetches.test.mjs",[
+["header",[
+"skills/hooks/partial-fetches.py: the SessionStart hook that deletes the",
+"tmp_pack_* files interrupted git fetches leave. Driven as a subprocess on a",
+"scratch workspace, with a scratch folder standing in for /proc."
+],[],[]],
+
+["comment","A workspace holding one checkout, and the processes a test says are running.",[],[]],
+
+["comment","sparse, so it takes no disk",[],[]]
+]],
 ["node/test/passage-reading-check.test.mjs",[
 ["header",[
 "skills/passage-reading/scripts/check.py: the worked example passes, and a",
@@ -189625,6 +189636,47 @@
 
 ["comment","the gate failing must never block a merge",[],[]]
 ]],
+["skills/hooks/partial-fetches.py",[
+["header",[
+"SessionStart (startup, resume), cloud containers only: delete the partial",
+"downloads that interrupted git fetches left behind.",
+"",
+"WHY. git writes an incoming pack to objects/pack/tmp_pack_* and renames it when",
+"the transfer finishes. A fetch cut off partway leaves the file, and git removes",
+"it only in a gc, which a short-lived checkout seldom reaches. On 2026-12-27 one",
+"five-day-old container held 14 of them, 12.5 GB of web-tools-private's 32 GB",
+".git, with 11 GB of disk left. python/sandbox-sizes.py reports the files.",
+"",
+"WHAT IT DELETES. In the project root, its children and its siblings, each that",
+"is a git checkout: regular files named tmp_pack_* directly in the repository's",
+"objects/pack, last modified more than an hour ago. Nothing else, and no symlink",
+"is followed to reach one. Linked worktrees share their repository's objects, so",
+"each object directory is read once.",
+"",
+"WHEN. Only while no process in BUSY is running, read from /proc. Other hooks",
+"start a background fetch at session start, so with something to delete it waits",
+"up to WAIT seconds for them, then leaves the files for the next start. A process",
+"list it cannot read deletes nothing.",
+"",
+"It prints one line when it deleted something and nothing otherwise, and exits 0",
+"on any failure, so it never blocks a session start. PARTIAL_FETCH_PROC and",
+"PARTIAL_FETCH_WAIT replace /proc and WAIT, for the tests."
+],[],[]],
+
+["docstring","The objects/pack directory of each checkout in the workspace, once each.",[],[]],
+
+["comment","candidates() resolves links, so a linked folder can name a checkout elsewhere.",[],[]],
+
+["docstring","(path, bytes) for each partial download over AGE seconds old.",[],[]],
+
+["docstring",[
+"Whether a git process in BUSY is running. Any word of a git command line",
+"counts, so an option before the subcommand cannot hide it. True when the",
+"list names no process at all."
+],[],[]],
+
+["comment","it ended while the list was read",[],[]]
+]],
 ["skills/hooks/pr-conflict-hint.py",[
 ["header",[
 "UserPromptSubmit: tell the session when an open pull request for a branch it",
@@ -189795,8 +189847,9 @@
 "",
 "A shallow clone starts with no commit of background, so a plain fetch receives the",
 "branch's whole history (about 160 MB on 2026-12-22, against 77 MB for its tip). Each",
-"fetch cut off at git()'s timeout leaves a tmp_pack_* file that nothing removes. Later",
-"fetches start from BASE_REF. A full clone is left alone: --depth would make it shallow."
+"fetch cut off at git()'s timeout leaves a tmp_pack_* file, which partial-fetches.py",
+"deletes at a later session start. Later fetches start from BASE_REF. A full clone is",
+"left alone: --depth would make it shallow."
 ],[],[]],
 
 ["docstring",[
