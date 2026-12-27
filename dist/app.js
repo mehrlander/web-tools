@@ -75419,7 +75419,7 @@ const sitePage = (path) => {\n\
  \n\
  \n\
 \n\
-const framedHtml = (html) => html.replace(/^(?:(?:\\s|<!--(?:(?!-->)[^])*-->)*<!doctype[^>]*>)?/i, (start) => start + `<script>addEventListener('click', (e) => {\n\
+const framedHtml = (html) => String(html ?? '').replace(/^(?:(?:\\s|<!--(?:(?!-->)[^])*-->)*<!doctype[^>]*>)?/i, (start) => start + `<script>addEventListener('click', (e) => {\n\
   const a = e.target.closest?.('a[href^=\"#\"]');\n\
   if (!a || e.defaultPrevented) return;\n\
   e.preventDefault();\n\
