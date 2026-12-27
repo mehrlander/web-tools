@@ -384,7 +384,7 @@ test('each Records filter leaves its rows, and the others count what they would 
   assert.equal(pills('Relation')[0], 'same 3', 'a field one program keeps has nothing to be the same as');
   same.click();
   await until(() => rows() === 'title,model,branch', 'the fields that compare as the same');
-  assert.deepEqual(pills('Relation'), ['same 3', 'analog 1', 'native 1'], 'what each of the others would leave');
+  assert.deepEqual(pills('Relation'), ['same 3', 'analog 1', "[A provider's own material] native 1"], 'what each of the others would leave');
   assert.deepEqual(pills('Kept by'), ['Claude + Codex 2', 'Claude only 0', 'All three 1']);
   m.el.querySelector('input[type="checkbox"]').click();
   await until(() => rows() === 'model', 'the one renamed');
