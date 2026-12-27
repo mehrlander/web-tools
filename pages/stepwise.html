@@ -78,14 +78,15 @@
   its ref, else in mehrlander/web-tools on main; relative links in the text
   resolve against it the same way.
 
+  With neither address the title is a picker over the bundled runs (RUNS).
+
   The page is a list over a detail, kits/linked-swiper.js mounted as
-  pages/inspection.html mounts it (html-style rule 11): the steps as rows, each
-  with its stage, its maker and, where it has builds, numbered tabs for them;
-  the current step's detail below, beside the list on a wide screen. A step's
-  builds are sub-items that are places in its card (swipeDeck.core `card`), so
-  moving between them redraws the card in place. The detail's head row holds
-  the button group that steps through every place, builds and steps alike; a
-  swipe on the detail and the arrow keys do the same.
+  pages/inspection.html mounts it (html-style rule 11): the steps as rows under
+  their stage, each with its maker and, where it has builds, how many; the
+  current step's detail below, beside the list on a wide screen. A step opens
+  with every build shown. The control in the detail's head row that names them
+  takes them back to the start and brings them in one at a time; the arrows
+  there, a swipe on the detail and the arrow keys move by step.
 -->
 <script>window.__depsReady = new Promise(r => { window.__depsDone = r; });</script>
 <script type="module">
@@ -183,6 +184,26 @@ document.addEventListener('alpine:init', () => {
     kept: { cls: 'badge-ghost', icon: 'ph-anchor-simple', label: 'kept' },
   };
   const MARK = 'rounded-sm underline decoration-2 underline-offset-4 cursor-pointer';
+  // A step's builds, by kind.
+  const KIND = {
+    turns: { noun: 'turn', icon: 'ph-users-three' },
+    comments: { noun: 'comment', icon: 'ph-chat-circle-dots' },
+    bullets: { noun: 'point', icon: 'ph-list-bullets' },
+  };
+  // Who made a step, as [maker, comments]: a review's reviewers, each with how
+  // many it made.
+  const makers = s => {
+    const m = new Map();
+    for (const c of s.comments) { const k = c.by === 'proxy' ? 'proxy' : 'critic'; m.set(k, (m.get(k) || 0) + 1); }
+    return m.size ? [...m] : [[BY[s.by] ? s.by : 'session', 0]];
+  };
+  // A review's note may only repeat its counts, which the badges carry.
+  const noteOf = s => String(s.note || '').replace(/^(Review): critic \d+, proxy \d+\.$/, '$1');
+  // The runs bundled with the page, under demos/.
+  const RUNS = [
+    { file: 'stepwise-writing-sprint', title: 'Writing Sprint, run 5 (2026-11-25)' },
+    { file: 'stepwise-writing-sprint-run4', title: 'Writing Sprint, run 4 (2026-11-24)' },
+  ];
   const calm = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // A comment's quote in rendered text. The quote is from the source, so its
@@ -227,22 +248,19 @@ document.addEventListener('alpine:init', () => {
   }
 
   Alpine.data('stepwise', () => ({
-    // `cur` is a PLACE: a step, or one build of a step. places[] maps it to
-    // { step, b }, b the builds shown.
-    B: null, err: '', cur: 0, places: [], swiper: null, peeves: new Map(), peeveRef: 'main', repo: 'mehrlander/web-tools', ref: 'main', entered: -1,
+    // `cur` is the step. `shown` is the number of its builds shown while they
+    // are brought in one at a time, or null: all of them.
+    B: null, err: '', cur: 0, shown: null, run: '', swiper: null, peeves: new Map(), peeveRef: 'main', repo: 'mehrlander/web-tools', ref: 'main', entered: -1,
+    runs: RUNS,
     get n() { return this.B ? this.B.steps.length : 0; },
     get fileUrl() { return this.B?.file ? window.RepoAddress.github.blob(this.repo, this.ref, this.B.file) : ''; },
-    get step() { return this.places[this.cur]?.step ?? 0; },
-    get b() { return this.places[this.cur]?.b ?? 0; },
+    get step() { return this.cur; },
     // A step's builds (`kind`, `units`, set in init): a panel's turns, the
-    // first shown on arrival; a review's comments; the bullets the owner adds
-    // to the request, or an intent step's Asked and Wants bullets, none shown
-    // on arrival.
+    // first of which is always shown; a review's comments; the bullets the owner
+    // adds to the request, or an intent step's Asked and Wants bullets. `lo` is
+    // where bringing them in one at a time starts.
     lo(st) { return st.kind === 'turns' ? Math.min(1, st.units) : 0; },
     hi(st) { return st.kind ? st.units : 0; },
-    get buildsMore() { return this.B ? this.hi(this.B.steps[this.step]) > this.lo(this.B.steps[this.step]) : false; },
-    placeOf(k, sub) { const st = this.B.steps[k]; return this.first(k) + Math.max(0, (sub ?? this.lo(st)) - this.lo(st)); },
-    first(k) { return this.places.findIndex(p => p.step === k); },
     get stage() { return this.B ? this.B.steps[this.step].stage : ''; },
     // The last step before i in a stage, or -1.
     before(i, stage) {
@@ -269,8 +287,7 @@ document.addEventListener('alpine:init', () => {
         else if (s.stage === 'intent') { s.kind = 'bullets'; s.units = bullets(split(s.payload).body); }
         if (!s.units) s.kind = null;
       });
-      this.places = this.B.steps.flatMap((s, k) => Array.from({ length: this.hi(s) - this.lo(s) + 1 }, (_, x) => ({ step: k, b: this.lo(s) + x })));
-      this.cur = this.stepOf();
+      ({ step: this.cur, shown: this.shown } = this.stepOf());
       if (this.B.steps.some(s => s.comments.some(c => c.peeve))) {
         try { await this.loadPeeves(); } catch (e) { /* the pills keep their ids and lose their names */ }
       }
@@ -281,122 +298,90 @@ document.addEventListener('alpine:init', () => {
         // is on it (swipeDeck.keys); these reach it from anywhere else.
         if (e.defaultPrevented || !this.swiper) return;
         const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-        const to = { Home: 0, End: this.places.length - 1 }[e.key];
+        const to = { Home: 0, End: this.n - 1 }[e.key];
         if (d == null && to == null) return;
         e.preventDefault();
         if (d) this.swiper.step(d); else this.go(to);
       });
-      window.addEventListener('hashchange', () => { const s = this.stepOf(); if (s !== this.cur) this.go(s); });
+      window.addEventListener('hashchange', () => { const s = this.stepOf(); if (s.step !== this.cur) this.go(s.step); this.build(s.shown); });
     },
 
     // THE LIST OVER THE DETAIL, kits/linked-swiper.js as pages/inspection.html
-    // mounts it: the steps as rows, each step's builds as sub-items that are
-    // places in its card, so a step's builds have numbered tabs on its row and
-    // a move between them redraws the card in place. The head row's button
-    // group steps through every place, builds and steps alike; a swipe on the
-    // card does the same.
+    // mounts it: the steps as rows, one card a step.
     mount() {
       const list = this.$refs.list, steps = this.B.steps;
       list.setAttribute('role', 'listbox');
       list.setAttribute('aria-label', 'Steps');
+      const badge = ([k, n]) => `<span class="badge badge-sm ${BY[k].badge} flex-none gap-0.5 px-1.5 tabular-nums" aria-label="${esc(k + (n ? ' ' + n : ''))}" data-title-tip="${esc(k)}"><i class="ph ${BY[k].icon}"></i>${n || ''}</span>`;
       list.innerHTML = steps.map((s, k) => {
-        const who = by(s), st = STAGE[s.stage];
-        return `<div role="option" tabindex="-1" data-step="${k}" aria-selected="false"
-          class="flex min-h-10 cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-1 outline-none hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-selected:bg-primary/10">
-          <span class="w-5 flex-none text-right font-mono text-xs tabular-nums text-base-content/50">${k + 1}</span>
-          <i class="ph ${st.icon} flex-none text-base-content/60" data-title-tip="${esc(st.label)}"></i>
-          <span class="badge badge-xs ${who.badge} flex-none px-1" data-title-tip="${esc(s.by || 'session')}"><i class="ph ${who.icon}"></i></span>
-          <span class="min-w-0 flex-1 truncate text-sm">${esc(s.note || '')}</span>
-          <span data-ls-tabs></span></div>`;
+        const many = s.kind && s.kind !== 'comments'
+          ? `<span class="flex flex-none items-center gap-0.5 text-sm tabular-nums text-base-content/70" aria-label="${esc(window.plural(s.units, KIND[s.kind].noun))}" data-title-tip="${esc(window.plural(s.units, KIND[s.kind].noun))}"><i class="ph ${KIND[s.kind].icon}"></i>${s.units}</span>` : '';
+        const top = k && steps[k - 1].stage === s.stage ? '' : `<div class="flex items-center gap-1.5 border-b border-base-200 bg-base-200 px-2.5 py-1 text-sm font-semibold"><i class="ph ${STAGE[s.stage].icon}"></i>${esc(STAGE[s.stage].label)}</div>`;
+        return `${top}<div role="option" tabindex="-1" data-step="${k}" aria-selected="false"
+          class="flex min-h-10 cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-1.5 outline-none hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-selected:bg-primary/10">
+          <span class="w-5 flex-none text-right font-mono text-xs tabular-nums text-base-content/70">${k + 1}</span>
+          <span class="min-w-0 flex-1 line-clamp-2 text-sm leading-5">${esc(noteOf(s))}</span>
+          ${many}${makers(s).map(badge).join('')}</div>`;
       }).join('');
-      const range = st => Array.from({ length: this.hi(st) - this.lo(st) + 1 }, (_, x) => this.lo(st) + x);
-      const NOUN = { turns: 'turn', comments: 'comment', bullets: 'point' };
       this.swiper = window.linkedSwiper.attach({
-        root: this.$refs.root, list, detail: this.$refs.card, key: 'step', noun: 'step', subNoun: 'build',
+        root: this.$refs.root, list, detail: this.$refs.card, key: 'step', noun: 'step',
         ids: () => steps.map((_, k) => String(k)), sel: () => String(this.step),
-        subs: id => { const st = steps[+id]; return this.hi(st) > this.lo(st) ? range(st) : []; },
-        selSub: () => (this.buildsMore ? this.b : undefined),
-        places: true, slideScroll: true, innerClass: 'w-full', slidePad: 'py-3',
-        // Side by side, the kit's own seam sets the list's width; stacked, the
-        // list's cap is --sw-list, which the row seam below sets.
-        dragSplitter: 'wt-stepwise-list-w', listMax: 'max-h-[var(--sw-list,38vh)]',
-        tab: (id, sub) => ({ label: String(sub), aria: `${sub} of ${this.hi(steps[+id])} ${NOUN[steps[+id].kind]}s shown` }),
-        head: ({ i, n, id, sub }) => this.head(i, n, +id, sub, NOUN),
-        body: (id, el, sub) => { this.render(this.placeOf(+id, sub), el); },
-        onPick: (id, via, sub) => {
-          this.cur = this.placeOf(+id, sub);
+        slideScroll: true, innerClass: 'w-full', slidePad: 'pt-3 pb-24',
+        // The kit's own seam: the list's width side by side, its height stacked.
+        dragSplitter: 'wt-stepwise-list-w',
+        head: ({ i, n, id }) => this.head(i, n, +id),
+        body: (id, el) => { this.render(+id, el); },
+        onPick: id => {
+          if (+id !== this.cur) {
+            // The step left goes back to whole.
+            const slide = this.slide(this.cur);
+            if (slide && this.shown != null) this.reveal(slide, this.B.steps[this.cur].units, false);
+            this.shown = null;
+          }
+          this.cur = +id;
           this.mark();
           this.enter(+id);
         },
       });
-      this.rowSeam();
+      this.$refs.card.addEventListener('click', e => {
+        const b = e.target.closest('[data-build]');
+        if (!b || b.disabled) return;
+        const s = this.B.steps[this.cur], d = b.dataset.build;
+        this.build(d === 'all' ? null : d === 'start' ? this.lo(s) : this.shown + +d);
+        this.$refs.card.querySelector(d === 'start' ? '[data-build="1"]' : `[data-build="${d === 'all' || this.shown == null ? 'start' : d}"]`)?.focus();
+      });
       requestAnimationFrame(() => requestAnimationFrame(() => this.enter(this.step)));
     },
-    // THE SEAM BETWEEN THE STACKED LIST AND THE DETAIL, kits/drag-splitter.js as
-    // lib/alpineComponents/user-call-form.js places its seam under the list of
-    // edits: the kit owns the gesture and the list's height is ours. A drag
-    // runs from the list's top to the foot of the page, so the pointer's place
-    // is the list's height, from one row up to the whole list, never so tall
-    // that the detail keeps under 160px. The height is kept in this browser on
-    // release; a double-click goes back to the default cap (38% of the view).
-    // It shows only while the list is stacked (the kit's data-ls-stacked).
-    rowSeam() {
-      const root = this.$refs.root, list = this.$refs.list, el = this.$refs.seam;
-      if (!window.dragSplitter || !el || this._seam) return;
-      const KEY = 'wt-stepwise-list-h', ROW = 40, KEEP = 160;
-      // Shown only while stacked. Inline, because drag-splitter's stylesheet is
-      // unlayered and outranks the `hidden` utility, as linked-swiper notes
-      // for its own seam.
-      const show = () => { el.style.display = root.hasAttribute('data-ls-stacked') ? '' : 'none'; };
-      new MutationObserver(show).observe(root, { attributes: true, attributeFilter: ['data-ls-stacked'] });
-      show();
-      const set = px => (px ? root.style.setProperty('--sw-list', px + 'px') : root.style.removeProperty('--sw-list'));
-      let h = 0;
-      try { h = +localStorage.getItem(KEY) || 0; } catch (e) {}
-      set(h);
-      // Measured from half the seam's height below the list's top, so the
-      // grip, which sits that far under the list's foot, does not jump when
-      // it is taken.
-      const span = () => {
-        const l = list.getBoundingClientRect(), b = root.getBoundingClientRect();
-        const top = l.top + el.getBoundingClientRect().height / 2;
-        return { top, bottom: b.bottom, height: Math.max(1, b.bottom - top), left: b.left, right: b.right, width: b.width };
-      };
-      const pct = px => px / span().height * 100;
-      this._seam = window.dragSplitter.attach(el, {
-        axis: 'row', from: 'start', label: 'Height of the list of steps',
-        bounds: span,
-        value: () => pct(list.getBoundingClientRect().height),
-        min: () => pct(ROW),
-        max: () => { const r = span(); return Math.max(pct(ROW), Math.min(list.scrollHeight, r.height - KEEP) / r.height * 100); },
-        onChange: p => { h = Math.round(p * span().height / 100); set(h); },
-        onCommit: () => { try { localStorage.setItem(KEY, String(h)); } catch (e) {} },
-      });
-      el.addEventListener('dblclick', () => {
-        h = 0; set(0);
-        try { localStorage.removeItem(KEY); } catch (e) {}
-        this._seam?.refresh?.();
-      });
+    slide(k) { return this.$refs.card?.querySelector(`.sd-track [data-step="${k}"]`); },
+    // Show b of the step's builds, or all of them (null).
+    build(b) {
+      const s = this.B.steps[this.cur];
+      if (!s.kind || s.units <= this.lo(s)) return;
+      this.shown = b == null ? null : Math.max(this.lo(s), Math.min(s.units, b));
+      const el = this.slide(this.cur);
+      if (el) this.reveal(el, this.shown ?? s.units, this.shown != null);
+      this.mark();
+      this.swiper.paint();
     },
-    // The detail's head row: the step's stage and maker, and the button group
-    // that steps through places, its middle the builds shown or the step.
-    head(i, n, k, sub, NOUN) {
-      const s = this.B.steps[k], st = STAGE[s.stage], who = by(s);
-      const lo = this.lo(s), hi = this.hi(s), b = sub ?? lo, more = hi > lo;
-      const noun = NOUN[s.kind];
-      const kindIcon = { turns: 'ph-users-three', comments: 'ph-chat-circle-dots', bullets: 'ph-list-plus' }[s.kind];
-      const back = more && b > lo ? `Previous ${noun}` : 'Previous step';
-      const fwd = more && b < hi ? `Next ${noun}` : 'Next step';
-      const btn = (d, ic, label, off) => `<button type="button" class="btn btn-sm join-item px-2.5" data-swipe-step="${d}" aria-label="${esc(label)}" data-title-tip="${esc(label)}"${off ? ' disabled' : ''}><i class="ph ${ic} text-base"></i></button>`;
-      const mid = more
-        ? `<i class="ph ${kindIcon}"></i><span>${b}/${hi}</span>`
-        : `<span>${k + 1}/${this.n}</span>`;
-      return `<div class="flex min-w-0 flex-1 items-center gap-2">
+    // The detail's head row: the step's stage and makers, its builds, and the
+    // arrows that move by step.
+    head(i, n, k) {
+      const s = this.B.steps[k], st = STAGE[s.stage], b = this.shown;
+      const badges = makers(s).map(([m]) => `<span class="badge badge-sm ${BY[m].badge} flex-none gap-1"><i class="ph ${BY[m].icon}"></i>${esc(m)}</span>`).join('');
+      const btn = (attr, ic, label, off) => `<button type="button" class="btn btn-sm join-item px-2.5" ${attr} aria-label="${esc(label)}" data-title-tip="${esc(label)}"${off ? ' disabled' : ''}><i class="ph ${ic} text-base"></i></button>`;
+      const cell = html => `<span class="join-item inline-flex min-w-[6.5ch] items-center justify-center gap-1 border border-base-300 bg-base-100 px-2 text-sm tabular-nums">${html}</span>`;
+      const K = KIND[s.kind], many = s.kind && s.units > this.lo(s) && window.plural(s.units, K.noun);
+      const builds = !many ? '' : b == null
+        ? `<button type="button" class="btn btn-sm btn-ghost flex-none gap-1.5 px-2 font-normal tabular-nums" data-build="start" aria-label="${esc(many)}, one at a time" data-title-tip="One at a time"><i class="ph ph-play"></i>${esc(many)}</button>`
+        : `<div class="join flex-none">${btn('data-build="-1"', 'ph-minus', `One ${K.noun} fewer`, b <= this.lo(s))}
+            ${cell(`<i class="ph ${K.icon}"></i>${b}/${s.units}`)}
+            ${btn('data-build="1"', 'ph-plus', `Next ${K.noun}`, b >= s.units)}${btn('data-build="all"', 'ph-x', `All ${many}`)}</div>`;
+      return `<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
           <span class="inline-flex min-w-0 items-center gap-1 text-sm text-base-content/70"><i class="ph ${st.icon}"></i><span class="truncate">${esc(st.label)}</span></span>
-          <span class="badge badge-sm ${who.badge} flex-none gap-1"><i class="ph ${who.icon}"></i>${esc(s.by || 'session')}</span></div>
-        <div class="join flex-none">${btn(-1, 'ph-caret-left', back, i <= 0)}
-          <span class="join-item inline-flex min-w-[6.5ch] items-center justify-center gap-1 border border-base-300 bg-base-100 px-2 font-mono text-xs tabular-nums text-base-content/70">${mid}</span>
-          ${btn(1, 'ph-caret-right', fwd, i >= n - 1)}</div>`;
+          ${badges}${builds}</div>
+        <div class="join flex-none">${btn('data-swipe-step="-1"', 'ph-caret-left', 'Previous step', i <= 0)}
+          ${cell(`${k + 1}/${this.n}`)}
+          ${btn('data-swipe-step="1"', 'ph-caret-right', 'Next step', i >= n - 1)}</div>`;
     },
 
     // skills/peeves/peeves.csv from web-tools: at the #src= ref when the payload
@@ -422,7 +407,8 @@ document.addEventListener('alpine:init', () => {
         try { B = JSON.parse((await new GH({ token: tokenNow(), repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text); }
         catch (e) { throw new Error(`Could not read ${spec}${tokenNow() ? '' : ' without a stored GitHub token'}: ${e.message}`); }
       } else {
-        const r = await fetch('demos/stepwise-writing-sprint.json');
+        this.run = RUNS.some(r => r.file === param('run')) ? param('run') : RUNS[0].file;
+        const r = await fetch(`demos/${this.run}.json`);
         if (!r.ok) throw new Error('No payload. Address one with #src=owner/repo@ref:path or #gz=…');
         B = await r.json();
       }
@@ -439,28 +425,23 @@ document.addEventListener('alpine:init', () => {
       return B;
     },
 
-    // The address as a place: &step=10 is step 10 unbuilt, &step=10.3 the
-    // same step with three comments shown.
+    // &step=10 is step 10, &step=10.3 the same step with three of its
+    // comments shown.
     stepOf() {
       const [s, b] = String(param('step') || '').split('.').map(x => parseInt(x, 10));
-      if (!Number.isFinite(s)) return 0;
-      const k = Math.max(0, Math.min(this.n - 1, s - 1));
-      const st = this.B.steps[k];
-      return this.first(k) + Math.max(0, Math.min(this.hi(st), Number.isFinite(b) ? b : this.lo(st)) - this.lo(st));
+      const step = Number.isFinite(s) ? Math.max(0, Math.min(this.n - 1, s - 1)) : 0;
+      const st = this.B.steps[step];
+      return { step, shown: Number.isFinite(b) && s && st.kind ? Math.max(this.lo(st), Math.min(st.units, b)) : null };
     },
     // Rewrites only `step`, so a #gz=, #src= or #gh= value keeps its own spelling.
     mark() {
       const parts = location.hash.slice(1).split('&').filter(p => p && !/^step=/.test(p));
-      parts.push('step=' + (this.step + 1) + (this.b > this.lo(this.B.steps[this.step]) ? '.' + this.b : ''));
+      parts.push('step=' + (this.step + 1) + (this.shown != null ? '.' + this.shown : ''));
       try { history.replaceState(history.state, '', '#' + parts.join('&')); } catch (e) {}
     },
-    go(i) {
-      const to = Math.max(0, Math.min(this.places.length - 1, i));
-      if (!this.swiper) return;
-      const { step, b } = this.places[to];
-      const st = this.B.steps[step];
-      this.swiper.pick(String(step), 'api', this.hi(st) > this.lo(st) ? b : undefined);
-    },
+    go(i) { this.swiper?.pick(String(Math.max(0, Math.min(this.n - 1, i))), 'api'); },
+    // Another bundled run, from its first step.
+    open(run) { location.hash = 'run=' + run; location.reload(); },
     // A step that opens a stage enters, each time the reader arrives on it.
     enter(i) {
       if (i === this.entered) return;
@@ -488,7 +469,7 @@ document.addEventListener('alpine:init', () => {
     },
     // The owner adding to the request: what was there, then the new lines,
     // untinted. Its top-level bullets are the step's builds.
-    build(host, was, added) {
+    grow(host, was, added) {
       host.innerHTML = this.html(was);
       const more = h('div');
       more.innerHTML = this.html(added);
@@ -504,13 +485,17 @@ document.addEventListener('alpine:init', () => {
       }
     },
 
-    // The owner's words, as a quotation.
+    // The owner's words, as a quotation; captioned where the card's head names
+    // someone else.
     quotation(owner) {
       const fig = h('figure', 'rounded-box border-l-4 border-info bg-base-200 py-3');
       const host = h('div', 'prose !max-w-none [--rl-wash:8%] px-4 text-base-content/80');
-      const cap = h('figcaption', 'px-4 pt-1 flex items-center gap-1.5 text-sm text-base-content/70');
-      cap.append(icon('ph-user'), owner || 'owner');
-      fig.append(icon('ph-quotes text-lg text-info px-4 block'), host, cap);
+      fig.append(icon('ph-quotes text-lg text-info px-4 block'), host);
+      if (owner) {
+        const cap = h('figcaption', 'px-4 pt-1 flex items-center gap-1.5 text-sm text-base-content/70');
+        cap.append(icon('ph-user'), owner);
+        fig.append(cap);
+      }
       return { el: fig, host };
     },
     // A container for earlier work kept in reach: collapsed, a tap to open.
@@ -578,12 +563,8 @@ document.addEventListener('alpine:init', () => {
       return box;
     },
 
-    // `i` is a place. A place on the step the slide already shows is a build:
-    // only the comments shown change.
-    render(at, el) {
-      const { step: i, b } = this.places[at];
-      el.__want = b;
-      if (el.dataset.step === String(i) && el.firstChild) { this.reveal(el, b, true); return; }
+    render(i, el) {
+      el.__want = i === this.cur && this.shown != null ? this.shown : this.B.steps[i].units;
       el.dataset.step = i;
       el.__shown = 0;
       el.__comments = null;
@@ -594,12 +575,12 @@ document.addEventListener('alpine:init', () => {
 
       // The step's note leads its detail; the head row above carries its stage
       // and maker.
-      el.replaceChildren(h('p', 'mx-4 sm:mx-8 mb-4 text-xl leading-8 font-semibold', s.note || ''));
+      el.replaceChildren(h('p', 'mx-4 sm:mx-8 mb-4 text-xl leading-8 font-semibold', noteOf(s)));
 
       // What came before, kept in reach.
       const req = st === 'request' ? -1 : this.before(i, 'request');
       if (req >= 0) {
-        const qn = this.quotation(this.B.steps[req].by);
+        const qn = this.quotation(this.B.steps[req].by || 'owner');
         el.append(this.folded('request', qn.el));
         this.draw(qn.host, this.B.steps[req].payload, this.B.steps[req].payload);
       }
@@ -616,7 +597,7 @@ document.addEventListener('alpine:init', () => {
 
       // The stage's own text.
       let main, host, front = null;
-      if (st === 'request') { const qn = this.quotation(s.by); main = h('div', 'mx-4 sm:mx-8'); main.append(qn.el); host = qn.host; }
+      if (st === 'request') { const qn = this.quotation(); main = h('div', 'mx-4 sm:mx-8'); main.append(qn.el); host = qn.host; }
       else if (st === 'outline') { const oc = this.outlineCard(true); main = h('div', 'mx-4 sm:mx-8'); main.append(oc.el); host = oc.host; }
       else {
         main = h('div');
@@ -656,8 +637,8 @@ document.addEventListener('alpine:init', () => {
         const build = st === 'request' && !fresh && now.body.startsWith(was.body);
         const cut = st === 'request' && fresh && s.kind === 'bullets' ? now.body.search(/^[-*+][ \t]/m) : -1;
         let units = null;
-        const jobs = [build ? (units = this.build(host, was.body, now.body.slice(was.body.length)), null)
-          : cut > 0 ? (units = this.build(host, now.body.slice(0, cut), now.body.slice(cut)), null)
+        const jobs = [build ? (units = this.grow(host, was.body, now.body.slice(was.body.length)), null)
+          : cut > 0 ? (units = this.grow(host, now.body.slice(0, cut), now.body.slice(cut)), null)
           : this.draw(host, was.body, now.body)];
         if (outlineHost) jobs.push(this.draw(outlineHost, this.B.steps[ol].payload, this.B.steps[ol].payload));
         await Promise.all(jobs);
@@ -840,25 +821,27 @@ document.addEventListener('alpine:init', () => {
 </script>
 </head>
 <body class="bg-base-100 text-base-content">
-<div x-data="stepwise()" class="fixed inset-0 grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
+<div x-data="stepwise()" class="fixed inset-x-0 top-0 bottom-[var(--deck-bottom,0px)] grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
 
-  <header class="border-b border-base-300 px-4 py-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+  <header class="border-b border-base-300 px-4 py-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
     <i class="ph ph-stairs text-xl"></i>
     <div class="min-w-0">
-      <h1 class="font-semibold text-lg truncate" x-text="B ? B.title : 'Stepwise'"></h1>
+      <h1 x-show="!run" class="font-semibold text-lg truncate" x-text="B ? B.title : 'Stepwise'"></h1>
+      <h1 x-show="run" class="min-w-0">
+        <select class="select select-ghost h-8 w-auto max-w-full truncate pl-0 pr-7 text-lg font-semibold" aria-label="Run" @change="open($event.target.value)">
+          <template x-for="r in runs" :key="r.file"><option :value="r.file" :selected="r.file === run" x-text="r.title"></option></template>
+        </select>
+      </h1>
       <a x-show="fileUrl" :href="fileUrl" target="_blank" rel="noopener"
          class="block truncate font-mono text-xs text-base-content/60 hover:underline" x-text="B?.file"></a>
     </div>
-    <span x-show="B" class="min-w-[7ch] text-right tabular-nums text-sm text-base-content/70" x-text="(step + 1) + ' / ' + n"></span>
   </header>
 
   <main class="min-h-0 min-w-0 grid grid-cols-[minmax(0,1fr)] p-2">
     <div x-show="err" class="px-4 py-3 text-error" x-text="err"></div>
     <div x-show="!B && !err" class="grid place-items-center"><span class="loading loading-dots loading-lg text-primary"></span></div>
-    <!-- Stacked (data-ls-stacked), a third row holds the seam between the list and the detail. -->
-    <div x-ref="root" x-show="B" class="min-h-0 min-w-0 data-ls-stacked:grid-rows-[auto_12px_minmax(0,1fr)] data-ls-stacked:gap-y-0">
+    <div x-ref="root" x-show="B" class="min-h-0 min-w-0">
       <div x-ref="list"></div>
-      <div x-ref="seam" class="h-3"></div>
       <div x-ref="card"></div>
     </div>
   </main>
