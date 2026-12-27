@@ -40,6 +40,8 @@ export default async function (page) {
     const got = empty(url);
     return route.fulfill({ ...got, headers: { ...headers, ...got.headers } });
   });
+  // A wait that names itself, since a timeout says only that one ran out.
+  const until = (what, see, arg) => page.waitForFunction(see, arg).catch((e) => { throw new Error(what + ': ' + String(e.message).split('\n')[0]); });
   const quiet = async () => { now(); while (open > 0 && Date.now() - last < 3000 || Date.now() - last < 120) await page.waitForTimeout(30); };
   const visit = async (view) => {
     await page.evaluate((to) => { history.pushState(null, '', location.pathname + to); return window.__app.restoreFromUrl(); }, '?view=' + view);
@@ -68,20 +70,22 @@ export default async function (page) {
   await page.locator('[data-token-box] button').click();
   await page.locator('dd', { hasText: 'accepted as someone' }).waitFor();
   await page.locator('a', { hasText: 'Back to Tending' }).click();
-  await page.waitForFunction(() => window.__app.view === 'tending');
+  await until('Back opens Tending', () => window.__app.view === 'tending');
   assert.deepEqual(await asking(), {}, 'no view still asks');
   assert.ok(await page.evaluate(() => window.__same), 'the app was not loaded again');
 
   await visit('map&tab=kits');
   const box = () => page.evaluate(() => document.querySelector('main input[placeholder^="Kits by"]')?.value), offer = page.locator('[data-read-offer]');
   // Typed in the header's find box, once that has found the view's, which it writes to.
-  await page.waitForFunction(() => document.getElementById('find-pill-box')?.placeholder.startsWith('Kits by'));
-  await page.keyboard.type('swipe');
-  await page.waitForFunction(() => document.querySelector('main input[placeholder^="Kits by"]')?.value === 'swipe');
+  await until('the header finds the box of the view', () => document.getElementById('find-pill-box')?.placeholder.startsWith('Kits by'));
+  await page.keyboard.press('s');   // the first key opens the box, and the rest go into it
+  await until('the header\'s box has the first letter and the caret', () => document.activeElement?.id === 'find-pill-box' && document.activeElement.value === 's');
+  await page.keyboard.type('wipe');
+  await until('the view\'s box has the word', () => document.querySelector('main input[placeholder^="Kits by"]')?.value === 'swipe');
   await page.evaluate((t) => window.ghAuth.save(t), TOKENS[1]);
   await offer.waitFor();
   assert.equal(await box(), 'swipe', 'what was typed stays');
   await offer.locator('button', { hasText: 'Read again' }).click();
   await offer.waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => document.querySelector('main input[placeholder^="Kits by"]')?.value === '');
+  await until('Read again empties the box', () => document.querySelector('main input[placeholder^="Kits by"]')?.value === '');
 }
