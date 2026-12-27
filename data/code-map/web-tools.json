@@ -398,7 +398,7 @@
    "family": "pages:prebuild",
    "lines": 917,
    "bytes": 62680,
-   "tests": 0,
+   "tests": 1,
    "boot": "prebuild",
    "reads": [
     "skills/passage-reading/references/skill-prefs-description.json"
@@ -2899,7 +2899,7 @@
    "family": "alpineComponents/tools",
    "lines": 421,
    "bytes": 27575,
-   "tests": 127,
+   "tests": 129,
    "bundle": {
     "app": {
      "raw": 22471,
@@ -3281,7 +3281,7 @@
    "family": "alpineComponents/lists-view",
    "lines": 98,
    "bytes": 5975,
-   "tests": 7,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 3532,
@@ -5735,7 +5735,7 @@
    "family": "shared:both",
    "lines": 256,
    "bytes": 13867,
-   "tests": 47,
+   "tests": 48,
    "bundle": {
     "app": {
      "raw": 9694,
@@ -8292,7 +8292,7 @@
    "family": "scripts:.github/workflows",
    "lines": 305,
    "bytes": 15847,
-   "tests": 10,
+   "tests": 11,
    "invocation": "ci:pull_request+push+workflow_dispatch"
   },
   {
@@ -9165,7 +9165,7 @@
    "family": "scripts:node",
    "lines": 32,
    "bytes": 1763,
-   "tests": 286,
+   "tests": 289,
    "invocation": "imported"
   },
   {
@@ -9928,8 +9928,8 @@
    "path": "skills/hooks/account-skills.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 337,
-   "bytes": 15057,
+   "lines": 344,
+   "bytes": 15491,
    "tests": 1,
    "invocation": "hook:SessionStart"
   },
@@ -9964,8 +9964,8 @@
    "path": "skills/hooks/context-size-hint.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 127,
-   "bytes": 4589,
+   "lines": 128,
+   "bytes": 4651,
    "tests": 1,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -9973,8 +9973,8 @@
    "path": "skills/hooks/default-files-hint.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 160,
-   "bytes": 6928,
+   "lines": 158,
+   "bytes": 6760,
    "tests": 1,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -9991,8 +9991,8 @@
    "path": "skills/hooks/environment-report.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 26,
-   "bytes": 1230,
+   "lines": 31,
+   "bytes": 1475,
    "tests": 1,
    "invocation": "hook:SessionStart"
   },
@@ -10009,10 +10009,19 @@
    "path": "skills/hooks/held-edits.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 329,
-   "bytes": 14608,
+   "lines": 434,
+   "bytes": 18624,
    "tests": 4,
    "invocation": "hook:PreToolUse"
+  },
+  {
+   "path": "skills/hooks/hook_log.py",
+   "layer": "script",
+   "family": "scripts:skills/hooks",
+   "lines": 62,
+   "bytes": 2399,
+   "tests": 0,
+   "invocation": "imported"
   },
   {
    "path": "skills/hooks/idle-prod.py",
@@ -10027,8 +10036,8 @@
    "path": "skills/hooks/inquiry-pending.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 123,
-   "bytes": 4945,
+   "lines": 120,
+   "bytes": 4937,
    "tests": 1,
    "invocation": "hook:SessionStart"
   },
@@ -10036,9 +10045,9 @@
    "path": "skills/hooks/invocation.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 162,
-   "bytes": 6879,
-   "tests": 1,
+   "lines": 165,
+   "bytes": 7018,
+   "tests": 2,
    "invocation": "hook:UserPromptSubmit"
   },
   {
@@ -10108,8 +10117,8 @@
    "path": "skills/hooks/pr-conflict-hint.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 183,
-   "bytes": 6669,
+   "lines": 191,
+   "bytes": 7107,
    "tests": 3,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -10144,8 +10153,8 @@
    "path": "skills/hooks/reading-column.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 224,
-   "bytes": 10023,
+   "lines": 215,
+   "bytes": 8999,
    "tests": 1,
    "invocation": "npm:reading-column"
   },
@@ -10171,8 +10180,8 @@
    "path": "skills/hooks/session-activity.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 274,
-   "bytes": 12344,
+   "lines": 275,
+   "bytes": 12405,
    "tests": 1,
    "invocation": "hook:SessionEnd"
   },
@@ -10207,8 +10216,8 @@
    "path": "skills/hooks/standing-compact-window.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 158,
-   "bytes": 5829,
+   "lines": 159,
+   "bytes": 5897,
    "tests": 1,
    "invocation": "hook:SessionStart"
   },
@@ -10216,8 +10225,8 @@
    "path": "skills/hooks/standing-context.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 178,
-   "bytes": 7850,
+   "lines": 179,
+   "bytes": 7911,
    "tests": 2,
    "invocation": "hook:SessionStart"
   },
@@ -10234,8 +10243,8 @@
    "path": "skills/hooks/standing-sessions.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 411,
-   "bytes": 19513,
+   "lines": 439,
+   "bytes": 20964,
    "tests": 5,
    "invocation": "hook:SessionStart"
   },
@@ -10252,8 +10261,8 @@
    "path": "skills/hooks/stat-cards.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 85,
-   "bytes": 3158,
+   "lines": 88,
+   "bytes": 3308,
    "tests": 1,
    "invocation": "npm:stat-cards"
   },
@@ -10261,8 +10270,8 @@
    "path": "skills/hooks/topic-context.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 535,
-   "bytes": 26075,
+   "lines": 545,
+   "bytes": 26938,
    "tests": 2,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -12395,6 +12404,7 @@
     "skills/hooks/environment-report.sh",
     "skills/hooks/governing-docs.py",
     "skills/hooks/held-edits.py",
+    "skills/hooks/hook_log.py",
     "skills/hooks/idle-prod.py",
     "skills/hooks/inquiry-pending.py",
     "skills/hooks/invocation.py",
@@ -19636,6 +19646,16 @@
    "kind": "calls"
   },
   {
+   "from": "skills/hooks/context-size-hint.py",
+   "to": "skills/hooks/hook_log.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/default-files-hint.py",
+   "to": "skills/hooks/hook_log.py",
+   "kind": "calls"
+  },
+  {
    "from": "skills/hooks/doc-route.py",
    "to": "skills/hooks/governing-docs.py",
    "kind": "calls"
@@ -19661,6 +19681,16 @@
    "kind": "calls"
   },
   {
+   "from": "skills/hooks/inquiry-pending.py",
+   "to": "skills/hooks/hook_log.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/invocation.py",
+   "to": "skills/hooks/hook_log.py",
+   "kind": "calls"
+  },
+  {
    "from": "skills/hooks/merge-gate.py",
    "to": "skills/hooks/doc-route.py",
    "kind": "calls"
@@ -19672,12 +19702,32 @@
   },
   {
    "from": "skills/hooks/pr-conflict-hint.py",
+   "to": "skills/hooks/hook_log.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/pr-conflict-hint.py",
    "to": "skills/hooks/pr_cache.py",
    "kind": "calls"
   },
   {
    "from": "skills/hooks/reading-column-guard.sh",
    "to": "skills/hooks/reading-column.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/session-activity.py",
+   "to": "skills/hooks/hook_log.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/standing-compact-window.py",
+   "to": "skills/hooks/hook_log.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/standing-context.py",
+   "to": "skills/hooks/hook_log.py",
    "kind": "calls"
   },
   {
@@ -19697,6 +19747,11 @@
   },
   {
    "from": "skills/hooks/standing-sessions.py",
+   "to": "skills/hooks/hook_log.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/standing-sessions.py",
    "to": "skills/hooks/session-detail-caption.py",
    "kind": "calls"
   },
@@ -19708,6 +19763,11 @@
   {
    "from": "skills/hooks/stat-cards.py",
    "to": "skills/hooks/reading-column.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/topic-context.py",
+   "to": "skills/hooks/hook_log.py",
    "kind": "calls"
   },
   {

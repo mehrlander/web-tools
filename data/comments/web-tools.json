@@ -119427,7 +119427,7 @@
 
 ["comment",[
 "The baked form of a page that pulls Alpine and Tabulator, each a stand-in",
-"file holding PAYLOAD."
+"file holding PAYLOAD, and what the script printed. `npx` stands in for Tailwind's command."
 ],[],[]],
 
 ["comment","swapIcons as the script holds it, over a one-icon core.",[],[]]
@@ -123956,11 +123956,6 @@
 "isMeta user message whose text opens with the base directory."
 ],[],[]],
 
-["comment",[
-"Python writes default/__pycache__/ when a hook imports cite_kinds.py. Its",
-"bytes differ between two copies of one source, and one copy may lack it."
-],[],[]],
-
 ["comment","The JSON array is no payload at all, so the hook raises on it.",[],[]]
 ]],
 ["node/test/derived-csv-merge.test.mjs",[
@@ -126606,7 +126601,9 @@
 "version of it built the container. The script's own contract (it records",
 "itself to ~/.claude/environment-setup.ran) is held by running it with stand-ins",
 "for `claude` and `git`. Both run against a temporary HOME."
-],[],[]]
+],[],[]],
+
+["comment","own way: the file is what the hook wrote about its own failure, not code.",[],[]]
 ]],
 ["node/test/errands.test.mjs",[
 ["header",[
@@ -133602,6 +133599,12 @@
 ["comment",[
 "A fake GH over a nested tree. `limit` is how many entries a recursive read",
 "may return before it reports `truncated`, standing in for GitHub's 100,000."
+],[],[]]
+]],
+["node/test/file-retrieval.test.mjs",[
+["header",[
+"skills/file-retrieval: corpus_search.py and read_doc.py run from where the",
+"plugin puts them, a folder in no repository, on the project the session is in."
 ],[],[]]
 ]],
 ["node/test/file-review-card.test.mjs",[
@@ -141640,7 +141643,12 @@
 "skills/passage-reading/scripts/check.py: the worked example passes, and a",
 "link end that cuts an atom short is refused. A link end is a whole atom or",
 "a mention (docs/envelopes/passage-reading.md, \"A sentence\")."
-],["docs/envelopes/passage-reading.md"],[]]
+],["docs/envelopes/passage-reading.md"],[]],
+
+["comment",[
+"check.py prints the cards before the page draws them, so what each sentence",
+"carries in is worked out twice, here and in index() of the page."
+],[],[]]
 ]],
 ["node/test/paste-session-branch.test.mjs",[
 ["header",[
@@ -143884,8 +143892,8 @@
 "the watched files since a date, a commit once for each watched entry it",
 "touched, a folder entry covering the files under it, and leaves out the",
 "commits that touch nothing watched. A watched registry whose every column",
-"is computed is left out and named, and a shallow checkout is deepened to",
-"the window, without blobs, before the count."
+"is computed is left out and named, and a shallow checkout is left as it is",
+"while its main is read elsewhere, back to the window, without blobs."
 ],[],[]],
 
 ["comment","The registry tables every reporting repository holds.",[],[]],
@@ -143894,7 +143902,7 @@
 
 ["comment","One commit touching two files under a folder entry raises its row by one.",[],[]],
 
-["comment","A clone cut at its newest commit is deepened to the window, blobless.",[],[]],
+["comment","A clone cut at its newest commit has the whole window counted, and is left as it was.",[],[]],
 
 ["comment",[
 "A session's clone maps only main, so a fetch of another ref never makes",
@@ -154287,8 +154295,6 @@
 
 ["comment","A session that took a role back is its holder again, though `past` still lists it.",[],[]],
 
-["comment","Where GitHub does not answer, the checkout gives the first line and no second.",[],[]],
-
 ["comment","The checkout names this session as Code's holder; main, as saved, names another.",[],[]],
 
 ["comment","a session start saves what main declares",[],[]]
@@ -154511,7 +154517,9 @@
 "fails the suite the same as one in pages/."
 ],[],[]],
 
-["comment","stat-card-ok: the fixture this file tests on",[],[]]
+["comment","stat-card-ok: the fixture this file tests on",[],[]],
+
+["comment","stat-card-ok: the fixture this case tests on",[],[]]
 ]],
 ["node/test/state-feeds.test.mjs",[
 ["header",[
@@ -155660,6 +155668,14 @@
 ["comment",[
 "The hours are a choice and the timezone is the reader's. A shaded band that",
 "says neither invites being read as a fact about the record."
+],[],[]]
+]],
+["node/test/store-main.test.mjs",[
+["header",[
+"skills/notes/store_main.py, through the three scripts that save with it:",
+"note.py, board.py and finds.py keep their files on main of a store that many",
+"sessions write to at once. A git that fails on cue stands in for a dropped",
+"connection, a refusal, a lost answer and another writer."
 ],[],[]]
 ]],
 ["node/test/stranded-titles.test.mjs",[
@@ -185059,7 +185075,12 @@
 
 ["comment","runtime libraries we know how to inline: npm name -> dist file(s). Extend this map to add a library.",[],[]],
 
-["comment","swap bucket: <i class=\"ph ph-name ...\"></i> -> inline svg, carrying any extra attrs (e.g. :class) onto the svg",[],[]],
+["comment",[
+"swap bucket: <i class=\"ph ph-name ...\"></i> -> inline svg, carrying any extra attrs (e.g. :class) onto the svg",
+"Attributes are read as quoted strings, since a condition can hold a >, and class",
+"as a whole name, since :class holds a condition. An icon whose :class picks the",
+"picture stays as it is, and the last lines printed name it."
+],[],[]],
 
 ["comment","combine names we already handle (so they are not reported as unknown)",[],[]],
 
@@ -185073,6 +185094,8 @@
 ["comment","only on real Tailwind/daisyUI presence",[],[]],
 
 ["comment","strip the CDN tags we are about to replace",[],[]],
+
+["comment","Alpine from any site, by its package's whole name: @alpinejs/sort and its like stay.",[],[]],
 
 ["comment",[
 "The Tailwind CLI needs real files to scan, so the compile writes three",
@@ -185097,7 +185120,9 @@
 "as a string replacement that becomes `${n}`, so $el, $refs, $dispatch, $watch",
 "and $nextTick all silently register without their $ and read as undefined in",
 "every expression. A function replacer is passed through verbatim."
-],[],[]]
+],[],[]],
+
+["comment","What the page still needs the network for, or shows as nothing. Ordinary links do not count.",[],[]]
 ]],
 ["skills/caveman/demo.html",[
 ["comment","This is the skill's published example, not a claim that a model was run here.",[],[]]
@@ -185138,6 +185163,8 @@
 "\"page\"; the difference is that the repo defines one. So declaration is ground",
 "truth and frequency is only a tiebreak."
 ],[],[]],
+
+["comment","A path, or a bare word, which is looked up only where it has an extension.",[],[]],
 
 ["comment",[
 "Field names from a template are declared vocabulary but not terms of art. They",
@@ -185188,6 +185215,8 @@
 
 ["comment","1. Repo paths named without a link. Decidable, so it leads.",[],[]],
 
+["comment","a bare file name; one that several files share names none of them",[],[]],
+
 ["comment","2. Declared terms used without a handle at first mention.",[],[]],
 
 ["comment","graded by the reader, unknown to the index",[],[]],
@@ -185226,7 +185255,7 @@
 "  `#heading=<slug>` (Markdown section), `#column=<name>` (CSV column),",
 "  `#html-id=<id>` (HTML element). A fragment row refines its file row.",
 "",
-"Controlled vocabularies (validated hard; controlling fields):",
+"Controlled vocabularies (`verify` reports any other word, and does not stop on it):",
 "  creation_mode: supplied | mechanical | human-authored | model-authored",
 "                 | hybrid-authored | mixed",
 "  analysis_use:  concept-vocabulary | prose-review | semantic-search",
@@ -185246,6 +185275,8 @@
 ["comment","dirs pre-sorted longest first",[],[]],
 
 ["docstring","Resolve a locator to text; None when it cannot be extracted.",[],[]],
+
+["comment","A # line inside a code block is a comment, not a heading.",[],[]],
 
 ["docstring",[
 "(row, text) pairs for one analysis_use. Directory rows expand to",
@@ -186027,8 +186058,12 @@
 ]],
 ["skills/documentation/matters.py",[
 ["header",[
-"matters.py: the matter store, one `matter/1` file per matter in",
-"web-tools-private's matters/ folder on main. doc-release.py loads it.",
+"matters.py: the `matter/1` record, which doc-hold.py loads.",
+"",
+"The store of them, matters/ in web-tools-private, closed on 2026-12-24, when",
+"each became a numbered proposition (propositions.py). In use here still are the",
+"checks and the matching of edits, which a proposition borrows with the fields",
+"it takes over, and the ids the old records are read by.",
 "",
 "A matter is why a set of held documentation edits was made. It covers edits",
 "in one or more held releases (doc-holds/<id>.json, or doc-releases/ until the move), and one release can",
@@ -186316,7 +186351,9 @@
 ["comment",[
 "The matter's rules, on a record that names one release whatever the",
 "proposition holds: it may have no document yet."
-],[],[]]
+],[],[]],
+
+["comment","An entry whose edits are no list cannot be read as a hold, so it is read without them.",[],[]]
 ]],
 ["skills/file-retrieval/corpus_search.py",[
 ["header",[
@@ -186339,12 +186376,16 @@
 "                     prints an explicit note so it never reads as exhaustive.",
 "    --meta-only      One line per hit, no snippets.",
 "    --source NAME    Restrict to one named source from sources.csv (repeatable).",
-"    --root DIR       Corpus root the globs resolve against (default: git root, else cwd).",
+"    --root DIR       Corpus root the globs resolve against (default: the git root of",
+"                     the working directory, else of this script).",
 "    --config FILE    Path to sources.csv (default: alongside this script).",
 "    --since YYYY-MM-DD / --until YYYY-MM-DD",
 "                     Filter by a document's date, for extractors that carry one.",
 "                     The file-per-document default carries none, so these are",
-"                     inert for it (nothing is dropped); documented, not silent."
+"                     inert for it (nothing is dropped); documented, not silent.",
+"",
+"The last line says how many documents were read and how many files were passed",
+"over. A run that read none exits 2, since it says nothing about the pattern."
 ],[],[]],
 
 ["comment","chars of context on each side of a match",[],[]],
@@ -186353,7 +186394,11 @@
 
 ["comment","skip files larger than this; they are not documents",[],[]],
 
-["docstring","Nearest ancestor holding a .git, else the start dir.",[],[]],
+["docstring",[
+"--root, else the git root of the working directory, else this script's own: a",
+"session above several checkouts runs one checkout's copy, and an installed",
+"plugin lies in no repository. None where there is none of these."
+],[],[]],
 
 ["docstring",[
 "Return [{name, globs:[...]}]. sources.csv is one row per (source, glob);",
@@ -186369,10 +186414,8 @@
 "Yields unit dicts {source, id, path, title, text, date}. Title is the first",
 "heading or the filename; no parsing, no date. This is the units seam: a",
 "container format (NDJSON, mbox, SQLite) would ship as another generator with",
-"the same output shape."
+"the same output shape. `passed` collects why a file was passed over."
 ],[],[]],
-
-["comment","binary or unreadable: not a document",[],[]],
 
 ["docstring","~90 chars of context each side, whitespace collapsed, ellipses when clipped.",[],[]],
 
@@ -186395,7 +186438,8 @@
 "    read_doc.py <path-or-id>        Header then full body.",
 "    read_doc.py --meta <path-or-id> One-line summary, no body.",
 "",
-"    --root DIR   Root that a relative id resolves against (default: git root, else cwd)."
+"    --root DIR   Root that a relative id resolves against (default: the git root of",
+"                 the working directory, else of this script)."
 ],[],[]],
 
 ["docstring","Accept a direct path or a root-relative id.",[],[]]
@@ -186406,8 +186450,8 @@
 "",
 "A find is one ask of the owner's (\"which session worked on X?\") and what the",
 "search turned up. The Finds list is lists/finds.json in the registry repo",
-"(web-tools-private), drawn as the Search view's Finds tab",
-"(lib/alpineComponents/search-view.js). Each",
+"(web-tools-private), drawn as the Finds tab of the floor panel",
+"(lib/alpineComponents/floor-finds.js). Each",
 "entry adds `hits`, one row per thing found:",
 "",
 "  {\"kind\": \"session|chat|inquiry|task|branch|pr|commit|file|page\", \"url\": \"…\",",
@@ -186421,10 +186465,10 @@
 "carry one. The rows are capped at five.",
 "",
 "The store is a checkout whose origin/main holds lists/finds.json, searched in",
-"the project root, its children and its siblings; --repo overrides. Writes land",
-"on the store's origin/main by git plumbing, never through the working tree, so",
-"the checkout can sit on any branch. A push that loses a race refetches and",
-"retries on the new tip.",
+"the project root, its children and its siblings; --repo overrides. Reads and",
+"writes go to main on its remote, through a clone of their own",
+"(skills/notes/store_main.py), so the checkout can sit on any branch and is left",
+"as it is.",
 "",
 "An entry may also carry `cue`, the short phrase the Finds tab shows for it,",
 "written for recognition with its key word or words in markdown bold (\"A",
@@ -186440,7 +186484,7 @@
 "Usage:",
 "  finds.py add <text> --ask <owner's words> [--cue CUE] [--kind find|dish]",
 "               [--hit KIND URL [TITLE]]...",
-"               [--glyph KIND-INDEX=EMOJI] [--standing SEAT]",
+"               [--glyph N=EMOJI] [--standing SEAT]",
 "               [--asked-title T] [--session SHORT] [--at TIME] [--dry-run]",
 "  finds.py again <id> [--hit KIND URL [TITLE]]... [--dry-run]",
 "  finds.py show <id>",
@@ -186456,12 +186500,7 @@
 "and time it was asked in rather than the harvesting session's."
 ],[],[]],
 
-["docstring","Apply change(doc) to the list on origin/main and push, without touching the working tree.",[],[]],
-
-["comment",[
-"Bytes, not text: a text pipe on Windows turns each LF into CRLF, and",
-"hash-object --stdin applies no .gitattributes conversion."
-],[],[]],
+["docstring","Apply change(doc) to the list on main and push it, and answer what change did.",[],[]],
 
 ["docstring","One hit as one markdown row, drawn by kind.",[],[]],
 
@@ -186498,7 +186537,8 @@
 ["docstring",[
 "Every record whose `ended` is on or after `since`, assembled. A record's",
 "`ended` is read from the head of its file first, so a record that ended",
-"earlier is never assembled; a file whose head does not show it is loaded."
+"earlier is never assembled; a file whose head does not show it is loaded.",
+"Two days of records take over a minute, so their number is said first."
 ],[],[]],
 
 ["docstring",[
@@ -186579,6 +186619,8 @@
 
 ["comment","seconds: no manifest by then reads as no sync at all",[],[]],
 
+["comment","seconds: one still unreadable by then is broken, not half written",[],[]],
+
 ["comment",[
 "One label per state, and the wording is the contract: what was compared and",
 "what it found, never a bare \"synced\". `drift` marks the states the hook",
@@ -186600,7 +186642,7 @@
 
 ["docstring",[
 "How many downloads the sync has claimed and not finished, per its",
-"manifest. Unreadable counts as none, so a format change ends the wait."
+"manifest, or None where it does not parse."
 ],[],[]],
 
 ["docstring",[
@@ -186851,7 +186893,7 @@
 "UserPromptSubmit: say when the default skill files changed since the session",
 "last read them, so it reviews them before it answers.",
 "",
-"THE FILES. skills/default/ holds SKILL.md and three of the documents it tells the",
+"THE FILES. skills/default/ holds SKILL.md and three of the documents it lists for the",
 "session to read, CONVERSATION.md, QUALIFIED-WRITING.md and WORKING-MANDATE.md",
 "(copies of docs/, rewritten by the commit hook); the fourth,",
 "documentation/SKILL.md, sits beside the folder. A session takes them in once, at",
@@ -186893,15 +186935,10 @@
 ["docstring","The default skill's folder and commit at its last load, or None.",[],[]],
 
 ["docstring",[
-"The folder's files by relative name, without Python's bytecode caches: a",
-"hook that imports cite_kinds.py leaves __pycache__/ beside it, and that file's",
-"bytes differ between two copies of the same source."
+"Names of the files that differ between two copies of the skill: SKILL.md and",
+"the documents either copy lists. What else lies in the folder is code and data",
+"for the hooks."
 ],[],[]],
-
-["docstring",[
-"Names of the files that differ between two copies of the folder, with",
-"documentation/SKILL.md from beside each."
-],["skills/documentation/SKILL.md"],[]],
 
 ["docstring","{document: version} as the plugin holding `folder` carries it, or {}.",[],[]],
 
@@ -187176,8 +187213,29 @@
 "may still revise or refuse it. It is worth reading before editing or relying on",
 "the same document.",
 "",
+"A store that is there and does not read is said, by hand and once a session by",
+"the hook; a repository with no store beside it gets no word from the hook.",
+"",
 "Exit status: 0, also when nothing is held or no store is found."
 ],["skills/documentation/SKILL.md"],[]],
+
+["comment","what this script remembers between runs",[],[]],
+
+["docstring","The store is there and could not be read.",[],[]],
+
+["docstring",[
+"(doc-hold.py, the store's checkout, the store's path in it), or None where",
+"no store is beside `root`."
+],[],[]],
+
+["docstring","What doc-route.py reads from the store checkout itself, with no search for it.",[],[]],
+
+["docstring",[
+"Every held release in the store beside `root`, or None where there is no",
+"store. Finding and reading the store takes about a second and a session reads",
+"documents all day, so what was read is kept until one of the store's",
+"folders changes on its main."
+],[],[]],
 
 ["docstring",[
 "(co, {path: [release]}) for the checkout at `root`: held doc-releases",
@@ -187224,7 +187282,13 @@
 
 ["docstring",[
 "The held change of each release in `found`, as word diffs of its edits",
-"(or a new document's content), or None when the total exceeds INLINE_CAP."
+"(or a new document's content), or None when the total exceeds INLINE_CAP.",
+"Text too long to come under it is not compared: 2,000 words take 14 s."
+],[],[]],
+
+["docstring",[
+"The note on the document at `path`, and the mark that says it was given;",
+"(\"\", \"\") when there is nothing to say or it was said."
 ],[],[]],
 
 ["docstring",[
@@ -187232,8 +187296,27 @@
 "being read, once per document per session, unless the only holder is the",
 "session's own branch. A plugin copy of a document (plugin cache, the",
 "marketplace clone, or a vendored copy under skills/) counts as the document",
-"it was copied from. Silent on any failure; a read is never blocked."
+"it was copied from. A failure is said once a session, and a read is never",
+"blocked. The mark is made last, so a hook stopped on the way speaks at the",
+"next read."
 ],[],[]]
+]],
+["skills/hooks/hook_log.py",[
+["header",[
+"Where a hook that failed leaves a trace.",
+"",
+"A hook must never stop a session, so each ends in a catch of every error, and",
+"one could fail for weeks unseen. That catch calls note(), which adds one line to",
+"a file in the temp folder: when, which hook, the kind of error and the line it",
+"came from. The error's own words are left out, since they can hold a path or a",
+"private file's text. environment-report.sh says at a session's start how many",
+"the last day held.",
+"",
+"    python3 hook_log.py             the failures kept, oldest first",
+"    python3 hook_log.py --summary   one line on the last day's, or nothing"
+],[],[]],
+
+["docstring","Keep that `hook` failed with `error`. Never raises.",[],[]]
 ]],
 ["skills/hooks/idle-prod.py",[
 ["header",[
@@ -187864,8 +187947,9 @@
 "",
 "Reads: `gh api` finds the branch's open PR, then reads its `mergeable_state`",
 "and head sha. One read per branch per PR_CONFLICT_HINT_INTERVAL seconds",
-"(default 300). Checkouts are read in parallel under one 11 s deadline; a read",
-"still running then is dropped and tried again next prompt.",
+"(default 300), or RETRY after one that failed, hung or was answered `unknown`.",
+"Checkouts are read in parallel under one 11 s deadline; a read still running",
+"then is dropped.",
 "",
 "Output: one notice per conflicted head sha. The sha is kept in a file under the",
 "temp directory, keyed by repo and branch; a clean read removes it. Any other",
@@ -187875,11 +187959,15 @@
 "open PR, or an unparseable payload or reply."
 ],[],[]],
 
+["comment","seconds before a read that gave no answer is tried again",[],[]],
+
 ["comment","all reads together, inside hooks.json's 15 s",[],[]],
 
 ["docstring","root, its children and its siblings, each once.",[],[]],
 
 ["docstring","(owner, repo, branch) for each candidate checkout on a work branch.",[],[]],
+
+["comment","which GitHub says while it works the answer out",[],[]],
 
 ["comment","checkout order, not finishing order",[],[]],
 
@@ -187903,68 +187991,46 @@
 "Tailwind classes that narrow text to a reading column (html-style rule 3).",
 "",
 "`max-w-3xl` on a paragraph caps it at 768px whatever the window is doing, so a",
-"sentence wider than the cap breaks mid-phrase beside a full-width page. Measured",
-"2026-09-01 on the Map view's tab gloss: the sentence wanted 842px, the cap gave",
-"768, and `text-balance` then evened the halves to 426 and 412, which is why the",
-"break reads as arbitrary. Rule 3 now rules out both; this scan finds the",
-"cap.",
+"sentence wider than the cap breaks mid-phrase beside a full-width page.",
 "",
-"WHY THIS SHIPS WITH THE PLUGIN RATHER THAN LIVING IN python/. The class is a",
-"model default, not a repo habit, so it arrives in every repo the same way. The",
-"hook that refuses it (reading-column-guard.sh, beside this file) has to run from",
-"any project root, so its engine has to travel with it. One file serves both the",
-"hook and `npm run reading-column`; a second copy under python/ would be the",
-"duplicate the registries doctrine warns about.",
+"It ships with the plugin because the class is a model default and arrives in",
+"every repo the same way: the hook that refuses it (reading-column-guard.sh,",
+"beside this file) runs from any project root. `npm run reading-column` runs the",
+"same file.",
 "",
 "Three findings, all mechanical:",
 "",
 "  reading column   max-w-prose | max-w-2xl | max-w-3xl | max-w-4xl,",
-"                   or `container mx-auto`",
+"                   or `container` with `mx-auto`",
 "  uncapped prose   a `prose` class run with no `!max-w-none`, which is the same",
-"                   cap at 65ch wearing a different name and invisible to a",
-"                   max-w-* grep",
+"                   cap at 65ch under a different name",
 "  arbitrary cap    max-w-[64ch] or max-w-[920px], the same cap written as a",
-"                   value instead of a name, and invisible to a size list",
+"                   value instead of a name",
 "",
-"THE ARBITRARY FORM IS THE ONE THAT GOT PAST THIS, and it is the third disguise",
-"rather than a new rule. Six kit demos ran in `mx-auto max-w-[920px]` with their",
-"prose at `max-w-[64ch]`, 38 occurrences, and the scan called the tree clean",
-"because neither spelling is a name it knew. Found by eye on 2026-09-13, which is",
-"the failure mode a gate exists to prevent.",
+"A `ch` cap is flagged whatever the number, since the unit measures characters.",
+"An absolute cap is flagged only inside the band the named sizes cover, 2xl",
+"(42rem) up to but not including 5xl (64rem): under it is a component, at or",
+"above it a page shell.",
 "",
-"A `ch` cap is flagged whatever the number: the unit measures characters, so the",
-"class is a text measure by construction. An absolute cap is flagged only inside",
-"the band the named sizes already cover, 2xl (42rem) up to but not including 5xl",
-"(64rem). That boundary is the one this file already draws below: under it is a",
-"component, at or above it is a page shell. 920px sat in the gap between 4xl and",
-"5xl, which is why it read as neither.",
+"Two ways out. `modal-box` in the same class run is daisyUI component sizing, not",
+"a reading measure. A `reading-column-ok` comment on the line, or on the line",
+"above, is the explicit opt-out.",
 "",
-"Two suppressions. `modal-box` in the same class run is daisyUI component sizing,",
-"not a reading measure. A `reading-column-ok` comment on the line is the explicit",
-"opt-out, greppable so the exceptions stay countable.",
+"`!max-w-none` undoes `prose` and is never flagged. It needs its exclamation mark:",
+"Typography sets `.prose{max-width:65ch}` outside Tailwind's layers, and an",
+"unlayered rule beats every layered one, so a plain `max-w-none` looks right and",
+"does nothing.",
 "",
-"The wider sizes are deliberately not here: max-w-5xl..7xl are page shells (25",
-"uses in this repo, 21 centered, none on a text element) and everything xl and",
-"below is components. `!max-w-none` is how `prose` gets undone and must never be",
-"flagged.",
-"",
-"THE BANG IS THE WHOLE RULE, and this file taught the opposite until 2026-09-02.",
-"Typography's stylesheet is plain unlayered CSS setting `.prose{max-width:65ch}`;",
-"Tailwind v4 emits its utilities inside `@layer utilities`, and an unlayered rule",
-"beats every layer whatever the source order. So a plain `max-w-none` loses and",
-"the block stays capped. It reached a phone: chat-render's reply prose wrapped at",
-"470px of a 1280px viewport while the ask above it ran the full width, and four",
-"files in this repo carried the plain form while four others already carried the",
-"bang. The scan could not tell them apart, because it was written to the belief",
-"rather than to the cascade.",
-"",
-"Advisory by default, in the idiom of dead-opacity.py; `--check` makes it a gate."
+"Advisory by default; `--check` makes it a gate. A folder that was named and is",
+"not there, or holds nothing to read, exits 2: nothing was checked."
 ],[],[]],
 
 ["comment",[
 "The sizes rule 3 names. Held to the skill's text by",
 "node/test/reading-column.test.mjs."
 ],[],[]],
+
+["comment","A name in a condition's arm follows a quote mark: :class=\"open ? 'prose' : ''\".",[],[]],
 
 ["comment",[
 "The same cap written as a value. Only absolute units: a percentage or a",
@@ -187999,6 +188065,11 @@
 "literal cannot carry a `//` comment, and an HTML one would render",
 "into the page. lib/alpineComponents/viewer.js is that case.",
 "Every class attribute names `class`, in any case; most lines do not."
+],[],[]],
+
+["docstring",[
+"Say that nothing was checked, where a named root is not there or gave no",
+"file to read; a repository without the default folders is no fault."
 ],[],[]]
 ]],
 ["skills/hooks/session-activity.py",[
@@ -188709,7 +188780,9 @@
 "the title is a role's. That check saves its result (TITLE CHECK below), and a",
 "session it found to have a parent, one another session created, is not asked",
 "again. The added line is printed only from GitHub's main: a checkout made",
-"before a pass names an earlier holder.",
+"before a pass names an earlier holder. Where GitHub does not answer in time, a",
+"session the checkout names as a holder or an earlier one is told that its role",
+"was not checked.",
 "",
 "STANDING CONTEXT. An entry of `standing` may name a role page, `page`, a path",
 "in web-tools-private that says what the role is; a program has its charter for",
@@ -188750,7 +188823,8 @@
 "holder set its own title to the role's exact one.",
 "",
 "Both read main on GitHub through `gh api`, since a checkout can hold an id from",
-"before a hand-off, and fall back to the checkout. A name is the",
+"before a hand-off, and fall back to the checkout, which stderr then says with",
+"the copy's time. An answer from main is final. A name is the",
 "entry's `name` or `label`, in any case and without its accents. Exit 2 when no",
 "standing session has it. python/cite.py loads this file for the same rows."
 ],[],[]],
@@ -188820,10 +188894,14 @@
 "declarations where it has them, else from its manifest."
 ],[],[]],
 
+["docstring","What a checkout's own answer is read from, for a reader who asked for main's.",[],[]],
+
 ["docstring",[
-"The rows on GitHub's main, or [] where gh cannot read them. `keep` is",
+"The rows on GitHub's main, or None where gh cannot read them. `keep` is",
 "the checkout that saves what was read."
 ],[],[]],
+
+["docstring","answered(), with [] where gh cannot read them.",[],[]],
 
 ["docstring","The file that holds a session's last title check, or \"\".",[],[]],
 
@@ -188980,7 +189058,11 @@
 "git at another repository are dropped."
 ],[],[]],
 
-["docstring","A local git command's output, or None.",[],[]],
+["docstring",[
+"A local git command's output, or None. No transport is allowed, so an",
+"object the mirror lacks fails at once instead of being fetched outside",
+"the time limit."
+],[],[]],
 
 ["docstring",[
 "Run a fetch within what is left of the deadline: \"\" on success, else",
@@ -188999,9 +189081,8 @@
 
 ["docstring",[
 "{oid: text} for the blobs asked for, in one request; git asks the",
-"network only for the ones the mirror lacks. After a failed request only",
-"the ones on disk are read, since reading a missing one would fetch it",
-"outside the time limit."
+"network only for the ones the mirror lacks. After a failed request the",
+"ones on disk are still read, and `missing` says why the rest are not."
 ],[],[]],
 
 ["comment","Wanted blobs are not commits to negotiate from, as in git's own lazy fetch.",[],[]],
@@ -189047,11 +189128,20 @@
 "any kind, and the oldest record committed since that topic write."
 ],[],[]],
 
+["comment","A companion the copy cannot date by a commit still says when it was read.",[],[]],
+
 ["docstring","The owner's clock time, with the date only when it is not today's.",[],[]],
 
 ["comment","a fixed clock, for the tests",[],[]],
 
-["comment","a resume's output may not arrive, so the next prompt looks again",[],[]]
+["comment","a resume's output may not arrive, so the next prompt looks again",[],[]],
+
+["comment","Saved before the fetch, as one that fails, so a run the harness stops waits its quarter hour too.",[],[]],
+
+["comment","a reading with files missing differs from the last one for no reason in the topics",[],[]]
+]],
+["skills/html-style/references/demo-sortable.html",[
+["comment","Read from the lists, so after they are drawn.",[],[]]
 ]],
 ["skills/in-flight/in-flight.py",[
 ["comment","A claim's mark in the report: a tracker task's ticket, an inquiry's compass.",[],[]],
@@ -189551,9 +189641,8 @@
 "DELIVERY into sessions (a SessionStart hook, the default skill's wording) is",
 "not built yet; inquiry session-board-le0561 holds the proposal.",
 "",
-"WRITES and `show` need a registry checkout (shallow and blobless will do).",
-"Writes land on its `origin/main` by git plumbing; the Writing section says how",
-"and why.",
+"WRITES and `show` need a registry checkout (shallow and blobless will do), and",
+"go to main on its remote without touching it (store_main.py beside this file).",
 "",
 "Usage:",
 "  board.py show [--all] [--file PATH]       live posts with their replies;",
@@ -189565,6 +189654,8 @@
 "  board.py retire <id> [--reason TEXT] [--persona P]"
 ],["skills/notes/SKILL.md"],[]],
 
+["comment","noqa: E402  (skills/notes/note.py)",[],[]],
+
 ["docstring","An author for display: a persona, else a session, else the legacy string.",[],[]],
 
 ["docstring","Pinned first, then newest first, as the board draws them.",[],[]],
@@ -189574,34 +189665,9 @@
 "siblings, the search note.py and the other hooks use."
 ],[],[]],
 
-["comment",[
-"── Writing ────────────────────────────────────────────────────────────────",
-"",
-"By git plumbing in a registry checkout, never through its working tree, so",
-"the checkout may be shallow, blobless and on any branch. The agent proxy",
-"refuses GitHub API writes, so a push it is. The new tree is built with",
-"`mktree --missing`, never with `update-index` and `write-tree`: measured",
-"2026-12-16 in a `--depth 1 --filter=blob:none` clone of the registry,",
-"write-tree after update-index fetched every blob of the tip (754 MB), where",
-"mktree kept the clone at 12 MB. Fetches carry `--depth=1` in a shallow",
-"checkout. A push that loses a race starts again from the new tip."
-],[],[]],
-
-["comment",[
-"Bytes in, so Windows does not turn LF into CRLF on the way to hash-object or",
-"mktree; the output is decoded as text mode would, line endings included."
-],[],[]],
-
 ["docstring",[
-"The file's text, None when `ref` has no such file. A read that fails for any",
-"other reason stops the command, so it is never saved over as an empty file."
-],[],[]],
-
-["docstring","The tree `tree` with the blob at path `parts` replaced, built by mktree.",[],[]],
-
-["docstring",[
-"Fetch main, apply change(old text or None) -> new text, commit onto main",
-"by plumbing and push."
+"The board main holds, an empty one where it has no such file. A file that is",
+"not a board stops the command: saved over, it would lose every post."
 ],[],[]],
 
 ["docstring",[
@@ -189611,6 +189677,8 @@
 ],[],[]],
 
 ["docstring","The notes store's `author` string for a writer: claude:<short>.",[],[]],
+
+["docstring","Change main's posts with `fn` and commit the board, with the files `more()` returns.",[],[]],
 
 ["docstring",[
 "(registry paths, {path: bytes}) for local image files, stored beside",
@@ -189638,10 +189706,9 @@
 "in the checkout holding this script, its children and its siblings.",
 "--store overrides.",
 "",
-"Writes land on the store's origin/main by git plumbing, never through the",
-"working tree, so the checkout can sit on any branch. A push that loses a race",
-"refetches and retries on the new tip. Reads come from origin/main after a fetch,",
-"not from the working tree, which may be days behind.",
+"Reads and writes go to the store's main on its remote, through a clone of their",
+"own (store_main.py beside this file), so the checkout can sit on any branch, be",
+"shallow or be days behind, and is left as it is.",
 "",
 "Usage:",
 "  note.py add <about> <text> [--author A] [--anchor JSON] [--vote up|down|withdraw] [--kind run]",
@@ -189693,23 +189760,9 @@
 "on a branch cut before either existed."
 ],[],[]],
 
-["docstring",[
-"The file's text, \"\" when `ref` has no such file. A read that fails for any",
-"other reason stops the command: taken for an empty store, it would be saved",
-"over every note. A blobless clone fetches the file here, so it can fail."
-],[],[]],
+["docstring","The text of a notes file with these notes added at its end.",[],[]],
 
-["docstring","Commit one appended line onto origin/main without touching the working tree.",[],[]],
-
-["comment",[
-"Bytes, not text: a text pipe on Windows turns each LF into CRLF, and",
-"hash-object --stdin applies no .gitattributes conversion."
-],[],[]],
-
-["comment",[
-"--missing-ok: without it, write-tree checks every blob in the tree,",
-"and a --filter=blob:none clone fetches each one it lacks."
-],[],[]],
+["docstring","Add the notes to the file on main in one commit.",[],[]],
 
 ["comment",[
 "A run note: the record a program run leaves on its charter, which the",
@@ -189722,8 +189775,64 @@
 "whatever text the retry carried."
 ],[],[]]
 ]],
+["skills/notes/store_main.py",[
+["header",[
+"Read and save files on the main branch of a store repository.",
+"",
+"note.py, board.py and skills/find-session/finds.py keep their files on main of a",
+"repository that many sessions write to at once. Each works here, in a clone of",
+"its own at main's tip, made in a temporary folder and without file contents.",
+"The checkout it is given is asked only for its remote and its committer. A fetch",
+"in a shallow checkout has no good bound: with none it can follow a merge and",
+"bring the whole history, and with --depth=1 it cuts what the checkout's own",
+"branches stand on. The clone of web-tools-private is under 1 MB and takes about",
+"a second (measured 2026-12-27).",
+"",
+"A FAILED READ IS NEVER AN EMPTY FILE. read() answers None only when main's tree",
+"has no such file; anything else git cannot do stops the command with git's own",
+"words, before anything is saved.",
+"",
+"A FAILED PUSH IS READ. Where another writer moved main first, the change is made",
+"again on the new tip. Where the connection failed, the save may have landed",
+"with only its answer lost, so main is asked for the commit before one more try.",
+"Any other refusal stops at once and is quoted."
+],[],[]],
+
+["comment","seconds for one git command",[],[]],
+
+["comment","A git hook sets these, and they would point the clone at the hook's repository.",[],[]],
+
+["docstring",[
+"Main of the repository `checkout` came from. `name` is the script that",
+"asks, which opens each message."
+],[],[]],
+
+["docstring","A git command's result, in bytes: a text pipe on Windows turns each LF into CRLF.",[],[]],
+
+["docstring","The file's text on main, None when main has no such file.",[],[]],
+
+["docstring",[
+"Commit the files `change()` returns, {path: text or bytes}, onto main in",
+"one commit. It is called again where main moved first, so it reads what",
+"it changes with read(), and may stop the command to save nothing."
+],[],[]],
+
+["comment","--missing-ok: without it write-tree fetches every blob in the tree.",[],[]],
+
+["docstring","Main as it is now; a command that asks twice gets one clone, brought up to date.",[],[]],
+
+["docstring",[
+"The records of a .jsonl file. Split at line feeds alone: splitlines() also",
+"breaks a record at a U+2028, which JSON leaves as it is and pasted text can hold."
+],[],[]]
+]],
 ["skills/page-design-loop/scripts/validate_run.py",[
 ["header","Check a page-design-loop record without changing files or dispatching work.",[],[]],
+
+["docstring",[
+"What the record holds. `errors` collects its faults, and `at` names in its one",
+"place the entry being read, so a stop on a missing field loses neither."
+],[],[]],
 
 ["comment","Evidence remains historical evidence about its named target.",[],[]]
 ]],
@@ -189747,6 +189856,11 @@
 ],["docs/envelopes/passage-reading.md"],[]],
 
 ["comment","`format` is the key readings used before 2026-12-14.",[],[]],
+
+["docstring",[
+"The items that hold every field in `needs`. One that does not is an error",
+"and is left out of the cards, so the rest can still be read back."
+],[],[]],
 
 ["docstring","Runs of whitespace as one space, so a context quote may cross a hard line break.",[],[]],
 
@@ -189780,7 +189894,7 @@
 "(docs/CONSTELLATION.md, \"Projects and research\"). This reads the declaration",
 "and collects what needs no judgment: commits to the watched files since the",
 "program's last note (a generator-written registry left out, and a warning",
-"where a checkout's history is shallower than the window), its open inquiries, the snags whose targets include a watched",
+"where they may not be all), its open inquiries, the snags whose targets include a watched",
 "file, the notes addressed to the charter (the README.md of the program's folder,",
 "or of a folder the declaration's `formerly` names) or a watched file, and each measure's",
 "summary. Reading it is the session's job.",
@@ -189813,11 +189927,11 @@
 
 ["comment","The one repository that declares programs (docs/manifest.md, `programs`).",["docs/manifest.md"],[]],
 
+["docstring","git's last line of complaint.",[],[]],
+
 ["docstring",[
-"Fetch origin's ref into a checkout. A shallow checkout fetches no blobs",
-"and only the commits after `since` (only the tip without it), because a",
-"plain fetch pulls every commit since its old tip, blobs included; blobs the",
-"report reads later arrive on demand."
+"{oid: text}, leaving out what could not be read. A repository kept without",
+"file contents is sent them in one fetch, since git would fetch them one by one."
 ],[],[]],
 
 ["docstring",[
@@ -189826,11 +189940,31 @@
 "first child of the working directory that is that checkout."
 ],[],[]],
 
+["comment",[
+"How far back a side repository reads main, first to last, until it holds the",
+"window asked for, from the depth that served the last report. At 2,000 commits",
+"web-tools-private took 32 MB and 7 s, and 1 s at each report after (2026-12-27)."
+],[],[]],
+
+["docstring",[
+"The bare side repository in checkout `repo`'s git directory that reads",
+"`owner`, as (its path, the address it fetches, why there is none or \"\")."
+],[],[]],
+
+["docstring","Fetch a ref into the side repository's origin/<ref>, without blobs; \"\" or why not.",[],[]],
+
+["docstring",[
+"The repository to read `owner`'s main from, and \"\" or why it may be old. A",
+"full checkout is fetched and read. A shallow one is left as it is: a bounded",
+"fetch cuts what its branches stand on and an unbounded one can bring the whole",
+"history, so main is read through the side repository, back to `start`."
+],[],[]],
+
 ["docstring",[
 "A measure's text and None, or None and the reason it could not be read.",
 "",
-"A path on the declaring repository's main is read from its origin/main,",
-"which the report has just fetched. Any other repository or ref is read",
+"A path on the declaring repository's main is read from `view`, where the",
+"report has just read that main. Any other repository or ref is read",
 "through a bare side repository in the declaring checkout's git directory,",
 "one per source repository: it fetches only the ref's tip, without blobs,",
 "into its own origin/<ref>, and `git show` then pulls the one blob. A",
@@ -189855,7 +189989,8 @@
 "The open and draft inquiry records whose program: is this program (or a",
 "name its `formerly` gave it), read at origin/main of the first repository",
 "that holds inquiry records: inquiries/, or tracker/inquiries/ before the",
-"2026-12-09 move. Tracker tasks, which this listed before, are retired."
+"2026-12-09 move, with how many records could not be read. None where main",
+"itself could not. Tracker tasks, which this listed before, are retired."
 ],[],[]],
 
 ["comment",[
@@ -189885,6 +190020,8 @@
 "A path in another repository is named owner/repo:path, and its commits",
 "are that repository's."
 ],[],[]],
+
+["comment","A date alone is that day's start: git would read it as that day at the present clock time.",[],[]],
 
 ["comment","git's break after a commit's line",[],[]]
 ]],
@@ -190005,6 +190142,8 @@
 ["skills/show-diff/assets/doc-diff.html",[
 ["comment",[
 "Fill these two blocks with the document before and after, HTML-escaped (& < >).",
+"Keep the line break after each opening tag: a browser drops the first one, and",
+"without it a blank line at the top of the document would not be shown.",
 "Set the .name label below to the document under review. Nothing else to change."
 ],[],[]]
 ]],
@@ -190029,7 +190168,9 @@
 "  orphan            shares no history with main, as a store branch such as",
 "                    web-tools-private's `background` does by design; listed by",
 "                    name, not read for residue.",
-"  novel             the rest. Its residue is the added lines main's copy lacks.",
+"  novel             the rest. Its residue is the added lines main's copy lacks; a",
+"                    branch whose work is taking away has none, and is listed",
+"                    with the lines main still holds.",
 "",
 "merged-tip and closed-tip need each pull request's head commit, which the cache",
 "does not hold. A merge-commit repo's merged tips read as ancestor anyway; the",
@@ -190053,15 +190194,20 @@
 "read as settled. stranded-triage.py's COMMON_BASENAME, measured there."
 ],["skills/README.md"],[]],
 
+["docstring",[
+"Whether main holds the file `path` under another folder: most of its lines",
+"are in a file of that name there. The name alone proves nothing."
+],[],[]],
+
 ["comment","the branch deleted what main keeps",[],[]],
 
 ["comment","main held these bytes since, then moved on",[],[]],
 
 ["comment","landed: main holds these bytes at another path",[],[]],
 
-["comment","moved: a lead, not a proof (stranded-triage.py)",[],[]],
+["comment","retired on main since the branch left it",[],[]],
 
-["comment","retired on main",[],[]]
+["comment","A path cut down more than it was added to, where main keeps most of what was cut.",[],[]]
 ]],
 ["skills/tend/findings.py",[
 ["header",[
@@ -190082,8 +190228,6 @@
 
 ["comment","noqa: E402  (skills/notes/note.py, the store's one writer)",[],[]],
 
-["comment","the first records' word for superseded",[],[]],
-
 ["comment","🟣 and ⚫; ⚪ (standby) claims no finished work",[],[]],
 
 ["comment","── Fold: the same reading as lib/kits/findings.js ────────────────────────────",[],[]],
@@ -190091,6 +190235,11 @@
 ["docstring",[
 "A decision the owner must make goes to the owner in the reply (step 6 of",
 "the tend skill); a finding never asks it itself."
+],[],[]],
+
+["docstring",[
+"Write the findings in one save, once every one of them is sound: a note is",
+"never deleted, so a list half written would be written twice by its mend."
 ],[],[]],
 
 ["comment",[
@@ -190112,7 +190261,14 @@
 "FINDINGS_CHECKOUTS ({\"owner/repo\": \"/path\"}) names others, as a test does."
 ],[],[]],
 
-["docstring","The crawl's cache, owner/repo -> its entry, read once from the store.",[],[]],
+["docstring",[
+"A file the crawl keeps in the store's state/ folder, or None where main has",
+"none or it does not parse."
+],[],[]],
+
+["docstring","The crawl's cache, owner/repo -> its entry; None where it cannot be read.",[],[]],
+
+["docstring","Fetch a ref once a run; whether it came.",[],[]],
 
 ["docstring",[
 "Why this branch's work may not have landed, or None. \"No PR\" is a fact",
@@ -190120,12 +190276,11 @@
 ],[],[]],
 
 ["docstring",[
-"When subject `s` last changed after `since`, else ''. A pull request by",
-"its update time and a branch by its last commit, from the crawl's cache; a",
-"file, a user call or a session record by the last commit touching it, from",
-"a checkout beside the store. Anything else, or out of reach, reads ''. None",
-"means a shallow checkout cannot tell: its oldest commit seems to touch",
-"every file."
+"(when subject `s` last changed after `since` or \"\", why that could not be",
+"told or \"\"). A pull request by its update time and a branch by its last",
+"commit, from the crawl's cache; a file, a user call or a session record by",
+"the last commit touching it, from a checkout beside the store. A shallow",
+"checkout cannot tell: its oldest commit seems to touch every file."
 ],[],[]],
 
 ["comment",[
@@ -190166,6 +190321,11 @@
 
 ["comment","What happens if the owner never answers, per pattern.",[],[]],
 
+["docstring",[
+"An address as it is compared: no fragment, no tracking word. The rest of the",
+"query stays, since it can be what names the page (watch?v=...)."
+],[],[]],
+
 ["comment",[
 "---------------------------------------------------------------------------",
 "Checks on user calls, cheapest first. Each takes (call, world, now) and",
@@ -190185,7 +190345,9 @@
 "errand's title that the declined errand's own title lacks."
 ],[],[]],
 
-["comment","A parent call may be closed: the store reads closed/ on demand.",[],[]]
+["comment","A parent call may be closed: the store reads closed/ on demand.",[],[]],
+
+["comment","a capture's own address is its first",[],[]]
 ]],
 ["skills/user-calls/user-call.py",[
 ["header",[
