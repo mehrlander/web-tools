@@ -2620,7 +2620,10 @@ def main(argv):
             titles[rid] = title.group(1).strip() if title else ""
         waiting = None
         if short:
-            waiting = len(caption_hook().open_items(store.repo, short)[0])
+            found = caption_hook().open_items(store.repo, short)
+            waiting = len(found[0]) if found else None
+            if not found:
+                print("warning: the propositions waiting on the owner could not be counted", file=sys.stderr)
         page = lambda cid: cite("user-call", repo=PRIVATE_REPO, path=f"{store.path}/{cid}.json")
         print("\n".join(brief_lines(calls, titles, page, waiting)))
 
