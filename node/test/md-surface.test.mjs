@@ -378,6 +378,14 @@ test('block by block, an unchanged document is one unit per block, and a referen
   assert.equal(host.querySelectorAll('[data-md-block]').length, 0, 'without `blocks` an unchanged document still renders whole');
 });
 
+test('a footnote, or a line of code in a definition\'s shape, is drawn once, where it stands', () => {
+  const text = 'A claim.[^1]\n\nAnother.\n\n```\n[Net.Dns]::Resolve("a", "b")\n```\n\n[^1]: Said elsewhere, at length.\n\nSee [g].\n\n[g]: https://x.test "A title"\n';
+  host.__mdKey = null; host.__readings = {};
+  window.MdSurface.paint(host, { text, base: text, track: true, blocks: true, overlay: window.document.getElementById('box') });
+  for (const words of ['Said elsewhere', 'Net.Dns']) assert.equal(host.textContent.split(words).length, 2, words);
+  assert.equal(host.querySelector('a').title, 'A title', 'and a definition is still one');
+});
+
 // ── An edit redraws what it changed, and nothing else ──────────────────────
 const MIXED = ['# Title', 'See [the guide][g], **bold** and `code`.', '- one\n- two\n  - two and a half\n    more of it\n- three', '1. first\n2. second', '> quoted\n> twice',
   '```js\nconst a = 1;\n\nconst b = 2;\n```', '| a | b |\n|---|---|\n| 1 | x &amp; y |', 'A line\nwrapped &mdash; with an entity.', '---', 'Same words.', '## Second', 'Same words.', '* star\n* star', 'Last <b>words</b>.', '[g]: https://example.com/guide'].join('\n\n') + '\n';

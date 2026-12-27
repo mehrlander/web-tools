@@ -148776,7 +148776,9 @@ window.FabTuck = {\n\
     if (whole == null) return '';\n\
     let held = defs.find((d) => d.whole === whole);\n\
     if (!held) {\n\
-      const d = whole.match(/^ {0,3}\\[[^\\]\\n]+\\]:[ \\t]*\\S.*$/gm) || [];\n\
+\n\
+ \n\
+      const d = whole.match(/^ {0,3}\\[[^\\]\\n]+\\]:(?!:)[ \\t]*(?:<[^>\\n]*>|[^\\s<]\\S*)(?:[ \\t]+(?:\"[^\"\\n]*\"|'[^'\\n]*'|\\([^)\\n]*\\)))?[ \\t]*$/gm) || [];\n\
       defs.unshift(held = { whole, tail: d.length ? '\\n\\n' + d.join('\\n') + '\\n' : '' });\n\
       defs.length = Math.min(defs.length, 2);\n\
     }\n\

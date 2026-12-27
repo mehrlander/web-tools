@@ -12085,7 +12085,9 @@ return (async () => {\n\
     if (whole == null) return '';\n\
     let held = defs.find((d) => d.whole === whole);\n\
     if (!held) {\n\
-      const d = whole.match(/^ {0,3}\\[[^\\]\\n]+\\]:[ \\t]*\\S.*$/gm) || [];\n\
+      // An address and at most a title, or it is text: a footnote (`[^1]: As said`)\n\
+      // or a line of code (`[Net.Dns]::Resolve(\"x\")`) was drawn after every block.\n\
+      const d = whole.match(/^ {0,3}\\[[^\\]\\n]+\\]:(?!:)[ \\t]*(?:<[^>\\n]*>|[^\\s<]\\S*)(?:[ \\t]+(?:\"[^\"\\n]*\"|'[^'\\n]*'|\\([^)\\n]*\\)))?[ \\t]*$/gm) || [];\n\
       defs.unshift(held = { whole, tail: d.length ? '\\n\\n' + d.join('\\n') + '\\n' : '' });\n\
       defs.length = Math.min(defs.length, 2);\n\
     }\n\
