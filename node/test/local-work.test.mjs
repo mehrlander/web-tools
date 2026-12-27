@@ -118,6 +118,7 @@ test('a loaded observation mounts checkout rows and survives a failed refresh', 
   assert.equal(data.stateOf(data.visible[0]).key, 'changes', 'working-file changes set the row\'s state');
   const name = host.querySelector('a.link');
   assert.equal(name.getAttribute('aria-label'), 'fixture/project');
+  // own way: jsdom has no width, so the class is the only sign of what a phone drops
   assert.deepEqual([...name.children].map((s) => [s.textContent, s.className]), [['fixture/', 'max-sm:hidden'], ['project', '']], 'a phone drops the owner, not the name');
   assert.ok(host.querySelector('[role=img][aria-label=Changes]'), 'the row draws its state glyph');
   assert.equal(host.querySelector('[data-part=changes]').textContent, '1 uncommitted change', 'only the counts that are not zero are said');

@@ -190,10 +190,8 @@
     /* Chrome reads one notch up, stated on the tier's own token rather than on
        two escaped bracket values that only ever matched what someone happened
        to type. */
-    .text-xs { font-size: 0.8125rem !important; }
-    /* The class above outranks the element rule at the top, so a field that
-       carries it states the 16px again. */
-    input.text-xs, select.text-xs, textarea.text-xs { font-size: 16px !important; }
+    /* A field keeps the size the element rule at the top gives it. */
+    .text-xs:not(input, select, textarea) { font-size: 0.8125rem !important; }
     /* The diff body has its own control (fontStep); this moves its floor, and
        a reader who sets a size still wins, since applySize writes the variable. */
     .dbody { font-size: var(--dsz, 15px); }

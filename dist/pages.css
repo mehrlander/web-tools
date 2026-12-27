@@ -16580,9 +16580,6 @@
     .max-sm\:pr-1 {
       padding-right: var(--spacing);
     }
-    .max-sm\:pr-22 {
-      padding-right: calc(var(--spacing) * 22);
-    }
     .max-sm\:pb-0 {
       padding-bottom: 0px;
     }
