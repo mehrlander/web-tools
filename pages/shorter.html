@@ -216,7 +216,7 @@
           <button class="btn btn-ghost btn-xs btn-circle" @click="closePop()"><i class="ph ph-x"></i></button>
         </div>
 
-        <div class="flex flex-col gap-1.5 max-h-[50dvh] overflow-y-auto pr-0.5">
+        <div class="flex flex-col gap-1.5 max-h-[50dvh] max-sm:max-h-[40dvh] overflow-y-auto pr-0.5">
           <template x-for="opt in aSeg().options" :key="opt.id">
             <button class="w-full rounded-btn border px-2.5 py-1.5 text-left transition"
                     :class="aSeg().selected===opt.id ? 'border-primary bg-primary/10' : 'border-base-300 hover:bg-base-200'"
@@ -511,7 +511,8 @@ function shorter() {
     popStyle() {
       if (!this.anchor) return '';
       const vw = window.innerWidth, vh = window.innerHeight;
-      if (vw < 520) return 'left:0.75rem; right:0.75rem; bottom:0.75rem;';
+      // Above the bottom bar and the floating button, which would take the taps on its buttons.
+      if (vw < 520) return 'left:0.75rem; right:0.75rem; bottom:calc(5.5rem + var(--deck-bottom, 0px));';
       const width = Math.min(512, vw - 24);
       let left = Math.min(Math.max(this.anchor.left, 12), vw - width - 12);
       // Under the span, or over it where there is more room above.
