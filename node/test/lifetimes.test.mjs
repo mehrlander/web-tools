@@ -123,6 +123,7 @@ test('each item names its layer and how it arrives, and answers every event', ()
 test('the nest holds every layer once, and a box of its own says what it is', () => {
   const boxes = data.nest.flatMap(g => [...g.boxes, ...(g.inner?.boxes || [])]);
   assert.deepEqual(boxes.filter(b => b.layer).map(b => b.layer).sort(), [...layerIds].sort());
+  for (const b of boxes) assert.ok(b.short, `nest box ${b.layer || b.name}: no short lifetime`);
   for (const b of boxes.filter(b => !b.layer)) assert.ok(b.name && b.icon && b.lifetime && b.holds?.length, `nest box ${b.name}: incomplete`);
 });
 

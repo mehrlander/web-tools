@@ -35857,16 +35857,19 @@ function registerMapLifetimes() {\n\
     ];\n\
 \n\
  \n\
+\n\
+ \n\
  \n\
     const LT_BOX = `\n\
-      <div class=\"rounded-lg border-2 px-3 py-2 min-w-0 flex flex-col gap-0.5 transition-colors bg-base-100\" :class=\"b.id ? ltBand(ltEff(b.id)) : 'border-base-300'\" data-part=\"item\">\n\
+      <div class=\"rounded-lg border-2 px-3 py-0.5 @3xl:py-2 min-w-0 flex flex-col gap-0.5 transition-colors bg-base-100\" :class=\"b.id ? ltBand(ltEff(b.id)) : 'border-base-300'\" data-part=\"item\">\n\
         <div class=\"flex items-center gap-2 min-w-0\">\n\
           <i class=\"ph text-lg shrink-0\" :class=\"b.icon\"></i>\n\
           <span class=\"font-semibold grow min-w-0\" x-text=\"b.name\"></span>\n\
+          <span class=\"@3xl:hidden text-sm\" x-text=\"b.short\"></span>\n\
           <i x-show=\"b.id\" class=\"ph text-lg shrink-0\" :class=\"ltIcon(ltEff(b.id))\" :data-title-tip=\"ltEff(b.id)?.label\"></i>\n\
         </div>\n\
-        <div class=\"text-sm\" x-text=\"b.lifetime\"></div>\n\
-        <div class=\"text-sm text-base-content/60\" x-text=\"b.holds.join(' · ')\"></div>\n\
+        <div class=\"hidden @3xl:block text-sm\" x-text=\"b.lifetime\"></div>\n\
+        <div class=\"hidden @3xl:block text-sm text-base-content/60\" x-text=\"b.holds.join(' · ')\"></div>\n\
       </div>`;\n\
 \n\
     return {\n\
@@ -35897,16 +35900,16 @@ function registerMapLifetimes() {\n\
 \n\
 \n\
 \n\
-                <div class=\"grid gap-3 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] items-stretch\" data-diagram=\"map-lifetimes-nest\">\n\
+                <div class=\"grid gap-2 @3xl:gap-3 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] items-stretch\" data-diagram=\"map-lifetimes-nest\">\n\
                   <template x-for=\"g in ltNest\" :key=\"g.name\">\n\
-                    <div class=\"rounded-xl border border-base-300 bg-base-200/50 p-3 flex flex-col gap-2 min-w-0\">\n\
+                    <div class=\"rounded-xl border border-base-300 bg-base-200/50 p-2 @3xl:p-3 flex flex-col gap-1 @3xl:gap-2 min-w-0\">\n\
                       <h4 class=\"text-xs font-semibold uppercase tracking-wide text-base-content/60\" x-text=\"g.name\"></h4>\n\
-                      <div class=\"grid gap-2\" :class=\"g.inner && '@3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'\">\n\
-                        <div class=\"flex flex-col gap-2 min-w-0\">\n\
+                      <div class=\"grid gap-1 @3xl:gap-2\" :class=\"g.inner && '@3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'\">\n\
+                        <div class=\"flex flex-col gap-1 @3xl:gap-2 min-w-0\">\n\
                           <template x-for=\"b in g.boxes\" :key=\"b.name\">${LT_BOX}</template>\n\
                         </div>\n\
                         <template x-if=\"g.inner\">\n\
-                          <div class=\"rounded-xl border border-base-300 bg-base-200 p-3 flex flex-col gap-2 min-w-0\">\n\
+                          <div class=\"rounded-xl border border-base-300 bg-base-200 p-2 @3xl:p-3 flex flex-col gap-1 @3xl:gap-2 min-w-0\">\n\
                             <h4 class=\"text-xs font-semibold uppercase tracking-wide text-base-content/60\" x-text=\"g.inner.name\"></h4>\n\
                             <div class=\"text-sm\" x-text=\"g.inner.gloss\"></div>\n\
                             <template x-for=\"b in g.inner.boxes\" :key=\"b.name\">${LT_BOX}</template>\n\
@@ -36137,7 +36140,7 @@ function registerMapLifetimes() {\n\
       },\n\
  \n\
       get ltNest(){\n\
-        const box = b => b.layer ? { ...this.ltLayer(b.layer), holds: this.ltItems(b.layer).map(it => it.name) } : b;\n\
+        const box = b => b.layer ? { ...this.ltLayer(b.layer), short: b.short, holds: this.ltItems(b.layer).map(it => it.name) } : b;\n\
         const fill = g => ({ ...g, boxes: g.boxes.map(box), inner: g.inner && fill(g.inner) });\n\
         return (this.ltReg?.nest || []).map(fill);\n\
       },\n\

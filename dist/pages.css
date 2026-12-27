@@ -17833,6 +17833,9 @@
     .\@3xl\:gap-1\.5 {
       gap: calc(var(--spacing) * 1.5);
     }
+    .\@3xl\:gap-2 {
+      gap: calc(var(--spacing) * 2);
+    }
     .\@3xl\:gap-3 {
       gap: calc(var(--spacing) * 3);
     }
@@ -17886,6 +17889,9 @@
     }
     .\@3xl\:p-0\! {
       padding: 0px !important;
+    }
+    .\@3xl\:p-3 {
+      padding: calc(var(--spacing) * 3);
     }
     .\@3xl\:px-0 {
       padding-inline: 0px;
