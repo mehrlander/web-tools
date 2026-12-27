@@ -9,7 +9,7 @@ import { makeWindow, startAlpine, until } from './bootstrap.mjs';
 
 const CALLS = [{ id: 'c1', kind: 'documentation', open: true, file: 'mehrlander/web-tools@docs/docs.forms:docs/forms/README.md',
   base: 'main', question: 'Apply?', created: '2026-11-30T09:00:00Z', edits: [{ from: 'a b', to: 'a b c' }] }];
-// The crawled index: the hub's own entry is set aside for docs/docs.csv.
+// The crawled index: the hub's own entry adds what docs/docs.csv does not list.
 const many = Object.fromEntries(Array.from({ length: 250 }, (_, i) => ['n' + String(i).padStart(3, '0') + '.md', [10, 'x']]));
 const INDEX = { repos: {
   'mehrlander/web-tools': { dirs: { docs: { 'crawled-only.md': [5, 'x'] } } },
@@ -55,7 +55,7 @@ test('every indexed document is a row, the hub\'s from docs/docs.csv, a held one
   assert.ok(!ids.includes('c1'), 'no row is drawn from a hold');
   assert.ok(ids.includes('doc:mehrlander/web-tools:docs/forms/README.md'), 'the held document is a document');
   assert.ok(ids.includes('doc:mehrlander/web-tools:docs/APP.md'), 'the hub\'s registry, quoted commas and all');
-  assert.ok(!ids.includes('doc:mehrlander/web-tools:docs/crawled-only.md'), 'the crawl does not speak for the hub');
+  assert.ok(ids.includes('doc:mehrlander/web-tools:docs/crawled-only.md'), 'a hub document the registry does not list');
   assert.ok(ids.includes('doc:mehrlander/home:README.md'));
   assert.equal(data.rows.find((r) => r.id === 'doc:mehrlander/web-tools:docs/APP.md').words, 1694);
   assert.ok(data.rows.every((r) => !r.held));
@@ -78,11 +78,11 @@ test('a document with a held edit carries a mark that opens it in Props', async 
 });
 
 test('the list draws a page at a time, rows by name and word count', async () => {
-  assert.equal(data.shown.length, 253);
+  assert.equal(data.shown.length, 254);
   // A screenful first, the rest of the page after it (growRows).
   await until(() => data.order.length >= 200, 'the page is drawn');
   assert.equal(data.order.length, 200);
-  assert.equal(data.more, 53);
+  assert.equal(data.more, 54);
   const row = el.querySelector('[data-docs-row="doc:mehrlander/web-tools:docs/APP.md"]');
   assert.ok(row, 'the row is drawn');
   assert.equal(row.dataset.held, 'no');
@@ -91,7 +91,7 @@ test('the list draws a page at a time, rows by name and word count', async () =>
   assert.match(size.textContent, /1\.7k/, 'and beside it, in a few characters');
   el.querySelector('[data-docs-more]').click();
   await tick();
-  assert.equal(data.order.length, 253);
+  assert.equal(data.order.length, 254);
   assert.equal(data.more, 0);
 });
 
@@ -115,9 +115,9 @@ test('Author is independent of holders, counts overlapping membership once, and 
   data.setPick('repo', ''); data.setPick('author', '');
   await tick();
   const author = data.filterRows.find((f) => f.key === 'author');
-  assert.equal(author.total, 253, 'All counts rows, not the 254 contributor memberships');
+  assert.equal(author.total, 254, 'All counts rows, not the 255 contributor memberships');
   assert.deepEqual(Array.from(author.options, (o) => [o.label, o.n]).sort(),
-    [['ChatGPT', 1], ['Claude Code', 1], ['Gemini', 1], ['Unknown', 251]]);
+    [['ChatGPT', 1], ['Claude Code', 1], ['Gemini', 1], ['Unknown', 252]]);
   const doc = data.rows.find((r) => r.path === 'docs/APP.md');
   assert.equal(doc.held, false);
   assert.equal(doc.sessions.length, 0);

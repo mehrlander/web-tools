@@ -193,7 +193,7 @@ test('every row draws the same marks once: one size figure, one sessions mark, t
   assert.equal(c1.querySelectorAll('[data-docs-authors-stack] > span').length, 3, 'two or more marks overlap as one cascade');
   assert.equal(c1.querySelector('[data-docs-authors]').getAttribute('data-title-tip-lead'), 'File contributors', 'a tap on the cascade names them');
   assert.match(c1.querySelector('[data-docs-authors]').getAttribute('aria-label'), /File contributions indexed at docs\/docs/);
-  assert.deepEqual(Array.from(row('c4').authors), ['gemini', 'unknown'], 'the Claude holder does not become the file author; partial coverage remains unknown');
+  assert.deepEqual(Array.from(row('c4').authors), ['gemini'], 'the Claude holder does not become the file author, and a partial history adds no Unknown beside a recorded one');
 });
 
 test('a held row marks what sets it apart: no size, no lone session, no critic pass; a repository where a group mixes them', () => {
