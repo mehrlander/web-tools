@@ -70,7 +70,7 @@ lib/kits/fab-drawer.js,FabDrawer,the sidebar a tap on the launcher opens (window
 lib/kits/fab-drop.js,FabDrop,what a link dropped on the launcher meets (window.FabDrop).,698,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-finds.js,FabFinds,what the lists of the floor panel's tabs share (window.FabFinds).,479,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-floor.js,FabFloor,the floor panel once it is reached for (window.FabFloor).,710,no,no,1,lib/alpineComponents/fab.js,yes
-lib/kits/fab-guide.js,FabGuide,"the body of the sidebar's Render tab, the branch's guide and what surrounds it (window.FabGuide).",867,no,no,1,lib/alpineComponents/fab.js,yes
+lib/kits/fab-guide.js,FabGuide,"the body of the sidebar's Render tab, the branch's guide and what surrounds it (window.FabGuide).",870,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-inspect.js,FabInspect,"the sidebar's Inspect tab, the components and scripts a page loaded (window.FabInspect).",694,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-links.js,FabLinks,where a row of the floor panel leads (window.FabLinks).,434,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-new.js,FabNew,"the floor panel's New tab, one row per change with the pages it touched (window.FabNew).",865,no,no,2,lib/alpineComponents/fab.js;lib/kits/fab-search.js,yes
@@ -138,7 +138,7 @@ lib/kits/md-variants.js,mdVariants,"a markdown document read WITH the variants r
 lib/kits/messaging.js,messaging,string-path pub/sub.,72,no,yes,4,lib/kits/demos/index.html;lib/kits/demos/messaging.html;pages/compression-helper.html;pages/guides/code-layers.html,yes
 lib/kits/new-material.js,NewMaterial,the New badge's review store.,91,no,no,1,lib/kits/fab-new.js,yes
 lib/kits/notes.js,Notes,"short, signed, dated observations addressed to a subject.",256,no,no,13,docs/prototypes/lists-options.html;lib/alpineComponents/branch-brief.js;lib/alpineComponents/estate.js;lib/alpineComponents/lists-view.js;lib/alpineComponents/program.js;lib/alpineComponents/tending.js;lib/alpineComponents/waiting.js;lib/kits/annotate.js;lib/kits/fab-notes.js;lib/kits/look.js;lib/kits/program-talk.js;lib/kits/turn-view.js;lib/kits/viewer-sheet.js,yes
-lib/kits/page-reach.js,PageReach,"Which pages and app views a changed file reaches, and whether it is one page's own file or a shared one (inquiry activity-scope-51a6xp, with…",113,no,no,2,lib/alpineComponents/looks.js;lib/kits/fab-guide.js,yes
+lib/kits/page-reach.js,PageReach,"Which pages and app views a changed file reaches, and whether it is one page's own file or a shared one (inquiry activity-scope-51a6xp, with…",121,no,no,2,lib/alpineComponents/looks.js;lib/kits/fab-guide.js,yes
 lib/kits/page-report.js,PageReport,"a page files a report of its own faults, loads and build.",216,no,no,4,lib/kits/fab-crash.js;lib/kits/probe.js;pages/audit-render.html;pages/scratch/shell-pin-probe.html,yes
 lib/kits/page-storage.js,PageStorage,"What a visited page keeps in its browser storage, read from inside that page.",117,no,no,1,lib/alpineComponents/here-view.js,yes
 lib/kits/page-thumbs.js,PageThumbs,"the screenshots the private registry keeps of the estate's pages, for the cards that list them (the Pages view, a repository's Pages tab and a project's).",62,app,no,3,app/index.html;lib/alpineComponents/here-view.js;pages/index.html,yes
