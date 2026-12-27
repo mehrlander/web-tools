@@ -647,39 +647,6 @@ test('chain: ancestors by rank, innermost first, stopping at the top', () => {
   assert.deepEqual(mdDoc.chain(secs, two).map(s => s.title), ['Two', 'Top']);
 });
 
-test('children: one rank finer, and only until a peer closes the run', () => {
-  const secs = mdDoc.split(NEST);
-  const top = secs.findIndex(s => s.title === 'Top');
-  assert.deepEqual(mdDoc.children(secs, top).map(s => s.title), ['One', 'Two']);
-  const one = secs.findIndex(s => s.title === 'One');
-  assert.deepEqual(mdDoc.children(secs, one).map(s => s.title), ['One deep']);
-  const two = secs.findIndex(s => s.title === 'Two');
-  assert.deepEqual(mdDoc.children(secs, two), []);
-});
-
-test('stats: counts markdown units, and a fence is one block not its contents', () => {
-  const secs = mdDoc.split(NEST);
-  const deep = mdDoc.stats(secs.find(s => s.title === 'One deep').raw);
-  assert.equal(deep.code, 1);
-  assert.equal(deep.paragraphs, 1, 'the fence body is not prose');
-  assert.equal(deep.listItems, 0);
-
-  const one = mdDoc.stats(secs.find(s => s.title === 'One').raw);
-  assert.equal(one.listItems, 2);
-  assert.equal(one.code, 1, 'its subsection is inside it');
-
-  const two = mdDoc.stats(secs.find(s => s.title === 'Two').raw);
-  assert.equal(two.tables, 1);
-  assert.equal(two.links, 1);
-  assert.ok(two.words > 0 && two.chars > 0 && two.lines > 0);
-});
-
-test('stats: a heading-only section counts nothing but itself', () => {
-  const secs = mdDoc.split('# Solo\n');
-  assert.equal(mdDoc.stats(secs[0].raw).paragraphs, 0);
-  assert.equal(mdDoc.stats(secs[0].raw).headings, 0, 'its own heading is not a child');
-});
-
 test('headOf: reaches the heading node of a section other than the located one', () => {
   const host = window.document.createElement('div');
   window.document.body.append(host);

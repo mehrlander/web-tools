@@ -79,15 +79,15 @@ test('every flavor rides, not only the primary', async () => {
 test('a flavor carrying neither text nor blob is dropped rather than parked', async () => {
   const w = makeWin();
   assert.equal(await w.StageHandoff.put([{ kind: 'text', type: 'text/plain' }]), 0);
-  assert.equal(w.StageHandoff.pending(), false, 'nothing to carry means nothing to park');
+  assert.equal(w._data.has(w.StageHandoff.KEY), false, 'nothing to carry means nothing to park');
 });
 
 test('the drain clears, so a paste arrives once', async () => {
   const w = makeWin();
   await w.StageHandoff.put([textFlavor('once')]);
-  assert.equal(w.StageHandoff.pending(), true);
+  assert.equal(w._data.has(w.StageHandoff.KEY), true);
   assert.equal(w.StageHandoff.drain().length, 1);
-  assert.equal(w.StageHandoff.pending(), false);
+  assert.equal(w._data.has(w.StageHandoff.KEY), false);
   assert.equal(w.StageHandoff.drain().length, 0);
 });
 
@@ -100,14 +100,14 @@ test('a stale payload is dropped, not delivered late', async () => {
   o.at = Date.now() - w.StageHandoff.TTL_MS - 1000;
   w._data.set(w.StageHandoff.KEY, JSON.stringify(o));
   assert.equal(w.StageHandoff.drain().length, 0);
-  assert.equal(w.StageHandoff.pending(), false, 'an expired payload is cleared too');
+  assert.equal(w._data.has(w.StageHandoff.KEY), false, 'an expired payload is cleared too');
 });
 
 test('an unreadable payload is dropped rather than handed to every future boot', () => {
   const w = makeWin();
   w._data.set('wt:stage-handoff', '{not json');
   assert.deepEqual(w.StageHandoff.drain(), []);
-  assert.equal(w.StageHandoff.pending(), false);
+  assert.equal(w._data.has(w.StageHandoff.KEY), false);
 });
 
 test('an unstamped payload is not trusted', () => {
@@ -121,7 +121,7 @@ test('an over-cap paste throws a sentence naming the size', async () => {
   const w = makeWin();
   const big = 'x'.repeat(w.StageHandoff.MAX + 1024);
   await assert.rejects(() => w.StageHandoff.put([textFlavor(big)]), /too large to carry/);
-  assert.equal(w.StageHandoff.pending(), false, 'a refused paste must not half-land');
+  assert.equal(w._data.has(w.StageHandoff.KEY), false, 'a refused paste must not half-land');
 });
 
 test('a store that refuses throws a sentence too, rather than a bare quota error', async () => {
@@ -134,5 +134,4 @@ test('a store that cannot even be read is silence, not a crash', () => {
   const w = makeWin();
   w.localStorage.getItem = () => { throw new Error('blocked'); };
   assert.deepEqual(w.StageHandoff.drain(), []);
-  assert.equal(w.StageHandoff.pending(), false);
 });

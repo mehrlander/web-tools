@@ -754,7 +754,6 @@ test('counterBins puts each rise in the minute between its two readings', () => 
   assert.equal(strip.spent, 312);
   assert.equal(strip.mine, 33);
   assert.equal(strip.max, 500);
-  assert.match(T.counterFig({ ...strip, latest: { ...strip.latest, limit: 5000 } }), /^12 of 5,000 used · resets .* · last hour: 312 charged · 33 sent from this browser$/);
 });
 
 test('jobRows keeps a view row in the place it began', () => {

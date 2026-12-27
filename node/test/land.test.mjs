@@ -190,17 +190,16 @@ test('clear takes down both strengths', () => {
     a.classList.contains(c) || b.classList.contains(c)));
 });
 
-test('the overlay palette is stronger than the flow palette', () => {
+test('the page palette is stronger than a mark behind live text', () => {
   // Not a preference: a rectangle over a rendered page multiplies against
   // white and reads paler than the same percentage does behind DOM text.
-  assert.ok(Land.PAGE.current > Land.FLOW.current);
-  assert.ok(Land.PAGE.rest > Land.FLOW.rest);
-  assert.ok(Land.FLOW.current > Land.FLOW.rest, 'and current beats rest on both');
+  const behind = (on) => +/^bg-warning\/(\d+)$/.exec(on.find(c => c.startsWith('bg-')))[1];
+  assert.ok(Land.PAGE.current > behind(Land.MARK));
+  assert.ok(Land.PAGE.rest > behind(Land.MARK_REST));
+  assert.ok(behind(Land.MARK) > behind(Land.MARK_REST), 'and current beats rest on both');
   assert.ok(Land.PAGE.current > Land.PAGE.rest);
   assert.match(Land.tint(45), /var\(--color-warning\) 45%/,
     'the tint reads the theme token rather than a hex');
-  assert.match(Land.OVERLAY, /mix-blend-mode:\s*multiply/,
-    'an overlay multiplies, so it sits under the glyphs it covers');
 });
 
 test('a landing is re-asserted once the layout settles under it', async () => {

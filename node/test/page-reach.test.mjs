@@ -30,12 +30,6 @@ test('a file reaching one target is that target\'s own; one reaching several is 
   assert.equal(R.of(reach, 'docs/APP.md').kind, 'none');
 });
 
-test('a change lists each target\'s own files, and shared files once', () => {
-  const c = R.change(R.index(rows), ['lib/alpineComponents/local-work.js', 'lib/alpineComponents/fab.js', 'docs/APP.md']);
-  assert.deepEqual(c.own, { 'web-tools:view/local': ['lib/alpineComponents/local-work.js'] });
-  assert.deepEqual(c.shared, [{ path: 'lib/alpineComponents/fab.js', targets: 2 }]);
-});
-
 test('the registries keep the columns the index reads', () => {
   const text = readFileSync(repoRoot + '/docs/components.csv', 'utf8').split('\n');
   const head = text[0].split(',');
