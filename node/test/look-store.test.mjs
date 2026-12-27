@@ -355,7 +355,7 @@ function mountedList(GH) {
   let looks;
   w.Alpine = { data: (name, make) => { looks = make(); } };
   Object.assign(w, { GH, TOKEN: 't0ken' });
-  runLib(w, 'lib/vanilla-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/user-calls.js', 'lib/alpineComponents/looks.js');
+  runLib(w, 'lib/vanilla-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/user-calls.js', 'lib/kits/page-reach.js', 'lib/kits/link-route.js', 'lib/alpineComponents/looks.js');
   w.document.dispatchEvent(new w.Event('alpine:init'));
   return looks;
 }
@@ -376,6 +376,7 @@ test('the Walkthroughs list reads the folder newest first, each row opening its 
   assert.equal(rows[0].session, 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca');
   assert.equal(rows[0].day, '2026-12-01');
   assert.equal(rows[0].steps, 2);
+  assert.deepEqual([rows[0].opens.name, rows[1].opens.name], ['Rendered', 'x.html'], 'a row names what it opens');
   assert.equal(rows[1].session, '', 'no session, no link');
   assert.equal(rows[2].title, 'Only a note', 'no intro: the first message');
   assert.equal(rows[2].session, 'https://claude.ai/code/session_01Ug8CX8EkCAFrqStmn38YoP', 'a claude.ai id opens on claude.ai');
@@ -383,7 +384,7 @@ test('the Walkthroughs list reads the folder newest first, each row opening its 
 
 test('Rendered\'s By page rows link each change to its PR, the target at the merge, its walkthrough there and its session', async () => {
   const { window: w } = makeWindow({ url: 'https://localhost/app/' });
-  runLib(w, 'lib/vanilla-bundle.js', 'lib/kits/page-reach.js', 'lib/kits/recent-renders.js', 'lib/kits/repo-address.js', 'lib/alpineComponents/looks.js');
+  runLib(w, 'lib/vanilla-bundle.js', 'lib/kits/page-reach.js', 'lib/kits/recent-renders.js', 'lib/kits/repo-address.js', 'lib/kits/link-route.js', 'lib/alpineComponents/looks.js');
   const L = w.Looks, R = w.PageReach;
   const index = R.index([
     { path: 'lib/alpineComponents/local-work.js', pages: 'web-tools:view/local', kits: '' },
@@ -394,7 +395,7 @@ test('Rendered\'s By page rows link each change to its PR, the target at the mer
     { number: 9, title: 'Local', merged_at: '2026-12-04T10:00:00Z', merge_commit_sha: 'abcdef1234567890', body, files: ['lib/alpineComponents/local-work.js'] },
     { number: 8, title: 'FAB', merged_at: '2026-12-03T10:00:00Z', merge_commit_sha: '1111111111112222', body: '', files: ['lib/alpineComponents/fab.js'] },
   ], [{ id: '261204-zzz', page: 'pages/branch.html', made: '2026-12-02T00:00:00Z', href: 'x' }]);
-  assert.deepEqual(JSON.parse(JSON.stringify(out.rows.map(r => [r.id, r.label, r.view]))), [['view/local', '?view=local', true], ['pages/branch.html', 'branch.html', false]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(out.rows.map(r => [r.id, r.label, r.view]))), [['view/local', 'Local', true], ['pages/branch.html', 'branch.html', false]]);
   const [local, branch] = out.rows;
   const c = local.changes[0];
   assert.equal(c.sentence, 'Local work reads cleaner.');
