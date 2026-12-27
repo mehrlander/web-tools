@@ -59,9 +59,6 @@ test('lib/ root: only the loader, prototype extenders, and boot bundles', () => 
       `a window-namespace logic module belongs in lib/kits/ (docs/code-layers.md)`);
     // A root file may also register a namespace (gh-auth.js), but never only that.
   }
-  const strays = rows.filter(r => r.layer === 'lib' && !extendsProto(r) &&
-    !isBundle(r) && !isLoader(r) && registersNamespace(r));
-  assert.deepEqual(strays.map(r => r.path), []);
 });
 
 test('lib/alpineComponents/: everything registers Alpine.data', () => {

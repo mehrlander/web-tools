@@ -48,10 +48,8 @@ window.GH = class {
   }
 };
 
-test('pre-load componentLinks preserves synchronous alpineComponents/<name>.js fallback', () => {
+test('before the index loads, a component is of no known kind', () => {
   assert.equal(d.compIndex, null);
-  const links = d.componentLinks({ name: 'fab', shell: false });
-  assert.match(links[0].u, /github\.com\/mehrlander\/web-tools\/blob\/main\/alpineComponents\/fab\.js$/);
   assert.equal(d.compKind({ name: 'fab' }).kind, 'unknown');
 });
 

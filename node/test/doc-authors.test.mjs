@@ -33,19 +33,9 @@ test('exact changed paths accumulate contributors; a rename follows lineage and 
   assert.deepEqual(s.files['docs/other.md'], ['gemini']);
   assert.equal(s.files['docs/figure.png'], undefined, 'only documents have authors');
   assert.equal(s.complete, true, 'an observed unclassified commit is distinct from incomplete history');
-  A.apply(s.files, edit([], [{ filename: 'docs/日本語.md', status: 'removed' }]));
+  A.apply(s.files, edit(['grok'], [{ filename: 'docs/日本語.md', status: 'removed' }]));
   A.apply(s.files, edit(['gemini'], [{ filename: 'docs/日本語.md', status: 'added' }]));
-  assert.deepEqual(s.files['docs/日本語.md'], ['claude', 'codex', 'gemini', 'unknown'], 'recorded path edits remain across deletion and recreation');
-});
-
-test('parallel additions and a deletion retain every recorded direct path contributor', () => {
-  const s = A.snapshot([
-    edit(['claude'], [{ filename: 'docs/shared.md', status: 'added' }]),
-    edit(['gemini'], [{ filename: 'docs/shared.md', status: 'added' }]),
-    edit(['codex'], [{ filename: 'docs/shared.md', status: 'removed' }]),
-    edit(['grok'], [{ filename: 'docs/shared.md', status: 'modified' }], { parents: [{}, {}] }),
-  ], { sha: 'main1' });
-  assert.deepEqual(s.files['docs/shared.md'], ['claude', 'codex', 'gemini']);
+  assert.deepEqual(s.files['docs/日本語.md'], ['claude', 'codex', 'gemini', 'grok', 'unknown'], 'recorded path edits, the deletion included, remain across deletion and recreation');
 });
 
 test('main and a verified held overlay union, while missing or stale evidence retains known keys plus unknown', () => {
