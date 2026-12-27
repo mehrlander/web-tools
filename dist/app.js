@@ -30208,7 +30208,7 @@ document.addEventListener('alpine:init', function() {\n\
         name: (id) => { const r = this.byId(id); return r ? { title: r.label, when: r.day } : {}; },\n\
         body: (id) => { const r = this.byId(id); return r ? cardHtml(r) : ''; },\n\
         empty: '',\n\
-        onPick: (id) => { this.sel = id; window.__app?.setRendered?.({ item: id }); },\n\
+        onPick: (id) => { this.sel = id; if (this.pane === 'pages') window.__app?.setRendered?.({ item: id }); },\n\
       });\n\
       const keep = () => linkedSwiper.mark(this.$refs.list, 'rnd', this.sel);\n\
       requestAnimationFrame(() => requestAnimationFrame(keep));\n\
@@ -36694,7 +36694,7 @@ function registerMapOverview() {\n\
         { k: 'opens', n: 'first', tone: 'primary' },\n\
         { k: 'holds', n: 'further in', tone: 'accent' },\n\
         { k: 'none', n: 'none', tone: 'ghost' },\n\
-        { k: 'view', n: 'on a view outside the Map', tone: 'plain' },\n\
+        { k: 'view', n: 'other view', tone: 'plain' },\n\
       ],\n\
 \n\
 \n\
@@ -36770,7 +36770,7 @@ function registerMapOverview() {\n\
  \n\
       treeLegend(states, counts, lead){\n\
         const D = window.Diagram;\n\
-        return `<div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 mb-2 text-sm\" data-part=\"legend\"><span class=\"text-base-content/60\">${window.esc(lead)}</span>` + states.map(s =>\n\
+        return `<div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 mb-2 text-sm\" data-part=\"legend\"><span class=\"max-sm:hidden text-base-content/60\">${window.esc(lead)}</span>` + states.map(s =>\n\
           `<span class=\"inline-flex items-center gap-1.5\">${D.tile({ title: '', tone: s.tone }, {}, '!size-4 !px-0 shrink-0')}<span>${window.esc(s.n)}</span><span class=\"tabular-nums text-base-content/60\" data-state=\"${window.esc(s.k)}\">${counts[s.k] || 0}</span></span>`).join('') + '</div>';\n\
       },\n\
 \n\
@@ -92101,7 +92101,7 @@ return (async () => {\n\
     const leaves = o.compact ? 'flex flex-wrap gap-0.5 flex-1 min-w-0 @7xl:flex-none @7xl:flex-nowrap' : 'contents';\n\
     const cols = groups.map(g => `<div role=\"group\" aria-label=\"${esc(g.title)}\" data-part=\"group\" class=\"flex ${o.compact ? 'items-start gap-1.5' : 'flex-wrap items-center gap-1' + (o.words ? ' gap-y-0.5' : '')} min-w-0 @7xl:flex-col @7xl:flex-nowrap @7xl:items-stretch @7xl:gap-1 ${onBus}\">`\n\
       + head(g)\n\
-      + `<div class=\"${leaves} @7xl:flex @7xl:flex-col @7xl:gap-1 @7xl:ml-3 @7xl:pl-2 @7xl:min-w-0\">${(g.children || []).map(l => tile(l, { ...o, small: o.compact }, (o.words ? '@max-7xl:[&>i:first-child]:hidden ' : '') + onRail + (o.compact ? '' : ' ' + low) + (l.within ? ' @7xl:ml-5 @7xl:!w-[calc(100%-1.25rem)] @7xl:before:!-left-7 @7xl:before:!w-7 @7xl:after:!-left-7' : ''))).join('')}</div></div>`).join('');\n\
+      + `<div class=\"${leaves} @7xl:flex @7xl:flex-col @7xl:gap-1 @7xl:ml-3 @7xl:pl-2 @7xl:min-w-0\">${(g.children || []).map(l => tile(l, { ...o, small: o.compact }, (o.words ? '@max-7xl:[&>i:first-child]:hidden @max-7xl:!px-1 ' : '') + onRail + (o.compact ? '' : ' ' + low) + (l.within ? ' @7xl:ml-5 @7xl:!w-[calc(100%-1.25rem)] @7xl:before:!-left-7 @7xl:before:!w-7 @7xl:after:!-left-7' : ''))).join('')}</div></div>`).join('');\n\
     return `<div class=\"@container\" role=\"group\"${o.label ? ` aria-label=\"${esc(o.label)}\"` : ''}>`\n\
       + `<div class=\"hidden @7xl:flex flex-col items-center\">${tile({ tone: 'root', ...tree, children: null }, o, 'font-semibold px-3' + (tree.key == null ? ' !bg-transparent !border-transparent !text-base-content' : ''))}<span class=\"h-3 w-px ${LINE}\"></span></div>`\n\
       + `<div class=\"flex flex-col ${o.words ? 'gap-0.5' : o.compact ? 'gap-1' : 'gap-2'} @7xl:grid @7xl:grid-flow-col @7xl:auto-cols-fr @7xl:gap-0 @7xl:items-start\">${cols}</div></div>`;\n\
@@ -101413,7 +101413,7 @@ window.EstateSessions = {\n\
                   ]\" :key=\"l.key\">\n\
                   <button role=\"tab\" @click=\"l.key === 'sessions' ? openSessionsTab() : setSessionTab(l.key)\" :data-at=\"'session-tab-' + l.key\" :data-title-tip=\"l.note\" :data-title-tip-lead=\"l.label\"\n\
                           :aria-selected=\"l.key === 'sessions' ? sessionLayoutTab : sessionTab === l.key\" :aria-label=\"l.label\"\n\
-                          class=\"flex flex-none items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
+                          class=\"flex flex-none items-center gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
                           :class=\"(l.key === 'sessions' ? sessionLayoutTab : sessionTab === l.key) ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
                     <i class=\"ph text-lg\" :class=\"l.icon\"></i><span class=\"hidden sm:inline\" x-text=\"l.label\"></span></button>\n\
                 </template>\n\
@@ -103969,7 +103969,7 @@ window.EstateWrites = {\n\
       async setWriteDays(days, job){\n\
         if (this.writesDeepBusy) return;\n\
         if (!days) { this.writeDays = 0; this.writesDeep = []; this.writesCut = null; this.writesDeepLeft = null; return; }\n\
-        if (job !== IN_JOB) return window.GH.job('Writes: ' + days + (days === 1 ? ' day' : ' days'), 'tap', () => this.setWriteDays(days, IN_JOB));\n\
+        if (job !== IN_JOB) return window.GH.job('Writes: ' + window.plural(days, 'day'), 'tap', () => this.setWriteDays(days, IN_JOB));\n\
         const WRITE_PAGES = 240, WRITE_ABREAST = 8;\n\
         this.writesDeepBusy = true;\n\
         this.writesRead = 0;\n\
@@ -104044,7 +104044,7 @@ window.EstateWrites = {\n\
                   </template>\n\
                 </div>\n\
                 <span x-show=\"writesDeepBusy\" class=\"flex items-center gap-2 text-sm tabular-nums text-base-content/60\" role=\"status\">\n\
-                  <span class=\"loading loading-spinner loading-xs\"></span><span x-text=\"writesRead.toLocaleString('en-US') + ' commits read'\"></span></span>\n\
+                  <span class=\"loading loading-spinner loading-xs\"></span><span x-text=\"window.plural(writesRead, 'commit') + ' read'\"></span></span>\n\
                 <span x-show=\"writesCut\" class=\"text-sm\" data-at=\"writes-cut\"><i class=\"ph ph-warning text-warning\"></i> <span x-text=\"writesCutNote\"></span></span>\n\
                 <span x-show=\"writesDeepLeft\" class=\"text-sm text-error\" x-text=\"writesDeepLeft?.text\" :data-title-tip=\"writesDeepLeft?.tip || null\"></span>\n\
               </div>\n\

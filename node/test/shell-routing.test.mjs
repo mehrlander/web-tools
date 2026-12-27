@@ -1162,8 +1162,8 @@ test('what is picked inside a view is in its address: opening one is an entry, m
      'replace view=inquiries&group=program&status=open&item=q1', 'replace view=inquiries&group=program&item=q1']);
   assert.deepEqual(walk(['goState'], ['setStateItem', 'pins', push], ['setStateItem', 'looks'], ['setStateItem', '']),
     ['push view=state', 'push view=state&item=pins', 'replace view=state&item=looks', 'replace view=state']);
-  assert.deepEqual(walk(['goRendered'], ['setRendered', { item: 'view/map' }], ['setRendered', { tab: 'walkthroughs' }]),
-    ['push view=rendered', 'replace view=rendered&item=view/map', 'replace view=rendered&tab=walkthroughs']);
+  assert.deepEqual(walk(['goRendered'], ['setRendered', { item: 'view/map' }], ['setRendered', { tab: 'walkthroughs', item: '' }], ['setRendered', { tab: 'walkthroughs', item: 'view/map' }]),
+    ['push view=rendered', 'replace view=rendered&item=view/map', 'replace view=rendered&tab=walkthroughs', 'replace view=rendered&tab=walkthroughs&item=view/map']);
   assert.deepEqual(walk(['goProgram', 'surfacing'], ['setProgramBoard', 'reach'], ['setProgramBoard']),
     ['push view=program&program=surfacing', 'push view=program&program=surfacing&board=reach', 'push view=program&program=surfacing']);
   // A pane off screen settling on a row leaves the address of the view that is on.

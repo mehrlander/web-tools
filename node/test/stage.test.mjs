@@ -1893,6 +1893,27 @@ test('Browse lists repos, then descends; never a recent file', async () => {
   delete window.__app;
 });
 
+test('a repository whose commits did not read says so on its badge, and reading another leaves it said', async () => {
+  reset();
+  store.repo = 'me/open';
+  store.config = null;
+  window.__app = { estateRepos: [{ repo: 'me/fav' }] };
+  const real = FakeGH.prototype.recentFiles;
+  FakeGH.prototype.recentFiles = async function () { throw new Error('refused'); };
+  try {
+    data.recentUnread = [];
+    await data.loadRecent(true, 'me/open');
+    await data.loadRecent(true, 'me/fav');
+    data.addTab = 'recent';
+    assert.equal(data.addErr, 'Could not be read: open, fav');
+    assert.equal(data.recentFailure('me/open'), 'refused');
+  } finally { FakeGH.prototype.recentFiles = real; }
+  await data.loadRecent(true, 'me/fav');
+  assert.equal(data.addErr, 'Could not be read: open');
+  await data.loadRecent(true);
+  assert.equal(data.addErr, '');
+});
+
 test('Recent lists the sweep and nothing else, filtered by its own badges', async () => {
   reset();
   store.repo = 'me/open';

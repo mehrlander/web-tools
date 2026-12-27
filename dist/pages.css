@@ -17295,6 +17295,11 @@
       color: var(--ink-3);
     }
   }
+  @container (width < 80rem) {
+    .\@max-7xl\:\!px-1 {
+      padding-inline: var(--spacing) !important;
+    }
+  }
   @container (width < 56rem) {
     .\@max-4xl\:bottom-0 {
       bottom: 0px;
