@@ -16381,7 +16381,8 @@
 ["comment",[
 "The finds shown, as the page draws them: the index (`n`, which finds.py",
 "writes once; 0 for an entry without one), the cue (the find's own, its",
-"key word in **bold**, else its text), the age, the hits Lists.hitRows",
+"key word in **bold**, else its text), whether it asked for everything on a",
+"topic (`kind: dish`) rather than for one thing, the age, the hits Lists.hitRows",
 "gives, each with its kind's icon where it has no glyph and without a",
 "title that repeats its label (web-tools#1817 titled \"web-tools#1817",
 "Naming study page…\"), every hit for the \"+N more\" panel, and the session",
@@ -128381,7 +128382,7 @@
 ["header",[
 "The floor panel's Finds page: the newest finds of lists/finds.json, newest",
 "first. A row's top line is its index (F<n>), its cue, which pins the",
-"find's panel-tip, and its age; under it the hits as",
+"find's panel-tip, a mark where it asked for everything on a topic, and its age; under it the hits as",
 "Lists.hitRows draws them (a glyph per kind, five rows, then \"+N more\");",
 "last, apart from the results, the session it was asked in (the owner,",
 "2026-12-15). Read on opening the page, at most once a minute, again on the",
