@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import jsyaml from 'js-yaml';
-import { readerSees, tick, until } from './bootstrap.mjs';
+import { readerSees, readerSettles, tick, until } from './bootstrap.mjs';
 import { committed, HUB, mapPage, REGISTRY } from './map-page.mjs';
 
 const { window, open } = await mapPage({ answers: { 'actions/workflows/*/runs': { workflow_runs: [] }, '/user/repos': ['home', 'yard', 'web-tools', 'den'].map((n) => ({ full_name: 'mehrlander/' + n, private: n !== 'web-tools', pushed_at: '2026-01-02T00:00:00Z' })) } });
@@ -624,19 +624,19 @@ test('Views says what each view shows, and its card the note kept for it', async
 
 test('Views: a view tapped while the dates are still being read is the one whose card opens', async () => {
   const route = (key, label) => ({ key, label, address: '?view=' + key, stop: label, group: 'g', what: label + ' in rows.', files: ['lib/' + key + '.js'], tabs: [], note: '' });
+  await window.gh.load('kits/route-activity.js');
   let answer;
+  const routeManifest = { shell: 'app/index.html', groups: [{ key: 'g', label: 'Estate' }], routes: [route('one', 'One'), route('two', 'Two')] };
   const dates = new Promise((r) => { answer = r; });
-  const m = await see('views', hub({ 'docs/map-tabs.csv': 'tab,gloss,refs\n' }), { token: true, app: { routeManifest: { shell: 'app/index.html', groups: [{ key: 'g', label: 'Estate' }], routes: [route('one', 'One'), route('two', 'Two')] },
+  const m = await see('views', hub({ 'docs/map-tabs.csv': 'tab,gloss,refs\n' }), { token: true, app: { routeManifest: null,
     routeBranchFiles: [], routeJoinRef: 'main', routesRef: 'main', ROUTES_REPO: HUB,
-    loadRouteJoin: async () => ({ lastCommits: async (paths) => { await dates; return paths.map((p) => [p, { committedDate: '2026-12-01T00:00:00Z', oid: 'a'.repeat(40), messageHeadline: 'Move', url: '#' }]); } }) } });
+    loadRouteJoin: async () => (window.__app.routeManifest = routeManifest, { lastCommits: async (paths) => { await dates; return paths.map((p) => [p, { committedDate: '2026-12-01T00:00:00Z', oid: 'a'.repeat(40), messageHeadline: 'Move', url: '#' }]); } }) } });
   const row = await until(() => m.el.querySelector('[data-row="two"]'), 'the rows');
-  await tick(5);
+  await readerSettles(m.el);
   row.click();
   assert.equal(m.el.querySelector('[data-view-card]'), null, 'the dates are still being read');
   answer();
-  await until(() => m.el.querySelector('[data-view-card]'), 'a card');
-  await tick(5);
-  assert.equal(m.el.querySelector('[aria-selected="true"]').dataset.row, 'two');
+  await until(() => m.el.querySelector('[data-row="two"][aria-selected="true"]') && m.el.querySelector('[data-view-card="two"]'), 'the card tapped');
   await m.done();
 });
 
