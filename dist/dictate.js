@@ -26722,18 +26722,24 @@ if (boot) {\n\
     return n;\n\
   }\n\
 \n\
+  // The notes under each subject, oldest first. Grouped in one pass, since a\n\
+  // search of every note for each one's replies held a page for half a second.\n\
+  const bySubject = (notes) => {\n\
+    const by = new Map();\n\
+    for (const n of [...notes].sort((a, b) => a.at.localeCompare(b.at))) by.set(n.about, by.get(n.about) || []).get(n.about).push(n);\n\
+    return by;\n\
+  };\n\
+  const nest = (by, about) => (by.get(about) || []).map(n => ({ ...n, replies: nest(by, 'note:' + n.id) }));\n\
+\n\
   // Notes about `about`, oldest first, each with its replies nested the same way.\n\
-  function thread(notes, about) {\n\
-    return notes.filter(n => n.about === about)\n\
-      .sort((a, b) => a.at.localeCompare(b.at))\n\
-      .map(n => ({ ...n, replies: thread(notes, 'note:' + n.id) }));\n\
-  }\n\
+  const thread = (notes, about) => nest(bySubject(notes), about);\n\
 \n\
   // Top-level notes whose subject passes `test`, newest first, threaded.\n\
   function threads(notes, test) {\n\
+    const by = bySubject(notes);\n\
     return notes.filter(n => !n.about.startsWith('note:') && test(n.about))\n\
       .sort((a, b) => b.at.localeCompare(a.at))\n\
-      .map(n => ({ ...n, replies: thread(notes, 'note:' + n.id) }));\n\
+      .map(n => ({ ...n, replies: nest(by, 'note:' + n.id) }));\n\
   }\n\
 \n\
   // How many notes sit in a subject's threads, replies included.\n\
