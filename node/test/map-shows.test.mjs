@@ -138,13 +138,13 @@ const LIFE = hub({ 'docs/environment/lifetimes.json': {
   evidence: { seen: { glyph: '●', label: 'measured' }, said: { glyph: '○', label: 'documented' } },
   sources: { vm: { title: 'box.md', path: 'docs/box.md', anchor: 'vm' }, hook: { title: 'hook.sh', path: 'skills/hook.sh' } },
   arrivals: { copy: { icon: 'ph-copy', word: 'copied in', gloss: 'at the start' }, made: { icon: 'ph-hammer', word: 'made here', gloss: 'by the session' } },
-  marks: { reverts: { icon: 'ph-arrow-u-up-left', word: 'reverts' }, saved: { icon: 'ph-floppy-disk', word: 'saved' } },
+  marks: { reverts: { icon: 'ph-arrow-u-up-left', word: 'reverts' } },
   layers: [{ id: 'disk', name: 'Disk', icon: 'ph-hard-drive', lifetime: 'a week or so', span: [{ from: 1, to: 24, style: 'solid' }], ticks: [{ at: 24, label: 'a day', evidence: 'seen' }] },
     { id: 'talk', name: 'Talk', icon: 'ph-chat', lifetime: 'for good', span: [{ from: 1, to: 'lasting', style: 'dashed' }], ticks: [] }],
   events: [{ id: 'nap', name: 'Nap', icon: 'ph-moon', trigger: 'an idle hour', effects: { disk: eff('kept', 'untouched', { evidence: 'said', source: 'vm' }), talk: eff('partial', 'trimmed') } },
     { id: 'wipe', name: 'Wipe', icon: 'ph-broom', trigger: 'a new box', effects: { disk: eff('lost', 'gone', { evidence: 'seen', source: 'hook' }), talk: eff('kept', 'still there', { evidence: 'said', source: 'vm' }) } }],
   items: [{ id: 'clone', layer: 'disk', name: 'Clone', arrives: 'copy', from: 'GitHub', path: '~/repo', gloss: 'the checkout', reverts: 'to main', effects: { nap: eff('kept', 'as it was'), wipe: eff('lost', 'lost unless pushed', { badge: 'lost' }) } },
-    { id: 'notes', layer: 'disk', name: 'Notes', arrives: 'made', gloss: 'scratch', saved: 'to the log', effects: { nap: eff('partial', 'half kept', { badge: 'half' }), wipe: eff('lost', 'all gone', { badge: 'gone' }) } },
+    { id: 'notes', layer: 'disk', name: 'Notes', arrives: 'made', gloss: 'scratch', saved: 'copied to the log', place: 'log', effects: { nap: eff('partial', 'half kept', { badge: 'half' }), wipe: eff('lost', 'all gone', { badge: 'gone' }) } },
     { id: 'chat', layer: 'talk', name: 'Chat', arrives: 'made', gloss: 'the words', effects: { nap: eff('kept', 'whole'), wipe: eff('kept', 'whole') } }],
   levers: [{ goal: 'Keep a file', act: 'Push it', layer: 'disk' }, { goal: 'Keep a word', act: 'Say it', layer: 'talk' }],
   week: { days: ['Mon', 'Tue'], lanes: [{ id: 'github', name: 'Hub' }, { id: 'a', name: 'First' }, { id: 'c', name: 'Third' }],
@@ -347,7 +347,7 @@ test('Kits draws which folders load them, and a warning, a segment or a word lea
   await m.button('untested');
   await m.rows(['birch Draws birch bark.', 'dogwood Draws ash too.']);
   await m.reads('2 of 4 kits ... Kits loaded by On every page 1 On request 1 ... Pages [1 kit loaded on every page, Pages] 1');
-  await m.tap('[data-node="lib/kits/|rest"]');
+  await m.tap('[data-node="lib/kits/|no"]');
   await m.rows(['dogwood Draws ash too.']);
   await m.button('Loaded by Other kits, on request');
   await m.button('untested');
@@ -427,9 +427,9 @@ test('Themes puts identical passages before similar wording, the longest and the
 
 test('Lifetimes tells what the picked event does to each layer and to what it holds, and the week it happens in', async () => {
   const m = await see('lifetimes', LIFE);
-  const matrix = 'Event ... Disk ... Talk ... [an idle hour] Nap [Disk: untouched] [Talk: trimmed] ... [a new box] Wipe [Disk: gone] [Talk: still there] ... kept kept, partly lost new or replaced read untouched not measured ... copied in ... made here reverts saved ● measured ○ documented lasts may last';
-  await m.reads(matrix + ` ... Nap ... A week in one environment ... Mon Tue Hub First Third cloned work wait pushed never shared edit ... trigger an idle hour sources box.md
-    ... [a week or so] Disk [a week or so · a day (measured)] ... untouched [documented · box.md] ○ [made here: by the session] [scratch] Notes [saved: to the log] [half kept] half [Clone: as it was] Clone [for good] Talk [for good] ... trimmed [Chat: whole] Chat
+  const matrix = 'Event ... Disk ... Talk ... [an idle hour] Nap [Disk: untouched] [Talk: trimmed] ... [a new box] Wipe [Disk: gone] [Talk: still there] ... kept kept, partly lost new or replaced read untouched not measured ... copied in ... made here reverts ● measured ○ documented ... may last';
+  await m.reads(matrix + ` ... Nap ... Two days in one environment ... Mon Tue Hub First Third cloned work wait pushed never shared edit ... trigger an idle hour sources box.md
+    ... [a week or so] Disk [a week or so · a day (measured)] ... untouched [documented · box.md] ○ [made here: by the session] [scratch] Notes [copied to the log] → log [half kept] half [Clone: as it was] Clone [reverts: to main] ... [for good] Talk [for good] ... trimmed [Chat: whole] Chat
     ... Levers Keep a file Push it Keep a word Say it`);
   await m.tap('[aria-label="Next event"]');
   await m.reads(matrix + ` ... trigger a new box sources hook.sh ↗ box.md
@@ -563,10 +563,10 @@ test('Watch shows each way in by machine, the public files by their marks and th
   await p.reads('4 files ... (root) 1 ... docs 3');
   await p.done();
   const n = await see('names', WATCH, { token: true });
-  await n.reads(`3 addresses Scanned 3 days ago [Repository] All 3 home 3 web-tools 1 [Domains] x.test 2 addresses web-tools, public home a.test 1 address home
-    ... x.test ... 1/2 ... Only the first 2 of 40 matches scanned home:b.md ann@x.test 2 places [Public] web-tools:docs/old.md L9 home:b.md L2 bob@x.test 1 place home:b.md L3`);
+  await n.reads(`3 addresses Scanned 3 days ago [Repository] All 3 home 3 web-tools 1 [Domains] x.test [2 addresses] 2 [Public] web-tools home a.test [1 address] 1 home
+    ... x.test ... 1/2 ... ann@x.test 2 lines [Public] web-tools docs/old.md L9 home b.md L2 first 2 of 40 addresses in the file kept bob@x.test 1 line home b.md L3`);
   await n.button('web-tools');
-  await n.reads('1 address ... x.test 1 address web-tools, public');
+  await n.reads('1 address ... x.test [1 address] 1 [Public] web-tools');
   await n.done();
 });
 
@@ -611,14 +611,14 @@ test('Components says what each draws and holds, and its card what it takes, pla
 
 test('Pages puts the coded pages in sections by job, and a code or a warning leaves its pages', async () => {
   const m = await see('units', UFILES);
-  await m.reads(`7 web-tools ... 1 repeats a kit ... 4 own phone layout ... 7 pages ... Job All 7 ... Explore 3 ... Make 2 ... Follow 1 ... Respond 1 ... None 1
+  await m.reads(`7 web-tools ... 1 redo a kit's job ... 4 own phone layout ... 2 tabs · 1 view · 3 pages · 1 shell ... Job All 7 ... Explore 3 ... Make 2 ... Follow 1 ... Respond 1 ... None 1
     ... Body All 7 ... List 2 ... Tool 2 ... Grid 1 ... Host 1 ... List and detail 1 ... Frame All 7 ... Tabs 2 ... Lede 1 ... Search box 1 ... None 5
-    ... Explore 3 pages ... [tab, ring 0] Map: Set › One ?view=map&tab=one Web Tools [tab, ring 0] Map: Two [its own code does a job a shared kit already does] [Declares data-pattern="list". fails: no item] ?view=map&tab=two Web Tools [page, ring 3] Four pages/four.html web-tools
-    ... Make 2 pages ... Five ... Six ... Respond 1 page ... Map: Set › One ... Follow 1 page ... [view, ring 0] Three ... None 1 page ... [shell, ring 0] Shell app/index.html Web Tools No page is coded Read.`);
+    ... Explore 3 2 tabs · 1 page ... [tab, ring 0] Map: Set › One ?view=map&tab=one [tab, ring 0] Map: Two [its own code does a job a shared kit already does] [Declares data-pattern="list". fails: no item] ?view=map&tab=two [page, ring 3] Four pages/four.html web-tools
+    ... Make 2 2 pages ... Five ... Six ... Respond 1 1 tab ... Map: Set › One ... Follow 1 1 view ... [view, ring 0] Three ... None 1 1 shell ... [shell, ring 0] Shell app/index.html No page is coded Read.`);
   await m.tap('[data-at="chip-body-list"]');
-  await m.reads('2 of 7 pages ... Job All 2 ... Explore 1 ... Make 0 ... Follow 1 ... Follow 1 / 1 ... Three ... Explore 1 page ... Map: Two');
-  await m.button('1 repeats a kit');
-  await m.reads('1 page ... Explore 1 page ... Map: Two');
+  await m.reads('1 tab · 1 view ... Job All 2 ... Explore 1 ... Make 0 ... Follow 1 ... Follow 1 / 1 ... Three ... Explore 1 1 tab ... Map: Two');
+  await m.button('1 redo a kit\'s job');
+  await m.reads('1 tab ... Explore 1 1 tab ... Map: Two');
   await m.done();
 });
 test('Writers draws each writer by its machine, and a pick or a question says what starts it and where its changes go', async () => {
@@ -864,8 +864,8 @@ signs|glyph|♥️|Heart|a kind word`),
 
 test('Icons lists each family under its group, what shares a glyph first, and a search leaves the families it finds', async () => {
   const m = await see('icons', ICONS, { token: true });
-  await m.reads(`8 icons 12 uses 3 icons with more than one use ... Cutting board Tools tools/trim.py Tools brisk Moods ... Heart Signs tools/love.py Tools ... tools/rake.py Tools calm Moods
-    Drawn marks Marks 2 marks/ barn [2 alternatives] pond Projects 1 .web-tools.json Zinc web-tools
+  await m.reads(`8 icons 12 uses 3 icons with more than one use ... Cutting board tools/trim.py Tools brisk Moods ... Heart Signs tools/love.py Tools ... tools/rake.py Tools calm Moods
+    Drawn marks Marks 2 marks/ barn [2 alternatives] pond Projects 1 .web-tools.json web-tools Zinc
     Phosphor glyphs Tools 4 tools.csv ... Cutting board +2 others tools/rake.py +1 other ♥ tools/love.py +1 other tools/trim.py +2 others Moods 3 moods.csv calm day +1 other calm night brisk +2 others Lost ones 0 lost.csv Not read.
     Emoji Signs 2 signs.csv ... Toss ... Heart +1 other`);
   const to = (sel) => m.all(sel).map((a) => a.getAttribute('href').replace('https://github.com/mehrlander/web-tools/', ''));
@@ -879,7 +879,7 @@ test('Icons lists each family under its group, what shares a glyph first, and a 
 
 test("An icon's card says what it is, where it stands, what it is used for and what else wears it", async () => {
   const m = await see('icons', ICONS, { token: true }), card = () => m.el.querySelector('#map-icon-tip');
-  await m.reads('barn [2 alternatives] ... Zinc web-tools ... Heart +1 other');
+  await m.reads('barn [2 alternatives] ... web-tools Zinc ... Heart +1 other');
   const opens = async (family, name, text) => {
     await until(() => m.all(`[data-at="icons-${family}"] [data-part="item"]`).find((b) => words(b).includes(name)), name).then((b) => b.click());
     await m.reads(text, card);
@@ -905,11 +905,11 @@ const LISTS = { ...UFILES, [HUB + ':data/ui-units/units.csv']: csv([...UNITS, ..
 
 test('Model draws a page and what it holds, and a mark says what it is, its parts and the pages coded with it', async () => {
   const m = await see('model', LISTS, { app: { goMapTab(t) { this.mapTab = t; } } });
-  await m.reads('Page everything inside the shell [Also called chrome: how the reader chooses what the body shows] [Frame] Frame ... Collection a run of items › [one entry of the list] [Item] Item an object');
+  await m.reads('Page [Also called chrome: how the reader chooses what the body shows] [Frame] Frame ... Collection a run of items › [one entry of the list] [Item] Item an object');
   // The phone's list of the same marks, each with its sketch.
   const phone = () => m.all('[data-at="model-list"] [data-part="item"]');
   assert.deepEqual(phone().map((r) => r.textContent.replace(/\s+/g, ' ').trim().replace(/ 0$/, '')), ['Frame', 'Body', 'Object', 'Figure', 'Document', 'Fields', 'Tool',
-    'Collection', 'List', 'Card grid', 'Grid', 'Deck page', 'Item', 'List and detail', 'Header over swiper', 'Linked list and swiper', 'Source beside claim', 'Stacked lists', 'App split', 'Host']);
+    'Collection', 'List', 'Card grid', 'Grid', 'Deck page', 'Item', 'Arrangement', 'List and detail', 'Header over swiper', 'Linked list and swiper', 'Source beside claim', 'Stacked lists', 'App split', 'Host']);
   assert.deepEqual(phone().filter((r) => !r.querySelector('svg')?.childElementCount && !r.querySelector('span[aria-hidden="true"]')).map(words), [], 'a mark without its sketch');
   const pressed = () => [...new Set(m.all('[data-node][aria-pressed="true"]').map((e) => e.getAttribute('aria-label')))];
   const pick = (key) => m.tap(`[data-diagram] [data-node="${key}"]`);
@@ -927,12 +927,12 @@ test('Model draws a page and what it holds, and a mark says what it is, its part
   await until(() => !/Show on the Pages tab/.test(words(m.el)), 'no way to pages there are none of');
   await pick('body:list');
   await m.button('Show on the Pages tab');
-  await m.reads('32 of 37 pages');
+  await m.reads('Job All 32');
   window.__app.mapTab = 'model';
   await pick('dim:frame');
   await m.tap('[data-at="model-code-frame:lede"]');
   await m.button('Show on the Pages tab');
-  await m.reads('31 of 37 pages');
+  await m.reads('Job All 31');
   await m.done();
 });
 
@@ -993,7 +993,7 @@ codex|shell|built-in|Runs one there||2025-06-01|first-use|https://x.test/s||`) }
 
   const life = LIFE[HUB + ':docs/environment/lifetimes.json'];
   const w = await see('lifetimes', { [HUB + ':docs/environment/lifetimes.json']: { ...life, week: { ...life.week, bars: [...life.week.bars, { lane: 'github', from: 0, to: 2, label: 'rest', ev: { nap: 'kept' } }] } } });
-  await w.reads('A week in one environment ... rest');
+  await w.reads('Two days in one environment ... rest');
   const [mon, tue] = ['Mon', 'Tue'].map((d) => +w.all('[data-diagram="map-lifetimes-week"] text').find((e) => e.textContent === d).getAttribute('x'));
   const long = (label) => +w.all('[data-diagram="map-lifetimes-week"] text').find((e) => e.textContent === label).parentElement.querySelector('rect').getAttribute('width') / (tue - mon);
   assert.deepEqual([long('work'), long('rest')], [1, 2], 'one day and two');
@@ -1035,9 +1035,9 @@ test('a bar is as long as what it counts against the longest, and split by what 
   await m.done();
   const k = await see('kits', KITS);
   await k.reads(`On every page 1 On request 3 ... Pages [1 kit loaded on every page, Pages] [1 kit loaded on request, Pages] 2 ... Components [1 kit loaded on request, Components] 1 ... App shell ... 1 ... Other kits ... 1 Nothing`);
-  await mark(k, 'map-kits-loaders', 'lib/alpineComponents/|rest');
+  await mark(k, 'map-kits-loaders', 'lib/alpineComponents/|no');
   await k.reads('1 of 4 kits ... Loaded by Components, on request');
-  await mark(k, 'map-kits-loaders', 'lib/alpineComponents/|rest');
+  await mark(k, 'map-kits-loaders', 'lib/alpineComponents/|no');
   await until(() => !/Loaded by Components, on request/.test(words(k.el)), 'the pick let go');
   await k.done();
   const g = await see('glossary', { ...GLOSS, ...hub({ 'docs/glossary/terms.csv': table(`term|general|variants|cf|note
@@ -1065,7 +1065,9 @@ test('Relations draws the group of the pick, counts two joins of one pair, and a
   widths(t);
   const m = await see('relations', hub({ 'docs/registries.csv': 'id,title,path,key\npages,Pages,p.csv,path\nkinds,Kinds,k.csv,kind\nroles,Roles,r.csv,role\nduo,Duo,d.csv,id\nmate,Mate,m.csv,id\n',
     'docs/properties.csv': 'registry,property,references,gloss\npages,kind,kinds,\npages,role,roles,\nduo,left,mate,\nduo,right,mate,\n' }));
-  await m.reads('Duo holds keys of Mate');
+  const lit = () => m.all('[data-diagram="map-relations"] text').filter(t => /primary/.test(t.getAttribute('class'))).map(t => t.textContent);
+  await m.tap('[data-rel="e:duo:mate"]');
+  await until(() => lit().join() === 'left → Mate,right → Mate', 'the lines of the mark picked');
   const cells = () => m.all('[data-node], td, button').filter((e) => e.getAttribute('aria-label') === 'Duo, left → Mate; Duo, right → Mate').map((e) => e.textContent.trim());
   assert.deepEqual(cells(), ['2']);
   assert.deepEqual(names(m, 'map-relations'), ['Duo ↗', 'Mate ↗']);
