@@ -52,6 +52,13 @@ test('immutable blob cache serves repeat reads, scopes by credential, and respec
   // LRU capacity caps retained entries at BLOB_CACHE_CAP.
   for (let i = 0; i < GH.BLOB_CACHE_CAP + 3; i++) await gh._blobBytes('cap-' + i);
   assert.equal(GH._blobCache.size, GH.BLOB_CACHE_CAP);
+  await gh._blobBytes('cap-3');             // the oldest held, now the newest
+  await gh._blobBytes('one-more');
+  const { calls } = gh;
+  await gh._blobBytes('cap-3');
+  assert.equal(gh.calls, calls, 'a blob read again outlives one read before it');
+  await gh._blobBytes('cap-4');
+  assert.equal(gh.calls, calls + 1, 'and the one read longest ago went');
 });
 
 test('a failed read fails every joiner and is not kept', async () => {

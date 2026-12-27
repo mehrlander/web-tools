@@ -2,34 +2,34 @@
 // lives, and python/cite.py is the command that fills it. These checks hold
 // the registry to docs/CONVERSATION.md's "Glyphs" line, cite.py's output to
 // each row's template, and the hooks' calls to rows that exist.
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { parseCsv } from '../build/registries-load.mjs';
 
 const TABLE = path.join(repoRoot, 'skills', 'default', 'cite-kinds.csv');
-const CITE = path.join(repoRoot, 'python', 'cite.py');
 
-function parseCsv(text) {
-  const rows = [];
-  let row = [], cell = '', quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
-      else if (c === '"') quoted = false;
-      else cell += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ',') { row.push(cell); cell = ''; }
-    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
-    else if (c !== '\r') cell += c;
+// cite.py reads a web-tools-private checkout beside its own, so it runs here
+// from a copy: with none beside it, and with one that declares standing sessions.
+const scratch = mkdtempSync(path.join(tmpdir(), 'cite-'));
+after(() => rmSync(scratch, { recursive: true, force: true }));
+function citeBeside(name, files = {}) {
+  const at = path.join(scratch, name, 'repos');
+  for (const f of ['python/cite.py', 'skills/default/cite_kinds.py', 'skills/default/cite-kinds.csv', 'skills/hooks/standing-sessions.py', 'skills/documentation/propositions.py']) {
+    cpSync(path.join(repoRoot, f), path.join(at, 'web-tools', f));
   }
-  if (cell || row.length) { row.push(cell); rows.push(row); }
-  const [head, ...body] = rows;
-  return body.map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
+  for (const [f, data] of Object.entries(files)) {
+    const to = path.join(at, 'web-tools-private', f);
+    mkdirSync(path.dirname(to), { recursive: true });
+    writeFileSync(to, JSON.stringify(data));
+  }
+  return path.join(at, 'web-tools', 'python', 'cite.py');
 }
+const CITE = citeBeside('alone');
 
 const rows = parseCsv(readFileSync(TABLE, 'utf8'));
 const byKind = new Map(rows.map(r => [r.kind, r]));
@@ -81,18 +81,74 @@ test('every glyph the CONVERSATION.md Glyphs line names has a row with a templat
     assert.ok(byKind.has(named), `${named}: CONVERSATION.md cites it in a named form, and it has no row`);
 });
 
+// A `gh` that answers from a folder of records, or fails where there is none.
+function gh(dir, records) {
+  const bin = path.join(dir, 'bin');
+  mkdirSync(bin, { recursive: true });
+  for (const [f, text] of Object.entries(records)) {
+    mkdirSync(path.dirname(path.join(dir, 'main', f)), { recursive: true });
+    writeFileSync(path.join(dir, 'main', f), text);
+  }
+  writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\nf="\${2#repos/*/*/contents/}"; cat "${dir}/main/\${f%%\\?*}" 2>/dev/null || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }\n`, { mode: 0o755 });
+  return { ...process.env, PATH: bin + path.delimiter + process.env.PATH };
+}
+const NO_GITHUB = gh(mkdtempSync(path.join(scratch, 'gh-')), {});
+
+test('cite.py cites an inquiry and a user call by glyph and italic name, both in the link', () => {
+  const env = gh(mkdtempSync(path.join(scratch, 'names-')), {
+    'inquiries/names-abc123.md': '---\nid: names-abc123\ntitle: "Which [name] wins"\nstatus: open\n---\n# Another heading\n',
+    'inquiries/untitled-abc123.md': '---\nid: untitled-abc123\n---\n',
+    'user-calls/one.json': JSON.stringify({ question: 'Merge `a_b` now?' }),
+  });
+  const cite = (...args) => spawnSync('python3', [CITE, ...args], { encoding: 'utf8', env });
+  const url = (kind, fields) => fill(byKind.get(kind).template, fields);
+  const inquiry = (id) => url('inquiry', { id }), call = url('user-call', { repo: 'mehrlander/web-tools-private', path: 'user-calls/one.json' });
+  assert.equal(cite('inquiry', 'names-abc123').stdout, `[🎫 *Which \\[name\\] wins*](${inquiry('names-abc123')})\n`);
+  assert.equal(cite('user-call', 'user-calls/one.json').stdout, `[⚖️ *Merge \`a_b\` now?*](${call})\n`);
+  assert.equal(cite('inquiry', 'names-abc123', '--text', 'Given').stdout, `[🎫 *Given*](${inquiry('names-abc123')})\n`);
+  for (const [id, why] of [['gone-abc123', /Not Found/], ['untitled-abc123', /states no title/]]) {
+    const r = cite('inquiry', id);
+    assert.deepEqual([r.status, r.stdout], [0, `[🎫](${inquiry(id)})\n`]);
+    assert.match(r.stderr, why);
+  }
+});
+
 test('cite.py prints each kind\'s template filled from its example', () => {
-  for (const r of rows) {
+  // A proposition's caption is made from its record, not from its row alone:
+  // node/test/proposition-caption.test.mjs.
+  for (const r of rows.filter((x) => x.kind !== 'proposition')) {
     const fields = fieldsOf(r, r.example);
     const url = fill(r.template, fields);
     const text = r.text ? fill(r.text, fields) : r.glyph;
-    const out = JSON.parse(execFileSync('python3', [CITE, r.kind, r.example, '--json'], { encoding: 'utf8' }));
+    const out = JSON.parse(execFileSync('python3', [CITE, r.kind, r.example, '--json'], { encoding: 'utf8', env: NO_GITHUB, stdio: ['ignore', 'pipe', 'ignore'] }));
     assert.equal(out.url, url, `${r.kind}: url`);
     assert.equal(out.link, `[${text}](${url})`, `${r.kind}: the in-sentence link`);
     const caption = execFileSync('python3', [CITE, r.kind, r.example, '--text', 'a caption'], { encoding: 'utf8' }).trim();
     const want = r.text.includes('{label}') ? fill(r.text, { ...fields, label: 'a caption' }) : 'a caption';
     assert.equal(caption, `[${want}](${url})`, `${r.kind}: the caption form`);
   }
+});
+
+test('cite.py cites a standing session with its own emoji, by name or id, and any other with the glyph', () => {
+  const cite = citeBeside('standing', {
+    '.web-tools.json': {
+      standing: [{ name: 'bach', emoji: '🎼', session: 'session_01AAAAAAAAAAAA' }],
+      programs: [{ name: 'code', emoji: '⚙️', session: 'session_01BBBBBBBBBBBB' }, { name: 'none', emoji: '🌱' }],
+    },
+    'state/sessions.json': { rows: [
+      { id: '5bb7471f', agent: 'claude:session_01AAAAAAAAAAAA' },
+      { id: 'c0de0000', agent: 'claude:session_01BBBBBBBBBBBB' },
+      { id: '0a0a0a0a', agent: 'claude:session_01CCCCCCCCCCCC' },
+    ] },
+  });
+  const link = (...args) => execFileSync('python3', [cite, ...args], { encoding: 'utf8' }).trim();
+  const url = id => fill(byKind.get('session').template, { short: id });
+  assert.equal(link('session', '5bb7471f'), `[🎼](${url('5bb7471f')})`);
+  assert.equal(link('session', 'Bach'), `[🎼](${url('5bb7471f')})`);
+  assert.equal(link('session', 'session_01BBBBBBBBBBBB'), `[⚙️](${url('c0de0000')})`);
+  assert.equal(link('session', '0a0a0a0a'), `[💬](${url('0a0a0a0a')})`);
+  assert.equal(link('session', 'bach', '--text', 'a caption'), `[a caption](${url('5bb7471f')})`);
+  assert.match(link('turn', 'bach@2026-12-12T18:14:02Z'), /^\[🎼\]\(.*#id=5bb7471f&at=2026-12-12T18:14:02Z\)$/);
 });
 
 test('cite.py --list names every kind, and an unknown kind or a bad id exits 2', () => {
@@ -120,7 +176,7 @@ test('every kind a skills/ script cites is a row', () => {
   const used = new Set();
   for (const f of files)
     for (const m of readFileSync(f, 'utf8').matchAll(/\b(?:cite|cite_kinds\(\)\.url)\(\s*["']([\w-]+)["']/g)) used.add(m[1]);
-  for (const k of ['inquiry', 'session', 'turn', 'branch', 'program', 'session-calls', 'session-pages', 'user-call'])
+  for (const k of ['inquiry', 'session', 'turn', 'branch', 'program', 'session-props', 'role-props', 'program-inquiries', 'user-call'])
     assert.ok(used.has(k), `${k}: no hook or script cites it any more; drop this line or the row`);
   for (const k of used) assert.ok(byKind.has(k), `${k}: cited in skills/ and not a row of cite-kinds.csv`);
 });

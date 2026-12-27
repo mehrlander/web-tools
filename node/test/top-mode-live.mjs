@@ -23,6 +23,8 @@
 // device's. Output is a line per step and a final `RESULT {json}` line, which
 // is what a session reads back from the job log. Exit code 1 when any step
 // lost part of the selection or the drawer logged a warning.
+//
+// test:browser: skip, reads live GitHub, for a commit it is given
 
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
@@ -67,7 +69,9 @@ const token = process.env.GH_TOKEN || '';
 const proxy = !LOCAL && (process.env.HTTPS_PROXY || process.env.https_proxy);
 const browser = await (ENGINE === 'chromium' ? chromium : webkit).launch({
   ...(proxy ? { proxy: { server: proxy } } : {}),
-  ...(ENGINE === 'chromium' ? { args: ['--disable-http2'] } : {}),
+  // On the runner Chromium 141 refused these pages' reads of api.github.com with
+  // its local-network permission, which this Playwright cannot grant.
+  ...(ENGINE === 'chromium' ? { args: ['--disable-http2', '--disable-features=LocalNetworkAccessChecks'] } : {}),
 });
 const summary = { engine: ENGINE, version: browser.version(), sha: SHA, cases: [] };
 let failed = 0;
@@ -88,7 +92,7 @@ for (const c of CASES) {
     return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
   });
   const notes = [];
-  page.on('console', m => { if (m.type() === 'warning' || m.type() === 'error') notes.push(`${m.type()}: ${m.text().slice(0, 200)}`); });
+  page.on('console', m => { if (m.type() === 'warning' || m.type() === 'error') notes.push(`${m.type()}: ${m.text().slice(0, 400)}`); });
   page.on('pageerror', e => notes.push('pageerror: ' + e.message.slice(0, 200)));
 
   const booted = () => page.waitForFunction(() => !!(window.gh && window.Alpine && document.querySelector('[x-data^="fab"]')),

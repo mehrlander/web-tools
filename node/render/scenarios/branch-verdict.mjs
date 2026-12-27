@@ -12,13 +12,15 @@
 // a recursive tree for each side. All three are stubbed, and the trees are
 // built to produce one of each answer rather than a single class, since a strip
 // showing one chip proves nothing about a partition.
-import openList from '/home/user/web-tools/node/render/scenarios/estate-open.mjs';
+import openList from './estate-open.mjs';
+import { openEstateParts } from '../estate-parts.mjs';
 
 export default async function (page, ctx) {
   process.env.SCOPE = 'stranded';           // the scanned rows live here
   await openList(page, ctx);
   await page.waitForTimeout(600);
 
+  await openEstateParts(page, 'card');
   const out = await page.evaluate(async (filter) => {
     const wait = (ms) => new Promise(r => setTimeout(r, ms));
     const patch = '@@ -1,2 +1,3 @@\n a\n-b\n+c\n';
@@ -56,7 +58,7 @@ export default async function (page, ctx) {
     const es = window.Alpine.$data(document.querySelector('[x-data^="estate"]'));
     const row = es.openRows.find(r => r.nUnique) || es.openRows[0];
     es.openBranchFiles(row, filter || '');
-    for (let i = 0; i < 120 && !es._deck; i++) await wait(50);
+    for (let i = 0; i < 120 && !es.decks.branches; i++) await wait(50);
     await wait(2200);                        // the compare, then the two trees
 
     const d = window.swipeDeck.top();

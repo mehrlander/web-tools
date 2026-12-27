@@ -48,6 +48,8 @@
 // holds any child at all. The page passed a wrapper whose alert is `x-show`-ed
 // on a verdict, so the slot always had a child, was never `:empty`, and drew an
 // empty bordered band under the header for the whole session.
+//
+// test:browser: pages/approve.html --hash src=mehrlander/web-tools:approvals/2026-09-19-activity-cache-prose.request.json --width 390 --height 844
 export default async function (page) {
   await page.waitForSelector('.md-diff-doc .md-diff-change', { timeout: 20000 });
 
@@ -68,7 +70,7 @@ export default async function (page) {
   // The jump moved out of the deck header on 2026-09-18 and into md-diff's own
   // floating strip, which is where the readout that names the change already
   // is. The header is for controls about the FILE.
-  const btn = await page.$('.md-diff-doc button[title="Next change"]');
+  const btn = await page.$('.md-diff-doc button[aria-label="Next change"]');
   if (!btn) throw new Error('approve-header: no jump button on the comparison');
   await btn.click();
   await page.waitForTimeout(500);
@@ -88,7 +90,7 @@ export default async function (page) {
   });
 
   const approve = await page.evaluate(() => {
-    const b = document.querySelector('.sd-header button[title="Approve"]');
+    const b = document.querySelector('.sd-header button[aria-label="Approve"]');
     if (!b) return null;
     return { cls: b.className, text: b.textContent.trim(), icon: !!b.querySelector('i.ph-check') };
   });
@@ -143,7 +145,7 @@ export default async function (page) {
       rowText: row ? row.textContent.replace(/\s+/g, ' ') : null,
       ownStrip: !!own,
       markInHeader: !!document.querySelector('.sd-header .ph-github-logo'),
-      viewIcons: document.querySelectorAll('.sd-header button[title^="Compare"]').length,
+      viewIcons: document.querySelectorAll('.sd-header button[aria-label^="Compare"]').length,
       menusOnSlide: visible,
     };
   });
@@ -166,7 +168,7 @@ export default async function (page) {
   const strip = await page.evaluate(async () => {
     const el = document.querySelector('.md-diff-doc .sticky');
     const w = () => Math.round(el.getBoundingClientRect().width);
-    const step = () => document.querySelector('.md-diff-doc button[title="Next change"]').click();
+    const step = () => document.querySelector('.md-diff-doc button[aria-label="Next change"]').click();
     const seen = [w()];
     step(); await new Promise((r) => setTimeout(r, 350)); seen.push(w());
     for (let i = 0; i < 9; i++) { step(); await new Promise((r) => setTimeout(r, 120)); }
@@ -223,7 +225,7 @@ export default async function (page) {
   const light = await page.evaluate(async () => {
     const doc = document.querySelector('.md-diff-doc');
     const lit = () => doc.querySelectorAll('.md-diff-change[class*="warning"]').length;
-    const b = doc.querySelector('button[title="Highlight every change"]');
+    const b = doc.querySelector('button[aria-label="Highlight every change"]');
     if (!b) return { missing: true };
     const before = lit();
     b.click(); await new Promise((r) => setTimeout(r, 250));
@@ -233,7 +235,7 @@ export default async function (page) {
   });
 
   const jumpEdge = await page.evaluate(() => {
-    const b = document.querySelector('.md-diff-doc button[title="Next change"]');
+    const b = document.querySelector('.md-diff-doc button[aria-label="Next change"]');
     if (!b) return null;
     const strip = b.closest('.sticky');
     return { floats: !!strip, pos: strip ? getComputedStyle(strip).position : '',
@@ -256,7 +258,7 @@ export default async function (page) {
   if (/activity cache refresh/.test(head)) bad('the header still carries the request name rather than the file');
   if (/build-and-check paragraph/.test(prose)) bad("the item's commentary is still drawn above the document");
   if (/Answers to/.test(prose)) bad('the related links are still drawn above the document');
-  if (!/APP\.md/.test(next)) bad('the header did not follow the reader to the next file');
+  if (!/show-repo\.md/.test(next)) bad('the header did not follow the reader to the next file');
   // THE SLIDE IS THE DOCUMENT AND THE HEADER IS THE FILE'S. Under `hosted` the
   // card draws no row at all, so the readout and the layout toggle have nowhere
   // in the slide to go and the kit floats its own strip instead. Both halves

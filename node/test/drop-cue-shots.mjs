@@ -12,6 +12,8 @@
 // inquiries/app-link-drop-jur75f.md, question 8.
 //
 // Prints one JSON line per shot. Not part of `npm test` (needs a browser).
+//
+// test:browser: skip, takes screenshots for a reader, into a folder it is given
 
 import http from 'node:http';
 import path from 'node:path';
@@ -69,7 +71,7 @@ const page0 = async () => {
     const r = resolveCdn(url, root, null);
     if (r.kind === 'continue') return route.continue();
     if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-    if (r.kind === 'fulfill') return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+    if (r.kind === 'fulfill') return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
     return route.abort();
   });
   const p = await ctx.newPage();

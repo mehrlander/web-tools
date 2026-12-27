@@ -82,6 +82,20 @@ test('dashed-fence transcripts split into turns', () => {
   assert.equal(msgs.filter(m => m.role === 'assistant').length, 2);
 });
 
+test('a turn starts at a role and nothing more', () => {
+  const said = (line) => parse('## User\nask\n\n' + line + '\nrest').map(m => m.role + ': ' + m.md.replace(/\n+/g, ' / '));
+  for (const line of ['## System requirements', '**Tool choice matters.**', '**Model: an overview**', '### AI in the office', '- **Tool:** a hammer'])
+    assert.deepEqual(said(line), ['user: ask / ' + line + ' / rest'], line);
+  for (const line of ['## Assistant', '### **Claude**', '**Assistant**', '##### ChatGPT said:', '--- Assistant ---', '## Assistant (gpt-4):'])
+    assert.deepEqual(said(line), ['user: ask', 'assistant: rest'], line);
+  assert.deepEqual(said('--- Tool (search) ---'), ['user: ask', 'tool: rest']);
+});
+
+test('a bold lead-in keeps the text on its own line', () => {
+  assert.deepEqual(parse('**User:** What is it?\n\n**Assistant**: A model.\nOf two parts.'),
+    [{ role: 'user', md: 'What is it?' }, { role: 'assistant', md: 'A model.\nOf two parts.' }]);
+});
+
 test('turn markers inside a fenced code block are not turns', () => {
   const md = ['--- Human ---', 'see this:', '```', '--- Assistant ---', '```', 'done'].join('\n');
   const msgs = parse(md);

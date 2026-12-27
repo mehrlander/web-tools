@@ -5,10 +5,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync, readFileSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { put, scratch as folder } from './scratch-git.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/standing-compact-window.py');
 const HOOKS_JSON = JSON.parse(
@@ -20,17 +20,12 @@ const MODEL = 'claude-test-model';
 // A HOME with settings (null leaves the file out) and a session root whose
 // sibling checkout declares one program with the standing session.
 function scratch(settings) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'standing-window-'));
-  const home = path.join(dir, 'home');
-  mkdirSync(path.join(home, '.claude'), { recursive: true });
-  if (settings !== null) {
-    writeFileSync(path.join(home, '.claude', 'settings.json'), JSON.stringify(settings, null, 2));
-  }
-  mkdirSync(path.join(dir, 'root', 'web-tools'), { recursive: true });
-  mkdirSync(path.join(dir, 'root', 'other'), { recursive: true });
-  writeFileSync(path.join(dir, 'root', 'web-tools', '.web-tools.json'),
-    JSON.stringify({ programs: [{ name: 'sessions', session: STANDING }] }));
-  return { home, cwd: path.join(dir, 'root', 'other') };
+  const dir = put(folder('standing-window-'), {
+    'home/.claude/settings.json': settings,
+    'root/web-tools/.web-tools.json': { programs: [{ name: 'sessions', session: STANDING }] },
+  });
+  for (const made of ['home/.claude', 'root/other']) mkdirSync(path.join(dir, made), { recursive: true });
+  return { home: path.join(dir, 'home'), cwd: path.join(dir, 'root', 'other') };
 }
 
 // The project dir is a sibling of the declaring checkout, so the hook has to
@@ -110,4 +105,17 @@ test('it is registered on SessionStart for startup and resume, through the plugi
   assert.equal(start.length, 1);
   assert.deepEqual(start[0].matcher.split('|').sort(), ['resume', 'startup']);
   assert.match(start[0].hooks[0].command, /^python3 "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/standing-compact-window\.py"$/);
+});
+
+test('the declarations saved from GitHub\'s main are read in place of the checkout\'s manifest', () => {
+  // The checkout's manifest predates a pass: main, as saved, names another holder.
+  const s = scratch(PLATFORM);
+  const git = path.join(s.cwd, '..', 'web-tools', '.git');
+  mkdirSync(git);
+  writeFileSync(path.join(git, 'standing-declarations.json'),
+    JSON.stringify({ programs: [{ name: 'sessions', session: 'session_01NewHolder', past: [{ session: STANDING }] }] }));
+  run(s);
+  assert.equal(read(s.home).modelSettings['claude-a'].autoCompactWindow, 300000, 'the earlier holder is no longer standing');
+  run(s, { sid: 'cse_01NewHolder' });
+  assert.equal(read(s.home).modelSettings['claude-a'].autoCompactWindow, 400000, 'and the new holder is');
 });

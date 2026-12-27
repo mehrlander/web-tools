@@ -8,6 +8,8 @@
 // It also fails loudly rather than screenshotting a lie: if the subject's own
 // resources are missing from the band, or the numbers come back identical to
 // the shell's, the run throws.
+//
+// test:browser: pages/toss-render.html
 
 export default async (page) => {
   await page.waitForFunction(() => window.Alpine && window.__tossNavigate, null, { timeout: 15000 });

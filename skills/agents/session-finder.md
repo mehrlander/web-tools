@@ -1,6 +1,6 @@
 ---
 name: session-finder
-description: Finds earlier Claude Code sessions in the owner's session archive by topic, phrase, date, repository, file or pull request, and returns a link to each. Summon when the owner asks for a session during other work; the search then stays out of the working session's context.
+description: Finds earlier Claude Code, Codex and Gemini sessions in the owner's session archive by topic, phrase, date, repository, file or pull request, and returns a link to each. Summon when the owner asks for a session during other work; the search then stays out of the working session's context.
 tools: Bash, Read, Grep, Glob
 model: sonnet
 skills:

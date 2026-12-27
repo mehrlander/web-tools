@@ -14,6 +14,8 @@
 // spent the arming, and where an earlier tap had left an offset standing it
 // placed the boundary at a point nobody had aimed at. A mouse always orders
 // pointerdown before click, so a mouse driver sees none of it and passes.
+//
+// test:browser: pages/audit-render.html --width 430 --touch
 
 export default async function (page) {
   if (!(await page.evaluate(() => 'ontouchstart' in window || navigator.maxTouchPoints > 0)))

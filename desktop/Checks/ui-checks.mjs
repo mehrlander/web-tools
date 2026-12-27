@@ -58,7 +58,14 @@ check(doc.querySelector('#assistants [role=progressbar]')?.getAttribute('aria-va
 data.usage[0].windows[0].usedPercent = 4;
 snapshot();
 check(doc.querySelector('#assistants [role=progressbar]')?.getAttribute('aria-valuenow') === '4','Quota-only desktop updates bypass the assistant activity cache.');
-check(doc.querySelector('#session-count').textContent === '1 working session', 'Claims and cloud records do not inflate the working-session count.');
+check(doc.querySelector('#session-count').textContent === '1 working · 1 local · 0 cloud', 'A recorded cloud session does not count as working.');
+data.cloud.items[0].state='working'; snapshot();
+check(doc.querySelector('#session-count').textContent === '2 working · 1 local · 1 cloud','Working totals include both sources.');
+data.cloud.items[0].state='recorded'; snapshot();
+click('#toggle-detail'); snapshot();
+check(doc.querySelector('#detail').hidden && doc.querySelector('#toggle-detail').getAttribute('aria-expanded')==='false','Collapsed details stay collapsed across refreshes.');
+click('[data-pick="session:Codex:local"]');
+check(!doc.querySelector('#detail').hidden && doc.querySelector('#toggle-detail').getAttribute('aria-expanded')==='true','Selecting a row restores the detail pane.');
 check(doc.querySelector('#new-count').textContent === '2', 'Needs you combines failed results with recorded cloud choices.');
 check(doc.querySelector('#queue-summary').textContent.includes('2 waiting'), 'The Gemini queue shows its waiting count.');
 check(doc.querySelector('#queue-summary').textContent.includes('1 claimed'), 'Accepted work is distinct from waiting work.');

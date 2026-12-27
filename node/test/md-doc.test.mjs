@@ -18,17 +18,23 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { repoRoot, makeWindow, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { marked } from 'marked';
+import createDOMPurify from 'dompurify';
 
 const { window } = makeWindow();
 window.marked = marked;
+// kits/md-doc.js sanitizes through DOMPurify, and shows text without it.
+window.DOMPurify = createDOMPurify(window);
 // src-doc first: md-doc declares THROUGH kits/src-doc.js, which owns the
 // attribute, the property and the announcement for every kind that declares.
 new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/src-doc.js'), 'utf8'))(window, window.document);
-new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/md-doc.js'), 'utf8'))(window, window.document);
+// The page's timers, so closing the window ends a pending flash.
+new Function('window', 'document', 'setTimeout', readFileSync(path.join(repoRoot, 'lib/kits/md-doc.js'), 'utf8'))(window, window.document, window.setTimeout.bind(window));
 const mdDoc = window.mdDoc;
 
 const DOC = [
@@ -162,8 +168,9 @@ test('an unlabelled fence gains no tag, and labelling twice mints one', () => {
   assert.equal(pre.querySelector('.md-fence-lang'), null,
     'nothing to say, so nothing is said');
   // contain() is re-entrant, as the table box test asserts for its own case.
+  mdDoc.render(host, '```sh\nls\n```\n', { addr: ADDR });
   mdDoc.contain(host);
-  assert.equal(host.querySelectorAll('.md-fence-lang').length, 0);
+  assert.equal(host.querySelectorAll('.md-fence-lang').length, 1);
 });
 
 test('a fence carrying diff marks gives up its language class, so the highlighter leaves it alone', () => {
@@ -285,14 +292,19 @@ const act = (host, i, name) => host.querySelectorAll('[data-md-section]')[i]
 test('the copy control copies its own section, with the address', async () => {
   const host = window.document.createElement('div');
   const copied = [];
-  window.io = { copy: async (t) => { copied.push(t); } };
+  window.copy = { text: async (t) => { copied.push(t); return true; } };
   mdDoc.render(host, DOC, { addr: ADDR });
   act(host, 1, 'copy').click();
-  await new Promise(r => setTimeout(r, 0));
+  await until(() => act(host, 1, 'copy').querySelector('.ph-check'));
   assert.equal(copied.length, 1);
   assert.match(copied[0], /^From mehrlander\/web-tools@main:docs\/APP\.md lines /);
   assert.match(copied[0], /\n## First\n/);
-  delete window.io;
+  window.copy.text = async () => false;
+  act(host, 2, 'copy').click();
+  const icon = () => act(host, 2, 'copy').querySelector('i').className;
+  await until(() => !/ph-copy/.test(icon()));
+  assert.match(icon(), /ph-warning/, 'a refused copy is not marked as done');
+  delete window.copy;
 });
 
 test('each control is a labelled button a finger can hit, with no title attribute', () => {
@@ -635,39 +647,6 @@ test('chain: ancestors by rank, innermost first, stopping at the top', () => {
   assert.deepEqual(mdDoc.chain(secs, two).map(s => s.title), ['Two', 'Top']);
 });
 
-test('children: one rank finer, and only until a peer closes the run', () => {
-  const secs = mdDoc.split(NEST);
-  const top = secs.findIndex(s => s.title === 'Top');
-  assert.deepEqual(mdDoc.children(secs, top).map(s => s.title), ['One', 'Two']);
-  const one = secs.findIndex(s => s.title === 'One');
-  assert.deepEqual(mdDoc.children(secs, one).map(s => s.title), ['One deep']);
-  const two = secs.findIndex(s => s.title === 'Two');
-  assert.deepEqual(mdDoc.children(secs, two), []);
-});
-
-test('stats: counts markdown units, and a fence is one block not its contents', () => {
-  const secs = mdDoc.split(NEST);
-  const deep = mdDoc.stats(secs.find(s => s.title === 'One deep').raw);
-  assert.equal(deep.code, 1);
-  assert.equal(deep.paragraphs, 1, 'the fence body is not prose');
-  assert.equal(deep.listItems, 0);
-
-  const one = mdDoc.stats(secs.find(s => s.title === 'One').raw);
-  assert.equal(one.listItems, 2);
-  assert.equal(one.code, 1, 'its subsection is inside it');
-
-  const two = mdDoc.stats(secs.find(s => s.title === 'Two').raw);
-  assert.equal(two.tables, 1);
-  assert.equal(two.links, 1);
-  assert.ok(two.words > 0 && two.chars > 0 && two.lines > 0);
-});
-
-test('stats: a heading-only section counts nothing but itself', () => {
-  const secs = mdDoc.split('# Solo\n');
-  assert.equal(mdDoc.stats(secs[0].raw).paragraphs, 0);
-  assert.equal(mdDoc.stats(secs[0].raw).headings, 0, 'its own heading is not a child');
-});
-
 test('headOf: reaches the heading node of a section other than the located one', () => {
   const host = window.document.createElement('div');
   window.document.body.append(host);
@@ -707,4 +686,63 @@ test('a pinned commit with its branch keeps a dimmed pencil; without one, none',
   const live = window.document.createElement('div');
   mdDoc.render(live, DOC, { addr: ADDR, edit: { full: DOC } });
   assert.equal(act(live, 1, 'edit').hasAttribute('data-md-pinned'), false, 'a branch is edited as it stands');
+});
+
+// ── Anchors ─────────────────────────────────────────────────────────────────
+
+test('a heading takes the anchor GitHub gives it', () => {
+  const slugs = (src) => mdDoc.split(src).map((s) => s.slug);
+  assert.deepEqual(slugs('# The pre-build & the build-on-commit hook\n\n## Café: données\n\n## `h:show` and [a link](https://x.y/z)\n'),
+    ['the-pre-build--the-build-on-commit-hook', 'café-données', 'hshow-and-a-link']);
+  assert.deepEqual(slugs('# Scope\n\n## Scope\n\n## Scope 1\n\n## Scope\n'), ['scope', 'scope-1', 'scope-1-1', 'scope-2'], 'a repeated title counts up');
+});
+
+test('every heading link in the tracked Markdown lands on a heading', () => {
+  const files = execFileSync('git', ['ls-files', '*.md'], { cwd: repoRoot, encoding: 'utf8' }).split('\n').filter(Boolean);
+  const slugs = new Map(), lost = [];
+  let seen = 0;
+  const of = (f) => slugs.get(f) || slugs.set(f, new Set(mdDoc.split(readFileSync(path.join(repoRoot, f), 'utf8')).map((s) => s.slug))).get(f);
+  for (const f of files) {
+    const prose = readFileSync(path.join(repoRoot, f), 'utf8').replace(/^(```|~~~)[\s\S]*?^\1/gm, '').replace(/`[^`\n]*`/g, '');
+    for (const [, href] of prose.matchAll(/\]\(([^)\s]*#[^)\s]+)\)/g)) {
+      const to = mdDoc.repoPath(f, href);
+      if (!to || !to.path.endsWith('.md') || !existsSync(path.join(repoRoot, to.path))) continue;
+      seen++;
+      if (!of(to.path).has(decodeURIComponent(to.hash.slice(1)))) lost.push(f + ': ' + href);
+    }
+  }
+  assert.ok(seen > 80, 'the links were found: ' + seen);
+  // The section is now "Call forms"; the document's line waits on its owner.
+  const waits = ['docs/idea-board.md: forms/README.md#respond-forms'];
+  assert.deepEqual(lost.filter((l) => !waits.includes(l)), []);
+});
+
+test('a document shown without its frontmatter counts its lines in the file', () => {
+  const file = '---\nname: x\nkind: y\n---\n\n## Scope\n\nWords.\n', body = mdDoc.withoutFront(file);
+  const box = window.document.createElement('div');
+  box.innerHTML = window.marked.parse(body);
+  const { sections } = mdDoc.enhance(box, body, { addr: ADDR, full: file });
+  assert.deepEqual([sections[0].startLine, sections[0].endLine], [6, 8]);
+  assert.match(mdDoc.payload(sections[0], ADDR), /lines 6-8\n.*#L6-L8\n/);
+  assert.equal(mdDoc.sourceRef(box.querySelector('p')), 'docs/APP.md § Scope (lines 6-8)');
+  const rule = '---\n\nintro\n\n---\n\nmore\n';
+  assert.equal(mdDoc.withoutFront(rule), rule, 'a document may open with a rule');
+});
+
+test('a file list that did not read, or was cut short, is noted and leaves links as written', async () => {
+  const notes = [], held = [window.GH, window.__note, window.__job];
+  const box = window.document.body.appendChild(window.document.createElement('div'));
+  box.innerHTML = '<a href="other.md">other</a>';
+  window.__note = (e) => notes.push(e.message);
+  window.__job = (name, o, run) => run();
+  const answers = { 'git/trees/*': new Error('GitHub answered 502') };
+  window.GH = fakeGH({ answers }).GH;
+  const at = { repo: 'o/r', ref: 'main', path: 'docs/a.md' };
+  try {
+    assert.equal(await mdDoc.linkInRepo(box, at), 0);
+    answers['git/trees/*'] = { truncated: true, tree: [{ path: 'README.md', type: 'blob' }] };
+    assert.equal(await mdDoc.linkInRepo(box, at), 0);
+    assert.deepEqual(notes, ['GitHub answered 502', 'GitHub cut the list of files short']);
+    assert.equal(box.firstChild.getAttribute('href'), 'other.md');
+  } finally { [window.GH, window.__note, window.__job] = held; box.remove(); }
 });

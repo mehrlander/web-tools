@@ -64,9 +64,9 @@ test('full-page capture downscales a long phone page and reports likely omission
   const r = await window.DomShot.capture(window.document.documentElement, { mode: 'page' });
   const o = calls[0].options;
   assert.deepEqual([r.cssWidth, r.cssHeight], [390, 12000]);
-  assert.ok(o.scale < 3, 'the output is reduced below device scale to stay under the iOS canvas cap');
+  assert.ok(r.width * r.height <= 4_801_000, 'the output is reduced to stay under the iOS canvas cap');
   assert.ok(r.warnings.some(w => /cross-origin image/.test(w)));
-  assert.ok(r.warnings.some(w => /canvas/.test(w)));
+  assert.ok(r.warnings.includes('1 canvas may be unreadable'));
   assert.ok(r.warnings.some(w => /downscaled/.test(w)));
   assert.equal(o.filter(window.document.querySelector('[data-dom-shot-ignore]')), false);
 });
@@ -119,6 +119,22 @@ test('a rendered blob can be downloaded later, after a preview', () => {
   window.URL.createObjectURL = () => 'blob:shot';
   window.URL.revokeObjectURL = () => {};
   window.HTMLAnchorElement.prototype.click = function() { clicks.push([this.href, this.download]); };
-  window.DomShot.download(new window.Blob(['png']), 'later.png', window.document);
+  window.saveFile(new window.Blob(['png']), 'later.png');
   assert.deepEqual(clicks, [['blob:shot', 'later.png']]);
+});
+
+test('a drawing library that did not load is asked for again', async () => {
+  const { window } = boot(), kept = window.modernScreenshot, asked = [];
+  delete window.modernScreenshot;
+  const { head } = window.document, append = head.appendChild;
+  head.appendChild = (el) => {
+    asked.push(el.src);
+    if (asked.length > 1) { window.modernScreenshot = kept; el.onload(); } else el.onerror();
+    return el;
+  };
+  const shoot = () => window.DomShot.capture(window.document.getElementById('subject'), { mode: 'element' });
+  await assert.rejects(shoot(), /could not be loaded/);
+  assert.equal((await shoot()).mode, 'element');
+  head.appendChild = append;
+  assert.equal(asked.length, 2);
 });

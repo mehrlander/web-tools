@@ -1,9 +1,9 @@
 // The This browser view on its Stored here tab, with a localStorage value open
 // in the detail: the stand-in storage of here-expired-token.mjs, addressed as
 // ?view=here&tab=stored&item=ls:wt:tokenMeta. GitHub's /user answers 200 so
-// the token tab behind it is quiet. Run with SHOT_NO_LIVE_API=1.
+// the token tab behind it is quiet.
 //
-//   SHOT_NO_LIVE_API=1 npm run shot -- app/index.html \
+//   npm run shot -- app/index.html \
 //     --script node/render/scenarios/here-stored.mjs
 import { seed } from './here-expired-token.mjs';
 

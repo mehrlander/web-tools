@@ -4,8 +4,10 @@
 //   npm run shot -- pages/toss-render.html \
 //     --hash 'gh=mehrlander/web-tools@main:pages/toss-render.html#gh=mehrlander/web-tools@main:pages/word-select.html' \
 //     --script node/render/scenarios/nest-probe.mjs
+import { fabParts } from '../fab-parts.mjs';
 export default async function (page) {
   await page.waitForTimeout(4000);
+  await fabParts(page);
   const out = await page.evaluate(() => {
     const r = { outerHash: location.hash };
     const f1 = document.getElementById('frame');

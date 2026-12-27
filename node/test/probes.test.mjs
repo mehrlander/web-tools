@@ -70,10 +70,11 @@ test('each broken rule is named with its row', t => {
 
 test('a missing required column stops the rows being read', t => {
   const root = fixture(t);
-  put(root, 'probes/probes.csv', 'probe,date,title,path,question\n');
+  put(root, 'probes/probes.csv', 'probe,date,title,path,question\nBad_Id,2026-1-5,,,\n');
   const r = run(root);
   assert.equal(r.status, 1);
   assert.match(r.stdout, /probes\.csv has no summary column/);
+  assert.doesNotMatch(r.stdout, /Bad_Id|2026-1-5/);
 });
 
 test('a declared folder without a registry is counted, not failed', t => {
@@ -89,15 +90,17 @@ test('--new writes the required header and refuses to overwrite', t => {
   assert.equal(run(root, '--new', 'fresh').status, 1);
 });
 
-test("a declaration's lifecycle is planning, investigating, maintaining or revising", t => {
+test("a declaration's lifecycle is planning, investigating, concluded, maintaining or revising", t => {
   const root = fixture(t, GOOD);
   const manifest = JSON.parse(readFileSync(path.join(root, '.web-tools.json'), 'utf8'));
-  manifest.research[0].lifecycle = 'maintaining';
-  writeFileSync(path.join(root, '.web-tools.json'), JSON.stringify(manifest));
-  assert.equal(run(root).status, 0);
+  for (const lifecycle of ['planning', 'investigating', 'concluded', 'maintaining', 'revising']) {
+    manifest.research[0].lifecycle = lifecycle;
+    writeFileSync(path.join(root, '.web-tools.json'), JSON.stringify(manifest));
+    assert.equal(run(root).status, 0, lifecycle);
+  }
   manifest.research[1].lifecycle = 'finished';
   writeFileSync(path.join(root, '.web-tools.json'), JSON.stringify(manifest));
   const r = run(root);
   assert.equal(r.status, 1);
-  assert.match(r.stdout, /research one\/README\.md has lifecycle finished, not one of planning, investigating, maintaining, revising/);
+  assert.match(r.stdout, /research one\/README\.md has lifecycle finished, not one of planning, investigating, concluded, maintaining, revising/);
 });

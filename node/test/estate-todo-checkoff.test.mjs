@@ -10,34 +10,12 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
 
-let FILES = {};
-let SAVES = [];
-
-class FakeGH {
-  static FRESH = { cache: 'no-store' };
-  constructor(c = {}) { this.repo = c.repo || ''; this.ref = c.ref || 'main'; }
-  ago() { return 'recently'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async get(name) {
-    if (this.repo === REGISTRY && FILES[name]) return { text: JSON.stringify(FILES[name]) };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async req(path) {
-    if (typeof path === 'string' && path.startsWith('/repos/'))
-      return { default_branch: 'main', description: '', private: true, pushed_at: '' };
-    return {};
-  }
-  async save(path, value, message) {
-    SAVES.push({ path, value, message });
-    if (this.repo === REGISTRY) FILES[path] = JSON.parse(JSON.stringify(value));
-    return {};
-  }
-}
+const gh = fakeGH();
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -45,7 +23,7 @@ const { window, problems } = makeWindow({
   </body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.__app = {
   REGISTRY_REPO: REGISTRY,
   DEFAULT_REPO: 'me/tools',
@@ -65,20 +43,18 @@ const Alpine = await startAlpine(window, [
 
 const data = Alpine.$data(window.document.getElementById('es'));
 const doc = window.document;
-const reg = () => new FakeGH({ repo: REGISTRY });
-const settle = async () => { await Alpine.nextTick(); await new Promise(r => setTimeout(r, 30)); };
+const reg = () => new gh.GH({ repo: REGISTRY });
+const rowFor = (text) => [...doc.querySelectorAll('[data-part="item"]')].find(el => el.textContent.includes(text));
 
-const todoRows = () => [...doc.querySelectorAll('div')].filter(
-  el => el.querySelector(':scope > label > input[type="checkbox"].checkbox'));
-const rowFor = (text) => todoRows().find(el => el.textContent.includes(text));
-
-async function seed(items) {
-  FILES['lists/to-do.json'] = { items };
+// One open item, drawn; returns its row.
+async function seed(text) {
+  gh.files['lists/to-do.json'] = { items: [{ id: 't1', text, done: false, created_at: '2026-09-01T10:00:00Z' }] };
   await data.loadTodos(reg());
   data.todoShowDone = false;
+  data.cancelEdit();
   window.__app.view = 'lists';
-  SAVES = [];
-  await settle();
+  gh.writes.length = 0;
+  return until(() => rowFor(text), 'the row');
 }
 
 test('mounts with no startup warnings or errors', () => {
@@ -88,16 +64,16 @@ test('mounts with no startup warnings or errors', () => {
 // ── Deliberate ───────────────────────────────────────────────────────────────
 
 test('the row is not a label, so no click on it can reach the checkbox', async () => {
-  await seed([{ id: 't1', text: 'do not vanish', done: false, created_at: '2026-09-01T10:00:00Z' }]);
-  const row = rowFor('do not vanish');
-  assert.ok(row, 'the row rendered');
-  assert.equal(row.tagName, 'DIV',
+  const row = await seed('do not vanish');
+  assert.equal(row.closest('label'), null,
     'a LABEL here means any click on the row checks the item off again');
+  row.click();
+  await tick();
+  assert.equal(data.todoItems[0].done, false, 'a click on the row itself leaves it open');
 });
 
 test('only the checkbox carries a label, and it wraps nothing else', async () => {
-  await seed([{ id: 't1', text: 'do not vanish', done: false, created_at: '2026-09-01T10:00:00Z' }]);
-  const row = rowFor('do not vanish');
+  const row = await seed('do not vanish');
   const labels = [...row.querySelectorAll('label')];
   assert.equal(labels.length, 1, 'exactly one label in the row');
   assert.ok(labels[0].querySelector('input[type="checkbox"]'), 'and it is the checkbox that has it');
@@ -106,21 +82,20 @@ test('only the checkbox carries a label, and it wraps nothing else', async () =>
 });
 
 test("clicking the row's text leaves the item open and writes nothing", async () => {
-  await seed([{ id: 't1', text: 'do not vanish', done: false, created_at: '2026-09-01T10:00:00Z' }]);
-  const row = rowFor('do not vanish');
+  const row = await seed('do not vanish');
   const label = [...row.querySelectorAll('span')].find(el => el.textContent === 'do not vanish');
 
   label.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
-  await settle();
+  await tick();
 
   assert.equal(data.todoItems[0].done, false, 'still open');
-  assert.equal(SAVES.length, 0, 'and nothing was written');
+  assert.equal(gh.writes.length, 0, 'and nothing was written');
 });
 
 // ── Visible ──────────────────────────────────────────────────────────────────
 
 test('checking off opens the done pile, so the item is seen to land', async () => {
-  await seed([{ id: 't1', text: 'watch me land', done: false, created_at: '2026-09-01T10:00:00Z' }]);
+  await seed('watch me land');
   assert.equal(data.todoShowDone, false, 'the pile starts collapsed');
 
   await data.toggleTodo(data.todoItems[0]);
@@ -133,7 +108,7 @@ test('checking off opens the done pile, so the item is seen to land', async () =
 });
 
 test('the reversal is the same gesture, and it does not slam the pile shut', async () => {
-  await seed([{ id: 't1', text: 'there and back', done: false, created_at: '2026-09-01T10:00:00Z' }]);
+  await seed('there and back');
   await data.toggleTodo(data.todoItems[0]);
   await data.toggleTodo(data.todoItems[0]);
 
@@ -145,9 +120,9 @@ test('the reversal is the same gesture, and it does not slam the pile shut', asy
 });
 
 test('a check-off still records both sides in the commit message', async () => {
-  await seed([{ id: 't1', text: 'a real item', done: false, created_at: '2026-09-01T10:00:00Z' }]);
+  await seed('a real item');
   await data.toggleTodo(data.todoItems[0]);
-  assert.match(SAVES.at(-1).message, /Check off "a real item"/);
+  assert.match(gh.writes.at(-1).message, /Check off "a real item"/);
   await data.toggleTodo(data.todoItems[0]);
-  assert.match(SAVES.at(-1).message, /Reopen "a real item"/);
+  assert.match(gh.writes.at(-1).message, /Reopen "a real item"/);
 });

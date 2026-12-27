@@ -1,0 +1,241 @@
+{
+  "schema": "skill-flows/1",
+  "drawn": [
+    {
+      "skill": "call-buster",
+      "title": "call-buster",
+      "path": "data/skill-flows/call-buster.json",
+      "steps": [
+        "Gather",
+        "Check",
+        "Rule",
+        "Restate",
+        "Hand over"
+      ]
+    },
+    {
+      "skill": "doc-audit",
+      "title": "Document Audit",
+      "path": "data/skill-flows/doc-audit.json",
+      "steps": [
+        "Fix the document",
+        "Slice it",
+        "Read it",
+        "Merge",
+        "Build the payload",
+        "Check provenance",
+        "Hand it over",
+        "Apply the review"
+      ]
+    },
+    {
+      "skill": "facets",
+      "title": "Facets",
+      "path": "data/skill-flows/facets.json",
+      "steps": [
+        "Sample",
+        "Facet list",
+        "Value lists",
+        "Assignment table",
+        "Misfit list"
+      ]
+    },
+    {
+      "skill": "fan-out",
+      "title": "Fan-out",
+      "path": "data/skill-flows/fan-out.json",
+      "steps": [
+        "Name the checker",
+        "Have workers write as they go",
+        "Pilot three workers",
+        "Estimate the cost and length",
+        "Propose the run",
+        "Run in waves",
+        "Check",
+        "Merge the findings",
+        "Write an action report"
+      ]
+    },
+    {
+      "skill": "find-session",
+      "title": "find-session",
+      "path": "data/skill-flows/find-session.json",
+      "steps": [
+        "Reach the archive",
+        "Search",
+        "Answer",
+        "Log the find"
+      ]
+    },
+    {
+      "skill": "naming",
+      "title": "naming",
+      "path": "data/skill-flows/naming.json",
+      "steps": [
+        "State the concept",
+        "Sweep",
+        "Check each candidate",
+        "Weigh, without ranking"
+      ]
+    },
+    {
+      "skill": "outlining",
+      "title": "Outlining",
+      "path": "data/skill-flows/outlining.json",
+      "steps": [
+        "Survey (phase one)",
+        "Produce the outline and crosswalk (phase two)",
+        "Check coverage",
+        "Check validity"
+      ]
+    },
+    {
+      "skill": "passage-reading",
+      "title": "Passage Reading",
+      "path": "data/skill-flows/passage-reading.json",
+      "steps": [
+        "Fix the passage and its context",
+        "Write the reading",
+        "Check it",
+        "Hand it over"
+      ]
+    },
+    {
+      "skill": "programs",
+      "title": "programs",
+      "path": "data/skill-flows/programs.json",
+      "steps": [
+        "Report",
+        "Read it against the charter",
+        "Propose",
+        "Record"
+      ]
+    },
+    {
+      "skill": "research-method",
+      "title": "Research method",
+      "path": "data/skill-flows/research-method.json",
+      "steps": [
+        "Write the pre-flight before running anything",
+        "Re-read the question before each new stage",
+        "Write the claims table",
+        "Hold every summary to the claims table"
+      ]
+    },
+    {
+      "skill": "scour",
+      "title": "Scour",
+      "path": "data/skill-flows/scour.json",
+      "steps": [
+        "Propose the run",
+        "Seed",
+        "Enumerate",
+        "Read",
+        "Collect leads",
+        "Promote",
+        "Repeat"
+      ]
+    },
+    {
+      "skill": "succinct-text",
+      "title": "Succinct Text",
+      "path": "data/skill-flows/succinct-text.json",
+      "steps": [
+        "The job",
+        "The rewrite",
+        "The crosswalk"
+      ]
+    },
+    {
+      "skill": "tend",
+      "title": "tend",
+      "path": "data/skill-flows/tend.json",
+      "steps": [
+        "Reassess",
+        "Select",
+        "Investigate",
+        "Write",
+        "Act",
+        "Reply"
+      ]
+    },
+    {
+      "skill": "wayback",
+      "title": "Wayback",
+      "path": "data/skill-flows/wayback.json",
+      "steps": [
+        "Probe",
+        "Index",
+        "Read"
+      ]
+    },
+    {
+      "skill": "work-caster",
+      "title": "work-caster",
+      "path": "data/skill-flows/work-caster.json",
+      "steps": [
+        "Choose a subagent or a worker session",
+        "Draft",
+        "Replace restatements",
+        "Hand over"
+      ]
+    }
+  ],
+  "undrawn": [
+    {
+      "skill": "apple-shortcuts-actions",
+      "source": "skills/apple-shortcuts-actions/SKILL.md",
+      "reason": "unnamed",
+      "steps": 5,
+      "unnamed": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "skill": "caveman",
+      "source": "skills/caveman/SKILL.md",
+      "reason": "unnumbered",
+      "steps": 0
+    },
+    {
+      "skill": "claude-markdown",
+      "source": "skills/claude-markdown/SKILL.md",
+      "reason": "unnumbered",
+      "steps": 0
+    },
+    {
+      "skill": "in-flight",
+      "source": "skills/in-flight/SKILL.md",
+      "reason": "unnumbered",
+      "steps": 0
+    },
+    {
+      "skill": "notes",
+      "source": "skills/notes/SKILL.md",
+      "reason": "unnumbered",
+      "steps": 0
+    },
+    {
+      "skill": "rundown",
+      "source": "skills/rundown/SKILL.md",
+      "reason": "unnumbered",
+      "steps": 0
+    },
+    {
+      "skill": "show-diff",
+      "source": "skills/show-diff/SKILL.md",
+      "reason": "unnumbered",
+      "steps": 0
+    },
+    {
+      "skill": "user-calls",
+      "source": "skills/user-calls/SKILL.md",
+      "reason": "unnumbered",
+      "steps": 0
+    }
+  ]
+}

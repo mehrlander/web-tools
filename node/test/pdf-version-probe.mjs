@@ -12,6 +12,8 @@
 // It installs each version into node/.preview/pdfjs-versions/ on demand, so it
 // needs npm and the network. Not part of any suite; run it when the question
 // comes up again.
+//
+// test:browser: skip, prints a comparison of pdf.js versions, and installs them
 
 import path from 'node:path';
 import http from 'node:http';
@@ -83,7 +85,7 @@ function serve(files) {
 }
 
 const bytes = await fixture();
-const kit = readFileSync(path.join(root, 'lib', 'kits', 'pdf.js'), 'utf8');
+const kit = ['pdf.js', 'pdf-tables.js'].map((f) => readFileSync(path.join(root, 'lib', 'kits', f), 'utf8')).join('\n');
 const pdflib = readFileSync(path.join(root, 'node_modules', 'pdf-lib', 'dist', 'pdf-lib.min.js'));
 const browser = await launchChromium();
 console.log(`chromium ${browser.version()}\n`);

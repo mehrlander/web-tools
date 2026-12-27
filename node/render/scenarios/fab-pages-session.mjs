@@ -1,7 +1,7 @@
 // The floor panel's Pages list narrowed to one session by its address,
 // app/?floor=new&floor.session=<id> (app/index.html readFloorParams, fab.js
 // floorAddress): the filter strip with its "All work" clear, then the
-// session's pages, open and landed, in recency bands.
+// session's changes, open and landed, in recency bands, a pill per page.
 //
 //   FAB_SESSION_SHOTS=<dir> npm run shot -- app/index.html --width 1280 --height 800 --scale 2 \
 //     --query "floor=new&floor.session=01Ug8CXAtTdCAqhzUhcYETSa" --script node/render/scenarios/fab-pages-session.mjs
@@ -19,6 +19,7 @@
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { repoRoot } from '../../repo-root.mjs';
+import { fabParts } from '../fab-parts.mjs';
 
 const ID = '01Ug8CXAtTdCAqhzUhcYETSa';
 
@@ -28,6 +29,7 @@ export default async function (page) {
     const el = document.querySelector('[x-data*="fab()"]');
     return el && el._x_dataStack && window.Alpine && window.__app;
   }, null, { timeout: 30000 });
+  await fabParts(page);
   await page.addScriptTag({ content: readFileSync(path.join(repoRoot, 'lib/kits/recent-renders.js'), 'utf8') });
   await page.waitForFunction(() => Alpine.$data(document.querySelector('[x-data*="fab()"]')).bottom === 'new', null, { timeout: 20000 });
   const dir = process.env.FAB_SESSION_SHOTS || '';
@@ -72,7 +74,7 @@ export default async function (page) {
     const strip = el && el.querySelector('[data-fab-pages-filter]');
     return { session: d.pagesSession, search: location.search,
              strip: strip ? getComputedStyle(strip).display !== 'none' && strip.textContent.replace(/\s+/g, ' ').trim() : '',
-             rows: d.pageRows.map(r => r.state + ':' + (r.path || r.id)),
+             rows: d.pageItems.map(r => r.state + ':' + (r.path || r.id)),
              sideways: el ? el.scrollWidth - el.clientWidth : -1 };
   }, ID);
   console.log('session pages:', JSON.stringify(out));

@@ -12,6 +12,8 @@
 // ingredient, so the ones that survive name what the death needs. A variant
 // reports `died` from the page's crash or close event, `survived` when a
 // fresh document booted after the last reload, `stalled` otherwise.
+//
+// test:browser: skip, reads live GitHub, for a commit it is given
 
 import { chromium, webkit } from 'playwright';
 

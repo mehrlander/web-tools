@@ -1,0 +1,45 @@
+{
+  "schema": "flow/1",
+  "title": "programs",
+  "repo": "mehrlander/web-tools",
+  "source": {
+    "path": "skills/programs/SKILL.md",
+    "section": "Process"
+  },
+  "actors": [
+    {
+      "id": "skill",
+      "label": "programs",
+      "icon": "ph-sparkle"
+    }
+  ],
+  "steps": [
+    {
+      "id": "report",
+      "actor": "skill",
+      "label": "Report",
+      "gloss": "Run `python3 program.py report <name>` beside this file, from the web-tools-private checkout or its parent.",
+      "more": "It prints commits to the governed files since the charter's latest note, each measure's summary and caveats, open and draft inquiries whose front matter names `program: <name>`, snags whose targets include a governed file, and the notes on the charter and the governed files. `list` names the declared programs."
+    },
+    {
+      "id": "read-it-against-the-charter",
+      "actor": "skill",
+      "label": "Read it against the charter",
+      "gloss": "Read the charter's Measures row for what working means.",
+      "more": "Say what moved, what the measure shows with its caveats, and which snags or inquiries bear on it. Recommend a next step."
+    },
+    {
+      "id": "propose",
+      "actor": "skill",
+      "label": "Propose",
+      "gloss": "A change to a governed file goes first to the reviewers the declaration names (Agent tool), then to the owner: wording as user calls (doc-craft skill), anything else with its evidence."
+    },
+    {
+      "id": "record",
+      "actor": "skill",
+      "label": "Record",
+      "gloss": "Leave one note addressed to the charter (`owner/repo:programs/<name>/README.md`) with the notes skill and `--kind run`: what the report showed and what was decided.",
+      "more": "The next run starts from it. Material longer than a note, such as a report, goes in the program's folder."
+    }
+  ]
+}

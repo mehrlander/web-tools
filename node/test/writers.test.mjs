@@ -1,4 +1,4 @@
-// docs/writers.csv: one row per writer, rendered as the Map view's Set tab.
+// docs/writers.csv: one row per writer, rendered as the Map view's Writers tab.
 // A writer is a program that makes a commit or moves a branch in an estate
 // repository; two writers differ by program, machine, or kind (who decided what
 // a commit contains). The properties gate already holds each closed column to

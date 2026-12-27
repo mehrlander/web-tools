@@ -20,7 +20,7 @@
     </select>
     <span class="text-xs text-base-content/50" x-text="rows.length + ' rows · ' + (model ? model.columns.length : 0) + ' columns'"></span>
     <button class="btn btn-sm btn-ghost ml-auto" @click="copyTsv()">
-      <i class="ph-bold" :class="copied ? 'ph-check' : 'ph-clipboard-text'"></i>
+      <i class="ph-bold" :class="copied ? 'ph-check' : 'ph-copy'"></i>
       <span x-text="copied ? 'Copied' : 'Copy TSV'"></span>
     </button>
   </header>

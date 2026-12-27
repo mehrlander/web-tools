@@ -72,8 +72,8 @@ for (const repo of Object.keys(files.repos || {})) {
   const tip = ['origin/HEAD', 'origin/main', 'origin/master', 'HEAD']
     .find(r => { try { git(dir, 'rev-parse', '--verify', '-q', r + '^{commit}'); return true; } catch { return false; } });
   const sha = git(dir, 'rev-parse', tip + '^{commit}').trim();
-  const listed = git(dir, 'ls-tree', '-r', sha).split('\n').flatMap(line => {
-    const m = /^\d+ blob ([0-9a-f]{40})\t(.+)$/.exec(line);
+  const listed = git(dir, 'ls-tree', '-r', '-z', sha).split('\0').flatMap(line => {
+    const m = /^\d+ blob ([0-9a-f]{40})\t(.+)$/s.exec(line);
     return m && CI.indexable(repo, m[2]) ? [{ blob: m[1], path: m[2] }] : [];
   });
   const sizes = sizesOf(dir, listed.map(b => b.blob));

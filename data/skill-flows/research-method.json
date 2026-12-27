@@ -1,0 +1,52 @@
+{
+  "schema": "flow/1",
+  "title": "Research method",
+  "repo": "mehrlander/web-tools",
+  "source": {
+    "path": "skills/research-method/SKILL.md",
+    "section": "Process"
+  },
+  "actors": [
+    {
+      "id": "skill",
+      "label": "research-method",
+      "icon": "ph-sparkle"
+    }
+  ],
+  "steps": [
+    {
+      "id": "write-the-pre-flight-before-running-anything",
+      "actor": "skill",
+      "label": "Write the pre-flight before running anything",
+      "gloss": "",
+      "more": "- Question: the owner's question, quoted.\n- Decision: what the result will change. When you cannot name a result that would change a decision, ask the owner what the test is for before running it.\n- Subjects: the items the method under test is run on, such as pages, documents or prompts.\n- Weakest assumption: the assumption the design leans on most, such as \"the subjects differ in the property measured\" or \"the data holds the property at all\". Check it first, by the cheapest means: read ten items, or run one case. When the property cannot yet sort the subjects into distinct groups, define it before measuring it.\n- Smallest test: the least apparatus that could change the decision, and the result that would change it. Build more only after the small test shows the question is well posed.\n- Judge: the owner judges quality unless the owner has stated criteria. Use a model grader only after measuring its agreement with owner labels on a sample. Fix any answer key before the run. Keep the key from the session that writes the subjects.\n- Controls: a baseline run without the method under test, one variable changed at a time, and more than one run of each condition where outputs vary."
+    },
+    {
+      "id": "re-read-the-question-before-each-new-stage",
+      "actor": "skill",
+      "label": "Re-read the question before each new stage",
+      "gloss": "A stage is a step that adds apparatus or subjects, such as a larger sample, a grader or a second round.",
+      "more": "Before starting one, compare its plan with the quoted question and decision. When the stage would answer a different question, say so to the owner and return to the quoted one."
+    },
+    {
+      "id": "write-the-claims-table",
+      "actor": "skill",
+      "label": "Write the claims table",
+      "gloss": "One row per claim: the claim, the observation behind it, the number of cases, who or what judged it, and what was not varied.",
+      "more": "Mark choices made after seeing results."
+    },
+    {
+      "id": "hold-every-summary-to-the-claims-table",
+      "actor": "skill",
+      "label": "Hold every summary to the claims table",
+      "gloss": "A headline, a user call, a commit message or a reply states each claim at the strength of its row.",
+      "artifacts": [
+        {
+          "kind": "skill",
+          "label": "user call",
+          "path": "skills/user-calls/SKILL.md"
+        }
+      ]
+    }
+  ]
+}

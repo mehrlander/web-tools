@@ -104,13 +104,15 @@ const { bytes, truth } = await buildFixture();
 await mkdir(outDir, { recursive: true });
 await writeFile(path.join(outDir, 'fonts.pdf'), bytes);
 
-const kit = readFileSync(path.join(root, 'lib', 'kits', 'pdf.js'), 'utf8')
+const kit = ['pdf.js', 'pdf-tables.js'].map((f) => readFileSync(path.join(root, 'lib', 'kits', f), 'utf8')).join('\n')
   .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/pdfjs-dist@[\d.]+\/build\/pdf\.min\.js/, '/pdf.min.js')
   .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/pdfjs-dist@[\d.]+\/build\/pdf\.worker\.min\.js/, '/pdf.worker.min.js')
   .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/pdf-lib@[\d.]+\/dist\/pdf-lib\.min\.js/, '/pdf-lib.min.js');
 
 const { server, port } = await serve({
-  '/': `<!doctype html><meta charset="utf-8"><title>ink</title><script>${kit}</script>`,
+  '/': `<!doctype html><meta charset="utf-8"><title>ink</title><script src="/vanilla.js"></script><script>${kit}</script>`,
+  // The kit loads its libraries through this file's loadAsset.
+  '/vanilla.js': readFileSync(path.join(root, 'lib', 'vanilla-bundle.js')),
   '/pdf.min.js': readFileSync(path.join(root, 'node_modules/pdfjs-dist/build/pdf.min.js')),
   '/pdf.worker.min.js': readFileSync(path.join(root, 'node_modules/pdfjs-dist/build/pdf.worker.min.js')),
   '/pdf-lib.min.js': readFileSync(path.join(root, 'node_modules/pdf-lib/dist/pdf-lib.min.js')),

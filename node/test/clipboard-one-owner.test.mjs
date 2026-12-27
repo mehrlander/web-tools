@@ -1,82 +1,74 @@
-// ONE OWNER FOR THE CLIPBOARD WRITE, held here because the duplication came
-// back by copy-paste rather than by decision. Four kits carried the same
-// textarea fallback: chat-render and vanilla-demo byte-identical, session-export
-// the same idea returning a boolean, md-doc already delegating. The block is not
-// boilerplate but the iOS recipe kits/io.js documents at length, so four copies
-// were four places for it to drift, and three had already drifted on what they
-// returned.
-//
-// The gate is deliberately about the FALLBACK, not about `navigator.clipboard`:
-// a kit may reach the modern API directly as its no-io.js degradation, and the
-// delegates do exactly that. What no kit may re-implement is the legacy path.
-//
-// THE RECIPE MOVED DOWN A LAYER on 2026-10-20, to vanilla-bundle.js as
-// window.copy.legacy. Outside the kits the same textarea write had four more
-// copies (window.copy's own fallback, the Alpine $clip magic, the transform
-// workbench, and the shorter and chat-results pages), and io.js could not be
-// their owner: it is fetched by the kits that copy, while vanilla-bundle loads
-// first on every page. io.copy keeps the focus wait and the modern API, and
-// falls back through window.copy.legacy like everything else.
+// ONE OWNER FOR THE CLIPBOARD WRITE: window.copy.text in lib/vanilla-bundle.js,
+// which every page loads first. It waits for a click where the page lacks focus,
+// tries the clipboard API, falls back to the hidden textarea
+// (window.copy.legacy), and answers whether the text was written, so a button
+// never says Copied over a refusal. kits/io.js's io.copy is the same function,
+// and io.js keeps the paste half.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { getEventListeners } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { repoRoot, makeWindow, runLib } from './bootstrap.mjs';
+import { lift } from './lift.mjs';
+import { excusesHold, linesMatching, sources } from './one-home.mjs';
 
 const KITS = 'lib/kits';
+const { Event } = globalThis; // Node's own, which makeWindow() replaces with jsdom's
 
-const ALLOWED = new Set([
-  // The owner.
-  'lib/vanilla-bundle.js',
+const HOME = 'lib/vanilla-bundle.js';
+const ALLOWED = new Map([
+  [HOME, 'the owner'],
   // annotate.js's exception is earned: the card mounts into ARBITRARY
   // documents, including a page running inside a toss frame, so its fallback
   // selects into `S.doc` rather than the top-level `document`, and marks its
   // textarea so its own observer ignores it.
-  'lib/kits/annotate.js',
-  // A drop page that loads no library.
-  'pages/drop/live-docs-concept.html',
+  ['lib/kits/annotate.js', 'mounts into documents of others'],
 ]);
 
 test('only vanilla-bundle.js (and the annotator) implement the legacy clipboard write', () => {
-  const files = execFileSync('git', ['ls-files', 'lib', 'pages', 'app', 'popups'], { cwd: repoRoot, encoding: 'utf8' })
-    .split('\n').filter((f) => /\.(js|html)$/.test(f) && !f.startsWith('pages/scratch/') && !ALLOWED.has(f));
-  const offenders = files.filter((f) => /execCommand\(\s*['"]copy['"]\s*\)/.test(readFileSync(join(repoRoot, f), 'utf8')));
-  assert.deepEqual(offenders, [],
+  const offenders = linesMatching((line) => /execCommand\(\s*['"]copy['"]\s*\)/.test(line));
+  assert.deepEqual(offenders(sources(ALLOWED)), [],
     'these re-implement the legacy copy; delegate to window.copy.legacy (or io.copy) instead');
+  excusesHold(ALLOWED, HOME, offenders, 'writes the clipboard itself');
 });
 
-test('every kit that copies delegates to io.copy and fetches it at load time', () => {
-  // Fetched when the kit loads, never inside the click: a write has to run in
-  // the gesture that asked for it, and an await before it can spend the user
-  // activation Safari counts.
-  // session-export.js was here and is not: it stopped copying on 2026-09-06,
-  // so the delegate and the load-time fetch went with the button. A kit that
-  // does not copy is not exempt from this rule, it is outside it.
-  const consumers = ['chat-render.js', 'vanilla-demo.js', 'md-doc.js', 'row-menu.js', 'json-explorer.js'];
-  for (const name of consumers) {
-    const src = readFileSync(join(KITS, name), 'utf8');
-    assert.match(src, /window\.io\.copy\(text\)/, name + ' delegates the write');
-    assert.match(src, /ghRef\.load\('kits\/io\.js'\)/, name + ' fetches io.js at load time');
-    assert.doesNotMatch(src, /ghRef\.load\('kits\/io\.js'\)[\s\S]{0,80}await/,
-      name + ' does not await io.js inside a handler');
-    assert.doesNotMatch(src, /await\s+ghRef\.load\('kits\/io\.js'\)/, name + ' never awaits the io.js fetch');
-    assert.ok(src.indexOf("ghRef.load('kits/io.js')") < src.indexOf('const copyText'),
-      name + ' fetches io.js before copyText is defined, not inside it');
-  }
+test('no file of lib copies through ClipboardJS, which most pages do not load', () => {
+  assert.deepEqual(linesMatching((line) => /\bnew ClipboardJS\b|data-clipboard-text/.test(line))(sources(new Map()).filter((f) => f.startsWith('lib/'))), []);
+});
+
+// Two files write the clipboard of a page that is not their own. The list may
+// only shrink: a new copy button calls copy.text.
+const WAITING = new Set(['lib/kits/annotate.js', 'lib/kits/peek.js']);
+
+test('a new copy button calls window.copy.text', () => {
+  const offenders = linesMatching((line) => /io\??\.copy\(|clipboard\.writeText/.test(line));
+  assert.deepEqual(offenders(sources(new Set([...WAITING, HOME, 'lib/kits/io.js'])).filter((f) => /^(lib|app)\/(?!kits\/demos\/)/.test(f))), []);
+});
+
+test('a kit copies inside the click, and fetches nothing for it', () => {
+  // A write has to run in the gesture that asked for it, and an await before it
+  // can spend the user activation Safari counts.
+  const { window } = makeWindow(), loads = [], copied = [];
+  window.gh = { load: async (p) => { loads.push(p); } };
+  for (const name of ['md-doc.js', 'md-diff.js', 'record-deck.js']) runLib(window, `${KITS}/${name}`);
+  assert.ok(!loads.includes('kits/io.js'));
+  window.copy = { text: async (text) => { copied.push(text); return true; } };
+  const copyText = new Function('window', lift(readFileSync(join(repoRoot, KITS, 'md-diff.js'), 'utf8'), 'copyText') + 'return copyText;')(window);
+  copyText('held text');
+  assert.deepEqual(copied, ['held text'], 'the write starts before anything is awaited');
 });
 
 test('a kit that does not copy carries no clipboard machinery', () => {
   // The list above is a membership claim in one direction only. This is the
   // other: session-export draws the session outline and has no copy control, so
   // an io.js fetch sitting in it would be a load nothing spends.
-  const src = readFileSync(join(KITS, 'session-export.js'), 'utf8');
+  const src = readFileSync(join(repoRoot, KITS, 'session-export.js'), 'utf8');
   assert.doesNotMatch(src, /window\.io\.copy/, 'no clipboard delegate');
   assert.doesNotMatch(src, /kits\/io\.js/, 'and nothing fetches io.js for it');
 });
 
-const IO_SOURCE = readFileSync(join(repoRoot, KITS, 'io.js'), 'utf8');
+const SOURCES = [HOME, 'lib/kits/io.js'].map((f) => readFileSync(join(repoRoot, f), 'utf8'));
 
 function clipboardPage({ focused = false, secure = true, clipboard = {}, copyResult = true,
                          pasteText = '', pasteError } = {}) {
@@ -94,11 +86,12 @@ function clipboardPage({ focused = false, secure = true, clipboard = {}, copyRes
     }
     createElement(tag) {
       assert.equal(tag, 'textarea');
-      const ta = { value: '', style: {}, setAttribute() {}, focus() {},
+      const ta = { value: '', style: {}, setAttribute() {}, focus() {}, select() {},
                    remove() { textareas.splice(textareas.indexOf(ta), 1); } };
       return ta;
     }
     execCommand(command) {
+      if (command === 'copy') { copies.push({ text: textareas.at(-1).value, inClick }); return copyResult; }
       assert.equal(command, 'paste');
       if (pasteError) throw pasteError;
       textareas.at(-1).value = pasteText;
@@ -107,12 +100,9 @@ function clipboardPage({ focused = false, secure = true, clipboard = {}, copyRes
   }
   const document = new ClipboardDocument();
   document.body = { appendChild: ta => textareas.push(ta) };
-  const window = { isSecureContext: secure, copy: { legacy(text) {
-    copies.push({ text, inClick });
-    return copyResult;
-  } } };
-  new Function('window', 'document', 'navigator', 'AbortController', 'DOMException', 'setTimeout', 'console', IO_SOURCE)(
-    window, document, { clipboard }, AbortController, DOMException,
+  const window = { isSecureContext: secure, navigator: { clipboard } };
+  for (const source of SOURCES) new Function('window', 'document', 'navigator', 'AbortController', 'DOMException', 'setTimeout', 'console', source)(
+    window, document, window.navigator, AbortController, DOMException,
     (run, ms) => timers.push({ run, ms }), { log() {}, error() {} });
   return {
     io: window.io, copies, textareas, listenerErrors,

@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot, makeWindow } from './bootstrap.mjs';
 import { marked } from 'marked';
+import createDOMPurify from 'dompurify';
 
 const MAIN = [
   '# Conversation',
@@ -52,6 +53,8 @@ for (const e of EDITS) BRANCH = BRANCH.replace(e.from, () => e.to);
 
 const { window } = makeWindow();
 window.marked = marked;
+// kits/md-doc.js sanitizes through DOMPurify, and shows text without it.
+window.DOMPurify = createDOMPurify(window);
 global.DOMParser = window.DOMParser;
 for (const kit of ['guide-render.js', 'md-doc.js', 'md-diff.js']) {
   new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits', kit), 'utf8'))(window, window.document);
@@ -93,9 +96,11 @@ test('on the branch copy (`held`), every edit is found by its `to`, multi-block 
   assert.equal(opening.a, EDITS[0].from);
   assert.ok(drawn.some((d) => d.a === EDITS[1].from && d.b === EDITS[1].to), 'the bullet and its sub-bullets are one change');
   assert.ok(drawn.some((d) => d.b.includes(EDITS[2].to) && d.a.includes(EDITS[2].from)), 'a phrase inside a bullet keeps its bullet');
-  // The branch's wording is the reading: main's opening is nowhere outside a change.
-  const plain = [...box.children].filter((x) => !x.matches('[data-held-edit-box]')).map((x) => x.textContent).join(' ');
-  assert.ok(!plain.includes('Use these rules when chat'), 'main\'s opening does not stand unmarked');
+  // Each change stands in place of what it draws: no part of its text is left beside it.
+  const plain = box.cloneNode(true);
+  for (const x of plain.querySelectorAll('[data-held-edit-box]')) x.remove();
+  assert.match(plain.textContent, /Conversation/);
+  assert.doesNotMatch(plain.textContent, /How a session shapes|never an instruction|the reason/);
   H.unmark(box);
   box.remove();
 });
@@ -142,4 +147,85 @@ test('an edit that is two items of a longer list is found as those items', async
       box.remove();
     }
   } finally { window.DocReleases.list = list; }
+});
+
+// The case of 2026-12-15 (doc release 5bb7471f-closing-state-holding-line):
+// an edit that is the head of one list item, its lead sentence and sub-list,
+// while the same item goes on with a paragraph the edit leaves alone. It is
+// no element's whole text and no one block's, so it went undrawn and the
+// reading said "1 of the 3 held edits could not be marked on main's text".
+test('an edit that is the head of a longer list item is drawn inside that item', async () => {
+  const md = [
+    '## Every reply', '',
+    '* **Closing state.** Use exactly one, last.', '  - 🟢 **Ready to continue:** A clear path.', '  - 🟡 **Pending:** Waiting.', '',
+    '  **Resource-supported states.** Make the lead its link.', '',
+    '* **Branch anchor.** The first reply names the branch.', '',
+  ].join('\n');
+  const edit = { from: '* **Closing state.** Use exactly one, last.\n  - 🟢 **Ready to continue:** A clear path.\n  - 🟡 **Pending:** Waiting.',
+                 to: '* **Closing state.** Use exactly one, last. Name what it does.\n  - 🟢 **Ready to continue:** A clear path.\n  - 🟡 **Pending:** Waiting.' };
+  const call = { ...CALL, id: '5bb7471f-x', file: 'me/widget:docs/CONVERSATION.md', edits: [edit] };
+  const saved = window.DocReleases.list;
+  window.DocReleases.list = async () => [call];
+  drawn.length = 0;
+  const box = render(md);
+  const before = box.innerHTML;
+  const r = await H.mark(box, md, { file: { repo: 'me/widget', ref: 'main', path: 'docs/CONVERSATION.md' }, call: call.id, head: false, always: true });
+  assert.equal(r.count, 1);
+  const holder = box.querySelector('[data-held-edit-box]');
+  assert.equal(holder.parentElement.tagName, 'LI', 'drawn inside the item it heads');
+  assert.ok(holder.parentElement.textContent.includes('Resource-supported states'), 'the rest of the item stays as it was');
+  assert.deepEqual(drawn[0], { a: '**Closing state.** Use exactly one, last.\n- 🟢 **Ready to continue:** A clear path.\n- 🟡 **Pending:** Waiting.',
+                               b: '**Closing state.** Use exactly one, last. Name what it does.\n- 🟢 **Ready to continue:** A clear path.\n- 🟡 **Pending:** Waiting.' },
+                   'both sides lose the bullet marker, so the drawing nests no second bullet');
+  H.unmark(box);
+  assert.equal(box.innerHTML.replace(/\s+/g, ''), before.replace(/\s+/g, ''));
+  box.remove();
+  window.DocReleases.list = saved;
+});
+
+// A skill's front matter is not rendered on the reading, so an edit to its
+// `description:` had nowhere to land (537f7a2a-doc-hold-skill, 2026-12-16).
+test('an edit inside the YAML front matter is drawn as YAML at the head of the reading', async () => {
+  const md = '---\nname: tend\ndescription: Cultivate a workspace.\n---\n# Tend\n\nBody text.\n';
+  const edit = { from: 'description: Cultivate a workspace.', to: 'description: Cultivate a workspace and its inquiries.' };
+  const call = { ...CALL, id: '537f7a2a-x', file: 'me/widget:skills/tend/SKILL.md', edits: [edit] };
+  const saved = window.DocReleases.list;
+  window.DocReleases.list = async () => [call];
+  drawn.length = 0;
+  const box = render(md.replace(/^---[\s\S]*?---\n/, ''));
+  const before = box.innerHTML;
+  const r = await H.mark(box, md, { file: { repo: 'me/widget', ref: 'main', path: 'skills/tend/SKILL.md' }, call: call.id, head: false, always: true });
+  assert.equal(r.count, 1);
+  assert.ok(box.firstElementChild.matches('[data-held-edit-box]'), 'drawn at the head of the reading');
+  assert.deepEqual(drawn[0], { a: '```yaml\n' + edit.from + '\n```', b: '```yaml\n' + edit.to + '\n```' });
+  H.unmark(box);
+  assert.equal(box.innerHTML, before, 'unmark leaves no placeholder');
+  box.remove();
+  window.DocReleases.list = saved;
+});
+
+// Two calls can hold edits to different lines of one list (doc-hold.py
+// touching), and each one's sides are the whole list. Drawn one after the
+// other, the second found no list left on the reading and nothing said so.
+test('edits two calls hold in one block are both drawn, the one inside the other after it', async () => {
+  const md = '## R\n\n* **State.** Use one:\n  - **Ready:** Go on.\n  - **Pending:** Wait.\n* **Anchor.** Name it.\n';
+  const item = md.slice(6, md.indexOf('\n* **Anchor'));
+  const call = (id, a, b, from = item) => ({ ...CALL, id, file: 'me/widget:docs/x.md', edits: [{ from, to: from.replace(a, b) }] });
+  const calls = [call('3-1', 'Wait.', 'Wait here.', '  - **Pending:** Wait.'), call('1-1', 'Use one:', 'Use just one:'), call('2-1', 'Go on.', 'Go on now.')];
+  const saved = window.DocReleases.list;
+  window.DocReleases.list = async () => calls;
+  drawn.length = 0;
+  try {
+    const box = render(md), before = box.innerHTML;
+    for (let k = 0; k < 2; k++) {   // drawn again, as the reader's switch does
+      const r = await H.mark(box, md, { file: { repo: 'me/widget', ref: 'main', path: 'docs/x.md' }, always: true });
+      assert.equal(r.count, 3);
+      assert.deepEqual([...box.querySelectorAll('[data-held-edit]')].map((x) => x.dataset.heldEdit), ['1-1:0', '2-1:0', '3-1:0']);
+      assert.equal(box.querySelectorAll('[data-held-edits-head] [data-held-call]').length, 3, 'and the head line counts each call');
+    }
+    assert.equal(drawn[1].b, calls[2].edits[0].to);
+    H.unmark(box);
+    assert.equal(box.innerHTML.replace(/\s+/g, ''), before.replace(/\s+/g, ''));
+    box.remove();
+  } finally { window.DocReleases.list = saved; }
 });

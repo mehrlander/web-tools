@@ -121,6 +121,13 @@ test('a range ending at the end of a line reads that line, not the next', () => 
   assert.equal(window.codeDoc.sourceRef(r), 'lib/kits/peek.js:3-4');
 });
 
+test('a selection that takes in the line break reads that line, not the next', () => {
+  const box = mount();
+  const line = SRC.indexOf('function'), end = SRC.indexOf('\n', line) + 1;
+  assert.equal(window.codeDoc.sourceRef(rangeIn(box, line, end)), 'lib/kits/peek.js:3');
+  assert.equal(window.codeDoc.sourceRef(rangeIn(box, end)), 'lib/kits/peek.js:4', 'a point there is on the next line');
+});
+
 // A DOM Range CANNOT run backwards: setEnd before the start collapses it, and
 // a backwards drag reaches script through Selection, which hands out a
 // normalized range. So the ordering guard in lineSpan is unreachable from the
@@ -182,4 +189,10 @@ test('no path, no reference', () => {
   const box = mount(SRC, {});
   const r = rangeIn(box, 0, 5);
   assert.equal(window.codeDoc.sourceRef(r), '');
+});
+
+test('a file with Windows line ends is counted by the lines the pane shows', () => {
+  const box = mount();
+  window.codeDoc.declare(box, { source: SRC.replace(/\n/g, '\r\n'), addr: { repo: 'a/b', ref: 'main', path: 'c.js' } });
+  assert.equal(window.codeDoc.sourceRef(rangeIn(box, SRC.indexOf('  return a'))), 'c.js:4');
 });

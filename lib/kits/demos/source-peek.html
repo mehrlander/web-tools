@@ -90,10 +90,10 @@ codex-errand,lenovo,self-filed,"Ask Codex on the Lenovo, in its clone of web-too
   function shape(text) {
     let v;
     try { v = JSON.parse(text); } catch { return 'not valid JSON'; }
-    if (Array.isArray(v)) return 'array · ' + v.length + (v.length === 1 ? ' item' : ' items');
+    if (Array.isArray(v)) return 'array · ' + window.plural(v.length, 'item');
     if (v && typeof v === 'object') {
       const k = Object.keys(v);
-      return 'object · ' + k.length + (k.length === 1 ? ' key' : ' keys');
+      return 'object · ' + window.plural(k.length, 'key');
     }
     return typeof v;
   }
@@ -178,7 +178,7 @@ codex-errand,lenovo,self-filed,"Ask Codex on the Lenovo, in its clone of web-too
   <section class="space-y-2"
            x-data="{ path: 'docs/routes.json', text: '', ready: false,
                      addr() { return this.ready ? window.SourcePeek.addr('mehrlander/web-tools', 'main', this.path) : '' },
-                     out() { return this.ready ? window.SourcePeek.body(this.path, this.text) : { kind: '…', note: '…' } } }"
+                     out() { return this.ready ? window.SourcePeek.body(this.path, this.text) : { kind: '…' } } }"
            x-init="text = document.getElementById('s-json').textContent.trim();
                    ready = !!window.SourcePeek;
                    window.addEventListener('source-peek-ready', () => ready = true, { once: true })">
@@ -186,11 +186,10 @@ codex-errand,lenovo,self-filed,"Ask Codex on the Lenovo, in its clone of web-too
     <div class="flex flex-wrap items-center gap-2">
       <input class="input input-sm input-bordered font-mono text-[13.5px] w-72" x-model="path" spellcheck="false">
       <span class="badge badge-outline font-mono text-[12px]" x-text="out().kind">source</span>
-      <span class="font-mono text-[13px] text-base-content/60" x-text="out().note">…</span>
       <span class="ml-auto flex items-center gap-2">
         <button class="btn btn-sm btn-primary"
                 :disabled="!ready"
-                @click="window.SourcePeek.seed(addr(), text); $refs.trig.focus()">Seed and peek</button>
+                @click="window.SourcePeek.seed(addr(), text); $refs.trig.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))">Seed and peek</button>
         <a x-ref="trig" :data-peek="addr()" :href="ready ? window.RepoAddress.github.blob('mehrlander/web-tools', 'main', path) : ''"
            target="_blank" rel="noopener" data-title-tip="Open on GitHub"
            class="text-base-content/30 hover:text-primary"><i class="ph ph-github-logo text-[17px]"></i></a>
@@ -198,7 +197,7 @@ codex-errand,lenovo,self-filed,"Ask Codex on the Lenovo, in its clone of web-too
     </div>
     <textarea class="textarea textarea-bordered font-mono text-[13px] leading-snug w-full h-40"
               x-model="text" spellcheck="false"></textarea>
-    <p class="text-[13px] text-base-content/50">Change the extension to <code class="font-mono">.md</code> or <code class="font-mono">.js</code> and the kind, the note and the card all follow the path, not the bytes.</p>
+    <p class="text-[13px] text-base-content/50">Change the extension to <code class="font-mono">.md</code> or <code class="font-mono">.js</code> and the kind and the card follow the path, not the bytes.</p>
   </section>
 
   <section class="space-y-2">
@@ -206,7 +205,7 @@ codex-errand,lenovo,self-filed,"Ask Codex on the Lenovo, in its clone of web-too
     <pre class="text-[12.5px] bg-base-200 border border-base-300 rounded p-3 overflow-x-auto"><code>SourcePeek.install()                             // one delegated listener, once per page
 const a = SourcePeek.addr('me/repo', 'main', 'docs/x.md')   // 'me/repo@main:docs/x.md'
 SourcePeek.seed(a, text)                         // bytes in the cache, so no fetch
-SourcePeek.body('docs/x.md', text)               // { kind, text, fields, note, truncated }
+SourcePeek.body('docs/x.md', text)               // { kind, text, fields, truncated }
 await SourcePeek.read(a)                         // { text } or { err }, fetched once</code></pre>
   </section>
 

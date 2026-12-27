@@ -20,9 +20,10 @@ try{
   'A metric opens an anchored nonmodal disclosure, leaving the surrounding list available.');
  check(panel.querySelector('h2').textContent==='Tokens <untrusted>'&&!panel.querySelector('untrusted')&&first.getAttribute('aria-expanded')==='true',
   'Titles are escaped and the trigger identifies its open disclosure.');
- panel.querySelector('[data-wt-panel-tip-close]').click();
+ check(!panel.querySelector('[data-wt-panel-tip-close]'),'The card reserves no corner for a close control.');
+ show();
  check(!doc.querySelector('#phone-info-card')&&doc.activeElement===first&&!first.hasAttribute('aria-controls'),
-  'The shared close control restores its trigger and removes transient accessibility state.');
+  'A second tap on the metric closes the card, restores its trigger and removes transient accessibility state.');
  show();doc.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
  check(!doc.querySelector('#phone-info-card')&&doc.activeElement===first,'Escape returns to the metric.');
  show();show(second);

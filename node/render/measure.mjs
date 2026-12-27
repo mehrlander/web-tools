@@ -72,8 +72,17 @@ function probeDom() {
   const statCards = all.filter(el => el.matches('.stats, .stat-value'));           // html-style rule 1
   const daisyTips = all.filter(el => el.matches('.tooltip, [data-tip]'));          // html-style rule 10
 
+  // Weight, hidden elements included, since they still cost layout and memory:
+  // every element in the document, the deepest nesting under body (a child of
+  // body is depth 1), and the Alpine components, one per [x-data] root.
+  let maxDepth = 0;
+  const walk = (el, d) => { if (d > maxDepth) maxDepth = d; for (const c of el.children) walk(c, d + 1); };
+  if (document.body) for (const c of document.body.children) walk(c, 1);
+
   const sample = els => els.slice(0, 2).map(name);
   return {
+    elements: document.getElementsByTagName('*').length, maxDepth,
+    components: document.querySelectorAll('[x-data]').length,
     overflowPx: Math.max(0, doc.scrollWidth - doc.clientWidth),
     wide: wide.length, wideAt: sample(wide),
     blankIcons: blankIcons.length, blankIconsAt: sample(blankIcons),
@@ -166,11 +175,15 @@ export function findings(m) {
   return out;
 }
 
-// The rest are signals: read beside the image, never alone.
+// The rest are signals: read beside the image, never alone. The weight figures
+// (elements, depth, components) lead, and set no threshold yet.
 export function signals(m) {
   const p = m.pixels;
   const thumb = p.thumb ? `thumbnail ${p.thumb}` : p.changedPct === undefined ? 'no thumbnail'
     : `${p.changedPct}% changed from thumbnail` + (p.changedBox ? ` in [${p.changedBox.join(',')}]` : '');
   const type = m.desktop.typeSizes ? `type ${m.desktop.typeSizes} sizes, smallest ${m.desktop.smallestPx}px` : 'no visible text';
-  return `${type}; ${p.flatPct}% flat; ${thumb}`;
+  const d = m.desktop;
+  const weight = Number.isFinite(d.elements)
+    ? `${d.elements.toLocaleString('en-US')} elements, depth ${d.maxDepth}, ${d.components} component${d.components === 1 ? '' : 's'}; ` : '';
+  return `${weight}${type}; ${p.flatPct}% flat; ${thumb}`;
 }

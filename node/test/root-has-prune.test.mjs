@@ -14,7 +14,7 @@ loadKit('root-has-prune', { window: w });
 const { RootHasPrune } = w;
 
 test('kit surface', () => {
-  assert.deepEqual(Object.keys(RootHasPrune).sort(), ['prune', 'run', 'split', 'strip']);
+  assert.deepEqual(Object.keys(RootHasPrune).sort(), ['prune', 'split', 'strip']);
 });
 
 test('split cuts at top-level commas only', () => {

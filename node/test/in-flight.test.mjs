@@ -7,10 +7,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { scratch } from './scratch-git.mjs';
 
 // Deliberately not ./bootstrap.mjs: that pulls in jsdom, and this suite drives
 // a stdlib-only python script through its CLI. Keeping the test's dependencies
@@ -37,6 +37,14 @@ const ENV = {
 
 const git = (cwd, ...args) =>
   execFileSync('git', ['-C', cwd, ...args], { env: ENV, encoding: 'utf8' }).trim();
+
+// An empty repository on main with its origin set, removed when the file ends.
+const repoAt = (origin = 'https://github.com/acme/widget.git') => {
+  const d = scratch('inflight-');
+  git(d, 'init', '-q', '-b', 'main');
+  git(d, 'remote', 'add', 'origin', origin);
+  return d;
+};
 
 // The message is a real parameter, not decoration. Commits here are fully
 // deterministic (fixed author, committer, and dates), so two commits with the
@@ -71,9 +79,7 @@ function run(dir, extra = []) {
  *   orphan-b      its own root commit                    -> unrelated
  */
 function fixture() {
-  const dir = mkdtempSync(path.join(tmpdir(), 'inflight-'));
-  git(dir, 'init', '-q', '-b', 'main');
-  git(dir, 'remote', 'add', 'origin', 'https://github.com/acme/widget.git');
+  const dir = repoAt();
   commit(dir, 'README.md', 'base\n');
 
   git(dir, 'checkout', '-q', '-b', 'merged-b');
@@ -120,7 +126,6 @@ const task = ({ title, status = 'in-progress', session, next }) =>
 
 let dir;
 test.before(() => { dir = fixture(); });
-test.after(() => rmSync(dir, { recursive: true, force: true }));
 
 // ── branch classification ───────────────────────────────────────────────────
 
@@ -160,26 +165,23 @@ test('every branch is classified exactly once', () => {
 
 // ── claim reconciliation ────────────────────────────────────────────────────
 
-test('the origin/HEAD symref counts as landed, not as an unrelated branch', () => {
-  const d = mkdtempSync(path.join(tmpdir(), 'inflight-symref-'));
-  try {
-    git(d, 'init', '-q', '-b', 'main');
-    git(d, 'remote', 'add', 'origin', 'https://github.com/acme/widget.git');
-    commit(d, 'README.md', 'base\n');
-    git(d, 'checkout', '-q', '-b', 'merged-b');
-    commit(d, 'src/merged.txt', 'merged work\n');
-    git(d, 'checkout', '-q', 'main');
-    git(d, 'merge', '-q', '--no-ff', '-m', 'merge merged-b', 'merged-b');
-    git(d, 'checkout', '-q', '--orphan', 'orphan-b');
-    git(d, 'rm', '-rqf', '.');
-    commit(d, 'old/thing.txt', 'pre-rewrite\n');
-    git(d, 'checkout', '-q', 'main');
-    for (const b of ['main', 'merged-b', 'orphan-b']) publish(d, b);
-    git(d, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
-    const r = run(d);
-    assert.equal(r.counts.unrelated, 1, 'only orphan-b is on an unrelated history line');
-    assert.equal(r.counts.landed, 2, 'merged-b and the symref are both fully merged');
-  } finally { rmSync(d, { recursive: true, force: true }); }
+test('the origin/HEAD symref is not a branch, so nothing counts it', () => {
+  const d = repoAt();
+  commit(d, 'README.md', 'base\n');
+  git(d, 'checkout', '-q', '-b', 'merged-b');
+  commit(d, 'src/merged.txt', 'merged work\n');
+  git(d, 'checkout', '-q', 'main');
+  git(d, 'merge', '-q', '--no-ff', '-m', 'merge merged-b', 'merged-b');
+  git(d, 'checkout', '-q', '--orphan', 'orphan-b');
+  git(d, 'rm', '-rqf', '.');
+  commit(d, 'old/thing.txt', 'pre-rewrite\n');
+  git(d, 'checkout', '-q', 'main');
+  for (const b of ['main', 'merged-b', 'orphan-b']) publish(d, b);
+  git(d, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+  const r = run(d);
+  assert.equal(r.counts.unrelated, 1, 'only orphan-b is on an unrelated history line');
+  assert.equal(r.counts.landed, 1, 'only merged-b is fully merged');
+  assert.equal(r.total_branches, 2, 'main is the base and origin/HEAD only points at it');
 });
 
 test('a claim on a live branch is confirmed live and keeps its next tag', () => {
@@ -343,15 +345,13 @@ test('the REST head shape (an object, not a string) is accepted', () => {
 
 const SESS = (id) => `\n\nClaude-Session: https://claude.ai/code/session_${id}`;
 
-test('the authoring session is read from the commit trailer', () => {
+test('a branch whose commits carry no trailer has no session', () => {
   const s = run(dir).live.find((b) => b.branch === 'live-b').sessions;
-  assert.deepEqual(s, []);   // the shared fixture's commits carry no trailer
+  assert.deepEqual(s, []);
 });
 
 test('sessions come back most-recent-first, counted per branch', () => {
-  const d = mkdtempSync(path.join(tmpdir(), 'inflight-sess-'));
-  git(d, 'init', '-q', '-b', 'main');
-  git(d, 'remote', 'add', 'origin', 'https://github.com/acme/w.git');
+  const d = repoAt();
   commit(d, 'a.txt', 'a\n');
   git(d, 'checkout', '-q', '-b', 'two-sessions');
   commit(d, 'b.txt', 'b\n', 'first pass' + SESS('AAA'));
@@ -360,16 +360,13 @@ test('sessions come back most-recent-first, counted per branch', () => {
   const s = run(d).live.find((b) => b.branch === 'two-sessions').sessions;
   assert.equal(s.length, 2, 'a branch worked across two sessions reports both');
   assert.match(s[0], /session_BBB$/, 'newest first');
-  rmSync(d, { recursive: true, force: true });
 });
 
 test('the session count stops at the branch point, not the base branch history', () => {
   // The regression this guards: reading a fixed window back from the tip runs
   // past the branch point and counts the base branch's sessions as this
   // branch's. Main here carries three sessions the branch never touched.
-  const d = mkdtempSync(path.join(tmpdir(), 'inflight-bleed-'));
-  git(d, 'init', '-q', '-b', 'main');
-  git(d, 'remote', 'add', 'origin', 'https://github.com/acme/w.git');
+  const d = repoAt();
   commit(d, 'a.txt', 'a\n', 'base' + SESS('OLD1'));
   commit(d, 'b.txt', 'b\n', 'base' + SESS('OLD2'));
   commit(d, 'c.txt', 'c\n', 'base' + SESS('OLD3'));
@@ -379,7 +376,6 @@ test('the session count stops at the branch point, not the base branch history',
   const s = run(d).live.find((b) => b.branch === 'mine').sessions;
   assert.equal(s.length, 1, 'only the branch own commits count');
   assert.match(s[0], /session_MINE$/);
-  rmSync(d, { recursive: true, force: true });
 });
 
 test('a PR body supplies the session when no commit trailer does', () => {
@@ -394,9 +390,7 @@ test('a PR body supplies the session when no commit trailer does', () => {
 });
 
 test('the commit trailer wins over the PR body when both exist', () => {
-  const d = mkdtempSync(path.join(tmpdir(), 'inflight-pref-'));
-  git(d, 'init', '-q', '-b', 'main');
-  git(d, 'remote', 'add', 'origin', 'https://github.com/acme/w.git');
+  const d = repoAt();
   commit(d, 'a.txt', 'a\n');
   git(d, 'checkout', '-q', '-b', 'both');
   commit(d, 'b.txt', 'b\n', 'work' + SESS('COMMIT'));
@@ -406,18 +400,14 @@ test('the commit trailer wins over the PR body when both exist', () => {
   const row = run(d, ['--prs', prs]).live.find((b) => b.branch === 'both');
   assert.match(row.sessions[0], /session_COMMIT$/);
   assert.equal(row.session_from, 'commit');
-  rmSync(d, { recursive: true, force: true });
 });
 
 test('the repo slug survives a proxied origin URL', () => {
-  const proxied = mkdtempSync(path.join(tmpdir(), 'inflight-proxy-'));
-  git(proxied, 'init', '-q', '-b', 'main');
   // The shape a Claude Code web sandbox rewrites origin to.
-  git(proxied, 'remote', 'add', 'origin', 'http://local_proxy@127.0.0.1:41729/git/acme/widget');
+  const proxied = repoAt('http://local_proxy@127.0.0.1:41729/git/acme/widget');
   commit(proxied, 'a.txt', 'x\n');
   publish(proxied, 'main');
   assert.equal(run(proxied).slug, 'acme/widget');
-  rmSync(proxied, { recursive: true, force: true });
 });
 
 // ── where claims are read from ──────────────────────────────────────────────
@@ -427,9 +417,7 @@ test('the repo slug survives a proxied origin URL', () => {
 // is every session. Observed on the real repo before the source moved.
 
 function trackerFixture() {
-  const d = mkdtempSync(path.join(tmpdir(), 'inflight-claims-'));
-  git(d, 'init', '-q', '-b', 'main');
-  git(d, 'remote', 'add', 'origin', 'https://github.com/acme/w.git');
+  const d = repoAt();
   commit(d, 'a.txt', 'a\n');
   mkdirSync(path.join(d, 'tracker/tasks'), { recursive: true });
   writeFileSync(path.join(d, 'tracker/tasks/t.md'),
@@ -451,7 +439,6 @@ test('claims come from the base branch, not the checked-out files', () => {
   const r = run(d);
   assert.equal(r.claims.length, 0, 'the base branch says the task is done');
   assert.equal(r.claims_source, 'base');
-  rmSync(d, { recursive: true, force: true });
 });
 
 test('--worktree reads the checked-out files instead', () => {
@@ -459,7 +446,6 @@ test('--worktree reads the checked-out files instead', () => {
   const r = run(d, ['--worktree']);
   assert.equal(r.claims.length, 1, 'the branch copy still says in-progress');
   assert.equal(r.claims_source, 'worktree');
-  rmSync(d, { recursive: true, force: true });
 });
 
 test('a tracker absent from the base branch falls back to the working tree', () => {

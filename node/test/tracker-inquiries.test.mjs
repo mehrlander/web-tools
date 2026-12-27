@@ -1,7 +1,7 @@
 // The inquiry record's contract in skills/inquiries/SKILL.md, made
 // checkable. No generator reads inquiries/, so nothing else would
 // notice a file whose id drifts from its name, a status outside the set, a
-// missing program, or the retired lead: key. A record's program names a
+// missing program (a seed may have none), or the retired lead: key. A record's program names a
 // programs[] entry in web-tools-private's .web-tools.json, whose standing
 // session keeps the record.
 
@@ -16,7 +16,7 @@ import { privateDir, privateRoot, privateSkip } from '../private-root.mjs';
 const dir = privateDir('inquiries') || privateDir('tracker/inquiries');
 const skip = !dir && privateSkip('inquiries');
 const files = dir ? readdirSync(dir).filter((f) => f.endsWith('.md')).sort() : [];
-const STATUS = new Set(['draft', 'open', 'closed', 'dropped']);
+const STATUS = new Set(['seed', 'draft', 'open', 'closed', 'dropped']);
 const PROGRAMS = (() => {
   try { return new Set(JSON.parse(readFileSync(path.join(privateRoot, '.web-tools.json'), 'utf8')).programs.map((p) => p.name)); }
   catch { return null; }
@@ -40,7 +40,8 @@ test('every inquiry file meets the record contract', { skip }, () => {
     if (!k.title) bad.push(`${f}: no title`);
     if (!STATUS.has(k.status)) bad.push(`${f}: status ${k.status} is not one of ${[...STATUS].join(', ')}`);
     if ('lead' in k) bad.push(`${f}: lead: is retired; the program's standing session keeps the record`);
-    if (!k.program) bad.push(`${f}: no program:`);
+    // A seed is an idea no program keeps yet, so it may name none, then or once dropped.
+    if (!k.program) { if (!['seed', 'dropped'].includes(k.status)) bad.push(`${f}: no program:`); }
     else if (PROGRAMS && !PROGRAMS.has(k.program)) bad.push(`${f}: program ${k.program} is not a programs[] name in .web-tools.json`);
     if (['closed', 'dropped'].includes(k.status) && !k.closed) bad.push(`${f}: ${k.status} without closed:`);
     if (text.includes('—')) bad.push(`${f}: em dash`);

@@ -9,7 +9,7 @@
 import 'fake-indexeddb/auto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow } from './bootstrap.mjs';
+import { makeWindow, until } from './bootstrap.mjs';
 import { assemble } from '../build/console-suite.mjs';
 
 // A fresh db name per boot so tests don't share a store; suite loaded after the
@@ -72,6 +72,11 @@ test('compress: content is gzipped in the store and decompressed on hydrate', as
   assert.equal(await w1.glom.scan.gzip.decompress(packed), 'payload');
 
   const name = w1.glom.scan.db();
+  const stored = await new Promise((done) => { indexedDB.open(name).onsuccess = ({ target: { result: db } }) => {
+    db.transaction('c').objectStore('c').getAll().onsuccess = (e) => { db.close(); done(e.target.result); };
+  }; });
+  assert.ok(!JSON.stringify(stored).includes('hello world'), 'the stored row is not plain');
+  assert.match(await w1.glom.scan.gzip.decompress(stored[0].content), /hello world/);
   const w2 = boot();
   w2.glom.scan.db(name);
   await w2.glom.scan.define('c', { selector: 'article', compress: true, field: 'content', format: fmt });
@@ -97,12 +102,7 @@ test('watch: DOM churn triggers a capture pass (debounced)', async () => {
   await tick();
   assert.equal(w.glom.scan.data('msgs').length, 1);   // initial pass
   feed(w, 2);
-  // MutationObserver and its debounce each need a turn; a busy parallel suite
-  // can deliver the observer after a fixed 40ms timer was already queued.
-  for (let attempt = 0; attempt < 100 && w.glom.scan.data('msgs').length !== 2; attempt++) {
-    await new Promise(r => setTimeout(r, 10));
-  }
-  assert.equal(w.glom.scan.data('msgs').length, 2);   // churn healed
+  await until(() => w.glom.scan.data('msgs').length === 2, 'churn healed');
   w.glom.scan.stop();
   feed(w, 3);
   await new Promise(r => setTimeout(r, 40));

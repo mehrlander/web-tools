@@ -19,7 +19,12 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { makeShell, page as shellSource } from './shell.mjs';
+import { makeShell } from './shell.mjs';
+import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { MAP_FILES } from './map-source.mjs';
+
+// The id the router looks the finder up by, and quick-find's box carries.
+const FINDER_ID = 'quick-find-input';
 
 // A finder box the router can find, focus, and write into. `rects` stands in
 // for getClientRects().length, which is how the router asks whether an element
@@ -45,7 +50,7 @@ function wired({ box = null, viewBoxes = [], sidebarOpen = true, showSidebar = t
   // to know which one it is in.
   for (const b of [box, ...viewBoxes]) if (b) b.doc = doc;
   doc.activeElement = null;
-  doc.getElementById = (id) => (id === 'quick-find-input' ? box : null);
+  doc.getElementById = (id) => (id === FINDER_ID ? box : null);
   doc.querySelector = (sel) => (sel === 'dialog[open]' && dialogOpen ? {} : null);
   doc.querySelectorAll = (sel) => (sel === '[data-find-input]' ? viewBoxes : []);
   if (deck) win.swipeDeck = { stack: Array(deck).fill({}) };
@@ -126,6 +131,23 @@ test('Ctrl or Cmd+F opens the view\'s filter, and a second press is the browser\
   assert.equal(other.type('f', { ctrlKey: true, shiftKey: true }), false);
 });
 
+test('Alt+H opens route history in Traffic unless a modal dialog is open', () => {
+  const h = wired({ box: fakeBox() });
+  let routed = 0;
+  h.shell.goRoutes = () => { routed++; };
+  assert.equal(h.type('h', { altKey: true }), true, 'Alt+H is handled');
+  assert.equal(routed, 1);
+  assert.equal(h.type('H', { altKey: true }), true, 'Alt+H case-insensitive');
+  assert.equal(routed, 2);
+  assert.equal(h.type('h', { altKey: true, ctrlKey: true }), false, 'Ctrl+Alt+H is ignored');
+  assert.equal(routed, 2);
+  const modal = wired({ box: fakeBox(), dialogOpen: true });
+  let modalRouted = 0;
+  modal.shell.goRoutes = () => { modalRouted++; };
+  assert.equal(modal.type('h', { altKey: true }), false, 'left alone over an open dialog');
+  assert.equal(modalRouted, 0);
+});
+
 test('Ctrl+F over a deck goes to the deck find, not to a view box behind it', () => {
   const own = fakeBox();
   const h = wired({ box: fakeBox(), viewBoxes: [own], deck: 1 });
@@ -154,10 +176,10 @@ test('an overlay that owns the screen takes the key off the router', () => {
 test("a view's own search box wins where it is on screen", () => {
   const own = fakeBox();
   const box = fakeBox();
-  const { type, doc } = wired({ box, viewBoxes: [own] });
+  const { type, doc, shell } = wired({ box, viewBoxes: [own], sidebarOpen: false });
   type('k');
   assert.equal(doc.activeElement, own, 'the view box takes it');
-  assert.notEqual(doc.activeElement, box, 'and the sidebar is not opened over the view');
+  assert.equal(shell.opened, 0, 'and the sidebar is not opened over the view');
 });
 
 test('a view box that is not rendered is skipped for the finder', () => {
@@ -206,17 +228,21 @@ test('a reveal that did not take seeds nothing', () => {
   assert.equal(box.inputs, 0);
 });
 
-test('the id the router names is the id the finder carries', () => {
+test('the id the router names is the id the finder carries', async () => {
   // The only thing joining these two files. quick-find registers no key of its
   // own since the router took `/` over, so a rename here fails silently in the
   // app: the box is simply never found.
-  const finder = readFileSync(path.join(repoRoot, 'lib/alpineComponents/quick-find.js'), 'utf8');
-  assert.match(finder, /<input x-ref="box" id="quick-find-input"/,
-    'quick-find must keep the id wireAppTypeahead looks up');
-  assert.match(shellSource, /getElementById\('quick-find-input'\)/,
-    'and the router must look up the id quick-find carries');
-  assert.doesNotMatch(finder, /addEventListener\('keydown'/,
-    'one owner: quick-find must not register a key listener beside the router');
+  // The router's side is the cases above, whose fake document answers this id alone.
+  const { window } = makeWindow({ html: '<!doctype html><html><body><div x-data="quickFind()"></div></body></html>' });
+  window.document.querySelector('body');   // jsdom adds key listeners of its own at the first query
+  const heard = [];
+  for (const target of [window, window.document]) {
+    const add = target.addEventListener;
+    target.addEventListener = function (type, ...rest) { heard.push(type); return add.call(this, type, ...rest); };
+  }
+  await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpineComponents/quick-find.js']);
+  assert.equal(window.document.getElementById(FINDER_ID)?.getAttribute('x-ref'), 'box');
+  assert.ok(!heard.includes('keydown'), 'one owner: quick-find must not register a key listener beside the router');
 });
 
 // Which boxes wear data-find-input, held BOTH ways: a declared box that lost its
@@ -235,7 +261,8 @@ test('the id the router names is the id the finder carries', () => {
 // That is the same property the one-view-at-a-time rule rests on, one level
 // down; it is NOT the overlay case, where both boxes are laid out at once.
 const DECLARED = [
-  ['app/index.html', 'the Pages filter and the project Docs path filter', 2],
+  ['lib/alpineComponents/gallery.js', 'the Pages filter', 1],
+  ['lib/alpineComponents/project-view.js', 'the project Docs path filter', 1],
   ['lib/alpineComponents/estate.js', "the Activity query, one box above the pane pills", 1],
   // Overview, Distribution, Docs Inventory, Skills, Agents and Peeves are
   // sibling mapTab sections. x-show leaves only the selected section with client
@@ -250,20 +277,23 @@ const DECLARED = [
   // 15 to 16 on 2026-12-01: Harness's Tools, which finds tools and limits by name or text.
   // 16 to 17 on 2026-12-02: Comments' document lookup, the one Map tab whose
   // box was unmarked, so Ctrl+F there fell through to the browser's find.
-  ['lib/alpineComponents/map.js', "the Map's Overview, Icons, Projects, Research, Distribution, Policy, Glossary, Tables, Attributes, Skills, Tools, Agents, Peeves, Public, Names and Comments searches", 16],
+  // 16 to 17 on 2026-12-22: Diagrams, which finds a diagram by name, gloss or place.
+  // 18 to 19 on 2026-12-25: Kits, which finds a kit by name, namespace or gloss.
+  ['lib/alpineComponents/connections-map.js', "the Map's Connections search", 1],
+  [MAP_FILES, "the Map's Overview, Icons, Projects, Research, Distribution, Policy, Glossary, Tables, Attributes, Skills, Tools, Agents, Peeves, Public, Emails, Comments, Types, Kits and Diagrams searches", 19],
   ['lib/alpineComponents/config.js', "the Config view's key filter", 1],
   ['lib/alpineComponents/public-browse.js', 'the public browser file filter', 1],
   ['lib/alpineComponents/inquiries.js', "the Inquiries view's record filter", 1],
-  ['lib/alpineComponents/tasks.js', "the Tasks pane's task filter", 1],
+  ['lib/alpineComponents/research.js', "the Research pane's entry filter", 1],
   // 2026-12-02: the Sessions program's session search. Only that program's
   // page draws it, and a program page is one view, so it is never laid out
   // beside another view's box.
-  ['lib/alpineComponents/program.js', "the Sessions program's session search", 1],
+  ['lib/kits/program-search.js', "the Sessions program's session search", 1],
 ];
 
 test('every declared view search box carries the attribute', () => {
   for (const [rel, what, n] of DECLARED) {
-    const src = readFileSync(path.join(repoRoot, rel), 'utf8');
+    const src = [rel].flat().map(f => readFileSync(path.join(repoRoot, f), 'utf8')).join('\n');
     const found = (src.match(/<input\b[^>]*\bdata-find-input\b/g) || []).length;
     assert.equal(found, n, `${rel} should declare ${n} (${what}), found ${found}`);
   }
@@ -286,6 +316,6 @@ test('and nothing else does', () => {
     }
   };
   roots.forEach(r => walk(path.join(repoRoot, r)));
-  assert.deepEqual(hits.sort(), DECLARED.map(d => d[0]).sort(),
+  assert.deepEqual(hits.filter(h => !DECLARED.some(d => d[0].includes(h))).sort(), [],
     'a file grew data-find-input without being declared above; read the rule there first');
 });

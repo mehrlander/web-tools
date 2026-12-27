@@ -13,6 +13,8 @@
 //
 //   npm run shot -- pages/audit-render.html --width 390 --height 844 \
 //     --script node/render/scenarios/audit-undo.mjs
+//
+// test:browser: pages/audit-render.html --width 390 --height 844
 
 export default async function (page) {
   await page.waitForSelector('[x-ref="doc"] span[data-uid]');

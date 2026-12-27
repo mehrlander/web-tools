@@ -24,6 +24,8 @@
 // still gets the local check, and one with the estate beside it gets the whole
 // picture. A missing sibling is not evidence of anything, so it is skipped
 // rather than failed, the same posture dead-links.py takes on an absent store.
+// A sibling behind its own origin/main is left out the same way, and named in
+// a skipped test, since its manifest may hold keys its main no longer has.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,6 +33,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { loadRegistries, parseCsv } from '../build/registries-load.mjs';
+import { sibling, reportStale } from '../sibling-checkout.mjs';
 
 const rowsAll = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'manifest-fields.csv'), 'utf8'));
 // A member row carries its parent in its key; a top-level row does not.
@@ -63,14 +66,16 @@ function manifests() {
   const own = path.join(repoRoot, MANIFEST);
   if (existsSync(own)) found.push(['mehrlander/web-tools', JSON.parse(readFileSync(own, 'utf8'))]);
   for (const name of SIBLINGS) {
-    const p = path.join(repoRoot, '..', name, MANIFEST);
-    if (existsSync(p)) {
+    const { root } = sibling(name);
+    const p = root && path.join(root, MANIFEST);
+    if (p && existsSync(p)) {
       try { found.push([`mehrlander/${name}`, JSON.parse(readFileSync(p, 'utf8'))]); }
       catch (e) { found.push([`mehrlander/${name}`, { __unparsable: e.message }]); }
     }
   }
   return found;
 }
+reportStale(test, SIBLINGS, MANIFEST);
 
 test('every registry row is typed, and names a consumer the registry declares', () => {
   assert.ok(topRows.length > 10, 'the registry has fields');
@@ -139,20 +144,25 @@ test('every declared subfield key used by a real manifest has a subfield row', (
 // project falls back to the stock kanban glyph, which works and says nothing
 // about whose project it is, so a project without an icon is the gap. A `ph-`
 // glyph is accepted; a file must exist in the repo that declares it.
-test('every project names an icon, and an icon file exists', () => {
+function iconGaps(repo, m, root) {
   const gaps = [];
-  for (const [repo, m] of manifests()) {
-    if (m.__unparsable) continue;
-    const root = repo === 'mehrlander/web-tools' ? repoRoot : path.join(repoRoot, '..', repo.split('/')[1]);
-    for (const e of Array.isArray(m.projects) ? m.projects : []) {
-      const o = typeof e === 'string' ? { path: e } : e;
-      if (!o || typeof o !== 'object' || !o.path) continue;
-      const icon = typeof o.icon === 'string' ? o.icon.trim() : '';
-      if (!icon) gaps.push(`${repo}: ${o.path} has no icon`);
-      else if (!icon.startsWith('ph-') && !existsSync(path.join(root, icon.replace(/^\/+/, ''))))
-        gaps.push(`${repo}: ${o.path}'s icon ${icon} is missing`);
-    }
+  for (const e of Array.isArray(m.projects) ? m.projects : []) {
+    const o = typeof e === 'string' ? { path: e } : e;
+    if (!o || typeof o !== 'object' || !o.path) continue;
+    const icon = typeof o.icon === 'string' ? o.icon.trim() : '';
+    if (!icon) gaps.push(`${repo}: ${o.path} has no icon`);
+    else if (!icon.startsWith('ph-') && !existsSync(path.join(root, icon.replace(/^\/+/, ''))))
+      gaps.push(`${repo}: ${o.path}'s icon ${icon} is missing`);
   }
+  return gaps;
+}
+test('every project names an icon, and an icon file exists', () => {
+  // The rule on a manifest that breaks it, since a machine with no sibling
+  // checkout has no project to read.
+  const projects = ['a', { path: 'b', icon: 'gone.svg' }, { path: 'c', icon: 'ph-house' }, { path: 'd', icon: '/' + MANIFEST }];
+  assert.deepEqual(iconGaps('me/x', { projects }, repoRoot), ['me/x: a has no icon', "me/x: b's icon gone.svg is missing"]);
+  const gaps = manifests().filter(([, m]) => !m.__unparsable)
+    .flatMap(([repo, m]) => iconGaps(repo, m, repo === 'mehrlander/web-tools' ? repoRoot : sibling(repo.split('/')[1]).root));
   assert.deepEqual(gaps, [], 'give the project an SVG icon in its repo and name it in projects[].icon');
 });
 

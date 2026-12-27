@@ -71,5 +71,33 @@
   function markdownDocument(value) {
     return renderMarkdown(String(value ?? ''));
   }
-  window.NowReading = {markdown,document:markdownDocument,notification};
+  function report(value) {
+    // Older workers saved plain-text sections rather than Markdown headings.
+    // Format the display copy only, leaving the saved report unchanged.
+    const lines=String(value ?? '').slice(0,20000).replace(/\r\n?/g,'\n').split('\n');
+    let fence='';
+    const text=lines.map((line,index)=>{
+      const delimiter=/^\s{0,3}(`{3,}|~{3,})/.exec(line);
+      if(delimiter){if(!fence)fence=delimiter[1][0];else if(fence===delimiter[1][0])fence='';return line;}
+      if(!fence && line.length>=3 && line.length<=80 && (!index || !lines[index-1].trim())
+        && lines[index+1]?.trim() && /^[A-Z][A-Z0-9]*(?:[ -][A-Z0-9]+)*(?: [a-z][\w.-]*)?$/.test(line))
+        return '### '+line;
+      return line;
+    }).join('\n');
+    const host=document.createElement('div');host.innerHTML=renderMarkdown(text);
+    const walker=document.createTreeWalker(host,NodeFilter.SHOW_TEXT),nodes=[];
+    while(walker.nextNode())if(!walker.currentNode.parentElement.closest('a,code,pre'))nodes.push(walker.currentNode);
+    for(const node of nodes){
+      const pattern=/\b[A-Za-z]:\\[^\s<>]+|\b[0-9a-f]{40}\b/g,source=node.textContent;
+      let match,start=0;const fragment=document.createDocumentFragment();
+      while((match=pattern.exec(source))){
+        fragment.append(document.createTextNode(source.slice(start,match.index)));
+        const token=match[0].replace(/[.,;]+$/,''),code=document.createElement('code');
+        code.className=classes.code;code.textContent=token;fragment.append(code,document.createTextNode(match[0].slice(token.length)));start=pattern.lastIndex;
+      }
+      if(start){fragment.append(document.createTextNode(source.slice(start)));node.replaceWith(fragment);}
+    }
+    return host.innerHTML;
+  }
+  window.NowReading = {markdown,document:markdownDocument,report,notification};
 })();

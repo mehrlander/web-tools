@@ -21,7 +21,9 @@
 // Exits nonzero on any failure. Not part of `npm test` (needs a browser).
 
 import http from 'node:http';
+import { statSync } from 'node:fs';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { resolveCdn, typeFor } from '../render/cdn.mjs';
@@ -57,11 +59,15 @@ await page.route('**/*', route => {
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 page.on('pageerror', e => console.log(`  [pageerror] ${e.message}`));
 
 // Read what the viewer settled on, and what the <img> actually got.
+// The size a header line ends in, held to the file's own byte count: a tenth
+// of a KB under ten, whole KB above it (Traffic.fmtBytes in kits/traffic.js).
+const sizeOf = (bytes) => { const kb = bytes / 1024; return `${kb < 9.95 ? kb.toFixed(1) : Math.round(kb)} KB`; };
+
 const state = () => page.evaluate(() => {
   const host = document.getElementById('dv-viewer');
   const v = host && Alpine.$data(host);
@@ -98,24 +104,19 @@ try {
   // The header used to read "58 lines · 53.8 KB" for this file: newline bytes
   // inside the binary, and the size of the mangled text decode. Both false.
   ok('the header states the real pixel size', /^\d+ × \d+/.test(s.stats), s.stats);
-  ok('and the real byte size', /· \d+\.\d KB$/.test(s.stats), s.stats);
+  ok('and the real byte size', s.stats.endsWith(`· ${sizeOf(statSync(path.join(root, IMG)).size)}`), s.stats);
   ok('with no line count, which an image has none of', !/lines/.test(s.stats), s.stats);
 
   console.log('an inline SVG, which needs no fetch:');
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40">' +
               '<rect width="80" height="40" fill="#22c55e"/></svg>';
   const env = { kind: 'data-view/1', items: [{ name: 'shape.svg', content: svg }] };
-  await page.goto(`${origin}/pages/data-view.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(400);
-  await page.evaluate(async (payload) => {
-    const bytes = new TextEncoder().encode(payload);
-    const gz = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
-    const buf = new Uint8Array(await new Response(gz).arrayBuffer());
-    let str = ''; for (const b of buf) str += String.fromCharCode(b);
-    location.hash = 'gz=' + btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    location.reload();
-  }, JSON.stringify(env));
-  await page.waitForTimeout(3500);
+  // The payload rides in the address the page is opened at. data-view.html is
+  // a redirect into toss-render.html since 2198cc4e5, so a hash set after
+  // opening it bare lands on the renderer, which does not read it.
+  const gz = gzipSync(JSON.stringify(env)).toString('base64url');
+  await page.goto(`${origin}/pages/data-view.html#gz=${gz}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => (document.querySelector('[data-img="el"]')?.src || '').startsWith('data:image/svg') && document.querySelector('[data-img="el"]').naturalWidth, null, { timeout: 30000 }).catch(() => {});
   s = await state();
   ok('it opens in the image mode', s.mode === 'image', JSON.stringify(s));
   ok('carried as text, with no fetch', s.src.startsWith('data:image/svg+xml;base64,'), s.src);

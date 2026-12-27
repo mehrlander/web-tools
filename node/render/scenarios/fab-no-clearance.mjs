@@ -11,9 +11,11 @@
 // right edge.
 
 import path from 'node:path';
+import { fabParts } from '../fab-parts.mjs';
 
 export default async function (page) {
   await page.waitForSelector('[x-data*="fab()"]', { state: 'attached', timeout: 20000 });
+  await fabParts(page);
   const dir = process.env.FAB_CLEAR_SHOTS || '';
   const shot = async (name) => { if (dir) await page.screenshot({ path: path.join(dir, name) }); };
   const pad = (sel) => page.evaluate((sel) => {
@@ -31,7 +33,7 @@ export default async function (page) {
       'The budget app opens a CEM view of each decision package.'];
     d.newsList = Array.from({ length: 14 }, (_, i) => ({ id: 'h' + i, program: ['content', 'domain', 'sessions'][i % 3], date: '2026-12-0' + (1 + i % 6),
       line: lines[i % 3], prs: [], week: '2026-W49', from: '2026-11-30', to: '2026-12-06', key: 'headline 2026-W49/h' + i }));
-    d.mergedChanges = [];
+    d.landed = { merged: { at: Date.now(), loading: false, error: '', unread: [], older: 0, rows: [] } };
     d.topicsError = ''; d.topicsLoading = false; d.topicsAt = Date.now();
     d.topicSessions = Array.from({ length: 16 }, (_, i) => ({ short: String(i).padStart(8, '0'), title: 'A session watching the floor panel and its layout',
       name: '2026-12-10-' + String(i).padStart(8, '0'), at: new Date().toISOString(), turnCount: 4,

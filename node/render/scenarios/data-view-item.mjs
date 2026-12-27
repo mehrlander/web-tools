@@ -2,6 +2,8 @@
 // node node/render/screenshot.mjs pages/data-view.html --hash "item=README.md"
 //   --script node/render/scenarios/data-view-item.mjs
 // The inline demo envelope supplies three files without a remote data fixture.
+//
+// test:browser: pages/data-view.html --hash item=README.md
 
 export async function exerciseItems(page, label) {
   const settled = async (file) => {

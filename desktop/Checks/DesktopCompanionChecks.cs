@@ -22,12 +22,38 @@ static class DesktopCompanionChecks
         }
         foreach (var path in new[] { "now", "errands", "usage-history", "computer", "devices", "repositories",
             "files", "files/content?root=outputs&path=reports%2Fsession%20storage.json", "scripts", "scripts/" + id,
-            "script-runs", "script-runs/" + id, "models", "models/house-model-1", "results/daemon-2026-12-11-ping-123456" }) {
+            "script-runs", "script-runs/" + id, "models", "models/house-model-1", "results/daemon-2026-12-11-ping-123456",
+            "results/result-1/files/plan.json", "results/result-1/files/nested/report%20one.md",
+            "results/result-1/files/nested/%C3%BCberblick.md?download=1",
+            "results/result-1/files/report%20%281%29.md", "results/result-1/files/owner%27s%20report%21.md",
+            "results/result-1/files/100%25%20complete.md", "results/result-1/files/hash%23tag.md",
+            "results/result-1/files/nested/%252e%252e/other.json", "results/result-1/files/nested/%252f/report.md" }) {
             check(DesktopCompanionPolicy.MayAttachCredentials(local + "api/v1/" + path, "GET")
                 && DesktopCompanionPolicy.MayAttachCredentials(local + "api/v1/" + path, "HEAD")
                 && !DesktopCompanionPolicy.IsNavigation(local + "api/v1/" + path),
                 "Phone API " + path + " remains authenticated while private JSON and file responses stay outside top-level navigation.");
         }
+        foreach (var suffix in new[] { "../other.json", "/other.json", "nested//other.json", "nested/%2e%2e/other.json",
+            "nested%2freport.md", "nested%5creport.md", "nested/.%2e/other.json", "nested/%2e./other.json", "C%3A/private.txt",
+            "%00report.txt", ".git/config", "CON.txt", "report.md%20", "report%", "report%2", "report%GG",
+            "report.md?download=0", "report.md?download=1&extra=1" }) {
+            var address = local + "api/v1/results/result-1/files/" + suffix;
+            check(!DesktopCompanionPolicy.MayAttachCredentials(address, "GET")
+                && !DesktopCompanionPolicy.MayAttachCredentials(address, "HEAD")
+                && DesktopCompanionPolicy.BrowserUrl(address, phone) is null,
+                "Owned result navigation rejects an ambiguous, traversing or unsupported file path: " + suffix);
+        }
+        foreach (var suffix in new[] { "100%25%20complete.md", "hash%23tag.md", "nested/%252e%252e/other.json", "nested/%252f/report.md" }) {
+            var address = local + "api/v1/results/result-1/files/" + suffix;
+            check(DesktopCompanionPolicy.BrowserUrl(address, phone) == phone + "api/v1/results/result-1/files/" + suffix,
+                "An escaped punctuation or literal percent name retains its single decoding boundary in the external browser: " + suffix);
+        }
+        var resultFile = local + "api/v1/results/result-1/files/nested/report%20one.md?download=1";
+        check(DesktopCompanionPolicy.BrowserUrl(resultFile, phone)
+                == phone + "api/v1/results/result-1/files/nested/report%20one.md?download=1"
+            && !new[] { "POST", "PUT", "DELETE", "OPTIONS" }.Any(method => DesktopCompanionPolicy.MayAttachCredentials(resultFile, method))
+            && !DesktopCompanionPolicy.IsNavigation(resultFile),
+            "An owned output opens through the configured Tailscale identity without creating a document, local bearer URL or mutation route.");
         foreach (var path in new[] { "scripts", "scripts/" + id + "/runs", "script-runs/" + id + "/cancel",
             "repositories/all/fetch", "repositories/0123456789abcdef01234567/fetch", "sync/retry",
             "devices/stereo/previous", "devices/stereo/play-pause", "devices/stereo/next",
@@ -122,6 +148,7 @@ static class DesktopCompanionChecks
                     "id" => "fixture-1",
                     "key" => "0123456789abcdef01234567",
                     "action" => "play-pause",
+                    "**path" => "nested/report%20one.md",
                     _ => throw new Exception("Add a valid source-parity route parameter for " + route)
                 });
                 var methods = mapping.Groups["map"].Value switch {

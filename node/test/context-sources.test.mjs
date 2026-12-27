@@ -14,6 +14,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
+import { privateRoot, privateSkip } from '../private-root.mjs';
 
 const HUB = 'mehrlander/web-tools';
 const read = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
@@ -23,8 +24,8 @@ const rows = parseCsv(srcText);
 const topics = parseCsv(read('docs/context-topics.csv'));
 const links = parseCsv(read('docs/context-links.csv'));
 const topicKeys = new Set(topics.map(t => t.topic));
-const privPath = path.join(repoRoot, '..', 'web-tools-private', 'environment', 'context-sources.csv');
-const privText = existsSync(privPath) ? readFileSync(privPath, 'utf8') : null;
+const privPath = privateRoot && path.join(privateRoot, 'environment', 'context-sources.csv');
+const privText = privPath && existsSync(privPath) ? readFileSync(privPath, 'utf8') : null;
 const privRows = privText ? parseCsv(privText) : [];
 
 test('every row has exactly the header\'s columns, so an unquoted comma cannot split a row', () => {
@@ -86,9 +87,12 @@ test('every hook the plugin registers has a row', () => {
   const claimed = new Set(rows.map(r => r.path));
   // Registered .py hooks that have no row yet: a known gap, not a license.
   // Delete an entry when its row lands; a new hook gets a row, not an entry.
-  const unrowed = new Set(['session-activity.py', 'check-in.py', 'session-detail-caption.py'].map(n => 'skills/hooks/' + n));
+  const unrowed = new Set(['session-activity.py', 'idle-prod.py', 'session-detail-caption.py'].map(n => 'skills/hooks/' + n));
   for (const s of [...scripts].filter(s => !unrowed.has(s))) assert.ok(claimed.has(s), s + ' enters sessions but has no row in docs/context-sources.csv');
 });
+
+// Topics no public row names, because the rows that do are in the private half.
+const privateOnly = new Set();
 
 test('every topic a row names is declared, and every declared topic is used', () => {
   const used = new Set();
@@ -98,9 +102,8 @@ test('every topic a row names is declared, and every declared topic is used', ()
       used.add(k);
     }
   for (const k of topicKeys) {
-    // A topic spoken to only by private rows is legitimate; without the
-    // private half this direction cannot be decided.
-    if (!privText && !rows.some(r => String(r.topics).includes(k))) continue;
+    // Without the private half, a topic only its rows name has to be known here.
+    if (!privText && privateOnly.has(k)) continue;
     assert.ok(used.has(k), 'topic "' + k + '" is declared and no row speaks to it');
   }
 });
@@ -115,7 +118,7 @@ test('tally keys have one of the two shapes the usage column joins on', () => {
     assert.match(r.tally, /^(startup|skill):\S+$/, r.id + ': tally "' + r.tally + '"');
 });
 
-test('the private half, where present, shares the base schema and holds only private circles', { skip: !privText && 'web-tools-private is not checked out beside this repo' }, () => {
+test('the private half, where present, shares the base schema and holds only private circles', { skip: !privText && privateSkip('environment/context-sources.csv') }, () => {
   const optional = new Set(['assistant', 'discretion', 'role']);
   const columns = text => header(text).split(',');
   assert.deepEqual(columns(privText).filter(c => !optional.has(c)), columns(srcText).filter(c => !optional.has(c)), 'the two halves have different base columns');

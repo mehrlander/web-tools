@@ -7,7 +7,7 @@ description: "Reduce a set of open user calls and errands to the questions only 
 
 ## Premise
 
-A [user call](../user-calls/SKILL.md) is a question filed for the owner; an errand is a request one agent leaves for another, in web-tools-private's `errands/`. Either can wait weeks for an answer that already exists in a record, a merged change or another call. This skill finds that evidence for each call. The owner then answers fewer questions, each smaller. The skill also reads the open `## Questions` of [inquiry records](../inquiries/SKILL.md). For a question that evidence does not settle yet, name the step or the evidence that would produce the answer, by the act-or-ask tests of the [Working mandate](../default/SKILL.md#working-mandate). Name who takes that step.
+A [user call](../user-calls/SKILL.md) is a question filed for the owner; an errand is a request one agent leaves for another, in web-tools-private's `errands/`. Either can wait weeks for an answer that already exists in a record, a merged change or another call. This skill finds that evidence for each call. The owner then answers fewer questions, each smaller. The skill also reads the open `## Questions` of [inquiry records](../inquiries/SKILL.md). For a question that evidence does not settle yet, name the step or the evidence that would produce the answer, by the act-or-ask tests of the [Working mandate](https://github.com/mehrlander/web-tools/blob/main/docs/WORKING-MANDATE.md#act-or-ask). Name who takes that step.
 
 ## Scope and authority
 

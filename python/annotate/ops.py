@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The six edits a standoff annotation admits, and the patch that declares them.
+"""The edits a standoff annotation admits, and the patch that declares them.
 
     python3 ops.py <standoff.json> <patch.json> <doc.md> [--write]
 
@@ -201,6 +201,11 @@ def merge(so, text, uid, why=None, keep="left"):
               "words": len(text[u["start"]:nxt["end"]].split()),
               "from": f"merge:{uid}+{nxt['uid']}"} | ({"why": why} if why else {})
     so["units"] = units[:i] + [joined] + units[i + 2:]
+    # The far boundary survives, so text placed after the absorbed unit goes on
+    # standing there, under the name that is left.
+    for ins in so.get("insertions", []):
+        if ins.get("after") == nxt["uid"]:
+            ins["after"] = heir["uid"]
     return so
 
 

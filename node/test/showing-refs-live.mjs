@@ -17,6 +17,8 @@
 // The evidence is each request's repository, ref and status, and, where a
 // page exposes it, what the page consumed. Nothing is stamped: the bytes are
 // GitHub's. Not part of `npm test` (needs a browser and the network).
+//
+// test:browser: skip, reads live GitHub, for the commits it is given
 
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';

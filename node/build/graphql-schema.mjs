@@ -21,6 +21,7 @@
 
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { repoRoot as root } from '../repo-root.mjs';
 import {
   parse, buildSchema, validate, print,
@@ -225,4 +226,4 @@ async function main() {
     (current === text ? ' (unchanged)' : ''));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

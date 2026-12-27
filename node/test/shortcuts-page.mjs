@@ -402,7 +402,7 @@ ok('carrying the name, the packed address and the build',
    decodeURIComponent(pasteHref).endsWith('text=Alpha\nhttps://raw.githubusercontent.com/mehrlander/shortcut-tools/main/packed/alpha.json\naaa111'),
    decodeURIComponent(pasteHref));
 ok('a workflow with file-level settings says a paste cannot set them',
-   /cannot set/.test(await pasteBtn.getAttribute('title') || ''));
+   /cannot set/.test(await pasteBtn.getAttribute('data-title-tip') || ''));
 
 await browser.close();
 server.close();

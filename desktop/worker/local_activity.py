@@ -404,7 +404,7 @@ def _snapshot_state(repository, base, candidate_bytes):
     return None
 
 
-def _publish(repository, files, branch, subject, *, acquire=None):
+def _publish(repository, files, branch, subject, *, acquire=None, reread=()):
     if branch not in ('main', 'background') or not inventory.approved_origin(repository):
         raise ValueError('Private capture destination unavailable')
     static_files, candidates = _prepare_files(repository, files)
@@ -417,6 +417,14 @@ def _publish(repository, files, branch, subject, *, acquire=None):
                 if status is not None:
                     return status
             current_oids = _prior_oids(repository, base, candidates) if candidates else {}
+        if reread:
+            # Main had these records and no longer does, so they were archived.
+            # Reading the same thread again must not bring one back.
+            held = {session_store.RECORD_PATH.fullmatch(path)[1] for path in current_oids}
+            candidates = [(path, record) for path, record in candidates
+                          if path not in reread or record['short'] in held]
+            if not candidates and not static_files:
+                return 'unchanged'
 
         if written is None or written[0] != current_oids:
             if prepared is None or prepared[0] != current_oids:
@@ -457,19 +465,20 @@ def _publish(repository, files, branch, subject, *, acquire=None):
     raise inventory.InventoryError('Publication unavailable; no working files changed')
 
 
-def publish(repository, files, branch, subject, *, root=None, state=None, dispatch=None, lease=None):
+def publish(repository, files, branch, subject, *, root=None, state=None, dispatch=None, lease=None, reread=()):
     from workspace_writer import mutation_lease, WriterBlocked
     if root is None or state is None:
         raise inventory.InventoryError('Workspace writer state unavailable')
+    options = {'reread': reread} if reread else {}
     try:
         if lease is not None:
             with mutation_lease(root, state, repository, dispatch=dispatch, lease=lease):
-                return _publish(repository, files, branch, subject)
+                return _publish(repository, files, branch, subject, **options)
         acquire = lambda: mutation_lease(root, state, repository, dispatch=dispatch)
         # Validate admission before reading or decoding candidate payloads.
         with _acquire_lease(acquire):
             pass
-        return _publish(repository, files, branch, subject, acquire=acquire)
+        return _publish(repository, files, branch, subject, acquire=acquire, **options)
     except WriterBlocked as error:
         raise inventory.InventoryError(error.reason) from None
 
@@ -495,7 +504,7 @@ def _run(root, state, profile, push=False, legacy=False, limit=32, *, dispatch=N
         for batch in session_store.pending(state):
             try:
                 outcome = publish(repository, {p: r for p, r, _ in batch}, 'main', 'Capture local conversations',
-                                  root=root, state=state, dispatch=dispatch)
+                                  root=root, state=state, dispatch=dispatch, reread=session_store.rereads(state, batch))
             except inventory.InventoryError as error:
                 if batch_error is None:
                     batch_error = error

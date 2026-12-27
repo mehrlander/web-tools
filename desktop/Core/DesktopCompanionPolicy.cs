@@ -41,7 +41,7 @@ public static class DesktopCompanionPolicy
     public static string? BrowserUrl(string? localAddress, string? phoneUrl)
     {
         var path = LocalPath(localAddress);
-        if (path is not ("/" or "/api/v1/files/content") || PhoneRoot(phoneUrl) is not { } root
+        if (!(path is "/" or "/api/v1/files/content" || path is not null && IsResultFilePath(path)) || PhoneRoot(phoneUrl) is not { } root
             || !Uri.TryCreate(localAddress, UriKind.Absolute, out var local)) return null;
         return root + local.PathAndQuery + local.Fragment;
     }
@@ -56,6 +56,8 @@ public static class DesktopCompanionPolicy
         // or normalize backslashes and escaped characters into another route.
         var end = address.IndexOfAny(['?', '#'], LocalUrl.Length - 1);
         var raw = address[(LocalUrl.Length - 1)..(end < 0 ? address.Length : end)];
+        if (IsResultFilePath(raw))
+            return raw == uri.AbsolutePath && uri.Query is "" or "?download=1" ? raw : null;
         if (raw.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('/' or '-' or '_' or '.'))
             || raw.Contains("//", StringComparison.Ordinal)
             || raw.Split('/').Any(segment => segment is "." or "..")
@@ -66,6 +68,7 @@ public static class DesktopCompanionPolicy
     static bool IsReadPath(string path)
     {
         if (Assets.Contains(path) || ReadApis.Contains(path)) return true;
+        if (IsResultFilePath(path)) return true;
         var parts = path.Split('/');
         if (parts.Length != 5 || parts[1] != "api" || parts[2] != "v1") return false;
         return parts[3] switch {
@@ -75,6 +78,25 @@ public static class DesktopCompanionPolicy
                 && parts[4].All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-'),
             _ => false
         };
+    }
+
+    static bool IsResultFilePath(string path)
+    {
+        var parts = path.Split('/');
+        if (parts.Length < 7 || parts[0] != "" || parts[1] != "api" || parts[2] != "v1"
+            || parts[3] != "results" || !Activity.ValidId(parts[4]) || parts[5] != "files") return false;
+        var relative = string.Join('/', parts.Skip(6));
+        // Match ASP.NET's single decoding step. A literal percent remains part
+        // of the exact catalog name; output reads never decode that name again.
+        if (relative.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('/' or '-' or '_' or '.' or '%'))
+            || relative.Contains("%2f", StringComparison.OrdinalIgnoreCase) || relative.Contains("%5c", StringComparison.OrdinalIgnoreCase)) return false;
+        for (var index = 0; index < relative.Length; index++) {
+            if (relative[index] != '%') continue;
+            if (index + 2 >= relative.Length || !char.IsAsciiHexDigit(relative[index + 1]) || !char.IsAsciiHexDigit(relative[index + 2])) return false;
+            index += 2;
+        }
+        var decoded = Uri.UnescapeDataString(relative);
+        return ErrandOutputReader.ValidPath(decoded);
     }
 
     static bool IsActionPath(string path)

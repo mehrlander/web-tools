@@ -2,17 +2,14 @@
 // "Title-tips and panel-tips"), held at the edges that decide whether a reader can get
 // out of one.
 //
-// What is checked here is the dismissal contract, which is the half that was
-// written five times across the estate and written differently each time: the
-// ✕ shows when the panel-tip is pinned AND on any screen with no hover, every way
-// out reaches the same callback, and a press outside is not swallowed. Plus
-// the check that catches a ✕ that is drawn and cannot be pressed.
+// What is checked here is the dismissal contract: there is no close control
+// and no room kept for one, every way out the kit owns (Escape, a press
+// outside, the staleness guards) reaches the same callback, a press outside is
+// not swallowed, and the anchor a caller toggles on is not "outside".
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { fakeClock, makeWindow, runLib } from './bootstrap.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body>
@@ -29,7 +26,7 @@ const setHover = (has) => {
 };
 setHover(true);
 
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/panel-tip.js'), 'utf8'))();
+runLib(window, 'lib/kits/panel-tip.js');
 const PanelTip = window.PanelTip;
 const $ = (sel) => window.document.querySelector(sel);
 const press = (el) => {
@@ -44,64 +41,74 @@ test('the kit registers window.PanelTip beside TitleTip, the other half of one r
   assert.equal(typeof PanelTip.wire, 'function');
 });
 
-test('the ✕ shows when pinned, and on any screen with no hover', () => {
-  // The second half is the one that keeps being missed: a touch synthesizes
-  // the hover that opens a panel-tip and never sends the leave that would close it,
-  // so a hover-opened panel-tip on a phone is pinned in all but name.
+test('there is no close control, pinned or not, with hover or without', () => {
+  // The owner's rule (2026-12-16): no ✕ on a panel-tip, and no empty right
+  // column kept for one. closeHTML stays, empty, so callers still run.
+  for (const has of [true, false]) {
+    setHover(has);
+    assert.equal(PanelTip.closeHTML(false), '');
+    assert.equal(PanelTip.closeHTML(true), '');
+  }
   setHover(true);
-  assert.equal(PanelTip.closeHTML(false), '', 'unpinned, hover available: the panel-tip closes on leaving');
-  assert.match(PanelTip.closeHTML(true), /wt-panel-tip-close/, 'pinned: nothing else closes it');
-  setHover(false);
-  assert.match(PanelTip.closeHTML(false), /wt-panel-tip-close/, 'no hover: there is no leave to wait for');
-  assert.match(PanelTip.closeHTML(true), /wt-panel-tip-close/);
-  setHover(true);
+  assert.equal(PanelTip.CSS, undefined, 'and no stylesheet for one');
+  assert.equal(window.document.getElementById('wt-panel-tip-css'), null);
 });
 
-test('the ✕ is a ghost: no border, no fill', () => {
-  // A bordered button reads as an action the panel-tip offers. This is the rule the
-  // first draft got wrong, so it is held rather than left to taste.
-  assert.match(PanelTip.CSS, /\.wt-panel-tip-close\{[^}]*border:0/s);
-  assert.match(PanelTip.CSS, /\.wt-panel-tip-close\{[^}]*background:none/s);
-  assert.doesNotMatch(PanelTip.CSS, /\.wt-panel-tip-close\{[^}]*border:1px/s);
-});
-
-test('every way out reaches the same callback: the ✕, Escape, and a press outside', () => {
+test('every way out the kit owns reaches the same callback: Escape and a press outside', () => {
   const pop = $('#pop');
   let closed = 0;
   const w = PanelTip.wire(pop, { onClose: () => { closed += 1; } });
 
-  pop.innerHTML = PanelTip.closeHTML(true) + '<p>a panel-tip</p>';
-  pop.querySelector('[data-wt-panel-tip-close]').dispatchEvent(
-    new window.Event('click', { bubbles: true }));
-  assert.equal(closed, 1, 'the ✕');
-
   window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
-  assert.equal(closed, 2, 'Escape');
+  assert.equal(closed, 1, 'Escape');
 
   press($('#under'));
-  assert.equal(closed, 3, 'a press outside');
+  assert.equal(closed, 2, 'a press outside');
 
   press(pop.querySelector('p'));
-  assert.equal(closed, 3, 'a press inside the panel-tip is not a dismissal');
+  assert.equal(closed, 2, 'a press inside the panel-tip is not a dismissal');
+
+  pop.querySelector('p').dispatchEvent(new window.Event('click', { bubbles: true }));
+  assert.equal(closed, 2, 'nor is a click inside it');
 
   w.detach();
   press($('#under'));
-  assert.equal(closed, 3, 'detach removes the document listeners');
+  assert.equal(closed, 2, 'detach removes the document listeners');
+});
+
+test('Escape is spent on the panel-tip that is showing, so a deck listening behind it stays open', () => {
+  const pop = $('#pop'), late = [];
+  // The deck listens first, and skips a key another took (swipe-deck.js).
+  const deck = (e) => { if (!e.defaultPrevented) late.push('deck'); };
+  window.document.addEventListener('keydown', deck);
+  const w = PanelTip.wire(pop, { onClose: () => {} });
+  const esc = () => window.document.body.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  esc();
+  assert.deepEqual(late, []);
+  pop.hidden = true;
+  esc();
+  assert.deepEqual(late, ['deck'], 'with none showing the key is the deck\'s');
+  pop.hidden = false;
+  w.detach();
+  window.document.removeEventListener('keydown', deck);
 });
 
 test('a press outside is not swallowed, which is why it cannot be the only way out', () => {
-  // What was pressed still acts. That is correct, and it is exactly why a
-  // dense page needs the ✕: every point outside the panel-tip is a control.
+  // What was pressed still acts: dismissing never costs the press.
   const pop = $('#pop');
   const w = PanelTip.wire(pop, { onClose: () => {} });
+  let heard = 0;
+  $('#under').addEventListener('pointerdown', () => { heard += 1; }, { once: true });
   const ev = press($('#under'));
   assert.equal(ev.defaultPrevented, false);
+  assert.equal(heard, 1, 'what was pressed hears the press');
   w.detach();
 });
 
 test('the control that toggles a panel-tip is not "outside" it', () => {
-  // Without this the press closes the panel-tip and the toggle immediately reopens
-  // it, or the reverse, and which one you get depends on listener order.
+  // A second tap on the anchor is the caller's way out, so the kit must leave
+  // it alone. Without this the press closes the panel-tip and the toggle
+  // immediately reopens it, or the reverse, depending on listener order.
   const pop = $('#pop');
   let closed = 0;
   const w = PanelTip.wire(pop, { onClose: () => { closed += 1; }, except: ['#toggle'] });
@@ -112,10 +119,7 @@ test('the control that toggles a panel-tip is not "outside" it', () => {
   w.detach();
 });
 
-test('a ✕ that cannot be pressed is reported, since nothing else would notice', () => {
-  // A shell that is pointer-events:none unless pinned draws a ✕ and lets the
-  // tap through it. It looks right in a screenshot and fails only under a
-  // finger.
+test('on a screen with no hover Escape and a press outside still close it, and nothing is warned', () => {
   setHover(false);
   const pop = $('#pop');
   pop.style.pointerEvents = 'none';
@@ -123,14 +127,18 @@ test('a ✕ that cannot be pressed is reported, since nothing else would notice'
   const real = window.console.warn;
   window.console.warn = (...a) => warnings.push(a[0]);
   try {
-    PanelTip.wire(pop, { onClose: () => {} }).detach();
+    let closed = 0;
+    const w = PanelTip.wire(pop, { onClose: () => { closed += 1; } });
+    window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
+    press($('#under'));
+    assert.equal(closed, 2, 'and Escape and a press outside still close it there');
+    w.detach();
   } finally {
     window.console.warn = real;
     pop.style.pointerEvents = '';
     setHover(true);
   }
-  assert.equal(warnings.length, 1);
-  assert.match(warnings[0], /cannot be pressed/);
+  assert.equal(warnings.length, 0);
 });
 
 // ── The staleness guards ───────────────────────────────────────────────────
@@ -144,27 +152,30 @@ const over = (el) => el.dispatchEvent(
   new window.Event('pointerover', { bubbles: true }));
 const scrollOn = (el) => el.dispatchEvent(
   new window.Event('scroll', { bubbles: false }));
-const settle = (ms = 320) => new Promise((r) => setTimeout(r, ms));
+// Longer than the grace the kit gives a pointer that has left.
+const GRACE = 320;
 
-test('a pointer demonstrably elsewhere closes the panel-tip, with no leave fired', async () => {
+test('a pointer demonstrably elsewhere closes the panel-tip, with no leave fired', async (t) => {
+  const time = fakeClock(t, window);
   let closed = 0;
   const w = PanelTip.wire($('#pop'), { onClose: () => { closed += 1; }, except: ['#toggle'] });
   over($('#under'));
-  await settle();
+  await time.advance(GRACE);
   assert.equal(closed, 1, 'the pointer being over something else is the close');
   w.detach();
 });
 
-test('the panel-tip and its trigger are not elsewhere, and cancel a pending close', async () => {
+test('the panel-tip and its trigger are not elsewhere, and cancel a pending close', async (t) => {
+  const time = fakeClock(t, window);
   let closed = 0;
   const w = PanelTip.wire($('#pop'), { onClose: () => { closed += 1; }, except: ['#toggle'] });
   over($('#under'));      // start the grace
   over($('#pop'));        // the reader crossed the gap into the panel-tip
-  await settle();
+  await time.advance(GRACE);
   assert.equal(closed, 0, 'arriving on the panel-tip cancels the fade');
   over($('#under'));
   over($('#toggle'));     // and the trigger counts the same way
-  await settle();
+  await time.advance(GRACE);
   assert.equal(closed, 0, 'a pointer on the trigger has not left');
   w.detach();
 });
@@ -179,6 +190,21 @@ test('a page scroll closes it, and a scroll inside it does not', async () => {
   w.detach();
 });
 
+test('a scroll in a box that does not hold what the panel-tip was placed against leaves it open', () => {
+  let closed = 0;
+  const pop = $('#pop'), at = $('#toggle'), aside = window.document.body.appendChild(window.document.createElement('div'));
+  const w = PanelTip.wire(pop, { onClose: () => { closed += 1; } });
+  PanelTip.place(at, pop);
+  scrollOn(aside);
+  assert.equal(closed, 0, 'the box cannot have moved the anchor');
+  scrollOn(at.parentElement);
+  assert.equal(closed, 1, 'a box around the anchor can');
+  PanelTip.place({ left: 0, top: 0, bottom: 10 }, pop);
+  scrollOn(aside);
+  assert.equal(closed, 2, 'placed against a spot on the screen, any scroll closes it');
+  w.detach(); aside.remove();
+});
+
 test('resize and window blur close it, since the placement stops meaning anything', () => {
   let closed = 0;
   const w = PanelTip.wire($('#pop'), { onClose: () => { closed += 1; } });
@@ -189,7 +215,8 @@ test('resize and window blur close it, since the placement stops meaning anythin
   w.detach();
 });
 
-test('a hidden panel-tip is not closed again by any of them', async () => {
+test('a hidden panel-tip is not closed again by any of them', async (t) => {
+  const time = fakeClock(t, window);
   let closed = 0;
   const pop = $('#pop');
   const w = PanelTip.wire(pop, { onClose: () => { closed += 1; } });
@@ -202,29 +229,31 @@ test('a hidden panel-tip is not closed again by any of them', async () => {
     over($('#under'));
     scrollOn(window.document);
     window.dispatchEvent(new window.Event('resize'));
-    await settle();
+    await time.advance(GRACE);
     assert.equal(closed, 0, 'the guards read actual visibility, all three ways');
   }
   pop.hidden = false;
   w.detach();
 });
 
-test('stale:false leaves a panel-tip that must survive a scroll alone', async () => {
+test('stale:false leaves a panel-tip that must survive a scroll alone', async (t) => {
+  const time = fakeClock(t, window);
   let closed = 0;
   const w = PanelTip.wire($('#pop'), { onClose: () => { closed += 1; }, stale: false });
   scrollOn(window.document);
   over($('#under'));
-  await settle();
+  await time.advance(GRACE);
   assert.equal(closed, 0, 'the opt-out is the whole opt-out');
   w.detach();
 });
 
-test('detach releases the guards, so a rebuilt panel-tip does not close twice', async () => {
+test('detach releases the guards, so a rebuilt panel-tip does not close twice', async (t) => {
+  const time = fakeClock(t, window);
   let closed = 0;
   PanelTip.wire($('#pop'), { onClose: () => { closed += 1; } }).detach();
   scrollOn(window.document);
   over($('#under'));
-  await settle();
+  await time.advance(GRACE);
   assert.equal(closed, 0);
 });
 
@@ -235,7 +264,8 @@ test('detach releases the guards, so a rebuilt panel-tip does not close twice', 
 // pointer guard would arm the moment the panel opened. These three say the
 // geometry guards still fire and that one does not, which is the whole
 // difference between the two modes and the reason the mode exists.
-test("stale:'geometry' still closes on a scroll, a resize and a blur", async () => {
+test("stale:'geometry' still closes on a scroll, a resize and a blur", async (t) => {
+  const time = fakeClock(t, window);
   for (const fire of [
     () => scrollOn(window.document),
     () => window.dispatchEvent(new window.Event('resize')),
@@ -244,17 +274,18 @@ test("stale:'geometry' still closes on a scroll, a resize and a blur", async () 
     let closed = 0;
     const w = PanelTip.wire($('#pop'), { onClose: () => { closed += 1; }, stale: 'geometry' });
     fire();
-    await settle();
+    await time.advance(GRACE);
     assert.equal(closed, 1, 'the geometry half is on');
     w.detach();
   }
 });
 
-test("stale:'geometry' ignores a pointer elsewhere, which is the point of it", async () => {
+test("stale:'geometry' ignores a pointer elsewhere, which is the point of it", async (t) => {
+  const time = fakeClock(t, window);
   let closed = 0;
   const w = PanelTip.wire($('#pop'), { onClose: () => { closed += 1; }, stale: 'geometry' });
   over($('#under'));
-  await settle();
+  await time.advance(GRACE);
   assert.equal(closed, 0,
     'a title-tip is left to its trigger own leave; the pointer guard would close it on open');
   w.detach();
@@ -317,6 +348,25 @@ test('place: over the anchor when it does not fit under and there is more room a
   const r = PanelTip.place({ left: 100, top: 100, bottom: 120 }, { offsetHeight: 900, scrollHeight: 900 }, {});
   assert.equal(r.above, false);
   assert.equal(r.maxHeight, 768 - 8 - 124);
+});
+
+test('place: a tip stops above the floor panel\'s bar, unless it opens from inside the panel', () => {
+  const floor = window.document.createElement('div');
+  floor.setAttribute('data-fab-bottom', '');
+  window.document.body.append(floor);
+  const at = top => { floor.getBoundingClientRect = () => ({ top }); };
+  const a = { left: 100, top: 400, bottom: 420 }, tip = { offsetHeight: 330, scrollHeight: 330 };
+  try {
+    at(768);
+    assert.equal(PanelTip.place(a, tip, { width: 300 }).above, false, 'the bar put away takes no room');
+    at(738);
+    const p = PanelTip.place(a, tip, { width: 300 });
+    assert.equal(p.above, true, 'the tip no longer fits under');
+    const tall = PanelTip.place({ left: 100, top: 100, bottom: 120 }, { offsetHeight: 900, scrollHeight: 900 }, {});
+    assert.equal(tall.top + tall.maxHeight, 738 - 8);
+    at(300);
+    assert.equal(PanelTip.place(a, tip, { width: 300 }).maxHeight, 768 - 8 - 424, 'an anchor in the panel keeps the whole screen');
+  } finally { floor.remove(); }
 });
 
 test('place: with no tip yet it answers "under", and a caller\'s cap and alignment apply', () => {

@@ -12,7 +12,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeWindow } from './bootstrap.mjs';
+import { makeWindow, until, withReads } from './bootstrap.mjs';
 
 const DOC = 'One.\n\nTwo.\n\nThree.\n';
 const call = (id, edits, branch = 'claude/docs/docs') => ({ id, open: true, kind: 'documentation', question: 'Q ' + id,
@@ -21,13 +21,14 @@ const CALLS = [call('c1-a', [{ from: 'One.', to: 'First.' }, { from: 'Three.', t
 
 const { window } = makeWindow();
 window.GH = function () {};
+withReads(window);
 window.TOKEN = 'tkn';
 window.esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 window.gh = { load: async () => {} };
 window.marked = { parse: (s) => String(s).split('\n\n').map((p) => '<p>' + p + '</p>').join('') };
 window.UserCalls = { fileKey: (f) => String(f).replace(/@[^:]+:/, ':'), href: (c) => '#' + c.id };
 // Held edits come from the doc-release store alone; the user-call store holds none.
-const RELEASES = { list: async () => CALLS, href: (c) => '#' + c.id };
+const RELEASES = { list: async () => CALLS, href: (c) => '#' + c.id, isHold: (c) => c?._source === 'doc-release' || /^doc-/.test(c?.schema || '') };
 window.DocReleases = RELEASES;
 window.CallAnswer = { summary: (d) => d.join(',') };
 window.mdDiff = {
@@ -50,6 +51,49 @@ test('every open call on the file draws, under a head line, by default', async (
   assert.equal(r.count, 3);
   assert.ok(box.querySelector('[data-held-edits-head]'), 'the head line counts them');
   box.remove();
+});
+
+test('an edit whose text is not on the page is counted and said, before a tap and after', async () => {
+  const box = render(), was = RELEASES.list;
+  RELEASES.list = async () => [call('c2', [{ from: 'One.', to: 'First.' }, { from: 'Not here.', to: 'x' }]), call('c3', [{ from: 'Nor here.', to: 'y' }])];
+  const says = () => [...box.querySelectorAll('[data-held-call]')].map((x) => x.dataset.heldCall + ' ' + x.querySelector('[data-held-count]').textContent + ' '
+    + (x.querySelector('[data-held-missed]')?.getAttribute('aria-label') || ''));
+  const want = ['c2 2 1 edit is not shown: the text to change was not found on this page', 'c3 1 1 edit is not shown: the text to change was not found on this page'];
+  try {
+    await H.mark(box, DOC, { file });
+    assert.deepEqual(says(), want);
+    box.querySelector('[data-act="confirmed"]').click();
+    assert.deepEqual(says(), want);
+  } finally { RELEASES.list = was; H.forget({ id: 'c2' }); box.remove(); }
+});
+
+test('held records that could not be read are said, not taken for none', async () => {
+  const box = render(), was = RELEASES.list, noted = [];
+  window.__note = (e, o) => noted.push(o.why);
+  try {
+    RELEASES.list = async () => { throw Object.assign(new Error('403'), { status: 403 }); };
+    await H.mark(box, DOC, { file });
+    assert.match(box.querySelector('[data-held-unread]').textContent, /Held edits could not be read/);
+    assert.equal(noted.length, 1);
+    RELEASES.list = async () => Object.assign([], { unread: [{ id: '44-2', error: 'the answer was cut short' }] });
+    await H.mark(box, DOC, { file });
+    assert.match(box.querySelector('[data-held-unread]').textContent, /1 held record could not be read: 44-2/);
+    RELEASES.list = async () => [];
+    await H.mark(box, DOC, { file });
+    assert.equal(box.querySelector('[data-held-edits-head]'), null, 'and nothing is said when there is nothing');
+  } finally { RELEASES.list = was; delete window.__note; box.remove(); }
+});
+
+test('the reader\'s switch reaches the readings on the page and holds on to none that left it', async () => {
+  const box = render(), gone = render();
+  await H.mark(box, DOC, { file });
+  await H.mark(gone, DOC, { file });
+  gone.remove();
+  try {
+    H.setOn(false);
+    await until(() => !box.querySelector('[data-held-edit]'), 'the edits to go');
+    assert.ok(gone.querySelector('[data-held-edit]'));
+  } finally { H.setOn(true); await until(() => box.querySelector('[data-held-edit]'), 'the edits again'); box.remove(); }
 });
 
 test('`call` draws that call\'s edits alone, and `head: false` leaves the head line to the host', async () => {
@@ -82,6 +126,17 @@ test('a chip\'s decision reaches `onChange` and the draft, and `forget` drops it
   box.remove();
 });
 
+test('each number\'s tip is its own edit\'s line, and says so where none is written', async () => {
+  CALLS[0].edits[0].why = 'Names the file.';
+  const box = render();
+  await H.mark(box, DOC, { file, call: 'c1-a', head: false });
+  const tip = (i) => box.querySelector(`[data-held-edit="c1-a:${i}"] [data-act="call"]`).dataset.titleTip;
+  assert.equal(tip(0), 'Names the file.');
+  assert.equal(tip(1), 'Edit 2 of 2. No line written about it.');
+  delete CALLS[0].edits[0].why;
+  box.remove();
+});
+
 test('the number drops a panel under the edit, with its reasons, and a note kept in the draft', async () => {
   CALLS[0].edits[0].why = 'Names the file.';
   const box = render();
@@ -95,10 +150,12 @@ test('the number drops a panel under the edit, with its reasons, and a note kept
   ta.value = 'Keep it.';
   ta.dispatchEvent(new window.Event('input'));
   assert.equal(H.draft(CALLS[0]).notes[0], 'Keep it.');
-  assert.equal(panel.querySelector('[data-act-deck]'), null, 'the panel offers no full form');
-  assert.doesNotMatch(panel.textContent, /Call page/);
+  assert.deepEqual([...panel.querySelectorAll('a, button, textarea')].map((x) => x.getAttribute('aria-label') || x.placeholder), ['Your note on edit 1', 'Close'],
+    'the panel offers a note and no full form');
   chip.querySelector('[data-act="call"]').click();
   assert.equal(box.querySelector('[data-held-edit-panel]'), null, 'a second tap closes it');
+  chip.querySelector('[data-act="call"]').click();
+  assert.equal(box.querySelector('[data-held-edit-panel] textarea').value, 'Keep it.', 'and a third shows the kept note');
   H.forget(CALLS[0]);
   delete CALLS[0].edits[0].why;
   box.remove();
@@ -111,18 +168,66 @@ test('branch-free doc-release/1 records mark on main and pass opts.record direct
     file: 'me/widget:docs/x.md', edits: [{ from: 'Two.', to: '2.' }],
   };
   window.DocReleases = {
-    list: async () => [rel],
-    href: (c) => '?view=docs&item=' + c.id,
+    list: async () => [],
+    href: (c) => '?view=docs&item=' + c.id, isHold: RELEASES.isHold,
   };
   const box = render();
   try {
     const r = await H.mark(box, DOC, { file, call: 'rel-x', record: rel });
     assert.equal(r.count, 1);
     const head = box.querySelector('[data-held-edits-head]');
-    assert.match(head.textContent, /1 held edit.*in doc-releases\//);
+    assert.equal(head.querySelector('[data-held-count]').getAttribute('aria-label'), '1 held edit in doc-releases/');
     assert.equal(head.querySelector('a').getAttribute('href'), '?view=docs&item=rel-x');
   } finally {
     window.DocReleases = RELEASES;
     box.remove();
   }
+});
+
+test('a host with a slot in its header gets the head line there, and a later document clears it', async () => {
+  const host = window.document.createElement('div');
+  host.dataset.heldEditsHost = '';
+  host.innerHTML = '<div><span data-held-edits-slot></span></div>';
+  window.document.body.append(host);
+  const slot = host.querySelector('[data-held-edits-slot]');
+  const box = render();
+  host.append(box);
+  await H.mark(box, DOC, { file });
+  assert.ok(slot.querySelector('[data-held-edits-head]'), 'the head line is in the slot');
+  assert.equal(box.querySelector('[data-held-edits-head]'), null, 'and not on the document');
+  assert.equal(slot.querySelectorAll('[data-held-call]').length, 2, 'one cluster per call');
+  box.querySelector('[data-held-edit="c1-a:0"] [data-act="confirmed"]').click();
+  assert.equal(slot.querySelector('[data-held-call="c1-a"] [data-held-tally="confirmed"]').textContent, '1');
+  H.forget(CALLS[0]);
+  // The next document the host reads has no held edit: its mark clears the slot.
+  box.remove();
+  const next = render();
+  host.append(next);
+  await H.mark(next, DOC, { file: { ...file, path: 'docs/other.md' } });
+  assert.equal(slot.querySelector('[data-held-edits-head]'), null);
+  H.unmark(next);
+  host.remove();
+});
+
+test('slides that share one header each draw in the slot they name, and a neighbour does not clear it', async () => {
+  const strip = window.document.createElement('div');
+  strip.innerHTML = '<div data-slots></div>';
+  window.document.body.append(strip);
+  const slide = () => {
+    const el = window.document.createElement('div'), slot = window.document.createElement('span'), box = render();
+    slot.dataset.heldEditsSlot = '';
+    strip.querySelector('[data-slots]').append(slot);
+    el.dataset.heldEditsHost = '';
+    el.__heldSlot = slot;
+    el.append(box);
+    strip.append(el);
+    return { slot, box };
+  };
+  const a = slide(), b = slide();
+  await H.mark(a.box, DOC, { file });
+  await H.mark(b.box, DOC, { file: { ...file, path: 'docs/other.md' } });
+  assert.ok(a.slot.querySelector('[data-held-edits-head]'), 'the first slide keeps its line');
+  assert.equal(b.slot.querySelector('[data-held-edits-head]'), null, 'the second has no held edit');
+  assert.equal(a.box.querySelector('[data-held-edits-head]'), null);
+  strip.remove();
 });

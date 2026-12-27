@@ -1,11 +1,19 @@
 using WebTools.Desktop;
 using System.Text.Json;
 
+if (args.Length == 1 && args[0] == "--models-only") { await ModelReaderChecks.Run(); return; }
+if (args.Length == 2 && args[0] == "--model-probe") { await ModelReaderChecks.Probe(args[1]); return; }
+
 var checks = 0;
 void Check(bool condition, string description)
 {
     if (!condition) throw new InvalidOperationException(description);
     checks++;
+}
+if (args.Contains("--result-output-only")) {
+    await ActivityCollectorResultChecks.Run(Check);
+    Console.WriteLine($"{checks} focused saved-result fallback checks passed.");
+    return;
 }
 
 var writerProbe = WorkspaceWriter.Start("root with spaces", "state", null, "probe", null,
@@ -44,6 +52,7 @@ using (var malformed = JsonDocument.Parse("""{"protocol":1,"state":"blocked","re
     Check(safe, "An unexpected guard reason shape stays a local access failure with a fixed safe message.");
 }
 await ActivityFetchRetryChecks.Run(Check);
+await ActivityCollectorResultChecks.Run(Check);
 
 var redirected = Path.Combine(Path.GetTempPath(), "redirected downloads", "résult with spaces");
 Check(FileRoots.TryGet("downloads", () => redirected, out var root)
@@ -373,7 +382,8 @@ manualFirst.Published(manualFirst.CaptureCompleted());
 Check(manualFirst.TryQueueAutomatic([keyB]).SequenceEqual(new[] { keyB }),
     "Publishing manual work leaves the initial automatic pass eligible without an invented cooldown.");
 
-Console.WriteLine($"{checks} file root and repository refresh checks passed.");
+await ModelReaderChecks.RunIsolated(Check);
+Console.WriteLine($"{checks} file root, model and repository refresh checks passed.");
 
 sealed class RepositoryCheckClock(DateTimeOffset now) : TimeProvider
 {

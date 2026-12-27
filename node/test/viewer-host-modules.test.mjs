@@ -16,11 +16,12 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { joinViewKits } from './viewer-source.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body>
-    <div id="host" x-data="viewer({ modules: { probe: { mark: 'A' }, other: { mark: 'B' } } })"></div>
+    <div id="host" x-data="viewer({ modules: { probe: { mark: 'A' }, other: { mark: 'B', extra: 1 } } })"></div>
     <div id="bare" x-data="viewer()"></div>
   </body></html>`,
 });
@@ -29,6 +30,7 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/alpineComponents/viewer.js',
 ]);
+await joinViewKits(window);
 
 // A module with no assets: prepare() short-circuits, so switchMode reaches
 // after() without touching a CDN.
@@ -59,9 +61,7 @@ test('a module is handed its own slice of the host bag, by id', async () => {
 test("a module cannot read another module's options", async () => {
   seen.length = 0;
   await mount('host');
-  assert.equal(seen[0].opts.mark, 'A');
-  assert.ok(!('other' in seen[0].opts), 'the whole bag leaked into one module');
-  assert.equal(seen[0].opts.B, undefined);
+  assert.deepEqual(Object.keys(seen[0].opts), ['mark'], 'nothing of the bag, and nothing of the other slice');
 });
 
 test('a host that contributes nothing gets an empty object, never undefined', async () => {
@@ -98,11 +98,36 @@ test('a half-specified narrowing is no narrowing at all', () => {
   }
 });
 
-test('both table-drawing modes read the narrowing', () => {
-  for (const id of ['table', 'xlsx']) {
-    const src = window.ViewRegistry.modules.find(m => m.id === id).after.toString();
-    assert.match(src, /ViewRegistry\.headerFilter\(/, `the ${id} mode ignores the host narrowing`);
-  }
+// Draw one mode over a Tabulator that builds at once, and return the filter it
+// was given, what was written into its header boxes and the rows it scrolled to.
+// The table mode draws by itself or through kits/tabular-explorer.js.
+const ROWS = [{ Vendor: 'ACME' }, { Vendor: 'VOYA' }];
+const DRAWS = { grid: ['table'], explorer: ['table', true], workbook: ['xlsx'] };
+async function draw(how, opts) {
+  const [id, explorer] = DRAWS[how], R = window.ViewRegistry, got = { boxes: [], landed: [] };
+  const table = {
+    on: (ev, fn) => { if (ev === 'tableBuilt') fn(); },
+    setHeaderFilterValue: (...a) => got.boxes.push(a),
+    getRows: () => ROWS.map(d => ({ getData: () => d })),
+    scrollToRow: async (r) => { got.landed.push(r.getData().Vendor); },
+  };
+  window.Tabulator = function (el, config) { got.filter = config.initialHeaderFilter?.[0]; return table; };
+  window.TabularExplorer = explorer && { mount: (el, o) => { got.filter = R.headerFilter(o.opts).initialHeaderFilter?.[0]; return { table }; } };
+  window.TableStats = {};
+  window.xlsxKit = { sheetRows: () => ROWS };
+  R.loadLib = async () => {};
+  R.openWorkbook = async () => ({ xl: {}, size: 1, sheets: [{ key: 's1', s: { name: 'One', cellCount: 2 } }] });
+  const mod = R.modules.find(m => m.id === id), root = window.document.createElement('div');
+  root.innerHTML = mod.render({});
+  await mod.after({ name: 'a.json', ext: 'json', content: JSON.stringify(ROWS) }, { root, opts, alive: () => true, report: () => {} });
+  await until(() => got.filter || got.landed.length);
+  return got;
+}
+const NARROWED = { filter: { col: 'Vendor', find: 'VOYA' } };
+
+test('both table-drawing modes read the narrowing', async () => {
+  for (const how in DRAWS)
+    assert.deepEqual({ ...(await draw(how, NARROWED)).filter }, { field: 'Vendor', value: 'VOYA' }, `the ${how} ignores the host narrowing`);
 });
 
 // ── and the input, which the initial filter does not fill ────────────────────
@@ -150,11 +175,9 @@ test('a half-specified narrowing schedules nothing', () => {
   }
 });
 
-test('both table-drawing modes fill the box, not just one', () => {
-  for (const id of ['table', 'xlsx']) {
-    const src = window.ViewRegistry.modules.find(m => m.id === id).after.toString();
-    assert.match(src, /showHeaderFilter\(/, `the ${id} mode narrows invisibly`);
-  }
+test('both table-drawing modes fill the box, not just one', async () => {
+  for (const how in DRAWS)
+    assert.deepEqual((await draw(how, NARROWED)).boxes, [['Vendor', 'VOYA']], `the ${how} narrows invisibly`);
 });
 
 // ── A row to land on, the counterpart of the narrowing ─────────────────────
@@ -185,7 +208,7 @@ test('a landing that matches nothing, or is half-specified, scrolls nowhere', as
   assert.deepEqual(log, []);
 });
 
-test('both table-drawing paths of the table mode land', () => {
-  const src = window.ViewRegistry.modules.find(m => m.id === 'table').after.toString();
-  assert.equal((src.match(/landRow\(/g) || []).length, 2, 'the explorer and the plain grid both call landRow');
+test('both table-drawing paths of the table mode land', async () => {
+  for (const how of ['grid', 'explorer'])
+    assert.deepEqual((await draw(how, { at: { col: 'Vendor', row: 'VOYA' } })).landed, ['VOYA'], how);
 });

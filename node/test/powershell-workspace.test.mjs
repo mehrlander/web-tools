@@ -1,11 +1,9 @@
-// Workspace snapshots, exact browser drafts and create-only publication.
+// Verified source reads, exact browser drafts and create-only publication.
 // All GitHub requests are observed stubs; this suite never reaches a repository.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createHash, webcrypto } from 'node:crypto';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit, withBase64 } from './bootstrap.mjs';
 
 const P = 'projects/wps', REPO = 'mehrlander/home';
 const REV = 'a'.repeat(40), TREE = 'b'.repeat(40), NEXT = 'c'.repeat(40);
@@ -18,15 +16,14 @@ const blobSha = text => {
 const draft = (over = {}) => ({ repo: REPO, project: P, ref: 'main', path: FILE,
   baseRevision: REV, baseBlob: blobSha(TEXT), baseText: TEXT, text: TEXT + '# edited\r\n',
   updatedAt: '2026-09-22T03:00:00.000Z', ...over });
-const manifest = { root: 'Documents\\WindowsPowerShell', observations: P + '/data/observations.csv',
-  correspondence: [{ repo: 'app/Modules/', area: 'Modules', installs: 'Modules/' }] };
 
 function harness(options = {}) {
   const records = options.records || new Map(), calls = [], writes = [], storageCalls = [];
   const blobs = new Map([[blobSha(TEXT), Buffer.from(TEXT, 'utf8')]]);
   const state = { current: REV, exists: false, failAt: '', truncated: false, storageFailure: false,
     tree: [{ path: FILE, type: 'blob', mode: '100755', sha: blobSha(TEXT) }], ...options };
-  const win = { crypto: webcrypto, GH: { FRESH: { cache: 'no-store' }, decodeBytes: (s) => new Uint8Array(Buffer.from(String(s), 'base64')) },
+  // A client the kit makes for itself is the recorded one, so its own write shows in `writes`.
+  const win = { crypto: webcrypto, GH: withBase64(Object.assign(function () { return gh; }, { FRESH: { cache: 'no-store' } })),
     persistence: { collection: name => {
       assert.equal(name, 'wpsWorkspace.drafts');
       return {
@@ -46,16 +43,9 @@ function harness(options = {}) {
       };
     } },
   };
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/powershell-outpost.js'), 'utf8'))(win);
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/powershell-workspace.js'), 'utf8'))(win);
+  for (const kit of ['repo-address', 'powershell-workspace']) loadKit(kit, { window: win });
   const gh = {
     repo: REPO, ref: 'main',
-    async get(address, opts) {
-      calls.push({ method: 'get', address, ref: this.ref, opts });
-      assert.equal(address, P + '/data/outpost.json');
-      return { text: JSON.stringify(manifest), sha: 'd'.repeat(40) };
-    },
     async req(address, opts = {}) {
       const method = opts.method || 'GET';
       const body = opts.body ? JSON.parse(opts.body) : undefined;
@@ -64,7 +54,6 @@ function harness(options = {}) {
       if (method !== 'GET') writes.push(call);
       if (state.failAt === address && method !== 'GET') throw Object.assign(new Error('Simulated failure'), { status: 422 });
       if (address === '') return { default_branch: state.defaultBranch || 'main' };
-      if (address.startsWith('commits/')) return { sha: state.current, commit: { tree: { sha: TREE } } };
       if (address === 'git/commits/' + REV) return { sha: REV, tree: { sha: TREE } };
       if (/^git\/trees\/[a-f0-9]{40}\?recursive=1$/.test(address)) return { sha: TREE, tree: structuredClone(state.tree), truncated: state.truncated };
       if (address.startsWith('git/blobs/')) {
@@ -172,28 +161,6 @@ test('recovery memory survives failed storage and isolates edits by workspace', 
   assert.deepEqual(h.writes, []);
 });
 
-test('snapshot resolves one immutable revision before reading any source material', async () => {
-  const { K, gh, calls, writes } = harness();
-  const result = await K.snapshot({ gh, project: { path: P, powershellOutpost: P + '/data/outpost.json' }, ref: 'main' });
-  assert.equal(calls[0].address, 'commits/main');
-  assert.equal(calls[0].opts.cache, 'no-store');
-  assert.equal(calls.find(c => c.method === 'get').ref, REV);
-  assert.ok(calls.some(c => c.address === 'git/trees/' + REV + '?recursive=1'));
-  assert.equal(gh.ref, 'main', 'pinning cannot change the shell client');
-  assert.equal(result.revision, REV);
-  assert.equal(result.items[0].path, FILE);
-  assert.equal(result.items[0].installs, 'Modules/Example/Example.psm1');
-  assert.equal(result.observationsPath, P + '/data/observations.csv');
-  assert.equal(writes.length, 0);
-});
-
-test('snapshot refuses a truncated tree instead of showing an incomplete corpus', async () => {
-  const { K, gh, state, writes } = harness();
-  state.truncated = true;
-  await assert.rejects(K.snapshot({ gh, project: { path: P, powershellOutpost: P + '/data/outpost.json' } }), /truncated/);
-  assert.equal(writes.length, 0);
-});
-
 test('source reads verify Git bytes and preserve BOM, CRLF and Unicode', async () => {
   const { K, gh, writes } = harness();
   const result = await K.readFile({ gh, path: FILE, revision: REV, blobSha: blobSha(TEXT) });
@@ -234,14 +201,16 @@ test('drafts persist independently by repository, project, ref and file with no 
   assert.equal(first.id.includes('.'), false, 'storage path delimiters cannot occur in a draft id');
   assert.notEqual(K.draftId(draft({ path: P + '/app/Example..ps1' })), K.draftId(draft({ path: P + '/app/Example.ps1' })));
   assert.equal(records.size, 2);
-  const nextSession = harness({ records }).K;
+  const elsewhere = [draft({ repo: 'mehrlander/other' }), draft({ project: 'projects/two', path: 'projects/two/app/Example.ps1' })];
+  for (const d of elsewhere) { K.rememberDraft(d); assert.deepEqual(K.recoveryDrafts(draft()), []); await K.saveDraft(d); }
+  const { K: nextSession, writes: later } = harness({ records });
   const found = await nextSession.loadDrafts({ repo: REPO, project: P, ref: 'main' });
   assert.equal(found.length, 1);
   assert.equal(found[0].text, draft().text);
   assert.equal(found[0].baseText, TEXT);
   await nextSession.removeDraft(found[0]);
-  assert.equal(records.size, 1);
-  assert.equal(writes.length, 0);
+  assert.equal(records.size, 3);
+  assert.deepEqual([...writes, ...later], []);
 });
 
 test('storage failure retains the previous draft and does not pretend the edit was saved', async () => {
@@ -266,28 +235,10 @@ test('draft validation refuses unknown bases, corrupt identities and paths outsi
   assert.equal(records.get(record.id).text, 13, 'invalid entries are retained for recovery');
 });
 
-test('three-way comparison distinguishes upstream movement, edits and convergence exactly', () => {
+test('a draft counts as changed only when its text differs from its base', () => {
   const { K } = harness();
-  for (const [base, current, local, expected] of [
-    ['A', 'A', 'A', 'unchanged'], ['A', 'A', 'B', 'draft'], ['A', 'B', 'A', 'upstream'],
-    ['A', 'B', 'B', 'converged'], ['A', 'B', 'C', 'conflict'], ['A\r\n', 'A\n', 'B\r\n', 'conflict'],
-  ]) assert.equal(K.compare(base, current, local).state, expected);
   assert.equal(K.changed(draft({ text: TEXT })), false);
   assert.equal(K.changed(draft()), true);
-});
-
-test('bundle export and restore preserve exact drafts as data and have no storage or GitHub effects', () => {
-  const { K, records, writes, calls } = harness();
-  const args = { repo: REPO, project: P, ref: 'main', revision: REV, drafts: [draft()] };
-  const exported = K.exportBundle(args);
-  const restored = K.restoreBundle(JSON.stringify(exported), { repo: REPO, project: P, ref: 'main' });
-  assert.equal(restored.drafts[0].text, draft().text);
-  assert.equal(restored.drafts[0].baseText, TEXT);
-  assert.equal(records.size, 0); assert.equal(writes.length, 0); assert.equal(calls.length, 0);
-  assert.throws(() => K.restoreBundle(JSON.stringify(exported), { repo: REPO, project: P, ref: 'wps/other' }), /another/);
-  assert.throws(() => K.restoreBundle({ ...exported, version: 2 }), /not a supported/);
-  assert.throws(() => K.restoreBundle({ ...exported, drafts: [draft(), draft()] }), /duplicate/);
-  assert.throws(() => K.restoreBundle({ ...exported, drafts: [draft({ path: '../escape.ps1' })] }), /inside/);
 });
 
 test('publish validates every base before creating one atomic commit on a new branch', async () => {
@@ -349,10 +300,13 @@ test('new files need an absent path under app at the captured revision', async (
 });
 
 test('existing branches, default branch names and malformed names are never updated', async () => {
-  const { K, args, state, writes } = harness();
+  const { K, gh, args, state, writes } = harness();
   for (const branch of ['', 'main', 'master', 'no-prefix', 'wps/../main', 'refs/heads/new', 'wps/a.lock', 'wps/a?x', 'wps/a b']) {
     await assert.rejects(K.publish(args({ branch })), /feature branch/);
   }
+  gh.ref = 'wps/shown';
+  await assert.rejects(K.publish(args({ branch: gh.ref })), /feature branch/, 'the branch on screen');
+  gh.ref = 'main';
   state.defaultBranch = 'wps/default';
   await assert.rejects(K.publish(args({ branch: state.defaultBranch })), /default branch/);
   state.exists = true;

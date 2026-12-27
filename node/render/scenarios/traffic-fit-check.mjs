@@ -10,17 +10,32 @@
 //
 // FIT_HEIGHTS lists the floor page heights to try (default 200,360,600);
 // FIT_SHOTS, a folder, saves a screenshot of each page at each height there.
-// Prints one `fit:` line of JSON per height and page, then `fit-summary:`.
+// Prints one `fit:` line of JSON per height and page, then `fit-summary:`, and
+// throws where one does not fit.
 // Not a node test: it needs the browser (node/README.md).
+//
+// test:browser: app/index.html --width 1280 --height 900
 
 import probe from './traffic-load-probe.mjs';
 
 const HEIGHTS = (process.env.FIT_HEIGHTS || '200,360,600').split(',').map(Number);
-const PAGES = ['now', 'day', 'stored', 'tab'];
+const PAGES = ['now', 'history', 'live', 'routes', 'browser'];
 
 export default async (page) => {
   process.env.PROBE = 'open';
   await probe(page);
+  await page.evaluate(() => {
+    const now = Date.now();
+    const views = ['sessions', 'branches', 'docs', 'lists', 'repos', 'map', 'tending', 'state'];
+    localStorage.setItem('wt:navHistory', JSON.stringify(Array.from({ length: 30 }, (_, i) => ({
+      t: now - i * 45000,
+      href: '/web-tools/app/?view=' + views[i % views.length] + (i % 3 ? '&tab=list' : ''),
+      label: views[i % views.length].charAt(0).toUpperCase() + views[i % views.length].slice(1),
+      view: views[i % views.length],
+      repo: 'mehrlander/web-tools',
+      ref: '',
+    }))));
+  });
   const vw = page.viewportSize();
   const results = [];
   for (const h of HEIGHTS) {
@@ -46,7 +61,7 @@ export default async (page) => {
         return {
           floor: { client: floor.clientHeight, scroll: floor.scrollHeight },
           areas: areas.map(a => ({
-            name: a.dataset.part || (a.hasAttribute('data-tripwires') ? 'tripwires' : a.hasAttribute('data-stored-calls') ? 'stored-calls' : a.closest('[data-callers]') ? 'callers' : a.closest('[data-stored]') ? 'stored-files' : 'now-list'),
+            name: a.dataset.part || (a.hasAttribute('data-routes-list') ? 'routes-list' : a.hasAttribute('data-tripwires') ? 'tripwires' : a.hasAttribute('data-stored-calls') ? 'stored-calls' : a.closest('[data-callers]') ? 'callers' : a.closest('[data-stored]') ? 'stored-files' : 'now-list'),
             client: a.clientHeight, scroll: a.scrollHeight, overflowY: getComputedStyle(a).overflowY, more: a.hasAttribute('data-more'),
           })),
         };
@@ -68,4 +83,5 @@ export default async (page) => {
   }
   const bad = results.filter(r => !r.floorFits || !r.areasScroll || !r.cued);
   console.log('fit-summary: ' + JSON.stringify({ checked: results.length, failing: bad.map(r => r.width + '/' + r.target + '/' + r.page) }));
+  if (bad.length) throw new Error('a list or its fade does not fit the panel: ' + bad.map(r => r.target + ' px, ' + r.page).join('; '));
 };

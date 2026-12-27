@@ -1,5 +1,6 @@
 import http from 'node:http';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { readFile, mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { resolveCdn, typeFor } from '../render/cdn.mjs';
@@ -40,7 +41,7 @@ await page.route('**/*', route => {
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 await page.addInitScript({ content: JSZIP_UMD });
 page.on('pageerror', e => console.log(`  [pageerror] ${e.message}`));
@@ -57,19 +58,12 @@ try {
     }]
   };
 
-  await page.goto(`${origin}/pages/data-view.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(400);
-
-  await page.evaluate(async (payload) => {
-    const bytes = new TextEncoder().encode(payload);
-    const gz = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
-    const buf = new Uint8Array(await new Response(gz).arrayBuffer());
-    let str = ''; for (const b of buf) str += String.fromCharCode(b);
-    location.hash = 'gz=' + btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    location.reload();
-  }, JSON.stringify(env));
-
-  await page.waitForTimeout(4500);
+  // The payload rides in the address the page is opened at. data-view.html is
+  // a redirect into toss-render.html since 2198cc4e5, so a hash set after
+  // opening it bare lands on the renderer, which does not read it.
+  const gz = gzipSync(JSON.stringify(env)).toString('base64url');
+  await page.goto(`${origin}/pages/data-view.html#gz=${gz}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.querySelectorAll('.xl-chart-container').length, null, { timeout: 30000 }).catch(() => {});
 
   // Enable bleed mode to give full width to the workbook view
   await page.evaluate(() => {

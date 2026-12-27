@@ -21,7 +21,7 @@ const api = (route) => JSON.parse(execFileSync('gh', ['api', route], { encoding:
 
 function storedLooks(root) {
   const store = process.env.CATALOG_STORE || findRepositoryCheckout(root, 'web-tools-private');
-  if (store) return execFileSync('git', ['ls-files', 'looks'], { cwd: store, encoding: 'utf8' }).split('\n').filter((f) => f.endsWith('.json'))
+  if (store) return execFileSync('git', ['ls-files', '-z', 'looks'], { cwd: store, encoding: 'utf8' }).split('\0').filter((f) => f.endsWith('.json'))
     .map((f) => JSON.parse(readFileSync(path.join(store, f), 'utf8')));
   const tree = api('repos/mehrlander/web-tools-private/git/trees/main?recursive=1').tree;
   return tree.filter((t) => /^looks\/\d+\/\d+\/.+\.json$/.test(t.path))

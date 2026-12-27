@@ -55,7 +55,7 @@ test('a view module stylesheet is found by its name, and ${...} inside it is not
 });
 
 test('a comment that names <style> is prose, not a stylesheet', () => {
-  withFile('// A scoped <style> carries the SVG internals\nconst X = 1;\n/* a <style> is mentioned here\n   and closed </style> here */\n', (f) => {
+  withFile('// A scoped <style> carries the SVG internals\nconst X = 1;\n/* a <style>.a{color:red} is mentioned here\n   and closed </style> here */\n', (f) => {
     assert.match(run([f]).out, /0 unexempt declarations/);
   }, 'view.js');
 });

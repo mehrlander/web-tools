@@ -11,6 +11,7 @@
 // registry really has, CSV text rather than objects, so the rows exercise
 // the real lookup rather than being written into the component's state. Same
 // split as node/render/scenarios/fab-traffic.mjs, and for the same reason.
+import { fabParts } from '../fab-parts.mjs';
 
 const REG = {
   'docs/docs.csv': [
@@ -36,6 +37,7 @@ const STATE = process.env.STATE || 'match';
 export default async (page) => {
   await page.waitForFunction(() => window.Alpine && document.querySelector('[x-data^="fab"]'),
     null, { timeout: 20000 });
+  await fabParts(page);
 
   // A paragraph naming files, so the page has something to look up. Written
   // into the page rather than into the component, so the walk has to find it

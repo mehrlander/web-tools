@@ -7,7 +7,7 @@ askuserquestion,What controls question prompts?,layered,"A prose rule in home's 
 writing-rules,Where do writing rules come from?,redundant,"The account preferences and QUALIFIED-WRITING.md both state rules about plain words and the em dash, in different wordings."
 house-style,What governs HTML styling?,conflicting,The plugin's html-style skill and an older claude.ai upload named daisy-alpine both reach Code sessions and describe the same stack differently; the preferences restate it a third time.
 session-store,Where are sessions recorded?,layered,"The hooks read SESSIONS_STORE_REPO, a checkout's sessionsStore declaration and the hard-coded default, in that order; the setup script no longer sets the variable, so the declaration or the default decides. The store's own manifest makes it findable."
-github-access,What gives a session GitHub access?,redundant,"Two GitHub MCP servers reach the same repos, and the session's repo scope is set separately from either."
+github-access,What gives a session GitHub access?,redundant,"A cloud session reaches GitHub by git, by gh api and, where the owner added one, by a connector, and the session's repo scope is set separately from all three."
 context-cost,Which skill descriptions enter context?,redundant,"30 skills arrive twice, as claude.ai skills and from the plugin: 24 uploads and 6 Anthropic skills. Every description is paid for in every session."
 showing,What governs how a change is shown?,redundant,"How to link or render a change is stated in web-tools' CLAUDE.md, in home's CLAUDE.md and in CONVERSATION.md."
 doc-governance,What controls governing-document edits?,layered,A commit gate and an edit-time warning both require specific permission for documentation edits.

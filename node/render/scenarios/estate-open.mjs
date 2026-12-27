@@ -24,6 +24,7 @@
 // what proves the desktop path. DETAIL=1 taps the first row's branch name so
 // the full-viewport branch-detail takeover renders (pair with --width 390
 // --height 844 for the phone posture it was built for).
+import { openEstateParts } from '../estate-parts.mjs';
 const iso = (d) => new Date(Date.now() - d * 3600000).toISOString();
 
 const ACTIVITY = {
@@ -108,8 +109,8 @@ const ACTIVITY = {
 };
 
 // The cards' entries, which the rows read for one thing only: each repo's own
-// declared icon, the mark its repo chip wears. The chip's menu also reads the
-// shell's config cache for a repo's declared task board, so that is seeded too.
+// declared icon, the mark its repo chip wears. The config cache is seeded too,
+// with a leftover `tracker` key the shell ignores.
 const ENTRIES = [
   { repo: 'me/web-tools', icon: 'ph-toolbox', note: '', group: 'core', order: 11, pins: [], meta: null, err: false, child: null },
   { repo: 'me/home', icon: 'ph-house-line', note: '', group: 'core', order: 13, pins: [], meta: null, err: false, child: null },
@@ -138,6 +139,7 @@ export default async (page) => {
     window.__app.estateConfigs = configs;
   }, CONFIGS);
   await page.waitForFunction(() => !!document.querySelector('[x-data^="estate"]'), null, { timeout: 15000 });
+  await openEstateParts(page, 'row');
   await page.evaluate(([activity, entries, todo, jots]) => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="estate"]'));
     d.authed = true;

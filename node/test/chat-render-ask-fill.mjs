@@ -149,7 +149,7 @@ try {
     const r = resolveCdn(url, repoRoot, null);
     if (r.kind === 'continue') return route.continue();
     if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-    return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+    return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
   });
   await page.goto(`${origin}/`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__ready || window.__boot, null, { timeout: 30000 });
@@ -159,8 +159,8 @@ try {
   // measurement taken before it lands reads an 8.6px glyph and a text column
   // 2.4px left of where it settles. Wait for the faces, then throw one render
   // away: the first mount is also the first layout of the prose styles.
-  await page.evaluate(() => document.fonts.ready);
   await measure(page, 'warm up');
+  await page.evaluate(() => document.fonts.ready);
 
   // The pin's own padding, read once off the simplest ask rather than restated
   // here: the check is that the right edge carries the same air as the left,

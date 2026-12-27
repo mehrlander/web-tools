@@ -30,11 +30,12 @@
 // job stays inside its timeout; the app keeps three.
 
 import { spawn, execFileSync } from 'node:child_process';
-import { readFile, readdir, writeFile, appendFile, mkdir, rm } from 'node:fs/promises';
+import { readFile, writeFile, appendFile, mkdir, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { forwardTally } from './api-tally.mjs';
+import { listPages } from '../build/pages-shots.mjs';
 
 const SHOT = path.join(repoRoot, 'node/render/screenshot.mjs');
 const OUT = path.join(repoRoot, 'node/.preview/page-measures');
@@ -47,27 +48,15 @@ const base = opt('--base'), summary = opt('--summary'), jobs = +(opt('--jobs') |
 const bootRunsOpt = opt('--boot-runs'), bootRuns = bootRunsOpt === null ? 3 : +bootRunsOpt;
 const BOOT_WIDE = 20;
 
-// The page set pages-shots shoots: pages/, the kit demos and the skill demos
-// (skills/<name>/demo.html), no index files.
-async function walk(dir) {
-  const out = [];
-  for (const e of await readdir(path.join(repoRoot, dir), { withFileTypes: true })) {
-    const rel = `${dir}/${e.name}`;
-    if (e.isDirectory()) { if (e.name !== 'thumbs') out.push(...await walk(rel)); }
-    else if (e.name.endsWith('.html') && e.name !== 'index.html') out.push(rel);
-  }
-  return out;
-}
-const skillDemos = async () => (await readdir(path.join(repoRoot, 'skills'), { withFileTypes: true }))
-  .filter(e => e.isDirectory() && existsSync(path.join(repoRoot, 'skills', e.name, 'demo.html')))
-  .map(e => `skills/${e.name}/demo.html`);
-const universe = async () => [...await walk('pages'), ...await walk('lib/kits/demos'), ...await skillDemos()].sort();
+// The page set pages-shots shoots (pages/, the kit demos and the skill demos,
+// no index files), read from it so the two passes cannot drift.
+const universe = async () => (await listPages()).map(p => p.src).sort();
 
 async function choose() {
   if (all) return { pages: await universe(), why: 'every page (--all)' };
   if (!base) return { pages: args, why: 'named pages' };
-  const changed = execFileSync('git', ['diff', '--name-only', `${base}...HEAD`], { cwd: repoRoot, encoding: 'utf8' })
-    .split('\n').filter(Boolean);
+  const changed = execFileSync('git', ['diff', '--name-only', '-z', `${base}...HEAD`], { cwd: repoRoot, encoding: 'utf8' })
+    .split('\0').filter(Boolean);
   const pool = await universe();
   if (changed.some(f => WIDENS.some(re => re.test(f))))
     return { pages: pool, why: `every page, because the pass itself changed since ${base}` };

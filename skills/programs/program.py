@@ -26,8 +26,9 @@ directory. PROGRAMS_HOME (owner/repo) names another declaring repository, for
 tests. The notes store, and the
 snag list in the same checkout, are found as note.py finds the store.
 
-A measure is a repo-root-relative path or an 'owner/repo[@ref]:path' locator
-into a checkout beside this one, read at origin's ref (main by default). A JSON measure may hold "summary" ({"columns": [...],
+A measure is a repo-root-relative path or an 'owner/repo[@ref]:path' locator,
+read at origin's ref (main by default): another repository or ref through a
+bare side repository that fetches only that ref's tip (read_measure). A JSON measure may hold "summary" ({"columns": [...],
 "rows": [[...]]} or a flat {metric: value} object) and "caveats" ([...]); those are printed first.
 """
 import argparse
@@ -125,9 +126,58 @@ def slug(repo):
     return "/".join(parts[-2:]) if len(parts) >= 2 else os.path.basename(repo)
 
 
-def sibling(repo, name):
-    path = os.path.join(os.path.dirname(repo), name.split("/")[-1])
-    return path if os.path.isdir(path) else None
+MEASURE_FETCH_TIMEOUT = 120
+
+
+def read_measure(repo, owner, ref, path):
+    """A measure's text and None, or None and the reason it could not be read.
+
+    A path on the declaring repository's main is read from its origin/main,
+    which the report has just fetched. Any other repository or ref is read
+    through a bare side repository in the declaring checkout's git directory,
+    one per source repository: it fetches only the ref's tip, without blobs,
+    into its own origin/<ref>, and `git show` then pulls the one blob. A
+    checkout's own fetch would not do: a single-branch clone maps only main,
+    so a fetch of another ref lands in FETCH_HEAD and origin/<ref> never
+    appears or stays stale, and a full clone would pull the ref's whole history
+    (the background branch runs to tens of thousands of commits)."""
+    me = slug(repo)
+    if (not owner or owner == me) and ref == "main":
+        res = git(repo, "show", f"origin/main:{path}")
+        return (res.stdout, None) if res.returncode == 0 else (None, f"`{path}` is not on {me}'s origin/main")
+    owner = owner or me
+    checkout = watches.sibling(repo, owner)
+    url = git(checkout, "remote", "get-url", "origin").stdout.strip() if checkout else ""
+    url = url or f"https://github.com/{owner}.git"
+    common = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip()
+    side = os.path.join(common, "program-measures", owner.replace("/", "__") + ".git")
+    if not os.path.isdir(side):
+        res = subprocess.run(["git", "init", "-q", "--bare", side], capture_output=True, text=True)
+        if res.returncode:
+            return None, f"no side repository at {side}: {res.stderr.strip()}"
+    if git(side, "remote", "get-url", "origin").returncode:
+        git(side, "remote", "add", "origin", url)
+    else:
+        git(side, "remote", "set-url", "origin", url)
+    tracking = f"refs/remotes/origin/{ref}"
+    try:
+        res = subprocess.run(["git", "-C", side, "fetch", "-q", "--depth=1", "--filter=blob:none", "origin",
+                              f"+refs/heads/{ref}:{tracking}"], capture_output=True, text=True, timeout=MEASURE_FETCH_TIMEOUT,
+                             env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except subprocess.TimeoutExpired:
+        return None, f"fetching {ref} from {url} took over {MEASURE_FETCH_TIMEOUT} s"
+    if res.returncode:
+        err = (res.stderr.strip().splitlines() or ["no message"])[-1]
+        return None, f"fetching {ref} from {url} failed: {err}"
+    try:
+        res = subprocess.run(["git", "-C", side, "show", f"{tracking}:{path}"], capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", timeout=MEASURE_FETCH_TIMEOUT,
+                             env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except subprocess.TimeoutExpired:
+        return None, f"fetching `{path}` from {url} took over {MEASURE_FETCH_TIMEOUT} s"
+    if res.returncode:
+        return None, f"`{path}` is not on {owner}'s {ref}"
+    return res.stdout, None
 
 
 def parse_time(text):
@@ -173,12 +223,12 @@ def open_program_inquiries(repos, prog):
     2026-12-09 move. Tracker tasks, which this listed before, are retired."""
     names = {prog["name"]} | {old.rstrip("/").split("/")[-1] for old in prog.get("formerly") or [] if old.strip("/")}
     for repo in dict.fromkeys(r for r in repos if r):
-        listing = git(repo, "ls-tree", "--name-only", "origin/main:inquiries").stdout
+        listing = git(repo, "ls-tree", "-z", "--name-only", "origin/main:inquiries").stdout
         folder = "inquiries"
         if not listing.strip():
-            listing = git(repo, "ls-tree", "--name-only", "origin/main:tracker/inquiries").stdout
+            listing = git(repo, "ls-tree", "-z", "--name-only", "origin/main:tracker/inquiries").stdout
             folder = "tracker/inquiries"
-        files = [f for f in listing.splitlines() if f.endswith(".md")]
+        files = [f for f in listing.split("\0") if f.endswith(".md")]
         if not files:
             continue
         blobs = git_blobs(repo, [f"origin/main:{folder}/{f}" for f in files])
@@ -264,8 +314,9 @@ def report(repo, prog, since):
         generated += [label(g) for g in gen]
         counted = [g for g in paths if g not in gen]
         log = git(base, "log", "--no-merges", f"--since={since}", "--format=@%h %ad %s", "--date=short",
-                  "--name-only", "origin/main", "--", *counted).stdout if counted else ""
-        for line in log.splitlines():
+                  "--name-only", "-z", "origin/main", "--", *counted).stdout if counted else ""
+        for line in log.split("\0"):
+            line = line.removeprefix("\n")      # git's break after a commit's line
             if line.startswith("@"):
                 commits.append(line[1:] if r == me else f"{r} {line[1:]}")
             elif line and commits:
@@ -292,12 +343,9 @@ def report(repo, prog, since):
         owner, _, path = m.partition(":") if ":" in m else ("", "", m)
         owner, _, ref = owner.partition("@")
         ref = ref or "main"
-        base = sibling(repo, owner) if owner else repo
-        if base and ref != "main":
-            fetch(base, ref)
-        raw = git(base, "show", f"origin/{ref}:{path}").stdout if base else ""
-        if not raw:
-            print(f"- `{m}`: not readable from this checkout\n")
+        raw, why = read_measure(repo, owner, ref, path)
+        if why:
+            print(f"- `{m}`: not readable, {why}\n")
             continue
         try:
             data = json.loads(raw)

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="The real Bridge errand reader with synthetic, read-only sample data.">
+  <title>Saved errand detail | Synthetic demo</title>
+</head>
+<body aria-busy="true">
+  <p role="status">Loading the Bridge reader with synthetic sample data…</p>
+  <script type="application/json" id="look-walkthroughs">
+  {"errand-detail":[
+    {"at":"css:.phone-facets","say":"By request: the revised Bridge reader. Report and Activity use the phone app’s compact tabs."},
+    {"at":"css:[data-result-source]","say":"Source opens the saved report’s original synthetic text."},
+    {"at":"css:[data-result-files]>summary","tap":"Open files","say":"Open the five saved files, including two empty stderr files."},
+    {"at":"css:[data-result-files] [data-result-file=\"plan.json\"]","tap":"Open plan.json","say":"Open plan.json in the Bridge file reader."},
+    {"at":"css:[data-preview-next]","tap":"Next file","say":"Move to readiness.json without leaving this result’s file collection."},
+    {"at":"css:#file-preview-title","say":"File names and positions follow the attachment selected with the arrows."}
+  ]}
+  </script>
+  <script src="errand-detail-demo.js"></script>
+</body>
+</html>

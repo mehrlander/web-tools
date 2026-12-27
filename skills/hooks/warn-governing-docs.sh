@@ -3,7 +3,7 @@
 # "critic": true is one sessions write into, and the peeves critic reviews what
 # they write. After an edit that adds or changes entries there (against the file
 # at HEAD), exit 2 so the reminder on stderr reaches Claude: run the critic on
-# those entries, and hold the edit in doc-releases/ with doc-release.py instead
+# those entries, and hold the edit in doc-holds/ with doc-hold.py instead
 # of committing when an existing entry changed or the list says "edit": "propose".
 # Once per session for the same entries. The guidance for a documentation edit itself comes before the
 # edit, from doc-route.py beside this file (PreToolUse), so this hook says
@@ -57,7 +57,7 @@ if root and rel.endswith(".json") and ("/" + rel).rsplit("/", 1)[0].endswith("/l
                   f"({shown}), and fix what it finds before committing.", file=sys.stderr)
             if changed or propose:
                 why = "changes an existing entry" if changed else 'is to a list that says "edit": "propose"'
-                print(f"This edit {why}, so hold it in doc-releases/ with doc-release.py instead of committing it directly.", file=sys.stderr)
+                print(f"This edit {why}, so hold it in doc-holds/ with doc-hold.py instead of committing it directly.", file=sys.stderr)
             said = True
 sys.exit(2 if said else 0)
 PY

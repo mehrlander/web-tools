@@ -1,0 +1,94 @@
+{
+  "schema": "flow/1",
+  "title": "Fan-out",
+  "repo": "mehrlander/web-tools",
+  "source": {
+    "path": "skills/fan-out/SKILL.md",
+    "section": "Process"
+  },
+  "actors": [
+    {
+      "id": "skill",
+      "label": "fan-out",
+      "icon": "ph-sparkle"
+    }
+  ],
+  "steps": [
+    {
+      "id": "name-the-checker",
+      "actor": "skill",
+      "label": "Name the checker",
+      "gloss": "Name the checker before any worker starts.",
+      "more": "When nothing can check the findings, say so in the proposal (step 5)."
+    },
+    {
+      "id": "have-workers-write-as-they-go",
+      "actor": "skill",
+      "label": "Have workers write as they go",
+      "gloss": "Choose one folder for the run's findings, in the repository the task concerns.",
+      "more": "In each brief, name the worker's findings file in that folder, and tell the worker to append to it after each unit."
+    },
+    {
+      "id": "pilot-three-workers",
+      "actor": "skill",
+      "label": "Pilot three workers",
+      "gloss": "Pilot three workers on real units, and record each one's cost and minutes.",
+      "more": "When the run has three workers or fewer, the pilot is the run. Correct the brief from their output. The pilot's workers and cost count toward the number of workers and the cost the owner approves. Propose the run before the pilot when the owner named a cost the pilot could exceed."
+    },
+    {
+      "id": "estimate-the-cost-and-length",
+      "actor": "skill",
+      "label": "Estimate the cost and length",
+      "gloss": "Multiply the pilot's cost per worker by the number of workers.",
+      "more": "Multiply its minutes per worker by the number of waves (step 6). Compare the cost with the daily and weekly limits on the owner's usage page; when the session cannot open the page, ask the owner for the limits. When the run would outlast the time left before a limit resets, say so in the proposal. While a limit is unknown, run one fan-out at a time."
+    },
+    {
+      "id": "propose-the-run",
+      "actor": "skill",
+      "label": "Propose the run",
+      "gloss": "Tell the owner the task, the checker, the number of workers and the estimate.",
+      "more": "Wait for the owner's approval. Skip the wait when the owner already named the number of workers or the cost. Skip it also when the owner asked for a run whose skill fixes the number of workers, such as review-panel. Run no more workers, and spend no more, than the owner approved or named."
+    },
+    {
+      "id": "run-in-waves",
+      "actor": "skill",
+      "label": "Run in waves",
+      "gloss": "A wave is a group of workers no larger than the subagent concurrency cap.",
+      "more": "After each wave, compare the workers dispatched with those that finished and wrote findings. Dispatch again any worker that did not (capabilities.md). Commit the wave's findings files.",
+      "artifacts": [
+        {
+          "kind": "doc",
+          "label": "capabilities.md",
+          "path": "docs/environment/capabilities.md"
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "actor": "skill",
+      "label": "Check",
+      "gloss": "Run the checker over every finding, or over a random sample whose seed is recorded.",
+      "more": "With no checker, mark every finding not checked."
+    },
+    {
+      "id": "merge-the-findings",
+      "actor": "skill",
+      "label": "Merge the findings",
+      "gloss": "Merge the findings into one CSV in the findings folder, one row per finding."
+    },
+    {
+      "id": "write-an-action-report",
+      "actor": "skill",
+      "label": "Write an action report",
+      "gloss": "Write an action report in the form below, whether or not the run finished.",
+      "more": "Commit it in the findings folder, and link it from the inquiry record the run serves, if there is one.",
+      "artifacts": [
+        {
+          "kind": "skill",
+          "label": "inquiry",
+          "path": "skills/inquiries/SKILL.md"
+        }
+      ]
+    }
+  ]
+}

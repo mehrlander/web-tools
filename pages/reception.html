@@ -7,16 +7,15 @@
      so the page may open no connection (connect-src 'none'), and every worker it
      starts, and every worker that worker starts, inherits the policy: a
      function's fetch fails, from any depth (checked headless, 2026-11-02). Only
-     this site's scripts and the four CDN scripts below load, each by its own
+     this site's scripts and the three CDN scripts below load, each by its own
      URL, since a comma in a combined URL would split the policy in two. The
      function runs in a worker, with no reach into this origin's storage or DOM,
      where the GitHub token other pages use is kept. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4 https://cdn.jsdelivr.net/npm/@phosphor-icons/web https://cdn.jsdelivr.net/npm/papaparse@5/papaparse.min.js https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js; worker-src blob:; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net data:; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net/npm/@phosphor-icons/web https://cdn.jsdelivr.net/npm/papaparse@5/papaparse.min.js https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js; worker-src blob:; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net data:; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Reception</title>
-<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5/papaparse.min.js"></script>
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet">
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <!-- The codec's base64 halves are gh-api.js's, a module that exports its
      class; modules and deferred scripts run in order, so window.GH is set
      before Alpine starts the page. -->

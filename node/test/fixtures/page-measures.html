@@ -31,5 +31,9 @@
   <span id="custom-stat" class="stat">a class that happens to be called stat</span>
   <div class="prose !max-w-none"><h2 class="text-2xl">Heading</h2><p>Sized on purpose.</p></div>
 </section>
+<!-- Weight: hidden, so it counts toward elements and depth but no visual measure.
+     Two [x-data] roots (Alpine is not loaded; the attribute is what is counted),
+     nested twelve deep under body. -->
+<div id="weight" hidden x-data><div x-data><div><div><div><div><div><div><div><div><div><span>deep</span></div></div></div></div></div></div></div></div></div></div></div>
 </body>
 </html>

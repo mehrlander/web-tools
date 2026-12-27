@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sidecar</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🛺</text></svg>">
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
   sidecar.html — a companion for one Claude Code session, built to sit in a
@@ -41,6 +41,7 @@
   try {
     const ref = new URLSearchParams(location.search).get('use');
     if (ref) {
+      if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
       const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
       if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
       const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
@@ -65,7 +66,7 @@
 
   function sidecar() {
     return {
-      short: '', sessions: [], sig: null, prompts: [], asks: [], calls: [],
+      short: '', sessions: [], names: {}, sig: null, prompts: [], asks: [], calls: [],
       draft: '', busy: false, err: '', noToken: false, now: Date.now(), copied: '',
       headSha: '', topicsAt: '', CALLS_SHOWN,
 
@@ -83,7 +84,7 @@
         document.addEventListener('visibilitychange', () => { if (!document.hidden) this.poll(); });
       },
 
-      token() { return window.TOKEN || window.ghAuth?.resolve?.() || ''; },
+      token() { return window.GH.token(); },
       gh(ref) { return new window.GH({ token: this.token(), repo: STORE, ref }); },
       async json(path, ref, fresh) {
         return JSON.parse((await this.gh(ref).get(path, fresh ? window.GH.FRESH : {})).text);
@@ -95,6 +96,10 @@
         this.err = ''; this.noToken = false;
         if (!this.token()) { this.noToken = true; this.err = 'The session store is private; this browser has no GitHub token saved.'; return; }
         const seen = new Map();
+        // Each recent session's opening ask names it in the picker
+        // (state/session-menu.json, [id, at, ask, ...] per row); a session
+        // missing there falls back to its latest reply's first line.
+        try { this.names = Object.fromEntries((await this.json('state/session-menu.json', 'main', true)).recent.map(r => [r[0], r[2]])); } catch {}
         for (const d of [this.day(0), this.day(1)]) {
           let names = [];
           try { names = (await this.gh('background').req(`contents/sessions/activity/${d}?ref=background`, window.GH.FRESH)).map(f => f.name); } catch {}
@@ -206,17 +211,13 @@
       get youCount() { return this.calls.length + this.asks.length + (this.ownerMove ? 1 : 0); },
 
       label(s) {
-        const r = String(s.response || '').split('\n').find(l => l.trim()) || '';
+        const r = this.names[s.id] || String(s.response || '').split('\n').find(l => l.trim()) || '';
         if (!s.updatedAt) return `${s.id} · no recent signal`;
-        return `${s.id} · ${this.ago(s.updatedAt)} · ${r.replace(/[*`#]/g, '').slice(0, 60)}`;
+        return `${s.id} · ${window.GH.agoShort(s.updatedAt, this.now)} · ${r.replace(/[*`#]/g, '').replace(/…$/, '').slice(0, 60)}`;
       },
       clock(at) { return at ? new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(' ', '') : ''; },
-      ago(at) {
-        const m = Math.max(0, Math.round((this.now - Date.parse(at)) / 60000));
-        return m < 60 ? m + 'm' : m < 1440 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd';
-      },
       callUrl(c) { return `${PAGES}user-call.html#src=${STORE}:user-calls/${c.file}`; },
-      get sessionUrl() { return `${PAGES}session.html#id=${this.short}`; },
+      get sessionUrl() { return window.RepoAddress.session(this.short); },
       get turnUrl() { return this.prompts[0] ? `${PAGES}turn.html#id=${this.short}&at=${this.prompts[0].at}` : this.sessionUrl; },
 
       saveDraft() { try { localStorage.setItem('sidecar-draft-' + this.short, this.draft); } catch {} },
@@ -237,9 +238,9 @@
       </template>
     </select>
     <span class="badge badge-sm tabular-nums shrink-0" :class="sig?.state === 'idle' ? 'badge-ghost' : 'badge-success'"
-          x-show="sig" x-text="(sig?.state || '') + ' ' + ago(sig?.updatedAt)"></span>
+          x-show="sig" x-text="(sig?.state || '') + ' ' + window.GH.agoShort(sig?.updatedAt, now)"></span>
     <button class="btn btn-ghost btn-sm cursor-pointer hover:text-primary" @click="loadList().then(() => pick(short, false))" :disabled="busy" aria-label="Read again">
-      <i class="ph ph-arrow-clockwise text-lg" :class="busy && 'animate-spin'"></i>
+      <i class="ph ph-arrows-clockwise text-lg" :class="busy && 'animate-spin'"></i>
     </button>
   </header>
 
@@ -263,7 +264,7 @@
     <div x-show="busy && !prompts.length" class="flex justify-center py-8"><span class="loading loading-spinner text-primary"></span></div>
 
     <!-- The latest reply, with its closing state. -->
-    <section x-show="sig?.response" class="border-l-4 pl-3" :style="closing && `border-color:${ClosingState.HUE[closing.key] || 'var(--color-base-300)'}`">
+    <section x-show="closing || replyText" class="border-l-4 pl-3" :style="closing && `border-color:${ClosingState.HUE[closing.key] || 'var(--color-base-300)'}`">
       <div class="font-mono text-xs opacity-60" x-text="'reply · ' + clock(sig?.updatedAt)"></div>
       <p x-show="closing" class="font-medium" x-text="closing ? closing.glyph + ' ' + closing.text.replace(/\*\*/g, '') : ''"></p>
       <p x-show="!closing" class="opacity-80" x-text="replyText"></p>
@@ -281,13 +282,13 @@
         </template>
         <template x-for="a in asks" :key="a.at">
           <li class="p-2 rounded border-l-4 border-primary bg-base-200">
-            <span x-text="a.line.replace(/\*\*/g, '').replace(/Recommended:.*$/, '').slice(0, 220)"></span>
+            <span x-text="'⚖️ ' + a.line.replace(/\*\*/g, '').replace(/^\s*⚖️\s*(Choice needed:)?\s*/, '').replace(/Recommended:.*$/, '').slice(0, 220)"></span>
             <span class="font-mono text-xs opacity-60" x-text="' ' + clock(a.at)"></span>
           </li>
         </template>
       </ul>
       <a x-show="calls.length > CALLS_SHOWN" class="block font-mono text-xs opacity-60 mt-1 cursor-pointer hover:text-primary" :href="sessionUrl" target="_blank" x-text="'+' + (calls.length - CALLS_SHOWN) + ' more open calls'"></a>
-      <div x-show="asks.length && topicsAt" class="font-mono text-xs opacity-60 mt-1" x-text="'asks as Gemini read them ' + ago(topicsAt) + ' ago'"></div>
+      <div x-show="asks.length && topicsAt" class="font-mono text-xs opacity-60 mt-1" x-text="'asks as Gemini read them ' + window.GH.ago(topicsAt, now)"></div>
     </section>
 
     <!-- Earlier prompts, newest first. -->

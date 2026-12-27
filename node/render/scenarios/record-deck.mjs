@@ -12,6 +12,8 @@
 // entry button is where a thumb can reach it.
 // The deck entry lives in the VIEWER HEADER now, beside copy and mode,
 // rather than in a strip of the table mode's own.
+//
+// test:browser: pages/data-view.html --hash data=mehrlander/web-tools:docs/showing-mechanisms.csv --width 390 --height 844
 const DECK_BTN = '[data-view-controls] button:has(.ph-cards-three)';
 
 export default async function (page) {
@@ -31,6 +33,6 @@ export default async function (page) {
              docClient: document.documentElement.clientWidth };
   });
   console.log('  deck geometry', JSON.stringify(geom));
-  if (geom.slide !== geom.track) console.log('  FAIL slide is not one track wide');
-  if (geom.scrollW > geom.slide) console.log('  FAIL a field pushes the slide open');
+  if (geom.slide !== geom.track) throw new Error('a slide is not one track wide');
+  if (geom.scrollW > geom.slide) throw new Error('a field pushes the slide open');
 }

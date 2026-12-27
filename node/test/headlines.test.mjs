@@ -2,22 +2,24 @@
 // questions 6 and 7): kits/headlines.js checks a week file, groups lines by
 // program and keeps acknowledged lines out of the open set. The FAB's floor
 // panel leads with a New page whose unit is a page (PAGES_BODY in
-// lib/alpineComponents/fab.js): its merged source is GitHub's search, never
+// lib/kits/fab-new.js): its merged source is GitHub's search, never
 // these lines; a line only rides under a page a pull request it cites
-// changed, the pill counts the shown lines not yet acknowledged, and a
-// right-click acknowledges through the New badge's review store. The week files live in
+// changed, the pill shows no count of them, and a right-click acknowledges
+// through the New badge's review store. The week files live in
 // web-tools-private; where a checkout sits beside this one, each is checked
 // too.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { privateDir, privateSkip } from '../private-root.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const win = { esc: s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]) };
+const win = { GH: { FRESH: { cache: 'no-store' } }, esc: s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]) };
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/headlines.js'), 'utf8'))(win);
 const H = win.Headlines;
@@ -40,9 +42,11 @@ test('a sound week file has no problems, and each kind of fault is named', () =>
     { id: 'dash', program: 'content', date: '2026-12-01', line: 'One idea — then another.', prs: ['mehrlander/web-tools#1'] },
     { id: 'nopr', program: 'content', date: '2026-12-01', line: 'No pull request', prs: [] },
     { id: 'nopr', program: 'content', date: '2026-12-01', line: 'Twice.', prs: ['web-tools 12'] },
+    { id: 'odd', program: 'My program', date: 'December', line: 'Fine.', prs: ['mehrlander/web-tools#1'], look: 'http://example.org/' },
   ] });
   for (const want of ['Bad Id: id is not a slug', 'late: date is outside the week', 'dash: line has an em dash',
-    'nopr: line is not one sentence', 'nopr: no pull request', 'nopr: duplicate id', 'web-tools 12 is not owner/repo#n'])
+    'nopr: line is not one sentence', 'nopr: no pull request', 'nopr: duplicate id', 'web-tools 12 is not owner/repo#n',
+    'odd: program is not a key', 'odd: date is not a date', 'odd: look is not an address'])
     assert.ok(bad.some(b => b.includes(want)), `names "${want}" in ${JSON.stringify(bad)}`);
   assert.ok(H.check({}).length >= 3, 'an empty object fails schema, week and dates');
 });
@@ -52,7 +56,6 @@ test('lines flatten with their week and key, group by program in the declared or
   assert.equal(list.length, 4);
   assert.equal(list[0].key, 'headline 2026-W49/docs-view');
   assert.equal(list[0].from + ' ' + list[0].to, '2026-11-30 2026-12-06', 'each line carries its week\'s bounds');
-  assert.ok(!/^[\w.-]+\/[\w.-]+#\d+ /.test(list[0].key), 'a key cannot collide with a New badge row\'s "<pr> <unit>"');
   const groups = H.byProgram(list);
   assert.deepEqual(groups.map(g => g.program), ['content', 'sessions', 'zeta']);
   assert.equal(groups[0].label, 'Content');
@@ -79,8 +82,8 @@ test('load reads the newest week files from the registry folder, and a missing f
   assert.deepEqual(await H.load({}), []);
 });
 
-const SIBLING = path.join(repoRoot, '..', 'web-tools-private', 'progress', 'headlines');
-test('each week file in a web-tools-private checkout beside this one is sound', { skip: !existsSync(SIBLING) && 'no web-tools-private checkout beside this one' }, () => {
+const SIBLING = privateDir('progress/headlines');
+test('each week file in a web-tools-private checkout beside this one is sound', { skip: !SIBLING && privateSkip('progress/headlines') }, () => {
   const names = readdirSync(SIBLING).filter(n => /^\d{4}-W\d{2}\.json$/.test(n));
   assert.ok(names.length);
   for (const n of names) {
@@ -95,7 +98,7 @@ const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
   'lib/kits/repo-address.js', 'lib/kits/doc-kinds.js', 'lib/kits/recent-renders.js', 'lib/kits/new-material.js', 'lib/kits/headlines.js',
-  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/pulls.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
 // What GitHub's search finds merged in each repo, and what each changed.
@@ -126,57 +129,55 @@ const FILES = {
   'mehrlander/web-tools-private#262': ['progress/daily.json'],
   'mehrlander/web-tools#1': [],
 };
-// A fake GH that answers the registry's headlines and reviews and the
-// search, and records every search query it was sent.
-const searched = [];
-const fakeGH = (state) => {
-  const G = class {
-    constructor(o) { this.o = o; }
-    async req(p) {
-      if (p.startsWith('contents/progress/headlines')) return [{ name: '2026-W49.json' }];
-      if (p.startsWith('/search/issues?')) {
-        const q = decodeURIComponent(/[?&]q=([^&]+)/.exec(p)[1]);
-        searched.push(q);
-        return SEARCH[/repo:(\S+)/.exec(q)[1]] || { total_count: 0, items: [] };
-      }
-      throw Object.assign(new Error('no'), { status: 404 });
-    }
-    async get(p) {
-      if (p === 'progress/headlines/2026-W49.json') return { text: JSON.stringify(WEEK) };
-      if (p === 'reviews/new-material.json') return { text: JSON.stringify({ reviewed: state.stored }) };
+// A GitHub that answers the registry's headlines, reviews and walkthroughs, the
+// search and what each pull request changed. `searched` is every query sent.
+const changed = (paths) => paths.map(filename => ({ filename, status: 'modified' }));
+const github = (stored = {}) => {
+  const searched = [];
+  const gh = fakeGH({
+    files: {
+      'progress/headlines/2026-W49.json': WEEK,
+      'reviews/new-material.json': { reviewed: stored },
       // The Docs view's list for web-tools: docs/fab.md is a listed document.
-      if (p === 'docs/docs.csv') return { text: 'path,words\ndocs/fab.md,900\n' };
+      'docs/docs.csv': 'path,words\ndocs/fab.md,900\n',
+      'looks/2026/12/st1.json': 404,
       // #262's stored walkthrough: two steps on its start page, one on a
       // document shown by data-view, one app view, and a note card.
-      if (p === 'looks/2026/12/261203-dg1abc.json') { state.looksRead = (state.looksRead || 0) + 1; return { text: JSON.stringify({ id: '261203-dg1abc', page: 'pages/branch.html', steps: [
+      'looks/2026/12/261203-dg1abc.json': { id: '261203-dg1abc', page: 'pages/branch.html', steps: [
         { at: 'files', say: 'a' }, { at: 'css:.x', say: 'b' },
         { at: 'pages/data-view.html?src=mehrlander/web-tools@main:docs/fab.md!text:Floor', say: 'c' },
-        { at: 'app/?view=map&tab=kits!kits', say: 'd' }, { say: 'e' }] }) }; }
-      throw Object.assign(new Error('no'), { status: 404 });
-    }
-    async save(p, body, msg) { state.saved.push({ p, msg, o: this.o }); state.stored = { ...body.reviewed }; }
-  };
-  G.FRESH = { cache: 'no-store' };
-  return G;
+        { at: 'app/?view=map&tab=kits!kits', say: 'd' }, { say: 'e' }] },
+    },
+    answers: {
+      '/search/issues': (r) => {
+        searched.push(r.query.q);
+        return SEARCH[/repo:(\S+)/.exec(r.query.q)?.[1]] || { total_count: 0, items: [] };
+      },
+      'pulls/*/files': (r) => changed(FILES[r.repo + '#' + r.path.split('/')[1]] || []),
+    },
+  });
+  window.GH = gh.GH;
+  return Object.assign(gh, { searched });
 };
+// A token of its own to each case, so none is given what another kept.
+let tokens = 1000;
 const stubMerged = (d) => {
-  d._prFiles = async (pr) => FILES[pr] || [];
+  const token = 'tok' + ++tokens;
+  d._savedToken = () => token;
   d._routeManifest = async () => ({ shell: 'app/index.html', routes: [
     { key: 'docs', label: 'Docs', files: ['lib/alpineComponents/docs-view.js'], tabs: [] },
     { key: 'map', label: 'Map', files: ['lib/alpineComponents/map.js'], tabs: [] }] });
   window.routeActivity = {
     routesTouched: (m, paths) => ({ on: m.routes.filter(r => r.files.some(f => paths.includes(f))), near: [] }),
     viewUrl: (r) => 'https://mehrlander.github.io/web-tools/app/?view=' + r.key };
-  d._repoTone = async (repo) => repo === 'mehrlander/budget-drs' ? 'emerald' : '';
   d._hubPageTitles = async () => ({ 'pages/branch.html': 'Branch' });
-  d._repoPageTitles = async (repo) => repo === 'mehrlander/budget-drs' ? { 'app/view/app.html': 'Budget DRS' } : {};
+  window.RepoMark = { manifest: async (repo) => repo === 'mehrlander/budget-drs' ? { tone: 'emerald', pages: [{ path: 'app/view/app.html', title: 'Budget DRS' }] } : null };
   d._needGuideKit = async () => {};
   // The open source is recent-renders.test.mjs's; here it names the repos
   // the merged search covers and lists no open pull request.
   d.loadRecent = async () => { d._recentRepos = { 'mehrlander/web-tools': {}, 'mehrlander/web-tools-private': {} }; d.recentAt = Date.now(); };
 };
 const mount = async () => {
-  for (const k of Object.keys(window.localStorage)) if (k.startsWith('wt:mergedSearch:')) window.localStorage.removeItem(k);
   const host = window.document.createElement('div');
   host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
   window.document.body.appendChild(host);
@@ -185,61 +186,64 @@ const mount = async () => {
   return { host, d: Alpine.$data(host.firstElementChild) };
 };
 
-test('the New page lists the pages the search\'s merged pull requests changed, cited or not, one row per page, and leaves out a change with no page', async () => {
-  const state = { saved: [], stored: { 'headline 2026-W49/dock': '2026-12-07T00:00:00Z' } };
-  window.GH = fakeGH(state);
-  searched.length = 0;
+test('the New page lists the search\'s merged pull requests, cited or not, one row per pull request with a pill per page, a change with no page included', async () => {
+  const gh = github({ 'headline 2026-W49/dock': '2026-12-07T00:00:00Z' }), { searched } = gh;
   const { host, d } = await mount();
   try {
-    d._savedToken = () => 'tok';
     stubMerged(d);
     // The fixtures carry fixed merge dates from 2026-12-01 on, and the search
     // keeps what merged in the last MERGED_DAYS days, so the window reaches
     // back to the oldest fixture from whatever day the test runs.
     d.MERGED_DAYS = Math.ceil((Date.now() - Date.parse('2026-12-01T00:00:00Z')) / 86400000) + 1;
-    d.openFloor('new'); await tick(3);
-    await d.loadPages(true); await tick(3);
+    d.openFloor('new');
+    await until(() => d.pagesAt && !d.pagesLoading, 'the first read');
+    await d._pagesFill();
+    await until(() => host.querySelectorAll('[data-fab-page-row]').length === d.pageRows.length, 'a row drawn for each change');
     assert.equal(searched.length, 2, 'one search per repo the activity cache covers');
     assert.match(searched[0], /^is:pr is:merged merged:>=\d{4}-\d{2}-\d{2} repo:mehrlander\/web-tools$/);
-    assert.equal(d.mergedCapped, 0, 'one short page holds every merged pull request, so nothing is capped');
-    assert.deepEqual([...d.mergedCappedRepos], []);
-    assert.deepEqual({ ...d.mergedPaging['mehrlander/web-tools'] }, { pages: 1, prs: 5, total: 5, capped: false });
+    assert.equal(d.landedNow.older, 0, 'one short page holds every merged pull request, so none is left out');
     assert.equal(d.newsKind, 'shared', 'with a token, acknowledgements go to the registry');
     const page = host.querySelector('[data-fab-floor-page="new"]');
     const rows = [...page.querySelectorAll('[data-fab-page-row]')];
-    assert.deepEqual([...d.pageRows.map(r => r.id)],
-      ['mehrlander/web-tools:pages/standing.html', 'view:docs', 'mehrlander/web-tools:pages/branch.html', 'walk:mehrlander/web-tools-private#262'],
-      'a merged pull request no headline cites still makes a row; a page two changed is one row, under the newer; a merged document is a row; a change with no page and a walkthrough is one row');
-    assert.equal(rows.length, 4);
-    assert.ok(!d.pageRows.some(r => r.path === 'docs/fab.md' || r.path === 'dist/app.js'), 'renderables only: no document or data row');
-    assert.equal(d.pagesLeft, 2, 'the two changes with neither a page nor a walkthrough are counted, not shown');
-    assert.deepEqual(rows.map(r => r.dataset.state), ['main', 'main', 'main', 'main']);
-    // Each row carries its PR's guide line and walkthrough: #1900 has both.
+    assert.deepEqual([...d.pageRows.map(r => r.id + ':' + r.items.map(t => t.id).join(','))],
+      ['mehrlander/web-tools#1900:mehrlander/web-tools:pages/standing.html',
+       'mehrlander/web-tools#1860:view:docs,mehrlander/web-tools:pages/branch.html',
+       'mehrlander/web-tools#1779:mehrlander/web-tools:pages/branch.html',
+       'mehrlander/web-tools-private#262:',
+       'mehrlander/web-tools#1743:',
+       'mehrlander/web-tools#1:'],
+      'one row per merged pull request, cited or not; a page two changed is a pill under each; a change with no page, with or without a walkthrough, is a row with no pills');
+    assert.equal(rows.length, 6);
+    assert.ok(!d.pageItems.some(r => r.path === 'docs/fab.md' || r.path === 'dist/app.js'), 'renderables only: no document or data pill');
+    assert.deepEqual(rows.map(r => r.dataset.state), ['main', 'main', 'main', 'main', 'main', 'main']);
+    // A row with no walkthrough says it opens its diff; #1743 and #1, with
+    // neither a page nor a walkthrough, list as rows with no pills.
+    assert.deepEqual(rows.map(r => r.querySelector('[data-fab-page-diff]').style.display !== 'none'), [false, true, true, false, true, true],
+      'the diff mark on each row whose guide carries no walkthrough');
+    assert.deepEqual(rows.slice(4).map(r => r.querySelectorAll('[data-fab-page-pill]').length), [0, 0]);
+    assert.match(rows[5].querySelector('button').dataset.titleTip, /the diff of #1$/);
+    // A row reads by its PR's guide line: #1900 has one and a walkthrough.
     const line0 = rows[0].querySelector('[data-fab-page-headline]');
     assert.equal(line0.textContent, 'The Standing page lists each standing session.', 'the row shows its PR\'s "What this PR does"');
     assert.equal(line0.dataset.fabPageLine, 'summary');
-    assert.equal(rows[0].querySelector('[data-fab-page-walk]').dataset.fabPageWalk, 'yes');
-    assert.equal(rows[1].querySelector('[data-fab-page-walk]').dataset.fabPageWalk, 'no', 'a PR with no walkthrough is marked so');
-    assert.equal(rows[1].querySelector('[data-fab-page-walk]').getAttribute('aria-label'), 'No walkthrough');
+    assert.notEqual(rows[0].querySelector('[data-fab-page-walk]').style.display, 'none', 'a walkthrough is marked');
+    assert.equal(rows[1].querySelector('[data-fab-page-walk]').style.display, 'none', 'a PR with no walkthrough carries no mark');
     assert.equal(d.pageRows[0].at, '2026-12-07T09:00:00Z', 'a merged row\'s time is the search\'s merged_at');
     assert.equal(rows[0].querySelector('[data-fab-page-pill]').textContent.trim(), 'pages/standing.html', 'a page with no declared title says its path');
     assert.equal(rows[2].querySelector('[data-fab-page-headline]').dataset.fabPageLine, 'headline', 'with no guide line, a citing headline stands in');
-    assert.equal(rows[1].querySelector('[data-fab-page-pill]').textContent.trim(), 'Docs');
-    assert.equal(rows[2].querySelector('[data-fab-page-pill]').textContent.trim(), 'Branch', 'a page reads by its title');
+    assert.deepEqual([...rows[1].querySelectorAll('[data-fab-page-pill]')].map(p => p.textContent.trim()), ['Docs', 'Branch'],
+      'a view by its label, a page by its title, inline under the one line');
     assert.match(rows[1].querySelector('[data-fab-page-state]').textContent, /12\/6/, 'a row on main shows its merge date');
     const line = rows[1].querySelector('[data-fab-page-headline]');
-    assert.equal(line.textContent, 'A Docs view lists every document.', 'the citing headline rides under the page');
-    assert.match(line.className, /\btruncate\b/); assert.match(line.className, /text-base-content\/70/, 'secondary, yet readable (the owner, 2026-12-08)');
+    assert.equal(line.textContent, 'A Docs view lists every document.', 'the citing headline is the row\'s line');
+    assert.match(line.className, /\btruncate\b/);
     assert.match(rows[0].querySelector('[data-fab-page-walk]').className, /\bph-footprints\b/, 'a walkthrough is marked as the launcher\'s walk badge marks one');
-    // A walkthrough row (the owner, 2026-12-08: "too much in blue link
-    // form") is marked by 👁️‍🗨️, with no pill and no word "Walkthrough":
-    // its pull request's guide line as plain text, a guide line winning over
-    // a citing headline, then how many steps it has and which kinds of place
-    // they land on, read once from the registry; its pull request moves to
-    // the title-tip.
-    assert.equal(rows[3].querySelector('[data-fab-page-pill]').style.display, 'none', 'no pill');
-    assert.equal(rows[3].querySelector('[data-fab-walk-mark]').textContent, '👁️‍🗨️');
-    const walkTitle = rows[3].querySelector('[data-fab-walk-title]');
+    // A change with no page is its guide line alone, with no pill and no
+    // word "Walkthrough", then how many steps it has and which kinds of
+    // place they land on, read once from the registry; its pull request
+    // moves to the title-tip.
+    assert.equal(rows[3].querySelectorAll('[data-fab-page-pill]').length, 0, 'no pill');
+    const walkTitle = rows[3].querySelector('[data-fab-page-headline]');
     assert.equal(walkTitle.textContent, 'X.', 'a guide line wins over a citing headline');
     assert.doesNotMatch(walkTitle.className, /text-primary|bg-primary/, 'plain text, not a link pill');
     assert.ok(![...rows[3].querySelectorAll('*')].some(el => el.style.display !== 'none' && el.children.length === 0 && /Walkthrough/.test(el.textContent)), 'no word "Walkthrough"');
@@ -250,100 +254,77 @@ test('the New page lists the pages the search\'s merged pull requests changed, c
     assert.equal(rows[3].querySelector('[data-fab-walk-kinds]').getAttribute('aria-label'), '5 steps: 2 pages, 1 app view, 1 document, 1 note card');
     assert.match(rows[3].querySelector('button').dataset.titleTip, /the walkthrough of private#262, 5 steps/);
     assert.equal(rows[0].querySelector('[data-fab-page-walk]').dataset.titleTip, 'Opens its walkthrough', 'a walkthrough that could not be read is not counted');
-    assert.equal(state.looksRead, 1);
-    assert.ok(window.localStorage.getItem('fab.walkShape.261203-dg1abc'), 'a stored walkthrough is kept by id');
-    assert.equal(page.querySelectorAll('[data-fab-news-row], [data-fab-news-program]').length, 0, 'no headline is a row any more');
+    const looks = () => gh.reads.filter(r => r.includes('looks/')).length;
+    assert.equal(looks(), 1, 'a stored walkthrough is read once');
     const pill = host.querySelector('[data-fab-bottom-new]');
     assert.equal(pill.getAttribute('aria-selected'), 'true');
-    assert.equal(host.querySelector('[data-fab-bottom-recent]'), null, 'Renders has no pill of its own');
-    assert.equal(pill.querySelector('[data-fab-news-count]'), null, 'the pill counts no headlines');
-    assert.equal(d.newsOpen, undefined, 'and nothing keeps that count');
+    assert.doesNotMatch(pill.textContent, /\d/, 'the pill counts no headlines');
     rows[1].dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await tick(3);
-    await new Promise(r => window.setTimeout(r, 10)); await tick(2);
-    assert.equal(state.saved.length, 1);
-    assert.equal(state.saved[0].p, 'reviews/new-material.json');
-    assert.equal(state.saved[0].o.repo, 'mehrlander/web-tools-private');
-    assert.ok(state.stored['headline 2026-W49/docs-view'], 'the line is in the store');
-    assert.ok(state.stored['headline 2026-W49/dock'], 'and the earlier acknowledgement is kept');
+    await until(() => gh.writes.length && !d.newsBusy, 'the acknowledgement saved');
+    assert.equal(gh.writes.length, 1);
+    assert.equal(gh.writes[0].path, 'reviews/new-material.json');
+    assert.equal(gh.writes[0].repo, 'mehrlander/web-tools-private');
+    const stored = gh.writes[0].value.reviewed;
+    assert.ok(stored['headline 2026-W49/docs-view'], 'the line is in the store');
+    assert.ok(stored['headline 2026-W49/dock'], 'and the earlier acknowledgement is kept');
     assert.ok(d.newsReviewed['headline 2026-W49/docs-view'], 'the acknowledgement shows at once');
-    // A second read within MERGED_TTL takes each repo's answer from this
-    // browser, not from search's own rate limit.
-    d.mergedAt = 0; await d.loadPages(true);
-    assert.equal(searched.length, 2, 'the search is kept for a few minutes');
+    // A second read searches once more for what merged since, and reads no
+    // pull request's files and no walkthrough again.
+    const files = () => gh.requests.filter(r => r.path.endsWith('/files')).length, before = files();
+    await d.loadPages(true);
+    assert.equal(files(), before, 'what a merged pull request changed is read once');
+    assert.equal(looks(), 1);
   } finally { host.remove(); delete window.__app; }
 });
 
 // A search that answers in pages: `n` merged pull requests, newest update
 // first, the first `inWindow` merged inside the window and the rest before it.
-const pagedGH = (n, inWindow, total = n) => {
-  const asked = [];
-  const G = class {
-    constructor(o) { this.o = o; }
-    async req(p) {
-      if (!p.startsWith('/search/issues?')) throw Object.assign(new Error('no'), { status: 404 });
-      const page = +/[?&]page=(\d+)/.exec(p)[1], per = +/[?&]per_page=(\d+)/.exec(p)[1];
-      asked.push(page);
-      const items = [];
-      for (let k = (page - 1) * per; k < Math.min(n, page * per); k++)
-        items.push({ number: 10000 - k, title: 'PR ' + k, body: '',
-          pull_request: { merged_at: new Date(Date.now() - (k < inWindow ? 3600000 : 20 * 86400000)).toISOString() } });
-      return { total_count: total, items };
-    }
-  };
-  G.FRESH = { cache: 'no-store' };
-  return { G, asked };
-};
+const paged = (n, inWindow) => fakeGH({ answers: { '/search/issues': ({ query }) => ({ total_count: n,
+  items: Array.from({ length: Math.max(0, Math.min(100, n - (query.page - 1) * 100)) }, (_, i) => (query.page - 1) * 100 + i).map(k => ({
+    number: 10000 - k, title: 'PR ' + k, body: '', repository_url: 'https://api.github.com/repos/mehrlander/web-tools',
+    pull_request: { merged_at: new Date(Date.now() - (k < inWindow ? 3600000 : 20 * 86400000)).toISOString() } })) }),
+  'pulls/*/files': [] } });
 
-test('the merged search pages until a page reaches back past the window, or ten pages, and names a repo the page limit stopped', async () => {
+test('the merged search pages until a page reaches back past the window, or ten pages, and the foot says how many it left out', async () => {
   const { host, d } = await mount();
+  const search = async (n, inWindow) => {
+    const gh = paged(n, inWindow);
+    window.GH = gh.GH;
+    const out = await d._mergedSearch('is:pr', Date.now() - 14 * 86400000, 'tok');
+    return { ...out, asked: gh.requests.map(r => +r.query.page) };
+  };
   try {
-    // 250 in the window, then older merges on page 3: three pages, and the
-    // older ones dropped.
-    let s = pagedGH(400, 250);
-    window.GH = s.G;
-    let out = await d._mergedSearch('mehrlander/web-tools', 'tok');
-    assert.deepEqual([...s.asked], [1, 2, 3], 'stops on the page whose oldest merge is before the window');
+    let out = await search(400, 250);
+    assert.deepEqual(out.asked, [1, 2, 3], 'stops on the page whose oldest merge is before the window');
     assert.equal(out.items.length, 250, 'only the merges in the window are kept');
-    assert.equal(out.capped, false);
-    // Search exhausted: a short last page ends it.
-    window.localStorage.removeItem('wt:mergedSearch:mehrlander/web-tools');
-    s = pagedGH(130, 130);
-    window.GH = s.G;
-    out = await d._mergedSearch('mehrlander/web-tools', 'tok');
-    assert.deepEqual([...s.asked], [1, 2]);
+    assert.equal(out.older, 0);
+    out = await search(130, 130);
+    assert.deepEqual(out.asked, [1, 2], 'a short last page ends it');
     assert.equal(out.items.length, 130);
-    // 1500 in the window: ten pages and no more, and the repo is capped.
-    window.localStorage.removeItem('wt:mergedSearch:mehrlander/web-tools');
-    s = pagedGH(1500, 1500);
-    window.GH = s.G;
-    out = await d._mergedSearch('mehrlander/web-tools', 'tok');
-    assert.equal(s.asked.length, 10, 'ten pages at most');
+    out = await search(1500, 1500);
+    assert.equal(out.asked.length, 10, 'ten pages at most');
     assert.equal(out.items.length, 1000);
-    assert.equal(out.capped, true);
-    // Kept for MERGED_TTL: a second read asks nothing.
-    await d._mergedSearch('mehrlander/web-tools', 'tok');
-    assert.equal(s.asked.length, 10);
-    // Through _mergedLoad, the capped repo is named and its remainder counted.
+    assert.equal(out.older, 500);
     stubMerged(d);
-    d._prFiles = async () => [];
-    d._recentRepos = { 'mehrlander/web-tools': {} };
-    await d._mergedLoad('tok');
-    assert.deepEqual([...d.mergedCappedRepos], ['mehrlander/web-tools']);
-    assert.equal(d.mergedCapped, 500);
-    assert.deepEqual({ ...d.mergedPaging['mehrlander/web-tools'] }, { pages: 10, prs: 1000, total: 1500, capped: true });
+    d.loadRecent = async () => { d._recentRepos = { 'mehrlander/web-tools': {} }; };
+    d.loadNews = async () => {};
+    d.openFloor('new');
+    await d.loadPages(true);
+    await until(() => host.querySelector('[data-fab-pages-older]')?.textContent, 'the foot');
+    assert.equal(host.querySelector('[data-fab-pages-older]').textContent, '500 older pull requests are not listed');
   } finally { host.remove(); }
 });
 
 test('the merged rows come from the search alone: with no headline at all, every merged page still lists', async () => {
-  const state = { saved: [], stored: {} };
-  window.GH = fakeGH(state);
+  github();
   const { host, d } = await mount();
   try {
-    d._savedToken = () => 'tok';
     stubMerged(d);
     d.loadNews = async () => { d.newsList = []; d.newsAt = Date.now(); };
+    // Every fixture inside the window, whatever day the test runs, as above.
+    d.MERGED_DAYS = Math.ceil((Date.now() - Date.parse('2026-12-01T00:00:00Z')) / 86400000) + 1;
     await d.loadPages(true);
-    assert.equal(d.pageRows.length, 4);
+    assert.equal(d.pageRows.length, 6, 'every merged pull request, a page or not');
     assert.ok(d.pageRows.every(r => !r.headline), 'no line without a headline');
   } finally { host.remove(); }
 });
@@ -373,14 +354,18 @@ test('a page pill is coloured by kind: a view the route chip\'s blue, a page of 
     assert.match(d.newsPillClass({ kind: 'page' }), /bg-base-200/);
     assert.match(d.newsPillClass({ kind: 'doc' }), /bg-base-200/);
     stubMerged(d);
-    window.GH = fakeGH({ saved: [], stored: {} });
+    // The fixture's merge date is fixed, so the window reaches back to it.
+    d.MERGED_DAYS = Math.ceil((Date.now() - Date.parse('2026-12-05T00:00:00Z')) / 86400000) + 1;
+    github();
+    d.loadNews = async () => {};
     SEARCH['mehrlander/budget-drs'] = { total_count: 1, items: [{ number: 7, title: 'CEM', body: '', pull_request: { merged_at: '2026-12-05T10:00:00Z' } }] };
-    FILES['mehrlander/budget-drs#7'] = ['cem/x.html', 'data/b.csv'];
-    d._recentRepos = { 'mehrlander/budget-drs': {} };
-    await d._mergedLoad('tok');
-    await d._labelsFill('tok');
-    const r = d.pageRows.find(x => x.kind === 'app');
+    FILES['mehrlander/budget-drs#7'] = ['cem/x.html', 'app/view/app.html', 'data/b.csv'];
+    d.loadRecent = async () => { d._recentRepos = { 'mehrlander/budget-drs': {} }; };
+    d.openFloor('new');
+    await d.loadPages(true);
+    const r = d.pageItems.find(x => x.kind === 'app');
     assert.equal(d.pageLabel(r), 'budget-drs · cem/x.html');
+    assert.ok(d.pageItems.some(x => d.pageLabel(x) === 'budget-drs · Budget DRS'), 'a page its manifest titles is listed by that title');
     assert.equal(r.tone, 'emerald');
   } finally { host.remove(); delete FILES['mehrlander/budget-drs#7']; delete SEARCH['mehrlander/budget-drs']; }
 });
@@ -391,23 +376,35 @@ test('a tap on a view row routes the app to it in place, and a page on main open
   const push = window.history.pushState.bind(window.history);
   window.history.pushState = (s, t, href) => { pushed.push(href); };
   let restored = 0;
-  const rowsOpened = [];
+  const rowsOpened = [], plans = [];
   window.__app = { restoreFromUrl() { restored++; }, linkRoute() { return null; }, async openLinkRoute() {} };
   try {
     stubMerged(d);
-    window.GH = fakeGH({ saved: [], stored: {} });
-    d._recentRepos = { 'mehrlander/web-tools': {} };
-    d.recentAt = Date.now();
-    await d._mergedLoad('tok');
-    d.openFloor('new'); await tick(3);
-    d.openRecentRow = async (r, plan) => { rowsOpened.push(r); };
-    const view = d.pageRows.find(r => r.kind === 'view');
+    // The fixtures' merge dates are fixed, so the window reaches back to them.
+    d.MERGED_DAYS = Math.ceil((Date.now() - Date.parse('2026-12-01T00:00:00Z')) / 86400000) + 1;
+    github();
+    d.loadNews = async () => {};
+    d.openFloor('new');
+    await d.loadPages(true); await tick(3);
+    d.openRecentRow = async (r, plan) => { rowsOpened.push(r); plans.push(plan?.href); };
+    const view = d.pageItems.find(r => r.kind === 'view');
     await d.pagesGo(view);
     assert.match(pushed[0], /\?view=docs$/);
     assert.equal(restored, 1);
     assert.equal(d.bottom, 'new', 'the panel stays up on its page');
-    await d.pagesGo(d.pageRows.find(r => r.path === 'pages/branch.html'));
+    const branch = d.pageItems.find(r => r.path === 'pages/branch.html');
+    d.recentPlans[branch.key] = { href: 'its plan' };
+    await d.pagesGo(branch);
     assert.deepEqual(rowsOpened.map(r => r.branch + ':' + r.path), ['main:pages/branch.html']);
+    assert.deepEqual(plans, ['its plan']);
+    // A row with no walkthrough opens its pull request's diff on the branch
+    // page, not its first page; with no route from the app, the address
+    // itself, written against this page's site.
+    const left = [];
+    d._go = (u) => left.push(u);
+    await d.pagesGo(d.pageRows.find(r => r.number === 1779));
+    assert.deepEqual(rowsOpened.map(r => r.branch + ':' + r.path), ['main:pages/branch.html'], 'no page opened');
+    assert.deepEqual(left.map(u => u.replace(/^.*?(pages\/)/, '$1')), ['pages/branch.html#gh=mehrlander/web-tools&pr=1779']);
   } finally { host.remove(); delete window.__app; window.history.pushState = push; }
 });
 
@@ -416,9 +413,9 @@ test('without a token the New page says why it is empty', async () => {
   try {
     d._savedToken = () => '';
     d.openFloor('new');
-    await d.loadPages(true); await tick(2);
+    await d.loadPages(true);
     assert.match(d.pagesError, /Save a GitHub token/);
-    assert.match(host.querySelector('[data-fab-floor-page="new"]').textContent, /Save a GitHub token/);
+    await until(() => /Save a GitHub token/.test(host.querySelector('[data-fab-floor-page="new"]').textContent), 'the reason on the page');
   } finally { host.remove(); }
 });
 
@@ -465,21 +462,21 @@ test('document rows retain held and read-only Docs routing after the floor Calls
     const held = await plan('mehrlander/web-tools', 'docs/fab.md', 'docs/docs');
     assert.equal(held.open, 'docs');
     assert.equal(held.item, '8263d4f0-fab-new-page-search', 'a held document opens at its release');
-    assert.match(held.where, /held reader/);
+    assert.match(held.where, /Activity's Props/);
     const listed = await plan('mehrlander/web-tools', 'docs/APP.md');
     assert.equal(listed.item, 'doc:mehrlander/web-tools:docs/APP.md', 'a closed release or another kind does not hold it');
     assert.equal(listed.where, 'the Docs view, read only');
     assert.equal((await plan('mehrlander/budget-drs', 'docs/plan.md')).item, 'doc:mehrlander/budget-drs:docs/plan.md', 'another repo by the document index');
     const branch = await plan('mehrlander/web-tools', 'docs/APP.md', 'claude/x');
     assert.equal(branch.open, 'file', 'an unheld document on an open branch shows the branch\'s change, in the file view');
-    assert.equal(branch.where, "the app's file view at claude/x");
+    assert.equal(branch.where, "the app's file view at claude/x, as preview", 'the file view names the kind\'s resting view (FLOOR_HOMES)');
     assert.equal((await plan('mehrlander/web-tools', 'notes/scratch.md')).open, 'file', 'a document the list lacks falls to the file view');
     assert.equal((await plan('mehrlander/web-tools', 'data/b.csv')).open, 'file', 'a data file is not a document');
     // The New list's shared document routing still opens the held reader,
     // or the main document, above the retained panel.
     d.openFloor('new'); await tick(3);
     await d.openRecentRow({ key: 'held', repo: 'mehrlander/web-tools', branch: 'docs/docs', path: 'docs/fab.md' }, held);
-    assert.match(pushed.at(-1), /\?view=docs&item=8263d4f0-fab-new-page-search$/);
+    assert.match(pushed.at(-1), /\?view=props&item=8263d4f0-fab-new-page-search$/);
     assert.equal(restored, 1);
     assert.equal(d.bottom, 'new', 'the panel stays up on New');
     await d.openRecentRow({ key: 'listed', repo: 'mehrlander/web-tools', branch: 'main', path: 'docs/APP.md' }, listed);
@@ -488,7 +485,7 @@ test('document rows retain held and read-only Docs routing after the floor Calls
     await d.openRecentRow(unlisted, await d._planOf(unlisted));
     assert.match(pushed.at(-1), /\?repo=mehrlander\/web-tools-private&ref=main&file=notes\/x\.md$/, 'an unlisted document still uses the file view');
     // New lists no documents: a merged PR's documents make no targets.
-    const targets = d._mergedTargets('mehrlander/web-tools', ['docs/APP.md', 'notes/scratch.md', 'pages/branch.html'], { routes: [] }, window.RecentRenders);
+    const targets = window.RecentRenders.targets('mehrlander/web-tools', ['docs/APP.md', 'notes/scratch.md', 'pages/branch.html'], { routes: [] }, window.routeActivity);
     assert.deepEqual([...targets.map(t => t.kind + ':' + t.path)], ['page:pages/branch.html']);
   } finally { host.remove(); delete window.__app; delete window.DocReleases; window.history.pushState = push; }
 });

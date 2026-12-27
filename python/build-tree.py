@@ -18,8 +18,8 @@ these and not nested bullets):
 
 The script emits structure, links, and icons. It leaves the optional gloss
 column to be filled by hand, since a one-line "what this is" needs judgement
-the walker does not have (same split as build-board.py: the tool does the
-rollup, the human writes the prose).
+the walker does not have (the tool does the rollup, the human writes the
+prose).
 
 Usage:
   build-tree.py <root> [options]

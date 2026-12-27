@@ -13,6 +13,7 @@
 // The main mode is the one worth running. It is the only way to see, before the
 // shell change merges, whether a viewer opening a #data= toss today gets a
 // drawer titled with the file or with the app.
+import { fabParts } from '../fab-parts.mjs';
 
 const SHELL = process.env.SHELL_MODE || 'branch';
 
@@ -20,6 +21,7 @@ export default async (page) => {
   await page.waitForFunction(() => window.Alpine && document.querySelector('[x-data^="fab"]'),
     null, { timeout: 20000 });
   await page.waitForTimeout(2500);
+  await fabParts(page);
 
   const seen = await page.evaluate((shell) => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab"]'));

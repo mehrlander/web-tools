@@ -1,0 +1,45 @@
+{
+  "schema": "flow/1",
+  "title": "Outlining",
+  "repo": "mehrlander/web-tools",
+  "source": {
+    "path": "skills/outlining/SKILL.md",
+    "section": "Process"
+  },
+  "actors": [
+    {
+      "id": "skill",
+      "label": "outlining",
+      "icon": "ph-sparkle"
+    }
+  ],
+  "steps": [
+    {
+      "id": "survey-phase-one",
+      "actor": "skill",
+      "label": "Survey (phase one)",
+      "gloss": "Build the profile, then propose the entry criteria (unit, grain, dimension) for the user to approve or adjust: a line for a short source, a plan for a long one.",
+      "more": "For a measurement compared across readers or documents, fix the criteria in advance and skip the approval."
+    },
+    {
+      "id": "produce-the-outline-and-crosswalk-phase-two",
+      "actor": "skill",
+      "label": "Produce the outline and crosswalk (phase two)",
+      "gloss": "Emit entries at the chosen grain, each with its source span; the spans are the crosswalk.",
+      "more": "Leave out material that matches no criterion. A long source can fan out along the splits the profile found and be merged; step 3 checks the result whatever the strategy."
+    },
+    {
+      "id": "check-coverage",
+      "actor": "skill",
+      "label": "Check coverage",
+      "gloss": "Emit the regions that match the criteria but reach no entry."
+    },
+    {
+      "id": "check-validity",
+      "actor": "skill",
+      "label": "Check validity",
+      "gloss": "Emit the discards the intent wanted.",
+      "more": "Any such discard means the criteria were too narrow: back to phase one."
+    }
+  ]
+}

@@ -77,7 +77,7 @@ native import (the snag `shell-pin-kills-the-tab`).
 
 ### Under the toss
 
-A `#data=` toss at actual width mounts the shared file viewer directly in Toss Render. A forced-width preview frames the unified host so media queries see the requested viewport. The viewer's scoped loader follows the Web Tools selection; the shell and FAB remain on main.
+A `#data=` toss at actual width mounts the shared file viewer directly in Toss Render. A forced-width preview frames the unified host so media queries see the requested viewport. The viewer's scoped loader follows the Web Tools selection; Toss Render and the FAB remain on main.
 
 A page rendered by `pages/toss-render.html` has no query string of its own:
 by default it runs in a `blob:` frame (top mode, below, is the exception). The renderer answers the page's reads of its own
@@ -301,13 +301,10 @@ accept that its wrapper sits outside this one.
 ```js
 const text = (await this.get(this.loadBase + path)).text;   // fetch the file
 const scopedGh = new Proxy(this, { /* stamps `by:` on nested gh.load */ });
-await new Function('gh', text)(scopedGh);                    // run it as-is
+await new Function('gh', text + sourceURL)(scopedGh);        // run it, plus a sourceURL line
 ```
 
-The file is fetched and run **verbatim, with no source rewriting.** (`read()`,
-the data twin, runs a file the same way but returns its value, tries a local
-sibling file first (rule 4), and does not apply `loadBase`: data paths are
-repo-root paths.)
+The file is fetched and run **without source rewriting**: the loader only appends a last line, `//# sourceURL=<the file's address>`. That line names the file in a stack trace. (`read()`, the data twin, runs a file the same way but returns its value, tries a local sibling file first (rule 4), and does not apply `loadBase`: data paths are repo-root paths.)
 
 **We don't author modules.** A loaded file is a plain script body, not an ES
 module that the loader de-modularizes. It runs inside
@@ -477,7 +474,7 @@ keep their CDN tags on both routes.
 Two things differ from a page in this repo:
 
 - **`window.__ref` is the displayed file's version, not the library's, and
-  not the ref to read siblings at.** Under the toss shell and the budget-drs
+  not the ref to read siblings at.** Under Toss Render and the budget-drs
   app's frame it names the version the page's own file was read at. A read of
   another file in the page's repository asks the resolver,
   `window.__refFor(repo, path)`, which answers a link's selection first and
@@ -489,7 +486,7 @@ Two things differ from a page in this repo:
 - **The page brings no Alpine tag.** A deferred CDN tag starts Alpine before
   the chain has registered anything; `alpine-bundle.js` starts it after. A
   framed page sets `data-no-fab` on `<html>`, since the FAB belongs to the
-  shell.
+  framing page.
 
 Worked examples: `mehrlander/budget-drs:app/view/app.html` (the chain),
 `mehrlander/home:projects/surfacer/app/surfacer.html` (the pre-build).

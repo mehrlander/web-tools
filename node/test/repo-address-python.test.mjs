@@ -5,14 +5,10 @@
 // over the cases they used to differ on, so a change to either shows here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
+import { py } from './python.mjs';
 
-const window = {};
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(window);
-const RA = window.RepoAddress;
+const RA = loadKit('repo-address').RepoAddress;
 
 const CASES = [
   'me/proj:a.md', 'me/proj@feat/x:a/b.md', ' me.dash/a.b-c@v2:x/y.json ', 'a/b@feat/x:p',
@@ -23,19 +19,11 @@ const CASES = [
 ];
 
 test('Python and JavaScript read every address alike, and build the same GitHub URL', () => {
-  const py = JSON.parse(execFileSync('python3', ['-c', `
-import json, sys
-sys.path.insert(0, ${JSON.stringify(path.join(repoRoot, 'python'))})
-import repo_address as r
-out = []
-for s in json.loads(sys.argv[1]):
-    a = r.parse(s)
-    out.append({"a": a, "url": r.github_blob(a["repo"], a["ref"], a["path"]) if a else ""})
-print(json.dumps(out))
-`, JSON.stringify(CASES)], { encoding: 'utf8' }));
+  const read = py('python/repo_address.py', `
+[{"a": a, "url": m.github_blob(a["repo"], a["ref"], a["path"]) if a else ""} for a in map(m.parse, args)]`, { args: CASES });
   CASES.forEach((s, i) => {
     const a = RA.parse(s);
-    assert.deepEqual(py[i].a, a ? { ...a } : null, `parse ${JSON.stringify(s)}`);
-    assert.equal(py[i].url, a ? RA.github.blob(a.repo, a.ref, a.path) : '', `url ${JSON.stringify(s)}`);
+    assert.deepEqual(read[i].a, a ? { ...a } : null, `parse ${JSON.stringify(s)}`);
+    assert.equal(read[i].url, a ? RA.github.blob(a.repo, a.ref, a.path) : '', `url ${JSON.stringify(s)}`);
   });
 });

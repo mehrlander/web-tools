@@ -32,7 +32,8 @@ rendered page, which a source read cannot see. So is any name on a page that
 sets data-at from script, where a miss here may be a name made at run time.
 A `component:<name>` anchor is unchecked for the same reason, once its name is
 one the hub's registry (docs/components.csv) lists; a name no component
-registers is a miss.
+registers is a miss. That file is written on main, so a name it lacks is looked
+for in the registry of the tree as it stands.
 
 Usage:
     look-link.py anchors PAGE              the anchors a page declares, one a line
@@ -46,6 +47,9 @@ Usage:
     look-link.py save STEPS --page PAGE [--intro TEXT] [--session ID] [--branch B] [--pr N] [--dry-run]
                                            store a walkthrough once and print its
                                            short link, then the long one
+    look-link.py test ID|LINK [--out DIR] [--wait SECONDS]
+                                           open a walkthrough in a headless phone
+                                           and report every stop; exit 1 when one fails
 
 `save` reads the steps as JSON from a file, or from stdin when STEPS is '-' or
 left out, and commits them to the registry (REGISTRY, below) on main as
@@ -61,6 +65,16 @@ given is this session's own. --dry-run prints both links and commits nothing.
 A failed save prints no success link on stdout; stderr labels the embedded
 fallback as not stored.
 
+`test` is the rendered check the others leave open. It opens the link as its
+reader would, on the published site with this session's GitHub access, goes
+through the stops by the card's own arrow or Go button, and says of each whether
+its page loaded and its target was found and marked. It saves a picture of each
+stop and a contact sheet of them all (node/.preview/walkthrough-<id>/, or --out).
+A bare id is opened on the page it was saved for, as main serves it. Any other
+link is opened as given, so a branch's page is tested by the toss link
+python/showing.py prints for it with --at "look=<id>".
+The browser half is node/render/walkthrough-run.mjs.
+
 `make` prints the fragment without its '#', ready for `npm run showing -- --at`,
 and names any anchor the page does not declare on stderr, exiting 1.
 python/showing.py imports this file for the hint it prints beside a link to a
@@ -71,6 +85,7 @@ import argparse
 import base64
 import csv
 import datetime
+import io
 import json
 import os
 import posixpath
@@ -86,10 +101,13 @@ from urllib.parse import quote, urlsplit, unquote, parse_qs
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "python"))
 
-LITERAL = re.compile(r"""(?<![:\w-])data-at\s*=\s*(["'])(.*?)\1""", re.S)
-BOUND = re.compile(r"""(?:(?<=\s):|x-bind:)data-at\s*=\s*(["'])(.*?)\1""", re.S)
-OPEN = re.compile(r"""(?<![:\w-])data-at-open\s*=\s*(["'])(.*?)\1""", re.S)
-IDS = re.compile(r"""(?<![:\w-])id\s*=\s*(["'])([^"'\s]+)\1""")
+# These open on their literal text and look back from there. With the lookbehind
+# first, the engine tries every character of a page, which took most of the time
+# of a showing.py run.
+LITERAL = re.compile(r"""data-at(?<![:\w-]data-at)\s*=\s*(["'])(.*?)\1""", re.S)
+BOUND = re.compile(r"""data-at(?:(?<=\s:data-at)|(?<=x-bind:data-at))\s*=\s*(["'])(.*?)\1""", re.S)
+OPEN = re.compile(r"""data-at-open(?<![:\w-]data-at-open)\s*=\s*(["'])(.*?)\1""", re.S)
+IDS = re.compile(r"""id(?<![:\w-]id)\s*=\s*(["'])([^"'\s]+)\1""")
 WALKTHROUGHS = re.compile(r"""<script\b[^>]*\bid\s*=\s*["']look-walkthroughs["'][^>]*>(.*?)</script>""", re.S | re.I)
 SCRIPTED = re.compile(r"""dataset\.at\s*=|setAttribute\(\s*["']data-at["']""")
 # Loading the kit, not mentioning it: a gh.load call, the kit's own assignment
@@ -160,7 +178,7 @@ def read_page(text, page=None):
     }
 
 
-def read_source(page):
+def read_source(page, fresh=False):
     """Read the page and the components its registry says it mounts, transitively.
 
     Component anchors are declarations too. Do not collect every component in
@@ -171,14 +189,37 @@ def read_source(page):
     info = read_page(path.read_text(encoding="utf-8"), path.as_posix())
     resolved = path.resolve()
     root = next((p for p in resolved.parents if (p / "docs/components.csv").is_file()), None)
-    if root is None:
-        return info
-    relative = resolved.relative_to(root).as_posix()
-    registry = root / "docs/components.csv"
-    with registry.open(encoding="utf-8", newline="") as f:
-        rows = list(csv.DictReader(f))
+    if root is not None:
+        info["checkout"] = (root, resolved.relative_to(root).as_posix())
+        read_mounted(info, (root / "docs/components.csv").read_text(encoding="utf-8"))
+        if fresh:
+            read_fresh(info)
+    return info
+
+
+def read_fresh(info):
+    """Read the mounted components again, from the registry of the tree as it
+    stands. docs/components.csv is written on main, so on a branch it lacks what
+    the branch adds. The builder takes about a second, so it runs once per page,
+    for a listing or an anchor the file does not account for. True if it ran."""
+    root = info.get("checkout", (None,))[0]
+    builder = root and root / "node/build/components-index.mjs"
+    if info.get("fresh") or not builder or not builder.is_file():
+        return False
+    info["fresh"] = True
+    try:
+        out = subprocess.run(["node", str(builder), "--print"], cwd=root, capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    read_mounted(info, out.decode("utf-8"))
+    return True
+
+
+def read_mounted(info, registry):
+    root, relative = info["checkout"]
+    rows = list(csv.DictReader(io.StringIO(registry, newline="")))
     if rows and not {"path", "mounted_by", "names"}.issubset(rows[0]):
-        return info
+        return
     info["components"] = {name for row in rows for name in row.get("names", "").split(";") if name}
     reached = {relative}
     pending = True
@@ -197,7 +238,6 @@ def read_source(page):
             part = read_page(candidate.read_text(encoding="utf-8"), source)
             for key in ("names", "prefixes", "ids"):
                 info[key].update(part[key])
-    return info
 
 
 # A component anchor names an Alpine component by the name x-data mounts it
@@ -220,6 +260,11 @@ def component_names():
 
 def resolve(info, at):
     """How an anchor resolves against a page's source, or None for a miss."""
+    how = resolve_in(info, at)
+    return resolve_in(info, at) if how is None and read_fresh(info) else how
+
+
+def resolve_in(info, at):
     if at.startswith(("text:", "css:")):
         return "unchecked"
     if at.startswith("component:"):
@@ -450,12 +495,16 @@ def working_branch(cwd="."):
 
 
 def git(repo, *args, env=None, inp=None, check=True):
+    # Bytes in, so Windows does not turn LF into CRLF on the way to hash-object;
+    # the output is decoded as text mode would, line endings included.
     try:
-        r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, input=inp,
-                           encoding="utf-8", timeout=120 if args[0] in ("clone", "fetch", "push") else 30,
+        r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True,
+                           input=None if inp is None else inp.encode("utf-8"),
+                           timeout=120 if args[0] in ("clone", "fetch", "push") else 30,
                            env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "Never", **(env or {})})
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"git {args[0]} timed out") from None
+    r.stdout, r.stderr = (b.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n") for b in (r.stdout, r.stderr))
     if check and r.returncode:
         raise RuntimeError(f"git {' '.join(args)} failed: {r.stderr.strip()}")
     return r
@@ -529,7 +578,7 @@ def push(repo, path, body, message, attempts=5):
             if attempt:
                 git(work, "fetch", "-q", "--depth=1", "--filter=blob:none", "origin", "main")
             tip = git(work, "rev-parse", "origin/main").stdout.strip()
-            if git(work, "ls-tree", "--name-only", tip, "--", path).stdout.strip():
+            if git(work, "ls-tree", "-z", "--name-only", tip, "--", path).stdout.strip():
                 if git(work, "show", f"{tip}:{path}").stdout == body:
                     return
                 raise RuntimeError(f"{path} already exists with different content; refusing to replace it")
@@ -588,6 +637,12 @@ def validate_steps(steps):
                 raise ValueError(f"step {i}: {key} must be text")
         if not (step.get("at", "").strip() or step.get("say", "").strip()):
             raise ValueError(f"step {i} needs an `at` or a `say`")
+        page, inside = address(step.get("page"))
+        if page:
+            fixed = {**step, "page": page, "at": step.get("at", "").strip() or inside}
+            raise ValueError(f"step {i}: `page` takes a page alone; `<page>!<anchor>` is read only in `at`, and in "
+                             f"`page` it opens an address that does not exist. Write "
+                             + json.dumps({k: fixed[k] for k in ("page", "at", *step) if fixed[k]}, ensure_ascii=False))
         if len(" ".join(step.get("say", "").split())) > 500:
             raise ValueError(f"step {i}: say exceeds the runtime's 500-character limit")
         if "tap" in step and not isinstance(step["tap"], (bool, str)):
@@ -676,6 +731,53 @@ def save(o):
     return 0
 
 
+LOOK_KEY = re.compile(r"(?:[#&]|%23|%26)(?:show|tap|walkthrough|steps|intro|look)=", re.I)
+
+
+def stored(look_id):
+    """A saved walkthrough's record, from the registry's main."""
+    path = store_path(look_id)
+    try:
+        r = subprocess.run(["gh", "api", "-H", "Accept: application/vnd.github.raw+json",
+                            f"repos/{REGISTRY}/contents/{path}?ref=main"],
+                           capture_output=True, text=True, encoding="utf-8", timeout=60)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"gh api timed out while reading {path}") from None
+    if r.returncode:
+        raise RuntimeError(f"no walkthrough {look_id}: {REGISTRY} has no {path}" if "HTTP 404" in r.stderr
+                           else (r.stderr or r.stdout).strip() or f"gh api exited {r.returncode}")
+    return json.loads(r.stdout)
+
+
+def test_link(target, read=stored):
+    """The link a test opens: a stored id on the page it was saved for, else the
+    link itself, whole or from the site root."""
+    t = target.strip()
+    t = re.sub(r"^#?look=", "", t)
+    if re.fullmatch(r"\d{6}-[a-z0-9]{6}", t):
+        return page_link(read(t)["page"], "look=" + t)
+    if not re.match(r"https?://", t):
+        t = SITE + t.lstrip("/")
+    if not t.startswith(SITE):
+        raise ValueError(f"a look link opens a page under {SITE}")
+    if not LOOK_KEY.search(t):
+        raise ValueError("that link asks for no walkthrough: its fragment has no look=, steps=, show= or the like")
+    return t
+
+
+def test(o):
+    runner = ROOT / "node/render/walkthrough-run.mjs"
+    try:
+        link = test_link(o.target)
+        if not runner.is_file() or not (ROOT / "node_modules/playwright").is_dir():
+            raise RuntimeError(f"the browser half is not installed; run `npm run setup` in {ROOT}")
+        cmd = ["node", str(runner), link, "--wait", str(o.wait)] + (["--out", str(Path(o.out).resolve())] if o.out else [])
+        return subprocess.run(cmd).returncode
+    except (OSError, ValueError, KeyError, RuntimeError) as e:
+        print(f"! {e}", file=sys.stderr)
+        return 2
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Make a look link for a page and check its anchors.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -704,15 +806,25 @@ def main(argv=None):
     v.add_argument("--branch", help="the branch the walkthrough shows; default this checkout's, unless main")
     v.add_argument("--pr", type=int, help="the pull request the walkthrough shows")
     v.add_argument("--dry-run", action="store_true", help="print both links and commit nothing")
+    t = sub.add_parser("test", help="open a walkthrough in a headless phone and report every stop",
+                       description="Open a walkthrough as its reader would and report every stop. Exits 0 when all "
+                       "pass, 1 when one fails, 2 when nothing could be tested.")
+    t.add_argument("target", help="a saved walkthrough's id, or a look link in quotes, a toss of a branch's page included")
+    t.add_argument("--out", help="the folder for the pictures and report.json; default node/.preview/walkthrough-<id>")
+    t.add_argument("--wait", type=float, default=40, help="the most seconds a stop's page may take to load (40)")
     o = ap.parse_args(argv)
+
+    if o.cmd == "test":
+        return test(o)
 
     if o.cmd == "save":
         return save(o)
 
     if o.cmd == "anchors":
-        info = read_source(o.page)
+        info = read_source(o.page, fresh=True)
         if o.json:
-            print(json.dumps({k: sorted(v) if isinstance(v, set) else v for k, v in info.items()}, indent=2))
+            print(json.dumps({k: sorted(v) if isinstance(v, set) else v for k, v in info.items()
+                              if k not in ("checkout", "fresh")}, indent=2))
             return 0
         for n in sorted(info["names"]):
             print(f"{n}\tname")

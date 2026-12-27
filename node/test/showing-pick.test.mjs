@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
+import { py } from './python.mjs';
 
 const SCRIPT = path.join(repoRoot, 'python/showing.py');
 const ZERO = '0'.repeat(40);
@@ -34,13 +35,13 @@ function run(files, extra = []) {
 }
 
 test('UTF-8 subprocess output and failure messages survive a Windows text decoder', () => {
-  // Use real child pipes: only the locale-selected decoder is changed, so
-  // PYTHONUTF8 in the test runner cannot hide an implicit encoding in sh().
+  // Use real child pipes: only the encoding the locale names is changed, and
+  // UTF-8 mode is off, since either would hide an implicit encoding in sh().
   const probe = `
 import json, runpy, sys
 from unittest.mock import patch
 showing = runpy.run_path(sys.argv[1])
-with patch('subprocess._text_encoding', return_value='cp1252'):
+with patch('locale.getencoding', return_value='cp1252'):
     output = showing['sh'](sys.executable, '-c',
         "import sys; sys.stdout.buffer.write(bytes.fromhex('20f09fa58fff20'))")
     try:
@@ -54,7 +55,7 @@ with patch('subprocess._text_encoding', return_value='cp1252'):
 print(json.dumps([output, failure]))
 `;
   const output = execFileSync('python3', ['-c', probe, SCRIPT], {
-    cwd: repoRoot, encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' },
+    cwd: repoRoot, encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '0' },
   });
   assert.deepEqual(JSON.parse(output), ['🥏�', '🥏�'],
     'decode UTF-8 on stdout and stderr, replace malformed bytes, and trim surrounding whitespace');
@@ -85,7 +86,7 @@ test('a lib change resolves to a toss of the page that draws it, which is the ca
   const d = run('lib/alpineComponents/estate.js,dist/web-tools.js');
   assert.equal(d.case, 'page');
   const app = d.links.find(l => l.page === 'app/index.html');
-  assert.ok(app, 'the app is the subject, since app-routes.csv declares the file as its code');
+  assert.equal(app?.via, 'declared route', 'the app is the subject, since app-routes.csv declares the file as its code');
   // The toss supersedes ?use= as the preview link (docs/showing-consolidation.md):
   // tossed at the branch, the untouched page boots the branch's library.
   assert.equal(app.url, `https://mehrlander.github.io/web-tools/pages/toss-render.html?top#gh=mehrlander/web-tools@${Z12}:app/index.html`);
@@ -120,9 +121,9 @@ test('a shared reader is offered to each page, and the one route that draws it i
   const app = d.links.find(l => l.page === 'app/index.html');
   assert.equal(app.view, 'sessions');
   assert.equal(pageQuery(app.url).get('view'), 'sessions');
-  const explicit = run('lib/kits/session-render.js,dist/web-tools.js', ['--query', 'view=sessions']);
+  const explicit = run('lib/kits/session-render.js,dist/web-tools.js', ['--query', 'view=stage']);
   const link = explicit.links.find(l => l.page === 'app/index.html');
-  assert.equal(pageQuery(link.url).get('view'), 'sessions', 'the requested view reaches the shared reader');
+  assert.deepEqual(pageQuery(link.url).getAll('view'), ['stage'], 'the requested view reaches the shared reader');
 });
 
 test('a page file resolves to the toss at the branch', () => {
@@ -310,11 +311,11 @@ test('a kit change reaches its demo, which gh.loads the kit like any page', () =
 });
 
 test('a lib file only a relative script tag loads is tossed on that page', () => {
-  // page-skips-the-loader-ignores-use: transform.html loads its workbench with
-  // a bare <script src>, so ?use= showed main's code with no error.
-  const d = run('lib/alpineComponents/transform-workbench.js,dist/web-tools.js');
+  // page-skips-the-loader-ignores-use: a page that loads its kit with a bare
+  // <script src> shows main's code under ?use=, with no error.
+  const d = run('lib/kits/doc-growth.js,dist/web-tools.js');
   assert.equal(d.case, 'page');
-  assert.deepEqual(d.links.map(l => l.page), ['pages/transform.html']);
+  assert.deepEqual(d.links.map(l => l.page), ['pages/doc-growth.html']);
 });
 
 test('lib without a rebuilt pre-build warns, since the page loads dist at the link\'s commit', () => {
@@ -389,7 +390,8 @@ test('a page in a repo without the renderer is tossed by web-tools\' renderer', 
 // read. `git commit-tree` on the empty tree makes a dangling orphan commit: it
 // shares no ancestor with HEAD, so `orphan...HEAD` fails with "no merge base",
 // which is the same failure the sandbox's shallow clone produces every run.
-// Nothing is written: no ref moves and the working tree is untouched.
+// No ref moves and the working tree is untouched; the commit object stays in the
+// store with nothing naming it, until git collects it.
 //
 // The identity is passed in rather than inherited. `commit-tree` writes a
 // commit object and so demands an author, and a CI runner has no git identity
@@ -412,7 +414,7 @@ test('a page that routes on its own hash is warned about, and --at answers it', 
   assert.equal(bare.case, 'page');
   assert.ok(bare.warnings.some(w => /location\.hash/.test(w) && /--at/.test(w)),
     'the warning names the risk and the flag: ' + JSON.stringify(bare.warnings));
-  assert.ok(!bare.links[0].url.includes('#gh=mehrlander/web-tools&pr='),
+  assert.ok(bare.links[0].url.endsWith(':pages/branch.html'),
     'and the bare link carries no address');
 
   const at = run('pages/branch.html', ['--at', 'gh=owner/repo&pr=12']);
@@ -617,7 +619,7 @@ test('on a lagging branch a changed page is addressed at the branch, with pinned
 });
 
 test('while main cannot read path entries, a lib change is the toss at the branch', () => {
-  const d = run('lib/alpineComponents/estate.js,dist/web-tools.js', ['--overlay', 'no']);
+  const d = run('lib/alpineComponents/estate.js,dist/web-tools.js', ['--overlay', 'no', '--behind', '2']);
   assert.equal(d.case, 'page');
 });
 
@@ -712,9 +714,8 @@ test('once main reads it, a link names the branch beside its commit', () => {
 // vocabularies cannot drift: every case it can emit is a key of the toss row's
 // `handles` in docs/showing-mechanisms.csv, and every glyph it prints is a row.
 test('the cases the script emits are the toss row\'s, and its glyphs name rows', () => {
-  const src = readFileSync(SCRIPT, 'utf8');
-  const cases = [...(src.match(/^CASES = \(([^)]*)\)/m)?.[1] || '').matchAll(/"([\w-]+)"/g)].map(m => m[1]);
-  const glyphs = [...(src.match(/^GLYPH = \{([^}]*)\}/m)?.[1] || '').matchAll(/"([\w-]+)":/g)].map(m => m[1]);
+  const { cases, glyphs } = py('python/showing.py', '{"cases": list(m.CASES), "glyphs": list(m.GLYPH)}');
+  assert.ok(glyphs.length);
   const rows = parseCsv(readFileSync(path.join(repoRoot, 'docs/showing-mechanisms.csv'), 'utf8'));
   const toss = rows.find(r => r.key === 'toss');
   assert.ok(toss, 'the table has a toss row');

@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { RealGH, repoRoot } from './bootstrap.mjs';
 
 const read = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
 const w0 = {};
@@ -39,16 +39,16 @@ test('a bin counts API calls by caller, with 304s and failures, and folds caller
   assert.deepEqual(T.addBins({}, rows, { step: 60, callers: false })['1970-01-01T10'].callers, undefined);
 });
 
-test('callerRows sums a range busiest first, and the hours store drops callers past a week', () => {
+test('callerRows sums a range busiest first, and the hours store prunes past 7 days', () => {
   const h = {};
   const at = (t, caller, status = 200) => ({ t, url: API, status, caller });
-  T.addBins(h, [at(20 * D, 'a.js'), at(20 * D + H, 'b.js'), at(20 * D + H, 'b.js', 304), at(10 * D, 'old.js')], { step: 60 });
+  T.addBins(h, [at(20 * D, 'a.js'), at(20 * D + H, 'b.js'), at(20 * D + H, 'b.js', 304), at(15 * D, 'mid.js'), at(10 * D, 'old.js')], { step: 60 });
   const now = 20 * D + 2 * H;
   assert.deepEqual(T.callerRows(h, now, 'day'), [{ who: 'b.js', calls: 2, n304: 1, failed: 0 }, { who: 'a.js', calls: 1, n304: 0, failed: 0 }]);
-  assert.deepEqual(T.callerRows(h, now, 'week').map(r => r.who), ['b.js', 'a.js'], 'ten days back is outside a week');
-  T.pruneBins(h, now, { step: 60, keep: T.keepFor('hours'), callersKeep: T.CALLERS_KEEP });
-  assert.equal(h['1970-01-11T00'].callers, undefined, 'the old bin loses its callers');
-  assert.equal(h['1970-01-11T00'].calls, 1, 'and keeps its count');
+  assert.deepEqual(T.callerRows(h, now, 'week').map(r => r.who), ['b.js', 'a.js', 'mid.js'], 'five days back is within a week');
+  T.pruneBins(h, now, { step: 60, keep: T.keepFor('hours') });
+  assert.equal(h['1970-01-11T00'], undefined, 'ten days back is pruned from the 7-day hours store');
+  assert.ok(h['1970-01-16T00'].callers, 'five days back keeps its callers');
   assert.ok(h['1970-01-21T00'].callers);
 });
 
@@ -79,6 +79,7 @@ test('tripwires flag a repeated URL, a failure streak and a burst, each naming i
   assert.match(b.detail, /100 calls in a minute against 20 a minute .*kits\/waiting\.js 70, kits\/inquiries\.js 30/);
   assert.deepEqual(T.tripwires(many, now, { baseline: 30 }), [], 'a busy hour raises the bar');
   assert.deepEqual(T.tripwires(many.map(e => ({ ...e, t: e.t - 2 * MIN })), now), [], 'only the last minute counts');
+  assert.deepEqual(T.tripwires(many.map((e, i) => ({ ...e, url: 'https://api.github.com/graphql', op: 'Q' + i })), now, { baseline: 0 }), [], 'calls the baseline leaves out raise no burst');
 });
 
 test('counterBaseline is the mean of the browser\'s own calls a minute over the hour before', () => {
@@ -160,11 +161,19 @@ test('__ghRateWait is the time to the reset while the counter reads 0, from this
   assert.equal(win.__ghRateWait(), 0);
 });
 
-test('gh-api names loaded files with a sourceURL, and an explicit caller lasts only for the fetch call', () => {
-  const src = read('lib/gh-api.js');
-  assert.match(src, /new Function\('gh', text \+ '\\n\/\/# sourceURL=' \+ sourceName\(/);
-  assert.equal((src.match(/sourceURL=/g) || []).length, 2, 'load() and read()');
-  assert.match(src, /window\.__ghCaller = caller;\s*try \{ return fetch\(url, \{ headers: this\.headers, \.\.\.init \}\); \} finally \{ window\.__ghCaller = was; \}/);
+test('gh-api names loaded files with a sourceURL, and an explicit caller lasts only for the fetch call', async (t) => {
+  const gh = new RealGH({ repo: 'o/r' });
+  gh.get = async () => ({ text: "throw new Error('inside')" });
+  for (const how of ['load', 'read']) {
+    await assert.rejects(gh[how]('lib/kits/a.js?v=3'), (e) => /\(lib\/kits\/a\.js:\d+:\d+\)/.test(e.stack), how);
+  }
+  const win = globalThis.window = { __ghCaller: 'outer' }, seen = [];
+  t.after(() => { delete globalThis.window; });
+  t.mock.method(globalThis, 'fetch', async (url, init) => { seen.push([win.__ghCaller, 'caller' in init]); return new Response('{}', { headers: { 'content-type': 'application/json' } }); });
+  const asked = gh.req('commits', { caller: 'kits/waiting.js' });
+  assert.deepEqual(seen, [['kits/waiting.js', false]]);
+  assert.equal(win.__ghCaller, 'outer', 'put back before the answer comes');
+  await asked;
 });
 
 // ── The log reports each tripwire once ───────────────────────────────────

@@ -1,0 +1,80 @@
+{
+  "schema": "flow/1",
+  "title": "Scour",
+  "repo": "mehrlander/web-tools",
+  "source": {
+    "path": "skills/scour/SKILL.md",
+    "section": "Process"
+  },
+  "actors": [
+    {
+      "id": "skill",
+      "label": "scour",
+      "icon": "ph-sparkle"
+    }
+  ],
+  "steps": [
+    {
+      "id": "propose-the-run",
+      "actor": "skill",
+      "label": "Propose the run",
+      "gloss": "Propose the run by the fan-out skill.",
+      "more": "State the number of seeds and search calls in the proposal. Name the checker: an agent that did not fetch a site re-fetches a sample of its pages and confirms its Cited findings. The site folders stand in for fan-out's findings files, and `roster.json` for its merged CSV.",
+      "artifacts": [
+        {
+          "kind": "skill",
+          "label": "fan-out",
+          "path": "skills/fan-out/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "seed",
+      "actor": "skill",
+      "label": "Seed",
+      "gloss": "Seed with the number of search calls named in the proposal.",
+      "more": "Choose seeds that differ in kind of organization: name a kind, such as agencies, associations or think tanks, in each seed query."
+    },
+    {
+      "id": "enumerate",
+      "actor": "skill",
+      "label": "Enumerate",
+      "gloss": "Enumerate with Wayback CDX the host of each seed, or in later rounds of each promoted site.",
+      "more": "First probe whether this machine reaches `web.archive.org`, by the wayback skill. When the probe returns status `000`, use another route the wayback skill names, or plan without Wayback CDX.",
+      "artifacts": [
+        {
+          "kind": "skill",
+          "label": "wayback",
+          "path": "skills/wayback/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "read",
+      "actor": "skill",
+      "label": "Read",
+      "gloss": "Read pages of each site with WebFetch, in the reading order under Rules.",
+      "more": "Ask WebFetch for the page text and every link with its anchor text. Fill each page's frontmatter from that answer."
+    },
+    {
+      "id": "collect-leads",
+      "actor": "skill",
+      "label": "Collect leads",
+      "gloss": "Collect leads from each page read, up to 10 from one site.",
+      "more": "Include the host of any link whose anchor text or URL names the subject, whether or not the page that holds it is relevant."
+    },
+    {
+      "id": "promote",
+      "actor": "skill",
+      "label": "Promote",
+      "gloss": "Promote a lead to a site when pages from two different sites name it."
+    },
+    {
+      "id": "repeat",
+      "actor": "skill",
+      "label": "Repeat",
+      "gloss": "Repeat from step 3 with the promoted leads.",
+      "more": "Stop when a round promotes nothing. When the next round would exceed the approved agents or cost, stop and propose that round."
+    }
+  ]
+}
