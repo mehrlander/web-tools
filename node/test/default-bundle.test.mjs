@@ -44,8 +44,8 @@ test('the copies are the plugin-copies rule\'s outputs, byte for byte', () => {
   assert.ok(!B.isOriginal('someone/else', B.COPIES[0].copyOf));
 });
 
-test('every hook a part names is a plugin hook file', () => {
-  for (const p of B.PARTS) for (const h of p.hooks) {
+test('every hook or script a part names exists', () => {
+  for (const p of [...B.PARTS, { path: 'the bundle', hooks: [B.WATCH] }]) for (const h of p.hooks) {
     assert.ok(B.HOOKS[h], p.path + ' names unknown hook ' + h);
     assert.ok(existsSync(path.join(repoRoot, B.HOOKS[h].path)), B.HOOKS[h].path + ' is missing');
   }

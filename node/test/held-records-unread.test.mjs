@@ -136,7 +136,8 @@ test('the Props tab names the record that did not read, and its count is not the
   const none = await props(ONE, { 'doc-holds/aaaa1111-one.json': LIMIT() });
   assert.equal(none.badge, '?');
   assert.doesNotMatch(none.sees, /No documentation is held/);
-  assert.match(none.sees, /Not every held document could be read\./);
+  assert.match(none.sees, /1 record could not be read: aaaa1111-one/);
+  assert.doesNotMatch(none.sees, /Not every held document/, 'the failure is said once, over the list');
   assert.match((await props({})).sees, /No documentation is held\./);
 });
 
