@@ -21554,6 +21554,13 @@
 ],[],[]],
 
 ["comment",[
+"One box of the nest: a layer, or a part of the session the events do not",
+"track (`boxes` entries without a `layer`), which keeps a neutral edge. On a",
+"narrow pane it is one line, name and `short` lifetime, so the picture",
+"fits one phone screen; what it holds is in the detail below."
+],[],[]],
+
+["comment",[
 "── Lifetimes ──────────────────────────────────────────────────",
 "The layers a web session runs on and what each event does to",
 "them, from docs/environment/lifetimes.json. A List and detail:",
@@ -21565,10 +21572,17 @@
 ],[],[]],
 
 ["comment",[
+"What sits inside what: a box per layer, inside the box of",
+"what holds it, each with its lifetime and its items. The",
+"edge takes the picked event's effect, as every mark on the",
+"tab does."
+],[],[]],
+
+["comment",[
 "The events, one line each. The dot columns are the",
 "layers, in the order the detail lists them; the head",
 "row names them. The trigger is the name's tip here and",
-"a line in the detail. The tab's opening diagram: a",
+"a line in the detail. A",
 "matrix of events by layers, unchanged on a phone."
 ],[],[]],
 
@@ -21617,6 +21631,8 @@
 "brought in from the right; a lane's bar counts only when no mark or",
 "arrow is lit, since it can run the whole week."
 ],[],[]],
+
+["comment","The nest's boxes, each layer's filled in from its own row and items.",[],[]],
 
 ["comment",[
 "The items a layer holds. Each carries one arrival, the icon before its",

@@ -1862,17 +1862,17 @@
    "path": "lib/alpineComponents/map-lifetimes.js",
    "layer": "component",
    "family": "alpineComponents/map-lifetimes",
-   "lines": 423,
-   "bytes": 30646,
+   "lines": 469,
+   "bytes": 33885,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 27289,
-     "gz": 6335
+     "raw": 30124,
+     "gz": 6795
     },
     "lib": {
-     "raw": 27289,
-     "gz": 6335
+     "raw": 30124,
+     "gz": 6795
     }
    },
    "reads": [
