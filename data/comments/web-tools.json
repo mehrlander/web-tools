@@ -3050,13 +3050,6 @@
 ],[],[]],
 
 ["comment",[
-"iOS Safari zooms a page when an input whose text is under 16px takes focus, and",
-"leaves it zoomed. maximum-scale=1 on the TOP document's viewport tag stops that,",
-"and iOS ignores it for pinch zoom. iOS only, since Android Chrome does honor it for",
-"a pinch (kits/annotate.js does the same for its note box)."
-],[],[]],
-
-["comment",[
 "Ctrl or Cmd+R reads the view's caches again, for a view whose caches the shell",
 "keeps (VIEW_CACHES): one listing of state/ and any file that moved. A crawl, which",
 "may write, is State's own Refresh and never this key. kits/view-declarations.js",
@@ -8820,7 +8813,10 @@
 "pane never scrolls and anything taller scrolls inside its container."
 ],[],[]],
 
-["comment","The figure area's own size, which every form draws to.",[],[]],
+["comment",[
+"The figure area's own size, which every form draws to. A narrow one",
+"starts on families: its files would stand closer than a finger can tell apart."
+],[],[]],
 
 ["comment",[
 "What a layer pill counts is what the form draws a mark for: files in the",
@@ -9005,6 +9001,8 @@
 "Repulsion stops at a few spacings, so a file with no edges is not",
 "pushed to the border by every other node in the graph."
 ],[],[]],
+
+["comment","The settled ball fills a narrow figure from edge to edge.",[],[]],
 
 ["comment",[
 "The heaviest are labelled first, and a label that would cover one",
@@ -9735,6 +9733,8 @@
 "Node labels use x-text. The ranked pair buttons offer the same action as the curves."
 ],[],[]],
 
+["comment","A cell marked by a first touch, named before it opens.",[],[]],
+
 ["comment",[
 "Coverage's opening diagram: a bar per repository the index read, as long",
 "as its files of the kinds the index checks for isolation against the",
@@ -9779,6 +9779,10 @@
 "repository leaves unresolved; the same segment again lets it go."
 ],[],[]],
 
+["comment","On one column the list is under the bars, so a pick goes to it.",[],[]],
+
+["comment","The pane alone is moved: a short list would carry the app's own frame.",[],[]],
+
 ["comment","read now: the control tapped may be gone by then, and with it the way to the root",[],[]],
 
 ["comment","A role's name with no groupby is an address from before Program came first.",[],[]],
@@ -9788,6 +9792,14 @@
 ["comment",[
 "Programs answer for the inquiries alone, so a search or a subject,",
 "which reach every item, show the table instead."
+],[],[]],
+
+["comment","a marked cell belongs to the grid it was marked in",[],[]],
+
+["comment",[
+"A pair's cell is narrower than a fingertip and the column heads are",
+"marks alone, so a first touch marks the cell and names its pair, and the",
+"button under the grid or a second touch opens it. A pointer opens at once."
 ],[],[]],
 
 ["comment","looked up first: the redraw can remove the tapped control",[],[]],
@@ -13324,6 +13336,12 @@
 ],[],[]],
 
 ["comment",[
+"The phone's Table folds its three chip rows behind one button (kits/",
+"estate-table.js). A row whose filter is set stays, so no filter in force",
+"is out of sight."
+],[],[]],
+
+["comment",[
 "Session or edge. Branches have a Table of their own on the Branches view;",
 "the shell sends an old `grain=branch` address there, and any other grain",
 "reads as the default."
@@ -13586,6 +13604,16 @@
 "selector is a control that does nothing on a phone and says nothing about",
 "why. Named once here because two places have to agree about it: the guard,",
 "and the test that reads the template back."
+],[],[]],
+
+["comment",[
+"iOS Safari zooms a page when an input whose text is under 16px takes focus, and",
+"leaves it zoomed. maximum-scale=1 on the TOP document's viewport tag stops that,",
+"and iOS ignores it for pinch zoom. iOS only, since Android Chrome does honor it for",
+"a pinch (kits/annotate.js does the same for its note box). Here because every page",
+"that is not framed loads this file, the app among them, and a page framed in the",
+"app is under the app's own tag. An iPad names itself a Macintosh with touch",
+"(kits/browser-kind.js, which a page of its own does not load)."
 ],[],[]],
 
 ["comment",[
@@ -14099,6 +14127,11 @@
 "The --fab-bottom a page framed by this renderer sets for its own",
 "launcher (toss-render.html, announceMark), '' for none: the disc rests",
 "on it, and on the footer under it, while the floor panel is closed."
+],[],[]],
+
+["comment",[
+"Counts a page's changes to its own --fab-bottom, which the style below reads",
+"again on each: the page says so with the window event 'web-tools:foot'."
 ],[],[]],
 
 ["comment","The tab the panel showed last, which the menu's Panel label reopens.",[],[]],
@@ -16733,6 +16766,11 @@
 ],[],[]],
 
 ["comment",[
+"The width is measured whenever the tab has one: a hidden tab has none,",
+"and says nothing. It is held only where the figure is drawn to it."
+],[],[]],
+
+["comment",[
 "The tabs in FLOOR_VIEWS order (the CSV keeps it), each with its counts of",
 "fields and of the distinct sources they read."
 ],[],[]],
@@ -16746,6 +16784,11 @@
 "A file with a fixed path in a named repository opens on GitHub, at the",
 "branch its key names. One with a {placeholder} in it names no single",
 "file, and one its note says main may lack has nothing sure to open."
+],[],[]],
+
+["comment",[
+"Below lg the head row holds under the Map's own strips, opaque over",
+"the rows that pass beneath it."
 ],[],[]],
 
 ["comment","The picked tab's flow, as SVG markup for x-html.",[],[]]
@@ -17275,7 +17318,9 @@
 
 ["comment",[
 "data-pattern and data-part name a Card grid's parts (data/ui-units/codebook.md);",
-"nothing at runtime reads them."
+"nothing at runtime reads them.",
+"A column alone, a phone's, draws a card as a row, a small screenshot beside",
+"the name and controls, and full width once its live page or source is open."
 ],["data/ui-units/codebook.md"],[]],
 
 ["comment",[
@@ -18704,6 +18749,8 @@
 "that names questions."
 ],[],[]],
 
+["comment","When the record opened and when it last moved.",[],[]],
+
 ["comment","Text cut at a word.",[],[]],
 
 ["comment",[
@@ -18773,6 +18820,11 @@
 "with no questions has the parts alone, over its text."
 ],[],[]],
 
+["comment",[
+"A record with no questions leaves its text little of a phone, so",
+"there the parts keep one line that scrolls, the dates at its end."
+],[],[]],
+
 ["comment","THE OPEN ROW",[],[]],
 
 ["comment","On a phone the list stays in view as its numbers",[],[]],
@@ -18807,6 +18859,13 @@
 "answers, over the step itself. The way to answer stands beside the",
 "holders, clear of the page's launcher at the right. A closed",
 "record's last words take two lines on a phone, whole in the Timeline."
+],[],[]],
+
+["comment",[
+"A record with no questions scrolls as one on a phone, so its Next is at",
+"the end: one line of it, the holder and the first words, stays at the",
+"frame's foot and a tap goes to the whole. The band covers the line",
+"once it is reached."
 ],[],[]],
 
 ["comment",[
@@ -18894,6 +18953,8 @@
 ],[],[]],
 
 ["comment","The Owner chip above the step names its subject, so the step starts at the verb.",[],[]],
+
+["comment","The step as words alone, for a line that a tap opens whole.",[],[]],
 
 ["comment","The step's own date, where the log has moved on without one.",[],[]],
 
@@ -21464,6 +21525,11 @@
 "square opens the source's own panel. Phone behaviour: squares wrap."
 ],[],[]],
 
+["comment",[
+"A moment's name goes to its group in the list below, which has groups",
+"only in the order By when."
+],[],[]],
+
 ["comment","Sorted by when, the first row of each moment carries its heading.",[],[]],
 
 ["comment","The questions under their verdicts, in the verdicts' order.",[],[]],
@@ -21509,6 +21575,11 @@
 ],[],[]],
 
 ["comment",[
+"On a phone a tap in the boxes leaves the list with that box's terms,",
+"so the reader stays by the boxes and not screens below them."
+],[],[]],
+
+["comment",[
 "A row is a term, toned as in the sets above, with a line for each",
 "of its senses. A retired word is struck and points to the",
 "word that replaced it."
@@ -21533,6 +21604,11 @@
 ],[],[]],
 
 ["comment",[
+"The terms of the box a phone tapped, until a search, a filter, a link or",
+"the chip above the list ends it."
+],[],[]],
+
+["comment",[
 "Glossary (map-glossary-beside): the terms each term says to read",
 "beside it (`cf`), one box per term with the terms it is read beside; a",
 "term is toned by `general`, whether its plain sense is",
@@ -21542,6 +21618,11 @@
 ["comment",[
 "Each pointer is drawn once, in the box of the term with the most",
 "pointers not yet drawn."
+],[],[]],
+
+["comment",[
+"Up only where the terms would start below the screen's middle, and",
+"then only to there, so the boxes stay in view over them."
 ],[],[]]
 ]],
 ["lib/alpineComponents/map-harness.js",[
@@ -21614,10 +21695,9 @@
 "what it means, then what runs on it, a matcher where Claude Code takes",
 "one, the files the dispatcher runs, and the commit hook's rules, listed",
 "open under pre-commit. A Claude Code event also links to its section of",
-"the hooks reference and names the release that added it. In a pane under",
-"42rem (@max-2xl: a phone, or the docked deck's narrow pane) the event's",
-"sentence wraps, and its files keep one line per item and scroll sideways",
-"as a unit, as the pill strips do. Files stand under the matcher they are",
+"the hooks reference and names the release that added it. Its sentence, its",
+"files and the rules' sentences all wrap to the pane, so none is read by",
+"dragging a tall block sideways. Files stand under the matcher they are",
 "registered on. An event whose sentence only says its name again keeps it",
 "in the name's tip, as every event does its release."
 ],[],[]],
@@ -21738,6 +21818,12 @@
 ],[],[]],
 
 ["comment",[
+"A tap on an event's line goes to its row, one on the rest of a box to",
+"the kind's section. The phases stand under each other on a phone, so",
+"the section's head can be screens above the event."
+],[],[]],
+
+["comment",[
 "Scheduled (map-scheduled-day): a day, in the reader's own time as the",
 "schedule pickers speak it, with a lane for each thing that runs",
 "tasks (schedGroups). A task that starts once in the day is a dot at",
@@ -21770,6 +21856,11 @@
 ["comment",[
 "What a session start runs has no place on the clock, so it stands",
 "under it with the hook's mark."
+],[],[]],
+
+["comment",[
+"Dots stand closer than a fingertip, so a press on one takes the",
+"nearest, and its card lists the others within reach of the press."
 ],[],[]],
 
 ["comment","A row under the pointer marks its task in the chart.",[],[]],
@@ -22226,7 +22317,8 @@
 ],[],[]],
 
 ["comment",[
-"a pressed bar: `<folder>|<boot>`, folder '' for none",
+"a pressed bar: `<folder>|<boot>`, folder '' for none, boot '' for the whole row",
+"on a phone, whether the bars stand under their legend",
 "When a kit loads (`boot`): on every chain-boot page, each time the app",
 "opens, or when something asks for it."
 ],[],[]],
@@ -22237,7 +22329,8 @@
 "folders counts in both. A kit's demo page is left out: the play mark",
 "shows it, and it says nothing of who needs the kit. Split by `boot`. The last row is the kits",
 "nothing loads. It draws the kits the search and the pill leave, and a",
-"pressed segment narrows the list to its kits."
+"pressed segment narrows the list to its kits, a pressed label to its",
+"folder's. A phone shows the legend, and its first words draw the bars."
 ],[],[]],
 
 ["comment",[
@@ -22330,6 +22423,11 @@
 ],[],[]],
 
 ["comment",[
+"The lanes' names again, held at the left while the week",
+"scrolls under them; a pane with room for it needs none."
+],[],[]],
+
+["comment",[
 "One row per layer: its name, its lifetime on a ruler",
 "that shares the head row's axis, then the event's",
 "effect and the items the layer holds in one wrapping",
@@ -22379,6 +22477,8 @@
 "The ruler is too narrow to label its ticks, so its tip carries the",
 "lifetime in words and each tick's reading with its evidence."
 ],[],[]],
+
+["comment","Each lane's height in the worked week, of the drawing's 248.",[],[]],
 
 ["comment",[
 "The worked week as one SVG string, set through x-html because an",
@@ -22648,6 +22748,11 @@
 ["comment",[
 "Each tile carries the number of diagrams its tab draws. On a phone the",
 "named tiles wrap, as Contents' do."
+],[],[]],
+
+["comment",[
+"A head sits a row from its tiles, so under a finger it opens the tip",
+"they open, and a slip leaves nothing."
 ],[],[]],
 
 ["comment","Ring a tab's cards in the gallery and bring the first into view.",[],[]],
@@ -23285,6 +23390,8 @@
 "opens the tree; a file opens through the peek like every other tab."
 ],[],[]],
 
+["comment","The outposts whose locators a narrow pane has unfolded, by id.",[],[]],
+
 ["comment","How material gets there: the registry's sentence opens with the way.",[],[]],
 
 ["comment",[
@@ -23330,6 +23437,8 @@
 "columns would do it on every read in a render. Kept outside the",
 "component so filling them is not a reactive write."
 ],[],[]],
+
+["comment","The columns a narrow pane folds, by table.",[],[]],
 
 ["comment",[
 "A column primitive's drawn mark (docs/favicons/primitives/), painted in",
@@ -23481,6 +23590,12 @@
 "alone. A chip tinted in the same colour read too strong beside its",
 "mark (owner, 2026-10-24), so every declared chip is one grey."
 ],["docs/column-primitives.md","docs/vocabularies.csv"],[]],
+
+["comment",[
+"In a narrow pane a table shows one line of its columns, the key first,",
+"and the rest behind a count; a picked primitive or a search shows all.",
+"The line is reckoned from the names' lengths at a phone's width."
+],[],[]],
 
 ["comment","An undeclared column's chip is a fainter grey, and has no mark.",[],[]],
 
@@ -23694,6 +23809,8 @@
 "is the registry that holds the column, with that column's line lit)."
 ],[],[]],
 
+["comment","On one column the drawing and the list stand under the matrix.",[],[]],
+
 ["comment","A tap on a registry's box opens its file on GitHub.",[],[]]
 ]],
 ["lib/alpineComponents/map-set.js",[
@@ -23718,6 +23835,11 @@
 
 ["comment","The picked writer, in the column beside the list, or under its row where there is no column.",[],[]],
 
+["comment",[
+"Stopped here, not only at the card: the pick takes the card away",
+"mid-press, its own stop with it, and the row under it would pick again."
+],[],[]],
+
 ["comment","A link to one of Set's questions, or Back and Forward to one.",[],[]],
 
 ["comment",[
@@ -23734,6 +23856,8 @@
 "concerns; on one column the rows off that path are not drawn,",
 "so the answer is on screen with the question."
 ],["docs/intents.csv"],[]],
+
+["comment","The columns' heads, where the rows have no columns.",[],[]],
 
 ["comment",[
 "── Set: what can set state in the estate, and where ─────────────────",
@@ -23778,6 +23902,11 @@
 ],[],[]],
 
 ["comment","Beside the list, the card may start below the ten questions.",[],[]],
+
+["comment",[
+"A writer named in another's card. On one column the card opens under",
+"the writer's own row, so the pane goes to that row."
+],[],[]],
 
 ["comment","One start or one landing place: its words, short enough for a column head.",[],[]],
 
@@ -24107,6 +24236,8 @@
 "The cache keeps its newest rows by last activity, so the weeks up to the",
 "newest record it left out are partly covered; so is the week running."
 ],[],[]],
+
+["comment","The weeks stand under the squares, past a phone's first screen.",[],[]],
 
 ["comment",[
 "The newest day among the records left out, read off their paths",
@@ -24907,6 +25038,13 @@
 "are left out. Phone behaviour: two sets to a row, so the list and the",
 "card below keep the room."
 ],[],[]],
+
+["comment",[
+"A phone keeps the heading, and a tap on it draws the bars: over the",
+"list, they left the card that compares the files two lines."
+],[],[]],
+
+["comment","on a phone, whether the folder bars stand under their heading",[],[]],
 
 ["comment","The rows with a label heading each measure, as the list draws them.",[],[]],
 
@@ -25749,7 +25887,10 @@
 
 ["comment",[
 "A deck of units, one per slide, each drawn by patSlide. Evidence and",
-"files link to GitHub at the commit the unit was read at."
+"files link to GitHub at the commit the unit was read at.",
+"The page a press on a pattern's squares names: the square under it, or",
+"the nearest one, since the squares are smaller than a fingertip. A press",
+"on the rest of the row opens at the first page."
 ],[],[]],
 
 ["comment",[
@@ -25971,6 +26112,14 @@
 ],[],[]],
 
 ["comment",[
+"The folders the reader opened or closed, by name. Untouched, the first",
+"is open, whose files are the newest, except under All, which runs by",
+"name; a search opens every one."
+],[],[]],
+
+["comment","Closing a folder from its held heading brings the heading back.",[],[]],
+
+["comment",[
 "What was decided about a path's worst case: to narrow to what the job",
 "needs, narrowed, or kept on purpose. A row with none has no decision,",
 "and says so."
@@ -26137,6 +26286,11 @@
 "whole or left out."
 ],[],[]],
 
+["comment",[
+"On a phone (`small`) a name two repositories share loses the repository's",
+"own to its mark, and a lot too small for any name says its count."
+],[],[]],
+
 ["comment","the repository's mark, where it fits",[],[]],
 
 ["comment",[
@@ -26228,6 +26382,8 @@
 "A strip lot's name stands beside it, its last part on up to two",
 "lines, while the zone has three lots or fewer."
 ],[],[]],
+
+["comment","The zone's panel stands under the outline, off a phone's screen.",[],[]],
 
 ["comment","A repository's mark (kits/repo-mark.js), read once per repository.",[],[]],
 
@@ -26584,6 +26740,20 @@
 ["comment","Scroll the pane to a row or card of the open tab.",[],[]],
 
 ["comment",[
+"Bring what a tap changed into view, only when its head is out of view:",
+"above the pinned navigation, or low enough that little of it shows.",
+"`find` runs once the change is drawn. What fits in half the window",
+"moves only as far as it must, so the row tapped stays in view with it."
+],[],[]],
+
+["comment","read now: the control tapped may be gone by then, and with it the way to the root",[],[]],
+
+["comment",[
+"The pane alone is scrolled: scrollIntoView moves the app's frame too",
+"where the pane has no further to go."
+],[],[]],
+
+["comment",[
 "path -> { src, mask, desc }",
 "The hub's marks named, those not read yet, set together so that what",
 "draws them is drawn once."
@@ -26693,8 +26863,8 @@
 ],[],[]],
 
 ["comment",[
-"The tab strip scrolls sideways, so a tab opened from an address can",
-"sit past its edge. Scroll the strip alone; the page stays put."
+"A strip of tabs or chips scrolls sideways, so the one an address picks",
+"can sit past its edge. Scroll the strip alone; the page stays put."
 ],[],[]],
 
 ["comment","A subview strip can unmount before its nextTick runs.",[],[]],
@@ -27929,7 +28099,8 @@
 "one line that scrolls sideways, as the Map's tab strips do; from",
 "lg up it wraps, since a hidden scrollbar would hide chips from a",
 "mouse. The area row needs two areas, since a filter with one",
-"choice narrows nothing."
+"choice narrows nothing. Where an open file has taken the list's",
+"place, the rows that narrow the list go with it."
 ],[],[]],
 
 ["comment",[
@@ -28826,6 +28997,11 @@
 ],[],[]],
 
 ["comment",[
+"A mouse previews the record where it stands; a finger",
+"cannot, so its tap opens it in the Inquiries view."
+],[],[]],
+
+["comment",[
 "The chart panel-tip: one panel for a measure's marks. Hover opens",
 "it where the pointer is fine, a click or tap pins it, and",
 "kits/panel-tip.js closes it on Escape and a press outside. At the root, since a fixed panel inside a hidden",
@@ -28954,6 +29130,8 @@
 ["comment","null until they are read.",[],[]],
 
 ["comment","Latest action first inside a status, as the Inquiries view runs them.",[],[]],
+
+["comment","One record in the Inquiries view.",[],[]],
 
 ["comment",[
 "The Inquiries view on this program's records, closed ones included; its",
@@ -29276,6 +29454,8 @@
 
 ["comment","A doc opens in the reader beside the tree, and its path rides as &item=.",[],[]],
 
+["comment","Where the document had the list's place, the list comes back on its row.",[],[]],
+
 ["comment",[
 "What the open tab draws is read as it is shown, at the ref in view, and again at a",
 "tap on a tab whose document did not read."
@@ -29324,6 +29504,8 @@
 ["comment","data-find-input: the way this view's file list is narrowed.",[],[]],
 
 ["comment","A long path gives up its folder before its name.",[],[]],
+
+["comment","Prose wraps, since its lines are paragraphs; code keeps its lines.",[],[]],
 
 ["comment",[
 "THE VIEW'S DATA MODEL (kits/view-declarations.js): what one row is and",
@@ -30082,7 +30264,10 @@
 "renamed text, strip ring]."
 ],[],[]],
 
-["comment","On a phone the field column holds still while the programs scroll past it.",[],[]],
+["comment",[
+"On a phone the field and all three programs share the width, and the head",
+"row holds under the Map's strips, so a column of = keeps its program's name."
+],[],[]],
 
 ["comment","Loaded once per page: a remount on the tab's return reads these.",[],[]],
 
@@ -31018,7 +31203,9 @@
 
 ["comment",[
 "Folders: picks this card for the panel beside the",
-"grid, as a tap on the card's body does."
+"grid, as a tap on the card's body does; below lg",
+"the folders replace the grid, and the body's tap is",
+"the only door."
 ],[],[]],
 
 ["comment",[
@@ -34783,6 +34970,8 @@
 
 ["comment","Where a given hour of the day falls, however many times it occurs.",[],[]],
 
+["comment","A phone's strip leaves these to the card just tapped: its room is the file's.",[],[]],
+
 ["comment","One root per span: an x-for draws its first element child alone.",[],[]],
 
 ["comment","In a fixed column, so the two rails start at the same x.",[],[]],
@@ -34827,6 +35016,11 @@
 ],[],[]],
 
 ["comment","The bytes, as committed: verbatim, so nothing here reformats them.",[],[]],
+
+["comment",[
+"On a phone the card scrolls, so its text is not a second scroller in it,",
+"but for a file so long that drawing it whole would tax the phone."
+],[],[]],
 
 ["comment",[
 "When this file changed, and by how much: its commits, from one call, and",
@@ -35532,7 +35726,8 @@
 ],[],[]],
 
 ["comment",[
-"Continue: how long idle, the session with its context's size; the bar;",
+"Continue: how long idle, the session with its context's size, which a",
+"narrow pane sets under the bar to leave the name its line; the bar;",
 "the figure. A warm session's minutes left go under its row, or before",
 "the bar from 42rem, where every row keeps that room."
 ],[],[]],
@@ -35563,6 +35758,11 @@
 ],[],[]],
 
 ["comment","One row of a list: `on` where a tap has marked it.",[],[]],
+
+["comment",[
+"The row a tap marked says its whole name in a narrow pane, to three lines,",
+"since a name there can be a session's first prompt."
+],[],[]],
 
 ["comment",[
 "A compaction's row has no bar: the chart over the list is its picture.",
@@ -35833,7 +36033,8 @@
 
 ["comment",[
 "A row picks the page for the preview; where the pane is too",
-"narrow for one, it opens the page in the app."
+"narrow for one, it opens the page in the app, and no row is",
+"tinted as the one shown."
 ],[],[]],
 
 ["comment",[
@@ -40101,6 +40302,11 @@
 ["comment","The list's share of the body, as the drag-splitter measures it.",[],[]],
 
 ["comment",[
+"A phone's list gives its room to the call while its adjustment is being",
+"written, so the reasons stay in sight, unless the reader drags it back."
+],[],[]],
+
+["comment",[
 "A documentation card draws its own header: a held call's, or a",
 "document's alone."
 ],[],[]],
@@ -43744,8 +43950,18 @@
 ["comment","── Reading the set in place ──────────────────────────────────────────────",[],[]],
 
 ["comment",[
+"With no note yet, a card that opened folded (enable's `folded`) keeps this",
+"key as its fold: Notes, lit while the card is open."
+],[],[]],
+
+["comment",[
 "Hidden, not removed, while there is no note to place: the readings beside",
 "it keep their spot when the first note arrives."
+],[],[]],
+
+["comment",[
+"Folded at the foot of the page, the strip runs under the floating button at",
+"its right end, so the aim key stands beside this one."
 ],[],[]],
 
 ["comment",[
@@ -46381,6 +46597,8 @@
 "Section chip ships visible and only corrects itself the first time a mode",
 "is entered, which on a page with no markdown is never."
 ],[],[]],
+
+["comment","Folded, the card is one strip, which the launcher's foot bar would cover.",[],[]],
 
 ["comment",[
 "A drag can be live when the annotator is switched off from elsewhere:",
@@ -50676,6 +50894,7 @@
 "  find(tree, key)               a node by key, with its ancestors: { node, path }",
 "  step(rows, key, dir)          the key of the keyed row dir (+1 or -1) away",
 "  keyAt(event)                  the data-node key a tap or key press landed on",
+"  lineAt(event)                 the key of the box's line (lineKeys) nearest a tap",
 "  tiles(tree, opts)             a two-level tree as HTML tiles: a string of markup",
 "  tile(node, opts)              one such tile, for a legend that shows the tones it explains",
 "",
@@ -50720,7 +50939,10 @@
 "divides; only a word with none is cut and marked with a hyphen."
 ],[],[]],
 
-["comment","`linesOn` names the node's lines to set in the selection's colour.",[],[]],
+["comment",[
+"`linesOn` names the node's lines to set in the selection's colour, and",
+"`lineKeys` a key for each line, which lineAt reads from a tap."
+],[],[]],
 
 ["comment",[
 "`o.h`, when larger than the content needs, sets the box's height, so a",
@@ -50857,6 +51079,12 @@
 ],[],[]],
 
 ["comment","opts.then is each arrow's title-tip: what the step from one box to the next means.",[],[]],
+
+["comment",[
+"The keyed line of the tapped box a tap is nearest, since a line is shorter",
+"than a finger; '' where the title or the sub is nearer, or no text is",
+"within a finger's reach of it."
+],[],[]],
 
 ["comment",[
 "── tiles: a two-level tree too broad for boxes at phone width ──────────",
@@ -57761,6 +57989,11 @@
 ],[],[]],
 
 ["comment",[
+"The lit one says its word at every width: a tap on a chip",
+"filters, so a phone has no other way to read it."
+],[],[]],
+
+["comment",[
 "── What the list says about itself ──────────────────────────",
 "The list is the one scope whose count can exceed what the pane",
 "can draw: an id this crawl has not folded in has no record to",
@@ -58833,6 +59066,11 @@
 ],[],[]],
 
 ["comment",[
+"On a phone the branch stands first and stays while the figures slide,",
+"and its subject is a line of its own under each row (subjectLine)."
+],[],[]],
+
+["comment",[
 "The repository's own mark in its own colour. The pull request's",
 "state has the PR column, and tinting this one made one",
 "repository read as three."
@@ -58859,6 +59097,11 @@
 ["comment",[
 "The cards' second line: the pull request's title, or the newest",
 "commit's subject, set as a commit line, where there is none."
+],[],[]],
+
+["comment",[
+"A phone puts the name first, held in place (nameColumn): a frozen",
+"column has to open the order."
 ],[],[]],
 
 ["comment",[
@@ -58941,12 +59184,21 @@
 ["comment",[
 "A launched session (one another Claude session started) carries the",
 "robot after its name, the mark the List tab gives it, so the two tabs",
-"label the same sessions the same way."
+"label the same sessions the same way.",
+"",
+"Held at the left on a phone, at a width that leaves the figures two or",
+"three columns: slid away, it left counts with nothing to say whose."
 ],[],[]],
 
 ["comment",[
 "Whose session it is, drawn as the Branches view draws it. A",
 "record names its assistant when it is not Claude Code."
+],[],[]],
+
+["comment",[
+"A phone's name column has no room for the words, so there the",
+"mark before the name has them as its tip. A tap",
+"on the name still opens the row."
 ],[],[]],
 
 ["comment",[
@@ -58965,6 +59217,12 @@
 ["comment",[
 "The list names each state in the chips' order, glyph and words,",
 "and opens wider than its column."
+],[],[]],
+
+["comment",[
+"A phone's branch row says what the branch did in full width under its",
+"cells, where a Subject column was a swipe away from the branch and cut",
+"there. Sticky, so it stands still while the cells slide."
 ],[],[]],
 
 ["comment",[
@@ -59076,6 +59334,13 @@
 ],[],[]],
 
 ["comment","Asked for as it is drawn, since the scope moves under one table.",[],[]],
+
+["comment",[
+"Kept out of Alpine's proxy (`__v_skip`, the mark its reactivity reads).",
+"Proxied, the table's own rows and scroll state were dependencies of the",
+"effects that feed it, so a scroll that drew new rows fed it again and",
+"threw the reader back to the top."
+],[],[]],
 
 ["comment","A tap inside the filter row is a filter, not a navigation.",[],[]],
 
@@ -59195,6 +59460,11 @@
 ],[],[]],
 
 ["comment",[
+"On a phone what a row is takes the second line, and Filter",
+"and Columns share the first with the layout switch."
+],[],[]],
+
+["comment",[
 "Columns in a dropdown, not a chip row: seventeen chips",
 "would cost more viewport than the columns they turn on."
 ],[],[]],
@@ -59281,6 +59551,8 @@
 "The two sides of the row: the records that keep the app's state, and",
 "the work on the code."
 ],[],[]],
+
+["comment","On a phone's one line the kinds with a count come first (max-sm:order-1).",[],[]],
 
 ["comment",[
 "A count, told as a guess where the kind is one. None is a count only",
@@ -61770,6 +62042,12 @@
 ["comment",[
 "Mark all takes every row, those under Show more too, so the last",
 "press can be taken back until another mark is made."
+],[],[]],
+
+["comment",[
+"On a phone both lines dissolve into the button, so the",
+"sentence has the row's whole width and what stood beside it",
+"closes the line under it."
 ],[],[]],
 
 ["comment",[
@@ -66799,6 +67077,11 @@
 ],[],[]],
 
 ["comment",[
+"On a touch screen each part takes a finger, the cross stands off the tick,",
+"and the chip rides higher, clear of the edit's first line."
+],[],[]],
+
+["comment",[
 "The head line: one pill holding a cluster of icons per call, then the",
 "switch, inside the pill so it does not read as the viewer's own eye, the",
 "reading mode. A cluster",
@@ -67378,6 +67661,13 @@
 ["comment",[
 "DOCKED: a tree that fills its host keeps a panel under it (see the",
 "inspector below), and the schema moves from the tabs into that panel."
+],[],[]],
+
+["comment",[
+"A phone's pane under a list: half of it went to a panel too short to",
+"show a row, so there the panel waits for a pick and Schema is a tab.",
+"A pane mounted before it is shown has no size yet, and a phone's is",
+"taken for that one."
 ],[],[]],
 
 ["comment",[
@@ -68499,7 +68789,9 @@
 "  width()     the width the layout reads, default the root's own",
 "  stackBelow  under this width the list stacks over the card (980)",
 "  tightBelow  under this the arrows give way to the swipe (680)",
-"  listMax     the stacked list's height cap, a literal class ('max-h-[38vh]')",
+"  listMax     the stacked list's height cap, a literal class ('max-h-[38vh]').",
+"              With a drag-splitter a phone opens lower, on two or three rows,",
+"              unless the class sets a length of its own (a min())",
 "  wide        the side-by-side columns without a drag-splitter, a literal class",
 "              (default a 340px list: 'grid-cols-[minmax(0,340px)_minmax(0,1fr)]')",
 "  innerClass, slidePad, slideScroll   passed to swipeDeck.core for each card",
@@ -68576,6 +68868,12 @@
 ["comment",[
 "An id can be on two rows (a diagram's compact tile and its full box):",
 "the one already in view stays put, else the list goes to the first."
+],[],[]],
+
+["comment",[
+"On a phone a list that a drag can raise opens on two or three rows,",
+"over the card, which was read through a slot. A host whose cap is a min()",
+"has set its own phone height."
 ],[],[]],
 
 ["comment",[
@@ -71225,9 +71523,11 @@
 "Labelled horizontal bars for an opener: a row per group, the bar as",
 "long as the row's total against the largest, split into segments that",
 "each answer a tap (data-node). A row with a `key` answers a tap on its",
-"label too. rows: [{ key, label, tip, total, count, segs:",
-"[{ key, n, tone, aria }] }]; legend is markup drawn above. `wide` gives",
-"the labels more room and sets the rows in two columns on a phone."
+"label too, and `on` marks its label picked. rows: [{ key, label, on, tip,",
+"total, count, segs: [{ key, n, tone, aria }] }]; legend is markup drawn",
+"above. `wide` gives the labels more room and sets the rows in two columns",
+"on a phone. `shut` leaves a phone the legend alone. A segment answers a tap",
+"over its row's height, past the bar it draws."
 ],[],[]],
 
 ["comment",[
@@ -71237,7 +71537,9 @@
 "its tap opens. `spine` marks the rows with a dot down the left edge and",
 "joins the first `spine` of them by a line, for rows that follow one another",
 "in time. A row's squares wrap on a phone. A row with `pick` has a button for",
-"a label (data-pick, pressed when `on`), and `dim` fades its squares."
+"a label (data-pick, pressed when `on`), and `dim` fades its squares. `fold`",
+"draws a phone's row as one bar in its squares' tones, which a tap picks, and",
+"the row that is picked as its squares."
 ],[],[]],
 
 ["comment",[
@@ -79091,6 +79393,11 @@
 ],[],[]],
 
 ["comment",[
+"A week's bar is too thin for a finger, so on a",
+"touch screen the strip opens the Measures tab."
+],[],[]],
+
+["comment",[
 "A daily measure: its first figure, the",
 "last day's value, and a bar a day."
 ],[],[]],
@@ -79298,7 +79605,8 @@
 ["comment",[
 "The items a gallery shows in a tile `span` columns wide: thumbnails",
 "one row of two a column, so the row is whole; the declaration's",
-"limit, else a few, of anything else."
+"limit, else a few, of anything else. A touch screen draws those a",
+"finger tall, so it shows two thirds as many."
 ],[],[]],
 
 ["comment",[
@@ -89067,6 +89375,12 @@
 "pattern in markup\"); nothing at runtime reads them."
 ],["data/ui-units/codebook.md"],[]],
 
+["comment",[
+"Where the panes stack, the heading alone stands over the",
+"staged column until it is pressed, and the card opens under",
+"its own row."
+],[],[]],
+
 ["comment","Where the answer goes; a tap puts it in the Send to box above.",[],[]],
 
 ["comment","A run errand's script, whole: what you are about to run.",[],[]],
@@ -89161,6 +89475,8 @@
 "The errand whose card shows: the tab picked by hand, else the one a",
 "link, a paste or the courier focused, else the first open."
 ],[],[]],
+
+["comment","The row tapped stays under the finger when the card above it closes.",[],[]],
 
 ["comment","A browser is not a machine, so the method says the script runs in one.",[],[]],
 
@@ -92323,6 +92639,16 @@
 ],[],[]],
 
 ["comment",[
+"DOTS WHERE THEY FIT, A BAR WHERE THEY DO NOT. A deck of 25 or fewer draws",
+"both and shows one: the count alone cannot choose, since the same 20",
+"slides fit a desktop's footer and push Next off a phone's. The column has",
+"`min-w-0`, so its width is the footer's and never its content's, which is",
+"what lets the observer below read it. The footer's own grid class stays",
+"the one a page's prebuilt stylesheet (Budget Lens's app.css) already",
+"holds. A column with no width yet keeps the dots."
+],[],[]],
+
+["comment",[
 "THE PAGER AS A PICTURE OF THE SHAPE, not only of the length. Where the",
 "labeler puts slides in groups, the dots cluster by group: a run of five",
 "says one section owns five pages. It costs one labeler call per slide,",
@@ -92332,6 +92658,11 @@
 "A GAP RATHER THAN A COLOUR: the current dot is already the primary",
 "colour, and a tint per group would need a palette the kit has no",
 "business choosing. Space says a boundary in any theme."
+],[],[]],
+
+["comment",[
+"In rem, as the classes are: a dot, the current one's extra width, the",
+"gap between two, and the margin where a group starts."
 ],[],[]],
 
 ["comment",[
@@ -92507,7 +92838,7 @@
 "",
 "A list of every slide, over the track, opened from the mark. It earns its",
 "place where the footer stops helping: the pager draws dots only while",
-"they stay countable and a bare progress bar past that, which says where",
+"they stay countable and fit, and a bare progress bar past that, which says where",
 "the reader is and nothing about what the rest of the deck holds.",
 "",
 "IT TAKES A HISTORY ENTRY, for the same reason the deck itself does: on a",
@@ -95526,8 +95857,16 @@
 
 ["comment",[
 "Compaction marks, last so they take the pointer: each opens its",
-"summary. The picked one is filled in the line's hue."
+"summary. The picked one is filled in the line's hue.",
+"",
+"Marks crowd on a phone, so there two closer than a gap a finger can tell",
+"apart are drawn sideways of their prompts, whose dashed drops stay put.",
+"Each mark's hit area is the part of its circle nearer to it than to any",
+"other mark, so a tap opens the nearest and never the one drawn last; the",
+"circle itself takes no tap, since a later one can lie over its neighbor."
 ],[],[]],
+
+["comment","A circle as a polygon, cut along the line midway to each near mark.",[],[]],
 
 ["comment","Mark prompt k (or none): the band and the dot.",[],[]],
 
@@ -102564,7 +102903,8 @@
 "  await markdownHtml.load()            -> loads them, where they are not",
 "  markdownHtml.line('**a** `b`')       -> a line's few marks, with neither library",
 "",
-"`src` is text, or an array of marked's own tokens. `config` is DOMPurify's.",
+"`src` is text, or an array of marked's own tokens. `config` is DOMPurify's. A",
+"<style> in the text is always dropped: it would style the page around it.",
 "`marked` and `DOMPurify` are for a caller outside a page. The libraries are",
 "large and few pages render Markdown, so the caller asks for them."
 ],[],[]],
@@ -123005,7 +123345,9 @@
 
 ["comment","its statics, which the page's client has",[],[]],
 
-["comment","A host draws on the next animation frame once its card is in the page.",[],[]]
+["comment","A host draws on the next animation frame once its card is in the page.",[],[]],
+
+["comment","The place of each compaction's circle and the outline of its hit area.",[],[]]
 ]],
 ["node/test/component-descriptions.test.mjs",[
 ["header",[
@@ -131310,6 +131652,15 @@
 
 ["comment","The row an address names is drawn, however far down it is.",[],[]]
 ]],
+["node/test/fab-focus-zoom.test.mjs",[
+["header",[
+"fab.js's guardFocusZoom: on an iPhone or iPad the top document's viewport tag",
+"gains maximum-scale=1, so a field under 16px does not zoom the page, and",
+"elsewhere the tag is left alone."
+],[],[]],
+
+["comment","own way: the guard is private to fab.js, and is run alone on a stand-in window",[],[]]
+]],
 ["node/test/fab-guide.test.mjs",[
 ["header",[
 "fab-guide.test.mjs — the render tab as a guide rather than a list: the ref",
@@ -137899,6 +138250,9 @@
 "fixture carries both, as the repo does."
 ],[],[]]
 ]],
+["node/test/local-work.test.mjs",[
+["comment","own way: jsdom has no width, so the class is the only sign of what a phone drops",[],[]]
+]],
 ["node/test/look-covered-target.test.mjs",[
 ["header",[
 "A walkthrough step whose target something is drawn over (lib/kits/look.js,",
@@ -138631,6 +138985,10 @@
 
 ["comment","What an element says, its hidden parts left out, a space between one part and the next.",[],[]],
 
+["comment","Under a finger the first touch names the pair, and the button opens it.",[],[]],
+
+["comment","A mark goes with the grid it was made in.",[],[]],
+
 ["comment","The row tapped goes with the list, and what the two share comes into view all the same.",[],[]],
 
 ["comment","Its list stands under the screen, so the pick brings it up.",[],[]]
@@ -138995,6 +139353,8 @@
 
 ["comment","The head of a tab's tiles, a tile under it, and the one the search keeps.",[],[]],
 
+["comment","Under a finger a head opens the tip its tiles open.",[],[]],
+
 ["comment","A view outside the Map has a tile too, so the tiles add to the gallery.",[],[]],
 
 ["comment","Its tone is its own, and the legend counts every tile once.",[],[]],
@@ -139124,6 +139484,10 @@
 
 ["comment","The lanes in the order given, and only a link past the seed one stands between two of them.",[],[]],
 
+["comment","A narrow pane shows the key and what fits beside it, and the count unfolds the rest.",[],[]],
+
+["comment","The ends are the columns' heads, and a strip of chips where there are no columns.",[],[]],
+
 ["comment","own way: a step off the path is dimmed, and nothing else on the row says so.",[],[]],
 
 ["comment","The inventory's four files, one a browser check without a count, and what explains two of them.",[],[]],
@@ -139150,9 +139514,13 @@
 
 ["comment","This reader's hours are three behind UTC: 6 there is 3 here, 18 is 15.",[],[]],
 
+["comment","A press between dots takes the nearest, and its card names the others in reach.",[],[]],
+
 ["comment","A Tuesday: the weekly task leaves the chart, its key and the list.",[],[]],
 
-["comment","One file on two tools of an event, beside a command of its own.",[],[]]
+["comment","One file on two tools of an event, beside a command of its own.",[],[]],
+
+["comment","On a phone the same tap leaves that box's terms, the one tapped first, until its chip is pressed.",[],[]]
 ]],
 ["node/test/map-skills.test.mjs",[
 ["header","The Map's Skills and Agents tabs over a small library: a card says how a skill is used and how its process runs, and a link on a card opens what it names.",[],[]],
@@ -139210,6 +139578,8 @@
 ["comment","── Records and Code, components of their own ──────────────────────────────",[],[]],
 
 ["comment","Loaded again, since the component keeps its rows for the life of the page.",[],[]],
+
+["comment","A press between two squares takes the nearer; one on the name takes the first page.",[],[]],
 
 ["comment","The hub's own glyph is the thirteenth, and the leaf and the house are one icon each.",[],[]],
 
@@ -139605,6 +139975,11 @@
 ["comment",[
 "The strip: a filter narrows the rows to the kits it counts, and clearing",
 "it restores them, so the count on the pill and the rows under it agree."
+],[],[]],
+
+["comment",[
+"A bar's label narrows the list to its folder, whenever the kits load; the",
+"chart's words draw its bars on a phone, which opens on them alone."
 ],[],[]],
 
 ["comment","The demo opens through this app's own app-view route, not as a bare page.",[],[]],
@@ -142797,7 +143172,8 @@
 
 ["comment",[
 "Where the glyph ink of the first text item lies on the canvas, against the",
-"box the overlay drew for it, both in canvas pixels."
+"box the overlay drew for it, both in CSS pixels. The canvas is drawn at the",
+"screen's density, k of its pixels to one of those."
 ],[],[]],
 
 ["comment",[
@@ -164375,6 +164751,10 @@
 "therefore never offered on the one page built for annotating."
 ],["docs/APP.md"],[]],
 
+["comment","On a phone the empty card would cover half of the document, so it opens folded.",[],[]],
+
+["comment","Below xl the card lies over the foot of the page, so the page ends that much lower.",[],[]],
+
 ["comment",[
 "text-[16px]: anything smaller makes iOS Safari zoom the page when",
 "the field is focused, same rule the note bubble honors."
@@ -166249,6 +166629,13 @@
 ["comment","#src= is a path beside this page on the same host, such as an answer committed to web-tools.",[],[]],
 
 ["comment","The rename an example is waiting for, if any, and the example or rename being pointed at.",[],[]],
+
+["comment",[
+"Below 2xl the columns stack, so a tap leaves the box it was in: the entry",
+"comes to the middle of the screen and keeps the way back."
+],[],[]],
+
+["comment","Where the columns stack, the parts that ask for an answer are far below the grid.",[],[]],
 
 ["comment","On a phone each row's label sits above its cells, so the cells keep the full width.",[],[]]
 ]],
@@ -170383,6 +170770,8 @@
 "the bar, which is what keeps the header intact at 390px."
 ],[],[]],
 
+["comment","On a phone these three stand in the diff's own head, below.",[],[]],
+
 ["comment",[
 "On every tab, since a diff, its match and its patch read the two texts",
 "after these rules. On Diff and Patch it shows once there is one or while its",
@@ -170427,6 +170816,8 @@
 "as blank space, which reads exactly like a feature that was never",
 "built. If the component is missing, say so."
 ],[],[]],
+
+["comment","How much differs, on a phone, where the strip above has no room for it.",[],[]],
 
 ["comment",[
 "Split: four columns, so a row's two sides are the same grid row and",
@@ -170682,11 +171073,21 @@
 ["comment","The size key: rings at the sizes the chart draws.",[],[]],
 
 ["comment",[
+"The file pointed at, or the one a finger tapped, until it is",
+"tapped again: a touch screen has no pointing."
+],[],[]],
+
+["comment",[
 "legend: three hue slots, everything else recessive, each with its",
 "files at the date in view"
 ],[],[]],
 
 ["comment","table view: the relief the light-mode contrast warn obliges",[],[]],
+
+["comment",[
+"On a phone a path has a line of its own over its figures, and the",
+"folder it opens with is its group."
+],[],[]],
 
 ["comment",[
 "The chart and its arithmetic are kits/doc-growth.js, which the Map's Docs →",
@@ -170701,6 +171102,8 @@
 ],[],[]],
 
 ["comment","the slider was moved",[],[]],
+
+["comment","The tapped file's tip follows its dot, on the side with the room.",[],[]],
 
 ["comment",[
 "The viewer's stored GitHub token, the one place this page reads it: this page",
@@ -171211,6 +171614,14 @@
 "lacks leaves a gap in the other. No change colors; a changed step or",
 "branch carries a book mark that opens what the change does."
 ],[],[]],
+
+["comment",[
+"On a narrow screen two maps with their lanes across show a step and a half",
+"each, so Compare is a list there: a row per step, a column per version, and",
+"a gap where a version lacks the step."
+],[],[]],
+
+["comment","A step's branches in a version, by label and the number of the step each goes to.",[],[]],
 
 ["comment",[
 "in Compare, the version whose map the selected step was picked from",
@@ -172210,6 +172621,8 @@
 
 ["comment","What was sent, not what stands now: a word typed since is not saved yet.",[],[]],
 
+["comment","On a phone the line is held before the first answer, so that answer moves nothing.",[],[]],
+
 ["comment","On a phone the status goes under the button, so the title keeps its width.",[],[]],
 
 ["comment",[
@@ -172498,6 +172911,11 @@
 ],[],[]],
 
 ["comment","editing: a form, because a column is for reading",[],[]],
+
+["comment",[
+"On a phone the fields take the full width, two short ones to a line,",
+"and the five controls their own row, delete apart from the rest."
+],[],[]],
 
 ["comment","── the dossier, full width: prose in a column is unreadable ────",[],[]]
 ]],
@@ -172997,8 +173415,18 @@
 ["comment","One move, from the passage, the dots, the strip or a card link, reaches the others.",[],[]],
 
 ["comment",[
+"A drag along the dots picks the sentence under the finger, since a",
+"finger covers three of them. The click that ends a drag picks nothing."
+],[],[]],
+
+["comment",[
 "On a phone, the passage takes the screen and the strip folds to its",
 "counter row, which stays as the way back and still moves the sentence."
+],[],[]],
+
+["comment",[
+"The counter row is then at the foot of the screen, and the floating button stands over it.",
+"A property and not a class, which the browser's Tailwind compiles only after the event below is answered."
 ],[],[]],
 
 ["comment",[
@@ -173510,7 +173938,11 @@
 "Drawn off screen and swapped in whole, so the page on screen is never a",
 "blank canvas mid-render. The pinch depends on this: it holds its CSS",
 "transform until the swap and drops it in the same task, which is the",
-"only way the sharp page replaces the blurry one without a flash."
+"only way the sharp page replaces the blurry one without a flash.",
+"Drawn at the screen's own density, as the stack is, and sized in CSS",
+"pixels, which W, H and the overlay are in. An iPhone draws nothing on a",
+"canvas over 16.7 million pixels, which a page pinched to 3x at double",
+"density passes, so there the density gives way."
 ],[],[]],
 
 ["comment","another document came meanwhile, and is drawn next",[],[]],
@@ -174315,6 +174747,8 @@
 ],[],[]],
 
 ["comment","Lit while a file drag is over the map (dropHot, below).",[],[]],
+
+["comment","On a phone the rail scrolls as a whole, so this list keeps its full height.",[],[]],
 
 ["comment",[
 "The phone's selection strip: what a tap picked, else the folder in view.",
@@ -176332,6 +176766,8 @@
 
 ["comment","── REVIEW MODE : the adjudication surface ───────────────────────",[],[]],
 
+["comment","On a phone Restore original, which resets every choice, stands farthest from Copy result.",[],[]],
+
 ["comment",[
 "The assembled document, inline and interactive. NOTE: the container",
 "is white-space:pre-wrap so paragraph breaks in the source text",
@@ -178006,6 +178442,8 @@
 "What each resource rates: the question a session arrives with is \"what",
 "do we have that carries concreteness\", not \"what is in concept-lab\"."
 ],[],[]],
+
+["comment","The entries a tapped property leaves come into view where the table fills the pane.",[],[]],
 
 ["comment",[
 "What the pane is actually for, in one grid: for each property a word",
