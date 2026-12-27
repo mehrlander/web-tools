@@ -1636,7 +1636,7 @@ function app(){
   // override, dropped once the cache agrees.
   _hiddenOverride: null,
   stageTab: '',     // the Stage's sub-address; 'errands' opens the errand panel
-  waitingCount: 0,  // the open calls that wait on the owner, Activity's badge. '3+' or '?' where some or all did not read
+  waitingCount: 0,  // the open calls, Activity's badge: what the Calls view's All counts. '3+' or '?' where some or all did not read
   waitingSeen: false,
   // The Inquiries view (lib/alpineComponents/inquiries.js): mounted on the
   // first visit and kept; the open record's id, once a reader picks one.
@@ -2359,7 +2359,7 @@ function app(){
     return gh;
   },
 
-  // How many calls wait on the owner: a listing of the store and a read per call, so it
+  // How many calls are open, as the Calls view's All counts them: a listing of the store and a read per call, so it
   // runs at boot. The Text collection's proposed edits are not counted.
   async loadWaitingCount(){
     if (!this.hasToken() || !window.UserCalls) { this.waitingCount = 0; return; }
@@ -2367,7 +2367,7 @@ function app(){
       const list = await window.UserCalls.list();
       await this.appViewsReady;   // the hide list comes with the sidebar
       const hidden = c => this.isRepoHidden(String(c.file || c.pr || '').split(/[@#:]/)[0]);
-      this.waitingCount = window.GH.atLeast(list.filter(c => c.open && c.purpose !== 'consultation' && !hidden(c)).length, list.unread);
+      this.waitingCount = window.GH.atLeast(list.filter(c => c.open && !hidden(c)).length, list.unread);
     }
     catch (e) {
       this.waitingCount = '?';
@@ -2680,7 +2680,12 @@ function app(){
     this.view = 'landing';
     this.syncUrl();
   },
+  // Pages, Files and Atlas are views of their own, which the sidebar opens too:
+  // both menus go to the one address. The front page keeps Overview and App.
   goLandingTab(tab){
+    if (tab === 'pages') return this.goPages();
+    if (tab === 'files') return this.goFiles();
+    if (tab === 'atlas') return this.goAtlas();
     this.landingTab = tab;
     this.syncUrl();
   },
