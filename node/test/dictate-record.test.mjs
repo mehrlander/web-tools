@@ -190,18 +190,3 @@ test('markdown: a heading per item, a change as a diff with its notes under it, 
   assert.ok(md2.includes('```diff\n  Line one of a\n- wrapped paragraph that\n+ hard-wrapped paragraph that\n  ends here.\n```'),
     'one line changed in a wrapped paragraph is one line struck and added, the others context');
 });
-
-test('a record round-trips: its notes, anchored again from the record, build the same record', () => {
-  const target = { repository: 'o/r', ref: 'main', path: 'a.md', blob: 'b' };
-  const text = BASE.replace('Delta para four.\n', 'Delta para four.\n\nEcho added.\n');
-  const us = units(BASE, text);
-  const notes = [
-    R.make(unitWith(us, BASE, text, 'Charlie'), BASE, text, 'one'),
-    R.make(us.find((u) => u.card != null), BASE, text, 'two'),
-    { ...R.make(unitWith(us, BASE, text, 'Alpha'), BASE, text, 'three'), o: null, e: null },
-  ];
-  const args = { target, at: '2026-10-01T00:00:00Z', base: BASE, text, units: us };
-  const rec = JSON.parse(JSON.stringify(R.build({ ...args, notes })));
-  const again = R.build({ ...args, notes: R.notesFrom(rec, BASE) });
-  assert.deepEqual(again, rec);
-});

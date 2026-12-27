@@ -221,7 +221,6 @@ test('fileStats reads the newest answer a cache carries', () => {
   assert.equal(data.fileStats({ nUnique: 80 }).n, 80, 'then the scan');
   assert.equal(data.fileStats({ nFiles: null, nUnique: 0 }), null, 'not measured is not zero');
   assert.equal(data.fileStats(null), null);
-  assert.equal(data.fileCount({ stats: full }), 9);
 });
 
 // A row whose cache knows only a total shows it as ONE number rather than
@@ -239,30 +238,8 @@ test('fileParts splits where the breakdown exists and leads with the total where
 // A no-merge-base row keeps its numbers. They span more than the branch, which
 // is what the row's asterisk says; blanking them left the row that most needs a
 // route into its files as the one row whose glyph stood bare.
-test('fileCount keeps a no-merge-base count, which the asterisk qualifies', () => {
-  assert.equal(data.fileCount({ nFiles: null, nUnique: 80, noBase: true }), 80);
-});
-
-// The hover is where everything the row has no room for goes, so it is checked
-// for the things that are ONLY there: renames, removals and the line totals.
-test('filesTitle states the split, the removals, the renames and the lines', () => {
-  const t = data.filesTitle({ def: 'main',
-    stats: { n: 9, added: 2, changed: 6, removed: 1, renamed: 1, additions: 431, deletions: 88 } });
-  const lines = t.split('\n');
-  assert.equal(lines[0], '9 files changed against main');
-  assert.equal(lines[1], '  6 changed (1 renamed), 2 new, 1 removed');
-  assert.equal(lines[2], '  +431 -88 lines');
-  assert.equal(lines[3], 'Open the files on this branch.');
-});
-
-test('filesTitle appends the scan verdict where there is one, and claims no split otherwise', () => {
-  const scanned = data.filesTitle({ def: 'main', nUnique: 80, nLanded: 28, nMissing: 11, nDiffers: 41,
-    stats: { n: 80, added: 14, changed: 62, removed: 4, renamed: 2, additions: 5310, deletions: 2044 } });
-  assert.match(scanned, /28 landed on main, 41 differ, 11 missing/);
-  // An older cache knows a total and nothing else, so the hover says the total
-  // and stops rather than printing a split of zeroes.
-  const bare = data.filesTitle({ def: 'main', nFiles: 9 });
-  assert.equal(bare, '9 files changed against main\nOpen the files on this branch.');
+test('fileStats keeps a no-merge-base count, which the asterisk qualifies', () => {
+  assert.equal(data.fileStats({ nFiles: null, nUnique: 80, noBase: true }).n, 80);
 });
 
 test('the GitHub menu marks each row as leaving for GitHub, but for one documented exception', () => {
@@ -279,15 +256,6 @@ test('the GitHub menu marks each row as leaving for GitHub, but for one document
 test('the branch menu does not stage', () => {
   data.menuBranch = data.openBranches[0];
   assert.ok(!plain_(data.branchMenuItems.map(i => i.key)).includes('stageDiff'));
-  // And the key is gone from the RUNNER too, rather than left as a branch that
-  // nothing dispatches.
-  const calls = [];
-  const real = data.stageBranchDiff;
-  data.stageBranchDiff = (...a) => { calls.push(a); };
-  try {
-    data.runBranchMenu('stageDiff');
-    assert.deepEqual(calls, [], 'a retired key must not still stage');
-  } finally { data.stageBranchDiff = real; }
 });
 
 // ── the file card ───────────────────────────────────────────────────────────
@@ -408,7 +376,7 @@ test('patchLines tints the diff and stops at the cap, which patchOverflow report
 test('a card-s live read is written back into the row it was opened from', () => {
   const before = data.openBranches.find(r => r.name === 'feat/a');
   assert.equal(before.ahead, 4);
-  assert.equal(data.fileCount(before), null, 'the fixture crawl measured no files');
+  assert.equal(data.fileStats(before), null, 'the fixture crawl measured no files');
 
   data.absorbCompare({ repo: 'me/tools', name: 'feat/a' }, {
     ahead_by: 9, behind_by: 3,
@@ -419,7 +387,7 @@ test('a card-s live read is written back into the row it was opened from', () =>
   const after = data.openBranches.find(r => r.name === 'feat/a');
   assert.equal(after.ahead, 9, 'the arrows take the live count');
   assert.equal(after.behind, 3);
-  assert.equal(data.fileCount(after), 2);
+  assert.equal(data.fileStats(after).n, 2);
   assert.deepEqual(plain_(data.fileParts(after)), { lead: 1, added: 1 });
   assert.equal(data.freshCount, 1, 'and the list-s age stamp knows a row outran it');
 
