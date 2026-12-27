@@ -48228,12 +48228,14 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       return { icon: '', text: '' };\n\
     },\n\
 \n\
- \n\
+\n\
+\n\
     get landing() {\n\
       if (!this.m || this.m.status === 'open') return null;\n\
       const closes = this.held.map((d) => ({ d, c: d.r.closed })).filter((x) => x.c).sort((a, b) => String(b.c.at).localeCompare(String(a.c.at)));\n\
       if (!closes.length) return null;\n\
-      const [{ d, c }] = closes, sha = String(c.note || '').match(/\\b(?=[a-f]*\\d)(?![0-9a-f]{8}\\b)[0-9a-f]{7,40}\\b/)?.[0] || '';\n\
+      const [{ d, c }] = closes, note = String(c.note || '');\n\
+      const sha = (note.match(/\\bmain (?:as|in) ([0-9a-f]{7,40})\\b/)?.[1]) || note.match(/\\b(?=[a-f]*\\d)(?![0-9a-f]{8}\\b)[0-9a-f]{7,40}\\b/)?.[0] || '';\n\
       return { at: c.at, sha: sha.slice(0, 7), href: sha && this.m.status === 'released' && d.repo ? window.RepoAddress.github.commit(d.repo, sha) : '' };\n\
     },\n\
     get docs() { return this.items.filter((x) => x.doc); },\n\
@@ -83280,7 +83282,8 @@ return (async () => {\n\
  \n\
 \n\
     let gone = false;\n\
-    try { gone = !(await window.GH.found(gh.req('commits?sha=' + encodeURIComponent(branch) + '&per_page=1'))); } catch { return own; }\n\
+    try { gone = !(await window.GH.found(gh.req('commits?sha=' + encodeURIComponent(branch) + '&per_page=1'))); }\n\
+    catch (e) { window.__note?.(e, { where: 'kits/branch-brief.js', why: 'Whether the branch exists is not said' }); return own; }\n\
     return kept(() => ({ ...own, gone }), true);\n\
   }\n\
 \n\

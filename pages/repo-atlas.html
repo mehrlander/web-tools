@@ -467,7 +467,7 @@ async function snapshotDate() {
       .req(`commits?sha=${CONSTELLATION_REF}&path=${encodeURIComponent(CONSTELLATION_PATH)}&per_page=1`, { quiet: true });
     S.snapshotAt = c?.commit?.committer?.date || '';
     if (S.source === 'constellation') renderStats();
-  } catch (e) { console.warn('snapshot date:', e); }   // the chip then links the file with no date
+  } catch (e) { window.__note?.(e, { where: 'pages/repo-atlas.html', why: 'The snapshot shows no date' }); }
 }
 
 function renderStats() {
