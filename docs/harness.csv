@@ -41,7 +41,7 @@ node/build/diagram-shots.mjs,,node/build,190,npm:diagram-shots,,,yes,yes,yes
 node/build/doc-versions.mjs,,node/build,110,npm:doc-versions,node/build/commit-rules.mjs;node/test/,,yes,no,yes
 node/build/docs-reach.mjs,restamp the derived reach and words fields of docs/docs.csv,node/build,360,npm:docs-reach,node/build/cache-readers.mjs;node/build/commit-rules.mjs;node/build/registries-reach.mjs;node/test/,node/build/cache-readers.mjs;node/build/registries-reach.mjs;node/test/,yes,yes,yes
 node/build/docs-readme.mjs,regenerate docs/README.md from docs/docs.csv,node/build,98,npm:docs-readme,node/build/commit-rules.mjs,,yes,yes,yes
-node/build/dropped-reads.mjs,"finds each catch in lib/, app/ and pages/ that drops a failed read, from the syntax tree, and lowers docs/dropped-reads.csv to what is left; imported by its test",node/build,140,npm:dropped-reads,node/build/commit-rules.mjs;node/test/,node/test/,yes,no,yes
+node/build/dropped-reads.mjs,"finds each catch in lib/, app/ and pages/ that drops a failed read, from the syntax tree, and lowers docs/dropped-reads.csv to what is left; imported by its test",node/build,160,npm:dropped-reads,node/build/commit-rules.mjs;node/test/,node/test/,yes,no,yes
 node/build/floor-anatomy.mjs,,node/build,100,npm:floor-anatomy,node/build/commit-rules.mjs;node/build/view-models.mjs;node/test/,node/build/view-models.mjs;node/test/,yes,no,yes
 node/build/graph.mjs,the static resolver for a page's gh.load chain; feeds build.mjs its cache,node/build,120,imported,node/build/bake.mjs;node/build/build.mjs,node/build/bake.mjs;node/build/build.mjs,no,yes,yes
 node/build/graphql-schema.mjs,regenerate the pruned GitHub GraphQL schema the suite typechecks queries against,node/build,230,npm:graphql-schema,node/test/,,yes,no,no
@@ -64,7 +64,7 @@ node/build/tests-index.mjs,"restamp the derived half of docs/tests.csv, the test
 node/build/tools-index.mjs,restamp the derived half of this registry,node/build,450,npm:tools-index,node/build/commit-rules.mjs;node/test/,node/test/,yes,no,yes
 node/build/toss-inline.mjs,,node/build,150,npm:toss-inline,node/build/commit-rules.mjs,,yes,no,yes
 node/build/ui-instances.mjs,"check the UI pattern each unit's markup declares (data-pattern, data-part) against the reader's coding, the code's kits and the code's behavior driven headless, and write instances.csv beside each store's coded.csv",node/build,260,npm:ui-instances,,,yes,yes,yes
-node/build/ui-recipes.mjs,"the recipe for reaching a UI unit headless, shared by ui-shots.mjs and ui-instances.mjs: the two stores' paths, each unit's query and fixtures, its focus, and the call into the render tool that serves it",node/build,370,imported,node/build/component-shots.mjs;node/build/diagram-shots.mjs;node/build/ui-instances.mjs;node/build/ui-shots.mjs;node/test/,node/build/component-shots.mjs;node/build/diagram-shots.mjs;node/build/ui-instances.mjs;node/build/ui-shots.mjs;node/test/,yes,no,yes
+node/build/ui-recipes.mjs,"the recipe for reaching a UI unit headless, shared by ui-shots.mjs and ui-instances.mjs: the two stores' paths, each unit's query and fixtures, its focus, and the call into the render tool that serves it",node/build,370,imported,node/build/component-shots.mjs;node/build/diagram-shots.mjs;node/build/ui-instances.mjs;node/build/ui-shots.mjs;node/render/hidden-text.mjs;node/test/,node/build/component-shots.mjs;node/build/diagram-shots.mjs;node/build/ui-instances.mjs;node/build/ui-shots.mjs;node/render/hidden-text.mjs;node/test/,yes,no,yes
 node/build/ui-shots.mjs,"shoot every coded UI unit (data/ui-units/coded.csv) at desktop and phone width and write the JPEG thumbnails and thumbs.csv the Map's UI > Patterns gallery reads, into web-tools-private's thumbs/ for web-tools' units and home's",node/build,290,npm:ui-shots,,,yes,yes,yes
 node/build/vendor-docs.mjs,"copies each traveling doc from docs/ into the default skill, where the plugin ships it; --check compares bytes",node/build,68,npm:vendor-docs,node/build/commit-rules.mjs;node/test/,,yes,yes,yes
 node/build/verify-build.mjs,prove a page's dist build renders byte-identical to its live gh.load chain,node/build,87,npm:verify-build,,,no,yes,no
@@ -97,6 +97,7 @@ node/render/fab-parts.mjs,,node/render,12,imported,node/render/scenarios/fab-bra
 node/render/fab-surfaces.mjs,,node/render,310,argv,,,yes,no,yes
 node/render/floor-timing.mjs,,node/render,190,argv,,,no,no,yes
 node/render/git-reads.mjs,,node/render,130,imported,node/render/live-proxy.mjs;node/render/walkthrough-run.mjs;node/test/,node/render/live-proxy.mjs;node/render/walkthrough-run.mjs;node/test/,no,no,yes
+node/render/hidden-text.mjs,,node/render,400,npm:hidden-text,node/test/,node/test/,yes,no,yes
 node/render/hops.mjs,,node/render,130,npm:hops,node/test/,node/test/,no,no,yes
 node/render/hover-latency.mjs,"pointer-move latency on a page headless: move-to-frame-end per move, Event Timing, long tasks, main-thread phases and a CPU profile under CPU throttling; --idle and --before separate background work and test an ablation",node/render,220,npm:hover-idle,,,yes,no,yes
 node/render/live-budget.mjs,,node/render,110,imported,node/render/boot/capture.mjs;node/render/live-proxy.mjs;node/render/route-audit.mjs;node/render/screenshot.mjs;node/render/walkthrough-run.mjs;node/test/,node/render/boot/capture.mjs;node/render/live-proxy.mjs;node/render/route-audit.mjs;node/render/screenshot.mjs;node/render/walkthrough-run.mjs;node/test/,no,no,yes
@@ -117,6 +118,7 @@ node/render/scenarios/activity-findings.mjs,,node/render/scenarios,41,driver,,,n
 node/render/scenarios/activity-pr-abandoned.mjs,the same seed opened on the Abandoned scope chip,node/render/scenarios,11,driver,,,no,no,no
 node/render/scenarios/activity-pr-state.mjs,"the Branches pane with every PR state seeded (merged, closed, draft, none, unknown)",node/render/scenarios,80,driver,node/render/scenarios/activity-pr-abandoned.mjs;node/render/scenarios/repos-abandoned-badge.mjs,node/render/scenarios/activity-pr-abandoned.mjs;node/render/scenarios/repos-abandoned-badge.mjs,no,no,no
 node/render/scenarios/activity-strips.mjs,,node/render/scenarios,75,driver,,,no,no,no
+node/render/scenarios/alpine-errors-kept.mjs,,node/render/scenarios,23,driver,,,no,no,no
 node/render/scenarios/annotate-caret-wrap.mjs,"a sweep of 560 caret positions inside one long word at every distance from the wrap point, reporting each one where the caret broke its own word: 82 while the caret was an atomic inline, 0 as a plain inline with a border. Needs a real line box, so it cannot be a test",node/render/scenarios,54,driver,,,no,no,yes
 node/render/scenarios/annotate-cursor-pad.mjs,"the cursor pad mid-drag, in both its subjects: the caret walking back through wrapped lines, and (STATE=pin) an armed selection edge dragged by the same gesture, which is what retired the arrow cluster. The half jsdom cannot see, since it maps a virtual point to an offset through caret-from-point",node/render/scenarios,53,driver,,,no,no,yes
 node/render/scenarios/annotate-dictate-demo.mjs,"the voice-first compose surface with SpeechRecognition stubbed: committed text, a live interim, the punctuation bar, and a resume across a pause, which is the case that shows the period and the capital coming back off together",node/render/scenarios,67,driver,,,no,no,no
@@ -262,6 +264,7 @@ node/render/scenarios/inquiries-group.mjs,,node/render/scenarios,13,driver,,,no,
 node/render/scenarios/inquiries-item.mjs,,node/render/scenarios,27,driver,,,no,no,no
 node/render/scenarios/inquiry-page.mjs,,node/render/scenarios,39,driver,,,no,no,yes
 node/render/scenarios/inspection-picture.mjs,,node/render/scenarios,14,driver,,,no,no,no
+node/render/scenarios/late-file.mjs,,node/render/scenarios,17,driver,,,no,no,no
 node/render/scenarios/links-carry-no-script.mjs,,node/render/scenarios,40,driver,,,no,no,yes
 node/render/scenarios/list-filter.mjs,,node/render/scenarios,19,driver,,,no,no,no
 node/render/scenarios/local-work.mjs,,node/render/scenarios,46,driver,,,no,no,no
@@ -365,6 +368,7 @@ node/render/scenarios/subject-action-probe.mjs,"probe: can the shell invoke a to
 node/render/scenarios/tending-findings.mjs,,node/render/scenarios,36,driver,,,no,no,yes
 node/render/scenarios/tending-stand-in.mjs,,node/render/scenarios,48,driver,,,no,no,no
 node/render/scenarios/time-pictures.mjs,,node/render/scenarios,90,driver,,,no,no,no
+node/render/scenarios/token-form-keeps-edits.mjs,,node/render/scenarios,42,driver,,,no,no,no
 node/render/scenarios/token-usage-view.mjs,"the Activity row's Token usage tab over stand-in usage extracts, token-free",node/render/scenarios,140,driver,,,no,no,no
 node/render/scenarios/toss-fragment.mjs,prove toss-render hands a trailing #frag to the rendered page in both trust postures,node/render/scenarios,96,driver,,,no,no,no
 node/render/scenarios/toss-look-documents.mjs,,node/render/scenarios,58,driver,,,no,no,no

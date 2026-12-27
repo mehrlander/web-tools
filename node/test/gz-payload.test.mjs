@@ -15,7 +15,7 @@ import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 import { loadKit, repoRoot } from './bootstrap.mjs';
 
-const { GzPayload: G } = loadKit('gz-payload.js');
+const W = loadKit('gz-payload.js'), G = W.GzPayload;
 
 test('text and JSON round-trip, Unicode included', async () => {
   const text = 'héllo 🌳\r\n'.repeat(50);
@@ -38,6 +38,15 @@ test('a payload any of the old encoders minted still opens', async () => {
   for (const s of [std, url, url.replace(/(.{20})/g, '$1\n  ')]) {
     assert.deepEqual(await G.decodeJson(s), { ok: true }, JSON.stringify(s.slice(0, 30)));
   }
+});
+
+test('a link that was cut short says so, and is recorded', async (t) => {
+  const s = await G.encode(randomBytes(3000).toString('base64')), notes = [];
+  W.__note = (e, about) => notes.push(about.why);
+  t.after(() => { delete W.__note; });
+  for (const cut of [s.slice(0, 1200), s.slice(0, 3), 'not%base64'])
+    await assert.rejects(G.decode(cut), /^Error: This link was cut short or is damaged/, 'the browser\'s own word for it is "Failed to fetch"');
+  assert.deepEqual(notes, Array(3).fill('What the link carries is not shown'));
 });
 
 test('a large payload encodes without overflowing the argument limit', async () => {

@@ -372,6 +372,17 @@ test('Subjects show what they share: a subject, a line and an item each open the
   bad.done();
 });
 
+test('A link the code map and a registry both report counts under each, and either filter finds it', async () => {
+  const twin = link(table, script, 'registry kits.used_by', '', { tier: 1 });
+  const m = await connections({ tab: 'links', files: { [INDEX]: { ...SNAPSHOT, links: [...LINKS, twin] } } });
+  const chip = (k) => m.root.querySelector(`[data-record="${k}"]`);
+  await until(() => chip('registry'), 'the records');
+  assert.deepEqual(['code-map', 'registry'].map((k) => words(chip(k))), ['Code map 1', 'Registry 2']);
+  chip('registry').click();
+  await m.shows(/^2 references$/m); await m.shows(/^Code map: loads · Registry: kits used by$/m);
+  m.done();
+});
+
 test('Links filter by state and by the record that states them, and an item\'s own name what links to it', async () => {
   const m = await connections({ tab: 'links' });
   const heads = () => m.all('[data-end]').map((b) => [b.dataset.end, words(b.firstElementChild)]);

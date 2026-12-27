@@ -481,6 +481,8 @@ def check(args, environ, now, out=print):
     except Exception:
         local = ""
     found = ss.live(keep=local) or (ss.read(local) if local else [])
+    if not found:
+        raise RuntimeError("the list of roles could not be read. If this session's title is a role's, run this again")
     row = next((r for r in found if ss.same_title(args.title, ss.title(r))), None)
     if not row:
         out(f"No standing role has the title {args.title!r}. Nothing was changed.")

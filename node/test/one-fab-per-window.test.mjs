@@ -20,7 +20,7 @@ const read = p => readFileSync(path.join(repoRoot, p), 'utf8');
 const BOOT = read('lib/gh-boot.js');
 const TOSS = read('pages/toss-render.html');
 
-const PARTS = lift(BOOT, 'wantsFab', 'FAB_BOOT');
+const PARTS = lift(BOOT, 'wantsFab', 'FAB_BOOT', 'pageLoads');
 const wantsFab = new Function(PARTS + 'return wantsFab;')();
 // The mount block, a statement of the boot function with no name of its own.
 const MOUNT = BOOT.match(/\n  try \{\n    if \([^\n]*wantsFab\(window\)[\s\S]*?\n  \} catch \(e\) \{[^\n]*\n/)?.[0];
