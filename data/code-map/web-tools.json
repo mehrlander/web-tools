@@ -6072,17 +6072,17 @@
    "path": "lib/kits/program-measures.js",
    "layer": "kit",
    "family": "alpineComponents/program",
-   "lines": 516,
-   "bytes": 37349,
+   "lines": 526,
+   "bytes": 38110,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 35328,
-     "gz": 8016
+     "raw": 36071,
+     "gz": 8126
     },
     "lib": {
-     "raw": 35328,
-     "gz": 8016
+     "raw": 36071,
+     "gz": 8126
     }
    }
   },
@@ -6090,17 +6090,17 @@
    "path": "lib/kits/program-plots.js",
    "layer": "kit",
    "family": "alpineComponents/program",
-   "lines": 834,
-   "bytes": 68412,
+   "lines": 856,
+   "bytes": 70335,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 57279,
-     "gz": 12687
+     "raw": 58996,
+     "gz": 12851
     },
     "lib": {
-     "raw": 57279,
-     "gz": 12687
+     "raw": 58996,
+     "gz": 12851
     }
    }
   },
@@ -9104,7 +9104,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 266,
+   "tests": 267,
    "invocation": "imported"
   },
   {
@@ -9601,6 +9601,15 @@
    "bytes": 7686,
    "tests": 0,
    "invocation": "npm:glossary-stats"
+  },
+  {
+   "path": "python/held-wording.py",
+   "layer": "script",
+   "family": "scripts:python",
+   "lines": 100,
+   "bytes": 4228,
+   "tests": 1,
+   "invocation": "argv"
   },
   {
    "path": "python/look-link.py",
@@ -12248,6 +12257,7 @@
     "python/duplicated-claims.py",
     "python/embedded-prose.py",
     "python/glossary-stats.py",
+    "python/held-wording.py",
     "python/look-link.py",
     "python/mcp-link-safe.py",
     "python/ocr-pdf.py",
@@ -19289,6 +19299,11 @@
   {
    "from": "python/glossary-stats.py",
    "to": "python/duplicated-claims.py",
+   "kind": "calls"
+  },
+  {
+   "from": "python/held-wording.py",
+   "to": "python/web_tools_workspace_paths.py",
    "kind": "calls"
   },
   {

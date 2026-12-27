@@ -77195,6 +77195,12 @@
 ],[],[]],
 
 ["comment",[
+"The figures a file gives each day: it names them in `values` (key to",
+"label) and gives each day its own, drawn a bar a day, every day from the",
+"first to the last."
+],[],[]],
+
+["comment",[
 "── The measures, drawn ──────────────────────────────────────────────",
 "A measure is declared as an owner/repo@ref:path address. Its weeks draw",
 "one column each, the column the whole of that week's count, so a share",
@@ -77207,18 +77213,13 @@
 "   optionally with per-day `values` and one recorded `latest` run.",
 "2. Weekly rate series (`weeks[]` with a denominator such as `sessions`",
 "   and one or more numerator keys such as `opens`/`asks`).",
-"3. Point-in-time health snapshot (`summary` + `files[]`, such as vendored copies)."
+"3. Daily figures alone (`values` + `days[]` with `values`, such as held wording).",
+"4. Point-in-time health snapshot (`summary` + `files[]`, such as vendored copies)."
 ],[],[]],
 
 ["comment",[
 "A week the file covers only part of: the one it starts in and",
 "the one still running."
-],[],[]],
-
-["comment",[
-"A file that also times or counts something each day names it",
-"in `values` (key to label) and gives each day its figures;",
-"drawn a bar a day, every day from the first to the last."
 ],[],[]],
 
 ["comment","One recorded run beside the series: `latest`, label and value rows.",[],[]],
@@ -77352,6 +77353,11 @@
 "sparkline the panel's width, a bar a week,",
 "the share on the baseline in the program's",
 "colour."
+],[],[]],
+
+["comment",[
+"A daily measure: its first figure, the",
+"last day's value, and a bar a day."
 ],[],[]],
 
 ["comment",[
@@ -77600,6 +77606,11 @@
 ["comment",[
 "A tile's sparkline: the newest weeks, and the months they run over,",
 "said once in place of an axis."
+],[],[]],
+
+["comment",[
+"The same for a measure with figures by day: its first figure, whatever",
+"the Measures tab has picked, over the last thirty days."
 ],[],[]],
 
 ["comment",[
@@ -119562,6 +119573,13 @@
 "should start scrolling."
 ],[],[]]
 ]],
+["node/test/check-names.test.mjs",[
+["header",[
+"skills/naming/check-names.py over a workspace of small repositories: each",
+"lookup finds what is there, joins a longer name's words, and says what it",
+"could not read."
+],[],[]]
+]],
 ["node/test/checkout-setup.test.mjs",[
 ["header",[
 "The explicit checkout setup and its read-only readiness report, exercised in",
@@ -133032,6 +133050,12 @@
 ["comment","The kits new over these files, as on a reload: each keeps what it has read.",[],[]],
 
 ["comment","The copy in doc-releases/ is an old one, so it does not stand in for it.",[],[]]
+]],
+["node/test/held-wording.test.mjs",[
+["header",[
+"python/held-wording.py: what counts as held at the end of a day, and the",
+"shape of the file the Measures tab draws. Runs over stores made in a folder."
+],[],[]]
 ]],
 ["node/test/here-page.test.mjs",[
 ["header",[
@@ -178296,6 +178320,27 @@
 "would move every score whenever the format document is edited."
 ],[],[]]
 ]],
+["python/held-wording.py",[
+["header",[
+"Count the documentation changes held for the owner's approval, day by day.",
+"",
+"A documentation change waits in web-tools-private's `propositions/` store, one",
+"entry per document. This writes, for the end of each day (UTC), how many",
+"entries were held, their median age, and how many were older than seven days:",
+"the file the Program view's Measures tab draws.",
+"",
+"    python3 python/held-wording.py [--store <web-tools-private checkout>]",
+"        [--out state/held-wording.json] [--now 2026-12-27T00:00:00Z]",
+"",
+"An entry is held from its `created` until its `closed.at`. Both dates stay in",
+"the records, so every run recounts every day and no earlier output is read.",
+"`doc-holds/`, the store before 2026-12-24, keeps the entries closed by then.",
+"The checkout is read as it stands; bring it to `main` first. Without --out the",
+"JSON goes to standard output."
+],[],[]],
+
+["docstring","(held from, held until or None) for each held change on record.",[],[]]
+]],
 ["python/look-link.py",[
 ["header",[
 "Make a look link for a page, and check its anchors against the page's source.",
@@ -184922,6 +184967,49 @@
 ["docstring","Open records whose current Next: names the session, with each record's Goal and Next.",[],[]],
 
 ["docstring","What waits on the session: drafts its program keeps, then open records whose Next: names it.",[],[]]
+]],
+["skills/naming/check-names.py",[
+["header",[
+"Look up candidate names: what each already means, where it is used, since when.",
+"",
+"    python3 skills/naming/check-names.py \"session pipeline\" digest",
+"        [--repo DIR ...] [--web-tools DIR] [--invocations FILE]",
+"        [--hits N] [--since-when] [--json]",
+"",
+"For each candidate it reports:",
+"",
+"  Glossary     its rows in docs/glossary/terms.csv (as a term, or as another",
+"               term's variant) and senses.csv, a retired sense with what",
+"               replaced it.",
+"  Invocations  the words the owner uses as requests (lists/invocations.json in",
+"               web-tools-private): an entry with that text, or one whose",
+"               patterns match the candidate.",
+"  Taken        a skill, agent, registry, page or app route with that name.",
+"  Files        in each repository, how many tracked files use it, less dist/",
+"               and node_modules/. --hits N quotes a line from N of them.",
+"  First use    with --since-when, the oldest commit that added it, for each",
+"               repository that uses it. It reads history, so it is slow. In a",
+"               shallow clone the oldest commit at hand is not the first use,",
+"               and the report says so. A partial clone's history is not read.",
+"",
+"A candidate is matched as whole words in any case. The words of a longer one",
+"may be joined by a space, a hyphen or an underscore. A plural is another",
+"candidate. The script reports what it finds and ranks nothing.",
+"",
+"Repositories default to the web-tools checkout and those beside it. The",
+"glossary is read from that checkout: the one this file is in, else one at or",
+"above the working folder. A source that is not found is named, never skipped",
+"in silence. No network, no writes."
+],["docs/glossary/terms.csv"],[]],
+
+["comment",[
+"Reading history in a partial clone makes git download each file version it",
+"lacks. With no protocol allowed, git fails there instead."
+],[],[]],
+
+["comment","A second checkout of web-tools would count each of its files twice.",[],[]],
+
+["comment","A shallow clone's first commit appears to add every file it holds.",[],[]]
 ]],
 ["skills/notes/board.py",[
 ["header",[
