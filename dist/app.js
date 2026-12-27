@@ -49557,7 +49557,7 @@ document.addEventListener('alpine:init', () => {\n\
     return {\n\
       item: null, inline: false, outerTabs: false, ready: false, loading: true, error: '', notice: '', pane: 'code', editing: false, plain: false,\n\
       text: '', base: null, draft: false, ansi: false, saveState: '', discardAsk: false,\n\
-      analysis: { symbols: [], diagnostics: [], references: [] }, diffRows: [],\n\
+      analysis: { symbols: [], diagnostics: [] }, diffRows: [],\n\
 \n\
       template: `\n\
         <div class=\"flex flex-col h-full min-h-0\" data-ps-file>\n\
@@ -119901,26 +119901,11 @@ window.FabTuck = {\n\
     analyze(data) {\n\
       let nodeCount = 0;\n\
       let maxDepth = 0;\n\
-      const typeCounts = { object: 0, array: 0, string: 0, number: 0, boolean: 0, null: 0 };\n\
 \n\
       const walk = (val, depth = 0) => {\n\
         nodeCount++;\n\
         if (depth > maxDepth) maxDepth = depth;\n\
-        if (val === null) {\n\
-          typeCounts.null++;\n\
-        } else if (Array.isArray(val)) {\n\
-          typeCounts.array++;\n\
-          for (let i = 0; i < val.length; i++) walk(val[i], depth + 1);\n\
-        } else if (typeof val === 'object') {\n\
-          typeCounts.object++;\n\
-          for (const k in val) walk(val[k], depth + 1);\n\
-        } else if (typeof val === 'string') {\n\
-          typeCounts.string++;\n\
-        } else if (typeof val === 'number') {\n\
-          typeCounts.number++;\n\
-        } else if (typeof val === 'boolean') {\n\
-          typeCounts.boolean++;\n\
-        }\n\
+        if (val && typeof val === 'object') for (const k in val) walk(val[k], depth + 1);\n\
       };\n\
 \n\
       walk(data, 0);\n\
@@ -119973,7 +119958,6 @@ window.FabTuck = {\n\
       return {\n\
         nodeCount,\n\
         maxDepth,\n\
-        typeCounts,\n\
         rootEntries,\n\
         collections,\n\
       };\n\
@@ -121311,14 +121295,11 @@ window.FabTuck = {\n\
  \n\
  \n\
 \n\
- \n\
-  const OVERLAY = 'position:absolute;pointer-events:none;border-radius:2px;mix-blend-mode:multiply;';\n\
   const tint = (pct) => `color-mix(in oklab, var(--color-warning) ${pct}%, transparent)`;\n\
-  const FLOW = { current: 30, rest: 10 };\n\
   const PAGE = { current: 45, rest: 25 };\n\
 \n\
   window.Land = { mark, clear, scrollerOf, tint, route,\n\
-                  LAND_AT, DWELL, MARK, MARK_REST, FADE, OVERLAY, FLOW, PAGE };\n\
+                  LAND_AT, DWELL, MARK, MARK_REST, FADE, PAGE };\n\
 })();\n\
 ",
   "lib/kits/last-write.js": "\n\
@@ -124010,88 +123991,18 @@ window.FabTuck = {\n\
     return { rows: shown.map(hitRow), more: hits.length - shown.length };\n\
   };\n\
 \n\
- \n\
- \n\
 \n\
 \n\
-\n\
- \n\
   const HITS = {\n\
-    session: { icon: 'ph-chat-circle-text', label: 'Session', pane: 'session' },\n\
-    chat:    { icon: 'ph-chats-circle',     label: 'Chat',    pane: 'link' },\n\
-    inquiry: { icon: 'ph-seal-question',    label: 'Inquiry', pane: 'file' },\n\
-    task:    { icon: 'ph-ticket',           label: 'Task',    pane: 'file' },\n\
-    branch:  { icon: 'ph-git-branch',       label: 'Branch',  pane: 'link' },\n\
-    pr:      { icon: 'ph-git-merge',        label: 'PR',      pane: 'link' },\n\
-    commit:  { icon: 'ph-git-commit',       label: 'Commit',  pane: 'link' },\n\
-    file:    { icon: 'ph-file-text',        label: 'File',    pane: 'file' },\n\
-    page:    { icon: 'ph-app-window',       label: 'Page',    pane: 'link' },\n\
-  };\n\
-\n\
-\n\
-\n\
-\n\
-  const ghParts = (url) => {\n\
-    let u; try { u = new URL(String(url || '')); } catch { return null; }\n\
-    if (u.hostname !== 'github.com') return null;\n\
-    const seg = u.pathname.split('/').filter(Boolean).map(decodeURIComponent);\n\
-    return seg.length >= 2 ? { repo: seg[0] + '/' + seg[1], kind: seg[2] || '', rest: seg.slice(3) } : null;\n\
-  };\n\
-\n\
-\n\
-  const sessionId = (url) => (String(url || '').match(/[#&?]id=([0-9a-f]{8}(?:[0-9a-f]{8})?)\\b/) || [])[1] || '';\n\
-\n\
- \n\
-\n\
- \n\
-  function hitOf(h) {\n\
-    const kind = h && Object.hasOwn(HITS, h.kind) ? h.kind : '';\n\
-    if (!kind || typeof h.url !== 'string' || !/^https:\\/\\//.test(h.url)) return null;\n\
-    const def = HITS[kind], url = h.url, title = String(h.title || '').trim();\n\
-    const gh = ghParts(url);\n\
-    const row = { kind, url, title, icon: def.icon, label: def.label, glyph: hitRow(h).glyph, pane: def.pane,\n\
-                  lead: '', code: false, file: null, session: '', out: '' };\n\
-    if (kind === 'session') {\n\
-      row.session = sessionId(url);\n\
-      if (!row.session) row.pane = 'link';\n\
-      row.title = title || 'Session ' + row.session;\n\
-      row.out = 'the session page';\n\
-    } else if (kind === 'pr') {\n\
-      const n = gh && gh.kind === 'pull' ? gh.rest[0] : '';\n\
-      row.lead = n ? gh.repo.split('/')[1] + '#' + n : '';\n\
-      row.out = 'the pull request on GitHub';\n\
-    } else if (kind === 'commit') {\n\
-      const sha = gh && gh.kind === 'commit' ? gh.rest[0] || '' : '';\n\
-      row.lead = /^[0-9a-f]{7,40}$/.test(sha) ? sha.slice(0, 9) : '';\n\
-      row.code = !!row.lead;\n\
-      row.out = 'the commit on GitHub';\n\
-    } else if (def.pane === 'file') {\n\
-      if (gh && gh.kind === 'blob' && gh.rest.length >= 2) {\n\
-        row.file = { repo: gh.repo, ref: gh.rest[0], path: gh.rest.slice(1).join('/') };\n\
-      } else row.pane = 'link';\n\
-      if (kind === 'file') { row.lead = row.file ? row.file.path : ''; row.code = !!row.lead; }\n\
-      else if (!title) row.title = row.file ? row.file.path.split('/').pop().replace(/\\.md$/, '') : url;\n\
-      row.out = 'the file on GitHub';\n\
-    } else if (kind === 'chat') {\n\
-      row.title = title || 'Chat';\n\
-      row.out = 'the chat on its provider\\u2019s site';\n\
-    } else if (kind === 'branch') {\n\
-      row.title = title || url.slice(url.lastIndexOf('@') + 1);\n\
-      row.out = 'the branch page';\n\
-    } else if (kind === 'page') {\n\
-      row.title = title || 'Page';\n\
-      row.out = 'the page';\n\
-    }\n\
-    if (!row.lead && !row.title) row.title = url;\n\
-    return row;\n\
-  }\n\
-  const hitsOf = (it) => (it && Array.isArray(it.hits) ? it.hits.map(hitOf).filter(Boolean) : []);\n\
- \n\
- \n\
-  const hitKinds = (it) => {\n\
-    const n = {};\n\
-    for (const h of hitsOf(it)) n[h.kind] = (n[h.kind] || 0) + 1;\n\
-    return Object.keys(HITS).filter(k => n[k]).map(k => ({ kind: k, count: n[k], icon: HITS[k].icon, label: HITS[k].label }));\n\
+    session: { icon: 'ph-chat-circle-text' },\n\
+    chat:    { icon: 'ph-chats-circle' },\n\
+    inquiry: { icon: 'ph-seal-question' },\n\
+    task:    { icon: 'ph-ticket' },\n\
+    branch:  { icon: 'ph-git-branch' },\n\
+    pr:      { icon: 'ph-git-merge' },\n\
+    commit:  { icon: 'ph-git-commit' },\n\
+    file:    { icon: 'ph-file-text' },\n\
+    page:    { icon: 'ph-app-window' },\n\
   };\n\
 \n\
   const split = (raw) => {\n\
@@ -124284,7 +124195,7 @@ window.FabTuck = {\n\
   }));\n\
 \n\
   window.Lists = { DIR, DEFAULT_ICON, CAPABILITIES, OPEN, BUILT_IN, isBuiltIn, icon, slug, pathFor,\n\
-                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, hitOf, hitsOf, hitKinds, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
+                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
 })();\n\
 ",
   "lib/kits/load-timing.js": "\n\
@@ -132159,15 +132070,11 @@ window.FabTuck = {\n\
  \n\
  \n\
  \n\
- \n\
 \n\
 \n\
 \n\
 \n\
 \n\
-\n\
-\n\
- \n\
 \n\
  \n\
 \n\
@@ -132806,11 +132713,6 @@ window.FabTuck = {\n\
   }\n\
 \n\
  \n\
-\n\
-\n\
-  const declaredIn = (doc) => (window.srcDoc ? window.srcDoc.declaredIn(doc) : null);\n\
-\n\
- \n\
  \n\
 \n\
  \n\
@@ -133084,54 +132986,9 @@ window.FabTuck = {\n\
     return box.querySelector('[data-md-section=\"' + index + '\"]');\n\
   }\n\
 \n\
- \n\
- \n\
-  function children(sections, i) {\n\
-    const sec = sections[i];\n\
-    if (!sec) return [];\n\
-    const out = [];\n\
-    for (let j = i + 1; j < sections.length; j++) {\n\
-      if (sections[j].depth <= sec.depth) break;\n\
-      if (sections[j].depth === sec.depth + 1) out.push(sections[j]);\n\
-    }\n\
-    return out;\n\
-  }\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-  function stats(raw) {\n\
-    const src = String(raw ?? '');\n\
-    let inFence = false, fences = 0, paras = 0, blank = true;\n\
-    let bullets = 0, tables = 0, quotes = 0, heads = 0;\n\
-    for (const line of src.split('\\n')) {\n\
-      if (/^\\s{0,3}(```|~~~)/.test(line)) {\n\
-        if (!inFence) fences++;\n\
-        inFence = !inFence; blank = true; continue;\n\
-      }\n\
-      if (inFence) continue;\n\
-      if (!line.trim()) { blank = true; continue; }\n\
-      if (/^\\s{0,3}#{1,6}\\s/.test(line)) { heads++; blank = true; continue; }\n\
-      if (/^\\s*([-*+]|\\d+[.)])\\s/.test(line)) { bullets++; blank = false; continue; }\n\
-      if (/^\\s{0,3}\\|/.test(line)) { if (blank) tables++; blank = false; continue; }\n\
-      if (/^\\s{0,3}>/.test(line)) { if (blank) quotes++; blank = false; continue; }\n\
-      if (blank) paras++;\n\
-      blank = false;\n\
-    }\n\
-    const words = src.replace(/```[\\s\\S]*?```/g, ' ').split(/\\s+/).filter(Boolean).length;\n\
-    return {\n\
-      words, chars: src.length, lines: src.split('\\n').length,\n\
-      headings: Math.max(0, heads - 1),\n\
-      paragraphs: paras, listItems: bullets, code: fences, tables, quotes,\n\
-      links: (src.match(/\\[[^\\]]*\\]\\([^)]*\\)/g) || []).length,\n\
-    };\n\
-  }\n\
-\n\
   window.mdDoc = {\n\
-    KIND, split, reference, payload, html, render, enhance, contain, declare, declaredIn, locate, sourceRef, withoutFront,\n\
-                   linkRepoFiles, linkInRepo, repoPath, chain, children, stats, headOf, _slugify: slugify };\n\
+    KIND, split, reference, payload, html, render, enhance, contain, declare, locate, sourceRef, withoutFront,\n\
+                   linkRepoFiles, linkInRepo, repoPath, chain, headOf, _slugify: slugify };\n\
 })();\n\
 ",
   "lib/kits/md-edit-studio.js": " \n\
@@ -138064,17 +137921,6 @@ window.FabTuck = {\n\
     const targets = [...new Set(units.map(target))].sort();\n\
     return { path, kind: targets.length === 0 ? 'none' : targets.length === 1 ? 'own' : 'shared', targets, units };\n\
   }\n\
-\n\
-\n\
-  function change(index, paths) {\n\
-    const own = {}, shared = [];\n\
-    for (const p of paths || []) {\n\
-      const r = of(index, p);\n\
-      if (r.kind === 'own') (own[r.targets[0]] ||= []).push(p);\n\
-      else if (r.kind === 'shared') shared.push({ path: p, targets: r.targets.length });\n\
-    }\n\
-    return { own, shared };\n\
-  }\n\
  \n\
 \n\
   function ofPage(page) {\n\
@@ -138141,7 +137987,7 @@ window.FabTuck = {\n\
     }\n\
     return [...out].sort();\n\
   }\n\
-  window.PageReach = { index, of, change, target, ofPage, targets, ownFiles };\n\
+  window.PageReach = { index, of, target, ofPage, targets, ownFiles };\n\
 })();\n\
 ",
   "lib/kits/page-report.js": " \n\
@@ -140517,7 +140363,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 (() => {\n\
-  const DESCRIPTION = 'Heuristic PowerShell symbols, explicit WPF references, XAML controls and resources, DynamicResource keys missing from a form and Theme.xaml, the command names a file calls, a controller\\'s event wiring against its XAML, and selected Windows PowerShell 5.1 compatibility observations. Does not execute or validate code.';\n\
+  const DESCRIPTION = 'Heuristic PowerShell symbols, XAML controls and resources, DynamicResource keys missing from a form and Theme.xaml, the command names a file calls, a controller\\'s event wiring against its XAML, and selected Windows PowerShell 5.1 compatibility observations. Does not execute or validate code.';\n\
   const lineReader = text => {\n\
     const starts = [0];\n\
     for (let i = 0; i < text.length; i++) if (text[i] === '\\n') starts.push(i + 1);\n\
@@ -140665,39 +140511,13 @@ ${body.outerHTML}\n\
   }\n\
 \n\
   function inspectPowerShell(text) {\n\
-    const { code, strings, comments, diagnostics, lineAt } = lex(text);\n\
-    const symbols = [], references = [], controls = [], resources = [];\n\
-    const argumentAt = start => argumentIn(text, code, strings, start);\n\
+    const { code, comments, diagnostics, lineAt } = lex(text);\n\
+    const symbols = [];\n\
     for (const d of declared(text, code, lineAt)) symbols.push({ name: d.name, kind: d.kind, line: d.line, detail: d.params.map(p => p.name).join(', ') }, ...d.params);\n\
  \n\
 \n\
     const own = paramAt(code, 0);\n\
     if (own >= 0) symbols.push(...parameters(text, code, own, lineAt, 'script'));\n\
-\n\
-    for (const match of code.matchAll(/(?:^|[;{}\\r\\n])[ \\t]*\\.[ \\t]+/g)) {\n\
-      const start = match.index + match[0].lastIndexOf('.') + 1, arg = argumentAt(start);\n\
-      if (arg) references.push({ name: arg.name, kind: 'dot-source', line: lineAt(start), detail: 'Path expression; not resolved in the browser' });\n\
-    }\n\
-    for (const match of code.matchAll(/(?:^|[;|{}\\r\\n])\\s*(Import-Module|using\\s+module|Add-Type)\\b/gi)) {\n\
-      const command = match[1].toLowerCase();\n\
-      let start = match.index + match[0].length;\n\
-      const option = /^[ \\t]+-(Name|AssemblyName)\\b/i.exec(code.slice(start));\n\
-      if (option) start += option[0].length;\n\
-      if (command === 'add-type' && option?.[1].toLowerCase() !== 'assemblyname') continue;\n\
-      const arg = argumentAt(start);\n\
-      if (arg && !arg.name.startsWith('-')) references.push({ name: arg.name, kind: command === 'add-type' ? 'assembly' : 'module', line: lineAt(match.index + match[0].indexOf(match[1])), detail: arg.literal ? 'Declared reference' : 'Expression; not resolved in the browser' });\n\
-    }\n\
-    for (const match of code.matchAll(/\\$([\\w:]+)\\s*\\.\\s*FindName\\s*\\(/gi)) {\n\
-      const arg = argumentAt(match.index + match[0].length);\n\
-      if (!arg?.literal || !/^[A-Za-z_][\\w]*$/.test(arg.name) || code[afterSpace(code, arg.end)] !== ')') continue;\n\
-      const reference = { name: arg.name, kind: 'control', line: lineAt(match.index), detail: 'FindName lookup' };\n\
-      references.push(reference);\n\
-    }\n\
-    for (const match of code.matchAll(/\\$([\\w]+)\\s*\\.\\s*add_([\\w]+)\\s*\\(/gi)) {\n\
- \n\
-\n\
-      references.push({ name: '$' + match[1], kind: 'event', line: lineAt(match.index), detail: match[2] });\n\
-    }\n\
 \n\
     const compatibility = (match, message, rule) => diagnostics.push({ line: lineAt(match.index), severity: 'warning', message, rule });\n\
 \n\
@@ -140714,12 +140534,11 @@ ${body.outerHTML}\n\
       const [major, minor = 0] = version ? version[1].split('.').map(Number) : [0];\n\
       if (major > 5 || (major === 5 && minor > 1)) diagnostics.push({ line: lineAt(comment.start), severity: 'warning', rule: 'ps51-requires', message: '#requires declares PowerShell ' + version[1] + ', above the Windows PowerShell 5.1 target.' });\n\
     }\n\
-    return { language: 'powershell', heuristic: true, symbols: symbols.sort((a, b) => a.line - b.line), diagnostics: diagnostics.sort((a, b) => a.line - b.line), controls, resources, references: references.sort((a, b) => a.line - b.line) };\n\
+    return { language: 'powershell', heuristic: true, symbols: symbols.sort((a, b) => a.line - b.line), diagnostics: diagnostics.sort((a, b) => a.line - b.line), controls: [], resources: [] };\n\
   }\n\
 \n\
   function inspectXaml(text) {\n\
-    const lineAt = lineReader(text), controls = [], resources = [], references = [], symbols = [], diagnostics = [];\n\
-    const eventNames = new Set(['Click', 'Checked', 'Unchecked', 'SelectionChanged', 'TextChanged', 'KeyDown', 'KeyUp', 'Loaded', 'Unloaded', 'Closing', 'Closed', 'MouseDoubleClick', 'MouseDown', 'MouseUp', 'GotFocus', 'LostFocus', 'ValueChanged']);\n\
+    const lineAt = lineReader(text), controls = [], resources = [], symbols = [], diagnostics = [];\n\
  \n\
  \n\
 \n\
@@ -140756,7 +140575,6 @@ ${body.outerHTML}\n\
           const key = match[2].replace(/^ResourceKey\\s*=\\s*/, '').trim();\n\
           resources.push({ name: key, kind: match[1] === 'DynamicResource' ? 'dynamic' : 'static', line: attr.line });\n\
         }\n\
-        if (eventNames.has(attr.name) && /^[\\w]+$/.test(attr.value)) references.push({ name: attr.value, kind: 'handler', line: attr.line, detail: attr.name });\n\
       }\n\
       i++;\n\
     }\n\
@@ -140771,25 +140589,14 @@ ${body.outerHTML}\n\
     }\n\
     for (const { uses, symbol } of seen.values()) { symbol.detail = uses > 1 ? uses + ' uses' : ''; symbols.push(symbol); }\n\
     symbols.sort((a, b) => a.line - b.line);\n\
-    return { language: 'xaml', heuristic: true, symbols, diagnostics, controls, resources, references };\n\
+    return { language: 'xaml', heuristic: true, symbols, diagnostics, controls, resources };\n\
   }\n\
 \n\
   function inspect(source, path = 'script.ps1') {\n\
     const text = String(source ?? '');\n\
     return /\\.(?:xaml|xml|ps1xml)$/i.test(path) ? inspectXaml(text) : inspectPowerShell(text);\n\
   }\n\
-  function compareCompanions(script, xaml) {\n\
-    const ps = typeof script === 'string' ? inspectPowerShell(script) : script;\n\
-    const form = typeof xaml === 'string' ? inspectXaml(xaml) : xaml;\n\
-    const controlRefs = ps?.references?.filter(r => r.kind === 'control') || [], definitions = form?.controls || [];\n\
- \n\
- \n\
-    const names = new Set(definitions.map(c => c.name)), used = new Set(controlRefs.map(r => r.name));\n\
-    const matched = definitions.filter(c => used.has(c.name));\n\
-    const unreferenced = definitions.filter(c => !used.has(c.name));\n\
-    const missing = controlRefs.filter(r => !names.has(r.name));\n\
-    return { heuristic: true, matched, unreferenced, missing, diagnostics: missing.map(r => ({ line: r.line, severity: 'info', rule: 'companion-control', message: 'FindName references ' + r.name + ', which was not found among named controls in this companion. Check namescopes and dynamically added controls.' })) };\n\
-  }\n\
+\n\
 \n\
  \n\
 \n\
@@ -140945,7 +140752,7 @@ ${body.outerHTML}\n\
     return { heuristic: true, controls, window, elsewhere: [...off.values()], methods, handlers };\n\
   }\n\
 \n\
-  window.PowerShellLanguage = { description: DESCRIPTION, inspect, compareCompanions, compareTheme, compareStructure, functions, calls, formWiring };\n\
+  window.PowerShellLanguage = { description: DESCRIPTION, inspect, compareTheme, compareStructure, functions, calls, formWiring };\n\
 })();\n\
 ",
   "lib/kits/powershell-match.js": "\n\
@@ -141442,12 +141249,6 @@ ${body.outerHTML}\n\
     return { state, label, latest, history, conflict, partial };\n\
   };\n\
 \n\
-  const summary = derived => {\n\
-    const counts = Object.fromEntries(STATES.map(s => [s, 0]));\n\
-    for (const d of derived) counts[d.state] = (counts[d.state] || 0) + 1;\n\
-    return counts;\n\
-  };\n\
-\n\
 \n\
 \n\
  \n\
@@ -141591,15 +141392,14 @@ ${body.outerHTML}\n\
     return JSON.stringify(m, null, 2) + '\\n';\n\
   };\n\
 \n\
+\n\
+\n\
+\n\
+\n\
+\n\
  \n\
-\n\
-\n\
-\n\
-\n\
  \n\
  \n\
- \n\
-\n\
 \n\
  \n\
  \n\
@@ -141607,7 +141407,7 @@ ${body.outerHTML}\n\
   const append = async ({ gh, path, row: r, rows, message, manifestPath, unitRecord: partial }) => {\n\
     if (!gh) throw new Error('No repository client to write with.');\n\
     if (!gh.ref || /^[0-9a-f]{40}$/.test(gh.ref)) throw new Error('Recording needs a branch to commit to, not a pinned revision.');\n\
-    if (partial && !manifestPath) throw new Error('Selected-change recording needs its outpost manifest.');\n\
+    if (!manifestPath) throw new Error('Recording needs its outpost manifest.');\n\
     const list = partial ? [validateUnitRecord(partial)] : rows?.length ? rows : [r];\n\
     if (list.some(x => !x?.path)) throw new Error('Every observation needs its row.');\n\
     r = list[0];\n\
@@ -141621,14 +141421,6 @@ ${body.outerHTML}\n\
     client.repo = gh.repo;\n\
     client.ref = branch;\n\
     const reader = Object.create(client);\n\
-    if (!manifestPath) {\n\
-      const cur = await readObservations(reader, path);\n\
-      const body = { message: commitMessage, content: window.GH.toBase64(observationsText(cur, written, r.date)), branch };\n\
-      if (cur?.sha) body.sha = cur.sha;\n\
-      const res = await client.req('contents/' + path, { method: 'PUT', body: JSON.stringify(body) });\n\
-      return { line: written, sha: res?.content?.sha || '', commit: res?.commit?.sha || '' };\n\
-    }\n\
-\n\
     if (manifestPath === path) throw new Error('The PowerShell outpost manifest and observations file must be different files.');\n\
     const heads = 'heads/' + window.GH.path(branch), refPath = 'git/ref/' + heads;\n\
     const tip = await client.req(refPath, window.GH.FRESH);\n\
@@ -141675,7 +141467,7 @@ ${body.outerHTML}\n\
 \n\
   window.PowerShellOutpost = { HEADER, KINDS, STATES, LABELS, manifest, place, inventory, groups,\n\
     edges, uses, applicationFiles, installSet, resourceKey, resources, neighbours, composition, reach, pendingOf,\n\
-    observations, historyFor, derive, summary, row, fromCheck, isRecorded, line, append, whitespaceOnly, matchOf,\n\
+    observations, historyFor, derive, row, fromCheck, isRecorded, line, append, whitespaceOnly, matchOf,\n\
     unitObservations, unitRecord, validateUnitRecord, adoption };\n\
 })();\n\
 ",
@@ -141996,7 +141788,7 @@ ${body.outerHTML}\n\
   const textValue = (text, label) => {\n\
     if (typeof text !== 'string' || text.includes('\\0')) fail(label + ' must be text.');\n\
  \n\
-\n\
+ \n\
     for (let i = 0; i < text.length; i++) {\n\
       const n = text.charCodeAt(i);\n\
       if (n >= 0xd800 && n <= 0xdbff) {\n\
@@ -142068,7 +141860,7 @@ ${body.outerHTML}\n\
     || fail('Browser-local draft storage is unavailable.');\n\
   const writeDraft = (record, remove) => {\n\
     const normalized = normalizeDraft(record);\n\
- \n\
+\n\
  \n\
  \n\
     if (!recordIntents.has(record)) rememberDraft(record);\n\
@@ -142101,14 +141893,6 @@ ${body.outerHTML}\n\
   const removeDraft = async record => writeDraft(record, true);\n\
   const changed = draft => !!draft && typeof draft.text === 'string'\n\
     && (draft.baseBlob === '' || draft.text !== draft.baseText);\n\
-  const compare = (base, current, draft) => {\n\
-    textValue(base, 'The base'); textValue(current, 'GitHub text'); textValue(draft, 'The draft');\n\
-    const state = draft === base ? (current === base ? 'unchanged' : 'upstream')\n\
-      : current === base ? 'draft' : current === draft ? 'converged' : 'conflict';\n\
-    const labels = { unchanged: 'Unchanged', draft: 'Browser draft', upstream: 'GitHub changed',\n\
-      converged: 'Draft matches GitHub', conflict: 'Draft and GitHub changed' };\n\
-    return { state, label: labels[state] };\n\
-  };\n\
   const pinned = (gh, revision) => Object.assign(Object.create(gh), { ref: revision });\n\
   const checkTree = result => {\n\
     if (result?.truncated) fail('The GitHub tree is truncated. The workspace cannot establish a complete inventory.');\n\
@@ -142119,30 +141903,6 @@ ${body.outerHTML}\n\
       seen.add(item.path);\n\
     }\n\
     return result;\n\
-  };\n\
-  const snapshot = async ({ gh, project, ref }) => {\n\
-    if (!gh?.req || !gh?.get) fail('No repository client is available.');\n\
-    const projectPath = typeof project === 'string' ? project : project?.path;\n\
-    const manifestPath = project?.powershellOutpost;\n\
-    if (!validPath(projectPath) || !validPath(manifestPath)) fail('This project needs a PowerShell outpost manifest.');\n\
-    const sourceRef = ref || gh.ref;\n\
-    if (!validRef(sourceRef)) fail('A valid repository ref is required.');\n\
- \n\
-    const commit = await gh.req('commits/' + encodeURIComponent(sourceRef), window.GH.FRESH);\n\
-    const revision = commit?.sha;\n\
-    if (!SHA.test(revision || '')) fail('Could not resolve the repository revision.');\n\
-    const reader = pinned(gh, revision);\n\
-    const [file, response] = await Promise.all([\n\
-      reader.get(manifestPath, window.GH.FRESH), gh.req('git/trees/' + revision + '?recursive=1', window.GH.FRESH),\n\
-    ]);\n\
-    const tree = checkTree(response);\n\
-    if (!window.PowerShellOutpost) fail('The PowerShell outpost kit is required.');\n\
-    const manifest = window.PowerShellOutpost.manifest(file.text);\n\
-    const items = window.PowerShellOutpost.inventory({ tree: tree.tree, manifest, projectPath });\n\
-    const observationsPath = manifest.observations || projectPath + '/data/observations.csv';\n\
-    if (!validPath(observationsPath)) fail('The manifest contains an invalid observations path.');\n\
-    return { revision, manifest, items, groups: window.PowerShellOutpost.groups(items, manifest), observationsPath,\n\
-      tree: tree.tree, treeSha: tree.sha, manifestPath };\n\
   };\n\
   const blobBytes = async (gh, sha) => {\n\
     const blob = await gh.req('git/blobs/' + sha);\n\
@@ -142174,28 +141934,6 @@ ${body.outerHTML}\n\
   const readFile = async args => {\n\
     const { bytes, sha, revision } = await readBytes(args);\n\
     return { text: textOf(bytes), sha, revision };\n\
-  };\n\
-  const exportBundle = ({ repo, ref, revision, project, drafts }) => {\n\
-    context({ repo, ref, project });\n\
-    if (!SHA.test(revision || '')) fail('A draft bundle needs the workspace revision.');\n\
-    if (!Array.isArray(drafts)) fail('A draft bundle needs its draft list.');\n\
-    const files = drafts.map(normalizeDraft).sort((a, b) => a.path.localeCompare(b.path));\n\
-    if (files.some(d => d.repo !== repo || d.ref !== ref || d.project !== project)) fail('The bundle contains drafts from another workspace.');\n\
-    return { format: 'web-tools-powershell-drafts', version: 1, repo, ref, revision, project,\n\
-      storage: 'browser-local', drafts: files };\n\
-  };\n\
- \n\
- \n\
-  const restoreBundle = (input, scope) => {\n\
-    const value = typeof input === 'string' ? JSON.parse(input) : input;\n\
-    if (value?.format !== 'web-tools-powershell-drafts' || value.version !== 1) fail('This is not a supported PowerShell draft bundle.');\n\
-    const bundle = exportBundle(value);\n\
-    if (scope) {\n\
-      const c = context(scope);\n\
-      if (bundle.repo !== c.repo || bundle.project !== c.project || bundle.ref !== c.ref) fail('This bundle belongs to another repository workspace or ref.');\n\
-    }\n\
-    if (new Set(bundle.drafts.map(d => d.path)).size !== bundle.drafts.length) fail('The bundle contains duplicate draft paths.');\n\
-    return bundle;\n\
   };\n\
   const post = (gh, path, body) => gh.req(path, { method: 'POST', body: JSON.stringify(body) });\n\
   const publish = async ({ gh, baseRevision, branch, message, drafts }) => {\n\
@@ -142261,9 +141999,9 @@ ${body.outerHTML}\n\
       url: G.tree(gh.repo, branch),\n\
       compareUrl: G.compare(gh.repo, baseRevision, branch) + '?expand=1' };\n\
   };\n\
-  window.PowerShellWorkspace = { COLLECTION, validPath, validRef, draftId, snapshot, readFile, readBytes,\n\
+  window.PowerShellWorkspace = { COLLECTION, validPath, validRef, draftId, readFile, readBytes,\n\
     loadDrafts, saveDraft, removeDraft, rememberDraft, recoveryDrafts, forgetRecovery,\n\
-    changed, compare, exportBundle, restoreBundle, publish };\n\
+    changed, publish };\n\
 })();\n\
 ",
   "lib/kits/probe.js": "\n\
@@ -147072,30 +146810,6 @@ window.ProgramTalk = {\n\
 \n\
   const filesKey = pr => pr.repo + '#' + pr.number + '@' + pr.updatedAt;\n\
 \n\
- \n\
-\n\
- \n\
-\n\
-  function rows(repos, { files = {}, perPr = 3, cap = 40 } = {}) {\n\
-    const out = [];\n\
-    for (const pr of prs(repos)) {\n\
-      const listed = files[filesKey(pr)];\n\
-      const paths = [...new Set([...(pr.pages || []), ...(listed || [])])]\n\
-        .filter(viewable)\n\
-        .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));\n\
-      if (!paths.length) continue;\n\
-      paths.slice(0, perPr).forEach((path, i) => out.push({\n\
-        key: pr.repo + '#' + pr.number + ':' + path,\n\
-        repo: pr.repo, number: pr.number, title: pr.title, branch: pr.branch,\n\
-        updatedAt: pr.updatedAt, session: pr.session, path,\n\
-        more: i === perPr - 1 ? paths.length - perPr : 0,\n\
-        fromCache: !listed,\n\
-      }));\n\
-      if (out.length >= cap) break;\n\
-    }\n\
-    return out.slice(0, cap);\n\
-  }\n\
-\n\
 \n\
  \n\
 \n\
@@ -147313,9 +147027,6 @@ window.ProgramTalk = {\n\
     return { prs: [...byPr.values()].sort(newest), loose: loose.sort(newest) };\n\
   }\n\
 \n\
- \n\
-\n\
-  const sessionShort = url => (/session_([A-Za-z0-9]{8})/.exec(url || '') || [])[1] || '';\n\
 \n\
  \n\
 \n\
@@ -147495,7 +147206,7 @@ window.ProgramTalk = {\n\
   const walkWords = shape => !shape ? '' : shape.steps + (shape.steps === 1 ? ' step' : ' steps')\n\
     + (shape.kinds.length ? ': ' + shape.kinds.map(k => k.n + ' ' + (k.n === 1 ? k.one : k.many)).join(', ') : '');\n\
 \n\
-  window.RecentRenders = { VIEWABLE, GENERATED, viewable, prs, filesKey, rows, cards, targets, readGuide, walkthrough, summary, changes, diffHref, sessionId, sessionQuery, landed, sessionShort, label,\n\
+  window.RecentRenders = { VIEWABLE, GENERATED, viewable, prs, filesKey, cards, targets, readGuide, walkthrough, summary, changes, diffHref, sessionId, sessionQuery, landed, label,\n\
     WALK_KINDS, walkShape, walkRef, walkPath, walkWords, walkKindWords, walkPlaceLabel, walkHref, APP_CODE };\n\
 })();\n\
 ",
@@ -148039,18 +147750,12 @@ window.ProgramTalk = {\n\
 \n\
 \n\
  \n\
- \n\
+\n\
+\n\
   function changedRepos(prev, next) {\n\
     const pr = prev?.repos || {}, nr = next?.repos || {};\n\
     const keys = [...new Set([...Object.keys(pr), ...Object.keys(nr)])].sort();\n\
     return keys.filter(k => !(k in pr) || !(k in nr) || pr[k]?.hash !== nr[k]?.hash);\n\
-  }\n\
-\n\
- \n\
-\n\
-\n\
-  function cacheChanged(prev, next) {\n\
-    return changedRepos(prev, next).length > 0;\n\
   }\n\
 \n\
 \n\
@@ -148118,7 +147823,7 @@ window.ProgramTalk = {\n\
 \n\
   window.RepoActivityCache = {\n\
     CACHE_PATH, COMMIT_CAP, SHARD_DIR, shardPath, shardPlan, shardDoc, saveShards, readRepo,\n\
-    stateWrite, contentHead, hash, material, hashEntry, mergeRepo, mergeCommits, buildCache, changedRepos, cacheChanged, recentStream,\n\
+    stateWrite, contentHead, hash, material, hashEntry, mergeRepo, mergeCommits, buildCache, changedRepos, recentStream,\n\
   };\n\
 })();\n\
 ",
@@ -148823,14 +148528,7 @@ window.ProgramTalk = {\n\
       || pr[k]?.hash !== nr[k]?.hash || pr[k]?.alignHash !== nr[k]?.alignHash);\n\
   }\n\
 \n\
- \n\
-\n\
- \n\
-  function cacheChanged(prev, next) {\n\
-    return changedRepos(prev, next).length > 0;\n\
-  }\n\
-\n\
-  window.RepoConfigCache = { CACHE_PATH, HISTORY_CAP, hashConfig, mergeRepo, buildCache, changedRepos, cacheChanged };\n\
+  window.RepoConfigCache = { CACHE_PATH, HISTORY_CAP, hashConfig, mergeRepo, buildCache, changedRepos };\n\
 })();\n\
 ",
   "lib/kits/repo-config.js": " \n\
@@ -151827,6 +151525,9 @@ window.ProgramTalk = {\n\
  \n\
 \n\
  \n\
+ \n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -151839,12 +151540,6 @@ window.ProgramTalk = {\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
 \n\
  \n\
 \n\
@@ -151898,21 +151593,7 @@ window.ProgramTalk = {\n\
     return n;\n\
   }\n\
 \n\
-  function run(doc) {\n\
-    const d = doc || document;\n\
-    const links = [...d.querySelectorAll('link[rel~=\"stylesheet\"][data-prune-root-has]')];\n\
-    const one = (link) => new Promise((done) => {\n\
-      const go = () => done(link.sheet ? prune(link.sheet) : { rewritten: 0, removed: 0 });\n\
-      if (link.sheet) return go();\n\
-      link.addEventListener('load', go, { once: true });\n\
-      link.addEventListener('error', () => done({ rewritten: 0, removed: 0 }), { once: true });\n\
-    });\n\
-    return Promise.all(links.map(one)).then(all => all.reduce(\n\
-      (t, x) => ({ sheets: t.sheets + 1, rewritten: t.rewritten + x.rewritten, removed: t.removed + x.removed }),\n\
-      { sheets: 0, rewritten: 0, removed: 0 }));\n\
-  }\n\
-\n\
-  window.RootHasPrune = { run, prune, strip, split };\n\
+  window.RootHasPrune = { prune, strip, split };\n\
 })();\n\
 ",
   "lib/kits/route-activity.js": " \n\
@@ -152846,7 +152527,7 @@ window.ProgramTalk = {\n\
     return items;\n\
   }\n\
 \n\
-\n\
+ \n\
 \n\
   function tableItems(table, opts = {}) {\n\
     const cols = table.getColumns().filter(c => c.getField());\n\
@@ -152879,31 +152560,6 @@ window.ProgramTalk = {\n\
     }\n\
     return items;\n\
   }\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-  function tableButton(table, opts = {}) {\n\
-    const btn = h('button', {\n\
-      type: 'button',\n\
-      class: 'btn btn-ghost btn-xs btn-square max-sm:btn-sm',\n\
-      'aria-label': 'Table options', 'data-title-tip': 'Table options',\n\
-    }, h('i', { class: 'ph ph-dots-three-vertical text-sm' }));\n\
-    btn.addEventListener('click', (e) => {\n\
-      e.stopPropagation();\n\
-      const r = btn.getBoundingClientRect();\n\
-      const items = tableItems(table, opts);\n\
-      if (items.length) open({ x: r.right - 160, y: r.bottom + 4, items });\n\
-    });\n\
-    return btn;\n\
-  }\n\
-\n\
 \n\
  \n\
  \n\
@@ -152945,7 +152601,7 @@ window.ProgramTalk = {\n\
     return table;\n\
   }\n\
 \n\
-  window.rowMenu = { attach, open, close, tsv, columnsOf, grid, headerDefaults, showFilters, copyTableItem, tableItems, tableButton };\n\
+  window.rowMenu = { attach, open, close, tsv, columnsOf, grid, headerDefaults, showFilters, copyTableItem };\n\
 })();\n\
 ",
   "lib/kits/search-groups.js": " \n\
@@ -154408,20 +154064,6 @@ window.ProgramTalk = {\n\
   };\n\
 \n\
 \n\
- \n\
-\n\
-  function docText(record) {\n\
-    const r = record || {};\n\
-    const child = /^local-conversation\\/\\d+$/.test(r.format || '')\n\
-      && ['guardian_review', 'subagent'].includes(r.kind);\n\
-    const prompts = child ? [] : (r.prompts || []).filter(p => !TECHNICAL.has(p?.origin?.kind || p?.origin));\n\
-    return [child ? '' : askBeyond(r, prompts),\n\
-            ...prompts.map(p => p && p.text),\n\
-            ...(r.replies || []).map(p => p && p.text)]\n\
-      .filter(Boolean).join('\\n');\n\
-  }\n\
-\n\
-\n\
 \n\
  \n\
   function monthOf(row) {\n\
@@ -154452,8 +154094,10 @@ window.ProgramTalk = {\n\
   const wordsIn = (text) => (String(text || '').match(/\\S+/g) || []).length;\n\
 \n\
 \n\
+ \n\
 \n\
  \n\
+\n\
  \n\
   function turnsByMonth(record, fallback = '') {\n\
     const r = record || {};\n\
@@ -154812,7 +154456,7 @@ window.ProgramTalk = {\n\
 \n\
   window.SessionIndex = {\n\
     SHARD_DIR, SHARD_V, TURN_V, TERM_MIN, TERM_MAX,\n\
-    tokens, wordHash, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
+    tokens, wordHash, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
     monthAt, turnsByMonth, fileByMonth,\n\
     encode, decode, buildShard, readShard, readCounts, mergeShard, shardChanged, shardText,\n\
     REACH, reachMonth, buildReach, reachChanged,\n\
@@ -154846,7 +154490,6 @@ window.ProgramTalk = {\n\
 \n\
  \n\
  \n\
-\n\
 \n\
 \n\
 \n\
@@ -154913,12 +154556,6 @@ window.ProgramTalk = {\n\
       + items + `</ul></details>`;\n\
   }\n\
 \n\
-  function el(urls, o) {\n\
-    const box = document.createElement('div');\n\
-    box.innerHTML = html(urls, o);\n\
-    return box.firstElementChild;\n\
-  }\n\
-\n\
 \n\
  \n\
   document.addEventListener('click', (e) => {\n\
@@ -154940,7 +154577,7 @@ window.ProgramTalk = {\n\
     if (dx) ul.style.translate = Math.round(dx) + 'px 0';\n\
   }, true);\n\
 \n\
-  window.sessionMarks = { entries, html, el };\n\
+  window.sessionMarks = { entries, html };\n\
 })();\n\
 ",
   "lib/kits/session-record.js": " \n\
@@ -154988,14 +154625,10 @@ window.ProgramTalk = {\n\
   const FORMAT = 'sharded/1';\n\
   const POOL = 4;\n\
   const TTL_MS = 60000;\n\
-  const SHARD_PATH = /^sessions\\/shards\\//;\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const ARCHIVE = 'mehrlander/session-histories';\n\
 \n\
   const isSharded = (head) => !!head && typeof head === 'object' && head.format === FORMAT && Array.isArray(head.shards);\n\
-\n\
-  const isShardPath = (p) => SHARD_PATH.test(String(p || ''));\n\
-\n\
   function rawBytes(value, path) {\n\
     if (typeof value === 'string') return new TextEncoder().encode(value);\n\
     if (value instanceof ArrayBuffer) return new Uint8Array(value);\n\
@@ -155238,7 +154871,7 @@ window.ProgramTalk = {\n\
 \n\
   const archiveLineAt = (repo, path) => { const place = kept(repo, path); return place ? archiveLine(place) : ''; };\n\
 \n\
-  window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, isShardPath, applyOps, assemble, fromClient,\n\
+  window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, applyOps, assemble, fromClient,\n\
                            requestText, ownerText, listing, locate, archived, readArchived, archiveLine, archiveLineAt,\n\
                            whole, read };\n\
 })();\n\
@@ -162341,13 +161974,6 @@ window.StageErrands = {\n\
             ? { kind: 'text', type: it.type || 'text/plain', text: it.text }\n\
             : null)).filter(Boolean);\n\
     },\n\
-\n\
- \n\
- \n\
-\n\
-    pending() {\n\
-      try { return !!window.localStorage.getItem(KEY); } catch (e) { return false; }\n\
-    },\n\
   };\n\
 })();\n\
 ",
@@ -168125,7 +167751,7 @@ window.StageTransform = {\n\
  \n\
 \n\
   const PivotFields = {\n\
-    blank: () => ({ rows: [], cols: [], value: null, agg: 'sum', filters: [], pick: {}, excluded: {}, ranges: {} }),\n\
+    blank: () => ({ rows: [], cols: [], value: null, agg: 'sum', filters: [], excluded: {}, ranges: {} }),\n\
     roleOf: (s, f) => s.rows.includes(f) ? 'rows' : s.cols.includes(f) ? 'cols' : s.value === f ? 'value' : null,\n\
     list: (s, zone) => zone === 'value' ? (s.value ? [s.value] : []) : s[zone],\n\
     isEmpty: (s) => !s.rows.length && !s.cols.length && !s.value && !s.filters.length,\n\
@@ -168134,7 +167760,6 @@ window.StageTransform = {\n\
       rows: [...s.rows],\n\
       cols: [...s.cols],\n\
       filters: [...s.filters],\n\
-      pick: { ...(s.pick || {}) },\n\
       excluded: Object.fromEntries(Object.entries(s.excluded || {}).map(([k, v]) => [k, [...v]])),\n\
       ranges: Object.fromEntries(Object.entries(s.ranges || {}).map(([k, v]) => [k, { ...v }])),\n\
     }),\n\
@@ -168155,7 +167780,6 @@ window.StageTransform = {\n\
       const n = PivotFields.copy(s);\n\
       if (zone === 'filters') {\n\
         n.filters = n.filters.filter(x => x !== field);\n\
-        delete n.pick[field];\n\
         delete n.excluded[field];\n\
         delete n.ranges[field];\n\
         return n;\n\
@@ -168164,7 +167788,6 @@ window.StageTransform = {\n\
       n.cols = n.cols.filter(x => x !== field);\n\
       if (n.value === field) n.value = null;\n\
       if (!n.rows.includes(field) && !n.cols.includes(field) && n.value !== field && !n.filters.includes(field)) {\n\
-        delete n.pick[field];\n\
         delete n.excluded[field];\n\
         delete n.ranges[field];\n\
       }\n\
@@ -168177,7 +167800,6 @@ window.StageTransform = {\n\
     },\n\
     toggleExclude(s, field, value) {\n\
       const n = PivotFields.copy(s);\n\
-      delete n.pick[field];\n\
       const set = new Set(n.excluded[field] || []);\n\
       const v = String(value ?? '');\n\
       if (set.has(v)) set.delete(v); else set.add(v);\n\
@@ -168187,7 +167809,6 @@ window.StageTransform = {\n\
     },\n\
     setExcluded(s, field, values) {\n\
       const n = PivotFields.copy(s);\n\
-      delete n.pick[field];\n\
       const arr = [...new Set((values || []).map((v) => String(v ?? '')))].sort();\n\
       if (arr.length) n.excluded[field] = arr;\n\
       else delete n.excluded[field];\n\
@@ -168203,7 +167824,6 @@ window.StageTransform = {\n\
       return n;\n\
     },\n\
     isFiltered(s, field) {\n\
-      if (s.pick?.[field] != null) return true;\n\
       if (s.excluded?.[field]?.length) return true;\n\
       const g = s.ranges?.[field];\n\
       return !!(g && (g.lo != null || g.hi != null));\n\
@@ -168214,21 +167834,18 @@ window.StageTransform = {\n\
         return (g.lo != null ? '≥' + g.lo : '') + (g.lo != null && g.hi != null ? ' ' : '') + (g.hi != null ? '≤' + g.hi : '');\n\
       }\n\
       const total = allValues.length;\n\
-      if (s.pick?.[field] != null) return total > 0 ? '1/' + total : '1';\n\
       const ex = s.excluded?.[field]?.length || 0;\n\
       if (!ex) return '';\n\
       return total > 0 ? Math.max(0, total - ex) + '/' + total : '−' + ex;\n\
     },\n\
-\n\
+ \n\
     keep(s, rows) {\n\
-      const pickKeys = Object.keys(s.pick || {}).filter((f) => s.pick[f] != null);\n\
       const exKeys = Object.keys(s.excluded || {}).filter((f) => s.excluded[f]?.length);\n\
       const rangeKeys = Object.keys(s.ranges || {}).filter((f) => s.ranges[f] && (s.ranges[f].lo != null || s.ranges[f].hi != null));\n\
-      if (!pickKeys.length && !exKeys.length && !rangeKeys.length) return rows;\n\
+      if (!exKeys.length && !rangeKeys.length) return rows;\n\
       const exSets = Object.fromEntries(exKeys.map((f) => [f, new Set(s.excluded[f])]));\n\
       const parseNum = window.TableStats?.parseNum || ((v) => { const n = Number(v); return Number.isFinite(n) ? n : null; });\n\
       return rows.filter((r) => {\n\
-        if (!pickKeys.every((f) => String(r[f] ?? '') === s.pick[f])) return false;\n\
         if (!exKeys.every((f) => !exSets[f].has(String(r[f] ?? '')))) return false;\n\
         if (!rangeKeys.every((f) => {\n\
           const g = s.ranges[f], v = parseNum(r[f]);\n\
@@ -169184,10 +168801,7 @@ window.StageTransform = {\n\
       };\n\
       const VALUES_DRAWN = 500;\n\
       const allValsOf = (f) => valueCountsOf(f).map(([v]) => v);\n\
-      const isValKept = (f, v) => {\n\
-        if (pv.pick?.[f] != null) return v === pv.pick[f];\n\
-        return !(pv.excluded?.[f]?.includes(v));\n\
-      };\n\
+      const isValKept = (f, v) => !pv.excluded?.[f]?.includes(v);\n\
       const onDocDown = (e) => {\n\
         if (!filterCard || filterCard.classList.contains('hidden')) return;\n\
         if (!filterCard.contains(e.target) && !e.target?.closest?.('[data-pivot-filter]')) closeFilterCard();\n\
@@ -169241,12 +168855,7 @@ window.StageTransform = {\n\
               type: 'checkbox', class: 'checkbox checkbox-xs flex-none', 'data-pivot-check': v,\n\
               ...(kept ? { checked: 'checked' } : {}),\n\
               onChange: () => {\n\
-                let next = pv;\n\
-                if (next.pick?.[field] != null) {\n\
-                  const only = next.pick[field];\n\
-                  next = PivotFields.setExcluded(next, field, allVals.filter((x) => x !== only));\n\
-                }\n\
-                setPivot(PivotFields.toggleExclude(next, field, v));\n\
+                setPivot(PivotFields.toggleExclude(pv, field, v));\n\
                 renderFilterCardBody(field);\n\
               },\n\
             });\n\
@@ -172505,17 +172114,6 @@ window.StageTransform = {\n\
 \n\
 \n\
   const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
-  function counterFig(c) {\n\
-    const l = c && c.latest;\n\
-    if (!l) return 'not sampled yet';\n\
-    const span = c.range === 'six' ? 'last 6 hours' : 'last hour';\n\
-    return [\n\
-      l.used.toLocaleString() + (l.limit ? ' of ' + l.limit.toLocaleString() : '') + ' used',\n\
-      'resets ' + clock(l.reset * 1000),\n\
-      span + ': ' + (c.sampled ? c.spent.toLocaleString() + ' charged' : 'nothing measured'),\n\
-      c.mine.toLocaleString() + ' sent from this browser',\n\
-    ].join(' · ');\n\
-  }\n\
   function counterTip(b, step = 1) {\n\
     const at = clock(b.t) + (step > 1 ? ' to ' + clock(b.t + step * MIN) : '');\n\
     const sent = b.mine + ' sent from this browser';\n\
@@ -172539,7 +172137,7 @@ window.StageTransform = {\n\
     RANGES, keepFor, binKey, binStart, emptyBin, addBins, pruneBins, lastBins, recordStart, dayBaseline, niceMax, axisMarks,\n\
     CALLER_CAP, CALLER_RANGES, isApi, callerOf, callerRows,\n\
     TRIPWIRES, tripwires, counterBaseline,\n\
-    counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterFig, counterTip, COUNTER_SOURCE,\n\
+    counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterTip, COUNTER_SOURCE,\n\
 \n\
  \n\
     readBoot() { return readLive(boot); },\n\
@@ -174112,17 +173710,6 @@ window.StageTransform = {\n\
     return parse(l.search, /^\\?/).get(key) || null;\n\
   };\n\
 \n\
- \n\
- \n\
- \n\
-  const first = (keys, loc) => {\n\
-    for (const k of keys || []) {\n\
-      const v = get(k, loc);\n\
-      if (v) return [k, v];\n\
-    }\n\
-    return [null, null];\n\
-  };\n\
-\n\
 \n\
 \n\
  \n\
@@ -174211,7 +173798,7 @@ window.StageTransform = {\n\
   };\n\
   const restamp = (params) => { try { history.replaceState(history.state, '', location.pathname + text(params) + location.hash); } catch {} };\n\
 \n\
-  window.UrlParams = { get, first, source, withKey, subject, text, restamp };\n\
+  window.UrlParams = { get, source, withKey, subject, text, restamp };\n\
 })();\n\
 ",
   "lib/kits/usage-chart.js": " \n\
@@ -180429,23 +180016,16 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
  \n\
 \n\
 \n\
-\n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
 \n\
 \n\
 \n\
 \n\
  \n\
 \n\
- \n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -180513,49 +180093,9 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
       .map((t) => ({ turn: t.turn, at: t.at || '', headline: t.headline }));\n\
     const waiting = (doc.topic_status || []).filter((s) => s && s.status === 'open')\n\
       .map((s) => ({ topic: s.topic || '', waitsOn: s.waits_on || '', waiting: s.waiting || '' }));\n\
-    const flags = [];\n\
-    for (const t of doc.turns || []) {\n\
-      for (const f of (t && t.flags) || []) {\n\
-        if (f && f.quote) flags.push({ quote: f.quote, stance: f.stance || '', about: f.about || '', turn: t.turn, at: t.at || '' });\n\
-      }\n\
-    }\n\
-    flags.sort((a, b) => String(b.at).localeCompare(String(a.at)) || b.turn - a.turn);\n\
     return { short, name, title: doc.title || '', day: doc.day || '', turnCount: doc.turn_count || all.length,\n\
              at: at || doc.analyzed_at || '', analyzedAt: doc.analyzed_at || '',\n\
-             headlines: heads, waiting, state: lastState(doc), flags, prs: Object.keys(doc.prs || {}) };\n\
-  }\n\
-\n\
- \n\
-\n\
-  function flagFeed(sessions, { cap = 30 } = {}) {\n\
-    const out = [];\n\
-    for (const s of sessions || []) for (const f of s?.flags || []) out.push({ ...f, short: s.short, title: s.title });\n\
-    out.sort((a, b) => String(b.at).localeCompare(String(a.at)));\n\
-    return out.slice(0, cap);\n\
-  }\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-  function flagGroups(flags) {\n\
-    const out = [], by = new Map();\n\
-    for (const f of flags || []) {\n\
-      const key = (f.short || '') + '|' + f.turn + '|' + f.quote;\n\
-      let g = by.get(key);\n\
-      if (!g) { g = { key, quote: f.quote, short: f.short || '', title: f.title || '', turn: f.turn, at: f.at || '', stances: [] }; by.set(key, g); out.push(g); }\n\
-      if (!g.stances.some(x => x.stance === f.stance && x.about === f.about)) g.stances.push({ stance: f.stance || '', about: f.about || '' });\n\
-    }\n\
-    return out;\n\
-  }\n\
-\n\
- \n\
-  function openCalls(calls, { cap = 40 } = {}) {\n\
-    return (calls || []).filter((c) => c && c.open)\n\
-      .sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')))\n\
-      .slice(0, cap)\n\
-      .map((c) => ({ id: c.id, kind: c.kind || '', question: c.question || c.id, created: c.created || '',\n\
-                     session: c.session || '', file: c.file || '', call: c }));\n\
+             headlines: heads, waiting, state: lastState(doc), prs: Object.keys(doc.prs || {}) };\n\
   }\n\
 \n\
  \n\
@@ -180657,7 +180197,7 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
     return 'quiet';\n\
   }\n\
 \n\
-  window.WatchFeed = { topicPath, shortOf, topicNames, pathsIn, lastState, session, flagFeed, flagGroups, openCalls, prKey, turnPage,\n\
+  window.WatchFeed = { topicPath, shortOf, topicNames, pathsIn, lastState, session, prKey, turnPage,\n\
                        standing, current, ASKS, ask, lastTopicWrite, daemonCommit, geminiHealth, BEHIND_MS };\n\
 })();\n\
 ",
@@ -180986,16 +180526,7 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
     return out;\n\
   }\n\
 \n\
-\n\
- \n\
- \n\
-  function stateShare(commits) {\n\
-    const list = commits || [];\n\
-    if (!list.length) return 0;\n\
-    return list.filter(c => classify(c).state).length / list.length;\n\
-  }\n\
-\n\
-  window.WriteKinds = { KINDS, BY_KEY, classify, tally, stateShare };\n\
+  window.WriteKinds = { KINDS, BY_KEY, classify, tally };\n\
 })();\n\
 ",
   "lib/kits/xlsx-chart.js": "\n\

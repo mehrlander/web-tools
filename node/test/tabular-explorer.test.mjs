@@ -246,15 +246,14 @@ test('PivotFields places a field in one role, lets a filter ride beside, and cou
   s = F.place(s, 'year', 'filters');
   assert.deepEqual([...s.cols], ['year']);
   assert.equal(F.roleOf(s, 'year'), 'cols');
-  s.pick.year = '2028';
   const rows = [{ year: '2028' }, { year: '2029' }, { year: 2028 }];
+  s = F.setExcluded(s, 'year', ['']);
+  assert.equal(F.keep(s, [...rows, { year: '' }, {}]).length, 3, 'a blank value left out drops the blank rows');
+  s = F.setExcluded(s, 'year', ['2029']);
   assert.equal(F.keep(s, rows).length, 2);
-  s.pick.year = '';
-  assert.equal(F.keep(s, [...rows, { year: '' }, {}]).length, 2, 'a blank pick keeps the blank rows');
-  s.pick.year = '2028';
   s = F.move(s, 'year', 'filters', 'rows');
   assert.deepEqual([...s.filters], []);
-  assert.equal(s.pick.year, undefined);
+  assert.equal(s.excluded.year, undefined);
   assert.deepEqual([...s.rows], ['year']);
   // Removing every field empties the state, which closes the pane.
   s = F.remove(F.remove(s, 'year', 'rows'), 'program', 'value');

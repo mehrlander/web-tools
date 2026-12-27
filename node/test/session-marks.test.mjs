@@ -43,7 +43,9 @@ test('no sessions draws nothing', () => {
 
 test('two or more sessions are one mark with the count, opening a menu of each, in order', () => {
   const w = load();
-  const el = w.sessionMarks.el(URLS, { rows: ROWS, programs: [] });
+  const box = w.document.createElement('div');
+  box.innerHTML = w.sessionMarks.html(URLS, { rows: ROWS, programs: [] });
+  const el = box.firstElementChild;
   assert.equal(el.tagName, 'DETAILS');
   const summary = el.querySelector('summary');
   assert.equal(summary.querySelectorAll('svg').length, 1, 'one mark');
