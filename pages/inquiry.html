@@ -124,6 +124,7 @@
             { source: 'mehrlander/web-tools-private:.web-tools.json', kind: 'file', role: 'joined', on: 'program name', note: 'its `programs` entries: label, icon and standing session' },
             { source: 'GET /repos/{owner}/{repo}/pulls/{number}', kind: 'endpoint', role: 'joined', on: 'repository and pull request number named in the record', note: 'the state and title of each' },
             { source: 'mehrlander/web-tools-private:state/connected-web/backlinks/inquiry.json', kind: 'file', role: 'joined', on: 'record id', note: 'what links to the record' },
+            { source: '{owner}/{repo}:research/{study}/README.md', kind: 'file', role: 'joined', on: 'each study whose files the record links', note: 'its title and question, read when the Research row opens' },
           ],
         } /* /view-model */ });
         const t = this.resolve();
