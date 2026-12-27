@@ -16,7 +16,8 @@
 <script defer src="https://unpkg.com/alpinejs"></script>
 <style>
 [x-cloak]:not(body){display:none!important}
-/* Until Alpine starts, and for good where it never does, only #unloaded shows, after 4 s. */
+/* exempt-all(no-utility): the rest must work where Tailwind did not load. Until Alpine starts, and
+   for good where it never does, only #unloaded shows, after 4 s. */
 body[x-cloak]>:not(#unloaded),body:not([x-cloak])>#unloaded{display:none!important}
 #unloaded{visibility:hidden;margin:2rem 1rem;font:1rem/1.5 system-ui,sans-serif;animation:late 0s 4s forwards}
 @keyframes late{to{visibility:visible}}
