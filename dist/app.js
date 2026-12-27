@@ -492,6 +492,7 @@ class GH {
     GH._freshLive.clear();
     GH._etags.clear();
     GH._blobCache.clear();
+    GH._failing.clear();
     authScopes.clear();
     nextAuthScope = 1;
   }
@@ -563,8 +564,42 @@ class GH {
       detail = [message, ...(errors || []).map((x) => x.message || [x.field, x.code].join(' '))].filter(Boolean).join(': ');
     } catch {}
     try { window.__noteApiError?.(url, res.status, detail); } catch {}
-    return Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),
+    const error = Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),
       { status: res.status, detail, rateRemaining: limit == null ? null : Number(limit) });
+    const failing = GH._failing.get(url);
+    if (failing) failing.error = error;
+    return error;
+  }
+
+ 
+
+ 
+
+
+ 
+
+ 
+
+  static BRAKE = { fails: 5, ms: 60000, pause: 1000 };
+  static _failing = new Map();
+  static _tapped() { try { return !!navigator.userActivation?.isActive; } catch { return false; } }
+  static _failed(url, error) {
+    const now = Date.now(), F = GH._failing, was = F.get(url);
+    F.delete(url);
+    F.set(url, { at: [...(was?.at || []).filter(t => now - t < GH.BRAKE.ms), now], error: error || was?.error, said: was?.said });
+    if (F.size > 500) F.delete(F.keys().next().value);
+  }
+ 
+
+  static _held(url) {
+    const { fails, ms, pause } = GH.BRAKE, now = Date.now(), f = GH._failing.get(url);
+    if (!f?.error || f.at.filter(t => now - t < ms).length < fails) return;
+    const last = f.at.at(-1);
+    if (GH._tapped() && now - last >= pause) return;
+    if (!f.said) { f.said = true; try { window.__note?.(f.error, { where: 'gh-api.js', why: 'Not asked again for a minute, after ' + fails + ' failures: ' + url.replace(/^https:\/\/api\.github\.com\/(repos\/)?/, '').replace(/\?.*$/, '') }); } catch {} }
+    const e = new Error(f.error.message + `. It failed ${fails} times within a minute, so it was not asked again`);
+    Object.assign(e, { status: f.error.status, detail: f.error.detail, rateRemaining: f.error.rateRemaining, cause: f.error.cause, again: true, at: last });
+    return new Promise((_, no) => setTimeout(() => no(e), pause));
   }
 
 
@@ -581,13 +616,21 @@ class GH {
       window.__ghCaller = caller;
       try { return fetch(url, { headers: this.headers, ...init }); } finally { window.__ghCaller = was; }
     };
+    const held = method === 'GET' && GH._held(url);
+    if (held) await held;
     for (let attempt = 1; ; attempt++) {
-      try { return await send(); }
-      catch (e) {
+      try {
+        const res = await send();
+        if (method !== 'GET') { if (res.ok) GH._failing.clear(); }
+        else if (res.status >= 400) GH._failed(url);
+        else GH._failing.delete(url);
+        return res;
+      } catch (e) {
         if (idempotent && attempt === 1) { await new Promise(r => setTimeout(r, 600)); continue; }
         const err = new Error(`Network error on ${method} ${path}: ${e?.message || e}`);
         err.status = 0;
         err.cause = e;
+        if (method === 'GET') GH._failed(url, err);
         throw err;
       }
     }
@@ -7147,7 +7190,12 @@ document.addEventListener('alpine:init', () => {\n\
         });\n\
       },\n\
       get ctx() { return window.__app.mapCtx; },\n\
-      get lens() { return LENSES.includes(this.ctx.groupby) ? this.ctx.groupby : 'program'; },\n\
+\n\
+      get lens() {\n\
+        const {groupby,bucket} = this.ctx;\n\
+        if (LENSES.includes(groupby)) return groupby;\n\
+        return this.ready && window.ConnectionIndex.roles.includes(bucket) && !(window.__app.sidebarPrograms || []).some(p => p.name === bucket) ? 'role' : 'program';\n\
+      },\n\
 \n\
       get grouped() { return ['type','project','repo','role'].includes(this.lens); },\n\
  \n\
@@ -7187,7 +7235,7 @@ document.addEventListener('alpine:init', () => {\n\
       },\n\
       chooseGroup(name) {\n\
         const root = this.$root;\n\
-        this.navigate({bucket:name===this.groupName ? '' : name});\n\
+        this.navigate({groupby:this.lens==='program' ? '' : this.lens,bucket:name===this.groupName ? '' : name});\n\
         this.$nextTick(() => {\n\
           const panel = root.querySelector('[data-results]');\n\
           if (this.groupName && panel && panel.getBoundingClientRect().top > window.innerHeight*.6) panel.scrollIntoView({block:'start'});\n\
@@ -30456,7 +30504,7 @@ function registerMapComponents() {\n\
 \n\
 \n\
 \n\
-            <div x-show=\"componentsReg && componentRows.length\" data-components-root data-pattern=\"linked-swiper\" data-at=\"component-strip\"\n\
+            <div x-show=\"componentsReg && componentRows.length\" data-components-root data-pattern=\"linked-swiper\" data-at=\"component-strip\" @click=\"componentClick($event, $el)\"\n\
                  x-effect=\"mapTab === 'components' && componentRows.length && (patThumbs, patMarks, patErr, patReg, componentShots, componentKind, componentFilter, componentPane, componentDemoAt, $nextTick(() => componentMount($el)))\">\n\
               <div data-components-list role=\"listbox\" aria-label=\"Components\" data-slot=\"list\" data-part=\"list\">\n\
                 <div class=\"sticky top-0 z-10 flex justify-end gap-2 bg-base-200 px-2.5 py-0.5 text-sm text-base-content/70\" aria-hidden=\"true\"><span class=\"px-1.5\">pages</span><span class=\"w-[5.875rem] text-right\">lines</span></div>\n\
@@ -31113,8 +31161,7 @@ function registerMapComponents() {\n\
           this._compShown = pick;\n\
           this.componentSel = pick;\n\
         }\n\
-        const fresh = !this.stripAt(root);\n\
-        const sw = await this.strip(root, { sel: 'componentSel', rows, id: c => c.path, floor: 360, name: c => ({ title: c.name }),\n\
+        await this.strip(root, { sel: 'componentSel', rows, id: c => c.path, floor: 360, name: c => ({ title: c.name }),\n\
           head: ({ i, n, tight }) => rows()[i] ? this.componentHead(rows()[i], i, n, tight) : '',\n\
           card: c => this.componentCard(c), drawn: () => this.queueComponentFrames(),\n\
           picked: (id, via) => {\n\
@@ -31126,7 +31173,6 @@ function registerMapComponents() {\n\
             if (via !== 'deck') deck?.deck.go(rows().findIndex(c => c.path === id), 'instant');\n\
           },\n\
           noun: 'component', splitter: 'map-components', listMax: 'max-h-[24vh]', deck: () => this.componentDeck(root) });\n\
-        if (sw && fresh) root.addEventListener('click', e => this.componentClick(e, root));\n\
         this.queueComponentFrames();\n\
       },\n\
  \n\
@@ -40235,10 +40281,6 @@ function registerMapSkills() {\n\
 \n\
  \n\
       get programRows(){ return window.Programs?.rows(this.shownWorkSources) || []; },\n\
- \n\
- \n\
-\n\
-      programImg(p){ return window.Programs?.iconSrc(p) || ''; },\n\
 \n\
  \n\
 \n\
@@ -40759,7 +40801,8 @@ function registerMapSkills() {\n\
       harnessProgramChip(p){\n\
         if (!p) return '';\n\
 \n\
-        const at = JSON.stringify({ repo: p.repo, ref: p.ref, iconFile: p.iconFile, label: p.label }), img = `programImg(${esc(at)})`;\n\
+\n\
+        const at = JSON.stringify({ repo: p.repo, ref: p.ref, iconFile: p.iconFile, label: p.label }), img = `window.Programs.iconSrc(${esc(at)})`;\n\
         return `<button type=\"button\" data-harness-program=\"${esc(p.name)}\" aria-label=\"${esc('Open the ' + p.label + ' program')}\" class=\"inline-flex items-center gap-1 text-sm text-base-content/60 hover:text-primary\">`\n\
           + `<img x-show=\"${img}\" :src=\"${img}\" alt=\"\" class=\"size-4\"><i x-show=\"!${img}\" class=\"ph ${esc(p.icon || 'ph-gauge')}\" aria-hidden=\"true\"></i>`\n\
           + `<span>${esc(p.label)}</span></button>`;\n\
@@ -40967,7 +41010,7 @@ function registerMapSkills() {\n\
         return `<div class=\"flex flex-col gap-0.5 rounded-md border border-base-300/70 px-2.5 py-1.5\">`\n\
           + `<div class=\"flex items-center gap-2 min-w-0\">${titleHtml}${badge}<span class=\"grow\"></span>`\n\
           + `<a href=\"${esc(folderUrl)}\" target=\"_blank\" rel=\"noopener\" class=\"shrink-0 text-base-content/40 hover:text-primary\" data-title-tip=\"Open folder on GitHub\" aria-label=\"Open folder on GitHub\"><i class=\"ph ph-folder-open text-base\"></i></a></div>`\n\
-          + `<div class=\"flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-base-content/50\"><span class=\"font-mono\">${esc(b.folder)}</span>${siblings}</div>`\n\
+          + `<div class=\"flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-base-content/50\"><span class=\"font-mono\">${esc(b.folder)}</span>${b.error ? `<span class=\"text-error\">${esc('Not read: ' + b.error)}</span>` : ''}${siblings}</div>`\n\
           + `</div>`;\n\
       },\n\
 \n\
@@ -40981,14 +41024,17 @@ function registerMapSkills() {\n\
           const gh = new window.GH({ token: window.TOKEN, repo: reg });\n\
           const listed = await gh.req('contents/' + SO.ROOT + '/' + encodeURIComponent(skill));\n\
           const dirs = SO.sortRunDirs((Array.isArray(listed) ? listed : []).filter(e => e.type === 'dir').map(e => e.name)).slice(0, 10);\n\
-          return Promise.all(dirs.map(async folder => {\n\
+          const { got, unread } = await window.GH.readEach(dirs, async folder => {\n\
             const base = SO.ROOT + '/' + skill + '/' + folder;\n\
  \n\
             const manifest = await window.GH.found(gh.get(base + '/' + SO.MANIFEST));\n\
             if (manifest) return SO.normalizeManifest(manifest.text, { skill, folder });\n\
             const files = (await gh.req('contents/' + base)).filter(e => e.type === 'file').map(e => e.name);\n\
             return SO.normalizeManifest(null, { skill, folder, files });\n\
-          }));\n\
+          }, { where: 'Map: skills', what: 'run' });\n\
+ \n\
+          const runs = dirs.map(folder => got.find(b => b.folder === folder) || { ...SO.normalizeManifest(null, { skill, folder }), error: unread.find(u => u.id === folder).error });\n\
+          return Object.assign(runs, { unread });\n\
         });\n\
       },\n\
 \n\
@@ -41911,12 +41957,13 @@ function registerMapTests() {\n\
         const run = ++this._testExecutionRun, authed = this.hasToken(), token = window.TOKEN;\n\
         this.testExecutionLoading = true;\n\
         this.testExecutionError = '';\n\
-        const groups = [];\n\
+        this.asksAgain('testExecutionError');\n\
+        const tab = this.mapTab, groups = [], left = [];\n\
         try {\n\
           const lenovo = [], reading = authed ? this.loadLenovoJobs(force).catch(e => { lenovo.push(e); return []; }) : [];\n\
           const { sources, readErrors: errors } = await window.WorkDeclarations.readSources({ hub: this.hub(), hubRef: useRef(),\n\
             registry: this.registry(), token, authed, force, selRef });\n\
-          for (const e of errors) this.noteOf(new Error(e), 'How checks run leaves it out');\n\
+          for (const e of errors) left.push([new Error(e), 'How checks run leaves it out']);\n\
           for (const s of sources) {\n\
             const declarations = s.config?.checking?.execution;\n\
             if (declarations === undefined) continue;\n\
@@ -41931,7 +41978,7 @@ function registerMapTests() {\n\
                 }\n\
                 runs.push(this.executionRow(d, files.get(d.workflow)));\n\
               } catch (e) {\n\
-                this.noteOf(e, 'A workflow run shows no detail');\n\
+                left.push([e, 'A workflow run shows no detail']);\n\
                 errors.push(s.repo + ': ' + window.GH.why(e));\n\
                 if (d && this.workPath(d.workflow) && /^\\.github\\/workflows\\/[^/]+\\.ya?ml$/.test(d.workflow))\n\
                   runs.push({ workflow: d.workflow, title: d.step || d.workflow, purpose: d.purpose || '', limits: d.limits || '', checks: [], error: window.GH.why(e) });\n\
@@ -41940,7 +41987,7 @@ function registerMapTests() {\n\
             if (runs.length) groups.push({ repo: s.repo, ref: s.ref, runs });\n\
           }\n\
           const jobs = await reading;\n\
-          for (const e of lenovo) { this.noteOf(e, 'The Lenovo jobs are left out'); errors.push(window.GH.why(e)); }\n\
+          for (const e of lenovo) { left.push([e, 'The Lenovo jobs are left out']); errors.push(window.GH.why(e)); }\n\
           if (jobs.length) {\n\
             const own = groups.find(g => g.repo === this.registry());\n\
             if (own) own.jobs = jobs;\n\
@@ -41949,6 +41996,7 @@ function registerMapTests() {\n\
           if (run !== this._testExecutionRun) return;\n\
           this.testExecutionGroups = groups;\n\
           this.testExecutionError = errors.join(' ');\n\
+          for (const [e, why] of left) this.noteOf(e, why, tab, 'testExecutionError');\n\
           this._testExecutionLoaded = !errors.length;\n\
         } finally { if (run === this._testExecutionRun) this.testExecutionLoading = false; }\n\
       },\n\
@@ -42040,6 +42088,8 @@ function registerMapTests() {\n\
         this.testObservedRecord = '';\n\
         this.testObservationError = '';\n\
         this.testObservationPrivateError = '';\n\
+        for (const member of ['testObservationError', 'testObservationPrivateError']) this.asksAgain(member);\n\
+        const tab = this.mapTab;\n\
         const read = async (repo, at, file) => JSON.parse((await new window.GH({ repo, ref: at, token }).get(file, window.GH.FRESH)).text);\n\
         try {\n\
           try {\n\
@@ -42048,7 +42098,7 @@ function registerMapTests() {\n\
           } catch (error) {\n\
             if (!current()) return;\n\
             this.testObservationError = 'Observed reach unavailable: ' + window.GH.why(error);\n\
-            this.noteOf(error, 'Observed reach is left out');\n\
+            this.noteOf(error, 'Observed reach is left out', tab, 'testObservationError');\n\
           }\n\
           if (!current()) return;\n\
           if (authed) {\n\
@@ -42063,7 +42113,7 @@ function registerMapTests() {\n\
             } catch (error) {\n\
               if (!current()) return;\n\
               this.testObservationPrivateError = 'Last observed cost unavailable: ' + window.GH.why(error);\n\
-              this.noteOf(error, 'Last observed cost is left out');\n\
+              this.noteOf(error, 'Last observed cost is left out', tab, 'testObservationPrivateError');\n\
             }\n\
           }\n\
           if (current()) this._testObservationLoaded = true;\n\
@@ -42249,10 +42299,12 @@ function registerMapTests() {\n\
         try { query = new URLSearchParams(location.search).get(CHECKING_KEY) || query; } catch {}\n\
         if (!authed && !query) return;\n\
         this.estateCheckingErr = '';\n\
+        this.asksAgain('estateCheckingErr');\n\
+        const tab = this.mapTab;\n\
         const failed = why => e => { this.noteOf(e, why); return null; };\n\
         const cache = authed && await readConfigsCache(this.registry(), window.TOKEN).catch(e => {\n\
-          this.noteOf(e, 'The other repositories\\' checks are left out');\n\
           if (run === this._testReadingRun) this.estateCheckingErr = 'The other repositories\\' declarations were not read: ' + window.GH.why(e);\n\
+          this.noteOf(e, 'The other repositories\\' checks are left out', tab, 'estateCheckingErr');\n\
           return null;\n\
         });\n\
         const groups = await Promise.all(this.checkingSources(cache, query).map(async src => {\n\
@@ -42455,8 +42507,8 @@ function registerMapTests() {\n\
           + `<button type=\"button\" data-test-count=\"${path}\" data-test-tip-trigger aria-haspopup=\"dialog\" aria-controls=\"map-test-tip\" aria-expanded=\"false\" aria-label=\"${esc(this.testCountLabel(t) + ' in ' + this.testTitle(t) + ': view details')}\"`\n\
           + ` class=\"inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 min-h-8 max-sm:min-h-11 shrink-0 text-sm tabular-nums text-base-content/75 hover:bg-base-200 hover:text-primary aria-expanded:bg-primary/10 aria-expanded:text-primary\">`\n\
           + `<i class=\"ph text-base ${t.runner === 'suite' ? 'ph-flask' : 'ph-browser'}\" aria-hidden=\"true\"></i><span>${t.test_count === null ? '—' : t.test_count.toLocaleString()}</span></button>`\n\
-          + `<p class=\"basis-full text-base text-base-content/75 break-words\" data-part=\"summary\">${esc(t.protects)}</p>`\n\
-          + (t.runner !== 'suite' ? `<p class=\"basis-full text-sm text-base-content/75\" data-part=\"meta\"><code>${esc(t.runner)}</code></p>` : '') + `</div>`;\n\
+          + `<p class=\"basis-full min-w-0 text-base text-base-content/75 break-words\" data-part=\"summary\">${esc(t.protects)}</p>`\n\
+          + (t.runner !== 'suite' ? `<p class=\"basis-full min-w-0 text-sm text-base-content/75 break-words\" data-part=\"meta\"><code>${esc(t.runner)}</code></p>` : '') + `</div>`;\n\
       },\n\
       testOf(el){\n\
         const path = el.closest('[data-test-row]')?.getAttribute('data-test-row');\n\
@@ -45392,7 +45444,7 @@ function registerMapViews() {\n\
 \n\
 \n\
             <div x-show=\"authedHub && viewRows.length\" data-views-root data-pattern=\"linked-swiper\" data-at=\"view-strip\"\n\
-                 x-effect=\"mapTab === 'views' && !viewsBusy && viewIds && $nextTick(() => viewMount($el))\">\n\
+                 x-effect=\"mapTab === 'views' && viewIds && [viewsBusy] && $nextTick(() => viewMount($el))\">\n\
               <div data-views-list role=\"listbox\" aria-label=\"Views\" data-slot=\"list\" data-part=\"list\">\n\
               <template x-for=\"s in viewStops\" :key=\"s.stop\">\n\
                 <div role=\"group\" :aria-label=\"s.stop\">\n\
@@ -45505,6 +45557,7 @@ function registerMapViews() {\n\
         return '<article class=\"flex flex-col gap-4 text-base leading-relaxed\" data-view-card=\"' + esc(r.key) + '\"><p>' + esc(r.what) + '</p>'\n\
           + '<div class=\"flex flex-wrap items-center gap-3\">' + (this.viewIsOpenable(r) ? '<button type=\"button\" class=\"btn btn-sm btn-primary btn-soft\" data-view-open=\"' + esc(r.key) + '\">Go to ' + esc(r.label) + '<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>' : '')\n\
           + '<code class=\"font-mono text-sm text-base-content/60 break-all\">' + esc(r.address) + '</code><span class=\"text-sm text-base-content/60\">' + esc(this.viewGroupLabel(r.group)) + '</span></div>'\n\
+          + block('Note', r.note ? ['<p>' + esc(r.note) + '</p>'] : [])\n\
           + block('Last change', r.lastTouch ? [row(link(r.lastTouch.url, r.lastTouch.subject), esc(window.GH.agoShort(r.lastTouch.date)))] : [])\n\
           + block('Open pull requests', r.branches.map(pr)) + block('Open on a shared file', r.nearBranches.map(pr))\n\
           + (r.files.length ? block('Files', r.files.map(f => row(link(window.RepoAddress.github.blob(window.__app?.ROUTES_REPO || this.hub(), this.viewsRef, f.path), f.path),\n\
@@ -45514,7 +45567,7 @@ function registerMapViews() {\n\
       },\n\
       viewMount(root){\n\
         const rows = () => this.viewStops.flatMap(s => s.rows);\n\
-        return this.strip(root, { sel: 'viewSel', rows, id: r => r.key, name: r => ({ title: r.label }), card: r => this.viewCard(r),\n\
+        return this.strip(root, { sel: 'viewSel', rows, later: this.viewsBusy, id: r => r.key, name: r => ({ title: r.label }), card: r => this.viewCard(r),\n\
           drawn: el => { for (const b of el.querySelectorAll('[data-view-open]')) b.onclick = () => this.openAppView(rows().find(r => r.key === b.dataset.viewOpen)); },\n\
           noun: 'view', splitter: 'map-views', listMax: 'max-h-[min(38dvh,18rem)]' });\n\
       },\n\
@@ -45527,6 +45580,7 @@ function registerMapViews() {\n\
         if (!this.authedHub || this.viewsBusy || (this.viewsLoadedAt && !force)) return;\n\
         this.viewsBusy = true;\n\
         this.viewsError = '';\n\
+        this.asksAgain('viewsError');\n\
         this.viewsLeft = null;\n\
         try {\n\
  \n\
@@ -45555,7 +45609,7 @@ function registerMapViews() {\n\
           this.viewsLoadedAt = new Date().toISOString();\n\
         } catch (e) {\n\
           this.viewsError = (e.at ? e.at + ': ' : '') + window.GH.why(e);\n\
-          this.noteOf(e, 'The views show no dates');\n\
+          this.noteOf(e, 'The views show no dates', undefined, 'viewsError');\n\
         } finally { this.viewsBusy = false; }\n\
       },\n\
 \n\
@@ -46745,7 +46799,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
  \n\
  \n\
 \n\
-    const reading = new Map(), runs = new Map(), picks = new Map(), opened = new Set(), strips = new Map(), fits = new Map(), tips = new Map(), decks = new Map();\n\
+    const reading = new Map(), runs = new Map(), picks = new Map(), opened = new Set(), strips = new Map(), early = new Map(), fits = new Map(), tips = new Map(), decks = new Map();\n\
     const mapStickNav = mapStick + ' max-lg:top-0 max-lg:z-30 max-lg:pt-2 max-lg:-mt-2';\n\
  \n\
  \n\
@@ -47192,6 +47246,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         const el = this.$root;\n\
         window.GH?.freshFor?.(8000);\n\
         Alpine.destroyTree(el);\n\
+ \n\
+        el.replaceChildren();\n\
         Alpine.initTree(el);\n\
       },\n\
 \n\
@@ -47367,14 +47423,21 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
 \n\
  \n\
-      noteOf(e, why, tab = this.mapTab){\n\
+\n\
+      noteOf(e, why, tab = this.mapTab, member = ''){\n\
         window.__note?.(e, { where: 'Map: ' + this.mapTab, why });\n\
-        this.goesWithout(tab, why, window.GH.why(e));\n\
+        if (member) this.saidOrLeftOut(member, tab, why, window.GH.why(e));\n\
+        else this.goesWithout(tab, why, window.GH.why(e));\n\
       },\n\
       leftOut: {},\n\
-      goesWithout(tab, why, error){\n\
+      goesWithout(tab, why, error, member = ''){\n\
         const had = this.leftOut[tab] || [];\n\
-        if (!had.some(x => x.why === why)) this.leftOut = { ...this.leftOut, [tab]: [...had, { why, error }] };\n\
+        if (!had.some(x => x.why === why)) this.leftOut = { ...this.leftOut, [tab]: [...had, { why, error, member }] };\n\
+      },\n\
+\n\
+      asksAgain(member){\n\
+        for (const [tab, left] of Object.entries(this.leftOut))\n\
+          if (left.some(x => x.member === member)) this.leftOut = { ...this.leftOut, [tab]: left.filter(x => x.member !== member) };\n\
       },\n\
       leftOutText(tab){\n\
         const left = this.leftOut[tab] || [], more = left.length - 3;\n\
@@ -47386,7 +47449,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       saidOrLeftOut(member, tab, why, error){\n\
         this.$nextTick(() => {\n\
           const shown = member && [...document.querySelectorAll('[data-pane=\"map\"] [x-text*=\"' + member + '\"], [data-map-part] [x-text*=\"' + member + '\"]')].some(p => !p.parentElement.closest('[style*=\"display: none\"]'));\n\
-          if (!tab || !shown) this.goesWithout(tab, why, error);\n\
+          if (!tab || !shown) this.goesWithout(tab, why, error, member);\n\
         });\n\
       },\n\
 \n\
@@ -47409,6 +47472,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         return own.done = (async () => {\n\
           this[stem + 'Loading'] = true;\n\
           this[stem + 'Err'] = '';\n\
+          this.asksAgain(stem + 'Err');\n\
           try {\n\
             const got = await read(this.hubGh());\n\
             if (now()) this[into] = got;\n\
@@ -47432,17 +47496,20 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
  \n\
       async readPick(into, stem, what, key, read){\n\
-        const run = (runs.get(into) || 0) + 1, now = () => runs.get(into) === run;\n\
+        const run = (runs.get(into) || 0) + 1, now = () => runs.get(into) === run, tab = this.mapTab;\n\
         runs.set(into, run);\n\
         this[stem + 'Err'] = '';\n\
+        this.asksAgain(stem + 'Err');\n\
         this[stem + 'Loading'] = this[into]?._key !== key;\n\
         if (!this[stem + 'Loading']) return;\n\
         try {\n\
           const got = await window.GH.once(picks, into + ' ' + key, async () => Object.assign(await read(), { _key: key }));\n\
           if (now()) this[into] = got;\n\
         } catch (e) {\n\
-          if (now()) this[stem + 'Err'] = what + ' load failed: ' + window.GH.why(e);\n\
-          this.noteOf(e, what + ' did not load');\n\
+          const why = what + ' did not load';\n\
+          if (!now()) return void window.__note?.(e, { where: 'Map: ' + tab, why });\n\
+          this[stem + 'Err'] = what + ' load failed: ' + window.GH.why(e);\n\
+          this.noteOf(e, why, tab, stem + 'Err');\n\
         } finally { if (now()) this[stem + 'Loading'] = false; }\n\
       },\n\
 \n\
@@ -47480,6 +47547,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
  \n\
 \n\
+ \n\
+\n\
 \n\
  \n\
  \n\
@@ -47493,6 +47562,15 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       async strip(root, o){\n\
         const id = o.id || (r => r.id), rows = o.rows, find = x => rows().find(r => id(r) === x), at = x => rows().findIndex(r => id(r) === x);\n\
         if (!root || !rows().length) return;\n\
+ \n\
+        if (!strips.has(root) && !early.has(root)) {\n\
+          early.set(root, '');\n\
+          root.addEventListener('click', e => {\n\
+            const row = !strips.has(root) && !e.target.closest('a, button') && e.target.closest('[data-part=\"list\"] [data-row]');\n\
+            if (row) early.set(root, row.dataset.row);\n\
+          });\n\
+        }\n\
+        if (o.later) return;\n\
         await new Promise(requestAnimationFrame);\n\
         if (!root.getClientRects().length || !rows().length) return;\n\
         if (!find(this[o.sel])) this[o.sel] = id(rows()[0]);\n\
@@ -47552,6 +47630,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           swiper.watch();\n\
         }\n\
         strips.set(root, swiper);\n\
+        if (rows().some(r => String(id(r)) === early.get(root))) swiper.pick(early.get(root), 'list');\n\
         return swiper;\n\
       },\n\
       stripAt(root){ return strips.get(root) || null; },\n\
@@ -47762,6 +47841,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         const tab = this.mapTab;\n\
         this.workLoading = true;\n\
         this.workError = '';\n\
+        this.asksAgain('workError');\n\
         try {\n\
           if (!window.WorkDeclarations) await window.gh.load('kits/work-declarations.js');\n\
           const { sources, errors } = await window.WorkDeclarations.readSources({ hub: this.hub(), hubRef: useRef(),\n\
@@ -47772,7 +47852,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           if (errors.length) this.saidOrLeftOut('workError', tab, 'Some declarations are left out', this.workError);\n\
         } catch (e) {\n\
           if (run === this._workRun) this.workError = 'The declarations were not read: ' + window.GH.why(e);\n\
-          this.noteOf(e, 'The estate\\'s declarations are left out', tab);\n\
+          this.noteOf(e, 'The estate\\'s declarations are left out', tab, 'workError');\n\
         } finally { if (run === this._workRun) this.workLoading = false; }\n\
       },\n\
       workPath(path){ return window.WorkDeclarations.workPath(path); },\n\
@@ -72616,6 +72696,12 @@ window.__trafficViewRegistered = true;\n\
   </div>`;\n\
   }\n\
 \n\
+\n\
+\n\
+  if (!window.TransformWorkbench) document.addEventListener(\"click\", (e) => {\n\
+    const text = e.target.closest?.(\".tf-copy-btn\")?.dataset.clipboardText;\n\
+    if (text) window.copy.text(text);\n\
+  });\n\
   window.TransformWorkbench = { panelHTML };\n\
 })();\n\
 ",
@@ -75571,6 +75657,16 @@ const sitePage = (path) => {\n\
   const use = window.GH?.refFor?.('mehrlander/web-tools') || new URLSearchParams(location.search).get('use');\n\
   return 'https://mehrlander.github.io/web-tools/pages/' + path + (use ? '?use=' + encodeURIComponent(use) : '');\n\
 };\n\
+ \n\
+ \n\
+ \n\
+\n\
+const framedHtml = (html) => String(html ?? '').replace(/^(?:(?:\\s|<!--(?:(?!-->)[^])*-->)*<!doctype[^>]*>)?/i, (start) => start + `<script>addEventListener('click', (e) => {\n\
+  const a = e.target.closest?.('a[href^=\"#\"]');\n\
+  if (!a || e.defaultPrevented) return;\n\
+  e.preventDefault();\n\
+  location.href = 'about:srcdoc' + a.getAttribute('href');\n\
+});<\\/script>`);\n\
 \n\
 const TABULATOR = [\n\
   'https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator_simple.min.css',\n\
@@ -75855,7 +75951,7 @@ const ViewRegistry = {\n\
       assets: MARKDOWN,\n\
       render: (f) => {\n\
         if (f.ext === 'html') {\n\
-          return `<iframe srcdoc=\"${ViewRegistry.esc(f.content)}\" class=\"w-full h-full bg-white\" sandbox=\"allow-scripts allow-modals\"></iframe>`;\n\
+          return `<iframe srcdoc=\"${ViewRegistry.esc(framedHtml(f.content))}\" class=\"w-full h-full bg-white\" sandbox=\"allow-scripts allow-modals\"></iframe>`;\n\
         }\n\
  \n\
  \n\
@@ -87965,7 +88061,7 @@ return (async () => {\n\
     return { ...atlas({ranked,edges}, data), byKey, nodes, edges, ranked, missing, neighbors, related: records => related(edges, records),\n\
       isolated: data.isolated.map(id => nodes[id]), refs: data.refs || {}, dates: data.dates || {}, skipped: data.skipped || [] };\n\
   }\n\
-  window.ConnectionIndex = { read, url, icon: type => typeIcons[type] || 'ph-map-pin' };\n\
+  window.ConnectionIndex = { read, url, roles: roles.map(([name]) => name), icon: type => typeIcons[type] || 'ph-map-pin' };\n\
 })();\n\
 ",
   "lib/kits/console.js": "\n\
@@ -126265,22 +126361,25 @@ window.FabTuck = {\n\
 \n\
  \n\
 \n\
-  async function sourcePair(reg, src) {\n\
+\n\
+ \n\
+  async function sourcePair(loader, reg, src) {\n\
     const hit = (pairs) => pairs.find(([id, k]) => id && k && (src.agent ? k === src.agent : id === src.short));\n\
     const menu = await readJson(reg, 'state/session-menu.json');\n\
     let m = menu && hit([...(menu.recent || []), ...Object.values(menu.branches || {})].map(e => [e[0], keyOf(e[3])]));\n\
     if (!m && !src.short) {\n\
       try {\n\
-        if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+        if (!window.KeptFiles) await loader.load('kits/kept-files.js');\n\
+        if (!window.StateFiles) await loader.load('kits/state-files.js');\n\
         m = hit(((await window.StateFiles.read(reg, 'state/sessions.json')).doc?.rows || []).map(r => [r.id, keyOf(r.agent)]));\n\
       } catch (e) { window.__note?.(e, { where: 'kits/look.js', why: 'The walkthrough may not name its session' }); }\n\
     }\n\
     if (m) { src.short ||= m[0]; src.agent ||= m[1]; }\n\
   }\n\
   async function sourceSession(src) {\n\
-    const { token } = await registryToken();\n\
+    const { loader, token } = await registryToken();\n\
     const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
-    if (!src.short || !src.agent) await sourcePair(reg, src);\n\
+    if (!src.short || !src.agent) await sourcePair(loader, reg, src);\n\
     const conf = src.agent ? await readJson(reg, '.web-tools.json') : null;\n\
     const held = (list) => (Array.isArray(list) ? list : []).find(x => x && keyOf(x.session) === src.agent);\n\
     const program = held(conf && conf.programs), p = program || held(conf && conf.standing);\n\
@@ -126922,6 +127021,12 @@ window.FabTuck = {\n\
     return true;\n\
   }\n\
 \n\
+ \n\
+  const copied = async (text) => {\n\
+    if (window.copy) return window.copy.text(text);\n\
+    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
+  };\n\
+\n\
 \n\
  \n\
 \n\
@@ -126931,7 +127036,7 @@ window.FabTuck = {\n\
     let pre = area ? null : btn.closest('[data-look=\"spec\"]')?.querySelector('pre');\n\
     if (!area && !pre) return;\n\
     const text = area ? reportOf(r) : pre.textContent;\n\
-    if (await window.copy.text(text)) {\n\
+    if (await copied(text)) {\n\
       btn.replaceChildren(icon('ph-check'));\n\
       setTimeout(() => { if (btn.isConnected) btn.replaceChildren(icon('ph-copy')); }, 1500);\n\
     } else {\n\
@@ -129416,11 +129521,12 @@ window.FabTuck = {\n\
   }\n\
 \n\
  \n\
+ \n\
 \n\
   async function need(deck) {\n\
     const load = (n, have) => (have || !window.gh ? null : window.gh.load(n));\n\
     await Promise.all([needDiff(), load('kits/guide-render.js', window.GuideRender),\n\
-      load('kits/md-doc.js', window.mdDoc), deck && load('kits/swipe-deck.js', window.swipeDeck)]);\n\
+      load('kits/md-doc.js', window.mdDoc)?.catch((e) => window.__note?.(e, { where: 'kits/md-diff.js', why: 'A comparison is drawn without its copy buttons' })), deck && load('kits/swipe-deck.js', window.swipeDeck)]);\n\
     await window.GuideRender.needMarked?.();\n\
   }\n\
 \n\
@@ -140035,11 +140141,12 @@ ${body.outerHTML}\n\
         .sort((a, b) => b.share - a.share) };\n\
   };\n\
  \n\
+\n\
+\n\
  \n\
-\n\
-\n\
-  const VERBS = 'Add|Clear|Close|Compare|Convert|ConvertFrom|ConvertTo|Copy|Disable|Enable|Enter|Exit|Export|Find|ForEach|Format|Get|Group|Import|Install|Invoke|Join|Measure|Merge|Move|New|Open|Out|Pop|Push|Read|Receive|Register|Remove|Rename|Reset|Resolve|Restart|Restore|Resume|Save|Search|Select|Send|Set|Show|Sort|Split|Start|Stop|Submit|Switch|Sync|Tee|Test|Trace|Unblock|Undo|Uninstall|Unregister|Update|Use|Wait|Watch|Where|Write';\n\
-  const CODE = new RegExp('\\\\$(?:[A-Za-z_]|\\\\{)|\\\\bfunction\\\\s+[\\\\w:-]+\\\\s*[({]|\\\\b(?:' + VERBS + ')-[A-Z][A-Za-z]+\\\\b');\n\
+ \n\
+  const VERBS = 'Add|Approve|Assert|Backup|Block|Build|Checkpoint|Clear|Close|Compare|Complete|Compress|Confirm|Connect|Convert|ConvertFrom|ConvertTo|Copy|Debug|Deny|Deploy|Disable|Disconnect|Dismount|Edit|Enable|Enter|Exit|Expand|Export|Find|ForEach|Format|Get|Grant|Group|Hide|Import|Initialize|Install|Invoke|Join|Limit|Lock|Measure|Merge|Mount|Move|New|Open|Optimize|Out|Ping|Pop|Protect|Publish|Push|Read|Receive|Redo|Register|Remove|Rename|Repair|Request|Reset|Resize|Resolve|Restart|Restore|Resume|Revoke|Save|Search|Select|Send|Set|Show|Skip|Sort|Split|Start|Step|Stop|Submit|Suspend|Switch|Sync|Tee|Test|Trace|Unblock|Undo|Uninstall|Unlock|Unprotect|Unpublish|Unregister|Update|Use|Wait|Watch|Where|Write';\n\
+  const CODE = new RegExp('\\\\$(?:[A-Za-z_]|\\\\{)|\\\\bfunction\\\\s+[\\\\w:-]+\\\\s*[({]|\\\\b(?:' + VERBS + ')-[A-Z][A-Za-z]+\\\\b(?!-)');\n\
   const looksLike = text => CODE.test(String(text || ''));\n\
   window.PowerShellMatch = { description: 'Which repository file pasted PowerShell belongs to: units scored by shared 4-token runs against an index of files, then grouped by file.', tokens, grams, containment, index, add, rank, looksLike, STRONG, WEAK };\n\
 })();\n\
@@ -142400,7 +142507,7 @@ window.ProgramMeasures = {\n\
 \n\
 \n\
 \n\
-                            <div class=\"flex flex-wrap items-center gap-1.5 mb-3\" role=\"radiogroup\" aria-label=\"Marked category\">\n\
+                            <div x-show=\"measureView(m)?.weeks.length\" class=\"flex flex-wrap items-center gap-1.5 mb-3\" role=\"radiogroup\" aria-label=\"Marked category\">\n\
                               <span x-show=\"measureWeek(m)\" class=\"text-sm text-base-content/60 mr-1\" data-measure-week x-text=\"'Week of ' + weekLabel(measureWeek(m)?.week || '')\"></span>\n\
                               <template x-for=\"c in measureCats(m)\" :key=\"c.key\">\n\
                                 <button type=\"button\" role=\"radio\" :aria-checked=\"String(measureMarkOf(m) === c.key)\"\n\
@@ -142409,7 +142516,7 @@ window.ProgramMeasures = {\n\
                                   <span x-text=\"c.glyph && measureMarkOf(m) !== c.key ? c.glyph : c.label\"></span><span class=\"opacity-60 tabular-nums\" x-text=\"c.last\"></span></button>\n\
                               </template>\n\
                             </div>\n\
-                            <div class=\"overflow-x-auto\" x-init=\"requestAnimationFrame(() => requestAnimationFrame(() => $el.scrollLeft = $el.scrollWidth))\">\n\
+                            <div x-show=\"measureView(m)?.weeks.length\" class=\"overflow-x-auto\" x-init=\"requestAnimationFrame(() => requestAnimationFrame(() => $el.scrollLeft = $el.scrollWidth))\">\n\
                               <div class=\"w-max min-w-full flex items-stretch gap-1 sm:gap-1.5\">\n\
                                 <div class=\"shrink-0 sticky left-0 z-[1] bg-base-100 flex flex-col items-end gap-1 pr-1 text-xs text-base-content/75\" aria-hidden=\"true\">\n\
                                   <span>&nbsp;</span><span class=\"h-36\"></span><span class=\"leading-4\">&nbsp;<br>week</span>\n\
@@ -142438,7 +142545,7 @@ window.ProgramMeasures = {\n\
 \n\
 \n\
 \n\
-                            <div x-show=\"measureView(m)?.vals.length\" class=\"mt-5\" data-measure-daily>\n\
+                            <div x-show=\"measureView(m)?.vals.length\" :class=\"measureView(m)?.weeks.length && 'mt-5'\" data-measure-daily>\n\
                               <p x-show=\"measureDailyLabel(m)\" class=\"text-xs font-medium text-base-content/55 mb-1.5\" data-measure-daily-label x-text=\"measureDailyLabel(m)\"></p>\n\
                               <div class=\"flex flex-wrap items-center gap-1.5 mb-3\" role=\"radiogroup\" aria-label=\"Daily figure\">\n\
                                 <template x-for=\"c in measureView(m)?.vals || []\" :key=\"c.key\">\n\
@@ -142569,6 +142676,21 @@ window.ProgramMeasures = {\n\
         title: 'Are vendored copies in sync with their sources?',\n\
       },\n\
     };\n\
+\n\
+ \n\
+\n\
+    const dailyOf = d => {\n\
+      const vt = d.values && typeof d.values === 'object' && !Array.isArray(d.values) ? d.values : {};\n\
+      const vals = Object.entries(vt).map(([key, name]) => ({ key, name: String(name) }));\n\
+      const at = new Map(d.days.filter(r => r?.day).map(r => [String(r.day).slice(0, 10), r.values || {}]));\n\
+      const daily = [], ends = [...at.keys()].sort();\n\
+      if (vals.length && ends.length)\n\
+        for (let t = new Date(ends[0] + 'T00:00:00Z'); t.toISOString().slice(0, 10) <= ends[ends.length - 1]; t.setUTCDate(t.getUTCDate() + 1)) {\n\
+          const day = t.toISOString().slice(0, 10), v = at.get(day) || {};\n\
+          daily.push({ day, values: Object.fromEntries(vals.map(c => [c.key, Number.isFinite(+v[c.key]) && v[c.key] !== null ? +v[c.key] : null])) });\n\
+        }\n\
+      return { vals, daily };\n\
+    };\n\
     return {\n\
       measureMark: {},\n\
       measureValue: {},\n\
@@ -142586,6 +142708,7 @@ window.ProgramMeasures = {\n\
  \n\
  \n\
  \n\
+\n\
 \n\
       measureName(m){ return window.Programs.measureName(m); },\n\
       measureTitle(p, m){\n\
@@ -142650,18 +142773,7 @@ window.ProgramMeasures = {\n\
             }));\n\
             const cols = Array.isArray(d.summary?.columns) ? d.summary.columns.map(String) : [];\n\
             const lead = cols.slice(3).map(c => cats.find(x => c === x.name || (!ascii(x.key) && c.includes(x.key)))).find(Boolean);\n\
- \n\
- \n\
- \n\
-            const vt = d.values && typeof d.values === 'object' && !Array.isArray(d.values) ? d.values : {};\n\
-            const vals = Object.entries(vt).map(([key, name]) => ({ key, name: String(name) }));\n\
-            const at = new Map(d.days.filter(r => r?.day).map(r => [String(r.day).slice(0, 10), r.values || {}]));\n\
-            const daily = [];\n\
-            if (vals.length && firstDay)\n\
-              for (let t = new Date(firstDay.slice(0, 10) + 'T00:00:00Z'); t.toISOString().slice(0, 10) <= lastDay.slice(0, 10); t.setUTCDate(t.getUTCDate() + 1)) {\n\
-                const day = t.toISOString().slice(0, 10), v = at.get(day) || {};\n\
-                daily.push({ day, values: Object.fromEntries(vals.map(c => [c.key, Number.isFinite(+v[c.key]) && v[c.key] !== null ? +v[c.key] : null])) });\n\
-              }\n\
+            const { vals, daily } = dailyOf(d);\n\
 \n\
             const lt = d.latest && Array.isArray(d.latest.rows) ? d.latest : null;\n\
             view = { kind: 'categorical', cats, weeks, unit: (cols[2] || 'turns').toLowerCase(), lead: (lead || cats[0])?.key || '',\n\
@@ -142671,6 +142783,11 @@ window.ProgramMeasures = {\n\
                      seriesLabel: String(d.series_label || ''), dailyLabel: String(d.daily_label || ''),\n\
                      generated: String(d.generated || ''), generatedVerb: 'written', caveats: Array.isArray(d.caveats) ? d.caveats.map(String) : [] };\n\
           }\n\
+        } else if (Array.isArray(d.days) && dailyOf(d).daily.length) {\n\
+          view = { kind: 'daily', cats: [], weeks: [], unit: '', lead: '', ...dailyOf(d), latest: null,\n\
+                   title: String(d.question || d.title || ''), workingMeans: String(d.working_means || d.target || ''),\n\
+                   seriesLabel: '', dailyLabel: String(d.daily_label || ''),\n\
+                   generated: String(d.generated || ''), generatedVerb: 'written', caveats: Array.isArray(d.caveats) ? d.caveats.map(String) : [] };\n\
         } else if (Array.isArray(d.weeks) && d.weeks.some(r => r?.week && (r.sessions != null || r.total != null || r.n != null))) {\n\
           const sample = d.weeks.find(r => r?.week) || {};\n\
           const denomKey = ['sessions', 'total', 'n'].find(k => typeof sample[k] === 'number') || 'sessions';\n\
@@ -142782,8 +142899,8 @@ window.ProgramMeasures = {\n\
 \n\
  \n\
       measureValueOf(m){ return this.measureValue[m] || this.measureView(m)?.vals[0]?.key || ''; },\n\
-      measureDays(m){\n\
-        const v = this.measureView(m), k = this.measureValueOf(m);\n\
+      measureDays(m, k = this.measureValueOf(m)){\n\
+        const v = this.measureView(m);\n\
         if (!v?.daily.length) return [];\n\
         const top = Math.max(0, ...v.daily.map(d => d.values[k] ?? 0));\n\
  \n\
@@ -143049,6 +143166,22 @@ window.ProgramPlots = {\n\
                                                   :class=\"[w.partial ? 'opacity-50' : '', chartTipIs('a:' + t.a.key + ':' + w.week) ? 'ring-2 ring-[${pc}]/40' : '']\">\n\
                                             <span class=\"block w-full shrink-0 bg-[${pc}]\" :style=\"'height:' + markedPct(t.a.measure.addr, w) + '%'\"></span>\n\
                                           </button>\n\
+                                        </template>\n\
+                                      </div>\n\
+                                    </div>\n\
+\n\
+\n\
+                                    <div x-show=\"measureView(t.a.measure.addr)?.kind === 'daily'\" class=\"flex flex-col gap-1 min-w-0 text-sm\" data-area-daily>\n\
+                                      <div class=\"flex items-center gap-1.5 min-w-0\">\n\
+                                        <span class=\"flex-1 truncate\" x-text=\"measureView(t.a.measure.addr)?.vals[0]?.name\"></span>\n\
+                                        <span class=\"shrink-0 font-semibold tabular-nums\" x-text=\"measureDayLast(t.a.measure.addr, measureView(t.a.measure.addr)?.vals[0]?.key)\"></span>\n\
+                                        ${meansButton('inline-flex text-base-content/40 transition-colors', 'text-sm')}\n\
+                                      </div>\n\
+                                      <div class=\"h-6 flex items-stretch justify-end gap-px min-w-0 overflow-hidden\">\n\
+                                        <template x-for=\"d in tileDays(t.a.measure.addr)\" :key=\"d.day\">\n\
+                                          <span class=\"flex-1 min-w-0.5 max-w-3 flex flex-col-reverse rounded-xs overflow-hidden bg-base-content/10\" :data-title-tip=\"d.day + ': ' + d.label\">\n\
+                                            <span class=\"block w-full shrink-0 bg-[${pc}]\" :style=\"'height:' + d.pct + '%'\"></span>\n\
+                                          </span>\n\
                                         </template>\n\
                                       </div>\n\
                                     </div>\n\
@@ -143658,6 +143791,12 @@ window.ProgramPlots = {\n\
  \n\
  \n\
       tileWeeks(m){ return this.measureWeeks(m).slice(-TILE_WEEKS); },\n\
+ \n\
+\n\
+      tileDays(m){\n\
+        const v = this.measureView(m);\n\
+        return v?.kind === 'daily' ? this.measureDays(m, v.vals[0].key).slice(-30) : [];\n\
+      },\n\
       measureRange(m){\n\
         const w = this.tileWeeks(m);\n\
         if (!w.length) return '';\n\
@@ -161905,6 +162044,9 @@ window.StageLink = (() => {\n\
   };\n\
 \n\
  \n\
+  const plain = (s) => { try { return decodeURIComponent(s); } catch { return s; } };\n\
+\n\
+ \n\
 \n\
  \n\
   const parseLink = (hash) => {\n\
@@ -161929,8 +162071,7 @@ window.StageLink = (() => {\n\
 \n\
  \n\
  \n\
-    let dest = '';\n\
-    if (p.dest != null) { try { dest = decodeURIComponent(p.dest); } catch { dest = p.dest; } }\n\
+    const dest = plain(p.dest || '');\n\
  \n\
  \n\
 \n\
@@ -161939,8 +162080,7 @@ window.StageLink = (() => {\n\
 \n\
  \n\
 \n\
-    let cmp = '';\n\
-    if (p.cmp != null) { try { cmp = decodeURIComponent(p.cmp); } catch { cmp = p.cmp; } }\n\
+    const cmp = plain(p.cmp || '');\n\
     const view = VIEWS.includes(p.view) ? p.view : '';\n\
  \n\
  \n\
@@ -161976,11 +162116,13 @@ window.StageLink = (() => {\n\
  \n\
  \n\
 \n\
+\n\
   const read = (loc) => {\n\
     const l = loc || (typeof location !== 'undefined' ? location : {});\n\
     if (!window.UrlParams) throw new Error('stage-link.js requires window.UrlParams (load url-params.js first)');\n\
     if (window.UrlParams.source('stage', l) === 'search') {\n\
-      return parseLink(String(l.search || '').replace(/^\\?/, '#'));\n\
+      return parseLink(String(l.search || '').replace(/^\\?/, '#').replace(/([#&]stage=)([^&]*)/,\n\
+        (_, key, spec) => key + spec.split(';').map((group) => group.replace(/^[^:]*(?=:)/, plain)).join(';')));\n\
     }\n\
     const out = parseLink(String(l.hash || ''));\n\
 \n\
@@ -164703,7 +164845,9 @@ window.StageTransform = {\n\
     };\n\
     const prune = a => { for (let i = 0; i < count; i++) if (Math.abs(i - a) > KEEP) drop(i); };\n\
     const width = () => track.clientWidth || 1;\n\
-    const active = () => Math.round(track.scrollLeft / width());\n\
+\n\
+\n\
+    const active = () => ro && (blind() || track.clientWidth !== seenW) ? want : Math.round(track.scrollLeft / width());\n\
  \n\
  \n\
  \n\
@@ -169788,7 +169932,8 @@ window.StageTransform = {\n\
         const gh = new GH({ repo: CFG.repo, ref: '' });\n\
         if (token(gh)) {\n\
           try {\n\
-            const c = (await GH.job('Traffic counter', 'timer', () => gh.req('/rate_limit', GH.FRESH))).resources.core;\n\
+ \n\
+            const c = (await GH.job('Traffic counter', 'timer', () => gh.req('/rate_limit', { ...GH.FRESH, quiet: true }))).resources.core;\n\
             sample = { used: c.used, limit: c.limit, reset: c.reset, at: Date.now() };\n\
           } catch (e) { note(e, 'A minute has no reading of the call counter'); }\n\
         }\n\
@@ -172834,9 +172979,10 @@ window.StageTransform = {\n\
   };\n\
 \n\
  \n\
+ \n\
 \n\
   const text = (params) => {\n\
-    const q = String(params).replace(/%2F/gi, '/').replace(/%40/g, '@').replace(/%3A/gi, ':');\n\
+    const q = String(params).replace(/%2F/gi, '/').replace(/%40/g, '@').replace(/%3A/gi, ':').replace(/%2C/gi, ',').replace(/%3B/gi, ';');\n\
     return q ? '?' + q : '';\n\
   };\n\
   const restamp = (params) => { try { history.replaceState(history.state, '', location.pathname + text(params) + location.hash); } catch {} };\n\
