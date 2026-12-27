@@ -73397,6 +73397,11 @@
 
 ["comment","A title carries no closing full stop; a question or an exclamation keeps its mark.",[],[]],
 
+["comment",[
+"The notes under each subject, oldest first. Grouped in one pass, since a",
+"search of every note for each one's replies held a page for half a second."
+],[],[]],
+
 ["comment","Notes about `about`, oldest first, each with its replies nested the same way.",[],[]],
 
 ["comment","Top-level notes whose subject passes `test`, newest first, threaded.",[],[]],
