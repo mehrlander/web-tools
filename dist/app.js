@@ -56745,7 +56745,7 @@ document.addEventListener('alpine:init', () => {\n\
           <div x-show=\"texts.repo.loading\" class=\"flex justify-center py-16\">\n\
             <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
           </div>\n\
-          <article x-show=\"texts.repo.html\" data-pattern=\"document\" class=\"prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content\"\n\
+          <article x-show=\"texts.repo.html\" data-pattern=\"document\" class=\"prose !text-xl !leading-8 !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content\"\n\
                    @click=\"followDocLink($event)\"\n\
                    x-html=\"texts.repo.html\"></article>\n\
           <p x-show=\"texts.repo.error\" class=\"text-error text-base py-8\" x-text=\"texts.repo.error\"></p>\n\

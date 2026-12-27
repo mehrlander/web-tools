@@ -10520,6 +10520,10 @@
     font-size: var(--text-sm) !important;
     line-height: var(--tw-leading, var(--text-sm--line-height)) !important;
   }
+  .\!text-xl {
+    font-size: var(--text-xl) !important;
+    line-height: var(--tw-leading, var(--text-xl--line-height)) !important;
+  }
   .text-2xl {
     font-size: var(--text-2xl);
     line-height: var(--tw-leading, var(--text-2xl--line-height));
@@ -10682,6 +10686,10 @@
   }
   .text-\[22px\] {
     font-size: 22px;
+  }
+  .\!leading-8 {
+    --tw-leading: calc(var(--spacing) * 8) !important;
+    line-height: calc(var(--spacing) * 8) !important;
   }
   .leading-4 {
     --tw-leading: calc(var(--spacing) * 4);
