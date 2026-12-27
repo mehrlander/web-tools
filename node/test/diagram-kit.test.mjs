@@ -107,8 +107,15 @@ const FLOW_EDGES = [
 ];
 
 test('a flow layers its nodes by their longest path in', () => {
-  const { cols } = Diagram.layers(FLOW_NODES, FLOW_EDGES.filter(e => e.from !== 'gone'));
+  // flags is reached from poller too, a shorter way in.
+  const { cols } = Diagram.layers(FLOW_NODES, [{ from: 'poller', to: 'flags' }, ...FLOW_EDGES.filter(e => e.from !== 'gone')]);
   assert.deepEqual(cols.map(c => c.map(n => n.key).sort()), [['import'], ['poller'], ['fix', 'step1'], ['flags', 'step2']]);
+});
+
+test('a layer is ordered by where its sources sit, so parallel edges do not cross', () => {
+  const nodes = ['a', 'b', 'from-b', 'from-a'].map(key => ({ key, title: key }));
+  const { cols } = Diagram.layers(nodes, [{ from: 'b', to: 'from-b' }, { from: 'a', to: 'from-a' }]);
+  assert.deepEqual(cols.map(c => c.map(n => n.key)), [['a', 'b'], ['from-a', 'from-b']]);
 });
 
 test('a flow draws every node once, wide and phone, and keeps dashes', () => {

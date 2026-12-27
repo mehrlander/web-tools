@@ -8,6 +8,21 @@ const win = {};
 new Function('window', readFileSync(new URL('../../lib/kits/connection-index.js', import.meta.url), 'utf8'))(win);
 const {read, url} = win.ConnectionIndex;
 
+test('only a complete chat address opens a Claude conversation', () => {
+  const id = '12345678-90ab-cdef-1234-567890abcdef';
+  assert.equal(url('chat:' + id, 'chat'), 'https://claude.ai/chat/' + id);
+  assert.equal(url('chat:' + id, 'external'), '');
+  for (const key of ['chat:?', 'chat:../settings', 'chat:' + id + '?next=oops', 'file:' + id])
+    assert.equal(url(key, 'chat'), '');
+});
+
+test('External documents require a complete HTTPS address without credentials', () => {
+  const doc = 'https://example.org/notes?packageID=240';
+  assert.equal(url(doc, 'external'), doc);
+  for (const key of ['https://', 'http://example.org', '//example.org', 'https://a:b@example.org', 'https://example.org/invalid path', doc.padEnd(120, 'a')])
+    assert.equal(url(key, 'external'), '');
+});
+
 test('Connections keeps repeated and reciprocal references, with missing paths out of the graph', () => {
   const model = read({schema:'connected-web-map/1', nodes:[
     ['web-tools-private:inquiries/example.md','inquiry','An example'],
@@ -15,7 +30,8 @@ test('Connections keeps repeated and reciprocal references, with missing paths o
     links:[[0,1,1,'Related','direct','explains'],[0,1,2,'prose','direct',''],[1,0,2,'prose','moved',''],[0,2,2,'prose','missing','']],
     isolated:[3]});
   const [a,b] = model.nodes;
-  assert.deepEqual(model.neighbors(a),[{node:b,incoming:1,outgoing:2,first:model.edges[0]}]);
+  assert.deepEqual(model.neighbors(a),[{node:b,incoming:1,outgoing:2,first:model.edges[0],reasons:{outgoing:['explains']}}]);
+  assert.deepEqual(model.neighbors(b)[0].reasons,{incoming:['explains']});
   assert.equal(model.missing.length,1);
   assert.equal(model.partition(model.ranked,'role').pairs[0].count,3);
   assert.equal(model.ranked.length,2);
@@ -24,6 +40,21 @@ test('Connections keeps repeated and reciprocal references, with missing paths o
   assert.match(url(a.key,a.kind), /view=inquiries&item=example$/);
   assert.match(url('home:notes/a & b.md','file:md'),/file=notes%2Fa%20%26%20b.md/);
   assert.equal(url('javascript:bad','external'),'');
+});
+
+test('An item counts each linked item once, by type, and a related pair counts once with both sides\' reasons', () => {
+  const m = read({schema:'connected-web-map/1', nodes:[
+    ['web-tools-private:inquiries/a.md','inquiry','A'],['web-tools-private:inquiries/b.md','inquiry','B'],['home:doc.md','file:md','Doc']],
+    links:[[0,1,1,'inquiry ## Related','direct','what B covers'],[1,0,1,'inquiry ## Related','direct','what A covers'],[0,2,2,'prose','direct',''],[0,2,2,'prose','direct',''],[0,0,2,'prose','direct',''],[1,2,2,'prose','direct','']],
+    isolated:[]});
+  const [a,b] = m.nodes;
+  assert.equal(a.linked,2);
+  assert.deepEqual(a.kinds,{Inquiries:1,Markdown:1});
+  assert.equal(m.neighbors(a).length,a.linked);
+  const pairs = m.related(new Map([[a.key,{}],[b.key,{}]]));
+  assert.equal(pairs.length,1);
+  assert.deepEqual(pairs[0].why,{[a.key]:'what B covers',[b.key]:'what A covers'});
+  assert.equal(m.related(new Map([[a.key,{}]])).length,0);
 });
 
 test('Map preserves its selection between graph and links, clearing the address outside Connections', async () => {
@@ -58,7 +89,7 @@ test('Subjects can share a source. Expansion takes one step, independent of refe
     ['home:gone.md','file:md','Gone'],
     ['find:s','find','Evidence'],
     ['home:user-calls/one.json','user-call','Choose']],
-    links:[[3,5,1,'find','direct'],[2,3,2,'Markdown link','direct'],[0,2,2,'thread manifest link','direct'],
+    links:[[2,3,2,'Markdown link','direct'],[3,5,1,'find','direct'],[0,2,2,'thread manifest link','direct'],
       [1,2,2,'thread manifest link','direct'],[0,4,2,'thread manifest link','missing'],[6,3,1,'decision','direct']],isolated:[]});
   const [a,b,c,d,e,f,g] = m.nodes;
   assert.equal(m.membership.get(c).length,2);
@@ -94,4 +125,24 @@ test('Shared subjects count distinct items per unordered pair, keeping thread pa
   assert.equal(subjects.get('a').pairs[0],subjects.get('b').pairs[0]);
   assert.equal(m.scope('a','',true).members.has(m.nodes[6]),true);
   assert.equal(m.scope('','unrelated').direct,1);
+});
+
+test('A folder README reaches its unlinked file without counting as a written reference', () => {
+  const m = read({schema:'connected-web-map/1',nodes:[
+    ['home:lab/README.md','file:md','Lab'],['home:lab/a.csv','file:csv',''],['home:b.md','file:md','B']],
+    links:[[2,0,2,'Markdown link','direct','']],isolated:[1],folders:[[0,1]]});
+  const [lab,file,b] = m.nodes;
+  assert.deepEqual(m.neighbors(file).map(r => [r.node,r.first.field]),[[lab,'folder README']]);
+  assert.deepEqual(m.neighbors(lab).map(r => r.node),[b]);
+  assert.equal(file.count,0);
+  assert.equal(m.edges.length,1);
+  assert.deepEqual(m.ranked.includes(file),false);
+});
+
+test('A program opens on its own view, from its name or its charter', () => {
+  const open = 'https://mehrlander.github.io/web-tools/app/?view=program&program=domain';
+  assert.equal(url('program:domain','program'),open);
+  assert.equal(url('web-tools-private:programs/domain/README.md','file:md'),open);
+  assert.equal(url('program:?','program'),'');
+  assert.match(url('web-tools-private:programs/domain/bake-offs/README.md','file:md'),/view=files&file=/);
 });

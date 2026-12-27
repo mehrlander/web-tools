@@ -2,7 +2,7 @@
 
 🔷 **Open it:** [Web Tools](https://mehrlander.github.io/web-tools/app/) (append `?repo=owner/repo` to open a repo)
 
-Web Tools is one place to find, understand, and continue work across the development estate: its repositories, branches, sessions, pages, and tools. GitHub holds the content and history. The page is `app/index.html`. [Map → Overview → Structure](https://mehrlander.github.io/web-tools/app/?view=map&tab=structure) charts the app's views, their tabs and the floating action button ([FAB](fab.md)).
+Web Tools is one place to find, understand, and continue work across the development estate: its repositories, branches, sessions, pages, and tools. GitHub holds the content and history. The page is `app/index.html`. [Map → Overview → Structure](https://mehrlander.github.io/web-tools/app/?view=map&tab=structure) charts the app's views, their tabs and the floating action button ([FAB](fab.md)). To add or change one of the app's diagrams, follow [diagrams.md](diagrams.md).
 
 ## Durable goals
 

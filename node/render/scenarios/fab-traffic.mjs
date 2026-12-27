@@ -13,6 +13,7 @@
 // STATE=quiet    no API calls yet, which is what a cold page shows
 // STATE=scripts  the Inspect tab, for the size chips on the script rows
 // STATE=floor    the floor panel's Traffic page: the same ledger by job and by view
+import { fabParts } from '../fab-parts.mjs';
 
 const CRAWL = [
   // Two code loads: same contents/ endpoint as a plain file read, separated
@@ -40,6 +41,7 @@ const STATE = process.env.STATE || 'bands';
 export default async (page) => {
   await page.waitForFunction(() => window.Alpine && document.querySelector('[x-data^="fab"]'),
     null, { timeout: 15000 });
+  await fabParts(page);
 
   await page.evaluate(([crawl, state]) => {
     const el = document.querySelector('[x-data^="fab"]');

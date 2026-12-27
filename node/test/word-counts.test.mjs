@@ -1,4 +1,4 @@
-// kits/word-counts.js against Python difflib, by the rule in the kit's
+// kits/word-counts.js against doc-hold.py's word_counts, by the rule in the kit's
 // header. The fixed pairs run everywhere. A second check covers every edit in
 // the doc-hold records of a web-tools-private checkout beside this one,
 // and skips with its reason when there is none or it is behind its main.
@@ -16,16 +16,12 @@ window.eval(readFileSync(join(repoRoot, 'lib/kits/word-counts.js'), 'utf8'));
 const W = window.WordCounts;
 
 const py = (pairs) => JSON.parse(execFileSync('python3', ['-B', '-c', `
-import difflib, json, sys
-out = []
-for a, b in json.load(sys.stdin):
-    a, b = str(a or "").split(), str(b or "").split()
-    r = d = 0
-    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
-        if op in ("delete", "replace"): r += i2 - i1
-        if op in ("insert", "replace"): d += j2 - j1
-    out.append([r, d])
-print(json.dumps(out))`], { input: JSON.stringify(pairs), encoding: 'utf8', maxBuffer: 1 << 26 }));
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("doc_hold", sys.argv[1])
+hold = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(hold)
+print(json.dumps([hold.word_counts(a, b) for a, b in json.load(sys.stdin)]))`,
+  join(repoRoot, 'skills/documentation/doc-hold.py')], { input: JSON.stringify(pairs), encoding: 'utf8', maxBuffer: 1 << 26 }));
 
 const PAIRS = [
   ['a b c', 'a b c'],
@@ -35,9 +31,11 @@ const PAIRS = [
   ['the cat sat on the mat', 'the dog sat on a mat today'],
   ['a a a b a a', 'a b a a a a b'],
   ['x  y\n\tz', 'x y z w'],
+  [{ text: 'Check-ins', note: 'Timed ones and noise.' }, { text: 'Check-ins', note: 'Noise.' }],
+  [{ text: 'Only text' }, { text: 'Only text', note: 'and a note' }],
 ];
 
-test('the kit counts as difflib does on fixed pairs', () => {
+test('the kit counts as doc-hold.py does on fixed pairs', () => {
   const want = py(PAIRS);
   PAIRS.forEach(([a, b], i) => {
     const c = W.count(a, b);
@@ -60,9 +58,14 @@ test('a new document counts its content as added, one edit', () => {
   assert.deepEqual([rows[0].removed, rows[0].added], [0, 3]);
 });
 
+test('an edit to a list entry reads as its text and note', () => {
+  const [row] = W.edits({ edits: [{ item: 'P39', from: { text: 'Check-ins', note: 'Timed ones.' }, to: { text: 'Check-ins', note: 'None.' } }] });
+  assert.deepEqual([row.from, row.to, row.removed, row.added], ['Check-ins\nTimed ones.', 'Check-ins\nNone.', 2, 1]);
+});
+
 // doc-holds/, and doc-releases/ where a checkout still has the folder it moved from.
 const stores = ['doc-holds', 'doc-releases'].map(privateDir).filter(Boolean);
-test('every edit in the sibling doc-hold records counts as difflib does', { skip: !stores.length && privateSkip('doc-holds') }, () => {
+test('every edit in the sibling doc-hold records counts as doc-hold.py does', { skip: !stores.length && privateSkip('doc-holds') }, () => {
   const pairs = [];
   for (const store of stores) for (const f of readdirSync(store).filter((n) => n.endsWith('.json'))) {
     const r = JSON.parse(readFileSync(join(store, f), 'utf8'));

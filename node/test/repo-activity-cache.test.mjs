@@ -6,14 +6,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit, runLib, withReads, STATE_FILES } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
-const src = readFileSync(path.join(repoRoot, 'lib/kits/repo-activity-cache.js'), 'utf8');
-const window = {};
-new Function('window', src)(window);
-const A = window.RepoActivityCache;
+const A = loadKit('repo-activity-cache').RepoActivityCache;
 
 const commit = (sha, day) => ({ sha, msg: 'c' + sha, date: `2026-07-${String(day).padStart(2, '0')}T00:00:00Z`, author: 'me' });
 
@@ -92,17 +88,8 @@ test('buildCache prunes a repo that is no longer in scope', () => {
   assert.deepEqual(Object.keys(next.repos), ['o/a']);
 });
 
-test('cacheChanged ignores timestamps, catches hash and membership', () => {
-  const a = A.buildCache(null, { 'o/a': { counts: { branches: 1 }, recentCommits: [commit('a', 5)] } }, 't0');
-  const same = A.buildCache(a, { 'o/a': { counts: { branches: 1 }, recentCommits: [commit('a', 5)] } }, 't1');
-  assert.equal(A.cacheChanged(a, same), false);
-  const changed = A.buildCache(a, { 'o/a': { counts: { branches: 2 }, recentCommits: [commit('a', 5)] } }, 't2');
-  assert.equal(A.cacheChanged(a, changed), true);
-});
-
-// The count behind the refresh toast. cacheChanged is defined as this list
-// being non-empty, so the gate that skips the commit and the number the toast
-// reports can never disagree.
+// The count behind the refresh toast, and the gate that skips the commit when
+// it is empty.
 test('changedRepos names movers and membership changes, sorted', () => {
   const a = A.buildCache(null, { 'o/a': { counts: { branches: 1 } }, 'o/b': { counts: { branches: 1 } } }, 't0');
   const same = A.buildCache(a, { 'o/a': { counts: { branches: 1 } }, 'o/b': { counts: { branches: 1 } } }, 't1');
@@ -114,7 +101,8 @@ test('changedRepos names movers and membership changes, sorted', () => {
   assert.deepEqual(A.changedRepos(a, joined), ['o/c']);        // a joiner counts
   const left = A.buildCache(a, { 'o/a': { counts: { branches: 1 } } }, 't4');
   assert.deepEqual(A.changedRepos(a, left), ['o/b']);          // so does a leaver
-  assert.equal(A.cacheChanged(a, left), true);                 // and the gate agrees
+  const both = A.buildCache(a, { 'o/b': { counts: { branches: 2 } }, 'o/a': { counts: { branches: 2 } }, 'o/0': {} }, 't5');
+  assert.deepEqual(A.changedRepos(a, both), ['o/0', 'o/a', 'o/b'], 'by name, whatever order the crawl met them in');
 });
 
 test('recentStream merges and caps across repos, newest-first, repo-tagged', () => {
@@ -188,7 +176,7 @@ test('an unchanged check fact hashes identically, so a quiet crawl skips the com
   // A later crawl, same repo content: only the crawl stamp differs.
   const b = A.mergeRepo(a, fetched, '2026-09-30T00:00:00Z');
   assert.equal(a.hash, b.hash, 'a fact that did not change must not move the hash');
-  assert.equal(A.cacheChanged({ repos: { r: a } }, { repos: { r: b } }), false);
+  assert.deepEqual(A.changedRepos({ repos: { r: a } }, { repos: { r: b } }), []);
 });
 
 test('a changed check fact does move the hash, or the card would never update', () => {
@@ -312,8 +300,7 @@ const ACTIVITY_SUBJECTS = ['sessions: 2026-10-29-7674990d', 'Merge pull request 
 test('a state write is told from activity by its subject, as write-kinds.js classifies it', () => {
   for (const msg of STATE_SUBJECTS) assert.ok(A.stateWrite({ msg }), msg);
   for (const msg of ACTIVITY_SUBJECTS) assert.ok(!A.stateWrite({ msg }), msg);
-  const kinds = {};
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/write-kinds.js'), 'utf8'))(kinds);
+  const kinds = loadKit('write-kinds');
   for (const msg of STATE_SUBJECTS) assert.ok(kinds.WriteKinds.classify({ msg, author: 'mehrlander' }).state, msg);
 });
 
@@ -363,14 +350,15 @@ const fakeReg = (files, calls = []) => ({
   async commitFiles(list, opts){ calls.push({ list, opts }); },
 });
 
-test('readRepo reads one repo’s shard, and the whole file only while the shard is missing', async () => {
-  const calls = [];
-  const reg = fakeReg({ 'state/activity/o__a.json': JSON.stringify({ repo: 'o/a', hash: 'h' }),
-                        'state/activity.json': JSON.stringify({ repos: { 'o/b': { hash: 'w' } } }) }, calls);
-  assert.deepEqual(await A.readRepo(reg, 'o/a'), { hash: 'h' });
-  assert.deepEqual(calls, ['state/activity/o__a.json'], 'the whole file is not read');
-  assert.deepEqual(await A.readRepo(reg, 'o/b'), { hash: 'w' });
-  assert.equal(await A.readRepo(reg, 'o/c'), null);
+test('readRepo reads one repo’s shard, and the page\'s copy of the whole file only while the shard is missing', async () => {
+  const gh = fakeGH({ files: { 'state/activity/o__a.json': { repo: 'o/a', hash: 'h' }, 'state/activity.json': { repos: { 'o/b': { hash: 'w' } } } } });
+  const { readRepo } = runLib(withReads({ GH: gh.GH }), ...STATE_FILES, 'lib/kits/repo-activity-cache.js').RepoActivityCache;
+  const reg = new gh.GH({ repo: 'me/registry', token: 't' }), read = () => gh.reads.splice(0).map(p => p.split(':')[1]);
+  assert.deepEqual(await readRepo(reg, 'o/a'), { hash: 'h' });
+  assert.deepEqual(read(), ['state/activity/o__a.json'], 'the whole file is not read');
+  assert.deepEqual(await readRepo(reg, 'o/b'), { hash: 'w' });
+  assert.equal(await readRepo(reg, 'o/c'), null);
+  assert.equal(read().filter(p => p === 'state/activity.json').length, 1, 'once for both');
 });
 
 test('saveShards lands every write and deletion as one commit, and nothing when level', async () => {
@@ -386,5 +374,12 @@ test('saveShards lands every write and deletion as one commit, and nothing when 
   assert.equal(commit.list[1].sha, null);
   const level = fakeReg({ 'state/activity/o__a.json': '{}' });
   assert.equal(await A.saveShards(level, next, next), null);
-  assert.deepEqual(await A.saveShards(fakeReg({}), next, next, { dryRun: true }), { write: ['o/a'], remove: [] });
+  const dry = [];
+  assert.deepEqual(await A.saveShards(fakeReg({}, dry), next, next, { dryRun: true }), { write: ['o/a'], remove: [] });
+  assert.deepEqual(dry, [], 'a dry run writes nothing');
+});
+
+test('any part of a check\'s declaration is material', () => {
+  const entry = (check) => ({ checks: [{ check: { kind: 'tracker', path: 'a', ...check }, fact: { n: 1 } }] });
+  assert.notEqual(A.hashEntry(entry({ awaitingOver: 5 })), A.hashEntry(entry({ awaitingOver: 6 })));
 });

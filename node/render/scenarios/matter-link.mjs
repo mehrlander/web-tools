@@ -1,7 +1,7 @@
 // A matter's link in the app (?view=inquiries&floor=matters&floor.matter=<id>,
 // kits/matters.js page): the matter over the view, the docket behind it.
 //
-//   SHOT_NO_LIVE_API=1 MATTER=<id> [SECOND=<id>] [MATTER_SHOTS=<dir>] \
+//   MATTER=<id> [SECOND=<id>] [MATTER_SHOTS=<dir>] \
 //     npm run shot -- app/index.html --script node/render/scenarios/matter-link.mjs --width 390 --height 844 --touch
 //
 // Cold: IndexedDB's caches are deleted, then the link is loaded. It prints

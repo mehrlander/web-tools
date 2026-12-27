@@ -30,16 +30,18 @@ const window = { GH };
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/session-index.js'), 'utf8'))(window);
 const X = window.SessionIndex;
 const set = (s) => [...s].sort();
+// What the index holds of a record, over every month it spoke.
+const said = (r) => Object.values(X.turnsByMonth(r, '2026-11')).map(e => e.text).join('\n');
 
 test('technical child inputs do not duplicate parent conversation search results', () => {
   const record = { format: 'local-conversation/2', kind: 'guardian_review', opening_ask: 'copiedhistory',
     prompts: [{ text: 'copiedhistory privatepreference' }], replies: [{ text: 'Review verdict' }],
     source_items: [{ data: { text: 'nativepayload' } }] };
-  assert.equal(X.docText(record), 'Review verdict');
-  assert.equal(X.docText({ ...record, kind: 'subagent' }), 'Review verdict');
-  assert.match(X.docText({ ...record, kind: 'unknown' }), /copiedhistory/);
+  assert.equal(said(record), 'Review verdict');
+  assert.equal(said({ ...record, kind: 'subagent' }), 'Review verdict');
+  assert.match(said({ ...record, kind: 'unknown' }), /copiedhistory/);
   const user = { ...record, kind: 'user', opening_ask: '', prompts: [{ origin: 'harness', text: 'machinetext' }, { text: 'Owner question' }] };
-  assert.equal(X.docText(user), 'Owner question\nReview verdict');
+  assert.equal(said(user), 'Owner question\nReview verdict');
 });
 
 test('a compound is a term, and so is every part of it', () => {
@@ -94,6 +96,10 @@ test('a query is normalized the way a run is, or it cannot match at all', () => 
   assert.equal(X.normalize('/lib/kits/'), 'lib/kits');
   assert.equal(X.normalize('ROW_V'), 'row_v');
   assert.equal(X.normalize('...'), '');
+  const shard = X.buildShard({ one: X.tokens('Fixed web-tools#1234 with (gzip), see https://claude.ai/code/x and .claude/uploads') });
+  for (const q of ['#1234', 'gzip,', '(gzip)', 'https://claude.ai/code/x', '.claude/uploads', '"gzip"', 'gzip #'])
+    assert.deepEqual([...X.search([shard], q)], ['one'], q);
+  assert.equal(X.search([shard], ' # ( ').size, 0, 'no word at all finds nothing');
 });
 
 test('a shard is byte-deterministic, whatever order it was built in', () => {
@@ -196,15 +202,15 @@ test('the shard path is the month the record filed under', () => {
   assert.equal(X.shardPath('2026-09'), 'state/sessions-index/2026-09.json');
 });
 
-test('docText is the prose and nothing else', () => {
+test('the index holds the prose and nothing else', () => {
   const rec = {
     opening_ask: 'the ask', prompts: [{ text: 'a prompt' }], replies: [{ text: 'a reply' }],
     calls: [{ body: 'a tool result nobody said' }], last_message: 'ignored too',
   };
-  const t = X.docText(rec);
+  const t = said(rec);
   assert.match(t, /the ask/); assert.match(t, /a prompt/); assert.match(t, /a reply/);
   assert.doesNotMatch(t, /tool result/, 'a result is what the world returned, not what was said');
-  assert.equal(X.docText(null), '');
+  assert.equal(said(null), '');
 });
 
 // ── The phone's reply prints ─────────────────────────────────────────────────
@@ -264,7 +270,7 @@ test('reply words ignore Markdown, punctuation, case and a link\'s address', () 
 
 // ── Filing by turn month ───────────────────────────────────────────────────
 
-test('turns are filed under the month they were said, and the months joined are docText', () => {
+test('turns are filed under the month they were said', () => {
   const r = {
     opening_ask: 'open the work',
     prompts: [{ at: '2026-11-30T23:00:00Z', text: 'november prompt' },
@@ -280,8 +286,13 @@ test('turns are filed under the month they were said, and the months joined are 
   assert.deepEqual([by['2026-11'].prompts, by['2026-11'].replies, by['2026-11'].words], [2, 0, 7]);
   assert.deepEqual([by['2026-12'].prompts, by['2026-12'].replies, by['2026-12'].words], [1, 1, 8]);
   assert.ok(!by['2026-12'].text.includes('scaffold'), 'a technical prompt is not prose');
-  const joined = new Set(Object.values(by).flatMap(e => [...X.tokens(e.text)]));
-  assert.deepEqual([...joined].sort(), [...X.tokens(X.docText(r))].sort());
+});
+
+test('an opening ask a prompt repeats is counted once', () => {
+  const r = { opening_ask: 'one two three', prompts: [{ at: '2026-11-01T00:00:00Z', text: 'one two three' }] };
+  const m = X.turnsByMonth(r)['2026-11'];
+  assert.deepEqual([m.prompts, m.words, m.text], [1, 3, 'one two three']);
+  assert.equal(X.turnsByMonth({ ...r, prompts: [] }, '2026-11')['2026-11'].words, 3, 'a record that kept no prompt still has its ask');
 });
 
 test('a record with no stamps files under the start month the caller passes', () => {

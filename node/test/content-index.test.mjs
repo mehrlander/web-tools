@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { repoRoot as root } from '../repo-root.mjs';
+import { lift } from './lift.mjs';
 
 const win = {};
 globalThis.window = win;
@@ -94,13 +95,13 @@ test('HTML is read as its text, scripts, and the attribute values a person types
     + '<body class="bg-base-200 flex"><div x-data="ledgerView()" title="Allotment packets">'
     + '<img alt="chart of reserves" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB">'
     + '<svg viewBox="0 0 24 24"><path d="M12 4.5v15"/></svg><p>Cash balance</p></div>'
-    + '<script>if (a<b && c>d) loadFund600();</script></body></html>';
+    + '<script>if (a<total && remainder>d) loadFund600();</script></body></html>';
   const terms = CI.termsOf('html', page);
   for (const t of ['fund', 'ledger', 'allotment', 'packets', 'reserves', 'chart', 'cash', 'balance', 'ledgerview', 'loadfund600', 'grid', 'gap'])
     assert.ok(terms.has(t), t + ' is kept');
   for (const t of ['bg-base-200', 'flex', 'div', 'body', 'ivborw0kggoaaaansuheugaaaaeaaaab', 'viewbox', 'svg'])
     assert.ok(!terms.has(t), t + ' is dropped');
-  assert.ok(terms.has('c') === false && terms.has('loadfund600'), 'a comparison in a script is not read as a tag');
+  assert.ok(terms.has('total') && terms.has('remainder'), 'a comparison in a script is not read as a tag');
   assert.deepEqual([...CI.termsOf('md', '<b>bold</b> class')].sort(), ['bold', 'class'], 'only HTML is stripped');
 });
 
@@ -298,9 +299,19 @@ test('a manifest that names no repo prunes nothing', () => {
   assert.deepEqual(CI.orphanShards({ repos: {} }, listed), []);
 });
 
-test('the crawl gates on the activity tip and deletes orphans after it writes the manifest', () => {
-  const src = readFileSync(path.join(root, 'node/activity-crawl.mjs'), 'utf8');
-  const manifest = src.indexOf('reg.save(CI.MANIFEST'), orphans = src.indexOf('CI.orphanShards('), del = src.indexOf('reg.del(');
-  assert.ok(manifest > 0 && orphans > 0 && del > manifest, 'orphanShards decides, and the deletes follow the manifest save');
+test('the crawl gates on the activity tip and deletes orphans after it writes the manifest', async () => {
+  const src = readFileSync(path.join(root, 'node/activity-crawl.mjs'), 'utf8'), did = [];
+  const env = {
+    CI: { ...CI, crawlRepo: async (repo, tip) => { did.push('crawl ' + tip); return { sha: tip, docs: 0, pending: 0, shards: [] }; } },
+    reg: {
+      get: async () => { throw Object.assign(new Error('Not Found'), { status: 404 }); },
+      ls: async () => [{ type: 'file', path: CI.SHARD_DIR + '/o.r.old.0.json' }],
+      save: async (p) => { did.push('save ' + p); }, del: async (p) => { did.push('delete ' + p); },
+    },
+    GH: {}, CrawlRuns: { push: () => [] }, console: { log() {}, warn() {} }, makeRepoGH: null, wantAll: false, dryRun: false, VIA: '',
+  };
+  const crawlContent = new Function(...Object.keys(env), lift(src, 'crawlContent') + 'return crawlContent;')(...Object.values(env));
+  await crawlContent(['o/r'], { repos: { 'o/r': { recentCommits: [{ sha: 'tip1' }] } } });
+  assert.deepEqual(did, ['crawl tip1', 'save ' + CI.MANIFEST, 'delete ' + CI.SHARD_DIR + '/o.r.old.0.json']);
   assert.match(src, /crawlContent\(targets, next\)/, 'handed the activity document, whose tips gate the pass');
 });

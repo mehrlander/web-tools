@@ -163,7 +163,7 @@
           d.card.innerHTML = d.body(d.sel());
         } else if (!this.swipers.exemplar) {
           this.swipers.exemplar = kit.attach({
-            root: d.box, list: d.list, card: d.card, key: d.key, noun: d.noun,
+            root: d.box, list: d.list, detail: d.card, key: d.key, noun: d.noun,
             ids: d.ids, sel: d.sel, body: d.body, name: d.name,
             listMax: 'max-h-[36vh]', wide: 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]',
             empty: `<p class="p-4 text-base-content/70">${d.empty}</p>`,
@@ -238,7 +238,7 @@
             // than the paragraphs: what reading aloud leaves out.
             const cso = names.includes(`${id}.citations.standoff.json`)
               ? JSON.parse((await this.home.get(`${dir}/${id}.citations.standoff.json`)).text) : null;
-            const digest = await this.sha256(bytes);
+            const digest = await window.GH.sha256(bytes).catch(() => '');   // none off https; the byte count still checks
             const { spans, captions, stale } = this.exemplarFocus(so, text, digest, bytes.length);
             const cites = this.standoffRuns(cso, text, digest, bytes.length);
             const textAt = this.textStart(bodyAt, captions);
@@ -277,13 +277,6 @@
           fields[kv[1]] = String(v);
         }
         return { fields, bodyAt: m[0].length };
-      },
-
-      async sha256(bytes) {
-        try {
-          const d = await crypto.subtle.digest('SHA-256', bytes);
-          return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
-        } catch (_) { return ''; }   // no SubtleCrypto outside a secure context; the byte count still checks
       },
 
       // A standoff's runs by label, as spans of the index this page slices by.
@@ -535,7 +528,6 @@
       speechItems(ids) {
         return ids.map((id, i) => { const p = this.exemplarOf(id); return { key: i, label: this.listTitle(p), md: this.speech(p) }; });
       },
-      readRate() { try { return Number(localStorage.getItem('wt:readRate')) || 1; } catch (_) { return 1; } },
       // The card's voice: one player over the list, item `i` being row `i`,
       // started at the piece in view. As in the deck, the voice drives the
       // list when it moves on, and a pick in the list re-points the voice.
@@ -545,7 +537,7 @@
         const ids = this.exemplarIds(), i = ids.indexOf(id);
         if (i < 0) return;
         if (!this.voice) {
-          this.voice = R.player({ rate: this.readRate(), onState: s => {
+          this.voice = R.player({ onState: s => {
             this.voiceAt = { state: s.state, id: ids[s.i] || '' };
             if (s.state !== 'idle' && ids[s.i] && ids[s.i] !== this.exemplarSel) this.swipers?.exemplar?.pick(ids[s.i]);
             this.swipers?.exemplar?.paint();
@@ -926,7 +918,7 @@
           items: () => this.padItems(),
           go: (i, item) => item.go(),
           scope: () => [this.exemplarSel, this.padKind].join('|'),
-          idle: n => this.padKind === 'citations' ? `${n} citations` : `${n} ${n === 1 ? 'mark' : 'marks'}`,
+          idle: n => this.padKind === 'citations' ? `${n} citations` : window.plural(n, 'mark'),
           kinds: () => (this.exemplarOf(this.exemplarSel)?.citationSpans || []).length
             ? [{ key: 'marks', label: 'the marked passages', icon: 'ph-bookmark-simple' },
                { key: 'citations', label: 'the citations', icon: 'ph-paperclip' }] : [],

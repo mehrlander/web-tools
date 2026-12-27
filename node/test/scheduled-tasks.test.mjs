@@ -105,6 +105,9 @@ test('a missed firing is caught up: a task that ran before is due at the first h
 test('the probe: an unchanged page stops at unchanged, and the furniture outside the content does not count', () => {
   const t = setup();
   t.run(MON);
+  for (const f of readdirSync(t.pages).map((f) => path.join(t.pages, f))) {
+    writeFileSync(f, readFileSync(f, 'utf8').replace('<nav>menu', '<nav>new menu').replace('updated daily', 'updated today'));
+  }
   assert.match(t.run(NEXT_MON), /probe 2, classify 0, report 0 \(unchanged 2\); outcome unchanged; next 2026-10-26T14:00Z/);
 });
 

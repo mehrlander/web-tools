@@ -7,19 +7,17 @@
 // a form's two files read apart, and a locally known area stays local. Then
 // the guards: no path but an explicit row() with kind `installed` produces
 // that claim, every row is validated, and append() writes exactly one line
-// against the sha it read. When an adoption is pending, the observation and
+// on the commit it read. When an adoption is pending, the observation and
 // removal of that queue entry land together, or neither reaches the branch.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { webcrypto } from 'node:crypto';
-import { repoRoot } from '../repo-root.mjs';
+import { RealGH, loadKit, withBase64 } from './bootstrap.mjs';
+import { blobSha, fakeGH } from './fake-gh.mjs';
 
-const win = { crypto: webcrypto, GH: { FRESH: { cache: 'no-store' }, toBase64: s => Buffer.from(s, 'utf8').toString('base64') } };
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))(win);
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/powershell-outpost.js'), 'utf8'))(win);
+const win = { crypto: webcrypto, GH: withBase64({ FRESH: { cache: 'no-store' } }) };
+for (const kit of ['csv', 'powershell-outpost']) loadKit(kit, { window: win });
 const K = win.PowerShellOutpost;
 
 const MANIFEST = JSON.stringify({
@@ -152,8 +150,9 @@ test('the sequence: unknown, compared, recorded, reloaded, GitHub moves, verifie
   //    does not know, and the derivation reads the ledger alone.
   const check = { path: FORMS, revision: sha40('a'), blobSha: sha40('2'), incomingSha256: sha64('c'),
     exact: true, lineEndingsOnly: false, source: 'paste', checkedAt: '2026-09-14T09:00:00Z' };
-  assert.equal(K.derive(forms, []).state, 'unknown', 'a comparison alone claims nothing durable');
-  assert.equal(K.isRecorded(check, []), false);
+  assert.equal(K.isRecorded(check, []), false, 'a comparison alone claims nothing durable');
+  assert.equal(K.isRecorded(check, [rowOf({})]), false, 'nor does a row at the same revision for other bytes');
+  assert.equal(K.isRecorded(check, [rowOf({ revision: sha40('b'), sha256: sha64('c') })]), false, 'nor one for the same bytes at another revision');
   // 3. The placement is recorded, explicitly, as its own row.
   const installed = rowOf({});
   let rows = [installed];
@@ -202,14 +201,12 @@ test('a form\'s controller and XAML read apart, and repository-only material say
   assert.equal(K.derive(script, []).state, 'repo-only');
   assert.equal(K.derive(script, [rowOf({ path: script.path, blobSha: sha40('8') })]).state, 'repo-only',
     'a row on a file with no destination does not make it installed material');
-  assert.deepEqual(K.summary([K.derive(ctl, rows), K.derive(xaml, rows), K.derive(script, [])]),
-    { unknown: 1, reported: 1, verified: 0, changed: 0, differs: 0, 'differs-changed': 0, 'repo-only': 1,
-      'pending-new': 0, 'pending-changed': 0, partial: 0 });
 });
 
 test('a locally known area is carried as local, never as a repository folder', () => {
   assert.deepEqual(m.localAreas.map(a => a.name), ['Leg', 'ISELog', 'Odd']);
-  assert.ok(!items.some(it => /Leg|ISELog/.test(it.rel)), 'nothing in the inventory pretends those exist in GitHub');
+  const names = K.groups(items, m).flatMap(g => [g.area, ...g.units.map(u => u.name)]);
+  assert.deepEqual(names.filter(n => /Leg|ISELog|Odd/.test(n)), [], 'no area or unit pretends those exist in GitHub');
 });
 
 test('a row is validated field by field, and only an explicit kind claims a placement', () => {
@@ -222,8 +219,7 @@ test('a row is validated field by field, and only an explicit kind claims a plac
   assert.throws(() => rowOf({ method: '' }), /method/);
   assert.throws(() => rowOf({ path: 'C:\\Users\\x\\Forms.psm1' }), /repository-relative/); // machine-path-ok: a fake path, fed in to be rejected
   assert.equal(rowOf({ note: 'two\nlines, "quoted"' }).note, 'two lines, "quoted"', 'a note is one line');
-  assert.equal(K.line(rowOf({ note: 'two lines, "quoted"' })).split(',').length, 10,
-    'a note with a comma is quoted, so it stays one field');
+  assert.equal(K.observations(CSV_HEAD + K.line(rowOf({ note: 'one, two' })) + '\n')[0].note, 'one, two', 'a note with a comma is quoted, so it stays one field');
   assert.deepEqual(K.observations(CSV_HEAD + K.line(rowOf({ note: 'a, "b"' })) + '\n')[0].note, 'a, "b"');
   // fromCheck can only ever yield verified or differs.
   for (const c of [{ exact: true }, { exact: false, lineEndingsOnly: true }, { exact: false, lineEndingsOnly: false }]) {
@@ -234,26 +230,8 @@ test('a row is validated field by field, and only an explicit kind claims a plac
 
 test('digest is SHA-256 over UTF-8, the same hash the correspondence check stores', async () => {
   const { createHash } = await import('node:crypto');
-  assert.equal(await K.digest('Get-Item\r\n'), createHash('sha256').update('Get-Item\r\n', 'utf8').digest('hex'));
+  assert.equal(await RealGH.sha256('Get-Item\r\n'), createHash('sha256').update('Get-Item\r\n', 'utf8').digest('hex'));
 });
-
-function ghStub({ text = CSV_HEAD, sha = sha40('c'), failFirstPut = false, missing = false } = {}) {
-  const calls = [];
-  let puts = 0;
-  return { calls, gh: {
-    ref: 'main',
-    async get(p, opts) {
-      calls.push(['get', p, opts?.cache]);
-      if (missing) { const e = new Error('Not Found'); e.status = 404; throw e; }
-      return { text, sha };
-    },
-    async req(p, opts) {
-      calls.push(['req', p, opts?.method, JSON.parse(opts.body)]);
-      if (failFirstPut && ++puts === 1) { const e = new Error('conflict'); e.status = 409; throw e; }
-      return { content: { sha: sha40('d') }, commit: { sha: sha40('9') } };
-    },
-  } };
-}
 
 test('a copy that differs only in whitespace a paste can change records as a match', () => {
   const github = '\ufeffparam($W)\r\n$x = 1\r\n';
@@ -268,41 +246,6 @@ test('a copy that differs only in whitespace a paste can change records as a mat
   assert.deepEqual([K.fromCheck(check)].map(r => [r.kind, r.match])[0], ['differs', 'none']);
   assert.throws(() => K.row({ ...check, kind: 'installed', sha256: 'c'.repeat(64), match: 'whitespace', method: 'reported' }), /blank for installed/);
 });
-test('append reads fresh, appends one line, and PUTs against the sha it read', async () => {
-  const { gh, calls } = ghStub({ text: CSV_HEAD + 'x,y\n' });
-  const r = rowOf({});
-  const out = await K.append({ gh, path: 'projects/wps/data/observations.csv', row: r });
-  assert.equal(calls[0][2], 'no-store', 'the read bypasses the HTTP cache');
-  const put = calls[1];
-  assert.equal(put[2], 'PUT'); assert.equal(put[3].sha, sha40('c')); assert.equal(put[3].branch, 'main');
-  assert.equal(Buffer.from(put[3].content, 'base64').toString('utf8'), CSV_HEAD + 'x,y\n' + K.line(r) + '\n');
-  assert.match(put[3].message, /Record PowerShell outpost observation: installed Forms.psm1 via Web Tools/);
-  assert.equal(out.commit, sha40('9')); assert.equal(out.line, K.line(r));
-});
-
-test('append creates a missing ledger, surfaces conflicts without retry, and refuses a pinned ref', async () => {
-  const missing = ghStub({ missing: true });
-  await K.append({ gh: missing.gh, path: 'p.csv', row: rowOf({}) });
-  const body = missing.calls[1][3];
-  assert.equal(body.sha, undefined);
-  assert.ok(Buffer.from(body.content, 'base64').toString('utf8').startsWith(CSV_HEAD));
-  const racy = ghStub({ failFirstPut: true });
-  await assert.rejects(K.append({ gh: racy.gh, path: 'p.csv', row: rowOf({}) }), /conflict/);
-  assert.deepEqual(racy.calls.map(c => c[0]), ['get', 'req'], 'a conflict needs fresh user review, not an automatic second write');
-  const pinned = ghStub(); pinned.gh.ref = sha40('a');
-  await assert.rejects(K.append({ gh: pinned.gh, path: 'p.csv', row: rowOf({}) }), /branch/);
-  const odd = ghStub({ text: 'date,path\n' });
-  await assert.rejects(K.append({ gh: odd.gh, path: 'p.csv', row: rowOf({}) }), /header/);
-  assert.equal(odd.calls.some(c => c[0] === 'req'), false);
-});
-
-test('a delayed confirmation cannot append before a newer observation through the single-file API', async () => {
-  const newer = rowOf({ date: '2026-09-14T10:05:00Z' });
-  const { gh, calls } = ghStub({ text: CSV_HEAD + K.line(newer) + '\n' });
-  await assert.rejects(K.append({ gh, path: LEDGER, row: rowOf({}) }), /newer observation.*Refresh.*prepare/);
-  assert.equal(calls.some(c => c[0] === 'req'), false, 'the reviewed timestamp is rejected before any write');
-});
-
 // The stub holds immutable files at the parent and publishes a complete tree
 // only when the ref update succeeds. Failure tests inspect that published
 // state rather than accepting success because the expected API was called.
@@ -461,6 +404,16 @@ test('a manifest without a matching pending entry stays byte-for-byte unchanged'
   assert.equal(result.adoptionClosed, false);
   assert.equal(s.files.get(MANIFEST_PATH), raw);
   assert.equal(s.calls.find(c => c.path === 'git/trees').body.tree.length, 1);
+  assert.equal(s.calls.find(c => c.path === 'git/commits').body.message,
+    'Record PowerShell outpost observation: installed Forms.psm1 via Web Tools', 'the message when the caller gives none');
+});
+
+test('recording refuses a pinned ref, or a workspace with no manifest, before any request', async () => {
+  const s = atomicStub();
+  await assert.rejects(s.append({ manifestPath: '' }), /manifest/);
+  s.gh.ref = sha40('a');
+  await assert.rejects(s.append(), /needs a branch/);
+  assert.deepEqual(s.calls, []);
 });
 
 test('a missing ledger can be created atomically while closing adoption', async () => {
@@ -470,20 +423,21 @@ test('a missing ledger can be created atomically while closing adoption', async 
   assert.deepEqual(JSON.parse(s.files.get(MANIFEST_PATH)).pending_adoption, []);
 });
 
-test('reading status and comparing a supplied copy perform no GitHub writes or adoption removal', () => {
-  const s = atomicStub();
-  const mfText = s.files.get(MANIFEST_PATH), ledger = s.files.get(LEDGER);
-  const m = K.manifest(mfText), rows = K.observations(ledger);
-  const all = K.inventory({ tree, manifest: m, projectPath: P });
-  K.groups(all, m);
-  K.summary(all.map(item => K.derive(item, rows)));
-  const check = { path: FORMS, revision: sha40('a'), blobSha: sha40('2'), incomingSha256: sha64('f'), exact: true, source: 'paste' };
-  K.fromCheck(check);
+test('status is read from the repository, and neither that nor comparing a supplied copy writes to it', async () => {
+  const source = 'function Import-Form { }\n', manifest = JSON.stringify(adoptionManifest()), ledger = CSV_HEAD + K.line(rowOf({ blobSha: blobSha(source) })) + '\n';
+  const fake = fakeGH({ files: { [MANIFEST_PATH]: manifest, [LEDGER]: ledger, [FORMS]: source, [P + '/app/Profile.ps1']: 'profile\n' } });
+  const gh = new fake.GH({ repo: 'owner/work', ref: 'main' });
+  const read = K.manifest((await gh.get(MANIFEST_PATH)).text), rows = K.observations((await gh.get(read.observations)).text);
+  const all = K.inventory({ tree: (await gh.req('git/trees/main?recursive=1')).tree, manifest: read, projectPath: P });
+  assert.deepEqual(K.groups(all, read).filter(g => g.units.length).map(g => g.area), ['Profile', 'Modules']);
+  const forms = all.find(item => item.path === FORMS);
+  assert.equal(K.derive(forms, rows).state, 'reported', 'the record is of the file GitHub has now');
+  const check = { path: FORMS, revision: sha40('a'), blobSha: forms.blobSha, incomingSha256: await RealGH.sha256(source), exact: true, source: 'paste' };
   assert.equal(K.isRecorded(check, rows), false);
-  assert.equal(s.files.get(MANIFEST_PATH), mfText);
-  assert.equal(s.files.get(LEDGER), ledger);
-  assert.deepEqual(s.calls, []);
-  assert.equal(s.published(), false);
+  const row = K.fromCheck(check);
+  assert.deepEqual([row.kind, row.match, K.isRecorded(check, [...rows, row])], ['verified', 'exact', true]);
+  assert.deepEqual(fake.writes, []); assert.ok(fake.requests.length && fake.requests.every(r => r.method === 'GET'));
+  assert.deepEqual([fake.files[MANIFEST_PATH], fake.files[LEDGER]], [manifest, ledger]);
 });
 
 test('same relative file in a different project never closes this project\'s adoption', async () => {
@@ -495,19 +449,19 @@ test('same relative file in a different project never closes this project\'s ado
 
 test('manifest and ledger read failures leave both published files untouched', async () => {
   const cases = [
-    { manifest: '{broken' },
-    { manifest: JSON.stringify({ ...adoptionManifest(), observations: 'some-other-ledger.csv' }) },
-    { manifest: JSON.stringify({ ...adoptionManifest(), pending_adoption: {} }) },
-    { ledger: 'date,path\n' },
-    { failAt: 'read ' + LEDGER, status: 403 },
-    { failAt: 'read ' + MANIFEST_PATH, status: 404 },
-    { missingShaAt: 'GET git/ref/heads/codex/adoption' },
-    { missingShaAt: 'GET git/commits/' + sha40('a') },
+    { manifest: '{broken', says: /JSON/ },
+    { manifest: JSON.stringify({ ...adoptionManifest(), observations: 'some-other-ledger.csv' }), says: /does not name this observations file/ },
+    { manifest: JSON.stringify({ ...adoptionManifest(), pending_adoption: {} }), says: /pending_adoption/ },
+    { ledger: 'date,path\n', says: /header/ },
+    { failAt: 'read ' + LEDGER, status: 403, says: /read failed/ },
+    { failAt: 'read ' + MANIFEST_PATH, status: 404, says: /read failed/ },
+    { missingShaAt: 'GET git/ref/heads/codex/adoption', says: /Could not read the tip/ },
+    { missingShaAt: 'GET git/commits/' + sha40('a'), says: /carries no tree/ },
   ];
-  for (const input of cases) {
+  for (const { says, ...input } of cases) {
     const s = atomicStub(input);
     const original = [...s.files];
-    await assert.rejects(s.append());
+    await assert.rejects(s.append(), says);
     assert.equal(s.published(), false);
     assert.deepEqual([...s.files], original);
     assert.ok(s.calls.every(c => c.method === 'GET'), 'invalid input never reaches an object or branch write');

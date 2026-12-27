@@ -13,15 +13,15 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { makeWindow, runLib } from './bootstrap.mjs';
+import { joinViewKits } from './viewer-source.mjs';
 
-const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/swipe-deck.js'), 'utf8'))();
-window.Alpine = { data: () => {} };
-new window.Function(readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/viewer.js'), 'utf8'))();
+const { window } = makeWindow();
+let viewer;
+window.Alpine = { data: (name, make) => { viewer = make; }, store: () => ({}) };
+runLib(window, 'lib/kits/swipe-deck.js', 'lib/vanilla-bundle.js', 'lib/alpineComponents/viewer.js');
+window.document.dispatchEvent(new window.Event('alpine:init'));
+await joinViewKits(window);
 const R = window.ViewRegistry;
 
 // ── frontmatter ──────────────────────────────────────────────────────────────
@@ -61,9 +61,13 @@ test('nullish content does not throw', () => {
 });
 
 test('the preview module runs the body through it, not the raw content', () => {
-  const src = R.modules.find(m => m.id === 'preview').render.toString();
-  assert.match(src, /stripFrontmatter/, 'the preview module parses raw content');
-  assert.doesNotMatch(src, /marked\.parse\(f\.content\)/, 'raw content still reaches the parser');
+  window.marked = { parse: (md) => md };
+  window.DOMPurify = { sanitize: (html) => html, addHook: () => {} };
+  try {
+    const html = R.modules.find(m => m.id === 'preview').render({ ext: 'md', content: '---\ndate: 2026-07-26\n---\n# Real Title\n' });
+    assert.match(html, /# Real Title/);
+    assert.doesNotMatch(html, /date:/);
+  } finally { delete window.marked; delete window.DOMPurify; }
 });
 
 // ── the Word table rule ──────────────────────────────────────────────────────
@@ -82,6 +86,7 @@ test('a Word table and a spreadsheet table are styled opposite, deliberately', (
   const src = R.modules.find(m => m.id === 'docx').render();
   assert.doesNotMatch(src, /white-space:\s*nowrap/,
     'the docx stylesheet pins cells to one line, which is the spreadsheet rule');
+  assert.match(drawWith(layoutWith({})), /td\{[^}]*white-space:nowrap/, 'and the sheet does');
 });
 
 // ── the sheet list ───────────────────────────────────────────────────────────
@@ -122,21 +127,43 @@ test('the switch is guarded by the mount still being alive and in range', () => 
   assert.deepEqual(seen, [1], 'a superseded mount does not paint over the current file');
 });
 
-test('both sheet modes publish, so switching mode does not cost the host its deck', () => {
+// A workbook of two sheets mounted in one of the two modes, over a kit and a
+// Tabulator that hold one cell a sheet.
+async function workbookIn(id) {
+  const mod = R.modules.find(m => m.id === id), root = window.document.createElement('div');
+  const sheets = ['Alpha', 'Beta'].map((name, i) => ({ key: 'sheet' + (i + 1), s: { name, cellCount: 1, merges: [] } }));
+  R.loadLib = async () => {};
+  R.openWorkbook = async () => ({ xl: {}, sheets, size: 1 });
+  window.xlsxKit = { sheetRows: (s) => [{ Row: 1, A: s.name }], sheetLayout: () => layoutWith({}), workbookNotes: () => [],
+    colLetter: (n) => String.fromCharCode(65 + n), colIndex: (a) => a.charCodeAt(0) - 65, cellStyle: () => null, formulaFor: () => '', formulaText: () => '', cellFormat: () => null };
+  window.Tabulator = class {
+    constructor(el, { data }) { this.rows = data.map((d) => ({ getData: () => d, scrollTo() {}, getElement: () => el })); }
+    on(ev, fn) { fn(); }
+    getRows() { return this.rows; }
+    destroy() {}
+  };
+  root.innerHTML = mod.render({});
+  window.document.body.append(root);
+  await mod.after({ name: 'book.xlsx', ext: 'xlsx', local: true }, { root, opts: {}, alive: () => true, report: () => {} });
+  return root;
+}
+
+test('both sheet modes publish, so switching mode does not cost the host its deck', async () => {
   for (const id of ['sheet', 'xlsx']) {
-    const src = R.modules.find(m => m.id === id).after.toString();
-    assert.match(src, /ViewRegistry\.publishSheets\(/, `${id} does not publish its sheets`);
-    assert.match(src, /ViewRegistry\.mountSheetTabs\(/, `${id} does not mount the tab strip`);
+    const root = await workbookIn(id);
+    assert.deepEqual([...root.__sheets.list].map(s => s.name), ['Alpha', 'Beta'], `${id} does not publish its sheets`);
+    assert.deepEqual([...root.querySelectorAll('[role=tab]')].map(b => b.textContent), ['Alpha', 'Beta'], `${id} does not mount the tab strip`);
+    root.remove();
   }
 });
 
-test('show() drops what the last file published', () => {
-  // Read off the component factory rather than a mount: show() is async and
-  // its first awaits load CDN assets that never resolve under jsdom.
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/viewer.js'), 'utf8');
-  const showBody = src.slice(src.indexOf('async show(file, content, origin)'));
-  assert.match(showBody.slice(0, 700), /this\.\$root\.__sheets = null/,
-    'a host can read the previous workbook between show() and the next mount');
+test('show() drops what the last file published', async () => {
+  const v = viewer({});
+  v.$root = { __sheets: { list: [] } };
+  let left;
+  v.switchMode = async () => { left = v.$root.__sheets; };
+  await v.show('a.txt', 'x');
+  assert.equal(left, null, 'a host can read the previous workbook between show() and the next mount');
 });
 
 // ── the sheet render's three overlays ────────────────────────────────────────
@@ -153,7 +180,7 @@ const layoutWith = (cell, extra = {}) => ({
     { col: 1, text: 'B', numeric: false, style: null, raw: null, cf: null,
       colSpan: 1, rowSpan: 1, spillLeft: 0, spillRight: 0, ...cell },
   ] }],
-  maxCol: 1, freeze: null, truncated: null, images: [], cfSkipped: 0, empty: false,
+  maxCol: 1, freeze: null, truncated: null, drawings: [], cfSkipped: 0, empty: false,
   ...extra,
 });
 
@@ -161,7 +188,7 @@ const drawWith = (layout, kit = {}) => {
   const prev = window.xlsxKit;
   window.xlsxKit = {
     sheetLayout: () => layout,
-    colLetter: (n) => String.fromCharCode(65 + n),
+    colLetter: (n) => String.fromCharCode(65 + n), colIndex: (a) => a.charCodeAt(0) - 65,
     cellStyle: () => null,
     dxfStyle: () => ({ bold: true, color: '#ffffff', fill: '#ff0000' }),
     ...kit,
@@ -177,7 +204,7 @@ const centredRow = (text, left, right) => ({
   rows: [{ row: 1, height: 20, cells: [0, 1, 2, 3, 4].map(col => ({
     col, text: col === 2 ? text : '', numeric: false, style: col === 2 ? 7 : null, raw: null, cf: null,
     colSpan: 1, rowSpan: 1, spillLeft: col === 2 ? left : 0, spillRight: col === 2 ? right : 0 })) }],
-  maxCol: 4, freeze: null, truncated: null, images: [], cfSkipped: 0, empty: false,
+  maxCol: 4, freeze: null, truncated: null, drawings: [], cfSkipped: 0, empty: false,
 });
 const centred = { cellStyle: (xl, s) => (String(s) === '7' ? { align: 'center' } : null) };
 
@@ -203,12 +230,12 @@ test('a row group draws a +/- box on its summary row and folds its rows in place
     { col: 0, text: String(n), numeric: false, style: null, raw: null, cf: null,
       colSpan: 1, rowSpan: 1, spillLeft: 0, spillRight: 0 }] });
   const layout = {
-    cols: [{ index: 0, width: 60 }], maxCol: 0, freeze: null, truncated: null, images: [], cfSkipped: 0, empty: false,
+    cols: [{ index: 0, width: 60 }], maxCol: 0, freeze: null, truncated: null, drawings: [], cfSkipped: 0, empty: false,
     rows: [row(1, 0, false), row(2, 1, true), row(3, 1, true), row(4, 0, false)],
     outline: { levels: 1, summaryBelow: true, groups: [{ level: 1, r1: 2, r2: 3, summary: 4, collapsed: true }] },
   };
   const prev = window.xlsxKit;
-  window.xlsxKit = { sheetLayout: () => layout, colLetter: (n) => String.fromCharCode(65 + n), cellStyle: () => null };
+  window.xlsxKit = { sheetLayout: () => layout, colLetter: (n) => String.fromCharCode(65 + n), colIndex: (a) => a.charCodeAt(0) - 65, cellStyle: () => null };
   let el;
   try { el = R.drawSheet({ name: 'S', merges: [] }, {}, 'sheet1'); } finally { window.xlsxKit = prev; }
   const hidden = () => [...el.querySelectorAll('tbody tr.xl-ol-hid')].map(tr => tr.querySelector('th').dataset.r);
@@ -304,7 +331,7 @@ test('a fact never rides in a title attribute', () => {
 
 test('a picture is drawn inside its own cell, positioned by its offsets', () => {
   const html = drawWith(layoutWith({}, {
-    images: [{ row: 1, col: 1, dx: 4, dy: 6, width: 120, height: 40,
+    drawings: [{ row: 1, col: 1, dx: 4, dy: 6, width: 120, height: 40,
                src: 'data:image/png;base64,AAAA', name: 'Logo' }],
   }));
   assert.match(html, /class="img"/, 'the host cell is the positioning context');
@@ -372,11 +399,14 @@ test('landOnCell marks one cell at a time and lets the mark expire', async () =>
   pane.remove();
 });
 
-test('both sheet modes publish a locate, so a cite survives a mode switch', () => {
+test('both sheet modes publish a locate, so a cite survives a mode switch', async () => {
   for (const id of ['sheet', 'xlsx']) {
-    const src = R.modules.find(m => m.id === id).after.toString();
-    assert.match(src, /const locate = async \(address\)/, `${id} publishes no locate`);
-    assert.match(src, /publishSheets\(host, sheets, show, stale, locate\)/, `${id} does not publish it`);
+    const root = await workbookIn(id);
+    const at = await root.__sheets.locate('Beta!A1');
+    assert.deepEqual([at.sheet, at.cell], ['Beta', 'A1'], id);
+    assert.equal(root.querySelector('.tab-active').textContent, 'Beta', `${id} opens the sheet cited`);
+    assert.equal(await root.__sheets.locate('Nope!A1'), null, `${id} says it missed`);
+    root.remove();
   }
 });
 

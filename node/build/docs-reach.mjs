@@ -1,7 +1,7 @@
 // The derived fields of docs/docs.csv: `reach` (who can get to a document)
 // and `words` (how much of the folder it is). Both are computed from disk
-// rather than declared by hand, both are restamped by `npm run docs-reach`,
-// and both are gated by docs-registry.test.mjs.
+// rather than declared by hand, and `npm run docs-reach` writes both, on main
+// (docs/commit-rules.csv). A row a branch adds leaves them blank.
 //
 // One module and one npm script for two fields, because both write the same
 // file: two writers would race on key order and on each other's output. The
@@ -90,18 +90,14 @@
 // own row would be stale the moment it was written. The stamp therefore runs
 // to a fixpoint. It converges in two passes, because the digits of a value do
 // not change the token count, and it asserts convergence rather than assuming
-// it: a derivation that silently failed to settle would produce a file that
-// fails its own test on every other run.
-
-// Run it directly (`npm run docs-reach`) to restamp docs/docs.csv after adding
-// a doc, pointing a skill or page at one, or editing any doc's length. Both
-// fields are cached copies of the derivation, held to it by
-// docs-registry.test.mjs.
+// it: a derivation that silently failed to settle would write different bytes
+// on every other run.
 
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { parseCsv, writeCsv } from './registries-load.mjs';
 import { matcher } from './needles.mjs';
+import { keepCount } from './counts.mjs';
 
 // Column order is fixed here so a restamp cannot reorder the file.
 const DOC_COLS = ['path', 'subject', 'status', 'reach', 'words', 'maintenance', 'formerly'];
@@ -110,18 +106,18 @@ import { repoRoot } from '../repo-root.mjs';
 
 export const CHANNELS = ['injected', 'project', 'skill', 'app', 'orphan'];
 
-// The two the session-start hook fetches. Declared rather than derived: the
+// The three the session-start hook fetches. Declared rather than derived: the
 // hook that injects them lives in each consuming repo, not in this one.
 // docs/CONVENTIONS.md sat here until 2026-09-11, months after the file was
 // retired, so the list named one document that does not exist and missed one
-// that does. Both of these are what the default skill delivers and what the
-// invoke-default hook instructs a session to load; neither is @-imported any more.
-export const INJECTED = ['docs/CONVERSATION.md', 'docs/QUALIFIED-WRITING.md'];
+// that does. All of these are what the default skill delivers and what the
+// invoke-default hook instructs a session to load; none is @-imported any more.
+export const INJECTED = ['docs/CONVERSATION.md', 'docs/QUALIFIED-WRITING.md', 'docs/WORKING-MANDATE.md'];
 
 // Documents that are already in a session's context, and so are sources of the
 // `project` channel rather than merely targets of it. The root agent
 // instructions (not a directory: a nested CLAUDE.md governs its own subtree
-// rather than the session) plus the injected pair, which every session reads
+// rather than the session) plus the injected documents, which every session reads
 // in every repo that installs the set.
 const PROJECT_FILES = ['CLAUDE.md', 'AGENTS.md', ...INJECTED];
 const SKILL_DIRS = ['.claude/skills', 'skills'];
@@ -317,7 +313,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     let changed = false;
     for (const d of registry.documents) {
       const nextReach = reach.get(d.path).channel;
-      const nextWords = words.get(d.path);
+      const nextWords = keepCount(d.words, words.get(d.path));
       if (d.reach !== nextReach || d.words !== nextWords) changed = true;
       d.reach = nextReach;
       d.words = nextWords;

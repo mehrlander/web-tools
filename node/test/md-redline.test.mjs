@@ -14,9 +14,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { loadKit, makeWindow } from './bootstrap.mjs';
 import { marked } from 'marked';
 import * as Diff from 'diff';
 import createDOMPurify from 'dompurify';
@@ -27,9 +25,7 @@ window.DOMPurify = createDOMPurify(window);
 window.marked = marked;
 window.Diff = Diff;
 global.DOMParser = window.DOMParser;
-for (const kit of ['guide-render.js', 'swipe-deck.js', 'md-diff.js']) {
-  new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits', kit), 'utf8'))(window, window.document);
-}
+for (const kit of ['guide-render', 'swipe-deck', 'md-diff']) loadKit(kit, { window });
 const mdDiff = window.mdDiff;
 
 const draw = async (oldMd, newMd, opts = {}) => {
@@ -236,8 +232,10 @@ test('without opts.html the kit renders with guide-render', async () => {
 });
 
 test("words cut from a block's end are struck inside its paragraph, not below it", async () => {
-  const { host } = await draw('Neither is declared. The reader tells.\n', 'Neither is declared.\n');
-  const del = host.querySelector('del');
-  assert.equal(del.textContent.trim(), 'The reader tells.');
-  assert.equal(del.parentElement.tagName, 'P', 'marked leaves a newline after </p>, and the cut used to land in it');
+  for (const gap of [' ', '\n']) {
+    const { host } = await draw(`Neither is declared.${gap}The reader tells.\n`, 'Neither is declared.\n');
+    const del = host.querySelector('del');
+    assert.equal(del.textContent.trim(), 'The reader tells.');
+    assert.equal(del.parentElement.tagName, 'P', 'marked leaves a newline after </p>, and the cut used to land in it');
+  }
 });

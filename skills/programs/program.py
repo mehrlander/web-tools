@@ -223,12 +223,12 @@ def open_program_inquiries(repos, prog):
     2026-12-09 move. Tracker tasks, which this listed before, are retired."""
     names = {prog["name"]} | {old.rstrip("/").split("/")[-1] for old in prog.get("formerly") or [] if old.strip("/")}
     for repo in dict.fromkeys(r for r in repos if r):
-        listing = git(repo, "ls-tree", "--name-only", "origin/main:inquiries").stdout
+        listing = git(repo, "ls-tree", "-z", "--name-only", "origin/main:inquiries").stdout
         folder = "inquiries"
         if not listing.strip():
-            listing = git(repo, "ls-tree", "--name-only", "origin/main:tracker/inquiries").stdout
+            listing = git(repo, "ls-tree", "-z", "--name-only", "origin/main:tracker/inquiries").stdout
             folder = "tracker/inquiries"
-        files = [f for f in listing.splitlines() if f.endswith(".md")]
+        files = [f for f in listing.split("\0") if f.endswith(".md")]
         if not files:
             continue
         blobs = git_blobs(repo, [f"origin/main:{folder}/{f}" for f in files])
@@ -314,8 +314,9 @@ def report(repo, prog, since):
         generated += [label(g) for g in gen]
         counted = [g for g in paths if g not in gen]
         log = git(base, "log", "--no-merges", f"--since={since}", "--format=@%h %ad %s", "--date=short",
-                  "--name-only", "origin/main", "--", *counted).stdout if counted else ""
-        for line in log.splitlines():
+                  "--name-only", "-z", "origin/main", "--", *counted).stdout if counted else ""
+        for line in log.split("\0"):
+            line = line.removeprefix("\n")      # git's break after a commit's line
             if line.startswith("@"):
                 commits.append(line[1:] if r == me else f"{r} {line[1:]}")
             elif line and commits:

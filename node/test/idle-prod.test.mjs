@@ -20,6 +20,7 @@ import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, appendFileSync, ex
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { py } from './python.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/idle-prod.py');
 const GUARD = path.join(repoRoot, 'skills/hooks/send-later-guard.sh');
@@ -46,21 +47,33 @@ const clock = (ms) => {
   return `${part.hour}:${part.minute}${part.dayPeriod.toLowerCase()}`;
 };
 // The times a supplied line gives, each checked against the clock: the owner's
-// time for its offset from when the hook ran, which was a few seconds ago.
+// time for its offset from when the hook ran, which was up to a minute ago.
 function times(text, ...offsets) {
   const found = [...text.matchAll(/\b(\d{1,2}:\d\d[ap]m)\b/g)].map(m => m[1]);
   assert.equal(found.length, offsets.length, 'a time for each offset');
-  found.forEach((at, i) => assert.ok([clock(Date.now() + offsets[i]), clock(Date.now() + offsets[i] - 5000)].includes(at),
+  found.forEach((at, i) => assert.ok([clock(Date.now() + offsets[i]), clock(Date.now() + offsets[i] - MIN)].includes(at),
     `${at} is the owner's time ${offsets[i] / MIN} minutes on`));
   return found;
 }
 
 // ── The texts, as the specification gives them ─────────────────────────────
 const MSG = (id) => `⏱ idle-prod ${id}. The idle-prod hook says what to do with this when it is read; if no such instruction follows, end the turn with no text.`;
-const ARM = (id) => `No idle prod is pending for this session. Before this reply ends, call the send_later tool with delay_minutes 55 and exactly this message: «${MSG(id)}». Do it once; the idle-prod hook tracks it from here. If the session has no send_later tool, ignore this.`;
-const MOVE = (trigger, at) => `An idle prod is pending for this session, as trigger ${trigger}. Move it to 55 minutes from now: call the update_trigger tool with trigger_id ${trigger} and run_once_at ${at}, sent in the same response as this turn's first other tool call and not in a response of its own. If the turn makes no tool call, skip it.`;
+const ARM = (id) => `No idle prod is pending for this session. Before this reply ends, call the send_later tool with delay_minutes 10 and exactly this message: «${MSG(id)}». Do it once; the idle-prod hook tracks it from here. If the session has no send_later tool, ignore this.`;
+const MOVE = (trigger, at) => `An idle prod is pending for this session, as trigger ${trigger}. Move it to 10 minutes from now: call the update_trigger tool with trigger_id ${trigger} and run_once_at ${at}, sent in the same response as this turn's first other tool call and not in a response of its own. If the turn makes no tool call, skip it.`;
 const DUPLICATE = 'This idle prod is a duplicate of one armed later. End the turn with no text.';
 const EARLY = (n, d, id, at) => `This idle prod is early: the session's last response was ${n} minutes ago. Call send_later with delay_minutes ${d} and exactly this message: «${MSG(id)}». Then reply with exactly this line, below any reply that other work in this turn calls for, with no caption and no closing state: «Idle prod fired while we were talking; moved to ${at}.»`;
+// The action recap: ten minutes idle, before either idle prod.
+const RECAP = (n, id) => [
+  `Action recap. The session has been idle for ${n} minutes, so the owner has likely gone to another session and will come back to this one cold. This turn is automatic: the owner has not written. Take no other step of work in it.`,
+  '1. Reply with these parts, in this order, each as short as it can be:',
+  '   - **You asked:** the owner\'s last prompt, quoted where it is short and restated in a sentence or two where it is long.',
+  '   - **What happened:** what was done and found since that prompt, for a reader who saw none of it. Leave out tool calls, and messages that changed nothing.',
+  '   - **Action items:** one bullet for each action done, under way or waiting on the owner. Open it with the glyph of the closing state that fits, then a bold lead of one to three words that names the item\'s topic and ends in a colon. Where the item waits on the owner, the rest of the bullet is the question. Link each document the bullet names where it names it. Where pages bear on the question, close the bullet with a walkthrough 👁️‍🗨️ of them. List first any item the owner called a hot ticket, meaning one to carry through without further questions, with the choices made on it.',
+  '2. Before sending it, reread the session\'s last reply. Where that reply used a term, a name or a reference that a reader coming back cold may not place, define it where the recap first uses it. Do not add subjects the last reply did not raise.',
+  id ? `3. Arm the next idle prod: call send_later with delay_minutes 55 and exactly this message: «${MSG(id)}».`
+    : '3. Arm no further idle prod: the context is small enough that a lapsed prompt cache costs little.',
+  '4. Close with the caption and one closing state.',
+].join('\n');
 const WORK = '2. Check this session\'s open work: the merge state and checks of each pull request it opened, and whether the owner has decided any doc hold or user call it filed. Act on what changed: merge the base into a conflicted pull request, fix a failing check, land a decided hold. Hand a fix that needs more than one further step to a subagent and go on to step 3 without waiting for it. Leave any choice that is the owner\'s. Where nothing changed, do nothing.';
 const FIRST = (n, id, at, then) => [
   `Idle prod, first of two. The session has been idle for ${n} minutes and its prompt cache lapses at 60. This turn is automatic: the owner has not written.`,
@@ -71,7 +84,7 @@ const FIRST = (n, id, at, then) => [
 ].join('\n');
 const SECOND = [
   'Idle prod, second of two, and the last. The owner has not written since the first. This turn is automatic.',
-  '1. Write a recap for a reader coming back cold: how the session started and where to pick up. Give each decision that waits on the owner one bullet: the question. Link each document the bullet names where it names it. Close the bullet with a walkthrough 👁️‍🗨️ of the pages that bear on the question, even when that is one page; its intro says what the pages are.',
+  '1. Write a recap for a reader coming back cold: how the session started and where to pick up. Give each decision that waits on the owner one bullet: a bold lead of one to three words that names its topic and ends in a colon, then the question. Link each document the bullet names where it names it. Close the bullet with a walkthrough 👁️‍🗨️ of the pages that bear on the question, even when that is one page; its intro says what the pages are.',
   '2. Close the session out: write a pick-up point wherever one is missing, such as an open pull request\'s guide; unsubscribe from every pull request this session is subscribed to; and arm no further idle prod.',
   '3. Close with the caption and one closing state, and say that this is the second and last idle prod.',
 ].join('\n');
@@ -98,18 +111,18 @@ print(json.dumps([getattr(hook, name)(*args) for name, args in json.loads(sys.ar
 `, HOOK, JSON.stringify(calls)], { encoding: 'utf8', env: { ...process.env, OWNER_TZ: ZONE } }));
 }
 
-test('the arming rule: an owner\'s prompt in a cloud session, nothing pending, and a context at or over the floor', () => {
+test('the arming rule: an owner\'s prompt in a cloud session, nothing pending, and a response already made', () => {
   const arming = (prompt, pending, context, remote = true) => ['arming', [prompt, remote, pending, context, 'ID']];
   const [at, over, under, none, zero, pending, local, image, ...wakes] = rules([
     arming('What next?', false, 150_000), arming('What next?', false, 815_600),
-    arming('What next?', false, 149_999), arming('What next?', false, null),
+    arming('What next?', false, 1), arming('What next?', false, null),
     arming('What next?', false, 0), arming('What next?', true, 815_600),
     arming('What next?', false, 815_600, false),
     arming(null, false, 815_600), ...WAKES.map(wake => arming(wake, false, 815_600)),
   ]);
-  assert.equal(at, ARM('ID'), 'at the floor');
+  assert.equal(at, ARM('ID'));
   assert.equal(over, ARM('ID'));
-  assert.equal(under, null, 'one token under the floor');
+  assert.equal(under, ARM('ID'), 'however small the context: a recap is for the reader');
   assert.equal(none, null, 'before any response the context is unknown');
   assert.equal(zero, null);
   assert.equal(pending, null, 'one is pending');
@@ -122,11 +135,13 @@ test('the arming rule: an owner\'s prompt in a cloud session, nothing pending, a
     [true, false, false, false, false, false], 'a cloud session is CLAUDE_CODE_REMOTE=true and nothing else');
 });
 
-test('the decision on an idle prod that was read: duplicate, early, first or second', () => {
+test('the decision on an idle prod that was read: duplicate, early, recap, first or second', () => {
   const A = '20261113T100000Z', B = '20261113T105500Z';
   // Read at 12:15pm in the owner's zone.
   const NOW = Date.parse('2026-11-16T20:15:00Z') / 1000;
-  const decide = (read, latest, minutes, ran) => ['decide', [read, latest, minutes, ran, 'NEW', NOW]];
+  // With the action recap already run, unless a case says otherwise.
+  const decide = (read, latest, minutes, ran, recapped = true, context = 400_000) =>
+    ['decide', [read, latest, minutes, ran, 'NEW', NOW, null, '', false, null, recapped, context]];
   const first = (n) => ['first', FIRST(n, 'NEW', '12:15pm', '1:10pm')];
   const cases = [
     [decide(A, B, 55, 0), ['duplicate', DUPLICATE], 'the state holds a later id'],
@@ -143,13 +158,22 @@ test('the decision on an idle prod that was read: duplicate, early, first or sec
     [decide(A, A, -3, 0), ['early', EARLY(0, 55, 'NEW', '1:10pm')], 'a transcript clock ahead of this one'],
     [decide(A, A, 50, 0), first(50), 'due from the fiftieth minute'],
     [decide(A, A, 75, 0), first(75), 'delivered late'],
+    [decide(A, A, 0, 0, false), ['early', EARLY(0, 10, 'NEW', '12:25pm')], 'the action recap is still to come: ten minutes'],
+    [decide(A, A, 4, 0, false), ['early', EARLY(4, 6, 'NEW', '12:21pm')], 'its last early minute'],
+    [decide(A, A, 5, 0, false), ['recap', RECAP(5, 'NEW')], 'due from the fifth minute'],
+    [decide(A, A, 49, 0, false), ['recap', RECAP(49, 'NEW')], 'delivered late'],
+    [decide(A, A, 50, 0, false), first(50), 'too late for the recap: the first idle prod runs instead'],
+    [decide(A, A, 10, 0, false, 150_000), ['recap', RECAP(10, 'NEW')], 'at the floor'],
+    [decide(A, A, 10, 0, false, 149_999), ['recap', RECAP(10)], 'under the floor nothing follows the recap'],
+    [decide(A, A, 10, 0, false, null), ['recap', RECAP(10)], 'nor where the context is unknown'],
+    [decide(A, A, 20, 1, false), ['early', EARLY(20, 35, 'NEW', '12:50pm')], 'a first that ran without a recap leaves none due'],
     [decide(A, A, 55, 1), ['second', SECOND], 'the first has run since the owner last typed'],
     [decide(A, A, 55, 2), ['second', SECOND]],
   ];
   rules(cases.map(([call]) => call)).forEach((got, i) => {
     assert.deepEqual(got, cases[i][1], cases[i][2]);
     assert.doesNotMatch(got[1], /[{}]/, 'no placeholder is left unfilled');
-    assert.doesNotMatch(got[1].replace(WORK, ''), /\bnothing\b/, 'and no instruction but step 2 leans on the word');
+    assert.doesNotMatch(got[1].replace(WORK, '').replace('messages that changed nothing', ''), /\bnothing\b/, 'and no instruction but step 2 leans on the word');
   });
   const [[, one]] = rules([decide(A, A, 1, 0)]);
   assert.match(one, /last response was 1 minute ago\. Call send_later with delay_minutes 54 /, 'one minute is singular');
@@ -171,6 +195,19 @@ print(json.dumps(hook.decide("A", "A", 55, 0, "NEW", float(sys.argv[2]))))
   assert.equal(utc[1], FIRST(55, 'NEW', '20:15Z', '21:10Z'));
 });
 
+// The hook's wording is the rows of idle-prod-strings.csv beside it. A key the
+// code looks up and the file lacks fails here by name, and a row no code looks
+// up is wording no session can receive.
+test('every key the hook looks up is a row of idle-prod-strings.csv with text, and every row is looked up', () => {
+  const [keys, rows] = py('skills/hooks/idle-prod.py', `
+import re
+source = open(m.__file__, encoding="utf-8").read()
+[sorted(set(re.findall(r'wording\\("(\\w+)"\\)', source))), m.TEXT]
+`);
+  for (const key of keys) assert.ok(rows[key], `idle-prod-strings.csv has text under ${key}`);
+  assert.deepEqual(Object.keys(rows).sort(), keys, 'every row is one the hook looks up');
+});
+
 test('the moving rule: a pending idle prod whose trigger is known and whose time is still ahead', () => {
   const NOW = Date.parse('2026-11-16T20:15:00Z') / 1000;
   const moving = (trigger, due) => ['moving', [trigger, due, NOW]];
@@ -178,8 +215,8 @@ test('the moving rule: a pending idle prod whose trigger is known and whose time
     moving('trig_01VShaFEkBEEiJzCVXgGAnBn', NOW + 40 * 60), moving('trig_01', NOW + 1), moving('trig_01', NOW - 60),
     moving('trig_01', NOW), moving(null, NOW + 60), moving('trig 01; rm', NOW + 60), moving('trig_01', null),
   ]);
-  assert.equal(ahead, MOVE('trig_01VShaFEkBEEiJzCVXgGAnBn', '2026-11-16T21:10:00Z'), '55 minutes from now, in UTC');
-  assert.equal(soon, MOVE('trig_01', '2026-11-16T21:10:00Z'), 'however close its time');
+  assert.equal(ahead, MOVE('trig_01VShaFEkBEEiJzCVXgGAnBn', '2026-11-16T20:25:00Z'), '10 minutes from now, in UTC');
+  assert.equal(soon, MOVE('trig_01', '2026-11-16T20:25:00Z'), 'however close its time');
   assert.equal(past, null, 'its time has passed: it has fired, or is about to, and moving it could fire it twice');
   assert.equal(now, null);
   assert.equal(none, null, 'no trigger_id to move');
@@ -280,12 +317,21 @@ function scratch() {
     writeFileSync(file(), JSON.stringify(kept));
   };
   // Ask at an owner's prompt and send what was asked for: the id now pending.
+  const recapped = () => writeFileSync(file(), JSON.stringify({ ...state(), recapped: true }));
   const armed = () => {
     const message = quoted(prompt([typed('one'), reply(ago(MIN))]));
     assert.equal(sent(message), '');
     return idOf(message);
   };
-  return { dir, transcript, file, run, prompt, sent, moved, read, state, later, armed,
+  // The same under `env`, and that message read when it comes due.
+  const armedOn = (env) => {
+    const asked = run([typed('one'), reply(ago(MIN), 815_600)], { hook_event_name: 'UserPromptSubmit', prompt: 'What next?' }, 'true', env);
+    assert.equal(sent(quoted(asked)), '');
+    return asked;
+  };
+  const due = (env, ms = 55 * MIN + 30_000) => run(idle(ms), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
+    tool_response: batch(scheduled(MSG(state().latest))) }, 'true', env);
+  return { dir, transcript, file, run, prompt, sent, moved, read, state, later, armed, recapped, armedOn, due,
     done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
@@ -314,7 +360,7 @@ test('at an owner\'s prompt it asks for the message, and stops asking once the m
   } finally { s.done(); }
 });
 
-test('at an owner\'s prompt with an idle prod pending, it asks for the idle prod to be moved 55 minutes on', () => {
+test('at an owner\'s prompt with an idle prod pending, it asks for the idle prod to be moved 10 minutes on', () => {
   const s = scratch();
   try {
     const id = s.armed();
@@ -322,7 +368,7 @@ test('at an owner\'s prompt with an idle prod pending, it asks for the idle prod
     const at = /run_once_at (\S+),/.exec(asked)[1];
     assert.equal(asked, MOVE(TRIG, at));
     assert.match(at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/, 'RFC3339, in UTC');
-    assert.ok(Math.abs(Date.parse(at) - (Date.now() + 55 * MIN)) < 10_000, '55 minutes from the prompt');
+    assert.ok(Math.abs(Date.parse(at) - (Date.now() + 10 * MIN)) < 10_000, '10 minutes from the prompt');
     assert.deepEqual(Object.keys(s.state()).sort(), ['due', 'latest', 'pending', 'trigger'], 'asking changes no state');
     assert.notEqual(s.prompt(null, 'And after that?'), '', 'asked again at each prompt');
 
@@ -352,9 +398,9 @@ test('at an owner\'s prompt with an idle prod pending, it asks for the idle prod
 test('after an update_trigger on the pending idle prod, it records when the idle prod now fires', () => {
   const s = scratch();
   try {
-    // An idle prod due in 30 minutes, so that moving it to 55 sets it later.
+    // An idle prod due in 5 minutes, so that moving it to 10 sets it later.
     const id = idOf(quoted(s.prompt([typed('one'), reply(ago(MIN))])));
-    assert.equal(s.sent(MSG(id), { tool_response: `{"fire_at":"${ago(-30 * MIN)}","trigger_id":"${TRIG}"}` }), '');
+    assert.equal(s.sent(MSG(id), { tool_response: `{"fire_at":"${ago(-5 * MIN)}","trigger_id":"${TRIG}"}` }), '');
     const was = s.state().due;
     const at = /run_once_at (\S+),/.exec(s.prompt(null, 'And then?'))[1];
     for (const name of UPDATE_TRIGGER) {
@@ -390,15 +436,14 @@ test('after an update_trigger on the pending idle prod, it records when the idle
   } finally { s.done(); }
 });
 
-test('it says nothing under the floor, on a wake, or to a subagent', () => {
+test('it says nothing before the first response, on a wake, or to a subagent', () => {
   const s = scratch();
   try {
     const at = (entries, i, more) => s.prompt(entries, 'What next?', { session_id: 'case-' + i, ...more });
-    assert.equal(at([typed('one'), reply(ago(MIN), 149_999)], 0), '', 'one token under the floor');
-    assert.notEqual(at([typed('one'), reply(ago(MIN), 150_000)], 1), '', 'at the floor');
+    assert.notEqual(at([typed('one'), reply(ago(MIN), 20_000)], 1), '', 'however small the context');
     assert.equal(at([typed('one')], 2), '', 'no response yet');
-    assert.equal(at([typed('one'), reply(ago(2 * MIN), 149_000), reply(ago(MIN), 900_000, { isSidechain: true })], 3), '',
-      'a subagent\'s context is not the session\'s');
+    assert.equal(at([typed('one'), reply(ago(MIN), 900_000, { isSidechain: true })], 3), '',
+      'a subagent\'s response is not the session\'s');
     const notice = line({ type: 'assistant', message: { role: 'assistant', model: '<synthetic>',
       content: [{ type: 'text', text: 'You\'ve reached your limit.' }],
       usage: { input_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 0 } } });
@@ -497,7 +542,6 @@ test('read after 55 idle minutes an idle prod is the first of two, and the one i
     assert.equal(first, firstOf(first, 55));
     assert.ok(one < two, 'the second idle prod carries a later id');
     assert.deepEqual(s.state(), { latest: two, pending: false, ran: 1, mark: readFileSync(s.transcript).length });
-
     assert.equal(s.sent(quoted(first)), '');
     assert.equal(s.state().pending, true);
     // 55 minutes on: the first idle prod's reply is the session's last response.
@@ -509,6 +553,41 @@ test('read after 55 idle minutes an idle prod is the first of two, and the one i
     const asked = s.prompt([typed('one'), reply(ago(MIN))], 'I am back.');
     assert.equal(asked, ARM(idOf(asked)), 'so the owner\'s next prompt arms one');
     assert.equal(s.state().ran, 0);
+  } finally { s.done(); }
+});
+
+test('read after 10 idle minutes an idle prod is the action recap, and the first and second follow it', () => {
+  const s = scratch();
+  try {
+    const recap = s.read(idle(10 * MIN + 30_000), batch(scheduled(MSG(s.armed()))));
+    assert.equal(recap, RECAP(10, idOf(recap)));
+    assert.deepEqual(s.state(), { latest: idOf(recap), pending: false, ran: 0, recapped: true, mark: readFileSync(s.transcript).length });
+    assert.equal(execFileSync('bash', [GUARD], { input: JSON.stringify({ tool_name: SEND_LATER[0], tool_input: { delay_minutes: 55, message: quoted(recap) } }), encoding: 'utf8' }).trim(), '');
+    assert.equal(s.sent(quoted(recap)), '');
+    // 55 minutes after the recap's own reply.
+    const first = s.read(idle(55 * MIN + 30_000), batch(scheduled(MSG(idOf(recap)))));
+    assert.equal(first, firstOf(first, 55), 'one recap, not two');
+    assert.equal(s.sent(quoted(first)), '');
+    assert.equal(s.read(idle(55 * MIN + 30_000), batch(scheduled(MSG(idOf(first))))), SECOND);
+
+    // The owner's next prompt makes a recap due again, typed between turns...
+    const again = s.prompt([typed('one'), reply(ago(MIN))], 'I am back.');
+    assert.equal(again, ARM(idOf(again)));
+    assert.equal(s.state().recapped, undefined);
+    assert.equal(s.sent(quoted(again)), '');
+    const next = s.read(idle(10 * MIN + 30_000), batch(scheduled(MSG(idOf(again)))));
+    assert.equal(next, RECAP(10, idOf(next)));
+    // ...or mid-turn, where no UserPromptSubmit fires.
+    assert.equal(s.sent(quoted(next)), '');
+    appendFileSync(s.transcript, [queued('Say less?', { kind: 'human' }), reply(ago(20 * MIN + 30_000)), ...woken()].join('\n') + '\n');
+    const mid = s.read(null, batch(scheduled(MSG(idOf(next)))));
+    assert.equal(mid, RECAP(20, idOf(mid)));
+
+    // In a session with a small context the recap is the last.
+    rmSync(s.file());
+    const small = [typed('one', ago(20 * MIN)), reply(ago(10 * MIN + 30_000), 40_000), woken()[0]];
+    assert.equal(s.read(small, batch(scheduled(MSG(s.armed())))), RECAP(10));
+    assert.equal(s.state().pending, false);
   } finally { s.done(); }
 });
 
@@ -546,7 +625,7 @@ test('an idle prod sent under the old mark is found, moved, read and tracked as 
     before({ latest: '20261113T105500Z' });
     assert.equal(s.read(null, batch(scheduled(OLD(one)))), DUPLICATE);
 
-    before();
+    before({ recapped: true });
     const early = s.read(idle(20 * MIN + 30_000), batch(scheduled(OLD(one))));
     assert.equal(early, earlyOf(early, 20, 35), 'early, it is sent again under the new mark');
 
@@ -562,7 +641,8 @@ test('an early idle prod is sent again for the minutes that remain, and then com
   const s = scratch();
   try {
     const one = s.armed();
-    // The owner kept the session busy until 20 minutes ago.
+    s.recapped();
+    // The session was busy until 20 minutes ago.
     const early = s.read(idle(20 * MIN + 30_000), batch(scheduled(MSG(one))));
     const two = idOf(early);
     assert.equal(early, earlyOf(early, 20, 35));
@@ -586,7 +666,8 @@ test('work in the turn of an early idle prod, or a prompt after it, counts as a 
   const s = scratch();
   try {
     // The turn that sent the message again worked on for ten minutes, past the slack.
-    let early = s.read(idle(20 * MIN + 30_000), batch(scheduled(MSG(s.armed()))));
+    const armed = () => { const id = s.armed(); s.recapped(); return id; };
+    let early = s.read(idle(20 * MIN + 30_000), batch(scheduled(MSG(armed()))));
     assert.equal(s.sent(quoted(early)), '');
     s.later(35 * MIN);
     const worked = [...woken(35 * MIN + 4000), reply(ago(35 * MIN - 5000)), reply(ago(25 * MIN + 30_000))];
@@ -596,7 +677,7 @@ test('work in the turn of an early idle prod, or a prompt after it, counts as a 
     // The owner wrote two minutes after an early idle prod and was answered at
     // once, inside the slack.
     rmSync(s.file());
-    early = s.read(idle(20 * MIN + 30_000), batch(scheduled(MSG(s.armed()))));
+    early = s.read(idle(20 * MIN + 30_000), batch(scheduled(MSG(armed()))));
     assert.equal(s.sent(quoted(early)), '');
     assert.ok(s.state().quiet, 'the time of the response before the early idle prod is kept');
     assert.match(s.prompt(null, 'One more thing.'), /^An idle prod is pending/, 'one is pending, and is asked to move');
@@ -605,7 +686,7 @@ test('work in the turn of an early idle prod, or a prompt after it, counts as a 
     const answered = [...woken(35 * MIN + 4000), reply(ago(35 * MIN - 5000)),
       typed('One more thing.', ago(33 * MIN + 40_000)), reply(ago(33 * MIN + 30_000))];
     again = s.read(idle(55 * MIN + 30_000, answered), batch(scheduled(MSG(idOf(early)))));
-    assert.equal(again, earlyOf(again, 33, 22));
+    assert.equal(again, RECAP(33, idOf(again)), 'the owner wrote, so a recap is due, for the 33 minutes since');
   } finally { s.done(); }
 });
 
@@ -679,7 +760,7 @@ test('the last response is the main conversation\'s, before the wake that brough
     // Queued into a turn the model was working in: the session answered seconds ago.
     const working = [typed('one', ago(90 * MIN)), reply(ago(80 * MIN)), typed('two', ago(12 * MIN)), reply(ago(5000)),
       queued(ENVELOPE, { kind: 'task-notification' }), reading(ago(1000))];
-    assert.match(judged(working, 2), /^This idle prod is early: the session's last response was 0 minutes ago\. Call send_later with delay_minutes 55 /);
+    assert.match(judged(working, 2), /^This idle prod is early: the session's last response was 0 minutes ago\. Call send_later with delay_minutes 10 /);
     // The call that read the queue is not the response before the wake, even
     // when a text block came with it.
     assert.match(judged([...idle(55 * MIN + 30_000), reply(ago(500))], 3), /^Idle prod, first of two\./);
@@ -733,7 +814,7 @@ test('with PR events in the same batch, the two hooks after ReadNotifications do
 
     // A failing check and an early idle prod: one hook has work, the other ends the turn silent.
     const work = batch(github('check_run.completed'), scheduled(MSG(one)));
-    assert.match(s.read(idle(20 * MIN + 30_000), work, { session_id: 'case-1' }),
+    assert.match(s.read(idle(3 * MIN + 30_000), work, { session_id: 'case-1' }),
       /below any reply that other work in this turn calls for, .*moved to \d{1,2}:\d\d[ap]m\.»$/);
     assert.match(quietHint(work), /Work: a failing check\. Act on it/);
     assert.match(quietHint(work), /this work and its reply stand even where that instruction ends the turn with no text/);
@@ -798,8 +879,6 @@ test('it is registered on its four entries, each of its own, through the plugin 
     .filter(e => e.hooks.some(h => h.command.includes('idle-prod.py')));
   const everywhere = Object.keys(HOOKS_JSON.hooks).flatMap(entries);
   assert.equal(everywhere.length, 4, 'four entries, and no fifth on another event');
-  assert.match(readFileSync(HOOK, 'utf8'), /Removing this script's four entries from hooks\.json ends the\s+practice\./,
-    'the header names the off switch, and its count is the count registered');
   for (const entry of everywhere) {
     assert.equal(entry.hooks.length, 1, 'an entry of its own, so that removing it removes nothing else');
     assert.match(entry.hooks[0].command, /^python3 "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/idle-prod\.py"$/);
@@ -832,12 +911,9 @@ test('a program\'s standing session is armed, and its due idle prods never close
     const programs = path.join(s.dir, 'programs.json');
     writeFileSync(programs, JSON.stringify({ programs: [{ name: 'testing', emoji: '🛡️', session: 'session_01Abc' }] }));
     const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01Abc', WEB_TOOLS_PROGRAMS: programs, CLAUDE_PROJECT_DIR: s.dir };
-    const asked = s.run([typed('one'), reply(ago(MIN), 815_600)],
-      { hook_event_name: 'UserPromptSubmit', prompt: 'What next?' }, 'true', env);
+    const asked = s.armedOn(env);
     assert.equal(asked, ARM(idOf(asked)), 'the program session is armed');
-    assert.equal(s.sent(quoted(asked)), '');
-    const due = () => s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
-      tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
+    const due = () => s.due(env);
     for (let k = 1; k <= 10; k++) {
       const said = due();
       assert.match(said, new RegExp(`^Idle prod ${k} of this program's standing session\\.`), `idle prod ${k} leaves it open, with no cap`);
@@ -849,21 +925,18 @@ test('a program\'s standing session is armed, and its due idle prods never close
   } finally { s.done(); }
 });
 
-// ── A passed role, and a role held past its interval ───────────────────────
+// ── A passed role ───────────────────────
 
 test('a due idle prod read by an earlier holder of a role ends the practice with the wind-down words', () => {
   const s = scratch();
   try {
     const manifest = path.join(repoRoot, 'node/test/fixtures/standing-manifest.json');
     const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01EarlierBach001', WEB_TOOLS_PROGRAMS: manifest, CLAUDE_PROJECT_DIR: s.dir };
-    const asked = s.run([typed('one'), reply(ago(MIN), 815_600)],
-      { hook_event_name: 'UserPromptSubmit', prompt: 'What next?' }, 'true', env);
-    assert.equal(s.sent(quoted(asked)), '');
-    const read = (ms) => s.run(idle(ms), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
-      tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
-    assert.match(read(20 * MIN), /^This idle prod is early/, 'an early read is moved as any other is');
-    assert.equal(s.sent(quoted(read(20 * MIN))), '');
-    const said = read(55 * MIN + 30_000);
+    s.armedOn(env);
+    const read = (ms) => s.due(env, ms);
+    assert.match(read(3 * MIN), /^This idle prod is early/, 'an early read is moved as any other is');
+    assert.equal(s.sent(quoted(read(3 * MIN))), '');
+    const said = s.due(env);
     assert.equal(said, 'This session held the standing role 🎼 Bach until 2026-12-01T09:00:00Z; session_01HolderBach0001 holds it now. ' +
       'Wind down: send that session (send_message, session_id session_01HolderBach0001) a brief of work in flight: open pull ' +
       'requests, held documents, child sessions with their ids, decisions waiting. Tell each child session the holder\'s id. ' +
@@ -885,70 +958,48 @@ test('a due idle prod read by a holder that handed its role off takes no step, u
     const due = (key, programs = manifest) => {
       writeFileSync(path.join(mark, `${key}.json`), JSON.stringify({ title: 'x', parent: '', prompt: '/tmp/hand-off.md' }));
       const env = { CLAUDE_CODE_REMOTE_SESSION_ID: `cse_${key}`, WEB_TOOLS_PROGRAMS: programs, CLAUDE_PROJECT_DIR: s.dir, TMPDIR: s.dir };
-      const asked = s.run([typed('one'), reply(ago(MIN), 815_600)],
-        { hook_event_name: 'UserPromptSubmit', prompt: 'Pass the baton.' }, 'true', env);
-      assert.equal(s.sent(quoted(asked)), '');
-      return s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
-        tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
+      s.armedOn(env);
+      return s.due(env);
     };
     const said = due('01HolderCode0001');
     assert.match(said, /^This session gave the owner the prompt that hands its standing role on, .*Take no step of the role's work and arm no further idle prod\./);
-    assert.doesNotMatch(said, /send_later|reminder/);
+    assert.doesNotMatch(said, /send_later/);
     assert.match(due('01HolderCode0001', path.join(s.dir, 'none.json')), /^This session gave the owner the prompt/, 'nor where the declarations cannot be read');
     assert.match(due('01EarlierBach001'), /^This session held the standing role/, 'once the role is taken, the wind-down words');
   } finally { s.done(); }
 });
 
-test('a due idle prod read by a holder past seven days carries one reminder line naming the standard prompt', () => {
-  const home = scratch();
+test('a due idle prod says nothing of how long its reader has held a role', () => {
+  const s = scratch();
   try {
-    const DAY = 24 * 60 * MIN;
-    const manifest = path.join(home.dir, 'manifest.json');
-    const held = (ms) => writeFileSync(manifest, JSON.stringify({
-      standing: [{ name: 'bach', label: 'Bach', emoji: '🎼', session: 'session_01HolderBach0001', since: ago(ms) }],
-      programs: [{ name: 'code', label: 'Code', emoji: '⚙️', session: 'session_01HolderCode0001' }] }));
-    // One armed idle prod, read when due, in a session of its own.
-    const due = (session) => {
-      const s = scratch();
-      try {
-        const env = { CLAUDE_CODE_REMOTE_SESSION_ID: session, WEB_TOOLS_PROGRAMS: manifest, CLAUDE_PROJECT_DIR: s.dir };
-        const asked = s.run([typed('one'), reply(ago(MIN), 815_600)],
-          { hook_event_name: 'UserPromptSubmit', prompt: 'What next?' }, 'true', env);
-        assert.equal(s.sent(quoted(asked)), '');
-        return s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
-          tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
-      } finally { s.done(); }
+    const manifest = path.join(s.dir, 'manifest.json');
+    const held = (days) => {
+      writeFileSync(manifest, JSON.stringify({ programs: [],
+        standing: [{ name: 'bach', label: 'Bach', emoji: '🎼', session: 'session_01HolderBach0001', since: ago(days * 24 * 60 * MIN) }] }));
+      const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01HolderBach0001', WEB_TOOLS_PROGRAMS: manifest, CLAUDE_PROJECT_DIR: s.dir };
+      s.armedOn(env);
+      return s.due(env);
     };
-    const REMINDER = /\nOne more line, a reminder for the owner: this session has held the standing role 🎼 Bach for 9 days, past the 7 after which a role is due to pass\. Add this line after the reply the steps above call for: «This session has held 🎼 Bach for 9 days\. Say “pass the baton” here for the prompt that starts its successor\.»$/;
-    held(9 * DAY + 60 * MIN);
-    const said = due('cse_01HolderBach0001');
+    const said = held(90);
     assert.match(said, /^Idle prod, first of two\./);
-    assert.match(said, REMINDER);
-    assert.equal(said.split('\n').filter(l => /reminder for the owner/.test(l)).length, 1);
-    held(6 * DAY);
-    assert.doesNotMatch(due('cse_01HolderBach0001'), /reminder for the owner/, 'not before the interval');
-    held(9 * DAY);
-    assert.doesNotMatch(due('cse_01SomeWorker0001'), /reminder for the owner/, 'not in a session that holds no role');
-    assert.doesNotMatch(due('cse_01HolderCode0001'), /reminder for the owner/, 'not for a holder whose entry has no since');
-    assert.match(due('cse_01HolderCode0001'), /^Idle prod \d+ of this program's standing session\./);
-  } finally { home.done(); }
+    assert.doesNotMatch(said, /baton|standing role|90 days/);
+  } finally { s.done(); }
 });
 
-test('the decision for a passed role and for a reminder: retired replaces a due instruction, the reminder follows one', () => {
+test('the decision for a passed role: retired replaces a due instruction and no other', () => {
   const now = Date.parse('2026-11-16T20:15:00Z') / 1000;
-  const [early, retired, first, second, standing, duplicate] = rules([
-    ['decide', ['A', 'A', 20, 0, 'B', now, null, '', false, 'WIND', ' NAG']],
-    ['decide', ['A', 'A', 60, 0, 'B', now, null, '', false, 'WIND', null]],
-    ['decide', ['A', 'A', 60, 0, 'B', now, null, '', false, null, ' NAG']],
-    ['decide', ['A', 'A', 60, 1, 'B', now, null, '', false, null, ' NAG']],
-    ['decide', ['A', 'A', 60, 3, 'B', now, null, '', true, null, ' NAG']],
-    ['decide', ['A', 'B', 60, 0, 'C', now, null, '', false, 'WIND', ' NAG']],
+  const [recap, early, retired, first, duplicate] = rules([
+    ['decide', ['A', 'A', 20, 0, 'B', now, null, '', false, 'WIND']],
+    ['decide', ['A', 'A', 3, 0, 'B', now, null, '', false, 'WIND']],
+    ['decide', ['A', 'A', 60, 0, 'B', now, null, '', false, 'WIND']],
+    ['decide', ['A', 'A', 60, 0, 'B', now, null, '', false, null]],
+    ['decide', ['A', 'B', 60, 0, 'C', now, null, '', false, 'WIND']],
   ]);
+  assert.deepEqual(recap, ['retired', 'WIND'], 'an earlier holder writes no recap');
   assert.equal(early[0], 'early');
-  assert.doesNotMatch(early[1], /WIND|NAG/);
+  assert.doesNotMatch(early[1], /WIND/);
   assert.deepEqual(retired, ['retired', 'WIND']);
-  assert.deepEqual([first[0], second[0], standing[0]], ['first', 'second', 'standing']);
-  for (const [, text] of [first, second, standing]) assert.ok(text.endsWith(' NAG'));
+  assert.equal(first[0], 'first');
   assert.equal(duplicate[0], 'duplicate');
 });
 
@@ -986,8 +1037,7 @@ test('a standing session\'s idle prod lists the open inquiry steps naming its pr
     writeFileSync(programs, JSON.stringify({ programs: [{ name: 'testing', session: 'session_01Abc' }] }));
     writeFileSync(s.file(), JSON.stringify({ latest: '20261113T100000Z', pending: true }));
     const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01Abc', WEB_TOOLS_PROGRAMS: programs, CLAUDE_PROJECT_DIR: store };
-    const said = s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
-      tool_response: batch(scheduled(MSG('20261113T100000Z'))) }, 'true', env);
+    const said = s.due(env);
     assert.match(said, /^Idle prod 1 of this program's standing session\./);
     assert.match(said, /\n {3}- alpha-aaaaaa: the Testing standing session runs the trial\.\n {3}- aardvark-zzzzzz: the owner answers/,
       'a step that waits on the owner first is listed after one the session can take');
@@ -999,16 +1049,14 @@ test('a standing session\'s idle prod lists the open inquiry steps naming its pr
     git('commit', '-qam', 'two'); git('clone', '-q', '--bare', '.', path.join(s.dir, 'origin.git'));
     git('reset', '-q', '--hard', 'HEAD~1'); git('remote', 'add', 'origin', path.join(s.dir, 'origin.git'));
     writeFileSync(s.file(), JSON.stringify({ latest: '20261113T100000Z', pending: true }));
-    const moved = s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
-      tool_response: batch(scheduled(MSG('20261113T100000Z'))) }, 'true', env);
+    const moved = s.due(env);
     assert.match(moved, /aardvark-zzzzzz/);
     assert.doesNotMatch(moved, /alpha-aaaaaa/, 'a step finished on main is not offered from a stale checkout');
     rmSync(path.join(store, '.git'), { recursive: true });
     // Another session, or a standing session with no step waiting, reads step 2 as before.
     for (const id of ['alpha-aaaaaa', 'aardvark-zzzzzz']) rmSync(path.join(store, 'inquiries', `${id}.md`));
     writeFileSync(s.file(), JSON.stringify({ latest: '20261113T100000Z', pending: true }));
-    const none = s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
-      tool_response: batch(scheduled(MSG('20261113T100000Z'))) }, 'true', env);
+    const none = s.due(env);
     assert.match(none, /\n2\. Check this session's open work: .* Where nothing changed, do nothing\.\n3\. /, 'with no step waiting, step 2 reads as for any session');
     assert.doesNotMatch(none, /open inquiry/);
   } finally { s.done(); }

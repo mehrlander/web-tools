@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot as root } from '../repo-root.mjs';
+import { repoRoot as root, loadKit, makeWindow } from './bootstrap.mjs';
 
 const SRC = readFileSync(path.join(root, 'pages/text-lab.html'), 'utf8');
 
@@ -19,24 +19,30 @@ const stop = SRC.indexOf("await gh.load('alpine-bundle.js')", start);
 assert.ok(start >= 0 && stop > start, 'the Text Lab Alpine model is extractable');
 const MODEL = SRC.slice(start, stop);
 
-const ROWS = [
-  { id: 'phrase-1', from: { passage_id: 'from-1', text: 'families' }, to: { passage_id: 'to-1', text: 'bill-section families' },
-    author: 'guarded editorial pass', purpose: 'qualify',
-    proposals: [{ repo: 'mehrlander/web-tools', path: 'docs/text-tools.md', basis: 'https://github.com/mehrlander/web-tools/pull/1' }] },
-  { id: 'audit-1', from: { passage_id: 'from-2', text: 'converting to and from' }, to: { passage_id: 'to-2', text: 'converting text to and from compressed form' },
-    author: 'doc-audit', purpose: 'repair' },
-  { id: 'grok-1', from: { passage_id: 'from-3', text: 'A long paragraph.' }, to: { passage_id: 'to-3', text: 'A paragraph.' },
-    author: 'Chief of Staff (Grok)', purpose: 'half-length' },
-];
-
+// The real reader's search and view over an index already read.
+const REAL = loadKit('text-collection.js').TextCollection;
+const { window: { document: dom } } = makeWindow();
+const plain = value => JSON.parse(JSON.stringify(value));
+const PASSAGES = {
+  'from-1': 'families', 'to-1': 'bill-section families',
+  'from-2': 'converting to and from', 'to-2': 'converting text to and from compressed form',
+  'from-3': 'A long paragraph.', 'to-3': 'A paragraph.',
+};
 const INDEX = {
-  rows: ROWS,
-  variants: ROWS,
-  proposals: [],
+  passages: PASSAGES,
+  variants: [
+    { id: 'phrase-1', from: 'from-1', to: 'to-1', author: 'guarded editorial pass', purpose: 'qualify' },
+    { id: 'audit-1', from: 'from-2', to: 'to-2', author: 'doc-audit', purpose: 'repair' },
+    { id: 'grok-1', from: 'from-3', to: 'to-3', author: 'Chief of Staff (Grok)', purpose: 'half-length' },
+  ],
+  proposals: [
+    { from: 'from-1', to: 'to-1', repo: 'mehrlander/web-tools', path: 'docs/text-tools.md', basis: 'https://github.com/mehrlander/web-tools/pull/1' },
+    { from: 'from-1', to: 'to-1', repo: 'mehrlander/web-tools', path: 'docs/b.md', basis: 'javascript:alert(1)' },
+  ],
   summary: {
     passages: 6,
     variants: 3,
-    proposals: 1,
+    proposals: 2,
     by_author: { 'guarded editorial pass': 1, 'doc-audit': 1, 'Chief of Staff (Grok)': 1 },
     by_purpose: { qualify: 1, repair: 1, 'half-length': 1 },
   },
@@ -59,17 +65,7 @@ function harness(search = '') {
   window.self = window;
   window.top = window;
   window.TOKEN = '';
-  window.TextCollection = {
-    load: async () => INDEX,
-    search(index, { q = '', author = '', purpose = '' } = {}) {
-      const needle = q.toLowerCase();
-      return index.rows.filter(row =>
-        (!author || row.author === author)
-        && (!purpose || row.purpose === purpose)
-        && (!needle || `${row.from.text}\n${row.to.text}`.toLowerCase().includes(needle)));
-    },
-    view(index, id) { return index.rows.find(row => row.id === id) || null; },
-  };
+  window.TextCollection = { ...REAL, load: async () => INDEX };
   const scrolls = [];
   const document = {
     addEventListener(_name, fn) { fn(); },
@@ -77,6 +73,7 @@ function harness(search = '') {
       if (!id.startsWith('variant-')) return null;
       return { scrollIntoView(options) { scrolls.push({ id, options }); } };
     },
+    createElement: (tag) => dom.createElement(tag),
   };
   let factory = null;
   const Alpine = { data(name, fn) { assert.equal(name, 'textInstruments'); factory = fn; } };
@@ -184,7 +181,14 @@ test('a facet the collection does not hold is dropped once the collection is rea
   assert.equal(url.searchParams.has('purpose'), false);
 });
 
-test('the markup shows the four fields and never offers Apply', () => {
+test('a row names its variant\'s purpose, author and length, and its buttons never offer Apply', () => {
+  const { model } = harness();
+  assert.deepEqual(plain(model.variantRows), [], 'expressions drawn before the collection is read find no rows');
+  model.variantIndex = INDEX;
+  const foot = model.variantFoot(model.variantRows[1], { deckAt: 1 });
+  assert.deepEqual([...foot.querySelectorAll(':scope > span')].slice(0, 3).map(s => s.textContent), ['repair', 'doc-audit', '4 → 7 words']);
+  assert.deepEqual([...foot.querySelectorAll('button')].map(b => b.getAttribute('aria-label')),
+    ['Vote up', 'Vote down', 'Comment', 'Details', 'Read from here, one at a time']);
   assert.match(SRC, /x-show="pane === 'variants'"/);
   assert.match(SRC, /Search variants/);
   assert.match(SRC, /x-init="lazyPair\(\$el, p\)"/, 'each row is the pair itself, drawn as it nears the viewport');
@@ -193,21 +197,20 @@ test('the markup shows the four fields and never offers Apply', () => {
   assert.match(SRC, /:id="'variant-' \+ p\.id"/, 'each stable variant address resolves to a DOM target');
   assert.doesNotMatch(SRC, />\s*apply\s*</i);
   assert.doesNotMatch(SRC, /lane|Provenance|Relocation|Evidence/, 'nothing the collection does not carry is drawn');
-  assert.match(SRC, /if \(!this\.variantIndex \|\| !window\.TextCollection\) return \[\]/,
-    'hidden Alpine expressions have a null-safe getter');
   assert.match(SRC, /const pane = this\.PANES\.includes\(name\)/,
     'async pane work keeps the pane that initiated it instead of rereading mutable state');
 });
 
 test('a variant with proposals shows a chip per target path, linking the basis', () => {
-  const chips = SRC.slice(SRC.indexOf('A chip per file this variant is proposed for'));
-  assert.match(chips, /for \(const q of v\.proposals \|\| \[\]\)/);
-  assert.match(chips, /\), q\.path\)\);/, 'the chip names the target path');
-  assert.match(chips, /href: this\.safeHref\(q\.basis\)/, 'and links the basis');
   assert.match(SRC, /data-variant-proposals/);
   const { model } = harness();
-  assert.equal(model.safeHref('https://github.com/mehrlander/web-tools/pull/1'), 'https://github.com/mehrlander/web-tools/pull/1');
-  assert.equal(model.safeHref('javascript:alert(1)'), null, 'a basis that is not a web address gets no link');
+  model.variantIndex = INDEX;
+  const chips = v => [...model.variantFoot(v).querySelectorAll('a')].map(a => [a.textContent, a.getAttribute('href')]);
+  assert.deepEqual(chips(model.variantRows[0]), [
+    ['docs/text-tools.md', 'https://github.com/mehrlander/web-tools/pull/1'],
+    ['docs/b.md', ''],
+  ], 'a basis that is not a web address gets no link');
+  assert.deepEqual(chips(model.variantRows[1]), []);
 });
 
 test('the variants deck reads the filtered rows and keeps its place in the address', async () => {
@@ -243,31 +246,35 @@ test('text runs are the run folders that declare their files, newest first', asy
     req: async () => [
       { type: 'dir', name: '2026-09-16-import' },
       { type: 'dir', name: '2026-09-27-behavior-trim' },
+      { type: 'dir', name: '2026-09-28-second-pass' },
       { type: 'file', name: 'README.md' },
     ],
     get: async p => {
       if (p.endsWith('2026-09-27-behavior-trim/files.jsonl')) return { text: files.map(f => JSON.stringify(f)).join('\n') + '\n' };
+      if (p.endsWith('2026-09-28-second-pass/files.jsonl')) return { text: JSON.stringify(files[0]) + '\n' };
       if (p.endsWith('2026-09-27-behavior-trim/README.md')) return { text: '# Behavior trim, 2026-09-27\n\nbody' };
       throw new Error('404');
     },
   };
   await h.model.loadTextRuns();
-  assert.equal(h.model.textRuns.length, 1, 'a folder without files.jsonl is a run of another kind');
-  const run = h.model.textRuns[0];
+  assert.deepEqual(h.model.textRuns.map(r => r.name), ['2026-09-28-second-pass', '2026-09-27-behavior-trim'],
+    'a folder without files.jsonl is a run of another kind');
+  const run = h.model.textRuns[1];
   assert.equal(run.title, 'Behavior trim, 2026-09-27');
   assert.equal(run.date, '2026-09-27');
   assert.equal(run.variants, 7);
   assert.equal(run.files.length, 2);
 });
 
-test('the markup offers the deck door on the list, each group, and each text run', () => {
-  assert.equal((SRC.match(/ph-cards-three/g) || []).length >= 3, true);
+test('the markup offers the deck door on the list, each group, and each text run, and a row opens it at itself', async () => {
   assert.match(SRC, /@click="openVariantDeck\(variantRows\)"/);
+  assert.match(SRC, /@click="openVariantDeck\(g\.all, 0, /);
   assert.match(SRC, /@click="openRunDeck\(r\)"/);
-  // The row's place comes from a map built once per draw (variantPlace), since
-  // variantRows.indexOf per row re-ran the search for each of thousands of rows.
   assert.match(SRC, /variantFoot\(p, \{ deckAt: variantPlace\(p\) \}\)/, 'a row opens the deck at itself');
-  assert.match(SRC, /variantPlace\(p\) \{ return variantAt\.get\(p\.id\) \?\? 0; \}/, 'its place is its index in the filtered list');
+  const { model } = harness();
+  model.variantIndex = INDEX;
+  model.variantGroups();
+  assert.deepEqual(model.variantRows.map(r => model.variantPlace(r)), [0, 1, 2], 'its place is its index in the filtered list');
 });
 
 test('a run the collection\'s proposals cite is listed from them, and ?run= marks it', async () => {

@@ -13,12 +13,14 @@
 // Shot at --width 1280 it shows a desktop looking at a phone; shot at
 // --width 430 it shows the opposite, which is the direction with no other
 // witness in this sandbox.
+import { fabParts } from '../fab-parts.mjs';
 
 const WIDTH = +(process.env.WIDTH || 0);
 
 export default async (page) => {
   await page.waitForFunction(() => window.Alpine && document.querySelector('[x-data^="fab"]'),
     null, { timeout: 15000 });
+  await fabParts(page);
   await page.evaluate((w) => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab"]'));
     d.open = true;

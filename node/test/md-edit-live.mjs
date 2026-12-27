@@ -127,9 +127,6 @@ await page.route('**/*', async (route) => {
     const done = checkPolls > 1;
     return json(route, { check_runs: [{ name: 'test', status: done ? 'completed' : 'in_progress', conclusion: done ? 'success' : null }] });
   }
-  if (p === `/repos/${REPO}/commits` && u.searchParams.get('per_page') === '1') {
-    return json(route, [{ sha: 'e'.repeat(40), commit: { tree: { sha: 'tree1' } } }]);
-  }
   if (p === `/repos/${REPO}/commits`) {
     commitPolls++;
     const last = puts.filter(x => x.sha && x.text).length ? commitSha(puts.length).slice(0, 7) : '';
@@ -139,13 +136,13 @@ await page.route('**/*', async (route) => {
       : [];
     return json(route, list);
   }
-  if (p === `/repos/${REPO}/git/trees/tree1`) {
+  if (p === `/repos/${REPO}/git/trees/main`) {
     return json(route, { truncated: false, tree: [{ path: 'docs/APP.md' }, { path: DOC }] });
   }
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 const thrown = [];
 page.on('pageerror', e => { thrown.push(e.message); console.log(`  [pageerror] ${e.message}`); });

@@ -9,10 +9,8 @@
 //   * ONE crawler. The point of the extraction is that CI and the page run the
 //     same code, so a test that only exercised the kit would pass while a copy
 //     of it sat in the shell.
-//   * ONE budget. The shell documents the five caps beside its constants and
-//     passes them in; the kit defaults to the same numbers for the runner. Two
-//     copies of five numbers drift silently, and the drift shows up as CI
-//     scanning a different slice of branches than the app does.
+//   * ONE budget, the kit's. A copy in a caller would drift silently, and show
+//     up as CI scanning a different slice of branches than the app does.
 //   * A FAILED READ CARRIES, never blanks. mergeRepo takes any array as a
 //     snapshot, so a GraphQL failure that returned an empty PR index used to
 //     replace a repo's whole index with nothing, and every branch row went back
@@ -24,7 +22,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { repoRoot } from '../repo-root.mjs';
+import { RealGH, loadKit, runLib } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { GIT_ENV, scratchRepo } from './scratch-git.mjs';
+import { makeShell } from './shell.mjs';
 
 const shellSrc = readFileSync(path.join(repoRoot, 'app', 'index.html'), 'utf8');
 const runnerSrc = readFileSync(path.join(repoRoot, 'node', 'activity-crawl.mjs'), 'utf8');
@@ -33,6 +36,24 @@ const win = {};
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/activity-crawl.js'), 'utf8'))(win);
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-activity-cache.js'), 'utf8'))(win);
 const { ActivityCrawl: C, RepoActivityCache: A } = win;
+
+// Run the runner itself over a GitHub that answers only what is listed: a value
+// as JSON, a number as a failing status, and 404 for the rest. `asked` is every
+// path it asked for, in order.
+const FETCH = `const known = JSON.parse(process.env.FAKE_GITHUB);
+globalThis.fetch = async (url) => {
+  const at = new URL(url).pathname, v = known[at] ?? 404;
+  console.error('ASKED ' + at);
+  return typeof v === 'number' ? Response.json({ message: 'refused' }, { status: v }) : Response.json(v);
+};`;
+const inRegistry = (p, doc) => ['/repos/mehrlander/web-tools-private/contents/' + p,
+  { sha: 's', encoding: 'base64', content: Buffer.from(JSON.stringify(doc)).toString('base64') }];
+const runner = (args, known) => {
+  const r = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(FETCH), 'node/activity-crawl.mjs', ...args],
+    { cwd: repoRoot, encoding: 'utf8', env: { ...GIT_ENV, GH_TOKEN: 'tkn', FAKE_GITHUB: JSON.stringify(known) } });
+  return { ...r, asked: [...r.stderr.matchAll(/^ASKED (.*)$/gm)].map((m) => m[1]) };
+};
+const estate = (...names) => inRegistry('state/configs.json', { repos: Object.fromEntries(names.map((n) => [n, { config: { estate: true } }])) });
 
 test('author refresh uses current PR heads over retained scans and keeps unresolved refs for lookup', () => {
   const body = runnerSrc.match(/^function authorRefs\(activity\) \{([\s\S]+?)^\}/m);
@@ -61,15 +82,24 @@ test('author refresh uses current PR heads over retained scans and keeps unresol
 
 // ── One crawler ────────────────────────────────────────────────────────────
 
-test('the shell delegates to the kit instead of holding its own copy', () => {
-  assert.match(shellSrc, /window\.ActivityCrawl\.crawlRepo\(repo, meta, now, \{/);
-  // A line from deep inside the moved body. Present in the shell means the
-  // extraction was undone or duplicated back in.
-  assert.doesNotMatch(shellSrc, /const branchSessions = branchWalk\?\.sessions/);
-  // The scan gate and the batched check reader moved with it, for the same
-  // reason: both have a second caller now.
-  assert.match(shellSrc, /window\.ActivityCrawl\.needsScan\(/);
-  assert.match(shellSrc, /_checkReader\(gh, ref\)\{ return window\.ActivityCrawl\.checkReader\(gh, ref\); \}/);
+test('the shell delegates to the kit instead of holding its own copy', async () => {
+  const { shell, win: page } = makeShell(), asked = [], cfg = { estate: true }, B = {}, checks = {}, stored = { hash: 'kept' };
+  const { GH } = fakeGH({
+    files: { 'state/configs.json': { repos: { 'me/r': { config: cfg } } }, 'state/activity.json': { repos: { 'me/r': stored } } },
+    answers: { '/user/repos': [{ full_name: 'me/r', pushed_at: 'P2' }] },
+  });
+  runLib(page, 'lib/kits/repo-config-cache.js', 'lib/kits/repo-activity-cache.js', 'lib/kits/crawl-runs.js');
+  Object.assign(page, { GH, TOKEN: 't', BranchStatus: B, RepoChecks: checks, ActivityCrawl: {
+    needsScan: (...a) => { asked.push(a); return 'the kit says'; },
+    crawlRepo: async (...a) => { asked.push(a); return { openPRs: [], recentCommits: [] }; },
+    checkReader: (...a) => ['the kit', ...a] } });
+  await shell._crawlActivity();
+  const [gate, [repo, meta, , { makeGH, prev, ...rest }]] = asked;
+  assert.deepEqual(gate, [stored, 'P2']);
+  assert.deepEqual([repo, meta.pushed_at, prev.repos, rest], ['me/r', 'P2', { 'me/r': stored }, { B, checks, cfg, deep: 'the kit says' }]);
+  const g = makeGH('me/r', 'dev');
+  assert.deepEqual([g.token, g.repo, g.ref], ['t', 'me/r', 'dev']);
+  assert.deepEqual(shell._checkReader('gh', 'dev'), ['the kit', 'gh', 'dev']);
 });
 
 test('the runner calls the kit, and preflights the GraphQL it needs', () => {
@@ -77,37 +107,16 @@ test('the runner calls the kit, and preflights the GraphQL it needs', () => {
   // The preflight is the whole reason this runner is safe to point at the real
   // cache: two of the crawl's reads are GraphQL, and a caller without it writes
   // a wrong entry rather than failing. A Claude Code session is that caller.
-  assert.match(runnerSrc, /api\.github\.com\/graphql/);
-  assert.match(runnerSrc, /process\.exit\(1\)/);
+  const r = runner(['--all'], { '/graphql': 403 });
+  assert.equal(r.status, 1);
+  assert.deepEqual(r.asked, ['/graphql'], 'it stops there');
+  assert.match(r.stderr, /GraphQL is unreachable \(403\)/);
 });
 
 // ── One budget ─────────────────────────────────────────────────────────────
 
-test('the kit defaults match the constants the shell documents and passes', () => {
-  const constant = (name) => {
-    const m = shellSrc.match(new RegExp(`^  ${name}: (\\d+),`, 'm'));
-    assert.ok(m, `${name} is declared in the shell`);
-    return +m[1];
-  };
-  assert.deepEqual(C.CAPS, {
-    recentCommits: constant('ACTIVITY_RECENT_COMMITS'),
-    prReach: constant('ACTIVITY_PR_REACH'),
-    scanCap: constant('ACTIVITY_SCAN_CAP'),
-    scanKeep: constant('ACTIVITY_SCAN_KEEP'),
-    errorRetry: constant('ACTIVITY_ERROR_RETRY'),
-    pathsCap: constant('ACTIVITY_PATHS_CAP'),
-  });
-});
-
-test('the shell passes each crawl cap its own constant', () => {
-  const body = shellSrc.match(/caps: \{([^}]*)\}/);
-  assert.ok(body, 'the shell passes a caps object to the crawl');
-  const want = { recentCommits: 'ACTIVITY_RECENT_COMMITS', prReach: 'ACTIVITY_PR_REACH',
-                 scanCap: 'ACTIVITY_SCAN_CAP', scanKeep: 'ACTIVITY_SCAN_KEEP',
-                 errorRetry: 'ACTIVITY_ERROR_RETRY', pathsCap: 'ACTIVITY_PATHS_CAP' };
-  for (const [key, constName] of Object.entries(want)) {
-    assert.match(body[1], new RegExp(`\\b${key}: this\\.${constName},`), `${key} passes ${constName}`);
-  }
+test('neither caller passes a budget of its own, so CI and a browser crawl at the kit\'s', () => {
+  for (const src of [shellSrc, runnerSrc]) assert.doesNotMatch(src, /\bcaps:/);
 });
 
 // ── The scan gate, now shared ──────────────────────────────────────────────
@@ -222,17 +231,21 @@ test('a compare with nothing ahead says nothing about authorship, so the walk st
   assert.equal(row.sessionsExact, false);
 });
 
-test('activity-cache skips reach.json pushes and --all gates quiet repos by pushedAt and PR watermark', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { join } = await import('node:path');
-  const { repoRoot } = await import('./bootstrap.mjs');
-  const yml = readFileSync(join(repoRoot, '.github/workflows/activity-cache.yml'), 'utf8');
+test('activity-cache skips reach.json pushes and --all gates quiet repos by pushedAt and PR watermark', () => {
+  const yml = readFileSync(path.join(repoRoot, '.github/workflows/activity-cache.yml'), 'utf8');
   assert.match(yml, /paths-ignore:[\s\S]*data\/tests\/reach\.json/, 'reach.json pushes do not trigger an extra activity crawl');
 
-  const runner = readFileSync(join(repoRoot, 'node/activity-crawl.mjs'), 'utf8');
-  assert.match(runner, /prevMaxPrUpdated/, 'runner computes prior max PR updated timestamp');
-  assert.match(runner, /wantAll\s*&&\s*prevRepo[\s\S]*prevRepo\.pushedAt\s*===\s*pushedAt\s*&&\s*!deep/, 'runner gates quiet repos in --all sweeps');
-  assert.match(runner, /\.prWatermark\(\)/, 'runner verifies PR watermark before carrying a quiet repo');
+  const at = '2026-09-19T11:00:00Z', stored = { pushedAt: at, scan: { scannedAt: '2026-09-19T12:00:00Z', branches: [{ name: 'x' }] },
+    openPRs: [{ number: 1, updatedAt: '2026-09-01T00:00:00Z' }], branchPRs: [{ number: 2, updatedAt: '2026-09-02T00:00:00Z' }] };
+  const names = ['me/quiet', 'me/pr-moved', 'me/pushed'];
+  const r = runner(['--all', '--dry-run'], { '/graphql': {}, ...Object.fromEntries([
+    estate(...names), inRegistry('state/activity.json', { repos: Object.fromEntries(names.map((n) => [n, stored])) }),
+    ...names.map((n) => ['/repos/' + n, { default_branch: 'main', pushed_at: n === 'me/pushed' ? '2026-09-20T00:00:00Z' : at }]),
+    ...names.map((n) => [`/repos/${n}/pulls`, [{ number: 2, updated_at: n === 'me/pr-moved' ? '2026-09-03T00:00:00Z' : '2026-09-02T00:00:00Z' }]]),
+  ]) });
+  assert.deepEqual([...r.stdout.matchAll(/^(\S+): unchanged/gm)].map((m) => m[1]), ['me/quiet']);
+  const crawled = names.filter((n) => r.asked.includes(`/repos/${n}/commits`));
+  assert.deepEqual(crawled, ['me/pr-moved', 'me/pushed']);
 });
 
 // ── The paths each live branch changes ─────────────────────────────────────
@@ -290,16 +303,111 @@ test('changedPaths flags a list cut by its own cap or by the compare cap', () =>
   assert.equal(BS.changedPaths([{ filename: 'a' }]).pathsCapped, false);
 });
 
-test('activity-crawl supports --git-repo and activity-cache passes the checked-out repo on push', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { join } = await import('node:path');
-  const { repoRoot } = await import('./bootstrap.mjs');
-  const yml = readFileSync(join(repoRoot, '.github/workflows/activity-cache.yml'), 'utf8');
+test('activity-crawl supports --git-repo and activity-cache passes the checked-out repo on push', () => {
+  const yml = readFileSync(path.join(repoRoot, '.github/workflows/activity-cache.yml'), 'utf8');
   assert.match(yml, /fetch-depth:\s*\$\{\{\s*github\.event_name == 'push' && '0' \|\| '1'\s*\}\}/);
   assert.match(yml, /--git-repo "\$THIS_REPO=\."/);
 
-  const runner = readFileSync(join(repoRoot, 'node/activity-crawl.mjs'), 'utf8');
-  assert.match(runner, /parseGitRepoArgs\(values\('--git-repo'\)\)/);
-  assert.match(runner, /createGitClient/);
-  assert.match(runner, /closeBatches/);
+  const { dir } = scratchRepo({ origin: true }), meta = { default_branch: 'main', pushed_at: '2026-09-19T11:00:00Z' };
+  const r = runner(['--repo', 'me/here', '--repo', 'me/away', '--git-repo', 'me/here=' + dir, '--dry-run'],
+    { '/graphql': {}, ...Object.fromEntries([estate('me/here', 'me/away')]), '/repos/me/here': meta, '/repos/me/away': meta });
+  const asks = (repo) => r.asked.some((p) => p === `/repos/${repo}/commits`);
+  assert.deepEqual([asks('me/here'), asks('me/away')], [false, true], 'the checkout answers in place of GitHub');
+  assert.match(runnerSrc, /^await closeBatches\(\);/m);
+});
+
+// ── Every read that fails leaves the stored entry as it was ────────────────
+//
+// One repository with one of everything the crawl reads, and one read refused at
+// a time. What the pass could not read is what it must not change.
+
+win.RepoChecks = loadKit('repo-checks').RepoChecks;
+win.GH = RealGH;
+const AT = Date.parse('2026-12-17T01:00:00Z');
+const REPO = 'mehrlander/widget';
+const refused = () => Object.assign(new Error('403'), { status: 403 });
+const oldBranch = (i) => ({ name: 'claude/old-' + i, date: '2026-06-0' + (1 + i) + 'T00:00:00Z', sha: 'old-' + i, subject: '' });
+// A small repository. `fail` names what is refused: a method, or `req` with the
+// start of the path asked for.
+const widget = (s, fail = '') => {
+  const no = (what) => { if (fail && what.startsWith(fail)) throw refused(); };
+  return { ago: () => '',
+    async commits() { return [{ sha: s.main, date: '2026-12-17T00:00:00Z', msg: 'work' }]; },
+    async pulls() { no('pulls'); return [{ number: 9, head: 'claude/pr', updatedAt: s.prAt }]; },
+    async branchPulls() { return { rows: [], reach: '' }; },
+    async branchesDatedSessions() { no('branches'); return { branches: [{ name: 'claude/pr', date: '2026-12-16T00:00:00Z', sha: 'pr', subject: '' }, ...s.old.map(oldBranch)], sessions: {}, ordered: true, capped: false }; },
+    async branches() { throw refused(); },
+    async compare(base, head) {
+      s.compared.push(head); no('compare ' + head);
+      return { ahead_by: s.ahead, behind_by: 1, total_commits: 1, commits: [], files: [{ filename: 'pages/a.html', status: 'modified', sha: 'x' }], merge_base_commit: { sha: 'base' } };
+    },
+    async get(p) { no('get ' + p); return { text: 'Reviewed 2026-12-01' }; },
+    async req(p) { no('req ' + p); return p.startsWith('commits') ? [] : { tree: [] }; } };
+};
+const CFG = { checks: [{ kind: 'content-date', path: 'a.md', pattern: 'Reviewed (\\S+)', staleAfterDays: 30 }] };
+const fresh = (x = {}) => ({ main: 'm1', prAt: 'u1', ahead: 1, old: [0, 1, 2], compared: [], ...x });
+const pass = async (s, prev, { fail = '', caps = {} } = {}) => {
+  s.compared.length = 0;
+  const got = await C.crawlRepo(REPO, { default_branch: 'main', pushed_at: '' }, AT, { makeGH: () => widget(s, fail), B: BS, checks: win.RepoChecks, cfg: CFG, prev, caps: { ...C.CAPS, ...caps } });
+  return A.buildCache(prev, { [REPO]: got }, new Date(AT).toISOString());
+};
+const entry = (cache) => cache.repos[REPO];
+
+test('a refused read of the open pull requests keeps the stored ones and their count', async () => {
+  const s = fresh(), one = await pass(s, null), two = await pass(s, one, { fail: 'pulls' });
+  assert.equal(entry(two).openPRs.length, 1);
+  assert.equal(entry(two).counts.openPRs, 1);
+});
+
+test('a refused compare of a pull request keeps what was known, and is asked again', async () => {
+  const s = fresh(), one = await pass(s, null);
+  Object.assign(s, { prAt: 'u2', ahead: 4 });
+  const two = await pass(s, one, { fail: 'compare claude/pr' });
+  const [pr] = entry(two).openPRs;
+  assert.deepEqual([pr.aheadBy, pr.paths], [1, ['pages/a.html']], 'the last answer, not an empty one');
+  const three = await pass(s, two);
+  assert.equal(entry(three).openPRs[0].aheadBy, 4, 'and not taken for the answer about the new head');
+  assert.equal('unread' in entry(three).openPRs[0], false);
+});
+
+test('a scan that fails after the branch list was read reports no counts', async () => {
+  const s = fresh(), one = await pass(s, null);
+  s.main = 'm2';
+  const two = await pass(s, one, { fail: 'req git/trees/main' });
+  assert.deepEqual(entry(two).counts, entry(one).counts, 'not zero branches');
+  assert.deepEqual(entry(two).scan.branches, entry(one).scan.branches);
+});
+
+test('a check whose read is refused keeps its fact, and a file that is gone says so', async () => {
+  const s = fresh(), one = await pass(s, null), two = await pass(s, one, { fail: 'get' });
+  assert.deepEqual(entry(two).checks, entry(one).checks);
+  assert.deepEqual(entry(one).checks[0].fact, { date: '2026-12-01' });
+  const first = await pass(s, null, { fail: 'get' });
+  assert.match(entry(first).checks[0].error, /^check errored/, 'with nothing stored it says it could not be read');
+  const gone = widget(s);
+  gone.get = async () => { throw Object.assign(new Error('404'), { status: 404 }); };
+  assert.equal(await C.checkReader(gone, 'main').text('a.md'), null);
+  gone.req = async () => ({ tree: [], truncated: true });
+  await assert.rejects(C.checkReader(gone, 'main').tree(), /cut the file list short/);
+});
+
+test('a branch the budget did not reach is still unscanned on the next pass, and is reached', async () => {
+  const s = fresh(), row = (cache, i) => entry(cache).scan.branches.find((b) => b.name === 'claude/old-' + i);
+  const one = await pass(s, null, { caps: { scanCap: 1 } });
+  assert.deepEqual([0, 1, 2].map((i) => row(one, i).state || 'read'), ['unscanned', 'unscanned', 'read'], 'the newest first');
+  assert.equal(entry(one).counts.scanned, 1, 'only what has been read');
+  const two = await pass(s, one, { caps: { scanCap: 1 } });
+  assert.ok(row(two, 1).group, 'the next one, though main has not moved');
+  assert.equal(entry(two).counts.scanned, 2);
+});
+
+test('a branch whose scan failed is stored as failed and tried again', async () => {
+  const s = fresh({ old: [0] }), row = (cache) => entry(cache).scan.branches.find((b) => b.name === 'claude/old-0');
+  const one = await pass(s, null, { fail: 'compare claude/old-0' });
+  assert.equal(row(one).state, 'error');
+  const two = await pass(s, one, { caps: { errorRetry: 0 } });
+  assert.equal(row(two).state, 'error', 'carried as failed, not as read');
+  const three = await pass(s, two);
+  assert.ok(row(three).group, 'and healed');
+  assert.notEqual(A.hashEntry(entry(one)), A.hashEntry({ ...entry(one), scan: { branches: entry(one).scan.branches.map(({ state, ...b }) => b) } }), 'the failure is worth a commit');
 });

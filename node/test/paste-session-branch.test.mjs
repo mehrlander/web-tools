@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeShell } from './shell.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 function fakeClipboard(text, { file = false } = {}) {
   return {
@@ -14,57 +15,59 @@ function fakeClipboard(text, { file = false } = {}) {
   };
 }
 
-test('parseBranchPaste recognizes repo@branch, github tree URLs, and assistant branches', () => {
-  const { shell } = makeShell({
-    browserStore: {
-      repo: 'mehrlander/web-tools',
-      estateRepos: [
-        { repo: 'mehrlander/web-tools' },
-        { repo: 'mehrlander/home' },
-      ],
-    },
-  });
+// A GitHub client that holds the sessions cache and nothing else.
+function cacheGH(rows) {
+  return class FakeGH {
+    async get(p) {
+      if (p === 'state/sessions.json') return { text: JSON.stringify({ rows }) };
+      throw new Error('404');
+    }
+  };
+}
+
+test('placeBranch reads repo@branch, github tree URLs, and assistant branches', () => {
+  const { shell, win } = makeShell({ browserStore: { repo: 'mehrlander/web-tools' } });
+  shell.estateRepos = [{ repo: 'mehrlander/web-tools' }, { repo: 'mehrlander/home' }];
+  const place = (text) => { const r = win.LinkRoute.branch(text); return r ? shell.placeBranch(r) : null; };
 
   // 1. Full owner/repo@branch
-  assert.deepEqual(shell.parseBranchPaste('mehrlander/web-tools@claude/some-work'), {
+  assert.deepEqual(place('mehrlander/web-tools@claude/some-work'), {
     repo: 'mehrlander/web-tools',
     name: 'claude/some-work',
   });
 
   // 2. Short repo@branch expanded from estate repos
-  assert.deepEqual(shell.parseBranchPaste('home@feat/budget'), {
+  assert.deepEqual(place('home@feat/budget'), {
     repo: 'mehrlander/home',
     name: 'feat/budget',
   });
 
   // 3. GitHub tree/branch URL
-  assert.deepEqual(shell.parseBranchPaste('https://github.com/mehrlander/web-tools/tree/claude/active-work'), {
+  assert.deepEqual(place('https://github.com/mehrlander/web-tools/tree/claude/active-work'), {
     repo: 'mehrlander/web-tools',
     name: 'claude/active-work',
   });
 
   // 4. Assistant-prefixed bare branch
-  assert.deepEqual(shell.parseBranchPaste('claude/quick-patch-1234'), {
+  assert.deepEqual(place('claude/quick-patch-1234'), {
     repo: 'mehrlander/web-tools',
     name: 'claude/quick-patch-1234',
   });
 
   // 5. Non-branches and addresses decline
-  assert.equal(shell.parseBranchPaste(''), null);
-  assert.equal(shell.parseBranchPaste('just some text'), null);
-  assert.equal(shell.parseBranchPaste('mehrlander/web-tools:docs/a.md'), null);
-  assert.equal(shell.parseBranchPaste('claude/branch\nother/line'), null);
+  assert.equal(place(''), null);
+  assert.equal(place('just some text'), null);
+  assert.equal(place('mehrlander/web-tools:docs/a.md'), null);
+  assert.equal(place('claude/branch\nother/line'), null);
 });
 
 test('pasteRoute navigates to branch detail on branch paste', async () => {
   const stamped = [];
   const { shell, events, history } = makeShell({
-    browserStore: {
-      repo: 'mehrlander/web-tools',
-      estateRepos: [{ repo: 'mehrlander/web-tools' }],
-    },
+    browserStore: { repo: 'mehrlander/web-tools' },
     win: { RepoAddress: { fromPaste: () => null } },
   });
+  shell.estateRepos = [{ repo: 'mehrlander/web-tools' }];
   // Either history call: the address is the shell's sync, which pushes a new
   // entry for a new URL and replaces only an unchanged one.
   history.replaceState = (a, b, url) => stamped.push(url);
@@ -94,27 +97,10 @@ test('pasteRoute navigates to session detail on Claude session URL paste', async
       RepoAddress: { fromPaste: () => null },
     },
   });
-  history.replaceState = (a, b, url) => stamped.push(url);
+  history.pushState = (a, b, url) => stamped.push(url);
   // Set TOKEN and GH after construction (makeShell script overrides win.TOKEN on construction)
   win.TOKEN = 'test-token';
-  win.GH = class FakeGH {
-    async get(p) {
-      if (p === 'state/sessions.json') {
-        return {
-          text: JSON.stringify({
-            rows: [
-              {
-                id: '8656253f',
-                agent: 'https://claude.ai/code/session_01Xqmvcv6DYk3xkw5zWHZqR7',
-                day: '2026-09-11',
-              },
-            ],
-          }),
-        };
-      }
-      throw new Error('404');
-    }
-  };
+  win.GH = cacheGH([{ id: '8656253f', agent: 'https://claude.ai/code/session_01Xqmvcv6DYk3xkw5zWHZqR7', day: '2026-09-11' }]);
 
   const cd = fakeClipboard('https://claude.ai/code/session_01Xqmvcv6DYk3xkw5zWHZqR7');
   const handled = await shell.pasteRoute(cd);
@@ -123,8 +109,8 @@ test('pasteRoute navigates to session detail on Claude session URL paste', async
   assert.equal(shell.view, 'sessions', 'should switch view to sessions');
   assert.ok(stamped.some(u => /item=8656253f/.test(u)), 'should stamp session ID in address bar');
 
-  const sessEvent = events.find(e => e.type === 'web-tools:open-session-detail');
-  assert.ok(sessEvent, 'should dispatch web-tools:open-session-detail');
+  const sessEvent = events.find(e => e.type === 'web-tools:open-session');
+  assert.ok(sessEvent, 'should dispatch web-tools:open-session');
   assert.equal(sessEvent.detail.id, '8656253f');
 });
 
@@ -136,18 +122,14 @@ test('pasteRoute shows toast when Claude session URL is not yet in sessions cach
     },
   });
   win.TOKEN = 'test-token';
-  win.GH = class FakeGH {
-    async get() {
-      return { text: JSON.stringify({ rows: [] }) };
-    }
-  };
+  win.GH = cacheGH([]);
 
   const cd = fakeClipboard('https://claude.ai/code/session_01UnknownSession');
   const handled = await shell.pasteRoute(cd);
 
   assert.equal(handled, true, 'session URL should be handled rather than staging as text');
   assert.equal(toasts.length, 1, 'should emit a warning toast');
-  assert.match(toasts[0].msg, /not found in sessions cache/);
+  assert.match(toasts[0].msg, /has no record in the sessions cache/);
 });
 
 test('pasteRoute declines file-carrying clipboards and multi-line content to the Stage', async () => {
@@ -174,15 +156,6 @@ test('pasteRoute declines file-carrying clipboards and multi-line content to the
 
 // A rundown hands a session over as a copy line ending in its record's short
 // id, or as the session page's link. Both open the detail deck by row id.
-function cacheGH(rows) {
-  return class FakeGH {
-    async get(p) {
-      if (p === 'state/sessions.json') return { text: JSON.stringify({ rows }) };
-      throw new Error('404');
-    }
-  };
-}
-
 // The short-id shapes themselves are tabled in link-route.test.mjs.
 
 test('pasteRoute opens session detail for a rundown copy line', async () => {
@@ -191,7 +164,7 @@ test('pasteRoute opens session detail for a rundown copy line', async () => {
     browserStore: { repo: 'mehrlander/web-tools' },
     win: { RepoAddress: { fromPaste: () => null } },
   });
-  history.replaceState = (a, b, url) => stamped.push(url);
+  history.pushState = (a, b, url) => stamped.push(url);
   win.TOKEN = 'test-token';
   win.GH = cacheGH([{ id: '8fbc1397', agent: 'https://claude.ai/code/session_011bWZz3KcA5K2WJVX6x8x8T' }]);
 
@@ -200,7 +173,7 @@ test('pasteRoute opens session detail for a rundown copy line', async () => {
   assert.equal(handled, true);
   assert.equal(shell.view, 'sessions');
   assert.ok(stamped.some(u => /item=8fbc1397/.test(u)), 'should stamp the session in the address bar');
-  const ev = events.find(e => e.type === 'web-tools:open-session-detail');
+  const ev = events.find(e => e.type === 'web-tools:open-session');
   assert.equal(ev?.detail?.id, '8fbc1397');
 });
 
@@ -223,5 +196,31 @@ test('pasteRoute explains a rundown id with no record, and lets a bare unknown i
 
   // Known, it opens.
   assert.equal(await shell.pasteRoute(fakeClipboard('56f0064f')), true);
-  assert.equal(events.filter(e => e.type === 'web-tools:open-session-detail').at(-1)?.detail?.id, '56f0064f');
+  assert.equal(events.filter(e => e.type === 'web-tools:open-session').at(-1)?.detail?.id, '56f0064f');
+});
+
+test('a dropped branch link is found among the branches the activity cache lists, or said to be missing', async () => {
+  const { shell } = makeShell({ browserStore: { repo: '' } });
+  shell.branchNames = { 'me/home': ['main', 'claude/x'] };
+  const look = (name) => shell.dropLookup({ kind: 'branch', repo: 'me/home', name });
+  const found = await look('claude/x');
+  assert.equal(found.state, 'found');
+  assert.deepEqual(found.rows, [['Branch', 'claude/x']]);
+  assert.equal((await look('claude/gone')).state, 'missing');
+});
+
+test('a sessions cache that did not read is said to be unread, not to lack the session', async () => {
+  const id = 'session_01UnknownSession', url = 'https://claude.ai/code/' + id;
+  for (const [token, GH, why] of [['tkn', fakeGH({ files: { 'mehrlander/web-tools-private:state/sessions.json': 403 } }).GH, /could not be read: .*403/], ['', fakeGH({}).GH, /needs a GitHub token/]]) {
+    const notes = [], got = [], { shell, win } = makeShell({ browserStore: { repo: '' }, win: { __note: (e, { why }) => notes.push(why) } });
+    Object.assign(win, { TOKEN: token, GH });
+    shell._fabData = () => ({ receiveDrop: (d) => got.push(d) });
+    assert.equal(await shell.pasteRoute(fakeClipboard(url)), true);
+    for (const said of [got[0].lookup, await shell.dropLookup({ kind: 'session', agent: id })]) {
+      assert.equal(said.state, 'unchecked');
+      assert.match(said.note, why);
+      assert.equal(said.link, url);
+    }
+    assert.equal(notes.filter((why) => why === 'A session was not looked up').length, token ? 2 : 0);
+  }
 });

@@ -94,3 +94,14 @@ test('a macro expands for a bare name but not for name=value', () => same(
 test('a caret negates a bracket class as an exclamation mark does', () => same(
   { '': '[^a].q foo\n' },
   ['a.q', 'b.q']));
+
+test('a bracket never matches a slash, one left open matches nothing, and a backward range is no fault', () => {
+  const [git, kit] = versus({ '': 'a[!b]c x\na[^b]c y\n/d[/]e z\nf[g w\nh[z-a] v\nk[mn] u\n' }, ['a/c', 'adc', 'abc', 'd/e', 'f[g', 'fg', 'hm', 'km', 'q/a/c']);
+  assert.deepEqual(kit, git);
+});
+
+test('a quoted pattern spells a name in UTF-8 bytes, as git writes it', () => {
+  const [git, kit] = versus({ '': '"caf\\303\\251 \\346\\227\\245.txt" x\n"tab\\there" y\n' }, ['caf\u00e9 \u65e5.txt', 'tab\there', 'cafe.txt']);
+  assert.deepEqual(kit, git);
+  assert.deepEqual(kit['caf\u00e9 \u65e5.txt'], { x: 'set' });
+});

@@ -20,7 +20,7 @@ export default async (page) => {
     window.SpeechRecognition = FakeSR;
   });
 
-  const mic = page.locator('button[title="Dictate a staged file"]');
+  const mic = page.locator('button[data-title-tip="Dictate a staged file"]');
   await mic.waitFor({ state: 'visible', timeout: 15000 });
   await mic.click();
   await page.waitForTimeout(800);

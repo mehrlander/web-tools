@@ -10,6 +10,8 @@
 // title, the lib ref it booted, whether its own FAB mounted and what that FAB
 // believes, and, for the app, whether a view switch survives a reload.
 // Chromium only; the Safari half is on the device. Not part of `npm test`.
+//
+// test:browser: skip, prints what an experiment measured, and holds nothing to it
 
 import http from 'node:http';
 import path from 'node:path';

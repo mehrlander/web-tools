@@ -4,25 +4,30 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { deckGeometry, makeWindow, runLib, until } from './bootstrap.mjs';
 
-const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/swipe-deck.js'), 'utf8'))();
-window.Element.prototype.scrollTo = function(){};
-window.Element.prototype.scrollIntoView = function(){};
+const { window } = makeWindow();
+const { swipeDeck: sd } = runLib(deckGeometry(window), 'lib/kits/swipe-deck.js');
 
 const count = () => window.document.body.querySelector('.sd-overlay [data-sd-count]');
-const open = (n) => window.swipeDeck.open({ count: n, title: 'a.md', render: (i, el) => { el.textContent = 'slide ' + i; } });
+const open = (n) => sd.open({ count: n, title: 'a.md', render: (i, el) => { el.textContent = 'slide ' + i; } });
 
-test('a deck of several shows its count at every width', () => {
+test('a deck of several shows its count at every width, and it follows the slide', async () => {
   const d = open(4);
   const el = count();
   assert.ok(el, 'the header has a count');
   assert.equal(el.textContent.replace(/\s/g, ''), '1/4');
   assert.ok(!el.classList.contains('hidden'), 'not hidden on a phone');
   assert.ok(![...el.classList].some((c) => /^(sm|md|lg):/.test(c)), 'no breakpoint gates it');
+  d.deck.go(2);
+  await until(() => el.textContent.startsWith('3'));
+  assert.equal(el.textContent, '3/4');
+  d.drop();
+});
+
+test('a deck that names its parts says what the count counts', () => {
+  const d = sd.open({ count: 6, title: 'Diagram 1 of 4', part: 'part', render: () => {} });
+  assert.equal(count().textContent, 'part 1 of 6');
   d.drop();
 });
 

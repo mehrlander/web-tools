@@ -85,6 +85,23 @@ static class GitIsolationChecks
     public static async Task Run(Action<bool, string> check)
     {
         var parent = Snapshot();
+        var readChild = Fixture("observe");
+        foreach (var name in Poisoned) readChild.Environment[name] = "fixture-override";
+        foreach (var name in new[] { "GIT_TRACE", "git_trace_pack_access", "GIT_TRACE2_EVENT", "GIT_CURL_VERBOSE" })
+            readChild.Environment[name] = "fixture-diagnostic-destination";
+        readChild.WorkingDirectory = "fixture-selected-repository";
+        var childBefore = readChild.Environment.ToDictionary(pair => pair.Key, pair => pair.Value);
+        GitIsolation.ClearInheritedEnvironment(readChild, discardTracing: true);
+        check(Poisoned.All(name => !readChild.Environment.Keys.Contains(name, StringComparer.OrdinalIgnoreCase))
+            && !readChild.Environment.Keys.Any(name => name.StartsWith("GIT_TRACE", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("GIT_CURL_VERBOSE", StringComparison.OrdinalIgnoreCase)),
+            "A selected Git child independently removes inherited repository/config redirects and tracing destinations.");
+        check(childBefore.Where(pair => !Poisoned.Contains(pair.Key, StringComparer.OrdinalIgnoreCase)
+                && !pair.Key.StartsWith("GIT_TRACE", StringComparison.OrdinalIgnoreCase)
+                && !pair.Key.Equals("GIT_CURL_VERBOSE", StringComparison.OrdinalIgnoreCase))
+                .All(pair => readChild.Environment.TryGetValue(pair.Key, out var value) && value == pair.Value)
+            && readChild.WorkingDirectory == "fixture-selected-repository" && Same(parent, Snapshot()),
+            "Child Git isolation preserves the selected repository, profile/authentication settings and launching environment.");
         var start = Fixture("clean");
         foreach (var name in Poisoned) start.Environment[name] = "fixture-override";
         foreach (var name in Retained)

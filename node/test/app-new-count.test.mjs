@@ -1,5 +1,5 @@
 // The app header's New count (app/index.html, newCount) is the floor panel's
-// New page rows not yet marked reviewed (fab.js, pagesUnreviewed), and a tap
+// New page rows not yet marked reviewed (kits/fab-new.js, pagesUnreviewed), and a tap
 // opens that page (inquiry new-badge-k5o3y2, question 7). It once also
 // counted the FAB's headlines not yet acknowledged (newsWaiting), and the app
 // opened the New page on its own while one waited (newsNotice), until
@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
 import { makeShell, page } from './shell.mjs';
 
-test('the header\'s New count is the New page\'s unreviewed rows, and the app does not open the page on its own', () => {
+test('the header\'s New count is the New page\'s unreviewed rows, and the app does not open the page on its own', async () => {
   const { shell } = makeShell();
   assert.equal(shell.newsNotice, undefined, 'no newsNotice');
   assert.equal(shell.newsWaiting, undefined, 'no headline count from the FAB');
@@ -19,21 +19,21 @@ test('the header\'s New count is the New page\'s unreviewed rows, and the app do
   assert.equal(shell.newCount, 0, 'nothing counted before the FAB is up');
   const unreviewed = [{ key: 'a' }, { key: 'b' }];
   let opened = '';
-  shell._fabData = () => ({ pagesUnreviewed: unreviewed, bottom: '', openFloor: (t) => { opened = t; } });
-  shell.newFabReady = true;
+  shell._fabData = () => ({ pagesUnreviewed: unreviewed, bottom: '', loadPages: async () => {}, openFloor: (t) => { opened = t; } });
+  await shell.loadNew();
+  assert.equal(opened, '', 'the boot read opens nothing');
   assert.equal(shell.newCount, 2, 'the FAB\'s unreviewed rows');
   shell.newOpen();
   assert.equal(opened, 'new', 'the tap opens the New page');
   assert.doesNotMatch(page, /newsNotice\(|newsWaiting|data-new-chip|data-at="new-panel"/, 'nothing reads the retired parts');
-  assert.match(page, /@click="newOpen\(\)" data-at="new-list"/, 'the header button opens the New page');
 });
 
 test('the button shares one row count across text, visibility and accessibility bindings', async () => {
   const button = page.match(/<button [^>]*data-at="new-list"[\s\S]*?<\/button>/)[0];
   const { window } = makeWindow();
   try {
-    let reads = 0;
-    window.header = { pending: 2, newFloorOpen: false,
+    let reads = 0, taps = 0;
+    window.header = { pending: 2, newFloorOpen: false, newOpen() { taps++; },
       get newCount() { reads++; return this.pending; } };
     window.document.body.innerHTML = '<div x-data="window.header">' + button + '</div>';
     const Alpine = await startAlpine(window, []);
@@ -42,6 +42,8 @@ test('the button shares one row count across text, visibility and accessibility 
     assert.equal(el.textContent.trim(), '2');
     assert.equal(el.getAttribute('aria-label'), '2 new, not yet reviewed');
     assert.equal(el.disabled, false);
+    el.click();
+    assert.equal(taps, 1, 'the button opens the New page');
     const header = Alpine.$data(el.parentElement);
     header.newFloorOpen = true;
     await tick();

@@ -56,7 +56,7 @@ await ctx.route('**/*', (route) => {
   const r = resolveCdn(url, root);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 
 const fails = [];
@@ -89,7 +89,7 @@ check(page.url().includes('view=writes'), 'and stamps the URL, so the pane has a
 
 const d = await page.evaluateHandle(() => window.Alpine.$data(document.querySelector('[x-data*="estate"]')));
 const tally = await d.evaluate(o => o.writeKindsWithCount.map(k => [k.key, k.count]));
-check(JSON.stringify(tally) === JSON.stringify([['crawl',1],['tap',1],['device',1],['session',1],['merge',1],['ci',0],['authored',0]]),
+check(JSON.stringify(tally) === JSON.stringify([['crawl',1],['tap',1],['device',1],['workflow',0],['daemon',0],['session',1],['merge',1],['ci',0],['authored',0]]),
       'every kind is counted, zeros kept, in KINDS order: ' + JSON.stringify(tally));
 
 check(await d.evaluate(o => o.writeRows.length) === 5, 'both repos fold into one stream');

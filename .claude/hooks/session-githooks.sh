@@ -2,8 +2,8 @@
 # Best-effort Claude delegate for the checkout's shared git setup.
 #
 # `.git/hooks/` is local-only and absent on clone, so this repo's pre-commit
-# guard (.githooks/pre-commit, which keeps dist/, the page catalogs, the docs
-# registry and the tracker board in lockstep with their sources) needs one line
+# guard (.githooks/pre-commit, which keeps dist/, the page catalogs and the docs
+# registry in lockstep with their sources) needs one line
 # per clone to activate.
 #
 # It is a session-*.sh file, not a .claude/settings.json entry, and that is the

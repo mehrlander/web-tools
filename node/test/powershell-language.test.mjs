@@ -6,13 +6,13 @@ import { readFileSync } from 'node:fs';
 
 const window = {};
 new Function('window', readFileSync(new URL('../../lib/kits/powershell-language.js', import.meta.url), 'utf8'))(window);
-const { inspect, compareCompanions, compareTheme, compareStructure } = window.PowerShellLanguage;
+const { inspect, compareTheme, compareStructure } = window.PowerShellLanguage;
 
 test('PowerShell outline masks comments, here-strings, multiline strings, and escaped quotes', () => {
   const source = [
     '<# function Fake-Comment {}',
-    '<# nested block #>',
-    'function Still-Comment {} #>',
+    '<# a second opening does not nest, so the next closing ends it #>',
+    'function Get-After {}',
     '$sample = @\'',
     'function Fake-Here {}',
     '$bad && Other-Bad',
@@ -30,8 +30,16 @@ test('PowerShell outline masks comments, here-strings, multiline strings, and es
   const result = inspect(source, 'Module.psm1');
   assert.equal(result.language, 'powershell');
   assert.equal(result.heuristic, true);
-  assert.deepEqual(result.symbols.map(s => [s.name, s.kind, s.line]), [['Get-Real', 'function', 14], ['$Name', 'parameter', 15]]);
+  assert.deepEqual(result.symbols.map(s => [s.name, s.kind, s.line]), [['Get-After', 'function', 3], ['Get-Real', 'function', 14], ['$Name', 'parameter', 15]]);
   assert.deepEqual(result.diagnostics, []);
+});
+
+test('the outline and the function list read the same parameters, wherever they are declared', () => {
+  const { functions } = window.PowerShellLanguage;
+  for (const source of ['function Get-A() { param($Path, $Name) }', 'function Get-A($Path, $Name) { 1 }', 'function Get-A { [CmdletBinding()] param($Path, $Name) }']) {
+    assert.deepEqual(functions(source).map(f => [f.name, f.params, f.start, f.end]), [['Get-A', ['$Path', '$Name'], 0, source.length]], source);
+    assert.equal(inspect(source).symbols[0].detail, '$Path, $Name', source);
+  }
 });
 
 test('nested parameter attributes and defaults do not create spurious parameters', () => {
@@ -71,26 +79,6 @@ test('script parameters, filters, classes, and enums have stable line addresses'
   assert.deepEqual(inspect('').symbols, []);
 });
 
-test('module, assembly, and dot-source references retain expressions without resolving them', () => {
-  const source = [
-    ". '$PSScriptRoot/One.ps1'",
-    '. "$PSScriptRoot/Two.ps1"',
-    '. $PSScriptRoot\\Three.ps1',
-    "Import-Module -Name 'Forms' -Force",
-    'Import-Module Bookmarks -Force',
-    "using module './Utilities.psm1'",
-    "Add-Type -AssemblyName 'PresentationFramework'",
-    "Add-Type -TypeDefinition 'class Fake {}'",
-    '# Import-Module Not-Real',
-    '$example = "Import-Module Also-Not-Real"',
-  ].join('\n');
-  const result = inspect(source);
-  assert.deepEqual(result.references.map(r => [r.kind, r.name, r.line]), [
-    ['dot-source', '$PSScriptRoot/One.ps1', 1], ['dot-source', '$PSScriptRoot/Two.ps1', 2], ['dot-source', '$PSScriptRoot\\Three.ps1', 3],
-    ['module', 'Forms', 4], ['module', 'Bookmarks', 5], ['module', './Utilities.psm1', 6], ['assembly', 'PresentationFramework', 7],
-  ]);
-});
-
 test('selected compatibility warnings ignore comments, literals, and here-string examples', () => {
   const source = [
     '#requires -Version 7.2',
@@ -125,6 +113,7 @@ test('ternary and null-coalescing observations skip the Where-Object alias, scop
     '$value = if ($ready) { 1 } else { 2 }',
     '$path = C:\\Temp\\out.txt; $script:total ??= 0',
     '$size = ($file.Length -gt 0) ? "$($file.Length) bytes" : \'empty\'',
+    'Write-Host Ready ? $script:name',
   ].join('\r\n');
   assert.deepEqual(inspect(source).diagnostics.map(d => [d.rule, d.line]), [
     ['ps51-ternary', 1], ['ps51-null-coalescing', 5], ['ps51-null-coalescing', 6], ['ps51-null-coalescing-assignment', 11], ['ps51-ternary', 12],
@@ -157,7 +146,6 @@ test('XAML inspection supports multiline tags, multiple tags per line, quotes, c
   assert.equal(result.language, 'xaml');
   assert.deepEqual(result.controls.map(c => [c.name, c.type, c.line]), [['MainWindow', 'Window', 5], ['SaveButton', 'Button', 7], ['Search', 'TextBox', 9], ['Status', 'TextBlock', 9]]);
   assert.deepEqual(result.resources.map(r => [r.name, r.kind]), [['AccentBrush', 'dynamic'], ['TextBrush', 'static'], ['AccentBrush', 'definition']]);
-  assert.deepEqual(result.references, [{ name: 'OnSave', kind: 'handler', line: 8, detail: 'Click' }]);
   assert.deepEqual(result.symbols.map(s => [s.name, s.kind, s.line]), [
     ['MainWindow', 'control', 5], ['SaveButton', 'control', 7], ['AccentBrush', 'DynamicResource', 8], ['Search', 'control', 9], ['Status', 'control', 9], ['TextBrush', 'StaticResource', 9], ['AccentBrush', 'x:Key', 10],
   ]);
@@ -180,40 +168,14 @@ test('the XAML outline lists each resource key once, at its first use, while eve
   assert.deepEqual(inspect('<Grid/>', 'Form.xaml').symbols, []);
 });
 
-test('companion matching requires explicit literal FindName lookups and respects WPF name casing', () => {
-  const script = [
-    "$button = $window.FindName('SaveButton')",
-    '$button.Add_Click({ Save-Report })',
-    "$wrongCase = $window.FindName('search')",
-    '$Search = 1',
-    '$Search.Add_TextChanged({})',
-    '$dynamic = $window.FindName("$prefix" + "Status")',
-    '$comment = \'$window.FindName("Fake")\'',
-    "# $window.FindName('AnotherFake')",
-  ].join('\n');
-  const xaml = '<Grid><Button Name="SaveButton"/><TextBox Name="Search"/><TextBlock Name="Status"/></Grid>';
-  const ps = inspect(script), result = compareCompanions(script, xaml);
-  assert.deepEqual(ps.references.filter(r => r.kind === 'control').map(r => r.name), ['SaveButton', 'search']);
-  assert.deepEqual(ps.references.find(r => r.kind === 'event' && r.name === '$button'), { name: '$button', kind: 'event', line: 2, detail: 'Click' });
-  assert.deepEqual(result.matched.map(c => c.name), ['SaveButton']);
-  assert.deepEqual(result.unreferenced.map(c => c.name), ['Search', 'Status']);
-  assert.deepEqual(result.missing.map(r => r.name), ['search']);
-  assert.match(result.diagnostics[0].message, /namescopes/);
-  assert.deepEqual(compareCompanions(ps, inspect(xaml, 'Form.xaml')), result);
-});
-
-test('inspection does not mutate input records or supply source-derived HTML', () => {
+test('inspection keeps a name as written and supplies no source-derived HTML', () => {
   const xaml = '<Button Name="&lt;script&gt;"/>';
-  const a = inspect(xaml, 'Form.xaml'), before = JSON.stringify(a);
-  compareCompanions(inspect(''), a);
-  assert.equal(JSON.stringify(a), before);
+  const a = inspect(xaml, 'Form.xaml');
   assert.equal(a.controls[0].name, '&lt;script&gt;');
   assert.equal(Object.hasOwn(a, 'html'), false);
 });
 
-test('event receivers are never inferred from unrelated same-name variable assignments', () => {
-  const source = "function First { $button.Add_Click({}) }\nfunction Second { $button = $window.FindName('Save') }";
-  assert.deepEqual(inspect(source).references.find(r => r.kind === 'event'), { name: '$button', kind: 'event', line: 1, detail: 'Click' });
+test('an attribute value escaped with {} draws on no resource', () => {
   assert.deepEqual(inspect('<TextBlock Text="{}{StaticResource Example}"/>', 'Form.xaml').resources, []);
 });
 

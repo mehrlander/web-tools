@@ -18,13 +18,15 @@
 //   ADDR=pane   the file list, one deck deep
 //   ADDR=file   the file deck drilled on the named path, two decks deep
 //   ADDR=miss   a path this branch does not touch: one deck deep, nothing opened
-import openList from '/home/user/web-tools/node/render/scenarios/estate-open.mjs';
+import openList from './estate-open.mjs';
+import { openEstateParts } from '../estate-parts.mjs';
 
 export default async function (page, ctx) {
   const which = process.env.ADDR || 'file';
   await openList(page, ctx);
   await page.waitForTimeout(600);
 
+  await openEstateParts(page, 'decks');
   const out = await page.evaluate(async (which) => {
     const wait = (ms) => new Promise(r => setTimeout(r, ms));
     const files = ['docs/CONVERSATION.md', 'lib/kits/file-deck.js', 'pages/branch.html'];
@@ -54,8 +56,8 @@ export default async function (page, ctx) {
     for (const [k, v] of Object.entries(extra)) p.set(k, v);
     history.replaceState({}, '', location.pathname + '?' + p.toString());
 
-    es._detailFromUrl = false;
-    es.openDetailFromUrl();
+    es._fromUrl.branches = false;
+    es.openItemFromUrl('branches');
     await wait(2600);
 
     const stack = window.swipeDeck.stack;
@@ -68,7 +70,7 @@ export default async function (page, ctx) {
       header: top?.el.querySelector('h1')?.textContent?.trim() || '',
       crumb: top?.el.querySelector('h1 + p')?.textContent?.trim() || '',
       pane: bb ? window.Alpine.$data(bb).pane : '',
-      link: (es.detailLink().split('?')[1] || ''),
+      link: (es.itemLink('branches').split('?')[1] || ''),
     };
   }, which);
 

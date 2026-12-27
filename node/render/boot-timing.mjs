@@ -4,6 +4,13 @@
 // its own.
 //
 //   node node/render/boot-timing.mjs <page...> [--runs N] [--summary <file>]
+//       [--cpu N] [--against <checkout>]
+//
+// A page may carry its own query ('app/index.html?view=activity'); with none,
+// its shot-query is used. --cpu slows the page's CPU N times. --against times
+// each page from another checkout of this repo as well, the two sides
+// alternating load by load, so a change is read against its base on the same
+// machine in the same minutes.
 //
 // Each page is loaded --runs times (default 3; the reference page, the app, at
 // least 3), one load at a time, after one discarded warm-up load, each in a
@@ -50,15 +57,16 @@ export function runnerName(browserVersion) {
 
 // The page's declared shot-query, as pages-shots and page-measures read it, so
 // a page that needs one to boot identity-free is timed in the state it is shot in.
-async function shotQuery(page) {
-  const html = await readFile(path.join(repoRoot, page), 'utf8');
+async function shotQuery(page, root = repoRoot) {
+  const html = await readFile(path.join(root, page), 'utf8');
   return html.match(/<meta\s+name="shot-query"\s+content="([^"]*)"/)?.[1] || '';
 }
 
-async function loadOnce(browser, origin, page, query) {
+async function loadOnce(browser, { origin, root = repoRoot }, page, query, cpu = 1) {
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 625 } });
   try {
     const tab = await ctx.newPage();
+    if (cpu > 1) await (await ctx.newCDPSession(tab)).send('Emulation.setCPUThrottlingRate', { rate: cpu });
     await tab.addInitScript(() => {
       document.addEventListener('alpine:initialized', () => { window.__bootAlpine = performance.now(); }, { once: true });
       // Long frames from the first script on, for the blocking figures.
@@ -73,7 +81,7 @@ async function loadOnce(browser, origin, page, query) {
       }
     });
     const reqs = [];
-    await guardAndRecord(tab, { origin, root: repoRoot, reqs });
+    await guardAndRecord(tab, { origin, root, reqs });
     // In flight and last finish, in page time, so settled shares the clock of
     // the navigation marks. requestfinished fires for fulfilled routes too.
     let inflight = 0, lastChange = Date.now();
@@ -118,41 +126,50 @@ async function loadOnce(browser, origin, page, query) {
  * One discarded load of the first page comes before any timed one, so no
  * figure carries the browser's first navigation or a cold read from disk (an
  * untimed first load of the app once took 15 s against 4 s for the next).
+ * With `against`, another checkout, each page gives two rows, that checkout's
+ * first, and the loads alternate between the two.
  */
-export async function timeBoots(pages, { runs = 3, reference = REFERENCE, referenceRuns = Math.max(runs, 3), log = () => {} } = {}) {
+export async function timeBoots(pages, { runs = 3, reference = REFERENCE, referenceRuns = Math.max(runs, 3), cpu = 1, against = null, log = () => {} } = {}) {
   const list = reference ? [reference, ...pages.filter(p => p !== reference)] : [...pages];
-  const { origin, close } = await serveRepo(repoRoot);
+  const sides = [{ root: repoRoot, note: '' }];
+  if (against) { sides[0].note = ' (this checkout)'; sides.unshift({ root: path.resolve(against), note: ' (against)' }); }
+  for (const side of sides) Object.assign(side, await serveRepo(side.root));
   const browser = await launch({ args: ['--no-sandbox'] });
   const rows = [];
+  const query = async (page, side) => page.includes('?') ? page.slice(page.indexOf('?') + 1) : shotQuery(page, side.root);
+  const file = page => page.split('?')[0];
   try {
-    if (list.length) await loadOnce(browser, origin, list[0], await shotQuery(list[0])).catch(() => {});
+    if (list.length) for (const side of sides) await loadOnce(browser, side, file(list[0]), await query(list[0], side), cpu).catch(() => {});
     for (const page of list) {
       try {
-        const query = await shotQuery(page);
-        const loads = [];
+        const loads = sides.map(() => []);
         const n = page === reference ? referenceRuns : runs;
-        for (let i = 0; i < n; i++) loads.push(await loadOnce(browser, origin, page, query));
-        const summary = summarize(loads);
-        rows.push({ page, loads, summary });
-        log(`boot ${page}: load ${Math.round(summary.load)} ms, settled ${Math.round(summary.settled)} ms, ` +
-          `${summary.longFrames ?? '?'} long frame(s), blocking ${Math.round(summary.blockingMs ?? NaN)} ms (${loads[0]?.frameType || 'no frame entries'})`);
+        for (let i = 0; i < n; i++)
+          for (const [k, side] of sides.entries()) loads[k].push(await loadOnce(browser, side, file(page), await query(page, side), cpu));
+        for (const [k, side] of sides.entries()) {
+          const summary = summarize(loads[k]);
+          rows.push({ page: page + side.note, loads: loads[k], summary });
+          log(`boot ${page}${side.note}: load ${Math.round(summary.load)} ms, settled ${Math.round(summary.settled)} ms, ` +
+            `${summary.longFrames ?? '?'} long frame(s), blocking ${Math.round(summary.blockingMs ?? NaN)} ms (${loads[k][0]?.frameType || 'no frame entries'})`);
+        }
       } catch (e) {
         rows.push({ page, error: String(e.message || e).split('\n')[0].slice(0, 160) });
         log(`boot ${page}: failed, ${e.message}`);
       }
     }
-    return { runner: runnerName(browser.version()), reference, rows };
+    return { runner: runnerName(browser.version()) + (cpu > 1 ? `, CPU slowed ${cpu} times` : ''), reference, rows };
   } finally {
     await browser.close();
-    close();
+    for (const side of sides) side.close();
   }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const args = process.argv.slice(2);
   const opt = name => { const i = args.indexOf(name); return i < 0 ? null : args.splice(i, 2)[1]; };
-  const runs = +(opt('--runs') || 3), summaryFile = opt('--summary');
-  const result = await timeBoots(args, { runs, log: m => console.error(m) });
+  const runs = +(opt('--runs') || 3), summaryFile = opt('--summary'), cpu = +(opt('--cpu') || 1), against = opt('--against');
+  // Against another checkout the pair is the comparison, so no reference page.
+  const result = await timeBoots(args, { runs, cpu, against, ...(against ? { reference: null } : {}), log: m => console.error(m) });
   const md = bootTable(result.rows, result);
   if (summaryFile) await appendFile(summaryFile, md);
   console.log(md);

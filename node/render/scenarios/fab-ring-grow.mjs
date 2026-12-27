@@ -14,6 +14,8 @@
 // top. It throws where an item leaves the window, two items overlap, the
 // stage or size read is not the one the travel should reach, or a veil or
 // grid from the retired third stage is drawn.
+//
+// test:browser: app/index.html --width 390 --height 844
 
 import path from 'node:path';
 

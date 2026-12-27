@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text;
 using WebTools.Desktop;
 
 if (CommandChecks.RunFixture(args)) return;
@@ -16,6 +17,12 @@ void Check(bool condition, string message) {
 if (args.Contains("--companion-navigation-only")) {
     DesktopCompanionChecks.Run(Check);
     Console.WriteLine($"{passed} focused Companion navigation checks passed.");
+    return;
+}
+if (args.Contains("--result-output-only")) {
+    PhoneChecks.Run(Check);
+    await PhoneChecks.RunOutputChecks(Check);
+    Console.WriteLine($"{passed} focused result metadata and output checks passed.");
     return;
 }
 if (args.Contains("--git-isolation-only")) {
@@ -136,6 +143,13 @@ try {
     await File.WriteAllTextAsync(Path.Combine(seed, "errands/results/test-1.json"), done.GetRawText());
     await File.WriteAllTextAsync(Path.Combine(seed, "errands/claims/test-1.json"), claim.GetRawText());
     await File.WriteAllTextAsync(Path.Combine(seed, "errands/output/test-1/report.txt"), "Fixture output");
+    await File.WriteAllTextAsync(Path.Combine(seed, "errands/output/test-1/plan.json"), "{\"ready\":true}");
+    await File.WriteAllTextAsync(Path.Combine(seed, "errands/output/test-1/stderr.log"), "");
+    Directory.CreateDirectory(Path.Combine(seed, "errands/output/test-1/nested"));
+    await File.WriteAllTextAsync(Path.Combine(seed, "errands/output/test-1/nested/report ü.md"), "# A committed report");
+    await File.WriteAllTextAsync(Path.Combine(seed, "errands/output/test-1/report.html"), "<h1>Unsafe inline</h1>");
+    Directory.CreateDirectory(Path.Combine(seed, "errands/output/orphan"));
+    await File.WriteAllTextAsync(Path.Combine(seed, "errands/output/orphan/private.txt"), "No matching errand");
     await File.WriteAllTextAsync(Path.Combine(seed, "worker.txt"), "Committed worker file");
     Directory.CreateDirectory(Path.Combine(seed, "state"));
     var cacheAt = DateTimeOffset.UtcNow.ToString("O");
@@ -185,6 +199,42 @@ try {
         "An unchanged revision refresh advances successful sync time without rewriting the published capture time.");
     Check(reader.RequestRetry() is { Status: 429, RetryAfterSeconds: > 0 }, "Repeated manual sync requests respect a bounded cooldown.");
     Check(live.Errands.Single(j => j.Id == "test-1") is { State: "complete", HasOutput: true }, "Output presence and a result survive an old claim in Git.");
+    var outputCatalog = await reader.ResultFiles(live, "test-1");
+    Check(outputCatalog.Status == 200 && outputCatalog.Value is { Files.Count: 5 }
+        && outputCatalog.Value.Files.Any(file => file.Path == "nested/report ü.md"),
+        "A selected real Git revision enumerates five owned files, including nested Unicode names and empty stderr.");
+    Check((await reader.ResultFiles(live, "orphan")).Status == 404
+        && (await reader.ResultFiles(live, "codex-1")).Status == 404
+        && (await reader.ResultFiles(live, "../test-1")).Status == 400,
+        "Orphan output directories, queued requests and invalid IDs cannot authorize result-file access.");
+    await File.WriteAllTextAsync(Path.Combine(checkout, "errands/output/test-1/report.txt"), "Uncommitted replacement");
+    var outputReader = new ErrandOutputReader(checkout);
+    var traceDestination = Path.Combine(fixture, "unexpected-git-trace.txt");
+    var outputOverrides = new Dictionary<string, string> {
+        ["GIT_DIR"] = Path.Combine(fixture, "wrong-git-directory"),
+        ["GIT_WORK_TREE"] = Path.Combine(fixture, "wrong-working-tree"),
+        ["GIT_INDEX_FILE"] = Path.Combine(fixture, "wrong-index"),
+        ["GIT_OBJECT_DIRECTORY"] = Path.Combine(fixture, "wrong-objects"),
+        ["GIT_ALTERNATE_OBJECT_DIRECTORIES"] = Path.Combine(fixture, "wrong-alternates"),
+        ["GIT_CONFIG_COUNT"] = "1", ["GIT_CONFIG_KEY_0"] = "core.worktree",
+        ["GIT_CONFIG_VALUE_0"] = Path.Combine(fixture, "wrong-config-tree"),
+        ["GIT_TRACE"] = traceDestination, ["GIT_TRACE2_EVENT"] = traceDestination
+    };
+    var outputEnvironment = outputOverrides.Keys.ToDictionary(name => name, Environment.GetEnvironmentVariable);
+    (int Status, ErrandOutputContent? Value) immutableOutput;
+    try {
+        foreach (var entry in outputOverrides) Environment.SetEnvironmentVariable(entry.Key, entry.Value);
+        immutableOutput = await outputReader.Open(outputCatalog.Value!, "report.txt", false);
+        Check(outputOverrides.All(entry => Environment.GetEnvironmentVariable(entry.Key) == entry.Value)
+            && !File.Exists(traceDestination),
+            "A real selected output read isolates late inherited Git redirects/configuration and tracing without changing the caller or writing diagnostics.");
+    } finally {
+        foreach (var entry in outputEnvironment) Environment.SetEnvironmentVariable(entry.Key, entry.Value);
+    }
+    Check(immutableOutput.Status == 200 && Encoding.UTF8.GetString(immutableOutput.Value!.Bytes) == "Fixture output"
+        && (await outputReader.Open(outputCatalog.Value!, "stderr.log", false)).Value is { Bytes.Length: 0 },
+        "Selected output bytes come from immutable blobs rather than the checkout's local replacement, and an empty blob remains readable.");
+    await File.WriteAllTextAsync(Path.Combine(checkout, "errands/output/test-1/report.txt"), "Fixture output");
     Check(statusBefore == await Commands.Text("git", ["status", "--porcelain"], checkout)
         && headBefore == await Commands.Text("git", ["rev-parse", "HEAD"], checkout)
         && await File.ReadAllTextAsync(Path.Combine(checkout, "worker.txt")) == "Uncommitted worker edit",
@@ -330,6 +380,7 @@ await CommandChecks.Run(Check);
 await GitIsolationChecks.Run(Check);
 await SyncHealthChecks.Run(Check);
 PhoneChecks.Run(Check);
+await PhoneChecks.RunOutputChecks(Check);
 ContextLinkChecks.Run(Check);
 LocalWorkChecks.Run(Check);
 CheckpointChecks.Run(Check);

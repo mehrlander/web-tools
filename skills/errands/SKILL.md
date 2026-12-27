@@ -7,7 +7,21 @@ description: "File an errand when a session needs something it cannot reach itse
 
 ## Premise
 
-The owner's work runs on several machines, listed in [`docs/machines.md`](https://github.com/mehrlander/web-tools/blob/main/docs/machines.md): Claude in the Anthropic cloud, Gemini and Codex on the Lenovo, the owner's browser and iPhone, and GitHub's runners. A cloud session cannot call Gemini or open a file on the Lenovo. An errand reaches them: a request file committed to web-tools-private's `background` branch. Gemini, Codex, another Claude session or the owner takes it and answers with a result file beside it. On the Lenovo, a polling process, the daemon, takes the Gemini errands.
+The owner's work runs on several machines, listed in [`docs/machines.md`](https://github.com/mehrlander/web-tools/blob/main/docs/machines.md): Claude in the Anthropic cloud, Gemini and Codex on the Lenovo, the owner's browser and iPhone, and GitHub's runners. A cloud session cannot call Gemini or open a file on the Lenovo. An errand reaches them: a request file committed to web-tools-private's `background` branch. On the Lenovo, a polling process, the daemon, takes the Gemini errands.
+
+How an errand for Gemini, Codex, Claude or the owner travels from request to result:
+
+```mermaid
+flowchart LR
+  s["The filer"] -->|"files"| req["requests/#lt;id#gt;.json<br/>on the background branch"]
+  req -->|"lenovo-daemon"| d["The daemon on the Lenovo<br/>calls Gemini"]
+  req -->|"codex-errand or claude-errand"| a["Codex or a Claude session"]
+  req --> o["The owner<br/>on the Web Tools Stage"]
+  d --> res["results/#lt;id#gt;.json<br/>beside the request"]
+  a --> res
+  o --> res
+  res -->|"read back"| s
+```
 
 ## Resources
 

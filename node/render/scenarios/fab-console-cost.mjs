@@ -15,6 +15,8 @@
 // should, opens the drawer, and asserts the two properties that make the cost
 // flat: nothing built while the console is closed, and the retained set
 // bounded however much arrives.
+//
+// test:browser: pages/audit-render.html --width 430 --touch
 
 export default async function (page) {
   await page.waitForSelector('[aria-label="Web-tools panel"]', { timeout: 20000 });

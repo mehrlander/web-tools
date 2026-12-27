@@ -6,6 +6,7 @@
 // look id to show the walkthrough icon.
 //
 //   npm run shot -- pages/walkthrough.html --script node/render/scenarios/fab-page-changes.mjs
+import { fabParts } from '../fab-parts.mjs';
 
 const ROWS = [
   [1472, 'drag-splitter: one name, an Alpine component, and the open list-detail form', 'Gives the draggable line between two areas one name, drag-splitter, adds an Alpine dragSplitter component over the engine kit, and opens Linked Swiper\'s list-detail form.', '3w ago', 'seeded-look'],
@@ -16,6 +17,7 @@ const ROWS = [
 
 export default async (page) => {
   await page.waitForFunction(() => window.Alpine && document.querySelector('[x-data^="fab"]'), null, { timeout: 15000 });
+  await fabParts(page);
   await page.evaluate((rows) => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab"]'));
     // Loopback serving gives the fab no repo or path; name the page's own.

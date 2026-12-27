@@ -13,3 +13,4 @@ download,ph-download-simple,Download,no,\bdownload\b,ph-download,saves this item
 refresh,ph-arrows-clockwise,Refresh,no,\brefresh\b|\breload\b|\brescan\b|read again|re-read|re-fetch|check again,ph-arrow-clockwise,reads this item's source again
 edit,ph-pencil-simple,Edit,no,\bedit\b|\breword\b,,opens this item for editing
 delete,ph-trash,Delete,no,\bdelete\b,,removes this item for good
+add-note,ph-note-pencil,Add a note,no,\b(add|write)\b.*\bnote|^notes$|\bjot\b|annotat,,"opens a note on this item, to write one or read those written"

@@ -17,9 +17,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, mount, repoRoot, runLib, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const REPO = 'acme/widgets';
 
@@ -37,20 +38,10 @@ const compare = {
   ],
 };
 
-// The options travel through a global rather than an object literal in the
-// x-data attribute, the way the app's branch deck passes them: the test needs
-// a reference to the very object the component closed over, since `onSubject`
-// is the half under test here.
-const { window, problems } = makeWindow({
-  html: `<!doctype html><html><body><div id="m"
-           x-data="branchBrief(window.__opts)"></div></body></html>`,
-});
+// Held as a reference, since a case gives the object the component closed over
+// an `onSubject`.
+const { window, problems } = makeWindow();
 const optsRef = { repo: REPO, branch: 'feat/x', base: 'main' };
-window.__opts = optsRef;
-
-for (const f of ['lib/kits/repo-address.js', 'lib/kits/branch-status.js', 'lib/kits/branch-brief.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, f), 'utf8'))(window);
-}
 
 // The loader, as the page arranges it: a kit named on demand is evaluated into
 // this window. Anything the fixture has no file for resolves rather than
@@ -60,34 +51,26 @@ window.gh = {
   ref: 'feat/x',
   load: async (spec) => {
     loaded.push(spec);
-    const p = path.join(repoRoot, 'lib', spec);
-    if (existsSync(p)) new window.Function('window', readFileSync(p, 'utf8'))(window);
+    if (existsSync(path.join(repoRoot, 'lib', spec))) runLib(window, 'lib/' + spec);
   },
 };
 
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || ''; }
-  async compare() { return compare; }
-  async req() { return []; }
-  async get() { return { text: 'x' }; }
-}
-window.GH = FakeGH;
+const gh = fakeGH({
+  files: Object.fromEntries(compare.files.map(f => [f.filename, 'x'])),
+  answers: { 'compare/**': compare, pulls: [], commits: [] },
+});
+window.GH = gh.GH;
 window.TOKEN = 'tkn';
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-const { default: collapse } = await import('@alpinejs/collapse/dist/module.esm.js');
-window.Alpine = Alpine;
-Alpine.plugin(collapse);
-for (const p of ['lib/alpine-bundle.js', 'lib/alpineComponents/repo.js',
-                 'lib/alpineComponents/file-review.js', 'lib/alpineComponents/branch-brief.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
-}
-Alpine.start();
-await tick(8);
-
-const data = () => Alpine.$data(window.document.getElementById('m'));
 const subject = () => window.__tossSubject;
+const showing = (p) => until(() => subject()?.path === p, p + ' to be announced');
+await startAlpine(window, ['lib/kits/branch-status.js', 'lib/kits/branch-brief.js', 'lib/alpine-bundle.js',
+  'lib/alpineComponents/repo.js', 'lib/alpineComponents/file-review.js', 'lib/alpineComponents/branch-brief.js'], { plugins: ['collapse'] });
+// What the page around the view was showing, before the view claims the subject.
+const BEFORE = window.__tossSubject = { path: 'pages/branch.html' };
+const { data: view } = await mount(window, 'branchBrief', { props: optsRef });
+await showing('docs/b.md');
+const data = () => view;
 
 test('the strip announces the document it is showing, not the page holding it', () => {
   const d = data();
@@ -118,12 +101,10 @@ test("the route says in-document, so the drawer offers no deployed twin", () => 
 test('moving to the next document moves the subject', async () => {
   const d = data();
   d.go(1);
-  await tick(4);
   assert.equal(d.at, 1);
-  assert.equal(subject().path, 'docs/c.md');
+  await showing('docs/c.md');
   d.go(0);
-  await tick(4);
-  assert.equal(subject().path, 'docs/b.md', 'and back');
+  await showing('docs/b.md');
 });
 
 test('a deck over the page owns the subject, so the strip underneath stays quiet', async () => {
@@ -144,8 +125,7 @@ test('a deck over the page owns the subject, so the strip underneath stays quiet
   }
   // And it resumes once the deck is gone, rather than staying stuck.
   d.go(0);
-  await tick(4);
-  assert.equal(subject().path, 'docs/b.md');
+  await showing('docs/b.md');
 });
 
 test('framed, it reports upward instead of announcing', async () => {
@@ -162,10 +142,9 @@ test('framed, it reports upward instead of announcing', async () => {
   d.framed = true;
   try {
     d.go(1);
-    await tick(4);
+    await until(() => heard.length, 'the host to be told');
     assert.equal(subject().path, before, 'the channel was not touched');
     const last = heard[heard.length - 1];
-    assert.ok(last, 'but the host was told');
     assert.equal(last.path, 'docs/c.md', 'and told which document');
     assert.equal(last.base, 'main');
     assert.equal(last.route, 'deck');
@@ -185,7 +164,7 @@ test('framed with nothing reviewable, the host is told so rather than left holdi
   d.framed = true;
   try {
     d.setFileState('missing');
-    await tick(4);
+    await until(() => heard.length, 'the host to be told');
     assert.equal(d.reviewableFiles.length, 0);
     assert.equal(heard[heard.length - 1], null, 'null, not silence');
   } finally {
@@ -203,20 +182,19 @@ test('nothing reviewable hands the drawer back to the page', async () => {
   d.setFileState('missing');
   await tick(4);
   assert.equal(d.reviewableFiles.length, 0, 'fixture: the filter empties the strip');
-  assert.equal(subject(), null,
+  assert.equal(subject(), BEFORE,
     'the subject is released rather than naming a document off screen');
   d.setFileState('missing');
-  await tick(4);
-  assert.equal(subject().path, 'docs/b.md', 'and claimed again when the strip refills');
+  await showing('docs/b.md');
 });
 
 test('destroy puts back whatever the subject was before this view claimed it', async () => {
   const d = data();
-  assert.ok(subject(), 'claimed');
+  assert.equal(subject().path, 'docs/b.md', 'claimed');
   d.destroy();
-  assert.equal(subject(), null, 'released');
+  assert.equal(subject(), BEFORE, 'released');
   d.destroy();                      // releasing twice is a no-op
-  assert.equal(subject(), null);
+  assert.equal(subject(), BEFORE);
 });
 
 test('mounting the branch view is quiet', () => {

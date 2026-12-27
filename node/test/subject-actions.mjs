@@ -25,7 +25,9 @@ import { resolveCdn, typeFor } from '../render/cdn.mjs';
 import { repoRoot as root } from '../repo-root.mjs';
 import { launch as launchChromium } from '../render/chromium.mjs';
 
-const REF = 'main';
+// A ref no checkout holds, so the harness answers it from the working tree. A
+// real branch name is read from git, and `main` there is not the code under test.
+const REF = 'working-tree';
 const ADDR = `gh=mehrlander/web-tools@${REF}:pages/toss-render.html` +
              `#gh=mehrlander/web-tools@${REF}:pages/word-select.html`;
 
@@ -61,7 +63,7 @@ await page.route('**/*', route => {
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 page.on('pageerror', e => console.log(`  [pageerror] ${e.message}`));
 
@@ -83,6 +85,21 @@ try {
   // reader's would: on the shell, not in the frame that fills the viewport.
   await page.click('[aria-label="Web-tools panel"]');
   await page.waitForTimeout(1200);
+
+  // The drawer opens on the innermost page, which is what the reader is looking
+  // at. That page here offers no actions; the renderer it sits in does, and a
+  // reader aims at it from the layer strip.
+  const layers = await page.evaluate(() => {
+    const el = [...document.querySelectorAll('[x-data]')]
+      .find(e => (e.getAttribute('x-data') || '').startsWith('fab'));
+    const d = window.Alpine.$data(el);
+    return { at: d.layerIndex, paths: d.layers.map(L => L.path) };
+  });
+  ok('the layer strip lists shell, inner renderer and page, aimed at the page',
+     layers.at === 2 && layers.paths.join() === 'pages/toss-render.html,pages/toss-render.html,pages/word-select.html',
+     JSON.stringify(layers));
+  await page.locator('button[\\@click="selectLayer(i)"]').nth(1).click();
+  await page.waitForTimeout(300);
 
   const grid = await page.evaluate(() => {
     const el = [...document.querySelectorAll('[x-data]')]

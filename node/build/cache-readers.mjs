@@ -35,7 +35,8 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { readCorpus, APP_DIRS, APP_EXT } from './docs-reach.mjs';
+import { readCorpus, stripComments, APP_DIRS, APP_EXT } from './docs-reach.mjs';
+import { stripModels } from './view-models.mjs';
 
 const STATE_VIEW = 'lib/alpineComponents/state-view.js';
 // The shell: it writes these files rather than consuming them.
@@ -113,7 +114,9 @@ export function readSources(repoRoot) {
  * @returns {Map<string, string[]>}
  */
 export function deriveReaders(repoRoot, sources) {
-  const app = readCorpus(repoRoot, APP_DIRS, APP_EXT, true);
+  // Read whole, then drop each view's data-model declaration (view-models.mjs),
+  // which names a path without reading it, before the comments that mark it go.
+  const app = readCorpus(repoRoot, APP_DIRS, APP_EXT).map(([p, t]) => [p, stripComments(stripModels(t))]);
   const out = new Map();
   for (const s of sources) {
     out.set(s.key, !s.path ? [] : app

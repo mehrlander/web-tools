@@ -305,7 +305,7 @@ function shorter() {
         if (gz) {
           payload = ShorterPayload.read(await this.gunzipB64url(gz));
         } else {
-          const spec = ShorterPayload.parseSpec(src);
+          const spec = RepoAddress.parse(src);
           payload = ShorterPayload.read(await this.fetchSpec(spec, src), { name: spec ? spec.path : src });
         }
         this.original = payload.original;

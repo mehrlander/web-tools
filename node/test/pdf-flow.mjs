@@ -22,8 +22,9 @@
 //   2. down over a page moves the pages and leaves the document deck alone
 //   3. each document still pages itself (the neighbour's pager is not driven)
 //   4. the workbench handoff carries the page the reader is on, per document
-//   5. the chrome steps aside while reading down and comes back on the way up,
-//      on a tap, and on the next document, without being dropped
+//   5. the chrome steps aside while reading down and comes back on the way up
+//      and on the next document, without being dropped; a tap on the page
+//      leaves it where it is, both ways
 //   6. ONE header names the file, not two: the deck's title is the file being
 //      read, so the viewer inside the slide draws none
 //
@@ -118,7 +119,7 @@ await page.route('**/*', route => {
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 page.on('pageerror', e => { console.log(`  [pageerror] ${e.message}`); failures.push('pageerror'); });
 
@@ -215,7 +216,7 @@ try {
       subtitle: flex?.children[1]?.textContent || '',
       viewerHeaderShown: vis(document.querySelector('[data-reader-slide="0"] [data-sd-chrome]')),
       actions: [...document.querySelectorAll('.sd-header button')]
-        .map(b => (b.getAttribute('title') || '')).filter(Boolean),
+        .map(b => (b.getAttribute('data-title-tip') || b.getAttribute('title') || '')).filter(Boolean),
     };
   });
   // The file is named ONCE. It was named twice for as long as the viewer drew
@@ -266,8 +267,6 @@ try {
   ok('scrolling back up returns it', s.chrome.shown === true, JSON.stringify(s.chrome));
   ok('the slide\'s header with it', s.chrome.slideShown === true, JSON.stringify(s.chrome));
 
-  // A tap is the other way back, and it is one-way: it can never take a
-  // control away from under a finger already reaching for one.
   await overPage(0, 900);
   s = await state();
   ok('away again', s.chrome.shown === false, JSON.stringify(s.chrome));
@@ -287,37 +286,38 @@ try {
   s = await state();
   ok('the start of another swipe leaves it away', s.chrome.shown === false, JSON.stringify(s.chrome));
 
-  // The tap itself, which on touch arrives as a click only when the gesture
-  // did not scroll.
+  // NOR IS A TAP A TOGGLE. It was until b6a1d27f8: a viewer owns its taps, since
+  // most readings are worked with (a cell, a row, a selection), and each tap
+  // took the header away or brought it back. The way back is up the page.
   const tap = (sel) => page.evaluate((q) => {
-    document.querySelector(q).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const at = [...document.querySelectorAll('[data-reader-slide]')].find(el => {
+      const r = el.getBoundingClientRect(); return r.left >= -1 && r.left < innerWidth / 2;
+    });
+    at.querySelector(q).dispatchEvent(new MouseEvent('click', { bubbles: true }));
   }, sel);
-  await tap('[data-reader-slide] [data-pdf="stage"]');
+  await tap('[data-pdf="stage"]');
   await page.waitForTimeout(300);
   s = await state();
-  ok('a real tap brings it back', s.chrome.shown === true, JSON.stringify(s.chrome));
-
-  // AND TAKES IT AWAY AGAIN. The tap is a toggle rather than a restore,
-  // because scrolling is the only other way in and a document too short to
-  // scroll has none: a one-page Letter PDF at phone width does not scroll at
-  // all, and three of the eight R1 submittals are one page.
-  await tap('[data-reader-slide] [data-pdf="stage"]');
+  ok('a tap on the page leaves it away', s.chrome.shown === false, JSON.stringify(s.chrome));
+  const pageWas = s.pageAt;
+  await tap('[data-pdf="next"]');
+  // The pager glides to the page; what follows is read once it has landed.
+  await page.waitForFunction((was) => {
+    const root = [...document.querySelectorAll('[data-reader-slide] [data-pdf="root"]')].find(el => {
+      const r = el.getBoundingClientRect(); return r.left >= -1 && r.left < innerWidth / 2; });
+    const at = Math.round(root.__pdfFlow.scroller.scrollTop), still = window.__pdfAt === at && root.__pdfFlow.active() > was;
+    window.__pdfAt = at;
+    return still;
+  }, pageWas, { polling: 250, timeout: 10000 });
+  s = await state();
+  ok('and so does one on the pager', s.chrome.shown === false, JSON.stringify(s.chrome));
+  await overPage(0, -400);
+  s = await state();
+  ok('up the page brings it back', s.chrome.shown === true, JSON.stringify(s.chrome));
+  await tap('[data-pdf="stage"]');
   await page.waitForTimeout(300);
   s = await state();
-  ok('and a second tap puts it away', s.chrome.shown === false, JSON.stringify(s.chrome));
-
-  // A control is not the document. The pdf pager sits OVER the page rather
-  // than in either band, so without this its arrows would take the chrome away
-  // as the reader reached for the next page.
-  await tap('[data-reader-slide] [data-pdf="next"]');
-  await page.waitForTimeout(400);
-  s = await state();
-  ok('but tapping the pager is not tapping the document', s.chrome.shown === false,
-     JSON.stringify(s.chrome));
-  await tap('[data-reader-slide] [data-pdf="stage"]');
-  await page.waitForTimeout(300);
-  s = await state();
-  ok('and the document tap still works after it', s.chrome.shown === true, JSON.stringify(s.chrome));
+  ok('and a tap does not take it away', s.chrome.shown === true, JSON.stringify(s.chrome));
 
   console.log('the workbench handoff is per document and per page:');
   await overPage(0, 1400);

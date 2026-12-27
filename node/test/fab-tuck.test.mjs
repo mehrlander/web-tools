@@ -1,24 +1,20 @@
 // fab-tuck.test.mjs — the FAB's tuck: the launcher steps aside into a handle
 // in the corner while a page's mark pad (lib/kits/mark-pad.js) is up, or when
-// the menu's Hide asks, and a tap on the handle brings it back.
+// it is dragged into the corner, and a tap on the handle brings it back.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, mount } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
-const Alpine = await startAlpine(window, [
+await startAlpine(window, [
   'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
 async function mountFab() {
-  const host = doc.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/text-lab.html"></div>';
-  doc.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return { d: Alpine.$data(host.firstElementChild), host };
+  const { el: host, data: d } = await mount(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/text-lab.html"></div>');
+  return { d, host };
 }
 
 // A page's mark pad stands in the launcher's column, so while it is up the
@@ -34,11 +30,12 @@ test('a page’s mark pad tucks the launcher into its corner, and a tap brings i
     assert.equal(d.tuckNow, true);
     assert.equal(root.style.getPropertyValue('--mark-pad-bottom'), '34px', 'the pad is told to come down, to just above the handle');
     d.deckFloor = () => 57;
-    root.setAttribute('data-deck-open', ''); await tick(2); await new Promise(r => window.setTimeout(r, 40));
+    root.setAttribute('data-deck-open', ''); 
+    // Over an open deck the handle stays in the corner.
+    await until(() => root.style.getPropertyValue('--mark-pad-bottom') === '65px', 'the pad to stand above the deck\'s footer');
     assert.equal(d.deckOpen, true);
-    assert.equal(root.style.getPropertyValue('--mark-pad-bottom'), '65px', 'over an open deck the handle stays in the corner, and the pad stands above the footer');
-    root.removeAttribute('data-deck-open'); await tick(2); await new Promise(r => window.setTimeout(r, 40));
-    assert.equal(root.style.getPropertyValue('--mark-pad-bottom'), '34px');
+    root.removeAttribute('data-deck-open');
+    await until(() => root.style.getPropertyValue('--mark-pad-bottom') === '34px', 'the pad to come down again');
     const tab = host.querySelector('[data-fab-tab]');
     assert.ok(tab, 'the handle takes a tap of its own');
     assert.match(tab.className, /rounded-tl-2xl/, 'a pull tab: rounded on its inner corner only');
@@ -92,10 +89,9 @@ test('a pad that came up before the launcher still tucks it', async () => {
 });
 
 // A drag that presses the launcher against the right edge and the bottom
-// together tucks it, as Hide does; it dims and shrinks on arriving there, so
+// together tucks it; it dims and shrinks on arriving there, so
 // the release is a choice, and it comes back to where the drag began.
 const ev = (type, x, y) => ({ type, button: 0, pointerId: 1, clientX: x, clientY: y, currentTarget: { setPointerCapture() {} } });
-const wait = (ms) => new Promise(r => window.setTimeout(r, ms));
 
 test('a drag into the corner tucks the launcher, and the handle brings it back to where the drag began', async () => {
   const { d, host } = await mountFab();
@@ -150,15 +146,12 @@ test('the launcher travels into the handle and back out, and does not where moti
     assert.equal(d.stow, 'out', 'the disc travels first');
     assert.match(wrap.getAttribute('style'), /scale\(0\.46\)/, 'to the handle’s size');
     assert.doesNotMatch(wrap.className, /!bottom-0/, 'from the wrapper’s own place');
-    await wait(260); await tick(1);
-    assert.equal(d.stow, '');
+    await until(() => d.stow === '', 'the disc to arrive'); await tick(1);
     assert.match(wrap.className, /!bottom-0/, 'then the wrapper moves to the corner');
     d.untuck(); await tick(1);
     assert.equal(d.stow, 'at', 'back out, the disc is first put at the handle');
-    await wait(40); await tick(1);
-    assert.equal(d.stow, 'back', 'then carried home');
-    await wait(360); await tick(1);
-    assert.equal(d.stow, '');
+    await until(() => d.stow === 'back', 'the disc to be carried home');
+    await until(() => d.stow === '', 'the disc to be home');
     const mm = window.matchMedia;
     window.matchMedia = (q) => ({ ...mm(q), matches: /reduce/.test(q) });
     try {

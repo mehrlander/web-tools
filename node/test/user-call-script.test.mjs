@@ -6,31 +6,19 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { py as python } from './python.mjs';
+import { GIT_ENV, git, put, scratch, scratchRepo } from './scratch-git.mjs';
 
 const SCRIPT = path.join(repoRoot, 'skills', 'user-calls', 'user-call.py');
 // A documentation change is a doc release now, whose script holds a release to
 // the limits this script once held a documentation call to, with its functions.
 const RELEASE_SCRIPT = path.join(repoRoot, 'skills', 'documentation', 'doc-release.py');
-const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
 
-// The script's functions, each [name, args] called in one interpreter, since
-// starting Python per call made this file take fifteen seconds. -B keeps
-// __pycache__/ out of the skill folder, which ships in the plugin.
-const HARNESS = `import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location("user_call", sys.argv[1])
-m = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(m)
-print(json.dumps([getattr(m, fn)(*a) for fn, a in json.loads(sys.argv[2])]))`;
-const pyAt = (script, calls) => {
-  const r = spawnSync('python3', ['-B', '-c', HARNESS, script, JSON.stringify(calls)], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-  return JSON.parse(r.stdout);
-};
+const pyAt = (script, calls) => python(script, calls.map(([fn, a]) => [fn, ...a]));
 const pyMany = (calls) => pyAt(SCRIPT, calls);
 const py = (fn, ...args) => pyMany([[fn, args]])[0];
 const lines = (answer, call) => py('answer_lines', answer, call ?? null);
@@ -43,30 +31,17 @@ const verdicts = (rows, script = SCRIPT) => {
     : assert.ok(got[i].some((e) => e.includes(words)), `${what}: ${JSON.stringify(got[i])}`)));
 };
 
-const git = (cwd, ...args) => execFileSync('git', args, { cwd, env: ENV, encoding: 'utf8' });
 // A store holding `files` in user-calls/ on main, its clone on another branch,
 // and `others` at their paths from the store's root (a notes/notes.jsonl).
 function store(files = {}, others = {}) {
-  const tmp = mkdtempSync(path.join(tmpdir(), 'user-calls-'));
-  git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
-  git(tmp, 'clone', '-q', 'origin.git', 'store');
-  const dir = path.join(tmp, 'store');
-  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls", "programs": [{"name": "content"}]}\n');
-  mkdirSync(path.join(dir, 'user-calls'));
-  writeFileSync(path.join(dir, 'user-calls', '.keep'), '');
-  for (const [name, body] of Object.entries(files)) writeFileSync(path.join(dir, 'user-calls', name), body);
-  for (const [name, body] of Object.entries(others)) {
-    mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
-    writeFileSync(path.join(dir, name), body);
-  }
-  git(dir, 'add', '.');
-  git(dir, 'commit', '-qm', 'init');
-  git(dir, 'push', '-q', 'origin', 'main');
-  git(dir, 'checkout', '-qb', 'claude/elsewhere');
-  return dir;
+  const repo = scratchRepo({ origin: true, at: path.join(scratch('user-calls-'), 'store'), files: {
+    '.web-tools.json': { 'user-calls': 'user-calls', programs: [{ name: 'content' }] }, 'user-calls/.keep': '',
+    ...Object.fromEntries(Object.entries(files).map(([name, body]) => ['user-calls/' + name, body])), ...others } });
+  repo.git('checkout', '-qb', 'claude/elsewhere');
+  return repo.dir;
 }
 const run = (dir, args, input) => spawnSync('python3', ['-B', SCRIPT, ...args, '--store', path.join(dir, 'user-calls')],
-  { env: ENV, encoding: 'utf8', input });
+  { env: GIT_ENV, encoding: 'utf8', input });
 const onMain = (dir, name) => git(dir, 'show', `origin/main:user-calls/${name}`);
 
 const DOC = {
@@ -302,14 +277,14 @@ test('a pick call carries a board of searches or an idea board pinned to a commi
 });
 
 test('add refuses a merge call before looking for a store', () => {
-  const r = spawnSync('python3', ['-B', SCRIPT, 'add', '--store', path.join(tmpdir(), 'no-such-store')],
+  const r = spawnSync('python3', ['-B', SCRIPT, 'add', '--store', path.join(scratch(), 'no-such-store')],
     { encoding: 'utf8', input: JSON.stringify({ session: '2708d02c', slug: 'merge-7', kind: 'merge', pr: 'o/r#7' }) });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /a merge is not a call/);
 });
 
 test('add refuses a documentation call before looking for a store', () => {
-  const r = spawnSync('python3', ['-B', SCRIPT, 'add', '--store', path.join(tmpdir(), 'no-such-store')],
+  const r = spawnSync('python3', ['-B', SCRIPT, 'add', '--store', path.join(scratch(), 'no-such-store')],
     { encoding: 'utf8', input: JSON.stringify(DOC) });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /a documentation change is not a user call/);
@@ -368,7 +343,7 @@ test('answers prints the notes on the call after its answers, at any repo or ref
 
 test('--store given as the checkout root is refused before anything is read', () => {
   const dir = store();
-  const r = spawnSync('python3', ['-B', SCRIPT, 'list', '--store', dir], { env: ENV, encoding: 'utf8' });
+  const r = spawnSync('python3', ['-B', SCRIPT, 'list', '--store', dir], { env: GIT_ENV, encoding: 'utf8' });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /checkout's root; pass its user-calls folder/);
 });
@@ -376,14 +351,13 @@ test('--store given as the checkout root is refused before anything is read', ()
 test('without --store, the store is the folder a checkout declares as "user-calls"', () => {
   const dir = store({ [`${DOC_ID}.json`]: JSON.stringify({ ...DOC, id: DOC_ID, status: 'open' }) });
   const r = spawnSync('python3', ['-B', SCRIPT, 'list'],
-    { env: { ...ENV, CLAUDE_PROJECT_DIR: path.dirname(dir) }, encoding: 'utf8' });
+    { env: { ...GIT_ENV, CLAUDE_PROJECT_DIR: path.dirname(dir) }, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout, `${DOC_ID}: Apply 2 edits to docs/x.md?\n`);
   // A project two levels down, so the search for siblings stays inside the temporary folder.
-  const bare = path.join(mkdtempSync(path.join(tmpdir(), 'no-store-')), 'project');
-  mkdirSync(bare);
+  const bare = path.join(put(scratch('no-store-'), { 'project/.keep': '' }), 'project');
   const none = spawnSync('python3', ['-B', SCRIPT, 'list'],
-    { env: { ...ENV, CLAUDE_PROJECT_DIR: bare }, encoding: 'utf8' });
+    { env: { ...GIT_ENV, CLAUDE_PROJECT_DIR: bare }, encoding: 'utf8' });
   assert.notEqual(none.status, 0);
   assert.match(none.stderr, /no checkout declares a user-call store/);
 });
@@ -392,17 +366,13 @@ test('without --store, a worktree away from its main checkout finds the store be
   const dir = store({ [`${DOC_ID}.json`]: JSON.stringify({ ...DOC, id: DOC_ID, status: 'open' }) });
   // The main checkout sits beside the store; its worktrees sit in a scratch
   // folder elsewhere, so a worktree's siblings are only other worktrees.
-  const main = path.join(path.dirname(dir), 'project');
-  mkdirSync(main);
-  git(main, 'init', '-q', '-b', 'main');
-  git(main, 'commit', '-q', '--allow-empty', '-m', 'init');
-  const scratch = path.join(mkdtempSync(path.join(tmpdir(), 'scratch-')), 'worktrees');
-  mkdirSync(scratch);
-  const wt = path.join(scratch, 'one');
+  const main = scratchRepo({ at: path.join(path.dirname(dir), 'project') }).dir;
+  const away = path.join(scratch('scratch-'), 'worktrees');
+  const wt = path.join(away, 'one');
   git(main, 'worktree', 'add', '-q', '-b', 'one', wt);
-  git(main, 'worktree', 'add', '-q', '-b', 'two', path.join(scratch, 'two'));
+  git(main, 'worktree', 'add', '-q', '-b', 'two', path.join(away, 'two'));
   const r = spawnSync('python3', ['-B', SCRIPT, 'list'],
-    { env: { ...ENV, CLAUDE_PROJECT_DIR: wt }, encoding: 'utf8' });
+    { env: { ...GIT_ENV, CLAUDE_PROJECT_DIR: wt }, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout, `${DOC_ID}: Apply 2 edits to docs/x.md?\n`);
 });
@@ -448,7 +418,7 @@ test('close moves the call and its answers into closed/, and the store still rea
   const live = git(dir, 'ls-tree', '--name-only', 'origin/main', 'user-calls/');
   assert.ok(!live.includes(`user-calls/${id}.json`) && !live.includes(`user-calls/${id}.answers.jsonl`), live);
   assert.equal(run(dir, ['list']).stdout, '', 'a closed call is no longer listed');
-  assert.ok(run(dir, ['answers', id]).stdout.length > 0, 'answers still reads a closed call');
+  assert.match(run(dir, ['answers', id]).stdout, /"Good cuts\."/, 'answers still reads a closed call');
 });
 
 test('consultation alone and a request alongside an owner decision', () => {

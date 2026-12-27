@@ -11,9 +11,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { loadKit, makeWindow, until } from './bootstrap.mjs';
 import { marked } from 'marked';
 import * as Diff from 'diff';
 import createDOMPurify from 'dompurify';
@@ -24,9 +22,7 @@ window.DOMPurify = createDOMPurify(window);
 window.marked = marked;
 window.Diff = Diff;
 global.DOMParser = window.DOMParser;
-for (const kit of ['guide-render.js', 'swipe-deck.js', 'md-diff.js', 'text-collection.js', 'md-variants.js']) {
-  new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits', kit), 'utf8'))(window, window.document);
-}
+for (const kit of ['guide-render', 'swipe-deck', 'md-diff', 'text-collection', 'md-variants']) loadKit(kit, { window });
 const K = window.mdVariants;
 
 const P1 = 'The lanes answer to different authorities, and a schedule that adds them\nhas produced a figure nobody recognises.';
@@ -87,6 +83,12 @@ test('compose substitutes the picked variant per block and leaves everything els
   assert.equal(K.compose(DOC, K.plan('# Nothing here\n\nNo variants.\n', index())), DOC, 'no blocks means no change');
 });
 
+test('compose on a CRLF document replaces the block it planned and keeps the line endings', () => {
+  const crlf = (s) => s.replace(/\n/g, '\r\n');
+  const out = K.compose(crlf(DOC), K.plan(crlf(DOC), index()));
+  assert.equal(out, crlf(DOC.replace(P1, P1_CLARITY).replace(P3, P3_NEW)));
+});
+
 test('compose keeps a block\'s indentation and its trailing newline', () => {
   const listed = `- item\n\n  ${P3}\n\nafter\n`;
   const out = K.compose(listed, K.plan(listed, index()));
@@ -105,7 +107,7 @@ test('render draws one md-diff container per planned block, each with the right 
   assert.ok(who.every(Boolean), 'every container carries a provenance line');
   assert.match(who[0].textContent, /Ollama mistral:7b/);
   assert.match(who[0].textContent, /clarity/);
-  assert.match(who[0].textContent, /\d+% of the words/, 'the length against the original is computed from the two texts');
+  assert.match(who[0].textContent, /(?<!\d)94% of the words/, 'the length against the original is computed from the two texts');
   assert.match(who[1].textContent, /doc-audit/);
   assert.match(who[1].textContent, /qualify/);
   const lab = who[1].querySelector('a');
@@ -123,9 +125,8 @@ test('picking an alternative re-renders with that substitution', async () => {
   const before = host.textContent;
   assert.ok(before.includes('The two lanes answer'), 'opens on the first alternative');
   host.querySelector('[data-md-variants-pick="1"]').click();
-  await new Promise((r) => setTimeout(r, 50));
+  await until(() => host.textContent.includes('adding them misleads'), 'the half-length text is on screen');
   assert.deepEqual(picked, [[0, 1]]);
-  assert.ok(host.textContent.includes('adding them misleads'), 'the half-length text is on screen');
   assert.ok(!host.textContent.includes('The two lanes answer'));
   const alts = [...host.querySelectorAll('[data-md-variants-pick]')];
   assert.ok(alts[1].className.includes('font-medium') && !alts[0].className.includes('font-medium'), 'the lit stop moved');

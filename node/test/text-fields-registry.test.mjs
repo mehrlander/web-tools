@@ -27,30 +27,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { parseCsv } from '../build/registries-load.mjs';
+import { py } from './python.mjs';
 
 const raw = readFileSync(path.join(repoRoot, 'docs', 'text-fields.csv'), 'utf8');
-
-// Minimal RFC4180: quoted cells carrying commas and doubled quotes, which every
-// prose column here does.
-function parseCsv(text) {
-  const rows = [];
-  let row = [], cell = '', quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
-      else if (c === '"') quoted = false;
-      else cell += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ',') { row.push(cell); cell = ''; }
-    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
-    else if (c !== '\r') cell += c;
-  }
-  if (cell || row.length) { row.push(cell); rows.push(row); }
-  const head = rows.shift();
-  return rows.filter(r => r.some(v => v.trim()))
-             .map(r => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? '').trim()])));
-}
 
 const rows = parseCsv(raw);
 const FIELDS = new Set(rows.map(r => r.field));
@@ -108,13 +88,9 @@ test('no alias is also a sanctioned name', () => {
 });
 
 test('every sanctioned name is prose about a row, not a row identifier', () => {
-  // The scan skips identifier-shaped columns (title, name, id, path) before it
-  // ever checks the vocabulary, so sanctioning one would create a name that can
-  // never match anything.
-  const IDENTIFIERS = new Set(['title', 'name', 'id', 'key', 'path', 'label', 'url']);
-  for (const r of rows) {
-    assert.ok(!IDENTIFIERS.has(r.field),
-      `${r.field} is an identifier; text-carriers.py filters those out before the ` +
-      'vocabulary check, so the name could never match');
-  }
+  // The scan asks the vocabulary before it asks whether a column holds values
+  // (VALUE_FIELD in text-carriers.py), so sanctioning an identifier would count
+  // every long title or path as sanctioned prose.
+  assert.deepEqual(py('python/text-carriers.py', '[f for f in args if m.VALUE_FIELD.match(f)]', { args: [...FIELDS] }), [],
+    'text-carriers.py would count the values of these as sanctioned prose');
 });

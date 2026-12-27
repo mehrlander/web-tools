@@ -21,6 +21,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const CACHE = {
   generatedAt: '2026-08-03T12:00:00Z',
@@ -45,20 +47,12 @@ const CACHE = {
   },
 };
 
-class FakeGH {
-  constructor(o = {}) { this.repo = o.repo || ''; this.ref = o.ref || ''; }
-  ago() { return 'recently'; }
-  async get() { throw Object.assign(new Error('404'), { status: 404 }); }
-  async ls() { return []; }
-  async req() { throw new Error('no'); }
-  async repos() { return []; }
-}
-
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div><div x-data="reposView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+const gh = fakeGH({ answers: { '/user/repos': [] } });
+window.GH = gh.GH;
 window.__app = {
   REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLinks: [],
   hasToken: () => true, _authState: 'auth', refreshConfigCache() {}, refreshActivity() {},
@@ -67,9 +61,10 @@ window.__app = {
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
+  ...ESTATE_FILES, 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 // The Repos grid is its own component, mounted inside the estate.
 const repos = await until(() => Alpine.$data(window.document.querySelector('[x-data^="reposView"]')), 'the Repos pane mounts');
 data.readAdoption(CACHE);
@@ -95,12 +90,17 @@ test('a scope is a file only when the whole string is the path, and padding is t
 });
 
 test('the grade comes out of the cache, with no reads of its own', () => {
+  gh.requests.length = 0;
   const a = repos.adopt({ repo: 'me/aligned' });
   assert.ok(a, 'no row for a graded repo');
   assert.equal(a.verdict, 'aligned');
   assert.equal(a.scope, 'A private base. Holds content, not conventions.');
-  assert.match(repos.verdictCls(a), /^badge-/);
+  const cls = ['me/aligned', 'me/bare', 'me/hub'].map(repo => repos.verdictCls(repos.adopt({ repo })));
+  assert.equal(new Set(cls).size, 3, 'each verdict has a badge of its own: ' + cls);
+  assert.notEqual(cls[0], repos.verdictCls(null), 'and an aligned one is not drawn as ungraded');
   assert.equal(repos.scopeFile(repos.adopt({ repo: 'me/bare' })), 'docs/SCOPE.md');
+  assert.equal(repos.adoptChips({ repo: 'me/aligned' }).length, 4);
+  assert.deepEqual(gh.requests, []);
 });
 
 test('the chips show every check, including the failing ones', () => {
@@ -111,6 +111,7 @@ test('the chips show every check, including the failing ones', () => {
   assert.equal(chips.find(c => c.label === 'config').on, true);
   assert.equal(chips.find(c => c.label === 'marketplace').on, false);
   assert.equal(chips.find(c => c.label === 'conventions').on, false);
+  assert.equal(repos.adoptMissing({ repo: 'me/bare' }), 'marketplace, plugins, conventions', 'the card names the missing parts');
 });
 
 test('the hub carries a role, not a grade', () => {

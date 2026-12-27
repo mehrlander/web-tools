@@ -7,7 +7,7 @@ name: Network wait
 # data/net-wait/latency.json. The report is the run's job summary and its
 # `net-wait` artifact (report.md and report.json).
 #
-# NO API CALL LEAVES THE RUNNER. The sweep sets SHOT_NO_LIVE_API=1, so every
+# NO API CALL LEAVES THE RUNNER. The sweep clears SHOT_LIVE_API, so every
 # call no local rule answers gets a local 404, and it exits 3 if its
 # render-api tally shows any call sent to GitHub. No token is used; the
 # workflow's own GITHUB_TOKEN is not passed to the sweep.

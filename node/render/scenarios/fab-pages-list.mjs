@@ -1,5 +1,5 @@
 // The floor panel's New page, one row per change (PAGES_BODY in
-// lib/alpineComponents/fab.js): the open pull requests and those merged in
+// lib/kits/fab-new.js): the open pull requests and those merged in
 // the last two weeks, newest change first, in recency bands, each its PR's
 // one-line "What this PR does" with its state (an open branch's PR number, or
 // main with the merge date), footprints where the PR has a walkthrough and a
@@ -25,10 +25,13 @@
 // row, a PR is left out, a document lists, the walkthrough or diff marks are
 // wrong, the page scrolls
 // sideways, or the tap reloads, closes the panel or does not go back.
+//
+// test:browser: app/index.html --width 390 --height 844 --touch
 
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { repoRoot } from '../../repo-root.mjs';
+import { fabParts } from '../fab-parts.mjs';
 
 export default async function (page) {
   await page.waitForSelector('[x-data*="fab()"]', { state: 'attached', timeout: 20000 });
@@ -36,6 +39,7 @@ export default async function (page) {
     const el = document.querySelector('[x-data*="fab()"]');
     return el && el._x_dataStack && window.Alpine && window.__app;
   }, null, { timeout: 30000 });
+  await fabParts(page);
   // The branch's kit, over whatever copy the page's build carries.
   await page.addScriptTag({ content: readFileSync(path.join(repoRoot, 'lib/kits/recent-renders.js'), 'utf8') });
   const dir = process.env.FAB_PAGES_SHOTS || '';
@@ -72,8 +76,7 @@ export default async function (page) {
       { key: 'headline W/digest', date: '2026-12-03', line: 'A progress digest by `day`.', prs: ['mehrlander/web-tools-private#262'] },
     ];
     d.repoTitles = { 'mehrlander/budget-drs': { 'app/view/app.html': 'Budget DRS' } };
-    d.mergedAt = Date.now();
-    d.mergedChanges = [
+    d.landed = { merged: { at: Date.now(), loading: false, error: '', unread: [], older: 0, rows: [
       { pr: 'mehrlander/web-tools#1918', repo: 'mehrlander/web-tools', number: 1918, at: ago(sinceMidnight + 3), walk: '',
         summary: 'The Map view names the program each document answers to.',
         targets: [{ id: 'view:map', kind: 'view', label: 'Map', url: 'https://mehrlander.github.io/web-tools/app/?view=map', title: 'The Map view of the app' }] },
@@ -93,7 +96,7 @@ export default async function (page) {
       { pr: 'mehrlander/web-tools-private#262', repo: 'mehrlander/web-tools-private', number: 262, at: ago(sinceMidnight + 24 * 4),
         walk: 'https://mehrlander.github.io/web-tools/pages/branch.html#look=digest1', targets: [] },
       { pr: 'mehrlander/web-tools#1750', repo: 'mehrlander/web-tools', number: 1750, at: ago(sinceMidnight + 24 * 5), walk: '', targets: [] },
-    ];
+    ] } };
     d.recentPlans = {}; d._recentPlan().catch(() => {});
     d.openFloor('new');
     await new Promise(r => setTimeout(r, 900));

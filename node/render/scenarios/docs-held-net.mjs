@@ -2,7 +2,7 @@
 // adds words and one that removes them; taps a row away from its name and
 // prints which row is selected. Held records are served here (no live API).
 //
-//   SHOT_NO_LIVE_API=1 npm run shot -- app/index.html --width 390 --height 844 --touch \
+//   npm run shot -- app/index.html --width 390 --height 844 --touch \
 //     --script node/render/scenarios/docs-held-net.mjs
 //
 // It prints one line, `docs-held-net: {…}`: each matter's pill and head

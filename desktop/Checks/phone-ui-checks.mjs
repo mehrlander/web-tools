@@ -42,7 +42,7 @@ check(doc.querySelectorAll('#content [data-launch]').length===doc.querySelectorA
 check(!doc.querySelector('#content img')&&row('session:Codex:local').textContent.includes('Reduced spacing and checked navigation.')&&row('session:Codex:local').textContent.includes('2 agents'),'Work summaries and delegated counts stay visible as escaped text.');
 check(row('cloud:cloud').querySelector('.phone-meta').classList.contains('text-xs')&&row('cloud:cloud').querySelector('.phone-meta').classList.contains('leading-5')&&row('cloud:cloud').querySelector('[data-location=Cloud]').getAttribute('aria-label')==='Cloud','Metadata retains its 12px utility tier and readable line height, with an accessible cloud location mark.');
 check([...doc.querySelectorAll('[aria-label=Waiting] [data-pick]')].map(n=>n.dataset.pick).join(',')==='errand:first,errand:second','The waiting queue keeps its oldest-first request order.');
-check(row('failed').querySelector('[data-status]').getAttribute('aria-label')==='Needs review: failed'&&row('accepted').querySelector('[data-status]').getAttribute('aria-label').includes('Accepted')&&row('quiet').querySelector('[data-status]').getAttribute('aria-label')==='No recent update','Failure, acceptance, and quiet states do not become requests for a reply or fabricated running work.');
+check(row('failed').querySelector('[data-status]').getAttribute('aria-label')==='Needs review'&&row('accepted').querySelector('[data-status]').getAttribute('aria-label').includes('Accepted')&&row('quiet').querySelector('[data-status]').getAttribute('aria-label')==='No recent update','Failure, acceptance, and quiet states do not become requests for a reply or fabricated running work.');
 check(row('session:Codex:local').closest('section').getAttribute('aria-label')==='In progress'
  &&row('accepted').closest('section').getAttribute('aria-label')==='Accepted'
  &&row('quiet').closest('section').getAttribute('aria-label')==='No recent update',
@@ -126,7 +126,11 @@ offline=true;await refresh();
 check(doc.querySelector('#detail-connection').textContent.includes('Lenovo unreachable')&&doc.querySelector('#detail [data-reply]'),'Offline detail reading retains the result with an explicit unreachable state.');
 offline=false;snapshot.observedAt=earlier(60);await refresh();
 check(doc.querySelector('#connection').textContent.includes('Activity paused'),'A responding server with old observations is not labeled live.');
+check(!doc.querySelector('#snapshot-status').hidden && doc.querySelector('#snapshot-age').textContent.includes('Saved activity'), 'Stale activity has a visible observation time.');
+const beforeRetry = fetches; click('#snapshot-retry'); await flush();
+check(fetches === beforeRetry+1 && syncPosts===0, 'Retry reads a new snapshot without triggering a remote synchronization.');
 snapshot.observedAt=new Date().toISOString();await refresh();check(doc.querySelector('#connection').textContent.includes('Lenovo live'),'Fresh observations recover automatically.');
+check(doc.querySelector('#snapshot-status').hidden && doc.querySelector('[data-connection-info]'), 'Recovery clears the saved banner and keeps connection details accessible.');
 clearDetail();denied=true;await refresh();check(doc.querySelector('#connection').textContent.includes('Access unavailable'),'Access denial remains distinct from an ordinary unreachable Lenovo.');denied=false;await refresh();
 check(w.localStorage.getItem('web-tools-now-snapshot')?.includes('Please inspect'),'The complete observation snapshot is retained for offline use.');
 let archive={available:true,observedAt:now,sessions:[{id:'cloud',provider:'claude',agentSessionId:'session_fixture',title:'Cloud work',sessionUrl:'https://claude.ai/code/session_fixture',usageAt:now,contextTokens:500000,inputTokens:10,outputTokens:3000,cacheReadTokens:20,cacheWriteTokens:30,measuredSteps:1,reloads:0},{id:'missing',provider:'claude',title:'Only in usage metadata',usageAt:now,contextTokens:800000,inputTokens:1,outputTokens:0,cacheReadTokens:2,cacheWriteTokens:3}]};

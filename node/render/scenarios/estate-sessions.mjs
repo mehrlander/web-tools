@@ -56,6 +56,8 @@
 // Claude session, so the row's robot mark and the launched chip row draw.
 // LAUNCHED_SHOW=only|hide then sets that chip row's filter.
 
+import { openEstateParts } from '../estate-parts.mjs';
+
 const SESSIONS = [
   {
     id: 'b8fae678', agent: 'https://claude.ai/code/session_01SXuNTt', day: '2026-08-05',
@@ -388,6 +390,7 @@ const TURNS_RECORD = {
 };
 
 export default async function (page) {
+  await openEstateParts(page, 'sessions', 'row', 'card');
   await page.evaluate(({ SESSIONS, ATTENTION, ACTIVITY, TODOS, JOTS, lane, launched, launchedShow }) => {
     // The estate component's own root carries its Alpine scope.
     const host = document.querySelector('[x-data^="estate"]');

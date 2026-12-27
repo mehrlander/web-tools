@@ -20,6 +20,9 @@
     <Content Include="../worker/*.py;../worker/*.txt" Link="worker/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../shared/now-shared.js" Link="ui/now-shared.js" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../shared/usage-view.js" Link="ui/usage-view.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../shared/model-browser.js;../shared/model-viewer.js" Link="ui/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../node_modules/three/build/three.module.js;../../node_modules/three/build/three.core.js" Link="ui/vendor/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../node_modules/three/LICENSE" Link="ui/vendor/three.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../node_modules/@tailwindcss/browser/dist/index.global.js" Link="ui/vendor/tailwind.js" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../lib/kits/assistant-mark.js" Link="ui/vendor/assistant-mark.js" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../lib/kits/claude-mark.js" Link="ui/vendor/claude-mark.js" CopyToOutputDirectory="PreserveNewest" />

@@ -155,7 +155,7 @@
                                             <td class="font-mono text-[10px] text-base-content/40" x-text="mi + 1"></td>
                                             <template x-for="(s, si) in m.slots" :key="si">
                                                 <td class="font-mono text-[11px] text-secondary font-bold"
-                                                    x-text="s === '' ? '(empty)' : s"></td>
+                                                    x-text="s || '(empty)'"></td>
                                             </template>
                                             <td class="font-mono text-[9px] text-base-content/40 max-w-xs truncate"
                                                 x-text="m.original"></td>
@@ -410,7 +410,7 @@ document.addEventListener('alpine:init', () => {
             const failures = [];
             for (const g of result.groups) {
                 for (const m of g.members) {
-                    const rebuilt = reconstruct(g.template, m.slots, this.delimiter);
+                    const rebuilt = reconstruct(g.segs, m.slots, this.delimiter);
                     if (rebuilt === m.original) { pass++; }
                     else { fail++; failures.push({ original: m.original, rebuilt }); }
                 }

@@ -22,6 +22,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openEstateParts } from '../estate-parts.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // Four levels up, not three: this file sits at node/render/scenarios, so
@@ -138,6 +139,7 @@ export default async (page) => {
     window.__app.estateSeen = true;
   });
   await page.waitForTimeout(600);
+  await openEstateParts(page, 'table');
   await page.evaluate(({ seed, grain, cols, late }) => {
     const el = document.querySelector('[x-data="estate()"]');
     const d = window.Alpine.$data(el);

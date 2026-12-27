@@ -16,8 +16,8 @@
 //
 // The sandbox has neither a token nor the private registry, so the manifest is
 // written onto the store directly. Nothing else is stubbed: the sidebar rows
-// are pure getters over it, and the Overview body is the real overview()
-// component reading this repo through the contents-API shim.
+// are pure getters over it, and the Overview body is this repo's real README,
+// read through the contents-API shim.
 const CONFIG = {
   estate: true,
   landing: 'pages/index.html',

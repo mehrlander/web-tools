@@ -83,7 +83,8 @@
   short, so either form works. All base64 params accept the standard or the
   URL-safe alphabet, with or without padding. One key per fragment, read by
   slice rather than URLSearchParams, which is what lets a page query keep its
-  bare '&'s: readFragment.
+  bare '&'s: readFragment. A walkthrough's keys (lib/kits/look.js) are the one
+  addition: joined to the address with '&', they are read as its #frag.
 
   Everything else is stated beside the code it governs. Page actions live in
   the FAB (alpineComponents/fab.js), which the tossRender x-data component
@@ -170,13 +171,23 @@
   // The query string keeps URLSearchParams: there a '&' really does delimit, so
   // a page query with more than one param has to ride the fragment (or encode
   // its '&' as %26) to survive the trip.
+  //
+  // A walkthrough's keys joined to the address with '&' (`…:notes.md&look=<id>`)
+  // are the address's #frag, not part of its path: look-link.py and look.js add
+  // their keys to any fragment that way. Behind a page query, where a '&' is
+  // the page's own, only a saved id or encoded steps marks them as a
+  // walkthrough's. They keep their escapes, which the fragment's reader undoes.
   function readFragment(hash) {
     const raw = String(hash || '').replace(/^#/, '');
     const m = raw.match(/^([A-Za-z][\w-]*)=([\s\S]*)$/);
     if (!m) return [null, null];
-    let value = m[2];
-    try { value = decodeURIComponent(value); } catch (e) {}
-    return [m[1], value];
+    const decode = s => { try { return decodeURIComponent(s); } catch (e) { return s; } };
+    const cut = m[2].search(/#|%23/i);
+    const head = cut < 0 ? m[2] : m[2].slice(0, cut), tail = cut < 0 ? '' : m[2].slice(cut).replace(/^(#|%23)/i, '');
+    const look = head.match(/^([^&]*(?:&[^&]*)*?)((?:&(?:show|say|tap|walkthrough|steps|intro|look|stop)=[^&]*)+)$/);
+    if (look && (!/\?|%3F/i.test(look[1]) || /&(?:look=\d{6}-[a-z0-9]{6}|steps=[\w-]{8,})(?=&|$)/.test(look[2])))
+      return [m[1], decode(look[1]) + '#' + look[2].slice(1) + (tail ? '&' + decode(tail) : '')];
+    return [m[1], decode(m[2])];
   }
   const [hashKey, hashValue] = readFragment(location.hash);
   const queryParams = new URLSearchParams(location.search);
@@ -345,7 +356,11 @@
     // Again once the document is in, since swapping src or srcdoc lands focus
     // back on the top document. Twice rather than once because the element is
     // focusable before its content arrives and the two moments are different.
-    frame.addEventListener('load', focusFrame, { once: true });
+    // A moment after the load, not at it: focus given in the same instant can leave
+    // the browser sending keys nowhere, with the frame said to have the focus, until a
+    // click. In Chromium that was 17 of 600 openings of a payload page at the load,
+    // and none of 600 from 100 ms on.
+    frame.addEventListener('load', () => setTimeout(refocusFrame, 300), { once: true });
   }
 
   // ── THE FRAME IS THE CONTENT, so give it the keyboard ─────────────────────
@@ -372,6 +387,37 @@
     const a = document.activeElement;
     if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || '') || a.isContentEditable)) return;
     try { frame.focus(); } catch (e) {}
+  }
+
+  // At load the frame is still the active element, but its new document has not
+  // got the keyboard, and focus() on the active element does not hand it over:
+  // a payload page (#gz=) heard no key until a click. Blurred first, it does.
+  //
+  // Only from the frame itself or from nowhere, since anything else is where
+  // the reader has gone since the reveal. And not where the frame has the
+  // keyboard already, which would take the caret out of a field in it: a page
+  // that can be read says so. For a sealed one this window's own focus says it:
+  // lost to the frame at the reveal, back when the new document replaces the old,
+  // and lost again when the reader clicks in. A click that comes quickly after the
+  // new document leaves it lost throughout.
+  //
+  // That focus event can come just after the load it belongs to. The frame then
+  // seemed to have the keyboard at load and was passed over, so it is given it when
+  // the event comes. Only within a second, since a later one is the reader's own.
+  let frameHasKeys = false, passedOver = -1000;
+  window.addEventListener('blur', () => { frameHasKeys = document.activeElement === frame; });
+  window.addEventListener('focus', () => {
+    frameHasKeys = false;
+    if (document.activeElement === frame && performance.now() - passedOver < 1000) refocusFrame();
+  });
+  function refocusFrame() {
+    const a = document.activeElement;
+    if (a && a !== frame && a !== document.body) return;
+    passedOver = -1000;
+    if (frameHasKeys && document.hasFocus()) { passedOver = performance.now(); return; }
+    try { if (frame.contentDocument?.hasFocus()) return; } catch (e) {}
+    if (a === frame) frame.blur();
+    focusFrame();
   }
 
   // ── Forced frame width: seeing a page at a shape the device is not ────────
@@ -683,7 +729,7 @@
   //
   // One REST read per repo per load, cached, best-effort: an unanswered call
   // keeps the dimming. The fab asks the same question of the same endpoint for
-  // the escape button's destination (alpineComponents/fab.js, liveTwin).
+  // the escape button's destination (kits/fab-refs.js, liveTwin).
   const repoMeta = new Map();
   function repoInfo(repo) {
     if (!repoMeta.has(repo)) {
@@ -743,6 +789,10 @@
   // <title> is one property away. It is announced separately from the icon,
   // which resolves later and then usually never changes again.
   //
+  // SO DOES THE PAGE'S FOOT, the --fab-bottom its body sets to keep a launcher
+  // off its own controls: the launcher out here inherits nothing from the
+  // frame, and rests on it only once told (fab.js, subjectFoot).
+  //
   // The host list is the subject channel's, minus its `__fabHosted` gate,
   // which this file is the one that sets. An address-mode render is
   // same-origin so the parent is reachable; a payload toss is opaque and the
@@ -794,7 +844,7 @@
   // there first.
   let cancelIconWatch = null;
   function adoptSubjectIcon(subject) {
-    let stopped = false, seen = '', seenTitle = '';
+    let stopped = false, seen = '', seenTitle = '', seenFoot = '';
     const apply = async () => {
       if (stopped) return;
       let doc;
@@ -805,6 +855,8 @@
       // on the other would hold the cheap fact behind the expensive one.
       const t = (doc.title || '').trim();
       if (t && t !== seenTitle) { seenTitle = t; announceMark({ title: t }); }
+      const foot = doc.body ? doc.defaultView.getComputedStyle(doc.body).getPropertyValue('--fab-bottom').trim() : '';
+      if (foot !== seenFoot) { seenFoot = foot; announceMark({ foot }); }
       const el = doc.querySelector('link[rel~="icon"]');
       const href = el && el.getAttribute('href');
       if (!href || href === seen) return;
@@ -817,7 +869,7 @@
         if (icon && !stopped) setFavicon(icon);
       } catch (e) { /* a favicon is cosmetic; never surface this */ }
     };
-    let obs = null;
+    let obs = null, bodyObs = null;
     const onLoad = () => {
       apply();
       try {
@@ -826,6 +878,9 @@
         obs = new MutationObserver(apply);
         obs.observe(doc.head || doc.documentElement,
           { childList: true, subtree: true, attributes: true, attributeFilter: ['href', 'rel'] });
+        // A page can move its foot at any time, as an editor's bar does.
+        bodyObs = new MutationObserver(apply);
+        bodyObs.observe(doc.body, { attributes: true, attributeFilter: ['class', 'style'] });
         setTimeout(() => { try { obs.disconnect(); } catch (e) {} }, ICON_WATCH_MS);
       } catch (e) {}
     };
@@ -833,7 +888,7 @@
     cancelIconWatch = () => {
       stopped = true;
       frame.removeEventListener('load', onLoad);
-      try { obs && obs.disconnect(); } catch (e) {}
+      try { obs && obs.disconnect(); bodyObs && bodyObs.disconnect(); } catch (e) {}
     };
   }
 
@@ -1873,8 +1928,12 @@ document.addEventListener('click',function(e){
     const address = local || !source || source === 'inline' ? '' : source;
     const ref = refForIn(SELECTED, {}, DATA_VIEWER_REPO, 'lib/alpineComponents/viewer.js') || options.codeRef || dataViewerRef();
     const routeHash = () => '#data=' + (address || 'inline') + (fragment ? '#' + fragment : '');
+    const keepAddress = () => { try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {} };
     try {
       if (options.text != null) fragment = 'gz=' + await gzipB64(options.text) + (fragment ? '&' + fragment : '');
+      // Written before the shell loads: a walkthrough's keys still beside the address
+      // (`&look=`) would have the shell start it now, and the document start it again.
+      keepAddress();
       if (forcedWidth) {
         // A real frame preserves viewport media queries at the requested width.
         const shellRef = refForIn(SELECTED, {}, DATA_VIEWER_REPO, 'pages/toss-render.html') || ref;
@@ -1883,10 +1942,10 @@ document.addEventListener('click',function(e){
         window.__tossDataAddress = item => {
           const params = new URLSearchParams(fragment); params.set('item', item); fragment = params.toString();
           dataRequest.options.fragment = fragment;
-          try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+          keepAddress();
         };
         tossLinkFn = async () => absUrl(routeHash());
-        try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+        keepAddress();
         return;
       }
       const runtime = await dataRuntime(ref);
@@ -1927,20 +1986,23 @@ document.addEventListener('click',function(e){
           fragment = window.UrlParams.withKey(fragment, 'item', item);
           dataRequest = { src: address, options: { ...options, text: undefined, gz: '', fragment } };
           try { if (window.__fabHosted) window.parent.__tossDataAddress?.(item); } catch (e) {}
-          try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+          keepAddress();
         },
       });
       tossLinkFn = async () => absUrl(routeHash());
-      try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+      keepAddress();
       applyWidth();
       await dataHost.ready;
       if (sequence !== dataSequence) return;
       if (dataHost.state.error) return showEmpty(dataHost.state.error, /404|401|403/.test(dataHost.state.error));
+      // A read refused once the document is up, such as its repository's file list,
+      // costs what it would have drawn and not the page (gh-auth.js, the token form).
+      window.ghAuth?.onFail(() => sequence === dataSequence);
       await applyDataLook(fragment, runtime.loader, sequence, (key, value) => {
         if (sequence !== dataSequence) return;
         fragment = window.UrlParams.withKey(fragment, key, value);
         dataRequest.options.fragment = fragment;
-        try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+        keepAddress();
       });
     } catch (e) {
       if (sequence === dataSequence) showEmpty('Could not read the file: ' + (e.message || e), /404|401|403/.test(String(e)));
@@ -2142,10 +2204,17 @@ document.addEventListener('click',function(e){
   // than breaking the page. The import's ?ref=main outranks a ?use= or ?lib=
   // in the address, so this FAB always runs main (see SELECTED above).
   // Not in top mode: the page is the tab's document and boots its own.
+  // Framed (an app view), the window above has the FAB and this one would
+  // decline to mount, so its mount goes and the loader boots without it. The
+  // loader stays, since the app's FAB reads this document's gh for its layers.
+  const framed = window.self !== window.top;
+  if (framed) document.querySelector('body > [x-data^="fab"]')?.remove();
   if (!window.__tossTopMode) try {
     await import('https://mehrlander.github.io/web-tools/lib/entry.js?ref=main');
-    await gh.load('alpineComponents/fab.js');
-    await gh.load('alpine-bundle.js');
+    if (!framed) await gh.load('alpineComponents/fab.js');
+    // Tossed by another renderer (__fabHosted), this one still needs Alpine:
+    // that renderer's drawer reads the tossRender actions through it.
+    if (!framed || window.__fabHosted) await gh.load('alpine-bundle.js');
   } catch (e) {
     console.warn('FAB toolbox failed to load; rendering still works.', e);
   }

@@ -14,7 +14,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -34,12 +34,12 @@ for (const f of readdirSync(dir).filter(f => f.endsWith('.js'))) {
   declared[f] = [...src.matchAll(/^\s*description:/gm)].length;
   for (const m of src.matchAll(descRe)) {
     const text = [...m[1].matchAll(new RegExp(lit, 'g'))].map(x => unquote(x[0])).join('');
-    found.push({ f, words: text.split(/\s+/).filter(Boolean).length });
+    found.push({ f, text, words: text.split(/\s+/).filter(Boolean).length });
   }
 }
 
 test('the scan reads the components it claims to', () => {
-  assert.ok(found.length >= 25, 'descriptions parsed short: ' + found.length);
+  assert.equal(found.length, Object.values(declared).reduce((a, n) => a + n, 0), 'as many descriptions parsed as declared');
   assert.ok(found.some(d => d.f === 'fab.js') && found.some(d => d.f === 'map.js'));
 });
 
@@ -56,8 +56,11 @@ test(`a component description stays under ${LIMIT} words`, () => {
       `${d.f}: description is ${d.words} words; the account belongs in a doc or a registry row`);
 });
 
-test('the two long accounts point at where they went', () => {
-  const read = f => readFileSync(path.join(dir, f), 'utf8');
-  assert.match(read('fab.js'), /description: '[^']*docs\/fab\.md/);
-  assert.match(read('map.js'), /description: '[^']*docs\/map-tabs\.csv/);
+test('the two long accounts point at where they went, and every docs/ path a description names exists', () => {
+  const read = f => found.filter(d => d.f === f).map(d => d.text).join(' ');
+  assert.match(read('fab.js'), /docs\/fab\.md/);
+  assert.match(read('map.js'), /docs\/map-tabs\.csv/);
+  for (const { f, text } of found)
+    for (const [p] of text.matchAll(/\bdocs\/[\w./-]*\w/g))
+      assert.ok(existsSync(path.join(repoRoot, p)), `${f}: its description names ${p}, which is not here`);
 });

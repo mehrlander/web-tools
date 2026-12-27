@@ -14,6 +14,8 @@
 //
 // `stop=head` photographs the head insertion instead, the boundary that follows
 // no unit and that the page could not address at all until insert arrived.
+//
+// test:browser: pages/audit-render.html --width 430
 
 export default async function (page) {
   const stop = new URL(page.url()).searchParams.get('stop');

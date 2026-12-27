@@ -108,7 +108,7 @@
     }" x-init="refresh(); addEventListener('annotate:change', () => refresh())">
     <div class="flex flex-wrap items-baseline gap-3">
       <h2 class="text-[11px] font-semibold uppercase tracking-widest text-base-content/40">The set, as it is handed over</h2>
-      <span class="text-[13px] text-base-content/50" x-text="n + (n === 1 ? ' note' : ' notes')">0 notes</span>
+      <span class="text-[13px] text-base-content/50" x-text="window.plural(n, 'note')">0 notes</span>
       <span class="ml-auto flex flex-wrap gap-2">
         <button class="btn btn-xs" :class="kind === 'md' && 'btn-active'" @click="kind = 'md'; refresh()">Markdown</button>
         <button class="btn btn-xs" :class="kind === 'json' && 'btn-active'" @click="kind = 'json'; refresh()">JSON</button>

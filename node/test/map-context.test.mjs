@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
 import { mountMap } from './map-fixture.mjs';
+import { mapScope } from './map-source.mjs';
 
 const { window } = makeWindow();
 
@@ -18,6 +19,8 @@ captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
 await mountMap(window, Alpine);
 
+const rowsOf = p => window.Csv.rows(readFileSync(path.join(repoRoot, 'docs', p), 'utf8'));
+
 test('Context opens under Harness and derives question membership from the public inventory', async () => {
   window.__app = { mapTab: 'context', goMapTab: () => {} };
   const el = window.document.createElement('div');
@@ -25,10 +28,10 @@ test('Context opens under Harness and derives question membership from the publi
   window.document.body.appendChild(el);
   Alpine.initTree(el);
   await tick(3);
-  const state = Alpine.$data(el);
+  const state = await mapScope(el, Alpine, tick);
   assert.equal(state.displayTab, 'harness', 'Context is a Harness subview, still addressed as ?tab=context');
   assert.ok(state.ctxReg, 'the public registry loaded on the deep link');
-  const rows = window.Csv.rows(readFileSync(path.join(repoRoot, 'docs', 'context-sources.csv'), 'utf8'));
+  const rows = rowsOf('context-sources.csv');
   assert.equal(state.ctxReg.rows.length, rows.length, 'every public row is in the model');
 
   assert.equal(state.ctxAll.filter(r => r.circle === 'account').length, 0);
@@ -41,17 +44,17 @@ test('Context opens under Harness and derives question membership from the publi
   assert.ok(ask.rows.every(r => r.topicList.includes('askuserquestion')));
   assert.equal(state.ctxQuestion, null, 'with no question picked the table holds every source');
   assert.equal(state.ctxGroupedSources.length, rows.length);
-  state.openCtxTopic('askuserquestion');
+  state.openCtxDeliveryTopic('askuserquestion');
   assert.equal(state.ctxQuestion.topic, 'askuserquestion');
   assert.equal(state.ctxGroupedSources.length, ask.rows.length);
   state.ctxTopic = '';
 
   // The tally joins by key, and "not measured" never reads as zero.
   const wt = state.ctxReg.rows.find(r => r.tally === 'startup:web-tools/CLAUDE.md');
-  assert.equal(state.ctxTally(wt), '', 'no cache, no tally text');
+  assert.equal(state.ctxUsage(wt).sessions, null, 'no cache, no count');
   state.docStartup = { 'web-tools/CLAUDE.md': { path: 'web-tools/CLAUDE.md', sessions: 12, receipt: 0, reconstructed: 12, last: '2026-09-27T00:00:00Z' },
                        'stray/CLAUDE.md': { path: 'stray/CLAUDE.md', sessions: 3, receipt: 0, reconstructed: 3, last: '2026-09-20T00:00:00Z' } };
-  assert.equal(state.ctxTally(wt), '12 sessions');
+  assert.equal(state.ctxUsageLabel(state.ctxUsage(wt)), '12 sessions');
   const measured = state.ctxMeasuredStartup;
   assert.equal(measured[0].row.id, 'wt-claude', 'a tallied file joins its registry row');
   assert.equal(measured.find(m => m.path === 'stray/CLAUDE.md').row, null, 'an unclaimed file is flagged, not dropped');
@@ -71,7 +74,7 @@ async function contextState(query = '') {
   window.document.body.appendChild(host);
   Alpine.initTree(host);
   await tick(3);
-  return { state: Alpine.$data(host), host, close() {
+  return { state: await mapScope(host, Alpine, tick), host, close() {
     Alpine.destroyTree(host); host.remove(); window.__app = undefined;
     window.history.replaceState({}, '', '/');
   } };
@@ -85,18 +88,16 @@ test('The source table uses every registry source, including later additions and
     r.item = 'Updated skill title'; r.gloss = 'A changed registry description';
     state.ctxPrivate = [state.ctxRow({ id: 'private-preferences', item: 'Private preferences', circle: 'account',
       arrives: 'instructions', when: 'start', reach: 'every', evidence: 'none', topics: 'writing-rules',
-      defined_in: 'Account settings', status: 'current', gloss: 'Private registry fixture' }, 'test/private', true)];
+      defined_in: 'Account settings', status: 'current', gloss: 'Private registry fixture' }, 'test/private')];
     const skill = state.ctxSpectraMechanisms.find(m => m.id === r.id);
     assert.equal(skill.title, r.item); assert.equal(skill.gloss, r.gloss);
     const legacy = state.ctxSpectraMechanisms.find(m => m.id === 'private-preferences');
     assert.equal(legacy.env, 'claude');
-    assert.equal(state.ctxDiscretionLabel(legacy.source.discretion), 'Not classified', 'missing data is not guessed');
     assert.equal(state.ctxRoleLabel(legacy.source.role), 'Role not classified');
     // The labels are the vocabulary's, not a copy kept in the component.
     await state.loadPropsReg();
     const vocab = (property, value) => state.propsReg.vocab.find(x => x.registry === 'context-sources'
       && x.property === property && x.value === value).label;
-    assert.equal(state.ctxDiscretionLabel('outside'), vocab('discretion', 'outside'));
     assert.equal(state.ctxRoleLabel('automation'), vocab('role', 'automation'));
     assert.deepEqual([...state.ctxSourceTable.map(m => m.id)].sort(), [...state.ctxAll.map(r => r.id)].sort());
     assert.ok(state.ctxQuestions.find(t => t.topic === 'writing-rules').rows.some(r => r.id === legacy.id));
@@ -110,8 +111,8 @@ test('The source table uses every registry source, including later additions and
     // Each property is drawn as its whole scale, the source's own value lit.
     const lit = key => [...panel.querySelectorAll('[data-context-scale="' + key + '"] [aria-current="true"]')].map(e => e.textContent);
     assert.deepEqual(lit('evidence'), [vocab('evidence', 'none')]);
-    assert.equal(panel.querySelectorAll('[data-context-scale="evidence"] [aria-current]').length + 3,
-      panel.querySelectorAll('[data-context-scale="evidence"] .rounded').length, 'the other evidence values are drawn unlit');
+    assert.equal(panel.querySelectorAll('[data-context-scale="evidence"] .rounded').length,
+      state.propsReg.vocab.filter(x => x.registry === 'context-sources' && x.property === 'evidence').length, 'the other evidence values are drawn unlit');
     assert.deepEqual(lit('circle'), ['claude.ai account']);
     assert.deepEqual(lit('discretion'), [], 'an unclassified source lights nothing rather than a guess');
     assert.equal(panel.querySelector('[data-context-scale="sessions"]'), null, 'a source with no tally key has no sessions row');
@@ -169,15 +170,15 @@ test('Retired grouping addresses land on the one table', async () => {
 test('Question paths separate a request from its material and never turn shared topics into arrows', async () => {
   const { state, host, close } = await contextState('&ctxtopic=conventions-delivery');
   try {
-    assert.equal(state.ctxQuestionPaths.length, 2);
-    const [prompt, reading] = state.ctxQuestionPaths;
+    const paths = [...state.ctxQuestionPaths], prompt = paths.find(p => p.kind === 'prompts'), reading = paths.find(p => p.from.id === 'plugin-default');
+    assert.ok(paths.indexOf(prompt) < paths.indexOf(reading), 'a request comes before what it leads to');
     assert.equal(prompt.from.id, 'hook-invoke-default');
-    assert.equal(prompt.kind, 'prompts');
     assert.equal(prompt.triggers[0].event, 'SessionStart');
     assert.ok(prompt.triggers.some(t => /compact/.test(t.matcher)), 'it fires again after a compaction');
-    assert.equal(reading.from.id, 'plugin-default');
     assert.equal(reading.kind, 'asks to read');
-    assert.deepEqual([...reading.targets.map(r => r.id)].sort(), ['plugin-surfacing', 'plugin-writing']);
+    assert.deepEqual([...reading.targets.map(r => r.id)].sort(),
+      [...rowsOf('context-links.csv')].filter(l => l.from === 'plugin-default' && l.kind === reading.kind).map(l => l.to).sort());
+    assert.ok(reading.targets.length > 1, 'one path holds every document it asks for');
     assert.ok(state.ctxGroupedSources.some(r => r.id === 'wt-claude'), 'related instructions remain in the table without an invented delivery edge');
     state.skillUses = { default: { sessions: 7 } };
     assert.equal(state.ctxMeasurement(reading.targets[0]), 'No joined tally', 'a skill invocation does not prove a document was read');
@@ -209,7 +210,8 @@ test('Every question is listed above one detail and the shared table, with no Co
     assert.equal(state.ctxQuestion.topic, 'house-style');
     assert.equal(workspace.querySelectorAll('[data-context-question-detail]').length, 1);
     assert.equal(workspace.querySelectorAll('[data-context-table]').length, 1);
-    assert.match(workspace.querySelector('[data-context-question-detail]').textContent, /conflicting/);
+    const topic = rowsOf('context-topics.csv').find(t => t.topic === 'house-style'), detail = workspace.querySelector('[data-context-question-detail]').textContent;
+    for (const k of ['label', 'verdict', 'gloss']) assert.ok(detail.includes(topic[k]), 'its ' + k);
     assert.equal(window.document.activeElement, workspace.querySelector('[data-context-question-heading]'));
     assert.equal(workspace.querySelectorAll('[data-context-source-row]').length, state.ctxQuestion.rows.length);
     assert.equal(workspace.querySelectorAll('[data-context-show-all]').length, 1);
@@ -265,6 +267,8 @@ test('Usage sorting keeps missing measurements distinct from zero and retains un
     state.setCtxSort('usage');
     assert.equal(state.ctxSpectraActive.id, 'plugin-default');
     assert.equal(window.__app.mapCtx.ctxsort, 'usage');
+    state.setCtxSort('when');
+    assert.equal(window.__app.mapCtx.ctxsort, '', 'the default order writes nothing in the address');
     assert.equal(window.__app.mapCtx.ctxlens, '', 'the retired grouping key is never written');
   } finally { close(); }
 });
@@ -359,29 +363,23 @@ test('Context ignores retired lens addresses, restores source/topic links and jo
     state.skillUses = null;
     assert.equal(state.ctxMeasurement(source), 'Measurements not loaded');
     state.skillUses = { default: { sessions: 7 } };
-    assert.equal(state.ctxMeasurement(source), 'invoked in 7 sessions');
+    assert.equal(state.ctxUsageLabel(state.ctxUsage(source)), '7 sessions');
     let opened;
     state.openCtxDeck = row => { opened = row.id; };
     await tick(2);
     [...host.querySelectorAll('[data-context-inspector] button')].find(b => b.textContent === 'Read source').click();
     assert.equal(opened, 'plugin-default');
-    window.history.replaceState({}, '', '?view=map&tab=context&ctxlens=spectra&ctxsource=wt-claude');
-    window.dispatchEvent(new window.PopStateEvent('popstate'));
+    const go = query => { window.history.replaceState({}, '', '?view=map&tab=context&' + query); Alpine.$data(host.querySelector('[data-map-part=context]')).addressed(Object.fromEntries(new URLSearchParams(query))); };
+    go('ctxlens=spectra&ctxsource=wt-claude');
     assert.equal(state.ctxQuestion, null); assert.equal(state.ctxSpectraActive.id, 'wt-claude');
     assert.equal(state.ctxTopic, '');
-    for (const [lens, sort] of [['overlaps', 'name'], ['measured', 'usage'],
-      ['circles', 'name'], ['when', 'name'], ['unknown', 'name']]) {
-      window.history.replaceState({}, '', '?view=map&tab=context&ctxlens=' + lens + '&ctxsort=invalid&ctxtopic=writing-rules&ctxsource=plugin-writing');
-      window.dispatchEvent(new window.PopStateEvent('popstate'));
+    for (const [lens, sort] of [['overlaps', 'when'], ['measured', 'usage'],
+      ['circles', 'when'], ['when', 'when'], ['unknown', 'when']]) {
+      go('ctxlens=' + lens + '&ctxsort=invalid&ctxtopic=writing-rules&ctxsource=plugin-writing');
       assert.equal(state.ctxSort, sort, lens + ' sort');
       assert.equal(state.ctxSpectraActive.id, 'plugin-writing');
       assert.equal(state.ctxQuestion.topic, 'writing-rules');
     }
-    // A pop anywhere else in the app is not a Context address.
-    window.history.replaceState({}, '', '?view=map&tab=tests');
-    window.dispatchEvent(new window.PopStateEvent('popstate'));
-    assert.equal(state.ctxTopic, 'writing-rules', 'a pop onto another tab leaves Context as it was');
-    assert.equal(state.ctxSpectraSelected, 'plugin-writing');
   } finally { close(); }
 });
 

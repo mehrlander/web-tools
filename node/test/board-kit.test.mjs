@@ -7,12 +7,10 @@
 // author with no persona is drawn unmarked, linked to its session page.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { runLib } from './bootstrap.mjs';
 
 const win = {};
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/board.js'), 'utf8'))(win);
+runLib(win, 'lib/kits/repo-address.js', 'lib/kits/board.js');
 const B = win.Board;
 
 test('posts: live only, pinned first, then newest first', () => {

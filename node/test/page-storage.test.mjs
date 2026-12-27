@@ -44,7 +44,7 @@ const run = (request) => new Function('ctx', PageStorage.script())({ errand: req
 const names = async () => (await indexedDB.databases()).map(d => d.name).sort();
 
 test('the script is a function body the bookmark can run', () => {
-  assert.match(PageStorage.script(), /^return \(async function\(ctx\)/);
+  assert.doesNotThrow(() => new Function('ctx', PageStorage.script()));
 });
 
 test('the inventory lists localStorage keys with sizes and every database with its stores', async () => {

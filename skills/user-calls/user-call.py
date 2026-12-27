@@ -59,9 +59,9 @@ Existing calls remain readable without either field.
 
 `brief` prints the open calls (of one session, given its short id) as one
 block per inquiry record, then a block for the calls naming none. With a
-session it first prints the session detail caption's ✍️ figure, counted by the
-caption hook's own function (skills/hooks/session-detail-caption.py, waiting);
-the changed documents no call names count only for the session running it.
+session it first prints the propositions holding that session's wording that
+wait on the owner, counted by the session detail caption's own function
+(skills/hooks/session-detail-caption.py, open_items).
 
 A draft may edit entries of a list instead of a document: its
 file names lists/<name>.json, with #<id> for one entry, and each edit names its
@@ -117,6 +117,7 @@ def task_refs(c):
     out += [x for x in c.get("depends_on") or [] if isinstance(x, str) and re.fullmatch(TASK_REF, x)]
     return [str(r) for r in out]
 CALL_ID = r"[0-9a-f]{8}-[a-z0-9-]+"
+PROPOSITION_DOC = r"[1-9]\d*-[1-9]\d*"  # 41-2, the second document of proposition 41
 # A call's inquiry_record: an inquiry record's id, with the numbers of the
 # questions the call answers after a #.
 INQUIRY_RECORD = r"([a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-z]{6})(?:#(\d+(?:,\d+)*))?"
@@ -517,7 +518,7 @@ def edit_ref_errors(x, at, n_edits, self_n=None):
     if not isinstance(k, int) or isinstance(k, bool) or k < 1:
         return [f"{at}.edit is an edit's number, counting from 1"]
     if "call" in x:
-        if not re.fullmatch(CALL_ID, str(x["call"])):
+        if not re.fullmatch(f"{CALL_ID}|{PROPOSITION_DOC}", str(x["call"])):
             return [f"{at}.call is another call's id, <session>-<slug>"]
         return []
     if k > n_edits:
@@ -1745,12 +1746,12 @@ def grounding_errors(c, record, programs):
         return [f"program {explicit!r} is not a programs[] name in the user-call store's .web-tools.json on main"]
     ref = c.get("inquiry_record")
     if ref:
-        # Match InquiryRecords.front: literal trimmed values, the last duplicate
-        # key wins. Do not accept a quoted or commented name the reader rejects.
+        # Match InquiryRecords.front: trimmed values, one quoted whole without
+        # its quotes, the last duplicate key wins. A commented name stays rejected.
         front = re.match(r"^---\n(.*?)\n---\n", (record or "").replace("\r\n", "\n"), re.S)
         fields = dict(tuple(part.strip() for part in line.split(":", 1))
                       for line in front.group(1).splitlines() if ":" in line) if front else {}
-        inherited = fields.get("program", "")
+        inherited = re.sub(r"""^(["'])([^"']*)\1$""", r"\2", fields.get("program", ""))
         if not inherited:
             return [f"inquiry_record {ref!r}: the record has no program on main"]
         if inherited not in names:
@@ -1765,7 +1766,7 @@ def grounding_errors(c, record, programs):
 
 def caption_hook():
     """skills/hooks/session-detail-caption.py, loaded by path since its name is
-    hyphenated, so brief counts ✍️ with the hook's own functions."""
+    hyphenated, so brief counts 🗳️ with the hook's own function."""
     import importlib.util
     path = Path(__file__).resolve().parent.parent / "hooks" / "session-detail-caption.py"
     spec = importlib.util.spec_from_file_location("session_detail_caption", path)
@@ -1791,7 +1792,7 @@ def cite(kind, **fields):
 
 
 def brief_lines(calls, titles, page, waiting=None):
-    """The chat blocks for `brief`: the ✍️ figure when given, then one block per
+    """The chat blocks for `brief`: the 🗳️ figure when given, then one block per
     inquiry record the open calls name, by id, and last the calls naming none.
     `titles` maps a record id to its title; `page(id)` is a call's page."""
     groups = {}
@@ -1800,7 +1801,7 @@ def brief_lines(calls, titles, page, waiting=None):
             continue
         m = re.fullmatch(INQUIRY_RECORD, str(c.get("inquiry_record") or ""))
         groups.setdefault(m.group(1) if m else "", []).append((c, m.group(2) if m else None))
-    out = [] if waiting is None else [f"✍️ {waiting} document{'' if waiting == 1 else 's'} waiting on sign-off", ""]
+    out = [] if waiting is None else [f"🗳️ {waiting} proposition{'' if waiting == 1 else 's'} waiting on the owner", ""]
     for rid in sorted(k for k in groups if k) + ([""] if "" in groups else []):
         head = (f"**[{rid}](https://github.com/{PRIVATE_REPO}/blob/main/{INQUIRIES}/{rid}.md)**"
                 + (f": {titles[rid]}" if titles.get(rid) else "")) if rid else "**No inquiry**"
@@ -2499,15 +2500,7 @@ def main(argv):
             titles[rid] = title.group(1).strip() if title else ""
         waiting = None
         if short:
-            hook = caption_hook()
-            root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-            repos = hook.checkouts(root)
-            # The caption counts this session's held doc releases, read from
-            # this store's checkout, and its changed documents that no held
-            # release names; another session's checkouts are not here to read.
-            mine = os.environ.get("CLAUDE_CODE_SESSION_ID", "")[:8] == short
-            names = hook.changed(repos) if mine else [[] for _ in repos]
-            waiting = hook.awaiting(repos, names, store.repo, short)[0]
+            waiting = len(caption_hook().open_items(store.repo, short)[0])
         page = lambda cid: cite("user-call", repo=PRIVATE_REPO, path=f"{store.path}/{cid}.json")
         print("\n".join(brief_lines(calls, titles, page, waiting)))
 

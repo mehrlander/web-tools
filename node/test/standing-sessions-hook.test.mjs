@@ -6,10 +6,11 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { py } from './python.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/standing-sessions.py');
 const tmp = mkdtempSync(path.join(os.tmpdir(), 'standing-sessions-'));
@@ -40,19 +41,20 @@ function project(name, config) {
   return root;
 }
 
-// A `gh` that prints `config`, or fails when given none. `session` is the cloud
+// A `gh` that prints `config`, or fails when given none, and leaves a mark that
+// it was asked. `session` is the cloud
 // session's id; without one the run is not a cloud session's, whatever machine
 // the suite runs on.
 function run(root, args = [], config, session) {
   const bin = mkdtempSync(path.join(tmp, 'bin-'));
-  writeFileSync(path.join(bin, 'gh'), config
-    ? `#!/bin/sh\ncat <<'JSON'\n${JSON.stringify(config)}\nJSON\n` : '#!/bin/sh\nexit 1\n');
+  writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\n: > '${bin}/asked'\n`
+    + (config ? `cat <<'JSON'\n${JSON.stringify(config)}\nJSON\n` : 'exit 1\n'));
   chmodSync(path.join(bin, 'gh'), 0o755);
   const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, CLAUDE_PROJECT_DIR: root, TMPDIR: tmp };
   delete env.SESSIONS_STORE;
   delete env.CLAUDE_CODE_REMOTE_SESSION_ID;
   if (session) env.CLAUDE_CODE_REMOTE_SESSION_ID = session;
-  return spawnSync('python3', [HOOK, ...args], { encoding: 'utf8', env, input: '' });
+  return { ...spawnSync('python3', [HOOK, ...args], { encoding: 'utf8', env, input: '' }), asked: existsSync(path.join(bin, 'asked')) };
 }
 
 test('the hook names each declared session with its emoji, in one line', () => {
@@ -75,7 +77,9 @@ test('the hook is silent with no checkout or nothing declared', () => {
     const out = run(root);
     assert.deepEqual([out.status, out.stdout], [0, '']);
   }
-  assert.equal(run(project('none-live'), [], CONFIG).stdout, '', 'GitHub is not asked without a checkout');
+  const { stdout, asked } = run(project('none-live'), [], CONFIG);
+  assert.deepEqual([stdout, asked], ['', false], 'GitHub is not asked without a checkout');
+  assert.ok(run(project('live', CONFIG), [], CONFIG).asked, 'and is with one');
 });
 
 test('the lookup prints the id on GitHub\'s main, which a hand-off changes before a checkout is updated', () => {
@@ -85,6 +89,7 @@ test('the lookup prints the id on GitHub\'s main, which a hand-off changes befor
   assert.equal(run(root, ['bach']).stdout, 'session_01OLD\n', 'the checkout answers where gh cannot');
   assert.equal(run(root, ['Bashō']).stdout, 'session_01FROG\n');
   assert.equal(run(root, ['BASHO']).stdout, 'session_01FROG\n');
+  assert.equal(run(root, ['Bách']).stdout, 'session_01OLD\n', 'an accent the name does not have');
   assert.equal(run(root, ['code']).stdout, 'session_01CODE\n');
 });
 
@@ -191,17 +196,12 @@ test('session-detail-caption.py\'s standing() reads the saved declarations befor
   // The checkout names this session as Code's holder; main, as saved, names another.
   const stale = { ...FIXTURE, programs: [{ ...FIXTURE.programs[0], session: 'session_01EarlierCode001' }] };
   const root = project('caption', stale);
-  const ask = (session) => execFileSync('python3', ['-c', `
-import importlib.util, json, os, sys
-spec = importlib.util.spec_from_file_location("caption", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-mod.PROGRAMS = os.devnull
-got = mod.standing({"CLAUDE_CODE_REMOTE_SESSION_ID": sys.argv[2], "CLAUDE_PROJECT_DIR": sys.argv[3]})
-print(json.dumps(got and got.get("name")))
-`, path.join(repoRoot, 'skills/hooks/session-detail-caption.py'), session, root],
-  { encoding: 'utf8', env: (({ SESSIONS_STORE, WEB_TOOLS_PROGRAMS, ...rest }) => rest)(process.env) }).trim();
-  assert.deepEqual([ask('cse_01EarlierCode001'), ask('cse_01HolderCode0001')], ['"code"', 'null']);
+  const ask = () => py('skills/hooks/session-detail-caption.py', `
+m.PROGRAMS = os.devnull
+got = [m.standing({"CLAUDE_CODE_REMOTE_SESSION_ID": s, "CLAUDE_PROJECT_DIR": args}) for s in ("cse_01EarlierCode001", "cse_01HolderCode0001")]
+[g and g.get("name") for g in got]
+`, { args: root, env: (({ SESSIONS_STORE, WEB_TOOLS_PROGRAMS, ...rest }) => rest)(process.env) });
+  assert.deepEqual(ask(), ['code', null]);
   run(root, [], FIXTURE, 'cse_01SomeWorker0001');   // a session start saves what main declares
-  assert.deepEqual([ask('cse_01EarlierCode001'), ask('cse_01HolderCode0001')], ['null', '"code"']);
+  assert.deepEqual(ask(), [null, 'code']);
 });

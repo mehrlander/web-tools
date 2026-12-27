@@ -18,7 +18,6 @@ Per term:
               provisional until a gold set scores it
 
   python3 python/glossary-stats.py --emit docs/glossary/stats.csv
-  python3 python/glossary-stats.py --emit docs/glossary/stats.csv --check
   python3 python/glossary-stats.py --candidates 40 --also ../home
 
 --candidates lists phrases of one to three words, bolded where a definition
@@ -149,7 +148,6 @@ def candidates(files, texts, limit):
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--emit", metavar="PATH", help="write the stats as CSV")
-    ap.add_argument("--check", action="store_true", help="with --emit, compare bytes and exit 1 when stale")
     ap.add_argument("--candidates", type=int, metavar="N", help="print N candidate terms")
     ap.add_argument("--also", action="append", default=[], metavar="CHECKOUT",
                     help="with --candidates, also read another repository's checkout")
@@ -184,13 +182,7 @@ def main(argv):
     if not args.emit:
         sys.stdout.write(data.decode("utf-8"))
         return 0
-    out = Path(args.emit)
-    if args.check:
-        if not out.exists() or out.read_bytes() != data:
-            print(f"{args.emit} is stale; run: npm run glossary-stats", file=sys.stderr)
-            return 1
-        return 0
-    out.write_bytes(data)
+    Path(args.emit).write_bytes(data)
     print(f"glossary-stats: {len(rows)} terms over {len(files)} files -> {args.emit}")
     return 0
 

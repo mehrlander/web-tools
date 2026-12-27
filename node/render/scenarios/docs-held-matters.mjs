@@ -1,7 +1,7 @@
 // docs-held-matters: the Docs view's Held tab grouped by matter, with held
 // records served here (no live API), and the first record's document open.
 //
-//   SHOT_NO_LIVE_API=1 npm run shot -- app/index.html --script node/render/scenarios/docs-held-matters.mjs \
+//   npm run shot -- app/index.html --script node/render/scenarios/docs-held-matters.mjs \
 //     --out node/.preview/docs-held-matters.png --width 390 --height 844 --touch
 //
 // Two owner reports, 2026-12-16, each read from the console:

@@ -3,7 +3,9 @@
 // label (recent-renders.js) and the Calls view's Docs list (docs-held.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadKit } from './bootstrap.mjs';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { loadKit, repoRoot } from './bootstrap.mjs';
 
 const { DocKinds: K } = loadKit('doc-kinds');
 const kind = p => K.of(p)?.kind.id ?? null;
@@ -50,9 +52,10 @@ test('label names a SKILL.md by its skill and a README.md by its folder, any oth
   assert.equal(K.label(''), '');
 });
 
+const phosphor = readFileSync(path.join(repoRoot, 'node_modules/@phosphor-icons/web/src/regular/style.css'), 'utf8');
 test('every kind has a known daisyUI tone and a Phosphor icon', () => {
   for (const k of K.KINDS) {
-    assert.match(k.icon, /^ph-[a-z-]+$/, k.id);
+    assert.ok(phosphor.includes(`.${k.icon}:before`), `${k.id}: ${k.icon} is a Phosphor icon`);
     assert.match(K.cls(k.tone).ink, new RegExp(k.tone === 'neutral' ? 'base-content' : 'text-' + k.tone), k.id + '\'s tone has its classes');
   }
 });

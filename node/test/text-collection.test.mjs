@@ -10,6 +10,7 @@ import { TextEncoder } from 'node:util';
 import { loadKit } from './bootstrap.mjs';
 
 const window = { crypto: webcrypto, TextEncoder, GH: { FRESH: { cache: 'no-store' } } };
+loadKit('csv.js', { window });
 loadKit('text-collection.js', { window });
 const T = window.TextCollection;
 const P = T.PATHS;
@@ -35,17 +36,10 @@ const PROPOSALS = JSON.stringify({ from: ID.families, to: ID['bill-section famil
 const vid = ([from, to, author, purpose]) => sha(pyJson({ from: ID[from], to: ID[to], author, purpose }));
 const args = ({ passages = PASSAGES, variants = VARIANTS, proposals = PROPOSALS } = {}) => ({
   files: { passages, variants, proposals },
-  metadata: {
-    passages: { sha: '1'.repeat(40), size: passages.length },
-    variants: { sha: '2'.repeat(40), size: variants.length },
-    proposals: { sha: '3'.repeat(40), size: proposals.length },
-  },
-  repo: 'mehrlander/home', ref: 'main',
 });
 const index = await T.build(args());
 
 test('build reads the three files and derives the Python identities', () => {
-  assert.equal(index.schema, 'text-collection/v1');
   assert.equal(index.summary.passages, 9);
   assert.equal(index.summary.variants, 4);
   assert.equal(index.summary.proposals, 1);
@@ -53,12 +47,14 @@ test('build reads the three files and derives the Python identities', () => {
   assert.deepEqual(index.summary.by_purpose, { qualify: 1, rephrase: 1, repair: 1, 'half-length': 1 });
   assert.deepEqual(index.summary.by_author, { 'guarded editorial pass': 2, 'doc-audit': 1, 'Chief of Staff (Grok)': 1 });
   assert.equal(index.variants[0].id, vid(EDGES[0]), 'the variant id is the hash proposal ids were, so old addresses resolve');
-  assert.equal(index.sources.passages.path, P.passages);
-  assert.equal(index.sources.variants.path, 'projects/text/variants.jsonl');
-  assert.equal(index.sources.variants.sha, '2'.repeat(40));
-  assert.deepEqual(Object.keys(index.sources), ['passages', 'variants', 'proposals', 'purposes', 'reviews', 'occurrences']);
   assert.deepEqual(index.proposals, [{ from: ID.families, to: ID['bill-section families'],
     repo: 'mehrlander/web-tools', path: 'docs/text-tools.md', basis: BASIS }]);
+});
+
+test('a variant id is what Python hashes, control characters and non-ASCII included', async () => {
+  // sha256(json.dumps({...}, sort_keys=True, ensure_ascii=False)), from Python.
+  assert.equal(await T.variantId({ from: ID.families, to: ID.chrome, author: 'Zo\u00eb \u201cquoted\u201d \\ \u{1f3bc}', purpose: 'tab\there\u0001 "\u2028/' }),
+    '5a6d4bdb3b5f3e64c9791cc488b21b8ec1f7c802d8e84282d02d9c75139673ec');
 });
 
 test('view is the one shape every surface reads', () => {
@@ -145,7 +141,7 @@ function fixtureGh({ token = '', failOnce = false, blobs = { [P.passages]: PASSA
   };
 }
 
-test('load reads the three files at their fixed paths, and caches per credential', async () => {
+test('load reads its two required files and four optional ones at their fixed paths, and caches per credential', async () => {
   const anon = fixtureGh();
   const a = await T.load(anon);
   const b = await T.load(anon);
@@ -157,21 +153,50 @@ test('load reads the three files at their fixed paths, and caches per credential
   assert.notEqual(await T.load(other), a, 'a different credential never receives another account\'s index');
   const quiet = fixtureGh();
   await T.load(quiet, { quiet: true });
+  assert.equal(quiet.calls.length, 6, 'a quiet read never answers from a loud one\'s cache');
   assert.ok(quiet.calls.every(c => c.options.quiet === true), 'a quiet read stays quiet on every fetch');
   await T.load(anon, { fresh: true });
   assert.equal(anon.calls.filter(c => c.path === P.passages).length, 2, 'fresh re-reads');
 });
 
-test('an unreachable collection reports the status, is held briefly, and recovers', async () => {
+test('an unreachable collection reports the status, is held briefly, and recovers', async (t) => {
   T.clear();
   const gh = fixtureGh({ failOnce: true });
-  const old = T.FAIL_MS; T.FAIL_MS = 50;
-  try {
-    await assert.rejects(T.load(gh), /unavailable \(the read returned 404\)/);
-    await assert.rejects(T.load(gh), /unavailable/, 'the rejection is held rather than retried per call');
-    await new Promise(r => setTimeout(r, 60));
-    assert.equal((await T.load(gh)).summary.variants, 4, 'and recovers once the hold expires');
-  } finally { T.FAIL_MS = old; }
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  await assert.rejects(T.load(gh), /unavailable \(the read returned 404\)/);
+  now += T.FAIL_MS - 1;
+  await assert.rejects(T.load(gh), /unavailable/, 'the rejection is held rather than retried per call');
+  now += 2;
+  assert.equal((await T.load(gh)).summary.variants, 4, 'and recovers once the hold expires');
+});
+
+test('a refresh that fails leaves the copy in hand, and one that answers takes its place', async () => {
+  T.clear();
+  const gh = fixtureGh(), held = await T.load(gh);
+  const { get } = gh;
+  gh.get = async () => { throw Object.assign(new Error('Load failed'), { status: 0 }); };
+  await assert.rejects(T.load(gh, { fresh: true }), /unavailable/);
+  assert.equal(await T.load(gh), held, 'the next ordinary read is not told it failed');
+  gh.get = get;
+  const again = await T.load(gh, { fresh: true });
+  assert.notEqual(again, held);
+  assert.equal(await T.load(gh), again);
+  T.clear();
+});
+
+test('a load is one named job, and what it leaves out is noted', async () => {
+  T.clear();
+  const jobs = [], notes = [];
+  window.__job = (name, opts, fn) => { jobs.push(name); return fn(); };
+  window.__note = (e, { why }) => notes.push([why, e.message]);
+  const gh = fixtureGh({ blobs: { [P.passages]: PASSAGES, [P.variants]: VARIANTS, [P.proposals]: '{nope' } });
+  await T.load(gh);
+  delete window.__job; delete window.__note;
+  assert.deepEqual(jobs, ['Text collection']);
+  assert.equal(notes.length, 1);
+  assert.match(notes[0].join(' '), /Part of the Text collection is not shown .*no proposals were read/);
+  T.clear();
 });
 
 test('a malformed file names the line rather than the network', async () => {
@@ -243,7 +268,6 @@ test('load reads purposes.csv softly', async () => {
   const gh = fixtureGh({ blobs: { [P.passages]: PASSAGES, [P.variants]: VARIANTS, [P.purposes]: PURPOSES } });
   const loaded = await T.load(gh);
   assert.equal(loaded.purposes.accountant.kind, 'voice');
-  assert.equal(loaded.sources.purposes.path, P.purposes);
   T.clear();
 });
 

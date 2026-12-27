@@ -292,8 +292,8 @@ def record_path(m, short, now):
     """This session's record on main, for a session with no companion yet."""
     found = []
     for folder in dict.fromkeys((utc(now, "%Y/%m"), utc(now - 31 * DAY, "%Y/%m"))):
-        listed = m.git("ls-tree", "--name-only", "refs/heads/main", "--", f"sessions/{folder}/") or ""
-        found += [p for p in listed.split() if p.endswith(f"-{short}.json")]
+        listed = m.git("ls-tree", "-z", "--name-only", "refs/heads/main", "--", f"sessions/{folder}/") or ""
+        found += [p for p in listed.split("\0") if p.endswith(f"-{short}.json")]
     return sorted(found)[-1] if found else ""
 
 
@@ -359,13 +359,13 @@ def read(m, short, now):
     lines, keys, warnings = [], [], []
 
     # The blobs: this session's companion and corrections, and the jobs' state.
-    listed = m.git("ls-tree", "-r", "--name-only", "refs/heads/background", "--", TOPICS) or ""
-    mine = sorted(p for p in listed.split() if p.endswith(f"-{short}.json"))
+    listed = m.git("ls-tree", "-r", "-z", "--name-only", "refs/heads/background", "--", TOPICS) or ""
+    mine = sorted(p for p in listed.split("\0") if p.endswith(f"-{short}.json"))
     oid = m.oid("refs/heads/background", mine[-1]) if mine else ""
     fixes = m.oid("refs/heads/background", mine[-1][:-len(".json")] + ".corrections.jsonl") if mine else ""
     scheduled = m.oid("refs/heads/background", SCHEDULED)
     checked = [m.oid("refs/heads/background", p) for p in sorted(
-        (m.git("ls-tree", "-r", "--name-only", "refs/heads/background", "--", MAIN_CHECKS) or "").split())
+        (m.git("ls-tree", "-r", "-z", "--name-only", "refs/heads/background", "--", MAIN_CHECKS) or "").split("\0"))
         if p.endswith(".json")]
     got = m.blobs([oid, fixes, scheduled, *checked])
     try:

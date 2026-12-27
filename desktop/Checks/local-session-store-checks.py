@@ -108,6 +108,88 @@ class BackfillStreamingChecks(unittest.TestCase):
 
 
 class StoreChecks(unittest.TestCase):
+    def test_metadata_reads_do_not_walk_the_stored_bodies(self):
+        # `summary` and the digests are stored after `body`, so a read of them
+        # from the table costs every body. Each must be answered by the index.
+        with tempfile.TemporaryDirectory() as directory:
+            store.stage([record([{'id': 'one', 'data': {}}])], directory)
+            self.assertEqual(store.staged(directory, 'codex'), {'thread-00001'})
+            self.assertEqual(store.staged(directory, 'gemini'), set())
+            plans = []
+            with closing(store.connect(directory)) as conn:
+                for query in ("select provider,session_id from captured where json_extract(cast(summary as text),'$.id')='x'",
+                              'select rowid,summary from captured where summary is not null',
+                              'select rowid from captured where published_digest is null or body_digest!=published_digest'):
+                    plans.append(' '.join(row[3] for row in conn.execute('explain query plan ' + query)))
+            for plan in plans:
+                self.assertIn('INDEX captured_meta', plan)
+
+    def test_an_archived_record_comes_back_only_with_new_activity(self):
+        def capture(state, ended='2026-11-02T00:00:00Z', source='fixture'):
+            store.stage([sessions.record('codex', 'thread-00001', 'Fixture', '2026-11-01T00:00:00Z', ended, [], [], {},
+                                         '', [], [], source, kind='user', source_items=[])], state)
+            return next(store.pending(state), [])
+        def publish(batch, state, on_main):
+            path = batch[0][0]
+            tree = {path: b'{}'} if on_main else {}
+            git = lambda repo, command, *a, **k: b''.join(b'100644 blob ' + b'a' * 40 + b'\t' + p.encode() + b'\0' for p in tree)
+            wrote = []
+            with patch.object(activity.inventory, 'approved_origin', return_value=True), \
+                 patch.object(activity.inventory, 'git', side_effect=git), \
+                 patch.object(activity, '_fetch_base', return_value='base'), \
+                 patch.object(activity.inventory, 'text', return_value='tree'), \
+                 patch.object(activity.session_store, 'reconcile', side_effect=lambda r, b, rows, g: rows), \
+                 patch.object(activity, 'replace_files', side_effect=lambda r, b, files: wrote.extend(files) or 'tree'):
+                activity._publish(Path('.'), {p: r for p, r, _ in batch}, 'main', 'Fixture', reread=store.rereads(state, batch))
+            return path in wrote
+        with tempfile.TemporaryDirectory() as state:
+            first = capture(state)
+            self.assertTrue(publish(first, state, on_main=False), 'a first capture is published')
+            store.acknowledge(state, first)
+            again = capture(state, source='rollout moved')
+            self.assertTrue(publish(again, state, on_main=True), 'a record main holds is still corrected')
+            self.assertFalse(publish(again, state, on_main=False), 'an archived one stays archived')
+            store.acknowledge(state, again)
+            self.assertFalse(publish(capture(state, source='moved again'), state, on_main=False))
+            self.assertTrue(publish(capture(state, ended='2026-12-24T00:00:00Z'), state, on_main=False), 'new activity returns it')
+            self.assertTrue(publish(capture(state, ended='2026-12-24T00:00:00Z', source='x'), state, on_main=False),
+                            'a reread does not hide activity main never had')
+
+    def test_pending_reads_only_unpublished_records_in_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            rows = [sessions.record('codex', 'thread-0000' + str(n), 'Fixture', '2026-11-01T00:00:00Z',
+                                    '2026-11-02T00:00:00Z', [], [], {}, '', [], [], 'fixture', kind='user',
+                                    source_items=[]) for n in range(5)]
+            store.stage(rows, directory)
+            batches = list(store.pending(directory, max_records=2))
+            self.assertEqual([len(batch) for batch in batches], [2, 2, 1])
+            self.assertEqual([path for batch in batches for path, _, _ in batch], [path for path, _ in rows])
+            store.acknowledge(directory, batches[0])
+            self.assertEqual([path for batch in store.pending(directory) for path, _, _ in batch],
+                             [path for path, _ in rows[2:]])
+
+    def test_a_message_kept_in_two_codex_sources_is_one_prompt(self):
+        def row(basis, ident, at, text, turn='t1'):
+            return {'id': ident, 'at': at, 'text': text, 'turn_id': turn, 'provenance': {'kind': 'user', 'basis': basis}}
+        rollout, history = 'provider-provenance', 'history-userMessage'
+        prompts = [row(rollout, 'r1', '2026-11-01T00:00:00.100Z', 'Go\n<image>tag</image>'),
+                   row(history, 'h1', '2026-11-01T00:00:00.120Z', 'Go'),
+                   # Sent again in the same turn: a second message, kept.
+                   row(rollout, 'r2', '2026-11-01T00:00:09.100Z', 'Go'),
+                   row(history, 'h2', '2026-11-01T00:00:09.120Z', 'Go'),
+                   # In one source only: kept.
+                   row(rollout, 'r3', '2026-11-01T00:01:00.100Z', 'Alone', 't2')]
+        doubled = record([{'id': 'r1', 'data': 'both copies stay as evidence'}], prompts=prompts)[1]
+        self.assertEqual([p['id'] for p in store.one_per_message(prompts)], ['h1', 'h2', 'r3'])
+        # An archived record that still holds both copies does not restore one.
+        merged = store.merge(doubled, doubled)
+        store.recalculate(merged)
+        again = store.merge(doubled, merged)
+        for value in (merged, again):
+            self.assertEqual([p['id'] for p in value['prompts']], ['h1', 'h2', 'r3'])
+            self.assertEqual((value['exchanges'], value['prompts_stored'], value['opening_ask']), (3, 3, 'Go'))
+            self.assertEqual(len(value['source_items']), 1)
+
     def test_shorter_source_retains_evidence_and_truthful_counters(self):
         _, prior = record([{'id': 'one', 'data': {'value': 'original'}}, {'id': 'two', 'data': {}}],
                           calls=[{'id': 'call', 'name': 'command', 'body': 'Result'}],

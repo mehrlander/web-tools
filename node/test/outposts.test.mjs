@@ -6,12 +6,13 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync, renameSync } from 'node:fs';
-import { execFileSync, spawn } from 'node:child_process';
+import { readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
+import { py } from './python.mjs';
 
 const TOOL = path.join(repoRoot, 'skills/hooks/account-skills.py');
 const HOOKS = JSON.parse(readFileSync(path.join(repoRoot, 'skills/hooks/hooks.json'), 'utf8')).hooks;
@@ -53,14 +54,27 @@ const run = (dir, args, declaration) => {
 };
 const BASE = [['alpha', 'on', 'alpha', ''], ['beta', 'on', 'beta', ''], ['pdf', 'on', 'pdf', '']];
 
+// The hook on a clock of its own: each sleep moves it on, so a wait costs no
+// time. `finish` ({ at, text }) writes the manifest that many seconds in.
+const hook = (dir, args = [], { finish = null, env = process.env } = {}) => py('skills/hooks/account-skills.py', `
+import contextlib, io, types
+argv, manifest, finish = args
+now = [0.0]
+def sleep(seconds):
+    now[0] += seconds
+    if finish and now[0] >= finish['at']:
+        with open(manifest, 'w', encoding='utf-8') as f: f.write(finish['text'])
+m.time = types.SimpleNamespace(monotonic=lambda: now[0], sleep=sleep)
+sys.stdin, out = io.StringIO('{}'), io.StringIO()
+with contextlib.redirect_stdout(out): status = m.main(['--hook', *argv])
+{'status': status, 'out': out.getvalue(), 'waited': now[0]}`, { args: [args, path.join(dir, 'synced/manifest.json'), finish], env });
+const folders = (dir) => ['--synced', path.join(dir, 'synced'), '--plugin', path.join(dir, 'plugin'), '--declared', path.join(dir, 'declared.csv')];
+
 test('the hook is silent where no account has synced, and waits no more than five seconds to say so', () => {
-  const home = mkdtempSync(path.join(os.tmpdir(), 'outposts-home-'));
-  try {
-    const t0 = Date.now();
-    const out = execFileSync('python3', [TOOL, '--hook'], { input: '{}', encoding: 'utf8', env: { ...process.env, HOME: home, USERPROFILE: home } });
-    assert.equal(out, '');
-    assert.ok(Date.now() - t0 < 8000, 'a session with no account sync pays the appear wait, not the full one');
-  } finally { rmSync(home, { recursive: true, force: true }); }
+  withFixture((home) => {
+    assert.deepEqual(hook(home, [], { env: { ...process.env, HOME: home, USERPROFILE: home } }), { status: 0, out: '', waited: 5 },
+      'a session with no account sync pays the appear wait, not the full one');
+  });
 });
 
 // Claude Code's sync writes this before downloading anything (see the
@@ -80,29 +94,29 @@ test('a sync still running when the wait ends is reported as running, never as m
   });
 });
 
-test('the hook waits out the interim manifest and reports the finished one', async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'outposts-'));
-  const put = (rel, text) => {
-    mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
-    writeFileSync(path.join(dir, rel), text);
-  };
-  try {
+test('the hook waits out the interim manifest and reports the finished one', () => {
+  withFixture((dir, put) => {
     account(put);
-    const manifest = path.join(dir, 'synced/manifest.json');
-    const finished = readFileSync(manifest, 'utf8');
+    const text = readFileSync(path.join(dir, 'synced/manifest.json'), 'utf8');
     put('synced/manifest.json', INTERIM(['alpha', 'beta', 'pdf']));
-    writeFileSync(path.join(dir, 'declared.csv'), decl(BASE));
-    const child = spawn('python3', [TOOL, '--hook', '--wait', '10', '--synced', path.join(dir, 'synced'),
-      '--plugin', path.join(dir, 'plugin'), '--declared', path.join(dir, 'declared.csv')]);
-    let out = '';
-    child.stdout.on('data', (d) => { out += d; });
-    child.stdin.end('{}');
-    // Replaced by rename, as the sync does, so the check never reads half a file.
-    setTimeout(() => { writeFileSync(manifest + '.tmp', finished); renameSync(manifest + '.tmp', manifest); }, 600);
-    assert.equal(await new Promise((resolve) => child.on('close', resolve)), 0);
-    assert.match(out, /1 upload differs from the plugin \(beta\)/);
-    assert.doesNotMatch(out, /not on the account|still downloading/);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+    put('declared.csv', decl(BASE));
+    const r = hook(dir, [...folders(dir), '--wait', '10'], { finish: { at: 7, text } });
+    assert.deepEqual([r.status, r.waited], [0, 7]);
+    assert.match(r.out, /1 upload differs from the plugin \(beta\)/);
+    assert.doesNotMatch(r.out, /not on the account|still downloading/);
+  });
+});
+
+test('the hook waits for a manifest that has not appeared yet', () => {
+  withFixture((dir, put) => {
+    account(put);
+    const manifest = path.join(dir, 'synced/manifest.json'), text = readFileSync(manifest, 'utf8');
+    rmSync(manifest);
+    put('declared.csv', decl(BASE));
+    const r = hook(dir, folders(dir), { finish: { at: 4, text } });
+    assert.deepEqual([r.status, r.waited], [0, 4]);
+    assert.match(r.out, /1 upload differs from the plugin \(beta\)/);
+  });
 });
 
 test('the hook is silent when the account matches its declaration and the plugin', () => {

@@ -23,6 +23,11 @@ import { resolveCdn, typeFor } from '../render/cdn.mjs';
 import { repoRoot as root } from '../repo-root.mjs';
 import { launch as launchChromium } from '../render/chromium.mjs';
 
+// The deck's own handle, by the name it gives a screen reader. The app keeps a
+// second drag-splitter in the page for its docked view (3456369e9), so the
+// bare class also finds that one, and finds it first.
+const SPLITTER = '.drag-splitter[aria-label="Resize the docked pane"]';
+
 const failures = [];
 const ok = (name, cond, detail = '') => {
   if (cond) console.log(`  ok    ${name}`);
@@ -48,7 +53,7 @@ await page.route('**/*', route => {
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 
 try {
@@ -65,11 +70,11 @@ try {
     await new Promise(r => setTimeout(r, 350));
   });
 
-  const splitter = await page.$('.drag-splitter');
+  const splitter = await page.$(SPLITTER);
   ok('a docked deck grows a drag-splitter', !!splitter);
   if (splitter) {
-    const placement = await page.evaluate(() => {
-      const splitter = document.querySelector('.drag-splitter');
+    const placement = await page.evaluate((sel) => {
+      const splitter = document.querySelector(sel);
       const grip = getComputedStyle(splitter, '::before');
       const readout = splitter.querySelector('.drag-splitter-readout');
       return {
@@ -79,7 +84,7 @@ try {
         readoutCentre: readout.getBoundingClientRect().left + readout.getBoundingClientRect().width / 2,
         splitterCentre: splitter.getBoundingClientRect().left + splitter.getBoundingClientRect().width / 2,
       };
-    });
+    }, SPLITTER);
     ok('the drag-splitter sits outside the clipping overlay', placement.parent === 'BODY',
        `parent ${placement.parent}`);
     ok('the whole grip can straddle the drag-splitter', placement.gripWidth > placement.splitterWidth,
@@ -106,22 +111,22 @@ try {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     await page.mouse.move(box.x - 200, box.y + box.height / 2, { steps: 12 });
-    const readout = await page.evaluate(() => {
-      const splitter = document.querySelector('.drag-splitter').getBoundingClientRect();
-      const badge = document.querySelector('.drag-splitter-readout').getBoundingClientRect();
+    const readout = await page.evaluate((sel) => {
+      const splitter = document.querySelector(sel).getBoundingClientRect();
+      const badge = document.querySelector(`${sel} .drag-splitter-readout`).getBoundingClientRect();
       return { splitter: splitter.left + splitter.width / 2, badge: badge.left + badge.width / 2 };
-    });
+    }, SPLITTER);
     ok('the percentage readout is centred on the line', Math.abs(readout.splitter - readout.badge) < 2,
        `splitter ${readout.splitter} vs badge ${readout.badge}`);
     await page.mouse.up();
     await page.waitForTimeout(250);
 
-    const after = await page.evaluate(() => ({
+    const after = await page.evaluate((sel) => ({
       left: document.querySelector('.sd-overlay').getBoundingClientRect().left,
       pad: parseFloat(getComputedStyle(document.querySelector('main')).paddingRight) || 0,
       stored: Number(localStorage.getItem('deckDockPct')) || 0,
-      valuenow: Number(document.querySelector('.drag-splitter').getAttribute('aria-valuenow')) || 0,
-    }));
+      valuenow: Number(document.querySelector(sel).getAttribute('aria-valuenow')) || 0,
+    }), SPLITTER);
 
     ok('dragging left widens the deck', after.left < before.left - 150,
        `left ${before.left} -> ${after.left}`);
@@ -134,19 +139,19 @@ try {
 
     // The clamp, through the pointer rather than the arithmetic: a pane dragged
     // past the end must stop, not vanish.
-    const box2 = await (await page.$('.drag-splitter')).boundingBox();
+    const box2 = await (await page.$(SPLITTER)).boundingBox();
     await page.mouse.move(box2.x + box2.width / 2, box2.y + box2.height / 2);
     await page.mouse.down();
     await page.mouse.move(20, box2.y + box2.height / 2, { steps: 12 });
     await page.mouse.up();
     await page.waitForTimeout(250);
-    const clamped = await page.evaluate(() =>
-      Number(document.querySelector('.drag-splitter').getAttribute('aria-valuenow')) || 0);
+    const clamped = await page.evaluate((sel) =>
+      Number(document.querySelector(sel).getAttribute('aria-valuenow')) || 0, SPLITTER);
     ok('a drag to the far edge clamps rather than swallowing the list', clamped === 80, `got ${clamped}`);
 
     // And it goes with the deck.
     await page.evaluate(async () => { window.__deck.close(); await new Promise(r => setTimeout(r, 450)); });
-    ok('closing the deck takes the drag-splitter with it', !(await page.$('.drag-splitter')));
+    ok('closing the deck takes the drag-splitter with it', !(await page.$(SPLITTER)));
   }
 } finally {
   await browser.close();

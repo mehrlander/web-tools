@@ -69,18 +69,27 @@ await page.route('**/*', route => {
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({status:200, contentType:r.contentType, body:''});
-  return route.fulfill({status:200, contentType:r.contentType, body:r.body});
+  return route.fulfill({status:r.status || 200, contentType:r.contentType, body:r.body});
 });
 page.on('pageerror', e => console.log('  [pageerror] ' + e.message));
 
 await page.goto(`${origin}/pages/review.html`, { waitUntil: 'domcontentloaded' });
-await page.waitForTimeout(2500);
+// Until the page's own loads are in and its list of files is there to be set.
+await page.waitForLoadState('networkidle');
+await page.waitForFunction(() => {
+  const host = document.querySelector('[x-data]');
+  return host?._x_dataStack && Array.isArray(window.Alpine?.$data(host).files) && window.gh;
+}, null, { timeout: 45000 });
 await page.evaluate(({ repo, p }) => {
   const host = document.querySelector('[x-data]');
   const app = Alpine.$data(host);
   app.files = [{ repo, ref: 'main', base: 'main', baseName: 'main', path: p, status: 'added', open: true }];
 }, { repo: REPO, p: PDF });
-await page.waitForTimeout(6000);
+// Until the card has drawn its page and said how many there are.
+await page.waitForFunction(() => {
+  const card = document.querySelector('[x-data^="fileReview"]'), d = card && window.Alpine?.$data(card);
+  return d?.pdfPages > 0 && /KB/.test(d.pdfNote || '') && !d._drawing && document.querySelector('canvas')?.width > 300;
+}, null, { timeout: 45000 }).catch(() => {});
 
 const out = await page.evaluate(() => {
   const c = document.querySelector('canvas');

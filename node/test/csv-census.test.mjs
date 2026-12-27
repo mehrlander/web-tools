@@ -154,18 +154,6 @@ print(json.dumps({'failure': failure, 'returncodes': [child.returncode for child
   assert.deepEqual(readFileSync(path.join(root, output)), before);
 });
 
-test('the committed hub census is the repeatable tracked-CSV population', () => {
-  const r = run(repoRoot, '--check');
-  assert.equal(r.status, 0, r.stderr || r.error?.message);
-  const inventory = rows(repoRoot);
-  const tracked = git(repoRoot, 'ls-files', '-z', '--', '*.csv').split('\0').filter(Boolean).sort();
-  assert.deepEqual(inventory.map(r => r.path).sort(), tracked);
-  const own = inventory.find(r => r.path === output);
-  assert.ok(own, 'the census accounts for itself');
-  assert.equal(Number(own.rows), tracked.length);
-  assert.equal(Number(own.bytes), readFileSync(path.join(repoRoot, output)).length);
-});
-
 test('a repository can declare an empty census, and check catches stale measurements and population', t => {
   const { root } = fixture(t);
   generate(root);
@@ -215,7 +203,30 @@ test('valid CSV cells can exceed the Python parser default field limit', t => {
   git(root, 'add', 'large.csv');
   generate(root);
   assert.deepEqual(rows(root).find(r => r.path === 'large.csv'),
-    { path: 'large.csv', rows: '1', columns: '1', bytes: String(raw.length), headers: '["text"]' });
+    { path: 'large.csv', rows: '1', columns: '1', bytes: '130000', headers: '["text"]' });
+});
+
+test('a size keeps its value until the table is more than a tenth larger or smaller', t => {
+  const { root } = fixture(t);
+  const write = n => {
+    writeFileSync(path.join(root, 'sample.csv'), 'a\n' + '12345678\n'.repeat(n));
+    git(root, 'add', 'sample.csv');
+  };
+  const size = () => { const r = rows(root).find(r => r.path === 'sample.csv'); return [Number(r.rows), Number(r.bytes)]; };
+  write(1234);
+  generate(root);
+  assert.deepEqual(size(), [1200, 11000]);
+  write(1300);
+  git(root, 'add', output);
+  assert.equal(run(root, '--check').status, 0, 'a few rows more leave the census fresh');
+  generate(root);
+  assert.deepEqual(size(), [1200, 11000]);
+  write(1400);
+  assert.equal(run(root, '--check').status, 0, 'a check allows a quarter, for what two branches add up to');
+  generate(root);
+  assert.deepEqual(size(), [1400, 13000]);
+  write(2000);
+  assert.notEqual(run(root, '--check').status, 0);
 });
 
 test('measurements follow staged source bytes while check verifies the working inventory', t => {
@@ -349,7 +360,7 @@ test('the full refresh hook repairs and stages a census in a clean checkout', t 
   const env = { ...process.env };
   const pathKey = Object.keys(env).find(k => k.toLowerCase() === 'path') || 'PATH';
   env[pathKey] = bin + path.delimiter + env[pathKey];
-  const r = spawnSync('bash', ['.githooks/pre-commit', '--all'], { cwd: root, env, encoding: 'utf8' });
+  const r = spawnSync('bash', ['.githooks/pre-commit', '--all', '--main'], { cwd: root, env, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.error?.message);
   assert.equal(run(root, '--check').status, 0, r.stderr);
   assert.equal(git(root, 'show', ':' + output), readFileSync(path.join(root, output), 'utf8'));

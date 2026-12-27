@@ -144,31 +144,32 @@ test('every skill directory on disk is a manifest skill item', () => {
   assert.equal(inManifest.size, onDisk.length, 'manifest lists a skill with no directory on disk');
 });
 
-// The vendored copies. The plugin ships CONVENTIONS.md and CONVERSATION.md inside
-// the default skill so loading them costs no fetch; docs/ is the
+// The vendored copies. The plugin ships the VENDORED docs below inside the
+// default skill so loading them costs no fetch; docs/ is the
 // authoritative and these are copies by design. They have drifted
 // before and were resynced by hand (2b785b2), which is exactly the failure
 // mode of an ungated copy.
 
 // A traveling doc's links have to resolve where it lands, not only where it is
-// written. These two ship inside the plugin and are also fetched into a
+// written. These ship inside the plugin and are also fetched into a
 // consumer session's context, so a relative link is dead in both places unless
-// its target travels with them. CONVENTIONS.md and CONVERSATION.md ship together,
+// its target travels with them. The vendored docs ship together,
 // so their mutual links stay relative; everything else in docs/ does not, and
 // is written as an absolute hub URL. Thirteen such links were dead in the
 // vendored copies until 2026-08-05 (dead-links.py found them); this is the
 // gate that keeps the next one from shipping.
-const SHIPPED_TOGETHER = ['CONVERSATION.md'];
+// The list mirrors VENDORED in node/build/vendor-docs.mjs, which writes files when imported.
+const VENDORED = ['CONVERSATION.md', 'QUALIFIED-WRITING.md', 'WORKING-MANDATE.md'];
 const MD_LINK = /\[[^\]]*\]\(([^)\s]+)\)/g;
 
 test('the traveling docs link only to targets that travel with them', () => {
-  const skillDir = path.join(repoRoot, 'docs');
-  for (const name of SHIPPED_TOGETHER) {
-    const text = readFileSync(path.join(skillDir, name), 'utf8');
+  const skillDir = path.join(repoRoot, 'skills', 'default');
+  for (const name of VENDORED) {
+    const text = readFileSync(path.join(repoRoot, 'docs', name), 'utf8');
     for (const [, target] of text.matchAll(MD_LINK)) {
       if (/^(?:https?:|mailto:|#)/.test(target)) continue;
       const rel = target.split('#')[0];
-      // Both docs quote link TEMPLATES ([branch-name](url), the caption's
+      // The docs quote link TEMPLATES ([branch-name](url), the caption's
       // (…) stand-ins). Only a target shaped like a repo path is a real link.
       if (!/^[\w.-]+(?:\/[\w.-]+)*\/?$/.test(rel)) continue;
       if (!rel.includes('/') && !/\.\w+$/.test(rel)) continue;
@@ -178,9 +179,6 @@ test('the traveling docs link only to targets that travel with them', () => {
     }
   }
 });
-
-// The list mirrors VENDORED in node/build/vendor-docs.mjs, which writes files when imported.
-const VENDORED = ['CONVERSATION.md', 'QUALIFIED-WRITING.md'];
 
 test('vendored copies in the default skill stay byte-identical to docs/', () => {
   for (const name of VENDORED) {

@@ -4,12 +4,14 @@
 // three row states: a ready PR, a draft PR (with a session link), and a live
 // branch with no PR yet, plus an open PR whose branch fell outside the recent
 // window (the PR-only path).
+import { openEstateParts } from '../estate-parts.mjs';
 export default async (page) => {
   await page.evaluate(() => {
     window.TOKEN = 'FAKE';
     window.__app.estateSeen = true;   // mount the estate; the ?view query drives which panel shows
   });
   await page.waitForTimeout(600);
+  await openEstateParts(page, 'row');
   await page.evaluate(() => {
     const el = document.querySelector('[x-data="estate()"]');
     const d = window.Alpine.$data(el);

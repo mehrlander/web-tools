@@ -47,7 +47,7 @@ await page.route('**/*', route => {
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 page.on('pageerror', e => console.log(`  [pageerror] ${e.message}`));
 
@@ -57,7 +57,7 @@ const shotPath = shotAt > 0 ? process.argv[shotAt + 1] : '';
 const HUB = 'mehrlander/web-tools', FIX = 'node/test/fixtures/full-app.html';
 // Open an address the way a tap does: push it and route, after the stubs.
 const open = (href, stub) => page.evaluate(([href, stub, HUB, FIX]) => {
-  const s = window.__shell;
+  const s = window.__appData;
   s.fullAppKeys = stub ? [HUB + ':' + FIX] : [];
   s.appViews = stub ? [{ repo: HUB, ref: '', path: FIX, slug: 'fixture', query: '', label: 'Fixture',
     icon: 'ph-app-window', key: HUB + ':' + FIX, fullApp: true }] : [];
@@ -78,11 +78,19 @@ const chrome = () => page.evaluate(() => {
   const vis = (el) => !!el && el.offsetParent !== null && getComputedStyle(el).display !== 'none';
   const fr = document.querySelector('main iframe');
   const r = fr ? fr.getBoundingClientRect() : null;
-  return { header: vis(document.querySelector('header')), aside: vis(document.querySelector('aside')),
+  const foot = document.querySelector('[data-fab-standing-footer]')?.getBoundingClientRect();
+  return { footer: foot ? Math.round(innerHeight - foot.top) : 0, header: vis(document.querySelector('header')), aside: vis(document.querySelector('aside')),
     fab: [...document.querySelectorAll('[x-data="fab()"]')].some(vis),
     frame: r ? [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] : null,
-    path: location.pathname + location.search + location.hash, framed: window.__shell.fullAppFramed };
+    path: location.pathname + location.search + location.hash, framed: window.__appData.fullAppFramed };
 });
+// The same once it is as wanted, or as it stands after 10 s for the check to fail on.
+const chromeWhen = async (want) => {
+  for (let i = 0; i < 100; i++) { const c = await chrome(); if (want(c)) return c; await page.waitForTimeout(100); }
+  return chrome();
+};
+const pathEnds = async (end) => (await chromeWhen(c => c.path.endsWith(end))).path.endsWith(end);
+const entries = () => page.evaluate(() => history.length);
 
 try {
   await page.goto(`${origin}/web-tools/app/?view=map`, { waitUntil: 'domcontentloaded' });
@@ -90,7 +98,7 @@ try {
   // window, so the check does.
   await page.waitForFunction(() => {
     const d = window.Alpine && document.body._x_dataStack && window.Alpine.$data(document.body);
-    if (d) window.__shell = d;
+    if (d) window.__appData = d;
     return !!(d && d._booted);
   }, { timeout: 30000 });
   await page.waitForTimeout(800);
@@ -98,51 +106,49 @@ try {
   console.log('an app view that is not a full app:');
   await open(`/web-tools/app/?app=${HUB}:${FIX}#view=a&tab=t1`, false);
   await waitInner('a/t1');
-  let c = await chrome();
+  let c = await chromeWhen(c => c.header && !c.framed);
   ok('keeps the Web Tools header', c.header && !c.framed, JSON.stringify(c));
   await inner().evaluate(() => go('b', 't2', true));
-  await page.waitForTimeout(300);
-  ok('its push reaches the app address too', (await chrome()).path.endsWith('#view=b&tab=t2'));
+  ok('its push reaches the app address too', await pathEnds('#view=b&tab=t2'));
   await page.goBack();
   ok('and Back reloads it at the route before', await waitInner('a/t1') === 'a/t1');
 
   console.log('a full app by its slug:');
   await open('/web-tools/app/?app=fixture#view=a&tab=t1', true);
   ok('the page arrives at the route in the fragment', await waitInner('a/t1') === 'a/t1');
-  c = await chrome();
+  c = await chromeWhen(c => c.framed && !c.header && !c.aside && c.fab && c.footer > 0 && c.frame?.[3] === 800 - c.footer);
   ok('the address stays at ?app=<slug>', c.path === '/web-tools/app/?app=fixture#view=a&tab=t1', c.path);
   ok('the header and sidebar are hidden and the fab is kept', c.framed && !c.header && !c.aside && c.fab, JSON.stringify(c));
-  ok('the frame fills the window', JSON.stringify(c.frame) === JSON.stringify([0, 0, 1280, 800]), JSON.stringify(c.frame));
+  // The floor panel's header stands along the foot of the window (7ddb6e3f7),
+  // so the frame's bottom edge is that header's top.
+  ok('the frame fills the window down to the standing footer', c.footer > 0 && c.footer < 40
+    && JSON.stringify(c.frame) === JSON.stringify([0, 0, 1280, 800 - c.footer]), JSON.stringify([c.frame, c.footer]));
   if (shotPath) { await page.screenshot({ path: shotPath }); console.log(`  shot  ${shotPath}`); }
 
   console.log('the full app changes its own route:');
   await inner().evaluate(() => go('b', 't2'));
-  await page.waitForTimeout(300);
-  c = await chrome();
+  c = await chromeWhen(c => c.path.endsWith('#view=b&tab=t2'));
   ok('the write reaches the app address\'s fragment', c.path === '/web-tools/app/?app=fixture#view=b&tab=t2', c.path);
 
   console.log('Back walks the full app\'s moves (question 6):');
-  const len0 = await page.evaluate(() => history.length);
+  const len0 = await entries();
   await inner().evaluate(() => go('b', 't9'));
-  await page.waitForTimeout(300);
-  ok('a replace adds no entry', await page.evaluate(() => history.length) === len0);
+  ok('a replace adds no entry', await pathEnds('#view=b&tab=t9') && await entries() === len0);
   await inner().evaluate(() => go('c', 't3', true));
-  await page.waitForTimeout(300);
+  await pathEnds('#view=c&tab=t3');
   await inner().evaluate(() => go('d', 't4', true));
-  await page.waitForTimeout(300);
-  c = await chrome();
+  c = await chromeWhen(c => c.path.endsWith('#view=d&tab=t4'));
   ok('a push adds an entry at the page\'s route', c.path.endsWith('#view=d&tab=t4')
-    && await page.evaluate(() => history.length) === len0 + 2, c.path);
+    && await entries() === len0 + 2, c.path);
   await page.goBack();
   ok('Back reloads the frame at the route before', await waitInner('c/t3') === 'c/t3');
-  ok('and the address names it', (await chrome()).path.endsWith('#view=c&tab=t3'));
+  ok('and the address names it', await pathEnds('#view=c&tab=t3'));
   await page.goBack();
   ok('Back again lands where the first push left from', await waitInner('b/t9') === 'b/t9');
   await page.goForward();
   ok('Forward returns', await waitInner('c/t3') === 'c/t3');
   await inner().evaluate(() => go('b', 't2'));
-  await page.waitForTimeout(300);
-  c = await chrome();
+  c = await chromeWhen(c => c.path.endsWith('#view=b&tab=t2'));
 
   console.log('the address it left, opened again:');
   const saved = c.path;
@@ -155,8 +161,7 @@ try {
   await open(`/web-tools/app/?app=${HUB}:${FIX}#stage=owner/repo:a.md&view=a`, true);
   await waitInner('a/');
   await inner().evaluate(() => go('c', 't3'));
-  await page.waitForTimeout(300);
-  c = await chrome();
+  c = await chromeWhen(c => c.path.endsWith('&view=c&tab=t3'));
   ok('the shell\'s own fragment keys survive the write', c.path.endsWith('#stage=owner/repo:a.md&view=c&tab=t3'), c.path);
 } finally {
   await browser.close();

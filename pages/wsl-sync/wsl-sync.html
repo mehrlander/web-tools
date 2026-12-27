@@ -54,6 +54,8 @@
     <div class="flex items-center gap-2.5 shrink-0">
         <div class="grid place-items-center w-7 h-7 rounded-lg bg-primary/10 text-primary"><i class="ph-bold ph-bank text-base"></i></div>
         <div class="font-black text-lg tracking-tight leading-none">WSL Sync</div>
+        <span class="text-xs text-base-content/60" data-slot="biennium" x-text="wsl.BIENNIUM"></span>
+        <a class="link link-hover text-xs text-base-content/60" x-show="wsl.OTHER" :href="'?biennium=' + wsl.OTHER" x-text="wsl.OTHER"></a>
     </div>
 
     <!-- Primary analytical view: the curated summary table is the product. -->
@@ -92,6 +94,7 @@
     </div>
 </header>
 
+<p class="px-6 py-2 text-sm text-error" x-show="left" x-text="left?.text" :data-title-tip="left?.tip || null"></p>
 <main class="flex-1 flex flex-col min-h-0">
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-1.5 min-h-11 border-b border-base-300 shrink-0 bg-base-100">
         <button @click="runSync()" :disabled="syncing" class="btn btn-sm font-bold gap-2" :class="syncing?'btn-disabled':'btn-primary'"><i class="ph-bold ph-arrows-clockwise"></i> Sync</button>
@@ -118,7 +121,7 @@
             <div class="flex flex-wrap items-center gap-3">
                 <label class="flex items-center gap-2"><input type="checkbox" x-model="view.showAllBills" @change="paint()" class="checkbox checkbox-xs"><span class="text-xs">Show all bills</span></label>
                 <span class="text-xs text-base-content/50" x-text="summaryToolbarText"></span>
-                <button @click="window.open('pension-dash.html','_blank')" class="btn btn-sm btn-ghost gap-1"><i class="ph-bold ph-chart-line"></i> Dashboard</button>
+                <button @click="window.open('pension-dash.html' + location.search,'_blank')" class="btn btn-sm btn-ghost gap-1"><i class="ph-bold ph-chart-line"></i> Dashboard</button>
             </div>
         </template>
 
@@ -152,7 +155,7 @@ await gh.load('kits/wsl.js');          // registers window.wsl (parsers/loader/c
 const wsl = window.wsl;
 await gh.load('alpine-bundle.js');     // self-boots Alpine + house directives/magics
 
-const BIENNIUM = wsl.BIENNIUM;
+const BIENNIUM = wsl.BIENNIUM, YEAR = BIENNIUM.slice(0, 4);
 const STORES = ['legislation', 'prefiles', 'rcws', 'sponsors', 'history', 'actions'];
 
 // --- Page-local pure helpers (display formatting; no globals) ----------------
@@ -226,7 +229,7 @@ const getSummaryBills = (store, showAll) => {
         let isCurrent = false;
         if (latestDate) {
             const [m, day, y] = latestDate.split('/').map(Number);
-            isCurrent = new Date(y, m - 1, day) > new Date(2025, 10, 1);
+            isCurrent = new Date(y, m - 1, day) > new Date(+YEAR, 10, 1);
         }
         return {
             BillId: b.BillId, BillNumber: b.BillNumber,
@@ -284,21 +287,24 @@ const getProfile = rows => rows?.length ? uniq(rows.flatMap(Object.keys), k => k
 // --- Paste-mode snippets (manual CORS fallback; the parsers run back here) ----
 
 const buildPasteSnippet = (mode, ctx) => {
+    // An address as the Legislature's own console asks for it. An argument that
+    // closes the quotes stands in the snippet as its expression.
+    const at = (name, ...args) => wsl.URLS[name](...args, { relative: true });
     const header = "// Run this at https://wslwebservices.leg.wa.gov in DevTools console.\n// 'copy' is a devtools helper that writes its argument to the clipboard.\n";
     if (mode === 'legislation') return `${header}(async () => {
-    const r = await fetch('/LegislationService.asmx/GetLegislationIntroducedSince?sinceDate=${ctx.sinceDate}');
+    const r = await fetch('${at('legislation', ctx.sinceDate)}');
     const text = await r.text();
     copy(text);
     console.log('Copied', text.length, 'chars. Paste into WSL Sync.');
 })();`;
     if (mode === 'prefiles') return `${header}(async () => {
-    const r = await fetch('/LegislationService.asmx/GetPrefiledLegislation');
+    const r = await fetch('${at('prefiles')}');
     const text = await r.text();
     copy(text);
     console.log('Copied', text.length, 'chars. Paste into WSL Sync.');
 })();`;
     if (mode === 'sponsors') return `${header}(async () => {
-    const r = await fetch('/SponsorService.asmx/GetSponsors?biennium=${BIENNIUM}');
+    const r = await fetch('${at('sponsors', BIENNIUM)}');
     const text = await r.text();
     copy(text);
     console.log('Copied', text.length, 'chars. Paste into WSL Sync.');
@@ -307,7 +313,7 @@ const buildPasteSnippet = (mode, ctx) => {
     const ids = ${JSON.stringify(ctx.billIds)};
     const out = {};
     for (let i = 0; i < ids.length; i++) {
-        const r = await fetch('/LegislationService.asmx/GetRcwCitesAffected?biennium=${BIENNIUM}&billId=' + encodeURIComponent(ids[i]));
+        const r = await fetch('${at('rcwFor', "' + encodeURIComponent(ids[i]) + '", BIENNIUM)}');
         out[ids[i]] = await r.text();
         if ((i + 1) % 10 === 0 || i === ids.length - 1) console.log(\`\${i + 1}/\${ids.length}\`);
     }
@@ -320,13 +326,13 @@ const buildPasteSnippet = (mode, ctx) => {
     const out = { history: {}, actions: {} };
     for (let i = 0; i < historyNums.length; i++) {
         const n = historyNums[i];
-        const r = await fetch('/LegislationService.asmx/GetLegislativeStatusChangesByBillNumber?biennium=${BIENNIUM}&billNumber=' + n + '&beginDate=1/1/${BIENNIUM.slice(0, 4)}&endDate=12/31/${+BIENNIUM.slice(0, 4) + 1}');
+        const r = await fetch('${at('historyFor', "' + n + '", BIENNIUM, undefined, undefined)}');
         out.history[n] = await r.text();
         if ((i + 1) % 10 === 0 || i === historyNums.length - 1) console.log('history', \`\${i + 1}/\${historyNums.length}\`);
     }
     for (let i = 0; i < actionsNums.length; i++) {
         const n = actionsNums[i];
-        const r = await fetch('/CommitteeActionService.asmx/GetCommitteeExecutiveActionsByBill?biennium=${BIENNIUM}&billNumber=' + n);
+        const r = await fetch('${at('actionsFor', "' + n + '", BIENNIUM)}');
         out.actions[n] = await r.text();
         if ((i + 1) % 10 === 0 || i === actionsNums.length - 1) console.log('actions', \`\${i + 1}/\${actionsNums.length}\`);
     }
@@ -349,14 +355,18 @@ function syncApp() {
         modes: ['legislation', 'prefiles', 'rcws', 'sponsors', 'summary'],
         store: { legislation: [], prefiles: [], rcws: {}, sponsors: [], history: {}, actions: {} },
         view: { mode: 'legislation', format: 'json', limitSync: true, limitN: 20, showAllBills: false, pasteMode: false },
-        sinceDate: '2025-01-01',
+        sinceDate: YEAR + '-01-01',
+        left: null,
+        wsl,
         dataVersion: 0,
         syncing: false,
         syncOpen: false, syncMsg: 'Processing', syncCount: '',
         pasteOpen: false, pasteSnippet: '', pasteInput: '', pasteStatus: '',
 
         async init() {
-            this.store = await wsl.loadStore({ stores: STORES });
+            const { unread, ...store } = await wsl.loadStore({ stores: STORES });
+            this.store = store;
+            this.left = window.GH.leftOut(unread, 'snapshot file');
             await wsl.preload();
             this.bump();
             this.paint();
@@ -438,7 +448,7 @@ function syncApp() {
                     { title: 'BillId', field: 'BillId', width: 110,
                         formatter: cell => {
                             const r = cell.getRow().getData(), num = r.BillId.match(/\d+/)?.[0] || r.BillNumber;
-                            return `<span class="pl-4"><a href="https://app.leg.wa.gov/billsummary?BillNumber=${num}&Year=2025" target="_blank" class="link link-primary">${r.BillId}</a></span>`;
+                            return `<span class="pl-4"><a href="https://app.leg.wa.gov/billsummary?BillNumber=${num}&Year=${YEAR}" target="_blank" class="link link-primary">${r.BillId}</a></span>`;
                         }},
                     { title: 'Active', field: 'Active', width: 112, hozAlign: 'center', formatter: cell => cell.getValue() == 1 ? '<span class="text-success">●</span>' : '<span class="opacity-10">●</span>', headerFilter: 'tickCross', headerFilterParams: { tristate: true }, headerFilterEmptyCheck: v => v === null },
                     { title: 'Pension', field: 'IsPension', width: 112, hozAlign: 'center', formatter: cell => cell.getValue() ? '<span class="text-success">●</span>' : '<span class="opacity-10">●</span>', headerFilter: 'tickCross', headerFilterParams: { tristate: true }, headerFilterEmptyCheck: v => v === null },
@@ -462,9 +472,9 @@ function syncApp() {
                     const nums = value.split(' / ');
                     const links = nums.map((num, i) => {
                         const histCt = (store.history[num] || []).length;
-                        const badge = histCt ? `<span style="position:absolute;top:0;right:0;transform:translate(70%,-55%)" class="text-[10px] leading-none font-mono font-bold text-sky-600" data-title-tip="${histCt} recorded history action${histCt === 1 ? '' : 's'} for bill ${num}">${histCt}</span>` : '';
+                        const badge = histCt ? `<span style="position:absolute;top:0;right:0;transform:translate(70%,-55%)" class="text-[10px] leading-none font-mono font-bold text-sky-600" data-title-tip="${window.plural(histCt, 'recorded history action')} for bill ${num}">${histCt}</span>` : '';
                         const sep = i ? `<span class="opacity-30 mx-1 font-normal">/</span>` : '';
-                        return `${sep}<span style="position:relative;display:inline-block">${badge}<a href="https://app.leg.wa.gov/billsummary?BillNumber=${num}&Year=2025" target="_blank" class="link link-primary font-bold">${num}</a></span>`;
+                        return `${sep}<span style="position:relative;display:inline-block">${badge}<a href="https://app.leg.wa.gov/billsummary?BillNumber=${num}&Year=${YEAR}" target="_blank" class="link link-primary font-bold">${num}</a></span>`;
                     }).join('');
                     const short = data[0]?.ShortDesc || '', long = data[0]?.LongDesc || '';
                     const rule = `<span style="width:1px;align-self:stretch;background:color-mix(in oklch, ${accent} 28%, transparent);margin:3px 16px"></span>`;
@@ -502,9 +512,19 @@ function syncApp() {
 
         async runSync() {
             if (this.view.pasteMode) { this.openPaste(); return; }
-            const store = this.store, mode = this.view.mode;
+            const mode = this.view.mode, run = () => this.fetchMode(mode);
             this.syncing = true;
             try {
+                await window.GH.job('Sync ' + mode, 'tap', run);
+            } catch (e) {
+                window.__note?.(e, { where: 'wsl-sync.html', why: mode + ' did not sync' });
+                alert(`${e.message}\n\nIf this is a CORS error, enable "Paste mode" in the header to use the manual-fetch fallback.`);
+            }
+            this.syncOpen = false; this.syncing = false; this.bump(); this.paint();
+        },
+        // What came before a failure is saved.
+        async fetchMode(mode) {
+            const store = this.store;
                 if (mode === 'legislation') {
                     this.progress('Fetching Legislation');
                     store.legislation = wsl.consolidate(await wsl.getLegislation(this.sinceDate));
@@ -522,27 +542,19 @@ function syncApp() {
                     let miss = allBills.filter(b => !store.rcws[b.BillId]);
                     if (this.view.limitSync) miss = miss.slice(0, this.view.limitN);
                     const done = Object.keys(store.rcws).length, total = allBills.length;
-                    for (let i = 0; i < miss.length; i++) {
+                    try { for (let i = 0; i < miss.length; i++) {
                         this.progress('Fetching RCW', `${done + i + 1}/${total} [${miss[i].BillId}]`);
                         const r = await wsl.getRcwFor(miss[i], BIENNIUM);
                         if (r) store.rcws[r.BillId] = r;
-                    }
-                    await this.save('rcws');
+                    } } finally { await this.save('rcws'); }
                 } else if (mode === 'summary') {
                     const nums = uniq(this.summary.filter(b => b.IsPension || b.IsAdjacent), b => b.BillNumber);
                     const byNum = Object.fromEntries([...store.legislation, ...store.prefiles].map(b => [b.BillNumber, b]));
                     const needH = nums.filter(n => !store.history[n]), needA = nums.filter(n => !store.actions[n]);
                     let p = 0, total = needH.length + needA.length;
-                    for (const n of needH) { this.progress('Fetching History', `${++p}/${total} [${n}]`); store.history[n] = await wsl.getHistoryFor(byNum[n], BIENNIUM) || []; }
-                    await this.save('history');
-                    for (const n of needA) { this.progress('Fetching Actions', `${++p}/${total} [${n}]`); store.actions[n] = await wsl.getActionsFor(byNum[n], BIENNIUM) || []; }
-                    await this.save('actions');
+                    try { for (const n of needH) { this.progress('Fetching History', `${++p}/${total} [${n}]`); store.history[n] = await wsl.getHistoryFor(byNum[n], BIENNIUM) || []; } } finally { await this.save('history'); }
+                    try { for (const n of needA) { this.progress('Fetching Actions', `${++p}/${total} [${n}]`); store.actions[n] = await wsl.getActionsFor(byNum[n], BIENNIUM) || []; } } finally { await this.save('actions'); }
                 }
-            } catch (e) {
-                console.error(e);
-                alert(`${e.message}\n\nIf this is a CORS error, enable "Paste mode" in the header to use the manual-fetch fallback.`);
-            }
-            this.syncOpen = false; this.syncing = false; this.bump(); this.paint();
         },
 
         // --- paste mode ---------------------------------------------------
@@ -570,6 +582,13 @@ function syncApp() {
             try { await navigator.clipboard.writeText(this.pasteSnippet); this.pasteStatus = 'Snippet copied to clipboard.'; }
             catch (e) { this.pasteStatus = 'Copy failed: ' + e.message; }
         },
+        // Each answer of a paste, by bill. One that is no list from the
+        // Legislature is left out and named.
+        async each(answers, parse, keep) {
+            const { got, unread } = await window.GH.readEach(Object.entries(answers || {}),
+                async ([id, xml]) => { keep(id, await parse(xml, id)); return id; }, { id: (x) => x[0] });
+            return { got: got.length, left: unread.length ? ' ' + window.GH.leftOut(unread, 'answer').text : '' };
+        },
         async processPaste(mode, text) {
             const store = this.store;
             const trimmed = (text || '').trim();
@@ -591,22 +610,17 @@ function syncApp() {
             }
             if (mode === 'rcws') {
                 const obj = JSON.parse(trimmed);
-                let n = 0;
-                for (const [id, xml] of Object.entries(obj)) {
-                    const r = await wsl.parseRcwXml(xml, id);
-                    if (r) { store.rcws[r.BillId] = r; n++; }
-                }
+                const { got, left } = await this.each(obj, wsl.parseRcwXml, (id, r) => { store.rcws[id] = r; });
                 await this.save('rcws');
-                return `Loaded RCW data for ${n} bills.`;
+                return `Loaded RCW data for ${got} bills.` + left;
             }
             if (mode === 'summary') {
                 const obj = JSON.parse(trimmed);
-                let h = 0, a = 0;
-                for (const [num, xml] of Object.entries(obj.history || {})) { store.history[num] = await wsl.parseHistoryXml(xml, num) || []; h++; }
+                const h = await this.each(obj.history, wsl.parseHistoryXml, (num, r) => { store.history[num] = r; });
                 await this.save('history');
-                for (const [num, xml] of Object.entries(obj.actions || {})) { store.actions[num] = await wsl.parseActionsXml(xml, num) || []; a++; }
+                const a = await this.each(obj.actions, wsl.parseActionsXml, (num, r) => { store.actions[num] = r; });
                 await this.save('actions');
-                return `Loaded history for ${h} bills, actions for ${a} bills.`;
+                return `Loaded history for ${h.got} bills, actions for ${a.got} bills.` + (h.left || a.left);
             }
             throw new Error(`No paste handler for mode '${mode}'.`);
         },

@@ -3,20 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { bareEstate } from './estate-source.mjs';
 
-function fixture() {
+async function fixture() {
   const { window } = makeWindow();
-  let factory;
-  const Alpine = { data(_name, fn) { factory = fn; }, raw: value => value };
-  window.Alpine = Alpine;
   window.TOKEN = 'synthetic';
   for (const file of ['closing-state.js', 'repo-sessions-cache.js'])
     new Function('window', readFileSync(path.join(repoRoot, 'lib/kits', file), 'utf8'))(window);
-  new Function('window', 'document', 'Alpine', 'gh', 'location',
-    readFileSync(path.join(repoRoot, 'lib/alpineComponents/estate.js'), 'utf8'))(
-    window, window.document, Alpine, { load: async () => {} }, window.location);
-  window.document.dispatchEvent(new window.Event('alpine:init'));
-  const data = factory();
+  window.gh = { load: async () => {} };
+  const data = await bareEstate(window);
   for (const [key, value] of Object.entries({ sessionTab: 'list', sessionGrain: 'session',
     activeSessionScope: 'all', allBranchRows: [] }))
     Object.defineProperty(data, key, { value, writable: true });
@@ -35,7 +30,7 @@ function fixture() {
 }
 
 test('Activity: query-only identities reach the visible tree and preserve rich-only source rows', async () => {
-  const { data, light } = fixture();
+  const { data, light } = await fixture();
   await data.refreshSessionDiscussion();
   assert.equal(data.allSessionRows.length, 1);
   assert.equal(data.discussionSessionRows.length, 2);
@@ -43,9 +38,8 @@ test('Activity: query-only identities reach the visible tree and preserve rich-o
   assert.deepEqual(data.textQueriedSessions.map(r => r.id), [light.id]);
   assert.match(data.discussionMetadataNote, /only an ID and record date/);
   assert.match(data.sessionLabelNote(light), /unavailable/);
-  assert.equal(light.assistant, undefined);
-  assert.equal(light.kind, undefined);
-  assert.equal(light.tokens, undefined);
+  const found = data.discussionSessionRows.find(r => r.id === light.id);
+  for (const k of ['assistant', 'kind', 'tokens']) assert.equal(found[k], undefined, k + ' is not made up');
   for (const tab of ['counts', 'topics', 'repos']) {
     data.sessionTab = tab;
     assert.equal(data.discussionSessionRows, data.allSessionRows, tab + ' retains its rich source rows');
@@ -58,7 +52,7 @@ test('Activity: query-only identities reach the visible tree and preserve rich-o
 });
 
 test('Activity: unavailable facts cannot satisfy positive filters or imply zero tool usage', async () => {
-  const { data, light } = fixture();
+  const { data, light } = await fixture();
   await data.refreshSessionDiscussion();
   const node = data.sessionTree.nodes.find(n => n.id === light.id);
   assert.equal(data.nodeInSessionScope(node, 'all'), true);
@@ -84,7 +78,7 @@ test('Activity: unavailable facts cannot satisfy positive filters or imply zero 
 });
 
 test('Activity: clearing, leaving discussion, and stale generations remove projected identities', async () => {
-  const { data, window, light, result } = fixture();
+  const { data, window, light, result } = await fixture();
   const pending = [];
   window.EstateSearch.sessions = options => new Promise(resolve => pending.push({ options, resolve }));
   const first = data.refreshSessionDiscussion();
@@ -109,7 +103,7 @@ test('Activity: clearing, leaving discussion, and stale generations remove proje
 });
 
 test('Activity: widening to All starts an older-month query and supersedes a narrow search', async () => {
-  const { data, window, result } = fixture();
+  const { data, window, result } = await fixture();
   const pending = [];
   window.EstateSearch.sessions = options => new Promise(resolve => pending.push({ options, resolve }));
   data.activeSessionScope = 'day';

@@ -14,6 +14,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot, loadKit } from './bootstrap.mjs';
+import { py } from './python.mjs';
 import { privateRoot, privateSkip } from '../private-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 
@@ -24,8 +25,9 @@ const ENV = { ...process.env, GIT_ATTR_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/n
  *  or for one attribute (value 'unspecified' where none is given). */
 function attributes(name) {
   const files = spawnSync('git', ['ls-files', '-z'], { cwd: repoRoot }).stdout;
-  const out = spawnSync('git', ['check-attr', '--stdin', '-z', name || '--all'], { cwd: repoRoot, env: ENV, input: files })
-    .stdout.toString().split('\0');
+  const r = spawnSync('git', ['check-attr', '--stdin', '-z', name || '--all'], { cwd: repoRoot, env: ENV, input: files, maxBuffer: 1 << 28 });
+  assert.equal(r.status, 0, r.stderr.toString());
+  const out = r.stdout.toString().split('\0');
   const found = [];
   for (let i = 0; i + 2 < out.length; i += 3) found.push([out[i], out[i + 1], out[i + 2]]);
   return found;
@@ -54,6 +56,7 @@ test("the edit-policy engine's own cases pass", () => {
   const r = spawnSync('python3', [path.join(repoRoot, 'skills/hooks/check-edit-policy.py'), '--self-test'],
     { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
+  assert.equal(py('skills/hooks/check-edit-policy.py', 'm.judge("append-only", "M", b"a", b"new, then a")'), 'changed before its end', 'nor may text go in ahead of an append-only file');
 });
 
 test("every value of the estate's own attributes has a definition in docs/vocabularies.csv", () => {
@@ -126,9 +129,7 @@ test('no tracked file is stored with CRLF unless a -text line exempts it', () =>
   assert.deepEqual(storedCrlf(repoRoot), []);
 });
 
-// To do, so it lists the files without failing: the CRLF files already in the
-// store have yet to be normalized. Drop `todo` in the change that does it.
 test('no file in web-tools-private is stored with CRLF unless a -text line exempts it',
-  { skip: !privateRoot && privateSkip('stored line endings'), todo: 'the CRLF files already stored await normalizing' }, () => {
+  { skip: !privateRoot && privateSkip('stored line endings') }, () => {
     assert.deepEqual(storedCrlf(privateRoot), []);
   });

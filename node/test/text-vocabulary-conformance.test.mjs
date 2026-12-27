@@ -48,7 +48,7 @@ test('every prose field name in this repo is one the vocabulary accounts for', (
 
 // The gate itself: a temp git repo holding a copy of the vocabulary, a CSV with
 // one prose column, and a README that names both CSVs (so neither is undeclared).
-const checkFixture = (column) => {
+const checkFixture = (column, args = (dir) => [dir, '--check']) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'text-carriers-'));
   try {
     fs.mkdirSync(path.join(dir, 'docs'));
@@ -60,7 +60,7 @@ const checkFixture = (column) => {
     const git = (...a) => execFileSync('git', ['-C', dir, ...a], { stdio: 'ignore' });
     git('init', '-q'); git('add', '-A');
     return spawnSync('python3',
-      [path.join(repoRoot, 'python', 'text-carriers.py'), dir, '--check'], { encoding: 'utf8' });
+      [path.join(repoRoot, 'python', 'text-carriers.py'), ...args(dir)], { cwd: repoRoot, encoding: 'utf8' });
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 };
 
@@ -68,6 +68,12 @@ test('--check fails on a prose column the vocabulary does not account for', () =
   const r = checkFixture('zzqwidget');
   assert.equal(r.status, 1);
   assert.match(r.stdout, /prose field name\(s\) the vocabulary does not account for/);
+});
+
+test('--check takes no value, so a root after it is still the root', () => {
+  const r = checkFixture('zzqwidget', (dir) => ['--check', dir]);
+  assert.equal(r.status, 1, 'it scanned the current folder instead: ' + r.stdout.slice(-300));
+  assert.match(r.stdout, /zzqwidget/);
 });
 
 test('--check passes a prose column that is an alias the vocabulary maps', () => {

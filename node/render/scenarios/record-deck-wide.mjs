@@ -18,6 +18,8 @@
 //     slide is wrong (swipe-deck's own note).
 // The deck entry lives in the VIEWER HEADER now, beside copy and mode,
 // rather than in a strip of the table mode's own.
+//
+// test:browser: pages/data-view.html --width 390 --height 844
 const DECK_BTN = '[data-view-controls] button:has(.ph-cards-three)';
 
 export default async function (page) {
@@ -62,6 +64,6 @@ export default async function (page) {
     };
   });
   console.log('  wide geometry', JSON.stringify(geom));
-  if (geom.slide !== geom.track) console.log('  FAIL slide is not one track wide');
-  if (geom.scrollW > geom.slide) console.log('  FAIL a field pushes the slide open');
+  if (geom.slide !== geom.track) throw new Error('a slide is not one track wide');
+  if (geom.scrollW > geom.slide) throw new Error('a field pushes the slide open');
 }

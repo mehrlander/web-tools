@@ -1,23 +1,21 @@
-// kits/call-answer.js — answering a documentation user call, for Dictate and
-// the Docs tab of the Map view alike.
+// kits/call-answer.js: answering a held documentation release, for the Docs
+// view's Held tab and the viewer's Preview alike.
 //
 // What can go wrong is an answer line that says something other than what the
 // owner decided: an edit staged in the wrong place or twice, a patch carrying
 // an edit that was discarded, a summary that miscounts, or the line written
-// somewhere user-call.py's `answers` does not look. The page halves (how each
-// surface arrives at a decision) are covered by node/test/dictate-page.mjs
-// and node/test/map-view.test.mjs.
+// somewhere doc-release.py's `decisions` does not look.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit, repoRoot, withReads } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const src = readFileSync(path.join(repoRoot, 'lib/kits/call-answer.js'), 'utf8');
 const addr = readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8');
-const load = (extra = {}) => {
-  const window = { ...extra };
+const load = (window = {}) => {
   new Function('window', addr)(window);
   new Function('window', src)(window);
   return { A: window.CallAnswer, window };
@@ -56,8 +54,9 @@ test('two edits that touch end to end both stage, neither is an overlap', () => 
 
 test('two edits over the same words: the later one in the file is staged, the other overlaps', () => {
   const { A } = load();
-  const { status } = A.stage(BASE, [{ from: 'first paragraph.', to: 'x' }, { from: 'A first', to: 'y' }]);
+  const { text, status } = A.stage(BASE, [{ from: 'first paragraph.', to: 'x' }, { from: 'A first', to: 'y' }]);
   assert.deepEqual(status, ['staged', 'overlap']);
+  assert.equal(text, BASE.replace('first paragraph.', 'x'), 'and does not go in');
 });
 
 test('the text a patch is cut from carries the confirmed edits and nothing else', () => {
@@ -75,12 +74,13 @@ test('the summary counts each decision in one fixed order', () => {
   assert.equal(A.summary([]), '');
 });
 
-test('the answer line has the shape user-call.py reads, notes only when there are some', () => {
+test('the answer line holds the summary, the decisions and what was passed with them, notes only when there are some', () => {
   const { A } = load();
   const e = A.entry({ decisions: [{ edit: 1, decision: 'confirmed' }, { edit: 2, decision: 'discarded', note: 'too strong' }],
                       note: '  thanks  ', call: 'o/r:user-calls/x.json', file: 'o/r:docs/a.md', patch: 'diff', apply: 'session' });
   assert.equal(e.answer, '1 confirmed, 1 discarded');
   assert.equal(e.note, 'thanks');
+  assert.equal(e.decisions[1].note, 'too strong', "an edit's own note goes with its decision");
   assert.ok(!Number.isNaN(Date.parse(e.at)));
   assert.deepEqual(Object.keys(e), ['answer', 'note', 'at', 'call', 'file', 'decisions', 'patch', 'apply']);
   assert.deepEqual(A.entry({ decisions: [], call: 'c', file: 'f', notes: [{ on: 'x', note: 'y' }] }).notes, [{ on: 'x', note: 'y' }]);
@@ -94,21 +94,93 @@ test("a call's document is read where its address says, at main when it names no
   assert.equal(A.fileOf({ file: 'nonsense' }), null);
 });
 
-test('the line goes beside the call, and on its PR only when asked', async () => {
-  const posted = [];
-  const UserCallForm = { prOf: (s) => (s ? { slug: 'o/r', n: 7 } : null), postAnswer: async (o) => { posted.push(o); return o.entry; } };
-  const { A } = load({ UserCallForm });
-  const call = { id: 'x-call', question: 'Apply 2 edits?', pr: 'o/r#7' };
-  const entry = { answer: '1 confirmed', note: '', patch: 'diff' };
-  await A.record({ where: { repo: 'o/store', ref: '', path: 'user-calls/x-call.json' }, call, entry, token: 't', from: 'the Docs tab' });
-  await A.record({ where: { repo: 'o/store', ref: 'main', path: 'user-calls/x-call.json' }, call, entry, token: 't', comment: true, from: 'the Docs tab' });
-  assert.equal(posted[0].path, 'user-calls/x-call.answers.jsonl');
-  assert.equal(posted[0].ref, undefined, 'no ref is the store\'s default branch');
-  assert.equal(posted[0].pr, null, 'not on the PR unless asked');
-  assert.deepEqual(posted[1].pr, { slug: 'o/r', n: 7 });
-  assert.match(posted[1].comment, /^\*\*User call: Apply 2 edits\?\*\*/);
-  assert.match(posted[1].comment, /for a session to apply/);
-  assert.match(posted[1].comment, /x-call, answered in the Docs tab\._$/);
+// ── Writing the answer ──────────────────────────────────────────────────
+// The owner's answer is lost, doubled or put over someone else's where a write
+// is refused, races another, or its reply never comes.
+const LOG = 'me/store:user-calls/x-call.answers.jsonl', PR_AT = { repo: 'o/r', n: 7 };
+const page = (files = {}, answers = {}) => {
+  const said = [], toasts = [];
+  const gh = fakeGH({ files, answers: { '/user': { login: 'owner' },
+    'POST issues/7/comments': (r) => { said.push(r.body.body); return { html_url: 'c' }; }, ...answers } });
+  const { A, window } = load(withReads({ GH: gh.GH, TOKEN: 't', Alpine: { store: () => (...t) => toasts.push(t[1]) } }));
+  loadKit('last-write', { window });
+  const send = (o = {}) => A.postAnswer({ repo: 'me/store', ref: 'main', path: 'user-calls/x-call.answers.jsonl', entry: { answer: 'Take', at: 't' },
+    pr: A.prOf(PR_AT.repo + '#' + PR_AT.n), comment: 'Answer: Take', ...o });
+  const log = () => String(gh.files[LOG] ?? gh.files['me/store@main:user-calls/x-call.answers.jsonl'] ?? '').split('\n').filter(Boolean).map((l) => JSON.parse(l).answer);
+  return { gh, A, send, log, said, toasts, window };
+};
+
+test('an answer is one line beside the call, then one comment on its pull request', async () => {
+  const { send, log, said } = page();
+  assert.equal((await send()).by, 'owner');
+  assert.deepEqual([log(), said], [['Take'], ['Answer: Take']]);
+});
+
+test('a refused write says so and tells the pull request nothing; sent again, it is one line and one comment', async () => {
+  let refuse = 403;
+  const { send, log, said } = page({}, { 'PUT contents/**': () => (refuse || undefined) });
+  await assert.rejects(send(), /403/);
+  assert.deepEqual([log(), said], [[], []]);
+  refuse = null;
+  await send();
+  assert.deepEqual([log(), said], [['Take'], ['Answer: Take']]);
+});
+
+test('a line that landed in between is kept under the answer', async () => {
+  let raced = false;
+  const { gh, send, log } = page({ [LOG]: JSON.stringify({ answer: 'Message' }) + '\n' }, { 'PUT contents/**': () => {
+    if (!raced) { raced = true; gh.files[LOG] += JSON.stringify({ answer: 'Elsewhere' }) + '\n'; }
+  } });
+  await send();
+  assert.deepEqual(log(), ['Message', 'Elsewhere', 'Take']);
+});
+
+test('an answer given elsewhere since the page read the call is not answered over', async () => {
+  const { send, log, said } = page({ [LOG]: JSON.stringify({ answer: 'Adjust' }) + '\n' });
+  await assert.rejects(send({ seen: 0 }), (e) => e.answered && /answered since this page read it: Adjust/.test(e.message));
+  assert.deepEqual([log(), said], [['Adjust'], []]);
+});
+
+test('a connection dropped after the write landed is an answer sent; one dropped before it is not', async () => {
+  let landed = true;
+  const { gh, send, log, said } = page({}, { 'PUT contents/**': (r) => {
+    if (landed) gh.files[LOG] = Buffer.from(r.body.content, 'base64').toString();
+    return 0;
+  } });
+  await send();
+  assert.deepEqual([log(), said.length], [['Take'], 1]);
+  landed = false;
+  await assert.rejects(send({ entry: { answer: 'Second' } }), /Network error/);
+  assert.deepEqual([log(), said.length], [['Take'], 1]);
+});
+
+test('a comment that does not post leaves the answer standing, and is said', async () => {
+  const { send, log, toasts } = page({}, { 'POST issues/7/comments': 403 });
+  await send();
+  assert.deepEqual(log(), ['Take']);
+  assert.match(toasts[0], /The answer is recorded, but its comment on r #7 was not posted/);
+});
+
+test('the log beside a call is its answers, beside a hold its decisions', () => {
+  const { A } = load();
+  assert.equal(A.logPath({}, 'user-calls/x-call.json'), 'user-calls/x-call.answers.jsonl');
+  assert.equal(A.logPath({}, 'doc-releases/x.json'), 'doc-releases/x.decisions.jsonl', "where doc-release.py reads a release's decisions");
+  assert.equal(A.logPath({ schema: 'doc-hold/1' }, 'x.json'), 'x.decisions.jsonl');
+});
+
+test('the comment on a pull request says what was asked, the answer and what a session does with it', async () => {
+  const doc = 'A first paragraph.\n\nA third.\n';
+  const { A, said, gh, window } = page({ 'o/w:docs/a.md': doc, 'me/store:doc-holds/x.json': { edits: [{ from: 'A third.', to: 'Three.' }] } });
+  window.MdSurface = { patch: () => 'diff' }; window.mdDiff = {}; window.Diff = {};
+  const call = { id: 'x', kind: 'documentation', open: true, question: 'Apply 1 edit?', pr: 'o/r#7', file: 'o/w:docs/a.md',
+    edits: [{ from: 'A third.', to: 'Three.' }], _repo: 'me/store', _path: 'doc-holds/x.json' };
+  await A.releaseCall(call, { comment: false, from: 'the Docs tab' });
+  assert.deepEqual(said, [], 'not on the PR unless asked');
+  delete gh.files['me/store@main:doc-holds/x.decisions.jsonl'];
+  await A.releaseCall(call, { from: 'the Docs tab' });
+  assert.match(said[0], /^\*\*User call: Apply 1 edit\?\*\*\n\nAnswer: \*\*1 confirmed\*\*/);
+  assert.match(said[0], /for a session to apply/);
+  assert.match(said[0], /x, answered in the Docs tab\._$/);
 });
 
 // A session commits its edits before it files the call (doc-craft), so the

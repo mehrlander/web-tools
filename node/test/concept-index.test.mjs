@@ -3,44 +3,42 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { put, scratch } from './scratch-git.mjs'
 
 const VOCAB = join(dirname(fileURLToPath(import.meta.url)),
   '../../skills/concept-index/vocab.py')
 
 function fixture () {
-  const root = mkdtempSync(join(tmpdir(), 'concept-index-'))
-  mkdirSync(join(root, 'docs'), { recursive: true })
-  writeFileSync(join(root, 'docs/HUB.md'), [
-    '# Hub',
-    '',
-    'A **stage link** moves a fileset across repos.',
-    'The **guide region** is the managed part of a PR body.',
-    ''
-  ].join('\n'))
-  // Reuse across files is what separates a term from one-off emphasis.
-  writeFileSync(join(root, 'docs/USE.md'), [
-    '# Use',
-    '',
-    'Open the stage link, then read the guide region.',
-    'The stage link is token-gated; the guide region is not.',
-    'A stage link and a guide region travel together.',
-    ''
-  ].join('\n'))
-  // A phrase referenced as though established but declared nowhere.
-  writeFileSync(join(root, 'docs/DRIFT.md'), [
-    '# Drift',
-    '',
-    'The render harness owns this. The render harness is loaded first.',
-    'Everything routes through the render harness.',
-    ''
-  ].join('\n'))
-  writeFileSync(join(root, 'docs/OTHER.md'),
-    'The render harness again, and the render harness once more.\n')
-  return root
+  return put(scratch('concept-index-'), {
+    'docs/HUB.md': [
+      '# Hub',
+      '',
+      'A **stage link** moves a fileset across repos.',
+      'The **guide region** is the managed part of a PR body.',
+      ''
+    ].join('\n'),
+    // Reuse across files is what separates a term from one-off emphasis.
+    'docs/USE.md': [
+      '# Use',
+      '',
+      'Open the stage link, then read the guide region.',
+      'The stage link is token-gated; the guide region is not.',
+      'A stage link and a guide region travel together.',
+      ''
+    ].join('\n'),
+    // A phrase referenced as though established but declared nowhere.
+    'docs/DRIFT.md': [
+      '# Drift',
+      '',
+      'The render harness owns this. The render harness is loaded first.',
+      'Everything routes through the render harness.',
+      ''
+    ].join('\n'),
+    'docs/OTHER.md': 'The render harness again, and the render harness once more.\n'
+  })
 }
 
 function index (root) {
@@ -73,6 +71,17 @@ test('a hub term also declared outside the hub stays canonical and is declared o
   const t = idx.terms.find(x => x.term === 'stage link')
   assert.equal(t.tier, 'canonical')
   assert.deepEqual(t.declared_in, ['docs/HUB.md'])
+})
+
+// In a git checkout the files come in name order, so ELSE.md is read first.
+test('the gloss of a hub term is the hub\'s sentence, whichever file is read first', () => {
+  const root = fixture()
+  writeFileSync(join(root, 'docs/ELSE.md'),
+    'Here a **stage link** is something else entirely.\n')
+  execFileSync('git', ['-C', root, 'init', '-q'])
+  execFileSync('git', ['-C', root, 'add', '-A'])
+  const t = index(root).terms.find(x => x.term === 'stage link')
+  assert.match(t.gloss, /moves a fileset across repos/)
 })
 
 test('a hub path that does not exist stops the index rather than emptying the tier', () => {
