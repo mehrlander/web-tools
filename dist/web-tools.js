@@ -15334,6 +15334,11 @@ const FLOOR_LISTS = [\n\
   { key: 'finds',     label: 'Finds',     icon: 'ph-binoculars',         again: 'the finds', timed: true },\n\
   { key: 'questions', label: 'Questions', icon: 'ph-seal-question',      again: 'the questions', timed: true },\n\
 ];\n\
+\n\
+ \n\
+ \n\
+ \n\
+const ACTIVITY = (() => { try { return new URLSearchParams(location.search).get('floor.activity') === '1'; } catch (e) { return false; } })();\n\
  \n\
 \n\
 const FLOOR_VIEWS = [\n\
@@ -15347,6 +15352,9 @@ const FLOOR_VIEWS = [\n\
   { key: 'stage',    label: 'Stage',    again: 'the staged repo files', extra: FLOOR_EXTRA.stage, attrs: 'data-fab-bottom-stage' },\n\
   { key: 'traffic',  label: 'Traffic',  again: 'the activity cache', attrs: 'data-fab-bottom-traffic' },\n\
 ];\n\
+ \n\
+const FLOOR_SHOWN = !ACTIVITY ? FLOOR_VIEWS : FLOOR_VIEWS.filter(v => v.key !== 'threads')\n\
+  .map(v => v.key === 'new' ? { ...v, label: 'Activity', again: 'the pull requests and the threads' } : v);\n\
 \n\
 \n\
  \n\
@@ -15513,11 +15521,11 @@ const fabFooterOn = (search) => {\n\
 };\n\
 window.FabParts = {\n\
   sidebar: FAB_SIDEBAR_TABS.map(({ key, label, icon }) => ({ key, label, icon })),\n\
-  floorViews: FLOOR_VIEWS.map(({ key, label }) => ({ key, label })),\n\
+  floorViews: FLOOR_SHOWN.map(({ key, label }) => ({ key, label })),\n\
   homes: FLOOR_HOMES, homeOf: floorHomeOf, pageIdent: floorPageIdent,\n\
   floorTools: FLOOR_TOOLS.map(({ key, label, icon }) => ({ key, label, icon })),\n\
   kits: Object.values(FAB_KITS).map(k => k.path), seat: FAB_SEAT, footBtn: () => FOOT_BTN,\n\
-  floor: { parts: FLOOR_PARTS, kits: FLOOR_KIT, views: FLOOR_VIEWS, lists: FLOOR_LISTS, tools: FLOOR_TOOLS }, whenPainted, whenIdle,\n\
+  floor: { parts: FLOOR_PARTS, kits: FLOOR_KIT, views: FLOOR_SHOWN, activity: ACTIVITY, lists: FLOOR_LISTS, tools: FLOOR_TOOLS }, whenPainted, whenIdle,\n\
 };\n\
 const FLOOR_BTN = \"relative shrink-0 size-5 pointer-coarse:size-6 grid place-items-center rounded-full cursor-pointer text-blue-100 hover:bg-blue-50/15 hover:text-blue-50 disabled:opacity-40 disabled:cursor-default before:absolute before:-inset-px pointer-coarse:before:-inset-2.5 before:content-['']\";\n\
 \n\
@@ -15737,7 +15745,7 @@ const registerFab = function() {\n\
 \n\
             <div class=\"flex-1 min-w-0 pointer-coarse:-my-2.5 pointer-coarse:py-2.5 flex items-stretch gap-0.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pr-5 [mask-image:linear-gradient(to_right,black_calc(100%-1.25rem),transparent)]\"\n\
                  role=\"tablist\" aria-label=\"Floor panel views\" data-fab-bottom-tabs>\n\
-              ${FLOOR_VIEWS.map(FLOOR_PILL).join('')}\n\
+              ${FLOOR_SHOWN.map(FLOOR_PILL).join('')}\n\
             </div>\n\
             <div class=\"shrink-0 flex items-center gap-0.5 pointer-coarse:gap-2\">\n\
 \n\
@@ -17159,12 +17167,12 @@ const registerFab = function() {\n\
 \n\
  \n\
  \n\
-      FLOOR_SUBJECTS: FLOOR_VIEWS.map(v => v.key),\n\
+      FLOOR_SUBJECTS: FLOOR_SHOWN.map(v => v.key),\n\
  \n\
  \n\
       FLOOR_HOME: 'branches',\n\
       FLOOR_TOOLS: FLOOR_TOOLS.map(t => t.key),\n\
-      FLOOR_ALIAS: { front: 'new', comment: 'notes', recent: 'new', renders: 'new', calls: 'new', topics: 'threads', page: 'branches', files: 'search' },\n\
+      FLOOR_ALIAS: { front: 'new', comment: 'notes', recent: 'new', renders: 'new', calls: 'new', topics: ACTIVITY ? 'new' : 'threads', page: 'branches', files: 'search', ...(ACTIVITY ? { threads: 'new', activity: 'new' } : {}) },\n\
 \n\
 \n\
       _floorFiles(tab) {\n\
@@ -21964,20 +21972,6 @@ function registerFloorThreads() {\n\
         }\n\
         this.floorThreads = rows; this.floorThreadsLeft = left;\n\
       });\n\
-    },\n\
- \n\
- \n\
-    threadStateMark(state) {\n\
-      return { active: 'ph-fill ph-circle text-primary', waiting: 'ph-hourglass-medium text-warning',\n\
-               landed: 'ph-fill ph-check-circle text-success', stale: 'ph-circle-dashed text-base-content/40' }[state] || 'ph-circle text-base-content/40';\n\
-    },\n\
- \n\
-\n\
-    threadHref(t) { return !t.href ? '#' : t.href.startsWith('pages/') ? this.recentPageHref(t.href) : t.href; },\n\
-    threadGo(t) {\n\
-      if (!t.href) return;\n\
-      if (t.href.startsWith('pages/')) this.recentGoPage(t.href);\n\
-      else window.open(t.href, '_blank', 'noopener');\n\
     },\n\
     template: `\n\
           <div x-show=\"floorThreadsError\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorThreadsError\"></div>\n\
@@ -114660,7 +114654,7 @@ ${FIND_TIP}` }),\n\
 \n\
 window.FabFloor = {\n\
   seats() {\n\
-    const { parts: PARTS, kits: KITS, lists: LISTS, tools: TOOLS } = window.FabParts.floor, FAB_SEAT = window.FabParts.seat, BTN = window.FabParts.footBtn();\n\
+    const { parts: PARTS, kits: KITS, lists: LISTS, tools: TOOLS, activity: ACTIVITY } = window.FabParts.floor, FAB_SEAT = window.FabParts.seat, BTN = window.FabParts.footBtn();\n\
 \n\
     const WAIT = (when, error, mark = 'data-fab-floor-part-loading') => `\n\
                 <div x-show=\"${when}\" class=\"flex items-center gap-2 px-1 py-2 text-sm text-base-content/50\" ${mark}>\n\
@@ -114790,7 +114784,8 @@ window.FabFloor = {\n\
                 ${FAB_SEAT('search', TURN('search'))}\n\
               </div>\n\
 \n\
-              ${PART_PAGE('threads', '@container w-full shrink-0 h-full snap-start snap-always overflow-y-auto overscroll-y-contain p-2', 'data-fab-threads')}\n\
+\n\
+              ${ACTIVITY ? '' : PART_PAGE('threads', '@container w-full shrink-0 h-full snap-start snap-always overflow-y-auto overscroll-y-contain p-2', 'data-fab-threads')}\n\
 \n\
 \n\
 \n\
@@ -117174,6 +117169,20 @@ window.FabLinks = {\n\
         if (route && route.kind === 'app') { location.assign(route.href); return; }\n\
         this._go(this.recentPageHref(rel));\n\
       },\n\
+ \n\
+ \n\
+      threadStateMark(state) {\n\
+        return { active: 'ph-fill ph-circle text-primary', waiting: 'ph-hourglass-medium text-warning',\n\
+                 landed: 'ph-fill ph-check-circle text-success', stale: 'ph-circle-dashed text-base-content/40' }[state] || 'ph-circle text-base-content/40';\n\
+      },\n\
+ \n\
+\n\
+      threadHref(t) { return !t.href ? '#' : t.href.startsWith('pages/') ? this.recentPageHref(t.href) : t.href; },\n\
+      threadGo(t) {\n\
+        if (!t.href) return;\n\
+        if (t.href.startsWith('pages/')) this.recentGoPage(t.href);\n\
+        else window.open(t.href, '_blank', 'noopener');\n\
+      },\n\
 \n\
  \n\
 \n\
@@ -117481,6 +117490,38 @@ window.FabLinks = {\n\
  \n\
  \n\
 \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+const THREAD_ROWS = 3;\n\
+const THREAD_HEAD = `\n\
+          <div class=\"flex flex-col gap-0.5 min-w-0 px-1 pt-1 pb-0.5\" :data-fab-activity-thread=\"b.thread.id\">\n\
+            <div class=\"flex items-baseline gap-1.5 min-w-0\">\n\
+              <i class=\"ph text-sm shrink-0 self-center\" :class=\"threadStateMark(b.thread.state)\" :data-title-tip=\"b.thread.state\" :aria-label=\"b.thread.state\"></i>\n\
+              <a :href=\"threadHref(b.thread)\" @click.prevent=\"threadGo(b.thread)\" data-fab-activity-link\n\
+                 class=\"min-w-0 flex-1 truncate text-sm font-semibold cursor-pointer hover:text-primary\" x-text=\"b.thread.title\" :data-title-tip=\"b.thread.title\"></a>\n\
+              <span x-show=\"b.thread.waitsOn\" class=\"inline-flex items-center gap-1 shrink-0 text-xs text-base-content/60\" :data-title-tip=\"'Waits on ' + b.thread.waitsOn + (b.thread.waiting ? ': ' + b.thread.waiting : '')\">\n\
+                <i class=\"ph text-sm\" :class=\"{ owner: 'ph-user', session: 'ph-robot', external: 'ph-globe-simple' }[b.thread.waitsOn] || 'ph-hourglass'\" aria-hidden=\"true\"></i><span x-text=\"b.thread.waitsOn\"></span>\n\
+              </span>\n\
+              <span x-show=\"b.thread.at\" class=\"shrink-0 font-mono text-xs tabular-nums text-base-content/50\" x-text=\"window.GH.agoShort(b.thread.at)\" :data-title-tip=\"'Last activity ' + b.thread.at\"></span>\n\
+            </div>\n\
+            <div x-show=\"b.thread.next\" class=\"flex items-start gap-1.5 text-xs text-base-content/70 min-w-0\">\n\
+              <i class=\"ph ph-arrow-bend-down-right text-sm shrink-0\" aria-label=\"Next\"></i>\n\
+              <span class=\"min-w-0 line-clamp-2\" x-text=\"b.thread.next\"></span>\n\
+            </div>\n\
+            <div x-show=\"b.others.length\" class=\"flex items-center gap-1.5 pl-5 text-xs text-base-content/60 min-w-0\" data-fab-activity-others>\n\
+              <i class=\"ph ph-git-pull-request text-sm shrink-0\" aria-label=\"Its other pull requests\"></i>\n\
+              <template x-for=\"p in b.others.slice(0, 4)\" :key=\"p.ref\">\n\
+                <a :href=\"p.url\" target=\"_blank\" rel=\"noopener\" class=\"font-mono tabular-nums cursor-pointer hover:text-primary\" x-text=\"'#' + p.n\" :data-title-tip=\"p.ref + (p.merged ? ', merged' : ', not merged')\"></a>\n\
+              </template>\n\
+              <span x-show=\"b.others.length > 4\" class=\"tabular-nums text-base-content/50\" x-text=\"'+' + (b.others.length - 4)\"></span>\n\
+            </div>\n\
+          </div>`;\n\
 const PAGES_BODY = `\n\
 \n\
 \n\
@@ -117502,18 +117543,23 @@ const PAGES_BODY = `\n\
   </div>\n\
   <div x-show=\"pageRows.length &amp;&amp; newsError\" class=\"px-1 pb-1 text-sm text-error\" x-text=\"newsError\" data-fab-news-error></div>\n\
   <div x-show=\"pagesLeft\" class=\"px-1 pb-1 text-sm text-error\" x-text=\"pagesLeft?.text\" :data-title-tip=\"pagesLeft?.tip || null\" data-fab-pages-left></div>\n\
+  <div x-show=\"activityError\" class=\"px-1 pb-1 text-sm text-error\" x-text=\"activityError\" data-fab-activity-error></div>\n\
+  <div x-show=\"activityMade\" class=\"px-1 pb-1 text-xs text-base-content/60\" data-fab-activity-made\n\
+       x-text=\"window.plural(activityThreads.length, 'thread') + ', listed ' + window.GH.agoShort(activityMade) + ' ago'\" :data-title-tip=\"'Threads listed ' + activityMade\"></div>\n\
   <div x-show=\"pagesError\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"pagesError\"></div>\n\
   <div x-show=\"!pagesError &amp;&amp; pagesLoading &amp;&amp; !pageRows.length\" class=\"text-sm text-base-content/50 px-1 py-2\"\n\
        x-text=\"pagesSession ? 'Reading the activity cache and this session\\\\'s commits…' : 'Reading the activity cache and the merged pull requests…'\"></div>\n\
   <div x-show=\"!pagesError &amp;&amp; !pagesLoading &amp;&amp; pagesAt &amp;&amp; !pageRows.length\" class=\"text-sm text-base-content/50 px-1 py-2\"\n\
        x-text=\"pagesSession ? 'This session has no open or merged pull request yet.' : 'No pull request is open or recently merged.'\"></div>\n\
-  <div class=\"flex flex-col gap-2 min-w-0\" data-fab-pages-list x-effect=\"_pagesReach(Math.min(pagesShown, pageRows.length))\">\n\
+  <div class=\"flex flex-col gap-2 min-w-0\" data-fab-pages-list x-effect=\"_pagesReach(Math.min(pagesShown, pagesTotal))\">\n\
     <template x-for=\"b in pageBandsShown\" :key=\"b.key\">\n\
       <section class=\"flex flex-col min-w-0\" :data-fab-pages-band=\"b.key\">\n\
-        <h3 class=\"flex items-center gap-1.5 px-1 pb-0.5 text-xs font-semibold uppercase tracking-wide text-base-content/60\">\n\
+        <h3 x-show=\"b.label\" class=\"flex items-center gap-1.5 px-1 pb-0.5 text-xs font-semibold uppercase tracking-wide text-base-content/60\">\n\
           <span x-text=\"b.label\"></span><span class=\"font-mono tabular-nums\" x-text=\"b.n\"></span>\n\
         </h3>\n\
-        <ul class=\"flex flex-col divide-y divide-base-300\">\n\
+        <template x-if=\"b.thread\">${THREAD_HEAD}\n\
+        </template>\n\
+        <ul class=\"flex flex-col divide-y divide-base-300\" :class=\"b.thread ? 'ml-2.5 pl-1.5 border-l-2 border-base-300' : ''\">\n\
           <template x-for=\"r in b.rows\" :key=\"r.key\">\n\
             <li class=\"min-w-0\" data-fab-page-row x-effect=\"r.to = pageDest(r)\" :data-key=\"r.key\" :data-state=\"r.state\" :data-kind=\"r.kind\" :data-fab-seen=\"r.seen ? 'yes' : 'no'\"\n\
                 :data-fab-reviewed=\"pageReviewed(r) ? 'yes' : 'no'\" :data-items=\"r.items.length\"\n\
@@ -117602,11 +117648,13 @@ const PAGES_BODY = `\n\
             </li>\n\
           </template>\n\
         </ul>\n\
+        <button type=\"button\" x-show=\"b.more\" @click=\"activityOpen[b.thread.id] = !activityOpen[b.thread.id]\" class=\"btn btn-ghost btn-xs self-start ml-4\" data-fab-activity-more\n\
+                :aria-expanded=\"b.thread &amp;&amp; activityOpen[b.thread.id] ? 'true' : 'false'\" x-text=\"b.thread &amp;&amp; activityOpen[b.thread.id] ? 'Show fewer' : 'Show ' + b.more + ' more'\"></button>\n\
       </section>\n\
     </template>\n\
   </div>\n\
-  <div x-show=\"pageRows.length > pagesShown\" class=\"flex flex-wrap items-center justify-between gap-2 px-1 py-2 text-xs text-base-content/50\" data-fab-pages-foot>\n\
-    <span x-text=\"'Showing ' + pagesShown + ' of ' + pageRows.length\"></span>\n\
+  <div x-show=\"pagesTotal > pagesShown\" class=\"flex flex-wrap items-center justify-between gap-2 px-1 py-2 text-xs text-base-content/50\" data-fab-pages-foot>\n\
+    <span x-text=\"'Showing ' + pagesShown + ' of ' + pagesTotal\"></span>\n\
     <button type=\"button\" class=\"btn btn-ghost btn-xs\" data-fab-pages-more @click=\"pagesMore += FLOOR_FINDS\">Show more</button>\n\
         </div>\n\
         <div x-show=\"landedNow.older\" class=\"px-1 pb-2 text-xs text-base-content/50\" data-fab-pages-older\n\
@@ -117616,7 +117664,7 @@ const PAGES_BODY = `\n\
 window.FabNew = {\n\
   joined() {\n\
     this._pagesWatch();\n\
-    this.floorPartHandle('new', { refresh: () => this.loadPages(true), busy: () => this.pagesLoading });\n\
+    this.floorPartHandle('new', { refresh: (auto) => this.loadPages(true, auto), busy: () => this.pagesLoading });\n\
   },\n\
   left() {\n\
     if (this._pagesEffect) { try { window.Alpine?.release?.(this._pagesEffect); } catch (e) {} this._pagesEffect = null; }\n\
@@ -117793,11 +117841,13 @@ window.FabNew = {\n\
       get pageRows() { return this.pagesOut.rows; },\n\
  \n\
       get pageItems() { return this.pageRows.flatMap(r => r.items); },\n\
-      get pageBands() {\n\
+      get pageBands() { return this._bands(this.pageRows); },\n\
+ \n\
+      _bands(list) {\n\
         const day = (back) => { const d = new Date(this.clockDay); return d.setDate(d.getDate() - back); };\n\
         const BANDS = [['today', 'Today', day(0)], ['yesterday', 'Yesterday', day(1)], ['week', 'This week', day(6)], ['earlier', 'Earlier', -Infinity]];\n\
         const out = BANDS.map(([key, label]) => ({ key, label, rows: [] }));\n\
-        for (const r of this.pageRows) {\n\
+        for (const r of list) {\n\
           const at = Date.parse(r.at || '') || 0;\n\
           out[BANDS.findIndex(([, , from]) => at >= from)].rows.push(r);\n\
         }\n\
@@ -117810,13 +117860,60 @@ window.FabNew = {\n\
       _pagesReach(n) { this.$nextTick(() => { this._floorReachTo('new', n); if (this._newShows()) this._pagesFill(); }); },\n\
       get pageBandsShown() {\n\
         let left = Math.min(this.pagesShown, this.floorReach.new);\n\
+        if (this.ACTIVITY) return this._segments(left);\n\
         return this.pageBands.map(b => {\n\
           const rows = b.rows.slice(0, left);\n\
           left -= rows.length;\n\
           return { ...b, n: b.rows.length, rows };\n\
         }).filter(b => b.rows.length);\n\
       },\n\
-      get pagesLoading() { return this.recentLoading || this.newsLoading || this.landedNow.loading; },\n\
+\n\
+      ACTIVITY: !!window.FabParts?.floor.activity,\n\
+      activityThreads: [], activityMade: '', activityLoading: false, activityError: '', activityAt: 0, activityOpen: {},\n\
+      _loadActivity(force) {\n\
+        return this._readList(this, 'activity', { what: 'the threads', every: Infinity, force, unsigned: '' }, async (token) => {\n\
+          const R = await this._need('kits/inquiry-records.js', 'InquiryRecords');\n\
+          const file = await window.GH.found(new window.GH({ token, repo: this.noteRegistry(), ref: 'background' }).get(R.WORKTHREADS, force ? window.GH.FRESH : {}));\n\
+          const doc = file && JSON.parse(file.text);\n\
+          this.activityThreads = doc ? R.workthreads(doc) : [];\n\
+          this.activityMade = doc?.generated_at || '';\n\
+        });\n\
+      },\n\
+\n\
+ \n\
+\n\
+      get activityEntries() {\n\
+        const all = this.pageRows, byId = new Map(all.map(r => [r.id, r])), claimed = new Set(), when = (x) => Date.parse(x.at || '') || 0;\n\
+        const threads = this.activityThreads.map(thread => {\n\
+          const mine = new Set(thread.prs.map(p => p.ref)), rows = all.filter(r => mine.has(r.id));\n\
+          rows.forEach(r => claimed.add(r.id));\n\
+          return { thread, rows, at: [thread, ...rows].reduce((a, b) => when(b) > when(a) ? b : a).at, others: thread.prs.filter(p => !byId.has(p.ref)) };\n\
+        }).filter(e => e.rows.length || !this.pagesSession);\n\
+        return [...threads, ...all.filter(r => !claimed.has(r.id)).map(r => ({ at: r.at, rows: [r] }))].sort((a, b) => when(b) - when(a));\n\
+      },\n\
+      get pagesTotal() { return this.ACTIVITY ? this.activityEntries.length : this.pageRows.length; },\n\
+ \n\
+ \n\
+      _segments(left) {\n\
+        const out = [];\n\
+        for (const b of this._bands(this.activityEntries)) {\n\
+          const n = b.rows.filter(e => e.thread).length, k = b.rows.length - n, first = out.length;\n\
+          for (const e of b.rows.slice(0, Math.max(0, left))) {\n\
+            const last = out.length > first && out.at(-1);\n\
+            if (!e.thread && last && !last.thread) { last.rows.push(...e.rows); continue; }\n\
+            const t = e.thread, top = out.length === first;\n\
+            out.push({ key: b.key + ':' + (t ? t.id : e.rows[0].key), label: top ? b.label : '',\n\
+              n: !top ? '' : [n && window.plural(n, 'thread'), k && window.plural(k, 'other pull request')].filter(Boolean).join(', '),\n\
+              thread: t, others: e.others || [], more: t ? Math.max(0, e.rows.length - THREAD_ROWS) : 0,\n\
+              rows: t && !this.activityOpen[t.id] ? e.rows.slice(0, THREAD_ROWS) : [...e.rows] });\n\
+          }\n\
+          left -= b.rows.length;\n\
+        }\n\
+        return out;\n\
+      },\n\
+ \n\
+      _pagesOn() { return this.ACTIVITY ? this._segments(this.pagesShown).flatMap(s => s.rows) : this.pageRows.slice(0, this.pagesShown); },\n\
+      get pagesLoading() { return this.activityLoading || this.recentLoading || this.newsLoading || this.landedNow.loading; },\n\
       get pagesAt() { return this.recentAt && this.landedNow.at ? Math.max(this.recentAt, this.landedNow.at) : 0; },\n\
  \n\
 \n\
@@ -117831,17 +117928,20 @@ window.FabNew = {\n\
 \n\
 \n\
 \n\
-      async loadPages(force) {\n\
+      async loadPages(force, auto) {\n\
         const news = this.loadNews(force);\n\
+        if (this.ACTIVITY && this._newShows()) this._loadActivity(force && !auto);\n\
         await this.loadRecent(force);\n\
         await this._landedLoad(force);\n\
         await Promise.all([news, this._pagesFill()]);\n\
         this._floorAtApply();\n\
       },\n\
       _floorAtApply() {\n\
-        const at = this._floorAt, i = !at ? -1 : this.pageBands.flatMap(b => b.rows).findIndex(r => r.key === at || r.items.some(t => t.key === at));\n\
+        const at = this._floorAt, is = (r) => r.key === at || r.items.some(t => t.key === at);\n\
+        const list = this.ACTIVITY ? this._bands(this.activityEntries).flatMap(b => b.rows) : this.pageBands.flatMap(b => b.rows), i = !at ? -1 : list.findIndex(e => this.ACTIVITY ? e.rows.some(is) : is(e));\n\
         if (i < 0) return;\n\
         this._floorAt = '';\n\
+        if (list[i].thread) this.activityOpen[list[i].thread.id] = true;\n\
         while (i >= this.pagesShown) this.pagesMore += this.FLOOR_FINDS;\n\
         this.floorReach.new = Infinity;\n\
         this.recentOpened = at;\n\
@@ -117861,7 +117961,7 @@ window.FabNew = {\n\
         const token = this._savedToken(), shows = this._newShows();\n\
         if (!token) return Promise.resolve();\n\
         return this._oneRead('rows of New ' + shows, () => window.GH.job('Floor: the rows of New', shows ? 'arrival' : 'boot', async () => {\n\
-          const land = this.landedNow, tried = new Set(), rows = () => this.pageRows.slice(0, this.pagesShown);\n\
+          const land = this.landedNow, tried = new Set(), rows = () => this._pagesOn();\n\
           for (let more = true; more;) {\n\
             const on = new Set(rows().map(r => r.id)), some = land.rows.filter(m => !m.targets && on.has(m.pr) && !tried.has(m.pr));\n\
             some.forEach(m => tried.add(m.pr));\n\
