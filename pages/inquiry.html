@@ -58,7 +58,7 @@
   };
   try {
     const q = new URLSearchParams(location.search);
-    const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
+    const ref = q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean) || q.get('use');
     if (ref) {
       if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
       const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
@@ -136,7 +136,16 @@
         addEventListener('hashchange', () => {
           const n = this.resolve();
           if (n && this.keyOf(n) !== this.shown) { this.input = n.label || ''; this.open(n); }
+          else if (n) this.turn(n.at);
         });
+      },
+
+      // Another question or panel of the record already open.
+      turn({ q, pane }){
+        const view = Alpine.$data(document.getElementById('mount'));
+        if (!view.pick) return;
+        if (/^\d+$/.test(q)) view.pick(+q);
+        if (pane && (pane !== 'compare' || view.wide)) view.setPane(pane);
       },
 
       keyOf(t){ return t ? t.kind + ':' + (t.id || t.spec || t.gz || '') : ''; },
@@ -167,6 +176,7 @@
             // owner/repo[@ref]:path, by the estate's one address grammar.
             const a = window.RepoAddress?.parse?.(t.spec);
             if (!a?.repo || !a?.path) throw new Error('Not an owner/repo[@ref]:path address: ' + t.spec);
+            // Main where it names no ref, whatever refs= chooses: the records are live.
             opts = { repo: a.repo, ref: a.ref || 'main', path: a.path };
           }
           opts = { ...opts, q: t.at.q, pane: t.at.pane || 'questions',

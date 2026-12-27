@@ -9,19 +9,20 @@
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
-  matter.html: one documentation matter as a page, beside inquiry.html and
-  session.html (inquiry matters-gz4meg, question 4). A matter is why a set of
-  held documentation edits was made; web-tools-private matters/<id>.json
-  (kits/matters.js) holds it, doc-releases/ the edits.
+  matter.html: one proposition as a page, beside inquiry.html and session.html
+  (inquiry matters-gz4meg, question 4). A proposition is one question of
+  documentation wording and the edits held for it, in web-tools-private
+  propositions/<n>.json; an older one, called a matter, is matters/<id>.json
+  (kits/matters.js), with its edits in doc-releases/.
 
   Address, fragment preferred and query accepted:
 
-    #id=<matter id>
+    #id=<proposition number, or matter id>
 
   The page owns the address; the view, the approve control with it, is
   alpineComponents/matter-brief.js, mounted below as inquiry.html mounts
-  inquiryBrief; the floor panel's Matters tab opens this page in the app's
-  page area.
+  inquiryBrief; the floor panel's Propositions tab opens this page in the
+  app's page area.
 
   ?use=<branch|tag|sha> pins the lib chain to a ref, as on inquiry.html.
 -->
@@ -40,7 +41,7 @@
   };
   try {
     const q = new URLSearchParams(location.search);
-    const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
+    const ref = q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean) || q.get('use');
     if (ref) {
       if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
       const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
@@ -75,7 +76,6 @@
     <input x-model="input" @keydown.enter="go()" placeholder="proposition id" class="input input-sm input-bordered font-mono flex-1 min-w-0" aria-label="Proposition id">
     <button @click="go()" class="btn btn-sm btn-primary">Open</button>
   </div>
-  <div x-show="err" class="m-4 alert alert-warning" x-text="err"></div>
 
   <!-- THE VIEW IS NOT HERE: alpineComponents/matter-brief.js, mounted below. -->
   <div id="mount" class="flex min-h-0 grow flex-col"></div>
@@ -83,7 +83,7 @@
 <script>
   document.addEventListener('alpine:init', () => {
     Alpine.data('matterPage', () => ({
-      input: '', id: '', err: '',
+      input: '', id: '',
 
       async init() {
         await window.__depsReady;
@@ -130,7 +130,7 @@
         // On its own, the head links to the same matter in the app (Matters.page);
         // framed in the app's page area it is already there.
         let framed = true; try { framed = window.self !== window.top; } catch (e) {}
-        window.__matterTarget = { id: this.id, appLink: !framed, onMeta: (m) => { document.title = m.title + ' · Matter'; } };
+        window.__matterTarget = { id: this.id, appLink: !framed, onMeta: (m) => { document.title = m.title + ' · Proposition'; } };
         this.$nextTick(() => {
           const old = document.getElementById('mount');
           const el = document.createElement('div');

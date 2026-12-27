@@ -11,11 +11,12 @@
   open.html: #src=owner/repo[@ref]:path (or ?src=). Reads the document, finds
   its row of docs/formats.csv with kits/format-id.js, and replaces itself with
   that row's page. A document it cannot place is shown with the ids it writes.
-  ?use=<ref> pins the code and the registry. The next page receives it too.
+  ?use=<ref>, or refs=mehrlander/web-tools@<ref>, pins the code and the registry.
+  The next page receives both.
 -->
 <script type="module">
   const q = new URLSearchParams(location.search);
-  const use = q.get('use');
+  const ref = q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean) || q.get('use');
   const box = (cls, text) => Object.assign(document.createElement('div'), { className: cls, textContent: text });
   const show = (title, rows, href) => {
     const main = document.getElementById('main');
@@ -33,10 +34,10 @@
     }
   };
   try {
-    if (use) {
-      if (/\.\.|%/.test(use)) throw new Error('?use= names no ref of this repository: ' + use);
-      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${use}/dist/web-tools.js`, { cache: 'no-store' });
-      if (!src.ok) throw new Error(`?use=${use}: could not fetch the bundle (HTTP ${src.status})`);
+    if (ref) {
+      if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
+      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
+      if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
       const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
       try { await import(url); } finally { URL.revokeObjectURL(url); }
     } else {
@@ -50,10 +51,12 @@
     const a = RepoAddress.parse(addr);
     if (!a) { show('Not an address', [['src', addr]]); throw null; }
 
-    const read = (repo, ref, path) => new GH({ token: window.TOKEN, repo, ref }).get(path).then((f) => f.text);
+    // With no @ref in the address, the version refs= chose for the file, else main.
+    const read = (what, { repo, ref, path }) => GH.job('Open: ' + what, 'arrival', () => new GH({ token: window.TOKEN, repo, ...(ref && { ref }) }).get(path))
+      .then((f) => f.text, (e) => { throw new Error(`${what}, ${repo}:${path}: ${GH.why(e)}`, { cause: e }); });
     const [text, registry] = await Promise.all([
-      read(a.repo, a.ref || 'main', a.path),
-      read('mehrlander/web-tools', use || 'main', 'docs/formats.csv'),
+      read('the document', a),
+      read('the list of formats', { repo: 'mehrlander/web-tools', ref: ref || 'main', path: 'docs/formats.csv' }),
     ]);
     let doc;
     try { doc = JSON.parse(text); } catch { show('Not JSON', [['src', addr]], raw); throw null; }
@@ -66,7 +69,9 @@
       throw null;
     }
     const next = new URL('../' + t, location.href);
-    if (use && !t.includes('toss-render')) next.searchParams.set('use', use);
+    if (q.get('use') && !t.includes('toss-render')) next.searchParams.set('use', q.get('use'));
+    for (const r of q.getAll('refs')) next.searchParams.append('refs', r);
+    window.__pageChain?.leaving(next.href);
     location.replace(next.href);
   } catch (e) {
     if (e) show('Could not open', [['error', e.message || String(e)]]);
