@@ -21,9 +21,12 @@
 //              filename prefix stripped; blank where the file opens with code
 //   lines      file length
 //   boot       yes when gh-boot.js's BOOT manifest or FAB_BOOT loads it on
-//              every chain-boot page: a fact about cost, not about the folder
+//              every chain-boot page, app when app/index.html loads it each
+//              time the app opens, else no: a fact about cost, not about the
+//              folder
 //   demo       yes when lib/kits/demos/<name>.html exists
-//   users      how many other files under lib/, pages/ and app/ load the kit:
+//   users      how many other files under lib/, pages/, app/ and
+//              docs/prototypes/ load the kit:
 //              their code names its load path (kits/<name>.js, or
 //              ../<name>.js in a demo) outside a comment, or the app's
 //              bundle lists it (build-app.mjs); the demo counts, the kit
@@ -110,6 +113,14 @@ export function namespaceOf(src) {
 }
 
 /**
+ * Kit load paths the app's boot script awaits one after another. Its lines are
+ * indented once; a load inside a function, made on demand, is deeper.
+ */
+function appSet(repoRoot) {
+  return new Set([...read(repoRoot, 'app/index.html').matchAll(/^ {2}await gh\.load\('(kits\/[\w-]+\.js)'/gm)].map(m => m[1]));
+}
+
+/**
  * Derive every row.
  * @param {string} repoRoot
  * @returns {object[]} rows, sorted by path
@@ -121,9 +132,10 @@ export function deriveKits(repoRoot) {
   // loads on demand, and a kit a page pays for only when asked is no boot cost.
   const ghBoot = read(repoRoot, 'lib/gh-boot.js');
   const boot = new Set([...manifest(ghBoot), ...fabManifest(ghBoot)]);
+  const app = appSet(repoRoot);
   const tests = files.filter(f => f.startsWith('node/test/')).map(f => read(repoRoot, f)).join('\n');
   const readers = files.filter(f =>
-    (f.startsWith('lib/') || f.startsWith('pages/') || f.startsWith('app/')) &&
+    ['lib/', 'pages/', 'app/', 'docs/prototypes/'].some(d => f.startsWith(d)) &&
     /\.(html|js|mjs)$/.test(f));
   const sources = new Map(readers.map(f => [f, read(repoRoot, f)]));
   const names = [...sources.keys()];
@@ -146,7 +158,7 @@ export function deriveKits(repoRoot) {
       namespace: namespaceOf(src),
       gloss: headlineOf(src, base),
       lines: countLines(src),
-      boot: boot.has(load) ? 'yes' : 'no',
+      boot: boot.has(load) ? 'yes' : app.has(load) ? 'app' : 'no',
       demo: existsSync(path.join(repoRoot, 'lib/kits/demos', base.replace(/\.js$/, '.html'))) ? 'yes' : 'no',
       users,
       used_by: usedBy.join(';'),

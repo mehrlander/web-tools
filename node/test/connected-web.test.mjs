@@ -115,6 +115,15 @@ test('a proposition lists what links to it or names it, by its number, a documen
   assert.match(propositions[7][0].c, /^Proposition 40 waits/);
 });
 
+test('a link to a full commit id reads the file as it was, so one since removed is not missing', () => {
+  const at = (ref) => ['https://github.com', 'mehrlander', 'home', 'blob', ref, 'gone.md'].join('/'), sha = 'd8c22d82ed4634abf3ed22252067cd843931f90f';
+  const { map } = build({ 'a.md': `# A\n[then](${at(sha)})\n[now](${at('main')})\n[kept](${at(sha).replace('gone', 'a')})\n` });
+  const end = (why) => { const l = map.links.find((x) => x[5] === why); return [map.nodes[l[1]][0], l[4]]; };
+  assert.deepEqual(end('then'), [at(sha), 'direct']);
+  assert.deepEqual(end('now'), ['home:gone.md', 'missing']);
+  assert.equal(map.links.find((x) => x[5] === 'kept')?.[4] || 'direct', 'direct');
+});
+
 test('a record that does not parse is counted, and the index is written without it', () => {
   const call = id => JSON.stringify({ id, name: id, inquiry_record: 'thing-abc123' });
   const good = { 'inquiries/thing-abc123.md': '# Thing\n', 'user-calls/a.json': call('a'), 'user-calls/b.json': call('b'),

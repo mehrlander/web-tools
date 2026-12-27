@@ -1817,7 +1817,7 @@ test('a launched session is labelled in the Cards layout, and every session show
   assert.equal(shownMarks().length, 3, 'the List marks the three launched rows and no other');
   for (const el of shownMarks()) {
     assert.ok(el.querySelector('i.ph-robot'), 'the mark is the robot');
-    assert.match(el.getAttribute('data-title-tip') || '', /another Claude session/);
+    assert.match(el.getAttribute('data-title-tip') || '', /^Started by another session$/);
   }
   data.sessionRows_ = [];
 });
@@ -2016,15 +2016,23 @@ test('unattributed branches outside the window are counted for the picked repo a
   Object.assign(data, { sessionRepoFilter: '', activity: {} });
 });
 
-test('file attention gives each file the sessions that opened it, and its accesses in the tip', async () => {
-  const was = data.sessionAttention;
+test('Files opened gives each file the sessions that opened it, and its accesses in the tip', async () => {
+  const was = data.sessionAttention, rows = data.sessionRows_, tab = data.sessionTab, scope = data.sessionScope;
+  const at = ago(0), opened = (short) => window.RepoSessionsCache.summarize(rec({ short, session_id: short + '-x', started: at, ended: at }), short);
   data.sessionAttention = [{ path: 'web-tools/a.js', count: 41, sessions: 3, last: '2026-08-05T13:00:00Z' }];
-  const open = await until(() => [...window.document.querySelectorAll('button')].find((b) => /^File attention across/.test(b.textContent.trim())), 'the line');
+  data.sessionRows_ = [opened('files001'), opened('files002')];
+  Object.assign(data, { sessionTab: 'list', sessionScope: 'all' });
+  const open = await until(() => [...window.document.querySelectorAll('button')].find((b) => /^Files opened/.test(b.textContent.trim())), 'the line');
   open.click();
-  const row = await until(() => [...window.document.querySelectorAll('div')].find((d) => !d.querySelector('div') && /^\s*web-tools\/a\.js/.test(d.textContent)), 'the file');
-  assert.equal(readerSees(row), 'web-tools/a.js\n[41 accesses, last 2026-08-05]\n3 ×');
+  const says = (want, what) => until(() => {
+    const row = [...window.document.querySelectorAll('div')].find((d) => !d.querySelector('div') && /^\s*web-tools\/a\.js/.test(d.textContent));
+    return row && readerSees(row) === want;
+  }, what);
+  await says('web-tools/a.js\n[12 accesses, last ' + at.slice(0, 10) + ']\n2 ×', 'the sessions Cards shows');
+  data.sessionTab = 'counts';
+  await says('web-tools/a.js\n[41 accesses, last 2026-08-05]\n3 ×', 'the whole cache on Counts');
   open.click();
-  data.sessionAttention = was;
+  Object.assign(data, { sessionAttention: was, sessionRows_: rows, sessionTab: tab, sessionScope: scope });
 });
 
 test('a query nothing in the window matches says whether it matches outside the window', async () => {

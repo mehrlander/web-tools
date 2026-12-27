@@ -290,11 +290,13 @@ def load_vocab(root, override=None):
 # docs/run-methods.csv's semicolon list of constraints, declared a list in
 # docs/properties.csv; it crossed the word threshold when two methods joined.
 # `command` is a command line, docs/commit-rules.csv's. `expression` is the code
-# that computes a tooltip, docs/tooltips.csv's.
+# that computes a tooltip, docs/tooltips.csv's. `sync_discipline` is when a
+# process pushes, docs/direct-to-main.csv's, declared a value in
+# docs/properties.csv; it crossed the word threshold as writers were added.
 VALUE_FIELD = re.compile(
     r"^(.*_)?(title|name|label|id|key|path|url|agency|fund|item|section|step|form|"
     r"unit|grain|measure|values?|column_roles|primary_key|reads|via|maps|"
-    r"applies_to|carrier|host|from|verdict|deliverable|authoritative|target|record_owner|instead_of|aliases|rules|command|expression)$", re.I
+    r"applies_to|carrier|host|from|verdict|deliverable|authoritative|target|record_owner|instead_of|aliases|rules|command|expression|sync_discipline)$", re.I
 )
 
 
