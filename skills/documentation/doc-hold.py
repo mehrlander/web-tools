@@ -331,11 +331,8 @@ def blob_sha_at(top, ref, rel):
 def text_at_base(file_path, ref):
     top, _, rel = repo_info(file_path)
     resolved = resolve_ref(top, ref)
-    r = git(top, "show", f"{resolved}:{rel}", check=False)
-    if r.returncode == 0:
-        return r.stdout.decode("utf-8", "replace"), None
-    exists = git(top, "cat-file", "-e", f"{resolved}:{rel}", check=False).returncode == 0
-    return None, "unreadable" if exists else "new"
+    data = UC.read_at(top, resolved, rel, git=git)
+    return (None, "new") if data is None else (data.decode("utf-8", "replace"), None)
 
 
 def check(r):
@@ -405,62 +402,10 @@ def check(r):
     return errs
 
 
-def tree_entries(repo, tree):
-    """`{name: (mode, type, sha)}` of one tree object, read without its blobs."""
-    if not tree:
-        return {}
-    out = {}
-    for rec in git(repo, "ls-tree", "-z", tree).stdout.split(b"\0"):
-        if rec:
-            meta, name = rec.split(b"\t", 1)
-            mode, typ, sha = meta.decode().split()
-            out[name.decode("utf-8")] = (mode, typ, sha)
-    return out
-
-
-def put_blobs(repo, tree, files):
-    """A new tree: `tree` with each `{path: blob_sha}` in `files` set, and each
-    path whose blob is None removed (a folder left empty goes with it).
-    It reads and writes tree objects only, along the paths it changes, so a
-    `--filter=blob:none` clone fetches no blob (write-tree on a full index
-    would check, and lazily fetch, every blob in the tree)."""
-    ents = tree_entries(repo, tree)
-    sub = {}
-    for path, blob in files.items():
-        head, _, rest = path.partition("/")
-        if rest:
-            sub.setdefault(head, {})[rest] = blob
-        elif blob is None:
-            ents.pop(head, None)
-        else:
-            ents[head] = ("100644", "blob", blob)
-    for head, kids in sub.items():
-        cur = ents.get(head)
-        if cur is None and all(b is None for b in kids.values()):
-            continue
-        t = put_blobs(repo, cur[2] if cur and cur[1] == "tree" else None, kids)
-        if tree_entries(repo, t):
-            ents[head] = ("040000", "tree", t)
-        else:
-            ents.pop(head, None)
-    data = b"".join(f"{m} {t} {s}\t{n}".encode("utf-8") + b"\0" for n, (m, t, s) in sorted(ents.items()))
-    return git(repo, "mktree", "-z", "--missing", data=data).stdout.decode().strip()
-
-
 def folder_files(repo, folder, ref="origin/main", suffixes=(".json",)):
-    """`{name: text}` for files directly in `folder` at `ref`. It archives the
-    folder's own tree object (`ref:folder`), so only that folder's blobs are
-    fetched on a partial clone. `{}` when the folder is absent."""
-    r = git(repo, "archive", "--format=tar", f"{ref}:{folder}", check=False)
-    if r.returncode:
-        return {}
-    out = {}
-    with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
-        for m in tf.getmembers():
-            name = m.name[2:] if m.name.startswith("./") else m.name
-            if m.isfile() and "/" not in name and name.endswith(tuple(suffixes)):
-                out[name] = tf.extractfile(m).read().decode("utf-8", "replace")
-    return out
+    """`{name: text}` for files directly in `folder` at `ref`, `{}` when the
+    folder is absent; exits when it could not be read (UC.read_at)."""
+    return UC.folder_files(repo, folder, ref, suffixes, git)
 
 
 def read_folders(path):
@@ -476,9 +421,11 @@ def propositions_folder(path):
     return posixpath.join(posixpath.dirname(path), "propositions")
 
 
-def read_propositions(repo, folder, ref="origin/main"):
+def read_propositions(repo, folder, ref="origin/main", broken=None):
     """({n: record}, ids, {n: decision rows}) of the store's propositions, or
-    None before the conversion, which is when ids.json is not there."""
+    None before the conversion, which is when ids.json is not there. A file
+    that is not JSON exits, named; with `broken`, a dict, it is left out and
+    put there with the reason, for a command that only lists."""
     files = folder_files(repo, folder, ref, (".json", ".decisions.jsonl"))
     if PR.IDS not in files:
         return None
@@ -487,34 +434,39 @@ def read_propositions(repo, folder, ref="origin/main"):
         stem = name.split(".", 1)[0]
         if not stem.isdigit():
             continue
-        if name.endswith(".jsonl"):
-            logs[int(stem)] = [json.loads(l) for l in text.splitlines() if l.strip()]
-        else:
-            props[int(stem)] = json.loads(text)
-    return props, json.loads(files[PR.IDS]), logs
+        try:
+            if name.endswith(".jsonl"):
+                logs[int(stem)] = [json.loads(l) for l in text.splitlines() if l.strip()]
+            else:
+                props[int(stem)] = json.loads(text)
+        except ValueError as e:
+            if broken is None:
+                sys.exit(f"doc-hold: {folder}/{name} on main is not valid JSON: {e}")
+            broken[name] = str(e)
+    return props, UC.parsed(files[PR.IDS], f"{folder}/{PR.IDS}"), logs
 
 
-class HoldStore:
+class HoldStore(UC.Store):
     """The doc-hold store on `origin/main` in `web-tools-private`: written to
     one folder (`path`), read from `doc-holds/` and `doc-releases/`. Once it is
     converted (`converted`), it is written to propositions/ and read from there
     first, in the same shapes, and the old folders hold only closed records."""
 
-    ref = "origin/main"  # what reads see; transact pins it to one commit
+    me = "doc-hold"
+    git = staticmethod(git)
 
     def __init__(self, explicit=None):
         self.repo, self.path = self.find(explicit)
         self.props_path = propositions_folder(self.path)
         if self.path == self.props_path:
             self.path = posixpath.join(posixpath.dirname(self.path), FOLDERS[0])
-        self._read = {}
+        self._read, self.broken = {}, {}
         self.folders = read_folders(self.path)
         git(self.repo, "fetch", "-q", "origin", "main")
         # The matter store (matters.py): .web-tools.json "matters" on main,
         # else matters/ beside the hold folder.
-        r = git(self.repo, "show", f"{self.ref}:.web-tools.json", check=False)
         try:
-            config = json.loads(r.stdout) if r.returncode == 0 else {}
+            config = json.loads(self.file(".web-tools.json") or "{}")
         except ValueError:
             config = {}
         self.config = config if isinstance(config, dict) else {}
@@ -580,17 +532,22 @@ class HoldStore:
         return f"{self.drafts_path}/{rid}.json"
 
     def draft(self, rid):
-        r = git(self.repo, "show", f"{self.ref}:{self.draft_at(rid)}", check=False)
-        return json.loads(r.stdout.decode("utf-8")) if r.returncode == 0 else None
+        text = self.file(self.draft_at(rid))
+        return None if text is None else UC.parsed(text, self.draft_at(rid))
 
     # ── Propositions ────────────────────────────────────────────────────
 
     @property
     def state(self):
-        """(props, ids, logs) at `ref`, or None before the conversion."""
+        """(props, ids, logs) at `ref`, or None before the conversion. A file
+        that is not JSON is named on stderr and left out, so it hides no other;
+        nothing is written until it is put right (prop_files)."""
         sha = git(self.repo, "rev-parse", self.ref).stdout.decode().strip()
         if sha not in self._read:
-            self._read = {sha: read_propositions(self.repo, self.props_path, sha)}
+            self.broken = {}
+            self._read = {sha: read_propositions(self.repo, self.props_path, sha, self.broken)}
+            for name, why in self.broken.items():
+                print(f"warning: {self.props_path}/{name} on main is not valid JSON, so it is left out: {why}", file=sys.stderr)
         return self._read[sha]
 
     @property
@@ -606,7 +563,7 @@ class HoldStore:
             if hits:
                 return [r for n, i in hits for k, r in enumerate(PR.holds(props[n]), 1) if i in (None, k)]
         text = self._old(f"{ref}.json")
-        return [json.loads(text)] if text is not None else []
+        return [UC.parsed(text, f"{ref}.json")] if text is not None else []
 
     def one(self, ref):
         """The one record `ref` names, or None; exits where it names several
@@ -629,13 +586,15 @@ class HoldStore:
         return ref
 
     def log_text(self, n):
-        r = git(self.repo, "show", f"{self.ref}:{self.props_path}/{n}.decisions.jsonl", check=False)
-        text = r.stdout.decode("utf-8") if r.returncode == 0 else ""
+        text = self.file(f"{self.props_path}/{n}.decisions.jsonl") or ""
         return text + ("" if not text or text.endswith("\n") else "\n")
 
     def prop_files(self, ps, ids=None):
         """{repo path: text} for propositions, and ids.json, to write; exits
-        on a record that does not validate."""
+        on a record that does not validate, and where one on main could not be
+        read: a new number could be that one's."""
+        if self.broken:
+            sys.exit(f"doc-hold: nothing written: put {', '.join(f'{self.props_path}/{x}' for x in self.broken)} on main right first")
         bad = [f"proposition {p['n']}: {x}" for p in ps for x in PR.errors(p, MT.errors, check)]
         if bad:
             sys.exit("doc-hold: " + "; ".join(bad))
@@ -646,25 +605,6 @@ class HoldStore:
         if ids is not None:
             out[f"{self.props_path}/{PR.IDS}"] = PR.dump(ids)
         return out
-
-    def transact(self, build, attempts=8):
-        """Commit and push what `build()` returns, (files, message, result),
-        and return the result. Each attempt pins `ref` to one commit, builds
-        from it and pushes onto it, so a rejected push is built again from
-        what the other session wrote: a new number is counted again, and a
-        change to the same proposition is kept."""
-        for k in range(attempts):
-            tip = git(self.repo, "rev-parse", "origin/main").stdout.decode().strip()
-            self.ref = tip
-            try:
-                files, msg, result = build()
-            finally:
-                self.ref = "origin/main"
-            if self._push(tip, files, msg):
-                return result
-            time.sleep(0.2 + k * 0.3 + secrets.randbelow(500) / 1000)
-            git(self.repo, "fetch", "-q", "origin", "main")
-        sys.exit("doc-hold: push to main kept losing the race; nothing was written")
 
     def amend(self, ref, change, msg, also=None):
         """Rewrite the proposition document `ref` names: `change(p, doc, rec)`
@@ -690,8 +630,7 @@ class HoldStore:
     # ── Records ─────────────────────────────────────────────────────────
 
     def _has(self, rel):
-        # rev-parse resolves the path through tree objects alone: no blob fetch.
-        return git(self.repo, "rev-parse", "-q", "--verify", f"{self.ref}:{rel}", check=False).returncode == 0
+        return UC.held(self.repo, self.ref, rel, git)
 
     def folder_of(self, rid):
         """The folder holding `<rid>.json`, else the folder new holds go to."""
@@ -708,18 +647,7 @@ class HoldStore:
         return self._old(name)
 
     def _old(self, name):
-        for folder in self.folders:
-            r = git(self.repo, "show", f"{self.ref}:{folder}/{name}", check=False)
-            if r.returncode == 0:
-                return r.stdout.decode("utf-8")
-        return None
-
-    def record(self, rid):
-        for folder in (UC.INQUIRIES, UC.INQUIRIES_OLD):
-            r = git(self.repo, "show", f"{self.ref}:{folder}/{rid}.md", check=False)
-            if r.returncode == 0:
-                return r.stdout.decode("utf-8")
-        return None
+        return next((x for f in self.folders if (x := self.file(f"{f}/{name}")) is not None), None)
 
     def release(self, rid):
         text = self.read(f"{rid}.json")
@@ -735,10 +663,12 @@ class HoldStore:
         r = self.one(rid) if self.converted else None
         if r and "proposition" in r:
             at = r["proposition"]
+            log = f"{at['n']}.decisions.jsonl"
+            if log in self.broken:
+                sys.exit(f"doc-hold: the decisions on {rid} could not be read: {self.props_path}/{log} on main is not valid JSON")
             return PR.lines(self.state[2].get(at["n"], []), at["document"], at["draft"])
-        r = git(self.repo, "show", f"{self.ref}:{self.at(rid, '.decisions.jsonl')}", check=False)
-        text = r.stdout.decode("utf-8") if r.returncode == 0 else ""
-        return [json.loads(l) for l in text.splitlines() if l.strip()]
+        log = self.at(rid, ".decisions.jsonl")
+        return [UC.parsed(l, log) for l in (self.file(log) or "").splitlines() if l.strip()]
 
     # ── Roles ───────────────────────────────────────────────────────────
 
@@ -755,22 +685,6 @@ class HoldStore:
         ss = _standing_sessions()
         kind, row, _ = ss.role(ss.rows(self.config), os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID"))
         return row["name"] if kind == "holder" else ""
-
-    def notes(self):
-        r = git(self.repo, "show", f"{self.ref}:.web-tools.json", check=False)
-        try:
-            folder = json.loads(r.stdout).get("notes") if r.returncode == 0 else None
-        except ValueError:
-            folder = None
-        folder = folder.strip("/") if isinstance(folder, str) and folder.strip("/") else "notes"
-        r = git(self.repo, "show", f"{self.ref}:{folder}/notes.jsonl", check=False)
-        out = []
-        for line in (r.stdout.decode("utf-8") if r.returncode == 0 else "").splitlines():
-            try:
-                out.append(json.loads(line))
-            except ValueError:
-                pass
-        return out
 
     def releases(self, prefix=""):
         out = {}
@@ -809,38 +723,21 @@ class HoldStore:
         """A grant by id, or None."""
         if not re.fullmatch(r"g-\d{6}-[0-9a-f]{6}", str(gid or "")):
             return None
-        r = git(self.repo, "show", f"{self.ref}:{self.grant_at(gid)}", check=False)
-        return json.loads(r.stdout) if r.returncode == 0 else None
+        text = self.file(self.grant_at(gid))
+        return None if text is None else UC.parsed(text, self.grant_at(gid))
 
-    def write(self, path, text, msg, attempts=5):
-        return self.write_many({path: text}, msg, attempts)[0]
+    def write(self, path, text, msg):
+        return self.write_many({path: text}, msg)[0]
 
-    def write_many(self, files, msg, attempts=5):
+    def write_many(self, files, msg):
         """Commit `{repo path: text}` onto origin/main and push it."""
         was = self.converted
-        for _ in range(attempts):
+
+        def build():
             if self.converted != was:
                 sys.exit("doc-hold: the store was converted to propositions while this ran; run the command again")
-            if self._push(git(self.repo, "rev-parse", "origin/main").stdout.decode().strip(), files, msg):
-                return list(files)
-            time.sleep(1)
-            git(self.repo, "fetch", "-q", "origin", "main")
-        sys.exit("doc-hold: push to main kept losing the race; nothing was written")
-
-    def _push(self, tip, files, msg):
-        """Commit `{repo path: text}` (None removes) onto `tip` and push it to
-        main; whether the push was taken."""
-        blobs = {
-            p: None if text is None else
-            git(self.repo, "hash-object", "-w", "--stdin", data=text.encode("utf-8")).stdout.decode().strip()
-            for p, text in files.items()
-        }
-        root = git(self.repo, "rev-parse", f"{tip}^{{tree}}").stdout.decode().strip()
-        commit = git(self.repo, "commit-tree", put_blobs(self.repo, root, blobs), "-p", tip, "-m", msg).stdout.decode().strip()
-        if git(self.repo, "push", "-q", "origin", f"{commit}:refs/heads/main", check=False).returncode:
-            return False
-        git(self.repo, "fetch", "-q", "origin", "main", check=False)
-        return True
+            return files, msg, list(files)
+        return self.transact(build)
 
 
 ReleaseStore = HoldStore  # the old name, for callers that load the script by it
@@ -1685,7 +1582,7 @@ def raise_version(root, rel, rid):
     path = root / VERSIONS
     if not path.is_file():
         return None
-    head = lambda p: git(root, "show", f"HEAD:{p}", check=False).stdout.decode("utf-8", "replace")
+    head = lambda p: (UC.read_at(root, "HEAD", p, git=git) or b"").decode("utf-8", "replace")
     table = lambda text: list(csv.DictReader(io.StringIO(text)))
     rows = table(path.read_text(encoding="utf-8"))
     at = [i for i, x in enumerate(rows) if x["document"] == rel]
@@ -1906,8 +1803,7 @@ def cmd_close(argv, store_dir):
         return
     r.update(status=status, updated=now, closed={"at": now, "decision": decision, "note": note})
     log = store.at(rid, ".decisions.jsonl")
-    got = git(store.repo, "show", f"origin/main:{log}", check=False)
-    existing = got.stdout.decode("utf-8") if got.returncode == 0 else ""
+    existing = store.file(log) or ""
     entry = {"answer": decision, "decision": decision, "note": note, "at": now, "file": r.get("file", ""),
              **({"by": by} if by else {})}
     next_log = existing + ("" if not existing or existing.endswith("\n") else "\n") + json.dumps(entry, ensure_ascii=False) + "\n"

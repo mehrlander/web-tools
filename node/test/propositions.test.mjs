@@ -14,7 +14,7 @@ import { makeWindow } from './bootstrap.mjs';
 import { blobSha, fakeGH } from './fake-gh.mjs';
 import { repoRoot } from '../repo-root.mjs';
 import { privateDir, privateSkip } from '../private-root.mjs';
-import { scratch, scratchRepo } from './scratch-git.mjs';
+import { gitWith, scratch, scratchRepo } from './scratch-git.mjs';
 
 const at = (...p) => join(repoRoot, ...p);
 const HOLD = at('skills/documentation/doc-hold.py'), CONVERT = at('skills/documentation/convert-propositions.py');
@@ -162,7 +162,10 @@ function sandbox(seed = CONVERTED) {
   const push = (w, m) => { git(w, 'add', '-A'); git(w, 'commit', '-qm', m); git(w, 'push', '-q', 'origin', 'main'); git(w, 'fetch', '-q', 'origin'); };
   const store = init('store', seed), repo = init('widget', { 'docs/guide.md': GUIDE, 'docs/b.md': '# B\n\nOne sentence of B.\n' });
   const S = ['--store', join(store, 'doc-holds')];
-  const run = (...a) => spawnSync('python3', ['-B', HOLD, ...a, ...S], { cwd: repo, env: ENV, encoding: 'utf8' });
+  let env = ENV;
+  const run = (...a) => spawnSync('python3', ['-B', HOLD, ...a, ...S], { cwd: repo, env, encoding: 'utf8' });
+  // Runs `f` with a git that first runs the shell lines `before` (gitWith).
+  const under = (before, f) => { env = { ...ENV, PATH: gitWith(before).PATH }; try { return f(); } finally { env = ENV; } };
   const ok = (...a) => { const r = run(...a); assert.equal(r.status, 0, a.join(' ') + '\n' + r.stderr); return r.stdout; };
   const no = (rx, ...a) => { const r = run(...a); assert.equal(r.status, 1, a.join(' ') + '\n' + r.stdout); assert.match(r.stderr, rx); };
   const draft = (session, slug, file, text) => {
@@ -179,7 +182,7 @@ function sandbox(seed = CONVERTED) {
   const show = (p) => { git(store, 'fetch', '-q', 'origin'); return git(store, 'show', 'origin/main:' + p); };
   const decide = (n, row) => { git(store, 'pull', '-q', '--rebase', 'origin', 'main');
     const f = join(store, `propositions/${n}.decisions.jsonl`); writeFileSync(f, (existsSync(f) ? readFileSync(f, 'utf8') : '') + JSON.stringify(row) + '\n'); push(store, 'decision'); };
-  return { box, store, repo, S, run, ok, no, draft, decide, show, prop: (n) => JSON.parse(show(`propositions/${n}.json`)), ids: () => JSON.parse(show('propositions/ids.json')),
+  return { box, store, repo, S, run, under, ok, no, draft, decide, show, prop: (n) => JSON.parse(show(`propositions/${n}.json`)), ids: () => JSON.parse(show('propositions/ids.json')),
     guide: () => readFileSync(join(repo, 'docs/guide.md'), 'utf8'), done: () => rmSync(box, { recursive: true, force: true }) };
 }
 const HERE = (s) => ['--repo-dir', s.repo];
@@ -287,6 +290,51 @@ test('close settles a proposition once no document is held; matter file, frame, 
     assert.deepEqual(s.ids()['aaaa1111-guide'], [1, 4]);
     assert.match(s.ok('orphans', '--json', '--repos', s.box), /"id": "4"/);
     assert.match(s.ok('check', '--repos', s.box), /held release\(s\) flagged/);
+  } finally { s.done(); }
+});
+
+const DOWN = 'fatal: could not fetch from the promisor remote';
+const fails = (word) => `case " $* " in *" ${word}"*) echo "${DOWN}" >&2; exit 128;; esac`;
+
+test('a store or a document that git could not read is said to be unread: not listed as empty, not written over', () => {
+  const s = sandbox();
+  try {
+    const b = s.draft('dddd4444', 'b-plain', 'docs/b.md', '# B\n\nB says one thing.\n');
+    const tip = () => { git(s.store, 'fetch', '-q', 'origin'); return git(s.store, 'rev-parse', 'origin/main').trim(); }, was = tip();
+    s.under(fails('archive '), () => {
+      for (const a of [['list'], ['propositions'], ['check'], ['orphans'], ['decisions', '2-1'], ['hold', b, '--new-proposition', 'B', '--proposition-why', 'w']])
+        s.no(new RegExp(DOWN), ...a);
+    });
+    // The log is read by itself where a decision is added to it.
+    s.decide(1, { answer: 'x', at: T0, by: 'owner', document: 1, draft: 1, note: 'Keep this line.' });
+    const log = s.show('propositions/1.decisions.jsonl');
+    s.under(`case "$*" in *":propositions/1.decisions.jsonl") echo "${DOWN}" >&2; exit 128;; esac`, () => s.no(new RegExp(DOWN), 'close', '1-1', 'discarded'));
+    assert.equal(s.show('propositions/1.decisions.jsonl'), log);
+    // A document main has, unread, is no new document.
+    s.under(fails('show '), () => s.no(new RegExp(DOWN), 'draft', join(s.repo, 'docs/b.md')));
+    assert.notEqual(tip(), was);
+    assert.equal(s.run('list', '--session', 'dddd4444').stdout, '', 'and nothing was held');
+  } finally { s.done(); }
+});
+
+test('a push that is refused ends with the reason git gave', () => {
+  const s = sandbox();
+  try {
+    s.under('case " $* " in *" push "*) echo "remote: Permission denied. 403" >&2; exit 1;; esac',
+      () => s.no(/the push to main failed: remote: Permission denied\. 403/, 'close', '1-1', 'released'));
+  } finally { s.done(); }
+});
+
+test('a record that is not JSON is named, hides no other from a list, and stops every write', () => {
+  const s = sandbox({ ...CONVERTED, 'propositions/7.json': '{"n": 7,', 'propositions/2.decisions.jsonl': '<<<<<<< HEAD\n' });
+  try {
+    const r = s.run('list');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^1-1: /m);
+    assert.match(r.stderr, /propositions\/7\.json on main is not valid JSON/);
+    s.no(/the decisions on 2-1 could not be read/, 'apply', '2-1', ...HERE(s));
+    s.no(/nothing written: put propositions\/7\.json, propositions\/2\.decisions\.jsonl on main right first|nothing written: put propositions\/2\.decisions\.jsonl, propositions\/7\.json/,
+      'matter', 'title', '1', 'Another title');
   } finally { s.done(); }
 });
 

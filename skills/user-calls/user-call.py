@@ -11,6 +11,7 @@ docs/envelopes/user-call.md; SKILL.md beside this script says how to run it.
 
     user-call.py add < call.json [--store D]              write (validates, stamps)
           [--replaces ID[,ID]]                            and close those open calls as Replaced, in one commit
+          [--keep-answers]                                a call filed again that was answered: the answers still hold
     user-call.py close <id> <answer> [note] [--by WHO] [--store D]
                                                           mark it decided; closed.by is WHO, else this session
     user-call.py answers <id> [--store D]                 what the owner answered, and notes on the call
@@ -40,7 +41,7 @@ docs/envelopes/user-call.md; SKILL.md beside this script says how to run it.
                                                           call id or a draft's path
 
 `add` refuses a documentation call: a documentation change is held as a
-doc release (skills/documentation/doc-release.py), which imports this script
+doc hold (skills/documentation/doc-hold.py), which imports this script
 for the edits, review, needs and matters functions below. `review` is the
 peeves critic's runs on a draft's document, in order; the contract's Review
 section states what a run and a trip hold. `review` refreshes the draft's edits
@@ -82,10 +83,10 @@ import io
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
 import tarfile
-import tempfile
 import time
 from pathlib import Path
 
@@ -741,7 +742,7 @@ def review_errors(r):
                 pass
             elif a not in TRIP_ANSWERS:
                 errs.append(f"{tat} ({t['peeve']}) has no answer: changed, or kept with why "
-                            f"(user-call.py review DRAFT --kept {i + 1}.{j + 1} WHY)")
+                            f"(doc-hold.py review DRAFT --kept {i + 1}.{j + 1} WHY)")
             elif a == "kept" and not 0 < len(str(t.get("why") or "").strip()) <= 200:
                 errs.append(f"{tat} is kept, so it says why in one line, 200 characters at most")
             elif a == "changed" and not (changes or reflow):
@@ -794,7 +795,9 @@ def sections(text):
             continue
         if cur:
             out[cur].append(line)
-    return out, stated
+    # A report that opens with the one word has stated its verdict too.
+    lead = re.match(r"\W*(PASS|FAIL)\W*(?:\n|$)", text)
+    return out, stated or (lead and lead.group(1).lower())
 
 
 def first_paragraph(lines):
@@ -924,9 +927,10 @@ def parse_report(text):
         run["verdict"] = "fail"
     elif trips:
         run["verdict"] = "pass"
-    elif said_none or not ids(" ".join(prose)):
-        # Trips the critic wrote in some other shape read as no trips here, so
-        # a section naming peeves without saying None is not taken as a pass.
+    elif said_none or stated == "pass" and not ids(" ".join(prose)):
+        # Trips the critic wrote in some other shape read as no trips here, and
+        # a report cut off after the heading has none to read, so a section
+        # that does not say None passes only on a stated PASS and no peeve.
         run["verdict"] = "unknown" if stated == "fail" else "pass"
     run["trips"] = trips
     run["clear"] = ids(" ".join(first_paragraph(secs.get("clear", []))))
@@ -1454,7 +1458,7 @@ def follow(runs, k, lines):
 
 
 def file_edits(c):
-    """Before `add` files a call: each trip's misquote mark settled against the
+    """Before doc-hold.py holds a draft: each trip's misquote mark settled against the
     text its run read, each run's spans mapped onto the call's edits, and the
     kept texts dropped. The last run's spans are the call's edits worked out
     from the same text, so they map by the text they replace. An earlier run's
@@ -1560,7 +1564,7 @@ def change_lines(run, n, nxt):
                    + (f"  answers {', '.join(f'{n}.{x}' for x in ch['answers'])}" if ch.get("answers")
                       else f"  quotes {', '.join(held)}" if held else ""))
     if hint:
-        out.append(f"  record what each answers: user-call.py review DRAFT --answers {hint}")
+        out.append(f"  record what each answers: doc-hold.py review DRAFT --answers {hint}")
     return out
 
 
@@ -1637,10 +1641,10 @@ def text_at(path, ref):
     if top.returncode:
         return None, f"{path} is not in a git checkout"
     rel = f.relative_to(top.stdout.strip()).as_posix()
-    shown = sh("show", f"{ref}:{rel}")
-    if shown.returncode:
-        return None, "new" if sh("rev-parse", "--verify", "-q", ref).returncode == 0 else shown.stderr.strip()
-    return shown.stdout.replace("\r\n", "\n"), None
+    if sh("rev-parse", "--verify", "-q", ref).returncode:
+        return None, f"no such ref {ref}"
+    shown = read_at(top.stdout.strip(), ref, rel)
+    return (None, "new") if shown is None else (shown.decode("utf-8").replace("\r\n", "\n"), None)
 
 
 # What a session writes on an edit, carried onto the same edit worked out again.
@@ -1698,6 +1702,8 @@ def flag(argv, name):
     if name not in argv:
         return argv, None
     i = argv.index(name)
+    if i + 1 == len(argv):
+        sys.exit(f"{Path(argv[0]).stem}: {name} takes a value")
     return argv[:i] + argv[i + 2:], argv[i + 1]
 
 
@@ -1707,6 +1713,107 @@ def git(repo, *a, env=None, check=True, data=None):
     if check and r.returncode:
         sys.exit(f"user-call: git {' '.join(a[:2])} failed: {r.stderr.decode('utf-8', 'replace').strip()}")
     return r
+
+
+def held(repo, ref, path, git=git):
+    """Whether the tree at `ref` holds `path`, asked of tree objects alone, so a
+    clone without its file contents fetches none. Exits when git cannot say."""
+    return bool(git(repo, "ls-tree", "--full-tree", ref, "--", path).stdout)
+
+
+def read_at(repo, ref, path, *cmd, git=git):
+    """What `git <cmd>` prints of `path` at `ref`, by default the file itself,
+    or None where the tree holds no such path. A read that failed for another
+    reason exits with git's words: taken for an empty store, it would be
+    reported as nothing waiting, or saved over what could not be read."""
+    cmd = cmd or ("show", f"{ref}:{path}")
+    r = git(repo, *cmd, check=False)
+    if r.returncode and not held(repo, ref, path, git):
+        return None
+    return (git(repo, *cmd) if r.returncode else r).stdout
+
+
+def folder_files(repo, folder, ref="origin/main", suffixes=(".json",), git=git):
+    """`{name: text}` for files directly in `folder` at `ref`, `{}` when the
+    folder is absent. It archives the folder's own tree object, so only that
+    folder's blobs are fetched on a partial clone."""
+    data, out = read_at(repo, ref, folder, "archive", "--format=tar", f"{ref}:{folder}", git=git), {}
+    if data is None:
+        return out
+    with tarfile.open(fileobj=io.BytesIO(data)) as tf:
+        for m in tf:
+            name = m.name.removeprefix("./")
+            if m.isfile() and "/" not in name and name.endswith(tuple(suffixes)):
+                out[name] = tf.extractfile(m).read().decode("utf-8", "replace")
+    return out
+
+
+def tree_entries(repo, tree, git=git):
+    """`{name: (mode, type, sha)}` of one tree object, read without its blobs."""
+    if not tree:
+        return {}
+    out = {}
+    for rec in git(repo, "ls-tree", "-z", tree).stdout.split(b"\0"):
+        if rec:
+            meta, name = rec.split(b"\t", 1)
+            mode, typ, sha = meta.decode().split()
+            out[name.decode("utf-8")] = (mode, typ, sha)
+    return out
+
+
+def put_blobs(repo, tree, files, git=git):
+    """A new tree: `tree` with each `{path: blob_sha}` in `files` set, and each
+    path whose blob is None removed (a folder left empty goes with it).
+    It reads and writes tree objects only, along the paths it changes, so a
+    `--filter=blob:none` clone fetches no blob (write-tree on a full index
+    would check, and lazily fetch, every blob in the tree)."""
+    ents = tree_entries(repo, tree, git)
+    sub = {}
+    for path, blob in files.items():
+        head, _, rest = path.partition("/")
+        if rest:
+            sub.setdefault(head, {})[rest] = blob
+        elif blob is None:
+            ents.pop(head, None)
+        else:
+            ents[head] = ("100644", "blob", blob)
+    for head, kids in sub.items():
+        cur = ents.get(head)
+        if cur is None and all(b is None for b in kids.values()):
+            continue
+        t = put_blobs(repo, cur[2] if cur and cur[1] == "tree" else None, kids, git)
+        if tree_entries(repo, t, git):
+            ents[head] = ("040000", "tree", t)
+        else:
+            ents.pop(head, None)
+    data = b"".join(f"{m} {t} {s}\t{n}".encode("utf-8") + b"\0" for n, (m, t, s) in sorted(ents.items()))
+    return git(repo, "mktree", "-z", "--missing", data=data).stdout.decode().strip()
+
+
+def parsed(text, name):
+    """The JSON in `text`, read from the file `name`; exits naming the file
+    where it is not JSON, as after a merge that left its marks."""
+    try:
+        return json.loads(text)
+    except ValueError as e:
+        sys.exit(f"{name} on main is not valid JSON: {e}")
+
+
+def parsed_each(texts):
+    """The records in `{name: text}`, to list; one that is not JSON is named on
+    stderr and left out, so it hides no other."""
+    out = []
+    for name, text in texts.items():
+        try:
+            out.append(json.loads(text))
+        except ValueError as e:
+            print(f"warning: {name}.json on main is not valid JSON, so it is left out: {e}", file=sys.stderr)
+    return out
+
+
+# A push that lost to another writer's commit, which is worth building again.
+# standing-pass.py has the same pattern; the last two are git's newer words.
+LOST = re.compile(r"non-fast-forward|fetch first|\[rejected\]|failed to update ref|cannot lock ref|incorrect old value", re.I)
 
 
 def record_questions(text):
@@ -1818,7 +1925,12 @@ def brief_lines(calls, titles, page, waiting=None):
 
 
 class Store:
-    """The calls folder: `path` inside the checkout `repo`, read and written on origin/main."""
+    """The calls folder: `path` inside the checkout `repo`, read and written on
+    origin/main. doc-hold.py's store extends it."""
+
+    ref = "origin/main"  # what reads see; transact pins it to one commit
+    me = "user-call"
+    git = staticmethod(git)
 
     def __init__(self, explicit):
         self.repo, self.path = self.find(explicit)
@@ -1866,50 +1978,52 @@ class Store:
         sys.exit('user-call: no checkout declares a user-call store (.web-tools.json "user-calls"); '
                  "attach the store repo or pass --store")
 
+    def file(self, path):
+        """A file's text at `ref` by its path in the checkout, or None where
+        there is none; exits when it could not be read (read_at)."""
+        data = read_at(self.repo, self.ref, path, git=self.git)
+        return None if data is None else data.decode("utf-8")
+
     def read(self, name):
         """A file in the store on main, or None. A call's file, or its answers,
         is looked for in the live folder, then in closed/ (CLOSED), where
         closing moves it."""
         at = self.locate(name)
-        if at is None:
-            return None
-        return git(self.repo, "show", f"origin/main:{self.path}/{at}").stdout.decode("utf-8")
+        return None if at is None else self.file(f"{self.path}/{at}")
 
     def locate(self, name):
         """Where `name` sits in the store on main: `name` in the live folder,
         else CLOSED/`name`; None when in neither."""
-        for at in (name, f"{CLOSED}/{name}"):
-            if git(self.repo, "cat-file", "-e", f"origin/main:{self.path}/{at}", check=False).returncode == 0:
-                return at
-        return None
+        return next((at for at in (name, f"{CLOSED}/{name}") if held(self.repo, self.ref, f"{self.path}/{at}", self.git)), None)
 
-    def closing(self, cid, text):
-        """The files and removals that close call `cid` with `text`: the call
-        and its answers move to CLOSED/, one commit with whatever else is
-        written (write_many's `files` and `remove`)."""
-        files, remove = {f"{CLOSED}/{cid}.json": text}, []
-        if self.locate(f"{cid}.json") == f"{cid}.json":
-            remove.append(f"{cid}.json")
-        answers = f"{cid}.answers.jsonl"
-        if self.locate(answers) == answers:
-            files[f"{CLOSED}/{answers}"] = self.read(answers)
-            remove.append(answers)
-        return files, remove
+    def answers_text(self, cid):
+        """Every answer line on call `cid`: those moved to CLOSED/ with it, then
+        those in the live folder, where one given just after a close lands."""
+        got = [self.file(f"{self.path}/{at}{cid}.answers.jsonl") or "" for at in (f"{CLOSED}/", "")]
+        return "".join(x + ("" if not x or x.endswith("\n") else "\n") for x in got)
+
+    def moved(self, cid, text, live):
+        """The files that put call `cid`, reading `text`, and its answers in the
+        live folder, or with `live` false in CLOSED/, and take them out of the
+        other; None removes a file."""
+        here, there = [f"{self.path}/{x}" for x in (("", f"{CLOSED}/") if live else (f"{CLOSED}/", ""))]
+        files = {f"{here}{cid}.json": text}
+        for name in (f"{cid}.json", f"{cid}.answers.jsonl"):
+            if held(self.repo, self.ref, there + name, self.git):
+                files[there + name] = None
+                if name.endswith(".jsonl"):
+                    files[here + name] = self.answers_text(cid)
+        return files
 
     def record(self, rid):
         """An inquiry record's text on main, from the store's own repo, or None."""
-        for folder in (INQUIRIES, INQUIRIES_OLD):
-            r = git(self.repo, "show", f"origin/main:{folder}/{rid}.md", check=False)
-            if r.returncode == 0:
-                return r.stdout.decode("utf-8")
-        return None
+        return next((x for f in (INQUIRIES, INQUIRIES_OLD) if (x := self.file(f"{f}/{rid}.md")) is not None), None)
 
     def programs(self):
         """Canonical program names from this private store's main manifest.
         Do not fall back to a public checkout or the working branch."""
-        r = git(self.repo, "show", "origin/main:.web-tools.json", check=False)
         try:
-            rows = json.loads(r.stdout).get("programs") if r.returncode == 0 else None
+            rows = json.loads(self.file(".web-tools.json") or "{}").get("programs")
         except (ValueError, AttributeError):
             return None
         if not isinstance(rows, list):
@@ -1921,26 +2035,21 @@ class Store:
         text = self.read(f"{cid}.json")
         if text is None:
             sys.exit(f"user-call: no call {cid} on main")
-        return json.loads(text)
+        return parsed(text, f"{cid}.json")
 
     def answers(self, cid):
-        # Beside the call: a closed call's answers moved with it.
-        at = self.locate(f"{cid}.json") or f"{cid}.json"
-        text = self.read(at[:-len(".json")] + ".answers.jsonl") or ""
-        return [json.loads(l) for l in text.splitlines() if l.strip()]
+        return [parsed(l, f"{cid}.answers.jsonl") for l in self.answers_text(cid).splitlines() if l.strip()]
 
     def notes(self):
         """Every note on main in this checkout's notes store, the folder its
         .web-tools.json declares as "notes" (skills/notes/note.py reads it the same way)."""
-        r = git(self.repo, "show", "origin/main:.web-tools.json", check=False)
         try:
-            folder = json.loads(r.stdout).get("notes") if r.returncode == 0 else None
-        except ValueError:
+            folder = json.loads(self.file(".web-tools.json") or "{}").get("notes")
+        except (ValueError, AttributeError):
             folder = None
         folder = folder.strip("/") if isinstance(folder, str) and folder.strip("/") else "notes"
-        r = git(self.repo, "show", f"origin/main:{folder}/notes.jsonl", check=False)
         out = []
-        for l in (r.stdout.decode("utf-8") if r.returncode == 0 else "").splitlines():
+        for l in (self.file(f"{folder}/notes.jsonl") or "").splitlines():
             try:
                 out.append(json.loads(l))
             except ValueError:
@@ -1950,50 +2059,71 @@ class Store:
     def calls(self, prefix="", suffix=".json", closed=False):
         """Every live call on main whose id starts with prefix, as {id: text},
         from one archive; with suffix ".answers.jsonl", every answers file
-        instead. With closed, the closed calls in CLOSED/ too, which the
-        archive reads only then."""
-        dirs = [f"{self.path}/"] + ([f"{self.path}/{CLOSED}/"] if closed else [])
+        instead. With closed, the closed calls in CLOSED/ too."""
         out = {}
-        for d in dirs:
-            r = git(self.repo, "archive", "--format=tar", "origin/main", d, check=False)
-            if r.returncode:
-                continue
-            with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
-                for m in tf.getmembers():
-                    name = m.name[len(d):]
-                    if m.isfile() and "/" not in name and name.startswith(prefix) and name.endswith(suffix):
-                        out.setdefault(name[:-len(suffix)], tf.extractfile(m).read().decode("utf-8"))
+        for d in [self.path] + ([f"{self.path}/{CLOSED}"] if closed else []):
+            for name, text in folder_files(self.repo, d, self.ref, (suffix,), self.git).items():
+                if name.startswith(prefix):
+                    out.setdefault(name[:-len(suffix)], text)
         return out
 
-    def write(self, name, text, msg, attempts=5):
-        """Commit one file onto origin/main without touching the working tree."""
-        return self.write_many({name: text}, msg, attempts)[0]
+    def transact(self, build, attempts=8):
+        """Commit and push what `build()` returns, ({repo path: text, None to
+        remove}, message, result), and return the result, without touching the
+        working tree. Each attempt pins `ref` to one commit, builds from it and
+        pushes onto it, so a push that another writer's commit came before is
+        built again from what that writer wrote, and never put over it."""
+        refused = ""
+        for k in range(attempts):
+            tip = self.git(self.repo, "rev-parse", "origin/main").stdout.decode().strip()
+            self.ref = tip
+            try:
+                files, msg, result = build()
+            finally:
+                self.ref = "origin/main"
+            r = self._push(tip, files, msg)
+            if not r.returncode:
+                return result
+            said = r.stderr.decode("utf-8", "replace").strip()
+            if not LOST.search(said):
+                # Once more, for a connection that dropped; then git's reason.
+                if refused:
+                    sys.exit(f"{self.me}: the push to main failed: {said}")
+                refused = said
+            time.sleep(0.2 + k * 0.3 + secrets.randbelow(500) / 1000)
+            self.git(self.repo, "fetch", "-q", "origin", "main")
+        sys.exit(f"{self.me}: push to main kept losing the race; nothing was written")
 
-    def write_many(self, files, msg, attempts=5, remove=()):
-        """Commit {name: text} onto origin/main as one commit, without touching
-        the working tree, taking the names in `remove` out in the same commit;
-        the paths written, in order."""
-        paths = [f"{self.path}/{name}" for name in files]
-        gone = [f"{self.path}/{name}" for name in remove]
-        blobs = [git(self.repo, "hash-object", "-w", "--stdin", data=text.encode("utf-8")).stdout.decode().strip()
-                 for text in files.values()]
-        for _ in range(attempts):
-            tip = git(self.repo, "rev-parse", "origin/main").stdout.decode().strip()
-            with tempfile.TemporaryDirectory() as tmp:
-                env = {"GIT_INDEX_FILE": os.path.join(tmp, "index")}
-                git(self.repo, "read-tree", tip, env=env)
-                for path, blob in zip(paths, blobs):
-                    git(self.repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
-                for path in gone:
-                    git(self.repo, "update-index", "--force-remove", "--", path, env=env)
-                tree = git(self.repo, "write-tree", "--missing-ok", env=env).stdout.decode().strip()
-            commit = git(self.repo, "commit-tree", tree, "-p", tip, "-m", msg).stdout.decode().strip()
-            if git(self.repo, "push", "-q", "origin", f"{commit}:refs/heads/main", check=False).returncode == 0:
-                git(self.repo, "fetch", "-q", "origin", "main", check=False)
-                return paths
-            time.sleep(1)
-            git(self.repo, "fetch", "-q", "origin", "main")
-        sys.exit("user-call: push to main kept losing the race; nothing was written")
+    def _push(self, tip, files, msg):
+        """Commit `{repo path: text}` (None removes) onto `tip` and push it to
+        main; what git answered to the push."""
+        git = self.git
+        blobs = {
+            p: None if text is None else
+            git(self.repo, "hash-object", "-w", "--stdin", data=text.encode("utf-8")).stdout.decode().strip()
+            for p, text in files.items()
+        }
+        root = git(self.repo, "rev-parse", f"{tip}^{{tree}}").stdout.decode().strip()
+        commit = git(self.repo, "commit-tree", put_blobs(self.repo, root, blobs, git), "-p", tip, "-m", msg).stdout.decode().strip()
+        r = git(self.repo, "push", "-q", "origin", f"{commit}:refs/heads/main", check=False)
+        if not r.returncode:
+            git(self.repo, "fetch", "-q", "origin", "main", check=False)
+        return r
+
+
+def dumped(x):
+    return json.dumps(x, indent=2, ensure_ascii=False) + "\n"
+
+
+def no_new_answer(store, cid, seen):
+    """Exits, printing it, when call `cid` has an answer it did not have when
+    this command first read it: the owner answered while it was being closed.
+    `seen` holds what that first read found."""
+    rows = store.answers(cid)
+    new = rows[len(seen.setdefault(cid, rows)):]
+    if new:
+        sys.exit("\n".join([f"user-call: {cid} was answered while it was being closed, so nothing was written:",
+                            *(l for r in new for l in answer_lines(r))]))
 
 
 def answer_lines(r, call=None):
@@ -2007,7 +2137,9 @@ def answer_lines(r, call=None):
     elif r.get("patch"):
         n = sum(1 for l in r["patch"].splitlines() if l[:1] in "+-" and l[:3] not in ("+++", "---"))
         what = "takes the discarded edits back out of the branch, for" if r.get("base") else "waits for"
-        out.append(f"  not committed: a patch of {n} changed lines {what} a session (user-call.py patch {r.get('call', '').rsplit('/', 1)[-1].removesuffix('.json') or '<id>'})")
+        hold = str((call or {}).get("schema") or "").startswith("doc-")
+        at = call["id"] if hold else r.get("call", "").rsplit("/", 1)[-1].removesuffix(".json") or "<id>"
+        out.append(f"  not committed: a patch of {n} changed lines {what} a session ({'doc-hold' if hold else 'user-call'}.py patch {at})")
     edits = (call or {}).get("edits") or []
     for d in r.get("decisions") or []:
         n = d.get("edit")
@@ -2213,6 +2345,27 @@ def note_lines(notes, cid, folder="user-calls"):
     return out
 
 
+# What each command takes: the words it cannot do without, and its flags.
+COMMANDS = {
+    "add": ("", "--replaces --keep-answers"), "close": ("<id> <answer>", "--by"), "answers": ("<id>", ""),
+    "answered": ("", "--since --json --include-unattributed"), "list": ("", ""), "brief": ("", ""),
+    "link": ("<id>", "--at"), "patch": ("<id>", ""), "review": ("", "--base --spans --answers --kept --note"),
+    "closure": ("", "--json"),
+}
+
+
+def known_words(argv, needs, flags, me="user-call"):
+    """Exits on a flag the command does not have, which was read as its next
+    word (`close ID Take --note TEXT` stored the note "--note"), and on too few
+    words. Text that only opens with two dashes is no flag."""
+    odd = [a for a in argv[2:] if re.fullmatch(r"--[a-z][a-z-]*", a) and a not in flags.split()]
+    if odd:
+        sys.exit(f"{me}: {argv[1]} has no {odd[0]}" + (f"; its flags are {', '.join(flags.split())}" if flags else ""))
+    words = [a for i, a in enumerate(argv[2:], 2) if a not in flags.split() and argv[i - 1] not in flags.split()]
+    if len(words) < len(needs.split()):
+        sys.exit(f"{me}: {argv[1]} takes {needs}")
+
+
 def main(argv):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -2220,9 +2373,10 @@ def main(argv):
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
     argv, at_store = flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"add", "close", "answers", "answered", "list", "brief", "link", "patch", "review", "closure"}:
+    if len(argv) < 2 or argv[1] not in COMMANDS:
         sys.exit(__doc__)
     cmd = argv[1]
+    known_words(argv, *COMMANDS[cmd])
     if cmd == "review":
         argv, base_ref = flag(argv, "--base")
         out_path, want_spans = None, "--spans" in argv
@@ -2396,6 +2550,7 @@ def main(argv):
         return
     if cmd == "add":
         argv, replaces = flag(argv, "--replaces")
+        keep = "--keep-answers" in argv
         replaces = [r.strip() for r in (replaces or "").split(",") if r.strip()]
         c = json.load(sys.stdin)
         if c.get("kind") == "documentation":
@@ -2417,56 +2572,59 @@ def main(argv):
             errs = grounding_errors(c, record, store.programs())
         if errs:
             sys.exit("user-call: " + "; ".join(errs))
-        calls = store.calls()
-        other = name_taken(c, calls, cid)
-        if other:
-            sys.exit(f"user-call: the name {c['name']!r} is already {other}'s")
-        closing, removing = {}, []
-        for rid in replaces:
-            r = json.loads(calls[rid]) if rid in calls else None
-            if rid == cid or not r or r.get("status") != "open":
-                sys.exit(f"user-call: --replaces {rid}: " + ("a call cannot replace itself" if rid == cid
-                                                              else "no open call has that id"))
-            r.update(status="closed", updated=stamp(),
-                     closed={"at": stamp(), "answer": "Replaced", "note": f"replaced by {cid}",
-                             "by": closer() or f"claude:{c['session']}"})
-            files, gone = store.closing(rid, json.dumps(r, indent=2, ensure_ascii=False) + "\n")
-            closing.update(files)
-            removing += gone
-        old = json.loads(store.read(f"{cid}.json") or "{}")
-        # A closed call filed again comes back to the live folder, its
-        # answers with it.
-        if store.locate(f"{cid}.json") == f"{CLOSED}/{cid}.json":
-            removing.append(f"{CLOSED}/{cid}.json")
-            if store.locate(f"{cid}.answers.jsonl") == f"{CLOSED}/{cid}.answers.jsonl":
-                closing[f"{cid}.answers.jsonl"] = store.read(f"{CLOSED}/{cid}.answers.jsonl")
-                removing.append(f"{CLOSED}/{cid}.answers.jsonl")
-        if not old and task_refs(c):
-            sys.exit(f"user-call: {TASKS_RETIRED} (names {', '.join(task_refs(c)[:3])})")
-        c = {"schema": "user-call/1", "id": cid, "kind": "decision", "status": "open",
-             "created": old.get("created") or stamp(), "updated": stamp(), **c}
-        msg = f"user call {cid}: " + ("refiled" if old else "filed")
-        if replaces:
-            msg += ", replacing " + ", ".join(rid for rid in replaces)
-        print(store.write_many({f"{cid}.json": json.dumps(c, indent=2, ensure_ascii=False) + "\n", **closing}, msg,
-                               remove=removing)[0])
+        seen = {}
+
+        def build():
+            calls, now = store.calls(), stamp()
+            other = name_taken(c, {k: v for k, v in calls.items() if k not in replaces}, cid)
+            if other:
+                sys.exit(f"user-call: the name {c['name']!r} is already {other}'s")
+            old = parsed(store.read(f"{cid}.json") or "{}", f"{cid}.json")
+            if not old and task_refs(c):
+                sys.exit(f"user-call: {TASKS_RETIRED} (names {', '.join(task_refs(c)[:3])})")
+            if old and not keep and (had := store.answers(cid)):
+                sys.exit(f"user-call: {cid} already has {len(had)} answer(s), the latest {had[-1].get('answer', '')!r}, which "
+                         "would read as the answer to this call. File it under another slug, or pass --keep-answers "
+                         "where they still answer it")
+            files = {}
+            for rid in replaces:
+                r = parsed(calls[rid], f"{rid}.json") if rid in calls else None
+                if rid == cid or not r or r.get("status") != "open":
+                    sys.exit(f"user-call: --replaces {rid}: " + ("a call cannot replace itself" if rid == cid
+                                                                  else "no open call has that id"))
+                no_new_answer(store, rid, seen)
+                r.update(status="closed", updated=now, closed={"at": now, "answer": "Replaced", "note": f"replaced by {cid}",
+                                                               "by": closer() or f"claude:{c['session']}"})
+                files.update(store.moved(rid, dumped(r), live=False))
+            # A closed call filed again comes back to the live folder, its
+            # answers with it. It is open again, whatever the JSON given says.
+            new = {"schema": "user-call/1", "id": cid, "kind": c.get("kind", "decision"), "status": "open",
+                   "created": old.get("created") or now, "updated": now}
+            new.update({k: v for k, v in c.items() if k not in new and k != "closed"})
+            return ({**store.moved(cid, dumped(new), live=True), **files}, f"user call {cid}: " + ("refiled" if old else "filed")
+                    + (", replacing " + ", ".join(replaces) if replaces else ""), f"{store.path}/{cid}.json")
+        print(store.transact(build))
     elif cmd == "close":
         argv, by = flag(argv, "--by")
-        store = Store(at_store)
-        c = store.call(argv[2])
-        closed = {"at": stamp(), "answer": argv[3], "note": argv[4] if len(argv) > 4 else ""}
-        who = by or closer()
-        if who:
-            closed["by"] = who
-        c.update(status="closed", updated=stamp(), closed=closed)
-        # Closing moves the call, and its answers, to closed/ (Store.closing).
-        files, gone = store.closing(argv[2], json.dumps(c, indent=2, ensure_ascii=False) + "\n")
-        print(store.write_many(files, f"user call {argv[2]}: closed, {argv[3]}", remove=gone)[0])
+        store, cid, seen = Store(at_store), argv[2], {}
+
+        def build():
+            c, now = store.call(cid), stamp()
+            if c.get("status", "open") != "open":
+                was = c.get("closed") or {}
+                sys.exit(f"user-call: {cid} is already {c['status']}: {was.get('answer', '')} ({was.get('by', '')} {was.get('at', '')}). "
+                         "To correct that, leave a note on the call (skills/notes/note.py)")
+            no_new_answer(store, cid, seen)
+            c.update(status="closed", updated=now, closed={"at": now, "answer": argv[3], "note": argv[4] if len(argv) > 4 else ""})
+            who = by or closer()
+            if who:
+                c["closed"]["by"] = who
+            return store.moved(cid, dumped(c), live=False), f"user call {cid}: closed, {argv[3]}", f"{store.path}/{CLOSED}/{cid}.json"
+        print(store.transact(build))
     elif cmd == "answers":
         store = Store(at_store)
+        call = store.call(argv[2])
         rows = store.answers(argv[2])
-        text = store.read(f"{argv[2]}.json")
-        call = json.loads(text) if text else None
         for r in rows:
             print("\n".join(answer_lines(r, call)))
         if not rows:
@@ -2483,14 +2641,14 @@ def main(argv):
         sys.stdout.write(last["patch"] if last["patch"].endswith("\n") else last["patch"] + "\n")
     elif cmd == "list":
         pre = argv[2] + "-" if len(argv) > 2 else ""
-        calls = [json.loads(t) for t in Store(at_store).calls(pre).values()]
+        calls = parsed_each(Store(at_store).calls(pre))
         for c in sorted(calls, key=lambda c: c.get("created", ""), reverse=True):
             if c.get("status") == "open":
                 print(f"{c['id']}: {c['question']}")
     elif cmd == "brief":
         short = argv[2] if len(argv) > 2 else ""
         store = Store(at_store)
-        calls = [json.loads(t) for t in store.calls(short + "-" if short else "").values()]
+        calls = parsed_each(store.calls(short + "-" if short else ""))
         rids = {m.group(1) for c in calls if c.get("status") == "open"
                 for m in [re.fullmatch(INQUIRY_RECORD, str(c.get("inquiry_record") or ""))] if m}
         titles = {}

@@ -10,6 +10,7 @@
 //
 //   scratchRepo({ files, origin: true })         and a bare origin, main pushed to it
 //   scratchRepo({ files, at: path.join(dir, 'acme/widget') })   where it goes
+//   gitWith('...')                               a git that fails or races on cue
 //
 // GIT_ENV is the environment for a script under test that runs git itself. It
 // holds a name to commit under and leaves out the machine's git settings and any
@@ -58,6 +59,16 @@ export function put(dir, files) {
 }
 
 export const git = (dir, ...args) => text(dir, args);
+
+// GIT_ENV with a `git` first on the PATH that runs the shell lines `before`, then
+// the real one, which they can call as "$GIT": a command that fails, or another
+// writer who lands a commit just as the script pushes.
+//   gitWith('case " $* " in *" archive "*) echo "fatal: no answer" >&2; exit 128;; esac')
+export function gitWith(before) {
+  const bin = scratch('bin-'), real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  writeFileSync(path.join(bin, 'git'), `#!/bin/sh\nGIT=${real}\n${before}\nexec "$GIT" "$@"\n`, { mode: 0o755 });
+  return { ...GIT_ENV, PATH: bin + path.delimiter + process.env.PATH };
+}
 
 // A repository with these files is built once and copied for each case after the
 // first: a copy takes 2 ms where git takes 30, or 120 with an origin.
