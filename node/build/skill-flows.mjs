@@ -24,7 +24,7 @@
 
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
 
 const OUT = 'data/skill-flows';
 const HUB = 'mehrlander/web-tools';
@@ -187,7 +187,7 @@ export function build(root = repoRoot) {
   return { files, drawn, undrawn };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const { files, drawn, undrawn } = build();
   const dir = path.join(repoRoot, OUT);
   const have = existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith('.json')).map(f => `${OUT}/${f}`) : [];

@@ -98,18 +98,19 @@ test('an HTTP failure throws with the status and is logged the same way', async 
   assert.deepEqual(told, [['https://api.github.com/graphql', 403, 'API rate limit exceeded']]);
 });
 
-test('folderTexts asks again after a dropped connection, and once a page after a refusal, noting each', async () => {
-  const repo = Object.assign(new window.GH(), { repo: 'example/one' }), shas = [...'abcdefgh'], notes = [];
+test('a joined read asks again after a dropped connection, and once a page after a refusal, noting each', async () => {
+  const repo = Object.assign(new window.GH(), { repo: 'example/one', headers: { Authorization: 'Bearer t' } }), notes = [];
+  const read = () => Promise.all([...'abcdefgh'].map((x) => repo.joinedText('main:' + x)));
   window.__note = (e, about) => notes.push(about.why);
   let asked = 0;
   window.fetch = async () => { asked++; throw new TypeError('Failed to fetch'); };
-  assert.equal((await repo.folderTexts('state/x', shas)).size, 0);
+  assert.deepEqual(await read(), Array(8).fill(undefined));
   window.fetch = async () => { asked++; return { ok: false, status: 401 }; };
-  await repo.folderTexts('state/x', shas);
+  await read();
   assert.equal(asked, 3, 'two tries, then one more');
-  await repo.folderTexts('state/x', shas);
+  await read();
   assert.equal(asked, 3, 'refused, so not asked again');
-  assert.deepEqual(notes, Array(2).fill('The files of state/x are read one at a time'));
+  assert.deepEqual(notes, Array(2).fill('8 files of example/one are read one at a time'));
 });
 
 test('repos reads every page, and one short page is the last', async () => {

@@ -5,22 +5,25 @@
 //
 //   npm run net-wait:calibrate [-- --from <dir>] [--min N] [--dry]
 //
-// <dir> defaults to logs/traffic-store/ in the web-tools-private checkout
-// beside this one. The files there are what the app's Traffic pane files on a
-// Store tap (format: lib/kits/traffic-store.js). With no file there, nothing
-// is written and the run exits 1, so the committed table stays as it is and
-// says it is provisional. Reads local files only; no network.
+// <dir> defaults to logs/traffic-store/ in this machine's web-tools-private
+// checkout (node/workspace-paths.mjs finds it). The files there are what the
+// app's Traffic pane files on a Store tap (format: lib/kits/traffic-store.js). With no file there, or no
+// endpoint with enough usable calls, nothing is written and the run exits 1, so
+// the committed table stays as it is. Reads local files only; no network.
 
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { deriveTable, storeCalls } from './net-wait.mjs';
+import { numberOf } from './net-harness.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { findRepositoryCheckout } from '../workspace-paths.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, dflt = null) => { const i = args.indexOf(name); return i < 0 ? dflt : args.splice(i, 2)[1]; };
-const dir = path.resolve(repoRoot, opt('--from', '../web-tools-private/logs/traffic-store'));
-const minCalls = +opt('--min', 5), dry = args.includes('--dry');
+const store = findRepositoryCheckout(repoRoot, 'web-tools-private') || path.resolve(repoRoot, '../web-tools-private');
+const dir = path.resolve(repoRoot, opt('--from', path.join(store, 'logs/traffic-store')));
+const minCalls = numberOf('--min', opt('--min', 5), 1), dry = args.includes('--dry');
 const OUT = path.join(repoRoot, 'data/net-wait/latency.json');
 
 const files = existsSync(dir) ? (await readdir(dir)).filter(f => f.endsWith('.json')).sort() : [];
@@ -39,6 +42,10 @@ for (const f of files) {
   if (doc.to && (!to || doc.to > to)) to = doc.to;
 }
 const t = deriveTable(calls, { minCalls });
+if (!Object.keys(t.endpoints).length) {
+  console.error(`net-wait:calibrate: ${t.detail.calls} usable calls in ${files.length} file(s) in ${dir}, and no endpoint with ${minCalls} of them. The table is unchanged.`);
+  process.exit(1);
+}
 const prev = existsSync(OUT) ? JSON.parse(await readFile(OUT, 'utf8')) : {};
 const table = {
   provisional: false,

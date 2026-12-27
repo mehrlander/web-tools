@@ -61,11 +61,13 @@ async function boot(files, texts) {
 const call = (id) => JSON.stringify({ schema: 'user-call/1', id, kind: 'decision', status: 'open', created: '2026-12-15T00:00:00Z', question: id + '?' });
 const rec = (id) => `---\nid: ${id}\ntitle: ${id}\nstatus: open\n---\n\n# ${id}\n`;
 
-test('the open-call list claims every blob it reads for the job that awaits it', async () => {
+test('the open-call list reads in a job of its own, with the cause of the one that asked first', async () => {
   const win = await boot({ 'c1.json': 's1', 'c2.json': 's2', 'c3.json': 's3' }, { s1: call('c1'), s2: call('c2'), s3: call('c3') });
-  const list = await win.__job('Count open calls', { cause: 'boot' }, () => win.UserCalls.list({ token: 't' }));
+  const [list] = await Promise.all([win.__job('Count open calls', { cause: 'boot' }, () => win.UserCalls.list({ token: 't' })),
+    win.__job('Calls: calls', { cause: 'arrival' }, () => win.UserCalls.list({ token: 't' }))]);
   assert.equal(list.length, 3);
-  const [job] = win.__jobs;
+  const [job, ...more] = win.__jobs.filter((j) => j.name === 'Read the user calls');
+  assert.deepEqual([job.cause, more.length], ['boot', 0]);
   const rows = win.__traffic.filter((e) => /git\/(trees|blobs)/.test(e.url));
   assert.equal(rows.length, 4, 'one tree read and a blob a call');
   assert.deepEqual(rows.filter((e) => e.job !== job.id).map((e) => e.url), [], 'no read goes unclaimed');

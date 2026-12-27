@@ -1,5 +1,5 @@
 // The Map's two diagram tabs, Lenovo (lib/alpineComponents/lenovo-map.js) and
-// Session processing, drawn by one component, diagramMap
+// Processes, drawn by one component, diagramMap
 // (lib/alpineComponents/diagram-map.js), from two files its getters read off
 // window: kits/programs.js (window.Programs) and
 // kits/figure-lanes.js. window is not reactive, so the component's `kit` flag
@@ -28,7 +28,7 @@ const mount = async (markup) => {
   if (data.authed) await until(() => data.error || (data.ready && host.querySelector('[data-diagram]')), 'the diagram, or its error');
   return { host, el, data, done() { Alpine.destroyTree(host); host.remove(); } };
 };
-const TABS = { Lenovo: '<div x-data="lenovoMap()"></div>', 'Session processing': '<div x-data="diagramMap(\'session-flow\')"></div>' };
+const TABS = { Lenovo: '<div x-data="lenovoMap()"></div>', Processes: '<div x-data="diagramMap(\'session-flow\')"></div>' };
 
 // No token below, so load() returns before it reads anything.
 for (const [name, markup] of Object.entries(TABS)) {
@@ -71,7 +71,7 @@ const signIn = () => {
 test('an absent `diagrams` field is named in the error, with the file it belongs in', async () => {
   signIn();
   manifest = { programs: [] };
-  const m = await mount(TABS['Session processing']);
+  const m = await mount(TABS.Processes);
   assert.match(m.data.error, /mehrlander\/web-tools-private:\.web-tools\.json has no `diagrams` field/);
   assert.match(m.host.querySelector('[role="alert"]').textContent, /diagrams/);
   m.done();
@@ -80,7 +80,7 @@ test('an absent `diagrams` field is named in the error, with the file it belongs
 test('each tab draws its own diagram once the kits arrive, its compact form first, and a chip opens the other tab', async () => {
   signIn();
   manifest = { programs: [], diagrams: DIAGRAMS };
-  const flow = await mount(TABS['Session processing']);
+  const flow = await mount(TABS.Processes);
   assert.equal(flow.data.error, '');
   const drawn = [...flow.host.querySelectorAll('[data-diagram]')].map(n => n.dataset.diagram);
   assert.deepEqual(drawn, ['program-figure-stages-compact', 'program-figure-stages']);
@@ -99,7 +99,7 @@ test('each tab draws its own diagram once the kits arrive, its compact form firs
   assert.equal(jobs.host.querySelector('[role="tab"]'), null, 'one diagram, no strip of them');
   assert.ok(jobs.host.querySelector('[data-lenovo-place="Background program"]'));
   jobs.host.querySelector('[data-fig-link="session-flow"]').click();
-  assert.deepEqual(went, ['lenovo:step1', 'session-processing:topics']);
+  assert.deepEqual(went, ['lenovo:step1', 'processes:topics']);
   window.__app.mapCtx = { job: 'step1', lane: '' };
   await tick(3);
   assert.equal(jobs.data.pick, 'step1', 'a restored address moves the pick');
@@ -131,7 +131,7 @@ test('a diagram whose rows did not load is read again on the next visit', async 
   const gh = fakeGH({ files: { '.web-tools.json': { diagrams: DIAGRAMS }, ...FILES, 'flow.csv': 502 } });
   w.GH = gh.GH;
   const visit = async () => {
-    const { data, done } = await mountIn(w, TABS['Session processing']);
+    const { data, done } = await mountIn(w, TABS.Processes);
     await until(() => data.error || data.ready, 'the diagram, or its error');
     const said = data.error;
     done();
@@ -281,7 +281,7 @@ test('a tab whose diagram names a series opens on its steps over the first one\'
   w.GH = class { async get(f) { return { text: files[f] }; } };
   w.gh = { load: async f => { if (/kits\/programs\.js|figure-lanes\.js|diagram-series\.js|linked-swiper\.js/.test(f)) runLib(w, 'lib/' + f); } };
   const host = w.document.createElement('div');
-  host.innerHTML = TABS['Session processing'];
+  host.innerHTML = TABS.Processes;
   w.document.body.appendChild(host);
   A.initTree(host);
   for (let i = 0; i < 12; i++) await tick(3);
@@ -305,7 +305,7 @@ test('a tab whose diagram names a series opens on its steps over the first one\'
   await tick(3);
   assert.equal(host.querySelector('[data-series-dots]').getAttribute('aria-label'), 'Part 2 of 2');
   host.querySelector('[data-swipe-cards]').click();
-  assert.deepEqual([opened[0].o.count, opened[0].o.start, opened[0].o.title], [2, 1, 'Step 1 of 2'], 'the takeover opens at the part shown');
+  assert.deepEqual([opened[0].o.count, opened[0].o.start, opened[0].o.title], [2, 1, 'From talk to thread'], 'the takeover opens at the part shown');
   const slide = w.document.createElement('div');
   opened[0].o.render(1, slide);
   slide.querySelector('[data-series-next]').click();
@@ -318,4 +318,51 @@ test('a tab whose diagram names a series opens on its steps over the first one\'
   w.__app.mapCtx = { lane: 'topics' };
   for (let i = 0; i < 4; i++) await tick(3);
   assert.deepEqual(ids().slice(-2), ['program-figure-stages-compact', 'program-figure-stages'], 'an address naming a lane opens the lanes');
+});
+
+// Series of a facts file: one part to a heading, sentences behind each part.
+const FACTS = key => ({ read: '2026-12-25', zones: [{ key: 'made', icon: 'ph-gear-six', title: 'How it is made' }, { key: 'checked', icon: 'ph-seal-check', title: 'Who checked it' }],
+  overview: { title: 'How ' + key + ' is processed', rows: [{ deck: key + '-fetch', title: 'Fetch', h: 32, svg: mark, waits: [{ label: 'to 1', icon: 'ph-arrow-u-up-left', back: true }] }] },
+  decks: [{ key: key + '-fetch', title: 'Fetch', cards: ['made', 'checked'].map(zone => ({ id: key + '-fetch-' + zone, zone, icon: 'ph-dot', title: zone === 'made' ? 'How it is made' : 'Who checked it', h: 90, svg: mark, notes: [{ head: 'Checked by', text: 'No one <yet>' }] })) }] });
+
+test('a part to each heading keeps the headings in equal columns, a loop is marked on its step, and the notes show in full screen only', () => {
+  runLib(window, 'lib/kits/diagram-series.js');
+  const D = window.DiagramSeries, s = FACTS('bill'), five = [500, 40, 300, 150, 90].map(h => ({ h })), zone = i => i;
+  const a = D.columns(five, 2200, 900, { zone, equal: true });
+  assert.deepEqual([a.cols.length, new Set(a.ws).size], [5, 1]);
+  assert.ok(D.columns(five, 1000, 400, { zone, equal: true }).cols.length < 5, 'a pane too narrow for five folds them');
+  assert.match(D.listHtml(s, true), /data-series-back/);
+  assert.doesNotMatch(D.cardHtml(s, s.decks[0], 1), /Checked by/);
+});
+
+test('a diagram with several series picks among them, holding the heading, and an address opens the series that has its part', async () => {
+  const w = makeWindow({ html: '<!doctype html><html><body></body></html>' }).window;
+  runLib(w, 'lib/vanilla-bundle.js', 'lib/kits/csv.js');
+  const A = await startAlpine(w, ['lib/alpineComponents/diagram-map.js']), opened = [];
+  w.swipeDeck = { open: o => { opened.push(o); return { close() {}, drop() {} }; } };
+  w.__app = A.reactive({ hasToken: () => true, mapCtx: { lane: '' }, setMapCtx(s) { this.mapCtx = { ...this.mapCtx, ...s }; }, goMapItem() {} });
+  const series = [{ label: 'Bills', file: 'b.json' }, { label: 'Notes', file: 'n.json' }, { label: 'Lost', file: 'gone.json' }];
+  const files = { ...FILES, 'b.json': JSON.stringify(FACTS('bill')), 'n.json': JSON.stringify(FACTS('note')), 'gone.json': 404, '.web-tools.json': JSON.stringify({ diagrams: [DIAGRAMS[0], { ...DIAGRAMS[1], series }] }) };
+  const gh = fakeGH({ files });
+  w.GH = gh.GH;
+  w.GH.refFor = () => 'claude/x';
+  w.gh = { load: async f => { if (/programs\.js|figure-lanes\.js|diagram-series\.js|linked-swiper\.js/.test(f)) runLib(w, 'lib/' + f); } };
+  const { el: host } = await mountIn(w, TABS.Processes);
+  const picked = () => host.querySelector('[role="radio"][aria-checked="true"]')?.textContent, step = () => host.querySelector('[data-series-deck][aria-selected="true"]')?.dataset.seriesDeck, part = () => host.querySelector('[data-ls="head"] h3')?.textContent;
+  const shows = (process, name) => until(() => picked() === process && part() === name, process + ', ' + name);
+  await shows('Bills', 'How it is made');
+  assert.ok(gh.requests.length && gh.requests.every(r => /claude\/x/.test(JSON.stringify(r))), 'read at the ref the page selects for the registry');
+  assert.match(host.textContent, /gone\.json did not load/, 'a series that does not load is named, and the others draw');
+  w.__app.mapCtx = { lane: 'bill-fetch-checked' };
+  await shows('Bills', 'Who checked it');
+  host.querySelector('[data-series-among="1"]').click();
+  await shows('Notes', 'Who checked it');
+  assert.deepEqual([step(), w.__app.mapCtx.lane], ['note-fetch', 'note-fetch-checked']);
+  assert.equal(host.querySelector('[data-series-action]'), null, 'the lanes belong to the first series');
+  host.querySelector('[data-swipe-cards]').click();
+  const slide = w.document.createElement('div');
+  opened[0].render(1, slide);
+  assert.match(slide.querySelector('[data-series-notes]').textContent, /No one <yet>/, 'notes are text');
+  w.__app.mapCtx = { lane: 'bill-fetch-made' };
+  await shows('Bills', 'How it is made');
 });

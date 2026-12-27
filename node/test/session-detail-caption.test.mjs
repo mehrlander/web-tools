@@ -547,3 +547,34 @@ test(`a decision on a hold in archive/${folder} is named at the next prompt`, ()
     assert.match(second, /Your doc releases changed since the last prompt: f701fa79-guide-rel \(1 new decision\)\. Read them with doc-release\.py decisions <id>\./);
   } finally { s.done(); }
 });
+
+test('a shallow archive is fetched to a bounded depth that keeps its own commits on main', async () => {
+  const day = (n) => new Date(Date.parse('2026-11-01T00:00:00Z') + n * 86_400_000).toISOString();
+  const repo = scratchRepo({ files: { 'a.md': 'a\n' }, origin: true });
+  for (let i = 0; i < 300; i++) execFileSync('git', ['-C', repo.dir, 'commit', '-q', '--allow-empty', '-m', 'old ' + i], { env: GIT_ENV });
+  repo.git('branch', 'side');
+  for (let i = 5; i < 9; i++) repo.commit('main ' + i, { 'main.md': i + '\n' }, day(i));
+  repo.git('push', '-q', 'origin', 'main');
+  const url = 'file://' + repo.git('remote', 'get-url', 'origin');
+  const at = path.join(repo.dir, '..', 'shallow');
+  const git = (...args) => execFileSync('git', ['-C', at, ...args], { env: GIT_ENV, encoding: 'utf8' }).trim();
+  execFileSync('git', ['clone', '-q', '--depth=2', url, at], { env: GIT_ENV });
+  writeFileSync(path.join(at, 'own.md'), 'own\n');
+  git('add', '.'); git('commit', '-q', '-m', 'own');
+  repo.git('checkout', '-q', 'side');
+  repo.commit('late side', { 'side.md': 's\n' }, day(4));
+  repo.git('checkout', '-q', 'main');
+  execFileSync('git', ['-C', repo.dir, 'merge', '-q', '--no-ff', '-m', 'merge side', 'side'],
+    { env: { ...GIT_ENV, GIT_AUTHOR_DATE: day(10), GIT_COMMITTER_DATE: day(10) } });
+  repo.git('push', '-q', 'origin', 'main');
+  const bound = () => py('skills/hooks/session-detail-caption.py', `import subprocess
+m.fetch_bound(lambda *a: subprocess.run(["git", "-C", args["at"], *a], capture_output=True).stdout)`, { args: { at }, env: GIT_ENV });
+  const args = bound();
+  assert.equal(args.length, 1);
+  git('fetch', '-q', ...args, 'origin', 'main');
+  assert.equal(git('rev-parse', 'origin/main'), repo.git('rev-parse', 'main'));
+  assert.ok(git('merge-base', 'HEAD', 'origin/main'), 'the checkout\'s own commit still has its place on main');
+  assert.throws(() => git('cat-file', '-e', repo.git('rev-parse', 'side~250')), 'the side\'s oldest commits did not come');
+  git('fetch', '-q', '--unshallow', 'origin');
+  assert.deepEqual(bound(), [], 'a full checkout is not made shallow');
+});

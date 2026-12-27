@@ -260,7 +260,10 @@ if (output && path.isAbsolute(output) && entry && /\.test\.mjs$/.test(entry) && 
   } else sets.opaque.add('module-resolution-unavailable');
 
   note(entry);
-  process.once('exit', code => {
+  // A test file outside the repository belongs to the test that wrote and ran it
+  // (test-breaks.test.mjs). Its row has no path here, and one such row leaves the
+  // whole run uncounted, as every run on main was from 2026-12-25 to 12-27.
+  if (relative(entry) !== null) process.once('exit', code => {
     const finished = Date.now();
     const row = {
       schema: 'web-tools-test-observation/1', path: relative(entry), pid: process.pid,

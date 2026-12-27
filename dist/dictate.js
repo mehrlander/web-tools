@@ -485,6 +485,7 @@ class GH {
     GH._freshLive.clear();
     GH._etags.clear();
     GH._blobCache.clear();
+    GH._failing.clear();
     authScopes.clear();
     nextAuthScope = 1;
   }
@@ -556,8 +557,42 @@ class GH {
       detail = [message, ...(errors || []).map((x) => x.message || [x.field, x.code].join(' '))].filter(Boolean).join(': ');
     } catch {}
     try { window.__noteApiError?.(url, res.status, detail); } catch {}
-    return Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),
+    const error = Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),
       { status: res.status, detail, rateRemaining: limit == null ? null : Number(limit) });
+    const failing = GH._failing.get(url);
+    if (failing) failing.error = error;
+    return error;
+  }
+
+  // AN ADDRESS THAT KEEPS FAILING IS NOT ASKED WITHOUT END. A list that asks for
+  // what it lacks each time it is drawn, and is drawn again when the answer fails,
+  // asked for one pull request 451 times in 30 seconds (2026-12-27); an hour of it
+  // is more calls than GitHub allows. So a read that has failed BRAKE.fails times
+  // within BRAKE.ms fails again with the last failure, after a pause that slows such
+  // a loop down, and no call is made. The error keeps its status and says it was not
+  // asked again (`again`) and when it last was (`at`). A reader's own tap still asks,
+  // once a second at most. A read that succeeds, any write, or another token
+  // (memoClear) starts the count over.
+  static BRAKE = { fails: 5, ms: 60000, pause: 1000 };
+  static _failing = new Map();   // address -> { at: [when it failed], error }
+  static _tapped() { try { return !!navigator.userActivation?.isActive; } catch { return false; } }
+  static _failed(url, error) {
+    const now = Date.now(), F = GH._failing, was = F.get(url);
+    F.delete(url);
+    F.set(url, { at: [...(was?.at || []).filter(t => now - t < GH.BRAKE.ms), now], error: error || was?.error, said: was?.said });
+    if (F.size > 500) F.delete(F.keys().next().value);
+  }
+  // Undefined for an address that may be asked, so that no wait comes between a call and
+  // the job whose stack names it (gh-boot.js, __jobOf); else a promise that fails.
+  static _held(url) {
+    const { fails, ms, pause } = GH.BRAKE, now = Date.now(), f = GH._failing.get(url);
+    if (!f?.error || f.at.filter(t => now - t < ms).length < fails) return;
+    const last = f.at.at(-1);
+    if (GH._tapped() && now - last >= pause) return;
+    if (!f.said) { f.said = true; try { window.__note?.(f.error, { where: 'gh-api.js', why: 'Not asked again for a minute, after ' + fails + ' failures: ' + url.replace(/^https:\/\/api\.github\.com\/(repos\/)?/, '').replace(/\?.*$/, '') }); } catch {} }
+    const e = new Error(f.error.message + `. It failed ${fails} times within a minute, so it was not asked again`);
+    Object.assign(e, { status: f.error.status, detail: f.error.detail, rateRemaining: f.error.rateRemaining, cause: f.error.cause, again: true, at: last });
+    return new Promise((_, no) => setTimeout(() => no(e), pause));
   }
 
   // One fetch, retried once on a dropped connection when the call is a read.
@@ -574,13 +609,21 @@ class GH {
       window.__ghCaller = caller;
       try { return fetch(url, { headers: this.headers, ...init }); } finally { window.__ghCaller = was; }
     };
+    const held = method === 'GET' && GH._held(url);
+    if (held) await held;
     for (let attempt = 1; ; attempt++) {
-      try { return await send(); }
-      catch (e) {
+      try {
+        const res = await send();
+        if (method !== 'GET') { if (res.ok) GH._failing.clear(); }
+        else if (res.status >= 400) GH._failed(url);
+        else GH._failing.delete(url);
+        return res;
+      } catch (e) {
         if (idempotent && attempt === 1) { await new Promise(r => setTimeout(r, 600)); continue; }
         const err = new Error(`Network error on ${method} ${path}: ${e?.message || e}`);
         err.status = 0;
         err.cause = e;
+        if (method === 'GET') GH._failed(url, err);
         throw err;
       }
     }
@@ -1360,6 +1403,119 @@ return (async () => {\n\
     try { host[kind] && host[kind](row, frameName()); } catch (e) {}\n\
   };\n\
 \n\
+  // ── What is kept past the page ──────────────────────────────────────────\n\
+  // The ledgers below end with the page. What a person met with goes on to\n\
+  // localStorage (loadTiming:days), from every page of this site, so that one\n\
+  // closed or reloaded at once still counts. kits/traffic-log.js files each\n\
+  // day (logs/load-timing/) and the Traffic pane's Live page shows the week.\n\
+  // window.__keptDays() reads it: by local day, the last 7,\n\
+  //   failures  the first 40 different failures of the day (window.__note and\n\
+  //             failed jobs, below), { where, why, message, count, first, last,\n\
+  //             after, views, visits }: `after` is how long the page had been\n\
+  //             open the first time, `views` where the reader was, and `visits`\n\
+  //             how often on each kind of visit (visit, below)\n\
+  //   leftOut   how many more times a failure past those 40 was met\n\
+  //   loads     the ten slowest page loads, each with what it waited on\n\
+  //   openings  the ten slowest views, tabs and files opened, of a second or more\n\
+  //   pages     the pages opened\n\
+  // At most 60,000 characters. Past that, or where the browser has no room, the\n\
+  // oldest day goes first and today last. A browser that refuses even today is\n\
+  // noted once, and this page keeps nothing more.\n\
+  const KEPT = { key: 'loadTiming:days', days: 7, chars: 60000, failures: 40, slowest: 10, slowMs: 1000, mostMs: 300000 };\n\
+  const localDay = (t) => { const d = new Date(t), two = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); };\n\
+  const sinceOpen = () => { try { return Math.round(performance.now()); } catch (e) { return 0; } };\n\
+  // The page by its path, or in a frame by the frame's name; never its query.\n\
+  const pageName = () => {\n\
+    try { if (window.parent && window.parent !== window) return frameName(); } catch (e) {}\n\
+    try { return location.pathname.replace(/^\\//, '').replace(/(^|\\/)$/, '$1index.html'); } catch (e) { return ''; }\n\
+  };\n\
+  const viewName = () => { try { return String((window.__trafficWhere && window.__trafficWhere()) || pageName()); } catch (e) { return ''; } };\n\
+  let keeping = true, visit = '';\n\
+  // A day that is not in this shape is left out, so the next write mends the record.\n\
+  const sound = (d) => !!d && ['failures', 'loads', 'openings', 'pages'].every((k) => Array.isArray(d[k])) && Number.isFinite(d.leftOut)\n\
+    && d.failures.every((f) => f && [f.where, f.why, f.message].every((x) => typeof x === 'string') && Array.isArray(f.views) && f.visits && f.count > 0)\n\
+    && [...d.loads, ...d.openings].every((r) => r && r.ms >= 0);\n\
+  const keptDays = window.__keptDays = () => {\n\
+    let kept = null;\n\
+    try { kept = JSON.parse(localStorage.getItem(KEPT.key)); } catch (e) { /* not JSON: kept anew */ }\n\
+    return Object.fromEntries(Object.entries(kept || {}).filter(([k, d]) => /^\\d{4}-\\d\\d-\\d\\d$/.test(k) && sound(d)));\n\
+  };\n\
+  const keepToday = (change) => {\n\
+    if (!keeping) return;\n\
+    try {\n\
+      if (typeof localStorage === 'undefined') { keeping = false; return; }\n\
+      const now = Date.now(), today = localDay(now), from = localDay(now - (KEPT.days - 1) * 86400000), page = pageName(), kept = keptDays();\n\
+      for (const d of Object.keys(kept)) if (d < from) delete kept[d];\n\
+      // 'refresh', or 'again' where this browser opened the page in these days, or 'first'.\n\
+      if (!visit) {\n\
+        let type = '';\n\
+        try { type = performance.getEntriesByType('navigation')[0].type; } catch (e) {}\n\
+        visit = type === 'reload' ? 'refresh' : type === 'back_forward' || Object.values(kept).some((d) => d.pages.includes(page)) ? 'again' : 'first';\n\
+      }\n\
+      const day = kept[today] ||= { failures: [], leftOut: 0, loads: [], openings: [], pages: [] };\n\
+      if (!day.pages.includes(page)) day.pages.push(page);\n\
+      change(day);\n\
+      for (;;) {\n\
+        const text = JSON.stringify(kept), oldest = Object.keys(kept).sort()[0];\n\
+        try { if (text.length <= KEPT.chars || oldest === today) return localStorage.setItem(KEPT.key, text); }\n\
+        catch (e) { if (oldest === today) throw e; }\n\
+        delete kept[oldest];\n\
+      }\n\
+    } catch (e) {\n\
+      keeping = false;\n\
+      window.__note?.(e, { where: 'gh-boot.js', why: 'Failures and slow openings are not kept past this page' });\n\
+    }\n\
+  };\n\
+  // One of a day's ten slowest, in place of the row it had for the same moment.\n\
+  const keepSlow = (list, row) => keepToday((day) => {\n\
+    day[list] = [...day[list].filter((r) => r.t !== row.t || r.page !== row.page), { ...row, visit }]\n\
+      .sort((a, b) => b.ms - a.ms).slice(0, KEPT.slowest);\n\
+  });\n\
+  // The figures in a message are left out of the comparison, since GitHub's\n\
+  // carries the calls remaining.\n\
+  const sameFailure = (n) => [n.where, n.why, n.message.replace(/\\d+/g, '#')].join('\\n');\n\
+  // A failure new to this page is written at once; one met again, a second\n\
+  // later with the others, or as the page is left.\n\
+  let waiting = [], keepT = 0, failures = 0;\n\
+  const met = new Set();\n\
+  const keepFailures = () => {\n\
+    clearTimeout(keepT); keepT = 0;\n\
+    const rows = waiting.splice(0);\n\
+    if (rows.length) keepToday((day) => {\n\
+      for (const { t, view, after, instead, ...f } of rows) {\n\
+        const key = sameFailure(f), job = instead && day.failures.find((x) => sameFailure(x) === sameFailure(instead));\n\
+        if (job) {\n\
+          if (!--job.visits[visit]) delete job.visits[visit];\n\
+          if (!--job.count) day.failures.splice(day.failures.indexOf(job), 1);\n\
+        }\n\
+        let was = day.failures.find((x) => sameFailure(x) === key);\n\
+        if (!was && day.failures.length >= KEPT.failures) { day.leftOut++; continue; }\n\
+        if (!was) day.failures.push(was = { ...f, count: 0, first: t, last: t, after, views: [], visits: {} });\n\
+        was.count++; was.last = t; was.message = f.message;\n\
+        was.visits[visit] = (was.visits[visit] || 0) + 1;\n\
+        if (!was.views.includes(view) && was.views.length < 5) was.views.push(view);\n\
+      }\n\
+    });\n\
+  };\n\
+  const keepFailure = (f) => {\n\
+    failures++;\n\
+    if (!keeping) return;\n\
+    waiting.push({ ...f, t: Date.now(), view: viewName(), after: sinceOpen() });\n\
+    const key = sameFailure(f);\n\
+    if (!met.has(key) && met.size < KEPT.failures) { met.add(key); keepFailures(); }\n\
+    else keepT ||= setTimeout(keepFailures, 1000);\n\
+  };\n\
+  const leaving = (fn) => {\n\
+    try { document.addEventListener('visibilitychange', () => { if (document.hidden) fn(); }); } catch (e) {}\n\
+    try { window.addEventListener('pagehide', fn); } catch (e) {}\n\
+  };\n\
+  leaving(keepFailures);\n\
+  // Signing out (gh-auth.js) drops the kept days, and what waits here to be written.\n\
+  window.__keptForget = () => {\n\
+    waiting = [];\n\
+    try { localStorage.removeItem(KEPT.key); } catch (e) { /* nothing was kept */ }\n\
+  };\n\
+\n\
   // ── The load-timing ledger ──────────────────────────────────────────────\n\
   // window.__loadTiming records WHEN this page painted and when each of its\n\
   // views was drawn: time only, in milliseconds from navigation start\n\
@@ -1378,10 +1534,37 @@ return (async () => {\n\
   //           between its ask and its drawing (lastHidden), for the same\n\
   //           reason.\n\
   //\n\
+  // A page can be out of sight while document.hidden says false, so two more count\n\
+  // as hidden. One opened behind a locked screen can run its timers and read its files on\n\
+  // time, and be painted when somebody next looks: a second in which a timer keeps time\n\
+  // and no frame comes says the page is on no screen (seeFrames). A phone that sleeps\n\
+  // before this file runs leaves only the clock to tell, so nothing over five minutes\n\
+  // (KEPT.mostMs, LoadTiming.MOST_MS) is a time somebody waited.\n\
+  //\n\
   // __loadReady(view, kind) records the first time a view is drawn for each\n\
   // ask: a second call for the same ask is ignored. `kind` defaults to\n\
-  // 'drawn' (the pane is on screen); a view that later has its data can say\n\
-  // so under another kind. Bounded to the newest LOAD_CAP rows.\n\
+  // 'drawn', the pane on screen, which says nothing of what is in it. Its\n\
+  // first content is a second row, of kind 'content', whose `outcome` says what\n\
+  // came: 'content', or the message that stands in its place, 'empty' or\n\
+  // 'failed'. Bounded to the newest LOAD_CAP rows.\n\
+  //\n\
+  // __loadPlace(place, root) times that content for a place: a view, or a tab,\n\
+  // the ring or a file, named 'map: tests'. It asks for the place at the tap\n\
+  // being handled, else now (`asked` leaves an ask already made), and then looks\n\
+  // on each frame, in the element root() gives, for the first thing in sight\n\
+  // that what draws there has marked:\n\
+  //   data-part=\"item\"   content, one row or card of a list, which most views\n\
+  //                      mark already (data/ui-units/codes.csv), or what `rows`\n\
+  //                      selects\n\
+  //   data-shown=\"…\"     content that is no list, or a message: its value is the outcome\n\
+  // An error's text or box counts as 'failed' once a failure has been noted since\n\
+  // the ask and nothing there still loads. What the last place drew is still up for\n\
+  // a frame or two: a view (`asked`) is looked at from the third, and a tab\n\
+  // (`fresh`) counts nothing that was in sight at the tap. Looking takes at most\n\
+  // an eighth of the page's time: where one look is slow the next waits, and the\n\
+  // reading is late by as much. One place of a kind is timed at a time, the newest,\n\
+  // for up to a minute. A place that marks nothing leaves no row\n\
+  // (docs/unmarked-content.csv lists them).\n\
   //\n\
   // In a framed window each row also goes up to the ledger host, above, with\n\
   // `t`, its wall time; and the page's paints go up once, as one `page` row,\n\
@@ -1393,6 +1576,11 @@ return (async () => {\n\
     const LT = window.__loadTiming = { paint: {}, views: [], asked: {}, hidden: null, lastHidden: null, n: 0 };\n\
     const clock = () => { try { return performance.now(); } catch (e) { return 0; } };\n\
     if (hiddenNow()) LT.hidden = LT.lastHidden = 0;\n\
+    // Hidden and shown again before this file ran, where the browser keeps that (Chrome).\n\
+    try {\n\
+      const was = performance.getEntriesByType('visibility-state').findLast((e) => e.name === 'hidden');\n\
+      if (was) LT.hidden = LT.lastHidden = Math.round(was.startTime);\n\
+    } catch (e) {}\n\
     try {\n\
       document.addEventListener('visibilitychange', () => {\n\
         if (!document.hidden) return;\n\
@@ -1408,26 +1596,111 @@ return (async () => {\n\
       if (LT.paint[e.name] != null) return;\n\
       LT.paint[e.name] = Math.round(e.startTime);\n\
       if (e.name !== 'first-contentful-paint') return;\n\
+      loadSoon();\n\
       setTimeout(() => {\n\
         const fcp = LT.paint['first-contentful-paint'], lcp = LT.paint['largest-contentful-paint'] ?? null;\n\
         upTo('__adoptTiming', { page: true, t: Math.round(origin() + fcp), fcp, lcp,\n\
-                                hidden: LT.hidden != null && LT.hidden <= (lcp ?? fcp) });\n\
+                                hidden: fcp > KEPT.mostMs || (LT.hidden != null && LT.hidden <= (lcp ?? fcp)) });\n\
       }, 3000);\n\
     });\n\
     watch('largest-contentful-paint', (e) => { LT.paint['largest-contentful-paint'] = Math.round(e.startTime); });\n\
-    window.__loadAsk = (view) => { if (view) LT.asked[view] = clock(); };\n\
-    window.__loadReady = (view, kind = 'drawn') => {\n\
+    window.__loadAsk = (view, at = clock()) => { if (view) LT.asked[view] = at; };\n\
+    window.__loadReady = (view, kind = 'drawn', outcome = kind === 'content' ? kind : undefined, at = clock()) => {\n\
       if (!view) return null;\n\
       const ask = LT.asked[view] ?? 0;\n\
       if (LT.views.some((r) => r.view === view && r.kind === kind && r.ask === Math.round(ask))) return null;\n\
-      const at = clock();\n\
-      const row = { n: ++LT.n, view: String(view), kind, ask: Math.round(ask), at: Math.round(at),\n\
+      const row = { n: ++LT.n, view: String(view), kind, ...(outcome && { outcome }), ask: Math.round(ask), at: Math.round(at),\n\
                     ms: Math.round(at - ask), cold: ask === 0,\n\
-                    hidden: hiddenNow() || (LT.lastHidden != null && LT.lastHidden >= Math.round(ask)) };\n\
+                    hidden: hiddenNow() || at - ask > KEPT.mostMs || (LT.lastHidden != null && LT.lastHidden >= Math.round(ask)) };\n\
       LT.views.push(row);\n\
       if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n\
       upTo('__adoptTiming', { ...row, t: Math.round(origin() + at) });\n\
+      if (row.cold) loadSoon();\n\
+      else if (outcome && !row.hidden && row.ms >= KEPT.slowMs) {\n\
+        keepSlow('openings', { t: Math.round(origin() + ask), page: pageName(), view: row.view, outcome, ms: row.ms, ...readsIn(origin() + ask, origin() + at) });\n\
+      }\n\
       return row;\n\
+    };\n\
+    // The calls under way in a stretch of time, and how much of it they filled.\n\
+    const readsIn = (from, to) => {\n\
+      let reads = 0, readMs = 0, upTo = from;\n\
+      for (const e of [...(window.__traffic || [])].sort((a, b) => a.t - b.t)) {\n\
+        const end = Math.min(to, e.status || e.error ? e.t + e.ms : to);\n\
+        if (e.t >= to || end <= from) continue;\n\
+        reads++;\n\
+        if (end > upTo) { readMs += end - Math.max(upTo, e.t); upTo = end; }\n\
+      }\n\
+      return { reads, readMs: Math.round(readMs) };\n\
+    };\n\
+    // When the tap being handled was made, which is before its handler ran where the page was busy.\n\
+    const tapped = () => {\n\
+      const now = clock(), e = window.event, at = e && e.isTrusted ? e.timeStamp : now;\n\
+      return at > 0 && at <= now && now - at < 30000 ? at : now;\n\
+    };\n\
+    // What a selector finds in a box and nothing has put away. checkVisibility alone is\n\
+    // slow to answer for an element in a hidden part, and a view keeps every tab it has\n\
+    // drawn, so the selector leaves out what x-show hides and is asked first.\n\
+    const inSight = (box, sel) => [...box.querySelectorAll(sel.split(', ').map((s) => s + ':not([hidden], [hidden] *, [style*=\"display: none\"], [style*=\"display: none\"] *)').join(', '))];\n\
+    const seen = (el) => !el.checkVisibility || el.checkVisibility({ checkVisibilityCSS: true });\n\
+    const looking = new Map();\n\
+    // Whether a screen shows this page: five timers in a row on time, 200 ms apart, with\n\
+    // no frame since the first was set. A page too busy to draw keeps no time either.\n\
+    let frameDue = false;\n\
+    const seeFrames = () => {\n\
+      if (frameDue || hiddenNow()) return;\n\
+      let calm = 0, was = clock();\n\
+      frameDue = true;\n\
+      requestAnimationFrame(() => { frameDue = false; });\n\
+      const tick = () => {\n\
+        if (!frameDue || hiddenNow()) { frameDue = false; return; }\n\
+        const now = clock();\n\
+        calm = now - was < 300 ? calm + 1 : 0; was = now;\n\
+        if (calm < 5) { setTimeout(tick, 200); return; }\n\
+        frameDue = false;\n\
+        LT.lastHidden = Math.round(now);\n\
+        LT.hidden ??= LT.lastHidden;\n\
+      };\n\
+      setTimeout(tick, 200);\n\
+    };\n\
+    window.__loadPlace = (place, root, { rows = '[data-part=\"item\"]', asked = false, fresh = false } = {}) => {\n\
+      if (!place) return;\n\
+      if (!asked) window.__loadAsk(place, tapped());\n\
+      const ask = LT.asked[place], kind = asked || fresh ? 'view' : place.split(':')[0], from = clock(), was = failures;\n\
+      let before = null, frames = 0;\n\
+      const says = (box) => {\n\
+        const shown = (el) => !before?.has(el) && seen(el);\n\
+        let said = '';\n\
+        for (const el of inSight(box, rows + ', [data-shown]')) {\n\
+          if (!shown(el)) continue;\n\
+          said = el.dataset.shown || 'content';\n\
+          if (said !== 'empty') return said;\n\
+        }\n\
+        const err = failures > was && inSight(box, '.text-error:not(:empty), .alert-error, [role=\"alert\"]').some(shown);\n\
+        return err && !inSight(box, '.loading').some(shown) ? 'failed' : said;\n\
+      };\n\
+      const look = () => {\n\
+        if (looking.get(kind) !== look) return;\n\
+        const t = clock();\n\
+        let said = '';\n\
+        try { const box = asked && ++frames < 3 ? null : root(); said = box && says(box); } catch (e) { /* looked for again */ }\n\
+        if (said) {\n\
+          // The frame that shows it, though the page may be too busy to write it down for a while after.\n\
+          const at = clock();\n\
+          looking.delete(kind);\n\
+          setTimeout(() => { if (LT.asked[place] === ask) window.__loadReady(place, 'content', said, at); }, 0);\n\
+          return;\n\
+        }\n\
+        if (t - from > 60000) { looking.delete(kind); return; }\n\
+        const rest = Math.max((clock() - t) * 8, t - from > 5000 ? 100 : 0);\n\
+        if (rest < 16) requestAnimationFrame(look); else setTimeout(() => requestAnimationFrame(look), rest);\n\
+      };\n\
+      look.opening = asked && ask === undefined;   // the view this page opened on\n\
+      looking.set(kind, look);\n\
+      try {\n\
+        if (fresh) before = new Set(inSight(root(), rows + ', [data-shown]'));\n\
+        requestAnimationFrame(look);\n\
+        seeFrames();\n\
+      } catch (e) { looking.delete(kind); }\n\
     };\n\
     // A framed window's row, as above: kept with this window's numbering and\n\
     // the frame's name. Its `t` stays the frame's own wall time.\n\
@@ -1436,7 +1709,115 @@ return (async () => {\n\
       LT.views.push({ ...row, n: ++LT.n, frame: String(from || 'frame') });\n\
       if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n\
     };\n\
+\n\
+    // What this load waited on, for the kept days above: the wait before each\n\
+    // moment a reader waited through, in the order they came.\n\
+    //   first byte, page   the document's answer began, and was all in\n\
+    //   library   dist/app.js was in, or on a page with no pre-build the last file\n\
+    //             it loaded before Alpine. `library` says where it came from: the\n\
+    //             network, this browser's cache, a kept copy GitHub Pages said was\n\
+    //             current ('checked'), or 'unknown'\n\
+    //   code      the library began to run, here\n\
+    //   Alpine    Alpine started\n\
+    //   drawn     the view the page opened on was drawn, and `content`, its first\n\
+    //             content, or `empty` or `failed` for the message there instead;\n\
+    //             else `painted`, the largest paint\n\
+    //   left      the reader left or reloaded with none of those yet, or with the\n\
+    //             view drawn and still waiting for its content\n\
+    // A moment the browser does not report is 'unknown', last, and its wait falls\n\
+    // into the next. A browser gives no size for a file from another site, and\n\
+    // Safari none for one of this site's that it held in its cache.\n\
+    // `on` is the file under way for most of the longest wait. A load whose tab\n\
+    // was hidden before it ended is not one anybody waited for, and is left out.\n\
+    LT.ran = Math.round(clock());\n\
+    try { document.addEventListener('alpine:init', () => { LT.alpine ??= Math.round(clock()); }); } catch (e) {}\n\
+    const entries = (type) => { try { return performance.getEntriesByType(type); } catch (e) { return []; } };\n\
+    const whole = (v) => (v > 0 ? Math.round(v) : null);\n\
+    const library = () => {\n\
+      const r = entries('resource').find((e) => /\\/dist\\/(app|web-tools)\\.js(\\?|$)/.test(e.name));\n\
+      if (r) {\n\
+        const bytes = r.encodedBodySize || r.decodedBodySize || 0, says = r.transferSize != null && (bytes || new URL(r.name).origin === location.origin);\n\
+        return { at: whole(r.responseEnd), bytes: bytes || 'unknown', from: r.deliveryType === 'cache' ? 'cache' : !says ? 'unknown'\n\
+          : r.transferSize === 0 ? 'cache' : r.transferSize < bytes ? 'checked' : 'network' };\n\
+      }\n\
+      const files = (window.__loadedScripts || []).filter((f) => f.status === 'ok' && !(f.endT - origin() > LT.alpine));\n\
+      const bytes = files.reduce((n, f) => n + (window.__ghFiles?.['lib/' + f.path]?.bytes || 0), 0);\n\
+      return { at: whole(Math.max(0, ...files.map((f) => f.endT - origin()))), files: files.length, bytes: bytes || 'unknown', from: 'unknown' };\n\
+    };\n\
+    const fileOf = (url) => {\n\
+      const u = new URL(url), name = u.pathname.split('/').pop();\n\
+      return u.host === 'api.github.com' ? u.host : [u.host, name].filter(Boolean).join(' ');\n\
+    };\n\
+    const loadOf = (leaving) => {\n\
+      const nav = entries('navigation')[0] || {}, { at: libAt, ...lib } = library();\n\
+      const at = { 'first byte': whole(nav.responseStart), page: whole(nav.responseEnd), library: libAt, code: LT.ran };\n\
+      if (LT.alpine != null) at.Alpine = LT.alpine;\n\
+      const cold = LT.views.filter((r) => r.cold && !r.frame);\n\
+      for (const r of cold) at[r.outcome || r.kind] ??= r.at;\n\
+      const paint = LT.paint['largest-contentful-paint'] ?? LT.paint['first-contentful-paint'];\n\
+      const left = leaving && !cold.some((r) => r.kind === 'content') && (!cold.length || !!looking.get('view')?.opening);\n\
+      if (left) at.left = Math.round(clock());\n\
+      else if (!cold.length) { if (paint == null) return null; at.painted = paint; }\n\
+      const waits = {}, ends = Object.entries(at).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]);\n\
+      let ms = 0, longest = null, on = null;\n\
+      for (const [name, v] of ends) {\n\
+        waits[name] = v - ms;\n\
+        if (!longest || v - ms > longest.ms) longest = { name, ms: v - ms, from: ms };\n\
+        ms = v;\n\
+      }\n\
+      for (const name of Object.keys(at)) waits[name] ??= 'unknown';\n\
+      if (ms > KEPT.mostMs || (LT.hidden != null && LT.hidden < ms - (left ? 100 : 0))) return null;\n\
+      for (const r of entries('resource')) {\n\
+        const under = Math.min(longest.from + longest.ms, r.responseEnd) - Math.max(longest.from, r.startTime);\n\
+        if (/^http/.test(r.name) && under > (on ? on.ms : longest.ms / 2)) on = { file: fileOf(r.name), ms: Math.round(under) };\n\
+      }\n\
+      return { t: Math.round(origin()), page: pageName(), view: cold[0]?.view || viewName(), ms, waits, longest: longest.name, on, library: lib };\n\
+    };\n\
+    window.__loadOf = () => loadOf(false);   // for the Traffic pane (kits/traffic-openings.js)\n\
+    // Written two seconds after the last of these moments, and as the page is left.\n\
+    let loadT = 0, loadDone = '';\n\
+    const keepLoad = (leaving) => {\n\
+      clearTimeout(loadT);\n\
+      try {\n\
+        const load = loadOf(leaving), now = JSON.stringify(load);\n\
+        if (!load || now === loadDone || (load.waits.left != null && load.ms < KEPT.slowMs)) return;\n\
+        loadDone = now;\n\
+        keepSlow('loads', load);\n\
+      } catch (e) { window.__note?.(e, { where: 'gh-boot.js', why: 'What this load waited on is not kept' }); }\n\
+    };\n\
+    const loadSoon = () => { clearTimeout(loadT); loadT = setTimeout(keepLoad, 2000); };\n\
+    leaving(() => keepLoad(true));\n\
   }\n\
+\n\
+  // An error's message without what it can quote: the text of a file that is\n\
+  // not JSON, which V8 prints between double quotes, a URL's query, a token.\n\
+  const plain = (e) => {\n\
+    let s = String((e && e.message) || e || 'no reason given');\n\
+    if (/JSON/.test(s)) s = s.replace(/(?:\\.\\.\\.)?\"[\\s\\S]*\"(?:\\.\\.\\.)?/, 'the file');\n\
+    if (window.TOKEN && String(window.TOKEN).length > 7) s = s.split(String(window.TOKEN)).join('(token)');\n\
+    return redact(s).replace(/\\b(bearer|basic|token)\\s+[\\w.~+/=-]{8,}/gi, '$1 (token)')\n\
+      .replace(/(https?:\\/\\/[^\\s?#]+)[?#][^\\s)]*/g, '$1')\n\
+      .replace(/\\s+/g, ' ').trim().slice(0, 200);\n\
+  };\n\
+  // A job that fails is kept at once. The caller usually catches the same error and\n\
+  // notes it, at once or after a read of its own, and that note is then kept in the\n\
+  // job's place, with the job's name. The two are joined by the error, or by what it\n\
+  // says where the caller made one of its own.\n\
+  const untold = [], told = new WeakSet();\n\
+  const jobFailed = (job, error) => {\n\
+    try {\n\
+      const f = { where: 'job', why: plain(job.name), message: plain(error) };\n\
+      if (error && typeof error === 'object') told.add(error);\n\
+      untold.push({ f, error });\n\
+      if (untold.length > 60) untold.shift();\n\
+      keepFailure(f);\n\
+    } catch (e) { /* its message cannot be read */ }\n\
+  };\n\
+  const jobOf = (error, message) => {\n\
+    const said = (x) => x.replace(/\\d+/g, '#');\n\
+    const u = untold.findLast((u) => u.error === error) || untold.findLast((u) => said(u.f.message) === said(message));\n\
+    return u ? untold.splice(untold.indexOf(u), 1)[0].f : null;\n\
+  };\n\
 \n\
   // ── The job ledger ──────────────────────────────────────────────────────\n\
   // window.__jobs records the work a page starts on its own: a cache check on\n\
@@ -1512,10 +1893,12 @@ return (async () => {\n\
       return run().then((v) => {\n\
         job.result = outcome(v);\n\
         settle(job.result && job.result.error ? 'failed' : 'done');\n\
+        if (job.state === 'failed') jobFailed(job, job.result.error);\n\
         return v;\n\
       }, (e) => {\n\
         job.error = String((e && e.message) || e).slice(0, 300);\n\
         settle('failed');\n\
+        jobFailed(job, e);\n\
         throw e;\n\
       });\n\
     };\n\
@@ -1552,7 +1935,7 @@ return (async () => {\n\
   // window.__notes records an error the code caught and survived: a list that\n\
   // could not be read and was left out, a kit that did not load. The view tells\n\
   // the reader; this keeps the reason, and the Traffic pane's Live page shows\n\
-  // it beside the jobs.\n\
+  // it beside the jobs. Each is kept past the page too (keepFailure, above).\n\
   //\n\
   // window.__note(error, { where, why }): `where` is the file that caught it,\n\
   // `why` what the page goes without, as in 'lists/a.json is left out'. It\n\
@@ -1567,30 +1950,48 @@ return (async () => {\n\
     const NOTES_CAP = 60;\n\
     window.__notes = window.__notes || [];\n\
     let noted = 0;\n\
-    // An error's message without what it can quote: the text of a file that is\n\
-    // not JSON, which V8 prints between double quotes, a URL's query, a token.\n\
-    const plain = (e) => {\n\
-      let s = String((e && e.message) || e || 'no reason given');\n\
-      if (/JSON/.test(s)) s = s.replace(/(?:\\.\\.\\.)?\"[\\s\\S]*\"(?:\\.\\.\\.)?/, 'the file');\n\
-      if (window.TOKEN && String(window.TOKEN).length > 7) s = s.split(String(window.TOKEN)).join('(token)');\n\
-      return redact(s).replace(/\\b(bearer|basic|token)\\s+[\\w.~+/=-]{8,}/gi, '$1 (token)')\n\
-        .replace(/(https?:\\/\\/[^\\s?#]+)[?#][^\\s)]*/g, '$1')\n\
-        .replace(/\\s+/g, ' ').trim().slice(0, 200);\n\
-    };\n\
     window.__note = function (error, about) {\n\
       try {\n\
         const where = String((about && about.where) || ''), why = String((about && about.why) || '').slice(0, 200);\n\
         const message = plain(error), now = Date.now(), list = window.__notes;\n\
-        const owner = window.__jobOf ? window.__jobOf() : null, job = (owner && owner.job && owner.job.name) || '';\n\
-        const key = (n) => [n.where, n.why, n.message.replace(/\\d+/g, '#')].join('\\n');\n\
-        const at = list.findIndex((n) => key(n) === key({ where, why, message }));\n\
+        const owner = window.__jobOf ? window.__jobOf() : null, ended = jobOf(error, message);\n\
+        const job = (owner && owner.job && owner.job.name) || (ended && ended.why) || '';\n\
+        if (error && typeof error === 'object') told.add(error);\n\
+        const key = sameFailure({ where, why, message }), at = list.findIndex((n) => sameFailure(n) === key);\n\
         const was = at < 0 ? null : list.splice(at, 1)[0];\n\
         list.push(was ? { ...was, message, job: job || was.job, last: now, count: was.count + 1 }\n\
                       : { id: ++noted, where, why, message, job, t: now, last: now, count: 1 });\n\
         if (list.length > NOTES_CAP) list.splice(0, list.length - NOTES_CAP);\n\
         fireTraffic();\n\
+        keepFailure({ where, why: plain(why), message, ...(job && { job: plain(job) }), ...(ended && { instead: ended }) });\n\
       } catch (e) { /* the record is never what breaks the page */ }\n\
     };\n\
+    // And an error nothing caught, such as a binding that names something not\n\
+    // loaded yet, unless a note or a failed job has told it already.\n\
+    const uncaught = (e) => {\n\
+      if (e && !told.has(e)) window.__note?.(e, { where: (window.__trafficCallerOf && window.__trafficCallerOf(e.stack)) || pageName(), why: 'Nothing caught this error' });\n\
+    };\n\
+    try {\n\
+      window.addEventListener('error', (ev) => uncaught(ev.error));\n\
+      window.addEventListener('unhandledrejection', (ev) => uncaught(ev.reason));\n\
+    } catch (e) { /* no window to listen on */ }\n\
+  }\n\
+\n\
+  // ── No script behind a link ─────────────────────────────────────────────\n\
+  // A page may take its content whole from the address that opened it, so a link in\n\
+  // that content is whatever its author wrote. One that is a script would run with the\n\
+  // reader's saved token, so a click on it goes nowhere. A bookmarklet offered to be\n\
+  // dragged says draggable=\"true\".\n\
+  if (typeof document !== 'undefined' && !window.__scriptLinks) {\n\
+    window.__scriptLinks = true;\n\
+    document.addEventListener('click', (e) => {\n\
+      const a = e.composedPath().find((n) => n.localName === 'a'), href = a && (a.getAttribute('href') || a.getAttribute('xlink:href'));\n\
+      if (!href || a.getAttribute('draggable') === 'true') return;\n\
+      let to = ''; try { to = new URL(href, document.baseURI).protocol; } catch { return; }\n\
+      if (to !== 'javascript:') return;\n\
+      e.preventDefault();\n\
+      window.__note?.(new Error('The link is a script'), { where: 'gh-boot.js', why: 'A link in this page is not followed' });\n\
+    }, true);\n\
   }\n\
 \n\
   // ── The traffic ledger ──────────────────────────────────────────────────\n\
@@ -2265,12 +2666,14 @@ return (async () => {\n\
   // before the list answers, so OWED says until the end that the next load is to\n\
   // do it again.\n\
   const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths', 'usage',\n\
-    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'looks', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
+    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'looks', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store', 'load-timing'].map((n) => 'web-tools-' + n)];\n\
   const OWED = 'wt:signedOut';\n\
   const gone = (name) => new Promise((ok) => { try { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = ok; } catch { ok(); } });\n\
   const dropPrivate = async () => {\n\
     const first = PRIVATE.map(gone);\n\
     try {\n\
+      localStorage.removeItem('loadTiming:days');   // failures by day (gh-boot.js), whose messages name files\n\
+      window.__keptForget?.();                      // and those it has yet to write\n\
       localStorage.setItem(OWED, '1');\n\
       const names = (await indexedDB.databases?.() || []).map((d) => d.name);\n\
       await Promise.all([...first, ...names.filter((n) => /^web-tools-/.test(n)).map(gone)]);\n\
@@ -2767,7 +3170,16 @@ return (async () => {\n\
   // shape (a title and items) that a script writes and the floor panel draws,\n\
   // so the Lists view leaves it out of the created lists rather than reading\n\
   // and drawing it a second time. The value names the page that draws it.\n\
+  // SEARCHED are the ones a search over the lists (all, below) holds all the same:\n\
+  // the owner's own prompts and questions, found by their words.\n\
   const ELSEWHERE = { 'lists/finds.json': 'floor:finds', 'lists/questions.json': 'floor:questions', 'lists/prompts.json': 'floor:prompts' };\n\
+  const SEARCHED = ['lists/questions.json', 'lists/prompts.json'];\n\
+  // Where a row of a search opens, for one the Lists view does not draw: the list on\n\
+  // its page of the floor panel, and an item, which names its session and its time, at\n\
+  // that turn (the app's address keys).\n\
+  const floorOf = (l) => (ELSEWHERE[l?.path] || '').replace(/^floor:/, '');\n\
+  const turnOf = (l, it) => (floorOf(l) && it?.session && it.created_at\n\
+    ? { view: 'sessions', item: String(it.session), itemtab: 'turns', at: String(it.created_at) } : null);\n\
 \n\
   // The built-in lists, described in the shape a created list describes\n\
   // itself. Their files carry no header: the pane's markup for them predates\n\
@@ -3042,16 +3454,17 @@ return (async () => {\n\
 \n\
   // The created lists of one repository, title order. A file that fails to read\n\
   // or parse is left out rather than failing the folder, and the array then\n\
-  // carries `unread`, [{ id, error }], for GH.leftOut to say.\n\
+  // carries `unread`, [{ id, error }], for GH.leftOut to say. `also` names the lists\n\
+  // read elsewhere that the caller wants with them.\n\
   const WHERE = 'kits/lists.js';\n\
   const byTitle = (a, b) => a.title.localeCompare(b.title);\n\
   const naming = (lists, unread) => (unread.length ? Object.assign(lists, { unread }) : lists);\n\
-  async function discover(reg) {\n\
+  async function discover(reg, also = []) {\n\
     const entries = await window.GH.found(reg.req('contents/' + DIR, window.GH.FRESH), []);\n\
     const paths = (Array.isArray(entries) ? entries : [])\n\
       .filter(e => e && e.type === 'file' && /\\.json$/.test(e.name || ''))\n\
       .map(e => DIR + '/' + e.name)\n\
-      .filter(p => !isBuiltIn(p) && !Object.hasOwn(ELSEWHERE, p));\n\
+      .filter(p => !isBuiltIn(p) && (!Object.hasOwn(ELSEWHERE, p) || also.includes(p)));\n\
     const { got, unread } = await window.GH.readEach(paths, async (path) => {\n\
       const { header, items, text } = await read(reg, path);\n\
       return isList({ ...header, items }) ? { ...describe(path, header), header, items, text } : null;\n\
@@ -3060,24 +3473,23 @@ return (async () => {\n\
   }\n\
   // Those of several, `homes` being [[client, repo]], each list with its `repo`.\n\
   // A folder that does not read is named in `unread` as \"lists in <repo>\".\n\
-  async function created(homes) {\n\
+  async function created(homes, also) {\n\
     const { got, unread } = await window.GH.readEach(homes, async ([reg, repo]) => {\n\
-      const lists = await discover(reg);\n\
+      const lists = await discover(reg, also);\n\
       return { lists: lists.map(l => ({ ...l, repo })), unread: lists.unread || [] };\n\
     }, { where: WHERE, what: 'folder', id: ([, repo]) => 'lists in ' + repo.split('/').pop() });\n\
     return naming(got.flatMap(h => h.lists).sort(byTitle), [...unread, ...got.flatMap(h => h.unread)]);\n\
   }\n\
 \n\
-  // Every list the Lists view draws, for a search over them, each with its\n\
-  // `repo`: the built-in ones, then the created ones of the registry and the\n\
-  // hub. `gh(repo)` makes a client. `unread` is as above.\n\
+  // Every list a search over them holds, each with its `repo`: the built-in ones,\n\
+  // then the created ones of the registry and the hub, with SEARCHED among them. `gh(repo)` makes a client. `unread` is as above.\n\
   async function all(gh, reg, hub) {\n\
     const [own, made] = await Promise.all([\n\
       window.GH.readEach(BUILT_IN, async (b) => {\n\
         const { header, items } = await read(gh(reg), b.path);\n\
         return { ...describe(b.path, header), items, repo: reg };\n\
       }, { where: WHERE, what: 'list', id: (b) => b.path }),\n\
-      created([...new Set([reg, hub])].map(repo => [gh(repo), repo])),\n\
+      created([...new Set([reg, hub])].map(repo => [gh(repo), repo]), SEARCHED),\n\
     ]);\n\
     return naming([...own.got, ...made.map(({ text, header, ...l }) => l)], [...own.unread, ...(made.unread || [])]);\n\
   }\n\
@@ -3130,7 +3542,7 @@ return (async () => {\n\
   }));\n\
 \n\
   window.Lists = { DIR, DEFAULT_ICON, CAPABILITIES, OPEN, BUILT_IN, isBuiltIn, icon, slug, pathFor,\n\
-                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
+                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, floorOf, turnOf, HITS, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
 })();\n\
 ",
   "lib/kits/dictate.js": "// kits/dictate.js: voice input as a plain text buffer: start the engine, speak,\n\
@@ -3201,6 +3613,7 @@ return (async () => {\n\
 //   .start() .stop() .toggle()\n\
 //   .punct(p)      write a real mark ('¶' for a paragraph break)\n\
 //   .flush()       commit the words still being heard, return the whole buffer\n\
+//   .drop()        let go of them, for a buffer whose words are thrown away\n\
 //   .backWord()    delete the last word, or the mark clinging to it\n\
 //   .segments      [{text, start, gap}] per finalized segment\n\
 //   .paragraphs(ms) the buffer with breaks proposed at the long pauses\n\
@@ -3254,10 +3667,12 @@ return (async () => {\n\
     // The engine's running hypothesis for the segment it is still hearing.\n\
     // Held here, not just painted, so it can be committed on demand.\n\
     let interim = '';\n\
-    // How many words of each of this engine's results are in `interim`, and how\n\
-    // many flush() has written. The engine still finalizes a flushed result, so\n\
-    // onresult takes from it only the words past those.\n\
-    let heard = [], written = [];\n\
+    // How many words of the phrase being heard are in `interim`, and how many\n\
+    // flush() has written. The engine still finalizes a flushed phrase, so\n\
+    // onresult takes from it only the words past those. They are counted over\n\
+    // the phrase, since Chrome can give one phrase as two results, the likely\n\
+    // words and the less likely, and finalizes them as one.\n\
+    let heard = 0, written = 0;\n\
 \n\
     // ── Keeping the engine alive ────────────────────────────────────\n\
     // `continuous` is a request, not a promise. WebKit ends a recognition at\n\
@@ -4166,11 +4581,20 @@ return (async () => {\n\
         if (interim) {\n\
           const t = interim;\n\
           interim = '';\n\
-          heard.forEach((n, i) => { written[i] = Math.max(n, written[i] || 0); });\n\
+          written = Math.max(heard, written);\n\
           onInterim('');\n\
           commitFinal(t);\n\
         }\n\
         return text;\n\
+      },\n\
+\n\
+      // The words still being heard and the marks waiting on the engine's end\n\
+      // go with the text they belonged to. Clearing the buffer alone leaves\n\
+      // both to arrive in whatever the buffer holds next.\n\
+      drop() {\n\
+        written = Math.max(heard, written);\n\
+        pending = [];\n\
+        if (interim) onInterim(interim = '');\n\
       },\n\
 \n\
       // Delete the last word, or the punctuation clinging to it, WITHOUT\n\
@@ -4242,7 +4666,7 @@ return (async () => {\n\
       const Ctor = SR();\n\
       if (!Ctor) { wanted = false; return onError('Dictation is not available in this browser'); }\n\
       const r = new Ctor();\n\
-      heard = []; written = [];\n\
+      heard = 0; written = 0;\n\
       r.continuous = true;\n\
       r.interimResults = true;\n\
       r.lang = opts.lang || (W().navigator && W().navigator.language) || 'en-US';\n\
@@ -4254,18 +4678,23 @@ return (async () => {\n\
         // The first words heard after a pause close it. Stamped before the\n\
         // segment is processed, since this event IS the resumption.\n\
         if (lastFinalAt && !resumedAt) resumedAt = now();\n\
-        let live = '';\n\
-        heard = [];\n\
+        let live = '', skip = written, open = false;\n\
+        heard = 0;\n\
         for (let i = ev.resultIndex; i < ev.results.length; i++) {\n\
-          const words = ev.results[i][0].transcript.trim().split(/\\s+/);\n\
-          const t = normalize(words.slice(written[i] || 0).join(' '));\n\
+          const words = ev.results[i][0].transcript.match(/\\S+/g) || [];\n\
+          const t = normalize(words.slice(skip).join(' '));\n\
+          skip = Math.max(0, skip - words.length);\n\
+          open = !ev.results[i].isFinal;\n\
           // Normalize and commit one at a time: normalize() reads the text a\n\
           // commit has just changed.\n\
-          if (ev.results[i].isFinal) commitFinal(t);\n\
+          if (!open) { commitFinal(t); written = skip; }\n\
           // A separator between hypotheses: normalize() trims each, and an\n\
           // engine may return several in one event.\n\
-          else { heard[i] = words.length; if (t) live += (live ? ' ' : '') + t; }\n\
+          else { heard += words.length; if (t) live += (live ? ' ' : '') + t; }\n\
         }\n\
+        // With nothing open the phrase is over, even one that ended with fewer\n\
+        // words than were written: the next one's are all new.\n\
+        if (!open) written = 0;\n\
         interim = live;\n\
         onInterim(interim);\n\
       };\n\
@@ -9888,11 +10317,12 @@ return (async () => {\n\
   }\n\
 \n\
   // What a drawing needs; `deck` for one with containers. A script that does\n\
-  // not load rejects with its name.\n\
+  // not load rejects with its name, except md-doc.js, whose copy buttons and\n\
+  // fence labels a comparison can do without.\n\
   async function need(deck) {\n\
     const load = (n, have) => (have || !window.gh ? null : window.gh.load(n));\n\
     await Promise.all([needDiff(), load('kits/guide-render.js', window.GuideRender),\n\
-      load('kits/md-doc.js', window.mdDoc), deck && load('kits/swipe-deck.js', window.swipeDeck)]);\n\
+      load('kits/md-doc.js', window.mdDoc)?.catch((e) => window.__note?.(e, { where: 'kits/md-diff.js', why: 'A comparison is drawn without its copy buttons' })), deck && load('kits/swipe-deck.js', window.swipeDeck)]);\n\
     await window.GuideRender.needMarked?.();\n\
   }\n\
 \n\
@@ -14277,6 +14707,18 @@ window.copy.text = (text) => {\n\
   // what lets a checker read them without executing a request. Live behavior\n\
   // stays the live-confirm task's business.\n\
   const SLOTS = Array.from({ length: 20 }, (_, i) => i);\n\
+  // The texts of up to TEXTS files of one repository, each an object of its own,\n\
+  // `by` its blob sha or an expression, 'ref:path'.\n\
+  const TEXTS = 50;\n\
+  const textsQuery = (name, by, type) => (n) => {\n\
+    const at = Array.from({ length: n }, (_, i) => i);\n\
+    return `query ${name}($owner:String!, $name:String!, ${at.map(i => `$t${i}:${type}!`).join(', ')}) {\n\
+      repository(owner:$owner, name:$name) {\n\
+        ${at.map(i => `t${i}: object(${by}:$t${i}) { ... on Blob { text byteSize } }`).join('\\n        ')}\n\
+      }\n\
+    }`;\n\
+  };\n\
+  const BLOB_TEXTS = textsQuery('BlobTexts', 'oid', 'GitObjectID'), FILE_TEXTS = textsQuery('FileTexts', 'expression', 'String');\n\
   const QUERIES = {\n\
     // Every walk of branches is newest first, so a cap cuts the oldest. GitHub's\n\
     // own order is by name, and 500 of home's 644 branches by name left out 23 of\n\
@@ -14323,6 +14765,8 @@ window.copy.text = (text) => {\n\
         entries { name oid object { ... on Blob { text isTruncated } } }\n\
       } } }\n\
     }`,\n\
+    blobTexts: BLOB_TEXTS(TEXTS),\n\
+    fileTexts: FILE_TEXTS(TEXTS),\n\
     // The last commit to each of up to 20 files. A slot no path fills asks for\n\
     // the branch's own last commit, which the method leaves out.\n\
     lastCommits: `query LastCommits($owner:String!, $name:String!, $at:String!, ${SLOTS.map(i => `$p${i}:String`).join(', ')}) {\n\
@@ -14361,8 +14805,8 @@ window.copy.text = (text) => {\n\
   };\n\
 \n\
   // Every whole text file directly in one folder, as [{ name, text }], in one\n\
-  // call where REST takes a call per file. Unlike folderTexts, a folder that is\n\
-  // not there, or a refused read, throws.\n\
+  // call where REST takes a call per file. A folder that is not there, or a\n\
+  // refused read, throws.\n\
   proto.folderFiles = async function(path) {\n\
     const [owner, name] = this.repo.split('/');\n\
     const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: this.readRef(path + '/') + ':' + path });\n\
@@ -14372,29 +14816,79 @@ window.copy.text = (text) => {\n\
       .map(e => ({ name: e.name, text: e.object.text }));\n\
   };\n\
 \n\
-  // The texts of a store's files that a caller has not kept, as a Map from blob\n\
-  // sha to text: one read of the folder in place of one a file. `shas` are the\n\
-  // ones wanted of `dir` at `ref`. The Map is empty for a few, which cost less\n\
-  // read singly, and where GraphQL is refused, which is asked once a page; it\n\
-  // leaves out a file GraphQL gives no whole text for. The caller reads what is\n\
-  // missing by sha.\n\
-  const FOLDER_MANY = 8;\n\
-  let folderRefused = false;\n\
-  proto.folderTexts = async function(dir, shas, ref = 'main') {\n\
-    const texts = new Map(), want = new Set(shas);\n\
-    if (want.size < FOLDER_MANY || folderRefused) return texts;\n\
-    const [owner, name] = this.repo.split('/');\n\
-    try {\n\
-      const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: ref + ':' + dir });\n\
-      for (const e of data?.repository?.object?.entries || [])\n\
-        if (want.has(e.oid) && typeof e.object?.text === 'string' && !e.object.isTruncated) texts.set(e.oid, e.object.text);\n\
-    } catch (e) {\n\
-      // A dropped connection says nothing about GraphQL: the next folder asks again.\n\
-      folderRefused = !!e?.status;\n\
-      window.__note?.(e, { where: 'gh-fetch.js', why: 'The files of ' + dir + ' are read one at a time' });\n\
+  // ── Many files in one request ─────────────────────────────────────────────\n\
+  // The files asked for in one turn of the page go out together, TEXTS to a\n\
+  // request, where REST takes a request a file.\n\
+  //\n\
+  //   await gh.joinedText(at)   one file's whole text, `at` its blob sha or\n\
+  //                             'ref:path'; null where GitHub says there is no\n\
+  //                             such file; undefined where the caller is to read\n\
+  //                             it alone, which says nothing of the file: fewer\n\
+  //                             than FEW were asked for, GraphQL refused or has\n\
+  //                             no token, or it gave no whole text. Never throws\n\
+  //   await gh.textAt(path, o)  a file's text that way, read alone (get, with\n\
+  //                             `o`) where it has to be. Null where there is none\n\
+  //\n\
+  // A refusal is remembered for the token: a cloud session's proxy refuses\n\
+  // every query. Two who ask for one file share its request.\n\
+  //\n\
+  // THE COST. GitHub counts GraphQL apart from REST, 5,000 points an hour, and a\n\
+  // query of these takes one, having no lists in it (docs.github.com, \"Rate\n\
+  // limits and query limits for the GraphQL API\").\n\
+  const FEW = 8;\n\
+  const joining = new Map();   // a token and a repository -> the turn being gathered\n\
+  const out = new Map();       // those and a file -> its turn, until that is read\n\
+  let refused = '';\n\
+  proto.joinedText = async function(at) {\n\
+    const token = this.headers.Authorization, here = token + ' ' + this.repo + ' ';\n\
+    if (!token || token === refused) return undefined;\n\
+    let turn = out.get(here + at) || joining.get(here);\n\
+    const first = !turn;\n\
+    if (first) {\n\
+      turn = { ask: new Set() };\n\
+      turn.texts = new Promise((r) => { turn.done = r; });\n\
+      joining.set(here, turn);\n\
     }\n\
-    return texts;\n\
+    turn.ask.add(at);\n\
+    out.set(here + at, turn);\n\
+    // The first to ask sends for all, inside its own await, so that the\n\
+    // requests belong to its job (gh-boot.js, the job ledger).\n\
+    if (first) {\n\
+      await null;\n\
+      joining.delete(here);\n\
+      const texts = await joined(this, [...turn.ask]);\n\
+      for (const x of turn.ask) out.delete(here + x);\n\
+      turn.done(texts);\n\
+    }\n\
+    return (await turn.texts).get(at);\n\
   };\n\
+  proto.textAt = async function(path, opts) {\n\
+    const text = await this.joinedText(this.readRef(path) + ':' + path);\n\
+    return text !== undefined ? text : (await window.GH.found(this.get(path, opts)))?.text ?? null;\n\
+  };\n\
+  async function joined(gh, ask) {\n\
+    const [owner, name] = gh.repo.split('/'), isSha = (x) => /^[0-9a-f]{40}$/.test(x), texts = new Map(), asks = [];\n\
+    for (const [list, query] of [[ask.filter(isSha), BLOB_TEXTS], [ask.filter((x) => !isSha(x)), FILE_TEXTS]])\n\
+      for (let i = 0; list.length >= FEW && i < list.length; i += TEXTS) asks.push([list.slice(i, i + TEXTS), query]);\n\
+    await Promise.all(asks.map(async ([list, query]) => {\n\
+      try {\n\
+        const errors = [], { repository } = await gh.graphql(query(list.length), { owner, name, ...Object.fromEntries(list.map((x, i) => ['t' + i, x])) }, { errors });\n\
+        list.forEach((x, i) => {\n\
+          const b = repository?.['t' + i];\n\
+          // Nothing for a file is GitHub saying there is none, unless it says of any that it failed.\n\
+          if (b === null && !errors.length) return texts.set(x, null);\n\
+          const bytes = typeof b?.text === 'string' && new TextEncoder().encode(b.text);\n\
+          // Only the file byte for byte, so not one cut short, decoded as a read alone decodes it.\n\
+          if (bytes && bytes.length === b.byteSize) texts.set(x, new TextDecoder().decode(bytes));\n\
+        });\n\
+      } catch (e) {\n\
+        // A dropped connection, or a fault of GitHub's, says nothing about the next request.\n\
+        if (e?.status >= 400 && e.status < 500) refused = gh.headers.Authorization;\n\
+        window.__note?.(e, { where: 'gh-fetch.js', why: list.length + ' files of ' + gh.repo + ' are read one at a time' });\n\
+      }\n\
+    }));\n\
+    return texts;\n\
+  }\n\
 \n\
   proto.repos = async function(user = 'anthropics', opts = {}) {\n\
     const endpoint = this.headers.Authorization ? '/user/repos' : `/users/${user}/repos`, out = [];\n\
@@ -14556,7 +15050,8 @@ window.copy.text = (text) => {\n\
       repo: this.repo, at: new Date().toISOString(), duration: Date.now() - t0, query, variables: { owner, name, per: Math.min(per, max), depth },\n\
       raw: { repository: repo, ...(errors.length && { _errors: errors }) }, branches, sessions, capped,\n\
     };\n\
-    return { branches, sessions, capped };\n\
+    // `errors` only where GitHub sent some beside the data: the list is then partial.\n\
+    return { branches, sessions, capped, ...(errors.length && { errors }) };\n\
   };\n\
 \n\
   // The dated list with the blob id of one path at each branch (null where the\n\
@@ -17801,24 +18296,28 @@ window.copy.text = (text) => {\n\
 \n\
   // A file's text, read once per repository, ref and path for the page's life,\n\
   // through `make`; null where there is no such file. One that could not be\n\
-  // read is null too, noted as `why`, and asked for again.\n\
+  // read is null too, noted as `why`, and asked for again after RETRY_MS: a list\n\
+  // asks once a row. The read is a job of its own, `job`, since one that two wait\n\
+  // for belongs to neither's.\n\
   let missed = 0;\n\
-  async function once(map, key, { repo, ref, path }, make, why) {\n\
+  const failed = new Map();   // `why` -> when it failed\n\
+  async function once(map, key, { repo, ref, path }, make, why, job) {\n\
     if (!window.GH) return null;\n\
+    if (Date.now() - failed.get(why) < RETRY_MS) { missed++; return null; }\n\
     try {\n\
-      return await window.GH.once(map, key, async () => {\n\
+      return await window.GH.once(map, key, () => window.GH.job(job, 'arrival', async () => {\n\
         // No ref named means the page's selection decides (refs=, ?use= for\n\
         // the hub), and main where it names none, so a preview link can pin\n\
         // the branch that changes a mark.\n\
         // Quiet: a mark refused for want of a token is not worth the page (gh-auth.js).\n\
-        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).get(path, { quiet: true }));\n\
-        return file && make(file.text);\n\
-      });\n\
-    } catch (e) { missed++; window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
+        const text = await new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).textAt(path, { quiet: true });\n\
+        return text == null ? null : make(text);\n\
+      }));\n\
+    } catch (e) { missed++; failed.set(why, Date.now()); window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
   }\n\
   // { src, ink } for a drawable SVG, and null for anything else.\n\
   const FILES = new Map();\n\
-  const readSvg = (ref) => once(FILES, ref.repo + '@' + ref.ref + ':' + ref.path, ref, drawable, ref.repo + ':' + ref.path + ' is not drawn');\n\
+  const readSvg = (ref) => once(FILES, ref.repo + '@' + ref.ref + ':' + ref.path, ref, drawable, ref.repo + ':' + ref.path + ' is not drawn', 'Icons and marks');\n\
   // An SVG document whose root is <svg>, or nothing. `ink` is a file that\n\
   // paints with currentColor, which the page then colours.\n\
   function drawable(text) {\n\
@@ -17839,7 +18338,7 @@ window.copy.text = (text) => {\n\
     const key = repo + '@' + ref + ':' + path;\n\
     if (!wanted.has(key)) {\n\
       wanted.add(key);\n\
-      queueMicrotask(() => window.GH.job('Icons and marks', 'arrival', () => readSvg({ repo, ref, path })).then((s) => { drawings[key] = s; }));\n\
+      queueMicrotask(() => readSvg({ repo, ref, path }).then((s) => { drawings[key] = s; }));\n\
     }\n\
     return drawings[key];\n\
   }\n\
@@ -17857,7 +18356,7 @@ window.copy.text = (text) => {\n\
   // Where a read failed, the mark drawn without it stands for a minute: long\n\
   // enough that a redraw does not ask again, and then the next one does.\n\
   const MARKS = new Map(), CONFIGS = new Map(), RETRY_MS = 60000;\n\
-  const manifest = (repo) => once(CONFIGS, repo, { repo, path: '.web-tools.json' }, JSON.parse, repo + ' is drawn without its manifest');\n\
+  const manifest = (repo) => once(CONFIGS, repo, { repo, path: '.web-tools.json' }, JSON.parse, repo + ' is drawn without its manifest', 'Read a repository manifest');\n\
   function of(repo) {\n\
     const hit = MARKS.get(repo);\n\
     if (hit && Date.now() < hit.until) return hit.p;\n\
@@ -17949,7 +18448,7 @@ window.copy.text = (text) => {\n\
         const key = s.mark.repo + '@' + s.mark.ref + ':' + s.mark.path;\n\
         if (!asked.has(key)) {\n\
           asked.add(key);\n\
-          queueMicrotask(() => window.GH.job('Repository mark', 'draw', () => load(s)).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
+          queueMicrotask(() => load(s).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
         }\n\
         return key in this.markSvgs ? { ...s, svg: this.markSvgs[key] } : s;\n\
       },\n\
@@ -18104,6 +18603,13 @@ window.copy.text = (text) => {\n\
 // stands for every tab the model does not name; without one, a tab the model\n\
 // does not name has no model.\n\
 //\n\
+// A view whose tabs live in files of their own declares its model in parts:\n\
+// each file declares the same id with `part: true` and its own `tabs`, and a\n\
+// part adds its tabs to the ones held in place of replacing them. The Map does\n\
+// this (alpineComponents/map.js, MAP_PARTS), whose tab files load as each tab\n\
+// is first opened. The built file (MODELS) holds the parts as one model, each\n\
+// tab with the file it is written in.\n\
+//\n\
 // fill(id, { <placeholder>: value }) gives the values a page put in the\n\
 // {placeholders} of its sources, once it knows them: a string, a list where\n\
 // one source stands for several files, or null for a source this record does\n\
@@ -18170,14 +18676,17 @@ window.copy.text = (text) => {\n\
     const tabs = (Array.isArray(m.tabs) ? m.tabs : [m]).map(t => ({\n\
       tab: String(t?.tab || ''), label: String(t?.label || ''),\n\
       shape: MODEL_SHAPES.includes(t?.shape) ? t.shape : 'collection', row: String(t?.row || ''), key: String(t?.key || ''),\n\
+      file: String(t?.file || ''),\n\
       sources: [].concat(t?.sources || []).filter(s => s && s.source).map(s => ({\n\
         source: String(s.source), kind: MODEL_KINDS.includes(s.kind) ? s.kind : 'file',\n\
         role: MODEL_ROLES.includes(s.role) ? s.role : 'base',\n\
         on: String(s.on || ''), cache: String(s.cache || ''), note: String(s.note || ''),\n\
       })),\n\
     })).filter(t => t.row && t.sources.length);\n\
-    return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), tabs } : null;\n\
+    return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), part: !!m.part, tabs } : null;\n\
   };\n\
+  // A model with a part's tabs in it, in place of any it held under the same names.\n\
+  const withPart = (m, part) => ({ ...m, tabs: [...m.tabs.filter(t => !part.tabs.some(x => x.tab === t.tab)), ...part.tabs] });\n\
   const normRefresh = (r) => ({ ...r, busy: false, kind: KINDS.includes(r.kind) ? r.kind : 're-read' });\n\
 \n\
   // ── DECLARED AGAINST FETCHED ─────────────────────────────────────────────\n\
@@ -18297,7 +18806,11 @@ window.copy.text = (text) => {\n\
     });\n\
     return { sources };\n\
   };\n\
-  const held = (id) => (id == null ? null : views.get(String(id))?.model || (built && built[String(id)]) || null);\n\
+  const held = (id) => {\n\
+    if (id == null) return null;\n\
+    const own = views.get(String(id))?.model || null, all = built?.[String(id)] || null;\n\
+    return own?.part && all ? withPart(all, own) : own || all;\n\
+  };\n\
 \n\
   const api = {\n\
     KINDS, SEARCH_KINDS, MODEL_SHAPES, MODEL_KINDS, MODEL_ROLES, RELOAD_MS,\n\
@@ -18306,7 +18819,10 @@ window.copy.text = (text) => {\n\
       id = String(id || 'page');\n\
       const held = views.get(id) || { id, search: null, refresh: [], model: null, at: 0 };\n\
       if (entry.search !== undefined) held.search = normSearch(entry.search);\n\
-      if (entry.model !== undefined) held.model = normModel(entry.model);\n\
+      if (entry.model !== undefined) {\n\
+        const m = normModel(entry.model);\n\
+        held.model = m?.part && held.model?.part ? withPart(held.model, m) : m;\n\
+      }\n\
       for (const r of [].concat(entry.refresh || [])) {\n\
         if (!r || !r.label || typeof r.run !== 'function') continue;\n\
         const n = normRefresh(r);\n\
@@ -18363,7 +18879,8 @@ window.copy.text = (text) => {\n\
     // tab. A model with tabs answers for the tab named, else for its '{…}'\n\
     // entry, else with null: that tab has no model. With no tab named it\n\
     // answers for the tab the view opens on: `default`, which shows no rows\n\
-    // where the model has no entry for it, else the first entry.\n\
+    // where the model has no entry for it, else the first entry. A model\n\
+    // declared in parts has no first entry, so it answers null.\n\
     model(id = api.modelId()) { return held(id)?.tabs || []; },\n\
     modelFor(id = api.modelId(), tab = '') {\n\
       const m = held(id);\n\
@@ -18372,7 +18889,7 @@ window.copy.text = (text) => {\n\
       const want = String(tab || '');\n\
       const exact = (t) => m.tabs.find(x => x.tab === t) || null;\n\
       if (want) return exact(want) || m.tabs.find(x => /^\\{.*\\}$/.test(x.tab)) || null;\n\
-      return m.default == null ? m.tabs[0] : exact(m.default);\n\
+      return m.default != null ? exact(m.default) : m.part ? null : m.tabs[0];\n\
     },\n\
     // What the page put in its sources' placeholders (THE MODEL, above).\n\
     fill(id, values) {\n\
@@ -18381,10 +18898,11 @@ window.copy.text = (text) => {\n\
       emit();\n\
     },\n\
     // The file the model is written in: the page's own, else the one the\n\
-    // built file names. '' where neither is known.\n\
-    modelFile(id = api.modelId()) {\n\
+    // built file names, for the tab where the model is declared in parts. ''\n\
+    // where neither is known.\n\
+    modelFile(id = api.modelId(), tab = '') {\n\
       const page = String(id || '').match(/^page\\/(.+)$/);\n\
-      return page ? 'pages/' + page[1] + '.html' : (built?.[String(id)]?.file || '');\n\
+      return page ? 'pages/' + page[1] + '.html' : (built?.[String(id)]?.tabs.find(t => t.tab === tab)?.file || built?.[String(id)]?.file || '');\n\
     },\n\
     // Read MODELS once, for a page whose bundle was built without the\n\
     // literals. Resolves true when it added models. A read that fails (no\n\
@@ -20492,22 +21010,25 @@ window.copy.text = (text) => {\n\
   // sessions cache rows: the phone's copy first, which is small and holds\n\
   // every session that worked a branch, then the page's copy of the whole cache\n\
   // (kits/state-files.js), asked for only when the link itself needs the short.\n\
-  async function sourcePair(reg, src) {\n\
+  // That kit fetches the one under it through window.gh, which a page the toss\n\
+  // renderer showed does not have, so both are loaded here.\n\
+  async function sourcePair(loader, reg, src) {\n\
     const hit = (pairs) => pairs.find(([id, k]) => id && k && (src.agent ? k === src.agent : id === src.short));\n\
     const menu = await readJson(reg, 'state/session-menu.json');\n\
     let m = menu && hit([...(menu.recent || []), ...Object.values(menu.branches || {})].map(e => [e[0], keyOf(e[3])]));\n\
     if (!m && !src.short) {\n\
       try {\n\
-        if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+        if (!window.KeptFiles) await loader.load('kits/kept-files.js');\n\
+        if (!window.StateFiles) await loader.load('kits/state-files.js');\n\
         m = hit(((await window.StateFiles.read(reg, 'state/sessions.json')).doc?.rows || []).map(r => [r.id, keyOf(r.agent)]));\n\
       } catch (e) { window.__note?.(e, { where: 'kits/look.js', why: 'The walkthrough may not name its session' }); }\n\
     }\n\
     if (m) { src.short ||= m[0]; src.agent ||= m[1]; }\n\
   }\n\
   async function sourceSession(src) {\n\
-    const { token } = await registryToken();\n\
+    const { loader, token } = await registryToken();\n\
     const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
-    if (!src.short || !src.agent) await sourcePair(reg, src);\n\
+    if (!src.short || !src.agent) await sourcePair(loader, reg, src);\n\
     const conf = src.agent ? await readJson(reg, '.web-tools.json') : null;\n\
     const held = (list) => (Array.isArray(list) ? list : []).find(x => x && keyOf(x.session) === src.agent);\n\
     const program = held(conf && conf.programs), p = program || held(conf && conf.standing);\n\
@@ -21149,6 +21670,12 @@ window.copy.text = (text) => {\n\
     return true;\n\
   }\n\
 \n\
+  // A page the toss renderer showed has this kit and no window.copy.\n\
+  const copied = async (text) => {\n\
+    if (window.copy) return window.copy.text(text);\n\
+    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
+  };\n\
+\n\
   // Copy the walkthrough's JSON or the failure report, whichever box holds\n\
   // the button. Where the clipboard is refused, the text is selected\n\
   // instead, so the reader's own Copy still works; the report's whole text\n\
@@ -21158,7 +21685,7 @@ window.copy.text = (text) => {\n\
     let pre = area ? null : btn.closest('[data-look=\"spec\"]')?.querySelector('pre');\n\
     if (!area && !pre) return;\n\
     const text = area ? reportOf(r) : pre.textContent;\n\
-    if (await window.copy.text(text)) {\n\
+    if (await copied(text)) {\n\
       btn.replaceChildren(icon('ph-check'));\n\
       setTimeout(() => { if (btn.isConnected) btn.replaceChildren(icon('ph-copy')); }, 1500);\n\
     } else {\n\
@@ -22222,6 +22749,7 @@ export default class GH {\n\
     GH._freshLive.clear();\n\
     GH._etags.clear();\n\
     GH._blobCache.clear();\n\
+    GH._failing.clear();\n\
     authScopes.clear();\n\
     nextAuthScope = 1;\n\
   }\n\
@@ -22293,8 +22821,42 @@ export default class GH {\n\
       detail = [message, ...(errors || []).map((x) => x.message || [x.field, x.code].join(' '))].filter(Boolean).join(': ');\n\
     } catch {}\n\
     try { window.__noteApiError?.(url, res.status, detail); } catch {}\n\
-    return Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),\n\
+    const error = Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),\n\
       { status: res.status, detail, rateRemaining: limit == null ? null : Number(limit) });\n\
+    const failing = GH._failing.get(url);\n\
+    if (failing) failing.error = error;\n\
+    return error;\n\
+  }\n\
+\n\
+  // AN ADDRESS THAT KEEPS FAILING IS NOT ASKED WITHOUT END. A list that asks for\n\
+  // what it lacks each time it is drawn, and is drawn again when the answer fails,\n\
+  // asked for one pull request 451 times in 30 seconds (2026-12-27); an hour of it\n\
+  // is more calls than GitHub allows. So a read that has failed BRAKE.fails times\n\
+  // within BRAKE.ms fails again with the last failure, after a pause that slows such\n\
+  // a loop down, and no call is made. The error keeps its status and says it was not\n\
+  // asked again (`again`) and when it last was (`at`). A reader's own tap still asks,\n\
+  // once a second at most. A read that succeeds, any write, or another token\n\
+  // (memoClear) starts the count over.\n\
+  static BRAKE = { fails: 5, ms: 60000, pause: 1000 };\n\
+  static _failing = new Map();   // address -> { at: [when it failed], error }\n\
+  static _tapped() { try { return !!navigator.userActivation?.isActive; } catch { return false; } }\n\
+  static _failed(url, error) {\n\
+    const now = Date.now(), F = GH._failing, was = F.get(url);\n\
+    F.delete(url);\n\
+    F.set(url, { at: [...(was?.at || []).filter(t => now - t < GH.BRAKE.ms), now], error: error || was?.error, said: was?.said });\n\
+    if (F.size > 500) F.delete(F.keys().next().value);\n\
+  }\n\
+  // Undefined for an address that may be asked, so that no wait comes between a call and\n\
+  // the job whose stack names it (gh-boot.js, __jobOf); else a promise that fails.\n\
+  static _held(url) {\n\
+    const { fails, ms, pause } = GH.BRAKE, now = Date.now(), f = GH._failing.get(url);\n\
+    if (!f?.error || f.at.filter(t => now - t < ms).length < fails) return;\n\
+    const last = f.at.at(-1);\n\
+    if (GH._tapped() && now - last >= pause) return;\n\
+    if (!f.said) { f.said = true; try { window.__note?.(f.error, { where: 'gh-api.js', why: 'Not asked again for a minute, after ' + fails + ' failures: ' + url.replace(/^https:\\/\\/api\\.github\\.com\\/(repos\\/)?/, '').replace(/\\?.*$/, '') }); } catch {} }\n\
+    const e = new Error(f.error.message + `. It failed ${fails} times within a minute, so it was not asked again`);\n\
+    Object.assign(e, { status: f.error.status, detail: f.error.detail, rateRemaining: f.error.rateRemaining, cause: f.error.cause, again: true, at: last });\n\
+    return new Promise((_, no) => setTimeout(() => no(e), pause));\n\
   }\n\
 \n\
   // One fetch, retried once on a dropped connection when the call is a read.\n\
@@ -22311,13 +22873,21 @@ export default class GH {\n\
       window.__ghCaller = caller;\n\
       try { return fetch(url, { headers: this.headers, ...init }); } finally { window.__ghCaller = was; }\n\
     };\n\
+    const held = method === 'GET' && GH._held(url);\n\
+    if (held) await held;\n\
     for (let attempt = 1; ; attempt++) {\n\
-      try { return await send(); }\n\
-      catch (e) {\n\
+      try {\n\
+        const res = await send();\n\
+        if (method !== 'GET') { if (res.ok) GH._failing.clear(); }\n\
+        else if (res.status >= 400) GH._failed(url);\n\
+        else GH._failing.delete(url);\n\
+        return res;\n\
+      } catch (e) {\n\
         if (idempotent && attempt === 1) { await new Promise(r => setTimeout(r, 600)); continue; }\n\
         const err = new Error(`Network error on ${method} ${path}: ${e?.message || e}`);\n\
         err.status = 0;\n\
         err.cause = e;\n\
+        if (method === 'GET') GH._failed(url, err);\n\
         throw err;\n\
       }\n\
     }\n\
@@ -25011,7 +25581,9 @@ if (boot) {\n\
     };\n\
     const prune = a => { for (let i = 0; i < count; i++) if (Math.abs(i - a) > KEEP) drop(i); };\n\
     const width = () => track.clientWidth || 1;\n\
-    const active = () => Math.round(track.scrollLeft / width());\n\
+    // Before the observer below has put the track on `want`, its scrollLeft is 0\n\
+    // whatever slide the deck opened on, so the answer is `want`.\n\
+    const active = () => ro && (blind() || track.clientWidth !== seenW) ? want : Math.round(track.scrollLeft / width());\n\
     // `behavior` lets a caller say how a programmatic move should feel.\n\
     // Smooth is right for a deck a thumb drags, where the animation matches\n\
     // the motion the reader started. It is wrong for one driven by a click or\n\
@@ -26796,9 +27368,303 @@ if (boot) {\n\
 \n\
   // The signed-in login, asked once per page.\n\
   let me = null;\n\
-  const author = async (gh) => me || (me = (await gh.req('/user')).login);\n\
+  const author = async (gh) => me || (me = (await window.GH.job('Notes: who is signed in', () => gh.req('/user'))).login);\n\
 \n\
   window.Notes = { PATH, isLocator, KINDS, subject, kind, title, VOTES, parse, make, thread, threads, count, listItem, fromUrl, load, append, author };\n\
+})();\n\
+",
+  "lib/kits/kept-files.js": "// kits/kept-files.js: files a view draws at once from this device's last copy,\n\
+// then as GitHub holds them (window.KeptFiles).\n\
+//\n\
+//   const feed = KeptFiles.feed(paths, draw, { job });\n\
+//   await feed.read(gh, { cause });\n\
+//\n\
+//   draw(files, { at, kept })   `files` is a Map, path to text, null for a file\n\
+//                               its folder does not list. While nothing is\n\
+//                               drawn, a read calls it first with the kept\n\
+//                               copies, `kept` true and `at` when GitHub last\n\
+//                               named them current; an empty Map says there are\n\
+//                               none. Then it is called with what GitHub holds\n\
+//                               that is not drawn, and not at all where that is\n\
+//                               nothing. It may be async. One that throws\n\
+//                               leaves its files undrawn and unkept.\n\
+//   feed.read(gh, { cause })    one read, a job of `cause` (gh-boot.js, the job\n\
+//                               ledger). Resolves to { at, changed }, the paths\n\
+//                               drawn anew, once what is drawn is current.\n\
+//                               Rejects when any of it is not: `why` is the\n\
+//                               reason in words (GH.why), `failed` the paths. The view\n\
+//                               then shows feed.at beside its rows.\n\
+//   feed.at                     when what is drawn was last known current, 0\n\
+//                               when nothing is\n\
+//   KeptFiles.shows(repo, path) whether a view of this page draws that file\n\
+//   KeptFiles.remember(gh, [[name, value]])   keeps an answer that is no file's\n\
+//                               text and never changes, such as a merge, with\n\
+//                               this token's files; it resolves when it is in\n\
+//   KeptFiles.recall(gh, names) -> Map of those kept, name to value\n\
+//\n\
+// A FOLDER OF RECORDS, whose files a kit keeps by blob sha in a store of its\n\
+// own (kits/user-calls.js, inquiry-records.js, matters.js, propositions.js and\n\
+// doc-releases.js), draws the same way once its listing is kept too:\n\
+//\n\
+//   KeptFiles.tree(gh, dir)     -> { at, entries }, the folder on main as GitHub\n\
+//                               lists it now, null entries where it has none.\n\
+//                               What this page wrote stands in for an answer\n\
+//                               that lags behind it (kits/last-write.js)\n\
+//   KeptFiles.keepTree(gh, dir, tree)   keeps that, once its texts are kept\n\
+//   KeptFiles.lastTree(gh, dir) -> the one last kept, or null\n\
+//   KeptFiles.text(gh, sha)     -> a blob's text. Many asked for in one turn, as a\n\
+//                               kit asks for the files its store lacks, are read\n\
+//                               together (gh-fetch.js, joinedText), and one alone\n\
+//                               where that gives none: a few, one cut short, or\n\
+//                               every one where GitHub refuses the joined read\n\
+//   KeptFiles.whole(gh, dirs, read, job)   what `read(again)` gives, `again` false,\n\
+//                               and once more, true, each time this page saved\n\
+//                               a file of those folders while it ran, since\n\
+//                               what was asked for before a save would undo it.\n\
+//                               `job`, where given, names it in the job ledger,\n\
+//                               with the cause of the job that asked first: a read\n\
+//                               two of them wait for belongs to neither\n\
+//   KeptFiles.first(now, last, kept)   what `now`, a promise, comes to. Where\n\
+//                               `last()`, null or [answer, at], comes before it\n\
+//                               or it fails, `kept(answer, at)` is called first\n\
+//\n\
+// Nothing here saves such a file. Each of its writers reads it GH.FRESH and\n\
+// saves under the sha that gave.\n\
+//\n\
+// FOR DRAWING, NEVER FOR WRITING. A save starts from its own GH.FRESH read.\n\
+// Nothing here gives a blob sha, and gh-store.js refuses a save that is not\n\
+// strict of a file a feed draws.\n\
+//\n\
+// THE READS. A folder some of whose files are kept is settled by one tree read,\n\
+// which names every file's sha, and a read of the blobs that moved, a file past\n\
+// LARGE bytes by itself. All its files then come from one commit. A folder with\n\
+// nothing kept is read a file at a time, each drawn as it arrives, which costs no\n\
+// round trip more than before.\n\
+// Two feeds asking at once share each request (gh-api.js). A file this page saved\n\
+// is drawn as it saved it, over an answer that lags behind the save and by a read\n\
+// that was out when it was made (kits/last-write.js).\n\
+//\n\
+// THE STORE is UserCalls.shaStore's, in a database of its own: each text under\n\
+// its blob sha, and an index naming each file's sha and when it was last\n\
+// current, with the answers and listings above beside them. One turn on the\n\
+// index writes both, so two tabs cannot part them. Past MOST characters the\n\
+// files longest unread go. The registry's three crawl files take 7.4 million\n\
+// (kits/state-files.js) and its lists 2.5. Storage that fails is an empty one.\n\
+//\n\
+// WHAT IS KEPT BELONGS TO ONE TOKEN, named by its last four characters in the\n\
+// index and in localStorage's wt:kept, which is written before any text is. A\n\
+// page finds there, with no wait, that nothing is kept for its token, and\n\
+// gh-auth.js deletes the database once the saved token is another or none.\n\
+(() => {\n\
+  const DB = 'web-tools-kept-files', MARK = 'wt:kept', INDEX = 'index', MOST = 20e6, LARGE = 500e3, WHERE = 'kits/kept-files.js';\n\
+  const drawn = new Set();\n\
+  let era = 0;   // raised when the token changes, which ends the reads under way\n\
+  window.addEventListener?.('web-tools:token-changed', () => { era++; });\n\
+\n\
+  const ownerOf = (gh) => String(gh.headers?.Authorization || '').slice(-4);\n\
+  const store = async () => {\n\
+    if (!window.UserCalls && window.gh?.load) await window.gh.load('kits/user-calls.js');\n\
+    return window.UserCalls.shaStore(DB);\n\
+  };\n\
+  const unkept = (e) => window.__note?.(e, { where: WHERE, why: 'This device keeps no copy, so each visit reads again' });\n\
+  const parse = (text) => { try { return JSON.parse(text) || {}; } catch { return {}; } };\n\
+  async function indexOf(who) {\n\
+    try {\n\
+      if (localStorage.getItem(MARK) !== who) return {};\n\
+      const ix = parse((await (await store()).getMany([INDEX])).get(INDEX));\n\
+      return ix.who === who ? ix.files : {};\n\
+    } catch (e) { unkept(e); return {}; }\n\
+  }\n\
+  // `got`: key -> { sha, at, text }, a null sha for a file that is gone and no\n\
+  // text for one that has not moved.\n\
+  const keep = async (who, got) => {\n\
+    const s = await store();\n\
+    localStorage.setItem(MARK, who);\n\
+    await s.turn(INDEX, (was) => next(parse(was), who, got));\n\
+  };\n\
+  const next = (ix, who, got) => {\n\
+    const before = ix.files || {}, files = ix.who === who ? { ...before } : {};\n\
+    for (const [k, { sha, at, text }] of got) {\n\
+      const own = files[k];\n\
+      if (own && own.at > at || text == null && sha && own?.sha !== sha) continue;\n\
+      if (sha) files[k] = { sha, at, size: text == null ? own.size : text.length }; else delete files[k];\n\
+    }\n\
+    let size = 0;\n\
+    for (const [k, f] of Object.entries(files).sort(([, a], [, b]) => b.at - a.at)) if ((size += f.size) > MOST) delete files[k];\n\
+    const live = new Set(Object.values(files).map((f) => f.sha));\n\
+    return [...Object.values(before).filter((f) => !live.has(f.sha)).map((f) => [f.sha, null]),\n\
+      ...[...got.values()].filter((g) => g.text != null && live.has(g.sha)).map((g) => [g.sha, g.text]),\n\
+      [INDEX, JSON.stringify({ who, files })]];\n\
+  };\n\
+\n\
+  // Answers under a name of their own, each beside the token that read it. One\n\
+  // read with a token this browser does not save is not kept: gh-auth.js would\n\
+  // delete it at the next load.\n\
+  const named = (gh, name) => 'answer:' + gh.repo + ' ' + name;\n\
+  async function remember(gh, entries) {\n\
+    const who = ownerOf(gh);\n\
+    if (!who || window.ghAuth && who !== window.ghAuth.resolve().trim().slice(-4)) return;\n\
+    try {\n\
+      const s = await store();\n\
+      localStorage.setItem(MARK, who);\n\
+      await s.putMany(entries.map(([name, value]) => [named(gh, name), JSON.stringify({ who, value })]));\n\
+    } catch (e) { unkept(e); }\n\
+  }\n\
+  async function recall(gh, names) {\n\
+    const out = new Map(), who = ownerOf(gh);\n\
+    try {\n\
+      if (localStorage.getItem(MARK) !== who) return out;\n\
+      const texts = await (await store()).getMany(names.map((n) => named(gh, n)));\n\
+      for (const n of names) { const a = parse(texts.get(named(gh, n))); if (a.who === who) out.set(n, a.value); }\n\
+    } catch (e) { unkept(e); }\n\
+    return out;\n\
+  }\n\
+\n\
+  async function tree(gh, dir) {\n\
+    const at = Date.now();\n\
+    if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
+    let listed;\n\
+    try { listed = (await gh.req('git/trees/main:' + dir, window.GH.FRESH))?.tree || []; }\n\
+    catch (e) { if (e?.status !== 404) throw e; listed = null; }\n\
+    const entries = window.LastWrite?.tree(gh.repo, dir, listed) || listed;\n\
+    return { at, entries: listed || entries?.length ? entries : null };\n\
+  }\n\
+  const keepTree = (gh, dir, { at, entries }) => remember(gh, [['tree:' + dir, { at, entries: entries && entries.map(({ path, type, sha }) => ({ path, type, sha })) }]]);\n\
+  const lastTree = async (gh, dir) => (await recall(gh, ['tree:' + dir])).get('tree:' + dir) || null;\n\
+  const text = async (gh, sha, opts, size) => window.LastWrite?.text(sha) ?? (size > LARGE ? null : await gh.joinedText?.(sha)) ?? textOf(await gh._blobBytes(sha, opts), size);\n\
+  async function whole(gh, dirs, read, job) {\n\
+    if (job) return window.GH.job(job, window.__jobOf?.()?.job?.cause || '', () => whole(gh, dirs, read));\n\
+    const saves = () => dirs.map((d) => window.LastWrite?.count(gh.repo, d) || 0).join();\n\
+    for (let again = false; ; again = true) {\n\
+      const from = saves(), got = await read(again);\n\
+      if (saves() === from) return got;\n\
+    }\n\
+  }\n\
+  async function first(now, last, kept) {\n\
+    let over = false;\n\
+    const early = (async () => {\n\
+      try { const was = await last(); if (was && !over) kept(...was); } catch (e) { window.__note?.(e, { where: WHERE, why: 'The kept copy is not drawn' }); }\n\
+    })();\n\
+    try { const got = await now; over = true; return got; } catch (e) { await early; throw e; }\n\
+  }\n\
+\n\
+  // A body shorter than GitHub says the file is was cut short on the way.\n\
+  const textOf = (bytes, size) => {\n\
+    if (size != null && bytes.length !== size) throw Object.assign(new Error('The answer was cut short'), { cut: true });\n\
+    return new TextDecoder().decode(bytes);\n\
+  };\n\
+  const broken = (e) => e?.cut || e?.name === 'SyntaxError';\n\
+  function feed(paths, draw, { job = 'Kept files' } = {}) {\n\
+    const shown = new Map();   // path -> { sha, at } of the copy the view drew\n\
+    let who = '', running = null;\n\
+\n\
+    async function run(gh) {\n\
+      const mine = era, me = ownerOf(gh), asked = Date.now();\n\
+      if (me !== who) { shown.clear(); who = me; }\n\
+      const keyOf = (p) => gh.repo + '@' + gh.readRef(p) + ':' + p;\n\
+      const got = new Map(), failed = new Map(), changed = [];\n\
+      const attempt = async (ps, fn) => {\n\
+        try { await fn(); } catch (e) {\n\
+          // What a broken answer left in the page's memos would answer the next read.\n\
+          if (broken(e)) window.GH.memoClear?.();\n\
+          for (const p of ps) failed.set(p, e);\n\
+        }\n\
+      };\n\
+      const give = async (files, how) => {\n\
+        if (mine !== era) throw new Error('The token changed during the read');\n\
+        for (const p of files.keys()) drawn.add(gh.repo + ':' + p);\n\
+        await draw(files, how);\n\
+      };\n\
+\n\
+      const first = !shown.size, index = first ? await indexOf(me) : {};\n\
+      const held = (p) => shown.get(p) || index[keyOf(p)];\n\
+      const kept = first ? (async () => {\n\
+        const have = paths.filter(held);\n\
+        let texts = new Map();\n\
+        try { if (have.length) texts = await (await store()).getMany(have.map((p) => held(p).sha)); } catch (e) { unkept(e); }\n\
+        const files = new Map(have.map((p) => [p, texts.get(held(p).sha)]).filter(([, t]) => t != null)), ats = [...files.keys()].map((p) => held(p).at);\n\
+        try {\n\
+          await give(files, { at: ats.length ? Math.min(...ats) : 0, kept: true });\n\
+          for (const p of files.keys()) shown.set(p, { sha: held(p).sha, at: held(p).at });\n\
+        } catch (e) { window.__note?.(e, { where: WHERE, why: 'The kept copy is not drawn' }); }\n\
+      })() : null;\n\
+\n\
+      // With rows to keep on screen, a refused read is told beside them rather\n\
+      // than by the page's token prompt.\n\
+      const quiet = paths.some(held), how = { ...window.GH.FRESH, quiet };\n\
+      const drew = (p, sha, text) => {\n\
+        shown.set(p, { sha, at: asked }); changed.push(p);\n\
+        got.set(keyOf(p), { sha, at: asked, text });\n\
+      };\n\
+      // With nothing kept in its folder a file is read alone. A 404 there is a\n\
+      // file that does not exist or one this token cannot see: its folder says.\n\
+      const alone = (ref, dir, p) => attempt([p], async () => {\n\
+        const f = await window.GH.found(gh.bytes(p, how)), ours = window.LastWrite?.ours(gh.repo, p, f?.sha, ref), sha = (ours || f)?.sha;\n\
+        if (ours ? !sha : !f) return folder(ref, dir, [p]);\n\
+        const read = ours ? await text(gh, sha, { quiet }) : textOf(f.bytes, f.size);\n\
+        await kept;\n\
+        await give(new Map([[p, read]]), { at: asked, kept: false });\n\
+        drew(p, sha, read);\n\
+      });\n\
+      const folder = (ref, dir, ps) => attempt(ps, async () => {\n\
+        const tree = await gh.req('git/trees/' + encodeURIComponent(ref) + (dir && ':' + encodeURI(dir)), how);\n\
+        const entries = window.LastWrite?.tree(gh.repo, dir, tree?.tree, ref) || tree?.tree || [];\n\
+        const named = new Map(entries.filter((e) => e.type === 'blob').map((e) => [dir ? dir + '/' + e.path : e.path, e]));\n\
+        await kept;\n\
+        const moved = ps.filter((p) => !shown.has(p) || shown.get(p).sha !== (named.get(p)?.sha || null)), texts = new Map();\n\
+        for (const p of ps) if (!moved.includes(p)) {\n\
+          shown.get(p).at = asked;\n\
+          got.set(keyOf(p), { sha: shown.get(p).sha, at: asked });\n\
+        }\n\
+        await Promise.all(moved.map((p) => attempt([p], async () => {\n\
+          const e = named.get(p);\n\
+          texts.set(p, e ? await text(gh, e.sha, { quiet }, e.size) : null);\n\
+        })));\n\
+        const files = new Map(moved.filter((p) => texts.has(p)).map((p) => [p, texts.get(p)]));\n\
+        if (files.size) await attempt([...files.keys()], async () => {\n\
+          await give(files, { at: asked, kept: false });\n\
+          for (const [p, text] of files) drew(p, named.get(p)?.sha || null, text);\n\
+        });\n\
+      });\n\
+\n\
+      const folders = new Map();\n\
+      for (const p of paths) {\n\
+        const ref = gh.readRef(p), dir = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '', k = ref + ':' + dir;\n\
+        (folders.get(k) || folders.set(k, { ref, dir, ps: [] }).get(k)).ps.push(p);\n\
+      }\n\
+      await Promise.all([...folders.values()].map(({ ref, dir, ps }) => ps.some(held) ? folder(ref, dir, ps) : Promise.all(ps.map((p) => alone(ref, dir, p)))));\n\
+      await kept;\n\
+      // The reader has what they came for, so no one waits on the store.\n\
+      if (mine === era && got.size) keep(me, got).catch(unkept);\n\
+      if (failed.size) {\n\
+        const names = [...failed.keys()], e = failed.get(names[0]);\n\
+        window.__note?.(e, { where: WHERE, why: (names.some((p) => shown.has(p)) ? 'Shown as last read: ' : 'Not read: ') + names.join(', ') });\n\
+        throw Object.assign(new Error(e?.message || String(e), { cause: e }), { status: e?.status, why: window.GH.why(e), failed: names });\n\
+      }\n\
+      return { at: asked, changed };\n\
+    }\n\
+\n\
+    const dirs = [...new Set(paths.map((p) => p.slice(0, Math.max(0, p.lastIndexOf('/')))))];\n\
+    const settle = async (gh) => {\n\
+      const drew = new Set(), { at } = await whole(gh, dirs, async () => {\n\
+        const got = await run(gh);\n\
+        for (const p of got.changed) drew.add(p);\n\
+        return got;\n\
+      });\n\
+      return { at, changed: [...drew] };\n\
+    };\n\
+    return {\n\
+      get at() { return shown.size ? Math.min(...[...shown.values()].map((s) => s.at)) : 0; },\n\
+      read(gh, { cause = 'arrival' } = {}) {\n\
+        running ||= (async () => {\n\
+          try { return await window.GH.job(job, cause, () => settle(gh)); } finally { running = null; }\n\
+        })();\n\
+        return running;\n\
+      },\n\
+    };\n\
+  }\n\
+\n\
+  window.KeptFiles = { DB, feed, remember, recall, tree, keepTree, lastTree, text, whole, first, shows: (repo, path) => drawn.has(repo + ':' + path) };\n\
 })();\n\
 ",
   "lib/kits/state-files.js": "// kits/state-files.js: the registry's large crawl files, one parsed copy of each for the whole page (window.StateFiles).\n\
@@ -28942,7 +29808,7 @@ if (boot) {\n\
     const t = await window.FileIndex.readTree(gh, sha, { blobs: (p) => !!indexable(repo, p) });\n\
     let calls = t.calls || 1;\n\
     const entries = {};\n\
-    let fetched = 0, pending = 0;\n\
+    let fetched = 0, pending = 0, unread = 0, why = '';\n\
     for (const b of t.blobs || []) {\n\
       const kind = indexable(repo, b.path, b.size ?? null);\n\
       if (!kind) continue;\n\
@@ -28954,14 +29820,17 @@ if (boot) {\n\
       let text = null;\n\
       if (fetched < fetchCap) {\n\
         fetched++; calls++;\n\
-        text = await gh.get(b.path, { ref: sha }).then(r => r.text).catch(() => null);\n\
+        text = await gh.get(b.path, { ref: sha }).then(r => r.text)\n\
+          .catch(e => { unread++; why ||= e?.status ? 'GitHub answered ' + e.status : 'No answer'; return null; });\n\
       }\n\
       if (text == null) { pending++; if (o) entries[b.path] = o; continue; }\n\
       entries[b.path] = { blob, terms: termsOf(kind, text) };\n\
     }\n\
+    // No path here, as in kits/doc-index.js: the crawl prints this in a public log.\n\
+    if (unread) console.warn(`Content index: ${repo}: ${unread} not read, left for the next run. ${why}`);\n\
     const paths = Object.keys(entries);\n\
     return { sha, rules: RULES, read: READ, docs: paths.length, pending, kinds: countKinds(paths),\n\
-             shards: split(repo, entries, prev?.shards), calls, truncated: !!t.truncated };\n\
+             shards: split(repo, entries, prev?.shards), calls, unread, truncated: !!t.truncated };\n\
   }\n\
 \n\
   const list = (xs) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);\n\
@@ -29886,289 +30755,377 @@ if (boot) {\n\
     commitSessions: inJob('a commit', commitSessions), chats: inJob('chats', chats), contents: inJob('words in files', contents), files, snippet, reset, stats, TREE_RETRY_MS, fileIndex, setFileIndex, indexNames, FILES_PATH, policies, policyHeadings, POLICIES_PATH };\n\
 })();\n\
 ",
-  "lib/kits/kept-files.js": "// kits/kept-files.js: files a view draws at once from this device's last copy,\n\
-// then as GitHub holds them (window.KeptFiles).\n\
+  "lib/kits/user-calls.js": "// kits/user-calls.js — what waits on the owner (window.UserCalls).\n\
 //\n\
-//   const feed = KeptFiles.feed(paths, draw, { job });\n\
-//   await feed.read(gh, { cause });\n\
+//   USER CALLS: one decision a session needs from the owner, one file each in\n\
+//   web-tools-private user-calls/ (user-call/1, written by user-call.py). A\n\
+//   call is open while its status is open and no answer line has come back in\n\
+//   its <id>.answers.jsonl. Calls are filed straight to main\n\
+//   (docs/direct-to-main.csv), so main is the ref read. Closing a call moves\n\
+//   its files to user-calls/closed/ (user-call.py close), so the live folder\n\
+//   holds the calls still in play and the list reads that folder alone; a\n\
+//   closed call is read one at a time, by `get` or `readAt`, when asked for.\n\
 //\n\
-//   draw(files, { at, kept })   `files` is a Map, path to text, null for a file\n\
-//                               its folder does not list. While nothing is\n\
-//                               drawn, a read calls it first with the kept\n\
-//                               copies, `kept` true and `at` when GitHub last\n\
-//                               named them current; an empty Map says there are\n\
-//                               none. Then it is called with what GitHub holds\n\
-//                               that is not drawn, and not at all where that is\n\
-//                               nothing. It may be async. One that throws\n\
-//                               leaves its files undrawn and unkept.\n\
-//   feed.read(gh, { cause })    one read, a job of `cause` (gh-boot.js, the job\n\
-//                               ledger). Resolves to { at, changed }, the paths\n\
-//                               drawn anew, once what is drawn is current.\n\
-//                               Rejects when any of it is not: `why` is the\n\
-//                               reason in words (GH.why), `failed` the paths. The view\n\
-//                               then shows feed.at beside its rows.\n\
-//   feed.at                     when what is drawn was last known current, 0\n\
-//                               when nothing is\n\
-//   KeptFiles.shows(repo, path) whether a view of this page draws that file\n\
-//   KeptFiles.remember(gh, [[name, value]])   keeps an answer that is no file's\n\
-//                               text and never changes, such as a merge, with\n\
-//                               this token's files; it resolves when it is in\n\
-//   KeptFiles.recall(gh, names) -> Map of those kept, name to value\n\
+//   UserCalls.list({ token, fresh, kept })    -> every live user call (the top of\n\
+//                                                user-calls/, never closed/), newest\n\
+//                                                first, each with `answers` and `open`.\n\
+//                                                A call whose file or answers did not\n\
+//                                                read is left out, and the array then\n\
+//                                                carries `unread`, [{ id, error }].\n\
+//                                                `kept(calls, at)`, where given, is\n\
+//                                                called first with the calls as this\n\
+//                                                device last read them, at `at`\n\
+//                                                (kits/kept-files.js). Two lists with\n\
+//                                                one `rev` are the same calls, and a\n\
+//                                                call that has not moved is the same\n\
+//                                                object in both\n\
+//   UserCalls.get(id, { token, fresh })       -> one call by id with its answers,\n\
+//                                                from the live folder, else closed/;\n\
+//                                                null when neither holds it\n\
+//   UserCalls.readAt(gh, path, how)           -> { text, path } of a call file read\n\
+//                                                through `gh`, falling back from\n\
+//                                                user-calls/<f> to user-calls/closed/<f>\n\
+//                                                on a 404\n\
+//   UserCalls.readCall(gh, path, how)         -> that file as a call with its answers, as list\n\
+//                                                shapes it\n\
+//   UserCalls.answersAt(gh, path, how)        -> the answer lines beside a call file; [] when\n\
+//                                                none is filed. Both throw when a read fails\n\
+//   UserCalls.closedPath(path)                -> user-calls/closed/<f> for user-calls/<f>\n\
+//   UserCalls.where(call)                     -> owner/repo[@ref]:path of a call\n\
+//   UserCalls.inquiryRecord(call)             -> { id, questions } the call's\n\
+//                                                `inquiry_record` names, or null\n\
+//   UserCalls.byInquiry(calls)                -> [{ id, calls }] by that record,\n\
+//                                                then id '' for the calls naming none\n\
+//   UserCalls.context(call, { inquiries, programs }) -> the inquiry and its\n\
+//                                                canonical program, or a direct\n\
+//                                                program call; issue names missing,\n\
+//                                                invalid or unreadable context\n\
+//   UserCalls.href(call)                      -> where a call is answered\n\
+//   UserCalls.sessionHref(call)               -> the session page that filed it\n\
 //\n\
-// A FOLDER OF RECORDS, whose files a kit keeps by blob sha in a store of its\n\
-// own (kits/user-calls.js, inquiry-records.js, matters.js, propositions.js and\n\
-// doc-releases.js), draws the same way once its listing is kept too:\n\
+// Links are built at the version of web-tools the page runs at (the\n\
+// selection, GH.refFor), so a view opened from a branch hands the reader the\n\
+// branch's call page rather than main's. The list is cached for the page;\n\
+// `fresh` reads again. The calls' own files are also kept across loads in\n\
+// IndexedDB by blob sha (see list), so a fresh read costs the tree and the\n\
+// files that changed.\n\
 //\n\
-//   KeptFiles.tree(gh, dir)     -> { at, entries }, the folder on main as GitHub\n\
-//                               lists it now, null entries where it has none.\n\
-//                               What this page wrote stands in for an answer\n\
-//                               that lags behind it (kits/last-write.js)\n\
-//   KeptFiles.keepTree(gh, dir, tree)   keeps that, once its texts are kept\n\
-//   KeptFiles.lastTree(gh, dir) -> the one last kept, or null\n\
-//   KeptFiles.text(gh, sha)     -> a blob's text\n\
-//   KeptFiles.whole(gh, dirs, read)   what `read(again)` gives, `again` false,\n\
-//                               and once more, true, each time this page saved\n\
-//                               a file of those folders while it ran, since\n\
-//                               what was asked for before a save would undo it\n\
-//   KeptFiles.first(now, last, kept)   what `now`, a promise, comes to. Where\n\
-//                               `last()`, null or [answer, at], comes before it\n\
-//                               or it fails, `kept(answer, at)` is called first\n\
-//\n\
-// Nothing here saves such a file. Each of its writers reads it GH.FRESH and\n\
-// saves under the sha that gave.\n\
-//\n\
-// FOR DRAWING, NEVER FOR WRITING. A save starts from its own GH.FRESH read.\n\
-// Nothing here gives a blob sha, and gh-store.js refuses a save that is not\n\
-// strict of a file a feed draws.\n\
-//\n\
-// THE READS. A folder some of whose files are kept is settled by one tree read,\n\
-// which names every file's sha, and a blob read for each that moved. All its\n\
-// files then come from one commit. A folder with nothing kept is read a file at\n\
-// a time, each drawn as it arrives, which costs no round trip more than before.\n\
-// Two feeds asking at once share each request (gh-api.js). A file this page saved\n\
-// is drawn as it saved it, over an answer that lags behind the save and by a read\n\
-// that was out when it was made (kits/last-write.js).\n\
-//\n\
-// THE STORE is UserCalls.shaStore's, in a database of its own: each text under\n\
-// its blob sha, and an index naming each file's sha and when it was last\n\
-// current, with the answers and listings above beside them. One turn on the\n\
-// index writes both, so two tabs cannot part them. Past MOST characters the\n\
-// files longest unread go. The registry's three crawl files take 7.4 million\n\
-// (kits/state-files.js) and its lists 2.5. Storage that fails is an empty one.\n\
-//\n\
-// WHAT IS KEPT BELONGS TO ONE TOKEN, named by its last four characters in the\n\
-// index and in localStorage's wt:kept, which is written before any text is. A\n\
-// page finds there, with no wait, that nothing is kept for its token, and\n\
-// gh-auth.js deletes the database once the saved token is another or none.\n\
+//   UserCalls.fromTree(entries, { text, store }) -> list's assembly from a tree\n\
+//   UserCalls.memStore()                          -> an in-memory sha store\n\
 (() => {\n\
-  const DB = 'web-tools-kept-files', MARK = 'wt:kept', INDEX = 'index', MOST = 20e6, WHERE = 'kits/kept-files.js';\n\
-  const drawn = new Set();\n\
-  let era = 0;   // raised when the token changes, which ends the reads under way\n\
-  window.addEventListener?.('web-tools:token-changed', () => { era++; });\n\
+  const STORE = 'mehrlander/web-tools-private';\n\
+  const DIR = 'user-calls';\n\
+  const CLOSED = DIR + '/closed';\n\
+  const cache = new Map();\n\
 \n\
-  const ownerOf = (gh) => String(gh.headers?.Authorization || '').slice(-4);\n\
-  const store = async () => {\n\
-    if (!window.UserCalls && window.gh?.load) await window.gh.load('kits/user-calls.js');\n\
-    return window.UserCalls.shaStore(DB);\n\
+  const client = (repo, token) => new window.GH({ token: token ?? window.TOKEN, repo, ref: 'main' });\n\
+  // A failed read is forgotten inside the read, not by a .catch on its\n\
+  // promise: a second reaction on a promise ends V8's async stack there, so a\n\
+  // job (gh-boot.js, the job ledger) awaiting the list lost every call it made.\n\
+  const memo = (key, fresh, make) => {\n\
+    if (!fresh && cache.has(key)) return cache.get(key);\n\
+    const p = (async () => {\n\
+      try { return await make(); } catch (e) { cache.delete(key); throw e; }\n\
+    })();\n\
+    cache.set(key, p);\n\
+    return p;\n\
   };\n\
-  const unkept = (e) => window.__note?.(e, { where: WHERE, why: 'This device keeps no copy, so each visit reads again' });\n\
-  const parse = (text) => { try { return JSON.parse(text) || {}; } catch { return {}; } };\n\
-  async function indexOf(who) {\n\
-    try {\n\
-      if (localStorage.getItem(MARK) !== who) return {};\n\
-      const ix = parse((await (await store()).getMany([INDEX])).get(INDEX));\n\
-      return ix.who === who ? ix.files : {};\n\
-    } catch (e) { unkept(e); return {}; }\n\
-  }\n\
-  // `got`: key -> { sha, at, text }, a null sha for a file that is gone and no\n\
-  // text for one that has not moved.\n\
-  const keep = async (who, got) => {\n\
-    const s = await store();\n\
-    localStorage.setItem(MARK, who);\n\
-    await s.turn(INDEX, (was) => next(parse(was), who, got));\n\
+  // An answers file's lines. One that does not parse may be the latest answer:\n\
+  // left out, it would show an answered call as open.\n\
+  const answersIn = (text) => String(text || '').split('\\n').filter((l) => l.trim())\n\
+    .map((l) => { try { return JSON.parse(l); } catch { throw new Error('the answers file is not JSON'); } });\n\
+  // 'owner/repo@ref:path' and 'owner/repo:path' name the same document here:\n\
+  // a proposal names no ref, and a call's ref only says where to read it.\n\
+  const fileKey = (f) => { const s = String(f || ''), i = s.indexOf(':'); return i < 0 ? s : s.slice(0, i).replace(/@.*$/, '') + s.slice(i); };\n\
+\n\
+  // ONE TREE READ AND THE NEW BLOBS ONLY. The store holds hundreds of call\n\
+  // files and grows with every call filed, and reading each one through the\n\
+  // contents API on every app boot cost one request per file: about 660 a\n\
+  // load on 2026-11-30, the authenticated hour's 5,000 gone in seven loads.\n\
+  // The directory's git tree names every file's blob sha in one request, and\n\
+  // a blob under a sha never changes, so each file's text is kept in this\n\
+  // browser's IndexedDB under its sha and fetched (by sha, one request) only\n\
+  // when the sha is new. Nothing a writer does changes: no index file, no\n\
+  // second write, so concurrent sessions keep filing straight to main.\n\
+  //\n\
+  // The tree is always read fresh; `fresh` only forgets the page's memo, so a\n\
+  // refresh re-reads the tree and still downloads no unchanged blob. Storage\n\
+  // that cannot open (a private window, blocked site data) degrades to a\n\
+  // fetch per file, never to a failed list.\n\
+  const DB = 'web-tools-user-calls', BLOBS = 'blobs';\n\
+  // One sha -> text store per database name, so another store of immutable\n\
+  // blobs (the inquiry records, kits/inquiry-records.js readAll) keeps its own\n\
+  // database and its own keep() set.\n\
+  const idbStoreFor = (name) => {\n\
+    let dbp = null;\n\
+    const openDb = () => dbp || (dbp = new Promise((resolve, reject) => {\n\
+      const r = indexedDB.open(name, 1);\n\
+      r.onupgradeneeded = () => r.result.createObjectStore(BLOBS);\n\
+      // A database being deleted waits for every open connection to close.\n\
+      r.onsuccess = () => { const db = r.result; db.onversionchange = () => { db.close(); dbp = null; }; resolve(db); };\n\
+      r.onerror = () => reject(r.error);\n\
+      r.onblocked = () => reject(new Error(name + ' is blocked'));\n\
+    }));\n\
+    const tx = async (mode, fn) => {\n\
+      const db = await openDb();\n\
+      return new Promise((resolve, reject) => {\n\
+        const t = db.transaction(BLOBS, mode), out = fn(t.objectStore(BLOBS));\n\
+        t.oncomplete = () => resolve(out);\n\
+        t.onerror = t.onabort = () => reject(t.error);\n\
+      });\n\
+    };\n\
+    // The sha -> text store: getMany(shas) -> Map, putMany([[sha, text]]),\n\
+    // keep(shas) drops every other entry, so the store holds one tree's worth.\n\
+    // turn(key, fn) gives `fn` the text under one key and writes the\n\
+    // [[key, text]] it returns, a null text dropping its key, all in one\n\
+    // transaction, which no other tab's can come between.\n\
+    return {\n\
+      async getMany(shas) {\n\
+        const m = new Map();\n\
+        await tx('readonly', (s) => { for (const k of shas) { const r = s.get(k); r.onsuccess = () => { if (typeof r.result === 'string') m.set(k, r.result); }; } });\n\
+        return m;\n\
+      },\n\
+      putMany: (entries) => tx('readwrite', (s) => { for (const [k, v] of entries) s.put(v, k); }),\n\
+      keep: (shas) => tx('readwrite', (s) => {\n\
+        const r = s.getAllKeys();\n\
+        r.onsuccess = () => { for (const k of r.result) if (!shas.has(k)) s.delete(k); };\n\
+      }),\n\
+      turn: (key, fn) => tx('readwrite', (s) => {\n\
+        const r = s.get(key);\n\
+        r.onsuccess = () => { for (const [k, v] of fn(r.result)) if (v == null) s.delete(k); else s.put(v, k); };\n\
+      }),\n\
+    };\n\
   };\n\
-  const next = (ix, who, got) => {\n\
-    const before = ix.files || {}, files = ix.who === who ? { ...before } : {};\n\
-    for (const [k, { sha, at, text }] of got) {\n\
-      const own = files[k];\n\
-      if (own && own.at > at || text == null && sha && own?.sha !== sha) continue;\n\
-      if (sha) files[k] = { sha, at, size: text == null ? own.size : text.length }; else delete files[k];\n\
+  const memStore = (m = new Map()) => ({\n\
+    map: m,\n\
+    async getMany(shas) { return new Map(shas.filter((k) => m.has(k)).map((k) => [k, m.get(k)])); },\n\
+    async putMany(entries) { for (const [k, v] of entries) m.set(k, v); },\n\
+    async keep(shas) { for (const k of [...m.keys()]) if (!shas.has(k)) m.delete(k); },\n\
+    async turn(key, fn) { for (const [k, v] of fn(m.get(key))) if (v == null) m.delete(k); else m.set(k, v); },\n\
+  });\n\
+  const stores = new Map();\n\
+  const shaStore = (name = DB) => stores.get(name) || stores.set(name, (() => {\n\
+    try { return typeof indexedDB !== 'undefined' && indexedDB ? idbStoreFor(name) : memStore(); } catch { return memStore(); }\n\
+  })()).get(name);\n\
+  const defaultStore = () => shaStore(DB);\n\
+\n\
+  // The calls a tree listing describes. `entries` are the tree's entries\n\
+  // ({ path, type, sha }), `text(sha)` fetches one blob's text, and `store` is\n\
+  // the sha cache. Pure but for those two, so a test drives it with plain\n\
+  // objects. A cache that throws is treated as empty and its writes as lost.\n\
+  // Without `text` the store's texts are all there are, and it is left as it\n\
+  // is. `made` holds the calls already built, by their files' shas.\n\
+  async function fromTree(entries, { text, store = defaultStore(), made = null }) {\n\
+    const blobs = new Map((entries || []).filter((e) => e.type === 'blob').map((e) => [e.path, e.sha]));\n\
+    const names = [...blobs.keys()];\n\
+    const answersOf = new Map(names.filter((n) => n.endsWith('.answers.jsonl'))\n\
+      .map((n) => [n.slice(0, -'.answers.jsonl'.length), blobs.get(n)]));\n\
+    const callNames = names.filter((n) => n.endsWith('.json'));\n\
+    const wanted = [...new Set([...callNames.map((n) => blobs.get(n)), ...answersOf.values()])];\n\
+    let have = new Map();\n\
+    try { have = await store.getMany(wanted); } catch {}\n\
+    const fetched = [];\n\
+    const read = (sha) => {\n\
+      if (have.has(sha)) return have.get(sha);\n\
+      // Forgotten on failure inside the read, as memo does, so the caller's\n\
+      // await is the one reaction and the read's calls keep their job.\n\
+      const p = (async () => {\n\
+        if (!text) throw new Error('not kept on this device');\n\
+        try { const t = await text(sha); fetched.push([sha, t]); return t; } catch (e) { have.delete(sha); throw e; }\n\
+      })();\n\
+      have.set(sha, p);\n\
+      return p;\n\
+    };\n\
+    // One unreadable call is not the list failing.\n\
+    const idOf = (n) => n.slice(0, -'.json'.length);\n\
+    const { got: calls, unread } = await window.GH.readEach(callNames, async (n) => {\n\
+      const id = idOf(n), key = [n, blobs.get(n), answersOf.get(id)].join();\n\
+      if (made?.has(key)) return made.get(key);\n\
+      const [record, lines] = await Promise.all([read(blobs.get(n)), answersOf.has(id) && read(answersOf.get(id))]);\n\
+      const c = JSON.parse(record), answers = answersIn(lines);\n\
+      const call = { ...c, id: c.id || id, _repo: STORE, _ref: 'main', _path: DIR + '/' + n, answers,\n\
+                     open: c.status !== 'closed' && !answers.length };\n\
+      made?.set(key, call);\n\
+      return call;\n\
+    }, { where: text && 'kits/user-calls.js', what: 'user call', id: idOf });\n\
+    if (text) {\n\
+      try { if (fetched.length) await store.putMany(fetched); } catch {}\n\
+      try { await store.keep(new Set(wanted)); } catch {}\n\
     }\n\
-    let size = 0;\n\
-    for (const [k, f] of Object.entries(files).sort(([, a], [, b]) => b.at - a.at)) if ((size += f.size) > MOST) delete files[k];\n\
-    const live = new Set(Object.values(files).map((f) => f.sha));\n\
-    return [...Object.values(before).filter((f) => !live.has(f.sha)).map((f) => [f.sha, null]),\n\
-      ...[...got.values()].filter((g) => g.text != null && live.has(g.sha)).map((g) => [g.sha, g.text]),\n\
-      [INDEX, JSON.stringify({ who, files })]];\n\
-  };\n\
-\n\
-  // Answers under a name of their own, each beside the token that read it. One\n\
-  // read with a token this browser does not save is not kept: gh-auth.js would\n\
-  // delete it at the next load.\n\
-  const named = (gh, name) => 'answer:' + gh.repo + ' ' + name;\n\
-  async function remember(gh, entries) {\n\
-    const who = ownerOf(gh);\n\
-    if (!who || window.ghAuth && who !== window.ghAuth.resolve().trim().slice(-4)) return;\n\
-    try {\n\
-      const s = await store();\n\
-      localStorage.setItem(MARK, who);\n\
-      await s.putMany(entries.map(([name, value]) => [named(gh, name), JSON.stringify({ who, value })]));\n\
-    } catch (e) { unkept(e); }\n\
+    const list = calls.sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));\n\
+    return unread.length ? Object.assign(list, { unread }) : list;\n\
   }\n\
-  async function recall(gh, names) {\n\
-    const out = new Map(), who = ownerOf(gh);\n\
-    try {\n\
-      if (localStorage.getItem(MARK) !== who) return out;\n\
-      const texts = await (await store()).getMany(names.map((n) => named(gh, n)));\n\
-      for (const n of names) { const a = parse(texts.get(named(gh, n))); if (a.who === who) out.set(n, a.value); }\n\
-    } catch (e) { unkept(e); }\n\
+\n\
+  // The live folder only: the tree of user-calls/ is read without recursion,\n\
+  // so closed/ is one `tree` entry, which fromTree skips, and none of its\n\
+  // files is fetched. Closed calls are hundreds of files and only grow; a\n\
+  // cold browser fetched each one by sha on every boot before they moved.\n\
+  const made = new Map();\n\
+  const files = async () => {\n\
+    if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
+    return window.KeptFiles;\n\
+  };\n\
+  const listed = async (entries, o) => {\n\
+    const list = await fromTree(entries, { ...o, made });\n\
+    return Object.defineProperty(list, 'rev', { value: [...entries.map((e) => e.path + e.sha), ...(list.unread || []).map((u) => u.id)].join() });\n\
+  };\n\
+  async function list({ token, fresh = false, kept } = {}) {\n\
+    const K = await files(), g = client(STORE, token);\n\
+    const now = memo('calls', fresh, () => K.whole(g, [DIR], async () => {\n\
+      const tree = await K.tree(g, DIR);\n\
+      // The folder always holds closed/, so none is a store this token cannot see.\n\
+      if (!tree.entries) throw Object.assign(new Error('no ' + DIR + '/ in ' + STORE + ', or this token cannot see it'), { status: 404 });\n\
+      const calls = await listed(tree.entries, { text: (sha) => K.text(g, sha) });\n\
+      K.keepTree(g, DIR, tree);\n\
+      return calls;\n\
+    }, 'Read the user calls'));\n\
+    return kept ? K.first(now, async () => { const was = await K.lastTree(g, DIR); return was && [await listed(was.entries || []), was.at]; }, kept) : now;\n\
+  }\n\
+\n\
+  // A call file's place once closed: user-calls/<f> -> user-calls/closed/<f>,\n\
+  // under any leading folders; any other path comes back unchanged.\n\
+  const closedPath = (p) => String(p || '').replace(/(^|\\/)user-calls\\/(?!closed\\/)([^/]+)$/, '$1user-calls/closed/$2');\n\
+  // One call file through `gh`, at its live path, else, on a 404, at its\n\
+  // closed path: { text, path }, the path being where it was found. Any other\n\
+  // failure, or a 404 at both, is thrown as the live read's.\n\
+  async function readAt(gh, path, how) {\n\
+    try { return { text: (await gh.get(path, how)).text, path }; }\n\
+    catch (e) {\n\
+      const alt = closedPath(path);\n\
+      if (e?.status !== 404 || alt === path) throw e;\n\
+      try { return { text: (await gh.get(alt, how)).text, path: alt }; } catch (e2) { throw e2?.status === 404 ? e : e2; }\n\
+    }\n\
+  }\n\
+  // The answer lines beside the call file at `path`: [] where none is filed\n\
+  // yet (404). Any other failure is thrown, since a call whose answers did not\n\
+  // read is not known to be open.\n\
+  async function answersAt(gh, path, how) {\n\
+    return answersIn((await window.GH.found(gh.get(String(path).replace(/\\.json$/, '.answers.jsonl'), how)))?.text);\n\
+  }\n\
+  // One call file through `gh` with its answers, as list shapes it.\n\
+  async function readCall(gh, path, how) {\n\
+    const found = await readAt(gh, path, how);\n\
+    const c = JSON.parse(found.text), answers = await answersAt(gh, found.path, how);\n\
+    return { ...c, id: c.id || found.path.split('/').pop().slice(0, -'.json'.length), _repo: gh.repo || STORE, _ref: gh.ref || 'main',\n\
+             _path: found.path, answers, open: c.status !== 'closed' && !answers.length };\n\
+  }\n\
+  // One call by id, as list shapes it: the live folder first, else closed/,\n\
+  // fetched on demand only. Null when neither holds it.\n\
+  function get(id, { token, fresh = false } = {}) {\n\
+    return memo('call:' + id, fresh, () => window.GH.found(readCall(client(STORE, token), DIR + '/' + id + '.json', fresh ? window.GH.FRESH : undefined)));\n\
+  }\n\
+\n\
+  const where = (c) => c._repo + (c._ref && c._ref !== 'main' ? '@' + c._ref : '') + ':' + c._path;\n\
+  const page = (name, tail) => window.RepoAddress.page(name, tail);\n\
+  // A pick call is answered on its board: an idea board (board.ideas) in the\n\
+  // app, in a takeover over the content program, and any other on the image\n\
+  // board. Every other kind is answered on its call page.\n\
+  const boardHref = (c) => (c.board?.ideas\n\
+    ? window.RepoAddress.app({ view: 'program', program: 'content', pick: where(c) })\n\
+    : page('image-board.html', '#user-call=' + where(c)));\n\
+  const href = (c) => (c.kind === 'pick' ? boardHref(c) : page('user-call.html', '#src=' + where(c)));\n\
+  const sessionHref = (c) => window.RepoAddress.session(c.session);\n\
+\n\
+  // THE INQUIRY A CALL SERVES. A call may name the inquiry record it serves\n\
+  // in `inquiry_record` (docs/envelopes/user-call.md), as \"<inquiry-id>\" or\n\
+  // \"<inquiry-id>#1,4\", the numbers being questions under the record's\n\
+  // `## Questions`. A call without the key, or with a value that is not a\n\
+  // string naming an id, names none (null). Numbers come back sorted and\n\
+  // once each; a part of the fragment that is not a number is dropped.\n\
+  function inquiryRecord(c) {\n\
+    const v = c?.inquiry_record;\n\
+    if (typeof v !== 'string') return null;\n\
+    const i = v.indexOf('#'), id = (i < 0 ? v : v.slice(0, i)).trim();\n\
+    if (!id) return null;\n\
+    const nums = i < 0 ? [] : v.slice(i + 1).split(',').map((x) => x.trim()).filter((x) => /^\\d+$/.test(x)).map(Number);\n\
+    return { id, questions: [...new Set(nums)].sort((a, b) => a - b) };\n\
+  }\n\
+  // Calls grouped by the record each names, the groups in the order of\n\
+  // their first call in `calls` (so a newest-first list puts the inquiry with\n\
+  // the latest call first), each group's calls in their given order. The\n\
+  // calls naming no record form one last group with id '', left out when\n\
+  // there are none.\n\
+  function byInquiry(calls) {\n\
+    const by = new Map(), none = [];\n\
+    for (const c of calls || []) {\n\
+      const r = inquiryRecord(c);\n\
+      if (!r) { none.push(c); continue; }\n\
+      if (!by.has(r.id)) by.set(r.id, { id: r.id, calls: [] });\n\
+      by.get(r.id).calls.push(c);\n\
+    }\n\
+    return [...by.values(), ...(none.length ? [{ id: '', calls: none }] : [])];\n\
+  }\n\
+\n\
+  // Context is owned by the inquiry when one is named. Direct program calls\n\
+  // use a canonical program name instead. Neither the filing session nor a\n\
+  // repository is evidence of that assignment. Keep incomplete legacy calls\n\
+  // readable while their context is repaired. Undefined inquiry entries are\n\
+  // still loading; null entries were read unsuccessfully.\n\
+  function context(c, { inquiries = {}, programs = null } = {}) {\n\
+    const raw = c?.inquiry_record;\n\
+    const ref = inquiryRecord(c);\n\
+    const out = { scope: 'unassigned', program: null, inquiry: null, issue: '' };\n\
+    let name = '';\n\
+    if (raw != null && raw !== '') {\n\
+      if (!ref || !/^[a-z0-9-]+-[a-z0-9]{6}$/.test(ref.id) ||\n\
+          !/^[^#]+(?:#\\s*\\d+(?:\\s*,\\s*\\d+)*\\s*)?$/.test(String(raw))) {\n\
+        return { ...out, scope: 'invalid', issue: 'Invalid inquiry reference' };\n\
+      }\n\
+      const r = inquiries[ref.id];\n\
+      out.scope = 'inquiry';\n\
+      out.inquiry = { ...ref, title: r?.title || ref.id };\n\
+      if (r === undefined) return { ...out, issue: 'Loading inquiry context' };\n\
+      if (!r) return { ...out, scope: 'invalid', issue: 'Inquiry unavailable' };\n\
+      name = r.front?.program ?? r.program ?? '';\n\
+      const qs = Array.isArray(r.questions) ? r.questions.map((q) => q.n) : null;\n\
+      if (qs && ref.questions.some((n) => !qs.includes(n))) out.issue = 'Inquiry question unavailable';\n\
+      if (c.program && c.program !== name) out.issue = 'Program disagrees with inquiry';\n\
+    } else {\n\
+      name = c?.program;\n\
+      if (!name) return { ...out, issue: 'Program not assigned' };\n\
+      out.scope = 'program';\n\
+    }\n\
+    if (!name || typeof name !== 'string') return { ...out, scope: 'invalid', issue: 'Program not assigned' };\n\
+    if (!Array.isArray(programs)) return { ...out, issue: out.issue || 'Program context unavailable' };\n\
+    out.program = programs.find((p) => p?.name === name) || null;\n\
+    if (!out.program) return { ...out, scope: 'invalid', issue: 'Unknown program: ' + name };\n\
     return out;\n\
   }\n\
 \n\
-  async function tree(gh, dir) {\n\
-    const at = Date.now();\n\
-    if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
-    let listed;\n\
-    try { listed = (await gh.req('git/trees/main:' + dir, window.GH.FRESH))?.tree || []; }\n\
-    catch (e) { if (e?.status !== 404) throw e; listed = null; }\n\
-    const entries = window.LastWrite?.tree(gh.repo, dir, listed) || listed;\n\
-    return { at, entries: listed || entries?.length ? entries : null };\n\
-  }\n\
-  const keepTree = (gh, dir, { at, entries }) => remember(gh, [['tree:' + dir, { at, entries: entries && entries.map(({ path, type, sha }) => ({ path, type, sha })) }]]);\n\
-  const lastTree = async (gh, dir) => (await recall(gh, ['tree:' + dir])).get('tree:' + dir) || null;\n\
-  const text = async (gh, sha, opts, size) => window.LastWrite?.text(sha) ?? textOf(await gh._blobBytes(sha, opts), size);\n\
-  async function whole(gh, dirs, read) {\n\
-    const saves = () => dirs.map((d) => window.LastWrite?.count(gh.repo, d) || 0).join();\n\
-    for (let again = false; ; again = true) {\n\
-      const from = saves(), got = await read(again);\n\
-      if (saves() === from) return got;\n\
-    }\n\
-  }\n\
-  async function first(now, last, kept) {\n\
-    let over = false;\n\
-    const early = (async () => {\n\
-      try { const was = await last(); if (was && !over) kept(...was); } catch (e) { window.__note?.(e, { where: WHERE, why: 'The kept copy is not drawn' }); }\n\
-    })();\n\
-    try { const got = await now; over = true; return got; } catch (e) { await early; throw e; }\n\
+  // Saving a recipient never contacts them. The reviewer can use the app\n\
+  // or the same canonical note subject from a session without a browser.\n\
+  function invitation(c, invitee) {\n\
+    const at = window.RepoAddress.app({ view: 'calls', tab: 'comment', item: c.id });\n\
+    return [...new Set([invitee.to + ', please review ' + (c.name || c.question), c.question, c.brief,\n\
+      c.consultation.request, invitee.question, at,\n\
+      'Use the notes skill to leave a signed comment on ' + c._repo + ':' + c._path +\n\
+      '. Include your recommendation, reasons and any concerns. Please leave the call open and the proposal unchanged.'].filter(Boolean))].join('\\n\\n');\n\
   }\n\
 \n\
-  // A body shorter than GitHub says the file is was cut short on the way.\n\
-  const textOf = (bytes, size) => {\n\
-    if (size != null && bytes.length !== size) throw Object.assign(new Error('The answer was cut short'), { cut: true });\n\
-    return new TextDecoder().decode(bytes);\n\
-  };\n\
-  const broken = (e) => e?.cut || e?.name === 'SyntaxError';\n\
-  function feed(paths, draw, { job = 'Kept files' } = {}) {\n\
-    const shown = new Map();   // path -> { sha, at } of the copy the view drew\n\
-    let who = '', running = null;\n\
-\n\
-    async function run(gh) {\n\
-      const mine = era, me = ownerOf(gh), asked = Date.now();\n\
-      if (me !== who) { shown.clear(); who = me; }\n\
-      const keyOf = (p) => gh.repo + '@' + gh.readRef(p) + ':' + p;\n\
-      const got = new Map(), failed = new Map(), changed = [];\n\
-      const attempt = async (ps, fn) => {\n\
-        try { await fn(); } catch (e) {\n\
-          // What a broken answer left in the page's memos would answer the next read.\n\
-          if (broken(e)) window.GH.memoClear?.();\n\
-          for (const p of ps) failed.set(p, e);\n\
-        }\n\
-      };\n\
-      const give = async (files, how) => {\n\
-        if (mine !== era) throw new Error('The token changed during the read');\n\
-        for (const p of files.keys()) drawn.add(gh.repo + ':' + p);\n\
-        await draw(files, how);\n\
-      };\n\
-\n\
-      const first = !shown.size, index = first ? await indexOf(me) : {};\n\
-      const held = (p) => shown.get(p) || index[keyOf(p)];\n\
-      const kept = first ? (async () => {\n\
-        const have = paths.filter(held);\n\
-        let texts = new Map();\n\
-        try { if (have.length) texts = await (await store()).getMany(have.map((p) => held(p).sha)); } catch (e) { unkept(e); }\n\
-        const files = new Map(have.map((p) => [p, texts.get(held(p).sha)]).filter(([, t]) => t != null)), ats = [...files.keys()].map((p) => held(p).at);\n\
-        try {\n\
-          await give(files, { at: ats.length ? Math.min(...ats) : 0, kept: true });\n\
-          for (const p of files.keys()) shown.set(p, { sha: held(p).sha, at: held(p).at });\n\
-        } catch (e) { window.__note?.(e, { where: WHERE, why: 'The kept copy is not drawn' }); }\n\
-      })() : null;\n\
-\n\
-      // With rows to keep on screen, a refused read is told beside them rather\n\
-      // than by the page's token prompt.\n\
-      const quiet = paths.some(held), how = { ...window.GH.FRESH, quiet };\n\
-      const drew = (p, sha, text) => {\n\
-        shown.set(p, { sha, at: asked }); changed.push(p);\n\
-        got.set(keyOf(p), { sha, at: asked, text });\n\
-      };\n\
-      // With nothing kept in its folder a file is read alone. A 404 there is a\n\
-      // file that does not exist or one this token cannot see: its folder says.\n\
-      const alone = (ref, dir, p) => attempt([p], async () => {\n\
-        const f = await window.GH.found(gh.bytes(p, how)), ours = window.LastWrite?.ours(gh.repo, p, f?.sha, ref), sha = (ours || f)?.sha;\n\
-        if (ours ? !sha : !f) return folder(ref, dir, [p]);\n\
-        const read = ours ? await text(gh, sha, { quiet }) : textOf(f.bytes, f.size);\n\
-        await kept;\n\
-        await give(new Map([[p, read]]), { at: asked, kept: false });\n\
-        drew(p, sha, read);\n\
-      });\n\
-      const folder = (ref, dir, ps) => attempt(ps, async () => {\n\
-        const tree = await gh.req('git/trees/' + encodeURIComponent(ref) + (dir && ':' + encodeURI(dir)), how);\n\
-        const entries = window.LastWrite?.tree(gh.repo, dir, tree?.tree, ref) || tree?.tree || [];\n\
-        const named = new Map(entries.filter((e) => e.type === 'blob').map((e) => [dir ? dir + '/' + e.path : e.path, e]));\n\
-        await kept;\n\
-        const moved = ps.filter((p) => !shown.has(p) || shown.get(p).sha !== (named.get(p)?.sha || null)), texts = new Map();\n\
-        for (const p of ps) if (!moved.includes(p)) {\n\
-          shown.get(p).at = asked;\n\
-          got.set(keyOf(p), { sha: shown.get(p).sha, at: asked });\n\
-        }\n\
-        await Promise.all(moved.map((p) => attempt([p], async () => {\n\
-          const e = named.get(p);\n\
-          texts.set(p, e ? await text(gh, e.sha, { quiet }, e.size) : null);\n\
-        })));\n\
-        const files = new Map(moved.filter((p) => texts.has(p)).map((p) => [p, texts.get(p)]));\n\
-        if (files.size) await attempt([...files.keys()], async () => {\n\
-          await give(files, { at: asked, kept: false });\n\
-          for (const [p, text] of files) drew(p, named.get(p)?.sha || null, text);\n\
-        });\n\
-      });\n\
-\n\
-      const folders = new Map();\n\
-      for (const p of paths) {\n\
-        const ref = gh.readRef(p), dir = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '', k = ref + ':' + dir;\n\
-        (folders.get(k) || folders.set(k, { ref, dir, ps: [] }).get(k)).ps.push(p);\n\
-      }\n\
-      await Promise.all([...folders.values()].map(({ ref, dir, ps }) => ps.some(held) ? folder(ref, dir, ps) : Promise.all(ps.map((p) => alone(ref, dir, p)))));\n\
-      await kept;\n\
-      // The reader has what they came for, so no one waits on the store.\n\
-      if (mine === era && got.size) keep(me, got).catch(unkept);\n\
-      if (failed.size) {\n\
-        const names = [...failed.keys()], e = failed.get(names[0]);\n\
-        window.__note?.(e, { where: WHERE, why: (names.some((p) => shown.has(p)) ? 'Shown as last read: ' : 'Not read: ') + names.join(', ') });\n\
-        throw Object.assign(new Error(e?.message || String(e), { cause: e }), { status: e?.status, why: window.GH.why(e), failed: names });\n\
-      }\n\
-      return { at: asked, changed };\n\
-    }\n\
-\n\
-    const dirs = [...new Set(paths.map((p) => p.slice(0, Math.max(0, p.lastIndexOf('/')))))];\n\
-    const settle = async (gh) => {\n\
-      const drew = new Set(), { at } = await whole(gh, dirs, async () => {\n\
-        const got = await run(gh);\n\
-        for (const p of got.changed) drew.add(p);\n\
-        return got;\n\
-      });\n\
-      return { at, changed: [...drew] };\n\
-    };\n\
-    return {\n\
-      get at() { return shown.size ? Math.min(...[...shown.values()].map((s) => s.at)) : 0; },\n\
-      read(gh, { cause = 'arrival' } = {}) {\n\
-        running ||= (async () => {\n\
-          try { return await window.GH.job(job, cause, () => settle(gh)); } finally { running = null; }\n\
-        })();\n\
-        return running;\n\
-      },\n\
-    };\n\
+  async function addInvite(c, to, question) {\n\
+    to = to.trim(); question = question.trim();\n\
+    if (!to || !question || !c.open || c._repo !== STORE || c._path !== DIR + '/' + c.id + '.json')\n\
+      throw new Error('Choose a live call and fill in both fields.');\n\
+    const gh = client(STORE, window.TOKEN);\n\
+    if (!gh.save) await window.gh.load('gh-store.js');\n\
+    const file = await gh.get(c._path, window.GH.FRESH);\n\
+    const record = JSON.parse(file.text);\n\
+    if (!file.sha || record.id !== c.id || record.status !== 'open')\n\
+      throw new Error('Refresh Calls to check the current record.');\n\
+    const discussion = record.consultation || { request: question, invitees: [] };\n\
+    if (discussion.invitees.some((i) => i.to === to && i.question === question))\n\
+      throw new Error('That invitation already exists. Refresh Calls to copy the invitation.');\n\
+    discussion.invitees.push({ to, question });\n\
+    record.consultation = discussion;\n\
+    record.updated = new Date().toISOString();\n\
+    await gh.save(c._path, JSON.stringify(record, null, 2) + '\\n', 'Request comments on ' + c.id,\n\
+      { sha: file.sha, strict: true });\n\
+    cache.clear();\n\
+    return discussion;\n\
   }\n\
 \n\
-  window.KeptFiles = { DB, feed, remember, recall, tree, keepTree, lastTree, text, whole, first, shows: (repo, path) => drawn.has(repo + ':' + path) };\n\
+  window.UserCalls = { invitation, addInvite, STORE, DIR, CLOSED, list, get, readAt, readCall, answersAt, closedPath, inquiryRecord, byInquiry, context, fromTree, memStore, shaStore, where, href, boardHref, sessionHref, fileKey,\n\
+                       clear() { cache.clear(); made.clear(); } };\n\
 })();\n\
 ",
   "lib/kits/session-record.js": "// A session record, whole however it is stored. Most records under sessions/\n\
@@ -30465,379 +31422,6 @@ if (boot) {\n\
   window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, applyOps, assemble, fromClient,\n\
                            requestText, ownerText, listing, locate, archived, readArchived, archiveLine, archiveLineAt,\n\
                            whole, read };\n\
-})();\n\
-",
-  "lib/kits/user-calls.js": "// kits/user-calls.js — what waits on the owner (window.UserCalls).\n\
-//\n\
-//   USER CALLS: one decision a session needs from the owner, one file each in\n\
-//   web-tools-private user-calls/ (user-call/1, written by user-call.py). A\n\
-//   call is open while its status is open and no answer line has come back in\n\
-//   its <id>.answers.jsonl. Calls are filed straight to main\n\
-//   (docs/direct-to-main.csv), so main is the ref read. Closing a call moves\n\
-//   its files to user-calls/closed/ (user-call.py close), so the live folder\n\
-//   holds the calls still in play and the list reads that folder alone; a\n\
-//   closed call is read one at a time, by `get` or `readAt`, when asked for.\n\
-//\n\
-//   UserCalls.list({ token, fresh, kept })    -> every live user call (the top of\n\
-//                                                user-calls/, never closed/), newest\n\
-//                                                first, each with `answers` and `open`.\n\
-//                                                A call whose file or answers did not\n\
-//                                                read is left out, and the array then\n\
-//                                                carries `unread`, [{ id, error }].\n\
-//                                                `kept(calls, at)`, where given, is\n\
-//                                                called first with the calls as this\n\
-//                                                device last read them, at `at`\n\
-//                                                (kits/kept-files.js). Two lists with\n\
-//                                                one `rev` are the same calls, and a\n\
-//                                                call that has not moved is the same\n\
-//                                                object in both\n\
-//   UserCalls.get(id, { token, fresh })       -> one call by id with its answers,\n\
-//                                                from the live folder, else closed/;\n\
-//                                                null when neither holds it\n\
-//   UserCalls.readAt(gh, path, how)           -> { text, path } of a call file read\n\
-//                                                through `gh`, falling back from\n\
-//                                                user-calls/<f> to user-calls/closed/<f>\n\
-//                                                on a 404\n\
-//   UserCalls.readCall(gh, path, how)         -> that file as a call with its answers, as list\n\
-//                                                shapes it\n\
-//   UserCalls.answersAt(gh, path, how)        -> the answer lines beside a call file; [] when\n\
-//                                                none is filed. Both throw when a read fails\n\
-//   UserCalls.closedPath(path)                -> user-calls/closed/<f> for user-calls/<f>\n\
-//   UserCalls.where(call)                     -> owner/repo[@ref]:path of a call\n\
-//   UserCalls.inquiryRecord(call)             -> { id, questions } the call's\n\
-//                                                `inquiry_record` names, or null\n\
-//   UserCalls.byInquiry(calls)                -> [{ id, calls }] by that record,\n\
-//                                                then id '' for the calls naming none\n\
-//   UserCalls.context(call, { inquiries, programs }) -> the inquiry and its\n\
-//                                                canonical program, or a direct\n\
-//                                                program call; issue names missing,\n\
-//                                                invalid or unreadable context\n\
-//   UserCalls.href(call)                      -> where a call is answered\n\
-//   UserCalls.sessionHref(call)               -> the session page that filed it\n\
-//\n\
-// Links are built at the version of web-tools the page runs at (the\n\
-// selection, GH.refFor), so a view opened from a branch hands the reader the\n\
-// branch's call page rather than main's. The list is cached for the page;\n\
-// `fresh` reads again. The calls' own files are also kept across loads in\n\
-// IndexedDB by blob sha (see list), so a fresh read costs the tree and the\n\
-// files that changed.\n\
-//\n\
-//   UserCalls.fromTree(entries, { text, store }) -> list's assembly from a tree\n\
-//   UserCalls.memStore()                          -> an in-memory sha store\n\
-(() => {\n\
-  const STORE = 'mehrlander/web-tools-private';\n\
-  const DIR = 'user-calls';\n\
-  const CLOSED = DIR + '/closed';\n\
-  const cache = new Map();\n\
-\n\
-  const client = (repo, token) => new window.GH({ token: token ?? window.TOKEN, repo, ref: 'main' });\n\
-  // A failed read is forgotten inside the read, not by a .catch on its\n\
-  // promise: a second reaction on a promise ends V8's async stack there, so a\n\
-  // job (gh-boot.js, the job ledger) awaiting the list lost every call it made.\n\
-  const memo = (key, fresh, make) => {\n\
-    if (!fresh && cache.has(key)) return cache.get(key);\n\
-    const p = (async () => {\n\
-      try { return await make(); } catch (e) { cache.delete(key); throw e; }\n\
-    })();\n\
-    cache.set(key, p);\n\
-    return p;\n\
-  };\n\
-  // An answers file's lines. One that does not parse may be the latest answer:\n\
-  // left out, it would show an answered call as open.\n\
-  const answersIn = (text) => String(text || '').split('\\n').filter((l) => l.trim())\n\
-    .map((l) => { try { return JSON.parse(l); } catch { throw new Error('the answers file is not JSON'); } });\n\
-  // 'owner/repo@ref:path' and 'owner/repo:path' name the same document here:\n\
-  // a proposal names no ref, and a call's ref only says where to read it.\n\
-  const fileKey = (f) => { const s = String(f || ''), i = s.indexOf(':'); return i < 0 ? s : s.slice(0, i).replace(/@.*$/, '') + s.slice(i); };\n\
-\n\
-  // ONE TREE READ AND THE NEW BLOBS ONLY. The store holds hundreds of call\n\
-  // files and grows with every call filed, and reading each one through the\n\
-  // contents API on every app boot cost one request per file: about 660 a\n\
-  // load on 2026-11-30, the authenticated hour's 5,000 gone in seven loads.\n\
-  // The directory's git tree names every file's blob sha in one request, and\n\
-  // a blob under a sha never changes, so each file's text is kept in this\n\
-  // browser's IndexedDB under its sha and fetched (by sha, one request) only\n\
-  // when the sha is new. Nothing a writer does changes: no index file, no\n\
-  // second write, so concurrent sessions keep filing straight to main.\n\
-  //\n\
-  // The tree is always read fresh; `fresh` only forgets the page's memo, so a\n\
-  // refresh re-reads the tree and still downloads no unchanged blob. Storage\n\
-  // that cannot open (a private window, blocked site data) degrades to a\n\
-  // fetch per file, never to a failed list.\n\
-  const DB = 'web-tools-user-calls', BLOBS = 'blobs';\n\
-  // One sha -> text store per database name, so another store of immutable\n\
-  // blobs (the inquiry records, kits/inquiry-records.js readAll) keeps its own\n\
-  // database and its own keep() set.\n\
-  const idbStoreFor = (name) => {\n\
-    let dbp = null;\n\
-    const openDb = () => dbp || (dbp = new Promise((resolve, reject) => {\n\
-      const r = indexedDB.open(name, 1);\n\
-      r.onupgradeneeded = () => r.result.createObjectStore(BLOBS);\n\
-      // A database being deleted waits for every open connection to close.\n\
-      r.onsuccess = () => { const db = r.result; db.onversionchange = () => { db.close(); dbp = null; }; resolve(db); };\n\
-      r.onerror = () => reject(r.error);\n\
-      r.onblocked = () => reject(new Error(name + ' is blocked'));\n\
-    }));\n\
-    const tx = async (mode, fn) => {\n\
-      const db = await openDb();\n\
-      return new Promise((resolve, reject) => {\n\
-        const t = db.transaction(BLOBS, mode), out = fn(t.objectStore(BLOBS));\n\
-        t.oncomplete = () => resolve(out);\n\
-        t.onerror = t.onabort = () => reject(t.error);\n\
-      });\n\
-    };\n\
-    // The sha -> text store: getMany(shas) -> Map, putMany([[sha, text]]),\n\
-    // keep(shas) drops every other entry, so the store holds one tree's worth.\n\
-    // turn(key, fn) gives `fn` the text under one key and writes the\n\
-    // [[key, text]] it returns, a null text dropping its key, all in one\n\
-    // transaction, which no other tab's can come between.\n\
-    return {\n\
-      async getMany(shas) {\n\
-        const m = new Map();\n\
-        await tx('readonly', (s) => { for (const k of shas) { const r = s.get(k); r.onsuccess = () => { if (typeof r.result === 'string') m.set(k, r.result); }; } });\n\
-        return m;\n\
-      },\n\
-      putMany: (entries) => tx('readwrite', (s) => { for (const [k, v] of entries) s.put(v, k); }),\n\
-      keep: (shas) => tx('readwrite', (s) => {\n\
-        const r = s.getAllKeys();\n\
-        r.onsuccess = () => { for (const k of r.result) if (!shas.has(k)) s.delete(k); };\n\
-      }),\n\
-      turn: (key, fn) => tx('readwrite', (s) => {\n\
-        const r = s.get(key);\n\
-        r.onsuccess = () => { for (const [k, v] of fn(r.result)) if (v == null) s.delete(k); else s.put(v, k); };\n\
-      }),\n\
-    };\n\
-  };\n\
-  const memStore = (m = new Map()) => ({\n\
-    map: m,\n\
-    async getMany(shas) { return new Map(shas.filter((k) => m.has(k)).map((k) => [k, m.get(k)])); },\n\
-    async putMany(entries) { for (const [k, v] of entries) m.set(k, v); },\n\
-    async keep(shas) { for (const k of [...m.keys()]) if (!shas.has(k)) m.delete(k); },\n\
-    async turn(key, fn) { for (const [k, v] of fn(m.get(key))) if (v == null) m.delete(k); else m.set(k, v); },\n\
-  });\n\
-  const stores = new Map();\n\
-  const shaStore = (name = DB) => stores.get(name) || stores.set(name, (() => {\n\
-    try { return typeof indexedDB !== 'undefined' && indexedDB ? idbStoreFor(name) : memStore(); } catch { return memStore(); }\n\
-  })()).get(name);\n\
-  const defaultStore = () => shaStore(DB);\n\
-\n\
-  // The calls a tree listing describes. `entries` are the tree's entries\n\
-  // ({ path, type, sha }), `text(sha)` fetches one blob's text, and `store` is\n\
-  // the sha cache. Pure but for those two, so a test drives it with plain\n\
-  // objects. A cache that throws is treated as empty and its writes as lost.\n\
-  // Without `text` the store's texts are all there are, and it is left as it\n\
-  // is. `made` holds the calls already built, by their files' shas.\n\
-  async function fromTree(entries, { text, store = defaultStore(), made = null }) {\n\
-    const blobs = new Map((entries || []).filter((e) => e.type === 'blob').map((e) => [e.path, e.sha]));\n\
-    const names = [...blobs.keys()];\n\
-    const answersOf = new Map(names.filter((n) => n.endsWith('.answers.jsonl'))\n\
-      .map((n) => [n.slice(0, -'.answers.jsonl'.length), blobs.get(n)]));\n\
-    const callNames = names.filter((n) => n.endsWith('.json'));\n\
-    const wanted = [...new Set([...callNames.map((n) => blobs.get(n)), ...answersOf.values()])];\n\
-    let have = new Map();\n\
-    try { have = await store.getMany(wanted); } catch {}\n\
-    const fetched = [];\n\
-    const read = (sha) => {\n\
-      if (have.has(sha)) return have.get(sha);\n\
-      // Forgotten on failure inside the read, as memo does, so the caller's\n\
-      // await is the one reaction and the read's calls keep their job.\n\
-      const p = (async () => {\n\
-        if (!text) throw new Error('not kept on this device');\n\
-        try { const t = await text(sha); fetched.push([sha, t]); return t; } catch (e) { have.delete(sha); throw e; }\n\
-      })();\n\
-      have.set(sha, p);\n\
-      return p;\n\
-    };\n\
-    // One unreadable call is not the list failing.\n\
-    const idOf = (n) => n.slice(0, -'.json'.length);\n\
-    const { got: calls, unread } = await window.GH.readEach(callNames, async (n) => {\n\
-      const id = idOf(n), key = [n, blobs.get(n), answersOf.get(id)].join();\n\
-      if (made?.has(key)) return made.get(key);\n\
-      const c = JSON.parse(await read(blobs.get(n)));\n\
-      const answers = answersOf.has(id) ? answersIn(await read(answersOf.get(id))) : [];\n\
-      const call = { ...c, id: c.id || id, _repo: STORE, _ref: 'main', _path: DIR + '/' + n, answers,\n\
-                     open: c.status !== 'closed' && !answers.length };\n\
-      made?.set(key, call);\n\
-      return call;\n\
-    }, { where: text && 'kits/user-calls.js', what: 'user call', id: idOf });\n\
-    if (text) {\n\
-      try { if (fetched.length) await store.putMany(fetched); } catch {}\n\
-      try { await store.keep(new Set(wanted)); } catch {}\n\
-    }\n\
-    const list = calls.sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));\n\
-    return unread.length ? Object.assign(list, { unread }) : list;\n\
-  }\n\
-\n\
-  // The live folder only: the tree of user-calls/ is read without recursion,\n\
-  // so closed/ is one `tree` entry, which fromTree skips, and none of its\n\
-  // files is fetched. Closed calls are hundreds of files and only grow; a\n\
-  // cold browser fetched each one by sha on every boot before they moved.\n\
-  const made = new Map();\n\
-  const files = async () => {\n\
-    if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
-    return window.KeptFiles;\n\
-  };\n\
-  const listed = async (entries, o) => {\n\
-    const list = await fromTree(entries, { ...o, made });\n\
-    return Object.defineProperty(list, 'rev', { value: [...entries.map((e) => e.path + e.sha), ...(list.unread || []).map((u) => u.id)].join() });\n\
-  };\n\
-  async function list({ token, fresh = false, kept } = {}) {\n\
-    const K = await files(), g = client(STORE, token);\n\
-    const now = memo('calls', fresh, () => K.whole(g, [DIR], async () => {\n\
-      const tree = await K.tree(g, DIR);\n\
-      // The folder always holds closed/, so none is a store this token cannot see.\n\
-      if (!tree.entries) throw Object.assign(new Error('no ' + DIR + '/ in ' + STORE + ', or this token cannot see it'), { status: 404 });\n\
-      const calls = await listed(tree.entries, { text: (sha) => K.text(g, sha) });\n\
-      K.keepTree(g, DIR, tree);\n\
-      return calls;\n\
-    }));\n\
-    return kept ? K.first(now, async () => { const was = await K.lastTree(g, DIR); return was && [await listed(was.entries || []), was.at]; }, kept) : now;\n\
-  }\n\
-\n\
-  // A call file's place once closed: user-calls/<f> -> user-calls/closed/<f>,\n\
-  // under any leading folders; any other path comes back unchanged.\n\
-  const closedPath = (p) => String(p || '').replace(/(^|\\/)user-calls\\/(?!closed\\/)([^/]+)$/, '$1user-calls/closed/$2');\n\
-  // One call file through `gh`, at its live path, else, on a 404, at its\n\
-  // closed path: { text, path }, the path being where it was found. Any other\n\
-  // failure, or a 404 at both, is thrown as the live read's.\n\
-  async function readAt(gh, path, how) {\n\
-    try { return { text: (await gh.get(path, how)).text, path }; }\n\
-    catch (e) {\n\
-      const alt = closedPath(path);\n\
-      if (e?.status !== 404 || alt === path) throw e;\n\
-      try { return { text: (await gh.get(alt, how)).text, path: alt }; } catch (e2) { throw e2?.status === 404 ? e : e2; }\n\
-    }\n\
-  }\n\
-  // The answer lines beside the call file at `path`: [] where none is filed\n\
-  // yet (404). Any other failure is thrown, since a call whose answers did not\n\
-  // read is not known to be open.\n\
-  async function answersAt(gh, path, how) {\n\
-    return answersIn((await window.GH.found(gh.get(String(path).replace(/\\.json$/, '.answers.jsonl'), how)))?.text);\n\
-  }\n\
-  // One call file through `gh` with its answers, as list shapes it.\n\
-  async function readCall(gh, path, how) {\n\
-    const found = await readAt(gh, path, how);\n\
-    const c = JSON.parse(found.text), answers = await answersAt(gh, found.path, how);\n\
-    return { ...c, id: c.id || found.path.split('/').pop().slice(0, -'.json'.length), _repo: gh.repo || STORE, _ref: gh.ref || 'main',\n\
-             _path: found.path, answers, open: c.status !== 'closed' && !answers.length };\n\
-  }\n\
-  // One call by id, as list shapes it: the live folder first, else closed/,\n\
-  // fetched on demand only. Null when neither holds it.\n\
-  function get(id, { token, fresh = false } = {}) {\n\
-    return memo('call:' + id, fresh, () => window.GH.found(readCall(client(STORE, token), DIR + '/' + id + '.json', fresh ? window.GH.FRESH : undefined)));\n\
-  }\n\
-\n\
-  const where = (c) => c._repo + (c._ref && c._ref !== 'main' ? '@' + c._ref : '') + ':' + c._path;\n\
-  const page = (name, tail) => window.RepoAddress.page(name, tail);\n\
-  // A pick call is answered on its board: an idea board (board.ideas) in the\n\
-  // app, in a takeover over the content program, and any other on the image\n\
-  // board. Every other kind is answered on its call page.\n\
-  const boardHref = (c) => (c.board?.ideas\n\
-    ? window.RepoAddress.app({ view: 'program', program: 'content', pick: where(c) })\n\
-    : page('image-board.html', '#user-call=' + where(c)));\n\
-  const href = (c) => (c.kind === 'pick' ? boardHref(c) : page('user-call.html', '#src=' + where(c)));\n\
-  const sessionHref = (c) => window.RepoAddress.session(c.session);\n\
-\n\
-  // THE INQUIRY A CALL SERVES. A call may name the inquiry record it serves\n\
-  // in `inquiry_record` (docs/envelopes/user-call.md), as \"<inquiry-id>\" or\n\
-  // \"<inquiry-id>#1,4\", the numbers being questions under the record's\n\
-  // `## Questions`. A call without the key, or with a value that is not a\n\
-  // string naming an id, names none (null). Numbers come back sorted and\n\
-  // once each; a part of the fragment that is not a number is dropped.\n\
-  function inquiryRecord(c) {\n\
-    const v = c?.inquiry_record;\n\
-    if (typeof v !== 'string') return null;\n\
-    const i = v.indexOf('#'), id = (i < 0 ? v : v.slice(0, i)).trim();\n\
-    if (!id) return null;\n\
-    const nums = i < 0 ? [] : v.slice(i + 1).split(',').map((x) => x.trim()).filter((x) => /^\\d+$/.test(x)).map(Number);\n\
-    return { id, questions: [...new Set(nums)].sort((a, b) => a - b) };\n\
-  }\n\
-  // Calls grouped by the record each names, the groups in the order of\n\
-  // their first call in `calls` (so a newest-first list puts the inquiry with\n\
-  // the latest call first), each group's calls in their given order. The\n\
-  // calls naming no record form one last group with id '', left out when\n\
-  // there are none.\n\
-  function byInquiry(calls) {\n\
-    const by = new Map(), none = [];\n\
-    for (const c of calls || []) {\n\
-      const r = inquiryRecord(c);\n\
-      if (!r) { none.push(c); continue; }\n\
-      if (!by.has(r.id)) by.set(r.id, { id: r.id, calls: [] });\n\
-      by.get(r.id).calls.push(c);\n\
-    }\n\
-    return [...by.values(), ...(none.length ? [{ id: '', calls: none }] : [])];\n\
-  }\n\
-\n\
-  // Context is owned by the inquiry when one is named. Direct program calls\n\
-  // use a canonical program name instead. Neither the filing session nor a\n\
-  // repository is evidence of that assignment. Keep incomplete legacy calls\n\
-  // readable while their context is repaired. Undefined inquiry entries are\n\
-  // still loading; null entries were read unsuccessfully.\n\
-  function context(c, { inquiries = {}, programs = null } = {}) {\n\
-    const raw = c?.inquiry_record;\n\
-    const ref = inquiryRecord(c);\n\
-    const out = { scope: 'unassigned', program: null, inquiry: null, issue: '' };\n\
-    let name = '';\n\
-    if (raw != null && raw !== '') {\n\
-      if (!ref || !/^[a-z0-9-]+-[a-z0-9]{6}$/.test(ref.id) ||\n\
-          !/^[^#]+(?:#\\s*\\d+(?:\\s*,\\s*\\d+)*\\s*)?$/.test(String(raw))) {\n\
-        return { ...out, scope: 'invalid', issue: 'Invalid inquiry reference' };\n\
-      }\n\
-      const r = inquiries[ref.id];\n\
-      out.scope = 'inquiry';\n\
-      out.inquiry = { ...ref, title: r?.title || ref.id };\n\
-      if (r === undefined) return { ...out, issue: 'Loading inquiry context' };\n\
-      if (!r) return { ...out, scope: 'invalid', issue: 'Inquiry unavailable' };\n\
-      name = r.front?.program ?? r.program ?? '';\n\
-      const qs = Array.isArray(r.questions) ? r.questions.map((q) => q.n) : null;\n\
-      if (qs && ref.questions.some((n) => !qs.includes(n))) out.issue = 'Inquiry question unavailable';\n\
-      if (c.program && c.program !== name) out.issue = 'Program disagrees with inquiry';\n\
-    } else {\n\
-      name = c?.program;\n\
-      if (!name) return { ...out, issue: 'Program not assigned' };\n\
-      out.scope = 'program';\n\
-    }\n\
-    if (!name || typeof name !== 'string') return { ...out, scope: 'invalid', issue: 'Program not assigned' };\n\
-    if (!Array.isArray(programs)) return { ...out, issue: out.issue || 'Program context unavailable' };\n\
-    out.program = programs.find((p) => p?.name === name) || null;\n\
-    if (!out.program) return { ...out, scope: 'invalid', issue: 'Unknown program: ' + name };\n\
-    return out;\n\
-  }\n\
-\n\
-  // Saving a recipient never contacts them. The reviewer can use the app\n\
-  // or the same canonical note subject from a session without a browser.\n\
-  function invitation(c, invitee) {\n\
-    const at = window.RepoAddress.app({ view: 'calls', tab: 'comment', item: c.id });\n\
-    return [...new Set([invitee.to + ', please review ' + (c.name || c.question), c.question, c.brief,\n\
-      c.consultation.request, invitee.question, at,\n\
-      'Use the notes skill to leave a signed comment on ' + c._repo + ':' + c._path +\n\
-      '. Include your recommendation, reasons and any concerns. Please leave the call open and the proposal unchanged.'].filter(Boolean))].join('\\n\\n');\n\
-  }\n\
-\n\
-  async function addInvite(c, to, question) {\n\
-    to = to.trim(); question = question.trim();\n\
-    if (!to || !question || !c.open || c._repo !== STORE || c._path !== DIR + '/' + c.id + '.json')\n\
-      throw new Error('Choose a live call and fill in both fields.');\n\
-    const gh = client(STORE, window.TOKEN);\n\
-    if (!gh.save) await window.gh.load('gh-store.js');\n\
-    const file = await gh.get(c._path, window.GH.FRESH);\n\
-    const record = JSON.parse(file.text);\n\
-    if (!file.sha || record.id !== c.id || record.status !== 'open')\n\
-      throw new Error('Refresh Calls to check the current record.');\n\
-    const discussion = record.consultation || { request: question, invitees: [] };\n\
-    if (discussion.invitees.some((i) => i.to === to && i.question === question))\n\
-      throw new Error('That invitation already exists. Refresh Calls to copy the invitation.');\n\
-    discussion.invitees.push({ to, question });\n\
-    record.consultation = discussion;\n\
-    record.updated = new Date().toISOString();\n\
-    await gh.save(c._path, JSON.stringify(record, null, 2) + '\\n', 'Request comments on ' + c.id,\n\
-      { sha: file.sha, strict: true });\n\
-    cache.clear();\n\
-    return discussion;\n\
-  }\n\
-\n\
-  window.UserCalls = { invitation, addInvite, STORE, DIR, CLOSED, list, get, readAt, readCall, answersAt, closedPath, inquiryRecord, byInquiry, context, fromTree, memStore, shaStore, where, href, boardHref, sessionHref, fileKey,\n\
-                       clear() { cache.clear(); made.clear(); } };\n\
 })();\n\
 ",
   "lib/kits/gz-payload.js": "// The `#gz=` payload, in one place: text gzipped, then base64url, so a page,\n\

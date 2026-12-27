@@ -2,8 +2,8 @@
 // that read records living there (the tracker's tasks, inquiries and
 // assessments since they moved out of the hub).
 //
-// Two places only: WEB_TOOLS_PRIVATE_DIR when set, else the plain sibling
-// ../web-tools-private. CI checks out the hub alone, so neither exists there;
+// WEB_TOOLS_PRIVATE_DIR when set, else where node/workspace-paths.mjs finds the
+// checkout. CI checks out the hub alone, so there is none there;
 // a test that needs the records skips with privateSkip as its reason rather
 // than passing over zero files, so the report says what went unchecked. A
 // checkout behind its own origin/main is treated as absent, and the reason

@@ -16,8 +16,8 @@
 //
 // --clip shoots one element instead of the window: the first visible match of
 // the selector, whole, even where it runs past the window. It prints
-// `clip: <box json>`, or `clip: none` and writes no PNG when nothing visible
-// matches, so a caller can tell a missing element from a picture of it
+// `clip: <box json>`, or `clip: none`, writes no PNG and exits 1 when nothing
+// visible matches, so a caller can tell a missing element from a picture of it
 // (node/build/diagram-shots.mjs shoots each [data-diagram] this way).
 //
 // The page is served from the on-disk working tree over loopback; every external
@@ -39,8 +39,8 @@
 //
 // A GitHub API request cdn.mjs has no rule for is answered 404 here and never
 // leaves, and the last line of the run says how many were. SHOT_LIVE_API=1 lets
-// them out as the page sent them, with no budget guard (cdn.mjs's header says
-// what that spends).
+// the reads out as the page sent them, with no budget guard (cdn.mjs's header
+// says what that spends). A write is refused whatever the variable says.
 //
 // SHOT_LIVE_API=proxy answers those reads through the sandbox's agent proxy,
 // which supplies credentials, so a private read works headless
@@ -53,6 +53,8 @@
 // store) also sets SHOT_SIBLINGS=none.
 //
 // Output PNG + a render log land under node/.preview/ (gitignored) by default.
+// `wrote: <png>` is printed for a picture this run made. A run that made none
+// says so and exits 1, and leaves an earlier picture of that name as it was.
 
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -61,10 +63,10 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launch } from './chromium.mjs';
-import { relayLiveReads, resolveCdn, typeFor } from './cdn.mjs';
+import { inside, isWrite, relayLiveReads, resolveCdn, typeFor } from './cdn.mjs';
 import { liveFetch } from './live-proxy.mjs';
 import { budgetGuard } from './live-budget.mjs';
-import { armTally, watchPage } from './api-tally.mjs';
+import { armTally, noteApi, watchPage } from './api-tally.mjs';
 import { measure, findings, signals } from './measure.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -90,6 +92,7 @@ function parseArgs(argv) {
     else if (a === '--eval') o.eval = argv[++i];
     else if (a === '--clip') o.clip = argv[++i];
     else if (a === '--now') { o.now = Date.parse(argv[++i]); if (Number.isNaN(o.now)) { console.error('--now takes an ISO time, such as 2026-01-02T03:04:00Z'); process.exit(2); } }
+    else if (a.startsWith('--')) { console.error(`screenshot: no option ${a}`); process.exit(2); }
     else rest.push(a);
   }
   o.page = rest[0];
@@ -144,8 +147,8 @@ const pageUrlPath = '/' + opts.page.split(path.sep).join('/');
 const server = http.createServer(async (req, res) => {
   try {
     const reqPath = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    const fp = path.join(repoRoot, reqPath);
-    if (!fp.startsWith(repoRoot)) { res.writeHead(403).end(); return; }
+    const fp = inside(repoRoot, reqPath);
+    if (!fp) { res.writeHead(403).end(); return; }
     let body = await readFile(fp);
     if (reqPath === pageUrlPath) body = Buffer.from(transformPage(body.toString('utf8')));
     res.writeHead(200, { 'Content-Type': typeFor(fp) });
@@ -206,14 +209,17 @@ armTally();
 watchPage(page);
 await page.route('**/*', route => {
   const url = route.request().url();
+  // A save is refused, as net-harness.mjs refuses one: the read's own body in
+  // answer would tell the page it had saved, and SHOT_LIVE_API=1 would send it.
+  if (isWrite(route.request())) {
+    noteApi(url, 'blocked');
+    log.push(`write refused ${route.request().method()} ${new URL(url).pathname}`);
+    return route.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"no save from a local render"}' });
+  }
   if (url.startsWith(`http://127.0.0.1:${port}`)) return route.continue();
-  const r = resolveCdn(url, repoRoot, opts.ref, route.request().headers());
+  const r = resolveCdn(url, repoRoot, opts.ref, route.request().headers(), route.request().postData());
   tally[r.kind]++;
   if (r.tag) log.push(r.tag);
-  // A save is refused, as net-harness.mjs refuses one: the read's own body in
-  // answer would tell the page it had saved.
-  if (r.kind !== 'continue' && route.request().method() !== 'GET' && url.startsWith('https://api.github.com/repos/'))
-    return route.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"no save from a local render"}' });
   // SHOT_LIVE_API=proxy answers the api.github.com reads no rule took from
   // the live API through the agent proxy (node/render/live-proxy.mjs).
   if (r.kind === 'continue' && process.env.SHOT_LIVE_API === 'proxy' && new URL(url).hostname === 'api.github.com') {
@@ -246,7 +252,7 @@ const qs = [opts.ref ? `use=${encodeURIComponent(opts.ref)}` : '', opts.query ||
 const frag = opts.hash ? '#' + opts.hash.replace(/^#/, '') : '';
 const target = `http://127.0.0.1:${port}${pageUrlPath}${qs ? '?' + qs : ''}${frag}`;
 let loadedScripts = [];
-let measures = null;
+let measures = null, made = false;
 try {
   await page.goto(target, { waitUntil: 'load', timeout: 30000 });
   // Let the gh.load chain + Alpine settle.
@@ -272,10 +278,10 @@ try {
       const b = await all.nth(i).boundingBox().catch(() => null);
       if (b && b.width >= 8 && b.height >= 8 && await all.nth(i).isVisible()) el = all.nth(i);
     }
-    if (el) { await el.screenshot({ path: pngPath }); console.log('clip:', JSON.stringify(await el.boundingBox())); }
+    if (el) { await el.screenshot({ path: pngPath }); made = true; console.log('clip:', JSON.stringify(await el.boundingBox())); }
     else console.log('clip: none');
-  } else await page.screenshot({ path: pngPath, fullPage: opts.full });
-  if (opts.measure) measures = await measure(page, { repoRoot, pagePath: opts.page, pngPath,
+  } else { await page.screenshot({ path: pngPath, fullPage: opts.full }); made = true; }
+  if (opts.measure && made) measures = await measure(page, { repoRoot, pagePath: opts.page, pngPath,
     phonePng: pngPath.replace(/\.png$/, '.phone.png') });
 } catch (e) {
   errorLines.push(`[fatal] ${e.message}`);
@@ -335,7 +341,7 @@ const found = measures ? findings(measures) : [];
 const summary = [
   `=== screenshot: ${opts.page}${opts.build ? ' [build]' : ''}${opts.ref ? ` @ ${opts.ref}` : ''} ===`,
   ...(warnings.length ? ['', '!!! WARNINGS !!!', ...warnings.map(w => `  ${w}`), ''] : []),
-  `png: ${path.relative(repoRoot, pngPath)}`,
+  `png: ${made ? path.relative(repoRoot, pngPath) : 'none'}`,
   `requests: fulfill=${tally.fulfill} empty=${tally.empty} continue=${tally.continue}`,
   ...(measures ? ['', `--- measures (${measures.ms} ms) ---`,
     ...(found.length ? found.map(f => `  ${f}`) : ['  no findings']), `  ${signals(measures)}`] : []),
@@ -356,11 +362,13 @@ const summary = [
 
 await writeFile(logPath, summary);
 console.log(summary);
-console.log(`\nwrote: ${path.relative(repoRoot, pngPath)}`);
+if (made) console.log(`\nwrote: ${path.relative(repoRoot, pngPath)}`);
+else console.error(`\nno picture was made${opts.clip && !thrown.length ? `: nothing visible matches ${opts.clip}` : ''}` +
+  (existsSync(pngPath) ? `; ${path.relative(repoRoot, pngPath)} is from an earlier run` : ''));
 console.log(`wrote: ${path.relative(repoRoot, logPath)}`);
 if (measures) {
   const json = pngPath.replace(/\.png$/, '.measures.json');
   await writeFile(json, JSON.stringify({ ...measures, warnings, thrown: thrown.length }, null, 1));
   console.log(`wrote: ${path.relative(repoRoot, json)}`);
 }
-process.exit(errorLines.some(l => /\[fatal\]/.test(l)) ? 1 : 0);
+process.exit(!made || errorLines.some(l => /\[fatal\]/.test(l)) ? 1 : 0);

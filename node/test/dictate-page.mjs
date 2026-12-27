@@ -2435,16 +2435,19 @@ try {
     return b && b.dataset.mdCardRead.split(':')[1]; }, cardAt.i);
   const underMid = ['old', 'inline', 'new'][Math.round(mid.left / mid.w)];
   ok('and its stops pill lights the reading under the finger while the finger is still down', litMid === underMid && litMid !== 'new', JSON.stringify({ litMid, underMid }));
+  // Whether the track glides itself, noted in the page: a glide can be over before
+  // a question asked from here is answered.
+  await page.evaluate((i) => { const t = document.querySelector('[data-md-card="' + i + '"] [data-md-track]'); window.__glided = false;
+    new MutationObserver(() => { if (t.style.overflowX === 'hidden') window.__glided = true; }).observe(t, { attributes: true, attributeFilter: ['style'] }); }, cardAt.i);
   await touchAt('touchEnd');
   // The glide after the release is short and the reading is taken the moment
   // it lands: a platform snap glide ran on for half a second on the phone,
   // then waited out a quiet spell, and a quick second swipe fell into it.
   const tEnd = Date.now();
-  const gliding = await page.evaluate((i) => document.querySelector('[data-md-card="' + i + '"] [data-md-track]')?.style.overflowX === 'hidden', cardAt.i);
   let settledIn = null;
   while (Date.now() - tEnd < 1500) { if ((await readNow()).reading === 'inline') { settledIn = Date.now() - tEnd; break; } await page.waitForTimeout(10); }
   await page.waitForTimeout(300);
-  const afterDrag = await readNow();
+  const afterDrag = await readNow(), gliding = await page.evaluate(() => window.__glided);
   ok('the release glides itself, off the platform snap, and the reading is taken within 300ms', gliding && settledIn != null && settledIn < 300, JSON.stringify({ gliding, settledIn }));
   ok('a drag moves the text with the finger', mid.left < 2 * mid.w - 20, JSON.stringify(mid));
   ok('and the release settles on the next reading over', afterDrag.reading === 'inline' && Math.abs(afterDrag.left - afterDrag.w) < 2, JSON.stringify(afterDrag));

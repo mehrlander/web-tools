@@ -366,3 +366,12 @@ test('the full refresh hook repairs and stages a census in a clean checkout', t 
   assert.equal(git(root, 'show', ':' + output), readFileSync(path.join(root, output), 'utf8'));
   assert.equal(git(root, 'diff', '--cached', '--name-only').trim(), output);
 });
+
+test('a CSV the parser refuses is named', t => {
+  const { root } = fixture(t);
+  writeFileSync(path.join(root, 'broken.csv'), 'a,b\n"x"y,1\n');
+  git(root, 'add', 'broken.csv');
+  const r = run(root);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /csv-census: broken\.csv: /);
+});

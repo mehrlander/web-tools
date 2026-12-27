@@ -5,9 +5,11 @@
 Reference docs that don't belong at the repo root. This index is generated from [`docs.csv`](docs.csv), the documentation registry, which also renders live in [the Web Tools app's Docs view](https://mehrlander.github.io/web-tools/app/?view=docs&held=all&in=mehrlander/web-tools). A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is not edited once on main: a note corrects it; a **measured** doc carries dated observations and is corrected by re-probing; everything else is living and must stay correct.
 
 **Reach** (derived by `node/build/docs-reach.mjs`):
-3 arrive in every session's context, 19 are named by CLAUDE.md,
-37 by a skill, 42 by a page or component. The remaining 60 are
-marked *(orphan)* below: nothing points at them except this index.
+162 files, each counted once, under the strongest channel that reaches it:
+3 arrive in every session's context, 19 are named by a document sessions load,
+37 by a skill, 41 by a page or component. The remaining 62 are
+marked *(orphan)* below: none of those names them. Other documents here may.
+Files of these types are not listed: .html, .png, .svg, .xlsx.
 
 ## docs/
 
@@ -17,7 +19,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`QUALIFIED-WRITING.md`](QUALIFIED-WRITING.md) — the prose rules: qualify noun phrases, introduce before you refer, no em dashes
 - [`README.md`](README.md) — the docs folder's front door: the generated index of this registry
 - [`aims-initiatives.csv`](aims-initiatives.csv) — the eight strategic initiatives the estate is pursuing
-- [`aims-goals.csv`](aims-goals.csv) — the five goals the estate's material is held to
+- [`aims-goals.csv`](aims-goals.csv) — the goals the estate's material is held to
 - [`aims-reading.csv`](aims-reading.csv) — the guided reading list Overview/Purpose offers a new reader
 - [`aims.json`](aims.json) — the mission sentence the estate's material serves; its goals and reading list moved to the two aims CSVs
 - [`app-routes.csv`](app-routes.csv) — the app's own destinations: every address, what it is for, and which files draw it
@@ -89,6 +91,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`house-policies.md`](house-policies.md) — the house policies: one entry per policy, each a preference with its h: name and what backs it
 - [`css-baseline.csv`](css-baseline.csv) *(measured)* — the CSS baseline: the most unexempt hand-written CSS declarations each file may carry, a ratchet on the house rule against vanilla CSS
 - [`dropped-reads.csv`](dropped-reads.csv) *(measured, orphan)* — the failed reads each file may still drop: a count per file, held by a test, which converting a file lowers
+- [`unmarked-content.csv`](unmarked-content.csv) *(measured, orphan)* — the views, tabs and pages whose first content the app does not time, each with why: a row goes as its place is marked
 - [`hook-events.csv`](hook-events.csv) — every event Claude Code accepts a hook on, with the summary its /hooks menu gives
 - [`source-bundles.md`](source-bundles.md) *(orphan)* — the shared source-bundle convention: what a bundle is, its README frontmatter, the two tables and how a repository declares them
 - [`probes.md`](probes.md) *(orphan)* — what a probe is and how probes are filed: alone, or several in a folder with a probes.csv registry that python/probes.py checks
@@ -114,7 +117,7 @@ marked *(orphan)* below: nothing points at them except this index.
 ## docs/envelopes/
 
 - [`README.md`](envelopes/README.md) *(orphan)* — the content-envelope family: members, shared grammar, and the sibling decision
-- [`chat-results.md`](envelopes/chat-results.md) — the chat-results envelope contract
+- [`chat-results.md`](envelopes/chat-results.md) *(orphan)* — the chat-results envelope contract
 - [`data-view.md`](envelopes/data-view.md) *(orphan)* — the data-view envelope contract
 - [`proposition.md`](envelopes/proposition.md) — the proposition/1 contract: one numbered record of a proposed documentation change, its storage, its fields and its categories
 - [`shorter.md`](envelopes/shorter.md) — the shorter envelope contract: a document and a shortening to adjudicate

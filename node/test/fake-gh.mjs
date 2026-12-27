@@ -19,8 +19,11 @@
 //   window.GH = gh.GH;                       or, for a kit: new gh.GH({ repo: 'me/home' })
 //
 // WHAT IT ANSWERS. From `files`: reading, listing, saving and deleting a file, a
-// blob by its sha, a recursive tree and one folder's. A value is text, bytes, an object sent as
-// JSON, or a function called for one of these at each read, which may be async.
+// blob by its sha, a recursive tree and one folder's, and the texts of many files
+// in one GraphQL request (lib/gh-fetch.js, joinedText), one past CUT bytes cut
+// short and one whose read fails an error beside the others. A value is text,
+// bytes, an object sent as JSON, or a function called for one of these at each
+// read, which may be async.
 // The files are read live, so a test changes the page's GitHub by assigning to
 // gh.files. A file that is not there is GitHub's 404, and a save under a stale
 // sha its 409.
@@ -61,6 +64,8 @@ const REASONS = { 401: 'Bad credentials', 403: 'Forbidden', 404: 'Not Found', 40
 // and a view that asks twice is seen to.
 RealGH.MEMO_MS = 0;
 RealGH.BLOB_CACHE_CAP = 0;
+
+const CUT = 500e3;
 
 const bytesOf = (v) => v instanceof Uint8Array ? Buffer.from(v) : Buffer.from(typeof v === 'string' ? v : JSON.stringify(v, null, 2));
 // The sha git gives a file with this content, which is what GitHub reports.
@@ -168,8 +173,19 @@ export function fakeGH({ files = {}, answers = {}, methods = {} } = {}) {
         return { truncated: false, tree: [...held, ...[...folders].map((p) => ({ path: p, type: 'tree', mode: '040000', sha: blobSha(under + p) }))] };
       }
     }
+    if (r.full === '/graphql' && /^query (Blob|File)Texts\b/.test(r.body.query)) return texts(r.body.variables);
     unanswered.push(`${r.method} ${r.full}`);
     return refuse(404, `the fake GitHub has no answer for ${r.method} ${r.full}`);
+  }
+
+  async function texts({ owner, name, ...asked }) {
+    const repository = {}, errors = [];
+    for (const [slot, at] of Object.entries(asked)) {
+      const [ref, p] = at.split(/:(.*)/s), r = { method: 'GET', repo: owner + '/' + name, query: {}, ref: p ? ref : 'main', path: p ? 'contents/' + p : 'git/blobs/' + at };
+      repository[slot] = await answer({ ...r, full: '/repos/' + r.repo + '/' + r.path }).then(({ raw }) => ({ text: raw.subarray(0, CUT).toString('utf8'), byteSize: raw.length }),
+        (e) => { if (e.answer !== 404) errors.push({ path: ['repository', slot], message: e.message }); return null; });
+    }
+    return { data: { repository }, ...(errors.length && { errors }) };
   }
 
   async function send(url, init = {}) {

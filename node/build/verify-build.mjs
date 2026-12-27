@@ -27,12 +27,12 @@ if (!pagePath) {
 const baseName = path.basename(pagePath, path.extname(pagePath));
 
 function run(cmd, args) {
-  const r = spawnSync(cmd, args, { cwd: repoRoot, encoding: 'utf8' });
+  const r = spawnSync(cmd, args, { cwd: repoRoot, encoding: 'utf8', timeout: 150000, killSignal: 'SIGKILL' });   // as ui-recipes.mjs has it
   r.stdout = forwardTally(r.stdout);   // the render's GitHub API tally line
   if (r.status !== 0) {
     process.stdout.write(r.stdout || '');
     process.stderr.write(r.stderr || '');
-    throw new Error(`${cmd} ${args.join(' ')} exited ${r.status}`);
+    throw new Error(`${cmd} ${args.join(' ')} ${r.error ? r.error.message : 'exited ' + r.status}`);
   }
   return r.stdout;
 }
@@ -68,6 +68,7 @@ const builtLog = path.join(repoRoot, 'node/.preview', `${baseName}.build.shot.lo
 
 const checks = [];
 for (const p of [livePng, builtPng]) if (!existsSync(p)) checks.push(`missing render: ${path.relative(repoRoot, p)}`);
+if (checks.length) { console.log(`\nFAIL:\n- ${checks.join('\n- ')}`); process.exit(1); }
 
 const [liveScripts, builtScripts] = await Promise.all([okScripts(liveLog), okScripts(builtLog)]);
 const scriptsEqual = liveScripts.length && JSON.stringify(liveScripts) === JSON.stringify(builtScripts);

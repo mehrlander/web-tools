@@ -143,7 +143,9 @@ async function openPage(f, viewport, address) {
   await context.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());
     if (request.method() !== 'GET') {
-      f.writes.push(request.method() + ' ' + url.pathname);
+      // A GraphQL read is a POST too. Refused here, the page reads file by file.
+      const asks = url.pathname === '/graphql' && /^\s*(query\b|\{)/.test(request.postDataJSON()?.query || '');
+      if (!asks) f.writes.push(request.method() + ' ' + url.pathname);
       return route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"fixture is read-only"}' });
     }
     if (url.origin === origin) return route.continue();

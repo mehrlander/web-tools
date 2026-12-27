@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, until, repoRoot, captureAlpineErrors, fakeLayout, runLib } from './bootstrap.mjs';
+import { makeWindow, tick, until, repoRoot, captureAlpineErrors, fakeLayout, readerSettles, runLib } from './bootstrap.mjs';
 import { mountMap } from './map-fixture.mjs';
 
 // The address as the shell leaves it: a Context section is ?view=context.
@@ -201,6 +201,23 @@ test('a Map mounted again opens on the shell\'s tab, not on the one the page arr
   assert.equal(again.data.mapTab, 'forms');
   again.close();
   window.history.replaceState({}, '', held);
+});
+
+test('a tab read again is drawn again, and nothing of the page before it runs', async () => {
+  const m = await mount('', { mapTab: 'overview' });
+  await until(() => m.el.querySelector('[data-map-row]'), 'the tab');
+  const was = console.warn, said = [];
+  console.warn = (...a) => said.push(String(a[0]).split('\n')[0]);
+  try {
+    for (let n = 0; n < 2; n++) {
+      const old = m.el.querySelector('[data-map-row]');
+      m.data.reread();
+      await until(() => { const now = m.el.querySelector('[data-map-row]'); return now && now !== old; }, 'the tab again');
+      await readerSettles(m.el, { quiet: 60 });
+    }
+  } finally { console.warn = was; }
+  assert.deepEqual([...new Set(said)], []);
+  m.close();
 });
 
 test('Scheduled fills when a token lands after it opened', async () => {

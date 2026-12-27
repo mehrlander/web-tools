@@ -165,6 +165,26 @@ test('with no session known, the report has Copy and no link', async () => {
   assert.equal(area(w).querySelector('[data-look-session]'), null);
 });
 
+// A page the toss renderer shows gets lib/kits/land.js and look.js and no more
+// (pages/toss-render.html, withLook), so it has no window.copy. For two days a
+// tap on Copy there did nothing.
+test('Copy works on a page that has this kit and nothing else', async () => {
+  const { w } = realm();
+  delete w.copy;
+  let refuse = false, held = '';
+  Object.defineProperty(w.navigator, 'clipboard', { value: { writeText: async (t) => { if (refuse) throw new Error('NotAllowedError'); held = t; } } });
+  w.Look.start([step], { wait: 30, search: 0 });
+  await wait(120);
+  const tap = async () => { area(w).querySelector('[data-copy]').click(); await wait(20); };
+  await tap();
+  assert.match(held, /biennium-switch/);
+  assert.ok(area(w).querySelector('[data-copy] .ph-check'), 'and says so');
+  await wait(2000);
+  refuse = true;
+  await tap();
+  assert.equal(w.getSelection().toString(), area(w).querySelector('pre').textContent, 'refused, the report is selected');
+});
+
 test('a refused copy leaves the report selected', async () => {
   const { w } = realm('<main></main>', { refuse: true });
   w.Look.start([step], { wait: 30, search: 0, source: source(AGENT) });

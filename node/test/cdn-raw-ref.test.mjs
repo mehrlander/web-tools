@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { resolveCdn, REPO } from '../render/cdn.mjs';
+import { scratch } from './scratch-git.mjs';
 
 const raw = (refAndPath, ref = null) =>
   resolveCdn(`https://raw.githubusercontent.com/${REPO}/${refAndPath}`, repoRoot, ref, {});
@@ -62,4 +63,23 @@ test('a contents path that is not here answers 404', () => {
   assert.equal(r.status, 404, r.tag);
   assert.match(r.tag, /^MISS api /);
   assert.equal(JSON.parse(r.body).message, 'Not Found');
+});
+
+// The queries that read files' texts (lib/gh-fetch.js) get what the same files
+// get over REST, and any other query is refused.
+test('a joined read of texts is answered from the checkouts, null for a file that is not there', () => {
+  const dir = scratch('cdn-gql-'), root = path.join(dir, 'web-tools'), [owner, name] = REPO.split('/');
+  for (const [p, text] of [['web-tools/docs/a b.md', 'été'], ['other/.git/x', ''], ['other/s/one.json', '{}'], ['other/s/two.bin', Buffer.from([0xff])]]) {
+    mkdirSync(path.dirname(path.join(dir, p)), { recursive: true }); writeFileSync(path.join(dir, p), text);
+  }
+  const ask = (query, variables) => {
+    const r = resolveCdn('https://api.github.com/graphql', root, null, {}, JSON.stringify({ query, variables }));
+    return r.refused ? 'refused' : JSON.parse(r.body).data.repository;
+  };
+  const whole = (text, byteSize) => ({ text, byteSize, isTruncated: false });
+  assert.deepEqual(ask('query FileTexts(', { owner, name, t0: 'nowhere:docs/a b.md', t1: 'nowhere:docs/none.md' }), { t0: whole('été', 5), t1: null });
+  const { entries } = ask('query FolderTexts(', { owner, name: 'other', at: 'main:s' }).object;
+  assert.deepEqual(entries.map((e) => [e.name, e.object]), [['one.json', whole('{}', 2)], ['two.bin', whole(null, 1)]]);
+  assert.deepEqual(ask('query BlobTexts(', { owner, name: 'other', t0: entries[0].oid, t1: '0'.repeat(40) }), { t0: whole('{}', 2), t1: null });
+  assert.equal(ask('query BranchesDated(', { owner, name }), 'refused');
 });
