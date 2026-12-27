@@ -137836,11 +137836,11 @@ window.FabTuck = {\n\
 \n\
 \n\
 \n\
+\n\
  \n\
 \n\
 \n\
-\n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -137852,10 +137852,12 @@ window.FabTuck = {\n\
 \n\
  \n\
  \n\
-  const map = (root, text, from, skip) => {\n\
+ \n\
+\n\
+  const map = (root, text, from, skip, to = text.length) => {\n\
     const tags = [...root.querySelectorAll('.md-fence-lang')].map((t) => [t, t.parentNode]);\n\
     for (const [t] of tags) t.remove();\n\
-    window.Standoff.mapText(root, text, from, skip ? { skip } : {});\n\
+    window.Standoff.mapText(root, to < text.length ? text.slice(0, to) : text, from, skip ? { skip } : {});\n\
     for (const [t, p] of tags) p.appendChild(t);\n\
   };\n\
 \n\
@@ -137868,13 +137870,21 @@ window.FabTuck = {\n\
  \n\
   const ITEM = /^( *)([-*+]|\\d{1,9}[.)])(?:[ \\t]|$)/;\n\
   const DEPTH = ['', 'pl-6', 'pl-12', 'pl-18', 'pl-24'];\n\
+\n\
+  const linesAbove = function* (whole, at) {\n\
+    for (let e = whole.lastIndexOf('\\n', at - 1); at > 0 && e >= 0;) {\n\
+      const s = e > 0 ? whole.lastIndexOf('\\n', e - 1) : -1;\n\
+      yield whole.slice(s + 1, e);\n\
+      e = s;\n\
+    }\n\
+  };\n\
   const depthAt = (whole, at) => {\n\
     let ind = (ITEM.exec(whole.slice(at)) || ['', ''])[1].length, d = 0;\n\
-    const lines = whole.slice(0, at).split('\\n');\n\
-    for (let k = lines.length - 1; k >= 0 && ind > 0; k--) {\n\
-      const l = lines[k], li = l.length - l.trimStart().length;\n\
+    if (ind) for (const l of linesAbove(whole, at)) {\n\
+      const li = l.length - l.trimStart().length;\n\
       if (!l.trim()) continue;\n\
       if (ITEM.test(l) && li < ind) { d++; ind = li; } else if (li === 0) break;\n\
+      if (!ind) break;\n\
     }\n\
     return d;\n\
   };\n\
@@ -137885,11 +137895,9 @@ window.FabTuck = {\n\
 \n\
 \n\
   const listAbove = (whole, at) => {\n\
-    const lines = whole.slice(0, at).split('\\n');\n\
-    lines.pop();\n\
-    for (let k = lines.length - 1; k >= 0; k--) {\n\
-      if (!lines[k].trim()) return false;\n\
-      if (ITEM.test(lines[k])) return true;\n\
+    for (const l of linesAbove(whole, at)) {\n\
+      if (!l.trim()) return false;\n\
+      if (ITEM.test(l)) return true;\n\
     }\n\
     return false;\n\
   };\n\
@@ -137898,37 +137906,39 @@ window.FabTuck = {\n\
  \n\
  \n\
 \n\
- \n\
-  let defs = { whole: null, tail: '' };\n\
+\n\
+  const defs = [];\n\
   const defsTail = (whole) => {\n\
     if (whole == null) return '';\n\
-    if (defs.whole !== whole) {\n\
+    let held = defs.find((d) => d.whole === whole);\n\
+    if (!held) {\n\
       const d = whole.match(/^ {0,3}\\[[^\\]\\n]+\\]:[ \\t]*\\S.*$/gm) || [];\n\
-      defs = { whole, tail: d.length ? '\\n\\n' + d.join('\\n') + '\\n' : '' };\n\
+      defs.unshift(held = { whole, tail: d.length ? '\\n\\n' + d.join('\\n') + '\\n' : '' });\n\
+      defs.length = Math.min(defs.length, 2);\n\
     }\n\
-    return defs.tail;\n\
+    return held.tail;\n\
   };\n\
  \n\
  \n\
   let RAW = false;\n\
-  const rawHtml = (src, whole, at) => {\n\
-    const body = src.replace(/\\s+$/, '');\n\
-    const after = src.slice(body.length) + (whole != null && at != null ? whole.slice(at + src.length) : '\\n\\n');\n\
-    const gap = /^[ \\t]*\\r?\\n[ \\t]*\\r?\\n/.test(after);\n\
+  const gapAfter = (src, whole, at) => {\n\
+    const after = /\\s*$/.exec(src)[0] + (whole != null && at != null ? whole.slice(at + src.length) : '\\n\\n');\n\
+    return /^[ \\t]*\\r?\\n[ \\t]*\\r?\\n/.test(after) ? ' mb-[1.1em]' : '';\n\
+  };\n\
 \n\
  \n\
-    return '<div data-md-raw class=\"whitespace-pre-wrap break-words leading-[1.65] tracking-[-0.01em]'\n\
-      + (gap ? ' mb-[1.1em]' : '') + '\">' + window.esc(body) + '</div>';\n\
-  };\n\
+  const rawHtml = (src, cls) => '<div data-md-raw class=\"whitespace-pre-wrap break-words leading-[1.65] tracking-[-0.01em]'\n\
+    + cls + '\">' + window.esc(src.trimEnd()) + '</div>';\n\
  \n\
  \n\
   const textOf = (src) => (RAW ? src : window.mdDiff._textOf(src));\n\
-  const blockHtml = (src, whole, at) => {\n\
-    if (RAW) return rawHtml(src, whole, at);\n\
-    const m = ITEM.exec(src);\n\
-    if (!m) return window.mdDoc.html(src + defsTail(whole), { proseClass: '' });\n\
-    const n = m[1].length;\n\
-    const body = n ? src.split('\\n').map((l) => l.replace(new RegExp('^ {0,' + n + '}'), '')).join('\\n') : src;\n\
+\n\
+\n\
+ \n\
+\n\
+  const setting = (src, whole, at) => {\n\
+    if (RAW) return gapAfter(src, whole, at);\n\
+    if (!ITEM.test(src)) return '';\n\
     const known = whole != null && at != null;\n\
     const cls = [DEPTH[Math.min(known ? depthAt(whole, at) : 0, DEPTH.length - 1)]];\n\
     if (known) {\n\
@@ -137936,14 +137946,24 @@ window.FabTuck = {\n\
       if (listAbove(whole, at)) cls.push('[&>ul]:mt-0! [&>ol]:mt-0!');\n\
       if (nl >= 0 && ITEM.test(whole.slice(nl + 1))) cls.push('[&>ul]:mb-0! [&>ol]:mb-0!');\n\
     }\n\
-    return '<div data-md-item class=\"' + cls.join(' ').trim() + '\">' + window.mdDoc.html(body + defsTail(whole), { proseClass: '' }) + '</div>';\n\
+    return cls.join(' ').trim();\n\
+  };\n\
+  const blockHtml = (src, whole, at) => {\n\
+    const cls = setting(src, whole, at);\n\
+    if (RAW) return rawHtml(src, cls);\n\
+    const m = ITEM.exec(src);\n\
+    if (!m) return window.mdDoc.html(src + defsTail(whole), { proseClass: '' });\n\
+    const n = m[1].length;\n\
+    const body = n ? src.split('\\n').map((l) => l.replace(new RegExp('^ {0,' + n + '}'), '')).join('\\n') : src;\n\
+    return '<div data-md-item class=\"' + cls + '\">' + window.mdDoc.html(body + defsTail(whole), { proseClass: '' }) + '</div>';\n\
   };\n\
 \n\
   const render = (host, text) => {\n\
-    host.innerHTML = RAW ? rawHtml(text) : window.mdDoc.html(text, { proseClass: '' });\n\
+    host.innerHTML = RAW ? rawHtml(text, gapAfter(text)) : window.mdDoc.html(text, { proseClass: '' });\n\
     map(host, text, 0);\n\
     host.__cards = [];\n\
     host.__units = [];\n\
+    host.__drawn = null;\n\
   };\n\
 \n\
  \n\
@@ -138161,29 +138181,50 @@ window.FabTuck = {\n\
   const marked = (draw) => {\n\
     try { draw(); } catch (e) { window.__note?.(e, { where: 'kits/md-surface.js', why: 'A card shows its words without all its marks' }); }\n\
   };\n\
+ \n\
+ \n\
+  const drawnFrom = (r, text, base, mode) => {\n\
+    if (!Array.isArray(r)) {\n\
+      const src = text.slice(r.newRange.start, r.newRange.end);\n\
+      return setting(src, text, r.newRange.start) + '\\n' + src;\n\
+    }\n\
+    const side = (whole, key) => {\n\
+      const rs = r.map((e) => e[key]), own = rs.filter(Boolean);\n\
+      if (!own.length) return null;\n\
+      const a = Math.min(...own.map((x) => x.start)), b = Math.max(...own.map((x) => x.end));\n\
+      return [whole.slice(a, b), rs.map((x) => x && [x.start - a, x.end - a, setting(whole.slice(x.start, x.end), whole, x.start)])];\n\
+    };\n\
+    return JSON.stringify([mode, side(base, 'oldRange'), side(text, 'newRange')]);\n\
+  };\n\
+ \n\
+  const number = (wrap, u, i) => {\n\
+    wrap.dataset.mdUnit = u;\n\
+    if (i == null) { wrap.dataset.mdBlock = u; return; }\n\
+    wrap.dataset.mdCard = i;\n\
+    for (const b of wrap.querySelectorAll('[data-md-card-badge]')) { b.dataset.mdCardBadge = i; b.firstChild.data = i + 1; }\n\
+    for (const b of wrap.querySelectorAll('[data-md-card-read]')) b.dataset.mdCardRead = i + ':' + b.dataset.mdCardRead.split(':')[1];\n\
+    for (const b of wrap.querySelectorAll('[data-md-card-bar]')) b.dataset.mdCardBar = i;\n\
+  };\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
   const renderTracked = (host, text, base, actions) => {\n\
     const doc = host.ownerDocument;\n\
     const readings = host.__readings || (host.__readings = {});\n\
-    host.innerHTML = '';\n\
-    const runs = runsOf(base, text);\n\
+    const runs = runsOf(base, text), placed = [];\n\
     const cards = [], keys = [];\n\
-    for (const [u, r] of runs.entries()) {\n\
+    const drawBlock = (r) => {\n\
       const wrap = doc.createElement('div');\n\
-      wrap.dataset.mdUnit = u;\n\
-      if (!Array.isArray(r)) {\n\
-        wrap.innerHTML = blockHtml(text.slice(r.newRange.start, r.newRange.end), text, r.newRange.start);\n\
-        map(wrap, text, r.newRange.start);\n\
-\n\
- \n\
-        wrap.dataset.mdBlock = u;\n\
-        host.appendChild(wrap);\n\
-        continue;\n\
-      }\n\
-      const i = cards.length;\n\
-      cards.push(r);\n\
-      keys.push(keyOf(r, i));\n\
-      const modes = modesOf(r);\n\
-      const mode = modes.includes(readings[keys[i]]) ? readings[keys[i]] : 'inline';\n\
+      wrap.innerHTML = blockHtml(text.slice(r.newRange.start, r.newRange.end), text, r.newRange.start);\n\
+      map(wrap, text, r.newRange.start, '', r.newRange.end);\n\
+      return wrap;\n\
+    };\n\
+    const drawCard = (r, i, modes, mode) => {\n\
+      const wrap = doc.createElement('div');\n\
 \n\
 \n\
  \n\
@@ -138202,12 +138243,11 @@ window.FabTuck = {\n\
         }\n\
       };\n\
       wrap.className = CARD + ' ' + EDGE(hue(mode), mode === 'inline' ? 30 : 70);\n\
-      wrap.dataset.mdCard = i;\n\
       wrap.style.touchAction = 'pan-y';\n\
       const badge = doc.createElement('button');\n\
       badge.className = PILL + ' left-1 px-2.5 py-[3.5px] font-medium tabular-nums cursor-pointer';\n\
-      badge.textContent = String(i + 1);\n\
-      badge.dataset.mdCardBadge = i;\n\
+      badge.textContent = '0';\n\
+      badge.dataset.mdCardBadge = '';\n\
       badge.dataset.mdUi = '';\n\
       wrap.appendChild(badge);\n\
       if (modes.length > 1) {\n\
@@ -138220,7 +138260,7 @@ window.FabTuck = {\n\
           const b = doc.createElement('button');\n\
           b.className = stopCls(m, m === mode);\n\
           b.textContent = m;\n\
-          b.dataset.mdCardRead = i + ':' + m;\n\
+          b.dataset.mdCardRead = ':' + m;\n\
           b.dataset.mdUi = '';\n\
           stops.appendChild(b);\n\
         }\n\
@@ -138236,7 +138276,7 @@ window.FabTuck = {\n\
           + 'rounded-full border border-amber-400 bg-base-100 '\n\
           + 'transition-[opacity,scale] duration-200 ease-[cubic-bezier(.34,1.56,.64,1)] motion-reduce:transition-none '\n\
           + 'text-[13px] leading-none select-none whitespace-nowrap';\n\
-        bar.dataset.mdUi = ''; bar.dataset.mdCardBar = i;\n\
+        bar.dataset.mdUi = ''; bar.dataset.mdCardBar = '';\n\
         actions.forEach((a, k) => {\n\
           if (k) bar.appendChild(Object.assign(doc.createElement('span'), { className: 'w-px h-3 bg-amber-300' }));\n\
           const b = doc.createElement('button');\n\
@@ -138307,7 +138347,7 @@ window.FabTuck = {\n\
             const body = layer.appendChild(doc.createElement('div'));\n\
             body.innerHTML = newHtml[k];\n\
             for (const c of B.closed) if (c.k === k) marked(() => seamAt(body, c.n + 1));\n\
-            if (live) map(body, text, e.newRange.start, '[data-md-ui]');\n\
+            if (live) map(body, text, e.newRange.start, '[data-md-ui]', e.newRange.end);\n\
           });\n\
         } else if (!nws.length) {\n\
           for (const e of r) {\n\
@@ -138332,10 +138372,9 @@ window.FabTuck = {\n\
           const was = olds.map((e) => e.old).join('\\n\\n');\n\
           marked(() => window.mdDiff.mark(layer, window.mdDiff.runs(was ? textOf(was) : '', layer.textContent)));\n\
           for (const c of B.closed) marked(() => seamAt(bodies[c.k], c.n + 1, 'closed'));\n\
-          if (live) bodies.forEach((body, k) => map(body, text, nws[k].newRange.start, 'del, [data-md-ui]'));\n\
+          if (live) bodies.forEach((body, k) => map(body, text, nws[k].newRange.start, 'del, [data-md-ui]', nws[k].newRange.end));\n\
         }\n\
       }\n\
-      host.appendChild(wrap);\n\
  \n\
  \n\
  \n\
@@ -138357,11 +138396,9 @@ window.FabTuck = {\n\
       const open = () => {\n\
         if (!held && !shown && !stage.__asked && at > 0 && stage.scrollLeft < 1) stage.scrollLeft = at * stage.clientWidth;\n\
       };\n\
-      open();\n\
       const win = doc.defaultView;\n\
       const raf = win.requestAnimationFrame ? (f) => win.requestAnimationFrame(f) : (f) => win.setTimeout(f, 16);\n\
-      raf(() => { open(); raf(open); });\n\
-      win.setTimeout(open, 150);\n\
+      placed.push(() => { open(); raf(() => { open(); raf(open); }); win.setTimeout(open, 150); });\n\
       const others = (hide) => { shown = !hide; for (const l of stage.querySelectorAll('[data-md-off]')) l.classList.toggle('invisible', hide); };\n\
  \n\
 \n\
@@ -138378,7 +138415,7 @@ window.FabTuck = {\n\
       const take = (k) => {\n\
         clearTimeout(quiet);\n\
         if (modes[k] !== lit) light(lit = modes[k]);\n\
-        if (modes[k] !== mode) host.dispatchEvent(new doc.defaultView.CustomEvent('md-card-reading', { detail: { i, mode: modes[k] } }));\n\
+        if (modes[k] !== mode) host.dispatchEvent(new doc.defaultView.CustomEvent('md-card-reading', { detail: { i: +wrap.dataset.mdCard, mode: modes[k] } }));\n\
         else others(true);\n\
       };\n\
       const glide = () => {\n\
@@ -138434,7 +138471,52 @@ window.FabTuck = {\n\
       }, { passive: true });\n\
       stage.addEventListener('touchend', () => { held = false; if (!glide()) settle(); }, { passive: true });\n\
       stage.addEventListener('touchcancel', () => { held = false; settle(); }, { passive: true });\n\
+      return wrap;\n\
+    };\n\
+\n\
+ \n\
+\n\
+    const shared = JSON.stringify([RAW, defsTail(text), defsTail(base), actions || null]);\n\
+    const had = host.__drawn, kept = had && had.shared === shared && had.runs.length === host.childElementCount\n\
+      && had.runs.every((d) => d.wrap.parentNode === host) ? had.runs : [];\n\
+    host.__drawn = null;\n\
+    const next = runs.map((r) => {\n\
+      if (!Array.isArray(r)) return { r, i: null, at: r.newRange.start, from: drawnFrom(r, text, base) };\n\
+      const i = cards.length, modes = modesOf(r), first = r.find((e) => e.newRange);\n\
+      cards.push(r);\n\
+      keys.push(keyOf(r, i));\n\
+      const mode = modes.includes(readings[keys[i]]) ? readings[keys[i]] : 'inline';\n\
+      return { r, i, modes, mode, at: first ? first.newRange.start : 0, from: drawnFrom(r, text, base, mode) };\n\
+    });\n\
+ \n\
+    let a = 0, z = 0;\n\
+    while (a < kept.length && a < next.length && kept[a].from === next[a].from) next[a].was = kept[a++];\n\
+    while (z < kept.length - a && z < next.length - a && kept[kept.length - 1 - z].from === next[next.length - 1 - z].from) {\n\
+      next[next.length - 1 - z].was = kept[kept.length - 1 - z]; z++;\n\
     }\n\
+    for (let n = a, k = a; n < next.length - z; n++) {\n\
+      const j = kept.findIndex((d, x) => x >= k && x < kept.length - z && d.from === next[n].from);\n\
+      if (j >= 0) { next[n].was = kept[j]; k = j + 1; }\n\
+    }\n\
+    const stay = new Set(next.map((d) => d.was));\n\
+    if (!kept.length) host.textContent = '';\n\
+    for (const d of kept) if (!stay.has(d)) d.wrap.remove();\n\
+    let after = host.firstChild;\n\
+    next.forEach((d, u) => {\n\
+      if (d.was) {\n\
+        d.wrap = d.was.wrap;\n\
+        const by = d.at - d.was.at;\n\
+        if (by) for (const sp of d.wrap.querySelectorAll('[data-src]')) sp.dataset.src = +sp.dataset.src + by;\n\
+        after = d.wrap.nextSibling;\n\
+      } else {\n\
+        d.wrap = d.i == null ? drawBlock(d.r) : drawCard(d.r, d.i, d.modes, d.mode);\n\
+        host.insertBefore(d.wrap, after);\n\
+      }\n\
+      if (!d.was || d.was.u !== u || d.was.i !== d.i) number(d.wrap, u, d.i);\n\
+      d.u = u;\n\
+    });\n\
+    for (const f of placed) f();\n\
+    host.__drawn = { shared, runs: next.map(({ wrap, from, at, u, i }) => ({ wrap, from, at, u, i })) };\n\
     host.__cards = cards;\n\
     host.__cardKeys = keys;\n\
 \n\
@@ -138561,14 +138643,14 @@ window.FabTuck = {\n\
     const key = (RAW ? 'raw\\u0000' : '') + text + '\\u0000' + (track ? o.base + '\\u0000' + JSON.stringify(host.__readings || {}) : '');\n\
     if (host.__mdKey !== key) {\n\
 \n\
-\n\
-\n\
+ \n\
+ \n\
+      const sel = doc.getSelection && doc.getSelection();\n\
+      if (sel && sel.rangeCount && (host.contains(sel.anchorNode) || host.contains(sel.focusNode))) sel.removeAllRanges();\n\
+ \n\
 \n\
  \n\
-      const hold = host.offsetHeight;\n\
-      if (hold) host.style.minHeight = hold + 'px';\n\
       if (track) renderTracked(host, text, o.base, o.cardActions); else render(host, text);\n\
-      host.style.minHeight = '';\n\
       host.__mdKey = key; host.__mdText = text; host.__index = null;\n\
     }\n\
     const r = o.range;\n\

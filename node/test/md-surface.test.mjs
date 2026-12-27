@@ -369,3 +369,74 @@ test('block by block, an unchanged document is one unit per block, and a referen
   window.MdSurface.paint(host, { text, base: text, track: true, overlay: window.document.getElementById('box') });
   assert.equal(host.querySelectorAll('[data-md-block]').length, 0, 'without `blocks` an unchanged document still renders whole');
 });
+
+// ── An edit redraws what it changed, and nothing else ──────────────────────
+const MIXED = ['# Title', 'See [the guide][g], **bold** and `code`.', '- one\n- two\n  - two and a half\n    more of it\n- three', '1. first\n2. second', '> quoted\n> twice',
+  '```js\nconst a = 1;\n\nconst b = 2;\n```', '| a | b |\n|---|---|\n| 1 | x &amp; y |', 'A line\nwrapped &mdash; with an entity.', '---', 'Same words.', '## Second', 'Same words.', '* star\n* star', 'Last <b>words</b>.', '[g]: https://example.com/guide'].join('\n\n') + '\n';
+const paintTracked = (at, o) => window.MdSurface.paint(at, { track: true, blocks: true, overlay: window.document.getElementById('box'), cardActions: [{ act: 'remove', text: 'remove' }], ...o });
+const unitWith = (words) => [...host.querySelectorAll('[data-md-unit]')].find((el) => el.textContent.includes(words));
+
+test('a letter typed redraws its own block, and a change to how the blocks divide redraws those it changed', () => {
+  const start = (text) => { host.__mdKey = host.__mdText = null; host.__readings = {}; host.textContent = ''; paintTracked(host, { text, base: MIXED }); };
+  // The elements an edit put in: every other one is the one that was there.
+  const redrawn = (text) => { const had = new Set(host.children); paintTracked(host, { text, base: MIXED }); return [...host.children].filter((el) => !had.has(el)).map((el) => el.textContent.replace(/\s+/g, ' ').trim()); };
+  const put = (text, words, s) => { const i = text.indexOf(words) + words.length; return text.slice(0, i) + s + text.slice(i); };
+  start(MIXED);
+  let text = put(MIXED, 'A line', 'x');
+  assert.equal(redrawn(text).length, 1, 'the first letter makes the block a card');
+  const last = unitWith('Last words'), code = unitWith('const b'), at = +last.querySelector('[data-src]').dataset.src;
+  for (const c of 'abc') assert.equal(redrawn(text = put(text, 'A line', c)).length, 1, 'and each after it draws that card again');
+  assert.deepEqual([unitWith('Last words'), +last.querySelector('[data-src]').dataset.src], [last, at + 3], 'a block below keeps its element, its offsets moved');
+  assert.equal(redrawn(text = put(text, 'const b', 'c')).length, 1, 'a letter in code draws the code');
+  assert.notEqual(unitWith('const bc'), code);
+  assert.equal(redrawn(put(text, '- one', ' more')).length, 1, 'a letter in an item draws the item');
+  const open = redrawn(text.replace('A line', '```\nA line'));
+  assert.ok(open.length < 4 && open.some((t) => /Same words.*Second.*Same words/.test(t)), 'a fence opened takes in what follows, as one card');
+  assert.ok(host.contains(unitWith('const bc')), 'and what stands above it stays');
+});
+
+test('after each of several hundred random edits the document is what a drawing from nothing gives', (t) => {
+  // jsdom's selector engine puts its listeners on the window again for each document
+  // DOMPurify parses, thousands here, and each addition looks through them all.
+  t.mock.method(window, 'addEventListener', () => {});
+  let seed = 20261227;
+  const rand = (n) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return Math.floor(seed / 2 ** 32 * n); };
+  const pick = (a) => a[rand(a.length)], S = window.MdSurface;
+  const BITS = ['\n', '\n\n', '\n\n\n', ' ', '```\n', '```', '- ', '\n- new', '\n  - deeper', '\n3. third', '# ', '> ', '**', '`', '_', '|', '---', '&amp;', '[g]', '[g]: https://example.com/other\n', '<b>', 'é🔷',
+    'Pasted one.\n\nPasted two.\n\n- a\n- b\n', '\n\nSame words.\n\n', '| c | d |\n|---|---|\n| 3 | 4 |\n'];
+  let base = MIXED, text = MIXED, raw = false, caret = 40, kept = 0, whole = 0;
+  const past = [], future = [];
+  host.__mdKey = null; host.__readings = {};
+  const does = {
+    type: () => 'abcdefg '[rand(8)], paste: () => pick(BITS),
+    cut: () => { const e = Math.min(text.length, caret + 1 + rand(rand(4) ? 6 : 90)); text = text.slice(0, caret) + text.slice(e); },
+    back: () => { const r = S.backspace(text, caret) || { text: text.slice(0, Math.max(0, caret - 1)) + text.slice(caret), caret: Math.max(0, caret - 1) }; ({ text, caret } = S.tidy(r.text, r.caret) || r); },
+    enter: () => { ({ text, caret } = S.enter(text, caret)); },
+    move: () => { caret = rand(text.length + 1); },
+    carry: () => { const a = rand(text.length), b = Math.min(text.length, a + rand(60)), s = text.slice(a, b), rest = text.slice(0, a) + text.slice(b), i = rand(rest.length + 1); text = rest.slice(0, i) + s + rest.slice(i); },
+    line: () => { const L = text.split('\n'), k = rand(L.length); L.splice(k, 1, ...pick([[], ['  ' + L[k]], [L[k].replace(/^  /, '')], [L[k], '']])); text = L.join('\n'); },
+    undo: () => { if (past.length) { future.push(text); text = past.pop(); } }, redo: () => { if (future.length) { past.push(text); text = future.pop(); } },
+    reading: () => { const n = S.cards(host).length; if (n) { const i = rand(n); S.setReading(host, i, pick(S.cardModes(host, i))); } },
+    raw: () => { raw = !raw; }, apply: () => { base = rand(2) ? text : base.slice(0, rand(base.length)) + text.slice(rand(text.length)); }, fresh: () => { text = base; },
+  };
+  const ODDS = Object.entries({ type: 12, paste: 7, cut: 4, back: 5, enter: 3, move: 6, carry: 2, line: 6, undo: 4, redo: 2, reading: 5, raw: 1, apply: 1, fresh: 3 }).flatMap(([k, n]) => Array(Math.ceil(n * 3)).fill(k));
+  for (let n = 0; n < 500; n++) {
+    const what = pick(ODDS), was = text, had = new Set(host.children), said = does[what]();
+    if (typeof said === 'string') { text = text.slice(0, caret) + said + text.slice(caret); caret += said.length; }
+    if (text !== was && what !== 'undo' && what !== 'redo') { past.push(was); future.length = 0; }
+    caret = Math.min(caret, text.length);
+    paintTracked(host, { text, base, raw });
+    const clean = window.document.createElement('div').appendChild(window.document.createElement('div'));
+    Object.assign(clean, { __readings: { ...host.__readings }, __mdText: text });   // a new text would end each look back
+    paintTracked(clean, { text, base, raw });
+    const why = `edit ${n}, ${what}: ${JSON.stringify(text.slice(Math.max(0, caret - 40), caret))}`;
+    assert.equal(host.innerHTML, clean.innerHTML, why);
+    for (const k of ['__units', '__cards', '__cardKeys']) assert.deepEqual(host[k], clean[k], why);
+    for (const i of [caret, rand(text.length), text.length]) for (const side of ['start', 'end']) {
+      const [p, q] = [host, clean].map((h) => { const d = S.domPoint(h, i, side); return d && [d.node.data, d.offset, S.offsetOf(h, d.node, d.offset, side)]; });
+      assert.deepEqual(p, q, why + `, at ${i}`);
+    }
+    for (const el of host.children) if (had.has(el)) kept++; else whole++;
+  }
+  assert.ok(kept > 4 * whole, `most blocks keep their element (${kept} kept, ${whole} drawn)`);
+});
