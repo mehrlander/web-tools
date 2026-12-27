@@ -55,7 +55,7 @@
     await import('../dist/web-tools.js');
   } } catch (e) {
     // The library says what else did not load (lib/gh-auth.js), once it is here.
-    document.body.innerHTML = '<p role="alert" style="margin:2rem 1rem;font:16px/1.5 system-ui,sans-serif"> <button onclick="location.reload()">Reload</button></p>';
+    document.body.innerHTML = '<p role="alert" class="mx-4 my-8 font-sans text-base"> <button onclick="location.reload()">Reload</button></p>';
     document.body.firstChild.prepend('This page could not start: ' + (e?.message || e));
     throw e;
   }
