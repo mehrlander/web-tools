@@ -1033,7 +1033,8 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     // underline, whichever of the two it would otherwise be.
     const usable = (ls, o) => new Set(window.pdf.geom.usable(ls.map(l => l.source), o).map(l => l.id));
     const kept = new Set([...usable(lines.h, 'h'), ...usable(lines.v, 'v')]);
-    const kind = l => l.source.role ? 'decor' : kept.has(l.source.id) ? 'rules' : 'unused';
+    // A dot of a leader row can pass for a strike, so a role needs some length.
+    const kind = l => l.source.role && l.source.x2 - l.source.x1 >= 3 ? 'decor' : kept.has(l.source.id) ? 'rules' : 'unused';
     counts.rules = counts.unused = counts.decor = 0;
     for (const l of [...lines.h, ...lines.v]) {
       const k = kind(l);
