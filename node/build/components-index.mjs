@@ -33,8 +33,9 @@
 //              file-browser mounts the other two, so it alone leads Files.
 //              A component that leads a view draws that view whole; one a
 //              route names without leading is a piece inside it
-//   loads      how many other files under lib/, pages/ and app/ name its load
-//              path (alpineComponents/<name>.js)
+//   loads      how many other files under lib/, pages/ and app/ write its load
+//              path (alpineComponents/<name>.js) as a string, outside a
+//              comment
 //   mounts     how many files there mount it: one of its names opens an x-data
 //              value, or a parts table's row names it (mountTest). A component
 //              that draws its own root is loaded and never mounted by name, so
@@ -85,6 +86,7 @@ import { writeCsv, parseCsv } from './registries-load.mjs';
 import { matcher } from './needles.mjs';
 import { headlineOf } from './kits-index.mjs';
 import { countLines } from './counts.mjs';
+import { stripComments } from './docs-reach.mjs';
 import { isMain, repoRoot } from '../repo-root.mjs';
 
 // Fixed here so a restamp cannot reorder the file.
@@ -279,6 +281,8 @@ export function deriveComponents(root) {
   const namesBy = new Map(comps.map(rel => [rel, namesOf(srcOf.get(rel))]));
   const texts = [...sources.values()];
   const paths = [...sources.keys()];
+  const cut = new Map();
+  const bare = (i) => cut.get(i) ?? cut.set(i, stripComments(texts[i])).get(i);
   const holders = matcher([
     ...comps.map(rel => 'alpineComponents/' + path.posix.basename(rel)),
     ...[...namesBy.values()].flat(),
@@ -290,7 +294,8 @@ export function deriveComponents(root) {
     const names = namesBy.get(rel);
     const mounted = mountTest(names);
     const load = 'alpineComponents/' + base;
-    const loads = holders.get(load).filter(i => paths[i] !== rel).length;
+    const quoted = new RegExp(`['"\`]${load.replace(/\./g, '\\.')}['"\`]`);
+    const loads = holders.get(load).filter(i => paths[i] !== rel && quoted.test(bare(i))).length;
     const candidates = [...new Set(names.flatMap(n => holders.get(n)))].sort((a, b) => a - b);
     const mounters = candidates.filter(i => paths[i] !== rel && mounted(texts[i])).map(i => paths[i]);
     const mounts = mounters.length;

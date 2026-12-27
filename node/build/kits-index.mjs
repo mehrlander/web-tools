@@ -28,7 +28,8 @@
 //   users      how many other files under lib/, pages/, app/ and
 //              docs/prototypes/ load the kit:
 //              their code names its load path (kits/<name>.js, or
-//              ../<name>.js in a demo) outside a comment, or the app's
+//              ../<name>.js in a demo) outside a comment, or builds it from
+//              a list or table of names (builtLoads), or the app's
 //              bundle lists it (build-app.mjs); the demo counts, the kit
 //              itself does not
 //   used_by    those files, `;`-joined, so a reader can tell which pages
@@ -120,6 +121,47 @@ function appSet(repoRoot) {
   return new Set([...read(repoRoot, 'app/index.html').matchAll(/^ {2}await gh\.load\('(kits\/[\w-]+\.js)'/gm)].map(m => m[1]));
 }
 
+// The text of the bracketed literal that opens at or after `at`.
+function literalAt(code, at) {
+  const from = code.slice(at).search(/\S/) + at;
+  if (!'[{'.includes(code[from])) return '';
+  let depth = 0, quote = '';
+  for (let i = from; i < code.length; i++) {
+    const c = code[i];
+    if (quote) { if (c === '\\') i++; else if (c === quote) quote = ''; }
+    else if ('\'"`'.includes(c)) quote = c;
+    else if ('[{'.includes(c)) depth++;
+    else if (']}'.includes(c) && !--depth) return code.slice(from, i + 1);
+  }
+  return '';
+}
+
+/**
+ * The kits whose load path a file joins from a name as it runs, as in
+ * gh.load('kits/' + kit + '.js'), _need(`kits/${kit}.js`) or a table's
+ * 'kits/' + KITS[name] + '.js'. The names are the strings of the list the loop
+ * runs over, or of the table, written there or in a const of the file; a name
+ * that comes from anywhere else is not read.
+ * @param {string} code a file's text, its comments cut
+ * @param {Set<string>} names every kit's basename, without .js
+ * @returns {Set<string>} load paths, kits/<name>.js
+ */
+export function builtLoads(code, names) {
+  const out = new Set(), read = text => { for (const m of text.matchAll(/(["'`])([\w-]+)(?:\.js)?\1/g)) if (names.has(m[2])) out.add('kits/' + m[2] + '.js'); };
+  const held = v => { for (const m of code.matchAll(new RegExp('\\b(?:const|let|var)\\s+' + v.replace(/\$/g, '\\$&') + '\\s*=', 'g'))) read(literalAt(code, m.index + m[0].length)); };
+  for (const m of code.matchAll(/(?:\bload|\b_need|\b_selfLoad)\(\s*(?:["'`]kits\/["'`]\s*\+\s*|`kits\/\$\{\s*)([A-Za-z_$][\w$]*)(\s*\[)?/g)) {
+    if (m[2]) { held(m[1]); continue; }
+    // The nearest loop before the call that names the variable.
+    let loop = null;
+    for (const f of code.slice(0, m.index).matchAll(/\bfor\s*\(\s*(?:const|let|var)\s+([^;()]*?)\s+of\s+/g))
+      if (f[1].match(/[\w$]+/g)?.includes(m[1])) loop = f;
+    if (!loop) continue;
+    const at = loop.index + loop[0].length, of = code.slice(at).match(/^(?:Object\.\w+\(\s*)?([A-Za-z_$][\w$]*)/);
+    if (of) held(of[1]); else read(literalAt(code, at));
+  }
+  return out;
+}
+
 /**
  * Derive every row.
  * @param {string} repoRoot
@@ -142,9 +184,11 @@ export function deriveKits(repoRoot) {
   // A comment that names a kit loads nothing. A demo loads its kit beside it.
   const code = names.map(f => stripComments(f.startsWith('lib/kits/demos/') ? sources.get(f).replace(/(["'])\.\.\/([\w-]+\.js)/g, '$1kits/$2') : sources.get(f)));
   const holders = matcher(kits.map(rel => 'kits/' + path.posix.basename(rel))).within(code);
+  const kitNames = new Set(kits.map(rel => path.posix.basename(rel, '.js')));
+  code.forEach((text, i) => { for (const load of builtLoads(text, kitNames)) if (!holders.get(load).includes(i)) holders.get(load).push(i); });
   // The app's bundle carries the kits it loads ahead and those build-app.mjs lists, so the page that
   // loads the bundle loads them, with no path of its own to say so.
-  const bundled = new Set([...AHEAD, ...read(repoRoot, 'node/build/build-app.mjs').matchAll(/['"](kits\/[\w-]+\.js)['"]/g)].map(m => m[1]));
+  const bundled = new Set([...AHEAD, ...[...read(repoRoot, 'node/build/build-app.mjs').matchAll(/['"](kits\/[\w-]+\.js)['"]/g)].map(m => m[1])]);
   const inTests = matcher(kits.map(rel => path.posix.basename(rel))).present(tests);
 
   return kits.map(rel => {

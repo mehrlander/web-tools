@@ -131,6 +131,9 @@ const titleOf = src => (src.match(/<title>([^<]*)<\/title>/i)?.[1] ?? '').trim()
 // a promise it cannot keep. Listed by path rather than sniffed, since "has a
 // location.replace" would also catch a real page that routes on boot.
 const SKIP = new Set(['show-repo/show-repo.html']);
+// A stub the index and pages.csv leave out while pages/README.md, whose rows
+// change only with the owner's approval, still lists it.
+const README_ONLY = new Set(['data-view.html']);
 
 // Read title once per page; carry the metadata both outputs need. Each entry's
 // `rel` is its virtual path (grouping/thumb key); href/viewUrl/codeUrl resolve
@@ -214,7 +217,7 @@ function buildGroups() {
   });
   const groupsMap = new Map();
   for (const m of meta) {
-    if (m.rel === 'index.html') continue;
+    if (m.rel === 'index.html' || README_ONLY.has(m.rel)) continue;
     const dir = path.dirname(m.rel) === '.' ? '' : path.dirname(m.rel);
     (groupsMap.get(dir) ?? groupsMap.set(dir, []).get(dir)).push(toItem(m));
   }

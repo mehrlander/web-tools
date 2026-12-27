@@ -147,7 +147,7 @@
     <span id="upBtn" class="chip cursor-pointer hover:border-black/20 hidden" data-title-tip="Up one level (Backspace)">
       <i class="ph ph-arrow-elbow-left-up"></i> up
     </span>
-    <button type="button" id="railBtn" class="chip cursor-pointer hover:border-black/20 md:hidden inline-flex items-center gap-1" aria-expanded="false" aria-controls="rail" data-title-tip="This view, file types and the largest files">
+    <button type="button" id="railBtn" class="max-md:hidden chip cursor-pointer hover:border-black/20 md:hidden inline-flex items-center gap-1" aria-expanded="false" aria-controls="rail" data-title-tip="This view, file types and the largest files">
       <i class="ph ph-sidebar-simple"></i> details
     </button>
   </div>
@@ -739,8 +739,13 @@ function renderMatchChip() {
   } else { chip.classList.add('hidden'); if (S.root) overlay(''); }
 }
 
+// No headings over an empty rail, and no phone button for a rail that is not drawn.
+function showRail(on) {
+  $('rail').classList.toggle('invisible', !on);
+  $('railBtn').classList.toggle('max-md:hidden', !on);
+}
 function refresh() {
-  $('rail').classList.toggle('invisible', !S.root);   // no headings over an empty rail
+  showRail(!!S.root);
   S.matchCount = (S.search || S.catFilter) && S.viewRoot ? countMatches(S.viewRoot) : 0;
   buildScene();
   renderCrumbs();
@@ -1077,7 +1082,7 @@ async function loadRepo(repo, ref, deepPath) {
     refresh();
   } catch (e) {
     console.error('loadRepo:', e);
-    $('rail').classList.add('invisible');
+    showRail(false);
     if (e?.status === 403 || e?.status === 404) {
       return readFailed(e.status === 403 ? 'GitHub refused: rate limit or access' : 'Repo or ref not found', window.RepoAddress.github.repo(repo), repo);
     }
@@ -1281,7 +1286,7 @@ async function loadConstellation(prefetchedPayload, opts = {}) {
     console.error('loadConstellation:', e);
     S.constellation = null; S.root = null; S.viewRoot = null;
     renderStats();
-    $('rail').classList.add('invisible');
+    showRail(false);
     if (e?.status === 401 || e?.status === 404) {
       return readFailed(hasToken() ? 'Snapshot not found' : 'Constellation snapshot', constBlobUrl(), CONSTELLATION_STORE + '@' + CONSTELLATION_REF);
     }
