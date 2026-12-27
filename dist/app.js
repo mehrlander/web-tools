@@ -107916,7 +107916,7 @@ window.FabGuide = {\n\
 \n\
                         <template x-if=\"logged\">\n\
                           <section data-page-log class=\"flex flex-col gap-3 text-[14px] leading-6\">\n\
-                            <div class=\"flex items-center gap-2\">\n\
+                            <div class=\"sticky top-0 z-10 flex items-center gap-2 bg-base-100 py-1\">\n\
                               <h3 class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold\">Living history</h3>\n\
                               <button x-show=\"refPinned\" type=\"button\" @click=\"openVersion('')\" data-page-log-today\n\
                                       class=\"btn btn-xs max-sm:h-11 ml-auto\"><i class=\"ph ph-arrow-u-up-left\" aria-hidden=\"true\"></i>Back to today</button>\n\
@@ -108582,7 +108582,8 @@ window.FabGuide = {\n\
           });\n\
           this.pageLog = { now: doc.now, story: doc.story.map(c => ({ ...c, text: c.text.map(words) })) };\n\
  \n\
-          if (this.refPinned) this.$nextTick(() => document.querySelector('[data-page-log-version][aria-current]')?.scrollIntoView?.({ block: 'center' }));\n\
+\n\
+          if (this.refPinned) setTimeout(() => document.querySelector('[data-page-log-version][aria-current]')?.scrollIntoView?.({ block: 'center' }), 400);\n\
         } catch (e) {\n\
           if (this._logFor !== key) return;\n\
           this._logFor = ''; this.pageLog = null;\n\
