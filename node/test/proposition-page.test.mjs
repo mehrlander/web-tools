@@ -32,19 +32,18 @@ const landed = hold(4, 1, 'docs/text-tools.md', [{ from: PASSAGE, to: 'z' }], { 
 const elsewhere = hold(5, 1, 'docs/fab.md', [{ from: PASSAGE, to: 'z' }]);
 const all = [prop(1, [one]), prop(2, [clash]), prop(3, [beside]), prop(4, [landed], { status: 'released' }), prop(5, [elsewhere])];
 
-test('propositions on the same document: one that edits the same passage first, then open, then landed', () => {
+test('propositions on the same document: the open ones, then the landed, and an edit to the same passage is no warning', () => {
   const d = page(all, [one, clash, beside, landed, elsewhere]);
   assert.deepEqual(shown(d, 'doc'), [['doc:1-1', '']]);
-  assert.deepEqual(shown(d, 'props'), [['prop:2', 'clash'], ['prop:3', 'pending'], ['prop:4', 'done']]);
-  assert.equal(d.standing.text, 'Overlaps 2');
-  assert.deepEqual(counts(d), [['props', 3, true], ['history', 2, false]].map((x) => (x[0] === 'history' ? ['history', d.history.length, false] : x)));
-  assert.equal(d.rivals(d.held[0], d.held[0].edits[0]).map((v) => v.x.id).join(), 'prop:2', 'the overlap is told at the edit it is about, and a landed one is not one');
+  assert.deepEqual(shown(d, 'props'), [['prop:3', 'pending'], ['prop:2', 'pending'], ['prop:4', 'done']]);
+  assert.equal(d.standing.text, '');
+  assert.deepEqual(counts(d), [['props', 3, false], ['history', d.history.length, false]]);
 });
 
-test('what it needs comes before an overlap at the foot, and a landed need is done', () => {
+test('the foot names what it needs, and a landed need is done', () => {
   const waiting = page([prop(1, [one], { needs: ['3', '4'] }), ...all.slice(1)], [one, clash, beside, landed]);
   assert.deepEqual(shown(waiting, 'needs'), [['prop:3', 'pending'], ['prop:4', 'done']]);
-  assert.deepEqual(shown(waiting, 'props'), [['prop:2', 'clash']], 'a need is not listed twice');
+  assert.deepEqual(shown(waiting, 'props'), [['prop:2', 'pending']], 'a need is not listed twice');
   assert.equal(waiting.standing.text, 'Waits on Title 3');
   const met = page([prop(1, [one], { needs: ['4'] }), all[3]], [one, landed]);
   assert.equal(met.standing.text, '', 'nothing outstanding says nothing');
