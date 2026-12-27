@@ -23,6 +23,7 @@ const FAB_BOOT = { fab: 'fab', alpine: 'alpine' };
 const pageLoads = new Function(boot.match(/\nfunction pageLoads\(doc\) \{[\s\S]*?\n\}/)[0] + '\nreturn pageLoads;')();
 function runMount(props, html = '') {
   const win = Object.assign(new JSDOM(html).window, props), loads = [];
+  Object.defineProperty(loads, 'win', { value: win });
   let now = 0;
   new Function('window', 'document', 'wantsFab', 'pageLoads', 'FAB_BOOT', 'gh', 'setTimeout', 'Date', mountBlock)(
     win, win.document, () => true, pageLoads, FAB_BOOT, { load: async f => { loads.push([f, now]); } },
@@ -70,8 +71,11 @@ const names = (loads) => loads.map(([f]) => f);
 test('a page that loads Alpine itself is never started before its own files are in', async () => {
   const GH = { _loading: 1, _loadQuietAt: 0 }, props = { GH, __loadedScripts: [{ path: 'kits/links.js', status: 'error', error: 'stalled: no response in 15000ms' }] };
   const loads = runMount(props, PAGE), other = runMount({ GH }, '<main></main>');
+  // dictate.html takes the library whole, and then waits for Markdown.
+  const whole = runMount({ GH: { _loading: 0, _loadQuietAt: 0 }, __loadedScripts: [] }, PAGE.replace("'https://mehrlander.github.io/web-tools/lib/entry.js'", "'../dist/dictate.js'"));
   await spin();
-  assert.deepEqual([names(loads), names(other)], [['fab'], ['fab', 'alpine']], 'a page that brings no Alpine gets it as before');
+  assert.deepEqual([names(loads), names(whole), names(other)], [['fab'], ['fab'], ['fab', 'alpine']], 'a page that brings no Alpine gets it as before');
+  whole.win.Alpine = {};   // its own, in the end
   props.__loadedScripts[0].error = 'Failed to load script lib/kits/links.js: 503';
   await spin();
   assert.deepEqual(names(loads), ['fab'], 'nor while another of its files is on the way');

@@ -2522,10 +2522,10 @@ return (async () => {\n\
         // Alpine started before they are in draws the page against names it does not\n\
         // have, and the page stays so. It is given up on once one of them has failed,\n\
         // or gh-auth.js says it did not start, and nothing more is on its way.\n\
-        const own = pageLoads(document);\n\
+        const own = pageLoads(document), brings = !window.__pageBoot && [...document.scripts].some((s) => s.type === 'module' && s.textContent.includes(\"gh.load('\" + FAB_BOOT.alpine));\n\
         const over = () => (document.querySelector('[data-slot=\"boot-failed\"]:not([data-slow])')\n\
           || window.__loadedScripts.some((f) => f.status === 'error' && own.includes(f.path) && !/^stalled/.test(f.error))) && !(GHC?._loading > 0);\n\
-        while (own.includes(FAB_BOOT.alpine) && !window.Alpine && !over()) await sleep(500);\n\
+        while (brings && !window.Alpine && !over()) await sleep(500);\n\
         // Pages without Alpine get it via alpine-bundle (deduped, and it\n\
         // no-ops the load if Alpine is already present).\n\
         if (!window.Alpine) await loaded(FAB_BOOT.alpine, 'This page has no floor button');\n\

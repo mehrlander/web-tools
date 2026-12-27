@@ -5250,6 +5250,7 @@ document.addEventListener('alpine:init', () => {\n\
       </div>\n\
       <div x-show=\"error\" class=\"alert alert-error px-3 py-2\" :class=\"standalone && 'm-3'\">\n\
         <i class=\"ph ph-warning-circle\"></i><span x-text=\"error\"></span>\n\
+        <button type=\"button\" x-show=\"standalone && error && !token\" @click=\"window.ghAuth?.prompt(error)\" class=\"btn btn-sm gap-1\"><i class=\"ph ph-key text-base\"></i>GitHub access</button>\n\
       </div>\n\
       <div x-show=\"rows.length\" class=\"flex min-h-0 flex-1 flex-col\" :class=\"standalone && 'p-2.5'\">\n\
         <div x-ref=\"root\">\n\
@@ -5307,7 +5308,7 @@ document.addEventListener('alpine:init', () => {\n\
     async start() {\n\
       try {\n\
         await this.deps();\n\
-        if (!this.token) { this.error = 'Compactions reads the private registry: add a token on Repos.'; return; }\n\
+        if (!this.token) { this.error = 'Compactions reads the private registry' + (this.standalone ? ', which needs a GitHub token.' : ': add a token on Repos.'); return; }\n\
         this.gh = new GH({ token: this.token, repo: this.store, ref: 'main' });\n\
         [this.rows] = await Promise.all([this.list(), this.listUsage()]);\n\
         if (!this.rows.length) { this.error = 'No compaction summaries in ' + this.store + ' ' + ROOT; return; }\n\
@@ -25059,7 +25060,9 @@ document.addEventListener('alpine:init', function () {\n\
         this.rec = rec;\n\
         this.opts.onMeta?.({ title: rec.title, id: rec.id, status: rec.status });\n\
       } catch (e) {\n\
-        this.err = e?.status === 404 || /404|Not Found/.test(String(e?.message || e)) ? 'No inquiry record at ' + this.repo + ':' + this.file + '.' : (e?.message || String(e));\n\
+        const none = e?.status === 404 || /404|Not Found/.test(String(e?.message || e));\n\
+        this.err = none ? 'No inquiry record at ' + this.repo + ':' + this.file + '.' : (e?.message || String(e));\n\
+        if (!none && (hasToken() || this.repo !== REGISTRY)) window.__note?.(e, { where: WHERE, why: 'The inquiry record is not shown' });\n\
         return;\n\
       } finally { this.loading = false; }\n\
       this.look();\n\
@@ -48772,7 +48775,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         this.all = all; this.rels = new Map(rels.map((r) => [r.id, r]));\n\
         this.unread = new Map((rels.unread || []).map((u) => [u.id, u.error]));\n\
       };\n\
-      const full = Promise.all([window.Matters.list({ token: token(), fresh }), window.DocReleases.list({ token: token(), fresh })]);\n\
+      const full = window.__job('Propositions: the whole store', { cause: 'read-ahead' }, () => Promise.all([window.Matters.list({ token: token(), fresh }), window.DocReleases.list({ token: token(), fresh })]));\n\
       full.catch(() => {});\n\
       try {\n\
         if (!fresh && window.Matters.kept && window.DocReleases.kept) {\n\
@@ -52785,6 +52788,7 @@ ${DIFF_ROWS}\n\
         if (o.fromHash) document.title = this.doc.title + ' · ' + (this.decl?.kind === 'exploration' ? 'Exploration' : 'Probe');\n\
       } catch (e) {\n\
         if (run === this._run) this.err = window.GH.why(e) + (this.token() ? '' : ' (no GitHub token saved on this site)');\n\
+        if (e?.status !== 404) window.__note?.(e, { where: 'alpineComponents/probe-record.js', why: 'The write-up is not shown' });\n\
       } finally { if (run === this._run) this.loading = false; }\n\
     },\n\
 \n\
@@ -74971,7 +74975,10 @@ window.__trafficViewRegistered = true;\n\
             const kit = () => { this.deckReady = true; this.drive()?.jump(this.at); this.viewDrive()?.jump(this.view); this.wireKeys(); };\n\
             if (window.swipeDeck) this.$nextTick(kit); else window.gh?.load?.('kits/swipe-deck.js').then(kit).catch(() => {});\n\
             await Promise.all(parts);\n\
-          } catch (e) { this.err = 'Could not open this call: ' + (e?.message || e); }\n\
+          } catch (e) {\n\
+            this.err = 'Could not open this call: ' + (e?.message || e);\n\
+            if (e?.status !== 404) window.__note?.(e, { where: WHERE, why: 'The call is not shown' });\n\
+          }\n\
         },\n\
 \n\
 \n\
@@ -82065,10 +82072,10 @@ return (async () => {\n\
  \n\
  \n\
 \n\
-        const own = pageLoads(document);\n\
+        const own = pageLoads(document), brings = !window.__pageBoot && [...document.scripts].some((s) => s.type === 'module' && s.textContent.includes(\"gh.load('\" + FAB_BOOT.alpine));\n\
         const over = () => (document.querySelector('[data-slot=\"boot-failed\"]:not([data-slow])')\n\
           || window.__loadedScripts.some((f) => f.status === 'error' && own.includes(f.path) && !/^stalled/.test(f.error))) && !(GHC?._loading > 0);\n\
-        while (own.includes(FAB_BOOT.alpine) && !window.Alpine && !over()) await sleep(500);\n\
+        while (brings && !window.Alpine && !over()) await sleep(500);\n\
 \n\
 \n\
         if (!window.Alpine) await loaded(FAB_BOOT.alpine, 'This page has no floor button');\n\
