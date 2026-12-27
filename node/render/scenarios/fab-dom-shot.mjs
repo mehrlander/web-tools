@@ -2,11 +2,11 @@
 // the house swipe-deck, explicitly download it there, and leave the selected
 // region's preview open for the visual artifact.
 //
-//   node node/render/screenshot.mjs pages/demos/sheet-modal-demo.html \
+//   node node/render/screenshot.mjs pages/demos/vanilla-bundle-demo.html \
 //     --script node/render/scenarios/fab-dom-shot.mjs \
 //     --out node/.preview/fab-dom-shot-controls.png
 //
-// test:browser: pages/demos/sheet-modal-demo.html
+// test:browser: pages/demos/vanilla-bundle-demo.html
 
 import path from 'node:path';
 

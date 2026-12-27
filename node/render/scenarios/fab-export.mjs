@@ -1,6 +1,6 @@
 // screenshot.mjs interaction scenario: show the FAB's Export controls.
 //
-//   node node/render/screenshot.mjs pages/demos/sheet-modal-demo.html \
+//   node node/render/screenshot.mjs pages/demos/vanilla-bundle-demo.html \
 //     --script node/render/scenarios/fab-export.mjs --out node/.preview/fab-export.png
 //
 // The FAB opens via pointer-based drag/tap detection (onUp) with a 300ms slide,

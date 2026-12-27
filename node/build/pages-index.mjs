@@ -40,7 +40,6 @@ const NOTES = {
   'demos/vanilla-bundle-demo.html':  'Live tour of vanilla-bundle.js — the framework-free DOM shorthand.',
   'demos/cross-repo-read-demo.html': 'Reading files across repos with gh.read() — a data-transfer demo.',
   'demos/console-kit-demo.html':     'The console kit + debugConsole component, shown live.',
-  'demos/sheet-modal-demo.html':     'Bottom-sheet / modal component demo.',
   'demos/prebuild-demo.html':        'One import boots the whole library from the dist/ pre-build.',
   'transform.html':            'Multi-tab rows ⇒ rows workbench: $name refs, worker run, profile and pivot views, gz bundles. The standalone face of lib/alpineComponents/transform-workbench.js.',
   'compression-helper.html':   'Compression bookmarklet packer.',

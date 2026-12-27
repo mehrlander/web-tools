@@ -689,8 +689,6 @@ sessions-crawl.test.mjs
   github 2, load 1
 sessions-refresh-and-graphql.test.mjs
   github 1
-sheet-modal.test.mjs
-  load 1, style 2
 shell-app-view-identity.test.mjs
 shell-app-view-mark.test.mjs
   source 1

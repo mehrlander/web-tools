@@ -14,7 +14,6 @@ lib/alpineComponents/map-tests.js,2
 lib/alpineComponents/map-units.js,3
 lib/alpineComponents/public-browse.js,2
 lib/alpineComponents/repo.js,3
-lib/alpineComponents/sheet-modal.js,2
 lib/alpineComponents/stage.js,9
 lib/alpineComponents/transform-workbench.js,3
 lib/alpineComponents/viewer.js,4
