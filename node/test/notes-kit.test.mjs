@@ -270,3 +270,16 @@ test('a note may be a run note, the record a program run leaves, and no other ki
   assert.equal('kind' in note('a/b', 'plain'), false, 'a plain note carries no kind');
   assert.throws(() => N.make({ about: 'a/b', text: 'x', author: 'me', kind: 'chat' }), /kind/);
 });
+
+test('threading reads each note a few times, however many there are', () => {
+  let reads = 0;
+  const all = Array.from({ length: 600 }, (_, i) => {
+    const n = { id: 'n' + i, at: '2026-01-01T00:00:' + String(i).padStart(4, '0') + 'Z', author: 'a', text: 't' };
+    const about = i % 3 ? 'note:n' + (i - 1) : 'a/b@x';
+    return Object.defineProperty(n, 'about', { enumerable: true, get() { reads++; return about; } });
+  });
+  const ts = N.threads(all, () => true);
+  assert.equal(ts.length, 200);
+  assert.equal(ts[0].replies[0].replies[0].id, 'n599');
+  assert.ok(reads < all.length * 12, reads + ' reads of ' + all.length + ' notes');
+});

@@ -136402,17 +136402,23 @@ window.FabTuck = {\n\
   }\n\
 \n\
  \n\
-  function thread(notes, about) {\n\
-    return notes.filter(n => n.about === about)\n\
-      .sort((a, b) => a.at.localeCompare(b.at))\n\
-      .map(n => ({ ...n, replies: thread(notes, 'note:' + n.id) }));\n\
-  }\n\
+\n\
+  const bySubject = (notes) => {\n\
+    const by = new Map();\n\
+    for (const n of [...notes].sort((a, b) => a.at.localeCompare(b.at))) by.set(n.about, by.get(n.about) || []).get(n.about).push(n);\n\
+    return by;\n\
+  };\n\
+  const nest = (by, about) => (by.get(about) || []).map(n => ({ ...n, replies: nest(by, 'note:' + n.id) }));\n\
+\n\
+ \n\
+  const thread = (notes, about) => nest(bySubject(notes), about);\n\
 \n\
 \n\
   function threads(notes, test) {\n\
+    const by = bySubject(notes);\n\
     return notes.filter(n => !n.about.startsWith('note:') && test(n.about))\n\
       .sort((a, b) => b.at.localeCompare(a.at))\n\
-      .map(n => ({ ...n, replies: thread(notes, 'note:' + n.id) }));\n\
+      .map(n => ({ ...n, replies: nest(by, 'note:' + n.id) }));\n\
   }\n\
 \n\
 \n\
