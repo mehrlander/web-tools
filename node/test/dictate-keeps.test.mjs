@@ -377,3 +377,134 @@ test('two notes of one minute with one opening are two files, dated by this devi
   assert.match(said.at(-1), /^Filed in me\/home:chron\/dump\//, 'and the toast names the repository');
   done();
 });
+
+// The Send sheet, and what each of its buttons hands over.
+const REPOS = { '/user/repos': [{ full_name: 'me/repo', private: true }] };
+const handed = (t) => {
+  const out = { shared: [], opened: [], copied: [] };
+  const stub = (on, name, value) => { const was = Object.getOwnPropertyDescriptor(on, name); Object.defineProperty(on, name, { value, configurable: true, writable: true });
+    t.after(() => (was ? Object.defineProperty(on, name, was) : delete on[name])); };
+  stub(window.navigator, 'share', async ({ text }) => { out.shared.push(text); });
+  stub(window.navigator, 'clipboard', { writeText: async (text) => { out.copied.push(text); } });
+  stub(window, 'open', (url) => { out.opened.push(url); });
+  return out;
+};
+test('Share, Copy and a new session get what the sheet shows, for each of the three', async (t) => {
+  const out = handed(t);
+  const { page, el, done } = await opened('file=me/repo:' + FILE, { files: { [FILE]: BASE }, answers: REPOS, held: { [AT]: { text: EDIT, sha: SHA, base: SHA, notes: [NOTE] } } });
+  await until(() => page.diffs, 'jsdiff');
+  for (const [what, has] of [['record', /two, edited[^]*Is this so\?/], ['patch', /^\+two, edited$/m], ['file', /^one\n\ntwo, edited\n\nthree\n$/]]) {
+    page.openSend(); page.sendWhat = what; page.sendTarget = 'code';
+    await tick(2);
+    [...el.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'Copy').at(-1).click();
+    (await until(() => button(el, 'Share'), 'Share')).click();
+    assert.equal(page.sendOpen, false);
+    page.openSend(); page.sendWhat = what; page.sendTarget = 'code';
+    page.send();
+    await tick(2);
+    assert.match(out.shared.at(-1), has);
+    assert.match(out.copied.at(-1), has);
+    assert.match(new URL(out.opened.at(-1)).searchParams.get('prompt') + '\n', new RegExp(has.source.replace('^one', 'one'), has.flags), what);
+  }
+  assert.equal(out.shared.length, 3);
+  done();
+});
+test('spoken words over the limit are refused in words, and are never sent as nothing', async (t) => {
+  const out = handed(t);
+  const { page, el, done } = await open('', { answers: REPOS });
+  page.begin();
+  page.openSend(); page.sendTarget = 'code';
+  await tick(2);
+  const say = (words, final) => speech.last.say([{ t: words, final }]);
+  say('call the', false); await tick(2);
+  say('call the dentist', false); await tick(2);
+  assert.equal(page.text, '', 'the open sheet settles no guess of the engine');
+  say('word '.repeat(1300).trim(), true);
+  await until(() => /Too long to carry: 6\d{3} characters/.test(el.textContent), 'the refusal');
+  assert.equal(button(el, 'Open, prefilled').disabled, true);
+  page.send();
+  assert.deepEqual(out.opened, []);
+  page.d.text = 'Call the dentist.';
+  await until(() => !button(el, 'Open, prefilled').disabled, 'the button to come back');
+  page.send();
+  assert.equal(new URL(out.opened[0]).searchParams.get('prompt'), 'Call the dentist.');
+  done();
+});
+test('without jsdiff the sheet offers the whole file, and no record that says nothing changed', async (t) => {
+  const out = handed(t);
+  const { page, el, done } = await opened('file=me/repo:' + FILE, { files: { [FILE]: BASE }, answers: REPOS, missing: ['diff'], held: { [AT]: { text: EDIT, sha: SHA, base: SHA, notes: [] } } });
+  await until(() => page.noDiffs, 'jsdiff to fail');
+  page.openSend(); await tick(2);
+  assert.equal(page.sendWhat, 'file');
+  assert.equal(el.querySelector('[data-send-what=record]').disabled, true);
+  await page.share();
+  assert.deepEqual(out.shared, [EDIT]);
+  done();
+});
+test('the repositories are asked for again after a read that failed, and a cut list says so', async (t) => {
+  handed(t);
+  const { page, el, github, done } = await opened('file=me/repo:' + FILE, { files: { [FILE]: BASE }, answers: { '/user/repos': 502 } });
+  page.openSend();
+  await until(() => page.repoErr, 'the failure');
+  page.sendOpen = false;
+  github.answers['/user/repos'] = Array.from({ length: 40 }, (_, i) => ({ full_name: 'me/r' + i, private: false })).concat({ full_name: 'me/repo', private: true });
+  page.openSend(); page.sendTarget = 'code';
+  await until(() => page.repoList, 'the list');
+  await tick(2);
+  assert.equal(page.repoErr, '');
+  assert.match(el.textContent, /15 of 41, last updated first/);
+  assert.match(el.textContent, /Sends on arrival\. me\/repo is private\./);
+  done();
+});
+test('a refused token does not take the words off the page for a list', async () => {
+  const asked = [], req = function (p, opts) { asked.push([p.split('?')[0], !!opts?.quiet]); throw Object.assign(new Error('Bad credentials'), { status: 401 }); };
+  const { page, el, done } = await open('', { held: { 'dictate:draft': 'said before' }, methods: { req } });
+  page.openSend();
+  await until(() => page.repoErr, 'the refusal');
+  assert.match(page.repoErr, /refused the token/);
+  assert.match(await line(el, 'token'), /GitHub refused this browser/);
+  // gh-auth.js puts its form up for a refusal of any request that is not quiet.
+  assert.deepEqual(asked, [['contents/lists/autocorrect.json', true], ['/user/repos', true]]);
+  done();
+});
+
+// The autocorrect list, a file of the registry that others write too.
+const LIST = 'lists/autocorrect.json';
+test('an autocorrect entry is added to the list as it stands, beside what else the file holds', async () => {
+  const { page, github, done } = await open('', { files: { [LIST]: { note: 'What this is.', items: [{ from: 'a', to: 'A' }] } } });
+  await until(() => page.corrections.length === 1, 'the list');
+  github.files[LIST] = { note: 'What this is.', items: [{ from: 'a', to: 'A' }, { from: 'b', to: 'B' }, { from: 'c', to: 'C' }] };
+  page.autoFrom = 'js deliver'; page.autoTo = 'jsDelivr';
+  await page.saveAuto();
+  const held = JSON.parse(github.files[LIST]);
+  assert.equal(held.note, 'What this is.');
+  assert.deepEqual(held.items.map((x) => x.from), ['a', 'b', 'c', 'js deliver']);
+  assert.equal(page.autoFrom + page.autoTo, '');
+  await Promise.all([page.dropAuto('c'), page.dropAuto('b')]);
+  assert.deepEqual(JSON.parse(github.files[LIST]).items.map((x) => x.from), ['a', 'js deliver'], 'two removals tapped quickly are both made');
+  done();
+});
+for (const [what, answer] of [['a dropped connection', 0], ['a refused read', 403], ['a file that is not JSON', '{"items": [']]) {
+  test('no autocorrect list is saved after ' + what + ', and what was typed stays', async () => {
+    const { page, el, github, done } = await open('', { files: { [LIST]: answer } });
+    await until(() => page.autoErr, 'the failure');
+    page.openAuto(); page.autoFrom = 'js deliver'; page.autoTo = 'jsDelivr';
+    await tick(2);
+    assert.match(el.querySelector('[data-auto-err]').textContent, /could not be read/);
+    assert.equal(notes.length, 1);
+    await page.saveAuto();
+    assert.deepEqual(github.writes, []);
+    assert.match(said.at(-1), /Not saved/);
+    assert.deepEqual([page.autoFrom, page.autoTo], ['js deliver', 'jsDelivr']);
+    done();
+  });
+}
+test('a list not begun starts with the entry', async () => {
+  const { page, github, done } = await open('', { files: { [LIST]: 404 } });
+  page.autoFrom = 'js deliver'; page.autoTo = 'jsDelivr';
+  delete github.files[LIST];
+  await page.saveAuto();
+  assert.deepEqual(github.writes[0].value.items.map((x) => x.from), ['js deliver']);
+  assert.equal(page.autoErr, '');
+  done();
+});

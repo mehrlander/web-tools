@@ -564,9 +564,12 @@
       sendTarget: q.get('target') || 'code',
       sendRepos: (q.get('repo') || '').split(',').map((x) => x.trim()).filter(Boolean),
       repoList: null,           // null = never fetched, [] = fetched and empty
-      repoErr: '',
+      repoErr: '', repoTotal: 0,
+      privateFile: false,       // the list says the file's repository is private
       autoFrom: '', autoTo: '',
       corrections: [], autoRe: null,
+      autoErr: '', autoSaving: false,   // why the list did not read; a change to it on its way
+      refusedToken: false,
       restored: 0,              // how many characters came back from a draft
       // Of those, how many arrived from a composer on another page, and what
       // that page was. Reported rather than merged silently: a buffer that
@@ -600,6 +603,7 @@
       get standing() {
         const out = [];
         if (this.unkept) out.push({ key: 'unkept', say: 'These words are not kept on this device: the browser refused to store them. Copy or send them before you leave.' });
+        if (this.refusedToken) out.push({ key: 'token', say: 'GitHub refused this browser\u2019s token. Your words are kept here, and Copy and Share need none.' });
         const changed = 'The file changed on GitHub after you began this edit';
         if (this.moved === 'brought') out.push({ key: 'moved', say: changed + ', and your edit is now on the new copy. Look it over before you save.', act: 'OK', run: () => { this.moved = ''; } });
         if (this.moved === 'apart') out.push({ key: 'moved', say: changed + ', where you edited it too, so this cannot be saved over it. Copy what you need, then clear all edits for the new copy.' });
@@ -678,7 +682,6 @@
       hoverBlock: null,         // the unchanged block a mouse is over, for its outline (markBlock)
       selCard: null,            // a card picked by its number: { i, at }, while the caret stays at `at`
       keyCard: null,            // a desk's card taken by a click beside its words: keys turn it, no caret
-      patchMenu: false,
       // File mode's Send: what rides. The record (changes and notes, kits/
       // dictate-record.js), the edit as a patch, or the whole file; the record
       // as markdown or as JSON; and whether the sheet shows it.
@@ -1136,11 +1139,11 @@
       // changes and sorts them into the record, so the text is up first and the
       // page paints again when it is there. Without it the document reads and
       // edits as ever, unmarked, and Send offers the whole file (`diffs`).
-      diffs: false,
+      diffs: false, noDiffs: false,
       async needDiff() {
         if (this.diffs || !window.mdDiff) return;
-        try { await window.mdDiff.needDiff(); this.diffs = true; this.paint(); }
-        catch (e) { note(e, 'Changes are not marked, and go with the whole file only'); }
+        try { await window.mdDiff.needDiff(); this.diffs = true; this.noDiffs = false; this.paint(); }
+        catch (e) { this.noDiffs = true; note(e, 'Changes are not marked, and go with the whole file only'); }
       },
       async showNotes() { await this.recordKits(); this.placeNotes(); this.save(); this.paint(); },
       // The draft's notes, found in the copy on screen. Where GitHub's copy moved
@@ -2678,9 +2681,9 @@
       // session.
       get patchText() {
         this.beat;
-        // Only while the menu is open: Alpine evaluates the menu's bindings even
+        // Only while the sheet is open: Alpine evaluates its bindings even
         // hidden, and a whole-file diff per keystroke is not free.
-        if (!(this.patchMenu || this.sendOpen) || !FILE || this.fileBase == null) return '';
+        if (!this.sendOpen || !FILE || this.fileBase == null) return '';
         return window.MdSurface?.patch(FILE.path, this.asFile(this.fileBase), this.asFile(this.text)) || '';
       },
       // What rides to Claude Code: where the edit belongs, what it was made
@@ -2692,29 +2695,14 @@
           + (FILE.ref ? ' (branch ' + FILE.ref + ')' : '') + ', made against blob ' + (this.fileSha || '').slice(0, 7)
           + '. Review it, then apply it with `git apply` on a new branch and open a PR.\n\n```diff\n' + this.patchText + '\n```';
       },
-      get patchFits() { return !!window.PromptLink && window.PromptLink.fits(this.patchPrompt); },
       async copyPayload() {
+        const t = this.taken('sharePayload');
+        if (!t) return;
         try {
-          await navigator.clipboard.writeText(this.sharePayload);
+          await navigator.clipboard.writeText(t);
           Alpine.store('toast')('clipboard-text', !FILE ? 'Copied' : this.sendWhat === 'record' ? 'Copied the changes and notes'
             : this.sendWhat === 'patch' ? 'Copied the patch' : 'Copied the file', 'alert-success', 2500);
-        } catch {
-          Alpine.store('toast')('warning', 'The browser refused the clipboard', 'alert-error', 4000);
-        }
-      },
-      async copyPatch() {
-        try {
-          await navigator.clipboard.writeText(this.patchText);
-          Alpine.store('toast')('clipboard-text', 'Copied the patch: git apply, or paste it to a session', 'alert-success', 3000);
-        } catch {
-          Alpine.store('toast')('warning', 'The browser refused the clipboard', 'alert-error', 4000);
-        }
-      },
-      sendPatch() {
-        if (!this.patchFits) return;
-        const link = window.PromptLink.code({ prompt: this.patchPrompt, repos: [FILE.repo], branch: FILE.ref || undefined });
-        window.open(link.url, '_blank', 'noopener');
-        this.patchMenu = false;
+        } catch (e) { fail(e, 'The browser refused the clipboard', 4000); }
       },
 
       // ── Paragraphs: the seam between two, and carrying words across ──
@@ -3932,7 +3920,7 @@
         const u = this.unitsNow()[k], wrap = this.$refs.md.querySelector('[data-md-block="' + k + '"]');
         if (!u || !wrap) return;
         this.noteEditing = false; this.noteDraft = '';
-        this.cardInfo = { i: null, block: k, unit: u, why: [], ...this.infoPlace(el || wrap) };
+        this.cardInfo = { i: null, block: k, unit: u, ...this.infoPlace(el || wrap) };
         this.refitInfo();
         // THE FIELD TAKES FOCUS INSIDE THE TAP. iOS raises the keyboard only
         // for a focus made while the tap is still being handled, and $nextTick
@@ -4270,12 +4258,19 @@
       // cannot be eaten by "web tools" before it is reached.
       async loadCorrections() {
         if (!this.token) return;
+        this.autoErr = '';
         try {
           const reg = new window.GH({ token: this.token, repo: REGISTRY, ref: 'main' });
-          const raw = JSON.parse((await reg.get(AUTOCORRECT)).text);
-          this.corrections = Array.isArray(raw.items) ? raw.items : [];
+          // `quiet`: a refused token here must not put the token form in place of
+          // the words (lib/gh-auth.js). Jot and Drop still ask for one.
+          const got = await window.GH.found(reg.get(AUTOCORRECT, { quiet: true }));
+          this.corrections = got ? JSON.parse(got.text).items || [] : [];
           this.compile();
-        } catch {}
+        } catch (e) {
+          note(e, 'Spoken words are not corrected');
+          this.autoErr = window.GH.why(e);
+          this.refusedToken = e?.status === 401;
+        }
       },
       compile() {
         const rows = this.corrections.filter(f => f && f.from).sort((a, b) => b.from.length - a.from.length);
@@ -4306,23 +4301,18 @@
       // Add and remove share one read-modify-write, since they differ only in
       // what they do to the list in between. A list you can only add to makes
       // a mistyped entry permanent from the page's side, which is the state
-      // the reader is most likely to want out of.
-      async writeList(mutate, note) {
-        if (!this.token) return;
+      // the reader is most likely to want out of. Answers whether it was saved.
+      async writeList(mutate, message) {
+        if (!this.token) return false;
+        this.autoSaving = true;
         try {
           const reg = new window.GH({ token: this.token, repo: REGISTRY, ref: 'main' });
-          let items = [];
-          try { const raw = JSON.parse((await reg.get(AUTOCORRECT)).text); items = Array.isArray(raw.items) ? raw.items : []; }
-          // 404 alone is a list not begun. A read that failed any other way,
-          // a dropped connection included, would save this one change over
-          // every entry the file holds.
-          catch (e) { if (e?.status !== 404) throw e; }
-          items = mutate(items);
-          await reg.save(AUTOCORRECT, { items }, note);
-          this.corrections = items; this.compile();
-        } catch (e) {
-          Alpine.store('toast')('warning', 'Not saved: ' + (e?.message || e), 'alert-error', 5000);
-        }
+          this.corrections = (await window.Lists.mutate(reg, AUTOCORRECT, mutate, message)).items;
+          this.compile();
+          this.autoErr = '';
+          return true;
+        } catch (e) { fail(e, 'Not saved: ' + (e?.message || e), 5000); return false; }
+        finally { this.autoSaving = false; }
       },
       async dropAuto(from) {
         await this.writeList(
@@ -4331,18 +4321,19 @@
       },
       async saveAuto() {
         const from = this.autoFrom.trim(), to = this.autoTo.trim();
-        if (!from || !to || !this.token) return;
+        if (!from || !to || !this.token || this.autoSaving) return;
         // The buffer is corrected too, since the reader is looking at the word
         // that was wrong and a list that only helps NEXT time reads as a
         // control that did nothing.
         if (this.d.hasSelection) { this.d.insert(to); this.armed = null; this.paint(); }
-        this.autoFrom = ''; this.autoTo = '';
         // The sheet STAYS OPEN. The list under the fields is the confirmation,
-        // and closing on save would hide the one thing that says it worked.
-        await this.writeList(
+        // and closing on save would hide the one thing that says it worked. The
+        // fields empty once it has.
+        const saved = await this.writeList(
           (items) => [...items.filter(c => (c.from || '').toLowerCase() !== from.toLowerCase()),
                       { from, to, added: new Date().toISOString() }],
           `Autocorrect "${from}" → "${to}"`);
+        if (saved && this.autoFrom.trim() === from && this.autoTo.trim() === to) this.autoFrom = this.autoTo = '';
       },
 
       // ── Where the words go ────────────────────────────────────────────
@@ -4356,7 +4347,21 @@
         if (!this.d) return '';
         if (this.edit) return this.draft;
         this.d.flush();
-        return this.breaks ? this.d.paragraphs() : this.d.text;
+        return this.going;
+      },
+      // THE SAME WORDS, READ AND NOT COMMITTED, for the Send sheet, which draws
+      // them again at every change: a getter that committed would write down each
+      // guess the engine makes. It reads `text`, which Alpine follows; the kit's
+      // own buffer it does not, and the sheet then went on showing, and sending,
+      // what the page held when it was first drawn.
+      get going() { return this.edit ? this.draft : this.breaks && this.text ? this.d.paragraphs() : this.text; },
+      // What a button of the sheet hands over, the words still being heard with
+      // it. Nothing is handed over as if it were something.
+      taken(what) {
+        if (!this.edit) this.d.flush();
+        const t = this[what];
+        if (!t.trim()) Alpine.store('toast')('warning', 'There is nothing to send', 'alert-warning', 4000);
+        return t.trim() && t;
       },
       slug(t) {
         return (t.trim().split(/\s+/).slice(0, 7).join('-') || 'note')
@@ -4386,8 +4391,13 @@
         }
       },
       async share() {
-        const t = this.sendOpen || FILE ? this.sharePayload : this.outgoing();
-        try { await navigator.share({ text: t }); } catch {}
+        // Taken before the sheet closes: the record and the patch are made only
+        // while it is open.
+        const t = this.taken('sharePayload');
+        this.sendOpen = false;
+        if (!t) return;
+        try { await navigator.share({ text: t }); }
+        catch (e) { if (e?.name !== 'AbortError') fail(e, 'Not shared: ' + (e?.message || e)); }   // the reader closed it
       },
       // Jot and Drop file it, so both clear: the note has a home now and the
       // page goes back to being blank, which is the state it is for.
@@ -4465,9 +4475,10 @@
         // one of the places it can go is back to GitHub. With changes, the
         // sheet opens on the edit and on Save; without, on the file and on a
         // session, since there is nothing to save.
+        if (!this.edit) this.d.flush();
         if (FILE) {
-          this.d.flush();
-          this.sendWhat = this.dirty || this.notes.length ? 'record' : 'file';
+          this.needDiff();
+          this.sendWhat = this.canRecord && (this.dirty || this.notes.length) ? 'record' : 'file';
           this.sendTarget = this.dirty ? 'save' : 'code';
           if (!this.sendRepos.length) this.sendRepos = [FILE.repo];
         }
@@ -4485,17 +4496,21 @@
       // always name a repository this list would not have reached.
       async loadRepos() {
         if (this.repoList || !this.token) return;
+        this.repoErr = '';
         try {
           const inst = new window.GH({ token: this.token });
-          const acct = await inst.repos();
-          this.repoList = (Array.isArray(acct) ? acct : [])
-            .map((r) => r && r.full_name).filter(Boolean).slice(0, 15);
+          // `quiet`: a refused token here must not put the token form in place of
+          // the words (lib/gh-auth.js).
+          const acct = await inst.repos(undefined, { quiet: true });
+          this.repoTotal = acct.length;
+          this.privateFile = !!FILE && !!acct.find((r) => r.full_name === FILE.repo)?.private;
+          this.repoList = acct.map((r) => r.full_name).slice(0, 15);
         } catch (e) {
           // Named rather than swallowed: with no list and no message the sheet
           // reads as "you have no repositories", which is a different and
-          // wrong claim.
-          this.repoList = [];
-          this.repoErr = e?.message || String(e);
+          // wrong claim. The list stays null, so opening the sheet again asks again.
+          note(e, 'Send lists no repositories');
+          this.repoErr = window.GH.why(e);
         }
       },
 
@@ -4534,7 +4549,8 @@
           reason: !this.dirty ? 'Nothing to save: the file is as GitHub has it'
                 : !this.token ? 'No token on this browser' : 'Still loading',
         };
-        return [save, ...rows];
+        // A row that sends on arrival puts the file's words in an address.
+        return [save, ...rows.map((t) => t.submits && this.privateFile ? { ...t, hint: t.hint + ' ' + FILE.repo + ' is private.' } : t)];
       },
       // What rides. A session or a chat gets the patch WITH a line saying where
       // it belongs; Share and Copy get the bare patch, which is what git and a
@@ -4542,20 +4558,21 @@
       get sendPayload() {
         if (FILE && this.sendWhat === 'record') return this.record ? (this.recordAs === 'json' ? this.recordPrompt : window.DictateRecord.prompt(this.record)) : '';
         if (FILE && this.sendWhat === 'patch') return this.patchPrompt;
-        return this.outgoing();
+        return this.going;
       },
       get sharePayload() {
         if (FILE && this.sendWhat === 'record') return this.recordText;
         if (FILE && this.sendWhat === 'patch') return this.patchText;
-        return this.outgoing();
+        return this.going;
       },
       // THE RECORD: this file, the version its line numbers count in, then the
       // changes and the notes, either of which may be empty (`dictate/1`,
       // kits/dictate-record.js). Only while the sheet is open, as the patch
       // is, since it aligns the whole file.
+      get canRecord() { return this.diffs && !this.unread && !!window.DictateRecord && !!window.MdSurface; },
       get record() {
         this.beat; this.notes; this.confirmed;
-        if (!this.sendOpen || !FILE || this.fileBase == null || !window.DictateRecord || !window.MdSurface) return null;
+        if (!this.sendOpen || !FILE || this.fileBase == null || !this.canRecord) return null;
         const units = this.unitsNow();
         const target = { repository: FILE.repo, ...(FILE.ref ? { ref: FILE.ref } : {}), path: FILE.path, blob: this.baseSha };
         return window.DictateRecord.build({ target, base: this.fileBase, text: this.text, units,
@@ -4611,6 +4628,8 @@
 
       send() {
         if (this.sendTarget === 'save') { this.sendOpen = false; this.saveFile(); return; }
+        // The words still being heard join here, and can be the ones over the limit.
+        if (!this.taken('sendPayload') || this.sendOver) return;
         const link = this.sendLink;
         if (!link.url) {
           Alpine.store('toast')('warning', link.dropped[0] || 'Nowhere to send this', 'alert-error', 5000);
@@ -4829,7 +4848,7 @@
           <button @click="openAuto()"
                   class="flex items-center gap-2.5 px-3 py-2.5 text-left hover:bg-base-200">
             <i class="ph ph-book-open text-lg opacity-60"></i>Autocorrect
-            <span class="ml-auto font-mono text-sm opacity-40" x-text="corrections.length"></span>
+            <span class="ml-auto font-mono text-sm opacity-40" x-text="autoErr ? '?' : corrections.length"></span>
           </button>
           <div x-show="file" class="sm:hidden px-3 pt-1.5 pb-0.5 font-mono text-[11px] opacity-30"
                x-text="words + ' words'"></div>
@@ -5146,11 +5165,8 @@
   <div x-show="!edit && !desk" class="shrink-0 flex items-stretch gap-1 px-1 pt-1">
     <template x-for="k in pad" :key="k.k">
       <button @pointerdown.prevent="key(k.k)" :data-title-tip="k.t"
-              class="btn h-14 min-h-0 grow basis-0 px-0 text-2xl font-semibold"
-              :class="k.k === 'stitch' ? 'btn-warning' : 'btn-ghost bg-base-200'">
-        <i x-show="k.k === 'stitch'" class="ph ph-arrows-in-line-horizontal"></i>
-        <span x-show="k.k !== 'stitch'" x-text="k.k"></span>
-      </button>
+              class="btn h-14 min-h-0 grow basis-0 px-0 text-2xl font-semibold btn-ghost bg-base-200"
+              x-text="k.k"></button>
     </template>
     <!-- Sticky in fact, momentary in feel: a shifted mark drops the shift the
          way a phone keyboard does. It used to become a ✕ that dropped the
@@ -5426,11 +5442,11 @@
            what a reviewer or a session wants, or the whole file. Save commits
            the file either way; the choice is for the other rows and the foot. -->
       <div x-show="file" class="join w-full">
-        <button @click="sendWhat = 'record'" :disabled="!dirty && !notes.length" class="join-item btn btn-sm grow px-2" data-send-what="record"
+        <button @click="sendWhat = 'record'" :disabled="!canRecord || (!dirty && !notes.length)" class="join-item btn btn-sm grow px-2" data-send-what="record"
                 :class="sendWhat === 'record' ? 'btn-active' : 'btn-ghost bg-base-200'">
           <i class="ph ph-notepad"></i>Changes &amp; notes
         </button>
-        <button @click="sendWhat = 'patch'" :disabled="!dirty" class="join-item btn btn-sm grow px-2" data-send-what="patch"
+        <button @click="sendWhat = 'patch'" :disabled="!diffs || !dirty" class="join-item btn btn-sm grow px-2" data-send-what="patch"
                 :class="sendWhat === 'patch' ? 'btn-active' : 'btn-ghost bg-base-200'">
           <i class="ph ph-git-diff"></i>Patch
         </button>
@@ -5439,6 +5455,8 @@
           <i class="ph ph-file-text"></i>Whole file
         </button>
       </div>
+      <p x-show="file && (noDiffs || unread) && (dirty || notes.length || unread)" x-cloak data-no-record class="text-xs text-error">
+        A script did not load, so the changes and notes cannot be told apart here. The whole file can go.</p>
       <pre x-show="file && sendPreview" x-cloak data-send-preview x-text="sharePayload"
            class="shrink-0 max-h-[35vh] overflow-auto overscroll-contain rounded-box border border-base-300 bg-base-200/50 p-2.5 font-mono text-xs leading-5 whitespace-pre-wrap break-words"></pre>
       <div class="flex flex-col gap-1">
@@ -5471,6 +5489,7 @@
         <div class="flex items-center gap-2">
           <span class="text-xs uppercase tracking-wide opacity-50">Repositories</span>
           <span x-show="sendRepos.length" class="font-mono text-xs opacity-40" x-text="sendRepos.length"></span>
+          <span x-show="repoList && repoTotal > repoList.length" class="text-xs opacity-60" x-text="(repoList || []).length + ' of ' + repoTotal + ', last updated first'"></span>
         </div>
         <p x-show="!token" class="text-xs opacity-60">
           No token on this browser, so the list cannot be read. A ?repo= in the address still works.</p>
@@ -5493,7 +5512,7 @@
            instruction and gets acted on, so the only edit worth making is the
            reader's own. -->
       <p x-show="sendOver" class="text-xs text-error"
-         x-text="'Too long to carry: ' + outgoing().length + ' characters against a '
+         x-text="'Too long to carry: ' + sendPayload.length + ' characters against a '
                  + (window.PromptLink ? window.PromptLink.PROMPT_MAX : 0) + ' limit. Shorten it, or Copy instead.'"></p>
       <template x-for="d in sendLink.dropped" :key="d">
         <p class="text-xs opacity-60" x-text="'Not carried: ' + d"></p>
@@ -5507,7 +5526,7 @@
            its title on a browser that has no sheet, rather than vanishing and
            leaving three buttons where there were four. -->
       <div class="flex items-stretch gap-2">
-        <button @click="sendOpen = false; share()" :disabled="!canShare"
+        <button @click="share()" :disabled="!canShare"
                 class="btn h-12 min-h-0 gap-2 shrink-0 px-4"
                 :data-title-tip="canShare ? 'The system sheet: any app on this device'
                                  : 'This browser has no share sheet. Copy the words instead.'">
@@ -5540,15 +5559,17 @@
          style="padding-bottom:calc(var(--dictate-foot) + 1.5rem)">
       <div class="flex items-center gap-2">
         <span class="font-medium">Autocorrect</span>
-        <span class="font-mono text-xs opacity-40" x-text="corrections.length"></span>
+        <span class="font-mono text-xs opacity-40" x-text="autoErr ? '?' : corrections.length"></span>
         <div class="grow"></div>
         <button @click="autoOpen = false" class="btn btn-ghost btn-sm btn-square"><i class="ph ph-x text-lg"></i></button>
       </div>
 
       <input x-model="autoFrom" placeholder="heard" class="input input-bordered w-full text-lg">
       <input x-model="autoTo" x-ref="autoTo" placeholder="meant" class="input input-bordered w-full text-lg">
-      <button @click="saveAuto()" :disabled="!autoFrom.trim() || !autoTo.trim() || !token"
+      <button @click="saveAuto()" :disabled="!autoFrom.trim() || !autoTo.trim() || !token || autoSaving"
               class="btn btn-primary w-full">Add</button>
+      <p x-show="autoErr" data-auto-err class="text-sm text-error"><span x-text="'The list could not be read: ' + autoErr + '.'"></span>
+        <button @click="loadCorrections()" class="link link-hover font-medium">Try again</button></p>
 
       <!-- The rows, newest first, so a correction just added is the one you
            are looking at. Capped and scrolling: the list grows without bound
