@@ -54,6 +54,23 @@ test('a hundred and twenty merges where GraphQL is refused cost the files of the
   assert.equal(asked(/\/files$/), 2 * d.FLOOR_FINDS, 'and the next as many when they are shown');
 });
 
+// Each refusal once drew the list again, and the list asked again: 451 requests in 30
+// seconds in a browser, for one pull request (2026-12-27).
+test('a pull request whose files do not read is not asked for over and over', async () => {
+  const files = (r) => (/\/1802\/files$/.test(r.path) ? 500 : [{ filename: 'pages/a.html', status: 'modified' }]);
+  github([merged(1801), merged(1802), merged(1803)], { 'pulls/*/files': files });
+  d.openFloor('new');
+  await d.loadPages(true); await read();
+  const times = () => asked(/pulls\/1802\/files$/);
+  for (let i = 0; i < 10; i++) await tick(2);
+  const settled = times();
+  assert.ok(settled >= 1 && settled <= 3, 'with the others, and as they draw the list anew: ' + settled);
+  for (let i = 0; i < 40; i++) await tick(2);
+  assert.equal(times(), settled, 'and then no more');
+  assert.equal(d.pageRows.length, 3);
+  assert.match(host.textContent, /Could not be read: web-tools#1802/);
+});
+
 test('while another tab shows, a refused GraphQL costs no request per pull request', async () => {
   github(Array.from({ length: 60 }, (_, i) => merged(300 + i)));
   await d.loadPages(true); await read();

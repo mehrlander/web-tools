@@ -29,8 +29,7 @@ STANDING CONTEXT. An entry of `standing` may name a role page, `page`, a path
 in web-tools-private that says what the role is; a program has its charter for
 that, so a `page` on a program is ignored. Either kind may name, in `context`,
 the documents and skills its holder keeps loaded. The page and that list are
-delivered together as the role's standing context. Where an entry has no
-`context`, its `core`, the former name, is read. An item with neither a slash
+delivered together as the role's standing context. An item with neither a slash
 nor a dot is a skill of this plugin (html-style). Any other is a path in the
 entry's `repo`, else in web-tools-private, or owner/repo:path in another
 repository, as an entry of `watches` is written. At startup and on resume the
@@ -131,7 +130,7 @@ def rows(config):
                 out.append({"name": r["name"], "label": r.get("label") or r["name"],
                             "emoji": r.get("emoji") or "", "session": r["session"], "group": group,
                             "since": str(r.get("since") or ""), "past": past,
-                            "page": r.get("page"), "context": listed_context(r), "repo": r.get("repo")})
+                            "page": r.get("page"), "context": r.get("context"), "repo": r.get("repo")})
     return out
 
 
@@ -179,12 +178,6 @@ def holding(found, session, checked=None):
     return row if kind == "holder" and not (checked or {}).get("prompt") else None
 
 
-def listed_context(entry):
-    """What an entry lists as its holder's standing context: `context`, else
-    `core`, the key's former name."""
-    return entry["context"] if "context" in entry else entry.get("core")
-
-
 def context_docs(entry):
     """The documents a role's entry names, its page first: [{label, skill,
     repo, path}], where a skill has its name in `skill` and no repo or path."""
@@ -194,7 +187,7 @@ def context_docs(entry):
             repo, value = head, rest
         return {"label": f"{repo}:{value}", "skill": "", "repo": repo, "path": value.lstrip("/")}
     out = []
-    page, context = entry.get("page"), listed_context(entry)
+    page, context = entry.get("page"), entry.get("context")
     if isinstance(page, str) and page.strip() and entry.get("group") != "programs":
         out.append(named(page.strip(), REGISTRY))
     for item in context if isinstance(context, list) else []:
