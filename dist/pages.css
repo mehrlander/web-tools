@@ -6238,6 +6238,9 @@
   .max-h-\[26dvh\] {
     max-height: 26dvh;
   }
+  .max-h-\[30\%\] {
+    max-height: 30%;
+  }
   .max-h-\[30rem\] {
     max-height: 30rem;
   }
