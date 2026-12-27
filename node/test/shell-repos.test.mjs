@@ -7,7 +7,7 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeGH } from './fake-gh.mjs';
 import { runLib, until } from './bootstrap.mjs';
-import { makeShell, viewTemplates } from './shell.mjs';
+import { makeShell } from './shell.mjs';
 import { drawPart, drawn, SIDEBAR, LANDING } from './shell-draw.mjs';
 
 test('repoGlyph: resolves from estateRepos or config icon, falls back to ph-folder-simple', () => {
@@ -257,12 +257,9 @@ test('the repo masthead and every tab can be pressed, and draw what they name', 
   // 3. The file browser is on the browsed ref.
   assert.deepEqual({ ...args.fileBrowser }, { repo: 'mehrlander/home', ref: 'claude/x', dir: '' });
 
-  // 4. The README reads as a project's does, at the column's width and the same size.
-  // own way: a size and a width are styles, and nothing else says them
-  const project = $('article').ownerDocument.createElement('div');
-  project.innerHTML = viewTemplates().projectView;
-  assert.equal($('article').className, project.querySelector('article').className);
-  assert.match($('article').className, /!max-w-none/);
+  // 4. The README has !max-w-none (reading column house style).
+  // own way: the reading column is a style, and nothing else says it
+  assert.match($('article').className, /^prose !text-xl !leading-8 !max-w-none prose-pre:bg-base-200/);
 });
 
 // ── A repository's manifest and its recent files ─────────────────────────────
