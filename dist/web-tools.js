@@ -82602,6 +82602,7 @@ try {\n\
   const dropPrivate = async () => {\n\
     const first = PRIVATE.map(gone);\n\
     try {\n\
+      localStorage.removeItem('loadTiming:days');\n\
       localStorage.setItem(OWED, '1');\n\
       const names = (await indexedDB.databases?.() || []).map((d) => d.name);\n\
       await Promise.all([...first, ...names.filter((n) => /^web-tools-/.test(n)).map(gone)]);\n\
