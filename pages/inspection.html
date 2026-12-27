@@ -1060,12 +1060,13 @@
     const status = S.saveErr ? `<span class="min-w-0 truncate text-sm text-error" data-title-tip="${esc(S.saveErr)}">${esc(S.saveErr)}</span>`
       : S.savedAt && !n ? `<span class="text-sm text-base-content/60">Saved ${S.savedN} · ${window.GH.ago(S.savedAt)}</span>`
       : !S.target && n ? '<span class="text-sm text-base-content/60">Kept in this browser</span>' : '';
+    // On a phone the status goes under the button, so the title keeps its width.
     head.innerHTML = `
       <div class="flex min-w-0 flex-1 items-center gap-2">
         <i class="ph ph-list-checks shrink-0 text-xl text-primary"></i>
         <h1 class="line-clamp-2 min-w-0 text-lg leading-snug font-semibold lg:text-xl" data-title-tip="${esc(P.title || 'Inspection')}">${esc(P.title || 'Inspection')}</h1>
       </div>
-      <div class="flex min-w-0 items-center gap-2">${status}
+      <div class="flex min-w-0 items-center gap-2${S.target ? '' : ' max-sm:flex-col-reverse max-sm:items-end max-sm:gap-0.5'}">${status}
         ${S.target ? `<button type="button" id="save" class="btn btn-sm btn-primary min-w-[6.5rem] shrink-0 gap-1" ${n && !S.saving ? '' : 'disabled'}>
           <i class="ph ph-floppy-disk"></i><span>${S.saving ? 'Saving' : n ? 'Save ' + n : 'Save'}</span></button>`
           : `<button type="button" id="copy-answers" class="btn btn-sm btn-primary shrink-0 gap-1" ${n ? '' : 'disabled'}>
