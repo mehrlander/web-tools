@@ -55,3 +55,25 @@ test('a reading under the older key `format` still passes, and one under neither
   assert.equal(r.status, 1);
   assert.match(r.stderr, /schema is not passage-reading\/1/);
 });
+
+test('a mention, a link or an entity with a field missing is named, and the cards and the other errors still print', () => {
+  const reading = JSON.parse(readFileSync(EXAMPLE, 'utf8'));
+  reading.sentences[0].atoms[0].type = 'guess';
+  delete reading.sentences[1].mentions[0].quote;
+  const s4 = reading.sentences.find((s) => s.n === 4);
+  delete s4.links[0].here;
+  delete reading.entities.budget.label;
+  const file = path.join(mkdtempSync(path.join(tmpdir(), 'passage-reading-')), 'reading.json');
+  writeFileSync(file, JSON.stringify(reading));
+  const r = check(file);
+  assert.equal(r.status, 1);
+  assert.doesNotMatch(r.stderr, /Traceback/);
+  for (const said of [/type 'guess'/, /s2: a mention has no quote: \{/, /s4: a link has no here: \{/, /entity budget has no label/]) assert.match(r.stderr, said);
+  assert.match(r.stdout, /### 8 · /, 'the cards are there');
+});
+
+test('a link says on stderr that it holds the whole passage', () => {
+  const r = spawnSync('python3', ['-I', CHECK, EXAMPLE, '--no-context', '--link'], { encoding: 'utf8' });
+  assert.match(r.stdout.trim().split('\n').at(-1), /^https:\/\/\S+#gz=/);
+  assert.match(r.stderr, /This link holds the whole passage from mehrlander\/web-tools:skills\/skill-prefs\/SKILL\.md\. Anyone who has it can read it/);
+});
