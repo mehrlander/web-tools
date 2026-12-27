@@ -838,7 +838,7 @@
         </div>
       </template>
     </div>
-    <div x-show="drag?.moved" class="fixed z-40 pointer-events-none badge badge-neutral badge-lg -translate-x-1/2 -translate-y-full" :style="drag ? `left:${drag.x}px;top:${drag.y - 8}px` : ''" x-text="measure(drag?.k)?.label"></div>
+    <div x-show="drag?.moved" class="fixed z-40 pointer-events-none badge badge-neutral badge-lg whitespace-nowrap -translate-x-1/2 -translate-y-full" :style="drag ? `left:${drag.x}px;top:${drag.y - 8}px` : ''" x-text="measure(drag?.k)?.label"></div>
 
     <!-- A tap on empty space: what that position means. -->
     <div x-ref="probe" x-show="probe" x-transition.opacity.duration.150ms class="fixed z-10 bg-base-100 border border-base-300 rounded-box shadow-lg px-2.5 py-1.5 text-sm" :style="probePos" data-at="probe">

@@ -1133,7 +1133,12 @@
       showVariant(id) {
         this.variantOpen = id;
         this.syncVariantAddress();
-        this.$nextTick(() => document.getElementById(`variant-${id}`)?.scrollIntoView({ block: 'start' }));
+        this.$nextTick(() => {
+          document.getElementById(`variant-${id}`)?.scrollIntoView({ block: 'start' });
+          // The floor's bar makes the page a little taller than the window,
+          // and the call above scrolls that too, taking the heading away.
+          window.scrollTo(0, 0);
+        });
       },
 
       // Text collection runs: folders under projects/text/runs/ that name their
@@ -1211,7 +1216,7 @@
                 ? `${f.words_before.toLocaleString()} → ${(f.words_after || 0).toLocaleString()} words · ` : '')
                 + `${f.variants} ${run.unit}`));
             const notes = h('div', { class: 'mb-5 grid gap-3 text-base leading-7 empty:hidden' },
-              ...[['Changed', f.drafter], ['Restored by the audit', f.audit]].filter(([, text]) => text).map(([label, text]) =>
+              ...[['Changed', f.drafter], ['Audit', f.audit]].filter(([, text]) => text).map(([label, text]) =>
                 h('div', {}, h('div', { class: 'text-sm font-medium text-base-content/60' }, label), h('p', {}, text))));
             const doc = h('div', {}, h('span', { class: 'loading loading-dots loading-md opacity-60' }));
             slide.append(head, notes, doc);

@@ -246,7 +246,8 @@ test('the variants deck reads the filtered rows and keeps its place in the addre
 
 test('closing the deck on another variant returns the list to it', async () => {
   const h = harness('?pane=variants');
-  let deck = null;
+  let deck = null, top = null;
+  h.window.scrollTo = (...at) => { top = at; };
   h.window.swipeDeck = { open: o => { deck = o; return { setTitle() {}, setSubtitle() {} }; }, h: () => ({}) };
   h.model.home = { repo: 'mehrlander/home', ref: 'main' };
   await h.model.loadVariants();
@@ -260,6 +261,7 @@ test('closing the deck on another variant returns the list to it', async () => {
   deck.onClose();
   assert.equal(h.model.variantOpen, rows[2].id);
   assert.equal(h.scrolls.at(-1).id, `variant-${rows[2].id}`);
+  assert.deepEqual(top, [0, 0], 'only the list scrolls, not the page with its heading');
   assert.equal(new URL(h.location.href).searchParams.get('variant'), rows[2].id);
 });
 
