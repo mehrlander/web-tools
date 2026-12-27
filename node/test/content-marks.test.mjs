@@ -6,7 +6,7 @@
 // go. A browser's own painting is node/render/scenarios/floor-times.mjs's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fakeLayout, mount, repoRoot, startAlpine } from './bootstrap.mjs';
 import { FLOOR_PARTS, FLOOR_ROWS, FabParts } from './fab-source.mjs';
@@ -167,5 +167,6 @@ test('docs/unmarked-content.csv names places there are, each with a reason, and 
     const place = tab === '*' ? view : view + '/' + tab;
     assert.ok(declared.has(place) || tools.has(place) || views.has(view), 'no place is ' + place);
   }
-  assert.ok(csv.length <= 18, csv.length + ' places mark nothing, and 18 did when the list was made: mark the new one (gh-boot.js, __loadPlace)');
+  for (const [, , , why] of csv) for (const [f] of why.matchAll(/\bpages\/[\w-]+\.html/g)) assert.ok(existsSync(path.join(repoRoot, f)), 'there is no ' + f);
+  assert.ok(csv.length <= 17, csv.length + ' places mark nothing, and 17 did when this was written: mark the new one (gh-boot.js, __loadPlace)');
 });

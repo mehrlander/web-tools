@@ -1363,6 +1363,13 @@ return (async () => {\n\
       window.dispatchEvent(new CustomEvent('traffic'));\n\
     }, 250);\n\
   };\n\
+  // The stack as it stands. Chrome keeps ten frames of its own accord, and a read\n\
+  // through the library has that many before the code that asked for it.\n\
+  const stackNow = () => {\n\
+    const limit = Error.stackTraceLimit;\n\
+    try { Error.stackTraceLimit = 100; return String(new Error().stack || ''); } catch (e) { return ''; }\n\
+    finally { try { Error.stackTraceLimit = limit; } catch (e) {} }\n\
+  };\n\
   const hiddenNow = () => { try { return typeof document !== 'undefined' && !!document && !!document.hidden; } catch (e) { return false; } };\n\
 \n\
   // ── Framed pages: the ledgers go up to the host ───────────────────────────\n\
@@ -1717,7 +1724,7 @@ return (async () => {\n\
     // What this load waited on, for the kept days above: the wait before each\n\
     // moment a reader waited through, in the order they came.\n\
     //   first byte, page   the document's answer began, and was all in\n\
-    //   library   dist/app.js was in, or on a page with no pre-build the last file\n\
+    //   library   the pre-build (dist/) was in, or on a page with none the last file\n\
     //             it loaded before Alpine. `library` says where it came from: the\n\
     //             network, this browser's cache, a kept copy GitHub Pages said was\n\
     //             current ('checked'), or 'unknown'\n\
@@ -1727,7 +1734,9 @@ return (async () => {\n\
     //             content, or `empty` or `failed` for the message there instead;\n\
     //             else `painted`, the largest paint\n\
     //   left      the reader left or reloaded with none of those yet, or with the\n\
-    //             view drawn and still waiting for its content\n\
+    //             view drawn and still waiting for its content. A page that marks no\n\
+    //             content and was not waiting is `painted`, and `open` is how long the\n\
+    //             reader stayed\n\
     // A moment the browser does not report is 'unknown', last, and its wait falls\n\
     // into the next. A browser gives no size for a file from another site, and\n\
     // Safari none for one of this site's that it held in its cache.\n\
@@ -1738,7 +1747,7 @@ return (async () => {\n\
     const entries = (type) => { try { return performance.getEntriesByType(type); } catch (e) { return []; } };\n\
     const whole = (v) => (v > 0 ? Math.round(v) : null);\n\
     const library = () => {\n\
-      const r = entries('resource').find((e) => /\\/dist\\/(app|web-tools)\\.js(\\?|$)/.test(e.name));\n\
+      const r = entries('resource').find((e) => /^(?!https:..(cdn\\.|unpkg|esm\\.))[^?]*\\/dist\\/[\\w-]+\\.js(\\?|$)/.test(e.name));\n\
       if (r) {\n\
         const bytes = r.encodedBodySize || r.decodedBodySize || 0, says = r.transferSize != null && (bytes || new URL(r.name).origin === location.origin);\n\
         return { at: whole(r.responseEnd), bytes: bytes || 'unknown', from: r.deliveryType === 'cache' ? 'cache' : !says ? 'unknown'\n\
@@ -1759,7 +1768,9 @@ return (async () => {\n\
       const cold = LT.views.filter((r) => r.cold && !r.frame);\n\
       for (const r of cold) at[r.outcome || r.kind] ??= r.at;\n\
       const paint = LT.paint['largest-contentful-paint'] ?? LT.paint['first-contentful-paint'];\n\
-      const left = leaving && !cold.some((r) => r.kind === 'content') && (!cold.length || !!looking.get('view')?.opening);\n\
+      // A page that marks nothing was left waiting only where it had drawn nothing, or still loads.\n\
+      const waited = () => looking.size || paint == null || (LT.alpine == null && document.querySelector('[x-data]')) || inSight(document, '.loading').some(seen);\n\
+      const left = leaving && !cold.some((r) => r.kind === 'content') && !!(cold.length ? looking.get('view')?.opening : waited());\n\
       if (left) at.left = Math.round(clock());\n\
       else if (!cold.length) { if (paint == null) return null; at.painted = paint; }\n\
       const waits = {}, ends = Object.entries(at).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]);\n\
@@ -1775,7 +1786,8 @@ return (async () => {\n\
         const under = Math.min(longest.from + longest.ms, r.responseEnd) - Math.max(longest.from, r.startTime);\n\
         if (/^http/.test(r.name) && under > (on ? on.ms : longest.ms / 2)) on = { file: fileOf(r.name), ms: Math.round(under) };\n\
       }\n\
-      return { t: Math.round(origin()), page: pageName(), view: cold[0]?.view || viewName(), ms, waits, longest: longest.name, on, library: lib };\n\
+      return { t: Math.round(origin()), page: pageName(), view: cold[0]?.view || viewName(), ms, waits, longest: longest.name, on, library: lib,\n\
+               ...(leaving && at.painted != null && { open: Math.round(clock()) }) };\n\
     };\n\
     window.__loadOf = () => loadOf(false);   // for the Traffic pane (kits/traffic-openings.js)\n\
     // Written two seconds after the last of these moments, and as the page is left.\n\
@@ -1911,11 +1923,7 @@ return (async () => {\n\
     // job runs, which is most of a tab's life: the stack is captured only then.\n\
     window.__jobOf = function () {\n\
       if (!running.size) return null;\n\
-      let st = '';\n\
-      const limit = Error.stackTraceLimit;\n\
-      try { Error.stackTraceLimit = 100; st = String(new Error().stack || ''); }\n\
-      catch (e) {} finally { try { Error.stackTraceLimit = limit; } catch (e) {} }\n\
-      const m = st.match(/__job_(\\d+)/);\n\
+      const m = stackNow().match(/__job_(\\d+)/);\n\
       if (m) return { id: +m[1], job: running.get(+m[1]) || null, by: 'stack' };\n\
       if (!asyncStacks && running.size === 1) {\n\
         const job = running.values().next().value;\n\
@@ -1973,7 +1981,7 @@ return (async () => {\n\
     // And an error nothing caught, such as a binding that names something not\n\
     // loaded yet, unless a note or a failed job has told it already.\n\
     const uncaught = (e) => {\n\
-      if (e && !told.has(e)) window.__note?.(e, { where: (window.__trafficCallerOf && window.__trafficCallerOf(e.stack)) || pageName(), why: 'Nothing caught this error' });\n\
+      if (e && !told.has(e)) window.__note?.(e, { where: (window.__trafficCallerOf && window.__trafficCallerOf(e.stack)) || pageName(), why: 'Nothing caught this error' + (e.expression ? ', in ' + e.expression : '') });\n\
     };\n\
     try {\n\
       window.addEventListener('error', (ev) => uncaught(ev.error));\n\
@@ -2151,7 +2159,7 @@ return (async () => {\n\
                       t: Date.now(), ms: 0, status: 0, wire: null, error: null, rate: null,\n\
                       hidden: hiddenNow(), job: owner ? owner.id : null, jobBy: owner ? owner.by : null, where,\n\
                       sent: null, op: null, caller: null };\n\
-      try { entry.caller = window.__ghCaller || callerOf(new Error().stack) || null; } catch (e) {}\n\
+      try { entry.caller = window.__ghCaller || callerOf(stackNow()) || null; } catch (e) {}\n\
       // What went UP, which a response's content-length never shows: a write's\n\
       // body, in bytes, where the body is text or bytes. And for GraphQL, which\n\
       // every query reaches at one URL, the operation's name with a short hash\n\
@@ -2222,7 +2230,7 @@ return (async () => {\n\
           // with its own limit and reset. Each goes to window.__trafficRates by\n\
           // name; the two globals a reader quotes follow core alone, or a\n\
           // graphql reply would make the figure jump between two counters.\n\
-          if (entry.rate !== undefined) {\n\
+          if (entry.rate != null) {\n\
             const k = resName || 'core';\n\
             const rates = (window.__trafficRates ||= {});\n\
             rates[k] = { remaining: entry.rate, used: entry.rateUsed ?? null,\n\
@@ -2341,6 +2349,7 @@ return (async () => {\n\
   // elapsed time so the stall surfaces. It's diagnostic, not fatal: the\n\
   // original promise stays alive, so if the load later settles the try/catch\n\
   // below overwrites this with the real ok/error outcome (self-healing).\n\
+  // It is noted, and a page that has not started yet says that it waits.\n\
   const STALL_MS = 15000;\n\
   const proto = window.gh.constructor.prototype;\n\
   const origLoad = proto.load;\n\
@@ -2374,6 +2383,9 @@ return (async () => {\n\
         entry.error = `stalled: no response in ${STALL_MS}ms`;\n\
         entry.endT = Date.now();\n\
         fire();\n\
+        const e = new Error('lib/' + path + ' has not come in ' + STALL_MS / 1000 + ' seconds');\n\
+        window.__note?.(e, { where: 'gh-boot.js', why: 'The page waits for one of its files' });\n\
+        window.ghAuth?.bootFailed?.(e, true);\n\
       }, STALL_MS);\n\
       try {\n\
         const r = await origLoad.call(this, path);\n\
@@ -2527,6 +2539,14 @@ return (async () => {\n\
         // Now the fab itself. The registry dedupes it against a page that\n\
         // pulled it in its own chain.\n\
         if (!await loaded(FAB_BOOT.fab, 'This page has no floor button')) return;\n\
+        // A page that loads Alpine itself is waited for however long its files take:\n\
+        // Alpine started before they are in draws the page against names it does not\n\
+        // have, and the page stays so. It is given up on once one of them has failed,\n\
+        // or gh-auth.js says it did not start, and nothing more is on its way.\n\
+        const own = pageLoads(document), brings = !window.__pageBoot && [...document.scripts].some((s) => s.type === 'module' && s.textContent.includes(\"gh.load('\" + FAB_BOOT.alpine));\n\
+        const over = () => (document.querySelector('[data-slot=\"boot-failed\"]:not([data-slow])')\n\
+          || window.__loadedScripts.some((f) => f.status === 'error' && own.includes(f.path) && !/^stalled/.test(f.error))) && !(GHC?._loading > 0);\n\
+        while (brings && !window.Alpine && !over()) await sleep(500);\n\
         // Pages without Alpine get it via alpine-bundle (deduped, and it\n\
         // no-ops the load if Alpine is already present).\n\
         if (!window.Alpine) await loaded(FAB_BOOT.alpine, 'This page has no floor button');\n\
@@ -2593,11 +2613,12 @@ return (async () => {\n\
 // no-op; if it didn't, the localStorage fallback fires.\n\
 //\n\
 // Also patches GH.prototype.req so that a refused token (401), or a 403 where\n\
-// none was sent, takes over the page with a token-entry form, which is how a\n\
-// stale token is replaced on a phone. A 403 with a token is about that one\n\
-// request (the hourly limit, a write the token may not make), so the page stays\n\
-// and the caller hears the error. The form is drawn once, however many reads\n\
-// failed.\n\
+// none was sent, puts a token form over the page, which is how a stale token is\n\
+// replaced on a phone. The page under it is left as it was, and closing the form\n\
+// goes back to it. A 403 with a token is about that one request (the hourly\n\
+// limit, a write the token may not make), so no form comes and the caller hears\n\
+// the error. One form stands at a time, however many reads failed, and once it is\n\
+// closed only a refused write brings it back.\n\
 //\n\
 // Also says on the page that it did not start, or that a library file did not\n\
 // load, where nothing caught the error (\"A page that did not start\", below).\n\
@@ -2609,12 +2630,12 @@ return (async () => {\n\
 //\n\
 // A PAGE WITH A BETTER PLACE FOR THE FAILURE CAN CLAIM IT. ghAuth.onFail(fn)\n\
 // registers a handler that receives the failure (status, GitHub's message,\n\
-// the rate figure, the path and repo it was reading) before the takeover\n\
-// runs; a truthy return means the page took it and the takeover stays away.\n\
+// the rate figure, the path and repo it was reading) before the form comes;\n\
+// a truthy return means the page took it and the form stays away.\n\
 // The Web Tools app registers one and routes to its This browser view, where\n\
 // the failure can be explained beside the token, the browser note and what\n\
-// the origin stores. A page that registers nothing keeps the takeover, which\n\
-// is also what still renders when the boot chain itself broke.\n\
+// the origin stores. A page that registers nothing keeps the form, which is\n\
+// also what still renders when the boot chain itself broke.\n\
 //\n\
 // And a small record beside the token, wt:tokenMeta: when this browser saved\n\
 // it, when GitHub last accepted it and as whom, and its last four characters,\n\
@@ -2662,13 +2683,13 @@ return (async () => {\n\
       localStorage.removeItem(KEPT);\n\
     } catch {}\n\
   };\n\
-  // Signing out also deletes every other store of private text and images, each\n\
+  // Signing out also deletes every other store of text and images read from GitHub, each\n\
   // a database named web-tools- (UserCalls.shaStore's, the app's thumbnails),\n\
   // and the three below that are not. A new token leaves them: they are read again\n\
   // by the names it can see. The names here go at once, and are all there is\n\
   // where a browser does not list its databases. The page is often reloaded\n\
   // before the list answers, so OWED says until the end that the next load is to\n\
-  // do it again.\n\
+  // do it again. What the reader has written and not saved stays (DRAFTS, below).\n\
   const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths', 'usage',\n\
     ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'looks', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store', 'load-timing'].map((n) => 'web-tools-' + n)];\n\
   const OWED = 'wt:signedOut';\n\
@@ -2707,22 +2728,40 @@ return (async () => {\n\
   // The token as saved, or '' where this browser would not store it, and then\n\
   // nothing else has changed.\n\
   const writeSaved = (value) => {\n\
-    const token = String(value || '').trim();\n\
+    const token = String(value || '').trim(), was = readSaved().trim();\n\
     try {\n\
       if (token) localStorage.setItem('ghToken', token);\n\
       else localStorage.removeItem('ghToken');\n\
     } catch (e) { if (token) { window.__note?.(e, { where: 'gh-auth.js', why: 'The token is not saved' }); return ''; } }\n\
+    if (was) replaced.add(was);\n\
+    replaced.delete(token);\n\
     writeMeta(token ? { tail: tailOf(token), savedAt: Date.now() } : null);\n\
     announceToken(token);\n\
     return token;\n\
   };\n\
+  // The reader's own unsaved words, and what they quote, by the key each page keeps\n\
+  // them under. There is no other copy, so no page that empties the token deletes\n\
+  // them. A control that signs out says that they stay, and offers to (signOut).\n\
+  const DRAFTS = /^(dictate:(draft$|aside$|file:)|diffTool\\.v2$|mdEdit:.+@|map:call-answer:|sidecar-draft-|inspection:draft:|turn-notes:|shortcut-errand:)/;\n\
+  const signOut = () => {\n\
+    let drafts = [];\n\
+    try { drafts = Object.keys(localStorage).filter((k) => DRAFTS.test(k)); } catch {}\n\
+    const n = drafts.length, them = n === 1 ? 'The unsaved draft' : 'The ' + n + ' unsaved drafts';\n\
+    if (!window.confirm('Remove the saved GitHub token from this browser?' + (n ? ' ' + them + ' on this device will stay.' : ''))) return false;\n\
+    if (n && window.confirm(them + ' can be deleted too. There is no other copy. Delete ' + (n === 1 ? 'it' : 'them') + '?')) for (const k of drafts) localStorage.removeItem(k);\n\
+    writeSaved('');\n\
+    return true;\n\
+  };\n\
+  // The saved tokens another has taken the place of while this page was open. A\n\
+  // client made before that holds its own copy, and goes on with the new one.\n\
+  const replaced = new Set();\n\
 \n\
   Object.defineProperty(proto, 'headers', {\n\
     configurable: true,\n\
     get() {\n\
-      if (!this.token || this.token.includes('🎟')) {\n\
+      if (!this.token || this.token.includes('🎟') || replaced.has(this.token.trim())) {\n\
         const saved = readSaved();\n\
-        if (saved) this.token = saved;\n\
+        if (saved || !String(this.token).includes('🎟')) this.token = saved;\n\
       }\n\
       return orig.call(this);\n\
     }\n\
@@ -2734,7 +2773,18 @@ return (async () => {\n\
   // Exempted by name in node/test/one-escape-helper.test.mjs.\n\
   const plain = (s) => String(s || '').replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
 \n\
-  let promptShown = false;\n\
+  // Whether the reader can have left anything on this page. The browser's own answer\n\
+  // (navigator.userActivation) counts the tap that opened it from another page here,\n\
+  // so it stands only for the time before this file, where the page was drawn by then.\n\
+  let touched = !!window.Alpine && navigator.userActivation?.hasBeenActive !== false;\n\
+  for (const on of ['pointerdown', 'keydown', 'drop', 'paste']) window.addEventListener(on, (e) => { touched ||= !form?.contains(e.target); }, true);\n\
+\n\
+  // The form stands over the page, which stays as it is and can still be used.\n\
+  // Where the reader has done nothing there yet, nothing can be lost, and a saved\n\
+  // token reloads it, so that it reads again. Otherwise the page goes on with the\n\
+  // new token (`replaced`, above), and reloading is theirs to choose.\n\
+  let form = null;\n\
+  let closed = false;\n\
   let failHandler = null;\n\
   let handedOff = false;\n\
   let lastFail = null;\n\
@@ -2743,43 +2793,72 @@ return (async () => {\n\
     if (failHandler) {\n\
       let taken = false;\n\
       try { taken = !!failHandler(lastFail); }\n\
-      catch (e) { console.warn('ghAuth.onFail handler threw; falling back to the takeover:', e); }\n\
+      catch (e) { console.warn('ghAuth.onFail handler threw; the form comes instead:', e); }\n\
       if (taken) { handedOff = true; return; }\n\
     }\n\
     if (info && info.status !== 401 && info.hadToken) return;\n\
-    if (promptShown || typeof document === 'undefined' || !document.body) return;\n\
-    promptShown = true;\n\
-    const safe = plain(msg);\n\
-    document.body.removeAttribute('x-cloak');   // a page hidden until Alpine starts\n\
-    document.body.innerHTML = `\n\
-      <form id=\"__ghAuthForm\" class=\"max-w-md mx-auto mt-10 p-4\">\n\
+    if (form || (closed && info?.method === 'GET') || typeof document === 'undefined' || !document.body) return;\n\
+    if (info) msg = 'GitHub refused ' + (info.hadToken ? 'the saved token' : 'a request without a token') + (info.detail ? ': ' + info.detail : '') + '.';\n\
+    const stay = touched;\n\
+    form = document.createElement('dialog');\n\
+    form.dataset.slot = 'token-form';\n\
+    form.className = 'fixed top-2 bottom-auto inset-x-2 z-[130] mx-auto w-auto max-w-md rounded-box border border-base-300 bg-base-100 text-base-content shadow-lg p-4';\n\
+    form.innerHTML = `\n\
+      <form id=\"__ghAuthForm\">\n\
         <h2 class=\"font-semibold text-lg mb-2\">${plain(title) || 'GitHub token needed'}</h2>\n\
-        <p class=\"text-sm opacity-70 mb-4 break-words\" data-slot=\"says\">${safe}</p>\n\
+        <p class=\"text-base mb-4 break-words\"><span data-slot=\"says\">${plain(msg)}</span>${info && stay ? ' <span>The page is as you left it.</span>' : ''}</p>\n\
         <div class=\"flex flex-wrap gap-2 mb-2\">\n\
           <input name=\"t\" type=\"password\" placeholder=\"GitHub token\"\n\
             class=\"input input-bordered input-sm flex-1 min-w-56 font-mono\"\n\
             autocomplete=\"off\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\">\n\
-          <button class=\"btn btn-sm\">Save &amp; retry</button>\n\
+          <button class=\"btn btn-sm\">${stay ? 'Save token' : 'Save &amp; retry'}</button>\n\
         </div>\n\
-        <div class=\"flex items-center gap-3\">\n\
+        <div class=\"flex flex-wrap items-center gap-3\">\n\
           <a href=\"https://github.com/settings/tokens/new?scopes=repo&description=web-tools\"\n\
-             target=\"_blank\" rel=\"noopener\" class=\"link link-primary text-xs flex items-center gap-1\">\n\
+             target=\"_blank\" rel=\"noopener\" class=\"link link-primary text-sm flex items-center gap-1\">\n\
             <i class=\"ph ph-arrow-square-out\"></i>Get a token</a>\n\
-          ${required ? '' : '<button name=\"clear\" class=\"btn btn-link btn-xs opacity-60 px-0\">Retry without token</button>'}\n\
+          ${required ? '' : `<button name=\"clear\" class=\"btn btn-link btn-sm px-0\">${stay ? 'Go on' : 'Retry'} without token</button>\n\
+          <button name=\"close\" class=\"btn btn-ghost btn-sm ml-auto\">Close</button>`}\n\
         </div>\n\
       </form>\n\
     `;\n\
-    const f = document.getElementById('__ghAuthForm');\n\
+    const f = form.firstElementChild, says = f.querySelector('[data-slot=says]');\n\
+    // A page that never started has nothing under the form, and says so.\n\
+    const close = () => {\n\
+      form?.remove(); form = null;\n\
+      if (!started) bootFailed(lastFail);\n\
+    };\n\
+    form.addEventListener('close', () => { if (form) { closed = true; close(); } });   // Escape, over a page's own dialog\n\
     f.onsubmit = (e) => {\n\
       e.preventDefault();\n\
-      const clear = e.submitter?.name === 'clear';\n\
-      const t = clear ? '' : f.querySelector('[name=t]').value.trim();\n\
-      if (!writeSaved(t) && t) { f.querySelector('[data-slot=says]').textContent = NOT_SAVED; return; }\n\
-      location.reload();\n\
+      const by = e.submitter?.name;\n\
+      if (by === 'close') { closed = true; close(); return; }\n\
+      const t = by === 'clear' ? '' : f.querySelector('[name=t]').value.trim();\n\
+      if (touched) heldFrames(t);\n\
+      if (!writeSaved(t) && t) { says.textContent = NOT_SAVED; return; }\n\
+      if (!touched) { location.reload(); return; }\n\
+      f.innerHTML = `\n\
+        <h2 class=\"font-semibold text-lg mb-2\">${t ? 'Token saved' : 'Token removed'}</h2>\n\
+        <p class=\"text-base mb-4\">The page is as you left it. Save or open again what was refused. Reloading loses what is not saved yet.</p>\n\
+        <button name=\"back\" type=\"button\" class=\"btn btn-sm\">Back to the page</button>\n\
+        <button name=\"reload\" type=\"button\" class=\"btn btn-sm btn-ghost\">Reload</button>`;\n\
+      f.elements.reload.onclick = () => location.reload();\n\
+      f.elements.back.onclick = () => { closed = false; close(); };\n\
     };\n\
+    document.documentElement.insertBefore(form, document.body);\n\
+    // Nothing outside a dialog the page holds open can be reached, so over one the\n\
+    // form is a dialog of the same kind.\n\
+    let held = null;\n\
+    try { held = document.querySelector('dialog:modal'); } catch { /* a browser without :modal */ }\n\
+    if (held && form.showModal) form.showModal(); else form.setAttribute('open', '');\n\
+  };\n\
+  // A page in a frame keeps its edits only while the pages around it stay: each\n\
+  // hears the change of token (`storage`, below), and is told that it came from here.\n\
+  const heldFrames = (token) => {\n\
+    try { for (let w = window; w !== w.parent;) { w = w.parent; w.__tokenFromFrame = token; } } catch { /* another site's page */ }\n\
   };\n\
 \n\
-  // opts.quiet suppresses the prompt takeover for that one request: callers\n\
+  // opts.quiet keeps the form away for that one request: callers\n\
   // doing optional/background work (e.g. populating a picker after the page\n\
   // already painted) catch the rethrow themselves instead of losing the page.\n\
   //\n\
@@ -2813,19 +2892,24 @@ return (async () => {\n\
   // A library file that did not load is said at any time, since part of the page\n\
   // is then missing. document.readyState cannot tell the two apart: it leaves\n\
   // 'loading' before a module script runs. The notice stands above the page and\n\
-  // replaces nothing.\n\
-  let started = false, notice = null;\n\
-  window.document?.addEventListener('alpine:initialized', () => { started = true; });\n\
-  const bootFailed = (reason) => {\n\
-    if (notice || promptShown || handedOff) return;\n\
-    if (!document.body) { document.addEventListener('DOMContentLoaded', () => bootFailed(reason), { once: true }); return; }\n\
+  // replaces nothing. One that says a file is slow to come (`slow`, from\n\
+  // gh-boot.js) goes when the page starts, or gives way to the failure.\n\
+  let started = !!window.Alpine, notice = null;   // a page with an Alpine of its own may have started already\n\
+  const bootDone = () => { started = true; if (notice && 'slow' in notice.dataset) { notice.remove(); notice = null; } };\n\
+  window.document?.addEventListener('alpine:initialized', bootDone);\n\
+  const bootFailed = (reason, slow = false) => {\n\
+    if (slow && started) return;\n\
+    if (notice && !slow && 'slow' in notice.dataset) { notice.remove(); notice = null; }\n\
+    if (notice || form || handedOff) return;\n\
+    if (!document.body) { document.addEventListener('DOMContentLoaded', () => bootFailed(reason, slow), { once: true }); return; }\n\
     if (document.querySelector('body > [role=alert]')) return;   // the page said so itself\n\
     notice = document.createElement('div');\n\
     notice.setAttribute('role', 'alert');\n\
     notice.dataset.slot = 'boot-failed';\n\
+    if (slow) notice.dataset.slow = '';\n\
     notice.className = 'fixed top-2 inset-x-2 z-[130] mx-auto max-w-xl rounded-box border border-error bg-base-100 text-base-content shadow-lg p-4 text-base';\n\
     notice.innerHTML = `\n\
-      <h2 class=\"font-semibold text-error\">${started ? 'Part of this page did not load' : 'This page did not start'}</h2>\n\
+      <h2 class=\"font-semibold text-error\">${slow ? 'This page is still loading' : started ? 'Part of this page did not load' : 'This page did not start'}</h2>\n\
       <p class=\"my-2 break-words\" data-slot=\"says\">${plain(reason?.message || reason)}</p>\n\
       <button class=\"btn btn-sm\" name=\"reload\">Reload</button>\n\
       <button class=\"btn btn-sm btn-ghost\" name=\"close\">Close</button>`;\n\
@@ -2847,8 +2931,12 @@ return (async () => {\n\
   // trusting the event to carry it.\n\
   window.addEventListener('storage', (e) => {\n\
     if (e.key !== null && e.key !== 'ghToken') return;\n\
-    announceToken(readSaved());\n\
-    location.reload();\n\
+    const token = readSaved(), held = window.__tokenFromFrame === token;\n\
+    delete window.__tokenFromFrame;\n\
+    if (e.oldValue && e.oldValue.trim() !== token.trim()) replaced.add(e.oldValue.trim());\n\
+    replaced.delete(token.trim());\n\
+    announceToken(token);\n\
+    if (!held) location.reload();\n\
   });\n\
 \n\
   window.ghAuth = {\n\
@@ -2856,10 +2944,11 @@ return (async () => {\n\
     save(t)     { return writeSaved(t); },   // '' where it was not stored\n\
     NOT_SAVED,\n\
     clear()     { return writeSaved(''); },\n\
-    // opts.title names the page the form stands in for. opts.required says the\n\
+    signOut,                                 // false where the reader thought better of it\n\
+    // opts.title names the page in the form's head. opts.required says the\n\
     // page reads nothing without a token, so the form offers no way on without one.\n\
     prompt(msg, opts) { showPrompt(msg, null, opts); },\n\
-    bootDone()  { started = true; },\n\
+    bootDone,\n\
     bootFailed,\n\
     // GitHub's own prefixes, plus the 40-hex classic token. A string that does\n\
     // not match, saved anyway, fails later as a 401 on some unrelated read.\n\
@@ -13417,7 +13506,22 @@ return (async () => {\n\
             const i = toasts.findIndex(t => t.id === id)\n\
             if (i > -1) toasts.splice(i, 1)\n\
         }\n\
+        // The box they are drawn in, added at the first toast to a page that draws\n\
+        // the list nowhere itself. z-[95] is above the swipe deck (70), the FAB\n\
+        // drawer (75), menus (80), the peek (85) and the deck's sign tip (90): a\n\
+        // toast is the newest thing on screen, and short-lived.\n\
+        const BOX = `<div class=\"toast toast-top toast-end z-[95]\" x-data x-show=\"$store.toasts.length\">\n\
+  <template x-for=\"t in $store.toasts\" :key=\"t.id\">\n\
+  <div class=\"alert text-base gap-2\" :class=\"t.cls\">\n\
+    <i class=\"ph\" :class=\"'ph-' + t.icon\"></i>\n\
+    <span x-text=\"t.msg\"></span>\n\
+    <button x-show=\"t.action\" @click=\"t.action.run()\" class=\"btn btn-ghost btn-xs gap-1 shrink-0\">\n\
+      <i class=\"ph ph-arrow-counter-clockwise\"></i><span x-text=\"t.action?.label\"></span></button>\n\
+  </div>\n\
+  </template>\n\
+</div>`\n\
         const toast = (icon, msg, cls = 'alert-info', ms = 3000, action = null) => {\n\
+            if (!document.querySelector('[x-show*=\"$store.toasts\"], [x-for*=\"$store.toasts\"]')) document.body.insertAdjacentHTML('beforeend', BOX)\n\
             const id = Date.now() + Math.random()\n\
             toasts.push({ icon, msg, cls, id, action: action && {\n\
                 label: action.label,\n\
@@ -13704,8 +13808,8 @@ return (async () => {\n\
     // Pinned, so each address is one cacheable answer rather than a redirect\n\
     // to revalidate, and inserted together with async off, so both download at\n\
     // once and still run in order: collapse registers its alpine:init listener\n\
-    // before Alpine starts. app/index.html preloads the same two addresses\n\
-    // (node/test/alpine-load.test.mjs holds them equal).\n\
+    // before Alpine starts. app/index.html preloads the same two addresses, asked\n\
+    // for the same way (node/test/alpine-load.test.mjs holds them equal).\n\
     const ALPINE = [\n\
         'https://unpkg.com/@alpinejs/collapse@3.17.6/dist/cdn.min.js',\n\
         'https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js',\n\
@@ -13716,6 +13820,10 @@ return (async () => {\n\
             const s = document.createElement('script')\n\
             s.src = src\n\
             s.async = false\n\
+            // Without it the browser gives an error thrown in another site's script\n\
+            // to nobody ('Script error.'), and every fault in an expression or a tap\n\
+            // handler is thrown there. gh-boot.js keeps what it is given.\n\
+            s.crossOrigin = 'anonymous'\n\
             s.onerror = () => {\n\
                 const e = new Error(src + ' did not load')\n\
                 window.__note?.(e, { where: 'alpine-bundle.js', why: src === ALPINE[1] ? 'Nothing on the page works' : 'A section that opens and closes does so at once' })\n\
@@ -16609,7 +16717,8 @@ window.copy.text = (text) => {\n\
           ? '<div class=\"px-3 pt-2 text-[0.8rem] leading-snug\">' + metaHtml(b.fields) + '</div>' : '';\n\
         html = '<div class=\"' + BODY_SCROLL + '\">' + meta + '<div class=\"' + BODY_MD + '\">'\n\
              + imagesBeside(markdownHtml(b.text), addr) + '</div></div>';\n\
-      } catch {\n\
+      } catch (e) {\n\
+        window.__note?.(e, { where: 'kits/source-peek.js', why: 'A Markdown file is shown as its source' });\n\
         html = '<pre class=\"' + BODY_CODE + '\">' + esc(b.text) + '</pre>';\n\
       }\n\
     } else if (b.kind === 'table') {\n\
@@ -17254,7 +17363,7 @@ window.copy.text = (text) => {\n\
   // made a call (callerOf) to [calls, 304s, failures]. A bin names at most\n\
   // CALLER_CAP callers; a call from any further one is counted under\n\
   // 'other', so a run of distinct names cannot grow the store.\n\
-  const CALLER_CAP = 16;\n\
+  const CALLER_CAP = 40;\n\
   const isApi = (e) => /^https:\\/\\/api\\.github\\.com\\//.test(String(e && e.url || ''));\n\
   // Who made a call: the code the ledger named (gh-boot.js, \"Which code made\n\
   // a call\"), else its owner in brackets, a job or a view, where no frame\n\
@@ -31478,7 +31587,16 @@ if (boot) {\n\
   };\n\
 \n\
   const encode = async (text) => toB64url(await gzip(text));\n\
-  const decode = async (s) => gunzip(fromB64url(s));\n\
+  // A link cut short on its way fails here, and Chrome's word for that is\n\
+  // \"Failed to fetch\", though nothing was fetched.\n\
+  const decode = async (s) => {\n\
+    try { return await gunzip(fromB64url(s)); }\n\
+    catch (cause) {\n\
+      const e = new Error('This link was cut short or is damaged, so what it carries cannot be read', { cause });\n\
+      window.__note?.(e, { where: 'kits/gz-payload.js', why: 'What the link carries is not shown' });\n\
+      throw e;\n\
+    }\n\
+  };\n\
   const encodeJson = async (value) => encode(JSON.stringify(value));\n\
   const decodeJson = async (s) => JSON.parse(await decode(s));\n\
 \n\

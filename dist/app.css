@@ -4124,6 +4124,9 @@
   .bottom-\[var\(--fab-bottom\,24px\)\] {
     bottom: var(--fab-bottom,24px);
   }
+  .bottom-auto {
+    bottom: auto;
+  }
   .bottom-full {
     bottom: 100%;
   }
@@ -4941,9 +4944,6 @@
   }
   .mt-9 {
     margin-top: calc(var(--spacing) * 9);
-  }
-  .mt-10 {
-    margin-top: calc(var(--spacing) * 10);
   }
   .mt-\[0\.05em\] {
     margin-top: 0.05em;
