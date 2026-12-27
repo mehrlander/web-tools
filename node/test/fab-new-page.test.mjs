@@ -1,100 +1,24 @@
-// headlines.test.mjs — what newly works (inquiry reflect-progress-qskjlm,
-// questions 6 and 7): kits/headlines.js checks a week file, groups lines by
-// program and keeps acknowledged lines out of the open set. The FAB's floor
-// panel leads with a New page whose unit is a page (PAGES_BODY in
-// lib/kits/fab-new.js): its merged source is GitHub's search, never
-// these lines; a line only rides under a page a pull request it cites
-// changed, the pill shows no count of them, and a right-click acknowledges
-// through the New badge's review store. The week files live in
-// web-tools-private; where a checkout sits beside this one, each is checked
-// too.
+// fab-new-page.test.mjs — the FAB's floor panel leads with a New page whose
+// unit is a pull request (PAGES_BODY in lib/kits/fab-new.js): its merged source
+// is GitHub's search, and a right-click acknowledges a row through the New
+// badge's review store.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
-import { privateDir, privateSkip } from '../private-root.mjs';
 import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
-
-const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const win = { GH: { FRESH: { cache: 'no-store' } }, esc: s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]) };
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/headlines.js'), 'utf8'))(win);
-const H = win.Headlines;
-
-const WEEK = {
-  schema: 'progress-headlines/1', week: '2026-W49', from: '2026-11-30', to: '2026-12-06',
-  headlines: [
-    { id: 'docs-view', program: 'content', date: '2026-12-06', line: 'A Docs view lists every document.', prs: ['mehrlander/web-tools#1860'] },
-    { id: 'digest', program: 'sessions', date: '2026-12-03', line: 'A progress digest by `day`.', prs: ['mehrlander/web-tools#1743', 'mehrlander/web-tools-private#262'] },
-    { id: 'dock', program: 'content', date: '2026-12-04', line: 'Any view can dock.', prs: ['mehrlander/web-tools#1779'], look: 'https://mehrlander.github.io/web-tools/app/?view=docs' },
-    { id: 'wiki', program: 'zeta', date: '2026-12-01', line: 'An unlisted program sorts last.', prs: ['mehrlander/web-tools#1'] },
-  ],
-};
-
-test('a sound week file has no problems, and each kind of fault is named', () => {
-  assert.deepEqual(H.check(WEEK), []);
-  const bad = H.check({ ...WEEK, headlines: [
-    { id: 'Bad Id', program: 'content', date: '2026-12-06', line: 'Fine.', prs: ['mehrlander/web-tools#1'] },
-    { id: 'late', program: 'content', date: '2026-12-09', line: 'Outside the week.', prs: ['mehrlander/web-tools#1'] },
-    { id: 'dash', program: 'content', date: '2026-12-01', line: 'One idea — then another.', prs: ['mehrlander/web-tools#1'] },
-    { id: 'nopr', program: 'content', date: '2026-12-01', line: 'No pull request', prs: [] },
-    { id: 'nopr', program: 'content', date: '2026-12-01', line: 'Twice.', prs: ['web-tools 12'] },
-    { id: 'odd', program: 'My program', date: 'December', line: 'Fine.', prs: ['mehrlander/web-tools#1'], look: 'http://example.org/' },
-  ] });
-  for (const want of ['Bad Id: id is not a slug', 'late: date is outside the week', 'dash: line has an em dash',
-    'nopr: line is not one sentence', 'nopr: no pull request', 'nopr: duplicate id', 'web-tools 12 is not owner/repo#n',
-    'odd: program is not a key', 'odd: date is not a date', 'odd: look is not an address'])
-    assert.ok(bad.some(b => b.includes(want)), `names "${want}" in ${JSON.stringify(bad)}`);
-  assert.ok(H.check({}).length >= 3, 'an empty object fails schema, week and dates');
-});
-
-test('lines flatten with their week and key, and a pull request reads as its address', () => {
-  const list = H.flatten([WEEK]);
-  assert.equal(list.length, 4);
-  assert.equal(list[0].key, 'headline 2026-W49/docs-view');
-  assert.equal(list[0].from + ' ' + list[0].to, '2026-11-30 2026-12-06', 'each line carries its week\'s bounds');
-  assert.equal(H.pull('mehrlander/web-tools#1743').url, 'https://github.com/mehrlander/web-tools/pull/1743');
-});
-
-test('load reads the newest week files from the registry folder, and a missing folder is an empty list', async () => {
-  const older = { ...WEEK, week: '2026-W48', from: '2026-11-23', to: '2026-11-29', headlines: [{ ...WEEK.headlines[0], date: '2026-11-25' }] };
-  const files = { '2026-W49.json': WEEK, '2026-W48.json': older, '2026-W47.json': older };
-  const gh = {
-    async req(p) { assert.match(p, /^contents\/progress\/headlines\?ref=main$/); return [...Object.keys(files), 'README.md'].map(name => ({ name })); },
-    async get(p) { return { text: JSON.stringify(files[p.split('/').pop()]) }; },
-  };
-  const list = await H.load({ gh, weeks: 2 });
-  assert.deepEqual([...new Set(list.map(h => h.week))], ['2026-W49', '2026-W48'], 'the two newest, newest first');
-  const missing = { async req() { const e = new Error('Not Found'); e.status = 404; throw e; } };
-  assert.deepEqual(await H.load({ gh: missing }), []);
-  assert.deepEqual(await H.load({}), []);
-});
-
-const SIBLING = privateDir('progress/headlines');
-test('each week file in a web-tools-private checkout beside this one is sound', { skip: !SIBLING && privateSkip('progress/headlines') }, () => {
-  const names = readdirSync(SIBLING).filter(n => /^\d{4}-W\d{2}\.json$/.test(n));
-  assert.ok(names.length);
-  for (const n of names) {
-    const doc = JSON.parse(readFileSync(path.join(SIBLING, n), 'utf8'));
-    assert.deepEqual(H.check(doc), [], n);
-    assert.equal(doc.week + '.json', n, `${n}: the week names the file`);
-  }
-});
 
 // ── The floor panel's New page: the merged source ─────────────────────
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
-  'lib/kits/repo-address.js', 'lib/kits/doc-kinds.js', 'lib/kits/recent-renders.js', 'lib/kits/new-material.js', 'lib/kits/headlines.js',
+  'lib/kits/repo-address.js', 'lib/kits/doc-kinds.js', 'lib/kits/recent-renders.js', 'lib/kits/new-material.js',
   'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/pulls.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
 // What GitHub's search finds merged in each repo, and what each changed.
 // #1860 reaches the Docs view, the Branch page and the document docs/fab.md;
-// #1779 the Branch page too, but earlier; #1900, which no headline cites, the
+// #1779 the Branch page too, but earlier; #1900 the
 // Standing page; the registry's #262 no page and no document (a data file the
 // Docs view does not list), with a Walkthrough in its guide; #1743 and #1
 // neither, so they are left out.
@@ -120,14 +44,13 @@ const FILES = {
   'mehrlander/web-tools-private#262': ['progress/daily.json'],
   'mehrlander/web-tools#1': [],
 };
-// A GitHub that answers the registry's headlines, reviews and walkthroughs, the
+// A GitHub that answers the registry's reviews and walkthroughs, the
 // search and what each pull request changed. `searched` is every query sent.
 const changed = (paths) => paths.map(filename => ({ filename, status: 'modified' }));
 const github = (stored = {}) => {
   const searched = [];
   const gh = fakeGH({
     files: {
-      'progress/headlines/2026-W49.json': WEEK,
       'reviews/new-material.json': { reviewed: stored },
       // The Docs view's list for web-tools: docs/fab.md is a listed document.
       'docs/docs.csv': 'path,words\ndocs/fab.md,900\n',
@@ -177,8 +100,8 @@ const mount = async () => {
   return { host, d: Alpine.$data(host.firstElementChild) };
 };
 
-test('the New page lists the search\'s merged pull requests, cited or not, one row per pull request with a pill per page, a change with no page included', async () => {
-  const gh = github({ 'headline 2026-W49/dock': '2026-12-07T00:00:00Z' }), { searched } = gh;
+test('the New page lists the search\'s merged pull requests, one row per pull request with a pill per page, a change with no page included', async () => {
+  const gh = github({ 'change mehrlander/web-tools#1779 2026-12-04T10:00:00Z': '2026-12-07T00:00:00Z' }), { searched } = gh;
   const { host, d } = await mount();
   try {
     stubMerged(d);
@@ -203,7 +126,7 @@ test('the New page lists the search\'s merged pull requests, cited or not, one r
        'mehrlander/web-tools-private#262:',
        'mehrlander/web-tools#1743:',
        'mehrlander/web-tools#1:'],
-      'one row per merged pull request, cited or not; a page two changed is a pill under each; a change with no page, with or without a walkthrough, is a row with no pills');
+      'one row per merged pull request; a page two changed is a pill under each; a change with no page, with or without a walkthrough, is a row with no pills');
     assert.equal(rows.length, 6);
     assert.ok(!d.pageItems.some(r => r.path === 'docs/fab.md' || r.path === 'dist/app.js'), 'renderables only: no document or data pill');
     assert.deepEqual(rows.map(r => r.dataset.state), ['main', 'main', 'main', 'main', 'main', 'main']);
@@ -221,12 +144,12 @@ test('the New page lists the search\'s merged pull requests, cited or not, one r
     assert.equal(rows[1].querySelector('[data-fab-page-walk]').style.display, 'none', 'a PR with no walkthrough carries no mark');
     assert.equal(d.pageRows[0].at, '2026-12-07T09:00:00Z', 'a merged row\'s time is the search\'s merged_at');
     assert.equal(rows[0].querySelector('[data-fab-page-pill]').textContent.trim(), 'pages/standing.html', 'a page with no declared title says its path');
-    assert.equal(rows[2].querySelector('[data-fab-page-headline]').dataset.fabPageLine, 'headline', 'with no guide line, a citing headline stands in');
+    assert.equal(rows[2].querySelector('[data-fab-page-headline]').dataset.fabPageLine, 'title', 'with no guide line, the title stands in');
     assert.deepEqual([...rows[1].querySelectorAll('[data-fab-page-pill]')].map(p => p.textContent.trim()), ['Docs', 'Branch'],
       'a view by its label, a page by its title, inline under the one line');
     assert.match(rows[1].querySelector('[data-fab-page-state]').textContent, /12\/6/, 'a row on main shows its merge date');
     const line = rows[1].querySelector('[data-fab-page-headline]');
-    assert.equal(line.textContent, 'A Docs view lists every document.', 'the citing headline is the row\'s line');
+    assert.equal(line.textContent, 'Docs view', 'the title is the row\'s line');
     assert.match(line.className, /\btruncate\b/);
     assert.match(rows[0].querySelector('[data-fab-page-walk]').className, /\bph-footprints\b/, 'a walkthrough is marked as the launcher\'s walk badge marks one');
     // A change with no page is its guide line alone, with no pill and no
@@ -235,7 +158,7 @@ test('the New page lists the search\'s merged pull requests, cited or not, one r
     // moves to the title-tip.
     assert.equal(rows[3].querySelectorAll('[data-fab-page-pill]').length, 0, 'no pill');
     const walkTitle = rows[3].querySelector('[data-fab-page-headline]');
-    assert.equal(walkTitle.textContent, 'X.', 'a guide line wins over a citing headline');
+    assert.equal(walkTitle.textContent, 'X.', 'a guide line wins over the title');
     assert.doesNotMatch(walkTitle.className, /text-primary|bg-primary/, 'plain text, not a link pill');
     assert.ok(![...rows[3].querySelectorAll('*')].some(el => el.style.display !== 'none' && el.children.length === 0 && /Walkthrough/.test(el.textContent)), 'no word "Walkthrough"');
     assert.equal(rows[3].querySelector('[data-fab-walk-steps]').textContent, '5 steps');
@@ -249,16 +172,16 @@ test('the New page lists the search\'s merged pull requests, cited or not, one r
     assert.equal(looks(), 1, 'a stored walkthrough is read once');
     const pill = host.querySelector('[data-fab-bottom-new]');
     assert.equal(pill.getAttribute('aria-selected'), 'true');
-    assert.doesNotMatch(pill.textContent, /\d/, 'the pill counts no headlines');
+    assert.doesNotMatch(pill.textContent, /\d/, 'the pill shows no count');
     rows[1].dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await tick(3);
     await until(() => gh.writes.length && !d.newsBusy, 'the acknowledgement saved');
     assert.equal(gh.writes.length, 1);
     assert.equal(gh.writes[0].path, 'reviews/new-material.json');
     assert.equal(gh.writes[0].repo, 'mehrlander/web-tools-private');
     const stored = gh.writes[0].value.reviewed;
-    assert.ok(stored['headline 2026-W49/docs-view'], 'the line is in the store');
-    assert.ok(stored['headline 2026-W49/dock'], 'and the earlier acknowledgement is kept');
-    assert.ok(d.newsReviewed['headline 2026-W49/docs-view'], 'the acknowledgement shows at once');
+    assert.ok(stored['change mehrlander/web-tools#1860 2026-12-06T10:00:00Z'], 'the row is in the store');
+    assert.ok(stored['change mehrlander/web-tools#1779 2026-12-04T10:00:00Z'], 'and the earlier acknowledgement is kept');
+    assert.ok(d.newsReviewed['change mehrlander/web-tools#1860 2026-12-06T10:00:00Z'], 'the acknowledgement shows at once');
     // A second read searches once more for what merged since, and reads no
     // pull request's files and no walkthrough again.
     const files = () => gh.requests.filter(r => r.path.endsWith('/files')).length, before = files();
@@ -306,19 +229,6 @@ test('the merged search pages until a page reaches back past the window, or ten 
   } finally { host.remove(); }
 });
 
-test('the merged rows come from the search alone: with no headline at all, every merged page still lists', async () => {
-  github();
-  const { host, d } = await mount();
-  try {
-    stubMerged(d);
-    d.loadNews = async () => { d.newsList = []; d.newsAt = Date.now(); };
-    // Every fixture inside the window, whatever day the test runs, as above.
-    d.MERGED_DAYS = Math.ceil((Date.now() - Date.parse('2026-12-01T00:00:00Z')) / 86400000) + 1;
-    await d.loadPages(true);
-    assert.equal(d.pageRows.length, 6, 'every merged pull request, a page or not');
-    assert.ok(d.pageRows.every(r => !r.headline), 'no line without a headline');
-  } finally { host.remove(); }
-});
 
 test('a row says where its page is: a view by its label, a page by its title or its repo-relative path, another repo\'s with its name first', async () => {
   const { host, d } = await mount();

@@ -115057,7 +115057,6 @@ window.FabLinks = {\n\
 \n\
 \n\
 \n\
-\n\
  \n\
 \n\
  \n\
@@ -115075,7 +115074,6 @@ window.FabLinks = {\n\
 \n\
 \n\
  \n\
-\n\
  \n\
  \n\
 \n\
@@ -115174,7 +115172,7 @@ const PAGES_BODY = `\n\
                       :data-fab-stays=\"r.to?.stays ? 'yes' : 'no'\">\n\
                 <span class=\"flex items-center gap-2 min-w-0 w-full\" :class=\"r.seen ? 'opacity-60' : ''\">\n\
                   <span class=\"min-w-0 flex-1 truncate text-sm text-base-content/90\" data-fab-page-headline\n\
-                        :data-fab-page-line=\"r.summary ? 'summary' : r.headline ? 'headline' : 'title'\" x-text=\"pageLabel(r)\"></span>\n\
+                        :data-fab-page-line=\"r.summary ? 'summary' : 'title'\" x-text=\"pageLabel(r)\"></span>\n\
                   <i x-show=\"!r.to?.stays\" class=\"ph ph-arrow-up-right text-sm shrink-0\" data-fab-recent-leaves></i>\n\
                   <i x-show=\"r.walk &amp;&amp; !walkShapeOf(r)?.stops?.length\" class=\"ph ph-footprints text-sm shrink-0 text-primary\" data-fab-page-walk=\"yes\"\n\
                      aria-label=\"Opens its walkthrough\" :data-title-tip=\"'Opens its walkthrough' + (walkWords(r) ? ': ' + walkWords(r) : '')\"></i>\n\
@@ -115428,12 +115426,7 @@ window.FabNew = {\n\
         const repos = this._recentRepos, files = this._recentFiles, seen = this._recentSeenAt, landed = this.landedNow.rows;\n\
         const R = window.RecentRenders;\n\
         if (!R || !R.changes) return { rows: [], noKit: true };\n\
-        const cite = this.newsCite;\n\
-        const merged = landed.map(m => {\n\
-          const h = cite.get(m.pr);\n\
-          return { ...m, line: h ? String(h.line || '').replace(/`/g, '') : '', hkey: h ? h.key : '' };\n\
-        });\n\
-        const out = R.changes(repos || {}, { files, seen, merged, renderable: true, session: this.pagesSession });\n\
+        const out = R.changes(repos || {}, { files, seen, merged: landed, renderable: true, session: this.pagesSession });\n\
         const tones = this.repoTones;\n\
         for (const r of out.rows) for (const t of r.items) if (t.kind === 'app' && !t.tone && tones[t.repo]) t.tone = tones[t.repo];\n\
         return out;\n\
@@ -115478,7 +115471,7 @@ window.FabNew = {\n\
       },\n\
 \n\
 \n\
-\n\
+ \n\
       async loadPages(force) {\n\
         const news = this.loadNews(force);\n\
         await this.loadRecent(force);\n\
@@ -115609,8 +115602,8 @@ window.FabNew = {\n\
 \n\
       pageLabel(r) {\n\
 \n\
- \n\
-        if (r.kind === 'change') return r.summary || r.headline || r.title || this.pagePr(r);\n\
+\n\
+        if (r.kind === 'change') return r.summary || r.title || this.pagePr(r);\n\
         if (r.kind === 'view') return r.label || '';\n\
         const hub = r.repo === this.HUB;\n\
         const title = hub ? (this._hubTitles || {})[r.path] : (this.repoTitles[r.repo] || {})[r.path];\n\
@@ -115632,33 +115625,21 @@ window.FabNew = {\n\
         const keep = Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, 200);\n\
         try { localStorage.setItem('wt:recentSeen', JSON.stringify(Object.fromEntries(keep))); } catch (e) {}\n\
       },\n\
-\n\
-\n\
  \n\
-\n\
-\n\
-\n\
-      newsList: [], newsReviewed: {}, newsLoading: false, newsError: '', newsAt: 0, newsKind: '', newsBusy: false, _newsStore: null,\n\
+ \n\
+ \n\
+      newsReviewed: {}, newsLoading: false, newsError: '', newsAt: 0, newsKind: '', newsBusy: false, _newsStore: null,\n\
       async loadNews(force) {\n\
         if (!this._savedToken() && !this._newsStore) await this._reviewsRead({}).catch(e => window.__note?.(e, { where: 'kits/fab-new.js', why: 'No row is marked reviewed' }));\n\
-        return this._readList(this, 'news', { what: 'the headlines', force,\n\
-          unsigned: 'Save a GitHub token to read what is new: the headlines are in a private repository.' }, async (token) => {\n\
+        return this._readList(this, 'news', { what: 'the review marks', force, unsigned: 'Save a GitHub token to read what is new.' }, async (token) => {\n\
           const gh = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
-          const [list] = await Promise.all([this._need('kits/headlines.js', 'Headlines').then(H => H.load({ gh, weeks: 2 })), this._reviewsRead({ gh })]);\n\
-          this.newsList = list;\n\
+          await this._reviewsRead({ gh });\n\
         });\n\
       },\n\
       async _reviewsRead(where) {\n\
         this._newsStore = (await this._need('kits/new-material.js', 'NewMaterial')).reviews(where);\n\
         this.newsKind = this._newsStore.kind;\n\
         this.newsReviewed = await this._newsStore.load() || {};\n\
-      },\n\
-\n\
-      get newsCite() {\n\
-        const cite = new Map();\n\
-        for (const h of [...this.newsList].sort((a, b) => String(b.date).localeCompare(String(a.date))))\n\
-          for (const pr of h.prs || []) if (!cite.has(pr)) cite.set(pr, h);\n\
-        return cite;\n\
       },\n\
  \n\
  \n\
@@ -115792,7 +115773,6 @@ window.FabNew = {\n\
 \n\
  \n\
  \n\
- \n\
 \n\
 \n\
       pageReviewKey(r) { return 'change ' + r.id + ' ' + (r.at || ''); },\n\
@@ -115803,9 +115783,8 @@ window.FabNew = {\n\
       },\n\
  \n\
       get pagesUnreviewed() { return this.pageRows.filter(r => !this.pageReviewed(r)); },\n\
-\n\
       pagesReview(rows) {\n\
-        const keys = rows.flatMap(r => [this.pageReviewKey(r), ...(r.hkey && !this.newsReviewed[r.hkey] ? [r.hkey] : [])]);\n\
+        const keys = rows.map(r => this.pageReviewKey(r));\n\
         return this.newsAck(keys.map(key => ({ key })));\n\
       },\n\
  \n\
@@ -126284,95 +126263,6 @@ window.FabTuck = {\n\
   const decodeJson = async (s) => JSON.parse(await decode(s));\n\
 \n\
   window.GzPayload = { encode, decode, encodeJson, decodeJson, gzip, gunzip, gunzipBytes, toB64url, fromB64url };\n\
-})();\n\
-",
-  "lib/kits/headlines.js": "\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-(() => {\n\
-  const DIR = 'progress/headlines';\n\
-  const SCHEMA = 'progress-headlines/1';\n\
-\n\
-  const keyOf = h => 'headline ' + h.week + '/' + h.id;\n\
-\n\
-  function flatten(docs) {\n\
-    const out = [];\n\
-    for (const d of docs || []) for (const h of (d && d.headlines) || []) {\n\
-      const row = { ...h, week: d.week, from: d.from, to: d.to, prs: h.prs || [] };\n\
-      row.key = keyOf(row);\n\
-      out.push(row);\n\
-    }\n\
-    return out;\n\
-  }\n\
-\n\
-\n\
-  function pull(pr) {\n\
-    const m = String(pr || '').match(/^([\\w.-]+\\/[\\w.-]+)#(\\d+)$/);\n\
-    return m ? { repo: m[1], n: +m[2], url: window.RepoAddress ? window.RepoAddress.github.pull(m[1], m[2]) : '' } : null;\n\
-  }\n\
-\n\
-  function check(doc) {\n\
-    const bad = [];\n\
-    if (!doc || doc.schema !== SCHEMA) bad.push('schema is not ' + SCHEMA);\n\
-    if (!/^\\d{4}-W\\d{2}$/.test(doc?.week || '')) bad.push('week is not YYYY-Www');\n\
-    for (const k of ['from', 'to']) if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(doc?.[k] || '')) bad.push(k + ' is not a date');\n\
-    if (!Array.isArray(doc?.headlines)) { bad.push('headlines is not a list'); return bad; }\n\
-    const seen = new Set();\n\
-    for (const h of doc.headlines) {\n\
-      const id = h?.id || '(no id)';\n\
-      if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(h?.id || '')) bad.push(id + ': id is not a slug');\n\
-      if (seen.has(id)) bad.push(id + ': duplicate id');\n\
-      seen.add(id);\n\
-      if (!/^[a-z][a-z0-9-]*$/.test(h?.program || '')) bad.push(id + ': program is not a key');\n\
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(h?.date || '')) bad.push(id + ': date is not a date');\n\
-      else if (doc.from && doc.to && (h.date < doc.from || h.date > doc.to)) bad.push(id + ': date is outside the week');\n\
-      if (!String(h?.line || '').trim().endsWith('.')) bad.push(id + ': line is not one sentence ending in a period');\n\
-      if (/—/.test(h?.line || '')) bad.push(id + ': line has an em dash');\n\
-      if (!Array.isArray(h?.prs) || !h.prs.length) bad.push(id + ': no pull request');\n\
-      else for (const pr of h.prs) if (!pull(pr)) bad.push(id + ': ' + pr + ' is not owner/repo#n');\n\
-      if (h?.look && !/^https:\\/\\//.test(h.look)) bad.push(id + ': look is not an address');\n\
-    }\n\
-    return bad;\n\
-  }\n\
-\n\
-\n\
- \n\
-  async function load({ gh, weeks = 2 } = {}) {\n\
-    if (!gh) return [];\n\
-    let names;\n\
-    try {\n\
-      const ls = await gh.req('contents/' + DIR + '?ref=main', window.GH.FRESH);\n\
-      names = (Array.isArray(ls) ? ls : []).map(f => f.name).filter(n => /^\\d{4}-W\\d{2}\\.json$/.test(n));\n\
-    } catch (e) { if (e && e.status === 404) return []; throw e; }\n\
-    names.sort().reverse();\n\
-    const docs = await Promise.all(names.slice(0, weeks).map(async n => {\n\
-      try { return JSON.parse((await gh.get(DIR + '/' + n, window.GH.FRESH)).text); }\n\
-      catch (e) { window.__note?.(e, { where: 'kits/headlines.js', why: n + ' is left out of the headlines' }); return null; }\n\
-    }));\n\
-    return flatten(docs.filter(Boolean));\n\
-  }\n\
-\n\
-  window.Headlines = { DIR, SCHEMA, keyOf, flatten, pull, check, load };\n\
 })();\n\
 ",
   "lib/kits/held-edits.js": " \n\
@@ -157061,7 +156951,6 @@ window.ProgramTalk = {\n\
  \n\
  \n\
  \n\
- \n\
 \n\
 \n\
 \n\
@@ -157131,7 +157020,7 @@ window.ProgramTalk = {\n\
 \n\
       const pr = m.number ? m.repo + '#' + m.number : m.pr;\n\
       put({ ...base, id: pr, key: 'main:' + pr, kind: 'change', title: m.title || '',\n\
-            headline: m.line || '', hkey: m.hkey || '', summary: m.summary || '', walk: m.walk || '',\n\
+            summary: m.summary || '', walk: m.walk || '',\n\
             sha: m.number ? '' : m.sha || '', diff: m.number ? diffHref(m.repo, m.number) : '', items,\n\
             was: items.length ? items.map(i => i.key) : ['main:walk:' + pr] });\n\
     }\n\

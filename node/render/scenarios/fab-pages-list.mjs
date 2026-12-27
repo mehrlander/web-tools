@@ -70,11 +70,6 @@ export default async function (page) {
       ['mehrlander/web-tools#1931@' + d._recentRepos['mehrlander/web-tools'].openPRs[0].updatedAt]: ['pages/standing.html', 'docs/fab.md'],
     };
     d.repoTones = { 'mehrlander/budget-drs': 'emerald' };
-    d.newsList = [
-      { key: 'headline W/map', date: '2026-12-07', line: 'The Map view names the program each document answers to.', prs: ['mehrlander/web-tools#1918'] },
-      { key: 'headline W/docs', date: '2026-12-04', line: 'A Docs view in the header lists every document and marks those with edits waiting for approval.', prs: ['mehrlander/web-tools#1860'] },
-      { key: 'headline W/digest', date: '2026-12-03', line: 'A progress digest by `day`.', prs: ['mehrlander/web-tools-private#262'] },
-    ];
     d.repoTitles = { 'mehrlander/budget-drs': { 'app/view/app.html': 'Budget DRS' } };
     d.landed = { merged: { at: Date.now(), loading: false, error: '', unread: [], older: 0, rows: [
       { pr: 'mehrlander/web-tools#1918', repo: 'mehrlander/web-tools', number: 1918, at: ago(sinceMidnight + 3), walk: '',

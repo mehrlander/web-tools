@@ -25,14 +25,8 @@ export default async function (page) {
   }, sel);
   await page.evaluate(async () => {
     const d = Alpine.$data(document.querySelector('[x-data*="fab()"]'));
-    if (!window.Headlines) await d._selfLoad('kits/headlines.js', () => !!window.Headlines);
     d.loadNews = async () => {}; d.loadTopics = async () => {};
     d.newsError = ''; d.newsLoading = false; d.newsAt = Date.now();
-    const lines = ['A Docs view in the header lists every document and marks those with edits waiting for approval.',
-      'A panel along the bottom of the window shows New, Branches, Topics and Standing, and you swipe between them.',
-      'The budget app opens a CEM view of each decision package.'];
-    d.newsList = Array.from({ length: 14 }, (_, i) => ({ id: 'h' + i, program: ['content', 'domain', 'sessions'][i % 3], date: '2026-12-0' + (1 + i % 6),
-      line: lines[i % 3], prs: [], week: '2026-W49', from: '2026-11-30', to: '2026-12-06', key: 'headline 2026-W49/h' + i }));
     d.landed = { merged: { at: Date.now(), loading: false, error: '', unread: [], older: 0, rows: [] } };
     d.topicsError = ''; d.topicsLoading = false; d.topicsAt = Date.now();
     d.topicSessions = Array.from({ length: 16 }, (_, i) => ({ short: String(i).padStart(8, '0'), title: 'A session watching the floor panel and its layout',

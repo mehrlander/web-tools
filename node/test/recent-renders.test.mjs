@@ -56,7 +56,7 @@ test('changes() keeps one row per pull request with its pages as items, a page o
     ] },
   };
   const merged = [
-    { repo: 'mehrlander/web-tools', number: 3, at: '2026-12-05T10:00:00Z', line: 'Older.', hkey: 'headline W/old',
+    { repo: 'mehrlander/web-tools', number: 3, at: '2026-12-05T10:00:00Z',
       targets: [{ kind: 'page', id: 'page:pages/b.html', repo: 'mehrlander/web-tools', path: 'pages/b.html', label: 'Index' },
                 { kind: 'view', id: 'view:docs', label: 'Docs', url: 'u' }] },
     { repo: 'mehrlander/web-tools', number: 4, at: '2026-12-08T10:00:00Z', targets: [], walk: '' },
@@ -75,7 +75,6 @@ test('changes() keeps one row per pull request with its pages as items, a page o
   assert.deepEqual(rows.map(r => r.diff), [4, 5, 6, 7, 3].map(n => 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools&pr=' + n),
     'every row carries its diff on the branch page, where a row with no walkthrough opens');
   assert.equal(R.diffHref('a/b', 9, 'https://localhost/web-tools/'), 'https://localhost/web-tools/pages/branch.html#gh=a/b&pr=9', 'written against another site root');
-  assert.equal(rows[4].headline, 'Older.');
   assert.deepEqual(rows.map(r => r.was), [
     ['main:walk:mehrlander/web-tools#4'],
     [R.filesKey(R.prs(open)[0]) + ':pages/b.html'], [R.filesKey(R.prs(open)[1]) + ':walk'], [R.filesKey(R.prs(open)[2]) + ':walk'],
@@ -123,7 +122,7 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   const cacheReads = () => filesRead() + gh.requests.filter(r => r.path === 'git/trees/main:state').length;
   window.GH = gh.GH;
   await startAlpine(window, ['lib/vanilla-bundle.js', ...STATE_FILES, 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/repo-mark.js',
-    'lib/kits/user-calls.js', 'lib/kits/pulls.js', 'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
+    'lib/kits/user-calls.js', 'lib/kits/pulls.js', 'lib/kits/new-material.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
   const { el: host, data: d } = await mount(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
   d.openFloor('recent');
   await until(() => d.recentAt, 'the New page read the cache');

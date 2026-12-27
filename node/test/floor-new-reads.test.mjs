@@ -11,7 +11,7 @@ import { fakeGH } from './fake-gh.mjs';
 const HUB = 'mehrlander/web-tools';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://mehrlander.github.io/web-tools/pages/a.html' });
 await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/repo-address.js',
-  'lib/kits/doc-kinds.js', 'lib/kits/recent-renders.js', 'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/kits/route-activity.js',
+  'lib/kits/doc-kinds.js', 'lib/kits/recent-renders.js', 'lib/kits/new-material.js', 'lib/kits/route-activity.js',
   ...STATE_FILES, 'lib/kits/user-calls.js', 'lib/kits/pulls.js', 'lib/alpineComponents/fab.js']);
 let host, d, done, gh, notes, tokens = 2000;
 
@@ -21,7 +21,7 @@ const page = (r, list) => ({ total_count: list.length, items: list.slice((r.quer
 const github = (list, answers = {}, files = {}) => {
   gh = fakeGH({
     files: { 'state/activity.json': { repos: { [HUB]: { defaultBranch: 'main', openPRs: [] } } }, 'reviews/new-material.json': { reviewed: {} },
-      'progress/headlines/none.json': {}, 'docs/app-routes.csv': 'key,address,label,group,what,files,note\n', 'docs/vocabularies.csv': 'registry,property,value,label,gloss\n',
+      'docs/app-routes.csv': 'key,address,label,group,what,files,note\n', 'docs/vocabularies.csv': 'registry,property,value,label,gloss\n',
       'pages/pages.csv': 'href,title\n', '.web-tools.json': 404, ...files },
     answers: { ...answers, ...Object.fromEntries(Object.entries({ '/search/issues': (r) => page(r, list), 'POST /graphql': 403,
       'pulls/*/files': [{ filename: 'pages/a.html', status: 'modified' }] }).filter(([k]) => !(k in answers))) },

@@ -273,6 +273,7 @@ fab-link-drop.test.mjs
 fab-look-loops.test.mjs
 fab-menu.test.mjs
   alpine 1, github 1, source 4, style 3, wait 13
+fab-new-page.test.mjs
 fab-newer.test.mjs
   github 1, wait 2
 fab-pad.test.mjs
@@ -375,7 +376,6 @@ guide-render.test.mjs
   load 1
 harness-features.test.mjs
   load 1
-headlines.test.mjs
   alpine 1, github 1, load 2, style 1, wait 4
 held-doc.test.mjs
   alpine 1, github 1, wait 2
