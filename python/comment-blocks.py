@@ -3,8 +3,9 @@
 
 The Map's Docs > Comments tab reads it to look up the comments that name a
 document or mention a topic. Blocks are found by python/embedded-prose.py's
-lexers, so a block here is the unit that script counts: one HTML comment, one
-`/* */`, a run of consecutive `//` or `#` lines, or a docstring.
+lexers: one HTML comment, one `/* */`, a run of consecutive `//` or `#` lines,
+or a docstring. That script counts a docstring from twelve words; one of any
+length is a block here.
 
 Each block gets a kind:
 

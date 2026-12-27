@@ -139,9 +139,7 @@ const PY = [
 
 test('a Python file: the module docstring, a comment run and a def docstring, and nothing from a string literal', () => {
   const b = CV.blocks(PY, 'py');
-  assert.deepEqual(b.map((x) => [x.line, x.end, x.kind]), [[2, 8, 'header'], [11, 12, 'comment']]);
-  // A one-line docstring has under twelve words, which embedded-prose.py
-  // leaves out; a longer one is kept as a docstring of its def.
+  assert.deepEqual(b.map((x) => [x.line, x.end, x.kind]), [[2, 8, 'header'], [11, 12, 'comment'], [16, 16, 'docstring']]);
   const longer = PY.replace('Every row of a CSV at path, as a list of dicts.', 'Every row of a CSV at path, as a list of dicts, one per line, in the order the file holds them.');
   assert.deepEqual(CV.blocks(longer, 'py').map((x) => x.kind), ['header', 'comment', 'docstring']);
 });
@@ -149,7 +147,7 @@ test('a Python file: the module docstring, a comment run and a def docstring, an
 test('segments cover every line once: prose for each block, code between, no bar for a lone shebang', () => {
   const segs = CV.segments(PY, 'py');
   assert.deepEqual(segs.map((s) => s.t === 'code' ? 'code ' + s.a + '-' + s.b : s.kind + ' ' + s.line + '-' + s.end),
-    ['header 2-8', 'code 9-10', 'comment 11-12', 'code 13-19']);
+    ['header 2-8', 'code 9-10', 'comment 11-12', 'code 13-15', 'docstring 16-16', 'code 17-19']);
   const longer = PY.replace('Every row of a CSV at path, as a list of dicts.', 'Every row of a CSV at path, as a list of dicts, one per line, in the order the file holds them.');
   const doc = CV.segments(longer, 'py').find((s) => s.kind === 'docstring');
   assert.equal(doc.owner, 'def rows(path):', 'a docstring names the def it belongs to');
@@ -205,7 +203,7 @@ test('render marks the words looked up and opens a bar to its code', () => {
   window.document.body.append(el);
   const out = CV.render(el, PY, 'py', { mark: /split/gi });
   assert.equal(out.marks, 1, 'one mark, in the comment run');
-  assert.deepEqual([out.blocks, out.share], [2, 50], 'two blocks holding 8 of the 16 non-blank lines');
+  assert.deepEqual([out.blocks, out.share], [3, 56], 'three blocks holding 9 of the 16 non-blank lines');
   assert.equal(el.querySelector('mark').textContent, 'split');
   const bar = el.querySelector('[data-cv-code]');
   assert.equal(bar.getAttribute('aria-expanded'), 'false');
