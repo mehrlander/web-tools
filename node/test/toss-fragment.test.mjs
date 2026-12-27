@@ -133,6 +133,16 @@ test('tokenHref points to This browser (?view=here) and carries the toss address
   );
 });
 
+test('the token link sends no text that came in the fragment to the server', () => {
+  const back = (hash) => decodeURIComponent(new Function('location', tokenHrefBlock[0] + '\n  return tokenHref;')({ search: '', hash })().split('&next=')[1]);
+  const TEXT = 'H4sIAAAAAAAAA8tIzcnJVyjPL8pJAQCFEUoNCwAAAA';
+  for (const hash of ['#gz=' + TEXT, '#html=' + TEXT, '#data=inline#gz=' + TEXT, '#data=inline%23gz=' + TEXT, '#url=' + TEXT])
+    assert.equal(back(hash), 'pages/toss-render.html', hash);
+  for (const own of ['#gz=' + TEXT, '%23gz=' + TEXT, '?text=' + TEXT, '&d=' + TEXT])
+    assert.equal(back('#gh=o/r@main:pages/a.html' + own), 'pages/toss-render.html#gh=o/r@main:pages/a.html', own);
+  assert.equal(back('#audit=o/r:a.json'), 'pages/toss-render.html#audit=o/r:a.json', 'a route is an address too');
+});
+
 test('explainAddressFailure distinguishes no token, rejected token, missing repo scope, and a real 404', async () => {
   const makeExplain = (token, userRes) => new Function(
     'localStorage', 'fetch',
