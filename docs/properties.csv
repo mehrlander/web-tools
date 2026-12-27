@@ -224,6 +224,7 @@ writers,starts,recorded,,counted,list,no,,,value,"what starts it directly: a req
 writers,started_by_writer,recorded,,none,list,no,,writers,value,"other writers that start this one, by their writer key"
 writers,polls,recorded,,none,column,yes,yes,,value,"yes where the writer finds its start by polling, so a schedule stands in for the event it waits for"
 writers,sets_on,recorded,,value,list,no,,,value,"where what it sets lands: a local copy, a working branch, or main directly"
+writers,branch,recorded,,none,column,yes,,,value,"the standing branch it sets on, by name, where that branch is not one a pull request merges; blank where it is a working branch"
 writers,mode,recorded,,value,list,no,,,value,"how it sets: replace a file, append a record, propose a branch, or merge one"
 writers,write_kind,recorded,,counted,list,no,,,value,the Writes view kinds its commits read as (lib/kits/write-kinds.js); blank where not yet measured
 writers,defined_in,recorded,,value,column,yes,,,locator,"the file that defines or documents it, a path here or owner/repo@ref:path"
@@ -387,7 +388,7 @@ fab-signals,label,recorded,,value,column,yes,,,value,the signal's name as a read
 fab-signals,icon,recorded,,none,column,yes,,,value,"the glyph or badge mark: a Phosphor class, or the path of a drawn SVG; blank on a tint, which has no mark of its own"
 fab-signals,tone,recorded,,value,column,yes,primary;warning;error;info;success;accent;tint,,label,"the colour the signal is drawn in, or tint for a glyph that takes the FAB's current colour"
 fab-signals,when,recorded,,value,column,yes,,,value,"the condition that shows it, and what it outranks where two signals compete for one part"
-fab-signals,gloss,recorded,,value,column,yes,,,value,"what the signal means, for a reader who has not met it"
+fab-signals,gloss,recorded,,counted,column,yes,,,value,"what the signal means, for a reader who has not met it; blank where when says it"
 fab-signals,note,recorded,,none,column,yes,,,value,"what a tap on the FAB, or on the badge itself, does while the signal shows, where that differs from opening the FAB sidebar; blank where it does not"
 fab-signals,status,recorded,,value,column,yes,live;proposed,,label,"whether fab.js draws the signal today, which the gate checks, or the row describes a signal not yet built"
 formats,contract,recorded,,value,column,yes,,,locator,"the one file that defines the format: a path here, or owner/repo:path in another repository"
@@ -420,6 +421,7 @@ harness-tools,version,recorded,,counted,column,yes,,,value,"for Claude Code, the
 harness-tools,arrived,recorded,,counted,column,yes,,,value,"the date the tool arrived, by the basis given; blank where no source gives one"
 harness-tools,basis,recorded,,counted,column,yes,changelog;changelog-mention;release-notes;repo-history;first-use;docs-only,,label,how the arrival date was found
 harness-tools,evidence,recorded,,counted,column,yes,,,locator,"a link that shows the arrival date: a changelog, a release, a documentation page or a session record"
+harness-tools,not_offered,recorded,,counted,column,yes,,,value,"the date of a session checked for the tool that did not offer it; blank where it was offered or not checked"
 harness-tools,first_use,recorded,,counted,column,yes,,,value,the date of the earliest session record in web-tools-private sessions/ whose tools field counts a call to the tool
 harness-tools,first_use_session,recorded,,counted,column,yes,,,value,"that record's short id, which opens pages/session.html#id=<short>"
 harness-limits,subject,recorded,,value,column,yes,,,value,"the tool or layer the limit constrains: a tool name, the proxy, the GitHub proxy, the container or the harness"
