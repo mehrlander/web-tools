@@ -9441,6 +9441,13 @@
 "into view. Look the root up first: the redraw can remove the tapped row."
 ],[],[]],
 
+["comment",[
+"A turned page opens at its heading. The list is taller than the window, so asking for",
+"the list by its nearest edge moves nothing, and by its centre hides the heading."
+],[],[]],
+
+["comment","looked up first: the redraw can remove the tapped control",[],[]],
+
 ["comment","missing targets have a list of their own",[],[]],
 
 ["comment","A picked segment goes when the menu turns to the other half of the list.",[],[]],
@@ -13983,6 +13990,8 @@
 "a renderer. Without it the sidebar would name the renderer's page as the subject."
 ],[],[]],
 
+["comment","none is the default branch, whatever its name is read to be",[],[]],
+
 ["comment",[
 "A ROUTED subject is a file the renderer could not show as a page,",
 "so an app is showing it instead: `route` is the door it came",
@@ -14022,7 +14031,8 @@
 ["comment",[
 "What a move throws away is what is keyed on what moved. A file deck announces on",
 "every swipe and changes only the path, so only what is about the file reads again:",
-"the guide, the version chip and the default branch belong to repo and ref."
+"the guide, the version chip and the default branch belong to repo and ref.",
+"No ref and the default branch by name are one ref."
 ],[],[]],
 
 ["comment",[
@@ -29251,10 +29261,17 @@
 ],[],[]],
 
 ["comment",[
+"The rows held are another repo's. They go before the read, so a read that",
+"fails leaves none of them to pick."
+],[],[]],
+
+["comment",[
 "A GraphQL failure is not a dead end here, only a poorer list, so",
 "it degrades rather than reporting. What is NOT hidden is that it",
 "degraded: the panel says so under the rows."
-],[],[]]
+],[],[]],
+
+["comment","The host moved to another repo while this read was out.",[],[]]
 ]],
 ["lib/alpineComponents/ref-switch.js",[
 ["header",[
@@ -51312,7 +51329,8 @@
 ],[],[]],
 
 ["comment",[
-"At most `budget` HTTP reads per repo, independent of document count.",
+"At most `walkBudget` HTTP reads for a repo's main and `budget` for its held",
+"branches, independent of document count.",
 "Local Git seeds complete main history. The hourly crawl advances that",
 "baseline and rotates through held/PR refs, keeping partial work durable."
 ],[],[]],
@@ -51321,6 +51339,8 @@
 "A shallow or API-capped baseline keeps accumulating observed edits,",
 "but only another complete Git seed can restore its coverage claim."
 ],[],[]],
+
+["comment","GitHub lists the newest 10,000 commits of a longer range.",[],[]],
 
 ["comment",[
 "What was observed stays; a mismatched sha resolves partial. Why the",
@@ -51331,6 +51351,8 @@
 "A held rename inherits the verified main path history. Finish a moving",
 "main baseline before deriving that overlay against the new main head."
 ],[],[]],
+
+["comment","the held branches' own",[],[]],
 
 ["comment","The old snapshot remains visible, with an unknown coverage mark.",[],[]]
 ]],
@@ -79769,7 +79791,7 @@
 "state/activity.json passed 2.6 MB in 2026-12, and a page about one file",
 "read all of it to use one repo's entry. Each shard is that repo's entry",
 "with its name, written by the same pass that writes the whole file (see",
-"shardPlan), so the two agree up to the moment between their commits."
+"saveShards), so the two agree up to the moment between their commits."
 ],[],[]],
 
 ["comment",[
@@ -79928,15 +79950,27 @@
 ["comment",[
 "What a pass must write to bring the shards level with `next`: every repo",
 "whose entry changed, every repo with no shard yet (`listed` is the shard",
-"folder's file paths, so a first pass backfills the estate), and the",
-"deletion of each shard whose repo has left the cache."
+"folder's file paths, so a first pass backfills the estate), every repo",
+"`behind` names, and the deletion of each shard whose repo has left the cache."
 ],[],[]],
 
 ["comment",[
 "The writes as one commit (gh-transfer.js's commitFiles on `reg`), so a",
 "pass that backfills the estate lands one commit rather than one per repo.",
 "`ls` lists the shard folder; a missing folder is a first pass. Returns the",
-"plan it carried out, or null when nothing needed writing."
+"plan it carried out, or null when nothing needed writing.",
+"",
+"What a pass moved does not say which shards are level. The whole file is",
+"saved first, so once a shard's commit fails, every later pass finds that",
+"nothing moved and the shard stays behind. The listing says it: it carries each",
+"file's git blob id, compared here with the id of the whole file's entry."
+],[],[]],
+
+["comment","A page served without https cannot work out an id, and goes by what moved.",[],[]],
+
+["comment",[
+"A pass that moved nothing did not save `next`, and another may have saved",
+"since `prev` was read, so its writes are made from the file as it is now."
 ],[],[]],
 
 ["comment",[
@@ -101033,6 +101067,13 @@
 ],[],[]],
 
 ["comment",[
+"The reads the document authors' walk may take to bring one repository level",
+"with its head. The busiest hour of the week to 2026-12-27 held 311 commits in",
+"one repository, which is 363 reads. A walk stops at the head, so an hour with",
+"fewer commits costs fewer."
+],[],[]],
+
+["comment",[
 "The file-name index (lib/kits/file-index.js), the same leg the app runs after",
 "its activity fold, and the documents index (lib/kits/doc-index.js) beside it.",
 "Both gate on the default-branch tips `next` now holds, so they run whether or",
@@ -114802,7 +114843,9 @@
 
 ["comment","What each repository has moved since its entry was stored.",[],[]],
 
-["comment","before the last branch scan, so no new scan is due",[],[]]
+["comment","before the last branch scan, so no new scan is due",[],[]],
+
+["comment","since its document authors were read",[],[]]
 ]],
 ["node/test/activity-crawl.test.mjs",[
 ["header",[
@@ -130718,6 +130761,8 @@
 "until loadPageBranches corrects it."
 ],[],[]],
 
+["comment","What the stage's reader says of a file staged with no ref.",[],[]],
+
 ["comment",[
 "A repo the renderer does not serve has no way into a frame, so the bar is",
 "absent rather than present and dead."
@@ -142971,6 +143016,11 @@
 ],[],[]],
 
 ["comment",[
+"a repo neither read can list",
+"a read waits on this while it is set"
+],[],[]],
+
+["comment",[
 "The host stands in for a view that scopes to a repo: it owns the scope and",
 "takes the pick."
 ],[],[]],
@@ -143455,7 +143505,12 @@
 
 ["comment","── One file per repo beside the whole ─────────────────────────────────────",[],[]],
 
-["comment","A first pass, with no folder, backfills every repo.",[],[]]
+["comment","A first pass, with no folder, backfills every repo.",[],[]],
+
+["comment",[
+"A registry whose one-commit write can be refused, and a pass over it in the",
+"order both callers run one: the whole file where anything moved, then the shards."
+],[],[]]
 ]],
 ["node/test/repo-address-python.test.mjs",[
 ["header",[
