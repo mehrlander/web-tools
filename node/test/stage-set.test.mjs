@@ -303,6 +303,14 @@ test('the ?stage= form gives the paths the fragment form gives', () => {
   assert.equal(paths({ hash: '', search: '?stage=me%2Fa%3Ax.md' }), 'x.md', 'and one a messenger encoded whole');
 });
 
+test('a ?stage= link reads the same encoded in part, and after the app has written its address', () => {
+  const read = (search) => window.StageLink.read({ hash: '', search }).items.map(window.StageLink.fmtItem).join(' | ');
+  assert.equal(read('?stage=me/a%40main:x.md;me%2Fb:y.md'), 'me/a@main:x.md | me/b:y.md');
+  assert.equal(read('?stage=me/a@claude%2Fx:docs/a.md'), 'me/a@claude/x:docs/a.md');
+  const written = window.UrlParams.text(new URLSearchParams('?view=stage&stage=me/a@main:x%26y.md,z.md;me/b:y.md'));
+  assert.equal(read(written), 'me/a@main:x&y.md | me/a@main:z.md | me/b:y.md', 'a reload opens the same files');
+});
+
 test('code is drawn at half its indentation and a document as it is', async () => {
   const md = '1. one\n\n    - nested\n';
   store.stage = [local('a.md', md), local('b.py', 'def f():\n    return 1\n')];

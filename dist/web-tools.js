@@ -74939,6 +74939,12 @@ window.__trafficViewRegistered = true;\n\
   </div>`;\n\
   }\n\
 \n\
+\n\
+\n\
+  if (!window.TransformWorkbench) document.addEventListener(\"click\", (e) => {\n\
+    const text = e.target.closest?.(\".tf-copy-btn\")?.dataset.clipboardText;\n\
+    if (text) window.copy.text(text);\n\
+  });\n\
   window.TransformWorkbench = { panelHTML };\n\
 })();\n\
 ",
@@ -77894,6 +77900,16 @@ const sitePage = (path) => {\n\
   const use = window.GH?.refFor?.('mehrlander/web-tools') || new URLSearchParams(location.search).get('use');\n\
   return 'https://mehrlander.github.io/web-tools/pages/' + path + (use ? '?use=' + encodeURIComponent(use) : '');\n\
 };\n\
+ \n\
+ \n\
+ \n\
+\n\
+const framedHtml = (html) => String(html ?? '').replace(/^(?:(?:\\s|<!--(?:(?!-->)[^])*-->)*<!doctype[^>]*>)?/i, (start) => start + `<script>addEventListener('click', (e) => {\n\
+  const a = e.target.closest?.('a[href^=\"#\"]');\n\
+  if (!a || e.defaultPrevented) return;\n\
+  e.preventDefault();\n\
+  location.href = 'about:srcdoc' + a.getAttribute('href');\n\
+});<\\/script>`);\n\
 \n\
 const TABULATOR = [\n\
   'https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator_simple.min.css',\n\
@@ -78178,7 +78194,7 @@ const ViewRegistry = {\n\
       assets: MARKDOWN,\n\
       render: (f) => {\n\
         if (f.ext === 'html') {\n\
-          return `<iframe srcdoc=\"${ViewRegistry.esc(f.content)}\" class=\"w-full h-full bg-white\" sandbox=\"allow-scripts allow-modals\"></iframe>`;\n\
+          return `<iframe srcdoc=\"${ViewRegistry.esc(framedHtml(f.content))}\" class=\"w-full h-full bg-white\" sandbox=\"allow-scripts allow-modals\"></iframe>`;\n\
         }\n\
  \n\
  \n\
@@ -89098,6 +89114,7 @@ return (async () => {\n\
   };\n\
 \n\
   const cancelDraft = () => {\n\
+    if (S.dict) S.dict.drop();\n\
     stopDictation();\n\
     S.pressEnd?.();\n\
 \n\
@@ -89151,8 +89168,9 @@ return (async () => {\n\
 \n\
 \n\
   const beginDraft = (target, caption, rectDoc, opts = {}) => {\n\
-    const carry = (!opts.fresh && S.draft && S.draft.editId)\n\
-      ? { editId: S.draft.editId, text: draftText() } : null;\n\
+    const carried = !opts.fresh && S.draft && S.draft.editId;\n\
+    if (carried && !S.editing && S.dict) S.dict.flush();\n\
+    const carry = carried ? { editId: carried, text: draftText() } : null;\n\
     cancelDraft();\n\
     S.draft = { target };\n\
     if (carry) {\n\
@@ -98956,6 +98974,7 @@ return (async () => {\n\
  \n\
  \n\
 \n\
+\n\
  \n\
  \n\
  \n\
@@ -99010,9 +99029,11 @@ return (async () => {\n\
 \n\
     let interim = '';\n\
  \n\
+ \n\
 \n\
-\n\
-    let heard = [], written = [];\n\
+ \n\
+ \n\
+    let heard = 0, written = 0;\n\
 \n\
  \n\
  \n\
@@ -99921,11 +99942,20 @@ return (async () => {\n\
         if (interim) {\n\
           const t = interim;\n\
           interim = '';\n\
-          heard.forEach((n, i) => { written[i] = Math.max(n, written[i] || 0); });\n\
+          written = Math.max(heard, written);\n\
           onInterim('');\n\
           commitFinal(t);\n\
         }\n\
         return text;\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+      drop() {\n\
+        written = Math.max(heard, written);\n\
+        pending = [];\n\
+        if (interim) onInterim(interim = '');\n\
       },\n\
 \n\
  \n\
@@ -99997,7 +100027,7 @@ return (async () => {\n\
       const Ctor = SR();\n\
       if (!Ctor) { wanted = false; return onError('Dictation is not available in this browser'); }\n\
       const r = new Ctor();\n\
-      heard = []; written = [];\n\
+      heard = 0; written = 0;\n\
       r.continuous = true;\n\
       r.interimResults = true;\n\
       r.lang = opts.lang || (W().navigator && W().navigator.language) || 'en-US';\n\
@@ -100009,18 +100039,23 @@ return (async () => {\n\
  \n\
  \n\
         if (lastFinalAt && !resumedAt) resumedAt = now();\n\
-        let live = '';\n\
-        heard = [];\n\
+        let live = '', skip = written, open = false;\n\
+        heard = 0;\n\
         for (let i = ev.resultIndex; i < ev.results.length; i++) {\n\
-          const words = ev.results[i][0].transcript.trim().split(/\\s+/);\n\
-          const t = normalize(words.slice(written[i] || 0).join(' '));\n\
+          const words = ev.results[i][0].transcript.match(/\\S+/g) || [];\n\
+          const t = normalize(words.slice(skip).join(' '));\n\
+          skip = Math.max(0, skip - words.length);\n\
+          open = !ev.results[i].isFinal;\n\
  \n\
 \n\
-          if (ev.results[i].isFinal) commitFinal(t);\n\
+          if (!open) { commitFinal(t); written = skip; }\n\
 \n\
  \n\
-          else { heard[i] = words.length; if (t) live += (live ? ' ' : '') + t; }\n\
+          else { heard += words.length; if (t) live += (live ? ' ' : '') + t; }\n\
         }\n\
+\n\
+\n\
+        if (!open) written = 0;\n\
         interim = live;\n\
         onInterim(interim);\n\
       };\n\
@@ -137076,22 +137111,25 @@ window.FabTuck = {\n\
 \n\
  \n\
 \n\
-  async function sourcePair(reg, src) {\n\
+\n\
+ \n\
+  async function sourcePair(loader, reg, src) {\n\
     const hit = (pairs) => pairs.find(([id, k]) => id && k && (src.agent ? k === src.agent : id === src.short));\n\
     const menu = await readJson(reg, 'state/session-menu.json');\n\
     let m = menu && hit([...(menu.recent || []), ...Object.values(menu.branches || {})].map(e => [e[0], keyOf(e[3])]));\n\
     if (!m && !src.short) {\n\
       try {\n\
-        if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+        if (!window.KeptFiles) await loader.load('kits/kept-files.js');\n\
+        if (!window.StateFiles) await loader.load('kits/state-files.js');\n\
         m = hit(((await window.StateFiles.read(reg, 'state/sessions.json')).doc?.rows || []).map(r => [r.id, keyOf(r.agent)]));\n\
       } catch (e) { window.__note?.(e, { where: 'kits/look.js', why: 'The walkthrough may not name its session' }); }\n\
     }\n\
     if (m) { src.short ||= m[0]; src.agent ||= m[1]; }\n\
   }\n\
   async function sourceSession(src) {\n\
-    const { token } = await registryToken();\n\
+    const { loader, token } = await registryToken();\n\
     const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
-    if (!src.short || !src.agent) await sourcePair(reg, src);\n\
+    if (!src.short || !src.agent) await sourcePair(loader, reg, src);\n\
     const conf = src.agent ? await readJson(reg, '.web-tools.json') : null;\n\
     const held = (list) => (Array.isArray(list) ? list : []).find(x => x && keyOf(x.session) === src.agent);\n\
     const program = held(conf && conf.programs), p = program || held(conf && conf.standing);\n\
@@ -137733,6 +137771,12 @@ window.FabTuck = {\n\
     return true;\n\
   }\n\
 \n\
+ \n\
+  const copied = async (text) => {\n\
+    if (window.copy) return window.copy.text(text);\n\
+    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
+  };\n\
+\n\
 \n\
  \n\
 \n\
@@ -137742,7 +137786,7 @@ window.FabTuck = {\n\
     let pre = area ? null : btn.closest('[data-look=\"spec\"]')?.querySelector('pre');\n\
     if (!area && !pre) return;\n\
     const text = area ? reportOf(r) : pre.textContent;\n\
-    if (await window.copy.text(text)) {\n\
+    if (await copied(text)) {\n\
       btn.replaceChildren(icon('ph-check'));\n\
       setTimeout(() => { if (btn.isConnected) btn.replaceChildren(icon('ph-copy')); }, 1500);\n\
     } else {\n\
@@ -140399,11 +140443,12 @@ window.FabTuck = {\n\
   }\n\
 \n\
  \n\
+ \n\
 \n\
   async function need(deck) {\n\
     const load = (n, have) => (have || !window.gh ? null : window.gh.load(n));\n\
     await Promise.all([needDiff(), load('kits/guide-render.js', window.GuideRender),\n\
-      load('kits/md-doc.js', window.mdDoc), deck && load('kits/swipe-deck.js', window.swipeDeck)]);\n\
+      load('kits/md-doc.js', window.mdDoc)?.catch((e) => window.__note?.(e, { where: 'kits/md-diff.js', why: 'A comparison is drawn without its copy buttons' })), deck && load('kits/swipe-deck.js', window.swipeDeck)]);\n\
     await window.GuideRender.needMarked?.();\n\
   }\n\
 \n\
@@ -153998,11 +154043,12 @@ ${body.outerHTML}\n\
         .sort((a, b) => b.share - a.share) };\n\
   };\n\
  \n\
+\n\
+\n\
  \n\
-\n\
-\n\
-  const VERBS = 'Add|Clear|Close|Compare|Convert|ConvertFrom|ConvertTo|Copy|Disable|Enable|Enter|Exit|Export|Find|ForEach|Format|Get|Group|Import|Install|Invoke|Join|Measure|Merge|Move|New|Open|Out|Pop|Push|Read|Receive|Register|Remove|Rename|Reset|Resolve|Restart|Restore|Resume|Save|Search|Select|Send|Set|Show|Sort|Split|Start|Stop|Submit|Switch|Sync|Tee|Test|Trace|Unblock|Undo|Uninstall|Unregister|Update|Use|Wait|Watch|Where|Write';\n\
-  const CODE = new RegExp('\\\\$(?:[A-Za-z_]|\\\\{)|\\\\bfunction\\\\s+[\\\\w:-]+\\\\s*[({]|\\\\b(?:' + VERBS + ')-[A-Z][A-Za-z]+\\\\b');\n\
+ \n\
+  const VERBS = 'Add|Approve|Assert|Backup|Block|Build|Checkpoint|Clear|Close|Compare|Complete|Compress|Confirm|Connect|Convert|ConvertFrom|ConvertTo|Copy|Debug|Deny|Deploy|Disable|Disconnect|Dismount|Edit|Enable|Enter|Exit|Expand|Export|Find|ForEach|Format|Get|Grant|Group|Hide|Import|Initialize|Install|Invoke|Join|Limit|Lock|Measure|Merge|Mount|Move|New|Open|Optimize|Out|Ping|Pop|Protect|Publish|Push|Read|Receive|Redo|Register|Remove|Rename|Repair|Request|Reset|Resize|Resolve|Restart|Restore|Resume|Revoke|Save|Search|Select|Send|Set|Show|Skip|Sort|Split|Start|Step|Stop|Submit|Suspend|Switch|Sync|Tee|Test|Trace|Unblock|Undo|Uninstall|Unlock|Unprotect|Unpublish|Unregister|Update|Use|Wait|Watch|Where|Write';\n\
+  const CODE = new RegExp('\\\\$(?:[A-Za-z_]|\\\\{)|\\\\bfunction\\\\s+[\\\\w:-]+\\\\s*[({]|\\\\b(?:' + VERBS + ')-[A-Z][A-Za-z]+\\\\b(?!-)');\n\
   const looksLike = text => CODE.test(String(text || ''));\n\
   window.PowerShellMatch = { description: 'Which repository file pasted PowerShell belongs to: units scored by shared 4-token runs against an index of files, then grouped by file.', tokens, grams, containment, index, add, rank, looksLike, STRONG, WEAK };\n\
 })();\n\
@@ -177499,6 +177545,9 @@ window.StageLink = (() => {\n\
   };\n\
 \n\
  \n\
+  const plain = (s) => { try { return decodeURIComponent(s); } catch { return s; } };\n\
+\n\
+ \n\
 \n\
  \n\
   const parseLink = (hash) => {\n\
@@ -177523,8 +177572,7 @@ window.StageLink = (() => {\n\
 \n\
  \n\
  \n\
-    let dest = '';\n\
-    if (p.dest != null) { try { dest = decodeURIComponent(p.dest); } catch { dest = p.dest; } }\n\
+    const dest = plain(p.dest || '');\n\
  \n\
  \n\
 \n\
@@ -177533,8 +177581,7 @@ window.StageLink = (() => {\n\
 \n\
  \n\
 \n\
-    let cmp = '';\n\
-    if (p.cmp != null) { try { cmp = decodeURIComponent(p.cmp); } catch { cmp = p.cmp; } }\n\
+    const cmp = plain(p.cmp || '');\n\
     const view = VIEWS.includes(p.view) ? p.view : '';\n\
  \n\
  \n\
@@ -177570,11 +177617,13 @@ window.StageLink = (() => {\n\
  \n\
  \n\
 \n\
+\n\
   const read = (loc) => {\n\
     const l = loc || (typeof location !== 'undefined' ? location : {});\n\
     if (!window.UrlParams) throw new Error('stage-link.js requires window.UrlParams (load url-params.js first)');\n\
     if (window.UrlParams.source('stage', l) === 'search') {\n\
-      return parseLink(String(l.search || '').replace(/^\\?/, '#'));\n\
+      return parseLink(String(l.search || '').replace(/^\\?/, '#').replace(/([#&]stage=)([^&]*)/,\n\
+        (_, key, spec) => key + spec.split(';').map((group) => group.replace(/^[^:]*(?=:)/, plain)).join(';')));\n\
     }\n\
     const out = parseLink(String(l.hash || ''));\n\
 \n\
@@ -180498,7 +180547,9 @@ window.StageTransform = {\n\
     };\n\
     const prune = a => { for (let i = 0; i < count; i++) if (Math.abs(i - a) > KEEP) drop(i); };\n\
     const width = () => track.clientWidth || 1;\n\
-    const active = () => Math.round(track.scrollLeft / width());\n\
+\n\
+\n\
+    const active = () => ro && (blind() || track.clientWidth !== seenW) ? want : Math.round(track.scrollLeft / width());\n\
  \n\
  \n\
  \n\
@@ -185583,7 +185634,8 @@ window.StageTransform = {\n\
         const gh = new GH({ repo: CFG.repo, ref: '' });\n\
         if (token(gh)) {\n\
           try {\n\
-            const c = (await GH.job('Traffic counter', 'timer', () => gh.req('/rate_limit', GH.FRESH))).resources.core;\n\
+ \n\
+            const c = (await GH.job('Traffic counter', 'timer', () => gh.req('/rate_limit', { ...GH.FRESH, quiet: true }))).resources.core;\n\
             sample = { used: c.used, limit: c.limit, reset: c.reset, at: Date.now() };\n\
           } catch (e) { note(e, 'A minute has no reading of the call counter'); }\n\
         }\n\
@@ -188629,9 +188681,10 @@ window.StageTransform = {\n\
   };\n\
 \n\
  \n\
+ \n\
 \n\
   const text = (params) => {\n\
-    const q = String(params).replace(/%2F/gi, '/').replace(/%40/g, '@').replace(/%3A/gi, ':');\n\
+    const q = String(params).replace(/%2F/gi, '/').replace(/%40/g, '@').replace(/%3A/gi, ':').replace(/%2C/gi, ',').replace(/%3B/gi, ';');\n\
     return q ? '?' + q : '';\n\
   };\n\
   const restamp = (params) => { try { history.replaceState(history.state, '', location.pathname + text(params) + location.hash); } catch {} };\n\
