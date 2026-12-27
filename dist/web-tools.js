@@ -57728,7 +57728,9 @@ document.addEventListener('alpine:init', function () {\n\
       async load() {\n\
         const repo = this.repo;\n\
         if (!repo || this.loading || this.loadedFor === repo) return;\n\
-        this.loading = true; this.error = '';\n\
+ \n\
+\n\
+        this.loading = true; this.error = ''; this.rows = []; this.loadedFor = '';\n\
         try {\n\
           const gh = this.ghFor(repo);\n\
           if (!gh) throw new Error('no GitHub client available');\n\
@@ -57744,11 +57746,14 @@ document.addEventListener('alpine:init', function () {\n\
             rows = (list || []).map(b => ({ name: b.name, ago: '', subject: '' }));\n\
             this.dated = false;\n\
           }\n\
-          this.rows = rows;\n\
-          this.loadedFor = repo;\n\
+          if (this.repo === repo) { this.rows = rows; this.loadedFor = repo; }\n\
         } catch (e) {\n\
           this.error = 'Could not list branches: ' + (e?.message || e);\n\
-        } finally { this.loading = false; }\n\
+        } finally {\n\
+          this.loading = false;\n\
+ \n\
+          if (this.$root?.isConnected && this.repo !== repo) this.load();\n\
+        }\n\
       },\n\
     };\n\
   });\n\
