@@ -16084,9 +16084,6 @@
       width: calc(var(--spacing) * 6);
       height: calc(var(--spacing) * 6);
     }
-    .\@\[75rem\]\:shrink-0 {
-      flex-shrink: 0;
-    }
     .\@\[75rem\]\:gap-2\.5 {
       gap: calc(var(--spacing) * 2.5);
     }
@@ -16328,9 +16325,6 @@
     }
     .\@\[90rem\]\:inline-block {
       display: inline-block;
-    }
-    .\@\[90rem\]\:flex-nowrap {
-      flex-wrap: nowrap;
     }
     .\@\[90rem\]\:gap-5 {
       gap: calc(var(--spacing) * 5);
