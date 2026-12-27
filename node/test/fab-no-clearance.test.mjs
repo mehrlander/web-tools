@@ -6,7 +6,7 @@
 // layout for the sake of the FAB."
 //
 // The test reads every .js and .html file under lib/, app/ and pages/ and
-// fails on four signs of such room:
+// fails on six signs of such room:
 //   1. a padding, margin or scroll-margin class or style computed from --fab-bottom;
 //   2. a constant or function named for the launcher's room (FAB_ROOM, fabRoom);
 //   3. a comment line that names the launcher (FAB, launcher, floater, floating
@@ -15,8 +15,15 @@
 //   4. a comment that names the launcher, with 40px or more of padding or margin
 //      on the right or bottom, as a class or a style, in one of the two lines
 //      of code after it. The launcher is 56px wide and stands at the lower
-//      right, so a smaller space, or one on another side, is not room for it.
-// Room that says nothing of what it is for, such as a bare pb-24, is not seen.
+//      right, so a smaller space, or one on another side, is not room for it;
+//   5. a class that applies while the launcher's footer bar or panel shows
+//      (has-[[data-fab-...]]:) and sets padding, margin or a custom property to
+//      anything but zero: the launcher already pads the body by the bar's height;
+//   6. a comment that names the launcher, with an `edge:` over 8px in one of the
+//      two lines of code after it. That is the margin PanelTip.place
+//      (lib/kits/panel-tip.js) keeps, 8px by default, and it already ends above the bar.
+// Room that says nothing of what it is for, such as a bare pb-24 or a height
+// short of the window's, is not seen.
 // Setting --fab-bottom itself moves the launcher, not the page, and passes.
 
 import { test } from 'node:test';
@@ -39,16 +46,19 @@ function* files(dir) {
 
 const SPACING_FROM_FAB = /\b(?:[\w-]+:)*-?(?:scroll-)?[pm][trblxyse]?-\[[^\]\s]*--fab-bottom/;
 const RULE_FROM_FAB = /\b(?:scroll-?)?(?:padding|margin)[\w-]*['"]?\s*[:=][^;}]*--fab-bottom/i;
+const WHILE_FAB = /\bhas-\[\[data-fab-[^\s"'`]*:(?:\[--(?!fab-bottom:)[\w-]+:(?!0(?:px|rem)?\])|-?(?:scroll-)?[pm][trblxyse]?-(?!0(?![\w.])))/;
 const ROOM_NAME = /\b(?:FAB_ROOM|fabRoom|LAUNCHER_ROOM|launcherRoom)\b/;
 const NAMES_LAUNCHER = /\b(?:FAB|fab|launcher|floater|(?:floating|panel|corner) button)\b/i;
 const NAMES_ROOM = /\b(?:padding|margin|gutter)\b|\b(?:p|m)[trblxyse]-(?:\d+|\[[^\]]+\])/;
-const REACH = 2, ROOM = 40;
+const REACH = 2, ROOM = 40, EDGE = 8;
 const px = (n, unit) => Math.abs(n) * (unit === 'px' ? 1 : unit ? 16 : 4);
 // The widest right or bottom padding or margin a line of code sets, in px.
 const room = line => Math.max(0,
   ...[...line.matchAll(/(?<![\w-])(?:scroll-)?[pm][rbe]-(?:(\d+(?:\.\d+)?)(?![\w.])|\[(\d*\.?\d+)(px|rem)\])/g)].map(m => px(m[1] ?? m[2], m[3])),
   ...[...line.matchAll(/(?:padding|margin)-?(?:right|bottom|inline-?end|block-?end)['"]?\s*[:=](?!=)([^;}]*)/gi)]
     .flatMap(m => [...m[1].matchAll(/(?<![\w.-])(\d*\.?\d+)(px|rem)/g)].map(n => px(n[1], n[2]))));
+// The margin a line of code gives PanelTip.place, in px.
+const edge = line => Number(line.match(/\bedge:\s*(\d+)/)?.[1] ?? 0);
 
 // The hits of one file's text, each `<line> <what>`.
 function scan(text) {
@@ -57,6 +67,7 @@ function scan(text) {
   text.split('\n').forEach((line, i) => {
     const said = why => hits.push(`${i + 1} ${why}: ${line.trim().slice(0, 120)}`);
     if (SPACING_FROM_FAB.test(line) || RULE_FROM_FAB.test(line)) said('spacing from --fab-bottom');
+    if (WHILE_FAB.test(line)) said('spacing set while the launcher\'s bar shows');
     if (ROOM_NAME.test(line)) said("a name for the launcher's room");
     const opens = line.includes('<!--'), closes = line.includes('-->');
     const whole = inHtmlComment || opens || /^\s*(?:\/\/|\/?\*)/.test(line);
@@ -70,6 +81,7 @@ function scan(text) {
     } else if (line.trim() && left) {
       left--;
       if (room(line) >= ROOM) said(`room under a comment that names the launcher ("${named.slice(0, 80)}")`);
+      if (edge(line) > EDGE) said(`a panel's edge under a comment that names the launcher ("${named.slice(0, 80)}")`);
     }
     inComment = whole;
   });
@@ -85,6 +97,12 @@ test('room under a comment that names the launcher is seen, and other spacing is
   assert.equal(seen('<!-- Ends above the panel button. -->\n<div class="p-2 pb-20">'), 1, 'the panel button');
   assert.equal(seen('<!-- Over the FAB, under the peek. -->\n<div class="fixed z-[82] p-4 py-10 pl-14 pr-2">'), 0, 'small, or on another side');
   assert.equal(seen('// The launcher mounts here.\na();\nb();\nel.innerHTML = `<p class="pb-14">`;'), 0, 'past the reach');
+  assert.equal(seen('<body class="has-[[data-fab-bottom][aria-hidden=false]]:[--dictate-foot:0.375rem]">'), 1, 'a property set while the bar shows');
+  assert.equal(seen('<main class="has-[[data-fab-standing-footer]]:pb-2">'), 1, 'padding while the bar shows');
+  assert.equal(seen('<body class="has-[[data-fab-bottom][aria-hidden=false]]:[--dictate-foot:0px] has-[[data-fab-standing-footer]]:pb-0">'), 0, 'zero while the bar shows');
+  assert.equal(seen('<body class="has-[[data-fab-standing-footer]]:[&_[data-fab-wrap]]:[--fab-bottom:calc(1rem+10.375rem)]!">'), 0, 'the launcher moved, not the page');
+  assert.equal(seen("// Under the roster;\n// the edge clears the FAB's bar.\nconst fit = () => PanelTip.place(a, tip, { gutter: 8, edge: 36 });"), 1, "a panel's edge");
+  assert.equal(seen("// Opens beside the FAB.\nPanelTip.place(a, tip, { edge: 8 });"), 0, "the kit's own edge");
 });
 
 test('no page names or computes padding, margin or a gutter it keeps for the launcher (owner, 2026-12-07)', () => {

@@ -4500,15 +4500,15 @@
 
 <!-- ROOM FOR THE FAB (lib/alpineComponents/fab.js). Its footer stands over the
      window's foot and pads the body by its height and the safe area, so the
-     body is h-dvh and the shell fills what the padding leaves. While it stands
-     the rows below add 6px in place of the safe area, clear of the footer's
-     touch targets, which reach 9px above it. The launcher rests above both key
+     body is h-dvh and the shell fills what the padding leaves. That padding
+     holds the safe area, so while the footer stands the rows below add none of
+     their own (--dictate-foot is 0). The launcher rests above both key
      rows: 8.5rem, and the footer's 1.875rem more while it stands, important
      because the FAB then writes its own value on the launcher itself. With a
      sheet or the menu open the launcher goes behind it, except in a
      walkthrough, whose dock it stands in. -->
 <body class="h-dvh bg-base-200 text-base-content overscroll-none
-             [--dictate-foot:env(safe-area-inset-bottom)] has-[[data-fab-bottom][aria-hidden=false]]:[--dictate-foot:0.375rem]
+             [--dictate-foot:env(safe-area-inset-bottom)] has-[[data-fab-bottom][aria-hidden=false]]:[--dictate-foot:0px]
              [--fab-bottom:calc(env(safe-area-inset-bottom)+8.5rem)]
              has-[[data-fab-standing-footer]]:[&_[data-fab-wrap]]:[--fab-bottom:calc(env(safe-area-inset-bottom)+10.375rem)]!
              [html:not([data-look-open])_&:has([data-dictate-front])_[data-fab-wrap]]:z-40!">

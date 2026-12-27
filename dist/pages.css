@@ -15180,8 +15180,8 @@
   .disabled\:opacity-50:disabled {
     opacity: 50%;
   }
-  .has-\[\[data-fab-bottom\]\[aria-hidden\=false\]\]\:\[--dictate-foot\:0\.375rem\]:has(:is([data-fab-bottom][aria-hidden=false])) {
-    --dictate-foot: 0.375rem;
+  .has-\[\[data-fab-bottom\]\[aria-hidden\=false\]\]\:\[--dictate-foot\:0px\]:has(:is([data-fab-bottom][aria-hidden=false])) {
+    --dictate-foot: 0px;
   }
   .has-\[button\:hover\]\:text-primary:has(:is(button:hover)) {
     color: var(--color-primary);
@@ -16672,8 +16672,8 @@
     .lg\:inline-flex {
       display: inline-flex;
     }
-    .lg\:h-\[calc\(100vh-2rem\)\] {
-      height: calc(100vh - 2rem);
+    .lg\:h-dvh {
+      height: 100dvh;
     }
     .lg\:h-full {
       height: 100%;
@@ -16842,6 +16842,9 @@
     }
     .lg\:pr-3 {
       padding-right: calc(var(--spacing) * 3);
+    }
+    .lg\:pb-0 {
+      padding-bottom: 0px;
     }
     .lg\:pl-6 {
       padding-left: calc(var(--spacing) * 6);

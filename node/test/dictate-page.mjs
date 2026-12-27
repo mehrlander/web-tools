@@ -221,19 +221,21 @@ try {
   // The FAB's footer is fixed over the window's foot, and its launcher's home
   // is over the footer. Until 2026-12-24 the shell was the full window tall,
   // so the destinations lay under the footer and the launcher on Backspace,
-  // with ?footer=0 the only way clear. Hit testing rather than boxes, since
-  // the footer's touch targets reach past it, and a sheet may cover the
-  // launcher but not the reverse. The tap-anywhere canvas is the text's, not a
+  // with ?footer=0 the only way clear. Hit testing rather than boxes, since a
+  // sheet may cover the launcher but not the reverse. The footer counts where
+  // it is drawn: its touch targets reach 9px above it, over the lowest pixels
+  // of the last row, and the page keeps no room for them (the owner's rule,
+  // fab-no-clearance.test.mjs). The tap-anywhere canvas is the text's, not a
   // control, so it is left out.
   console.log('nothing of the FAB on a control:');
   const onControls = (p) => p.evaluate(() => {
-    const out = [];
+    const out = [], bar = document.querySelector('[data-fab-bottom]')?.getBoundingClientRect().top ?? innerHeight;
     for (const e of document.querySelectorAll('[data-dictate-ui] :is(button, a, input)')) {
       const b = e.getBoundingClientRect();
       if (!b.height || !e.checkVisibility() || /start talking/.test(e.textContent)) continue;
       for (const x of [0.08, 0.5, 0.92]) for (const y of [0.1, 0.5, 0.9]) {
-        const hit = document.elementFromPoint(b.left + b.width * x, b.top + b.height * y);
-        const on = hit?.closest('[data-fab-wrap]') ? 'launcher' : hit?.closest('[data-fab-bottom]') ? 'footer' : '';
+        const at = b.top + b.height * y, hit = document.elementFromPoint(b.left + b.width * x, at);
+        const on = hit?.closest('[data-fab-wrap]') ? 'launcher' : hit?.closest('[data-fab-bottom]') && at >= bar ? 'footer' : '';
         const line = `${e.textContent.trim() || e.dataset.titleTip} under the ${on}`;
         if (on && !out.includes(line)) out.push(line);
       }
