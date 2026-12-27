@@ -115,7 +115,7 @@
       <div class="overflow-x-auto">
         <!-- On a phone a path has a line of its own over its figures, and the
              folder it opens with is its group. -->
-        <table class="table table-xs table-pin-rows max-sm:block">
+        <table class="table table-sm table-pin-rows max-sm:block">
           <thead class="max-sm:block"><tr class="max-sm:grid" :class="data?.reads ? 'max-sm:grid-cols-3' : 'max-sm:grid-cols-2'">
             <th class="max-sm:hidden">File</th><th class="max-sm:hidden">Group</th><th class="text-right">Words</th>
             <th class="text-right">Commits</th><th class="text-right" x-show="data?.reads">Opened</th>
@@ -123,7 +123,7 @@
           <tbody class="max-sm:block">
             <template x-for="r in tableRows" :key="r.p">
               <tr class="max-sm:grid" :class="data.reads ? 'max-sm:grid-cols-3' : 'max-sm:grid-cols-2'">
-                <td class="font-mono text-[11px] max-sm:text-xs break-all max-sm:col-span-full max-sm:pb-0" x-text="r.p"></td>
+                <td class="font-mono text-sm break-all max-sm:col-span-full max-sm:pb-0" x-text="r.p"></td>
                 <td class="opacity-60 max-sm:hidden" x-text="r.g"></td>
                 <td class="text-right tabular-nums" x-text="r.w.toLocaleString()"></td>
                 <td class="text-right tabular-nums" x-text="r.e"></td>
@@ -177,10 +177,18 @@ function growth() {
 
     setView(v) { this.view = v; if (v === 'chart') this.$nextTick(() => this.draw()); },
     slot(g) { return this.groups.indexOf(g); },
+    // A folder keeps its hue while others come and go: one taken out leaves
+    // its slot empty, and one put in takes the first empty slot, or the slot
+    // of the folder put in longest ago.
     toggleGroup(g) {
+      this.since ||= [...this.groups];
       const i = this.groups.indexOf(g);
-      if (i >= 0) this.groups.splice(i, 1);
-      else { this.groups.push(g); if (this.groups.length > 3) this.groups.shift(); }
+      if (i >= 0) this.groups[i] = '';
+      else {
+        const free = [0, 1, 2].findIndex(k => !this.groups[k]);
+        this.groups[free >= 0 ? free : this.groups.indexOf(this.since.find(x => this.groups.includes(x)))] = g;
+      }
+      this.since = this.since.filter(x => x !== g && this.groups.includes(x)).concat(i >= 0 ? [] : g);
       this.draw();
     },
 

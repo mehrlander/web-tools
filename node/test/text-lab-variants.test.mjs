@@ -244,6 +244,25 @@ test('the variants deck reads the filtered rows and keeps its place in the addre
   assert.equal(closed.searchParams.get('purpose'), 'repair', 'closing the deck keeps the filters');
 });
 
+test('closing the deck on another variant returns the list to it', async () => {
+  const h = harness('?pane=variants');
+  let deck = null;
+  h.window.swipeDeck = { open: o => { deck = o; return { setTitle() {}, setSubtitle() {} }; }, h: () => ({}) };
+  h.model.home = { repo: 'mehrlander/home', ref: 'main' };
+  await h.model.loadVariants();
+  const rows = h.model.variantRows;
+  await h.model.openVariantDeck(rows, 0);
+  deck.onSlide(0);
+  deck.onClose();
+  assert.equal(h.model.variantOpen, '', 'closing where it opened leaves the list alone');
+  await h.model.openVariantDeck(rows, 0);
+  deck.onSlide(2);
+  deck.onClose();
+  assert.equal(h.model.variantOpen, rows[2].id);
+  assert.equal(h.scrolls.at(-1).id, `variant-${rows[2].id}`);
+  assert.equal(new URL(h.location.href).searchParams.get('variant'), rows[2].id);
+});
+
 test('text runs are the run folders that declare their files, newest first', async () => {
   const h = harness('?pane=runs');
   const files = [

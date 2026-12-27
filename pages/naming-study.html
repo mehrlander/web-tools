@@ -19,7 +19,6 @@
              measures come from the study: files in use, per repo, letters,
              collision places, fields.
     study    the Markdown rendered, as written, or parsed.
-    help     what each mark and control means.
 
   Hover or tap a word for its panel-tip; a click pins it. A tap on empty
   plot says what that position means. The row under the header filters: a
@@ -31,7 +30,7 @@
   the room. Address: #src=owner/repo[@ref]:path (also #gh=), read with the
   stored GitHub token; #gz= a gzipped Markdown study (GzPayload); with none it
   draws demos/naming-study.md. #bank=owner/repo[@ref]:path reads the word bank
-  from another file. #view=cloud|plot|bank|source|help, #plot=scatter, #x= and
+  from another file. #view=cloud|plot|bank|source, #plot=scatter, #x= and
   #y= the measures, #size=0 every word one size.
 -->
 <script>
@@ -290,8 +289,8 @@
 
   document.addEventListener('alpine:init', () => Alpine.data('namingStudy', () => ({
     S: null, json: '', md: '', base: null, err: '', bankErr: '', bankOut: false, view: 'cloud', field: '',
-    hot: '', pin: '', tip: null, tipPos: '', w: 0, h: 0, ch: 0, layout: 'swarm', sized: true, xm: 'files', ym: 'letters', probe: null, drag: null, tools: false, src: 'doc', docHtml: '', L: null, words: [], bank: [], bankSrc: null,
-    views: [['cloud', 'ph-cloud', 'Cloud'], ['plot', 'ph-chart-scatter', 'Plot'], ['bank', 'ph-list-bullets', 'Word bank'], ['source', 'ph-file-md', 'Study'], ['help', 'ph-question', 'Help']],
+    hot: '', pin: '', tip: null, tipPos: '', w: 0, h: 0, ch: 0, layout: 'swarm', sized: true, xm: 'files', ym: 'letters', probe: null, probePos: '', drag: null, tools: false, src: 'doc', docHtml: '', L: null, words: [], bank: [], bankSrc: null,
+    views: [['cloud', 'ph-cloud', 'Cloud'], ['plot', 'ph-chart-scatter', 'Plot'], ['bank', 'ph-list-bullets', 'Word bank'], ['source', 'ph-file-md', 'Study']],
 
     async init() {
       this.view = this.views.some(v => v[0] === p('view')) ? p('view') : 'cloud';
@@ -410,24 +409,6 @@
     },
     get maxPlaces() { return Math.max(1, ...this.words.map(w => +this.places(w) || 0)); },
     measure(k) { return this.measures.find(m => m.k === k); },
-    help: [
-      ['What you are looking at', [
-        ['ph-text-t', 'A word', 'One candidate name the study proposes for the concept. Colour is the field that proposed it; a word several fields propose is drawn once.'],
-        ['ph-files', 'Files in use', 'How many files in the searched repositories already use the word. Fewer files means the name is freer to take on a new meaning. "?" means the study gave no count.'],
-        ['ph-text-underline', 'Red underline', 'The word collides: the study notes another sense of it already in use. The stronger the line, the more places that sense lives.']]],
-      ['The views', [
-        ['ph-cloud', 'Cloud', 'Every word at once. Size is freedom: the fewer files, the larger. Position means nothing.'],
-        ['ph-dots-three-outline', 'Swarm', 'One measure along one axis, files in use by default. Words sit at their value and spread sideways only so they stay readable; the sideways position means nothing.'],
-        ['ph-chart-scatter', 'Scatter', 'Two measures: one across, one down. By default files across and letters down, so free, short words sit top left.'],
-        ['ph-list-bullets', 'Word bank', 'A wide list of plain words in clusters, unchecked. Bold words are also candidates in the study, in their field\'s colour. The bank comes from the study, or from another file named with #bank=.'],
-        ['ph-text-aa', 'Size', 'In the swarm, larger words are in fewer files. Turn it off to draw every word the same size.']]],
-      ['Fields', [
-        ['ph-funnel', 'Field', 'A field pill fades the words of the other fields.']]],
-      ['Ways to read it', [
-        ['ph-hand-tap', 'Tap a word', 'Its panel: meaning, counts per repository, and the collision.'],
-        ['ph-crosshair', 'Tap empty space', 'In the plot, what that spot means: the value on each axis.'],
-        ['ph-sliders-horizontal', 'Choose what to plot', 'The sliders button over the plot picks a measure for each axis: files in use, files per repository, letters, collision places, fields. Drag a measure onto the plot instead to drop it on an axis; dropping on the second axis switches to scatter.']]]
-    ],
     get MX() { return this.measure(this.xm) || this.measures[0]; },
     get MY() { return this.measure(this.ym) || this.measure('letters'); },
     // One measure laid along a0..a1: position, inverse, ticks and a reader's format.
@@ -463,7 +444,7 @@
     dim(w) { return !!this.field && !this.inField(w, this.field); },
 
     relayout() {
-      if (!this.S || !this.w || !this.h || this.view === 'source' || this.view === 'help' || this.view === 'bank') return;
+      if (!this.S || !this.w || !this.h || this.view === 'source' || this.view === 'bank') return;
       this.L = this.view === 'plot' ? this.plot() : this.cloud();
       this.ch = this.L.H;
     },
@@ -640,7 +621,7 @@
     paint() {
       const L = this.L, svg = this.$refs.svg, hot = this.hot, view = this.view;
       const state = L ? L.items.map(it => [it, this.dim(it.c)]) : [];
-      if (!L || !svg || view === 'source' || view === 'help' || view === 'bank') return;
+      if (!L || !svg || view === 'source' || view === 'bank') return;
       const moved = this._lastL !== L; this._lastL = L;
       let axes = svg.querySelector('g.axes');
       if (!axes) { axes = document.createElementNS(NS, 'g'); axes.setAttribute('class', 'axes'); svg.prepend(axes); }
@@ -694,16 +675,14 @@
         if (this.probe || this.tip) return this.close();
         const r = this.$refs.svg.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
         const lines = this.L?.probe ? this.L.probe(x, y) : [['', 'position means nothing here']];
-        this.probe = { x, y, lines };
+        this.probe = { lines };
+        const at = { left: e.clientX, right: e.clientX, top: e.clientY - 12, bottom: e.clientY + 12 };
+        const put = t => { this.probePos = window.PanelTip?.place(at, t, { align: 'center', gutter: 12 }).style || ''; };
+        put(null);
+        this.$nextTick(() => { if (this.probe) put(this.$refs.probe); });
         return;
       }
       if (this.pin === id) return this.close(); this.close(); this.open(id); this.pin = id;
-    },
-    get probeStyle() {
-      if (!this.probe) return '';
-      const pw = 150, x = this.probe.x, y = this.probe.y - (this.$refs.scroll?.scrollTop || 0);
-      const left = Math.max(12, Math.min(this.w - pw - 12, x - pw / 2));
-      return `left:${left}px;min-width:${pw}px;` + (y > this.h / 2 ? `bottom:${this.h - y + 16}px` : `top:${y + 16}px`);
     },
     // ---------- measures onto the plot: tap a slot's menu, or drag a chip onto the plot ----------
     put(slot, k) { if (slot === 'y') { this.ym = k; this.layout = 'scatter'; } else this.xm = k; this.view = 'plot'; },
@@ -841,11 +820,10 @@
           </label>
         </template>
         <div>
-          <div class="text-xs text-base-content/60 mb-1.5">Or drag one onto the plot</div>
           <div class="flex flex-wrap gap-1.5">
             <template x-for="m in measures" :key="m.k">
               <span class="badge badge-lg gap-1 cursor-grab touch-none select-none" :class="m.k === xm || (layout === 'scatter' && m.k === ym) ? 'badge-neutral' : 'badge-ghost border-base-300'" @pointerdown.prevent="grab($event, m.k)">
-                <i class="ph" :class="m.icon"></i><span x-text="m.label"></span>
+                <i class="ph ph-dots-six-vertical opacity-60"></i><i class="ph" :class="m.icon"></i><span x-text="m.label"></span>
               </span>
             </template>
           </div>
@@ -863,7 +841,7 @@
     <div x-show="drag?.moved" class="fixed z-40 pointer-events-none badge badge-neutral badge-lg -translate-x-1/2 -translate-y-full" :style="drag ? `left:${drag.x}px;top:${drag.y - 8}px` : ''" x-text="measure(drag?.k)?.label"></div>
 
     <!-- A tap on empty space: what that position means. -->
-    <div x-show="probe" x-transition.opacity.duration.150ms class="absolute z-10 bg-base-100 border border-base-300 rounded-box shadow-lg px-2.5 py-1.5 text-sm" :style="probeStyle" data-at="probe">
+    <div x-ref="probe" x-show="probe" x-transition.opacity.duration.150ms class="fixed z-10 bg-base-100 border border-base-300 rounded-box shadow-lg px-2.5 py-1.5 text-sm" :style="probePos" data-at="probe">
       <div class="flex items-center gap-2"><i class="ph ph-crosshair text-primary"></i>
         <div class="flex-1 min-w-0">
           <template x-for="[v, l] in probe?.lines || []"><div class="whitespace-nowrap"><span class="font-semibold tabular-nums" x-text="v"></span> <span class="text-base-content/70" x-text="l"></span></div></template>
@@ -924,7 +902,7 @@
     </div>
 
     <!-- Word bank: clusters of plain words; a word the study also lists carries its field's colour. -->
-    <div x-show="view === 'bank'" class="absolute inset-0 overflow-y-auto" data-at="bank">
+    <div x-show="view === 'bank'" class="absolute inset-0 overflow-y-auto [scrollbar-gutter:stable]" data-at="bank">
       <div class="p-4 space-y-5">
         <div x-show="bankErr" class="text-error"><span x-text="bankErr"></span> <button type="button" class="link" @click="readBank()">Try again</button></div>
         <div x-show="bankOut"><span class="loading loading-dots loading-md text-primary"></span></div>
@@ -940,25 +918,6 @@
             <div class="flex flex-wrap gap-x-3 gap-y-1 font-serif text-lg leading-snug">
               <template x-for="w in c.words" :key="w">
                 <span :class="sw(w) ? 'font-semibold' : 'text-base-content/80'" :style="sw(w) ? `color:${hue(sw(w).c.field)}` : ''" :data-title-tip="sw(w) ? 'In the study under ' + fshort(fieldOf(sw(w).c).name) : null" x-text="w"></span>
-              </template>
-            </div>
-          </section>
-        </template>
-      </div>
-    </div>
-
-    <!-- Help: what the page plots, one line per mark or control. -->
-    <div x-show="view === 'help'" class="absolute inset-0 overflow-y-auto" data-at="help">
-      <div class="p-4 space-y-5">
-        <template x-for="[head, rows] in help" :key="head">
-          <section>
-            <h2 class="text-xs font-semibold uppercase tracking-wide text-base-content/50 mb-2" x-text="head"></h2>
-            <div class="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-2 gap-y-2.5 items-start">
-              <template x-for="[ic, t, d] in rows" :key="t">
-                <div class="contents">
-                  <i class="ph text-xl text-primary justify-self-center" :class="ic"></i>
-                  <div><div class="font-semibold" x-text="t"></div><div class="text-sm text-base-content/70" x-text="d"></div></div>
-                </div>
               </template>
             </div>
           </section>

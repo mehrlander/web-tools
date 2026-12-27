@@ -1092,7 +1092,7 @@
 
 <!-- Sits outside the cloaked root and is removed by init(), so the page always
      says something: booting, or which step failed. -->
-<div id="boot" class="p-6 font-mono text-sm opacity-70">loading…</div>
+<div id="boot" class="p-6 text-base opacity-70">loading…</div>
 
 <div x-data="skillLab" x-cloak class="[&[x-cloak]]:hidden h-full grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)]">
 
@@ -1129,7 +1129,7 @@
      </div>
      <div x-show="exemplarState === 'error'" class="text-error py-6 break-words"><span x-text="exemplarError"></span>
        <button type="button" class="link" @click="openExemplars()">Try again</button></div>
-     <p x-show="exemplarState === 'done' && !exemplars.length" class="py-16 text-center font-mono text-xs opacity-70">
+     <p x-show="exemplarState === 'done' && !exemplars.length" class="py-16 text-center text-base opacity-70">
        no pieces at this ref
      </p>
    </section>

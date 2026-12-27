@@ -213,6 +213,7 @@
       guideClass: '',
       resources: [],
       rate: '',
+      rateLit: '',   // the property under the pointer, marked in the grid and under each resource
       filterState: '',
       variantIndex: null,
       variantState: 'idle',
@@ -462,7 +463,7 @@
         const probes = !mine.length ? '' : `<div class="grid">` + mine.map(p =>
           `<button type="button" data-go-probe="${esc(p.id)}" class="flex items-start gap-2.5 rounded-md px-3 py-2 text-left cursor-pointer hover:bg-base-200">`
           + `<span class="min-w-0"><span class="block font-medium">${esc(p.title || p.id)}</span>`
-          + `<span class="block text-sm text-base-content/70">${esc(this.gist(p.verdict))}</span></span></button>`).join('') + `</div>`;
+          + `<span class="block text-base-content/80">${esc(this.gist(p.verdict))}</span></span></button>`).join('') + `</div>`;
         const kin = r.part_of ? this.runRows.filter(x => x.part_of === r.part_of && x.run !== r.run) : [];
         const effort = !kin.length ? '' : `<div class="grid">` + kin.map(x =>
           `<button type="button" data-go-run="${esc(x.name)}" class="flex items-center gap-2.5 rounded-md px-3 py-1.5 text-left cursor-pointer hover:bg-base-200">`
@@ -1097,7 +1098,7 @@
         // the header. Not static header.").
         const sub = i => rows[i].purpose || label || this.variantScope();
         // Declared first: the deck can report its first slide before open returns.
-        let deck = null;
+        let deck = null, last = at;
         deck = window.swipeDeck.open({
           count: rows.length,
           start: at,
@@ -1114,13 +1115,25 @@
             this.renderPair(doc, rows[i]);
           },
           onSlide: i => {
+            last = i;
             deck?.setTitle(rows[i].author || 'Variants');
             deck?.setSubtitle(sub(i));
             this.syncDeckAddress('variants', i);
           },
-          onClose: () => this.syncDeckAddress(''),
+          onClose: () => {
+            this.syncDeckAddress('');
+            if (last !== at) this.showVariant(rows[last].id);
+          },
         });
         this.syncDeckAddress('variants', at);
+      },
+
+      // The list returns to the last variant the deck showed, marked as an
+      // addressed one is.
+      showVariant(id) {
+        this.variantOpen = id;
+        this.syncVariantAddress();
+        this.$nextTick(() => document.getElementById(`variant-${id}`)?.scrollIntoView({ block: 'start' }));
       },
 
       // Text collection runs: folders under projects/text/runs/ that name their
@@ -1197,12 +1210,11 @@
               h('span', { class: 'opacity-60 tabular-nums' }, (f.words_before
                 ? `${f.words_before.toLocaleString()} → ${(f.words_after || 0).toLocaleString()} words · ` : '')
                 + `${f.variants} ${run.unit}`));
-            const notes = (f.drafter || f.audit) && h('details', { class: 'mb-5 text-base leading-7' },
-              h('summary', { class: 'cursor-pointer font-mono text-xs opacity-60' }, 'What changed, and what the audit restored'),
-              h('p', { class: 'mt-2' }, f.drafter || ''),
-              h('p', { class: 'mt-2 opacity-70' }, f.audit ? `Audit: ${f.audit}` : ''));
+            const notes = h('div', { class: 'mb-5 grid gap-3 text-base leading-7 empty:hidden' },
+              ...[['Changed', f.drafter], ['Restored by the audit', f.audit]].filter(([, text]) => text).map(([label, text]) =>
+                h('div', {}, h('div', { class: 'text-sm font-medium text-base-content/60' }, label), h('p', {}, text))));
             const doc = h('div', {}, h('span', { class: 'loading loading-dots loading-md opacity-60' }));
-            slide.append(...[head, notes, doc].filter(Boolean));
+            slide.append(head, notes, doc);
             this.renderRunFile(doc, f);
           },
           onSlide: i => this.syncDeckAddress(`run:${run.name}`, i),
@@ -1373,7 +1385,7 @@
       <template x-for="key in PANES" :key="key">
         <button role="tab" @click="showPane(key)" :aria-selected="pane === key"
                 class="flex cursor-pointer items-center gap-1.5 px-2.5 max-sm:px-1.5 py-1 max-sm:py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap shrink-0"
-                :class="pane === key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'">
+                :class="pane === key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-primary'">
           <i class="ph text-base max-sm:hidden" :class="PANE_META[key].icon"></i><span x-text="PANE_META[key].label"></span>
         </button>
       </template>
@@ -1593,18 +1605,19 @@
            full ones: the absent column read down is the shopping list. Tapping
            a row filters the list below to that property. -->
       <div x-show="resources.length" class="mb-10 overflow-x-auto">
-        <table class="font-mono text-xs">
+        <table class="text-base max-sm:text-sm">
           <thead>
             <tr class="opacity-70">
               <th class="text-left font-normal pb-1 pr-6">property</th>
               <template x-for="s in ['held','fetched','absent']" :key="s">
-                <th class="font-normal pb-1 px-3 w-16" x-text="s"></th>
+                <th class="font-normal pb-1 px-3 max-sm:px-2 w-16" x-text="s"></th>
               </template>
             </tr>
           </thead>
           <tbody>
             <template x-for="row in matrix" :key="row.name">
               <tr class="border-t border-base-200 cursor-pointer hover:bg-base-200"
+                  :class="rateLit === row.name && 'bg-base-200'" @mouseenter="rateLit = row.name" @mouseleave="rateLit = ''"
                   @click="rate = rate === row.name ? '' : row.name; rate && showEntries($el)">
                 <td class="py-1.5 pr-6 whitespace-nowrap"
                     :class="rate === row.name ? 'font-medium' : 'opacity-70'" x-text="row.name"></td>
@@ -1631,20 +1644,21 @@
               <div class="flex items-baseline gap-4 max-sm:flex-wrap max-sm:gap-y-0">
                 <div class="text-lg leading-7 font-medium grow min-w-0 max-sm:basis-full" x-text="r.name"></div>
                 <div class="font-mono text-xs opacity-70 shrink-0" x-show="!!r.rows" x-text="(+r.rows).toLocaleString() + ' rows'"></div>
-                <a class="font-mono text-xs opacity-70 hover:opacity-100 transition-opacity shrink-0"
+                <a class="text-sm text-base-content/70 hover:text-primary transition-colors shrink-0"
                    x-show="!!resourceUrl(r.locator)" :href="resourceUrl(r.locator)" target="_blank" rel="noopener">
                   <span x-text="resourceLabel(r.locator)"></span><i class="ph ph-arrow-square-out ml-1"></i>
                 </a>
-                <span class="font-mono text-xs opacity-70 shrink-0"
+                <span class="text-sm text-base-content/70 shrink-0"
                       x-show="!!r.locator && !resourceUrl(r.locator)" x-text="r.locator"></span>
               </div>
 
               <p class="text-lg leading-7 mt-0.5 [overflow-wrap:anywhere]" x-text="r.note"></p>
 
-              <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-xs mt-2">
+              <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-base mt-2">
                 <template x-for="p in list(r.rates)" :key="p">
-                  <button class="opacity-70 hover:opacity-100 underline decoration-dotted underline-offset-2 transition-opacity"
-                          @click="rate = p" x-text="p"></button>
+                  <button type="button" class="cursor-pointer hover:text-primary underline decoration-dotted underline-offset-2 transition-colors"
+                          :class="rateLit === p ? 'text-primary' : rate === p ? 'font-medium' : 'text-base-content/70'"
+                          @mouseenter="rateLit = p" @mouseleave="rateLit = ''" @click="rate = p" x-text="p"></button>
                 </template>
                 <span class="opacity-70" x-text="list(r.unit).join(', ')"></span>
                 <span class="opacity-70" x-show="!!r.source" x-text="r.source"></span>
@@ -1677,7 +1691,7 @@
                      x-text="r.date + ' · ' + r.files.length + ' files · ' + r.variants.toLocaleString() + ' ' + r.unit"></div>
               </div>
               <div class="flex items-center gap-3 font-mono text-xs shrink-0">
-                <a class="opacity-70 hover:opacity-100 transition-opacity"
+                <a class="text-base-content/70 hover:text-primary transition-colors"
                    :href="treeUrl(r.dir)" target="_blank" rel="noopener">files<i class="ph ph-arrow-square-out ml-1"></i></a>
                 <button class="btn btn-square btn-sm btn-ghost text-primary max-sm:h-11 max-sm:w-11"
                         :aria-label="'Read ' + r.files.length + ' files one at a time'"
@@ -1701,11 +1715,10 @@
             <div class="mt-1 font-mono text-xs opacity-70" x-text="r.date"></div>
           </div>
           <div class="flex flex-col items-end gap-1 font-mono text-xs shrink-0">
-            <a class="opacity-70 hover:opacity-100 transition-opacity"
+            <a class="text-base-content/70 hover:text-primary transition-colors"
                :href="treeUrl(r.dir)" target="_blank" rel="noopener">files<i class="ph ph-arrow-square-out ml-1"></i></a>
-            <a x-show="!!r.page" class="opacity-70 hover:opacity-100 transition-opacity"
+            <a x-show="!!r.page" class="text-base-content/70 hover:text-primary transition-colors"
                :href="tossUrl(r.page)" target="_blank" rel="noopener">open<i class="ph ph-arrow-square-out ml-1"></i></a>
-            <span x-show="!r.page" class="opacity-70">no page</span>
           </div>
         </article>
       </template>
