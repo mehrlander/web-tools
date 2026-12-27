@@ -46,7 +46,7 @@ const HELPERS = [
   { call: 'window.hasWords(q)(...texts)', home: VANILLA, shape: /(terms|words)\.every\(\(?\w+\)? => .*includes\(|\.toLowerCase\(\)\.includes\(q\)/,
     seen: ['return terms.every(t => hay.includes(t));', "(!q || [k.name, k.gloss].some(v => String(v || '').toLowerCase().includes(q)))"],
     others: { 'lib/alpineComponents/project-view.js': PATHS, 'lib/alpineComponents/map-attributes.js': PATHS, 'lib/alpineComponents/public-browse.js': PATHS,
-      'lib/alpineComponents/stage.js': PATHS, 'lib/alpineComponents/ref-switch.js': PATHS,
+      'lib/alpineComponents/stage.js': PATHS, 'lib/alpineComponents/ref-picker.js': PATHS, 'lib/alpineComponents/ref-switch.js': PATHS,
       'lib/alpineComponents/connections-map.js': 'reads its text once for every box and pair',
       'lib/alpineComponents/map-comments.js': 'a phrase in quotes counts as one word',
       'lib/kits/repo-sessions-cache.js': 'the sessions crawl runs it in Node',

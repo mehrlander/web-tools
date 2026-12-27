@@ -57473,6 +57473,232 @@ document.addEventListener('alpine:init', () => {\n\
   }));\n\
 });\n\
 ",
+  "lib/alpineComponents/ref-picker.js": " \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+document.addEventListener('alpine:init', function () {\n\
+  Alpine.data('refPicker', function (opts) {\n\
+    const cfg = opts || {};\n\
+    const read = (v) => (typeof v === 'function' ? v() : v);\n\
+\n\
+    return {\n\
+      description: 'Pick a ref of a given repo: a dated, newest-first branch list with a filter box that doubles as the way to a tag or a sha. Hands the ref back; navigates nothing.',\n\
+\n\
+      open: false,\n\
+      typed: '',\n\
+      rows: [],\n\
+      loadedFor: '',\n\
+      loading: false,\n\
+      error: '',\n\
+      dated: true,\n\
+\n\
+      template: `\n\
+        <div class=\"relative\" @click.outside=\"open = false\" @keydown.escape=\"open = false\">\n\
+          <button type=\"button\" @click=\"toggle()\" @pointerenter=\"load()\" :disabled=\"!repo\"\n\
+                  :data-title-tip=\"repo ? ('Ref of ' + repo + ': ' + label) : 'Pick a repo first'\"\n\
+                  class=\"input input-bordered input-sm flex items-center gap-1.5 w-full min-w-0 font-mono transition-colors disabled:opacity-40\"\n\
+                  :class=\"offDefault ? 'border-warning text-warning bg-warning/10' : ''\">\n\
+            <i class=\"ph ph-git-branch shrink-0 opacity-60\"></i>\n\
+            <span class=\"min-w-0 flex-1 truncate text-left\" :class=\"!ref && 'opacity-50'\" x-text=\"label\"></span>\n\
+            <i class=\"ph shrink-0 text-base opacity-40\" :class=\"open ? 'ph-caret-up' : 'ph-caret-down'\"></i>\n\
+          </button>\n\
+\n\
+          <div x-show=\"open\" x-cloak x-transition.opacity.duration.120ms\n\
+               class=\"absolute left-0 top-full z-40 mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 shadow-xl\">\n\
+            <div class=\"px-3 pt-2.5 pb-1.5 border-b border-base-300\">\n\
+              <div class=\"text-sm font-mono uppercase tracking-widest text-base-content/40\">Read files from</div>\n\
+              <div class=\"truncate font-mono text-sm text-base-content/70\" x-text=\"repo\"></div>\n\
+            </div>\n\
+\n\
+\n\
+\n\
+            <div class=\"border-b border-base-300 px-3 py-2\">\n\
+              <label class=\"input input-sm input-bordered flex items-center gap-1.5 w-full font-mono text-sm\">\n\
+                <i class=\"ph ph-funnel shrink-0 opacity-50\"></i>\n\
+                <input x-model=\"typed\" x-ref=\"box\" type=\"text\" spellcheck=\"false\"\n\
+                       autocapitalize=\"off\" autocorrect=\"off\" placeholder=\"filter, or paste a tag or sha\"\n\
+                       @keydown.enter.prevent=\"pick(matches.length === 1 ? matches[0].name : typed.trim())\"\n\
+                       class=\"grow min-w-0\">\n\
+                <button type=\"button\" x-show=\"typed\" @click=\"typed = ''\" class=\"opacity-40 hover:opacity-100 shrink-0\">\n\
+                  <i class=\"ph ph-x-circle\"></i></button>\n\
+              </label>\n\
+            </div>\n\
+\n\
+\n\
+\n\
+            <div x-show=\"typedIsNew\" class=\"border-b border-base-300 px-3 py-2\">\n\
+              <button type=\"button\" @click=\"pick(typed.trim())\" class=\"btn btn-sm btn-primary btn-block gap-1.5\">\n\
+                <span class=\"font-mono normal-case truncate\" x-text=\"'Use ' + typed.trim()\"></span>\n\
+              </button>\n\
+            </div>\n\
+\n\
+            <div x-show=\"error\" class=\"px-3 py-2 text-sm text-error\" x-text=\"error\"></div>\n\
+            <div x-show=\"loading\" class=\"flex justify-center py-4\">\n\
+              <span class=\"loading loading-spinner loading-sm text-base-content/30\"></span>\n\
+            </div>\n\
+\n\
+            <div x-show=\"!loading\" class=\"max-h-72 overflow-y-auto py-1\">\n\
+\n\
+\n\
+\n\
+              <button type=\"button\" @click=\"pick('')\"\n\
+                      class=\"w-full min-h-9 flex items-center gap-2 px-3 text-left transition-colors hover:bg-base-200\">\n\
+                <i class=\"ph ph-house-line shrink-0 text-base opacity-50\"></i>\n\
+                <span class=\"min-w-0 flex-1 truncate font-mono text-sm\" :class=\"!ref && 'font-semibold'\"\n\
+                      x-text=\"defaultRef || 'default branch'\"></span>\n\
+                <span class=\"shrink-0 text-sm text-base-content/30\">default</span>\n\
+              </button>\n\
+              <template x-for=\"b in matches\" :key=\"b.name\">\n\
+                <button type=\"button\" @click=\"pick(b.name)\"\n\
+                        class=\"w-full min-h-9 flex items-center gap-2 px-3 text-left transition-colors hover:bg-base-200\">\n\
+                  <span class=\"min-w-0 flex-1 truncate font-mono text-sm\"\n\
+                        :class=\"b.name === ref ? 'text-warning font-semibold' : 'text-base-content/80'\"\n\
+                        :data-title-tip=\"b.subject || b.name\">\n\
+                    <span x-show=\"prefix(b.name)\" class=\"opacity-40\" x-text=\"prefix(b.name)\"></span><span x-text=\"tail(b.name)\"></span>\n\
+                  </span>\n\
+                  <span class=\"shrink-0 text-sm text-base-content/30 tabular-nums\" x-text=\"b.ago\"></span>\n\
+                </button>\n\
+              </template>\n\
+              <p x-show=\"!matches.length && !error\" class=\"px-3 py-2 text-sm text-base-content/50\"\n\
+                 x-text=\"typed.trim() ? 'No branch matches. Enter still takes a tag or a sha.' : 'No other branches.'\"></p>\n\
+              <p x-show=\"!dated && matches.length\" class=\"px-3 pt-1 pb-2 text-sm text-base-content/40\">\n\
+                Undated and alphabetical: this scan fell back to the REST list.\n\
+              </p>\n\
+            </div>\n\
+          </div>\n\
+        </div>`,\n\
+\n\
+      init() {\n\
+        this.$root.__refPicker = this;\n\
+        window.mountTemplate(this);\n\
+      },\n\
+\n\
+      get repo() { return read(cfg.repo) || ''; },\n\
+      get ref() { return read(cfg.ref) || ''; },\n\
+      get defaultRef() { return read(cfg.defaultRef) || ''; },\n\
+ \n\
+\n\
+      get label() { return this.ref || this.defaultRef || 'default branch'; },\n\
+      get offDefault() { return !!(this.ref && this.ref !== this.defaultRef); },\n\
+      get matches() {\n\
+        const q = this.typed.trim().toLowerCase();\n\
+        const rows = this.rows.filter(b => b.name !== this.defaultRef);\n\
+        return q ? rows.filter(b => b.name.toLowerCase().includes(q)) : rows;\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      get typedIsNew() {\n\
+        const t = this.typed.trim();\n\
+        return !!t && t !== this.ref && !this.matches.length && !this.rows.some(b => b.name === t);\n\
+      },\n\
+ \n\
+\n\
+      prefix(name) {\n\
+        const i = String(name).lastIndexOf('/');\n\
+        return i < 0 ? '' : String(name).slice(0, i + 1);\n\
+      },\n\
+      tail(name) {\n\
+        const i = String(name).lastIndexOf('/');\n\
+        return i < 0 ? String(name) : String(name).slice(i + 1);\n\
+      },\n\
+\n\
+      toggle() {\n\
+        if (!this.repo) return;\n\
+        this.open = !this.open;\n\
+        if (this.open) { this.typed = ''; this.load(); this.$nextTick(() => this.$refs.box?.focus()); }\n\
+      },\n\
+      pick(ref) {\n\
+        const v = String(ref || '').trim();\n\
+        this.open = false; this.typed = '';\n\
+        cfg.onPick?.(v === this.defaultRef ? '' : v);\n\
+      },\n\
+\n\
+      ghFor(repo) {\n\
+        if (cfg.gh) {\n\
+          const g = read(cfg.gh);\n\
+          if (g) { g.repo = repo; return g; }\n\
+        }\n\
+        const base = Alpine.store('browser')?.gh;\n\
+        if (!base) return null;\n\
+        const inst = new base.constructor({ token: base.token, repo });\n\
+        inst.ref = '';\n\
+        return inst;\n\
+      },\n\
+\n\
+      async load() {\n\
+        const repo = this.repo;\n\
+        if (!repo || this.loading || this.loadedFor === repo) return;\n\
+        this.loading = true; this.error = '';\n\
+        try {\n\
+          const gh = this.ghFor(repo);\n\
+          if (!gh) throw new Error('no GitHub client available');\n\
+          let rows = null;\n\
+          if (typeof gh.branchesDated === 'function') {\n\
+ \n\
+\n\
+\n\
+            try { rows = await gh.branchesDated(); this.dated = true; } catch { rows = null; }\n\
+          }\n\
+          if (!rows) {\n\
+            const list = await gh.branches();\n\
+            rows = (list || []).map(b => ({ name: b.name, ago: '', subject: '' }));\n\
+            this.dated = false;\n\
+          }\n\
+          this.rows = rows;\n\
+          this.loadedFor = repo;\n\
+        } catch (e) {\n\
+          this.error = 'Could not list branches: ' + (e?.message || e);\n\
+        } finally { this.loading = false; }\n\
+      },\n\
+    };\n\
+  });\n\
+});\n\
+",
   "lib/alpineComponents/ref-switch.js": " \n\
 \n\
 \n\
@@ -205481,6 +205707,7 @@ const __DEFER = {
   "lib/alpineComponents/project-view.js": [[],["projectView"]],
   "lib/alpineComponents/public-browse.js": [[],["publicBrowse"]],
   "lib/alpineComponents/records-map.js": [[],["recordsMap"]],
+  "lib/alpineComponents/ref-picker.js": [[],["refPicker"]],
   "lib/alpineComponents/ref-switch.js": [["RefSwitch"],["refSwitch"]],
   "lib/alpineComponents/repo-folders.js": [[],["repoFolders"]],
   "lib/alpineComponents/repo-front.js": [[],["repoFront"]],
@@ -205621,6 +205848,7 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/public-browse.js");
   await window.gh.load("alpineComponents/quick-find.js");
   await window.gh.load("alpineComponents/records-map.js");
+  await window.gh.load("alpineComponents/ref-picker.js");
   await window.gh.load("alpineComponents/ref-switch.js");
   await window.gh.load("alpineComponents/repo-folders.js");
   await window.gh.load("alpineComponents/repo-front.js");
