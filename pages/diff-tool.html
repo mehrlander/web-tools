@@ -254,7 +254,7 @@
   </div>
   <div class="grow" :class="tab !== 'sources' && (slots.A.name || slots.B.name) && 'sm:hidden'"></div>
 
-  <button class="btn btn-ghost btn-xs btn-square shrink-0" @click="swap()" :disabled="slots.A.loading || slots.B.loading" data-title-tip="Swap A and B">
+  <button class="btn btn-ghost btn-xs btn-square shrink-0" @click="swap()" :disabled="!!(slots.A.loading || slots.B.loading)" data-title-tip="Swap A and B">
     <i class="ph ph-arrows-left-right"></i>
   </button>
 

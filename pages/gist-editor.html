@@ -30,7 +30,7 @@
     <button class="btn btn-sm btn-success text-white gap-1" @click="toggleNew()" :disabled="!!doing.save">
       <i class="ph" :class="isNew ? 'ph-x' : 'ph-plus'"></i><span x-text="isNew ? 'Cancel' : 'New Gist'"></span>
     </button>
-    <button class="btn btn-sm btn-primary gap-1" @click="save()" :disabled="!!doing.save || locked">
+    <button class="btn btn-sm btn-primary gap-1" @click="save()" :disabled="!!(doing.save || locked)">
       <i class="ph ph-floppy-disk"></i><span x-text="told.save || 'Save'"></span>
     </button>
     <button class="btn btn-sm gap-1" @click="copy()"><i class="ph ph-copy"></i><span x-text="told.copy || 'Copy'"></span></button>
