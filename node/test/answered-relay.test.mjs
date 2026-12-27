@@ -67,6 +67,17 @@ test('one message per filing session, resolved to its full id; the rest unresolv
   } finally { s.done(); }
 });
 
+test('a close signed with the filer\'s full session id is the filer\'s own, and is not sent back', () => {
+  const s = store();
+  try {
+    s.call('abcd1234-own', closed('2026-12-16T01:00:00Z', FULL));
+    s.call('abcd1234-told', closed('2026-12-16T01:10:00Z', 'owner'));
+    const plan = JSON.parse(s.run('plan', '--json', '--since', '2026-12-16T00:00:00Z', '--now', '2026-12-16T02:00:00Z'));
+    assert.deepEqual(plan.messages.map(m => m.calls), [['abcd1234-told']]);
+    assert.deepEqual(plan.own, ['abcd1234-own']);
+  } finally { s.done(); }
+});
+
 test('the window starts where the last run advanced it, else two hours back, and ends at the run', () => {
   const s = store();
   try {

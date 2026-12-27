@@ -19,7 +19,9 @@ A RECIPIENT is a full session id, which send_message takes. A short id is
 resolved through the session archive in ROOT: sessions/<yyyy>/<mm>/*-<short>.json,
 whose `agent_session` is the session's claude.ai/code link. A short id that
 resolves to no link is listed under `unresolved`, with its rows, and is not
-messaged.
+messaged. An event the recipient made itself is not sent to it: `answered`
+drops one signed with the filer's short id, and `plan` lists under `own` one
+signed with its full id.
 
 THE WINDOW. `plan` reads the events after `since` and up to `until`, the time
 it ran. `since` is --since, else the `since` that state/answered-relay.json in
@@ -153,7 +155,7 @@ def text_for(rows, since):
 def plan(root, until, since):
     rows = [r for r in answered(root, since) if not r.get("at") or utc(r["at"]) <= until]
     to = {}         # full session id -> {"shorts": set, "rows": [...]}
-    unresolved = {}
+    unresolved, own = {}, set()
     for r in rows:
         names = [r.get("session")]
         if r.get("lead") and not str(r.get("lead")).startswith(str(r.get("session"))):
@@ -163,12 +165,15 @@ def plan(root, until, since):
             if not full:
                 unresolved.setdefault(str(name), []).append(r["id"])
                 continue
+            if full in str(r.get("by") or ""):
+                own.add(r["id"])
+                continue
             box = to.setdefault(full, {"short": str(name), "rows": []})
             if r not in box["rows"]:
                 box["rows"].append(r)
     messages = [{"session_id": sid, "short": box["short"], "calls": [r["id"] for r in box["rows"]],
                  "text": text_for(box["rows"], since)} for sid, box in sorted(to.items())]
-    return {"since": iso(since), "until": iso(until), "events": len(rows), "messages": messages,
+    return {"since": iso(since), "until": iso(until), "events": len(rows), "own": sorted(own), "messages": messages,
             "unresolved": [{"short": k, "calls": v} for k, v in sorted(unresolved.items())]}
 
 
