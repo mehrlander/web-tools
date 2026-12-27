@@ -32,9 +32,11 @@ const portable = marketplace.plugins.find(p => p.name === 'portable');
 const source = path.join(repoRoot, portable.source);
 const carried = new Set(portable.skills.map(s => path.posix.basename(s)));
 
-// Skills a plugin skill may name because the platform supplies them, not this
-// plugin. Each entry says where it comes from.
-const PLATFORM = new Map([]);
+// Skills a plugin skill may name because the platform or another repository
+// supplies them, not this plugin. Each entry says where it comes from.
+const PLATFORM = new Map([
+  ['search-chats', 'mehrlander/chat-histories, which the line naming it sends the session to'],
+]);
 
 // Skills that live in another of the owner's repositories. A plugin skill may name
 // one in a file that also names its repository, so a reader knows where to look.
