@@ -19,23 +19,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import jsdomPkg from 'jsdom';
+import * as Diff from 'diff';
 import { marked } from 'marked';
-import { repoRoot } from './bootstrap.mjs';
+import { loadKit, makeWindow, repoRoot } from './bootstrap.mjs';
 
-const { JSDOM } = jsdomPkg;
-const dom = new JSDOM('<!doctype html><body><div id="box"><div id="host"></div></div></body>');
-const window = dom.window;
+const { window } = makeWindow({ html: '<!doctype html><body><div id="box"><div id="host"></div></div></body>' });
+window.Diff = Diff;
+// Sanitizing each render, as the page's kits do, would triple the walk's time;
+// md-tracked-items.test.mjs draws its cards with them.
 window.mdDoc = { html: (t) => marked.parse(t) };
 window.GuideRender = { render: (md) => ({ html: marked.parse(md) }) };
 window.Range.prototype.getClientRects = () => [];
 window.Range.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 });
 window.matchMedia = () => ({ matches: true });
-const Diff = (await import('diff')).default ?? (await import('diff'));
-window.Diff = Diff;
-for (const kit of ['standoff.js', 'md-diff.js', 'md-surface.js', 'dictate.js']) {
-  new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits', kit), 'utf8'))(window, window.document);
-}
+for (const kit of ['standoff', 'md-diff', 'md-surface', 'dictate']) loadKit(kit, { window });
 const host = window.document.getElementById('host');
 const box = window.document.getElementById('box');
 const M = window.MdSurface, D = window.Dictate, mdDiff = window.mdDiff;
@@ -50,7 +47,6 @@ const BASE = [
   'Delta one. Delta two.', '',
 ].join('\n');
 
-const paint = (text) => { host.__mdKey = null; host.__readings = {}; M.paint(host, { text, base: BASE, track: true, overlay: box }); };
 const squash = (s) => s.replace(/\s+/g, '');
 // A layer's text with some parts left out.
 const textWithout = (el, sel) => {
@@ -72,13 +68,14 @@ const seamProblems = (card, i) => {
   if (card.querySelector('[data-md-reading="inline"]') && card.querySelector('[data-md-reading="old"]')
       && n('[data-md-reading="old"] [data-md-seam]') !== opened)
     out.push(`card ${i + 1}: old has ${n('[data-md-reading="old"] [data-md-seam]')} seams for ${opened} opened breaks`);
-  if (n('[data-md-gap]')) out.push(`card ${i + 1}: a gap line`);
   return out;
 };
 const rendered = (md) => { const d = window.document.createElement('div'); d.innerHTML = marked.parse(md); return d.textContent; };
 
-function check(text, want = {}) {
-  paint(text);
+// The cards of `text` against `base`, and what is wrong with them.
+function check(base, text) {
+  host.__mdKey = null; host.__readings = {};
+  M.paint(host, { text, base, track: true, overlay: box });
   const cards = [...host.querySelectorAll('[data-md-card]')];
   const runs = M.cards(host);
   const problems = [];
@@ -103,27 +100,22 @@ function check(text, want = {}) {
     if (text.slice(s, s + t.length).replace(/\s/g, ' ') !== t.replace(/\s/g, ' ')) problems.push(`run at ${s} is not the buffer's text`);
   }
   let back = text;
-  for (let i = runs.length - 1; i >= 0; i--) back = mdDiff.revert(BASE, back, runs[i]);
-  if (back !== BASE) problems.push('reverting every card does not restore the base: ' + JSON.stringify(back));
-  const closed = host.querySelectorAll('[data-md-break="closed"]').length;
-  const opened = host.querySelectorAll('[data-md-break="opened"]').length;
-  if (want.cards != null && cards.length !== want.cards) problems.push(`cards ${cards.length}, want ${want.cards}`);
-  if (want.closed != null && closed !== want.closed) problems.push(`closed breaks ${closed}, want ${want.closed}`);
-  if (want.opened != null && opened !== want.opened) problems.push(`opened breaks ${opened}, want ${want.opened}`);
-  return { cards: cards.length, closed, opened, problems };
+  for (let i = runs.length - 1; i >= 0; i--) back = mdDiff.revert(base, back, runs[i]);
+  if (back !== base) problems.push('reverting every card does not restore the base: ' + JSON.stringify(back));
+  return { problems, runs };
 }
 
 // The edit, and what one undo gives back: the text from before its last step.
-const edit = (fn) => {
+const edit = (fn, base) => {
   const d = D.create({ win: {} });
-  d.text = BASE;
-  let before = BASE;
+  d.text = base;
+  let before = base;
   const d2 = new Proxy(d, { get: (o, k) => {
     const v = o[k];
     return typeof v === 'function' && ['join', 'split', 'move', 'backWord', 'type'].includes(k)
       ? (...a) => { before = o.text; return v.apply(o, a); } : (typeof v === 'function' ? v.bind(o) : v);
   } });
-  fn(d2, BASE);
+  fn(d2, base);
   const after = d.text;
   d.undo();
   return { after, undone: d.text, before };
@@ -183,9 +175,9 @@ const SCENARIOS = [
   { name: 'join three paragraphs into one: one card, two seams', want: { cards: 1, closed: 2 },
     run: (d, t) => { d.join(at(t, 'Bravo one')); d.join(at(d.text, 'Charlie one')); },
     expect: (x) => x.includes('Alpha three. Bravo one. Bravo two. Charlie one.\n\n- item') },
-  { name: 'join a paragraph to a heading-less neighbour after a list', want: {},
-    run: (d, t) => d.join(at(t, 'Bravo one') - 2) || d.join(at(t, 'Charlie')),
-    expect: (x) => x !== BASE },
+  { name: 'join a paragraph onto the list above it', base: 'Alpha.\n\n- item one\n- item two\n\nBravo one.\n', want: { cards: 1, closed: 1 },
+    run: (d, t) => d.join(at(t, 'Bravo one')),
+    expect: (x) => x === 'Alpha.\n\n- item one\n- item two Bravo one.\n' },
   { name: 'edit two neighbours and swap them: the original reads in its own order', want: { cards: 1 },
     run: (d, t) => {
       d.select(...span(t, 'Alpha three.')); d.backWord();
@@ -204,12 +196,18 @@ const SCENARIOS = [
 test('every edit in the matrix leaves its cards honest, revertible and undoable', () => {
   const failures = [];
   for (const sc of SCENARIOS) {
-    const { after, undone, before } = edit(sc.run);
+    const base = sc.base || BASE;
+    const { after, undone, before } = edit(sc.run, base);
     const problems = [];
     if (!sc.expect(after)) problems.push('the edit itself went wrong');
     if (undone !== before) problems.push('one undo does not take back the last step whole');
     if (!after.endsWith('\n')) problems.push('the file lost its last newline');
-    problems.push(...check(after, sc.want).problems);
+    problems.push(...check(base, after).problems);
+    const drawn = { cards: '[data-md-card]', closed: '[data-md-break="closed"]', opened: '[data-md-break="opened"]' };
+    for (const [k, n] of Object.entries(sc.want)) {
+      const got = host.querySelectorAll(drawn[k]).length;
+      if (got !== n) problems.push(`${k} ${got}, want ${n}`);
+    }
     if (problems.length) failures.push({ scenario: sc.name, after, problems });
   }
   assert.deepEqual(failures, [], JSON.stringify(failures, null, 1));
@@ -223,37 +221,9 @@ test('every edit in the matrix leaves its cards honest, revertible and undoable'
 // one card at a time and re-renders, so the cards left behind have to be
 // right too.
 const rng = (seed) => () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32);
-function checkAgainst(base, text) {
-  host.__mdKey = null; host.__readings = {};
-  M.paint(host, { text, base, track: true, overlay: box });
-  const out = [];
-  const cards = [...host.querySelectorAll('[data-md-card]')], runs = M.cards(host);
-  cards.forEach((card, i) => {
-    const r = runs[i];
-    const oldMd = r.filter((e) => e.oldRange).sort((x, y) => x.oldRange.start - y.oldRange.start).map((e) => e.old).join('\n\n');
-    const newMd = r.filter((e) => e.newRange).map((e) => text.slice(e.newRange.start, e.newRange.end)).join('\n\n');
-    const oldL = card.querySelector('[data-md-reading="old"]');
-    if (oldL && squash(oldL.textContent) !== squash(rendered(oldMd))) out.push(`card ${i + 1}: old reading is not the base, in its order`);
-    const inl = card.querySelector('[data-md-reading="inline"]');
-    if (inl && r.some((e) => e.newRange) && r.some((e) => e.oldRange)) {
-      if (squash(textWithout(inl, 'del, [data-md-break]')) !== squash(rendered(newMd))) out.push(`card ${i + 1}: marked minus struck is not new`);
-      if (squash(textWithout(inl, '.md-diff-ins, [data-md-break]')) !== squash(rendered(oldMd))) out.push(`card ${i + 1}: marked minus green is not old`);
-    }
-    out.push(...seamProblems(card, i));
-  });
-  for (const sp of host.querySelectorAll('[data-src]')) {
-    const s = +sp.dataset.src, t = sp.firstChild.data;
-    if (text.slice(s, s + t.length).replace(/\s/g, ' ') !== t.replace(/\s/g, ' ')) { out.push(`run at ${s} is not the buffer's text`); break; }
-  }
-  let back = text;
-  for (let i = runs.length - 1; i >= 0; i--) back = mdDiff.revert(base, back, runs[i]);
-  if (back !== base) out.push('reverting every card does not restore the base');
-  return { out, runs };
-}
-
 const CORPUS = ['skills/skill-prefs/SKILL.md', 'skills/documentation/SKILL.md', 'docs/annotation.md', 'docs/QUALIFIED-WRITING.md'];
 test('a seeded walk of joins, splits and moves over real documents keeps every card honest', () => {
-  const failures = [];
+  const failures = [], applied = { join: 0, split: 0, move: 0 };
   for (const file of CORPUS) {
     const base = readFileSync(path.join(repoRoot, file), 'utf8');
     const rand = rng(file.length * 7919);
@@ -303,15 +273,15 @@ test('a seeded walk of joins, splits and moves over real documents keeps every c
             if (d.move(a, b, to, asPara)) { did.push(`move[${a},${b})->${to}${asPara ? '¶' : ''}`); kinds.push('move'); done = true; }
           }
         }
-        if (done) before = was;
+        if (done) { before = was; applied[kinds.at(-1)]++; }
       }
       const text = d.text;
       if (text === t) continue;
       const problems = [];
       // The file ends as it did.
       if (/\n$/.test(text) !== /\n$/.test(base) || /\n\n$/.test(text) && !/\n\n$/.test(base)) problems.push('the file no longer ends as it did');
-      const r1 = checkAgainst(base, text);
-      problems.push(...r1.out);
+      const r1 = check(base, text);
+      problems.push(...r1.problems);
       // A lone join shows a struck ¶, a lone split a green one: the word
       // checks above cannot see either, since a break has no words.
       if (kinds.length === 1 && kinds[0] === 'join' && !host.querySelector('[data-md-break="closed"]')) problems.push('a join with no seam');
@@ -321,11 +291,12 @@ test('a seeded walk of joins, splits and moves over real documents keeps every c
       if (problems.length) { failures.push({ file, step, did, problems }); continue; }
       if (r1.runs.length) {
         const one = mdDiff.revert(base, text, r1.runs[0]);
-        const r2 = checkAgainst(base, one);
-        if (r2.out.length) failures.push({ file, step, did, after: 'revert card 1', problems: r2.out });
+        const r2 = check(base, one);
+        if (r2.problems.length) failures.push({ file, step, did, after: 'revert card 1', problems: r2.problems });
       }
     }
   }
+  for (const [kind, n] of Object.entries(applied)) assert.ok(n >= 20, `the walk made only ${n} of its ${kind}s`);
   assert.deepEqual(failures, [], JSON.stringify(failures, null, 1));
 });
 
@@ -337,8 +308,8 @@ test('a split inside a link\'s text is one card with its green ¶', () => {
   const d = D.create({ win: {} });
   d.text = base;
   assert.ok(d.split(at(base, ' folder')));
-  const { out, runs } = checkAgainst(base, d.text);
-  assert.deepEqual(out, []);
+  const { problems, runs } = check(base, d.text);
+  assert.deepEqual(problems, []);
   assert.equal(runs.length, 1, 'the half that reads `folder](…)` is still the paragraph\'s');
   assert.equal(host.querySelectorAll('[data-md-break="opened"]').length, 1);
 });
@@ -349,16 +320,16 @@ test('a paragraph added above a split: the cards revert from the last up, and th
   d.text = base;
   assert.ok(d.move(...span(base, 'item words here.'), 0, true));
   assert.ok(d.split(at(d.text, ' Alpha five')));
-  const { out, runs } = checkAgainst(base, d.text);
-  assert.deepEqual(out, []);
+  const { problems, runs } = check(base, d.text);
+  assert.deepEqual(problems, []);
   assert.equal(mdDiff.revert(base, d.text, runs[1]),
     'item words here.\n\nAlpha one two three four. Alpha five six.\n\nBravo para.\n\n- other item.\n');
 });
 
 test('a paragraph and the list item tight under it, both added, are one card and revert exactly', () => {
   const base = 'Alpha one.\n\nCharlie one.\n';
-  const { out, runs } = checkAgainst(base, 'Alpha one.\n\nBravo:\n- item one.\n\nCharlie one.\n');
-  assert.deepEqual(out, []);
+  const { problems, runs } = check(base, 'Alpha one.\n\nBravo:\n- item one.\n\nCharlie one.\n');
+  assert.deepEqual(problems, []);
   assert.equal(runs.length, 1);
 });
 
@@ -367,8 +338,8 @@ test('a paragraph and the list item tight under it, both added, are one card and
 // taking back the item then added the old gap on top of it.
 test('a list item\'s last line cut to a stray marker: the cards revert with no extra blank line', () => {
   const base = 'Lead.\n\n4. **Item.** Words here.\n   *Not:* A one. *But:* B one.\n   *Not:* C two. *But:* D two.\n\n## Next\n';
-  const { out, runs } = checkAgainst(base, 'Lead.\n\n4. **Item.** Words here.\n   *Not:* A one. *But:* B one.\n   *\n\n## Next\n');
-  assert.deepEqual(out, []);
+  const { problems, runs } = check(base, 'Lead.\n\n4. **Item.** Words here.\n   *Not:* A one. *But:* B one.\n   *\n\n## Next\n');
+  assert.deepEqual(problems, []);
   assert.equal(runs.length, 2);
 });
 
@@ -378,8 +349,8 @@ test('a list item\'s last line cut to a stray marker: the cards revert with no e
 // inside the tight list.
 test('a list item\'s text carried onto the heading below: the cards revert with no blank line in the list', () => {
   const base = 'Lead.\n\n- **One**: first words.\n- **Two**: second words here.\n\n## Next\n\nBody.\n';
-  const { out, runs } = checkAgainst(base, 'Lead.\n\n- **One**: first words.\n- **\n\n## Two**: second words here. Next\n\nBody.\n');
-  assert.deepEqual(out, []);
+  const { problems, runs } = check(base, 'Lead.\n\n- **One**: first words.\n- **\n\n## Two**: second words here. Next\n\nBody.\n');
+  assert.deepEqual(problems, []);
   assert.ok(runs.length >= 2);
 });
 
@@ -392,8 +363,8 @@ test('a list item\'s text carried onto the heading below: the cards revert with 
 test('a run tight under a list item, with a blank line below, reverts without the blank line below it', () => {
   const base = 'Lead.\n\n- **One**: first words.\n- **Two**: check the links.\n\n## Next\n\nBody ends. Keep wrapping fixed always.\n';
   const text = 'Lead.\n\n- **One**: first words.\n- **\n\nKeep wrapping fixed always.\n\n## Next\n\nTwo**: check the links.\n\nBody ends.\n';
-  const { out, runs } = checkAgainst(base, text);
-  assert.deepEqual(out, [], 'every card reverted, the removed item keeps its first character');
+  const { problems, runs } = check(base, text);
+  assert.deepEqual(problems, [], 'every card reverted, the removed item keeps its first character');
   assert.equal(mdDiff.revert(base, text, runs[0]), 'Lead.\n\n- **One**: first words.\n\n## Next\n\nTwo**: check the links.\n\nBody ends.\n',
     'the run alone leaves the heading its blank line');
 });

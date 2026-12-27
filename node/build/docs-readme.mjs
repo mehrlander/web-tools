@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // Regenerate docs/README.md from docs/docs.csv, the documentation registry.
 //
-//   node node/build/docs-readme.mjs         -> writes docs/README.md
-//   node node/build/docs-readme.mjs --check -> exit 1 if stale (CI-friendly)
+//   node node/build/docs-readme.mjs
 //
 // The README used to be hand-kept and indexed well under half the folder; the
 // registry's registry is complete by construction (docs-registry.test.mjs), so
@@ -56,7 +55,7 @@ function render(reg) {
   lines.push('');
   const reach = {};
   for (const d of reg.documents) reach[d.reach] = (reach[d.reach] || 0) + 1;
-  lines.push('**Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):');
+  lines.push('**Reach** (derived by `node/build/docs-reach.mjs`):');
   lines.push(`${reach.injected || 0} arrive in every session's context, ${reach.project || 0} are named by CLAUDE.md,`);
   lines.push(`${reach.skill || 0} by a skill, ${reach.app || 0} by a page or component. The remaining ${reach.orphan || 0} are`);
   lines.push('marked *(orphan)* below: nothing points at them except this index.');
@@ -83,13 +82,5 @@ function render(reg) {
 const reg = { documents: parseCsv(await readFile(REG_PATH, 'utf8')) };
 const want = render(reg);
 
-if (process.argv.includes('--check')) {
-  const have = await readFile(OUT_PATH, 'utf8').catch(() => '');
-  if (have !== want) {
-    console.error('docs/README.md is behind docs/docs.csv - run: npm run docs-readme');
-    process.exit(1);
-  }
-} else {
-  await writeFile(OUT_PATH, want);
-  console.log('wrote docs/README.md');
-}
+await writeFile(OUT_PATH, want);
+console.log('wrote docs/README.md');

@@ -9,9 +9,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { fakeClock, makeWindow, runLib } from './bootstrap.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body>
@@ -28,7 +26,7 @@ const setHover = (has) => {
 };
 setHover(true);
 
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/panel-tip.js'), 'utf8'))();
+runLib(window, 'lib/kits/panel-tip.js');
 const PanelTip = window.PanelTip;
 const $ = (sel) => window.document.querySelector(sel);
 const press = (el) => {
@@ -78,12 +76,32 @@ test('every way out the kit owns reaches the same callback: Escape and a press o
   assert.equal(closed, 2, 'detach removes the document listeners');
 });
 
+test('Escape is spent on the panel-tip that is showing, so a deck listening behind it stays open', () => {
+  const pop = $('#pop'), late = [];
+  // The deck listens first, and skips a key another took (swipe-deck.js).
+  const deck = (e) => { if (!e.defaultPrevented) late.push('deck'); };
+  window.document.addEventListener('keydown', deck);
+  const w = PanelTip.wire(pop, { onClose: () => {} });
+  const esc = () => window.document.body.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  esc();
+  assert.deepEqual(late, []);
+  pop.hidden = true;
+  esc();
+  assert.deepEqual(late, ['deck'], 'with none showing the key is the deck\'s');
+  pop.hidden = false;
+  w.detach();
+  window.document.removeEventListener('keydown', deck);
+});
+
 test('a press outside is not swallowed, which is why it cannot be the only way out', () => {
   // What was pressed still acts: dismissing never costs the press.
   const pop = $('#pop');
   const w = PanelTip.wire(pop, { onClose: () => {} });
+  let heard = 0;
+  $('#under').addEventListener('pointerdown', () => { heard += 1; }, { once: true });
   const ev = press($('#under'));
   assert.equal(ev.defaultPrevented, false);
+  assert.equal(heard, 1, 'what was pressed hears the press');
   w.detach();
 });
 
@@ -101,7 +119,7 @@ test('the control that toggles a panel-tip is not "outside" it', () => {
   w.detach();
 });
 
-test('wire warns about nothing on a screen with no hover, since it draws nothing to press', () => {
+test('on a screen with no hover Escape and a press outside still close it, and nothing is warned', () => {
   setHover(false);
   const pop = $('#pop');
   pop.style.pointerEvents = 'none';
@@ -134,27 +152,30 @@ const over = (el) => el.dispatchEvent(
   new window.Event('pointerover', { bubbles: true }));
 const scrollOn = (el) => el.dispatchEvent(
   new window.Event('scroll', { bubbles: false }));
-const settle = (ms = 320) => new Promise((r) => setTimeout(r, ms));
+// Longer than the grace the kit gives a pointer that has left.
+const GRACE = 320;
 
-test('a pointer demonstrably elsewhere closes the panel-tip, with no leave fired', async () => {
+test('a pointer demonstrably elsewhere closes the panel-tip, with no leave fired', async (t) => {
+  const time = fakeClock(t, window);
   let closed = 0;
   const w = PanelTip.wire($('#pop'), { onClose: () => { closed += 1; }, except: ['#toggle'] });
   over($('#under'));
-  await settle();
+  await time.advance(GRACE);
   assert.equal(closed, 1, 'the pointer being over something else is the close');
   w.detach();
 });
 
-test('the panel-tip and its trigger are not elsewhere, and cancel a pending close', async () => {
+test('the panel-tip and its trigger are not elsewhere, and cancel a pending close', async (t) => {
+  const time = fakeClock(t, window);
   let closed = 0;
   const w = PanelTip.wire($('#pop'), { onClose: () => { closed += 1; }, except: ['#toggle'] });
   over($('#under'));      // start the grace
   over($('#pop'));        // the reader crossed the gap into the panel-tip
-  await settle();
+  await time.advance(GRACE);
   assert.equal(closed, 0, 'arriving on the panel-tip cancels the fade');
   over($('#under'));
   over($('#toggle'));     // and the trigger counts the same way
-  await settle();
+  await time.advance(GRACE);
   assert.equal(closed, 0, 'a pointer on the trigger has not left');
   w.detach();
 });
@@ -169,6 +190,21 @@ test('a page scroll closes it, and a scroll inside it does not', async () => {
   w.detach();
 });
 
+test('a scroll in a box that does not hold what the panel-tip was placed against leaves it open', () => {
+  let closed = 0;
+  const pop = $('#pop'), at = $('#toggle'), aside = window.document.body.appendChild(window.document.createElement('div'));
+  const w = PanelTip.wire(pop, { onClose: () => { closed += 1; } });
+  PanelTip.place(at, pop);
+  scrollOn(aside);
+  assert.equal(closed, 0, 'the box cannot have moved the anchor');
+  scrollOn(at.parentElement);
+  assert.equal(closed, 1, 'a box around the anchor can');
+  PanelTip.place({ left: 0, top: 0, bottom: 10 }, pop);
+  scrollOn(aside);
+  assert.equal(closed, 2, 'placed against a spot on the screen, any scroll closes it');
+  w.detach(); aside.remove();
+});
+
 test('resize and window blur close it, since the placement stops meaning anything', () => {
   let closed = 0;
   const w = PanelTip.wire($('#pop'), { onClose: () => { closed += 1; } });
@@ -179,7 +215,8 @@ test('resize and window blur close it, since the placement stops meaning anythin
   w.detach();
 });
 
-test('a hidden panel-tip is not closed again by any of them', async () => {
+test('a hidden panel-tip is not closed again by any of them', async (t) => {
+  const time = fakeClock(t, window);
   let closed = 0;
   const pop = $('#pop');
   const w = PanelTip.wire(pop, { onClose: () => { closed += 1; } });
@@ -192,29 +229,31 @@ test('a hidden panel-tip is not closed again by any of them', async () => {
     over($('#under'));
     scrollOn(window.document);
     window.dispatchEvent(new window.Event('resize'));
-    await settle();
+    await time.advance(GRACE);
     assert.equal(closed, 0, 'the guards read actual visibility, all three ways');
   }
   pop.hidden = false;
   w.detach();
 });
 
-test('stale:false leaves a panel-tip that must survive a scroll alone', async () => {
+test('stale:false leaves a panel-tip that must survive a scroll alone', async (t) => {
+  const time = fakeClock(t, window);
   let closed = 0;
   const w = PanelTip.wire($('#pop'), { onClose: () => { closed += 1; }, stale: false });
   scrollOn(window.document);
   over($('#under'));
-  await settle();
+  await time.advance(GRACE);
   assert.equal(closed, 0, 'the opt-out is the whole opt-out');
   w.detach();
 });
 
-test('detach releases the guards, so a rebuilt panel-tip does not close twice', async () => {
+test('detach releases the guards, so a rebuilt panel-tip does not close twice', async (t) => {
+  const time = fakeClock(t, window);
   let closed = 0;
   PanelTip.wire($('#pop'), { onClose: () => { closed += 1; } }).detach();
   scrollOn(window.document);
   over($('#under'));
-  await settle();
+  await time.advance(GRACE);
   assert.equal(closed, 0);
 });
 
@@ -225,7 +264,8 @@ test('detach releases the guards, so a rebuilt panel-tip does not close twice', 
 // pointer guard would arm the moment the panel opened. These three say the
 // geometry guards still fire and that one does not, which is the whole
 // difference between the two modes and the reason the mode exists.
-test("stale:'geometry' still closes on a scroll, a resize and a blur", async () => {
+test("stale:'geometry' still closes on a scroll, a resize and a blur", async (t) => {
+  const time = fakeClock(t, window);
   for (const fire of [
     () => scrollOn(window.document),
     () => window.dispatchEvent(new window.Event('resize')),
@@ -234,17 +274,18 @@ test("stale:'geometry' still closes on a scroll, a resize and a blur", async () 
     let closed = 0;
     const w = PanelTip.wire($('#pop'), { onClose: () => { closed += 1; }, stale: 'geometry' });
     fire();
-    await settle();
+    await time.advance(GRACE);
     assert.equal(closed, 1, 'the geometry half is on');
     w.detach();
   }
 });
 
-test("stale:'geometry' ignores a pointer elsewhere, which is the point of it", async () => {
+test("stale:'geometry' ignores a pointer elsewhere, which is the point of it", async (t) => {
+  const time = fakeClock(t, window);
   let closed = 0;
   const w = PanelTip.wire($('#pop'), { onClose: () => { closed += 1; }, stale: 'geometry' });
   over($('#under'));
-  await settle();
+  await time.advance(GRACE);
   assert.equal(closed, 0,
     'a title-tip is left to its trigger own leave; the pointer guard would close it on open');
   w.detach();

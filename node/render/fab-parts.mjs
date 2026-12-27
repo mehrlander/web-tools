@@ -6,6 +6,6 @@ export async function fabParts(page, timeout = 20000) {
   await page.waitForFunction(() => window.Alpine && document.querySelector('[x-data^="fab"]')?._x_dataStack, null, { timeout });
   await page.evaluate(async () => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab"]'));
-    await Promise.all((window.FabParts?.kits || []).map(f => d._kitLoad(/fab-(\w+)\.js$/.exec(f)[1])));
+    await Promise.all((window.FabParts?.kits || []).map(f => d.openPart(/fab-(\w+)\.js$/.exec(f)[1])));
   });
 }

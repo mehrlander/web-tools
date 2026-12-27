@@ -20,20 +20,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine } from './bootstrap.mjs';
-
-class StubGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'recently'; }
-  async get() { throw new Error('404'); }
-  async ls() { throw new Error('404'); }
-  async req() { return { default_branch: 'main', description: '', private: true, pushed_at: '' }; }
-}
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = StubGH;
+window.GH = fakeGH({ answers: { '/user/repos': [] } }).GH;
 window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
                    quickLinks: [], hasToken: () => true, _authState: 'auth',
                    ACTIVITY_SCAN_CAP: 30 };
@@ -42,9 +36,10 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/branch-status.js',
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 
 const repo = (scan) => ({ defaultBranch: 'main', scan: { branches: [], ...scan } });
 
@@ -95,4 +90,12 @@ test('the limits sum across repos, because the reading spans them', () => {
   };
   assert.equal(data.branchReach.pending, 17);
   assert.equal(data.branchReach.horizon, 120);
+});
+
+test('a branch with no verdict is counted apart from one waiting on a re-check', () => {
+  // The line said "966 waiting" over a store where 349 rows had no verdict and
+  // the rest had one that was due another look.
+  data.activity = { 'acme/widget': repo({ pending: 3, branches: [{ name: 'a' }, { name: 'b', group: 'landed' }] }) };
+  assert.equal(data.branchReach.unscanned, 1);
+  assert.match(data.branchReachNote, /^1 without a verdict, 3 waiting on the next crawl$/);
 });

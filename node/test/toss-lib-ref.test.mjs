@@ -23,38 +23,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
+import { lift } from './lift.mjs';
 
 const SRC = fs.readFileSync(new URL('../../pages/toss-render.html', import.meta.url), 'utf8');
 const ENTRY = fs.readFileSync(new URL('../../lib/entry.js', import.meta.url), 'utf8');
 
-// Same brace-matching lift as toss-inline-deps.test.mjs: run the shipped
-// source, not a copy that could drift from it.
-function lift(name) {
-  let start = SRC.indexOf(`function ${name}(`);
-  assert.notEqual(start, -1, `${name} not found in toss-render.html`);
-  const open = SRC.indexOf('(', start);
-  let depth = 0, afterParams = -1;
-  for (let j = open; j < SRC.length; j++) {
-    if (SRC[j] === '(') depth++;
-    else if (SRC[j] === ')' && --depth === 0) { afterParams = j + 1; break; }
-  }
-  depth = 0;
-  for (let j = SRC.indexOf('{', afterParams); j < SRC.length; j++) {
-    if (SRC[j] === '{') depth++;
-    else if (SRC[j] === '}' && --depth === 0) return SRC.slice(start, j + 1);
-  }
-  throw new Error(`unbalanced braces lifting ${name}`);
-}
-
-
-// addressHtml stamps the renderer's selection (SELECTED) and the resolver's
-// source (refForSource), both module-level in the page: declared here from
-// the shipped source, so the prelude under test is the real one.
-const SELECTION_SCOPE = 'let SELECTED = {};\n' + lift('refForIn') + '\n' +
-  (SRC.match(/const refForSource = [\s\S]*?;\n/) || [''])[0];
-const { addressHtml, libRef } = new Function(SELECTION_SCOPE +
-  [lift('hashNavigationShim'), lift('fetchShim'), lift('libRef'), lift('addressHtml')].join('\n') +
-  '; return { addressHtml, libRef };')();
+// addressHtml and what it stamps, as the page ships them: the renderer's
+// selection (SELECTED) and the resolver's source (refForSource).
+const { addressHtml, libRef } = new Function('let SELECTED = {};\n' +
+  lift(SRC, 'refForIn', 'refForSource', 'hashNavigationShim', 'fetchShim', 'libRef', 'addressHtml') + 'return { addressHtml, libRef };')();
 
 // entry.js's ref expression, read off the file so a change to its precedence
 // changes what this test evaluates. `import.meta.url` becomes a parameter.

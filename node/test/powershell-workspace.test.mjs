@@ -2,10 +2,8 @@
 // All GitHub requests are observed stubs; this suite never reaches a repository.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createHash, webcrypto } from 'node:crypto';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit, withBase64 } from './bootstrap.mjs';
 
 const P = 'projects/wps', REPO = 'mehrlander/home';
 const REV = 'a'.repeat(40), TREE = 'b'.repeat(40), NEXT = 'c'.repeat(40);
@@ -26,7 +24,8 @@ function harness(options = {}) {
   const blobs = new Map([[blobSha(TEXT), Buffer.from(TEXT, 'utf8')]]);
   const state = { current: REV, exists: false, failAt: '', truncated: false, storageFailure: false,
     tree: [{ path: FILE, type: 'blob', mode: '100755', sha: blobSha(TEXT) }], ...options };
-  const win = { crypto: webcrypto, GH: { FRESH: { cache: 'no-store' }, decodeBytes: (s) => new Uint8Array(Buffer.from(String(s), 'base64')) },
+  // A client the kit makes for itself is the recorded one, so its own write shows in `writes`.
+  const win = { crypto: webcrypto, GH: withBase64(Object.assign(function () { return gh; }, { FRESH: { cache: 'no-store' } })),
     persistence: { collection: name => {
       assert.equal(name, 'wpsWorkspace.drafts');
       return {
@@ -46,9 +45,7 @@ function harness(options = {}) {
       };
     } },
   };
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/powershell-outpost.js'), 'utf8'))(win);
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/powershell-workspace.js'), 'utf8'))(win);
+  for (const kit of ['repo-address', 'powershell-outpost', 'powershell-workspace']) loadKit(kit, { window: win });
   const gh = {
     repo: REPO, ref: 'main',
     async get(address, opts) {
@@ -234,14 +231,16 @@ test('drafts persist independently by repository, project, ref and file with no 
   assert.equal(first.id.includes('.'), false, 'storage path delimiters cannot occur in a draft id');
   assert.notEqual(K.draftId(draft({ path: P + '/app/Example..ps1' })), K.draftId(draft({ path: P + '/app/Example.ps1' })));
   assert.equal(records.size, 2);
-  const nextSession = harness({ records }).K;
+  const elsewhere = [draft({ repo: 'mehrlander/other' }), draft({ project: 'projects/two', path: 'projects/two/app/Example.ps1' })];
+  for (const d of elsewhere) { K.rememberDraft(d); assert.deepEqual(K.recoveryDrafts(draft()), []); await K.saveDraft(d); }
+  const { K: nextSession, writes: later } = harness({ records });
   const found = await nextSession.loadDrafts({ repo: REPO, project: P, ref: 'main' });
   assert.equal(found.length, 1);
   assert.equal(found[0].text, draft().text);
   assert.equal(found[0].baseText, TEXT);
   await nextSession.removeDraft(found[0]);
-  assert.equal(records.size, 1);
-  assert.equal(writes.length, 0);
+  assert.equal(records.size, 3);
+  assert.deepEqual([...writes, ...later], []);
 });
 
 test('storage failure retains the previous draft and does not pretend the edit was saved', async () => {
@@ -349,10 +348,13 @@ test('new files need an absent path under app at the captured revision', async (
 });
 
 test('existing branches, default branch names and malformed names are never updated', async () => {
-  const { K, args, state, writes } = harness();
+  const { K, gh, args, state, writes } = harness();
   for (const branch of ['', 'main', 'master', 'no-prefix', 'wps/../main', 'refs/heads/new', 'wps/a.lock', 'wps/a?x', 'wps/a b']) {
     await assert.rejects(K.publish(args({ branch })), /feature branch/);
   }
+  gh.ref = 'wps/shown';
+  await assert.rejects(K.publish(args({ branch: gh.ref })), /feature branch/, 'the branch on screen');
+  gh.ref = 'main';
   state.defaultBranch = 'wps/default';
   await assert.rejects(K.publish(args({ branch: state.defaultBranch })), /default branch/);
   state.exists = true;

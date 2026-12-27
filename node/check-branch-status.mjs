@@ -71,8 +71,8 @@ if (!cliGroups.size) { console.error('Parsed no branches from the CLI report —
 
 // ── 2. The ported module, fed from git. One main tree; per branch, the tip
 // tree plus the two unique-path input shapes.
-const lsTree = (ref) => git('ls-tree', '-r', ref).trimEnd().split('\n').filter(Boolean).map(l => {
-  const [meta, p] = l.split('\t');
+const lsTree = (ref) => git('ls-tree', '-r', '-z', ref).split('\0').filter(Boolean).map(l => {
+  const tab = l.indexOf('\t'), meta = l.slice(0, tab), p = l.slice(tab + 1);
   const [, type, sha] = meta.split(/\s+/);
   return { path: p, type, sha };
 });
@@ -96,8 +96,8 @@ for (const { date, ref } of rows) {
   // cli input: union of paths from the newest unique non-merge commits.
   let cliPaths = [];
   try {
-    cliPaths = git('log', '--no-merges', '--format=', '--name-only', '-n', String(COMMIT_CAP), ref, '--not', BASE)
-      .split('\n').filter(Boolean);
+    cliPaths = git('log', '--no-merges', '--format=', '--name-only', '-z', '-n', String(COMMIT_CAP), ref, '--not', BASE)
+      .split('\0').filter(Boolean);
   } catch {}
 
   // api input: the merge-base diff, as GitHub compare reports it; on no merge
@@ -106,14 +106,14 @@ for (const { date, ref } of rows) {
   let apiPaths = [], noBase = false;
   try {
     git('merge-base', BASE, ref);
-    apiPaths = git('diff', '--name-only', `${BASE}...${ref}`).split('\n').filter(Boolean);
+    apiPaths = git('diff', '--name-only', '-z', `${BASE}...${ref}`).split('\0').filter(Boolean);
   } catch {
     noBase = true;
     const line = git('rev-list', '-n', String(COMMIT_CAP), '--parents', ref).trimEnd().split('\n').filter(Boolean);
     const oldest = line[line.length - 1].split(' ');
     const from = oldest[1] || oldest[0]; // first parent, else the root itself
     if (from !== git('rev-parse', ref).trim()) {
-      apiPaths = git('diff', '--name-only', from, ref).split('\n').filter(Boolean);
+      apiPaths = git('diff', '--name-only', '-z', from, ref).split('\0').filter(Boolean);
     }
   }
 

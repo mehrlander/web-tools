@@ -186,7 +186,8 @@ test('anything it was not aimed at passes silently, and it never fails a turn', 
     assert.equal(run(c, []), '', 'no load of the default skill in the transcript');
     assert.equal(run(c, ['not json', load(c.portable, OLD)], path.join(c.dir, 'nowhere')), '',
       'a plugin root with no default/ folder');
-    for (const input of ['not json', '{}', JSON.stringify({ transcript_path: path.join(c.dir, 'missing.jsonl') })]) {
+    // The JSON array is no payload at all, so the hook raises on it.
+    for (const input of ['not json', '{}', '[1]', JSON.stringify({ transcript_path: path.join(c.dir, 'missing.jsonl') })]) {
       assert.equal(execFileSync('python3', [HOOK], { input, env: { ...process.env, CLAUDE_PLUGIN_ROOT: c.root },
         encoding: 'utf8' }).trim(), '', `silent on ${input.slice(0, 40)}`);
     }

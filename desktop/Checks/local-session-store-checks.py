@@ -168,6 +168,28 @@ class StoreChecks(unittest.TestCase):
             self.assertEqual([path for batch in store.pending(directory) for path, _, _ in batch],
                              [path for path, _ in rows[2:]])
 
+    def test_a_message_kept_in_two_codex_sources_is_one_prompt(self):
+        def row(basis, ident, at, text, turn='t1'):
+            return {'id': ident, 'at': at, 'text': text, 'turn_id': turn, 'provenance': {'kind': 'user', 'basis': basis}}
+        rollout, history = 'provider-provenance', 'history-userMessage'
+        prompts = [row(rollout, 'r1', '2026-11-01T00:00:00.100Z', 'Go\n<image>tag</image>'),
+                   row(history, 'h1', '2026-11-01T00:00:00.120Z', 'Go'),
+                   # Sent again in the same turn: a second message, kept.
+                   row(rollout, 'r2', '2026-11-01T00:00:09.100Z', 'Go'),
+                   row(history, 'h2', '2026-11-01T00:00:09.120Z', 'Go'),
+                   # In one source only: kept.
+                   row(rollout, 'r3', '2026-11-01T00:01:00.100Z', 'Alone', 't2')]
+        doubled = record([{'id': 'r1', 'data': 'both copies stay as evidence'}], prompts=prompts)[1]
+        self.assertEqual([p['id'] for p in store.one_per_message(prompts)], ['h1', 'h2', 'r3'])
+        # An archived record that still holds both copies does not restore one.
+        merged = store.merge(doubled, doubled)
+        store.recalculate(merged)
+        again = store.merge(doubled, merged)
+        for value in (merged, again):
+            self.assertEqual([p['id'] for p in value['prompts']], ['h1', 'h2', 'r3'])
+            self.assertEqual((value['exchanges'], value['prompts_stored'], value['opening_ask']), (3, 3, 'Go'))
+            self.assertEqual(len(value['source_items']), 1)
+
     def test_shorter_source_retains_evidence_and_truthful_counters(self):
         _, prior = record([{'id': 'one', 'data': {'value': 'original'}}, {'id': 'two', 'data': {}}],
                           calls=[{'id': 'call', 'name': 'command', 'body': 'Result'}],

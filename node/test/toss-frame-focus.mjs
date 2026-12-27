@@ -75,12 +75,19 @@ const subjectFrame = async (page) => {
   throw new Error('the subject never booted inside the frame');
 };
 
+// The shell gives the frame the keyboard 300 ms after its load.
+const handedOver = async (page, frame) => {
+  await frame.waitForFunction(() => document.readyState === 'complete');
+  await page.waitForTimeout(600);
+};
+
 try {
   console.log('a tossed page, opened from a link and not clicked:');
   const page = await browser.newPage({ viewport: { width: 1100, height: 800 } });
   await route(page);
   await page.goto(`${origin}/pages/toss-render.html#gz=${GZ}`, { waitUntil: 'domcontentloaded' });
   const frame = await subjectFrame(page);
+  await handedOver(page, frame);
   ok('the frame holds the keyboard', await frame.evaluate(() => document.hasFocus()));
   await page.keyboard.type('hi', { delay: 25 });
   await page.waitForTimeout(200);
@@ -96,6 +103,7 @@ try {
   await route(p2);
   await p2.goto(`${origin}/pages/toss-render.html?w=390#gz=${GZ}`, { waitUntil: 'domcontentloaded' });
   const f2 = await subjectFrame(p2);
+  await handedOver(p2, f2);
   ok('the frame still holds the keyboard at a forced width',
      await f2.evaluate(() => document.hasFocus()));
   ok('and the shell is not scrolled', (await p2.evaluate(() => window.scrollY)) === 0);
@@ -155,7 +163,7 @@ try {
     const early = await p4.evaluate(() => window.__loaded);
     release();
     await p4.waitForFunction(() => window.__loaded, null, { timeout: 20000 });
-    await p4.waitForTimeout(200);
+    await p4.waitForTimeout(600);
     const at = await p4.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
     ok(`the ${tag} keeps the focus`, !early && at === 'reached', early ? 'loaded too early to tell' : at);
     await p4.close();
@@ -174,7 +182,7 @@ try {
   await p5.keyboard.type('h');
   release5();
   await f5.waitForFunction(() => document.readyState === 'complete');
-  await p5.waitForTimeout(300);
+  await p5.waitForTimeout(600);
   await p5.keyboard.type('i');
   ok('the field gets every letter', (await f5.evaluate(() => document.getElementById('own').value)) === 'hi',
      await f5.evaluate(() => document.getElementById('own').value));
@@ -188,7 +196,7 @@ try {
     body: SUBJECT + '<input id="own"><script>document.getElementById("own").focus()<\/script>' }));
   await p6.goto(`${origin}/pages/toss-render.html#gh=mehrlander/web-tools@main:pages/keyed.html`, { waitUntil: 'domcontentloaded' });
   const f6 = await subjectFrame(p6);
-  await p6.waitForTimeout(400);
+  await p6.waitForTimeout(700);
   await p6.keyboard.type('hi', { delay: 25 });
   ok('its own keydowns arrive', JSON.stringify(await f6.evaluate(() => window.__keys)) === '["h","i"]',
      JSON.stringify(await f6.evaluate(() => window.__keys)));

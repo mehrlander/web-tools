@@ -28,19 +28,17 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, readerSees, runLib, startAlpine, tick, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { makeShell } from './shell.mjs';
+
+// West of UTC, where a date read as an instant falls on the day before.
+process.env.TZ = 'America/Los_Angeles';
 
 const REGISTRY = 'me/registry';
 
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'recently'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async get() { throw Object.assign(new Error('404'), { status: 404 }); }
-  async req() { return {}; }
-  async pulls() { return []; }
-}
+const gh = fakeGH({ answers: { '/user/repos': [], commits: [] } });
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -48,7 +46,7 @@ const { window, problems } = makeWindow({
   </body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.__app = {
   REGISTRY_REPO: REGISTRY,
   DEFAULT_REPO: 'me/tools',
@@ -67,6 +65,8 @@ window.__app = {
   },
 };
 
+window.document.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
+
 const Alpine = await startAlpine(window, [
   // First in the app's own boot chain, and the formatters below reach it for
   // every value they place into markup: window.esc is the repo's one escape.
@@ -78,11 +78,12 @@ const Alpine = await startAlpine(window, [
   // has nothing to do with the tab under test.
   'lib/kits/branch-status.js',
   'lib/kits/closing-state.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
   'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 // A pane mounts on its first visit. The shell here is a plain object, so setting
 // its view wakes no watcher; the list panes are opened by hand.
 Object.assign(data.openedPanes, { sessions: true, branches: true });
@@ -101,6 +102,8 @@ test('Discussion controls follow both of the Sessions Table\'s grains', () => {
   assert.equal(data.sessionDiscussionTab, true);
   data.sessionGrain = 'session';
   assert.equal(data.sessionDiscussionTab, true);
+  data.sessionTab = 'compactions';
+  assert.equal(data.sessionDiscussionTab, false, 'a tab with no session rows has none');
   data.sessionTab = 'list';
   assert.equal(data.sessionDiscussionTab, true);
 });
@@ -187,6 +190,8 @@ test('the pair grain fans a session out per repo-branch, and keeps a pair whose 
 
 test('the count names its unit, because a pair count read as a session count is wrong', () => {
   data.sessionGrain = 'session';
+  assert.equal(data.tableCount, '', 'under the cards no row is counted');
+  data.sessionTab = data.branchTab = 'table';
   assert.equal(data.tableCount, '2 sessions');
   data.sessionGrain = 'edge';
   assert.equal(data.tableCount, '3 pairs');
@@ -202,6 +207,7 @@ test('the count names its unit, because a pair count read as a session count is 
   data.tabulator = null;
   data.tableShown = 0;
   data.sessionGrain = 'session';
+  data.sessionTab = 'list'; data.branchTab = 'cards';
 });
 
 test('reading the column set does not seed the store, because the getter runs during render', () => {
@@ -268,7 +274,7 @@ test('a duration reads at one unit, the way a file size does', () => {
 test('a count reads at a glance and still sorts on the number', () => {
   assert.equal(data.shortNum(0), '0');
   assert.equal(data.shortNum(999), '999');
-  assert.equal(data.shortNum(1979), '2.0k');
+  assert.equal(data.shortNum(1979), '2k');
   assert.equal(data.shortNum(44158362), '44M');
 });
 
@@ -282,7 +288,7 @@ test('a column set survives a trip through another grain', () => {
   assert.ok(data.tableCols.includes('files'), 'remembered per grain, not reseeded');
 });
 
-test('the tab and the grain are addressable, and their defaults stay out of the address', () => {
+test('the tab and the grain are addressable, and their defaults stay out of the address', async () => {
   // The render link for this pane opened it on the List tab twice while the
   // table was the thing under review, so the reply had to end "now tap Table".
   // Setting the tab must move the shell's copy, which is what the URL is
@@ -301,6 +307,12 @@ test('the tab and the grain are addressable, and their defaults stay out of the 
   assert.equal(shell.sessionGrain, 'edge');
   data.setSessionTab('table');
   data.setGrain('session');
+  const { shell: app } = makeShell({ search: '?view=sessions&tab=table&grain=edge' });
+  app.ensureBrowser = async () => {};
+  await app.restoreFromUrl();
+  assert.match(app.deepLinkParams().toString(), /tab=table&grain=edge/);
+  app.goSessionTab('list', 'session');
+  assert.doesNotMatch(app.deepLinkParams().toString(), /tab=|grain=/);
 });
 
 // ── The two ends of the late-rows fault ─────────────────────────────────────
@@ -340,16 +352,21 @@ test('rows landing after the mount reach a built table, and not by rebuilding it
   data._tableGrain = '';
 });
 
-test('the table host carries the data effect, which is what lets the mount effect stay narrow', () => {
-  // The other end, and the one nothing else would notice. Deleting this
-  // attribute leaves every assertion above passing and the pane empty on
-  // arrival, because syncTableData would then have no caller.
-  const host = window.document.querySelector('[x-ref="tableHost"]');
-  assert.ok(host, 'the host is in the template');
-  assert.equal(host.getAttribute('x-effect'), "syncTableData('sessions')");
-  const branchHost = window.document.querySelector('[x-ref="branchTableHost"]');
-  assert.ok(branchHost, 'the Branches view hosts the branch grain');
-  assert.equal(branchHost.getAttribute('x-effect'), "syncTableData('branches')");
+test('new rows reach the table on screen by themselves, in Sessions and in Branches', async () => {
+  // Without this syncTableData has no caller, and the pane is empty on arrival.
+  const fed = [], was = data.sessionRows_;
+  const ids = () => fed.at(-1)?.map(r => r.id || r.name).join();
+  const table = { replaceData(rows){ fed.push(rows); return Promise.resolve(); }, getDataCount(){ return 0; } };
+  try {
+    useGrain('session');
+    data.sessionTab = 'table';
+    Object.assign(data, { tabulator: table, _tableGrain: 'session' });
+    data.sessionRows_ = [SESSIONS[1]];
+    await until(() => ids() === 'bbb22222', 'the Sessions table to be fed');
+    useGrain('branch');
+    Object.assign(data, { branchTab: 'table', _tableGrain: 'branch' });
+    await until(() => ids() === 'claude/deck-swipe', 'the Branches table to be fed');
+  } finally { data.sessionRows_ = was; Object.assign(data, { tabulator: null, _tableGrain: '' }); useGrain('session'); }
 });
 
 test('a host feeds the table only while its own view shows it', () => {
@@ -383,7 +400,7 @@ test('the session id leaves the opening set and the name column carries it', () 
   assert.match(cell('', 'aaa11111'), /font-mono/, 'drawn as an identifier, not as a name');
 });
 
-test('a repo is a glyph it declares, and the tap that names it is not a navigation', () => {
+test('a repo is a glyph it declares, and the tap that names it is not a navigation', async () => {
   // Measured against the cache before this was built: 709 of 713 repo-mentions
   // across 344 records resolve to a declared icon. The column is only compact
   // because the mark is the repo's own.
@@ -401,9 +418,24 @@ test('a repo is a glyph it declares, and the tap that names it is not a navigati
   // mountTable's rowClick skips a tap landing on [data-title-tip] for this reason.
   // The note carries the state too, so this matches the identity half only:
   // what must hold is that every glyph names its repo on tap.
-  assert.match(cell, /data-title-tip="web-tools —/);
-  assert.match(cell, /data-title-tip="home —/);
+  assert.match(cell, /data-title-tip="web-tools:/);
+  assert.match(cell, /data-title-tip="home:/);
   assert.equal(data.repoIconCell(''), '<span class="text-base-content/30">–</span>');
+
+  const on = {}, opened = [], { tableHostEl, openTableRow } = data;
+  data.tableHostEl = () => window.document.createElement('div');
+  data.openTableRow = (d) => opened.push(d.id);
+  window.Tabulator = class { on(name, fn) { on[name] = fn; } destroy() {} getDataCount() { return 0; } setHeight() {} };
+  const box = window.document.createElement('div');
+  box.innerHTML = cell + '<b>name</b>';
+  const tap = (sel) => on.rowClick({ target: box.querySelector(sel) }, { getData: () => ({ id: 'aaa11111' }) });
+  try {
+    await data.mountTable();
+    tap('[data-title-tip]');
+    assert.deepEqual(opened, []);
+    tap('b');
+    assert.deepEqual(opened, ['aaa11111'], 'a tap anywhere else opens the row');
+  } finally { delete window.Tabulator; Object.assign(data, { tableHostEl, openTableRow, tabulator: null }); }
 });
 
 test('a repo\'s tone colours its mark, and the table\'s state colour replaces it', async () => {
@@ -423,7 +455,7 @@ test('a repo\'s tone colours its mark, and the table\'s state colour replaces it
   const cell = data.repoIconCell('shortcut-tools');
   assert.match(cell, /ph-lightning/);
   assert.ok(!cell.includes('text-yellow-500'), 'the state is the colour in a table cell');
-  assert.match(cell, /data-title-tip="shortcut-tools —/, 'and the tap still names the repo');
+  assert.match(cell, /data-title-tip="shortcut-tools:/, 'and the tap still names the repo');
   assert.match(data.repoMarkHtml('shortcut-tools', { tint: 'text-base-content/25' }), /text-base-content\/25/,
     'an idle repo on a Sessions row is drawn faint, whatever its tone');
   assert.equal(data.repoIcon('shortcut-tools'), 'ph-lightning', 'the glyph alone, for a header that takes a class');
@@ -498,7 +530,7 @@ test('a repo glyph takes its state from branchState, and absence is never a conf
   assert.equal(st('claude/never', '2026-09-01T00:00:00Z'), 'nopr', 'newer than the horizon');
   assert.equal(st('claude/never', '2026-08-01T00:00:00Z'), 'unknown', 'older than it, and it says so');
   assert.equal(data.repoEntryState('not-crawled', 'claude/x', '2026-09-01T00:00:00Z'), 'unknown');
-  assert.equal(st(''), 'unknown', 'a repo entry with no branch claims nothing');
+  assert.equal(st(''), 'nobranch', 'a repo entry with no branch says that none was recorded, not that the index falls short');
   // Put the shared fixture back: the branch-grain tests below read data.activity
   // and data.entries, and a test that leaves its own scratch behind fails the
   // next one for a reason that has nothing to do with either.
@@ -729,7 +761,235 @@ test('a stub is a marked row, and a record counts the branches its node joins', 
   }
 });
 
-test('the repo and state chips show above the Table', () => {
-  const src = window.document.querySelectorAll('[data-slot="frame:count-chips"][x-show*="sessionLayoutTab"]');
-  assert.equal(src.length, 2, 'the repo row and the state row both name the layout tab');
+test('the repo and state chips show above the Table', async () => {
+  useGrain('session');
+  data.sessionTab = 'table';
+  const rowOf = (sel) => until(() => window.document.querySelector(`[data-slot="frame:count-chips"] ${sel}`)?.parentElement, sel);
+  const rows = [await rowOf('[aria-label="web-tools, 1"]'), await rowOf(`[data-title-tip="${data.sessionStates[0].note}"]`)];
+  for (const tab of ['compactions', 'table']) {
+    data.sessionTab = tab;
+    await until(() => rows.every((el) => (el.style.display !== 'none') === (tab === 'table')), 'both rows on ' + tab);
+  }
+});
+
+test('a Guardian review sits in the node of the session it checked, and one whose session is absent keeps its own', () => {
+  const row = (id, more = {}) => ({ id, day: '2026-12-20', ended: '2026-12-20T10:00:00Z', repos: [], assistant: 'codex', kind: 'user', ...more });
+  data.sessionRows_ = [...SESSIONS, row('aa11'),
+    row('bb22', { kind: 'guardian_review', parent: { short: 'aa11' } }),
+    row('cc33', { kind: 'guardian_review', parent: { short: 'gone' } })];
+  const records = data.sessionTree.nodes.filter(n => ['aa11', 'bb22', 'cc33'].includes(n.id));
+  assert.deepEqual([...records.map(n => n.id).sort()], ['aa11', 'cc33']);
+  assert.deepEqual([...records.find(n => n.id === 'aa11').reviews.map(r => r.id)], ['bb22']);
+  data.sessionRows_ = SESSIONS;
+});
+
+test('a Lenovo record draws one mark per repo and no branch count, since it names no branch', () => {
+  const x = { name: 'me/web-tools', branch: '', lines: 0 };
+  const d = data.recordGrainRow({ row: { id: 'aa11', assistant: 'codex', repos: [x, x, { ...x, name: 'home' }] }, children: [] });
+  assert.equal(d.repos, 'web-tools home');
+  assert.equal(d.branches, null);
+  assert.equal(data.recordGrainRow({ row: { id: 'bb22', repos: [x] }, children: [] }).branches, 0);
+});
+
+test('a Gemini summary drops an ask to merge once its pull requests are settled in the index', () => {
+  data.activity = { 'me/web-tools': { openPRs: [{ number: 3, head: 'c' }],
+    branchPRs: [{ number: 1, state: 'merged' }, { number: 2, state: 'closed' }, { number: 3, state: 'open' }] } };
+  const s = (prs, waiting) => ({ prs, waiting: [{ topic: 'Dock', waitsOn: 'owner', waiting }], headlines: [] });
+  const ask = "owner's review and merge of the draft pull request";
+  assert.equal(data.geminiOwnerWait(s(['web-tools#1', 'web-tools#2'], ask)), '');
+  assert.equal(data.geminiOwnerWait(s(['web-tools#1', 'web-tools#3'], ask)), 'Dock: ' + ask, 'one is still open');
+  assert.equal(data.geminiOwnerWait(s(['web-tools#1', 'web-tools#9'], ask)), 'Dock: ' + ask, 'one the index does not hold is not settled');
+  assert.equal(data.geminiOwnerWait(s([], ask)), 'Dock: ' + ask);
+  assert.equal(data.geminiOwnerWait(s(['web-tools#1'], 'a choice of name')), 'Dock: a choice of name', 'another ask stands');
+  assert.equal(data.geminiOwnerWait(s(['web-tools#1'], '')), 'Waits on you');
+  data.activity = ACTIVITY;
+});
+
+test('a table library that loads on the second try takes its error away', async () => {
+  let fail = true;
+  window.ViewRegistry = { loadAsset: async () => { if (fail) throw new Error('offline'); window.Tabulator = class {}; } };
+  try {
+    assert.equal(await data.ensureTabulator(), false);
+    assert.equal(data.tabulatorErr, 'offline');
+    fail = false;
+    assert.equal(await data.ensureTabulator(), true);
+    assert.equal(data.tabulatorErr, '');
+  } finally { delete window.Tabulator; delete window.ViewRegistry; }
+});
+
+// ── The table a reader has on screen ─────────────────────────────────────────
+// Tabulator's place is taken by one that draws the shown columns' cells with the
+// formatters it is handed and answers a tap, which is what this repository gives it.
+class DrawnTable {
+  constructor(host, opts) {
+    Object.assign(this, { host, opts, on_: {} });
+    host.innerHTML = '';
+    this.shown = opts.columns.filter((c) => c.visible);
+    for (const d of opts.data) {
+      const tr = host.appendChild(window.document.createElement('div')), row = { getData: () => d };
+      tr.className = 'row';
+      for (const c of this.shown) {
+        const cell = { getValue: () => d[c.field], getRow: () => row }, td = tr.appendChild(window.document.createElement('span'));
+        td.dataset.field = c.field;
+        const drawn = c.formatter ? c.formatter(cell) : d[c.field] ?? '';
+        if (typeof drawn === 'object') td.append(drawn); else td.innerHTML = String(drawn);
+        td.addEventListener('click', (e) => c.cellClick?.(e, cell));
+      }
+      tr.addEventListener('click', (e) => this.on_.rowClick?.(e, row));
+    }
+    setTimeout(() => this.on_.tableBuilt?.());
+  }
+  on(name, fn) { this.on_[name] = fn; }
+  getDataCount() { return this.opts.data.length; }
+  getData() { return this.opts.data; }
+  replaceData() { return Promise.resolve(); }
+  setHeight() {}
+  redraw() {}
+  destroy() { this.host.innerHTML = ''; }
+}
+
+test('each table draws its rows in words, and a tap on a row, a count or a badge opens what it names', async () => {
+  const doc = window.document, was = data.sessionRows_, opened = [];
+  window.Tabulator = DrawnTable;
+  runLib(window, 'lib/kits/repo-sessions-cache.js');   // a session's title
+  const open = { openSessionDetail: data.openSessionDetail, openBranchDetail: data.openBranchDetail };
+  data.openSessionDetail = (row, rows) => opened.push('session ' + row.id + ' of ' + (rows?.length ?? 1));
+  data.openBranchDetail = (row, rows) => opened.push('branch ' + row.name + ' of ' + (rows?.length ?? 1));
+  const drawn = (id) => until(() => [...doc.querySelectorAll('.row')].find((r) => r.textContent.includes(id)), id);
+  const cell = (row, field) => row.querySelector('[data-field="' + field + '"]')?.textContent;
+  const all = (row) => [...row.querySelectorAll('[data-field]')].map((c) => c.textContent.trim()).join(' | ');
+  try {
+    const named = SESSIONS.map((r, i) => ({ ...r, title: ['Swipe', 'Lattice'][i] }));
+    data.sessionRows_ = [...named, { ...SESSIONS[1], id: 'review01', kind: 'guardian_review', parent: { short: 'aaa11111' } }];
+    useGrain('session');
+    data.setSessionTab('table');
+    data.tableCols_ = null;   // the columns a reader starts with
+    await data.mountTable();
+    let row = await drawn('Swipe');
+    assert.deepEqual([cell(row, 'branches'), cell(row, 'calls'), cell(row, 'failures')], ['1', '90', '0']);
+    assert.equal(cell(await drawn('Lattice'), 'failures'), '3');
+    row.click();
+    row.querySelector('[data-branch-count]').click();
+    assert.equal(row.querySelector('[data-reviews]').dataset.titleTip, '1 Guardian review: commands Codex checked before running them');
+    row.querySelector('[data-reviews]').click();
+    // One session's every column, with none of them switched off.
+    for (const c of data.tableColumns) if (!data.tableCols.includes(c.field)) data.toggleCol(c.field);
+    await data.mountTable();
+    row = await drawn('Swipe');
+    assert.match(cell(row, 'mins'), /42m/);
+    assert.doesNotMatch(all(row), /undefined|NaN|\[object/);
+
+    data.sessionTab = 'list';
+    useGrain('branch');
+    data.branchTab = 'table';
+    data.activity = { 'me/web-tools': { ...ACTIVITY['me/web-tools'], branchPRs: [{ number: 12, head: 'claude/deck-swipe', state: 'merged', title: 'Swipe the deck' }],
+      scan: { branches: [{ ...ACTIVITY['me/web-tools'].scan.branches[0], stats: { n: 5, additions: 1500, deletions: 3 } }] } } };
+    for (const c of data.tableColumns) if (!data.tableCols.includes(c.field)) data.toggleCol(c.field);
+    await data.mountTable();
+    row = await drawn('claude/deck-swipe');
+    assert.deepEqual([cell(row, 'pr'), cell(row, 'subject'), cell(row, 'ahead'), cell(row, 'files'), cell(row, 'adds'), cell(row, 'dels')], ['#12merged', 'Swipe the deck', '3', '5', '+1.5k', '−3']);
+    assert.doesNotMatch(all(row), /undefined|NaN|\[object/);
+    row.click();
+
+    data.branchTab = 'cards';
+    useGrain('edge');
+    data.sessionTab = 'table';
+    await data.mountTable();
+    row = await drawn('claude/pdf-lattice');
+    assert.match(all(row), /claude\/pdf-lattice/);
+    row.click();
+    assert.deepEqual(opened, ['session aaa11111 of 2', 'branch claude/deck-swipe of 1', 'session review01 of 1', 'branch claude/deck-swipe of 1', 'session bbb22222 of 1']);
+  } finally {
+    delete window.Tabulator;
+    Object.assign(data, open, { sessionRows_: was, activity: ACTIVITY, tabulator: null, _tableGrain: '', sessionTab: 'list', branchTab: 'cards' });
+    useGrain('session');
+  }
+});
+
+// DrawnTable with the three things a reader changes in Tabulator: which columns
+// show, what a header filter leaves, and the rows themselves. Like Tabulator it
+// sends dataFiltered while the rows the last pass left are still the active ones.
+class LiveTable extends DrawnTable {
+  constructor(host, opts) { super(host, opts); LiveTable.last = this; LiveTable.building++; setTimeout(() => LiveTable.building--); this.typed = {}; this.left = opts.data; }
+  redrawn() {
+    this.on_.dataFiltered?.();
+    this.left = this.opts.data.filter((d) => this.opts.columns.every((c) => !this.typed[c.field] || c.headerFilterFunc(this.typed[c.field], d[c.field], d)));
+    new DrawnTable(this.host, { ...this.opts, data: this.left }).on_ = { rowClick: this.on_.rowClick };
+  }
+  type(field, term) { this.typed[field] = term; this.redrawn(); }
+  show(field, on) { const c = this.opts.columns.find((x) => x.field === field); if (!c) throw new Error('no column ' + field); c.visible = on; this.redrawn(); }
+  showColumn(field) { this.show(field, true); }
+  hideColumn(field) { this.show(field, false); }
+  getData(which) { return which === 'active' ? this.left : this.opts.data; }
+  getDataCount(which) { return this.getData(which).length; }
+  async replaceData(rows) { this.opts.data = rows; this.redrawn(); }
+}
+const onLiveTable = async (grain, rows, body) => {
+  const doc = window.document, was = data.sessionRows_, opened = [];
+  const open = { openSessionDetail: data.openSessionDetail, openBranchDetail: data.openBranchDetail };
+  window.Tabulator = LiveTable;
+  LiveTable.building = 0;
+  data.openSessionDetail = (row, of) => opened.push('session ' + row.id + ' of ' + (of ? [...of].map((r) => r.id) : 'one'));
+  data.openBranchDetail = (row) => opened.push('branch ' + row.name);
+  try {
+    data.sessionRows_ = rows;
+    useGrain(grain);
+    Object.assign(data, { tableCols_: null, _tableGrain: '' });
+    data.setSessionTab('table');
+    await until(() => data._tableGrain === grain && !LiveTable.building, 'the table');
+    const host = data.tableHostEl(), controls = doc.querySelector('[data-at="table-controls"]');
+    await body({ opened, host, controls, table: LiveTable.last, rows: () => [...host.querySelectorAll('.row')] });
+  } finally {
+    delete window.Tabulator;
+    Object.assign(data, open, { sessionRows_: was, activity: ACTIVITY, tabulator: null, _tableGrain: '', tableCols_: null, sessionTab: 'list' });
+    useGrain('session');
+  }
+};
+
+test('a column ticked in the menu shows, and unticked goes', () => onLiveTable('session', SESSIONS, async ({ controls, rows }) => {
+  const turns = () => rows().map((r) => r.querySelector('[data-field="exchanges"]')?.textContent ?? '');
+  const item = await until(() => [...controls.querySelectorAll('li button')].find((b) => b.textContent.trim() === 'Turns'), 'the menu');
+  assert.deepEqual(turns(), ['', '']);
+  item.click();
+  assert.deepEqual(turns(), ['8', '2']);
+  item.click();
+  assert.deepEqual(turns(), ['', '']);
+}));
+
+test('the count beside the table follows rows that land, and a tap lists what a filter left', () =>
+  onLiveTable('session', SESSIONS, async ({ opened, controls, table, rows }) => {
+    const counts = (words) => until(() => readerSees(controls).split('\n').at(-1) === words, words);
+    await counts('2 sessions');
+    data.sessionRows_ = [...SESSIONS, { ...SESSIONS[1], id: 'ccc33333', failures: 0 }];
+    await counts('3 sessions');
+    table.type('failures', '3');
+    assert.equal(rows().length, 1);
+    rows()[0].click();
+    assert.deepEqual(opened, ['session bbb22222 of bbb22222']);
+  }));
+
+test('the State filter offers the states on the table, a session with no record among them', () => {
+  const activity = { 'me/web-tools': { defaultBranch: 'main', openPRs: [], branchPRs: [], scan: { branches: [
+    { name: 'claude/ghost', sha: 'a', group: 'stranded', date: iso(1), sessions: ['https://claude.ai/code/session_ghost'] }] } } };
+  data.activity = activity;
+  return onLiveTable('session', SESSIONS, async ({ table }) => {
+    const offered = table.opts.columns.find((c) => c.field === 'state').headerFilterParams.valuesLookup().map((v) => v.label);
+    assert.equal(offered.length, 3, offered.join());
+    assert.equal(offered.at(-1), 'No record');
+  });
+});
+
+test('Pairs draws a branch once however many checkouts held it, and a tap opens the branch it knows', () =>
+  onLiveTable('edge', [{ ...SESSIONS[0], repos: [...SESSIONS[0].repos, { ...SESSIONS[0].repos[0], lines: 9 }] }], async ({ opened, rows }) => {
+    const words = () => rows().map((r) => r.querySelector('[data-field="repo"] [data-title-tip]').dataset.titleTip.split(':')[0] + ' ' + r.querySelector('[data-field="branch"]').textContent);
+    assert.deepEqual(words(), ['web-tools claude/deck-swipe', 'home claude/deck-swipe']);
+    for (const r of rows()) r.querySelector('[data-field="branch"]').click();
+    assert.deepEqual(opened, ['branch claude/deck-swipe', 'session aaa11111 of one'], 'the crawl has not reached the second');
+  }));
+
+test('work on the default branch is said to be on it, whatever that branch is called', () => {
+  data.activity = { 'me/web-tools': { ...ACTIVITY['me/web-tools'], defaultBranch: 'trunk' } };
+  return onLiveTable('session', [{ ...SESSIONS[0], repos: [{ name: 'web-tools', branch: 'trunk', lines: 3 }], branches: ['trunk'] }], async ({ host }) => {
+    assert.equal(host.querySelector('[data-field="repos"] [data-title-tip]').dataset.titleTip, 'web-tools: committed straight to the default branch');
+  });
 });

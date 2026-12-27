@@ -3,14 +3,14 @@
 // and that the srcdoc path could not have.
 //
 //   node node/render/screenshot.mjs pages/toss-render.html \
-//     --hash "gh=mehrlander/web-tools:pages/data-view.html?src=docs/tools.csv#item=probe" \
+//     --hash "gh=mehrlander/web-tools:pages/annotate.html#item=probe" \
 //     --script node/render/scenarios/toss-fragment.mjs
 //
 // The render harness impersonates the GitHub contents API for this repo from
 // the working tree, so the address-mode fetch resolves with no token and the
 // page under test is the branch's copy.
 //
-// Four assertions, printed as ASSERT lines for the caller to read:
+// Checked, each printed as an ASSERT line, and any that fails is thrown:
 //   1. address mode  — the frame's own location.hash is the addressed frag,
 //                      read directly (allow-same-origin).
 //   2. address click — a fragment-only anchor stays on the rendered blob even
@@ -19,6 +19,8 @@
 //                      so the payload reports its hash out by postMessage.
 //   4. control       — the same payload mounted as srcdoc sees an empty hash,
 //                      which is why the blob: mount exists.
+//
+// test:browser: pages/toss-render.html --hash gh=mehrlander/web-tools:pages/annotate.html#item=probe
 export default async function (page) {
   const results = {};
 
@@ -76,8 +78,11 @@ export default async function (page) {
     return { blob: await mount(true), srcdoc: await mount(false) };
   });
 
-  const ok = (label, cond, detail) =>
+  const failed = [];
+  const ok = (label, cond, detail) => {
+    if (!cond) failed.push(label);
     console.log(`ASSERT ${cond ? 'PASS' : 'FAIL'} ${label}${detail ? ' — ' + detail : ''}`);
+  };
 
   ok('address mode: frame mounted at a blob: URL', results.address.frameSrcIsBlob === true,
      'src kind ' + (results.address.frameSrcIsBlob ? 'blob' : JSON.stringify(results.address)));
@@ -92,4 +97,5 @@ export default async function (page) {
      'got ' + JSON.stringify(payload.blob.hash));
   ok('control: srcdoc cannot receive one', payload.srcdoc.hash === '',
      'got ' + JSON.stringify(payload.srcdoc.hash));
+  if (failed.length) throw new Error(failed.join('; '));
 }

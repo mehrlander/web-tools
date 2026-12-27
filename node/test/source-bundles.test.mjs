@@ -3,6 +3,7 @@
 // repositories only; the consumers check their own committed tables.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
@@ -65,7 +66,9 @@ test('both tables come from the index, in path-part order, relative to the base'
     ['README.md', '_extract.py', 'raw/Upper.txt', 'raw/lower.txt', 'raw-data.csv']);
   assert.deepEqual(files.filter(f => f.bundle === 'source/2026-01-01-a').map(f => f.path), ['README.md'],
     'an untracked file stays out');
-  assert.match(files[0].sha256, /^[0-9a-f]{64}$/);
+  const raw = files.find(f => f.path === 'raw-data.csv');
+  assert.deepEqual([raw.bytes, raw.sha256], ['2', createHash('sha256').update('x\n').digest('hex')]);
+  assert.equal(b.bytes, String(files.filter(f => f.bundle === b.bundle).reduce((n, f) => n + Number(f.bytes), 0)));
 
   git(root, 'add', 'proj/catalog');
   assert.equal(run(root, '--check').status, 0);

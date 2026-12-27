@@ -17,17 +17,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { lift } from './lift.mjs';
 
 const SRC = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
-const decl = SRC.match(/const PAGE_CHAIN = \{[^}]*\};/);
-assert.ok(decl, 'PAGE_CHAIN is declared in gh-boot.js');
-const start = SRC.indexOf('function pageChain(');
-let depth = 0, end = -1;
-for (let j = SRC.indexOf('{', SRC.indexOf(')', start)); j < SRC.length; j++) {
-  if (SRC[j] === '{') depth++;
-  else if (SRC[j] === '}' && --depth === 0) { end = j + 1; break; }
-}
-const BODY = `${decl[0]}\n${SRC.slice(start, end)}\nreturn pageChain;`;
+const BODY = lift(SRC, 'PAGE_CHAIN', 'redact', 'pageChain') + 'return pageChain;';
 const KIT = readFileSync(path.join(repoRoot, 'lib/kits/probe.js'), 'utf8');
 const TRAFFIC = readFileSync(path.join(repoRoot, 'lib/kits/traffic.js'), 'utf8');
 const ORIGIN = 'https://mehrlander.github.io';
@@ -161,4 +154,5 @@ test('the note typed in the Probe tab is the default, and filing sends the snaps
   assert.equal(sent.errand, 'e-7');
   assert.equal(sent.reason, 'probe:test');
   assert.ok(Array.isArray(sent.chain) && sent.chain.length === 1);
+  w.close();
 });

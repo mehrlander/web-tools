@@ -6,30 +6,24 @@
 // geometry is stubbed the way the swipe-deck tests stub it, and the layout
 // thresholds are read through the width option.
 
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { makeWindow, runLib, fakeLayout, fakeClock } from './bootstrap.mjs';
 
-const kit = name => readFileSync(path.join(repoRoot, 'lib', name), 'utf8');
-const tick = (n = 1) => new Promise(r => setTimeout(r, n * 20));
+// Frames and timers run on a clock the case moves, 20 ms to a tick.
+let time;
+beforeEach((t) => { time = fakeClock(t); });
+const tick = (n = 1) => time.advance(n * 20);
 
 function page({ swipe = true, split = false } = {}) {
   const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-  new window.Function(kit('vanilla-bundle.js'))();
-  if (swipe) new window.Function(kit('kits/swipe-deck.js'))();
-  if (split) new window.Function(kit('kits/drag-splitter.js'))();
-  new window.Function(kit('kits/linked-swiper.js'))();
-  Object.defineProperty(window.Element.prototype, 'clientWidth', { value: 400, configurable: true });
-  window.Element.prototype.scrollTo = function ({ left }) {
-    Object.defineProperty(this, 'scrollLeft', { value: left, configurable: true, writable: true });
-    this.dispatchEvent(new window.Event('scroll'));
-  };
-  window.Element.prototype.getBoundingClientRect = function () {
-    return { left: 0, right: 400, top: 0, bottom: 300, width: 400, height: 300 };
-  };
-  return window;
+  window.setTimeout = setTimeout;
+  window.clearTimeout = clearTimeout;
+  window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 16);
+  window.cancelAnimationFrame = clearTimeout;
+  fakeLayout(window, { width: 400 });
+  return runLib(window, 'lib/vanilla-bundle.js', ...(swipe ? ['lib/kits/swipe-deck.js'] : []),
+    ...(split ? ['lib/kits/drag-splitter.js'] : []), 'lib/kits/linked-swiper.js');
 }
 
 function mountList(window, ids, o = {}) {
@@ -688,4 +682,22 @@ test('a card holding a swiper of its own: its arrows and door move only the inne
   assert.equal(outer.sel(), 's1', 'the outer list stays on its row');
   inner.card.querySelector('[data-swipe-cards]').click();
   assert.deepEqual(decks, ['inner'], 'one deck opens, the inner one');
+});
+
+test('every card drawn is let go once, by a remount and by the end of the swiper', async () => {
+  const w = page();
+  for (const keepDrawn of [false, true]) {
+    let drawn = 0;
+    const gone = [];
+    const s = mountList(w, ['a', 'b', 'c'], { extra: { keepDrawn, drawn: () => { drawn++; }, release: (i, el) => { gone.push(el.textContent); } } });
+    for (let k = 0; k < 2; k++) {
+      await time.advance(60);
+      s.handle.mount();
+    }
+    await time.advance(60);
+    s.handle.destroy();
+    assert.ok(drawn >= 2);
+    assert.equal(gone.length, drawn, `keepDrawn ${keepDrawn}: ${drawn} drawn`);
+    assert.ok(gone.every(t => /^body /.test(t)), 'and each while it still held its content');
+  }
 });

@@ -1,6 +1,6 @@
 // docs/intents.csv: one row per thing you might want done that raises where to
-// do it, rendered as the "I want to…" row of the Map view's Set tab. A row's
-// path runs through the Set diagram: what starts the work, the writers that
+// do it, rendered as the "I want to…" row of the Map view's Writers tab. A row's
+// path runs through the Writers tab: what starts the work, the writers that
 // carry it in order, and where it lands. The tab lights exactly that path, so
 // every step has to be a line the diagram draws from docs/writers.csv: the
 // first writer is started by the path's start, each later writer is started by
@@ -35,7 +35,7 @@ test('every intent has its words, and no key appears twice', () => {
   }
 });
 
-test('every intent is a path the Set diagram draws', () => {
+test('every intent is a path the Writers tab draws', () => {
   for (const r of intents) {
     const steps = Csv.list(r.path);
     const start = /^start:(.+)$/.exec(steps[0] || '')?.[1];

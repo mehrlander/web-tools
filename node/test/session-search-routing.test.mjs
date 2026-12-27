@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { bareEstate } from './estate-source.mjs';
 import { makeShell } from './shell.mjs';
 
 test('Activity query and filters survive cold links, including a retired discussion=1, without changing branch-window grammar', async () => {
@@ -105,7 +106,7 @@ test('restoring the Sessions route re-reads the addressed record and query', asy
 // Run the page's actual component factory: every identity form uses this same
 // resolver, including token-free payloads whose identity must not be rewritten.
 const pageSource = readFileSync(path.join(repoRoot, 'pages/session.html'), 'utf8');
-const pageScript = pageSource.match(/<script>\s*(\/\/ The store,[\s\S]*?)<\/script>/)?.[1];
+const pageScript = [...pageSource.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).find(x => x.includes("Alpine.data('sessionPage'"));
 assert.ok(pageScript, 'standalone session component script');
 function standalone(href) {
   let factory;
@@ -163,28 +164,21 @@ test('query-based session identities retain query-based finding', () => {
 
 test('only the active session slide may change the shared query', async () => {
   const { window } = makeWindow();
-  let factory, opened;
+  let opened;
   const stamps = [];
-  const Alpine = { data(_name, fn) { factory = fn; }, initTree() {} };
-  const gh = { load: async () => {} };
-  window.Alpine = Alpine;
+  window.gh = { load: async () => {} };
   window.__app = { REGISTRY_REPO: 'me/store', setSession: (...args) => stamps.push(args) };
   window.swipeDeck = { open(opts) {
     opened = opts;
     return { deck: { onSlide() {} }, setTitle() {}, setSubtitle() {}, setLink() {} };
   } };
-  new Function('window', 'document', 'Alpine', 'gh', 'location',
-    readFileSync(path.join(repoRoot, 'lib/alpineComponents/estate.js'), 'utf8'))(
-    window, window.document, Alpine, gh, window.location);
-  window.document.dispatchEvent(new window.Event('alpine:init'));
-  const data = factory();
+  const data = await bareEstate(window);
   const rows = [{ id: 'aaa11111' }, { id: 'bbb22222' }];
-  data.sessionDeck = { rows, i: 0, find: 'seed' };
+  data.items.sessions = { rows, i: 0, find: 'seed' };
   data._openCard = { find: 'seed', start: 0 };
-  data.sessionChrome = () => ({});
   data.sessionPages = () => [];
   data.sessionLabel = r => r.id;
-  await data.mountSessionDeck();
+  await data.mountDeck('sessions');
   const options = [];
   for (let i = 0; i < rows.length; i++) {
     const slide = window.document.createElement('div');
@@ -212,24 +206,25 @@ test('only the active session slide may change the shared query', async () => {
   const rebuiltKey = rebuilt.firstChild.getAttribute('x-data').match(/window\.(\w+)/)[1];
   assert.equal(window[rebuiltKey].find, 'current', 'rebuilding cannot replay the original query');
   assert.equal(window[rebuiltKey].start, undefined, 'an addressed card opens only once');
-  data.onSessionDeckSlide(1);
+  data.onDeckSlide('sessions', 1);
   assert.deepEqual(stamps.at(-1), ['bbb22222', 'wrong neighbour', { tab: 'turns', at: '2026-12-02T19:07:00Z' }], 'each session keeps its own place');
   options[0].onFind('late old slide');
   assert.deepEqual(stamps.at(-1), ['bbb22222', 'wrong neighbour', { tab: 'turns', at: '2026-12-02T19:07:00Z' }]);
-  data.onSessionDeckSlide(0);
+  data.onDeckSlide('sessions', 0);
   assert.deepEqual(stamps.at(-1), ['aaa11111', 'late old slide', { tab: 'turns', at: '2026-12-02T18:59:00Z' }], 'a debounced edit survives swiping away before it ran');
-  data.sessionDeck = { rows: [...rows], i: 1, find: '' };
+  data.items.sessions = { rows: [...rows], i: 1, find: '' };
   options[1].onFind('replaced deck');
-  assert.equal(data.sessionDeck.find, '');
+  assert.equal(data.items.sessions.find, '');
   const restored = [];
-  data.openSessionDetail = (...args) => restored.push(args);
+  data.openItem = (...args) => restored.push(args);
+  const back = (search) => { window.history.replaceState(null, '', '/?view=sessions&' + search); data.restoreItem('sessions'); };
   Object.defineProperty(data, 'sessionDeckRows', { value: rows });
   Object.defineProperty(data, 'allSessionRows', { value: rows });
-  data.restoreSession({ id: 'bbb22222', find: '' });
+  back('item=bbb22222');
   assert.equal(restored.length, 0, 'Back from an exchange keeps its parent');
-  data.sessionDeck = null;
-  data.restoreSession({ id: 'aaa11111', find: 'forward query', card: '0' });
-  assert.deepEqual(restored[0], [rows[0], undefined, { replace: true }]);
+  data.items.sessions = null;
+  back('item=aaa11111&find=forward+query&card=0');
+  assert.deepEqual(restored[0], ['sessions', rows[0], [], { replace: true }]);
   assert.equal(data._openCard.find, 'forward query');
   assert.equal(data._openCard.start, 0);
 });

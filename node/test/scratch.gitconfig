@@ -1,0 +1,5 @@
+# The git settings of every test repository, given by scratch-git.mjs.
+[maintenance]
+	auto = false
+[receive]
+	autogc = false

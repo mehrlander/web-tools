@@ -10,13 +10,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { scratch } from './scratch-git.mjs';
 
 const script = path.join(repoRoot, 'python/progress-digest.py');
-const root = mkdtempSync(path.join(tmpdir(), 'progress-digest-'));
+const root = scratch('progress-digest-');
 const hub = path.join(root, 'hub'), priv = path.join(root, 'private');
 const put = (file, text) => { mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, text); };
 
@@ -30,7 +30,7 @@ put(path.join(priv, 'sessions/2026/12/2026-12-02-abcd1234.json'), JSON.stringify
   short: 'abcd1234', agent_session: 'https://claude.ai/code/' + WORKER,
   opening_ask: 'You are a worker session started by the Sessions standing session (' + STANDING + ').' }));
 put(path.join(priv, 'tracker/tasks/t-one.md'), '---\nid: t-one\ntitle: Task one\nstatus: done\nopened: 2026-11-20\nclosed: 2026-12-02\nsession: ' + WORKER + '\n---\n# Task one\n\n## Progress log\n- 2026-12-02: Closed.\n- 2026-11-20: Filed.\n');
-put(path.join(priv, 'tracker/inquiries/q-one.md'), '---\nid: q-one\ntitle: Inquiry one\nstatus: open\nopened: 2026-12-02\nprogram: testing\n---\n# Inquiry one\n\n## Progress log\n\n- 2026-12-02: Opened.\n- 2026-12-03: Later.\n');
+put(path.join(priv, 'inquiries/q-one.md'), '---\nid: q-one\ntitle: Inquiry one\nstatus: open\nopened: 2026-12-02\nprogram: testing\n---\n# Inquiry one\n\n## Progress log\n\n- 2026-12-02: Opened.\n- 2026-12-03: Later.\n');
 put(path.join(priv, 'user-calls/abcd1234-wording.json'), JSON.stringify({ id: 'abcd1234-wording', kind: 'documentation', session: 'abcd1234',
   question: 'Keep the wording?', created: '2026-12-01T10:00:00+00:00', file: 'mehrlander/web-tools@b:docs/CONVERSATION.md',
   closed: { at: '2026-12-02T20:00:00+00:00', answer: 'Approved' } }));
@@ -78,7 +78,10 @@ test('attribution: a watched path, a standing session\'s worker, a program key, 
   assert.deepEqual(by('pr-opened:web-tools-private#5').programs, [], 'an unqualified watched path is in the declaring repository');
   assert.deepEqual(by('inquiry-opened:Inquiry one').why, { testing: ['program key'] });
   assert.deepEqual(by('task-closed:Task one').programs, ['sessions']);
-  assert.deepEqual(by('call-answered:Keep the wording?').programs, ['sessions'], 'its file, and its short id through the session record');
+  const call = by('call-answered:Keep the wording?').why;
+  assert.deepEqual(Object.keys(call), ['sessions']);
+  assert.equal(call.sessions.length, 2, 'its file, and its short id through the session record');
+  assert.match(call.sessions.join('\n'), /^watches docs\/CONVERSATION\.md\nworker of standing session /);
   assert.equal(by('call-answered:Keep the wording?').answer, 'Approved');
   assert.deepEqual(by('charter-note:mehrlander/web-tools:programs/sessions/README.md').programs, ['sessions']);
   assert.deepEqual(by('note:mehrlander/home:README.md').programs, []);
@@ -117,53 +120,49 @@ test('a week runs Monday to Sunday, and --write lays out the files and the index
 });
 
 test('a program declared in web-tools-private attributes the web-tools files it watches, and its own charter notes', () => {
-  const r2 = mkdtempSync(path.join(tmpdir(), 'progress-digest-private-'));
+  const r2 = scratch('progress-digest-private-');
   const h2 = path.join(r2, 'hub'), p2 = path.join(r2, 'private');
-  try {
-    put(path.join(h2, '.web-tools.json'), '{}');
-    put(path.join(p2, '.web-tools.json'), JSON.stringify({ programs: [
-      { name: 'domain', label: 'Domain', path: 'programs/domain', repo: 'mehrlander/web-tools', watches: ['docs/APP.md', 'mehrlander/web-tools-private:lists/'] }] }));
-    put(path.join(p2, 'notes/notes.jsonl'), JSON.stringify({ id: 'n1', at: '2026-12-02T18:00:00Z', author: 'owner',
-      about: 'mehrlander/web-tools-private:programs/domain/README.md', text: 'A charter note.' }) + '\n');
-    const prs2 = path.join(r2, 'prs.json');
-    put(prs2, JSON.stringify([
-      { repo: 'mehrlander/web-tools', number: 1, title: 'App doc', url: 'https://github.com/mehrlander/web-tools/pull/1',
-        created_at: '2026-12-02T16:00:00Z', merged_at: null, files: ['docs/APP.md'], sessions: [] },
-      { repo: 'mehrlander/web-tools-private', number: 2, title: 'A list', url: 'https://github.com/example/private-repo/pull/2',
-        created_at: '2026-12-02T16:00:00Z', merged_at: null, files: ['lists/snag.json'], sessions: [] },
-      { repo: 'mehrlander/web-tools-private', number: 3, title: 'Not watched', url: 'https://github.com/example/private-repo/pull/3',
-        created_at: '2026-12-02T16:00:00Z', merged_at: null, files: ['docs/APP.md'], sessions: [] },
-    ]));
-    const d = JSON.parse(execFileSync('python3', [script, '--hub', h2, '--private', p2, '--prs', prs2, '--day', '2026-12-02', '--json'], { encoding: 'utf8' }));
-    const by = k => d.items.find(i => (i.kind + ':' + (i.ref || i.title)) === k);
-    assert.deepEqual(by('pr-opened:web-tools#1').why, { domain: ['watches docs/APP.md'] }, 'the declaration\'s repo is where an unqualified entry points');
-    assert.deepEqual(by('pr-opened:web-tools-private#2').why, { domain: ['watches mehrlander/web-tools-private:lists/snag.json'] });
-    assert.deepEqual(by('pr-opened:web-tools-private#3').programs, []);
-    assert.deepEqual(by('charter-note:mehrlander/web-tools-private:programs/domain/README.md').programs, ['domain']);
-  } finally { rmSync(r2, { recursive: true, force: true }); }
+  put(path.join(h2, '.web-tools.json'), '{}');
+  put(path.join(p2, '.web-tools.json'), JSON.stringify({ programs: [
+    { name: 'domain', label: 'Domain', path: 'programs/domain', repo: 'mehrlander/web-tools', watches: ['docs/APP.md', 'mehrlander/web-tools-private:lists/'] }] }));
+  put(path.join(p2, 'notes/notes.jsonl'), JSON.stringify({ id: 'n1', at: '2026-12-02T18:00:00Z', author: 'owner',
+    about: 'mehrlander/web-tools-private:programs/domain/README.md', text: 'A charter note.' }) + '\n');
+  const prs2 = path.join(r2, 'prs.json');
+  put(prs2, JSON.stringify([
+    { repo: 'mehrlander/web-tools', number: 1, title: 'App doc', url: 'https://github.com/mehrlander/web-tools/pull/1',
+      created_at: '2026-12-02T16:00:00Z', merged_at: null, files: ['docs/APP.md'], sessions: [] },
+    { repo: 'mehrlander/web-tools-private', number: 2, title: 'A list', url: 'https://github.com/example/private-repo/pull/2',
+      created_at: '2026-12-02T16:00:00Z', merged_at: null, files: ['lists/snag.json'], sessions: [] },
+    { repo: 'mehrlander/web-tools-private', number: 3, title: 'Not watched', url: 'https://github.com/example/private-repo/pull/3',
+      created_at: '2026-12-02T16:00:00Z', merged_at: null, files: ['docs/APP.md'], sessions: [] },
+  ]));
+  const d = JSON.parse(execFileSync('python3', [script, '--hub', h2, '--private', p2, '--prs', prs2, '--day', '2026-12-02', '--json'], { encoding: 'utf8' }));
+  const by = k => d.items.find(i => (i.kind + ':' + (i.ref || i.title)) === k);
+  assert.deepEqual(by('pr-opened:web-tools#1').why, { domain: ['watches docs/APP.md'] }, 'the declaration\'s repo is where an unqualified entry points');
+  assert.deepEqual(by('pr-opened:web-tools-private#2').why, { domain: ['watches mehrlander/web-tools-private:lists/snag.json'] });
+  assert.deepEqual(by('pr-opened:web-tools-private#3').programs, []);
+  assert.deepEqual(by('charter-note:mehrlander/web-tools-private:programs/domain/README.md').programs, ['domain']);
 });
 
 test('a program declared in web-tools-private keeps the notes at its charter\'s old web-tools address and its former folder', () => {
-  const r2 = mkdtempSync(path.join(tmpdir(), 'progress-digest-moved-'));
+  const r2 = scratch('progress-digest-moved-');
   const h2 = path.join(r2, 'hub'), p2 = path.join(r2, 'private');
-  try {
-    put(path.join(h2, '.web-tools.json'), '{}');
-    put(path.join(p2, '.web-tools.json'), JSON.stringify({ programs: [
-      { name: 'domain', path: 'programs/domain', formerly: ['programs/old'], repo: 'mehrlander/web-tools', watches: ['docs/APP.md'] }] }));
-    const note = (id, about) => JSON.stringify({ id, at: '2026-12-02T18:00:00Z', author: 'owner', about, text: 'A note.' });
-    put(path.join(p2, 'notes/notes.jsonl'), [
-      note('old', 'mehrlander/web-tools:programs/domain/README.md'),
-      note('former', 'mehrlander/web-tools:programs/old/README.md#scope'),
-      note('new', 'mehrlander/web-tools-private:programs/domain/README.md'),
-      note('other', 'mehrlander/web-tools:programs/other/README.md'),
-    ].join('\n') + '\n');
-    const d = JSON.parse(execFileSync('python3', [script, '--hub', h2, '--private', p2, '--offline', '--day', '2026-12-02', '--json'], { encoding: 'utf8' }));
-    const by = id => d.items.find(i => i.note === id);
-    assert.equal(by('old').kind, 'charter-note', 'the old public address is still the charter');
-    assert.deepEqual(by('old').why, { domain: ['charter mehrlander/web-tools:programs/domain/README.md'] });
-    assert.deepEqual(by('former').why, { domain: ['charter mehrlander/web-tools:programs/old/README.md'] }, 'a former folder, at a section');
-    assert.equal(by('new').kind, 'charter-note');
-    assert.deepEqual(by('new').why, { domain: ['watches mehrlander/web-tools-private:programs/domain/README.md'] }, 'the current address as before');
-    assert.deepEqual(by('other').programs, [], 'another folder is not this charter');
-  } finally { rmSync(r2, { recursive: true, force: true }); }
+  put(path.join(h2, '.web-tools.json'), '{}');
+  put(path.join(p2, '.web-tools.json'), JSON.stringify({ programs: [
+    { name: 'domain', path: 'programs/domain', formerly: ['programs/old'], repo: 'mehrlander/web-tools', watches: ['docs/APP.md'] }] }));
+  const note = (id, about) => JSON.stringify({ id, at: '2026-12-02T18:00:00Z', author: 'owner', about, text: 'A note.' });
+  put(path.join(p2, 'notes/notes.jsonl'), [
+    note('old', 'mehrlander/web-tools:programs/domain/README.md'),
+    note('former', 'mehrlander/web-tools:programs/old/README.md#scope'),
+    note('new', 'mehrlander/web-tools-private:programs/domain/README.md'),
+    note('other', 'mehrlander/web-tools:programs/other/README.md'),
+  ].join('\n') + '\n');
+  const d = JSON.parse(execFileSync('python3', [script, '--hub', h2, '--private', p2, '--offline', '--day', '2026-12-02', '--json'], { encoding: 'utf8' }));
+  const by = id => d.items.find(i => i.note === id);
+  assert.equal(by('old').kind, 'charter-note', 'the old public address is still the charter');
+  assert.deepEqual(by('old').why, { domain: ['charter mehrlander/web-tools:programs/domain/README.md'] });
+  assert.deepEqual(by('former').why, { domain: ['charter mehrlander/web-tools:programs/old/README.md'] }, 'a former folder, at a section');
+  assert.equal(by('new').kind, 'charter-note');
+  assert.deepEqual(by('new').why, { domain: ['watches mehrlander/web-tools-private:programs/domain/README.md'] }, 'the current address as before');
+  assert.deepEqual(by('other').programs, [], 'another folder is not this charter');
 });

@@ -80,7 +80,7 @@
   DOM, and run this page's `init()`. Any kit the page loads for itself is
   therefore undefined at component-init time, and which one you notice depends
   only on how far init gets before it touches one: `reviewTarget.parse` in
-  resolve(), or `BranchBrief.fetchBrief` one await later. Both were live, and
+  resolve(), or `BranchBrief.readBrief` one await later. Both were live, and
   the second was reported from a real browser on 2026-08-07.
 
   The build already solved this once, for itself: url-params.js and
@@ -100,6 +100,7 @@
   const q = new URLSearchParams(location.search);
   const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
   if (ref) {
+    if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
     const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
     if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
     const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
@@ -429,7 +430,7 @@
             return window.BranchBrief.readAuthored(await window.GzPayload.decodeJson(gz));
           }
           if (src) {
-            const spec = window.DataPayload?.parseSpec?.(src);
+            const spec = window.RepoAddress.parse(src);
             // No @ref in src: the read follows the link's selection, else main.
             const g = new window.GH({ token: window.TOKEN, repo: spec?.repo || 'mehrlander/web-tools',
                                       ...(spec?.ref ? { ref: spec.ref } : {}) });

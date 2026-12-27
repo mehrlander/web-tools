@@ -55,7 +55,6 @@
     await import('https://mehrlander.github.io/web-tools/lib/entry.js');
     await gh.load('kits/gz-payload.js');   // the #gz= codec
     await gh.load('kits/url-params.js');
-    await gh.load('kits/proof.js');
     await gh.load('kits/swipe-deck.js');
     await gh.load('kits/chat-render.js');
   } catch (e) {
@@ -196,14 +195,11 @@
     },
     async doCopy() {
       const t = this.exportMd();
-      try { await navigator.clipboard.writeText(t); }
-      catch (_) { window.copy.legacy(t); }
-      this.copied = true; setTimeout(() => this.copied = false, 1500);
+      this.copied = await window.copy.text(t); setTimeout(() => this.copied = false, 1500);
     },
     download() {
       const slug = (this.env.query || 'chat-results').toLowerCase().replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'chat-results';
-      const b = new Blob([this.exportMd()], { type: 'text/markdown' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${slug}.md`; a.click(); URL.revokeObjectURL(a.href);
+      window.saveFile(this.exportMd(), `${slug}.md`, 'text/markdown');
     },
   });
 
@@ -265,7 +261,7 @@
              search result is something to carry off, not just browse. -->
         <div class="flex items-center gap-1">
           <button class="btn btn-sm btn-ghost gap-1.5" @click="doCopy()" :disabled="!results.length"
-                  :data-title-tip="`Copy ${results.length} chat${results.length === 1 ? '' : 's'} as markdown`">
+                  :data-title-tip="`Copy ${window.plural(results.length, 'chat')} as markdown`">
             <i class="ph text-[15px]" :class="copied ? 'ph-check text-success' : 'ph-copy'"></i>
             <span x-text="copied ? 'Copied' : 'Copy'"></span>
           </button>

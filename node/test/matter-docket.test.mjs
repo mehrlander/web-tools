@@ -15,7 +15,7 @@ import { makeWindow, startAlpine } from './bootstrap.mjs';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 // gh-fetch.js adds to the class gh-api.js makes, of which only the methods it adds are used here.
 window.GH = class {};
-await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/gh-fetch.js', 'lib/kits/csv.js', 'lib/kits/repo-address.js', 'lib/kits/matters.js', 'lib/kits/matter-docket.js']);
+await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/gh-fetch.js', 'lib/kits/csv.js', 'lib/kits/repo-address.js', 'lib/kits/kept-files.js', 'lib/kits/matters.js', 'lib/kits/matter-docket.js']);
 const { MatterDocket: D, Matters: M } = window;
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const m = (id, more = {}) => ({ id, title: id, why: 'w', status: 'open', releases: [], ...more });
@@ -39,6 +39,11 @@ test('the default section comes first, always, and its matters show nowhere else
   assert.deepEqual(plain(some.map((s) => [s.key, s.groups.flatMap((g) => g.items.map((it) => it.id))])), [['default', ['b']], ['ready', ['a', 'c']]],
     "another repository's document of the same path is not the default skill's");
   assert.deepEqual(plain(some[0].docs.find((d) => d.name === 'CONVERSATION').items.map((it) => it.id)), ['b']);
+});
+
+test('a matter whose row names a state the docket does not have is not yet placed, not left out', () => {
+  const got = D.build([m('a'), m('b')], [row('a', 'parked', '1', 'mehrlander/web-tools:docs/APP.md'), row('b', 'ready', '2', 'mehrlander/web-tools:docs/APP.md')]);
+  assert.deepEqual(plain(got.map((s) => [s.key, s.groups.flatMap((g) => g.items.map((it) => it.id))])), [['default', []], ['ready', ['b']], ['unplaced', ['a']]]);
 });
 
 test('a category comes from the record, then the classification, and an unknown word is dropped', () => {
@@ -67,7 +72,7 @@ test('a store of many files is read as one folder, and a file at a time where th
     async _blobBytes(sha) { asked.push('blob ' + sha); return new TextEncoder().encode(files.find((f) => f.sha === sha).text); }
     async graphql(q, v) {
       asked.push('folder ' + v.at);
-      if (refuse) throw new Error('409');
+      if (refuse) throw Object.assign(new Error('409'), { status: 409 });
       return { repository: { object: { entries: files.map((f, i) => ({ name: f.path, oid: f.sha, object: { text: f.text, isTruncated: i === 3 } })) } } };
     }
   };

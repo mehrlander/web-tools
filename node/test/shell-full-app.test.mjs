@@ -10,7 +10,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeShell, page } from './shell.mjs';
+import { makeWindow, mount, startAlpine, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { makeShell, page, viewTemplates } from './shell.mjs';
 
 const REGISTRY = 'mehrlander/web-tools-private';
 const APP = 'projects/budget/app.html';
@@ -35,13 +37,7 @@ const CACHE = {
 function shellOn(cache, opts = {}) {
   const { shell, win, history, location } = makeShell(opts);
   win.TOKEN = 'test-token';
-  win.GH = class {
-    async get(p) {
-      if (p === 'state/configs.json') return { text: JSON.stringify(cache) };
-      const e = new Error('GitHub Error 404'); e.status = 404; throw e;
-    }
-    async repos() { return Object.keys(cache.repos).map(n => ({ full_name: n })); }
-  };
+  win.GH = fakeGH({ files: { [REGISTRY + ':state/configs.json']: cache }, answers: { '/user/repos': [] } }).GH;
   shell.REGISTRY_REPO = REGISTRY;
   return { shell, win, history, location };
 }
@@ -58,6 +54,16 @@ test('the flag marks the page at its path, whichever entry carries it', async ()
   const byLabel = Object.fromEntries(shell.appViews.map(v => [v.baseLabel, v]));
   assert.equal(byLabel.Budget.fullApp, true);
   assert.equal(byLabel.News.fullApp, false);
+});
+
+test('an address that names a full app this browser has met hides the chrome from the first draw', async (t) => {
+  const kept = new Map();
+  globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
+  t.after(() => delete globalThis.localStorage);
+  const pending = (search) => shellOn(CACHE, { search }).shell.fullAppPending;
+  assert.equal(pending('?app=budget'), false, 'not met yet');
+  await shellOn(CACHE).shell.loadEstateSidebar();
+  assert.deepEqual(['?app=budget', '?appRepo=me/home&appPath=' + APP, '?app=news'].map(pending), [true, true, false]);
 });
 
 test('an app view of a full app frames with the chrome hidden; a hosted page keeps it', async () => {
@@ -154,15 +160,42 @@ test('the browsed repo\'s own manifest is enough, before the estate cache has it
   assert.equal(shell.isFullApp('me/home', 'pages/other.html'), false);
 });
 
-test('the header and sidebar say so, and both frames stand aside for a full app', async () => {
-  const { shell } = shellOn(CACHE);
+// The page's header, sidebar, main and the two frames, without what they hold.
+test('the header, sidebar and both frames stand aside for a full app, and a project pane leaves for it', async () => {
+  const { shell, win } = shellOn(CACHE);
   await shell.loadEstateSidebar();
-  const budget = shell.appViews.find(v => v.baseLabel === 'Budget');
-  assert.match(shell.appViewTitle(budget), /opens full screen$/);
-  assert.doesNotMatch(shell.appViewTitle(shell.appViews.find(v => v.baseLabel === 'News')), /full screen/);
-  assert.match(page, /<template x-for="src in \(appView && !fullAppExit \? \[appViewUrl\] : \[\]\)" :key="src \+ ' ' \+ appFrameNonce">\s*<iframe :src="src"/);
-  assert.match(page, /<template x-if="projectPane==='app' && !fullAppExit">\s*<iframe :src="projectLandingUrl"/);
-  assert.match(page, /<main data-pattern="host" x-effect="leaveForFullApp\(\)"/);
+  const views = Object.fromEntries(shell.appViews.map(v => [v.baseLabel, v]));
+  assert.match(shell.appViewTitle(views.Budget), /opens full screen$/);
+  assert.doesNotMatch(shell.appViewTitle(views.News), /full screen/);
+
+  const went = [];
+  win.top = { location: { replace: (href) => went.push(href) } };
+  const { window } = makeWindow();
+  await startAlpine(window);
+  const doc = new window.DOMParser().parseFromString(page, 'text/html');
+  const pane = doc.createElement('div');
+  pane.innerHTML = viewTemplates().projectView;
+  const frames = [...doc.querySelectorAll('template'), ...pane.querySelectorAll('template')].filter(t => t.content.firstElementChild?.matches('iframe[data-pattern="host"]'));
+  assert.equal(frames.length, 2, 'the app view and the project pane each frame a page');
+  const chrome = ['header', 'aside', 'main'].map(tag => doc.querySelector('body ' + tag).cloneNode(false).outerHTML);
+  shell.init = () => {};
+  Object.defineProperty(shell, 'project', { value: { landing: 'me/home:' + APP } });
+  window.__app = shell;
+  const { el, data, done } = await mount(window, `<div x-data="window.__app">${chrome.join('')}${frames.map(t => t.outerHTML).join('')}</div>`);
+  const seen = async (state) => {
+    Object.assign(data, { view: '', projectTab: '', appView: null, ...state });
+    await window.Alpine.nextTick();
+    const header = el.querySelector('header').style;
+    await until(() => (header.display === 'none') === data.fullAppFramed, 'the header is drawn');
+    return { header: header.display !== 'none', sidebar: !el.querySelector('aside').classList.contains('!hidden'),
+      frames: el.querySelectorAll('iframe').length };
+  };
+  assert.deepEqual(await seen({ view: 'app', appView: views.News }), { header: true, sidebar: true, frames: 1 });
+  assert.deepEqual(await seen({ view: 'app', appView: views.Budget }), { header: false, sidebar: false, frames: 1 });
+  assert.deepEqual(went, []);
+  assert.deepEqual(await seen({ view: 'project', projectTab: 'app' }), { header: true, sidebar: true, frames: 0 });
+  assert.deepEqual(went.map(href => new URL(href).hash), ['#gh=me/home:' + APP], 'the whole app goes to the page\'s own address');
+  done();
 });
 
 // Question 3: a slug takes a ref the way an address does, and a pinned

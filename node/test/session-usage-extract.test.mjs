@@ -73,6 +73,9 @@ test('an extract carries tokens only: its dollars come from the kit\'s one price
   assert.equal(x.schema, 'usage/1');
   const { harness_cost, ...rest } = x;
   assert.doesNotMatch(JSON.stringify(rest), /cost|usd|price/i);
+  const priced = fixture('extract.json');
+  for (const p of priced.prompts) for (const m of Object.values(p.models)) m.cost_usd = 99;
+  assert.equal(U.fromExtract(priced).totals.modelled, U.fromExtract(x).totals.modelled, 'a dollar field in an extract is ignored');
   const cheaper = loadKit('session-usage').SessionUsage;
   cheaper.PRICES['claude-opus-5-5'].output /= 2;
   assert.ok(cheaper.fromExtract(x).totals.modelled < U.fromExtract(x).totals.modelled);

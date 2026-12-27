@@ -12,35 +12,21 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { GIT_ENV, git, scratchRepo } from './scratch-git.mjs';
 
 const SCRIPT = path.join(repoRoot, 'skills', 'user-calls', 'user-call.py');
-const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
-const git = (cwd, ...args) => execFileSync('git', args, { cwd, env: ENV, encoding: 'utf8' });
 
 // A store whose main holds `files` at their paths from the store's root.
 function store(files) {
-  const tmp = mkdtempSync(path.join(tmpdir(), 'user-calls-answered-'));
-  git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
-  git(tmp, 'clone', '-q', 'origin.git', 'store');
-  const dir = path.join(tmp, 'store');
-  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls"}\n');
-  for (const [name, body] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
-    writeFileSync(path.join(dir, name), body);
-  }
-  git(dir, 'add', '.');
-  git(dir, 'commit', '-qm', 'init');
-  git(dir, 'push', '-q', 'origin', 'main');
-  git(dir, 'checkout', '-qb', 'claude/elsewhere');
-  return dir;
+  const repo = scratchRepo({ files: { '.web-tools.json': { 'user-calls': 'user-calls' }, ...files }, origin: true });
+  repo.git('checkout', '-qb', 'claude/elsewhere');
+  return repo.dir;
 }
 const run = (dir, ...args) => spawnSync('python3', ['-B', SCRIPT, 'answered', ...args, '--store', path.join(dir, 'user-calls')],
-  { env: ENV, encoding: 'utf8' });
+  { env: GIT_ENV, encoding: 'utf8' });
 const rowsOf = (dir, ...args) => {
   const r = run(dir, ...args, '--json');
   assert.equal(r.status, 0, r.stderr);
@@ -132,7 +118,7 @@ test('answered --include-unattributed also lists a close with no closed.by, and 
 test('close records who closed: --by when given, else claude:<short id> from the session, and answered reads it', () => {
   const dir = store(FILES);
   const close = (id, env, ...extra) => spawnSync('python3', ['-B', SCRIPT, 'close', id, 'Take', 'done', ...extra,
-    '--store', path.join(dir, 'user-calls')], { env: { ...ENV, ...env }, encoding: 'utf8' });
+    '--store', path.join(dir, 'user-calls')], { env: { ...GIT_ENV, ...env }, encoding: 'utf8' });
   let r = close('cccc3333-open', { CLAUDE_CODE_SESSION_ID: 'cccc3333-0000-4000-8000-000000000000' });
   assert.equal(r.status, 0, r.stderr);
   r = close('bbbb2222-early', { CLAUDE_CODE_SESSION_ID: '' }, '--by', 'claude:99999999');

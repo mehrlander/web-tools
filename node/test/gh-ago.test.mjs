@@ -44,3 +44,10 @@ test('the instance method is the static, so a client and a view agree', () => {
   const iso = before(3 * 3600);
   assert.equal(new GH().ago(iso), GH.ago(iso));
 });
+
+test('the short form drops the words, and a clock of the view\'s own moves both', () => {
+  assert.deepEqual([30, 5 * 60, 40 * 3600].map((s) => GH.agoShort(before(s))), ['now', '5m', '1d']);
+  assert.equal(GH.agoShort(''), '');
+  const at = '2026-12-01T00:00:00Z', now = Date.parse('2026-12-01T03:00:00Z');
+  assert.deepEqual([GH.ago(at, now), GH.agoShort(at, now)], ['3h ago', '3h']);
+});

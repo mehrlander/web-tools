@@ -20,8 +20,9 @@ new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/content-regist
 const CR = w.ContentRegistry;
 
 const CSV = `locator,creation_mode,analysis_use,description
-lib/,hybrid-authored,exclude,Library JavaScript; code register
 lib/vendored/,supplied,exclude,Third-party code kept verbatim
+lib/,hybrid-authored,exclude,Library JavaScript; code register
+lib/vendored/ours.js,human-authored,exclude,The one file here that is not
 dist/,mechanical,exclude,The pre-build
 docs/plan.md,human-authored,prose-review,"The plan, hand-written"
 skills/,mixed,concept-vocabulary,"Skill prose is authored, schemas are supplied"
@@ -30,8 +31,8 @@ notes.md#heading=quotes,supplied,exclude,A fragment row; ignored for paths
 
 test('parse: header-driven, quoted fields, fragment locators dropped', () => {
   const rows = CR.parse(CSV);
-  assert.equal(rows.length, 5);
-  assert.deepEqual(rows[3], { locator: 'docs/plan.md', mode: 'human-authored',
+  assert.equal(rows.length, 6);
+  assert.deepEqual(rows[4], { locator: 'docs/plan.md', mode: 'human-authored',
                               use: 'prose-review', description: 'The plan, hand-written' });
   assert.ok(!rows.some(r => r.locator.includes('#')));
   // Reordered columns still land in the right fields.
@@ -43,6 +44,7 @@ test('resolve: exact file beats subtrees, longest prefix wins, null when uncover
   const rows = CR.parse(CSV);
   assert.equal(CR.resolve(rows, 'lib/gh-api.js').locator, 'lib/');
   assert.equal(CR.resolve(rows, 'lib/vendored/thing.js').locator, 'lib/vendored/');
+  assert.equal(CR.resolve(rows, 'lib/vendored/ours.js').locator, 'lib/vendored/ours.js');
   assert.equal(CR.resolve(rows, 'docs/plan.md').mode, 'human-authored');
   assert.equal(CR.resolve(rows, 'README.md'), null);
 });

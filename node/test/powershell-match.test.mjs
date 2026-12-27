@@ -61,3 +61,15 @@ test('short fragments are ignored rather than matched by chance', async () => {
   const r = await M.rank('$a = 1\n', idx, U);
   assert.deepEqual([r.units.length, r.files.length], [0, 0]);
 });
+
+test('an exact copy wins over a longer function of the same name that holds the paste whole', async () => {
+  const one = 'function Get-Total { param($Values) ($Values | Measure-Object -Sum).Sum }', idx = M.index(), whole = { inventory: async text => ({ units: [{ kind: 'Function', name: 'Get-Total', line: 1, syntax: text }] }) };
+  await M.add(idx, 'long.psm1', one + ' ; Write-Host done', whole); await M.add(idx, 'exact.psm1', one, whole);
+  const r = await M.rank(one, idx, whole);
+  assert.deepEqual([r.units[0].verdict, r.files[0].path], ['identical', 'exact.psm1']);
+});
+
+test('prose, a price and a hyphenated word are not taken for PowerShell', () => {
+  for (const text of ['It costs $5 a month', 'the function returns nothing', 'the Wi-Fi is down', 'https://example.com/Get']) assert.equal(M.looksLike(text), false, text);
+  for (const text of ['$rows = 1', '${a b}', 'function Get-A {', 'function Show($x)', 'Get-ChildItem | Where-Object Length', 'ConvertTo-Json']) assert.equal(M.looksLike(text), true, text);
+});

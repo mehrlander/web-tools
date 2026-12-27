@@ -48,7 +48,7 @@ function write(root, rel, contents, executable = false) {
   }
 }
 
-test('ordinary commits and automatic merges refresh computed CSV cells without losing authored cells', () => {
+test('an ordinary commit and an automatic merge refresh generated files, and a merge keeps both sides\' registry rows', () => {
   const box = mkdtempSync(path.join(tmpdir(), 'merge-refresh-'));
   const root = path.join(box, 'repo');
   mkdirSync(root);
@@ -57,14 +57,8 @@ test('ordinary commits and automatic merges refresh computed CSV cells without l
     write(root, '.gitignore', 'node_modules/\npackage-lock.json\nhook.log\n');
     write(root, '.gitattributes', 'docs/docs.csv merge=derived-csv\n');
     write(root, 'docs/registries.csv', 'id,path,key\ndocs,docs/docs.csv,path\n');
-    write(root, 'docs/properties.csv', [
-      'registry,property,mode',
-      'docs,path,recorded',
-      'docs,subject,recorded',
-      'docs,total,computed',
-      '',
-    ].join('\n'));
-    write(root, 'docs/docs.csv', 'path,subject,total\nsource/base.txt,Base authored,1\n');
+    write(root, 'docs/docs.csv', 'path,subject\nsource/base.txt,Base authored\n');
+    write(root, 'docs/both.txt', 'both: no\n');
     write(root, 'node/derived-csv-merge.mjs', CSV_DRIVER, true);
     write(root, 'node/build/registries-load.mjs', CSV_LOADER);
     write(root, 'node/build/kit-shim.mjs', KIT_SHIM);
@@ -75,17 +69,10 @@ import { fileURLToPath } from 'node:url';
 export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 `.trimStart());
     write(root, 'scripts/refresh.mjs', `
+// Whether the registry holds a row from each branch, which only the merged tree does.
 import { readFileSync, writeFileSync } from 'node:fs';
-const file = 'docs/docs.csv';
-const rows = readFileSync(file, 'utf8').trim().split(/\\r?\\n/).slice(1)
-  .map(line => {
-    const [path, subject] = line.split(',');
-    return { path, subject };
-  })
-  .sort((a, b) => a.path.localeCompare(b.path));
-const total = String(rows.length);
-writeFileSync(file, ['path,subject,total', ...rows.map(row =>
-  [row.path, row.subject, total].join(','))].join('\\n') + '\\n');
+const rows = readFileSync('docs/docs.csv', 'utf8');
+writeFileSync('docs/both.txt', 'both: ' + (rows.includes('source/left') && rows.includes('source/right') ? 'yes' : 'no') + '\\n');
 `.trimStart());
     write(root, 'source/base.txt', 'base\n');
     write(root, '.githooks/pre-commit', `#!/bin/sh
@@ -97,7 +84,7 @@ if [ -f "$block" ]; then
   exit 23
 fi
 node "$root/scripts/refresh.mjs" || exit 1
-git add docs/docs.csv || exit 1
+git add docs/both.txt || exit 1
 printf '%s\\n' pre-commit >> "$root/hook.log"
 `, true);
     write(root, '.githooks/pre-merge-commit', PRE_MERGE, true);
@@ -113,33 +100,29 @@ printf '%s\\n' commit-msg >> "$root/hook.log"
     git(root, 'commit', '--no-verify', '-m', 'base');
     const base = git(root, 'rev-parse', 'HEAD');
 
-    const setup = run(process.execPath, [SETUP, '--root', root], root);
+    const setup = run(process.execPath, [SETUP, '--git-only', '--root', root], root);
     assert.equal(setup.status, 0, `${setup.stdout}${setup.stderr}`);
 
     git(root, 'switch', '-c', 'left');
     write(root, 'source/left.txt', 'left\n');
     write(root, 'docs/docs.csv', [
-      'path,subject,total',
-      'source/base.txt,Base authored,999',
-      'source/left.txt,Left authored,999',
+      'path,subject',
+      'source/base.txt,Base authored',
+      'source/left.txt,Left authored',
       '',
     ].join('\n'));
     git(root, 'add', 'source/left.txt', 'docs/docs.csv');
     git(root, 'commit', '-m', 'left source');
-    assert.equal(git(root, 'show', 'HEAD:docs/docs.csv'), [
-      'path,subject,total',
-      'source/base.txt,Base authored,2',
-      'source/left.txt,Left authored,2',
-    ].join('\n'), 'the ordinary source commit includes restamped computed cells');
+    assert.equal(git(root, 'show', 'HEAD:docs/both.txt'), 'both: no');
 
     git(root, 'switch', '-c', 'right', base);
     write(root, 'source/right-a.txt', 'right a\n');
     write(root, 'source/right-b.txt', 'right b\n');
     write(root, 'docs/docs.csv', [
-      'path,subject,total',
-      'source/base.txt,Base authored,999',
-      'source/right-a.txt,Right A authored,999',
-      'source/right-b.txt,Right B authored,999',
+      'path,subject',
+      'source/base.txt,Base authored',
+      'source/right-a.txt,Right A authored',
+      'source/right-b.txt,Right B authored',
       '',
     ].join('\n'));
     git(root, 'add', 'source/right-a.txt', 'source/right-b.txt', 'docs/docs.csv');
@@ -149,17 +132,11 @@ printf '%s\\n' commit-msg >> "$root/hook.log"
     const leftHead = git(root, 'rev-parse', 'HEAD');
     writeFileSync(path.join(root, 'hook.log'), '');
     const merge = run('git', ['-C', root, 'merge', '--no-ff', 'right', '-m', 'Merge right'], root);
-    assert.notEqual(merge.status, 0, 'the first merge command stops before caching stale computed cells');
+    assert.notEqual(merge.status, 0, 'the first merge command stops before caching a stale generated file');
     assert.match(`${merge.stdout}${merge.stderr}`, /git -c core\.editor=true merge --continue/);
     assert.equal(git(root, 'rev-parse', 'HEAD'), leftHead, 'no merge commit exists before continuation');
     assert.ok(git(root, 'rev-parse', '--verify', 'MERGE_HEAD'), 'the clean merge remains in progress');
-    assert.equal(git(root, 'show', ':docs/docs.csv'), [
-      'path,subject,total',
-      'source/base.txt,Base authored,4',
-      'source/left.txt,Left authored,4',
-      'source/right-a.txt,Right A authored,4',
-      'source/right-b.txt,Right B authored,4',
-    ].join('\n'), 'the stopped merge has the refreshed combined CSV staged');
+    assert.equal(git(root, 'show', ':docs/both.txt'), 'both: yes', 'the stopped merge has the refreshed file staged');
 
     git(root, '-c', 'core.editor=true', 'merge', '--continue');
 
@@ -168,13 +145,14 @@ printf '%s\\n' commit-msg >> "$root/hook.log"
     assert.equal(readFileSync(path.join(root, 'hook.log'), 'utf8'),
       'pre-commit\npre-commit\ncommit-msg\n',
       'pre-merge refreshes once, then the ordinary commit path keeps both gates');
+    assert.equal(git(root, 'show', 'HEAD:docs/both.txt'), 'both: yes');
     assert.equal(git(root, 'show', 'HEAD:docs/docs.csv'), [
-      'path,subject,total',
-      'source/base.txt,Base authored,4',
-      'source/left.txt,Left authored,4',
-      'source/right-a.txt,Right A authored,4',
-      'source/right-b.txt,Right B authored,4',
-    ].join('\n'), 'the driver unions authored rows and the hook restamps combined computed cells');
+      'path,subject',
+      'source/base.txt,Base authored',
+      'source/left.txt,Left authored',
+      'source/right-a.txt,Right A authored',
+      'source/right-b.txt,Right B authored',
+    ].join('\n'), 'the driver keeps the rows of both sides');
     assert.equal(git(root, 'status', '--porcelain'), '');
 
     const mergedBase = git(root, 'rev-parse', 'HEAD');

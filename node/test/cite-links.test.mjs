@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { parseCsv } from '../build/registries-load.mjs';
 
 const TABLE = path.join(repoRoot, 'skills', 'default', 'cite-kinds.csv');
 
@@ -29,25 +30,6 @@ function citeBeside(name, files = {}) {
   return path.join(at, 'web-tools', 'python', 'cite.py');
 }
 const CITE = citeBeside('alone');
-
-function parseCsv(text) {
-  const rows = [];
-  let row = [], cell = '', quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
-      else if (c === '"') quoted = false;
-      else cell += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ',') { row.push(cell); cell = ''; }
-    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
-    else if (c !== '\r') cell += c;
-  }
-  if (cell || row.length) { row.push(cell); rows.push(row); }
-  const [head, ...body] = rows;
-  return body.map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
-}
 
 const rows = parseCsv(readFileSync(TABLE, 'utf8'));
 const byKind = new Map(rows.map(r => [r.kind, r]));
@@ -194,7 +176,7 @@ test('every kind a skills/ script cites is a row', () => {
   const used = new Set();
   for (const f of files)
     for (const m of readFileSync(f, 'utf8').matchAll(/\b(?:cite|cite_kinds\(\)\.url)\(\s*["']([\w-]+)["']/g)) used.add(m[1]);
-  for (const k of ['inquiry', 'session', 'turn', 'branch', 'program', 'session-calls', 'session-pages', 'user-call'])
+  for (const k of ['inquiry', 'session', 'turn', 'branch', 'program', 'session-props', 'role-props', 'program-inquiries', 'user-call'])
     assert.ok(used.has(k), `${k}: no hook or script cites it any more; drop this line or the row`);
   for (const k of used) assert.ok(byKind.has(k), `${k}: cited in skills/ and not a row of cite-kinds.csv`);
 });

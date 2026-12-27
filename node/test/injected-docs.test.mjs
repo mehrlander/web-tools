@@ -26,39 +26,20 @@ import { repoRoot } from '../repo-root.mjs';
 const read = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
 const words = (s) => s.split(/\s+/).filter(Boolean).length;
 
-// 1,461 words when set (2026-09-09); the ceiling sits a stretch of growth above
-// that. The way under it is cutting, not moving material into a file made only
-// to hold it: surfacing-extended.md, the file this message used to name, was
-// deleted on 2026-10-07.
-const LIMIT = 1800;
+const under = (file, limit) => () => {
+  const n = words(read(file));
+  assert.ok(n < limit, `${file} is ${n} words, over its ${limit}-word ceiling. ` +
+    'It loads at every session start. Trim it. Raising the limit requires user approval.');
+};
+
+// 354 words when set (2026-12-24).
+test('docs/WORKING-MANDATE.md stays under its ceiling', under('docs/WORKING-MANDATE.md', 450));
 
 // 216 words when set (2026-09-12), four rules and a scope line; the ceiling
 // leaves room to explain a rule without room to grow a second document.
-const WRITING_LIMIT = 600;
+test('docs/QUALIFIED-WRITING.md stays under its ceiling', under('docs/QUALIFIED-WRITING.md', 600));
 
-// 354 words when set (2026-12-24).
-const MANDATE_LIMIT = 450;
-
-test('docs/WORKING-MANDATE.md stays under its ceiling', () => {
-  const n = words(read('docs/WORKING-MANDATE.md'));
-  assert.ok(n < MANDATE_LIMIT,
-    `docs/WORKING-MANDATE.md is ${n} words, over its ${MANDATE_LIMIT}-word ` +
-    'ceiling. It loads at every session start beside CONVERSATION.md. Trim it. ' +
-    'Raising the limit requires user approval.');
-});
-
-test('docs/QUALIFIED-WRITING.md stays under its ceiling', () => {
-  const n = words(read('docs/QUALIFIED-WRITING.md'));
-  assert.ok(n < WRITING_LIMIT,
-    `docs/QUALIFIED-WRITING.md is ${n} words, over its ${WRITING_LIMIT}-word ` +
-    'ceiling. It loads at every session start beside CONVERSATION.md. Trim it. ' +
-    'Raising the limit requires user approval.');
-});
-
-test('docs/CONVERSATION.md stays under its ceiling', () => {
-  const n = words(read('docs/CONVERSATION.md'));
-  assert.ok(n < LIMIT,
-    `docs/CONVERSATION.md is ${n} words, over its ${LIMIT}-word ceiling. It loads ` +
-    'at every session start. Trim it. ' +
-    'Raising the limit requires user approval.');
-});
+// 1,461 words when set (2026-09-09); the ceiling sits a stretch of growth
+// above that. The way under it is cutting, not moving material into a file
+// made only to hold it.
+test('docs/CONVERSATION.md stays under its ceiling', under('docs/CONVERSATION.md', 1800));

@@ -23,7 +23,7 @@
 //     active mark follows, because the card tells it to;
 //   - a swipe re-points the header at the file it landed on;
 //   - the github menu opens from the header and lands on screen.
-import openList from '/home/user/web-tools/node/render/scenarios/estate-open.mjs';
+import openList from './estate-open.mjs';
 
 export default async function (page, ctx) {
   await openList(page, ctx);
@@ -61,7 +61,7 @@ export default async function (page, ctx) {
 
     const es = window.Alpine.$data(document.querySelector('[x-data^="estate"]'));
     es.openBranchDetail(es.openRows[0]);
-    for (let i = 0; i < 120 && !es._deck; i++) await wait(50);
+    for (let i = 0; i < 120 && !es.decks.branches; i++) await wait(50);
     await wait(1200);
 
     const branchDeck = window.swipeDeck.top();

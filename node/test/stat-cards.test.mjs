@@ -53,7 +53,7 @@ test('the daisyUI stats container and stat-value are reported', () => {
 
 test('a plain stat class, a stats- prefix alone, and the word in prose are not', () => {
   withFile('<span class="stat" id="stat">no selection</span>\n'
-         + '<div class="meta-scope-stats">x</div>\n'
+         + '<div class="meta-scope-stats stats-horizontal">x</div>\n'
          + '<!-- no stats, no stat-value tiles here -->', f => {
     assert.match(run([f]).out, /stat-cards: none/);
   });

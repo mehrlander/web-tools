@@ -22,17 +22,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { deckGeometry, makeWindow, runLib } from './bootstrap.mjs';
 
-const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/swipe-deck.js'), 'utf8'))();
-const sd = window.swipeDeck;
-window.Element.prototype.scrollTo = function(){};
-window.Element.prototype.scrollIntoView = function(){};
-
-const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
+const { window } = makeWindow();
+const { swipeDeck: sd } = runLib(deckGeometry(window), 'lib/kits/swipe-deck.js');
 const subOf = (h) => h.el.querySelector('.sd-subheader');
 const tabs = (label) => {
   const el = window.document.createElement('div');
@@ -41,9 +34,8 @@ const tabs = (label) => {
   return el;
 };
 
-test('a deck with no subheader still has the row, and it collapses to nothing', async () => {
+test('a deck with no subheader still has the row, and it collapses to nothing', () => {
   const h = sd.open({ count: 3, render: () => {} });
-  await tick();
   const row = subOf(h);
   assert.ok(row, 'the slot is always in the grid, so nothing branches on its absence');
   assert.equal(row.children.length, 0, 'and it is empty');
@@ -52,9 +44,8 @@ test('a deck with no subheader still has the row, and it collapses to nothing', 
   h.drop();
 });
 
-test('an element passed at open lands in the row, under the header and over the track', async () => {
+test('an element passed at open lands in the row, under the header and over the track', () => {
   const h = sd.open({ count: 3, render: () => {}, subheader: tabs('Sheet1') });
-  await tick();
   assert.equal(subOf(h).textContent, 'Sheet1');
 
   // Position is the whole of what the kit promises about this slot, so it is
@@ -65,22 +56,20 @@ test('an element passed at open lands in the row, under the header and over the 
   h.drop();
 });
 
-test('a function is handed the core handle, so chrome can act on the card in view', async () => {
+test('a function is handed the core handle, so chrome can act on the card in view', () => {
   let got = null;
   const h = sd.open({
     count: 3, start: 1, render: () => {},
     subheader: (deck) => { got = deck; return tabs('x'); },
   });
-  await tick();
   assert.ok(got && typeof got.active === 'function',
     'the same handle an action gets, and for the same reason: only the deck knows which card');
   assert.equal(typeof got.go, 'function');
   h.drop();
 });
 
-test('the row is swappable per slide, and null empties it', async () => {
+test('the row is swappable per slide, and null empties it', () => {
   const h = sd.open({ count: 3, render: () => {}, subheader: tabs('Sheet1') });
-  await tick();
   assert.equal(subOf(h).textContent, 'Sheet1');
 
   // Slide 4 is a workbook, slide 5 is not. Both directions have to work, and
@@ -94,7 +83,7 @@ test('the row is swappable per slide, and null empties it', async () => {
   h.drop();
 });
 
-test('the slot does not disturb the header the contents list hangs off', async () => {
+test('the slot does not disturb the header the contents list hangs off', () => {
   // The mark is found by position in .sd-header, both by the kit's own tests
   // and by anything measuring the header to place a panel. A row added to the
   // PANEL must not move anything inside the header.
@@ -102,15 +91,12 @@ test('the slot does not disturb the header the contents list hangs off', async (
     count: 3, render: () => {}, index: (i) => ({ title: 'row ' + i }),
     subheader: tabs('Sheet1'),
   });
-  await tick();
   const mark = h.el.querySelector('.sd-header').children[1];
   assert.equal(mark.tagName, 'BUTTON', 'still the second child, still the list button');
 
   mark.dispatchEvent(new window.MouseEvent('click'));
-  await tick();
   assert.equal(h.el.querySelectorAll('.sd-index').length, 1, 'and the list still opens');
-  h.close();
-  await tick(3);
+  h.drop();
 });
 
 // ── THE TITLE'S OWN SLOT ────────────────────────────────────────────────────
@@ -121,10 +107,9 @@ test('the slot does not disturb the header the contents list hangs off', async (
 // github menu there, because a github destination answers "which copy of this
 // file" and reads as part of the controls anywhere in the cluster, at either
 // end (tried both, 2026-09-07 and 08).
-test('a title mark sits inside the h1, and the crumb stays its adjacent sibling', async () => {
-  const h = window.swipeDeck.open({ count: 1, title: 'a.md', subtitle: 'lib · kits',
+test('a title mark sits inside the h1, and the crumb stays its adjacent sibling', () => {
+  const h = sd.open({ count: 1, title: 'a.md', subtitle: 'lib · kits',
                                     render: () => {} });
-  await tick();
   const h1 = h.el.querySelector('.sd-header h1');
   assert.equal(h1.textContent, 'a.md', 'the name, and nothing else, before any mark');
   assert.ok(h.el.querySelector('h1 + p'), 'the crumb is the h1\'s adjacent sibling');
@@ -137,7 +122,6 @@ test('a title mark sits inside the h1, and the crumb stays its adjacent sibling'
   mark.textContent = 'MARK';
   mark.title = 'somewhere';
   h.setTitleMark(mark);
-  await tick();
   assert.ok(h1.contains(mark), 'the mark lands inside the title');
   // A MARK MUST NOT CHANGE THE NAME. setTitle writes a span rather than the
   // h1, so the two never overwrite each other, and `title` reads that span so
@@ -146,14 +130,11 @@ test('a title mark sits inside the h1, and the crumb stays its adjacent sibling'
   assert.ok(h.el.querySelector('h1 + p'), 'and the crumb is still adjacent');
 
   h.setTitle('b.md');
-  await tick();
   assert.equal(h.title, 'b.md', 'a retitle writes the name');
   assert.ok(h1.contains(mark), 'and leaves the mark where it was, which is what a swipe needs');
 
   h.setTitleMark(null);
-  await tick();
   assert.ok(!h1.contains(mark), 'null empties the slot');
   assert.equal(h1.textContent, 'b.md', 'and the h1 is the name again');
-  h.close();
-  await tick(3);
+  h.drop();
 });

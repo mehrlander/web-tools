@@ -32,6 +32,7 @@ test('legacy default checkout is selected before a feature clone', () => fixture
 
 test('a task nested beneath a container can find another repository', () => fixture((root, checkout) => {
   const expected = checkout('private/main', true);
+  checkout('public/private'); // a clone inside the container is not the workspace's
   for (const name of ['task', 'main']) {
     const task = checkout('public/worktrees/' + name, true);
     assert.equal(findRepositoryCheckout(task, 'private'), expected);

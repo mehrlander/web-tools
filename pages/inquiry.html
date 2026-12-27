@@ -60,6 +60,7 @@
     const q = new URLSearchParams(location.search);
     const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
     if (ref) {
+      if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
       const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
       if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
       const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
@@ -111,7 +112,7 @@
           shape: 'record', row: "One inquiry record, the one the page's address names, with its questions, positions, sessions and calls.",
           key: 'the record id',
           sources: [
-            { source: 'mehrlander/web-tools-private:inquiries/{id}.md', kind: 'file', role: 'base', note: 'tracker/inquiries/ where the first address is not found' },
+            { source: 'mehrlander/web-tools-private:inquiries/{id}.md', kind: 'file', role: 'base' },
             { source: '{owner}/{repo}:{path}', kind: 'file', role: 'base', note: 'in place of the first, when the address names a file by repository and path' },
             { source: 'mehrlander/web-tools-private:inquiries/{related id}.md', kind: 'file', role: 'joined', on: 'each related record id named in the record', note: 'its title and status' },
             { source: 'mehrlander/web-tools-private:state/sessions.json', kind: 'file', role: 'joined', on: 'session id', note: "the short id and dates of the record's sessions" },

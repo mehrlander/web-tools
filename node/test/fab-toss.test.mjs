@@ -6,12 +6,13 @@
 // One shared window + Alpine start (the bootstrap pattern); per-scenario fabs
 // mount via Alpine.initTree, which runs the same init() a page load would.
 
-import { test } from 'node:test';
+import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, tick, repoRoot } from './bootstrap.mjs';
-import { fabSource } from './fab-source.mjs';
+import { makeWindow, startAlpine, tick, until, mount, repoRoot } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { lift } from './lift.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -22,13 +23,13 @@ const Alpine = await startAlpine(window, ['lib/kits/guide-render.js', 'lib/alpin
 const doc = window.document;
 
 // Mount a fresh fab under the current window globals and hand back its $data.
+// It goes after its case, so no later subject is announced to it.
+let mounted = [];
+afterEach(() => { for (const m of mounted) m.done(); mounted = []; });
 async function mountFab(attrs = '') {
-  const host = doc.createElement('div');
-  host.innerHTML = `<div x-data="fab()" ${attrs}></div>`;
-  doc.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return { el: host.firstElementChild, host };
+  const m = await mount(window, `<div x-data="fab()" ${attrs}></div>`);
+  mounted.push(m);
+  return { el: m.el };
 }
 
 test('normal mount renders and keeps shell identity', () => {
@@ -159,8 +160,7 @@ test('renderAtRef in a toss re-addresses the shell instead of opening the overla
   const { el } = await mountFab();
   const d = Alpine.$data(el);
 
-  d.pickFrameRef('feature-z');
-  d.renderAtRef();
+  d.renderAtRef('feature-z');
   assert.deepEqual(calls, ['example/other@feature-z:pages/thing.html'],
     're-addresses in place via __tossNavigate (no bespoke overlay)');
   window.__tossSubject = null;
@@ -464,17 +464,19 @@ test('the picker is handed a real component, not Alpine\'s scope proxy', async (
   assert.ok(d.self, 'the component keeps a handle on itself for its own template');
   assert.equal(d.self.repo, d.repo);
 
-  // What the collision looked like: the method invoked with `this` bound to
-  // something whose `repo` is the registered component rather than a string.
-  const proxy = { repo: Alpine.data ? function repoProvider() {} : null,
-                  viewingRef: 'main', pickerGh: d.pickerGh, pickerRoots: d.pickerRoots };
-  await assert.rejects(async () => { await proxy.pickerRoots(); }, /split is not a function/,
-    'which is the failure the mount must not be able to reproduce');
-
-  // And through the real handle it does not.
-  const roots = await d.self.pickerRoots();
-  assert.ok(Array.isArray(roots), 'the picker gets its roots');
-  assert.equal(roots[0].repo, 'mehrlander/web-tools');
+  // The picker the drawer mounts, asked for its repositories: its callback
+  // runs inside that proxy and has to reach the component all the same, with a
+  // component registered as `repo`, as the app has one.
+  Alpine.data('repo', () => ({}));
+  const was = window.GH;
+  window.GH = fakeGH({ files: {}, answers: { '/users/**': [{ full_name: 'mehrlander/home', default_branch: 'main' }], '': { default_branch: 'main' } } }).GH;
+  try {
+    d.open = true;
+    await until(() => d._picker('repoPicker'), 'the repository picker');
+    d.toggleRepoPicker();
+    await until(() => d._picker('repoPicker').tree?.length, 'the picker to get its roots');
+    assert.deepEqual([...d._picker('repoPicker').tree].map(n => n.repo), ['mehrlander/web-tools', 'mehrlander/home']);
+  } finally { window.GH = was; }
 });
 
 test('the drawer template carries no backtick, being a template literal', () => {
@@ -636,46 +638,32 @@ test('the address grammar splits three ways, and refuses what is not one', async
 
 // ── The fab loads what the fab mounts ───────────────────────────────────────
 //
-// THIS SUITE IS WHY THE BUG SURVIVED. startAlpine above hands path-picker.js
-// into the window by hand, so the mount never threw here while the product
-// never loaded it: gh-boot pairs fab and picker in FAB_BOOT, and every page
-// that hand-loads the fab restates that pair from memory. Ten of the eleven
-// that do dropped the picker, so opening the drawer threw "pathPicker is not
-// defined" as an Alpine expression error and an uncaught page error, and on a
-// phone the drawer read as a control that does nothing (reported 2026-09-04).
-//
-// So the assertion is on the SOURCE, not on this window: whatever a harness
-// supplies, fab.js has to load every component it mounts, and the mount has to
-// be deferred until that lands. Read from the file rather than the built
-// bundle, since the bundle is a projection of it.
-test('every component the fab mounts, the fab loads, and the mount waits for it', () => {
-  const src = fabSource();
-  const tpl = src;
-
-  const mounted = [...new Set([...tpl.matchAll(/x-data="([a-zA-Z][a-zA-Z0-9]*)\(/g)].map(m => m[1]))];
-  assert.ok(mounted.length, 'the template mounts at least one component');
-
-  for (const name of mounted) {
-    const file = 'alpineComponents/' + name.replace(/[A-Z]/g, c => '-' + c.toLowerCase()) + '.js';
-    assert.ok(src.includes("'" + file + "'"),
-      `the fab mounts ${name} but never loads ${file}; a host that did not happen to `
-      + 'load it gets "is not defined" the moment the drawer opens');
-  }
-
-  // Empty keyed lists defer their mounts, as x-if does; x-show would not.
-  const gates = [...tpl.matchAll(/<template\b[^>]*\bx-(?:if|for)="[^"]*\bpickerReady\b[^"]*"[^>]*>([\s\S]*?)<\/template>/g)];
-  const pickerMounts = [...tpl.matchAll(/x-data="pathPicker\(/g)];
-  assert.equal(gates.length, pickerMounts.length, 'every picker mount waits for pickerReady');
-  for (const gate of gates) assert.match(gate[1], /x-data="pathPicker\(/,
-    'the readiness gate wraps a mount rather than sitting beside it');
-
-  // And the flag is earned: set after the load resolves, never up front.
-  assert.match(src, /ensurePicker\(\)\s*\{[\s\S]*?\.then\(\(\)\s*=>\s*\{\s*this\.pickerReady\s*=\s*true/,
-    'pickerReady is set by the load, not declared ready');
-  // Keyed to `open`, not to toggle(): the drawer body is built off the flag,
-  // so anything that opens the drawer another way must get the picker too.
-  assert.match(src, /\$watch\('open',[\s\S]{0,120}?ensurePicker\(\)/,
-    'and the flag going true is what asks for it');
+// startAlpine above hands path-picker.js into the window. A page may not, and a
+// mount of a component that is not there shows as a control that does
+// nothing. So the launcher loads every component it mounts, and the mount waits
+// for the load, here held open by the loader.
+test('every component the fab mounts, the fab loads, and the mount waits for it', async () => {
+  const asked = [], was = window.gh;
+  let land;
+  const landed = new Promise((r) => { land = r; });
+  window.gh = { load: async (p) => { asked.push(p); if (p.startsWith('alpineComponents/')) await landed; } };
+  try {
+    const { el } = await mountFab('data-repo="mehrlander/web-tools" data-path="pages/p.html"');
+    const d = Alpine.$data(el);
+    const mounts = () => [...new Set([...el.querySelectorAll('[x-data]')].map(e => /^([a-zA-Z]\w*)\(/.exec(e.getAttribute('x-data'))?.[1]).filter(Boolean))];
+    assert.deepEqual(asked.filter(p => /path-picker/.test(p)), [], 'a shut drawer asks for no picker');
+    d.open = true;   // as anything may open it, toggle() or not
+    await until(() => asked.includes('alpineComponents/path-picker.js'), 'the picker to be asked for');
+    await until(() => el.querySelector('[data-render-file-toggle]'), 'the drawer');
+    await tick(4);
+    assert.deepEqual(mounts(), [], 'nothing is mounted before it lands');
+    land();
+    await until(() => el.querySelectorAll('[x-data^="pathPicker"]').length === 2, 'both pickers');
+    for (const name of mounts()) {
+      const file = 'alpineComponents/' + name.replace(/[A-Z]/g, c => '-' + c.toLowerCase()) + '.js';
+      assert.ok(asked.includes(file), `the fab mounts ${name} but never loads ${file}`);
+    }
+  } finally { window.gh = was; if (!was) delete window.gh; }
 });
 
 
@@ -744,15 +732,20 @@ test('inside a toss, the ignored-version check reads the frame loader against th
 // and hands it up with the page's title and icon (announceMark).
 test('the disc rests where the framed page asks, over the footer, and at home once the page is gone', async () => {
   const toss = readFileSync(path.join(repoRoot, 'pages/toss-render.html'), 'utf8');
-  assert.match(toss, /getComputedStyle\(doc\.body\)\.getPropertyValue\('--fab-bottom'\)/);
-  assert.match(toss, /announceMark\(\{ foot \}\)/);
-  const { el, host } = await mountFab('data-repo="mehrlander/web-tools" data-path="pages/toss-render.html"');
+  const { el } = await mountFab('data-repo="mehrlander/web-tools" data-path="pages/toss-render.html"');
   const d = Alpine.$data(el);
   const told = async (mark) => { window.__tossSubjectMark = mark; window.dispatchEvent(new window.CustomEvent('toss-subject-mark')); await new Promise((r) => setTimeout(r, 160)); };
   try {
-    window.__tossFrame = doc.createElement('iframe');
+    // The renderer's own watch on the page it frames.
+    const frame = window.__tossFrame = doc.createElement('iframe');
+    doc.body.append(frame);
+    frame.contentDocument.title = 'Dictate';
+    frame.contentDocument.body.style.setProperty('--fab-bottom', 'calc(0px + 8.5rem)');
+    new Function('window', 'frame', 'MutationObserver', 'CustomEvent', `let cancelIconWatch; const ICON_WATCH_MS = 0;
+      ${lift(toss, 'markHosts', 'announceMark', 'adoptSubjectIcon')} adoptSubjectIcon({});`)(window, frame, window.MutationObserver, window.CustomEvent);
+    frame.dispatchEvent(new window.Event('load'));
     d.footerLift = 0;
-    await told({ icon: null, title: 'Dictate', foot: 'calc(0px + 8.5rem)' });
+    await until(() => /8\.5rem/.test(d.wrapStyle), 'the framed page\'s foot to reach the launcher');
     assert.match(d.wrapStyle, /^--fab-bottom:calc\(calc\(0px \+ 8\.5rem\) \+ 0px\);/);
     d.footerLift = 30;
     assert.match(d.wrapStyle, /^--fab-bottom:calc\(calc\(0px \+ 8\.5rem\) \+ 30px\);/);
@@ -761,5 +754,5 @@ test('the disc rests where the framed page asks, over the footer, and at home on
     d.bottom = '';
     await told(null);
     assert.match(d.wrapStyle, /^--fab-bottom:54px;/);
-  } finally { delete window.__tossFrame; delete window.__tossSubjectMark; host.remove(); }
+  } finally { window.__tossFrame?.remove(); delete window.__tossFrame; delete window.__tossSubjectMark; }
 });

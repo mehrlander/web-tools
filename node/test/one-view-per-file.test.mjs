@@ -29,6 +29,7 @@ import { repoRoot } from '../repo-root.mjs';
 import { parseCsv, splitList } from '../build/registries-load.mjs';
 
 const EMBEDDED = [
+  'lib/alpineComponents/gallery.js',
   'lib/alpineComponents/local-work.js',
   'lib/alpineComponents/path-picker.js',
   'lib/alpineComponents/session-brief.js',

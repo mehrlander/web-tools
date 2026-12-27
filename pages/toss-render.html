@@ -356,7 +356,11 @@
     // Again once the document is in, since swapping src or srcdoc lands focus
     // back on the top document. Twice rather than once because the element is
     // focusable before its content arrives and the two moments are different.
-    frame.addEventListener('load', refocusFrame, { once: true });
+    // A moment after the load, not at it: focus given in the same instant can leave
+    // the browser sending keys nowhere, with the frame said to have the focus, until a
+    // click. In Chromium that was 17 of 600 openings of a payload page at the load,
+    // and none of 600 from 100 ms on.
+    frame.addEventListener('load', () => setTimeout(refocusFrame, 300), { once: true });
   }
 
   // ── THE FRAME IS THE CONTENT, so give it the keyboard ─────────────────────
@@ -383,7 +387,6 @@
     const a = document.activeElement;
     if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || '') || a.isContentEditable)) return;
     try { frame.focus(); } catch (e) {}
-    clickedIn = false;
   }
 
   // At load the frame is still the active element, but its new document has not
@@ -393,15 +396,25 @@
   // Only from the frame itself or from nowhere, since anything else is where
   // the reader has gone since the reveal. And not where the frame has the
   // keyboard already, which would take the caret out of a field in it: a page
-  // that can be read says so, and for a sealed one this window losing its focus
-  // after the reveal is the reader's click into the frame.
-  let clickedIn = false;
-  window.addEventListener('blur', () => { clickedIn = document.activeElement === frame; });
-  window.addEventListener('focus', () => { clickedIn = false; });
+  // that can be read says so. For a sealed one this window's own focus says it:
+  // lost to the frame at the reveal, back when the new document replaces the old,
+  // and lost again when the reader clicks in. A click that comes quickly after the
+  // new document leaves it lost throughout.
+  //
+  // That focus event can come just after the load it belongs to. The frame then
+  // seemed to have the keyboard at load and was passed over, so it is given it when
+  // the event comes. Only within a second, since a later one is the reader's own.
+  let frameHasKeys = false, passedOver = -1000;
+  window.addEventListener('blur', () => { frameHasKeys = document.activeElement === frame; });
+  window.addEventListener('focus', () => {
+    frameHasKeys = false;
+    if (document.activeElement === frame && performance.now() - passedOver < 1000) refocusFrame();
+  });
   function refocusFrame() {
     const a = document.activeElement;
     if (a && a !== frame && a !== document.body) return;
-    if (clickedIn && document.hasFocus()) return;
+    passedOver = -1000;
+    if (frameHasKeys && document.hasFocus()) { passedOver = performance.now(); return; }
     try { if (frame.contentDocument?.hasFocus()) return; } catch (e) {}
     if (a === frame) frame.blur();
     focusFrame();
@@ -1915,8 +1928,12 @@ document.addEventListener('click',function(e){
     const address = local || !source || source === 'inline' ? '' : source;
     const ref = refForIn(SELECTED, {}, DATA_VIEWER_REPO, 'lib/alpineComponents/viewer.js') || options.codeRef || dataViewerRef();
     const routeHash = () => '#data=' + (address || 'inline') + (fragment ? '#' + fragment : '');
+    const keepAddress = () => { try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {} };
     try {
       if (options.text != null) fragment = 'gz=' + await gzipB64(options.text) + (fragment ? '&' + fragment : '');
+      // Written before the shell loads: a walkthrough's keys still beside the address
+      // (`&look=`) would have the shell start it now, and the document start it again.
+      keepAddress();
       if (forcedWidth) {
         // A real frame preserves viewport media queries at the requested width.
         const shellRef = refForIn(SELECTED, {}, DATA_VIEWER_REPO, 'pages/toss-render.html') || ref;
@@ -1925,10 +1942,10 @@ document.addEventListener('click',function(e){
         window.__tossDataAddress = item => {
           const params = new URLSearchParams(fragment); params.set('item', item); fragment = params.toString();
           dataRequest.options.fragment = fragment;
-          try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+          keepAddress();
         };
         tossLinkFn = async () => absUrl(routeHash());
-        try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+        keepAddress();
         return;
       }
       const runtime = await dataRuntime(ref);
@@ -1969,20 +1986,23 @@ document.addEventListener('click',function(e){
           fragment = window.UrlParams.withKey(fragment, 'item', item);
           dataRequest = { src: address, options: { ...options, text: undefined, gz: '', fragment } };
           try { if (window.__fabHosted) window.parent.__tossDataAddress?.(item); } catch (e) {}
-          try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+          keepAddress();
         },
       });
       tossLinkFn = async () => absUrl(routeHash());
-      try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+      keepAddress();
       applyWidth();
       await dataHost.ready;
       if (sequence !== dataSequence) return;
       if (dataHost.state.error) return showEmpty(dataHost.state.error, /404|401|403/.test(dataHost.state.error));
+      // A read refused once the document is up, such as its repository's file list,
+      // costs what it would have drawn and not the page (gh-auth.js, the token form).
+      window.ghAuth?.onFail(() => sequence === dataSequence);
       await applyDataLook(fragment, runtime.loader, sequence, (key, value) => {
         if (sequence !== dataSequence) return;
         fragment = window.UrlParams.withKey(fragment, key, value);
         dataRequest.options.fragment = fragment;
-        try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+        keepAddress();
       });
     } catch (e) {
       if (sequence === dataSequence) showEmpty('Could not read the file: ' + (e.message || e), /404|401|403/.test(String(e)));

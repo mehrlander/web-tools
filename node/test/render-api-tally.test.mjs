@@ -97,15 +97,19 @@ test('every script that fulfills resolveCdn\'s answer passes its status on', () 
     .filter(f => f.endsWith('.mjs') && !f.includes('node_modules'));
   const callers = files.map(f => [f, readFileSync(path.join(repoRoot, 'node', f), 'utf8')]).filter(([, s]) => /= resolveCdn\(/.test(s));
   assert.ok(callers.length > 50, 'the scan finds the callers');
-  const fixed = /status:\s*200,\s*contentType:\s*(\w+)\.contentType,\s*body:\s*(?:\1\.kind[^:]*:\s*)?\1\.body/;
-  assert.deepEqual(callers.filter(([, s]) => fixed.test(s)).map(([f]) => f), []);
+  // Each object that carries an answer's type and body, under the name its resolveCdn call gave it.
+  const drops = (s) => [...s.matchAll(/(\w+) = resolveCdn\(/g)].some(([, r]) =>
+    [...s.matchAll(new RegExp(`\\{[^{}]*\\b${r}\\.contentType\\b[^{}]*\\}`, 'g'))].some(([o]) => o.includes(r + '.body') && !o.includes(r + '.status')));
+  assert.ok(drops('const q = resolve' + 'Cdn(u); route.fulfill({ body: q.body, contentType: q.contentType })'));
+  assert.deepEqual(callers.filter(([, s]) => drops(s)).map(([f]) => f), []);
 });
 
 test('a run that refused requests says so on its line, and how to allow them; the fields still parse', () => {
   const t = { renders: 1, counts: { local: 4, 'live-proxy': 0, 'live-anon': 0, blocked: 3 }, rate: null, anonRate: null };
   const plain = formatLine(t), noted = formatLine({ ...t, refused: 2 });
   assert.ok(noted.startsWith(plain + ' ('));
-  assert.match(noted, /\(2 requests .*404.*SHOT_LIVE_API=proxy.*SHOT_LIVE_API=1.*\)$/);
+  assert.match(noted, /\(2 requests .*404.*SHOT_LIVE_API=proxy.*\)$/);
+  assert.doesNotMatch(noted, /SHOT_LIVE_API=1/, 'the line does not offer the unguarded way');
   assert.match(formatLine({ ...t, refused: 1 }), /\(1 request with/);
   assert.deepEqual(parseLine(noted), t);
   const out = child(`t.noteRefused('https://api.github.com/a'); t.noteRefused('https://fonts.googleapis.com/x'); t.endRender();
@@ -116,8 +120,20 @@ test('a run that refused requests says so on its line, and how to allow them; th
   assert.deepEqual(child(`t.forwardTally(${JSON.stringify(noted)});`), [noted]);
 });
 
+test('a lowered live floor is on the line with its reason, and no reason can pass for a field', () => {
+  const t = { renders: 1, counts: { local: 4, 'live-proxy': 9, 'live-anon': 0, blocked: 3 }, rate: null, anonRate: null };
+  const floor = { floor: 8000, usual: 11500, reason: 'measure\nthe views, renders=7 rate=core:1/2' };
+  const line = formatLine({ ...t, refused: 2, floor });
+  assert.match(line, /\(live floor lowered to 8000 from 11500, reason: measure the views, renders 7 rate core:1\/2\)$/);
+  assert.deepEqual(parseLine(line), t);
+  const out = child(`t.noteFloor(${JSON.stringify(floor)}); t.endRender(); t.endRender();`);
+  assert.equal(out.length, 2);
+  for (const l of out) assert.match(l, /live floor lowered to 8000/, 'every line of the run says it');
+});
+
 test('liveFetch moves a refused write and a read past the budget floor from live-anon to blocked, offline', () => withLive('proxy', async () => {
   const url = `https://api.github.com/repos/${REPO}/issues`;
+  relayLiveReads();
   let b = peekTally();
   assert.equal(resolveCdn(url, repoRoot, null).kind, 'continue');
   const w = await liveFetch('POST', url, {}, '{}');

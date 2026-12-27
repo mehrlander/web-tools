@@ -16,11 +16,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit, repoRoot } from './bootstrap.mjs';
 
-const window = {};
-for (const kit of ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/report-layout.js'])
-  new Function('window', readFileSync(path.join(repoRoot, kit), 'utf8'))(window);
+const window = loadKit('report-layout', { window: loadKit('csv') });
 
 const dataDir = path.join(repoRoot, 'data/report-layout');
 const read = f => readFileSync(path.join(dataDir, f), 'utf8');
@@ -117,6 +115,24 @@ test('the row hierarchy prints as suppressed columns, not as indentation', () =>
     'no indentation is used to carry depth');
 });
 
+test('a layout prints the decimals it asks for, and whole numbers when it asks for none', () => {
+  const one = (value, format) => {
+    const m = { levels: ['a'], columns: [{ key: 'k', within: 'x' }], rows: [{ kind: 'item', labels: ['r'], values: { k: value } }] };
+    return window.ReportLayout.render(m, { format }).match(/tabular-nums">([^<]*)</)[1];
+  };
+  assert.equal(one(0.354, { decimals: 2 }), '0.35');
+  assert.equal(one(1234.5, { decimals: 2 }), '1,234.50');
+  assert.equal(one(1234.5), '1,235');
+  assert.equal(one(-0.3), '0', 'never -0');
+  assert.equal(one('A & B', { decimals: 2 }), 'A &amp; B', "a pivot's list of names is its own text");
+});
+
+test('a total with no subtotals counts every item', () => {
+  const m = window.ReportLayout.build({ columns: { band: 'v', within: 'y' }, rows: { levels: ['item'] }, opening: { label: 'Opening', where: { item: 'base' } }, total: { label: 'All' } },
+    [{ item: 'base', v: 'A', y: '1', value: 10 }, { item: 'a', v: 'A', y: '1', value: 5 }, { item: 'b', v: 'A', y: '2', value: 7 }]);
+  assert.deepEqual(m.rows.map((r) => [r.kind, ...Object.values(r.values)]), [['opening', 10], ['item', 5], ['item', 7], ['total', 15, 7]]);
+});
+
 test('the TSV export carries raw numbers, so a paste lands as numbers', () => {
   const lines = window.ReportLayout.tsv(model).split('\n');
   assert.equal(lines[0], '\t\t\tGOVJANUP\tGOVJANUP\tOHCHAIR\tOHCHAIR\tOSCHAIR\tOSCHAIR');
@@ -160,8 +176,9 @@ test('one column dimension stays a flat header with no band', () => {
   const flat = { ...PIVOT, colKeys: ['2026', '2027'] };
   const m = window.ReportLayout.fromPartition(flat, { levels: ['group', 'item'], band: false });
   assert.deepEqual(m.columns.map(c => c.band), ['', '']);
-  assert.ok(!window.ReportLayout.render(m, {}).includes('bg-neutral'),
-    'no band means no band header row is drawn at all');
+  const headRows = (x) => window.ReportLayout.render(x, {}).split('</thead>')[0].split('<tr').length - 1;
+  assert.equal(headRows(m), 1, 'no band means no band header row is drawn at all');
+  assert.equal(headRows(window.ReportLayout.fromPartition(PIVOT, { levels: ['group', 'item'], band: true })), 2);
 });
 
 test('a subtotal follows its block, and the root is the total', () => {
@@ -248,8 +265,9 @@ test('the two readings differ in sequence and in nothing else', () => {
   assert.deepEqual(a.columns, b.columns);
 });
 
-test('a tree with no seq falls back to its own order rather than an undefined sort', () => {
-  const bare = { ...SEQD, tree: { ...SEQD.tree, children: SEQD.tree.children.map(({ seq, ...c }) => c) } };
+test('a tree with a seq missing falls back to its own order rather than an undefined sort', () => {
+  // One child lacks it, and a sort on the others would still swap Other and Comp.
+  const bare = { ...SEQD, tree: { ...SEQD.tree, children: SEQD.tree.children.map(({ seq, ...c }) => c.label === 'Ctrl Svc' ? c : { ...c, seq }) } };
   const m = window.ReportLayout.fromPartition(bare, { levels: ['group'], order: 'source' });
   assert.deepEqual(m.rows.filter(r => r.kind === 'item').map(r => r.labels[0]),
     ['Ctrl Svc', 'Other', 'Comp'], 'the tree as given, not a scrambled one');

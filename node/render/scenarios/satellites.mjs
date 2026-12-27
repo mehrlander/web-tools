@@ -1,3 +1,4 @@
+// test:browser: app/index.html --width 390
 // screenshot.mjs interaction scenario: SATELLITES, repos off the estate that
 // belong to a member or to one of its projects, by name (the member's name or
 // a project folder's, then "-") or by the member's `satellites` field (the
@@ -48,13 +49,20 @@ export default async function (page) {
       'mehrlander/scratch':         { config: null },
     } };
 
-    const origGet = window.GH.prototype.get;
+    const { read, watch } = window.StateFiles, now = { at: Date.now(), kept: false };
+    const held = (gh, path) => gh.repo === shell.REGISTRY_REPO && /configs\.json$/.test(path);
     const origReq = window.GH.prototype.req;
     const origLs = window.GH.prototype.ls;
     window.GH.prototype.repos = async function () { return ACCOUNT; };
-    window.GH.prototype.get = async function (name) {
-      if (/configs\.json$/.test(name) && this.repo === shell.REGISTRY_REPO) return { text: JSON.stringify(CONFIGS) };
-      return origGet.call(this, name);
+    window.StateFiles.watch = (gh, path, draw, say) => {
+      if (!held(gh, path)) return watch(gh, path, draw, say);
+      draw(CONFIGS, now);
+      return () => {};
+    };
+    window.StateFiles.read = async (gh, path, opts = {}) => {
+      if (!held(gh, path)) return read(gh, path, opts);
+      await opts.draw?.(CONFIGS, now);
+      return { doc: CONFIGS, at: now.at };
     };
     window.GH.prototype.req = async function (path) {
       if (typeof path === 'string' && path.startsWith('/repos/')) {
@@ -68,8 +76,8 @@ export default async function (page) {
       return origLs.call(this, path);
     };
 
-    // The estate lists the switchers and the sidebar read, through their real
-    // read path over the stubbed cache.
+    // The estate lists the switchers and the sidebar read, drawn as the page draws
+    // them from the stubbed cache.
     await shell.loadEstateSidebar();
     await shell.enrichSidebarPrivacy();
 

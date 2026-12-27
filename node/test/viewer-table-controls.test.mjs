@@ -15,16 +15,13 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { makeWindow, runLib } from './bootstrap.mjs';
 
-const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/swipe-deck.js'), 'utf8'))();
+const { window } = makeWindow();
 // viewer.js registers an Alpine component on alpine:init; only ViewRegistry is
 // under test, and it is assigned at module scope, so a stub Alpine is enough.
 window.Alpine = { data: () => {} };
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/viewer.js'), 'utf8'))();
+runLib(window, 'lib/kits/swipe-deck.js', 'lib/alpineComponents/viewer.js');
 const R = window.ViewRegistry;
 
 // A Tabulator at exactly the depth the mount uses it.
@@ -50,12 +47,14 @@ const slotOf = () => {
 const glyph = (i) => i.className.split(' ').find(c => c.startsWith('ph-')) || '';
 const icons = (slot) => [...slot.querySelectorAll('button i')].map(glyph);
 
-test('the header row carries no filter toggle: the column menu has it', () => {
-  const slot = slotOf(), target = window.document.createElement('div');
+test('the header row carries no filter toggle: the column menu has it', async () => {
+  const slot = slotOf(), target = window.document.createElement('div'), t = fakeTable();
   target.innerHTML = '<div class="tabulator-header-filter"></div>';
-  R.mountTableControls(slot, fakeTable(), target, { name: 'rows.csv' });
-  assert.equal(slot.querySelectorAll('button').length, 0,
-    'the funnel moved into every column header (kits/row-menu.js), so nothing is here before the build');
+  R.mountTableControls(slot, t, target, { name: 'rows.csv' });
+  assert.equal(slot.childElementCount, 0, 'nothing before the build');
+  await t.fire('tableBuilt');
+  assert.equal(slot.childElementCount, 1);
+  assert.deepEqual(icons(slot), ['ph-cards-three'], 'and the deck alone after it');
 });
 
 test('a second mount supersedes the first rather than stacking on it', async () => {

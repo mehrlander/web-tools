@@ -63,7 +63,7 @@ test('diff renders HTML-escaped before/after blocks into diff.html and validates
     const oldFile = path.join(dir, 'old.md');
     const newFile = path.join(dir, 'new.md');
     writeFileSync(oldFile, 'Use <pre> & "quotes"\nline two\n', 'utf8');
-    writeFileSync(newFile, 'Use <pre> & <code>\nline two\nline three\n', 'utf8');
+    writeFileSync(newFile, 'Use <pre> & <code>\r\nline two\r\nline three\r\n', 'utf8');
 
     const res = run([
       'diff',

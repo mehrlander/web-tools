@@ -6,51 +6,30 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { join } from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { GIT_ENV, scratchRepo } from './scratch-git.mjs';
 
 const SCRIPT = join(repoRoot, 'skills/documentation/doc-hold.py');
 const ALIAS = join(repoRoot, 'skills/documentation/doc-release.py');
-const ENV = {
-  ...process.env,
-  DOC_DRAFTS_LOCAL: '1',
-  GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t',
-  GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
-  GIT_CONFIG_GLOBAL: '/dev/null',
-};
+const ENV = { ...GIT_ENV, DOC_DRAFTS_LOCAL: '1' };
 
 function git(cwd, ...args) {
   return execFileSync('git', ['-c', 'gc.auto=0', '-C', cwd, ...args], { env: ENV, encoding: 'utf8' });
 }
 
-function initRepo(box, name, files) {
-  const origin = join(box, name + '.git');
-  const work = join(box, name);
-  mkdirSync(origin, { recursive: true });
-  git(origin, 'init', '-q', '--bare', '-b', 'main');
-  git(box, 'clone', '-q', origin, work);
-  git(work, 'checkout', '-q', '-b', 'main');
-  for (const [p, body] of Object.entries(files)) {
-    mkdirSync(join(work, dirname(p)), { recursive: true });
-    writeFileSync(join(work, p), body);
-  }
-  git(work, 'add', '-A');
-  git(work, 'commit', '-qm', 'seed');
-  git(work, 'push', '-q', 'origin', 'main');
-  git(work, 'fetch', '-q', 'origin');
-  return { origin, work };
-}
+// A checkout of main with a bare origin beside it, <at>.git.
+const initRepo = (at, files) => scratchRepo({ files, origin: true, at }).dir;
 
 function sandbox() {
   const box = mkdtempSync(join(tmpdir(), 'doc-release-'));
   const owner = join(box, 'acme');
-  mkdirSync(owner, { recursive: true });
-  const { work: store } = initRepo(owner, 'store', {
+  const store = initRepo(join(owner, 'store'), {
     '.web-tools.json': JSON.stringify({ 'doc-releases': 'doc-releases', 'user-calls': 'user-calls' }),
   });
   const storeDir = join(store, 'doc-releases');
   mkdirSync(storeDir, { recursive: true });
-  const { work: repo } = initRepo(owner, 'widget', {
+  const repo = initRepo(join(owner, 'widget'), {
     'docs/guide.md': '# Guide\n\nFirst sentence.\n\nSecond sentence.\n',
   });
   const run = (cwd, args, extraEnv = {}, script = SCRIPT) => spawnSync('python3', [script, ...args], {
@@ -223,16 +202,19 @@ test('draft --new holds full file content without base edits and apply recreates
   } finally { s.done(); }
 });
 
-// A hold drafted, critic-passed and held, as SKILL.md's Review runs it.
-function holdOne(s, { session, slug, about, holdArgs = [], script } = {}) {
+// A hold drafted, critic-passed and held, as SKILL.md's Review runs it, with a
+// line on each edit where there are several.
+function holdOne(s, { session, slug, about, script, text = '# Guide\n\nClear first sentence.\n\nSecond sentence.\n' }) {
   const guide = join(s.repo, 'docs/guide.md');
-  writeFileSync(guide, '# Guide\n\nClear first sentence.\n\nSecond sentence.\n');
+  writeFileSync(guide, text);
   const draft = join(s.box, slug + '.json');
   const dr = s.run(s.repo, ['draft', guide, '--session', session, '--slug', slug,
     '--summary', 'Clarify the first sentence', ...(about ? ['--about', about] : []), '-o', draft]);
   assert.equal(dr.status, 0, dr.stderr);
   s.passReport(draft, guide);
-  const h = s.run(s.repo, ['hold', draft, ...holdArgs, '--store', s.storeDir, ...M], {}, script);
+  const n = JSON.parse(readFileSync(draft, 'utf8')).edits.length;
+  for (let i = 1; n > 1 && i <= n; i++) assert.equal(s.run(s.repo, ['why', draft, String(i), 'Said plainly.']).status, 0);
+  const h = s.run(s.repo, ['hold', draft, '--store', s.storeDir, ...M], {}, script);
   git(s.repo, 'checkout', '--', 'docs/guide.md');
   return { draft, h };
 }
@@ -506,7 +488,7 @@ q=json.load(sys.stdin);print(json.dumps([sorted(m.PUBLIC_REPOS),{k:m.private_lin
   // The hold itself, on a checkout whose origin is web-tools.
   const s = sandbox();
   try {
-    const { work } = initRepo(join(s.box, 'mehr' + 'lander'), 'web-tools', { 'docs/x.md': '# X\n\nSee it.\n' });
+    const work = initRepo(join(s.box, 'mehr' + 'lander/web-tools'), { 'docs/x.md': '# X\n\nSee it.\n' });
     const file = join(work, 'docs/x.md'), draft = join(s.box, 'x.json');
     writeFileSync(file, `# X\n\nSee [it](${at}secret-repo/blob/main/a.md).\n`);
     assert.equal(s.run(work, ['draft', file, '--session', 'dddd1111', '--slug', 'x-link', '--summary', 'Link it', '-o', draft]).status, 0);
@@ -525,14 +507,7 @@ test('apply lands only what was decided: a grant binds its delegate, an open edi
     const at = (args) => s.run(s.repo, [...args, '--store', s.storeDir]);
     const reset = () => git(s.repo, 'checkout', '--', 'docs/guide.md');
     const hold = (session, slug, text) => {
-      writeFileSync(guide, text);
-      const d = join(s.box, slug + '.json');
-      assert.equal(s.run(s.repo, ['draft', guide, '--session', session, '--slug', slug, '--summary', slug, '-o', d]).status, 0);
-      s.passReport(d, guide);
-      const n = JSON.parse(readFileSync(d, 'utf8')).edits.length;
-      for (let i = 1; i <= n; i++) assert.equal(s.run(s.repo, ['why', d, String(i), 'Said plainly.']).status, 0);
-      reset();
-      const h = at(['hold', d, ...M]);
+      const { h } = holdOne(s, { session, slug, text });
       assert.equal(h.status, 0, h.stderr);
       return `${session}-${slug}`;
     };
@@ -592,14 +567,7 @@ test('two holds stand on one document when their edits touch different text, and
   const s = sandbox();
   try {
     const guide = join(s.repo, 'docs/guide.md'), base = readFileSync(guide, 'utf8');
-    const hold = (session, slug, text, ...more) => {
-      writeFileSync(guide, text);
-      const draft = join(s.box, slug + '.json');
-      assert.equal(s.run(s.repo, ['draft', guide, '--session', session, '--slug', slug, '--summary', slug, '-o', draft]).status, 0);
-      s.passReport(draft, guide);
-      git(s.repo, 'checkout', '--', 'docs/guide.md');
-      return s.run(s.repo, ['hold', draft, '--store', s.storeDir, ...M, ...more]);
-    };
+    const hold = (session, slug, text) => holdOne(s, { session, slug, text }).h;
     const paras = base.split('\n\n').map((x) => x.trim());
     const swap = (k, t) => paras.map((x, i) => (i === k ? t : x)).join('\n\n') + '\n';
     const one = hold('aaaa0001', 'first-para', swap(1, 'A plain first sentence.'));

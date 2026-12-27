@@ -105,6 +105,9 @@ REACHES = re.compile(r'@theme inline|lib/entry\.js|gh-api\.js|gh-boot|dist/web-t
 # (docs/CONSTELLATION.md, "Projects and research"); a page built there by a
 # test agent is a capture, not a page we ship.
 SKIP_PREFIX = ('node/test/', 'research/')
+# A component or a kit runs on a page the hub booted, which registers the
+# colours, so only the pages under lib/ (the demos) answer for themselves.
+LIB_CODE = re.compile(r'lib/.*\.m?js$')
 
 
 def supported(root):
@@ -122,7 +125,7 @@ def tracked(root):
     for rel in out.split('\0'):
         if not rel or not rel.endswith(EXTS):
             continue
-        if any(part in SKIP_DIRS for part in rel.split('/')) or rel.startswith(SKIP_PREFIX):
+        if any(part in SKIP_DIRS for part in rel.split('/')) or rel.startswith(SKIP_PREFIX) or LIB_CODE.match(rel):
             continue
         yield rel
 
@@ -199,8 +202,8 @@ def main():
               'derived; nothing scanned. Run npm install to enable this check.')
         return 0
 
-    fams = sorted({c.rsplit('-', 1)[0] if not c.endswith('-content') else c[:c.rindex('-', 0, c.rindex('-'))]
-                   for c in ship})
+    # The colour may hold a hyphen of its own (base-200, primary-content).
+    fams = {re.sub('-(?:' + _COLOURS + ')$', '', c) for c in ship}
     hits = scan(args.root, ship, args.paths or None)
     for rel, n, cls, fix in hits:
         print(f'{rel}:{n}: {cls} generates no rule -> {fix}')

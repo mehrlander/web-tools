@@ -4,16 +4,19 @@
 // Lists.hitRows draws them (a glyph per kind, five rows, then "+N more");
 // last, apart from the results, the session it was asked in (the owner,
 // 2026-12-15). Read on opening the page, at most once a minute, again on the
-// bar's refresh, and not at all without a token.
+// bar's refresh, and not at all without a token. A later visit shows this
+// device's copy first, with its age (kits/fab-finds.js _listRead, whose
+// Prompts cases are in fab-prompts-page.test.mjs).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount as mountOn, tick, until } from './bootstrap.mjs';
+import { files, github, later } from './lists-github.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
-  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/panel-tip.js',
+  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/panel-tip.js',
   'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js', 'lib/alpineComponents/floor-finds.js',
 ]);
 
@@ -34,12 +37,8 @@ const ITEMS = [
 ];
 
 const mount = async () => {
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return { host, d: Alpine.$data(host.firstElementChild) };
+  const { el: host, data: d } = await mountOn(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
+  return { host, d };
 };
 // The tab's own state lives in its component (floor-finds.js), mounted in
 // the page box once the tab is shown.
@@ -48,14 +47,12 @@ const tab = (host) => { const el = host.querySelector('[data-fab-floor-part="fin
 test('the Finds page draws the newest finds with their hits', async () => {
   const { host, d } = await mount();
   try {
-    let reads = 0;
+    const { reads } = github(window, files({ finds: { items: ITEMS } }));
     d._savedToken = () => 'token';
-    window.GH = window.GH || function GH(o) { Object.assign(this, o); };
-    d._age = () => '5m';
-    window.Lists.read = async (reg, path) => { reads++; assert.equal(path, 'lists/finds.json'); return { header: {}, items: ITEMS }; };
+    window.GH.agoShort = () => '5m';
     d.openFloor('finds');
-    await tick(3); await new Promise(r => setTimeout(r, 30));
-    assert.equal(reads, 1, 'read on opening: ' + tab(host).floorFindsError);
+    await until(() => host.querySelector('[data-fab-find]') && !d.floorLoading, 'the rows');
+    assert.deepEqual(reads, ['lists/finds.json'], 'read on opening: ' + tab(host).floorFindsError);
     assert.equal(d.floorShown, 'finds', 'a list of the Prompts tab');
     const page = host.querySelector('[data-fab-floor-list="finds"]');
     const rows = [...page.querySelectorAll('[data-fab-find]')];
@@ -80,9 +77,9 @@ test('the Finds page draws the newest finds with their hits', async () => {
 
     d.openFloor('branches'); await tick(2);
     d.openFloor('finds'); await tick(2);
-    assert.equal(reads, 1, 'not again within the minute');
-    d.floorRefresh(); await tick(2); await new Promise(r => setTimeout(r, 10));
-    assert.equal(reads, 2, 'the refresh button reads again');
+    assert.equal(reads.length, 1, 'not again within the minute');
+    d.floorRefresh(); await until(() => reads.length > 1 && !d.floorLoading, 'the refresh');
+    assert.deepEqual(reads.slice(1), ['git/trees/main:lists'], 'the refresh button reads again');
     assert.equal(d.floorRefreshTip, 'Read the finds again');
   } finally { host.remove(); }
 });
@@ -90,12 +87,11 @@ test('the Finds page draws the newest finds with their hits', async () => {
 test('without a token the Finds page says so and reads nothing', async () => {
   const { host, d } = await mount();
   try {
-    let reads = 0;
+    const { reads } = github(window, {});
     d._savedToken = () => '';
-    window.Lists.read = async () => { reads++; return { items: [] }; };
     d.openFloor('finds');
     await tick(3);
-    assert.equal(reads, 0);
+    assert.equal(reads.length, 0);
     assert.match(host.querySelector('[data-fab-finds]').textContent, /Save a GitHub token to read the finds: they are in a private repository\./);
   } finally { host.remove(); }
 });
@@ -116,19 +112,23 @@ const ASKED = [
   { id: 'f-live', text: 'CEM forum', created_at: ago(10), session: 'a5dce315', found: 'none', ask: 'Find the CEM forum session.',
     asked: { title: 'Search improvements', standing: 'Search' }, hits: [hit('page', 'https://mehrlander.github.io/web-tools/app/?view=map', 'Map')] },
 ];
+const PULLS = { 'pulls/823': { state: 'closed', merged_at: '2026-12-01' }, 'pulls/824': { state: 'open', draft: false } };
+// GitHub with the finds, two pull requests and one inquiry record; `marks` is
+// what was asked for the rows' states.
+const holds = (items) => {
+  const g = github(window, files({ finds: { items } })), { req } = window.GH.prototype;
+  g.marks = [];
+  window.GH.prototype.req = function (path) { if (!/^pulls/.test(path)) return req.call(this, path); g.marks.push(path); return Promise.resolve(PULLS[path]); };
+  window.GH.prototype.get = async (path) => { if (!/inquiries/.test(path)) throw Object.assign(new Error('GitHub Error 404'), { status: 404 }); g.marks.push(path); return { text: '---\nid: finds-log-0td19o\nstatus: closed\n---\n# Log a find\n' }; };
+  return g;
+};
 const read = async (d, items, seats = {}) => {
   d._savedToken = () => 'token';
-  window.GH = function GH(o) { Object.assign(this, o); };
-  window.GH.prototype.req = async (path) => ({ 'pulls/823': { state: 'closed', merged_at: '2026-12-01' }, 'pulls/824': { state: 'open', draft: false } })[path];
-  window.GH.prototype.get = async function (path) {
-    if (path === 'state/sessions.json') throw new Error('not in this test');
-    return { text: '---\nid: finds-log-0td19o\nstatus: closed\n---\n# Log a find\n' };
-  };
+  holds(items);
   d._findSeats = async () => seats;
-  d._age = () => '5m';
-  window.Lists.read = async () => ({ header: {}, items });
+  window.GH.agoShort = () => '5m';
   d.openFloor('finds');
-  await tick(3); await new Promise(r => setTimeout(r, 30));
+  await until(() => window.document.querySelector('[data-fab-find]') && !d.floorLoading, 'the rows');
 };
 
 test('a Finds row keeps its results apart from where it was asked', async () => {
@@ -137,11 +137,13 @@ test('a Finds row keeps its results apart from where it was asked', async () => 
     const many = { ...ASKED[0], id: 'f-many', n: 9, created_at: ago(5), hits: [...ASKED[0].hits,
       hit('page', 'https://mehrlander.github.io/web-tools/app/?view=map', 'Map'), hit('pr', 'https://github.com/mehrlander/web-tools/pull/825', 'Blog 3')] };
     await read(d, [...ASKED, many, { id: 'f-bare', text: 'No n, no hits', created_at: ago(60), session: 'a5dce315' }], { search: '🔎' });
-    await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
     const row = id => host.querySelector(`[data-fab-find="${id}"]`);
+    await until(() => row('f-ask').querySelector('[data-kind="inquiry"] [data-fab-find-state]').textContent, 'the states');
     const back = row('f-ask'), live = row('f-live');
-    assert.equal(host.querySelectorAll('[data-fab-find-kind], [data-fab-find-flair], [data-fab-find-session], [data-fab-find-status]').length, 0,
-      'no kind marks, no flair, no asked-in mark beside the results, no found state');
+    const drawnIn = el => [...el.children].filter(e => e.tagName !== 'TEMPLATE').map(e => Object.keys(e.dataset)[0]);
+    assert.deepEqual(drawnIn(back).slice(1), ['fabFindHits', 'fabFindAsked'], 'under the top line, the results and where it was asked, and nothing else');
+    assert.deepEqual(drawnIn(back.querySelector('[data-fab-find-hits]')), [...Array(5).fill('fabFindHit'), 'fabFindNohits', 'fabFindMore'],
+      'among the results no mark of their kinds, their number or their state');
     assert.equal(back.querySelector('[data-fab-find-n]').textContent, 'F7');
     assert.equal(row('f-bare').querySelector('[data-fab-find-n]').textContent, '', 'an entry without an index shows none');
     assert.equal(row('f-bare').querySelector('[data-fab-find-nohits]').style.display, '', 'a find with no hits says so');
@@ -166,10 +168,10 @@ test('a Finds row keeps its results apart from where it was asked', async () => 
     const more = row('f-many').querySelector('[data-fab-find-more]');
     assert.equal(more.textContent.trim(), '+2 more');
     more.click();
-    await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
+    const tip = window.document.querySelector('[data-fab-find-tip]');
+    await until(() => tip.querySelector('[data-part="all-head"]'), 'every hit');
     assert.equal(d.findTip && d.findTip.kind, 'all');
     assert.equal(d.findTip.pinned, true, 'a tap pins it');
-    const tip = window.document.querySelector('[data-fab-find-tip]');
     assert.equal(tip.querySelector('[data-part="all-head"]').textContent, 'F9: 7 hits');
     const all = [...tip.querySelectorAll('[data-part="hit-row"]')];
     assert.deepEqual(all.map(r => r.dataset.kind), ['session', 'pr', 'pr', 'branch', 'inquiry', 'page', 'pr'], 'every hit');
@@ -181,12 +183,12 @@ test('a Finds row keeps its results apart from where it was asked', async () => 
     assert.equal(d.findTip, null, 'a second tap closes it');
 
     d.findTipToggle(tab(host).floorFinds.find(f => f.id === 'f-ask'), back);
-    await tick(3); await new Promise(r => setTimeout(r, 10)); await tick(2);
+    await until(() => tip.querySelector('[data-part="ask"]')?.textContent, 'the words');
     assert.equal(tip.querySelector('[data-part="ask"]').textContent, '“I recently had a session looking at acronyms. Can you find it?”', "from the cue, the owner's words, verbatim");
     assert.equal(tip.querySelector('[data-part="n"]').textContent, 'F7');
     assert.match(tip.querySelector('[data-part="origin"]').textContent, /Backfilled/);
-    assert.equal(tip.querySelector('[data-part="asked-in"]'), null, 'the asked-in line is on the row, not repeated in the tip');
-    assert.equal(tip.querySelector('[data-part="hits"]'), null, 'nor the hits');
+    assert.deepEqual([...tip.querySelectorAll('[data-part]')].map(e => e.dataset.part), ['meta', 'n', 'when', 'origin', 'ask'],
+      'neither where it was asked nor the hits, which are on the row');
     assert.equal(tip.querySelectorAll('a').length, 0);
     d.findTipShut();
   } finally { host.remove(); }
@@ -231,11 +233,10 @@ test('a floor link opens in the app where the app has a place for it', async () 
 test('the seat emoji map reads every standing seat start', async () => {
   const { host, d } = await mount();
   try {
-    d._estate = () => null;
     const rows = [{ spawned: [['session_s1', '🔎 Search', ['standing', 'search'], '2026-11-01'], ['session_s2', '🗂️ Alignment', ['program-session'], '2026-11-02'],
                               ['session_s3', 'A worker', ['worker'], '2026-11-03'], ['session_s4', '🔍 Search', ['standing'], '2026-12-01']] },
                   { id: 'aaaa1111', agent: 'https://claude.ai/code/session_s2' }, { id: 'bbbb2222', agent: 'https://claude.ai/code/session_s3' }];
-    const seats = await d._findSeats({ get: async () => ({ text: JSON.stringify({ rows }) }) });
+    const seats = d._seatsOf(rows, {});
     assert.deepEqual({ ...seats }, { search: '🔍', alignment: '🗂️' });
     assert.deepEqual({ ...seats.bySession }, { session_s1: '🔎', session_s2: '🗂️', session_s4: '🔍', aaaa1111: '🗂️' },
       "by seat session key, and by the short of the row whose agent is that key; a worker's session has none");
@@ -249,12 +250,11 @@ test('the seat emoji map reads every standing seat start', async () => {
 test('a declared standing session keeps its emoji and its name, whoever started it', async () => {
   const { host, d } = await mount();
   try {
-    d._estate = () => null;
     const rows = [{ spawned: [['session_s1', '🧱 Code', ['program-session'], '2026-11-01']] },
                   { id: 'aaaa1111', agent: 'https://claude.ai/code/session_s1' }, { id: 'bbbb2222', agent: 'https://claude.ai/code/session_b1' }];
     const config = { programs: [{ name: 'code', label: 'Code', emoji: '⚙️', session: 'session_s1' }, { name: 'none', emoji: '🚫' }],
                      standing: [{ name: 'bach', label: 'Bach', emoji: '🎼', session: 'session_b1' }] };
-    const seats = await d._findSeats({ get: async (p) => ({ text: JSON.stringify(p === '.web-tools.json' ? config : { rows }) }) });
+    const seats = d._seatsOf(rows, config);
     assert.deepEqual({ ...seats }, { code: '⚙️', bach: '🎼' });
     const mark = (it) => { const a = d._askedMark(window.Lists.askedIn(it), seats); return [a.emoji, a.tip]; };
     assert.deepEqual(mark({ session: 'bbbb2222' }), ['🎼', 'Asked in Bach'], 'an entry that names no seat still shows it');
@@ -270,17 +270,73 @@ test('a declared standing session keeps its emoji and its name, whoever started 
 test('a find an address names is listed, rung and its panel-tip pinned, though older than the newest', async () => {
   const { host, d } = await mount();
   try {
+    github(window, files({ finds: { items: ITEMS } }));
     d._savedToken = () => 'token';
-    d._age = () => '5m';
-    window.Lists.read = async () => ({ header: {}, items: ITEMS });
+    window.GH.agoShort = () => '5m';
     d.FLOOR_FINDS = 1;
     const pinned = [];
     d.findTipToggle = (f) => { pinned.push(f.id); };
     d.floorAddress({ tab: 'finds', find: 'f-old' });
-    await tick(3); await new Promise(r => setTimeout(r, 30)); await tick(2);
+    await until(() => pinned.length, 'the panel-tip');
     const rows = [...host.querySelectorAll('[data-fab-floor-list="finds"] [data-fab-find]')];
     assert.deepEqual(rows.map(r => r.dataset.fabFind), ['f-new', 'f-old'], 'the named find joins the newest one');
     assert.equal(tab(host).floorFindAt, 'f-old');
     assert.deepEqual(pinned, ['f-old']);
   } finally { host.remove(); }
+});
+
+// ── A later visit ───────────────────────────────────────────────────────────
+const visit = async () => {
+  const { host, d } = await mount();
+  d._savedToken = () => 'token';
+  d._findSeats = async () => ({});
+  d.openFloor('finds');
+  await until(() => host.querySelector('[data-fab-floor-part="finds"]'), 'the tab');
+  return { host, d, rows: () => [...host.querySelectorAll('[data-fab-find]')],
+           note: () => { const n = host.querySelector('[data-fab-floor-note]'); return n.style.display === 'none' ? '' : n.textContent; },
+           // The read over, and the frame x-show hides the age on.
+           quiet: async () => { await tick(2); await until(() => !d.floorLoading, 'the read'); await new Promise(r => window.requestAnimationFrame(r)); await tick(1); } };
+};
+
+test('a later visit shows the finds at once with their age, and asks for no state that is final', async () => {
+  window.localStorage.clear();
+  const g = holds(ASKED), first = await visit();
+  await first.quiet(); first.host.remove(); await tick(2);
+  assert.deepEqual(g.marks.sort(), ['pulls/823', 'pulls/824', 'tracker/inquiries/finds-log-0td19o.md']);
+  const gate = later();
+  g.wait = gate.wait; g.reads.length = g.marks.length = 0;
+  const v = await visit();
+  try {
+    await until(() => v.rows().length === 2 && v.note(), 'the kept rows');
+    assert.equal(v.note(), 'as of 2h ago');
+    const was = v.rows();
+    await until(() => v.d.findHitState['https://github.com/mehrlander/web-tools/pull/823']?.label === 'merged', 'the merge, kept');
+    gate.go(); await v.quiet();
+    assert.equal(v.note(), '');
+    assert.deepEqual(v.rows(), was);
+    assert.deepEqual(g.reads, ['git/trees/main:lists']);
+    assert.deepEqual(g.marks.sort(), ['pulls/824', 'tracker/inquiries/finds-log-0td19o.md'], 'an open pull request and a record can change');
+  } finally { v.host.remove(); }
+});
+
+test('a row\'s states are read once it is on screen, and one that does not read is noted', async () => {
+  window.localStorage.clear();
+  let see;
+  const watched = [];
+  window.IntersectionObserver = class { constructor(fn) { see = (el) => fn([{ isIntersecting: true, target: el }]); } observe(el) { watched.push(el); } unobserve() {} disconnect() {} };
+  const notes = [], note = window.__note;
+  window.__note = (e, how) => notes.push(how.why);
+  const g = holds(ASKED), v = await visit();
+  try {
+    await v.quiet();
+    assert.deepEqual([watched.length, g.marks], [2, []], 'both rows are drawn, and nothing is asked for them');
+    const get = window.GH.prototype.get;
+    window.GH.prototype.get = async () => { throw Object.assign(new Error('GitHub Error 500'), { status: 500 }); };
+    see(v.rows().find(r => r.dataset.fabFind === 'f-ask'));
+    await until(() => g.marks.includes('pulls/824'), 'its pull requests');
+    const said = () => notes.find(n => n.startsWith('No state is shown'));
+    await until(said, 'the note');
+    window.GH.prototype.get = get;
+    assert.match(said(), /^No state is shown for .*finds-log-0td19o\.md$/);
+  } finally { delete window.IntersectionObserver; window.__note = note; v.host.remove(); }
 });

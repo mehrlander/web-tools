@@ -6,7 +6,7 @@
 // sha.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, STATE_FILES } from './bootstrap.mjs';
 
 const MAIN = 'Which folder a new code file goes in, and the one rule that admits it.\n\n'
   + 'Attachment decides, not portability or reach.\n\nA short line.\n';
@@ -27,19 +27,19 @@ const CALLS = [
   call('c2', 'mehrlander/web-tools@codex/layers-pass:docs/code-layers.md', '22222222', {
     edits: [{ from: 'Attachment decides, not portability or reach.', to: 'Attachment decides; portability does not.' }] }),
   // A cut: main still holds `from`, so a `to` that is only `from` shortened
-  // has not landed.
+  // has not landed, however long it is.
   call('c3', 'mehrlander/web-tools@docs/docs:docs/code-layers.md', '33333333', {
-    edits: [{ from: 'Attachment decides, not portability or reach.', to: 'Attachment decides' }] }),
+    edits: [{ from: 'Attachment decides, not portability or reach.', to: 'Attachment decides, not portability' }] }),
   call('c4', 'mehrlander/web-tools@docs/docs:docs/small.md', '11111111', { edits: [{ from: 'one', to: 'one two' }] }),
 ];
 const INDEX = { repos: { 'mehrlander/web-tools': { dirs: { docs: { 'code-layers.md': [2000, 'aaaa11112222'], 'small.md': [500, 'bbbb11112222'] } } } } };
 const ACTIVITY = { 'mehrlander/web-tools': { openPRs: [], branchPRs: [{ head: 'codex/layers-pass', number: 77, state: 'merged', title: 'Layers' }] } };
-const SESSIONS = { 11111111: { ask: 'Tighten the code layers page', agent: 'session_01AbC' } };
+const SESSIONS = { 11111111: { ask: 'Tighten the code layers page', agent: 'session_01AbC' }, 22222222: { ask: 'Shorten the layers page' } };
 
 const reads = [];
 const { window } = makeWindow({ html: `<!doctype html><html><body><div id="d" x-data="docsHeld(window.cfg)"></div></body></html>` });
 window.TOKEN = 'tkn';
-window.cfg = { activity: () => ACTIVITY, registry: () => 'me/store', sessions: () => SESSIONS };
+window.cfg = { select: () => {}, registry: () => 'me/store', sessions: () => SESSIONS };
 window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 // The Docs view's held items are doc-release records (kits/doc-releases.js).
 window.DocReleases = { list: async () => CALLS, href: (c) => 'page#' + c.id };
@@ -49,9 +49,11 @@ window.DocAuthors = { resolve: (_index, _repo, path, ref) => ({
 }) };
 window.GH = class {
   static FRESH = {};
+  static ago = () => '9d ago';
   constructor(o) { this.repo = o.repo; this.ref = o.ref; }
   async get(path) {
     if (path === 'state/docs.json') return { text: JSON.stringify(INDEX) };
+    if (path === 'state/activity.json') return { text: JSON.stringify({ repos: ACTIVITY }) };
     if (this.repo === 'mehrlander/web-tools' && this.ref === 'main' && path === 'docs/code-layers.md') { reads.push(path); return { text: MAIN }; }
     if (this.repo === 'mehrlander/web-tools' && this.ref === 'main' && path === 'docs/small.md') { reads.push(path); return { text: 'one\n' }; }
     throw Object.assign(new Error('no'), { status: 404 });
@@ -59,8 +61,8 @@ window.GH = class {
   async req() { throw new Error('no'); }
 };
 window.RepoAddress = { github: { pull: (r, n) => 'pr', blob: (r, ref, p) => 'blob' } };
-const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
-  'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/alpineComponents/docs-held.js']);
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', ...STATE_FILES, 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
+  'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/kits/call-answer.js', 'lib/alpineComponents/docs-held.js']);
 const el = window.document.getElementById('d');
 const data = Alpine.$data(el);
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
@@ -86,11 +88,11 @@ test('a row counts its landed edits, names them in the tip, and has no Stale fla
   const mark = rowEl('c1').querySelector('[data-docs-landed]');
   assert.equal(mark.textContent.trim(), '2');
   assert.equal(mark.getAttribute('data-title-tip-lead'), 'Already on main');
-  assert.ok(!data.rows.some((r) => r.flags.some((f) => f.key === 'stale')), 'the hourglass is gone');
+  assert.deepEqual(data.rows.flatMap((r) => Array.from(r.flags, (f) => f.key)), [], 'a landed or moved edit raises no flag');
 });
 
 test('a working branch\'s pull request state stays as detail in the sessions panel; a folder branch\'s does not', () => {
-  assert.equal(rowEl('c2').querySelector('[data-docs-flag]'), null, 'no branch flag on the row');
+  assert.equal(rowEl('c2').querySelector('[data-docs-flag]'), null, 'no flag on the row');
   const panel = row('c1').sessions.flatMap((s) => s.calls);
   assert.equal(panel.find((k) => k.id === 'c2').prNote, 'pull request #77 merged, none open');
   assert.equal(panel.find((k) => k.id === 'c1').prNote, '', 'docs/docs outlives its pull requests');
@@ -164,15 +166,14 @@ test('the size: main\'s words on the list\'s scale, a call\'s words out and in a
   // c1: 2000 words on main; the widest row is 2000 plus a call's additions.
   assert.ok(big.w > 95 && big.w <= 100, 'the widest row fills the bar');
   assert.ok(Math.abs(small.w - 100 * 501 / data.barMax) < 0.2, 'a smaller document on the same scale');
-  assert.equal(big.text, '2.0k');
+  assert.equal(big.text, '2k');
   assert.equal(small.text, '500');
   assert.ok(big.del > 0 && big.add > 0 && Math.abs(big.kept + big.del + big.add - 100) < 0.2, 'kept, out and in fill the document');
   assert.match(big.tip, /^2,000 words on main; this call takes \d+ out and puts \d+ in$/);
   assert.deepEqual(Array.from(big.segs, (x) => x.add), [false, true]);
   assert.ok(big.segs[0].l < big.w - big.segs[0].w - big.segs[1].w, 'where the edit sits, not at the bar\'s end');
-  assert.equal(window.DocsHeld.compact(15400), '15k');
   const fig = rowEl('c1').querySelector('[data-docs-size]');
-  assert.equal(fig.textContent.trim(), '2.0k', 'the row shows the size as a figure');
+  assert.equal(fig.textContent.trim(), '2k', 'the row shows the size as a figure');
   assert.equal(fig.getAttribute('data-title-tip'), big.tip, 'the full count and the call\'s words are in its tip');
 });
 
@@ -184,7 +185,7 @@ test('every row draws the same marks once: one size figure, one sessions mark, t
     assert.equal(r.querySelectorAll('[data-docs-sessions]').length, 1, 'one sessions mark a row');
     const t = r.querySelector('[data-part="title"]');
     assert.equal(t.textContent.trim(), t.querySelector('[data-docs-name]').textContent.trim(), 'no branch beside the name');
-    assert.equal(r.querySelector('[data-docs-flag="offbranch"], [data-docs-flag="double"]'), null, 'no offbranch or double flag');
+    assert.equal(r.querySelector('[data-docs-flag]'), null, 'no flag for its branch or its second holder');
   }
   const c1 = el.querySelector('[data-docs-row="c1"]');
   assert.equal(c1.querySelector('[data-docs-landed]').textContent.trim(), '2', 'the landed count');
@@ -193,4 +194,18 @@ test('every row draws the same marks once: one size figure, one sessions mark, t
   assert.equal(c1.querySelector('[data-docs-authors]').getAttribute('data-title-tip-lead'), 'File contributors', 'a tap on the cascade names them');
   assert.match(c1.querySelector('[data-docs-authors]').getAttribute('aria-label'), /File contributions indexed at docs\/docs/);
   assert.deepEqual(Array.from(row('c4').authors), ['gemini', 'unknown'], 'the Claude holder does not become the file author; partial coverage remains unknown');
+});
+
+test('a held row marks what sets it apart: no size, no lone session, no critic pass; a repository where a group mixes them', () => {
+  const shown = (id, sel) => { const e = rowEl(id).querySelector(sel); return e.style.display !== 'none' && !e.classList.contains('invisible'); };
+  assert.equal(shown('c1', '[data-docs-size]'), false, 'the size of its change alone');
+  assert.equal(shown('c1', '[data-docs-sessions]'), true, 'three sessions hold it');
+  assert.equal(shown('c4', '[data-docs-sessions]'), false, 'one session does');
+  assert.equal(shown('c1', '[data-docs-verdict]'), !row('c1').verdict.pass, 'a mark only where the critic did not pass it');
+  assert.ok(!data.callFacts({ ...CALLS[0], review: null }).verdict.pass, 'no run recorded is marked');
+  const facts = (verdict) => data.callFacts({ ...CALLS[0], review: { runs: [{ verdict }] } }).verdict;
+  assert.equal(facts('pass').pass, true, 'a pass goes unmarked');
+  assert.ok(!facts('fail').pass);
+  assert.equal(shown('c1', '[data-docs-repo]'), false, 'one repository in the group');
+  assert.equal(data.spansRepos({ rows: [{ repo: 'a/x' }, { repo: 'a/y' }] }), true);
 });

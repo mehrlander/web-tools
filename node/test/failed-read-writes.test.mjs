@@ -10,17 +10,19 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { runLib } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { makeShell } from './shell.mjs';
 
 const read = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
 const fails = (status, message = 'no answer') => Object.assign(new Error(message), { status });
-const FAILURES = [['a dropped connection', fails(0)], ['a refused read', fails(403)], ['a file that is not JSON', new SyntaxError('Unexpected end of JSON input')]];
+const FAILURES = [['a dropped connection', fails(0)], ['a refused read', fails(403)], ['a file that is not JSON', '{"items": [{"from": "old"}']];
 
 test('no code takes a failure with status 0 for a missing file', () => {
   const files = execFileSync('git', ['-C', repoRoot, 'ls-files', 'lib', 'app/index.html', 'pages', 'userscripts'], { encoding: 'utf8' })
     .split('\n').filter((f) => /\.(js|html)$/.test(f));
   const found = files.flatMap((f) => read(f).split('\n').map((l, i) => [f + ':' + (i + 1), l]))
-    .filter(([, l]) => /\b(\w+)\?*\.status\s*&&\s*\1\.status\s*!==\s*404/.test(l)).map(([at]) => at);
+    .filter(([, l]) => /\b(\w+)\??\.status\s*&&\s*\1\??\.status\s*!==\s*404|\b(\w+)\??\.status\s*!==\s*404\s*&&\s*\2\??\.status\b(?!\s*[!=<>])/.test(l)).map(([at]) => at);
   assert.deepEqual(found, [], 'write `e?.status !== 404`: a dropped connection has the status 0');
 });
 
@@ -38,8 +40,8 @@ test('Dictate adds an autocorrect entry to the list it read', async () => {
   assert.deepEqual((await change(JSON.stringify({ items: [{ from: 'old' }] }))).saves, [['old', 'new']]);
   assert.deepEqual((await change(fails(404))).saves, [['new']], 'a list not begun starts with the entry');
 });
-for (const [what, e] of FAILURES) test('Dictate saves no autocorrect list after ' + what, async () => {
-  const { saves, said } = await change(e);
+for (const [what, answer] of FAILURES) test('Dictate saves no autocorrect list after ' + what, async () => {
+  const { saves, said } = await change(answer);
   assert.deepEqual(saves, []);
   assert.match(said[0], /Not saved/);
 });
@@ -56,8 +58,39 @@ test('a fold starts from the stored file, or from nothing on a 404', async () =>
   assert.deepEqual(await shellReading('{"runs":{"a":1}}')(), { doc: { runs: { a: 1 } }, sha: 's1' });
   assert.equal(await shellReading(fails(404))(), null);
 });
-for (const [what, e] of FAILURES) test('a fold does not begin after ' + what, async () => {
-  await assert.rejects(shellReading(e), (got) => got === e);
+for (const [what, answer] of FAILURES) test('a fold does not begin after ' + what, async () => {
+  await assert.rejects(shellReading(answer), (e) => e === answer || e.name === 'SyntaxError');
+});
+// A shell over a stored file that another device saves while the first fold is made.
+const LOG = 'state/calls.json';
+async function overtaken(then) {
+  const { shell, win } = makeShell(), folds = [];
+  const gh = fakeGH({ files: { [LOG]: { runs: { a: 1 } } } });
+  Object.assign(win, { GH: gh.GH, TOKEN: 't' });
+  runLib(win, 'lib/kits/last-write.js');
+  const got = await shell.saveFold(shell.registry(), LOG, (held) => {
+    folds.push(held);
+    if (folds.length === 1) gh.files[LOG] = then;
+    return { runs: { ...held.runs, mine: folds.length } };
+  }, 'log').catch((e) => e);
+  return { gh, got, folds };
+}
+test('a save that another one overtook is folded again onto what that one left', async () => {
+  const { gh, got, folds } = await overtaken({ runs: { a: 1, theirs: 2 } });
+  assert.deepEqual(folds, [{ runs: { a: 1 } }, { runs: { a: 1, theirs: 2 } }]);
+  assert.deepEqual(gh.writes.map((w) => w.value), [{ runs: { a: 1, theirs: 2, mine: 2 } }], 'and nothing was put over it');
+  assert.deepEqual([got.saved, got.doc], [true, gh.writes[0].value]);
+});
+test('a read that fails after a conflict ends the save with nothing saved', async () => {
+  const { gh, got } = await overtaken(403);
+  assert.equal(got.status, 403);
+  assert.deepEqual(gh.writes, []);
+});
+test('a fold with nothing to save saves nothing and gives the file as it is', async () => {
+  const { shell, win } = makeShell(), gh = fakeGH({ files: { [LOG]: { runs: {} } } });
+  win.GH = gh.GH;
+  const got = await shell.saveFold(shell.registry(), LOG, () => null, 'log');
+  assert.deepEqual([got.saved, got.doc, gh.writes], [false, { runs: {} }, []]);
 });
 test('a crawl that cannot begin says why', async () => {
   const { shell, win } = makeShell();
@@ -67,5 +100,5 @@ test('a crawl that cannot begin says why', async () => {
   globalThis.localStorage ||= { getItem: () => null, setItem() {} };
   const got = await shell.refreshConfigCache(true);
   assert.equal(got.error, 'API rate limit exceeded');
-  assert.equal(notes.length, 1);
+  assert.equal(notes.at(-1), 'The config cache refresh stopped before it saved anything');
 });

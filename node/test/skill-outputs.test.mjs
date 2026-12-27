@@ -1,19 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
 
-function loadKit() {
-  const src = readFileSync(path.join(repoRoot, 'lib/kits/skill-outputs.js'), 'utf8');
-  const ctx = { window: {}, URLSearchParams };
-  vm.createContext(ctx);
-  vm.runInContext(src, ctx, { filename: 'lib/kits/skill-outputs.js' });
-  return ctx.window.SkillOutputs;
-}
-
-const SO = loadKit();
+const SO = loadKit('skill-outputs').SkillOutputs;
 
 test('sortRunDirs orders dated folders newest first and excludes dotfiles', () => {
   assert.deepEqual(
@@ -60,6 +49,9 @@ test('normalizeManifest falls back to index.html, diff.html, html, or json when 
 
   const b3 = SO.normalizeManifest(null, { skill: 'passage-reading', folder: '2026-12-18-read', files: ['reading.json', 'notes.md'] });
   assert.equal(b3.entry, 'reading.json');
+
+  const b4 = SO.normalizeManifest(null, { skill: 'passage-reading', folder: '2026-12-18-read', files: ['notes.md', 'data.json', 'page.html'] });
+  assert.equal(b4.entry, 'page.html');
 });
 
 test('outputHref builds in-app links for HTML and JSON entries and empty string for Markdown', () => {

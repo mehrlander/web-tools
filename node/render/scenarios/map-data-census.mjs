@@ -21,7 +21,7 @@ export default async (page, { repoRoot }) => {
   }, null, { timeout: 30000 });
   const inventory = await page.evaluate(() => {
     const data = Alpine.$data(document.querySelector('[data-map-part="registries"]'));
-    return { authed: data.hasToken(), error: data.dataErr,
+    return { authed: data.hasToken(), error: data.dataErrors.join('; '),
       sources: data.dataCensus.map(s => ({ repo: s.repo, ref: s.ref, state: s.state, files: s.files.length })),
       tables: data.tableShown.length, drawn: document.querySelectorAll('[data-map-tables] [data-table]').length };
   });

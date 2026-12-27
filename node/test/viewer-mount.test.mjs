@@ -19,9 +19,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, readerSettles, repoRoot, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, readerSettles, runLib, startAlpine, tick, until } from './bootstrap.mjs';
+import { joinViewKits } from './viewer-source.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -36,6 +35,7 @@ const Alpine = await startAlpine(window, [
   'lib/alpineComponents/viewer.js',
 ]);
 
+await joinViewKits(window);
 const R = window.ViewRegistry;
 const doc = window.document;
 const data = Alpine.$data(doc.getElementById('v'));
@@ -47,6 +47,8 @@ let plan = 'hold';
 let release = null;
 let started = 0;
 const seen = [];
+const mounted = (n) => until(() => started === n, 'the module to mount');
+const frame = () => new Promise((r) => window.requestAnimationFrame(r));
 
 R.modules.unshift({
   id: 'probe', label: 'Probe', icon: 'ph-bug',
@@ -73,9 +75,8 @@ test('show() does not resolve until the module has finished mounting', async () 
   let settled = false;
   const shown = data.show('a.probe', 'x', { local: true }).then(() => { settled = true; });
 
-  // Far past the $nextTick the mount used to be fired and forgotten on.
-  await tick(6);
-  assert.equal(started, 1, 'the module never mounted');
+  await mounted(1);
+  await tick();
   assert.equal(settled, false, 'show() resolved while the mount was still running');
   assert.equal(root.__probe, undefined, 'the mount published before it was allowed to');
 
@@ -103,8 +104,9 @@ test('the pane is visible while the module works, not held behind the spinner', 
   // hide every module's own progress message behind this spinner.
   plan = 'hold';
   release = null;
-  const shown = data.show('c.probe', 'x', { local: true });
-  await tick(6);
+  const n = started, shown = data.show('c.probe', 'x', { local: true });
+  await mounted(n + 1);
+  await tick();
   assert.equal(data.viewLoading, false, 'the spinner is still up during the mount');
   release();
   await shown;
@@ -128,8 +130,8 @@ test('a mount a later show() overtook is told it no longer holds the viewer', as
   plan = 'hold';
   release = null;
   seen.length = 0;
-  const slow = data.show('slow.probe', 'x', { local: true });
-  await tick(6);
+  const n = started, slow = data.show('slow.probe', 'x', { local: true });
+  await mounted(n + 1);
   const free = release;
   assert.equal(seen[0].alive(), true, 'the mount under way holds it');
   plan = 'quick';
@@ -164,6 +166,7 @@ window.xlsxKit = {
     s2: { name: 'Beta', index: 1, cellCount: 1 },
     s3: { name: 'Gamma', index: 2, cellCount: 1 },
   } } }),
+  sheetsInOrder: (xl) => Object.entries(xl.sheets).map(([key, s]) => ({ key, s })),
   sheetRows: (s) => [{ sheet: s.name }],
   // Enough shape for drawSheet to build a one-cell table; the kit's own tests
   // hold the layout itself.
@@ -174,7 +177,7 @@ window.xlsxKit = {
     maxCol: 0, freeze: null, truncated: null, empty: false,
   }),
   cellStyle: () => null,
-  colLetter: () => 'A',
+  colLetter: () => 'A', colIndex: () => 0,
 };
 
 // gh-api.js's byte decoder, as Node answers it; the viewer reads a data URI's
@@ -200,7 +203,6 @@ test('a workbook opens on the sheet render with its first sheet drawn', async ()
 test('the grid publishes the same sheets when a reader switches to it', async () => {
   await wbData.show('book.xlsx', XLSX_URI, { local: true });
   await wbData.switchMode('xlsx');
-  await tick(6);
   assert.deepEqual(tabs().map(b => b.textContent), ['Alpha', 'Beta', 'Gamma']);
   assert.deepEqual(Array.from(wbRoot.__sheets.list, s => s.name), ['Alpha', 'Beta', 'Gamma'],
     "a host's deck must survive the reader changing mode");
@@ -216,28 +218,21 @@ test('a sheet chosen the moment show() resolves is not overwritten', async () =>
   // that still opens its first sheet on a frame.
   for (const mode of ['sheet', 'xlsx']) {
     await wbData.show('book.xlsx', XLSX_URI, { local: true });
-    if (wbData.mode !== mode) { await wbData.switchMode(mode); await tick(6); }
+    if (wbData.mode !== mode) { await wbData.switchMode(mode); }
     wbRoot.__sheets.show(2);
-    await tick(6);
+    await frame();
     assert.equal(activeTab(), 2, `${mode}: the mount drew over the sheet the host asked for`);
   }
 });
 
 test('the grid has its first sheet drawn when switchMode resolves, and a frame cannot overwrite a later pick', async () => {
-  // No tick between switchMode and the pick, and a wait longer than jsdom's
-  // ~16ms frame afterwards: tick(6) is shorter than a frame, so a mount that
-  // still opened sheet 0 on a frame would pass the test above unnoticed.
+  // No wait between switchMode and the pick, and a frame afterwards.
   await wbData.show('book.xlsx', XLSX_URI, { local: true });
   await wbData.switchMode('xlsx');
   assert.equal(activeTab(), 0, 'the first sheet is drawn by the time switchMode resolves');
   wbRoot.__sheets.show(2);
-  await new Promise(r => setTimeout(r, 50));
+  await frame();
   assert.equal(activeTab(), 2, 'a frame after the mount drew over the sheet the host asked for');
-});
-
-test('mounting stayed quiet apart from the failure it was told to report', () => {
-  const noise = problems.filter(([, m]) => !/probe module failed to mount/.test(String(m)));
-  assert.deepEqual(noise, []);
 });
 
 // ── selection and the inspector band ─────────────────────────────────────────
@@ -251,7 +246,7 @@ test('mounting stayed quiet apart from the failure it was told to report', () =>
 
 test('a tap selects and the band reads the cell; rows, columns and ranges read as ranges', () => {
   const kit = window.xlsxKit;
-  const was = { sheetLayout: kit.sheetLayout, colLetter: kit.colLetter, formulaText: kit.formulaText, formulaFor: kit.formulaFor, cellFormat: kit.cellFormat };
+  const was = { sheetLayout: kit.sheetLayout, colLetter: kit.colLetter, colIndex: kit.colIndex, formulaText: kit.formulaText, formulaFor: kit.formulaFor, cellFormat: kit.cellFormat };
   const cell = (col, text, o = {}) => ({ col, text, numeric: false, style: null, raw: null,
     colSpan: 1, rowSpan: 1, spillLeft: 0, spillRight: 0, ...o });
   const layout = {
@@ -270,7 +265,7 @@ test('a tap selects and the band reads the cell; rows, columns and ranges read a
   Object.assign(kit, {
     formulaFor: (s, row, col) => typeof row?.formulas?.[col] === 'string' ? '=' + row.formulas[col] : '',
     sheetLayout: () => layout,
-    colLetter: (n) => String.fromCharCode(65 + n),
+    colLetter: (n) => String.fromCharCode(65 + n), colIndex: (a) => a.charCodeAt(0) - 65,
     formulaText: (s, row, col) => typeof row?.formulas?.[col] === 'string' ? '=' + row.formulas[col] : '',
     cellFormat: () => null,
   });
@@ -379,7 +374,7 @@ test('an arrow into a merged block lands on that block, not on another beside it
   const sheet = { merges: [{ r1: 1, c1: 0, r2: 2, c2: 0 }, { r1: 1, c1: 2, r2: 2, c2: 2 }],
     rows: [{ row: 1, cells: { 0: 'Left', 1: 'x', 2: 'Right' } }, { row: 2, cells: { 1: 'y' } }] };
   Object.assign(kit, {
-    colLetter: (n) => String.fromCharCode(65 + n), formulaText: () => '', formulaFor: () => '', cellFormat: () => null,
+    colLetter: (n) => String.fromCharCode(65 + n), colIndex: (a) => a.charCodeAt(0) - 65, formulaText: () => '', formulaFor: () => '', cellFormat: () => null,
     sheetLayout: () => ({ cols: [0, 1, 2].map(index => ({ index, width: 64 })), maxCol: 2, freeze: null, truncated: null, empty: false,
       rows: [{ row: 1, height: 20, cells: [cell(0, 'Left', 2), cell(1, 'x'), cell(2, 'Right', 2)] }, { row: 2, height: 20, cells: [cell(1, 'y')] }] }),
   });
@@ -397,6 +392,39 @@ test('an arrow into a merged block lands on that block, not on another beside it
     };
     assert.equal(from('B2', 'ArrowRight'), 'C1:C2');
     assert.equal(from('B2', 'ArrowLeft'), 'A1:A2');
+  } finally { root.remove(); window.xlsxKit = was; }
+});
+
+test('the arrows step over folded rows and hidden columns, and onto them once shown', () => {
+  const kit = window.xlsxKit, was = { ...kit };
+  const cell = (col, text) => ({ col, text, rowSpan: 1, colSpan: 1, numeric: false, style: null, raw: null, spillLeft: 0, spillRight: 0 });
+  const nums = [1, 2, 3, 4], cols = [0, 1, 2], text = (r, c) => 'abc'[c] + r;
+  const sheet = { merges: [], rows: nums.map(row => ({ row, cells: Object.fromEntries(cols.map(c => [c, text(row, c)])) })) };
+  Object.assign(kit, {
+    colLetter: (n) => String.fromCharCode(65 + n), colIndex: (a) => a.charCodeAt(0) - 65, formulaText: () => '', formulaFor: () => '', cellFormat: () => null,
+    sheetLayout: () => ({ cols: [64, 0, 64].map((width, index) => ({ index, width })), maxCol: 2, freeze: null, truncated: null, empty: false,
+      outline: { levels: 1, summaryBelow: true, groups: [{ level: 1, r1: 2, r2: 3, summary: 4, collapsed: true }] },
+      rows: nums.map(row => ({ row, height: 20, hidden: row === 2 || row === 3, cells: cols.map(c => cell(c, text(row, c))) })) }),
+  });
+  const root = doc.createElement('div'), pane = doc.createElement('div');
+  try {
+    root.append(pane); doc.body.append(root);
+    root.getBoundingClientRect = () => ({ width: 300, height: 200, left: 0, right: 300, top: 0, bottom: 200 });
+    const drawn = R.drawSheet(sheet, {}, 'k');
+    pane.append(drawn);
+    const sel = R.mountSheetSelect(root, pane, () => ({ s: sheet, xl: {}, layout: drawn.__layout, name: 'Data' }));
+    const from = (a, key, o = {}) => {
+      sel.select(pane.querySelector(`td[data-c="${a}"]`));
+      doc.body.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...o }));
+      return sel.range().address;
+    };
+    assert.equal(from('A1', 'ArrowDown'), 'A4');
+    assert.equal(from('A4', 'ArrowUp'), 'A1');
+    assert.equal(from('A1', 'ArrowRight'), 'C1');
+    assert.equal(from('C1', 'ArrowLeft', { ctrlKey: true }), 'A1');
+    assert.equal(from('A4', 'ArrowDown'), 'A4', 'the last row is a wall');
+    pane.querySelector('.xl-ol-btn').click();
+    assert.equal(from('A1', 'ArrowDown'), 'A2', 'the group unfolded');
   } finally { root.remove(); window.xlsxKit = was; }
 });
 
@@ -446,19 +474,22 @@ test('drawSheet draws an external link as an anchor and an internal one for loca
 test('Prism is told where its languages are as it arrives, and a pane draws without its autoloader', async () => {
   const code = R.modules.find(m => m.id === 'code'), add = doc.head.appendChild;
   const was = window.Prism;
+  const root = doc.createElement('div');
+  root.innerHTML = '<code></code>';
+  const box = root.firstElementChild;
   let coloured = 0;
   try {
     doc.head.appendChild = (el) => {
-      window.Prism = { plugins: { autoloader: { languages_path: 'read off the script' } }, highlightAll: () => coloured++ };
+      window.Prism = { plugins: { autoloader: { languages_path: 'read off the script' } }, highlightElement: (el) => { assert.equal(el, box); coloured++; } };
       el.onload();
       return el;
     };
     await realLoadAsset.call(R, 'https://cdn.example/prism.min.js,prism-autoloader.min.js');
     assert.equal(window.Prism.plugins.autoloader.languages_path, 'https://cdn.jsdelivr.net/npm/prismjs/components/');
     // A core another script loaded, with no autoloader.
-    window.Prism = { plugins: {}, highlightAll: () => coloured++ };
-    code.after({ name: 'a.js', ext: 'js', content: 'let a;' }, { alive: () => false, root: doc.body });
-    assert.equal(coloured, 1);
+    window.Prism = { plugins: {}, highlightElement: (el) => { assert.equal(el, box); coloured++; } };
+    code.after({ name: 'a.js', ext: 'js', content: 'let a;' }, { alive: () => false, root });
+    assert.equal(coloured, 1, 'its own box, and nothing else on the page');
   } finally { doc.head.appendChild = add; window.Prism = was; }
 });
 
@@ -483,10 +514,9 @@ async function workbook(file, load) {
              pane: await readerSettles(wbRoot.querySelector('[data-sheet="root"]')), said };
   } finally { window.gh = was.gh; window.TOKEN = was.token; Alpine.store('toast', was.toast); }
 }
-const run = (p) => { new window.Function(readFileSync(path.join(repoRoot, 'lib', p), 'utf8'))(); };
+const run = (p) => runLib(window, 'lib/' + p);
 
 test('a workbook from a repo offers its range notes, and a local one has none to offer', async () => {
-  new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))();
   assert.match((await workbook({ repo: 'me/one' }, async (p) => { if (NOTE_KITS.includes(p)) run(p); })).controls, /range notes/i);
   const local = await workbook({ local: true }, async () => {});
   assert.doesNotMatch(local.controls + local.pane, /range notes/i);
@@ -526,7 +556,7 @@ test('notes that could not be read are not "No range notes yet"', async () => {
     assert.equal(failed.strip, said);
     assert.ok(failed.panel.endsWith(said), failed.panel);
     assert.match(failed.controls, /\[Could not read the range notes: 403/);
-    assert.deepEqual(noted, [['403: API rate limit exceeded', 'alpineComponents/viewer.js']]);
+    assert.deepEqual(noted, [['403: API rate limit exceeded', 'kits/viewer-sheet.js']]);
     // A note filed from another view reads the store again, and the failure goes.
     window.dispatchEvent(new window.CustomEvent('notes:changed', { detail: { repo: 'mehrlander/web-tools-private', notes: [] } }));
     assert.equal(wbRoot.querySelector('[data-sheet="range-notes-strip"]').hidden, true);
@@ -535,4 +565,10 @@ test('notes that could not be read are not "No range notes yet"', async () => {
     assert.match(none.panel, /No range notes yet/, 'a store with no notes file has none');
     assert.equal(none.strip, '');
   } finally { window.GH = wasGH; delete window.__note; }
+});
+
+// Last, so it reads what every case above printed.
+test('mounting stayed quiet apart from the failure it was told to report', () => {
+  const noise = problems.filter(([, m]) => !/probe module failed to mount/.test(String(m)));
+  assert.deepEqual(noise, []);
 });

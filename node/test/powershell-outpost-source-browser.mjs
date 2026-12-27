@@ -51,15 +51,16 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><title>PowerShell
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5/daisyui.css">
-<script>
+<script src="/lib/vanilla-bundle.js"></script>
+<script type="module">import GH from "/lib/gh-api.js"; window.GH = GH;</script>
+<script defer src="/lib/gh-fetch.js"></script>
+<script type="module">
 window.__fixture = ${JSON.stringify(fixture).replace(/</g, '\\u003c')};
 window.__fixture.calls = [];
 window.TOKEN = 't';
 const __drafts = new Map(); window.persistence = { collection: () => ({ async find(m) { return [...__drafts.values()].filter(m); }, async put(r) { __drafts.set(r.id, r); return r; }, async delete(id) { __drafts.delete(id); } }) };
-window.GH = class {
-  static FRESH = { cache: 'no-store' };
-  static decodeBytes(b64) { return Uint8Array.from(atob(String(b64).replace(/\\s/g, '')), c => c.charCodeAt(0)); }
-  constructor(opts = {}) { this.repo = opts.repo; this.ref = opts.ref || 'main'; }
+window.GH = class extends window.GH {
+  constructor(opts = {}) { super({ ref: 'main', ...opts }); }
   async get(path) {
     const f = window.__fixture;
     f.calls.push({ method: 'GET', path, ref: this.ref });
@@ -72,7 +73,7 @@ window.GH = class {
     f.calls.push({ method: opts.method || 'GET', path, ref: this.ref });
     if (opts.method && opts.method !== 'GET') throw new Error('Browser verification forbids publication');
     if (path.startsWith('commits?')) return [{ sha: f.revision }];
-    if (path.startsWith('git/blobs/')) { const sha = path.slice(10); const p = Object.keys(f.blobs).find(k => f.blobs[k] === sha); if (p) return { sha, encoding: 'base64', content: btoa(unescape(encodeURIComponent(f.files[p]))) }; }
+    if (path.startsWith('git/blobs/')) { const sha = path.slice(10), p = Object.keys(f.blobs).find(k => f.blobs[k] === sha), text = p ? f.files[p] : Object.values(f.old).find(o => o.sha === sha)?.text; if (text !== undefined) return { sha, encoding: 'base64', content: btoa(unescape(encodeURIComponent(text))) }; }
     if (path.startsWith('git/trees/')) return { truncated: false, tree: Object.keys(f.files).map(p => ({ type: 'blob', path: p, sha: f.blobs[p], size: f.files[p].length })) };
     throw Object.assign(new Error('Not found'), { status: 404 });
   }
@@ -84,7 +85,7 @@ window.__app = { powershellOutpostItem: '', syncUrl() {}, goProject() {}, goStag
 document.addEventListener('alpine:init', () => Alpine.store('browser',
   { repo: window.__fixture.repo, ref: 'main', defaultRef: 'main', gh: new window.GH({ repo: window.__fixture.repo, ref: 'main' }) }));
 </script>
-${scripts.map(file => '<script src="/lib/' + file + '"></script>').join('\n')}
+${scripts.map(file => '<script defer src="/lib/' + file + '"></script>').join('\n')}
 <script defer src="/node_modules/alpinejs/dist/cdn.min.js"></script>
 </head><body class="p-4"><div id="mount" x-data="powershellOutpostView({ path: '${project}', powershellOutpost: '${project}/data/outpost.json' })"></div></body></html>`;
 
@@ -278,6 +279,18 @@ try {
     assert.equal(await view(() => window.__app.powershellOutpostTab), '', 'the tab the file opens on by itself is left out');
     await desk.page.locator('[data-detail-tabs] [data-tab=code]').click();
     await view(() => history.replaceState(null, '', location.pathname));
+  });
+  await check('a file that comes back with other text is not undone to the text it had', async () => {
+    const r = await desk.page.evaluate(async () => {
+      const host = document.body.appendChild(document.createElement('div')), seen = [];
+      const e = await PowerShellEditor.create(host, { value: '', path: 'a.ps1', onChange: t => seen.push(t) });
+      e.open('a', 'old\r\n', 'a.ps1'); e.open('b', 'other', 'b.ps1'); e.open('a', 'new\r\n', 'a.ps1'); e.command('undo');
+      const text = host.__editor.state.doc.toString();
+      host.__editor.dispatch({ changes: { from: 0, insert: 'x' } }); e.command('undo');
+      e.destroy(); host.remove();
+      return { text, seen };
+    });
+    assert.deepEqual(r, { text: 'new\n', seen: ['xnew\r\n', 'new\r\n'] });
   });
   await check('Edit in the pane writes a browser draft, and its menu offers the draft actions', async () => {
     await desk.select(B); await desk.settled();

@@ -1,6 +1,8 @@
 // Horizontal overflow probe for pages/xlsx-picker.html: the manifest table is
 // the one element wide enough to push the page sideways, and it is meant to
 // scroll inside its own container rather than move the body.
+//
+// test:browser: XLSX_FIXTURE=docs/examples/allotment-ledger.xlsx pages/xlsx-picker.html --width 390
 import load from './xlsx-picker-load.mjs';
 
 export default async function (page) {

@@ -6,7 +6,8 @@
 // reads answer per ref.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, readerSees, startAlpine, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 
 const LISTING = {
   main: { 'SKILL.md': 's1', 'CONVERSATION.md': 'c2', 'QUALIFIED-WRITING.md': 'q1' },
@@ -61,9 +62,10 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/branch-status.js',
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 const settle = () => new Promise(r => setTimeout(r, 0));
 const recent = new Date(Date.now() - 3600e3).toISOString();
 const row = (defaultAt, ended = recent) => ({ id: 'x', defaultAt, started: ended, ended });
@@ -162,7 +164,7 @@ test('a row whose files could not be read says so in place of the mark', async (
   data.sessionDefaultStale(failed);
   await settle(); await settle();
   assert.equal(data.sessionDefaultMark(failed), '?');
-  assert.equal(data.sessionDefaultNote(failed), 'Could not read the default skill files: 403: API rate limit exceeded');
+  assert.equal(data.sessionDefaultNote(failed), 'Could not read the default skill files: GitHub refused the read (403)');
   assert.deepEqual(noted.filter(([m]) => /rate limit/.test(m)), [['403: API rate limit exceeded', 'alpineComponents/estate.js']], 'noted once, however often the row asks');
   assert.equal(data.sessionDefaultMark(row('aaaaaaaaaaa1')), '!', 'a read that worked still marks what changed');
   assert.equal(data.sessionDefaultMark(row('bbbbbbbbbbb2')), '', 'and a current session has no mark');
@@ -173,4 +175,35 @@ test('a listing stored without the file whose read had failed is read again', as
   await settle(); await settle();
   assert.deepEqual([...data.sessionDefaultChanged(row('jjjjjjjjjj10'))], []);
   assert.ok(reads.includes('jjjjjjjjjj10'));
+});
+
+test('a listing whose read failed is asked for again after a minute', async (t) => {
+  const failed = row('hhhhhhhhhhh8'), was = CRAFT_FAILS.hhhhhhhhhhh8, now = window.Date.now;
+  assert.equal(data.sessionDefaultMark(failed), '?');
+  delete CRAFT_FAILS.hhhhhhhhhhh8;
+  CRAFT.hhhhhhhhhhh8 = 'd2';
+  try {
+    data.sessionDefaultMark(failed);
+    await settle(); await settle();
+    assert.equal(data.sessionDefaultMark(failed), '?', 'not on the next draw');
+    window.Date.now = () => now() + 61000;
+    data.sessionDefaultMark(failed);
+    await settle(); await settle();
+    assert.equal(data.sessionDefaultMark(failed), '', 'the copy it holds is main\'s');
+  } finally { window.Date.now = now; CRAFT_FAILS.hhhhhhhhhhh8 = was; }
+});
+
+test('no more than a hundred listings are kept', async () => {
+  for (let i = 0; i < 105; i++) { const at = 'kept' + String(i).padStart(8, '0'); LISTING[at] = LISTING.main; CRAFT[at] = 'd2'; data.sessionDefaultStale(row(at)); }
+  await settle(); await settle(); await settle();
+  assert.equal(Object.keys(JSON.parse(window.localStorage.getItem('wt:defaultFilesAt:4'))).length, 100);
+});
+
+test('the row\'s mark appears when the listing it waits on arrives', async () => {
+  LISTING.latecomer11 = { ...LISTING.main, 'SKILL.md': 's0' }; CRAFT.latecomer11 = 'd2';
+  Object.assign(data, { sessionTab: 'list', sessionScope: 'all', activity: {} });
+  data.openedPanes.sessions = true;
+  data.sessionRows_ = [{ ...row('latecomer11'), id: 'latecome', agent: 'https://claude.ai/code/session_01L', day: recent.slice(0, 10), repos: [], branches: [] }];
+  const mark = await until(() => window.document.querySelector('[data-session-node] [data-default-stale]'), 'the row');
+  await until(() => readerSees(mark).endsWith('SKILL.md has changed on main since this session loaded the default skill files at latecom. Its next prompt tells it to load them again.]\n!'), 'the mark, with nothing else changing');
 });

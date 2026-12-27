@@ -22,7 +22,7 @@ test('no tracked file outside the binary formats holds a NUL byte', () => {
     const full = path.join(repoRoot, f);
     let bytes;
     try { if (!statSync(full).isFile()) continue; bytes = readFileSync(full); }
-    catch { continue; }
+    catch (e) { if (e.code === 'ENOENT') continue; throw e; }  // deleted in the working tree
     const at = bytes.indexOf(0);
     if (at >= 0) found.push(`${f}:${bytes.subarray(0, at).toString('latin1').split('\n').length}`);
   }

@@ -42,6 +42,7 @@
     const q = new URLSearchParams(location.search);
     const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
     if (ref) {
+      if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
       const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
       if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
       const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
@@ -67,7 +68,7 @@
   [x-cloak]{display:none!important}
 </style>
 </head>
-<body class="min-h-[100dvh] bg-base-100 text-base-content" x-data="matterPage()" x-cloak>
+<body class="flex h-dvh flex-col bg-base-100 text-base-content" x-data="matterPage()" x-cloak>
 
   <div x-show="!id" class="border-b border-base-300 px-4 py-2 flex items-center gap-2">
     <i class="ph ph-target text-lg"></i>
@@ -77,7 +78,7 @@
   <div x-show="err" class="m-4 alert alert-warning" x-text="err"></div>
 
   <!-- THE VIEW IS NOT HERE: alpineComponents/matter-brief.js, mounted below. -->
-  <div id="mount"></div>
+  <div id="mount" class="flex min-h-0 grow flex-col"></div>
 
 <script>
   document.addEventListener('alpine:init', () => {
@@ -100,7 +101,10 @@
             { source: 'mehrlander/web-tools-private:doc-releases/{id}.decisions.jsonl', kind: 'file', role: 'joined', on: 'release id (file name)', cache: 'indexedDB:web-tools-doc-releases/blobs' },
             { source: 'mehrlander/web-tools-private:inquiries/materials/matters-gz4meg/matter-pairs-2026-12-23.csv', kind: 'file', role: 'joined', on: 'matter id', note: 'the categories of a matter that states none itself' },
             { source: 'mehrlander/web-tools-private:inquiries/{id}.md', kind: 'file', role: 'joined', on: "the matter's linked inquiry", note: "the owner's words about the matter, from its Decisions" },
-            { source: 'GET /repos/{owner}/{repo}/pulls/{number}', kind: 'endpoint', role: 'joined', on: 'each pull request an edit needs', note: 'whether that code is on main' },
+            { source: 'mehrlander/web-tools-private:state/connected-web/backlinks/proposition.json', kind: 'file', role: 'joined', on: 'proposition number', note: 'the inquiries, user calls and documents that name it' },
+            { source: 'mehrlander/web-tools-private:sessions/workthreads/current.json', kind: 'file', role: 'joined', on: 'proposition number, inquiry or pull request', note: 'the work threads that name it, on the background branch' },
+            { source: 'mehrlander/web-tools-private:state/sessions.json', kind: 'file', role: 'joined', on: 'session id', note: 'the names of the sessions that held its edits' },
+            { source: 'GET /repos/{owner}/{repo}/pulls/{number}', kind: 'endpoint', role: 'joined', on: 'each pull request an edit needs or its reason names', note: 'its title, and whether that code is on main' },
             { source: 'GET /repos/{owner}/{repo}/compare/main...{branch}', kind: 'endpoint', role: 'joined', on: 'each branch an edit needs', note: 'whether that code is on main' },
             { source: '{owner}/{repo}:{path}', kind: 'file', role: 'joined', on: 'each code path an edit needs', note: 'read only to see that the file is on main' },
           ],
@@ -129,7 +133,7 @@
         this.$nextTick(() => {
           const old = document.getElementById('mount');
           const el = document.createElement('div');
-          el.id = 'mount';
+          el.id = 'mount'; el.className = old.className;
           el.setAttribute('x-data', 'matterBrief(window.__matterTarget)');
           old.replaceWith(el);
           Alpine.initTree(el);

@@ -15,6 +15,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { JSDOM } from 'jsdom';
 import { repoRoot } from '../repo-root.mjs';
 
 const PAGE = 'pages/toss-render.html';
@@ -96,12 +97,20 @@ test('address mode keeps fragment-only links on the rendered blob', () => {
   const shim = hashNavigationShim();
   assert.match(src, /prelude \+= hashNavigationShim\(\)/,
     'addressHtml must install the fragment-link shim');
-  assert.match(shim, /getAttribute\('href'\)/,
-    'the shim must inspect the raw href before <base> resolves it');
-  assert.doesNotMatch(shim, /\ba\.href\b/,
-    'the resolved href would already point at the GitHub Pages base');
-  assert.match(shim, /location\.hash=h/,
-    'fragment navigation must target the blob document itself');
+  // The page's <base> is the deployed page, so a resolved href would leave the blob.
+  const { window: w } = new JSDOM(`<base href="https://x.github.io/p/">${shim}<a id="in" href="#part">a</a><a id="out" href="b.html">b</a>`,
+    { url: 'https://blob.test/doc', runScripts: 'dangerously' });
+  const click = (id) => {
+    const e = new w.MouseEvent('click', { bubbles: true, cancelable: true });
+    let handled;
+    w.addEventListener('click', () => { handled = e.defaultPrevented; e.preventDefault(); }, { once: true });
+    w.document.getElementById(id).dispatchEvent(e);
+    return handled;
+  };
+  assert.equal(click('out'), false, 'a link to a page is left to the browser');
+  assert.equal(w.location.href, 'https://blob.test/doc');
+  assert.equal(click('in'), true);
+  assert.equal(w.location.href, 'https://blob.test/doc#part', 'a fragment link moves the blob document itself');
 });
 
 const tokenHrefBlock = src.match(/\r?\n {2}function tokenHref\(\) \{[\s\S]*?\r?\n {2}\}\r?\n/);

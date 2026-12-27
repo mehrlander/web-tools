@@ -15,9 +15,10 @@
 // promise a view and deliver a 404, so anything it has no opinion about passes
 // through untouched.
 
-import { test } from 'node:test';
+import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import createDOMPurify from 'dompurify';
 
 // Replace a method and record its calls. The assertion is the point: stubbing
@@ -40,19 +41,18 @@ window.DOMPurify = createDOMPurify(window);
 // kits/guide-render.js carries the link routing and the body render; the FAB
 // binds to it and supplies what only it knows (its branch list, its viewing
 // ref). It loads first here the way the page's gh.load chain arranges it.
-const Alpine = await startAlpine(window, [
+await startAlpine(window, [
   'lib/kits/guide-render.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
-const doc = window.document;
 
 async function mountFab(attrs = 'data-repo="mehrlander/web-tools" data-path="app/index.html"') {
-  const host = doc.createElement('div');
-  host.innerHTML = `<div x-data="fab()" ${attrs}></div>`;
-  doc.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return Alpine.$data(host.firstElementChild);
+  const { data, done } = await mount(window, `<div x-data="fab()" ${attrs}></div>`);
+  mounted.push(done);
+  return data;
 }
+// Each case leaves the launcher and what it stood in for as it found them.
+const mounted = [], { GH, marked, open } = window;
+afterEach(() => { while (mounted.length) mounted.pop()(); Object.assign(window, { GH, marked, open }); });
 
 const RENDERER = 'https://mehrlander.github.io/web-tools/pages/toss-render.html';
 const blob = (ref, path) => 'https://github.com/mehrlander/web-tools/blob/' + ref + '/' + path;
@@ -93,8 +93,9 @@ test('the guide renders the PR body, re-aims its links, and lifts the renderable
   const d = await mountFab();
   // marked, stubbed: the real one is a CDN asset and this is a browser-free
   // suite. Only the parse contract matters here (markdown in, html out).
-  window.marked = { parse: (md) => md.replace(
-    /\[([^\]]+)\]\(([^)]+)\)/g, (_, t, u) => '<a href="' + u + '">' + t + '</a>') };
+  let parses = 0;
+  window.marked = { parse: (md) => (parses++, md.replace(
+    /\[([^\]]+)\]\(([^)]+)\)/g, (_, t, u) => '<a href="' + u + '">' + t + '</a>')) };
 
   // viaToss is how a real preview reaches the drawer: the subject's ref is
   // adopted, and viewingRef follows it.
@@ -107,11 +108,11 @@ test('the guide renders the PR body, re-aims its links, and lifts the renderable
       number: 333, draft: true, title: 'A thing',
       body: [
         'Lead sentence.',
-        '- [new](' + blob('claude/thing', 'app/index.html') + ')',
-        '- [doc](' + blob('claude/thing', 'docs/APP.md') + ')',
         // A guide names each file at BOTH refs by convention ([new] and [main]),
         // which is what made the strip list every file twice.
         '- [main](' + blob('main', 'app/index.html') + ')',
+        '- [new](' + blob('claude/thing', 'app/index.html') + ')',
+        '- [doc](' + blob('claude/thing', 'docs/APP.md') + ')',
         '- [source](' + blob('claude/thing', 'lib/fab.js') + ')',
       ].join('\n'),
     },
@@ -126,18 +127,18 @@ test('the guide renders the PR body, re-aims its links, and lifts the renderable
   // handed to a new tab.
   const doc2 = new window.DOMParser().parseFromString(d.prBodyHtml, 'text/html');
   const hrefs = [...doc2.querySelectorAll('a')].map(a => a.getAttribute('href'));
-  assert.equal(hrefs[0], RENDERER + '#gh=mehrlander/web-tools@claude/thing:app/index.html');
-  assert.equal(hrefs[1], RENDERER + '#data=mehrlander/web-tools@claude/thing:docs/APP.md');
-  assert.equal(hrefs[2], RENDERER + '#gh=mehrlander/web-tools@main:app/index.html',
+  assert.equal(hrefs[0], RENDERER + '#gh=mehrlander/web-tools@main:app/index.html',
     'the prose re-aims both refs, since the sentence around each says which is which');
+  assert.equal(hrefs[1], RENDERER + '#gh=mehrlander/web-tools@claude/thing:app/index.html');
+  assert.equal(hrefs[2], RENDERER + '#data=mehrlander/web-tools@claude/thing:docs/APP.md');
   assert.equal(hrefs[3], blob('claude/thing', 'lib/fab.js'), 'a source link is left as source');
   const links = [...doc2.querySelectorAll('a')];
   assert.deepEqual(links.map(a => a.getAttribute('target')), [null, null, null, '_blank'],
     'renderable links stay in place; the one that resolves nowhere opens away');
   assert.deepEqual(links.slice(0, 3).map(a => a.getAttribute('data-render-addr')), [
+    'mehrlander/web-tools@main:app/index.html',
     'mehrlander/web-tools@claude/thing:app/index.html',
     'mehrlander/web-tools@claude/thing:docs/APP.md',
-    'mehrlander/web-tools@main:app/index.html',
   ], 'each stamped with the address the delegated handler looks up');
 
   // A tap on one of them renders in place rather than following the href. The
@@ -145,7 +146,7 @@ test('the guide renders the PR body, re-aims its links, and lifts the renderable
   const went = [];
   d.goTarget = t => went.push(t.addr);
   const ev = (hit) => ({ preventDefault() {}, target: { closest: () => hit } });
-  d.onGuideClick(ev(links[1]));
+  d.onGuideClick(ev(links[2]));
   assert.deepEqual(went, ['mehrlander/web-tools@claude/thing:docs/APP.md']);
   d.onGuideClick(ev(null));
   assert.equal(went.length, 1, 'a tap on prose that is not a link does nothing');
@@ -154,19 +155,24 @@ test('the guide renders the PR body, re-aims its links, and lifts the renderable
   // display. Spread first, since the component builds its arrays in the jsdom
   // realm and a bare deepEqual would compare two Array prototypes.
   assert.deepEqual([...d.prTargets].map(t => t.label), ['index.html', 'APP.md']);
-  assert.equal(d.prTargets[0].ref, 'claude/thing', 'the ref on display wins the slot');
+  assert.equal(d.prTargets[0].ref, 'claude/thing', 'the ref on display wins the slot, though the body names main\'s first');
 
   // Rendering is keyed to the PR, so a second call is not a second parse.
-  const before = d.prBodyHtml;
+  const before = parses;
   await d.renderPrBody();
-  assert.equal(d.prBodyHtml, before);
+  assert.equal(parses, before);
 });
 
 test('no PR is two different nothings, and neither is an error', async () => {
   const d = await mountFab();
   d.viaToss = true;
   d.defaultBranch = 'main';
-  d.pageBranches = [{ name: 'claude/orphan', status: 'differs' }];
+  window.marked = { parse: (md) => '<p>' + md + '</p>' };
+  d.pageBranches = [{ name: 'claude/orphan', status: 'differs' },
+    { name: 'claude/thing', status: 'differs', pr: { number: 333, title: 'A thing', body: blob('claude/thing', 'pages/a.html') } }];
+  d.ref = 'claude/thing';
+  await d.renderPrBody();
+  assert.match(d.prBodyHtml, /pages\/a\.html/, 'a guide is up');
 
   // On the default branch there is nothing missing: guides are written against it.
   d.ref = 'main';
@@ -180,7 +186,7 @@ test('no PR is two different nothings, and neither is an error', async () => {
     'https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@claude/orphan');
 
   await d.renderPrBody();
-  assert.equal(d.prBodyHtml, '');
+  assert.equal(d.prBodyHtml, '', 'the guide of the branch before is gone');
   assert.equal(d.prTargets.length, 0);
 });
 
@@ -195,6 +201,10 @@ test('the arrows walk every PR the branch has had, newest first', async () => {
   // better account of what the branch did.
   d.pageBranches = [{ name: 'claude/thing', pr: { number: 333, title: 'open one', body: 'newer' } }];
   assert.equal(d.guideCount, 1, 'before the read, the open PR stands alone');
+  // A refused lookup is not a branch without a pull request.
+  window.GH = fakeGH({ answers: { pulls: 502 } }).GH;
+  await d.loadBranchPrs();
+  assert.match(d.noPrSaid, /^The pull requests of claude\/thing could not be read: GitHub had a fault of its own \(502\)/);
 
   window.GH = class {
     constructor(o) { this.repo = o.repo; }
@@ -209,7 +219,8 @@ test('the arrows walk every PR the branch has had, newest first', async () => {
   await d.loadBranchPrs();
   await tick(2);
 
-  assert.equal(d.guideCount, 2);
+  assert.equal(d.guideCount, 2, 'the read is made again');
+  assert.equal(d.noPrSaid, 'No pull request on claude/thing');
   assert.equal(d.guideIdx, 0);
   assert.equal(d.guidePr.number, 333, 'newest first');
 
@@ -260,7 +271,7 @@ test('the github mark is a menu over the ref on display, with the file rows firs
 // path-picker.js, so it lands a tick after `open` rather than with it.
 // Waiting for it is the honest assertion; a fixed tick count would be a
 // guess that goes stale the next time the gate moves.
-async function awaitPicker(d, host, name = 'picker') {
+async function awaitPicker(d, name = 'picker') {
   return until(() => d._picker && d._picker(name), 'the mounted ' + name);
 }
 
@@ -302,6 +313,7 @@ test('the path row is a picker, and a picked file is a request to render it', as
   assert.equal(fallback[0].ref, 'HEAD', 'unavailable metadata cannot inherit the displayed branch');
 
   assert.equal(d.pickerOpen, false);
+  d.ghMenu = true;
   d.togglePicker();
   assert.equal(d.pickerOpen, true, 'the trigger owns the opener');
   assert.equal(d.ghMenu, false, 'and closes the other menu, since both drop from the same block');
@@ -368,7 +380,7 @@ test('the file picker stays inside the repository and exact pin while repository
     d.viaToss = true; d.ref = 'aaaaaaa11111'; d.subjectBranch = 'codex/example'; d.defaultBranch = 'main';
     d.open = true;
     const filePicker = await awaitPicker(d);
-    const repoPicker = await awaitPicker(d, null, 'repoPicker');
+    const repoPicker = await awaitPicker(d, 'repoPicker');
     const targets = spy(d, 'goTarget');
     d.togglePicker();
     await until(() => filePicker.scope.length === 2 && !filePicker.loading, 'the file folder at the pinned commit');
@@ -463,7 +475,7 @@ test('repository browsing resolves missing listing metadata and otherwise reads 
       const d = await mountFab('data-repo="another/custom" data-path="README.md"');
       d.viaToss = true; d.ref = 'aaaaaaa11111'; d.subjectBranch = 'codex/example'; d.defaultBranch = 'main';
       d.open = true;
-      const picker = await awaitPicker(d, null, 'repoPicker');
+      const picker = await awaitPicker(d, 'repoPicker');
       const targets = spy(d, 'goTarget');
       d.toggleRepoPicker();
       await until(() => picker.scope[0]?.repo === 'another/custom' && !picker.loading, 'the default repository tree without an account listing');
@@ -534,18 +546,13 @@ test('a real tap on the trigger opens the tree and leaves it open', async () => 
   // root, and the trigger IS outside it, so the panel opened and shut inside
   // one tap and the control read as dead. Calling toggle() directly never saw
   // it, which is why this dispatches an actual click and lets it bubble.
-  const host = doc.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/a.html"></div>';
-  doc.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const d = Alpine.$data(host.firstElementChild);
+  window.GH = fakeGH({ answers: { 'git/trees/': { tree: [] } } }).GH;
+  const d = await mountFab('data-repo="mehrlander/web-tools" data-path="pages/a.html"');
   d.open = true;            // the body, the trigger in it, is built on first open
   await tick(3);
-  await awaitPicker(d, host);
+  await awaitPicker(d);
 
-  const trigger = [...host.querySelector('[data-render-file]').querySelectorAll('button')]
-    .find(button => /togglePicker\(\)/.test(button.getAttribute('@click.stop') || ''));
+  const trigger = window.document.querySelector('[data-render-file] [data-render-file-toggle]');
   assert.ok(trigger, 'the file row opens its scoped picker');
 
   trigger.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
@@ -805,7 +812,7 @@ test('opening the drawer reads the guide with cheap calls and leaves the scan to
     d.viaToss = true; d.ref = 'claude/fresh';
     d.activeTab = 'render';
     d.toggle();
-    await tick(6);
+    await until(() => d.guidePr && !d.guideBusy && d.pageLast, 'the guide and the page\'s last change');
     assert.ok(!asked.includes('SCAN'), 'no branch scan on open: ' + asked.join(' | '));
     assert.equal(d.viewingRef, 'claude/fresh');
     assert.ok(asked.some(p => p.startsWith('pulls?state=all')), 'the PR walk is read');
@@ -819,7 +826,6 @@ test('opening the drawer reads the guide with cheap calls and leaves the scan to
 
     // Opening the dropdown is what scans.
     d.toggleRefMenu();
-    await tick(4);
-    assert.ok(asked.includes('SCAN'), 'the dropdown runs the scan');
+    await until(() => asked.includes('SCAN'), 'the dropdown to run the scan');
   } finally { window.GH = realGH; }
 });

@@ -13,32 +13,22 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { lift } from './lift.mjs';
 
 const read = p => readFileSync(path.join(repoRoot, p), 'utf8');
 const GHAPI = read('lib/gh-api.js'), RENDER = read('pages/toss-render.html'),
       LAUNCH = read('pages/scratch/toss-top-probe.html'), ENTRY = read('lib/entry.js'),
       STORE = read('lib/gh-store.js');
 
-// Brace-matched lift of `function NAME(...) {...}` or `NAME = function (...) {...}`.
-function lift(src, sig) {
-  const start = src.indexOf(sig);
-  assert.notEqual(start, -1, sig + ' not found');
-  let depth = 0;
-  for (let j = src.indexOf('{', start); j < src.length; j++) {
-    if (src[j] === '{') depth++;
-    else if (src[j] === '}' && --depth === 0) return src.slice(start, j + 1);
-  }
-  throw new Error('unbalanced braces after ' + sig);
-}
-
 // Each copy as (E, I, repo, path, pathOnly) => ref.
 const copies = {
-  renderer: new Function('return ' + lift(RENDER, 'function refForIn(E, I, repo, path, pathOnly)'))(),
-  launcher: new Function('return ' + lift(LAUNCH, 'function refForIn(E, I, repo, path, pathOnly)'))(),
-  ghApi: (() => {
-    const body = lift(GHAPI, 'window.__refFor = function (repo, path, pathOnly)').replace(/^window\.__refFor = /, '');
-    return (E, I, repo, p, pathOnly) => new Function('window', 'return ' + body)({ __refs: E, __refsImplied: I })(repo, p, pathOnly);
-  })(),
+  renderer: new Function(lift(RENDER, 'refForIn') + 'return refForIn;')(),
+  launcher: new Function(lift(LAUNCH, 'refForIn') + 'return refForIn;')(),
+  ghApi: (E, I, repo, p, pathOnly) => {
+    const window = { __refs: E, __refsImplied: I };
+    new Function('window', lift(GHAPI, 'window.__refFor'))(window);
+    return window.__refFor(repo, p, pathOnly);
+  },
 };
 
 const E = {
@@ -56,6 +46,7 @@ const CASES = [
   ['o/r', 'lib', false, 'repo-br', 'a folder entry does not cover the folder name without its slash'],
   ['o/r', '/lib/kits/x.js', false, 'file-br', 'a leading slash is ignored'],
   ['o/r', 'pages/a.html', false, 'page-br', 'a file entry'],
+  ['o/r', 'pages/a.html.bak', false, 'repo-br', 'a file entry does not cover a longer name'],
   ['o/r', 'pages/b.html', false, 'repo-br', 'the repository entry for the rest'],
   ['o/r', '', false, 'repo-br', 'no path: the repository entry'],
   ['o/r', undefined, false, 'repo-br', 'an absent path reads as none'],
@@ -83,31 +74,41 @@ test('an explicit entry outranks an implied one for the same repository', () => 
 });
 
 // ── the grammar ──────────────────────────────────────────────────────────────
-// Every parser of the refs= grammar uses one regular expression; a copy that
+// Four places read refs=: a deployed page (gh-api.js), the entry module, the
+// renderer and the launcher. Each is run on the same values, since a copy that
 // drifts is a link that means two things.
-const RE = String.raw`/^([^/@:\s]+\/[^/@:\s]+)@([^:]+?)(?::(.+))?$/`;
-test('the four refs= parsers share one grammar', () => {
-  const inJs = RE;
-  assert.ok(GHAPI.includes(inJs), 'lib/gh-api.js');
-  assert.ok(ENTRY.includes(inJs), 'lib/entry.js');
-  assert.ok(RENDER.includes(inJs), 'pages/toss-render.html');
-  assert.ok(LAUNCH.includes(inJs), 'pages/scratch/toss-top-probe.html');
+const VALUES = [
+  'mehrlander/home@revised-records',
+  'mehrlander/web-tools@claude/x-y:lib/alpineComponents/map.js',
+  'mehrlander/web-tools@main:lib/',
+  'o/r@sha123:/leading.js',
+  'not-a-repo@x', 'o/r', 'o/r@', 'o/r/deep@x', 'o r/x@y',
+];
+const READ = {
+  'mehrlander/home': 'revised-records',
+  'mehrlander/web-tools:lib/alpineComponents/map.js': 'claude/x-y',
+  'mehrlander/web-tools:lib/': 'main',
+  'o/r:leading.js': 'sha123',
+};
+const QUERY = '?' + new URLSearchParams(VALUES.map((v) => ['refs', v]));
+const parseRefs = new Function(lift(RENDER, 'parseRefs') + 'return parseRefs;')();
+// The loop that fills E from refs=, from the two where it is not a function.
+const fill = (src, q) => {
+  const [loop] = src.match(/const E = \{\};\n( *)for \(const v of \w+\.getAll\('refs'\)\)[\s\S]*?\n\1\}/);
+  return new Function('q', 'own', loop + 'return E;')(q, q);
+};
+test('the four refs= parsers share one grammar', async () => {
+  const q = new URLSearchParams(QUERY);
+  assert.deepEqual((await freshGhApi(QUERY)).window.__refs, READ, 'lib/gh-api.js');
+  delete globalThis.window;
+  assert.deepEqual(fill(ENTRY, q), READ, 'lib/entry.js');
+  assert.deepEqual(fill(LAUNCH, q), READ, 'pages/scratch/toss-top-probe.html');
+  assert.deepEqual(parseRefs(VALUES, {}), READ, 'pages/toss-render.html');
 });
 
-const parseRefs = new Function('return ' + lift(RENDER, 'const parseRefs = (values, into) =>').replace(/^const parseRefs = /, ''))();
 test('the grammar reads repository, file and folder entries, and a ref with slashes', () => {
-  assert.deepEqual(parseRefs([
-    'mehrlander/home@revised-records',
-    'mehrlander/web-tools@claude/x-y:lib/alpineComponents/map.js',
-    'mehrlander/web-tools@main:lib/',
-    'o/r@sha123:/leading.js',
-    'not-a-repo@x', 'o/r', 'o/r@',
-  ], {}), {
-    'mehrlander/home': 'revised-records',
-    'mehrlander/web-tools:lib/alpineComponents/map.js': 'claude/x-y',
-    'mehrlander/web-tools:lib/': 'main',
-    'o/r:leading.js': 'sha123',
-  });
+  assert.deepEqual(parseRefs(['o/r@v1', 'o/r@a/b:x.js', 'o/r@a/b:lib/'], {}), { 'o/r': 'v1', 'o/r:x.js': 'a/b', 'o/r:lib/': 'a/b' });
+  assert.deepEqual(parseRefs(['o/r@new'], { 'o/r': 'old', 'o/other': 'kept' }), { 'o/r': 'new', 'o/other': 'kept' }, 'over what it was given');
 });
 
 // ── a deployed page installs the selection from its own address ─────────────
@@ -233,9 +234,7 @@ test('a save through a following client reads its sha at the write branch and wr
       return { content: btoa('x'), sha: 'cur' };
     };
     gh.ls = async function (dir, o = {}) { return this.req(`contents/${dir}?ref=${o.ref || this.readRef(dir + '/')}`); };
-    const w = { GH };
-    w.GH.FRESH = GH.FRESH;
-    new Function('window', STORE)(w);
+    new Function('window', STORE)({ GH });
     await gh.save('data/f.json', { a: 1 }, 'm');
     const puts = calls.filter(c => c[1] === 'PUT');
     assert.ok(puts.length === 2 && puts.every(c => c[2] === 'main'), 'both PUTs name main: ' + JSON.stringify(calls));

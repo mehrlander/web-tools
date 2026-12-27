@@ -25,6 +25,8 @@
 // row, a PR is left out, a document lists, the walkthrough or diff marks are
 // wrong, the page scrolls
 // sideways, or the tap reloads, closes the panel or does not go back.
+//
+// test:browser: app/index.html --width 390 --height 844 --touch
 
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -74,8 +76,7 @@ export default async function (page) {
       { key: 'headline W/digest', date: '2026-12-03', line: 'A progress digest by `day`.', prs: ['mehrlander/web-tools-private#262'] },
     ];
     d.repoTitles = { 'mehrlander/budget-drs': { 'app/view/app.html': 'Budget DRS' } };
-    d.mergedAt = Date.now();
-    d.mergedChanges = [
+    d.landed = { merged: { at: Date.now(), loading: false, error: '', unread: [], older: 0, rows: [
       { pr: 'mehrlander/web-tools#1918', repo: 'mehrlander/web-tools', number: 1918, at: ago(sinceMidnight + 3), walk: '',
         summary: 'The Map view names the program each document answers to.',
         targets: [{ id: 'view:map', kind: 'view', label: 'Map', url: 'https://mehrlander.github.io/web-tools/app/?view=map', title: 'The Map view of the app' }] },
@@ -95,7 +96,7 @@ export default async function (page) {
       { pr: 'mehrlander/web-tools-private#262', repo: 'mehrlander/web-tools-private', number: 262, at: ago(sinceMidnight + 24 * 4),
         walk: 'https://mehrlander.github.io/web-tools/pages/branch.html#look=digest1', targets: [] },
       { pr: 'mehrlander/web-tools#1750', repo: 'mehrlander/web-tools', number: 1750, at: ago(sinceMidnight + 24 * 5), walk: '', targets: [] },
-    ];
+    ] } };
     d.recentPlans = {}; d._recentPlan().catch(() => {});
     d.openFloor('new');
     await new Promise(r => setTimeout(r, 900));

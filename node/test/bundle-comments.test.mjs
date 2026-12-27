@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { bundleText, stripComments, parseLib, markupComments } from '../build/bundle-text.mjs';
-import { stripModels } from '../build/view-models.mjs';
+import { stripModels, blankFor } from '../build/view-models.mjs';
 import { loadKit } from '../build/kit-shim.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -38,6 +38,7 @@ test('every lib file keeps each token on its line, and no comment', () => {
   assert.ok(files.length > 200, 'lib/ was read');
   for (const f of files) {
     const src = source(f), out = bundleText(path.join(lib, f));
+    assert.equal(out.split('\n').length, readFileSync(path.join(lib, f), 'utf8').split('\n').length, f + ' has as many lines as the file in the repository');
     const a = tokens(src), b = tokens(out);
     const at = a.findIndex((t, i) => t !== b[i]);
     assert.ok(at < 0 && a.length === b.length, `${f}: the token on line ${a[at < 0 ? b.length : at]} changed to ${b[at]}`);
@@ -85,8 +86,11 @@ test('a template that lost its markup comments shows the same page', () => {
   for (const f of files) {
     const src = source(f);
     if (!src.includes('<!--')) continue;
-    gone += markupComments(src, parseLib(src)).length;
     const a = literals(src), b = literals(bundleText(path.join(lib, f)));
+    const left = (list) => list.join('\n').split('<!--').length;
+    const cut = left(a) - left(b);
+    assert.equal(cut, markupComments(src, parseLib(src)).length, f + ': every markup comment that can go is cut');
+    gone += cut;
     assert.equal(a.length, b.length, f);
     for (const [i, html] of a.entries()) if (html !== b[i]) {
       const was = shown(doc, html), is = shown(doc, b[i]), at = was.findIndex((x, k) => x !== is[k]);
@@ -115,7 +119,7 @@ test('what looks like a comment and is not one stays', () => {
 });
 
 test('a comment leaves its line breaks, and a space where it stood between tokens', () => {
-  assert.equal(stripComments('let a = 1; // one\n  // two\nlet b;'), 'let a = 1;\n\nlet b;');
+  assert.equal(stripComments('let a = 1; // one\n  // two\nlet b;'), `let a = 1;\n${blankFor('// two')}\nlet b;`);
   assert.equal(stripComments('return/* x */a'), 'return a');
   assert.equal(stripComments('let a /* x\n y */ = 1'), 'let a\n = 1');
   assert.equal(stripComments('f(`${ /* x */ 1}`)'), 'f(`${   1}`)');
@@ -134,7 +138,7 @@ async function importBuild(src) {
       cache: { 'lib/x.js': bundleText(path.join(dir, 'x.js')), 'lib/gh-boot.js': '' } });
     const { default: GH } = await import('data:text/javascript;base64,' + Buffer.from(built + '\n//' + Math.random()).toString('base64'));
     const gh = new GH({ repo: WT, loadBase: 'lib/' }), net = [];
-    gh.req = async (p) => { net.push(p); return { content: Buffer.from(src).toString('base64'), sha: 's' }; };
+    gh.req = async (p) => { net.push(p); return { content: Buffer.from(/gh-api/.test(p) ? 'export default class GH {}\n// Auto-bootstrap when loaded' : src).toString('base64'), sha: 's' }; };
     return { gh, net };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
@@ -154,8 +158,19 @@ test('a copy baked out of a bare build says so in turn', async () => {
   const { gh } = await importBuild('// a comment\nlet x = 1;\n');
   const got = await buildKit.collectCache(gh, { scripts: [{ path: 'x.js', status: 'ok' }] });
   assert.equal(got.bare, true);
-  assert.equal(got.cache['lib/x.js'], '\nlet x = 1;\n');
+  assert.equal(got.cache['lib/x.js'], blankFor('// a comment') + '\nlet x = 1;\n');
   assert.match(buildKit.emit({ ...got, repo: WT, defaultRef: 'main' }), /const __BARE = true;/);
+});
+
+test('a file that could not be read is named, and the rest are kept in load order', async () => {
+  const { gh } = await importBuild('let x = 1;\n');
+  gh.get = async (p) => { if (p === 'lib/b.js') throw Object.assign(new Error('refused'), { status: 403 }); return { text: '// ' + p }; };
+  const got = await buildKit.collectCache(gh, { scripts: ['b.js', 'c.js', 'a.js', 'c.js'].map(path => ({ path, status: 'ok' })) });
+  assert.deepEqual([Object.keys(got.cache), got.missed], [['lib/c.js', 'lib/a.js'], ['lib/b.js']]);
+});
+
+test('a loader whose start-up line has been reworded stops the build', () => {
+  assert.throws(() => buildKit.stripLoader('export default class GH {}\nconst boot = 1;\n'), /has no line/);
 });
 
 test('an error in a bundled file names the file, on the line the repository has', async () => {

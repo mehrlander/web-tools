@@ -60,4 +60,4 @@ What the edit does:
 - **`new`:** a category's second word is `new`.
 - **`fix`:** a category's second word is `correct`.
 - **`cut`:** the proposition removes at least 20 more words than it adds.
-- **`bulk`:** the proposition adds at least 250 more words than it removes.
+- **`bulk`:** the proposition adds at least 250 more words than it removes, and has no `new` tag.

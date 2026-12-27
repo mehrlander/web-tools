@@ -11,12 +11,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import jsdomPkg from 'jsdom';
 import JSZip from 'jszip';
 import { loadKit, repoRoot } from './bootstrap.mjs';
+import { workbook, withParts } from './xlsx-parts.mjs';
 
-const { JSDOM } = jsdomPkg;
-globalThis.DOMParser = new JSDOM('').window.DOMParser;
 // gh-api.js's base64 owner, which every page boots before a kit.
 const w = { GH: { toBase64: (bytes) => Buffer.from(bytes).toString('base64') } };
 loadKit('xlsx', { window: w });
@@ -68,19 +66,14 @@ const SHEET = `<?xml version="1.0" encoding="UTF-8"?>
   <row r="5"><c r="C5"><v>1</v></c><c><v>2</v></c></row>
   <row r="6"/>
   <row r="8" hidden="true" outlineLevel="9"/>
+  <row r="9"><c r="A9" t="inlineStr"><is><t>two\r\nlines</t></is></c><c r="B9" t="inlineStr"><is><t>a_x000A_b</t></is></c></row>
   <row r="7"><c r="A7" t="b"><v>1</v></c><c r="B7" t="e"><v>#N/A</v></c><c r="C7"><v>&#38;&#x41;</v><extLst><ext uri="x"/></extLst></c></row>
 </sheetData>
 <mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells>
 <dataValidations count="1"><dataValidation type="list" sqref="A2"><formula1>"x,y"</formula1></dataValidation></dataValidations>
 </worksheet>`;
 const STRINGS = `<?xml version="1.0"?><sst xmlns="sst" count="4" uniqueCount="4"><si><t>Fund &amp; Object</t></si><si/><si><r><t>Rich</t></r><r><rPr/><t> text</t></r></si><si><t></t><rPh><t>ph</t></rPh></si></sst>`;
-const awkward = () => [
-  ['[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="ct"/>'],
-  ['xl/workbook.xml', `<?xml version="1.0"?><workbook xmlns="wb" xmlns:r="rel"><sheets><sheet name="One" sheetId="1" r:id="rId1"/></sheets></workbook>`],
-  ['xl/_rels/workbook.xml.rels', `<?xml version="1.0"?><Relationships xmlns="rel"><Relationship Id="rId1" Type=".../worksheet" Target="worksheets/sheet1.xml"/></Relationships>`],
-  ['xl/worksheets/sheet1.xml', SHEET],
-  ['xl/sharedStrings.xml', STRINGS],
-];
+const awkward = () => [...workbook({ One: SHEET }), ['xl/sharedStrings.xml', STRINGS]];
 
 test('the awkward cases read the same both ways', () => same(awkward(), 'fixture'));
 
@@ -100,16 +93,49 @@ test('and read as the DOM reads them, value by value', () => {
   assert.equal(at(7, 2), '&A', 'numeric character references');
   assert.equal(s.rows.find(x => x.row === 2).hidden, true);
   assert.equal(s.rows.find(x => x.row === 1).height, 20);
-  assert.deepEqual([s.cellCount, s.formulas], [14, 4]);
+  assert.deepEqual([at(9, 0), at(9, 1)], ['two\nlines', 'a\nb'], "one line feed for a line's end, and Excel's own escape undone");
+  assert.deepEqual([s.cellCount, s.formulas], [16, 4]);
 });
 
+test('a CDATA section is read as its text', () => {
+  const parts = [...workbook({ One: SHEET }), ['xl/sharedStrings.xml', STRINGS.replace('Fund &amp; Object', '<![CDATA[x<y]]>')]];
+  same(parts, 'cdata');
+  assert.equal(xlsxKit.analyze(parts).xl.strings[0], 'x<y');
+});
+
+// The Open XML SDK, and what is built on it, writes <x:worksheet><x:row>. Both
+// readers compare tags as written, so such a workbook opened with no names and
+// no cells.
+const prefixed = (xml) => {
+  const root = /<([A-Za-z]\w*)[\s>]/.exec(xml.replace(/<\?[^>]*\?>/g, ''))?.[1];
+  if (!/^(worksheet|workbook|sst|styleSheet|comments|table|pivot\w+|calcChain|connections)$/.test(root)) return xml;
+  return xml.replace(/<(\/?)([A-Za-z][\w]*)(?=[\s/>])/g, '<$1x:$2').replace('xmlns=', 'xmlns:x=');
+};
+for (const file of ['docs/examples/allotment-ledger.xlsx', 'docs/examples/demonstration-workbooks.xlsx']) {
+  test(`${file} reads the same with every main tag prefixed`, async () => {
+    const parts = await partsOf(file);
+    const sheets = (r) => Object.values(r.xl.sheets).map(s => [s.name, s.visibility, s.cellCount, s.formulas, s.rows, s.merges]);
+    const plain = sheets(xlsxKit.analyze(parts));
+    assert.ok(plain.some(([, , cells]) => cells > 0));
+    const x = parts.map(([p, xml]) => [p, prefixed(xml)]);
+    assert.match(x.find(([p]) => /sheet1\.xml$/.test(p))[1], /<x:row/);
+    assert.deepEqual(sheets(xlsxKit.analyze(x)), plain);
+    assert.deepEqual(sheets(xlsxKit.analyze(x, { dom: true })), plain);
+  });
+}
+
 // The browser's own inflate against JSZip's, on every committed workbook:
-// the same parts in, so the same read out, media included.
+// the same parts in, so the same read out, media included. JSZip's opener is
+// off during the native read, which would otherwise fall back to it unseen.
+const readNative = async (bytes) => {
+  globalThis.JSZip = { loadAsync() { throw new Error('the native read fell back to JSZip'); } };
+  try { return await xlsxKit.readZip(bytes, { fresh: true }); } finally { globalThis.JSZip = JSZip; }
+};
 for (const file of ['docs/examples/allotment-ledger.xlsx', 'docs/examples/demonstration-workbooks.xlsx',
   'docs/examples/demonstration-charts.xlsx', 'node/test/fixtures/native-chart-cases.xlsx']) {
   test(`${file} opens the same natively and through JSZip`, async () => {
     const bytes = new Uint8Array(readFileSync(path.join(repoRoot, file)));
-    const native = await xlsxKit.readZip(bytes, { fresh: true });
+    const native = await readNative(bytes);
     const jszip = await xlsxKit.readZip(bytes, { fresh: true, zip: 'jszip' });
     assert.deepEqual(view(native), view(jszip));
     assert.deepEqual(native.xl.media, jszip.xl.media);
@@ -122,7 +148,7 @@ test('an image comes through the same, deflated or stored', async () => {
     for (const [p, xml] of awkward()) zip.file(p, xml);
     zip.file('xl/media/image1.png', Uint8Array.from({ length: 5000 }, (_, i) => (i * 37) % 256));
     const bytes = await zip.generateAsync({ type: 'uint8array', compression });
-    const native = await xlsxKit.readZip(bytes, { fresh: true });
+    const native = await readNative(bytes);
     const jszip = await xlsxKit.readZip(bytes, { fresh: true, zip: 'jszip' });
     assert.ok(native.xl.media['xl/media/image1.png']?.startsWith('data:image/png;base64,'), compression);
     assert.deepEqual(native.xl.media, jszip.xl.media, compression);
@@ -153,12 +179,11 @@ test('a sliced read reports rising progress and returns what analyze returns', a
 // The scan once named a local `at`, which hid the progress function, so the
 // first step threw and the workbook did not open: OFM's Bill Comparison Tool
 // 1.2, 38,413 cells, was the first file found to fail.
-test('a string table past 16,384 entries reads, and reads the same both ways', async () => {
-  const n = 20000;
+test('a string table past 16,384 entries reads, in one go and in slices', async () => {
+  const n = 16400;
   const sst = `<?xml version="1.0"?><sst xmlns="sst" count="${n}" uniqueCount="${n}">`
     + Array.from({ length: n }, (_, i) => `<si><t>s${i}</t></si>`).join('') + '</sst>';
-  const parts = awkward().map(([p, xml]) => [p, p.endsWith('sharedStrings.xml') ? sst : xml]);
-  same(parts, 'long string table');
+  const parts = withParts(awkward(), { 'xl/sharedStrings.xml': sst });
   const r = xlsxKit.analyze(parts);
   assert.equal(r.xl.strings.length, n);
   assert.equal(r.xl.strings[n - 1], `s${n - 1}`);

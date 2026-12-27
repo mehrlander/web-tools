@@ -20,9 +20,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { loadKit, makeWindow, until } from './bootstrap.mjs';
 import { marked } from 'marked';
 import * as Diff from 'diff';
 import createDOMPurify from 'dompurify';
@@ -38,10 +36,9 @@ global.DOMParser = window.DOMParser;
 // and a container is a deck. The kit is framework-free and does not mind jsdom;
 // what it cannot do there is lay anything out, which is why the assertions ask
 // which readings a block offers rather than where they sit.
-for (const kit of ['guide-render.js', 'md-doc.js', 'swipe-deck.js', 'md-diff.js']) {
-  new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits', kit), 'utf8'))(window, window.document);
-}
+for (const kit of ['guide-render', 'md-doc', 'swipe-deck', 'md-diff']) loadKit(kit, { window });
 const mdDiff = window.mdDiff;
+const mountHost = () => window.document.body.appendChild(window.document.createElement('div'));
 
 // Render the way the kit's inline view does, so the text the diff measures and
 // the text the walker walks come from one tree.
@@ -158,8 +155,7 @@ test('adding or removing a property reverts exactly, with or without `items`', (
 });
 
 test('frontmatter renders as one band of fields, each key beside its value without quotes, and the word diff marks the value', async () => {
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  const host = mountHost();
   const next = FRONT.replace('$94.1M, and DRS spent it.', '$94.1M. DRS spent it all.');
   await mdDiff.render(host, FRONT, next, { group: true });
   assert.equal(host.querySelector('hr'), null, 'no fence renders as a rule');
@@ -192,8 +188,7 @@ test('frontmatter renders as one band of fields, each key beside its value witho
 });
 
 test('a document without frontmatter draws no band', async () => {
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  const host = mountHost();
   await mdDiff.render(host, '# H\n\ntitle: "T"\n\nBody.\n', '# H\n\ntitle: "U"\n\nBody.\n');
   assert.equal(host.querySelector('[data-md-front-band], [data-md-front]'), null);
   host.remove();
@@ -202,8 +197,7 @@ test('a document without frontmatter draws no band', async () => {
 // A heading in the diff says its rank and copies its section, so a reader
 // can tell it from a paragraph that opens on a bold lead.
 test('a heading carries its rank and copies its own section; a bold lead does not', async () => {
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  const host = mountHost();
   const before = '# Doc\n\n## Part\n\n**Lead.** Old words.\n\n### Sub\n\nTail.\n';
   const after = '# Doc\n\n## Part\n\n**Lead.** New words.\n\n### Sub\n\nTail.\n';
   await mdDiff.render(host, before, after);
@@ -221,16 +215,15 @@ test('a heading carries its rank and copies its own section; a bold lead does no
 });
 
 test('a change copies out as a self-contained diff with its address, lines and heading', async () => {
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  const host = mountHost();
   const before = '# Doc\n\n## Part\n\nThe words stand here.\n\nTail.\n';
   const after = '# Doc\n\n## Part\n\nThe words stand here,\non two lines.\n\nAdded.\n\nTail.\n';
   await mdDiff.render(host, before, after, { addr: { repo: 'o/r', ref: 'b', base: 'main', path: 'd.md' } });
   const [first, second] = host.querySelectorAll('.md-diff-change');
-  const held = [window.rowMenu, window.gh, window.io];
+  const held = [window.rowMenu, window.gh, window.copy];
   let got = '';
   window.rowMenu = undefined; window.gh = undefined;
-  window.io = { copy: async (t) => { got = t; } };
+  window.copy = { text: async (t) => { got = t; return true; } };
   try {
     first.querySelector('.md-diff-more').click();
     await new Promise((r) => setTimeout(r, 0));
@@ -243,7 +236,7 @@ test('a change copies out as a self-contained diff with its address, lines and h
     second.querySelector('.md-diff-more').click();
     await new Promise((r) => setTimeout(r, 0));
     assert.match(got, /^@@ -5,0 \+8 @@ ## Part\n\+Added\.$/m, 'an added block names the line it follows in the old text');
-  } finally { [window.rowMenu, window.gh, window.io] = held; host.remove(); }
+  } finally { [window.rowMenu, window.gh, window.copy] = held; host.remove(); }
 });
 
 // ── Alignment ───────────────────────────────────────────────────────────────
@@ -269,6 +262,11 @@ test('a reworded block is one changed entry carrying both sides', () => {
   assert.equal(chg[0].kind, 'changed');
   assert.equal(chg[0].old, 'Beta follows.');
   assert.equal(chg[0].new, 'Beta follows Alpha closely.');
+});
+
+test('blocks that share no words are not paired', () => {
+  const ks = mdDiff.changes('Alpha opens here.\n\nBeta follows it.\n', 'Nothing in common.\n');
+  assert.deepEqual(ks.map((c) => c.kind).sort(), ['added', 'removed', 'removed']);
 });
 
 test('an inserted block is an addition, a dropped one a removal', () => {
@@ -437,8 +435,7 @@ test('a wholly new block has one reading, as a wholly removed one does', () => {
   // reading is the paragraph washed green and the other is the paragraph. A
   // reader met three such blocks and asked what the second stop was for, which
   // is the question a control earns when it changes nothing.
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  const host = mountHost();
   const stops = (kind) => [...host.querySelectorAll('.md-diff-change')]
     .map((b) => [...b.querySelectorAll('button')].map((x) => x.textContent.trim())
       .filter((t) => /^(old|inline|new|added|removed)$/.test(t)));
@@ -456,8 +453,7 @@ test('a wholly new block has one reading, as a wholly removed one does', () => {
 });
 
 test('a wholly removed block still has its one reading', () => {
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  const host = mountHost();
   return mdDiff.render(host,
     'Keep this paragraph.\n\nA paragraph that goes away.\n\nAnd keep this one too.\n',
     'Keep this paragraph.\n\nAnd keep this one too.\n',
@@ -481,8 +477,9 @@ test('with `group`, a stretch of new paragraphs is one container, and reverting 
   assert.deepEqual(gs.map((g) => g.map((e) => e.kind)), [['added', 'added', 'added'], ['changed']],
     'the three added paragraphs are one group, the reworded one its own');
   assert.equal(mdDiff.revert(base, next, gs[0]), 'One.\n\nTwo, reworded here.\n');
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  assert.deepEqual(mdDiff.changes('Budget totals moved twice.\n\nOld closing words.\n', 'Totals arrive every other Monday morning.\n\nFresh ending.\n').map((e) => e.kind).sort(),
+    ['added', 'added', 'removed', 'removed'], 'one shared word does not pair two paragraphs');
+  const host = mountHost();
   return mdDiff.render(host, base, next, { group: true }).then((h) => {
     assert.equal(host.querySelectorAll('.md-diff-change').length, 2);
     const box = host.querySelector('.md-diff-change');
@@ -510,8 +507,7 @@ test('a change carries a note and actions that show only while it is selected', 
   // The host's explanation of a change (a proposal's reason, a call's why) and
   // what can be done about it, shown with the selection the way Dictate's
   // cards show theirs, so an unselected document stays a document.
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  const host = mountHost();
   const ran = [];
   return mdDiff.render(host,
     'Keep this.\n\nThe old wording of a sentence.\n',
@@ -536,8 +532,7 @@ test('a change carries a note and actions that show only while it is selected', 
 });
 
 test('a signature takes the right-hand corner, moves the actions left, and shows with the selection', () => {
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  const host = mountHost();
   return mdDiff.render(host, 'One.\n\nOld text here.\n', 'One.\n\nNew text here.\n', {
     actions: () => [{ label: 'Apply', run() {} }, { label: 'Close', icon: 'ph-x', run() {} }],
     sign: () => Object.assign(window.document.createElement('button'), { textContent: 'Sep 27' }),
@@ -558,8 +553,7 @@ test('a signature takes the right-hand corner, moves the actions left, and shows
 });
 
 test('without a note or actions a container adds neither', () => {
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  const host = mountHost();
   return mdDiff.render(host, 'One.\n\nOld text here.\n', 'One.\n\nNew text here.\n').then(() => {
     const box = host.querySelector('.md-diff-change');
     assert.equal(box.querySelector('.md-diff-note, .md-diff-actions, .md-diff-sign'), null);
@@ -574,7 +568,7 @@ test('one draws a single change as its container, three stops, and installs noth
   window.document.addEventListener = function (type, ...rest) { added.push(type); return real.call(this, type, ...rest); };
   let box;
   try {
-    box = await mdDiff.one('The lanes answer to different authorities.', 'The two lanes answer to different authorities.', { size: 'drawer' });
+    box = await mdDiff.one('The lanes answer to different authorities.', 'The two lanes answer to different authorities.');
   } finally { window.document.addEventListener = real; }
   assert.ok(box.classList.contains('md-diff-change'));
   assert.deepEqual([...box.querySelectorAll('[data-mode], button')].map((b) => b.textContent.trim()).filter((t) => /^(old|inline|new)$/.test(t)),
@@ -582,7 +576,92 @@ test('one draws a single change as its container, three stops, and installs noth
   assert.ok(box.querySelector('.md-diff-idx').classList.contains('hidden'), 'the index is the host\'s to name');
   assert.deepEqual(added, [], 'no keydown or pointerdown on the document, unlike render()');
   window.document.body.append(box);
-  await new Promise((r) => setTimeout(r, 30));
-  assert.match(box.querySelector('.guide-body').className, /guide-body-sm/, 'the size reaches slides drawn after the call returned');
+  await until(() => box.querySelector('.guide-body'), 'the deck draws its slides');
   box.remove();
+});
+
+// What a click on a change's own menu puts on the clipboard. Without a row
+// menu on the page the button copies the diff itself.
+async function copiedDiff(box, answer = true) {
+  const held = [window.rowMenu, window.gh, window.copy];
+  let got = '';
+  window.rowMenu = undefined; window.gh = undefined;
+  window.copy = { text: async (t) => { got = t; return answer; } };
+  try {
+    box.querySelector('.md-diff-more').click();
+    await until(() => got, 'the change is copied');
+  } finally { [window.rowMenu, window.gh, window.copy] = held; }
+  return got;
+}
+
+test('a group copies with its own lines, spaced as the file has them', async () => {
+  const host = mountHost();
+  await mdDiff.render(host, '# Doc\n\nAlpha one two three. Beta four five six.\n\nTail.\n',
+    '# Doc\n\nAlpha one two three.\n\nBeta four five six.\n\nTail.\n', { group: true });
+  assert.match(await copiedDiff(host.querySelector('.md-diff-change')),
+    /^@@ -3 \+3,3 @@ # Doc\n-Alpha one two three\. Beta four five six\.\n\+Alpha one two three\.\n\+\n\+Beta four five six\.$/m);
+  await mdDiff.render(host, 'a,b\n1,2\n', 'a,b\n1,2\n7,8\n9,10\n', { group: true, rows: true });
+  assert.match(await copiedDiff(host.querySelector('.md-diff-change')), /\n\+7,8\n\+9,10\n```/, 'rows of a CSV have no blank line between them');
+  host.remove();
+});
+
+test('two comparisons on a page each copy their own file, and one drawn alone leaves them be', async () => {
+  const one = mountHost(), two = mountHost();
+  await mdDiff.render(one, '# One\n\nOld words here.\n', '# One\n\nNew words here.\n', { addr: { path: 'first.md' }, size: 'drawer' });
+  await mdDiff.render(two, '# Two\n\nOld other words.\n', '# Two\n\nNew other words.\n', { addr: { path: 'second.md' } });
+  await mdDiff.inline('a', 'b');
+  const got = await copiedDiff(one.querySelector('.md-diff-change'));
+  assert.match(got, /^first\.md\n/);
+  assert.match(got, /@@ # One$/m);
+  one.querySelector('[data-layout="side"]').click();
+  assert.equal(one.querySelectorAll('.md-diff-change .guide-body').length, one.querySelectorAll('.md-diff-change .guide-body-sm').length,
+    'the layout toggle redraws it at its own size');
+  one.remove(); two.remove();
+});
+
+test('a host drawn again listens once', async () => {
+  const host = mountHost();
+  for (let k = 0; k < 3; k++) await mdDiff.render(host, 'One.\n\nOld text here.\n', 'One.\n\nNew text here.\n');
+  await mdDiff.render(host, 'One.\n', 'One.\n');
+  host.getBoundingClientRect = () => ({ width: 100, left: 0, right: 100 });
+  const e = new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+  window.document.body.dispatchEvent(e);
+  assert.equal(e.defaultPrevented, false, 'no earlier drawing takes the arrow keys of a document with no change');
+  host.remove();
+});
+
+test('a refused copy says so, in the menu and by the heading', async () => {
+  const host = mountHost();
+  await mdDiff.render(host, '# Doc\n\nOld text here.\n', '# Doc\n\nNew text here.\n');
+  const box = host.querySelector('.md-diff-change');
+  await copiedDiff(box, false);
+  assert.ok(await until(() => box.querySelector('.md-diff-more i.ph-warning'), 'the button shows the refusal'));
+  const held = [window.rowMenu, window.copy];
+  let items;
+  window.rowMenu = { open: (o) => { items = o.items; } };
+  window.copy = { text: async () => false };
+  try {
+    box.querySelector('.md-diff-more').click();
+    await until(() => items, 'the menu opens');
+    assert.equal(await items[0].run(), 'Copy failed');
+    host.querySelector('h1 .md-head-copy').click();
+    await until(() => host.querySelector('h1 .md-head-copy i.ph-warning'), 'the heading shows the refusal');
+  } finally { [window.rowMenu, window.copy] = held; host.remove(); }
+});
+
+test('jsdiff that did not load is named, and asked for again', async () => {
+  const held = window.Diff, asked = [];
+  const append = window.document.head.appendChild;
+  window.Diff = undefined;
+  window.document.head.appendChild = (sc) => { asked.push(sc); };
+  try {
+    const first = mdDiff.inline('a', 'b');
+    asked[0].onerror();
+    await assert.rejects(first, /diff\.min\.js did not load/);
+    const second = mdDiff.needDiff();
+    assert.equal(asked.length, 2);
+    window.Diff = held;
+    asked[1].onload();
+    assert.equal(await second, held);
+  } finally { window.Diff = held; window.document.head.appendChild = append; }
 });

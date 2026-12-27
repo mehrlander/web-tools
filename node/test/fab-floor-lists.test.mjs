@@ -9,9 +9,12 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount as mountOn, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { files, github, later } from './lists-github.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', width: 1280 });
+window.GH = fakeGH().GH;
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/swipe-deck.js', 'lib/kits/repo-address.js', 'lib/kits/doc-kinds.js',
   'lib/kits/recent-renders.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/panel-tip.js',
@@ -26,12 +29,7 @@ const idle = async () => { while (waiting.length) { waiting.shift()(); await tic
 const mount = async (token = '') => {
   waiting.length = 0;
   window.localStorage.clear();
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const d = Alpine.$data(host.firstElementChild);
+  const { el: host, data: d } = await mountOn(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
   d._savedToken = () => token;
   return { host, d, part: (k) => Alpine.$data(host.querySelector(`[data-fab-floor-part="${k}"]`)) };
 };
@@ -128,41 +126,38 @@ const N = 2000, T0 = Date.parse('2026-12-20T12:00:00Z');
 const at = (i) => new Date(T0 - i * 3600000).toISOString();
 const short = (i) => (i % 50).toString(16).padStart(8, 'a');
 const LISTS = {
-  'lists/prompts.json': { header: {}, items: Array.from({ length: N }, (_, i) => ({ session: short(i), created_at: at(i), text: 'Prompt ' + i, questions: i % 2 ? [] : ['q' + i] })) },
-  'lists/questions.json': { header: {}, items: Array.from({ length: N }, (_, i) => ({ id: 'q' + i, session: short(i), created_at: at(i), text: 'Question ' + i, hits: [] })) },
-  'lists/finds.json': { header: {}, items: Array.from({ length: N }, (_, i) => ({ id: 'f' + i, session: short(i), created_at: at(i), text: 'Find ' + i, hits: [] })) },
+  prompts: { items: Array.from({ length: N }, (_, i) => ({ session: short(i), created_at: at(i), text: 'Prompt ' + i, questions: i % 2 ? [] : ['q' + i] })) },
+  questions: { items: Array.from({ length: N }, (_, i) => ({ id: 'q' + i, session: short(i), created_at: at(i), text: 'Question ' + i, hits: [] })) },
+  finds: { items: Array.from({ length: N }, (_, i) => ({ id: 'f' + i, session: short(i), created_at: at(i), text: 'Find ' + i, hits: [] })) },
 };
-// The Prompts tab reads each file's bytes (kits/kept-files.js, nothing kept), the others through Lists.read.
-const reads = (lists = LISTS, wait = {}) => {
-  window.GH = class {
-    constructor(o) { Object.assign(this, o); }
-    readRef() { return this.ref; }
-    async bytes(path) {
-      await wait[path];
-      const bytes = new TextEncoder().encode(JSON.stringify({ ...lists[path].header, items: lists[path].items }));
-      return { bytes, size: bytes.length, sha: path };
-    }
-  };
-  window.GH.ago = () => '1h ago';
-  window.Lists.read = async (reg, path) => { await wait[path]; return lists[path]; };
+const reads = (lists = LISTS, waits = {}) => Object.assign(github(window, files(lists)), { waits });
+
+// Every way a row could format a date, in the window's code and in a binding's,
+// which Alpine runs in Node's realm.
+const countFormatters = (seen) => {
+  const back = [];
+  const swap = (o, k, v) => { const was = o[k]; o[k] = v(was); back.push(() => { o[k] = was; }); };
+  for (const w of [window, globalThis]) {
+    for (const k of ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString']) swap(w.Date.prototype, k, (was) => function (...a) { seen(); return was.apply(this, a); });
+    swap(w.Intl, 'DateTimeFormat', (Was) => class extends Was { constructor(...a) { super(...a); seen(); } });
+  }
+  return () => back.forEach((put) => put());
 };
-const later = () => { let go; const p = new Promise(r => { go = r; }); return [p, go]; };
 
 for (const [tab, row] of [['prompts', '[data-fab-prompt]'], ['questions', '[data-fab-question]'], ['finds', '[data-fab-find]']]) {
   test(`${tab}: a list of ${N} builds and draws only the rows shown, and makes no formatter of its own for any`, async () => {
     const { host, d, part } = await mount('token');
-    const own = window.Date.prototype.toLocaleString, node = Date.prototype.toLocaleString;
     let built = 0, made = 0;
+    const stop = countFormatters(() => made++);
     try {
       reads();
       d._findSeats = async () => ({}); d._askedTitles = async () => false;
       const when = d.floorWhen;
       d.floorWhen = (t) => { built++; return when.call(d, t); };
-      window.Date.prototype.toLocaleString = Date.prototype.toLocaleString = function (...a) { made++; return node.apply(this, a); };
       d.openFloor(tab);
       await until(() => host.querySelectorAll(row).length === d.FLOOR_FINDS && !d.floorLoading, 'the rows');
       assert.ok(built <= 3 * d.FLOOR_FINDS, `${built} rows were built to show ${d.FLOOR_FINDS}`);
-      assert.equal(made, 0, 'a date was formatted without the shared formatter');
+      assert.ok(made <= 1, made + ' formatters were made, where one serves every row');
       const page = host.querySelector(`[data-fab-floor-list="${tab}"]`), foot = page.querySelector(`[data-fab-${tab}-foot]`);
       assert.match(foot.textContent, new RegExp('Showing 20 of ' + N), 'the count is of every one');
       const first = page.querySelector(row);
@@ -173,10 +168,10 @@ for (const [tab, row] of [['prompts', '[data-fab-prompt]'], ['questions', '[data
       if (tab === 'prompts') return assert.equal(part('prompts').floorPrompts.length, 2 * d.FLOOR_FINDS);
       // Read again, the panel keeps as many; with no more than it shows, it offers none.
       d.floorRefresh(); await until(() => !d.floorLoading && page.querySelectorAll(row).length === 2 * d.FLOOR_FINDS, 'the same rows');
-      reads({ ...LISTS, [`lists/${tab}.json`]: { items: LISTS[`lists/${tab}.json`].items.slice(0, 40) } });
+      reads({ ...LISTS, [tab]: { items: LISTS[tab].items.slice(0, 40) } });
       d.floorRefresh(); await until(() => !d.floorLoading && foot.style.display === 'none', 'no foot under a whole list');
       assert.equal(page.querySelectorAll(row).length, 40);
-    } finally { window.Date.prototype.toLocaleString = own; Date.prototype.toLocaleString = node; host.remove(); }
+    } finally { stop(); host.remove(); }
   });
 }
 
@@ -203,7 +198,8 @@ test(`New: a list of ${N} draws only the rows shown, a few a frame, and its coun
     await until(() => rows(), 'the first rows');
     assert.ok(rows() <= 2 * d.FLOOR_STEP, rows() + ' rows in the first drawing');
     await until(() => rows() === d.FLOOR_FINDS, 'the rows shown');
-    await new Promise(r => setTimeout(r, 60));
+    await until(() => d.floorReach.new >= d.FLOOR_FINDS, 'the last step');
+    await tick(3);
     assert.equal(rows(), d.FLOOR_FINDS);
     assert.match(box.querySelector('[data-fab-pages-review]').textContent, new RegExp(N + ' not yet reviewed'));
     const band = [...box.querySelectorAll('[data-fab-pages-band]')].at(-1);
@@ -218,11 +214,11 @@ test(`New: a list of ${N} draws only the rows shown, a few a frame, and its coun
 
 test('the prompts show once their own list is in, and what other files give fills in without moving a row', async () => {
   const { host, d } = await mount('token');
-  const [questions, asked] = later(), [finds, found] = later(), [index, indexed] = later();
+  const questions = later(), finds = later(), index = later();
   try {
-    reads({ ...LISTS, 'lists/finds.json': { header: {}, items: [{ id: 'f1', session: short(0), created_at: at(0), text: 'A find', hits: [] }] } },
-      { 'lists/questions.json': questions, 'lists/finds.json': finds });
-    d._findSeats = async () => { await index; const seats = { bach: '🎼' }; Object.defineProperty(seats, 'bySession', { value: { [short(0)]: '🎼' } }); return seats; };
+    reads({ ...LISTS, finds: { items: [{ id: 'f1', session: short(0), created_at: at(0), text: 'A find', hits: [] }] } },
+      { 'lists/questions.json': questions.wait, 'lists/finds.json': finds.wait });
+    d._findSeats = async () => { await index.wait; const seats = { bach: '🎼' }; Object.defineProperty(seats, 'bySession', { value: { [short(0)]: '🎼' } }); return seats; };
     d.openFloor('prompts'); await tick(3);
     const box = page(host, 'prompts'), rows = () => [...box.querySelectorAll('[data-fab-prompt]')];
     await until(() => rows().length === d.FLOOR_FINDS, 'the rows, before the questions, the finds or the session index');
@@ -231,7 +227,7 @@ test('the prompts show once their own list is in, and what other files give fill
     assert.equal(mark(first[0], '[data-fab-prompt-finds]'), '');
     assert.equal(first[0].querySelector('[data-fab-prompt-session]').textContent, '', 'no emoji stands in for one not known yet');
     assert.ok(first.every(r => r.querySelector('[data-fab-prompt-marks]').classList.contains('min-h-7')), 'the marks keep their height when empty');
-    found(); asked(); indexed();
+    finds.go(); questions.go(); index.go();
     await until(() => mark(first[0], '[data-fab-prompt-finds]') === '~1' && !d.floorLoading, 'the rest');
     assert.equal(first[0].querySelector('[data-fab-prompt-session]').textContent, '🎼');
     assert.deepEqual(rows(), first, 'the same rows in the same places');

@@ -227,7 +227,7 @@ def read_main(repo, path, ref="origin/main"):
 
 def put(repo, tree, parts, blob):
     """The tree `tree` with the blob at path `parts` replaced, built by mktree."""
-    rows = git(repo, "ls-tree", tree).stdout.splitlines() if tree else []
+    rows = [r for r in git(repo, "ls-tree", "-z", tree).stdout.split("\0") if r] if tree else []
     entries = {}
     for row in rows:
         meta, name = row.split("\t", 1)
@@ -239,8 +239,8 @@ def put(repo, tree, parts, blob):
         sub = entries.get(head, "").split()
         inner = sub[2] if len(sub) == 3 and sub[1] == "tree" else None
         entries[head] = f"040000 tree {put(repo, inner, parts[1:], blob)}"
-    listing = "".join(f"{meta}\t{name}\n" for name, meta in entries.items())
-    return git(repo, "mktree", "--missing", input=listing).stdout.strip()
+    listing = "".join(f"{meta}\t{name}\0" for name, meta in entries.items())
+    return git(repo, "mktree", "-z", "--missing", input=listing).stdout.strip()
 
 
 def commit(repo, path, change, message, attempts=5, files=None):
