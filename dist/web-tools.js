@@ -1111,7 +1111,22 @@ const __CACHE = {
             const i = toasts.findIndex(t => t.id === id)\n\
             if (i > -1) toasts.splice(i, 1)\n\
         }\n\
+\n\
+\n\
+\n\
+ \n\
+        const BOX = `<div class=\"toast toast-top toast-end z-[95]\" x-data x-show=\"$store.toasts.length\">\n\
+  <template x-for=\"t in $store.toasts\" :key=\"t.id\">\n\
+  <div class=\"alert text-base gap-2\" :class=\"t.cls\">\n\
+    <i class=\"ph\" :class=\"'ph-' + t.icon\"></i>\n\
+    <span x-text=\"t.msg\"></span>\n\
+    <button x-show=\"t.action\" @click=\"t.action.run()\" class=\"btn btn-ghost btn-xs gap-1 shrink-0\">\n\
+      <i class=\"ph ph-arrow-counter-clockwise\"></i><span x-text=\"t.action?.label\"></span></button>\n\
+  </div>\n\
+  </template>\n\
+</div>`\n\
         const toast = (icon, msg, cls = 'alert-info', ms = 3000, action = null) => {\n\
+            if (!document.querySelector('[x-show*=\"$store.toasts\"], [x-for*=\"$store.toasts\"]')) document.body.insertAdjacentHTML('beforeend', BOX)\n\
             const id = Date.now() + Math.random()\n\
             toasts.push({ icon, msg, cls, id, action: action && {\n\
                 label: action.label,\n\
@@ -1398,8 +1413,8 @@ const __CACHE = {
 \n\
 \n\
 \n\
- \n\
- \n\
+\n\
+\n\
     const ALPINE = [\n\
         'https://unpkg.com/@alpinejs/collapse@3.17.6/dist/cdn.min.js',\n\
         'https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js',\n\
@@ -1410,6 +1425,10 @@ const __CACHE = {
             const s = document.createElement('script')\n\
             s.src = src\n\
             s.async = false\n\
+ \n\
+ \n\
+\n\
+            s.crossOrigin = 'anonymous'\n\
             s.onerror = () => {\n\
                 const e = new Error(src + ' did not load')\n\
                 window.__note?.(e, { where: 'alpine-bundle.js', why: src === ALPINE[1] ? 'Nothing on the page works' : 'A section that opens and closes does so at once' })\n\
@@ -23101,8 +23120,7 @@ document.addEventListener('alpine:init', function () {\n\
         location.reload();\n\
       },\n\
       removeToken() {\n\
-        if (!confirm('Remove the saved GitHub token from this browser?')) return;\n\
-        window.ghAuth.clear();\n\
+        if (!window.ghAuth.signOut()) return;\n\
         location.reload();\n\
       },\n\
 \n\
@@ -59964,8 +59982,7 @@ document.addEventListener('alpine:init', function () {\n\
       },\n\
 \n\
       async clearToken() {\n\
-        window.ghAuth.clear();\n\
-        location.reload();\n\
+        if (window.ghAuth.signOut()) location.reload();\n\
       },\n\
 \n\
       async pick(r, opts = {}) {\n\
@@ -82846,26 +82863,27 @@ try {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
  \n\
  \n\
 \n\
 \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
 \n\
  \n\
  \n\
@@ -82913,7 +82931,7 @@ try {\n\
       localStorage.removeItem(KEPT);\n\
     } catch {}\n\
   };\n\
-\n\
+ \n\
  \n\
 \n\
  \n\
@@ -82958,22 +82976,40 @@ try {\n\
  \n\
  \n\
   const writeSaved = (value) => {\n\
-    const token = String(value || '').trim();\n\
+    const token = String(value || '').trim(), was = readSaved().trim();\n\
     try {\n\
       if (token) localStorage.setItem('ghToken', token);\n\
       else localStorage.removeItem('ghToken');\n\
     } catch (e) { if (token) { window.__note?.(e, { where: 'gh-auth.js', why: 'The token is not saved' }); return ''; } }\n\
+    if (was) replaced.add(was);\n\
+    replaced.delete(token);\n\
     writeMeta(token ? { tail: tailOf(token), savedAt: Date.now() } : null);\n\
     announceToken(token);\n\
     return token;\n\
   };\n\
+ \n\
+ \n\
+ \n\
+  const DRAFTS = /^(dictate:(draft$|aside$|file:)|diffTool\\.v2$|mdEdit:.+@|map:call-answer:|sidecar-draft-|inspection:draft:|turn-notes:|shortcut-errand:)/;\n\
+  const signOut = () => {\n\
+    let drafts = [];\n\
+    try { drafts = Object.keys(localStorage).filter((k) => DRAFTS.test(k)); } catch {}\n\
+    const n = drafts.length, them = n === 1 ? 'The unsaved draft' : 'The ' + n + ' unsaved drafts';\n\
+    if (!confirm('Remove the saved GitHub token from this browser?' + (n ? ' ' + them + ' on this device will stay.' : ''))) return false;\n\
+    if (n && confirm(them + ' can be deleted too. There is no other copy. Delete ' + (n === 1 ? 'it' : 'them') + '?')) for (const k of drafts) localStorage.removeItem(k);\n\
+    writeSaved('');\n\
+    return true;\n\
+  };\n\
+\n\
+ \n\
+  const replaced = new Set();\n\
 \n\
   Object.defineProperty(proto, 'headers', {\n\
     configurable: true,\n\
     get() {\n\
-      if (!this.token || this.token.includes('🎟')) {\n\
+      if (!this.token || this.token.includes('🎟') || replaced.has(this.token.trim())) {\n\
         const saved = readSaved();\n\
-        if (saved) this.token = saved;\n\
+        if (saved || !String(this.token).includes('🎟')) this.token = saved;\n\
       }\n\
       return orig.call(this);\n\
     }\n\
@@ -82985,7 +83021,18 @@ try {\n\
  \n\
   const plain = (s) => String(s || '').replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
 \n\
-  let promptShown = false;\n\
+ \n\
+ \n\
+  let dropped = false;\n\
+  window.addEventListener('drop', () => { dropped = true; }, true);\n\
+  const touched = () => dropped || navigator.userActivation?.hasBeenActive !== false;\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  let form = null;\n\
+  let closed = false;\n\
   let failHandler = null;\n\
   let handedOff = false;\n\
   let lastFail = null;\n\
@@ -82994,43 +83041,75 @@ try {\n\
     if (failHandler) {\n\
       let taken = false;\n\
       try { taken = !!failHandler(lastFail); }\n\
-      catch (e) { console.warn('ghAuth.onFail handler threw; falling back to the takeover:', e); }\n\
+      catch (e) { console.warn('ghAuth.onFail handler threw; the form comes instead:', e); }\n\
       if (taken) { handedOff = true; return; }\n\
     }\n\
     if (info && info.status !== 401 && info.hadToken) return;\n\
-    if (promptShown || typeof document === 'undefined' || !document.body) return;\n\
-    promptShown = true;\n\
-    const safe = plain(msg);\n\
-    document.body.removeAttribute('x-cloak');\n\
-    document.body.innerHTML = `\n\
-      <form id=\"__ghAuthForm\" class=\"max-w-md mx-auto mt-10 p-4\">\n\
+    if (form || (closed && info?.method === 'GET') || typeof document === 'undefined' || !document.body) return;\n\
+    if (info) msg = 'GitHub refused ' + (info.hadToken ? 'the saved token' : 'a request without a token') + (info.detail ? ': ' + info.detail : '') + '.';\n\
+    let stay = touched();\n\
+    const body = document.body, used = () => { stay = true; };\n\
+    for (const on of ['pointerdown', 'keydown']) body.addEventListener(on, used, true);\n\
+    form = document.createElement('dialog');\n\
+    form.dataset.slot = 'token-form';\n\
+    form.className = 'fixed top-2 bottom-auto inset-x-2 z-[130] mx-auto w-auto max-w-md rounded-box border border-base-300 bg-base-100 text-base-content shadow-lg p-4';\n\
+    form.innerHTML = `\n\
+      <form id=\"__ghAuthForm\">\n\
         <h2 class=\"font-semibold text-lg mb-2\">${plain(title) || 'GitHub token needed'}</h2>\n\
-        <p class=\"text-sm opacity-70 mb-4 break-words\" data-slot=\"says\">${safe}</p>\n\
+        <p class=\"text-base mb-4 break-words\"><span data-slot=\"says\">${plain(msg)}</span>${info && stay ? ' <span>The page is as you left it.</span>' : ''}</p>\n\
         <div class=\"flex flex-wrap gap-2 mb-2\">\n\
           <input name=\"t\" type=\"password\" placeholder=\"GitHub token\"\n\
             class=\"input input-bordered input-sm flex-1 min-w-56 font-mono\"\n\
             autocomplete=\"off\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\">\n\
-          <button class=\"btn btn-sm\">Save &amp; retry</button>\n\
+          <button class=\"btn btn-sm\">${stay ? 'Save token' : 'Save &amp; retry'}</button>\n\
         </div>\n\
-        <div class=\"flex items-center gap-3\">\n\
+        <div class=\"flex flex-wrap items-center gap-3\">\n\
           <a href=\"https://github.com/settings/tokens/new?scopes=repo&description=web-tools\"\n\
-             target=\"_blank\" rel=\"noopener\" class=\"link link-primary text-xs flex items-center gap-1\">\n\
+             target=\"_blank\" rel=\"noopener\" class=\"link link-primary text-sm flex items-center gap-1\">\n\
             <i class=\"ph ph-arrow-square-out\"></i>Get a token</a>\n\
-          ${required ? '' : '<button name=\"clear\" class=\"btn btn-link btn-xs opacity-60 px-0\">Retry without token</button>'}\n\
+          ${required ? '' : `<button name=\"clear\" class=\"btn btn-link btn-sm px-0\">${stay ? 'Go on' : 'Retry'} without token</button>\n\
+          <button name=\"close\" class=\"btn btn-ghost btn-sm ml-auto\">Close</button>`}\n\
         </div>\n\
       </form>\n\
     `;\n\
-    const f = document.getElementById('__ghAuthForm');\n\
+    const f = form.firstElementChild, says = f.querySelector('[data-slot=says]');\n\
+\n\
+    const close = () => {\n\
+      for (const on of ['pointerdown', 'keydown']) body.removeEventListener(on, used, true);\n\
+      form?.remove(); form = null;\n\
+      if (!started) bootFailed(lastFail);\n\
+    };\n\
+    form.addEventListener('close', () => { if (form) { closed = true; close(); } });\n\
     f.onsubmit = (e) => {\n\
       e.preventDefault();\n\
-      const clear = e.submitter?.name === 'clear';\n\
-      const t = clear ? '' : f.querySelector('[name=t]').value.trim();\n\
-      if (!writeSaved(t) && t) { f.querySelector('[data-slot=says]').textContent = NOT_SAVED; return; }\n\
-      location.reload();\n\
+      const by = e.submitter?.name;\n\
+      if (by === 'close') { closed = true; close(); return; }\n\
+      const t = by === 'clear' ? '' : f.querySelector('[name=t]').value.trim();\n\
+      if (stay) heldFrames(t);\n\
+      if (!writeSaved(t) && t) { says.textContent = NOT_SAVED; return; }\n\
+      if (!stay) { location.reload(); return; }\n\
+      f.innerHTML = `\n\
+        <h2 class=\"font-semibold text-lg mb-2\">${t ? 'Token saved' : 'Token removed'}</h2>\n\
+        <p class=\"text-base mb-4\">The page is as you left it. Save or open again what was refused. Reloading loses what is not saved yet.</p>\n\
+        <button name=\"back\" type=\"button\" class=\"btn btn-sm\">Back to the page</button>\n\
+        <button name=\"reload\" type=\"button\" class=\"btn btn-sm btn-ghost\">Reload</button>`;\n\
+      f.elements.reload.onclick = () => location.reload();\n\
+      f.elements.back.onclick = () => { closed = false; close(); };\n\
     };\n\
+    document.documentElement.insertBefore(form, body);\n\
+\n\
+\n\
+    let held = null;\n\
+    try { held = document.querySelector('dialog:modal'); } catch {   }\n\
+    if (held && form.showModal) form.showModal(); else form.setAttribute('open', '');\n\
+  };\n\
+ \n\
+ \n\
+  const heldFrames = (token) => {\n\
+    try { for (let w = window; w !== w.parent;) { w = w.parent; w.__tokenFromFrame = token; } } catch {   }\n\
   };\n\
 \n\
- \n\
+\n\
  \n\
  \n\
 \n\
@@ -83065,18 +83144,23 @@ try {\n\
  \n\
  \n\
  \n\
-  let started = false, notice = null;\n\
-  window.document?.addEventListener('alpine:initialized', () => { started = true; });\n\
-  const bootFailed = (reason) => {\n\
-    if (notice || promptShown || handedOff) return;\n\
-    if (!document.body) { document.addEventListener('DOMContentLoaded', () => bootFailed(reason), { once: true }); return; }\n\
+\n\
+  let started = !!window.Alpine, notice = null;\n\
+  const bootDone = () => { started = true; if (notice && 'slow' in notice.dataset) { notice.remove(); notice = null; } };\n\
+  window.document?.addEventListener('alpine:initialized', bootDone);\n\
+  const bootFailed = (reason, slow = false) => {\n\
+    if (slow && started) return;\n\
+    if (notice && !slow && 'slow' in notice.dataset) { notice.remove(); notice = null; }\n\
+    if (notice || form || handedOff) return;\n\
+    if (!document.body) { document.addEventListener('DOMContentLoaded', () => bootFailed(reason, slow), { once: true }); return; }\n\
     if (document.querySelector('body > [role=alert]')) return;\n\
     notice = document.createElement('div');\n\
     notice.setAttribute('role', 'alert');\n\
     notice.dataset.slot = 'boot-failed';\n\
+    if (slow) notice.dataset.slow = '';\n\
     notice.className = 'fixed top-2 inset-x-2 z-[130] mx-auto max-w-xl rounded-box border border-error bg-base-100 text-base-content shadow-lg p-4 text-base';\n\
     notice.innerHTML = `\n\
-      <h2 class=\"font-semibold text-error\">${started ? 'Part of this page did not load' : 'This page did not start'}</h2>\n\
+      <h2 class=\"font-semibold text-error\">${slow ? 'This page is still loading' : started ? 'Part of this page did not load' : 'This page did not start'}</h2>\n\
       <p class=\"my-2 break-words\" data-slot=\"says\">${plain(reason?.message || reason)}</p>\n\
       <button class=\"btn btn-sm\" name=\"reload\">Reload</button>\n\
       <button class=\"btn btn-sm btn-ghost\" name=\"close\">Close</button>`;\n\
@@ -83098,8 +83182,12 @@ try {\n\
 \n\
   window.addEventListener('storage', (e) => {\n\
     if (e.key !== null && e.key !== 'ghToken') return;\n\
-    announceToken(readSaved());\n\
-    location.reload();\n\
+    const token = readSaved(), held = window.__tokenFromFrame === token;\n\
+    delete window.__tokenFromFrame;\n\
+    if (e.oldValue && e.oldValue.trim() !== token.trim()) replaced.add(e.oldValue.trim());\n\
+    replaced.delete(token.trim());\n\
+    announceToken(token);\n\
+    if (!held) location.reload();\n\
   });\n\
 \n\
   window.ghAuth = {\n\
@@ -83107,10 +83195,11 @@ try {\n\
     save(t)     { return writeSaved(t); },\n\
     NOT_SAVED,\n\
     clear()     { return writeSaved(''); },\n\
+    signOut,\n\
 \n\
  \n\
     prompt(msg, opts) { showPrompt(msg, null, opts); },\n\
-    bootDone()  { started = true; },\n\
+    bootDone,\n\
     bootFailed,\n\
 \n\
 \n\
@@ -83482,6 +83571,13 @@ return (async () => {\n\
       window.dispatchEvent(new CustomEvent('traffic'));\n\
     }, 250);\n\
   };\n\
+\n\
+\n\
+  const stackNow = () => {\n\
+    const limit = Error.stackTraceLimit;\n\
+    try { Error.stackTraceLimit = 100; return String(new Error().stack || ''); } catch (e) { return ''; }\n\
+    finally { try { Error.stackTraceLimit = limit; } catch (e) {} }\n\
+  };\n\
   const hiddenNow = () => { try { return typeof document !== 'undefined' && !!document && !!document.hidden; } catch (e) { return false; } };\n\
 \n\
  \n\
@@ -83836,7 +83932,7 @@ return (async () => {\n\
 \n\
  \n\
  \n\
- \n\
+\n\
 \n\
  \n\
 \n\
@@ -83846,6 +83942,8 @@ return (async () => {\n\
 \n\
  \n\
 \n\
+ \n\
+ \n\
  \n\
 \n\
 \n\
@@ -83857,7 +83955,7 @@ return (async () => {\n\
     const entries = (type) => { try { return performance.getEntriesByType(type); } catch (e) { return []; } };\n\
     const whole = (v) => (v > 0 ? Math.round(v) : null);\n\
     const library = () => {\n\
-      const r = entries('resource').find((e) => /\\/dist\\/(app|web-tools)\\.js(\\?|$)/.test(e.name));\n\
+      const r = entries('resource').find((e) => /^(?!https:..(cdn\\.|unpkg|esm\\.))[^?]*\\/dist\\/[\\w-]+\\.js(\\?|$)/.test(e.name));\n\
       if (r) {\n\
         const bytes = r.encodedBodySize || r.decodedBodySize || 0, says = r.transferSize != null && (bytes || new URL(r.name).origin === location.origin);\n\
         return { at: whole(r.responseEnd), bytes: bytes || 'unknown', from: r.deliveryType === 'cache' ? 'cache' : !says ? 'unknown'\n\
@@ -83878,7 +83976,9 @@ return (async () => {\n\
       const cold = LT.views.filter((r) => r.cold && !r.frame);\n\
       for (const r of cold) at[r.outcome || r.kind] ??= r.at;\n\
       const paint = LT.paint['largest-contentful-paint'] ?? LT.paint['first-contentful-paint'];\n\
-      const left = leaving && !cold.some((r) => r.kind === 'content') && (!cold.length || !!looking.get('view')?.opening);\n\
+ \n\
+      const waited = () => looking.size || paint == null || (LT.alpine == null && document.querySelector('[x-data]')) || inSight(document, '.loading').some(seen);\n\
+      const left = leaving && !cold.some((r) => r.kind === 'content') && !!(cold.length ? looking.get('view')?.opening : waited());\n\
       if (left) at.left = Math.round(clock());\n\
       else if (!cold.length) { if (paint == null) return null; at.painted = paint; }\n\
       const waits = {}, ends = Object.entries(at).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]);\n\
@@ -83894,7 +83994,8 @@ return (async () => {\n\
         const under = Math.min(longest.from + longest.ms, r.responseEnd) - Math.max(longest.from, r.startTime);\n\
         if (/^http/.test(r.name) && under > (on ? on.ms : longest.ms / 2)) on = { file: fileOf(r.name), ms: Math.round(under) };\n\
       }\n\
-      return { t: Math.round(origin()), page: pageName(), view: cold[0]?.view || viewName(), ms, waits, longest: longest.name, on, library: lib };\n\
+      return { t: Math.round(origin()), page: pageName(), view: cold[0]?.view || viewName(), ms, waits, longest: longest.name, on, library: lib,\n\
+               ...(leaving && at.painted != null && { open: Math.round(clock()) }) };\n\
     };\n\
     window.__loadOf = () => loadOf(false);\n\
 \n\
@@ -84030,11 +84131,7 @@ return (async () => {\n\
 \n\
     window.__jobOf = function () {\n\
       if (!running.size) return null;\n\
-      let st = '';\n\
-      const limit = Error.stackTraceLimit;\n\
-      try { Error.stackTraceLimit = 100; st = String(new Error().stack || ''); }\n\
-      catch (e) {} finally { try { Error.stackTraceLimit = limit; } catch (e) {} }\n\
-      const m = st.match(/__job_(\\d+)/);\n\
+      const m = stackNow().match(/__job_(\\d+)/);\n\
       if (m) return { id: +m[1], job: running.get(+m[1]) || null, by: 'stack' };\n\
       if (!asyncStacks && running.size === 1) {\n\
         const job = running.values().next().value;\n\
@@ -84092,7 +84189,7 @@ return (async () => {\n\
  \n\
 \n\
     const uncaught = (e) => {\n\
-      if (e && !told.has(e)) window.__note?.(e, { where: (window.__trafficCallerOf && window.__trafficCallerOf(e.stack)) || pageName(), why: 'Nothing caught this error' });\n\
+      if (e && !told.has(e)) window.__note?.(e, { where: (window.__trafficCallerOf && window.__trafficCallerOf(e.stack)) || pageName(), why: 'Nothing caught this error' + (e.expression ? ', in ' + e.expression : '') });\n\
     };\n\
     try {\n\
       window.addEventListener('error', (ev) => uncaught(ev.error));\n\
@@ -84253,7 +84350,7 @@ return (async () => {\n\
                       t: Date.now(), ms: 0, status: 0, wire: null, error: null, rate: null,\n\
                       hidden: hiddenNow(), job: owner ? owner.id : null, jobBy: owner ? owner.by : null, where,\n\
                       sent: null, op: null, caller: null };\n\
-      try { entry.caller = window.__ghCaller || callerOf(new Error().stack) || null; } catch (e) {}\n\
+      try { entry.caller = window.__ghCaller || callerOf(stackNow()) || null; } catch (e) {}\n\
 \n\
 \n\
 \n\
@@ -84324,7 +84421,7 @@ return (async () => {\n\
  \n\
  \n\
  \n\
-          if (entry.rate !== undefined) {\n\
+          if (entry.rate != null) {\n\
             const k = resName || 'core';\n\
             const rates = (window.__trafficRates ||= {});\n\
             rates[k] = { remaining: entry.rate, used: entry.rateUsed ?? null,\n\
@@ -84443,6 +84540,7 @@ return (async () => {\n\
 \n\
  \n\
  \n\
+ \n\
   const STALL_MS = 15000;\n\
   const proto = window.gh.constructor.prototype;\n\
   const origLoad = proto.load;\n\
@@ -84476,6 +84574,9 @@ return (async () => {\n\
         entry.error = `stalled: no response in ${STALL_MS}ms`;\n\
         entry.endT = Date.now();\n\
         fire();\n\
+        const e = new Error('lib/' + path + ' has not come in ' + STALL_MS / 1000 + ' seconds');\n\
+        window.__note?.(e, { where: 'gh-boot.js', why: 'The page waits for one of its files' });\n\
+        window.ghAuth?.bootFailed?.(e, true);\n\
       }, STALL_MS);\n\
       try {\n\
         const r = await origLoad.call(this, path);\n\
@@ -84629,6 +84730,14 @@ return (async () => {\n\
 \n\
  \n\
         if (!await loaded(FAB_BOOT.fab, 'This page has no floor button')) return;\n\
+\n\
+ \n\
+ \n\
+\n\
+        const own = pageLoads(document);\n\
+        const over = () => (document.querySelector('[data-slot=\"boot-failed\"]:not([data-slow])')\n\
+          || window.__loadedScripts.some((f) => f.status === 'error' && own.includes(f.path) && !/^stalled/.test(f.error))) && !(GHC?._loading > 0);\n\
+        while (own.includes(FAB_BOOT.alpine) && !window.Alpine && !over()) await sleep(500);\n\
 \n\
 \n\
         if (!window.Alpine) await loaded(FAB_BOOT.alpine, 'This page has no floor button');\n\
@@ -187945,7 +188054,7 @@ window.StageTransform = {\n\
 \n\
 \n\
  \n\
-  const CALLER_CAP = 16;\n\
+  const CALLER_CAP = 40;\n\
   const isApi = (e) => /^https:\\/\\/api\\.github\\.com\\//.test(String(e && e.url || ''));\n\
 \n\
 \n\
