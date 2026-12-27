@@ -227,7 +227,7 @@ test('the New page lists the search\'s merged pull requests, cited or not, one r
     assert.match(rows[1].querySelector('[data-fab-page-state]').textContent, /12\/6/, 'a row on main shows its merge date');
     const line = rows[1].querySelector('[data-fab-page-headline]');
     assert.equal(line.textContent, 'A Docs view lists every document.', 'the citing headline is the row\'s line');
-    assert.match(line.className, /\btruncate\b/);
+    assert.match(line.className, /\bline-clamp-3\b.*\bsm:line-clamp-1\b/);
     assert.match(rows[0].querySelector('[data-fab-page-walk]').className, /\bph-footprints\b/, 'a walkthrough is marked as the launcher\'s walk badge marks one');
     // A change with no page is its guide line alone, with no pill and no
     // word "Walkthrough", then how many steps it has and which kinds of
