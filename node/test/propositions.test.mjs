@@ -338,6 +338,106 @@ test('a record that is not JSON is named, hides no other from a list, and stops 
   } finally { s.done(); }
 });
 
+// A store of propositions as given: { number: [its documents] }.
+const { edits: _, ...PLAIN } = DOC;
+const entry = (file, extra) => ({ ...PLAIN, status: 'held', draft: 1, slug: file.replace(/\W+/g, '-').toLowerCase(), file: 'acme/widget:' + file, ...extra });
+const stored = (docs) => sandbox({ '.web-tools.json': { 'doc-holds': 'doc-holds' }, 'propositions/ids.json': {},
+  ...Object.fromEntries(Object.entries(docs).map(([n, documents]) => [`propositions/${n}.json`, { schema: 'proposition/1', n: +n, title: 'T' + n,
+    why: 'w', pairs: [], status: 'open', created: T0, updated: T0, sessions: ['aaaa1111'], documents }])) });
+const SAYS = ['--owner-words', 'Yes.', '--said', 'chat'];
+const verdicts = (...ds) => ({ answer: 'x', at: T0, by: 'owner', document: 1, draft: 1, decisions: ds.map((decision, i) => ({ edit: i + 1, ...(typeof decision === 'string' ? { decision } : decision) })) });
+
+test('apply writes in the document\'s own repository and nowhere else', () => {
+  const s = stored({ 1: [entry('docs/new.md', { new: true, content: 'Private words.\n' })], 2: [entry('docs/guide.md', { edits: [ed('Alpha')] })] });
+  try {
+    const plain = join(s.box, 'plain'), other = scratchRepo({ origin: true, at: join(s.box, 'acme/gadget') }).dir;
+    mkdirSync(plain);
+    s.no(/1-1 is on acme\/widget, and .*plain is no checkout; .*--repo-dir/, 'apply', '1-1', ...SAYS, '--repo-dir', plain);
+    s.no(/1-1 is on acme\/widget, and .*gadget is a checkout of acme\/gadget/, 'apply', '1-1', ...SAYS, '--repo-dir', other);
+    assert.ok(!existsSync(join(plain, 'docs')) && !existsSync(join(other, 'docs')));
+    s.ok('apply', '1-1', ...SAYS, '--repo-dir', join(s.repo, 'docs'));
+    assert.equal(readFileSync(join(s.repo, 'docs/new.md'), 'utf8'), 'Private words.\n', 'from a folder of the checkout, at its place in it');
+  } finally { s.done(); }
+});
+
+test('apply of a new document leaves another text at its path alone', () => {
+  const s = stored({ 1: [entry('docs/new.md', { new: true, content: 'As proposed.\n' })] });
+  const file = () => readFileSync(join(s.repo, 'docs/new.md'), 'utf8');
+  try {
+    put(s.repo, { 'docs/new.md': 'Notes nobody saved.\n' });
+    s.no(/already there with other text, which no commit holds, and 1-1 would replace it whole/, 'apply', '1-1', ...SAYS, ...HERE(s));
+    git(s.repo, 'add', '-A'); git(s.repo, 'commit', '-qm', 'landed first'); git(s.repo, 'push', '-q', 'origin', 'main');
+    s.no(/already there with other text, which is on main/, 'apply', '1-1', ...SAYS, ...HERE(s));
+    assert.equal(file(), 'Notes nobody saved.\n');
+    put(s.repo, { 'docs/new.md': 'As proposed.\n' });
+    assert.match(s.ok('apply', '1-1', ...SAYS, ...HERE(s)), /already reads as 1-1 proposes\.[^]*Doc-change-approved/);
+
+    // A second draft goes over the first, applied and not committed yet.
+    git(s.repo, 'rm', '-q', '-f', 'docs/new.md'); git(s.repo, 'commit', '-qm', 'gone'); git(s.repo, 'push', '-q', 'origin', 'main');
+    s.ok('apply', '1-1', ...SAYS, ...HERE(s));
+    git(s.store, 'pull', '-q', 'origin', 'main');
+    const p = read(s.store, 'propositions/1.json');
+    Object.assign(p.documents[0], { draft: 2, content: 'As proposed again.\n' });
+    put(s.store, { 'propositions/1.json': p }); git(s.store, 'commit', '-qam', 'draft 2'); git(s.store, 'push', '-q', 'origin', 'main');
+    s.ok('apply', '1-1', ...SAYS, ...HERE(s));
+    assert.equal(file(), 'As proposed again.\n');
+  } finally { s.done(); }
+});
+
+test('apply on list entries keeps one that changed since, takes the owner\'s rewording, and counts what is there', () => {
+  const list = (...items) => ({ title: 'L', items }), e1 = { item: 'e1', from: { text: 'Old', note: 'n' }, to: { text: 'Proposed' }, why: 'w' };
+  const s = stored({ 1: [entry('lists/x.json', { edits: [e1, { item: 'e2', from: { text: 'Two' }, to: { text: 'Second' }, why: 'w' }] })] });
+  const items = () => read(s.repo, 'lists/x.json').items;
+  try {
+    const mine = [{ id: 'e1', text: 'Owner wrote this yesterday', note: 'and this' }, { id: 'e2', text: 'Two' }];
+    put(s.repo, { 'lists/x.json': list(...mine) });
+    s.no(/entry e1 of lists\/x\.json has changed since the edit was drafted, and nothing was written[^]*Owner wrote this yesterday/, 'apply', '1-1', ...SAYS, ...HERE(s));
+    assert.deepEqual(items(), mine);
+    put(s.repo, { 'lists/x.json': list({ id: 'e1', text: 'Old', note: 'n', owner: 'me' }, { id: 'e2', text: 'Second' }) });
+    assert.match(s.ok('apply', '1-1', ...SAYS, ...HERE(s)), /Applied 1 list entry edit\(s\) \(1 already present\) to/);
+    assert.deepEqual(items()[0], { id: 'e1', text: 'Proposed', owner: 'me' });
+
+    put(s.repo, { 'lists/x.json': list({ id: 'e1', text: 'Old', note: 'n' }, { id: 'e2', text: 'Two' }) });
+    s.decide(1, verdicts({ decision: 'amended', to: '**My own term**\n\nMy own note.' }, 'discarded'));
+    s.ok('apply', '1-1', ...HERE(s));
+    assert.deepEqual(items(), [{ id: 'e1', text: 'My own term', note: 'My own note.' }, { id: 'e2', text: 'Two' }]);
+  } finally { s.done(); }
+});
+
+test('apply claims no approval that was not given: a closed hold, and one whose every edit was discarded', () => {
+  const s = stored({ 1: [entry('docs/guide.md', { edits: [ed('Alpha'), ed('Beta')] })], 2: [entry('docs/b.md', { edits: [{ from: 'One sentence of B.', to: 'B.' }] })] });
+  try {
+    s.decide(1, verdicts('discarded', 'discarded'));
+    const r = s.run('apply', '1-1', ...HERE(s));
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stderr, /the owner discarded 1-1; close it with: doc-hold\.py close 1-1 discarded/);
+    assert.doesNotMatch(r.stdout, /Doc-change-approved/);
+
+    s.decide(2, { ...verdicts('confirmed'), note: 'A private remark' });
+    const said = s.ok('apply', '2-1', ...HERE(s));
+    assert.match(said, /The owner's note, .*: A private remark/);
+    assert.match(said, /Doc-change-approved: "approved 2-1 in the Props view \S+"/, 'and not in the line that goes into a commit');
+    git(s.repo, 'checkout', '-q', '--', '.');
+    s.ok('close', '2-1', 'discarded');
+    s.no(/2-1 is closed, not held: discarded/, 'apply', '2-1', ...HERE(s));
+    assert.match(readFileSync(join(s.repo, 'docs/b.md'), 'utf8'), /One sentence of B\./);
+  } finally { s.done(); }
+});
+
+test('close takes a decision it knows, once, and keeps an edit the owner left open', () => {
+  const s = stored({ 1: [entry('docs/guide.md', { edits: [ed('Alpha'), ed('Beta')] })] });
+  try {
+    s.no(/'landed' is no decision a hold closes with; use released/, 'close', '1-1', 'landed');
+    s.decide(1, verdicts('confirmed', 'open'));
+    s.no(/the owner left edit\(s\) 2 of 1-1 undecided[^]*--replaces 1-1[^]*--all/, 'close', '1-1', 'released');
+    assert.equal(s.prop(1).documents[0].status, 'held');
+    assert.match(s.ok('close', '1-1', 'Released', '--all'), /Proposition 1 is now released/);
+    s.no(/1-1 is released, not held: Released \d/, 'close', '1-1', 'discarded');
+    assert.equal(s.prop(1).status, 'released');
+    assert.equal(s.ok('apply', '1-1', ...HERE(s)).includes('Applied 1 edit(s)'), true, 'its landing can still reach main');
+  } finally { s.done(); }
+});
+
 test('sessions writing at once get different numbers, and neither loses a change to a shared proposition', async () => {
   const s = sandbox();
   try {

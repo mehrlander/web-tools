@@ -39,7 +39,10 @@ or DOC_DRAFTS_LOCAL=1 in the environment, records without committing.
       (acts on the owner's decision in the Props view, a decision under a
       grant, or every edit on the owner's quoted words; refuses otherwise.
       A document docs/doc-versions.csv lists gets its next version there)
-    doc-hold.py close <id> <decision> [note] [--by AGENT] [--store D]
+    doc-hold.py close <id> <decision> [note] [--by AGENT] [--all] [--store D]
+      (a decision is released, applied or approved, or discarded, withdrawn,
+      replaced, closed or dropped. --all closes a release of which the owner
+      left an edit undecided)
       (a released proposition's landing can change lines beside other held
       edits: those are moved onto main's new text in the same commit)
     doc-hold.py refit <id> [--store D]
@@ -108,6 +111,7 @@ SCHEMAS = {SCHEMA, "doc-hold/1"}
 FOLDERS = ("doc-holds", "doc-releases")  # read order: the first holding an id wins
 STATUSES = {"held", "released", "closed"}
 RELEASED_DECISIONS = {"released", "applied", "approved"}
+CLOSED_DECISIONS = {"discarded", "withdrawn", "replaced", "closed", "dropped"}
 ALLOWED_STATUS = {"held"}
 APP_DOCS = "https://mehrlander.github.io/web-tools/app/?view=props&item="
 GRANT_SCHEMA = "doc-hold-grant/1"
@@ -743,6 +747,10 @@ class HoldStore(UC.Store):
 ReleaseStore = HoldStore  # the old name, for callers that load the script by it
 
 
+# The verdicts that settle an edit: the rest, `open` among them, leave it held.
+SETTLED = ("confirmed", "amended", "discarded", "applied")
+
+
 def quote_safe(text):
     """Words for a trailer's quotation: one line, no double quotes."""
     return " ".join(str(text or "").replace('"', "'").split())
@@ -774,7 +782,8 @@ def authorization(store, rid):
     owner wrote in the Props view (an `answer` and no `decision`; its `by` is
     the owner's GitHub login), or one a delegate wrote under a grant that covers it. Returns the per-edit
     decisions (None: every edit) and the words for the commit trailer; exits
-    when neither exists."""
+    when neither exists. The note the owner typed beside a decision is printed
+    and left out of the trailer: a commit is as public as its repository."""
     draft = (store.release(rid).get("proposition") or {}).get("draft")
     for row in reversed(store.decisions(rid)):
         if not isinstance(row, dict):
@@ -790,8 +799,9 @@ def authorization(store, rid):
             return None, (f"'{quote_safe(g.get('words'))}' ({quote_safe(g.get('said'))}); "
                           f"grant {g['id']}, released by {row.get('by')} {row.get('at')}")
         if row.get("answer") and "decision" not in row:
-            return row.get("decisions") or None, (f"approved {rid} in the Props view {row.get('at')}"
-                                                  + (f": {quote_safe(row['note'])}" if row.get("note") else ""))
+            if row.get("note"):
+                print(f"The owner's note, which the trailer leaves out since a commit can be public: {row['note']}")
+            return row.get("decisions") or None, f"approved {rid} in the Props view {row.get('at')}"
     sys.exit(f"doc-hold: {rid} has no decision to apply. The owner decides it in the Props view ({APP_DOCS}{rid}), "
              "or a delegate decides it under a grant (doc-hold.py decide). When the owner approved it in chat, quote "
              "them: apply ID --owner-words TEXT --said WHERE_WHEN")
@@ -1612,6 +1622,32 @@ def landed(r, rid, words, root, path):
         print("Commit trailer: " + about_trailer(r).strip())
 
 
+def in_the_way(store, r, root, dest, cur):
+    """Why the file standing where the new document `r` goes, reading `cur`, is
+    not to be written over: main has it, or its text is in no commit. "" where
+    this branch committed it or an earlier draft of `r` put it there."""
+    _, _, rel = target_key(r)
+    if text_at_base(dest, r.get("base") or "main")[0] is not None:
+        return "which is on main"
+    saved = UC.read_at(root, "HEAD", rel, git=git)
+    if saved is not None and saved.decode("utf-8", "replace").replace("\r\n", "\n") == cur:
+        return ""
+    at = r.get("proposition") or {}
+    if at.get("draft", 1) > 1:
+        for past in past_texts(store.repo, store.ref, f"{store.props_path}/{at['n']}.json", 30):
+            docs = UC.parsed(past, f"an earlier {at['n']}.json").get("documents") or []
+            if any(d.get("content") == cur for d in docs[at["document"] - 1:at["document"]]):
+                return ""
+    return "which no commit holds"
+
+
+def entry_of(text, item):
+    """The {text, note} of a list entry the owner reworded, which the Props view
+    shows as one text (UC.entry_text); None where it is no longer in that form."""
+    m = re.fullmatch(r"\*\*(.+?)\*\*(?: · `" + re.escape(item) + r"`)?(?:\n\n(.+))?\s*", str(text), re.S)
+    return m and {"text": m.group(1), **({"note": m.group(2).rstrip()} if m.group(2) else {})}
+
+
 def cmd_apply(argv, store_dir):
     argv, repo_dir = UC.flag(argv, "--repo-dir")
     argv, matter_id = UC.flag(argv, "--matter")
@@ -1626,6 +1662,10 @@ def cmd_apply(argv, store_dir):
     store = HoldStore(store_dir)
     r = store.release(rid)
     rid = r.get("id") or rid
+    if r.get("status") == "closed":
+        still_held(r, rid)
+    if r.get("status") == "released":
+        print(f"note: {rid} is already closed as released", file=sys.stderr)
     if matter_id:
         matter_id = store.matter_id(matter_id)
     t = target_key(r)
@@ -1636,14 +1676,29 @@ def cmd_apply(argv, store_dir):
     else:
         decs, words = authorization(store, rid)
     root = Path(repo_dir or os.getcwd()).resolve()
+    if git(root, "rev-parse", "--show-toplevel", check=False).returncode:
+        sys.exit(f"doc-hold: {rid} is on {t[0]}, and {root} is no checkout; name that repository's with --repo-dir")
+    top, here, _ = repo_info(root)
+    if here.lower() != t[0].lower():
+        sys.exit(f"doc-hold: {rid} is on {t[0]}, and {top} is a checkout of {here or 'no repository: it has no origin'}; "
+                 "name the right one with --repo-dir")
+    root = Path(top)
     dest = root / t[2]
     if r.get("new"):
         content = r.get("content")
         if not isinstance(content, str):
             sys.exit(f"doc-hold: release {rid} is new: true without content")
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(content, encoding="utf-8", newline="\n")
-        print(f"Applied new document {t[2]} from {rid}.")
+        cur = dest.read_text(encoding="utf-8") if dest.exists() else None
+        if cur == content:
+            print(f"{t[2]} already reads as {rid} proposes.")
+        else:
+            why = in_the_way(store, r, root, dest, cur) if cur is not None else ""
+            if why:
+                sys.exit(f"doc-hold: {t[2]} is already there with other text, {why}, and {rid} would replace it whole. "
+                         "Draft the change to it as edits, or move that file away first")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(content, encoding="utf-8", newline="\n")
+            print(f"Applied new document {t[2]} from {rid}.")
         landed(r, rid, words, root, t[2])
         return
     if not dest.is_file():
@@ -1664,8 +1719,11 @@ def cmd_apply(argv, store_dir):
         if waiting:
             print(f"note: edit(s) {', '.join(map(str, waiting))} undecided and not applied", file=sys.stderr)
             keep_idx = [k for k in (keep_idx if keep_idx is not None else range(n)) if k + 1 not in waiting]
-            if not keep_idx:
-                sys.exit(f"doc-hold: {rid} has no decided edit to apply")
+        if not said_yes:
+            sys.exit(f"doc-hold: {rid} has no decided edit to apply" if waiting else
+                     f"doc-hold: the owner discarded {rid}; close it with: doc-hold.py close {rid} discarded")
+        if keep_idx is not None and not keep_idx:
+            sys.exit(f"doc-hold: {rid} has no decided edit to apply")
     cur = dest.read_text(encoding="utf-8")
     if UC.is_list(r):
         doc = json.loads(cur)
@@ -1678,18 +1736,32 @@ def cmd_apply(argv, store_dir):
             if d.get("decision") == "discarded":
                 continue
             item = e.get("item") or (r["file"].split("#", 1)[1] if "#" in r["file"] else "")
-            sets.append((item, e.get("to")))
-        for item_id, vals in sets:
+            to = e.get("to")
+            if d.get("decision") == "amended" and d.get("to") is not None:
+                to = entry_of(d["to"], item)
+                if not to:
+                    sys.exit(f"doc-hold: the owner reworded entry {item} in a form this cannot take apart, so nothing was "
+                             f"written. Write it by hand:\n{d['to']}")
+            sets.append((item, e.get("from"), to))
+        side = lambda x: {k: x[k] for k in ("text", "note") if x.get(k)}
+        done = 0
+        for item_id, was, vals in sets:
             hit = next((x for x in doc.get("items") or [] if isinstance(x, dict) and x.get("id") == item_id), None)
             if not hit:
                 sys.exit(f"doc-hold: list entry {item_id} not found")
+            if side(hit) == side(vals):
+                done += 1
+                continue
+            if side(hit) != side(was or {}):
+                sys.exit(f"doc-hold: could not apply {rid} cleanly: entry {item_id} of {t[2]} has changed since the edit was "
+                         f"drafted, and nothing was written. It now reads:\n{UC.entry_text(item_id, hit)}")
             for k in ("text", "note"):
                 if vals.get(k) is None:
                     hit.pop(k, None)
                 else:
                     hit[k] = vals[k]
         dest.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
-        print(f"Applied {len(sets)} list entry edit(s) to {t[2]} from {rid}.")
+        print(f"Applied {len(sets) - done} list entry edit(s){f' ({done} already present)' if done else ''} to {t[2]} from {rid}.")
         landed(r, rid, words, root, t[2])
         return
     # Another hold may have landed in this one's paragraph or list.
@@ -1776,18 +1848,49 @@ def cmd_refit(argv, store_dir):
     print("\n".join(fit.lines) or f"every held edit on {r['file']} stands on main")
 
 
+def still_held(rec, rid):
+    """Exits where the hold `rid` was decided already, saying how."""
+    if rec.get("status") != "held":
+        was = rec.get("closed") or {}
+        sys.exit(f"doc-hold: {rid} is {rec.get('status')}, not held: {was.get('decision', '')} {was.get('at', '')}".rstrip(" :"))
+
+
+def owner_verdicts(store, rid):
+    """{edit: decision} of the last Props view line that decides `rid`'s edits
+    one by one; {} where none does."""
+    line = next((x for x in reversed(store.decisions(rid)) if x.get("decisions") and "decision" not in x), {})
+    return {d.get("edit"): d.get("decision") for d in line.get("decisions") or [] if isinstance(d, dict)}
+
+
 def cmd_close(argv, store_dir):
     argv, by = UC.flag(argv, "--by")
+    whole = "--all" in argv
+    argv = [a for a in argv if a != "--all"]
     if len(argv) < 4:
-        sys.exit("doc-hold: close ID DECISION [NOTE] [--by AGENT]")
+        sys.exit("doc-hold: close ID DECISION [NOTE] [--by AGENT] [--all]")
     rid, decision = argv[2], argv[3]
     note = argv[4] if len(argv) > 4 else ""
+    word = decision.strip().lower()
+    if word not in RELEASED_DECISIONS | CLOSED_DECISIONS:
+        sys.exit(f"doc-hold: {decision!r} is no decision a hold closes with; use released, applied or approved where the "
+                 f"wording landed, else {', '.join(sorted(CLOSED_DECISIONS))}")
     store = HoldStore(store_dir)
     r = store.release(rid)
     now = UC.stamp()
-    status = "released" if decision.strip().lower() in RELEASED_DECISIONS else "closed"
+    status = "released" if word in RELEASED_DECISIONS else "closed"
+
+    def closable(rec):
+        still_held(rec, rid)
+        by_edit = owner_verdicts(store, rid) if status == "released" and not whole else {}
+        left = [k for k in range(1, len(rec.get("edits") or []) + 1) if by_edit.get(k) not in SETTLED] if by_edit else []
+        if left:
+            sys.exit(f"doc-hold: the owner left edit(s) {', '.join(map(str, left))} of {rid} undecided, and closing it as "
+                     f"{word} would drop them. To keep them proposed, draft them again and hold with --replaces {rid}; "
+                     "where they landed or are dropped, close it with --all")
+    closable(r)
     if "proposition" in r:
         def change(p, doc, rec):
+            closable(rec)
             doc.update(status=status, closed={"at": now, "decision": decision, "note": note})
             PR.settle(p, now, note)
             return {"answer": decision, "decision": decision, "note": note, "at": now, "file": doc.get("file", ""),
@@ -1898,8 +2001,7 @@ def cmd_decide(argv, store_dir):
     rid, decision, note = argv[2], argv[3], (note or "").strip()
     store = HoldStore(store_dir)
     r = store.release(rid)
-    if r.get("status") != "held":
-        sys.exit(f"doc-hold: {rid} is {r.get('status')}, not held")
+    still_held(r, rid)
     at, rid = UC.stamp(), r.get("id") or rid
     line = {"answer": f"{decision} under grant {gid}", "decision": decision, "by": by, "grant": gid, "note": note, "at": at,
             "file": r.get("file", "")}
@@ -1913,8 +2015,7 @@ def cmd_decide(argv, store_dir):
     refuse(r)
     if "proposition" in r:
         def change(p, doc, rec):
-            if rec.get("status") != "held":
-                sys.exit(f"doc-hold: {rid} is {rec.get('status')}, not held")
+            still_held(rec, rid)
             refuse(rec)
             return line
         print(store.amend(rid, change, f"proposition {rid}: {decision} by {by} under grant {gid}")[0])
