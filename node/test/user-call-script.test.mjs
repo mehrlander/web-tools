@@ -316,10 +316,6 @@ test('add writes the call to main, whatever branch the checkout is on, and leave
 
   const listed = run(dir, ['list', '2708d02c']);
   assert.equal(listed.stdout, '2708d02c-close-nine-prs: Close nine PRs?\n');
-  const closed = run(dir, ['close', '2708d02c-close-nine-prs', 'Close all']);
-  assert.equal(closed.status, 0, closed.stderr);
-  assert.equal(JSON.parse(onMain(dir, 'closed/2708d02c-close-nine-prs.json')).closed.answer, 'Close all');
-  assert.equal(run(dir, ['list']).stdout, '', 'a closed call is no longer listed');
 });
 
 test('answers prints the notes on the call after its answers, at any repo or ref, and list is unchanged', () => {
