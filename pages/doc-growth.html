@@ -33,7 +33,7 @@
     <h1 class="text-xl sm:text-2xl font-semibold">Doc Growth</h1>
     <span class="text-sm opacity-60" x-text="data ? data.repo : ''"></span>
     <span class="text-sm opacity-40" x-show="data"
-          x-text="data ? `${data.files.length} files · ${data.frames.length} weeks` + (data.reads ? '' : ' · no session counts') : ''"></span>
+          x-text="data ? `${data.files.length} files · ${data.frames.length} weeks` + (counts && ' · ' + counts) : ''"></span>
     <div class="grow"></div>
     <div class="join" x-show="data">
       <button class="join-item btn btn-xs" :class="view==='chart' && 'btn-active'" @click="setView('chart')">
@@ -140,25 +140,29 @@
 function growth() {
   return {
     HUE: DocGrowth.HUES,
-    data: null, err: '', t: 0, playing: false, raf: 0, trails: true,
+    data: null, err: '', counts: 'session counts still loading', t: 0, playing: false, raf: 0, trails: true,
     picked: null, hovered: null, tipX: 0, tipY: 0, view: 'chart',
     visible: 0, groups: [], _pts: [],
 
     async boot() {
       const q = new URLSearchParams(location.search);
+      const reads = loadReads(q);   // asked for at once, and joined when it comes
       let data;
-      try {
-        [data, this.reads] = await Promise.all([loadPayload(q), loadReads(q)]);
-      } catch (e) {
+      try { data = await loadPayload(q); }
+      catch (e) {
         this.err = `Could not load data: ${e.message}`;
         return;
       }
-      this.data = DocGrowth.join(data, this.reads?.repos?.[data.repo] || null, this.reads?.from);
+      this.data = DocGrowth.join(data, null);
       this.groups = DocGrowth.groups(this.data);
       if (q.get('view') === 'table') this.view = 'table';
       this.t = this.data.frames.length - 1;
       addEventListener('resize', () => this.draw());
       this.$nextTick(() => this.draw());
+      const { got, why = 'no session counts' } = await reads, rows = got?.repos?.[data.repo];
+      this.counts = rows ? '' : why;
+      if (rows) this.data = { ...DocGrowth.join(data, rows, got.from) };
+      this.draw();
     },
 
     setView(v) { this.view = v; if (v === 'chart') this.$nextTick(() => this.draw()); },
@@ -185,6 +189,7 @@ function growth() {
       if (this.t >= this.data.frames.length - 1) this.t = 0;
       let prev = performance.now();
       const tick = (now) => {
+        if (!this.playing) return;   // the slider was moved
         this.t = Math.min(this.data.frames.length - 1, this.t + (now - prev) / 1000 * 4);
         prev = now;
         this.draw();
@@ -237,7 +242,11 @@ async function loadPayload(q) {
     const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
     return JSON.parse(new TextDecoder().decode(fflate.gunzipSync(bytes)));
   }
-  if (q.get('url')) return (await fetch(q.get('url'))).json();
+  if (q.get('url')) {
+    const r = await fetch(q.get('url'));
+    if (!r.ok) throw new Error(`${q.get('url')} (HTTP ${r.status})`);
+    return r.json();
+  }
 
   const src = q.get('src');
   if (!src || src === 'self') {
@@ -260,7 +269,7 @@ async function readRepoJson(src) {
   const r = await fetch(`https://api.github.com/repos/${repo}/contents/${path}?ref=${ref}`, {
     headers: { Accept: 'application/vnd.github.raw', ...(token && { Authorization: `Bearer ${token}` }) },
   });
-  if (!r.ok) throw new Error(`${src} (HTTP ${r.status}${r.status === 404 && !token ? ', no stored token' : ''})`);
+  if (!r.ok) throw Object.assign(new Error(`${src} (HTTP ${r.status}${r.status === 404 && !token ? ', no stored token' : ''})`), { status: r.status });
   // The raw media type is a request, not a guarantee: anything that does not
   // honor it answers with the contents envelope instead, and the payload is
   // then base64 inside `content` rather than the body. Both shapes are normal.
@@ -273,24 +282,26 @@ async function readRepoJson(src) {
 }
 
 // The session counts the y axis reads: `?reads=owner/repo[@ref]:path`, else
-// the private registry's at main, through the viewer's stored token. Any
-// failure is null, and every file sits at zero up the chart.
+// the private registry's, through the viewer's stored token. With none of them
+// every file sits at zero up the chart, and `why` is what the header says.
 async function loadReads(q) {
-  if (!savedToken()) return null;
-  return readRepoJson(q.get('reads') || 'mehrlander/web-tools-private@background:state/doc-reads.json').catch(() => null);
+  if (!savedToken()) return {};
+  try { return { got: await readRepoJson(q.get('reads') || 'mehrlander/web-tools-private@background:state/doc-reads.json') }; }
+  catch (e) { return { why: 'session counts could not be read: ' + (e.status ? 'HTTP ' + e.status : 'no answer') }; }
 }
 </script>
 
 <script>
-// A dead Alpine is otherwise silent: x-show leaves everything visible, x-text
-// leaves everything empty, and the result looks like a page mid-load forever.
+// A dead Alpine or a missing chart kit is otherwise silent: x-show leaves
+// everything visible, x-text leaves everything empty, and the result looks like a
+// page mid-load forever.
 addEventListener('load', () => setTimeout(() => {
-  if (window.Alpine) return;
+  if (window.Alpine && window.DocGrowth) return;
   document.body.innerHTML =
     '<div class="max-w-xl mx-auto p-6 text-sm">' +
     '<h1 class="text-lg font-semibold mb-2">Doc Growth could not start</h1>' +
-    '<p class="opacity-70">Alpine.js did not load, so nothing on this page is wired up. ' +
-    'Usually the CDN bundle was blocked or served the wrong build.</p></div>';
+    '<p class="opacity-70">' + (window.Alpine ? 'The file that draws the chart (doc-growth.js) did not load.'
+      : 'Alpine.js did not load, so nothing on this page is wired up. Usually the CDN bundle was blocked or served the wrong build.') + ' Reload the page to try again.</p></div>';
 }, 3000));
 </script>
 </body>
