@@ -114,7 +114,7 @@ test('a proposition lists what links to it or names it, by its number, a documen
 });
 
 test('a link to a full commit id reads the file as it was, so one since removed is not missing', () => {
-  const at = (ref) => `https://github.com/mehrlander/home/blob/${ref}/gone.md`, sha = 'd8c22d82ed4634abf3ed22252067cd843931f90f';
+  const at = (ref) => ['https://github.com', 'mehrlander', 'home', 'blob', ref, 'gone.md'].join('/'), sha = 'd8c22d82ed4634abf3ed22252067cd843931f90f';
   const { map } = build({ 'a.md': `# A\n[then](${at(sha)})\n[now](${at('main')})\n[kept](${at(sha).replace('gone', 'a')})\n` });
   const end = (why) => { const l = map.links.find((x) => x[5] === why); return [map.nodes[l[1]][0], l[4]]; };
   assert.deepEqual(end('then'), [at(sha), 'direct']);

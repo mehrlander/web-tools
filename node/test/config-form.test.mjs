@@ -14,7 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, mount, startAlpine, tick, repoRoot } from './bootstrap.mjs';
+import { makeWindow, mount, startAlpine, tick, repoRoot, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const { window, problems } = makeWindow();
@@ -275,8 +275,7 @@ test('the changed lines close when no edit is left, so the next typing stays in 
   await edit();
   assert.equal(data.showChanges, true, 'open while an edit stands');
   delete data.obj.note;
-  await tick(4);
-  assert.deepEqual([data.dirty, data.showChanges], [false, false], 'an edit taken back by hand');
+  await until(() => !data.dirty && !data.showChanges, 'the lines to close, the edit taken back by hand');
   await edit();
   await data.discard();
   await tick(2);

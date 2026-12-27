@@ -12573,7 +12573,7 @@ document.addEventListener('alpine:init', function() {\n\
         if (!stubs && !reviews) return '';\n\
         return ' ' + [window.plural(nodes.length - stubs, 'session') + ' with a record',\n\
           stubs && stubs + ' known only from a branch'].filter(Boolean).join(' and ')\n\
-          + (reviews ? '; ' + window.plural(reviews, 'Guardian review') + ' counted inside ' + (reviews === 1 ? 'its' : 'their') + ' session' + (reviews === 1 ? '' : 's') : '') + '.';\n\
+          + (reviews ? '; ' + window.plural(reviews, 'Guardian review') + ' counted inside ' + (reviews === 1 ? 'its session' : 'their sessions') : '') + '.';\n\
       },\n\
       get sessionScopeMeta(){\n\
         return this.sessionScopes.find(s => s.key === this.activeSessionScope) || this.SESSION_SCOPES[0];\n\

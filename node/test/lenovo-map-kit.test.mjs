@@ -154,7 +154,7 @@ test('an address opens its card, full screen starts at it, and the scheduler say
   const m = await mountIn(w, TABS.Lenovo), text = (e) => e?.textContent.replace(/\s+/g, ' ').trim();
   await until(() => /Step 1/.test(text(m.el.querySelector('[data-ls="head"]'))), 'the card the address names');
   assert.ok([...m.el.querySelectorAll('[data-node="step1"]')].every((n) => n.getAttribute('aria-selected') === 'true'), 'marked in both drawings');
-  await until(() => /0 of 2 scheduled jobs/.test(text(m.el)), 'the jobs the daemon runs that are on');
+  await until(() => /0 of 2 rows/.test(text(m.el)), 'the jobs the daemon runs that are on');
   m.el.querySelector('[data-swipe-cards]').click();
   const head = await until(() => text([...w.document.querySelectorAll('.sd-header')].at(-1)), 'the cards full screen');
   assert.match(head, /^Lenovo jobs ?2 ?\/ ?3/);

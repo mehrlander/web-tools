@@ -136313,6 +136313,7 @@
 ],[],[]],
 
 ["comment",[
+"Patterns dates its check by its commits",
 "Forms draws the README's words, and marked is on the network",
 "Structure waits three seconds for fab.js"
 ],[],[]],
@@ -181574,8 +181575,10 @@
 "docs/run-methods.csv's semicolon list of constraints, declared a list in",
 "docs/properties.csv; it crossed the word threshold when two methods joined.",
 "`command` is a command line, docs/commit-rules.csv's. `expression` is the code",
-"that computes a tooltip, docs/tooltips.csv's."
-],["docs/run-methods.csv","docs/properties.csv","docs/commit-rules.csv","docs/tooltips.csv"],[]],
+"that computes a tooltip, docs/tooltips.csv's. `sync_discipline` is when a",
+"process pushes, docs/direct-to-main.csv's, declared a value in",
+"docs/properties.csv; it crossed the word threshold as writers were added."
+],["docs/run-methods.csv","docs/properties.csv","docs/commit-rules.csv","docs/tooltips.csv","docs/direct-to-main.csv"],[]],
 
 ["comment",[
 "Options that take a value. Without this the value is read as a path prefix,",
