@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "69bd42562b7836722ed673d0dcf8d929b4fe35e0",
-    "head_sha": "69bd42562b7836722ed673d0dcf8d929b4fe35e0",
+    "checkout_sha": "2114b0621733b90b4154c27318f0b03badfa66e8",
+    "head_sha": "2114b0621733b90b4154c27318f0b03badfa66e8",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-27T03:58:30.156Z",
+  "finished_at": "2026-12-27T04:06:20.167Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -6027,7 +6027,9 @@
         "node/test"
       ],
       "missing": [],
-      "opaque": []
+      "opaque": [
+        "subprocess:spawnSync"
+      ]
     },
     {
       "path": "node/test/browser-kind.test.mjs",
@@ -55955,7 +55957,10 @@
         "node/test/map-source.mjs",
         "node/test/program-source.mjs",
         "node/test/program-view.test.mjs",
-        "node/test/shell.mjs"
+        "node/test/shell.mjs",
+        "node/testing/daily.mjs",
+        "node/testing/records.mjs",
+        "node/testing/summary.mjs"
       ],
       "directories": [],
       "missing": [],
@@ -78853,6 +78858,8 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        ".github/workflows/test.yml",
+        "node/repo-root.mjs",
         "node/test/test-publishing.test.mjs",
         "node/testing/daily.mjs",
         "node/testing/publish.mjs",
@@ -78862,7 +78869,9 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [
+        "subprocess:spawnSync"
+      ]
     },
     {
       "path": "node/test/test-run-records.test.mjs",
@@ -78885,6 +78894,7 @@
       "directories": [],
       "missing": [],
       "opaque": [
+        "subprocess:spawn",
         "subprocess:spawnSync"
       ]
     },
@@ -78895,11 +78905,19 @@
       "elapsed_ms": null,
       "files": [
         ".github/workflows/test.yml",
+        "lib/kits/csv.js",
+        "node/build/kit-shim.mjs",
+        "node/build/registries-load.mjs",
         "node/repo-root.mjs",
         "node/test/scratch-git.mjs",
         "node/test/test-selection.test.mjs",
+        "node/testing/daily.mjs",
+        "node/testing/publish.mjs",
         "node/testing/records.mjs",
-        "node/testing/select.mjs"
+        "node/testing/run.mjs",
+        "node/testing/select.mjs",
+        "node/testing/suite.mjs",
+        "node/testing/summary.mjs"
       ],
       "directories": [],
       "missing": [],
@@ -90382,13 +90400,16 @@
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
+        "node/test/scratch-git.mjs",
         "node/test/work-times.test.mjs",
         "node/testing/job-times.mjs",
         "pages/session.html"
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [
+        "subprocess:spawnSync"
+      ]
     },
     {
       "path": "node/test/workbench-storage.test.mjs",
