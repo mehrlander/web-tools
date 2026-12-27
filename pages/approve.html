@@ -96,10 +96,7 @@ document.addEventListener('alpine:init', () => {
     loading: true, error: '', unread: false, sending: false,
     // The verdict on file, given here or elsewhere, and why the last one was not recorded.
     decision: '', failed: '',
-    get token() {
-      if (window.TOKEN) return window.TOKEN;
-      return window.ghAuth?.resolve() || '';
-    },
+    get token() { return window.GH.token(); },
 
     get ctx() { return this.env?.context || {}; },
 

@@ -71,6 +71,7 @@
       if (!window.ClosingState) await gh.load('kits/closing-state.js');
       if (!window.WatchFeed) await gh.load('kits/watch-feed.js');
       if (!window.StateFiles) await gh.load('kits/state-files.js');
+      if (!window.UserCalls) await gh.load('kits/user-calls.js');
     } finally { window.__depsDone(); }
   } catch (e) {
     bootFailed(e);

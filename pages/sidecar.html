@@ -54,6 +54,7 @@
       await import('../dist/web-tools.js');
     }
     if (!window.ClosingState) await gh.load('kits/closing-state.js');
+    if (!window.UserCalls) await gh.load('kits/user-calls.js');
   } catch (e) {
     document.body.removeAttribute('x-cloak');
     document.body.textContent = 'This page could not start: ' + (e?.message || e);

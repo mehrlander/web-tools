@@ -159,7 +159,7 @@
       },
 
       async init() {
-        const token = window.TOKEN || window.ghAuth.resolve();
+        const token = window.GH.token();
         if (!token) return window.ghAuth.prompt('The board is a private file (' + this.at(this.PATH) + ').', { title: 'Links', required: true });
         this.home = new window.GH({ token, repo: this.REPO, ref: this.DATA_REF });
         window.__loadAsk?.('page/links', 0);
