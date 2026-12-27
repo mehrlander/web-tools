@@ -125,39 +125,6 @@ test('every described delivery mode is a parameter toss-render reads', () => {
   assert.deepEqual([...tossParams].filter(p => !described.has(p)), [], 'read by toss-render and in no row of docs/routes-modes.csv');
 });
 
-// The fab carries the INVERSE of the route keys: to tell a routed fragment from
-// a plain one it only needs to know toss-render's own delivery params, so it
-// keeps that short list rather than a copy of the route table. Short and stable
-// is not the same as safe, though: adding a delivery mode to toss-render without
-// adding it here would make the fab read the new param as a route key and
-// mislabel whatever it addressed. So the manifest owns this list too.
-test('the fab knows every delivery mode, so it never reads one as a route key', () => {
-  const fab = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
-  const block = fab.match(/_TOSS_MODES: \[([^\]]*)\]/);
-  assert.ok(block, '_TOSS_MODES not found in lib/alpineComponents/fab.js');
-  const modes = [...block[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
-
-  const documented = manifest.modes.map(m => m.param)
-    .filter(p => p !== '<route>' && p !== 'src');   // a route key, and the renderer side
-  for (const p of documented) {
-    assert.ok(modes.includes(p), 'the fab would read ' + p + '= as a route key: ' + p);
-  }
-  // NO EXTRAS NOW, and that pin is worth reading as a change of purpose rather
-  // than a tightening. This asserted `['u']` while url's alias was a mode
-  // toss-render read and the manifest did not describe: a known one-member gap,
-  // pinned so it could not grow. `u` has its own row since 2026-09-17, because
-  // `carries` stopped being a note and became the boundary a visit log filters
-  // on (lib/kits/visit-log.js, retired 2026-12-15). A mode the table does not describe is invisible
-  // to anything reading the table to decide what may be stored, which is the
-  // one gap an allowlist cannot fail safe through, so the answer was to
-  // describe it rather than to keep pinning it.
-  assert.deepEqual(modes.filter(m => !documented.includes(m)), [],
-    'the fab reads a delivery mode docs/routes-modes.csv does not describe');
-  assert.deepEqual(documented.filter(p => !modes.includes(p)), [],
-    'the table describes a mode the fab would read as a route key');
-  assert.ok(tossParams.has('u'), 'the u alias is gone; drop its row too');
-});
-
 // ── The `showing` block ────────────────────────────────────────────────────
 //
 // This block exists because 1,589 words of CLAUDE.md, 63% of the file, failed

@@ -15677,36 +15677,6 @@ const registerFab = function() {\n\
  \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-      _TOSS_MODES: ['gh', 'gz', 'html', 'url', 'u'],\n\
-\n\
-\n\
- \n\
- \n\
-      _routedFromAddress(stamped) {\n\
-        let hash = '';\n\
-        try { hash = String(location.hash || ''); } catch (e) { return null; }\n\
- \n\
- \n\
-        const m = hash.replace(/^#/, '').match(/^([A-Za-z][\\w-]*)=([\\s\\S]*)$/);\n\
-        if (!m || this._TOSS_MODES.includes(m[1])) return null;\n\
-        let raw = m[2];\n\
-        try { raw = decodeURIComponent(raw); } catch (e) {}\n\
-\n\
-        const a = this._addrParts(raw.split('#')[0]);\n\
-        if (!a) return null;\n\
-        const path = a.path.split('?')[0];\n\
-\n\
-\n\
-        if (path === stamped.path) return null;\n\
-        return { repo: a.repo, ref: a.ref, path, route: m[1],\n\
-                 via: { repo: stamped.repo, ref: stamped.ref || 'main', path: stamped.path } };\n\
-      },\n\
-\n\
       adoptSubject() {\n\
  \n\
 \n\
@@ -15734,10 +15704,7 @@ const registerFab = function() {\n\
         this._layerPick = null;\n\
  \n\
         this.payloadHtml = window.__tossPayload || '';\n\
-        const s0 = window.__tossSubject;\n\
-\n\
- \n\
-        const s = this._resolveSubject(s0);\n\
+        const s = window.__tossSubject;\n\
  \n\
  \n\
         if (s && (s.repo || s.local)) {\n\
@@ -16815,10 +16782,6 @@ const registerFab = function() {\n\
  \n\
  \n\
 \n\
-      _resolveSubject(s0) {\n\
-        return (s0 && s0.repo && !s0.route && this._routedFromAddress(s0)) || s0;\n\
-      },\n\
-\n\
 \n\
       _fromPagesUrl(loc) {\n\
         let host = '', path = '';\n\
@@ -16898,7 +16861,7 @@ const registerFab = function() {\n\
         for (let depth = 0; depth < 6; depth++) {\n\
           const surface = w.__tossSurface;\n\
           if (surface?.root?.isConnected) {\n\
-            const s = this._resolveSubject(w.__tossSubject);\n\
+            const s = w.__tossSubject;\n\
             if (s && (s.repo || s.local)) {\n\
               out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || 'main',\n\
                 local: !!s.local, label: s.label || '', route: s.route || '', via: s.via || null,\n\
@@ -16926,7 +16889,7 @@ const registerFab = function() {\n\
           } else {\n\
  \n\
             let s = null;\n\
-            try { s = this._resolveSubject(w.__tossSubject); } catch (e) {}\n\
+            try { s = w.__tossSubject; } catch (e) {}\n\
             if (!s || !(s.repo || s.local)) break;\n\
             out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || 'main',\n\
                        local: !!s.local, label: s.label || '', route: s.route || '',\n\
@@ -16941,7 +16904,7 @@ const registerFab = function() {\n\
  \n\
 \n\
         let own = null;\n\
-        try { own = this._resolveSubject((root || window).__tossSubject); } catch (e) {}\n\
+        try { own = (root || window).__tossSubject; } catch (e) {}\n\
         if (own && (own.repo || own.local)) {\n\
           const same = out.some(L => !L.sealed && L.repo === (own.repo || '')\n\
                                      && (L.path || '') === (own.path || ''));\n\
@@ -95679,7 +95642,6 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
 (() => {\n\
  \n\
@@ -95741,10 +95703,8 @@ return (async () => {\n\
     return Math.ceil(PAD * 2 + f.title.length * T * LEAD + (f.sub.length + f.lines.length) * S * LEAD);\n\
   };\n\
 \n\
- \n\
- \n\
   const box = (node, x, y, w, o = {}) => {\n\
-    const f = faces(node, w), h = Math.max(boxHeight(node, w), o.h || 0), tone = TONES[node.tone] || TONES.neutral;\n\
+    const f = faces(node, w), h = boxHeight(node, w), tone = TONES[node.tone] || TONES.neutral;\n\
     let ty = y + PAD + T, out = '';\n\
     for (const l of f.title) { out += `<text x=\"${x + PAD}\" y=\"${ty}\" font-size=\"${T}\" font-weight=\"600\" class=\"${tone.title}\">${esc(l)}</text>`; ty += T * LEAD; }\n\
     ty += S - T;\n\
@@ -95924,16 +95884,8 @@ return (async () => {\n\
  \n\
  \n\
  \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
   const flow = (nodes, edges, opts = {}) => {\n\
     const o = { width: 1200, gap: 12, colGap: 44, indent: 20, pad: 4, columns: true, sel: '', ...opts };\n\
-    if (Array.isArray(o.bands) && o.bands.length) return banded(nodes, edges, o);\n\
     const byKey = new Map(nodes.map(n => [n.key, n]));\n\
     const live = edges.filter(e => byKey.has(e.from) && byKey.has(e.to) && e.from !== e.to);\n\
     const { cols } = layers(nodes, live);\n\
@@ -96005,101 +95957,6 @@ return (async () => {\n\
       h = y - o.gap + o.pad;\n\
     }\n\
     return { svg, w: o.width, h: Math.ceil(h) };\n\
-  };\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-  const BAND_WASH = 'fill-[color-mix(in_oklab,var(--color-base-content)_4%,transparent)]';\n\
-  const BAND_TITLE = 'fill-[var(--color-base-content)]';\n\
-  const BAND_NOTE = 'fill-[color-mix(in_oklab,var(--color-base-content)_60%,transparent)]';\n\
-  const banded = (nodes, edges, o) => {\n\
-    const byKey = new Map(nodes.map(n => [n.key, n]));\n\
-    const host = n => n.within && byKey.has(n.within) && n.within !== n.key ? host(byKey.get(n.within)) : n;\n\
-    const top = nodes.filter(n => host(n) === n);\n\
-    const inner = new Map(top.map(n => [n.key, nodes.filter(m => m !== n && host(m) === n)]));\n\
- \n\
-    const seen = new Set(), live = [];\n\
-    for (const e of edges) {\n\
-      if (!byKey.has(e.from) || !byKey.has(e.to)) continue;\n\
-      const from = host(byKey.get(e.from)).key, to = host(byKey.get(e.to)).key, k = from + '>' + to;\n\
-      if (from === to || seen.has(k)) continue;\n\
-      seen.add(k); live.push({ ...e, from, to });\n\
-    }\n\
-    const bands = o.bands.map(b => ({ key: b.key, label: b.label || b.key, note: b.note || '' }));\n\
-    if (top.some(n => !bands.some(b => b.key === n.band))) bands.push({ key: undefined, label: 'Other', note: '' });\n\
-    const bandOf = n => { const i = bands.findIndex(b => b.key === n.band); return i < 0 ? bands.length - 1 : i; };\n\
-    const { cols } = layers(top, live), colOf = new Map();\n\
-    cols.forEach((c, i) => c.forEach(n => colOf.set(n.key, i)));\n\
-    const rowGap = 8, cellPad = 10;\n\
- \n\
-    const cellH = (n, w) => boxHeight(n, w) + inner.get(n.key).reduce((s, m) => s + boxHeight(m, w - 2 * PAD) + PAD, 0);\n\
-    const cell = (n, x, y, w, extra = []) => {\n\
-      const own = { ...n, lines: [...(n.lines || []), ...extra] }, h = cellH(own, w);\n\
-      let svg = box(own, x, y, w, { ...o, h }).svg, iy = y + boxHeight(own, w);\n\
-      for (const m of inner.get(n.key)) { svg += box(m, x + PAD, iy, w - 2 * PAD, o).svg; iy += boxHeight(m, w - 2 * PAD) + PAD; }\n\
-      return { svg, h };\n\
-    };\n\
-    const label = (b, x, y, w) => {\n\
-      let svg = '', ty = y + T;\n\
-      for (const l of wrap(b.label, w, 13)) { svg += `<text x=\"${x}\" y=\"${ty}\" font-size=\"13\" font-weight=\"700\" class=\"${BAND_TITLE}\">${esc(l)}</text>`; ty += 13 * LEAD; }\n\
-      ty += S - T + 2;\n\
-      for (const l of b.note ? wrap(b.note, w, S) : []) { svg += `<text x=\"${x}\" y=\"${ty}\" font-size=\"${S}\" class=\"${BAND_NOTE}\">${esc(l)}</text>`; ty += S * LEAD; }\n\
-      return { svg, h: ty - y - S * LEAD + 6 };\n\
-    };\n\
-    const inner_w = o.width - 2 * o.pad;\n\
-    let svg = '', y = o.pad;\n\
-    if (o.columns) {\n\
-      const gutter = Math.round(Math.min(160, Math.max(96, inner_w * 0.13))), n = Math.max(1, cols.length);\n\
-      const cw = (inner_w - gutter - o.colGap * (n - 1)) / n, x0 = o.pad + gutter, pos = new Map();\n\
-      bands.forEach((b, bi) => {\n\
-        const members = top.filter(m => bandOf(m) === bi);\n\
-        if (!members.length) return;\n\
-        const lab = label(b, o.pad + 8, y + cellPad, gutter - 16);\n\
-        let body = '', rowH = lab.h;\n\
-        for (let c = 0; c < n; c++) {\n\
-          let cy = y + cellPad;\n\
-          for (const m of cols[c].filter(k => bandOf(k) === bi)) {\n\
-            const x = x0 + c * (cw + o.colGap), d = cell(m, x, cy, cw);\n\
-            body += d.svg; pos.set(m.key, { x, y: cy, h: d.h, col: c }); cy += d.h + o.gap;\n\
-          }\n\
-          rowH = Math.max(rowH, cy - o.gap - y - cellPad);\n\
-        }\n\
-        const h = rowH + 2 * cellPad;\n\
-        svg += `<rect x=\"${o.pad}\" y=\"${y}\" width=\"${inner_w}\" height=\"${h}\" rx=\"8\" class=\"${bi % 2 ? 'fill-transparent' : BAND_WASH}\"/>` + lab.svg + body;\n\
-        y += h + rowGap;\n\
-      });\n\
-      const sources = cols.map(col => col.filter(m => live.some(e => e.from === m.key)));\n\
-      for (const e of live) {\n\
-        const a = pos.get(e.from), b = pos.get(e.to), list = sources[a.col];\n\
-        const y1 = a.y + Math.min(a.h / 2, 16), y2 = b.y + Math.min(b.h / 2, 16), x1 = a.x + cw;\n\
-        if (b.col > a.col) {\n\
-          const gx = x1 + o.colGap * (list.findIndex(m => m.key === e.from) + 1) / (list.length + 1);\n\
-          const cx = b.col - a.col > 1 ? b.x - o.colGap / 2 : gx;\n\
-          svg += edge(`M${x1} ${y1}H${cx}V${y2}H${b.x - 1}`, e, head(b.x, y2, 1));\n\
-        } else {\n\
-          const rx = x1 + o.colGap / 3;\n\
-          svg += edge(`M${x1} ${y1}H${rx}V${y2}H${b.x + cw + 1}`, e, head(b.x + cw, y2, -1));\n\
-        }\n\
-      }\n\
-      y -= rowGap;\n\
-    } else {\n\
-      bands.forEach((b, bi) => {\n\
-        const members = cols.flat().filter(m => bandOf(m) === bi);\n\
-        if (!members.length) return;\n\
-        const lab = label(b, o.pad + 2, y, inner_w - 4);\n\
-        svg += lab.svg; y += lab.h + 4;\n\
-        for (const m of members) {\n\
-          const from = live.filter(e => e.to === m.key).map(e => byKey.get(e.from).title + (e.dashed ? ' (unconfirmed)' : ''));\n\
-          const d = cell(m, o.pad, y, inner_w, from.length ? ['From ' + from.join(', ')] : []);\n\
-          svg += d.svg; y += d.h + o.gap;\n\
-        }\n\
-        y += 10;\n\
-      });\n\
-      y -= o.gap + 10;\n\
-    }\n\
-    return { svg, w: o.width, h: Math.ceil(y + o.pad) };\n\
   };\n\
 \n\
  \n\
@@ -161690,23 +161547,12 @@ window.ProgramTalk = {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-  const DEFAULT_AT_WEEK = 7 * 864e5;\n\
-  function stalePaths(prev, listing, now = Date.now()) {\n\
+  function stalePaths(prev, listing) {\n\
     const have = Object.fromEntries(priorRows(prev));\n\
     const capped = prev?.cappedV === ROW_V ? (prev?.capped || {}) : {};\n\
-    const lacksDefaultAt = (row) => !!row && !('defaultAt' in row)\n\
-      && now - Date.parse(lastAt(row)) < DEFAULT_AT_WEEK;\n\
     return (listing || [])\n\
       .filter(e => e && e.path && capped[e.path] !== e.sha\n\
-                && (have[e.path]?.sha !== e.sha || have[e.path]?.v !== ROW_V\n\
-                    || lacksDefaultAt(have[e.path])))\n\
+                && (have[e.path]?.sha !== e.sha || have[e.path]?.v !== ROW_V))\n\
       .map(e => e.path);\n\
   }\n\
 \n\
