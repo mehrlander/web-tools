@@ -94,7 +94,11 @@ test('a slide of the app names the call it lacks too', async () => {
 test('an answers file with a line cut short is not taken for no answer', async () => {
   const was = FILES[ANSWERS];
   FILES[ANSWERS] = was + '{"ask":"q1","ans';
-  try { assert.match((await page()).sees, /answers already given could not be read/i); } finally { FILES[ANSWERS] = was; }
+  try {
+    const { d, sees } = await page();
+    assert.match(sees, /1 of the 2 answers already given could not be read/i);
+    assert.deepEqual(Array.from(d.answers, (a) => a.answer), ['Yes'], 'the good line still answers its ask');
+  } finally { FILES[ANSWERS] = was; }
 });
 
 test('a file whose last commit did not read is listed all the same', async () => {

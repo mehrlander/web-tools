@@ -72,13 +72,10 @@ document.addEventListener('alpine:init', () => {
     },
     show(src) { location.hash = 'src=' + src; location.reload(); },
     names(things) { const n = things || []; return n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n.at(-1) : n[0] || ''; },
-    // An example the answer renames carries its current, wrong name.
-    ex(list) {
-      return (list || []).map(e => {
-        const fix = (this.A.renames || []).find(n => (n.things || []).includes(e));
-        return esc(e) + (fix ? `, <span class="text-error">called “${esc(fix.from)}”</span>` : '');
-      }).join(' · ');
-    },
+    // The rename an example is waiting for, if any, and the example or rename being pointed at.
+    fix(e) { return (this.A.renames || []).find(n => (n.things || []).includes(e)); },
+    on: null,
+    goTo(n) { this.on = n; this.$root.querySelector(`[data-rename="${this.A.renames.indexOf(n)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
     count(rows, noun) {
       const n = (rows || []).length, w = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][n] || String(n);
       return `${w} ${noun}${n === 1 ? '' : 's'}`;
@@ -91,7 +88,7 @@ document.addEventListener('alpine:init', () => {
 <div x-data="catMap()" class="min-h-dvh">
   <header x-show="!poster && src" class="sticky top-0 z-20 bg-base-100 border-b border-base-300 px-4 py-2 flex items-center gap-2 overflow-x-auto whitespace-nowrap">
     <template x-for="[label, path] in answers" :key="path">
-      <button class="btn btn-xs rounded-full" :class="src === path ? 'btn-neutral' : 'btn-ghost border-base-300'" @click="show(path)" x-text="label"></button>
+      <button class="btn btn-sm max-sm:min-h-11 max-sm:px-4 rounded-full" :class="src === path ? 'btn-neutral' : 'btn-ghost border-base-300'" @click="show(path)" x-text="label"></button>
     </template>
   </header>
   <template x-if="err"><p class="p-4 text-error" x-text="err"></p></template>
@@ -100,9 +97,11 @@ document.addEventListener('alpine:init', () => {
     <article class="px-6 sm:px-10 py-8 sm:py-10 grid gap-8 sm:gap-9">
       <div class="grid gap-3">
         <h1 class="text-3xl sm:text-[44px] leading-tight font-bold" x-text="A.title"></h1>
-        <p class="text-lg sm:text-[22px] leading-7 sm:leading-8 text-base-content/70" x-text="A.lede"></p>
+        <p x-show="A.lede" class="text-lg sm:text-[22px] leading-7 sm:leading-8 text-base-content/70" x-text="A.lede"></p>
       </div>
 
+      <div class="grid gap-8 sm:gap-9 content-start" :class="!poster && '2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] 2xl:gap-x-14'">
+      <div class="grid gap-8 sm:gap-9 content-start min-w-0">
       <template x-if="A.grid">
         <!-- On a phone each row's label sits above its cells, so the cells keep the full width. -->
         <div class="grid gap-2 [grid-template-columns:var(--cols)] sm:[grid-template-columns:7.5rem_var(--cols)]" :style="`--cols: repeat(${A.grid.across.values.length}, minmax(0, 1fr))`">
@@ -117,7 +116,26 @@ document.addEventListener('alpine:init', () => {
                 <div class="rounded-2xl p-3 sm:p-4 grid content-start gap-1.5" :class="c.word ? 'bg-primary/10' : c.impossible ? 'bg-[repeating-linear-gradient(45deg,transparent_0_6px,rgba(0,0,0,0.05)_6px_12px)]' : 'border-2 border-dashed border-base-300'">
                   <div class="leading-none" :class="c.word ? 'text-2xl sm:text-[32px] font-bold text-primary' : 'text-xl sm:text-[26px] italic text-base-content/50'" x-text="c.word || (c.impossible ? 'impossible' : 'no word yet')"></div>
                   <div class="text-base sm:text-lg leading-6" x-text="c.gloss"></div>
-                  <div class="font-mono text-sm sm:text-base leading-5 sm:leading-6 [overflow-wrap:anywhere]" x-html="ex(c.examples)"></div>
+                  <ul class="font-mono text-sm sm:text-base leading-6 sm:leading-7 [overflow-wrap:anywhere]">
+                    <template x-for="e in c.examples || []" :key="e">
+                      <li>
+                        <span x-text="e"></span>
+                        <template x-if="fix(e)">
+                          <button class="cursor-pointer rounded px-1.5 text-left bg-base-100 border border-base-300 hover:border-primary" :class="on === fix(e) && 'ring-2 ring-warning'"
+                                  @mouseenter="on = fix(e)" @mouseleave="on = null" @click="goTo(fix(e))">
+                            <s class="text-red-700" x-text="fix(e).from"></s> <span x-text="'→ ' + fix(e).becomes"></span>
+                          </button>
+                        </template>
+                      </li>
+                    </template>
+                  </ul>
+                  <template x-if="c.sub">
+                    <div class="mt-1 border-l-4 border-primary/40 pl-3 grid gap-1">
+                      <div class="leading-none text-xl sm:text-2xl font-bold text-primary" x-text="c.sub.word"></div>
+                      <div class="text-base sm:text-lg leading-6" x-text="c.sub.gloss"></div>
+                      <div class="font-mono text-sm sm:text-base leading-6 [overflow-wrap:anywhere]" x-text="c.sub.examples.join(', ')"></div>
+                    </div>
+                  </template>
                 </div>
               </template>
             </div>
@@ -133,18 +151,32 @@ document.addEventListener('alpine:init', () => {
             <div class="rounded-2xl border border-base-300 p-4 grid content-start gap-1">
               <div class="flex items-center gap-2 text-xl sm:text-[24px] font-bold"><i class="ph text-primary" :class="'ph-' + (w.icon || 'plus')"></i><span x-text="w.word"></span></div>
               <div class="text-base sm:text-lg leading-6" x-text="w.gloss"></div>
-              <div class="font-mono text-sm sm:text-base leading-5 sm:leading-6 [overflow-wrap:anywhere]" x-html="ex(w.examples)"></div>
+              <ul class="font-mono text-sm sm:text-base leading-6 sm:leading-7 [overflow-wrap:anywhere]">
+                <template x-for="e in w.examples || []" :key="e">
+                  <li>
+                    <span x-text="e"></span>
+                    <template x-if="fix(e)">
+                      <button class="cursor-pointer rounded px-1.5 text-left bg-base-100 border border-base-300 hover:border-primary" :class="on === fix(e) && 'ring-2 ring-warning'"
+                              @mouseenter="on = fix(e)" @mouseleave="on = null" @click="goTo(fix(e))">
+                        <s class="text-red-700" x-text="fix(e).from"></s> <span x-text="'→ ' + fix(e).becomes"></span>
+                      </button>
+                    </template>
+                  </li>
+                </template>
+              </ul>
             </div>
           </template>
         </div>
       </div>
 
+      </div>
+      <div class="grid gap-8 sm:gap-9 content-start min-w-0">
       <div x-show="(A.renames || []).length" class="grid gap-3">
         <h2 class="text-xl sm:text-[26px] font-bold" x-text="count(A.renames, 'name') + ' to fix'"></h2>
         <div class="grid gap-4">
           <template x-for="(n, k) in A.renames || []" :key="k">
-            <div class="grid gap-0.5 text-base sm:text-lg leading-6">
-              <div><span x-text="names(n.things) + ', now called '"></span><span class="text-error line-through" x-text="n.from"></span></div>
+            <div class="grid gap-0.5 text-base sm:text-lg leading-6 rounded -mx-2 px-2" :data-rename="k" :class="on === n && 'ring-2 ring-warning'" @mouseenter="on = n" @mouseleave="on = null">
+              <div><span x-text="names(n.things) + ', now called '"></span><span class="text-red-700 line-through" x-text="n.from"></span></div>
               <div class="flex items-baseline gap-2"><i class="ph ph-arrow-right text-base-content/40"></i><span class="font-semibold" x-text="n.becomes"></span></div>
               <div x-show="!poster" class="text-base-content/60" x-text="n.why"></div>
             </div>
@@ -159,6 +191,8 @@ document.addEventListener('alpine:init', () => {
             <li><span class="font-semibold" x-text="o.question"></span><span x-show="o.recommend" x-text="' Recommended: ' + o.recommend + '.'"></span> <span x-show="!poster" class="text-base-content/60" x-text="o.why"></span></li>
           </template>
         </ol>
+      </div>
+      </div>
       </div>
 
       <p x-show="A.by" class="pt-4 border-t border-base-300 text-sm sm:text-base leading-6 text-base-content/60" x-text="A.by"></p>

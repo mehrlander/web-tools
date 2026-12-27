@@ -91,6 +91,16 @@ test('a file GitHub refuses is unread, not quiet, unnamed or never run', async (
   heal();
 });
 
+test('a file never written says so, and one not asked about does not', async () => {
+  history['state/scheduled-tasks.json'] = [];
+  gh.files['state/scheduled-tasks.json'] = 404;
+  const v = await open();
+  try {
+    assert.match(text(v.card('scheduled')), /written not yet/);
+    assert.equal(v.data.builtAgo({}), 'unknown');
+  } finally { v.done(); delete history['state/scheduled-tasks.json']; heal(); }
+});
+
 test('an answer that arrives late does not reach the file opened after it', async () => {
   const v = await open(), d = v.data;
   let free;

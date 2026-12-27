@@ -199,11 +199,13 @@
     <div class="alert alert-warning" x-text="err"></div>
   </div>
 
-  <div x-show="!target && !busy && !err" class="mx-auto p-8 text-center opacity-60 text-sm">
-    Name a session above, or link straight to one:
-    <code class="text-xs">#id=abc12345</code> &middot;
-    <code class="text-xs">#branch=claude/some-branch</code>
-    <div class="mt-2 text-xs opacity-70">An id is the eight hex characters that end the record's filename; a branch opens its latest session.</div>
+  <div x-show="!target && !busy && recent.length" class="flex flex-col py-2" data-at="recent">
+    <span class="px-4 pb-1 text-sm font-semibold">Newest sessions</span>
+    <template x-for="s in recent" :key="s.id">
+      <button type="button" @click="enter(s.id)" class="flex min-h-9 shrink-0 cursor-pointer items-baseline gap-3 px-4 py-1.5 text-left hover:bg-base-200 hover:text-primary">
+        <span class="w-32 shrink-0 whitespace-nowrap text-sm tabular-nums text-base-content/70" x-text="new Date(s.ended).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })"></span>
+        <span class="line-clamp-2 min-w-0" x-text="s.name || s.id"></span></button>
+    </template>
   </div>
 
   <div x-show="busy" class="flex justify-center py-16">
@@ -229,7 +231,7 @@
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('sessionPage', () => ({
-      input: '', target: null, busy: false, err: '', shown: '', deck: null,
+      input: '', target: null, busy: false, err: '', shown: '', deck: null, recent: [],
       // Whether this PAGE sits in an iframe (a toss). Not handed to the brief;
       // it decides only whether a named session opens in the takeover.
       framed: (() => { try { return window.self !== window.top; } catch { return true; } })(),
@@ -244,6 +246,7 @@
           sources: [
             { source: 'mehrlander/web-tools-private:sessions/{yyyy}/{mm}/{day}-{id}.json', kind: 'file', role: 'base', note: "an address with no day is resolved over a listing of the store's main branch" },
             { source: 'mehrlander/session-histories:{folder}/{yyyy}/{mm}/{day}-{id}.json', kind: 'file', role: 'base', note: 'the archive, read by blob id when the store no longer holds the record; the file may be gzipped' },
+            { source: "memory:the record packed in the address's gz", kind: 'browser', role: 'base', note: 'in place of the file' },
             { source: 'mehrlander/web-tools-private:{shard path}', kind: 'file', role: 'joined', on: "the shard paths in the record's head", note: 'under sessions/shards/, only for a record stored in shards' },
             { source: 'GET /repos/{owner}/{repo}/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: "the blob ids in the record's evidence_encoding", note: 'only for a record whose evidence is stored in chunks' },
             { source: 'mehrlander/web-tools-private:sessions/topics/{yyyy}/{mm}/{day}-{id}.json', kind: 'file', role: 'joined', on: 'session day and short id', note: "read at the background branch: Gemini's topics, agenda and summary" },
@@ -255,22 +258,26 @@
             { source: 'GET /repos/{owner}/{repo}/compare/{base}...{branch}', kind: 'endpoint', role: 'joined', on: 'each repository and branch in the record', note: "the branch's changed files, against main" },
             { source: 'GET /repos/{owner}/{repo}/pulls', kind: 'endpoint', role: 'joined', on: 'each repository and branch in the record', note: "the branch's pull requests, and the open threads in the newest one's body" },
             { source: 'GET /repos/{owner}/{repo}/commits', kind: 'endpoint', role: 'joined', on: 'branch and file path', note: 'dates each changed page and document on the Views tab' },
-            { source: '{owner}/{repo}:{path}', kind: 'file', role: 'joined', on: 'each Markdown file a branch changed', note: 'read at the branch and drawn on the Views tab' },
+            { source: '{owner}/{repo}:{path}', kind: 'file', role: 'joined', on: 'each file a branch changed', note: 'Markdown is read at the branch for the Views tab; a file opened from the Files tab is read at the branch and at its base' },
             { source: '{owner}/{repo}:.web-tools.json', kind: 'file', role: 'joined', on: 'repository', note: "the repository's icon and mark, and how its page links are built" },
             { source: "{owner}/{repo}:{mark file named in that repository's config}", kind: 'file', role: 'joined', on: 'repository' },
             { source: 'mehrlander/web-tools:docs/favicons/repos/{repo}.svg', kind: 'file', role: 'joined', on: 'repository', note: 'the mark drawn for a repository whose config names none' },
+            { source: 'mehrlander/web-tools-private:state/session-menu.json', kind: 'file', role: 'joined', on: 'short session id', note: 'the newest sessions, listed while the address names none' },
             { source: 'mehrlander/web-tools-private:state/sessions.json', kind: 'file', role: 'joined', on: 'the Claude session id of the other session in a message', note: "read when a message between sessions is tapped, to link that session's page" },
           ],
         } /* /view-model */ });
-        const t = this.resolve();
-        if (!t) return;
-        this.input = t.label || '';
-        await this.open(t);
         // A LINK THAT CHANGES ONLY THE FRAGMENT DOES NOT RELOAD THIS PAGE: a
         // walkthrough stepping to another session's #id=, or iPhone Safari
         // handing a tapped link to the tab already showing this page. Without
         // this the page kept showing the last session (2026-11-27).
         addEventListener('hashchange', () => this.follow());
+        const t = this.resolve();
+        if (!t) {
+          this.recent = await window.SessionRecords.recent('state/session-menu.json').catch((e) => { window.__note?.(e, { where: 'pages/session.html', why: 'The newest sessions are not listed' }); return []; });
+          return;
+        }
+        this.input = t.label || '';
+        await this.open(t);
       },
 
       // What names the session on screen, so a new address can be told apart
@@ -363,7 +370,7 @@
           // host draws the title and the id, as a deck's header does. A toss
           // embeds this page and draws neither, so the page's own iframe test
           // is not passed through.
-          opts = { ...opts, framed: false, ...(t.at || {}), onFind: value => this.stampFind(value) };
+          opts = { ...opts, framed: false, ...(t.at || {}), onFind: value => this.stampFind(value), onEntry: value => this.enter(value) };
           this.target = opts;
           window.__sessionTarget = opts;
           // TOP-LEVEL, THE APP'S OWN TAKEOVER: a deck of one with the header
@@ -406,7 +413,7 @@
         let deck = null;
         deck = window.swipeDeck.open({
           count: 1, slideScroll: false, innerClass: 'h-full w-full min-w-0',
-          icon: 'ph-terminal-window', title: opts.id || opts.branch || 'Session', subtitle: sub(opts.path),
+          icon: 'ph-terminal-window', title: ('Session ' + (opts.id || opts.branch || '')).trim(), subtitle: sub(opts.path),
           render: (i, slide, ctx) => {
             window.__sessionSlide = { ...opts, framed: true, lent: false, chrome: ctx?.setChrome, onMeta: (m) => {
               if (!deck || !m) return;
@@ -457,7 +464,10 @@
       // form. The hash is updated where there is one, for sharing.
       async go(){
         const v = (this.input || '').trim();
-        if (!v) return;
+        if (v) await this.enter(v);
+      },
+
+      async enter(v){
         // Three shapes, told apart by what only one of them has: an owner/repo
         // spec carries a colon, a branch carries a slash without one, and an id
         // is eight bare hex characters. Typing a branch here is the same route
@@ -467,7 +477,10 @@
           : { kind: 'id', id: v, label: v };
         const key = { id: 'id=', branch: 'branch=', path: 'gh=' }[t.kind];
         try { history.replaceState(null, '', '#' + key + encodeURIComponent(v)); } catch {}
-        await this.open(t);
+        this.input = v;
+        // A deck in the way opens the new address as it closes.
+        if (this.deck && this.keyOf(t) !== this.shown) this.deck.drop();
+        else await this.open(t);
       },
     }));
   });

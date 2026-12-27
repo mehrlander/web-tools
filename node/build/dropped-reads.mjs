@@ -25,7 +25,7 @@ import { parseCsv, writeCsv } from './registries-load.mjs';
 export const TABLE = 'docs/dropped-reads.csv';
 
 const CLIENT = /^(gh|g|G|bg|reg|registry|hub|client|token)$|gh$|GH$/;
-const READS = /^(req|ls|repos|pulls|branches\w*|branchPulls|branchSessions|graphql|orderedRefs|mergedFiles|folderTexts|prWatermark|recentFiles|flatTree|_blobBytes|rawText|fetch|found)$/;
+const READS = /^(req|ls|repos|pulls|branches\w*|branchPulls|branchSessions|graphql|orderedRefs|mergedFiles|joinedText|textAt|prWatermark|recentFiles|flatTree|_blobBytes|rawText|fetch|found)$/;
 const WAITED = /^(get|bytes|compare|commits?|history|tags|list|load|one|some)$|^_*(read|fetch|scan)/;
 const NOT_GITHUB = /params|storage|headers|idb|icons?$|^(clipboard|chatRender)$/i;
 const LOADER = /gh$|ghRef$|^(loader|bundle)$/i;

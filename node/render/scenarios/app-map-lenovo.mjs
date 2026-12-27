@@ -1,12 +1,12 @@
 // screenshot.mjs interaction scenario: the Map's two diagram tabs, Lenovo and
-// Session processing (Harness), drawn from the `diagrams` a web-tools-private
+// Processes (Data), drawn from the `diagrams` a web-tools-private
 // checkout declares, read through a contents shim.
 //
 //   WEB_TOOLS_PRIVATE_DIR=<checkout> node node/render/screenshot.mjs app/index.html \
 //     --script node/render/scenarios/app-map-lenovo.mjs --out node/.preview/app-map-lenovo.png
 //   (a phone: add --width 390 --height 844 --touch)
 //
-//   FIG_TAB=lenovo        (default) the tab: lenovo or session-processing
+//   FIG_TAB=lenovo        (default) the tab: lenovo or processes
 //   FIG_PICK=<node id>    tap that box, so its card shows
 //   FIG_IN=compact        (default) the drawing the box is tapped in: compact or figure
 //   FIG_DECK=1            open the cards full screen

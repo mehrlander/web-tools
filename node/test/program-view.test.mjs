@@ -217,6 +217,7 @@ window.GH = class {
       return Object.keys(inquiries).map(name => ({ type: 'file', name }));
     const e = new Error('Not found'); e.status = 404; throw e;
   }
+  async textAt(file){ return (await this.get(file)).text; }
   async get(file, opts){
     asked.push({ ...this.opts, file, cache: opts?.cache });
     if (file.startsWith('inquiries/') && this.opts.repo === 'mehrlander/web-tools-private' && inquiries[file.slice(10)])
@@ -513,6 +514,7 @@ test('a program\'s colour is its drawn mark\'s first fill, read with its icon', 
   window.Programs.color(p);
   for (let i = 0; i < 10 && !window.Programs.color(p); i++) await tick();
   assert.equal(window.Programs.color(p), '#0891b2');
+  assert.ok(window.Programs.iconSrc({ ...p, ref: '' }), 'and one named with no ref is the same file, read once');
   assert.equal(window.Programs.color({ repo: hub, icon: 'ph-gauge', iconFile: '' }), '', 'a glyph has none');
   assert.equal(data.programColor({ repo: hub, iconFile: '' }), 'var(--color-primary)', 'and the view falls back to primary');
   assert.equal(el.querySelector('[data-program-areas]').style.getPropertyValue('--program'), 'var(--color-primary)',
@@ -1101,6 +1103,11 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.equal(badges.measures, null);
   assert.equal(page.querySelector('[data-program-badge="changes"]').dataset.titleTip, data.railTip(p),
     'the one count whose window its tab does not say, as the side panel says it');
+  const picked = data.charterOf(p).areas.find(a => { window.__app.programArea = a.label; return data.railOf(p).count < 4; });
+  assert.ok(picked, 'a plot with fewer commits than the program');
+  await frame();
+  assert.match(page.querySelector('[data-program-badge="changes"]').dataset.titleTip, / · 4 commits$/, 'a plot picked narrows the side panel, not the badge or what it says');
+  window.__app.programArea = ''; await frame();
 
   page.querySelector('[data-program-tab="changes"]').click(); await frame();
   assert.equal(window.__app.programTab, 'changes', 'the tab is the shell\'s, so the address carries it');

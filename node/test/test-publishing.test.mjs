@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { publishRun, publishReach, reachSnapshot, baselineEligible, runLocation, githubContents } from '../testing/publish.mjs';
+import { publishRun, publishReach, uncounted, reachSnapshot, baselineEligible, runLocation, githubContents } from '../testing/publish.mjs';
 import { markdownSummary } from '../testing/summary.mjs';
 
 const record = (id = '1', date = '2026-11-23T10:00:00Z') => ({
@@ -276,4 +276,12 @@ test('the daily series keeps failing files and the proposal, and an older sample
   const lastRows = Object.fromEntries(foldDaily(held, { ...record('9', '2026-12-08T08:00:00Z') }).latest.rows);
   assert.equal(lastRows['Failing files'], 'not collected', 'the latest sample is the older one, built before failures were kept');
   assert.equal(lastRows['Proposed subset'], 'not collected');
+});
+
+test('a passing run left out of the daily series says why, and a counted or failed one says nothing', () => {
+  const run = record();
+  assert.equal(uncounted(run), '');
+  assert.equal(uncounted({ ...run, exit_code: 1, complete: false }), '');
+  assert.match(uncounted({ ...run, complete: false, observation_errors: ['a.json: Invalid path', 'b', 'c', 'd'] }), /does not hold it: a\.json: Invalid path; b; c; and 1 more$/);
+  assert.match(uncounted({ ...run, complete: false, tests: [{ path: 'node/test/one.test.mjs', complete: false }] }), /no record of node\/test\/one\.test\.mjs$/);
 });

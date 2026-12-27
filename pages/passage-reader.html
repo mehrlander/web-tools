@@ -31,7 +31,7 @@
   underlined in amber, in the passage and on the card; a line rather than a
   fill, so the entity fills inside the quote do not hide it. The passage marks
   only what touches the current sentence, one mark per kind: every mention of
-  its entities, the topic aside, filled and numbered by entity, so mentions of
+  its entities, the topic only in the current sentence, filled and numbered by entity, so mentions of
   one entity match without a line; every relation between statements touching
   it, drawn as a purple arrow between underlined ends, which the arrow button
   in the card bar shows or hides.
@@ -70,9 +70,10 @@
 <script>
 document.addEventListener('alpine:init', () => {
   const SAMPLE = { repo: 'mehrlander/web-tools', path: 'skills/passage-reading/references/skill-prefs-description.json' };
-  // An atom's type: what kind of statement it is, shown as an icon on every atom.
+  // An atom's type: what kind of statement it is, shown as an icon on every atom,
+  // with its name beside it on a phone, where the bar has no room for one.
   const TYPE = {
-    definition: { label: 'Definition', icon: 'ph-book-open-text' }, assertion: { label: 'Assertion', icon: 'ph-info' },
+    definition: { label: 'Definition', icon: 'ph-book-open-text' }, assertion: { label: 'Assertion', icon: 'ph-chat-centered-text' },
     judgment: { label: 'Judgment', icon: 'ph-scales' }, rule: { label: 'Rule', icon: 'ph-signpost' },
   };
   // An entity's kind, when the reading gives one: a glance cue before its label.
@@ -116,8 +117,9 @@ document.addEventListener('alpine:init', () => {
   // shows beside the atom underline rather than replacing it.
   const END = 'inset-shadow-[0_-2px_0_var(--color-primary)]';
   // An entity's number on a mention, off the top-right corner of its last
-  // piece, overlapping the corner only, so it covers none of the words.
-  const NUM = 'place-items-center min-w-[14px] h-[14px] px-[2px] rounded-full text-[9px] leading-none font-bold tabular-nums text-white select-none';
+  // piece, overlapping the corner only, so it covers none of the words. Square, where a
+  // sentence's number is round.
+  const NUM = 'place-items-center min-w-[14px] h-[14px] px-[2px] rounded-[3px] text-[9px] leading-none font-bold tabular-nums text-white select-none';
   const shortest = (x, y) => (x.b - x.a) - (y.b - y.a);
   // The badges go on the text's last character, held in its own span: a
   // badge placed against a phrase that wraps would take the first line's corner.
@@ -282,13 +284,13 @@ document.addEventListener('alpine:init', () => {
     link(o) { return o && o.repo ? blob(o.repo, o.ref, o.path) : null; },
     get entityList() { return Object.entries(this.R.entities).map(([k, e]) => ({ k, ...e, where: (this.X.where[k] || []).join(', ') })); },
 
-    // The sentence's number and kind, the type of its first atom.
+    // The sentence's number and the kinds of statement it makes, one per type of atom.
+    kindsOf(i) { return [...new Set((this.R.sentences[i].atoms || []).map(a => a.type))].map(t => TYPE[t]).filter(Boolean); },
     kindOf(i) {
-      const s = this.R.sentences[i], t = TYPE[s.atoms?.[0]?.type];
-      return s.n + (t ? ' · ' + t.label : '');
+      const ks = this.kindsOf(i);
+      return this.R.sentences[i].n + (ks.length ? ' · ' + ks.map(k => k.label).join(', ') : '');
     },
     get kindLabel() { return this.kindOf(this.cur); },
-    get kindName() { return TYPE[this.s.atoms?.[0]?.type]?.label || ''; },
     // Sentences tied to the lit one by a link, either way.
     get linked() {
       const n = this.s.n;
@@ -463,13 +465,14 @@ document.addEventListener('alpine:init', () => {
     },
 
     // What the passage shows for sentence n, one mark per kind. `fill`: every
-    // mention of the entities n names, the topic aside (the passage mentions
-    // it throughout, and its row shows where), in the position colours.
+    // mention of the entities n names, in the position colours; the topic's in
+    // sentence n only, as on its card (the passage mentions it throughout, and
+    // its row shows where).
     // `ends`: both spans of every connection touching n either way, tinted
     // grey, joined by an arrow (`near`); only while the arrows are on.
     focus(n) {
       const X = this.X, fill = new Set(), ends = new Set(), near = new Set();
-      for (const e of this.named(n)) if (e !== this.R.topic) (X.keysOf[e] || []).forEach(k => fill.add(k));
+      for (const e of this.named(n)) (X.keysOf[e] || []).forEach(k => { if (e !== this.R.topic || X.at[k] === n) fill.add(k); });
       // A reference shows by its entity's number; only a relation is drawn.
       if (this.arrows) for (const it of [...X.inn[n], ...X.fwd[n], ...X.own[n]]) {
         if (it.e) continue;
@@ -596,10 +599,11 @@ document.addEventListener('alpine:init', () => {
       return r ? this.entityTip(r.m.e, [r.m.note]) : '';
     },
     // The sentences an entity is mentioned in, each a badge that goes there,
-    // in the colour of where it sits; the current one solid.
+    // in the colour of where it sits; the current one solid. A sentence that
+    // only leaves it out carries the gap's raised question mark.
     appears(k, n) {
       const where = [...(this.X.where[k] || [])].sort((a, b) => a - b);
-      return where.length ? `<span class="flex flex-wrap items-center gap-1 pt-0.5 text-sm text-base-content/60">Mentioned in ${where.map(w => this.num(w, this.side(w, n), `Sentence ${w}`)).join('')}</span>` : '';
+      return where.length ? `<span class="flex flex-wrap items-center gap-1 pt-0.5 text-sm text-base-content/60">Mentioned in ${where.map(w => this.num(w, this.side(w, n), `Sentence ${w}`) + (this.X.by[w].mentions.filter(m => m.e === k).every(m => m.form === 'ellipsis') ? `<span class="${GAP.base} ${GAP.idle}" aria-label="left out" data-title-tip="Left out of sentence ${w}, for the reader to supply">?</span>` : '')).join('')}</span>` : '';
     },
     // An entity's tip: its label as the lead, its gloss, and any further lines.
     entityTip(k, more = []) {
@@ -671,7 +675,7 @@ document.addEventListener('alpine:init', () => {
         // letter: green if it first appears here, gray if it returns. The topic
         // has none, since its mentions are never marked.
         const tone = m === n ? 'fresh' : 'again', T = TONE[tone];
-        const left = X.num[k] ? `<span class="inline-grid place-items-center min-w-5 h-5 px-1 rounded-full text-xs leading-none font-bold tabular-nums text-white ${T.mark}" aria-label="Entity ${X.num[k]}">${X.num[k]}</span>` : '';
+        const left = X.num[k] ? `<span class="inline-grid place-items-center min-w-5 h-5 px-1 rounded text-xs leading-none font-bold tabular-nums text-white ${T.mark}" aria-label="Entity ${X.num[k]}">${X.num[k]}</span>` : '';
         return { id: `entities:${j}`, mode: 'ev', e: k, keys, spans: here(k), gloss: e.gloss, tone, left,
           body: [`<span>${kindIcon(e.kind)}<span data-k="${keys.join(' ')}" class="font-semibold rounded box-decoration-clone px-1 -mx-1 ${T.lit}">${esc(e.label || k)}</span>: ${esc(e.gloss || '')}${basis ? `<span class="text-base-content/50">${basis}</span>` : ''}</span>`, ...notes(k).map(t => this.text(t)), this.appears(k, n)] };
       });
@@ -685,7 +689,7 @@ document.addEventListener('alpine:init', () => {
           const tags = [a.for ? `${VERB[a.as] || a.as} ${a.for}` : '', a.implied ? 'implied' : ''].filter(Boolean), t = TYPE[a.type] || { label: a.type, icon: 'ph-circle' };
           const key = `a${n}-${k}`;
           return { id: `atoms:${k}`, mode: 'atom', keys: [key], spans: [key], left: esc(a.id), about: a.on || [],
-            body: [`<span${a.implied ? ' class="italic"' : ''}><i class="ph ${t.icon} mr-1.5 align-[-0.125em] not-italic text-base-content/50" aria-label="${esc(t.label)}" data-title-tip="${esc(t.label)}"></i>`
+            body: [`<span${a.implied ? ' class="italic"' : ''}><i class="ph ${t.icon} mr-1.5 align-[-0.125em] not-italic text-base-content/50" aria-label="${esc(t.label)}" data-title-tip="${esc(t.label)}"></i><span class="sm:hidden not-italic mr-1.5 text-sm font-semibold text-base-content/60" aria-hidden="true">${esc(t.label)}</span>`
               + `${this.claimHtml(a, eid, n)}${tags.length ? ` <span class="not-italic text-base-content/50">(${esc(tags.join(', '))})</span>` : ''}</span>`,
                    this.text(a.note), X.rng[n].some(r => r.key === key) ? '' : this.flag(false)] };
         }),
@@ -808,7 +812,7 @@ document.addEventListener('alpine:init', () => {
     <div class="min-w-0">
       <h1 class="font-semibold text-lg leading-snug" x-text="R ? R.title : 'Passage reader'"></h1>
       <template x-if="R && R.source">
-        <a class="block text-xs text-base-content/60 truncate link link-hover" target="_blank" rel="noopener" :href="link(R.source)" x-text="R.source.path + (R.source.repo ? ' ↗' : '')"></a>
+        <a class="block text-xs text-base-content/60 truncate link link-hover" target="_blank" rel="noopener" :href="link(R.source)" x-text="R.source.path + (R.source.repo ? ' ↗' : '') + (R.source.draft ? ' (draft, not in it)' : '')"></a>
       </template>
     </div>
     <template x-if="R">
@@ -840,22 +844,24 @@ document.addEventListener('alpine:init', () => {
 
       <section class="grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] min-h-0 min-w-0" data-part="detail">
         <div class="flex items-center gap-1 px-2 sm:px-4 py-1 border-b border-base-200">
-          <button class="btn btn-ghost btn-sm btn-square" :class="N <= 12 && 'hidden sm:inline-flex'" @click="step(-1)" :disabled="cur === 0" aria-label="Previous sentence"><i class="ph ph-caret-left text-lg"></i></button>
+          <button class="btn btn-ghost btn-sm btn-square" @click="step(-1)" :disabled="cur === 0" aria-label="Previous sentence"><i class="ph ph-caret-left text-lg"></i></button>
           <div class="items-center gap-2 px-1" :class="N <= 12 ? 'hidden' : N <= 25 ? 'flex sm:hidden' : 'flex'">
             <progress class="progress progress-primary w-20 sm:w-32" :value="cur + 1" :max="N"></progress>
             <span class="tabular-nums text-sm text-base-content/60" x-text="(cur + 1) + ' / ' + N"></span>
           </div>
           <div class="items-center" :class="N <= 12 ? 'flex' : N <= 25 ? 'hidden sm:flex' : 'hidden'">
             <template x-for="(t, i) in R.sentences" :key="t.n">
-              <button class="p-[2px] sm:p-[3px]" @click="sync(i, 'list')" :aria-label="'Sentence ' + t.n" :aria-current="i === cur ? 'true' : 'false'">
-                <span class="block size-2 sm:size-2.5 rounded-full" :class="i === cur ? 'bg-primary' : linked.has(t.n) ? 'bg-base-content/40' : 'bg-base-300'"></span>
+              <button class="px-[2px] py-3 sm:px-[3px]" @click="sync(i, 'list')" :aria-label="'Sentence ' + t.n + (i !== cur && linked.has(t.n) ? ', connected' : '')" :aria-current="i === cur ? 'true' : 'false'">
+                <span class="block size-2 sm:size-2.5 rounded-full" :class="i === cur ? 'bg-primary' : linked.has(t.n) ? (t.n < s.n ? 'bg-warning' : 'bg-info') : 'bg-base-300'"></span>
               </button>
             </template>
           </div>
-          <button class="btn btn-ghost btn-sm btn-square" :class="N <= 12 && 'hidden sm:inline-flex'" @click="step(1)" :disabled="cur === N - 1" aria-label="Next sentence"><i class="ph ph-caret-right text-lg"></i></button>
+          <button class="btn btn-ghost btn-sm btn-square" @click="step(1)" :disabled="cur === N - 1" aria-label="Next sentence"><i class="ph ph-caret-right text-lg"></i></button>
           <span class="flex items-center gap-1 sm:gap-1.5 min-w-0 text-sm font-semibold text-base-content/70 ml-1 sm:ml-0" :aria-label="kindLabel">
             <span class="inline-flex shrink-0 items-center justify-center size-5 rounded-full text-xs tabular-nums bg-primary text-primary-content ring-2 ring-[var(--color-primary)]/30 ring-offset-1 ring-offset-base-100" x-text="s.n"></span>
-            <span class="truncate" x-text="kindName"></span></span>
+            <template x-for="k in kindsOf(cur)" :key="k.label">
+              <span class="hidden sm:inline-flex items-center gap-1 shrink-0"><i class="ph text-lg" :class="k.icon"></i><span x-text="k.label"></span></span>
+            </template></span>
           <button type="button" class="btn btn-ghost btn-sm btn-square ml-auto shrink-0" :class="arrows ? 'text-primary' : 'text-base-content/40'"
                   :aria-pressed="arrows ? 'true' : 'false'" @click="toggleArrows()" aria-label="Connections" data-title-tip="Connections">
             <i class="ph ph-flow-arrow text-lg"></i></button>

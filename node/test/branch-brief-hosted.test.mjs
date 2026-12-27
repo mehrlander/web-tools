@@ -506,7 +506,7 @@ test('no merge base: the page reads the fallback the crawl would have lent it', 
       'so the page lists the paths the base does not have, as the takeover does');
     const box = d.$el.querySelector('[data-swipe-placeholder]');
     assert.notEqual(box.style.display, 'none');
-    assert.match(box.textContent, /no shared history with main, so no diff to show/);
+    assert.doesNotMatch(box.textContent, /no shared history/, 'said once, in the pane above');
     assert.doesNotMatch(box.textContent, /no files changed/);
     assert.equal(box.querySelector('a').textContent, 'feat/a.js');
     assert.equal(box.querySelector('a').getAttribute('href'), 'https://github.com/me/tools/blob/feat/a/feat/a.js');

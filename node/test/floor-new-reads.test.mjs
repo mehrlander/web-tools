@@ -7,6 +7,7 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, mount, tick, until, STATE_FILES } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
+import { later } from './lists-github.mjs';
 
 const HUB = 'mehrlander/web-tools';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://mehrlander.github.io/web-tools/pages/a.html' });
@@ -21,7 +22,7 @@ const page = (r, list) => ({ total_count: list.length, items: list.slice((r.quer
 const github = (list, answers = {}, files = {}) => {
   gh = fakeGH({
     files: { 'state/activity.json': { repos: { [HUB]: { defaultBranch: 'main', openPRs: [] } } }, 'reviews/new-material.json': { reviewed: {} },
-      'progress/headlines/none.json': {}, 'docs/app-routes.csv': 'key,address,label,group,what,files,note\n', 'docs/vocabularies.csv': 'registry,property,value,label,gloss\n',
+      'progress/headlines/none.json': {}, 'docs/app-routes.csv': 'key,address,label,group,what,files,note\n',
       'pages/pages.csv': 'href,title\n', '.web-tools.json': 404, ...files },
     answers: { ...answers, ...Object.fromEntries(Object.entries({ '/search/issues': (r) => page(r, list), 'POST /graphql': 403,
       'pulls/*/files': [{ filename: 'pages/a.html', status: 'modified' }] }).filter(([k]) => !(k in answers))) },
@@ -91,6 +92,27 @@ test('a second visit asks for what merged since, in one search over every reposi
   assert.equal(asked(/\/files$/), 1, 'the new one\'s files alone');
 });
 
+test('a first visit asks one question for the repositories with few pull requests, and one for each with many', async () => {
+  const day = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 19) + 'Z', repo = (prReach) => ({ defaultBranch: 'main', openPRs: [], prReach });
+  const of = (name, n) => ({ ...merged(n), repository_url: 'https://api.github.com/repos/me/' + name });
+  github([], { '/search/issues': ({ query: { q } }) => (/ repo:me\/busy$/.test(q) ? { total_count: 1, items: [of('busy', 1)] } : /user:me /.test(q) ? { total_count: 3, items: [of('small', 2), of('old', 3), of('unlisted', 4)] } : 500) },
+    { 'state/activity.json': { repos: { 'me/busy': repo(day(3)), 'me/small': repo(''), 'me/old': repo(day(40)) } } });
+  d.openFloor('new');
+  await d.loadPages(true); await read();
+  assert.deepEqual(gh.requests.filter((r) => /search/.test(r.full)).map((r) => r.query.q.replace(/^.*merged:>=\S+ /, '')).sort(), ['repo:me/busy', 'user:me -repo:me/busy']);
+  assert.deepEqual([...d.pageRows].map((r) => r.repo + '#' + r.number).sort(), ['me/busy#1', 'me/old#3', 'me/small#2'], 'and none of a repository the cache does not cover');
+});
+
+test('a question for several repositories that fails names each of them', async () => {
+  const repo = { defaultBranch: 'main', openPRs: [], prReach: '' };
+  github([], { '/search/issues': ({ query: { q } }) => (/user:me$/.test(q) ? 500 : { total_count: 1, items: [merged(1)] }) },
+    { 'state/activity.json': { repos: { [HUB]: repo, 'me/a': repo, 'me/b': repo } } });
+  d.openFloor('new');
+  await d.loadPages(true); await read();
+  assert.match(d.pagesLeft.text, /: a, b$/);
+  assert.equal(d.pageRows.length, 1);
+});
+
 test('the next page shows the last list before the search answers', async () => {
   github([merged(500), merged(501)]);
   d.openFloor('new');
@@ -129,6 +151,53 @@ test('a pull request whose files could not be read keeps its row, and the page n
   gh.answers['pulls/801/files'] = [{ filename: 'pages/b.html', status: 'added' }];
   await d.loadPages(true); await read();
   assert.equal(d.pagesLeft, null, 'the next read asks for it again');
+});
+
+test('a pull request whose files do not read is asked for once an opening, however often the list is drawn', async () => {
+  github([merged(811), merged(812), merged(813)], { 'pulls/*/files': (r) => /811/.test(r.path) ? 500 : [{ filename: 'pages/a.html', status: 'modified' }] });
+  const times = () => asked(/pulls\/811\/files$/), named = () => /Could not be read: web-tools#811/.test(host.querySelector('[data-fab-pages-left]')?.textContent);
+  d.openFloor('new');
+  await until(named, 'the page to name it');
+  // The list drawn anew asks for what its rows lack, and so does each of these.
+  for (let i = 0; i < 30; i++) { d.landedNow.rows = [...d.landedNow.rows]; await d._pagesFill(); }
+  assert.equal(times(), 1);
+  assert.ok(named(), 'and it is still named');
+  d.closeFloor();
+  await window.Alpine.nextTick();
+  d.openFloor('new');
+  await until(() => times() === 2, 'the next opening to ask again');
+  for (let i = 0; i < 5; i++) await d._pagesFill();
+  assert.equal(times(), 2);
+});
+
+test('the merges that arrive while the open rows\' titles are being read get their pages', async () => {
+  const titles = later(), search = later();
+  github([merged(861)], { '/search/issues': async (r) => { await search.wait; return page(r, [merged(861)]); } }, {
+    'state/activity.json': { repos: { [HUB]: { defaultBranch: 'main', openPRs: [{ number: 860, title: 'Open', head: 'claude/x', updatedAt: new Date().toISOString(), pages: ['pages/a.html'] }] } } },
+    'pages/pages.csv': async () => { await titles.wait; return 'href,title\n'; } });
+  d.openFloor('new');
+  const all = d.loadPages(true);
+  await until(() => gh.reads.some((r) => r.endsWith('pages/pages.csv')), 'the titles to be asked for');
+  search.go();
+  await until(() => d.pageRows.length === 2, 'the merge');
+  const joined = d._pagesFill();   // as the list does for its new row
+  titles.go();
+  await Promise.all([all, joined]);
+  await until(() => d.pageRows.every((r) => r.items.length), 'the pages of both');
+});
+
+test('beside the app\'s view, the rows Show more adds get their pages too', async (t) => {
+  t.after(() => { delete window.__app; });
+  github(Array.from({ length: 30 }, (_, i) => merged(820 + i)));
+  window.__app = { dock: 'recent' };
+  // The list as the app's dock holds it (app/index.html, DOCKS.recent).
+  await d.openPart('new');
+  const box = (await mount(window, `<div>${d.pagesBody}</div>`, { parent: host.firstElementChild || host })).el;
+  await d.loadPages(true); await read();
+  const paged = () => d.pageRows.filter((r) => r.items.length).length;
+  assert.equal(paged(), d.FLOOR_FINDS);
+  box.querySelector('[data-fab-pages-more]').click();
+  await until(() => paged() === 30, 'the pages of every row');
 });
 
 test('a filter set while the merged search is out reads the session, and the late answer is not drawn over it', async () => {
