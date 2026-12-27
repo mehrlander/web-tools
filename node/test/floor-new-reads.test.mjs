@@ -21,7 +21,7 @@ const page = (r, list) => ({ total_count: list.length, items: list.slice((r.quer
 const github = (list, answers = {}, files = {}) => {
   gh = fakeGH({
     files: { 'state/activity.json': { repos: { [HUB]: { defaultBranch: 'main', openPRs: [] } } }, 'reviews/new-material.json': { reviewed: {} },
-      'progress/headlines/none.json': {}, 'docs/app-routes.csv': 'key,address,label,group,what,files,note\n', 'docs/vocabularies.csv': 'registry,property,value,label,gloss\n',
+      'progress/headlines/none.json': {}, 'docs/app-routes.csv': 'key,address,label,group,what,files,note\n',
       'pages/pages.csv': 'href,title\n', '.web-tools.json': 404, ...files },
     answers: { ...answers, ...Object.fromEntries(Object.entries({ '/search/issues': (r) => page(r, list), 'POST /graphql': 403,
       'pulls/*/files': [{ filename: 'pages/a.html', status: 'modified' }] }).filter(([k]) => !(k in answers))) },
@@ -112,6 +112,34 @@ test('a pull request whose files could not be read keeps its row, and the page n
   gh.answers['pulls/801/files'] = [{ filename: 'pages/b.html', status: 'added' }];
   await d.loadPages(true); await read();
   assert.equal(d.pagesLeft, null, 'the next read asks for it again');
+});
+
+test('while New is open, a pull request whose files do not read is not asked for without end', async () => {
+  github([merged(811)], { 'pulls/811/files': 500 });
+  d.openFloor('new');
+  await until(() => host.querySelector('[data-fab-pages-list]'), 'the list');
+  await d.loadPages(true); await read();
+  await tick(60);   // what the opening itself asks for
+  const n = asked(/pulls\/811\/files$/);
+  await tick(200);
+  assert.equal(asked(/pulls\/811\/files$/), n);
+});
+
+test('beside the app\'s view, the rows Show more adds get their pages too', async (t) => {
+  t.after(() => { delete window.__app; });
+  github(Array.from({ length: 30 }, (_, i) => merged(820 + i)));
+  window.__app = { dock: 'recent' };
+  // The list as the app's dock holds it (app/index.html, DOCKS.recent).
+  await d.openPart('new');
+  const box = window.document.createElement('div');
+  box.innerHTML = d.pagesBody;
+  window.Alpine.addScopeToNode(box, d);
+  host.append(box); window.Alpine.initTree(box);
+  await d.loadPages(true); await read();
+  const paged = () => d.pageRows.filter((r) => r.items.length).length;
+  assert.equal(paged(), d.FLOOR_FINDS);
+  box.querySelector('[data-fab-pages-more]').click();
+  await until(() => paged() === 30, 'the pages of every row');
 });
 
 test('a filter set while the merged search is out reads the session, and the late answer is not drawn over it', async () => {
