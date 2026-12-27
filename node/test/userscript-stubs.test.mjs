@@ -22,6 +22,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import * as acorn from 'acorn';
 import { JSDOM } from 'jsdom';
 import { repoRoot as ROOT } from '../repo-root.mjs';
 import { fakeClock, fakeLayout, tick, until } from './bootstrap.mjs';
@@ -252,7 +253,7 @@ const launcherRoots = new WeakMap();
 function launcherPage(html, { url, fetch, autoCheck }) {
   const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
   const { window } = dom;
-  window.CSSStyleSheet = class { replaceSync() {} };
+  window.CSSStyleSheet = class { replaceSync(css) { window.sheet = css; } };
   fakeLayout(window);
   const attach = window.Element.prototype.attachShadow;
   window.Element.prototype.attachShadow = function (init) {
@@ -1360,3 +1361,126 @@ test('collecting takes every sentence once, whatever it stands in, and lets one 
     assert.match(text, /and now is done\./);
   } finally { m.dom.window.close(); }
 });
+
+test('settings are the same on every site, and are not written into one', async () => {
+  const gmStore = new Map([['wt_autocheck_updates', false], ['wt_tts_rate', 1.75], ['wt_tts_code', 'read']]);
+  const m = mountWithClipboard(ARTICLE, { gmStore, autoCheck: true, xhr: () => assert.fail('the check is off') });
+  try {
+    await until(() => m.q('.tts-rate-btn').textContent === '1.75x', 'the settings');
+    assert.equal(m.q('.meta-pref-btn[data-toggle-autocheck]').textContent, 'OFF');
+    assert.ok(m.q('[data-code="read"]').classList.contains('on'));
+    m.click('.tts-rate-btn');
+    assert.equal(gmStore.get('wt_tts_rate'), 2);
+    assert.equal(m.window.localStorage.getItem('wt_tts_rate'), null);
+  } finally { m.dom.window.close(); }
+});
+
+test('a shortcut list that comes broken leaves the kept one', async () => {
+  const kept = JSON.stringify([{ label: 'Kept', url: 'shortcuts://run-shortcut?name=Kept' }]);
+  for (const responseText of ['{"links": [{"label": "Cut', '<html>Sign in to this network</html>', '{"message":"moved"}']) {
+    const gmStore = new Map([['wt_shortcut_links', kept]]);
+    const m = mountWithClipboard(ARTICLE, { gmStore, xhr: req => req.onload({ status: 200, responseText }) });
+    try {
+      m.slide('shortcuts');
+      await until(() => m.q('.shortcuts-error'), 'the reason');
+      assert.match(m.q('[data-shortcuts-list]').textContent, /Refresh failed \(showing cached\).*Kept/);
+      assert.equal(gmStore.get('wt_shortcut_links'), kept);
+    } finally { m.dom.window.close(); }
+  }
+});
+
+test('a request that is never answered ends, and the slide can be tried again', async t => {
+  const m = mountWithClipboard(ARTICLE, { xhr: () => {} });
+  const clock = fakeClock(t, m.window);
+  try {
+    m.slide('shortcuts');
+    await clock.advance(16000);
+    assert.match(m.q('.shortcuts-error').textContent, /no answer in 15 s/);
+    assert.equal(m.q('[data-shortcuts-refresh]').disabled, false);
+  } finally { m.dom.window.close(); }
+});
+
+test('reading aloud says why it could not, and reads names and sums as they stand', async () => {
+  const spoken = [];
+  let fails = true;
+  const m = mountWithClipboard(`<!doctype html><html><body><main><p>Run build_index_file, then 4 * 6 or 2 * 12.</p><p>${'word '.repeat(80)}</p></main></body></html>`, { before(window) {
+    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    window.speechSynthesis = { getVoices: () => [], cancel() {}, speak(u) { if (fails) setTimeout(() => u.onerror({ error: 'synthesis-failed' })); else { spoken.push(u.text); setTimeout(() => u.onend()); } } };
+  } });
+  try {
+    m.click('.tts-head-btn');
+    await until(() => /Could not read aloud: synthesis-failed\. Tap play again\./.test(m.q('.tts-status').textContent), 'the reason');
+    fails = false;
+    m.click('.tts-play-btn');
+    await until(() => spoken.length > 3 && m.q('.tts-play-btn').title === 'Play', 'the page to be read');
+    assert.ok(spoken.includes('Run build_index_file, then 4 * 6 or 2 * 12.'), String(spoken));
+    assert.ok(spoken.every(s => s.length <= 180), 'no piece is longer than a voice takes');
+  } finally { m.dom.window.close(); }
+});
+
+test('the button answers the keyboard, a touch taken over opens nothing, and a tap on the page closes the menu', async t => {
+  const m = mountWithClipboard(ARTICLE);
+  const clock = fakeClock(t, m.window);
+  const btn = m.q('.btn'), menu = m.q('.menu'), open = () => m.q('.panel').classList.contains('open');
+  const { document, KeyboardEvent } = m.window;
+  const send = (el, type, more = {}) => el.dispatchEvent(Object.assign(new m.window.Event(type, { bubbles: true, composed: true }), { clientX: 1, clientY: 1, pointerId: 1 }, more));
+  try {
+    assert.equal(open(), true);
+    for (const [key, then] of [['Enter', false], [' ', true]]) { btn.dispatchEvent(new KeyboardEvent('keydown', { key })); assert.equal(open(), then); }
+
+    send(btn, 'pointerdown'); send(btn, 'pointercancel');
+    await clock.advance(700);
+    assert.equal(menu.hidden, true);
+    send(btn, 'pointerdown');
+    await clock.advance(700);
+    assert.equal(menu.hidden, false, 'a held finger opens it');
+    send(menu, 'pointerdown');
+    assert.equal(menu.hidden, false);
+    send(document.body, 'pointerdown');
+    assert.equal(menu.hidden, true);
+
+    // What is typed in the launcher's boxes stays there, but for Escape.
+    const heard = [];
+    document.addEventListener('keydown', e => heard.push(e.key));
+    m.click('.sb-compose-btn');
+    for (const key of ['s', '/', 'Escape']) m.q('.paste-input').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }));
+    assert.deepEqual(heard, ['Escape']);
+  } finally { m.dom.window.close(); }
+});
+
+test('the launcher uses no name and no colour that it does not have', () => {
+  const m = mountWithClipboard(ARTICLE);
+  try {
+    // What jsdom has not and a browser has.
+    const browser = 'GM GM_getValue GM_setValue GM_xmlhttpRequest Blob TextEncoder CompressionStream Response ClipboardItem fetch SpeechSynthesisUtterance Highlight CSS XMLSerializer'.split(' ');
+    assert.deepEqual([...freeNames(LAUNCHER)].filter(([name]) => !(name in m.window) && !(name in globalThis) && !browser.includes(name)), []);
+    const css = m.window.sheet;
+    const has = new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map(x => x[1]));
+    assert.deepEqual([...css.matchAll(/var\((--[\w-]+)\)/g)].map(x => x[1]).filter(name => !has.has(name)), []);
+  } finally { m.dom.window.close(); }
+});
+
+// The names a script uses where it has not declared them, with a line for each.
+// A misplaced one is found only when its line runs, which here was on the phone.
+function freeNames(src) {
+  const free = new Map();
+  const bound = p => !p ? [] : p.type === 'Identifier' ? [p.name] : p.type === 'ObjectPattern' ? p.properties.flatMap(x => bound(x.value || x.argument))
+    : p.type === 'ArrayPattern' ? p.elements.flatMap(bound) : bound(p.left || p.argument);
+  const inside = n => Object.entries(n).filter(([k]) => k !== 'loc').flatMap(([k, v]) => [v].flat().filter(x => x?.type).map(x => [k, x]));
+  const declared = (n, top = true) => inside(n).flatMap(([, c]) => {
+    if (/^(Function|Class)/.test(c.type)) return top && c.id ? [c.id.name] : [];
+    if (c.type === 'ArrowFunctionExpression') return [];
+    return [...(c.type === 'VariableDeclaration' && (top || c.kind === 'var') ? c.declarations.flatMap(d => bound(d.id)) : []), ...declared(c, false)];
+  });
+  const walk = (n, scopes, key, up) => {
+    if (n.type === 'Identifier') {
+      const isLabel = (up.type === 'MemberExpression' && key === 'property' && !up.computed) || (up.type === 'Property' && key === 'key' && !up.computed && !up.shorthand);
+      if (!isLabel && !scopes.some(s => s.has(n.name))) free.set(n.name, n.loc.start.line);
+      return;
+    }
+    const own = /Function/.test(n.type) ? [...n.params.flatMap(bound), n.id?.name, 'arguments'] : n.type === 'CatchClause' ? bound(n.param) : declared(n);
+    for (const [k, c] of inside(n)) walk(c, [new Set(own), ...scopes], k, n);
+  };
+  walk(acorn.parse(src, { ecmaVersion: 'latest', locations: true }), [], '', {});
+  return free;
+}
