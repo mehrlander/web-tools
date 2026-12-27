@@ -6,11 +6,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { loadKit } from '../build/kit-shim.mjs';
+import { scratch } from './scratch-git.mjs';
 
 const { Csv } = loadKit(repoRoot, 'lib/kits/csv.js');
 const HOOKS = path.join(repoRoot, 'skills/hooks');
@@ -48,15 +48,14 @@ const REFUSED = {
   'merge-method-guard.sh': [{ tool_name: 'mcp__github__merge_pull_request', tool_input: { merge_method: 'squash' } }, 'hook-strings.csv', 'merge_method_guard'],
   'reading-column-guard.sh': [write('<p class="max-w-3xl prose max-w-[64ch] max-w-[920px]">a</p>'), 'reading-column-strings.csv', 'reading_column_guard'],
   'send-later-guard.sh': [{ tool_name: 'mcp__a__send_later', tool_input: { message: 'check the PR' } }, 'hook-strings.csv', 'send_later_guard'],
-  'stat-cards-guard.sh': [write('<div class="stats"></div>'), 'hook-strings.csv', 'stat_cards_guard'],
+  'stat-cards-guard.sh': [write('<div class="stats"></div>'), 'hook-strings.csv', 'stat_cards_guard'],  // stat-card-ok: what the guard refuses
   'wrapup-guard.sh': [{ tool_name: 'WrapUp' }, 'hook-strings.csv', 'wrapup_guard'],
 };
 
-test('a hook that refuses an action still refuses it without its strings file', (t) => {
+test('a hook that refuses an action still refuses it without its strings file', () => {
   assert.deepEqual(names.filter(n => /\.(py|sh)$/.test(n) && read(n).includes('"permissionDecision": "deny"') && read(n).includes('hook_strings')).sort(),
     Object.keys(REFUSED), 'every hook that refuses with words from a strings file has a payload here');
-  const dir = mkdtempSync(path.join(tmpdir(), 'hook-strings-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = scratch('hook-strings-');
   cpSync(HOOKS, dir, { recursive: true, filter: (from) => !from.endsWith('-strings.csv') });
   for (const [hook, [payload, file, key]] of Object.entries(REFUSED)) {
     const r = spawnSync('bash', [path.join(dir, hook)], { cwd: dir, input: JSON.stringify(payload), encoding: 'utf8' });
