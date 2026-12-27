@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { repoRoot } from '../repo-root.mjs';
+import { lift } from './lift.mjs';
 
 const boot = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
 const readme = readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
@@ -20,14 +21,13 @@ const readme = readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
 // the clock's reading. A wait passes at once and moves the clock by its length.
 const mountBlock = boot.match(/  try \{\n    if \([^\n]*wantsFab\(window\)[\s\S]*?\n  \} catch \(e\) \{[^\n]*/)[0];
 const FAB_BOOT = { fab: 'fab', alpine: 'alpine' };
-// own way: the mount block is cut out of gh-boot.js, and so is the one function it calls
-const pageLoads = new Function(boot.match(/\nfunction pageLoads\(doc\) \{[\s\S]*?\n\}/)[0] + '\nreturn pageLoads;')();
+const pageLoads = lift(boot, 'pageLoads');
 function runMount(props, html = '') {
   const win = Object.assign(new JSDOM(html).window, props), loads = [];
   Object.defineProperty(loads, 'win', { value: win });
   let now = 0;
-  new Function('window', 'document', 'wantsFab', 'pageLoads', 'FAB_BOOT', 'gh', 'setTimeout', 'Date', mountBlock)(
-    win, win.document, () => true, pageLoads, FAB_BOOT, { load: async f => { loads.push([f, now]); } },
+  new Function('window', 'document', 'wantsFab', 'FAB_BOOT', 'gh', 'setTimeout', 'Date', pageLoads + mountBlock)(
+    win, win.document, () => true, FAB_BOOT, { load: async f => { loads.push([f, now]); } },
     (fn, ms) => setImmediate(() => { now += ms; fn(); }), { now: () => now });
   return loads;
 }
