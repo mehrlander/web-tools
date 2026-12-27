@@ -978,8 +978,10 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     // transform until the swap and drops it in the same task, which is the
     // only way the sharp page replaces the blurry one without a flash.
     // Drawn at the screen's own density, as the stack is, and sized in CSS
-    // pixels, which W, H and the overlay are in.
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    // pixels, which W, H and the overlay are in. An iPhone draws nothing on a
+    // canvas over 16.7 million pixels, which a page pinched to 3x at double
+    // density passes, so there the density gives way.
+    const dpr = Math.min(2, devicePixelRatio || 1, Math.max(1, Math.sqrt(16e6 / (w * h))));
     const off = document.createElement('canvas');
     off.width = Math.round(w * dpr); off.height = Math.round(h * dpr);
     const octx = off.getContext('2d');

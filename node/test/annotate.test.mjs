@@ -2347,7 +2347,9 @@ test('a card enabled folded opens as one strip while the set is empty, and its k
   assert.equal(A.inPlace, true);
   assert.equal(S.placeBtn.textContent, 'Notes');
   assert.equal(S.placeBtn.style.visibility, 'visible', 'a folded card shows the way to open it');
+  assert.equal(S.aimBtn.style.marginLeft, '4px', 'its aim key stands clear of the floating button');
   click(S.placeBtn);
+  assert.equal(S.aimBtn.style.marginLeft, 'auto', 'and goes back to the right end');
   assert.equal(A.inPlace, false);
   assert.equal(S.placeBtn.style.visibility, 'visible', 'and, open and empty, the way to fold it');
   A.add({ type: 'page' }, 'one');
