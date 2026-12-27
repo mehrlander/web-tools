@@ -17087,6 +17087,8 @@ const registerFab = function() {\n\
         this.open = true;\n\
         if (this.TABS.some(t => t.key === s.tab)) this.activeTab = s.tab;\n\
         this.consoleOpen = !!s.console;\n\
+ \n\
+        if (this.activeTab === 'render') this.$nextTick(() => { this.detect(); this.loadVersion(); this.loadGuide(); });\n\
       },\n\
 \n\
 \n\
@@ -107914,31 +107916,25 @@ window.FabGuide = {\n\
 \n\
 \n\
 \n\
+\n\
                         <template x-if=\"logged\">\n\
-                          <section data-page-log class=\"flex flex-col gap-3 text-[14px] leading-6\">\n\
-                            <div class=\"sticky top-0 z-10 flex items-center gap-2 bg-base-100 py-1\">\n\
-                              <h3 class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold\">Living history</h3>\n\
-                              <button x-show=\"refPinned\" type=\"button\" @click=\"openVersion('')\" data-page-log-today\n\
-                                      class=\"btn btn-xs max-sm:h-11 ml-auto\"><i class=\"ph ph-arrow-u-up-left\" aria-hidden=\"true\"></i>Back to today</button>\n\
-                            </div>\n\
+                          <section data-page-log class=\"flex flex-col gap-2\">\n\
+                            <h3 class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold\">Versions</h3>\n\
                             <span x-show=\"!pageLog\" class=\"loading loading-dots loading-sm text-base-content/40\"></span>\n\
-                            <template x-if=\"pageLog\">\n\
-                              <div class=\"flex flex-col gap-4\">\n\
-                                <p x-text=\"pageLog.now\"></p>\n\
-                                <template x-for=\"c in pageLog.story\" :key=\"c.when\">\n\
-                                  <div data-page-log-chapter>\n\
-                                    <h4 class=\"font-semibold leading-snug\" x-text=\"c.title\"></h4>\n\
-                                    <div class=\"text-[12px] text-base-content/55\" x-text=\"c.when\"></div>\n\
-                                    <template x-for=\"(p, i) in c.text\" :key=\"i\">\n\
-                                      <p class=\"mt-1.5\"><template x-for=\"(w, j) in p\" :key=\"j\"><span><template x-if=\"!w.sha\"><span x-text=\"w.t\"></span></template><template x-if=\"w.sha\"><a :href=\"versionUrl(w.sha)\" @click.prevent=\"openVersion(w.sha)\" x-text=\"w.t\" data-page-log-version\n\
-                                        :aria-current=\"atVersion(w.sha) ? 'true' : null\"\n\
-                                        class=\"underline underline-offset-4\"\n\
-                                        :class=\"atVersion(w.sha) ? 'rounded bg-warning/25 px-0.5 font-semibold' : 'decoration-dotted text-primary'\"></a></template></span></template></p>\n\
-                                    </template>\n\
-                                  </div>\n\
-                                </template>\n\
-                              </div>\n\
-                            </template>\n\
+                            <ul x-show=\"pageLog\" class=\"flex flex-col text-[14px]\">\n\
+                              <template x-for=\"v in pageLog || []\" :key=\"v.at\">\n\
+                                <li>\n\
+                                  <a :href=\"versionUrl(v.at)\" @click.prevent=\"openVersion(v.at)\" data-page-log-version\n\
+                                     :aria-current=\"atVersion(v.at) ? 'true' : null\"\n\
+                                     class=\"flex min-h-9 max-sm:min-h-10 items-center gap-2 rounded px-1.5\"\n\
+                                     :class=\"atVersion(v.at) ? 'bg-warning/25 font-semibold' : 'hover:bg-base-content/10'\">\n\
+                                    <i class=\"ph shrink-0 text-base text-base-content/80\" :class=\"LOG_KINDS[v.kind]\" role=\"img\" :aria-label=\"v.kind\" :data-title-tip=\"v.kind\"></i>\n\
+                                    <span class=\"min-w-0 flex-1 truncate\" x-text=\"v.what\"></span>\n\
+                                    <time class=\"shrink-0 text-[12px] tabular-nums text-base-content/55\" :datetime=\"v.on\" x-text=\"logDay(v.on)\"></time>\n\
+                                  </a>\n\
+                                </li>\n\
+                              </template>\n\
+                            </ul>\n\
                             <button type=\"button\" @click=\"logMore = !logMore; logMore && loadPageChanges()\" data-page-log-more\n\
                                     :aria-expanded=\"logMore ? 'true' : 'false'\" class=\"btn btn-ghost btn-xs max-sm:h-11 self-start\">\n\
                               <i class=\"ph\" :class=\"logMore ? 'ph-caret-down' : 'ph-caret-right'\" aria-hidden=\"true\"></i><span x-text=\"guidePr ? 'Branch guide and merged changes' : 'Merged changes'\"></span></button>\n\
@@ -108341,7 +108337,7 @@ window.FabGuide = {\n\
  \n\
 \n\
       pageChanges: [], pageChangesBusy: false, pageChangesNote: '', _changesFor: '',\n\
-\n\
+ \n\
  \n\
       pageLog: null, logNote: '', logMore: false, _logFor: '',\n\
 \n\
@@ -108557,10 +108553,12 @@ window.FabGuide = {\n\
       },\n\
 \n\
  \n\
-\n\
  \n\
 \n\
  \n\
+      LOG_KINDS: { today: 'ph-house', added: 'ph-plus-circle', changed: 'ph-pencil-simple',\n\
+        fixed: 'ph-wrench', removed: 'ph-minus-circle' },\n\
+      logDay: on => on && new Date(on + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),\n\
       PAGE_LOGS: ['dictate', 'inquiry', 'inspection'],\n\
       get logged() {\n\
         return !this.logNote && !this.subjectLocal && (this.repo || this.HUB) === this.HUB\n\
@@ -108576,22 +108574,18 @@ window.FabGuide = {\n\
           const file = this.path.replace(/^pages\\/(.+)\\.html$/, 'pages/logs/$1.json');\n\
           const { text } = await new window.GH({ repo: this.HUB, ref: line, token: this._savedToken() }).get(file);\n\
           if (this._logFor !== key) return;\n\
-          const doc = JSON.parse(text), words = p => p.split(/(\\[[^\\]]+\\]\\(@[0-9a-f]+\\))/).filter(Boolean).map(t => {\n\
-            const m = /^\\[([^\\]]+)\\]\\(@([0-9a-f]+)\\)$/.exec(t);\n\
-            return m ? { t: m[1], sha: m[2] } : { t };\n\
-          });\n\
-          this.pageLog = { now: doc.now, story: doc.story.map(c => ({ ...c, text: c.text.map(words) })) };\n\
- \n\
+          this.pageLog = [{ at: '', kind: 'today', what: 'Today' }, ...JSON.parse(text).versions];\n\
+\n\
 \n\
           if (this.refPinned) setTimeout(() => document.querySelector('[data-page-log-version][aria-current]')?.scrollIntoView?.({ block: 'center' }), 400);\n\
         } catch (e) {\n\
           if (this._logFor !== key) return;\n\
           this._logFor = ''; this.pageLog = null;\n\
-          this.logNote = 'The living history could not be read: ' + (e?.why || window.GH.why(e));\n\
+          this.logNote = 'The versions could not be read: ' + (e?.why || window.GH.why(e));\n\
           this.loadPageChanges();\n\
         }\n\
       },\n\
-      atVersion(sha) { return this.refPinned && !!this.refSha && sha.startsWith(this.refSha); },\n\
+      atVersion(sha) { return sha ? this.refPinned && !!this.refSha && sha.startsWith(this.refSha) : !this.offRef; },\n\
 \n\
 \n\
 \n\
@@ -108605,7 +108599,7 @@ window.FabGuide = {\n\
  \n\
 \n\
       openVersion(sha) {\n\
-        if (sha && this.atVersion(sha)) return;\n\
+        if (this.atVersion(sha)) return;\n\
         if (sha && this.viaToss && typeof window.__tossNavigate === 'function') return window.__tossNavigate(this._versionAddr(sha));\n\
         this._handOffDrawer();\n\
         this._go(this.versionUrl(sha));\n\

@@ -1,4 +1,4 @@
-// A page's living history: the files in pages/logs/ and the FAB sidebar's section
+// A page's versions: the files in pages/logs/ and the FAB sidebar's section
 // that shows them (kits/fab-guide.js).
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,7 +22,7 @@ async function launcher() {
   return m;
 }
 
-test('each history names a page that exists, is complete, and links full enough commits', async () => {
+test('each list names a page that exists, is complete, and gives each line its day, kind, words and commit', async () => {
   const { data } = await launcher();
   assert.deepEqual([...data.PAGE_LOGS].sort(), names, 'PAGE_LOGS lists the files of pages/logs/');
   for (const n of names) {
@@ -30,23 +30,27 @@ test('each history names a page that exists, is complete, and links full enough 
     assert.equal(d.schema, 'page-log/1');
     assert.equal(d.page, `pages/${n}.html`);
     assert.ok(existsSync(path.join(repoRoot, d.page)));
-    assert.ok(d.now && d.story.length && d.story.every(c => c.title && c.when && c.text.length), n);
-    for (const t of d.story.flatMap(c => c.text)) {
-      for (const [, to] of t.matchAll(/\]\(([^)]*)\)/g)) assert.match(to, /^@[0-9a-f]{12}$/, `${n}: ${to}`);
+    assert.ok(d.versions.length, n);
+    for (const v of d.versions) {
+      assert.match(v.on, /^\d{4}-\d\d-\d\d$/);
+      assert.ok(v.kind !== 'today' && data.LOG_KINDS[v.kind], `${n}: ${v.kind}`);
+      assert.ok(v.what.length <= 30 && !/[.;]$/.test(v.what), `${n}: a line fits a phone, 30 characters with no full stop: ${v.what}`);
+      assert.match(v.at, /^[0-9a-f]{12}$/);
     }
+    const days = d.versions.map(v => v.on);
+    assert.deepEqual(days, [...days].sort().reverse(), n + ' is newest first');
   }
 });
 
-test('the history is read at main while an older commit is on screen, and that commit is marked', async () => {
+test('the list is read at main while an older commit is on screen, and that commit is marked', async () => {
   const { data: d } = await launcher(), gh = fakeGH({ files: { 'pages/logs/inspection.json': read('inspection') } });
   window.GH = gh.GH;
-  const sha = /@([0-9a-f]{12})/.exec(JSON.stringify(read('inspection')))[1];
+  const sha = read('inspection').versions[0].at;
   d.viaToss = true; d.ref = sha; d.subjectBranch = 'main'; d.defaultBranch = 'main';
   await d.loadPageLog(true);
   assert.deepEqual(gh.reads, ['mehrlander/web-tools@main:pages/logs/inspection.json']);
   assert.equal(d.atVersion(sha), true);
-  const links = d.pageLog.story.flatMap(c => c.text.flat()).filter(w => w.sha);
-  assert.equal(links.filter(w => d.atVersion(w.sha)).length, 1);
+  assert.deepEqual([...d.pageLog.filter(v => d.atVersion(v.at)).map(v => v.at)], [sha]);
 });
 
 test('a version opens on the same content, in place inside the renderer', async () => {
@@ -60,12 +64,23 @@ test('a version opens on the same content, in place inside the renderer', async 
   assert.equal(went[1], 'mehrlander/web-tools@main@0689db597833:pages/inspection.html?src=mehrlander/web-tools:pages/demos/inspection-bakeoff.json');
 });
 
-test('a history that cannot be read says so and gives the merged changes back', async () => {
+test('a list that cannot be read says so and gives the merged changes back', async () => {
   const { data: d } = await launcher();
   window.GH = fakeGH({ files: { 'pages/logs/inspection.json': 500 } }).GH;
   let changes = 0; d.loadPageChanges = () => { changes++; };
   await d.loadPageLog(true);
-  assert.match(d.logNote, /^The living history could not be read: ./);
+  assert.match(d.logNote, /^The versions could not be read: ./);
   assert.equal(d.logged, false);
   assert.equal(changes, 1);
+});
+
+test('a sidebar carried over from the last page reads its Render tab, as a tap on the button does', async () => {
+  const { data: d } = await launcher();
+  let guide = 0; d.detect = () => {}; d.loadVersion = () => {}; d.loadGuide = () => { guide++; };
+  d.open = false;
+  window.sessionStorage.setItem(d._DRAWER_KEY, JSON.stringify({ tab: 'render', t: Date.now() }));
+  d._restoreDrawer();
+  await new Promise(r => setTimeout(r, 30));
+  assert.equal(d.open, true);
+  assert.equal(guide, 1);
 });

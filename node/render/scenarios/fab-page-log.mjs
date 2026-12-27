@@ -1,4 +1,4 @@
-// Open the FAB sidebar on a page's living history for a pixel check. The sandbox
+// Open the FAB sidebar on a page's list of versions for a pixel check. The sandbox
 // reads the working tree's own file in place of GitHub's.
 //
 //   npm run shot -- pages/inspection.html --script node/render/scenarios/fab-page-log.mjs

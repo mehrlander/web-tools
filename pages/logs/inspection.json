@@ -1,39 +1,16 @@
 {
   "schema": "page-log/1",
   "page": "pages/inspection.html",
-  "revised": "2026-12-27",
-  "now": "Shows what an AI process made from its input, one output at a time, each beside the passage it rests on, with room for your notes. One page draws several layouts, and the saved file it opens decides which.",
-  "story": [
-    {
-      "title": "Repairs, and letters for numbers",
-      "when": "Dec 25 to 27",
-      "text": [
-        "Most of this week's work is hard to see: notes that save once, a file that says so when it will not load, and [pictures that can no longer run a script](@eb1b1d795795).",
-        "Two changes are easy to see. Marked passages are now [lettered a, b, c](@adb4923f99f1), because the turns around them already had numbers. The [voice sheets have larger text](@b21566d59227)."
-      ]
-    },
-    {
-      "title": "The bake-off",
-      "when": "Dec 1 to 23",
-      "text": [
-        "The page took on contests between writers. First came [pictures and one shared brief](@7dd6f129351f) for all the entrants.",
-        "Then [each writer's versions became tabs, compared with a baseline](@f93062e9e3db), and a button opened a drawing of how the contest was run. A day later you could [tap a robot in that drawing](@ddae05b4a0b8) to see who the writer was."
-      ]
-    },
-    {
-      "title": "A second layout",
-      "when": "Nov 24",
-      "text": [
-        "When no output rests on a passage, there is nothing to mark. The page learned to [set whole texts side by side](@921442a1cf6f) instead, which is the layout the bake-offs grew from."
-      ]
-    },
-    {
-      "title": "A form for looking",
-      "when": "Nov 18 to 20",
-      "text": [
-        "It began as the check form and was [renamed Inspection](@0689db597833) before it was ever merged, since \"check\" already meant too many things.",
-        "Two days settled its look. Passages got [numbered discs on their corners](@8415ca8b34f4), and [verdicts became optional](@151fabb2166f), so you could look over what a process found without judging each piece."
-      ]
-    }
+  "versions": [
+    {"on": "2026-12-27", "kind": "changed", "what": "Voice sheets in larger text", "at": "b21566d59227"},
+    {"on": "2026-12-26", "kind": "changed", "what": "Passages lettered a, b, c", "at": "adb4923f99f1"},
+    {"on": "2026-12-26", "kind": "fixed", "what": "Pictures run no scripts", "at": "eb1b1d795795"},
+    {"on": "2026-12-23", "kind": "added", "what": "Tap a robot, see the writer", "at": "ddae05b4a0b8"},
+    {"on": "2026-12-22", "kind": "added", "what": "Versions against a baseline", "at": "f93062e9e3db"},
+    {"on": "2026-11-30", "kind": "added", "what": "Pictures and a shared brief", "at": "7dd6f129351f"},
+    {"on": "2026-11-24", "kind": "added", "what": "Whole texts side by side", "at": "921442a1cf6f"},
+    {"on": "2026-11-20", "kind": "changed", "what": "Verdicts optional", "at": "151fabb2166f"},
+    {"on": "2026-11-19", "kind": "added", "what": "Numbered marks on passages", "at": "8415ca8b34f4"},
+    {"on": "2026-11-18", "kind": "added", "what": "First version", "at": "0689db597833"}
   ]
 }
