@@ -122360,7 +122360,10 @@ window.FabPage = {\n\
       async _floorCompareFiles(gh, repo, b) {\n\
         const store = b.sha && 'wt:floorCompare:' + repo + '|' + b.sha;\n\
         try { const held = store && sessionStorage.getItem(store); if (held) return JSON.parse(held); } catch (e) {   }\n\
-        const { files } = await this._compareRead(gh, repo, this.defaultBranch || 'main', b);\n\
+\n\
+ \n\
+        const { files } = await this._compareRead(gh, repo, this.defaultBranch || 'main', b)\n\
+          .catch((e) => { if (e?.status === 404 && /common ancestor/i.test(e.message)) return { files: [] }; throw e; });\n\
         try { if (store) sessionStorage.setItem(store, JSON.stringify(files)); } catch (e) {   }\n\
         return files;\n\
       },\n\
