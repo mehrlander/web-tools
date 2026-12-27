@@ -1421,7 +1421,7 @@ return (async () => {\n\
   // At most 60,000 characters. Past that, or where the browser has no room, the\n\
   // oldest day goes first and today last. A browser that refuses even today is\n\
   // noted once, and this page keeps nothing more.\n\
-  const KEPT = { key: 'loadTiming:days', days: 7, chars: 60000, failures: 40, slowest: 10, slowMs: 1000 };\n\
+  const KEPT = { key: 'loadTiming:days', days: 7, chars: 60000, failures: 40, slowest: 10, slowMs: 1000, mostMs: 300000 };\n\
   const localDay = (t) => { const d = new Date(t), two = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); };\n\
   const sinceOpen = () => { try { return Math.round(performance.now()); } catch (e) { return 0; } };\n\
   // The page by its path, or in a frame by the frame's name; never its query.\n\
@@ -1534,6 +1534,13 @@ return (async () => {\n\
   //           between its ask and its drawing (lastHidden), for the same\n\
   //           reason.\n\
   //\n\
+  // A page can be out of sight while document.hidden says false, so two more count\n\
+  // as hidden. One opened behind a locked screen can run its timers and read its files on\n\
+  // time, and be painted when somebody next looks: a second in which a timer keeps time\n\
+  // and no frame comes says the page is on no screen (seeFrames). A phone that sleeps\n\
+  // before this file runs leaves only the clock to tell, so nothing over five minutes\n\
+  // (KEPT.mostMs, LoadTiming.MOST_MS) is a time somebody waited.\n\
+  //\n\
   // __loadReady(view, kind) records the first time a view is drawn for each\n\
   // ask: a second call for the same ask is ignored. `kind` defaults to\n\
   // 'drawn', the pane on screen, which says nothing of what is in it. Its\n\
@@ -1569,6 +1576,11 @@ return (async () => {\n\
     const LT = window.__loadTiming = { paint: {}, views: [], asked: {}, hidden: null, lastHidden: null, n: 0 };\n\
     const clock = () => { try { return performance.now(); } catch (e) { return 0; } };\n\
     if (hiddenNow()) LT.hidden = LT.lastHidden = 0;\n\
+    // Hidden and shown again before this file ran, where the browser keeps that (Chrome).\n\
+    try {\n\
+      const was = performance.getEntriesByType('visibility-state').findLast((e) => e.name === 'hidden');\n\
+      if (was) LT.hidden = LT.lastHidden = Math.round(was.startTime);\n\
+    } catch (e) {}\n\
     try {\n\
       document.addEventListener('visibilitychange', () => {\n\
         if (!document.hidden) return;\n\
@@ -1588,7 +1600,7 @@ return (async () => {\n\
       setTimeout(() => {\n\
         const fcp = LT.paint['first-contentful-paint'], lcp = LT.paint['largest-contentful-paint'] ?? null;\n\
         upTo('__adoptTiming', { page: true, t: Math.round(origin() + fcp), fcp, lcp,\n\
-                                hidden: LT.hidden != null && LT.hidden <= (lcp ?? fcp) });\n\
+                                hidden: fcp > KEPT.mostMs || (LT.hidden != null && LT.hidden <= (lcp ?? fcp)) });\n\
       }, 3000);\n\
     });\n\
     watch('largest-contentful-paint', (e) => { LT.paint['largest-contentful-paint'] = Math.round(e.startTime); });\n\
@@ -1599,7 +1611,7 @@ return (async () => {\n\
       if (LT.views.some((r) => r.view === view && r.kind === kind && r.ask === Math.round(ask))) return null;\n\
       const row = { n: ++LT.n, view: String(view), kind, ...(outcome && { outcome }), ask: Math.round(ask), at: Math.round(at),\n\
                     ms: Math.round(at - ask), cold: ask === 0,\n\
-                    hidden: hiddenNow() || (LT.lastHidden != null && LT.lastHidden >= Math.round(ask)) };\n\
+                    hidden: hiddenNow() || at - ask > KEPT.mostMs || (LT.lastHidden != null && LT.lastHidden >= Math.round(ask)) };\n\
       LT.views.push(row);\n\
       if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n\
       upTo('__adoptTiming', { ...row, t: Math.round(origin() + at) });\n\
@@ -1631,6 +1643,25 @@ return (async () => {\n\
     const inSight = (box, sel) => [...box.querySelectorAll(sel.split(', ').map((s) => s + ':not([hidden], [hidden] *, [style*=\"display: none\"], [style*=\"display: none\"] *)').join(', '))];\n\
     const seen = (el) => !el.checkVisibility || el.checkVisibility({ checkVisibilityCSS: true });\n\
     const looking = new Map();\n\
+    // Whether a screen shows this page: five timers in a row on time, 200 ms apart, with\n\
+    // no frame since the first was set. A page too busy to draw keeps no time either.\n\
+    let frameDue = false;\n\
+    const seeFrames = () => {\n\
+      if (frameDue || hiddenNow()) return;\n\
+      let calm = 0, was = clock();\n\
+      frameDue = true;\n\
+      requestAnimationFrame(() => { frameDue = false; });\n\
+      const tick = () => {\n\
+        if (!frameDue || hiddenNow()) { frameDue = false; return; }\n\
+        const now = clock();\n\
+        calm = now - was < 300 ? calm + 1 : 0; was = now;\n\
+        if (calm < 5) { setTimeout(tick, 200); return; }\n\
+        frameDue = false;\n\
+        LT.lastHidden = Math.round(now);\n\
+        LT.hidden ??= LT.lastHidden;\n\
+      };\n\
+      setTimeout(tick, 200);\n\
+    };\n\
     window.__loadPlace = (place, root, { rows = '[data-part=\"item\"]', asked = false, fresh = false } = {}) => {\n\
       if (!place) return;\n\
       if (!asked) window.__loadAsk(place, tapped());\n\
@@ -1668,6 +1699,7 @@ return (async () => {\n\
       try {\n\
         if (fresh) before = new Set(inSight(root(), rows + ', [data-shown]'));\n\
         requestAnimationFrame(look);\n\
+        seeFrames();\n\
       } catch (e) { looking.delete(kind); }\n\
     };\n\
     // A framed window's row, as above: kept with this window's numbering and\n\
@@ -1734,13 +1766,14 @@ return (async () => {\n\
         ms = v;\n\
       }\n\
       for (const name of Object.keys(at)) waits[name] ??= 'unknown';\n\
-      if (LT.hidden != null && LT.hidden < ms - (left ? 100 : 0)) return null;\n\
+      if (ms > KEPT.mostMs || (LT.hidden != null && LT.hidden < ms - (left ? 100 : 0))) return null;\n\
       for (const r of entries('resource')) {\n\
         const under = Math.min(longest.from + longest.ms, r.responseEnd) - Math.max(longest.from, r.startTime);\n\
         if (/^http/.test(r.name) && under > (on ? on.ms : longest.ms / 2)) on = { file: fileOf(r.name), ms: Math.round(under) };\n\
       }\n\
       return { t: Math.round(origin()), page: pageName(), view: cold[0]?.view || viewName(), ms, waits, longest: longest.name, on, library: lib };\n\
     };\n\
+    window.__loadOf = () => loadOf(false);   // for the Traffic pane (kits/traffic-openings.js)\n\
     // Written two seconds after the last of these moments, and as the page is left.\n\
     let loadT = 0, loadDone = '';\n\
     const keepLoad = (leaving) => {\n\
@@ -2616,7 +2649,7 @@ return (async () => {\n\
   // before the list answers, so OWED says until the end that the next load is to\n\
   // do it again.\n\
   const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths', 'usage',\n\
-    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'looks', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
+    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'looks', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store', 'load-timing'].map((n) => 'web-tools-' + n)];\n\
   const OWED = 'wt:signedOut';\n\
   const gone = (name) => new Promise((ok) => { try { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = ok; } catch { ok(); } });\n\
   const dropPrivate = async () => {\n\
