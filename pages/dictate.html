@@ -4836,7 +4836,7 @@
               </template>
               <template x-if="!noteOpen && infoNotes.length">
                 <button type="button" data-info-note-remove @click="removeNote()"
-                        data-title-tip="Remove note" aria-label="Remove note"
+                        data-title-tip="Delete note" aria-label="Delete note"
                         class="relative h-5 w-[15px] flex items-center justify-center opacity-50 hover:opacity-100 before:absolute before:-inset-x-2 before:-inset-y-2.5 before:content-['']">
                   <i class="ph ph-trash text-[15px]"></i></button>
               </template>
@@ -5390,7 +5390,7 @@
             <div class="grow"></div>
             <button @click="dropAuto(c.from)" :disabled="!token"
                     class="btn btn-ghost btn-xs btn-square opacity-40 hover:opacity-100 hover:text-error">
-              <i class="ph ph-x"></i>
+              <i class="ph ph-minus-circle"></i>
             </button>
           </div>
         </template>

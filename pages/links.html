@@ -418,7 +418,7 @@
                   <button class="px-1 opacity-30 hover:opacity-100" @click="addDoor(it)" data-title-tip="Add a door">
                     <i class="ph ph-door-open text-xs"></i>
                   </button>
-                  <button class="px-1 text-error opacity-60 hover:opacity-100" @click="remove(a, it)"><i class="ph ph-x text-xs"></i></button>
+                  <button class="px-1 text-error opacity-60 hover:opacity-100" @click="remove(a, it)"><i class="ph ph-minus-circle text-xs"></i></button>
                 </div>
 
                 <div x-show="it.doors?.length" class="pl-8 mt-1 space-y-1">
@@ -427,7 +427,7 @@
                       <i class="ph ph-arrow-elbow-down-right text-xs shrink-0 opacity-25"></i>
                       <input class="input input-xs input-bordered w-24" x-model="d.label" placeholder="door">
                       <input class="input input-xs input-bordered grow font-mono text-[11px]" x-model="d.url" placeholder="url">
-                      <button class="px-1 text-error opacity-60 hover:opacity-100" @click="removeDoor(it, d)"><i class="ph ph-x text-xs"></i></button>
+                      <button class="px-1 text-error opacity-60 hover:opacity-100" @click="removeDoor(it, d)"><i class="ph ph-minus-circle text-xs"></i></button>
                     </div>
                   </template>
                 </div>

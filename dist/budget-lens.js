@@ -11512,7 +11512,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
                 <li x-show=\"${FILTERABLE_EXPR}\"><button type=\"button\" :data-facet-filter=\"k\" :data-pill-scope=\"dragScope\" @click=\"open = false\">\n\
                   <i class=\"ph ph-funnel\" aria-hidden=\"true\"></i>Filter values…</button></li>\n\
                 <li><button type=\"button\" class=\"text-base-content/60\" data-crumb-remove @click=\"open = false; toggleGroup(k)\">\n\
-                  <i class=\"ph ph-x\" aria-hidden=\"true\"></i>Remove</button></li>\n\
+                  <i class=\"ph ph-minus-circle\" aria-hidden=\"true\"></i>Remove</button></li>\n\
               </ul>\n\
             </span>\n\
           </template>\n\
