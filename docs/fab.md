@@ -79,7 +79,7 @@ The ring's **Header** circle shows or hides the page's header, through the page'
 
 - **The token card** opens from the no-token badge. Its field takes a pasted token, and a clipboard button beside it fills the field. Save checks the token's shape before it writes.
 - **"Get token"** on the card is a link to `shortcuts://run-shortcut` that runs the `Route-Gesture` shortcut with the label `web-token`. `Route-Gesture` runs the shortcut that its table ([`workflows/route-gesture.json`](https://github.com/mehrlander/shortcut-tools/blob/main/workflows/route-gesture.json) in shortcut-tools) lists for that label. The FAB reopens the card when the reader returns from Shortcuts.
-- **Why a field:** iOS asks for a system Paste confirmation before `navigator.clipboard.read()` runs. The Shortcuts-bridge comments in [`fab.js`](../lib/alpineComponents/fab.js) give the details.
+- **Why a field:** iOS asks for a system Paste confirmation before `navigator.clipboard.read()` runs. The Shortcuts-bridge comments in [`fab-token.js`](../lib/kits/fab-token.js) give the details.
 - **"Test the bridge"** is a verb on the floor panel's Probe tool. It fires a Shortcuts link at the Log-Repo shortcut. Log-Repo commits what it is handed. A working bridge therefore leaves an entry in the device log. A link to a scheme with no registered app does not open and shows no error. Each Shortcuts link watches for the page going to the background. When the page stays in front, the link reports the exact URL it tried.
 
 ## Paste

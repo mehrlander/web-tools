@@ -5,7 +5,7 @@ the drawer of the FAB (the floating action button on every page), the **variant
 marks** beside headings in the file viewer's markdown Preview, and the viewer's
 **History** mode. The estate's other text instruments take a corpus or pasted
 text. None of the three calls a model or changes anything. The mechanics are in
-[`fab.js`](../lib/alpineComponents/fab.js) and the kits linked below.
+[`fab-text.js`](../lib/kits/fab-text.js) and the kits linked below.
 
 ## The Text tab
 
