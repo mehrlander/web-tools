@@ -4014,6 +4014,11 @@
     .toast-center:dir(rtl) {
       --toast-x: 50%;
     }
+    .toast-end {
+      inset-inline-start: auto;
+      inset-inline-end: calc(0.25rem * 4);
+      --toast-x: 0;
+    }
     .toast-start {
       inset-inline-start: calc(0.25rem * 4);
       inset-inline-end: auto;
@@ -4375,6 +4380,9 @@
   }
   .bottom-\[var\(--mark-pad-bottom\,calc\(var\(--fab-bottom\,1\.5rem\)\+3\.5rem\+0\.75rem\)\)\] {
     bottom: var(--mark-pad-bottom,calc(var(--fab-bottom,1.5rem) + 3.5rem + 0.75rem));
+  }
+  .bottom-auto {
+    bottom: auto;
   }
   .bottom-full {
     bottom: 100%;
@@ -5302,9 +5310,6 @@
   }
   .mt-9 {
     margin-top: calc(var(--spacing) * 9);
-  }
-  .mt-10 {
-    margin-top: calc(var(--spacing) * 10);
   }
   .mt-11 {
     margin-top: calc(var(--spacing) * 11);

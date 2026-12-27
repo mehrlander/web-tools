@@ -86,6 +86,8 @@
 "routes at once."
 ],[],[]],
 
+["comment","A refused save keeps the reader where the edit is, with gh-auth's form over it.",[],[]],
+
 ["comment",[
 "The kits the app reads. The bundle answers each load without waiting, so they are all",
 "in before Alpine, whose own files run next, calls app(): nothing else may be waited",
@@ -305,18 +307,6 @@
 ["comment",[
 "A copy that names one file while another is open asks which it is of",
 "(lib/kits/shell-intake.js)."
-],[],[]],
-
-["comment",[
-"z-[95], above the swipe deck (70), the FAB drawer (75), menus (80), the peek (85)",
-"and the deck's sign tip (90): a toast is the newest thing on screen, and",
-"short-lived."
-],[],[]],
-
-["comment",[
-"At most one action, and it takes the toast away with it. The Lists",
-"view's undo is the only caller so far; see the toast store for why a",
-"reversal lives here rather than on the row it undoes."
 ],[],[]],
 
 ["comment",[
@@ -6896,6 +6886,13 @@
 ],[],[]],
 
 ["comment",[
+"The box they are drawn in, added at the first toast to a page that draws",
+"the list nowhere itself. z-[95] is above the swipe deck (70), the FAB",
+"drawer (75), menus (80), the peek (85) and the deck's sign tip (90): a",
+"toast is the newest thing on screen, and short-lived."
+],[],[]],
+
+["comment",[
 "$attrs — reactive read of the host custom element's attributes,",
 "for templates registered via <template x-define=\"...\">. Walks up",
 "to the nearest host whose connectedCallback stashed a reactive",
@@ -7021,8 +7018,14 @@
 "Pinned, so each address is one cacheable answer rather than a redirect",
 "to revalidate, and inserted together with async off, so both download at",
 "once and still run in order: collapse registers its alpine:init listener",
-"before Alpine starts. app/index.html preloads the same two addresses",
-"(node/test/alpine-load.test.mjs holds them equal)."
+"before Alpine starts. app/index.html preloads the same two addresses, asked",
+"for the same way (node/test/alpine-load.test.mjs holds them equal)."
+],[],[]],
+
+["comment",[
+"Without it the browser gives an error thrown in another site's script",
+"to nobody ('Script error.'), and every fault in an expression or a tap",
+"handler is thrown there. gh-boot.js keeps what it is given."
 ],[],[]],
 
 ["comment",[
@@ -14789,6 +14792,8 @@
 "than 48px from the slot ends it and leaves the launcher where it was dropped."
 ],[],[]],
 
+["comment","The page's own --fab-bottom is inherited, and a lift set here would hide it.",[],[]],
+
 ["comment",[
 "THE CLASS PRIMER. The in-browser Tailwind compiles a class the first time it meets",
 "one in the document, and each compile restyles and lays out the whole page. So, at",
@@ -17280,7 +17285,7 @@
 "pages/ alone reads as the parent of the folders after it."
 ],[],[]],
 
-["comment","Why a card has no picture, so a wait never reads as an absence.",[],[]],
+["comment","How many pages of any folder the search finds, for when the one selected has none.",[],[]],
 
 ["comment",[
 "A card is named by what the page calls itself. Its file name stands",
@@ -31510,8 +31515,8 @@
 
 ["comment",[
 "The client for a read the page can do without. It is quiet: a refusal is",
-"said where its part goes, and does not put gh-auth.js's token form in place",
-"of the page."
+"said where its part goes, and does not bring gh-auth.js's token form over",
+"the page."
 ],[],[]],
 
 ["comment","A value of this page's address, from the fragment, else the query.",[],[]],
@@ -32473,6 +32478,13 @@
 "Preserve a standalone payload. Named records use the resolved path,",
 "so a branch acquiring another session cannot retarget this exchange.",
 "A deck mount must name its own subject, not its outer page."
+],[],[]],
+
+["comment",[
+"── The read ──────────────────────────────────────────────────────────",
+"Timed to its first content (gh-boot.js, __loadReady): from the page's own",
+"opening, or in a deck and in the app from here. A slide beside the one on",
+"screen is not waited for."
 ],[],[]],
 
 ["comment",[
@@ -41237,11 +41249,12 @@
 "no-op; if it didn't, the localStorage fallback fires.",
 "",
 "Also patches GH.prototype.req so that a refused token (401), or a 403 where",
-"none was sent, takes over the page with a token-entry form, which is how a",
-"stale token is replaced on a phone. A 403 with a token is about that one",
-"request (the hourly limit, a write the token may not make), so the page stays",
-"and the caller hears the error. The form is drawn once, however many reads",
-"failed.",
+"none was sent, puts a token form over the page, which is how a stale token is",
+"replaced on a phone. The page under it is left as it was, and closing the form",
+"goes back to it. A 403 with a token is about that one request (the hourly",
+"limit, a write the token may not make), so no form comes and the caller hears",
+"the error. One form stands at a time, however many reads failed, and once it is",
+"closed only a refused write brings it back.",
 "",
 "Also says on the page that it did not start, or that a library file did not",
 "load, where nothing caught the error (\"A page that did not start\", below).",
@@ -41253,12 +41266,12 @@
 "",
 "A PAGE WITH A BETTER PLACE FOR THE FAILURE CAN CLAIM IT. ghAuth.onFail(fn)",
 "registers a handler that receives the failure (status, GitHub's message,",
-"the rate figure, the path and repo it was reading) before the takeover",
-"runs; a truthy return means the page took it and the takeover stays away.",
+"the rate figure, the path and repo it was reading) before the form comes;",
+"a truthy return means the page took it and the form stays away.",
 "The Web Tools app registers one and routes to its This browser view, where",
 "the failure can be explained beside the token, the browser note and what",
-"the origin stores. A page that registers nothing keeps the takeover, which",
-"is also what still renders when the boot chain itself broke.",
+"the origin stores. A page that registers nothing keeps the form, which is",
+"also what still renders when the boot chain itself broke.",
 "",
 "And a small record beside the token, wt:tokenMeta: when this browser saved",
 "it, when GitHub last accepted it and as whom, and its last four characters,",
@@ -41283,13 +41296,13 @@
 ],[],[]],
 
 ["comment",[
-"Signing out also deletes every other store of private text and images, each",
+"Signing out also deletes every other store of text and images read from GitHub, each",
 "a database named web-tools- (UserCalls.shaStore's, the app's thumbnails),",
 "and the three below that are not. A new token leaves them: they are read again",
 "by the names it can see. The names here go at once, and are all there is",
 "where a browser does not list its databases. The page is often reloaded",
 "before the list answers, so OWED says until the end that the next load is to",
-"do it again."
+"do it again. What the reader has written and not saved stays (DRAFTS, below)."
 ],[],[]],
 
 ["comment",[
@@ -41303,16 +41316,56 @@
 ],[],[]],
 
 ["comment",[
+"The reader's own unsaved words, and what they quote, by the key each page keeps",
+"them under. There is no other copy, so no page that empties the token deletes",
+"them. A control that signs out says that they stay, and offers to (signOut)."
+],[],[]],
+
+["comment",[
+"The saved tokens another has taken the place of while this page was open. A",
+"client made before that holds its own copy, and goes on with the new one."
+],[],[]],
+
+["comment",[
 "Escaped here and not through window.esc: the form and the notice are what a page",
 "shows when the boot chain has broken, and vanilla-bundle.js, which has it, is",
 "a link of that chain. Both land in a text node, so < and & are enough.",
 "Exempted by name in node/test/one-escape-helper.test.mjs."
 ],[],[]],
 
-["comment","a page hidden until Alpine starts",[],[]],
+["comment",[
+"Whether the reader can have left anything on this page. The browser's own answer",
+"(navigator.userActivation) counts the tap that opened it from another page here,",
+"so it stands only for the time before this file, where the page was drawn by then."
+],[],[]],
 
 ["comment",[
-"opts.quiet suppresses the prompt takeover for that one request: callers",
+"The form stands over the page, which stays as it is and can still be used.",
+"Where the reader has done nothing there yet, nothing can be lost, and a saved",
+"token reloads it, so that it reads again. Otherwise the page goes on with the",
+"new token (`replaced`, above), and reloading is theirs to choose."
+],[],[]],
+
+["comment","A page that never started has nothing under the form, and says so.",[],[]],
+
+["comment","Escape, over a page's own dialog",[],[]],
+
+["comment",[
+"Nothing outside a dialog the page holds open can be reached, so over one the",
+"form is a dialog of the same kind."
+],[],[]],
+
+["comment","a browser without :modal",[],[]],
+
+["comment",[
+"A page in a frame keeps its edits only while the pages around it stay: each",
+"hears the change of token (`storage`, below), and is told that it came from here."
+],[],[]],
+
+["comment","another site's page",[],[]],
+
+["comment",[
+"opts.quiet keeps the form away for that one request: callers",
 "doing optional/background work (e.g. populating a picker after the page",
 "already painted) catch the rethrow themselves instead of losing the page.",
 "",
@@ -41329,7 +41382,9 @@
 "A library file that did not load is said at any time, since part of the page",
 "is then missing. document.readyState cannot tell the two apart: it leaves",
 "'loading' before a module script runs. The notice stands above the page and",
-"replaces nothing."
+"replaces nothing. One that says a file is slow to come (`slow`, from",
+"gh-boot.js) goes when the page starts, or gives way to the failure.",
+"a page with an Alpine of its own may have started already"
 ],[],[]],
 
 ["comment","the page said so itself",[],[]],
@@ -41346,7 +41401,8 @@
 ["comment","'' where it was not stored",[],[]],
 
 ["comment",[
-"opts.title names the page the form stands in for. opts.required says the",
+"false where the reader thought better of it",
+"opts.title names the page in the form's head. opts.required says the",
 "page reads nothing without a token, so the form offers no way on without one."
 ],[],[]],
 
@@ -41593,6 +41649,11 @@
 ],[],[]],
 
 ["comment",[
+"The stack as it stands. Chrome keeps ten frames of its own accord, and a read",
+"through the library has that many before the code that asked for it."
+],[],[]],
+
+["comment",[
 "── Framed pages: the ledgers go up to the host ───────────────────────────",
 "A page the app frames (an app view, through toss-render and then a blob",
 "frame) boots its own copy of this file and keeps its own ledgers, which",
@@ -41749,7 +41810,7 @@
 "What this load waited on, for the kept days above: the wait before each",
 "moment a reader waited through, in the order they came.",
 "  first byte, page   the document's answer began, and was all in",
-"  library   dist/app.js was in, or on a page with no pre-build the last file",
+"  library   the pre-build (dist/) was in, or on a page with none the last file",
 "            it loaded before Alpine. `library` says where it came from: the",
 "            network, this browser's cache, a kept copy GitHub Pages said was",
 "            current ('checked'), or 'unknown'",
@@ -41759,13 +41820,17 @@
 "            content, or `empty` or `failed` for the message there instead;",
 "            else `painted`, the largest paint",
 "  left      the reader left or reloaded with none of those yet, or with the",
-"            view drawn and still waiting for its content",
+"            view drawn and still waiting for its content. A page that marks no",
+"            content and was not waiting is `painted`, and `open` is how long the",
+"            reader stayed",
 "A moment the browser does not report is 'unknown', last, and its wait falls",
 "into the next. A browser gives no size for a file from another site, and",
 "Safari none for one of this site's that it held in its cache.",
 "`on` is the file under way for most of the longest wait. A load whose tab",
 "was hidden before it ended is not one anybody waited for, and is left out."
 ],[],[]],
+
+["comment","A page that marks nothing was left waiting only where it had drawn nothing, or still loads.",[],[]],
 
 ["comment",[
 "for the Traffic pane (kits/traffic-openings.js)",
@@ -42059,7 +42124,8 @@
 "After STALL_MS, flip a still-pending row to a visible 'error' with the",
 "elapsed time so the stall surfaces. It's diagnostic, not fatal: the",
 "original promise stays alive, so if the load later settles the try/catch",
-"below overwrites this with the real ok/error outcome (self-healing)."
+"below overwrites this with the real ok/error outcome (self-healing).",
+"It is noted, and a page that has not started yet says that it waits."
 ],[],[]],
 
 ["comment",[
@@ -42173,6 +42239,13 @@
 ["comment",[
 "Now the fab itself. The registry dedupes it against a page that",
 "pulled it in its own chain."
+],[],[]],
+
+["comment",[
+"A page that loads Alpine itself is waited for however long its files take:",
+"Alpine started before they are in draws the page against names it does not",
+"have, and the page stays so. It is given up on once one of them has failed,",
+"or gh-auth.js says it did not start, and nothing more is on its way."
 ],[],[]],
 
 ["comment",[
@@ -66493,6 +66566,11 @@
 "The base64 halves are gh-api.js's (GH.toBase64url, GH.decodeBytes), which",
 "every page boots first: decodeBytes reads either alphabet, padded or not,",
 "with any whitespace."
+],[],[]],
+
+["comment",[
+"A link cut short on its way fails here, and Chrome's word for that is",
+"\"Failed to fetch\", though nothing was fetched."
 ],[],[]]
 ]],
 ["lib/kits/headlines.js",[
@@ -75476,6 +75554,8 @@
 "  PageThumbs.pathOf(repo, path, query) -> where a page's shot is kept",
 "  PageThumbs.src(path)                 -> Promise of it as a data URL, '' for none",
 "  PageThumbs.whenShown(el, fn)         -> runs fn once el is on screen",
+"  PageThumbs.FACE                      -> what a card with no picture says, and its icon:",
+"                                          loading, token, failed or none",
 "",
 "Attaches to window.PageThumbs."
 ],[],[]],
@@ -75499,7 +75579,9 @@
 ["comment",[
 "A gallery behind x-show never intersects, so a hidden one reads nothing until it is",
 "opened."
-],[],[]]
+],[],[]],
+
+["comment","Why a card has no picture, so a wait or a failure never reads as an absence.",[],[]]
 ]],
 ["lib/kits/panel-tip.js",[
 ["header",[
@@ -104167,12 +104249,15 @@
 "",
 "A READ is a call that asks GitHub: a method of the client (gh.get, gh.req),",
 "a fetch, a function named read, fetch or scan, or a waited-for call that is",
-"handed a client or a token. A library file (gh.load) is not one.",
+"handed a client or a token, or a wait on a function of the same file that does",
+"one of these. A library file (gh.load) is not one.",
 "",
 "A CATCH is a try's catch, .catch(fn) or .then(ok, fn). It keeps the failure",
 "when it throws, notes it (window.__note), tests it for a 404, or puts the",
 "error where it can be seen: in an assignment, a returned value or a call's",
-"arguments. `void e`, a bare `e` and console.log(e) put it nowhere."
+"arguments. `void e`, a bare `e` and console.log(e) put it nowhere. An answer",
+"whose `ok` picks between it and nothing (r.ok ? await r.json() : []) drops a",
+"refusal the same way."
 ],["docs/dropped-reads.csv"],[]],
 
 ["comment",[
@@ -104183,6 +104268,13 @@
 ["comment","Whether a read's failure can leave `node`: one an inner catch keeps cannot.",[],[]],
 
 ["comment","Whether the caught error gets anywhere (A CATCH, above).",[],[]],
+
+["comment",[
+"The file's own functions that read and let the failure out: a wait on one of them,",
+"by its name or on `this`, is a read too, as this.json(path) is in a page."
+],[],[]],
+
+["comment","An answer's `ok` that picks between it and nothing: a refusal then reads as empty.",[],[]],
 
 ["comment","[{ line, text }] of each dropped read in a file's source.",[],[]],
 
@@ -104656,6 +104748,11 @@
 ],[],[]],
 
 ["comment","Generated by node/build/pages-index.mjs — do not edit by hand. Regenerate: npm run pages-index",[],[]],
+
+["comment",[
+"Outside what is hidden until Alpine starts, and taken away by init(): the page",
+"is loading, or did not start."
+],[],[]],
 
 ["comment",[
 "The page's standard walkthrough, for look links (#walkthrough=tour) and",
@@ -107913,6 +108010,136 @@
 
 ["comment","A tree may also be named by its own id, and that needs no commit.",[],[]]
 ]],
+["node/render/hidden-text.mjs",[
+["header",[
+"Text a reader cannot see on a rendered view, measured in the live page at",
+"2000 x 1100 and 390 x 844.",
+"",
+"  npm run hidden-text -- [--units slug,slug | --units @file] [--widths desk,phone]",
+"       [--out <dir>] [--all] [--fresh]",
+"",
+"A unit is a coded row of data/ui-units/units.csv, by its slug",
+"(web-tools-map-agents, budget-drs-view-data-cem); with no --units, every one",
+"checked out here. The render, the stand-in rows and the sibling checkouts are",
+"node/build/ui-recipes.mjs's, so this file adds only the reading. One browser",
+"at a time. Each view writes <slug>.<width>.png and .json; the run writes",
+"flags.csv, one row per flag, all under node/.preview/hidden-text/ unless",
+"--out says otherwise. The text column can quote private data, so flags.csv",
+"stays out of this public repository. A view already read is not read again",
+"without --fresh.",
+"",
+"Four kinds, all read off the window as the view opens, with nothing clicked",
+"or scrolled:",
+"",
+"  cut      text wider or taller than the box that clips it, a string that",
+"           arrives already shortened with an ellipsis, or a field's hint",
+"           wider than the field",
+"  covered  glyphs under another opaque element, sampled with",
+"           elementsFromPoint. The floating round button is not counted (the",
+"           owner ruled that pages do not adjust for it), nor is a covered",
+"           line the reader can scroll clear",
+"  off      a table, a row of controls or a block of code that runs past its",
+"           pane or the window, with no scrollbar, fade or arrow to say so.",
+"           On a phone a last item cut by the edge says so too, unless most of",
+"           the row, or the chosen item, is out of sight",
+"  over     text drawn across other text",
+"",
+"Elements alike in tag and class, in one view at one width, make one flag with",
+"a count: a list of forty cut names is one fault. `rest` says where the",
+"missing part can be had: `tip` (a title, title-tip or hover panel), `expand`,",
+"`here` (printed whole elsewhere in the window), `press` (the text sits in",
+"something that can be pressed, and what that opens is not checked) or `none`.",
+"A flag whose rest is tip, expand or here is written only with --all, and so",
+"is a summary clamped to a few lines inside something that can be pressed.",
+"",
+"What it cannot read: text drawn on a canvas, a frame from another origin",
+"(counted in the .json as `unread`), anything below the first window, and any",
+"state that takes a press. It exits 0 whatever it finds.",
+"",
+"The held-out trial of 2026-12-27 is in data/hidden-text/: each distinct flag",
+"on 40 views with whether a reader would call it a fault, and each finding",
+"readers had made on those views with whether the script reported it."
+],[],[]],
+
+["comment","Runs in the page; page.evaluate gets it as text, so it closes over nothing.",[],[]],
+
+["comment","The alpha a colour paints with, whatever notation the page wrote it in.",[],[]],
+
+["comment",[
+"Text under a pointer-events:none layer is hidden all the same, and",
+"elementsFromPoint leaves such a layer out."
+],[],[]],
+
+["comment",[
+"The ancestors that clip an element, inner first. A fixed or absolute",
+"element escapes the ones between it and what positions it."
+],[],[]],
+
+["comment","Every line of text with some part in the window.",[],[]],
+
+["comment",[
+"Where the missing part can be had.",
+"A node counts only when every line of it shows and no box above it is cut."
+],[],[]],
+
+["comment",[
+"How far the panes around a line can still scroll it, up and down.",
+"A pane that moves by no more than a bar's height does not look as if it",
+"moves at all: Budget Lens's window scrolls by the 26 px of its bottom bar,",
+"and readers called the chart labels under that bar hidden."
+],[],[]],
+
+["comment","Whether some pane can scroll a line clear of a box's edge.",[],[]],
+
+["comment","A grid's head is clipped by its own box and moved with the pane below it.",[],[]],
+
+["comment","A clamp hides whole lines, so no line above is itself cut.",[],[]],
+
+["comment","A whole pane short by the height of the bottom bar is not a cut text.",[],[]],
+
+["comment","Shortened before it reached the page.",[],[]],
+
+["comment","A field's hint wider than the field.",[],[]],
+
+["comment",[
+"The layer it belongs to: the outermost positioned element that paints",
+"and does not hold the line."
+],[],[]],
+
+["comment",[
+"Only a wide window has a mouse and so a lasting scrollbar, and only",
+"where the pane's foot is on the screen."
+],[],[]],
+
+["comment",[
+"A finger expects a row to slide when its last item is cut by the edge,",
+"so on a phone a row is a flag only when it ends clean, cuts or hides",
+"the chosen item, or hides most of what it holds."
+],[],[]],
+
+["comment","Past the window with nothing that scrolls or clips it.",[],[]],
+
+["comment",[
+"---- over ----",
+"Type drawn under 6 px is a picture of text, not text."
+],[],[]],
+
+["comment","An opaque layer between the two hides one, and that is `covered`.",[],[]],
+
+["comment",[
+"Alike in kind, reason and class is one flag: the first, with a count and up",
+"to three of its texts. Where some of a group have a way to the rest and some",
+"have none, the group is as bad as its worst."
+],[],[]],
+
+["comment",[
+"Which groups are reported. A summary clamped to a few lines inside something",
+"that opens is a preview, cut on purpose with the rest one press away; a name",
+"cut to one line there is still reported, since it is what the row is found by."
+],[],[]],
+
+["comment","As a signed-in reader, with GitHub's reads answered from the checkouts.",[],[]]
+]],
 ["node/render/hops.mjs",[
 ["header",[
 "Hop count: how many document loads a handed-out address costs before it",
@@ -109002,6 +109229,16 @@
 ["comment",[
 "The second row, opened the way its name's tap opens it.",
 "State opens a file by its caret: KEY names it (default sessions)."
+],[],[]]
+]],
+["node/render/scenarios/alpine-errors-kept.mjs",[
+["header",[
+"What an Alpine expression or a tap handler throws is in the page's record with its own",
+"words (lib/alpine-bundle.js, crossOrigin). Only a real browser can hold this: it is the",
+"browser that gives the page \"Script error.\" in place of an error from another site's",
+"script.",
+"",
+"test:browser: pages/approve.html"
 ],[],[]]
 ]],
 ["node/render/scenarios/annotate-caret-wrap.mjs",[
@@ -113043,6 +113280,15 @@
 "    --script node/render/scenarios/inspection-picture.mjs"
 ],[],[]]
 ]],
+["node/render/scenarios/late-file.mjs",[
+["header",[
+"A page whose own file comes late says what it waits for and is drawn when the file is",
+"in (lib/gh-boot.js). The floor button used to start Alpine after 13.5 seconds, and the",
+"page was then blank for good.",
+"",
+"test:browser: pages/links.html --width 390"
+],[],[]]
+]],
 ["node/render/scenarios/links-carry-no-script.mjs",[
 ["header",[
 "Opens each page that draws a payload from its address with one written to run a",
@@ -115709,6 +115955,22 @@
 "",
 "test:browser: app/index.html --width 390 --height 844 --touch"
 ],[],[]]
+]],
+["node/render/scenarios/token-form-keeps-edits.mjs",[
+["header",[
+"A refused save puts the token form over the page and leaves what was typed there",
+"(lib/gh-auth.js). Only a real browser can hold this: whether the reader has touched the",
+"page is the browser's to say, and so is what can be reached under a dialog the page",
+"holds open.",
+"",
+"test:browser: pages/shorter.html --width 390 --height 844 --touch"
+],[],[]],
+
+["comment","a key pressed on the page, which a filled field alone is not",[],[]],
+
+["comment","Over a dialog the page holds open, nothing outside which can be reached.",[],[]],
+
+["comment","A page nobody has touched reads again with the new token.",[],[]]
 ]],
 ["node/render/scenarios/token-usage-view.mjs",[
 ["header",[
@@ -126710,7 +126972,9 @@
 "── A list whose file cannot be read ─────────────────────────────────────────",
 "The reader would see the Lists view with one list gone and nothing said, which",
 "is how a list somebody deleted looks."
-],[],[]]
+],[],[]],
+
+["comment","the messages of the cases before, which name lists too",[],[]]
 ]],
 ["node/test/estate-deck-subject.test.mjs",[
 ["header",[
@@ -130081,6 +130345,8 @@
 "button. It takes turns with the sidebar on a phone, its header is the",
 "handle that sets its height, and the launcher stands on its top edge."
 ],[],[]],
+
+["comment","anything that places it again",[],[]],
 
 ["comment",[
 "Every unit marked new, as the app's retired newMark answered while a",
@@ -134469,6 +134735,19 @@
 "handler, or a handler that declines, keeps the takeover."
 ],[],[]],
 
+["comment",[
+"── The form stands over the page ───────────────────────────────────────────",
+"It took the page's place, and a refused save threw away every edit on it."
+],[],[]],
+
+["comment","A page the reader has typed on, unless `idle`, whose client holds the old token.",[],[]],
+
+["comment","as after a tapped link",[],[]],
+
+["comment","the token itself",[],[]],
+
+["comment","as the frame's form leaves it",[],[]],
+
 ["comment","── A page that did not start ───────────────────────────────────────────────",[],[]],
 
 ["comment","as it is once a module script awaits anything",[],[]],
@@ -134560,7 +134839,16 @@
 ["comment",[
 "The second layer: pages that publish no __pageBoot (all of them, today)",
 "are protected by the in-flight tally gh-api.js keeps on the GH class."
-],[],[]]
+],[],[]],
+
+["comment",[
+"A page whose file came after the allowance was drawn against names that did not",
+"exist, and stayed so (links.html, one file 16 s late)."
+],[],[]],
+
+["comment","dictate.html takes the library whole, and then waits for Markdown.",[],[]],
+
+["comment","its own, in the end",[],[]]
 ]],
 ["node/test/gh-graphql-partial.test.mjs",[
 ["header",[
@@ -135338,6 +135626,12 @@
 "asks which item is shown, so the list must be built once per reading and not",
 "once per ask. Asked per row, 2,500 keys took over a minute and 4 GB in",
 "Chrome, which ended the tab (2026-12-25)."
+],[],[]]
+]],
+["node/test/hidden-text.test.mjs",[
+["header",[
+"node/render/hidden-text.mjs: what happens to the readings after the browser.",
+"The probe itself needs a page and is not run here."
 ],[],[]]
 ]],
 ["node/test/hook-events.test.mjs",[
@@ -136162,15 +136456,23 @@
 
 ["comment","Another browser, on a page that is not the app: a file of its own, with its own failure alone.",[],[]],
 
+["comment","Alpine throws what an expression did wrong, with the expression on it.",[],[]],
+
 ["comment","own way: the caller's own read between the failure and its note, on the faked clock",[],[]],
 
 ["comment","gh-boot ran as this window opened: on a page it runs once the library is in.",[],[]],
 
 ["comment","What WebKit reports of a file of this site it held, and any browser of one from another.",[],[]],
 
+["comment","A pre-build of one page, and a package's own dist/, which is none of ours.",[],[]],
+
 ["comment","A page with no pre-build: the files it loaded, one by one.",[],[]],
 
 ["comment","Drawn, and still without its content.",[],[]],
+
+["comment","The page as the reader leaves it, eight seconds in.",[],[]],
+
+["comment","Blank until Alpine starts, whatever was painted before.",[],[]],
 
 ["comment","What a page says of its opening view, `ms` after it was asked for.",[],[]],
 
@@ -140933,6 +141235,13 @@
 ["comment",[
 "Fixed cases exercise version ancestry, handoff honesty and resource limits.",
 "The information model's own schema is deliberately outside this check."
+],[],[]]
+]],
+["node/test/page-index.test.mjs",[
+["header",[
+"pages/index.html, the cards of node/build/pages-index.mjs: what a card with no picture",
+"says of itself, how often a picture that failed is asked for, what the source button",
+"does with an answer that is not the source, and a search that finds nothing here."
 ],[],[]]
 ]],
 ["node/test/page-loads.mjs",[
@@ -147342,8 +147651,10 @@
 
 ["comment","The page over that GitHub, opened new as on a reload, and what it shows.",[],[]],
 
+["comment","the slide begins past the window's edge",[],[]],
+
 ["comment",[
-"lib/gh-auth.js puts its token form in place of the page at a refusal, unless",
+"lib/gh-auth.js puts its token form over the page at a refusal, unless",
 "the read is quiet."
 ],[],[]],
 
@@ -158270,6 +158581,14 @@
 ["comment","* Does this script call the API with nothing counting its calls against the floor?",[],[]],
 
 ["comment","deleted, not yet staged",[],[]]
+]],
+["node/test/unopened-records.test.mjs",[
+["header",[
+"A page of one record whose read fails: the call, the inquiry and the research",
+"write-up each say so in the record's place, and hand the failure to the page's own",
+"record (gh-boot.js, __note), since the job their read runs in ends as done. An",
+"address that names nothing is no failure. session-brief-unread.test.mjs has the session."
+],[],[]]
 ]],
 ["node/test/untracked-carriers.test.mjs",[
 ["header",[
