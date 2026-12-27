@@ -8881,12 +8881,6 @@
   .border-blue-600 {
     border-color: var(--color-blue-600);
   }
-  .border-blue-600\/35 {
-    border-color: color-mix(in srgb, oklch(54.6% 0.245 262.881) 35%, transparent);
-    @supports (color: color-mix(in lab, red, red)) {
-      border-color: color-mix(in oklab, var(--color-blue-600) 35%, transparent);
-    }
-  }
   .border-current {
     border-color: currentcolor;
   }
@@ -9640,6 +9634,12 @@
   }
   .bg-\[var\(--surface\)\] {
     background-color: var(--surface);
+  }
+  .bg-\[var\(--surface\)\]\/90 {
+    background-color: var(--surface);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--surface) 90%, transparent);
+    }
   }
   .bg-accent {
     background-color: var(--color-accent);
