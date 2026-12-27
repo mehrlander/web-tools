@@ -13,6 +13,9 @@ import { repoRoot } from './bootstrap.mjs';
 const read = f => readFileSync(path.join(repoRoot, f), 'utf8');
 export const FRAME = 'lib/alpineComponents/map.js';
 export const PART_FILES = [...read(FRAME).matchAll(/file: '(alpineComponents\/map-[\w-]+\.js)'/g)].map(m => 'lib/' + m[1]);
+// The file that draws each tab a part has: { aims: 'lib/alpineComponents/map-aims.js', ... }.
+export const TAB_FILE = Object.fromEntries([...read(FRAME).matchAll(/file: '(alpineComponents\/map-[\w-]+\.js)', data: '\w+', tabs: \[([^\]]*)\]/g)]
+  .flatMap(m => [...m[2].matchAll(/'([\w-]+)'/g)].map(t => [t[1], 'lib/' + m[1]])));
 export const MAP_KITS = ['lib/kits/map-ui.js', 'lib/kits/map-deck.js', 'lib/kits/map-patterns.js'];
 export const MAP_FILES = [...MAP_KITS, ...PART_FILES, FRAME];
 export const mapSource = () => [FRAME, ...PART_FILES, ...MAP_KITS].map(read).join('\n');

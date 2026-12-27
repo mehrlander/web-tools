@@ -3144,7 +3144,7 @@ window.copy.text = (text) => {\n\
   let failHandler = null;\n\
   let handedOff = false;\n\
   let lastFail = null;\n\
-  const showPrompt = (msg, info) => {\n\
+  const showPrompt = (msg, info, { title = '', required = false } = {}) => {\n\
     lastFail = info || { message: String(msg || ''), at: Date.now() };\n\
     if (failHandler) {\n\
       let taken = false;\n\
@@ -3159,7 +3159,7 @@ window.copy.text = (text) => {\n\
     document.body.removeAttribute('x-cloak');\n\
     document.body.innerHTML = `\n\
       <form id=\"__ghAuthForm\" class=\"max-w-md mx-auto mt-10 p-4\">\n\
-        <h2 class=\"font-semibold text-lg mb-2\">GitHub token needed</h2>\n\
+        <h2 class=\"font-semibold text-lg mb-2\">${plain(title) || 'GitHub token needed'}</h2>\n\
         <p class=\"text-sm opacity-70 mb-4 break-words\" data-slot=\"says\">${safe}</p>\n\
         <div class=\"flex flex-wrap gap-2 mb-2\">\n\
           <input name=\"t\" type=\"password\" placeholder=\"GitHub token\"\n\
@@ -3171,7 +3171,7 @@ window.copy.text = (text) => {\n\
           <a href=\"https://github.com/settings/tokens/new?scopes=repo&description=web-tools\"\n\
              target=\"_blank\" rel=\"noopener\" class=\"link link-primary text-xs flex items-center gap-1\">\n\
             <i class=\"ph ph-arrow-square-out\"></i>Get a token</a>\n\
-          <button name=\"clear\" class=\"btn btn-link btn-xs opacity-60 px-0\">Retry without token</button>\n\
+          ${required ? '' : '<button name=\"clear\" class=\"btn btn-link btn-xs opacity-60 px-0\">Retry without token</button>'}\n\
         </div>\n\
       </form>\n\
     `;\n\
@@ -3262,7 +3262,9 @@ window.copy.text = (text) => {\n\
     save(t)     { return writeSaved(t); },\n\
     NOT_SAVED,\n\
     clear()     { return writeSaved(''); },\n\
-    prompt(msg) { showPrompt(msg); },\n\
+\n\
+ \n\
+    prompt(msg, opts) { showPrompt(msg, null, opts); },\n\
     bootDone()  { started = true; },\n\
     bootFailed,\n\
 \n\
@@ -3337,6 +3339,18 @@ window.copy.text = (text) => {\n\
  \n\
  \n\
   const SLOTS = Array.from({ length: 20 }, (_, i) => i);\n\
+ \n\
+\n\
+  const TEXTS = 50;\n\
+  const textsQuery = (name, by, type) => (n) => {\n\
+    const at = Array.from({ length: n }, (_, i) => i);\n\
+    return `query ${name}($owner:String!, $name:String!, ${at.map(i => `$t${i}:${type}!`).join(', ')}) {\n\
+      repository(owner:$owner, name:$name) {\n\
+        ${at.map(i => `t${i}: object(${by}:$t${i}) { ... on Blob { text byteSize } }`).join('\\n        ')}\n\
+      }\n\
+    }`;\n\
+  };\n\
+  const BLOB_TEXTS = textsQuery('BlobTexts', 'oid', 'GitObjectID'), FILE_TEXTS = textsQuery('FileTexts', 'expression', 'String');\n\
   const QUERIES = {\n\
  \n\
  \n\
@@ -3383,6 +3397,8 @@ window.copy.text = (text) => {\n\
         entries { name oid object { ... on Blob { text isTruncated } } }\n\
       } } }\n\
     }`,\n\
+    blobTexts: BLOB_TEXTS(TEXTS),\n\
+    fileTexts: FILE_TEXTS(TEXTS),\n\
  \n\
  \n\
     lastCommits: `query LastCommits($owner:String!, $name:String!, $at:String!, ${SLOTS.map(i => `$p${i}:String`).join(', ')}) {\n\
@@ -3421,8 +3437,8 @@ window.copy.text = (text) => {\n\
   };\n\
 \n\
  \n\
- \n\
- \n\
+\n\
+\n\
   proto.folderFiles = async function(path) {\n\
     const [owner, name] = this.repo.split('/');\n\
     const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: this.readRef(path + '/') + ':' + path });\n\
@@ -3433,28 +3449,78 @@ window.copy.text = (text) => {\n\
   };\n\
 \n\
  \n\
-\n\
  \n\
 \n\
 \n\
 \n\
-  const FOLDER_MANY = 8;\n\
-  let folderRefused = false;\n\
-  proto.folderTexts = async function(dir, shas, ref = 'main') {\n\
-    const texts = new Map(), want = new Set(shas);\n\
-    if (want.size < FOLDER_MANY || folderRefused) return texts;\n\
-    const [owner, name] = this.repo.split('/');\n\
-    try {\n\
-      const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: ref + ':' + dir });\n\
-      for (const e of data?.repository?.object?.entries || [])\n\
-        if (want.has(e.oid) && typeof e.object?.text === 'string' && !e.object.isTruncated) texts.set(e.oid, e.object.text);\n\
-    } catch (e) {\n\
  \n\
-      folderRefused = !!e?.status;\n\
-      window.__note?.(e, { where: 'gh-fetch.js', why: 'The files of ' + dir + ' are read one at a time' });\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  const FEW = 8;\n\
+  const joining = new Map();\n\
+  const out = new Map();\n\
+  let refused = '';\n\
+  proto.joinedText = async function(at) {\n\
+    const token = this.headers.Authorization, here = token + ' ' + this.repo + ' ';\n\
+    if (!token || token === refused) return undefined;\n\
+    let turn = out.get(here + at) || joining.get(here);\n\
+    const first = !turn;\n\
+    if (first) {\n\
+      turn = { ask: new Set() };\n\
+      turn.texts = new Promise((r) => { turn.done = r; });\n\
+      joining.set(here, turn);\n\
     }\n\
-    return texts;\n\
+    turn.ask.add(at);\n\
+    out.set(here + at, turn);\n\
+ \n\
+ \n\
+    if (first) {\n\
+      await null;\n\
+      joining.delete(here);\n\
+      const texts = await joined(this, [...turn.ask]);\n\
+      for (const x of turn.ask) out.delete(here + x);\n\
+      turn.done(texts);\n\
+    }\n\
+    return (await turn.texts).get(at);\n\
   };\n\
+  proto.textAt = async function(path, opts) {\n\
+    const text = await this.joinedText(this.readRef(path) + ':' + path);\n\
+    return text !== undefined ? text : (await window.GH.found(this.get(path, opts)))?.text ?? null;\n\
+  };\n\
+  async function joined(gh, ask) {\n\
+    const [owner, name] = gh.repo.split('/'), isSha = (x) => /^[0-9a-f]{40}$/.test(x), texts = new Map(), asks = [];\n\
+    for (const [list, query] of [[ask.filter(isSha), BLOB_TEXTS], [ask.filter((x) => !isSha(x)), FILE_TEXTS]])\n\
+      for (let i = 0; list.length >= FEW && i < list.length; i += TEXTS) asks.push([list.slice(i, i + TEXTS), query]);\n\
+    await Promise.all(asks.map(async ([list, query]) => {\n\
+      try {\n\
+        const errors = [], { repository } = await gh.graphql(query(list.length), { owner, name, ...Object.fromEntries(list.map((x, i) => ['t' + i, x])) }, { errors });\n\
+        list.forEach((x, i) => {\n\
+          const b = repository?.['t' + i];\n\
+ \n\
+          if (b === null && !errors.length) return texts.set(x, null);\n\
+          const bytes = typeof b?.text === 'string' && new TextEncoder().encode(b.text);\n\
+ \n\
+          if (bytes && bytes.length === b.byteSize) texts.set(x, new TextDecoder().decode(bytes));\n\
+        });\n\
+      } catch (e) {\n\
+\n\
+        if (e?.status >= 400 && e.status < 500) refused = gh.headers.Authorization;\n\
+        window.__note?.(e, { where: 'gh-fetch.js', why: list.length + ' files of ' + gh.repo + ' are read one at a time' });\n\
+      }\n\
+    }));\n\
+    return texts;\n\
+  }\n\
 \n\
   proto.repos = async function(user = 'anthropics', opts = {}) {\n\
     const endpoint = this.headers.Authorization ? '/user/repos' : `/users/${user}/repos`, out = [];\n\
@@ -6862,24 +6928,28 @@ window.copy.text = (text) => {\n\
 \n\
  \n\
 \n\
+\n\
  \n\
+\n\
   let missed = 0;\n\
-  async function once(map, key, { repo, ref, path }, make, why) {\n\
+  const failed = new Map();\n\
+  async function once(map, key, { repo, ref, path }, make, why, job) {\n\
     if (!window.GH) return null;\n\
+    if (Date.now() - failed.get(why) < RETRY_MS) { missed++; return null; }\n\
     try {\n\
-      return await window.GH.once(map, key, async () => {\n\
+      return await window.GH.once(map, key, () => window.GH.job(job, 'arrival', async () => {\n\
 \n\
 \n\
 \n\
  \n\
-        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).get(path, { quiet: true }));\n\
-        return file && make(file.text);\n\
-      });\n\
-    } catch (e) { missed++; window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
+        const text = await new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).textAt(path, { quiet: true });\n\
+        return text == null ? null : make(text);\n\
+      }));\n\
+    } catch (e) { missed++; failed.set(why, Date.now()); window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
   }\n\
 \n\
   const FILES = new Map();\n\
-  const readSvg = (ref) => once(FILES, ref.repo + '@' + ref.ref + ':' + ref.path, ref, drawable, ref.repo + ':' + ref.path + ' is not drawn');\n\
+  const readSvg = (ref) => once(FILES, ref.repo + '@' + ref.ref + ':' + ref.path, ref, drawable, ref.repo + ':' + ref.path + ' is not drawn', 'Icons and marks');\n\
 \n\
  \n\
   function drawable(text) {\n\
@@ -6900,7 +6970,7 @@ window.copy.text = (text) => {\n\
     const key = repo + '@' + ref + ':' + path;\n\
     if (!wanted.has(key)) {\n\
       wanted.add(key);\n\
-      queueMicrotask(() => window.GH.job('Icons and marks', 'arrival', () => readSvg({ repo, ref, path })).then((s) => { drawings[key] = s; }));\n\
+      queueMicrotask(() => readSvg({ repo, ref, path }).then((s) => { drawings[key] = s; }));\n\
     }\n\
     return drawings[key];\n\
   }\n\
@@ -6918,7 +6988,7 @@ window.copy.text = (text) => {\n\
 \n\
 \n\
   const MARKS = new Map(), CONFIGS = new Map(), RETRY_MS = 60000;\n\
-  const manifest = (repo) => once(CONFIGS, repo, { repo, path: '.web-tools.json' }, JSON.parse, repo + ' is drawn without its manifest');\n\
+  const manifest = (repo) => once(CONFIGS, repo, { repo, path: '.web-tools.json' }, JSON.parse, repo + ' is drawn without its manifest', 'Read a repository manifest');\n\
   function of(repo) {\n\
     const hit = MARKS.get(repo);\n\
     if (hit && Date.now() < hit.until) return hit.p;\n\
@@ -7010,7 +7080,7 @@ window.copy.text = (text) => {\n\
         const key = s.mark.repo + '@' + s.mark.ref + ':' + s.mark.path;\n\
         if (!asked.has(key)) {\n\
           asked.add(key);\n\
-          queueMicrotask(() => window.GH.job('Repository mark', 'draw', () => load(s)).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
+          queueMicrotask(() => load(s).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
         }\n\
         return key in this.markSvgs ? { ...s, svg: this.markSvgs[key] } : s;\n\
       },\n\
@@ -7165,6 +7235,13 @@ window.copy.text = (text) => {\n\
  \n\
 \n\
 \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
  \n\
 \n\
 \n\
@@ -7231,14 +7308,17 @@ window.copy.text = (text) => {\n\
     const tabs = (Array.isArray(m.tabs) ? m.tabs : [m]).map(t => ({\n\
       tab: String(t?.tab || ''), label: String(t?.label || ''),\n\
       shape: MODEL_SHAPES.includes(t?.shape) ? t.shape : 'collection', row: String(t?.row || ''), key: String(t?.key || ''),\n\
+      file: String(t?.file || ''),\n\
       sources: [].concat(t?.sources || []).filter(s => s && s.source).map(s => ({\n\
         source: String(s.source), kind: MODEL_KINDS.includes(s.kind) ? s.kind : 'file',\n\
         role: MODEL_ROLES.includes(s.role) ? s.role : 'base',\n\
         on: String(s.on || ''), cache: String(s.cache || ''), note: String(s.note || ''),\n\
       })),\n\
     })).filter(t => t.row && t.sources.length);\n\
-    return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), tabs } : null;\n\
+    return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), part: !!m.part, tabs } : null;\n\
   };\n\
+\n\
+  const withPart = (m, part) => ({ ...m, tabs: [...m.tabs.filter(t => !part.tabs.some(x => x.tab === t.tab)), ...part.tabs] });\n\
   const normRefresh = (r) => ({ ...r, busy: false, kind: KINDS.includes(r.kind) ? r.kind : 're-read' });\n\
 \n\
 \n\
@@ -7358,7 +7438,11 @@ window.copy.text = (text) => {\n\
     });\n\
     return { sources };\n\
   };\n\
-  const held = (id) => (id == null ? null : views.get(String(id))?.model || (built && built[String(id)]) || null);\n\
+  const held = (id) => {\n\
+    if (id == null) return null;\n\
+    const own = views.get(String(id))?.model || null, all = built?.[String(id)] || null;\n\
+    return own?.part && all ? withPart(all, own) : own || all;\n\
+  };\n\
 \n\
   const api = {\n\
     KINDS, SEARCH_KINDS, MODEL_SHAPES, MODEL_KINDS, MODEL_ROLES, RELOAD_MS,\n\
@@ -7367,7 +7451,10 @@ window.copy.text = (text) => {\n\
       id = String(id || 'page');\n\
       const held = views.get(id) || { id, search: null, refresh: [], model: null, at: 0 };\n\
       if (entry.search !== undefined) held.search = normSearch(entry.search);\n\
-      if (entry.model !== undefined) held.model = normModel(entry.model);\n\
+      if (entry.model !== undefined) {\n\
+        const m = normModel(entry.model);\n\
+        held.model = m?.part && held.model?.part ? withPart(held.model, m) : m;\n\
+      }\n\
       for (const r of [].concat(entry.refresh || [])) {\n\
         if (!r || !r.label || typeof r.run !== 'function') continue;\n\
         const n = normRefresh(r);\n\
@@ -7424,6 +7511,7 @@ window.copy.text = (text) => {\n\
  \n\
  \n\
  \n\
+ \n\
 \n\
     model(id = api.modelId()) { return held(id)?.tabs || []; },\n\
     modelFor(id = api.modelId(), tab = '') {\n\
@@ -7433,7 +7521,7 @@ window.copy.text = (text) => {\n\
       const want = String(tab || '');\n\
       const exact = (t) => m.tabs.find(x => x.tab === t) || null;\n\
       if (want) return exact(want) || m.tabs.find(x => /^\\{.*\\}$/.test(x.tab)) || null;\n\
-      return m.default == null ? m.tabs[0] : exact(m.default);\n\
+      return m.default != null ? exact(m.default) : m.part ? null : m.tabs[0];\n\
     },\n\
 \n\
     fill(id, values) {\n\
@@ -7443,9 +7531,10 @@ window.copy.text = (text) => {\n\
     },\n\
  \n\
  \n\
-    modelFile(id = api.modelId()) {\n\
+ \n\
+    modelFile(id = api.modelId(), tab = '') {\n\
       const page = String(id || '').match(/^page\\/(.+)$/);\n\
-      return page ? 'pages/' + page[1] + '.html' : (built?.[String(id)]?.file || '');\n\
+      return page ? 'pages/' + page[1] + '.html' : (built?.[String(id)]?.tabs.find(t => t.tab === tab)?.file || built?.[String(id)]?.file || '');\n\
     },\n\
  \n\
 \n\
@@ -10062,8 +10151,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     pad: 'px-3.5 py-3',\n\
  \n\
 \n\
-    tabs: 'tabs tabs-box tabs-xs max-w-[7.5rem] flex-none flex-nowrap overflow-x-auto p-0.5 [scrollbar-width:none]',\n\
-    tab: 'tab min-w-5 flex-none px-1 font-mono text-[0.8125rem] font-medium tabular-nums text-base-content/80 aria-selected:bg-primary aria-selected:text-primary-content',\n\
+    tabs: 'tabs tabs-box tabs-xs max-w-[7.5rem] pointer-coarse:max-w-[10.5rem] flex-none flex-nowrap overflow-x-auto p-0.5 [scrollbar-width:none]',\n\
+    tab: 'tab min-w-5 pointer-coarse:h-8 pointer-coarse:min-w-8 flex-none px-1 font-mono text-[0.8125rem] font-medium tabular-nums text-base-content/80 aria-selected:bg-primary aria-selected:text-primary-content',\n\
   };\n\
   const cap = t => t.charAt(0).toUpperCase() + t.slice(1);\n\
 \n\

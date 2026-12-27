@@ -644,6 +644,21 @@ def open_items(store, short, role="", program=False):
 
 
 HEARD_EVERY = 120  # seconds between background fetches of the archive
+FETCH_MARGIN = 200  # commits a shallow archive's fetch reaches past what it is known to be behind
+
+
+def fetch_bound(git):
+    """The history limit for a shallow archive's fetch, as arguments; none for a
+    full one, which a limit would make shallow. Without it, a merge on main whose
+    other parent is older than the checkout's history brings that whole history:
+    gigabytes, cut off by the 90 s limit at each try, each try leaving its part
+    in .git/objects/pack. The depth is the commits the checkout is behind its
+    last fetched main and a margin for those since, so its own commits keep their
+    place on main. --shallow-since does not serve: it cuts at that merge itself."""
+    if git("rev-parse", "--is-shallow-repository").strip() != b"true":
+        return []
+    behind = git("rev-list", "--count", "HEAD..origin/main").decode().strip()
+    return [f"--depth={(int(behind) if behind.isdigit() else 0) + FETCH_MARGIN}"]
 
 
 def heard(store, short, state, now):
@@ -658,7 +673,8 @@ def heard(store, short, state, now):
     if now - float(state.get("heard_fetch") or 0) >= HEARD_EVERY:
         state["heard_fetch"] = now
         try:
-            subprocess.Popen(["timeout", "90", "git", "-c", "gc.auto=0", "-C", store, "fetch", "-q", "origin", "main"],
+            subprocess.Popen(["timeout", "90", "git", "-c", "gc.auto=0", "-C", store, "fetch", "-q",
+                              *fetch_bound(git), "origin", "main"],
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              start_new_session=True)
         except OSError:

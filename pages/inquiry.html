@@ -83,7 +83,8 @@
   [x-cloak]{display:none!important}
 </style>
 </head>
-<body class="min-h-[100dvh] flex flex-col bg-base-100 text-base-content" x-data="inquiryPage()" x-cloak>
+<body class="min-h-[100dvh] flex flex-col bg-base-100 text-base-content [--fab-bottom:calc(var(--next-high,4rem)+0.5rem)]
+             has-[[data-fab-standing-footer]]:[&_[data-fab-wrap]]:[--fab-bottom:calc(var(--next-high,4rem)+2.5rem)]!" x-data="inquiryPage()" x-cloak>
 
   <!-- Shown only while no record is named: the page's one way in. -->
   <div x-show="!target" class="shrink-0 border-b border-base-300 bg-base-100">
@@ -187,8 +188,20 @@
             el.setAttribute('x-data', 'inquiryBrief(window.__inquiryTarget)');
             old.replaceWith(el);
             Alpine.initTree(el);
+            this.clearNext(el);
           });
         } catch (e) { this.err = e?.message || String(e); }
+      },
+
+      // The launcher stands above the band at the foot, however many lines it takes.
+      clearNext(el){
+        this._next?.disconnect();
+        this._next = new ResizeObserver(() => {
+          const band = el.querySelector('[data-part="next"]');
+          document.body.style.setProperty('--next-high', (band?.offsetHeight || 0) + 'px');
+        });
+        const seen = new MutationObserver(() => { const band = el.querySelector('[data-part="next"]'); if (band) { seen.disconnect(); this._next.observe(band); } });
+        seen.observe(el, { childList: true, subtree: true });
       },
 
       // The reader's question and tab, written back to the address in place,
