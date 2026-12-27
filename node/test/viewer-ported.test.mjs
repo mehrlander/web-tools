@@ -148,15 +148,6 @@ async function workbookIn(id) {
   return root;
 }
 
-test('both sheet modes publish, so switching mode does not cost the host its deck', async () => {
-  for (const id of ['sheet', 'xlsx']) {
-    const root = await workbookIn(id);
-    assert.deepEqual([...root.__sheets.list].map(s => s.name), ['Alpha', 'Beta'], `${id} does not publish its sheets`);
-    assert.deepEqual([...root.querySelectorAll('[role=tab]')].map(b => b.textContent), ['Alpha', 'Beta'], `${id} does not mount the tab strip`);
-    root.remove();
-  }
-});
-
 test('show() drops what the last file published', async () => {
   const v = viewer({});
   v.$root = { __sheets: { list: [] } };

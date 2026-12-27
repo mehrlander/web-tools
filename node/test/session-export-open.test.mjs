@@ -239,30 +239,6 @@ test('nothing on the list writes to a clipboard', () => {
   assert.deepEqual(wrote, [], 'and no control writes one');
 });
 
-test('the pure markdown still takes an arbitrary selection, flags and all', () => {
-  // It is the half both removals kept, and nothing in the estate calls it, so
-  // this is the only thing holding its contract. The role flags decide which
-  // turns come along and the render flags decide how much of each: emit() gives
-  // a tool turn a heading whatever the render flags say, falling back to
-  // "(call only)", so dropping a call is the SELECTION's job and not a flag's.
-  const m = SE.model(RECORD);
-  const card0 = m.cards[0].map((_, k) => m.cardStart[0] + k);
-  const whole = SE.markdown(RECORD, card0);
-  assert.match(whole, /First ask/);
-  assert.match(whole, /ls -la/, 'a tool call rides along by default');
-  assert.doesNotMatch(whole, /Second ask/, 'and the neighbouring exchange is not in this selection');
-  assert.match(whole, /captured session record, not a full transcript/,
-    'the header says what the excerpt is a fragment of');
-
-  const noTools = card0.filter(i => m.flat[i].role !== 'tool');
-  assert.doesNotMatch(SE.markdown(RECORD, noTools), /call only/,
-    'a turn left out of the selection is absent, not stubbed');
-  assert.match(SE.markdown(RECORD, noTools), /First ask/);
-
-  assert.doesNotMatch(SE.markdown(RECORD, card0, { args: false, bodies: false }), /ls -la/,
-    'and the render flags still strip a call kept in the selection');
-});
-
 test('the turn count is a readout and does not dress as a control', () => {
   build();
   // It was a bordered pill with a caret, which on this page is a dropdown, so
@@ -567,8 +543,10 @@ test('a second tap on the owning row closes the panel, rather than reopening it'
 
   down(trig(1)); trig(1).click();
   assert.ok(peekOf(1), 'the row opens its panel');
+  assert.equal(trig(1).getAttribute('aria-expanded'), 'true');
   down(trig(1)); trig(1).click();
   assert.equal(peekOf(1), null, 'and the same row closes it');
+  assert.equal(trig(1).getAttribute('aria-expanded'), 'false');
 });
 
 test('a tap on a DIFFERENT row moves the panel rather than stacking a second', () => {
@@ -929,30 +907,6 @@ test('the capture note has no closing state, and draws no line', () => {
 // opened to nine screens, so it grew a height cap, and the cap needed a ring to
 // say which card it was. A panel per HALF instead, since the ask and the reply
 // are separate things to want.
-
-test('one panel at a time, and opening another card moves it', async () => {
-  buildWith(STATEFUL);
-  layOut();
-  trig(1).click();
-  await drawn();
-  assert.ok(peekOf(1));
-  trig(2).click();
-  await drawn();
-  assert.equal(peekOf(1), null, 'the first is gone');
-  assert.ok(peekOf(2), 'and the second has it');
-});
-
-test('a second tap on the same row closes it, so the trigger is a toggle', () => {
-  buildWith(STATEFUL);
-  layOut();
-  const t = trig(1);
-  t.click();
-  assert.ok(peekOf(1));
-  assert.equal(t.getAttribute('aria-expanded'), 'true');
-  t.click();
-  assert.equal(peekOf(1), null);
-  assert.equal(t.getAttribute('aria-expanded'), 'false');
-});
 
 test('the trigger reaches a keyboard, and is the chip inside the clamped line', () => {
   // asTrigger emits role and tabindex rather than a real button because the

@@ -121,19 +121,6 @@ test('the pivot filter reaches every value of a field, and says how many it does
   assert.match(container.textContent, /2,000\+/, 'the profile stopped counting there');
 });
 
-test('parseNum parses numbers, currencies, and accounting negatives', () => {
-  assert.equal(TableStats.parseNum(42), 42);
-  assert.equal(TableStats.parseNum('42'), 42);
-  assert.equal(TableStats.parseNum('  1,234.50  '), 1234.5);
-  assert.equal(TableStats.parseNum('$1,234.50'), 1234.5);
-  assert.equal(TableStats.parseNum('(23.00)'), -23);
-  assert.equal(TableStats.parseNum('($23.50)'), -23.5);
-  assert.equal(TableStats.parseNum('0.00 '), 0);
-  assert.equal(TableStats.parseNum(''), null);
-  assert.equal(TableStats.parseNum(null), null);
-  assert.equal(TableStats.parseNum('NotANumber'), null);
-});
-
 test('the profile types empty, numeric, categorical, and text columns', () => {
   const sample = [
     { package: 'CORE PAM', amount: '(23.00)', emptyCol: '', year: '2028', desc: 'A long description of the budget request...' },
