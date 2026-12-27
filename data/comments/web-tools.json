@@ -61181,8 +61181,8 @@
 ],[],[]],
 
 ["comment",[
-"The app view on screen, for the change list: the app's ?view= read",
-"from the window showing it (the subject frame inside a toss). '' on",
+"The app view and tab on screen, for the change list: ?view= and ?tab= read",
+"from the window showing it (the subject frame inside a toss). Both '' on",
 "a page, and on the app with no view named."
 ],[],[]],
 
@@ -75327,6 +75327,11 @@
 ],[],[]],
 
 ["comment",[
+"The unit an app address names: view=map&tab=tests → web-tools:map/tests,",
+"view=docs&tab=types → web-tools:view/docs/types; '' where it names no tab."
+],[],[]],
+
+["comment",[
 "One file: own (one target), shared (several), or none (no page reaches",
 "it, such as a doc or a test). A page file reaches itself."
 ],[],[]],
@@ -75359,7 +75364,9 @@
 "The files that are one target's own: the page file itself, and each",
 "registry file that reaches that target alone. The FAB's Render tab reads",
 "the commits of these files for the page's change list (inquiry",
-"page-changes-abbayb); a shared file is left out, as in `targets`."
+"page-changes-abbayb); a shared file is left out, as in `targets`. Given a",
+"`unit` of that target (one Map tab), the files that draw the unit, where",
+"it has any, with a file drawing fewer units first."
 ],[],[]]
 ]],
 ["lib/kits/page-report.js",[
@@ -108003,6 +108010,136 @@
 
 ["comment","A tree may also be named by its own id, and that needs no commit.",[],[]]
 ]],
+["node/render/hidden-text.mjs",[
+["header",[
+"Text a reader cannot see on a rendered view, measured in the live page at",
+"2000 x 1100 and 390 x 844.",
+"",
+"  npm run hidden-text -- [--units slug,slug | --units @file] [--widths desk,phone]",
+"       [--out <dir>] [--all] [--fresh]",
+"",
+"A unit is a coded row of data/ui-units/units.csv, by its slug",
+"(web-tools-map-agents, budget-drs-view-data-cem); with no --units, every one",
+"checked out here. The render, the stand-in rows and the sibling checkouts are",
+"node/build/ui-recipes.mjs's, so this file adds only the reading. One browser",
+"at a time. Each view writes <slug>.<width>.png and .json; the run writes",
+"flags.csv, one row per flag, all under node/.preview/hidden-text/ unless",
+"--out says otherwise. The text column can quote private data, so flags.csv",
+"stays out of this public repository. A view already read is not read again",
+"without --fresh.",
+"",
+"Four kinds, all read off the window as the view opens, with nothing clicked",
+"or scrolled:",
+"",
+"  cut      text wider or taller than the box that clips it, a string that",
+"           arrives already shortened with an ellipsis, or a field's hint",
+"           wider than the field",
+"  covered  glyphs under another opaque element, sampled with",
+"           elementsFromPoint. The floating round button is not counted (the",
+"           owner ruled that pages do not adjust for it), nor is a covered",
+"           line the reader can scroll clear",
+"  off      a table, a row of controls or a block of code that runs past its",
+"           pane or the window, with no scrollbar, fade or arrow to say so.",
+"           On a phone a last item cut by the edge says so too, unless most of",
+"           the row, or the chosen item, is out of sight",
+"  over     text drawn across other text",
+"",
+"Elements alike in tag and class, in one view at one width, make one flag with",
+"a count: a list of forty cut names is one fault. `rest` says where the",
+"missing part can be had: `tip` (a title, title-tip or hover panel), `expand`,",
+"`here` (printed whole elsewhere in the window), `press` (the text sits in",
+"something that can be pressed, and what that opens is not checked) or `none`.",
+"A flag whose rest is tip, expand or here is written only with --all, and so",
+"is a summary clamped to a few lines inside something that can be pressed.",
+"",
+"What it cannot read: text drawn on a canvas, a frame from another origin",
+"(counted in the .json as `unread`), anything below the first window, and any",
+"state that takes a press. It exits 0 whatever it finds.",
+"",
+"The held-out trial of 2026-12-27 is in data/hidden-text/: each distinct flag",
+"on 40 views with whether a reader would call it a fault, and each finding",
+"readers had made on those views with whether the script reported it."
+],[],[]],
+
+["comment","Runs in the page; page.evaluate gets it as text, so it closes over nothing.",[],[]],
+
+["comment","The alpha a colour paints with, whatever notation the page wrote it in.",[],[]],
+
+["comment",[
+"Text under a pointer-events:none layer is hidden all the same, and",
+"elementsFromPoint leaves such a layer out."
+],[],[]],
+
+["comment",[
+"The ancestors that clip an element, inner first. A fixed or absolute",
+"element escapes the ones between it and what positions it."
+],[],[]],
+
+["comment","Every line of text with some part in the window.",[],[]],
+
+["comment",[
+"Where the missing part can be had.",
+"A node counts only when every line of it shows and no box above it is cut."
+],[],[]],
+
+["comment",[
+"How far the panes around a line can still scroll it, up and down.",
+"A pane that moves by no more than a bar's height does not look as if it",
+"moves at all: Budget Lens's window scrolls by the 26 px of its bottom bar,",
+"and readers called the chart labels under that bar hidden."
+],[],[]],
+
+["comment","Whether some pane can scroll a line clear of a box's edge.",[],[]],
+
+["comment","A grid's head is clipped by its own box and moved with the pane below it.",[],[]],
+
+["comment","A clamp hides whole lines, so no line above is itself cut.",[],[]],
+
+["comment","A whole pane short by the height of the bottom bar is not a cut text.",[],[]],
+
+["comment","Shortened before it reached the page.",[],[]],
+
+["comment","A field's hint wider than the field.",[],[]],
+
+["comment",[
+"The layer it belongs to: the outermost positioned element that paints",
+"and does not hold the line."
+],[],[]],
+
+["comment",[
+"Only a wide window has a mouse and so a lasting scrollbar, and only",
+"where the pane's foot is on the screen."
+],[],[]],
+
+["comment",[
+"A finger expects a row to slide when its last item is cut by the edge,",
+"so on a phone a row is a flag only when it ends clean, cuts or hides",
+"the chosen item, or hides most of what it holds."
+],[],[]],
+
+["comment","Past the window with nothing that scrolls or clips it.",[],[]],
+
+["comment",[
+"---- over ----",
+"Type drawn under 6 px is a picture of text, not text."
+],[],[]],
+
+["comment","An opaque layer between the two hides one, and that is `covered`.",[],[]],
+
+["comment",[
+"Alike in kind, reason and class is one flag: the first, with a count and up",
+"to three of its texts. Where some of a group have a way to the rest and some",
+"have none, the group is as bad as its worst."
+],[],[]],
+
+["comment",[
+"Which groups are reported. A summary clamped to a few lines inside something",
+"that opens is a preview, cut on purpose with the rest one press away; a name",
+"cut to one line there is still reported, since it is what the row is found by."
+],[],[]],
+
+["comment","As a signed-in reader, with GitHub's reads answered from the checkouts.",[],[]]
+]],
 ["node/render/hops.mjs",[
 ["header",[
 "Hop count: how many document loads a handed-out address costs before it",
@@ -123896,7 +124033,11 @@
 
 ["comment","own way: the page's inline script, which is no file of lib/",[],[]],
 
-["comment","A button in sight, by its words. Null compares safely where a missing one is the point.",[],[]],
+["comment",[
+"A button in sight, by its words. Null compares safely where a missing one is the point.",
+"Alpine writes text at once but shows and hides (x-show) a frame later, so words on",
+"the page do not mean that the button beside them is in sight yet: wait for the button."
+],[],[]],
 
 ["comment","A line that stays above the text, by its key.",[],[]],
 
@@ -135491,6 +135632,12 @@
 "Chrome, which ended the tab (2026-12-25)."
 ],[],[]]
 ]],
+["node/test/hidden-text.test.mjs",[
+["header",[
+"node/render/hidden-text.mjs: what happens to the readings after the browser.",
+"The probe itself needs a page and is not run here."
+],[],[]]
+]],
 ["node/test/hook-events.test.mjs",[
 ["header",[
 "docs/hook-events.csv: every event Claude Code accepts a hook on, the gate the",
@@ -141144,6 +141291,9 @@
 "",
 "Exits nonzero on any failure. Not part of `npm test` (drives a browser)."
 ],[],[]]
+]],
+["node/test/page-reach.test.mjs",[
+["comment","A file drawing tabs of both the Map and the Context view is shared by the two.",[],[]]
 ]],
 ["node/test/page-report.test.mjs",[
 ["header",[
@@ -163003,6 +163153,12 @@
 ],["docs/map-tabs.csv"],[]],
 
 ["comment",[
+"The files that draw one tab: its part's own (map()'s MAP_PARTS) or the",
+"component the tab mounts whole (`<div x-data=\"lenovoMap()\">` in its",
+"section), then map.js, which draws the strip and seats both."
+],[],[]],
+
+["comment",[
 "Which of a route's tabs its declared files draw, where that is not all of",
 "them. The Project view's route names the PowerShell outpost view's files,",
 "which draw its Outpost tab; every other Project tab (the README Overview, a",
@@ -175448,7 +175604,7 @@
 ],[],[]],
 
 ["comment",[
-"── a list with a detail ──────────────────────────────────────────",
+"── a list and its swiper ──────────────────────────────────────────",
 "The pieces draw as a list beside a card once they are read."
 ],[],[]],
 
@@ -175826,7 +175982,7 @@
 ],[],[]],
 
 ["comment",[
-"── a list with a detail ──────────────────────────────────────────",
+"── a list and its swiper ──────────────────────────────────────────",
 "html-style rule 11, drawn by kits/linked-swiper.js: the list beside",
 "the card when the page is wide, over it when narrow, each scrolling",
 "inside itself. The rows and the cards are built in script",

@@ -118473,7 +118473,7 @@ window.FabGuide = {\n\
  \n\
       async loadPageChanges(force) {\n\
         const repo = this.repo || this.HUB, path = this.path, base = this.defaultBranch || 'main';\n\
-        const view = this._changesView(), key = repo + '|' + path + '|' + view;\n\
+        const { view, tab } = this._changesView(), key = repo + '|' + path + '|' + view + '|' + tab;\n\
         if (!force && this._changesFor === key) return;\n\
         this._changesFor = key; this.pageChanges = []; this.pageChangesNote = ''; this.pageChangesBusy = false;\n\
         const page = /^pages\\/[^?#]+\\.html$/.test(path);\n\
@@ -118486,7 +118486,7 @@ window.FabGuide = {\n\
           const token = this._savedToken(), hub = new window.GH({ repo, ref: base, token }), where = 'kits/fab-guide.js';\n\
           const [comp, kits] = await Promise.all(['docs/components.csv', 'docs/kits.csv'].map(f => hub.get(f)));\n\
           const target = page ? 'web-tools:' + path : R.target('web-tools:view/' + view);\n\
-          const files = R.ownFiles(R.index(C.rows(comp.text), C.rows(kits.text)), target).slice(0, 8);\n\
+          const files = R.ownFiles(R.index(C.rows(comp.text), C.rows(kits.text)), target, page ? '' : R.unitAt(view, tab)).slice(0, 8);\n\
           const { got: lists, unread } = await window.GH.readEach(files, f => hub.req('commits?path=' + encodeURIComponent(f) + '&sha=' + encodeURIComponent(base) + '&per_page=8', { quiet: true }), { where, what: 'history of' });\n\
           const seen = new Set(), when = c => String(c.commit?.committer?.date || '');\n\
           const commits = lists.flat().filter(c => c && c.sha && !seen.has(c.sha) && seen.add(c.sha))\n\
@@ -118500,12 +118500,12 @@ window.FabGuide = {\n\
               number: p.number, title: p.title, sentence: g.sentence, sha, ref: base + '@' + sha,\n\
               ago: window.GH.ago(p.at),\n\
               walk: g.look ? this.SITE + 'pages/toss-render.html?top&gh=' + repo + '@' + base + '@' + sha + ':' + path\n\
-                + (page ? '' : '&view=' + encodeURIComponent(view)) + '#look=' + encodeURIComponent(g.look) : '',\n\
+                + (page ? '' : '&view=' + encodeURIComponent(view) + (tab ? '&tab=' + encodeURIComponent(tab) : '')) + '#look=' + encodeURIComponent(g.look) : '',\n\
             };\n\
           });\n\
           const left = window.GH.leftOut([...unread, ...more]);\n\
           this.pageChangesNote = left ? left.text\n\
-            : this.pageChanges.length ? '' : 'No merged pull request in the recent commits of this ' + (page ? 'page' : 'view') + '\\'s own files.';\n\
+            : this.pageChanges.length ? '' : 'No merged pull request in the recent commits of this ' + (page ? 'page' : tab ? 'tab' : 'view') + '\\'s own files.';\n\
           if (left) this._changesFor = '';\n\
         } catch (e) {\n\
           if (this._changesFor === key) { this.pageChangesNote = e?.message || String(e); this._changesFor = ''; }\n\
@@ -118513,12 +118513,15 @@ window.FabGuide = {\n\
           if (this._changesFor === key || !this._changesFor) this.pageChangesBusy = false;\n\
         }\n\
       },\n\
+\n\
  \n\
 \n\
-\n\
       _changesView() {\n\
-        if (this.path !== 'app/index.html') return '';\n\
-        try { return new URLSearchParams(this._subjectWin().location.search).get('view') || ''; } catch (e) { return ''; }\n\
+        if (this.path !== 'app/index.html') return { view: '', tab: '' };\n\
+        try {\n\
+          const q = new URLSearchParams(this._subjectWin().location.search);\n\
+          return { view: q.get('view') || '', tab: q.get('tab') || '' };\n\
+        } catch (e) { return { view: '', tab: '' }; }\n\
       },\n\
 \n\
 \n\
@@ -151314,6 +151317,10 @@ window.FabTuck = {\n\
     if (head === 'view' && sub) return repo + ':view/' + sub;\n\
     return unit;\n\
   }\n\
+\n\
+\n\
+  const unitAt = (view, tab) => !view || !tab ? '' : view === 'map' ? 'web-tools:map/' + tab\n\
+    : 'web-tools:view/' + (KEYS[view] || view) + '/' + tab;\n\
   function index(components, kits) {\n\
     const units = new Map();\n\
     const add = (path, list) => {\n\
@@ -151394,17 +151401,21 @@ window.FabTuck = {\n\
  \n\
  \n\
  \n\
+ \n\
+ \n\
 \n\
-  function ownFiles(index, t) {\n\
+  function ownFiles(index, t, unit) {\n\
     const page = /^web-tools:(pages\\/.+\\.html)$/.exec(t || '');\n\
     const out = new Set(page ? [page[1]] : []);\n\
     for (const p of index.keys()) {\n\
       const r = of(index, p);\n\
       if (r.kind === 'own' && r.targets[0] === t) out.add(p);\n\
     }\n\
-    return [...out].sort();\n\
+    const all = [...out].sort();\n\
+    const mine = unit ? all.filter(p => index.get(p)?.has(unit)) : [];\n\
+    return mine.length ? mine.sort((a, b) => index.get(a).size - index.get(b).size) : all;\n\
   }\n\
-  window.PageReach = { index, of, target, ofPage, targets, ownFiles };\n\
+  window.PageReach = { index, of, target, ofPage, targets, ownFiles, unitAt };\n\
 })();\n\
 ",
   "lib/kits/page-report.js": " \n\

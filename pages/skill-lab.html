@@ -129,7 +129,7 @@
         });
       },
 
-      // ── a list with a detail ──────────────────────────────────────────
+      // ── a list and its swiper ──────────────────────────────────────────
       // The pieces draw as a list beside a card once they are read.
       get listDetail() { return this.exemplars.length > 0; },
       syncSel() {
@@ -1108,14 +1108,14 @@
 
   <main class="row-start-3 min-h-0" :class="listDetail ? 'overflow-hidden' : 'overflow-y-auto'">
 
-   <!-- ── a list with a detail ──────────────────────────────────────────
+   <!-- ── a list and its swiper ──────────────────────────────────────────
         html-style rule 11, drawn by kits/linked-swiper.js: the list beside
         the card when the page is wide, over it when narrow, each scrolling
         inside itself. The rows and the cards are built in script
         (exemplarListHtml, exemplarCardHtml), since the kit fills the card
         itself. data-pattern declares the unit (data/ui-units/codebook.md);
         nothing at runtime reads it. -->
-   <div x-show="listDetail" class="h-full p-2" data-pattern="list-detail">
+   <div x-show="listDetail" class="h-full p-2" data-pattern="linked-swiper">
      <div x-ref="exemplarBox" class="h-full">
        <div x-ref="exemplarList" role="listbox" aria-label="Exemplars" data-part="list"></div>
        <div x-ref="exemplarCard" class="min-h-0" data-part="detail"></div>

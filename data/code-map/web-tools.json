@@ -607,7 +607,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 1104,
-   "bytes": 64854,
+   "bytes": 64858,
    "tests": 1,
    "boot": "loader"
   },
@@ -2143,7 +2143,7 @@
    "family": "alpineComponents/map-tests",
    "lines": 1325,
    "bytes": 98712,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 93267,
@@ -4447,17 +4447,17 @@
    "path": "lib/kits/fab-guide.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 867,
-   "bytes": 62009,
+   "lines": 870,
+   "bytes": 62253,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 46741,
-     "gz": 9949
+     "raw": 46981,
+     "gz": 10015
     },
     "lib": {
-     "raw": 46741,
-     "gz": 9949
+     "raw": 46981,
+     "gz": 10015
     }
    },
    "reads": [
@@ -5751,17 +5751,17 @@
    "path": "lib/kits/page-reach.js",
    "layer": "kit",
    "family": "kits/page-*",
-   "lines": 113,
-   "bytes": 6044,
+   "lines": 121,
+   "bytes": 6682,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 4164,
-     "gz": 1428
+     "raw": 4528,
+     "gz": 1552
     },
     "lib": {
-     "raw": 4164,
-     "gz": 1428
+     "raw": 4528,
+     "gz": 1552
     }
    }
   },
@@ -8625,7 +8625,7 @@
    "family": "scripts:node/build",
    "lines": 84,
    "bytes": 4572,
-   "tests": 55,
+   "tests": 56,
    "invocation": "imported"
   },
   {
@@ -9007,6 +9007,15 @@
    "invocation": "imported"
   },
   {
+   "path": "node/render/hidden-text.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 397,
+   "bytes": 28277,
+   "tests": 1,
+   "invocation": "npm:hidden-text"
+  },
+  {
    "path": "node/render/hops.mjs",
    "layer": "script",
    "family": "scripts:node/render",
@@ -9325,9 +9334,9 @@
    "path": "node/ui-units.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 499,
-   "bytes": 29433,
-   "tests": 2,
+   "lines": 513,
+   "bytes": 30646,
+   "tests": 3,
    "invocation": "npm:ui-units"
   },
   {
@@ -12225,6 +12234,7 @@
     "node/render/fab-surfaces.mjs",
     "node/render/floor-timing.mjs",
     "node/render/git-reads.mjs",
+    "node/render/hidden-text.mjs",
     "node/render/hops.mjs",
     "node/render/hover-latency.mjs",
     "node/render/live-budget.mjs",
@@ -19058,6 +19068,11 @@
   {
    "from": "node/render/git-reads.mjs",
    "to": "node/render/cdn.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/hidden-text.mjs",
+   "to": "node/build/ui-recipes.mjs",
    "kind": "calls"
   },
   {
