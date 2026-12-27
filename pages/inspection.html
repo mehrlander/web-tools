@@ -44,12 +44,6 @@
   block of an input belongs to the assignment its id names, else to all.
 -->
 <script type="module">
-  // The library says what else did not load (lib/gh-auth.js), once it is here.
-  const notStarted = e => {
-    document.body.innerHTML = '<p role="alert" style="margin:2rem 1rem;font:16px/1.5 system-ui,sans-serif"> <button onclick="location.reload()">Reload</button></p>';
-    document.body.firstChild.prepend('This page could not start: ' + (e?.message || e));
-    throw e;
-  };
   const use = new URLSearchParams(location.search).get('use');
   try { if (use) {
     if (/\.\.|%/.test(use)) throw new Error('?use= names no ref of this repository: ' + use);
@@ -59,7 +53,12 @@
     try { await import(url); } finally { URL.revokeObjectURL(url); }
   } else {
     await import('../dist/web-tools.js');
-  } } catch (e) { notStarted(e); }
+  } } catch (e) {
+    // The library says what else did not load (lib/gh-auth.js), once it is here.
+    document.body.innerHTML = '<p role="alert" style="margin:2rem 1rem;font:16px/1.5 system-ui,sans-serif"> <button onclick="location.reload()">Reload</button></p>';
+    document.body.firstChild.prepend('This page could not start: ' + (e?.message || e));
+    throw e;
+  }
   await gh.load('kits/gz-payload.js');
   await gh.load('kits/swipe-deck.js');
   await gh.load('kits/title-tip.js');
@@ -1213,7 +1212,7 @@
       if (!pin) return;
       e.preventDefault();
       BASE = pin.dataset.pin === BASE ? '' : pin.dataset.pin;
-      history.replaceState(null, '', location.pathname + location.search + window.UrlParams.withKey(location.hash, 'baseline', BASE));
+      history.replaceState(null, '', location.pathname + location.search + '#' + window.UrlParams.withKey(location.hash.slice(1), 'baseline', BASE));
       for (const b of list.querySelectorAll('[data-pin]')) b.outerHTML = pinHTML(b.dataset.pin);
       redrawAssigned();
     }, true);

@@ -312,6 +312,7 @@ node/render/scenarios/project-outpost.mjs,,node/render/scenarios,79,driver,,no,n
 node/render/scenarios/project-pages-routes.mjs,"the project view's Pages pill with route cards into the workspace's app, over a public stand-in",node/render/scenarios,57,driver,,no,no,no
 node/render/scenarios/project-pages.mjs,the project view's Pages pill: the workspace's slice of the repo catalog,node/render/scenarios,63,driver,,no,no,no
 node/render/scenarios/project-view.mjs,the project view with a workspace selected and its README rendered,node/render/scenarios,74,driver,,no,no,no
+node/render/scenarios/reading-pages.mjs,,node/render/scenarios,,,,,,
 node/render/scenarios/record-deck-wide.mjs,,node/render/scenarios,68,driver,,no,no,no
 node/render/scenarios/record-deck.mjs,,node/render/scenarios,37,driver,,no,no,no
 node/render/scenarios/recorded-content.mjs,,node/render/scenarios,81,driver,,no,no,no

@@ -26,19 +26,20 @@
   field dims the others. The study's contrasts are its own judgments, so
   they stay in the study text and are never plotted.
 
-  The root is h-dvh, not fixed, so the page can be embedded (html-style rule 5).
+  The body is h-dvh, not fixed, so the page can be embedded (html-style rule 5).
   On a phone the smallest word is 14px and the stage scrolls when words need
   the room. Address: #src=owner/repo[@ref]:path (also #gh=), read with the
   stored GitHub token; #gz= a gzipped Markdown study (GzPayload); with none it
-  draws demos/naming-study.md. #view=cloud|plot|source|help, #plot=scatter, #x= and #y= the measures.
+  draws demos/naming-study.md. #bank=owner/repo[@ref]:path reads the word bank
+  from another file. #view=cloud|plot|bank|source|help, #plot=scatter, #x= and
+  #y= the measures, #size=0 every word one size.
 -->
 <script>
 (() => {
   // ---------- the structured stage: Markdown -> study object ----------
   const strip = s => String(s || '').replace(/\*\*|__|\*|`/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').trim();
   const slug = s => strip(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  // The first content word of a label: "An established term" -> "established".
-  const word1 = s => (strip(s).replace(/^(a|an|the)\s+/i, '').match(/[\w'’-]+/) || [''])[0];
+
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   // Body lines -> blocks: para, list (items), table (head, rows).
@@ -88,11 +89,11 @@
   function counts(notes) {
     const t = strip(notes);
     let m = t.match(/\b\d+(?:\s*\/\s*\d+)+\b/);
-    if (m) { const nums = m[0].split('/').map(x => +x.trim()); return { nums, a: nums[0], b: nums[1], total: nums.reduce((x, y) => x + y, 0), text: nums.join(' / ') }; }
+    if (m) { const nums = m[0].split('/').map(x => +x.trim()); return { nums, total: nums.reduce((x, y) => x + y, 0) }; }
     m = t.match(/\b(\d+)\s+to\s+(\d+)\s+files/i);
-    if (m) return { a: null, b: null, total: Math.round((+m[1] + +m[2]) / 2), text: `${m[1]}–${m[2]}` };
-    m = t.match(/(about\s+)?\b(\d+)\s+files/i);
-    if (m) return { a: null, b: null, total: +m[2], text: (m[1] ? '~' : '') + m[2] };
+    if (m) return { total: Math.round((+m[1] + +m[2]) / 2) };
+    m = t.match(/\b(\d+)\s+files/i);
+    if (m) return { total: +m[1] };
     return null;
   }
   const warns = notes => /collide|collision|live sense|already (?:use|mean)|uses it for/i.test(strip(notes));
@@ -219,8 +220,7 @@
         const j = k.rest.findLastIndex(r => mentions(r, coded).some(id => !seen.has(id)));
         if (j >= 0) { const ids = mentions(k.rest[j], coded).filter(id => !seen.has(id)); k.poles.push({ text: k.rest[j], ids }); ids.forEach(id => seen.add(id)); k.rest.splice(j, 1); }
       }
-      k.poles.forEach((p, i) => { p.label = labels.length === 2 ? labels[i].replace(/^./, c => c.toUpperCase()).replace(/\.$/, '') : ''; p.short = p.label ? word1(p.label).toLowerCase() : ''; });
-      k.short = labels.length === 2 ? '' : word1(k.axis);
+      k.poles.forEach((p, i) => { p.label = labels.length === 2 ? labels[i].replace(/^./, c => c.toUpperCase()).replace(/\.$/, '') : ''; });
       k.ids = [...seen];
     });
     all.forEach(c => c.axes = S.contrasts.filter(k => k.ids.includes(c.id)).map(k => [k.n, k.poles.findIndex(p => p.ids.includes(c.id))]));
@@ -256,7 +256,7 @@
     return out;
   }
 
-  window.NamingStudy = { parseStudy, parseBank, inline, strip };
+
 
   // ---------- the field palette: one hue, one icon and one short name per field ----------
   const HUES = ['#059669', '#7c3aed', '#0284c7', '#65a30d', '#4f46e5', '#b45309', '#0f766e', '#9333ea', '#4d7c0f', '#475569'];
@@ -285,34 +285,44 @@
   const FONT = "Georgia, 'Iowan Old Style', ui-serif, serif", NS = 'http://www.w3.org/2000/svg', ERR = '#dc2626';
   const L10 = n => Math.log10(n + 1);
 
+  const p = k => new URLSearchParams(location.hash.slice(1)).get(k) || new URLSearchParams(location.search).get(k);
+  const subject = () => ['src', 'gh', 'gz', 'bank'].map(p).join(' ');
+
   document.addEventListener('alpine:init', () => Alpine.data('namingStudy', () => ({
-    S: null, json: '', md: '', base: null, err: '', view: 'cloud', field: '',
+    S: null, json: '', md: '', base: null, err: '', bankErr: '', bankOut: false, view: 'cloud', field: '',
     hot: '', pin: '', tip: null, tipPos: '', w: 0, h: 0, ch: 0, layout: 'swarm', sized: true, xm: 'files', ym: 'letters', probe: null, drag: null, tools: false, src: 'doc', docHtml: '', L: null, words: [], bank: [], bankSrc: null,
     views: [['cloud', 'ph-cloud', 'Cloud'], ['plot', 'ph-chart-scatter', 'Plot'], ['bank', 'ph-list-bullets', 'Word bank'], ['source', 'ph-file-md', 'Study'], ['help', 'ph-question', 'Help']],
 
     async init() {
-      const p = k => new URLSearchParams(location.hash.slice(1)).get(k) || new URLSearchParams(location.search).get(k);
       this.view = this.views.some(v => v[0] === p('view')) ? p('view') : 'cloud';
+      // Another study opened in this tab. A view or a measure, which the page writes itself, is not one.
+      const was = subject();
+      addEventListener('hashchange', () => { if (subject() !== was) location.reload(); });
       try {
         await window.__depsReady;
-        this.md = await this.load(p('src') || p('gh'), p('gz'));
-        this.S = parseStudy(this.md);
-        this.json = JSON.stringify(this.S, null, 2);
-        this.words = this.mkWords();
-        this.bank = parseBank(this.md);
-        if (p('bank')) { const b = window.RepoAddress.parse(p('bank')); if (b) { this.bankSrc = b; this.bank = parseBank(await this.read(b, p('bank'))); } }
-        if (!this.bank.length) { this.views = this.views.filter(v => v[0] !== 'bank'); if (this.view === 'bank') this.view = 'cloud'; }
-        if (p('plot') === 'scatter') this.layout = 'scatter'; if (this.measure(p('x'))) this.xm = p('x'); if (this.measure(p('y'))) this.ym = p('y'); if (p('size') === '0') this.sized = false;
-        document.title = this.short + ' · naming study';
-      } catch (e) { this.err = e.message; }
-      // The launcher's standing footer pads the body: the page is sized to what is above it.
-      const bar = () => this.$root.style.setProperty('--bar', getComputedStyle(document.body).paddingBottom);
-      new MutationObserver(bar).observe(document.body, { attributes: true, attributeFilter: ['style'] }); bar();
+        await window.GH.job('Naming study: read it', 'arrival', async () => {
+          this.md = await this.load(p('src') || p('gh'), p('gz'));
+          this.S = parseStudy(this.md);
+        });
+      } catch (e) { this.err = e.message; window.__loadReady?.('naming study', 'content', 'failed'); return; }
+      this.json = JSON.stringify(this.S, null, 2);
+      this.words = this.mkWords();
+      this.bank = parseBank(this.md);
+      if (p('plot') === 'scatter') this.layout = 'scatter'; if (this.measure(p('x'))) this.xm = p('x'); if (this.measure(p('y'))) this.ym = p('y'); if (p('size') === '0') this.sized = false;
+      document.title = this.short + ' · naming study';
+      if (!this.words.length) this.err = 'This file lists no candidates, so it is not a naming study.';
+      if (p('bank')) this.readBank();
+      else if (!this.bank.length) { this.views = this.views.filter(v => v[0] !== 'bank'); if (this.view === 'bank') this.view = 'cloud'; }
       let raf = 0;
-      const measure = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const b = this.$refs.stage; if (b && b.clientWidth) { this.w = b.clientWidth; this.h = b.clientHeight; } }); };
+      const measure = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
+        const b = this.$refs.stage;
+        if (!b?.clientWidth || (b.clientWidth === this.w && b.clientHeight === this.h)) return;
+        this.w = b.clientWidth; this.h = b.clientHeight;
+        this.relayout();
+        window.__loadReady?.('naming study', 'content');
+      }); };
       new ResizeObserver(measure).observe(this.$refs.stage);
       measure();
-      this.$watch('w', () => this.relayout()); this.$watch('h', () => this.relayout());
       this.$watch('layout', () => { this.close(); this.relayout(); this.hash(); });
       this.$watch('xm', () => { this.close(); this.relayout(); this.hash(); }); this.$watch('ym', () => { this.close(); this.relayout(); this.hash(); });
       this.$watch('view', v => { if (v === 'source') this.renderDoc(); }); this.$watch('sized', () => { this.close(); this.relayout(); this.hash(); });
@@ -340,7 +350,22 @@
     async read(a, spec) {
       const token = window.GH.token();
       try { return (await new GH({ token, repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text; }
-      catch (e) { throw new Error(`Could not read ${spec}${token ? '' : ' without a stored GitHub token'}: ${e.message}`); }
+      catch (e) { throw new Error(`Could not read ${spec}${token ? '' : ' without a stored GitHub token'}: ${window.GH.why(e)}`); }
+    },
+    // A word bank kept in a file of its own, read once the words are up.
+    async readBank(spec = p('bank')) {
+      this.bankErr = ''; this.bankOut = true;
+      try {
+        const a = window.RepoAddress.parse(spec);
+        if (!a) throw new Error('#bank= reads owner/repo[@ref]:path, and this is not one: ' + spec);
+        const bank = parseBank(await window.GH.job('Naming study: read the word bank', 'arrival', () => this.read(a, spec)));
+        if (!bank.length) throw new Error('No word bank in ' + spec);
+        this.bankSrc = a; this.bank = bank;
+      } catch (e) {
+        this.bankErr = e.message;
+        window.__note?.(e, { where: 'pages/naming-study.html', why: 'The word bank is not shown' });
+      }
+      this.bankOut = false;
     },
     // The bank's words that the study also lists, by lowercase name, to the study's word.
     get studied() { return new Map(this.words.map(w => [w.id, w])); },
@@ -418,7 +443,7 @@
       return { M, at, inv, fmt, ticks, unk: vals.length < this.words.length, pos: w => { const v = M.of(w); return v == null ? null : at(v); } };
     },
     wordById(id) { return this.words.find(w => w.id === id); },
-    wordOf(cid) { return this.words.find(w => w.cs.some(c => c.id === cid)); },
+
     inField(w, f) { return w.cs.some(c => c.field === f); },
     md2(s) { return inline(s, this.base); },
     fi(slug) { return this.S.fields.findIndex(f => f.slug === slug); },
@@ -445,7 +470,7 @@
     measureW(t, fs, wt = 500, ff = FONT) { const ctx = (this._cv ||= document.createElement('canvas').getContext('2d')); ctx.font = `${wt} ${fs}px ${ff}`; return ctx.measureText(t).width; },
     dotR: 2.6,
 
-    // ---------- the cloud: an Archimedean spiral per group, largest word first ----------
+    // ---------- the cloud: an Archimedean spiral, largest word first ----------
     // Size is freedom (the fewer files use a name, the larger). On a phone the
     // smallest word is 14px; where the words do not fit, the stage grows and scrolls.
     cloud() {
@@ -457,25 +482,24 @@
       const area = all.reduce((t, c) => t + this.measureW(c.head, 16 * rel(c)) * 16 * rel(c), 0);
       let unit = 16 * Math.max(.5, Math.min(2.4, Math.sqrt(.4 * (narrow ? 1.25 : 1) * W * H0 / area)));
       const run = (H, unit) => {
-        const groups = [{ members: all, cx: W / 2, cy: H / 2, rw: W, rh: H, scale: 1 }];
+        const cx = W / 2, cy = H / 2, asp = Math.max(.4, Math.min(2.6, W / H));
         const placed = [], items = []; let miss = 0;
         const hit = r => placed.some(q => r.x < q.x2 && r.x2 > q.x && r.y < q.y2 && r.y2 > q.y);
-        for (const g of groups) {
-          const asp = Math.max(.4, Math.min(2.6, g.rw / g.rh));
-          for (const c of [...g.members].sort((a, b) => rel(b) - rel(a))) {
-            const fs = Math.max(minFs, Math.round(unit * rel(c) * g.scale)), tw = this.measureW(c.head, fs, wt(fs));
-            const ex = 0, th = fs * .8, pad = Math.max(3, fs * .14);
-            let at = null;
-            for (let i = 0; i < 6000 && !at; i++) {
-              const t = i * .19, r = 1.4 * t, x = g.cx + asp * r * Math.cos(t), y = g.cy + r * Math.sin(t);
-              const rc = { x: x - tw / 2 - pad, x2: x + tw / 2 + ex + pad, y: y - th / 2 - pad, y2: y + th / 2 + pad };
-              if (rc.x < 2 || rc.x2 > W - 2 || rc.y < 2 || rc.y2 > H - 2 || hit(rc)) continue;
-              at = { x, y, rc };
-            }
-            if (!at) { miss++; at = { x: g.cx, y: g.cy, rc: { x: 0, x2: 0, y: 0, y2: 0 } }; }
-            placed.push(at.rc);
-            items.push({ c, x: at.x, y: at.y, fs, tw, wt: wt(fs), ink: null });
+        // Past this radius no point of the spiral is in the box.
+        const far = Math.hypot(cx / asp, cy);
+        for (const c of [...all].sort((a, b) => rel(b) - rel(a))) {
+          const fs = Math.max(minFs, Math.round(unit * rel(c))), tw = this.measureW(c.head, fs, wt(fs));
+          const th = fs * .8, pad = Math.max(3, fs * .14);
+          let at = null;
+          for (let i = 0; 1.4 * .19 * i <= far && !at; i++) {
+            const t = i * .19, r = 1.4 * t, x = cx + asp * r * Math.cos(t), y = cy + r * Math.sin(t);
+            const rc = { x: x - tw / 2 - pad, x2: x + tw / 2 + pad, y: y - th / 2 - pad, y2: y + th / 2 + pad };
+            if (rc.x < 2 || rc.x2 > W - 2 || rc.y < 2 || rc.y2 > H - 2 || hit(rc)) continue;
+            at = { x, y, rc };
           }
+          if (!at) { miss++; at = { x: cx, y: cy, rc: { x: 0, x2: 0, y: 0, y2: 0 } }; }
+          placed.push(at.rc);
+          items.push({ c, x: at.x, y: at.y, fs, tw, wt: wt(fs) });
         }
         return { items, miss, H };
       };
@@ -547,10 +571,11 @@
     },
     // The chart's own title and one line under it, as a printed chart has.
     get head() {
-      if (!this.S || this.view !== 'plot') return null;
+      if (!this.words.length || this.view !== 'plot') return null;
       const cap = t => t.replace(/^./, c => c.toUpperCase());
-      if (this.layout === 'scatter') return { t: cap(this.MX.label) + ' against ' + this.MY.label, s: this.MX.k === 'files' && this.MY.k === 'letters' ? 'Top left: free and short' : '' };
-      return { t: cap(this.MX.label), s: cap(this.MX.gloss.split('; ')[1] || '') };
+      const miss = this.L?.kind === 'plot' && this.L.miss ? `${this.L.miss} of ${this.words.length} words did not fit` : '';
+      if (this.layout === 'scatter') return { miss, t: cap(this.MX.label) + ' against ' + this.MY.label, s: this.MX.k === 'files' && this.MY.k === 'letters' ? 'Top left: free and short' : '' };
+      return { miss, t: cap(this.MX.label), s: cap(this.MX.gloss.split('; ')[1] || '') };
     },
     // The study's two-sided contrasts that place this word, as notes: "A place, not an activity".
     notes(w) {
@@ -638,7 +663,7 @@
         tx.setAttribute('font-family', it.ff || FONT); tx.style.fontSize = it.fs + 'px'; tx.setAttribute('font-weight', it.wt);
         const d = it.dot || { x: it.x, y: it.y };
         dot.style.transform = hitC.style.transform = `translate(${d.x.toFixed(1)}px,${d.y.toFixed(1)}px)`;
-        dot.setAttribute('r', plot && it.dot ? (hot === c.id ? 5.5 : it.small ? 3 : 4) : 0);
+        dot.setAttribute('r', plot && it.dot ? (hot === c.id ? 5.5 : 4) : 0);
         hitC.setAttribute('r', plot && it.dot ? 11 : 0);
         const hue = this.hue(c.c.field);
         dot.setAttribute('fill', hue); dot.setAttribute('stroke', '#fff'); dot.setAttribute('stroke-width', 1);
@@ -686,8 +711,10 @@
       const d = this.drag = { k, x: e.clientX, y: e.clientY, moved: false, over: '' };
       const mv = ev => { d.x = ev.clientX; d.y = ev.clientY; if (!d.moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 6) { d.moved = true; this.tools = false; }
         d.over = d.moved ? document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-drop]')?.dataset.drop || '' : ''; this.drag = { ...d }; };
-      const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (d.moved && d.over) this.put(d.over, k); else if (!d.moved) this.put('x', k); this.drag = null; };
-      addEventListener('pointermove', mv); addEventListener('pointerup', up);
+      // A drag the browser takes back (pointercancel) drops nothing.
+      const up = ev => { removeEventListener('pointermove', mv); for (const t of ['pointerup', 'pointercancel']) removeEventListener(t, up); this.drag = null;
+        if (ev.type === 'pointercancel') return; if (d.moved && d.over) this.put(d.over, k); else if (!d.moved) this.put('x', k); };
+      addEventListener('pointermove', mv); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, up);
     },
     // ---------- the study, rendered ----------
     async renderDoc() {
@@ -723,8 +750,8 @@
 <script>window.__depsReady = new Promise(r => { window.__depsDone = r; });</script>
 <script type="module">
   const q = new URLSearchParams(location.search);
-  const ref = q.get('use');
-  if (ref) {
+  const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
+  try { if (ref) {
     if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
     const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
     if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
@@ -732,6 +759,11 @@
     try { await import(url); } finally { URL.revokeObjectURL(url); }
   } else {
     await import('../dist/web-tools.js');
+  } } catch (e) {
+    // The library says what else did not load (lib/gh-auth.js), once it is here.
+    document.body.innerHTML = '<p role="alert" style="margin:2rem 1rem;font:16px/1.5 system-ui,sans-serif"> <button onclick="location.reload()">Reload</button></p>';
+    document.body.firstChild.prepend('This page could not start: ' + (e?.message || e));
+    throw e;
   }
   // The kits this page reads beyond the pre-build's boot list, behind the ready gate init() awaits.
   try {
@@ -741,8 +773,8 @@
   } finally { window.__depsDone(); }
 </script>
 </head>
-<body class="bg-base-100 text-base-content" data-title-tip-look="plain">
-<div x-data="namingStudy()" x-cloak class="[&[x-cloak]]:hidden h-[calc(100dvh-var(--bar,0px))] grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)]">
+<body class="h-dvh bg-base-100 text-base-content" data-title-tip-look="plain">
+<div x-data="namingStudy()" x-cloak class="[&[x-cloak]]:hidden h-full grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)]">
 
   <header class="border-b border-base-300 bg-base-100 px-4 py-2 flex items-center gap-3 min-w-0">
     <i class="ph ph-signature text-2xl text-primary shrink-0"></i>
@@ -756,7 +788,7 @@
     </nav>
   </header>
 
-  <div class="border-b border-base-300 bg-base-100" x-show="S && (view === 'cloud' || view === 'plot')">
+  <div class="border-b border-base-300 bg-base-100" x-show="words.length && (view === 'cloud' || view === 'plot')">
     <div data-at="fields" class="[scrollbar-width:none] flex items-center gap-2.5 pr-4 pt-2.5 pb-1.5 overflow-x-auto whitespace-nowrap">
       <span class="sticky left-0 z-20 self-stretch -mt-2.5 -mb-1.5 flex items-center shrink-0 w-[5.75rem] pl-4 bg-base-100 after:absolute after:left-full after:inset-y-0 after:w-4 after:bg-linear-to-r after:from-base-100 after:to-transparent text-xs font-semibold uppercase tracking-wide text-base-content/60">Field</span>
       <template x-for="f in S?.fields || []" :key="f.slug">
@@ -780,7 +812,8 @@
   </div>
 
   <main x-ref="stage" class="row-start-3 relative min-h-0 overflow-hidden">
-    <div x-show="err" class="p-4 text-error" x-text="err"></div>
+    <div x-show="err && (!S || view === 'cloud' || view === 'plot')" class="p-4 text-error"><span x-text="err"></span> <button type="button" x-show="!S" class="link" @click="location.reload()">Try again</button></div>
+    <div x-show="!S && !err" class="grid h-full place-items-center"><span class="loading loading-dots loading-lg text-primary"></span></div>
 
     <div x-ref="scroll" x-show="view === 'cloud' || view === 'plot'" class="absolute inset-0 overflow-y-auto overflow-x-hidden" @scroll.passive="close()">
       <div class="relative" :style="`height:${ch || h}px`">
@@ -793,10 +826,10 @@
 
     <!-- The chart's title, top left, beside the floating controls. -->
     <div x-show="head" class="absolute top-2 left-3 z-20 max-w-[calc(100%-12rem)] rounded-box bg-base-100/85 backdrop-blur px-1.5 py-0.5 pointer-events-none">
-      <template x-if="head"><div><div class="text-sm font-semibold leading-tight" x-text="head.t"></div><div class="text-xs text-base-content/60 leading-snug" x-show="head.s" x-text="head.s"></div></div></template>
+      <template x-if="head"><div><div class="text-sm font-semibold leading-tight" x-text="head.t"></div><div class="text-xs text-base-content/60 leading-snug" x-show="head.s" x-text="head.s"></div><div class="text-xs text-error leading-snug" x-show="head.miss" x-text="head.miss"></div></div></template>
     </div>
     <!-- The plot's controls float over its top right corner. -->
-    <div x-show="view === 'plot' && S" class="absolute top-2 right-2 z-20 flex flex-col items-end gap-1.5" data-at="layout">
+    <div x-show="view === 'plot' && words.length" class="absolute top-2 right-2 z-20 flex flex-col items-end gap-1.5" data-at="layout">
       <div class="flex items-center gap-0.5 rounded-full border border-base-300 bg-base-100/90 p-0.5 shadow-sm backdrop-blur">
         <button class="btn btn-sm btn-circle btn-ghost cursor-pointer" :class="layout === 'swarm' ? 'bg-primary/10 text-primary' : 'text-base-content/60'" @click="layout = 'swarm'" aria-label="Swarm" data-title-tip="Swarm: one measure along the axis"><i class="ph ph-dots-three-outline text-lg"></i></button>
         <button class="btn btn-sm btn-circle btn-ghost cursor-pointer" :class="layout === 'scatter' ? 'bg-primary/10 text-primary' : 'text-base-content/60'" @click="layout = 'scatter'" aria-label="Scatter" data-title-tip="Scatter: one measure across, one down"><i class="ph ph-chart-scatter text-lg"></i></button>
@@ -883,7 +916,7 @@
         <div class="flex flex-wrap items-center gap-2 mb-3">
           <div class="join">
             <template x-for="[k, ic, l] in [['doc', 'ph-article', 'Study'], ['md', 'ph-file-md', 'Markdown'], ['json', 'ph-brackets-curly', 'Parsed']]" :key="k">
-              <button class="btn btn-sm join-item gap-1 cursor-pointer" :class="src === k ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="src = k"><i class="ph" :class="ic"></i><span x-text="l"></span></button>
+              <button class="btn btn-sm join-item gap-1 cursor-pointer" :class="src === k ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="src = k; if (k === 'doc') renderDoc()"><i class="ph" :class="ic"></i><span x-text="l"></span></button>
             </template>
           </div>
           <a class="link link-hover text-primary text-sm inline-flex items-center gap-1 min-w-0" :href="srcUrl" target="_blank" rel="noopener"><span class="truncate" x-text="base ? base.repo + ':' + base.path : 'demos/naming-study.md'"></span><i class="ph ph-arrow-square-out shrink-0"></i></a>
@@ -898,7 +931,9 @@
     <!-- Word bank: clusters of plain words; a word the study also lists carries its field's colour. -->
     <div x-show="view === 'bank'" class="absolute inset-0 overflow-y-auto" data-at="bank">
       <div class="p-4 space-y-5">
-        <div x-show="!bank.length" class="text-base-content/60 text-sm">This study has no word bank. Address one with <code class="font-mono">#bank=owner/repo@ref:path</code>.</div>
+        <div x-show="bankErr" class="text-error"><span x-text="bankErr"></span> <button type="button" class="link" @click="readBank()">Try again</button></div>
+        <div x-show="bankOut"><span class="loading loading-dots loading-md text-primary"></span></div>
+        <div x-show="!bank.length && !bankErr && !bankOut" class="text-base-content/60 text-sm">This study has no word bank. Address one with <code class="font-mono">#bank=owner/repo@ref:path</code>.</div>
         <div x-show="bank.length" class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-base-content/60">
           <span class="tabular-nums" x-text="`${bankCount} words in ${bank.length} clusters`"></span>
           <span class="inline-flex items-center gap-1"><span class="font-semibold text-base-content">bold</span> also in the study</span>

@@ -64,7 +64,7 @@
 <script type="module">
   const q = new URLSearchParams(location.search);
   const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-  if (ref) {
+  try { if (ref) {
     if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
     const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
     if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
@@ -72,6 +72,11 @@
     try { await import(url); } finally { URL.revokeObjectURL(url); }
   } else {
     await import('../dist/web-tools.js');
+  } } catch (e) {
+    // The library says what else did not load (lib/gh-auth.js), once it is here.
+    document.body.innerHTML = '<p role="alert" style="margin:2rem 1rem;font:16px/1.5 system-ui,sans-serif"> <button onclick="location.reload()">Reload</button></p>';
+    document.body.firstChild.prepend('This page could not start: ' + (e?.message || e));
+    throw e;
   }
   try {
     await gh.load('kits/gz-payload.js');   // the #gz= codec
@@ -88,6 +93,7 @@ document.addEventListener('alpine:init', () => {
   const tokenNow = () => window.GH.token();
   const hashParams = () => new URLSearchParams(location.hash.slice(1));
   const param = k => hashParams().get(k) || new URLSearchParams(location.search).get(k);
+  const subject = () => ['src', 'gh', 'gz'].map(param).join(' ');
   const h = (tag, cls, text) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -235,7 +241,11 @@ document.addEventListener('alpine:init', () => {
 
     async init() {
       await window.__depsReady;
-      try { this.F = await this.read(); } catch (e) { this.err = e.message; return; }
+      // Another flow opened in this tab. A step, which the page writes itself, is not one.
+      const was = subject();
+      window.addEventListener('hashchange', () => { if (subject() !== was) location.reload(); });
+      try { this.F = await window.GH.job('Flow: read it', 'arrival', () => this.read()); }
+      catch (e) { this.err = e.message; window.__loadReady?.('flow', 'content', 'failed'); return; }
       if (this.F.repo) this.repo = this.F.repo;
       document.title = this.F.title || 'Flow';
       const v = param('v');
@@ -269,6 +279,7 @@ document.addEventListener('alpine:init', () => {
       });
       new ResizeObserver(() => this.draw()).observe(this.$refs.map);
       this.seam();
+      requestAnimationFrame(() => window.__loadReady?.('flow', 'content'));
     },
 
     // The map's height, dragged at the seam: at least two rows of the map and
@@ -301,7 +312,7 @@ document.addEventListener('alpine:init', () => {
         this.repo = a.repo;
         if (a.ref) this.ref = a.ref;
         try { F = JSON.parse((await new GH({ token: tokenNow(), repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text); }
-        catch (e) { throw new Error(`Could not read ${spec}${tokenNow() ? '' : ' without a stored GitHub token'}: ${e.message}`); }
+        catch (e) { throw new Error(`Could not read ${spec}${tokenNow() ? '' : ' without a stored GitHub token'}: ${window.GH.why(e)}`); }
       } else {
         const r = await fetch('demos/flow-critic-review.json');
         if (!r.ok) throw new Error('No payload. Address one with #src=owner/repo@ref:path or #gz=…');
@@ -516,7 +527,7 @@ document.addEventListener('alpine:init', () => {
             const x1 = a.x + a.w, y1 = a.y + a.h / 2 + off('r' + e.i, e, 8);
             const x2 = b.x - 2, y2 = b.y + b.h / 2 + off('l' + e.j, e, 8);
             const lo = Math.min(y1, y2) - 6, hi = Math.max(y1, y2) + 6;
-            const block = this.vis.slice(e.i + 1, e.j).map(x => bx(x.id)).filter((m, k, arr) => true).filter(m => m && m.y < hi && m.y + m.h > lo);
+            const block = this.vis.slice(e.i + 1, e.j).map(x => bx(x.id)).filter(m => m && m.y < hi && m.y + m.h > lo);
             if (block.length) {
               const Y = Math.max(...block.map(m => m.y + m.h)) + 10;
               const xa = Math.min(...block.map(m => m.x)), xb = Math.max(...block.map(m => m.x + m.w));
@@ -540,7 +551,7 @@ document.addEventListener('alpine:init', () => {
             const x1 = a.x + a.w / 2 + off('b' + e.i, e, 10), y1 = a.y + a.h;
             const x2 = b.x + b.w / 2 + off('t' + e.j, e, 10), y2 = b.y - 2;
             const lo = Math.min(x1, x2) - 6, hi = Math.max(x1, x2) + 6;
-            const block = this.vis.slice(e.i + 1, e.j).map(x => bx(x.id)).filter((m, k, arr) => true).filter(m => m && m.x < hi && m.x + m.w > lo);
+            const block = this.vis.slice(e.i + 1, e.j).map(x => bx(x.id)).filter(m => m && m.x < hi && m.x + m.w > lo);
             if (block.length) {
               const X = Math.max(...block.map(m => m.x + m.w)) + 12 + Math.abs(off('b' + e.i, e, 6));
               const ya = Math.min(...block.map(m => m.y)), yb = Math.max(...block.map(m => m.y + m.h));
@@ -696,7 +707,10 @@ document.addEventListener('alpine:init', () => {
           if (!c) return;
           c.style.paddingTop = '0.75rem';   // room under the pills on the top edge
           slot.replaceChildren(c, pill);
-        }).catch(() => {});
+        }).catch(e => {
+          slot.append(h('p', 'px-3 text-sm text-error', 'The marks on the change did not load.'));
+          window.__note?.(e, { where: 'pages/flow.html', why: 'A change is shown without its marks' });
+        });
       } else root.append(inline(h('p'), gloss(this.cmp ? this.cardV() : (this.v || this.variants[0]?.id))));
 
       // The rest of the step's own words (`more`), a line each: a line that
@@ -802,8 +816,8 @@ document.addEventListener('alpine:init', () => {
   </header>
 
   <main x-ref="main" class="min-h-0 min-w-0 grid grid-cols-[minmax(0,1fr)]"
-        :style="`grid-template-rows: ${mapH ? mapH + 'px' : cmp ? 'minmax(0,3fr)' : narrow && o === 'v' ? 'fit-content(60%)' : 'minmax(0,2fr)'} auto minmax(0,${cmp ? 2 : 3}fr)`">
-    <div x-show="err" class="px-4 py-3 text-error" x-text="err"></div>
+        :style="`grid-template-rows: ${mapH ? 'min(' + mapH + 'px, calc(100% - 13.25rem))' : cmp ? 'minmax(0,3fr)' : narrow && o === 'v' ? 'fit-content(60%)' : 'minmax(0,2fr)'} auto minmax(0,${cmp ? 2 : 3}fr)`">
+    <div x-show="err" class="px-4 py-3 text-error"><span x-text="err"></span> <button type="button" class="link" @click="location.reload()">Try again</button></div>
     <div x-show="!F && !err" class="grid place-items-center"><span class="loading loading-dots loading-lg text-primary"></span></div>
 
     <section x-show="F" x-ref="map" aria-label="Map" class="relative min-h-0 overflow-auto [scrollbar-gutter:stable]">
