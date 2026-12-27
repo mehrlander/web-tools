@@ -77,8 +77,8 @@ const addNote = (n) => { gh.files[NOTES_AT] += JSON.stringify(n) + '\n'; };
 // The Gemini checks filed.
 const saved = () => gh.writes.filter((w) => w.path.startsWith('errands/requests/'));
 window.claudeMark = { svg: () => '<svg data-mark></svg>' };
-window.UserCalls = { STORE: 'me/store', list: async () => CALLS, get: async () => null, inquiryRecord: () => null, pendingEdits: async () => new Map(),
-                     href: (c) => 'page#' + c.id, sessionHref: (c) => (c.session ? 'session#' + c.session : ''), fileKey: (f) => String(f || ''), dictateHref: () => '#' };
+window.UserCalls = { STORE: 'me/store', list: async () => CALLS, get: async () => null, inquiryRecord: () => null,
+                     href: (c) => 'page#' + c.id, sessionHref: (c) => (c.session ? 'session#' + c.session : ''), fileKey: (f) => String(f || '') };
 window.UserCallForm = {
   linkOf: (l) => ({ href: l.ref, label: l.label || l.ref, icon: 'ph-link' }),
   PR_TONE: {}, shipText: (x) => x.text || x.new, changeOf: () => ({ icon: 'ph-check', tone: '', label: 'Shipped' }),

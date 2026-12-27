@@ -552,7 +552,7 @@ test('the picker survives the comparison being off', async () => {
 
 // ── Who bounds the card ─────────────────────────────────────────────────────
 //
-// A reading card normally bounds its own pane at 70vh and scrolls it, because
+// A card in a list bounds its own pane at 70vh and scrolls it, because
 // nothing above it has a height. `fill` is the host saying it does: a panel
 // with a definite height and its own overflow. Both bounds at once is not
 // belt-and-braces, it is a scrollbar the reader cannot reach, since 70vh is
@@ -560,9 +560,9 @@ test('the picker survives the comparison being off', async () => {
 // lands below the panel's cut. The more/less expander over the pane was
 // standing in for exactly that, and it went with the second bound.
 test('fill hands the bounding to the host, and nothing bounds twice', async () => {
-  const host = data('filled'), own = data('page');
+  const host = data('filled'), own = data('pageList');
 
-  assert.match(own.paneClass, /max-h-\[70vh\]/, 'unfilled, the card bounds itself');
+  assert.match(own.paneClass, /max-h-\[70vh\]/, 'in a list, the card bounds itself');
   assert.match(own.paneClass, /overflow-auto/, 'and scrolls what it bounded');
   assert.doesNotMatch(host.paneClass, /max-h-|overflow-/,
     'filled, it does neither: ' + host.paneClass);

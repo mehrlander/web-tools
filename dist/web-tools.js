@@ -3325,7 +3325,6 @@ document.addEventListener('alpine:init', function () {\n\
         return out;\n\
       },\n\
       cardOpts(f) {\n\
-        const openAt = (path) => this.openFileDeckAt(path);\n\
         return { repo: o.repo || '', ref: o.branch || '',\n\
  \n\
 \n\
@@ -3335,23 +3334,7 @@ document.addEventListener('alpine:init', function () {\n\
                  baseChoices: this.compareChoices,\n\
                  versionScope: (this.brief?.commits || []).map(c => c.sha),\n\
                  prevPath: f.previousPath, status: f.status,\n\
-                 additions: f.additions, deletions: f.deletions, patch: f.patch,\n\
-\n\
- \n\
- \n\
-                 action: { label: 'Read from here', icon: 'ph-cards-three', onClick: openAt },\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-                 open: false };\n\
+                 additions: f.additions, deletions: f.deletions, patch: f.patch };\n\
       },\n\
 \n\
 \n\
@@ -3363,9 +3346,8 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
       slideCardOpts(f) {\n\
-        const { action, ...rest } = this.cardOpts(f);\n\
         const md = /\\.(md|markdown)$/i.test(f.path);\n\
-        return { ...rest, open: true, read: true, hosted: true, fill: true, stats: true,\n\
+        return { ...this.cardOpts(f), open: true, read: true, hosted: true, fill: true, stats: true,\n\
                  openOn: md ? 'mddiff' : this.isReviewable(f.path) ? '' : 'diff',\n\
                  onChrome: () => { this._chromeTick++; } };\n\
       },\n\
@@ -9371,7 +9353,6 @@ document.addEventListener('alpine:init', () => {\n\
   const LANDED = { icon: 'ph-git-merge', tone: 'text-secondary', label: 'Already on main' };\n\
 \n\
 \n\
-\n\
   const LANDED_KEY = 'web-tools:docs-held:landed';\n\
 \n\
 \n\
@@ -9390,23 +9371,6 @@ document.addEventListener('alpine:init', () => {\n\
       const fromGone = !from || !m.includes(from);\n\
       if (to.length >= 24 ? fromGone || to.includes(from) : from && fromGone) out.push(i);\n\
     });\n\
-    return out;\n\
-  }\n\
- \n\
-\n\
-\n\
-\n\
-  function editSpots(main, edits) {\n\
-    const m = flat(main), n = m ? m.split(' ').length : 0, out = [];\n\
-    if (!n) return out;\n\
-    for (const e of edits || []) {\n\
-      const from = flat(e?.from), i = from ? m.indexOf(from) : -1;\n\
-      if (i < 0) continue;\n\
-      const d = deltaOf(e);\n\
-      if (!d.del && !d.add) continue;\n\
-      const before = i ? m.slice(0, i).trim().split(' ').length : 0;\n\
-      out.push([Math.round(1000 * before / n) / 1000, d.del, d.add]);\n\
-    }\n\
     return out;\n\
   }\n\
   const clip = (s, n = 60) => { const t = flat(s); return t.length > n ? t.slice(0, n - 1) + '…' : t; };\n\
@@ -9719,8 +9683,8 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
     size: `\n\
-                    <span x-show=\"!r.held && barOf(r).text\" class=\"shrink-0 whitespace-nowrap text-base tabular-nums text-base-content/50\" data-docs-size\n\
-                          :data-title-tip=\"barOf(r).tip\" x-text=\"barOf(r).text\"></span>`,\n\
+                    <span x-show=\"!r.held && mainSize(r).text\" class=\"shrink-0 whitespace-nowrap text-base tabular-nums text-base-content/50\" data-docs-size\n\
+                          :data-title-tip=\"mainSize(r).tip\" x-text=\"mainSize(r).text\"></span>`,\n\
   };\n\
 \n\
 \n\
@@ -9844,7 +9808,7 @@ ${SESSIONS('ml-[1.625rem]')}\n\
  \n\
 \n\
 \n\
-    landed: {}, spots: {}, sessOpen: '',\n\
+    landed: {}, sessOpen: '',\n\
  \n\
  \n\
     unreadHolds: [], unreadMatters: [], mattersErr: '', lost: [],\n\
@@ -10461,7 +10425,7 @@ ${ROWS('h')}\n\
     async readLanded(fresh) {\n\
       let kept = {};\n\
       try { kept = JSON.parse(localStorage.getItem(LANDED_KEY) || '{}') || {}; } catch {}\n\
-      const docs = new Map(), out = {}, spotsKept = {};\n\
+      const docs = new Map(), out = {};\n\
       for (const c of this.calls) {\n\
         const f = parse(c.file);\n\
         if (c.new || !(c.edits || []).length) continue;\n\
@@ -10472,31 +10436,27 @@ ${ROWS('h')}\n\
       const todo = [];\n\
       for (const [k, d] of docs) {\n\
         const sha = SHAS.get(k) || '', was = kept[k];\n\
-        if (!fresh && sha && was?.sha === sha && d.calls.every((c) => Array.isArray(was.calls?.[c.id]) && Array.isArray(was.spots?.[c.id]))) {\n\
-          for (const c of d.calls) { if (was.calls[c.id].length) out[c.id] = was.calls[c.id]; spotsKept[c.id] = was.spots[c.id]; }\n\
+        if (!fresh && sha && was?.sha === sha && d.calls.every((c) => Array.isArray(was.calls?.[c.id]))) {\n\
+          for (const c of d.calls) if (was.calls[c.id].length) out[c.id] = was.calls[c.id];\n\
         } else todo.push([k, d, sha]);\n\
       }\n\
       if (Object.keys(out).length) this.landed = { ...this.landed, ...out };\n\
-      if (Object.keys(spotsKept).length) this.spots = { ...this.spots, ...spotsKept };\n\
       const next = {};\n\
       for (const [k, v] of Object.entries(kept)) if (docs.has(k)) next[k] = v;\n\
-      let batchGot = {}, batchSpots = {}, gotDirty = false, spotsDirty = false;\n\
+      let batchGot = {}, gotDirty = false;\n\
       const flush = () => {\n\
         if (gotDirty) { this.landed = { ...this.landed, ...batchGot }; batchGot = {}; gotDirty = false; }\n\
-        if (spotsDirty) { this.spots = { ...this.spots, ...batchSpots }; batchSpots = {}; spotsDirty = false; }\n\
       };\n\
       const one = async ([k, d, sha]) => {\n\
         const got = await this.reading(d.path, () => window.GH.found(new window.GH({ token: this.token, repo: d.repo, ref: 'main' }).get(d.path)));\n\
         if (!got) return;\n\
         const text = got.text;\n\
-        const calls = {}, spotsForDoc = {};\n\
+        const calls = {};\n\
         for (const c of d.calls) {\n\
           calls[c.id] = landedEdits(text, c.edits);\n\
-          const sp = editSpots(text, c.edits);\n\
-          batchSpots[c.id] = sp; spotsForDoc[c.id] = sp; spotsDirty = true;\n\
           if (calls[c.id].length) { batchGot[c.id] = calls[c.id]; gotDirty = true; }\n\
         }\n\
-        if (sha) next[k] = { sha, calls, spots: spotsForDoc };\n\
+        if (sha) next[k] = { sha, calls };\n\
       };\n\
       for (let i = 0; i < todo.length; i += 4) {\n\
         await Promise.all(todo.slice(i, i + 4).map(one));\n\
@@ -10699,39 +10659,13 @@ ${ROWS('h')}\n\
       return { authors, authorMarks,\n\
                authorTip: found?.tip || 'File contributors unknown: no commit attribution is indexed.' };\n\
     },\n\
- \n\
 \n\
-    get barMax() {\n\
-      const k = [this.queried, this.picks.repo, this.picks.program, this.picks.author];\n\
-      if (memo.bk && k.every((x, i) => x === memo.bk[i])) return memo.bm;\n\
-      let max = 0;\n\
-      for (const r of this.shown) max = Math.max(max, (r.words || 0) + (r.held ? r.delta.add : 0));\n\
-      memo.bk = k; memo.bm = max;\n\
-      return max;\n\
-    },\n\
  \n\
- \n\
- \n\
-\n\
-\n\
-    barOf(r) {\n\
-      const main = r.words, max = this.barMax;\n\
-      if (main == null || !max) return { w: 0, kept: 0, del: 0, add: 0, segs: [], text: '', tip: r.held && r.delta.isNew ? 'Not on main yet' : 'Size not indexed' };\n\
-      const del = r.held ? Math.min(r.delta.del, main) : 0, add = r.held ? r.delta.add : 0, total = main + add || 1;\n\
-      const pct = (n) => Math.round(1000 * n / total) / 10;\n\
-      const w = Math.max(4, Math.round(1000 * (main + add) / max) / 10), on = (n) => Math.round(10 * w * n / 100) / 10;\n\
-      const segs = [], spots = r.held ? this.spots[r.id] : null;\n\
-      if (spots?.length) {\n\
-        for (const [at, out, inn] of spots) {\n\
-          const l = pct(at * main);\n\
-          if (out) segs.push({ l: on(l), w: on(pct(Math.min(out, main))), add: false });\n\
-          if (inn) segs.push({ l: on(l + pct(Math.min(out, main))), w: on(pct(inn)), add: true });\n\
-        }\n\
-      } else {\n\
-        if (del) segs.push({ l: on(pct(main - del)), w: on(pct(del)), add: false });\n\
-        if (add) segs.push({ l: on(pct(main)), w: on(pct(add)), add: true });\n\
-      }\n\
-      return { w, kept: pct(main - del), del: pct(del), add: pct(add), segs, text: window.Traffic.fmtCount(main),\n\
+    mainSize(r) {\n\
+      const main = r.words;\n\
+      if (main == null) return { text: '', tip: r.held && r.delta.isNew ? 'Not on main yet' : 'Size not indexed' };\n\
+      const del = r.held ? Math.min(r.delta.del, main) : 0, add = r.held ? r.delta.add : 0;\n\
+      return { text: window.Traffic.fmtCount(main),\n\
                tip: main.toLocaleString('en-US') + ' words on main' + (del || add ? '; this call takes ' + del + ' out and puts ' + add + ' in' : '') };\n\
     },\n\
 \n\
@@ -11102,7 +11036,7 @@ ${ROWS('h')}\n\
    };\n\
   }));\n\
 \n\
-  window.DocsHeld = { parse, kindOf, folderBranch, linkTargets, landedEdits, editSpots, mdLine };\n\
+  window.DocsHeld = { parse, kindOf, folderBranch, linkTargets, landedEdits, mdLine };\n\
 })();\n\
 ",
   "lib/alpineComponents/drag-splitter.js": " \n\
@@ -11995,7 +11929,6 @@ document.addEventListener('alpine:init', function() {\n\
       activity: {},\n\
       activityLoading: false,\n\
       activityReadError: '',\n\
-      stagingBranch: '',\n\
 \n\
 \n\
 \n\
@@ -12091,7 +12024,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
       sessionTopicsDoc: null, _topicsSha: '',\n\
-      _topicSizeMode: '',\n\
  \n\
  \n\
  \n\
@@ -12571,7 +12503,6 @@ document.addEventListener('alpine:init', function() {\n\
       get paneFill(){ return !!paneOf(this.tab)?.fill || this.sessionsFill; },\n\
       get isActivityTab(){ return !!paneOf(this.tab); },\n\
       get listsSeen(){ return !!window.__app?.listsSeen; },\n\
-      get stagedCount(){ return (Alpine.store('browser')?.stage || []).length; },\n\
 \n\
  \n\
 \n\
@@ -12826,10 +12757,6 @@ document.addEventListener('alpine:init', function() {\n\
             ...(e.openPRs || []).map(p => p.head), ...(e.branchPRs || []).map(p => p.head)].filter(Boolean))]]));\n\
       },\n\
  \n\
-\n\
-      refreshActivity(){ window.__app?.refreshActivity?.(); },\n\
-\n\
- \n\
       takeSessions(cache){\n\
         const again = this.sessionRows_.length;\n\
 \n\
@@ -12893,143 +12820,6 @@ document.addEventListener('alpine:init', function() {\n\
         this._openCard = { pane: 'outline', find: '', topic };\n\
         this.openSessionDetail(row);\n\
       },\n\
-\n\
- \n\
-\n\
-\n\
-      hoverSessionTopicCard(row, t, ev){\n\
-        const shell = window.__app;\n\
-        if (!shell?.finePointer) return;\n\
-        const el = ev?.currentTarget;\n\
-        this.cancelRowCardClose();\n\
-        const key = 'session:' + row.id + ':topic:' + t.topic;\n\
-        if (this.rowCard?.key === key) return;\n\
-        this._fcOpenT = setTimeout(() => {\n\
-          if (this.rowCard?.key !== key) this.openSessionTopicCard(row, t, el);\n\
-        }, shell.HOVER_OPEN_MS);\n\
-      },\n\
-      topicBadge(t){\n\
-        return (t && t.turns) ? String(t.turns) : '';\n\
-      },\n\
-      get topicSizeMode(){\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-        return this._topicSizeMode || new URLSearchParams(location.search).get('topicSize') || window.__topicSizeMode || 'chrono-rail';\n\
-      },\n\
-      sessionTotalTurns(row){\n\
-        if (typeof row?.turn_count === 'number' && row.turn_count > 0) return row.turn_count;\n\
-        if (typeof row?.topicTurnCount === 'number' && row.topicTurnCount > 0) return row.topicTurnCount;\n\
-        const agenda = row?.topicAgenda || [];\n\
-        let maxTurn = 0;\n\
-        for (const seg of agenda) {\n\
-          if (typeof seg.end === 'number') maxTurn = Math.max(maxTurn, seg.end);\n\
-        }\n\
-        if (maxTurn > 0) return maxTurn + 1;\n\
-        const items = this.sessionTopicItems?.(row) || [];\n\
-        const sumTurns = items.reduce((acc, it) => acc + (it.turns || 0), 0);\n\
-        return Math.max(1, sumTurns);\n\
-      },\n\
-      topicTicksPath(n){\n\
-        const count = Math.min(8, n || 0);\n\
-        const path = [];\n\
-        for (let i = 0; i < count; i++) {\n\
-          path.push(`M ${i * 4 + 1} 1 L ${i * 4 + 1} 9`);\n\
-        }\n\
-        return path.join(' ');\n\
-      },\n\
-      sessionTopicDataBarStyle(row, t){\n\
-        if (!t || !t.turns || (this.topicSizeMode !== 'databar' && this.topicSizeMode !== 'databar-num')) return 'display: none;';\n\
-        const items = this.sessionTopicItems(row);\n\
-        const maxTurns = Math.max(1, ...items.map(x => x.turns || 0));\n\
-        const pct = Math.max(12, Math.min(85, Math.round((t.turns / maxTurns) * 75)));\n\
-        return `left: 22px; width: calc(${pct}% - 22px);`;\n\
-      },\n\
-      sessionTopicChronoPath(row, t){\n\
-        const spans = t.spans || [];\n\
-        const N = this.sessionTotalTurns(row);\n\
-        if (!spans.length) {\n\
-          if (!t.turns) return '';\n\
-          const pct = Math.min(100, Math.max(1, (t.turns / N) * 100));\n\
-          const r = Math.min(2, pct / 2);\n\
-          const rw = pct - 2 * r;\n\
-          return `M ${r} 2 h ${rw} a ${r} ${r} 0 0 1 ${r} ${r} v ${16 - 2 * r} a ${r} ${r} 0 0 1 -${r} ${r} h -${rw} a ${r} ${r} 0 0 1 -${r} -${r} v -${16 - 2 * r} a ${r} ${r} 0 0 1 ${r} -${r} Z`;\n\
-        }\n\
-        return spans.map(([start, end]) => {\n\
-          const x = (start / N) * 100;\n\
-          const w = ((end - start + 1) / N) * 100;\n\
-          const r = Math.min(2, w / 2);\n\
-          const rw = w - 2 * r;\n\
-          return `M ${x + r} 2 h ${rw} a ${r} ${r} 0 0 1 ${r} ${r} v ${16 - 2 * r} a ${r} ${r} 0 0 1 -${r} ${r} h -${rw} a ${r} ${r} 0 0 1 -${r} -${r} v -${16 - 2 * r} a ${r} ${r} 0 0 1 ${r} -${r} Z`;\n\
-        }).join(' ');\n\
-      },\n\
-      sessionTopicChronoTicksPath(row, t){\n\
-        const spans = t.spans || [];\n\
-        if (!spans.length) return '';\n\
-        const N = this.sessionTotalTurns(row);\n\
-        const paths = [];\n\
-        for (const [start, end] of spans) {\n\
-          for (let turn = start; turn <= end; turn++) {\n\
-            const x = Math.max(0.5, Math.min(99.5, ((turn + 0.5) / N) * 100));\n\
-            paths.push(`M ${x} 2.5 L ${x} 17.5`);\n\
-          }\n\
-        }\n\
-        return paths.join(' ');\n\
-      },\n\
-      sessionTopicLabel(t){\n\
-        if (!t) return '';\n\
-        if (t.minor) {\n\
-          const turns = t.turns || 1;\n\
-          const unit = turns === 1 ? '1 turn aside' : turns + ' turns aside';\n\
-          return `Other · ${unit}`;\n\
-        }\n\
-        return t.topic;\n\
-      },\n\
-\n\
-\n\
-      sessionTopicHopPaths(row){\n\
-        const items = this.sessionTopicItems(row);\n\
-        if (!items || items.length <= 1) return '';\n\
-        const agenda = row.topicAgenda || [];\n\
-        if (!agenda.length) return '';\n\
-\n\
-        const H = 24;\n\
-        const xEdge = 0;\n\
-        const topicMap = new Map();\n\
-        items.forEach((item, idx) => {\n\
-          topicMap.set(item.topic.toLowerCase(), idx);\n\
-        });\n\
-\n\
-        const visits = [];\n\
-        for (const s of agenda) {\n\
-          if (s.minor) continue;\n\
-          const idx = topicMap.get((s.topic || '').toLowerCase());\n\
-          if (idx !== undefined && (visits.length === 0 || visits[visits.length - 1] !== idx)) {\n\
-            visits.push(idx);\n\
-          }\n\
-        }\n\
-\n\
-        if (visits.length <= 1) return '';\n\
-\n\
-        const hops = [];\n\
-        for (let k = 1; k < visits.length; k++) {\n\
-          const from = visits[k - 1];\n\
-          const to = visits[k];\n\
-          if (to < from) {\n\
-            const yFrom = from * H + 12;\n\
-            const yTo = to * H + 12;\n\
-            const dist = Math.abs(from - to);\n\
-            const bow = Math.min(10, 6 + dist * 1.0);\n\
-            const xCtrl = xEdge - bow;\n\
-            hops.push(`M ${xEdge} ${yFrom} C ${xCtrl} ${yFrom - 4}, ${xCtrl} ${yTo + 4}, ${xEdge} ${yTo}`);\n\
-          }\n\
-        }\n\
-        return hops.join(' ');\n\
-      },\n\
-      refreshSessions(){ window.__app?.refreshSessions?.(); },\n\
-\n\
       loadRouteJoin(){\n\
         const shell = window.__app;\n\
         if (!shell?.loadRouteJoin || (shell.routeJoinTried && shell.routeJoinRef === shell.routesRef)) return;\n\
@@ -13079,16 +12869,6 @@ document.addEventListener('alpine:init', function() {\n\
       branchPages(row){\n\
         if (!window.GuideRender?.pageTargets || !row || !(row.pages || []).length) return [];\n\
         return window.GuideRender.pageTargets(row.repo, row.name, row.pages, this.showingOf(row.repo));\n\
-      },\n\
-\n\
-\n\
-\n\
-\n\
-      PAGE_CHIPS_SHOWN: 3,\n\
-      branchPageStrip(row){\n\
-        const all = this.branchPages(row);\n\
-        return { chips: all.slice(0, this.PAGE_CHIPS_SHOWN),\n\
-                 more: Math.max(0, all.length - this.PAGE_CHIPS_SHOWN) };\n\
       },\n\
 \n\
 \n\
@@ -14845,59 +14625,6 @@ document.addEventListener('alpine:init', function() {\n\
         const unPrefixed = window.AssistantMark.shortBranch(s);\n\
         return unPrefixed.split('/').pop() || unPrefixed;\n\
       },\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-      branchKey(repo, name){ return repo + '\\0' + name; },\n\
-      async stageBranchDiff(repo, name, def){\n\
-        if (!window.__app || !window.StageLink) return;\n\
-        const toast = window.Alpine.store('toast');\n\
-        this.stagingBranch = this.branchKey(repo, name);\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo });\n\
-          const paths = await this.changedPaths(gh, def, name);\n\
-          if (!paths.length){\n\
- \n\
- \n\
-            toast?.('git-merge', name + ' is already in ' + (def || 'main') + ' (nothing to stage)', 'alert-info', 3200);\n\
-            return;\n\
-          }\n\
-          const s = window.Alpine.store('browser');\n\
-          const existing = s.stage || [];\n\
-          const seen = new Set(existing.map(it => window.StageLink.fmtItem({ repo: it.repo, ref: it.ref || '', path: it.path })));\n\
-          const fresh = paths.map(p => ({ repo, ref: name, path: p }))\n\
-                             .filter(r => !seen.has(window.StageLink.fmtItem(r)));\n\
-          s.stage = [...existing, ...fresh];\n\
-          window.__app.goStage();\n\
-          const added = fresh.length, dup = paths.length - added;\n\
-          toast?.('stack', 'Staged ' + window.plural(added, 'file') + ' from ' + name +\n\
-                  (dup ? ' (' + dup + ' already staged)' : ''), 'alert-success', 3000);\n\
-        } catch(e){\n\
-          toast?.('warning-circle', 'Compare failed: ' + (e?.message || e), 'alert-warning', 3800);\n\
-        } finally { this.stagingBranch = ''; }\n\
-      },\n\
-      isStaging(repo, name){ return this.stagingBranch === this.branchKey(repo, name); },\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-      async changedPaths(gh, def, name){\n\
-        const pick = d => (d.files || []).filter(f => f.status !== 'removed').map(f => f.filename);\n\
-        try {\n\
-          return pick(await gh.compare(def || 'main', name));\n\
-        } catch(e){\n\
-          if (e?.status !== 404) throw e;\n\
-          const commits = await gh.req('commits?sha=' + encodeURIComponent(name) + '&per_page=50');\n\
-          const from = commits[commits.length - 1]?.parents?.[0]?.sha;\n\
-          return from ? pick(await gh.compare(from, name)) : [];\n\
-        }\n\
-      },\n\
       commitsUrl(repo, name){ return window.RepoAddress.github.commits(repo, name); },\n\
       prUrl(repo, n){ return window.RepoAddress.github.pull(repo, n); },\n\
 \n\
@@ -14961,32 +14688,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
         return n ? { n, added: 0, changed: 0, removed: 0, renamed: 0,\n\
                      additions: 0, deletions: 0, split: false } : null;\n\
-      },\n\
-      fileCount(row){ return this.fileStats(row)?.n ?? null; },\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-      filesTitle(row){\n\
-        const f = this.fileStats(row);\n\
-        const out = [];\n\
-        if (f) {\n\
-          const num = (v) => v.toLocaleString();\n\
-          out.push(window.plural(f.n, 'file') + ' changed against ' + (row.def || 'the default branch'));\n\
-          if (f.split !== false) {\n\
-            const parts = [];\n\
-            if (f.changed) parts.push(num(f.changed) + ' changed'\n\
-              + (f.renamed ? ' (' + num(f.renamed) + ' renamed)' : ''));\n\
-            if (f.added) parts.push(num(f.added) + ' new');\n\
-            if (f.removed) parts.push(num(f.removed) + ' removed');\n\
-            if (parts.length) out.push('  ' + parts.join(', '));\n\
-            if (f.additions || f.deletions) out.push('  +' + num(f.additions) + ' -' + num(f.deletions) + ' lines');\n\
-          }\n\
-        }\n\
-        if (row?.nUnique) out.push(this.verdictTitle(row));\n\
-        else out.push('Open the files on this branch.');\n\
-        return out.join('\\n');\n\
       },\n\
 \n\
  \n\
@@ -18485,9 +18186,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
               <div x-show=\"!hosted\" class=\"flex items-center gap-1\"\n\
                    :class=\"fill && 'sticky top-0 z-10 -mx-3 -mt-2 px-3 py-1.5 bg-base-200 border-b border-base-300'\">\n\
 \n\
@@ -19567,14 +19265,13 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
 \n\
  \n\
-        if (this.read && this.fill) return '-mx-3 px-2 py-1 bg-base-100';\n\
-        if (this.read) return '-mx-3 px-2 py-1 max-h-[70vh] overflow-auto bg-base-100';\n\
+        if (this.read) return '-mx-3 px-2 py-1 bg-base-100';\n\
         return 'border border-base-200 rounded max-h-[70vh] overflow-auto bg-base-100 p-2';\n\
       },\n\
 \n\
@@ -29028,11 +28725,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
       loadTodos(reg){ return this.loadBuiltIn(TODO_PATH, reg); },\n\
-      async reloadTodos(){\n\
-        if (!this.hasToken()) return;\n\
-        const reg = this.regGH();\n\
-        await this.loadTodos(reg);\n\
-      },\n\
 \n\
 \n\
       isHot(it){\n\
@@ -29365,11 +29057,6 @@ document.addEventListener('alpine:init', function() {\n\
       get jotIds(){ return this.jotPile.map(r => r.id); },\n\
 \n\
       loadJots(reg){ return this.loadBuiltIn(JOT_PATH, reg); },\n\
-      async reloadJots(){\n\
-        if (!this.hasToken()) return;\n\
-        const reg = this.regGH();\n\
-        await this.loadJots(reg);\n\
-      },\n\
  \n\
       get jotPile(){\n\
         return [...this.jotItems].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));\n\
@@ -29932,11 +29619,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
       loadPins(reg){ return this.loadBuiltIn(PIN_PATH, reg); },\n\
-      async reloadPins(){\n\
-        if (!this.hasToken()) return;\n\
-        const reg = this.regGH();\n\
-        await this.loadPins(reg);\n\
-      },\n\
  \n\
 \n\
  \n\
@@ -38403,7 +38085,6 @@ function registerMapProjects() {\n\
 \n\
  \n\
       researchTrees: {}, researchLeft: null,\n\
-      validResearchEntry(r){ return window.WorkDeclarations.validResearch(r); },\n\
 \n\
  \n\
 \n\
@@ -38495,7 +38176,6 @@ function registerMapProjects() {\n\
       },\n\
       researchDate(r){ return (r.path.match(/(\\d{4}-\\d{2}-\\d{2})/) || [])[1] || ''; },\n\
 \n\
-\n\
       probeHref(r){\n\
         return this.componentDemoUrl({ path: 'pages/probe.html', query: 'src=' + encodeURIComponent(r.repo + (r.ref && r.ref !== 'main' ? '@' + r.ref : '') + ':' + r.path) });\n\
       },\n\
@@ -38504,11 +38184,6 @@ function registerMapProjects() {\n\
         return this.openFileDeck(rows.map(a => ({ path: a.repo === this.hub() ? a.path : a.repo + '@' + a.ref + ':' + a.path, subject: a.label })),\n\
           rows.findIndex(a => a.repo === r.repo && a.path === r.path), { key: 'research:' + rows.map(a => a.repo + '@' + a.ref + ':' + a.path).join('|'),\n\
             icon: 'ph-magnifying-glass', label: d => ({ title: d.subject }) });\n\
-      },\n\
-      isResearchDocument(repo, path){\n\
-        if (/(^|\\/)(research|probes)\\//.test(path)) return true;\n\
-        return this.researchAccounts.some(r => r.repo === repo && (path === r.path ||\n\
-          (/\\/README\\.md$/i.test(r.path) && path.startsWith(r.path.slice(0, -9)))));\n\
       },\n\
     };\n\
   });\n\
@@ -40296,10 +39971,9 @@ function registerMapRegistries() {\n\
         }\n\
         return r.registries.map(reg => {\n\
           const decls = byReg.get(reg.id) || [];\n\
-          const kinds = this.propsReg?.kinds;\n\
           return {\n\
             ...reg,\n\
-            decls: decls.map(d => ({ ...d, textKind: kinds?.get(d.property)?.kind || '' })),\n\
+            decls,\n\
             nClosed: decls.filter(d => Array.isArray(d.values)).length,\n\
             nValue: decls.filter(d => d.required === 'value').length,\n\
             nCounted: decls.filter(d => d.required === 'counted').length,\n\
@@ -48209,7 +47883,6 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
  \n\
 \n\
     const parts = new Map(), opening = new Map(), seated = new Map();\n\
-    const TEXT_FIELDS = 'docs/text-fields.csv';\n\
     const REREAD = opts.host ? 'Re-read this section' : 'Re-read this tab';\n\
  \n\
  \n\
@@ -49286,13 +48959,9 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
       loadPropsReg(){\n\
         return this.readOnce('propsReg', 'props', 'Registries', async () => {\n\
-          const [reg, prop, vocab, prose] = await this.hubRows(PROPS_MANIFEST, PROPS_DECLS, PROPS_VOCAB, TEXT_FIELDS);\n\
+          const [reg, prop, vocab] = await this.hubRows(PROPS_MANIFEST, PROPS_DECLS, PROPS_VOCAB);\n\
           if (!reg.length) throw new Error('no registries table');\n\
-\n\
-          const kinds = new Map();\n\
-          for (const t of prose) for (const name of [t.field, ...String(t.instead_of || '').split(',').map(a => a.trim())])\n\
-            if (name && !kinds.has(name)) kinds.set(name, { kind: t.field, gloss: t.gloss });\n\
-          return Object.freeze({ vocab, kinds, properties: prop.map(p => ({ ...p, values: p.values ? window.Csv.list(p.values) : null })),\n\
+          return Object.freeze({ vocab, properties: prop.map(p => ({ ...p, values: p.values ? window.Csv.list(p.values) : null })),\n\
             registries: reg.map(r => ({ ...r, file: r.path, renders_in: window.Csv.list(r.renders_in) })) });\n\
         });\n\
       },\n\
@@ -61086,8 +60755,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
  \n\
-\n\
- \n\
  \n\
 \n\
  \n\
@@ -61106,8 +60773,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -61286,8 +60951,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       boxHeight: '100dvh',\n\
       compact: !!o.compact,\n\
-      fixedFind: !!o.fixedFind,\n\
-      matchNote: String(o.matchNote || ''),\n\
       facts: o.facts || null,\n\
  \n\
 \n\
@@ -61726,7 +61389,7 @@ document.addEventListener('alpine:init', function() {\n\
                 </button>\n\
               </div>\n\
             </template>\n\
-            <template x-if=\"compact && !fixedFind\">\n\
+            <template x-if=\"compact\">\n\
             <form @submit.prevent=\"submitFind()\"\n\
                   class=\"w-full min-w-0 flex items-center gap-1\" role=\"search\" aria-label=\"Find in conversation\">\n\
               <label class=\"input input-sm flex items-center gap-2 min-w-0 grow\">\n\
@@ -62090,7 +61753,7 @@ document.addEventListener('alpine:init', function() {\n\
           <div x-show=\"pane === 'outline' && findQuery\" x-cloak data-session-find\n\
                class=\"min-w-0 pb-3 min-h-0 grow overflow-y-auto overscroll-contain\">\n\
             <div class=\"flex items-center gap-2 py-2 text-sm text-base-content/65\" role=\"status\" aria-live=\"polite\">\n\
-              <span x-text=\"findResult.hits.length ? window.plural(findResult.occurrenceTotal, 'occurrence') + ' · ' + window.plural(findResult.total, 'passage') + ' · ' + window.plural(findResult.hits.length, 'exchange') : matchNote || 'No matching discussion'\"></span>\n\
+              <span x-text=\"findResult.hits.length ? window.plural(findResult.occurrenceTotal, 'occurrence') + ' · ' + window.plural(findResult.total, 'passage') + ' · ' + window.plural(findResult.hits.length, 'exchange') : 'No matching discussion'\"></span>\n\
               <span x-show=\"findResult.hits.length\" class=\"ml-auto shrink-0 whitespace-nowrap font-mono tabular-nums\"\n\
                     x-text=\"findResult.hits.length ? (findAt + 1) + ' / ' + findResult.hits.length : ''\"></span>\n\
             </div>\n\
@@ -62506,9 +62169,6 @@ document.addEventListener('alpine:init', function() {\n\
         return [t.area, kind, spans.join(', '), t.state && 'Ended on: ' + t.state.line, status].filter(Boolean).join('. ');\n\
       },\n\
  \n\
- \n\
- \n\
-      get hasTurns() { return this.geminiDetail.rows.length > 0; },\n\
 \n\
 \n\
       get measured() {\n\
@@ -62807,31 +62467,10 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
-\n\
       get geminiDetail() {\n\
         const g = this.gemini;\n\
-        if (!g) return { rows: [], lines: [] };\n\
+        if (!g) return { lines: [] };\n\
         const r = this.record, t = this.topics;\n\
-        const prompts = Array.isArray(r.prompts) ? r.prompts : [];\n\
-        const turns = g.perTurn ? t.turns : [];\n\
-        const byTurn = new Map(turns.filter(Boolean).map((u) => [u.turn, u]));\n\
- \n\
- \n\
-\n\
-        const at = (i) => g.aligned ? Date.parse(prompts[i]?.at) : NaN;\n\
-        const stretch = (i) => {\n\
-          const t0 = at(i);\n\
-          if (Number.isNaN(t0) || (i > 0 && !(t0 - at(i - 1) > 2 * 3600e3))) return '';\n\
-          return dayOf(t0) + ' · ' + clockOf(t0);\n\
-        };\n\
-        const rows = !g.perTurn ? [] : Array.from({ length: Math.max(g.asked, g.covered) }, (_, i) => {\n\
-          const x = byTurn.get(i) || null;\n\
-          const mark = i >= g.covered ? 'after' : x && x.summary ? 'done' : 'skipped';\n\
-          return { n: i + 1, mark, head: stretch(i),\n\
-                   text: mark === 'done' ? (x.headline || x.summary)\n\
-                       : mark === 'skipped' ? 'not summarized: skipped on both tries'\n\
-                       : 'said after Gemini read the record' };\n\
-        });\n\
         const when = (iso) => {\n\
           const d = new Date(iso);\n\
           if (!iso || Number.isNaN(d.getTime())) return '';\n\
@@ -62847,7 +62486,7 @@ document.addEventListener('alpine:init', function() {\n\
           g.moved && 'the record has moved since: it now ends at ' + when(r.ended),\n\
           drawn && 'topics drawn from ' + drawn,\n\
         ].filter(Boolean);\n\
-        return { rows, lines };\n\
+        return { lines };\n\
       },\n\
 \n\
 \n\
@@ -63057,13 +62696,6 @@ document.addEventListener('alpine:init', function() {\n\
         this.findCopyError = '';\n\
         this.findResult = window.sessionRender?.find?.(this.record, query)\n\
           || { terms: [], hits: [], total: 0, occurrenceTotal: 0, matchedTerms: [], allTerms: false };\n\
-        if (this.record && typeof o.onMatches === 'function') {\n\
-          const result = this.findResult;\n\
-          try {\n\
-            o.onMatches({ exchanges: result.hits.length, passages: result.total,\n\
-              occurrences: result.occurrenceTotal, matchedTerms: [...result.matchedTerms], allTerms: result.allTerms });\n\
-          } catch (e) { window.__note?.(e, { where: WHERE, why: 'The list does not show how many places match' }); }\n\
-        }\n\
         if (notify && typeof o.onFind === 'function') o.onFind(query);\n\
         if (!this.compact && this.pane === 'turns') this.$nextTick(() => this.mountTurns());\n\
       },\n\
@@ -64710,16 +64342,13 @@ document.addEventListener('alpine:init', function() {\n\
           await this.ready();\n\
           if (!window.sessionRender) throw new Error('the session renderer did not load');\n\
           const parent = window.swipeDeck?.top?.() || null;\n\
-          const deck = await window.sessionRender.open(this.record, {\n\
+          await window.sessionRender.open(this.record, {\n\
             ...(Number.isInteger(at) ? { start: at } : {}),\n\
             ...(this.findQuery ? { find: this.findQuery } : {}),\n\
             ...(parent ? { parent } : {}),\n\
  \n\
             ...(window.TurnViews ? { marks: (i) => { const calls = this.openCallsByTurn(); return this.turnMarks(i, calls.get(i) || 0); } } : {}),\n\
           });\n\
-          if (typeof o.onOpen === 'function') {\n\
-            try { o.onOpen(deck); } catch (e) { window.__note?.(e, { where: WHERE, why: 'The address does not follow the turn on screen' }); }\n\
-          }\n\
         } catch (e) {\n\
           this.err = e?.message || String(e);\n\
         } finally { this.deckOpening = false; }\n\
@@ -65754,7 +65383,7 @@ document.addEventListener('alpine:init', function() {\n\
                           data-title-tip=\"Attach a local file (or drop one anywhere on this view)\">\n\
                     <i class=\"ph ph-paperclip text-xl\"></i>\n\
                   </button>\n\
-                  <button @click=\"pasteIn()\" class=\"btn btn-square btn-ghost btn-sm hover:text-primary\"\n\
+                  <button @click=\"window.__app?.pasteAnywhere()\" class=\"btn btn-square btn-ghost btn-sm hover:text-primary\"\n\
                           data-title-tip=\"Paste the clipboard as a staged file (or as refs, one per line)\">\n\
                     <i class=\"ph ph-clipboard-text text-xl\"></i>\n\
                   </button>\n\
@@ -65795,7 +65424,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-                <button x-show=\"!items.length && !dictOpen && !offers.length\" @click=\"pasteIn()\"\n\
+                <button x-show=\"!items.length && !dictOpen && !offers.length\" @click=\"window.__app?.pasteAnywhere()\"\n\
                         class=\"block w-full border border-dashed border-base-300 rounded-lg px-3 py-4 text-center text-base text-base-content/50 cursor-pointer transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-base-content/70\">\n\
                   Paste here, drop a file anywhere, or use Add below.\n\
                 </button>\n\
@@ -66678,32 +66307,6 @@ document.addEventListener('alpine:init', function() {\n\
           return;\n\
         }\n\
         this.$nextTick(() => this.view(it));\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-      async pasteIn() {\n\
-        if (window.__app?.pasteAnywhere) return window.__app.pasteAnywhere();\n\
-        const toast = Alpine.store('toast');\n\
-        try {\n\
-          const { added } = await window.StageIntake.takeClipboard();\n\
-          if (!added.length) return toast('clipboard-text', 'Nothing came off the clipboard', 'alert-info', 2500);\n\
-          toast('success', added.length > 1 ? 'Staged ' + added.length + ' refs'\n\
-                                            : 'Staged ' + (added[0]?.name || 'the paste'), '', 3000);\n\
-        } catch (e) {\n\
-          toast('warning', 'Paste: ' + (e?.message || e), 'alert-error', 5000);\n\
-        }\n\
       },\n\
 \n\
 \n\
@@ -75651,7 +75254,7 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
                   <span x-show=\"!hosted\" class=\"flex min-w-0 items-center gap-1.5\"><i class=\"ph ph-file-text shrink-0\"></i><span class=\"break-all font-mono\" x-text=\"docPath\"></span></span>\n\
-                  <span x-show=\"c.new\" class=\"badge badge-success badge-sm\" x-text=\"docCount\"></span>\n\
+                  <span x-show=\"c.new\" class=\"badge badge-success badge-sm\">New</span>\n\
                   <span x-show=\"doc.filed\" class=\"opacity-70\" data-doc-filed>As filed</span>\n\
 \n\
 \n\
@@ -77769,11 +77372,6 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
         get docRows() { return /\\.csv$/i.test(this.docFile?.path || this.c?.file || ''); },\n\
-        get docCount() {\n\
-          const n = this.doc.dec.length, staged = this.doc.status.filter((x) => x === 'staged').length;\n\
-          if (this.c?.new) return 'New';\n\
-          return !n ? '' : (n === 1 ? '1 edit' : n + ' edits') + (staged ? ' · ' + (staged - this.docOpen) + ' of ' + staged + ' decided' : '');\n\
-        },\n\
         get docUnplaced() { return this.doc.status.map((x, i) => (x === 'staged' ? -1 : i)).filter((i) => i >= 0); },\n\
         docDecide(i, d) {\n\
           if (this.doc.status[i] !== 'staged' || this.done || this.busy) return;\n\
@@ -84659,17 +84257,13 @@ return (async () => {\n\
   }\n\
 \n\
 \n\
- \n\
-\n\
- \n\
 \n\
 \n\
- \n\
- \n\
  \n\
 \n\
 \n\
  \n\
+\n\
 \n\
   const proto = window.GH.prototype, { GH } = window, encodePath = GH.path;\n\
 \n\
@@ -84677,71 +84271,6 @@ return (async () => {\n\
   proto.getRaw = async function(path, opts = {}) {\n\
     const f = await this.bytes(path, { ...opts, ref: this.ref });\n\
     return { content: GH.toBase64(f.bytes), sha: f.sha, size: f.size };\n\
-  };\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-  proto.saveRaw = async function(path, content, message, branch) {\n\
-    const put = (sha) => {\n\
-      const body = { message, content };\n\
-      if (sha) body.sha = sha;\n\
-      if (branch) body.branch = branch;\n\
-      return this.req('contents/' + encodePath(path), { method: 'PUT', body: JSON.stringify(body) });\n\
-    };\n\
-    try {\n\
-      return await put();\n\
-    } catch (e) {\n\
-      if (e.status !== 409 && e.status !== 422) throw e;\n\
-\n\
-\n\
- \n\
-      const prevRef = this._ref, prevPinned = this._pinned, prevPaths = this._pathsOnly;\n\
-      let sha;\n\
-      try {\n\
-        if (branch) this.ref = branch;\n\
-        sha = (await this.getRaw(path, GH.FRESH)).sha;\n\
-      } finally {\n\
-        this._ref = prevRef; this._pinned = prevPinned; this._pathsOnly = prevPaths;\n\
-      }\n\
-      return put(sha);\n\
-    }\n\
-  };\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-  proto.copyTo = async function(dest, paths, opts = {}) {\n\
-    if (!dest || !dest.repo) throw new Error('copyTo needs a destination repo');\n\
-    const destGh = new this.constructor({ token: this.token, repo: dest.repo });\n\
-    destGh.ref = dest.ref || '';\n\
-    const dir = (dest.dir || '').replace(/^\\/+|\\/+$/g, '');\n\
-    const results = [];\n\
-    for (let i = 0; i < paths.length; i++) {\n\
-      const path = paths[i];\n\
-      const to = (dir ? dir + '/' : '') + path;\n\
-      opts.onProgress?.(i, paths.length, path, 'copying');\n\
-      let r;\n\
-      try {\n\
-        const src = await this.getRaw(path);\n\
-        const msg = opts.message || `Copy ${path} from ${this.repo}@${this.ref}`;\n\
-        await destGh.saveRaw(to, src.content, msg, dest.ref || '');\n\
-        r = { path, to, status: 'ok' };\n\
-      } catch (e) {\n\
-        r = { path, to, status: 'error', error: e.message || String(e) };\n\
-      }\n\
-      results.push(r);\n\
-      opts.onProgress?.(i + 1, paths.length, path, r.status);\n\
-    }\n\
-    return results;\n\
   };\n\
 \n\
  \n\
@@ -85362,7 +84891,6 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-\n\
 \n\
 \n\
  \n\
@@ -86183,16 +85711,10 @@ return (async () => {\n\
 \n\
  \n\
  \n\
- \n\
-  const announce = (name, cancelable) => {\n\
-    let claimed = false;\n\
-    const fire = (w) => {\n\
-      try { claimed = !w.dispatchEvent(new CustomEvent(name, { cancelable: !!cancelable })) || claimed; }\n\
-      catch { }\n\
-    };\n\
+  const announce = (name) => {\n\
+    const fire = (w) => { try { w.dispatchEvent(new CustomEvent(name)); } catch { } };\n\
     fire(window);\n\
     try { if (window.top && window.top !== window) fire(window.top); } catch { }\n\
-    return claimed;\n\
   };\n\
 \n\
   const emit = () => announce('annotate:change');\n\
@@ -86799,12 +86321,6 @@ return (async () => {\n\
  \n\
  \n\
 \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
  \n\
  \n\
   const targetFor = (r) => {\n\
@@ -86818,28 +86334,19 @@ return (async () => {\n\
     if (S.doc) paint();\n\
   };\n\
 \n\
-  const noteSelection = (opts = {}) => {\n\
+\n\
+ \n\
+  const noteSelection = () => {\n\
     let t = S.sel;\n\
     if (!t && S.doc) {\n\
-      let r = opts.range || null;\n\
-      if (!r) {\n\
-        const s0 = win() && win().getSelection();\n\
-        if (s0 && s0.rangeCount && !s0.isCollapsed) r = s0.getRangeAt(0);\n\
-      }\n\
-      const anc = r && r.commonAncestorContainer;\n\
-      const ancEl = anc && (anc.nodeType === 1 ? anc : anc.parentElement);\n\
-      if (ancEl && S.doc.body.contains(ancEl) && !ancEl.closest(`[${UI_ATTR}]`)) t = targetForRange(r);\n\
+      const s0 = win() && win().getSelection();\n\
+      if (s0 && s0.rangeCount && !s0.isCollapsed) t = targetFor(s0.getRangeAt(0));\n\
     }\n\
     if (!t) return false;\n\
     hideSelBtn();\n\
     setSelection(null);\n\
     endMode();\n\
-\n\
- \n\
-\n\
-\n\
-    beginDraft(t, t.quote.exact, undefined, { listen: opts.listen });\n\
-    if (opts.type) openEditor();\n\
+    beginDraft(t, t.quote.exact);\n\
     const s = win() && win().getSelection();\n\
     if (s) s.removeAllRanges();\n\
     return true;\n\
@@ -90115,19 +89622,11 @@ return (async () => {\n\
  \n\
  \n\
     setReading,\n\
- \n\
- \n\
 \n\
- \n\
-    goDictate, handoffText,\n\
+    goDictate,\n\
 \n\
  \n\
     _dockDictate: dockDictate, _closeDock: closeDock, DOCK_MIN,\n\
-\n\
- \n\
- \n\
- \n\
-    declaredKind,\n\
     get items() { return S.items.slice(); },\n\
     get enabled() { return !!S.ui; },\n\
  \n\
@@ -95261,7 +94760,6 @@ return (async () => {\n\
   const gz = async () => window.GzPayload ?? (await window.gh.load('kits/gz-payload.js'), window.GzPayload);\n\
   const gzip = codec('GZ64', 'gzip',\n\
     async bytes => (await gz()).gzip(bytes), async bytes => (await gz()).gunzipBytes(bytes));\n\
-  gzip.sizeOf = async text => (await (await gz()).gzip(text)).length;\n\
 \n\
 \n\
   let acornMod;\n\
@@ -98428,7 +97926,6 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
  \n\
 \n\
 (() => {\n\
@@ -98633,26 +98130,6 @@ return (async () => {\n\
     return rec;\n\
   };\n\
 \n\
-\n\
-\n\
- \n\
-  const notesFrom = (rec, base) => {\n\
-    const starts = [0];\n\
-    for (let i = 0; i < base.length; i++) if (base.charCodeAt(i) === 10) starts.push(i + 1);\n\
-    const lineStart = (n) => starts[Math.min(Math.max(n, 1), starts.length) - 1] || 0;\n\
-    const seed = (r) => {\n\
-      if (r.unplaced) return { o: null, e: null };\n\
-      const o = r.lines ? lineStart(r.lines.start) : r.after != null ? lineStart(r.after + 1) : 0;\n\
-      return r.lines ? { o, e: o + r.anchor.exact.length } : { o, e: o };\n\
-    };\n\
-    const notes = (rec.notes || []).map((r) => ({ id: r.id, at: r.at, ...seed(r),\n\
-      exact: r.anchor.exact, prefix: r.anchor.prefix, suffix: r.anchor.suffix, text: r.text }));\n\
- \n\
- \n\
-    const placed = refind(notes.filter((n) => n.o != null), base);\n\
-    return notes.map((n) => (n.o == null ? n : placed.shift()));\n\
-  };\n\
-\n\
  \n\
  \n\
 \n\
@@ -98728,7 +98205,7 @@ return (async () => {\n\
       + ' and open a PR for anything you change.\\n\\n' + markdown(rec);\n\
   };\n\
 \n\
-  window.DictateRecord = { KIND, newId, stamp, quote, make, place, refresh, rebase, refind, build, notesFrom, markdown, prompt };\n\
+  window.DictateRecord = { KIND, newId, stamp, quote, make, place, refresh, rebase, refind, build, markdown, prompt };\n\
 })();\n\
 ",
   "lib/kits/dictate.js": "\n\
@@ -101695,20 +101172,6 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
 \n\
  \n\
 (() => {\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-  const KIND = Object.freeze({\n\
-    kind: 'document',\n\
-    label: 'Word document',\n\
-    unit: 'page',\n\
-    aim: '',\n\
-    aimLabel: '',\n\
-    aimHint: '',\n\
-  });\n\
-\n\
   const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';\n\
   const W14 = 'http://schemas.microsoft.com/office/word/2010/wordml';\n\
 \n\
@@ -113348,17 +112811,6 @@ window.FabDrawer = {\n\
         return L.typeLabel ? name + ' · ' + L.typeLabel : name;\n\
       },\n\
 \n\
-      get subjectHead() {\n\
-        const L = this.layers[this.layerIndex];\n\
-        if (!L || L.sealed || !L.type) return '';\n\
-        const t = L.type.charAt(0).toUpperCase() + L.type.slice(1);\n\
-        return L.typeLabel ? t + ' · ' + L.typeLabel : t;\n\
-      },\n\
-      get subjectIcon() {\n\
-        const L = this.layers[this.layerIndex];\n\
-        return (L && SUBJECT_ICON[L.type]) || '';\n\
-      },\n\
-\n\
  \n\
 \n\
       selectLayer(i) {\n\
@@ -118783,19 +118235,6 @@ window.FabNotes = {\n\
         if (!window.Peek) await this._selfLoad('kits/peek.js', () => !!window.Peek);\n\
         await this._need('kits/annotate.js', 'Annotate');\n\
       },\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-      get annBlind() { return !!(this.subjectFramed && !this.subjectReached); },\n\
 \n\
       _annKit() {\n\
         const mine = window.Annotate;\n\
@@ -127042,17 +126481,6 @@ window.FabTuck = {\n\
 \n\
 \n\
  \n\
-  function paths(entry) {\n\
-    const out = [];\n\
-    for (const [dir, v] of Object.entries(entry?.dirs || {})) {\n\
-      if (!Array.isArray(v)) continue;\n\
-      for (const name of v) out.push(dir ? dir + '/' + name : name);\n\
-    }\n\
-    return out;\n\
-  }\n\
-\n\
-\n\
- \n\
  \n\
  \n\
   async function readTree(gh, ref, { blobs: keep = null } = {}) {\n\
@@ -127174,7 +126602,7 @@ window.FabTuck = {\n\
     return top + (Object.keys(head).length ? ',' : '') + '\"repos\":{\\n' + lines.join('\\n') + '\\n}}\\n';\n\
   }\n\
 \n\
-  window.FileIndex = { CACHE_PATH, FOLDER_CAP, byFolder, encode, paths, readTree, crawlRepo, buildIndex, changedRepos, search, serialize };\n\
+  window.FileIndex = { CACHE_PATH, FOLDER_CAP, byFolder, encode, readTree, crawlRepo, buildIndex, changedRepos, search, serialize };\n\
 })();\n\
 ",
   "lib/kits/findings.js": "\n\
@@ -128206,13 +127634,10 @@ window.FabTuck = {\n\
 \n\
 \n\
 (function () {\n\
-  const BASE = 'https://github.com/';\n\
  \n\
   const G = () => window.RepoAddress.github;\n\
 \n\
   window.GithubLinks = {\n\
-    BASE,\n\
-\n\
 \n\
 \n\
     repoUrl(repo, ref, defaultRef) {\n\
@@ -128248,13 +127673,6 @@ window.FabTuck = {\n\
       if (!clean) return '';\n\
       const isFile = /\\.[^./]+$/.test(clean.split('/').pop());\n\
       return isFile ? G().blob(repo, ref, clean) : G().tree(repo, ref, clean);\n\
-    },\n\
-\n\
-\n\
-\n\
-    url(repo, key, opts = {}) {\n\
-      const row = this.rows(repo, opts).find(r => r.key === key);\n\
-      return row ? row.url : '';\n\
     },\n\
 \n\
 \n\
@@ -128732,11 +128150,6 @@ window.FabTuck = {\n\
 \n\
  \n\
 \n\
-\n\
-\n\
- \n\
-\n\
- \n\
  \n\
 \n\
  \n\
@@ -128747,10 +128160,7 @@ window.FabTuck = {\n\
   const DIR = 'progress/headlines';\n\
   const SCHEMA = 'progress-headlines/1';\n\
 \n\
-  const PROGRAMS = ['content', 'sessions', 'alignment', 'testing', 'discovery', 'domain'];\n\
-\n\
   const keyOf = h => 'headline ' + h.week + '/' + h.id;\n\
-  const label = p => String(p || 'other').replace(/^./, c => c.toUpperCase());\n\
 \n\
   function flatten(docs) {\n\
     const out = [];\n\
@@ -128762,41 +128172,11 @@ window.FabTuck = {\n\
     return out;\n\
   }\n\
 \n\
-  function open(list, reviewed) {\n\
-    const done = reviewed || {};\n\
-    return (list || []).filter(h => !done[h.key]);\n\
-  }\n\
-\n\
-  function byProgram(list) {\n\
-    const at = new Map();\n\
-    for (const h of list || []) {\n\
-      const p = h.program || 'other';\n\
-      if (!at.has(p)) at.set(p, []);\n\
-      at.get(p).push(h);\n\
-    }\n\
-    const rank = p => { const i = PROGRAMS.indexOf(p); return i < 0 ? PROGRAMS.length : i; };\n\
-    return [...at.keys()]\n\
-      .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))\n\
-      .map(p => ({ program: p, label: label(p),\n\
-        rows: at.get(p).slice().sort((a, b) => String(b.date).localeCompare(String(a.date))) }));\n\
-  }\n\
-\n\
 \n\
   function pull(pr) {\n\
     const m = String(pr || '').match(/^([\\w.-]+\\/[\\w.-]+)#(\\d+)$/);\n\
     return m ? { repo: m[1], n: +m[2], url: window.RepoAddress ? window.RepoAddress.github.pull(m[1], m[2]) : '' } : null;\n\
   }\n\
- \n\
-  function prLabel(pr) {\n\
-    const p = pull(pr);\n\
-    if (!p) return String(pr || '');\n\
-    const name = p.repo.split('/')[1];\n\
-    return (name === 'web-tools' ? '' : name.replace(/^web-tools-/, '')) + '#' + p.n;\n\
-  }\n\
-\n\
- \n\
- \n\
-  const lineHtml = s => window.esc(String(s ?? '')).replace(/`([^`]+)`/g, '<code>$1</code>');\n\
 \n\
   function check(doc) {\n\
     const bad = [];\n\
@@ -128839,7 +128219,7 @@ window.FabTuck = {\n\
     return flatten(docs.filter(Boolean));\n\
   }\n\
 \n\
-  window.Headlines = { DIR, SCHEMA, PROGRAMS, keyOf, label, flatten, open, byProgram, pull, prLabel, lineHtml, check, load };\n\
+  window.Headlines = { DIR, SCHEMA, keyOf, flatten, pull, check, load };\n\
 })();\n\
 ",
   "lib/kits/held-edits.js": " \n\
@@ -129308,9 +128688,6 @@ window.FabTuck = {\n\
  \n\
  \n\
 \n\
- \n\
-\n\
-\n\
 \n\
  \n\
 \n\
@@ -129540,11 +128917,6 @@ window.FabTuck = {\n\
   const byAction = (rows) => [...rows].sort((a, b) => acted(b).localeCompare(acted(a))\n\
     || (b.opened || '').localeCompare(a.opened || '') || a.title.localeCompare(b.title));\n\
   const statusRank = (st) => { const i = STATUS.indexOf(st); return i < 0 ? STATUS.length : i; };\n\
-\n\
-  function order(rows) {\n\
-    const statuses = [...new Set(rows.map((r) => r.status))].sort((a, b) => statusRank(a) - statusRank(b) || a.localeCompare(b));\n\
-    return statuses.map((status) => ({ status, rows: byAction(rows.filter((r) => r.status === status)) }));\n\
-  }\n\
 \n\
 \n\
  \n\
@@ -130178,7 +129550,7 @@ window.FabTuck = {\n\
       };\n\
     }).sort((x, y) => (y.at || '').localeCompare(x.at || ''));\n\
   }\n\
-  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, list, get, readAll, STATUS, markOf, QSTATE, front, sections, parse, order, byAction, acted, statusRank, subject, siblingId, callIds,\n\
+  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, list, get, readAll, STATUS, markOf, QSTATE, front, sections, parse, byAction, acted, statusRank, subject, siblingId, callIds,\n\
     read, addressed, sessions, thread, questionState, questionRefs, sessionRefs, prRefs, actors, picks, inline, markdown, plain };\n\
 })();\n\
 ",
@@ -138224,478 +137596,8 @@ window.FabTuck = {\n\
       const shortRef = ref => /^[0-9a-f]{40}$/.test(ref) ? ref.slice(0, 7) : ref;\n\
       const addressOf = src => src.repo + '@' + src.ref + ':' + src.path;\n\
 \n\
- \n\
-\n\
-\n\
-\n\
-      const CALL_KINDS = {\n\
-        correct: { icon: 'ph-flag', cls: 'text-orange-600', word: 'Correct' },\n\
-        clarify: { icon: 'ph-wrench', cls: 'text-sky-700', word: 'Clarify' },\n\
-        '':      { icon: 'ph-dot-outline', cls: 'text-base-content/50', word: '' },\n\
-      };\n\
-\n\
       return {\n\
-        docPending: null,\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-        async loadDocPending(){\n\
-          if (this.docPending || this._docPendingRun) return;\n\
-          if (!window.GH.token()) return;\n\
-          this._docPendingRun = true;\n\
-          try {\n\
-            if (!window.UserCalls) await window.gh?.load?.('kits/user-calls.js');\n\
-            const by = await window.UserCalls.pendingEdits();\n\
-            const hub = this.hub() + ':', mine = new Map();\n\
-            for (const [k, v] of by) if (k.startsWith(hub) && v.staged) mine.set(k.slice(hub.length), v);\n\
-            this.docPending = mine;\n\
-            this.remarkDeck();\n\
-          } catch (e) { window.__note?.(e, { where: 'kits/map-deck.js', why: 'The edits waiting on a document are not marked' }); }\n\
-          finally { this._docPendingRun = false; }\n\
-        },\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-        deckEdits(path){\n\
-          const p = this.docPending?.get(path);\n\
-          if (!p) return [];\n\
-          const file = this.hub() + ':' + path;\n\
-          const out = (p.items || []).map(x => ({\n\
-            path, from: x.from, to: x.to, kind: x.kind || 'edit', purpose: x.purpose || '',\n\
-            author: x.author || '', basis: x.basis || '', why: x.why || '', question: '',\n\
-            fromId: x.fromId || '', toId: x.toId || '', notes: [...(x.notes || [])],\n\
-            href: window.UserCalls?.dictateHref({ file, proposed: x.kind || true }) || '' }));\n\
-          return out.filter(e => e.from && typeof e.to === 'string');\n\
-        },\n\
-        async markDeckProposals(box, path, text){\n\
-          const edits = this.deckEdits(path);\n\
-          if (!edits.length || !window.marked) return 0;\n\
-          if (!window.mdDiff) { try { await window.gh?.load?.('kits/md-diff.js'); } catch {   } }\n\
-          const D = window.mdDiff;\n\
-          if (!D) return 0;\n\
-          const flat = s => String(s || '').replace(/\\s+/g, ' ').trim();\n\
-          const shown = md => { const d = document.createElement('div'); d.innerHTML = window.markdownHtml(md); return flat(d.textContent); };\n\
-          const blocks = [...D.blocks(text, { items: true }), ...D.blocks(text)];\n\
-          const els = [...box.querySelectorAll('p, li, blockquote')];\n\
-          const used = new Set();\n\
-          let n = 0;\n\
-          for (const e of edits) {\n\
-            const f = flat(e.from);\n\
-            const whole = blocks.find(b => flat(b.text) === f);\n\
-            let el = null, oldMd = '', newMd = '';\n\
-            if (!el) {\n\
-              const b = whole || blocks.find(x => x.text.includes(e.from));\n\
-              const want = b ? shown(b.text) : '';\n\
-              el = b ? els.find(x => !used.has(x) && flat(x.textContent) === want) || null : null;\n\
-              if (el) { oldMd = b.text; newMd = whole ? e.to : b.text.replace(e.from, e.to); }\n\
-            }\n\
-            if (!el) continue;\n\
-            used.add(el);\n\
-            this.labelDeckProposal(el, { ...e, oldMd, newMd });\n\
-            n++;\n\
-          }\n\
-          return n;\n\
-        },\n\
-        labelDeckProposal(el, e){\n\
-          const tone = e.kind === 'tighten' ? 'badge-info' : 'badge-warning';\n\
-          el.classList.add('relative', 'rounded-sm', 'outline', 'outline-1', 'outline-dashed', 'outline-offset-4',\n\
-                           'outline-[color-mix(in_oklab,var(--color-warning)_40%,transparent)]');\n\
-          const chip = document.createElement('button');\n\
-          chip.type = 'button';\n\
-          chip.dataset.deckProposal = e.kind;\n\
-          chip.className = 'badge badge-xs ' + tone + ' gap-0.5 absolute -top-3 right-0 z-10 cursor-pointer not-prose';\n\
-\n\
-\n\
-          const as = CALL_KINDS[e.kind === 'tighten' ? 'clarify' : 'correct'];\n\
-          chip.innerHTML = '<i class=\"ph-bold ' + as.icon + '\"></i>' + as.word.toLowerCase();\n\
-          chip.dataset.titleTip = as.word;\n\
-          chip.addEventListener('click', (ev) => { ev.stopPropagation(); this.openDeckProposal(el, e); });\n\
-          el.append(chip);\n\
-        },\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-        async openDeckProposal(el, e){\n\
-          const D = window.mdDiff;\n\
-          if (!D || !el.isConnected) return;\n\
-          const holder = document.createElement('div');\n\
-          holder.dataset.deckProposalOpen = e.kind;\n\
-          holder.className = 'my-3 not-prose';\n\
-          el.replaceWith(holder);\n\
-          const note = this.deckProposalNote(e);\n\
-          const close = () => { this.closeDeckSignTip(); holder.replaceWith(el); };\n\
-          await D.render(holder, e.oldMd, e.newMd, {\n\
-            strip: false,\n\
-            group: true,\n\
-            size: 'drawer',\n\
-            note: () => note,\n\
-            sign: () => this.deckProposalSign(e),\n\
-            actions: () => [\n\
-              { label: 'Apply', title: 'Commit this change to ' + e.path + ' on main',\n\
-                run: (_c, _i, btn) => this.applyDeckProposal(e, holder, el, btn) },\n\
-              { label: 'Reject', title: 'Say no, with a reason if you like; it is not proposed here again',\n\
-                run: () => this.deckProposalForm(e, note, 'reject', holder, el) },\n\
-              { label: 'Comment', title: 'Leave a note on this proposal',\n\
-                run: () => this.deckProposalForm(e, note, 'comment', holder, el) },\n\
-              { label: 'Close', icon: 'ph-x', title: 'Back to the paragraph; nothing is recorded, and it stays proposed', run: close },\n\
-            ],\n\
-          });\n\
-\n\
-          holder.querySelector('.md-diff-change')\n\
-            ?.dispatchEvent(new CustomEvent('md-diff:here', { bubbles: true, detail: { at: 0 } }));\n\
-        },\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-        deckProposalNote(e){\n\
-          const box = document.createElement('div');\n\
-          box.className = 'flex flex-col gap-1';\n\
-          box.dataset.deckProposalNote = '';\n\
-          const line = (cls, ...kids) => { const d = document.createElement('div'); if (cls) d.className = cls; d.append(...kids); box.append(d); return d; };\n\
-          if (e.question) line('font-medium', e.question);\n\
-          if (e.why) line('', e.why);\n\
-          for (const n of e.notes || []) box.append(this.deckProposalComment(n));\n\
-          return box;\n\
-        },\n\
-        deckProposalComment(n){\n\
-          const d = document.createElement('div');\n\
-          d.className = 'flex items-start gap-1.5 text-[12px]';\n\
-          d.innerHTML = '<i class=\"ph ph-chat-circle mt-0.5 opacity-50\"></i>';\n\
-          const t = document.createElement('span');\n\
-          t.textContent = n.note;\n\
-          if (n.by || n.at) t.setAttribute('data-title-tip', [n.by, String(n.at || '').slice(0, 10)].filter(Boolean).join(', '));\n\
-          d.append(t);\n\
-          return d;\n\
-        },\n\
-\n\
-\n\
-        basisOf(url){\n\
-          const s = String(url || '');\n\
-          if (!s) return null;\n\
-          const r = window.TextCollection?.basisRun?.(s);\n\
-          if (r) {\n\
-            const name = r.run.slice(11).replace(/-/g, ' ');\n\
-            const day = new Date(r.date + 'T00:00:00Z');\n\
-            return { kind: 'run', run: r.run, date: r.date, name: name.charAt(0).toUpperCase() + name.slice(1) + ' run',\n\
-                     short: isNaN(day) ? r.date : day.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) };\n\
-          }\n\
-          let m = /github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/pull\\/(\\d+)/.exec(s);\n\
-          if (m) return { kind: 'pr', repo: m[1], name: 'PR #' + m[2], short: '#' + m[2] };\n\
-          m = /github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/commit\\/([0-9a-f]{7})/.exec(s);\n\
-          if (m) return { kind: 'commit', repo: m[1], name: 'Commit ' + m[2], short: m[2] };\n\
-          return { kind: 'other', name: 'Basis', short: 'basis' };\n\
-        },\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-        deckProposalSign(e){\n\
-          const b = this.basisOf(e.basis);\n\
-          const who = (e.author || '').toLowerCase();\n\
-          const M = window.AssistantMark;\n\
-          if (!b && !who) return null;\n\
-          const btn = document.createElement('button');\n\
-          btn.type = 'button';\n\
-          btn.dataset.deckProposalSign = '';\n\
-          btn.className = 'flex items-center gap-1 cursor-pointer rounded-full px-2 py-1 hover:bg-base-200 tabular-nums';\n\
-          btn.dataset.titleTip = 'Who proposed this, and on what basis';\n\
-          if (who && M?.COLOR?.[who]) btn.append(M.el(who, { cls: 'w-3.5 h-3.5 shrink-0' }));\n\
-          else if (e.author) btn.append(Object.assign(document.createElement('span'), { textContent: e.author }));\n\
-          if (b) btn.append(Object.assign(document.createElement('span'), { textContent: b.short }));\n\
-          btn.addEventListener('click', (ev) => { ev.stopPropagation(); this.toggleDeckSignTip(e, btn); });\n\
-          return btn;\n\
-        },\n\
-\n\
-        textLabHref(query){\n\
-          const ref = useRef();\n\
-          return ref && ref !== 'main'\n\
-            ? '../pages/toss-render.html#gh=' + this.hub() + '@' + ref + ':pages/text-lab.html' + query\n\
-            : '../pages/text-lab.html' + query;\n\
-        },\n\
-\n\
- \n\
-        async toggleDeckSignTip(e, anchor){\n\
-          if (this._signTip?.anchor === anchor) return this.closeDeckSignTip();\n\
-          this.closeDeckSignTip();\n\
-          await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
-          const tip = document.createElement('div');\n\
-          tip.dataset.deckSignTip = '';\n\
-          tip.setAttribute('role', 'dialog');\n\
-          tip.setAttribute('aria-label', 'Who proposed this, and on what basis');\n\
-          tip.className = 'fixed z-[90] rounded-xl border border-base-300 bg-base-100 shadow-lg px-4 py-3 text-sm leading-6 '\n\
-                        + 'max-h-[60vh] overflow-y-auto not-prose';\n\
-          let body = this.deckSignBody(e, undefined);\n\
-          tip.append(body);\n\
-          document.body.append(tip);\n\
-          const place = () => {\n\
-            const r = anchor.getBoundingClientRect();\n\
-            const w = Math.min(360, innerWidth - 16);\n\
-            tip.style.width = w + 'px';\n\
-            tip.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';\n\
-            const h = tip.offsetHeight;\n\
-            tip.style.top = (r.bottom + 6 + h <= innerHeight - 8 ? r.bottom + 6 : Math.max(8, r.top - 6 - h)) + 'px';\n\
-          };\n\
-          place();\n\
-          const wired = window.PanelTip?.wire(tip, { onClose: () => this.closeDeckSignTip(), stale: 'geometry',\n\
-            except: ['[data-deck-proposal-sign]'], label: 'proposal signature' });\n\
-          this._signTip = { el: tip, anchor, wired };\n\
-          let stats = null;\n\
-          try {\n\
-            const index = await window.mdVariants?.index?.();\n\
-            stats = index && window.TextCollection?.bases ? window.TextCollection.bases(index).get(e.basis) || null : null;\n\
-          } catch { stats = null; }\n\
-          if (this._signTip?.el !== tip) return;\n\
-          const next = this.deckSignBody(e, stats);\n\
-          body.replaceWith(next);\n\
-          body = next;\n\
-          place();\n\
-        },\n\
-        closeDeckSignTip(){\n\
-          const t = this._signTip;\n\
-          this._signTip = null;\n\
-          if (!t) return;\n\
-          t.wired?.detach?.();\n\
-          t.el.remove();\n\
-        },\n\
-\n\
-\n\
-        deckSignBody(e, stats){\n\
-          const b = this.basisOf(e.basis);\n\
-          const who = (e.author || '').toLowerCase();\n\
-          const M = window.AssistantMark;\n\
-          const box = document.createElement('div');\n\
-          box.className = 'flex flex-col gap-2';\n\
-          box.dataset.deckSignBody = '';\n\
-          const head = document.createElement('div');\n\
-          head.className = 'flex items-center gap-2 font-medium';\n\
-          if (who && M?.COLOR?.[who]) head.append(M.el(who, { cls: 'w-4 h-4 shrink-0' }));\n\
-          head.append(b ? b.name : 'Proposal');\n\
-          box.append(head);\n\
-          const grid = document.createElement('dl');\n\
-          grid.className = 'grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 tabular-nums';\n\
-          const row = (k, v) => {\n\
-            if (v === '' || v === null || v === undefined) return;\n\
-            const dt = document.createElement('dt'); dt.className = 'opacity-60'; dt.textContent = k;\n\
-            const dd = document.createElement('dd'); dd.textContent = v;\n\
-            grid.append(dt, dd);\n\
-          };\n\
-          const tally = (o) => Object.entries(o || {}).sort((x, y) => y[1] - x[1]).map(([k, n]) => k + ' ' + n).join(' · ');\n\
-          row('Proposed by', e.author);\n\
-          row('Purpose', e.purpose || e.kind);\n\
-          if (b?.kind === 'run') row('Run date', b.date);\n\
-          if (b?.kind === 'pr' || b?.kind === 'commit') row('Repository', b.repo);\n\
-          if (stats) {\n\
-            row('Filed', [window.plural(stats.proposals, 'proposal', 'proposals'), window.plural(stats.files.length, 'document', 'documents'),\n\
-                          window.plural(stats.repos.length, 'repo', 'repos')].join(' · '));\n\
-            row('Purposes', tally(stats.by_purpose));\n\
-            if (Object.keys(stats.by_author).length > 1) row('Proposers', tally(stats.by_author));\n\
-            const here = stats.files.find(f => f.repo === this.hub() && f.path === e.path)?.proposals || 0;\n\
-            const pending = (this.docPending?.get(e.path)?.items || []).filter(x => x.basis === e.basis).length;\n\
-            row('This document', here + ' filed · ' + pending + ' pending');\n\
-            row('Reviews', stats.rejected + ' rejected · ' + window.plural(stats.notes, 'comment', 'comments'));\n\
-          }\n\
-          box.append(grid);\n\
-          if (stats === undefined) {\n\
-            const wait = document.createElement('div');\n\
-            wait.className = 'loading loading-dots loading-xs opacity-40';\n\
-            box.append(wait);\n\
-          } else if (stats === null) {\n\
-            const miss = document.createElement('div');\n\
-            miss.className = 'text-[12px] opacity-60';\n\
-            miss.textContent = 'The Text collection could not be read, so the run is not counted here.';\n\
-            box.append(miss);\n\
-          }\n\
-          if (b?.kind === 'run') {\n\
-            const a = document.createElement('a');\n\
-            a.className = 'link link-hover text-[13px] inline-flex items-center gap-1';\n\
-            a.href = this.textLabHref('?pane=runs&run=' + encodeURIComponent(b.run));\n\
-            a.target = '_blank';\n\
-            a.rel = 'noopener';\n\
-            a.innerHTML = '<i class=\"ph ph-flask\"></i>';\n\
-            a.append('This run in Text Lab');\n\
-            box.append(a);\n\
-          }\n\
-          return box;\n\
-        },\n\
-        deckProposalForm(e, note, mode, holder, el){\n\
-          note.querySelector('[data-deck-proposal-form]')?.remove();\n\
-          const toast = window.Alpine?.store?.('toast');\n\
-          const form = document.createElement('div');\n\
-          form.dataset.deckProposalForm = mode;\n\
-          form.className = 'flex flex-col gap-1.5 mt-1';\n\
-          const ta = document.createElement('textarea');\n\
-          ta.className = 'textarea textarea-sm w-full text-[13px] leading-snug';\n\
-          ta.rows = 2;\n\
-          ta.placeholder = mode === 'reject' ? 'Why not (optional)' : 'Your comment';\n\
-          const row = document.createElement('div');\n\
-          row.className = 'flex justify-end gap-1.5';\n\
-          const btn = (label, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-xs ' + cls; b.textContent = label; return b; };\n\
-          const cancel = btn('Cancel', 'btn-ghost');\n\
-          const go = btn(mode === 'reject' ? 'Reject' : 'Save', mode === 'reject' ? 'btn-error btn-outline' : 'btn-primary');\n\
-          cancel.onclick = () => form.remove();\n\
-          go.onclick = async () => {\n\
-            const text = ta.value.trim();\n\
-            if (mode === 'comment' && !text) { ta.focus(); return; }\n\
-            go.disabled = true;\n\
-            try {\n\
-              const row = await this.writeProposalReview(e, mode === 'reject' ? { vote: 'down', note: text } : { note: text });\n\
-              if (mode === 'reject') {\n\
-                this.retireDeckProposal(e, el);\n\
-                holder.replaceWith(el);\n\
-                toast?.('check', 'Rejected' + (text ? ', with your reason' : ''), 'alert-success', 2500);\n\
-              } else {\n\
-                e.notes.push({ by: row.by, at: row.at, note: text });\n\
-                form.replaceWith(this.deckProposalComment(e.notes[e.notes.length - 1]));\n\
-                toast?.('check', 'Comment saved', 'alert-success', 2000);\n\
-              }\n\
-            } catch (err) {\n\
-              go.disabled = false;\n\
-              toast?.('warning', 'Not saved: ' + (err?.message || err), 'alert-error', 6000);\n\
-            }\n\
-          };\n\
-          row.append(cancel, go);\n\
-          form.append(ta, row);\n\
-          note.append(form);\n\
-          ta.focus();\n\
-        },\n\
-        tokenOk(){ return !!window.GH.token(); },\n\
         b64(text){ return window.GH.toBase64(text); },\n\
-\n\
- \n\
-        async writeProposalReview(e, patch){\n\
-          const T = window.TextCollection;\n\
-          if (!T?.reviewLine || !e.fromId || !e.toId) throw new Error('this proposal carries no passage ids');\n\
-          if (!this.tokenOk()) throw new Error('a review needs a token that can write to mehrlander/home');\n\
-          const home = new window.GH({ token: window.TOKEN, repo: 'mehrlander/home', ref: 'main' });\n\
-          this._ghLogin ||= (await home.req('/user'))?.login || '';\n\
-          const row = { from: e.fromId, to: e.toId, by: this._ghLogin, at: new Date().toISOString(),\n\
-                        ...(patch.vote !== undefined ? { vote: patch.vote } : {}), ...(patch.note ? { note: patch.note } : {}) };\n\
-          const path = T.PATHS.reviews;\n\
-          for (let tries = 0; ; tries++) {\n\
-            let text = '', sha;\n\
-            try { const cur = await home.get(path, window.GH.FRESH); text = cur.text; sha = cur.sha; }\n\
-            catch (err) { if (err?.status !== 404) throw err; }\n\
-            if (text && !text.endsWith('\\n')) text += '\\n';\n\
-            const body = { message: 'Text review: ' + (patch.vote === 'down' ? 'reject' : 'comment') + ' on a proposal for '\n\
-                             + e.path + ' via Web Tools',\n\
-                           content: this.b64(text + T.reviewLine(row) + '\\n'), branch: 'main', ...(sha ? { sha } : {}) };\n\
-            try { await home.req('contents/' + path, { method: 'PUT', body: JSON.stringify(body) }); return row; }\n\
-            catch (err) { if ((err?.status === 409 || err?.status === 422) && tries < 2) continue; throw err; }\n\
-          }\n\
-        },\n\
- \n\
-\n\
-\n\
-        async commitBlockSwap(path, from, to, message){\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: 'main' });\n\
-          const cur = await gh.get(path, window.GH.FRESH);\n\
-          const n = cur.text.split(from).length - 1;\n\
-          if (n !== 1) throw new Error(n ? 'the paragraph appears more than once in the file'\n\
-                                         : 'the paragraph has changed on main since this was proposed');\n\
-          const res = await gh.req('contents/' + path, { method: 'PUT', body: JSON.stringify({\n\
-            message, content: this.b64(cur.text.replace(from, () => to)), sha: cur.sha, branch: 'main' }) });\n\
-          for (const k of [...docCache.keys()]) if (k.endsWith(':' + path)) docCache.delete(k);\n\
-          return res?.commit?.sha || '';\n\
-        },\n\
-        async applyDeckProposal(e, holder, el, btn){\n\
-          const toast = window.Alpine?.store?.('toast');\n\
-          if (!this.tokenOk()) return toast?.('warning', 'Applying needs a token that can write to ' + this.hub(), 'alert-error', 5000);\n\
-          if (btn) btn.disabled = true;\n\
-          try {\n\
-            const sha = await this.commitBlockSwap(e.path, e.oldMd, e.newMd,\n\
-              'Apply a proposed ' + (e.purpose || e.kind) + ' to ' + e.path + ' via Web Tools'\n\
-              + (e.basis ? '\\n\\nBasis: ' + e.basis : ''));\n\
-            this.retireDeckProposal(e, el);\n\
-            this.showDeckApplied(e, holder, el, sha);\n\
-          } catch (err) {\n\
-            if (btn) btn.disabled = false;\n\
-            const moved = err?.status === 409 || err?.status === 422;\n\
-            toast?.('warning', 'Not applied: ' + (moved ? 'the file changed on main; reopen it and try again' : (err?.message || err)),\n\
-                    'alert-error', 8000);\n\
-          }\n\
-        },\n\
-        showDeckApplied(e, holder, el, sha){\n\
-          const body = document.createElement('div');\n\
-          body.className = 'prose prose-sm !max-w-none';\n\
-          body.innerHTML = window.markdownHtml(e.newMd);\n\
-          const bar = document.createElement('div');\n\
-          bar.className = 'flex items-center gap-2 text-[12px] opacity-70 mt-1';\n\
-          bar.dataset.deckProposalApplied = '';\n\
-          bar.innerHTML = '<i class=\"ph ph-check-circle text-success\"></i>';\n\
-          bar.append('Applied to main' + (sha ? ' in ' + sha.slice(0, 7) : ''));\n\
-          const undo = document.createElement('button');\n\
-          undo.type = 'button';\n\
-          undo.className = 'btn btn-xs btn-ghost';\n\
-          undo.textContent = 'Undo';\n\
-          undo.onclick = async () => {\n\
-            undo.disabled = true;\n\
-            try {\n\
-              await this.commitBlockSwap(e.path, e.newMd, e.oldMd, 'Undo a proposed ' + (e.purpose || e.kind) + ' to ' + e.path + ' via Web Tools');\n\
-              this.retireDeckProposal(e, el, true);\n\
-              this.labelDeckProposal(el, e);\n\
-              holder.replaceWith(el);\n\
-            } catch (err) {\n\
-              undo.disabled = false;\n\
-              window.Alpine?.store?.('toast')?.('warning', 'Not undone: ' + (err?.message || err), 'alert-error', 6000);\n\
-            }\n\
-          };\n\
-          bar.append(undo);\n\
-          holder.replaceChildren(body, bar);\n\
-        },\n\
- \n\
-\n\
-        retireDeckProposal(e, el, restore = false){\n\
-          const p = this.docPending?.get(e.path);\n\
-          if (p && e.kind !== 'call') {\n\
-            const same = x => x.from === e.from && x.to === e.to;\n\
-            if (restore) { if (!p.items.some(same)) p.items.push(e._item || e); }\n\
-            else { e._item = p.items.find(same); p.items = p.items.filter(x => !same(x)); }\n\
-            p.staged = p.items.length;\n\
-            this.docPending = new Map(this.docPending);\n\
-          }\n\
-          if (!restore) {\n\
-            el.querySelector('[data-deck-proposal]')?.remove();\n\
-            el.classList.remove('outline', 'outline-1', 'outline-dashed', 'outline-offset-4',\n\
-                                'outline-[color-mix(in_oklab,var(--color-warning)_40%,transparent)]');\n\
-          }\n\
-          this._deck?.setActions?.(this.deckActions(e.path));\n\
-        },\n\
-        nextDeckProposal(){\n\
-          const box = this.deckBox();\n\
-          const chips = box ? [...box.querySelectorAll('[data-deck-proposal]')] : [];\n\
-          if (!chips.length) return;\n\
-          this._deckProposalAt = ((this._deckProposalAt ?? -1) + 1) % chips.length;\n\
-          const el = chips[this._deckProposalAt].parentElement;\n\
-          el.scrollIntoView({ block: 'center', behavior: 'smooth' });\n\
-          this.markLead(el);\n\
-        },\n\
-\n\
-\n\
-        remarkDeck(){\n\
-          const path = this.deckPath(), box = this.deckBox();\n\
-          if (!path || !box || this.deckSource(path).foreign) return;\n\
-          this._deck?.setActions?.(this.deckActions(path));\n\
-          if (this.deckReading(path) !== 'rendered' || box.querySelector('[data-deck-proposal]')) return;\n\
-          this.docDeckText(path).then(t => this.markDeckProposals(box, path, t)).catch(() => {});\n\
-        },\n\
         docTitle(d){ return d.path.slice(d.path.lastIndexOf('/') + 1); },\n\
 \n\
         _deck: null,\n\
@@ -138768,7 +137670,6 @@ window.FabTuck = {\n\
             href: (target, hash) => window.RepoAddress.github.blob(src.repo, src.ref, target) + (hash || ''),\n\
             open: target => this.openDeckLink(target, src),\n\
           });\n\
-          if (actual === 'rendered' && !src.foreign) this.markDeckProposals(host, src.path, text).catch(() => {});\n\
           return host;\n\
         },\n\
 \n\
@@ -138846,10 +137747,6 @@ window.FabTuck = {\n\
               onClick: () => this.toggleDeckReading(),\n\
             });\n\
           }\n\
-          const proposed = this.deckReading(path) === 'rendered' ? this.deckEdits(path).length : 0;\n\
-          if (proposed) actions.push({ icon: 'ph-pencil-simple',\n\
-            title: window.plural(proposed, 'proposed edit') + ' on this document: go to the next',\n\
-            onClick: () => this.nextDeckProposal() });\n\
           actions.push({ icon: 'ph-dots-three-vertical', title: 'Reference and actions',\n\
             onClick: (_deck, btn) => this.openDeckMenu(btn) });\n\
           return actions;\n\
@@ -174997,27 +173894,14 @@ window.StageChange = {\n\
  \n\
       gitChangeVerified: 'idle',\n\
       gitChangeVerificationError: '',\n\
-      gitChangeApplyArmed: false,\n\
       gitChangeApplying: false,\n\
       gitChangeApplyStatus: '',\n\
       gitChangeApplyError: '',\n\
-      gitChangeCommitResult: null,\n\
-      gitChangePrCreated: null,\n\
       gitChangeCreateBranch: true,\n\
       gitChangeOpenDraftPr: true,\n\
       gitChangeInstructionsCopied: false,\n\
       gitChangeLinkCopied: false,\n\
       gitChangeLinkError: '',\n\
-\n\
-      armGitChangeApply() {\n\
-        this.gitChangeApplyArmed = true;\n\
-        this.sendArmed = true;\n\
-      },\n\
-\n\
-      disarmGitChangeApply() {\n\
-        this.gitChangeApplyArmed = false;\n\
-        this.sendArmed = false;\n\
-      },\n\
 \n\
       async verifyGitChange() {\n\
         const env = this.gitChangeEnv;\n\
@@ -175152,8 +174036,6 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
             }\n\
           });\n\
 \n\
-          this.gitChangeCommitResult = commitResult;\n\
-\n\
           const done = commitResult.alreadyApplied\n\
             ? 'Branch ' + branch + ' already has tree ' + env.expected_tree.slice(0, 8)\n\
             : 'Committed ' + commitResult.sha.slice(0, 8) + ' to ' + branch;\n\
@@ -175181,13 +174063,11 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
               this.gitChangeApplyError = 'The draft pull request could not be opened: ' + pr.failed;\n\
               Alpine.store('toast')?.('warning', done + ', but the draft pull request could not be opened: ' + pr.failed, 'alert-warning', 8000);\n\
             } else {\n\
-              this.gitChangePrCreated = pr;\n\
               this.gitChangeApplyStatus = this.sendStatus = done + ' (PR #' + pr.number + (pr.alreadyExists ? ' already exists)' : ' created)');\n\
               if (!pr.alreadyExists) Alpine.store('toast')?.('git-pull-request', 'Opened draft PR #' + pr.number, 'alert-success', 5000);\n\
             }\n\
           }\n\
 \n\
-          this.gitChangeApplyArmed = false;\n\
           this.sendArmed = false;\n\
         } catch (err) {\n\
           this.gitChangeApplyError = err.message || String(err);\n\
@@ -175237,8 +174117,6 @@ window.StageCompare = {\n\
       _cmpOpening: false,\n\
       _cmpReplacing: false,\n\
       diffRows: null,\n\
-      diffStat: '',\n\
-      diffBusy: false,\n\
       diffCopied: false,\n\
       promptCopiedIdx: -1,\n\
       _diffTextA: '', _diffTextB: '',\n\
@@ -175685,16 +174563,6 @@ window.StageCompare = {\n\
         return grid;\n\
       },\n\
 \n\
-\n\
-\n\
-\n\
- \n\
-      diffLines(aText, bText) {\n\
-        if (!window.textDiff) throw new Error('text-diff kit not loaded');\n\
-        const a = String(aText).split('\\n'), b = String(bText).split('\\n');\n\
-        return textDiff.rows(textDiff.lines(a, b), a, b);\n\
-      },\n\
-\n\
  \n\
 \n\
 \n\
@@ -175717,19 +174585,17 @@ window.StageCompare = {\n\
 \n\
       invalidateDiff() {\n\
         this.diffRows = null;\n\
-        this.diffStat = '';\n\
         this._diffTextA = '';\n\
         this._diffTextB = '';\n\
         this._diffOps = null; this._diffAl = null; this._diffBl = null;\n\
       },\n\
 \n\
-\n\
-\n\
  \n\
 \n\
  \n\
- \n\
 \n\
+\n\
+ \n\
  \n\
  \n\
       async _rDiff(a, b) {\n\
@@ -175780,7 +174646,6 @@ window.StageCompare = {\n\
         if (!d || d.error) { this.invalidateDiff(); return; }\n\
         this._cmpPair = pr.map(i => this.itemKey(this.items[i]));\n\
         this.diffRows = d.rows;\n\
-        this.diffStat = d.stat;\n\
         this._diffTextA = d.textA;\n\
         this._diffTextB = d.textB;\n\
 \n\
@@ -175788,26 +174653,6 @@ window.StageCompare = {\n\
  \n\
  \n\
         this._diffOps = d.ops; this._diffAl = d.al; this._diffBl = d.bl;\n\
-      },\n\
-\n\
-\n\
- \n\
-\n\
-      async runDiff() {\n\
-        if (this.diffBusy) return;\n\
-        this.diffBusy = true;\n\
-        try {\n\
-          const d = await this._rDiff(this.diffA, this.diffB);\n\
-          this.diffRows = d.rows;\n\
-          this.diffStat = d.stat;\n\
-          this._diffTextA = d.textA;\n\
-          this._diffTextB = d.textB;\n\
-        } catch (e) {\n\
-          this.diffRows = null;\n\
-          this.diffStat = '';\n\
-          Alpine.store('toast')('warning', 'Diff failed: ' + (e.message || e), 'alert-error', 5000);\n\
-        }\n\
-        this.diffBusy = false;\n\
       },\n\
 \n\
 \n\
@@ -175820,7 +174665,6 @@ window.StageCompare = {\n\
         const q = new URLSearchParams({ a: this.itemKey(a), b: this.itemKey(b) });\n\
         return new URL('../pages/diff-tool.html?' + q, location.href).href;\n\
       },\n\
-      get diffHandoff() { return this._diffHandoffFor(this.diffA, this.diffB); },\n\
 \n\
  \n\
 \n\
@@ -176254,11 +175098,6 @@ window.StageDictate = {\n\
           range: this._dict ? this._dict.range : null, armed: this.dictArmed,\n\
           overlay: this.$refs.dictLayer,\n\
         });\n\
-      },\n\
-      dictNudge(delta) {\n\
-        if (!this._dict || !this.dictArmed) return;\n\
-        this._dict.nudge(this.dictArmed, delta);\n\
-        this.dictPaint();\n\
       },\n\
       dictDrop() {\n\
         if (!this._dict) return;\n\
@@ -177204,10 +176043,6 @@ window.StageIntake = (() => {\n\
   };\n\
 \n\
 \n\
-\n\
-  const isDelimited = (text) => delimiterOf(text) !== '';\n\
-\n\
-\n\
  \n\
 \n\
 \n\
@@ -177523,24 +176358,7 @@ window.StageIntake = (() => {\n\
   };\n\
 \n\
  \n\
- \n\
- \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-  const takeClipboard = async (opts = {}) => {\n\
-    if (!window.io?.pasteItems) throw new Error('the clipboard kit is not loaded yet');\n\
-    return takeFlavors(await window.io.pasteItems(), opts);\n\
-  };\n\
-\n\
-\n\
- \n\
- \n\
  \n\
 \n\
 \n\
@@ -177771,9 +176589,9 @@ window.StageIntake = (() => {\n\
  \n\
   const aim = (spec) => { Alpine.store('browser').stageAim = spec; };\n\
 \n\
-  return { take, takeFile, takeDrop, takePaste, takeClipboard, takeFlavors, takeFlavor, offerable, focus, aim,\n\
+  return { take, takeFile, takeDrop, takePaste, takeFlavors, takeFlavor, offerable, focus, aim,\n\
            keyOf, textItem, noteNameFor, noteDoc, noteBody, isNote,\n\
-           capture, put, flavorsOf, nameForFlavor, nameForText, isDelimited,\n\
+           capture, put, flavorsOf, nameForFlavor, nameForText,\n\
            delimiterOf, isRowsFn, isJson, isPowerShell, isGitChange, transformKindOf, KIND_WORDS, textFromBytes, extOf,\n\
            derivedName, opensRaw, mdOf, isMarkup, extForText,\n\
            b64OfText, b64OfBytes, looksBase64, base64Info, sniffBytes };\n\
@@ -178308,7 +177126,6 @@ window.StagePaste = {\n\
 \n\
 \n\
 \n\
-      mdBusy: false,\n\
       _mdText: null,\n\
 \n\
  \n\
@@ -178320,13 +177137,10 @@ window.StagePaste = {\n\
         this._mdText ??= new Map();\n\
         const hit = this._mdText.get(fl.name);\n\
         if (hit && hit.src === fl.text) return hit.md;\n\
-        this.mdBusy = true;\n\
-        try {\n\
-          await this.loadMarkdownDeps();\n\
-          const md = window.StageIntake.mdOf(fl.text);\n\
-          this._mdText.set(fl.name, { src: fl.text, md });\n\
-          return md;\n\
-        } finally { this.mdBusy = false; }\n\
+        await this.loadMarkdownDeps();\n\
+        const md = window.StageIntake.mdOf(fl.text);\n\
+        this._mdText.set(fl.name, { src: fl.text, md });\n\
+        return md;\n\
       },\n\
       async stageMd(fl, opts) {\n\
         const md = await this.mdFor(fl);\n\
@@ -178341,13 +177155,6 @@ window.StagePaste = {\n\
         if (window.TurndownService && window.turndownPluginGfm) return;\n\
         await window.ViewRegistry.loadAsset('https://cdn.jsdelivr.net/npm/turndown@7.2.0/dist/turndown.js');\n\
         await window.ViewRegistry.loadAsset('https://cdn.jsdelivr.net/npm/turndown-plugin-gfm@1.0.2/dist/turndown-plugin-gfm.js');\n\
-      },\n\
-      offer(flavors) {\n\
- \n\
- \n\
- \n\
-\n\
-        this.offers = window.StageIntake.offerable(flavors);\n\
       },\n\
       dismissOffers() {\n\
         this.offers = [];\n\
@@ -178534,19 +177341,6 @@ window.StageReader = {\n\
         } catch (e) {\n\
           toast('warning', 'Keep the edit: ' + (e?.message || e), 'alert-error', 5000);\n\
         }\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-      readerStep(dir) {\n\
-        if (!this._rDeck) return;\n\
-        const core = this._rDeck.deck;\n\
-        const to = Math.max(0, Math.min(core.count - 1, core.active() + dir));\n\
-        core.go(to);\n\
-        if (this.reader) this.reader = { ...this.reader, i: to, name: this._rName(to), note: this._rNotes[to] || '' };\n\
-        this._rSyncChrome(to);\n\
       },\n\
       readerPair(at) {\n\
         const n = this.items.length;\n\
@@ -189562,29 +188356,12 @@ window.StageTransform = {\n\
   "lib/kits/user-calls.js": " \n\
 \n\
 \n\
- \n\
-\n\
-\n\
 \n\
 \n\
 \n\
 \n\
 \n\
  \n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
  \n\
 \n\
  \n\
@@ -189612,25 +188389,6 @@ window.StageTransform = {\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
  \n\
 \n\
 \n\
@@ -189642,11 +188400,6 @@ window.StageTransform = {\n\
  \n\
  \n\
  \n\
- \n\
-\n\
- \n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -189661,7 +188414,6 @@ window.StageTransform = {\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const DIR = 'user-calls';\n\
   const CLOSED = DIR + '/closed';\n\
-  const HUB = 'mehrlander/web-tools';\n\
   const cache = new Map();\n\
 \n\
   const client = (repo, token) => new window.GH({ token: token ?? window.TOKEN, repo, ref: 'main' });\n\
@@ -189680,8 +188432,6 @@ window.StageTransform = {\n\
  \n\
   const answersIn = (text) => String(text || '').split('\\n').filter((l) => l.trim())\n\
     .map((l) => { try { return JSON.parse(l); } catch { throw new Error('the answers file is not JSON'); } });\n\
- \n\
-  const MOOT = new Set(['gone', 'file']);\n\
  \n\
 \n\
   const fileKey = (f) => { const s = String(f || ''), i = s.indexOf(':'); return i < 0 ? s : s.slice(0, i).replace(/@.*$/, '') + s.slice(i); };\n\
@@ -189863,62 +188613,8 @@ window.StageTransform = {\n\
     return memo('call:' + id, fresh, () => window.GH.found(readCall(client(STORE, token), DIR + '/' + id + '.json', fresh ? window.GH.FRESH : undefined)));\n\
   }\n\
 \n\
-  function pendingEdits({ token, fresh = false } = {}) {\n\
-    return memo('pending', fresh, async () => {\n\
-      const by = new Map();\n\
-      const at = (file) => {\n\
-        const k = fileKey(file);\n\
-        if (!by.has(k)) by.set(k, { file: k, staged: 0, items: [], bases: [], unstaged: [], moot: [] });\n\
-        return by.get(k);\n\
-      };\n\
-      if (!window.mdVariants) await window.gh?.load?.('kits/md-variants.js');\n\
-      if (!window.mdDiff) await window.gh?.load?.('kits/md-diff.js');\n\
-      const V = window.mdVariants;\n\
-      const index = V && window.mdDiff ? await V.index({ token, fresh }) : null;\n\
-      const named = new Set((index?.proposals || []).map((p) => p.repo + ':' + p.path));\n\
-      const { unread } = await window.GH.readEach([...named], async (k) => {\n\
-        const i = k.indexOf(':'), repo = k.slice(0, i), path = k.slice(i + 1);\n\
- \n\
-        const text = (await window.GH.found(client(repo, token).get(path, fresh ? window.GH.FRESH : undefined)))?.text ?? null;\n\
-        const file = { repo, path };\n\
-        const mine = (v) => (v?.proposals || []).filter((p) => p.repo === repo && p.path === path);\n\
-\n\
-\n\
- \n\
-        const T = window.TextCollection;\n\
-        const reviews = (from, to) => (T?.reviewsFor && from ? T.reviewsFor(index, from, to) : { up: [], down: [], notes: [] });\n\
-        const live = (from, to) => { const r = reviews(from, to); return !(r.down.length && !r.up.length); };\n\
-\n\
- \n\
-        const planned = text == null ? null : V.plan(text, index, { file });\n\
-        const items = (planned?.blocks || [])\n\
-          .map((b) => ({ b, v: b.variants[b.pick] })).filter(({ v }) => mine(v).length && live(v.from?.passage_id, v.to?.passage_id))\n\
-          .map(({ b, v }) => ({ from: b.block.text, to: v.to?.text || '', author: v.author || '', purpose: v.purpose || '',\n\
-                                kind: V.kind(v.purpose), basis: mine(v)[0].basis || '', why: mine(v)[0].why || '',\n\
-                                gloss: index?.purposes?.[v.purpose]?.gloss || '',\n\
-                                fromId: v.from?.passage_id || '', toId: v.to?.passage_id || '',\n\
-                                notes: reviews(v.from?.passage_id, v.to?.passage_id).notes }));\n\
-\n\
-\n\
-\n\
-        const missed = (V.unstaged?.(text, index, { file, planned }) || [])\n\
-          .filter((u) => u.reason !== 'applied' && live(u.from, u.to))\n\
-          .map((u) => ({ from: index.passages[u.from] || '', to: index.passages[u.to] || '', author: u.variant?.author || '',\n\
-                         purpose: u.variant?.purpose || '', kind: u.kind, basis: u.proposal.basis || '', why: u.proposal.why || '',\n\
-                         reason: u.reason }));\n\
-        if (items.length) Object.assign(at(k), { staged: items.length, items, bases: [...new Set(items.map((x) => x.basis).filter(Boolean))] });\n\
-        if (missed.length) Object.assign(at(k), { unstaged: missed.filter((u) => !MOOT.has(u.reason)),\n\
-                                                  moot: missed.filter((u) => MOOT.has(u.reason)) });\n\
-      }, { where: 'kits/user-calls.js', what: 'list of edits on' });\n\
-      return unread.length ? Object.assign(by, { unread }) : by;\n\
-    });\n\
-  }\n\
-\n\
   const where = (c) => c._repo + (c._ref && c._ref !== 'main' ? '@' + c._ref : '') + ':' + c._path;\n\
   const page = (name, tail) => window.RepoAddress.page(name, tail);\n\
-  const dictateHref = ({ file, proposed } = {}) =>\n\
-    page('dictate.html', '?file=' + fileKey(file)\n\
-      + (proposed ? '&proposed' + (typeof proposed === 'string' ? '=' + proposed : '') : ''));\n\
 \n\
 \n\
  \n\
@@ -190026,7 +188722,7 @@ window.StageTransform = {\n\
     return discussion;\n\
   }\n\
 \n\
-  window.UserCalls = { invitation, addInvite, STORE, DIR, CLOSED, list, get, readAt, readCall, answersAt, closedPath, inquiryRecord, byInquiry, context, fromTree, memStore, shaStore, pendingEdits, where, href, boardHref, dictateHref, sessionHref, fileKey,\n\
+  window.UserCalls = { invitation, addInvite, STORE, DIR, CLOSED, list, get, readAt, readCall, answersAt, closedPath, inquiryRecord, byInquiry, context, fromTree, memStore, shaStore, where, href, boardHref, sessionHref, fileKey,\n\
                        clear() { cache.clear(); made.clear(); } };\n\
 })();\n\
 ",
