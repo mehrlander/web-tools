@@ -148812,18 +148812,24 @@ window.FabTuck = {\n\
     }\n\
     return cls.join(' ').trim();\n\
   };\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  const drawn = (md) => window.mdDoc.html(md, { proseClass: '' }).replace(/<code class=\"language-[^\"]*\"/g, '<code');\n\
   const blockHtml = (src, whole, at) => {\n\
     const cls = setting(src, whole, at);\n\
     if (RAW) return rawHtml(src, cls);\n\
     const m = ITEM.exec(src);\n\
-    if (!m) return window.mdDoc.html(src + defsTail(whole), { proseClass: '' });\n\
+    if (!m) return drawn(src + defsTail(whole));\n\
     const n = m[1].length;\n\
     const body = n ? src.split('\\n').map((l) => l.replace(new RegExp('^ {0,' + n + '}'), '')).join('\\n') : src;\n\
-    return '<div data-md-item class=\"' + cls + '\">' + window.mdDoc.html(body + defsTail(whole), { proseClass: '' }) + '</div>';\n\
+    return '<div data-md-item class=\"' + cls + '\">' + drawn(body + defsTail(whole)) + '</div>';\n\
   };\n\
 \n\
   const render = (host, text) => {\n\
-    host.innerHTML = RAW ? rawHtml(text, gapAfter(text)) : window.mdDoc.html(text, { proseClass: '' });\n\
+    host.innerHTML = RAW ? rawHtml(text, gapAfter(text)) : drawn(text);\n\
     map(host, text, 0);\n\
     host.__cards = [];\n\
     host.__units = [];\n\

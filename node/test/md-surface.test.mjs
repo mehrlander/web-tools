@@ -79,6 +79,14 @@ test('an offset resolves to the run holding it, and one in markup to the run bef
   assert.equal(p.offset, p.node.length);
 });
 
+// Prism, once on the page, writes such an element anew, and the offsets in it go.
+test('code carries no language for a highlighter to find, and still says what it is', () => {
+  render('```js\nconst a = 1;\n```');
+  assert.ok(!host.querySelector('[class*="language-"], [class*="lang-"]:not(.md-fence-lang)'));
+  assert.equal(host.querySelector('.md-fence-lang').textContent, 'javascript');
+  assert.equal(host.querySelector('code [data-src]').dataset.src, '6');
+});
+
 test('the document re-renders only when the text changes', () => {
   render('# One\n\ntwo');
   const first = host.firstElementChild;
