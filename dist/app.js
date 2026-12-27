@@ -7165,7 +7165,12 @@ document.addEventListener('alpine:init', () => {\n\
         });\n\
       },\n\
       get ctx() { return window.__app.mapCtx; },\n\
-      get lens() { return LENSES.includes(this.ctx.groupby) ? this.ctx.groupby : 'program'; },\n\
+\n\
+      get lens() {\n\
+        const {groupby,bucket} = this.ctx;\n\
+        if (LENSES.includes(groupby)) return groupby;\n\
+        return this.ready && window.ConnectionIndex.roles.includes(bucket) && !(window.__app.sidebarPrograms || []).some(p => p.name === bucket) ? 'role' : 'program';\n\
+      },\n\
 \n\
       get grouped() { return ['type','project','repo','role'].includes(this.lens); },\n\
  \n\
@@ -7205,7 +7210,7 @@ document.addEventListener('alpine:init', () => {\n\
       },\n\
       chooseGroup(name) {\n\
         const root = this.$root;\n\
-        this.navigate({bucket:name===this.groupName ? '' : name});\n\
+        this.navigate({groupby:this.lens==='program' ? '' : this.lens,bucket:name===this.groupName ? '' : name});\n\
         this.$nextTick(() => {\n\
           const panel = root.querySelector('[data-results]');\n\
           if (this.groupName && panel && panel.getBoundingClientRect().top > window.innerHeight*.6) panel.scrollIntoView({block:'start'});\n\
@@ -87946,7 +87951,7 @@ return (async () => {\n\
     return { ...atlas({ranked,edges}, data), byKey, nodes, edges, ranked, missing, neighbors, related: records => related(edges, records),\n\
       isolated: data.isolated.map(id => nodes[id]), refs: data.refs || {}, dates: data.dates || {}, skipped: data.skipped || [] };\n\
   }\n\
-  window.ConnectionIndex = { read, url, icon: type => typeIcons[type] || 'ph-map-pin' };\n\
+  window.ConnectionIndex = { read, url, roles: roles.map(([name]) => name), icon: type => typeIcons[type] || 'ph-map-pin' };\n\
 })();\n\
 ",
   "lib/kits/console.js": "\n\
