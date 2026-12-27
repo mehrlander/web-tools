@@ -2886,7 +2886,7 @@
    "family": "alpineComponents/tools",
    "lines": 426,
    "bytes": 27638,
-   "tests": 124,
+   "tests": 123,
    "bundle": {
     "app": {
      "raw": 23134,
@@ -3559,7 +3559,7 @@
    "family": "shared:pages",
    "lines": 305,
    "bytes": 14076,
-   "tests": 5,
+   "tests": 4,
    "bundle": {
     "lib": {
      "raw": 11289,
@@ -3719,7 +3719,7 @@
    "family": "kits/data-*",
    "lines": 64,
    "bytes": 2715,
-   "tests": 2,
+   "tests": 1,
    "bundle": {
     "lib": {
      "raw": 1375,
@@ -3851,7 +3851,7 @@
    "family": "kits/dictate-*",
    "lines": 1800,
    "bytes": 99092,
-   "tests": 11,
+   "tests": 10,
    "bundle": {
     "lib": {
      "raw": 41001,
@@ -5677,7 +5677,7 @@
    "family": "shared:pages",
    "lines": 73,
    "bytes": 2706,
-   "tests": 3,
+   "tests": 2,
    "bundle": {
     "lib": {
      "raw": 1442,
@@ -5863,7 +5863,7 @@
    "family": "shared:both",
    "lines": 340,
    "bytes": 15416,
-   "tests": 3,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 9803,
@@ -7887,7 +7887,7 @@
    "family": "shared:none",
    "lines": 992,
    "bytes": 36087,
-   "tests": 2,
+   "tests": 1,
    "bundle": {
     "lib": {
      "raw": 22826,
@@ -9109,7 +9109,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 268,
+   "tests": 266,
    "invocation": "imported"
   },
   {
@@ -9388,7 +9388,7 @@
    "family": "scripts:python",
    "lines": 182,
    "bytes": 7532,
-   "tests": 3,
+   "tests": 2,
    "invocation": "npm:icon-scan"
   },
   {
@@ -9604,7 +9604,7 @@
    "family": "scripts:python",
    "lines": 898,
    "bytes": 42603,
-   "tests": 9,
+   "tests": 8,
    "invocation": "imported"
   },
   {
@@ -9955,7 +9955,7 @@
    "family": "scripts:skills/hooks",
    "lines": 124,
    "bytes": 4945,
-   "tests": 2,
+   "tests": 1,
    "invocation": "hook:SessionStart"
   },
   {
@@ -9973,7 +9973,7 @@
    "family": "scripts:skills/hooks",
    "lines": 225,
    "bytes": 10271,
-   "tests": 3,
+   "tests": 2,
    "invocation": "hook:SessionStart"
   },
   {
@@ -10144,7 +10144,7 @@
    "family": "scripts:skills/hooks",
    "lines": 179,
    "bytes": 7850,
-   "tests": 3,
+   "tests": 2,
    "invocation": "hook:SessionStart"
   },
   {
@@ -10171,7 +10171,7 @@
    "family": "scripts:skills/hooks",
    "lines": 419,
    "bytes": 19803,
-   "tests": 6,
+   "tests": 5,
    "invocation": "hook:SessionStart"
   },
   {
@@ -10198,7 +10198,7 @@
    "family": "scripts:skills/hooks",
    "lines": 536,
    "bytes": 26075,
-   "tests": 3,
+   "tests": 2,
    "invocation": "hook:UserPromptSubmit"
   },
   {
