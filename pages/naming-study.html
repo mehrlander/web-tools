@@ -278,7 +278,6 @@
     t = t.split(/,|\s+and\s+/)[0].trim().replace(/^the\s+/i, '').split(/\s+/).slice(0, 2).join(' ');
     return t.replace(/^./, c => c.toUpperCase());
   };
-  const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
   const INK = '#334155', QUIET = '#94a3b8', AXIS = '#475569';
   const SANS = "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
   const FONT = "Georgia, 'Iowan Old Style', ui-serif, serif", NS = 'http://www.w3.org/2000/svg', ERR = '#dc2626';
@@ -303,6 +302,9 @@
         if (p('plot') === 'scatter') this.layout = 'scatter'; if (this.measure(p('x'))) this.xm = p('x'); if (this.measure(p('y'))) this.ym = p('y'); if (p('size') === '0') this.sized = false;
         document.title = this.short + ' · naming study';
       } catch (e) { this.err = e.message; }
+      // The launcher's standing footer pads the body: the page is sized to what is above it.
+      const bar = () => this.$root.style.setProperty('--bar', getComputedStyle(document.body).paddingBottom);
+      new MutationObserver(bar).observe(document.body, { attributes: true, attributeFilter: ['style'] }); bar();
       let raf = 0;
       const measure = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const b = this.$refs.stage; if (b && b.clientWidth) { this.w = b.clientWidth; this.h = b.clientHeight; } }); };
       new ResizeObserver(measure).observe(this.$refs.stage);
@@ -384,15 +386,15 @@
       ['What you are looking at', [
         ['ph-text-t', 'A word', 'One candidate name the study proposes for the concept. Colour is the field that proposed it; a word several fields propose is drawn once.'],
         ['ph-files', 'Files in use', 'How many files in the searched repositories already use the word. Fewer files means the name is freer to take on a new meaning. "?" means the study gave no count.'],
-        ['ph-palette', 'Red tint', 'The word collides: the study lists another sense of it already in use. The redder the word, the more places that sense lives; a word in use "everywhere" is fully red.']]],
+        ['ph-text-underline', 'Red underline', 'The word collides: the study notes another sense of it already in use. The stronger the line, the more places that sense lives.']]],
       ['The views', [
         ['ph-cloud', 'Cloud', 'Every word at once. Size is freedom: the fewer files, the larger. Position means nothing.'],
         ['ph-dots-three-outline', 'Swarm', 'One measure along one axis, files in use by default. Words sit at their value and spread sideways only so they stay readable; the sideways position means nothing.'],
         ['ph-chart-scatter', 'Scatter', 'Two measures: one across, one down. By default files across and letters down, so free, short words sit top left.'],
         ['ph-list-bullets', 'Word bank', 'A wide list of plain words in clusters, unchecked. Bold words are also candidates in the study, in their field\'s colour. The bank comes from the study, or from another file named with #bank=.'],
         ['ph-text-aa', 'Size', 'In the swarm, larger words are in fewer files. Turn it off to draw every word the same size.']]],
-      ['Filters', [
-        ['ph-funnel', 'Filter', 'A field pill dims words from other fields.']]],
+      ['Fields', [
+        ['ph-funnel', 'Field', 'A field pill fades the words of the other fields.']]],
       ['Ways to read it', [
         ['ph-hand-tap', 'Tap a word', 'Its panel: meaning, counts per repository, and the collision.'],
         ['ph-crosshair', 'Tap empty space', 'In the plot, what that spot means: the value on each axis.'],
@@ -428,7 +430,8 @@
       const xs = c.count.nums ? c.count.nums.map((n, i) => [n, this.S.countLabels[i] || '']) : [[c.count.total, 'files']];
       return xs.map(([n, l]) => [n, l, L10(n) / L10(this.maxCount)]);
     },
-    clash(w) { const n = new Set(w.names.map(x => x.toLowerCase())); return this.S.collisions.find(x => x.terms.some(t => n.has(t.toLowerCase()))); },
+    clash(w) { const n = new Set(w.names.map(x => x.toLowerCase())); return this.S.collisions.find(x => x.terms.some(t => n.has(t.toLowerCase())))
+      || (w.warn ? { sense: [...new Set(w.cs.filter(c => warns(c.notes)).map(c => c.rest))].join(' '), where: '', noted: true } : undefined); },
     dim(w) { return !!this.field && !this.inField(w, this.field); },
 
     relayout() {
@@ -621,7 +624,7 @@
         const fresh = !g;
         if (fresh) {
           g = document.createElementNS(NS, 'g'); g.setAttribute('data-id', c.id); g.style.cursor = 'pointer';
-          g.innerHTML = '<line stroke-width="1"/><circle class="hit" r="11" fill="transparent"/><circle class="dot"/><g class="lab"><text text-anchor="middle" dominant-baseline="central"></text><g class="warn"><rect rx="5"/><text text-anchor="middle" dominant-baseline="central" font-weight="700"></text></g></g>';
+          g.innerHTML = '<line stroke-width="1"/><circle class="hit" r="11" fill="transparent"/><circle class="dot"/><g class="lab"><text text-anchor="middle" dominant-baseline="central"></text><rect rx="1" fill="' + ERR + '"/></g>';
           const tx = g.querySelector('text'); tx.textContent = c.head;
           svg.appendChild(g);
         }
@@ -637,9 +640,9 @@
         const hue = this.hue(c.c.field);
         dot.setAttribute('fill', hue); dot.setAttribute('stroke', '#fff'); dot.setAttribute('stroke-width', 1);
         tx.setAttribute('fill', plot ? INK : hue);
-        // Collision: the word runs from ink toward red, redder the more places the clashing sense lives.
-        wn.style.display = 'none';
-        if (c.warn) tx.setAttribute('fill', mix(plot ? INK : hue, ERR, this.heat(c)));
+        // Collision: a red underline, stronger the more places the clashing sense lives.
+        wn.style.display = c.warn ? '' : 'none';
+        if (c.warn) for (const [k, v] of Object.entries({ x: -it.tw / 2, y: it.fs * .5, width: it.tw, height: Math.max(2, it.fs * .05), opacity: Math.max(.5, this.heat(c)) })) wn.setAttribute(k, v);
         lab.style.opacity = it.hide && hot !== c.id ? 0 : 1;
         g.style.opacity = dim ? (plot ? .22 : .13) : hot && hot !== c.id ? .45 : 1;
         // Leader lines appear once the words have landed.
@@ -734,11 +737,11 @@
 </script>
 </head>
 <body class="bg-base-100 text-base-content" data-title-tip-look="plain">
-<div x-data="namingStudy()" x-cloak class="[&[x-cloak]]:hidden h-dvh grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)]">
+<div x-data="namingStudy()" x-cloak class="[&[x-cloak]]:hidden h-[calc(100dvh-var(--bar,0px))] grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)]">
 
   <header class="border-b border-base-300 bg-base-100 px-4 py-2 flex items-center gap-3 min-w-0">
     <i class="ph ph-signature text-2xl text-primary shrink-0"></i>
-    <h1 class="min-w-0 flex-1 font-semibold text-lg leading-tight line-clamp-2 font-serif tracking-tight" x-text="short"></h1>
+    <h1 class="min-w-0 flex-1 leading-tight line-clamp-2"><span x-show="S" class="text-sm text-base-content/60 mr-1.5">Naming</span><span class="font-semibold text-lg font-serif tracking-tight" x-text="short"></span></h1>
     <nav class="join shrink-0" role="tablist" aria-label="View">
       <template x-for="[k, ic, label] in views" :key="k">
         <button role="tab" class="btn btn-sm btn-square join-item cursor-pointer" :class="view === k ? 'btn-neutral' : 'btn-ghost'" :aria-selected="view === k" @click="view = k" :aria-label="label" :data-title-tip="label">
@@ -750,14 +753,24 @@
 
   <div class="border-b border-base-300 bg-base-100" x-show="S && (view === 'cloud' || view === 'plot')">
     <div data-at="fields" class="[scrollbar-width:none] flex items-center gap-2.5 pr-4 pt-2.5 pb-1.5 overflow-x-auto whitespace-nowrap">
-      <span class="sticky left-0 z-20 self-stretch -mt-2.5 -mb-1.5 flex items-center shrink-0 w-[5.75rem] pl-4 bg-base-100 after:absolute after:left-full after:inset-y-0 after:w-4 after:bg-linear-to-r after:from-base-100 after:to-transparent text-xs font-semibold uppercase tracking-wide text-base-content/50">Filter</span>
+      <span class="sticky left-0 z-20 self-stretch -mt-2.5 -mb-1.5 flex items-center shrink-0 w-[5.75rem] pl-4 bg-base-100 after:absolute after:left-full after:inset-y-0 after:w-4 after:bg-linear-to-r after:from-base-100 after:to-transparent text-xs font-semibold uppercase tracking-wide text-base-content/60">Field</span>
       <template x-for="f in S?.fields || []" :key="f.slug">
-        <button class="relative btn btn-sm sm:btn-xs rounded-full px-2.5 cursor-pointer transition-shadow" @click="field = field === f.slug ? '' : f.slug" :data-title-tip="f.name"
-                :class="[field === f.slug ? 'btn-neutral' : 'btn-ghost border border-base-300', hotC && inField(hotC, f.slug) ? 'ring-2 ring-primary/60' : '']">
+        <button class="relative btn btn-sm sm:btn-xs rounded-full px-2.5 gap-1.5 cursor-pointer transition-shadow" @click="field = field === f.slug ? '' : f.slug" :data-title-tip="f.name"
+                :style="field === f.slug ? `background:${hue(f.slug)};border-color:${hue(f.slug)};color:#fff` : `color:${hue(f.slug)};border-color:${hue(f.slug)}`" :aria-pressed="field === f.slug"
+                :class="[field === f.slug ? '' : 'btn-ghost border', hotC && inField(hotC, f.slug) ? 'ring-2 ring-primary/60' : '']">
           <span x-text="fshort(f.name)"></span>
-          <span class="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full ring-[1.5px] ring-base-100 text-white text-[10px] leading-4 font-semibold tabular-nums text-center" :style="`background:${hue(f.slug)}`" x-text="f.candidates.length"></span>
+          <span class="text-xs font-normal tabular-nums" x-text="f.candidates.length"></span>
         </button>
       </template>
+      <!-- The key to size and to the underline, read before the words. -->
+      <span class="max-sm:hidden ml-auto flex shrink-0 items-center gap-4 pl-4 text-sm text-base-content/70" data-at="key">
+        <span x-show="view === 'cloud' || (layout === 'swarm' && sized)" class="inline-flex items-baseline gap-1.5 tabular-nums"><span class="font-serif text-2xl leading-none">A</span><span>0</span><i class="ph ph-arrow-right self-center"></i><span class="font-serif text-sm leading-none">A</span><span x-text="plural(maxCount, 'file')"></span></span>
+        <span x-show="words.some(w => w.warn)"><span class="underline decoration-error decoration-2 underline-offset-4">word</span> already in use</span>
+      </span>
+    </div>
+    <div class="sm:hidden flex flex-wrap items-center gap-x-4 px-4 pb-1.5 text-sm text-base-content/70">
+        <span x-show="view === 'cloud' || (layout === 'swarm' && sized)" class="inline-flex items-baseline gap-1.5 tabular-nums"><span class="font-serif text-2xl leading-none">A</span><span>0</span><i class="ph ph-arrow-right self-center"></i><span class="font-serif text-sm leading-none">A</span><span x-text="plural(maxCount, 'file')"></span></span>
+        <span x-show="words.some(w => w.warn)"><span class="underline decoration-error decoration-2 underline-offset-4">word</span> already in use</span>
     </div>
   </div>
 
@@ -855,13 +868,9 @@
             </div>
           </template>
           <ul class="text-base-content/70 space-y-0.5" x-show="notes(tc).length"><template x-for="n in notes(tc)"><li class="flex items-center gap-1.5"><i class="ph ph-git-fork text-base-content/50"></i><span x-text="n"></span></li></template></ul>
-          <p class="text-base-content/70 border-t border-base-200 pt-2" x-show="tc.rest" x-html="md2(tc.rest)"></p>
+          <p class="text-base-content/70 border-t border-base-200 pt-2" x-show="tc.rest && !(clash(tc)?.noted && clash(tc).sense === tc.rest)" x-html="md2(tc.rest)"></p>
         </div>
       </template>
-    </div>
-    <div x-show="view === 'cloud' && L" class="absolute left-3 bottom-2 pointer-events-none flex items-baseline gap-1.5 text-base-content/60 bg-base-100/85 rounded-box px-1.5 py-0.5">
-      <span class="font-serif text-2xl leading-none">A</span><span class="font-serif text-base leading-none">a</span>
-      <span class="text-sm tabular-nums ml-1" x-text="`0 → ${maxCount} files`"></span>
     </div>
 
     <div x-show="view === 'source'" class="absolute inset-0 overflow-y-auto [scrollbar-gutter:stable]">
