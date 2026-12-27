@@ -10635,12 +10635,6 @@
       fill: color-mix(in oklab,var(--color-accent) 10%,transparent);
     }
   }
-  .fill-\[color-mix\(in_oklab\,var\(--color-accent\)_55\%\,transparent\)\] {
-    fill: var(--color-accent);
-    @supports (color: color-mix(in lab, red, red)) {
-      fill: color-mix(in oklab,var(--color-accent) 55%,transparent);
-    }
-  }
   .fill-\[color-mix\(in_oklab\,var\(--color-base-100\)_85\%\,transparent\)\] {
     fill: var(--color-base-100);
     @supports (color: color-mix(in lab, red, red)) {
@@ -10653,28 +10647,10 @@
       fill: color-mix(in oklab,var(--color-base-content) 4%,transparent);
     }
   }
-  .fill-\[color-mix\(in_oklab\,var\(--color-base-content\)_10\%\,transparent\)\] {
-    fill: var(--color-base-content);
-    @supports (color: color-mix(in lab, red, red)) {
-      fill: color-mix(in oklab,var(--color-base-content) 10%,transparent);
-    }
-  }
-  .fill-\[color-mix\(in_oklab\,var\(--color-base-content\)_12\%\,transparent\)\] {
-    fill: var(--color-base-content);
-    @supports (color: color-mix(in lab, red, red)) {
-      fill: color-mix(in oklab,var(--color-base-content) 12%,transparent);
-    }
-  }
   .fill-\[color-mix\(in_oklab\,var\(--color-base-content\)_12\%\,var\(--color-base-100\)\)\] {
     fill: var(--color-base-content);
     @supports (color: color-mix(in lab, red, red)) {
       fill: color-mix(in oklab,var(--color-base-content) 12%,var(--color-base-100));
-    }
-  }
-  .fill-\[color-mix\(in_oklab\,var\(--color-base-content\)_22\%\,transparent\)\] {
-    fill: var(--color-base-content);
-    @supports (color: color-mix(in lab, red, red)) {
-      fill: color-mix(in oklab,var(--color-base-content) 22%,transparent);
     }
   }
   .fill-\[color-mix\(in_oklab\,var\(--color-base-content\)_30\%\,var\(--color-base-100\)\)\] {
@@ -10693,12 +10669,6 @@
     fill: var(--color-base-content);
     @supports (color: color-mix(in lab, red, red)) {
       fill: color-mix(in oklab,var(--color-base-content) 60%,transparent);
-    }
-  }
-  .fill-\[color-mix\(in_oklab\,var\(--color-base-content\)_65\%\,transparent\)\] {
-    fill: var(--color-base-content);
-    @supports (color: color-mix(in lab, red, red)) {
-      fill: color-mix(in oklab,var(--color-base-content) 65%,transparent);
     }
   }
   .fill-\[color-mix\(in_oklab\,var\(--color-base-content\)_70\%\,transparent\)\] {
@@ -10729,18 +10699,6 @@
     fill: var(--color-primary);
     @supports (color: color-mix(in lab, red, red)) {
       fill: color-mix(in oklab,var(--color-primary) 25%,var(--color-base-100));
-    }
-  }
-  .fill-\[color-mix\(in_oklab\,var\(--color-primary\)_35\%\,transparent\)\] {
-    fill: var(--color-primary);
-    @supports (color: color-mix(in lab, red, red)) {
-      fill: color-mix(in oklab,var(--color-primary) 35%,transparent);
-    }
-  }
-  .fill-\[color-mix\(in_oklab\,var\(--color-primary\)_55\%\,transparent\)\] {
-    fill: var(--color-primary);
-    @supports (color: color-mix(in lab, red, red)) {
-      fill: color-mix(in oklab,var(--color-primary) 55%,transparent);
     }
   }
   .fill-\[color-mix\(in_oklab\,var\(--color-primary\)_70\%\,var\(--color-base-100\)\)\] {
@@ -10871,12 +10829,6 @@
   }
   .\!stroke-\[var\(--color-primary\)\] {
     stroke: var(--color-primary) !important;
-  }
-  .stroke-\[color-mix\(in_oklab\,var\(--color-accent\)_35\%\,transparent\)\] {
-    stroke: var(--color-accent);
-    @supports (color: color-mix(in lab, red, red)) {
-      stroke: color-mix(in oklab,var(--color-accent) 35%,transparent);
-    }
   }
   .stroke-\[color-mix\(in_oklab\,var\(--color-accent\)_60\%\,transparent\)\] {
     stroke: var(--color-accent);
