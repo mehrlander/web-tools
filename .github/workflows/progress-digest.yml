@@ -21,7 +21,7 @@ on:
         required: false
         default: ''
       dry_run:
-        description: 'Write the digests and print them, commit nothing.'
+        description: 'Write the digests on the runner and list the files; commit nothing. They are private and are never printed.'
         type: boolean
         required: false
         default: false
