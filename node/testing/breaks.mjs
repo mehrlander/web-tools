@@ -44,7 +44,7 @@ export function* plant(breaks, root = repoRoot) {
   for (const given of breaks) {
     const b = { ...given, new: given.new ?? '' }, git = (...args) => spawnSync('git', [...args, '--', b.file], { cwd: root, encoding: 'utf8' });
     const file = path.resolve(root, b.file), text = readFileSync(file, 'utf8'), found = text.split(b.old).length - 1;
-    const state = git('status', '--porcelain'), kept = state.status === 0 && git('ls-files', '--error-unmatch').status === 0;
+    const state = git('status', '--porcelain'), kept = state.status === 0 && git('ls-files', '-z', '--error-unmatch').status === 0;
     if (!b.old || found !== 1) { yield { ...b, result: `the old text stands in ${b.file} ${b.old ? found : 0} times, not once`, caught: [] }; continue; }
     if (!kept) { yield { ...b, result: `git does not keep ${b.file}, so it could not be restored`, caught: [] }; continue; }
     if (state.stdout.trim()) { yield { ...b, result: `${b.file} has uncommitted changes`, caught: [] }; continue; }

@@ -76,7 +76,7 @@ export function browserChecks(root = repoRoot) {
 
 /** The line that says what went wrong: a failed check first, else the error. */
 export function firstFailure(output) {
-  const lines = output.split('\n').map((l) => l.trim()).filter((l) => l && !/^\[pid=|^name: '/.test(l));
+  const lines = output.split('\n').map((l) => l.trim()).filter((l) => l && !/^\[pid=/.test(l));
   return lines.find((l) => /^(FAIL|not ok|✗|✖)|\bFLAG: /.test(l))
     || lines.find((l) => /^(\S+: )?(\w*Error\b|\S+: Timeout \d+ms exceeded)/.test(l))
     // Playwright names the call that failed: "browserType.launch: ...".
