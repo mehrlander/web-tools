@@ -182550,8 +182550,10 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
   function current(row, last) {\n\
     const key = row?.state || '', said = window.ClosingState?.MARK?.[last?.glyph] || '';\n\
     if (said && (said === key || Date.parse(last.at) > Date.parse(row?.ended || row?.started || '')))\n\
-      return { key: said, lead: last.name || leadOf(said), at: last.at || '',\n\
-               line: whole(plain(last.line).replace(/^\\S+\\s+[^:]*:\\s*/, '')) };\n\
+ \n\
+\n\
+      return { key: said, lead: said !== 'short' && last.name || leadOf(said), at: last.at || '',\n\
+               line: whole(plain(last.line).replace(said === 'short' ? /^\\S+\\s+/ : /^\\S+\\s+[^:]*:\\s*/, '')) };\n\
     return { key, lead: leadOf(key), line: '', at: '' };\n\
   }\n\
 \n\

@@ -597,13 +597,13 @@ function gitEvidence(u, repoRoot, headers = {}) {
   if (what === 'commits' && !rest) {
     const p = u.searchParams.get('path');
     const per = +(u.searchParams.get('per_page') || 30), page = Math.max(1, +u.searchParams.get('page') || 1);
-    const args = ['log', `-${per}`, '--skip', String((page - 1) * per), '--format=%H%x09%cI%x09%s'];
+    const args = ['log', `-${per}`, '--skip', String((page - 1) * per), '--format=%H%x09%cI%x09%an%x09%aI%x09%s'];
     if (u.searchParams.get('since')) args.push(`--since=${u.searchParams.get('since')}`);
     args.push(at);
     if (p) args.push('--', p);
     const rows = git(...args).stdout.split('\n').filter(Boolean).map(l => {
-      const [sha, date, message] = l.split('\t');
-      return { sha, commit: { message, committer: { date } } };
+      const [sha, date, name, written, message] = l.split('\t');
+      return { sha, commit: { message, author: { name, date: written }, committer: { date } } };
     });
     return json(rows, `${name} commits ${p || ''} @${ref}`);
   }
