@@ -46,8 +46,8 @@
 <link href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/duotone/style.css" rel="stylesheet" data-phosphor-weight="duotone" />
 <!-- Alpine and its collapse plugin, which lib/alpine-bundle.js inserts once
      the bundle has run: fetched from the first byte instead. -->
-<link rel="preload" as="script" href="https://unpkg.com/@alpinejs/collapse@3.17.6/dist/cdn.min.js">
-<link rel="preload" as="script" href="https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js">
+<link rel="preload" as="script" crossorigin href="https://unpkg.com/@alpinejs/collapse@3.17.6/dist/cdn.min.js">
+<link rel="preload" as="script" crossorigin href="https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js">
 <script type="module">
   // The pre-build, dist/app.js (node/build/build-app.mjs): one import carries the whole
   // lib/.
@@ -120,6 +120,8 @@
   window.ghAuth?.onFail?.(info => {
     const shell = window.__app;
     if (!shell) return false;
+    // A refused save keeps the reader where the edit is, with gh-auth's form over it.
+    if (info.method !== 'GET' && (info.status === 401 || !info.hadToken) && !shell.authFail) return false;
     if (shell._booted) shell.routeAuthFail(info);
     else window.__authFailPending ||= info;
     return true;
@@ -377,24 +379,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
 <!-- A copy that names one file while another is open asks which it is of
      (lib/kits/shell-intake.js). -->
 <template data-part-seat="whichFile" x-effect="drawPart($el, partSeats.whichFile)"></template>
-
-<!-- z-[95], above the swipe deck (70), the FAB drawer (75), menus (80), the peek (85)
-     and the deck's sign tip (90): a toast is the newest thing on screen, and
-     short-lived. -->
-<div class="toast toast-top toast-end z-[95]" x-data x-show="$store.toasts && $store.toasts.length">
-  <template x-for="t in ($store.toasts || [])" :key="t.id">
-  <div class="alert text-base gap-2" :class="t.cls">
-    <i class="ph" :class="'ph-'+t.icon"></i>
-    <span x-text="t.msg"></span>
-    <!-- At most one action, and it takes the toast away with it. The Lists
-         view's undo is the only caller so far; see the toast store for why a
-         reversal lives here rather than on the row it undoes. -->
-    <button x-show="t.action" @click="t.action.run()"
-            class="btn btn-ghost btn-xs gap-1 shrink-0">
-      <i class="ph ph-arrow-counter-clockwise"></i><span x-text="t.action?.label"></span></button>
-  </div>
-  </template>
-</div>
 
 <!-- The header: the app's views. THE MARK SWITCHES APPS
      (alpineComponents/app-switch.js, docs/apps.csv). It sits in the sidebar's top bar,

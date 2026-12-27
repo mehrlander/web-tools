@@ -31,6 +31,25 @@ test('$clip says Copied when it was, and that the browser refused it when it was
   refuse = false;
 });
 
+test('a toast is drawn on a page that has no place for one, and once on a page that has', async () => {
+  const { document: doc } = window, drawn = () => [...doc.querySelectorAll('.alert')].map((a) => a.querySelector('span').textContent);
+  const store = window.Alpine.store('toasts'), box = () => doc.querySelectorAll('[x-show*="$store.toasts"]').length;
+  store.splice(0);
+  window.Alpine.store('toast')('check', 'Kept');
+  await until(() => drawn().length);
+  assert.deepEqual([drawn(), box()], [['Kept'], 1], 'nothing on the page drew the list, so the words were shown to nobody');
+  window.Alpine.store('toast')('check', 'Again');
+  await until(() => drawn().length === 2);
+  assert.equal(box(), 1);
+  store.splice(0);
+  doc.querySelector('[x-show*="$store.toasts"]').remove();
+  const { el } = await mount(window, '<div x-data="{}"><template x-for="t in $store.toasts" :key="t.id"><div class="alert"><span x-text="t.msg"></span></div></template></div>');
+  window.Alpine.store('toast')('check', 'Its own place');
+  await until(() => drawn().length);
+  assert.deepEqual([drawn(), box()], [['Its own place'], 0]);
+  el.remove(); store.splice(0);
+});
+
 test('copy() logs once, gives back the text, and never writes it again later', async (t) => {
   const logged = [];
   t.mock.method(window.console, 'log', (...a) => logged.push(a.join(' ')));
