@@ -49135,7 +49135,7 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
  \n\
  \n\
  \n\
@@ -114106,7 +114106,6 @@ window.FabTuck = {\n\
  \n\
  \n\
 (() => {\n\
-  const ROOT = 'wpsCorrespondence';\n\
   const POWERSHELL = /\\.(?:ps1|psm1|psd1|ps1xml)$/i;\n\
   const COMPARABLE = /\\.(?:ps1|psm1|psd1|ps1xml|xaml)$/i;\n\
   const validPath = (path, types = POWERSHELL) => !!path && !/^(?:\\/|\\\\|[a-z]+:)/i.test(path)\n\
@@ -114160,28 +114159,6 @@ window.FabTuck = {\n\
         + '. Choose its encoding and try again. ' + (e?.message || e));\n\
     }\n\
   };\n\
-  const collection = kind => {\n\
-    if (!window.persistence) throw new Error('Browser-local correspondence storage is unavailable.');\n\
-    return window.persistence.collection(ROOT + '.' + kind);\n\
-  };\n\
-  const history = async target => (await collection('checks').find(r => r.repo === target.repo && r.path === target.path))\n\
-    .sort((a, b) => b.checkedAt.localeCompare(a.checkedAt));\n\
-  const pending = async repo => (await collection('pending').find(r => r.repo === repo))\n\
-    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));\n\
-\n\
- \n\
-  const checksUnder = async (repo, prefix) => (await collection('checks').find(r => r.repo === repo && r.path.startsWith(prefix)))\n\
-    .sort((a, b) => b.checkedAt.localeCompare(a.checkedAt));\n\
-  const stageLocal = (text, name, previous) => {\n\
-    const store = window.Alpine.store('browser');\n\
-    let local = previous && (store.stage || []).find(it => it.local\n\
-      && it.correspondencePendingId === previous.id && it.text === text);\n\
-    if (!local) {\n\
-      local = window.StageIntake.textItem(name, text);\n\
-      store.stage = [...(store.stage || []), local];\n\
-    }\n\
-    return local;\n\
-  };\n\
   const stagePair = (target, sha, file, local) => {\n\
     const store = window.Alpine.store('browser');\n\
     const candidate = { repo: target.repo, ref: sha, path: target.path,\n\
@@ -114200,86 +114177,33 @@ window.FabTuck = {\n\
     store.stageFocus = '';\n\
     return refItem;\n\
   };\n\
-  const retainedError = (error, pendingSaved) => {\n\
-    const e = new Error(error?.message || String(error));\n\
-    e.retained = true;\n\
-    e.pendingSaved = pendingSaved;\n\
-    return e;\n\
-  };\n\
   const open = (opts) => window.GH.job('file comparison', 'tap', () => compare(opts));\n\
-  const compare = async ({ target, text, name = '', source = 'paste', record = true,\n\
-    revision = '', pendingRecord = null }) => {\n\
+\n\
+ \n\
+  const compare = async ({ target, text, name = '' }) => {\n\
     if (!applies(target)) throw new Error('Choose a repository PowerShell or XAML file first.');\n\
     if (typeof text !== 'string' || !text.length) throw new Error('No text was supplied for comparison.');\n\
-    const incomingName = name || target.path.split('/').pop();\n\
-    let local, unfinished;\n\
-    if (record) {\n\
-      local = stageLocal(text, incomingName, pendingRecord);\n\
-      try {\n\
-        unfinished = await collection('pending').put({ ...pendingRecord,\n\
-          submittedAt: pendingRecord?.submittedAt || new Date().toISOString(),\n\
-          repo: target.repo, branch: target.ref || '', path: target.path,\n\
-          originalPath: pendingRecord?.originalPath || target.path,\n\
-          incomingName, source, content: text,\n\
-          attempts: (pendingRecord?.attempts || 0) + 1, lastError: '' });\n\
-        local.correspondencePendingId = unfinished.id;\n\
-      } catch (e) {\n\
-        window.Alpine.store('browser').stageFocus = window.StageIntake.keyOf(local);\n\
-        throw retainedError(e, false);\n\
-      }\n\
-    }\n\
+    const store = window.Alpine.store('browser');\n\
+    const local = window.StageIntake.textItem(name || target.path.split('/').pop(), text);\n\
+    store.stage = [...(store.stage || []), local];\n\
     let sha, file;\n\
     try {\n\
       const gh = new window.GH({ token: window.TOKEN, repo: target.repo });\n\
-      const ref = revision || target.ref || '';\n\
-      const commits = await gh.req('commits?' + (ref ? 'sha=' + encodeURIComponent(ref) + '&' : '') + 'per_page=1');\n\
+      const commits = await gh.req('commits?' + (target.ref ? 'sha=' + encodeURIComponent(target.ref) + '&' : '') + 'per_page=1');\n\
       sha = commits?.[0]?.sha;\n\
       if (!sha) throw new Error('Could not resolve the repository revision.');\n\
       gh.ref = sha;\n\
       file = await gh.get(target.path);\n\
     } catch (e) {\n\
-      if (unfinished) {\n\
-        try { await collection('pending').put({ ...unfinished, lastError: e?.message || String(e) }); }\n\
-        catch {   }\n\
-        window.Alpine.store('browser').stageFocus = window.StageIntake.keyOf(local);\n\
-        throw retainedError(e, true);\n\
-      }\n\
-      throw e;\n\
+      store.stageFocus = window.StageIntake.keyOf(local);\n\
+      throw Object.assign(new Error(e?.message || String(e)), { staged: true });\n\
     }\n\
-    if (!local) local = stageLocal(text, incomingName);\n\
-    const exact = text === file.text;\n\
-    const lineEndingsOnly = !exact && normalizedLines(text) === normalizedLines(file.text);\n\
-    const recordValue = {\n\
-      checkedAt: new Date().toISOString(), repo: target.repo, branch: target.ref || '',\n\
-      revision: sha, path: target.path, blobSha: file.sha,\n\
-      incomingName, source, incomingSha256: await window.GH.sha256(text), content: text, exact, lineEndingsOnly,\n\
-      observation: exact ? 'Submitted text matched this repository revision exactly.'\n\
-        : lineEndingsOnly ? 'Submitted text differed only in line endings from this repository revision.'\n\
-                          : 'Submitted text differed from this repository revision.',\n\
-      outpost: 'The saved work-computer file was not inspected.',\n\
-    };\n\
-    let saved = false;\n\
-    if (record) {\n\
-      try { await collection('checks').put(recordValue); saved = true; }\n\
-      catch (e) { window.Alpine?.store('toast')?.('warning', 'Comparison opened, but its check was not saved: ' + (e?.message || e), 'alert-warning', 6000); }\n\
-    }\n\
-    const refItem = stagePair(target, sha, file, local);\n\
-    if (saved && unfinished) {\n\
-      try { await collection('pending').delete(unfinished.id); }\n\
-      catch (e) { window.Alpine?.store('toast')?.('warning', 'Comparison saved, but its pending copy could not be removed: ' + (e?.message || e), 'alert-warning', 6000); }\n\
-    }\n\
-    return { record: recordValue, saved, refItem, local };\n\
+    const observation = text === file.text ? 'Submitted text matched this repository revision exactly.'\n\
+      : normalizedLines(text) === normalizedLines(file.text) ? 'Submitted text differed only in line endings from this repository revision.'\n\
+        : 'Submitted text differed from this repository revision.';\n\
+    return { observation, refItem: stagePair(target, sha, file, local), local };\n\
   };\n\
-  const retry = (submission, target = null) => open({\n\
-    target: target || { repo: submission.repo, ref: submission.branch, path: submission.path },\n\
-    text: submission.content, name: submission.incomingName, source: submission.source,\n\
-    pendingRecord: submission,\n\
-  });\n\
-  const reopen = record => open({ target: { repo: record.repo, ref: record.branch, path: record.path },\n\
-    text: record.content, name: record.incomingName, source: record.source,\n\
-    record: false, revision: record.revision });\n\
-  window.FileCorrespondence = { declaration, validPath, applies, same, decodeBytes, windows1252,\n\
-    history, pending, checksUnder, open, retry, reopen };\n\
+  window.FileCorrespondence = { declaration, validPath, applies, same, decodeBytes, windows1252, open };\n\
 })();\n\
 ",
   "lib/kits/file-deck.js": "\n\
@@ -153571,26 +153495,19 @@ window.ShellIntake = {\n\
         try {\n\
 \n\
 \n\
- \n\
           if (this.view === 'project' && this.projectPane === 'outpost') {\n\
             const host = document.querySelector('[x-data^=\"powershellOutpostView\"]');\n\
             const view = host && Alpine.$data?.(host);\n\
             if (view?.takeCopy && await view.takeCopy(target, text, name, source)) return;\n\
           }\n\
-          const result = await window.FileCorrespondence.open({ target, text, name, source });\n\
+          const result = await window.FileCorrespondence.open({ target, text, name });\n\
           this.goStage();\n\
-          Alpine.store('toast')('git-diff', result.record.observation + (result.saved ? ' Check saved in this browser.' : ''),\n\
-                                result.saved ? 'alert-info' : 'alert-warning', 5000);\n\
+          Alpine.store('toast')('git-diff', result.observation, 'alert-info', 5000);\n\
         } catch (e) { this.correspondenceFailure(e); }\n\
       },\n\
       correspondenceFailure(e){\n\
-        if (e?.retained) this.goStage();\n\
-        const detail = e?.retained\n\
-          ? e.pendingSaved\n\
-            ? 'The text is on the Stage. '\n\
-            : 'The text is on the Stage, but this browser did not store it. '\n\
-          : '';\n\
-        Alpine.store('toast')('warning', 'Compare: ' + detail + (e?.message || e), 'alert-error', 8000);\n\
+        if (e?.staged) this.goStage();\n\
+        Alpine.store('toast')('warning', 'Compare: ' + (e?.staged ? 'The text is on the Stage. ' : '') + (e?.message || e), 'alert-error', 8000);\n\
       },\n\
       async takeCorrespondenceFile(file, source = 'drop', encoding = 'auto', intake = this.captureCorrespondence()){\n\
         if (!file) return false;\n\
@@ -178700,6 +178617,7 @@ const __DEFER = {
   "lib/kits/deck-find.js": [["DeckFind"],[]],
   "lib/kits/list-filter.js": [["ListFilter"],[]],
   "lib/kits/persistence.js": [["persistence"],[]],
+  "lib/kits/file-correspondence.js": [["FileCorrespondence"],[]],
   "lib/kits/powershell-outpost.js": [["PowerShellOutpost"],[]],
   "lib/kits/sync-status.js": [["SyncStatus"],[]],
   "lib/kits/powershell-workspace.js": [["PowerShellWorkspace"],[]],
