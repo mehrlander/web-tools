@@ -668,6 +668,12 @@
 ],[],[]],
 
 ["comment",[
+"A view that a token was saved after, and that only a new mount reads again",
+"(tokenSaved): the reader's to do, since what is typed there goes with it. It stands",
+"at the foot, since the header's open find box covers the top."
+],[],[]],
+
+["comment",[
 "The shared repo menu (lib/kits/shell-menu.js), mounted out here past <aside>, because",
 "the rows' own column scrolls and would clip it."
 ],[],[]],
@@ -1339,6 +1345,40 @@
 "drawn once the browser has painted the frame after it. What is in it comes",
 "later, and is timed apart (gh-boot.js, __loadPlace)."
 ],[],[]],
+
+["comment",[
+"── A token saved ─────────────────────────────────────────────────────────",
+"In This browser, in gh-auth's form or in another tab, which all say so",
+"(`web-tools:token-changed`). What was read without it, or refused with the last",
+"one, is read again, and the app is not reloaded: the edits on it would go.",
+"A view out of sight is taken down, so its next visit mounts it anew and reads as",
+"a reload would. One with words typed in it stays, as do the one on screen where the",
+"last token was good, and those that are mounted for good (Chats, the Stage). They",
+"run the re-reads they declare (kits/view-declarations.js) when next on screen, and",
+"what no such re-read covers is offered in a line over the view (`readOffer`).",
+"moves with the saved token, so that what asks hasToken() asks again",
+"the views the line stands over",
+"the views with words typed in them",
+"the views to read again when next on screen"
+],[],[]],
+
+["comment",[
+"The flags that say a view has been mounted (`mapSeen`), with the view of each. The",
+"estate's hosts views of its own, This browser checks the token itself, and Public",
+"browse uses none."
+],[],[]],
+
+["comment",[
+"Who is signed in, asked at the start and again for a new token. It passes through",
+"'public', so that what waits for 'auth' hears of the new token where the last one",
+"was good too."
+],[],[]],
+
+["comment","`stay`: the view is not to be mounted anew unasked, nor is one with a deck over it.",[],[]],
+
+["comment","Lists and Research hear of the sign-in themselves.",[],[]],
+
+["comment","The view mounted anew, where it stands.",[],[]],
 
 ["comment","What this repository's commit hook writes is not recent work.",[],[]],
 
@@ -17608,8 +17648,8 @@
 ["comment","Token, where a refused read lands, does not wait on the inventory.",[],[]],
 
 ["comment",[
-"One saved in another tab comes without a reload (lib/gh-auth.js), and the",
-"failure shown here was the old one's."
+"Saved here or in another tab, it comes without a reload (lib/gh-auth.js). The",
+"shell has the views read again, and drops the failure of the last one."
 ],[],[]],
 
 ["comment",[
@@ -17620,6 +17660,11 @@
 ["comment","A page that speaks after this view mounted on its tab is read then.",[],[]],
 
 ["comment","── Where the reader came from ─────────────────────────────────────────",[],[]],
+
+["comment",[
+"A view of this app is opened in place, since the edits on the others would go",
+"with a page load."
+],[],[]],
 
 ["comment",[
 "The way back named as the bar at the foot names a place: a view and its",
@@ -17658,12 +17703,8 @@
 ],[],[]],
 
 ["comment",[
-"Saving reloads, as repo.js and fab.js do: a token is an account",
-"boundary, and half a page painted without one is not worth reconciling.",
-"The reload stays on this view, where the new token is checked, and",
-"Back turns green once GitHub accepts it and no read has failed since.",
-"The tail left in sessionStorage is how the reloaded view knows a save",
-"just happened."
+"The new token is checked here, and Back turns green once GitHub accepts it and",
+"no read has failed since."
 ],[],[]],
 
 ["comment",[
@@ -30865,6 +30906,8 @@
 ],[],[]],
 
 ["comment","another was asked for during the read",[],[]],
+
+["comment","the app has its views read again (tokenSaved)",[],[]],
 
 ["comment",[
 "The store owns the actual switch (gh instance, persistence, toast);",
@@ -64999,10 +65042,9 @@
 
 ["comment",[
 "Saving is where the shape is checked, whichever route filled the field.",
-"gh-auth owns the write and the announcement; the reload is what",
-"repo.js's own account control does, and for the same reason: a token",
-"is an account boundary and half a page painted without one is not",
-"worth reconciling."
+"gh-auth owns the write and the announcement. The app has its views read",
+"again (tokenSaved, app/index.html); a page is loaded again, since half of",
+"it painted without a token is not worth reconciling."
 ],[],[]],
 
 ["comment",[
@@ -96001,7 +96043,7 @@
 "  declare(id, {     (a view's route key, or page/<name> for pages/<name>.html)",
 "    search:  { kind: 'filter'|'find'|'query'|'none', prefix: [...], inline,",
 "               title, icon, sub, go(S) },",
-"    refresh: [{ label, kind, run, last?, default? }],",
+"    refresh: [{ label, kind, run, last?, default?, remounts? }],",
 "    model:   { shape, row, key, sources: [{ source, kind, role, on?, cache?, note? }] }",
 "             or { default?, tabs: [{ tab, label?, shape, row, key, sources }] },",
 "  })",
@@ -96060,7 +96102,9 @@
 "'recompute' and 'retry' stay with the view. The shortcut takes the first",
 "re-read (or the one marked `default`); a view with none leaves the key to",
 "the browser. A second press within RELOAD_MS, or Shift with it, is also left",
-"to the browser, so a real reload is always one more press away.",
+"to the browser, so a real reload is always one more press away. One marked",
+"`remounts` mounts its view anew, and what is typed there goes. The app runs the",
+"others by itself after a token is saved (tokenSaved, app/index.html).",
 "",
 "A page outside the app registers the same way. A page that declares before",
 "this file has loaded can push [id, entry] pairs onto",
@@ -116540,6 +116584,25 @@
 "registry, and the shot is of the finder, not of the index."
 ],[],[]]
 ]],
+["node/render/scenarios/views-read-after-token.mjs",[
+["header",[
+"Signed out, the app's views say that they need a token; once one is saved, in This",
+"browser and without a reload, none of them still does (tokenSaved, app/index.html).",
+"Every view and Map tab is opened, a token is saved, and every one is opened again.",
+"Words typed in a view outlive the next token, with an offer to read the view again.",
+"",
+"The registry is stood in for, so that no checkout of it is needed: with a token",
+"each of its files is there and empty, and without one GitHub has none of them.",
+"",
+"test:browser: app/index.html --width 1280 --height 844"
+],[],[]],
+
+["comment","A wait that names itself, since a timeout says only that one ran out.",[],[]],
+
+["comment","Typed in the header's find box, once that has found the view's, which it writes to.",[],[]],
+
+["comment","the first key opens the box, and the rest go into it",[],[]]
+]],
 ["node/render/scenarios/xlsx-picker-load.mjs",[
 ["header",[
 "node/render/scenarios/xlsx-picker-load.mjs — drive pages/xlsx-picker.html",
@@ -136072,7 +136135,9 @@
 "Measured on github.com on 2026-10-15: its policy refuses the reader, and the",
 "list beneath the reason still said \"localStorage none\", a claim about storage",
 "nobody had read."
-],[],[]]
+],[],[]],
+
+["comment","lib/gh-auth.js, for either",[],[]]
 ]],
 ["node/test/here-stored-size.test.mjs",[
 ["header",[
@@ -151280,6 +151345,11 @@
 ["comment",[
 "The confirm itself: one listing of state/, and the file where it moved, drawn by",
 "whatever shows it. The copy on screen and its age stand where that fails."
+],[],[]],
+
+["comment",[
+"── A token saved ───────────────────────────────────────────────────────────",
+"What each view shows after one is views-read-after-token.mjs's, in a browser."
 ],[],[]]
 ]],
 ["node/test/shell-full-app.test.mjs",[
@@ -178336,7 +178406,12 @@
 "this can protect: a re-render from the drawer must not pull the caret out",
 "of the address input the reader is typing in. The empty panel's own field",
 "is a different case and needs no guard, since the reveal hides the panel",
-"and the browser blurs it a moment before this runs."
+"and the browser blurs it a moment before this runs.",
+"",
+"NOR FROM THE PAGE AROUND THIS ONE. A renderer in a frame, such as a preview on",
+"the app's Pages view, would pull the keyboard out of whatever the reader is",
+"typing in, seen or not. It waits (`owed`) until the keyboard comes to it, by a",
+"click or by an outer renderer, and hands it on then."
 ],[],[]],
 
 ["comment",[

@@ -22033,7 +22033,6 @@ document.addEventListener('alpine:init', function () {\n\
   Alpine.data('hereView', function () {\n\
 \n\
     const NOTE_KEY = window.BrowserKind ? window.BrowserKind.NOTE_KEY : 'wt:browserNote';\n\
-    const SAVED_KEY = 'wt:tokenJustSaved';\n\
     const read = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };\n\
 \n\
 \n\
@@ -22282,7 +22281,7 @@ document.addEventListener('alpine:init', function () {\n\
                   </div>\n\
                 </template>\n\
               </dl>\n\
-              <a x-show=\"next\" :href=\"backHref\" class=\"btn btn-sm self-start max-w-full\"\n\
+              <a x-show=\"next\" :href=\"backHref\" @click=\"goBack($event)\" class=\"btn btn-sm self-start max-w-full\"\n\
                  :class=\"justSaved && check.state === 'ok' && !missingRepoScope && !fail ? 'btn-success' : 'btn-ghost'\">\n\
                 <i class=\"ph ph-arrow-left\"></i><span class=\"truncate\" x-text=\"'Back to ' + nextName\"></span>\n\
               </a>\n\
@@ -22501,15 +22500,11 @@ document.addEventListener('alpine:init', function () {\n\
         });\n\
         this.note = read(NOTE_KEY) || '';\n\
         this.noteDraft = this.note;\n\
-        let mark = null;\n\
-        try { mark = sessionStorage.getItem(SAVED_KEY); sessionStorage.removeItem(SAVED_KEY); } catch (e) {}\n\
-        this.justSaved = !!mark && mark === (window.ghAuth?.resolve?.() || '').slice(-4);\n\
         this.checkToken();\n\
 \n\
-\n\
-        window.addEventListener('storage', (e) => {\n\
-          if (e.key !== 'ghToken' || !e.newValue) return;\n\
-          if (window.__app) window.__app.authFail = null;\n\
+ \n\
+        window.addEventListener('web-tools:token-changed', () => {\n\
+          if (!window.ghAuth?.resolve?.()) return;\n\
           this.justSaved = true;\n\
           this.checkToken();\n\
         });\n\
@@ -22529,6 +22524,15 @@ document.addEventListener('alpine:init', function () {\n\
       get fail() { return window.__app?.authFail || null; },\n\
       get next() { return window.__app?.hereNext || ''; },\n\
       get backHref() { return /^[?#]/.test(this.next) ? location.pathname + this.next : '../' + this.next.replace(/^\\.\\.\\//, ''); },\n\
+\n\
+\n\
+ \n\
+      goBack(e) {\n\
+        if (!/^[?#]/.test(this.next) || !window.__app?.restoreFromUrl || e.metaKey || e.ctrlKey || e.shiftKey) return;\n\
+        e.preventDefault();\n\
+        history.pushState(null, '', this.backHref);\n\
+        window.__app.restoreFromUrl();\n\
+      },\n\
 \n\
  \n\
 \n\
@@ -22670,12 +22674,8 @@ document.addEventListener('alpine:init', function () {\n\
         this.check = c;\n\
       },\n\
 \n\
-\n\
-\n\
-\n\
-\n\
  \n\
- \n\
+\n\
       saveToken() {\n\
         const t = this.tokenDraft.trim();\n\
         if (!t) { this.tokenMsg = 'empty'; return; }\n\
@@ -22684,9 +22684,7 @@ document.addEventListener('alpine:init', function () {\n\
           return;\n\
         }\n\
         if (!window.ghAuth.save(t)) { this.tokenMsg = window.ghAuth.NOT_SAVED; return; }\n\
-        try { sessionStorage.setItem(SAVED_KEY, t.slice(-4)); } catch (e) {}\n\
-        this.tokenDraft = '';\n\
-        location.reload();\n\
+        this.tokenDraft = this.tokenMsg = '';\n\
       },\n\
       removeToken() {\n\
         if (!window.ghAuth.signOut()) return;\n\
@@ -48768,7 +48766,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       declareReread(){\n\
         const V = window.ViewDeclarations, id = this.host || 'map';\n\
         if (this.host && !DOCS_KEYS.includes(window.__app?.docsTab)) return V?.forget(id, REREAD);\n\
-        V?.declare(id, { refresh: [{ label: REREAD, kind: 're-read', default: true, run: () => this.reread() }] });\n\
+        V?.declare(id, { refresh: [{ label: REREAD, kind: 're-read', default: true, remounts: true, run: () => this.reread() }] });\n\
       },\n\
       reread(){\n\
         const el = this.$root;\n\
@@ -59291,7 +59289,7 @@ document.addEventListener('alpine:init', function () {\n\
         if (this.tokenNote) return;\n\
         if (!window.ghAuth.save(t)) { Alpine.store('toast')?.('warning', window.ghAuth.NOT_SAVED, 'alert-error', 6000); return; }\n\
         this.tokenInput = '';\n\
-        location.reload();\n\
+        if (!window.__app) location.reload();\n\
       },\n\
 \n\
       async clearToken() {\n\
@@ -111557,7 +111555,7 @@ window.FabPage = {\n\
       get floorLeft() { return this.floorFirstFor === this._pageKey() ? window.GH?.leftOut?.(this.floorUnread) || null : null; },\n\
       get floorBranchesNote() {\n\
         if (this.subjectLocal || !this.path) return 'This view is not a file in a repository.';\n\
-        if (!this.repo || !this._savedToken()) return 'Save a GitHub token to tell which branches change this page.';\n\
+        if (!this.repo || !(this.hasToken || this._savedToken())) return 'Save a GitHub token to tell which branches change this page.';\n\
         if (this.floorFirstLoading || this.floorFirstFor !== this._pageKey() || this.floorUnread.length) return '';\n\
         return this.floorBranches.length ? '' : 'No open pull request, and no branch from the last ' + this.FLOOR_RECENT_DAYS + ' days, changes this page.';\n\
       },\n\
@@ -117039,8 +117037,7 @@ window.FabToken = {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
+\n\
       saveTokenDraft() {\n\
         const t = String(this.tokenDraft || '').trim();\n\
         if (!t) { this.tokenMsg = 'Nothing in the field yet'; return; }\n\
@@ -117052,7 +117049,7 @@ window.FabToken = {\n\
         if (!window.ghAuth.save(t)) { this.tokenMsg = window.ghAuth.NOT_SAVED; return; }\n\
         this.tokenDraft = '';\n\
         this.tokenCard = false;\n\
-        location.reload();\n\
+        if (!window.__app) location.reload();\n\
       },\n\
 \n\
  \n\
@@ -177258,21 +177255,15 @@ window.StageTransform = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
  \n\
 \n\
  \n\
-\n\
+ \n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
@@ -177281,11 +177272,9 @@ window.StageTransform = {\n\
 \n\
 \n\
 \n\
-\n\
- \n\
- \n\
  \n\
 \n\
+ \n\
 \n\
 \n\
 \n\
@@ -177294,6 +177283,14 @@ window.StageTransform = {\n\
  \n\
  \n\
 \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
  \n\
 \n\
 \n\
@@ -177318,6 +177315,8 @@ window.StageTransform = {\n\
  \n\
  \n\
  \n\
+\n\
+\n\
 \n\
  \n\
 \n\
