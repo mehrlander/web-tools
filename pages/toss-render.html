@@ -307,7 +307,7 @@
   const unsaid = [];
   function note(error, why, tries = 60) {
     if (error) unsaid.push([error, why]);
-    if (window.__note) for (const [e, w] of unsaid.splice(0)) window.__note(e, { where: 'pages/toss-render.html', why: w });
+    if (window.__note) for (const [e, w] of unsaid.splice(0)) window.__note?.(e, { where: 'pages/toss-render.html', why: w });
     else if (unsaid.length && tries) setTimeout(() => note(null, '', tries - 1), 1000);
   }
 
