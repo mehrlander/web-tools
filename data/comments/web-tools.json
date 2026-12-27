@@ -74238,21 +74238,23 @@
 "the caret rather than words in the flow: splicing it into the rendered tree",
 "would re-render on every partial result.",
 "",
-"WHAT A CHANGE COSTS, measured 2026-09-24 in headless Chromium on a desktop",
-"CPU: 12ms on docs/CONVERSATION.md (6k characters), about 80ms on docs/loader.md",
-"(37k) and 210ms on docs/SNAGS.md (160k), mostly layout of the whole document.",
-"A phone is slower by a factor not measured. The next step, if it is needed,",
-"is re-rendering only the blocks that changed; content-visibility:auto was",
-"tried and measured the caret a line off (see pages/dictate.html ensureMd).",
+"AND THEN ONLY THE BLOCKS THAT CHANGED, where it is drawn block by block",
+"(`track`; see renderTracked). A text drawn whole is redrawn whole: with marks",
+"off, or without jsdiff. node/render/scenarios/dictate-typing.mjs times a key on",
+"pages/dictate.html, and compares the page with a full drawing after random",
+"edits. content-visibility:auto was tried and measured the caret a line off",
+"(see pages/dictate.html ensureMd).",
 "",
 "Reads window.mdDoc (the render), window.Standoff (the map), window.Dictate",
 "(the pins), window.marked and window.esc (raw blocks), all loaded by the caller."
-],["docs/CONVERSATION.md","docs/loader.md"],["docs/SNAGS.md"]],
+],[],[]],
 
 ["comment",[
 "A fence's language tag is text the source does not hold in that place.",
 "Mapped, its search would run ahead to a later match and every node after",
-"it would go unstamped, so it is set aside for the mapping and put back."
+"it would go unstamped, so it is set aside for the mapping and put back.",
+"A block drawn alone is looked for in its own source (`to` is its end): a word",
+"the source writes another way must not take a later block's copy of it."
 ],[],[]],
 
 ["comment",[
@@ -74264,6 +74266,8 @@
 "items above it in the whole text. `whole` and `at` are that text and",
 "where the item starts in it; without them it draws at the outer level."
 ],[],[]],
+
+["comment","The whole lines above an offset, nearest first, read only as far as asked.",[],[]],
 
 ["comment",[
 "And spaced as its list spaced it. Each item is its own <ul>, and the",
@@ -74280,7 +74284,12 @@
 "never sees that line, so the link drew as literal brackets. Each block is",
 "drawn with the document's definitions after it; marked draws a definition",
 "as nothing, so the map, which stamps rendered text, is untouched. Held",
-"for one text at a time, since every block of a paint shares it."
+"for the two texts of a paint, since every block of it shares them."
+],[],[]],
+
+["comment",[
+"An address and at most a title, or it is text: a footnote (`[^1]: As said`)",
+"or a line of code (`[Net.Dns]::Resolve(\"x\")`) was drawn after every block."
 ],[],[]],
 
 ["comment",[
@@ -74296,6 +74305,21 @@
 ["comment",[
 "What a block reads as, for comparing old and new: its rendered words, or",
 "under RAW the source itself."
+],[],[]],
+
+["comment",[
+"WHAT A BLOCK TAKES FROM THE TEXT AROUND IT, as the classes it is drawn in:",
+"an item's depth and its neighbours in the list, or in Raw the blank line",
+"after it. A block is drawn from this, its source and the document's",
+"definitions, and from nothing else (renderTracked keeps one by these)."
+],[],[]],
+
+["comment",[
+"A FENCE'S LANGUAGE COMES OFF THE CODE (the label reads it from the <pre>).",
+"Prism colours every `language-` element on the page once, as it arrives, and",
+"writes the code anew without the offsets: a tap in a file just opened put the",
+"caret at the end of the paragraph above. Drawn by a later edit the code was",
+"plain, so it is plain from the start."
 ],[],[]],
 
 ["comment",[
@@ -74436,8 +74460,20 @@
 ],[],[]],
 
 ["comment",[
-"An unchanged block says so, so a host can find the one under a",
-"point or the caret the way it finds a card."
+"What the drawing of one run reads, as a string: where two are the same, so",
+"are the drawings, but for the offsets and the numbers in them."
+],[],[]],
+
+["comment","A drawn run told its number and its card's, wherever it says them.",[],[]],
+
+["comment",[
+"AN EDIT REDRAWS THE BLOCKS IT CHANGED AND KEEPS THE REST. The two texts are",
+"cut into blocks and lined up whole at every edit, which is a small part of",
+"the cost, so a letter that opens a fence, joins a list or parts a paragraph",
+"needs no rule of its own: the blocks it changed come out different. A run",
+"whose drawing would read what it read last time (drawnFrom) keeps its",
+"element, with its offsets moved and its numbers set. node/test/md-surface.test.mjs",
+"compares the result with a drawing made from nothing, over random edits."
 ],[],[]],
 
 ["comment",[
@@ -74549,6 +74585,15 @@
 
 ["comment","A finger landing mid-glide takes the track back where it is.",[],[]],
 
+["comment",[
+"What every run's drawing reads beside its own. Where it changed, or the",
+"host was drawn whole or emptied, nothing on screen is kept."
+],[],[]],
+
+["comment","until this is done, there is no telling",[],[]],
+
+["comment","From both ends, then what stands between, in order.",[],[]],
+
 ["comment","Which two texts they were taken from, so a host can tell them current.",[],[]],
 
 ["comment",[
@@ -74594,11 +74639,15 @@
 ["comment","an edit ends every look back",[],[]],
 
 ["comment",[
-"THE HEIGHT IS HELD WHILE THE BLOCKS ARE REBUILT. The rebuild empties",
-"the host first, and anything that reads layout mid-rebuild (a card's",
-"track measuring its width) lays out a document one screen tall, so",
-"the scroller holding it clamps its scroll to the top and stays there.",
-"Settling a card's swipe rebuilds, and sent the reader to the top."
+"THE PLATFORM'S SELECTION IS LET GO, wherever it stands: its ends name",
+"words by element, and elements that stay while the text moves would name",
+"other offsets than the host set. The host writes its own again."
+],[],[]],
+
+["comment",[
+"NOTHING MEASURES UNTIL THE WHOLE DOCUMENT IS IN (`placed` above). A",
+"card's track measured its width with the host half filled, the page laid",
+"out one screen tall, and the scroller holding it went to the top."
 ],[],[]],
 
 ["comment","The caret pulses as the Source face's does; the rule lives with it.",[],[]],
@@ -111343,6 +111392,49 @@
 
 ["comment","The card's own confirm shows only under the caret, so call what it calls.",[],[]]
 ]],
+["node/render/scenarios/dictate-typing.mjs",[
+["header",[
+"How long a typed letter takes to reach the screen in pages/dictate.html's",
+"Rendered view, for comparing two trees or a long file with a short one.",
+"",
+"  node node/render/scenarios/dictate-typing.mjs [file ...]",
+"  ROOT=<other checkout> node node/render/scenarios/dictate-typing.mjs docs/loader.md",
+"  RATES=4 KEYS=12 AT=middle node node/render/scenarios/dictate-typing.mjs docs/APP.md",
+"  WHERE=1 ...         what the keys spent their time on, from Chromium's profile",
+"  EDITED=1 ...        a file already much changed: a word put into every third block first",
+"  FACE=rendered-after ...   the text with no change marked, which is one drawing",
+"  ENGINE=webkit ...   Safari's engine, at the machine's own speed only",
+"  CHECK=300 SEED=7 ...   no times: that many random edits, each compared with a full drawing",
+"",
+"Each file (default: docs/loader.md and docs/APP.md) opens at phone size from",
+"this checkout, and real key presses type letters into a paragraph in the",
+"middle and at the end of the text, at the machine's own speed and with the",
+"processor slowed four times. The time runs from the key event to the frame",
+"that shows the letter; a frame without it fails the run. The first key is",
+"printed apart: it turns the block into a card, which the others do not.",
+"",
+"CHECK types, deletes, pastes, joins, splits, taps, undoes and redoes with real",
+"keys, and after each edit draws the text again from nothing beside the page's own",
+"drawing: the same words at the same offsets, each block and the caret at the",
+"same place, each card on the same reading. Every tenth edit the page itself is",
+"drawn again whole, which has to leave its marks, badges and outline as they were.",
+"node/test/md-surface.test.mjs holds the drawing alone, without a browser.",
+"A browser harness: not part of npm test."
+],["docs/loader.md","docs/APP.md"],[]],
+
+["comment","The image's WebKit is newer than the pinned client looks for, as its Chromium is.",[],[]],
+
+["comment","Self time by function, and the browser's own work, over a run of keys.",[],[]],
+
+["comment","The end of the first word at or past the place, in a plain paragraph.",[],[]],
+
+["comment",[
+"In the page: what is on screen against a second host drawn from nothing at the",
+"same width. Returns the first difference in words, or ''."
+],[],[]],
+
+["comment","A block once outlined keeps two classes that show nothing (markBlock).",[],[]]
+]],
 ["node/render/scenarios/diff-tool-at.mjs",[
 ["header",[
 "The address field driving the browse panel, end to end: real keystrokes, and",
@@ -124358,7 +124450,21 @@
 
 ["comment","The autocorrect list, a file of the registry that others write too.",[],[]],
 
-["comment","as it is once the page has been hidden",[],[]]
+["comment","as it is once the page has been hidden",[],[]],
+
+["comment",[
+"Typing into the Rendered view. jsdom lays nothing out, so every element answers",
+"one box and the page draws. A key does to the sink what a browser does to it."
+],[],[]],
+
+["comment",[
+"What a reader of the document counts on: each word drawn is the text's at its own",
+"offset, the caret is before `next`, the marks are these, and each note is on its words."
+],[],[]],
+
+["comment","Back through every step and forward again: each text with the caret it had.",[],[]],
+
+["comment","The shape only, since nothing here lays out: node/render/scenarios/dictate-typing.mjs times it.",[],[]]
 ]],
 ["node/test/dictate-offer.test.mjs",[
 ["header",[
@@ -140604,6 +140710,8 @@
 
 ["comment","Inside the `**` that closes the bold: the caret belongs to the words it ends.",[],[]],
 
+["comment","Prism, once on the page, writes such an element anew, and the offsets in it go.",[],[]],
+
 ["comment","The typing rules, as pure functions over the markdown and a caret.",[],[]],
 
 ["comment","own way: one line box for the words, which the hit test reads",[],[]],
@@ -140662,7 +140770,18 @@
 ["comment",[
 "Drawn block by block (`blocks`, which pages/dictate.html asks for even with",
 "nothing changed), a reference link has its definition in another block."
-],[],[]]
+],[],[]],
+
+["comment","── An edit redraws what it changed, and nothing else ──────────────────────",[],[]],
+
+["comment","The elements an edit put in: every other one is the one that was there.",[],[]],
+
+["comment",[
+"jsdom's selector engine puts its listeners on the window again for each document",
+"DOMPurify parses, thousands here, and each addition looks through them all."
+],[],[]],
+
+["comment","a new text would end each look back",[],[]]
 ]],
 ["node/test/md-track.test.mjs",[
 ["header",[
@@ -167430,7 +167549,7 @@
 "file: fresh blocks lay out at their placeholder height for a frame,",
 "so the caret and the selection were measured a line off, and blocks",
 "above the fold kept the placeholder and moved the text under the",
-"reader. Correct first; kits/md-surface.js notes the cost."
+"reader. Correct first."
 ],[],[]],
 
 ["comment",[
@@ -168243,6 +168362,12 @@
 ],[],[]],
 
 ["comment",[
+"ONE DRAWING A KEY. The buffer reports each step of an edit (the words, the",
+"markers that go with them, the caret), and drawing at each cost a key up to",
+"a quarter of its time."
+],[],[]],
+
+["comment",[
 "`retry` is not a caller's parameter: it is how this defers itself once.",
 "EVERY POSITION HERE IS MEASURED, off `getClientRects` on the painted",
 "spans, and a hidden element measures zero, so a paint that runs while",
@@ -168468,6 +168593,13 @@
 ["comment",[
 "The sink holds one line, so a forward delete at its end has nothing",
 "to take there; the next character of the document is taken here."
+],[],[]],
+
+["comment",[
+"The sink's caret stands where the edit ended, so what follows it is",
+"matched first. Matched from the front, a space typed before a space or",
+"a letter before its double read as the one after it, and the caret went",
+"past it: a word typed between two others joined the second."
 ],[],[]],
 
 ["comment",[
@@ -169024,7 +169156,7 @@
 ],[],[]],
 
 ["comment",[
-"A card's source, both sides: { s, a, line } for GitHub's copy (O) and",
+"A card's source, both sides: { s, a } for GitHub's copy (O) and",
 "the text now (N), each the span from its first entry to its last."
 ],[],[]],
 
@@ -169509,7 +169641,12 @@
 "rows: 8.5rem, and the footer's 1.875rem more while it stands, important",
 "because the FAB then writes its own value on the launcher itself. With a",
 "sheet or the menu open the launcher goes behind it, except in a",
-"walkthrough, whose dock it stands in."
+"walkthrough, whose dock it stands in.",
+"",
+"NO CLASS HERE ASKS `:has()` OF THE BODY TO STYLE SOMETHING INSIDE IT. A",
+"browser answers one by styling every element of the page again whenever any",
+"node comes or goes: 2,700 of them in a long file, several times for each",
+"letter typed. So the launcher is asked what stands beside it."
 ],[],[]],
 
 ["comment",[
@@ -169777,6 +169914,12 @@
 "fix. `break-words` went the other way, onto the read pane, so a URL",
 "too long for the measure breaks in both rather than scrolling in",
 "one."
+],[],[]],
+
+["comment",[
+"Last, so that the caret and the pins, which come and go after the",
+"document, do not make it the last child and no longer the last by turns:",
+"a `:last-child` rule had all of it styled again each time."
 ],[],[]],
 
 ["comment",[
