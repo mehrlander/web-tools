@@ -12,9 +12,9 @@
 //      too: no token, no network, and uncommitted edits render. ANOTHER repo's
 //      contents are answered from its checkout beside this one where there is
 //      one, and otherwise miss rather than reaching the network (see the
-//      sibling branch), as are a sibling's one-directory git tree and its
+//      sibling branch), as are a sibling folder's git tree and its
 //      blobs by sha (the sibling git branch). Nothing else: another repo's
-//      metadata and recursive trees match no branch here, so they are refused
+//      metadata and whole tree match no branch here, so they are refused
 //      (LIVE GITHUB API READS, below). Identity endpoints (/user, /user/repos) are NOT
 //      impersonated, since "who am I" has no local answer; pages must keep
 //      first paint off them (see testing.md).
@@ -870,15 +870,17 @@ function resolve(rawUrl, repoRoot, ref, headers) {
     if (!existsSync(path.join(root, '.git'))) return notFound(`MISS api ${name} git/${what}`);
     if (what === 'trees') {
       const spec = decodeURIComponent(arg), i = spec.indexOf(':');
-      if (i < 0 || u.searchParams.get('recursive')) return notFound(`MISS api ${name} tree ${spec} (only <ref>:<dir>)`);
+      if (i < 0) return notFound(`MISS api ${name} tree ${spec} (only <ref>:<dir>)`);
       const rel = spec.slice(i + 1).replace(/\/$/, ''), dir = path.join(root, rel);
       if (!existsSync(dir) || !statSync(dir).isDirectory()) return notFound(`MISS api ${name} tree ${spec}`);
-      const tree = readdirSync(dir, { withFileTypes: true }).map((e) => {
-        if (e.isDirectory()) return { path: e.name, mode: '040000', type: 'tree', sha: 'local' };
-        const fp = path.join(dir, e.name), bytes = readFileSync(fp), sha = blobSha(bytes);
+      const list = (from, under = '') => readdirSync(from, { withFileTypes: true }).flatMap((e) => {
+        const fp = path.join(from, e.name), at = under + e.name;
+        if (e.isDirectory()) return [{ path: at, mode: '040000', type: 'tree', sha: 'local' }, ...(u.searchParams.get('recursive') ? list(fp, at + '/') : [])];
+        const bytes = readFileSync(fp), sha = blobSha(bytes);
         siblingBlobs.set(name + ' ' + sha, fp);
-        return { path: e.name, mode: '100644', type: 'blob', sha, size: bytes.length };
+        return [{ path: at, mode: '100644', type: 'blob', sha, size: bytes.length }];
       });
+      const tree = list(dir);
       return { kind: 'fulfill', contentType: 'application/json; charset=utf-8', tag: `api ${name} tree ${rel}`,
                body: JSON.stringify({ sha: 'local', truncated: false, tree }) };
     }

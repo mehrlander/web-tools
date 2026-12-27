@@ -5825,6 +5825,10 @@
     width: 0px;
     height: 0px;
   }
+  .size-0\.5 {
+    width: calc(var(--spacing) * 0.5);
+    height: calc(var(--spacing) * 0.5);
+  }
   .size-1 {
     width: var(--spacing);
     height: var(--spacing);
@@ -6413,6 +6417,9 @@
   }
   .min-h-14 {
     min-height: calc(var(--spacing) * 14);
+  }
+  .min-h-15 {
+    min-height: calc(var(--spacing) * 15);
   }
   .min-h-16 {
     min-height: calc(var(--spacing) * 16);
@@ -7622,6 +7629,9 @@
   .grid-cols-\[6\.5rem_minmax\(0\,1fr\)_2\.25rem\] {
     grid-template-columns: 6.5rem minmax(0,1fr) 2.25rem;
   }
+  .grid-cols-\[6\.5rem_minmax\(0\,1fr\)_2\.25rem_4\.5rem\] {
+    grid-template-columns: 6.5rem minmax(0,1fr) 2.25rem 4.5rem;
+  }
   .grid-cols-\[7\.5rem_minmax\(0\,1fr\)\] {
     grid-template-columns: 7.5rem minmax(0,1fr);
   }
@@ -7723,6 +7733,9 @@
   }
   .grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,6rem\)_3\.5rem\] {
     grid-template-columns: minmax(0,1fr) minmax(0,6rem) 3.5rem;
+  }
+  .grid-cols-\[minmax\(0\,1fr\)_minmax\(5rem\,1fr\)_2\.75rem_2\.5rem_2\.25rem_2\.25rem\] {
+    grid-template-columns: minmax(0,1fr) minmax(5rem,1fr) 2.75rem 2.5rem 2.25rem 2.25rem;
   }
   .grid-cols-\[minmax\(0\,1fr\)_repeat\(var\(--repos\)\,2rem\)_2\.5rem\] {
     grid-template-columns: minmax(0,1fr) repeat(var(--repos),2rem) 2.5rem;
@@ -10064,6 +10077,12 @@
     background-color: var(--color-error);
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab, var(--color-error) 50%, transparent);
+    }
+  }
+  .bg-error\/70 {
+    background-color: var(--color-error);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-error) 70%, transparent);
     }
   }
   .bg-error\/75 {
@@ -17658,11 +17677,17 @@
     .\@xl\:grid-cols-\[11rem_minmax\(0\,1fr\)_6\.5rem\] {
       grid-template-columns: 11rem minmax(0,1fr) 6.5rem;
     }
+    .\@xl\:grid-cols-\[minmax\(0\,1fr\)_8rem_5rem\] {
+      grid-template-columns: minmax(0,1fr) 8rem 5rem;
+    }
     .\@xl\:grid-cols-\[minmax\(0\,1fr\)_auto\] {
       grid-template-columns: minmax(0,1fr) auto;
     }
     .\@xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,1fr\)\] {
       grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    }
+    .\@xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(8rem\,1\.4fr\)_3rem_3rem_3rem_2\.5rem\] {
+      grid-template-columns: minmax(0,1fr) minmax(8rem,1.4fr) 3rem 3rem 3rem 2.5rem;
     }
     .\@xl\:flex-col {
       flex-direction: column;
@@ -18258,6 +18283,9 @@
     }
     .\@4xl\:order-none {
       order: 0;
+    }
+    .\@4xl\:col-span-2 {
+      grid-column: span 2 / span 2;
     }
     .\@4xl\:col-start-1 {
       grid-column-start: 1;

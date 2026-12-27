@@ -21757,6 +21757,7 @@ document.addEventListener('alpine:init', function () {\n\
       'web-tools-matters': { label: 'Matters', src: 'lib/kits/matters.js' },\n\
       'web-tools-errand-files': { label: 'Files errands name', src: 'lib/alpineComponents/lists-view.js' },\n\
       'web-tools-traffic-store': { label: 'Stored traffic files', src: 'lib/kits/traffic-log.js' },\n\
+      'web-tools-load-timing': { label: 'Filed load times', src: 'lib/kits/filed-times.js' },\n\
       'web-tools-looks': { label: 'Walkthroughs the Rendered view has read', src: 'lib/alpineComponents/looks.js' },\n\
       'web-tools-thumbs': { label: 'Page thumbnails', src: 'the app shell' },\n\
       'demo-persistence': { label: 'The persistence kit\\'s page', src: 'lib/kits/demos/persistence.html' },\n\
@@ -53077,6 +53078,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
+\n\
+\n\
  \n\
  \n\
  \n\
@@ -80064,7 +80067,7 @@ ${CARD}\n\
  \n\
  \n\
   const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths', 'usage',\n\
-    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'looks', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
+    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'looks', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store', 'load-timing'].map((n) => 'web-tools-' + n)];\n\
   const OWED = 'wt:signedOut';\n\
   const gone = (name) => new Promise((ok) => { try { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = ok; } catch { ok(); } });\n\
   const dropPrivate = async () => {\n\
@@ -117195,6 +117198,261 @@ window.FabTuck = {\n\
   window.FileIndex = { CACHE_PATH, FOLDER_CAP, byFolder, encode, readTree, crawlRepo, buildIndex, changedRepos, search, serialize };\n\
 })();\n\
 ",
+  "lib/kits/filed-times.js": " \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+(function () {\n\
+  const DAYS = 14, CACHE = 'web-tools-load-timing', TALL = 8000;\n\
+  const esc = (s) => window.esc(s);\n\
+  const secs = (ms) => ms < 1000 ? Math.round(ms) + ' ms' : ms < 60000 ? (ms / 1000).toFixed(1) + ' s' : Math.round(ms / 60000) + ' min';\n\
+  const short = (ms) => ms < 9950 ? (ms / 1000).toFixed(1) : String(Math.round(ms / 1000));\n\
+  const plural = (n, one) => window.plural(n, one);\n\
+  const dayName = (d, o = { month: 'short', day: 'numeric' }) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', o);\n\
+  const addDays = (d, n) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };\n\
+\n\
+\n\
+  async function read(gh, dir) {\n\
+    const at = dir.replace(/\\/$/, '');\n\
+    for (const [name, path] of [['LoadTiming', 'kits/load-timing.js'], ['UserCalls', 'kits/user-calls.js']]) if (!window[name]) await window.gh.load(path);\n\
+    const tree = await gh.req('git/trees/' + encodeURIComponent(gh.ref || 'main') + ':' + at + '?recursive=1', window.GH.FRESH);\n\
+    const all = (tree.tree || []).filter((e) => e.type === 'blob' && /^\\d{4}-\\d\\d-\\d\\d\\/[^/]+\\.json$/.test(e.path)).map((e) => ({ day: e.path.slice(0, 10), sha: e.sha, path: at + '/' + e.path }));\n\
+    const newest = all.reduce((m, f) => (f.day > m ? f.day : m), ''), want = all.filter((f) => f.day > addDays(newest || '2000-01-01', -DAYS));\n\
+    const store = window.UserCalls.shaStore(CACHE), kept = await store.getMany(want.map((f) => f.sha)).catch(() => new Map()), fresh = [];\n\
+    const files = await Promise.all(want.map(async (f) => {\n\
+      let text = kept.get(f.sha);\n\
+      if (typeof text !== 'string') { text = new TextDecoder().decode(await gh._blobBytes(f.sha)); fresh.push([f.sha, text]); }\n\
+      return { ...JSON.parse(text), day: f.day };\n\
+    }));\n\
+    if (fresh.length) await store.putMany(fresh).catch((e) => window.__note?.(e, { where: 'kits/filed-times.js', why: 'The filed load times are read again next time' }));\n\
+    await store.keep(new Set(want.map((f) => f.sha))).catch(() => {});\n\
+    return files;\n\
+  }\n\
+\n\
+\n\
+  function readings(stat, edges = window.LoadTiming.BUCKETS, most = window.LoadTiming.MOST_MS) {\n\
+    let { n, sum, max } = stat;\n\
+    const h = [...stat.h], left = [], last = h.length - 1;\n\
+    if (max > most) {\n\
+      left.push(max);\n\
+      n--; sum -= max; h[last]--; max = n === 1 ? sum : null;\n\
+\n\
+      const over = sum - h.slice(0, last).reduce((t, c, i) => t + c * edges[i], 0);\n\
+      if (h[last] > 0 && over / h[last] > most) return { values: [], about: false, left: [...left, ...Array(h[last]).fill(null)] };\n\
+    }\n\
+    if (n <= 0) return { values: [], about: false, left };\n\
+    if (n === 1) return { values: [sum], about: false, left };\n\
+    if (n === 2 && max != null) return { values: [sum - max, max], about: false, left };\n\
+    const at = h.flatMap((c, i) => {\n\
+      const lo = i ? edges[i - 1] : 0, hi = Math.max(lo, Math.min(edges[i] ?? max ?? most, max ?? most));\n\
+      return Array.from({ length: c }, (_, k) => ({ ms: lo + (hi - lo) * (k + 0.5) / c, lo, hi }));\n\
+    });\n\
+    if (max != null) at[at.length - 1] = { ms: max, lo: max, hi: max };\n\
+    for (let turn = 0; turn < 8; turn++) {\n\
+      const off = sum - at.reduce((t, r) => t + r.ms, 0), free = at.filter((r) => (off > 0 ? r.ms < r.hi : r.ms > r.lo));\n\
+      if (Math.abs(off) < 1 || !free.length) break;\n\
+      for (const r of free) r.ms = Math.max(r.lo, Math.min(r.hi, r.ms + off / free.length));\n\
+    }\n\
+    return { values: at.map((r) => r.ms), about: true, left };\n\
+  }\n\
+  const middle = (v) => { const s = [...v].sort((a, b) => a - b), i = s.length / 2; return s.length % 2 ? s[Math.floor(i)] : (s[i - 1] + s[i]) / 2; };\n\
+  const figure = (values, about) => ({ n: values.length, usual: middle(values), worst: Math.max(...values), about: about && values.length > 2 });\n\
+\n\
+ \n\
+  function model(files, { kind = '', side = 'cold', own = '' } = {}) {\n\
+    const days = [], sorted = files.map((f) => f.day).sort(), first = sorted[0], end = sorted[sorted.length - 1];\n\
+    for (let d = first; d && d <= end; d = addDays(d, 1)) days.push(d);\n\
+    const has = (k, ds = files) => new Set(ds.filter((f) => Object.keys(f.views?.[k] || {}).length).map((f) => f.day)).size;\n\
+    const by = new Map();\n\
+    for (const f of files) by.set(f.browserId, [...(by.get(f.browserId) || []), f]);\n\
+\n\
+    kind ||= [...by.values()].every((fs) => has('content', fs)) ? 'content' : 'drawn';\n\
+    const devices = [...by].map(([id, fs]) => {\n\
+      const newest = fs.reduce((a, b) => (a.day > b.day ? a : b)), rows = new Map(), left = [];\n\
+      for (const f of fs) for (const [k, views] of Object.entries(f.views || {})) for (const [view, sides] of Object.entries(views)) for (const [s, brief] of Object.entries(sides)) {\n\
+        const got = readings(brief.stat, f.buckets);\n\
+        if (k !== kind || s !== side) continue;\n\
+        for (const ms of got.left) left.push({ ms, view, day: f.day });\n\
+        if (!got.values.length) continue;\n\
+        const row = rows.get(view) || rows.set(view, { view, all: [], about: false, days: {} }).get(view);\n\
+        row.all.push(...got.values); row.about ||= got.about;\n\
+        row.days[f.day] = figure(got.values, got.about);\n\
+      }\n\
+      return { id, name: newest.browserNote || newest.browser || newest.device || id, own: id === own, filed: new Set(fs.filter((f) => kind === 'drawn' || f.v >= 2).map((f) => f.day)), left, hidden: fs.reduce((n, f) => n + (f.hidden || 0), 0),\n\
+               rows: [...rows.values()].map((r) => ({ view: r.view, days: r.days, ...figure(r.all, r.about) })).sort((a, b) => b.usual - a.usual || b.worst - a.worst),\n\
+               waits: waits(fs), opened: openings(fs) };\n\
+    });\n\
+    for (const d of devices) d.n = d.rows.reduce((n, r) => n + r.n, 0);\n\
+\n\
+    for (const d of devices) if (devices.some((x) => x !== d && x.name === d.name)) d.label = d.name + ' ' + d.id;\n\
+    devices.sort((a, b) => b.own - a.own || b.n - a.n);\n\
+    return { days, kind, side, devices, kinds: { drawn: has('drawn'), content: has('content') }, failures: failures(files), told: new Set(files.filter((f) => f.v >= 2).map((f) => f.day)) };\n\
+  }\n\
+\n\
+\n\
+ \n\
+  function waits(files) {\n\
+    const loads = files.flatMap((f) => f.loads || []).filter((l) => l.ms <= window.LoadTiming.MOST_MS && l.waits), by = new Map();\n\
+    let all = 0;\n\
+    for (const l of loads) for (const [name, ms] of Object.entries(l.waits)) {\n\
+      if (!(ms >= 0)) continue;\n\
+      const w = by.get(name) || by.set(name, { name, longest: 0, times: [], files: new Map() }).get(name);\n\
+      w.times.push(ms); all += ms;\n\
+      if (l.longest !== name) continue;\n\
+      w.longest++;\n\
+      if (l.on?.file) w.files.set(l.on.file, (w.files.get(l.on.file) || 0) + 1);\n\
+    }\n\
+    return { n: loads.length, rows: [...by.values()].map((w) => { const ms = w.times.reduce((a, b) => a + b, 0), on = [...w.files].sort((a, b) => b[1] - a[1])[0];\n\
+      return { name: w.name, longest: w.longest, usual: middle(w.times), share: all ? ms / all : 0, on: on ? on[0] : '' }; }).sort((a, b) => b.share - a.share) };\n\
+  }\n\
+\n\
+  function openings(files) {\n\
+    const all = files.flatMap((f) => f.openings || []).filter((o) => o.ms <= window.LoadTiming.MOST_MS), ms = all.reduce((n, o) => n + o.ms, 0);\n\
+    return { n: all.length, share: ms ? all.reduce((n, o) => n + (o.readMs || 0), 0) / ms : 0 };\n\
+  }\n\
+\n\
+\n\
+  function failures(files) {\n\
+    const by = new Map();\n\
+    for (const f of files) for (const x of f.failures || []) {\n\
+      const key = [x.where, x.why, x.message.replace(/\\d+/g, '#')].join('\\n');\n\
+      const was = by.get(key) || by.set(key, { key, where: x.where, why: x.why, message: x.message, job: x.job || '', count: 0, days: new Set(), on: new Set(), views: new Set() }).get(key);\n\
+      was.count += x.count; was.days.add(f.day); was.on.add(f.browserNote || f.browser || f.browserId);\n\
+      for (const v of x.views || []) was.views.add(v);\n\
+    }\n\
+    return [...by.values()].sort((a, b) => b.days.size - a.days.size || b.on.size - a.on.size || b.count - a.count);\n\
+  }\n\
+\n\
+ \n\
+\n\
+  function label(view, name = (v) => v) {\n\
+    const framed = /^([\\w.-]+):(.+?) · (.+)$/.exec(view);\n\
+    if (framed) return (framed[1] === 'web-tools' ? framed[2].split('/').pop().replace(/\\.html$/, '') : framed[1]) + ' · ' + framed[3];\n\
+    const [a, ...tab] = view.split(': '), says = name(a) || a;\n\
+    return says.charAt(0).toUpperCase() + says.slice(1) + (tab.length ? ': ' + tab.join(': ') : '');\n\
+  }\n\
+  const about = (f, ms = f.usual) => (f.about ? '~' : '') + secs(ms);\n\
+  const TO = { drawn: 'its frame', content: 'its first content' };\n\
+  const times = (f) => f.n === 1 ? secs(f.usual) + ' the one time it opened' : 'usually ' + about(f) + ' over ' + f.n + ' openings, ' + secs(f.worst) + ' at worst';\n\
+  function said(d, m, pick = null, name) {\n\
+    const end = m.days[m.days.length - 1], r = pick && d.rows.find((x) => x.view === pick.view);\n\
+    if (r) {\n\
+      const day = pick.day || end, on = r.days[day], last = Object.keys(r.days).sort().pop(), who = label(r.view, name);\n\
+      const then = (at) => { const f = r.days[at]; return f.n === 1 ? secs(f.usual) : about(f) + ' over ' + f.n + ' openings, ' + secs(f.worst) + ' at worst'; };\n\
+      if (on) return who + ' on ' + dayName(day) + ' took ' + then(day) + ' to ' + TO[m.kind] + '.';\n\
+      return who + ' was not opened on ' + dayName(day) + (d.filed.has(day) ? '' : ', a day with no such time from this device') + '. Last on ' + dayName(last) + ': ' + then(last) + ' to ' + TO[m.kind] + '.';\n\
+    }\n\
+    const [top] = d.rows, often = d.rows.find((x) => x.n > 1);\n\
+    if (!top) return '';\n\
+    return 'Slowest: ' + label(top.view, name) + ', ' + times(top) + (top.n === 1 && often ? '. Of those opened more than once: ' + label(often.view, name) + ', ' + times(often) : '') + '.';\n\
+  }\n\
+\n\
+ \n\
+  const DIM = 'font-mono text-xs text-base-content/60';\n\
+  const GRID = 'grid grid-cols-[minmax(0,1fr)_minmax(5rem,1fr)_2.75rem_2.5rem_2.25rem_2.25rem] @xl:grid-cols-[minmax(0,1fr)_minmax(8rem,1.4fr)_3rem_3rem_3rem_2.5rem] gap-x-1.5 items-center';\n\
+ \n\
+ \n\
+  function strip(d, r, m, pick) {\n\
+    return `<span class=\"flex items-end gap-px h-7 min-w-0\">` + m.days.map((day) => {\n\
+      const f = r.days[day], h = f ? Math.max(6, Math.min(100, f.usual / TALL * 100)) : 0, on = pick?.view === r.view && pick.day === day;\n\
+      return `<span class=\"flex-1 min-w-0 h-full flex flex-col justify-end items-center ${on ? 'bg-primary/15' : ''}\" data-times-day=\"${day}\">`\n\
+        + (f ? `<span class=\"w-full rounded-t-[1px] ${f.usual > TALL ? 'bg-primary border-t-2 border-base-content' : 'bg-primary/60'}\" style=\"height:${h.toFixed(1)}%\"></span>`\n\
+          : d.filed.has(day) ? '<span class=\"size-0.5 rounded-full bg-base-content/30\"></span>' : '') + `</span>`;\n\
+    }).join('') + `</span>`;\n\
+  }\n\
+  function row(d, r, m, { pick, name }) {\n\
+    const last = Object.keys(r.days).sort().pop(), picked = pick?.view === r.view && pick.id === d.id;\n\
+    const cell = (text, under = '') => `<span class=\"text-right tabular-nums text-sm leading-4 whitespace-nowrap\">${text}${under && `<span class=\"block ${DIM} leading-4\">${under}</span>`}</span>`, usual = (x) => (x.about ? '~' : '') + short(x.usual);\n\
+    return `<button type=\"button\" data-times-row=\"${esc(r.view)}\" data-times-device=\"${esc(d.id)}\" aria-pressed=\"${picked}\" class=\"${GRID} w-full text-left px-1 border-t border-base-200 cursor-pointer hover:bg-base-200/60${picked ? ' bg-primary/10' : ''}\">`\n\
+      + `<span class=\"min-w-0 truncate text-sm leading-7\">${esc(label(r.view, name))}</span>${strip(d, r, m, picked ? pick : null)}`\n\
+      + cell(usual(r.days[last]), dayName(last)) + cell(usual(r)) + cell(short(r.worst)) + `<span class=\"text-right ${DIM} tabular-nums\">${r.n}</span></button>`;\n\
+  }\n\
+  const left = (d, name) => [\n\
+    d.left.length && plural(d.left.length, 'reading') + ' left out, ' + d.left.map((x) => (x.ms ? secs(x.ms) + ' for ' : '') + label(x.view, name) + ' on ' + dayName(x.day)).join(' and ') + ': the page was on no screen',\n\
+    d.hidden && plural(d.hidden, 'reading') + ' in a hidden tab left out',\n\
+  ].filter(Boolean).join('. ');\n\
+\n\
+ \n\
+\n\
+  function html(m, { pick = null, name, limits = {} } = {}) {\n\
+    if (!m.days.length) return '<p class=\"text-base text-base-content/50\">No day is filed yet.</p>';\n\
+    const end = m.days[m.days.length - 1], span = dayName(m.days[0]) + ' to ' + (m.days[0].slice(0, 7) === end.slice(0, 7) ? dayName(end, { day: 'numeric' }) : dayName(end));\n\
+    const seg = (attr, on, list) => `<span class=\"join\" role=\"group\">${list.map(([k, text]) => `<button type=\"button\" ${attr}=\"${k}\" aria-pressed=\"${k === on}\" class=\"btn btn-xs sm:btn-sm join-item font-normal cursor-pointer${k === on ? ' btn-active' : ''}\">${text}</button>`).join('')}</span>`;\n\
+    const head = `<div class=\"flex flex-wrap items-center gap-x-3 gap-y-1.5 mb-3\">`\n\
+      + seg('data-times-side', m.side, [['cold', 'Page load'], ['warm', 'Tap']])\n\
+      + (m.kinds.content ? seg('data-times-kind', m.kind, [['drawn', 'To the frame'], ['content', 'To first content']]) : `<span class=\"text-sm text-base-content/60\">To the view's frame</span>`)\n\
+      + `<span class=\"${DIM}\">${span}, seconds</span></div>`;\n\
+    const device = (d) => {\n\
+      const n = limits[d.id] || 8, more = d.rows.length - n, says = said(d, m, pick?.id === d.id ? pick : null, name), out = left(d, name);\n\
+      return `<section class=\"@container min-w-0\" data-times-of=\"${esc(d.id)}\"><h4 class=\"font-semibold\">${esc(d.label || d.name)}</h4>`\n\
+        + `<p class=\"text-sm leading-5 min-h-15\" data-times-said>${esc(says) || (m.side === 'cold' ? 'No view was opened by a page load.' : 'No view was opened by a tap.')}</p>`\n\
+        + (d.rows.length ? `<div class=\"${GRID} px-1 ${DIM}\"><span></span><span class=\"whitespace-nowrap\">${dayName(m.days[0])} →</span>`\n\
+          + `<span class=\"text-right\">last</span><span class=\"text-right\">usual</span><span class=\"text-right\">worst</span><span class=\"text-right\">opens</span></div>` : '')\n\
+        + d.rows.slice(0, n).map((r) => row(d, r, m, { pick, name })).join('')\n\
+        + (more > 0 ? `<button type=\"button\" data-times-more=\"${esc(d.id)}\" class=\"w-full text-left px-1 py-1 border-t border-base-200 text-sm text-base-content/60 hover:bg-base-200/60 cursor-pointer\">Show ${more} more</button>` : '')\n\
+        + (out ? `<p class=\"mt-1 text-xs leading-4 text-base-content/60\" data-times-left>${esc(out)}.</p>` : '') + `</section>`;\n\
+    };\n\
+ \n\
+    const WAIT = { page: 'the page', library: 'the library', code: 'its code', drawn: 'the frame', content: 'first content', painted: 'largest paint', left: 'the reader left', empty: 'nothing to show', failed: 'said it failed' };\n\
+    const loads = (d) => {\n\
+      const w = d.waits, o = d.opened;\n\
+      return `<section class=\"min-w-0\" data-times-waits=\"${esc(d.id)}\"><h4 class=\"font-semibold\">${esc(d.label || d.name)}</h4>`\n\
+        + (w.n || o.n ? '' : '<p class=\"text-sm text-base-content/60\">No file from this device says yet.</p>')\n\
+        + (w.n ? `<p class=\"text-sm leading-5\" data-times-waited>Longest wait of ${plural(w.n, 'slow page load')}: ${esc(WAIT[w.rows[0].name] || w.rows[0].name)}, ${Math.round(w.rows[0].share * 100)}% of ${w.n === 1 ? 'its' : 'their'} time.</p>` + w.rows.map((x) =>\n\
+          `<div class=\"grid grid-cols-[6.5rem_minmax(0,1fr)_2.25rem_4.5rem] gap-x-2 items-center border-t border-base-200 text-sm\" data-times-wait=\"${esc(x.name)}\"><span class=\"truncate leading-7\">${esc(WAIT[x.name] || x.name)}</span>`\n\
+          + `<span class=\"min-w-0 flex items-center gap-1.5\"><span class=\"h-2 shrink-0 rounded-[2px] bg-primary/60\" style=\"width:${(x.share * 60).toFixed(1)}%\"></span><span class=\"min-w-0 truncate ${DIM}\">${esc(x.on)}</span></span>`\n\
+          + `<span class=\"text-right tabular-nums\">${short(x.usual)}</span><span class=\"text-right ${DIM}\">${x.longest ? 'longest ' + x.longest : ''}</span></div>`).join('') : '')\n\
+        + (o.n ? `<p class=\"mt-1 text-sm leading-5\">${plural(o.n, 'slow tap')}: a read was under way for ${Math.round(o.share * 100)}% of ${o.n === 1 ? 'its' : 'their'} time.</p>` : '') + `</section>`;\n\
+    };\n\
+    const fails = m.failures, shown = fails.slice(0, limits.failures || 8);\n\
+    const failure = (f) => `<div class=\"grid grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[minmax(0,1fr)_8rem_5rem] gap-x-2 items-start border-t border-base-200 py-1\" data-times-failure>`\n\
+      + `<span class=\"min-w-0 col-span-2 @xl:col-span-1\"><span class=\"block text-sm leading-5 break-words\">${esc(f.why || f.where)}</span><span class=\"block text-xs leading-4 font-mono text-error break-words line-clamp-2\">${esc(f.message)}</span><span class=\"block truncate ${DIM}\">${esc([[...f.on].join(', '), f.job, f.where].filter(Boolean).join(' · '))}</span></span>`\n\
+      + `<span class=\"flex gap-px h-5 items-center\">${m.days.map((d) => `<span class=\"flex-1 min-w-0 flex justify-center\">${f.days.has(d) ? '<span class=\"size-1.5 rounded-full bg-error/70\"></span>' : m.told.has(d) ? '<span class=\"size-0.5 rounded-full bg-base-content/20\"></span>' : ''}</span>`).join('')}</span>`\n\
+      + `<span class=\"text-right ${DIM} leading-5 whitespace-nowrap\">${plural(f.days.size, 'day')} · ${f.count}×</span></div>`;\n\
+    const TWO = 'grid grid-cols-1 @3xl:grid-cols-2 gap-x-10 gap-y-6';\n\
+    return `<div data-diagram=\"filed-times\" class=\"min-w-0\">${head}<div class=\"${TWO}\">${m.devices.map(device).join('')}</div>`\n\
+      + `<h3 class=\"mt-7 mb-2 text-base font-semibold\">What slow openings waited on</h3><div class=\"${TWO}\">${m.devices.map(loads).join('')}</div>`\n\
+      + `<h3 class=\"mt-7 mb-2 text-base font-semibold\">Failures by the days that met them</h3>`\n\
+      + (fails.length ? shown.map(failure).join('') + (fails.length > shown.length ? `<button type=\"button\" data-times-more=\"failures\" class=\"w-full text-left px-1 py-1 border-t border-base-200 text-sm text-base-content/60 hover:bg-base-200/60 cursor-pointer\">Show ${Math.min(20, fails.length - shown.length)} more of ${fails.length}</button>` : '')\n\
+        : `<p class=\"text-sm text-base-content/60\">No file says yet.</p>`) + `</div>`;\n\
+  }\n\
+\n\
+\n\
+  function tile(m, { name } = {}) {\n\
+    return m.devices.map((d) => `<div class=\"min-w-0\" data-times-tile=\"${esc(d.id)}\"><div class=\"truncate text-xs leading-5 text-base-content/60\">${esc(d.label || d.name)}</div>`\n\
+      + d.rows.slice(0, 3).map((r) => `<div class=\"flex gap-2 text-sm leading-5\"><span class=\"min-w-0 flex-1 truncate\">${esc(label(r.view, name))}</span><span class=\"shrink-0 tabular-nums font-semibold\">${about(r)}</span></div>`).join('') + `</div>`).join('');\n\
+  }\n\
+\n\
+  window.FiledTimes = { DAYS, CACHE, read, readings, model, said, html, tile, label };\n\
+})();\n\
+",
   "lib/kits/findings.js": "\n\
 \n\
 \n\
@@ -142927,11 +143185,12 @@ window.ProgramMeasures = {\n\
     const measures = `\n\
                   <div x-show=\"p.measures.length\" class=\"grid grid-cols-1 gap-x-10 gap-y-8 pt-1 pb-5\" :class=\"p.measures.length > 1 && '@4xl:grid-cols-2'\">\n\
                     <template x-for=\"m in p.measures\" :key=\"m\">\n\
-                      <div class=\"min-w-0 flex flex-col\" :data-program-measure=\"measureName(m)\">\n\
+                      <div class=\"min-w-0 flex flex-col\" :class=\"measureFolder(m) && '@4xl:col-span-2'\" :data-program-measure=\"measureName(m)\">\n\
                         <div class=\"mb-3\">\n\
                           <h3 class=\"text-base font-semibold leading-snug\" data-measure-title x-text=\"measureTitle(p, m)\"></h3>\n\
                           <div class=\"flex items-center gap-2 flex-wrap mt-0.5 text-xs text-base-content/50\">\n\
-                            <a x-blob=\"measurePeek(m)\" class=\"font-mono hover:text-primary\" data-measure-source x-text=\"measureName(m)\"></a>\n\
+                            <template x-if=\"!measureFolder(m)\"><a x-blob=\"measurePeek(m)\" class=\"font-mono hover:text-primary\" data-measure-source x-text=\"measureName(m)\"></a></template>\n\
+                            <template x-if=\"measureFolder(m)\"><a :href=\"folderHref(m)\" target=\"_blank\" rel=\"noopener\" class=\"font-mono hover:text-primary\" data-measure-source x-text=\"measureName(m)\"></a></template>\n\
                             <span x-show=\"measureView(m)?.generated\"\n\
                                   x-text=\"(measureView(m)?.generatedVerb || 'written') + ' ' + window.GH.ago(measureView(m)?.generated || '')\"></span>\n\
                             <button type=\"button\" x-show=\"measureView(m)?.caveats.length\" data-chart-tip\n\
@@ -142949,7 +143208,7 @@ window.ProgramMeasures = {\n\
                           Not written yet at <span class=\"font-mono text-sm\" x-text=\"m\"></span></p>\n\
                         <p x-show=\"measureState(m) === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"measureData[m]?.err\"></p>\n\
                         <p x-show=\"measureState(m) === 'ok' && !measureView(m)\" class=\"text-base text-base-content/50\">Not a shape this view draws.</p>\n\
-                        <template x-if=\"measureView(m) && measureView(m).kind !== 'snapshot'\">\n\
+                        <template x-if=\"measureView(m) && !['snapshot', 'filed'].includes(measureView(m).kind)\">\n\
                           <div>\n\
                             <p x-show=\"measureSeriesLabel(m)\" class=\"text-xs font-medium text-base-content/55 mb-1.5\" data-measure-series-label x-text=\"measureSeriesLabel(m)\"></p>\n\
 \n\
@@ -143032,6 +143291,10 @@ window.ProgramMeasures = {\n\
                               </div>\n\
                             </template>\n\
                           </div>\n\
+                        </template>\n\
+\n\
+                        <template x-if=\"measureView(m)?.kind === 'filed'\">\n\
+                          <div class=\"@container min-w-0\" data-measure-filed x-html=\"filedHtml(m)\" @click=\"tapFiled(m, $event)\"></div>\n\
                         </template>\n\
 \n\
 \n\
@@ -143143,6 +143406,7 @@ window.ProgramMeasures = {\n\
       measureMark: {},\n\
       measureValue: {},\n\
       measureFilter: {},\n\
+      filedShown: {},\n\
 \n\
 \n\
  \n\
@@ -143158,6 +143422,8 @@ window.ProgramMeasures = {\n\
  \n\
 \n\
 \n\
+\n\
+ \n\
       measureName(m){ return window.Programs.measureName(m); },\n\
       measureTitle(p, m){\n\
         return this.measureView(m)?.title\n\
@@ -143180,9 +143446,44 @@ window.ProgramMeasures = {\n\
           const at = window.RepoAddress.parse(m);\n\
           if (!at) this.measureData[m] ||= { state: 'error', err: 'Not an owner/repo@ref:path address' };\n\
           else if (!this.hasToken() && at.repo !== HUB) this.measureData[m] ||= { state: 'locked' };\n\
+          else if (this.measureFolder(m)) keep(this.measureData, m, 'measures', 'The measure ' + this.measureName(m), async () => {\n\
+            if (!window.FiledTimes) await window.gh.load('kits/filed-times.js');\n\
+            const [filed, names] = await Promise.all([window.FiledTimes.read(this.ghAt(at.repo, at.ref), at.path), this.viewNames()]);\n\
+            return { data: { filed, names } };\n\
+          }, { absent: 'missing' });\n\
           else keep(this.measureData, m, 'measures', 'The measure ' + this.measureName(m),\n\
             async () => ({ data: JSON.parse((await this.ghAt(at.repo, at.ref).get(at.path, window.GH.FRESH)).text) }), { absent: 'missing' });\n\
         }\n\
+      },\n\
+      measureFolder(m){ return m.endsWith('/'); },\n\
+      folderHref(m){ const at = window.RepoAddress.parse(m); return at ? window.RepoAddress.github.tree(at.repo, at.ref || 'main', at.path.replace(/\\/$/, '')) : ''; },\n\
+ \n\
+ \n\
+      filedModel(m){\n\
+        const s = this.filedShown[m] || {}, d = this.measureData[m]?.data?.filed;\n\
+        let own = '';\n\
+        try { own = localStorage.getItem('loadTiming:browser') || ''; } catch (e) {   }\n\
+        return window.FiledTimes.model(window.Alpine?.raw ? window.Alpine.raw(d) : d, { kind: s.kind, side: s.side, own });\n\
+      },\n\
+\n\
+      async viewNames(){\n\
+        try {\n\
+          const routes = window.__app?.routeManifest?.routes || window.Csv.rows((await this.ghAt(HUB, 'main').get('docs/app-routes.csv')).text);\n\
+          return Object.fromEntries(routes.map(r => [r.key, r.label]));\n\
+        } catch (e) { window.__note?.(e, { where: 'kits/program-measures.js', why: 'The views go by their keys' }); return {}; }\n\
+      },\n\
+      filedHtml(m){ return window.FiledTimes.html(this.filedModel(m), { ...this.filedShown[m], name: v => this.measureData[m].data.names[v] }); },\n\
+      filedTile(m){ return window.FiledTimes.tile(this.filedModel(m), { name: v => this.measureData[m].data.names[v] }); },\n\
+      tapFiled(m, e){\n\
+        const s = this.filedShown[m] || {}, at = k => e.target.closest('[data-times-' + k + ']')?.getAttribute('data-times-' + k);\n\
+        const set = x => { this.filedShown[m] = { ...s, ...x }; };\n\
+        if (at('side')) return set({ side: at('side'), pick: null });\n\
+        if (at('kind')) return set({ kind: at('kind'), pick: null });\n\
+        if (at('more')) { const k = at('more'); return set({ limits: { ...s.limits, [k]: k === 'failures' ? (s.limits?.failures || 8) + 20 : 200 } }); }\n\
+        const view = at('row'), id = at('device');\n\
+        if (!view) return;\n\
+        const day = at('day') || '', same = s.pick?.view === view && s.pick.id === id && s.pick.day === day;\n\
+        set({ pick: same ? null : { view, id, day } });\n\
       },\n\
       measureState(m){ return this.measureData[m]?.state || 'loading'; },\n\
       measureView(m){\n\
@@ -143192,7 +143493,9 @@ window.ProgramMeasures = {\n\
         if (MEASURE_VIEWS.has(raw)) return MEASURE_VIEWS.get(raw);\n\
         const table = d.states || d.outcomes;\n\
         let view = null;\n\
-        if (table && typeof table === 'object' && Array.isArray(d.days)) {\n\
+        if (d.filed) view = { kind: 'filed', cats: [], weeks: [], vals: [], daily: [], latest: null, unit: '', lead: '', title: 'How long does each view take to open?', workingMeans: '', seriesLabel: '', dailyLabel: '',\n\
+          generated: d.filed.reduce((t, f) => (f.at > t ? f.at : t), ''), generatedVerb: 'last filed', caveats: [] };\n\
+        else if (table && typeof table === 'object' && Array.isArray(d.days)) {\n\
           const ascii = k => /^[\\x20-\\x7e]+$/.test(k);\n\
           const cats = Object.entries(table).map(([key, name]) => ({ key, name: String(name), glyph: ascii(key) ? '' : key, label: ascii(key) ? String(name) : key + ' ' + name }));\n\
           const known = new Set(cats.map(c => c.key)), retired = d.retired || {}, byWeek = new Map();\n\
@@ -143596,7 +143899,7 @@ window.ProgramPlots = {\n\
 \n\
                                 <template x-if=\"pn.kind === 'measure' && t.a.measure.addr\">\n\
                                   <div class=\"flex flex-col gap-1.5 min-w-0\" data-area-measure :data-measure=\"measureName(t.a.measure.addr)\">\n\
-                                    ${panelHead('ph-chart-bar', `<a x-blob=\"measurePeek(t.a.measure.addr)\" class=\"min-w-0 truncate font-mono hover:text-primary\" x-text=\"measureName(t.a.measure.addr).replace(/\\\\.json$/, '')\"></a>`, 'measureRange(t.a.measure.addr)', '', true)}\n\
+                                    ${panelHead('ph-chart-bar', `<template x-if=\"!measureFolder(t.a.measure.addr)\"><a x-blob=\"measurePeek(t.a.measure.addr)\" class=\"min-w-0 truncate font-mono hover:text-primary\" x-text=\"measureName(t.a.measure.addr).replace(/\\\\.json$/, '')\"></a></template><template x-if=\"measureFolder(t.a.measure.addr)\"><a :href=\"folderHref(t.a.measure.addr)\" target=\"_blank\" rel=\"noopener\" class=\"min-w-0 truncate font-mono hover:text-primary\" x-text=\"measureName(t.a.measure.addr)\"></a></template>`, 'measureRange(t.a.measure.addr)', '', true)}\n\
                                     ${panelState('measureState(t.a.measure.addr)')}\n\
                                     <div x-show=\"measureView(t.a.measure.addr)?.weeks?.length\" class=\"flex flex-col gap-1 min-w-0 text-sm\" data-area-spark>\n\
                                       <div class=\"flex items-center gap-1.5 min-w-0\">\n\
@@ -143633,6 +143936,10 @@ window.ProgramPlots = {\n\
                                         </template>\n\
                                       </div>\n\
                                     </div>\n\
+\n\
+                                    <template x-if=\"measureView(t.a.measure.addr)?.kind === 'filed'\">\n\
+                                      <button type=\"button\" class=\"grid gap-2 min-w-0 text-left cursor-pointer hover:text-primary\" data-area-filed @click=\"setTab('measures')\" x-html=\"filedTile(t.a.measure.addr)\"></button>\n\
+                                    </template>\n\
                                     <div x-show=\"measureView(t.a.measure.addr)?.kind === 'snapshot'\" class=\"flex flex-col gap-1 min-w-0 text-sm\" data-area-snapshot>\n\
                                       <div class=\"flex items-center gap-1.5 min-w-0\">\n\
                                         <span class=\"flex-1 truncate\" x-text=\"(measureView(t.a.measure.addr)?.snapshot?.inSync ?? 0) + '/' + (measureView(t.a.measure.addr)?.snapshot?.total ?? 0) + ' in sync'\"></span>\n\
@@ -144246,6 +144553,8 @@ window.ProgramPlots = {\n\
         return v?.kind === 'daily' ? this.measureDays(m, v.vals[0].key).slice(-30) : [];\n\
       },\n\
       measureRange(m){\n\
+        const filed = this.measureView(m)?.kind === 'filed' && this.filedModel(m).days;\n\
+        if (filed?.length) return dayWords(filed[0]) + ' → ' + dayWords(filed[filed.length - 1]);\n\
         const w = this.tileWeeks(m);\n\
         if (!w.length) return '';\n\
         const mon = wk => new Date(wk + 'T00:00:00Z').toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });\n\
@@ -145378,7 +145687,7 @@ window.ProgramTalk = {\n\
       return { byProgram, unread: unread || [] };\n\
     },\n\
  \n\
-    measureName(m){ return String(m).split(':').pop().split('/').pop(); },\n\
+    measureName(m){ return String(m).split(':').pop().replace(/\\/$/, '').split('/').pop(); },\n\
     viewLabel(v){\n\
       const hit = viewTab(v), view = viewQuery(v).get('view') || '';\n\
       return hit ? hit.n : view ? view[0].toUpperCase() + view.slice(1) : String(v);\n\
