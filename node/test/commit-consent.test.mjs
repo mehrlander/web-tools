@@ -229,3 +229,15 @@ test('a root-level glob stays at the root: a README in a subfolder is not docume
   assert.match(root.err, /documentation changed: README\.md/);
 });
 
+
+test('a document that moves with its words changed is held to approval as an edit is, and a move alone is not', () => {
+  const text = '# Thing\n\nOne.\nTwo.\nThree.\nFour.\n', to = 'docs/other.md';
+  const reworded = { [DOC]: null, [to]: text.replace('Four', 'Five') }, moved = { [DOC]: null, [to]: text };
+  for (const branch of [undefined, 'claude/move']) {
+    const r = gate({ [DOC]: text }, reworded, 'Move the thing\n', branch);
+    assert.equal(r.status, 1, branch || 'main');
+    assert.match(r.err, /docs\/other\.md/);
+    assert.equal(gate({ [DOC]: text }, reworded, 'Move the thing\n\nDoc-change-approved: "yes" -> docs/other.md\n', branch).status, 0);
+    assert.equal(gate({ [DOC]: text }, moved, 'Move the thing\n', branch).status, 0, 'a move alone');
+  }
+});

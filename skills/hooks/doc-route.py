@@ -486,7 +486,11 @@ def ci(base, head, branch):
     co.root = (git(".", "rev-parse", "--show-toplevel") or ".").strip()
     co.in_ci = True
     co.head = head
-    rows = name_status(git(co.root, "diff", "--name-status", "-z", "--find-renames", f"{base}...{head}"))
+    changed = git(co.root, "diff", "--name-status", "-z", "--find-renames", f"{base}...{head}")
+    if changed is None:
+        print(f"::error::Could not compare {base} and {head}, so no document in this pull request was checked.")
+        return 1
+    rows = name_status(changed)
     msgs = git(co.root, "log", "--format=%B", f"{base}..{head}") or ""
     escaped = {p.strip() for t in trailers(msgs, ESCAPE) if "->" in t
                for p in re.split(r"[;,]", t.rsplit("->", 1)[1]) if p.strip()}
