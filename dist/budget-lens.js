@@ -2466,8 +2466,6 @@ window.html = markup => {\n\
  \n\
  \n\
 \n\
-\n\
-\n\
  \n\
 const sz  = mods => ['xs', 'sm', 'md', 'lg', 'xl'].find(s => mods.includes(s))\n\
 const pos = mods => ['top', 'bottom', 'left', 'right'].find(p => mods.includes(p)) || 'bottom'\n\
@@ -12164,49 +12162,12 @@ document.addEventListener('alpine:init', function () {\n\
             setTimeout(() => dropToast(id), ms)\n\
         }\n\
         Alpine.store('toast', toast)\n\
-        Alpine.magic('toast', () => toast)\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-        Alpine.magic('attrs', (el) => {\n\
-            let host = el\n\
-            while (host && !host._defineAttrs) host = host.parentElement\n\
-            return host?._defineAttrs ?? {}\n\
-        })\n\
-\n\
-        const ta = (el, fn, readOnly = true) => {\n\
-            const t = Object.assign(document.createElement('textarea'), { readOnly })\n\
-            t.className = 'absolute w-0 h-0 opacity-0'\n\
-            el.appendChild(t)\n\
-            fn(t)\n\
-        }\n\
 \n\
 \n\
         Alpine.magic('clip', (el) => async (text) => {\n\
             const ok = await window.copy.text(text)\n\
             if (ok) toast('clipboard', 'Copied', 'alert-success')\n\
             else toast('warning', 'The browser refused the copy', 'alert-warning')\n\
-        })\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-        Alpine.magic('paste', (el) => async (cb) => {\n\
-            if (navigator.clipboard?.readText) {\n\
-                try {\n\
-                    const text = await navigator.clipboard.readText()\n\
-                    cb(text)\n\
-                    return\n\
-                } catch {   }\n\
-            }\n\
-            ta(el, t => {\n\
-                t.addEventListener('paste', () => setTimeout(() => cb(t.value), 0))\n\
-                t.addEventListener('focusout', () => t.remove(), { once: true })\n\
-                t.focus()\n\
-            }, false)\n\
         })\n\
 \n\
 \n\
@@ -12223,41 +12184,7 @@ document.addEventListener('alpine:init', function () {\n\
         })\n\
     }\n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
     const registerDirectives = () => {\n\
-\n\
-        const BTN_VARIANTS = new Set([\n\
-            'xs','sm','md','lg','xl',\n\
-            'primary','secondary','accent','info','success','warning','error',\n\
-            'ghost','outline','soft','wide','block','circle','square'\n\
-        ])\n\
-\n\
-\n\
-        Alpine.directive('lines', (el, { modifiers }) => {\n\
-            el.classList.add('flex', 'flex-col')\n\
-            el.classList.add(modifiers.find(m => /^gap-\\d$/.test(m)) || 'gap-0')\n\
-        })\n\
-\n\
-\n\
- \n\
- \n\
-        Alpine.directive('btn', (el, { expression, modifiers }, { evaluateLater }) => {\n\
-            el.classList.add('btn')\n\
-            modifiers.forEach(m => el.classList.add(BTN_VARIANTS.has(m) ? `btn-${m}` : m))\n\
-            if (expression) {\n\
-                const exec = evaluateLater(expression)\n\
-                el.addEventListener('click', () => exec())\n\
-            }\n\
-        })\n\
-\n\
  \n\
 \n\
  \n\
@@ -12292,129 +12219,6 @@ document.addEventListener('alpine:init', function () {\n\
                 el.setAttribute('target', '_blank')\n\
                 el.setAttribute('rel', 'noopener')\n\
             }))\n\
-        })\n\
-\n\
-\n\
-        Alpine.directive('toolbar', (el) => {\n\
-            el.classList.add('flex', 'gap-2', 'items-center', 'justify-between', 'mb-2')\n\
-        })\n\
-\n\
-\n\
-        Alpine.directive('save-indicator', (el, _attrs, { effect, evaluateLater }) => {\n\
-            el.classList.add('loading', 'loading-spinner', 'loading-xs')\n\
-            const read = evaluateLater('saving')\n\
-            effect(() => read(v => { el.style.display = v ? '' : 'none' }))\n\
-        })\n\
-\n\
-\n\
-\n\
-\n\
-        Alpine.directive('metric', (el, { expression, modifiers }, { evaluateLater, effect }) => {\n\
-            el.classList.add('p-3','border','border-base-300','bg-base-200','flex','flex-col','min-w-[160px]','shadow-sm','rounded')\n\
-            const read = evaluateLater(expression)\n\
-            const fmtCurrency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact' })\n\
-            const fmtPercent  = new Intl.NumberFormat('en-US', { style: 'percent' })\n\
-            const fmtPct1     = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })\n\
-            effect(() => read(data => {\n\
-                const { label, val, prev } = data || {}\n\
-                const disp = modifiers.includes('currency') ? fmtCurrency.format(val)\n\
-                          : modifiers.includes('percent')  ? fmtPercent.format(val)\n\
-                          : val\n\
-                let trend = ''\n\
-                if (modifiers.includes('trend') && prev !== undefined && prev !== 0) {\n\
-                    const diff = val - prev\n\
-                    const fav  = modifiers.includes('invert') ? diff <= 0 : diff >= 0\n\
-                    const pct  = fmtPct1.format(Math.abs(diff / prev))\n\
-                    trend = `<span class=\"text-xs ml-auto font-bold ${fav ? 'text-success' : 'text-error'}\">${diff > 0 ? '▲' : '▼'} ${pct}</span>`\n\
-                }\n\
-                el.innerHTML = `\n\
-                    <div class=\"text-[10px] font-bold uppercase opacity-50 tracking-wider mb-1\">${label ?? ''}</div>\n\
-                    <div class=\"flex items-baseline font-mono text-lg\">${disp ?? ''}${trend}</div>`\n\
-            }))\n\
-        })\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-        const defineFromTemplate = (el, expression) => {\n\
-            if (el.tagName !== 'TEMPLATE') {\n\
-                console.warn(`x-define on <${el.tagName.toLowerCase()}>: expected <template>`)\n\
-                return\n\
-            }\n\
-            const name = String(expression).toLowerCase()\n\
-            if (!name.includes('-')) {\n\
-                console.warn(`x-define=\"${name}\": tag name needs a hyphen`)\n\
-                return\n\
-            }\n\
-            if (customElements.get(name)) return\n\
-            if (el.closest('[x-data]')) {\n\
-                console.warn(`x-define=\"${name}\": <template x-define> nested inside x-data; the registration is global, so the apparent scope is misleading. Move to top level.`)\n\
-            }\n\
-            const html = el.innerHTML\n\
-\n\
-            customElements.define(name, class extends HTMLElement {\n\
-                connectedCallback() {\n\
-                    if (this._defined) return\n\
-                    this._defined = true\n\
-                    const attrs = Alpine.reactive({})\n\
-                    for (const a of this.attributes) attrs[a.name] = a.value\n\
-                    this._defineAttrs = attrs\n\
-                    new MutationObserver(() => {\n\
-                        for (const a of this.attributes) attrs[a.name] = a.value\n\
-                    }).observe(this, { attributes: true })\n\
-                    this.innerHTML = html\n\
-                    Alpine.initTree(this)\n\
-                }\n\
-            })\n\
-        }\n\
-\n\
-        Alpine.directive('define', (el, { expression }) => defineFromTemplate(el, expression))\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-        document.querySelectorAll('template[x-define]').forEach(el => {\n\
-            defineFromTemplate(el, el.getAttribute('x-define'))\n\
-        })\n\
-\n\
- \n\
- \n\
-\n\
-        Alpine.directive('action', (el, { expression, modifiers }, { evaluateLater }) => {\n\
-            const exec = evaluateLater(expression)\n\
-            if (!modifiers.includes('confirm')) {\n\
-                el.addEventListener('click', () => exec())\n\
-                return\n\
-            }\n\
-            let armed = false, timer, orig = el.innerHTML\n\
-            el.addEventListener('click', () => {\n\
-                if (armed) {\n\
-                    exec()\n\
-                    armed = false\n\
-                    el.innerHTML = orig\n\
-                    el.classList.remove('btn-error')\n\
-                    clearTimeout(timer)\n\
-                } else {\n\
-                    armed = true\n\
-                    el.innerHTML = 'Are you sure?'\n\
-                    el.classList.add('btn-error')\n\
-                    timer = setTimeout(() => {\n\
-                        armed = false\n\
-                        el.innerHTML = orig\n\
-                        el.classList.remove('btn-error')\n\
-                    }, 3000)\n\
-                }\n\
-            })\n\
         })\n\
     }\n\
 \n\

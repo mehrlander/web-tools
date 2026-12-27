@@ -59,7 +59,7 @@
         this.generate();
         if (!this.generated) return;
         io.save(this.generated, this.filename, 'text/javascript');
-        this.$toast?.('download-simple', 'Saved ' + this.filename, 'alert-success');
+        Alpine.store('toast')?.('download-simple', 'Saved ' + this.filename, 'alert-success');
       },
 
       // One action for the whole layout: the page's pristine source at the zip
@@ -73,7 +73,7 @@
         this.error = ''; this.busy = true;
         try {
           const r = await window.exporter.page({ reads: [{ path: this.path, value: this.data }] });
-          this.$toast?.('file-archive', 'Saved ' + r.filename, 'alert-success');
+          Alpine.store('toast')?.('file-archive', 'Saved ' + r.filename, 'alert-success');
         } catch (e) {
           this.error = e.message || String(e);
         } finally {

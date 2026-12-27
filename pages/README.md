@@ -81,7 +81,6 @@ the link-dense text twin of the visual index above.
 
 | Page | Title | Links |
 |---|---|---|
-| `alpine-bundle-demo` | alpine-bundle — living demo | [view](https://mehrlander.github.io/web-tools/pages/demos/alpine-bundle-demo.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/demos/alpine-bundle-demo.html) |
 | `console-kit-demo` | Console kit + debugConsole demo | [view](https://mehrlander.github.io/web-tools/pages/demos/console-kit-demo.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/demos/console-kit-demo.html) |
 | `cross-repo-read-demo` | cross-repo read() — data transfer demo | [view](https://mehrlander.github.io/web-tools/pages/demos/cross-repo-read-demo.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/demos/cross-repo-read-demo.html) |
 | `demo-viewer` | Assembled Viewer Demo | [view](https://mehrlander.github.io/web-tools/pages/demos/demo-viewer.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/demos/demo-viewer.html) |
@@ -183,7 +182,6 @@ the link-dense text twin of the visual index above.
 | Page | Title | Links |
 |---|---|---|
 | `base64-render-engine` | Base64 Render Engine | [view](https://mehrlander.github.io/web-tools/pages/scratch/base64-render-engine.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/base64-render-engine.html) |
-| `define-test` | x-define — isolated test | [view](https://mehrlander.github.io/web-tools/pages/scratch/define-test.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/define-test.html) |
 | `demo-spacex` | SpaceX Viewer Demo | [view](https://mehrlander.github.io/web-tools/pages/scratch/demo-spacex.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/demo-spacex.html) |
 | `drag-probe` | Drag probe | [view](https://mehrlander.github.io/web-tools/pages/scratch/drag-probe.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/drag-probe.html) |
 | `fab-sidebar-test` | FAB sidebar test | [view](https://mehrlander.github.io/web-tools/pages/scratch/fab-sidebar-test.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/fab-sidebar-test.html) |

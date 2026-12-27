@@ -13163,49 +13163,12 @@ return (async () => {\n\
             setTimeout(() => dropToast(id), ms)\n\
         }\n\
         Alpine.store('toast', toast)\n\
-        Alpine.magic('toast', () => toast)\n\
-\n\
-        // $attrs — reactive read of the host custom element's attributes,\n\
-        // for templates registered via <template x-define=\"...\">. Walks up\n\
-        // to the nearest host whose connectedCallback stashed a reactive\n\
-        // attrs object; outside such a host, returns {}.\n\
-        Alpine.magic('attrs', (el) => {\n\
-            let host = el\n\
-            while (host && !host._defineAttrs) host = host.parentElement\n\
-            return host?._defineAttrs ?? {}\n\
-        })\n\
-\n\
-        const ta = (el, fn, readOnly = true) => {\n\
-            const t = Object.assign(document.createElement('textarea'), { readOnly })\n\
-            t.className = 'absolute w-0 h-0 opacity-0'\n\
-            el.appendChild(t)\n\
-            fn(t)\n\
-        }\n\
 \n\
         // window.copy is vanilla-bundle.js's, which gh-boot loads first.\n\
         Alpine.magic('clip', (el) => async (text) => {\n\
             const ok = await window.copy.text(text)\n\
             if (ok) toast('clipboard', 'Copied', 'alert-success')\n\
             else toast('warning', 'The browser refused the copy', 'alert-warning')\n\
-        })\n\
-\n\
-        // $paste tries the modern clipboard API first — on iOS Safari this\n\
-        // shows the system \"Paste from X\" pill. Falls back to the hidden\n\
-        // textarea + paste-event approach when readText is unavailable or\n\
-        // permission is denied (older browsers, data: URLs, etc.).\n\
-        Alpine.magic('paste', (el) => async (cb) => {\n\
-            if (navigator.clipboard?.readText) {\n\
-                try {\n\
-                    const text = await navigator.clipboard.readText()\n\
-                    cb(text)\n\
-                    return\n\
-                } catch { /* fall through to legacy textarea path */ }\n\
-            }\n\
-            ta(el, t => {\n\
-                t.addEventListener('paste', () => setTimeout(() => cb(t.value), 0))\n\
-                t.addEventListener('focusout', () => t.remove(), { once: true })\n\
-                t.focus()\n\
-            }, false)\n\
         })\n\
 \n\
         // Outside click always closes any open <details class=\"dropdown\">.\n\
@@ -13222,41 +13185,7 @@ return (async () => {\n\
         })\n\
     }\n\
 \n\
-    // Small Alpine directives. Five tiers: class shortcuts (x-lines,\n\
-    // x-btn, x-toolbar), reactive renderers (x-save-indicator, x-metric),\n\
-    // behavior wrappers (x-action), address binding (x-blob), and registration\n\
-    // (x-define — custom element from a <template>). The class-shortcut tier mirrors the\n\
-    // html.* presets in vanilla-bundle.js; the others are new. Modifier convention for\n\
-    // decorating directives: known variant tokens get the directive-name\n\
-    // prefix (e.g. 'primary' → 'btn-primary'); unknown tokens pass through\n\
-    // as raw classes so callers can sprinkle in Tailwind utilities\n\
-    // (x-btn.xs.shadow-md).\n\
     const registerDirectives = () => {\n\
-\n\
-        const BTN_VARIANTS = new Set([\n\
-            'xs','sm','md','lg','xl',\n\
-            'primary','secondary','accent','info','success','warning','error',\n\
-            'ghost','outline','soft','wide','block','circle','square'\n\
-        ])\n\
-\n\
-        // x-lines.<gap-N>  — flex column container; default gap-0.\n\
-        Alpine.directive('lines', (el, { modifiers }) => {\n\
-            el.classList.add('flex', 'flex-col')\n\
-            el.classList.add(modifiers.find(m => /^gap-\\d$/.test(m)) || 'gap-0')\n\
-        })\n\
-\n\
-        // x-btn.<size|variant|utility>=\"click expr\"  — daisyUI button +\n\
-        // optional click handler. Known variant tokens get a 'btn-' prefix;\n\
-        // unknown tokens pass through as raw classes.\n\
-        Alpine.directive('btn', (el, { expression, modifiers }, { evaluateLater }) => {\n\
-            el.classList.add('btn')\n\
-            modifiers.forEach(m => el.classList.add(BTN_VARIANTS.has(m) ? `btn-${m}` : m))\n\
-            if (expression) {\n\
-                const exec = evaluateLater(expression)\n\
-                el.addEventListener('click', () => exec())\n\
-            }\n\
-        })\n\
-\n\
         // x-blob=\"<owner/repo[@ref]:path>\"  — an anchor that names an EXACT FILE.\n\
         //\n\
         // ONE ADDRESS, ONE DESTINATION, and that is the reason it exists rather\n\
@@ -13291,129 +13220,6 @@ return (async () => {\n\
                 el.setAttribute('target', '_blank')\n\
                 el.setAttribute('rel', 'noopener')\n\
             }))\n\
-        })\n\
-\n\
-        // x-toolbar  — flex row with default toolbar layout.\n\
-        Alpine.directive('toolbar', (el) => {\n\
-            el.classList.add('flex', 'gap-2', 'items-center', 'justify-between', 'mb-2')\n\
-        })\n\
-\n\
-        // x-save-indicator  — spinner; auto-shows when `saving` is truthy in scope.\n\
-        Alpine.directive('save-indicator', (el, _attrs, { effect, evaluateLater }) => {\n\
-            el.classList.add('loading', 'loading-spinner', 'loading-xs')\n\
-            const read = evaluateLater('saving')\n\
-            effect(() => read(v => { el.style.display = v ? '' : 'none' }))\n\
-        })\n\
-\n\
-        // x-metric.<currency|percent>.trend[.invert]=\"{ label, val, prev }\"\n\
-        // Renders a card with formatted value and optional trend indicator.\n\
-        // Re-renders reactively when the expression's deps change.\n\
-        Alpine.directive('metric', (el, { expression, modifiers }, { evaluateLater, effect }) => {\n\
-            el.classList.add('p-3','border','border-base-300','bg-base-200','flex','flex-col','min-w-[160px]','shadow-sm','rounded')\n\
-            const read = evaluateLater(expression)\n\
-            const fmtCurrency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact' })\n\
-            const fmtPercent  = new Intl.NumberFormat('en-US', { style: 'percent' })\n\
-            const fmtPct1     = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })\n\
-            effect(() => read(data => {\n\
-                const { label, val, prev } = data || {}\n\
-                const disp = modifiers.includes('currency') ? fmtCurrency.format(val)\n\
-                          : modifiers.includes('percent')  ? fmtPercent.format(val)\n\
-                          : val\n\
-                let trend = ''\n\
-                if (modifiers.includes('trend') && prev !== undefined && prev !== 0) {\n\
-                    const diff = val - prev\n\
-                    const fav  = modifiers.includes('invert') ? diff <= 0 : diff >= 0\n\
-                    const pct  = fmtPct1.format(Math.abs(diff / prev))\n\
-                    trend = `<span class=\"text-xs ml-auto font-bold ${fav ? 'text-success' : 'text-error'}\">${diff > 0 ? '▲' : '▼'} ${pct}</span>`\n\
-                }\n\
-                el.innerHTML = `\n\
-                    <div class=\"text-[10px] font-bold uppercase opacity-50 tracking-wider mb-1\">${label ?? ''}</div>\n\
-                    <div class=\"flex items-baseline font-mono text-lg\">${disp ?? ''}${trend}</div>`\n\
-            }))\n\
-        })\n\
-\n\
-        // x-define=\"kebab-tag\"  — on a <template>, registers a custom\n\
-        // element whose instances clone the template content and let Alpine\n\
-        // initialize them in place. Host attributes flow in reactively via\n\
-        // the $attrs magic. Data factories use the standard Alpine path\n\
-        // (Alpine.data('name', fn) referenced by x-data inside the template).\n\
-        // Warns if nested in an x-data subtree — custom-element registration\n\
-        // is global, so scope-implied positioning is misleading.\n\
-        //\n\
-        // Alpine only walks x-data subtrees, so top-level <template x-define>\n\
-        // outside any x-data ancestor never triggers the directive. The\n\
-        // post-init sweep below handles those; the directive itself covers\n\
-        // templates inserted into an x-data subtree after walk time.\n\
-        const defineFromTemplate = (el, expression) => {\n\
-            if (el.tagName !== 'TEMPLATE') {\n\
-                console.warn(`x-define on <${el.tagName.toLowerCase()}>: expected <template>`)\n\
-                return\n\
-            }\n\
-            const name = String(expression).toLowerCase()\n\
-            if (!name.includes('-')) {\n\
-                console.warn(`x-define=\"${name}\": tag name needs a hyphen`)\n\
-                return\n\
-            }\n\
-            if (customElements.get(name)) return\n\
-            if (el.closest('[x-data]')) {\n\
-                console.warn(`x-define=\"${name}\": <template x-define> nested inside x-data; the registration is global, so the apparent scope is misleading. Move to top level.`)\n\
-            }\n\
-            const html = el.innerHTML\n\
-\n\
-            customElements.define(name, class extends HTMLElement {\n\
-                connectedCallback() {\n\
-                    if (this._defined) return\n\
-                    this._defined = true\n\
-                    const attrs = Alpine.reactive({})\n\
-                    for (const a of this.attributes) attrs[a.name] = a.value\n\
-                    this._defineAttrs = attrs\n\
-                    new MutationObserver(() => {\n\
-                        for (const a of this.attributes) attrs[a.name] = a.value\n\
-                    }).observe(this, { attributes: true })\n\
-                    this.innerHTML = html\n\
-                    Alpine.initTree(this)\n\
-                }\n\
-            })\n\
-        }\n\
-\n\
-        Alpine.directive('define', (el, { expression }) => defineFromTemplate(el, expression))\n\
-\n\
-        // Sweep the document for <template x-define> at init time. Alpine's\n\
-        // walk skips anything outside an x-data subtree, so without this\n\
-        // pass top-level definitions would silently no-op. The customElements\n\
-        // guard above makes overlap with the directive path harmless.\n\
-        document.querySelectorAll('template[x-define]').forEach(el => {\n\
-            defineFromTemplate(el, el.getAttribute('x-define'))\n\
-        })\n\
-\n\
-        // x-action[.confirm]=\"expr\"  — wired click. With .confirm, first tap\n\
-        // arms (red, \"Are you sure?\") and second tap within 3s executes;\n\
-        // otherwise reverts.\n\
-        Alpine.directive('action', (el, { expression, modifiers }, { evaluateLater }) => {\n\
-            const exec = evaluateLater(expression)\n\
-            if (!modifiers.includes('confirm')) {\n\
-                el.addEventListener('click', () => exec())\n\
-                return\n\
-            }\n\
-            let armed = false, timer, orig = el.innerHTML\n\
-            el.addEventListener('click', () => {\n\
-                if (armed) {\n\
-                    exec()\n\
-                    armed = false\n\
-                    el.innerHTML = orig\n\
-                    el.classList.remove('btn-error')\n\
-                    clearTimeout(timer)\n\
-                } else {\n\
-                    armed = true\n\
-                    el.innerHTML = 'Are you sure?'\n\
-                    el.classList.add('btn-error')\n\
-                    timer = setTimeout(() => {\n\
-                        armed = false\n\
-                        el.innerHTML = orig\n\
-                        el.classList.remove('btn-error')\n\
-                    }, 3000)\n\
-                }\n\
-            })\n\
         })\n\
     }\n\
 \n\
@@ -14011,9 +13817,7 @@ window.html = markup => {\n\
 // hangs off window.html and mints a branded value via html(), so html('<raw>')\n\
 // and html.btn(...) yield the same kind of thing. `mods` is an array of short\n\
 // tokens (e.g. ['xs','bottom']); recognized tokens map to classes, the rest are\n\
-// ignored — pass [] for defaults. For Alpine-flavored decorators that wire\n\
-// behavior instead of returning fragments, see x-lines/x-btn/x-toolbar in\n\
-// alpine-bundle.js.\n\
+// ignored — pass [] for defaults.\n\
 const sz  = mods => ['xs', 'sm', 'md', 'lg', 'xl'].find(s => mods.includes(s))\n\
 const pos = mods => ['top', 'bottom', 'left', 'right'].find(p => mods.includes(p)) || 'bottom'\n\
 const gap = mods => ['gap-0', 'gap-1', 'gap-2', 'gap-3', 'gap-4'].find(g => mods.includes(g)) || 'gap-0'\n\
