@@ -62874,6 +62874,11 @@
 
 ["comment","no store: it is compared again",[],[]],
 
+["comment",[
+"A branch with a history of its own, such as one that holds data, has no commit",
+"in common with main, and GitHub answers 404. Nothing on it changes the page."
+],[],[]],
+
 ["comment","full: compared again next time",[],[]],
 
 ["comment",[
