@@ -114781,7 +114781,7 @@ window.FabLinks = {\n\
         const p = this.recentPlans[r.key];\n\
         if (!p) return app ? { mark: 'app', name: 'Web Tools', icon: 'ph-toolbox', stays: true } : { mark: 'here', name: 'Here', icon: 'ph-browser', stays: true };\n\
         if (p.open === 'route') return this._destOfRoute(p.route);\n\
-        if (p.open === 'file' || p.open === 'docs') return { mark: 'app', name: 'Web Tools', icon: 'ph-toolbox', stays: true };\n\
+        if (p.open === 'file') return { mark: 'app', name: 'Web Tools', icon: 'ph-toolbox', stays: true };\n\
         if (p.open === 'leave') return this._destOfRoute({ kind: 'app', here: false, href: p.href });\n\
         if (p.open === 'none') return { mark: 'none', name: 'Nowhere', icon: 'ph-prohibit', stays: false };\n\
         return p.stays ? { mark: 'here', name: 'Here', icon: 'ph-browser', stays: true } : off;\n\
@@ -114901,80 +114901,12 @@ window.FabLinks = {\n\
         if (!app || !rel) return null;\n\
         try { return app.linkRoute(this._hubLink(rel), 'drop'); } catch (e) { return null; }\n\
       },\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-      _docsIdx: null,\n\
-      _docsIdxAt: 0,\n\
-      isMarkdown(path) { return /\\.(md|markdown)$/i.test(path || ''); },\n\
-      async _docsRouteLoad(token, force) {\n\
-        if (!force && this._docsIdx && Date.now() - this._docsIdxAt < 300000) return this._docsIdx;\n\
-        const HUB = this.HUB, held = new Map(), listed = new Set();\n\
-        let hubRead = false;\n\
-        try {\n\
-          if (!window.DocReleases) await this._selfLoad('kits/doc-releases.js', () => !!window.DocReleases);\n\
-          for (const c of await window.DocReleases.list({ token })) {\n\
-            if (!c || !c.open || c.kind !== 'documentation') continue;\n\
-            const a = window.RepoAddress?.parse(c.file);\n\
-            const k = a && a.repo + ':' + a.path.split('#')[0];\n\
-            if (k && !held.has(k)) held.set(k, c.id);\n\
-          }\n\
-        } catch (e) {   }\n\
-        try {\n\
-          if (!window.Csv) await this._selfLoad('kits/csv.js', () => !!window.Csv);\n\
-          const text = (await new window.GH({ repo: HUB, token, ref: 'main' }).get('docs/docs.csv')).text;\n\
-          for (const r of window.Csv.rows(text)) if (r.path) listed.add(HUB + ':' + r.path);\n\
-          hubRead = true;\n\
-        } catch (e) {}\n\
-        try {\n\
-          const reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
-          const j = JSON.parse((await reg.get('state/docs.json')).text);\n\
-          for (const [repo, e] of Object.entries(j.repos || {})) {\n\
-            if (repo === HUB && hubRead) continue;\n\
-            for (const [dir, files] of Object.entries((e && e.dirs) || {})) {\n\
-              if (!files || typeof files !== 'object' || Array.isArray(files)) continue;\n\
-              for (const name of Object.keys(files)) listed.add(repo + ':' + (dir ? dir + '/' + name : name));\n\
-            }\n\
-          }\n\
-        } catch (e) {}\n\
-        this._docsIdx = { held, listed };\n\
-        this._docsIdxAt = Date.now();\n\
-        return this._docsIdx;\n\
-      },\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-      _docsItemOf(repo, path, onMain = true) {\n\
-        const x = this._docsIdx;\n\
-        if (!x || !repo || !path) return null;\n\
-        const k = repo + ':' + path;\n\
-        if (!this.isMarkdown(path) && !x.listed.has(k)) return null;\n\
-        if (x.held.has(k)) return { item: x.held.get(k), held: true };\n\
-        if (onMain && x.listed.has(k)) return { item: 'doc:' + k, held: false };\n\
-        return null;\n\
-      },\n\
  \n\
 \n\
  \n\
       async _planOf(r) {\n\
         const t = await this.recentTarget(r);\n\
         const app = this._appRouter();\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-        const doc = app && this._docsItemOf(r.repo, r.path, r.branch === 'main');\n\
-        if (doc) return { stays: true, t, open: 'docs', item: doc.item, held: doc.held,\n\
-                          where: doc.held ? \"Activity's Props, main's text with the held edits\" : 'the Docs view, read only' };\n\
         if (!t) return { stays: false, t: null, open: 'none', where: 'nowhere: no renderer takes this file' };\n\
 \n\
         const home = floorHomeOf(r.path);\n\
@@ -115036,18 +114968,6 @@ window.FabLinks = {\n\
           return;\n\
         }\n\
         if (app && plan.open === 'route') { await app.openLinkRoute(plan.route); return; }\n\
-\n\
- \n\
- \n\
-        if (app && plan.open === 'docs') {\n\
-          const q = new URLSearchParams({ view: plan.held ? 'props' : 'docs', item: plan.item });\n\
-          const use = new URLSearchParams(location.search).get('use');\n\
-          if (use) q.set('use', use);\n\
-          app.floorParams?.(q);\n\
-          history.pushState(null, '', location.pathname + '?' + q.toString().replace(/%2F/gi, '/').replace(/%3A/gi, ':'));\n\
-          app.restoreFromUrl();\n\
-          return;\n\
-        }\n\
         if (plan.open === 'leave') { location.assign(app ? this._floorCarry(plan.href, r) : plan.href); return; }\n\
         this.goTarget(t);\n\
       },\n\

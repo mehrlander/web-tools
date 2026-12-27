@@ -19,8 +19,7 @@ const Alpine = await startAlpine(window, [
 // What GitHub's search finds merged in each repo, and what each changed.
 // #1860 reaches the Docs view, the Branch page and the document docs/fab.md;
 // #1779 the Branch page too, but earlier; #1900 the
-// Standing page; the registry's #262 no page and no document (a data file the
-// Docs view does not list), with a Walkthrough in its guide; #1743 and #1
+// Standing page; the registry's #262 no page and no document (a data file), with a Walkthrough in its guide; #1743 and #1
 // neither, so they are left out.
 const guide = (walk) => '[//]: # (guide)\n\n## What this PR does\nX.\n👁️‍🗨️ [Walkthrough](' + walk + ')\n[//]: # (/guide)\n';
 const SEARCH = {
@@ -52,8 +51,6 @@ const github = (stored = {}) => {
   const gh = fakeGH({
     files: {
       'reviews/new-material.json': { reviewed: stored },
-      // The Docs view's list for web-tools: docs/fab.md is a listed document.
-      'docs/docs.csv': 'path,words\ndocs/fab.md,900\n',
       'looks/2026/12/st1.json': 404,
       // #262's stored walkthrough: two steps on its start page, one on a
       // document shown by data-view, one app view, and a note card.
@@ -320,73 +317,29 @@ test('without a token the New page says why it is empty', async () => {
   } finally { host.remove(); }
 });
 
-// ── A Markdown row opens in the Docs view ─────────────────────────────────
-test('document rows retain held and read-only Docs routing after the floor Calls preview retires', async () => {
+// ── A document's row opens in the file view ───────────────────────────────
+test('a document row opens in the app\'s file view, at the row\'s branch, with the panel up', async () => {
   const { host, d } = await mount();
   const pushed = [];
   const push = window.history.pushState.bind(window.history);
   window.history.pushState = (s, t, href) => { pushed.push(href); };
-  let restored = 0;
-  window.__app = { DEFAULT_REPO: 'mehrlander/web-tools', restoreFromUrl() { restored++; }, linkRoute() { return null; }, async openLinkRoute() {} };
-  const G = class {
-    constructor(o) { this.o = o; }
-    async get(p) {
-      if (p === 'docs/docs.csv') return { text: 'path,words\ndocs/fab.md,900\ndocs/APP.md,4000\n' };
-      if (p === 'state/docs.json') return { text: JSON.stringify({ repos: {
-        'mehrlander/web-tools': { dirs: { docs: { 'stale.md': [1] } } },
-        'mehrlander/budget-drs': { dirs: { '': { 'README.md': [120] }, docs: { 'plan.md': [80] } } } } }) };
-      throw Object.assign(new Error('no'), { status: 404 });
-    }
-    async req() { throw Object.assign(new Error('no'), { status: 404 }); }
-  };
-  G.FRESH = { cache: 'no-store' };
-  window.GH = G;
-  // Held documents come from the doc-release store (kits/doc-releases.js).
-  window.DocReleases = { list: async () => [
-    { id: '8263d4f0-fab-new-page-search', kind: 'documentation', open: true, file: 'mehrlander/web-tools@docs/docs:docs/fab.md' },
-    { id: 'old-closed', kind: 'documentation', open: false, file: 'mehrlander/web-tools@docs/docs:docs/APP.md',
-      closed: { at: new Date(Date.now() - 2 * 86400000).toISOString(), answer: 'Applied' }, question: 'APP?', session: 's1' },
-    { id: 'gone', kind: 'documentation', open: false, file: 'mehrlander/web-tools@docs/docs:docs/fab.md',
-      closed: { at: new Date(Date.now() - 86400000).toISOString(), answer: 'Replaced' } },
-    { id: 'long-ago', kind: 'documentation', open: false, file: 'mehrlander/web-tools@docs/docs:docs/APP.md',
-      closed: { at: new Date(Date.now() - 20 * 86400000).toISOString(), answer: 'Landed' } },
-    { id: 'landed', kind: 'documentation', open: false, file: 'mehrlander/web-tools-private@main:notes/x.md',
-      closed: { at: new Date(Date.now() - 3600000).toISOString(), answer: 'Landed' }, question: 'Notes?' },
-    { id: 'a-decision', kind: 'decision', open: true, file: 'mehrlander/web-tools@main:docs/APP.md' },
-  ] };
+  window.__app = { DEFAULT_REPO: 'mehrlander/web-tools', restoreFromUrl() {}, linkRoute() { return null; }, async openLinkRoute() {} };
   try {
     d._needGuideKit = async () => {};
-    const idx = await d._docsRouteLoad('tok', true);
-    assert.ok(idx.listed.has('mehrlander/web-tools:docs/fab.md'));
-    assert.ok(!idx.listed.has('mehrlander/web-tools:docs/stale.md'), 'the hub is listed by docs/docs.csv, as the Docs view lists it');
     const plan = (repo, path, branch = 'main') => d._planOf({ key: 'k', repo, branch, path });
-    const held = await plan('mehrlander/web-tools', 'docs/fab.md', 'docs/docs');
-    assert.equal(held.open, 'docs');
-    assert.equal(held.item, '8263d4f0-fab-new-page-search', 'a held document opens at its release');
-    assert.match(held.where, /Activity's Props/);
-    const listed = await plan('mehrlander/web-tools', 'docs/APP.md');
-    assert.equal(listed.item, 'doc:mehrlander/web-tools:docs/APP.md', 'a closed release or another kind does not hold it');
-    assert.equal(listed.where, 'the Docs view, read only');
-    assert.equal((await plan('mehrlander/budget-drs', 'docs/plan.md')).item, 'doc:mehrlander/budget-drs:docs/plan.md', 'another repo by the document index');
-    const branch = await plan('mehrlander/web-tools', 'docs/APP.md', 'claude/x');
-    assert.equal(branch.open, 'file', 'an unheld document on an open branch shows the branch\'s change, in the file view');
-    assert.equal(branch.where, "the app's file view at claude/x, as preview", 'the file view names the kind\'s resting view (FLOOR_HOMES)');
-    assert.equal((await plan('mehrlander/web-tools', 'notes/scratch.md')).open, 'file', 'a document the list lacks falls to the file view');
-    assert.equal((await plan('mehrlander/web-tools', 'data/b.csv')).open, 'file', 'a data file is not a document');
-    // The New list's shared document routing still opens the held reader,
-    // or the main document, above the retained panel.
+    const doc = await plan('mehrlander/web-tools', 'docs/APP.md', 'claude/x');
+    assert.equal(doc.open, 'file');
+    assert.equal(doc.where, "the app's file view at claude/x, as preview", 'the file view names the kind\'s resting view (FLOOR_HOMES)');
+    assert.equal((await plan('mehrlander/web-tools', 'data/b.csv')).open, 'file');
     d.openFloor('new'); await tick(3);
-    await d.openRecentRow({ key: 'held', repo: 'mehrlander/web-tools', branch: 'docs/docs', path: 'docs/fab.md' }, held);
-    assert.match(pushed.at(-1), /\?view=props&item=8263d4f0-fab-new-page-search$/);
-    assert.equal(restored, 1);
+    const row = { key: 'doc', repo: 'mehrlander/web-tools-private', branch: 'main', path: 'notes/x.md' };
+    await d.openRecentRow(row, await d._planOf(row));
+    assert.match(pushed.at(-1), /\?repo=mehrlander\/web-tools-private&ref=main&file=notes\/x\.md$/);
     assert.equal(d.bottom, 'new', 'the panel stays up on New');
-    await d.openRecentRow({ key: 'listed', repo: 'mehrlander/web-tools', branch: 'main', path: 'docs/APP.md' }, listed);
-    assert.match(pushed.at(-1), /\?view=docs&item=doc:mehrlander\/web-tools:docs\/APP\.md$/, 'a listed main document stays read only');
-    const unlisted = { key: 'unlisted', repo: 'mehrlander/web-tools-private', branch: 'main', path: 'notes/x.md' };
-    await d.openRecentRow(unlisted, await d._planOf(unlisted));
-    assert.match(pushed.at(-1), /\?repo=mehrlander\/web-tools-private&ref=main&file=notes\/x\.md$/, 'an unlisted document still uses the file view');
     // New lists no documents: a merged PR's documents make no targets.
     const targets = window.RecentRenders.targets('mehrlander/web-tools', ['docs/APP.md', 'notes/scratch.md', 'pages/branch.html'], { routes: [] }, window.routeActivity);
     assert.deepEqual([...targets.map(t => t.kind + ':' + t.path)], ['page:pages/branch.html']);
-  } finally { host.remove(); delete window.__app; delete window.DocReleases; window.history.pushState = push; }
+  } finally {
+    window.history.pushState = push; delete window.__app; host.remove();
+  }
 });
