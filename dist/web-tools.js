@@ -7809,7 +7809,13 @@ document.addEventListener('alpine:init', () => {\n\
         this.navigate({focus:'',bucket:'',subjectkey:'',matchwords:'',nearby:''});\n\
       },\n\
       openLinks() { window.__app.goMapTab('links'); },\n\
-      turn(step) { this.refresh(this.page+step); if (this.showOverlaps) return this.showResults(); this.$root.scrollIntoView({block:'nearest'}); },\n\
+\n\
+\n\
+      turn(step) {\n\
+        const root = this.$root;\n\
+        this.refresh(this.page+step);\n\
+        this.$nextTick(() => root.querySelector('[data-overlap-results] > p, [data-results] strong, [data-at=\"connection-links\"] h2')?.scrollIntoView({block:'nearest'}));\n\
+      },\n\
       ends(r) {\n\
         if (!('field' in r)) return [{side:'File',node:r.a}].concat(r.b ? [{side:'Folder README',node:r.b}] : []);\n\
         const both = [{side:this.focused ? 'Linked from' : 'From',node:r.a},{side:this.focused ? 'Links to' : 'To',node:r.b,missing:r.resolution==='missing'}];\n\
@@ -16162,7 +16168,7 @@ const registerFab = function() {\n\
           this.subjectLabel = s.label || '';\n\
           this.repo = s.repo || '';\n\
           this.path = s.path || '';\n\
-          this.ref = s.ref || 'main';\n\
+          this.ref = s.ref || '';\n\
           this.subjectBranch = s.branch || '';\n\
  \n\
 \n\
@@ -16214,7 +16220,9 @@ const registerFab = function() {\n\
 \n\
 \n\
  \n\
-        const refChanged = this.repo !== was.repo || this.ref !== was.ref;\n\
+\n\
+        const named = (ref) => ref || this.defaultBranch || 'main';\n\
+        const refChanged = this.repo !== was.repo || named(this.ref) !== named(was.ref);\n\
         const pathChanged = this.path !== was.path;\n\
         if (this.repo !== was.repo) this._scanForget();\n\
         if (refChanged) {\n\
@@ -17192,7 +17200,7 @@ const registerFab = function() {\n\
  \n\
  \n\
  \n\
-        if (this.viaToss) return this._offDefault(this.ref || 'main');\n\
+        if (this.viaToss) return this._offDefault(this.ref);\n\
  \n\
  \n\
 \n\
@@ -17324,7 +17332,7 @@ const registerFab = function() {\n\
           if (surface?.root?.isConnected) {\n\
             const s = this._resolveSubject(w.__tossSubject);\n\
             if (s && (s.repo || s.local)) {\n\
-              out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || 'main',\n\
+              out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || '',\n\
                 local: !!s.local, label: s.label || '', route: s.route || '', via: s.via || null,\n\
                 lib: this._inlineLib(surface, s) });\n\
             }\n\
@@ -17352,7 +17360,7 @@ const registerFab = function() {\n\
             let s = null;\n\
             try { s = this._resolveSubject(w.__tossSubject); } catch (e) {}\n\
             if (!s || !(s.repo || s.local)) break;\n\
-            out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || 'main',\n\
+            out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || '',\n\
                        local: !!s.local, label: s.label || '', route: s.route || '',\n\
                        via: s.via || null, named: false,\n\
                        lib: this._libOf(kid.win, (s.via && s.via.repo) || s.repo || '', (s.via && s.via.ref) || s.ref || 'main',\n\
@@ -17370,7 +17378,7 @@ const registerFab = function() {\n\
           const same = out.some(L => !L.sealed && L.repo === (own.repo || '')\n\
                                      && (L.path || '') === (own.path || ''));\n\
           if (!same) {\n\
-            out.push({ repo: own.repo || '', path: own.path || '', ref: own.ref || 'main',\n\
+            out.push({ repo: own.repo || '', path: own.path || '', ref: own.ref || '',\n\
                        local: !!own.local, label: own.label || '', route: own.route || '',\n\
                        via: own.via || null });\n\
           }\n\
@@ -17427,7 +17435,7 @@ const registerFab = function() {\n\
         this.layerIndex = i;\n\
         this.repo = L.repo || '';\n\
         this.path = L.path || '';\n\
-        this.ref = L.ref || 'main';\n\
+        this.ref = L.ref || '';\n\
         this.subjectLocal = !!L.local;\n\
         this.subjectLabel = L.label || '';\n\
         this.subjectRoute = L.route || '';\n\
@@ -58162,7 +58170,9 @@ document.addEventListener('alpine:init', function () {\n\
       async load() {\n\
         const repo = this.repo;\n\
         if (!repo || this.loading || this.loadedFor === repo) return;\n\
-        this.loading = true; this.error = '';\n\
+ \n\
+\n\
+        this.loading = true; this.error = ''; this.rows = []; this.loadedFor = '';\n\
         try {\n\
           const gh = this.ghFor(repo);\n\
           if (!gh) throw new Error('no GitHub client available');\n\
@@ -58178,11 +58188,14 @@ document.addEventListener('alpine:init', function () {\n\
             rows = (list || []).map(b => ({ name: b.name, ago: '', subject: '' }));\n\
             this.dated = false;\n\
           }\n\
-          this.rows = rows;\n\
-          this.loadedFor = repo;\n\
+          if (this.repo === repo) { this.rows = rows; this.loadedFor = repo; }\n\
         } catch (e) {\n\
           this.error = 'Could not list branches: ' + (e?.message || e);\n\
-        } finally { this.loading = false; }\n\
+        } finally {\n\
+          this.loading = false;\n\
+ \n\
+          if (this.$root?.isConnected && this.repo !== repo) this.load();\n\
+        }\n\
       },\n\
     };\n\
   });\n\
@@ -101215,16 +101228,17 @@ return (async () => {\n\
   }\n\
 \n\
  \n\
+ \n\
 \n\
  \n\
   const SPENT = 'authorship budget';\n\
-  async function refresh(gh, head, previous, { refs = {}, budget = 20 } = {}) {\n\
-    let calls = 0;\n\
-    const request = async p => { if (calls >= budget) throw new Error(SPENT); calls++; return gh.req(p, { quiet: true }); };\n\
-    const detail = async (c, pending, ceiling = budget) => {\n\
+  async function refresh(gh, head, previous, { refs = {}, budget = 20, walkBudget = budget } = {}) {\n\
+    let calls = 0, most = walkBudget;\n\
+    const request = async p => { if (calls >= most) throw new Error(SPENT); calls++; return gh.req(p, { quiet: true }); };\n\
+    const detail = async (c, pending) => {\n\
       if ((c.parents || []).length > 1) return { done: { ...c, files: [] } };\n\
       const scan = pending || { sha: c.sha, next: 1, files: [], message: '', parents: c.parents || [] };\n\
-      while (calls < ceiling) {\n\
+      while (calls < most) {\n\
         const d = await request('commits/' + encodeURIComponent(scan.sha) + '?per_page=100&page=' + scan.next);\n\
         if (!Array.isArray(d.files)) throw new Error('authorship commit file page is unavailable');\n\
         scan.message = d.commit?.message || scan.message;\n\
@@ -101244,11 +101258,10 @@ return (async () => {\n\
     a.refs ||= {};\n\
  \n\
 \n\
-    if (a.main.sha && a.main.sha !== head && calls < budget) {\n\
+    if (a.main.sha && a.main.sha !== head) {\n\
       try {\n\
         const walk = a.main.walk || { base: a.main.sha, sha: head, next: 1, processed: 0, files: {} };\n\
-        const ceiling = Math.min(8, budget);\n\
-        while (calls < ceiling) {\n\
+        while (calls < most) {\n\
           if (!walk.commits?.length) {\n\
             const c = await request('compare/' + encodeURIComponent(walk.base) + '...' + encodeURIComponent(walk.sha)\n\
               + '?per_page=6&page=' + walk.next);\n\
@@ -101256,12 +101269,14 @@ return (async () => {\n\
             if (!Array.isArray(c.commits) || !Number.isInteger(c.total_commits)) throw new Error('authorship comparison is incomplete');\n\
             walk.commits = c.commits;\n\
             walk.total = c.total_commits;\n\
+\n\
+            if (c.ahead_by > c.total_commits) walk.partial = true;\n\
             walk.next++;\n\
             if (!walk.commits.length && walk.processed < walk.total) throw new Error('authorship comparison page is incomplete');\n\
             a.main.walk = walk;\n\
           }\n\
           if (walk.commits.length) {\n\
-            const read = await detail(walk.commits[0], a.main.scan, ceiling);\n\
+            const read = await detail(walk.commits[0], a.main.scan);\n\
             if (read.pending) { a.main.scan = read.pending; break; }\n\
             apply(walk.files, read.done, a.main.files);\n\
             if (read.done.partial) walk.partial = true;\n\
@@ -101287,9 +101302,10 @@ return (async () => {\n\
  \n\
 \n\
     if (a.main.sha !== head) return { authorship: a, calls };\n\
+    most = calls + budget;\n\
     const names = [...new Set([...Object.keys(a.refs), ...Object.keys(refs)])].sort();\n\
     const start = names.length ? (a.nextRef || 0) % names.length : 0;\n\
-    for (let i = 0; i < names.length && calls < budget; i++) {\n\
+    for (let i = 0; i < names.length && calls < most; i++) {\n\
       const at = (start + i) % names.length, ref = names[at];\n\
       a.nextRef = (at + 1) % names.length;\n\
       let old = a.refs[ref];\n\
@@ -101840,10 +101856,10 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-  async function crawlRepo(repo, headSha, { makeGH, prev = null, fetchCap = FETCH_CAP, refs = {}, authorBudget = 20 } = {}) {\n\
+  async function crawlRepo(repo, headSha, { makeGH, prev = null, fetchCap = FETCH_CAP, refs = {}, authorBudget = 20, authorWalk = authorBudget } = {}) {\n\
     if (!headSha) return prev ? { ...prev, carried: true } : null;\n\
     const gh = makeGH(repo);\n\
-    const authored = window.DocAuthors ? await window.DocAuthors.refresh(gh, headSha, prev?.authorship, { refs, budget: authorBudget }) : null;\n\
+    const authored = window.DocAuthors ? await window.DocAuthors.refresh(gh, headSha, prev?.authorship, { refs, budget: authorBudget, walkBudget: authorWalk }) : null;\n\
     const authorship = authored?.authorship || prev?.authorship;\n\
     if (prev?.sha === headSha && !prev.pending) return { ...prev, ...(authorship ? { authorship } : {}), calls: authored?.calls || 0,\n\
       carried: !authored?.calls && JSON.stringify(authorship) === JSON.stringify(prev.authorship) };\n\
@@ -162561,11 +162577,11 @@ window.ProgramTalk = {\n\
 \n\
  \n\
 \n\
+\n\
  \n\
- \n\
-  function shardPlan(prev, next, listed) {\n\
+  function shardPlan(prev, next, listed, behind = []) {\n\
     const have = new Set(listed || []);\n\
-    const moved = new Set(changedRepos(prev, next));\n\
+    const moved = new Set([...changedRepos(prev, next), ...behind]);\n\
     const repos = Object.keys(next?.repos || {}).sort();\n\
     const want = new Set(repos.map(shardPath));\n\
     return {\n\
@@ -162579,15 +162595,39 @@ window.ProgramTalk = {\n\
 \n\
 \n\
  \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
   async function saveShards(reg, prev, next, { via = '', dryRun = false } = {}) {\n\
-    const listed = await reg.ls(SHARD_DIR, { ...(reg.constructor.FRESH || {}), ref: 'main' })\n\
-      .then(fs => fs.filter(f => f.type === 'file').map(f => f.path))\n\
+    const now = { ...(reg.constructor.FRESH || {}), ref: 'main' };\n\
+    const found = await reg.ls(SHARD_DIR, now)\n\
+      .then(fs => fs.filter(f => f.type === 'file'))\n\
       .catch(e => { if (e?.status === 404) return []; throw e; });\n\
-    const plan = shardPlan(prev, next, listed);\n\
-    if (!plan.write.length && !plan.remove.length) return null;\n\
-    if (dryRun) return plan;\n\
+    const shaAt = new Map(found.map(f => [f.path, f.sha]));\n\
+    const bytes = (doc, r) => new TextEncoder().encode(JSON.stringify(shardDoc(r, doc.repos[r])));\n\
+    const planFor = async (was, doc) => {\n\
+      const behind = [];\n\
+      for (const r of Object.keys(doc?.repos || {})) {\n\
+        const sha = shaAt.get(shardPath(r));\n\
+ \n\
+        if (sha && await reg.constructor.gitSha(bytes(doc, r)).catch(() => sha) !== sha) behind.push(r);\n\
+      }\n\
+      const plan = shardPlan(was, doc, found.map(f => f.path), behind);\n\
+      return plan.write.length || plan.remove.length ? plan : null;\n\
+    };\n\
+ \n\
+ \n\
+    const moved = changedRepos(prev, next).length;\n\
+    let doc = moved ? next : prev, plan = await planFor(prev, doc);\n\
+    if (plan && !moved) {\n\
+      doc = JSON.parse((await reg.get(CACHE_PATH, now)).text);\n\
+      plan = await planFor(doc, doc);\n\
+    }\n\
+    if (!plan || dryRun) return plan;\n\
     const files = [\n\
-      ...plan.write.map(r => ({ path: shardPath(r), bytes: new TextEncoder().encode(JSON.stringify(shardDoc(r, next.repos[r]))) })),\n\
+      ...plan.write.map(r => ({ path: shardPath(r), bytes: bytes(doc, r) })),\n\
       ...plan.remove.map(p => ({ path: p, sha: null })),\n\
     ];\n\
     await reg.commitFiles(files, { branch: 'main', message: 'Update activity cache (state/activity/)' + via });\n\
@@ -178877,7 +178917,7 @@ window.StageReader = {\n\
         if (!it || !this._rChan) return;\n\
         this._rChan.announce(it.local\n\
           ? { local: true, label: this._rName(n), route: 'stage' }\n\
-          : { repo: it.repo, ref: it.ref || 'main', path: it.path, route: 'stage' });\n\
+          : { repo: it.repo, ref: it.ref || '', path: it.path, route: 'stage' });\n\
       },\n\
 \n\
 \n\

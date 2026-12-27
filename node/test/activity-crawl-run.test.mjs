@@ -23,9 +23,11 @@ const REPOS = {
   'me/mark-unread': { pushed: PUSHED, mark: 500 },
   'me/new': { pushed: PUSHED, mark: MARK, stored: false },
   'me/unread': { pushed: 500 },
+  'me/behind': { pushed: PUSHED, mark: MARK, commits: 30 },   // since its document authors were read
 };
 const names = Object.keys(REPOS);
 const stored = Object.fromEntries(names.filter(n => REPOS[n].stored !== false).map(n => [n, entry()]));
+stored['me/behind'].recentCommits = [{ sha: 'head', date: PUSHED }];
 
 let out, said, saved, asked;
 before(() => {
@@ -35,6 +37,7 @@ before(() => {
 const REPOS = ${JSON.stringify(REPOS)}, FILES = ${JSON.stringify({
       'state/configs.json': { repos: Object.fromEntries(names.map(n => [n, { config: { estate: true } }])) },
       'state/activity.json': { repos: stored },
+      'state/docs.json': { repos: { 'me/behind': { sha: 'head', dirs: {}, authorship: { version: 1, main: { sha: 'old', complete: true, files: {} }, refs: {} } } } },
     })};
 const asked = [], saved = {};
 process.on('exit', () => writeFileSync(${JSON.stringify(log)}, JSON.stringify({ asked, saved })));
@@ -52,6 +55,9 @@ globalThis.fetch = async (input, init = {}) => {
   if (!rest) return repo.pushed === 500 ? missing(500) : say({ pushed_at: repo.pushed, default_branch: 'main' });
   if (rest === 'pulls' && url.searchParams.get('per_page') === '1') return repo.mark === 500 ? missing(500) : say([{ number: 1, updated_at: repo.mark }]);
   if (/^(pulls|commits|branches)$/.test(rest)) return say([]);
+  if (rest === 'compare/old...head') return say({ status: 'ahead', total_commits: repo.commits, ahead_by: repo.commits,
+    commits: Array.from({ length: repo.commits }, (_, i) => ({ sha: 'c' + i, parents: [{}] })).slice((url.searchParams.get('page') - 1) * 6).slice(0, 6) });
+  if (/^commits\\/c\\d+$/.test(rest)) return say({ parents: [{}], commit: { message: '' }, files: [] });
   return missing(404);
 };
 `);
@@ -84,4 +90,9 @@ test('a repository that cannot be read keeps its entry, is named, and fails the 
   const runs = saved['state/activity.json'].runs, last = Array.isArray(runs) ? runs.at(-1) : runs;
   assert.deepEqual([last.checked, last.changed, last.failed], [names.length, 5, 1], 'the stored record of the run counts it');
   assert.equal(out.status, 1, 'so the workflow shows it');
+});
+
+test('the document authors are read up to the head of a repository a busy hour behind', () => {
+  assert.deepEqual(saved['state/docs.json']?.repos['me/behind'].authorship.main, { sha: 'head', complete: true, files: {} }, said);
+  assert.equal(readsOf('me/behind').filter(a => /\/commits\/c\d+/.test(a)).length, 30, 'one read a commit');
 });

@@ -233,6 +233,12 @@ const carry = wantAll ? members : [...new Set([...Object.keys(prev?.repos || {})
 const next = A.buildCache(prev, fetched, nowISO, A.COMMIT_CAP, carry);
 const changed = A.changedRepos(prev, next);
 
+// The reads the document authors' walk may take to bring one repository level
+// with its head. The busiest hour of the week to 2026-12-27 held 311 commits in
+// one repository, which is 363 reads. A walk stops at the head, so an hour with
+// fewer commits costs fewer.
+const AUTHOR_WALK = 400;
+
 // The file-name index (lib/kits/file-index.js), the same leg the app runs after
 // its activity fold, and the documents index (lib/kits/doc-index.js) beside it.
 // Both gate on the default-branch tips `next` now holds, so they run whether or
@@ -326,7 +332,7 @@ async function crawlIndex({ kit, label, about }, repos, act) {
     const head = act?.repos?.[repo]?.recentCommits?.[0]?.sha || '';
     const activity = act?.repos?.[repo];
     const refs = authorRefs(activity);
-    const e = await kit.crawlRepo(repo, head, { makeGH: makeRepoGH, prev: prevIdx?.repos?.[repo] || null, refs })
+    const e = await kit.crawlRepo(repo, head, { makeGH: makeRepoGH, prev: prevIdx?.repos?.[repo] || null, refs, authorWalk: AUTHOR_WALK })
       .catch(err => { console.warn(`${repo}: ${label.toLowerCase()} failed (${err?.message || err})`); return null; });
     if (!e) continue;
     got[repo] = e;
