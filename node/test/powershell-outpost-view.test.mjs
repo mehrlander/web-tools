@@ -222,7 +222,8 @@ test('mounts with the corpus grouped by area and the local areas beside it', () 
   assert.deepEqual([...data.groups.map(g => g.area)], ['Profile', 'Modules', 'Forms', 'Scripts']);
   assert.equal(q('[data-powershell-outpost] section a.text-left').length, 5, 'one row per file');
   const text = el.textContent;
-  assert.match(text, /Local areas/); assert.match(text, /Leg/); assert.match(text, /local only/); assert.match(text, /unresolved/);
+  assert.match(text, /Only on the work computer/); assert.match(text, /Leg/); assert.match(text, /unresolved/);
+  assert.equal(q('[data-waiting] a').length, data.waiting.length, 'the pane lists the files waiting on the work computer');
   assert.match(text, /reportedly bill collections/, 'the shape reads on the row');
   // The explanation is linked, not copied onto the pane, and nothing on it
   // parks a fact in a title where a phone and a screenshot cannot reach it.
@@ -363,7 +364,7 @@ test('area pills narrow the list to one area, and each row is labelled', async (
   const pills = () => [...el.querySelectorAll('[data-area-filter] button')];
   const pill = name => pills().find(b => b.textContent.includes(name));
   const rows = () => q('[data-powershell-outpost] section a.text-left').map(b => b.textContent.trim());
-  const localAreas = () => [...el.querySelectorAll('[data-powershell-outpost] section')].find(s => s.textContent.includes('Local areas'));
+  const localAreas = () => [...el.querySelectorAll('[data-powershell-outpost] section')].find(s => s.textContent.includes('Only on the work computer'));
   assert.deepEqual([...el.querySelectorAll('[data-filter-label]')].map(s => s.textContent), ['Area', 'State'], 'no table, no App row');
   assert.deepEqual(pills().map(b => [...b.querySelectorAll('span')].map(x => x.textContent).join(' ')),
     ['Profile 1', 'Modules 1', 'Forms 2', 'Scripts 1'], 'one pill per area, in the manifest\'s order, with its count');
