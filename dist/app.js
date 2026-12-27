@@ -5401,17 +5401,21 @@ document.addEventListener('alpine:init', () => {\n\
     },\n\
 \n\
 \n\
-\n\
-\n\
+ \n\
+ \n\
+ \n\
     toLatest() {\n\
-      for (const s of this.$refs.list?.querySelectorAll('[data-ls-tabs]') || []) {\n\
+      const list = this.$refs.list;\n\
+      if (!list) return;\n\
+      for (const s of list.querySelectorAll('[data-ls-tabs]')) {\n\
         if (s.scrollWidth <= s.clientWidth) continue;\n\
         const pad = s.offsetWidth - s.clientWidth + 4, tabs = [...s.children].map(t => t.offsetWidth).reverse();\n\
         let w = 0;\n\
         for (const t of tabs) { if (w + t + pad > s.offsetWidth) break; w += t; }\n\
         if (w) s.style.maxWidth = (w + pad) + 'px';\n\
       }\n\
-      for (const s of this.$refs.list?.querySelectorAll('[data-cmp]:not([aria-selected=\"true\"]) [data-ls-tabs]') || []) s.scrollLeft = s.scrollWidth;\n\
+      for (const s of list.querySelectorAll('[data-cmp]:not([aria-selected=\"true\"]) [data-ls-tabs]')) s.scrollLeft = s.scrollWidth;\n\
+      linkedSwiper.mark(list, 'cmp', recordName(this.sel), this.sel);\n\
     },\n\
 \n\
     mount() {\n\
@@ -5453,8 +5457,7 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
       this._onScroll = (e) => this.cardScroll(e);\n\
       this.$refs.card.addEventListener('scroll', this._onScroll, true);\n\
-      const keep = () => { linkedSwiper.mark(this.$refs.list, 'cmp', recordName(this.sel), this.sel); this.toLatest(); };\n\
-      requestAnimationFrame(() => requestAnimationFrame(keep));\n\
+      requestAnimationFrame(() => requestAnimationFrame(() => this.toLatest()));\n\
     },\n\
 \n\
 \n\
@@ -10985,8 +10988,9 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
           <div x-show=\"isActivityTab\" data-activity-tabs class=\"flex items-center gap-1 mb-4\">\n\
-          <div x-effect=\"tab; requestAnimationFrame(() => $el.querySelector('[role=tab][aria-selected=true]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }))\"\n\
+          <div x-init=\"keepTabShown($el)\" x-effect=\"tab; requestAnimationFrame(() => showTab($el))\"\n\
                class=\"flex min-w-0 items-center gap-2 -mx-1 px-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
+\n\
 \n\
 \n\
 \n\
@@ -11753,6 +11757,16 @@ document.addEventListener('alpine:init', function() {\n\
         else if (pane === 'writes') this.writeKind = '';\n\
         else if (pane === 'chats') chatsPane?.clearChatChips();\n\
         if (pane !== this.tab) this.goSub(pane);\n\
+      },\n\
+ \n\
+      showTab(row){\n\
+        const t = row.querySelector('[role=tab][aria-selected=true]')?.getBoundingClientRect(), r = row.getBoundingClientRect();\n\
+        if (t) row.scrollLeft += Math.min(0, t.left - r.left) || Math.max(0, t.right - r.right);\n\
+      },\n\
+      keepTabShown(row){\n\
+        if (!window.ResizeObserver) return;\n\
+        const seen = new ResizeObserver(() => this.showTab(row));\n\
+        for (const el of [row, ...row.querySelectorAll('[role=tablist]')]) seen.observe(el);\n\
       },\n\
       goSub(key){\n\
         const s = window.__app, p = paneOf(key);\n\
@@ -12928,9 +12942,12 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
  \n\
  \n\
+ \n\
+ \n\
 \n\
+      seeEscape(){ this._overStrip = !!(window.swipeDeck?.top?.() || this.branchTip || this.geminiTip || this.timeMenu); },\n\
       escapeStrip(kind){\n\
-        if (this.tab === kind && this.strips[kind] && !window.swipeDeck?.top?.() && !this.branchTip && !this.geminiTip && !this.timeMenu) this.closeStrip(kind);\n\
+        if (this.tab === kind && this.strips[kind] && !this._overStrip) this.closeStrip(kind);\n\
       },\n\
 \n\
 \n\
@@ -61417,7 +61434,10 @@ document.addEventListener('alpine:init', function() {\n\
         try {\n\
           const g = aside(this.repo || STORE, this.nowRef);\n\
           const file = await window.GH.found(g.get(this.answersPath(), window.GH.FRESH));\n\
-          this.answers = (file?.text || '').split('\\n').filter(Boolean).map((l) => JSON.parse(l));\n\
+          const lines = (file?.text || '').split('\\n').filter(Boolean);\n\
+          this.answers = lines.flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });\n\
+          const bad = lines.length - this.answers.length;\n\
+          if (bad) this.nowErr = bad + ' of the ' + window.plural(lines.length, 'answer') + ' already given could not be read';\n\
         } catch (e) { this.answers = []; this.nowErr = 'The answers already given could not be read: ' + window.GH.why(e); }\n\
       },\n\
 \n\
@@ -66982,7 +67002,8 @@ document.addEventListener('alpine:init', function() {\n\
         return p?.newest ? this.ago(p.newest) : p ? 'none in ' + spanLabel(SPANS[0])\n\
           : this.pulseErr[r.key] ? 'unread' : this.note ? 'unknown' : 'reading';\n\
       },\n\
-      builtAgo(r) { return this.ago(r.builtAt) || this.unreadOr(r, 'unknown'); },\n\
+\n\
+      builtAgo(r) { return this.ago(r.builtAt) || this.unreadOr(r, r.builtAt === '' ? 'not yet' : 'unknown'); },\n\
 \n\
       unreadOr(r, none) { return r.unread || r.err ? 'unread' : this.loading ? 'reading' : none; },\n\
       changeTitle(r) {\n\
@@ -96508,7 +96529,7 @@ window.EstateDecks = {\n\
  \n\
     const strip = (kind, { at, key, nouns, id, rail, tip, line, under }) => `\n\
             <div x-show=\"authed && strips.${kind} && stripHere('${kind}')\" x-cloak class=\"flex flex-col gap-2 min-w-0\"\n\
-                 data-at=\"${at}\" @keydown.escape.window.capture=\"escapeStrip('${kind}')\">\n\
+                 data-at=\"${at}\" @keydown.escape.window.capture=\"seeEscape()\" @keydown.escape.window=\"escapeStrip('${kind}')\">\n\
               <div class=\"flex items-center gap-2\">\n\
                 <button type=\"button\" @click=\"closeStrip('${kind}')\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\"\n\
                         data-at=\"${at}-close\" data-title-tip=\"Back to all ${kind} (Esc)\">\n\
@@ -96881,7 +96902,7 @@ window.EstateGemini = {\n\
                           :aria-checked=\"geminiOrder === v.key\" :aria-label=\"v.label\"\n\
                           class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
                           :class=\"geminiOrder === v.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'\">\n\
-                    <i class=\"ph text-base\" :class=\"v.icon\"></i><span :class=\"geminiOrder !== v.key && 'max-sm:hidden'\" x-text=\"v.label\"></span></button>\n\
+                    <i class=\"ph text-base\" :class=\"v.icon\"></i><span class=\"max-sm:hidden\" x-text=\"v.label\"></span></button>\n\
                 </template>\n\
               </div>\n\
 \n\
@@ -96894,7 +96915,7 @@ window.EstateGemini = {\n\
                       :aria-label=\"'Gemini topic writes: ' + geminiBadge\" :aria-expanded=\"geminiTip ? 'true' : 'false'\"\n\
                       class=\"ml-auto flex flex-none items-center gap-1.5 rounded-full bg-base-200/60 px-2.5 py-1 text-sm font-medium text-base-content/70 cursor-pointer hover:text-primary\">\n\
                 <span class=\"size-2 shrink-0 rounded-full\" :class=\"gemini.health ? (gemini.health.behind ? 'bg-warning' : 'bg-success') : 'bg-base-content/30'\"></span>\n\
-                <i class=\"ph ph-sparkle text-base\"></i>\n\
+                <i class=\"ph ph-sparkle text-base max-sm:hidden\"></i>\n\
                 <span class=\"font-mono tabular-nums\" x-text=\"geminiBadge\"></span>\n\
                 <span x-show=\"gemini.health?.waiting\" class=\"tabular-nums text-base-content/50\" data-at=\"gemini-unread\" x-text=\"gemini.health?.waiting + ' newer'\"></span>\n\
               </button>\n\
@@ -99367,6 +99388,8 @@ window.EstateSessions = {\n\
 \n\
 \n\
 \n\
+\n\
+\n\
             <div x-show=\"authed\" class=\"flex items-center gap-2 flex-wrap\" :class=\"(sessionLayoutTab || sessionTab === 'gemini') ? 'mb-2' : 'mb-3'\">\n\
               <div class=\"flex flex-none items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:subtabs\">\n\
                 <template x-for=\"l in [\n\
@@ -99381,7 +99404,7 @@ window.EstateSessions = {\n\
                           :aria-selected=\"l.key === 'sessions' ? sessionLayoutTab : sessionTab === l.key\" :aria-label=\"l.label\"\n\
                           class=\"flex flex-none items-center gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
                           :class=\"(l.key === 'sessions' ? sessionLayoutTab : sessionTab === l.key) ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                    <i class=\"ph text-lg\" :class=\"l.icon\"></i><span class=\"sm:inline\" :class=\"(l.key === 'sessions' ? sessionLayoutTab : sessionTab === l.key) ? '' : 'hidden'\" x-text=\"l.label\"></span></button>\n\
+                    <i class=\"ph text-lg\" :class=\"l.icon\"></i><span class=\"hidden sm:inline\" x-text=\"l.label\"></span></button>\n\
                 </template>\n\
               </div>\n\
 \n\
@@ -147597,6 +147620,7 @@ window.ProgramTalk = {\n\
  \n\
 \n\
   const RETIRED = ['tracker'];\n\
+  const kept = (c) => !RETIRED.includes(c?.kind);\n\
   const DAY = 86400000;\n\
 \n\
  \n\
@@ -147721,7 +147745,7 @@ window.ProgramTalk = {\n\
  \n\
  \n\
   async function probe(checks, reader) {\n\
-    const list = (Array.isArray(checks) ? checks : []).filter(c => !(c && RETIRED.includes(c.kind)));\n\
+    const list = (Array.isArray(checks) ? checks : []).filter(kept);\n\
     if (!list.length) return [];\n\
     return Promise.all(list.map(c =>\n\
       probeOne(c, reader).catch(e => ({\n\
@@ -147783,7 +147807,8 @@ window.ProgramTalk = {\n\
 \n\
   function verdict(probed, now) {\n\
     const at = now || new Date();\n\
-    return (probed || []).map(p => verdictOne(p, at));\n\
+\n\
+    return (probed || []).filter(p => kept(p?.check)).map(p => verdictOne(p, at));\n\
   }\n\
 \n\
 \n\
