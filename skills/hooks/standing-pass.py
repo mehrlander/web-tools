@@ -362,7 +362,7 @@ def reading(entry, group, ss):
     """What a new holder reads: what says what the role is, and then the
     role's standing context, where the entry lists one."""
     page = ss.context_docs({"page": entry.get("page"), "group": group})
-    context = ss.context_docs({"context": ss.listed_context(entry), "repo": entry.get("repo")})
+    context = ss.context_docs({"context": entry.get("context"), "repo": entry.get("repo")})
     return account(entry, group, page) + (
         f"\nThe role's standing context, which its holder keeps loaded: {ss.context_names(context)}. "
         "Read each whole before the first step." if context else "")

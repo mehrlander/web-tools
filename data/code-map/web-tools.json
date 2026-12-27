@@ -327,8 +327,8 @@
    "path": "pages/inquiry.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 215,
-   "bytes": 12018,
+   "lines": 216,
+   "bytes": 12230,
    "tests": 6,
    "boot": "prebuild"
   },
@@ -470,7 +470,7 @@
    "family": "pages:prebuild",
    "lines": 56,
    "bytes": 2491,
-   "tests": 14,
+   "tests": 16,
    "boot": "prebuild"
   },
   {
@@ -1527,17 +1527,17 @@
    "path": "lib/alpineComponents/inquiry-brief.js",
    "layer": "component",
    "family": "alpineComponents/inquiry-brief",
-   "lines": 1306,
-   "bytes": 92648,
+   "lines": 1369,
+   "bytes": 97706,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 80437,
-     "gz": 19866
+     "raw": 84991,
+     "gz": 20891
     },
     "lib": {
-     "raw": 80437,
-     "gz": 19866
+     "raw": 84991,
+     "gz": 20891
     }
    },
    "reads": [
@@ -2449,16 +2449,16 @@
    "layer": "component",
    "family": "alpineComponents/probe-record",
    "lines": 260,
-   "bytes": 15631,
+   "bytes": 15689,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 14489,
-     "gz": 4616
+     "raw": 14496,
+     "gz": 4621
     },
     "lib": {
-     "raw": 14489,
-     "gz": 4616
+     "raw": 14496,
+     "gz": 4621
     }
    }
   },
@@ -5034,17 +5034,17 @@
    "path": "lib/kits/inquiry-records.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 883,
-   "bytes": 55185,
+   "lines": 921,
+   "bytes": 57693,
    "tests": 18,
    "bundle": {
     "app": {
-     "raw": 41635,
-     "gz": 13012
+     "raw": 43414,
+     "gz": 13502
     },
     "lib": {
-     "raw": 41635,
-     "gz": 13012
+     "raw": 43414,
+     "gz": 13502
     }
    },
    "reads": [
@@ -10143,20 +10143,11 @@
    "invocation": "hook:SessionStart"
   },
   {
-   "path": "skills/hooks/standing-core.py",
-   "layer": "script",
-   "family": "scripts:skills/hooks",
-   "lines": 10,
-   "bytes": 453,
-   "tests": 1,
-   "invocation": "argv"
-  },
-  {
    "path": "skills/hooks/standing-pass.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 644,
-   "bytes": 33717,
+   "bytes": 33713,
    "tests": 4,
    "invocation": "argv"
   },
@@ -10164,8 +10155,8 @@
    "path": "skills/hooks/standing-sessions.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 419,
-   "bytes": 19803,
+   "lines": 412,
+   "bytes": 19513,
    "tests": 5,
    "invocation": "hook:SessionStart"
   },
@@ -12343,7 +12334,6 @@
     "skills/hooks/session-record.sh",
     "skills/hooks/standing-compact-window.py",
     "skills/hooks/standing-context.py",
-    "skills/hooks/standing-core.py",
     "skills/hooks/standing-pass.py",
     "skills/hooks/standing-sessions.py",
     "skills/hooks/stat-cards-guard.sh",
@@ -13759,6 +13749,11 @@
   {
    "from": "lib/alpineComponents/inquiries.js",
    "to": "lib/kits/user-calls.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/inquiry-brief.js",
+   "to": "lib/alpineComponents/probe-record.js",
    "kind": "loads"
   },
   {

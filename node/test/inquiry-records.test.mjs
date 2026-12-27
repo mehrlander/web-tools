@@ -141,3 +141,22 @@ test('a title quoted for YAML reads without its quotes, and a quoted word inside
   assert.equal(title('A "New" badge on app material'), 'A "New" badge on app material');
   assert.equal(title('"New" and "Old"'), '"New" and "Old"');
 });
+
+test('a record\'s research links gather by the write-up each belongs to', () => {
+  const P = 'mehrlander/web-tools-private', text = [
+    '[a](../research/2026-12-01-a/README.md) and [its trial](../research/2026-12-01-a/trial/README.md#runs), again [a](../research/2026-12-01-a/README.md)',
+    '[b](https://github.com/mehrlander/web-tools/blob/main/research/b/README.md), [page](https://mehrlander.github.io/web-tools/pages/probe.html#src=' + P + '@main:research/note.md)',
+    '[folder](../research/2026-12-01-a/), [case](../research/cases/one.md), [undeclared](../research/new/data.csv)',
+    '[not research](../docs/research/x.md), plain research/z.md'].join('\n');
+  const refs = R.researchRefs(text);
+  assert.deepEqual(refs.map((r) => r.repo.split('/')[1] + ':' + r.path), ['web-tools-private:research/2026-12-01-a/README.md', 'web-tools-private:research/2026-12-01-a/trial/README.md',
+    'web-tools-private:research/2026-12-01-a', 'web-tools-private:research/cases/one.md', 'web-tools-private:research/new/data.csv', 'web-tools:research/b/README.md', 'web-tools-private:research/note.md']);
+  const declared = { [P]: [{ path: 'research/2026-12-01-a/README.md', label: 'A' }, { path: 'research/cases/one.md', label: 'One' }] };
+  assert.deepEqual(R.studies(refs, declared).map((s) => [s.path, s.decl?.label || '', s.files]), [
+    ['research/2026-12-01-a/README.md', 'A', ['research/2026-12-01-a/trial/README.md']],
+    ['research/cases/one.md', 'One', []],
+    ['research/new/README.md', '', ['research/new/data.csv']],
+    ['research/b/README.md', '', []],
+    ['research/note.md', '', []],
+  ]);
+});
