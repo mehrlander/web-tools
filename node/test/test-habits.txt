@@ -510,8 +510,6 @@ md-unwrap.test.mjs
   load 1
 md-variants.test.mjs
   style 1
-mention.test.mjs
-  github 1, wait 1
 merge-gate.test.mjs
 new-material.test.mjs
 notes-kit.test.mjs

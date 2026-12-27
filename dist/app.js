@@ -1018,37 +1018,6 @@ const __CACHE = {
  \n\
  \n\
             stageOffers: [],\n\
-            branches: [], branchesLoading: false, branchesLoaded: false,\n\
-\n\
-\n\
- \n\
-            setRef(ref) {\n\
-                if (!ref || ref === this.ref) return\n\
-                this.ref = ref\n\
-                if (this.gh) this.gh.ref = ref\n\
-                const toast = Alpine.store('toast')\n\
-                if (toast) toast('git-branch', 'ref: ' + ref, 'alert-info', 2000)\n\
-            },\n\
-            async ensureBranches() {\n\
-                if (this.branchesLoaded || this.branchesLoading || !this.gh) return\n\
-                this.branchesLoading = true\n\
-                try {\n\
-\n\
- \n\
-                    const list = await this.gh.branches()\n\
-                    this.branches = list.map(b => ({ name: b.name, sha: b.commit?.sha }))\n\
-                    this.branchesLoaded = true\n\
-                } catch (e) {\n\
-                    const toast = Alpine.store('toast')\n\
-                    if (toast) toast('warning', 'Could not load branches: ' + (e.message || e), 'alert-error', 4000)\n\
-                }\n\
-                this.branchesLoading = false\n\
-            },\n\
-            resetBranches() {\n\
-                this.branches = []\n\
-                this.branchesLoading = false\n\
-                this.branchesLoaded = false\n\
-            }\n\
         })\n\
         const toasts = Alpine.reactive([])\n\
         Alpine.store('toasts', toasts)\n\
@@ -56942,58 +56911,7 @@ document.addEventListener('alpine:init', function () {\n\
 });\n\
 ",
   "lib/alpineComponents/repo.js": "document.addEventListener('alpine:init', function() {\n\
-  Alpine.data('repo', function(opts) {\n\
-    opts = opts || {};\n\
-    const inline = !!opts.inline;\n\
-    const refDropdown = `\n\
-              <div class=\"dropdown-content z-10 p-3 shadow-lg bg-base-200 rounded-box w-80 mt-1 border border-base-300\">\n\
-                <div class=\"text-sm font-bold mb-1.5 opacity-70\">Switch ref (branch / tag / SHA)</div>\n\
-                <div class=\"flex gap-1.5 mb-2\">\n\
-                  <input type=\"text\" x-model=\"refInput\" placeholder=\"branch-name or sha or full URL\"\n\
-                    class=\"input input-xs input-bordered flex-1 font-mono text-sm\"\n\
-                    @keyup.enter=\"applyRefInput(); $el.closest('details').open = false\">\n\
-                  <button @click=\"applyRefInput(); $el.closest('details').open = false\" :disabled=\"!refInput.trim()\" class=\"btn btn-xs btn-primary\">Go</button>\n\
-                </div>\n\
-                <div x-show=\"defaultRef && ref !== defaultRef\" class=\"mb-2\">\n\
-                  <button @click=\"setRef(defaultRef); $el.closest('details').open = false\" class=\"btn btn-xs btn-ghost gap-1 w-full\">\n\
-                    <i class=\"ph ph-arrow-counter-clockwise\"></i>\n\
-                    Back to <span class=\"font-mono\" x-text=\"defaultRef\"></span>\n\
-                  </button>\n\
-                </div>\n\
-                <div class=\"text-sm font-bold mb-1 opacity-70\">Branches</div>\n\
-                <div x-show=\"$store.browser.branchesLoading\" class=\"flex justify-center py-2\">\n\
-                  <span class=\"loading loading-dots loading-xs opacity-50\"></span>\n\
-                </div>\n\
-                <div x-show=\"!$store.browser.branchesLoading\" class=\"max-h-48 overflow-y-auto\">\n\
-                  <template x-for=\"b in $store.browser.branches\" :key=\"b.name\">\n\
-                    <a @click=\"setRef(b.name); $el.closest('details').open = false\" class=\"flex items-center gap-1 p-1 hover:bg-base-300 rounded cursor-pointer text-sm font-mono\"\n\
-                      :class=\"b.name === ref ? 'bg-primary/10 text-primary font-bold' : ''\">\n\
-                      <i class=\"ph ph-git-branch text-sm opacity-50\"></i>\n\
-                      <span class=\"truncate\" x-text=\"b.name\"></span>\n\
-                    </a>\n\
-                  </template>\n\
-                  <div x-show=\"!$store.browser.branchesLoading && !$store.browser.branches.length\" class=\"text-sm opacity-50 py-1\">No branches loaded.</div>\n\
-                </div>\n\
-              </div>`;\n\
-    const repoDropdown = `\n\
-              <div class=\"dropdown-content z-10 py-2 shadow-lg bg-base-200 rounded-box w-80 max-h-[32rem] overflow-y-auto mt-1 border border-base-300\">\n\
-                <div class=\"text-[12px] font-bold uppercase tracking-wider opacity-40 px-3 mb-1\" x-text=\"owner\"></div>\n\
-                <template x-for=\"r in repos\" :key=\"r.name\">\n\
-                  <a @click=\"pick(r)\" class=\"flex items-start gap-2.5 px-3 py-2 cursor-pointer hover:bg-base-300 transition-colors\"\n\
-                    :class=\"r.name === name ? 'bg-primary/10' : ''\">\n\
-                    <i class=\"ph text-base shrink-0 mt-0.5\" :class=\"r.private ? 'ph-lock-simple opacity-40' : 'ph-globe-simple opacity-25'\"></i>\n\
-                    <div class=\"min-w-0 flex-1\">\n\
-                      <div class=\"font-mono text-base truncate\" :class=\"r.name === name ? 'text-primary font-semibold' : ''\" x-text=\"r.name\"></div>\n\
-                      <div class=\"flex items-center gap-2 mt-0.5 text-[12px] text-base-content/40 leading-tight\">\n\
-                        <span x-show=\"r.language\" x-text=\"r.language\"></span>\n\
-                        <span x-show=\"r.stargazers_count\" class=\"flex items-center gap-0.5\"><i class=\"ph ph-star text-[11px]\"></i><span x-text=\"r.stargazers_count\"></span></span>\n\
-                        <span x-show=\"r.pushed_at\" x-text=\"gh.ago(r.pushed_at)\"></span>\n\
-                      </div>\n\
-                    </div>\n\
-                  </a>\n\
-                </template>\n\
-                <div x-show=\"!repos.length\" class=\"text-sm opacity-40 px-3 py-2\">No repositories loaded.</div>\n\
-              </div>`;\n\
+  Alpine.data('repo', function() {\n\
  \n\
  \n\
 \n\
@@ -57233,56 +57151,14 @@ document.addEventListener('alpine:init', function () {\n\
           </template>\n\
         </dialog>`;\n\
     return {\n\
-      description: 'Repo picker with branch/tag/SHA switching for the GitHub browser store',\n\
-\n\
-      template: (inline ? `\n\
-        <!-- Headless in the app's header: the component is the repo/auth\n\
-             controller and hosts the token dialog (appended below), but renders\n\
-             no visible readout of its own. The open repo is shown at the top of\n\
-             the app's sidebar, so a header copy was redundant; callers on the\n\
-             page open the dialog via __repo.openDialog() (the Repos dashboard's\n\
-             account control, Config in a repository's menu). -->`\n\
-      : `\n\
-        <div class=\"mb-4 border-b border-base-200 pb-3\">\n\
-          <div class=\"flex items-center justify-between\">\n\
-            <div class=\"flex items-baseline gap-2 text-xl font-bold font-mono flex-wrap\">\n\
-              <span class=\"text-base-content/70\" x-text=\"owner||'Select'\"></span>\n\
-              <span class=\"text-base-content/30\">/</span>\n\
-              <details class=\"dropdown dropdown-bottom\" data-auto-close>\n\
-                <summary class=\"hover:text-primary cursor-pointer flex items-center gap-1\">\n\
-                  <span x-text=\"name||'Repository...'\"></span>\n\
-                  <i class=\"ph ph-caret-down text-sm opacity-50\" style=\"text-decoration:none\"></i>\n\
-                </summary>\n\
-                ${repoDropdown}\n\
-              </details>\n\
-              <span class=\"text-base-content/30 text-base\" x-show=\"repo\">@</span>\n\
-              <details class=\"dropdown dropdown-bottom\" x-show=\"repo\" @toggle=\"if($event.target.open) $store.browser.ensureBranches()\">\n\
-                <summary class=\"cursor-pointer flex items-center gap-1 text-base\"\n\
-                  :class=\"offMain ? 'text-warning' : 'text-base-content/70'\">\n\
-                  <i class=\"ph\" :class=\"offMain ? 'ph-git-branch' : 'ph-git-commit'\" style=\"text-decoration:none\"></i>\n\
-                  <span x-text=\"ref||'main'\"></span>\n\
-                  <i class=\"ph ph-caret-down text-sm opacity-50\" style=\"text-decoration:none\"></i>\n\
-                </summary>\n\
-                ${refDropdown}\n\
-              </details>\n\
-            </div>\n\
+      description: 'Opens a repository and holds the token dialog, for the GitHub browser store',\n\
 \n\
 \n\
+ \n\
+ \n\
 \n\
 \n\
-\n\
-            <button @click=\"openDialog()\" class=\"flex items-center gap-1 btn btn-ghost\"\n\
-                    :aria-label=\"auth?'Authenticated as '+user:(tokenExpired?'Token expired':'Public access only')\"\n\
-                    :data-title-tip=\"auth?'Authenticated: '+user:(tokenExpired?'Token expired':'Public only')\">\n\
-              <i class=\"ph text-xl\" :class=\"auth?'ph-shield-check text-success':(tokenExpired?'ph-warning text-warning':'ph-globe text-base-content/50')\"></i>\n\
-              <span x-show=\"auth\" class=\"text-sm text-base-content/50 hidden sm:inline\" x-text=\"user\"></span>\n\
-            </button>\n\
-          </div>\n\
-          <div x-show=\"offMain\" class=\"mt-2 alert alert-warning py-1.5 px-3 text-sm flex items-center gap-2\">\n\
-            <i class=\"ph ph-warning\"></i>\n\
-            <span>On <span class=\"font-mono font-bold\" x-text=\"ref\"></span>, not <span class=\"font-mono\" x-text=\"defaultRef\"></span>.</span>\n\
-          </div>\n\
-        </div>`) + dialogHtml,\n\
+      template: dialogHtml,\n\
 \n\
       repos: [],\n\
       owner: '',\n\
@@ -57297,7 +57173,6 @@ document.addEventListener('alpine:init', function () {\n\
       reposErr: '',\n\
       ref: '',\n\
       defaultRef: '',\n\
-      refInput: '',\n\
       tab: 'info',\n\
       dlgSeen: false,\n\
  \n\
@@ -57416,9 +57291,6 @@ document.addEventListener('alpine:init', function () {\n\
           dlg.saving = false;\n\
         }\n\
       },\n\
-      get offMain() {\n\
-        return !!(this.ref && this.defaultRef && this.ref !== this.defaultRef);\n\
-      },\n\
 \n\
  \n\
 \n\
@@ -57519,34 +57391,7 @@ document.addEventListener('alpine:init', function () {\n\
         Alpine.store('browser').activeFile = null;\n\
         Alpine.store('browser').ref = this.ref;\n\
         Alpine.store('browser').defaultRef = this.defaultRef;\n\
-        Alpine.store('browser').resetBranches();\n\
       },\n\
-\n\
-      setRef(ref) {\n\
-        if (!ref || ref === this.ref) return;\n\
-        this.ref = ref;\n\
- \n\
- \n\
-        Alpine.store('browser').setRef(ref);\n\
-      },\n\
-\n\
-      applyRefInput() {\n\
-        const v = this.refInput.trim();\n\
-        if (!v) return;\n\
-        if (v.startsWith('http')) {\n\
-          const gh = Alpine.store('browser').gh;\n\
-          const parsed = gh && gh.parseUrl ? gh.parseUrl(v) : null;\n\
-          if (parsed && parsed.repo === this.repo) {\n\
-            this.setRef(parsed.ref || this.defaultRef);\n\
-          } else if (parsed) {\n\
-            Alpine.store('toast')('warning',\n\
-              'URL points to ' + parsed.repo + ', current repo is ' + this.repo, 'alert-warning', 4000);\n\
-          }\n\
-        } else {\n\
-          this.setRef(v);\n\
-        }\n\
-        this.refInput = '';\n\
-      }\n\
     };\n\
   });\n\
 });\n\
@@ -64507,8 +64352,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
- \n\
- \n\
  \n\
       get addQuery() { return this.addQ.replace(/^@+/, '').trim().toLowerCase(); },\n\
 \n\

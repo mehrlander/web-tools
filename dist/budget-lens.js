@@ -12136,37 +12136,6 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
             stageOffers: [],\n\
-            branches: [], branchesLoading: false, branchesLoaded: false,\n\
-\n\
-\n\
- \n\
-            setRef(ref) {\n\
-                if (!ref || ref === this.ref) return\n\
-                this.ref = ref\n\
-                if (this.gh) this.gh.ref = ref\n\
-                const toast = Alpine.store('toast')\n\
-                if (toast) toast('git-branch', 'ref: ' + ref, 'alert-info', 2000)\n\
-            },\n\
-            async ensureBranches() {\n\
-                if (this.branchesLoaded || this.branchesLoading || !this.gh) return\n\
-                this.branchesLoading = true\n\
-                try {\n\
-\n\
- \n\
-                    const list = await this.gh.branches()\n\
-                    this.branches = list.map(b => ({ name: b.name, sha: b.commit?.sha }))\n\
-                    this.branchesLoaded = true\n\
-                } catch (e) {\n\
-                    const toast = Alpine.store('toast')\n\
-                    if (toast) toast('warning', 'Could not load branches: ' + (e.message || e), 'alert-error', 4000)\n\
-                }\n\
-                this.branchesLoading = false\n\
-            },\n\
-            resetBranches() {\n\
-                this.branches = []\n\
-                this.branchesLoading = false\n\
-                this.branchesLoaded = false\n\
-            }\n\
         })\n\
         const toasts = Alpine.reactive([])\n\
         Alpine.store('toasts', toasts)\n\

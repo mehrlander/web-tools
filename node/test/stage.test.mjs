@@ -1956,8 +1956,7 @@ test('a leading @ is eaten, not matched', () => {
   data.trees = { 'me/open': { paths: ['lib/alpha.js'], truncated: false } };
   store.repo = 'me/open';
   store.config = null;
-  // '@' is the sigil mention.js needs mid-prose; this field is already a path
-  // finder, so matching it literally only ever produced an empty list.
+  // This field is already a path finder, so matching it literally only ever produced an empty list.
   data.addQ = '@alpha';
   assert.equal(data.addQuery, 'alpha');
   assert.deepEqual(plain_(data.addRows()).map(r => r.path), ['lib/alpha.js']);

@@ -1018,37 +1018,6 @@ const __CACHE = {
  \n\
  \n\
             stageOffers: [],\n\
-            branches: [], branchesLoading: false, branchesLoaded: false,\n\
-\n\
-\n\
- \n\
-            setRef(ref) {\n\
-                if (!ref || ref === this.ref) return\n\
-                this.ref = ref\n\
-                if (this.gh) this.gh.ref = ref\n\
-                const toast = Alpine.store('toast')\n\
-                if (toast) toast('git-branch', 'ref: ' + ref, 'alert-info', 2000)\n\
-            },\n\
-            async ensureBranches() {\n\
-                if (this.branchesLoaded || this.branchesLoading || !this.gh) return\n\
-                this.branchesLoading = true\n\
-                try {\n\
-\n\
- \n\
-                    const list = await this.gh.branches()\n\
-                    this.branches = list.map(b => ({ name: b.name, sha: b.commit?.sha }))\n\
-                    this.branchesLoaded = true\n\
-                } catch (e) {\n\
-                    const toast = Alpine.store('toast')\n\
-                    if (toast) toast('warning', 'Could not load branches: ' + (e.message || e), 'alert-error', 4000)\n\
-                }\n\
-                this.branchesLoading = false\n\
-            },\n\
-            resetBranches() {\n\
-                this.branches = []\n\
-                this.branchesLoading = false\n\
-                this.branchesLoaded = false\n\
-            }\n\
         })\n\
         const toasts = Alpine.reactive([])\n\
         Alpine.store('toasts', toasts)\n\
@@ -49923,457 +49892,6 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
   window.__matterBriefRegistered = true;\n\
 })();\n\
 ",
-  "lib/alpineComponents/mention.js": "document.addEventListener('alpine:init', function() {\n\
-  Alpine.data('mention', function(opts) {\n\
-    const cfg = opts || {};\n\
-    return {\n\
-      description: 'In-textarea @-mention picker: type @ to browse the open repo\\'s file tree (path-following + fuzzy) and insert an @path reference',\n\
-\n\
-\n\
- \n\
-      bare: !!cfg.bare,\n\
-      placeholder: cfg.placeholder || '',\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-      roots: (cfg.roots && cfg.roots.length)\n\
-        ? cfg.roots.map(r => typeof r === 'string'\n\
-            ? { repo: r, ref: '', label: r }\n\
-            : { repo: r.repo, ref: r.ref || '', label: r.label || (r.repo + (r.ref ? '@' + r.ref : '')) })\n\
-        : null,\n\
-\n\
-      template: `\n\
-        <div>\n\
-          <div class=\"mb-3\" x-show=\"!bare\">\n\
-            <h2 class=\"text-lg font-semibold flex items-center gap-2\">\n\
-              <i class=\"ph ph-at\"></i>Mention picker\n\
-            </h2>\n\
-            <p class=\"mt-1 text-sm text-base-content/60\">\n\
-              Type <kbd class=\"kbd kbd-sm\">@</kbd> in the box, then type or follow the tree to insert a file reference.\n\
-              <span x-show=\"repo\" class=\"font-mono text-xs opacity-70\" x-text=\"'Tree from ' + repo + (ref ? ('@' + ref) : '')\"></span>\n\
-            </p>\n\
-            <div x-show=\"truncated\" class=\"text-xs text-warning mt-1 flex items-center gap-1\">\n\
-              <i class=\"ph ph-warning\"></i>Tree truncated by GitHub; deep paths may be missing.\n\
-            </div>\n\
-            <div x-show=\"error\" class=\"text-xs text-error mt-1 flex items-center gap-1\">\n\
-              <i class=\"ph ph-x-circle\"></i><span x-text=\"error\"></span>\n\
-            </div>\n\
-          </div>\n\
-\n\
-          <div class=\"relative\" @click.outside=\"open = false\">\n\
-            <textarea\n\
-              x-ref=\"box\"\n\
-              x-model=\"text\"\n\
-              rows=\"6\"\n\
-              autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\"\n\
-              aria-label=\"Message\" aria-controls=\"mention-options\" :aria-expanded=\"open\"\n\
-              @input=\"sync($event)\" @focus=\"sync($event)\" @click=\"sync($event)\"\n\
-              @keyup.left=\"sync($event)\" @keyup.right=\"sync($event)\"\n\
-              @keyup.home=\"sync($event)\" @keyup.end=\"sync($event)\"\n\
-              @keydown.down=\"navigate($event, 1)\" @keydown.up=\"navigate($event, -1)\"\n\
-              @keydown.enter=\"accept($event)\" @keydown.escape=\"close($event)\"\n\
-              class=\"textarea textarea-bordered w-full resize-none bg-base-100 p-4 text-base leading-relaxed shadow-sm focus:outline-2\"\n\
-              :placeholder=\"phText\"></textarea>\n\
-\n\
-            <section\n\
-              x-cloak x-show=\"open\"\n\
-              x-transition:enter=\"transition duration-150 ease-out\"\n\
-              x-transition:enter-start=\"translate-y-2 opacity-0 sm:-translate-y-1\"\n\
-              x-transition:enter-end=\"translate-y-0 opacity-100\"\n\
-              x-transition:leave=\"transition duration-100 ease-in\"\n\
-              x-transition:leave-start=\"translate-y-0 opacity-100\"\n\
-              x-transition:leave-end=\"translate-y-2 opacity-0 sm:-translate-y-1\"\n\
-              class=\"fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-50 flex max-h-[58dvh] flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-2xl sm:absolute sm:inset-x-0 sm:bottom-auto sm:top-full sm:mt-2 sm:max-h-none sm:shadow-xl\">\n\
-\n\
-              <header class=\"flex min-h-12 shrink-0 items-center gap-2 border-b border-base-300 px-2\">\n\
-                <button type=\"button\" class=\"btn btn-ghost btn-sm shrink-0\" :disabled=\"!scope.length\"\n\
-                  aria-label=\"Go up one level\" @pointerdown.prevent=\"up()\">\n\
-                  <i class=\"ph ph-caret-left\" aria-hidden=\"true\"></i>\n\
-                  <span class=\"hidden sm:inline\">Back</span>\n\
-                </button>\n\
-\n\
-                <nav aria-label=\"Current path\"\n\
-                  class=\"flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
-                  <button type=\"button\" class=\"btn btn-ghost btn-xs shrink-0 font-normal\"\n\
-                    :class=\"!scope.length && 'bg-base-200 font-medium'\" @pointerdown.prevent=\"jump(0)\"\n\
-                    x-text=\"repoShort\"></button>\n\
-                  <template x-for=\"(node, index) in scope\" :key=\"index + ':' + node.name\">\n\
-                    <span class=\"contents\">\n\
-                      <span class=\"shrink-0 text-base-content/30\">/</span>\n\
-                      <button type=\"button\" class=\"btn btn-ghost btn-xs shrink-0 font-normal\"\n\
-                        :class=\"index === scope.length - 1 && 'bg-base-200 font-medium'\"\n\
-                        @pointerdown.prevent=\"jump(index + 1)\" x-text=\"node.name\"></button>\n\
-                    </span>\n\
-                  </template>\n\
-                </nav>\n\
-\n\
-                <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square shrink-0\"\n\
-                  aria-label=\"Close picker\" @pointerdown.prevent=\"open = false\">\n\
-                  <i class=\"ph ph-x\"></i>\n\
-                </button>\n\
-              </header>\n\
-\n\
-              <div id=\"mention-options\" x-ref=\"options\" role=\"listbox\"\n\
-                class=\"min-h-0 flex-1 overscroll-contain overflow-y-auto p-1 sm:max-h-80\">\n\
-\n\
-                <div x-show=\"loading\" class=\"grid min-h-28 place-items-center\">\n\
-                  <span class=\"loading loading-dots loading-sm opacity-30\"></span>\n\
-                </div>\n\
-\n\
-                <template x-for=\"(node, index) in (loading ? [] : matches())\" :key=\"index + ':' + node.name\">\n\
-                  <button type=\"button\" role=\"option\" :data-index=\"index\" :aria-selected=\"active === index\"\n\
-                    class=\"flex min-h-12 w-full touch-manipulation items-center gap-3 rounded-field px-3 py-2 text-left transition-colors\"\n\
-                    :class=\"active === index ? 'bg-primary/10 text-primary' : 'hover:bg-base-200'\"\n\
-                    @mouseenter=\"active = index\" @pointerdown.prevent=\"choose(node)\">\n\
-                    <span class=\"grid size-7 shrink-0 place-items-center rounded-md bg-base-200\" aria-hidden=\"true\">\n\
-                      <i class=\"ph\" :class=\"node.kind === 'repo' ? 'ph-git-branch text-primary' : node.children ? 'ph-folder text-warning' : 'ph-file text-info'\"></i>\n\
-                    </span>\n\
-                    <span class=\"min-w-0 flex-1\">\n\
-                      <span class=\"block truncate font-medium\" x-text=\"node.name\"></span>\n\
-                      <span class=\"block text-xs opacity-50\" x-text=\"kindLabel(node)\"></span>\n\
-                    </span>\n\
-                    <span x-show=\"node.children\" class=\"badge badge-ghost badge-sm shrink-0\" x-text=\"node.children?.length\"></span>\n\
-                    <span x-show=\"node.children\" class=\"shrink-0 text-base-content/30\" aria-hidden=\"true\">\n\
-                      <i class=\"ph ph-caret-right\"></i>\n\
-                    </span>\n\
-                  </button>\n\
-                </template>\n\
-\n\
-                <div x-show=\"!loading && !matches().length\" class=\"grid min-h-28 place-items-center px-4 text-center\">\n\
-                  <div>\n\
-                    <p class=\"font-medium\" x-text=\"(roots || repo) ? 'No matching children' : 'No repo selected'\"></p>\n\
-                    <p class=\"mt-1 text-sm text-base-content/50\"\n\
-                      x-text=\"(roots || repo) ? (query ? ('Nothing here matches &quot;' + query + '&quot;.') : '') : 'Use the repo picker above.'\"></p>\n\
-                  </div>\n\
-                </div>\n\
-              </div>\n\
-\n\
-              <footer class=\"shrink-0 border-t border-base-300 px-3 py-2 text-xs text-base-content/40\">\n\
-                <span class=\"sm:hidden\">Tap a folder to continue or a file to insert the reference.</span>\n\
-                <span class=\"hidden sm:inline\">↑↓ navigate · Enter select · Esc close</span>\n\
-              </footer>\n\
-            </section>\n\
-          </div>\n\
-\n\
-          <div x-show=\"lastInserted && !bare\" class=\"mt-3 rounded-box border border-base-300 bg-base-100 p-3 text-sm\">\n\
-            <span class=\"opacity-60\">Last inserted:</span>\n\
-            <span class=\"font-mono text-primary\" x-text=\"lastInserted\"></span>\n\
-          </div>\n\
-        </div>`,\n\
-\n\
-      text: '',\n\
-      open: false,\n\
-      start: 0,\n\
-      caret: 0,\n\
-      query: '',\n\
-      active: 0,\n\
-      scope: [],\n\
-      tree: [],\n\
-      loading: false,\n\
-      error: '',\n\
-      truncated: false,\n\
-      lastInserted: '',\n\
-\n\
-      init() {\n\
-        this.$root.__mention = this;\n\
-        window.mountTemplate(this);\n\
-        if (this.roots) {\n\
-\n\
- \n\
-          this.reload();\n\
-        } else {\n\
- \n\
-\n\
-          this.$watch(() => Alpine.store('browser').repo, () => this.reload());\n\
-          this.$watch(() => Alpine.store('browser').ref, () => this.reload());\n\
-          if (this.repo) this.reload();\n\
-        }\n\
-      },\n\
-\n\
-      get gh() { return Alpine.store('browser').gh; },\n\
-      get repo() { return Alpine.store('browser').repo; },\n\
-      get ref() { return Alpine.store('browser').ref; },\n\
-      get repoShort() { return this.roots ? 'Repos' : ((this.repo || '').split('/').pop() || 'Repo'); },\n\
-      get phText() {\n\
-        if (this.placeholder) return this.placeholder;\n\
-        if (this.roots) return 'Type @ to pick a repo, then a file';\n\
-        return this.repo ? ('Reference a file in ' + this.repo + ' with @') : 'Pick a repo above, then type @';\n\
-      },\n\
-\n\
- \n\
- \n\
- \n\
-      async reload() {\n\
-        if (this.roots) return this.reloadRoots();\n\
-        if (!this.gh || !this.repo) return;\n\
-        this.loading = true;\n\
-        this.error = '';\n\
-        this.truncated = false;\n\
-        this.open = false;\n\
-        this.scope = [];\n\
-        this.query = '';\n\
-        this.active = 0;\n\
-        try {\n\
-          const res = await this.gh.req('git/trees/' + encodeURIComponent(this.ref || 'HEAD') + '?recursive=1');\n\
-          this.truncated = !!res.truncated;\n\
-          this.tree = this.buildTree(res.tree || []);\n\
-        } catch (e) {\n\
-          this.tree = [];\n\
-          this.error = 'Could not load tree: ' + ((e && e.message) || String(e));\n\
-        }\n\
-        this.loading = false;\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-      async reloadRoots() {\n\
-        const base = this.gh;\n\
-        if (!base) return;\n\
-        this.loading = true;\n\
-        this.error = '';\n\
-        this.truncated = false;\n\
-        this.open = false;\n\
-        this.scope = [];\n\
-        this.query = '';\n\
-        this.active = 0;\n\
-        const nodes = [];\n\
-        for (const r of this.roots) {\n\
-          const inst = new base.constructor({ token: base.token, repo: r.repo });\n\
-          inst.ref = r.ref || '';\n\
-          let children = [];\n\
-          try {\n\
-            const res = await inst.req('git/trees/' + encodeURIComponent(r.ref || 'HEAD') + '?recursive=1');\n\
-            if (res.truncated) this.truncated = true;\n\
-            children = this.buildTree(res.tree || []);\n\
-          } catch (e) {\n\
-            children = [];\n\
-          }\n\
-          nodes.push({ name: r.label || r.repo, kind: 'repo', repo: r.repo, ref: r.ref || '', children });\n\
-        }\n\
-        nodes.sort((a, b) => a.name.localeCompare(b.name));\n\
-        this.tree = nodes;\n\
-        this.loading = false;\n\
-      },\n\
-\n\
- \n\
- \n\
- \n\
-      buildTree(flat) {\n\
-        const root = [];\n\
-        const dirs = new Map([['', root]]);\n\
-        const ensureDir = key => {\n\
-          if (dirs.has(key)) return dirs.get(key);\n\
-          const cut = key.lastIndexOf('/');\n\
-          const parent = cut === -1 ? '' : key.slice(0, cut);\n\
-          const name = cut === -1 ? key : key.slice(cut + 1);\n\
-          const siblings = ensureDir(parent);\n\
-          let node = siblings.find(n => n.children && n.name === name);\n\
-          if (!node) { node = { name, kind: 'folder', children: [] }; siblings.push(node); }\n\
-          dirs.set(key, node.children);\n\
-          return node.children;\n\
-        };\n\
-        for (const e of flat) {\n\
-          if (!e || !e.path) continue;\n\
-          if (e.type === 'tree') { ensureDir(e.path); continue; }\n\
-          if (e.type === 'blob') {\n\
-            const cut = e.path.lastIndexOf('/');\n\
-            const parent = cut === -1 ? '' : e.path.slice(0, cut);\n\
-            const name = cut === -1 ? e.path : e.path.slice(cut + 1);\n\
-            ensureDir(parent).push({ name, kind: 'file' });\n\
-          }\n\
-        }\n\
-        const sort = nodes => {\n\
-          nodes.sort((a, b) =>\n\
-            (a.children ? 0 : 1) - (b.children ? 0 : 1) ||\n\
-            a.name.localeCompare(b.name));\n\
-          nodes.forEach(n => n.children && sort(n.children));\n\
-          return nodes;\n\
-        };\n\
-        return sort(root);\n\
-      },\n\
-\n\
-      sync(event) {\n\
-        const box = event.currentTarget || this.$refs.box;\n\
-        this.text = box.value;\n\
-        this.caret = box.selectionStart ?? this.text.length;\n\
-\n\
-        const left = this.text.slice(0, this.caret);\n\
-        const match = left.match(/@([^\\s@]*)$/);\n\
-        if (!match) {\n\
-          this.open = false;\n\
-          this.scope = [];\n\
-          this.query = '';\n\
-          return;\n\
-        }\n\
-\n\
-        this.start = this.caret - match[0].length;\n\
-        const resolved = this.resolve(match[1]);\n\
-        const oldPath = this.path();\n\
-        const newPath = resolved.scope.map(node => node.name).join('/');\n\
-        const changed = resolved.query !== this.query || oldPath !== newPath;\n\
-\n\
-        this.scope = resolved.scope;\n\
-        this.query = resolved.query;\n\
-        this.open = true;\n\
-        if (changed) { this.active = 0; this.resetScroll(); }\n\
-      },\n\
-\n\
-      resolve(raw) {\n\
-        let nodes = this.tree;\n\
-        let rest = raw;\n\
-        const scope = [];\n\
-        while (true) {\n\
-          const next = nodes\n\
-            .filter(node => node.children)\n\
-            .sort((a, b) => b.name.length - a.name.length)\n\
-            .find(node => rest.startsWith(node.name + '/'));\n\
-          if (!next) break;\n\
-          scope.push(next);\n\
-          rest = rest.slice(next.name.length + 1);\n\
-          nodes = next.children;\n\
-        }\n\
-        return { scope, query: rest };\n\
-      },\n\
-\n\
-      children() {\n\
-        return this.scope.length\n\
-          ? this.scope[this.scope.length - 1].children\n\
-          : this.tree;\n\
-      },\n\
-\n\
-      matches() {\n\
-        const query = this.query.trim().toLocaleLowerCase();\n\
-        return this.children()\n\
-          .map((node, order) => {\n\
-            const name = node.name.toLocaleLowerCase();\n\
-            const score =\n\
-              !query ? 0 :\n\
-              name === query ? 0 :\n\
-              name.startsWith(query) ? 1 :\n\
-              name.includes(query) ? 2 : 99;\n\
-            return { node, order, score, container: node.children ? 0 : 1 };\n\
-          })\n\
-          .filter(item => item.score < 99)\n\
-          .sort((a, b) => a.score - b.score || a.container - b.container || a.order - b.order)\n\
-          .map(item => item.node);\n\
-      },\n\
-\n\
-      path(nodes = this.scope) {\n\
-        return nodes.map(node => node.name).join('/');\n\
-      },\n\
-\n\
-      choose(node) {\n\
-        if (!node) return;\n\
-        if (node.children) {\n\
-          this.scope = [...this.scope, node];\n\
-          this.query = '';\n\
-          this.active = 0;\n\
-          this.write('@' + this.path() + '/');\n\
-          this.open = true;\n\
-          this.resetScroll();\n\
-          return;\n\
-        }\n\
-        const token = '@' + this.path([...this.scope, node]);\n\
-        const detail = this.selection(node);\n\
-        this.write(token + ' ');\n\
-        this.lastInserted = token;\n\
-        this.open = false;\n\
-        this.scope = [];\n\
-        this.query = '';\n\
- \n\
-        this.$root.dispatchEvent(new CustomEvent('mention-select', {\n\
-          bubbles: true,\n\
-          detail\n\
-        }));\n\
-      },\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-      selection(fileNode) {\n\
-        const full = [...this.scope, fileNode];\n\
-        const head = full[0];\n\
-        if (this.roots && head && head.kind === 'repo') {\n\
-          return { repo: head.repo, ref: head.ref || '', path: full.slice(1).map(node => node.name).join('/') };\n\
-        }\n\
-        return { repo: this.repo, ref: this.ref, path: this.path(full) };\n\
-      },\n\
-\n\
-      jump(depth) {\n\
-        this.scope = this.scope.slice(0, depth);\n\
-        this.query = '';\n\
-        this.active = 0;\n\
-        const path = this.path();\n\
-        this.write('@' + path + (path ? '/' : ''));\n\
-        this.open = true;\n\
-        this.resetScroll();\n\
-      },\n\
-\n\
-      up() { this.jump(Math.max(0, this.scope.length - 1)); },\n\
-\n\
-      navigate(event, amount) {\n\
-        if (!this.open) return;\n\
-        const count = this.matches().length;\n\
-        if (!count) return;\n\
-        event.preventDefault();\n\
-        this.active = (this.active + amount + count) % count;\n\
-        this.scrollActive();\n\
-      },\n\
-\n\
-      accept(event) {\n\
-        if (!this.open) return;\n\
-        const node = this.matches()[this.active];\n\
-        if (!node) return;\n\
-        event.preventDefault();\n\
-        this.choose(node);\n\
-      },\n\
-\n\
-      close(event) {\n\
-        if (!this.open) return;\n\
-        event.preventDefault();\n\
-        this.open = false;\n\
-      },\n\
-\n\
-      write(token) {\n\
-        const before = this.text.slice(0, this.start);\n\
-        const after = this.text.slice(this.caret);\n\
-        this.text = before + token + after;\n\
-        this.caret = before.length + token.length;\n\
-        this.start = before.length;\n\
-        this.$nextTick(() => {\n\
-          const box = this.$refs.box;\n\
-          box.focus();\n\
-          box.setSelectionRange(this.caret, this.caret);\n\
-        });\n\
-      },\n\
-\n\
-      resetScroll() {\n\
-        this.$nextTick(() => { if (this.$refs.options) this.$refs.options.scrollTop = 0; });\n\
-      },\n\
-\n\
-      scrollActive() {\n\
-        this.$nextTick(() => {\n\
-          this.$refs.options\n\
-            ?.querySelector('[data-index=\"' + this.active + '\"]')\n\
-            ?.scrollIntoView({ block: 'nearest' });\n\
-        });\n\
-      },\n\
-\n\
-      kindLabel(node) { return node.kind === 'repo' ? 'Repository' : node.children ? 'Folder' : 'File'; }\n\
-    };\n\
-  });\n\
-});\n\
-",
   "lib/alpineComponents/path-picker.js": " \n\
  \n\
  \n\
@@ -58869,58 +58387,7 @@ document.addEventListener('alpine:init', function () {\n\
 });\n\
 ",
   "lib/alpineComponents/repo.js": "document.addEventListener('alpine:init', function() {\n\
-  Alpine.data('repo', function(opts) {\n\
-    opts = opts || {};\n\
-    const inline = !!opts.inline;\n\
-    const refDropdown = `\n\
-              <div class=\"dropdown-content z-10 p-3 shadow-lg bg-base-200 rounded-box w-80 mt-1 border border-base-300\">\n\
-                <div class=\"text-sm font-bold mb-1.5 opacity-70\">Switch ref (branch / tag / SHA)</div>\n\
-                <div class=\"flex gap-1.5 mb-2\">\n\
-                  <input type=\"text\" x-model=\"refInput\" placeholder=\"branch-name or sha or full URL\"\n\
-                    class=\"input input-xs input-bordered flex-1 font-mono text-sm\"\n\
-                    @keyup.enter=\"applyRefInput(); $el.closest('details').open = false\">\n\
-                  <button @click=\"applyRefInput(); $el.closest('details').open = false\" :disabled=\"!refInput.trim()\" class=\"btn btn-xs btn-primary\">Go</button>\n\
-                </div>\n\
-                <div x-show=\"defaultRef && ref !== defaultRef\" class=\"mb-2\">\n\
-                  <button @click=\"setRef(defaultRef); $el.closest('details').open = false\" class=\"btn btn-xs btn-ghost gap-1 w-full\">\n\
-                    <i class=\"ph ph-arrow-counter-clockwise\"></i>\n\
-                    Back to <span class=\"font-mono\" x-text=\"defaultRef\"></span>\n\
-                  </button>\n\
-                </div>\n\
-                <div class=\"text-sm font-bold mb-1 opacity-70\">Branches</div>\n\
-                <div x-show=\"$store.browser.branchesLoading\" class=\"flex justify-center py-2\">\n\
-                  <span class=\"loading loading-dots loading-xs opacity-50\"></span>\n\
-                </div>\n\
-                <div x-show=\"!$store.browser.branchesLoading\" class=\"max-h-48 overflow-y-auto\">\n\
-                  <template x-for=\"b in $store.browser.branches\" :key=\"b.name\">\n\
-                    <a @click=\"setRef(b.name); $el.closest('details').open = false\" class=\"flex items-center gap-1 p-1 hover:bg-base-300 rounded cursor-pointer text-sm font-mono\"\n\
-                      :class=\"b.name === ref ? 'bg-primary/10 text-primary font-bold' : ''\">\n\
-                      <i class=\"ph ph-git-branch text-sm opacity-50\"></i>\n\
-                      <span class=\"truncate\" x-text=\"b.name\"></span>\n\
-                    </a>\n\
-                  </template>\n\
-                  <div x-show=\"!$store.browser.branchesLoading && !$store.browser.branches.length\" class=\"text-sm opacity-50 py-1\">No branches loaded.</div>\n\
-                </div>\n\
-              </div>`;\n\
-    const repoDropdown = `\n\
-              <div class=\"dropdown-content z-10 py-2 shadow-lg bg-base-200 rounded-box w-80 max-h-[32rem] overflow-y-auto mt-1 border border-base-300\">\n\
-                <div class=\"text-[12px] font-bold uppercase tracking-wider opacity-40 px-3 mb-1\" x-text=\"owner\"></div>\n\
-                <template x-for=\"r in repos\" :key=\"r.name\">\n\
-                  <a @click=\"pick(r)\" class=\"flex items-start gap-2.5 px-3 py-2 cursor-pointer hover:bg-base-300 transition-colors\"\n\
-                    :class=\"r.name === name ? 'bg-primary/10' : ''\">\n\
-                    <i class=\"ph text-base shrink-0 mt-0.5\" :class=\"r.private ? 'ph-lock-simple opacity-40' : 'ph-globe-simple opacity-25'\"></i>\n\
-                    <div class=\"min-w-0 flex-1\">\n\
-                      <div class=\"font-mono text-base truncate\" :class=\"r.name === name ? 'text-primary font-semibold' : ''\" x-text=\"r.name\"></div>\n\
-                      <div class=\"flex items-center gap-2 mt-0.5 text-[12px] text-base-content/40 leading-tight\">\n\
-                        <span x-show=\"r.language\" x-text=\"r.language\"></span>\n\
-                        <span x-show=\"r.stargazers_count\" class=\"flex items-center gap-0.5\"><i class=\"ph ph-star text-[11px]\"></i><span x-text=\"r.stargazers_count\"></span></span>\n\
-                        <span x-show=\"r.pushed_at\" x-text=\"gh.ago(r.pushed_at)\"></span>\n\
-                      </div>\n\
-                    </div>\n\
-                  </a>\n\
-                </template>\n\
-                <div x-show=\"!repos.length\" class=\"text-sm opacity-40 px-3 py-2\">No repositories loaded.</div>\n\
-              </div>`;\n\
+  Alpine.data('repo', function() {\n\
  \n\
  \n\
 \n\
@@ -59160,56 +58627,14 @@ document.addEventListener('alpine:init', function () {\n\
           </template>\n\
         </dialog>`;\n\
     return {\n\
-      description: 'Repo picker with branch/tag/SHA switching for the GitHub browser store',\n\
-\n\
-      template: (inline ? `\n\
-        <!-- Headless in the app's header: the component is the repo/auth\n\
-             controller and hosts the token dialog (appended below), but renders\n\
-             no visible readout of its own. The open repo is shown at the top of\n\
-             the app's sidebar, so a header copy was redundant; callers on the\n\
-             page open the dialog via __repo.openDialog() (the Repos dashboard's\n\
-             account control, Config in a repository's menu). -->`\n\
-      : `\n\
-        <div class=\"mb-4 border-b border-base-200 pb-3\">\n\
-          <div class=\"flex items-center justify-between\">\n\
-            <div class=\"flex items-baseline gap-2 text-xl font-bold font-mono flex-wrap\">\n\
-              <span class=\"text-base-content/70\" x-text=\"owner||'Select'\"></span>\n\
-              <span class=\"text-base-content/30\">/</span>\n\
-              <details class=\"dropdown dropdown-bottom\" data-auto-close>\n\
-                <summary class=\"hover:text-primary cursor-pointer flex items-center gap-1\">\n\
-                  <span x-text=\"name||'Repository...'\"></span>\n\
-                  <i class=\"ph ph-caret-down text-sm opacity-50\" style=\"text-decoration:none\"></i>\n\
-                </summary>\n\
-                ${repoDropdown}\n\
-              </details>\n\
-              <span class=\"text-base-content/30 text-base\" x-show=\"repo\">@</span>\n\
-              <details class=\"dropdown dropdown-bottom\" x-show=\"repo\" @toggle=\"if($event.target.open) $store.browser.ensureBranches()\">\n\
-                <summary class=\"cursor-pointer flex items-center gap-1 text-base\"\n\
-                  :class=\"offMain ? 'text-warning' : 'text-base-content/70'\">\n\
-                  <i class=\"ph\" :class=\"offMain ? 'ph-git-branch' : 'ph-git-commit'\" style=\"text-decoration:none\"></i>\n\
-                  <span x-text=\"ref||'main'\"></span>\n\
-                  <i class=\"ph ph-caret-down text-sm opacity-50\" style=\"text-decoration:none\"></i>\n\
-                </summary>\n\
-                ${refDropdown}\n\
-              </details>\n\
-            </div>\n\
+      description: 'Opens a repository and holds the token dialog, for the GitHub browser store',\n\
 \n\
 \n\
+ \n\
+ \n\
 \n\
 \n\
-\n\
-            <button @click=\"openDialog()\" class=\"flex items-center gap-1 btn btn-ghost\"\n\
-                    :aria-label=\"auth?'Authenticated as '+user:(tokenExpired?'Token expired':'Public access only')\"\n\
-                    :data-title-tip=\"auth?'Authenticated: '+user:(tokenExpired?'Token expired':'Public only')\">\n\
-              <i class=\"ph text-xl\" :class=\"auth?'ph-shield-check text-success':(tokenExpired?'ph-warning text-warning':'ph-globe text-base-content/50')\"></i>\n\
-              <span x-show=\"auth\" class=\"text-sm text-base-content/50 hidden sm:inline\" x-text=\"user\"></span>\n\
-            </button>\n\
-          </div>\n\
-          <div x-show=\"offMain\" class=\"mt-2 alert alert-warning py-1.5 px-3 text-sm flex items-center gap-2\">\n\
-            <i class=\"ph ph-warning\"></i>\n\
-            <span>On <span class=\"font-mono font-bold\" x-text=\"ref\"></span>, not <span class=\"font-mono\" x-text=\"defaultRef\"></span>.</span>\n\
-          </div>\n\
-        </div>`) + dialogHtml,\n\
+      template: dialogHtml,\n\
 \n\
       repos: [],\n\
       owner: '',\n\
@@ -59224,7 +58649,6 @@ document.addEventListener('alpine:init', function () {\n\
       reposErr: '',\n\
       ref: '',\n\
       defaultRef: '',\n\
-      refInput: '',\n\
       tab: 'info',\n\
       dlgSeen: false,\n\
  \n\
@@ -59343,9 +58767,6 @@ document.addEventListener('alpine:init', function () {\n\
           dlg.saving = false;\n\
         }\n\
       },\n\
-      get offMain() {\n\
-        return !!(this.ref && this.defaultRef && this.ref !== this.defaultRef);\n\
-      },\n\
 \n\
  \n\
 \n\
@@ -59446,34 +58867,7 @@ document.addEventListener('alpine:init', function () {\n\
         Alpine.store('browser').activeFile = null;\n\
         Alpine.store('browser').ref = this.ref;\n\
         Alpine.store('browser').defaultRef = this.defaultRef;\n\
-        Alpine.store('browser').resetBranches();\n\
       },\n\
-\n\
-      setRef(ref) {\n\
-        if (!ref || ref === this.ref) return;\n\
-        this.ref = ref;\n\
- \n\
- \n\
-        Alpine.store('browser').setRef(ref);\n\
-      },\n\
-\n\
-      applyRefInput() {\n\
-        const v = this.refInput.trim();\n\
-        if (!v) return;\n\
-        if (v.startsWith('http')) {\n\
-          const gh = Alpine.store('browser').gh;\n\
-          const parsed = gh && gh.parseUrl ? gh.parseUrl(v) : null;\n\
-          if (parsed && parsed.repo === this.repo) {\n\
-            this.setRef(parsed.ref || this.defaultRef);\n\
-          } else if (parsed) {\n\
-            Alpine.store('toast')('warning',\n\
-              'URL points to ' + parsed.repo + ', current repo is ' + this.repo, 'alert-warning', 4000);\n\
-          }\n\
-        } else {\n\
-          this.setRef(v);\n\
-        }\n\
-        this.refInput = '';\n\
-      }\n\
     };\n\
   });\n\
 });\n\
@@ -66641,8 +66035,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
- \n\
- \n\
  \n\
       get addQuery() { return this.addQ.replace(/^@+/, '').trim().toLowerCase(); },\n\
 \n\
@@ -204889,7 +204281,6 @@ const __DEFER = {
   "lib/alpineComponents/local-work.js": [[],["localWork"]],
   "lib/alpineComponents/looks.js": [["Looks"],["looks"]],
   "lib/alpineComponents/matter-brief.js": [["__matterBriefRegistered"],["matterBrief"]],
-  "lib/alpineComponents/mention.js": [[],["mention"]],
   "lib/alpineComponents/path-picker.js": [[],["pathPicker"]],
   "lib/alpineComponents/powershell-file.js": [[],["powershellFile"]],
   "lib/alpineComponents/powershell-outpost-view.js": [[],["powershellOutpostView"]],
@@ -205029,7 +204420,6 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/map-tests.js");
   await window.gh.load("alpineComponents/map.js");
   await window.gh.load("alpineComponents/matter-brief.js");
-  await window.gh.load("alpineComponents/mention.js");
   await window.gh.load("alpineComponents/path-picker.js");
   await window.gh.load("alpineComponents/powershell-file.js");
   await window.gh.load("alpineComponents/powershell-outpost-view.js");

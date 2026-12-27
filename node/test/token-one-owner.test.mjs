@@ -26,7 +26,6 @@ const READERS = {
   // Boot preambles: they seed window.TOKEN before the library is imported.
   'app/index.html': [1, 'boot preamble'],
   'pages/repo-atlas.html': [1, 'boot preamble'],
-  'pages/demos/mention-demo.html': [1, 'boot preamble'],
   // Pages that load no library at all.
   'pages/toss-render.html': [2, 'its render path loads no lib, by design'],
   'pages/doc-growth.html': [1, 'loads no lib'],

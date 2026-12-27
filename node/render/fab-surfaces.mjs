@@ -76,7 +76,7 @@ const width = +opt('width', 1280), clicks = +opt('clicks', 0), kind = opt('page'
 const PAGES = {
   app: 'app/index.html?view=files',
   loader: 'pages/demos/vanilla-bundle-demo.html',
-  toss: 'pages/toss-render.html#gh=mehrlander/web-tools@main:pages/demos/mention-demo.html',
+  toss: 'pages/toss-render.html#gh=mehrlander/web-tools@main:pages/demos/vanilla-bundle-demo.html',
 };
 if (!PAGES[kind]) { console.error('--page is one of ' + Object.keys(PAGES).join(', ')); process.exit(2); }
 
