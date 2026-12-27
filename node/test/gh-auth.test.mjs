@@ -53,8 +53,10 @@ test('save updates the shared token, clears request state, and emits no credenti
 test('clear removes the saved and shared token through the same boundary', () => {
   const h = harness();
   h.window.ghAuth.save('account-a');
+  h.window.localStorage.setItem('loadTiming:days', '{}');
   assert.deepEqual(h.deleted, [], 'a new token leaves the kept private texts');
   h.window.ghAuth.clear();
+  assert.equal(h.window.localStorage.getItem('loadTiming:days'), null, 'the week of failures names private files');
   // The whole list is held in kept-files.test.mjs.
   for (const n of ['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs']) assert.ok(h.deleted.includes('web-tools-' + n), n);
   assert.equal(h.window.localStorage.getItem('ghToken'), null);
