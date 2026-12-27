@@ -28,6 +28,24 @@ test('a read that fails is said on the tab and noted, and the next visit reads a
   m.done();
 });
 
+test('a failure to read one repository is said once, and goes when another reads', async () => {
+  const tree = { tree: [{ type: 'blob', path: 'a.js' }] }, HOME = 'mehrlander/home';
+  gh.answers['git/trees/*'] = (r) => r.repo === HOME ? 500 : tree;
+  const m = await open('attributes', { host: '' });
+  await until(() => m.part.attrData, 'the hub');
+  const line = () => readerSees(m.el.querySelector('[data-map-left-out]'));
+  m.part.selectAttrRepo(HOME);
+  await until(() => /home load failed/.test(m.sees()), 'the failure');
+  await tick(2);
+  assert.equal(line(), '', 'the tab says it itself');
+  m.frame.goesWithout('attributes', '.gitattributes of ' + HOME + ' did not load', 'a fault', 'attrErr');
+  await until(line, 'the line above the tab');
+  m.part.selectAttrRepo(HUB);
+  await until(() => m.part.attrData && line() === '', 'the line gone');
+  delete gh.answers['git/trees/*'];
+  m.done();
+});
+
 test('two askers share one read, and one forgotten on its way lands nothing', async () => {
   const m = await open('glossary', { files: GLOSS });
   await until(() => m.part.glossary, 'the terms');

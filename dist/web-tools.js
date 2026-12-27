@@ -43382,12 +43382,13 @@ function registerMapTests() {\n\
         const run = ++this._testExecutionRun, authed = this.hasToken(), token = window.TOKEN;\n\
         this.testExecutionLoading = true;\n\
         this.testExecutionError = '';\n\
-        const groups = [];\n\
+        this.asksAgain('testExecutionError');\n\
+        const tab = this.mapTab, groups = [], left = [];\n\
         try {\n\
           const lenovo = [], reading = authed ? this.loadLenovoJobs(force).catch(e => { lenovo.push(e); return []; }) : [];\n\
           const { sources, readErrors: errors } = await window.WorkDeclarations.readSources({ hub: this.hub(), hubRef: useRef(),\n\
             registry: this.registry(), token, authed, force, selRef });\n\
-          for (const e of errors) this.noteOf(new Error(e), 'How checks run leaves it out');\n\
+          for (const e of errors) left.push([new Error(e), 'How checks run leaves it out']);\n\
           for (const s of sources) {\n\
             const declarations = s.config?.checking?.execution;\n\
             if (declarations === undefined) continue;\n\
@@ -43402,7 +43403,7 @@ function registerMapTests() {\n\
                 }\n\
                 runs.push(this.executionRow(d, files.get(d.workflow)));\n\
               } catch (e) {\n\
-                this.noteOf(e, 'A workflow run shows no detail');\n\
+                left.push([e, 'A workflow run shows no detail']);\n\
                 errors.push(s.repo + ': ' + window.GH.why(e));\n\
                 if (d && this.workPath(d.workflow) && /^\\.github\\/workflows\\/[^/]+\\.ya?ml$/.test(d.workflow))\n\
                   runs.push({ workflow: d.workflow, title: d.step || d.workflow, purpose: d.purpose || '', limits: d.limits || '', checks: [], error: window.GH.why(e) });\n\
@@ -43411,7 +43412,7 @@ function registerMapTests() {\n\
             if (runs.length) groups.push({ repo: s.repo, ref: s.ref, runs });\n\
           }\n\
           const jobs = await reading;\n\
-          for (const e of lenovo) { this.noteOf(e, 'The Lenovo jobs are left out'); errors.push(window.GH.why(e)); }\n\
+          for (const e of lenovo) { left.push([e, 'The Lenovo jobs are left out']); errors.push(window.GH.why(e)); }\n\
           if (jobs.length) {\n\
             const own = groups.find(g => g.repo === this.registry());\n\
             if (own) own.jobs = jobs;\n\
@@ -43420,6 +43421,7 @@ function registerMapTests() {\n\
           if (run !== this._testExecutionRun) return;\n\
           this.testExecutionGroups = groups;\n\
           this.testExecutionError = errors.join(' ');\n\
+          for (const [e, why] of left) this.noteOf(e, why, tab, 'testExecutionError');\n\
           this._testExecutionLoaded = !errors.length;\n\
         } finally { if (run === this._testExecutionRun) this.testExecutionLoading = false; }\n\
       },\n\
@@ -43511,6 +43513,8 @@ function registerMapTests() {\n\
         this.testObservedRecord = '';\n\
         this.testObservationError = '';\n\
         this.testObservationPrivateError = '';\n\
+        for (const member of ['testObservationError', 'testObservationPrivateError']) this.asksAgain(member);\n\
+        const tab = this.mapTab;\n\
         const read = async (repo, at, file) => JSON.parse((await new window.GH({ repo, ref: at, token }).get(file, window.GH.FRESH)).text);\n\
         try {\n\
           try {\n\
@@ -43519,7 +43523,7 @@ function registerMapTests() {\n\
           } catch (error) {\n\
             if (!current()) return;\n\
             this.testObservationError = 'Observed reach unavailable: ' + window.GH.why(error);\n\
-            this.noteOf(error, 'Observed reach is left out');\n\
+            this.noteOf(error, 'Observed reach is left out', tab, 'testObservationError');\n\
           }\n\
           if (!current()) return;\n\
           if (authed) {\n\
@@ -43534,7 +43538,7 @@ function registerMapTests() {\n\
             } catch (error) {\n\
               if (!current()) return;\n\
               this.testObservationPrivateError = 'Last observed cost unavailable: ' + window.GH.why(error);\n\
-              this.noteOf(error, 'Last observed cost is left out');\n\
+              this.noteOf(error, 'Last observed cost is left out', tab, 'testObservationPrivateError');\n\
             }\n\
           }\n\
           if (current()) this._testObservationLoaded = true;\n\
@@ -43720,10 +43724,12 @@ function registerMapTests() {\n\
         try { query = new URLSearchParams(location.search).get(CHECKING_KEY) || query; } catch {}\n\
         if (!authed && !query) return;\n\
         this.estateCheckingErr = '';\n\
+        this.asksAgain('estateCheckingErr');\n\
+        const tab = this.mapTab;\n\
         const failed = why => e => { this.noteOf(e, why); return null; };\n\
         const cache = authed && await readConfigsCache(this.registry(), window.TOKEN).catch(e => {\n\
-          this.noteOf(e, 'The other repositories\\' checks are left out');\n\
           if (run === this._testReadingRun) this.estateCheckingErr = 'The other repositories\\' declarations were not read: ' + window.GH.why(e);\n\
+          this.noteOf(e, 'The other repositories\\' checks are left out', tab, 'estateCheckingErr');\n\
           return null;\n\
         });\n\
         const groups = await Promise.all(this.checkingSources(cache, query).map(async src => {\n\
@@ -46999,6 +47005,7 @@ function registerMapViews() {\n\
         if (!this.authedHub || this.viewsBusy || (this.viewsLoadedAt && !force)) return;\n\
         this.viewsBusy = true;\n\
         this.viewsError = '';\n\
+        this.asksAgain('viewsError');\n\
         this.viewsLeft = null;\n\
         try {\n\
  \n\
@@ -47027,7 +47034,7 @@ function registerMapViews() {\n\
           this.viewsLoadedAt = new Date().toISOString();\n\
         } catch (e) {\n\
           this.viewsError = (e.at ? e.at + ': ' : '') + window.GH.why(e);\n\
-          this.noteOf(e, 'The views show no dates');\n\
+          this.noteOf(e, 'The views show no dates', undefined, 'viewsError');\n\
         } finally { this.viewsBusy = false; }\n\
       },\n\
 \n\
@@ -48840,14 +48847,21 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
 \n\
  \n\
-      noteOf(e, why, tab = this.mapTab){\n\
+\n\
+      noteOf(e, why, tab = this.mapTab, member = ''){\n\
         window.__note?.(e, { where: 'Map: ' + this.mapTab, why });\n\
-        this.goesWithout(tab, why, window.GH.why(e));\n\
+        if (member) this.saidOrLeftOut(member, tab, why, window.GH.why(e));\n\
+        else this.goesWithout(tab, why, window.GH.why(e));\n\
       },\n\
       leftOut: {},\n\
-      goesWithout(tab, why, error){\n\
+      goesWithout(tab, why, error, member = ''){\n\
         const had = this.leftOut[tab] || [];\n\
-        if (!had.some(x => x.why === why)) this.leftOut = { ...this.leftOut, [tab]: [...had, { why, error }] };\n\
+        if (!had.some(x => x.why === why)) this.leftOut = { ...this.leftOut, [tab]: [...had, { why, error, member }] };\n\
+      },\n\
+\n\
+      asksAgain(member){\n\
+        for (const [tab, left] of Object.entries(this.leftOut))\n\
+          if (left.some(x => x.member === member)) this.leftOut = { ...this.leftOut, [tab]: left.filter(x => x.member !== member) };\n\
       },\n\
       leftOutText(tab){\n\
         const left = this.leftOut[tab] || [], more = left.length - 3;\n\
@@ -48859,7 +48873,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       saidOrLeftOut(member, tab, why, error){\n\
         this.$nextTick(() => {\n\
           const shown = member && [...document.querySelectorAll('[data-pane=\"map\"] [x-text*=\"' + member + '\"], [data-map-part] [x-text*=\"' + member + '\"]')].some(p => !p.parentElement.closest('[style*=\"display: none\"]'));\n\
-          if (!tab || !shown) this.goesWithout(tab, why, error);\n\
+          if (!tab || !shown) this.goesWithout(tab, why, error, member);\n\
         });\n\
       },\n\
 \n\
@@ -48882,6 +48896,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         return own.done = (async () => {\n\
           this[stem + 'Loading'] = true;\n\
           this[stem + 'Err'] = '';\n\
+          this.asksAgain(stem + 'Err');\n\
           try {\n\
             const got = await read(this.hubGh());\n\
             if (now()) this[into] = got;\n\
@@ -48905,17 +48920,20 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
  \n\
       async readPick(into, stem, what, key, read){\n\
-        const run = (runs.get(into) || 0) + 1, now = () => runs.get(into) === run;\n\
+        const run = (runs.get(into) || 0) + 1, now = () => runs.get(into) === run, tab = this.mapTab;\n\
         runs.set(into, run);\n\
         this[stem + 'Err'] = '';\n\
+        this.asksAgain(stem + 'Err');\n\
         this[stem + 'Loading'] = this[into]?._key !== key;\n\
         if (!this[stem + 'Loading']) return;\n\
         try {\n\
           const got = await window.GH.once(picks, into + ' ' + key, async () => Object.assign(await read(), { _key: key }));\n\
           if (now()) this[into] = got;\n\
         } catch (e) {\n\
-          if (now()) this[stem + 'Err'] = what + ' load failed: ' + window.GH.why(e);\n\
-          this.noteOf(e, what + ' did not load');\n\
+          const why = what + ' did not load';\n\
+          if (!now()) return void window.__note?.(e, { where: 'Map: ' + tab, why });\n\
+          this[stem + 'Err'] = what + ' load failed: ' + window.GH.why(e);\n\
+          this.noteOf(e, why, tab, stem + 'Err');\n\
         } finally { if (now()) this[stem + 'Loading'] = false; }\n\
       },\n\
 \n\
@@ -49235,6 +49253,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         const tab = this.mapTab;\n\
         this.workLoading = true;\n\
         this.workError = '';\n\
+        this.asksAgain('workError');\n\
         try {\n\
           if (!window.WorkDeclarations) await window.gh.load('kits/work-declarations.js');\n\
           const { sources, errors } = await window.WorkDeclarations.readSources({ hub: this.hub(), hubRef: useRef(),\n\
@@ -49245,7 +49264,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           if (errors.length) this.saidOrLeftOut('workError', tab, 'Some declarations are left out', this.workError);\n\
         } catch (e) {\n\
           if (run === this._workRun) this.workError = 'The declarations were not read: ' + window.GH.why(e);\n\
-          this.noteOf(e, 'The estate\\'s declarations are left out', tab);\n\
+          this.noteOf(e, 'The estate\\'s declarations are left out', tab, 'workError');\n\
         } finally { if (run === this._workRun) this.workLoading = false; }\n\
       },\n\
       workPath(path){ return window.WorkDeclarations.workPath(path); },\n\
