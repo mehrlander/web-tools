@@ -5,7 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, mount as mountOn, startAlpine, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 // ── The floor panel's New page: the merged source ─────────────────────
@@ -89,12 +89,8 @@ const stubMerged = (d) => {
   d.loadRecent = async () => { d._recentRepos = { 'mehrlander/web-tools': {}, 'mehrlander/web-tools-private': {} }; d.recentAt = Date.now(); };
 };
 const mount = async () => {
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return { host, d: Alpine.$data(host.firstElementChild) };
+  const { el, data } = await mountOn(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
+  return { host: el, d: data };
 };
 
 test('the New page lists the search\'s merged pull requests, one row per pull request with a pill per page, a change with no page included', async () => {
@@ -156,7 +152,7 @@ test('the New page lists the search\'s merged pull requests, one row per pull re
     assert.equal(rows[3].querySelectorAll('[data-fab-page-pill]').length, 0, 'no pill');
     const walkTitle = rows[3].querySelector('[data-fab-page-headline]');
     assert.equal(walkTitle.textContent, 'X.', 'a guide line wins over the title');
-    assert.doesNotMatch(walkTitle.className, /text-primary|bg-primary/, 'plain text, not a link pill');
+    assert.equal(walkTitle.closest('a'), null, 'plain text, not a link');
     assert.ok(![...rows[3].querySelectorAll('*')].some(el => el.style.display !== 'none' && el.children.length === 0 && /Walkthrough/.test(el.textContent)), 'no word "Walkthrough"');
     assert.equal(rows[3].querySelector('[data-fab-walk-steps]').textContent, '5 steps');
     assert.deepEqual([...rows[3].querySelectorAll('[data-fab-walk-kind]')].map(k => k.dataset.fabWalkKind + k.textContent.trim()),
@@ -170,7 +166,7 @@ test('the New page lists the search\'s merged pull requests, one row per pull re
     const pill = host.querySelector('[data-fab-bottom-new]');
     assert.equal(pill.getAttribute('aria-selected'), 'true');
     assert.doesNotMatch(pill.textContent, /\d/, 'the pill shows no count');
-    rows[1].dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await tick(3);
+    rows[1].dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     await until(() => gh.writes.length && !d.newsBusy, 'the acknowledgement saved');
     assert.equal(gh.writes.length, 1);
     assert.equal(gh.writes[0].path, 'reviews/new-material.json');
@@ -283,7 +279,7 @@ test('a tap on a view row routes the app to it in place, and a page on main open
     github();
     d.loadNews = async () => {};
     d.openFloor('new');
-    await d.loadPages(true); await tick(3);
+    await d.loadPages(true);
     d.openRecentRow = async (r, plan) => { rowsOpened.push(r); plans.push(plan?.href); };
     const view = d.pageItems.find(r => r.kind === 'view');
     await d.pagesGo(view);
@@ -331,7 +327,7 @@ test('a document row opens in the app\'s file view, at the row\'s branch, with t
     assert.equal(doc.open, 'file');
     assert.equal(doc.where, "the app's file view at claude/x, as preview", 'the file view names the kind\'s resting view (FLOOR_HOMES)');
     assert.equal((await plan('mehrlander/web-tools', 'data/b.csv')).open, 'file');
-    d.openFloor('new'); await tick(3);
+    d.openFloor('new');
     const row = { key: 'doc', repo: 'mehrlander/web-tools-private', branch: 'main', path: 'notes/x.md' };
     await d.openRecentRow(row, await d._planOf(row));
     assert.match(pushed.at(-1), /\?repo=mehrlander\/web-tools-private&ref=main&file=notes\/x\.md$/);

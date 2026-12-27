@@ -116,7 +116,7 @@ const measured = () => {
 test('a Word file is cut into pages that lose nothing, each with its header, number and link rules', async () => {
   runLib(window, 'lib/kits/docx.js');
   const kit = window.docxKit, prepare = kit.prepare, back = measured();
-  kit.prepare = async (bytes) => ({ bytes, report: { survey: { controls: [{}] } } });
+  kit.prepare = async (bytes) => ({ bytes, report: { form: 1 } });
   window.JSZip = globalThis.JSZip = function () {};
   window.docx = { renderAsync: async (bytes, into, styles, { className }) => {
     into.innerHTML = `<section class="${className}" style="min-height:100px"><header>Agency</header><article>
