@@ -29,13 +29,13 @@ print(json.dumps([] if "page=" in query and "page=1" not in query.split("&") els
 `;
 
 /** `files`: [{filename, status, sha?}]; `messages`: the PR's commit messages;
- *  `releases`: doc-release records in the store. */
-function sandbox({ files = [{ filename: DOC, status: 'modified' }], messages = ['edit'], releases = [], gh = true } = {}) {
+ *  `releases`: doc-release records in the store, `store` more files of it. */
+function sandbox({ files = [{ filename: DOC, status: 'modified' }], messages = ['edit'], releases = [], store = {}, gh = true } = {}) {
   const box = scratch('merge-gate-');
   const work = scratchRepo({ origin: true, at: join(box, 'o', 'r'), files: { 'README.md': 'x\n', [DOC]: 'x\n', 'src/a.js': 'x\n' } }).dir;
   scratchRepo({ origin: true, at: join(box, 'o', 'store'), files: {
     '.web-tools.json': JSON.stringify({ 'user-calls': 'user-calls', 'doc-releases': 'doc-releases' }), 'doc-releases/.keep': '',
-    ...Object.fromEntries(releases.map(r => [`doc-releases/${r.id}.json`, JSON.stringify(r)])) } });
+    ...Object.fromEntries(releases.map(r => [`doc-releases/${r.id}.json`, JSON.stringify(r)])), ...store } });
   // The gate's whole PATH, so with no fake gh in it the case has none at all.
   const bin = join(box, 'bin');
   mkdirSync(bin);
@@ -45,7 +45,7 @@ function sandbox({ files = [{ filename: DOC, status: 'modified' }], messages = [
     chmodSync(join(bin, 'gh'), 0o755);
   }
   writeFileSync(join(box, 'gh.json'), JSON.stringify({
-    'repos/o/r/pulls/5': { number: 5, head: { ref: BRANCH } },
+    'repos/o/r/pulls/5': { number: 5, head: { ref: BRANCH }, created_at: '2026-12-10T08:00:00Z' },
     'repos/o/r/pulls/5/files': files.map(f => ({ sha: f.filename, ...f })),
     'repos/o/r/pulls/5/commits': messages.map(message => ({ commit: { message } })),
   }));
@@ -58,12 +58,14 @@ function sandbox({ files = [{ filename: DOC, status: 'modified' }], messages = [
   const mcp = (extra = {}) => run({ tool_name: 'mcp__github__merge_pull_request',
                                     tool_input: { owner: 'o', repo: 'r', pullNumber: 5, ...extra } });
   const bash = command => run({ tool_name: 'Bash', tool_input: { command } });
-  return { mcp, bash, done: () => rmSync(box, { recursive: true, force: true }) };
+  return { mcp, bash, box, done: () => rmSync(box, { recursive: true, force: true }) };
 }
 
 const release = (over = {}) => ({ schema: 'doc-release/1', id: 'r1-guide', status: 'released',
-                                  summary: 'Reword the guide', file: `o/r:${DOC}`, ...over });
+                                  summary: 'Reword the guide', file: `o/r:${DOC}`,
+                                  closed: { at: '2026-12-11T00:00:00Z', decision: 'released' }, ...over });
 const denied = r => r.json?.permissionDecision === 'deny';
+const note = r => (r.json?.permissionDecision ? '' : r.json?.additionalContext) || '';
 
 test('a modified document with no approval refuses the merge and shows its route', () => {
   const s = sandbox();
@@ -91,7 +93,9 @@ test('a trailer in the branch commits, or in the merge message, cites the approv
   try {
     assert.equal(t.mcp({ commit_message: 'Doc-branch-approved: "yes" -> docs/guide.md' }).out, '');
     assert.ok(denied(t.mcp({ commit_message: 'Doc-change-approved: "yes" -> docs/other.md' })), 'another path does not count');
-    assert.equal(t.mcp({ commit_message: 'Approved: abc123' }).out, '', 'an id that names no release covers every document');
+    const unknown = t.mcp({ commit_message: 'Approved: abc123' });
+    assert.ok(denied(unknown), 'an id that names no release covers nothing');
+    assert.match(unknown.json.permissionDecisionReason, /Approved: abc123 names no proposal or release in the store, so it covers nothing/);
   } finally { t.done(); }
   const u = sandbox({ files: [{ filename: DOC, status: 'modified' }, { filename: 'docs/other.md', status: 'modified' }],
                       releases: [release({ status: 'held' })] });
@@ -105,9 +109,9 @@ test('a trailer in the branch commits, or in the merge message, cites the approv
 test('a released or approved doc release cites the approval; other releases are named', () => {
   const ok = sandbox({ releases: [release()] });
   try { assert.equal(ok.mcp().out, ''); } finally { ok.done(); }
-  const decided = sandbox({ releases: [release({ status: 'held', _decision: undefined, closed: { decision: 'Apply all three' } })] });
+  const decided = sandbox({ releases: [release({ status: 'held', _decision: undefined, closed: { at: '2026-12-11T00:00:00Z', decision: 'Apply all three' } })] });
   try { assert.equal(decided.mcp().out, ''); } finally { decided.done(); }
-  const wrong = sandbox({ releases: [release({ status: 'held' }),
+  const wrong = sandbox({ releases: [release({ status: 'held', closed: undefined }),
                                      release({ id: 'r2-guide', status: 'closed', closed: { decision: 'Withdrawn' } }),
                                      release({ id: 'r3-other', file: 'o/r:docs/other.md' })] });
   try {
@@ -140,11 +144,87 @@ Doc-change-approved: \\"fine\\" -> docs/guide.md"`).out, '', 'a quoted multi-lin
   } finally { s.done(); }
 });
 
-test('the gate fails open when gh cannot answer', () => {
+test('a release counts for the pull request it was decided in, not for every later one', () => {
+  const before = { at: '2026-10-02T00:00:00Z', decision: 'released' }, edits = [{ from: 'x', to: 'The new\nwording.' }];
+  const old = sandbox({ releases: [release({ closed: before, edits })] });
+  try {
+    const r = old.mcp();
+    assert.ok(denied(r), r.out);
+    assert.match(r.json.permissionDecisionReason, /doc release r1-guide: released, decision "released", on 2026-10-02, before this pull request was opened, and its wording is not among/);
+  } finally { old.done(); }
+  const landing = sandbox({ releases: [release({ closed: before, edits })],
+                            files: [{ filename: DOC, status: 'modified', patch: '@@ -1 +1,2 @@\n-x\n+The new\n+wording.' }] });
+  try { assert.equal(landing.mcp().out, '', 'a pull request opened to land a released wording'); } finally { landing.done(); }
+});
+
+test('Approved: <n> covers the documents of that proposal, by its number, its entry or its old id', () => {
+  const entry = path => ({ file: `o/r:${path}`, summary: 's', base: 'main', edits: [{ from: 'x', to: 'y' }], status: 'held', draft: 1, was: ['0123abcd-old'] });
+  const at = '2026-12-11T00:00:00Z';
+  const s = sandbox({ files: [DOC, 'docs/other.md', 'docs/third.md'].map(filename => ({ filename, status: 'modified' })), store: {
+    'propositions/ids.json': { '0123abcd-old': 41 },
+    'propositions/41.json': { schema: 'proposition/1', n: 41, title: 'T', why: 'W', pairs: ['descriptive-new'], status: 'open',
+      created: at, updated: at, sessions: [], documents: [entry(DOC), entry('docs/other.md')] } } });
+  const left = cite => {
+    const r = s.mcp({ commit_message: 'Approved: ' + cite });
+    assert.ok(denied(r), r.out + r.err);
+    return /approval: (.*)\.$/m.exec(r.json.permissionDecisionReason)[1];
+  };
+  try {
+    assert.equal(left('41-1'), 'docs/other.md, docs/third.md');
+    assert.equal(left('41'), 'docs/third.md');
+    assert.equal(left('0123abcd-old'), 'docs/third.md');
+    assert.equal(left('99'), 'docs/guide.md, docs/other.md, docs/third.md');
+  } finally { s.done(); }
+});
+
+const PUT = 'gh api -X PUT repos/o/r/pulls/5/merge -f merge_method=merge';
+const CITED = ` -f "commit_message=Merge\n\nDoc-change-approved: \\"fine\\" -> docs/guide.md"`;
+
+test('Bash: another call on the next line does not hide a merge', () => {
+  const s = sandbox();
+  try {
+    for (const more of ['gh api -X DELETE repos/o/r/git/refs/heads/x', 'gh api repos/o/r/pulls/6', 'curl https://example.com']) {
+      assert.ok(denied(s.bash(PUT + '\n' + more)), more);
+    }
+    assert.ok(denied(s.bash('curl --request PUT https://api.github.com/repos/o/r/pulls/5/merge')));
+  } finally { s.done(); }
+});
+
+test('Bash: gh pr merge is read, in the repository it names or runs in', () => {
+  const s = sandbox();
+  try {
+    assert.ok(denied(s.bash('gh pr merge 5 --merge --repo o/r')));
+    assert.ok(denied(s.bash('gh pr merge https://github.com/o/r/pull/5 --merge')));
+    assert.ok(denied(s.bash('gh pr merge 5 --auto')), 'in the checkout it runs in');
+    assert.equal(s.bash('gh pr merge 5 --disable-auto').out, '');
+    assert.equal(s.bash('gh pr merge 5 -b "Doc-change-approved: \\"fine\\" -> docs/guide.md"').out, '');
+    assert.match(note(s.bash('gh pr merge --merge')), /did not check this merge: the command does not give the pull request's number/);
+  } finally { s.done(); }
+});
+
+test('Bash: an apostrophe in a heredoc hides neither the merge nor its approval', () => {
+  const s = sandbox(), file = "cat > /tmp/b <<'EOF'\nIt's done\nEOF\n";
+  try {
+    assert.ok(denied(s.bash(file + PUT)));
+    assert.equal(s.bash(file + PUT + CITED).out, '');
+    assert.ok(denied(s.bash(file + file + PUT)), 'two of them pair up as quotes');
+    assert.equal(s.bash(`${PUT} -f "commit_message=$(cat <<'EOF'\nIt's in.\n\nDoc-change-approved: "fine" -> docs/guide.md\nEOF\n)"`).out, '');
+  } finally { s.done(); }
+});
+
+test('the gate lets a merge through when gh cannot answer, and says it was not checked', () => {
   const s = sandbox({ gh: false });
   try {
     const r = s.mcp();
     assert.equal(r.status, 0);
-    assert.equal(r.out, '');
+    assert.match(note(r), /^The documentation gate did not check this merge: .+\. Look at the pull request's documents yourself\.$/);
+  } finally { s.done(); }
+});
+
+test('an approval cited where the store could not be read passes, and says so', () => {
+  const s = sandbox();
+  rmSync(join(s.box, 'o/store'), { recursive: true });
+  try {
+    assert.match(note(s.mcp({ commit_message: 'Approved: 41' })), /^o\/r#5 cites Approved: 41, and the store of approvals could not be read/);
   } finally { s.done(); }
 });
