@@ -112,6 +112,13 @@ test('the touch read asks PR files for open PRs and compares only fresh, PR-less
   } finally { window.GH = prev; }
 });
 
+test('a branch with a history of its own changes nothing here, and is not a failure', async () => {
+  const { d } = await mountFab();
+  const refuse = (message) => ({ compare: async () => { throw Object.assign(new Error('GitHub Error 404: ' + message), { status: 404 }); } });
+  assert.deepEqual(plain(await d._floorCompareFiles(refuse('No common ancestor between main and background.'), 'o/r', { name: 'background', sha: 'b1' })), []);
+  await assert.rejects(d._floorCompareFiles(refuse('Not Found'), 'o/r', { name: 'gone', sha: 'g1' }), /Not Found/);
+});
+
 test('Recently landed reads one file\'s history and maps each commit to its merged PR', async () => {
   const { d, host } = await mountFab();
   const asked = [];
