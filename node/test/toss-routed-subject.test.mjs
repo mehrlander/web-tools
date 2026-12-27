@@ -52,6 +52,7 @@ function harness({ routes, fail, query = '' } = {}) {
     log.subjects.push(win.__tossSubject && { ...win.__tossSubject });
   } };
   const doc = { set title(v) { log.titles.push(v); doc._t = v; }, get title() { return doc._t; } };
+  // own way: the page's inline functions, over a recording harness
   const build = new Function(
     'window', 'document', 'history', 'frame', 'TOSS_ROUTES', 'CustomEvent',
     'showAddress', 'showEmpty', 'splitFrag', 'absUrl', 'setFavicon', 'adoptSubjectIcon', 'baseIcon',

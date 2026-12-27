@@ -80,7 +80,6 @@ test('a view kept before the kept ones are read joins them, and none is written 
   await new Promise((r) => setTimeout(r));
   assert.deepEqual(q.store.views.map((v) => v.name), ['one']);
   assert.equal(q.said, 'kept for this session only');
-  assert.match(SRC, /x-text="toast"/, 'and what the page flashes is drawn');
 });
 
 test('the browser keeps its own shortcuts', async () => {

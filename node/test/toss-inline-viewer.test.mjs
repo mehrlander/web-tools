@@ -305,6 +305,7 @@ test('a viewer that did not load is asked for again', async () => {
   const SRC2 = readFileSync(new URL('../../pages/toss-render.html', import.meta.url), 'utf8');
   let loads = 0, up = false;
   const window = { gh: { load: async () => {} }, Alpine: { directive() {} }, DataViewHost: 'host' };
+  // own way: the case is a library file that does not load, and fakeGH answers reads
   window.GH = class { async load() { loads++; if (!up) throw new Error('503'); } };
   const dataRuntime = new Function('window', 'bring', `const dataRuntimes = new Map(), DATA_VIEWER_REPO = 'o/r', SELECTED = {}, refForIn = () => '', savedToken = () => '';
     ${lift(SRC2, 'dataRuntime').replace(/import\(/g, 'bring(')} return dataRuntime;`)(window, async () => {});

@@ -134,6 +134,7 @@ test('tokenHref points to This browser (?view=here) and carries the toss address
 });
 
 test('the token link sends no text that came in the fragment to the server', () => {
+  // own way: one function of the page's inline script
   const back = (hash) => decodeURIComponent(new Function('location', tokenHrefBlock[0] + '\n  return tokenHref;')({ search: '', hash })().split('&next=')[1]);
   const TEXT = 'H4sIAAAAAAAAA8tIzcnJVyjPL8pJAQCFEUoNCwAAAA';
   for (const hash of ['#gz=' + TEXT, '#html=' + TEXT, '#data=inline#gz=' + TEXT, '#data=inline%23gz=' + TEXT, '#url=' + TEXT])

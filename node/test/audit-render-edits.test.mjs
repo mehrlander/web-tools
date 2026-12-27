@@ -35,6 +35,7 @@ function device(files = {}) {
     const document = { addEventListener() {}, getElementById: () => null, body: {} };
     const args = { window, document, gh, localStorage, Standoff, addEventListener() {}, console: { error() {}, warn() {} },
       p: new URLSearchParams(query), location: { hash: '' }, mdDoc: { split: () => [] }, ResizeObserver: class { observe() {} } };
+    // own way: the page's own inline script, which no loader in bootstrap.mjs runs
     new Function(...Object.keys(args), SRC.slice(start, stop))(...Object.values(args));
     const page = window.auditPage();
     Object.assign(page, { $nextTick() {}, $watch() {}, $refs: {} });
