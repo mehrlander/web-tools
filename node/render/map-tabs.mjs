@@ -17,7 +17,9 @@
 //   - with --shots, a screenshot of the pane.
 // One <tab>.json per tab, and run.json with page errors, console errors and the
 // element count of the Map. --compare prints a line per
-// tab that differs and exits 1 when any does.
+// tab that differs and exits 1 when any does, or 2 when there is nothing to
+// compare. It reads all a tab's record holds: where it landed, an open box, the
+// text, the markup and the clicks.
 // --code serves the app from another checkout, so two versions of the code can
 // be compared over one set of data.
 // --host docs opens the Docs view's sections, which the same component draws.
@@ -32,11 +34,14 @@ if (args.includes('--compare')) {
   const read = (d, f) => existsSync(path.join(d, f)) ? JSON.parse(readFileSync(path.join(d, f), 'utf8')) : null;
   const tabs = [...new Set([...readdirSync(a), ...readdirSync(b)])].filter(f => f.endsWith('.json') && f !== 'run.json').sort();
   const first = (x, y) => { x = String(x ?? ''); y = String(y ?? ''); let n = 0; while (n < x.length && x[n] === y[n]) n++; const s = Math.max(0, n - 60); return `\n      A: ${JSON.stringify(x.slice(s, n + 120))}\n      B: ${JSON.stringify(y.slice(s, n + 120))}`; };
+  if (!tabs.length) { console.error('nothing to compare in ' + a + ' and ' + b); process.exit(2); }
   let bad = 0;
   for (const f of tabs) {
     const x = read(a, f), y = read(b, f), out = [];
     if (!x || !y) out.push(x ? 'missing from B' : 'missing from A');
     else {
+      if (x.at !== y.at) out.push('address' + first(x.at, y.at));
+      if (x.float !== y.float) out.push('open box' + first(x.float, y.float));
       if (x.text !== y.text) out.push('text' + first(x.text, y.text));
       else if (x.html !== y.html) out.push('markup' + first(x.html, y.html));
       const n = Math.max(x.clicks.length, y.clicks.length);

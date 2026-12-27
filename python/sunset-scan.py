@@ -4,7 +4,7 @@
 A SUNSET marker flags code kept only for backward compatibility, with the date
 it can probably be removed:
 
-    // SUNSET(2027-01-01): reads the old manifest name too. Remove once
+    // SUNSET(YYYY-MM-DD): reads the old manifest name too. Remove once
     // consumer repos are migrated to the new one.
 
 By default this prints only markers whose date is today or earlier (the ones
@@ -24,6 +24,8 @@ import sys
 
 MARKER = re.compile(r"SUNSET\((\d{4}-\d{2}-\d{2})\)")
 SKIP_DIRS = {".git", "node_modules", "dist", ".venv", "__pycache__"}
+# Generated copies of every comment in a repository (comment-blocks.py).
+SKIP_PREFIX = "data/comments/"
 # A report line carries file:line; the snippet is orientation, not the source.
 # One long line should not be able to flood the report.
 SNIPPET_MAX = 120
@@ -36,7 +38,8 @@ def _snippet(line):
 
 def _skipped(rel):
     """True for a path inside a SKIP_DIRS directory at any depth."""
-    return any(part in SKIP_DIRS for part in rel.replace(os.sep, "/").split("/"))
+    rel = rel.replace(os.sep, "/")
+    return rel.startswith(SKIP_PREFIX) or any(part in SKIP_DIRS for part in rel.split("/"))
 
 
 def tracked_files(root):
@@ -53,29 +56,29 @@ def tracked_files(root):
         # output is a copy: acting on it means editing the source anyway.
         return [os.path.join(root, p) for p in out.split("\0")
                 if p and not _skipped(p)]
-    except Exception:
+    except (OSError, subprocess.CalledProcessError):
         files = []
         for dirpath, dirnames, filenames in os.walk(root):
             dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
-            files.extend(os.path.join(dirpath, f) for f in filenames)
+            files.extend(p for p in (os.path.join(dirpath, f) for f in filenames)
+                         if not _skipped(os.path.relpath(p, root)))
         return files
 
 
 def scan(root):
-    """Yield (date, rel_path, lineno, snippet) for every marker found."""
+    """Yield (date, rel_path, lineno, snippet) for every marker found. A date
+    the calendar does not have is the earliest there is, so it reads as due."""
     for path in tracked_files(root):
         try:
             with open(path, "r", encoding="utf-8", errors="ignore") as fh:
                 for lineno, line in enumerate(fh, 1):
-                    m = MARKER.search(line)
-                    if not m:
-                        continue
-                    try:
-                        when = datetime.date.fromisoformat(m.group(1))
-                    except ValueError:
-                        continue
-                    rel = os.path.relpath(path, root)
-                    yield when, rel, lineno, _snippet(line)
+                    for m in MARKER.finditer(line):
+                        said = _snippet(line)
+                        try:
+                            when = datetime.date.fromisoformat(m.group(1))
+                        except ValueError:
+                            when, said = datetime.date.min, f"({m.group(1)} is not a date) {said}"
+                        yield when, os.path.relpath(path, root), lineno, said
         except (OSError, UnicodeError):
             continue
 
@@ -85,6 +88,9 @@ def main(argv):
     strict = "--strict" in argv
     positional = [a for a in argv if not a.startswith("--")]
     root = positional[0] if positional else "."
+    if not os.path.isdir(root):
+        print(f"sunset-scan: {root} is not a folder", file=sys.stderr)
+        return 2
     today = datetime.date.today()
 
     due, upcoming = [], []

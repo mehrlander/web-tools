@@ -31,7 +31,6 @@ import hashlib
 import json
 import pathlib
 import re
-import subprocess
 import sys
 
 # TWO SOURCES FOR ONE FILE, and the split is forced rather than chosen.
@@ -52,11 +51,6 @@ STAMP = re.compile(r"^const BUILD = '([^']*)';$", re.M)
 BUILT = re.compile(r"^const BUILT = '([^']*)';$", re.M)
 REF = re.compile(r"^const REF = '([^']*)';$", re.M)
 MANIFEST = 'userscripts/builds.json'
-
-
-def current_branch() -> str:
-    return subprocess.run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], cwd=ROOT,
-                          capture_output=True, text=True, check=True).stdout.strip()
 
 
 def fn_name(lib: str) -> str:
@@ -81,7 +75,7 @@ def main() -> int:
     ap.add_argument('--match', action='append', required=True,
                     help='@match pattern; repeatable')
     ap.add_argument('--run-at', default='document-end')
-    ap.add_argument('--ref', help='branch to pin (default: the current one)')
+    ap.add_argument('--ref', default='main', help='branch to pin, for a preview (default: main; a session branch is deleted after its merge)')
     a = ap.parse_args()
 
     body = ROOT / 'userscripts' / 'lib' / f'{a.lib}.js'
@@ -99,7 +93,7 @@ def main() -> int:
               file=sys.stderr)
         return 1
 
-    ref = a.ref or current_branch()
+    ref = a.ref
     build = stamp_of(text)
     was = STAMP.search(text).group(1)
     # The build time only moves when the build id does. Re-running the generator

@@ -106,6 +106,10 @@ def tracked(root, exts):
 
 # ---------------------------------------------------------------- extraction
 
+# path -> why, for each file that could not be read as what its name says.
+UNREAD = {}
+
+
 def csv_fields(path):
     """Yield (field, cells, words) for each prose-bearing column."""
     try:
@@ -113,7 +117,8 @@ def csv_fields(path):
             rd = csv.DictReader(fh)
             rows = list(rd)
             names = rd.fieldnames or []
-    except Exception:
+    except (OSError, ValueError, csv.Error) as e:
+        UNREAD[path] = str(e)
         return
     if not rows:
         return
@@ -135,7 +140,8 @@ def json_fields(path):
     try:
         with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
-    except Exception:
+    except (OSError, ValueError) as e:
+        UNREAD[path] = str(e)
         return
     acc = defaultdict(lambda: [0, 0])
 
@@ -353,22 +359,26 @@ def main(argv):
     files = [f for f in tracked(root, exts) if not f.startswith(SKIP_PREFIX)]
     if prefixes:
         files = [f for f in files if any(f.startswith(p.rstrip("/")) for p in prefixes)]
+        if not files:
+            print(f"text-carriers: no data file under {', '.join(prefixes)}", file=sys.stderr)
+            return 2
     corpus = naming_corpus(root)
     reg = content_registry(root)
     vocab, alias, vocab_path = load_vocab(root, values.get("--vocab"))
 
-    carriers, fields = [], []
+    carriers, fields, unread, unread_supplied = [], [], [], 0
+    UNREAD.clear()
     for rel in sorted(files):
         full = os.path.join(root, rel)
-        try:
-            if rel.endswith(".csv"):
-                found = list(csv_fields(full))
-            elif rel.endswith(".json"):
-                found = list(json_fields(full))
+        read = csv_fields if rel.endswith(".csv") else json_fields if rel.endswith(".json") else md_fields
+        found = list(read(full))
+        if full in UNREAD:
+            # A supplied file is kept as it came, so only an authored one is a fault.
+            if (registry_mode(reg, rel) or {}).get("creation_mode", "") in ("supplied", "mechanical") or SUPPLIED_HINT.search("/" + rel):
+                unread_supplied += 1
             else:
-                found = list(md_fields(full))
-        except Exception:
-            continue
+                unread.append(rel)
+                print(f"text-carriers: {rel} could not be read: {UNREAD[full]}", file=sys.stderr)
         found = [(f, c, w) for f, c, w in found if c >= minc]
         if not found:
             continue
@@ -403,6 +413,8 @@ def main(argv):
                            "supplied": int(supplied), "declared": int(bool(namers)),
                            "standing": standing})
 
+    if unread_supplied:
+        print(f"text-carriers: {unread_supplied} supplied file(s) could not be read and are left out", file=sys.stderr)
     authored = [c for c in carriers if not c["supplied"]]
     # A .md is exempt from the naming check. The question "does anything name
     # this carrier" is about a data file that could be filed and forgotten; a
@@ -539,7 +551,9 @@ def main(argv):
         # avoid. Only a name nothing accounts for is a finding.
         bad = [f for f in fields
                if not f["supplied"] and f["standing"] == "off-vocabulary"]
-        if undeclared or bad:
+        if undeclared or bad or unread:
+            if unread:
+                print("\n%d authored file(s) could not be read." % len(unread))
             if undeclared:
                 print("\n%d authored carrier(s) nothing names." % len(undeclared))
             if bad:

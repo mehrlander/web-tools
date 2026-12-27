@@ -51,6 +51,11 @@ SKIP_DIRS = {".git", "node_modules", "dist", ".venv", "__pycache__", ".preview"}
 TEST_HINTS = ("/test/", "/tests/", ".test.", "_test.", "test_")
 
 
+# web-tools' tables with a row per file. Each names every file there is, so being
+# in one says nothing about whether anybody described the file.
+PER_FILE = {"harness.csv", "kits.csv", "components.csv", "tests.csv", "tests-authored.csv", "docs.csv"}
+
+
 def tracked_files(root):
     """Prefer git's file list (respects .gitignore); fall back to a walk."""
     try:
@@ -124,19 +129,28 @@ def main(argv):
 
     prose_corpus, test_corpus = [], []
     for f in files:
+        if os.path.basename(f) in PER_FILE:
+            continue
         if f.endswith(PROSE_EXT) or (f.endswith((".json", ".csv")) and "/docs/" in "/" + f) \
-                or os.path.basename(f) in ("CLAUDE.md", "docs.csv", "tests.csv"):
+                or os.path.basename(f) == "CLAUDE.md":
             prose_corpus.append(read(root, f))
         elif is_test(f):
             test_corpus.append(read(root, f))
     prose = "\n".join(prose_corpus)
     tests = "\n".join(test_corpus)
 
+    def whole(blob, name):
+        """Whether blob holds the name whole: my-index.js does not name index.js."""
+        at = blob.find(name)
+        while at >= 0:
+            before, after = blob[at - 1:at], blob[at + len(name):at + len(name) + 1]
+            if not (before.isalnum() or before in ("_", "-")) and not (after.isalnum() or after == "_"):
+                return True
+            at = blob.find(name, at + 1)
+        return False
+
     def hit(blob, f):
-        if f in blob:
-            return True
-        b = distinctive.get(f)
-        return bool(b) and b in blob
+        return any(whole(blob, n) for n in (f, distinctive.get(f)) if n)
 
     named = {f: hit(prose, f) for f in candidates}
     tested = {f: hit(tests, f) for f in candidates}
