@@ -1156,7 +1156,7 @@
           // file: fresh blocks lay out at their placeholder height for a frame,
           // so the caret and the selection were measured a line off, and blocks
           // above the fold kept the placeholder and moved the text under the
-          // reader. Correct first; kits/md-surface.js notes the cost.
+          // reader. Correct first.
           this.$refs.md.className = window.GuideRender.bodyClass() + ' min-h-full';
           this.mdReady = true;
         } catch (e) { fail(e, 'Rendered view unavailable: ' + (e?.message || e), 5000); }
@@ -2245,6 +2245,14 @@
         this._padFrom = start;
       },
 
+      // ONE DRAWING A KEY. The buffer reports each step of an edit (the words, the
+      // markers that go with them, the caret), and drawing at each cost a key up to
+      // a quarter of its time.
+      atOnce(edit) {
+        this._held = 1;
+        try { edit(); } finally { const asked = this._held > 1; this._held = 0; if (asked) this.paint(); }
+      },
+
       // `retry` is not a caller's parameter: it is how this defers itself once.
       // EVERY POSITION HERE IS MEASURED, off `getClientRects` on the painted
       // spans, and a hidden element measures zero, so a paint that runs while
@@ -2268,6 +2276,7 @@
       // no pins about half the time. Bounded, so a host that is hidden for
       // good costs three frames rather than a loop.
       paint(retry = 3) {
+        if (this._held) { this._held = 2; return; }
         if (this.before) {
           if (this.text === this._beforeText) return;
           this.before = null;
@@ -3791,16 +3800,16 @@
             : pinned ? ['[data-md-card-badge]'] : ['[data-md-card-badge]', '[data-md-card="' + this.cardInfo.i + '"]'],
           stale: pinned ? 'geometry' : true });
       },
-      // A card's source, both sides: { s, a, line } for GitHub's copy (O) and
+      // A card's source, both sides: { s, a } for GitHub's copy (O) and
       // the text now (N), each the span from its first entry to its last.
       cardSpans(i) {
         const run = window.MdSurface.cards(this.$refs.md)[i];
         if (!run) return null;
         const span = (src, key) => {
           const rs = run.map((e) => e[key]).filter(Boolean);
-          if (!rs.length) return { s: '', a: 0, line: 0 };
+          if (!rs.length) return { s: '', a: 0 };
           const a = Math.min(...rs.map((r) => r.start)), b = Math.max(...rs.map((r) => r.end));
-          return { s: src.slice(a, b).trimEnd(), a, line: src.slice(0, a).split('\n').length };
+          return { s: src.slice(a, b).trimEnd(), a };
         };
         return { O: span(this.fileBase || '', 'oldRange'), N: span(this.text, 'newRange') };
       },
@@ -4730,12 +4739,17 @@
      rows: 8.5rem, and the footer's 1.875rem more while it stands, important
      because the FAB then writes its own value on the launcher itself. With a
      sheet or the menu open the launcher goes behind it, except in a
-     walkthrough, whose dock it stands in. -->
+     walkthrough, whose dock it stands in.
+
+     NO CLASS HERE ASKS `:has()` OF THE BODY TO STYLE SOMETHING INSIDE IT. A
+     browser answers one by styling every element of the page again whenever any
+     node comes or goes: 2,700 of them in a long file, several times for each
+     letter typed. So the launcher is asked what stands beside it. -->
 <body class="h-dvh bg-base-200 text-base-content overscroll-none
              [--dictate-foot:env(safe-area-inset-bottom)] has-[[data-fab-bottom][aria-hidden=false]]:[--dictate-foot:0.375rem]
              [--fab-bottom:calc(env(safe-area-inset-bottom)+8.5rem)]
-             has-[[data-fab-standing-footer]]:[&_[data-fab-wrap]]:[--fab-bottom:calc(env(safe-area-inset-bottom)+10.375rem)]!
-             [html:not([data-look-open])_&:has([data-dictate-front])_[data-fab-wrap]]:z-40!">
+             [&_[data-fab-wrap]:has(~*_[data-fab-standing-footer])]:[--fab-bottom:calc(env(safe-area-inset-bottom)+10.375rem)]!
+             [html:not([data-look-open])_&_[data-dictate-front]~*_[data-fab-wrap]]:z-40!">
 
 <div x-data="dictate" x-cloak data-dictate-ui
      :data-dictate-pad="(padDrag || pinDrag) ? '' : null"
@@ -5021,8 +5035,8 @@
       <textarea x-ref="sink" tabindex="-1" rows="1" aria-hidden="true"
                 autocapitalize="sentences" autocomplete="off" spellcheck="true"
                 class="absolute top-0 left-0 w-px h-px opacity-0 pointer-events-none resize-none text-[16px] p-0 border-0"
-                @beforeinput="sinkBefore($event)" @input="sinkInput()" @keydown="sinkKey($event)"
-                @compositionstart="composing = true" @compositionend="composing = false; sinkInput()"
+                @beforeinput="atOnce(() => sinkBefore($event))" @input="atOnce(() => sinkInput())" @keydown="sinkKey($event)"
+                @compositionstart="composing = true" @compositionend="composing = false; atOnce(() => sinkInput())"
                 @blur="if (typing) stopTyping()"></textarea>
 
       <!-- A card's Info, as the house panel-tip (see openCardInfo): the note
@@ -5188,6 +5202,10 @@
            one. -->
 
     </div>
+    <!-- Last, so that the caret and the pins, which come and go after the
+         document, do not make it the last child and no longer the last by turns:
+         a `:last-child` rule had all of it styled again each time. -->
+    <div hidden></div>
 
   </div>
 

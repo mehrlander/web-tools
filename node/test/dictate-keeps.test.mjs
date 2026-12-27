@@ -664,3 +664,12 @@ test('spoken words land where the caret was left, on the marks they make, whatev
   while (page.canUndo) { page.undo(); asDrawn(at, {}, 'undone'); }
   assert.equal(page.text, TYPED);
 });
+
+test('what is drawn over the document has the browser style no more than itself', () => {
+  // The shape only, since nothing here lays out: node/render/scenarios/dictate-typing.mjs times it.
+  const body = /<body[^>]*class="([^"]*)"/.exec(PAGE)[1].split(/\s+/);
+  assert.deepEqual(body.filter((c) => /^has-\[.*\]:\[&[_>]|&:has\([^)]*\)[_>]/.test(c)), [], 'the body is not asked :has() for something inside it');
+  const box = window.document.createElement('div');
+  box.innerHTML = BODY;
+  assert.ok(!box.querySelector('[x-ref="layer"]').lastElementChild.querySelector('[x-ref="md"]'), 'the document is never the last child of the layer the caret goes into');
+});
