@@ -153,25 +153,11 @@ test('a tap on the mark opens the sessions under the row, covering nothing; a ca
   assert.equal(data.sessOpen, '', 'a second tap on the mark shuts it');
 });
 
-test('editSpots places each edit main still holds the old text of, by the share of words before it', () => {
-  const S = window.DocsHeld.editSpots;
-  assert.deepEqual(Array.from(S('a b c d e f g h i j', [{ from: 'f g', to: 'f x y' }]), (x) => Array.from(x)), [[0.5, 1, 2]]);
-  assert.deepEqual(Array.from(S('a b c', [{ from: 'q', to: 'r' }, { from: 'a', to: 'a' }])), [], 'not on main, or no change: no place');
-  assert.equal(data.spots.c1.length, 1, 'c1\'s two landed edits have no place; its held one does');
-  assert.ok(data.spots.c1[0][0] > 0.5, 'and it sits past the middle of main\'s text');
-});
-
-test('the size: main\'s words on the list\'s scale, a call\'s words out and in at its end', () => {
-  const big = data.barOf(row('c1')), small = data.barOf(row('c4'));
-  // c1: 2000 words on main; the widest row is 2000 plus a call's additions.
-  assert.ok(big.w > 95 && big.w <= 100, 'the widest row fills the bar');
-  assert.ok(Math.abs(small.w - 100 * 501 / data.barMax) < 0.2, 'a smaller document on the same scale');
+test('the size: main\'s words, with a call\'s words out and in in its tip', () => {
+  const big = data.mainSize(row('c1')), small = data.mainSize(row('c4'));
   assert.equal(big.text, '2k');
   assert.equal(small.text, '500');
-  assert.ok(big.del > 0 && big.add > 0 && Math.abs(big.kept + big.del + big.add - 100) < 0.2, 'kept, out and in fill the document');
   assert.match(big.tip, /^2,000 words on main; this call takes \d+ out and puts \d+ in$/);
-  assert.deepEqual(Array.from(big.segs, (x) => x.add), [false, true]);
-  assert.ok(big.segs[0].l < big.w - big.segs[0].w - big.segs[1].w, 'where the edit sits, not at the bar\'s end');
   const fig = rowEl('c1').querySelector('[data-docs-size]');
   assert.equal(fig.textContent.trim(), '2k', 'the row shows the size as a figure');
   assert.equal(fig.getAttribute('data-title-tip'), big.tip, 'the full count and the call\'s words are in its tip');

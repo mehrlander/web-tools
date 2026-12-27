@@ -39,7 +39,7 @@ export default async function (page) {
       } else {
         window.BranchBrief = {
           ...kit,
-          fetchBrief: async () => {
+          readBrief: async () => {
             if (mode === 'offline') throw new TypeError('Failed to fetch');
             throw Object.assign(new Error('GitHub Error ' + mode + ' (Rate Rem: 59)'), { status: +mode });
           },

@@ -6,7 +6,7 @@
 //     --out node/.preview/map-tables.png --full
 //
 // The sandbox blocks api.github.com, so the scenario serves the committed
-// registry pair, docs/vocabularies.csv, docs/text-fields.csv, the hub's
+// registry pair, docs/vocabularies.csv, the hub's
 // declaration, its CSV census and the drawn marks through a stubbed GH.get.
 // No token is set, so the view shows the hub's tables alone, which is what a
 // tokenless reader sees.
@@ -27,7 +27,7 @@ const ESTATE_COLUMNS = 'data/design/lineage/columns.csv';
 
 export default async function (page) {
   const files = {};
-  for (const f of ['docs/registries.csv', 'docs/properties.csv', 'docs/vocabularies.csv', 'docs/text-fields.csv',
+  for (const f of ['docs/registries.csv', 'docs/properties.csv', 'docs/vocabularies.csv',
     'data/csv-census.csv', '.web-tools.json', ...['id', 'label', 'locator', 'value'].map(p => `docs/favicons/primitives/${p}.svg`)])
     files[f] = await page.evaluate(p => fetch('../../' + p).then(r => r.text()), f);
   const estate = process.env.TABLES_ESTATE;
