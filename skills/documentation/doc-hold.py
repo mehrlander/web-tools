@@ -178,20 +178,24 @@ def target_key(rel):
     return (m.group(1), m.group(2) or "", m.group(3)) if m else None
 
 
+def document(rel):
+    """(repo, path) of the document a record is on, whatever branch it names, or None."""
+    t = target_key(rel)
+    return t and (t[0], t[2])
+
+
 def same_target(rel, releases, rid):
     """Ids of other active (`held`) releases targeting the same `(repo, path)`."""
-    t = target_key(rel)
-    if not t:
+    want = document(rel)
+    if not want:
         return []
-    want = (t[0], t[2])
     out = []
     for oid, text in sorted(releases.items()):
         try:
             o = json.loads(text)
         except ValueError:
             continue
-        ot = target_key(o)
-        if (o.get("id") or oid) != rid and o.get("status") == "held" and ot and (ot[0], ot[2]) == want:
+        if (o.get("id") or oid) != rid and o.get("status") == "held" and document(o) == want:
             out.append(o.get("id") or oid)
     return out
 
@@ -330,6 +334,15 @@ def blob_sha_at(top, ref, rel):
     r = git(top, "rev-parse", "-q", "--verify", f"{resolved}:{rel}", check=False)
     sha = r.stdout.decode().strip()
     return sha if r.returncode == 0 and re.fullmatch(r"[0-9a-f]{40}", sha) else ""
+
+
+def fetch_main(d):
+    """Bring a checkout's origin/main up to date before a document is read from
+    it, or say on stderr that it is read as last fetched."""
+    r = git(d, "fetch", "-q", "origin", "main", check=False)
+    if r.returncode:
+        why = (r.stderr.decode("utf-8", "replace").strip().splitlines() or ["no reason given"])[-1]
+        print(f"note: could not fetch main in {d}, so its documents are read as last fetched: {why}", file=sys.stderr)
 
 
 def text_at_base(file_path, ref):
@@ -871,6 +884,83 @@ def apply_edits_to_text(base_text, edits, decisions=None, keep_indices=None, fit
     return out, applied, already_applied, None
 
 
+def base_text(file_path, ref, text):
+    """(text, None) of a document at `ref`, fetched first, or (None, "new"), to
+    work a draft's edits out against. Stops where `ref` changed the document
+    since this branch was cut and `text` has not taken the change in: the draft
+    would hold an edit that puts the older wording back."""
+    top, _, rel = repo_info(file_path)
+    if ref == "main":
+        fetch_main(top)
+    old, status = text_at_base(file_path, ref)
+    if old is None:
+        return old, status
+    r = git(top, "merge-base", "HEAD", resolve_ref(top, ref), check=False)
+    if r.returncode:
+        print(f"note: no common commit with {ref} is in this checkout, so whether {rel} is behind it was not checked", file=sys.stderr)
+        return old, None
+    was = UC.read_at(top, r.stdout.decode().strip(), rel, git=git)
+    lines = lambda x: {l.strip() for l in x.splitlines() if l.strip()}
+    O, W, N = lines(old), lines((was or b"").decode("utf-8", "replace")), lines(text)
+    if was is not None and ((O - W) - N or (W - O) & N):
+        sys.exit(f"doc-hold: {rel} changed on {ref} since this branch was cut, and this copy does not have the change, so the "
+                 f"draft would put the older wording back. Merge {ref} into the branch first")
+    return old, None
+
+
+def placeable(old, new, found):
+    """The edits `found` between two copies of a document where they can be put
+    back on `old`, else the same change as edits that can. UC.edits anchors an
+    added block on its neighbour alone, which may stand twice in the document
+    or anchor another edit; here each change takes in unchanged blocks until it
+    has one place, and two that meet become one."""
+    same = lambda es: UC.blocks(apply_edits_to_text(old, es)[0]) == UC.blocks(new)
+    if same(found):
+        return found
+    A, B = UC.tight_blocks(old), UC.tight_blocks(new)
+    parts = []
+    for op, i, k, j, m in difflib.SequenceMatcher(a=[x for x, _ in A], b=[x for x, _ in B], autojunk=False).get_opcodes():
+        if op == "replace" and k - i == m - j:
+            parts += [[i + x, i + x + 1, j + x, j + x + 1] for x in range(k - i)]
+        elif op != "equal":
+            parts.append([i, k, j, m])
+    n = 0
+    while n < len(parts):
+        i, k, j, m = parts[n]
+        if n and parts[n - 1][1] >= i and (i == k or parts[n - 1][1] > i):
+            parts[n - 1:n + 1] = [[parts[n - 1][0], k, parts[n - 1][2], m]]
+            n -= 1
+        elif i < k and j < m and len(spans_in_text(old, UC.joined(A[i:k]))) == 1:
+            n += 1
+        elif n and parts[n - 1][1] == i:   # it grows into the change before it
+            parts[n - 1:n + 1] = [[parts[n - 1][0], k, parts[n - 1][2], m]]
+            n -= 1
+        elif i:
+            parts[n] = [i - 1, k, j - 1, m]
+        elif n + 1 < len(parts) and parts[n + 1][0] == k:
+            parts[n:n + 2] = [[i, parts[n + 1][1], j, parts[n + 1][3]]]
+        elif k < len(A):
+            parts[n] = [i, k + 1, j, m + 1]
+        else:
+            break
+    wider = [{"from": UC.joined(A[i:k]), "to": UC.joined(B[j:m])} for i, k, j, m in parts]
+    if not same(wider):
+        sys.exit("doc-hold: the changes to this document cannot be written as edits that apply would put back. Draft it in parts")
+    return wider
+
+
+def unheld_changes(old, new):
+    """What differs between two copies of a list beside its entries' text and
+    note, which are all an edit to a list holds."""
+    items = lambda x: {e["id"]: e for e in json.loads(x).get("items") or [] if isinstance(e, dict) and e.get("id")}
+    a, b = items(old), items(new)
+    out = [f"{i} is added" for i in b if i not in a] + [f"{i} is removed" for i in a if i not in b]
+    for i in a.keys() & b.keys():
+        keys = sorted(k for k in {*a[i], *b[i]} - UC.ENTRY_FIELDS if a[i].get(k) != b[i].get(k))
+        out += [f"{', '.join(keys)} of {i}"] if keys else []
+    return sorted(out)
+
+
 def cmd_draft(argv):
     argv, session = UC.flag(argv, "--session")
     argv, slug = UC.flag(argv, "--slug")
@@ -892,13 +982,11 @@ def cmd_draft(argv):
     if not slug_repo:
         sys.exit(f"doc-hold: could not determine owner/repo for {top}")
     base_ref = base or "main"
-    session = session or os.environ.get("CLAUDE_CODE_SESSION_ID", "")[:8] or "00000000"
+    session = session or os.environ.get("CLAUDE_CODE_SESSION_ID", "")[:8]
     doc_slug = slug or re.sub(r"[^a-z0-9-]+", "-", file_path.stem.lower()).strip("-") or "doc"
     new_text = file_path.read_text(encoding="utf-8").replace("\r\n", "\n")
-    old_text, status = text_at_base(file_path, base_ref)
-    is_new = force_new or status == "new"
-    if not is_new and old_text is None:
-        sys.exit(f"doc-hold: could not read {rel} at {base_ref}: {status}")
+    old_text, _ = (None, None) if force_new else base_text(file_path, base_ref, new_text)
+    is_new = old_text is None
     fref = f"{slug_repo}@{branch}:{rel}" if branch else f"{slug_repo}:{rel}"
     obj = {
         "schema": SCHEMA,
@@ -908,6 +996,9 @@ def cmd_draft(argv):
         "file": fref,
         "base": base_ref,
     }
+    bad = [x for x in check(obj) if x.startswith(("session ", "slug "))]
+    if bad:
+        sys.exit(f"doc-hold: {'; '.join(bad)}. Name it with --{bad[0].split()[0]}: hold takes no other form")
     if why:
         obj["why"] = why
     if about:
@@ -922,11 +1013,16 @@ def cmd_draft(argv):
         if sha:
             obj["base_blob_sha"] = sha
         try:
-            found = UC.list_edits(old_text, new_text) if rel.endswith(".json") else UC.edits(old_text, new_text)
+            found = (UC.list_edits(old_text, new_text) if rel.endswith(".json") else
+                     placeable(old_text, new_text, UC.edits(old_text, new_text)))
+            beside = unheld_changes(old_text, new_text) if rel.endswith(".json") else []
         except ValueError as e:
             sys.exit(f"doc-hold: {e}")
+        beside = f"a hold carries an entry's text and note alone, so it leaves out: {'; '.join(beside)}" if beside else ""
         if not found:
-            sys.exit(f"doc-hold: no change between {rel} and {base_ref}")
+            sys.exit(f"doc-hold: no change between {rel} and {base_ref}" + (f" in an entry's text or note; {beside}" if beside else ""))
+        if beside:
+            print(f"note: {beside}", file=sys.stderr)
         obj["edits"] = found
     text_out = json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
     if out_file:
@@ -957,10 +1053,33 @@ def draft_id(draft):
     return f"{session}-{slug}" if session and slug else None
 
 
-def commit_draft(draft, runs_before, store_dir):
+def said_in(d):
+    """What a session wrote on a draft's critic runs: {place: words}, for each
+    fault answered, change that answers one, and note."""
+    out = {}
+    for n, run in enumerate((d.get("review") or {}).get("runs") or [], 1):
+        out[f"the note on run {n}"] = run.get("note")
+        out.update({f"the answer to {n}.{j}": [x.get("answer"), x.get("why")] for j, x in enumerate(run.get("trips") or [], 1) if x.get("answer")})
+        out.update({f"what {n}.c{j} answers": x.get("answers") for j, x in enumerate(run.get("changes") or [], 1)})
+    return {k: v for k, v in out.items() if v}
+
+
+def lacks(have, there):
+    """What the draft `there` holds that `have` does not: a run, or what a
+    session wrote on one."""
+    runs = lambda d: (d.get("review") or {}).get("runs") or []
+    mine = [x.get("report") for x in runs(have)]
+    out = [f"run {n}" for n, x in enumerate(runs(there), 1) if x.get("report") not in mine]
+    kept = said_in(have)
+    return out or [k for k, v in said_in(there).items() if kept.get(k) != v]
+
+
+def commit_draft(draft, before, store_dir, recorded=True):
     """Commit the draft to doc-drafts/<id>.json on the store's main. Refuses,
-    writing nothing, when the committed draft holds runs this one lacks: a
-    second session recorded since this draft was pulled."""
+    writing nothing, when the committed draft is another document's, or holds
+    what `before`, the draft as this command read it, lacks: a second session
+    wrote on it since it was pulled. With `recorded` false the command only
+    answered a run, and a draft that was never committed stays local."""
     rid = draft_id(draft)
     if not rid:
         print("warning: draft has no session and slug; not committed", file=sys.stderr)
@@ -970,16 +1089,27 @@ def commit_draft(draft, runs_before, store_dir):
     except SystemExit as e:
         print(f"warning: draft not committed: {e}", file=sys.stderr)
         return None
-    there = store.draft(rid)
-    n_there = len(((there or {}).get("review") or {}).get("runs") or [])
-    if n_there > runs_before:
-        sys.exit(f"doc-hold: {store.draft_at(rid)} holds {n_there} run(s) and this draft held {runs_before}; "
-                 f"run pull {rid} and record the run again")
+    if not recorded and store.draft(rid) is None:
+        return None
     n = len(draft["review"]["runs"])
-    store.write(store.draft_at(rid), json.dumps(draft, indent=2, ensure_ascii=False) + "\n",
-                f"doc draft {rid}: run {n}")
-    print(f"committed: {store.draft_at(rid)} (run {n})")
-    return store.draft_at(rid)
+
+    def build():
+        there = store.draft(rid) or {}
+        if there and document(there) != document(draft):
+            sys.exit(f"doc-hold: the name {rid} is taken by a draft of {there.get('file')}; give this one another `slug`, "
+                     "with draft --slug or in the draft file")
+        runs = [len((d.get("review") or {}).get("runs") or []) for d in (there, before)]
+        if runs[0] > runs[1]:
+            sys.exit(f"doc-hold: {store.draft_at(rid)} holds {runs[0]} run(s) and this draft held {runs[1]}; "
+                     f"run pull {rid} and record the run again")
+        if lost := lacks(before, there):
+            sys.exit(f"doc-hold: {store.draft_at(rid)} holds what this draft lacks ({', '.join(lost)}); pull {rid} into "
+                     "another file with -o, and record this again there")
+        return ({store.draft_at(rid): json.dumps(draft, indent=2, ensure_ascii=False) + "\n"},
+                f"doc draft {rid}: run {n}" + ("" if recorded else " answered"), store.draft_at(rid))
+    at = store.transact(build)
+    print(f"committed: {at} (run {n}{'' if recorded else ', its answers'})")
+    return at
 
 
 def cmd_pull(argv, store_dir):
@@ -992,12 +1122,33 @@ def cmd_pull(argv, store_dir):
     if d is None:
         sys.exit(f"doc-hold: no committed draft {store.draft_at(rid)}")
     out = Path(out_file or f"{rid}.json")
+    said = lambda x: [e["why"] for e in x.get("edits") or [] if e.get("why")]
+    try:
+        here = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
+        lost = lacks(d, here) + [f"the line {w!r}" for w in said(here) if w not in said(d)]
+    except (ValueError, AttributeError):
+        lost = ["a file that is no draft"]
+    if lost:
+        sys.exit(f"doc-hold: {out} holds what the committed draft lacks ({', '.join(lost)}), so it was not written over; "
+                 "pull into another file with -o")
     out.write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     runs = (d.get("review") or {}).get("runs") or []
     print(f"wrote {out} ({len(runs)} run(s), last {runs[-1].get('verdict') if runs else 'none'})")
 
 
 def cmd_review(argv, store_dir=None):
+    words = [a for a in UC.flag(argv, "--base")[0][2:] if a != "--local"]
+    if len(words) == 2 and not words[1].startswith("--"):
+        # The report comes on standard input. It is kept beside the draft until
+        # it is recorded, so a refusal or a failed push does not lose it.
+        kept = Path(words[0] + ".report.txt")
+        kept.write_text(sys.stdin.read(), encoding="utf-8")
+        try:
+            cmd_review([*argv, str(kept)], store_dir)
+        except SystemExit as e:
+            sys.exit(f"{e}\nThe critic's report is kept in {kept}; record it with: doc-hold.py review {words[0]} {words[1]} {kept}")
+        kept.unlink()
+        return
     argv, base_ref = UC.flag(argv, "--base")
     local = "--local" in argv or os.environ.get("DOC_DRAFTS_LOCAL") == "1"
     argv = [a for a in argv if a != "--local"]
@@ -1011,7 +1162,7 @@ def cmd_review(argv, store_dir=None):
     draft_path = Path(argv[2])
     draft = json.loads(draft_path.read_text(encoding="utf-8")) if draft_path.exists() else {}
     runs = (draft.get("review") or {}).get("runs") or []
-    recorded, runs_before = False, len(runs)
+    recorded, before = False, PR.copy(draft)
     warn = lambda lines: [print("warning: " + x, file=sys.stderr) for x in lines]
 
     if argv[3] == "--kept":
@@ -1038,7 +1189,7 @@ def cmd_review(argv, store_dir=None):
     elif UC.is_list(draft) or argv[3].endswith(".json"):
         raw = Path(argv[3]).read_text(encoding="utf-8").replace("\r\n", "\n")
         ref = base_ref or draft.get("base") or "main"
-        old, why = text_at_base(argv[3], ref)
+        old, why = base_text(argv[3], ref, raw)
         if old is None:
             sys.exit(f"doc-hold: could not read {argv[3]} at {ref}: {why}")
         top, _, rel = repo_info(argv[3])
@@ -1062,7 +1213,6 @@ def cmd_review(argv, store_dir=None):
                 print(block)
             return
         report = Path(argv[4]).read_text(encoding="utf-8") if len(argv) > 4 else sys.stdin.read()
-        runs_before = len(runs)
         UC.add_run(draft, text, report, spans=None if missing or not ids else spans)
         runs = draft["review"]["runs"]
         runs[-1]["source"] = source_of(argv[3], raw)
@@ -1076,14 +1226,14 @@ def cmd_review(argv, store_dir=None):
         if draft.get("new"):
             draft["content"] = text
         else:
-            old, why = text_at_base(argv[3], ref)
+            old, why = base_text(argv[3], ref, text)
             if old is None:
                 sys.exit(f"doc-hold: could not read {argv[3]} at {ref}: {why}")
             sha = blob_sha_at(top, ref, rel)
             if sha:
                 draft["base_blob_sha"] = sha
             try:
-                dropped = UC.refresh_edits(draft, UC.edits(old, text))
+                dropped = UC.refresh_edits(draft, placeable(old, text, UC.edits(old, text)))
             except ValueError as e:
                 sys.exit(f"doc-hold: {e}")
             warn(f"edit {k} matched no edit now and was dropped" for k in dropped)
@@ -1104,7 +1254,6 @@ def cmd_review(argv, store_dir=None):
         report = Path(argv[4]).read_text(encoding="utf-8") if len(argv) > 4 else sys.stdin.read()
         if not runs:
             warn(UC.wrap_warnings(draft, text, spans))
-        runs_before = len(runs)
         UC.add_run(draft, text, report, spans=None if missing or not spans else spans)
         runs = draft["review"]["runs"]
         runs[-1]["source"] = source_of(argv[3], text)
@@ -1112,9 +1261,13 @@ def cmd_review(argv, store_dir=None):
         warn(UC.tag_warnings(runs[-1], len(runs), text))
         shown = [(n, r) for n, r in enumerate(runs, 1)][-2:]
 
+    # A run goes to main first, so a refusal leaves the draft as it was pulled;
+    # an answer to one is kept here first, since nothing else holds it.
     if recorded and not local:
-        commit_draft(draft, runs_before, store_dir)
+        commit_draft(draft, before, store_dir)
     draft_path.write_text(json.dumps(draft, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if not recorded and not local:
+        commit_draft(draft, before, store_dir, recorded=False)
     for n, r in shown:
         print("\n".join(UC.run_lines(r, n)))
         nxt = runs[n] if n < len(runs) else None
@@ -1258,6 +1411,18 @@ def check_wording(r, existing, rid, replaces):
                  "owner reads on them: why DRAFT N \"<line>\" [N \"<line>\" ...]")
 
 
+def name_free(store, r, rid, gone):
+    """The held documents already under the name `rid`, which holding `r` again
+    replaces, beside those in `gone`. Exits where one is of another file: the
+    session used the name before, and that document would be closed by this."""
+    same = [h for h in store.named(rid) if h.get("status") == "held" and h.get("id") not in gone]
+    other = next((h for h in same if document(h) != document(r)), None)
+    if other:
+        sys.exit(f"doc-hold: the name {rid} is taken by {other['id']}, on {other.get('file')}. Give this draft another `slug`, "
+                 f"with draft --slug or in the draft file; where the document moved, pass --replaces {other['id']}")
+    return same
+
+
 def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role=None):
     """`hold` on a converted store: each edit goes to one proposition. A
     document --replaces names keeps its number and its entry, with the next
@@ -1267,7 +1432,6 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role
         sys.exit("doc-hold: --role is a new proposition's, with --new-proposition; proposition role N NAME changes one already filed")
     filed_by = store.role_named(role) if role else store.role_held()
     rid, target = f"{r['session']}-{r['slug']}", target_key(r)
-    where = lambda h: (lambda t: t and (t[0], t[2]))(target_key(h))
 
     def build():
         now = UC.stamp()
@@ -1278,7 +1442,7 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role
             if not hit:
                 sys.exit(f"doc-hold: --replaces {x}: no held release with that id")
             gone += [h for h in hit if h["id"] not in {g["id"] for g in gone}]
-        gone += [h for h in store.named(rid) if h.get("status") == "held" and h["id"] not in {g["id"] for g in gone}]
+        gone += name_free(store, r, rid, {g["id"] for g in gone})
         old = [h["id"] for h in gone if "proposition" not in h]
         if old:
             sys.exit(f"doc-hold: {', '.join(old)} is still in the old store; run convert-propositions.py again first")
@@ -1309,7 +1473,7 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role
         if len(use) + bool(new_title or new_why) > 1 and (loose or not n_edits):
             sys.exit(f"doc-hold: {'edit(s) ' + ', '.join(map(str, loose)) if loose else 'a new document'} would go under "
                      f"several propositions ({', '.join(use + ([new_title] if new_title else []))}); an edit belongs to one, "
-                     "so name one with --matter, or list each edit's in the draft's `matters`")
+                     "so name one with --proposition, or list each edit's in the draft's `matters`")
         try:
             q, touched = MT.assign(q, ms, use, new_title, new_why, now)
         except ValueError as e:
@@ -1319,7 +1483,7 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role
         if twice:
             sys.exit(f"doc-hold: edit(s) {', '.join(map(str, twice))} fall under several propositions "
                      f"({', '.join(sorted(set().union(*(cover[k] for k in twice))))}); an edit belongs to one, so name it "
-                     "with --matter, or list each edit's in the draft's `matters`")
+                     "with --proposition, or list each edit's in the draft's `matters`")
         bad = check(q)
         if bad:
             sys.exit("doc-hold: " + "; ".join(bad))
@@ -1345,8 +1509,8 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role
             doc = {"status": "held", "draft": 1, "created": now, "updated": now,
                    **{k: v for k, v in doc.items() if k not in ("status", "draft", "created", "updated", "closed", "was")}}
             spot = next((h["proposition"]["document"] for h in gone
-                         if h["proposition"]["n"] == p["n"] and where(h) == where(q)), None)
-            other = [i for i, d in enumerate(p["documents"], 1) if d["status"] == "held" and i != spot and where(d) == where(q)]
+                         if h["proposition"]["n"] == p["n"] and document(h) == document(q)), None)
+            other = [i for i, d in enumerate(p["documents"], 1) if d["status"] == "held" and i != spot and document(d) == document(q)]
             if other:
                 sys.exit(f"doc-hold: proposition {p['n']} already holds {target[0]}:{target[2]} as {p['n']}-{other[0]}; "
                          f"pass --replaces {p['n']}-{other[0]}, carrying its other edits")
@@ -1385,7 +1549,7 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role
         files = store.prop_files(changed.values(), ids)
         msg = "; ".join(f"proposition {n}: " + ("draft " + str(changed[n]["documents"][i - 1]["draft"]) + " of" if
                         changed[n]["documents"][i - 1]["draft"] > 1 else "held") + f" {n}-{i}" for n, i in placed.values()) + f" ({rid})"
-        if store.draft(rid) is not None:
+        if document(store.draft(rid) or {}) == document(r):
             files[store.draft_at(rid)] = None
             msg += f"; draft {store.draft_at(rid)} removed"
         return files, msg + about_trailer(r), (changed, list(placed.values()), started)
@@ -1405,7 +1569,7 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role
 def say_animals(ps):
     for p in ps:
         print(f"Animal: {p['animal']} for proposition {p['n']}" if p.get("animal") else
-              f"Animal: none for proposition {p['n']}, since every one is an open proposition's. Once some close: matter animals")
+              f"Animal: none for proposition {p['n']}, since every one is an open proposition's. Once some close: proposition animals")
 
 
 def cmd_hold(argv, store_dir):
@@ -1427,6 +1591,9 @@ def cmd_hold(argv, store_dir):
     if not (r.get("review") or {}).get("runs"):
         sys.exit("doc-hold: run peeves-critic and record review DRAFT FILE REPORT before holding")
     last = r["review"]["runs"][-1]
+    if last.get("verdict") == "unknown" and not str(last.get("note") or "").strip():
+        sys.exit("doc-hold: the latest peeves-critic report could not be read as a pass or a fail. Read it: where the critic "
+                 "passed the text, say so with review DRAFT --note TEXT, and otherwise record another run")
     if last.get("verdict") == "fail" and not str(last.get("note") or "").strip():
         sys.exit("doc-hold: the latest peeves-critic run failed. Fix the trips and record a passing run, "
                  "or say why the release stands as it is with review DRAFT --note TEXT")
@@ -1493,6 +1660,7 @@ def cmd_hold(argv, store_dir):
         closing[store.at(old_id)] = json.dumps(old_obj, indent=2, ensure_ascii=False) + "\n"
 
     check_wording(r, existing, rid, replaces)
+    name_free(store, r, rid, replaces)
 
     prev = json.loads(store.read(f"{rid}.json") or "{}")
     r = {
@@ -1515,7 +1683,7 @@ def cmd_hold(argv, store_dir):
             if st != m.get("status"):
                 touched[mid] = {**m, "status": st, "updated": UC.stamp()}
     msg += "; matter " + ", ".join(sorted(touched))
-    drafted = {store.draft_at(rid): None} if store.draft(rid) is not None else {}
+    drafted = {store.draft_at(rid): None} if document(store.draft(rid) or {}) == document(r) else {}
     if drafted:
         msg += f"; draft {store.draft_at(rid)} removed"
     msg += about_trailer(r)
@@ -1792,7 +1960,7 @@ class Refit:
         self.key = t if t and not t[1] and not UC.is_list(r) else None
         self.dir = self.key and find_checkout(t[0], [Path(store.repo).resolve().parent, Path.cwd().parent])
         if self.dir:
-            git(self.dir, "fetch", "-q", "origin", "main", check=False)
+            fetch_main(self.dir)
             self.main = main_text_of(r, [], {t[0]: self.dir})
 
     def run(self, props):
@@ -2158,7 +2326,7 @@ def stats_lines(st):
         pct = f", {st['net'] / st['before'] * 100:+.1f}%" if st["before"] else ""
         head += f" grows from {st['before']:,} to {st['after']:,} words ({st['net']:+}{pct})" if st["net"] >= 0 \
             else f" shrinks from {st['before']:,} to {st['after']:,} words ({st['net']:+}{pct})"
-    out = [head, "", "| Edit | Matter | Removed | Added | Net |", "| --- | --- | ---: | ---: | ---: |"]
+    out = [head, "", "| Edit | Proposition | Removed | Added | Net |", "| --- | --- | ---: | ---: | ---: |"]
     for x in st["edits"]:
         out.append(f"| E{x['edit']} {lead(x)} | {', '.join(x['matters']) or '-'} "
                    f"| {x['removed']} | {x['added']} | {x['net']:+} |")
@@ -2213,11 +2381,32 @@ def find_checkout(slug, roots):
     return None
 
 
-def release_findings(r, main_text, store_cover=None):
+def unplaced(r, main_text, checkout=None):
+    """What keeps the edits of `r` from being applied to its document as main
+    has it, by the rule `apply` goes by, with the same refit from the
+    document's history in `checkout`; [] where nothing does."""
+    edits = r.get("edits") or []
+    if UC.is_list(r):
+        try:
+            items = {x["id"]: x for x in json.loads(main_text).get("items") or [] if isinstance(x, dict) and x.get("id")}
+        except (ValueError, AttributeError):
+            return ["the list is not JSON"]
+        differs = lambda e, side: UC.entry_base_errors({**r, "edits": [{**e, "from": e.get(side)}]}, items)
+        return [x.replace("edits[0]", f"edits[{i}]") for i, e in enumerate(edits) if differs(e, "to") for x in differs(e, "from")]
+    fit = lambda e: refit_from(e, past_texts(checkout, "origin/main", target_key(r)[2]), main_text) if checkout else None
+    one = lambda ks: apply_edits_to_text(main_text, edits, None, ks, fit)[3]
+    bad = {k: x for k in range(1, len(edits) + 1) if (x := one([k - 1]))}
+    gone = [k for k, x in bad.items() if "missing" in x]
+    return ([f"edits {', '.join(map(str, gone))} no longer match the text"] if gone else []) + [
+        x for k, x in bad.items() if k not in gone] + ([x] if not bad and (x := one(None)) else [])
+
+
+def release_findings(r, main_text, store_cover=None, checkout=None):
     """What a reviewer should know about a held release before reading it:
     its critic verdict, matter coverage, whether it still applies to main,
     and whether it removes headings or much of the document. `main_text` is
-    the document on main, None when unread, or "" when absent."""
+    the document on main, None when unread, or "" when absent; `checkout`
+    holds its history."""
     out = []
     runs = (r.get("review") or {}).get("runs") or []
     v = runs[-1].get("verdict") if runs else None
@@ -2243,13 +2432,13 @@ def release_findings(r, main_text, store_cover=None):
     elif not main_text:
         out.append("main: the document is gone")
     else:
-        gone = [k for k, e in enumerate(edits, 1) if (e.get("from") or "") not in main_text]
-        if gone:
-            out.append("main: edits " + ", ".join(map(str, gone)) + " no longer match the text")
+        out += ["main: " + x for x in unplaced(r, main_text, checkout)]
+        if wording_on_main(r, main_text):
+            out.append("main: the wording is already there")
     lost = []
     for e in edits:
-        to = e.get("to") or ""
-        lost += [h for h in HEADING.findall(e.get("from") or "") if h not in to]
+        to = side_text(e.get("to"))
+        lost += [h for h in HEADING.findall(side_text(e.get("from"))) if h not in to]
     if lost:
         out.append(f"scope: changes or removes {len(lost)} heading(s): " + "; ".join(h.strip()[:40] for h in lost[:6])
                    + (" …" if len(lost) > 6 else ""))
@@ -2274,7 +2463,7 @@ def cmd_check(argv, store_dir):
         for rel in m.get("releases") or []:
             got = cover.setdefault(rel.get("id"), set())
             got |= set(rel["edits"]) if "edits" in rel else {0}
-    rows = []
+    rows, cache = [], {}
     for rid, raw in sorted(store.releases("").items()):
         try:
             r = json.loads(raw)
@@ -2282,17 +2471,11 @@ def cmd_check(argv, store_dir):
             continue
         if (ids and rid not in ids) or (not ids and r.get("status") != "held"):
             continue
-        t = target_key(r)
-        main_text = None
-        d = find_checkout(t[0], roots) if t else None
-        if d:
-            ref = resolve_ref(str(d), "main")
-            got = git(d, "show", f"{ref}:{t[2]}", check=False)
-            main_text = got.stdout.decode("utf-8", "replace") if got.returncode == 0 else ""
+        main_text = main_text_of(r, roots, cache)
         sc = cover.get(rid)
         if sc and 0 in sc:
             sc = set(range(0, len(r.get("edits") or []) + 1))
-        rows.append({"id": rid, "file": r.get("file"), "findings": release_findings(r, main_text, sc)})
+        rows.append({"id": rid, "file": r.get("file"), "findings": release_findings(r, main_text, sc, cache.get((document(r) or [""])[0]))})
     if as_json:
         print(json.dumps(rows, indent=2, ensure_ascii=False))
         return
@@ -2305,18 +2488,22 @@ def cmd_check(argv, store_dir):
 
 
 def main_text_of(r, roots, cache):
-    """The held document's text on main from a local checkout: None when no
-    checkout is found, "" when the document is absent."""
+    """The held document's text on main from a local checkout, fetched once and
+    kept in `cache` by repository: None when no checkout is found or git could
+    not read it, which is said on stderr, "" when the document is absent."""
     t = target_key(r)
     if not t:
         return None
     if t[0] not in cache:
-        cache[t[0]] = find_checkout(t[0], roots)
+        cache[t[0]] = d = find_checkout(t[0], roots)
+        if d:
+            fetch_main(d)
     d = cache[t[0]]
-    if not d:
+    try:
+        return d and (UC.read_at(d, resolve_ref(str(d), "main"), t[2], git=git) or b"").decode("utf-8", "replace")
+    except SystemExit as e:
+        print(f"note: {t[0]}:{t[2]} was not read: {e}", file=sys.stderr)
         return None
-    got = git(d, "show", f"{resolve_ref(str(d), 'main')}:{t[2]}", check=False)
-    return got.stdout.decode("utf-8", "replace") if got.returncode == 0 else ""
 
 
 def wording_on_main(r, main_text, ks=None):
@@ -2380,8 +2567,10 @@ def matter_findings(m, holds, main_of, days, now):
 
 def cmd_orphans(argv, store_dir):
     """Open matters that may be orphaned: every covered hold decided, no
-    hold at all after --days N (default 7), or held wording already on main. Reads each document from
-    a local checkout's origin/main, as check does."""
+    hold at all after --days N (default 7), or held wording already on main; and
+    the drafts in doc-drafts/ last reviewed that long ago, or that main has
+    overtaken. Reads each document from a local checkout's origin/main, as
+    check does."""
     from datetime import datetime, timezone
     as_json = "--json" in argv
     argv = [a for a in argv if a != "--json"]
@@ -2404,15 +2593,30 @@ def cmd_orphans(argv, store_dir):
             continue
         f = matter_findings(m, holds, lambda r: main_text_of(r, roots, cache), days, now)
         rows.append({"id": mid, "title": m.get("title"), "findings": f})
+    # A draft the critic read and nobody held: no list shows it.
+    drafts = []
+    for name, text in sorted(folder_files(store.repo, store.drafts_path).items()):
+        d = UC.parsed(text, f"{store.drafts_path}/{name}")
+        run = ((d.get("review") or {}).get("runs") or [{}])[-1]
+        since = parse_stamp(run.get("at"))
+        age = (now - since).days if since else None
+        main_text = main_text_of(d, roots, cache)
+        f = [f"not held: last run {run.get('verdict', 'none')}, {'?' if age is None else age} day(s) ago"]
+        if main_text and wording_on_main(d, main_text):
+            f.append("its wording is on main")
+        elif main_text:
+            f += ["the document is there already"] if d.get("new") else unplaced(d, main_text, cache[target_key(d)[0]])
+        if age is None or age >= days or len(f) > 1:
+            drafts.append({"id": name[:-5], "draft": True, "title": d.get("summary") or "", "file": d.get("file"), "findings": f})
     if as_json:
-        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        print(json.dumps(rows + drafts, indent=2, ensure_ascii=False))
         return
     flagged = [x for x in rows if x["findings"]]
-    for x in flagged:
-        print(f"{x['id']}  ({x['title']})")
+    for x in flagged + drafts:
+        print(f"{x['id']}  ({x['file'] if 'draft' in x else x['title']})")
         for f in x["findings"]:
             print(f"    {f}")
-    print(f"{len(flagged)} of {len(rows)} open proposition(s) flagged")
+    print(f"{len(flagged)} of {len(rows)} open proposition(s) flagged" + (f"; {len(drafts)} draft(s) in {store.drafts_path}/ not held" if drafts else ""))
 
 
 def cmd_matter(argv, store_dir):
@@ -2778,16 +2982,33 @@ def current_names(argv):
     return [COMMAND_NAMES.get(a, a) if i == 1 else FLAG_NAMES.get(a, a) for i, a in enumerate(argv)]
 
 
+# Each command with its flags, by their present names.
+COMMANDS = {
+    "draft": "--session --slug --summary --why --about --base --branch --pr --new", "pull": "", "why": "",
+    "review": "--spans --local --answers --kept --note --base",
+    "hold": "--proposition --new-proposition --proposition-why --replaces --about --role --pairs",
+    "propositions": "--all --json", "list": "--repo --path --session --all --json", "decisions": "",
+    "apply": "--repo-dir --proposition --owner-words --said --all-edits", "close": "--by --all", "refit": "",
+    "grant": "--to --ids --words --said --allow --hours --by", "decide": "--grant --by --note", "closure": "--json",
+    "patch": "", "stats": "--doc --json", "check": "--repos --json", "orphans": "--days --repos --json",
+    "proposition": "--proposition --new-proposition --proposition-why --condition --spot --taken --not-taken --note "
+                   "--annotation --needs --role --pairs --json --title --why",
+}
+
+
 def main(argv):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", newline="\n")
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
-    argv = current_names(argv)
     argv, store_dir = UC.flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"draft", "review", "pull", "why", "grant", "decide", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters", "stats", "check", "orphans", "matter", "refit"}:
+    old = {v: k for k, v in {**COMMAND_NAMES, **FLAG_NAMES}.items()}
+    now = [old.get(a, a) for a in argv[:2]] + [old.get(a, a) if a.startswith("--") else a for a in argv[2:]]
+    if len(now) < 2 or now[1] not in COMMANDS:
         sys.exit(__doc__)
+    UC.known_words(now, "", COMMANDS[now[1]], "doc-hold")
+    argv = current_names(argv)
     cmd = argv[1]
     if cmd == "draft":
         return cmd_draft(argv)

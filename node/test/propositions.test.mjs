@@ -14,6 +14,7 @@ import { makeWindow } from './bootstrap.mjs';
 import { blobSha, fakeGH } from './fake-gh.mjs';
 import { repoRoot } from '../repo-root.mjs';
 import { privateDir, privateSkip } from '../private-root.mjs';
+import { py } from './python.mjs';
 import { gitWith, scratch, scratchRepo } from './scratch-git.mjs';
 
 const at = (...p) => join(repoRoot, ...p);
@@ -163,9 +164,12 @@ function sandbox(seed = CONVERTED) {
   const store = init('store', seed), repo = init('widget', { 'docs/guide.md': GUIDE, 'docs/b.md': '# B\n\nOne sentence of B.\n' });
   const S = ['--store', join(store, 'doc-holds')];
   let env = ENV;
-  const run = (...a) => spawnSync('python3', ['-B', HOLD, ...a, ...S], { cwd: repo, env, encoding: 'utf8' });
-  // Runs `f` with a git that first runs the shell lines `before` (gitWith).
-  const under = (before, f) => { env = { ...ENV, PATH: gitWith(before).PATH }; try { return f(); } finally { env = ENV; } };
+  const run = (...a) => spawnSync('python3', ['-B', HOLD, ...a, ...S], { cwd: repo, env, encoding: 'utf8', input });
+  let input = '';
+  // Runs `f` with a git that first runs the shell lines `before` (gitWith), and
+  // with this environment and standard input.
+  const under = (before, f, more = {}, stdin = '') => { env = { ...ENV, PATH: before ? gitWith(before).PATH : process.env.PATH, ...more }; input = stdin;
+    try { return f(); } finally { env = ENV; input = ''; } };
   const ok = (...a) => { const r = run(...a); assert.equal(r.status, 0, a.join(' ') + '\n' + r.stderr); return r.stdout; };
   const no = (rx, ...a) => { const r = run(...a); assert.equal(r.status, 1, a.join(' ') + '\n' + r.stdout); assert.match(r.stderr, rx); };
   const draft = (session, slug, file, text) => {
@@ -435,6 +439,155 @@ test('close takes a decision it knows, once, and keeps an edit the owner left op
     s.no(/1-1 is released, not held: Released \d/, 'close', '1-1', 'discarded');
     assert.equal(s.prop(1).status, 'released');
     assert.equal(s.ok('apply', '1-1', ...HERE(s)).includes('Applied 1 edit(s)'), true, 'its landing can still reach main');
+  } finally { s.done(); }
+});
+
+const COMMITTED = { DOC_DRAFTS_LOCAL: '0' };
+const REFUSED = 'case " $* " in *" push "*) echo "remote: no" >&2; exit 1;; esac';
+
+test('two documents under one name are both kept: held, and drafted', () => {
+  const s = sandbox();
+  try {
+    const NEW = ['--new-proposition', 'P', '--proposition-why', 'w'], B = '# B\n\nB says one thing.\n', G = GUIDE.replace('Alpha line here.', 'Alpha said again.');
+    s.ok('hold', s.draft('dddd4444', 'readme', 'docs/b.md', B), ...NEW);
+    const guide = s.draft('dddd4444', 'readme', 'docs/guide.md', GUIDE.replace('Delta line here.', 'Delta, said again.'));
+    s.no(/the name dddd4444-readme is taken by 4-1, on acme\/widget:docs\/b\.md\. .*--slug.*--replaces 4-1/, 'hold', guide, ...NEW);
+    assert.equal(s.prop(4).documents[0].status, 'held');
+    // The same document held again under it is its next draft, as before.
+    s.ok('hold', s.draft('dddd4444', 'readme', 'docs/b.md', B.replace('one', 'a')), '--proposition', '4');
+    assert.equal(s.prop(4).documents[0].draft, 2);
+
+    // The same of drafts under review: the second is refused, and its report kept.
+    const pair = ['docs/b.md', 'docs/guide.md'].map((file, i) => { const out = join(s.box, 'two' + i + '.json'); put(s.repo, { [file]: [B, G][i] });
+      s.ok('draft', join(s.repo, file), '--session', 'eeee5555', '--slug', 'two', '-o', out); return [out, join(s.repo, file)]; });
+    s.under('', () => s.ok('review', ...pair[0]), COMMITTED, 'PASS\n');
+    s.under('', () => s.no(/the name eeee5555-two is taken by a draft of acme\/widget:docs\/b\.md[^]*report is kept in .*two1\.json\.report\.txt/, 'review', ...pair[1]), COMMITTED, 'PASS\n\nThe second.\n');
+    assert.equal(readFileSync(pair[1][0] + '.report.txt', 'utf8'), 'PASS\n\nThe second.\n');
+    s.ok('review', ...pair[1], pair[1][0] + '.report.txt');
+    s.no(/2-1 .*already holds|1-1 .*already holds/, 'hold', pair[1][0], ...NEW);
+    assert.equal(JSON.parse(s.show('doc-drafts/eeee5555-two.json')).file, 'acme/widget:docs/b.md', 'the other document\'s draft is still there');
+  } finally { s.done(); }
+});
+
+test('a critic run and what a session answers on it outlast a push that fails, a pull and another session', () => {
+  const s = sandbox();
+  try {
+    const file = join(s.repo, 'docs/b.md'), mine = join(s.box, 'mine.json'), theirs = join(s.box, 'theirs.json');
+    const FAIL = '**Trips**\n- P05 · E1 · line 3 · "B says one thing." · vague\n\nVerdict: FAIL\n';
+    put(s.repo, { 'docs/b.md': '# B\n\nB says one thing.\n' });
+    s.ok('draft', file, '--session', 'eeee5555', '--slug', 'b', '-o', mine);
+    s.under(REFUSED, () => s.no(/the push to main failed: remote: no[^]*report is kept in (\S+mine\.json\.report\.txt); record it with/, 'review', mine, file), COMMITTED, FAIL);
+    s.under('', () => {
+      s.ok('review', mine, file, mine + '.report.txt');
+      s.ok('pull', 'eeee5555-b', '-o', theirs);
+      assert.match(s.ok('review', mine, '--kept', '1', 'The owner chose the word.'), /committed: doc-drafts\/eeee5555-b\.json \(run 1, its answers\)/);
+      assert.equal(JSON.parse(s.show('doc-drafts/eeee5555-b.json')).review.runs[0].trips[0].why, 'The owner chose the word.');
+      s.no(/holds what this draft lacks \(the answer to 1\.1\)/, 'review', theirs, '--kept', '1', 'Another reason.');
+    }, COMMITTED);
+    // A pull does not write over what only the file here holds.
+    s.under(REFUSED, () => s.no(/the push to main failed/, 'review', mine, '--note', 'Read by hand.'), COMMITTED);
+    assert.equal(read(s.box, 'mine.json').review.runs[0].note, 'Read by hand.', 'kept here though the push failed');
+    s.no(/mine\.json holds what the committed draft lacks \(the note on run 1\), so it was not written over/, 'pull', 'eeee5555-b', '-o', mine);
+    // A draft that was never committed stays here.
+    const local = join(s.box, 'local.json');
+    s.ok('draft', file, '--session', 'eeee5555', '--slug', 'local', '-o', local);
+    s.under('', () => s.ok('review', local, file), {}, FAIL);
+    s.under('', () => assert.doesNotMatch(s.ok('review', local, '--note', 'Seen.'), /committed/), COMMITTED);
+  } finally { s.done(); }
+});
+
+test('a draft is worked out against main as it is now, and never puts back what main changed', () => {
+  const s = sandbox();
+  try {
+    const other = join(s.box, 'other'), guide = join(s.repo, 'docs/guide.md');
+    git(s.box, 'clone', '-q', join(s.box, 'acme/widget.git'), other);
+    const theirs = GUIDE.replace('Alpha line here.', 'Alpha, as the owner rewrote it.');
+    put(other, { 'docs/guide.md': theirs }); git(other, 'commit', '-qam', 'owner'); git(other, 'push', '-q', 'origin', 'main');
+    put(s.repo, { 'docs/guide.md': GUIDE.replace('Delta line here.', 'Delta, plainly.') });
+    const draft = ['draft', guide, '--session', 'eeee5555', '--slug', 'g', '-o', join(s.box, 'g.json')];
+    s.no(/docs\/guide\.md changed on main since this branch was cut[^]*Merge main into the branch first/, ...draft);
+    // With main's text taken in, whether merged or copied, it is the one edit.
+    put(s.repo, { 'docs/guide.md': theirs.replace('Delta line here.', 'Delta, plainly.') });
+    s.ok(...draft);
+    assert.deepEqual(read(s.box, 'g.json').edits.map((e) => e.to), ['Delta, plainly.']);
+    const cut = s.under('case " $* " in *"widget fetch "*) echo "fatal: no answer" >&2; exit 128;; esac', () => s.run(...draft));
+    assert.equal(cut.status, 0, cut.stderr);
+    assert.match(cut.stderr, /could not fetch main in .*widget, so its documents are read as last fetched: fatal: no answer/);
+  } finally { s.done(); }
+});
+
+test('the edits of a draft put back on the old text give the new one, whatever block an addition hangs on', () => {
+  const got = py('skills/documentation/doc-hold.py', `
+import random
+R, words, out = random.Random(4), ['Example:', 'Alpha one.', 'Alpha one. And more.', '- a\\n- b', '# Title', 'Beta two.'], [0, 0]
+for _ in range(1500):
+    A = [R.choice(words) for _ in range(R.randint(1, 7))]
+    B = list(A)
+    for _ in range(R.randint(1, 3)):
+        k = R.randint(0, len(B) - 1)
+        B[k:k + R.randint(0, 1)] = [R.choice(words + ['New.', 'Newer.'])] * (R.random() < .8 or len(B) == 1)
+    old, new = '\\n\\n'.join(A) + '\\n', '\\n\\n'.join(B) + '\\n'
+    found = m.UC.edits(old, new) if old != new else []
+    if not found: continue
+    es = m.placeable(old, new, found)
+    text, _, _, err = m.apply_edits_to_text(old, es)
+    assert not err and m.UC.blocks(text) == m.UC.blocks(new) and all(e['from'].strip() and e['to'].strip() for e in es), (old, new, es, err)
+    out[es is not found] += 1
+[*out, m.placeable('# T\\n\\nOne.\\n', 'Above.\\n\\n# T\\n\\nBelow.\\n\\nOne.\\n', m.UC.edits('# T\\n\\nOne.\\n', 'Above.\\n\\n# T\\n\\nBelow.\\n\\nOne.\\n'))]`);
+  assert.ok(got[0] > 100 && got[1] > 100, 'both kinds were met: ' + got.slice(0, 2));
+  assert.deepEqual(got[2], [{ from: '# T', to: 'Above.\n\n# T\n\nBelow.' }], 'a line above and one below the title are one edit');
+});
+
+test('a draft and a hold say what they cannot take: a session name, a report nobody can read, a field of a list entry', () => {
+  const s = sandbox();
+  try {
+    const b = join(s.repo, 'docs/b.md'), out = join(s.box, 'd.json');
+    put(s.repo, { 'docs/b.md': '# B\n\nB says one thing.\n' });
+    s.no(/session must be the eight-hex short id\. Name it with --session/, 'draft', b, '--session', 'session_01Ug8CX9');
+    s.under('', () => s.no(/Name it with --session/, 'draft', b), { CLAUDE_CODE_SESSION_ID: '' });
+    s.ok('draft', b, '--session', 'eeee5555', '-o', out);
+    s.under('', () => s.ok('review', out, b), {}, 'Error: rate limited, no answer.\n');
+    const NEW = ['--new-proposition', 'P', '--proposition-why', 'w'];
+    s.no(/report could not be read as a pass or a fail.*--note/, 'hold', out, ...NEW);
+    s.ok('review', out, '--note', 'It says PASS on its last line.');
+    s.ok('hold', out, ...NEW);
+
+    const items = (x) => ({ title: 'L', items: x }), at = join(s.repo, 'lists/x.json');
+    put(s.repo, { 'lists/x.json': items([{ id: 'e1', text: 'One', owner: 'a' }]) });
+    git(s.repo, 'add', 'lists/x.json'); git(s.repo, 'commit', '-qm', 'list'); git(s.repo, 'push', '-q', 'origin', 'main');
+    const list = ['draft', at, '--session', 'eeee5555', '-o', join(s.box, 'l.json')];
+    put(s.repo, { 'lists/x.json': items([{ id: 'e1', text: 'One', owner: 'b' }, { id: 'e2', text: 'Two' }]) });
+    s.no(/no change between lists\/x\.json and main in an entry's text or note; .*leaves out: e2 is added; owner of e1/, ...list);
+    put(s.repo, { 'lists/x.json': items([{ id: 'e1', text: 'Uno', owner: 'b' }]) });
+    const r = s.run(...list);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /note: a hold carries .* leaves out: owner of e1/);
+    s.no(/hold has no --note/, 'hold', out, '--note', 'x');
+    s.no(/list has no --sesion/, 'list', '--sesion', 'x');
+  } finally { s.done(); }
+});
+
+test('check goes by the rule apply goes by, for a document and for a list, and orphans names a draft nobody held', () => {
+  const s = stored({
+    1: [entry('docs/guide.md', { edits: [{ from: 'Alpha  line\nhere.', to: 'A.' }, { from: 'line here.', to: 'L.' }, { from: 'Gone.', to: 'G.' }] })],
+    2: [entry('lists/x.json', { edits: [{ item: 'e1', from: { text: 'Old' }, to: { text: 'New' } }, { item: 'e2', from: { text: 'Two' }, to: { text: 'Second' } }] })],
+    3: [entry('docs/b.md', { edits: [{ from: 'One line of B.', to: 'One sentence of B.' }] })],
+  });
+  try {
+    put(s.repo, { 'lists/x.json': { title: 'L', items: [{ id: 'e1', text: 'Changed since' }, { id: 'e2', text: 'Second' }] } });
+    git(s.repo, 'add', '-A'); git(s.repo, 'commit', '-qm', 'list'); git(s.repo, 'push', '-q', 'origin', 'main');
+    const found = Object.fromEntries(JSON.parse(s.ok('check', '--json', '--repos', s.box)).map((x) => [x.id, x.findings.filter((f) => f.startsWith('main:'))]));
+    assert.deepEqual(found, { '1-1': ['main: edits 3 no longer match the text', 'main: edit 2 matches 4 places in file'],
+      '2-1': ['main: edits[0].from is not entry e1 as the list holds it'], '3-1': ['main: the wording is already there'] });
+
+    const run = { ...RUN, at: '2026-01-01T00:00:00+00:00' }, draft = (slug, file, edits) => ({ [`doc-drafts/aaaa1111-${slug}.json`]: { schema: 'doc-release/1', session: 'aaaa1111', slug, summary: 'S', file, edits, review: { runs: [run] } } });
+    git(s.store, 'pull', '-q', 'origin', 'main');
+    put(s.store, { ...draft('left', 'acme/widget:docs/guide.md', [ed('Beta')]), ...draft('landed', 'acme/widget:docs/b.md', [{ from: 'One line of B.', to: 'One sentence of B.' }]) });
+    git(s.store, 'add', '-A'); git(s.store, 'commit', '-qm', 'drafts'); git(s.store, 'push', '-q', 'origin', 'main');
+    const said = s.ok('orphans', '--repos', s.box);
+    assert.match(said, /^aaaa1111-left  \(acme\/widget:docs\/guide\.md\)\n    not held: last run pass, \d+ day\(s\) ago\n/m);
+    assert.match(said, /^aaaa1111-landed .*\n.*\n    its wording is on main\n/m);
+    assert.match(said, /; 2 draft\(s\) in doc-drafts\/ not held/);
   } finally { s.done(); }
 });
 
