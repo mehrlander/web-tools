@@ -216,6 +216,37 @@ test('a load the reader left is kept with how long they waited, and one opened o
   assert.equal(q.today()?.loads.length ?? 0, 0);
 });
 
+test('a page on no screen is no time anybody waited, though the browser never called it hidden', async (t) => {
+  const b = browser(t, 5), here = (w) => () => w.document.body;
+  // What a page says of its opening view, `ms` after it was asked for.
+  const drawn = async (p, ms) => {
+    await b.time.advance(ms);
+    const { hidden } = p.window.__loadReady('map');
+    await b.time.advance(2500);
+    const load = Object.values(p.window.TrafficLog.stores().hours).at(-1).load;
+    return { hidden, kept: p.today()?.loads.length ?? 0, counted: load.hidden, timed: load.drawn?.cold.map?.n ?? 0, load: !!p.window.__loadOf() };
+  };
+  const fine = { hidden: false, kept: 1, counted: 0, timed: 1, load: true }, unseen = { hidden: true, kept: 0, counted: 1, timed: 0, load: false };
+  // Behind a locked screen no frame is drawn, and timers run on time.
+  const noFrames = async (i, late = 0) => {
+    b.kept = {};
+    const p = await b.boot(i), { setTimeout: set } = p.window;
+    p.window.requestAnimationFrame = () => 0;
+    if (late) p.window.setTimeout = (fn, ms, ...a) => set(fn, ms + late, ...a);
+    p.window.__loadPlace('map', here(p.window), { asked: true });
+    return drawn(p, 20000);
+  };
+  assert.deepEqual(await noFrames(0), unseen);
+  assert.deepEqual(await noFrames(1, 500), fine, 'a page too busy to draw is late with its timers too, and is waited for');
+  // Shown again before the library ran, which Chrome tells and Safari does not.
+  b.kept = {};
+  assert.deepEqual(await drawn(await b.boot(2, { seen: [{ name: 'visible', startTime: 0 }, { name: 'hidden', startTime: 400 }, { name: 'visible', startTime: 9000 }] }), 9500), unseen);
+  b.kept = {};
+  assert.deepEqual(await drawn(await b.boot(3), 30 * 60000), unseen, 'and the clock alone says it past five minutes');
+  b.kept = {};
+  assert.deepEqual(await drawn(await b.boot(4), 4 * 60000), fine);
+});
+
 test('the Traffic pane\'s Live page lists the week, a failure once over its days', async (t) => {
   const { window } = makeWindow();
   const f = (o) => ({ where: 'kits/lists.js', why: 'lists/a.json is left out', message: 'GitHub Error 403 (Rem: 1)', count: 2, first: Date.now() - DAY, last: Date.now() - DAY, after: 5, views: ['map'], visits: { first: 2 }, ...o });

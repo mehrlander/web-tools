@@ -22,6 +22,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { originRepo } from './git-gh.mjs';
 
 const GZ_MAX = 24 * 1024; // 24,576 chars, existing Stage fragment budget
 
@@ -141,12 +142,13 @@ Options:
   let repo = opts.repo;
   if (!repo) {
     try {
-      const remoteUrl = git(['remote', 'get-url', 'origin']);
-      const match = remoteUrl.match(/github\.com[:/]([^/]+\/[^/.]+)(?:\.git)?$/i);
-      if (match) repo = match[1];
+      repo = originRepo(git(['remote', 'get-url', 'origin']));
     } catch {}
   }
-  if (!repo) repo = 'mehrlander/web-tools';
+  if (!repo) {
+    console.error('Error: The origin here names no GitHub repository. Pass --repo owner/name.');
+    process.exit(1);
+  }
 
   // 4. Resolve proposed branch
   let branch = opts.branch;

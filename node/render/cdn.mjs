@@ -12,9 +12,9 @@
 //      too: no token, no network, and uncommitted edits render. ANOTHER repo's
 //      contents are answered from its checkout beside this one where there is
 //      one, and otherwise miss rather than reaching the network (see the
-//      sibling branch), as are a sibling's one-directory git tree and its
+//      sibling branch), as are a sibling folder's git tree and its
 //      blobs by sha (the sibling git branch). Nothing else: another repo's
-//      metadata and recursive trees match no branch here, so they are refused
+//      metadata and whole tree match no branch here, so they are refused
 //      (LIVE GITHUB API READS, below). Identity endpoints (/user, /user/repos) are NOT
 //      impersonated, since "who am I" has no local answer; pages must keep
 //      first paint off them (see testing.md).
@@ -45,7 +45,8 @@
 //           calls an hour for an address. Chromium uses HTTPS_PROXY where it
 //           is set, so in a cloud session the request leaves through the agent
 //           proxy, which may add its own credential and spend the allowance
-//           live-budget.mjs guards.
+//           live-budget.mjs guards. A write never goes: resolveCdn is not told
+//           the method, so each route refuses one first (isLiveRead below).
 //   proxy   passed on to a caller that relays reads through the agent proxy,
 //           with its credential, behind live-budget.mjs's guard. Such a caller
 //           says so (relayLiveReads): screenshot.mjs and route-audit.mjs do.
@@ -113,8 +114,15 @@ export const typeFor = p => TYPES[path.extname(p).toLowerCase()] || 'application
 // two public shots showed private data, the Waiting view's open user calls
 // (2026-10-06) and a session's compaction summary on the Compactions page's
 // thumbnail (2026-11-22).
-const siblingAllowed = (name) => process.env.SHOT_SIBLINGS == null
+export const siblingAllowed = (name) => process.env.SHOT_SIBLINGS == null
   || process.env.SHOT_SIBLINGS.split(',').includes(name);
+
+// Where `rel` sits in the checkout at `root`, or null when it climbs out of it:
+// a decoded `..%2f` could otherwise name a private checkout beside this one.
+export function inside(root, rel) {
+  const top = path.resolve(root), fp = path.join(top, rel);
+  return fp === top || fp.startsWith(top.endsWith(path.sep) ? top : top + path.sep) ? fp : null;
+}
 
 // A ref is read where it is newest. A session works on its own branch and never
 // moves the checkout's local `main`, which can sit days behind `origin/main`, so
@@ -161,9 +169,8 @@ function siblingFile(repoRoot, owner, name, rel) {
   const root = siblingRoot(repoRoot, name);
   if (root === path.resolve(repoRoot)) return null;
   if (!existsSync(path.join(root, '.git'))) return null;
-  const fp = path.resolve(root, decodeURIComponent(rel));
-  if (fp !== root && !fp.startsWith(root + path.sep)) return null;
-  return existsSync(fp) && statSync(fp).isFile() ? fp : null;
+  const fp = inside(root, decodeURIComponent(rel));
+  return fp && existsSync(fp) && statSync(fp).isFile() ? fp : null;
 }
 
 // `cdn` is 'jsdelivr' or 'unpkg': the two hosts pick a bare spec's default
@@ -217,6 +224,18 @@ export function numstat(out) {
     const m = /^(\S+)\t(\S+)\t(.*)$/s.exec(fields[i]);
     if (!m) continue;
     files.push({ path: m[3] || fields[i += 2], additions: +m[1] || 0, deletions: +m[2] || 0 });
+  }
+  return files;
+}
+
+// The files of a `git --name-status -z -M` output, in the API's words: status,
+// path, and for a rename a second path, the new one.
+function nameStatus(out) {
+  const files = [], fields = out.split('\0');
+  for (let i = 0; i + 1 < fields.length;) {
+    const st = fields[i++], from = fields[i++];
+    files.push(st[0] === 'R' ? { filename: fields[i++], previous_filename: from, status: 'renamed' }
+      : { filename: from, status: st[0] === 'A' ? 'added' : st[0] === 'D' ? 'removed' : 'modified' });
   }
   return files;
 }
@@ -378,7 +397,7 @@ export function readEsm(pathname, repoRoot) {
   const dir = path.join(repoRoot, 'node_modules', pkg);
   if (!existsSync(dir)) return null;
   const fp = esmEntry(dir, sub);
-  if (!fp || !existsSync(fp)) return null;
+  if (!fp || !inside(dir, path.relative(dir, fp)) || !existsSync(fp)) return null;
   const text = readFileSync(fp, 'utf8').replace(BARE, (all, pre, q, name, dpre, dq, dname) =>
     pre !== undefined ? `${pre}${q}https://esm.sh/${name}${q}` : `${dpre}${dq}https://esm.sh/${dname}${dq}`);
   return { body: text, contentType: 'application/javascript; charset=utf-8' };
@@ -418,9 +437,11 @@ function localCommits(u, root, accept = '') {
       return { kind: 'fulfill', status: 200, contentType: 'application/vnd.github.sha; charset=utf-8',
                tag: `api commit ${one[1].slice(0, 7)} (sha)`, body: r.stdout.split('\x1f')[0].trim() };
     }
-    const files = numstat(git('show', '--numstat', '-z', '--format=', rev(decodeURIComponent(one[1]))).stdout)
-      .map(({ path: filename, additions, deletions }) =>
-        ({ filename, status: 'modified', additions, deletions, changes: additions + deletions }));
+    // A merge's files are its changes against the first parent, as GitHub gives them.
+    const show = (...form) => git('show', ...form, '-M', '--diff-merges=first-parent', '--format=', rev(decodeURIComponent(one[1]))).stdout;
+    const status = new Map(nameStatus(show('--name-status', '-z')).map(f => [f.filename, f]));
+    const files = numstat(show('--numstat', '-z')).map(({ path: filename, additions, deletions }) =>
+      ({ status: 'modified', ...status.get(filename), filename, additions, deletions, changes: additions + deletions }));
     return json(200, commitJson(r.stdout.replace(/\x1e\s*$/, '').split('\x1f'), files), `api commit ${one[1].slice(0, 7)}`);
   }
   const q = u.searchParams, per = Math.min(100, +q.get('per_page') || 30), page = Math.max(1, +q.get('page') || 1);
@@ -462,13 +483,37 @@ export function readObject(root, at, rel) {
 const COMMIT_KEPT_MS = 5000;
 const commits = new Map();
 
+// The crawl's record of every repository, off origin/main of the store. It is
+// several megabytes, so it is parsed once for each commit it is read at.
+let activity = { at: null, repos: {} };
+function activityRecord(store) {
+  const git = (...args) => spawnSync('git', ['-C', store, ...args], { encoding: 'utf8', maxBuffer: 256 << 20 }).stdout || '';
+  const at = store + '\0' + git('rev-parse', '-q', '--verify', 'origin/main:state/activity.json').trim();
+  if (activity.at !== at) {
+    activity = { at, repos: {} };
+    try { activity.repos = JSON.parse(git('show', 'origin/main:state/activity.json')).repos || {}; } catch {}
+  }
+  return activity.repos;
+}
+
+// Whether a request asks for the file itself, as gh.rawText does, and not the
+// JSON around it.
+const wantsRaw = (headers) => /vnd\.github\.(v3\.)?raw\b/.test(String(headers.accept || headers.Accept || ''));
+// One file as the contents API gives it, in the form the request asked for.
+const contentsFile = (bytes, headers, tag) => wantsRaw(headers)
+  ? { kind: 'fulfill', contentType: 'application/vnd.github.raw; charset=utf-8', tag: tag + ' (raw)', body: bytes }
+  : { kind: 'fulfill', contentType: 'application/json; charset=utf-8', tag,
+      body: JSON.stringify({ content: bytes.toString('base64'), encoding: 'base64', sha: blobSha(bytes), size: bytes.length, html_url: '' }) };
+
 // SHOT_GIT_API's answers (see its call in resolveCdn). Returns null for a
 // request it does not own, so every other rule still applies.
 function gitEvidence(u, repoRoot, headers = {}) {
   const m = /^\/repos\/([^/]+)\/([^/]+)\/(branches|compare|pulls|contents|commits)(?:\/(.*))?$/.exec(u.pathname);
   if (!m) return null;
   const [, owner, name, what, rest = ''] = m;
-  const root = `${owner}/${name}` === REPO ? repoRoot : siblingRoot(repoRoot, name);
+  const own = `${owner}/${name}` === REPO;
+  if (!own && !siblingAllowed(name)) return null;
+  const root = own ? repoRoot : siblingRoot(repoRoot, name);
   if (!existsSync(path.join(root, '.git'))) return null;
   const git = (...args) => spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 64 << 20 });
   const json = (body, tag, status = 200) => ({ kind: 'fulfill', status, contentType: 'application/json; charset=utf-8',
@@ -501,23 +546,15 @@ function gitEvidence(u, repoRoot, headers = {}) {
     // The merge base and the files that differ from it, as GitHub's compare
     // gives them. The viewer's Changes mode reads both.
     const mb = git('merge-base', b, h).stdout.trim();
-    // With -z: status, path, and for a rename a second path, the new one.
-    const files = [], changed = mb ? git('diff', '--name-status', '-z', '-M', mb, h).stdout.split('\0') : [];
-    for (let i = 0; i + 1 < changed.length;) {
-      const st = changed[i++], from = changed[i++];
-      files.push(st[0] === 'R' ? { filename: changed[i++], previous_filename: from, status: 'renamed' }
-        : { filename: from, status: st[0] === 'A' ? 'added' : st[0] === 'D' ? 'removed' : 'modified' });
-    }
+    const files = mb ? nameStatus(git('diff', '--name-status', '-z', '-M', mb, h).stdout) : [];
     return json({ status, ahead_by: ahead, behind_by: behind, ...(mb ? { merge_base_commit: { sha: mb } } : {}), files },
                 `${name} compare ${status}`);
   }
   if (what === 'pulls') {
     // Pull requests are not in git; the crawl's cache in the registry is the
     // nearest record, which is also what findings.py check reads.
-    const store = siblingRoot(repoRoot, 'web-tools-private');
-    const r = spawnSync('git', ['-C', store, 'show', 'origin/main:state/activity.json'], { encoding: 'utf8', maxBuffer: 256 << 20 });
-    let e = null;
-    try { e = (JSON.parse(r.stdout).repos || {})[`${owner}/${name}`]; } catch {}
+    if (!siblingAllowed('web-tools-private')) return null;
+    const e = activityRecord(siblingRoot(repoRoot, 'web-tools-private'))[`${owner}/${name}`];
     const n = +rest;
     const open = e && (e.openPRs || []).find(p => p.number === n);
     // The cache's `head` is the branch name; a read naming the PR's branch
@@ -548,14 +585,10 @@ function gitEvidence(u, repoRoot, headers = {}) {
       return json(entries, `${name} dir ${rel || '/'} @${ref}`);
     }
     // gh.rawText asks for the raw media type, which GitHub answers with the file itself.
-    if (found?.type === 'blob' && /\.raw\b/.test(headers.accept || '')) {
+    if (found?.type === 'blob' && wantsRaw(headers)) {
       return { kind: 'fulfill', contentType: 'text/plain; charset=utf-8', tag: `git-api raw ${name} ${rel} @${ref}`, body: found.bytes };
     }
     if (found?.type === 'blob') {
-      // The raw media type answers the file itself, as GitHub does and as the
-      // sibling route in resolve() does.
-      if (/vnd\.github\.raw/.test(String(headers.accept || headers.Accept || '')))
-        return { kind: 'fulfill', contentType: 'application/vnd.github.raw; charset=utf-8', tag: `git-api ${name} ${rel} @${ref} (raw)`, body: found.bytes };
       return json({ content: found.bytes.toString('base64'), encoding: 'base64', sha: found.sha,
                     size: found.bytes.length }, `${name} ${rel} @${ref}`);
     }
@@ -563,7 +596,8 @@ function gitEvidence(u, repoRoot, headers = {}) {
   }
   if (what === 'commits' && !rest) {
     const p = u.searchParams.get('path');
-    const args = ['log', `-${+(u.searchParams.get('per_page') || 30)}`, '--format=%H%x09%cI%x09%s'];
+    const per = +(u.searchParams.get('per_page') || 30), page = Math.max(1, +u.searchParams.get('page') || 1);
+    const args = ['log', `-${per}`, '--skip', String((page - 1) * per), '--format=%H%x09%cI%x09%s'];
     if (u.searchParams.get('since')) args.push(`--since=${u.searchParams.get('since')}`);
     args.push(at);
     if (p) args.push('--', p);
@@ -579,6 +613,34 @@ function gitEvidence(u, repoRoot, headers = {}) {
 // The contents API's answer for a path that is not there.
 const notFound = (tag) => ({ kind: 'fulfill', status: 404, contentType: 'application/json; charset=utf-8',
                              body: '{"message":"Not Found"}', tag });
+
+// Whether a request to GitHub only reads: GET, HEAD, and a POST to /graphql
+// whose body is a query. A mutation may follow a comment, a fragment or another
+// query, so the word is looked for at the start of every definition, with
+// comments, strings and everything in braces taken out first.
+export function isLiveRead(method, url, body) {
+  const u = new URL(url);
+  if (u.hostname !== 'api.github.com') return false;
+  if (method === 'GET' || method === 'HEAD') return true;
+  if (method !== 'POST' || u.pathname !== '/graphql') return false;
+  let query; try { query = JSON.parse(body).query; } catch { return false; }
+  if (typeof query !== 'string') return false;
+  let depth = 0, top = '';
+  for (const c of query.replace(/"""(?:\\"""|[^])*?"""|"(?:\\.|[^"\\\n\r])*"|#[^\n\r]*/g, ' ')) {
+    if (c === '{') depth++;
+    else if (c === '}') { depth--; top += ';'; }
+    else if (depth <= 0) top += c;
+  }
+  return !/(^|;)[\s,\uFEFF]*mutation\b/.test(top);
+}
+
+/** Whether a Playwright request would write to GitHub. Every render route refuses one, whatever SHOT_LIVE_API says. */
+export function isWrite(request) {
+  const method = request.method(), url = request.url();
+  if (/^(GET|HEAD|OPTIONS)$/.test(method)) return false;
+  let host = ''; try { host = new URL(url).hostname; } catch {}
+  return /(^|\.)github\.com$/.test(host) && !isLiveRead(method, url, method === 'POST' ? request.postData() : null);
+}
 
 // Whether this run's caller relays live reads behind the budget guard.
 let relayed = false;
@@ -667,15 +729,15 @@ function resolve(rawUrl, repoRoot, ref, headers) {
   // "gh is not defined". ---
   if (host === 'raw.githubusercontent.com' && u.pathname.startsWith(`/${REPO}/`)) {
     const after = u.pathname.slice(`/${REPO}/`.length);
-    const isFile = (t) => { const f = path.join(repoRoot, decodeURIComponent(t)); return existsSync(f) && statSync(f).isFile(); };
+    const isFile = (t) => { const f = inside(repoRoot, decodeURIComponent(t)); return f && existsSync(f) && statSync(f).isFile(); };
     let tail = after.replace(/^[^/]+\//, '');
     if (ref && after.startsWith(ref + '/')) tail = after.slice(ref.length + 1);
     else for (let i = after.indexOf('/'); i >= 0; i = after.indexOf('/', i + 1)) {
       if (isFile(after.slice(i + 1))) { tail = after.slice(i + 1); break; }
     }
     const rel = decodeURIComponent(tail);
-    const fp = path.join(repoRoot, rel);
-    if (existsSync(fp)) return { kind: 'fulfill', body: readFileSync(fp), contentType: typeFor(fp), tag: `raw ${rel}` };
+    const fp = inside(repoRoot, rel);
+    if (fp && existsSync(fp)) return { kind: 'fulfill', body: readFileSync(fp), contentType: typeFor(fp), tag: `raw ${rel}` };
     return { kind: 'empty', contentType: 'application/javascript; charset=utf-8', tag: `MISS raw ${rel}` };
   }
 
@@ -687,9 +749,9 @@ function resolve(rawUrl, repoRoot, ref, headers) {
     if (host === `${owner}.github.io` && u.pathname.startsWith(`/${name}/`)) {
       const rel = decodeURIComponent(u.pathname.slice(name.length + 2));
       // A directory is its index.html, as Pages serves it (app/ is the app).
-      let fp = path.join(repoRoot, rel);
-      if (existsSync(fp) && statSync(fp).isDirectory()) fp = path.join(fp, 'index.html');
-      if (existsSync(fp)) return { kind: 'fulfill', body: readFileSync(fp), contentType: typeFor(fp), tag: `pages ${rel}` };
+      let fp = inside(repoRoot, rel);
+      if (fp && existsSync(fp) && statSync(fp).isDirectory()) fp = path.join(fp, 'index.html');
+      if (fp && existsSync(fp)) return { kind: 'fulfill', body: readFileSync(fp), contentType: typeFor(fp), tag: `pages ${rel}` };
       return { kind: 'empty', contentType: 'application/octet-stream', tag: `MISS pages ${rel}` };
     }
   }
@@ -826,18 +888,10 @@ function resolve(rawUrl, repoRoot, ref, headers) {
   if (host === 'api.github.com' && u.pathname.startsWith(`/repos/${REPO}/contents/`)) {
     const tail = u.pathname.slice(`/repos/${REPO}/contents/`.length);
     const rel = decodeURIComponent(tail).replace(/\/$/, '');
-    const fp = path.join(repoRoot, rel);
+    const fp = inside(repoRoot, rel);
+    if (!fp) return notFound(`MISS api ${tail}`);
     const atRef = gitShow(repoRoot, u.searchParams.get('ref'), rel);
-    if (atRef) {
-      return {
-        kind: 'fulfill', contentType: 'application/json; charset=utf-8',
-        tag: `api ${tail} @${u.searchParams.get('ref')}`,
-        body: JSON.stringify({
-          content: atRef.toString('base64'),
-          encoding: 'base64', sha: blobSha(atRef), size: atRef.length, html_url: '',
-        }),
-      };
-    }
+    if (atRef) return contentsFile(atRef, headers, `api ${tail} @${u.searchParams.get('ref')}`);
     const treeAtRef = gitTree(repoRoot, u.searchParams.get('ref'), rel);
     if (treeAtRef) {
       return { kind: 'fulfill', contentType: 'application/json; charset=utf-8',
@@ -861,14 +915,7 @@ function resolve(rawUrl, repoRoot, ref, headers) {
       // is of the replacements. The real contents API base64s the bytes, so
       // this does too, which is what lets a page fetching an image through the
       // API (the viewer's image module) be rendered headlessly at all.
-      const bytes = readFileSync(fp);
-      return {
-        kind: 'fulfill', contentType: 'application/json; charset=utf-8', tag: `api ${tail}`,
-        body: JSON.stringify({
-          content: bytes.toString('base64'),
-          encoding: 'base64', sha: blobSha(bytes), size: bytes.length, html_url: '',
-        }),
-      };
+      return contentsFile(readFileSync(fp), headers, `api ${tail}`);
     }
     // A file that is not here answers 404, as the contents API does, so a page
     // that branches on a missing file (a fallback, an "absent" state) renders
@@ -898,25 +945,28 @@ function resolve(rawUrl, repoRoot, ref, headers) {
   if (host === 'api.github.com' && sibGit && sibGit[1] !== REPO.split('/')[1] && siblingAllowed(sibGit[1])) {
     const [, name, what, arg] = sibGit;
     const root = siblingRoot(repoRoot, name);
+    if (what === 'trees' && !inside(root, decodeURIComponent(arg).replace(/^[^:]*:?/, ''))) return notFound(`MISS api ${name} git/${what}`);
     if (!existsSync(path.join(root, '.git'))) return notFound(`MISS api ${name} git/${what}`);
     if (what === 'trees') {
       const spec = decodeURIComponent(arg), i = spec.indexOf(':');
-      if (i < 0 || u.searchParams.get('recursive')) return notFound(`MISS api ${name} tree ${spec} (only <ref>:<dir>)`);
+      if (i < 0) return notFound(`MISS api ${name} tree ${spec} (only <ref>:<dir>)`);
       const rel = spec.slice(i + 1).replace(/\/$/, ''), dir = path.join(root, rel);
       if (!existsSync(dir) || !statSync(dir).isDirectory()) return notFound(`MISS api ${name} tree ${spec}`);
-      const tree = readdirSync(dir, { withFileTypes: true }).map((e) => {
-        if (e.isDirectory()) return { path: e.name, mode: '040000', type: 'tree', sha: 'local' };
-        const fp = path.join(dir, e.name), bytes = readFileSync(fp), sha = blobSha(bytes);
+      const list = (from, under = '') => readdirSync(from, { withFileTypes: true }).flatMap((e) => {
+        const fp = path.join(from, e.name), at = under + e.name;
+        if (e.isDirectory()) return [{ path: at, mode: '040000', type: 'tree', sha: 'local' }, ...(u.searchParams.get('recursive') ? list(fp, at + '/') : [])];
+        const bytes = readFileSync(fp), sha = blobSha(bytes);
         siblingBlobs.set(name + ' ' + sha, fp);
-        return { path: e.name, mode: '100644', type: 'blob', sha, size: bytes.length };
+        return [{ path: at, mode: '100644', type: 'blob', sha, size: bytes.length }];
       });
+      const tree = list(dir);
       return { kind: 'fulfill', contentType: 'application/json; charset=utf-8', tag: `api ${name} tree ${rel}`,
                body: JSON.stringify({ sha: 'local', truncated: false, tree }) };
     }
     const fp = siblingBlobs.get(name + ' ' + arg);
     if (!fp || !existsSync(fp)) return notFound(`MISS api ${name} blob ${arg}`);
     const bytes = readFileSync(fp);
-    if (/vnd\.github\.raw/.test(String(headers.accept || headers.Accept || ''))) {
+    if (wantsRaw(headers)) {
       return { kind: 'fulfill', contentType: 'application/vnd.github.raw; charset=utf-8', tag: `api ${name} blob ${arg.slice(0, 7)} (raw)`, body: bytes };
     }
     return { kind: 'fulfill', contentType: 'application/json; charset=utf-8', tag: `api ${name} blob ${arg.slice(0, 7)}`,
@@ -927,8 +977,8 @@ function resolve(rawUrl, repoRoot, ref, headers) {
     const [, name, tail] = sibling;
     const root = siblingRoot(repoRoot, name);
     const rel = decodeURIComponent(tail).replace(/\/$/, '').replace(/\?.*$/, '');
-    const fp = path.join(root, rel);
-    if (existsSync(path.join(root, '.git')) && existsSync(fp)) {
+    const fp = inside(root, rel);
+    if (fp && existsSync(path.join(root, '.git')) && existsSync(fp)) {
       if (statSync(fp).isDirectory()) {
         const entries = readdirSync(fp, { withFileTypes: true }).map(e => ({
           name: e.name, path: rel ? `${rel}/${e.name}` : e.name,
@@ -945,22 +995,11 @@ function resolve(rawUrl, repoRoot, ref, headers) {
       // image served this way arrived corrupted, and a page reading it through
       // DecompressionStream reported the damage as "Failed to fetch"
       // (2026-09-18, the viewer's Proposals mode, now Variants, over home's drafts.jsonl.gz).
-      const bytes = readFileSync(fp);
       // The raw media type answers the file itself, as GitHub does. The
       // budget-drs app's tenant reader asks for it and takes the body as the
       // page; answered with the JSON envelope it mounted base64 text as the
       // tenant and inlined nothing (found 2026-09-29, the selection probe R8).
-      if (/vnd\.github\.raw/.test(String(headers.accept || headers.Accept || ''))) {
-        return { kind: 'fulfill', contentType: 'application/vnd.github.raw; charset=utf-8',
-                 tag: `api ${name}/${rel} (raw)`, body: bytes };
-      }
-      return {
-        kind: 'fulfill', contentType: 'application/json; charset=utf-8', tag: `api ${name}/${rel}`,
-        body: JSON.stringify({
-          content: bytes.toString('base64'),
-          encoding: 'base64', sha: blobSha(bytes), size: bytes.length, html_url: '',
-        }),
-      };
+      return contentsFile(readFileSync(fp), headers, `api ${name}/${rel}`);
     }
     return notFound(`MISS api ${name}/${rel}`);
   }

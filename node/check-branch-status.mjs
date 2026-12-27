@@ -36,8 +36,8 @@
 // crosses a branch between landed and stranded. Run `git fetch origin
 // --prune` in the clone first for an honest picture.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { loadKit } from './build/kit-shim.mjs';
 import { repoRoot } from './repo-root.mjs';
 
 const args = process.argv.slice(2);
@@ -47,10 +47,7 @@ const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1
 const script = opt('--script') || path.join(clone, 'tools/unmerged-branches.sh');
 const limit = +(opt('--limit') || 0);
 
-const src = readFileSync(path.join(repoRoot, 'lib/kits/branch-status.js'), 'utf8');
-const window = {};
-new Function('window', src)(window);
-const B = window.BranchStatus;
+const B = loadKit(repoRoot, 'lib/kits/branch-status.js').BranchStatus;
 
 const git = (...a) => execFileSync('git', ['-C', clone, ...a], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
 const BASE = 'origin/main';

@@ -32,7 +32,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
 import { parseCsv } from './registries-load.mjs';
 
 const TARGET = 'pages/toss-render.html';
@@ -134,7 +134,7 @@ export function render(page) {
   return out;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const file = path.join(repoRoot, TARGET);
   const current = readFileSync(file, 'utf8');
   const next = render(current);

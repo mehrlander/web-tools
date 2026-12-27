@@ -314,3 +314,14 @@ test('a page that declares no anchors cannot fail a name, only leave it unchecke
   assert.equal(r.status, 0);
   assert.match(r.stderr, /unchecked here/);
 });
+
+test('a registry builder that fails is named, so its miss is not read as a wrong link', () => {
+  const root = put(scratch('look-builder-'), {
+    'app/index.html': '<script src="../lib/gh-api.js"></script><div data-at="here"></div>',
+    'docs/components.csv': 'path,names,mounted_by\nlib/widget.js,widget,app/index.html\n', 'lib/widget.js': '',
+    'node/build/components-index.mjs': 'console.error("no such module"); process.exit(1);',
+  });
+  const r = py('make', path.join(root, 'app/index.html'), '--show', 'component:gadget');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /component registry could not be read afresh.*no such module/);
+});

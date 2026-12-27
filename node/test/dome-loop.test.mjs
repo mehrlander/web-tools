@@ -164,3 +164,33 @@ test('the smash tidies a cut without touching a code span', () => {
   const led = next(run)
   assert.equal(led.bouts[0].text, 'Run `make . -o out` from the repository root.')
 })
+
+// What a referee wrote about a text that is gone is moved aside with its sealed
+// answers, so the new text is asked about afresh.
+test('a bout smashed again puts the old checks aside', () => {
+  const run = fixture(true, 3)
+  next(run)
+  referee(run, 0, { t1: true, t2: true, t3: 'the data team' })
+  next(run)
+  jsonl(join(run, 'b1-cutter.jsonl'), [{ from: ', not from the hook', text: '' }])
+  jsonl(join(run, 'b1-fuser.jsonl'), [{ from: 'A stale cache shows old totals.', text: '' }])
+  next(run)
+  referee(run, 1, { t1: true, t2: true })
+  jsonl(join(run, 'b1-cutter.jsonl'), [{ from: 'weekly, by hand, not from the hook', text: 'weekly' }])
+  const again = dome('smash', run, '1')
+  assert.equal(again.status, 0, again.stdout + again.stderr)
+  assert.ok(!existsSync(join(run, 'c1-referee.jsonl')))
+  assert.ok(existsSync(join(run, 'old1-c1-referee.jsonl')) && existsSync(join(run, 'old1-c1-referee.sealed.json')))
+  const led = next(run)
+  assert.deepEqual([led.actions.at(-1).op, led.actions.at(-1).target, led.checks.filter(c => c.target === 1).length], ['run_check', 1, 0])
+  assert.equal(led.actions.at(-2).status, 'dropped')
+})
+
+test('a run whose every task was dropped does not say they pass', () => {
+  const run = fixture(true)
+  next(run)
+  referee(run, 0, { t1: 'x', t2: 'x', t3: 'x' })
+  const r = dome('next', run)
+  assert.match(r.stdout, /no task could be checked/)
+  assert.doesNotMatch(r.stdout, /every task passing/)
+})

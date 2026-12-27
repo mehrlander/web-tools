@@ -106,8 +106,10 @@ def declarations(config):
     return out
 
 
-def tracked(root, prefixes):
-    """Tracked regular files under the prefixes, path -> blob id."""
+def tracked(root, prefixes, written=()):
+    """Tracked regular files under the prefixes, path -> blob id. A file of a
+    merge in progress has several, so it is refused, except the tables this
+    script is about to write again."""
     result = subprocess.run(["git", "ls-files", "--stage", "-z", "--", *prefixes],
                             cwd=root, check=True, capture_output=True)
     files = {}
@@ -115,12 +117,14 @@ def tracked(root, prefixes):
         if not entry:
             continue
         metadata, name = entry.split(b"\t", 1)
-        mode, blob, _stage = metadata.split(b" ")
+        mode, blob, stage = metadata.split(b" ")
         path = name.decode("utf-8")
         if mode == b"120000":
             raise ValueError(f"linked file in a bundle: {path}")
         if mode == b"160000":
             continue                                   # a submodule is not a file
+        if stage != b"0" and path not in written:
+            raise ValueError(f"unmerged file in a bundle: {path}")
         files[path] = blob.decode("ascii")
     return files
 
@@ -183,7 +187,8 @@ def read_frontmatter(text):
     for line in text[3:end].strip("\n").splitlines():
         if not line.strip():
             continue
-        if line.startswith("  "):                      # inside a block list
+        # Inside a block list, whose dashes may stand at the margin or indented.
+        if line.startswith("  ") or (items is not None and line.startswith("- ")):
             if items is None:
                 continue
             body = line.strip()
@@ -242,7 +247,7 @@ def build(root, d, blobs):
     base = d["base"]
     roots = [join(base, r) for r in d["roots"]]
     named = [join(base, f) for f in d["folders"]]
-    files = tracked(root, roots + named)
+    files = tracked(root, roots + named, (join(base, d["table"]), join(base, d["fileTable"])))
     brows, frows, missing = [], [], []
     excluded = set()
     # A root's child folders holding a README are bundles; a named folder is

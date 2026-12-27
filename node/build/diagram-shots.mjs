@@ -26,24 +26,21 @@
 // what to say. A row whose `drawn` is no gets no picture and the reason that
 // no view draws it. An address whose element does not appear is recorded with
 // `why` as well, and the previous picture is removed, so the gallery never
-// shows a picture of a diagram that has stopped drawing.
+// shows a picture of a diagram that has stopped drawing. A render that failed,
+// or met GitHub's rate limit, never asked the page: the earlier picture and
+// entry stay, and the run ends 1 with the failures listed.
 //
 // Not byte-deterministic, so no commit hook owns it: `npm run diagram-shots`,
 // once per session at most, with `--only <id>[,<id>]` for some.
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
-import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { HUB, rowsOf, head } from './ui-recipes.mjs';
-import { forwardTally } from '../render/api-tally.mjs';
+import { HUB, rowsOf, head, evalFrom, run, shotArgs, needHits, dayOf, whyNot } from './ui-recipes.mjs';
 import { STORE_ROOT, requireStore } from './shot-store.mjs';
 
 export const DIAGRAM_SHOTS = 'thumbs/mehrlander/web-tools/diagrams';
 
-const args = process.argv.slice(2);
-const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
-const ONLY = opt('--only', '').split(',').filter(Boolean);
-const JOBS = Math.max(1, +opt('--jobs', 3));
+const { only: ONLY, jobs: JOBS } = shotArgs('diagram-shots');
 const WIDTH = 1180, HEIGHT = 1000;
 // A diagram whose row has phone=yes gets a second picture,
 // <id>.phone.png, from a window this size.
@@ -123,23 +120,16 @@ const TMP = path.join(HUB, 'node/.preview/diagram-shots');
 mkdirSync(OUT, { recursive: true });
 mkdirSync(TMP, { recursive: true });
 
-const run = (argv, env) => new Promise((resolve) => {
-  const p = spawn('node', argv, { cwd: HUB, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  let out = '', err = '';
-  p.stdout.on('data', (d) => { out += d; });
-  p.stderr.on('data', (d) => { err += d; });
-  p.on('close', (code) => resolve({ code, out: forwardTally(out), err }));
-});
-
 const rows = rowsOf(path.join(HUB, 'docs/figures.csv'));
 // The rows whose `phone` column says a phone shows a different drawing.
 const PHONE = new Set(rows.filter(r => r.phone === 'yes').map(r => r.id));
 const work = rows.filter(r => !ONLY.length || ONLY.includes(r.id));
+needHits('diagram-shots', ONLY, o => rows.some(r => r.id === o), 'diagram in docs/figures.csv');
 console.log(`${work.length} diagrams, ${JOBS} at a time`);
 
 const store = path.join(OUT, 'diagram-shots.json');
 const all = existsSync(store) ? JSON.parse(readFileSync(store, 'utf8')) : {};
-const today = new Date().toISOString().slice(0, 10);
+const today = dayOf(), failed = [];
 // A PNG's size, from its header.
 const sizeOf = (png) => { const b = readFileSync(png); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) }; };
 
@@ -151,7 +141,8 @@ const shootOne = async (r) => {
   if (rec.why) return none(rec.why);
   if (rec.live && !LIVE_ON) return all[r.id]?.file && existsSync(dest) ? all[r.id] : none(LIVE);
   const query = (rec.query || r.view).replace(/^\?/, '');
-  // One shot of the diagram in a window `width` wide, to `name` in the store.
+  // One shot of the diagram in a window `width` wide, to `name` in the store:
+  // its entry, 'gone' where the page answered without the diagram, or 'failed'.
   const shoot = async (name, width, height) => {
     const png = path.join(TMP, name), to = path.join(OUT, name);
     rmSync(png, { force: true });
@@ -159,20 +150,26 @@ const shootOne = async (r) => {
       '--height', String(height), '--wait', String(rec.wait || 9000), '--out', png,
       '--clip', `[data-diagram="${r.id}"]`];
     if (!rec.page && !process.env.UI_WORKTREE) a.push('--ref', head);
-    a.push('--eval', `(async () => { ${rec.act ? 'await ' + rec.act + ';' : ''} return ${clearChrome(r.id)}; })()`);
+    a.push('--eval', `(async () => { ${rec.act ? 'await ' + rec.act + ';' : ''} ${clearChrome(r.id)}; return JSON.stringify({ limited: /API rate limit exceeded/.test(document.body.innerText) }); })()`);
     const env = rec.live ? { ...process.env, SHOT_LIVE_API: 'proxy', SHOT_SIBLINGS: 'none', SHOT_TOKEN: '1' }
       : { ...process.env, SHOT_LIVE_API: '', SHOT_TOKEN: '1' };
-    await run(a, env);
-    if (!existsSync(png)) await run(a, env);
-    if (!existsSync(png)) { rmSync(to, { force: true }); return null; }
+    let res = await run('node', a, HUB, env);
+    if (!existsSync(png)) res = await run('node', a, HUB, env);
+    if (!existsSync(png)) {
+      const limited = evalFrom(res.out)?.limited;
+      if (/^clip: none$/m.test(res.out) && !limited) { rmSync(to, { force: true }); return 'gone'; }
+      failed.push(`${name}: ${limited ? "GitHub's rate limit" : whyNot(res)}`);
+      return 'failed';
+    }
     writeFileSync(to, readFileSync(png));
     return { file: name, ...sizeOf(to) };
   };
   const wide = await shoot(file, rec.width || WIDTH, rec.height || HEIGHT);
-  if (!wide) { rmSync(path.join(OUT, phoneFile), { force: true }); return { file: '', why: `The headless run found no diagram at ${r.view}.` }; }
+  if (wide === 'failed') return all[r.id] || { file: '', why: 'The headless run failed before it could look for the diagram.' };
+  if (wide === 'gone') { rmSync(path.join(OUT, phoneFile), { force: true }); return { file: '', why: `The headless run found no diagram at ${r.view}.` }; }
   const out = { ...wide, shot_at: today };
   // The same diagram in a phone-width window, for one drawn differently there.
-  if (PHONE.has(r.id)) { const ph = await shoot(phoneFile, PHONE_WIDTH, PHONE_HEIGHT); if (ph) out.phone = ph; }
+  if (PHONE.has(r.id)) { const ph = await shoot(phoneFile, PHONE_WIDTH, PHONE_HEIGHT); if (ph === 'failed' ? existsSync(path.join(OUT, phoneFile)) && all[r.id]?.phone : ph !== 'gone') out.phone = ph === 'failed' ? { shot_at: all[r.id].shot_at, ...all[r.id].phone } : ph; }
   else rmSync(path.join(OUT, phoneFile), { force: true });
   return out;
 };
@@ -191,3 +188,7 @@ for (const k of Object.keys(all)) if (!ids.has(k)) { rmSync(path.join(OUT, `${k}
 writeFileSync(store, JSON.stringify(Object.fromEntries(rows.filter(r => all[r.id]).map(r => [r.id, all[r.id]])), null, 1) + '\n');
 const shown = Object.values(all).filter(x => x.file).length;
 console.log(`${shown} pictures, ${Object.keys(all).length - shown} without, in ${path.relative(path.dirname(STORE_ROOT), store)}`);
+if (failed.length) {
+  console.log(`${failed.length} did not render, and what was there is kept:\n  ${failed.join('\n  ')}`);
+  process.exitCode = 1;
+}

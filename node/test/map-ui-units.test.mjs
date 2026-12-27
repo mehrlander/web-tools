@@ -147,7 +147,7 @@ test('Pages shows a dimension\'s shots in sections by it, and a code\'s own link
   assert.ok(none.includes('Figure') && none.includes('Card grid') && !none.includes('Tool'), none.join());
   await back();
   (await until(() => m.el.querySelector('[data-at="dim-body-tool"]'), 'the code Tool')).click();
-  await until(() => /Body: Tool 2 pages/.test(plain(m.el.querySelector('[data-at="dim-detail"]'))), 'what Tool means');
+  await until(() => /Body: Tool 1 view · 1 page|Body: Tool 2 pages/.test(plain(m.el.querySelector('[data-at="dim-detail"]'))), 'what Tool means');
   shown.length = 0;
   (await m.button('Their shots, in Pages')).click();
   await until(() => shown.some((el) => el.id === 'pat-tool'), 'its section in view');

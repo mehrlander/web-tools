@@ -39,7 +39,8 @@ test('a tab whose read fails makes one round of requests and says why', async ()
   // own way: that no second round follows
   await tick(20);
   assert.equal(asked(), 2, 'the topic writes and the daemon\'s commits, once each');
-  assert.match(doc.querySelector('[data-at="gemini-latest"]').textContent, /Could not read the topic summaries: GitHub refused the read \(403\)/);
+  assert.match(doc.querySelector('[data-at="gemini-latest"]').textContent, /Topic summaries not read \(403\)/);
+  assert.match(doc.querySelector('[data-at="gemini-latest"] .text-error span').dataset.titleTip, /GitHub refused the read \(403\)/, 'the reason in its tip');
 });
 
 test('a good read draws the summaries and a green badge', async () => {

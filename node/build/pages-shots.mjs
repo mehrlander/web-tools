@@ -21,15 +21,14 @@ import { readdir, mkdir, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isMain, repoRoot } from '../repo-root.mjs';
+import { changes } from './commit-rules.mjs';
 import { STORE_ROOT, pageShot, requireStore, storeReady } from './shot-store.mjs';
 import { forwardTally } from '../render/api-tally.mjs';
 
 const WIDTH = 1000, HEIGHT = 625;            // 16:10, matches the card aspect ratio
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(here, '..', '..');
-const shotTool = path.join(here, '..', 'render', 'screenshot.mjs');
+const shotTool = path.join(repoRoot, 'node', 'render', 'screenshot.mjs');
 
 // Source roots, matching pages-index.mjs: pages/ itself, the kit demos that
 // live under lib/kits/demos/, and the skill demos at skills/<name>/demo.html.
@@ -79,25 +78,22 @@ async function walk(baseDir, dir = baseDir) {
 // what the once-a-session refresh should shoot. With no store beside this
 // checkout there is nothing to compare, and it names nothing.
 function stale() {
-  const status = (cwd, ...specs) =>
-    spawnSync('git', ['status', '--porcelain', '--', ...specs], { cwd, encoding: 'utf8' }).stdout || '';
   const lines = [];
   if (!storeReady()) return lines;
-  for (const entry of status(repoRoot, ...SOURCES.map(s => s.dir + '/*.html')).split('\n').filter(Boolean)) {
-    const file = entry.slice(3).replace(/.* -> /, '');
+  for (const { file } of changes(repoRoot, SOURCES.map(s => s.dir + '/*.html'))) {
     const s = SOURCES.find(s => file.startsWith(s.dir + '/'));
     const f = file.slice(s.dir.length + 1);
     const v = path.posix.basename(f) === 'index.html' || f.startsWith('thumbs/') ? null : s.pick ? s.pick(f) : f;
     if (!v || !existsSync(path.join(repoRoot, file))) continue;
     const rel = s.virt ? `${s.virt}/${v}` : v;
     const thumb = pageShot(file);
-    if (!status(STORE_ROOT, thumb).trim()) lines.push(`${file} changed but web-tools-private's ${thumb} did not; refresh it at wrap-up: npm run pages-shots -- ${rel}`);
+    if (!changes(STORE_ROOT, [thumb]).length) lines.push(`${file} changed but web-tools-private's ${thumb} did not; refresh it at wrap-up: npm run pages-shots -- ${rel}`);
   }
   return lines;
 }
 
 // Run only as a script, so the suite can import selectPages without a browser.
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]) && process.argv.includes('--stale')) {
+if (isMain(import.meta.url) && process.argv.includes('--stale')) {
   const lines = stale();
   for (const l of lines) console.log(l);
   process.exit(lines.length ? 1 : 0);
@@ -117,7 +113,7 @@ export async function listPages() {
   return pages.sort((a, b) => a.rel.localeCompare(b.rel));
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   let pages = await listPages();
 
   const { selected, unmatched } = selectPages(pages, process.argv.slice(2));
@@ -142,11 +138,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
       shotTool, src,
       '--out', out, '--width', String(WIDTH), '--height', String(HEIGHT),
       ...(q ? ['--query', q[1]] : []),
-    ], { cwd: repoRoot, encoding: 'utf8' });
+    ], { cwd: repoRoot, encoding: 'utf8', timeout: 150000, killSignal: 'SIGKILL' });   // as ui-recipes.mjs has it
     r.stdout = forwardTally(r.stdout);   // the render's GitHub API tally line
     const ok = r.status === 0;
-    // Surface any [pageerror]/[fatal] lines so broken pages are visible, not silent.
+    // The [pageerror] and [fatal] lines, and where it failed the last of stderr, are printed below.
     const flags = (r.stdout || '').split('\n').filter(l => /\[(pageerror|fatal|requestfailed)\]/.test(l));
+    if (!ok) flags.push(...(r.error ? [r.error.message] : (r.stderr || '').split('\n').filter(l => l.trim()).slice(-1)));
     console.log(ok ? 'ok' : `FAILED (exit ${r.status})`);
     results.push({ rel, ok, flags });
   }
@@ -155,6 +152,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   for (const r of results) {
     if (!r.ok) console.log(`  FAILED  ${r.rel}`);
     else if (r.flags.length) console.log(`  notes   ${r.rel}: ${r.flags.length} render warning(s)`);
+    for (const l of r.flags) console.log('            ' + l.trim().slice(0, 300));
   }
   process.exit(results.every(r => r.ok) ? 0 : 1);
 }

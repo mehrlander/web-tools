@@ -28,11 +28,12 @@
 // mehrlander/chat-histories; a token that cannot see it leaves every title as
 // the cache already had it, which is the kit's rule for any failed titles read.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { loadKit } from './build/kit-shim.mjs';
 import { GIT_BIN, createGitBatch } from './git-gh.mjs';
-import { installTrafficMeter } from './gh-traffic.mjs';
+import { installTrafficMeter, said } from './gh-traffic.mjs';
 import { repoRoot as root } from './repo-root.mjs';
 
 const REGISTRY = 'mehrlander/web-tools-private';
@@ -121,7 +122,7 @@ for (const file of ['lib/gh-fetch.js', 'lib/gh-store.js', 'lib/kits/csv.js',
                     'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js',
                     'lib/kits/session-index.js', 'lib/kits/crawl-runs.js',
                     'lib/kits/session-record.js', 'lib/kits/sessions-crawl.js']) {
-  new Function('window', readFileSync(path.join(root, file), 'utf8'))(win);
+  loadKit(root, file, win);
 }
 const { RepoSessionsCache: S, SessionIndex: X, CrawlRuns, SessionsCrawl: C } = win;
 
@@ -211,18 +212,31 @@ async function main() {
     // A run's writes say so, since its token commits as the owner and its
     // subjects are the app's own (lib/kits/write-kinds.js, the subject contract).
     const via = process.env.GITHUB_ACTIONS === 'true' ? ' via Actions' : '';
-    const res = await writer.save(p, doc, message + via, { sha: base?.sha });
+    // A save that meets another write folds again on what GitHub holds by then,
+    // which a local clone does not have yet.
+    let first = true;
+    const read = async () => {
+      if (first) { first = false; return base; }
+      const r = await GH.found(writer.get(p, GH.FRESH));
+      return r && { doc: JSON.parse(r.text), sha: r.sha };
+    };
+    const text = (d) => d == null || typeof d === 'string' ? d : JSON.stringify(d, null, 2);
+    const res = await writer.fold(p, read, (held) => text(held === base ? doc : make(held?.doc || null)), message + via);
+    if (res.text == null) return { sha: res.sha, saved: false };
     written.push(p);
-    return { sha: res?.content?.sha || '', saved: true };
+    return { sha: res.sha, saved: true };
   }
 
   const failedOutputs = new Set();
+  // The kit warns with what it was at, the record's path where there is one, and
+  // the reason. Actions' log is public, so there the path is left out.
+  const warn = process.env.GITHUB_ACTIONS === 'true' ? (at, ...rest) => console.warn(at, said(rest.at(-1))) : console.warn;
   // The reach summary's chats lane, read with the token that reads the
   // titles export in the same archive repo.
-  const readChats = token ? (prev) => C.readChatReach(new GH({ token, repo: S.TITLES_REPO }), prev) : null;
+  const readChats = token ? (prev) => C.readChatReach(new GH({ token, repo: S.TITLES_REPO }), prev, warn) : null;
   if (reindexAll) {
     const ri = await C.reindex({
-      reg, listing, readFold, saveFold, readChats,
+      reg, listing, readFold, saveFold, readChats, warn,
       loadIndex: async () => X,
       onFailure: ({ phase }) => failedOutputs.add(phase),
     });
@@ -233,9 +247,9 @@ async function main() {
     return;
   }
   const r = await C.fold({
-    readChats,
+    readChats, warn,
     reg, S, listing, readFold, saveFold,
-    readTitles: () => token ? C.readTitles(new GH({ token, repo: S.TITLES_REPO }), S) : null,
+    readTitles: () => token ? C.readTitles(new GH({ token, repo: S.TITLES_REPO }), S, warn) : null,
     loadIndex: async () => X,
     runs: CrawlRuns,
     maxFetch,

@@ -86,3 +86,20 @@ test('callers are what runs a file, never a mention of it', () => {
   });
   assert.equal(rows.get('node/argv.mjs').invocation, 'argv', 'a comment naming a command-line tool does not make it imported');
 });
+
+test('a script a package.json command loads by ./ path, a preloaded file and a shell hook\'s engine all have a route', () => {
+  const { dir } = scratchRepo({ files: {
+    'package.json': { scripts: { slow: 'node --require ./node/testing/slow.cjs x' } },
+    'docs/commit-rules.csv': 'rule,command\n',
+    'node/testing/slow.cjs': '', 'node/testing/block.mjs': '',
+    'node/testing/browser.mjs': "const preload = path.join(root, 'node/testing/block.mjs');\nenv.X = `--import ${preload}`;\n",
+    // own way: a fixture's text, a loader the index has to see
+    'skills/hooks/guard.sh': 'python3 - <<PY\nimportlib.util.spec_from_file_location("e", "engine.py")\nPY\n', 'skills/hooks/engine.py': '',
+    'node/seed.mjs': '#!/usr/bin/env node\n', 'node/test/s.test.mjs': "import '../seed.mjs';\nimport { a } from '../seed.mjs';\n",
+  } });
+  const rows = deriveTools(dir);
+  assert.equal(rows.get('node/testing/slow.cjs').invocation, 'npm:slow');
+  assert.equal(rows.get('node/testing/block.mjs').callers, 'node/testing/browser.mjs');
+  assert.equal(rows.get('skills/hooks/engine.py').loaded_by, 'skills/hooks/guard.sh');
+  assert.equal(rows.get('node/seed.mjs').invocation, 'argv', 'a test importing a command does not hide how it is run');
+});
