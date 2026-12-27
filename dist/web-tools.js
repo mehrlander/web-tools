@@ -23318,6 +23318,14 @@ document.addEventListener('alpine:init', function () {\n\
         this.justSaved = !!mark && mark === (window.ghAuth?.resolve?.() || '').slice(-4);\n\
         this.checkToken();\n\
 \n\
+\n\
+        window.addEventListener('storage', (e) => {\n\
+          if (e.key !== 'ghToken' || !e.newValue) return;\n\
+          if (window.__app) window.__app.authFail = null;\n\
+          this.justSaved = true;\n\
+          this.checkToken();\n\
+        });\n\
+\n\
  \n\
         this.$watch(() => window.__app?.hereItem, () => this.$nextTick(() => { this.jump(); this.reveal(); }));\n\
         this.$watch(() => window.__app?.hereTab, (t) => {\n\

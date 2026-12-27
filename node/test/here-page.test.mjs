@@ -193,6 +193,18 @@ test('a classic token accepted with no repo scope warns that private repos will 
   assert.equal(data.cause, '');
 });
 
+test('a token saved in another tab is checked here, and the failure of the old one goes', async () => {
+  const was = { fetch: window.fetch, ghAuth: window.ghAuth }, asked = [];
+  window.ghAuth = { resolve: () => 'ghp_' + 'n'.repeat(36), meta: () => null };
+  window.fetch = async (url, { headers }) => { asked.push(headers.Authorization); return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ login: 'someone' }) }; };
+  window.__app.authFail = { status: 401, hadToken: true };
+  try {
+    window.dispatchEvent(Object.assign(new window.Event('storage'), { key: 'ghToken', newValue: 'ghp_' + 'n'.repeat(36) }));
+    await until(() => data.check.state === 'ok', 'the check of the new token');
+    assert.deepEqual([asked, window.__app.authFail, data.justSaved], [['Bearer ghp_' + 'n'.repeat(36)], null, true]);
+  } finally { Object.assign(window, was); window.__app.authFail = null; }
+});
+
 test('mounts with no warnings or errors', () => {
   assert.deepEqual(problems, []);
 });

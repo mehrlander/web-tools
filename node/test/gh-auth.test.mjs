@@ -78,7 +78,7 @@ function storageEvent(window, key, newValue) {
   return event;
 }
 
-test('another tab changing ghToken is a reload boundary', () => {
+test('a token saved in another tab leaves this page, which goes on with it', () => {
   const h = harness();
   h.window.ghAuth.save('account-a');
   const before = h.memoClears();
@@ -88,7 +88,7 @@ test('another tab changing ghToken is a reload boundary', () => {
   assert.equal(h.window.TOKEN, 'account-b', 'the shared token follows the other tab');
   assert.equal(h.memoClears(), before + 1, 'and private request state is dropped');
   assert.equal(h.events.at(-1).detail, null, 'the notification still carries no credential');
-  assert.equal(h.reloads(), 1, 'the page reloads rather than repainting from the old account');
+  assert.equal(h.reloads(), 0, 'edits on this page would go with a reload');
 });
 
 test('the text proposal cache is dropped at every account boundary', () => {
@@ -267,19 +267,31 @@ test('closing the form over a page that never started says so', async () => {
   assert.match(says(h.window), /^This page did not start/);
 });
 
-test('a token saved in a framed page does not reload the page around it', () => {
+// What another tab, or a page in a frame here, does to the saved token.
+const elsewhere = (window, newValue) => {
+  const oldValue = window.localStorage.getItem('ghToken');
+  if (newValue) window.localStorage.setItem('ghToken', newValue); else window.localStorage.removeItem('ghToken');
+  window.dispatchEvent(Object.assign(new window.Event('storage'), { key: 'ghToken', oldValue, newValue }));
+};
+
+test('a token saved in another tab answers the form that asks for one here', async () => {
+  const p = await refusedSave();
+  elsewhere(p.window, NEW);
+  assert.match(p.form().textContent, /Token saved\s+The page is as you left it/);
+  p.tap('back');
+  assert.deepEqual([p.text(), p.form(), p.reloads(), p.gh.headers.Authorization], ['not saved yet', null, 0, 'Bearer ' + NEW]);
+});
+
+test('signing out in a framed page does not reload the page around it', () => {
   const h = harness();
   h.window.ghAuth.save(OLD);
   const gh = Object.assign(new h.window.GH(), { token: OLD });
-  const change = (newValue) => {
-    h.window.localStorage.setItem('ghToken', newValue);
-    h.window.dispatchEvent(Object.assign(new h.window.Event('storage'), { key: 'ghToken', oldValue: OLD, newValue }));
-  };
-  h.window.__tokenFromFrame = NEW;   // as the frame's form leaves it
-  change(NEW);
-  assert.deepEqual([h.reloads(), h.window.TOKEN, gh.headers.Authorization], [0, NEW, 'Bearer ' + NEW]);
-  change('ghp_anothertabanothertab');
-  assert.equal(h.reloads(), 1, 'one saved in another tab still does');
+  h.window.__signedOutInFrame = true;   // as the frame's form leaves it
+  elsewhere(h.window, null);
+  assert.deepEqual([h.reloads(), h.window.TOKEN, gh.headers.Authorization], [0, '', undefined]);
+  elsewhere(h.window, NEW);
+  elsewhere(h.window, null);
+  assert.equal(h.reloads(), 1, 'one signed out in another tab does');
 });
 
 test('signing out says that unsaved drafts stay, and deletes them only when told to', () => {
