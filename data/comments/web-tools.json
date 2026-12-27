@@ -31946,6 +31946,13 @@
 "the list puts them after a topic's waiting calls (callOrder)."
 ],[],[]],
 
+["comment","The Calls tab's selection, a call's id; '' lets the first row lead.",[],[]],
+
+["comment",[
+"The standing role this session holds or held (loadSeat):",
+"{ label, emoji, since, to }, `to` '' while it holds it."
+],[],[]],
+
 ["comment","The Turns tab's selection, a card's index as a string.",[],[]],
 
 ["comment",[
@@ -32192,7 +32199,7 @@
 "unfinished one reads as unfinished before anything is opened; a",
 "dot where it ended on nothing. Minor asides are left to Turns'",
 "headings. At the line's end, the calls filed in the topic, which",
-"open the Calls view at the topic's first (topicCalls)."
+"open the Calls tab at the topic's first (topicCalls)."
 ],[],[]],
 
 ["comment",[
@@ -32207,7 +32214,7 @@
 "A slot on every line once the session has calls, so the",
 "lines' ends stay in one column. A gavel counts the calls",
 "that wait on the owner; a check, the topic's calls when",
-"none does. It opens the Calls view at the topic's first."
+"none does. It opens the Calls tab at the topic's first."
 ],[],[]],
 
 ["comment",[
@@ -32310,9 +32317,10 @@
 "(owner, 2026-10-19: \"it would be helpful to see it with the",
 "session like that as opposed to in this independent",
 "placement\"), grouped by topic (callOrder), one line a call.",
-"A call is answered in one place, the app's Calls view: a row",
-"opens it there, on the call, holding this session's calls",
-"(callHref)."
+"The call picked is read in the strip under the list, or beside",
+"it in a wide pane, by the call page's own form",
+"(user-call-form.js), whose Answer button opens it in the Calls",
+"view, the one place a call is answered."
 ],[],[]],
 
 ["comment",[
@@ -32491,7 +32499,10 @@
 ["comment",[
 "The name. `describe` owns it once the record is here; before that the",
 "host's own label is the best answer there is, and the id is the last",
-"resort, which is also what the deck header shows."
+"resort, which is also what the deck header shows.",
+"A standing session is its role's, so the role names it: its first",
+"message, the title's source for any other session, is the brief that",
+"handed the role over."
 ],[],[]],
 
 ["comment",[
@@ -32517,6 +32528,19 @@
 "\"224h 33m\". How long it ran, when it last moved and on how many days",
 "are the panel's (timeFacts)."
 ],[],[]],
+
+["comment",[
+"The days a standing session has held its role: \"since Dec 22\", or",
+"\"Dec 1 \\u2192 Dec 22\" once another session holds it."
+],[],[]],
+
+["comment",[
+"The role the store's declaration gives this session, among its",
+"programs and its other standing sessions, with those that held one",
+"before (`past`)."
+],[],[]],
+
+["comment","What the host's header could not know before the read.",[],[]],
 
 ["comment","\"Oct 11\", in the reader's own zone, with the year only past a year ago.",[],[]],
 
@@ -33051,7 +33075,7 @@
 ],[],[]],
 
 ["comment",[
-"── The Calls tab: a list, each row opening the Calls view ───────────",
+"── The Calls tab: a list, over a strip of cards ───────────",
 "GROUPED BY TOPIC (owner, 2026-11-21: the owner cycles through sessions",
 "and often does not remember what one was about, and the topics are at",
 "a level the owner can grasp): the topics in the order the session",
@@ -33102,8 +33126,6 @@
 
 ["comment","The Turns card that holds the launch: the work before the first ask.",[],[]],
 
-["comment","A topic's mark, as the Overview draws it: how its last stretch ended.",[],[]],
-
 ["comment",[
 "Gemini's headline for a prompt (record.prompts[i]), as Turns titles",
 "the exchange that answers it."
@@ -33139,19 +33161,26 @@
 
 ["comment",[
 "A topic's calls, for its line on the Overview: how many, how many",
-"still wait on the owner, and the one its pill opens in the Calls view."
+"still wait on the owner, and the one its pill opens in the Calls tab."
 ],[],[]],
 
 ["comment","What a row names: the call's own name, else its question.",[],[]],
+
+["comment","The Calls tab at one call: a topic's pill on the Overview.",[],[]],
+
+["comment",[
+"The rows may move as answers arrive; the cards are drawn again only",
+"when their order did, so a card being read is not reloaded."
+],[],[]],
 
 ["comment",[
 "A row is one line: the kind's glyph, the call's name, its kind, and",
 "in a slot every row keeps, a check for a call answered or closed,",
 "whose row is drawn pale (html-style rules 9 and 15), or a warning for",
-"one whose answers could not be read. The row opens the call in the",
-"Calls view (callHref), in this tab.",
-"A heading for each topic, with the mark the Overview gives it, which",
-"opens the topic's panel (topicPanel); or, for a session Gemini has",
+"one whose answers could not be read. The row picks the call, which",
+"the strip shows (mountCalls).",
+"A heading for each topic, a size under the rows and with no glyph so it",
+"does not read as a call, which opens the topic's panel (topicPanel); or, for a session Gemini has",
 "not read, one heading over them all."
 ],[],[]],
 
@@ -37376,12 +37405,15 @@
 "text the session changed before the next run, and the report as it came",
 "back (criticCard).",
 "",
-"Mounted in two places: on its own at pages/user-call.html, and by waiting.js",
+"Mounted in three places: on its own at pages/user-call.html, in the session",
+"page's Calls tab (session-brief.js), and by waiting.js",
 "for a held document, in its strip or its full-screen deck. A host passes:",
 "  call      the envelope, already read",
 "  src       owner/repo[@ref]:user-calls/<id>.json, read here when `call` is absent",
 "  repo, ref, path   where the call lives, for the answers file beside it",
 "  hosted    true under a header of the host's own, which names the document",
+"  embedded  true in a card shorter than the page (session-brief.js), where the",
+"            question may take more of the height, so its Answer button shows",
 "  strip     { pos, agent, go, deck, notes, note }, a strip's card: Changes",
 "            alone, with the host's controls in the document's row",
 "  startView the document view to open on",
@@ -61335,11 +61367,6 @@
 ],[],[]],
 
 ["comment",[
-"What it refreshes is the two history rows above, so",
-"it says so and does both."
-],[],[]],
-
-["comment",[
 "PAGE CHANGES (inquiry page-changes-abbayb): the merged",
 "pull requests that changed this page's or app",
 "view's own files, under the guide or the history",
@@ -61518,7 +61545,11 @@
 "per row and a session walk) is the dropdown's and runs when it opens."
 ],[],[]],
 
-["comment","The history rows read again from GitHub, whatever the client still holds.",[],[]],
+["comment",[
+"What the tab shows of GitHub, read again whatever the client still",
+"holds: the ref's pull requests, both history rows and the page's",
+"changes. The page itself is not reloaded."
+],[],[]],
 
 ["comment",[
 "THE PAGE'S CHANGE LIST (inquiry page-changes-abbayb, questions 2 to 4).",
@@ -149153,7 +149184,12 @@
 
 ["comment","A #gz= record was never in the store, so there is nothing to look for.",[],[]],
 
-["comment","A call list shorter than the count cannot say which tool failed.",[],[]]
+["comment","A call list shorter than the count cannot say which tool failed.",[],[]],
+
+["comment",[
+"A STANDING SESSION IS NAMED BY ITS ROLE. Its first message is the brief that",
+"handed the role over, which would otherwise be its title."
+],[],[]]
 ]],
 ["node/test/session-call-redirect.test.mjs",[
 ["header",[
@@ -149182,8 +149218,8 @@
 "",
 "Driven over a fake GH holding one session with two calls, one answered, and",
 "a second with two pick calls, one closed. The tab comes first, and",
-"since 2026-12-02 it is a list of one line a call, each opening the call in",
-"the app's Calls view, where every call is answered."
+"it is a list of one line a call over a strip of cards, the call picked read",
+"in the call page's own form. Every call is answered in the app's Calls view."
 ],[],[]],
 
 ["comment",[
@@ -149195,6 +149231,8 @@
 "A third session that Gemini has read: two topics over three turns, and",
 "five calls, one answered and the last filed after the record ends."
 ],[],[]],
+
+["comment","The call page's form, as a card that shows which call it was handed.",[],[]],
 
 ["comment",[
 "A slide of the app's Sessions pane, framed, opened on the Calls tab as a",
@@ -149218,8 +149256,8 @@
 "A ROW IS ONE LINE (2026-12-02): the kind's glyph, the call's name (else its",
 "question), its kind, and a check in",
 "a slot every row keeps for a call that no longer waits, its row drawn pale.",
-"The row is a link to the call in the Calls view, on its tab, holding the",
-"session's calls, in this tab."
+"The row picks its call, which opens in the strip under the list and leaves",
+"the reader on the page."
 ],[],[]],
 
 ["comment","'early' and 'done' were filed in the first turn, 'mid' in the second.",[],[]],
