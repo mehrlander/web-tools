@@ -55,6 +55,10 @@ writers,mode,propose,Propose,Sets on a branch for review; nothing reaches main u
 writers,mode,merge,Merge,Commits a reviewed branch to main.,
 tests-authored,kind,behavior,,runs the code under test and checks its result,
 tests-authored,kind,gate,,checks that a committed file still matches its source or a rule,
+check-runs,decides,blocking,,a commit or a merge waits until the check passes,ph-hand-palm
+check-runs,decides,non-blocking,,"a named reader considers the result before a commit or a merge, and nothing waits for it",ph-eye
+check-runs,decides,after the fact,,"the check reads what is already in use, and a failure leads to a correction",ph-clock-counter-clockwise
+check-runs,decides,no decision,,the script prints what it measured and holds nothing to it,ph-minus-circle
 skills,group,prose,Prose,"the writing itself is the subject: drafting, tightening, outlining, anchoring to sources, showing an edit",
 skills,group,documents,Documents,"a file format is the subject: docx, pdf, pptx, xlsx, and the query language that feeds them",
 skills,group,web,Web,"building something that renders in a browser: markup, components, icons, bundling",
