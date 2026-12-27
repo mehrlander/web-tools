@@ -397,7 +397,7 @@
         let deck = null;
         deck = window.swipeDeck.open({
           count: 1, slideScroll: false, innerClass: 'h-full w-full min-w-0',
-          icon: 'ph-git-branch', title: t.repo.split('/').pop(), subtitle: t.branch,
+          icon: 'ph-git-branch', title: t.branch, subtitle: t.repo.split('/').pop(),
           render: (i, slide, ctx) => {
             window.__branchSlide = { ...t, framed: true, chrome: ctx?.setChrome,
               onMeta: (m) => {

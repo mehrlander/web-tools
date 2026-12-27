@@ -89,14 +89,23 @@
      be framed by a toss, so nothing here is fixed. -->
 <body class="h-dvh flex flex-col bg-base-100 text-base-content [--fab-bottom:4.5rem] [&[x-cloak]]:hidden" x-data="turnPage()" x-cloak>
 
-  <div x-show="!want" class="shrink-0 border-b border-base-300 px-4 py-2 flex items-center gap-2">
-    <span class="text-lg">&#129359;</span>
-    <input x-model="input" @keydown.enter="go()" placeholder="short id and turn, as abc12345 3"
-           class="input input-sm input-bordered font-mono flex-1 min-w-0">
+  <div x-show="!want || err" class="shrink-0 border-b border-base-300 px-4 py-2 flex items-center gap-2">
+    <i class="ph ph-chat-circle-text text-xl text-primary"></i><span class="font-semibold">Turn</span>
+    <input x-model="input" @input="retype()" @keydown.enter="go()" placeholder="a session's words, id and turn, or a turn link"
+           class="input input-sm input-bordered flex-1 min-w-0">
     <button @click="go()" class="btn btn-sm btn-primary">Open</button>
   </div>
 
   <div x-show="err" class="px-4 pt-3"><div class="alert alert-warning" x-text="err"></div></div>
+
+  <div x-show="(!want || err) && listed.length" class="flex min-h-0 grow flex-col overflow-y-auto py-2" data-at="recent">
+    <span class="px-4 pb-1 text-sm font-semibold">Last turn of the newest sessions</span>
+    <template x-for="s in listed" :key="s.id">
+      <a :href="'#id=' + s.id" class="flex min-h-9 shrink-0 cursor-pointer items-baseline gap-3 px-4 py-1.5 hover:bg-base-200 hover:text-primary">
+        <span class="w-32 shrink-0 whitespace-nowrap text-sm tabular-nums text-base-content/70" x-text="new Date(s.ended).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })"></span>
+        <span class="line-clamp-2 min-w-0" x-text="s.name || s.id"></span></a>
+    </template>
+  </div>
 
   <div x-show="busy" class="flex flex-col items-center gap-2 py-16">
     <span class="loading loading-spinner loading-lg text-primary"></span>
@@ -132,7 +141,7 @@
         <template x-for="q in quick" :key="q.at">
           <a :href="q.href" :data-at="q.at" class="btn btn-xs btn-ghost gap-1 font-normal text-base-content/70 hover:text-primary">
             <i x-show="q.icon" class="ph text-sm" :class="q.icon"></i>
-            <span :class="q.mono && 'font-mono'" x-text="q.label"></span>
+            <span x-text="q.label"></span>
           </a>
         </template>
       </nav>
@@ -160,7 +169,7 @@
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('turnPage', () => ({
-      input: '', want: null, busy: false, archiving: '', err: '', askOpen: false,
+      input: '', typed: false, recent: [], want: null, busy: false, archiving: '', err: '', askOpen: false,
       record: null, turn: null, pending: false, path: '', card: 0, turnAt: 0,
       framed: (() => { try { return window.self !== window.top; } catch { return true; } })(),
 
@@ -182,13 +191,17 @@
             { source: '{owner}/{repo}:.web-tools.json', kind: 'file', role: 'joined', on: 'repository', note: 'how its page links are built' },
             { source: 'mehrlander/web-tools-private:notes/notes.jsonl', kind: 'file', role: 'joined', on: 'the repository, branch and path of a file the turn changed', note: 'notes already sent' },
             { source: 'localStorage:turn-notes:{id}:{turn}', kind: 'browser', role: 'joined', on: 'short session id and turn number', note: 'notes not yet sent' },
+            { source: 'mehrlander/web-tools-private:state/session-menu.json', kind: 'file', role: 'joined', on: 'short session id', note: 'the newest sessions, listed while the address names none' },
             { source: 'mehrlander/web-tools-private:state/sessions.json', kind: 'file', role: 'joined', on: 'the Claude session id of the other session in a message', note: "read when a message between sessions is tapped, to link that session's page" },
           ],
         } /* /view-model */ });
         this.want = this.address();
-        if (!this.want) return;
-        this.input = this.want.id + (this.want.n ? ' ' + this.want.n : '');
-        await this.open();
+        if (this.want) {
+          this.input = this.want.id + (this.want.n ? ' ' + this.want.n : '');
+          await this.open();
+          if (!this.err) return;
+        }
+        this.recent = await window.SessionRecords.recent('state/session-menu.json').catch((e) => { window.__note?.(e, { where: 'pages/turn.html', why: 'The newest sessions are not listed' }); return []; });
       },
 
       // Read through URLSearchParams: inside a toss, the renderer's shim
@@ -200,17 +213,29 @@
         const id = (pick('id') || '').trim();
         const n = parseInt(pick('turn'), 10);
         const at = (pick('at') || '').trim();
-        if (!id || !(n >= 1 || at)) return null;
+        if (!id) return null;
         const card = parseInt(pick('card'), 10);
         return { id, n: n >= 1 ? n : 0, at, card: card >= 0 ? card : -1 };
       },
 
       go() {
-        const [id, n] = String(this.input || '').trim().split(/\s+/);
-        if (!id || !(parseInt(n, 10) >= 1)) { this.err = 'Give the short id, a space, and the turn number.'; return; }
-        location.hash = 'id=' + encodeURIComponent(id) + '&turn=' + parseInt(n, 10);
-        location.reload();
+        const v = String(this.input || '').trim(), link = /[#?](.*\bid=.*)$/.exec(v);
+        const [id, n] = v.split(/\s+/), named = /^(\d{4}-\d{2}-\d{2}-)?[0-9a-f]{4,16}$/i.test(id);
+        const to = link ? link[1] : named ? 'id=' + id + (parseInt(n, 10) >= 1 ? '&turn=' + parseInt(n, 10) : '')
+          : this.matches(v)[0] ? 'id=' + this.matches(v)[0].id : '';
+        if (!to) { this.typed = !!v; this.err = v ? 'No session here matches ' + v : ''; return; }
+        if (location.hash === '#' + to) location.reload(); else location.hash = to;
       },
+      // Typing starts a new search: the message about the last one, and the
+      // address that did not open, go.
+      retype() { this.typed = true; if (this.err) { this.want = null; this.err = ''; } },
+      matches(words) {
+        if (!String(words || '').trim()) return [];
+        const has = window.hasWords(words);
+        return this.recent.filter((s) => has(s.id, s.name));
+      },
+      // The newest sessions; once the box is typed in, those that hold its words.
+      get listed() { return this.typed && this.input.trim() ? this.matches(this.input) : this.recent; },
 
       // A caption link is often tapped in the seconds between the reply and
       // the Stop that publishes its turn: no record yet, or one whose last
@@ -228,7 +253,7 @@
           const recent = Date.now() - Date.parse(this.want.at) < 86400000;
           this.path = await SR.pathOf(this.want.id, STORE, '', { archive: !recent });
           if (!this.path) {
-            if (this.want.at) { this.pending = true; return; }
+            if (recent) { this.pending = true; return; }
             throw new Error('No record for ' + this.want.id + ' in ' + STORE + ' or its archive.');
           }
           this.archiving = SR.archiveLine(this.path, STORE);
@@ -236,9 +261,10 @@
           this.record = rec;
           if (this.want.at && window.TurnViews.before(rec, this.want.at)) {
             if (rec._archive) throw new Error('The record of ' + this.want.id + ' is archived, and it ends before this turn.');
+            if (!recent) throw new Error('The record of ' + this.want.id + ' ends before this turn.');
             this.pending = true; return;
           }
-          if (!this.want.n) this.want.n = window.TurnViews.at(rec, this.want.at);
+          if (!this.want.n) this.want.n = this.want.at ? window.TurnViews.at(rec, this.want.at) : window.TurnViews.count(rec);
           const t = window.TurnViews.of(rec, this.want.n);
           if (!t) throw new Error('Session ' + this.want.id + ' has ' + window.TurnViews.count(rec) + ' turns; there is no turn ' + this.want.n + '.');
           this.turn = t;
@@ -247,7 +273,7 @@
           document.title = 'Turn ' + t.n + ' · ' + this.short;
           this.$nextTick(() => this.mountView());
         } catch (e) {
-          this.err = e?.message || String(e);
+          this.err = e?.status ? 'Could not open ' + this.want.id + ': ' + window.GH.why(e) : e?.message || String(e);
         } finally { this.busy = false; this.archiving = ''; }
       },
 
@@ -276,7 +302,7 @@
         return [
           { href: this.sessionUrl, icon: 'ph-chat-circle-text', label: 'Session', at: 'quick-session' },
           { href: SITE + 'pages/data-view.html?src=mehrlander/web-tools@main:docs/CONVERSATION.md', icon: 'ph-book-open-text', label: 'Conventions', at: 'quick-conversation' },
-          { href: SITE + 'app/?view=program&program=sessions', icon: '', label: '\u2039\u22ef\u203a', at: 'quick-program', mono: true },
+          { href: SITE + 'app/?view=program&program=sessions', icon: '', label: '\u2039\u22ef\u203a Sessions program', at: 'quick-program' },
         ];
       },
       turnUrl(n) { return '#id=' + this.short + '&turn=' + n; },

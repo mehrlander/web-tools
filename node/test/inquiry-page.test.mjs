@@ -119,6 +119,10 @@ test('the Next is the last real one, and its actors are named in order', () => {
   assert.deepEqual(R.actors('CI on #1768, then Content merges it', ['Content']).map((a) => a.label), ['Content']);
   assert.deepEqual(R.actors('the Domain lead opens the move').map((a) => [a.kind, a.label]), [['program', 'Domain']]);
   assert.deepEqual(R.actors('that session fixes these; the owner merges it').map((a) => a.kind), ['other', 'owner']);
+  const turns = (t) => R.actors(t).map((a) => [a.label, a.then]);
+  assert.deepEqual(turns('the owner decides it; the Sessions standing session then lands it. The Bach standing session reports.'), [['the owner', false], ['Sessions', true], ['Bach', false]]);
+  assert.deepEqual(turns('the Alignment standing session redrafts both, then the owner approves. (Written by a worker of the Bach standing session.)'), [['Alignment', false], ['the owner', true]]);
+  assert.deepEqual(turns('the owner decides the edit, then questions 2 and 3. (Written by a worker of the Bach standing session.)'), [['the owner', false]]);
 });
 
 test('a question\'s state comes from the positions, decisions and landing that name it', () => {
@@ -264,8 +268,8 @@ test('the frame has a measured height, and the list and the open question each s
   assert.equal(part('frame').style.height, brief.fit + 'px');
   assert.ok(part('lines').classList.contains('@3xl:overflow-y-auto'), 'the list scrolls by itself');
   const title = [...$('[data-row="q1"]').children].find((el) => words(el) === 'First');
-  // own way: jsdom lays nothing out, so the class is what says it is one line
-  assert.ok(title.classList.contains('truncate'), 'a question is one line in the list');
+  // own way: jsdom lays nothing out, so the class is what says how many lines
+  assert.ok(title.classList.contains('line-clamp-2'), 'a question takes two lines at most in the list');
   const after = (a, b) => Boolean(a.compareDocumentPosition(b) & window.Node.DOCUMENT_POSITION_FOLLOWING);
   assert.ok(after($('[data-part="frame"] aside'), part('next')) && !part('next').closest('aside, main, article'), 'Next stands at the foot, outside what scrolls');
   const open = part('detail'), body = part('detail-body');

@@ -136,10 +136,11 @@
          data-review-controls class="flex items-center gap-1 shrink-0">
       <details class="dropdown dropdown-end max-sm:static" x-ref="fileCompare"
                @click.outside="$el.open = false" @keydown.escape="$el.open = false">
-        <summary class="btn btn-ghost btn-sm h-9 gap-1 px-1 max-w-24 sm:max-w-48" aria-label="Compare against"
-                 :data-title-tip="card?.compareOff ? 'No comparison' : 'Compare against ' + (card?.baseName || base)">
-          <span class="font-mono text-sm font-semibold truncate"
-                x-text="card?.compareOff ? 'Compare' : 'vs ' + (card?.baseName || base)"></span>
+        <summary class="btn btn-ghost btn-sm h-9 gap-1 px-1 max-w-40 flex-nowrap font-mono text-sm sm:max-w-md" aria-label="Compare against"
+                 :data-title-tip="card?.compareOff ? 'No comparison' : (card?.baseName || base) + (card?.identical ? ' has the same text as ' : ' compared with ') + head">
+          <span x-show="!card?.compareOff" class="min-w-0 truncate" x-text="shortRef(card?.baseName || base)"></span>
+          <i x-show="!card?.compareOff" class="ph shrink-0" :class="card?.identical ? 'ph-equals' : 'ph-arrow-right'" aria-hidden="true"></i>
+          <span class="min-w-0 truncate font-semibold" x-text="shortRef(head)"></span>
           <i class="ph ph-caret-down text-sm shrink-0" aria-hidden="true"></i>
         </summary>
         <ul class="dropdown-content menu menu-sm z-30 mt-1 w-60 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg max-sm:right-2 max-sm:left-auto max-sm:top-full">
@@ -176,6 +177,7 @@
 
 <main class="mx-auto flex flex-col gap-3" :class="mode === 'file' ? [
   'review-single-file w-full min-w-0 [--md-diff-top:auto]',
+  '[&_[data-pane=read]]:px-3 [&_[data-pane=read]]:pb-20 [&_[data-pane=note]]:px-3',
   '[&_.md-diff-doc]:px-3 [&_.md-diff-doc]:pt-0 [&_.md-diff-doc]:pb-20',
   '[&_.md-diff-nav]:fixed [&_.md-diff-nav]:left-1/2 [&_.md-diff-nav]:-translate-x-1/2',
   '[&_.md-diff-nav]:bottom-[calc(.5rem+var(--deck-bottom,env(safe-area-inset-bottom,0px)))]',
@@ -196,7 +198,7 @@
     <div class="card-body gap-4">
       <h2 class="card-title text-base">Review a changeset or a file</h2>
       <div class="flex flex-col gap-1">
-        <label class="text-[10px] font-bold opacity-70 uppercase">Paste a GitHub URL or #gh= address</label>
+        <label class="text-xs font-semibold text-base-content/70">Paste a GitHub URL or #gh= address</label>
         <div class="join w-full">
           <input x-model="fPaste" @keydown.enter="goPaste()"
                  placeholder="https://github.com/owner/repo/compare/main...branch · /blob/… · /pull/N"
@@ -215,20 +217,20 @@
       <div class="divider my-0 text-xs opacity-60">or</div>
       <div class="grid grid-cols-2 gap-2">
         <div class="flex flex-col gap-1 col-span-2">
-          <label class="text-[10px] font-bold opacity-70 uppercase">Repo</label>
+          <label class="text-xs font-semibold text-base-content/70">Repo</label>
           <input x-model="fRepo" placeholder="owner/repo" class="input input-sm input-bordered font-mono text-xs">
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-[10px] font-bold opacity-70 uppercase">Head (branch / tag / sha)</label>
+          <label class="text-xs font-semibold text-base-content/70">Head (branch / tag / sha)</label>
           <input x-model="fHead" placeholder="my-branch" class="input input-sm input-bordered font-mono text-xs">
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-[10px] font-bold opacity-70 uppercase">Base</label>
+          <label class="text-xs font-semibold text-base-content/70">Base</label>
           <input x-model="fBase" placeholder="default branch" class="input input-sm input-bordered font-mono text-xs">
         </div>
         <div class="flex flex-col gap-1 col-span-2">
-          <label class="text-[10px] font-bold opacity-70 uppercase">File (optional; blank reviews the whole changeset)</label>
-          <input x-model="fPath" placeholder="lib/foo.js" class="input input-sm input-bordered font-mono text-xs">
+          <label class="text-xs font-semibold text-base-content/70">File</label>
+          <input x-model="fPath" placeholder="all changed files" class="input input-sm input-bordered font-mono text-xs">
         </div>
       </div>
       <div class="card-actions justify-end">
@@ -236,43 +238,32 @@
           <i class="ph ph-magnifying-glass"></i>Review
         </button>
       </div>
-      <p class="text-xs opacity-60">
-        Private repos and branches need a stored token (GitHub access).
-        Links carry refs only; content stays behind the viewer's token.
-      </p>
     </div>
   </div>
 
   <!-- ── Changeset header: stats, commits, dump ──────────────────────────── -->
   <div x-show="mode === 'changeset' && data && !loading" class="flex flex-col gap-3">
     <div class="flex flex-wrap items-center gap-1.5 text-xs">
-      <span class="badge badge-sm" :class="statusClass" x-text="data?.status"></span>
-      <span class="badge badge-sm badge-ghost font-mono">+<span x-text="data?.ahead_by ?? 0"></span> ahead</span>
-      <span class="badge badge-sm badge-ghost font-mono">-<span x-text="data?.behind_by ?? 0"></span> behind</span>
-      <span class="badge badge-sm badge-ghost font-mono"><span x-text="files.length"></span> files</span>
-      <span class="badge badge-sm badge-ghost font-mono">+<span x-text="totalAdd"></span> / -<span x-text="totalDel"></span></span>
+      <details class="dropdown" x-show="(data?.commits || []).length" x-ref="commits"
+               @click.outside="$el.open = false" @keydown.escape="$el.open = false">
+        <summary class="btn btn-ghost btn-sm gap-1 px-1.5 font-normal tabular-nums cursor-pointer">
+          <i class="ph ph-git-commit text-base" aria-hidden="true"></i><span x-text="window.plural(data?.ahead_by ?? (data?.commits || []).length, 'commit')"></span>
+          <i class="ph ph-caret-down text-xs" aria-hidden="true"></i>
+        </summary>
+        <div class="dropdown-content z-10 mt-1 flex max-h-[60vh] w-[min(44rem,calc(100vw-2rem))] flex-col gap-1 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-3 text-sm shadow-lg">
+          <template x-for="c in (data?.commits || [])" :key="c.sha">
+            <a :href="window.RepoAddress.github.commit(repo, c.sha)" target="_blank" class="flex cursor-pointer items-baseline gap-2 hover:text-primary">
+              <span class="shrink-0 font-mono text-xs" x-text="c.sha.slice(0,7)"></span>
+              <span class="min-w-0" x-text="(c.commit?.message || '').split('\n')[0]"></span></a>
+          </template>
+        </div>
+      </details>
+      <span x-show="data?.behind_by" class="tabular-nums text-sm" x-text="data?.behind_by + ' behind ' + base"></span>
+      <span class="font-mono text-sm tabular-nums"><span class="text-success" x-text="'+' + totalAdd"></span> <span class="text-error" x-text="'−' + totalDel"></span> <span class="font-sans">lines</span></span>
       <span class="grow"></span>
       <button @click="copyDump()" class="btn btn-ghost btn-xs gap-1" data-title-tip="Serialized changeset for an LLM session">
         <i class="ph" :class="dumpCopied ? 'ph-check' : 'ph-copy'"></i>dump
       </button>
-    </div>
-
-    <div x-show="(data?.commits || []).length" class="collapse collapse-arrow bg-base-100 border border-base-300 rounded-lg">
-      <input type="checkbox">
-      <div class="collapse-title min-h-0 py-2 px-3 text-xs font-semibold">
-        Commits (<span x-text="(data?.commits || []).length"></span>)
-      </div>
-      <div class="collapse-content px-3">
-        <div class="text-xs font-mono flex flex-col gap-0.5 max-h-48 overflow-y-auto">
-          <template x-for="c in (data?.commits || [])" :key="c.sha">
-            <div class="flex items-baseline gap-2">
-              <a :href="window.RepoAddress.github.commit(repo, c.sha)" target="_blank"
-                 class="text-primary shrink-0" x-text="c.sha.slice(0,7)"></a>
-              <span class="truncate" x-text="(c.commit?.message || '').split('\n')[0]"></span>
-            </div>
-          </template>
-        </div>
-      </div>
     </div>
 
     <div x-show="!files.length" class="text-sm opacity-60 italic px-1">
@@ -284,7 +275,8 @@
        One bordered list with hairline separators, matching the branch page:
        a card each, with a gap between, spent vertical space on borders that
        carried nothing and made a long changeset harder to scan, not easier. -->
-  <div x-show="files.length > 1" class="flex justify-end pb-1.5">
+  <div x-show="files.length > 1" class="flex items-end justify-between pb-1.5">
+    <span class="text-sm font-semibold tabular-nums" x-text="files.length + ' files'"></span>
     <button @click="openFileDeck(files[0] && files[0].path)"
             class="btn btn-sm btn-square btn-soft btn-primary max-sm:h-11 max-sm:w-11"
             :data-title-tip="'Read ' + files.length + ' files one at a time'">
@@ -365,11 +357,7 @@ function reviewApp() { return {
     if (this.mode === 'file') return window.RepoAddress.github.blob(this.repo, this.head, this.path);
     return '';
   },
-  get statusClass() {
-    const s = this.data?.status;
-    return s === 'ahead' ? 'badge-success' : s === 'behind' ? 'badge-warning'
-      : s === 'diverged' ? 'badge-error' : 'badge-ghost';
-  },
+  shortRef(r) { return /^[0-9a-f]{8,40}$/.test(r || '') ? r.slice(0, 7) : r || ''; },
   get totalAdd() { return (this.data?.files || []).reduce((a, f) => a + (f.additions || 0), 0); },
   get totalDel() { return (this.data?.files || []).reduce((a, f) => a + (f.deletions || 0), 0); },
 
