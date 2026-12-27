@@ -47,6 +47,7 @@
 import path from 'node:path';
 import { launch } from './chromium.mjs';
 import { serveRepo } from './net-harness.mjs';
+import { median } from './boot-stats.mjs';
 import { resolveCdn, blobSha } from './cdn.mjs';
 import { repoRoot } from '../repo-root.mjs';
 import { FLOOR_ROWS as ROWS } from '../test/fab-source.mjs';
@@ -156,7 +157,7 @@ for (let i = 0; i < runs; i++) {
 }
 await browser.close(); close();
 
-const mid = v => { const s = v.filter(x => x != null).sort((a, b) => a - b); return s.length ? s[s.length >> 1] : null; };
+const mid = v => { const m = median(v); return m == null ? null : Math.round(m); };
 const rows = tabs.map(tab => {
   const got = all.filter(r => r.tab === tab);
   return { ...Object.fromEntries(Object.keys(got[0]).filter(k => typeof got[0][k] !== 'string' && k !== 'errors').map(k => [k, mid(got.map(r => r[k]))])), tab, errors: [...new Set(got.flatMap(r => r.errors))] };

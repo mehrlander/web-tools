@@ -17,7 +17,8 @@
 // surface's first n visible controls in turn, its tabs apart, with the surface
 // opened again when a click left the page. One <surface>.json each, and run.json with page
 // and console errors and the launcher's element count before the first open.
-// --compare prints a line per surface that differs and exits 1 when any does.
+// --compare prints a line per surface that differs and exits 1 when any does, or
+// when one failed in both runs, and 2 when the folders hold nothing to compare.
 //
 // The page keeps its published address, https://mehrlander.github.io/web-tools/,
 // so the launcher knows which repository and file it stands on. No request
@@ -44,11 +45,14 @@ if (args.includes('--compare')) {
   const shown = h => String(h ?? '').replace(/<span [^>]*data-fab-class-primer[^>]*><\/>/g, '');
   const names = [...new Set([...readdirSync(a), ...readdirSync(b)])].filter(f => f.endsWith('.json') && f !== 'run.json').sort();
   const first = (x, y) => { x = String(x ?? ''); y = String(y ?? ''); let n = 0; while (n < x.length && x[n] === y[n]) n++; const s = Math.max(0, n - 80); return `\n      A: ${JSON.stringify(x.slice(s, n + 140))}\n      B: ${JSON.stringify(y.slice(s, n + 140))}`; };
-  let bad = 0;
+  if (!names.length) { console.error('nothing to compare in ' + a + ' and ' + b); process.exit(2); }
+  let bad = 0; const lost = [];
   for (const f of names) {
     const x = read(a, f), y = read(b, f), out = [];
     if (!x || !y) out.push(x ? 'missing from B' : 'missing from A');
+    else if (x.failed && y.failed) { lost.push(f.replace('.json', '')); continue; }
     else {
+      if (x.at !== y.at) out.push('address' + first(x.at, y.at));
       if (x.text !== y.text) out.push('text' + first(x.text, y.text));
       else if (shown(x.html) !== shown(y.html)) out.push('markup' + first(shown(x.html), shown(y.html)));
       const [sx, sy] = [x.state, y.state].map(s => JSON.stringify(s)); if (sx !== sy) out.push('state' + first(sx, sy));
@@ -62,8 +66,8 @@ if (args.includes('--compare')) {
   const ra = read(a, 'run.json'), rb = read(b, 'run.json');
   const fresh = (rb?.errors || []).filter(e => !(ra?.errors || []).includes(e));
   if (fresh.length) { bad++; console.log('new errors in B:\n  ' + fresh.slice(0, 20).join('\n  ')); }
-  console.log(`${names.length} surfaces compared, ${names.length - bad} alike, ${bad} differ. Elements before the first open: A ${ra?.closed}, B ${rb?.closed}. Never quiet: A ${ra?.noisy.join(' ') || 'none'}; B ${rb?.noisy.join(' ') || 'none'}.`);
-  process.exit(bad ? 1 : 0);
+  console.log(`${names.length - lost.length} surfaces compared, ${names.length - lost.length - bad} alike, ${bad} differ${lost.length ? `, ${lost.length} failed in both runs and not compared: ${lost.join(' ')}` : ''}. Elements before the first open: A ${ra?.closed}, B ${rb?.closed}. Never quiet: A ${ra?.noisy.join(' ') || 'none'}; B ${rb?.noisy.join(' ') || 'none'}.`);
+  process.exit(bad || lost.length ? 1 : 0);
 }
 
 const { launch } = await import('./chromium.mjs');
@@ -167,6 +171,8 @@ const SURFACES = {
   'crash-trail': { init: () => { try { localStorage.setItem('fab:step', JSON.stringify({ start: 1, at: 2, steps: [{ stage: 'x', ms: 0 }], where: {} })); } catch {} }, at: async p => { await p.waitForTimeout(1500); }, in: '[data-fab-wrap]', clicks: 0 },
 };
 const every = (opt('only', '') || Object.keys(SURFACES).join(',')).split(',').filter(Boolean);
+const unknown = every.filter(n => !SURFACES[n]);
+if (unknown.length) { console.error('no surface ' + unknown.join(', ')); process.exit(2); }
 
 const origin = 'https://mehrlander.github.io/web-tools';
 const browser = await launch({ args: ['--no-sandbox'] });
@@ -225,7 +231,7 @@ const where = page => { const u = new URL(page.url()); return u.pathname + u.sea
 
 async function run(names) {
   for (const name of names) {
-    const S = SURFACES[name]; if (!S) { console.error('no surface ' + name); continue; }
+    const S = SURFACES[name];
     const ctx = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce', hasTouch: phone, permissions: ['clipboard-read', 'clipboard-write'] });
     const page = await ctx.newPage(); page.__flying = new Set();
     let reads = [];

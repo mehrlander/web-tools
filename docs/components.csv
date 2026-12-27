@@ -110,7 +110,7 @@ lib/alpineComponents/waiting.js,waiting,library,"The open user calls by kind, an
 lib/alpineComponents/xlsx-picker.js,xlsxPicker,library,the reactive wrapper over kits/xlsx-write.js.,173,0,,,1,1,pages/xlsx-picker.html,web-tools:pages/xlsx-picker.html,0,,,,,,,0,,,yes
 pages/annotate.html,annotatePage,page,,191,0,,,0,1,pages/annotate.html,web-tools:pages/annotate.html,0,annotate;dictate;md-doc;peek;src-doc,,,annotate:change,,,0,,,yes
 pages/approve.html,approveApp,page,,374,0,,,0,1,pages/approve.html,web-tools:pages/approve.html,0,annotate;cm6-merge;file-deck;gz-payload;subject-channel;swipe-deck,,,,,,0,,,yes
-pages/audit-render.html,auditPage,page,,2618,0,,,0,1,pages/audit-render.html,web-tools:pages/audit-render.html,0,dictate;guide-render;gz-payload;md-doc;page-report;standoff;swipe-deck;title-tip,,,,,,0,,,yes
+pages/audit-render.html,auditPage,page,,2621,0,,,0,1,pages/audit-render.html,web-tools:pages/audit-render.html,0,dictate;guide-render;gz-payload;md-doc;page-report;standoff;swipe-deck;title-tip,,,,,,0,,,yes
 pages/branch.html,branchPage,page,,469,0,,,0,1,pages/branch.html,web-tools:pages/branch.html,0,branch-brief;branch-status;cm6-merge;content-registry;csv;guide-render;gz-payload;review-target;route-activity;swipe-deck,,,,,,0,,,yes
 pages/cat-map.html,catMap,page,What kind of thing is it?,203,0,,,0,1,pages/cat-map.html,web-tools:pages/cat-map.html,0,gz-payload,,,,,,0,,,yes
 pages/chat-results.html,app,page,,426,0,,,0,1,pages/chat-results.html,web-tools:pages/chat-results.html,0,chat-render;gz-payload;swipe-deck;url-params,,,,,,0,,,yes
@@ -121,7 +121,7 @@ pages/diff-tool.html,diffApp,page,Side-by-side text diff tool.,1476,0,,,0,1,page
 pages/doc-growth.html,growth,page,,297,0,,,0,1,pages/doc-growth.html,web-tools:pages/doc-growth.html,0,,,,,,,0,,,yes
 pages/entities.html,entities,page,,417,0,,,0,1,pages/entities.html,web-tools:pages/entities.html,0,,,,,,,0,,,yes
 pages/flow.html,flow,page,,896,0,,,0,1,pages/flow.html,web-tools:pages/flow.html,0,call-marks;drag-splitter;gz-payload;md-diff;panel-tip;source-peek;swipe-deck,,,,,,0,,,yes
-pages/gist-editor.html,gistApp,page,Browse and edit GitHub gists in the browser.,242,0,,,0,1,pages/gist-editor.html,web-tools:pages/gist-editor.html,0,,,,,,,0,,,no
+pages/gist-editor.html,gistApp,page,Browse and edit GitHub gists in the browser.,252,0,,,0,1,pages/gist-editor.html,web-tools:pages/gist-editor.html,0,,,,,,,0,,,yes
 pages/index.html,index,page,,1427,0,,,0,1,pages/index.html,web-tools:pages/index.html,0,,,,,,,0,,,yes
 pages/inquiry.html,inquiryPage,page,,231,0,,,0,1,pages/inquiry.html,web-tools:pages/inquiry.html,0,gz-payload;inquiry-records;title-tip,,,,,next,0,,,yes
 pages/launcher.html,launcherSetup,page,"Popup launcher setup — paste a token, copy out the bookmarklet.",239,0,,,0,1,pages/launcher.html,web-tools:pages/launcher.html,0,,,,,,,0,,,yes

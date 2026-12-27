@@ -23,7 +23,7 @@
     <h1 class="text-[10px] font-black uppercase tracking-widest opacity-60 flex items-center gap-1.5 mr-2">
       <i class="ph ph-file-code text-primary text-base"></i> Gist Editor
     </h1>
-    <button class="btn btn-sm btn-success text-white gap-1" @click="isNew = !isNew">
+    <button class="btn btn-sm btn-success text-white gap-1" @click="toggleNew()">
       <i class="ph" :class="isNew ? 'ph-x' : 'ph-plus'"></i><span x-text="isNew ? 'Cancel' : 'New Gist'"></span>
     </button>
     <button class="btn btn-sm btn-primary gap-1" @click="save()" :disabled="busy">
@@ -126,7 +126,9 @@
         comments: [],
         newComment: '',
         file: { orig: '', name: '', content: '' },
-        meta: { desc: '', public: true },
+        // The gist's text while a new one is written, and the new one's while it is not.
+        other: { orig: '', name: '', content: '' },
+        meta: { desc: '', public: false },
         diff: { from: null, to: null },
         diffHtml: '',
 
@@ -178,7 +180,13 @@
 
         extractFile(data) {
           const [name, obj] = Object.entries(data.files)[0];
-          this.file = { orig: name, name: name, content: obj.content };
+          this[this.isNew ? 'other' : 'file'] = { orig: name, name: name, content: obj.content };
+        },
+
+        toggleNew() {
+          this.isNew = !this.isNew;
+          [this.file, this.other] = [this.other, this.file];
+          this.viewMode = 'edit';
         },
 
         async save() {
@@ -192,6 +200,8 @@
               payload.files[this.file.name] = { content: this.file.content };
               const res = await this.api('/gists', { method: 'POST', body: JSON.stringify(payload) });
               this.isNew = false;
+              this.other = { orig: '', name: '', content: '' };
+              this.meta = { desc: '', public: false };
               await this.init();
               this.selectedId = res.id;
             } else {

@@ -35,7 +35,7 @@
 //   `npm run hover-idle` runs this check on the app's default view with 64 rows.
 import { launch } from './chromium.mjs';
 import { serveRepo } from './net-harness.mjs';
-import { resolveCdn } from './cdn.mjs';
+import { isWrite, resolveCdn } from './cdn.mjs';
 import { repoRoot } from '../repo-root.mjs';
 import { writeFile } from 'node:fs/promises';
 
@@ -57,6 +57,7 @@ page.on('pageerror', e => errors.push(e.message));
 await page.route('**/*', route => {
   const url = route.request().url();
   if (url.startsWith(origin)) return route.continue();
+  if (isWrite(route.request())) return route.fulfill({ status: 409, contentType: 'application/json', body: '{"message":"blocked by harness"}' });
   const r = resolveCdn(url, repoRoot, null, route.request().headers());
   if (r.kind === 'continue') return route.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"Not Found"}' });
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
@@ -108,6 +109,10 @@ if (opt('seed')) {
     return d.pageRows.length;
   }, n);
   console.log('seeded rows:', seeded);
+  if (seeded !== n) {
+    console.error(`hover-latency: the New list drew ${seeded === 'no fab' ? 'nothing, since the page has no launcher' : seeded + ' rows'} of the ${n} seeded, so there is nothing to watch`);
+    process.exit(1);
+  }
   await page.waitForTimeout(2000);
   const idleMs = +opt('idle-ms', 4000);
   idleMut = await page.evaluate(async (ms) => {
@@ -189,7 +194,7 @@ profile.samples.forEach((id, i) => { const n = byId.get(id); const cf = n.callFr
   const key = `${cf.functionName || '(anon)'} ${(cf.url || '').replace(origin, '').split('/').slice(-2).join('/')}:${cf.lineNumber + 1}`;
   self.set(key, (self.get(key) || 0) + (dt[i] || 0) / 1000); });
 const total = [...self.values()].reduce((a, b) => a + b, 0);
-const idle = (self.get('(idle) :0') || 0) + (self.get('(program) :0') || 0) * 0;
+const idle = self.get('(idle) :0') || 0;
 const top = [...self].filter(([k]) => !k.startsWith('(idle)')).sort((a, b) => b[1] - a[1]).slice(0, o.top);
 
 const ev = rec.events.filter(e => /pointer|mouse/.test(e.name));
