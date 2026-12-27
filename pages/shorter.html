@@ -179,10 +179,11 @@
           <span class="badge badge-sm" :class="reductionPct>=0 ? 'badge-success badge-outline' : 'badge-error badge-outline'"
                 x-text="(reductionPct>=0?'−':'+')+Math.abs(reductionPct)+'%'"></span>
         </div>
-        <div class="ml-auto flex flex-wrap items-center gap-1">
-          <button class="btn btn-ghost btn-xs gap-1" @click="acceptAll()"><i class="ph ph-check-fat"></i> Accept all</button>
+        <!-- On a phone Restore original, which resets every choice, stands farthest from Copy result. -->
+        <div class="ml-auto flex flex-wrap items-center gap-1 max-sm:w-full max-sm:gap-2 max-sm:[&>button]:h-10 max-sm:[&>button]:px-1.5">
+          <button class="btn btn-ghost btn-xs gap-1 max-sm:order-1" @click="acceptAll()"><i class="ph ph-check-fat"></i> Accept all</button>
           <button class="btn btn-ghost btn-xs gap-1" @click="rejectAll()"><i class="ph ph-arrow-counter-clockwise"></i> Restore original</button>
-          <button class="btn btn-primary btn-xs gap-1" @click="copyResult()">
+          <button class="btn btn-primary btn-xs gap-1 max-sm:order-2 max-sm:ml-auto" @click="copyResult()">
             <i class="ph" :class="{ yes: 'ph-check', no: 'ph-warning' }[copied] || 'ph-copy'"></i> <span x-text="{ yes: 'Copied', no: 'Not copied' }[copied] || 'Copy result'"></span>
           </button>
         </div>

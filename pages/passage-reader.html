@@ -317,11 +317,26 @@ document.addEventListener('alpine:init', () => {
       this.$nextTick(() => { this.revealLit(); this.drawArrows(); });
     },
     step(d) { this.sync(Math.max(0, Math.min(this.N - 1, this.cur + d)), 'list'); },
+    // A drag along the dots picks the sentence under the finger, since a
+    // finger covers three of them. The click that ends a drag picks nothing.
+    dragDots(e) {
+      if (!e.buttons) return;
+      const dots = [...e.currentTarget.querySelectorAll('button')], off = b => { const r = b.getBoundingClientRect(); return Math.abs(e.clientX - (r.left + r.right) / 2); };
+      if (this._dotX == null) this._dotX = e.clientX;
+      if (!this._dotDrag && Math.abs(e.clientX - this._dotX) < 6) return;
+      this._dotDrag = true;
+      const i = dots.indexOf(dots.reduce((a, b) => (off(b) < off(a) ? b : a)));
+      if (i !== this.cur) this.sync(i, 'list');
+    },
+    tapDot(i) { if (!this._dotDrag) this.sync(i, 'list'); },
     go(n) { const i = this.R.sentences.findIndex(s => s.n === n); if (i >= 0) this.sync(i, 'list'); },
     // On a phone, the passage takes the screen and the strip folds to its
     // counter row, which stays as the way back and still moves the sentence.
     toggleWide() {
       this.wide = !this.wide;
+      // The counter row is then at the foot of the screen, and the floating button stands over it.
+      document.body.classList.toggle('max-lg:[--fab-bottom:4.5rem]', this.wide);
+      window.dispatchEvent(new Event('web-tools:foot'));
       this.$nextTick(() => { if (!this.wide && this.strip) this.strip.go(this.cur, 'instant'); this.revealLit(); this.drawArrows(); });
     },
     // The strip's takeover, opened at the card in view: the same card over the
@@ -856,9 +871,9 @@ document.addEventListener('alpine:init', () => {
             <progress class="progress progress-primary w-20 sm:w-32" :value="cur + 1" :max="N"></progress>
             <span class="tabular-nums text-sm text-base-content/60" x-text="(cur + 1) + ' / ' + N"></span>
           </div>
-          <div class="items-center" :class="N <= 12 ? 'flex' : N <= 25 ? 'hidden sm:flex' : 'hidden'">
+          <div class="items-center touch-pan-y select-none" @pointerdown="_dotX = $event.clientX; _dotDrag = false" @pointermove="dragDots($event)" :class="N <= 12 ? 'flex' : N <= 25 ? 'hidden sm:flex' : 'hidden'">
             <template x-for="(t, i) in R.sentences" :key="t.n">
-              <button class="px-[2px] py-3 sm:px-[3px]" @click="sync(i, 'list')" :aria-label="'Sentence ' + t.n + (i !== cur && linked.has(t.n) ? ', connected' : '')" :aria-current="i === cur ? 'true' : 'false'">
+              <button class="px-[2px] py-3 sm:px-[3px]" @click="tapDot(i)" :aria-label="'Sentence ' + t.n + (i !== cur && linked.has(t.n) ? ', connected' : '')" :aria-current="i === cur ? 'true' : 'false'">
                 <span class="block size-2 sm:size-2.5 rounded-full" :class="i === cur ? 'bg-primary' : linked.has(t.n) ? (t.n < s.n ? 'bg-warning' : 'bg-info') : 'bg-base-300'"></span>
               </button>
             </template>

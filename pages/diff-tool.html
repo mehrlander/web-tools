@@ -191,6 +191,9 @@
        two escaped bracket values that only ever matched what someone happened
        to type. */
     .text-xs { font-size: 0.8125rem !important; }
+    /* The class above outranks the element rule at the top, so a field that
+       carries it states the 16px again. */
+    input.text-xs, select.text-xs, textarea.text-xs { font-size: 16px !important; }
     /* The diff body has its own control (fontStep); this moves its floor, and
        a reader who sets a size still wins, since applySize writes the variable. */
     .dbody { font-size: var(--dsz, 15px); }
@@ -331,9 +334,10 @@
         <button class="btn btn-xs btn-ghost border border-base-300" x-show="gapCount" @click="expandAll()">
           <i class="ph ph-arrows-out-line-vertical"></i><span class="hidden sm:inline ml-1">Expand all</span></button>
 
-        <span class="badge badge-sm badge-success badge-soft font-mono" x-text="'+' + stats.add"></span>
-        <span class="badge badge-sm badge-error badge-soft font-mono" x-text="'−' + stats.del"></span>
-        <span class="text-xs opacity-60 font-mono whitespace-nowrap" x-text="stats.sim + '% match'"></span>
+        <!-- On a phone these three stand in the diff's own head, below. -->
+        <span class="badge badge-sm badge-success badge-soft font-mono max-sm:hidden" x-text="'+' + stats.add"></span>
+        <span class="badge badge-sm badge-error badge-soft font-mono max-sm:hidden" x-text="'−' + stats.del"></span>
+        <span class="max-sm:hidden text-xs opacity-60 font-mono whitespace-nowrap" x-text="stats.sim + '% match'"></span>
       </div>
     </template>
 
@@ -547,6 +551,13 @@
           <i class="ph ph-textbox"></i>Open Sources</button>
       </div>
     </template>
+
+    <!-- How much differs, on a phone, where the strip above has no room for it. -->
+    <div x-show="filled" class="sm:hidden sticky left-0 w-full flex items-center justify-end gap-1.5 px-2 py-1 text-xs border-b border-base-300">
+      <span class="badge badge-sm badge-success badge-soft font-mono" x-text="'+' + stats.add"></span>
+      <span class="badge badge-sm badge-error badge-soft font-mono" x-text="'−' + stats.del"></span>
+      <span class="font-mono" x-text="stats.sim + '% match'"></span>
+    </div>
 
     <!-- Split: four columns, so a row's two sides are the same grid row and
          therefore the same height. -->

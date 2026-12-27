@@ -171,17 +171,18 @@
     </div>
 
     <div id="rail" class="invisible w-72 shrink-0 flex flex-col gap-2 min-h-0 max-md:hidden max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-40 max-md:w-[min(18rem,88%)] max-md:overflow-y-auto max-md:rounded-lg max-md:shadow-xl" data-slot="frame:rail-filter">
-      <div id="viewPanel" class="hidden panel rounded-lg p-3">
+      <div id="viewPanel" class="hidden panel rounded-lg p-3 max-md:shrink-0">
         <div class="text-[11px] uppercase tracking-wider mb-2" style="color:var(--ink-3)">This view</div>
         <div id="viewStats" class="text-sm flex flex-col gap-1 num"></div>
       </div>
-      <div class="panel rounded-lg p-3">
+      <div class="panel rounded-lg p-3 max-md:shrink-0">
         <div class="text-[11px] uppercase tracking-wider mb-2" style="color:var(--ink-3)">File types</div>
         <div id="typeRows" class="flex flex-col gap-0.5"></div>
       </div>
-      <div class="panel rounded-lg p-3 grow min-h-0 flex flex-col">
+      <!-- On a phone the rail scrolls as a whole, so this list keeps its full height. -->
+      <div class="panel rounded-lg p-3 grow min-h-0 flex flex-col max-md:shrink-0">
         <div id="bigFilesTitle" class="text-[11px] uppercase tracking-wider mb-2 shrink-0" style="color:var(--ink-3)">Largest files here</div>
-        <div id="bigFiles" class="flex flex-col gap-0.5 overflow-y-auto"></div>
+        <div id="bigFiles" class="flex flex-col gap-0.5 overflow-y-auto max-md:overflow-visible"></div>
       </div>
       <div class="panel rounded-lg p-3 hidden" id="selPanel"></div>
     </div>

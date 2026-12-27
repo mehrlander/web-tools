@@ -977,15 +977,19 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     // blank canvas mid-render. The pinch depends on this: it holds its CSS
     // transform until the swap and drops it in the same task, which is the
     // only way the sharp page replaces the blurry one without a flash.
+    // Drawn at the screen's own density, as the stack is, and sized in CSS
+    // pixels, which W, H and the overlay are in.
+    const dpr = Math.min(2, devicePixelRatio || 1);
     const off = document.createElement('canvas');
-    off.width = w; off.height = h;
+    off.width = Math.round(w * dpr); off.height = Math.round(h * dpr);
     const octx = off.getContext('2d');
-    octx.fillStyle = '#fff'; octx.fillRect(0, 0, w, h);
-    await page.render({ canvasContext: octx, viewport: vp }).promise;
+    octx.fillStyle = '#fff'; octx.fillRect(0, 0, off.width, off.height);
+    await page.render({ canvasContext: octx, viewport: vp, ...(dpr !== 1 && { transform: [dpr, 0, 0, dpr, 0, 0] }) }).promise;
     if (doc !== S.doc) return;   // another document came meanwhile, and is drawn next
     this.W = w; this.H = h;
     const canvas = document.getElementById('page');
-    canvas.width = w; canvas.height = h;
+    canvas.width = off.width; canvas.height = off.height;
+    canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
     canvas.getContext('2d').drawImage(off, 0, 0);
 
     // Every coordinate below comes from the kit's projection. Nothing here
