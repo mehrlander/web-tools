@@ -36,7 +36,7 @@ commit-rules,description,recorded,,value,column,yes,,,value,"what the outputs ar
 components,names,computed,node/build/components-index.mjs,value,column,yes,,,value,"every name the component registers with Alpine.data or defines for x-data, in file order; blank is the warning state for a file in lib/alpineComponents/ that registers nothing"
 components,source,computed,node/build/components-index.mjs,value,column,yes,library;shell;page,,label,"where the component is defined: library (lib/alpineComponents/*.js), shell (inline in app/index.html), or page (inline in pages/*.html)"
 components,gloss,computed,node/build/components-index.mjs,counted,column,yes,,,value,"the first sentence of the component's own description property, or of its leading comment where it has none. Read rather than authored; blank where neither opens with a sentence"
-components,lines,computed,node/build/components-index.mjs,value,column,yes,,,value,file length
+components,lines,computed,node/build/components-index.mjs,value,column,yes,,,value,"the component's own lines: the whole file in lib/alpineComponents/, and the factory it names where a page or the shell defines it"
 components,routes,computed,node/build/components-index.mjs,value,column,yes,,,value,how many rows of docs/app-routes.csv name the file among their files
 components,views,computed,node/build/components-index.mjs,none,column,yes,,,value,"the keys of the docs/app-routes.csv rows that name the file, in that file's order; ?view=<key> opens each"
 components,leads,computed,node/build/components-index.mjs,none,column,yes,,,value,"the app views it draws whole: the keys of the docs/app-routes.csv rows where, of the components the row names, no other mounts this one"
@@ -58,9 +58,9 @@ components,tested,computed,node/build/components-index.mjs,value,column,yes,yes;
 kits,namespace,computed,node/build/kits-index.mjs,value,column,yes,,,value,"the public handle: the last window.<name> assignment in the file, which the shelf's shape rule makes the namespace. Blank is the warning state: a kit nothing can reach by name"
 kits,gloss,computed,node/build/kits-index.mjs,counted,column,yes,,,value,"the first sentence of the kit's own header comment, its filename prefix stripped. The header is the kit's authoritative doc, so this is read rather than authored; blank where the file opens with code, and blanks are counted rather than hidden"
 kits,lines,computed,node/build/kits-index.mjs,value,column,yes,,,value,file length
-kits,boot,computed,node/build/kits-index.mjs,value,column,yes,yes;no,,label,gh-boot.js loads it on every chain-boot page: a fact about what a page pays to start
+kits,boot,computed,node/build/kits-index.mjs,value,column,yes,yes;app;no,,label,yes: gh-boot.js loads it on every chain-boot page; app: app/index.html loads it each time the app opens; no: on request
 kits,demo,computed,node/build/kits-index.mjs,value,column,yes,yes;no,,label,lib/kits/demos/<name>.html exists
-kits,users,computed,node/build/kits-index.mjs,value,column,yes,,,value,"how many other files under lib/, pages/ and app/ name the kit by its load path; zero is the warning state"
+kits,users,computed,node/build/kits-index.mjs,value,column,yes,,,value,"how many other files under lib/, pages/, app/ and docs/prototypes/ name the kit by its load path; zero is the warning state"
 kits,used_by,computed,node/build/kits-index.mjs,counted,column,yes,,,value,"the files counted in users, `;`-joined: the pages and components that load the kit, which lib/kits/page-reach.js reads to place a kit's change"
 kits,tested,computed,node/build/kits-index.mjs,value,column,yes,yes;no,,label,a file under node/test/ names it
 content,creation_mode,recorded,,none,column,yes,supplied;mechanical;human-authored;model-authored;hybrid-authored;mixed,,label,what the artifact IS epistemically; the portable content skill owns the convention

@@ -487,7 +487,6 @@ skills/hooks/session-dispatch.sh,the plugin's dispatcher: runs every checkout's 
 skills/hooks/session-record.sh,writes a session receipt at Stop where a checkout declares a sessions store; inert elsewhere,skills/hooks,180,hook:Stop,,,no,no,yes
 skills/hooks/standing-compact-window.py,raises autoCompactWindow in ~/.claude/settings.json to 400000 at session start when the session is a program's standing session,skills/hooks,160,hook:SessionStart,,,yes,no,yes
 skills/hooks/standing-context.py,,skills/hooks,180,hook:SessionStart,,,no,no,yes
-skills/hooks/standing-core.py,,skills/hooks,10,argv,,,no,no,yes
 skills/hooks/standing-pass.py,,skills/hooks,640,argv,,,yes,no,yes
 skills/hooks/standing-sessions.py,,skills/hooks,420,hook:SessionStart,python/cite.py;skills/hooks/idle-prod.py;skills/hooks/standing-context.py;skills/hooks/standing-pass.py,python/cite.py;skills/hooks/idle-prod.py;skills/hooks/standing-context.py;skills/hooks/standing-pass.py,yes,no,yes
 skills/hooks/stat-cards-guard.sh,,skills/hooks,77,hook:PreToolUse,,,no,no,yes

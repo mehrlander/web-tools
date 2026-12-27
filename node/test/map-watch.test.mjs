@@ -86,7 +86,7 @@ test('each tab\'s list is drawn at its first opening, and a file\'s lines when i
   file.querySelector('button').click();
   assert.match(readerSees(await until(() => file.querySelector('[data-part="body"]'), 'its lines')), /Emails[\s\S]*L7[\s\S]*me@example\.com/);
   await m.frame.setTab('names');
-  assert.match(readerSees(await until(() => items('names')[0], 'the domain')), /example\.com[\s\S]*1 address/);
-  await until(() => /me@example\.com[\s\S]*home:a\.md/.test(readerSees(of('names').querySelector('[data-part="detail"]'))), 'its card');
+  assert.match(readerSees(await until(() => items('names')[0], 'the domain')), /example\.com[\s\S]*1[\s\S]*home/);
+  await until(() => /me@example\.com[\s\S]*1 line[\s\S]*home[\s\S]*a\.md/.test(readerSees(of('names').querySelector('[data-part="detail"]'))), 'its card');
   m.done();
 });
