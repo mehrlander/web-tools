@@ -106,6 +106,18 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# What this tells a session to do is in doc-hold-strings.csv beside it. A rule a
+# draft breaks, what a command takes and what was done are said here.
+sys.path.append(str(HERE.parent / "hooks"))
+import hook_strings  # noqa: E402
+
+wording = hook_strings.beside(__file__)
+
+
+def refusal(key, /, **blanks):
+    return "doc-hold: " + wording(key, **blanks)
+
+
 SCHEMA = "doc-release/1"  # written; "doc-hold/1" is read as the same format
 SCHEMAS = {SCHEMA, "doc-hold/1"}
 FOLDERS = ("doc-holds", "doc-releases")  # read order: the first holding an id wins
@@ -507,7 +519,7 @@ class HoldStore(UC.Store):
             top = git(probe, "rev-parse", "--show-toplevel").stdout.decode().strip()
             rel = Path(p).resolve().relative_to(Path(top).resolve()).as_posix()
             if rel in (".", ""):
-                sys.exit(f"doc-hold: --store {explicit} is the checkout root; pass its doc-holds or doc-releases folder")
+                sys.exit(refusal("store_is_root", store=explicit))
             return top, rel
         root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
 
@@ -544,7 +556,7 @@ class HoldStore(UC.Store):
                 fallback = (repo, "doc-releases")
         if fallback:
             return fallback
-        sys.exit('doc-hold: no checkout declares a store (.web-tools.json "doc-holds", "doc-releases" or "user-calls"); pass --store')
+        sys.exit(refusal("store_undeclared"))
 
     @property
     def drafts_path(self):
@@ -594,7 +606,7 @@ class HoldStore(UC.Store):
         recs = self.named(ref)
         live = [r for r in recs if r.get("status") == "held"]
         if len(recs) > 1 and len(live) != 1:
-            sys.exit(f"doc-hold: {ref} names {len(recs)} documents; name one:\n"
+            sys.exit(refusal("documents_several", id=ref, n=len(recs)) + "\n"
                      + "\n".join(f"  {r['id']} [{r.get('status')}] {r.get('file')}" for r in recs))
         return (live or recs or [None])[0]
 
@@ -603,7 +615,7 @@ class HoldStore(UC.Store):
         if self.converted:
             hits = {n for n, _ in PR.resolve(ref, *self.state[:2])}
             if len(hits) > 1:
-                sys.exit(f"doc-hold: {ref} was split among propositions {', '.join(map(str, sorted(hits)))}; name one")
+                sys.exit(refusal("propositions_split", id=ref, numbers=sorted(hits)))
             if hits:
                 return str(hits.pop())
         return ref
@@ -617,7 +629,7 @@ class HoldStore(UC.Store):
         on a record that does not validate, and where one on main could not be
         read: a new number could be that one's."""
         if self.broken:
-            sys.exit(f"doc-hold: nothing written: put {', '.join(f'{self.props_path}/{x}' for x in self.broken)} on main right first")
+            sys.exit(refusal("store_broken", files=[f"{self.props_path}/{x}" for x in self.broken]))
         bad = [f"proposition {p['n']}: {x}" for p in ps for x in PR.errors(p, MT.errors, check)]
         if bad:
             sys.exit("doc-hold: " + "; ".join(bad))
@@ -758,7 +770,7 @@ class HoldStore(UC.Store):
 
         def build():
             if self.converted != was:
-                sys.exit("doc-hold: the store was converted to propositions while this ran; run the command again")
+                sys.exit(refusal("store_converted"))
             return files, msg, list(files)
         return self.transact(build)
 
@@ -813,17 +825,14 @@ def authorization(store, rid):
             if bad:
                 sys.exit(f"doc-hold: the latest grant decision on {rid} does not stand: {bad}")
             if row["decision"] != "released":
-                sys.exit(f"doc-hold: {rid} was {row['decision']} under grant {g['id']}; "
-                         f"close it with: doc-hold.py close {rid} {row['decision']}")
+                sys.exit(refusal("grant_discarded", id=rid, decision=row["decision"], grant=g["id"]))
             return None, (f"'{quote_safe(g.get('words'))}' ({quote_safe(g.get('said'))}); "
                           f"grant {g['id']}, released by {row.get('by')} {row.get('at')}")
         if row.get("answer") and "decision" not in row:
             if row.get("note"):
                 print(f"The owner's note, which the trailer leaves out since a commit can be public: {row['note']}")
             return row.get("decisions") or None, f"approved {rid} in the Props view {row.get('at')}"
-    sys.exit(f"doc-hold: {rid} has no decision to apply. The owner decides it in the Props view ({APP_DOCS}{rid}), "
-             "or a delegate decides it under a grant (doc-hold.py decide). When the owner approved it in chat, quote "
-             "them: apply ID --owner-words TEXT --said WHERE_WHEN")
+    sys.exit(refusal("decision_missing", id=rid, page=APP_DOCS + rid))
 
 
 def spans_in_text(text, needle):
@@ -909,8 +918,7 @@ def base_text(file_path, ref, text):
     lines = lambda x: {l.strip() for l in x.splitlines() if l.strip()}
     O, W, N = lines(old), lines((was or b"").decode("utf-8", "replace")), lines(text)
     if was is not None and ((O - W) - N or (W - O) & N):
-        sys.exit(f"doc-hold: {rel} changed on {ref} since this branch was cut, and this copy does not have the change, so the "
-                 f"draft would put the older wording back. Merge {ref} into the branch first")
+        sys.exit(refusal("branch_behind", path=rel, ref=ref))
     return old, None
 
 
@@ -951,7 +959,7 @@ def placeable(old, new, found):
             break
     wider = [{"from": UC.joined(A[i:k]), "to": UC.joined(B[j:m])} for i, k, j, m in parts]
     if not same(wider):
-        sys.exit("doc-hold: the changes to this document cannot be written as edits that apply would put back. Draft it in parts")
+        sys.exit(refusal("draft_in_parts"))
     return wider
 
 
@@ -1004,7 +1012,7 @@ def cmd_draft(argv):
     }
     bad = [x for x in check(obj) if x.startswith(("session ", "slug "))]
     if bad:
-        sys.exit(f"doc-hold: {'; '.join(bad)}. Name it with --{bad[0].split()[0]}: hold takes no other form")
+        sys.exit(refusal("draft_misnamed", faults="; ".join(bad), flag=bad[0].split()[0]))
     if why:
         obj["why"] = why
     if about:
@@ -1102,15 +1110,12 @@ def commit_draft(draft, before, store_dir, recorded=True):
     def build():
         there = store.draft(rid) or {}
         if there and document(there) != document(draft):
-            sys.exit(f"doc-hold: the name {rid} is taken by a draft of {there.get('file')}; give this one another `slug`, "
-                     "with draft --slug or in the draft file")
+            sys.exit(refusal("draft_name_taken", id=rid, file=there.get("file")))
         runs = [len((d.get("review") or {}).get("runs") or []) for d in (there, before)]
         if runs[0] > runs[1]:
-            sys.exit(f"doc-hold: {store.draft_at(rid)} holds {runs[0]} run(s) and this draft held {runs[1]}; "
-                     f"run pull {rid} and record the run again")
+            sys.exit(refusal("draft_lacks_runs", draft=store.draft_at(rid), there=runs[0], here=runs[1], id=rid))
         if lost := lacks(before, there):
-            sys.exit(f"doc-hold: {store.draft_at(rid)} holds what this draft lacks ({', '.join(lost)}); pull {rid} into "
-                     "another file with -o, and record this again there")
+            sys.exit(refusal("draft_lacks_words", draft=store.draft_at(rid), missing=lost, id=rid))
         return ({store.draft_at(rid): json.dumps(draft, indent=2, ensure_ascii=False) + "\n"},
                 f"doc draft {rid}: run {n}" + ("" if recorded else " answered"), store.draft_at(rid))
     at = store.transact(build)
@@ -1135,8 +1140,7 @@ def cmd_pull(argv, store_dir):
     except (ValueError, AttributeError):
         lost = ["a file that is no draft"]
     if lost:
-        sys.exit(f"doc-hold: {out} holds what the committed draft lacks ({', '.join(lost)}), so it was not written over; "
-                 "pull into another file with -o")
+        sys.exit(refusal("pull_would_lose", file=out, missing=lost))
     out.write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     runs = (d.get("review") or {}).get("runs") or []
     print(f"wrote {out} ({len(runs)} run(s), last {runs[-1].get('verdict') if runs else 'none'})")
@@ -1152,7 +1156,7 @@ def cmd_review(argv, store_dir=None):
         try:
             cmd_review([*argv, str(kept)], store_dir)
         except SystemExit as e:
-            sys.exit(f"{e}\nThe critic's report is kept in {kept}; record it with: doc-hold.py review {words[0]} {words[1]} {kept}")
+            sys.exit(f"{e}\n" + wording("report_kept", file=kept, draft=words[0], document=words[1]))
         kept.unlink()
         return
     argv, base_ref = UC.flag(argv, "--base")
@@ -1316,9 +1320,7 @@ def private_link_change(r, ks=None):
 
 
 def link_note(n):
-    return (f"adds {n} link(s) to a private repository, which web-tools' public-github-links test refuses" if n > 0 else
-            f"removes {-n} link(s) to a private repository; in the commit that lands it, make the file's count in "
-            "node/test/public-github-links.test.mjs match")
+    return wording("links_added", n=n) if n > 0 else wording("links_removed", n=-n)
 
 
 def unsaid_edits(r):
@@ -1401,20 +1403,18 @@ def check_wording(r, existing, rid, replaces):
     if clash:
         t = target_key(r)
         what = lambda p: ("" if p == [(0, 0)] else " (edit " + "; edit ".join(f"{a} here, {b} there" for a, b in p) + ")")
-        sys.exit(f"doc-hold: {', '.join(i + what(p) for i, p in clash.items())} already holds {t[0]}:{t[2]} text this "
-                 f"one edits; pass --replaces {','.join(clash)}, carrying its other edits, or leave that text alone")
+        sys.exit(refusal("text_held", holds=[i + what(p) for i, p in clash.items()], document=f"{t[0]}:{t[2]}",
+                         ids=",".join(clash)))
     if held:
-        print(f"note: also held on {target_key(r)[2]}, on other text: {', '.join(held)}. Check that the wording agrees",
-              file=sys.stderr)
+        print(wording("text_held_beside", path=target_key(r)[2], ids=held), file=sys.stderr)
 
     links, adds = private_link_change(r)
     if links > 0:
-        sys.exit(f"doc-hold: {'edit(s) ' + ', '.join(map(str, adds)) if adds else 'the document'}: {link_note(links)}. "
-                 "Name the path in backticks, without a link")
+        sys.exit(refusal("link_private", where="edit(s) " + ", ".join(map(str, adds)) if adds else "the document",
+                         links=link_note(links)))
     unsaid = unsaid_edits(r)
     if unsaid:
-        sys.exit(f"doc-hold: say in one line what edit(s) {', '.join(map(str, unsaid))} each do, for the tooltip the "
-                 "owner reads on them: why DRAFT N \"<line>\" [N \"<line>\" ...]")
+        sys.exit(refusal("edits_unsaid", edits=unsaid))
 
 
 def name_free(store, r, rid, gone):
@@ -1424,8 +1424,7 @@ def name_free(store, r, rid, gone):
     same = [h for h in store.named(rid) if h.get("status") == "held" and h.get("id") not in gone]
     other = next((h for h in same if document(h) != document(r)), None)
     if other:
-        sys.exit(f"doc-hold: the name {rid} is taken by {other['id']}, on {other.get('file')}. Give this draft another `slug`, "
-                 f"with draft --slug or in the draft file; where the document moved, pass --replaces {other['id']}")
+        sys.exit(refusal("hold_name_taken", id=rid, other=other["id"], file=other.get("file")))
     return same
 
 
@@ -1435,7 +1434,7 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role
     draft; the same <session>-<slug> held again replaces its own."""
     check_record(store, r)
     if role and not new_title:
-        sys.exit("doc-hold: --role is a new proposition's, with --new-proposition; proposition role N NAME changes one already filed")
+        sys.exit(refusal("role_on_hold"))
     filed_by = store.role_named(role) if role else store.role_held()
     rid, target = f"{r['session']}-{r['slug']}", target_key(r)
 
@@ -1451,7 +1450,7 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role
         gone += name_free(store, r, rid, {g["id"] for g in gone})
         old = [h["id"] for h in gone if "proposition" not in h]
         if old:
-            sys.exit(f"doc-hold: {', '.join(old)} is still in the old store; run convert-propositions.py again first")
+            sys.exit(refusal("store_old", record=old))
 
         # Which proposition each edit goes to: the draft's own `matters`, then
         # the replaced edits it overlaps, then the flags for what is left.
@@ -1477,9 +1476,8 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role
         n_edits = 0 if q.get("new") else len(q.get("edits") or [])
         loose = [k for k in range(1, n_edits + 1) if k not in MT.covered(q)]
         if len(use) + bool(new_title or new_why) > 1 and (loose or not n_edits):
-            sys.exit(f"doc-hold: {'edit(s) ' + ', '.join(map(str, loose)) if loose else 'a new document'} would go under "
-                     f"several propositions ({', '.join(use + ([new_title] if new_title else []))}); an edit belongs to one, "
-                     "so name one with --proposition, or list each edit's in the draft's `matters`")
+            sys.exit(refusal("propositions_several", what="edit(s) " + ", ".join(map(str, loose)) if loose else "a new document",
+                             propositions=use + ([new_title] if new_title else [])))
         try:
             q, touched = MT.assign(q, ms, use, new_title, new_why, now)
         except ValueError as e:
@@ -1487,9 +1485,7 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role
         cover = MT.covered(q)
         twice = [k for k, v in sorted(cover.items()) if len(v) > 1]
         if twice:
-            sys.exit(f"doc-hold: edit(s) {', '.join(map(str, twice))} fall under several propositions "
-                     f"({', '.join(sorted(set().union(*(cover[k] for k in twice))))}); an edit belongs to one, so name it "
-                     "with --proposition, or list each edit's in the draft's `matters`")
+            sys.exit(refusal("edits_shared", edits=twice, propositions=sorted(set().union(*(cover[k] for k in twice)))))
         bad = check(q)
         if bad:
             sys.exit("doc-hold: " + "; ".join(bad))
@@ -1502,7 +1498,7 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role
             if mid in props:
                 p = props[mid]
             elif mid in ms:
-                sys.exit(f"doc-hold: proposition {mid} is still in the old store; run convert-propositions.py again first")
+                sys.exit(refusal("store_old", record=f"proposition {mid}"))
             else:
                 n = PR.next_number({int(k): 1 for k in props}, ids)
                 came = next((x["role"] for h in gone if (x := props[str(h["proposition"]["n"])]).get("role")), "")
@@ -1518,8 +1514,7 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role
                          if h["proposition"]["n"] == p["n"] and document(h) == document(q)), None)
             other = [i for i, d in enumerate(p["documents"], 1) if d["status"] == "held" and i != spot and document(d) == document(q)]
             if other:
-                sys.exit(f"doc-hold: proposition {p['n']} already holds {target[0]}:{target[2]} as {p['n']}-{other[0]}; "
-                         f"pass --replaces {p['n']}-{other[0]}, carrying its other edits")
+                sys.exit(refusal("proposition_holds", n=p["n"], document=f"{target[0]}:{target[2]}", id=f"{p['n']}-{other[0]}"))
             if spot:
                 was = p["documents"][spot - 1]
                 doc.update(draft=was["draft"] + 1, created=was["created"])
@@ -1569,13 +1564,13 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role
         print(f"Props view: {APP_DOCS}{n}-{i}")
     say_animals(changed[n] for n in started)
     if target and not target[1]:
-        print(f"If you are on a feature branch without Doc-branch-approved, revert your working copy now: git checkout -- {target[2]}")
+        print(wording("copy_revert", path=target[2]))
 
 
 def say_animals(ps):
     for p in ps:
         print(f"Animal: {p['animal']} for proposition {p['n']}" if p.get("animal") else
-              f"Animal: none for proposition {p['n']}, since every one is an open proposition's. Once some close: proposition animals")
+              wording("animals_spent", n=p["n"]))
 
 
 def cmd_hold(argv, store_dir):
@@ -1595,14 +1590,12 @@ def cmd_hold(argv, store_dir):
     if about:
         r["about"] = about.strip()
     if not (r.get("review") or {}).get("runs"):
-        sys.exit("doc-hold: run peeves-critic and record review DRAFT FILE REPORT before holding")
+        sys.exit(refusal("critic_missing"))
     last = r["review"]["runs"][-1]
     if last.get("verdict") == "unknown" and not str(last.get("note") or "").strip():
-        sys.exit("doc-hold: the latest peeves-critic report could not be read as a pass or a fail. Read it: where the critic "
-                 "passed the text, say so with review DRAFT --note TEXT, and otherwise record another run")
+        sys.exit(refusal("critic_unclear"))
     if last.get("verdict") == "fail" and not str(last.get("note") or "").strip():
-        sys.exit("doc-hold: the latest peeves-critic run failed. Fix the trips and record a passing run, "
-                 "or say why the release stands as it is with review DRAFT --note TEXT")
+        sys.exit(refusal("critic_failed"))
     unread = UC.unread_edits(r)
     if unread:
         sys.exit(f"doc-hold: critic last run did not read edit(s) {', '.join(map(str, unread))}")
@@ -1701,7 +1694,7 @@ def cmd_hold(argv, store_dir):
     print(f"Props view: {APP_DOCS}{rid}")
     t = target_key(r)
     if t and not t[1]:
-        print(f"If you are on a feature branch without Doc-branch-approved, revert your working copy now: git checkout -- {t[2]}")
+        print(wording("copy_revert", path=t[2]))
 
 
 def cmd_list(argv, store_dir):
@@ -1792,7 +1785,7 @@ def raise_version(root, rel, rid):
 def landed(r, rid, words, root, path):
     version = raise_version(root, path, rid)
     if version:
-        print(f"{path} is now version {version}. Commit {VERSIONS} with it.")
+        print(wording("version_raised", path=path, version=version, versions=VERSIONS))
     print(f'Commit trailer: Doc-change-approved: "{words}" -> {path}')
     if about_trailer(r):
         print("Commit trailer: " + about_trailer(r).strip())
@@ -1853,11 +1846,10 @@ def cmd_apply(argv, store_dir):
         decs, words = authorization(store, rid)
     root = Path(repo_dir or os.getcwd()).resolve()
     if git(root, "rev-parse", "--show-toplevel", check=False).returncode:
-        sys.exit(f"doc-hold: {rid} is on {t[0]}, and {root} is no checkout; name that repository's with --repo-dir")
+        sys.exit(refusal("checkout_missing", id=rid, repo=t[0], folder=root))
     top, here, _ = repo_info(root)
     if here.lower() != t[0].lower():
-        sys.exit(f"doc-hold: {rid} is on {t[0]}, and {top} is a checkout of {here or 'no repository: it has no origin'}; "
-                 "name the right one with --repo-dir")
+        sys.exit(refusal("checkout_other", id=rid, repo=t[0], folder=top, other=here or "no repository: it has no origin"))
     root = Path(top)
     dest = root / t[2]
     if r.get("new"):
@@ -1870,8 +1862,7 @@ def cmd_apply(argv, store_dir):
         else:
             why = in_the_way(store, r, root, dest, cur) if cur is not None else ""
             if why:
-                sys.exit(f"doc-hold: {t[2]} is already there with other text, {why}, and {rid} would replace it whole. "
-                         "Draft the change to it as edits, or move that file away first")
+                sys.exit(refusal("document_in_the_way", path=t[2], why=why, id=rid))
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text(content, encoding="utf-8", newline="\n")
             print(f"Applied new document {t[2]} from {rid}.")
@@ -1897,7 +1888,7 @@ def cmd_apply(argv, store_dir):
             keep_idx = [k for k in (keep_idx if keep_idx is not None else range(n)) if k + 1 not in waiting]
         if not said_yes:
             sys.exit(f"doc-hold: {rid} has no decided edit to apply" if waiting else
-                     f"doc-hold: the owner discarded {rid}; close it with: doc-hold.py close {rid} discarded")
+                     refusal("owner_discarded", id=rid))
         if keep_idx is not None and not keep_idx:
             sys.exit(f"doc-hold: {rid} has no decided edit to apply")
     cur = dest.read_text(encoding="utf-8")
@@ -1916,8 +1907,7 @@ def cmd_apply(argv, store_dir):
             if d.get("decision") == "amended" and d.get("to") is not None:
                 to = entry_of(d["to"], item)
                 if not to:
-                    sys.exit(f"doc-hold: the owner reworded entry {item} in a form this cannot take apart, so nothing was "
-                             f"written. Write it by hand:\n{d['to']}")
+                    sys.exit(refusal("entry_reworded", entry=item) + f"\n{d['to']}")
             sets.append((item, e.get("from"), to))
         side = lambda x: {k: x[k] for k in ("text", "note") if x.get(k)}
         done = 0
@@ -1977,8 +1967,8 @@ class Refit:
         here = [h for p in props.values() for h in PR.holds(p)
                 if h.get("status") == "held" and target_key(h) == self.key and h.get("edits")] if self.key else []
         if here and not self.dir:
-            self.lines = [f"note: no checkout of {self.key[0]} here, so {', '.join(h['id'] for h in here)} on {self.key[2]} "
-                          "were not checked against its new text. Beside one, run: doc-hold.py refit " + here[0]["id"]]
+            self.lines = [wording("refit_elsewhere", repo=self.key[0], ids=[h["id"] for h in here], path=self.key[2],
+                                  id=here[0]["id"])]
             return []
         for h in here:
             at = h["proposition"]
@@ -2003,11 +1993,9 @@ class Refit:
                 out[p["n"]] = p
                 self.lines.append(f"{h['id']}: {num(moved)} moved onto the text now on main, the change the same")
             if lost:
-                self.lines.append(f"{h['id']}: {num(lost)} left as held: main no longer has the text, and the change could not "
-                                  f"be moved onto what it has. Redraft with hold --replaces {h['id']}")
+                self.lines.append(wording("refit_lost", id=h["id"], edits=num(lost)))
         if here and not self.lines and self.r.get("status") != "held" and not wording_on_main(self.r, self.main):
-            self.lines = [f"note: main does not read as {self.r['id']} proposed. If its landing is still to reach main, run "
-                          f"after it: doc-hold.py refit {here[0]['id']}"]
+            self.lines = [wording("refit_later", id=self.r["id"], held=here[0]["id"])]
         return list(out.values())
 
 
@@ -2048,8 +2036,7 @@ def cmd_close(argv, store_dir):
     note = argv[4] if len(argv) > 4 else ""
     word = decision.strip().lower()
     if word not in RELEASED_DECISIONS | CLOSED_DECISIONS:
-        sys.exit(f"doc-hold: {decision!r} is no decision a hold closes with; use released, applied or approved where the "
-                 f"wording landed, else {', '.join(sorted(CLOSED_DECISIONS))}")
+        sys.exit(refusal("decision_unknown", decision=repr(decision), others=sorted(CLOSED_DECISIONS)))
     store = HoldStore(store_dir)
     r = store.release(rid)
     now = UC.stamp()
@@ -2060,9 +2047,7 @@ def cmd_close(argv, store_dir):
         by_edit = owner_verdicts(store, rid) if status == "released" and not whole else {}
         left = [k for k in range(1, len(rec.get("edits") or []) + 1) if by_edit.get(k) not in SETTLED] if by_edit else []
         if left:
-            sys.exit(f"doc-hold: the owner left edit(s) {', '.join(map(str, left))} of {rid} undecided, and closing it as "
-                     f"{word} would drop them. To keep them proposed, draft them again and hold with --replaces {rid}; "
-                     "where they landed or are dropped, close it with --all")
+            sys.exit(refusal("edits_undecided", edits=left, id=rid, decision=word))
     closable(r)
     if "proposition" in r:
         def change(p, doc, rec):
@@ -2224,7 +2209,7 @@ def cmd_matters(argv, store_dir):
         print(json.dumps(rows, indent=2, ensure_ascii=False))
         return
     if not rows:
-        print("doc-hold: no open proposition; start one with hold --new-proposition TITLE --proposition-why WHY")
+        print("doc-hold: " + wording("propositions_none"))
     status_of = release_status(store)
     for m in rows:
         live, gone = MT.counts(m, status_of)
@@ -2685,7 +2670,7 @@ def cmd_matter(argv, store_dir):
         status_of = release_status(store)
         held = [x["id"] for x in m.get("releases") or [] if status_of(x["id"]) == "held"]
         if held:
-            sys.exit(f"doc-hold: proposition {mid} still covers held {', '.join(held)}; close those holds instead")
+            sys.exit(refusal("close_holds", n=mid, ids=held))
         m = {**m, "status": status, "updated": UC.stamp(), "note": note.strip()}
         errs = MT.errors(m)
         if errs:
@@ -2764,7 +2749,7 @@ def cmd_proposition(argv, store, sub):
             p = opened(mid)
             held = [r["id"] for r in PR.holds(p) if r["status"] == "held"]
             if held:
-                sys.exit(f"doc-hold: proposition {p['n']} still holds {', '.join(held)}; close those instead")
+                sys.exit(refusal("close_documents", n=p["n"], ids=held))
             now = UC.stamp()
             p.update(status=status, updated=now, note=note, closed={"at": now, "decision": status, "note": note})
             return store.prop_files([p]), f"proposition {p['n']}: {status}\n\n{note}", [p]
@@ -2860,7 +2845,7 @@ def cmd_proposition(argv, store, sub):
                 return store.prop_files([p]), f"proposition {n}: filed", [p]
         else:
             if role:
-                sys.exit("doc-hold: proposition frame takes no --role; proposition role N NAME sets it")
+                sys.exit(refusal("role_on_frame"))
             if jfile:
                 want = json.loads(Path(jfile).read_text(encoding="utf-8"))
             elif len(argv) > 3 and (fr or pairs):
