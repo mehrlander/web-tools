@@ -34871,8 +34871,9 @@
 "           and flags from the last hour",
 "  History  this browser's calls over 24 hours or 7 days against a normal day,",
 "           by-caller totals, tripwires, Store status, and stored logs",
-"  Live     this tab's armed timers, failures, jobs, page load, and request log,",
-"           and this browser's failures and slow openings of the last 7 days",
+"  Live     one opening of a view as a timeline (kits/traffic-openings.js), this",
+"           tab's armed timers, failures, jobs, page load, and request log, and",
+"           this browser's failures and slow openings of the last 7 days",
 "  Routes   this browser's navigation route trail (Alt+H jumps straight here)",
 "  Browser  whether this page is making the browser sluggish, and what is",
 "           doing it (kits/browser-perf.js)",
@@ -34952,7 +34953,10 @@
 "where it outlives the pane and the next mount reads it."
 ],[],[]],
 
-["comment","the listeners, for destroy()",[],[]],
+["comment",[
+"the opening drawn, and its popup's",
+"the listeners, for destroy()"
+],[],[]],
 
 ["comment","A list that scrolls and fades where there is more below (cue()).",[],[]],
 
@@ -34973,6 +34977,11 @@
 ["comment","the app has a page about this browser; elsewhere its name is a name",[],[]],
 
 ["comment","the bar's popup, and where it sits (PanelTip.place's style)",[],[]],
+
+["comment",[
+"The opening drawn over the jobs (kits/traffic-openings.js): the newest but this",
+"pane's own, until one is picked."
+],[],[]],
 
 ["comment",[
 "The Browser pill (kits/browser-perf.js): its summary, the element",
@@ -35002,6 +35011,8 @@
 
 ["comment","LIVE: armed timers, failures, jobs, page load, and in-memory request ledger.",[],[]],
 
+["comment","Outside the lists, whose fade would cut it.",[],[]],
+
 ["comment","ROUTES: navigation route trail in this browser, Alt+H jumps here.",[],[]],
 
 ["comment",[
@@ -35013,6 +35024,8 @@
 "each slow frame, newest first, with the script, job and view",
 "behind it. Redrawn every two seconds while it shows."
 ],[],[]],
+
+["comment","a part taken away is in none",[],[]],
 
 ["comment","Asked for when History opens, and again on its next opening if refused.",[],[]],
 
@@ -35029,6 +35042,15 @@
 ["comment",[
 "Wide hosts (>= 640px) always lay columns side by side regardless of",
 "floor height; narrow hosts stack when tall (>= 480px) or split when short."
+],[],[]],
+
+["comment","'map: tests' and 'floor: new' are a tab of what their first word names.",[],[]],
+
+["comment","A tap on a lane, or on one bar in it, says what it is in a popup beside it.",[],[]],
+
+["comment",[
+"Where a fixed popup's own corner is: the floor's page is a size container, which a",
+"browser may place it by in place of the window."
 ],[],[]],
 
 ["comment",[
@@ -40697,6 +40719,13 @@
 "          between its ask and its drawing (lastHidden), for the same",
 "          reason.",
 "",
+"A page can be out of sight while document.hidden says false, so two more count",
+"as hidden. One opened behind a locked screen can run its timers and read its files on",
+"time, and be painted when somebody next looks: a second in which a timer keeps time",
+"and no frame comes says the page is on no screen (seeFrames). A phone that sleeps",
+"before this file runs leaves only the clock to tell, so nothing over five minutes",
+"(KEPT.mostMs, LoadTiming.MOST_MS) is a time somebody waited.",
+"",
 "__loadReady(view, kind) records the first time a view is drawn for each",
 "ask: a second call for the same ask is ignored. `kind` defaults to",
 "'drawn', the pane on screen, which says nothing of what is in it. Its",
@@ -40729,6 +40758,8 @@
 "tagged `frame`."
 ],["docs/unmarked-content.csv"],[]],
 
+["comment","Hidden and shown again before this file ran, where the browser keeps that (Chrome).",[],[]],
+
 ["comment","The calls under way in a stretch of time, and how much of it they filled.",[],[]],
 
 ["comment","When the tap being handled was made, which is before its handler ran where the page was busy.",[],[]],
@@ -40737,6 +40768,11 @@
 "What a selector finds in a box and nothing has put away. checkVisibility alone is",
 "slow to answer for an element in a hidden part, and a view keeps every tab it has",
 "drawn, so the selector leaves out what x-show hides and is asked first."
+],[],[]],
+
+["comment",[
+"Whether a screen shows this page: five timers in a row on time, 200 ms apart, with",
+"no frame since the first was set. A page too busy to draw keeps no time either."
 ],[],[]],
 
 ["comment","looked for again",[],[]],
@@ -40772,7 +40808,10 @@
 "was hidden before it ended is not one anybody waited for, and is left out."
 ],[],[]],
 
-["comment","Written two seconds after the last of these moments, and as the page is left.",[],[]],
+["comment",[
+"for the Traffic pane (kits/traffic-openings.js)",
+"Written two seconds after the last of these moments, and as the page is left."
+],[],[]],
 
 ["comment",[
 "An error's message without what it can quote: the text of a file that is",
@@ -64796,6 +64835,77 @@
 "40,000 lines for the estate) or a single 900 KB line. JSON either way."
 ],[],[]]
 ]],
+["lib/kits/filed-times.js",[
+["header",[
+"filed-times.js: which parts of the app are slow to open, by device and day, from",
+"the files each browser leaves once a day (window.FiledTimes).",
+"",
+"kits/traffic-log.js files logs/load-timing/<day>/<browser>.json in",
+"web-tools-private, and kits/load-timing.js says what is in one. A program that names",
+"that folder among its measures has it drawn on its Measures tab, and in short on the",
+"tile of the plot it belongs to (kits/program-measures.js, which loads this file then).",
+"",
+"  await read(gh, dir)      the files of the newest DAYS days that have one, each kept in",
+"                           this browser by its sha, which never changes",
+"  model(files, opts)       opts { kind, side, own }: see below",
+"  html(model, opts)        the figure, a string for x-html. A row is a button stamped",
+"                           data-times-row, a day in it data-times-day",
+"  tile(model)              the slowest of each device, for a tile",
+"  said(device, model, pick) the sentence over a device's rows",
+"",
+"TWO TIMES, NEVER ADDED UP. `kind` is 'drawn', to the view's frame, which is all the",
+"files before 2026-12-27 have, or 'content', to its first content. Nor are the two ways",
+"of opening: `side` is 'cold', the view a page load opened on, timed from when the page",
+"was asked for, or 'warm', one opened inside the page, timed from the tap.",
+"",
+"A FILE HOLDS NO SINGLE READING, but for each view its count, sum, largest and a count",
+"in each of seven steps (LoadTiming.BUCKETS). One or two readings of a day follow from",
+"the first three exactly. Of more, all but the largest are placed within their step so",
+"that they add up to the sum, and a figure that rests on them is written with a ~. The",
+"usual time is the middle reading.",
+"",
+"LEFT OUT is what nobody waited for: a reading over LoadTiming.MOST_MS, whose page was on",
+"no screen (gh-boot.js, \"The load-timing ledger\", which no longer records one). It is",
+"taken out of its count, sum and step, and the figure says so. Where what is then left of",
+"a sum cannot be that few readings, the day's figure for that view goes with it."
+],[],[]],
+
+["comment","an old text left behind changes nothing",[],[]],
+
+["comment","What the steps below can hold at most says whether the rest of the last one is as long.",[],[]],
+
+["comment","First content once every device has filed one; else the frame, which all have.",[],[]],
+
+["comment","Two browsers of one kind are told apart by their own names.",[],[]],
+
+["comment",[
+"What a device's slowest page loads waited on, the ten of each day: each wait with how",
+"often it was the longest, its usual time, and its share of all their time."
+],[],[]],
+
+["comment","And its slow taps: how much of their time went by with a read under way.",[],[]],
+
+["comment","Each different failure once, as gh-boot.js folds them, by how many days met it.",[],[]],
+
+["comment",[
+"── In words ──────────────────────────────────────────────────────────────",
+"'map: tests' is a tab of Map. A framed page's view keeps its page's name."
+],[],[]],
+
+["comment",[
+"A column a day, as tall as that day's usual time against TALL; a day the view was not",
+"opened is a dot, and one with no such time from the device is blank."
+],[],[]],
+
+["comment",[
+"One table a device, the same at every width: beside each other from 48rem, and on a",
+"phone one under the other, the reader's own first."
+],[],[]],
+
+["comment","The moment each wait ended at, as gh-boot.js names them (\"What this load waited on\").",[],[]],
+
+["comment","The tile: the three slowest page loads of each device.",[],[]]
+]],
 ["lib/kits/findings.js",[
 ["header",[
 "Findings: what a tending pass concluded, kept as notes that carry a",
@@ -67862,7 +67972,10 @@
 "",
 "A reading taken while the tab was hidden is not a load time (the browser",
 "defers painting a background tab), so every fold here leaves it out and",
-"counts how many it left.",
+"counts how many it left. So is one over five minutes (MOST_MS): gh-boot.js says",
+"which those are (\"The load-timing ledger\") and marks its own rows; a page row is",
+"marked here. The days filed before it did have both kinds, well apart: waits of",
+"under a minute, and pages nobody saw for most of an hour.",
 "",
 "A summary is a STAT: { n, sum, max, h }, where h counts readings by",
 "BUCKETS (ms upper edges, the last open). n, sum and max give a mean and a",
@@ -77459,6 +77572,8 @@
 
 ["comment","One recorded run beside the series, as the file states it.",[],[]],
 
+["comment","A folder of files filed by day (kits/filed-times.js).",[],[]],
+
 ["comment",[
 "A point-in-time snapshot of items (such as vendored files):",
 "proportional status strip, filter chips, and drifted/filtered list."
@@ -77485,6 +77600,8 @@
 "first to the last."
 ],[],[]],
 
+["comment","by the measure's address: what a reader picked of its filed days",[],[]],
+
 ["comment",[
 "── The measures, drawn ──────────────────────────────────────────────",
 "A measure is declared as an owner/repo@ref:path address. Its weeks draw",
@@ -77499,8 +77616,19 @@
 "2. Weekly rate series (`weeks[]` with a denominator such as `sessions`",
 "   and one or more numerator keys such as `opens`/`asks`).",
 "3. Daily figures alone (`values` + `days[]` with `values`, such as held wording).",
-"4. Point-in-time health snapshot (`summary` + `files[]`, such as vendored copies)."
+"4. Point-in-time health snapshot (`summary` + `files[]`, such as vendored copies).",
+"5. A folder, its address ending in a slash, of load times filed by day and browser",
+"   (kits/traffic-log.js), which kits/filed-times.js reads and draws."
 ],[],[]],
+
+["comment",[
+"What is drawn of a folder's days: the way of opening and the time picked, the view",
+"and day picked in a device's rows, and how many rows each list shows."
+],[],[]],
+
+["comment","no device comes first",[],[]],
+
+["comment","The name a reader knows each view by, which the shell may not have read yet.",[],[]],
 
 ["comment",[
 "A week the file covers only part of: the one it starts in and",
@@ -77644,6 +77772,8 @@
 "A daily measure: its first figure, the",
 "last day's value, and a bar a day."
 ],[],[]],
+
+["comment","Load times filed by day: the slowest of each device, and the way to the rest.",[],[]],
 
 ["comment",[
 "A Measures row that names no measure yet: the",
@@ -92748,6 +92878,96 @@
 "trim one ('traffic' fires at most every quarter second)."
 ],[],[]]
 ]],
+["lib/kits/traffic-openings.js",[
+["header",[
+"traffic-openings.js: one opening of a view as a timeline, for the Traffic pane's",
+"Live page (alpineComponents/traffic-view.js, window.TrafficOpenings).",
+"",
+"An opening is a page load, or a view, a tab, the ring or a file opened inside the",
+"page. Everything drawn comes from the ledgers gh-boot.js keeps in the open page:",
+"when each opening was asked for, showed its frame and showed its first content",
+"(window.__loadTiming), the jobs and their reads (window.__jobs, window.__traffic),",
+"the failures (window.__notes), and the files that ran (window.__loadedScripts).",
+"The pane loads this file when its Live page is first shown.",
+"",
+"  ledgers(w)           what a window has kept, for model()",
+"  list(lt)             its openings, the newest first",
+"  model(o, ledgers)    one of them as lanes, in ms from the tap (or, for a page load,",
+"                       from when the page was asked for):",
+"                       { wait, end, marks, lanes, left, said }",
+"  said(o, model, name) the sentence that answers \"how long, and what was it doing\"",
+"  html(model, opts)    the drawing, a string for x-html. A lane is a button stamped",
+"                       data-opening-lane, a bar in it data-opening-bar",
+"  detail(lane, bar)    what a tap on one says: { title, facts, rows }",
+"",
+"THE LANES. The first is the code: the document, the library file, the library",
+"running, Alpine starting, and any file run since. Then one for each job that was",
+"under way before the first content, by name, with a bar for each read it made; jobs",
+"of one name share a lane. Reads no job made come last. A job with more than three",
+"reads folds those of one folder into one bar with a count.",
+"",
+"WHAT THE SENTENCE CLAIMS is about time, not cause: that a read which ended before the",
+"first content was under way for so much of the wait, or that none was."
+],[],[]],
+
+["comment","its library is drawn without where it came from",[],[]],
+
+["comment","a framed page's own, on its own clock",[],[]],
+
+["comment",[
+"── The reads, named ──────────────────────────────────────────────────────",
+"A read's file by its repository path, or the endpoint it asked."
+],[],[]],
+
+["comment","The folder reads are folded by: a dated one by its store, a blob or a commit by its kind.",[],[]],
+
+["comment",[
+"A lane's bars: each read alone, or those of one folder as one. A read half as long",
+"again as any other is never folded away."
+],[],[]],
+
+["comment","a ledger's wall time",[],[]],
+
+["comment",[
+"The code. A page load's is its document, its library and what they started; a tap's,",
+"the files run since."
+],[],[]],
+
+["comment","Under way before the first content, or, where that came at once, begun soon after.",[],[]],
+
+["comment",[
+"To the end of what began in the wait, but never more than twice the wait past it, and",
+"not into the next opening."
+],[],[]],
+
+["comment","A job whose failure nothing noted.",[],[]],
+
+["comment","What the wait was spent on: the longest read that ended in it, or with nothing under way.",[],[]],
+
+["comment","Of a fold, the one read that filled nearly all of it.",[],[]],
+
+["comment",[
+"The lanes shown first: the code, the three with most of the wait in their reads, those",
+"that failed, then the rest by how much of the wait they filled."
+],[],[]],
+
+["comment",[
+"── The drawing ───────────────────────────────────────────────────────────",
+"The same lanes at every width: where the pane is narrow a lane's name stands over its",
+"track, and from 36rem beside it. The axis is the opening, so nothing scrolls sideways."
+],[],[]],
+
+["comment",[
+"A bar with its name in it, or beside it on the side that has room, on the track's",
+"own ground, so that the frame, content and failure lines pass behind the name. A track is no",
+"narrower than 340 px, and a letter no wider than 6.7."
+],[],[]],
+
+["comment",[
+"What a tap on a lane or one of its bars says: what it is, who asked, how long, how much",
+"came, and each file. `causes` are the words the pane has for what began a job."
+],[],[]]
+]],
 ["lib/kits/traffic-store.js",[
 ["header",[
 "── traffic-store: the pure half of the owner-filed traffic record ─────────",
@@ -105768,9 +105988,9 @@
 "     too: no token, no network, and uncommitted edits render. ANOTHER repo's",
 "     contents are answered from its checkout beside this one where there is",
 "     one, and otherwise miss rather than reaching the network (see the",
-"     sibling branch), as are a sibling's one-directory git tree and its",
+"     sibling branch), as are a sibling folder's git tree and its",
 "     blobs by sha (the sibling git branch). Nothing else: another repo's",
-"     metadata and recursive trees match no branch here, so they are refused",
+"     metadata and whole tree match no branch here, so they are refused",
 "     (LIVE GITHUB API READS, below). Identity endpoints (/user, /user/repos) are NOT",
 "     impersonated, since \"who am I\" has no local answer; pages must keep",
 "     first paint off them (see testing.md).",
@@ -114212,6 +114432,24 @@
 "saying it is a stand-in.",
 "The shot starts on another view because Tending reads its store when it is",
 "opened, and here that must happen after the token is set."
+],[],[]]
+]],
+["node/render/scenarios/time-pictures.mjs",[
+["header",[
+"The two pictures of time: one opening on the Traffic pane's Live page",
+"(lib/kits/traffic-openings.js) and the filed days on a program's Measures tab",
+"(lib/kits/filed-times.js), at a phone's width and at a computer's. A read is made",
+"slow on purpose, and the days are made up, so neither GitHub nor a private checkout",
+"is asked for anything.",
+"",
+"  npm run shot -- app/index.html --width 390 --height 844 --touch --script node/render/scenarios/time-pictures.mjs",
+"",
+"TIME_SHOTS, a folder, saves a screenshot of each picture at each width there.",
+"The script throws where the sentence does not name the slow read, the line of the",
+"first content stands before that read's end, a tapped lane's popup is not beside it,",
+"two headings of a table overlap, or anything is wider than the screen.",
+"",
+"test:browser: app/index.html --width 390 --height 844 --touch"
 ],[],[]]
 ]],
 ["node/render/scenarios/token-usage-view.mjs",[
@@ -132263,6 +132501,22 @@
 
 ["comment","One edit alone, both of whose sides are after the rename.",[],[]]
 ]],
+["node/test/filed-times.test.mjs",[
+["header",[
+"Which views are slow, by device and day (lib/kits/filed-times.js), from files in the",
+"shape kits/traffic-log.js writes, and the folder of them as a program's measure",
+"(lib/kits/program-measures.js, program-plots.js). The devices and times are made up."
+],[],[]],
+
+["comment",[
+"Map: 3000 and 5000 exactly, and four of which the largest is known and the rest add up",
+"to what the file says of them, each in its step. Their true middle is 2550."
+],[],[]],
+
+["comment","A column for a day it was opened, a dot for one it was not, and nothing for one with no file.",[],[]],
+
+["comment","One known largest, and one more the sum must hold: neither is a figure.",[],[]]
+]],
 ["node/test/files-view-browser.mjs",[
 ["header",[
 "The repo Files view in the real app, by tap: a file picked in the tree shows",
@@ -134561,7 +134815,13 @@
 
 ["comment","A page with no pre-build: the files it loaded, one by one.",[],[]],
 
-["comment","Drawn, and still without its content.",[],[]]
+["comment","Drawn, and still without its content.",[],[]],
+
+["comment","What a page says of its opening view, `ms` after it was asked for.",[],[]],
+
+["comment","Behind a locked screen no frame is drawn, and timers run on time.",[],[]],
+
+["comment","Shown again before the library ran, which Chrome tells and Safari does not.",[],[]]
 ]],
 ["node/test/kept-files.test.mjs",[
 ["header",[
@@ -139308,7 +139568,10 @@
 "`gh` is the GitHub the daily file is written to: gh.writes."
 ],[],[]],
 
-["comment","`app: false` is a page that is not the app; `refuse` a browser that keeps nothing.",[],[]],
+["comment",[
+"`app: false` is a page that is not the app; `refuse` a browser that keeps nothing;",
+"`seen` what the browser says of when the page was in sight before this library ran."
+],[],[]],
 
 ["comment","makeWindow's stand-in, for gh-boot's own",[],[]]
 ]],
@@ -155961,6 +156224,26 @@
 "The failures a page went on without (window.__notes, lib/gh-boot.js), as the",
 "Traffic pane's Live page lists them (lib/alpineComponents/traffic-view.js)."
 ],[],[]]
+]],
+["node/test/traffic-openings.test.mjs",[
+["header",[
+"One opening as a timeline (lib/kits/traffic-openings.js) and its place on the",
+"Traffic pane's Live page (lib/alpineComponents/traffic-view.js). The ledgers are",
+"made up in the shape lib/gh-boot.js keeps them; what a page really records is",
+"content-marks.test.mjs's and kept-days.test.mjs's."
+],[],[]],
+
+["comment","A page load whose first content waited on one read, among other work.",[],[]],
+
+["comment","What the kit answers with, as this file's own arrays.",[],[]],
+
+["comment","The pane's own opening is the newest and not the one drawn.",[],[]],
+
+["comment","The bar over the History chart keeps its own tap, and its own lane.",[],[]],
+
+["comment","Still out when the content came: it was not what the content waited for.",[],[]],
+
+["comment","Of many reads at once, the one that took as long as all of them, else how many there were.",[],[]]
 ]],
 ["node/test/traffic-states.mjs",[
 ["header",[
