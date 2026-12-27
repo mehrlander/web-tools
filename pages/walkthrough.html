@@ -294,8 +294,8 @@ document.addEventListener('alpine:init', () => {
     pathHtml(d) {
       const p = d.title, i = p.lastIndexOf('/');
       return `<span class="flex min-w-0">`
-        + (i >= 0 ? `<span class="min-w-0 truncate text-base-content/50">${esc(p.slice(0, i + 1))}</span>` : '')
-        + `<span class="min-w-0 shrink-0 truncate">${esc(p.slice(i + 1))}</span></span>`;
+        + (i >= 0 ? `<span class="min-w-0 shrink-[999] truncate text-base-content/50">${esc(p.slice(0, i + 1))}</span>` : '')
+        + `<span class="min-w-0 truncate">${esc(p.slice(i + 1))}</span></span>`;
     },
     rowHtml(it) {
       const sel = this.sel[this.lens] === it.id;
@@ -465,7 +465,7 @@ document.addEventListener('alpine:init', () => {
       const top = ds.filter(d => this.removed(d) > 0).sort((a, b) => this.removed(b) - this.removed(a)).slice(0, 8);
       if (top.length) out.push(`<div>${label('Largest reductions')}<div class="overflow-x-auto"><table class="${this.table(size)}"><tbody>`
         + top.map(d => `<tr class="cursor-pointer hover:bg-base-200 data-mate:bg-primary/10" data-act="goto" data-id="${esc(d.id)}">`
-          + `<td class="max-w-0">${this.pathHtml(d)}</td><td class="w-1/4 min-w-16">${this.bar(this.m(d).words_before, this.m(d).words_after, this.m(top[0]).words_before)}</td>`
+          + `<td class="max-w-0 max-sm:w-full">${this.pathHtml(d)}</td><td class="w-1/4 min-w-16">${this.bar(this.m(d).words_before, this.m(d).words_after, this.m(top[0]).words_before)}</td>`
           + `<td class="whitespace-nowrap text-right tabular-nums">${this.pct(this.m(d).words_before, this.m(d).words_after)}</td></tr>`).join('')
         + '</tbody></table></div></div>');
       out.push(this.outcomes(s.outcomes, size));

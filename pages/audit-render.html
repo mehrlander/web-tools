@@ -785,7 +785,7 @@ window.__audit = {
         if (this.view === 'review') this.rEnter();
       });
       this.$watch('view', v => { if (v === 'review') this.rEnter(); else this.light(null); });
-      addEventListener('resize', () => this.placePanel());
+      addEventListener('resize', () => { this.placePanel(); this.placePatch(); });
       addEventListener('scroll', () => this.placePanel(), true);
       // Pinching and the on-screen keyboard move the visual viewport without
       // firing either of the above, so the panel would stay where the layout
@@ -1357,9 +1357,12 @@ window.__audit = {
     // document is on screen.
     chipOver(k) { if (this.view !== 'review' && matchMedia('(hover: hover) and (pointer: fine)').matches) this.light(k); },
     // The patch, under the count that opens it.
-    togglePatch(btn) {
+    togglePatch() {
       this.patchOpen = !this.patchOpen;
-      if (this.patchOpen) this.$nextTick(() => window.PanelTip.place(btn, this.$refs.patch, { width: 672, align: 'end', gutter: 8, apply: true }));
+      this.$nextTick(() => this.placePatch());
+    },
+    placePatch() {
+      if (this.patchOpen) window.PanelTip.place(document.querySelector('[data-patch]'), this.$refs.patch, { width: 672, align: 'end', gutter: 8, apply: true });
     },
     chipOut() { if (this.view !== 'review') this.light(null); },
     // ONE TAP, ONE THING, ON A TOUCHSCREEN. title-tip.js opens a chip's tip on
@@ -2299,7 +2302,7 @@ window.__audit = {
         <div class="join" x-show="patch.length" x-cloak>
           <button class="join-item btn btn-xs" :disabled="!canUndo" @click="undo()"
                   aria-label="undo"><i class="ph ph-arrow-counter-clockwise"></i></button>
-          <button class="join-item btn btn-xs btn-primary" @click="copied = ''; togglePatch($el)" data-patch aria-label="patch" :aria-expanded="patchOpen">
+          <button class="join-item btn btn-xs btn-primary" @click="copied = ''; togglePatch()" data-patch aria-label="patch" :aria-expanded="patchOpen">
             <span class="max-sm:hidden">patch</span> <span class="font-mono" x-text="at + (canRedo ? '/' + patch.length : '')"></span></button>
           <button class="join-item btn btn-xs max-sm:hidden" :disabled="!canRedo" @click="redo()"
                   aria-label="redo"><i class="ph ph-arrow-clockwise"></i></button>
@@ -2520,7 +2523,7 @@ window.__audit = {
          covering the split candidates. dictate.html's sheet takes the corner the
          same way: while a page's own bottom UI is up, it owns the bottom. -->
     <div class="fixed z-[90] bg-base-100 border border-base-300 rounded-xl shadow-lg px-3 py-2 text-sm
-                max-w-[min(20rem,calc(100vw-7rem))] max-h-[70vh] overflow-y-auto"
+                max-w-[min(20rem,calc(100vw-7rem))] max-h-[70vh] overflow-y-auto [overflow-wrap:anywhere]"
          data-panel x-ref="panel" x-show="sel && view !== 'review'" x-cloak>
       <div class="flex flex-wrap gap-x-3 gap-y-1 items-center">
         <b class="font-mono" x-text="sel && num(sel)"></b>

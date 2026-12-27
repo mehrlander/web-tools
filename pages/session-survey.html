@@ -295,7 +295,7 @@
         const t = model.items.get(id) || model.steps.get(id);
         return `<button type="button" data-goto="${e(id)}" class="btn btn-sm btn-ghost h-auto min-h-7 max-w-full justify-start gap-1.5 border-base-300 py-0.5 text-left ${big ? 'text-xl' : 'text-sm'} font-normal data-hot:bg-primary/10">`
           + (model.steps.has(id) ? '' : `<span class="flex-none font-mono text-xs text-base-content/60">${e(id)}</span>`)
-          + `<span class="min-w-0 truncate">${e(t ? surveyPlain(t.item || t.action) : id)}</span></button>`;
+          + `<span class="min-w-0 ${big ? 'whitespace-normal' : 'truncate'}">${e(t ? surveyPlain(t.item || t.action) : id)}</span></button>`;
       },
       label(icon, text) {
         return `<div class="mt-1 flex items-center gap-1.5 text-xs font-semibold text-base-content/60"><i class="ph ${icon}"></i>${e(text)}</div>`;

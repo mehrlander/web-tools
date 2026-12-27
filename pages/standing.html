@@ -77,15 +77,15 @@
   <header class="sticky top-0 z-10 bg-base-100 border-b border-base-300">
     <div class="px-4 py-2 flex items-center gap-3">
       <span class="text-lg">🎙️</span>
-      <h1 class="font-semibold">Standing sessions</h1>
+      <h1 class="whitespace-nowrap font-semibold">Standing sessions</h1>
       <span class="hidden sm:inline text-xs opacity-60 tabular-nums" x-show="indexAt" x-text="'index ' + window.GH.ago(indexAt, now)"></span>
-      <span class="grow"></span>
-      <button class="btn btn-ghost btn-sm cursor-pointer hover:text-primary" @click="load(true)" :disabled="busy" aria-label="Read again">
+      <span class="grow max-sm:hidden"></span>
+      <button class="btn btn-ghost btn-sm max-sm:px-1.5 max-sm:ml-auto cursor-pointer hover:text-primary" @click="load(true)" :disabled="busy" aria-label="Read again">
         <i class="ph ph-arrows-clockwise text-lg" :class="busy && 'animate-spin'"></i>
       </button>
-      <a class="btn btn-ghost btn-sm cursor-pointer gap-1 hover:text-primary" aria-label="Sessions program"
-         href="https://mehrlander.github.io/web-tools/app/?view=program&program=sessions"><span class="max-sm:hidden font-normal">Sessions</span><i class="ph ph-arrow-right text-lg"></i></a>
-      <a class="btn btn-ghost btn-sm cursor-pointer hover:opacity-75" aria-label="The sessions index on GitHub"
+      <a class="btn btn-ghost btn-sm max-sm:px-1.5 cursor-pointer gap-1 hover:text-primary" aria-label="Sessions program"
+         href="https://mehrlander.github.io/web-tools/app/?view=program&program=sessions"><span class="font-normal">Sessions</span><i class="ph ph-arrow-right text-lg"></i></a>
+      <a class="btn btn-ghost btn-sm max-sm:px-1.5 cursor-pointer hover:opacity-75" aria-label="The sessions index on GitHub"
          :href="sessionsIndexUrl"><i class="ph ph-github-logo text-lg"></i></a>
     </div>
   </header>

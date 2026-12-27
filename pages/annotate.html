@@ -142,7 +142,7 @@
       } else {
         el.textContent = '';
         const pre = document.createElement('pre');
-        pre.className = 'whitespace-pre-wrap leading-7 font-mono';
+        pre.className = 'whitespace-pre-wrap [overflow-wrap:anywhere] leading-7 font-mono';
         pre.textContent = text;
         el.className = 'max-w-none text-lg';
         el.appendChild(pre);

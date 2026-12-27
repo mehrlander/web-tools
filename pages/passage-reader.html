@@ -755,7 +755,7 @@ document.addEventListener('alpine:init', () => {
       const key = g => LEGEND[g.key].filter(([t]) => all[g.key].some(it => it.tone === t))
         .map(([t, label]) => `<span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full ${TONE[t].dot}"></span>${label}</span>`).join('');
       const head = g => `<div class="flex flex-wrap items-baseline gap-x-4 gap-y-1"><h3 class="text-sm font-semibold text-base-content/60">${g.label}</h3>`
-        + `<span class="flex flex-wrap gap-x-3 text-sm text-base-content/60">${key(g)}</span></div>`;
+        + `<span class="flex flex-wrap gap-x-3 text-sm text-base-content/60">${key(g)}${g.key === 'entities' ? '<span class="inline-flex items-center gap-1.5"><i class="ph ph-number-circle-one text-base"></i>Mentioned in</span>' : ''}</span></div>`;
       const list = its => `<ul class="grid">${its.map(it => this.row(it)).join('')}</ul>`;
       const atoms = all.atoms.length ? `<section class="grid gap-1"><h3 class="text-sm font-semibold text-base-content/60">Atoms</h3>${list(all.atoms)}</section>` : '';
       el.innerHTML = `<article class="grid gap-4 ${big ? 'text-xl [&_li>div]:leading-8' : 'text-lg'}">
