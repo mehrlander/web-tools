@@ -269,3 +269,16 @@ test('an unreachable registry leaves the editor working', async () => {
   assert.deepEqual([data.fieldsLoading, data.readErr], [false, ''], 'and is no failure to read the manifest, which would refuse a save');
   assert.deepEqual(draft(), before);
 });
+
+test('the changed lines close when no edit is left, so the next typing stays in the JSON box', async () => {
+  const edit = async () => { data.obj.note = 'A note'; await tick(2); data.showChanges = true; await tick(2); };
+  await edit();
+  assert.equal(data.showChanges, true, 'open while an edit stands');
+  delete data.obj.note;
+  await tick(4);
+  assert.deepEqual([data.dirty, data.showChanges], [false, false], 'an edit taken back by hand');
+  await edit();
+  await data.discard();
+  await tick(2);
+  assert.deepEqual([data.dirty, data.showChanges], [false, false], 'Discard edits');
+});
