@@ -5356,17 +5356,17 @@
    "path": "lib/kits/look.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 3025,
-   "bytes": 163084,
+   "lines": 3028,
+   "bytes": 163323,
    "tests": 23,
    "bundle": {
     "app": {
-     "raw": 109481,
-     "gz": 30318
+     "raw": 109572,
+     "gz": 30355
     },
     "lib": {
-     "raw": 109481,
-     "gz": 30318
+     "raw": 109572,
+     "gz": 30355
     }
    },
    "reads": [
@@ -9701,8 +9701,8 @@
    "path": "python/look-link.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 911,
-   "bytes": 43521,
+   "lines": 925,
+   "bytes": 43900,
    "tests": 8,
    "invocation": "imported"
   },

@@ -69872,6 +69872,11 @@
 ["comment","Compared, not selected: an anchor needs no escaping to be a name.",[],[]],
 
 ["comment",[
+"`id:card` and `at:card` are not anchors, but saved links hold them: read",
+"as the name after the prefix, once no element has the whole as its name."
+],[],[]],
+
+["comment",[
 "This document first, then the frames it shows (docs): the first match",
 "drawn on screen, else the first match at all."
 ],[],[]],
@@ -138394,6 +138399,11 @@
 ],[],[]],
 
 ["comment",[
+"A page that names its elements from script passes any string as unchecked,",
+"so a saved walkthrough's id:card reached the reader and found nothing."
+],[],[]],
+
+["comment",[
 "An anchor the app has only through a component it mounts: a data-at in the",
 "Estate view's file and not in the app's page, whatever it is called today."
 ],[],[]],
@@ -184079,6 +184089,13 @@
 "links in one session, each \"Not on this page\" on the reader's screen). A name",
 "may carry ':', '/', '.' and '-' (`table:docs/x.csv`), never these."
 ],[],[]],
+
+["comment",[
+"`anchors` prints a name and its kind side by side, which reads as `id:card`;",
+"the name alone is the anchor."
+],[],[]],
+
+["docstring","What to write in place of an anchor in a form the kit does not define, else ''.",[],[]],
 
 ["docstring",[
 "(page, anchor): the page part before the first '!', when what comes",
