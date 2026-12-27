@@ -26434,8 +26434,8 @@ document.addEventListener('alpine:init', function () {\n\
    let meta = { index: {}, titles: {}, addressed: {} }, frame = 0, seenTimer = 0;\n\
  \n\
 \n\
- \n\
-   let strip = null, shown = '', built = '', deck = null, host = null, follow = null;\n\
+\n\
+   let strip = null, shown = '', built = '', deck = null, host = null, follow = null, tip = null;\n\
    const off = [];\n\
    return {\n\
     description: 'Inquiry page: one inquiry record from inquiries/, its Goal, status, program and next step, its questions each with the positions, decisions and pull requests that name it, a merged timeline of its log, positions, decisions and pull request events, the sessions that took part, the probes and studies it links, and the records and files that link to it.',\n\
@@ -26596,12 +26596,8 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
       <template x-if=\"pane !== 'questions'\">\n\
-        <aside class=\"absolute z-30 flex flex-col rounded-box border border-base-300 bg-base-100 shadow-lg\" :style=\"paneBox\" x-effect=\"flairs(); placePane()\" data-part=\"panel\" @click.outside=\"if ($event.target.isConnected) setPane('questions')\">\n\
-          <div class=\"flex flex-none items-center gap-2 border-b border-base-200 py-1 pr-1 pl-4 font-semibold\">\n\
-            <span class=\"flex-1\" x-text=\"flairs().find((f) => f.key === pane)?.label || ''\"></span>\n\
-            <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square\" @click=\"setPane('questions')\" aria-label=\"Close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
-          </div>\n\
-          <div class=\"min-h-0 overflow-auto px-4 pb-4 [overflow-wrap:anywhere] [scrollbar-width:thin]\" data-part=\"panel-body\">\n\
+        <aside class=\"absolute z-30 flex flex-col rounded-box border border-base-300 bg-base-100 shadow-lg\" :style=\"paneBox\" x-init=\"wirePane($el)\" x-effect=\"flairs(); placePane()\" :aria-label=\"flairs().find((f) => f.key === pane)?.label\" data-part=\"panel\">\n\
+          <div class=\"min-h-0 overflow-auto px-4 pt-1 pb-4 [overflow-wrap:anywhere] [scrollbar-width:thin]\" data-part=\"panel-body\">\n\
 \n\
         <template x-if=\"pane === 'compare'\">\n\
           <div class=\"min-w-0\" data-part=\"compare\">\n\
@@ -26693,10 +26689,6 @@ document.addEventListener('alpine:init', function () {\n\
       host = this.$el;\n\
       this.markSessions(host);\n\
  \n\
-      this.$el.addEventListener('keydown', (e) => {\n\
-        if (e.key === 'Escape' && this.pane !== 'questions') { e.stopPropagation(); this.setPane('questions'); }\n\
-      });\n\
- \n\
 \n\
 \n\
       const root = this.$el;\n\
@@ -26725,14 +26717,14 @@ document.addEventListener('alpine:init', function () {\n\
       off.push(() => { sized.disconnect(); styled.disconnect(); cancelAnimationFrame(frame); clearTimeout(seenTimer); });\n\
       on('resize', again);\n\
       this.$watch('rec', () => this.$nextTick(measure));\n\
+      this.$watch('pane', (p) => { if (p === 'questions') { tip?.detach(); tip = null; } });\n\
       this.$watch('part', (p) => { if (p === 'research') this.loadWriteups(); });\n\
  \n\
       on('popstate', () => { if (!deck && !this.wide && (this.q !== null || this.part)) this.shut(); });\n\
       on('keydown', (e) => {\n\
         if (deck || e.defaultPrevented || this.opts.inView || e.altKey || e.ctrlKey || e.metaKey || !this.rec) return;\n\
         if (e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]')) return;\n\
-        if (e.key === 'Escape' && this.pane !== 'questions') this.setPane('questions');\n\
-        else if (!this.at().key) return;\n\
+        if (!this.at().key) return;\n\
         else if (e.key === 'ArrowRight') this.step(1); else if (e.key === 'ArrowLeft') this.step(-1);\n\
         else if (e.key === 'Escape' && !this.wide) this.back();\n\
       });\n\
@@ -26740,7 +26732,7 @@ document.addEventListener('alpine:init', function () {\n\
       on('web-tools:token-changed', () => { if (!this.rec && !this.loading) this.start(); });\n\
       this.start();\n\
     },\n\
-    destroy() { deck?.drop(); this.dropCards(); for (const undo of off.splice(0)) undo(); },\n\
+    destroy() { deck?.drop(); this.dropCards(); tip?.detach(); for (const undo of off.splice(0)) undo(); },\n\
     markSessions(el) {\n\
  \n\
 \n\
@@ -27386,16 +27378,22 @@ document.addEventListener('alpine:init', function () {\n\
     },\n\
  \n\
 \n\
+\n\
+ \n\
     placePane() {\n\
       const { pane, wide, fit } = this;\n\
       this.$nextTick(() => {\n\
         const frame = host.querySelector('[data-part=frame]'), btn = frame?.querySelector('[data-flair=\"' + pane + '\"]');\n\
         if (!btn) return;\n\
         const f = frame.getBoundingClientRect(), broad = pane === 'compare' || pane === 'record';\n\
-        const at = window.PanelTip.place(btn, null, { width: Math.min(wide ? (broad ? 1100 : 544) : Infinity, f.width - 16), gutter: 8 });\n\
-        const left = Math.max(8, Math.min(at.left - f.left, f.width - at.width - 8)), top = at.top - f.top + frame.scrollTop;\n\
-        this.paneBox = `left:${left}px;top:${top}px;width:${at.width}px;max-height:${Math.max(160, Math.min(at.maxHeight, fit - (at.top - f.top) - 8))}px`;\n\
+        const at = window.PanelTip.place(btn, null, { gutter: 8, width: Math.min(!wide ? Infinity : broad ? 1100 : 544, f.width - 16),\n\
+          maxHeight: f.top + fit - btn.getBoundingClientRect().bottom - 12 });\n\
+        this.paneBox = `left:${at.left - f.left}px;top:${at.top - f.top + frame.scrollTop}px;width:${at.width}px;max-height:${at.maxHeight}px`;\n\
       });\n\
+    },\n\
+    wirePane(el) {\n\
+      tip?.detach();\n\
+      tip = window.PanelTip.wire(el, { onClose: () => this.setPane('questions'), except: ['[data-flair]'], stale: false, label: 'inquiry panel' });\n\
     },\n\
 \n\
  \n\
