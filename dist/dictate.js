@@ -30006,8 +30006,9 @@ if (boot) {\n\
 //\n\
 // THE READS. A folder some of whose files are kept is settled by one tree read,\n\
 // which names every file's sha, and a read of the blobs that moved, a file past\n\
-// LARGE bytes by itself. All its files then come from one commit. A folder with nothing kept is read a file at\n\
-// a time, each drawn as it arrives, which costs no round trip more than before.\n\
+// LARGE bytes by itself. All its files then come from one commit. A folder with\n\
+// nothing kept is read a file at a time, each drawn as it arrives, which costs no\n\
+// round trip more than before.\n\
 // Two feeds asking at once share each request (gh-api.js). A file this page saved\n\
 // is drawn as it saved it, over an answer that lags behind the save and by a read\n\
 // that was out when it was made (kits/last-write.js).\n\
