@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Turn</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🥏</text></svg>">
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/repo-address.js', 'kits/closing-state.js', 'kits/swipe-deck.js',
+    'kits/chat-render.js', 'kits/session-render.js', 'kits/turn-views.js', 'kits/turn-view.js',
+    'kits/guide-render.js', 'kits/linked-swiper.js', 'kits/title-tip.js']);
+</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
@@ -44,40 +52,7 @@
   turn's files and notes (kits/turn-view.js) a level down from its card;
   closing goes to the turn's card on session.html. Inside a toss it stays
   the inline view. Inquiry one-turn-view-mr3l9p settled this form.
-
-  Boot is session.html's: the pre-build, then the kits by name; the ready gate
-  is the same promise for the same reason (pages/branch.html has the account).
 -->
-<script>
-  window.__depsReady = new Promise(r => { window.__depsDone = r; });
-</script>
-<script type="module">
-  const bootFailed = (e) => {
-    document.body?.removeAttribute('x-cloak');
-    const box = document.createElement('div');
-    box.setAttribute('role', 'alert');
-    box.style.cssText = 'margin:2rem 1rem;padding:1rem 1.25rem;border:1px solid #d9dee3;border-radius:.75rem;'
-      + 'background:#fff;font:14px/1.55 system-ui,sans-serif;color:#1f2937';
-    box.textContent = 'This page could not start: ' + (e?.message || String(e));
-    document.body?.replaceChildren(box);
-  };
-  try {
-    const q = new URLSearchParams(location.search);
-    const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-    if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
-    else await import('../dist/web-tools.js');
-    try {
-      for (const k of ['kits/repo-address.js', 'kits/closing-state.js', 'kits/swipe-deck.js',
-                       'kits/chat-render.js', 'kits/session-render.js', 'kits/turn-views.js', 'kits/turn-view.js',
-                       'kits/guide-render.js', 'kits/linked-swiper.js', 'kits/title-tip.js']) {
-        await gh.load(k);
-      }
-    } finally { window.__depsDone(); }
-  } catch (e) {
-    bootFailed(e);
-    throw e;
-  }
-</script>
 </head>
 <!-- An h-dvh root for a list over a strip (house style rule 5): the page may
      be framed by a toss, so nothing here is fixed. -->

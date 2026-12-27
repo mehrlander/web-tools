@@ -1585,7 +1585,7 @@ document.addEventListener('click',function(e){
     // Inspect the page before the address prelude: its selection can name a
     // loader or bundle as data without the page actually loading that file.
     const scripts = source.match(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi) || [];
-    const boots = scripts.some(s => /(?:lib\/(?:entry|gh-api)\.js|dist\/(?:app|web-tools)\.js|window\.(?:__ghBlobBoot|gh)\s*=)/.test(s));
+    const boots = scripts.some(s => /(?:lib\/(?:entry|start|gh-api)\.js|dist\/(?:app|web-tools)\.js|window\.(?:__ghBlobBoot|gh)\s*=)/.test(s));
     const ownsFab = /\bx-data\s*=\s*["']\s*fab(?:\s*\(|\s*["'])/.test(source);
     const optedOut = /<(?:html|body)\b[^>]*\bdata-no-fab(?:\s|=|>)/i.test(source);
     let tags = '';

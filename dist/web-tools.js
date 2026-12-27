@@ -209157,6 +209157,60 @@ export async function runAt(ref, file) {\n\
   try { await import(url); } finally { URL.revokeObjectURL(url); }\n\
 }\n\
 ",
+  "lib/start.js": " \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+const HUB = 'mehrlander/web-tools';\n\
+\n\
+ \n\
+ \n\
+const asked = () => {\n\
+  const q = new URLSearchParams(location.search);\n\
+  return window.__lib || q.getAll('refs').filter(v => v.startsWith(HUB + '@') && !v.includes(':')).pop()?.slice(HUB.length + 1)\n\
+    || q.get('use') || 'main';\n\
+};\n\
+\n\
+export async function start(files = []) {\n\
+  let open;\n\
+  window.__depsReady = new Promise(done => { open = done; });\n\
+  const ref = asked();\n\
+  try {\n\
+    if (ref === 'main') await import('../dist/web-tools.js');\n\
+    else await import('./own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));\n\
+  } catch (e) {\n\
+ \n\
+\n\
+    const { body } = document;\n\
+    body.removeAttribute('x-cloak');\n\
+    body.innerHTML = '<div role=\"alert\" class=\"mx-auto my-8 max-w-xl px-4 text-base wrap-anywhere\">'\n\
+      + '<p></p><button class=\"btn btn-sm mt-3\" onclick=\"location.reload()\">Reload</button></div>';\n\
+    body.querySelector('p').textContent = 'This page could not start: ' + (e?.message || e);\n\
+    throw e;\n\
+  }\n\
+ \n\
+\n\
+  try { for (const file of files) await gh.load(file); } finally { open(); }\n\
+}\n\
+",
   "lib/vanilla-bundle.js": " \n\
 \n\
 if (!window.__vanilla_bundle_loaded) {\n\
