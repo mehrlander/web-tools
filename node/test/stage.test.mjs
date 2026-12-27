@@ -22,7 +22,7 @@ const noRepo = async () => { throw Object.assign(new Error('GitHub Error 404'), 
 let githubReq = noRepo;
 
 // A GH stand-in: srcGh builds `new base.constructor(...)`, so the methods must
-// live on the class. copyTo (refs), save/saveBytes (local bytes), get (reads).
+// live on the class. getRaw (refs), save/saveBytes (local bytes), get (reads).
 class FakeGH {
   // The deposit reaches the encoder through the class, as gh-api.js's static
   // GH.toBase64, so the fake carries the real one.
@@ -42,7 +42,6 @@ class FakeGH {
     if (this.repo === 'me/fav') return [{ path: 'docs/mid.md', date: '2026-07-17T10:00:00Z', sha: 'c' }];
     return [];
   }
-  async copyTo(dest, paths) { calls.push({ kind: 'copyTo', from: this.repo, dest, paths }); return paths.map(p => ({ path: p, status: 'ok' })); }
   // The deposit reads every source, then writes once. getRaw hands back base64
   // so the commit body can be decoded and checked byte for byte.
   async getRaw(path) {
@@ -1584,7 +1583,7 @@ test('groups covers only refs; local items render on their own', () => {
   assert.equal(data.localItems.length, 1);
 });
 
-// ---- one deposit: refs via copyTo, local bytes via saveBytes/save --------
+// ---- one deposit: refs and local bytes in one commit ---------------------
 
 test('a deposit is ONE commit, refs and pasted files together', async () => {
   reset();
@@ -1609,7 +1608,7 @@ test('a deposit is ONE commit, refs and pasted files together', async () => {
   assert.equal(atob(commits[0].files[2].content), 'yo', 'text rides as base64');
   assert.deepEqual([...atob(commits[0].files[1].content)].map(c => c.charCodeAt(0)), [9, 9],
     'bytes ride byte-exact');
-  assert.ok(!calls.some(c => c.kind === 'save' || c.kind === 'saveBytes' || c.kind === 'copyTo'),
+  assert.ok(!calls.some(c => c.kind === 'save' || c.kind === 'saveBytes'),
     'the per-file write paths are not used, which is what made a deposit N commits');
 });
 

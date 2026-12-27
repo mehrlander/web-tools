@@ -13019,18 +13019,14 @@ return (async () => {\n\
     throw new Error('gh-transfer.js requires window.GH (load gh-api.js first)');\n\
   }\n\
 \n\
-  // Cross-repo file copy on top of the GH client. Loaded on demand (the\n\
-  // navigator lazy-loads it on first send), not by the boot chain.\n\
+  // Cross-repo file copy on top of the GH client. Loaded on demand, not by the\n\
+  // boot chain.\n\
   //\n\
   // The payload travels as base64 and is never read as text, so an image or a\n\
   // zip copies whole.\n\
   //\n\
-  // Two routes, and the difference is the destination's history. copyTo writes\n\
-  // through the Contents API, one request and one commit per file, so an\n\
-  // eight-file deposit reads as eight commits. commitFiles writes through the\n\
-  // Git Data API (blobs → tree → commit → ref) and lands the whole set as one.\n\
-  //\n\
-  // The Stage lands a deposit with commitFiles.\n\
+  // commitFiles writes through the Git Data API (blobs → tree → commit → ref),\n\
+  // so a deposit lands as one commit.\n\
 \n\
   const proto = window.GH.prototype, { GH } = window, encodePath = GH.path;\n\
 \n\
@@ -13040,77 +13036,12 @@ return (async () => {\n\
     return { content: GH.toBase64(f.bytes), sha: f.sha, size: f.size };\n\
   };\n\
 \n\
-  // Contents PUT of base64 content, with the same stale-SHA recovery as\n\
-  // gh-store's save(): 409/422 means the file already exists (or a racing\n\
-  // write beat us), so refetch the current SHA and retry once. Writes to\n\
-  // `branch` when given, else the repo's default branch.\n\
-  proto.saveRaw = async function(path, content, message, branch) {\n\
-    const put = (sha) => {\n\
-      const body = { message, content };\n\
-      if (sha) body.sha = sha;\n\
-      if (branch) body.branch = branch;\n\
-      return this.req('contents/' + encodePath(path), { method: 'PUT', body: JSON.stringify(body) });\n\
-    };\n\
-    try {\n\
-      return await put();\n\
-    } catch (e) {\n\
-      if (e.status !== 409 && e.status !== 422) throw e;\n\
-      // Borrow the branch for one read and give it back exactly, pin included:\n\
-      // assigning gh.ref pins a client (gh-api.js), and a client that followed\n\
-      // the page's selection for its reads should still follow it afterwards.\n\
-      const prevRef = this._ref, prevPinned = this._pinned, prevPaths = this._pathsOnly;\n\
-      let sha;\n\
-      try {\n\
-        if (branch) this.ref = branch;\n\
-        sha = (await this.getRaw(path, GH.FRESH)).sha;\n\
-      } finally {\n\
-        this._ref = prevRef; this._pinned = prevPinned; this._pathsOnly = prevPaths;\n\
-      }\n\
-      return put(sha);\n\
-    }\n\
-  };\n\
-\n\
-  // Copy `paths` from this repo@ref into dest = { repo, dir, ref }, one commit\n\
-  // per file. For one commit over the whole set, read with getRaw and hand the\n\
-  // result to commitFiles below; that is what the stage's deposit does.\n\
-  // Sequential on purpose: ordered commits at the destination, no rate-limit\n\
-  // bursts. Each source path keeps its full path under dest.dir (provenance\n\
-  // preserved, collisions impossible). A failed file doesn't abort the batch;\n\
-  // the per-file result carries status 'ok' | 'error'.\n\
-  //   opts.message                 override the per-file commit message\n\
-  //   opts.onProgress(done, total, path, status)\n\
-  // Returns [{ path, to, status, error? }].\n\
-  proto.copyTo = async function(dest, paths, opts = {}) {\n\
-    if (!dest || !dest.repo) throw new Error('copyTo needs a destination repo');\n\
-    const destGh = new this.constructor({ token: this.token, repo: dest.repo });\n\
-    destGh.ref = dest.ref || ''; // '' = the destination's default branch\n\
-    const dir = (dest.dir || '').replace(/^\\/+|\\/+$/g, '');\n\
-    const results = [];\n\
-    for (let i = 0; i < paths.length; i++) {\n\
-      const path = paths[i];\n\
-      const to = (dir ? dir + '/' : '') + path;\n\
-      opts.onProgress?.(i, paths.length, path, 'copying');\n\
-      let r;\n\
-      try {\n\
-        const src = await this.getRaw(path);\n\
-        const msg = opts.message || `Copy ${path} from ${this.repo}@${this.ref}`;\n\
-        await destGh.saveRaw(to, src.content, msg, dest.ref || '');\n\
-        r = { path, to, status: 'ok' };\n\
-      } catch (e) {\n\
-        r = { path, to, status: 'error', error: e.message || String(e) };\n\
-      }\n\
-      results.push(r);\n\
-      opts.onProgress?.(i + 1, paths.length, path, r.status);\n\
-    }\n\
-    return results;\n\
-  };\n\
-\n\
   // ── One commit for a whole fileset ────────────────────────────────────────\n\
 \n\
   // The Contents API writes one path per request and makes one commit per\n\
   // request, so a deposit of N files arrives at the destination as N commits.\n\
   // A reader of that history sees a burst rather than a change, and there is no\n\
-  // single sha to revert or cite. This is the other route: upload each file as\n\
+  // single sha to revert or cite. So: upload each file as\n\
   // a blob, build one tree over the branch's current one, make one commit, move\n\
   // the ref.\n\
   //\n\
@@ -13123,7 +13054,7 @@ return (async () => {\n\
   //\n\
   // One limit this does NOT lift: a file's mode is not carried, since the\n\
   // Contents API never returned one and never took one, so every file lands\n\
-  // 100644, exactly as copyTo already left it. The read-side cap that used to\n\
+  // 100644, whatever it was at the source. The read-side cap that used to\n\
   // sit beside it is gone; getRaw above falls back to this same Git Data API,\n\
   // so read and write now meet at roughly 100 MB instead of 1 MB apart.\n\
   proto.commitFiles = async function(files, opts = {}) {\n\

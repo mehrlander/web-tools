@@ -81621,17 +81621,13 @@ return (async () => {\n\
   }\n\
 \n\
 \n\
- \n\
-\n\
- \n\
 \n\
 \n\
- \n\
- \n\
  \n\
 \n\
 \n\
  \n\
+\n\
 \n\
   const proto = window.GH.prototype, { GH } = window, encodePath = GH.path;\n\
 \n\
@@ -81639,71 +81635,6 @@ return (async () => {\n\
   proto.getRaw = async function(path, opts = {}) {\n\
     const f = await this.bytes(path, { ...opts, ref: this.ref });\n\
     return { content: GH.toBase64(f.bytes), sha: f.sha, size: f.size };\n\
-  };\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-  proto.saveRaw = async function(path, content, message, branch) {\n\
-    const put = (sha) => {\n\
-      const body = { message, content };\n\
-      if (sha) body.sha = sha;\n\
-      if (branch) body.branch = branch;\n\
-      return this.req('contents/' + encodePath(path), { method: 'PUT', body: JSON.stringify(body) });\n\
-    };\n\
-    try {\n\
-      return await put();\n\
-    } catch (e) {\n\
-      if (e.status !== 409 && e.status !== 422) throw e;\n\
-\n\
-\n\
- \n\
-      const prevRef = this._ref, prevPinned = this._pinned, prevPaths = this._pathsOnly;\n\
-      let sha;\n\
-      try {\n\
-        if (branch) this.ref = branch;\n\
-        sha = (await this.getRaw(path, GH.FRESH)).sha;\n\
-      } finally {\n\
-        this._ref = prevRef; this._pinned = prevPinned; this._pathsOnly = prevPaths;\n\
-      }\n\
-      return put(sha);\n\
-    }\n\
-  };\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-  proto.copyTo = async function(dest, paths, opts = {}) {\n\
-    if (!dest || !dest.repo) throw new Error('copyTo needs a destination repo');\n\
-    const destGh = new this.constructor({ token: this.token, repo: dest.repo });\n\
-    destGh.ref = dest.ref || '';\n\
-    const dir = (dest.dir || '').replace(/^\\/+|\\/+$/g, '');\n\
-    const results = [];\n\
-    for (let i = 0; i < paths.length; i++) {\n\
-      const path = paths[i];\n\
-      const to = (dir ? dir + '/' : '') + path;\n\
-      opts.onProgress?.(i, paths.length, path, 'copying');\n\
-      let r;\n\
-      try {\n\
-        const src = await this.getRaw(path);\n\
-        const msg = opts.message || `Copy ${path} from ${this.repo}@${this.ref}`;\n\
-        await destGh.saveRaw(to, src.content, msg, dest.ref || '');\n\
-        r = { path, to, status: 'ok' };\n\
-      } catch (e) {\n\
-        r = { path, to, status: 'error', error: e.message || String(e) };\n\
-      }\n\
-      results.push(r);\n\
-      opts.onProgress?.(i + 1, paths.length, path, r.status);\n\
-    }\n\
-    return results;\n\
   };\n\
 \n\
  \n\
