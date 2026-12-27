@@ -141296,12 +141296,6 @@ ${body.outerHTML}\n\
     return { state, label, latest, history, conflict, partial };\n\
   };\n\
 \n\
-  const summary = derived => {\n\
-    const counts = Object.fromEntries(STATES.map(s => [s, 0]));\n\
-    for (const d of derived) counts[d.state] = (counts[d.state] || 0) + 1;\n\
-    return counts;\n\
-  };\n\
-\n\
 \n\
 \n\
  \n\
@@ -141445,15 +141439,14 @@ ${body.outerHTML}\n\
     return JSON.stringify(m, null, 2) + '\\n';\n\
   };\n\
 \n\
+\n\
+\n\
+\n\
+\n\
+\n\
  \n\
-\n\
-\n\
-\n\
-\n\
  \n\
  \n\
- \n\
-\n\
 \n\
  \n\
  \n\
@@ -141461,7 +141454,7 @@ ${body.outerHTML}\n\
   const append = async ({ gh, path, row: r, rows, message, manifestPath, unitRecord: partial }) => {\n\
     if (!gh) throw new Error('No repository client to write with.');\n\
     if (!gh.ref || /^[0-9a-f]{40}$/.test(gh.ref)) throw new Error('Recording needs a branch to commit to, not a pinned revision.');\n\
-    if (partial && !manifestPath) throw new Error('Selected-change recording needs its outpost manifest.');\n\
+    if (!manifestPath) throw new Error('Recording needs its outpost manifest.');\n\
     const list = partial ? [validateUnitRecord(partial)] : rows?.length ? rows : [r];\n\
     if (list.some(x => !x?.path)) throw new Error('Every observation needs its row.');\n\
     r = list[0];\n\
@@ -141475,14 +141468,6 @@ ${body.outerHTML}\n\
     client.repo = gh.repo;\n\
     client.ref = branch;\n\
     const reader = Object.create(client);\n\
-    if (!manifestPath) {\n\
-      const cur = await readObservations(reader, path);\n\
-      const body = { message: commitMessage, content: window.GH.toBase64(observationsText(cur, written, r.date)), branch };\n\
-      if (cur?.sha) body.sha = cur.sha;\n\
-      const res = await client.req('contents/' + path, { method: 'PUT', body: JSON.stringify(body) });\n\
-      return { line: written, sha: res?.content?.sha || '', commit: res?.commit?.sha || '' };\n\
-    }\n\
-\n\
     if (manifestPath === path) throw new Error('The PowerShell outpost manifest and observations file must be different files.');\n\
     const heads = 'heads/' + window.GH.path(branch), refPath = 'git/ref/' + heads;\n\
     const tip = await client.req(refPath, window.GH.FRESH);\n\
@@ -141529,7 +141514,7 @@ ${body.outerHTML}\n\
 \n\
   window.PowerShellOutpost = { HEADER, KINDS, STATES, LABELS, manifest, place, inventory, groups,\n\
     edges, uses, applicationFiles, installSet, resourceKey, resources, neighbours, composition, reach, pendingOf,\n\
-    observations, historyFor, derive, summary, row, fromCheck, isRecorded, line, append, whitespaceOnly, matchOf,\n\
+    observations, historyFor, derive, row, fromCheck, isRecorded, line, append, whitespaceOnly, matchOf,\n\
     unitObservations, unitRecord, validateUnitRecord, adoption };\n\
 })();\n\
 ",
@@ -141850,7 +141835,7 @@ ${body.outerHTML}\n\
   const textValue = (text, label) => {\n\
     if (typeof text !== 'string' || text.includes('\\0')) fail(label + ' must be text.');\n\
  \n\
-\n\
+ \n\
     for (let i = 0; i < text.length; i++) {\n\
       const n = text.charCodeAt(i);\n\
       if (n >= 0xd800 && n <= 0xdbff) {\n\
@@ -141922,7 +141907,7 @@ ${body.outerHTML}\n\
     || fail('Browser-local draft storage is unavailable.');\n\
   const writeDraft = (record, remove) => {\n\
     const normalized = normalizeDraft(record);\n\
- \n\
+\n\
  \n\
  \n\
     if (!recordIntents.has(record)) rememberDraft(record);\n\
@@ -141955,14 +141940,6 @@ ${body.outerHTML}\n\
   const removeDraft = async record => writeDraft(record, true);\n\
   const changed = draft => !!draft && typeof draft.text === 'string'\n\
     && (draft.baseBlob === '' || draft.text !== draft.baseText);\n\
-  const compare = (base, current, draft) => {\n\
-    textValue(base, 'The base'); textValue(current, 'GitHub text'); textValue(draft, 'The draft');\n\
-    const state = draft === base ? (current === base ? 'unchanged' : 'upstream')\n\
-      : current === base ? 'draft' : current === draft ? 'converged' : 'conflict';\n\
-    const labels = { unchanged: 'Unchanged', draft: 'Browser draft', upstream: 'GitHub changed',\n\
-      converged: 'Draft matches GitHub', conflict: 'Draft and GitHub changed' };\n\
-    return { state, label: labels[state] };\n\
-  };\n\
   const pinned = (gh, revision) => Object.assign(Object.create(gh), { ref: revision });\n\
   const checkTree = result => {\n\
     if (result?.truncated) fail('The GitHub tree is truncated. The workspace cannot establish a complete inventory.');\n\
@@ -141973,30 +141950,6 @@ ${body.outerHTML}\n\
       seen.add(item.path);\n\
     }\n\
     return result;\n\
-  };\n\
-  const snapshot = async ({ gh, project, ref }) => {\n\
-    if (!gh?.req || !gh?.get) fail('No repository client is available.');\n\
-    const projectPath = typeof project === 'string' ? project : project?.path;\n\
-    const manifestPath = project?.powershellOutpost;\n\
-    if (!validPath(projectPath) || !validPath(manifestPath)) fail('This project needs a PowerShell outpost manifest.');\n\
-    const sourceRef = ref || gh.ref;\n\
-    if (!validRef(sourceRef)) fail('A valid repository ref is required.');\n\
- \n\
-    const commit = await gh.req('commits/' + encodeURIComponent(sourceRef), window.GH.FRESH);\n\
-    const revision = commit?.sha;\n\
-    if (!SHA.test(revision || '')) fail('Could not resolve the repository revision.');\n\
-    const reader = pinned(gh, revision);\n\
-    const [file, response] = await Promise.all([\n\
-      reader.get(manifestPath, window.GH.FRESH), gh.req('git/trees/' + revision + '?recursive=1', window.GH.FRESH),\n\
-    ]);\n\
-    const tree = checkTree(response);\n\
-    if (!window.PowerShellOutpost) fail('The PowerShell outpost kit is required.');\n\
-    const manifest = window.PowerShellOutpost.manifest(file.text);\n\
-    const items = window.PowerShellOutpost.inventory({ tree: tree.tree, manifest, projectPath });\n\
-    const observationsPath = manifest.observations || projectPath + '/data/observations.csv';\n\
-    if (!validPath(observationsPath)) fail('The manifest contains an invalid observations path.');\n\
-    return { revision, manifest, items, groups: window.PowerShellOutpost.groups(items, manifest), observationsPath,\n\
-      tree: tree.tree, treeSha: tree.sha, manifestPath };\n\
   };\n\
   const blobBytes = async (gh, sha) => {\n\
     const blob = await gh.req('git/blobs/' + sha);\n\
@@ -142028,28 +141981,6 @@ ${body.outerHTML}\n\
   const readFile = async args => {\n\
     const { bytes, sha, revision } = await readBytes(args);\n\
     return { text: textOf(bytes), sha, revision };\n\
-  };\n\
-  const exportBundle = ({ repo, ref, revision, project, drafts }) => {\n\
-    context({ repo, ref, project });\n\
-    if (!SHA.test(revision || '')) fail('A draft bundle needs the workspace revision.');\n\
-    if (!Array.isArray(drafts)) fail('A draft bundle needs its draft list.');\n\
-    const files = drafts.map(normalizeDraft).sort((a, b) => a.path.localeCompare(b.path));\n\
-    if (files.some(d => d.repo !== repo || d.ref !== ref || d.project !== project)) fail('The bundle contains drafts from another workspace.');\n\
-    return { format: 'web-tools-powershell-drafts', version: 1, repo, ref, revision, project,\n\
-      storage: 'browser-local', drafts: files };\n\
-  };\n\
- \n\
- \n\
-  const restoreBundle = (input, scope) => {\n\
-    const value = typeof input === 'string' ? JSON.parse(input) : input;\n\
-    if (value?.format !== 'web-tools-powershell-drafts' || value.version !== 1) fail('This is not a supported PowerShell draft bundle.');\n\
-    const bundle = exportBundle(value);\n\
-    if (scope) {\n\
-      const c = context(scope);\n\
-      if (bundle.repo !== c.repo || bundle.project !== c.project || bundle.ref !== c.ref) fail('This bundle belongs to another repository workspace or ref.');\n\
-    }\n\
-    if (new Set(bundle.drafts.map(d => d.path)).size !== bundle.drafts.length) fail('The bundle contains duplicate draft paths.');\n\
-    return bundle;\n\
   };\n\
   const post = (gh, path, body) => gh.req(path, { method: 'POST', body: JSON.stringify(body) });\n\
   const publish = async ({ gh, baseRevision, branch, message, drafts }) => {\n\
@@ -142115,9 +142046,9 @@ ${body.outerHTML}\n\
       url: G.tree(gh.repo, branch),\n\
       compareUrl: G.compare(gh.repo, baseRevision, branch) + '?expand=1' };\n\
   };\n\
-  window.PowerShellWorkspace = { COLLECTION, validPath, validRef, draftId, snapshot, readFile, readBytes,\n\
+  window.PowerShellWorkspace = { COLLECTION, validPath, validRef, draftId, readFile, readBytes,\n\
     loadDrafts, saveDraft, removeDraft, rememberDraft, recoveryDrafts, forgetRecovery,\n\
-    changed, compare, exportBundle, restoreBundle, publish };\n\
+    changed, publish };\n\
 })();\n\
 ",
   "lib/kits/probe.js": "\n\
@@ -146926,30 +146857,6 @@ window.ProgramTalk = {\n\
 \n\
   const filesKey = pr => pr.repo + '#' + pr.number + '@' + pr.updatedAt;\n\
 \n\
- \n\
-\n\
- \n\
-\n\
-  function rows(repos, { files = {}, perPr = 3, cap = 40 } = {}) {\n\
-    const out = [];\n\
-    for (const pr of prs(repos)) {\n\
-      const listed = files[filesKey(pr)];\n\
-      const paths = [...new Set([...(pr.pages || []), ...(listed || [])])]\n\
-        .filter(viewable)\n\
-        .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));\n\
-      if (!paths.length) continue;\n\
-      paths.slice(0, perPr).forEach((path, i) => out.push({\n\
-        key: pr.repo + '#' + pr.number + ':' + path,\n\
-        repo: pr.repo, number: pr.number, title: pr.title, branch: pr.branch,\n\
-        updatedAt: pr.updatedAt, session: pr.session, path,\n\
-        more: i === perPr - 1 ? paths.length - perPr : 0,\n\
-        fromCache: !listed,\n\
-      }));\n\
-      if (out.length >= cap) break;\n\
-    }\n\
-    return out.slice(0, cap);\n\
-  }\n\
-\n\
 \n\
  \n\
 \n\
@@ -147167,9 +147074,6 @@ window.ProgramTalk = {\n\
     return { prs: [...byPr.values()].sort(newest), loose: loose.sort(newest) };\n\
   }\n\
 \n\
- \n\
-\n\
-  const sessionShort = url => (/session_([A-Za-z0-9]{8})/.exec(url || '') || [])[1] || '';\n\
 \n\
  \n\
 \n\
@@ -147349,7 +147253,7 @@ window.ProgramTalk = {\n\
   const walkWords = shape => !shape ? '' : shape.steps + (shape.steps === 1 ? ' step' : ' steps')\n\
     + (shape.kinds.length ? ': ' + shape.kinds.map(k => k.n + ' ' + (k.n === 1 ? k.one : k.many)).join(', ') : '');\n\
 \n\
-  window.RecentRenders = { VIEWABLE, GENERATED, viewable, prs, filesKey, rows, cards, targets, readGuide, walkthrough, summary, changes, diffHref, sessionId, sessionQuery, landed, sessionShort, label,\n\
+  window.RecentRenders = { VIEWABLE, GENERATED, viewable, prs, filesKey, cards, targets, readGuide, walkthrough, summary, changes, diffHref, sessionId, sessionQuery, landed, label,\n\
     WALK_KINDS, walkShape, walkRef, walkPath, walkWords, walkKindWords, walkPlaceLabel, walkHref, APP_CODE };\n\
 })();\n\
 ",
@@ -147893,18 +147797,12 @@ window.ProgramTalk = {\n\
 \n\
 \n\
  \n\
- \n\
+\n\
+\n\
   function changedRepos(prev, next) {\n\
     const pr = prev?.repos || {}, nr = next?.repos || {};\n\
     const keys = [...new Set([...Object.keys(pr), ...Object.keys(nr)])].sort();\n\
     return keys.filter(k => !(k in pr) || !(k in nr) || pr[k]?.hash !== nr[k]?.hash);\n\
-  }\n\
-\n\
- \n\
-\n\
-\n\
-  function cacheChanged(prev, next) {\n\
-    return changedRepos(prev, next).length > 0;\n\
   }\n\
 \n\
 \n\
@@ -147972,7 +147870,7 @@ window.ProgramTalk = {\n\
 \n\
   window.RepoActivityCache = {\n\
     CACHE_PATH, COMMIT_CAP, SHARD_DIR, shardPath, shardPlan, shardDoc, saveShards, readRepo,\n\
-    stateWrite, contentHead, hash, material, hashEntry, mergeRepo, mergeCommits, buildCache, changedRepos, cacheChanged, recentStream,\n\
+    stateWrite, contentHead, hash, material, hashEntry, mergeRepo, mergeCommits, buildCache, changedRepos, recentStream,\n\
   };\n\
 })();\n\
 ",
@@ -148677,14 +148575,7 @@ window.ProgramTalk = {\n\
       || pr[k]?.hash !== nr[k]?.hash || pr[k]?.alignHash !== nr[k]?.alignHash);\n\
   }\n\
 \n\
- \n\
-\n\
- \n\
-  function cacheChanged(prev, next) {\n\
-    return changedRepos(prev, next).length > 0;\n\
-  }\n\
-\n\
-  window.RepoConfigCache = { CACHE_PATH, HISTORY_CAP, hashConfig, mergeRepo, buildCache, changedRepos, cacheChanged };\n\
+  window.RepoConfigCache = { CACHE_PATH, HISTORY_CAP, hashConfig, mergeRepo, buildCache, changedRepos };\n\
 })();\n\
 ",
   "lib/kits/repo-config.js": " \n\
@@ -152700,7 +152591,7 @@ window.ProgramTalk = {\n\
     return items;\n\
   }\n\
 \n\
-\n\
+ \n\
 \n\
   function tableItems(table, opts = {}) {\n\
     const cols = table.getColumns().filter(c => c.getField());\n\
@@ -152733,31 +152624,6 @@ window.ProgramTalk = {\n\
     }\n\
     return items;\n\
   }\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-  function tableButton(table, opts = {}) {\n\
-    const btn = h('button', {\n\
-      type: 'button',\n\
-      class: 'btn btn-ghost btn-xs btn-square max-sm:btn-sm',\n\
-      'aria-label': 'Table options', 'data-title-tip': 'Table options',\n\
-    }, h('i', { class: 'ph ph-dots-three-vertical text-sm' }));\n\
-    btn.addEventListener('click', (e) => {\n\
-      e.stopPropagation();\n\
-      const r = btn.getBoundingClientRect();\n\
-      const items = tableItems(table, opts);\n\
-      if (items.length) open({ x: r.right - 160, y: r.bottom + 4, items });\n\
-    });\n\
-    return btn;\n\
-  }\n\
-\n\
 \n\
  \n\
  \n\
@@ -152799,7 +152665,7 @@ window.ProgramTalk = {\n\
     return table;\n\
   }\n\
 \n\
-  window.rowMenu = { attach, open, close, tsv, columnsOf, grid, headerDefaults, showFilters, copyTableItem, tableItems, tableButton };\n\
+  window.rowMenu = { attach, open, close, tsv, columnsOf, grid, headerDefaults, showFilters, copyTableItem };\n\
 })();\n\
 ",
   "lib/kits/search-groups.js": " \n\
@@ -154262,20 +154128,6 @@ window.ProgramTalk = {\n\
   };\n\
 \n\
 \n\
- \n\
-\n\
-  function docText(record) {\n\
-    const r = record || {};\n\
-    const child = /^local-conversation\\/\\d+$/.test(r.format || '')\n\
-      && ['guardian_review', 'subagent'].includes(r.kind);\n\
-    const prompts = child ? [] : (r.prompts || []).filter(p => !TECHNICAL.has(p?.origin?.kind || p?.origin));\n\
-    return [child ? '' : askBeyond(r, prompts),\n\
-            ...prompts.map(p => p && p.text),\n\
-            ...(r.replies || []).map(p => p && p.text)]\n\
-      .filter(Boolean).join('\\n');\n\
-  }\n\
-\n\
-\n\
 \n\
  \n\
   function monthOf(row) {\n\
@@ -154306,8 +154158,10 @@ window.ProgramTalk = {\n\
   const wordsIn = (text) => (String(text || '').match(/\\S+/g) || []).length;\n\
 \n\
 \n\
+ \n\
 \n\
  \n\
+\n\
  \n\
   function turnsByMonth(record, fallback = '') {\n\
     const r = record || {};\n\
@@ -154666,7 +154520,7 @@ window.ProgramTalk = {\n\
 \n\
   window.SessionIndex = {\n\
     SHARD_DIR, SHARD_V, TURN_V, TERM_MIN, TERM_MAX,\n\
-    tokens, wordHash, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
+    tokens, wordHash, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
     monthAt, turnsByMonth, fileByMonth,\n\
     encode, decode, buildShard, readShard, readCounts, mergeShard, shardChanged, shardText,\n\
     REACH, reachMonth, buildReach, reachChanged,\n\

@@ -12832,8 +12832,8 @@ return (async () => {\n\
     return items;\n\
   }\n\
 \n\
-  // THE TABLE'S OWN ACTIONS, the same list wherever it is offered: under the\n\
-  // Table heading of every column menu, and from the table button below.\n\
+  // THE TABLE'S OWN ACTIONS, the same list under the Table heading of\n\
+  // every column menu.\n\
   function tableItems(table, opts = {}) {\n\
     const cols = table.getColumns().filter(c => c.getField());\n\
     const filterable = cols.some(c => c.getDefinition()?.headerFilter);\n\
@@ -12865,31 +12865,6 @@ return (async () => {\n\
     }\n\
     return items;\n\
   }\n\
-\n\
-  // ── the table button ──────────────────────────────────────────────────────\n\
-  //\n\
-  //   rowMenu.tableButton(table, opts) -> <button>\n\
-  //\n\
-  // THE VISIBLE WAY IN, for a host that has chrome to put it in. The column\n\
-  // menu needs a right-click or a hold, which nothing on screen announces;\n\
-  // this is a ⋮ that opens the table's own actions. Nothing places it by\n\
-  // default: a version that sat in the header row's corner covered the last\n\
-  // column's header, and Marcus did not want anything over the headers.\n\
-  function tableButton(table, opts = {}) {\n\
-    const btn = h('button', {\n\
-      type: 'button',\n\
-      class: 'btn btn-ghost btn-xs btn-square max-sm:btn-sm',\n\
-      'aria-label': 'Table options', 'data-title-tip': 'Table options',\n\
-    }, h('i', { class: 'ph ph-dots-three-vertical text-sm' }));\n\
-    btn.addEventListener('click', (e) => {\n\
-      e.stopPropagation();\n\
-      const r = btn.getBoundingClientRect();\n\
-      const items = tableItems(table, opts);\n\
-      if (items.length) open({ x: r.right - 160, y: r.bottom + 4, items });\n\
-    });\n\
-    return btn;\n\
-  }\n\
-\n\
 \n\
   // What a host merges into its Tabulator options' columnDefaults. A column\n\
   // that defines its own headerContextMenu keeps it.\n\
@@ -12931,7 +12906,7 @@ return (async () => {\n\
     return table;\n\
   }\n\
 \n\
-  window.rowMenu = { attach, open, close, tsv, columnsOf, grid, headerDefaults, showFilters, copyTableItem, tableItems, tableButton };\n\
+  window.rowMenu = { attach, open, close, tsv, columnsOf, grid, headerDefaults, showFilters, copyTableItem };\n\
 })();\n\
 ",
   "lib/gh-transfer.js": "(() => {\n\
@@ -28415,20 +28390,6 @@ if (boot) {\n\
     return prompts.some(p => p?.text === ask) ? '' : ask;\n\
   };\n\
 \n\
-  // Search indexes conversation prose. Technical child inputs can quote a\n\
-  // parent's entire history; keep those inputs in the record without treating\n\
-  // the copied history as another conversation that said the same thing.\n\
-  function docText(record) {\n\
-    const r = record || {};\n\
-    const child = /^local-conversation\\/\\d+$/.test(r.format || '')\n\
-      && ['guardian_review', 'subagent'].includes(r.kind);\n\
-    const prompts = child ? [] : (r.prompts || []).filter(p => !TECHNICAL.has(p?.origin?.kind || p?.origin));\n\
-    return [child ? '' : askBeyond(r, prompts),\n\
-            ...prompts.map(p => p && p.text),\n\
-            ...(r.replies || []).map(p => p && p.text)]\n\
-      .filter(Boolean).join('\\n');\n\
-  }\n\
-\n\
   // The month a session STARTED, read off the same day the store's path is\n\
   // built from. Rows carry it, and a reader without the reach summary below\n\
   // falls back on it to guess which months exist.\n\
@@ -28460,8 +28421,10 @@ if (boot) {\n\
   const wordsIn = (text) => (String(text || '').match(/\\S+/g) || []).length;\n\
 \n\
   /**\n\
-   * { month: { text, prompts, replies, words } } for one record, with the same\n\
-   * inclusion rules as docText, so the months' texts joined are docText's.\n\
+   * { month: { text, prompts, replies, words } } for one record. Search indexes\n\
+   * conversation prose: technical child inputs can quote a parent's entire\n\
+   * history, so they stay in the record without the copied history counting as\n\
+   * another conversation that said the same thing.\n\
    */\n\
   function turnsByMonth(record, fallback = '') {\n\
     const r = record || {};\n\
@@ -28820,7 +28783,7 @@ if (boot) {\n\
 \n\
   window.SessionIndex = {\n\
     SHARD_DIR, SHARD_V, TURN_V, TERM_MIN, TERM_MAX,\n\
-    tokens, wordHash, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
+    tokens, wordHash, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
     monthAt, turnsByMonth, fileByMonth,\n\
     encode, decode, buildShard, readShard, readCounts, mergeShard, shardChanged, shardText,\n\
     REACH, reachMonth, buildReach, reachChanged,\n\
