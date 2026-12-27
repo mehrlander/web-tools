@@ -11937,11 +11937,6 @@
 ["comment","The panes that fill the view and scroll inside themselves.",[],[]],
 
 ["comment",[
-"The open tab in the middle of its row, so the one after it shows too. Asked",
-"again when the row widens, as the icon font and the counts arrive."
-],[],[]],
-
-["comment",[
 "Open a pane with every match of the query in view. The pill counts",
 "(activityCounts) are at every scope and under no chip, so a pane",
 "reached from a count, the find pill's Also row or an empty pane's",
@@ -11949,6 +11944,8 @@
 "off. Without it a tap on \"14 branches\" would land on Recent and say",
 "nothing matched."
 ],[],[]],
+
+["comment","The pane row slides sideways alone, so the page stays where it was scrolled.",[],[]],
 
 ["comment",[
 "One GH for the registry per branch and token, held for the life of the",

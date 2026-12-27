@@ -161,13 +161,13 @@ test('an address opens its card, full screen starts at it, and the scheduler say
   // The strip has a track too; the last one is the full screen deck's.
   const slide = () => [...w.document.querySelectorAll('.sd-track')].at(-1).children[1];
   await until(() => /From ?Poller ?Also in ?Session processing$/.test(text(slide())), 'the job the poller starts, and the other diagram that shows it');
-  assert.match(slide().querySelector('[data-fig-link]').getAttribute('href'), /tab=session-processing&lane=topics/);
+  assert.match(slide().querySelector('[data-fig-link]').getAttribute('href'), /tab=processes&lane=topics/);
   // The link on a full screen card closes the cards, then opens the other diagram.
   const went = [];
   w.__app.goMapItem = (tab, id) => went.push(tab + ':' + id + ' under ' + w.swipeDeck.stack.length);
   slide().querySelector('[data-fig-link]').click();
   await until(() => went.length, 'the other diagram');
-  assert.deepEqual(went, ['session-processing:topics under 0']);
+  assert.deepEqual(went, ['processes:topics under 0']);
   const kept = [...m.el.querySelectorAll('[data-lenovo-place]')].map((a) => a.getAttribute('href')).filter((h) => /view=/.test(h));
   assert.ok(kept.length > 3 && kept.every((h) => new URL(h, w.location.href).searchParams.get('use') === 'claude/x'), 'its places open in the build that is open: ' + kept.join(' '));
   m.done();

@@ -12042,7 +12042,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
           <div x-show=\"isActivityTab\" data-activity-tabs class=\"flex items-center gap-1 mb-4\">\n\
-          <div x-effect=\"tab; requestAnimationFrame(() => tabInView($el))\" x-init=\"window.ResizeObserver && $el.querySelectorAll('[role=tablist]').forEach((e, i, all) => (all[0]._grown ||= new ResizeObserver(() => tabInView($el))).observe(e))\"\n\
+          <div x-init=\"keepTabShown($el)\" x-effect=\"tab; requestAnimationFrame(() => showTab($el))\"\n\
                class=\"flex min-w-0 items-center gap-2 -mx-1 px-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
 \n\
 \n\
@@ -12814,12 +12814,6 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
  \n\
       get paneFill(){ return !!paneOf(this.tab)?.fill || this.sessionsFill; },\n\
-\n\
- \n\
-      tabInView(row){\n\
-        const t = row.querySelector('[role=tab][aria-selected=true]');\n\
-        if (t && row.scrollWidth > row.clientWidth) row.scrollLeft += t.getBoundingClientRect().left + t.offsetWidth / 2 - row.getBoundingClientRect().left - row.clientWidth / 2;\n\
-      },\n\
       get isActivityTab(){ return !!paneOf(this.tab); },\n\
       get listsSeen(){ return !!window.__app?.listsSeen; },\n\
 \n\
@@ -12834,6 +12828,16 @@ document.addEventListener('alpine:init', function() {\n\
         else if (pane === 'writes') this.writeKind = '';\n\
         else if (pane === 'chats') chatsPane?.clearChatChips();\n\
         if (pane !== this.tab) this.goSub(pane);\n\
+      },\n\
+ \n\
+      showTab(row){\n\
+        const t = row.querySelector('[role=tab][aria-selected=true]')?.getBoundingClientRect(), r = row.getBoundingClientRect();\n\
+        if (t) row.scrollLeft += Math.min(0, t.left - r.left) || Math.max(0, t.right - r.right);\n\
+      },\n\
+      keepTabShown(row){\n\
+        if (!window.ResizeObserver) return;\n\
+        const seen = new ResizeObserver(() => this.showTab(row));\n\
+        for (const el of [row, ...row.querySelectorAll('[role=tablist]')]) seen.observe(el);\n\
       },\n\
       goSub(key){\n\
         const s = window.__app, p = paneOf(key);\n\
@@ -111910,7 +111914,7 @@ window.EstateSessions = {\n\
 \n\
             <div x-show=\"authed\" class=\"flex items-center gap-2 flex-wrap\" :class=\"(sessionLayoutTab || sessionTab === 'gemini') ? 'mb-2' : 'mb-3'\">\n\
               <div class=\"flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto [scrollbar-width:none] rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:subtabs\"\n\
-                   x-effect=\"sessionTab; requestAnimationFrame(() => tabInView($el))\">\n\
+                   x-effect=\"sessionTab; requestAnimationFrame(() => showTab($el))\">\n\
                 <template x-for=\"l in [\n\
                     { key: 'sessions', label: 'Sessions', icon: 'ph-clock-counter-clockwise', note: 'The standing sessions, then every other session grouped by the standing session that started it, as cards with the branches each left behind nested under it, or as a sortable, queryable table' },\n\
                     { key: 'repos',    label: 'Repos',    icon: 'ph-graph', note: 'Each repo and the repos it is worked with: nearer the more of its sessions they shared' },\n\
