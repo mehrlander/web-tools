@@ -1144,9 +1144,9 @@ test('what is picked inside a view is in its address: opening one is an entry, m
   assert.deepEqual(walk(['goBranches'], ['setDetail', 'me/a@x', push], ['setDetail', 'me/a@x'], ['setDetail', 'me/a@y'], ['setDetail', '']),
     ['push view=branches', 'push view=branches&item=me/a@x', 'replace view=branches&item=me/a@y', 'replace view=branches']);
   assert.deepEqual(walk(['setDeck', 'me/a@x,me/b@y'], ['setDeck', ''], ['setBranchWindow', 1 / 24], ['setBranchWindow', 1]),
-    ['push view=branches&branches=me/a@x%2Cme/b@y', 'push view=branches', 'push view=branches&window=1h', 'push view=branches']);
+    ['push view=branches&branches=me/a@x,me/b@y', 'push view=branches', 'push view=branches&window=1h', 'push view=branches']);
   assert.deepEqual(walk(['goSessions'], ['setSessionList', 'a,b'], ['setSessionTopic', 'maps'], ['setSessionList', ''], ['setSessionTopic', '']),
-    ['push view=sessions', 'push view=sessions&list=a%2Cb', 'push view=sessions&list=a%2Cb&topic=maps', 'push view=sessions&topic=maps', 'push view=sessions']);
+    ['push view=sessions', 'push view=sessions&list=a,b', 'push view=sessions&list=a,b&topic=maps', 'push view=sessions&topic=maps', 'push view=sessions']);
   assert.deepEqual(walk(['goInquiries'], ['setInquiriesGroup', 'program'], ['setInquiriesPicks', { status: 'open' }], ['setInquiriesItem', 'q1'], ['setInquiriesPicks', {}]),
     ['push view=inquiries', 'replace view=inquiries&group=program', 'replace view=inquiries&group=program&status=open',
      'replace view=inquiries&group=program&status=open&item=q1', 'replace view=inquiries&group=program&item=q1']);
