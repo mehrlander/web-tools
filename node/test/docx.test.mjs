@@ -80,7 +80,7 @@ const count = (doc, name) => doc.getElementsByTagNameNS(W, name).length;
 const texts = (doc) => [...doc.getElementsByTagNameNS(W, 't')].map(t => t.textContent);
 
 test('kit surface', async () => {
-  for (const k of ['normalize', 'prepare', 'survey', 'listControls', 'unwrapControls', 'mapBullets', 'markPageBreaks', 'fixHeaderRefs', 'markPageFields']) {
+  for (const k of ['normalize', 'prepare', 'unwrapControls', 'mapBullets', 'markPageBreaks', 'fixHeaderRefs', 'markPageFields']) {
     assert.equal(typeof docxKit[k], 'function', k);
   }
   assert.ok(docxKit.CONTENT_PART.test('word/document.xml'));
@@ -98,29 +98,6 @@ test('kit surface', async () => {
 });
 
 // ── content controls ─────────────────────────────────────────────────────────
-
-test('survey: every control is listed with its level, kind and state before anything moves', () => {
-  const s = docxKit.survey(parse(DOCUMENT));
-  assert.equal(s.paragraphs, 7);
-  assert.equal(s.tables, 1);
-  assert.deepEqual(s.headings, [
-    { id: '0A1B2C3D', style: 'Heading1', text: 'Fiscal Summary' },
-    { id: '22222222', style: 'Heading2', text: '☒ Yes' },
-  ]);
-  const levels = s.controls.map(c => c.level);
-  assert.deepEqual(levels, ['block', 'row', 'cell', 'run', 'block', 'run']);
-  const byText = Object.fromEntries(s.controls.map(c => [c.text.trim(), c]));
-  assert.equal(byText['Fiscal Summary'].alias, 'Title block');
-  assert.equal(byText['Fiscal Years'].tag, 'hdr');
-  assert.equal(byText['Fiscal Years'].parent, 'tbl', 'a row control sits directly in the table');
-  assert.equal(byText['Staffing'].parent, 'tc');
-  assert.equal(byText['☒'].kind, 'checkbox');
-  assert.equal(byText['☒'].checked, true);
-  assert.equal(byText['Click or tap here to enter text.'].kind, 'text');
-  const outer = s.controls.find(c => c.placeholder);
-  assert.ok(outer, 'the outer control still shows its placeholder');
-  assert.equal(outer.kind, 'richText', 'no typed element means a rich-text control');
-});
 
 test('unwrapControls: every level unwraps, text and order survive, nothing is left', () => {
   const doc = parse(DOCUMENT);
@@ -337,7 +314,7 @@ test('normalize: fields are expanded then marked in every content part, headers 
 
 // ── normalize, the pure entry point ──────────────────────────────────────────
 
-test('normalize: returns only the parts that changed, with a report per part and the survey', () => {
+test('normalize: returns only the parts that changed, with a report per part and the body\'s own count of controls', () => {
   const { parts, report } = docxKit.normalize({
     'word/document.xml': DOCUMENT,
     'word/header1.xml': HEADER,
@@ -350,8 +327,7 @@ test('normalize: returns only the parts that changed, with a report per part and
   assert.equal(report.bullets, 2);
   assert.deepEqual(report.byPart, { 'word/document.xml': 6, 'word/header1.xml': 1, 'word/numbering.xml': 2 });
   assert.deepEqual(report.skipped, []);
-  assert.equal(report.survey.controls.length, 6, 'the survey is the main document\'s, taken before the unwrap');
-  assert.equal(report.survey.headings[0].id, '0A1B2C3D');
+  assert.equal(report.form, 6, 'the main document\'s, counted before the unwrap');
 });
 
 test('normalize: a rewritten part keeps its XML declaration and re-parses with no control in it', () => {
@@ -389,5 +365,5 @@ test('normalize: parts outside the body and numbering are never read', () => {
   });
   assert.deepEqual(parts, {});
   assert.equal(report.controls, 0);
-  assert.equal(report.survey, null);
+  assert.equal(report.form, 0);
 });

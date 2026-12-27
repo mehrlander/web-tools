@@ -89783,11 +89783,6 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
-\n\
  \n\
  \n\
  \n\
@@ -89796,14 +89791,12 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
  \n\
  \n\
 \n\
  \n\
 (() => {\n\
   const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';\n\
-  const W14 = 'http://schemas.microsoft.com/office/word/2010/wordml';\n\
 \n\
   const loadZip = async () => window.JSZip ?? (await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm')).default;\n\
 \n\
@@ -89823,7 +89816,6 @@ return (async () => {\n\
   const kidsNamed = (node, name) => [...(node?.children || [])].filter(c => tag(c) === name);\n\
   const kidNamed = (node, name) => kidsNamed(node, name)[0];\n\
   const attrW = (node, name) => node?.getAttributeNS?.(W, name) ?? node?.getAttribute?.('w:' + name) ?? null;\n\
-  const attrW14 = (node, name) => node?.getAttributeNS?.(W14, name) ?? node?.getAttribute?.('w14:' + name) ?? null;\n\
   const byNs = (root, name) => [...root.getElementsByTagNameNS(W, name)];\n\
 \n\
  \n\
@@ -89831,63 +89823,6 @@ return (async () => {\n\
   const NUMBERING_PART = 'word/numbering.xml';\n\
 \n\
  \n\
- \n\
-  const textOf = (node) => {\n\
-    let s = '';\n\
-    const walk = (n) => {\n\
-      for (const c of n.children || []) {\n\
-        const t = tag(c);\n\
-        if (t === 't') s += c.textContent;\n\
-        else if (t === 'tab') s += '\\t';\n\
-        else if (t === 'br' || t === 'cr') s += '\\n';\n\
-        else walk(c);\n\
-      }\n\
-    };\n\
-    walk(node);\n\
-    return s;\n\
-  };\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-  const CONTROL_KINDS = ['checkbox', 'dropDownList', 'comboBox', 'date', 'picture',\n\
-                         'docPartList', 'docPartObj', 'group', 'repeatingSection',\n\
-                         'repeatingSectionItem', 'citation', 'bibliography', 'equation', 'text'];\n\
-  function controlKind(sdtPr) {\n\
-    if (!sdtPr) return 'richText';\n\
-    const present = [...sdtPr.children].map(tag);\n\
-    return CONTROL_KINDS.find(k => present.includes(k)) || 'richText';\n\
-  }\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-  function listControls(doc) {\n\
-    return byNs(doc, 'sdt').map(sdt => {\n\
-      const pr = kidNamed(sdt, 'sdtPr');\n\
-      const content = kidNamed(sdt, 'sdtContent');\n\
-      const kind = controlKind(pr);\n\
-      const parent = tag(sdt.parentNode);\n\
-      const wraps = content ? [...content.children].map(tag) : [];\n\
-      const level = wraps.includes('tr') ? 'row'\n\
-                  : (wraps.includes('tc') || parent === 'tc') ? 'cell'\n\
-                  : (wraps.includes('p') || wraps.includes('tbl')) ? 'block' : 'run';\n\
-      const box = kind === 'checkbox' ? kidNamed(pr, 'checkbox') : null;\n\
-      const checked = box ? attrW14(kidNamed(box, 'checked'), 'val') : null;\n\
-      return {\n\
-        kind, level, parent,\n\
-        alias: attrW(kidNamed(pr, 'alias'), 'val') || null,\n\
-        tag: attrW(kidNamed(pr, 'tag'), 'val') || null,\n\
-        placeholder: !!kidNamed(pr, 'showingPlcHdr'),\n\
-        checked: box ? (checked === '1' || checked === 'true') : null,\n\
-        text: content ? textOf(content) : '',\n\
-      };\n\
-    });\n\
-  }\n\
 \n\
  \n\
  \n\
@@ -90128,39 +90063,17 @@ return (async () => {\n\
 \n\
  \n\
 \n\
-\n\
- \n\
-  function survey(doc) {\n\
-    const paras = byNs(doc, 'p');\n\
-    const headings = [];\n\
-    for (const p of paras) {\n\
-      const style = attrW(kidNamed(kidNamed(p, 'pPr'), 'pStyle'), 'val') || '';\n\
-      if (!/^(Heading\\d|Title|Subtitle)$/i.test(style)) continue;\n\
-      const text = textOf(p).trim();\n\
-      if (!text) continue;\n\
-      headings.push({ id: attrW14(p, 'paraId') || null, style, text });\n\
-    }\n\
-    return {\n\
-      paragraphs: paras.length,\n\
-      tables: byNs(doc, 'tbl').length,\n\
-      headings,\n\
-      controls: listControls(doc),\n\
-    };\n\
-  }\n\
-\n\
- \n\
-\n\
  \n\
 \n\
 \n\
- \n\
 \n\
+ \n\
 \n\
   function normalize(parts) {\n\
     const entries = Array.isArray(parts) ? parts : Object.entries(parts || {});\n\
     const settingsXml = entries.find(([path]) => path === SETTINGS_PART)?.[1] ?? null;\n\
     const changed = {};\n\
-    const report = { controls: 0, bullets: 0, breaks: 0, headerRefs: 0, simpleFields: 0, fields: 0, byPart: {}, skipped: [], survey: null };\n\
+    const report = { controls: 0, bullets: 0, breaks: 0, headerRefs: 0, simpleFields: 0, fields: 0, form: 0, byPart: {}, skipped: [] };\n\
     for (const [path, xml] of entries) {\n\
       const isContent = CONTENT_PART.test(path);\n\
       if (!isContent && path !== NUMBERING_PART) continue;\n\
@@ -90172,7 +90085,7 @@ return (async () => {\n\
         report.skipped.push(path);\n\
         continue;\n\
       }\n\
-      if (path === 'word/document.xml') report.survey = survey(doc);\n\
+      if (path === 'word/document.xml') report.form = byNs(doc, 'sdt').length;\n\
       let n = isContent ? unwrapControls(doc) : mapBullets(doc);\n\
       if (isContent) report.controls += n; else report.bullets += n;\n\
       if (isContent) {\n\
@@ -90215,7 +90128,7 @@ return (async () => {\n\
   }\n\
 \n\
   window.docxKit = {\n\
-    normalize, prepare, survey, listControls, unwrapControls, mapBullets, markPageBreaks, fixHeaderRefs,\n\
+    normalize, prepare, unwrapControls, mapBullets, markPageBreaks, fixHeaderRefs,\n\
     expandSimpleFields, markPageFields, BULLET_GLYPHS, CONTENT_PART, PAGE_FIELD, NUMPAGES_FIELD,\n\
   };\n\
 })();\n\
@@ -171030,8 +170943,7 @@ window.ViewerDocx = (ViewRegistry) => ({\n\
           pane.addEventListener('touchcancel', endPinch);\n\
 \n\
           const pages = body.querySelectorAll(`section.${uid}`).length;\n\
-          const survey = prepared.report.survey;\n\
-          const controls = survey?.controls?.length || 0;\n\
+          const controls = prepared.report.form;\n\
           host?.report([\n\
             window.plural(pages, 'page'),\n\
             controls ? window.plural(controls, 'control') : null,\n\
@@ -171058,7 +170970,7 @@ window.ViewerDocx = (ViewRegistry) => ({\n\
             const at = [...body.querySelectorAll(`section.${uid}`)].findIndex(s => s.contains(el));\n\
             return { text, page: at < 0 ? null : at + 1 };\n\
           };\n\
-          host.root.__doc = { pages, survey, locate, zoom: () => z, setZoom: (nz) => applyZoom(nz) };\n\
+          host.root.__doc = { pages, controls, locate, zoom: () => z, setZoom: (nz) => applyZoom(nz) };\n\
         } catch (e) {\n\
           fail(e?.reader ? e.message : 'Could not read the document: ' + ((e && e.message) || String(e)));\n\
         }\n\
