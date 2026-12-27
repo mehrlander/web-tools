@@ -12,6 +12,8 @@ const { window, gh, shown, open, Alpine } = await mapPage({ answers: {
   'actions/workflows/*/runs': { workflow_runs: [{ created_at: '2026-12-20T09:00:00Z', event: 'schedule', conclusion: 'success' }] },
 } });
 const { document } = window;
+// Patterns dates its markup check by the commits instances.csv names.
+gh.answers['commits/*'] = { commit: { committer: { date: '2026-10-02T00:00:00Z' } } };
 const configs = repos => ({ [REGISTRY + ':state/configs.json']: { repos: Object.fromEntries(Object.entries(repos).map(([r, config]) => [ME + '/' + r, { config: { estate: true, ...config } }])) } });
 const plain = x => JSON.parse(JSON.stringify(x));
 const UI = ['dimensions', 'codes', 'units', 'coded', 'parts', 'instances'].map(n => 'data/ui-units/' + n + '.csv');
@@ -445,9 +447,7 @@ test('Forms draws a form for each answer and each object from the files it reads
   m.done();
 });
 
-test('Patterns draws a square per page, checked pages first, and a square opens the deck at its page', async (t) => {
-  gh.answers['commits/*'] = { commit: { committer: { date: '2026-10-02T00:00:00Z' } } };
-  t.after(() => { delete gh.answers['commits/*']; });
+test('Patterns draws a square per page, checked pages first, and a square opens the deck at its page', async () => {
   const m = await open('patterns', { host: '', files: { ...committed(...UI), [REGISTRY + ':thumbs/' + HUB + '/ui-units/thumbs.csv']: 'unit,desk,phone\n', [REGISTRY + ':thumbs/' + HUB + '/ui-units/ui-unit-marks.json']: {}, [REGISTRY + ':thumbs/' + HUB + '/ui-units/component-marks.json']: {} } });
   await until(() => m.part.patReg && m.el.querySelector('[data-pat-page]'), 'the squares');
   const rows = m.part.patLedger, list = rows.find(r => r.code === 'list'), figure = rows.find(r => r.code === 'figure');
