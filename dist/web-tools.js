@@ -43921,8 +43921,8 @@ function registerMapTests() {\n\
           + `<button type=\"button\" data-test-count=\"${path}\" data-test-tip-trigger aria-haspopup=\"dialog\" aria-controls=\"map-test-tip\" aria-expanded=\"false\" aria-label=\"${esc(this.testCountLabel(t) + ' in ' + this.testTitle(t) + ': view details')}\"`\n\
           + ` class=\"inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 min-h-8 max-sm:min-h-11 shrink-0 text-sm tabular-nums text-base-content/75 hover:bg-base-200 hover:text-primary aria-expanded:bg-primary/10 aria-expanded:text-primary\">`\n\
           + `<i class=\"ph text-base ${t.runner === 'suite' ? 'ph-flask' : 'ph-browser'}\" aria-hidden=\"true\"></i><span>${t.test_count === null ? '—' : t.test_count.toLocaleString()}</span></button>`\n\
-          + `<p class=\"basis-full text-base text-base-content/75 break-words\" data-part=\"summary\">${esc(t.protects)}</p>`\n\
-          + (t.runner !== 'suite' ? `<p class=\"basis-full text-sm text-base-content/75\" data-part=\"meta\"><code>${esc(t.runner)}</code></p>` : '') + `</div>`;\n\
+          + `<p class=\"basis-full min-w-0 text-base text-base-content/75 break-words\" data-part=\"summary\">${esc(t.protects)}</p>`\n\
+          + (t.runner !== 'suite' ? `<p class=\"basis-full min-w-0 text-sm text-base-content/75 break-words\" data-part=\"meta\"><code>${esc(t.runner)}</code></p>` : '') + `</div>`;\n\
       },\n\
       testOf(el){\n\
         const path = el.closest('[data-test-row]')?.getAttribute('data-test-row');\n\
@@ -46971,6 +46971,7 @@ function registerMapViews() {\n\
         return '<article class=\"flex flex-col gap-4 text-base leading-relaxed\" data-view-card=\"' + esc(r.key) + '\"><p>' + esc(r.what) + '</p>'\n\
           + '<div class=\"flex flex-wrap items-center gap-3\">' + (this.viewIsOpenable(r) ? '<button type=\"button\" class=\"btn btn-sm btn-primary btn-soft\" data-view-open=\"' + esc(r.key) + '\">Go to ' + esc(r.label) + '<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>' : '')\n\
           + '<code class=\"font-mono text-sm text-base-content/60 break-all\">' + esc(r.address) + '</code><span class=\"text-sm text-base-content/60\">' + esc(this.viewGroupLabel(r.group)) + '</span></div>'\n\
+          + block('Note', r.note ? ['<p>' + esc(r.note) + '</p>'] : [])\n\
           + block('Last change', r.lastTouch ? [row(link(r.lastTouch.url, r.lastTouch.subject), esc(window.GH.agoShort(r.lastTouch.date)))] : [])\n\
           + block('Open pull requests', r.branches.map(pr)) + block('Open on a shared file', r.nearBranches.map(pr))\n\
           + (r.files.length ? block('Files', r.files.map(f => row(link(window.RepoAddress.github.blob(window.__app?.ROUTES_REPO || this.hub(), this.viewsRef, f.path), f.path),\n\
@@ -48657,6 +48658,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         const el = this.$root;\n\
         window.GH?.freshFor?.(8000);\n\
         Alpine.destroyTree(el);\n\
+ \n\
+        el.replaceChildren();\n\
         Alpine.initTree(el);\n\
       },\n\
 \n\
