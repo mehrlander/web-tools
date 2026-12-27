@@ -49523,7 +49523,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
  \n\
 \n\
- \n\
+\n\
 \n\
 \n\
 \n\
@@ -49596,9 +49596,12 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     { key: 'thread', icon: 'ph-git-commit', label: 'Work threads' },\n\
     { key: 'pr', icon: 'ph-git-pull-request', label: 'Pull requests' },\n\
     { key: 'ref', icon: 'ph-quotes', label: 'Mentioned in' },\n\
+    { key: 'page', icon: 'ph-browser', label: 'Pages' },\n\
     { key: 'session', icon: 'ph-chat-circle', label: 'Sessions' },\n\
     { key: 'history', icon: 'ph-clock-counter-clockwise', label: 'History' },\n\
   ];\n\
+\n\
+  const RECORD_PAGES = new Set(['branch', 'data-view', 'inquiry', 'matter', 'session', 'toss-render', 'turn', 'user-call']);\n\
 \n\
 \n\
   const docName = (path) => {\n\
@@ -50000,10 +50003,34 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         href: window.RepoAddress.app({ view: 'threads', thread: t.id }), sub: t.next ? 'Next: ' + t.next : t.goal || '' });\n\
       for (const ref of this.pullRefs(m)) add('pr', prRow(...ref));\n\
       for (const b of seen) if (!['inquiry', 'user-call'].includes(b.k)) add('ref', { id: 'ref:' + b.s, icon: 'ph-file-text', title: b.l || b.s.replace(/^[\\w.-]+:/, ''), kind: 'Mentioned in', href: b.u, sub: b.c || b.s });\n\
+      for (const p of this.pageRefs()) add('page', { id: 'page:' + p.href, icon: 'ph-browser', kind: 'Page', ...p });\n\
       for (const s of m.sessions || []) add('session', { id: 'ses:' + s, icon: 'ph-chat-circle', title: this.near.titles[s] || s, kind: 'Session', href: window.RepoAddress.session(s) });\n\
       for (const x of this.neighbors(m)) add('props', propRow(x.id, { put: { sub: [...new Set(x.paths)].map((p) => docName(p).title).join(', ') } }));\n\
 \n\
       return out;\n\
+    },\n\
+ \n\
+ \n\
+\n\
+ \n\
+    pageRefs() {\n\
+      const got = new Map(), named = (s) => s[0].toUpperCase() + s.slice(1).replace(/-/g, ' ');\n\
+      const put = (href, title, sub) => { if (!got.has(href)) got.set(href, { href, title, sub }); };\n\
+      const program = (name, sub) => put(window.RepoAddress.app({ view: 'program', program: name }), named(name) + ' program', sub);\n\
+      for (const d of this.held) {\n\
+        const own = d.repo === 'mehrlander/web-tools', by = 'Named in ' + docName(d.path).title;\n\
+        const charter = d.path.match(/^programs\\/([\\w-]+)\\/README\\.md$/);\n\
+        if (charter && d.repo === STORE) program(charter[1], 'Its charter is ' + d.path);\n\
+        const text = [d.r.content, ...d.edits.map((e) => e.to)].filter(Boolean).join('\\n');\n\
+        for (const x of text.matchAll(/([\\w.:/-]*?)(?:pages\\/([\\w-]+)\\.html|app\\/\\?view=([\\w-]+)((?:&[\\w-]+=[\\w-]+)*))/g)) {\n\
+          if (/:\\/\\//.test(x[1]) ? !/\\/web-tools\\//.test(x[1]) : !own) continue;\n\
+          const q = new URLSearchParams(x[4] || '');\n\
+          if (x[2]) { if (!RECORD_PAGES.has(x[2])) put(window.RepoAddress.page(x[2] + '.html'), named(x[2]), by); }\n\
+          else if (x[3] === 'program') { if (q.get('program')) program(q.get('program'), by); }\n\
+          else put(window.RepoAddress.app({ view: x[3], ...(q.get('tab') ? { tab: q.get('tab') } : {}) }), named(x[3]) + ' view' + (q.get('tab') ? ', ' + named(q.get('tab')) + ' tab' : ''), by);\n\
+        }\n\
+      }\n\
+      return [...got.values()].slice(0, 8);\n\
     },\n\
 \n\
     pullRefs(m) {\n\
