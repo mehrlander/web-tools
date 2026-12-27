@@ -423,10 +423,12 @@ test('a missing ledger can be created atomically while closing adoption', async 
   assert.deepEqual(JSON.parse(s.files.get(MANIFEST_PATH)).pending_adoption, []);
 });
 
-test('status is read from the repository, and neither that nor comparing a supplied copy writes to it', async () => {
+test('status is read from the repository, and neither that nor comparing a supplied copy writes to it', async (t) => {
   const source = 'function Import-Form { }\n', manifest = JSON.stringify(adoptionManifest()), ledger = CSV_HEAD + K.line(rowOf({ blobSha: blobSha(source) })) + '\n';
   const fake = fakeGH({ files: { [MANIFEST_PATH]: manifest, [LEDGER]: ledger, [FORMS]: source, [P + '/app/Profile.ps1']: 'profile\n' } });
-  const gh = new fake.GH({ repo: 'owner/work', ref: 'main' });
+  const gh = new fake.GH({ repo: 'owner/work', ref: 'main' }), was = win.GH;
+  // The kit is given no client here, so one it makes for itself is this one, and its write shows.
+  win.GH = fake.GH; t.after(() => { win.GH = was; });
   const read = K.manifest((await gh.get(MANIFEST_PATH)).text), rows = K.observations((await gh.get(read.observations)).text);
   const all = K.inventory({ tree: (await gh.req('git/trees/main?recursive=1')).tree, manifest: read, projectPath: P });
   assert.deepEqual(K.groups(all, read).filter(g => g.units.length).map(g => g.area), ['Profile', 'Modules']);
@@ -436,6 +438,7 @@ test('status is read from the repository, and neither that nor comparing a suppl
   assert.equal(K.isRecorded(check, rows), false);
   const row = K.fromCheck(check);
   assert.deepEqual([row.kind, row.match, K.isRecorded(check, [...rows, row])], ['verified', 'exact', true]);
+  await new Promise(done => setImmediate(done));   // a write nothing waits for has gone out by now
   assert.deepEqual(fake.writes, []); assert.ok(fake.requests.length && fake.requests.every(r => r.method === 'GET'));
   assert.deepEqual([fake.files[MANIFEST_PATH], fake.files[LEDGER]], [manifest, ledger]);
 });

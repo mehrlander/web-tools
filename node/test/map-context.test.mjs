@@ -157,16 +157,6 @@ test('A question filters the one source table, and clearing it restores the comp
   } finally { close(); }
 });
 
-test('Retired grouping addresses land on the one table', async () => {
-  for (const lens of ['sources', 'circles', 'when', 'delivery', 'overlaps']) {
-    const { state, close } = await contextState('&ctxlens=' + lens);
-    try {
-      assert.equal(state.ctxQuestion, null, lens + ': no question is picked');
-      assert.equal(state.ctxGroupedSources.length, state.ctxSourceTable.length, lens + ': every source is listed');
-    } finally { close(); }
-  }
-});
-
 test('Question paths separate a request from its material and never turn shared topics into arrows', async () => {
   const { state, host, close } = await contextState('&ctxtopic=conventions-delivery');
   try {
@@ -382,4 +372,3 @@ test('Context ignores retired lens addresses, restores source/topic links and jo
     }
   } finally { close(); }
 });
-

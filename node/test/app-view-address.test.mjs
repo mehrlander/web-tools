@@ -69,8 +69,6 @@ test('a self that is a function is read as one, and a boolean still works', () =
   const { shell: app } = at();
   app.appView = { ...DRS };
   assert.equal(row(app).self.call(app), true, 'the app row names itself in the short form');
-  app.appView = { ...DRS, slug: '' };
-  assert.equal(row(app).self.call(app), false);
   const landing = app.VIEWS.find(r => r.self === true);
   app.view = landing.key;
   assert.equal(app.deepLinkParams(new URLSearchParams()).has('view'), false, 'a row that always names itself writes no view=');

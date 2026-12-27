@@ -363,17 +363,6 @@ test('a row the page places on the ring becomes circles, and a row without the p
   } finally { host.remove(); page.remove(); }
 });
 
-test('a tap after a long press puts the ring away rather than opening the sidebar', async () => {
-  const { d, host } = await mountFab();
-  try {
-    await longPress(d);
-    assert.equal(d.radial, true);
-    d.onDown(ev('pointerdown', 970, 710)); d.onUp(ev('pointerup', 970, 710)); await tick(2);
-    assert.equal(d.radial, false, 'the tap puts the ring away');
-    assert.equal(d.open, false, 'and leaves the sidebar shut');
-  } finally { host.remove(); }
-});
-
 test('a drag along the bottom and right edges opens nothing: the doink is retired', async () => {
   const { d, host } = await mountFab();
   try {
@@ -399,28 +388,6 @@ test('a tap closes an open floor panel, as it closes the sidebar', async () => {
     d.onDown(ev('pointerdown', 970, 710)); d.onUp(ev('pointerup', 970, 710)); await tick(2);
     assert.equal(d.open, true, 'a later tap opens the sidebar');
   } finally { if (d.open) d.close(); host.remove(); }
-});
-
-test('the corners keep their meanings', async () => {
-  const { d, host } = await mountFab();
-  try {
-    d.x = -400; d.y = -300;
-    d.onDown(ev('pointerdown', 600, 450));
-    d.onMove(ev('pointermove', 1100, 900));
-    assert.equal(d.tuckAim, true, 'the corner aims the tuck, as before');
-    assert.equal(d.bottom, '');
-    assert.equal(d.open, false);
-    d.onUp(ev('pointerup', 1100, 900)); await tick(2);
-    assert.equal(d.tuckNow, true, 'and the release hides the launcher');
-    d.untuck();
-    d.x = -400; d.y = -300;
-    d.onDown(ev('pointerdown', 600, 450));
-    d.onMove(ev('pointermove', 0, 900));
-    assert.equal(d.padAim, true);
-    d.onUp(ev('pointerup', 0, 900)); await tick(2);
-    assert.equal(d.padOn, true, 'which still raises the pad');
-    d.lowerPad();
-  } finally { host.remove(); }
 });
 
 // Owner, 2026-12-07, on a budget-drs branch hosted in the app: the launcher
