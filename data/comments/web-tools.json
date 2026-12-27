@@ -157113,7 +157113,14 @@
 "`shell` named six things here; the app's own object is window.__app and a",
 "view declares through window.ViewDeclarations. The name is split so this",
 "file passes its own check."
-],[],[]]
+],[],[]],
+
+["comment",[
+"The phrases the retired senses were written in. A shell that runs commands",
+"is the ordinary word, so a document that means one is named here. Files",
+".gitattributes marks write-once keep the words they were written with, and",
+"docs.csv is read in place of docs/README.md, which is generated from it."
+],["docs/README.md"],[]]
 ]],
 ["node/test/view-jobs.test.mjs",[
 ["header",[
