@@ -68,6 +68,9 @@ export default async function (page) {
   });
   if (ok !== true) throw new Error('project-docs scenario: ' + ok);
 
+  // The folders stand closed, so one is opened to see its files.
+  await page.getByText('Budget WA: reading order').waitFor({ timeout: 20000 });
+  await page.locator(':text-is("notes")').last().click();
   await page.waitForFunction(
     () => document.body.innerText.includes('Budget WA: reading order')
        && document.body.innerText.includes('biennium-crosswalk')
