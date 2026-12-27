@@ -252,6 +252,7 @@ node/render/scenarios/failed-start.mjs,,node/render/scenarios,23,driver,,no,no,n
 node/render/scenarios/fence-label-clear.mjs,,node/render/scenarios,64,driver,,no,no,no
 node/render/scenarios/files-view-tap-and-deck.mjs,,node/render/scenarios,61,driver,,no,no,yes
 node/render/scenarios/finder-lists.mjs,,node/render/scenarios,69,driver,,no,no,no
+node/render/scenarios/floor-times.mjs,"whether the time the page keeps for a floor tab's first content is the frame that first showed one of its rows, with GitHub's answers held back",node/render/scenarios,,,,,,
 node/render/scenarios/here-expired-token.mjs,,node/render/scenarios,50,driver,node/render/scenarios/here-stored.mjs,no,no,no
 node/render/scenarios/here-page.mjs,,node/render/scenarios,76,driver,,no,no,no
 node/render/scenarios/here-stored.mjs,,node/render/scenarios,19,driver,,no,no,no
@@ -311,6 +312,7 @@ node/render/scenarios/project-pages.mjs,the project view's Pages pill: the works
 node/render/scenarios/project-view.mjs,the project view with a workspace selected and its README rendered,node/render/scenarios,74,driver,,no,no,no
 node/render/scenarios/record-deck-wide.mjs,,node/render/scenarios,68,driver,,no,no,no
 node/render/scenarios/record-deck.mjs,,node/render/scenarios,37,driver,,no,no,no
+node/render/scenarios/recorded-content.mjs,,node/render/scenarios,,,,,,
 node/render/scenarios/ref-switch.mjs,the header ref switch seeded token-free,node/render/scenarios,57,driver,,no,no,no
 node/render/scenarios/rendered.mjs,,node/render/scenarios,64,driver,,no,no,yes
 node/render/scenarios/repo-landing-row.mjs,"the per-repo sidebar for a repo declaring a `landing`: the Landing row beside Overview, which no real repo produces",node/render/scenarios,56,driver,,no,no,no
@@ -417,6 +419,7 @@ python/dead-family.py,"report a daisyUI theme colour used in a utility family da
 python/dead-links.py,"report markdown links that no longer resolve, in three classes (internal, cross-repo, github), and portable skill names an instruction file cites that skills/manifest.csv lacks",python,520,argv,,no,yes,yes
 python/dead-opacity.py,"report a daisyUI theme colour carrying an opacity step that generates no CSS rule. The ramp daisyUI ships is 10..90 by tens, so every other step, both ends, and the bracket form fall back: a background to transparent and TEXT to full strength, which is the wrong direction and errors nowhere. Stock palette colours take any step and are never reported, which is the half a looser scan gets wrong. --check gates it",python,240,npm:opacity-scan,,no,yes,yes
 python/declared-paths.py,check every page a .web-tools.json declares still exists; runs in consumer repos' verify suites,python,180,argv,,no,yes,no
+python/device-record.py,"the slowest openings the reader's own browsers met, with what each waited on, and the failures by how many days and browsers met them, from the daily files in web-tools-private's logs/load-timing",python,,,,,,
 python/doc-catalog.py,"the documentation catalog's computed codes for a path, or for every documentation-slot file across the five estate checkouts: position, folder kind, edit, approval, program, role by path and inbound links, each from the code's existing owner",python,290,npm:doc-catalog,,yes,no,yes
 python/doc-growth.py,"weekly size-and-edits series for a repo's markdown, as one JSON payload: every file's length in words and its commits in each sample's week, for pages/doc-growth.html and the Map's Growth tab. Samples trees rather than diffing, and reads blob contents through one cat-file batch fed from a thread",python,200,npm:doc-growth,docs/doc-growth.md,yes,yes,no
 python/doc-overlap-gold.py,"build, blind, check and score the gold set for the Similar wording section of the Themes tab: a seeded stratified sample of passage pairs labelled by reader and skeptic agents, scored per cosine cutoff into data/doc-overlap/gold-set/",python,440,argv,data/doc-overlap/gold-set/README.md,yes,yes,yes
