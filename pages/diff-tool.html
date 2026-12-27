@@ -362,10 +362,11 @@
     </template>
 
     <!-- On every tab, since a diff, its match and its patch read the two texts
-         after these rules; on Diff and Patch only once one is on. -->
-    <template x-if="tab === 'sources' || tab === 'apply' || normActive">
-      <div class="flex items-center gap-1.5">
-        <span class="vrule" x-show="tab === 'diff' || tab === 'patch'"></span>
+         after these rules. On Diff and Patch it shows once there is one or while its
+         strip is open, and on a phone it comes first there, so it is in view. -->
+    <template x-if="!comparing || normOpen || stripHtml || rules.length">
+      <div class="flex items-center gap-1.5" :class="comparing && 'max-sm:order-first'">
+        <span class="vrule max-sm:order-last" x-show="comparing"></span>
         <button class="btn btn-xs" :class="normActive ? 'btn-primary' : 'btn-ghost border border-base-300'"
                 @click="normOpen = !normOpen">
           <i class="ph" :class="normOpen ? 'ph-caret-down' : 'ph-caret-right'"></i>
@@ -373,7 +374,7 @@
           <span class="badge badge-xs badge-neutral" x-show="activeRuleCount" x-text="activeRuleCount"></span>
           <span x-show="stripHtml" class="ml-1">HTML stripped</span>
         </button>
-        <span class="text-xs opacity-60 font-mono whitespace-nowrap" x-text="normSummary"></span>
+        <span class="text-xs opacity-60 font-mono whitespace-nowrap" :class="comparing && 'max-sm:hidden'" x-text="normSummary"></span>
       </div>
     </template>
 
@@ -392,7 +393,7 @@
 
 <!-- ── Normalization strip ──────────────────────────────────────────────── -->
 <div class="shrink-0 bg-base-200 border-b border-base-300 px-2 py-2 flex flex-col gap-2 max-h-[45vh] overflow-y-auto"
-     x-show="normOpen && (tab === 'sources' || tab === 'apply' || normActive)" x-cloak>
+     x-show="normOpen" x-cloak>
   <div class="flex items-center gap-2 flex-wrap">
     <label class="flex items-center gap-2 cursor-pointer">
       <input type="checkbox" class="checkbox checkbox-xs checkbox-primary" x-model="stripHtml" @change="recompute()">
@@ -731,6 +732,10 @@ function diffApp() {
       this.recompute();
       if (this.bothLoaded) this.tab = 'diff';
 
+      // The strip does not follow from Sources or Apply onto a comparison no rule touches.
+      this.$watch('tab', (t, was) => {
+        if (this.comparing && was !== 'diff' && was !== 'patch' && !this.normActive) this.normOpen = false;
+      });
       this.$watch('wrap', () => this.persist());
       this.$watch('view', () => this.persist());
       for (const id of ['A', 'B']) {
@@ -742,6 +747,7 @@ function diffApp() {
 
     get bothLoaded() { return !!(this.slots.A.content && this.slots.B.content); },
     get activeRuleCount() { return this.rules.filter(r => r.on && r.find).length; },
+    get comparing() { return this.tab === 'diff' || this.tab === 'patch'; },
     get normActive() { return this.stripHtml || this.activeRuleCount > 0; },
 
     // Every input change funnels here: one diff, then the patch off the same
