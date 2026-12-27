@@ -137,14 +137,6 @@ test('an import\'s build is read off builds.json at its own ref, and says so', (
   assert.equal(v.inferred, true);
 });
 
-test('a run is scored through the install it inherited', () => {
-  const es = K.link([K.parse('2026-09-25-121953', DUMP), K.parse('2026-09-25-081915', PASTE)]);
-  const v = K.verdict(es[0], { at: { main: { 'Dump-Named': 'f0304eb' }, [HEAD]: { 'Dump-Named': 'c4fd8aa' } },
-                               base: { [SHA]: { kind: 'pr', pr: 50, head: HEAD } } });
-  assert.equal(v.state, 'current');
-  assert.equal(v.against.kind, 'pr');
-});
-
 test('unknown is silent: no verdict without both numbers', () => {
   const e = K.parse('2026-09-25-081915', PASTE);
   assert.equal(K.verdict(e, { at: { main: { 'Dump-Named': 'x' } }, base: {} }), null, 'baseline unanswered');

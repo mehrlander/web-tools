@@ -270,18 +270,11 @@ test('the closing reply is carried WHOLE, alone among the turns', () => {
   // Every other entry is an opening, because the card is a scan. This one is
   // the thing being scanned for, so a cap on it was cutting the answer: the
   // median reply runs 746 characters against the 600 it used to be cut at.
-  const long = 'A complete sentence here. ' + 'z'.repeat(4000) + '.';
+  // The recorder caps prose at 8 KB a turn, so this is as long as one gets.
+  const long = 'A complete sentence here. ' + 'z'.repeat(8000) + '.';
   const rec = { schema: 4, replies: [{ at: at(1), text: long }] };
   assert.equal(S.closingReply(rec), long, 'byte for byte');
   assert.equal(S.replyPartial(rec), '', 'and nothing to claim about it');
-});
-
-test('whole is safe because the RECORD bounds it, not this cache', () => {
-  // The recorder caps prose at 8 KB a turn. Measured over the 233 replies on
-  // file 2026-08-27 the longest is 7,453 characters, nine are over 5,000 and
-  // none over 10,000, so removing the cap here does not remove the bound.
-  const rec = { schema: 4, replies: [{ at: at(1), text: 'x'.repeat(7453) }] };
-  assert.equal(S.closingReply(rec).length, 7453);
 });
 
 test('a schema-3 record still says its text is only a tail', () => {
@@ -384,10 +377,10 @@ test('a run of attachments is one turn, counted, dated from its first', () => {
   // message: across the store 653 attachments fall into 299 runs, the longest
   // 13. One line each is thirteen identical lines saying nothing.
   const prompts = [{ at: at(0), text: 'opener' }];
-  for (let i = 1; i <= 5; i++) prompts.push({ at: at(i), text: IMG('1.2' + i) });
-  const rec = { schema: 4, prompts, replies: [{ at: at(9), text: 'closing' }], calls: [] };
+  for (let i = 1; i <= 40; i++) prompts.push({ at: at(i), text: IMG('1.2' + i) });
+  const rec = { schema: 4, prompts, replies: [{ at: at(50), text: 'closing' }], calls: [] };
   const got = S.priorTurns(rec);
-  assert.deepEqual(got, [['u', '[5 images]', '10:01:00']],
+  assert.deepEqual(got, [['u', '[40 images]', '10:01:00']],
     'one entry, the count, and the clock the run started on');
 });
 
@@ -401,14 +394,6 @@ test('a run broken by words is two runs, not one', () => {
   };
   assert.deepEqual(S.priorTurns(rec).map(([, t]) => t),
     ['[image]', 'and here is a question', '[2 images]']);
-});
-
-test('a run of forty attachments is one entry, however long the run', () => {
-  const prompts = [{ at: at(0), text: 'opener' }];
-  for (let i = 1; i <= 40; i++) prompts.push({ at: at(i), text: IMG('1.5') });
-  const rec = { schema: 4, prompts, replies: [{ at: at(50), text: 'closing' }], calls: [] };
-  assert.equal(S.priorTurns(rec).length, 1, 'forty attachments, one entry');
-  assert.equal(S.priorTurns(rec)[0][1], '[40 images]', 'and it says how many');
 });
 
 test('a prompt with words is untouched by any of this', () => {
