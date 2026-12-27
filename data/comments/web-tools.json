@@ -8887,8 +8887,9 @@
 ["comment",[
 "A long strip of tabs starts at its latest end, so the last number, which",
 "is how many times the session was compacted, is the one in view. The",
-"open row's strip stays on its open tab. A strip that scrolls is narrowed",
-"to the tabs that fit whole, so no number shows half its digits."
+"open row's strip is on its open tab. A strip that scrolls is narrowed to",
+"the tabs that fit whole, so no number shows half its digits, and only then",
+"slid: a slide made at the wider width leaves the open tab cut."
 ],[],[]],
 
 ["comment",[
@@ -11120,8 +11121,9 @@
 ["comment",[
 "ONE LINE, SCROLLING SIDEWAYS (html-style rule 4). Every tab",
 "draws its icon and its name at every width, as the owner asked.",
-"A set wider than the line scrolls, and the row's x-effect",
-"scrolls the open tab into view."
+"A set wider than the line scrolls, and the open tab is",
+"kept in view: when it changes, and when the row changes width",
+"under it, as it does when a tab's count arrives."
 ],[],[]],
 
 ["comment",[
@@ -11566,6 +11568,8 @@
 "off. Without it a tap on \"14 branches\" would land on Recent and say",
 "nothing matched."
 ],[],[]],
+
+["comment","The pane row slides sideways alone, so the page stays where it was scrolled.",[],[]],
 
 ["comment",[
 "One GH for the registry per branch and token, held for the life of the",
@@ -12321,8 +12325,10 @@
 
 ["comment",[
 "Escape closes the strip on screen, and only when nothing is open over",
-"it: a deck, a pinned tip or the time menu takes the key first. Heard on",
-"the way down, before any of those has closed itself."
+"it: a deck, a pinned tip or the time menu takes the key first. Those are",
+"looked for on the way down, before any of them has closed itself. The",
+"strip closes on the way back up, so a field inside it that keeps the",
+"key, as Find in conversation does, keeps it from the strip too."
 ],[],[]],
 
 ["comment",[
@@ -34216,6 +34222,8 @@
 "The source's newest event where the row has a stream, the cache's own",
 "commit where it has none: never one for the other."
 ],[],[]],
+
+["comment","An empty `builtAt` is a history read and found empty; none at all, one not read.",[],[]],
 
 ["comment","What stands where a reading is missing: refused, still coming, or `none`.",[],[]],
 
@@ -56341,11 +56349,11 @@
 "same two caches the list does, so a tab costs one render and",
 "no fetch.",
 "",
-"ONE LINE, as the pane row above: an icon per tab, with every",
-"tab's name from sm up."
+"ONE LINE: an icon per tab, with every tab's name from sm up.",
+"On a phone the open tab shows its icon alone too, as the owner",
+"asked, so the row keeps its width at each tap. The pane row",
+"above is the other case: there every tab keeps its name."
 ],[],[]],
-
-["comment","On a phone the lit tab keeps its word, which names the view.",[],[]],
 
 ["comment",[
 "The topic filter, lit, wherever it narrows what is drawn:",
@@ -80211,6 +80219,8 @@
 "card renders cached facts against the reader's clock, and a test needs to",
 "fix it."
 ],[],[]],
+
+["comment","The activity cache can still hold a retired check an earlier crawl probed.",[],[]],
 
 ["comment","Live path: probe and judge in one go. What the repo view calls.",[],[]],
 
@@ -120307,7 +120317,9 @@
 
 ["comment","Results come from the jsdom realm; copied out so deepEqual compares values.",[],[]],
 
-["comment","The component on the kit, as its template mounts it. Nothing is read.",[],[]]
+["comment","The component on the kit, as its template mounts it. Nothing is read.",[],[]],
+
+["comment","Three numbers 30 wide in a strip 80 wide, slid to its end.",[],[]]
 ]],
 ["node/test/compactions-usage-chart.test.mjs",[
 ["header",[
@@ -125762,12 +125774,16 @@
 "The branch view in a slide is a stub; its own suite covers it."
 ],["data/ui-units/codebook.md"],[]],
 
+["comment","What the page watches for a change of size as it mounts, so a test can say one happened.",[],[]],
+
 ["comment","jsdom has no offsetParent, by which the list finds the marked row on screen.",[],[]],
 
 ["comment",[
 "vanilla-bundle for window.esc, which a branch row's repository mark escapes",
 "through; gh-boot loads it first on every page."
 ],[],[]],
+
+["comment","the decks below size themselves by hand",[],[]],
 
 ["comment",[
 "A pane mounts on its first visit. The shell here is a plain object, so setting",
