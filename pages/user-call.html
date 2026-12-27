@@ -58,9 +58,11 @@
 </style>
 </head>
 <body class="h-[100dvh] flex flex-col bg-base-100 text-base-content" x-data="userCallPage()" x-cloak>
-  <div x-show="!src" class="mx-auto p-8 text-center opacity-60 text-sm">
-    Link to a user call: <code class="text-xs">#src=owner/repo[@ref]:user-calls/&lt;session&gt;-&lt;slug&gt;.json</code>
-  </div>
+  <form x-show="!src" class="flex gap-2 p-3" @submit.prevent="open()">
+    <input x-model="srcInput" class="input input-sm max-sm:text-base min-w-0 flex-1 font-mono" autocapitalize="off" spellcheck="false"
+           placeholder="owner/repo:user-calls/session-slug.json" aria-label="User call address">
+    <button class="btn btn-sm">Open</button>
+  </form>
   <div id="mount" class="flex-1 min-h-0 flex flex-col"></div>
 <script>
   // One form a call for as long as the page is open: words typed in one and not
@@ -68,7 +70,7 @@
   const callForms = new Map();
   document.addEventListener('alpine:init', () => {
     Alpine.data('userCallPage', () => ({
-      src: '',
+      src: '', srcInput: '',
       async init() {
         await window.__depsReady;
         window.ViewDeclarations?.declare?.('page/user-call', { model: /* view-model */ {
@@ -92,6 +94,11 @@
         this.show();
         // A link to another call changes the fragment alone, which loads nothing.
         addEventListener('hashchange', () => this.show());
+      },
+      // An address typed or pasted, with or without the link before it.
+      open() {
+        const src = this.srcInput.trim().replace(/^.*[#?&]src=/, '');
+        if (src) location.hash = 'src=' + src;
       },
       show() {
         const hash = new URLSearchParams((location.hash || '').replace(/^#/, ''));

@@ -68,8 +68,8 @@
 <style>[x-cloak]{display:none!important}</style>
 </head>
 <!-- No page header: the set is a swipe deck of the files, with the verdict in its
-     header. Normal flow rather than `fixed inset-0`, since the page is framed as
-     an app view (house style rule 5). -->
+     header. The body holds only the states before the deck opens; the deck's own
+     root is the kit's, fixed over the page. -->
 <body class="h-dvh flex flex-col bg-base-100 text-base-content overflow-hidden"
       x-data="approveApp()" x-cloak>
 
@@ -87,6 +87,7 @@ document.addEventListener('alpine:init', () => {
   Alpine.data('approveApp', () => ({
     env: null, items: [], notes: [], _deck: null,
     loading: true, error: '', unread: false, sending: false,
+    _at: 0,   // the file the deck was closed on
     // The verdict on file, given here or elsewhere, and why the last one was not recorded.
     decision: '', failed: '',
     get token() { return window.GH.token(); },
@@ -223,12 +224,13 @@ document.addEventListener('alpine:init', () => {
           patch: it.change?.patch || '',
         })),
         openOn: 'mddiff',
+        start: this._at,
         // No deck above names the repository, so the crumb does, by its name
         // alone: at 390px the owner would push out the part that varies.
         subtitle: (this.repoOf() || '').split('/').pop(),
         actions: [this.approveBtn()],
         // The deck is the page, so closing it opens it again rather than leave
-        // an empty screen.
+        // an empty screen, on the file it was closed on.
         onClose: () => { this._deck = null; this.$nextTick(() => this.deck()); },
         // Nothing here should retarget a sidebar: this page is a decision about
         // one request, not a place to browse a repo from.
@@ -237,6 +239,7 @@ document.addEventListener('alpine:init', () => {
       // The deck is the page's body slot (web-tools data/ui-units/codebook.md,
       // "Slots"); the kit builds it at runtime, so it is marked here.
       this._deck?.el?.setAttribute('data-pattern', 'deck-page');
+      this._deck?.deck?.onSlide?.((i) => { this._at = i; });
       this.say();
     },
 

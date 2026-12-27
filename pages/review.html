@@ -161,7 +161,7 @@
       </div>
     </div>
     <div x-show="mode !== 'file'" class="grow"></div>
-    <button x-show="mode === 'changeset'" @click="copyLink()" class="btn btn-ghost btn-xs gap-1">
+    <button x-show="mode === 'changeset'" @click="copyLink()" class="btn btn-ghost btn-xs min-w-[6.5rem] justify-start gap-1">
       <i class="ph text-base" :class="copyIcon(linkCopied, 'ph-link')" aria-hidden="true"></i><span x-text="copyWords(linkCopied, 'Copy link')"></span>
     </button>
     <a x-show="githubUrl && mode !== 'file'" :href="githubUrl" target="_blank" class="btn btn-ghost btn-xs gap-1" aria-label="Open on GitHub">
