@@ -1010,13 +1010,13 @@ test('a chart of the harness counts each file and session once, and a tap goes t
   await m.done();
 
   const s = await see('skills', { ...SKILLS, [REGISTRY + ':state/sessions.json']: { count: 40, rows: [], skillAttention: [{ path: 'zebra', count: 9, sessions: 7, last: '2026-12-03T00:00:00Z' }, { path: 'ant', count: 1, sessions: 1, last: '2026-12-02T00:00:00Z' }] } }, { token: true });
-  await s.reads('sessions that invoked it, of the latest 40 10 or more 0 2 to 9 2 1 1 none 4 not loadable 1');
+  await s.reads('Latest 40 sessions 10 or more 0 2 to 9 2 1 1 none 4 not loadable 1');
   await mark(s, 'map-skills-use', 'yours:zebra');
   await markTip(s, 'zebra Invoked in 7 of the latest 40 sessions, last 2026-12-03 stripes pages Show its card');
   await mark(s, 'map-skills-use', 'yours:moth');
   await markTip(s, 'moth Not invoked in the latest 40 sessions');
   await s.tap('[data-diagram="map-skills-use"] [data-pick="device"]');
-  await s.reads('of the latest 40 10 or more 0 2 to 9 0 1 1 none 0 not loadable 1');
+  await s.reads('Latest 40 sessions 10 or more 0 2 to 9 0 1 1 none 0 not loadable 1');
   await s.done();
 
   const c = await see('context', CTX);
