@@ -1679,7 +1679,8 @@ function app(){
   propsCall: recordOf(new URLSearchParams(location.search), 'props', ''),
   propsSession: '', propsRole: '', propsGroup: '', propsMatter: '',
   propsPicks: { in: '', watch: '', author: '' },
-  propsCount: 0,   // held documents, once the tab has read them; its count
+  propsCount: 0,   // doc holds, once the tab has read them; its count
+  propsTip: '',    // the holds and the documents they are on
   tendingSeen: false,
   // The Code view (lib/alpineComponents/code-map.js, host 'view'): the code map
   // of source files, scripts and hooks. Mounted on the first visit and kept.
@@ -4203,7 +4204,8 @@ function app(){
     if (at || this.programName !== n || area) { this.programBoard = at?.board || ''; this.programPick = at?.pick || ''; }
     this.programName = n;
     tab = programTabOf(tab);
-    this.programTab = n && PROGRAM_TABS.includes(tab) && tab !== PROGRAM_TABS[0] ? tab : '';
+    // Kept with no program too, so the one picked from the list opens on it.
+    this.programTab = PROGRAM_TABS.includes(tab) && tab !== PROGRAM_TABS[0] ? tab : '';
     this.programArea = n && !this.programTab && area ? String(area) : '';
     this.programSeen = true; this.view = 'program'; this.syncUrl();
   },

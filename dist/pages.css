@@ -5202,6 +5202,9 @@
   .mt-8 {
     margin-top: calc(var(--spacing) * 8);
   }
+  .mt-9 {
+    margin-top: calc(var(--spacing) * 9);
+  }
   .mt-10 {
     margin-top: calc(var(--spacing) * 10);
   }
@@ -6995,6 +6998,9 @@
   }
   .min-w-20 {
     min-width: calc(var(--spacing) * 20);
+  }
+  .min-w-22 {
+    min-width: calc(var(--spacing) * 22);
   }
   .min-w-24 {
     min-width: calc(var(--spacing) * 24);
@@ -10681,11 +10687,20 @@
   .\[mask-image\:linear-gradient\(to_bottom\,black_60\%\,transparent\)\] {
     mask-image: linear-gradient(to bottom,black 60%,transparent);
   }
+  .\[mask-image\:linear-gradient\(to_left\,transparent\,black_1\.5rem\)\] {
+    mask-image: linear-gradient(to left,transparent,black 1.5rem);
+  }
   .\[mask-image\:linear-gradient\(to_right\,black_calc\(100\%-1\.5rem\)\,transparent\)\] {
     mask-image: linear-gradient(to right,black calc(100% - 1.5rem),transparent);
   }
   .\[mask-image\:linear-gradient\(to_right\,black_calc\(100\%-1\.25rem\)\,transparent\)\] {
     mask-image: linear-gradient(to right,black calc(100% - 1.25rem),transparent);
+  }
+  .\[mask-image\:linear-gradient\(to_right\,transparent\,black_1\.5rem\)\] {
+    mask-image: linear-gradient(to right,transparent,black 1.5rem);
+  }
+  .\[mask-image\:linear-gradient\(to_right\,transparent\,black_1\.5rem\,black_calc\(100\%-1\.5rem\)\,transparent\)\] {
+    mask-image: linear-gradient(to right,transparent,black 1.5rem,black calc(100% - 1.5rem),transparent);
   }
   .box-decoration-clone {
     -webkit-box-decoration-break: clone;
@@ -16256,6 +16271,9 @@
     .sm\:-mb-8 {
       margin-bottom: calc(var(--spacing) * -8);
     }
+    .sm\:-ml-1\.5 {
+      margin-left: calc(var(--spacing) * -1.5);
+    }
     .sm\:-ml-2 {
       margin-left: calc(var(--spacing) * -2);
     }
@@ -16575,6 +16593,9 @@
     .sm\:px-0 {
       padding-inline: 0px;
     }
+    .sm\:px-1 {
+      padding-inline: var(--spacing);
+    }
     .sm\:px-2 {
       padding-inline: calc(var(--spacing) * 2);
     }
@@ -16788,6 +16809,9 @@
     }
     .lg\:col-span-2 {
       grid-column: span 2 / span 2;
+    }
+    .lg\:-mx-1\.5 {
+      margin-inline: calc(var(--spacing) * -1.5);
     }
     .lg\:mt-0 {
       margin-top: 0px;
@@ -17342,8 +17366,8 @@
     .\@max-md\:flex-none {
       flex: none;
     }
-    .\@max-md\:gap-x-2 {
-      column-gap: calc(var(--spacing) * 2);
+    .\@max-md\:gap-x-1 {
+      column-gap: var(--spacing);
     }
     .\@max-md\:bg-\[color-mix\(in_oklab\,var\(--color-primary\)_10\%\,var\(--color-base-100\)\)\] {
       background-color: var(--color-primary);
@@ -18025,8 +18049,8 @@
     .\@3xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(18rem\,24rem\)\] {
       grid-template-columns: minmax(0,1fr) minmax(18rem,24rem);
     }
-    .\@3xl\:grid-cols-\[minmax\(0\,1fr\)_repeat\(4\,5\.5rem\)\] {
-      grid-template-columns: minmax(0,1fr) repeat(4,5.5rem);
+    .\@3xl\:grid-cols-\[minmax\(0\,1fr\)_repeat\(4\,8rem\)\] {
+      grid-template-columns: minmax(0,1fr) repeat(4,8rem);
     }
     .\@3xl\:grid-cols-\[minmax\(0\,2fr\)_minmax\(0\,3fr\)\] {
       grid-template-columns: minmax(0,2fr) minmax(0,3fr);
@@ -19139,6 +19163,9 @@
   }
   .\[\&_\[data-pane\=read\]\]\:pb-20 [data-pane=read] {
     padding-bottom: calc(var(--spacing) * 20);
+  }
+  .\[\&_\[data-sr-how\]\]\:hidden [data-sr-how] {
+    display: none;
   }
   .\[\&_\[data-told-words\]\]\:gap-10 [data-told-words] {
     gap: calc(var(--spacing) * 10);
