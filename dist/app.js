@@ -40451,10 +40451,6 @@ function registerMapSkills() {\n\
 \n\
  \n\
       get programRows(){ return window.Programs?.rows(this.shownWorkSources) || []; },\n\
- \n\
- \n\
-\n\
-      programImg(p){ return window.Programs?.iconSrc(p) || ''; },\n\
 \n\
  \n\
 \n\
@@ -40975,7 +40971,8 @@ function registerMapSkills() {\n\
       harnessProgramChip(p){\n\
         if (!p) return '';\n\
 \n\
-        const at = JSON.stringify({ repo: p.repo, ref: p.ref, iconFile: p.iconFile, label: p.label }), img = `programImg(${esc(at)})`;\n\
+\n\
+        const at = JSON.stringify({ repo: p.repo, ref: p.ref, iconFile: p.iconFile, label: p.label }), img = `window.Programs.iconSrc(${esc(at)})`;\n\
         return `<button type=\"button\" data-harness-program=\"${esc(p.name)}\" aria-label=\"${esc('Open the ' + p.label + ' program')}\" class=\"inline-flex items-center gap-1 text-sm text-base-content/60 hover:text-primary\">`\n\
           + `<img x-show=\"${img}\" :src=\"${img}\" alt=\"\" class=\"size-4\"><i x-show=\"!${img}\" class=\"ph ${esc(p.icon || 'ph-gauge')}\" aria-hidden=\"true\"></i>`\n\
           + `<span>${esc(p.label)}</span></button>`;\n\
@@ -41183,7 +41180,7 @@ function registerMapSkills() {\n\
         return `<div class=\"flex flex-col gap-0.5 rounded-md border border-base-300/70 px-2.5 py-1.5\">`\n\
           + `<div class=\"flex items-center gap-2 min-w-0\">${titleHtml}${badge}<span class=\"grow\"></span>`\n\
           + `<a href=\"${esc(folderUrl)}\" target=\"_blank\" rel=\"noopener\" class=\"shrink-0 text-base-content/40 hover:text-primary\" data-title-tip=\"Open folder on GitHub\" aria-label=\"Open folder on GitHub\"><i class=\"ph ph-folder-open text-base\"></i></a></div>`\n\
-          + `<div class=\"flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-base-content/50\"><span class=\"font-mono\">${esc(b.folder)}</span>${siblings}</div>`\n\
+          + `<div class=\"flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-base-content/50\"><span class=\"font-mono\">${esc(b.folder)}</span>${b.error ? `<span class=\"text-error\">${esc('Not read: ' + b.error)}</span>` : ''}${siblings}</div>`\n\
           + `</div>`;\n\
       },\n\
 \n\
@@ -41197,14 +41194,17 @@ function registerMapSkills() {\n\
           const gh = new window.GH({ token: window.TOKEN, repo: reg });\n\
           const listed = await gh.req('contents/' + SO.ROOT + '/' + encodeURIComponent(skill));\n\
           const dirs = SO.sortRunDirs((Array.isArray(listed) ? listed : []).filter(e => e.type === 'dir').map(e => e.name)).slice(0, 10);\n\
-          return Promise.all(dirs.map(async folder => {\n\
+          const { got, unread } = await window.GH.readEach(dirs, async folder => {\n\
             const base = SO.ROOT + '/' + skill + '/' + folder;\n\
  \n\
             const manifest = await window.GH.found(gh.get(base + '/' + SO.MANIFEST));\n\
             if (manifest) return SO.normalizeManifest(manifest.text, { skill, folder });\n\
             const files = (await gh.req('contents/' + base)).filter(e => e.type === 'file').map(e => e.name);\n\
             return SO.normalizeManifest(null, { skill, folder, files });\n\
-          }));\n\
+          }, { where: 'Map: skills', what: 'run' });\n\
+ \n\
+          const runs = dirs.map(folder => got.find(b => b.folder === folder) || { ...SO.normalizeManifest(null, { skill, folder }), error: unread.find(u => u.id === folder).error });\n\
+          return Object.assign(runs, { unread });\n\
         });\n\
       },\n\
 \n\
