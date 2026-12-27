@@ -1380,6 +1380,25 @@ test('a measure with per-day figures and a latest run draws a bar a day and the 
   delete data.measureData[m]; delete data.measureValue[m];
 });
 
+test('a daily series holding an incomplete run draws it, with no figure for what is unknown', async () => {
+  const { dailyFromRecords } = await import('../testing/daily.mjs');
+  const m = 'owner/private@background:data/tests/daily.json', plain = x => JSON.parse(JSON.stringify(x));
+  const row = (n, complete = true) => ({ path: `node/test/${n}.test.mjs`, complete, exit_code: complete ? 0 : null, elapsed_ms: complete ? 100 : null });
+  const run = (id, day, more) => ({ schema: 'web-tools-test-run/1', mode: 'full', complete: true, exit_code: 0, run: { id, attempt: '1' },
+    finished_at: `2026-11-${day}T10:00:00.000Z`, wall_ms: 200000, sum_process_wall_ms: 400000, tests: [row('a'), row('b')], ...more });
+  const short = { complete: false, sum_process_wall_ms: 100, tests: [row('a'), row('b', false)] };
+  data.measureData[m] = { state: 'ok', authed: true, data: plain(dailyFromRecords([run('1', 23), run('2', 24, short), run('3', 25, { ...short, exit_code: 1 })])) };
+  try {
+    assert.deepEqual(plain(data.measureWeeks(m)[0].counts), { passed: 2, failed: 1 });
+    data.measureValue[m] = 'process_s';
+    assert.deepEqual(plain(data.measureDays(m).map(d => [d.day, d.n, d.pct])), [['2026-11-23', 400, 100], ['2026-11-24', null, 0], ['2026-11-25', null, 0]]);
+    data.measureValue[m] = 'wall_s';
+    assert.deepEqual(plain(data.measureDays(m).map(d => d.n)), [200, 200, null]);
+    const latest = Object.fromEntries(plain(data.measureView(m).latest.rows));
+    assert.deepEqual([latest['Accumulated process time'], latest['Failing files'], latest['Worker observations']], ['unknown', 'unknown', 'incomplete']);
+  } finally { delete data.measureData[m]; delete data.measureValue[m]; }
+});
+
 test('a measure with only per-day figures draws a bar a day, in the tab and on a tile', () => {
   const m = 'owner/private@background:state/held-wording.json', plain = x => JSON.parse(JSON.stringify(x));
   data.measureData[m] = { state: 'ok', authed: true, data: {

@@ -15,6 +15,11 @@ import { sum } from './sum.mjs';
 test('adds', () => { if (sum(1, 2) !== 3) throw new Error('wrong'); });
 test('is a function', () => { if (typeof sum !== 'function') throw new Error('wrong'); });
 `,
+  'named.test.mjs': `import test from 'node:test';
+import { sum } from './sum.mjs';
+test('adds like sum.mjs', () => { if (sum(1, 2) !== 3) throw new Error('wrong'); });
+`,
+  '.gitignore': 'built.mjs\n',
   'red.test.mjs': 'throw new Error("already failing");\n',
 } });
 const one = (b) => {
@@ -33,6 +38,21 @@ test('a break that proves nothing is not called caught', () => {
   assert.deepEqual(one({ new: 'a +' }), [RESULTS.load, []]);
   assert.match(one({ old: 'export' })[0], /stands in sum\.mjs 2 times/);
   assert.match(one({ test: 'red.test.mjs' })[0], /fails unbroken/);
+});
+
+test('a case may be named for a file', () => {
+  assert.deepEqual(one({ test: 'named.test.mjs' }), [RESULTS.caught, ['adds like sum.mjs']]);
+});
+
+test('a break with no new text takes the old text out', () => {
+  const [r] = plant([{ file: 'sum.mjs', old: '\nexport const unread = 1;', test: 'sum.test.mjs' }], repo.dir);
+  assert.deepEqual([r.result, r.new], [RESULTS.missed, '']);
+});
+
+test('a file git could not restore is left alone', () => {
+  repo.put({ 'built.mjs': SUM });
+  const [r] = plant([{ file: 'built.mjs', old: 'a + b', new: 'a - b', test: 'sum.test.mjs' }], repo.dir);
+  assert.match(r.result, /git does not keep built\.mjs/);
 });
 
 test('a product file with uncommitted changes is left alone', () => {
