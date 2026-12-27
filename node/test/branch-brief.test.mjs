@@ -349,6 +349,25 @@ test('a 404 compare is a finding, not a failure', async () => {
   assert.equal(r.noBase, true);
 });
 
+test('a branch GitHub does not have is told apart from one with no shared history', async () => {
+  const compare404 = async () => { throw Object.assign(new Error('404'), { status: 404 }); };
+  const gh = (has) => ({ compare: compare404, req: async (p) => {
+    if (!p.startsWith('commits?')) return [];
+    if (!has) throw Object.assign(new Error('404'), { status: 404 });
+    return [{ sha: 'x' }];
+  } });
+  const at = { repo: 'acme/w', base: 'main' };
+  const gone = await brief(gh(false), { ...at, branch: 'typo' });
+  assert.equal(BB.assemble({ ...at, ...gone, branch: 'typo' }).state, 'gone');
+  const there = await brief(gh(true), { ...at, branch: 'foreign' });
+  assert.equal(BB.assemble({ ...at, ...there, branch: 'foreign' }).state, 'unrelated');
+});
+
+test('a pull request closed without merging is closed, not unrelated', () => {
+  const pull = { number: 1, state: 'closed', merged_at: null };
+  assert.equal(BB.assemble({ repo: 'a/b', branch: 'c', base: 'main', compare: { ahead_by: 1, commits: [], files: [] }, prFallback: true, pull, pulls: [pull] }).state, 'closed');
+});
+
 test('a failed PR lookup leaves the rest of the page, is named, and is asked again', async () => {
   let refused = true;
   const gh = {
