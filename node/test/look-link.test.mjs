@@ -185,6 +185,7 @@ test('save validates site paths against its checkout and checks cross-page desti
     assert.notEqual(r.status, 0, JSON.stringify(wrong[i]));
     assert.equal(r.stdout, '');
   });
+  assert.match(refused[1].stderr, /'no-such-walkthrough-anchor' is not an anchor on app\/\?view=map/);
   assert.equal(good.status, 0, good.stderr);
   assert.match(good.stdout, /app\/\?view=map#look=/);
   const [rendered] = runs([dryRun('app/?app=budget-drs', [{ at: 'biennium-switch' }])]);

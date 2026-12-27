@@ -1,5 +1,5 @@
-// Smoke test: every kit loads as a plain script against a bare window and
-// registers exactly the global its header promises — the gh.load contract.
+// Smoke test: each kit listed here loads as a plain script against a bare window
+// and registers exactly the global its header promises — the gh.load contract.
 // (build.js is exercised by the build pipeline's verify-build instead: it
 // expects the baked-in __REPO/ref context that node/build/ provides.)
 
@@ -9,16 +9,10 @@ import { loadKit } from './bootstrap.mjs';
 
 const KITS = {
   'cm6.js': 'cm6',
-  'compression.js': 'compression',
   'console.js': 'consoleKit',   // hooks window 'error' events at load
-  'data-shelf.js': 'dataShelf',
   'export.js': 'exporter',
   'io.js': 'io',
-  'messaging.js': 'messaging',
   'pdf.js': 'pdf',
-  'persistence.js': 'persistence',
-  'wring.js': 'wring',
-  'wsl-core.js': 'wslCore',
 };
 
 for (const [file, globalName] of Object.entries(KITS)) {

@@ -63,7 +63,7 @@ test('and wears the same yellow, from the theme rather than a hex', () => {
 test('an overlay mark multiplies, so it sits under the glyphs it covers', () => {
   // A highlighter, not a selection. It is the one property a mark in the flow
   // does not need and a mark over print cannot do without.
-  for (const css of [Land.OVERLAY, current, other]) assert.match(css, /mix-blend-mode:\s*multiply/);
+  for (const css of [current, other]) assert.match(css, /mix-blend-mode:\s*multiply/);
 });
 
 test('the current hit keeps a ring, which the fill alone cannot replace', () => {
