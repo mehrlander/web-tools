@@ -206,7 +206,6 @@ OLD_FOLDER = "check-in"   # the same under the old name, read where the new one 
 TAIL = 400_000
 WAKE_TAIL = 4_000_000
 USAGE = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
-NOT_OWNER = ("<task-notification", "<agent-message", "[SYSTEM", "<system", "Another Claude")
 
 # The message's opening, sent and read: the mark, with the variation selector a
 # model may add when it copies the clock, then the id and its full stop.
@@ -250,9 +249,26 @@ def message(stamp):
     return wording("message").format(id=stamp)
 
 
+_CAPTION = []
+
+
+def caption():
+    """session-detail-caption.py, loaded once: its clock, its standing(), and
+    its list of the openings that are not the owner's."""
+    if not _CAPTION:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("session_detail_caption", os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "session-detail-caption.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _CAPTION.append(module)
+    return _CAPTION[0]
+
+
 def owner(prompt):
-    """Whether a submitted prompt is one the owner typed, not a wake."""
-    return isinstance(prompt, str) and not prompt.lstrip().startswith(NOT_OWNER)
+    """Whether a submitted prompt is one the owner typed, not a wake, an outside
+    event or another session's message."""
+    return isinstance(prompt, str) and not prompt.lstrip().startswith(caption().NOT_OWNER)
 
 
 def cloud(environ):
@@ -266,12 +282,7 @@ def owner_clock(at):
     session-detail-caption.py's clock and zone; in UTC with a Z where that file
     cannot be loaded."""
     try:
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("session_detail_caption", os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "session-detail-caption.py"))
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module.clock(at).split(" ", 1)[1]
+        return caption().clock(at).split(" ", 1)[1]
     except Exception:
         utc = time.gmtime(at)
         return f"{utc.tm_hour}:{utc.tm_min:02d}Z"
@@ -282,12 +293,7 @@ def program_session(environ):
     session-detail-caption.py's standing(); False where that file cannot be
     loaded."""
     try:
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("session_detail_caption", os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "session-detail-caption.py"))
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module.standing(environ) is not None
+        return caption().standing(environ) is not None
     except Exception:
         return False
 
