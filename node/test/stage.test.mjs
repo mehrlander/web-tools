@@ -2689,7 +2689,7 @@ test('the reader says which staged file is on screen, and keeps saying it', asyn
   await data.view(data.items[1]);
   await shown();
   assert.equal(said().path, 'docs/z.md', 'and it follows the reader');
-  assert.equal(said().ref, 'main', 'a staged item with no ref reads at the default');
+  assert.equal(said().ref, '', 'an item staged with no ref names none: what its default branch is called, the sidebar reads');
   data.reader = null;
 });
 

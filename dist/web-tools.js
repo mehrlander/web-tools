@@ -7809,7 +7809,13 @@ document.addEventListener('alpine:init', () => {\n\
         this.navigate({focus:'',bucket:'',subjectkey:'',matchwords:'',nearby:''});\n\
       },\n\
       openLinks() { window.__app.goMapTab('links'); },\n\
-      turn(step) { this.refresh(this.page+step); if (this.showOverlaps) return this.showResults(); this.$root.scrollIntoView({block:'nearest'}); },\n\
+\n\
+\n\
+      turn(step) {\n\
+        const root = this.$root;\n\
+        this.refresh(this.page+step);\n\
+        this.$nextTick(() => root.querySelector('[data-overlap-results] > p, [data-results] strong, [data-at=\"connection-links\"] h2')?.scrollIntoView({block:'nearest'}));\n\
+      },\n\
       ends(r) {\n\
         if (!('field' in r)) return [{side:'File',node:r.a}].concat(r.b ? [{side:'Folder README',node:r.b}] : []);\n\
         const both = [{side:this.focused ? 'Linked from' : 'From',node:r.a},{side:this.focused ? 'Links to' : 'To',node:r.b,missing:r.resolution==='missing'}];\n\
@@ -16162,7 +16168,7 @@ const registerFab = function() {\n\
           this.subjectLabel = s.label || '';\n\
           this.repo = s.repo || '';\n\
           this.path = s.path || '';\n\
-          this.ref = s.ref || 'main';\n\
+          this.ref = s.ref || '';\n\
           this.subjectBranch = s.branch || '';\n\
  \n\
 \n\
@@ -16214,7 +16220,9 @@ const registerFab = function() {\n\
 \n\
 \n\
  \n\
-        const refChanged = this.repo !== was.repo || this.ref !== was.ref;\n\
+\n\
+        const named = (ref) => ref || this.defaultBranch || 'main';\n\
+        const refChanged = this.repo !== was.repo || named(this.ref) !== named(was.ref);\n\
         const pathChanged = this.path !== was.path;\n\
         if (this.repo !== was.repo) this._scanForget();\n\
         if (refChanged) {\n\
@@ -17192,7 +17200,7 @@ const registerFab = function() {\n\
  \n\
  \n\
  \n\
-        if (this.viaToss) return this._offDefault(this.ref || 'main');\n\
+        if (this.viaToss) return this._offDefault(this.ref);\n\
  \n\
  \n\
 \n\
@@ -17324,7 +17332,7 @@ const registerFab = function() {\n\
           if (surface?.root?.isConnected) {\n\
             const s = this._resolveSubject(w.__tossSubject);\n\
             if (s && (s.repo || s.local)) {\n\
-              out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || 'main',\n\
+              out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || '',\n\
                 local: !!s.local, label: s.label || '', route: s.route || '', via: s.via || null,\n\
                 lib: this._inlineLib(surface, s) });\n\
             }\n\
@@ -17352,7 +17360,7 @@ const registerFab = function() {\n\
             let s = null;\n\
             try { s = this._resolveSubject(w.__tossSubject); } catch (e) {}\n\
             if (!s || !(s.repo || s.local)) break;\n\
-            out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || 'main',\n\
+            out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || '',\n\
                        local: !!s.local, label: s.label || '', route: s.route || '',\n\
                        via: s.via || null, named: false,\n\
                        lib: this._libOf(kid.win, (s.via && s.via.repo) || s.repo || '', (s.via && s.via.ref) || s.ref || 'main',\n\
@@ -17370,7 +17378,7 @@ const registerFab = function() {\n\
           const same = out.some(L => !L.sealed && L.repo === (own.repo || '')\n\
                                      && (L.path || '') === (own.path || ''));\n\
           if (!same) {\n\
-            out.push({ repo: own.repo || '', path: own.path || '', ref: own.ref || 'main',\n\
+            out.push({ repo: own.repo || '', path: own.path || '', ref: own.ref || '',\n\
                        local: !!own.local, label: own.label || '', route: own.route || '',\n\
                        via: own.via || null });\n\
           }\n\
@@ -17427,7 +17435,7 @@ const registerFab = function() {\n\
         this.layerIndex = i;\n\
         this.repo = L.repo || '';\n\
         this.path = L.path || '';\n\
-        this.ref = L.ref || 'main';\n\
+        this.ref = L.ref || '';\n\
         this.subjectLocal = !!L.local;\n\
         this.subjectLabel = L.label || '';\n\
         this.subjectRoute = L.route || '';\n\
@@ -31045,6 +31053,24 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 function registerMapAims() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapAims', function () {\n\
     const {\n\
       mapToolbar, mapChip, mapChipOn, mapChipOff,\n\
@@ -31213,6 +31239,22 @@ else document.addEventListener('alpine:init', registerMapAims);\n\
 \n\
  \n\
 function registerMapAttributes() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapAttributes', function () {\n\
     const {\n\
       tally, selRef, PROPS_VOCAB, mapStickGroup, mapToolbar, repoStrip, mapChip, mapChipOn, mapChipOff, openDetail, closeDetail,\n\
@@ -32541,6 +32583,27 @@ else document.addEventListener('alpine:init', registerMapComponents);\n\
 \n\
  \n\
 function registerMapContext() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapContext', function () {\n\
     const {\n\
       useRef, CTX_MANIFEST, CTX_TOPICS, mapPillStrip, mapToolbar, ctxPrivRef, CTX_HOOKS, tipOn, tipPanel, mapQuestionGrid,\n\
@@ -36053,6 +36116,20 @@ else document.addEventListener('alpine:init', registerMapKits);\n\
 \n\
  \n\
 function registerMapLifetimes() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapLifetimes', function () {\n\
     const { LT_DATA } = window.MapUi;\n\
 \n\
@@ -36522,6 +36599,27 @@ else document.addEventListener('alpine:init', registerMapLifetimes);\n\
 \n\
  \n\
 function registerMapModel() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapModel', function () {\n\
     const {\n\
       esc, UI_CODEBOOK, mapChip, mapChipOff, C, figureFrame,\n\
@@ -37655,6 +37753,22 @@ else document.addEventListener('alpine:init', registerMapOverview);\n\
 \n\
  \n\
 function registerMapPeeves() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapPeeves', function () {\n\
     const {\n\
       useRef, tally, treeOpener, mapToolbar, PEEVES_LIST, segBars, memo,\n\
@@ -40297,6 +40411,21 @@ else document.addEventListener('alpine:init', registerMapRegistries);\n\
 \n\
  \n\
 function registerMapRelations() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapRelations', function () {\n\
     const {\n\
       esc, PROPS_MANIFEST, PROPS_DECLS, tally, mapToolbar,\n\
@@ -40490,6 +40619,26 @@ else document.addEventListener('alpine:init', registerMapRelations);\n\
 \n\
 \n\
 function registerMapSet() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapSet', function () {\n\
     const {\n\
       PROPS_VOCAB, mapToolbar, MACHINES_CSV,\n\
@@ -44568,6 +44717,22 @@ else document.addEventListener('alpine:init', registerMapThemes);\n\
 \n\
  \n\
 function registerMapTools() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapTools', function () {\n\
     const {\n\
       esc, tally, PROPS_VOCAB, treeOpener, mapToolbar, mapChip, mapChipOn, mapChipOff, mapPillStrip,\n\
@@ -46723,6 +46888,25 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
 \n\
  \n\
 function registerMapViews() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapViews', function () {\n\
     const {\n\
       useRef, esc, tally, mapToolbar,\n\
@@ -57986,7 +58170,9 @@ document.addEventListener('alpine:init', function () {\n\
       async load() {\n\
         const repo = this.repo;\n\
         if (!repo || this.loading || this.loadedFor === repo) return;\n\
-        this.loading = true; this.error = '';\n\
+ \n\
+\n\
+        this.loading = true; this.error = ''; this.rows = []; this.loadedFor = '';\n\
         try {\n\
           const gh = this.ghFor(repo);\n\
           if (!gh) throw new Error('no GitHub client available');\n\
@@ -58002,11 +58188,14 @@ document.addEventListener('alpine:init', function () {\n\
             rows = (list || []).map(b => ({ name: b.name, ago: '', subject: '' }));\n\
             this.dated = false;\n\
           }\n\
-          this.rows = rows;\n\
-          this.loadedFor = repo;\n\
+          if (this.repo === repo) { this.rows = rows; this.loadedFor = repo; }\n\
         } catch (e) {\n\
           this.error = 'Could not list branches: ' + (e?.message || e);\n\
-        } finally { this.loading = false; }\n\
+        } finally {\n\
+          this.loading = false;\n\
+ \n\
+          if (this.$root?.isConnected && this.repo !== repo) this.load();\n\
+        }\n\
       },\n\
     };\n\
   });\n\
@@ -84738,7 +84927,8 @@ return (async () => {\n\
       repo: this.repo, at: new Date().toISOString(), duration: Date.now() - t0, query, variables: { owner, name, per: Math.min(per, max), depth },\n\
       raw: { repository: repo, ...(errors.length && { _errors: errors }) }, branches, sessions, capped,\n\
     };\n\
-    return { branches, sessions, capped };\n\
+\n\
+    return { branches, sessions, capped, ...(errors.length && { errors }) };\n\
   };\n\
 \n\
  \n\
@@ -85395,9 +85585,7 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
+ \n\
  \n\
  \n\
  \n\
@@ -85464,9 +85652,10 @@ return (async () => {\n\
  \n\
 \n\
  \n\
+  const undatedScan = (scan) => scan?.listCapped === null;\n\
   function needsScan(entry, pushedAt) {\n\
     const stored = entry?.scan;\n\
-    if (!stored?.branches?.length) return true;\n\
+    if (!stored?.branches?.length || undatedScan(stored)) return true;\n\
     const pushed = Date.parse(pushedAt || '');\n\
     const seen = Date.parse(stored.scannedAt || '');\n\
     if (!Number.isFinite(pushed) || !Number.isFinite(seen)) return true;\n\
@@ -85502,7 +85691,10 @@ return (async () => {\n\
       ? (await checks.probe(cfg.checks, checkReader(g, def))).map(c => (c.unread && factOf.get(JSON.stringify(c.check))) || c)\n\
       : [];\n\
     const [recentCommits, openPRs, branchPulls, branchWalk] = await Promise.all([\n\
-      g.commits(caps.recentCommits).catch(() => []),\n\
+ \n\
+\n\
+ \n\
+      g.commits(caps.recentCommits).catch(e => { if (e?.status === 409) return []; throw e; }),\n\
       g.pulls('open', 30).catch(() => null),\n\
  \n\
  \n\
@@ -85511,10 +85703,11 @@ return (async () => {\n\
       g.branchPulls(caps.prReach).catch(() => null),\n\
  \n\
  \n\
- \n\
-\n\
       g.branchesDatedSessions().catch(() => null),\n\
     ]);\n\
+\n\
+    const undated = !branchWalk || !!branchWalk.errors;\n\
+    if (undated && stored?.scan && !undatedScan(stored.scan)) throw new Error('its branches did not read');\n\
     const branchSessions = branchWalk?.sessions || {};\n\
  \n\
     const pulls = openPRs || stored?.openPRs || [];\n\
@@ -85702,6 +85895,7 @@ return (async () => {\n\
  \n\
  \n\
       ...(deep && counts ? {} : { partial: true }),\n\
+      ...(undated ? { undated: true } : {}),\n\
       ...(counts ? { counts } : {}),\n\
  \n\
 \n\
@@ -85713,13 +85907,14 @@ return (async () => {\n\
  \n\
 \n\
  \n\
+ \n\
       ...(deep && counts ? { scan: { scannedAt: new Date(now).toISOString(), cap: caps.scanCap,\n\
                              keep: caps.scanKeep,\n\
                              mainSha,\n\
                              scanned: counts.scanned, older: counts.older, truncated,\n\
                              pending: scanned.pending || 0,\n\
                              beyondHorizon: scanned.beyondHorizon || 0,\n\
-                             listCapped: branchWalk ? !!branchWalk.capped : null,\n\
+                             listCapped: undated ? null : !!branchWalk.capped,\n\
                              branches } } : {}),\n\
 \n\
 \n\
@@ -96567,7 +96762,7 @@ return (async () => {\n\
     const t = await window.FileIndex.readTree(gh, sha, { blobs: (p) => !!indexable(repo, p) });\n\
     let calls = t.calls || 1;\n\
     const entries = {};\n\
-    let fetched = 0, pending = 0;\n\
+    let fetched = 0, pending = 0, unread = 0, why = '';\n\
     for (const b of t.blobs || []) {\n\
       const kind = indexable(repo, b.path, b.size ?? null);\n\
       if (!kind) continue;\n\
@@ -96579,14 +96774,17 @@ return (async () => {\n\
       let text = null;\n\
       if (fetched < fetchCap) {\n\
         fetched++; calls++;\n\
-        text = await gh.get(b.path, { ref: sha }).then(r => r.text).catch(() => null);\n\
+        text = await gh.get(b.path, { ref: sha }).then(r => r.text)\n\
+          .catch(e => { unread++; why ||= e?.status ? 'GitHub answered ' + e.status : 'No answer'; return null; });\n\
       }\n\
       if (text == null) { pending++; if (o) entries[b.path] = o; continue; }\n\
       entries[b.path] = { blob, terms: termsOf(kind, text) };\n\
     }\n\
+\n\
+    if (unread) console.warn(`Content index: ${repo}: ${unread} not read, left for the next run. ${why}`);\n\
     const paths = Object.keys(entries);\n\
     return { sha, rules: RULES, read: READ, docs: paths.length, pending, kinds: countKinds(paths),\n\
-             shards: split(repo, entries, prev?.shards), calls, truncated: !!t.truncated };\n\
+             shards: split(repo, entries, prev?.shards), calls, unread, truncated: !!t.truncated };\n\
   }\n\
 \n\
   const list = (xs) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);\n\
@@ -101039,16 +101237,17 @@ return (async () => {\n\
   }\n\
 \n\
  \n\
+ \n\
 \n\
  \n\
   const SPENT = 'authorship budget';\n\
-  async function refresh(gh, head, previous, { refs = {}, budget = 20 } = {}) {\n\
-    let calls = 0;\n\
-    const request = async p => { if (calls >= budget) throw new Error(SPENT); calls++; return gh.req(p, { quiet: true }); };\n\
-    const detail = async (c, pending, ceiling = budget) => {\n\
+  async function refresh(gh, head, previous, { refs = {}, budget = 20, walkBudget = budget } = {}) {\n\
+    let calls = 0, most = walkBudget;\n\
+    const request = async p => { if (calls >= most) throw new Error(SPENT); calls++; return gh.req(p, { quiet: true }); };\n\
+    const detail = async (c, pending) => {\n\
       if ((c.parents || []).length > 1) return { done: { ...c, files: [] } };\n\
       const scan = pending || { sha: c.sha, next: 1, files: [], message: '', parents: c.parents || [] };\n\
-      while (calls < ceiling) {\n\
+      while (calls < most) {\n\
         const d = await request('commits/' + encodeURIComponent(scan.sha) + '?per_page=100&page=' + scan.next);\n\
         if (!Array.isArray(d.files)) throw new Error('authorship commit file page is unavailable');\n\
         scan.message = d.commit?.message || scan.message;\n\
@@ -101068,11 +101267,10 @@ return (async () => {\n\
     a.refs ||= {};\n\
  \n\
 \n\
-    if (a.main.sha && a.main.sha !== head && calls < budget) {\n\
+    if (a.main.sha && a.main.sha !== head) {\n\
       try {\n\
         const walk = a.main.walk || { base: a.main.sha, sha: head, next: 1, processed: 0, files: {} };\n\
-        const ceiling = Math.min(8, budget);\n\
-        while (calls < ceiling) {\n\
+        while (calls < most) {\n\
           if (!walk.commits?.length) {\n\
             const c = await request('compare/' + encodeURIComponent(walk.base) + '...' + encodeURIComponent(walk.sha)\n\
               + '?per_page=6&page=' + walk.next);\n\
@@ -101080,12 +101278,14 @@ return (async () => {\n\
             if (!Array.isArray(c.commits) || !Number.isInteger(c.total_commits)) throw new Error('authorship comparison is incomplete');\n\
             walk.commits = c.commits;\n\
             walk.total = c.total_commits;\n\
+\n\
+            if (c.ahead_by > c.total_commits) walk.partial = true;\n\
             walk.next++;\n\
             if (!walk.commits.length && walk.processed < walk.total) throw new Error('authorship comparison page is incomplete');\n\
             a.main.walk = walk;\n\
           }\n\
           if (walk.commits.length) {\n\
-            const read = await detail(walk.commits[0], a.main.scan, ceiling);\n\
+            const read = await detail(walk.commits[0], a.main.scan);\n\
             if (read.pending) { a.main.scan = read.pending; break; }\n\
             apply(walk.files, read.done, a.main.files);\n\
             if (read.done.partial) walk.partial = true;\n\
@@ -101111,9 +101311,10 @@ return (async () => {\n\
  \n\
 \n\
     if (a.main.sha !== head) return { authorship: a, calls };\n\
+    most = calls + budget;\n\
     const names = [...new Set([...Object.keys(a.refs), ...Object.keys(refs)])].sort();\n\
     const start = names.length ? (a.nextRef || 0) % names.length : 0;\n\
-    for (let i = 0; i < names.length && calls < budget; i++) {\n\
+    for (let i = 0; i < names.length && calls < most; i++) {\n\
       const at = (start + i) % names.length, ref = names[at];\n\
       a.nextRef = (at + 1) % names.length;\n\
       let old = a.refs[ref];\n\
@@ -101664,10 +101865,10 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-  async function crawlRepo(repo, headSha, { makeGH, prev = null, fetchCap = FETCH_CAP, refs = {}, authorBudget = 20 } = {}) {\n\
+  async function crawlRepo(repo, headSha, { makeGH, prev = null, fetchCap = FETCH_CAP, refs = {}, authorBudget = 20, authorWalk = authorBudget } = {}) {\n\
     if (!headSha) return prev ? { ...prev, carried: true } : null;\n\
     const gh = makeGH(repo);\n\
-    const authored = window.DocAuthors ? await window.DocAuthors.refresh(gh, headSha, prev?.authorship, { refs, budget: authorBudget }) : null;\n\
+    const authored = window.DocAuthors ? await window.DocAuthors.refresh(gh, headSha, prev?.authorship, { refs, budget: authorBudget, walkBudget: authorWalk }) : null;\n\
     const authorship = authored?.authorship || prev?.authorship;\n\
     if (prev?.sha === headSha && !prev.pending) return { ...prev, ...(authorship ? { authorship } : {}), calls: authored?.calls || 0,\n\
       carried: !authored?.calls && JSON.stringify(authorship) === JSON.stringify(prev.authorship) };\n\
@@ -101692,12 +101893,12 @@ return (async () => {\n\
       fetched++; calls++;\n\
       let words = null;\n\
       try { words = countWords((await gh.get(d.path, { ref: headSha })).text); }\n\
-      catch (e) { unread++; why ||= String(e?.message || e); }\n\
+      catch (e) { unread++; why ||= e?.status ? 'GitHub answered ' + e.status : 'No answer'; }\n\
       docs.push({ path: d.path, blob: b12, words });\n\
     }\n\
  \n\
     if (unread) console.warn(`Doc index: ${repo}: ${unread} not read, left for the next run. ${why}`);\n\
-    return { sha: headSha, at: new Date().toISOString(), truncated, calls, ...encode(docs), ...(authorship ? { authorship } : {}) };\n\
+    return { sha: headSha, at: new Date().toISOString(), truncated, calls, ...(unread && { unread }), ...encode(docs), ...(authorship ? { authorship } : {}) };\n\
   }\n\
 \n\
  \n\
@@ -113006,7 +113207,7 @@ window.FabData = {\n\
                 <template x-if=\"open && activeTab === 'data'\">\n\
                   <div data-fab-data data-at=\"fab-data\" class=\"p-3\" x-data=\"{ id: null, at: '', tabs: [], pick: null, m: null, f: null, wait: false, fresh: true, failed: false,\n\
                       bare: false, load() { if (typeof location === 'undefined') return; const { D, id, own, live } = this.dataSubject();\n\
-                        const q = new URLSearchParams(own ? location.search : ''), at = q.get('tab') || (id === 'program' && !q.get('program') ? 'all' : '');\n\
+                        const q = new URLSearchParams(own ? location.search : ''), at = q.get('tab') || (id === 'program' && !q.get('program') ? 'all' : own && id === 'map' ? window.__app?.mapTab || '' : '');\n\
                         if (id !== this.id || at !== this.at) { this.id = id; this.at = at; this.pick = null; }\n\
                         this.page = String(id || '').startsWith('page/');\n\
                         this.name = (this.page ? id.slice(5) + '.html' : q.get('view') || id || '') + (at ? ' / ' + at : '');\n\
@@ -113016,13 +113217,14 @@ window.FabData = {\n\
                         this.failed = !!D && !this.tabs.length && D.modelsFailed(); this.bare = !D || !this.tabs.length && D.modelsLoaded();\n\
                         const m = D ? D.modelFor(id, this.pick ?? at) : null;\n\
                         this.m = m; this.f = !m ? null : live ? D.fetched(m, undefined, id) : { sources: m.sources };\n\
-                        this.file = D && m ? D.modelFile(id) : ''; },\n\
+                        this.file = D && m ? D.modelFile(id, m.tab) : ''; },\n\
                       name: '', page: false, file: '',\n\
                       read(retry) { const { D } = this.dataSubject(); this.wait = true; this.failed = false;\n\
                         D.loadModels(null, { retry }).then(() => { this.wait = false; this.failed = D.modelsFailed(); }); },\n\
                       seen(a) { return a && Reflect.ownKeys(a).filter(k => /^(view|programName)$|Tab$/.test(String(k))).map(k => a[k]); },\n\
                       none() { return this.wait ? 'Reading the declared models.' : this.failed ? 'The declared models could not be read.' : !this.tabs.length ? 'No data model declared for this ' + (this.page ? 'page.' : 'view.') : (this.pick ?? this.at) ? 'No data model declared for this tab.' : 'This tab shows no rows.'; },\n\
                       icon(s) { return s.kind === 'endpoint' ? 'ph-plugs-connected' : s.kind === 'browser' ? 'ph-browser' : /[/*]$/.test(s.source) ? 'ph-folder' : 'ph-file'; },\n\
+                      label(t) { return t.label || (this.id === 'map' && window.MapTabs?.find(t.tab)?.n) || t.tab || 'list'; },\n\
                       shape() { return this.SHAPES[this.m?.shape] || this.SHAPES.collection; },\n\
                       SHAPES: {\n\
                         collection: { icon: 'ph-list-bullets', says: 'A list. Each row is', base: 'The rows come from', joined: 'Added to each row' },\n\
@@ -113050,7 +113252,7 @@ window.FabData = {\n\
                     <div x-show=\"tabs.length > 1\" class=\"flex gap-1 overflow-x-auto pb-1\" data-fab-data-tabs>\n\
                       <template x-for=\"t in tabs\" :key=\"t.tab\">\n\
                         <button type=\"button\" class=\"btn btn-xs max-sm:h-11 shrink-0 font-normal\" :class=\"m && t.tab === m.tab ? 'btn-neutral' : 'btn-ghost'\"\n\
-                                @click=\"pick = t.tab\" x-text=\"t.label || t.tab || 'list'\"></button>\n\
+                                @click=\"pick = t.tab\" x-text=\"label(t)\"></button>\n\
                       </template>\n\
                     </div>\n\
                     <template x-if=\"m\">\n\
@@ -127546,7 +127748,7 @@ window.FabTuck = {\n\
     for (const repo of members) {\n\
       const e = fetched[repo] || prev?.repos?.[repo];\n\
       if (!e) continue;\n\
-      const { carried, calls, ...keep } = e;\n\
+      const { carried, calls, unread, ...keep } = e;\n\
       repos[repo] = keep;\n\
     }\n\
     return { generatedAt: nowISO, folderCap: FOLDER_CAP, repos };\n\
@@ -162247,6 +162449,8 @@ window.ProgramTalk = {\n\
                                                        b.firstDate || '', (b.sessions || []).join(',') || b.session || '',\n\
                                                        (b.pages || []).join(','), pathsKey(b),\n\
                                                        ...(b.state ? [b.state] : [])]),\n\
+ \n\
+      ...(entry.scan?.listCapped === null ? { undated: true } : {}),\n\
 \n\
 \n\
  \n\
@@ -162384,11 +162588,11 @@ window.ProgramTalk = {\n\
 \n\
  \n\
 \n\
+\n\
  \n\
- \n\
-  function shardPlan(prev, next, listed) {\n\
+  function shardPlan(prev, next, listed, behind = []) {\n\
     const have = new Set(listed || []);\n\
-    const moved = new Set(changedRepos(prev, next));\n\
+    const moved = new Set([...changedRepos(prev, next), ...behind]);\n\
     const repos = Object.keys(next?.repos || {}).sort();\n\
     const want = new Set(repos.map(shardPath));\n\
     return {\n\
@@ -162402,15 +162606,39 @@ window.ProgramTalk = {\n\
 \n\
 \n\
  \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
   async function saveShards(reg, prev, next, { via = '', dryRun = false } = {}) {\n\
-    const listed = await reg.ls(SHARD_DIR, { ...(reg.constructor.FRESH || {}), ref: 'main' })\n\
-      .then(fs => fs.filter(f => f.type === 'file').map(f => f.path))\n\
+    const now = { ...(reg.constructor.FRESH || {}), ref: 'main' };\n\
+    const found = await reg.ls(SHARD_DIR, now)\n\
+      .then(fs => fs.filter(f => f.type === 'file'))\n\
       .catch(e => { if (e?.status === 404) return []; throw e; });\n\
-    const plan = shardPlan(prev, next, listed);\n\
-    if (!plan.write.length && !plan.remove.length) return null;\n\
-    if (dryRun) return plan;\n\
+    const shaAt = new Map(found.map(f => [f.path, f.sha]));\n\
+    const bytes = (doc, r) => new TextEncoder().encode(JSON.stringify(shardDoc(r, doc.repos[r])));\n\
+    const planFor = async (was, doc) => {\n\
+      const behind = [];\n\
+      for (const r of Object.keys(doc?.repos || {})) {\n\
+        const sha = shaAt.get(shardPath(r));\n\
+ \n\
+        if (sha && await reg.constructor.gitSha(bytes(doc, r)).catch(() => sha) !== sha) behind.push(r);\n\
+      }\n\
+      const plan = shardPlan(was, doc, found.map(f => f.path), behind);\n\
+      return plan.write.length || plan.remove.length ? plan : null;\n\
+    };\n\
+ \n\
+ \n\
+    const moved = changedRepos(prev, next).length;\n\
+    let doc = moved ? next : prev, plan = await planFor(prev, doc);\n\
+    if (plan && !moved) {\n\
+      doc = JSON.parse((await reg.get(CACHE_PATH, now)).text);\n\
+      plan = await planFor(doc, doc);\n\
+    }\n\
+    if (!plan || dryRun) return plan;\n\
     const files = [\n\
-      ...plan.write.map(r => ({ path: shardPath(r), bytes: new TextEncoder().encode(JSON.stringify(shardDoc(r, next.repos[r]))) })),\n\
+      ...plan.write.map(r => ({ path: shardPath(r), bytes: bytes(doc, r) })),\n\
       ...plan.remove.map(p => ({ path: p, sha: null })),\n\
     ];\n\
     await reg.commitFiles(files, { branch: 'main', message: 'Update activity cache (state/activity/)' + via });\n\
@@ -172149,8 +172377,8 @@ window.ShellCrawls = {\n\
               fetched[repo] = await window.ActivityCrawl.crawlRepo(repo, meta, now, {\n\
                 makeGH: (r, ref) => new window.GH({ token: window.TOKEN, repo: r, ref }),\n\
                 B: window.BranchStatus, checks: window.RepoChecks, cfg: configs[repo].config, deep, prev });\n\
- \n\
-              if (deep && fetched[repo]?.partial) failed.push(repo);\n\
+\n\
+              if ((deep && fetched[repo]?.partial) || fetched[repo]?.undated) failed.push(repo);\n\
             } catch (e) { this.crawlMissed(failed, repo, e); }\n\
             active.splice(active.indexOf(repo), 1); done++; tick();\n\
           }\n\
@@ -178700,7 +178928,7 @@ window.StageReader = {\n\
         if (!it || !this._rChan) return;\n\
         this._rChan.announce(it.local\n\
           ? { local: true, label: this._rName(n), route: 'stage' }\n\
-          : { repo: it.repo, ref: it.ref || 'main', path: it.path, route: 'stage' });\n\
+          : { repo: it.repo, ref: it.ref || '', path: it.path, route: 'stage' });\n\
       },\n\
 \n\
 \n\
@@ -190490,6 +190718,13 @@ window.StageTransform = {\n\
  \n\
 \n\
 \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
  \n\
 \n\
 \n\
@@ -190556,14 +190791,17 @@ window.StageTransform = {\n\
     const tabs = (Array.isArray(m.tabs) ? m.tabs : [m]).map(t => ({\n\
       tab: String(t?.tab || ''), label: String(t?.label || ''),\n\
       shape: MODEL_SHAPES.includes(t?.shape) ? t.shape : 'collection', row: String(t?.row || ''), key: String(t?.key || ''),\n\
+      file: String(t?.file || ''),\n\
       sources: [].concat(t?.sources || []).filter(s => s && s.source).map(s => ({\n\
         source: String(s.source), kind: MODEL_KINDS.includes(s.kind) ? s.kind : 'file',\n\
         role: MODEL_ROLES.includes(s.role) ? s.role : 'base',\n\
         on: String(s.on || ''), cache: String(s.cache || ''), note: String(s.note || ''),\n\
       })),\n\
     })).filter(t => t.row && t.sources.length);\n\
-    return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), tabs } : null;\n\
+    return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), part: !!m.part, tabs } : null;\n\
   };\n\
+\n\
+  const withPart = (m, part) => ({ ...m, tabs: [...m.tabs.filter(t => !part.tabs.some(x => x.tab === t.tab)), ...part.tabs] });\n\
   const normRefresh = (r) => ({ ...r, busy: false, kind: KINDS.includes(r.kind) ? r.kind : 're-read' });\n\
 \n\
 \n\
@@ -190683,7 +190921,11 @@ window.StageTransform = {\n\
     });\n\
     return { sources };\n\
   };\n\
-  const held = (id) => (id == null ? null : views.get(String(id))?.model || (built && built[String(id)]) || null);\n\
+  const held = (id) => {\n\
+    if (id == null) return null;\n\
+    const own = views.get(String(id))?.model || null, all = built?.[String(id)] || null;\n\
+    return own?.part && all ? withPart(all, own) : own || all;\n\
+  };\n\
 \n\
   const api = {\n\
     KINDS, SEARCH_KINDS, MODEL_SHAPES, MODEL_KINDS, MODEL_ROLES, RELOAD_MS,\n\
@@ -190692,7 +190934,10 @@ window.StageTransform = {\n\
       id = String(id || 'page');\n\
       const held = views.get(id) || { id, search: null, refresh: [], model: null, at: 0 };\n\
       if (entry.search !== undefined) held.search = normSearch(entry.search);\n\
-      if (entry.model !== undefined) held.model = normModel(entry.model);\n\
+      if (entry.model !== undefined) {\n\
+        const m = normModel(entry.model);\n\
+        held.model = m?.part && held.model?.part ? withPart(held.model, m) : m;\n\
+      }\n\
       for (const r of [].concat(entry.refresh || [])) {\n\
         if (!r || !r.label || typeof r.run !== 'function') continue;\n\
         const n = normRefresh(r);\n\
@@ -190749,6 +190994,7 @@ window.StageTransform = {\n\
  \n\
  \n\
  \n\
+ \n\
 \n\
     model(id = api.modelId()) { return held(id)?.tabs || []; },\n\
     modelFor(id = api.modelId(), tab = '') {\n\
@@ -190758,7 +191004,7 @@ window.StageTransform = {\n\
       const want = String(tab || '');\n\
       const exact = (t) => m.tabs.find(x => x.tab === t) || null;\n\
       if (want) return exact(want) || m.tabs.find(x => /^\\{.*\\}$/.test(x.tab)) || null;\n\
-      return m.default == null ? m.tabs[0] : exact(m.default);\n\
+      return m.default != null ? exact(m.default) : m.part ? null : m.tabs[0];\n\
     },\n\
 \n\
     fill(id, values) {\n\
@@ -190768,9 +191014,10 @@ window.StageTransform = {\n\
     },\n\
  \n\
  \n\
-    modelFile(id = api.modelId()) {\n\
+ \n\
+    modelFile(id = api.modelId(), tab = '') {\n\
       const page = String(id || '').match(/^page\\/(.+)$/);\n\
-      return page ? 'pages/' + page[1] + '.html' : (built?.[String(id)]?.file || '');\n\
+      return page ? 'pages/' + page[1] + '.html' : (built?.[String(id)]?.tabs.find(t => t.tab === tab)?.file || built?.[String(id)]?.file || '');\n\
     },\n\
  \n\
 \n\
@@ -206149,7 +206396,17 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/lists-view.js");
   await window.gh.load("alpineComponents/local-work.js");
   await window.gh.load("alpineComponents/looks.js");
+  await window.gh.load("alpineComponents/map-aims.js");
+  await window.gh.load("alpineComponents/map-attributes.js");
+  await window.gh.load("alpineComponents/map-context.js");
+  await window.gh.load("alpineComponents/map-lifetimes.js");
+  await window.gh.load("alpineComponents/map-model.js");
+  await window.gh.load("alpineComponents/map-peeves.js");
+  await window.gh.load("alpineComponents/map-relations.js");
+  await window.gh.load("alpineComponents/map-set.js");
   await window.gh.load("alpineComponents/map-tests.js");
+  await window.gh.load("alpineComponents/map-tools.js");
+  await window.gh.load("alpineComponents/map-views.js");
   await window.gh.load("alpineComponents/map.js");
   await window.gh.load("alpineComponents/matter-brief.js");
   await window.gh.load("alpineComponents/mention.js");

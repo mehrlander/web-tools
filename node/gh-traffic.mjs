@@ -7,6 +7,14 @@ import path from 'node:path';
 // keep only the tail of one run.
 export const NODE_ETAG_CAP = 2000;
 
+// An error's words for a log anyone can read, less the two kinds that carry
+// private text: a dropped connection names the path it asked for, and a JSON
+// error quotes the file.
+export function said(e) {
+  const words = String(e?.message || e);
+  return /^Network error on /.test(words) ? 'no answer from GitHub' : /\bJSON\b/.test(words) ? 'not JSON' : words;
+}
+
 export function installTrafficMeter({ caller = 'node', GH = null, etagCachePath = '', tallyOutPath = '', summaryPath = process.env.GITHUB_STEP_SUMMARY || '' } = {}) {
   const realFetch = globalThis.fetch;
   if (GH && GH.ETAG_CAP < NODE_ETAG_CAP) GH.ETAG_CAP = NODE_ETAG_CAP;
