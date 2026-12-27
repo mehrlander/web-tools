@@ -2375,16 +2375,16 @@
    "layer": "component",
    "family": "alpineComponents/matter-brief",
    "lines": 773,
-   "bytes": 55868,
+   "bytes": 56140,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 50317,
-     "gz": 14507
+     "raw": 50540,
+     "gz": 14571
     },
     "lib": {
-     "raw": 50317,
-     "gz": 14507
+     "raw": 50540,
+     "gz": 14571
     }
    },
    "reads": [
@@ -5517,16 +5517,16 @@
    "layer": "kit",
    "family": "shared:both",
    "lines": 245,
-   "bytes": 15192,
+   "bytes": 15230,
    "tests": 16,
    "bundle": {
     "app": {
-     "raw": 11499,
-     "gz": 3898
+     "raw": 11537,
+     "gz": 3915
     },
     "lib": {
-     "raw": 11499,
-     "gz": 3898
+     "raw": 11537,
+     "gz": 3915
     }
    },
    "reads": [
