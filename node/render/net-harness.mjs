@@ -1,8 +1,8 @@
 // The pieces netlog.mjs and hops.mjs share: the loopback static server over the
 // working tree, and the request route that answers CDN and same-repo API calls
-// from local files (cdn.mjs) and refuses every write to api.github.com. A
-// GraphQL read is the one non-GET cdn.mjs is asked about, so a run can never
-// write to any repo. A read cdn.mjs has no answer for is refused too, unless
+// from local files (cdn.mjs) and refuses every write to GitHub (isWrite,
+// cdn.mjs). A GraphQL read is the one non-GET cdn.mjs is asked about, so a run
+// can never write to any repo. A read cdn.mjs has no answer for is refused too, unless
 // SHOT_LIVE_API allows it (cdn.mjs's header), and is recorded as `blocked`.
 // Each request is recorded as { t, method, url, kind, bytes, type, status,
 // frame } in the array the caller passes. `bytes` counts the body
@@ -13,7 +13,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { resolveCdn, typeFor, siblingRoot } from './cdn.mjs';
+import { resolveCdn as answerFor, typeFor, siblingRoot, siblingAllowed, inside, isWrite } from './cdn.mjs';
 import { armTally, noteApi, watchPage } from './api-tally.mjs';
 
 const keepBody = (rec, body) => Object.defineProperty(rec, 'body', { value: body, enumerable: false });
@@ -24,8 +24,8 @@ export async function serveRepo(root) {
     try {
       const reqPath = decodeURIComponent(new URL(req.url, 'http://x').pathname);
       // A folder address serves its index.html, as GitHub Pages does (app/?view=…).
-      const fp = path.join(root, reqPath.endsWith('/') ? reqPath + 'index.html' : reqPath);
-      if (!fp.startsWith(root)) { res.writeHead(403).end(); return; }
+      const fp = inside(root, reqPath.endsWith('/') ? reqPath + 'index.html' : reqPath);
+      if (!fp) { res.writeHead(403).end(); return; }
       const body = await readFile(fp);
       res.writeHead(200, { 'Content-Type': typeFor(fp) });
       res.end(body);
@@ -33,6 +33,20 @@ export async function serveRepo(root) {
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   return { origin: `http://127.0.0.1:${server.address().port}`, close: () => server.close() };
+}
+
+/** Open an address, and throw when the page is not there: a 404 would be measured as a fast page. */
+export async function visit(page, url, options) {
+  const res = await page.goto(url, options);
+  if (res && res.status() >= 400) throw new Error(`the page answered ${res.status()}`);
+  return res;
+}
+
+/** The number an option was given, `least` or more. Anything else ends the run, which would otherwise measure nothing. */
+export function numberOf(name, value, least = 0) {
+  const n = String(value ?? '').trim() === '' ? NaN : Number(value);
+  if (!Number.isFinite(n) || n < least) { console.error(`${name} takes a number${least ? ` of ${least} or more` : ''}, not ${value}`); process.exit(2); }
+  return n;
 }
 
 /**
@@ -56,7 +70,7 @@ export async function newContext(browser, { token = '', viewport = { width: 1280
 // reads each file through cdn.mjs's sibling contents rule.
 export function siblingTree(url, root) {
   const m = /^https:\/\/api\.github\.com\/repos\/[^/]+\/([\w.-]+)\/git\/trees\/[^/?]+\?recursive=1$/.exec(url);
-  if (!m) return null;
+  if (!m || !siblingAllowed(m[1])) return null;
   const dir = siblingRoot(root, m[1]);
   if (dir === path.resolve(root) || !existsSync(path.join(dir, '.git'))) return null;
   const r = spawnSync('git', ['-C', dir, 'ls-files', '-z'], { encoding: 'utf8', maxBuffer: 256 << 20 });
@@ -66,19 +80,17 @@ export function siblingTree(url, root) {
 }
 
 /**
- * Route every request of `page` (or a context): loopback passes, writes to
- * api.github.com are answered 403 and marked WRITE-BLOCKED, the rest resolve
- * through cdn.mjs. Records into `reqs`, timed from `t0`. With `siblingTrees`,
+ * Route every request of `page` (or a context): loopback passes, a write to
+ * GitHub is answered 409 and marked WRITE-BLOCKED, the rest resolve through
+ * cdn.mjs with the page's own headers. Not 403: the app reads that as a bad
+ * token and opens its token view, as live-proxy.mjs explains. Records into `reqs`, timed from `t0`. With `siblingTrees`,
  * a sibling checkout's recursive tree is answered by siblingTree above. With
  * `live`, an api.github.com read no rule answered and SHOT_LIVE_API allowed is
  * handed to live(route, rec) instead of passing to the network
  * (route-audit.mjs, which sets the variable: the agent proxy or the machine's
- * own token, behind live-budget.mjs's guard). `writeStatus` is the status a
- * refused write gets (default 403); a run with a token seeded passes 409, since
- * the app reads a 403 as a bad token and opens its token view, as
- * live-proxy.mjs explains.
+ * own token, behind live-budget.mjs's guard).
  */
-export async function guardAndRecord(page, { origin, root, reqs, t0 = Date.now(), siblingTrees = false, live = null, writeStatus = 403 }) {
+export async function guardAndRecord(page, { origin, root, reqs, t0 = Date.now(), siblingTrees = false, live = null }) {
   armTally();
   watchPage(page);
   await page.route('**/*', route => {
@@ -90,10 +102,12 @@ export async function guardAndRecord(page, { origin, root, reqs, t0 = Date.now()
     reqs.push(rec);
     if (url.startsWith(origin)) { rec.kind = 'local'; return route.continue(); }
     let host = ''; try { host = new URL(url).host; } catch {}
-    if (host === 'api.github.com' && r.method() !== 'GET' && !(r.method() === 'POST' && /\/graphql/.test(url))) {
+    // An answer's form follows the headers the page sent, as in a screenshot.
+    const resolveCdn = (u, at, ref, more, post) => answerFor(u, at, ref, { ...r.headers(), ...more }, post);
+    if (isWrite(r)) {
       rec.kind = 'WRITE-BLOCKED';
       noteApi(url, 'blocked');
-      return route.fulfill({ status: writeStatus, contentType: 'application/json', body: '{"message":"blocked by harness"}' });
+      return route.fulfill({ status: 409, contentType: 'application/json', body: '{"message":"blocked by harness"}' });
     }
     const tree = siblingTrees && r.method() === 'GET' && siblingTree(url, root);
     if (tree) { noteApi(url, 'local'); rec.kind = 'fulfill'; rec.bytes = tree.length; keepBody(rec, tree); return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: tree }); }

@@ -9,6 +9,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { scratch, scratchRepo } from './scratch-git.mjs';
 
 const SCRIPT = join(repoRoot, 'python/doc-catalog.py');
 
@@ -75,4 +76,18 @@ test('a repo:path lookup prints that one row and no summary', () => {
   assert.equal(rows.length, 1);
   assert.equal(rows[0].role_by_path, 'record');
   assert.equal(err, '');
+});
+
+test('a manifest that does not parse, a file that is not there and an absent checkout are each said', () => {
+  const parent = scratch('doc-catalog-');
+  scratchRepo({ files: { '.web-tools.json': '{bad', 'README.md': 'x\n' }, at: join(parent, 'demo') });
+  const go = (...args) => spawnSync('python3', [SCRIPT, parent, '--repo', 'demo', ...args], { encoding: 'utf8' });
+  const broken = go();
+  assert.equal(broken.status, 1);
+  assert.match(broken.stdout, /README\.md/, 'the table is still written');
+  assert.match(broken.stderr, /demo\/\.web-tools\.json could not be read/);
+  assert.match(broken.stderr, /no checkout under .* of web-tools, /);
+  const gone = go('demo:nope.md');
+  assert.equal(gone.status, 2);
+  assert.match(gone.stderr, /demo:nope\.md names no file/);
 });

@@ -1975,6 +1975,23 @@ return (async () => {\n\
   }\n\
 \n\
  \n\
+ \n\
+ \n\
+ \n\
+ \n\
+  if (typeof document !== 'undefined' && !window.__scriptLinks) {\n\
+    window.__scriptLinks = true;\n\
+    document.addEventListener('click', (e) => {\n\
+      const a = e.composedPath().find((n) => n.localName === 'a'), href = a && (a.getAttribute('href') || a.getAttribute('xlink:href'));\n\
+      if (!href || a.getAttribute('draggable') === 'true') return;\n\
+      let to = ''; try { to = new URL(href, document.baseURI).protocol; } catch { return; }\n\
+      if (to !== 'javascript:') return;\n\
+      e.preventDefault();\n\
+      window.__note?.(new Error('The link is a script'), { where: 'gh-boot.js', why: 'A link in this page is not followed' });\n\
+    }, true);\n\
+  }\n\
+\n\
+ \n\
 \n\
 \n\
 \n\
