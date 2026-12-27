@@ -492,6 +492,7 @@ skills/hooks/machine-paths.py,the machine-path gate a repo's .githooks/commit-ms
 skills/hooks/mcp-fail-hint.sh,says what to do when an MCP tool is refused with -32003 requires approval,skills/hooks,22,hook:PostToolUseFailure,,,no,yes,no
 skills/hooks/merge-gate.py,"the merge gate: refuses a pull request's merge, by MCP or by gh api in Bash, while a documentation file it modifies has no cited owner approval",skills/hooks,300,hook:PreToolUse,,,no,no,yes
 skills/hooks/merge-method-guard.sh,,skills/hooks,84,hook:PreToolUse,,,no,no,yes
+skills/hooks/partial-fetches.py,"deletes, at the start of a cloud session, the tmp_pack_* files over an hour old that interrupted git fetches left in the workspace's checkouts, unless a git process that writes packs is running",skills/hooks,,,,,,,
 skills/hooks/pr_cache.py,,skills/hooks,79,argv,skills/hooks/doc-route.py;skills/hooks/pr-conflict-hint.py,skills/hooks/doc-route.py;skills/hooks/pr-conflict-hint.py,yes,no,yes
 skills/hooks/pr-conflict-hint.py,"tells the session, when the user submits a prompt, that its branch's open PR conflicts with its base (GitHub's mergeable_state dirty) and to merge the base in",skills/hooks,180,hook:UserPromptSubmit,,,no,no,yes
 skills/hooks/pr-subscribe-hint.sh,reminds the session to subscribe a just-created PR,skills/hooks,53,hook:PostToolUse,,,no,yes,no
