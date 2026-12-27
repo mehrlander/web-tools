@@ -100545,16 +100545,17 @@ return (async () => {\n\
   }\n\
 \n\
  \n\
+ \n\
 \n\
  \n\
   const SPENT = 'authorship budget';\n\
-  async function refresh(gh, head, previous, { refs = {}, budget = 20 } = {}) {\n\
-    let calls = 0;\n\
-    const request = async p => { if (calls >= budget) throw new Error(SPENT); calls++; return gh.req(p, { quiet: true }); };\n\
-    const detail = async (c, pending, ceiling = budget) => {\n\
+  async function refresh(gh, head, previous, { refs = {}, budget = 20, walkBudget = budget } = {}) {\n\
+    let calls = 0, most = walkBudget;\n\
+    const request = async p => { if (calls >= most) throw new Error(SPENT); calls++; return gh.req(p, { quiet: true }); };\n\
+    const detail = async (c, pending) => {\n\
       if ((c.parents || []).length > 1) return { done: { ...c, files: [] } };\n\
       const scan = pending || { sha: c.sha, next: 1, files: [], message: '', parents: c.parents || [] };\n\
-      while (calls < ceiling) {\n\
+      while (calls < most) {\n\
         const d = await request('commits/' + encodeURIComponent(scan.sha) + '?per_page=100&page=' + scan.next);\n\
         if (!Array.isArray(d.files)) throw new Error('authorship commit file page is unavailable');\n\
         scan.message = d.commit?.message || scan.message;\n\
@@ -100574,11 +100575,10 @@ return (async () => {\n\
     a.refs ||= {};\n\
  \n\
 \n\
-    if (a.main.sha && a.main.sha !== head && calls < budget) {\n\
+    if (a.main.sha && a.main.sha !== head) {\n\
       try {\n\
         const walk = a.main.walk || { base: a.main.sha, sha: head, next: 1, processed: 0, files: {} };\n\
-        const ceiling = Math.min(8, budget);\n\
-        while (calls < ceiling) {\n\
+        while (calls < most) {\n\
           if (!walk.commits?.length) {\n\
             const c = await request('compare/' + encodeURIComponent(walk.base) + '...' + encodeURIComponent(walk.sha)\n\
               + '?per_page=6&page=' + walk.next);\n\
@@ -100586,12 +100586,14 @@ return (async () => {\n\
             if (!Array.isArray(c.commits) || !Number.isInteger(c.total_commits)) throw new Error('authorship comparison is incomplete');\n\
             walk.commits = c.commits;\n\
             walk.total = c.total_commits;\n\
+\n\
+            if (c.ahead_by > c.total_commits) walk.partial = true;\n\
             walk.next++;\n\
             if (!walk.commits.length && walk.processed < walk.total) throw new Error('authorship comparison page is incomplete');\n\
             a.main.walk = walk;\n\
           }\n\
           if (walk.commits.length) {\n\
-            const read = await detail(walk.commits[0], a.main.scan, ceiling);\n\
+            const read = await detail(walk.commits[0], a.main.scan);\n\
             if (read.pending) { a.main.scan = read.pending; break; }\n\
             apply(walk.files, read.done, a.main.files);\n\
             if (read.done.partial) walk.partial = true;\n\
@@ -100617,9 +100619,10 @@ return (async () => {\n\
  \n\
 \n\
     if (a.main.sha !== head) return { authorship: a, calls };\n\
+    most = calls + budget;\n\
     const names = [...new Set([...Object.keys(a.refs), ...Object.keys(refs)])].sort();\n\
     const start = names.length ? (a.nextRef || 0) % names.length : 0;\n\
-    for (let i = 0; i < names.length && calls < budget; i++) {\n\
+    for (let i = 0; i < names.length && calls < most; i++) {\n\
       const at = (start + i) % names.length, ref = names[at];\n\
       a.nextRef = (at + 1) % names.length;\n\
       let old = a.refs[ref];\n\
@@ -101170,10 +101173,10 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-  async function crawlRepo(repo, headSha, { makeGH, prev = null, fetchCap = FETCH_CAP, refs = {}, authorBudget = 20 } = {}) {\n\
+  async function crawlRepo(repo, headSha, { makeGH, prev = null, fetchCap = FETCH_CAP, refs = {}, authorBudget = 20, authorWalk = authorBudget } = {}) {\n\
     if (!headSha) return prev ? { ...prev, carried: true } : null;\n\
     const gh = makeGH(repo);\n\
-    const authored = window.DocAuthors ? await window.DocAuthors.refresh(gh, headSha, prev?.authorship, { refs, budget: authorBudget }) : null;\n\
+    const authored = window.DocAuthors ? await window.DocAuthors.refresh(gh, headSha, prev?.authorship, { refs, budget: authorBudget, walkBudget: authorWalk }) : null;\n\
     const authorship = authored?.authorship || prev?.authorship;\n\
     if (prev?.sha === headSha && !prev.pending) return { ...prev, ...(authorship ? { authorship } : {}), calls: authored?.calls || 0,\n\
       carried: !authored?.calls && JSON.stringify(authorship) === JSON.stringify(prev.authorship) };\n\

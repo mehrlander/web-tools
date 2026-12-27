@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runLib } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { put, scratch, scratchRepo } from './scratch-git.mjs';
 import { seed, fold } from '../doc-authors-seed.mjs';
 
@@ -158,6 +159,24 @@ test('a bounded main walk pins its comparison across parallel histories until th
   assert.equal(three.authorship.main.sha, 'joined');
   assert.deepEqual(three.authorship.main.files['docs/shared.md'], ['claude', 'gemini']);
   assert.deepEqual(compared, ['compare/old...joined?per_page=6&page=1', 'compare/old...joined?per_page=6&page=2']);
+});
+
+test('a main walk goes to the head on its own allowance, and the held branches keep theirs', async () => {
+  const edited = { c59: 'docs/last.md', held: 'docs/held.md' };
+  const over = (total, ahead = total) => new (fakeGH({ answers: {
+    'compare/old...new': ({ query }) => ({ status: 'ahead', total_commits: total, ahead_by: ahead,
+      commits: Array.from({ length: total }, (_, i) => ({ sha: 'c' + i, parents: [{}] })).slice((query.page - 1) * 6).slice(0, 6) }),
+    'compare/new...held': { status: 'ahead', total_commits: 1, commits: [{ sha: 'held', parents: [{}] }] },
+    'commits/*': ({ path }) => ({ parents: [{}], commit: { message: message('codex') },
+      files: [{ filename: edited[path.split('/')[1]] || 'state/a.json', status: 'modified' }] }),
+  } }).GH)({ repo: 'me/tools' });
+  const prev = { version: 1, main: { sha: 'old', complete: true, files: {} }, refs: {} };
+  const { calls, authorship: { main, refs } } = await A.refresh(over(60), 'new', prev, { refs: { 'docs/docs': 'held' }, budget: 2, walkBudget: 70 });
+  assert.deepEqual(main, { sha: 'new', complete: true, files: { 'docs/last.md': ['codex'] } });
+  assert.deepEqual([refs['docs/docs'].sha, refs['docs/docs'].files], ['held', { 'docs/held.md': ['codex'] }]);
+  assert.equal(calls, 72, 'ten comparison pages and sixty commits, then the held branch');
+  const cut = await A.refresh(over(12, 20), 'new', prev);
+  assert.deepEqual([cut.authorship.main.sha, cut.authorship.main.complete], ['new', false], 'twelve listed of twenty is not the whole history');
 });
 
 test('local Git seeding covers documents alone, preserves Unicode rename lineage and fresh counts', () => {
