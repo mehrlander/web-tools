@@ -1,8 +1,8 @@
 // gh-transfer.js — the cross-repo copy methods on GH.prototype, and in
 // particular commitFiles, which lands a whole fileset as ONE commit through the
-// Git Data API where copyTo makes one commit per file through the Contents API.
+// Git Data API.
 //
-// getRaw, saveRaw, copyTo, createRef and createPull are here too. Each test runs the IIFE
+// getRaw, createRef and createPull are here too. Each test runs the IIFE
 // against a minimal GH stub that records every request, then reads that log to
 // prove the call SEQUENCE, which is the whole of what a Git Data write is: a
 // blob per file, one tree over the branch's current one, one commit, one ref
@@ -147,23 +147,16 @@ test('absent file payloads are still refused', async () => {
   }
 });
 
-test('transfer reads and writes preserve literal URL characters in file paths', async () => {
+test('getRaw preserves literal URL characters in file paths', async () => {
   const name = 'notes/A#B?C%2F & café.txt';
   const { gh, reqs } = makeGH({ contents: { [name]: { content: 'YQ==', sha: 's1', size: 1 } } });
   gh.ref = 'feature/copy#part&more+100%';
-  const file = await gh.getRaw(name);
-  await gh.saveRaw(name, file.content, 'copy', gh.ref);
-  const [read, write] = reqs;
-  for (const request of [read, write]) {
-    const url = new URL(request.path, 'https://api.github.com/');
-    assert.equal(decodeURIComponent(url.pathname), '/contents/' + name);
-    assert.equal(url.hash, '');
-  }
-  const readUrl = new URL(read.path, 'https://api.github.com/');
-  assert.equal(readUrl.searchParams.get('ref'), gh.ref);
-  assert.equal([...readUrl.searchParams].length, 1);
-  assert.equal(new URL(write.path, 'https://api.github.com/').search, '');
-  assert.equal(write.body.branch, gh.ref);
+  await gh.getRaw(name);
+  const url = new URL(reqs[0].path, 'https://api.github.com/');
+  assert.equal(decodeURIComponent(url.pathname), '/contents/' + name);
+  assert.equal(url.hash, '');
+  assert.equal(url.searchParams.get('ref'), gh.ref);
+  assert.equal([...url.searchParams].length, 1);
 });
 
 test('reserved branch characters survive commit retries and ref creation', async () => {
@@ -181,38 +174,6 @@ test('reserved branch characters survive commit retries and ref creation', async
     assert.ok(url.pathname.includes('/feature/'), 'branch separators remain path separators');
   }
   assert.equal(reqs.find(r => r.path === 'git/refs').body.ref, 'refs/heads/next#branch');
-});
-
-test('saveRaw refreshes a conflicting file SHA without changing the client ref', async () => {
-  const { gh, reqs } = makeGH();
-  Object.defineProperty(gh, 'ref', {
-    get() { return this._ref; },
-    set(value) { this._ref = value; this._pinned = true; this._pathsOnly = false; },
-  });
-  gh.ref = 'preview';
-  gh._pinned = false;
-  gh._pathsOnly = true;
-  const request = gh.req;
-  let writes = 0;
-  gh.req = async function(p, opts = {}) {
-    if (opts.method === 'PUT') {
-      writes++;
-      if (writes === 1) throw Object.assign(new Error('stale SHA'), { status: 409 });
-      assert.equal(JSON.parse(opts.body).sha, 'fresh-sha');
-    } else if (p.startsWith('contents/')) {
-      reqs.push({ path: p, opts });
-      return { content: '', sha: opts.cache === 'no-store' ? 'fresh-sha' : 'stale-sha', size: 0 };
-    }
-    return request.call(this, p, opts);
-  };
-  await gh.saveRaw('empty.txt', '', 'truncate', 'target');
-  assert.equal(writes, 2);
-  const recovery = reqs.find(r => r.opts.cache === 'no-store');
-  assert.ok(recovery, 'a recovery read bypasses the browser HTTP cache');
-  assert.equal(new URL(recovery.path, 'https://api.github.com/').searchParams.get('ref'), 'target');
-  assert.equal(gh.ref, 'preview');
-  assert.equal(gh._pinned, false);
-  assert.equal(gh._pathsOnly, true);
 });
 
 test('a branch that moved mid-upload rebuilds on the new tip rather than clobbering it', async () => {
@@ -263,22 +224,6 @@ test('an empty fileset is refused rather than committed as nothing', async () =>
   const { gh, reqs } = makeGH();
   await assert.rejects(() => gh.commitFiles([], { branch: 'main' }), /at least one file/);
   assert.equal(reqs.length, 0);
-});
-
-test('copyTo still makes one commit per file, which is the other route', async () => {
-  const { gh, reqs } = makeGH({ contents: { 'a.txt': { content: 'YQ==', sha: 's1', size: 1 },
-                                            'b.txt': { content: 'Yg==', sha: 's2', size: 1 } } });
-  const res = await gh.copyTo({ repo: 'me/other', dir: 'pkg' }, ['a.txt', 'b.txt']);
-  assert.deepEqual(res.map(r => [r.path, r.to, r.status]),
-    [['a.txt', 'pkg/a.txt', 'ok'], ['b.txt', 'pkg/b.txt', 'ok']]);
-  assert.equal(reqs.filter(r => r.method === 'PUT').length, 2, 'two PUTs, so two commits');
-});
-
-test('copyTo reports a file it could not read and keeps going', async () => {
-  const { gh } = makeGH({ contents: { 'b.txt': { content: 'Yg==', sha: 's2', size: 1 } } });
-  const res = await gh.copyTo({ repo: 'me/other' }, ['gone.txt', 'b.txt']);
-  assert.equal(res[0].status, 'error');
-  assert.equal(res[1].status, 'ok', 'one failure does not abort the batch');
 });
 
 // ── getRaw over the Contents API's cap ──────────────────────────────────────
