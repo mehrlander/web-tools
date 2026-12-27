@@ -67,15 +67,7 @@ test('questions and the latest progress entry come from their sections', () => {
   assert.equal(R.parse('x.md', rec('x', 'open', '', '## Progress log\n')).questions, null);
 });
 
-test('order puts seeds first, then draft, open, closed and dropped', () => {
-  const rows = [
-    R.parse('a.md', rec('a', 'dropped', 'p', '')), R.parse('b.md', rec('b', 'open', '', '')),
-    R.parse('c.md', rec('c', 'closed', 'q', '')), R.parse('d.md', rec('d', 'open', 'p', '')),
-    R.parse('e.md', rec('e', 'draft', 'p', '')), R.parse('f.md', rec('f', 'seed', '', '')),
-  ];
-  const g = R.order(rows);
-  assert.deepEqual(g.map((x) => x.status), ['seed', 'draft', 'open', 'closed', 'dropped']);
-  assert.deepEqual(g[2].rows.map((r) => r.id).sort(), ['b', 'd']);
+test('siblingId names a record of inquiries/ and nothing else', () => {
   assert.equal(R.siblingId('inquiries/b-222222.md'), 'b-222222');
   assert.equal(R.siblingId('tracker/inquiries/b-222222.md'), 'b-222222');
   assert.equal(R.siblingId('inquiries/materials/b-222222.md'), '');
@@ -88,16 +80,16 @@ test('a row is named by its name: key, else its id without the suffix', () => {
   assert.equal(R.parse('a-111111.md', named).name, 'short handle');
 });
 
-test('callIds reads both link forms; inside a status the latest action sorts first', () => {
+test('callIds reads both link forms; the latest action sorts first', () => {
   const body = 'See [⚖️ one](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/fb0a43c1-default-read.json)'
     + ' and [two](https://mehrlander.github.io/web-tools/pages/session.html#id=28cc5a0f&user-call=inquiry-taken).';
   assert.deepEqual(R.callIds(body), ['28cc5a0f-inquiry-taken', 'fb0a43c1-default-read']);
   const older = R.parse('o.md', rec('o', 'open', 'p', body).replace('opened: 2026-12-01', 'opened: 2026-11-01'));
   const newer = R.parse('n.md', rec('n', 'open', 'q', ''));
   assert.deepEqual(older.calls, ['28cc5a0f-inquiry-taken', 'fb0a43c1-default-read']);
-  assert.deepEqual(R.order([older, newer])[0].rows.map((r) => r.id), ['n', 'o'], 'no log: the opening date stands in');
+  assert.deepEqual(R.byAction([older, newer]).map((r) => r.id), ['n', 'o'], 'no log: the opening date stands in');
   older.latest = { date: '2026-12-02', line: 'Next: x.' };
-  assert.deepEqual(R.order([older, newer])[0].rows.map((r) => r.id), ['o', 'n'], 'a later log entry moves a record up');
+  assert.deepEqual(R.byAction([older, newer]).map((r) => r.id), ['o', 'n'], 'a later log entry moves a record up');
 });
 
 test('a record\'s subject: names one view or page, read for its label', () => {
@@ -110,7 +102,7 @@ test('a record\'s subject: names one view or page, read for its label', () => {
   assert.equal(R.parse('t.md', rec('t', 'open', '', '')).subject, '');
 });
 
-test('byAction sorts by latest action as order() does inside a status', () => {
+test('byAction sorts by latest action', () => {
   const a = R.parse('a.md', rec('a', 'closed', '', '## Progress log\n\n- 2026-12-03: late.'));
   const b = R.parse('b.md', rec('b', 'open', '', '## Progress log\n\n- 2026-12-02: early.'));
   assert.deepEqual(R.byAction([b, a]).map((r) => r.id), ['a', 'b']);

@@ -44,7 +44,6 @@ test('paths group by folder, and a folder over the cap is stored as its count', 
   assert.deepEqual(dirs, { '': ['README.md'], big: 3, lib: ['a.js', 'b.js'] });
   assert.equal(files, 3);
   assert.equal(collapsed, 1);
-  assert.deepEqual(F.paths({ dirs }).sort(), ['README.md', 'lib/a.js', 'lib/b.js']);
 });
 
 test('an untruncated tree is one call', async () => {

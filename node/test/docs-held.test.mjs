@@ -571,7 +571,7 @@ test('Docs facets support exclusion filtering, badges, and keeping filtered ungr
   assert.ok(!data.filteredUngrouped().includes('repo'));
 });
 
-test('readLanded() flushes landed and spots in batches while keeping results and cache intact', async () => {
+test('readLanded() flushes landed in batches while keeping results and cache intact', async () => {
   const extra = Array.from({ length: 6 }, (_, i) => call(`batch-${i}`, `mehrlander/web-tools:docs/batch-${i}.md`, {
     edits: [{ from: `old-${i}`, to: `new-${i}` }],
   }));
@@ -588,48 +588,38 @@ test('readLanded() flushes landed and spots in batches while keeping results and
     }
     async req() { throw new Error('no'); }
   };
-  let INDEX, landedUpdates = 0, spotsUpdates = 0;
+  let INDEX, landedUpdates = 0;
   const stopLanded = Alpine.watch(() => data.landed, () => { landedUpdates++; });
-  const stopSpots = Alpine.watch(() => data.spots, () => { spotsUpdates++; });
   try {
     data.calls = extra;
     data.landed = {};
-    data.spots = {};
     INDEX = { repos: { 'mehrlander/web-tools': { dirs: { docs: Object.fromEntries(extra.map((_, i) => [`batch-${i}.md`, [3, 'sha' + i]])) } } } };
     await data.readDocIndex(true);
     window.localStorage.removeItem('web-tools:docs-held:landed');
     // Reset update counters after clearing.
     await tick(1);
     landedUpdates = 0;
-    spotsUpdates = 0;
 
     await data.readLanded(true);
     await tick(1);
 
-    assert.equal(spotsUpdates, 1, 'six documents flushed spots once instead of six times');
     assert.equal(landedUpdates, 0, 'unlanded edits left landed untouched');
-    for (let i = 0; i < 6; i++) {
-      assert.ok(Array.isArray(data.spots[`batch-${i}`]), `spots kept for batch-${i}`);
-    }
 
     // Now simulate all 6 edits already landed on main.
     for (let i = 0; i < 6; i++) texts[`docs/batch-${i}.md`] = `before new-${i} after`;
     landedUpdates = 0;
-    spotsUpdates = 0;
     await data.readLanded(true);
     await tick(1);
 
     assert.equal(landedUpdates, 1, 'six landed documents flushed landed once instead of six times');
-    assert.equal(spotsUpdates, 1, 'six landed documents flushed spots once instead of six times');
     for (let i = 0; i < 6; i++) {
       assert.deepEqual(Array.from(data.landed[`batch-${i}`]), [0], `landed index kept for batch-${i}`);
     }
     const kept = JSON.parse(window.localStorage.getItem('web-tools:docs-held:landed'));
-    assert.deepEqual(kept['mehrlander/web-tools:docs/batch-5.md'], { sha: 'sha5', calls: { 'batch-5': [0] }, spots: { 'batch-5': [] } });
+    assert.deepEqual(kept['mehrlander/web-tools:docs/batch-5.md'], { sha: 'sha5', calls: { 'batch-5': [0] } });
     assert.equal(Object.keys(kept).length, 6);
   } finally {
     stopLanded();
-    stopSpots();
     data.calls = origCalls;
     window.GH = origGH;
     await data.load(true);
