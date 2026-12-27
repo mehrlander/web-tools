@@ -199,3 +199,19 @@ test('the Research row lists the studies the record links, with each one\'s ques
   assert.ok(row('research/loose.md').querySelector('[aria-label="not declared"]'));
   m.done();
 });
+
+test('a record with no questions keeps its Next in one line at the frame\'s foot, and its dates with its parts', async () => {
+  gh.files[AT + 'inquiries/seed-def456.md'] = RECORD.replace('A sample inquiry', 'A seed').replace(/## Questions[\s\S]*?(?=## Related)/, '## Prior discussion\n\nWhat was said.\n\n');
+  const m = await card({ id: 'seed-def456' });
+  assert.ok(m.data.solo());
+  const line = part(m, 'next-line');
+  assert.match(line.textContent, /Next\s+.*Owner[\s\S]*Answers/);
+  assert.equal(line.nextElementSibling, part(m, 'next'), 'the whole of it follows, and covers the line');
+  assert.match(part(m, 'parts').textContent, /12\/01/);
+  const frame = part(m, 'frame'); let to = null;
+  frame.scrollTo = (o) => { to = o.top; };
+  line.querySelector('button').click();
+  assert.equal(to, frame.scrollHeight, 'a tap goes to the end');
+  const asks = await card();
+  assert.equal(part(asks, 'next-line'), null, 'a record with questions keeps Next in view as it is');
+});
