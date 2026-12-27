@@ -692,7 +692,7 @@ test('the name cell marks a launched session, and only a launched one', () => {
     const marked = name(cell(launched, title));
     assert.match(marked, /data-session-launched-mark/);
     assert.match(marked, /ph-robot/);
-    assert.match(marked, /data-title-tip="Launched by another Claude session"/);
+    assert.match(marked, /data-title-tip="Started by another session"/);
     assert.doesNotMatch(name(cell(own, title)), /ph-robot/, 'an owner session is not marked');
   }
   assert.ok(name(cell(launched, '')).includes('bot00001'), 'an unnamed row still shows its id');

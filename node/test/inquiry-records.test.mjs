@@ -149,3 +149,13 @@ test('a title quoted for YAML reads without its quotes, and a quoted word inside
   assert.equal(title('A "New" badge on app material'), 'A "New" badge on app material');
   assert.equal(title('"New" and "Old"'), '"New" and "Old"');
 });
+
+test('"Pick up here" is a Next, and what it opens is kept as the lead of a Next that follows', () => {
+  const rec = R.read('---\nid: x-aaaaaa\n---\n# X\n\n## Progress log\n\n'
+    + '- 2026-12-26 03:40Z (Pepys standing session): wrote it. Pick up here: the owner says what to keep. Next: the owner answers those two points.\n'
+    + '- 2026-12-27 00:35Z (Pepys standing session): did more. Pick up here, each on a yes: (1) complete the account.\n');
+  assert.equal(rec.log[0].lead, 'the owner says what to keep.');
+  assert.equal(rec.log[0].next, 'the owner answers those two points.');
+  assert.equal(rec.next.next, '(1) complete the account.');
+  assert.equal(rec.log[1].by, 'Pepys');
+});

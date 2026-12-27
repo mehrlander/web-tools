@@ -254,7 +254,9 @@ test('by branch, one group per repo@branch, largest first, the sort kept inside,
   assert.equal(data.groups.find((g) => g.label === 'some-feature').pr?.number, 30, 'the branch\'s own pull request');
   data.sort = 'small';
   await tick();
-  assert.deepEqual(Array.from(data.groups[0].rows, (r) => r.id), ['c2', 'c7', 'c6'], 'smallest change first within the group');
+  const sized = data.groups.map((g) => g.rows.reduce((n, r) => n + data.sizeOf(r), 0));
+  assert.deepEqual([...sized], [...sized].sort((a, b) => (a === b ? 0 : a - b)), 'lightest group first');
+  assert.deepEqual(Array.from(data.groups.find((g) => g.label === 'docs-old-topic').rows, (r) => r.id), ['c2', 'c7', 'c6'], 'smallest change first within the group');
   data.sort = 'new';
   await tick();
 });

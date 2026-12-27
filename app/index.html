@@ -1679,7 +1679,8 @@ function app(){
   propsCall: recordOf(new URLSearchParams(location.search), 'props', ''),
   propsSession: '', propsRole: '', propsGroup: '', propsMatter: '',
   propsPicks: { in: '', watch: '', author: '' },
-  propsCount: 0,   // held documents, once the tab has read them; its count
+  propsCount: 0,   // doc holds, once the tab has read them; its count
+  propsTip: '',    // the holds and the documents they are on
   tendingSeen: false,
   // The Code view (lib/alpineComponents/code-map.js, host 'view'): the code map
   // of source files, scripts and hooks. Mounted on the first visit and kept.
