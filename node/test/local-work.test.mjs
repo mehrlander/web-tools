@@ -130,7 +130,7 @@ test('a loaded observation mounts checkout rows and survives a failed refresh', 
   browser.close();
 });
 
-test('worktrees with work to attend to open with their repository, and fold on toggle', async () => {
+test('a folded repository keeps the worktrees with work to attend to, and shows the rest on toggle or filter', async () => {
   const {window: browser} = makeWindow({html:'<div id="local" x-data="localWork()"></div>'});
   const payload = {
     schema: 1,
@@ -185,8 +185,8 @@ test('worktrees with work to attend to open with their repository, and fold on t
 
   const worktreesContainer = host.querySelector('[data-slot="worktrees"]');
   assert.ok(worktreesContainer);
-  assert.equal(worktreesContainer.style.display, '', 'a worktree with uncommitted work starts in view');
-  assert.equal(data.isExpanded(data.groups[1]), false, 'a repository with nothing to attend to starts folded');
+  const shown = () => worktreesContainer.querySelectorAll('article').length;
+  assert.equal(shown(), 1, 'folded, only the worktree with uncommitted work shows');
   assert.ok(host.querySelector('[data-part=update-held][aria-label="Automatic update held: folder has local changes"]'), 'a held update is a mark that names its reason');
   assert.ok(host.querySelector('a[href="https://github.com/fixture/alpha/pull/42"]'), 'valid PR URL renders as link');
   assert.equal(host.querySelector('a[href^="javascript:"]'), null, 'invalid PR URL is rejected');
@@ -194,17 +194,15 @@ test('worktrees with work to attend to open with their repository, and fold on t
   assert.equal(browser.LocalWork.groups([{ path: 'a' }, { path: 'b' }]).length, 2, 'checkouts of no repository are not one group');
 
   const toggle = host.querySelector('button[aria-expanded]');
-  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
   toggle.click();
   await tick(2);
-  assert.equal(worktreesContainer.style.display, 'none', 'clicking the toggle folds the worktrees');
-  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(shown(), 2, 'clicking the toggle shows every worktree');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
 
   toggle.click();
   await tick(2);
-  assert.equal(worktreesContainer.style.display, '', 'clicking it again opens them');
-  toggle.click();
-  await tick(2);
+  assert.equal(shown(), 1, 'clicking it again folds the rest away');
 
   data.stateFilter = 'changes';
   await tick(2);
@@ -215,10 +213,10 @@ test('worktrees with work to attend to open with their repository, and fold on t
   await tick(2);
   assert.equal(data.groups.length, 1);
   assert.equal(data.groups[0].others.length, 2);
-  assert.equal(worktreesContainer.style.display, '', 'matching query auto-expands secondary worktrees');
+  assert.equal(shown(), 2, 'a matching query shows every worktree');
   data.activityQuery = '';
   await tick(2);
-  assert.equal(worktreesContainer.style.display, 'none', 'clearing query restores collapsed state');
+  assert.equal(shown(), 1, 'clearing the query folds it again');
   browser.close();
 });
 
