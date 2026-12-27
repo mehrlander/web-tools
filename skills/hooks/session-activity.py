@@ -265,9 +265,10 @@ def main():
                 staged = capture(payload, os.environ)
                 if staged:
                     launch(*staged)
-    except Exception:
+    except Exception as e:
         # Telemetry must never block a prompt or inject context into the conversation.
-        pass
+        import hook_log
+        hook_log.note("session-activity", e)
 
 
 if __name__ == "__main__":

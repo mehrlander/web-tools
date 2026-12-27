@@ -429,8 +429,9 @@ def main(argv):
             context = context_line(held) if held and source != "compact" else ""
             if context:
                 print(context)
-    except Exception:  # a hook never fails into the session
-        pass
+    except Exception as e:  # a hook never fails into the session
+        import hook_log
+        hook_log.note("standing-sessions", e)
     return 0
 
 

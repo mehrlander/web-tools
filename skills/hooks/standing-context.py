@@ -169,8 +169,9 @@ def main(argv):
         text = printed(row, n, ss, root) if row else ""
         if text:
             print(text)
-    except Exception:  # a hook never fails into the session
-        pass
+    except Exception as e:  # a hook never fails into the session
+        import hook_log
+        hook_log.note("standing-context", e)
     return 0
 
 

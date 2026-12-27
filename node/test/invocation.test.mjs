@@ -116,6 +116,13 @@ test('a pattern narrows an ordinary word: tend only at the start', () => within(
   assert.match(context(run(dir, { prompt: 'tend the workspace' })), /tend: Tend\./);
 }));
 
+test('a match written as one phrase is that phrase, not its letters', () => {
+  const dir = root({ items: [{ id: 'a', text: 'dish', note: 'A briefing.', match: 'give me the dish' }] });
+  assert.equal(run(dir, { prompt: 'zebra' }), '');
+  assert.match(context(run(dir, { prompt: 'Give me the dish on it' })), /dish: A briefing\./);
+  rmSync(dir, { recursive: true, force: true });
+});
+
 test('a named skill adds its SKILL.md text without frontmatter', () => within(dir => {
   const msg = context(run(dir, { prompt: 'a writing sprint on this' }));
   assert.ok(msg.includes('The writing-sprint skill governs writing sprint. Its text:\n\n' + SPRINT));
