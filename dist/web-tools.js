@@ -11411,10 +11411,12 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
-\n\
+ \n\
+ \n\
   const addressRecord = (view, legacy) => {\n\
-    const p = new URLSearchParams(location.search);\n\
-    const own = p.get('view') === view && !(view === 'sessions' && ['repos', 'compactions'].includes(p.get('tab') || p.get('lens')));\n\
+    const p = new URLSearchParams(location.search), here = p.get('view') === view;\n\
+    if (view === 'sessions' && !here) return '';\n\
+    const own = here && !(view === 'sessions' && ['repos', 'compactions'].includes(p.get('tab') || p.get('lens')));\n\
     return (own && p.get('item')) || p.get(legacy) || '';\n\
   };\n\
 \n\
@@ -24938,6 +24940,8 @@ document.addEventListener('alpine:init', function () {\n\
       }\n\
       this.markWaiting();\n\
       this.redraw();\n\
+\n\
+      for (const el of document.querySelectorAll('[data-calls-for]')) this.paintCalls(el.dataset.callsFor);\n\
     },\n\
 \n\
  \n\
@@ -25270,12 +25274,15 @@ document.addEventListener('alpine:init', function () {\n\
                            String(c.addresses || '').trim());\n\
     },\n\
 \n\
+\n\
     paintCalls(id) {\n\
       const r = this.rowOf(id);\n\
       if (!r) return;\n\
+      const html = this.callsPanel(r);\n\
       for (const el of document.querySelectorAll('[data-calls-for=\"' + CSS.escape(id) + '\"]')) {\n\
-        el.innerHTML = this.callsPanel(r);\n\
-        el.hidden = !el.innerHTML;\n\
+        if (el.__calls !== html) { el.innerHTML = el.__calls = html; el.hidden = !html; }\n\
+        const { opts } = window.Alpine.$data(el.nextElementSibling);\n\
+        if (opts) opts.headHtml = this.briefHead(r);\n\
       }\n\
     },\n\
 \n\
@@ -25662,8 +25669,8 @@ document.addEventListener('alpine:init', function () {\n\
       const calls = document.createElement('div');\n\
       calls.dataset.callsFor = id;\n\
       calls.className = 'mb-2 max-sm:px-[10px]';\n\
-      calls.innerHTML = this.callsPanel(r);\n\
-      calls.hidden = !calls.innerHTML;\n\
+      calls.innerHTML = calls.__calls = this.callsPanel(r);\n\
+      calls.hidden = !calls.__calls;\n\
       this.loadClosed(r);\n\
       const slot = document.createElement('div');\n\
       slot.className = 'flex min-w-0 flex-col';\n\
@@ -25692,6 +25699,7 @@ document.addEventListener('alpine:init', function () {\n\
         this._swiper?.pick(sib, 'follow');\n\
       }, true);\n\
     },\n\
+    briefHead(r) { return [this.callBadge(r, true), this.subjectFlair(r), this.pageLink(r, true)].filter(Boolean).join(''); },\n\
  \n\
 \n\
  \n\
@@ -25699,7 +25707,7 @@ document.addEventListener('alpine:init', function () {\n\
       return {\n\
         id: r.id, text: TEXT.get(r.id), repo: this.registry(), ref: 'main', path: r.file, inView: true,\n\
         shared: { textOf: (id) => TEXT.get(id), callOf: (id) => CALLS.get(id) },\n\
-        headHtml: [this.callBadge(r, true), this.subjectFlair(r), this.pageLink(r, true)].filter(Boolean).join(''),\n\
+        headHtml: this.briefHead(r),\n\
         reader: (box, text) => this.readRecord(box, r, text),\n\
         mark: (name, tip) => (this.progs[name] ? this.programMark(name, 'size-5', tip) : ''),\n\
       };\n\
@@ -26367,6 +26375,8 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
       const sized = new ResizeObserver(again), styled = new MutationObserver(again);\n\
       sized.observe(root); sized.observe(document.body);\n\
+\n\
+      for (let above = root.previousElementSibling; above; above = above.previousElementSibling) sized.observe(above);\n\
       styled.observe(document.body, { attributes: true, attributeFilter: ['style'] });\n\
       off.push(() => { sized.disconnect(); styled.disconnect(); cancelAnimationFrame(frame); clearTimeout(seenTimer); });\n\
       on('resize', again);\n\
@@ -27267,6 +27277,10 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
     const rowMeta = 'flex items-center gap-x-1.5 text-sm text-base-content/60';\n\
+ \n\
+\n\
+    const dueField = (then = '') => `:value=\"it.due || ''\" @pointerdown=\"$el._typed = false\" @keydown=\"$el._typed ||= !$event.altKey && /^(\\\\d|Backspace|Delete|Arrow(Up|Down))$/.test($event.key)\" @keydown.enter.prevent=\"$el.blur()\"\n\
+                                 @change=\"if (duePicked($el)) { dueFrom(it, $el)${then} }\" @blur=\"dueFrom(it, $el)${then}; $el._typed = false\"`;\n\
     const rowCount = 'flex w-8 shrink-0 items-center justify-end gap-0.5 tabular-nums';\n\
     const rowAge = 'w-9 shrink-0 text-right tabular-nums';\n\
 \n\
@@ -27862,7 +27876,7 @@ document.addEventListener('alpine:init', function() {\n\
                         <span x-show=\"it.due\" class=\"p-2 -my-2 -mx-0.5 rounded-md relative shrink-0 flex items-center\">\n\
                           <span class=\"badge badge-sm font-mono whitespace-nowrap\"\n\
                                 :class=\"dueClass(it.due)\" x-text=\"dueLabel(it.due)\"></span>\n\
-                          <input type=\"date\" :value=\"it.due || ''\" @blur=\"dueFrom(it, $el)\" @keydown.enter.prevent=\"$el.blur()\"\n\
+                          <input type=\"date\" ${dueField()}\n\
                                  :data-title-tip=\"'Due ' + it.due\"\n\
                                  class=\"absolute inset-0 w-full h-full opacity-0 cursor-pointer\">\n\
                         </span>\n\
@@ -27886,7 +27900,7 @@ document.addEventListener('alpine:init', function() {\n\
                       ${rowMenu(`\n\
                             <li><label class=\"relative\" role=\"menuitem\" :aria-label=\"it.due ? 'Change the due date' : 'Set a due date'\">\n\
                               <i class=\"ph ph-calendar-blank\"></i><span x-text=\"it.due ? 'Change the due date' : 'Set a due date'\"></span>\n\
-                              <input type=\"date\" :value=\"it.due || ''\" @blur=\"dueFrom(it, $el); menu = false\" @keydown.enter.prevent=\"$el.blur()\"\n\
+                              <input type=\"date\" ${dueField('; menu = false')}\n\
                                      class=\"absolute inset-0 h-full w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer\"></label></li>\n\
                             <li><button type=\"button\" role=\"menuitem\" :aria-label=\"it.urgent ? 'Clear urgent' : 'Mark urgent'\" @click=\"menu = false; toggleUrgent(it)\">\n\
                               <i :class=\"it.urgent ? 'ph-fill ph-flag text-error' : 'ph ph-flag'\"></i><span x-text=\"it.urgent ? 'Clear urgent' : 'Mark urgent'\"></span></button></li>`\n\
@@ -28400,7 +28414,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
                 <span x-show=\"daemonHealth\" class=\"flex items-center gap-1.5 text-sm text-base-content/60 min-w-0\">\n\
                   <i class=\"ph ph-laptop text-base shrink-0\"></i>\n\
-                  <span class=\"status status-md shrink-0\" :class=\"daemonDot\"></span>\n\
+                  <span x-show=\"daemonDot\" class=\"status status-md shrink-0\" :class=\"daemonDot\"></span>\n\
                   <span class=\"truncate\" x-text=\"daemonText\"></span>\n\
                   <button type=\"button\" x-show=\"daemonHealth && daemonHealth.level !== 'up' && daemonHealth.level !== 'checking'\"\n\
                           @click=\"checkDaemon()\" class=\"link link-hover text-secondary shrink-0\">Check</button>\n\
@@ -29089,12 +29103,16 @@ document.addEventListener('alpine:init', function() {\n\
           (urgent ? 'Flag \"' + clip(it.text) + '\" urgent'\n\
                   : 'Clear urgent on \"' + clip(it.text) + '\"') + ' via Web Tools');\n\
       },\n\
-\n\
-\n\
+ \n\
+ \n\
       dueFrom(it, el){\n\
         if (el.validity?.badInput) el.value = it.due || '';\n\
         else this.setDue(it, el.value);\n\
       },\n\
+\n\
+\n\
+\n\
+      duePicked(el){ return !el._typed && !/^iP/.test(window.BrowserKind?.detect().os || ''); },\n\
  \n\
       async setDue(it, value){\n\
         const v = /^\\d{4}-\\d{2}-\\d{2}$/.test(value || '') ? value : '';\n\
@@ -29835,7 +29853,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
-\n\
+ \n\
+ \n\
       async loadDaemon(reg){\n\
         try {\n\
           const E = await this.errandsKit();\n\
@@ -29846,31 +29865,33 @@ document.addEventListener('alpine:init', function() {\n\
           const lastTopicsAt = Object.values(roll?.sessions || {}).map(r => r.analyzed_at || '')\n\
             .filter(Boolean).sort().pop() || '';\n\
           const c = Array.isArray(commits) ? commits[0] : null;\n\
-          this.daemon = { ...this.daemon, read: true, lastTopicsAt,\n\
+          this.daemon = { ...this.daemon, read: true, why: '', lastTopicsAt,\n\
                           lastRecordAt: c?.commit?.committer?.date || c?.commit?.author?.date || '' };\n\
         } catch (e) {\n\
-          this.daemon = { ...this.daemon, read: false };\n\
+          this.daemon = { ...this.daemon, read: false, why: window.GH.why(e), lastTopicsAt: '', lastRecordAt: '' };\n\
           window.__note?.(e, { where: 'lists-view.js', why: 'whether the daemon is running' });\n\
         }\n\
       },\n\
  \n\
       get daemonDot(){\n\
         const h = this.daemonHealth;\n\
-        if (!h) return '';\n\
+        if (!h || h.level === 'unread') return '';\n\
         if (h.level === 'up') return 'status-success';\n\
         if (h.level === 'checking') return 'status-info animate-pulse';\n\
         if (h.level === 'behind') return h.why === 'check' ? 'status-error' : 'status-warning';\n\
         return 'bg-base-content/30';\n\
       },\n\
       get daemonHealth(){\n\
-        if (!this.daemon.read || !window.Errands) return null;\n\
-        const { lastTopicsAt, lastRecordAt, check } = this.daemon;\n\
+        const { read, why, lastTopicsAt, lastRecordAt, check } = this.daemon;\n\
+        if (!read && !check) return why ? { level: 'unread' } : null;\n\
+        if (!window.Errands) return null;\n\
         return window.Errands.daemonHealth({ lastTopicsAt, lastRecordAt, check, pings: this.pingItems });\n\
       },\n\
       get daemonText(){\n\
         const h = this.daemonHealth;\n\
         if (!h) return '';\n\
         const ago = h.at ? window.GH.agoShort(h.at) : '';\n\
+        if (h.level === 'unread') return 'Could not read whether the daemon is running: ' + this.daemon.why;\n\
         if (h.level === 'checking') return 'Checking the daemon';\n\
         if (h.level === 'up') return ago === 'now' ? 'Daemon active just now' : 'Daemon active ' + ago + ' ago';\n\
         if (h.level === 'quiet') return 'Daemon quiet for ' + ago;\n\
@@ -54918,7 +54939,7 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
       tabCountTip(p, k){\n\
-        return k === 'changes' ? this.railTip(p) : null;\n\
+        return k === 'changes' ? this.railTip(p, this.railAll(p)) : null;\n\
       },\n\
 \n\
 \n\
@@ -55180,9 +55201,10 @@ document.addEventListener('alpine:init', function() {\n\
         return c === 'error' && a !== 'ok' ? 'error' : 'ok';\n\
       },\n\
 \n\
-      railTip(p){\n\
+ \n\
+      railTip(p, rail = this.railOf(p)){\n\
         const t = new Date(), first = window.Programs.heatStart(t.getTime(), PROGRAM_HEAT_WEEKS);\n\
-        return dayWords(first) + ' → ' + dayWords(t) + ' · ' + window.plural(this.railOf(p).count, 'commit');\n\
+        return dayWords(first) + ' → ' + dayWords(t) + ' · ' + window.plural(rail.count, 'commit');\n\
       },\n\
       dayLabel(day){ return dayWords(day, { weekday: 'short' }); },\n\
       pathName(path){ return path ? docName(path) : ''; },\n\
