@@ -1,6 +1,6 @@
 // THE FAB FILES AN UNFINISHED TAP FROM ANY PAGE, TAGGED WITH ITS CASE.
 //
-//   npm run shot -- pages/peek.html --width 430 --touch \
+//   npm run shot -- lib/kits/demos/peek.html --width 430 --touch \
 //     --script node/render/scenarios/fab-reports-anywhere.mjs
 //
 // The crash report used to live in pages/audit-render.html, so every control
@@ -12,7 +12,7 @@
 // peek.html is the point: it has no health readout and no reporting of its own.
 // If the fab files from here, it files from anywhere.
 //
-// test:browser: pages/peek.html --width 430 --touch
+// test:browser: lib/kits/demos/peek.html --width 430 --touch
 
 export default async function (page) {
   await page.waitForSelector('[aria-label="Web-tools panel"]', { timeout: 20000 });

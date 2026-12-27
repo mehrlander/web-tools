@@ -52,7 +52,7 @@ const READ_PATH = 'data/sample.js';
 const CASES = [
   { page: 'pages/shorter.html', boot: 'literal import', chain: true },
   { page: 'lib/kits/demos/compression.html', boot: '${base} template import', chain: true },
-  { page: 'pages/word-select.html', boot: 'no chain', chain: false },
+  { page: 'pages/demos/word-select.html', boot: 'no chain', chain: false },
 ];
 
 let copiedHtml = null;   // pass 2 serves whatever pass 1 last produced

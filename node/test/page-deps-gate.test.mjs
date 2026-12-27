@@ -44,7 +44,7 @@ const atRisk = readdirSync(pagesDir)
   // A BLOCK COMMENT IS NOT ITS FIRST LINE. The line filter below drops the
   // line a comment OPENS on and leaves every line after it, so a page whose
   // header comment runs to thirty lines had twenty-nine of them read as code.
-  // Caught 2026-09-18 by pages/probe-snap.html, whose comment says the words
+  // Caught 2026-09-18 by pages/scratch/probe-snap.html, whose comment says the words
   // "no Alpine" and was therefore counted as using it. Whole `<!-- -->` and
   // `/* */` spans go first, then the line filter takes what is left.
   .map(({ file, src }) => ({ file, src,
@@ -56,7 +56,7 @@ const atRisk = readdirSync(pagesDir)
   // has finished. A page with no Alpine component has no `init()`, so its
   // loader script IS the ordering: everything after its awaits is already
   // after them, and a gate would be a promise the same script resolves and
-  // then waits on. pages/probe-snap.html, 2026-09-18, is that page — a
+  // then waits on. pages/scratch/probe-snap.html, 2026-09-18, is that page — a
   // framework-free side test for a kit.
   //
   // Deliberately broad on what counts as a component, since a false negative

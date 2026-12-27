@@ -25,7 +25,7 @@ const ALLOWED = new Map([
   ['lib/kits/md-surface.js', 'a mode stage with its own glide'],
   // A probe page measuring how a snap track settles, which reads the raw
   // position on purpose.
-  ['pages/probe-snap.html', 'a probe of snap scrolling itself'],
+  ['pages/scratch/probe-snap.html', 'a probe of snap scrolling itself'],
 ]);
 
 const DIVIDES = /scrollLeft\s*(?:\/(?![/*])|\*\s*\(?\s*1\s*\/)/;

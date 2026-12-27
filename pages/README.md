@@ -45,12 +45,9 @@ the link-dense text twin of the visual index above.
 | `open` | Open | [view](https://mehrlander.github.io/web-tools/pages/open.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/open.html) |
 | `passage-reader` | Passage reader | [view](https://mehrlander.github.io/web-tools/pages/passage-reader.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/passage-reader.html) |
 | `pdf-inspect` | PDF Inspect | [view](https://mehrlander.github.io/web-tools/pages/pdf-inspect.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/pdf-inspect.html) |
-| `peek` | Peek — DOM under a selection | [view](https://mehrlander.github.io/web-tools/pages/peek.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/peek.html) |
 | `pip-steps` | Floating steps | [view](https://mehrlander.github.io/web-tools/pages/pip-steps.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/pip-steps.html) |
 | `pivot-concepts` | Pivot concepts | [view](https://mehrlander.github.io/web-tools/pages/pivot-concepts.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/pivot-concepts.html) |
-| `pivot-table` | Excel Pivot Table Viewer | [view](https://mehrlander.github.io/web-tools/pages/pivot-table.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/pivot-table.html) |
 | `probe` | Probe | [view](https://mehrlander.github.io/web-tools/pages/probe.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/probe.html) |
-| `probe-snap` | Probe snap | [view](https://mehrlander.github.io/web-tools/pages/probe-snap.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/probe-snap.html) |
 | `probe-window` | Probe window | [view](https://mehrlander.github.io/web-tools/pages/probe-window.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/probe-window.html) |
 | `reception` | Reception | [view](https://mehrlander.github.io/web-tools/pages/reception.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/reception.html) |
 | `repo-atlas` | Repo Atlas | [view](https://mehrlander.github.io/web-tools/pages/repo-atlas.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/repo-atlas.html) |
@@ -74,7 +71,6 @@ the link-dense text twin of the visual index above.
 | `turn` | Turn | [view](https://mehrlander.github.io/web-tools/pages/turn.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/turn.html) |
 | `user-call` | User call | [view](https://mehrlander.github.io/web-tools/pages/user-call.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/user-call.html) |
 | `walkthrough` | Walkthrough | [view](https://mehrlander.github.io/web-tools/pages/walkthrough.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/walkthrough.html) |
-| `word-select` | Word Select | [view](https://mehrlander.github.io/web-tools/pages/word-select.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/word-select.html) |
 | `xlsx-picker` | Sheet Picker | [view](https://mehrlander.github.io/web-tools/pages/xlsx-picker.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/xlsx-picker.html) |
 
 ## pages/demos/
@@ -86,10 +82,12 @@ the link-dense text twin of the visual index above.
 | `cross-repo-read-demo` | cross-repo read() — data transfer demo | [view](https://mehrlander.github.io/web-tools/pages/demos/cross-repo-read-demo.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/demos/cross-repo-read-demo.html) |
 | `demo-viewer` | Assembled Viewer Demo | [view](https://mehrlander.github.io/web-tools/pages/demos/demo-viewer.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/demos/demo-viewer.html) |
 | `mention-demo` | @-mention picker — living demo | [view](https://mehrlander.github.io/web-tools/pages/demos/mention-demo.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/demos/mention-demo.html) |
+| `pivot-table` | Excel Pivot Table Viewer | [view](https://mehrlander.github.io/web-tools/pages/demos/pivot-table.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/demos/pivot-table.html) |
 | `prebuild-demo` | Pre-build demo — one import, whole library | [view](https://mehrlander.github.io/web-tools/pages/demos/prebuild-demo.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/demos/prebuild-demo.html) |
 | `repo-drag` | Repo drag explorer | [view](https://mehrlander.github.io/web-tools/pages/demos/repo-drag.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/demos/repo-drag.html) |
 | `sheet-modal-demo` | sheet-modal demo | [view](https://mehrlander.github.io/web-tools/pages/demos/sheet-modal-demo.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/demos/sheet-modal-demo.html) |
 | `vanilla-bundle-demo` | vanilla-bundle — living demo | [view](https://mehrlander.github.io/web-tools/pages/demos/vanilla-bundle-demo.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/demos/vanilla-bundle-demo.html) |
+| `word-select` | Word Select | [view](https://mehrlander.github.io/web-tools/pages/demos/word-select.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/demos/word-select.html) |
 | `wring-dom` | Wring | Bookend Merge — DOM Signature Grouping | [view](https://mehrlander.github.io/web-tools/pages/demos/wring-dom.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/demos/wring-dom.html) |
 | `wring-text` | Wring | General-Text Induction — Tokenize → Grammar → Group | [view](https://mehrlander.github.io/web-tools/pages/demos/wring-text.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/demos/wring-text.html) |
 
@@ -191,6 +189,7 @@ the link-dense text twin of the visual index above.
 | `fab-sidebar-test` | FAB sidebar test | [view](https://mehrlander.github.io/web-tools/pages/scratch/fab-sidebar-test.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/fab-sidebar-test.html) |
 | `fab-update-notice` | FAB update notice: mockups | [view](https://mehrlander.github.io/web-tools/pages/scratch/fab-update-notice.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/fab-update-notice.html) |
 | `haptics-probe` | Haptics probe | [view](https://mehrlander.github.io/web-tools/pages/scratch/haptics-probe.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/haptics-probe.html) |
+| `probe-snap` | Probe snap | [view](https://mehrlander.github.io/web-tools/pages/scratch/probe-snap.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/probe-snap.html) |
 | `review-proto` | Review · styling prototype | [view](https://mehrlander.github.io/web-tools/pages/scratch/review-proto.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/review-proto.html) |
 | `shell-pin-probe` | Shell pin probe | [view](https://mehrlander.github.io/web-tools/pages/scratch/shell-pin-probe.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/shell-pin-probe.html) |
 | `sidebar-drawer-mwe` | Sidebar Drawer MWE | [view](https://mehrlander.github.io/web-tools/pages/scratch/sidebar-drawer-mwe.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/sidebar-drawer-mwe.html) |

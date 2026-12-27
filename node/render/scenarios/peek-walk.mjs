@@ -1,7 +1,7 @@
 // Drive kits/peek.js: arm, tap the deepest list item, then tap the same point
 // three more times and watch the chain index climb.
 //
-//   npm run shot -- pages/peek.html --script node/render/scenarios/peek-walk.mjs
+//   npm run shot -- lib/kits/demos/peek.html --script node/render/scenarios/peek-walk.mjs
 //
 // Prints the atom and selector at each step. The last shot is left on the
 // third ancestor, which is where the outline is visibly larger than the tap.
@@ -17,7 +17,7 @@ const state = (page) => page.evaluate(() => {
 
 export default async (page) => {
   await page.waitForSelector('button:has-text("Arm")', { timeout: 15000 });
-  await page.evaluate(() => window.armPeek());
+  await page.evaluate(() => window.Peek.enable());
   await page.waitForTimeout(200);
   console.log('ARMED ' + JSON.stringify(await page.evaluate(() => !!window.Peek.enabled)));
 
@@ -27,6 +27,7 @@ export default async (page) => {
     // return the outermost <li> and the walk would start three levels too high.
     const all = [...document.querySelectorAll('li')].filter(n => n.textContent.includes('One point one point one'));
     const li = all[all.length - 1];
+    li.scrollIntoView({ block: 'center' });
     const r = li.getBoundingClientRect();
     return { x: Math.round(r.left + 20), y: Math.round(r.top + r.height / 2) };
   });

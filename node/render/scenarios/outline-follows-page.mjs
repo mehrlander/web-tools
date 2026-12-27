@@ -1,7 +1,7 @@
 // Does the highlight stay ON the thing it is drawn around when the page moves?
 //
 //   npm run shot -- pages/annotate.html --script node/render/scenarios/outline-follows-page.mjs
-//   npm run shot -- pages/peek.html     --script node/render/scenarios/outline-follows-page.mjs
+//   npm run shot -- lib/kits/demos/peek.html     --script node/render/scenarios/outline-follows-page.mjs
 //
 // Runs whichever surfaces the page has. Three of them drew a viewport-pinned
 // box from a viewport rect: annotate's element pick and its region box never
