@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, until, repoRoot, captureAlpineErrors, fakeLayout, runLib } from './bootstrap.mjs';
+import { makeWindow, tick, until, repoRoot, captureAlpineErrors, fakeLayout, readerSettles, runLib } from './bootstrap.mjs';
 import { mountMap } from './map-fixture.mjs';
 
 // The address as the shell leaves it: a Context section is ?view=context.
@@ -213,7 +213,7 @@ test('a tab read again is drawn again, and nothing of the page before it runs', 
       const old = m.el.querySelector('[data-map-row]');
       m.data.reread();
       await until(() => { const now = m.el.querySelector('[data-map-row]'); return now && now !== old; }, 'the tab again');
-      await tick(4);
+      await readerSettles(m.el, { quiet: 60 });
     }
   } finally { console.warn = was; }
   assert.deepEqual([...new Set(said)], []);

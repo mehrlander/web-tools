@@ -2,7 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readerSees, tick, until } from './bootstrap.mjs';
+import { readerSees, readerSettles, tick, until } from './bootstrap.mjs';
 import { committed, HUB, mapPage, REGISTRY } from './map-page.mjs';
 
 const { window, notes, shown, open } = await mapPage();
@@ -265,15 +265,17 @@ test('a component is reached by its address, from the component it sits in, and 
 });
 
 test('a tap on a chip is heard once, though the page tables arrive while the list waits for its frame', async () => {
-  const frame = window.requestAnimationFrame;
-  window.requestAnimationFrame = globalThis.requestAnimationFrame = (f) => setTimeout(f, 150);
+  const frame = window.requestAnimationFrame, held = [];
+  window.requestAnimationFrame = globalThis.requestAnimationFrame = (f) => held.push(f);
   let m;
   try {
     m = await components();
-    await m.picked(board);
     await until(() => m.part.patReg, 'the page tables');
-    await new Promise((r) => setTimeout(r, 400));
+    await readerSettles(m.el, { quiet: 60 });
   } finally { window.requestAnimationFrame = globalThis.requestAnimationFrame = frame; }
+  assert.ok(held.length > 1, 'the list was asked for more than once');
+  for (const f of held) frame(f);
+  await m.picked(board);
   const own = window.Alpine.raw(m.part.$root._x_dataStack[0]), was = own.componentClick;
   let taps = 0;
   own.componentClick = function (...a) { taps++; return was.apply(this, a); };
