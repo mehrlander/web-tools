@@ -45,8 +45,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = 'f488138';
-const BUILT = '2026-12-27T04:55:15Z';
+const BUILD = '1fd5ecc';
+const BUILT = '2026-12-27T06:10:02Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
