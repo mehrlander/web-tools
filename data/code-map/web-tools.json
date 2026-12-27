@@ -3711,7 +3711,7 @@
    "family": "shared:both",
    "lines": 83,
    "bytes": 3706,
-   "tests": 102,
+   "tests": 103,
    "bundle": {
     "app": {
      "raw": 2287,
@@ -8569,7 +8569,7 @@
    "family": "scripts:node/build",
    "lines": 18,
    "bytes": 887,
-   "tests": 13,
+   "tests": 14,
    "invocation": "imported"
   },
   {
@@ -9190,7 +9190,7 @@
    "family": "scripts:node",
    "lines": 32,
    "bytes": 1763,
-   "tests": 291,
+   "tests": 292,
    "invocation": "imported"
   },
   {
@@ -9953,8 +9953,8 @@
    "path": "skills/hooks/account-skills.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 344,
-   "bytes": 15491,
+   "lines": 347,
+   "bytes": 15541,
    "tests": 1,
    "invocation": "hook:SessionStart"
   },
@@ -9962,9 +9962,9 @@
    "path": "skills/hooks/ask-question-guard.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 37,
-   "bytes": 1317,
-   "tests": 1,
+   "lines": 35,
+   "bytes": 1218,
+   "tests": 2,
    "invocation": "hook:PreToolUse"
   },
   {
@@ -9989,8 +9989,8 @@
    "path": "skills/hooks/context-size-hint.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 128,
-   "bytes": 4651,
+   "lines": 129,
+   "bytes": 4571,
    "tests": 1,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -9999,7 +9999,7 @@
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 158,
-   "bytes": 6760,
+   "bytes": 6537,
    "tests": 1,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -10034,8 +10034,8 @@
    "path": "skills/hooks/held-edits.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 434,
-   "bytes": 18624,
+   "lines": 437,
+   "bytes": 18673,
    "tests": 4,
    "invocation": "hook:PreToolUse"
   },
@@ -10049,11 +10049,29 @@
    "invocation": "imported"
   },
   {
+   "path": "skills/hooks/hook_strings.py",
+   "layer": "script",
+   "family": "scripts:skills/hooks",
+   "lines": 48,
+   "bytes": 1830,
+   "tests": 3,
+   "invocation": "imported"
+  },
+  {
+   "path": "skills/hooks/hook_strings.sh",
+   "layer": "script",
+   "family": "scripts:skills/hooks",
+   "lines": 14,
+   "bytes": 720,
+   "tests": 1,
+   "invocation": "none found"
+  },
+  {
    "path": "skills/hooks/idle-prod.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 803,
-   "bytes": 37222,
+   "lines": 783,
+   "bytes": 36533,
    "tests": 3,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -10061,8 +10079,8 @@
    "path": "skills/hooks/inquiry-pending.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 120,
-   "bytes": 4937,
+   "lines": 121,
+   "bytes": 4846,
    "tests": 1,
    "invocation": "hook:SessionStart"
   },
@@ -10070,8 +10088,8 @@
    "path": "skills/hooks/invocation.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 165,
-   "bytes": 7018,
+   "lines": 164,
+   "bytes": 6741,
    "tests": 2,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -10079,8 +10097,8 @@
    "path": "skills/hooks/invoke-default.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 224,
-   "bytes": 10271,
+   "lines": 226,
+   "bytes": 10234,
    "tests": 2,
    "invocation": "hook:SessionStart"
   },
@@ -10088,8 +10106,8 @@
    "path": "skills/hooks/invoke-session-logging.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 98,
-   "bytes": 4220,
+   "lines": 100,
+   "bytes": 4288,
    "tests": 1,
    "invocation": "hook:SessionStart"
   },
@@ -10106,8 +10124,8 @@
    "path": "skills/hooks/mcp-fail-hint.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 21,
-   "bytes": 1241,
+   "lines": 22,
+   "bytes": 1144,
    "tests": 0,
    "invocation": "hook:PostToolUseFailure"
   },
@@ -10124,9 +10142,9 @@
    "path": "skills/hooks/merge-method-guard.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 83,
-   "bytes": 3841,
-   "tests": 1,
+   "lines": 80,
+   "bytes": 3643,
+   "tests": 2,
    "invocation": "hook:PreToolUse"
   },
   {
@@ -10151,8 +10169,8 @@
    "path": "skills/hooks/pr-conflict-hint.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 191,
-   "bytes": 7107,
+   "lines": 189,
+   "bytes": 6817,
    "tests": 3,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -10160,8 +10178,8 @@
    "path": "skills/hooks/pr-subscribe-hint.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 52,
-   "bytes": 2487,
+   "lines": 50,
+   "bytes": 2356,
    "tests": 0,
    "invocation": "hook:PostToolUse"
   },
@@ -10169,8 +10187,8 @@
    "path": "skills/hooks/program-files.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 49,
-   "bytes": 2371,
+   "lines": 54,
+   "bytes": 2374,
    "tests": 1,
    "invocation": "hook:PostToolUse"
   },
@@ -10178,17 +10196,17 @@
    "path": "skills/hooks/reading-column-guard.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 104,
-   "bytes": 3958,
-   "tests": 1,
+   "lines": 100,
+   "bytes": 3826,
+   "tests": 2,
    "invocation": "hook:PreToolUse"
   },
   {
    "path": "skills/hooks/reading-column.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 215,
-   "bytes": 8999,
+   "lines": 190,
+   "bytes": 8129,
    "tests": 1,
    "invocation": "npm:reading-column"
   },
@@ -10196,8 +10214,8 @@
    "path": "skills/hooks/refresh-plugin.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 69,
-   "bytes": 3045,
+   "lines": 71,
+   "bytes": 3073,
    "tests": 1,
    "invocation": "hook:SessionStart"
   },
@@ -10205,9 +10223,9 @@
    "path": "skills/hooks/send-later-guard.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 72,
-   "bytes": 3705,
-   "tests": 2,
+   "lines": 68,
+   "bytes": 3458,
+   "tests": 3,
    "invocation": "hook:PreToolUse"
   },
   {
@@ -10223,8 +10241,8 @@
    "path": "skills/hooks/session-detail-caption.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 916,
-   "bytes": 43711,
+   "lines": 917,
+   "bytes": 43591,
    "tests": 7,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -10232,8 +10250,8 @@
    "path": "skills/hooks/session-dispatch.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 250,
-   "bytes": 11636,
+   "lines": 251,
+   "bytes": 11307,
    "tests": 5,
    "invocation": "hook:SessionStart"
   },
@@ -10259,8 +10277,8 @@
    "path": "skills/hooks/standing-context.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 179,
-   "bytes": 7911,
+   "lines": 180,
+   "bytes": 7768,
    "tests": 2,
    "invocation": "hook:SessionStart"
   },
@@ -10268,8 +10286,8 @@
    "path": "skills/hooks/standing-pass.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 645,
-   "bytes": 33850,
+   "lines": 594,
+   "bytes": 28472,
    "tests": 4,
    "invocation": "argv"
   },
@@ -10277,8 +10295,8 @@
    "path": "skills/hooks/standing-sessions.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 439,
-   "bytes": 20964,
+   "lines": 418,
+   "bytes": 18622,
    "tests": 5,
    "invocation": "hook:SessionStart"
   },
@@ -10286,17 +10304,17 @@
    "path": "skills/hooks/stat-cards-guard.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 76,
-   "bytes": 2575,
-   "tests": 1,
+   "lines": 72,
+   "bytes": 2458,
+   "tests": 2,
    "invocation": "hook:PreToolUse"
   },
   {
    "path": "skills/hooks/stat-cards.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 88,
-   "bytes": 3308,
+   "lines": 83,
+   "bytes": 3092,
    "tests": 1,
    "invocation": "npm:stat-cards"
   },
@@ -10304,8 +10322,8 @@
    "path": "skills/hooks/topic-context.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 545,
-   "bytes": 26938,
+   "lines": 547,
+   "bytes": 26841,
    "tests": 2,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -10313,8 +10331,8 @@
    "path": "skills/hooks/wake-quiet-hint.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 101,
-   "bytes": 4400,
+   "lines": 84,
+   "bytes": 3369,
    "tests": 2,
    "invocation": "hook:PostToolUse"
   },
@@ -10322,8 +10340,8 @@
    "path": "skills/hooks/warn-governing-docs.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 63,
-   "bytes": 3211,
+   "lines": 69,
+   "bytes": 3335,
    "tests": 2,
    "invocation": "hook:PostToolUse"
   },
@@ -10331,9 +10349,9 @@
    "path": "skills/hooks/wrapup-guard.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 37,
-   "bytes": 1336,
-   "tests": 1,
+   "lines": 35,
+   "bytes": 1287,
+   "tests": 2,
    "invocation": "hook:PreToolUse"
   }
  ],
@@ -12440,6 +12458,8 @@
     "skills/hooks/governing-docs.py",
     "skills/hooks/held-edits.py",
     "skills/hooks/hook_log.py",
+    "skills/hooks/hook_strings.py",
+    "skills/hooks/hook_strings.sh",
     "skills/hooks/idle-prod.py",
     "skills/hooks/inquiry-pending.py",
     "skills/hooks/invocation.py",
@@ -19667,6 +19687,11 @@
    "kind": "calls"
   },
   {
+   "from": "skills/hooks/account-skills.py",
+   "to": "skills/hooks/hook_strings.py",
+   "kind": "calls"
+  },
+  {
    "from": "skills/hooks/commit-consent.py",
    "to": "skills/hooks/doc-route.py",
    "kind": "calls"
@@ -19682,8 +19707,18 @@
    "kind": "calls"
   },
   {
+   "from": "skills/hooks/context-size-hint.py",
+   "to": "skills/hooks/hook_strings.py",
+   "kind": "calls"
+  },
+  {
    "from": "skills/hooks/default-files-hint.py",
    "to": "skills/hooks/hook_log.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/default-files-hint.py",
+   "to": "skills/hooks/hook_strings.py",
    "kind": "calls"
   },
   {
@@ -19702,6 +19737,16 @@
    "kind": "calls"
   },
   {
+   "from": "skills/hooks/held-edits.py",
+   "to": "skills/hooks/hook_strings.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/idle-prod.py",
+   "to": "skills/hooks/hook_strings.py",
+   "kind": "calls"
+  },
+  {
    "from": "skills/hooks/idle-prod.py",
    "to": "skills/hooks/session-detail-caption.py",
    "kind": "calls"
@@ -19717,8 +19762,18 @@
    "kind": "calls"
   },
   {
+   "from": "skills/hooks/inquiry-pending.py",
+   "to": "skills/hooks/hook_strings.py",
+   "kind": "calls"
+  },
+  {
    "from": "skills/hooks/invocation.py",
    "to": "skills/hooks/hook_log.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/invocation.py",
+   "to": "skills/hooks/hook_strings.py",
    "kind": "calls"
   },
   {
@@ -19743,6 +19798,11 @@
   },
   {
    "from": "skills/hooks/pr-conflict-hint.py",
+   "to": "skills/hooks/hook_strings.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/pr-conflict-hint.py",
    "to": "skills/hooks/pr_cache.py",
    "kind": "calls"
   },
@@ -19752,8 +19812,18 @@
    "kind": "calls"
   },
   {
+   "from": "skills/hooks/reading-column.py",
+   "to": "skills/hooks/hook_strings.py",
+   "kind": "calls"
+  },
+  {
    "from": "skills/hooks/session-activity.py",
    "to": "skills/hooks/hook_log.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/session-detail-caption.py",
+   "to": "skills/hooks/hook_strings.py",
    "kind": "calls"
   },
   {
@@ -19768,12 +19838,17 @@
   },
   {
    "from": "skills/hooks/standing-context.py",
+   "to": "skills/hooks/hook_strings.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/standing-context.py",
    "to": "skills/hooks/standing-sessions.py",
    "kind": "calls"
   },
   {
    "from": "skills/hooks/standing-pass.py",
-   "to": "node/stage-link.mjs",
+   "to": "skills/hooks/hook_strings.py",
    "kind": "calls"
   },
   {
@@ -19784,6 +19859,11 @@
   {
    "from": "skills/hooks/standing-sessions.py",
    "to": "skills/hooks/hook_log.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/standing-sessions.py",
+   "to": "skills/hooks/hook_strings.py",
    "kind": "calls"
   },
   {
@@ -19804,6 +19884,11 @@
   {
    "from": "skills/hooks/topic-context.py",
    "to": "skills/hooks/hook_log.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/topic-context.py",
+   "to": "skills/hooks/hook_strings.py",
    "kind": "calls"
   },
   {

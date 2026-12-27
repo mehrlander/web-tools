@@ -136575,6 +136575,23 @@
 "the properties registry declares."
 ],[],[]]
 ]],
+["node/test/hook-strings.test.mjs",[
+["header",[
+"The words the hooks send a session are the rows of skills/hooks/*-strings.csv,",
+"read by hook_strings.py and, in a hook that prints from the shell, hook_strings.sh.",
+"A live hook that informs stays silent where its key is missing, so the key is",
+"named here; a row no hook asks for is wording no session can receive. A hook",
+"that refuses an action must refuse it without its words too."
+],[],[]],
+
+["comment","{strings file: the keys the hooks ask it for}",[],[]],
+
+["comment","[key, when, text]",[],[]],
+
+["comment","A payload each refusing hook refuses, and the file and key of its words.",[],[]],
+
+["comment","stat-card-ok: what the guard refuses",[],[]]
+]],
 ["node/test/hop-addresses.test.mjs",[
 ["header",[
 "docs/hop-addresses.csv, the addresses node/render/hops.mjs loads headless to",
@@ -136713,12 +136730,6 @@
 ["comment","The supplied lines, word for word as the owner reads them.",[],[]],
 
 ["comment","Where the caption hook's clock cannot load the zone, the times are UTC with a Z.",[],[]],
-
-["comment",[
-"The hook's wording is the rows of idle-prod-strings.csv beside it. A key the",
-"code looks up and the file lacks fails here by name, and a row no code looks",
-"up is wording no session can receive."
-],[],[]],
 
 ["comment","── Transcript entries, in the shapes the harness writes ───────────────────",[],[]],
 
@@ -189045,6 +189056,35 @@
 
 ["docstring","Keep that `hook` failed with `error`. Never raises.",[],[]]
 ]],
+["skills/hooks/hook_strings.py",[
+["header",[
+"The words the hooks send a session, kept beside them in *-strings.csv: key,",
+"the case that sends it, text. A blank in braces is filled by the hook. A hook",
+"with more than two instructions has a file of its own; the rest share",
+"hook-strings.csv. A hook that prints from the shell reads the same files through",
+"hook_strings.sh.",
+"",
+"    wording = hook_strings.read(\"idle-prod-strings.csv\")",
+"    wording(\"early\").format(d=5)",
+"",
+"The file is read at the first key asked for, so a hook with nothing to say does",
+"not open it. A hook that informs asks through read, which raises where the words",
+"cannot be read, and the hook then stays silent. A hook that refuses an action",
+"asks through refusal, which never raises, so the action is still refused, in one",
+"plain line that names the key and the file.",
+"",
+"node/test/hook-strings.test.mjs names a missing key, and a row that no hook asks",
+"for, and holds each refusal without its file."
+],[],[]],
+
+["docstring","wording(key): the text under `key` in the strings file `name`.",[],[]],
+
+["docstring",[
+"The text under `key` in the strings file `name` with its blanks filled,",
+"or a plain line in its place. A text asked for with no blanks is returned as",
+"it stands, braces included."
+],[],[]]
+]],
 ["skills/hooks/idle-prod.py",[
 ["header",[
 "UserPromptSubmit, and PostToolUse on send_later, on update_trigger and on",
@@ -189235,6 +189275,8 @@
 "blocks a prompt or a tool."
 ],["docs/environment/container.md"],[]],
 
+["comment","for a caller that loads this file by path",[],[]],
+
 ["comment","context tokens below which no idle prod follows the action recap",[],[]],
 
 ["comment","minutes from a session's last response to its action recap",[],[]],
@@ -189263,18 +189305,7 @@
 "`check-in` is the old mark."
 ],[],[]],
 
-["comment",[
-"Every word the hook sends a session is a row of idle-prod-strings.csv, beside",
-"this file, under a key; wording(key) returns it. A blank in braces is filled by",
-"the code below. The file is read once, at import; where it cannot be read the",
-"table is empty, and the KeyError the first lookup raises leaves the hook",
-"silent, as any failure does. Under the tests a missing key fails the case and",
-"names the key."
-],[],[]],
-
-["docstring","The rows of `path` as {key: text}, or {} where it cannot be read.",[],[]],
-
-["docstring","The registry's string under `key`.",[],[]],
+["comment","Every word the hook sends a session is a row of idle-prod-strings.csv.",[],[]],
 
 ["docstring","The message a session sends itself, under the id `stamp`.",[],[]],
 
@@ -189793,6 +189824,8 @@
 "not there, or holds nothing to read, exits 2: nothing was checked."
 ],[],[]],
 
+["comment","for a caller that loads this file by path",[],[]],
+
 ["comment",[
 "The sizes rule 3 names. Held to the skill's text by",
 "node/test/reading-column.test.mjs."
@@ -190040,6 +190073,8 @@
 "Silent and exit 0 on anything else: an unparseable payload, no session id, or",
 "any failure along the way. It never blocks a prompt."
 ],["docs/CONVERSATION.md"],[]],
+
+["comment","for a caller that loads this file by path",[],[]],
 
 ["comment","The owner's time zone, the one setting the printed time reads.",[],[]],
 
@@ -190404,7 +190439,7 @@
 "manifest on GitHub's main and refuses a session that holds none. Without",
 "--brief it prints what the brief of the role's state covers, for the model to",
 "write to a file. With --brief it composes the hand-off prompt from that file",
-"(PROMPT below is the fixed part), writes it beside the brief as",
+"(the row `prompt` is the fixed part), writes it beside the brief as",
 "hand-off-<role>-<day>.md, and prints the steps left to the model: renaming its",
 "own session \"<title> - retired <day>\", the title take gives a previous holder;",
 "stopping its idle prod and pull request events; giving the owner the prompt with",
@@ -190425,6 +190460,8 @@
 "Exit 0 on a pass, a hand-off, a dry run, or a session that already holds the role; 2 on a",
 "refusal or an unknown role; 1 where the manifest could not be read or written."
 ],[],[]],
+
+["comment","for a caller that loads this file by path",[],[]],
 
 ["docstring","The command is not carried out, for a reason the caller can act on.",[],[]],
 
@@ -190516,12 +190553,12 @@
 "and take the role whose title the session carries, unless it has a parent."
 ],[],[]],
 
-["comment",[
-"The hand-off prompt's fixed part. The new session's plugin sits under a folder",
-"named for its version, which this session cannot know, so the command finds it."
-],[],[]],
+["docstring","The holder's side of a pass that starts from it.",[],[]],
 
-["docstring","The holder's side of a pass that starts from it.",[],[]]
+["comment",[
+"The new session's plugin sits under a folder named for its version, which",
+"this session cannot know, so the command in the prompt finds it."
+],[],[]]
 ]],
 ["skills/hooks/standing-sessions.py",[
 ["header",[
@@ -190597,6 +190634,8 @@
 "entry's `name` or `label`, in any case and without its accents. Exit 2 when no",
 "standing session has it. python/cite.py loads this file for the same rows."
 ],[],[]],
+
+["comment","for a caller that loads this file by path",[],[]],
 
 ["comment","seconds the hook gives GitHub; hooks.json stops it at 5",[],[]],
 
