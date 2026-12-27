@@ -231,6 +231,12 @@ test('a toss address names its page, its query and the address inside it', () =>
   assert.deepEqual(inAddress('o/r@b:pages/viewer.html#gh=o/s@in:x.html').map((v) => v[1]), ['b'], 'only a renderer opens the address inside');
 });
 
+test('the renderer this one replaced is not opened, at any version, nor by a toss inside a toss', async () => {
+  const old = 'mehrlander/web-tools@claude/old:pages/render.html?repo=someone/else&page=x.html';
+  for (const addr of [old, 'mehrlander/web-tools@old:pages/toss-render.html#gh=' + encodeURIComponent(old)])
+    assert.match(await shown(addr), /was not opened[\s\S]*from any account/);
+});
+
 // ── a deployed page installs the selection from its own address ─────────────
 async function freshGhApi(search) {
   // __consoleLogs set skips the console capture, which needs a real window.

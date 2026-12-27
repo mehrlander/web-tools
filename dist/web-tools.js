@@ -207681,6 +207681,10 @@ const asked = (search = location.search) => {\n\
 export function inAddress(addr) {\n\
   const [, repo, pin, path, query, frag] = String(addr || '').match(/^([\\w.-]+\\/[\\w.-]+?)(?:@([^:]+))?:([^?#]*)\\??([^#]*)#?([\\s\\S]*)$/) || [];\n\
   if (!repo) return [];\n\
+\n\
+\n\
+  if (path === 'pages/render.html') throw new Error('This link opens pages/render.html, a page Toss Render replaced, and was not opened. '\n\
+    + 'It draws a page from any account, which would run with your saved GitHub token.');\n\
   const [, branch, sha] = (pin || '').match(/^(.+)@([0-9a-f]{7,40})$/) || [];\n\
   const inner = /(^|\\/)toss-[\\w-]+\\.html$/.test(path)\n\
     ? [...new URLSearchParams(query).getAll('gh'), (frag.match(/(?:^|&)gh=([\\s\\S]*)/) || [])[1]] : [];\n\
