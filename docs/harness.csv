@@ -144,7 +144,7 @@ node/render/scenarios/audit-drag-back.mjs,,node/render/scenarios,40,driver,,,no,
 node/render/scenarios/audit-edit.mjs,"drive the audit render's grain edits and read back the patch: split a fused unit at its connective, relabel the reason half, note the rule half, then assert the units still tile and the patch names exactly the operations that moved them. The touched units are printed so they can be diffed against skills/state-the-rule/ops.py over the same patch, which is the property that makes the optimistic view a preview rather than a second implementation. stop=menu photographs the offer instead of the result",node/render/scenarios,130,driver,,,no,yes,yes
 node/render/scenarios/audit-heading.mjs,"drive a boundary into a heading's own line on the audit render, and back out of it, asserting the heading stays one heading element carrying two units. This is the case that motivated rendering the document once: under the per-unit render the same drag moved the previous unit's text into a heading and dropped the heading's own words to a paragraph, so one drag changed the document's outline. Both directions are driven because the report named both. The offsets are read off the render rather than typed, so it does not go stale when the payload is refreshed. audit-list.mjs guards the same property for list items",node/render/scenarios,130,driver,,,no,no,no
 node/render/scenarios/audit-insert.mjs,"drive an insertion on the audit render: arm a boundary, push text the document does not have, and assert the anchor the page recorded, the place it drew, and that no offset can be found inside the drawn text. The last one is what a picture cannot show: an insertion is inert with respect to every span invariant, so a page that mapped the inserted text would look exactly right while offering a boundary inside characters the document does not contain. stop=head drives the head of the document instead, the boundary that follows no unit",node/render/scenarios,150,driver,,,no,no,no
-node/render/scenarios/audit-list.mjs,,node/render/scenarios,73,driver,,,no,no,no
+node/render/scenarios/audit-list.mjs,,node/render/scenarios,82,driver,,,no,no,no
 node/render/scenarios/audit-overflow.mjs,"measure horizontal overflow in both audit views, which a viewport shot cannot show",node/render/scenarios,15,driver,,,no,no,no
 node/render/scenarios/audit-panel-fit.mjs,,node/render/scenarios,76,driver,,,no,no,no
 node/render/scenarios/audit-pin-overlap.mjs,,node/render/scenarios,150,driver,,,no,no,no
@@ -197,7 +197,7 @@ node/render/scenarios/dictate-proposed.mjs,"pages/dictate.html reviewing the pro
 node/render/scenarios/diff-tool-at.mjs,the diff tool's address field driving the browse panel over captured API fixtures,node/render/scenarios,190,driver,,,no,no,no
 node/render/scenarios/diff-tool-grab.mjs,"the Sources tab with both slots in GitHub mode, the @-grab row on screen",node/render/scenarios,15,driver,,,no,no,no
 node/render/scenarios/diff-tool-loaded.mjs,diff-tool in its loaded state: two versions diffed on the Diff tab,node/render/scenarios,65,driver,,,no,no,no
-node/render/scenarios/diff-tool-roots.mjs,the browse panel's root list over a stubbed repo listing,node/render/scenarios,42,driver,,,no,no,no
+node/render/scenarios/diff-tool-roots.mjs,the browse panel's root list over a stubbed repo listing,node/render/scenarios,47,driver,,,no,no,no
 node/render/scenarios/diff-tool-sources.mjs,the Sources tab with the normalization strip open and two prose drafts loaded,node/render/scenarios,25,driver,,,no,no,no
 node/render/scenarios/docs-default-held.mjs,,node/render/scenarios,33,driver,,,no,no,no
 node/render/scenarios/docs-held-copy.mjs,,node/render/scenarios,64,driver,,,no,no,no
@@ -248,7 +248,7 @@ node/render/scenarios/fab-stage-page.mjs,,node/render/scenarios,63,driver,,,no,n
 node/render/scenarios/fab-standing-page.mjs,,node/render/scenarios,54,driver,,,no,no,no
 node/render/scenarios/fab-text-match.mjs,"drive the Text tab for a shot: the read is real, the tree and registry reads are seeded, and STATE picks the un-run pane, the resolved match, or a selection-scoped read",node/render/scenarios,89,driver,,,no,no,no
 node/render/scenarios/fab-threads-page.mjs,,node/render/scenarios,63,driver,,,no,no,no
-node/render/scenarios/fab-toss.mjs,toss-render address mode with the fab's toss integration and singleton guard,node/render/scenarios,49,driver,,,no,no,no
+node/render/scenarios/fab-toss.mjs,toss-render address mode with the fab's toss integration and singleton guard,node/render/scenarios,75,driver,,,no,no,no
 node/render/scenarios/fab-traffic-toss.mjs,"the Traffic tab inside a toss: the bands describe the tossed page, not the shell",node/render/scenarios,56,driver,,,no,no,no
 node/render/scenarios/fab-traffic.mjs,the fab's Traffic tab with a real BOOT band from the loopback render,node/render/scenarios,90,driver,,,no,no,no
 node/render/scenarios/fab-width-bar.mjs,"the FAB Render tab's width bar, shot on toss-render where the lever is live",node/render/scenarios,30,driver,,,no,no,no

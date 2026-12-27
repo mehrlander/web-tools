@@ -110238,10 +110238,17 @@
 "read each authored ordinal into its own <ol start=N>. The document is rendered",
 "once now and the <ol> is its own, so all of that is structurally impossible.",
 "",
-"What is checked instead is what a reader actually sees: one list, three",
-"numbered items, and every unit's text inside the item it belongs to. That last",
+"What is checked instead is what a reader actually sees: one list, one",
+"item per number, and every unit's text inside the item it belongs to. That last",
 "one is the same question one level up, and the answer no longer depends on the",
-"grain at all."
+"grain at all.",
+"",
+"The list is found in the text and not by a phrase in it, so a refreshed",
+"payload does not make this stale: it is the first `1. ` line through the",
+"blank line that ends it, and its `N. ` lines say how many items to expect and",
+"which one each unit belongs to.",
+"",
+"test:browser: pages/audit-render.html --width 900"
 ],[],[]],
 
 ["comment",[
@@ -110250,11 +110257,10 @@
 ],[],[]],
 
 ["comment",[
-"EVERY UNIT BETWEEN THE FIRST ITEM AND THE LAST IS INSIDE AN ITEM, including",
+"EVERY UNIT OF THE LIST IS INSIDE THE ITEM ITS TEXT BELONGS TO, including",
 "the ones carrying no marker. That is the whole claim: text keeps the element",
 "status it had in the document, whatever the annotation did to the boundaries",
-"around it. Bounded by the list's own extent rather than by a character",
-"window, since the prose after it is legitimately outside."
+"around it."
 ],[],[]]
 ]],
 ["node/render/scenarios/audit-overflow.mjs",[
@@ -110442,12 +110448,21 @@
 "failure is dropped rather than filed again on every reload.",
 "",
 "The write itself is stubbed. A driver that actually committed would put a",
-"file in the private repo on every run of the suite."
+"file in the private repo on every run of the suite.",
+"",
+"The page keeps its reporting state in `reportStatus` and draws it nowhere:",
+"the header line that showed it went on 2026-12-27 (4b7521409). So the state",
+"is read from the page's data and not looked for on screen.",
+"",
+"test:browser: pages/audit-render.html --width 430 --touch"
 ],[],[]],
 
-["comment","Mirror the real send's bookkeeping, which is what the repeat gate reads.",[],[]],
+["comment",[
+"`tried` is what tells auto() that the write went out, so that it keeps",
+"the mark the repeat gate reads. The marking itself is the kit's own."
+],[],[]],
 
-["comment","1. Live on a plain load, with no tap, and saying so quietly.",[],[]],
+["comment","1. Live on a plain load, with no tap, and the page's own state agrees.",[],[]],
 
 ["comment",[
 "2. Clean load, nothing filed. Reporting on is not a request to record",
@@ -111406,7 +111421,13 @@
 "token's /user/repos. The reported problem was that only web-tools appeared,",
 "which was a consequence of pathPicker fetching every root's tree up front:",
 "the roots list had to stay tiny. It no longer does, so this shot proves a long",
-"list renders and costs no tree calls to show."
+"list renders and costs no tree calls to show.",
+"",
+"The rows come in the listing's own order. The page once put repos it had read",
+"from first and dropped that (de5da2be4, 2026-07-30): Tab takes the top row, so",
+"the page chooses none. diff-tool-at.mjs drives the same panel by keystroke.",
+"",
+"test:browser: pages/diff-tool.html"
 ],[],[]],
 
 ["comment",[
@@ -113072,8 +113093,13 @@
 "Scenario: toss-render address mode with the fab's toss integration.",
 "Tosses pages/index.html (which mounts its own fab) through __tossNavigate,",
 "proves the singleton guard suppressed the inner fab, then opens the shell",
-"fab's Render tab over a canned branchesForPath so the branch scan renders",
-"deterministically (differs / same / no-file rows) for the screenshot."
+"fab's Render tab over a canned branchesForPath and its branch dropdown, and",
+"reads each row's verdict: the baseline and the branches that differ at first,",
+"the unchanged and the ones with no copy once the rest are asked for.",
+"",
+"  npm run shot -- pages/toss-render.html --script node/render/scenarios/fab-toss.mjs",
+"",
+"test:browser: pages/toss-render.html"
 ],[],[]],
 
 ["comment",[
@@ -113091,7 +113117,12 @@
 
 ["comment","Canned scan, so the render tab shows every row state without network.",[],[]],
 
-["comment","Open the shell fab's drawer and its Render tab.",[],[]]
+["comment",[
+"Open the shell fab's drawer and its Render tab. The tabs are icons, so the",
+"name is the button's label and not its text."
+],[],[]],
+
+["comment","The scan is the dropdown's, read when the branch name is tapped.",[],[]]
 ]],
 ["node/render/scenarios/fab-traffic-toss.mjs",[
 ["header",[
