@@ -14656,6 +14656,18 @@ window.copy.text = (text) => {\n\
   // what lets a checker read them without executing a request. Live behavior\n\
   // stays the live-confirm task's business.\n\
   const SLOTS = Array.from({ length: 20 }, (_, i) => i);\n\
+  // The texts of up to TEXTS files of one repository, each an object of its own,\n\
+  // `by` its blob sha or an expression, 'ref:path'.\n\
+  const TEXTS = 50;\n\
+  const textsQuery = (name, by, type) => (n) => {\n\
+    const at = Array.from({ length: n }, (_, i) => i);\n\
+    return `query ${name}($owner:String!, $name:String!, ${at.map(i => `$t${i}:${type}!`).join(', ')}) {\n\
+      repository(owner:$owner, name:$name) {\n\
+        ${at.map(i => `t${i}: object(${by}:$t${i}) { ... on Blob { text byteSize } }`).join('\\n        ')}\n\
+      }\n\
+    }`;\n\
+  };\n\
+  const BLOB_TEXTS = textsQuery('BlobTexts', 'oid', 'GitObjectID'), FILE_TEXTS = textsQuery('FileTexts', 'expression', 'String');\n\
   const QUERIES = {\n\
     // Every walk of branches is newest first, so a cap cuts the oldest. GitHub's\n\
     // own order is by name, and 500 of home's 644 branches by name left out 23 of\n\
@@ -14702,6 +14714,8 @@ window.copy.text = (text) => {\n\
         entries { name oid object { ... on Blob { text isTruncated } } }\n\
       } } }\n\
     }`,\n\
+    blobTexts: BLOB_TEXTS(TEXTS),\n\
+    fileTexts: FILE_TEXTS(TEXTS),\n\
     // The last commit to each of up to 20 files. A slot no path fills asks for\n\
     // the branch's own last commit, which the method leaves out.\n\
     lastCommits: `query LastCommits($owner:String!, $name:String!, $at:String!, ${SLOTS.map(i => `$p${i}:String`).join(', ')}) {\n\
@@ -14740,8 +14754,8 @@ window.copy.text = (text) => {\n\
   };\n\
 \n\
   // Every whole text file directly in one folder, as [{ name, text }], in one\n\
-  // call where REST takes a call per file. Unlike folderTexts, a folder that is\n\
-  // not there, or a refused read, throws.\n\
+  // call where REST takes a call per file. A folder that is not there, or a\n\
+  // refused read, throws.\n\
   proto.folderFiles = async function(path) {\n\
     const [owner, name] = this.repo.split('/');\n\
     const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: this.readRef(path + '/') + ':' + path });\n\
@@ -14751,29 +14765,79 @@ window.copy.text = (text) => {\n\
       .map(e => ({ name: e.name, text: e.object.text }));\n\
   };\n\
 \n\
-  // The texts of a store's files that a caller has not kept, as a Map from blob\n\
-  // sha to text: one read of the folder in place of one a file. `shas` are the\n\
-  // ones wanted of `dir` at `ref`. The Map is empty for a few, which cost less\n\
-  // read singly, and where GraphQL is refused, which is asked once a page; it\n\
-  // leaves out a file GraphQL gives no whole text for. The caller reads what is\n\
-  // missing by sha.\n\
-  const FOLDER_MANY = 8;\n\
-  let folderRefused = false;\n\
-  proto.folderTexts = async function(dir, shas, ref = 'main') {\n\
-    const texts = new Map(), want = new Set(shas);\n\
-    if (want.size < FOLDER_MANY || folderRefused) return texts;\n\
-    const [owner, name] = this.repo.split('/');\n\
-    try {\n\
-      const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: ref + ':' + dir });\n\
-      for (const e of data?.repository?.object?.entries || [])\n\
-        if (want.has(e.oid) && typeof e.object?.text === 'string' && !e.object.isTruncated) texts.set(e.oid, e.object.text);\n\
-    } catch (e) {\n\
-      // A dropped connection says nothing about GraphQL: the next folder asks again.\n\
-      folderRefused = !!e?.status;\n\
-      window.__note?.(e, { where: 'gh-fetch.js', why: 'The files of ' + dir + ' are read one at a time' });\n\
+  // ── Many files in one request ─────────────────────────────────────────────\n\
+  // The files asked for in one turn of the page go out together, TEXTS to a\n\
+  // request, where REST takes a request a file.\n\
+  //\n\
+  //   await gh.joinedText(at)   one file's whole text, `at` its blob sha or\n\
+  //                             'ref:path'; null where GitHub says there is no\n\
+  //                             such file; undefined where the caller is to read\n\
+  //                             it alone, which says nothing of the file: fewer\n\
+  //                             than FEW were asked for, GraphQL refused or has\n\
+  //                             no token, or it gave no whole text. Never throws\n\
+  //   await gh.textAt(path, o)  a file's text that way, read alone (get, with\n\
+  //                             `o`) where it has to be. Null where there is none\n\
+  //\n\
+  // A refusal is remembered for the token: a cloud session's proxy refuses\n\
+  // every query. Two who ask for one file share its request.\n\
+  //\n\
+  // THE COST. GitHub counts GraphQL apart from REST, 5,000 points an hour, and a\n\
+  // query of these takes one, having no lists in it (docs.github.com, \"Rate\n\
+  // limits and query limits for the GraphQL API\").\n\
+  const FEW = 8;\n\
+  const joining = new Map();   // a token and a repository -> the turn being gathered\n\
+  const out = new Map();       // those and a file -> its turn, until that is read\n\
+  let refused = '';\n\
+  proto.joinedText = async function(at) {\n\
+    const token = this.headers.Authorization, here = token + ' ' + this.repo + ' ';\n\
+    if (!token || token === refused) return undefined;\n\
+    let turn = out.get(here + at) || joining.get(here);\n\
+    const first = !turn;\n\
+    if (first) {\n\
+      turn = { ask: new Set() };\n\
+      turn.texts = new Promise((r) => { turn.done = r; });\n\
+      joining.set(here, turn);\n\
     }\n\
-    return texts;\n\
+    turn.ask.add(at);\n\
+    out.set(here + at, turn);\n\
+    // The first to ask sends for all, inside its own await, so that the\n\
+    // requests belong to its job (gh-boot.js, the job ledger).\n\
+    if (first) {\n\
+      await null;\n\
+      joining.delete(here);\n\
+      const texts = await joined(this, [...turn.ask]);\n\
+      for (const x of turn.ask) out.delete(here + x);\n\
+      turn.done(texts);\n\
+    }\n\
+    return (await turn.texts).get(at);\n\
   };\n\
+  proto.textAt = async function(path, opts) {\n\
+    const text = await this.joinedText(this.readRef(path) + ':' + path);\n\
+    return text !== undefined ? text : (await window.GH.found(this.get(path, opts)))?.text ?? null;\n\
+  };\n\
+  async function joined(gh, ask) {\n\
+    const [owner, name] = gh.repo.split('/'), isSha = (x) => /^[0-9a-f]{40}$/.test(x), texts = new Map(), asks = [];\n\
+    for (const [list, query] of [[ask.filter(isSha), BLOB_TEXTS], [ask.filter((x) => !isSha(x)), FILE_TEXTS]])\n\
+      for (let i = 0; list.length >= FEW && i < list.length; i += TEXTS) asks.push([list.slice(i, i + TEXTS), query]);\n\
+    await Promise.all(asks.map(async ([list, query]) => {\n\
+      try {\n\
+        const errors = [], { repository } = await gh.graphql(query(list.length), { owner, name, ...Object.fromEntries(list.map((x, i) => ['t' + i, x])) }, { errors });\n\
+        list.forEach((x, i) => {\n\
+          const b = repository?.['t' + i];\n\
+          // Nothing for a file is GitHub saying there is none, unless it says of any that it failed.\n\
+          if (b === null && !errors.length) return texts.set(x, null);\n\
+          const bytes = typeof b?.text === 'string' && new TextEncoder().encode(b.text);\n\
+          // Only the file byte for byte, so not one cut short, decoded as a read alone decodes it.\n\
+          if (bytes && bytes.length === b.byteSize) texts.set(x, new TextDecoder().decode(bytes));\n\
+        });\n\
+      } catch (e) {\n\
+        // A dropped connection, or a fault of GitHub's, says nothing about the next request.\n\
+        if (e?.status >= 400 && e.status < 500) refused = gh.headers.Authorization;\n\
+        window.__note?.(e, { where: 'gh-fetch.js', why: list.length + ' files of ' + gh.repo + ' are read one at a time' });\n\
+      }\n\
+    }));\n\
+    return texts;\n\
+  }\n\
 \n\
   proto.repos = async function(user = 'anthropics', opts = {}) {\n\
     const endpoint = this.headers.Authorization ? '/user/repos' : `/users/${user}/repos`, out = [];\n\
@@ -18180,24 +18244,28 @@ window.copy.text = (text) => {\n\
 \n\
   // A file's text, read once per repository, ref and path for the page's life,\n\
   // through `make`; null where there is no such file. One that could not be\n\
-  // read is null too, noted as `why`, and asked for again.\n\
+  // read is null too, noted as `why`, and asked for again after RETRY_MS: a list\n\
+  // asks once a row. The read is a job of its own, `job`, since one that two wait\n\
+  // for belongs to neither's.\n\
   let missed = 0;\n\
-  async function once(map, key, { repo, ref, path }, make, why) {\n\
+  const failed = new Map();   // `why` -> when it failed\n\
+  async function once(map, key, { repo, ref, path }, make, why, job) {\n\
     if (!window.GH) return null;\n\
+    if (Date.now() - failed.get(why) < RETRY_MS) { missed++; return null; }\n\
     try {\n\
-      return await window.GH.once(map, key, async () => {\n\
+      return await window.GH.once(map, key, () => window.GH.job(job, 'arrival', async () => {\n\
         // No ref named means the page's selection decides (refs=, ?use= for\n\
         // the hub), and main where it names none, so a preview link can pin\n\
         // the branch that changes a mark.\n\
         // Quiet: a mark refused for want of a token is not worth the page (gh-auth.js).\n\
-        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).get(path, { quiet: true }));\n\
-        return file && make(file.text);\n\
-      });\n\
-    } catch (e) { missed++; window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
+        const text = await new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).textAt(path, { quiet: true });\n\
+        return text == null ? null : make(text);\n\
+      }));\n\
+    } catch (e) { missed++; failed.set(why, Date.now()); window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
   }\n\
   // { src, ink } for a drawable SVG, and null for anything else.\n\
   const FILES = new Map();\n\
-  const readSvg = (ref) => once(FILES, ref.repo + '@' + ref.ref + ':' + ref.path, ref, drawable, ref.repo + ':' + ref.path + ' is not drawn');\n\
+  const readSvg = (ref) => once(FILES, ref.repo + '@' + ref.ref + ':' + ref.path, ref, drawable, ref.repo + ':' + ref.path + ' is not drawn', 'Icons and marks');\n\
   // An SVG document whose root is <svg>, or nothing. `ink` is a file that\n\
   // paints with currentColor, which the page then colours.\n\
   function drawable(text) {\n\
@@ -18218,7 +18286,7 @@ window.copy.text = (text) => {\n\
     const key = repo + '@' + ref + ':' + path;\n\
     if (!wanted.has(key)) {\n\
       wanted.add(key);\n\
-      queueMicrotask(() => window.GH.job('Icons and marks', 'arrival', () => readSvg({ repo, ref, path })).then((s) => { drawings[key] = s; }));\n\
+      queueMicrotask(() => readSvg({ repo, ref, path }).then((s) => { drawings[key] = s; }));\n\
     }\n\
     return drawings[key];\n\
   }\n\
@@ -18236,7 +18304,7 @@ window.copy.text = (text) => {\n\
   // Where a read failed, the mark drawn without it stands for a minute: long\n\
   // enough that a redraw does not ask again, and then the next one does.\n\
   const MARKS = new Map(), CONFIGS = new Map(), RETRY_MS = 60000;\n\
-  const manifest = (repo) => once(CONFIGS, repo, { repo, path: '.web-tools.json' }, JSON.parse, repo + ' is drawn without its manifest');\n\
+  const manifest = (repo) => once(CONFIGS, repo, { repo, path: '.web-tools.json' }, JSON.parse, repo + ' is drawn without its manifest', 'Read a repository manifest');\n\
   function of(repo) {\n\
     const hit = MARKS.get(repo);\n\
     if (hit && Date.now() < hit.until) return hit.p;\n\
@@ -18328,7 +18396,7 @@ window.copy.text = (text) => {\n\
         const key = s.mark.repo + '@' + s.mark.ref + ':' + s.mark.path;\n\
         if (!asked.has(key)) {\n\
           asked.add(key);\n\
-          queueMicrotask(() => window.GH.job('Repository mark', 'draw', () => load(s)).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
+          queueMicrotask(() => load(s).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
         }\n\
         return key in this.markSvgs ? { ...s, svg: this.markSvgs[key] } : s;\n\
       },\n\
@@ -27229,7 +27297,7 @@ if (boot) {\n\
 \n\
   // The signed-in login, asked once per page.\n\
   let me = null;\n\
-  const author = async (gh) => me || (me = (await gh.req('/user')).login);\n\
+  const author = async (gh) => me || (me = (await window.GH.job('Notes: who is signed in', () => gh.req('/user'))).login);\n\
 \n\
   window.Notes = { PATH, isLocator, KINDS, subject, kind, title, VOTES, parse, make, thread, threads, count, listItem, fromUrl, load, append, author };\n\
 })();\n\
@@ -27273,11 +27341,18 @@ if (boot) {\n\
 //                               that lags behind it (kits/last-write.js)\n\
 //   KeptFiles.keepTree(gh, dir, tree)   keeps that, once its texts are kept\n\
 //   KeptFiles.lastTree(gh, dir) -> the one last kept, or null\n\
-//   KeptFiles.text(gh, sha)     -> a blob's text\n\
-//   KeptFiles.whole(gh, dirs, read)   what `read(again)` gives, `again` false,\n\
+//   KeptFiles.text(gh, sha)     -> a blob's text. Many asked for in one turn, as a\n\
+//                               kit asks for the files its store lacks, are read\n\
+//                               together (gh-fetch.js, joinedText), and one alone\n\
+//                               where that gives none: a few, one cut short, or\n\
+//                               every one where GitHub refuses the joined read\n\
+//   KeptFiles.whole(gh, dirs, read, job)   what `read(again)` gives, `again` false,\n\
 //                               and once more, true, each time this page saved\n\
 //                               a file of those folders while it ran, since\n\
-//                               what was asked for before a save would undo it\n\
+//                               what was asked for before a save would undo it.\n\
+//                               `job`, where given, names it in the job ledger,\n\
+//                               with the cause of the job that asked first: a read\n\
+//                               two of them wait for belongs to neither\n\
 //   KeptFiles.first(now, last, kept)   what `now`, a promise, comes to. Where\n\
 //                               `last()`, null or [answer, at], comes before it\n\
 //                               or it fails, `kept(answer, at)` is called first\n\
@@ -27290,9 +27365,10 @@ if (boot) {\n\
 // strict of a file a feed draws.\n\
 //\n\
 // THE READS. A folder some of whose files are kept is settled by one tree read,\n\
-// which names every file's sha, and a blob read for each that moved. All its\n\
-// files then come from one commit. A folder with nothing kept is read a file at\n\
-// a time, each drawn as it arrives, which costs no round trip more than before.\n\
+// which names every file's sha, and a read of the blobs that moved, a file past\n\
+// LARGE bytes by itself. All its files then come from one commit. A folder with\n\
+// nothing kept is read a file at a time, each drawn as it arrives, which costs no\n\
+// round trip more than before.\n\
 // Two feeds asking at once share each request (gh-api.js). A file this page saved\n\
 // is drawn as it saved it, over an answer that lags behind the save and by a read\n\
 // that was out when it was made (kits/last-write.js).\n\
@@ -27309,7 +27385,7 @@ if (boot) {\n\
 // page finds there, with no wait, that nothing is kept for its token, and\n\
 // gh-auth.js deletes the database once the saved token is another or none.\n\
 (() => {\n\
-  const DB = 'web-tools-kept-files', MARK = 'wt:kept', INDEX = 'index', MOST = 20e6, WHERE = 'kits/kept-files.js';\n\
+  const DB = 'web-tools-kept-files', MARK = 'wt:kept', INDEX = 'index', MOST = 20e6, LARGE = 500e3, WHERE = 'kits/kept-files.js';\n\
   const drawn = new Set();\n\
   let era = 0;   // raised when the token changes, which ends the reads under way\n\
   window.addEventListener?.('web-tools:token-changed', () => { era++; });\n\
@@ -27384,8 +27460,9 @@ if (boot) {\n\
   }\n\
   const keepTree = (gh, dir, { at, entries }) => remember(gh, [['tree:' + dir, { at, entries: entries && entries.map(({ path, type, sha }) => ({ path, type, sha })) }]]);\n\
   const lastTree = async (gh, dir) => (await recall(gh, ['tree:' + dir])).get('tree:' + dir) || null;\n\
-  const text = async (gh, sha, opts, size) => window.LastWrite?.text(sha) ?? textOf(await gh._blobBytes(sha, opts), size);\n\
-  async function whole(gh, dirs, read) {\n\
+  const text = async (gh, sha, opts, size) => window.LastWrite?.text(sha) ?? (size > LARGE ? null : await gh.joinedText?.(sha)) ?? textOf(await gh._blobBytes(sha, opts), size);\n\
+  async function whole(gh, dirs, read, job) {\n\
+    if (job) return window.GH.job(job, window.__jobOf?.()?.job?.cause || '', () => whole(gh, dirs, read));\n\
     const saves = () => dirs.map((d) => window.LastWrite?.count(gh.repo, d) || 0).join();\n\
     for (let again = false; ; again = true) {\n\
       const from = saves(), got = await read(again);\n\
@@ -30790,8 +30867,8 @@ if (boot) {\n\
     const { got: calls, unread } = await window.GH.readEach(callNames, async (n) => {\n\
       const id = idOf(n), key = [n, blobs.get(n), answersOf.get(id)].join();\n\
       if (made?.has(key)) return made.get(key);\n\
-      const c = JSON.parse(await read(blobs.get(n)));\n\
-      const answers = answersOf.has(id) ? answersIn(await read(answersOf.get(id))) : [];\n\
+      const [record, lines] = await Promise.all([read(blobs.get(n)), answersOf.has(id) && read(answersOf.get(id))]);\n\
+      const c = JSON.parse(record), answers = answersIn(lines);\n\
       const call = { ...c, id: c.id || id, _repo: STORE, _ref: 'main', _path: DIR + '/' + n, answers,\n\
                      open: c.status !== 'closed' && !answers.length };\n\
       made?.set(key, call);\n\
@@ -30827,7 +30904,7 @@ if (boot) {\n\
       const calls = await listed(tree.entries, { text: (sha) => K.text(g, sha) });\n\
       K.keepTree(g, DIR, tree);\n\
       return calls;\n\
-    }));\n\
+    }, 'Read the user calls'));\n\
     return kept ? K.first(now, async () => { const was = await K.lastTree(g, DIR); return was && [await listed(was.entries || []), was.at]; }, kept) : now;\n\
   }\n\
 \n\
