@@ -827,7 +827,7 @@ test('Tests: a lookup lists the files that read a path twelve at a time, each wi
   const shown = (n) => until(() => m.all('[data-test-observed-row]').length === n, n + ' rows').catch(() => assert.equal(m.all('[data-test-observed-row]').length, n));
   await m.reads('30 suite files');
   look(path);
-  await m.reads('30 linked test files, 0 always run ... t01 ... 1.50 s');
+  await m.reads('30 linked test files, 0 more always run ... t01 ... 1.50 s');
   await shown(12);
   await m.button('Show 12 more');
   await shown(24);

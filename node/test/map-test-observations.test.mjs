@@ -105,7 +105,7 @@ test('the diagram separates path-linked files from independently retained files 
     const diagram = panel().querySelector('[data-test-observation-diagram]');
     assert.match(diagram.textContent, /Whole test files · one-path lookup/);
     assert.match(diagram.textContent, /5 Node suite files/);
-    assert.match(panel().textContent, /2 linked test files, 2 always run/);
+    assert.match(panel().textContent, /2 linked test files, 2 more always run/);
     assert.match(panel().querySelector('[data-test-lookup-count]').className, /tabular-nums/);
     assert.match(diagram.querySelector('[data-test-link-readers]').textContent, /Linked test files · 2/);
     assert.match(diagram.querySelector('[data-test-link-retained]').textContent, /Retained without a path link · 2/);
