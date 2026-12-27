@@ -3,28 +3,20 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { makeWindow, startAlpine, mount, tick, until } from './bootstrap.mjs';
+import { scratch, scratchRepo } from './scratch-git.mjs';
+import { makeWindow, startAlpine, mount, until } from './bootstrap.mjs';
 
 function build(files, { last, untracked = {}, gone = [] } = {}) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'form-fillings-'));
-  try {
-    const home = path.join(dir, 'home'), out = path.join(dir, 'out.json'), none = path.join(dir, 'none');
-    const put = (set) => { for (const [name, v] of Object.entries(set)) {
-      mkdirSync(path.dirname(path.join(home, name)), { recursive: true });
-      writeFileSync(path.join(home, name), typeof v === 'string' ? v : JSON.stringify(v));
-    } };
-    const git = (...a) => execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...a], { cwd: home });
-    put(files); git('init', '-q'); git('add', '-A'); put(untracked);
-    for (const f of gone) rmSync(path.join(home, f));
-    if (last) writeFileSync(out, JSON.stringify({ pages: last }));
-    execFileSync('python3', [path.join(repoRoot, 'python/form-fillings.py'), '--today', '2026-01-09', '--out', out, '--repo', 'home=' + home,
-      ...['web-tools', 'web-tools-private', 'budget-drs'].flatMap(r => ['--repo', r + '=' + none])], { stdio: 'pipe' });
-    return JSON.parse(readFileSync(out, 'utf8')).pages;
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  const home = scratchRepo({ files }), dir = scratch('form-fillings-'), out = path.join(dir, 'out.json'), none = path.join(dir, 'none');
+  home.put(untracked);
+  home.put(Object.fromEntries(gone.map(f => [f, null])));
+  if (last) writeFileSync(out, JSON.stringify({ pages: last }));
+  execFileSync('python3', [path.join(repoRoot, 'python/form-fillings.py'), '--today', '2026-01-09', '--out', out, '--repo', 'home=' + home.dir,
+    ...['web-tools', 'web-tools-private', 'budget-drs'].flatMap(r => ['--repo', r + '=' + none])], { stdio: 'pipe' });
+  return JSON.parse(readFileSync(out, 'utf8')).pages;
 }
 
 test('a tracked file is listed under the page its format opens, whichever key holds the id', () => {
@@ -73,10 +65,10 @@ async function sidebar({ read, search = '', at = 'pages/inspection.html', token 
   const { el, data, done } = await mount(window, `<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="${at}"></div>`);
   mounted.push(done);
   data._savedToken = () => token; data.hasToken = !!token;
-  await until(() => !!data.loadFillings);
+  await until(() => data.loadFillings, 'the kit that draws the Render tab');
   data._subjectWin = () => ({ location: { search, hash: '' } });
   data._fillingsFor = '';
-  await data.loadFillings(); await tick(3);
+  await data.loadFillings();
   return { el, data, asked };
 }
 
