@@ -62854,17 +62854,23 @@
 "than `days` that are not landed, merged or closed. The activity cache",
 "answers wherever it read the branch at the tip the page sees now. The",
 "rest is asked of GitHub: a pull request's own file list, and a compare for",
-"at most FLOOR_COMPARES branches."
+"at most FLOOR_COMPARES branches. `known(touch, near)`, where given, is",
+"called before those reads with what the cache answered."
 ],[],[]],
 
 ["comment",[
 "FIRST DRAW, without the branch scan: the open PRs and the activity",
-"entry, read side by side, then the PR file lists and compares the",
-"cache cannot answer. A recent branch's tip is the crawl's, so a push",
-"since the last crawl shows here only through an open PR, and in full",
-"once the expander's scan runs. A read that failed is named in",
-"`floorUnread`, and the next showing of the tab asks again."
+"entry, read side by side. The rows the cache answers for are drawn at",
+"once, then those that take a PR's file list or a compare. A recent",
+"branch's tip is the crawl's, so a push since the last crawl shows here",
+"only through an open PR, and in full once the expander's scan runs. A",
+"read that failed is named in `floorUnread`, and the next showing of the",
+"tab asks again."
 ],[],[]],
+
+["comment","A page drawn before keeps its rows until the new ones are all in.",[],[]],
+
+["comment","Drawn in part and left: the next showing of the page reads it all.",[],[]],
 
 ["comment",[
 "One repo's activity entry, from the New list's whole-estate copy or the",
@@ -62886,20 +62892,16 @@
 
 ["comment",[
 "The files a branch changes since it left the default branch (the",
-"three-dot compare), kept in this browser's session under the branch's",
-"tip, which settles it: where it left is part of its history. The compare",
-"goes through _compareRead, the memo loadDivergence reads too, so one",
-"branch pair is compared once for both its file list and its counts."
+"three-dot compare), kept on this device under the branch's tip, which",
+"settles it: where it left is part of its history. The compare goes",
+"through _compareRead, the memo loadDivergence reads too, so one branch",
+"pair is compared once for both its file list and its counts."
 ],[],[]],
-
-["comment","no store: it is compared again",[],[]],
 
 ["comment",[
 "A branch with a history of its own, such as one that holds data, has no commit",
 "in common with main, and GitHub answers 404. Nothing on it changes the page."
 ],[],[]],
-
-["comment","full: compared again next time",[],[]],
 
 ["comment",[
 "RECENTLY LANDED, from one file's history. One request lists the",
@@ -62927,6 +62929,8 @@
 "already found is skipped; one whose branch is not yet known",
 "waits for the batch before it, which may name that branch."
 ],[],[]],
+
+["comment","refused or offline: the rest would fail the same way",[],[]],
 
 ["comment",[
 "\"Show more\" resolves every commit in the window; \"Show the newest\"",
@@ -131697,6 +131701,8 @@
 
 ["comment","The page: Pending rows, the older line collapsed until tapped.",[],[]],
 
+["comment","each opened anew, as a page in another tab is",[],[]],
+
 ["comment",[
 "Newest first, as GitHub lists them: a squash title, a PR branch's own",
 "commit, a merge of main into that same branch (no request), a \"Merge",
@@ -131736,6 +131742,10 @@
 "compare where the cache has none, includes it. The GraphQL scan runs only",
 "when the older expander is tapped."
 ],[],[]],
+
+["comment","Left before the answer: what was drawn in part is read again.",[],[]],
+
+["comment","Asked for again, with a tip that moved: nothing drawn goes away meanwhile.",[],[]],
 
 ["comment","The expander's first tap runs the scan; Pending keeps the first draw's rows.",[],[]]
 ]],

@@ -1494,7 +1494,7 @@ kits/fab-newer/newer-newercount-null,lib/kits/fab-newer.js,46,title-tip,expressi
 kits/fab-newer/branch,lib/kits/fab-newer.js,112,tip-prop,expression,,branch,,
 kits/fab-page/stranded-the-activity-view-s-verdict-work-that-i,lib/kits/fab-page.js,98,title-tip,literal,"Stranded: the Activity view's verdict, work that is not on the default branch and has gone quiet",,17,
 kits/fab-page/b-date,lib/kits/fab-page.js,100,title-tip,expression,,b.date,,
-kits/fab-page/floorleft-tip-null,lib/kits/fab-page.js,146,title-tip,expression,,floorLeft?.tip || null,,
+kits/fab-page/floorleft-tip-null,lib/kits/fab-page.js,145,title-tip,expression,,floorLeft?.tip || null,,
 kits/fab-page/open-on-the-branch-page,lib/kits/fab-page.js,157,title-tip,template,Open {…} on the branch page,"'Open ' + pagePr({ repo, number: l.number }) + ' on the branch page'",,
 kits/fab-page/l-title,lib/kits/fab-page.js,158,title-tip,expression,,l.title,,
 kits/fab-page/open-its-walkthrough,lib/kits/fab-page.js,159,title-tip,literal,Open its walkthrough,,3,

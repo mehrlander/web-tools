@@ -4600,17 +4600,17 @@
    "path": "lib/kits/fab-page.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 584,
-   "bytes": 41531,
+   "lines": 601,
+   "bytes": 42283,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 27890,
-     "gz": 7167
+     "raw": 28421,
+     "gz": 7280
     },
     "lib": {
-     "raw": 27890,
-     "gz": 7167
+     "raw": 28421,
+     "gz": 7280
     }
    }
   },
@@ -16075,6 +16075,11 @@
   {
    "from": "lib/kits/fab-notes.js",
    "to": "lib/kits/repo-address.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/fab-page.js",
+   "to": "lib/kits/kept-files.js",
    "kind": "loads"
   },
   {
