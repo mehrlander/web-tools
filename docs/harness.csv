@@ -352,6 +352,7 @@ node/render/scenarios/project-pages.mjs,the project view's Pages pill: the works
 node/render/scenarios/project-view.mjs,the project view with a workspace selected and its README rendered,node/render/scenarios,74,driver,,no,no,no
 node/render/scenarios/record-deck-wide.mjs,,node/render/scenarios,68,driver,,no,no,no
 node/render/scenarios/record-deck.mjs,,node/render/scenarios,37,driver,,no,no,no
+node/render/scenarios/recorded-content.mjs,,node/render/scenarios,,,,,,
 node/render/scenarios/ref-switch.mjs,the header ref switch seeded token-free,node/render/scenarios,57,driver,,no,no,no
 node/render/scenarios/rendered-compare.mjs,,node/render/scenarios,220,driver,,no,no,no
 node/render/scenarios/rendered.mjs,,node/render/scenarios,64,driver,,no,no,yes
