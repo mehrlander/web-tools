@@ -188,6 +188,19 @@ test('Projects lists each repository as a workspace with its projects and the pa
   data.workQ = '';
 });
 
+test('a workspace shows the app it has once, and an inbox by its file count only where the folder is there', () => {
+  const parts = row => data.workParts({ projects: 0, probes: 0, explorations: 0, ref: 'main', path: '', kind: 'repo', key: row.repo, ...row }).map(p => p.n);
+  assert.deepEqual([...parts({ repo: hub })], ['App'], 'the hub is the app');
+  const page = data.workAppPage({ repo: home, config: { pages: [{ path: 'x.html', appView: true }, { path: 'app/index.html', appView: true }] } });
+  assert.equal(page, home + ':app/index.html');
+  assert.equal(new URL(data.workAppHref(page)).searchParams.get('app'), page);
+  const box = { repo: home, inbox: 'dump' }, at = home + '@main:dump';
+  assert.deepEqual([...parts(box)], ['Inbox'], 'not read yet');
+  data.workInboxes[at] = 2; assert.deepEqual([...parts(box)], ['Inbox 2']);
+  data.workInboxes[at] = null; assert.deepEqual([...parts(box)], []);
+  delete data.workInboxes[at];
+});
+
 test('a research count opens a list of as many accounts', () => {
   for (const row of data.workRows) for (const [kind, n] of [['probe', row.probes], ['exploration', row.explorations]]) {
     if (!n) continue;
