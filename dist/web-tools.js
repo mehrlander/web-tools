@@ -163500,24 +163500,25 @@ window.ProgramTalk = {\n\
 \n\
  \n\
 \n\
- \n\
+\n\
+\n\
   let missed = 0;\n\
-  async function once(map, key, { repo, ref, path }, make, why) {\n\
+  async function once(map, key, { repo, ref, path }, make, why, job) {\n\
     if (!window.GH) return null;\n\
     try {\n\
-      return await window.GH.once(map, key, async () => {\n\
+      return await window.GH.once(map, key, () => window.GH.job(job, 'arrival', async () => {\n\
 \n\
 \n\
 \n\
  \n\
         const text = await new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).textAt(path, { quiet: true });\n\
         return text == null ? null : make(text);\n\
-      });\n\
+      }));\n\
     } catch (e) { missed++; window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
   }\n\
 \n\
   const FILES = new Map();\n\
-  const readSvg = (ref) => once(FILES, ref.repo + '@' + ref.ref + ':' + ref.path, ref, drawable, ref.repo + ':' + ref.path + ' is not drawn');\n\
+  const readSvg = (ref) => once(FILES, ref.repo + '@' + ref.ref + ':' + ref.path, ref, drawable, ref.repo + ':' + ref.path + ' is not drawn', 'Icons and marks');\n\
 \n\
  \n\
   function drawable(text) {\n\
@@ -163538,7 +163539,7 @@ window.ProgramTalk = {\n\
     const key = repo + '@' + ref + ':' + path;\n\
     if (!wanted.has(key)) {\n\
       wanted.add(key);\n\
-      queueMicrotask(() => window.GH.job('Icons and marks', 'arrival', () => readSvg({ repo, ref, path })).then((s) => { drawings[key] = s; }));\n\
+      queueMicrotask(() => readSvg({ repo, ref, path }).then((s) => { drawings[key] = s; }));\n\
     }\n\
     return drawings[key];\n\
   }\n\
@@ -163556,7 +163557,7 @@ window.ProgramTalk = {\n\
 \n\
 \n\
   const MARKS = new Map(), CONFIGS = new Map(), RETRY_MS = 60000;\n\
-  const manifest = (repo) => once(CONFIGS, repo, { repo, path: '.web-tools.json' }, JSON.parse, repo + ' is drawn without its manifest');\n\
+  const manifest = (repo) => once(CONFIGS, repo, { repo, path: '.web-tools.json' }, JSON.parse, repo + ' is drawn without its manifest', 'Read a repository manifest');\n\
   function of(repo) {\n\
     const hit = MARKS.get(repo);\n\
     if (hit && Date.now() < hit.until) return hit.p;\n\
@@ -163648,7 +163649,7 @@ window.ProgramTalk = {\n\
         const key = s.mark.repo + '@' + s.mark.ref + ':' + s.mark.path;\n\
         if (!asked.has(key)) {\n\
           asked.add(key);\n\
-          queueMicrotask(() => window.GH.job('Repository mark', 'draw', () => load(s)).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
+          queueMicrotask(() => load(s).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
         }\n\
         return key in this.markSvgs ? { ...s, svg: this.markSvgs[key] } : s;\n\
       },\n\

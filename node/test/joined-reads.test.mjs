@@ -168,3 +168,10 @@ test('each request belongs to a job, and a store that two views read at once to 
   assert.deepEqual(senders.sort(), ['Icons', 'Read the matters', 'Read the propositions']);
   assert.deepEqual(ledger.__jobs.filter((j) => /^Read the (m|p)/.test(j.name)).slice(-2).map((j) => j.cause), ['tap', 'tap']);
 });
+
+test('a mark that two ask for is read once, in a job of its own', async () => {
+  github({ 'mehrlander/web-tools:lib/favicon.svg': '<svg/>' }, { 'contents/**': () => { senders.push(ledger.__jobOf()?.job?.name); } });
+  const { RepoMark } = runLib(page(), 'lib/kits/repo-mark.js'), mark = RepoMark.spec({}, 'mehrlander/web-tools');
+  await Promise.all([RepoMark.load(mark), RepoMark.load(mark)]);
+  assert.deepEqual(senders, ['Icons and marks']);
+});
