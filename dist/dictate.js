@@ -31461,16 +31461,55 @@ if (boot) {\n\
     throw new Error('Session shard ' + path + ' did not read as text or bytes.');\n\
   }\n\
 \n\
+  const OP = 'at,del,rows', PATCH_OP = 'at,id,patch', PATCH_PARTS = ['drop', 'set', 'lists', 'keys'];\n\
+  const keysOf = (o) => Object.keys(o || {}).sort().join();\n\
+  const newer = (what) => new Error(`Session shard has ${what}, which this page does not know. Reload the page for the current reader.`);\n\
+\n\
+  function splice(rows, at, del, add, where) {\n\
+    if (!Number.isInteger(at) || !Number.isInteger(del) || at < 0 || del < 0 || at + del > rows.length)\n\
+      throw new Error(`Session shard op out of range on ${where}: at ${at} del ${del} of ${rows.length}`);\n\
+    rows.splice(at, del, ...add);\n\
+  }\n\
+\n\
+  // A new row: `row` with its patch applied, in the order shards.py states:\n\
+  // the keys dropped, the values set, the splices on its nested lists, then the\n\
+  // order of the keys.\n\
+  function patched(row, patch, where) {\n\
+    const unknown = Object.keys(patch).filter((k) => !PATCH_PARTS.includes(k));\n\
+    if (unknown.length) throw newer(`a patch on ${where} with ${unknown.join(', ')}`);\n\
+    let out = { ...row };\n\
+    for (const k of patch.drop || []) {\n\
+      if (!Object.hasOwn(out, k)) throw new Error(`Session shard patch on ${where} drops ${k}, which the row lacks`);\n\
+      delete out[k];\n\
+    }\n\
+    Object.assign(out, patch.set);\n\
+    for (const [k, ops] of Object.entries(patch.lists || {})) {\n\
+      const rows = Object.hasOwn(out, k) ? out[k] : [];\n\
+      if (!Array.isArray(rows)) throw new Error(`Session shard patch on ${where} edits ${k}, which is not a list`);\n\
+      out[k] = [...rows];\n\
+      for (const [at, del, add] of ops) splice(out[k], at, del, add, where + '.' + k);\n\
+    }\n\
+    if (patch.keys) {\n\
+      if ([...patch.keys].sort().join() !== keysOf(out)) throw new Error(`Session shard patch on ${where} orders keys the row does not have`);\n\
+      out = Object.fromEntries(patch.keys.map((k) => [k, out[k]]));\n\
+    }\n\
+    return out;\n\
+  }\n\
+\n\
   // A field's ops in the order listed, each against the list as the previous\n\
-  // op left it. Mutates `state`.\n\
+  // op left it: a splice of rows, or a patch of the one row it names. Any other\n\
+  // op is refused. Mutates `state`.\n\
   function applyOps(state, ops) {\n\
     for (const [field, fieldOps] of Object.entries(ops || {})) {\n\
       const rows = (state[field] ||= []);\n\
       for (const op of fieldOps) {\n\
-        const { at, del } = op;\n\
-        if (!Number.isInteger(at) || !Number.isInteger(del) || at < 0 || del < 0 || at + del > rows.length)\n\
-          throw new Error(`Session shard op out of range on ${field}: at ${at} del ${del} of ${rows.length}`);\n\
-        rows.splice(at, del, ...(op.rows || []));\n\
+        const kind = keysOf(op);\n\
+        if (kind === OP) splice(rows, op.at, op.del, op.rows, field);\n\
+        else if (kind === PATCH_OP) {\n\
+          if (!rows[op.at] || rows[op.at].id !== op.id)\n\
+            throw new Error(`Session shard patch on ${field} at ${op.at} of ${rows.length} does not find row ${op.id}`);\n\
+          rows[op.at] = patched(rows[op.at], op.patch, field + ' ' + op.id);\n\
+        } else throw newer(`an op on ${field} with ${kind.replaceAll(',', ', ')}`);\n\
       }\n\
     }\n\
     return state;\n\
