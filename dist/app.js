@@ -50115,11 +50115,11 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     wrapPath(p) { return String(p || '').split('/').map((x) => esc(x)).join('/<wbr>'); },\n\
     monthDay(s) { const d = new Date(String(s || '')); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); },\n\
  \n\
- \n\
+\n\
     get tags() {\n\
       const has = (f) => this.pairs.find(f);\n\
-      return [['rule', has((p) => p.axis === 'prescriptive')], ['new', has((p) => /-new$/.test(p.key))], ['fix', has((p) => /-correct$/.test(p.key))]]\n\
-        .filter(([, p]) => p).map(([word, p]) => ({ word, tip: p.tip }));\n\
+      return [['rule', 'axis', has((p) => p.axis === 'prescriptive')], ['new', 'action', has((p) => p.action === 'new')], ['fix', 'action', has((p) => p.action === 'correct')]]\n\
+        .filter(([, , p]) => p).map(([word, half, p]) => ({ word, tip: p.says[half][0].toUpperCase() + p.says[half].slice(1) }));\n\
     },\n\
  \n\
     get tool() { const t = this.totals; return this.held.length && this.m?.status === 'open' ? window.WordCounts?.tool({ removed: t.removed, added: t.added, isNew: this.held.some((d) => d.r.new) }) : null; },\n\
@@ -50153,7 +50153,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     get panel() { return this.flairs.find((f) => f.key === this.pane); },\n\
     shortDate(s) { return String(s || '').slice(0, 10); },\n\
     statusTone() {\n\
-      return { open: { pill: 'badge-info badge-soft text-base-content' }, released: { pill: 'badge-success badge-soft text-base-content' }, dropped: { pill: 'badge-ghost' } }[this.m?.status] || { pill: 'badge-ghost' };\n\
+      return { open: { pill: 'badge-info badge-soft text-base-content', tip: 'Not yet landed or dropped' }, released: { pill: 'badge-success badge-soft text-base-content', tip: 'Landed in its documents' }, dropped: { pill: 'badge-ghost', tip: 'Closed without landing' } }[this.m?.status] || { pill: 'badge-ghost' };\n\
     },\n\
 \n\
     template: `\n\
@@ -50174,7 +50174,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
             <i x-show=\"!m.proposition?.animal\" class=\"ph ph-target text-base\"></i>\n\
             <span x-show=\"m.proposition?.animal\" class=\"text-lg leading-none text-base-content\" aria-hidden=\"true\" x-text=\"m.proposition?.animal\" data-part=\"animal\"></span>\n\
             <span class=\"shrink-0 font-semibold tabular-nums\" data-part=\"kind\"><span class=\"max-sm:sr-only\" x-text=\"n ? 'Proposition' : 'Proposition'\"></span> <span x-text=\"n || ''\"></span></span>\n\
-            <span class=\"badge badge-sm border shrink-0\" :class=\"statusTone().pill\" x-text=\"m.status\" data-part=\"status\"></span>\n\
+            <span class=\"badge badge-sm border shrink-0\" :class=\"statusTone().pill\" :data-title-tip=\"statusTone().tip || null\" x-text=\"m.status\" data-part=\"status\"></span>\n\
             <span x-show=\"landing\" class=\"shrink-0 tabular-nums\" x-text=\"monthDay(landing?.at)\" data-part=\"landed\"></span>\n\
             <a x-show=\"!!landing?.href\" :href=\"landing?.href || null\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex shrink-0 cursor-pointer items-center gap-1 font-mono text-xs hover:text-primary\" data-part=\"landing-commit\">\n\
               <i class=\"ph ph-git-commit text-base\"></i><span x-text=\"landing?.sha\"></span></a>\n\
@@ -132462,7 +132462,7 @@ window.FabTuck = {\n\
     const own = pairKeys(m?.pairs);\n\
     return (own.length || m?.proposition ? own : read?.get?.(m?.id) || []).map((key) => {\n\
       const [axis, action] = key.split('-'), A = AXES[axis], B = ACTIONS[action];\n\
-      return { key, axis, action, mark: A.mark + B.mark, label: A.label + ' · ' + B.label, tip: A.label + ': ' + A.tip + '. ' + B.label[0].toUpperCase() + B.label.slice(1) + ': ' + B.tip + '.' };\n\
+      return { key, axis, action, says: { axis: A.tip, action: B.tip }, mark: A.mark + B.mark, label: A.label + ' · ' + B.label, tip: A.label + ': ' + A.tip + '. ' + B.label[0].toUpperCase() + B.label.slice(1) + ': ' + B.tip + '.' };\n\
     });\n\
   }\n\
 \n\

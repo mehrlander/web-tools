@@ -78,3 +78,10 @@ test('pages: those the wording names and the program whose charter it edits, not
     ['Naming study', 'Named in fab.md'], ['Standing', 'Named in fab.md'], ['Map view, Tests tab', 'Named in fab.md'],
     ['Testing program', 'Its charter is programs/testing/README.md']]);
 });
+
+test('each category pill explains its own word', () => {
+  const d = page([prop(1, [one], { pairs: ['prescriptive-new', 'descriptive-correct'] })], [one]);
+  assert.equal(d.tags.map((t) => t.word).join(), 'rule,new,fix');
+  assert.equal(new Set(d.tags.map((t) => t.tip)).size, 3);
+  assert.equal(d.tags[0].tip, 'The text says what someone should do');
+});
