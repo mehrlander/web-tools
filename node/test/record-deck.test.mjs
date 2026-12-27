@@ -7,7 +7,7 @@
 //
 //   - a bare array of records needs no configuration, and a RAGGED one still
 //     shows every field, which is the failure a first-row read would have;
-//   - empty fields are collapsed and COUNTED rather than dropped, since a
+//   - empty fields are NAMED at the foot rather than dropped, since a
 //     90-column fact table is mostly blank on any row and a reader cannot tell
 //     a blank field from a field the format lost;
 //   - zero is not empty;
@@ -43,11 +43,8 @@ test('a bare array needs no columns, and a ragged one keeps every field', async 
   const handle = await shown(recordDeck.open({ rows, title: 'Vendor payments' }));
   const first = slideText(handle, 0);
   assert.match(first, /ODP BUSINESS SOLUTIONS/, 'the headline is the first non-numeric column');
-  assert.match(first, /1 empty field/, 'the field row 0 lacks is counted, not dropped');
-  const slide = handle.deck.track.children[0], blank = () => slide.querySelector('dl.hidden')?.textContent;
-  assert.equal(blank(), 'subobj—', 'and is there, folded away');
-  slide.querySelector('button').click();
-  assert.equal(blank(), undefined, 'until the count is tapped');
+  assert.match(first, /Empty: subobj$/, 'the field row 0 lacks is named, not dropped');
+  assert.equal(first.match(/ODP BUSINESS SOLUTIONS/g).length, 1, 'and the headline is not said again as a field');
   await shut(handle);
 });
 
@@ -59,8 +56,8 @@ test('numeric columns are detected, and zero is not empty', async () => {
 
   const handle = await shown(recordDeck.open({ rows }));
   const text = slideText(handle, 0);
-  assert.match(text, /3 of 3 fields/, 'a zero amount is a fact, so it is a filled field');
-  assert.doesNotMatch(text, /empty field/);
+  assert.match(text, /amount0/, 'a zero amount is a fact, so it is a filled field');
+  assert.doesNotMatch(text, /Empty:/);
   assert.match(text, /CORE/, 'the headline is the first non-numeric column, not the id');
   await shut(handle);
 });
@@ -90,6 +87,30 @@ test('the headline is the column that VARIES, not the leftmost one', async () =>
   const h3 = await shown(recordDeck.open({ rows, titleField: 'stage' }));
   assert.equal(headline(h3, 0), 'supp');
   await shut(h3);
+
+  // Several naming fields: each record takes the first it fills.
+  const blank = [{ item: '', group: 'Current biennium' }, { item: 'CORE', group: 'New' }];
+  const h4 = await shown(recordDeck.open({ rows: blank, titleFields: ['item', 'group'] }));
+  assert.equal(headline(h4, 0), 'Current biennium');
+  assert.equal(headline(h4, 1), 'CORE');
+  await shut(h4);
+});
+
+test('a headline column with a written meaning carries it, and is not said again', async () => {
+  const handle = await shown(recordDeck.open({ rows: [{ bill: 'HB 1007', n: 1 }, { bill: 'HB 1022', n: 2 }],
+    describe: f => f === 'bill' ? 'the bill the note prices' : null }));
+  const text = slideText(handle, 0);
+  assert.equal(text.match(/HB 1007/g).length, 1);
+  assert.match(text, /the bill the note prices/);
+  await shut(handle);
+});
+
+test('a web address is a link, any other value copies', async () => {
+  const handle = await shown(recordDeck.open({ rows: [{ name: 'OFM', url: 'https://ofm.wa.gov/x' }, { name: 'DRS', url: '' }] }));
+  const a = handle.deck.track.children[0].querySelector('dd a');
+  assert.equal(a.getAttribute('href'), 'https://ofm.wa.gov/x');
+  assert.equal(a.closest('dd').getAttribute('data-title-tip'), null);
+  await shut(handle);
 });
 
 test('the header names the record the reader is ON, not the one they opened at', async () => {
@@ -175,7 +196,8 @@ test('fromGrid preserves the displayed source labels, blanks, and literal entiti
   const handle = await shown(recordDeck.fromGrid(table));
   const slide = handle.deck.track.children[0];
   assert.deepEqual([...slide.querySelectorAll('dt > span')].map(el => el.textContent),
-    [...labels, '<unrendered>', 'unnamed']);
+    [...labels.slice(1), '<unrendered>', 'unnamed']);
+  assert.equal(slide.querySelector('p').textContent, labels[0], 'the first names the record, over the headline');
   assert.equal(slide.querySelector('tag, unrendered'), null, 'labels are text, never inserted as HTML');
   await shut(handle);
 });
@@ -186,7 +208,8 @@ test('explicit blank labels survive when a caller opens records without a grid',
     columns: [{ field: 'first', title: '' }, { field: 'second' }],
   }));
   assert.deepEqual([...handle.deck.track.children[0].querySelectorAll('dt > span')].map(el => el.textContent),
-    ['', 'second']);
+    ['second']);
+  assert.equal(handle.deck.track.children[0].querySelector('p').textContent, '');
   await shut(handle);
 });
 
@@ -233,10 +256,10 @@ test('copying goes through io.js, and says whether it worked', async () => {
   let works = true;
   window.copy = { text: async (t) => { if (works) copied.push(t); return works; } };
   const handle = await shown(recordDeck.open({ rows: [{ v: 'x', n: 2 }], title: 'One' }));
-  const btn = handle.el.querySelector('[aria-label="Copy this record as JSON"]');
+  const btn = handle.el.querySelector('[aria-label="Copy this record for a spreadsheet"]');
   btn.click();
   await until(() => btn.querySelector('.ph-check'), 'the copy to be confirmed');
-  assert.deepEqual(copied.map(t => JSON.parse(t)), [{ v: 'x', n: 2 }]);
+  assert.deepEqual(copied, ['v\tn\nx\t2']);
   works = false;
   handle.el.querySelector('dd').click();
   await until(() => /not copied/.test(handle.el.textContent), 'the refusal to be said');

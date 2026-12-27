@@ -439,8 +439,10 @@ class GH {
   static ETAG_CAP = 200;
 
 
- 
+
+
   static _immutable(path) {
+    if (/^commits\?.*\buntil=/.test(path)) return true;
     const compare = /(?:^|\/)compare\/([^/?]+?)\.{2,3}([^?]+)/.exec(path);
     if (compare) return /^[0-9a-f]{40}$/.test(compare[1]) && /^[0-9a-f]{40}$/.test(compare[2]);
     return /(^|[/=.])[0-9a-f]{40}(?![0-9a-f])/.test(path)
@@ -4165,6 +4167,27 @@ document.addEventListener('alpine:init', () => {\n\
     return k in m ? m[k] : (m[k] = build(raw));\n\
   };\n\
 \n\
+\n\
+ \n\
+\n\
+ \n\
+  const REST = '/~rest', NARROW = 640, NAMED = 2600, held = new WeakMap();\n\
+  const restOf = n => held.get(n)?.rest || (held.set(n, foldAt(n, n.weight, 358 * 600)), held.get(n).rest);\n\
+  const foldAt = (n, whole, area) => {\n\
+    const small = n.children.filter(c => c.weight / whole * area < NAMED);\n\
+    if (small.length < 4 || small.length === n.children.length) return { list: n.children };\n\
+    const rest = { key: n.key + REST, title: small.length + ' more', most: Math.max(...small.map(c => c.weight)), layer: small[0].layer, children: small, weight: small.reduce((s, c) => s + c.weight, 0), parent: n };\n\
+    return { list: [...n.children.filter(c => !small.includes(c)), rest], rest };\n\
+  };\n\
+  const fold = (n, root, box) => {\n\
+    if (!n.children || !box || box.clientWidth >= NARROW) return n.children;\n\
+    const area = box.clientWidth * box.clientHeight, was = held.get(n);\n\
+    if (was?.area === area && was.root === root) return was.list;\n\
+    const now = { ...foldAt(n, root.weight, area), area, root };\n\
+    held.set(n, now);\n\
+    return now.list;\n\
+  };\n\
+\n\
   Alpine.data('codeMap', (opts = {}) => {\n\
 \n\
 \n\
@@ -4187,7 +4210,6 @@ document.addEventListener('alpine:init', () => {\n\
           <template x-if=\"data\">\n\
             <div data-shown=\"content\" class=\"min-w-0 flex flex-col flex-1 min-h-0\">\n\
                 <div class=\"flex flex-wrap items-center gap-1.5 pb-2 shrink-0 min-w-0\" data-part=\"filters\">\n\
-                <div class=\"flex items-center gap-1.5 overflow-x-auto min-w-0 max-w-full\" role=\"group\" aria-label=\"Layers\" data-at=\"code-layers\">\n\
                   <div class=\"join shrink-0 mr-1\" role=\"group\" aria-label=\"Form\" data-at=\"code-form\">\n\
                     <button type=\"button\" class=\"btn btn-sm join-item cursor-pointer\" :class=\"form === 'overview' && 'btn-active'\" @click=\"setForm('overview')\" aria-label=\"Overview\" data-title-tip=\"A treemap by bytes\"><i class=\"ph ph-stack text-lg\"></i></button>\n\
                     <button type=\"button\" class=\"btn btn-sm join-item cursor-pointer\" :class=\"form === 'bands' && 'btn-active'\" @click=\"setForm('bands')\" aria-label=\"Bands\" data-title-tip=\"Families as tiles in layer bands\"><i class=\"ph ph-rows text-lg\"></i></button>\n\
@@ -4202,10 +4224,11 @@ document.addEventListener('alpine:init', () => {\n\
                       <button type=\"button\" class=\"btn btn-sm join-item cursor-pointer\" :class=\"subject === r[0] && 'btn-active'\" :aria-pressed=\"subject === r[0]\" @click=\"setSubject(r[0])\" :data-title-tip=\"r[2]\" x-text=\"r[1]\"></button>\n\
                     </template>\n\
                   </div>\n\
-                  <button x-show=\"form !== 'overview'\" type=\"button\" class=\"badge badge-lg gap-1 cursor-pointer shrink-0\" :class=\"layer === '' ? 'badge-primary' : 'badge-ghost'\" @click=\"layer = ''\">\n\
+                  <div x-show=\"form !== 'overview'\" class=\"flex items-center gap-1.5 overflow-x-auto min-w-0 max-w-full\" role=\"group\" aria-label=\"Layers\" data-at=\"code-layers\">\n\
+                  <button type=\"button\" class=\"badge badge-lg gap-1 cursor-pointer shrink-0\" :class=\"layer === '' ? 'badge-primary' : 'badge-ghost'\" @click=\"layer = ''\">\n\
                     All <span class=\"tabular-nums opacity-70\" x-text=\"count('')\"></span></button>\n\
                   <template x-for=\"L in data.layers\" :key=\"L.key\">\n\
-                    <button type=\"button\" class=\"badge badge-lg gap-1 cursor-pointer shrink-0\" x-show=\"form !== 'overview' && count(L.key)\"\n\
+                    <button type=\"button\" class=\"badge badge-lg gap-1 cursor-pointer shrink-0\" x-show=\"count(L.key)\"\n\
                             :class=\"layer === L.key ? 'badge-primary' : 'badge-ghost'\" @click=\"layer = layer === L.key ? '' : L.key\"\n\
                             :data-title-tip=\"L.note\"><span x-text=\"L.label\"></span> <span class=\"tabular-nums opacity-70\" x-text=\"count(L.key)\"></span></button>\n\
                   </template>\n\
@@ -4586,6 +4609,8 @@ document.addEventListener('alpine:init', () => {\n\
     trail(at) {\n\
       const R = this.tree && Alpine.raw(this.tree);\n\
       if (!R) return [];\n\
+\n\
+      if (at.endsWith(REST)) { const up = this.trail(at.slice(0, -REST.length)), n = up.at(-1), rest = n && restOf(n); return rest ? [...up, rest] : up; }\n\
       const top = R[at.split('/')[0]] || R.app, path = [top];\n\
       const want = 'at:' + at;\n\
       const dfs = n => { if (n.key === want) return true; for (const c of n.children || []) if (c.children && want.startsWith(c.key + '/') || c.key === want) { path.push(c); if (dfs(c)) return true; path.pop(); } return false; };\n\
@@ -4688,21 +4713,21 @@ document.addEventListener('alpine:init', () => {\n\
       const single = n => n.children?.length === 1 && !n.children[0].children;\n\
       OV = T.view(canvas, {\n\
         wrap: canvas.parentElement,\n\
-        weight: n => n.weight, isGroup: n => !!n.children?.length, children: n => n.children, parent: n => n.parent,\n\
+        weight: n => n.weight, isGroup: n => !!n.children?.length, children: n => fold(n, OV?.root || n, canvas.parentElement), parent: n => n.parent,\n\
  \n\
-        asLeaf: (n, depth) => depth >= 2 || single(n),\n\
+        asLeaf: (n, depth) => depth >= 2 || single(n) || n.key.endsWith(REST),\n\
         name: n => n.title, size: n => fmt(n.weight),\n\
         color: n => (n.use === 'shared' ? OV.colors.pale : OV.colors.tile)[n.layer] || OV.colors.tile.route,\n\
         visible: n => self.holds(n),\n\
  \n\
  \n\
-        split: n => n.children && self.layerShares(n).map(([k, share]) => ({ color: OV.colors.tile[k] || OV.colors.tile.route, share })),\n\
+        split: n => n.children && self.layerShares(n).map(([k, share]) => ({ color: OV.colors.tile[k] || OV.colors.tile.route, share, note: share < .92 ? fmt(n.weight * share) : '' })),\n\
         label: n => n.title,\n\
  \n\
  \n\
         breakAt: '-',\n\
  \n\
-        sub: (n, w) => n.children && !single(n) && w >= 90 ? fmt(n.weight) + ' · ' + groupCount(n) : n.sub || fmt(n.weight),\n\
+        sub: (n, w) => n.most ? fmt(n.weight) + (w >= 150 ? ', up to ' + fmt(n.most) + ' each' : '') : n.children && !single(n) && w >= 90 ? fmt(n.weight) + ' · ' + groupCount(n) : n.sub || fmt(n.weight),\n\
         theme: colors.theme,\n\
         selected: () => { const n = self.keyNode(self.sel); return n && n.parent && single(n.parent) ? n.parent : n; },\n\
         tip: { el: this.$refs.hoverTip, html: n => self.tipFor(n) },\n\
@@ -7131,7 +7156,7 @@ document.addEventListener('alpine:init', () => {\n\
                       </div>\n\
                     </template>\n\
                     <div x-show=\"!unlinked\" class=\"min-w-0 break-words\">\n\
-                      <span x-text=\"r.field && fieldWords(r.field)\"></span> <span class=\"badge badge-sm\" x-show=\"stateWords[r.resolution]\" :class=\"r.resolution==='missing' && 'badge-warning'\" x-text=\"stateWords[r.resolution]\"></span>\n\
+                      <span x-text=\"r.field && [r.field, r.also].filter(Boolean).map(fieldWords).join(' · ')\"></span> <span class=\"badge badge-sm\" x-show=\"stateWords[r.resolution]\" :class=\"r.resolution==='missing' && 'badge-warning'\" x-text=\"stateWords[r.resolution]\"></span>\n\
                       <div class=\"text-base-content/75 mt-1\" x-show=\"r.why\" x-text=\"whyWords(r.why)\"></div>\n\
                     </div>\n\
                   </div>\n\
@@ -7198,6 +7223,9 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
  \n\
   const recordOf = field => field.split(' ')[0];\n\
+ \n\
+ \n\
+  const recordsOf = e => [...new Set([e.field,e.also].filter(Boolean).map(recordOf))];\n\
   const words = t => t.replace('## ','').replace(/[-_.]/g,' ').trim();\n\
   const capital = t => t.charAt(0).toUpperCase() + t.slice(1);\n\
 \n\
@@ -7531,7 +7559,7 @@ document.addEventListener('alpine:init', () => {\n\
           }\n\
         }\n\
         if (this.mode !== 'connections') {\n\
-          const says = e => !q || e.a.text.includes(q) || e.b.text.includes(q) || (e.field+' '+fieldWords(e.field)+' '+e.why).toLowerCase().includes(q);\n\
+          const says = e => !q || e.a.text.includes(q) || e.b.text.includes(q) || (e.field+' '+fieldWords(e.field)+' '+(e.also ? e.also+' '+fieldWords(e.also)+' ' : '')+e.why).toLowerCase().includes(q);\n\
           if (this.mode === 'coverage') {\n\
 \n\
             const by = new Map();\n\
@@ -7545,10 +7573,10 @@ document.addEventListener('alpine:init', () => {\n\
           const held = index.edges.filter(e => (focus ? e.a===focus || e.b===focus : !scope.active || scope.members.has(e.a) || scope.members.has(e.b)) &&\n\
             (!filter || String(e.tier)===filter || e.resolution===filter) && says(e));\n\
           const count = new Map();\n\
-          for (const e of held) count.set(recordOf(e.field),(count.get(recordOf(e.field)) || 0)+1);\n\
+          for (const e of held) for (const k of recordsOf(e)) count.set(k,(count.get(k) || 0)+1);\n\
           if (this.record && !count.has(this.record)) count.set(this.record,0);\n\
           this.records = [...count].map(([k,n]) => ({k,n,name:k==='Markdown' ? 'Other Markdown' : capital(words(k))})).sort((a,b) => b.n-a.n || a.k.localeCompare(b.k));\n\
-          const list = this.record ? held.filter(e => recordOf(e.field)===this.record) : held;\n\
+          const list = this.record ? held.filter(e => recordsOf(e).includes(this.record)) : held;\n\
           take(list,25,list.length===1 ? 'reference' : 'references');\n\
           return;\n\
         }\n\
@@ -8285,7 +8313,7 @@ document.addEventListener('alpine:init', function () {\n\
                 <span class=\"min-w-0 truncate font-mono text-base\" x-text=\"p.path.replace(/^skills\\\\//, '')\" :data-title-tip=\"p.path\"></span>\n\
                 <span class=\"flex-1\"></span>\n\
                 <button type=\"button\" x-show=\"heldOn(p)\" @click.stop=\"window.__app?.goProps?.({ item: heldOn(p) })\" data-default-held\n\
-                        class=\"cursor-pointer text-base-content/50 hover:text-primary\" data-title-tip=\"Open its held edit in Props\" aria-label=\"Open its held edit in Props\"><i class=\"ph ph-target text-base\"></i></button>\n\
+                        class=\"cursor-pointer text-base-content/50 hover:text-primary\" data-title-tip=\"Open its held edit in Props\" aria-label=\"Open its held edit in Props\"><i class=\"ph ph-pencil-line text-base\"></i></button>\n\
               </div>\n\
               <div class=\"flex min-w-0 items-center gap-2 pl-7 text-sm text-base-content/70\" x-show=\"p.role || p.copyOf\">\n\
                 <span class=\"min-w-0\" x-text=\"p.role\"></span>\n\
@@ -8417,6 +8445,8 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
 \n\
+\n\
+ \n\
  \n\
  \n\
  \n\
@@ -8511,7 +8541,7 @@ document.addEventListener('alpine:init', () => {\n\
                      @click=\"choose($event)\" @keydown.enter=\"chooseKey($event)\" @keydown.space=\"chooseKey($event)\">\n\
                   <div class=\"min-w-0 overflow-x-auto p-1.5 -m-1.5\" data-part=\"compact\" x-html=\"compact\"></div>\n\
                   <aside class=\"min-w-0 h-72 @5xl:h-[min(36rem,70dvh)] @5xl:sticky @5xl:top-2 @5xl:col-start-2 @5xl:row-start-1 @5xl:row-span-2\" data-part=\"detail\" data-at=\"${at.tab}-detail\" x-init=\"mountStrip($el)\"></aside>\n\
-                  <div class=\"min-w-0 @3xl:col-span-2 @5xl:col-span-1 @5xl:col-start-1\" data-part=\"figure\" x-html=\"drawing\"></div>\n\
+                  <div class=\"min-w-0 @3xl:col-span-2 @5xl:col-span-1 @5xl:col-start-1\" :class=\"d.layout === 'lanes' && '@max-3xl:hidden'\" data-part=\"figure\" x-html=\"drawing\"></div>\n\
                 </div>\n\
                 <a class=\"text-xs text-base-content/50 hover:text-primary inline-flex items-center gap-1 self-start\" :href=\"blob('', d.nodes)\" target=\"_blank\" rel=\"noopener\">\n\
                   <i class=\"ph ph-file-csv\" aria-hidden=\"true\"></i><span x-text=\"registry + ':' + d.nodes\"></span></a>\n\
@@ -8661,8 +8691,18 @@ document.addEventListener('alpine:init', () => {\n\
           return `<a href=\"${esc(this.blob(l.repo, l.path))}\"${peek ? ` data-peek=\"${esc(peek)}\"` : ''} target=\"_blank\" rel=\"noopener\" class=\"font-mono text-xs link link-hover break-all\">${esc(l.v)}</a>`;\n\
         };\n\
         const value = r => r.path ? file(r) : r.links ? `<div class=\"flex flex-wrap gap-x-3 gap-y-0.5\">${r.links.map(l => l.path ? file(l) : `<span>${esc(l.v)}</span>`).join('')}</div>` : `<span>${esc(r.v)}</span>`;\n\
-        return `<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm\">${(this.detailOf(id)?.rows || []).map(r =>\n\
-          `<div class=\"contents\"><dt class=\"text-base-content/50 whitespace-nowrap\">${esc(r.k)}</dt><dd class=\"min-w-0 break-words\">${value(r)}</dd></div>`).join('')}</dl>`;\n\
+        return `<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm\">${(this.detailOf(id)?.rows || []).map(r => [r.k, value(r)]).concat(this.boxOnly(id)).map(([k, v]) =>\n\
+          `<div class=\"contents\"><dt class=\"text-base-content/50 whitespace-nowrap\">${esc(k)}</dt><dd class=\"min-w-0 break-words\">${v}</dd></div>`).join('')}</dl>`;\n\
+      },\n\
+\n\
+      boxOnly(id) {\n\
+        if (this.d.layout !== 'lanes') return [];\n\
+        const esc = window.esc, note = this.rest?.id === id ? '' : String(this.d.nodeRows.find(r => r.id === id)?.note || ''), out = [];\n\
+        const lines = note.split('|').map(s => s.trim().replace(/^ph-[a-z0-9-]+\\s+/, '')).filter(Boolean);\n\
+        if (lines.length) out.push(['Note', lines.map(esc).join('<br>')]);\n\
+        const l = this.links.get(id), to = l && TABS[l.fig];\n\
+        if (to) out.push(['Also in', `<a class=\"link link-hover\" href=\"${esc(window.RepoAddress?.app({ view: 'map', tab: to.tab, [to.item]: l.id }) || '')}\" data-fig-link=\"${esc(l.fig)}\" data-fig-item=\"${esc(l.id)}\">${esc(l.label)}</a>`]);\n\
+        return out;\n\
       },\n\
  \n\
       async swiper(el) {\n\
@@ -8696,14 +8736,27 @@ document.addEventListener('alpine:init', () => {\n\
       openDeck(id) {\n\
         const all = this.items, d = this.d;\n\
         if (!window.swipeDeck || !all.length) return;\n\
-        window.swipeDeck.open({\n\
+        let next = null;\n\
+        const deck = window.swipeDeck.open({\n\
           count: all.length, start: Math.max(0, all.findIndex(x => x.id === id)), title: d.label, icon: d.icon,\n\
           index: i => ({ title: all[i].title, subtitle: all[i].group }),\n\
           render: (i, el) => {\n\
             const x = all[i];\n\
             el.innerHTML = `<h3 class=\"font-semibold text-xl leading-tight\">${window.esc(x.title)}</h3>${x.group ? `<p class=\"text-sm text-base-content/60\">${window.esc(x.group)}</p>` : ''}<div class=\"pt-3\">${this.card(x.id)}</div>`;\n\
+\n\
+ \n\
+ \n\
+            el.onclick = e => {\n\
+              const link = e.target.closest('[data-fig-link]');\n\
+              if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;\n\
+              e.preventDefault();\n\
+              e.stopPropagation();\n\
+              next = [link.dataset.figLink, link.dataset.figItem || ''];\n\
+              deck.close();\n\
+            };\n\
           },\n\
           onSlide: i => { if (all[i].id !== this.pick) strip?.pick(all[i].id, 'deck'); },\n\
+          onClose: () => { if (next) setTimeout(() => this.follow(...next), 0); },\n\
         });\n\
       },\n\
 \n\
@@ -8723,9 +8776,9 @@ document.addEventListener('alpine:init', () => {\n\
       },\n\
       choose(e) {\n\
         const hit = sel => e.target?.closest?.(sel);\n\
-        if (hit('[data-part=\"detail\"]')) return;\n\
         const link = hit('[data-fig-link]');\n\
-        if (link) { e.preventDefault(); return this.follow(link.dataset.figLink, link.dataset.figItem || ''); }\n\
+        if (link && !(e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); return this.follow(link.dataset.figLink, link.dataset.figItem || ''); }\n\
+        if (link || hit('[data-part=\"detail\"]')) return;\n\
  \n\
         const ln = hit('[data-lane-pick]')?.getAttribute('data-lane-pick');\n\
         if (ln) { this.lane = this.lane === ln ? '' : ln; return; }\n\
@@ -9204,7 +9257,7 @@ document.addEventListener('alpine:init', () => {\n\
     held: `\n\
                     <button type=\"button\" x-show=\"!PROPS && heldAt.has(r.repo + ':' + r.path)\" @click.stop=\"openProp(r)\" data-docs-held-mark\n\
                             data-title-tip=\"Open its held edit in Props\" aria-label=\"Open its held edit in Props\"\n\
-                            class=\"inline-flex shrink-0 items-center text-base-content/50 cursor-pointer hover:text-primary\"><i class=\"ph ph-target text-base\"></i></button>`,\n\
+                            class=\"inline-flex shrink-0 items-center text-base-content/50 cursor-pointer hover:text-primary\"><i class=\"ph ph-pencil-line text-base\"></i></button>`,\n\
  \n\
     delta: `\n\
                     <span x-show=\"r.held\" class=\"whitespace-nowrap text-base tabular-nums\" :data-title-tip=\"r.delta.tip + (r.verdict.pass ? '. ' + r.verdict.tip : '')\" :data-title-tip-lead=\"r.filed || null\" data-docs-delta>\n\
@@ -10978,6 +11031,7 @@ document.addEventListener('alpine:init', function() {\n\
       { key: 'rendered', label: 'Rendered', icon: 'ph-browsers', go: 'goRendered', seen: 'window.__app?.renderedSeen', mount: `x-data=\"looks()\" ${TALL}` },\n\
  \n\
       { key: 'token-usage', label: 'Token usage', icon: 'ph-gauge', go: 'goTokenUsage', apart: true, needs: ['sessions'], seen: 'window.__app?.tokenUsageSeen', mount: 'x-data=\"tokenUsage(tokenUsageCfg)\"' },\n\
+      { key: 'tending', label: 'Tending', icon: 'ph-plant', go: 'goTending', apart: true, seen: 'window.__app?.tendingSeen', mount: 'x-data=\"tending()\"' },\n\
     ];\n\
     const paneOf = (key) => PANES.find(p => p.key === key);\n\
     const paneTab = (p) => `\n\
@@ -11891,11 +11945,15 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
+      writeDays: 0,\n\
+\n\
+ \n\
+\n\
  \n\
       get writeRows(){\n\
         const K = window.WriteKinds;\n\
         if (!K) return [];\n\
-        return memo('writeRows', [Alpine.raw(this.activity), Alpine.raw(this.writesDeep), Math.floor(Date.now() / 60000)], () => this.buildWriteRows(K));\n\
+        return memo('writeRows', [Alpine.raw(this.activity), Alpine.raw(this.writesDeep), this.writeDays, Math.floor(Date.now() / 60000)], () => this.buildWriteRows(K));\n\
       },\n\
       buildWriteRows(K){\n\
         const repos = this.activity || {};\n\
@@ -11913,9 +11971,9 @@ document.addEventListener('alpine:init', function() {\n\
           });\n\
         };\n\
  \n\
- \n\
-        for (const r of this.writesDeep) take(r, r.repo);\n\
-        for (const [repo, e] of Object.entries(repos)) for (const c of e.recentCommits || []) take(c, repo);\n\
+\n\
+        if (this.writeDays) for (const r of this.writesDeep) take(r, r.repo);\n\
+        else for (const [repo, e] of Object.entries(repos)) for (const c of e.recentCommits || []) take(c, repo);\n\
         return out.sort((a, b) => String(b.date).localeCompare(String(a.date)));\n\
       },\n\
  \n\
@@ -17035,6 +17093,8 @@ if (window.Alpine && window.Alpine.data) {\n\
 \n\
  \n\
  \n\
+ \n\
+\n\
 \n\
 \n\
 \n\
@@ -17074,18 +17134,19 @@ const registerFileBrowser = function() {\n\
       template: `\n\
         <div class=\"h-full min-h-0 flex flex-col gap-2\" data-file-browser>\n\
 \n\
-          <div class=\"min-h-0\" :class=\"folderFiles.length ? 'h-[var(--fb-tree,40%)] shrink-0' : 'flex-1'\" @path-pick=\"pick($event.detail.path)\"\n\
+          <div class=\"min-h-0\" :class=\"reading ? 'h-[var(--fb-tree,40%)] shrink-0' : 'flex-1'\" @path-pick=\"pick($event.detail.path)\"\n\
                x-ref=\"tree\" @pointerenter=\"treeHovered = true\" @pointerleave=\"treeHovered = false\">\n\
             <div class=\"h-full\" x-data=\"pathPicker({ inline: true, trigger: false, base: { repo: fbRepo, ref: fbRef, dir: fbDir }, start: fbStart })\"></div>\n\
           </div>\n\
 \n\
 \n\
-          <div x-show=\"folderFiles.length\" class=\"shrink-0 -my-2\" x-data=\"dragSplitter({ axis: 'row', unit: '%', sets: '--fb-tree', store: 'fileBrowserTree', min: 15, max: 80, label: 'Resize the folder list' })\"></div>\n\
+          <div x-show=\"reading\" class=\"shrink-0 -my-2\" x-data=\"dragSplitter({ axis: 'row', unit: '%', sets: '--fb-tree', store: 'fileBrowserTree', min: 15, max: 80, label: 'Resize the folder list' })\"></div>\n\
+\n\
 \n\
 \n\
 \n\
           <div class=\"relative flex-1 min-h-0 flex flex-col rounded-box border border-base-300 bg-base-100 overflow-hidden\"\n\
-               :class=\"!folderFiles.length && 'hidden'\"\n\
+               :class=\"!reading && 'hidden'\"\n\
                data-fb-strip data-part=\"detail\">\n\
             <div class=\"flex items-center gap-1 shrink-0 pl-2 pr-0.5 py-0.5 bg-base-200 border-b border-base-300\">\n\
               <div x-show=\"at >= 0\" class=\"min-w-0 flex items-baseline font-mono text-sm\" data-slide-name>\n\
@@ -17102,10 +17163,10 @@ const registerFileBrowser = function() {\n\
 \n\
               <span data-fb-held class=\"contents\"></span>\n\
               <div x-show=\"at >= 0 && folderFiles.length > 1\" class=\"flex items-center shrink-0\">\n\
-                <button type=\"button\" class=\"btn btn-xs btn-ghost btn-square max-sm:hidden\" @click=\"go(at - 1)\" :disabled=\"at <= 0\"\n\
+                <button type=\"button\" class=\"btn btn-xs btn-ghost btn-square\" @click=\"go(at - 1)\" :disabled=\"at <= 0\"\n\
                         aria-label=\"Previous file\"><i class=\"ph ph-caret-left\"></i></button>\n\
                 <span class=\"font-mono text-xs opacity-60 tabular-nums px-1\" data-pager-label x-text=\"(at + 1) + '/' + folderFiles.length\"></span>\n\
-                <button type=\"button\" class=\"btn btn-xs btn-ghost btn-square max-sm:hidden\" @click=\"go(at + 1)\" :disabled=\"at >= folderFiles.length - 1\"\n\
+                <button type=\"button\" class=\"btn btn-xs btn-ghost btn-square\" @click=\"go(at + 1)\" :disabled=\"at >= folderFiles.length - 1\"\n\
                         aria-label=\"Next file\"><i class=\"ph ph-caret-right\"></i></button>\n\
               </div>\n\
 \n\
@@ -17194,6 +17255,9 @@ const registerFileBrowser = function() {\n\
         const dir = p.scope.slice(1).map(n => n.name).join('/');\n\
         return p.children().filter(n => !n.children && n.kind === 'file').map(n => (dir ? dir + '/' : '') + n.name);\n\
       },\n\
+\n\
+      get waiting() { return !!cfg.wait && this.picker?.scope?.slice(1).map(n => n.name).join('/') === this.fbDir; },\n\
+      get reading() { return !!this.folderFiles.length && (this.at >= 0 || !this.waiting); },\n\
       pick(path) { if (path) this.sel = path; },\n\
 \n\
 \n\
@@ -17224,7 +17288,8 @@ const registerFileBrowser = function() {\n\
         const i = stripFiles.indexOf(this.sel);\n\
         if (i >= 0) return this.go(i, jump);\n\
         this.at = -1;\n\
-        if (stripFiles.length) {\n\
+        if (stripFiles.length && this.waiting) { this.sel = ''; this.markInTree(); }\n\
+        else if (stripFiles.length) {\n\
           auto = true;\n\
           this.sel = stripFiles.find(p => README.test(short(p))) || stripFiles[0];\n\
         }\n\
@@ -21919,42 +21984,53 @@ document.addEventListener('alpine:init', function () {\n\
       return 'unrecognized format';\n\
     }\n\
 \n\
-\n\
+ \n\
  \n\
 \n\
+ \n\
+ \n\
+    const APP = 'app/index.html', KIT = 'lib/kits/', COMP = 'lib/alpineComponents/';\n\
     const LS_OWNERS = [\n\
       [/^ghToken$/, 'GitHub token', 'lib/gh-auth.js'],\n\
-      [/^wt:tokenMeta$/, 'Token record: saved, last accepted', 'lib/gh-auth.js'],\n\
-      [/^wt:kept$/, 'The token whose files this device keeps, by its last four characters', 'the kept-files kit'],\n\
-      [/^wt:browserNote$/, 'Browser note', 'this view'],\n\
-      [/^visits$/, 'Recent visits', 'the app shell'],\n\
-      [/^wt:navHistory$/, 'Navigation route history for this browser', 'the app shell'],\n\
-      [/^wt:(config|activity|sessions)/, 'When the app last checked a cache', 'the app shell'],\n\
-      [/^wt:dictate-handoff$/, 'Dictation handed between pages', 'the dictate-handoff kit'],\n\
-      [/^wt:stage-handoff$/, 'A paste handed to the Stage', 'the stage-handoff kit'],\n\
-      [/^(fab:|__fabDrawer$)/, 'Launcher state', 'lib/alpineComponents/fab.js'],\n\
-      [/^deckDock/, 'Deck docking', 'the app shell'],\n\
-      [/^stageAsidePct$/, 'Stage layout', 'lib/alpineComponents/stage.js'],\n\
-      [/^reviewDiffView$/, 'Review layout', 'lib/alpineComponents/file-review.js'],\n\
-      [/^pageReport:/, 'Page report', 'the page-report kit'],\n\
-      [/^traffic:quarters$/, \"Calls by quarter hour, the last day in this browser\", 'lib/kits/traffic-log.js'],\n\
-      [/^traffic:hours$/, \"Calls by hour, the last 7 days in this browser\", 'lib/kits/traffic-log.js'],\n\
-      [/^trafficLog:seen$/, 'Traffic findings filed lately', 'lib/kits/traffic-log.js'],\n\
-      [/^trafficLog:off$/, 'Traffic log switched off', 'lib/kits/traffic-log.js'],\n\
-      [/^(diffTool\\.v2|diff_url[AB])$/, 'Diff tool', 'pages/diff-tool.html'],\n\
-      [/^wt:signedOut$/, 'Private stores still to be deleted after signing out', 'lib/gh-auth.js'],\n\
-      [/^(wt:(defaultFilesAt|appViews|fullApps)|findPill:|wt_bridge_url$)/, 'App state', 'the app shell'],\n\
-      [/^wt:(fab-bottom-height|recentSeen)/, 'Launcher state', 'lib/alpineComponents/fab.js'],\n\
-      [/^web-tools-inquiry-seen$/, 'When each inquiry was last opened', 'lib/alpineComponents/inquiry-brief.js'],\n\
-      [/^inquiries:shut$/, 'Inquiries layout', 'lib/alpineComponents/inquiries.js'],\n\
-      [/^(web-tools:calls-split|wt-user-call-list-h)$/, 'Calls layout', 'lib/alpineComponents/waiting.js'],\n\
-      [/^web-tools:sessions-layout$/, 'Sessions layout', 'lib/kits/estate-sessions.js'],\n\
-      [/^web-tools:docs-held:landed$/, 'Held documents that landed', 'lib/alpineComponents/docs-held.js'],\n\
-      [/^wt:map:/, 'Map layout', 'lib/alpineComponents/map-themes.js'],\n\
-      [/^wt\\.new-material\\.reviewed$/, 'New material already seen', 'lib/kits/new-material.js'],\n\
-      [/^mdEdit:/, 'Markdown editor', 'lib/kits/md-edit.js'],\n\
-      [/^json-explorer:/, 'JSON explorer layout', 'lib/kits/json-explorer.js'],\n\
-      [/^transform-workbench/, 'Transform workbench', 'lib/alpineComponents/transform-workbench.js'],\n\
+      [/^wt:tokenMeta$/, 'Saved, last accepted', 'lib/gh-auth.js'],\n\
+      [/^wt:kept$/, 'Kept files: token', KIT + 'kept-files.js'],\n\
+      [/^wt:browserNote$/, 'Browser name', COMP + 'here-view.js'],\n\
+      [/^wt:navHistory$/, 'Navigation history', APP],\n\
+      [/^wt:(config|activity|sessions)/, 'Cache last checked', KIT + 'shell-crawls.js'],\n\
+      [/^wt:dictate-handoff$/, 'Dictation between pages', KIT + 'dictate-handoff.js'],\n\
+      [/^wt:stage-handoff$/, 'Paste for the Stage', KIT + 'stage-handoff.js'],\n\
+      [/^fab:ring$/, 'Launcher ring', KIT + 'fab-ring.js'],\n\
+      [/^(fab:|__fabDrawer$)/, 'Launcher state', COMP + 'fab.js'],\n\
+      [/^deckDock/, 'Deck docking', APP],\n\
+      [/^stageAsidePct$/, 'Stage layout', COMP + 'stage.js'],\n\
+      [/^reviewDiffView$/, 'Review layout', COMP + 'file-review.js'],\n\
+      [/^pageReport:/, 'Page report', KIT + 'page-report.js'],\n\
+      [/^traffic:quarters$/, 'Calls by quarter hour, 1 day', KIT + 'traffic-log.js'],\n\
+      [/^traffic:hours$/, 'Calls by hour, 7 days', KIT + 'traffic-log.js'],\n\
+      [/^traffic:counter$/, 'Calls used, by minute', KIT + 'traffic-log.js'],\n\
+      [/^traffic:flags$/, 'Warnings, 1 day', KIT + 'traffic-log.js'],\n\
+      [/^trafficLog:seen$/, 'Findings filed lately', KIT + 'traffic-log.js'],\n\
+      [/^trafficLog:off$/, 'Log switched off', KIT + 'traffic-log.js'],\n\
+      [/^diffTool\\.v2$/, 'Diff tool', 'pages/diff-tool.html'],\n\
+      [/^diff_url[AB]$/, 'Diff tool', 'pages/drop/diff-tool.html'],\n\
+      [/^wt:signedOut$/, 'Stores to delete after signing out', 'lib/gh-auth.js'],\n\
+      [/^(wt:(appViews|fullApps)|wt_bridge_url$)/, 'App state', APP],\n\
+      [/^wt:defaultFilesAt:/, 'Default skill versions', KIT + 'estate-sessions.js'],\n\
+      [/^findPill:/, 'Recent filters', COMP + 'find-pill.js'],\n\
+      [/^wt:fab-bottom-height/, 'Launcher height', KIT + 'fab-floor.js'],\n\
+      [/^wt:recentSeen$/, 'Recent files seen', KIT + 'fab-new.js'],\n\
+      [/^web-tools-inquiry-seen$/, 'Inquiries last opened', COMP + 'inquiry-brief.js'],\n\
+      [/^inquiries:shut$/, 'Inquiries layout', COMP + 'inquiries.js'],\n\
+      [/^web-tools:calls-split$/, 'Calls layout', COMP + 'waiting.js'],\n\
+      [/^wt-user-call-list-h$/, 'Calls layout', COMP + 'user-call-form.js'],\n\
+      [/^web-tools:sessions-layout$/, 'Sessions layout', KIT + 'estate-sessions.js'],\n\
+      [/^web-tools:docs-held:landed$/, 'Held documents landed', COMP + 'docs-held.js'],\n\
+      [/^wt:map:/, 'Map layout', COMP + 'map-themes.js'],\n\
+      [/^wt\\.new-material\\.reviewed$/, 'New material seen', KIT + 'new-material.js'],\n\
+      [/^mdEdit:studio$/, 'Markdown editor', KIT + 'md-edit-studio.js'],\n\
+      [/^mdEdit:/, 'Markdown editor', KIT + 'md-edit.js'],\n\
+      [/^json-explorer:/, 'JSON explorer layout', KIT + 'json-explorer.js'],\n\
+      [/^transform-workbench/, 'Transform workbench', COMP + 'transform-workbench.js'],\n\
     ];\n\
     const lsOwner = (k) => {\n\
       const hit = LS_OWNERS.find(([re]) => re.test(k));\n\
@@ -21978,7 +22054,7 @@ document.addEventListener('alpine:init', function () {\n\
       'web-tools-traffic-store': { label: 'Stored traffic files', src: 'lib/kits/traffic-log.js' },\n\
       'web-tools-load-timing': { label: 'Filed load times', src: 'lib/kits/filed-times.js' },\n\
       'web-tools-looks': { label: 'Walkthroughs the Rendered view has read', src: 'lib/alpineComponents/looks.js' },\n\
-      'web-tools-thumbs': { label: 'Page thumbnails', src: 'the app shell' },\n\
+      'web-tools-thumbs': { label: 'Page thumbnails', src: 'lib/kits/page-thumbs.js' },\n\
       'demo-persistence': { label: 'The persistence kit\\'s page', src: 'lib/kits/demos/persistence.html' },\n\
       DataJarDB: { label: 'DataJar, the older bookmarklet', legacy: true },\n\
       DataShelfDB: { label: 'DataShelf version 1', legacy: true },\n\
@@ -22017,7 +22093,7 @@ document.addEventListener('alpine:init', function () {\n\
       const el = document.createElement('div');\n\
       el.className = 'flex flex-col h-full w-full min-w-0 overflow-hidden';\n\
       el.setAttribute('x-data', \"viewer({ bindStore: false, fill: true, identify: false, \"\n\
-        + \"defaultMode: (f) => window.ViewRegistry.READ_MODE(f) })\");\n\
+        + \"defaultMode: (f) => window.ViewRegistry.READ_MODE(f), modules: { tree: { stored: true }, table: { filtersFrom: 10 } } })\");\n\
       host.replaceChildren(el);\n\
       window.Alpine.initTree(el);\n\
       return el;\n\
@@ -22026,7 +22102,9 @@ document.addEventListener('alpine:init', function () {\n\
       const rec = value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype ? value : { value };\n\
       return outOfLine ? { key, ...rec } : rec;\n\
     });\n\
-    const lsSub = (r) => [r.owner && r.owner.label, r.owner && r.owner.src, r.size].filter(Boolean).join(' · ');\n\
+    const lsSub = (r) => [r.size, r.owner && r.owner.label, r.owner && r.owner.src].filter(Boolean).join(' · ');\n\
+ \n\
+    const PAGE_ROWS = 500;\n\
 \n\
  \n\
  \n\
@@ -22036,7 +22114,7 @@ document.addEventListener('alpine:init', function () {\n\
     let asked = 0;\n\
 \n\
     return {\n\
-      description: 'This browser: the GitHub token and why a read failed, a note naming the browser, what this origin stores in localStorage and IndexedDB, and, from the courier, what the page it was opened from stores',\n\
+      description: 'This browser: the GitHub token and why a read failed, a name for the browser, what this origin stores in localStorage and IndexedDB, and, from the courier, what the page it was opened from stores',\n\
 \n\
       host: location.host || location.origin,\n\
       ctx: detectContext(),\n\
@@ -22071,7 +22149,8 @@ document.addEventListener('alpine:init', function () {\n\
         <div class=\"@container h-full flex flex-col gap-3\">\n\
           <div class=\"flex flex-wrap items-center gap-x-4 gap-y-2 shrink-0\">\n\
             <h1 class=\"text-lg font-semibold flex items-center gap-2\">\n\
-              <i class=\"ph ph-browser text-primary\"></i>This browser\n\
+              <i class=\"ph text-primary\" :class=\"tab === 'state' ? 'ph-stack' : 'ph-browser'\"></i>\n\
+              <span x-text=\"tab === 'state' ? 'Registry and this browser' : 'This browser'\">This browser</span>\n\
             </h1>\n\
             <div class=\"flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5 w-fit\" role=\"tablist\" data-slot=\"frame:tabs\">\n\
               <button role=\"tab\" @click=\"setTab('token')\" :aria-selected=\"tab === 'token'\"\n\
@@ -22086,7 +22165,7 @@ document.addEventListener('alpine:init', function () {\n\
                       class=\"px-2 md:px-3 py-1 rounded-md flex items-center gap-1.5 transition-colors\"\n\
                       :class=\"tab === 'page' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\"\n\
                       :data-title-tip=\"'What ' + courierHost + ' stores in this browser, read through the courier'\">\n\
-                <i class=\"ph ph-globe-simple text-lg hidden md:inline-block\"></i>Page<span class=\"hidden sm:inline font-mono text-sm opacity-60 max-w-[12rem] truncate\" x-text=\"courierHost\"></span></button>\n\
+                <i class=\"ph ph-globe-simple text-lg hidden md:inline-block\"></i><span class=\"max-w-[7.5rem] sm:max-w-[16rem] truncate\" x-text=\"courierHost.replace(/^www\\\\./, '')\"></span></button>\n\
 \n\
 \n\
 \n\
@@ -22110,18 +22189,9 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
           <div x-show=\"tab === 'token'\" class=\"flex-1 min-h-0 overflow-y-auto overscroll-contain\">\n\
             <div class=\"max-w-5xl flex flex-col gap-3 pb-4\" data-shown=\"content\" data-pattern=\"fields\">\n\
-              <div class=\"text-sm text-base-content/60\" x-text=\"contextLine\"></div>\n\
-              <div class=\"flex flex-wrap items-center gap-2\">\n\
-                <label class=\"input input-bordered input-sm flex items-center gap-2 flex-1 min-w-56\">\n\
-                  <span class=\"text-base-content/60\">Note</span>\n\
-                  <input type=\"text\" x-model=\"noteDraft\" @keyup.enter=\"saveNote()\" maxlength=\"120\"\n\
-                         :placeholder=\"suggestion\" class=\"grow\">\n\
-                </label>\n\
-                <button class=\"btn btn-sm\" @click=\"saveNote()\" :disabled=\"noteDraft.trim() === note\">Save</button>\n\
-                <span class=\"text-sm text-success\" x-show=\"noteMsg\" x-text=\"noteMsg\"></span>\n\
-              </div>\n\
-              <template x-if=\"fail\">\n\
-                <div role=\"alert\" class=\"alert alert-warning items-start text-base\">\n\
+\n\
+              <template x-if=\"fail && !failSaid\">\n\
+                <div role=\"alert\" class=\"-order-2 alert alert-warning items-start text-base\">\n\
                   <i class=\"ph ph-warning-circle text-xl shrink-0\"></i>\n\
                   <div class=\"flex flex-col gap-0.5 min-w-0\">\n\
                     <div class=\"font-semibold\" x-text=\"failTitle\"></div>\n\
@@ -22129,11 +22199,7 @@ document.addEventListener('alpine:init', function () {\n\
                   </div>\n\
                 </div>\n\
               </template>\n\
-              <a x-show=\"next\" :href=\"backHref\" class=\"btn btn-sm self-start max-w-full\"\n\
-                 :class=\"justSaved && check.state === 'ok' && !missingRepoScope && !fail ? 'btn-success' : 'btn-ghost'\">\n\
-                <i class=\"ph ph-arrow-left\"></i><span class=\"truncate\">Back to <span class=\"font-mono\" x-text=\"next\"></span></span>\n\
-              </a>\n\
-              <dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1\">\n\
+              <dl class=\"-order-2 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-4 gap-y-1\">\n\
                 <dt class=\"text-sm text-base-content/60 pt-0.5\">Status</dt>\n\
                 <dd class=\"flex items-center gap-1.5\"><i class=\"ph\" :class=\"statusIcon\"></i><span x-text=\"statusValue\"></span></dd>\n\
                 <template x-if=\"cause\">\n\
@@ -22142,10 +22208,26 @@ document.addEventListener('alpine:init', function () {\n\
                     <dd x-text=\"cause\"></dd>\n\
                   </div>\n\
                 </template>\n\
+              </dl>\n\
+              <a x-show=\"next\" :href=\"backHref\" class=\"btn btn-sm self-start max-w-full\"\n\
+                 :class=\"justSaved && check.state === 'ok' && !missingRepoScope && !fail ? 'btn-success' : 'btn-ghost'\">\n\
+                <i class=\"ph ph-arrow-left\"></i><span class=\"truncate\" x-text=\"'Back to ' + nextName\"></span>\n\
+              </a>\n\
+              <dl class=\"grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-4 gap-y-1\">\n\
+\n\
+\n\
+\n\
+                <template x-if=\"failRequestParts.length\">\n\
+                  <div class=\"contents\">\n\
+                    <dt class=\"col-span-2 text-sm text-base-content/60 pt-2\">Failed request</dt>\n\
+                    <dd class=\"col-span-2\"><code class=\"block rounded-md bg-base-200 px-3 py-2 font-mono text-sm break-words\"><template x-for=\"(s, i) in failRequestParts\" :key=\"i\"><span><span x-text=\"s\"></span><wbr></span></template></code></dd>\n\
+                  </div>\n\
+                </template>\n\
                 <template x-if=\"saved\">\n\
                   <div class=\"contents\">\n\
                     <dt class=\"text-sm text-base-content/60 pt-0.5\">Token</dt>\n\
-                    <dd><span class=\"font-mono\" x-text=\"'…' + saved.slice(-4)\"></span> · <span x-text=\"kind\"></span></dd>\n\
+                    <dd class=\"flex flex-wrap items-center gap-x-1\"><span class=\"font-mono\" x-text=\"'…' + saved.slice(-4)\"></span> · <span x-text=\"kind\"></span>\n\
+                      <button class=\"btn btn-ghost btn-xs gap-1 font-normal text-error\" @click=\"removeToken()\"><i class=\"ph ph-trash text-sm\"></i>Remove</button></dd>\n\
                     <dt class=\"text-sm text-base-content/60 pt-0.5\">Saved</dt>\n\
                     <dd x-text=\"savedLine\"></dd>\n\
                     <dt class=\"text-sm text-base-content/60 pt-0.5\">Last accepted</dt>\n\
@@ -22164,30 +22246,28 @@ document.addEventListener('alpine:init', function () {\n\
                     <dd class=\"tabular-nums\" x-text=\"rateLine\"></dd>\n\
                   </div>\n\
                 </template>\n\
-\n\
-\n\
-\n\
-                <template x-if=\"failRequestParts.length\">\n\
-                  <div class=\"contents\">\n\
-                    <dt class=\"col-span-2 text-sm text-base-content/60 pt-2\">Failed request</dt>\n\
-                    <dd class=\"col-span-2\"><code class=\"block rounded-md bg-base-200 px-3 py-2 font-mono text-sm break-words\"><template x-for=\"(s, i) in failRequestParts\" :key=\"i\"><span><span x-text=\"s\"></span><wbr></span></template></code></dd>\n\
-                  </div>\n\
-                </template>\n\
               </dl>\n\
-              <div class=\"flex flex-wrap gap-2\">\n\
-                <input type=\"password\" x-model=\"tokenDraft\" @keyup.enter=\"saveToken()\"\n\
-                       :placeholder=\"saved ? 'New token' : 'GitHub token'\"\n\
-                       autocomplete=\"off\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"\n\
-                       class=\"input input-bordered input-sm flex-1 min-w-56 font-mono\">\n\
-                <button class=\"btn btn-sm btn-primary\" @click=\"saveToken()\" :disabled=\"!tokenDraft.trim()\">Save</button>\n\
+              <div class=\"flex flex-col gap-3\" :class=\"needsToken ? '-order-1' : ''\" data-token-box>\n\
+                <div class=\"flex flex-wrap gap-2\">\n\
+                  <input type=\"password\" x-model=\"tokenDraft\" @keyup.enter=\"saveToken()\"\n\
+                         :placeholder=\"saved ? 'New token' : 'GitHub token'\"\n\
+                         autocomplete=\"off\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"\n\
+                         class=\"input input-bordered input-sm flex-1 min-w-56 font-mono\">\n\
+                  <button class=\"btn btn-sm btn-primary\" @click=\"saveToken()\" :disabled=\"!tokenDraft.trim()\">Save</button>\n\
+                </div>\n\
+                <div class=\"text-sm text-warning\" x-show=\"tokenMsg\" x-text=\"tokenMsg\"></div>\n\
+                <div class=\"flex flex-wrap items-center gap-x-4 gap-y-1 text-sm\">\n\
+                  <a href=\"https://github.com/settings/tokens/new?scopes=repo&description=web-tools\"\n\
+                     target=\"_blank\" rel=\"noopener\" class=\"link link-primary flex items-center gap-1\">\n\
+                    <i class=\"ph ph-arrow-square-out\"></i>Get a token</a>\n\
+                </div>\n\
               </div>\n\
-              <div class=\"text-sm text-warning\" x-show=\"tokenMsg\" x-text=\"tokenMsg\"></div>\n\
-              <div class=\"flex flex-wrap items-center gap-x-4 gap-y-1 text-sm\">\n\
-                <a href=\"https://github.com/settings/tokens/new?scopes=repo&description=web-tools\"\n\
-                   target=\"_blank\" rel=\"noopener\" class=\"link link-primary flex items-center gap-1\">\n\
-                  <i class=\"ph ph-arrow-square-out\"></i>Get a token</a>\n\
-                <button x-show=\"saved\" class=\"link link-hover text-base-content/60\" @click=\"removeToken()\">Remove token</button>\n\
-              </div>\n\
+              <label class=\"input input-bordered input-sm flex items-center gap-2 w-full\" data-browser-name>\n\
+                <span class=\"text-base-content/60\">Browser name</span>\n\
+                <input type=\"text\" x-model=\"noteDraft\" @change=\"saveNote()\" maxlength=\"120\" :placeholder=\"suggestion\" class=\"grow\">\n\
+                <span class=\"text-success\" x-show=\"noteMsg\" x-text=\"noteMsg\"></span>\n\
+                <span x-show=\"ctx.standalone\" class=\"flex items-center gap-1 text-base-content/60\" data-title-tip=\"A home-screen app keeps its own storage\"><i class=\"ph ph-device-mobile\"></i>Home-screen app</span>\n\
+              </label>\n\
             </div>\n\
           </div>\n\
 \n\
@@ -22204,7 +22284,9 @@ document.addEventListener('alpine:init', function () {\n\
             <section class=\"shrink-0 min-h-0 max-h-[40%] flex flex-col overflow-hidden rounded-box border border-base-300 bg-base-100\n\
                             @3xl:max-h-none @3xl:w-[22rem]\">\n\
               <div class=\"flex items-center gap-2 shrink-0 pl-3 pr-1 py-1 border-b border-base-300 bg-base-200/60\">\n\
-                <span class=\"grow min-w-0 truncate text-sm text-base-content/60\" x-text=\"storageLine\"></span>\n\
+                <span class=\"grow min-w-0 truncate text-sm text-base-content/60\" :data-title-tip=\"persisted == null ? null : persisted ? 'The browser keeps this storage until you clear it' : 'The browser may clear this storage on its own'\">\n\
+                  <i x-show=\"persisted != null\" class=\"ph\" :class=\"persisted ? 'ph-lock-simple' : 'ph-lock-simple-open'\"></i>\n\
+                  <span x-text=\"storageLine\"></span></span>\n\
                 <button type=\"button\" class=\"btn btn-ghost btn-xs btn-square text-base-content/50 shrink-0\" @click=\"reload()\"\n\
                         :disabled=\"dbState === 'loading'\" aria-label=\"Refresh\"><i class=\"ph ph-arrows-clockwise text-base\"></i></button>\n\
               </div>\n\
@@ -22213,7 +22295,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
               <div x-ref=\"list\" x-show=\"!(source === 'page' && pageErr)\" class=\"min-h-0 overflow-y-auto overscroll-contain p-1\" data-part=\"list\"\n\
                    @keydown.down.prevent=\"key(1)\" @keydown.up.prevent=\"key(-1)\">\n\
-                <div class=\"flex items-center gap-2 px-2 pt-1\">\n\
+                <div class=\"sticky -top-1 z-10 -mx-1 px-3 py-1 bg-base-100 flex items-center gap-2\" data-list-head>\n\
                   <h3 class=\"font-semibold\">localStorage</h3>\n\
                   <span class=\"text-sm text-base-content/60\" x-text=\"lsSummary\"></span>\n\
                 </div>\n\
@@ -22221,14 +22303,14 @@ document.addEventListener('alpine:init', function () {\n\
                 <ul class=\"divide-y divide-[var(--color-base-200)]\">\n\
                   <template x-for=\"r in lsRows\" :key=\"r.key\">\n\
                     <li>\n\
+                      <div x-show=\"r.head\" class=\"px-2 pt-2 pb-0.5 font-mono text-xs text-base-content/60 break-all\" x-text=\"r.head\"></div>\n\
                       <button type=\"button\" @click=\"pick('ls:' + r.key)\" :data-id=\"'ls:' + r.key\" data-part=\"item\"\n\
                               :aria-current=\"shownId === 'ls:' + r.key ? 'true' : null\"\n\
                               class=\"w-full text-left py-1.5 px-2 rounded flex items-start justify-between gap-3\"\n\
                               :class=\"shownId === 'ls:' + r.key ? 'bg-primary/10' : 'hover:bg-base-200'\">\n\
-                        <div class=\"min-w-0\">\n\
-                          <div class=\"font-mono break-all\" x-text=\"r.key\"></div>\n\
-                          <div class=\"text-sm text-base-content/60\" x-show=\"r.owner\"\n\
-                               x-text=\"r.owner ? r.owner.label + ' · ' + r.owner.src : ''\"></div>\n\
+                        <div class=\"min-w-0 flex flex-wrap items-baseline gap-x-2\">\n\
+                          <span class=\"font-mono break-all\" x-text=\"r.key\"></span>\n\
+                          <span class=\"text-sm text-base-content/60\" x-show=\"r.owner\" x-text=\"r.owner ? r.owner.label : ''\"></span>\n\
                         </div>\n\
                         <span class=\"shrink-0 text-sm tabular-nums text-base-content/60\" x-text=\"r.size\"></span>\n\
                       </button>\n\
@@ -22236,7 +22318,7 @@ document.addEventListener('alpine:init', function () {\n\
                   </template>\n\
                 </ul>\n\
 \n\
-                <div class=\"flex items-center gap-2 px-2 pt-3\">\n\
+                <div class=\"sticky -top-1 z-10 -mx-1 px-3 py-1 mt-2 bg-base-100 flex items-center gap-2\" data-list-head>\n\
                   <h3 class=\"font-semibold\">IndexedDB</h3>\n\
                   <span class=\"text-sm text-base-content/60\" x-text=\"dbSummary\"></span>\n\
                 </div>\n\
@@ -22282,15 +22364,15 @@ document.addEventListener('alpine:init', function () {\n\
             <section data-strip-card data-part=\"detail\" class=\"flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden rounded-box border border-base-300 bg-base-100\">\n\
               <div class=\"flex items-center gap-1 shrink-0 min-h-12 pl-3 pr-1 py-1 border-b border-base-300 bg-base-200/60\">\n\
                 <div x-show=\"items.length > 1\" class=\"flex items-center shrink-0 sm:-ml-2\">\n\
-                  <button type=\"button\" class=\"btn btn-xs btn-ghost btn-square max-sm:hidden\" @click=\"go(at - 1)\"\n\
+                  <button type=\"button\" class=\"btn btn-xs btn-ghost btn-square\" @click=\"go(at - 1)\"\n\
                           :disabled=\"at <= 0\" aria-label=\"Previous\"><i class=\"ph ph-caret-left\"></i></button>\n\
                   <span class=\"font-mono text-xs opacity-60 tabular-nums px-1\" x-text=\"(at + 1) + '/' + items.length\"></span>\n\
-                  <button type=\"button\" class=\"btn btn-xs btn-ghost btn-square max-sm:hidden\" @click=\"go(at + 1)\"\n\
+                  <button type=\"button\" class=\"btn btn-xs btn-ghost btn-square\" @click=\"go(at + 1)\"\n\
                           :disabled=\"at >= items.length - 1\" aria-label=\"Next\"><i class=\"ph ph-caret-right\"></i></button>\n\
                 </div>\n\
                 <div class=\"grow min-w-0 pl-1\">\n\
                   <div class=\"font-mono font-semibold truncate\" x-text=\"cur ? cur.title : ''\"></div>\n\
-                  <div class=\"text-sm text-base-content/60 truncate\" x-text=\"cur ? cur.meta : ''\"></div>\n\
+                  <div x-show=\"cur && cur.meta\" class=\"text-sm text-base-content/60 truncate\" x-text=\"cur ? cur.meta : ''\"></div>\n\
                 </div>\n\
                 <button type=\"button\" class=\"btn btn-sm btn-ghost btn-square shrink-0\" @click=\"expand()\" :disabled=\"!items.length\"\n\
                         aria-label=\"Swipe through these, full screen\">\n\
@@ -22367,6 +22449,29 @@ document.addEventListener('alpine:init', function () {\n\
       get next() { return window.__app?.hereNext || ''; },\n\
       get backHref() { return /^[?#]/.test(this.next) ? location.pathname + this.next : '../' + this.next.replace(/^\\.\\.\\//, ''); },\n\
 \n\
+ \n\
+\n\
+      get nextName() {\n\
+        const n = this.next;\n\
+        const words = (t) => t.replace(/[-_]+/g, ' ').replace(/^./, c => c.toUpperCase());\n\
+        if (!/^[?#]/.test(n)) return words(n.split(/[?#]/)[0].split('/').pop().replace(/\\.html$/, ''));\n\
+        const q = new URLSearchParams(n.replace(/#.*$/, '')), view = q.get('view') || '';\n\
+        const label = view ? window.__app?.routeLabel?.(view) || view : '', tab = q.get('tab') || '';\n\
+        const parts = [(q.get('repo') || '').split('/').pop(), label && words(label), tab && words(tab)].filter(Boolean);\n\
+        return parts.join(' › ') || 'Web Tools';\n\
+      },\n\
+\n\
+ \n\
+      get failSaid() {\n\
+        const f = this.fail, s = this.check.state;\n\
+        return !!f && f.status === 401 && f.hadToken && (s === 'rejected' || s === 'checking' || s === 'idle');\n\
+      },\n\
+ \n\
+      get needsToken() {\n\
+        const s = this.check.state;\n\
+        return !!this.fail || s === 'none' || s === 'rejected' || this.missingRepoScope;\n\
+      },\n\
+\n\
       get failTitle() {\n\
         const f = this.fail;\n\
         if (!f) return '';\n\
@@ -22386,11 +22491,6 @@ document.addEventListener('alpine:init', function () {\n\
       },\n\
 \n\
 \n\
-      get contextLine() {\n\
-        const c = this.ctx;\n\
-        return [this.host, c.browser, c.os, c.standalone ? 'home-screen app' : 'browser tab',\n\
-                c.touch ? 'touch' : 'mouse and keyboard'].filter(Boolean).join(' · ');\n\
-      },\n\
       get suggestion() { return BK() ? BK().kind(this.ctx) : ''; },\n\
 \n\
 \n\
@@ -22444,8 +22544,8 @@ document.addEventListener('alpine:init', function () {\n\
       get cause() {\n\
         const s = this.check.state;\n\
         if (s === 'idle' || s === 'checking') return '';\n\
-        if (!this.saved) return this.note ? 'token removed · note kept' : 'storage new or cleared · no note';\n\
-        if (s === 'rejected') return this.note ? 'expired or revoked · note kept' : 'expired or revoked';\n\
+        if (!this.saved) return this.note ? 'token removed · browser name kept' : 'storage new or cleared · no browser name';\n\
+        if (s === 'rejected') return 'expired or revoked';\n\
         if (this.missingRepoScope) return 'no repo scope · private repos will answer 404';\n\
         return '';\n\
       },\n\
@@ -22516,6 +22616,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       saveNote() {\n\
         const v = this.noteDraft.trim();\n\
+        if (v === this.note) return;\n\
         try {\n\
           if (v) localStorage.setItem(NOTE_KEY, v); else localStorage.removeItem(NOTE_KEY);\n\
         } catch (e) { this.noteMsg = 'not saved: ' + ((e && e.message) || e); return; }\n\
@@ -22537,14 +22638,14 @@ document.addEventListener('alpine:init', function () {\n\
         if (this.dbState === 'unlisted') return 'not listed by this browser';\n\
         if (this.dbState !== 'ok') return '';\n\
         if (!this.dbs.length) return 'none';\n\
-        return window.plural(this.dbs.length, 'database');\n\
-      },\n\
 \n\
+\n\
+        return [window.plural(this.dbs.length, 'database'), this.quotaLine].filter(Boolean).join(' · ');\n\
+      },\n\
  \n\
- \n\
+\n\
       get storageLine() {\n\
-        return [this.srcHost || this.host, this.quotaLine ? this.quotaLine + ' quota storage' : '',\n\
-                this.persisted == null ? '' : (this.persisted ? 'persistent' : 'not persistent')].filter(Boolean).join(' · ');\n\
+        return this.persisted == null ? (this.srcHost || this.host) : this.persisted ? 'Persistent' : 'Not persistent';\n\
       },\n\
       get quotaLine() {\n\
         if (this.usage == null) return '';\n\
@@ -22553,7 +22654,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
  \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -22597,7 +22698,7 @@ document.addEventListener('alpine:init', function () {\n\
           ...ls.map(r => ({ id: 'ls:' + r.key, title: r.key, meta: lsSub(r) })),\n\
           ...dbs.flatMap(d => d.stores.map(st => ({\n\
             id: 'idb:' + d.name + '/' + st.name, title: d.name + ' · ' + st.name,\n\
-            meta: window.plural(st.count, 'record') + (source === 'page' && st.count > 500 ? ' · the first 500 shown' : ''),\n\
+            meta: source === 'page' && st.count > PAGE_ROWS ? PAGE_ROWS + ' / ' + st.count.toLocaleString('en-US') : '',\n\
             db: d.name, store: st.name, keyPath: st.keyPath,\n\
           }))),\n\
         ];\n\
@@ -22693,7 +22794,9 @@ document.addEventListener('alpine:init', function () {\n\
           const list = this.$refs.list, row = this.rowEl();\n\
           if (!list || !row || !list.clientHeight) return;\n\
           const box = list.getBoundingClientRect(), r = row.getBoundingClientRect();\n\
-          if (r.top < box.top + 4) list.scrollTop -= box.top + 4 - r.top;\n\
+\n\
+          const top = box.top + 4 + (list.querySelector('[data-list-head]')?.offsetHeight || 0);\n\
+          if (r.top < top) list.scrollTop -= top - r.top;\n\
           else if (r.bottom > box.bottom - 4) list.scrollTop += r.bottom - box.bottom + 4;\n\
         });\n\
       },\n\
@@ -22766,7 +22869,11 @@ document.addEventListener('alpine:init', function () {\n\
             rows.push({ key: k, bytes, size: fmtBytes(bytes), owner: lsOwner(k) });\n\
           }\n\
         } catch (e) { this.lsErr = 'not readable: ' + said(e); }\n\
-        rows.sort((a, b) => a.key.localeCompare(b.key));\n\
+\n\
+ \n\
+        const src = (r) => r.owner ? r.owner.src : '\\uffff';\n\
+        rows.sort((a, b) => (src(a) < src(b) ? -1 : src(a) > src(b) ? 1 : 0) || a.key.localeCompare(b.key));\n\
+        rows.forEach((r, i) => { r.head = i && src(rows[i - 1]) === src(r) ? '' : r.owner ? r.owner.src : i ? 'Other keys' : ''; });\n\
         this.lsRows = rows;\n\
 \n\
         this.dbState = 'loading';\n\
@@ -29724,7 +29831,8 @@ document.addEventListener('alpine:init', function() {\n\
   const SITE = 'https://mehrlander.github.io/web-tools/';\n\
   const DB = 'web-tools-looks', WHERE = 'alpineComponents/looks.js';\n\
   const HUB = 'mehrlander/web-tools';\n\
-  const MERGED = 60;\n\
+  const MERGED = [60, 200];\n\
+  const FEW = 5;\n\
   const esc = (s) => window.esc(String(s ?? ''));\n\
 \n\
  \n\
@@ -29737,6 +29845,22 @@ document.addEventListener('alpine:init', function() {\n\
   const title = (rec) => String(rec.intro || (rec.steps || []).map((s) => s && s.say).find(Boolean) || rec.id || '').trim();\n\
 \n\
   const order = (a, b) => String(b.made || '').localeCompare(String(a.made || '')) || String(b.id).localeCompare(String(a.id));\n\
+ \n\
+ \n\
+  function opens(page) {\n\
+    const p = String(page || '').replace(/^\\//, ''), url = new URL(p, SITE);\n\
+    const q = url.searchParams, f = new URLSearchParams(url.hash.slice(1));\n\
+    const words = (s) => String(s || '').replace(/^.*\\//, '').replace(/[-_]+/g, ' ');\n\
+    const shown = f.get('data') || f.get('gh') || q.get('src') || '';\n\
+    const path = /^[^:]+:(.+)$/.exec(shown.replace(/[?#].*$/, ''))?.[1];\n\
+    if (path) return { icon: /\\.html?$/.test(path) ? 'ph-file-html' : 'ph-file-text', name: path.split('/').pop() };\n\
+    if (!p.startsWith('app/')) return { icon: 'ph-file-html', name: url.pathname.split('/').pop() + (f.get('pr') ? ' ' + words(f.get('gh')) + '#' + f.get('pr') : '') };\n\
+    const say = (...parts) => ({ icon: 'ph-app-window', name: parts.filter(Boolean).join(' › ') });\n\
+    if (q.get('app')) return say(q.get('app').replace(/@.*$/, '').split('/').pop(), words(f.get('view')), f.get('tab')?.replace(/-/g, ' '));\n\
+    const floor = q.get('floor');\n\
+    if (!q.get('view')) return floor ? say(words(floor) + ' panel') : say('Web Tools');\n\
+    return say(window.LinkRoute?.viewName(q.get('view')) || q.get('view'), words(q.get('program') || q.get('tab')));\n\
+  }\n\
   const row = (rec) => ({\n\
     id: rec.id, title: title(rec), page: rec.page || '', made: rec.made || '',\n\
     day: String(rec.made || '').slice(0, 10), steps: (rec.steps || []).length,\n\
@@ -29744,9 +29868,9 @@ document.addEventListener('alpine:init', function() {\n\
   });\n\
 \n\
 \n\
-\n\
+ \n\
   const targetId = (t) => String(t).replace(/^[^:]+:/, '');\n\
-  const targetLabel = (t) => { const p = targetId(t); return p.startsWith('view/') ? '?view=' + p.slice(5) : p.replace(/^pages\\//, ''); };\n\
+  const targetLabel = (t) => { const p = targetId(t); return p.startsWith('view/') ? window.LinkRoute?.viewName(p.slice(5)) || '?view=' + p.slice(5) : p.replace(/^pages\\//, ''); };\n\
   const targetHref = (t) => { const p = targetId(t); return SITE + (p.startsWith('view/') ? 'app/?view=' + p.slice(5) : p); };\n\
  \n\
 \n\
@@ -29783,7 +29907,7 @@ document.addEventListener('alpine:init', function() {\n\
     };\n\
   }\n\
 \n\
-\n\
+ \n\
  \n\
   const icon = (href, ph, tip) => href\n\
     ? `<a href=\"${esc(href)}\" target=\"_blank\" rel=\"noopener\" class=\"btn btn-ghost btn-xs btn-square flex-none cursor-pointer hover:text-primary\" data-title-tip=\"${esc(tip)}\" aria-label=\"${esc(tip)}\"><i class=\"ph ${ph} text-base\"></i></a>` : '<span class=\"w-6 flex-none\"></span>';\n\
@@ -29800,11 +29924,12 @@ document.addEventListener('alpine:init', function() {\n\
       </div></li>`;\n\
   function cardHtml(r) {\n\
     const parts = [`<a href=\"${esc(r.href)}\" target=\"_blank\" rel=\"noopener\" class=\"flex min-w-0 items-center gap-1.5 font-mono text-xs text-base-content/70 hover:text-primary\"><i class=\"ph ph-arrow-square-out flex-none\"></i><span class=\"truncate\">${esc(r.href.replace(SITE, ''))}</span></a>`];\n\
-    if (r.looks.length) parts.push(`<section class=\"flex flex-col gap-1\" data-part=\"looks\">${head('ph-footprints', 'Walkthroughs', r.looks.length, 'looks-head')}<ul class=\"flex flex-col\" role=\"list\">${r.looks.map((l) => `<li class=\"flex min-w-0 items-center gap-2 border-t border-base-200 py-2 first:border-t-0\">\n\
+    if (r.changes.length) parts.push(`<section class=\"flex flex-col gap-1\" data-part=\"own\">${head('ph-git-merge', 'Changes to this ' + (r.view ? 'view' : 'page'), r.changes.length, 'own-head')}<ul class=\"flex flex-col\" role=\"list\">${r.changes.map((c) => changeHtml(c, true)).join('')}</ul></section>`);\n\
+    if (r.looks.length) parts.push(`<section class=\"flex flex-col gap-1\" data-part=\"looks\">${head('ph-footprints', 'Walkthroughs', r.looks.length, 'looks-head')}<ul class=\"flex flex-col\" role=\"list\">${r.looks.slice(0, FEW).map((l) => `<li class=\"flex min-w-0 items-center gap-2 border-t border-base-200 py-2 first:border-t-0\">\n\
         <a href=\"${esc(l.href)}\" target=\"_blank\" rel=\"noopener\" class=\"min-w-0 flex-1 text-base hover:text-primary\">${esc(l.title)}</a>\n\
-        <span class=\"flex-none font-mono text-xs tabular-nums text-base-content/60\">${esc(l.day)}</span>${icon(l.session, 'ph-terminal-window', 'The session that made it')}</li>`).join('')}</ul></section>`);\n\
-    if (r.changes.length) parts.push(`<section class=\"flex flex-col gap-1\" data-part=\"own\">${head('ph-git-merge', 'Own files', r.changes.length, 'own-head')}<ul class=\"flex flex-col\" role=\"list\">${r.changes.map((c) => changeHtml(c, true)).join('')}</ul></section>`);\n\
-    if (r.shared.length) parts.push(`<section class=\"flex flex-col gap-1\" data-part=\"shared\">${head('ph-share-network', 'Shared files', r.shared.length, 'shared-head')}<ul class=\"flex flex-col\" role=\"list\">${r.shared.map((c) => changeHtml(c, false)).join('')}</ul></section>`);\n\
+        <span class=\"flex-none font-mono text-xs tabular-nums text-base-content/60\">${esc(l.day)}</span>${icon(l.session, 'ph-terminal-window', 'The session that made it')}</li>`).join('')}</ul>${r.looks.length > FEW\n\
+        ? `<a href=\"${SITE}app/?view=rendered&amp;tab=walkthroughs&amp;item=${esc(encodeURIComponent(r.id))}\" data-rnd-walks=\"${esc(r.id)}\" class=\"link link-hover self-start text-base text-primary\">All ${r.looks.length} walkthroughs</a>` : ''}</section>`);\n\
+    if (r.shared.length) parts.push(`<section class=\"flex flex-col gap-1\" data-part=\"shared\">${head('ph-share-network', 'Changes to shared code', r.shared.length, 'shared-head')}<ul class=\"flex flex-col\" role=\"list\">${r.shared.map((c) => changeHtml(c, false)).join('')}</ul></section>`);\n\
     return `<div class=\"flex min-w-0 flex-col gap-4\">${parts.join('')}</div>`;\n\
   }\n\
  \n\
@@ -29817,13 +29942,16 @@ document.addEventListener('alpine:init', function() {\n\
       <span class=\"flex flex-none items-center gap-1 text-xs text-base-content/60\">${mark('ph-footprints', r.looks.length, 'Walkthroughs')}${mark('ph-git-merge', r.changes.length, 'Changes to its own files')}${mark('ph-share-network', r.shared.length, 'Changes to shared files it loads')}</span>\n\
     </div>`;\n\
 \n\
-  window.Looks = { ROOT, pageLink, shortLink, title, order, row, targetId, targetLabel, targetHref, pinnedHref, pageRows, cardHtml, rowHtml };\n\
+  window.Looks = { ROOT, pageLink, shortLink, title, order, row, opens, targetId, targetLabel, targetHref, pinnedHref, pageRows, cardHtml, rowHtml };\n\
 \n\
   document.addEventListener('alpine:init', () => Alpine.data('looks', () => ({\n\
     description: 'Rendered: each page or app view with the merged pull requests that reached it, its own files apart from shared ones, and the walkthroughs that open on it; the stored walkthroughs as a second tab.',\n\
     loading: true, error: '', rows: [], left: null,\n\
 \n\
     _swiper: null, _read: null, gh: null, hub: null, started: null,\n\
+\n\
+\n\
+    reaches: MERGED, reach: MERGED[0], only: '',\n\
     pane: 'pages', pagesBusy: false, pagesError: '', pagesLeft: null, pageRows: [], sharedOnly: 0, prCount: 0, sel: '',\n\
     get panes() {\n\
       return [\n\
@@ -29845,9 +29973,16 @@ document.addEventListener('alpine:init', function() {\n\
                 <i class=\"ph text-lg\" :class=\"p.icon\"></i><span x-text=\"p.label\"></span></button>\n\
             </template>\n\
           </div>\n\
-          <span x-show=\"pane === 'pages' && prCount\" class=\"flex items-center gap-2 text-xs text-base-content/60\">\n\
-            <span class=\"flex items-center gap-1\" data-title-tip=\"Merged pull requests read\"><i class=\"ph ph-git-merge\"></i><span class=\"font-mono tabular-nums\" x-text=\"prCount\"></span></span>\n\
-            <span class=\"flex items-center gap-1\" data-title-tip=\"Of those, changed shared files only\"><i class=\"ph ph-share-network\"></i><span class=\"font-mono tabular-nums\" x-text=\"sharedOnly\"></span></span>\n\
+          <span x-show=\"pane === 'pages'\" class=\"flex items-center gap-2 text-sm text-base-content/70\">\n\
+            <span class=\"flex items-center gap-1.5\" role=\"group\" aria-label=\"Merged pull requests read\" data-at=\"rendered-reach\">\n\
+              <i class=\"ph ph-git-merge text-base\"></i>Last\n\
+              <span class=\"join\">\n\
+                <template x-for=\"n in reaches\" :key=\"n\">\n\
+                  <button type=\"button\" @click=\"setReach(n)\" :aria-pressed=\"String(reach === n)\" :disabled=\"pagesBusy\"\n\
+                          class=\"btn btn-xs join-item tabular-nums cursor-pointer\" :class=\"reach === n && 'btn-active'\" x-text=\"n\"></button>\n\
+                </template>\n\
+              </span>merges</span>\n\
+            <span x-show=\"sharedOnly\" class=\"flex items-center gap-1 whitespace-nowrap\"><i class=\"ph ph-share-network text-base\"></i><span class=\"tabular-nums\" x-text=\"sharedOnly + ' shared only'\"></span></span>\n\
           </span>\n\
         </div>\n\
         <div x-show=\"pane === 'pages'\" class=\"flex min-h-0 min-w-0 flex-1 flex-col gap-2\" data-at=\"rendered-pages\">\n\
@@ -29874,16 +30009,27 @@ document.addEventListener('alpine:init', function() {\n\
           <i class=\"ph ph-warning-circle\"></i><span x-text=\"error\"></span>\n\
         </div>\n\
         <p data-shown=\"empty\" x-show=\"!loading && !error && !rows.length\" class=\"py-3 text-base text-base-content/60\">No walkthrough is stored yet.</p>\n\
-        <ul x-show=\"rows.length\" class=\"flex min-w-0 flex-col rounded-box border border-base-200 bg-base-100\" role=\"list\" data-pattern=\"list\" data-part=\"list\">\n\
-          <template x-for=\"r in rows\" :key=\"r.id\">\n\
+        <div x-show=\"rows.length\" class=\"flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]\" role=\"group\" aria-label=\"Page\" data-at=\"walk-pages\">\n\
+          <template x-for=\"p in walkPages\" :key=\"p.id\">\n\
+            <button type=\"button\" @click=\"setOnly(p.id)\" :aria-pressed=\"String(only === p.id)\"\n\
+                    class=\"flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium\"\n\
+                    :class=\"only === p.id ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/70 hover:text-base-content'\">\n\
+              <span x-text=\"p.label\"></span><span class=\"font-mono tabular-nums opacity-70\" x-text=\"p.n\"></span></button>\n\
+          </template>\n\
+        </div>\n\
+        <template x-for=\"d in walkDays\" :key=\"d.day\">\n\
+        <section class=\"flex min-w-0 flex-col gap-1\">\n\
+        <h3 class=\"flex items-baseline gap-1.5 px-1 pt-2 text-base font-semibold text-base-content/80\"><span x-text=\"d.label\"></span><span class=\"font-mono text-sm font-normal tabular-nums text-base-content/60\" x-text=\"d.rows.length\"></span></h3>\n\
+        <ul class=\"flex min-w-0 flex-col rounded-box border border-base-200 bg-base-100\" role=\"list\" data-pattern=\"list\" data-part=\"list\">\n\
+          <template x-for=\"r in d.rows\" :key=\"r.id\">\n\
             <li class=\"flex min-w-0 items-center gap-3 border-t border-base-200 px-3 py-2 first:border-t-0\" data-part=\"item\" :data-at=\"'look-' + r.id\">\n\
               <a :href=\"r.href\" target=\"_blank\" rel=\"noopener\" class=\"flex min-w-0 flex-1 flex-col gap-0.5 hover:text-primary\" data-part=\"title\">\n\
-                <span class=\"truncate text-base font-medium\" x-text=\"r.title\"></span>\n\
-                <span class=\"flex min-w-0 items-center gap-2 text-xs text-base-content/60\" data-part=\"meta\">\n\
-                  <span class=\"font-mono tabular-nums\" x-text=\"r.day\"></span>\n\
-                  <span class=\"truncate font-mono\" x-text=\"r.page\"></span>\n\
-                  <span class=\"flex-none\" x-text=\"window.plural(r.steps, 'step')\"></span>\n\
+                <span class=\"flex min-w-0 items-center gap-1.5 text-sm text-base-content/70\" data-part=\"meta\" :data-title-tip=\"r.page\">\n\
+                  <i class=\"ph flex-none\" :class=\"r.opens.icon\"></i>\n\
+                  <span class=\"truncate font-medium\" x-text=\"r.opens.name\"></span>\n\
+                  <span class=\"flex-none text-base-content/60\" x-text=\"window.plural(r.steps, 'step')\"></span>\n\
                 </span>\n\
+                <span class=\"line-clamp-2 text-base\" x-text=\"r.title\"></span>\n\
               </a>\n\
               <a x-show=\"r.session\" :href=\"r.session\" target=\"_blank\" rel=\"noopener\"\n\
                  class=\"btn btn-ghost btn-sm btn-square flex-none\" data-title-tip=\"The session that made it\" aria-label=\"The session that made it\">\n\
@@ -29891,6 +30037,8 @@ document.addEventListener('alpine:init', function() {\n\
             </li>\n\
           </template>\n\
         </ul>\n\
+        </section>\n\
+        </template>\n\
         <p x-show=\"left\" class=\"text-sm text-base-content/60\" x-text=\"left?.text\" :data-title-tip=\"left?.tip || null\"></p>\n\
         </div>\n\
       </div>`,\n\
@@ -29924,13 +30072,22 @@ document.addEventListener('alpine:init', function() {\n\
  });\n\
       window.mountTemplate(this);\n\
       this.pane = window.__app?.renderedTab === 'walkthroughs' ? 'walkthroughs' : 'pages';\n\
+      if (this.pane === 'walkthroughs') this.only = window.__app?.renderedItem || '';\n\
+      this.$el.addEventListener('click', (e) => {\n\
+        const all = e.target.closest?.('[data-rnd-walks]');\n\
+        if (!all || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;\n\
+        e.preventDefault();\n\
+        this.only = all.dataset.rndWalks;\n\
+        this.setPane('walkthroughs');\n\
+      });\n\
       this.started = window.GH.job('Rendered: walkthroughs', 'arrival', () => this.start());\n\
       if (this.pane === 'pages') window.GH.job('Rendered: pages', 'arrival', () => this.readPages());\n\
       if (window.__app) {\n\
  \n\
         this.$watch(() => window.__app.renderedTab, (t) => this.setPane(t === 'walkthroughs' ? 'walkthroughs' : 'pages', true));\n\
         this.$watch(() => window.__app.renderedItem, (id) => {\n\
-          if (id && id !== this.sel && this.byId(id)) this._swiper?.pick(id);\n\
+          if (this.pane === 'walkthroughs') this.only = id || '';\n\
+          else if (id && id !== this.sel && this.byId(id)) this._swiper?.pick(id);\n\
         });\n\
       }\n\
     },\n\
@@ -29938,10 +30095,33 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
     setPane(k, fromAddress) {\n\
       this.pane = k;\n\
-      if (!fromAddress) window.__app?.setRendered?.({ tab: k === 'walkthroughs' ? 'walkthroughs' : '', item: k === 'pages' ? this.sel : '' });\n\
+      if (!fromAddress) window.__app?.setRendered?.({ tab: k === 'walkthroughs' ? 'walkthroughs' : '', item: k === 'pages' ? this.sel : this.only });\n\
       if (k !== 'pages') return;\n\
       if (!this.pageRows.length && !this.pagesBusy) window.GH.job('Rendered: pages', 'gesture', () => this.readPages());\n\
       else this.$nextTick(() => this.mount());\n\
+    },\n\
+    setOnly(id) {\n\
+      this.only = this.only === id ? '' : id;\n\
+      window.__app?.setRendered?.({ tab: 'walkthroughs', item: this.only });\n\
+    },\n\
+    setReach(n) {\n\
+      if (n === this.reach) return;\n\
+      this.reach = n;\n\
+      return window.GH.job('Rendered: pages', 'gesture', () => this.readPages());\n\
+    },\n\
+ \n\
+ \n\
+    get walkPages() {\n\
+      const by = new Map();\n\
+      for (const r of this.rows) by.set(r.target, (by.get(r.target) || 0) + 1);\n\
+      return [...by].map(([id, n]) => ({ id, n, label: id === 'other' ? 'Other' : targetLabel(id) }))\n\
+        .sort((a, b) => (a.id === 'other') - (b.id === 'other') || b.n - a.n || a.label.localeCompare(b.label));\n\
+    },\n\
+    get walkDays() {\n\
+      const by = new Map(), on = this.only && this.rows.some((r) => r.target === this.only);\n\
+      for (const r of this.rows) if (!on || r.target === this.only) by.set(r.day, [...(by.get(r.day) || []), r]);\n\
+      return [...by].map(([day, rows]) => ({ day, rows,\n\
+        label: new Date(day + 'T12:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) }));\n\
     },\n\
     byId(id) { return this.pageRows.find((r) => r.id === id); },\n\
 \n\
@@ -29951,15 +30131,20 @@ document.addEventListener('alpine:init', function() {\n\
         this.gh = this.gh || new GH({ token: this.token, repo: this.store, ref: 'main' });\n\
         await this.read();\n\
       } catch (e) {\n\
-        this.error = ROOT + ': ' + (e?.status === 404 ? 'no walkthrough is stored yet' : (e?.message || e));\n\
+        this.error = ROOT + ': ' + (e?.message || e);\n\
       } finally {\n\
         this.loading = false;\n\
       }\n\
     },\n\
 \n\
+ \n\
+    async namers() {\n\
+      if (!window.PageReach) await gh.load('kits/page-reach.js');\n\
+      if (!window.LinkRoute) await gh.load('kits/link-route.js');\n\
+    },\n\
 \n\
     async deps() {\n\
-      if (!window.PageReach) await gh.load('kits/page-reach.js');\n\
+      await this.namers();\n\
       if (!window.RecentRenders) await gh.load('kits/recent-renders.js');\n\
       if (!window.Csv) await gh.load('kits/csv.js');\n\
       if (!window.Pulls) await gh.load('kits/pulls.js');\n\
@@ -29976,13 +30161,14 @@ document.addEventListener('alpine:init', function() {\n\
       try {\n\
         if (!this.token) throw new Error('Sign in with a GitHub token to read merged pull requests.');\n\
         const hub = this.hub = this.hub || new GH({ token: this.token, repo: HUB, ref: 'main' });\n\
-        const [comp, kits, closed] = await Promise.all([\n\
+        const closedPage = (n) => hub.req('pulls?state=closed&sort=updated&direction=desc&per_page=100' + (n > 1 ? '&page=' + n : ''));\n\
+        const [comp, kits, ...closed] = await Promise.all([\n\
           hub.get('docs/components.csv'), hub.get('docs/kits.csv'),\n\
-          hub.req('pulls?state=closed&sort=updated&direction=desc&per_page=100'), this.deps(),\n\
+          ...(this.reach > MERGED[0] ? [1, 2, 3] : [1]).map(closedPage), this.deps(),\n\
         ]);\n\
         const index = window.PageReach.index(window.Csv.rows(comp.text), window.Csv.rows(kits.text));\n\
-        const merged = (closed || []).filter((p) => p.merged_at)\n\
-          .sort((a, b) => b.merged_at.localeCompare(a.merged_at)).slice(0, MERGED);\n\
+        const merged = [...new Map(closed.flat().filter((p) => p?.merged_at).map((p) => [p.number, p])).values()]\n\
+          .sort((a, b) => b.merged_at.localeCompare(a.merged_at)).slice(0, this.reach);\n\
         const idOf = (p) => ({ repo: HUB, number: p.number, nodeId: p.node_id });\n\
         const { files, unread } = await window.Pulls.files(merged.map(idOf), { token: this.token });\n\
         if (unread.length && !files.size) throw new Error('What merged pull requests changed could not be read: ' + unread[0].error);\n\
@@ -30023,20 +30209,23 @@ document.addEventListener('alpine:init', function() {\n\
         name: (id) => { const r = this.byId(id); return r ? { title: r.label, when: r.day } : {}; },\n\
         body: (id) => { const r = this.byId(id); return r ? cardHtml(r) : ''; },\n\
         empty: '',\n\
-        onPick: (id) => { this.sel = id; window.__app?.setRendered?.({ item: id }); },\n\
+        onPick: (id) => { this.sel = id; if (this.pane === 'pages') window.__app?.setRendered?.({ item: id }); },\n\
       });\n\
       const keep = () => linkedSwiper.mark(this.$refs.list, 'rnd', this.sel);\n\
       requestAnimationFrame(() => requestAnimationFrame(keep));\n\
     },\n\
 \n\
+\n\
  \n\
- \n\
+\n\
     async read() {\n\
       if (!window.UserCalls) await gh.load('kits/user-calls.js');\n\
       if (!window.KeptFiles) await gh.load('kits/kept-files.js');\n\
+      await this.namers();\n\
       const g = this.gh, store = window.UserCalls.shaStore(DB);\n\
       const kept = (p) => p.catch((e) => { window.__note?.(e, { where: WHERE, why: 'This device keeps no walkthroughs, so each visit reads them again' }); });\n\
       const tree = await GH.found(g.req('git/trees/main:' + ROOT + '?recursive=1', GH.FRESH));\n\
+      if (!tree) { this.error = ROOT + '/ not found in ' + this.store.split('/').pop(); return; }\n\
       const files = (tree?.tree || []).filter((f) => f.type === 'blob' && f.path.endsWith('.json'));\n\
       const texts = await kept(store.getMany(files.map((f) => f.sha))) || new Map(), fresh = [];\n\
       const { got, unread } = await GH.readEach(files, async (f) => {\n\
@@ -30048,7 +30237,7 @@ document.addEventListener('alpine:init', function() {\n\
         return { ...rec, id: rec.id || f.path.split('/').pop().slice(0, -5) };\n\
       }, { where: WHERE, what: 'walkthrough', id: (f) => f.path });\n\
       this.left = GH.leftOut(unread, 'walkthrough');\n\
-      this.rows = got.sort(order).map(row);\n\
+      this.rows = got.sort(order).map((rec) => ({ ...row(rec), opens: opens(rec.page), target: targetId(window.PageReach.ofPage(rec.page)) || 'other' }));\n\
       if (fresh.length) kept(store.putMany(fresh).then(() => store.keep(new Set(files.map((f) => f.sha)))));\n\
     },\n\
   })));\n\
@@ -36506,10 +36695,13 @@ function registerMapOverview() {\n\
         { k: 'opens', n: 'first', tone: 'primary' },\n\
         { k: 'holds', n: 'further in', tone: 'accent' },\n\
         { k: 'none', n: 'none', tone: 'ghost' },\n\
+        { k: 'view', n: 'other view', tone: 'plain' },\n\
       ],\n\
 \n\
 \n\
       diagramsAt(tab){\n\
+\n\
+        if (tab.startsWith('view:')) return (this.figuresReg?.rows || []).filter(f => f.drawn !== 'no' && 'view:' + this.diagramPlace(f).key === tab);\n\
 \n\
         const at = tab === 'code' ? '?view=code' : '?view=map&tab=' + tab, opener = this.tabLedes?.[tab]?.opener;\n\
         return (this.figuresReg?.rows || []).filter(f => f.drawn !== 'no' && (f.id === opener || f.view === at || f.view.startsWith(at + '&')));\n\
@@ -36520,11 +36712,20 @@ function registerMapOverview() {\n\
       },\n\
       get diagramsTree(){\n\
         const tree = this.mapTree(true), tone = Object.fromEntries(this.DIAGRAM_STATES.map(s => [s.k, s.tone]));\n\
-        const counts = { opens: 0, holds: 0, none: 0 };\n\
+        const counts = { opens: 0, holds: 0, none: 0, view: 0 };\n\
         for (const g of tree.children) {\n\
           g.key = 'group:' + g.key;\n\
           for (const l of g.children) { const st = this.diagramState(l.key); counts[st]++; l.tone = tone[st]; l.count = this.diagramsAt(l.key).length || ''; }\n\
         }\n\
+ \n\
+        const views = new Map(), drawn = new Set(tree.children.flatMap(g => g.children).flatMap(l => this.diagramsAt(l.key)));\n\
+        for (const f of this.figuresReg.rows) if (f.drawn !== 'no' && !drawn.has(f)) {\n\
+          const p = this.diagramPlace(f), key = 'view:' + p.key;\n\
+          if (!views.has(key)) views.set(key, { key, title: p.label, tone: tone.view, icon: { page: 'ph-file-html', file: 'ph-file-text' }[p.key] || window.__app?.viewIconOf?.(p.key) || 'ph-app-window', count: this.diagramsAt(key).length });\n\
+        }\n\
+        counts.view = views.size;\n\
+        if (views.size) tree.title = 'Map and other views';\n\
+        if (views.size) tree.children.push({ title: 'Other views', icon: 'ph-app-window', children: [...views.values()] });\n\
         return { tree, counts };\n\
       },\n\
 \n\
@@ -36533,7 +36734,7 @@ function registerMapOverview() {\n\
         if (!this.mapKit || !this.tabLedes || !this.figuresReg) return '';\n\
         const { tree, counts } = this.diagramsTree;\n\
         return this.treeLegend(this.DIAGRAM_STATES, counts, 'Diagram on the tab:')\n\
-          + window.Diagram.tiles(tree, { sel: 'diagrams', words: true, label: 'The Map and the Context sections as a tree, each tab toned by whether it opens with a diagram' });\n\
+          + window.Diagram.tiles(tree, { sel: 'diagrams', words: true, label: 'The Map, the Context sections and the other views with a diagram as a tree, each tab toned by whether it opens with one' });\n\
       },\n\
       diagramsTreeTap(e){\n\
         const el = e.target.closest?.('[data-node]'), k = el?.getAttribute('data-node');\n\
@@ -36541,6 +36742,8 @@ function registerMapOverview() {\n\
         if (k.startsWith('group:')) return this.setTab(k.slice(6));\n\
         const leaf = this.diagramsTree.tree.children.flatMap(g => g.children).find(l => l.key === k);\n\
         const figs = this.figuresReg?.rows || [], name = f => f.name || f.id, at = this.diagramsAt(k);\n\
+        if (k.startsWith('view:')) return this.showNodeTip(el, { key: k, title: leaf?.title || '', icon: leaf?.icon || '', lines: [at.map(name).join(', ')],\n\
+          go: at.length === 1 ? 'Its card' : 'Its ' + at.length + ' cards', run: () => this.diagramsShow(at) });\n\
         const st = this.diagramState(k), own = figs.find(f => f.id === this.tabLedes?.[k]?.opener);\n\
         const held = at.map(name);\n\
         const line = st === 'opens' ? 'Opens with the diagram ' + (own ? name(own) : this.tabLedes[k].opener)\n\
@@ -36568,8 +36771,8 @@ function registerMapOverview() {\n\
  \n\
       treeLegend(states, counts, lead){\n\
         const D = window.Diagram;\n\
-        return `<div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 mb-2 text-sm\" data-part=\"legend\"><span class=\"text-base-content/60\">${window.esc(lead)}</span>` + states.map(s =>\n\
-          `<span class=\"inline-flex items-center gap-1.5\">${D.tile({ title: '', tone: s.tone }, {}, '!size-4 !px-0 shrink-0')}<span>${window.esc(s.n)}</span><span class=\"tabular-nums text-base-content/60\" data-state=\"${window.esc(s.k)}\">${counts[s.k] || 0}</span></span>`).join('') + '</div>';\n\
+        return `<div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 mb-2 text-sm\" data-part=\"legend\"><span class=\"max-sm:hidden text-base-content/60\">${window.esc(lead)}</span>` + states.map(s =>\n\
+          `<span class=\"${s.k === 'view' ? 'max-sm:hidden ' : ''}inline-flex items-center gap-1.5\">${D.tile({ title: '', tone: s.tone }, {}, '!size-4 !px-0 shrink-0')}<span>${window.esc(s.n)}</span><span class=\"tabular-nums text-base-content/60\" data-state=\"${window.esc(s.k)}\">${counts[s.k] || 0}</span></span>`).join('') + '</div>';\n\
       },\n\
 \n\
 \n\
@@ -37048,6 +37251,9 @@ function registerMapPeeves() {\n\
     const PEEVES_SOURCE = 'lists/peeves.json';\n\
     const PEEVES_EVIDENCE = 'sessions/peeves/evidence.csv';\n\
 \n\
+ \n\
+    const ESTIMATED_TO = '2026-10-31';\n\
+\n\
     return {\n\
 \n\
 \n\
@@ -37094,13 +37300,13 @@ function registerMapPeeves() {\n\
                     <template x-for=\"p in g.rows\" :key=\"p.id\">\n\
                       <div :data-row=\"p.id\" data-part=\"item\" role=\"option\" :tabindex=\"p.id === peeveSel ? 0 : -1\" :aria-selected=\"String(p.id === peeveSel)\"\n\
                            class=\"flex cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-1 hover:bg-base-200 aria-selected:bg-primary/10\">\n\
-                        <span class=\"h-1.5 w-8 shrink-0 rounded-full bg-base-200 overflow-hidden\" data-part=\"meta\">\n\
+                        <span class=\"h-1.5 w-8 shrink-0 rounded-full bg-base-200 overflow-hidden\" :class=\"peeveSince(p) && 'invisible'\" data-part=\"meta\">\n\
                           <span class=\"block h-full rounded-full bg-primary/60\" :style=\"'width:' + (100 * p.n / peeveMax) + '%'\"></span></span>\n\
                         <span class=\"min-w-0 flex-1 truncate text-base\" data-part=\"title\" x-text=\"p.name\"></span>\n\
                         <a x-show=\"peeveReference(p)\" :href=\"peeveReference(p)?.href\" :data-peek=\"peeveReference(p)?.peek\"\n\
                            @click.prevent.stop=\"peeveOpenReference(p)\" :data-title-tip=\"peeveReference(p)?.label\" :aria-label=\"peeveReference(p)?.label\"\n\
                            class=\"shrink-0 cursor-pointer text-base-content/50 hover:text-primary\"><i class=\"ph ph-file-text\"></i></a>\n\
-                        <span class=\"shrink-0 min-w-[6.5rem] text-sm tabular-nums text-base-content/60 text-right\" data-part=\"meta\" x-text=\"peeveCount(p)\"></span>\n\
+                        <span class=\"shrink-0 min-w-[6.5rem] text-sm tabular-nums text-base-content/60 text-right\" data-part=\"meta\" x-text=\"peeveSince(p) || peeveCount(p)\"></span>\n\
                       </div>\n\
                     </template>\n\
                   </div>\n\
@@ -37177,6 +37383,14 @@ function registerMapPeeves() {\n\
       get peeveGroups(){ return this.peeveAreas.map(area => ({ area, rows: this.peeveRows.filter(p => p.area === area) })).filter(g => g.rows.length); },\n\
  \n\
       peeveCount(p, n = p.n){ return '~' + this.plural(n, 'session'); },\n\
+\n\
+\n\
+      peeveSince(p){\n\
+        const days = this.peeveSources(p).flatMap(r => this.peeveQuotes?.[r.id] || []).map(q => q.session.slice(0, 10)).sort();\n\
+        if (!days[0] || days[0] <= ESTIMATED_TO) return '';\n\
+        const at = new Date(days[0] + 'T12:00'), year = at.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';\n\
+        return 'since ' + at.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year });\n\
+      },\n\
       get peeveIds(){ return this.peeveRows.map(p => p.id).join(' '); },\n\
       peeveOwnerParts(s){\n\
         return String(s || '').split(/((?:(?:web-tools|home|chat-histories)\\s+)?(?:[\\w.-]+\\/)*[\\w.-]+\\.(?:md|csv|py|sh|mjs|js))/)\n\
@@ -37281,7 +37495,7 @@ function registerMapPeeves() {\n\
         if (!all.length) return '';\n\
         const rows = this.peeveAreas.map(a => { const hit = all.filter(p => p.area === a).sort((x, y) => y.n - x.n || x.name.localeCompare(y.name));\n\
           return { label: this.peeveVocab('area', a, 'label'), tip: this.peeveVocab('area', a, 'gloss'), total: hit.reduce((n, p) => n + p.here, 0), count: '',\n\
-            segs: hit.map(p => ({ key: p.id, n: Math.max(p.here, 1), tone: p.id === this.peeveSel ? 'bg-primary' : 'bg-primary/45', aria: p.name + ', ' + this.peeveCount(p, p.here) })) }; });\n\
+            segs: hit.map(p => ({ key: p.id, n: Math.max(p.here, 1), tone: p.id === this.peeveSel ? 'bg-primary' : 'bg-primary/45', aria: p.name + ', ' + (this.peeveSince(p) || this.peeveCount(p, p.here)) })) }; });\n\
         return segBars({ rows, label: 'Peeves by area, each as wide as its sessions' });\n\
       },\n\
       peevesAreasTap(e){\n\
@@ -51230,12 +51444,10 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
           <div class=\"grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1\" data-filters data-slot=\"frame:count-chips\">\n\
             <template x-if=\"groups.length > 1\">\n\
               <div class=\"contents\">\n\
-                <span class=\"text-[9px] leading-6 uppercase tracking-wider text-base-content/40\" aria-hidden=\"true\" data-filter-label>Area</span>\n\
+                <span class=\"text-xs leading-6 text-base-content/70\" aria-hidden=\"true\" data-filter-label>Area</span>\n\
                 <div class=\"flex items-center gap-1 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-wrap\"\n\
                      role=\"group\" aria-label=\"Filter by area\" data-area-filter>\n\
                   <template x-for=\"a in areaPills\" :key=\"a.key\">\n\
@@ -51249,7 +51461,7 @@ document.addEventListener('alpine:init', function () {\n\
             </template>\n\
             <template x-if=\"apps.length\">\n\
               <div class=\"contents\">\n\
-                <span class=\"text-[9px] leading-6 uppercase tracking-wider text-base-content/40\" aria-hidden=\"true\" data-filter-label>App</span>\n\
+                <span class=\"text-xs leading-6 text-base-content/70\" aria-hidden=\"true\" data-filter-label>App</span>\n\
                 <div class=\"flex items-center gap-1 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-wrap\"\n\
                      role=\"group\" aria-label=\"Filter by application\" data-app-filter>\n\
                   <template x-for=\"a in appPills\" :key=\"a.key\">\n\
@@ -51261,7 +51473,7 @@ document.addEventListener('alpine:init', function () {\n\
                 </div>\n\
               </div>\n\
             </template>\n\
-            <span class=\"text-[9px] leading-6 uppercase tracking-wider text-base-content/40\" aria-hidden=\"true\" data-filter-label>State</span>\n\
+            <span class=\"text-xs leading-6 text-base-content/70\" aria-hidden=\"true\" data-filter-label>State</span>\n\
             <div class=\"flex items-center gap-1 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-wrap\"\n\
                  role=\"group\" aria-label=\"Filter by state\" data-state-filter>\n\
               <button @click=\"filter = ''\" class=\"btn btn-xs shrink-0 whitespace-nowrap gap-1\" :aria-pressed=\"!filter\"\n\
@@ -51409,17 +51621,16 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
               <section x-show=\"!filter && !app && !area && localAreas.length\">\n\
                 <h3 class=\"flex items-baseline gap-2 text-sm font-mono uppercase tracking-widest text-base-content/50 mb-1.5\">\n\
-                  <span>Local areas</span>\n\
-                  <span class=\"normal-case tracking-normal text-base-content/40\">no repository counterpart</span>\n\
+                  <span>Only on the work computer</span>\n\
                 </h3>\n\
                 <div class=\"rounded-lg border border-dashed border-base-300 px-2 py-1\">\n\
                   <template x-for=\"(a, i) in localAreas\" :key=\"a.name\">\n\
-                    <div class=\"flex flex-wrap items-baseline gap-x-2 gap-y-0.5 px-1 py-1\"\n\
+                    <div class=\"flex items-baseline gap-x-2 px-1 py-1 min-w-0\"\n\
                          :class=\"i && 'border-t border-base-200'\">\n\
-                      <i class=\"ph ph-folder-dashed text-base-content/40 shrink-0\"></i>\n\
-                      <span class=\"font-mono text-base\" x-text=\"a.name\"></span>\n\
-                      <span class=\"badge badge-sm badge-ghost shrink-0\" x-text=\"a.status === 'local-only' ? 'local only' : 'unresolved'\"></span>\n\
-                      <span class=\"text-base text-base-content/60\" x-text=\"a.shape\"></span>\n\
+                      <i class=\"ph text-base-content/50 shrink-0\" :class=\"/\\\\.\\\\w+$/.test(a.name) ? 'ph-file-dashed' : 'ph-folder-dashed'\"></i>\n\
+                      <span class=\"font-mono text-base break-all\" x-text=\"a.name\"></span>\n\
+                      <span x-show=\"a.status !== 'local-only'\" class=\"badge badge-sm badge-ghost shrink-0\">unresolved</span>\n\
+                      <span class=\"min-w-[25%] flex-1 truncate text-base text-base-content/60\" x-text=\"a.shape\" :data-title-tip=\"a.shape\" tabindex=\"0\"></span>\n\
                     </div>\n\
                   </template>\n\
                 </div>\n\
@@ -51429,7 +51640,18 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
             <div class=\"min-w-0 @3xl:flex-col @3xl:overflow-y-auto\" :class=\"selected || resource ? 'block @3xl:flex' : 'hidden @3xl:flex'\" data-part=\"detail\">\n\
               <template x-if=\"!item && !res\">\n\
-                <p class=\"text-base-content/40 italic text-base py-8\">Select a file to see its intended location, its observations, and the actions on it, or a module or form by its name to see it whole.</p>\n\
+\n\
+                <div class=\"flex flex-col\" data-waiting>\n\
+                  <p x-show=\"items.length && !waiting.length\" class=\"text-base text-base-content/60 py-1\" x-text=\"filter || app || area ? 'None of the files listed is waiting on the work computer.' : 'No file is waiting on the work computer.'\"></p>\n\
+                  <template x-for=\"it in waiting\" :key=\"it.path\">\n\
+                    <a :href=\"hrefFor(it.path)\" @click=\"go($event, () => select(it.path))\"\n\
+                       class=\"grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)] items-baseline gap-x-3 rounded px-2 py-1 text-base hover:bg-base-200\">\n\
+                      <i class=\"self-center\" :class=\"statusOf(it.path).cls\"></i>\n\
+                      <span class=\"truncate\" x-text=\"it.name\"></span>\n\
+                      <span class=\"truncate text-base-content/60\" x-text=\"it.unit === it.area ? it.area : it.area + ' / ' + it.unit\" :data-title-tip=\"it.rel\"></span>\n\
+                      <span class=\"truncate text-base-content/60\" x-text=\"statusLine(it)\"></span></a>\n\
+                  </template>\n\
+                </div>\n\
               </template>\n\
 \n\
 \n\
@@ -52083,6 +52305,12 @@ ${DIFF_ROWS}\n\
         const order = Object.values(STAGE).map(x => x.short);\n\
         return [...pills.values()].sort((x, y) => order.indexOf(x.key) - order.indexOf(y.key));\n\
       },\n\
+ \n\
+ \n\
+      get waiting() {\n\
+        return this.items.filter(it => ['Shipped', 'Differs'].includes(this.statusOf(it.path).short)\n\
+          && this.inApp(it.path) && this.inArea(it.path) && this.inState(it.path));\n\
+      },\n\
       get stateTotal() { return this.states.reduce((n, s) => n + s.count, 0); },\n\
  \n\
  \n\
@@ -52347,7 +52575,7 @@ ${DIFF_ROWS}\n\
       },\n\
       destinationOf(g) {\n\
         if (g.installs === undefined) return '';\n\
-        return g.installs === null ? 'no outpost destination' : g.installs === '' ? 'outpost root' : g.installs;\n\
+        return g.installs === null ? STAGE.repo.short : g.installs === '' ? 'outpost root' : g.installs;\n\
       },\n\
 \n\
 \n\
@@ -53460,7 +53688,7 @@ ${DIFF_ROWS}\n\
 \n\
  \n\
  \n\
-\n\
+ \n\
  \n\
 \n\
  \n\
@@ -53477,7 +53705,7 @@ ${DIFF_ROWS}\n\
 (() => {\n\
 \n\
 \n\
-  const NAMED = ['Question', 'Method', 'Not covered'];\n\
+  const NAMED = ['Question', 'Method'];\n\
 \n\
 \n\
   const STEP = /^###\\s+Step\\s+(\\d+)\\s*[:.]\\s*(.+?)\\s*(?:\\(([^)]*)\\))?\\s*$/i;\n\
@@ -53545,8 +53773,8 @@ ${DIFF_ROWS}\n\
     <p x-show=\"left\" class=\"px-4 pt-2 text-sm text-warning\" role=\"status\" :data-title-tip=\"left?.tip\" x-text=\"left?.text\"></p>\n\
     <template x-if=\"doc\">\n\
       <div class=\"@container min-w-0\" data-probe-record>\n\
-        <header class=\"border-b border-base-300 flex flex-col gap-2\" :class=\"inView ? 'pb-3' : 'px-4 py-4'\" data-at=\"header\">\n\
-          <div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/60\">\n\
+        <header x-show=\"!inView || doc.lead\" class=\"border-b border-base-300 flex flex-col gap-2\" :class=\"inView ? 'pb-3' : 'px-4 py-4'\" data-at=\"header\">\n\
+          <div x-show=\"!inView\" class=\"flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/60\">\n\
             <span class=\"inline-flex items-center gap-1 font-medium text-base-content/70\" data-at=\"kind\"><i class=\"ph\" :class=\"kind.icon\"></i><span x-text=\"kind.label\"></span></span>\n\
             <a :href=\"repoHref\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex items-center gap-1 cursor-pointer hover:text-primary\" data-at=\"repo\">\n\
               <i class=\"ph ph-git-branch\"></i><span x-text=\"addr.repo.split('/').pop() + (addr.ref !== 'main' ? '@' + addr.ref : '')\"></span>\n\
@@ -53554,8 +53782,6 @@ ${DIFF_ROWS}\n\
             <span x-show=\"date\" class=\"tabular-nums\" x-text=\"date\"></span>\n\
             <span x-show=\"decl?.lifecycle\" class=\"badge badge-sm badge-ghost\" data-at=\"lifecycle\" x-text=\"decl?.lifecycle\"></span>\n\
             <span class=\"ml-auto flex items-center gap-3\">\n\
-              <a x-show=\"pageHref\" :href=\"pageHref\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex items-center gap-1 cursor-pointer hover:text-primary\" data-at=\"page\"\n\
-                 data-title-tip=\"Open this record on its own page\"><i class=\"ph ph-arrow-square-out text-lg\"></i><span class=\"hidden @md:inline\">Record page</span></a>\n\
               <a :href=\"blobHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"This write-up on GitHub\" data-title-tip=\"This write-up on GitHub\"><i class=\"ph ph-github-logo text-lg\"></i></a>\n\
             </span>\n\
           </div>\n\
@@ -53619,7 +53845,7 @@ ${DIFF_ROWS}\n\
   document.addEventListener('alpine:init', () => Alpine.data('probeRecord', (o = {}) => ({\n\
     description: 'Probe record: one research write-up (probe, exploration or case study) with its question, method, findings as numbered steps where the write-up has them, and the files beside it by kind.',\n\
     src: '', addr: null, doc: null, decl: o.decl || null, files: [], left: null, err: '', loading: false, mdClass: '',\n\
-    inView: !!o.inView, pageHref: o.pageHref || '',\n\
+    inView: !!o.inView,\n\
     _run: 0, _onHash: null,\n\
 \n\
     init() {\n\
@@ -54764,7 +54990,6 @@ document.addEventListener('alpine:init', () => {\n\
       <div class=\"flex flex-wrap items-center gap-x-3 gap-y-2\">\n\
 \n\
 \n\
-\n\
       <div class=\"flex items-center gap-2.5 min-w-[7rem] shrink\">\n\
         <button @click=\"toggleRepoMenu($store.browser.repo, $event.currentTarget, 'projects', { align: 'left' })\"\n\
                 class=\"relative shrink-0 size-9 rounded-xl flex items-center justify-center transition-colors\"\n\
@@ -54775,13 +55000,6 @@ document.addEventListener('alpine:init', () => {\n\
           <i x-show=\"!projectIconSrc($store.browser.repo, project)\" class=\"ph-duotone text-xl\" :class=\"projectGlyph(project)\"></i>\n\
           <i class=\"ph-bold ph-caret-down absolute -bottom-0.5 -right-0.5 text-[10px] leading-none rounded-full bg-base-100 p-0.5 text-base-content/60\"></i></button>\n\
         <h1 class=\"text-xl font-bold tracking-tight truncate\" x-text=\"project.label\"></h1>\n\
-        <template x-if=\"project.landing\">\n\
-          <button @click=\"openProjectApp('')\" :aria-pressed=\"projectPane==='app'\" data-project-app\n\
-                  :data-title-tip=\"'Open ' + project.label + '\\\\'s app' + (projectLandingFull ? ' outside Web Tools' : '')\" :aria-label=\"'Open ' + project.label + '\\\\'s app'\"\n\
-                  class=\"shrink-0 rounded p-0.5 transition-colors\"\n\
-                  :class=\"projectPane==='app' ? 'bg-primary/10 ring-1 ring-[var(--color-primary)]/30' : 'hover:bg-base-200'\">\n\
-            <i class=\"ph text-base text-primary\" :class=\"projectLandingFull ? 'ph-arrow-square-out' : 'ph-app-window'\"></i></button>\n\
-        </template>\n\
         <button @click=\"goLanding()\" class=\"hidden sm:block min-w-0 truncate font-mono text-xs text-base-content/40 hover:text-primary transition-colors\"\n\
                 :data-title-tip=\"$store.browser.repo\" x-text=\"$store.browser.repo\"></button>\n\
       </div>\n\
@@ -54789,22 +55007,30 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
+\n\
       <div class=\"shrink-0 inline-flex max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:tabs\">\n\
-        <button role=\"tab\" @click=\"goProjectTab('overview')\" :aria-selected=\"projectPane==='overview'\"\n\
+        <template x-if=\"project.landing\">\n\
+          <button role=\"tab\" @click=\"openProjectApp(projectFront)\" :aria-selected=\"projectShown==='app'\" data-project-app\n\
+                  :data-title-tip=\"projectLandingFull ? project.label + '\\\\'s app, outside Web Tools' : null\"\n\
+                  class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
+                  :class=\"projectShown==='app' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+            <i class=\"ph text-base\" :class=\"projectLandingFull ? 'ph-arrow-square-out' : 'ph-app-window max-sm:hidden'\"></i>App</button>\n\
+        </template>\n\
+        <button role=\"tab\" @click=\"goProjectTab('overview')\" :aria-selected=\"projectShown==='overview'\"\n\
                 class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
-                :class=\"projectPane==='overview' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+                :class=\"projectShown==='overview' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
           <i class=\"ph ph-house text-base hidden sm:inline\"></i>Overview</button>\n\
-        <button role=\"tab\" x-show=\"project.powershellOutpost\" @click=\"goProjectTab('outpost')\" :aria-selected=\"projectPane==='outpost'\"\n\
+        <button role=\"tab\" x-show=\"project.powershellOutpost\" @click=\"goProjectTab('outpost')\" :aria-selected=\"projectShown==='outpost'\"\n\
                 class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
-                :class=\"projectPane==='outpost' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+                :class=\"projectShown==='outpost' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
           <span x-show=\"hubMarkSrc('docs/favicons/map/outposts.svg')\" class=\"hidden sm:inline-block size-4 shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat]\"\n\
                 :style=\"markStyle(hubMarkSrc('docs/favicons/map/outposts.svg'))\" aria-hidden=\"true\"></span>\n\
           <i x-show=\"!hubMarkSrc('docs/favicons/map/outposts.svg')\" class=\"ph ph-desktop text-base hidden sm:inline\"></i>Outpost</button>\n\
-        <button role=\"tab\" @click=\"goProjectTab('pages')\" :disabled=\"!projectPages.length\" :aria-selected=\"projectTab==='pages'\"\n\
+        <button role=\"tab\" x-show=\"projectPagesTab\" @click=\"goProjectTab('pages')\" :aria-selected=\"projectShown==='pages'\"\n\
                 class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
-                :class=\"projectTab==='pages' ? 'bg-base-100 text-primary shadow-sm' : projectPages.length ? 'text-base-content/60 hover:text-base-content' : 'text-base-content/25 cursor-default'\">\n\
+                :class=\"projectShown==='pages' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
           <i class=\"ph ph-squares-four text-base hidden sm:inline\"></i>Pages\n\
-          <span x-show=\"projectPages.length\" class=\"font-mono text-xs opacity-60\" x-text=\"projectPages.length\"></span></button>\n\
+          <span class=\"font-mono text-xs opacity-60\" x-text=\"projectPages.length\"></span></button>\n\
         <button role=\"tab\" @click=\"goProjectTab(projectTab==='docs' ? 'docs' : 'files')\" :aria-selected=\"projectTab==='files' || projectTab==='docs'\"\n\
                 class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
                 :class=\"projectTab==='files' || projectTab==='docs' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
@@ -54817,12 +55043,12 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
       <div x-show=\"projectTab==='files' || projectTab==='docs'\" class=\"mt-3 flex items-center gap-1\" role=\"group\" aria-label=\"All files or docs\" data-files-mode data-slot=\"frame:subtabs\">\n\
         <button @click=\"goProjectTab('files')\" :aria-pressed=\"projectTab==='files'\"\n\
-                class=\"btn btn-xs gap-1\" :class=\"projectTab==='files' ? 'btn-neutral' : 'btn-ghost'\">\n\
+                class=\"btn btn-xs max-sm:btn-sm gap-1\" :class=\"projectTab==='files' ? 'btn-neutral' : 'btn-ghost'\">\n\
           <i class=\"ph ph-folder-simple text-sm\"></i>All files</button>\n\
         <button @click=\"goProjectTab('docs')\" :aria-pressed=\"projectTab==='docs'\"\n\
-                class=\"btn btn-xs gap-1\" :class=\"projectTab==='docs' ? 'btn-neutral' : 'btn-ghost'\">\n\
+                class=\"btn btn-xs max-sm:btn-sm gap-1\" :class=\"projectTab==='docs' ? 'btn-neutral' : 'btn-ghost'\">\n\
           <i class=\"ph ph-files text-sm\"></i>Docs<span x-show=\"projectDocsCount\" class=\"opacity-60 tabular-nums\" x-text=\"projectDocsCount\"></span></button>\n\
-        <label x-show=\"projectTab==='docs'\" class=\"ml-auto input input-xs input-bordered flex items-center gap-1 w-44 max-w-[45%]\" data-slot=\"frame:search\">\n\
+        <label x-show=\"projectTab==='docs'\" class=\"ml-auto input input-xs max-sm:input-sm input-bordered flex items-center gap-1 w-44 max-w-[45%]\" data-slot=\"frame:search\">\n\
           <i class=\"ph ph-magnifying-glass opacity-50\"></i>\n\
 \n\
 \n\
@@ -54832,7 +55058,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-      <template x-if=\"projectPane==='app' && !fullAppExit\">\n\
+      <template x-if=\"projectShown==='app' && !fullAppExit\">\n\
         <iframe :src=\"projectLandingUrl\" data-pattern=\"host\" class=\"grow w-full border-0 bg-base-100 mt-2\"\n\
                 sandbox=\"allow-scripts allow-same-origin allow-popups allow-downloads\"></iframe>\n\
       </template>\n\
@@ -54844,18 +55070,17 @@ document.addEventListener('alpine:init', () => {\n\
       <template x-if=\"projectTab==='files'\">\n\
         <div class=\"grow min-h-0 flex flex-col px-6 pb-6 mt-4\">\n\
           <template x-for=\"p in [project]\" :key=\"p.path + '@' + $store.browser.repo + '@' + $store.browser.ref\">\n\
-            <div class=\"grow min-h-0\" data-pattern=\"linked-swiper\" x-data=\"fileBrowser({ repo: $store.browser.repo, ref: $store.browser.ref || '', dir: p.path })\"></div>\n\
+            <div class=\"grow min-h-0\" data-pattern=\"linked-swiper\" x-data=\"fileBrowser({ repo: $store.browser.repo, ref: $store.browser.ref || '', dir: p.path, wait: true })\"></div>\n\
           </template>\n\
         </div>\n\
       </template>\n\
 \n\
-      <div x-show=\"projectPane!=='files' && projectPane!=='app'\"\n\
+      <div x-show=\"projectShown!=='files' && projectShown!=='app'\"\n\
            class=\"grow min-h-0 overflow-y-auto px-6 pb-8 mt-4\">\n\
 \n\
 \n\
 \n\
-\n\
-        <div x-show=\"projectPane==='overview'\">\n\
+        <div x-show=\"projectShown==='overview'\">\n\
           <div x-show=\"texts.project.loading\" class=\"flex justify-center py-16\">\n\
             <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
           </div>\n\
@@ -54874,14 +55099,11 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-        <div x-show=\"projectTab==='pages'\" x-effect=\"loadProjectPageThumbs()\">\n\
+        <div x-show=\"projectShown==='pages'\" x-effect=\"loadProjectPageThumbs()\">\n\
 \n\
 \n\
 \n\
-          <p x-show=\"!projectPages.length\" class=\"text-base-content/40 italic text-base py-8\">\n\
-            No pages in this workspace yet. A page the repo's .web-tools.json lists under this folder, or with this folder as its project, appears here.\n\
-          </p>\n\
-          <div class=\"grid gap-4 @xl:grid-cols-2 @3xl:grid-cols-3\" data-pattern=\"card-grid\" data-part=\"list\">\n\
+          <div class=\"grid items-start gap-4 @xl:grid-cols-2 @3xl:grid-cols-3\" data-pattern=\"card-grid\" data-part=\"list\">\n\
             <template x-for=\"pg in projectPages\" :key=\"pg.key\">\n\
               <div class=\"card bg-base-100 border border-base-300 shadow-sm overflow-hidden\" data-part=\"item\">\n\
                 <template x-if=\"pg.route === null\">\n\
@@ -54891,28 +55113,28 @@ document.addEventListener('alpine:init', () => {\n\
                             class=\"w-full h-full bg-base-100 pointer-events-none\"></iframe>\n\
                   </a>\n\
                 </template>\n\
-                <template x-if=\"pg.route !== null\">\n\
+                <template x-if=\"pg.route !== null && projectPageThumbs[pg.thumb] !== null\">\n\
                   <a :href=\"projectAppHref(pg.route)\" @click=\"followProjectRoute($event, pg.route)\" data-project-route\n\
                      class=\"block relative bg-base-200/40 border-b border-base-300 aspect-[16/10] overflow-hidden\" data-part=\"body\">\n\
                     <img x-show=\"projectPageThumbs[pg.thumb]\" :src=\"projectPageThumbs[pg.thumb]\" alt=\"\"\n\
                          class=\"w-full h-full object-cover object-top\">\n\
-                    <div x-show=\"!projectPageThumbs[pg.thumb]\" class=\"w-full h-full flex items-center justify-center\">\n\
-                      <img x-show=\"projectIconSrc($store.browser.repo, project)\" :src=\"projectIconSrc($store.browser.repo, project)\" alt=\"\" class=\"block size-16 opacity-80\">\n\
-                      <i x-show=\"!projectIconSrc($store.browser.repo, project)\" class=\"ph ph-app-window text-5xl text-base-content/30\"></i>\n\
-                    </div>\n\
                   </a>\n\
                 </template>\n\
                 <div class=\"card-body p-3 gap-1\">\n\
-                  <div class=\"flex items-baseline justify-between gap-2\">\n\
+                  <div class=\"flex items-center gap-2\">\n\
+                    <template x-if=\"pg.route !== null && projectPageThumbs[pg.thumb] === null\">\n\
+                      <span class=\"contents\">\n\
+                        <img x-show=\"projectIconSrc($store.browser.repo, project)\" :src=\"projectIconSrc($store.browser.repo, project)\" alt=\"\" class=\"block size-5 shrink-0\">\n\
+                        <i x-show=\"!projectIconSrc($store.browser.repo, project)\" class=\"ph ph-app-window text-xl shrink-0 text-base-content/40\"></i></span>\n\
+                    </template>\n\
                     <a :href=\"pg.route === null ? pg.live : projectAppHref(pg.route)\"\n\
-                       @click=\"pg.route !== null && followProjectRoute($event, pg.route)\"\n\
-                       class=\"font-semibold text-base hover:text-primary transition-colors truncate\"\n\
+                       @click=\"pg.route !== null && followProjectRoute($event, pg.route)\" :data-project-route=\"pg.route !== null || null\"\n\
+                       class=\"grow min-w-0 font-semibold text-base hover:text-primary transition-colors truncate\"\n\
                        x-text=\"pg.label\" data-part=\"title\"></a>\n\
                     <a :href=\"pg.code\" target=\"_blank\" rel=\"noopener\"\n\
                        class=\"text-base-content/30 hover:text-base-content/60 shrink-0\" data-title-tip=\"Source on GitHub\" data-part=\"links\">\n\
                       <i class=\"ph ph-github-logo\"></i></a>\n\
                   </div>\n\
-                  <p class=\"text-base text-base-content/50\" x-text=\"pg.note\" data-part=\"summary\"></p>\n\
                 </div>\n\
               </div>\n\
             </template>\n\
@@ -54936,7 +55158,7 @@ document.addEventListener('alpine:init', () => {\n\
                           class=\"flex items-center gap-2 py-1 pr-2 rounded-lg text-left transition-colors min-w-0\"\n\
                           :style=\"'padding-left:' + (0.5 + r.depth * 1.1) + 'rem'\"\n\
                           :class=\"r.kind === 'dir' ? 'text-base font-mono text-base-content/60 hover:bg-base-200'\n\
-                            : projectDocSel === r.rel ? 'text-base bg-primary/10 text-primary' : 'text-base text-base-content/80 hover:bg-base-200'\"\n\
+                            : (projectDocSel || projectDocsMap) === r.rel ? 'text-base bg-primary/10 text-primary' : 'text-base text-base-content/80 hover:bg-base-200'\"\n\
                           :aria-expanded=\"r.kind === 'dir' ? r.open : null\" :aria-current=\"r.kind === 'file' && projectDocSel === r.rel ? 'true' : null\"\n\
                           :data-part=\"r.kind === 'dir' ? 'group' : 'item'\">\n\
                     <template x-if=\"r.kind === 'dir'\">\n\
@@ -54948,10 +55170,7 @@ document.addEventListener('alpine:init', () => {\n\
                       </span>\n\
                     </template>\n\
                     <template x-if=\"r.kind === 'file'\">\n\
-                      <span class=\"flex items-center gap-2 min-w-0\">\n\
-                        <i class=\"ph ph-file-text text-base-content/40\"></i>\n\
-                        <span class=\"truncate\" x-text=\"r.name\" data-part=\"title\"></span>\n\
-                      </span>\n\
+                      <span class=\"truncate pl-5\" x-text=\"r.name.replace(/\\.(md|markdown)$/i, '')\" data-part=\"title\"></span>\n\
                     </template>\n\
                   </button>\n\
                 </template>\n\
@@ -54996,8 +55215,8 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-        <div x-show=\"projectPane==='outpost'\">\n\
-          <template x-for=\"p in (projectPane==='outpost' ? [project] : [])\" :key=\"p.path + '@' + $store.browser.ref\">\n\
+        <div x-show=\"projectShown==='outpost'\">\n\
+          <template x-for=\"p in (projectShown==='outpost' ? [project] : [])\" :key=\"p.path + '@' + $store.browser.ref\">\n\
             <div x-data=\"powershellOutpostView(p)\"></div>\n\
           </template>\n\
         </div>\n\
@@ -55015,10 +55234,22 @@ document.addEventListener('alpine:init', () => {\n\
     projectDocsLoading: false,\n\
     projectDocsErr: '',\n\
     projectDocsCut: false,\n\
+    projectDocsMap: '',\n\
     projectDocsQ: '',\n\
     projectDocsSourced: 0,\n\
     _projectDocsKey: '',\n\
     projectDocsOpen: {},\n\
+ \n\
+    get projectPagesTab(){ return this.projectPages.some(pg => pg.route === null || pg.route !== this.projectFront); },\n\
+ \n\
+ \n\
+    get projectShown(){ return this.projectTab === 'pages' && !this.projectPagesTab ? 'overview' : this.projectPane; },\n\
+ \n\
+ \n\
+    get projectFront(){\n\
+      const own = this.projectPages.filter(pg => pg.route !== null);\n\
+      return own.length === 1 ? own[0].route : '';\n\
+    },\n\
 \n\
  \n\
  \n\
@@ -55044,14 +55275,14 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
     refreshProjectPane(){\n\
       if (this.projectTab === 'docs') { this.loadProjectDocs(); this.loadProjectDoc(); }\n\
-      else if (this.projectPane === 'overview') this.loadProjectReadme();\n\
+      else if (this.projectShown === 'overview') this.loadProjectReadme();\n\
     },\n\
 \n\
  \n\
  \n\
  \n\
 \n\
- \n\
+\n\
  \n\
     get projectPages(){\n\
       const p = this.project;\n\
@@ -55069,7 +55300,6 @@ document.addEventListener('alpine:init', () => {\n\
         out.push({\n\
           key: t.repo + ':' + t.path + (t.query ? '?' + t.query : ''),\n\
           label: e.title || t.path.split('/').pop(),\n\
-          note: e.note || '',\n\
           live: t.url,\n\
           code: t.code,\n\
           route: app ? t.query : null,\n\
@@ -55084,11 +55314,12 @@ document.addEventListener('alpine:init', () => {\n\
     loadProjectPageThumbs(){\n\
       if (this.projectTab !== 'pages') return;\n\
       const want = this.projectPages.filter(pg => pg.thumb && !(pg.thumb in this.projectPageThumbs));\n\
-      if (!want.length || !this.hasToken() || !window.GH) return;\n\
+      if (!want.length) return;\n\
+      if (!this.hasToken() || !window.GH) { for (const pg of want) this.projectPageThumbs[pg.thumb] = null; return; }\n\
       for (const pg of want) {\n\
         this.projectPageThumbs[pg.thumb] = '';\n\
-        window.GH.job('Page screenshots', 'arrival', () => window.PageThumbs.src(pg.thumb)).then(url => { if (url) this.projectPageThumbs[pg.thumb] = url; })\n\
-          .catch(e => window.__note?.(e, { where: WHERE, why: 'A page card has no screenshot' }));\n\
+        window.GH.job('Page screenshots', 'arrival', () => window.PageThumbs.src(pg.thumb)).then(url => { this.projectPageThumbs[pg.thumb] = url || null; })\n\
+          .catch(e => { this.projectPageThumbs[pg.thumb] = null; window.__note?.(e, { where: WHERE, why: 'A page card has no screenshot' }); });\n\
       }\n\
     },\n\
 \n\
@@ -55099,7 +55330,7 @@ document.addEventListener('alpine:init', () => {\n\
       const key = s.repo + '@' + s.ref + ':' + this.projectPath;\n\
       if (key === this._projectDocsKey) return;\n\
       this._projectDocsKey = key;\n\
-      this.projectDocsLoading = true; this.projectDocs = null; this.texts.map = {};\n\
+      this.projectDocsLoading = true; this.projectDocs = null; this.projectDocsMap = ''; this.texts.map = {};\n\
       const prefix = this.projectPath + '/';\n\
       let all = null, cut = false, err = '';\n\
       try {\n\
@@ -55124,8 +55355,8 @@ document.addEventListener('alpine:init', () => {\n\
       this.projectDocsErr = err; this.projectDocsCut = cut;\n\
       this.projectDocsLoading = false;\n\
 \n\
- \n\
-      const map = ['docs/README.md', 'DOCS.md'].find(n => rels?.includes(n));\n\
+\n\
+      const map = this.projectDocsMap = ['docs/README.md', 'DOCS.md', 'README.md'].find(n => rels?.includes(n)) || '';\n\
       if (map) await this.readText('map', [prefix + map]);\n\
     },\n\
 \n\
@@ -55165,8 +55396,8 @@ document.addEventListener('alpine:init', () => {\n\
       return (this.projectDocs || []).reduce((n, g) => n + g.files.length, 0);\n\
     },\n\
  \n\
- \n\
 \n\
+ \n\
  \n\
     get projectDocsRows(){\n\
       const all = !!this.projectDocsQ.trim();\n\
@@ -55184,12 +55415,12 @@ document.addEventListener('alpine:init', () => {\n\
       count(root);\n\
       const rows = [];\n\
       const walk = (node, depth) => {\n\
-        for (const f of node.files) rows.push({ key: 'f:' + f.rel, kind: 'file', depth, name: f.name, rel: f.rel });\n\
         for (const d of [...node.dirs.values()].sort((x, y) => x.name.localeCompare(y.name))){\n\
-          const open = all || (this.projectDocsOpen[d.dir] ?? depth === 0);\n\
+          const open = all || (this.projectDocsOpen[d.dir] ?? false);\n\
           rows.push({ key: 'd:' + d.dir, kind: 'dir', depth, name: d.name, dir: d.dir, n: d.n, open });\n\
           if (open) walk(d, depth + 1);\n\
         }\n\
+        for (const f of node.files) rows.push({ key: 'f:' + f.rel, kind: 'file', depth, name: f.name, rel: f.rel });\n\
       };\n\
       walk(root, 0);\n\
       return rows;\n\
@@ -55203,7 +55434,7 @@ document.addEventListener('alpine:init', () => {\n\
       window.mountTemplate(this);\n\
  \n\
  \n\
-      const at = () => { const s = Alpine.store('browser'); return this.view === 'project' && [s.repo, s.ref, this.projectPath, this.projectTab, this.projectPane, this.projectTurn].join('\\n'); };\n\
+      const at = () => { const s = Alpine.store('browser'); return this.view === 'project' && [s.repo, s.ref, this.projectPath, this.projectTab, this.projectShown, this.projectTurn].join('\\n'); };\n\
       const read = (on) => { if (on) this.refreshProjectPane(); };\n\
       this.$watch(at, read);\n\
       read(at());\n\
@@ -55303,16 +55534,13 @@ document.addEventListener('alpine:init', function() {\n\
             <h1 class=\"text-lg font-semibold flex items-center gap-2\">\n\
               <i class=\"ph ph-cloud-arrow-down text-primary\"></i>Public browse\n\
             </h1>\n\
-            <p class=\"text-base text-base-content/60 mt-1\">\n\
-              Public repos only.\n\
-            </p>\n\
           </div>\n\
 \n\
           <div class=\"flex items-center gap-2 mb-4\">\n\
             <label class=\"input input-bordered flex items-center gap-2 flex-1 font-mono text-base\" data-slot=\"frame:selector\">\n\
               <i class=\"ph ph-git-branch text-base-content/40\"></i>\n\
               <input type=\"text\" x-model=\"input\" @keyup.enter=\"browse()\"\n\
-                     placeholder=\"owner/repo or owner/repo@ref\" class=\"grow\" />\n\
+                     placeholder=\"public owner/repo[@ref]\" class=\"grow\" />\n\
             </label>\n\
             <button @click=\"browse()\" :disabled=\"loading\" class=\"btn btn-primary gap-1\">\n\
               <i class=\"ph\" :class=\"loading ? 'ph-circle-notch animate-spin' : 'ph-magnifying-glass'\"></i>\n\
@@ -55326,8 +55554,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
           <template x-if=\"!error && files.length\">\n\
             <div>\n\
-              <div class=\"flex items-center gap-3 text-base text-base-content/50 mb-2\">\n\
-                <span class=\"font-mono font-semibold text-base-content/70\" x-text=\"named(repo, ref)\"></span>\n\
+              <div class=\"flex flex-wrap items-center gap-x-3 text-base text-base-content/50 mb-2\">\n\
+                <span class=\"min-w-0 break-all font-mono font-semibold text-base-content/70\" x-text=\"named(repo, /^[0-9a-f]{40}$/.test(ref) ? ref.slice(0, 7) : ref)\"></span>\n\
                 <span x-text=\"files.length + (files.truncated ? '+' : '') + ' files'\" :data-title-tip=\"files.truncated ? 'GitHub sent only part of the list' : null\" data-public-count></span>\n\
                 <span x-text=\"fmtSize(totalSize)\"></span>\n\
                 <a :href=\"window.RepoAddress.github.tree(repo, ref)\" target=\"_blank\"\n\
@@ -55341,9 +55569,11 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
               <div class=\"grid gap-3 @2xl:grid-cols-2\" data-pattern=\"list-detail\">\n\
 \n\
-                <div class=\"border border-base-300 rounded-lg overflow-hidden flex flex-col min-h-0\" style=\"max-height:32rem\">\n\
-                  <div class=\"p-2 border-b border-base-200 shrink-0\">\n\
-                    <label class=\"input input-bordered flex items-center gap-2 font-mono\" data-slot=\"frame:search\">\n\
+                <div class=\"border border-base-300 rounded-lg overflow-hidden flex flex-col min-h-0 max-h-[35dvh] @2xl:max-h-[70dvh]\">\n\
+\n\
+\n\
+                  <div class=\"flex shrink-0\">\n\
+                    <label class=\"input input-bordered grow m-2 flex items-center gap-2 font-mono\" data-slot=\"frame:search\">\n\
                       <i class=\"ph ph-funnel text-base-content/40\"></i>\n\
 \n\
                       <input type=\"text\" x-model=\"filter\" placeholder=\"Files by path\" data-find-input data-find-noun=\"file\" :data-find-count=\"filtered.length\" class=\"grow\" />\n\
@@ -55351,11 +55581,14 @@ document.addEventListener('alpine:init', function() {\n\
                   </div>\n\
                   <div class=\"overflow-y-auto flex-1\" data-part=\"list\">\n\
                     <template x-for=\"f in visible\" :key=\"f.path\">\n\
-                      <button @click=\"open(f.path)\"\n\
+                      <button @click=\"open(f.path); $nextTick(() => $root.querySelector('[data-part=detail]')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }))\"\n\
                               class=\"w-full flex items-center gap-2 px-2 py-1 text-left hover:bg-base-200 transition-colors\"\n\
                               :class=\"sel === f.path ? 'bg-primary/10' : ''\" :aria-current=\"sel === f.path ? 'true' : 'false'\" data-part=\"item\">\n\
                         <i class=\"ph ph-file text-base text-base-content/40 shrink-0\"></i>\n\
-                        <span class=\"font-mono text-base truncate flex-1\" :data-title-tip=\"f.path\" x-text=\"f.path\" data-part=\"title\"></span>\n\
+                        <span class=\"flex min-w-0 flex-1 font-mono text-base\" :data-title-tip=\"f.path\" data-part=\"title\">\n\
+\n\
+                          <span x-show=\"f.path.includes('/')\" class=\"truncate shrink-[9999] text-base-content/50\" x-text=\"f.path.slice(0, f.path.lastIndexOf('/') + 1)\"></span>\n\
+                          <span class=\"min-w-0 truncate\" x-text=\"f.path.split('/').pop()\"></span></span>\n\
                         <span class=\"text-base text-base-content/40 shrink-0 font-mono\" x-text=\"fmtSize(f.size)\" data-part=\"meta\"></span>\n\
                       </button>\n\
                     </template>\n\
@@ -55375,12 +55608,7 @@ document.addEventListener('alpine:init', function() {\n\
                 </div>\n\
 \n\
 \n\
-                <div class=\"border border-base-300 rounded-lg overflow-hidden flex flex-col min-h-0\" style=\"max-height:32rem\" data-part=\"detail\">\n\
-                  <template x-if=\"!sel\">\n\
-                    <div class=\"flex-1 flex items-center justify-center text-base text-base-content/40 p-6 text-center\">\n\
-                      Pick a file to preview it. Text opens inline; anything larger or binary gets links.\n\
-                    </div>\n\
-                  </template>\n\
+                <div class=\"border border-base-300 rounded-lg overflow-hidden flex flex-col min-h-0 h-[60dvh] @2xl:h-auto @2xl:max-h-[70dvh]\" data-part=\"detail\">\n\
                   <template x-if=\"sel\">\n\
                     <div class=\"flex flex-col min-h-0 flex-1\">\n\
                       <div class=\"flex items-center gap-2 p-2 border-b border-base-200 shrink-0\">\n\
@@ -55481,7 +55709,9 @@ document.addEventListener('alpine:init', function() {\n\
           this.repo = repo; this.ref = ref;\n\
           this.files = files.sort((a, b) => a.path.localeCompare(b.path));\n\
           this.totalSize = this.files.reduce((s, f) => s + (f.size || 0), 0);\n\
-          if (!files.length) this.error = 'GitHub returned no files for ' + what + '. The ref may be empty.';\n\
+\n\
+          if (files.length) this.open((files.find(f => /^readme(\\.(md|markdown|txt))?$/i.test(f.path)) || files[0]).path);\n\
+          else this.error = 'GitHub returned no files for ' + what + '. The ref may be empty.';\n\
         } catch (e) {\n\
           note(e, 'the files of ' + what + ' are not listed');\n\
           if (n !== listing) return;\n\
@@ -56978,7 +57208,7 @@ document.addEventListener('alpine:init', () => {\n\
   const REL = {\n\
     same: { i: 'ph-check-circle', tint: 'text-base-content/40', badge: 'badge-ghost' },\n\
     analog: { i: 'ph-approximate-equals', tint: 'text-secondary', badge: 'badge-secondary' },\n\
-    native: { i: 'ph-fingerprint', tint: 'text-base-content/60', badge: 'badge-neutral' },\n\
+    native: { i: 'ph-fingerprint', tint: 'text-base-content/60', badge: 'badge-neutral', tip: \"A provider's own material\" },\n\
   };\n\
   const pillRow = 'flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 min-w-0';\n\
   const rowLabel = 'text-xs text-base-content/50 w-14 @md:w-20 shrink-0';\n\
@@ -57004,7 +57234,7 @@ document.addEventListener('alpine:init', () => {\n\
                 <div class=\"${pillRow}\" role=\"radiogroup\" aria-label=\"Relation\">\n\
                   <span class=\"${rowLabel}\">relation</span>\n\
                   <template x-for=\"r in rels\" :key=\"r\">\n\
-                    <button type=\"button\" role=\"radio\" :aria-checked=\"String(rel === r)\" @click=\"rel = rel === r ? '' : r\" :data-rec-rel=\"r\"\n\
+                    <button type=\"button\" role=\"radio\" :aria-checked=\"String(rel === r)\" @click=\"rel = rel === r ? '' : r\" :data-rec-rel=\"r\" :data-title-tip=\"relOf(r).tip\"\n\
                             class=\"${chip} cursor-pointer\" :class=\"rel === r ? '${chipOn}' : '${chipOff}'\">\n\
                       <i class=\"ph text-base\" :class=\"relOf(r).i\" aria-hidden=\"true\"></i><span x-text=\"r\"></span>\n\
                       <span class=\"tabular-nums opacity-70\" x-text=\"count('rel', r)\"></span></button>\n\
@@ -57064,7 +57294,7 @@ document.addEventListener('alpine:init', () => {\n\
                             :class=\"pick === r.unified ? 'bg-primary/10' : (hover === r.unified ? 'bg-base-200' : 'hover:bg-base-200')\"\n\
                             @click=\"choose(r.unified)\" @mouseenter=\"hover = r.unified\" @mouseleave=\"hover = ''\">\n\
                           <td class=\"font-mono ${held} @max-md:max-w-[9.5rem]\" :class=\"[r.depth ? 'pl-7 text-base-content/80' : '', pick === r.unified ? '@max-md:bg-[color-mix(in_oklab,var(--color-primary)_10%,var(--color-base-100))]' : '@max-md:bg-base-100']\">\n\
-                            <div class=\"flex items-baseline gap-1.5\"><span x-html=\"brk(r.unified)\"></span><i x-show=\"r.compared\" class=\"ph shrink-0\" :class=\"relOf(r.relation).i + ' ' + relOf(r.relation).tint\" :data-title-tip=\"r.relation\" aria-hidden=\"true\"></i></div>\n\
+                            <div class=\"flex items-baseline gap-1.5\"><span x-html=\"brk(r.unified)\"></span><i x-show=\"r.compared\" class=\"ph shrink-0\" :class=\"relOf(r.relation).i + ' ' + relOf(r.relation).tint\" :data-title-tip=\"relOf(r.relation).tip || r.relation\" :data-title-tip-lead=\"relOf(r.relation).tip ? r.relation : null\" aria-hidden=\"true\"></i></div>\n\
                             <div class=\"font-sans text-xs text-base-content/50\" x-text=\"r.concept\"></div>\n\
                             <div x-show=\"r.notes\" class=\"font-sans text-xs text-base-content/80 @max-md:hidden\" x-text=\"r.notes\"></div>\n\
                           </td>\n\
@@ -57093,7 +57323,7 @@ document.addEventListener('alpine:init', () => {\n\
                             <h3 class=\"font-mono font-semibold text-lg leading-tight break-all\" x-text=\"cur.unified\"></h3>\n\
                             <div class=\"text-base-content/70\" x-text=\"cur.concept\"></div>\n\
                           </div>\n\
-                          <span x-show=\"cur.compared\" class=\"badge badge-sm gap-1 shrink-0\" :class=\"relOf(cur.relation).badge\"><i class=\"ph\" :class=\"relOf(cur.relation).i\"></i><span x-text=\"cur.relation\"></span></span>\n\
+                          <span x-show=\"cur.compared\" class=\"badge badge-sm gap-1 shrink-0\" :class=\"relOf(cur.relation).badge\" :data-title-tip=\"relOf(cur.relation).tip\"><i class=\"ph\" :class=\"relOf(cur.relation).i\"></i><span x-text=\"cur.relation\"></span></span>\n\
                         </div>\n\
                         <div class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 items-baseline\">\n\
                           <template x-for=\"p in programs\" :key=\"p.k\">\n\
@@ -60080,10 +60310,10 @@ document.addEventListener('alpine:init', function() {\n\
         </label>\n\
         <template x-for=\"f in filters\" :key=\"f.key\">\n\
           <div x-show=\"f.options.length > 1\" class=\"flex flex-none items-center gap-2 overflow-x-auto whitespace-nowrap\" data-slot=\"frame:filters\">\n\
-            <span class=\"w-24 flex-none text-sm text-base-content/60\" x-text=\"f.label\"></span>\n\
-            <button class=\"badge cursor-pointer gap-1 hover:opacity-75\" :class=\"!$data[f.key] ? 'badge-primary' : 'badge-ghost'\" @click=\"setFilter(f.key, '')\">All</button>\n\
+            <span class=\"w-24 flex-none max-sm:hidden text-sm text-base-content/60\" x-text=\"f.label\"></span>\n\
+            <button class=\"badge max-sm:h-8 max-sm:px-3 cursor-pointer gap-1 hover:opacity-75\" :class=\"!$data[f.key] ? 'badge-primary' : 'badge-ghost'\" @click=\"setFilter(f.key, '')\">All</button>\n\
             <template x-for=\"o in f.options\" :key=\"o.value\">\n\
-              <button class=\"badge cursor-pointer gap-1 hover:opacity-75\" :class=\"$data[f.key] === o.value ? 'badge-primary' : 'badge-ghost'\"\n\
+              <button class=\"badge max-sm:h-8 max-sm:px-3 cursor-pointer gap-1 hover:opacity-75\" :class=\"$data[f.key] === o.value ? 'badge-primary' : 'badge-ghost'\"\n\
                       :data-title-tip=\"o.full || null\" @click=\"setFilter(f.key, o.value)\"><i x-show=\"o.icon\" class=\"ph\" :class=\"o.icon\" aria-hidden=\"true\"></i><span x-text=\"o.label\"></span><span class=\"font-mono text-xs tabular-nums opacity-60\" x-text=\"o.n\"></span></button>\n\
             </template>\n\
           </div>\n\
@@ -60225,18 +60455,19 @@ document.addEventListener('alpine:init', function() {\n\
     },\n\
  \n\
 \n\
+ \n\
     rowHtml(r) {\n\
-      const k = kindOf(r.kind), folder = r.path.replace(/\\/?README\\.md$/i, '');\n\
+      const k = kindOf(r.kind), folder = /^research\\/\\d{4}-\\d{2}-\\d{2}/.test(r.path) ? '' : r.path.replace(/\\/?README\\.md$/i, '');\n\
       const life = r.lifecycle ? `<span class=\"badge badge-ghost badge-sm flex-none\" data-part=\"meta\">${esc(r.lifecycle)}</span>` : '';\n\
       const date = r.date ? `<span class=\"flex-none font-mono text-xs tabular-nums text-base-content/60\" data-part=\"meta\">${esc(r.date)}</span>` : '';\n\
-      const proj = r.project ? `<span class=\"flex-none text-base-content/70\">${esc(r.project.label)}</span><span aria-hidden=\"true\">·</span>` : '';\n\
+      const proj = r.project ? `<span aria-hidden=\"true\">·</span><span class=\"flex-none text-base-content/70\">${esc(r.project.label)}</span>` : '';\n\
       return `<div data-research=\"${esc(r.id)}\" tabindex=\"-1\" data-part=\"item\"`\n\
         + ` class=\"cursor-pointer border-b border-base-200 px-3 py-1.5 hover:bg-base-200/60 aria-selected:bg-primary/10\">`\n\
-        + `<div class=\"flex items-center gap-2.5\"><i class=\"ph ${k.icon} flex-none text-lg text-base-content/50\" data-title-tip=\"${esc(k.label)}\" aria-label=\"${esc(k.label)}\"></i>`\n\
-        + `<span class=\"min-w-0 truncate text-base font-medium\" data-part=\"title\">${esc(r.label)}</span>${life}<span class=\"flex-1\"></span>${date}</div>`\n\
+        + `<div class=\"flex items-start gap-2.5\"><i class=\"ph ${k.icon} mt-0.5 flex-none text-lg text-base-content/50\" data-title-tip=\"${esc(k.label)}\" aria-label=\"${esc(k.label)}\"></i>`\n\
+        + `<span class=\"line-clamp-2 min-w-0 text-base font-medium\" data-part=\"title\">${esc(r.label)}</span></div>`\n\
         + `<div class=\"mt-0.5 flex min-w-0 items-center gap-1.5 pl-[1.875rem] text-sm text-base-content/60\" data-part=\"summary\">`\n\
-        + `<span class=\"flex-none\">${esc(r.repo.split('/').pop())}</span><span aria-hidden=\"true\">·</span>${proj}`\n\
-        + `<span class=\"min-w-0 truncate font-mono text-xs\" data-title-tip=\"${esc(r.path)}\">${esc(folder)}</span></div></div>`;\n\
+        + `${date}${life}<span class=\"flex-none\">${esc(r.repo.split('/').pop())}</span>${proj}`\n\
+        + (folder ? `<span aria-hidden=\"true\">·</span><span class=\"min-w-0 truncate font-mono text-xs\" data-title-tip=\"${esc(r.path)}\">${esc(folder)}</span>` : '') + '</div></div>';\n\
     },\n\
 \n\
 \n\
@@ -60259,8 +60490,11 @@ document.addEventListener('alpine:init', function() {\n\
     },\n\
     headHtml(id, i, n, tight) {\n\
       const r = this.rowOf(id), k = kindOf(r?.kind);\n\
+      const G = window.RepoAddress.github, link = (href, icon, tip) => `<a href=\"${esc(href)}\" target=\"_blank\" rel=\"noopener\" class=\"btn btn-ghost btn-xs btn-square flex-none hover:text-primary\" data-title-tip=\"${esc(tip)}\" aria-label=\"${esc(tip)}\"><i class=\"ph ${icon} text-lg\"></i></a>`;\n\
+      const links = r ? link(this.pageHref(r), 'ph-arrow-square-out', 'Open this record on its own page')\n\
+        + link(/README\\.md$/i.test(r.path) ? G.tree(r.repo, r.ref || 'main', r.path.replace(/\\/?README\\.md$/i, '')) : G.blob(r.repo, r.ref || 'main', r.path), 'ph-github-logo', 'This write-up on GitHub') : '';\n\
       return `<i class=\"ph ${k.icon} mr-2 flex-none text-lg text-base-content/60\" aria-hidden=\"true\"></i>`\n\
-        + window.linkedSwiper.head({ title: r?.label || id }, i, n, 'research entry', { tight, slim: true });\n\
+        + window.linkedSwiper.head({ title: r?.label || id }, i, n, 'research entry', { tight, slim: true, wrap: true, beside: links });\n\
     },\n\
  \n\
     fill(id, el) {\n\
@@ -60269,7 +60503,7 @@ document.addEventListener('alpine:init', function() {\n\
       if (!r) return;\n\
       const slot = document.createElement('div');\n\
       slot.className = 'min-w-0';\n\
-      slot.__probeOpts = { src: this.src(r), decl: r, inView: true, pageHref: this.pageHref(r) };\n\
+      slot.__probeOpts = { src: this.src(r), decl: r, inView: true };\n\
       slot.setAttribute('x-data', 'probeRecord($el.__probeOpts)');\n\
       el.append(slot);\n\
       window.Alpine.initTree(slot);\n\
@@ -64701,11 +64935,11 @@ document.addEventListener('alpine:init', function() {\n\
                     <button @click=\"rebuild()\" :disabled=\"bundleBusy || !items.length\" class=\"btn btn-square btn-ghost\" data-title-tip=\"Refresh\">\n\
                       <i class=\"ph text-xl\" :class=\"bundleBusy ? 'ph-circle-notch animate-spin' : 'ph-arrows-clockwise'\"></i>\n\
                     </button>\n\
-                    <button @click=\"copyBundle()\" :disabled=\"!items.length\" class=\"btn btn-square btn-ghost\" data-title-tip=\"Copy the concatenated block\">\n\
-                      <i class=\"ph text-xl\" :class=\"bundleCopied ? 'ph-check' : 'ph-copy'\"></i>\n\
+                    <button @click=\"copyBundle()\" :disabled=\"!items.length\" class=\"btn btn-ghost gap-1.5 px-2 text-base font-normal\" data-title-tip=\"Copy the staged files as one block\">\n\
+                      <i class=\"ph text-xl\" :class=\"bundleCopied ? 'ph-check' : 'ph-copy'\"></i>Copy all\n\
                     </button>\n\
-                    <button @click=\"download()\" :disabled=\"!items.length\" class=\"btn btn-square btn-ghost\" data-title-tip=\"Download the concatenated block\">\n\
-                      <i class=\"ph ph-download-simple text-xl\"></i>\n\
+                    <button @click=\"download()\" :disabled=\"!items.length\" class=\"btn btn-ghost gap-1.5 px-2 text-base font-normal\" data-title-tip=\"Download the staged files as one block\">\n\
+                      <i class=\"ph ph-download-simple text-xl\"></i>Download all\n\
                     </button>\n\
                   </div>\n\
                 </div>\n\
@@ -64722,7 +64956,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-                  <div class=\"grow min-w-48\" @path-pick=\"destSpec = $event.detail.spec\">\n\
+                  <div class=\"grow basis-0 min-w-48\" @path-pick=\"destSpec = $event.detail.spec\">\n\
                     <div x-ref=\"destPicker\" x-data=\"pathPicker({ mode: 'dir', roots: () => pickerRoots(), value: destSpec, placeholder: 'Send to: pick a repo folder' })\"></div>\n\
                   </div>\n\
                   <button @click=\"send()\" :disabled=\"sending || !destSpec.trim() || !items.length\"\n\
@@ -64748,7 +64982,7 @@ document.addEventListener('alpine:init', function() {\n\
                      data-title-tip=\"Declared inboxes\"></i>\n\
                   <template x-for=\"p in destPills\" :key=\"p.spec\">\n\
                     <button type=\"button\" @click=\"aim(p.spec)\" :data-title-tip=\"p.spec\"\n\
-                            class=\"btn btn-xs gap-1 font-normal\"\n\
+                            class=\"btn btn-sm gap-1 text-base font-normal\"\n\
                             :class=\"destSpec === p.spec ? 'btn-primary' : 'btn-ghost border border-base-300'\">\n\
                       <i class=\"ph shrink-0 opacity-70\" :class=\"p.kind === 'repo' ? 'ph-package' : 'ph-kanban'\"></i>\n\
                       <span x-text=\"p.label\"></span>\n\
@@ -64793,8 +65027,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-                <div class=\"flex items-center gap-1 text-base font-semibold uppercase tracking-wide text-base-content/40\">\n\
-                  Staged<span class=\"normal-case tracking-normal opacity-70\" x-text=\"' · ' + items.length\"></span>\n\
+                <div class=\"flex items-center gap-1 text-base font-semibold uppercase tracking-wide text-base-content/70\">\n\
+                  Staged<span class=\"normal-case tracking-normal tabular-nums text-base-content\" x-text=\"' · ' + items.length\"></span>\n\
                   <div class=\"grow\"></div>\n\
 \n\
 \n\
@@ -64851,8 +65085,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
                 <button x-show=\"!items.length && !dictOpen && !offers.length\" @click=\"window.__app?.pasteAnywhere()\"\n\
-                        class=\"block w-full border border-dashed border-base-300 rounded-lg px-3 py-4 text-center text-base text-base-content/50 cursor-pointer transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-base-content/70\">\n\
-                  Paste here, drop a file anywhere, or use Add below.\n\
+                        class=\"w-full border border-dashed border-base-300 rounded-lg px-3 py-4 flex items-center justify-center gap-1.5 text-base text-base-content/70 cursor-pointer transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary\">\n\
+                  <i class=\"ph ph-clipboard-text text-xl\"></i>Paste\n\
                 </button>\n\
 \n\
 \n\
@@ -65061,7 +65295,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
               <div class=\"flex flex-col gap-1.5\">\n\
-                <div class=\"flex items-center gap-1 text-base font-semibold uppercase tracking-wide text-base-content/40\">\n\
+                <div class=\"flex items-center gap-1 text-base font-semibold uppercase tracking-wide text-base-content/70\">\n\
                   Add\n\
                   <div class=\"grow\"></div>\n\
                   <button x-show=\"addTab === 'recent'\" @click=\"loadRecent(true)\" class=\"btn btn-square btn-ghost btn-sm hover:text-primary\" data-title-tip=\"Refresh recent\">\n\
@@ -65107,10 +65341,10 @@ document.addEventListener('alpine:init', function() {\n\
                   <span x-show=\"addTruncated\" class=\"text-base-content/40\" data-title-tip=\"This repo's tree is too large to list in full\">partial</span>\n\
                 </div>\n\
 \n\
-                <div x-show=\"recentOpen && addTab === 'recent' && rootRepos.length > recentRepos.length\" class=\"text-sm text-base-content/50\"\n\
-                     x-text=\"'From ' + recentRepos.length + ' of ' + rootRepos.length + ' repositories'\"></div>\n\
                 <div x-show=\"recentOpen && addTab === 'search' && searchHits().length > 100\" class=\"text-sm text-base-content/50\"\n\
                      x-text=\"'100 of ' + searchHits().length\"></div>\n\
+\n\
+\n\
 \n\
 \n\
 \n\
@@ -65118,10 +65352,11 @@ document.addEventListener('alpine:init', function() {\n\
                 <div x-show=\"recentOpen && addTab === 'recent' && repoPills().length > 1\" class=\"flex flex-wrap gap-1\" data-slot=\"frame:rail-filter\">\n\
                   <template x-for=\"pl in repoPills()\" :key=\"pl.repo\">\n\
                     <button @click=\"togglePill(pl.repo)\"\n\
-                            class=\"badge badge-sm cursor-pointer gap-1 transition-opacity\"\n\
-                            :class=\"pillSel === pl.repo ? 'badge-primary' : pillSel ? 'badge-ghost opacity-40' : 'badge-ghost'\">\n\
+                            class=\"badge max-sm:h-8 cursor-pointer gap-1 transition-opacity\" :data-title-tip=\"recentFailure(pl.repo) ? 'Could not be read: ' + recentFailure(pl.repo) : pl.n == null ? 'Not read yet' : null\"\n\
+                            :class=\"pillSel === pl.repo ? 'badge-primary' : pl.n == null ? 'badge-outline border-dashed text-base-content/70' : pillSel ? 'badge-ghost opacity-60' : 'badge-ghost'\">\n\
+                      <i x-show=\"recentFailure(pl.repo)\" class=\"ph ph-warning\"></i>\n\
                       <span x-text=\"shortRepo(pl.repo)\"></span>\n\
-                      <span class=\"opacity-60\" x-text=\"pl.n\"></span>\n\
+                      <span x-show=\"pl.n != null\" class=\"opacity-60\" x-text=\"pl.n\"></span>\n\
                     </button>\n\
                   </template>\n\
                 </div>\n\
@@ -65231,7 +65466,8 @@ document.addEventListener('alpine:init', function() {\n\
       recent: [],\n\
       recentOpen: true,\n\
       recentLoading: false,\n\
-      recentErr: null,\n\
+      recentMore: [],\n\
+      recentUnread: [],\n\
       _recentLoaded: false,\n\
 \n\
  \n\
@@ -66031,18 +66267,23 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
       get rootRepos() { return [...new Set(this.pickerRoots().map(r => r.repo))]; },\n\
-      get recentRepos() { return this.rootRepos.slice(0, 4); },\n\
-      async loadRecent(force) {\n\
+      get recentRepos() { return [...new Set([...this.rootRepos.slice(0, 4), ...this.recentMore])]; },\n\
+ \n\
+      recentFailure(repo) { return this.recentUnread.find(u => u.id === repo)?.error || ''; },\n\
+\n\
+      async loadRecent(force, only = '') {\n\
+        while (only && this.recentLoading) await new Promise(r => setTimeout(r, 100));\n\
         if (this.recentLoading || (this._recentLoaded && !force)) return;\n\
         this._recentLoaded = true;\n\
         this.recentLoading = true;\n\
-        const { got, unread } = await asJob('recent files', force ? 'tap' : 'arrival', () => window.GH.readEach(this.recentRepos,\n\
+        const { got, unread } = await asJob('recent files', force ? 'tap' : 'arrival', () => window.GH.readEach(only ? [only] : this.recentRepos,\n\
           async repo => (await this.srcGh(repo, 'HEAD').recentFiles(12)).map(f => ({ repo, ref: '', path: f.path, date: f.date })),\n\
           { where: 'alpineComponents/stage.js', what: 'commit list of' }));\n\
-        this.recentErr = window.GH.leftOut(unread);\n\
-        this.recent = got.flat()\n\
+\n\
+        this.recentUnread = [...(only ? this.recentUnread.filter(u => u.id !== only) : []), ...unread];\n\
+        this.recent = [...(only ? this.recent.filter(f => f.repo !== only) : []), ...got.flat()]\n\
           .sort((a, b) => (b.date || '').localeCompare(a.date || ''))\n\
-          .slice(0, 48);\n\
+          .slice(0, 12 * this.recentRepos.length);\n\
         this.recentLoading = false;\n\
       },\n\
       pathStaged(it) {\n\
@@ -66228,7 +66469,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
       get addErr() {\n\
-        if (this.addTab === 'recent') return this.recentErr?.text || '';\n\
+        if (this.addTab === 'recent') return window.GH.leftOut(this.recentUnread)?.text || '';\n\
         const repos = this.addTab === 'search' ? this.rootRepos : this.addScope ? [fmtRepo(this.addScope)] : [];\n\
         return repos.filter(r => this.treeErrs[r])\n\
           .map(r => 'Could not read ' + r + ': ' + this.treeErrs[r]).join('\\n');\n\
@@ -66256,9 +66497,17 @@ document.addEventListener('alpine:init', function() {\n\
       repoPills() {\n\
         const counts = new Map();\n\
         for (const it of this.recent) counts.set(it.repo, (counts.get(it.repo) || 0) + 1);\n\
-        return [...counts.entries()].map(([repo, n]) => ({ repo, n }));\n\
+        const read = this.recentRepos;\n\
+        return [...[...counts.entries()].map(([repo, n]) => ({ repo, n })),\n\
+          ...this.rootRepos.filter(r => !counts.has(r)).map(repo => ({ repo, n: this._recentLoaded && read.includes(repo) && !this.recentLoading && !this.recentFailure(repo) ? 0 : null }))];\n\
       },\n\
-      togglePill(repo) { this.pillSel = this.pillSel === repo ? '' : repo; },\n\
+      togglePill(repo) {\n\
+        this.pillSel = this.pillSel === repo ? '' : repo;\n\
+        const read = this.recentRepos.includes(repo);\n\
+        if (this.pillSel !== repo || (read && !this.recentFailure(repo))) return;\n\
+        if (!read) this.recentMore = [...this.recentMore, repo];\n\
+        return this.loadRecent(true, repo);\n\
+      },\n\
 \n\
 \n\
       grab(d) {\n\
@@ -66546,6 +66795,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
+ \n\
+\n\
 \n\
  \n\
  \n\
@@ -66620,6 +66871,7 @@ document.addEventListener('alpine:init', function() {\n\
       return out;\n\
     }\n\
 \n\
+    const HATCH = 'bg-[repeating-linear-gradient(135deg,transparent_0_3px,var(--color-base-300)_3px_5px)]';\n\
     const TICKS = (r) => `\n\
       <template x-if=\"${r}.stream && pulse[${r}.key]\">\n\
       <div class=\"-my-0.5 flex flex-col gap-1\" data-part=\"body\">\n\
@@ -66640,6 +66892,10 @@ document.addEventListener('alpine:init', function() {\n\
             <template x-for=\"(w, i) in workSpans(s)\" :key=\"i\">\n\
               <div class=\"absolute inset-y-0 bg-base-200\"\n\
                    :style=\"'left:' + w.a + '%;width:' + (w.b - w.a) + '%'\"></div>\n\
+            </template>\n\
+            <template x-if=\"pulse[${r}.key]?.[s]?.gap\">\n\
+              <div data-at=\"rail-gap\" class=\"absolute top-0 h-3 left-0 ${HATCH}\"\n\
+                   :style=\"'width:' + (pulse[${r}.key]?.[s]?.gap || 0) + '%'\"></div>\n\
             </template>\n\
             <div class=\"absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-base-content/20\"></div>\n\
 \n\
@@ -66683,6 +66939,9 @@ document.addEventListener('alpine:init', function() {\n\
         </div>\n\
         </div>\n\
         </template>\n\
+        <div x-show=\"gapLine(${r})\" class=\"flex items-center gap-2 pl-8 text-xs text-base-content/60\" data-part=\"meta\">\n\
+          <span class=\"inline-block w-6 h-3 shrink-0 ${HATCH}\"></span><span x-text=\"gapLine(${r})\"></span>\n\
+        </div>\n\
       </div>\n\
       </template>`;\n\
 \n\
@@ -67008,7 +67267,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
     const GROUPS = {\n\
       activity: { key: 'activity', label: 'Activity', icon: 'ph-pulse',\n\
-                  note: 'two crawls, one press', refresh: 'refreshActivityGroup' },\n\
+                  refresh: 'refreshActivityGroup' },\n\
     };\n\
 \n\
 \n\
@@ -67055,8 +67314,9 @@ document.addEventListener('alpine:init', function() {\n\
     };\n\
 \n\
 \n\
-\n\
-    const HAND_CARD = (r, note, meta, foot) => `\n\
+ \n\
+ \n\
+    const HAND_CARD = (r, note, meta, foot, open = '') => `\n\
             <template x-if=\"${r}\">\n\
               <div :id=\"'state-' + ${r}.key\"\n\
                    class=\"rounded-box border border-dashed bg-base-100 p-3 flex flex-col gap-2 transition-colors duration-500\"\n\
@@ -67064,10 +67324,8 @@ document.addEventListener('alpine:init', function() {\n\
                 <div class=\"flex items-start gap-2 min-w-0\">\n\
                   <div class=\"min-w-0 flex-1 flex items-baseline gap-2 flex-wrap\">\n\
                     <i class=\"ph text-lg text-base-content/50 self-center\" :class=\"${r}.icon\" data-part=\"meta\"></i>\n\
-                    <span class=\"font-semibold\" x-text=\"${r}.label\" data-part=\"title\"></span>\n\
-                  </div>\n\
-                  <span class=\"text-sm text-base-content/40 italic shrink-0 pt-1.5\"\n\
-                        :data-title-tip=\"${note}\" data-part=\"meta\">no refresh here</span>\n\
+                    <span class=\"font-semibold\" x-text=\"${r}.label\" :data-title-tip=\"${note}\" data-part=\"title\"></span>\n\
+                  </div>${open}\n\
                 </div>\n\
                 <div class=\"flex items-center gap-x-4 gap-y-1 flex-wrap text-base\" data-part=\"meta\">${meta}\n\
                 </div>${foot}\n\
@@ -67085,12 +67343,9 @@ document.addEventListener('alpine:init', function() {\n\
                     <a :href=\"${href}\" target=\"_blank\" rel=\"noopener\"\n\
                        class=\"font-mono text-sm hover:text-primary transition-colors\" x-text=\"${name}\"></a>\n\
                   </span>`;\n\
-    const OPEN = (r) => `\n\
-                <div class=\"flex justify-end\">${FILE_CONTROLS(r)}</div>\n\
-                ${PANEL(r)}`;\n\
     const OFFLINE_CARD = HAND_CARD('offline', \"'Rebuilding costs ' + offline.cost\",\n\
       WRITTEN('offline', 'built', 'hubGh(offline.builder, offline.builderRepo)', \"offline.builderRepo.split('/')[1] + ': ' + offline.builder\"),\n\
-      OPEN('offline'));\n\
+      PANEL('offline'), FILE_CONTROLS('offline'));\n\
     const SCHEDULED_CARD = HAND_CARD('scheduled', \"'The scheduled-tasks workflow writes it from GitHub\\\\'s machines; a press here would be a second writer'\",\n\
       WRITTEN('scheduled', 'written', 'hubGh(scheduled.writer)', 'scheduled.writer'), `\n\
                 <template x-for=\"t in scheduled.tasks || []\" :key=\"t.id\">\n\
@@ -67098,7 +67353,7 @@ document.addEventListener('alpine:init', function() {\n\
                 </template>\n\
                 <p x-show=\"scheduled.tasksErr\" class=\"text-sm text-error\" x-text=\"'The tasks could not be read: ' + scheduled.tasksErr\"></p>\n\
                 <p x-show=\"scheduled.tasks && !scheduled.tasks.length\" class=\"text-sm text-base-content/50\">No task run inside the scheduled-tasks workflow has written yet.</p>`\n\
-      + OPEN('scheduled'));\n\
+      + PANEL('scheduled'), FILE_CONTROLS('scheduled'));\n\
     const TITLES_CARD = HAND_CARD('titles', 'titles.why', `\n\
                   <span class=\"flex items-center gap-1.5\" :data-title-tip=\"titles.err || titles.at || 'no export read'\">\n\
                     <i class=\"ph ph-calendar-dot text-base-content/40\"></i>\n\
@@ -67108,9 +67363,7 @@ document.addEventListener('alpine:init', function() {\n\
                   </span>\n\
                   <span class=\"flex items-center gap-1.5\" :data-title-tip=\"coverWhy()\">\n\
                     <i class=\"ph ph-textbox text-base-content/40\"></i>\n\
-                    <span x-text=\"titles.total == null ? unreadOr(titles, '') : titles.named + ' of ' + titles.total\"\n\
-                          class=\"text-base-content/70 tabular-nums\"></span>\n\
-                    <span class=\"text-base-content/40\">named</span>\n\
+                    <span x-text=\"namedLine()\" class=\"text-base-content/70 tabular-nums\"></span>\n\
                   </span>\n\
                   <span class=\"flex items-center gap-1.5 text-base-content/40\">\n\
                     <i class=\"ph ph-arrow-u-down-left\"></i>\n\
@@ -67169,6 +67422,9 @@ document.addEventListener('alpine:init', function() {\n\
                       <div class=\"flex items-baseline gap-2 flex-wrap\">\n\
                         <i class=\"ph text-lg text-base-content/50 self-center\" :class=\"r.icon\" data-part=\"meta\"></i>\n\
                         <span class=\"font-semibold\" x-text=\"r.label\" data-part=\"title\"></span>\n\
+\n\
+                        <span x-show=\"r.stream === 'commits'\" class=\"font-mono text-sm text-base-content/60\" data-part=\"meta\"\n\
+                              data-title-tip=\"Commits on each repository's default branch. A push to a working branch adds no mark.\">main</span>\n\
                       </div>\n\
                     </div>\n\
 \n\
@@ -67181,6 +67437,7 @@ document.addEventListener('alpine:init', function() {\n\
                         <span x-text=\"busy(r) ? 'Running…' : 'Refresh'\"></span>\n\
                       </button>\n\
                     </template>\n\
+                    ${FILE_CONTROLS('r')}\n\
                   </div>\n\
 \n\
                   <div class=\"flex items-center gap-x-2 gap-y-1 flex-wrap text-base\" data-part=\"meta\">\n\
@@ -67212,7 +67469,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
                   ${PROGRESS('r')}\n\
 \n\
-                  ${OPEN('r')}\n\
+                  ${PANEL('r')}\n\
                 </div>\n\
 `;\n\
 \n\
@@ -67222,7 +67479,6 @@ document.addEventListener('alpine:init', function() {\n\
         <div class=\"flex items-center gap-2 px-1 pt-0.5\" data-part=\"group\">\n\
           <i class=\"ph text-lg text-base-content/50\" :class=\"g.group.icon\" data-part=\"meta\"></i>\n\
           <span class=\"font-semibold\" x-text=\"g.group.label\"></span>\n\
-          <span class=\"text-sm text-base-content/30 hidden sm:inline\" x-text=\"g.group.note\" data-part=\"summary\"></span>\n\
           <div class=\"grow\"></div>\n\
           <button @click=\"runGroup(g)\" :disabled=\"!authed() || groupBusy(g)\"\n\
                   class=\"btn btn-sm gap-1.5 shrink-0 min-w-[7rem] disabled:opacity-40 disabled:border-base-300\"\n\
@@ -67242,6 +67498,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       pulse: {},\n\
       pulseErr: {},\n\
+      _capped: {},\n\
       _events: {},\n\
       offline: null,\n\
       scheduled: null,\n\
@@ -67393,14 +67650,14 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
             <div class=\"min-w-0 flex flex-col\">\n\
-              <h3 class=\"text-base font-mono uppercase tracking-widest text-base-content/40 mb-2 flex items-center gap-2\">\n\
+              <h3 class=\"text-base font-mono uppercase tracking-widest text-base-content/40 mb-2 flex items-center gap-2 min-h-8\">\n\
                 <span>Discovery</span>\n\
                 <span class=\"badge badge-sm badge-ghost font-mono text-xs normal-case\">GraphQL</span>\n\
                 <div class=\"grow\"></div>\n\
-                <button @click=\"fetchActivityGraphQL(graphQLRepo, true)\" :disabled=\"graphQLLoading\"\n\
+                <button x-show=\"currentGraphQL\" @click=\"fetchActivityGraphQL(graphQLRepo, true)\" :disabled=\"graphQLLoading\"\n\
                         class=\"btn btn-ghost btn-sm gap-1.5 text-primary\" data-title-tip=\"Send live GraphQL query to GitHub\">\n\
                   <i class=\"ph\" :class=\"graphQLLoading ? 'ph-circle-notch animate-spin' : 'ph-arrows-clockwise'\"></i>\n\
-                  <span class=\"hidden sm:inline\" x-text=\"graphQLLoading ? 'Querying…' : (graphQLRepo === 'all' ? 'Fetch all live' : 'Fetch live')\"></span>\n\
+                  <span x-text=\"graphQLLoading ? 'Querying…' : (graphQLRepo === 'all' ? 'Fetch all live' : 'Fetch live')\"></span>\n\
                 </button>\n\
               </h3>\n\
 \n\
@@ -67420,14 +67677,6 @@ document.addEventListener('alpine:init', function() {\n\
                       </template>\n\
                     </select>\n\
                   </div>\n\
-                </div>\n\
-\n\
-\n\
-                <div class=\"text-xs text-base-content/70 bg-base-200/50 rounded-lg p-2.5 flex items-start gap-2 leading-relaxed\">\n\
-                  <i class=\"ph ph-lightbulb text-warning text-base shrink-0 mt-0.5\"></i>\n\
-                  <span>\n\
-                    GitHub's GraphQL schema scopes queries to a single repository (<code>repository(owner, name)</code>). To discover activity across the entire estate without N+1 REST calls, the crawler executes <code>BranchesDatedSessions</code> for each active repo in parallel. Each query inspects commit dates (<code>TAG_COMMIT_DATE</code>) and recent history (<code>depth: 8</code>) for <code>Claude-Session: &lt;url&gt;</code> git trailers.\n\
-                  </span>\n\
                 </div>\n\
 \n\
 \n\
@@ -67474,7 +67723,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
                 <div x-show=\"graphQLTab === 'response'\">\n\
                   <div x-show=\"!currentGraphQL && !graphQLLoading\" class=\"text-xs text-base-content/50 py-6 text-center\">\n\
-                    <span x-text=\"graphQLRepo === 'all' ? 'No GraphQL response recorded yet. Click &quot;Fetch all live&quot; above to run the query across the estate.' : 'No GraphQL response recorded yet for this repo. Click &quot;Fetch live&quot; above to query GitHub.'\"></span>\n\
+                    <button @click=\"fetchActivityGraphQL(graphQLRepo, true)\" class=\"btn btn-sm btn-primary btn-soft gap-1.5\" data-at=\"graphql-fetch\">\n\
+                      <i class=\"ph ph-arrows-clockwise text-base\"></i><span x-text=\"graphQLRepo === 'all' ? 'Fetch all live' : 'Fetch live'\"></span></button>\n\
                   </div>\n\
                   <div x-show=\"graphQLLoading\" class=\"flex justify-center py-8\">\n\
                     <span class=\"loading loading-dots loading-sm opacity-40\"></span>\n\
@@ -67524,9 +67774,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
                 <div x-show=\"graphQLTab === 'query'\" class=\"space-y-2\">\n\
-                  <div x-show=\"currentGraphQL?.isAll\" class=\"text-xs text-base-content/60 italic\">\n\
-                    GitHub's GraphQL schema requires querying a single repository at a time. The query below is dispatched per repository:\n\
-                  </div>\n\
                   <div>\n\
                     <div class=\"text-xs font-semibold text-base-content/70 mb-1\">Query Document</div>\n\
                     <pre class=\"bg-base-200/80 rounded-lg p-3 text-xs font-mono max-h-56 overflow-y-auto overflow-x-auto text-base-content/80 select-all leading-relaxed\"\n\
@@ -68092,8 +68339,7 @@ document.addEventListener('alpine:init', function() {\n\
       restrip() {\n\
         const next = {};\n\
         for (const [key, events] of Object.entries(this._events || {})) {\n\
-          const capped = events.length ? Math.min(...events.map(e => e.t)) : null;\n\
-          next[key] = this.stripSpans(events, capped);\n\
+          next[key] = this.stripSpans(events, this._capped?.[key] ?? null);\n\
         }\n\
         this.pulse = next;\n\
       },\n\
@@ -68175,6 +68421,7 @@ document.addEventListener('alpine:init', function() {\n\
             if (c.key === 'sessions') this.titles = this.titlesOf(doc);\n\
             const { events, capped } = this.eventsOf(c, doc);\n\
             this._events = { ...this._events, [c.key]: events };\n\
+            this._capped = { ...this._capped, [c.key]: capped };\n\
             this.pulse = { ...this.pulse, [c.key]: this.stripSpans(events, capped) };\n\
           };\n\
           try {\n\
@@ -68191,7 +68438,7 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
 \n\
-\n\
+ \n\
 \n\
       eventsOf(c, doc) {\n\
         if (c.key === 'activity') {\n\
@@ -68203,7 +68450,10 @@ document.addEventListener('alpine:init', function() {\n\
             detail: String(x.sha || '').slice(0, 7),\n\
             msg: x.msg || '',\n\
           })).filter(e => Number.isFinite(e.t));\n\
-          return { events, capped: all.length ? Date.parse(all[all.length - 1].date) : null };\n\
+          const cap = window.RepoActivityCache?.COMMIT_CAP || 30;\n\
+          const starts = Object.values(doc?.repos || {}).map(e => e?.recentCommits || []).filter(l => l.length >= cap)\n\
+            .map(l => Math.min(...l.map(x => Date.parse(x.date)).filter(Number.isFinite))).filter(Number.isFinite);\n\
+          return { events, capped: starts.length ? Math.max(...starts) : null };\n\
         }\n\
  \n\
  \n\
@@ -68219,7 +68469,8 @@ document.addEventListener('alpine:init', function() {\n\
             detail: Number.isFinite(x.mins) ? this.humanMs(x.mins * 60000) : '',\n\
           };\n\
         }).filter(e => Number.isFinite(e.t));\n\
-        return { events, capped: events.length ? Math.min(...events.map(e => e.t)) : null };\n\
+        const cut = rows.length >= (window.RepoSessionsCache?.ROW_CAP || 400);\n\
+        return { events, capped: cut && events.length ? Math.min(...events.map(e => e.t)) : null };\n\
       },\n\
  \n\
 \n\
@@ -68237,12 +68488,22 @@ document.addEventListener('alpine:init', function() {\n\
         return {\n\
           ...TITLES, ...(seen ? { ...TITLES_SEEN, repo: REGISTRY() } : {}), at, from: doc?.titlesFrom || '',\n\
           iso, named, total: rows.length, unjoinable,\n\
+\n\
+          since: rows.map(r => r.ended || r.started || '').filter(Boolean).sort()[0] || '',\n\
  \n\
           stale: iso ? (Date.now() - +new Date(iso)) > 7 * 86400 * 1000 : false,\n\
         };\n\
       },\n\
       titlesGh() {\n\
         return window.RepoAddress.github.blob(this.titles?.repo || TITLES.repo, 'main', this.titles?.from || '');\n\
+      },\n\
+ \n\
+      namedLine() {\n\
+        const t = this.titles;\n\
+        if (t?.total == null) return this.unreadOr(t, '');\n\
+        const rest = t.total - t.named;\n\
+        const since = t.since ? ' since ' + new Date(t.since).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';\n\
+        return (rest ? rest + ' unnamed' : 'all named') + since;\n\
       },\n\
 \n\
  \n\
@@ -68272,6 +68533,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
           partial: capped != null && capped > since,\n\
+          gap: capped != null && capped > since ? at(capped) : 0,\n\
+          from: capped,\n\
         };\n\
       },\n\
       pulseTitle(r, span) {\n\
@@ -68286,9 +68549,14 @@ document.addEventListener('alpine:init', function() {\n\
         const frame = ' Shaded ' + this.hourLabel(WORK_FROM) + ' to ' + this.hourLabel(WORK_TO)\n\
                     + ', every day, in your timezone rather than the one the work ran in.';\n\
         return head + (p.partial\n\
-          ? '. The stored list runs out inside the window, so the rail left of the '\n\
-            + 'first tick is unknown rather than quiet.'\n\
+          ? '. The hatched part lacks the ' + (commits ? 'commits of each repository whose stored list starts later' : 'sessions the file dropped')\n\
+            + ', so it is unknown rather than quiet.'\n\
           : '.') + frame;\n\
+      },\n\
+\n\
+      gapLine(r) {\n\
+        const p = this.pulse[r.key]?.[SPANS[0]];\n\
+        return p?.gap ? 'incomplete before ' + this.stamp(new Date(p.from).toISOString()) : '';\n\
       },\n\
  \n\
       widest(key) { return this.pulse[key]?.[SPANS[0]]; },\n\
@@ -68535,6 +68803,7 @@ document.addEventListener('alpine:init', function() {\n\
       open: {},\n\
       draft: {},\n\
       busy: '',\n\
+      kind: '',\n\
       unsaved: {},\n\
 \n\
       template: `\n\
@@ -68549,6 +68818,15 @@ document.addEventListener('alpine:init', function() {\n\
                       class=\"flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
                       :class=\"tab === 'settled' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
                 <i class=\"ph ph-check-circle text-lg\"></i>Settled<span class=\"font-mono text-sm opacity-60\" x-text=\"settled.length\"></span></button>\n\
+            </div>\n\
+\n\
+            <div x-show=\"kinds.length > 1\" class=\"flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] max-sm:order-last max-sm:w-full\" role=\"group\" aria-label=\"Kind\" data-at=\"tending-kinds\">\n\
+              <template x-for=\"k in kinds\" :key=\"k.label\">\n\
+                <button type=\"button\" @click=\"kind = kind === k.label ? '' : k.label\" :aria-pressed=\"String(kind === k.label)\"\n\
+                        class=\"flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium\"\n\
+                        :class=\"kind === k.label ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/70 hover:text-base-content'\">\n\
+                  <i class=\"ph text-base\" :class=\"k.icon\"></i><span x-text=\"k.label\"></span><span class=\"font-mono tabular-nums opacity-70\" x-text=\"k.n\"></span></button>\n\
+              </template>\n\
             </div>\n\
             <template x-if=\"repoFilter\">\n\
               <button @click=\"clearRepo()\" class=\"badge badge-ghost gap-1 font-mono\"\n\
@@ -68571,20 +68849,25 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
           <div data-pattern=\"list\" data-part=\"list\">\n\
-            <template x-for=\"f in shown\" :key=\"f.id\">\n\
-              <article class=\"py-4 border-t border-base-300/70 first-of-type:border-t-0 first-of-type:pt-1\" :id=\"'finding-' + f.id\" :class=\"focus === f.id && 'bg-primary/5 -mx-2 px-2 rounded-lg'\" data-part=\"item\">\n\
+            <template x-for=\"(f, i) in shown\" :key=\"f.id\">\n\
+              <div>\n\
+\n\
+              <h2 x-show=\"tab === 'attention' && (!i || kindOf(shown[i - 1].kind).label !== kindOf(f.kind).label)\" data-at=\"tending-kind\"\n\
+                  class=\"flex items-center gap-1.5 text-base font-semibold text-base-content/70\" :class=\"i && 'mt-6'\">\n\
+                <i class=\"ph text-lg\" :class=\"kindOf(f.kind).icon\"></i><span x-text=\"kindOf(f.kind).label\"></span></h2>\n\
+              <article class=\"py-4 border-t border-base-300/70\" :id=\"'finding-' + f.id\" :class=\"focus === f.id && 'bg-primary/5 -mx-2 px-2 rounded-lg'\" data-part=\"item\">\n\
 \n\
 \n\
 \n\
 \n\
                 <button @click=\"toggle(f)\" class=\"w-full text-left\" :aria-expanded=\"!!open[f.id]\">\n\
                   <div class=\"flex items-center gap-1.5 text-sm text-base-content/55 mb-1\" data-part=\"meta\">\n\
-                    <i class=\"ph text-base\" :class=\"kindOf(f.kind).icon\"></i>\n\
-                    <span x-text=\"kindOf(f.kind).label\"></span>\n\
+                    <span x-show=\"tab !== 'attention'\" class=\"flex items-center gap-1.5\"><i class=\"ph text-base\" :class=\"kindOf(f.kind).icon\"></i>\n\
+                    <span x-text=\"kindOf(f.kind).label\"></span></span>\n\
                     <template x-if=\"f.status === 'resolved'\"><span class=\"text-base-content/40\">· handled</span></template>\n\
+                    <span class=\"font-mono tabular-nums text-base-content/60\" :data-title-tip=\"'Found ' + f.at.slice(0, 10) + ' by ' + f.author + (f.assessedAt !== f.at ? '; last assessed ' + f.assessedAt.slice(0, 10) : '')\"\n\
+                          x-text=\"dates(f)\"></span>\n\
                     <div class=\"grow\"></div>\n\
-                    <span class=\"font-mono text-base-content/40\" :data-title-tip=\"'Found ' + f.at.slice(0, 10) + ' by ' + f.author + (f.assessedAt !== f.at ? '; last assessed ' + f.assessedAt.slice(0, 10) : '')\"\n\
-                          x-text=\"window.GH.ago(f.assessedAt)\"></span>\n\
                     <i class=\"ph text-base text-base-content/40\" :class=\"open[f.id] ? 'ph-caret-up' : 'ph-caret-down'\"></i>\n\
                   </div>\n\
                   <h3 class=\"text-base font-semibold leading-snug\" x-text=\"f.title\" data-part=\"title\"></h3>\n\
@@ -68603,7 +68886,12 @@ document.addEventListener('alpine:init', function() {\n\
                 </template>\n\
 \n\
                 <div class=\"mt-2.5 flex flex-wrap gap-1.5\" data-part=\"links\">\n\
-                  <template x-for=\"s in f.subjects\" :key=\"s\">\n\
+\n\
+                  <template x-for=\"t in bulky(f) ? types(f) : []\" :key=\"t.icon\">\n\
+                    <button type=\"button\" @click=\"toggle(f)\" class=\"flex cursor-pointer items-center gap-1 rounded-md bg-base-200/70 px-2 py-0.5 text-sm text-base-content/70 hover:text-primary\">\n\
+                      <i class=\"ph shrink-0\" :class=\"t.icon\"></i><span x-text=\"t.text\"></span></button>\n\
+                  </template>\n\
+                  <template x-for=\"s in bulky(f) ? [] : f.subjects\" :key=\"s\">\n\
                     <a :href=\"subjectHref(s)\" @click=\"openSession(s, $event)\" :target=\"subjectHref(s).startsWith('http') ? '_blank' : null\"\n\
                        class=\"flex items-center gap-1 rounded-md bg-base-200/70 px-2 py-0.5 text-sm font-mono text-base-content/70 hover:text-primary max-w-full\"\n\
                        :data-title-tip=\"s\">\n\
@@ -68633,7 +68921,7 @@ document.addEventListener('alpine:init', function() {\n\
                         <template x-for=\"h in f.history\" :key=\"h.id\">\n\
                           <li class=\"text-base\"><span class=\"font-mono text-sm text-base-content/45 mr-1.5\" x-text=\"h.at.slice(0, 10)\"></span>\n\
                             <span class=\"text-sm font-medium mr-1\" :class=\"h.type === 'comment' ? 'text-base-content/55' : 'text-primary'\" x-text=\"historyLabel(h)\"></span>\n\
-                            <span class=\"text-base-content/75\" x-text=\"h.type === 'found' ? h.author : h.text\"></span></li>\n\
+                            <span class=\"text-base-content/75\" x-text=\"h.type === 'found' ? h.author : said(h)\"></span></li>\n\
                         </template>\n\
                       </ul>\n\
                     </div>\n\
@@ -68659,6 +68947,7 @@ document.addEventListener('alpine:init', function() {\n\
                   </div>\n\
                 </template>\n\
               </article>\n\
+              </div>\n\
             </template>\n\
           </div>\n\
         </div>\n\
@@ -68711,7 +69000,18 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
       get attention() { return window.Findings ? window.Findings.sortOpen(this.filtered.filter(f => f.open)) : []; },\n\
       get settled() { return window.Findings ? window.Findings.sortClosed(this.filtered.filter(f => !f.open)) : []; },\n\
-      get shown() { return this.tab === 'settled' ? this.settled : this.attention; },\n\
+      get listed() { return this.tab === 'settled' ? this.settled : this.attention; },\n\
+ \n\
+      get kinds() {\n\
+        const by = new Map();\n\
+        for (const f of this.listed) { const k = this.kindOf(f.kind); by.set(k.label, { ...k, n: (by.get(k.label)?.n || 0) + 1 }); }\n\
+        return [...by.values()];\n\
+      },\n\
+\n\
+      get shown() {\n\
+        const on = this.kind && this.kinds.some(k => k.label === this.kind);\n\
+        return on ? this.listed.filter(f => this.kindOf(f.kind).label === this.kind) : this.listed;\n\
+      },\n\
 \n\
       load(cause = 'arrival') { if (this.hasToken()) return window.__job('Tending: findings', { cause }, () => this.read()); },\n\
       async read() {\n\
@@ -68727,6 +69027,7 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
       show(id) {\n\
+        this.kind = '';\n\
         this.open[id] = true;\n\
         this.$nextTick(() => document.getElementById('finding-' + id)?.scrollIntoView({ block: 'start' }));\n\
       },\n\
@@ -68756,10 +69057,26 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       closedLine(f) {\n\
         const c = f.closedBy;\n\
-        if (f.status === 'resolved') return 'Handled' + (c ? ' ' + c.at.slice(0, 10) + (c.text ? ': ' + c.text : '') : '');\n\
+        if (f.status === 'resolved') return 'Handled' + (c ? ' ' + c.at.slice(0, 10) + (this.said(c) ? ': ' + this.said(c) : '') : '');\n\
         if (c?.did) return 'Done ' + c.at.slice(0, 10) + ': ' + c.did;\n\
         if (c) return 'Settled ' + c.at.slice(0, 10) + (c.text ? ': ' + c.text : '');\n\
         return 'Nothing left to do';\n\
+      },\n\
+\n\
+ \n\
+      said(r) { return ['Handled.', 'Reopened.'].includes(r.text) ? '' : r.text; },\n\
+ \n\
+      dates(f) {\n\
+        const day = (at) => { const d = new Date(at), here = d.getFullYear() === new Date().getFullYear(); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(here ? {} : { year: 'numeric' }) }); };\n\
+        const found = day(f.at), last = day(f.assessedAt);\n\
+        return found === last ? found : found + ' → ' + last;\n\
+      },\n\
+      bulky(f) { return f.subjects.length > 4 && !this.open[f.id]; },\n\
+      types(f) {\n\
+        const NAMES = { pr: 'pull request', branch: ['branch', 'branches'], session: 'session', snag: 'snag', call: 'user call', task: 'task', file: 'file', repo: ['repository', 'repositories'] };\n\
+        const by = new Map();\n\
+        for (const s of f.subjects) { const t = window.Findings.parse(s).type, was = by.get(t); by.set(t, { icon: this.subjectIcon(s), n: (was?.n || 0) + 1 }); }\n\
+        return [...by].map(([t, { icon, n }]) => ({ icon, text: window.plural(n, ...[NAMES[t] || 'link'].flat()) }));\n\
       },\n\
       historyLabel(h) {\n\
         return { found: 'Found', advanced: 'Advanced', settled: 'Settled', resolved: 'Handled',\n\
@@ -68830,23 +69147,11 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
  \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
  \n\
 \n\
 \n\
  \n\
+\n\
 \n\
  \n\
  \n\
@@ -68855,6 +69160,18 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
 \n\
 \n\
 \n\
@@ -68884,21 +69201,20 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
   const EXTRACTS = new Map();\n\
 \n\
- \n\
- \n\
+\n\
   const PANES = [\n\
     { key: 'spend', label: 'Spend', icon: 'ph-coins', tip: 'Spend: four parts, in all and per session' },\n\
-    { key: 'calls', label: 'Calls', icon: 'ph-repeat', tip: 'Calls: model calls per prompt' },\n\
-    { key: 'reloads', label: 'Re-loads', icon: 'ph-hourglass', tip: 'Re-loads: idle re-loads by what ended the gap' },\n\
-    { key: 'continue', label: 'Continue', icon: 'ph-play', tip: 'Continue: what the next message to each session costs now' },\n\
+    { key: 'calls', label: 'Per prompt', icon: 'ph-repeat', tip: 'Per prompt: model calls per prompt' },\n\
+    { key: 'reloads', label: 'Re-loads', icon: 'ph-hourglass', tip: 'Re-loads: calls that wrote a large context again, by what came before' },\n\
+    { key: 'continue', label: 'Next message', icon: 'ph-chat-circle-dots', tip: 'Next message: what the next message to each session costs now' },\n\
     { key: 'compactions', label: 'Compactions', icon: 'ph-arrows-in-line-vertical', tip: 'Compactions: what each cost against what it saved' },\n\
   ];\n\
-\n\
+  const PERIODS = [{ days: 7, label: '7 days' }, { days: 30, label: '30 days' }, { days: 0, label: 'All' }];\n\
  \n\
   const PARTS = [\n\
     { key: 'read', label: 'Reads', tip: 'Context reads: each model call reads the whole context from the cache' },\n\
-    { key: 'reload', label: 'Re-loads', tip: 'Idle re-loads: a call after > 1 h idle rewrites the whole context to the cache' },\n\
-    { key: 'write', label: 'Writes', tip: 'Other cache writes: what each call adds to the cache + the first write after a compaction' },\n\
+    { key: 'reload', label: 'Re-loads', tip: 'Re-loads: a call that writes most of a large context to the cache again, usually after > 1 h idle' },\n\
+    { key: 'write', label: 'Cache writes', tip: 'Other cache writes: what each call adds to the cache + the first write after a compaction' },\n\
     { key: 'output', label: 'Output', tip: 'What the model wrote' },\n\
   ];\n\
   const ENDERS = {\n\
@@ -68914,10 +69230,11 @@ document.addEventListener('alpine:init', function() {\n\
   };\n\
   const TIPS = {\n\
     prices: 'API list prices for these tokens, not what a subscription bills',\n\
+    earlier: 'A turn counts whole in each period it ran in: its calls have no dates of their own',\n\
     saved: 'In context reads: each later call reads the smaller context',\n\
     prompts: 'Prompts the owner typed that the model answered',\n\
     calls: 'Model calls: each request a session made of the model',\n\
-    gap: 'Median idle gap before the re-load',\n\
+    gap: 'Median gap before the re-load',\n\
   };\n\
 \n\
  \n\
@@ -68959,7 +69276,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
   const OUT = '-m-1.5 flex shrink-0 self-center rounded p-1.5 text-base leading-none text-base-content/50 hover:text-primary';\n\
-  const out = (href, tip) => `<a href=\"${esc(href)}\" data-usage-out aria-label=\"${tip}\" data-title-tip=\"${tip}\" class=\"${OUT}\"><i class=\"ph ph-arrow-up-right\"></i></a>`;\n\
+  const out = (href, tip) => `<a href=\"${esc(href)}\" data-usage-out aria-label=\"${tip}\" data-title-tip=\"${tip}\" class=\"${OUT}\"><i class=\"ph ph-arrow-right\"></i></a>`;\n\
 \n\
   const rowOf = (kind, id, grid, on, cells) => `<div data-usage-${kind}=\"${esc(id)}\" class=\"${grid} ${LINE} ${TAPS} ${on ? MARKED : HOVER}\"${on ? ' data-usage-marked' : ''}>${cells.filter(Boolean).join(' ')}</div>`;\n\
   const span = (cls, text, tip) => `<span class=\"${cls}\"${tip ? ` data-title-tip=\"${esc(tip)}\"` : ''}>${esc(text)}</span>`;\n\
@@ -69073,22 +69390,26 @@ document.addEventListener('alpine:init', function() {\n\
     description: 'Token usage: where token spending goes across every recorded session, read from the session store\\'s usage extracts. Five readings behind five pills: the spend split four ways and per session, model calls per prompt, idle re-loads by what ended the gap, what the next message to each session would cost now, and what each compaction cost against what it saved.',\n\
     cfg,\n\
     loading: true, error: '', done: 0, of: 0, missed: 0, old: 0,\n\
-    pane: 'spend', scope: 'all', r: null, readAt: 0,\n\
+    pane: 'spend', scope: 'all', days: 0, r: null, readAt: 0,\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
     get token() { return window.GH.token(); },\n\
 \n\
     template: `\n\
       <div class=\"@container flex min-w-0 flex-col gap-3\" data-usage>\n\
         <div class=\"flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5\">\n\
-          <div class=\"grid shrink-0 grid-cols-5 gap-0.5 rounded-lg bg-base-200/60 p-0.5 @2xl:flex\" role=\"tablist\" aria-label=\"Token usage readings\" data-slot=\"frame:subtabs\">\n\
+          <div class=\"flex min-w-0 max-w-full gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none]\" role=\"tablist\" aria-label=\"Token usage readings\" data-slot=\"frame:subtabs\">\n\
             ${PANES.map((p) => `\n\
             <button type=\"button\" role=\"tab\" data-at=\"usage-tab-${p.key}\" @click=\"show('${p.key}')\" :aria-selected=\"pane === '${p.key}'\"\n\
                     aria-label=\"${p.label}\" data-title-tip=\"${p.tip}\"\n\
-                    class=\"flex h-9 w-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-base font-medium transition-colors @2xl:w-auto @2xl:px-3\"\n\
+                    class=\"flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-base font-medium transition-colors\"\n\
                     :class=\"pane === '${p.key}' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-              <i class=\"ph ${p.icon} text-lg\"></i><span class=\"hidden @2xl:inline\">${p.label}</span></button>`).join('')}\n\
+              <i class=\"ph ${p.icon} text-lg\"></i><span>${p.label}</span></button>`).join('')}\n\
           </div>\n\
-          <span class=\"w-28 shrink-0 truncate text-base font-medium @2xl:hidden\" data-usage-open aria-hidden=\"true\" x-text=\"paneLabel\"></span>\n\
+          <div class=\"flex shrink-0 items-center gap-1\" data-slot=\"frame:period\" role=\"group\" aria-label=\"Period\">\n\
+            ${PERIODS.map((p) => `\n\
+            <button type=\"button\" data-at=\"usage-days-${p.days || 'all'}\" @click=\"period(${p.days})\" :aria-pressed=\"days === ${p.days}\" class=\"${CHIP} whitespace-nowrap\"\n\
+                    :class=\"days === ${p.days} ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">${p.label}</button>`).join('')}\n\
+          </div>\n\
           <div x-show=\"r || loading\" class=\"ml-auto flex min-h-8 min-w-0 items-center gap-x-2 text-sm text-base-content/60\" data-usage-line>\n\
             <span class=\"flex min-w-0 items-center justify-end @2xl:min-w-60\">\n\
               <span x-show=\"loading && !r\" class=\"flex min-w-0 items-center gap-2\" role=\"status\">\n\
@@ -69099,7 +69420,6 @@ document.addEventListener('alpine:init', function() {\n\
                  class=\"flex min-w-0 items-center gap-1 hover:text-primary\">\n\
                 <i class=\"ph ph-github-logo shrink-0 text-base\"></i><span class=\"truncate tabular-nums\" x-text=\"span\"></span></a>\n\
             </span>\n\
-            <span class=\"shrink-0\" data-title-tip=\"${TIPS.prices}\">list prices</span>\n\
             <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square shrink-0\" @click=\"refresh()\" :disabled=\"loading\"\n\
                     :data-title-tip=\"readNote\" aria-label=\"Read the usage files again\">\n\
               <i class=\"ph ph-arrows-clockwise text-lg\" :class=\"loading && 'animate-spin'\"></i></button>\n\
@@ -69130,7 +69450,10 @@ document.addEventListener('alpine:init', function() {\n\
                       </span>\n\
                     </template>\n\
                     <span class=\"flex items-baseline gap-1.5 text-base-content/60\">\n\
-                      <span>total</span> <span class=\"font-medium tabular-nums text-base-content\" x-text=\"money(r.spend.total)\"></span>\n\
+                      <span data-title-tip=\"${TIPS.prices}\">at API prices</span> <span class=\"font-medium tabular-nums text-base-content\" x-text=\"money(r.spend.total)\"></span>\n\
+                    </span>\n\
+                    <span x-show=\"r.spend.earlier > 0\" class=\"text-base-content/60\" data-at=\"usage-earlier\">\n\
+                      <span class=\"tabular-nums\" x-text=\"money(r.spend.earlier)\"></span> <span data-title-tip=\"${TIPS.earlier}\" x-text=\"'in turns begun before ' + day(r.spend.from)\"></span>\n\
                     </span>\n\
                   </div>\n\
                 </div>\n\
@@ -69367,18 +69690,26 @@ document.addEventListener('alpine:init', function() {\n\
       this.readAt = Date.now();\n\
       this.refold();\n\
     },\n\
+ \n\
+ \n\
+    period(days) { this.days = days; row = pick = ''; if (this.r) this.refold(); },\n\
 \n\
  \n\
     refold() {\n\
       part = '';\n\
       this.markPart(root, '');\n\
-      this.r = Object.freeze(window.UsageReadings.fold([...EXTRACTS.values()].map((x) => x.data), { now: Date.now() }));\n\
+      this.r = Object.freeze(window.UsageReadings.fold([...EXTRACTS.values()].map((x) => x.data), { now: Date.now(), since: this.days ? Date.now() - this.days * 864e5 : null }));\n\
     },\n\
 \n\
  \n\
     show(key) {\n\
       this.pane = key;\n\
       part = pick = row = '';\n\
+ \n\
+      const tab = root.querySelector('[data-at=\"usage-tab-' + key + '\"]'), strip = tab?.parentElement;\n\
+      const a = tab?.getBoundingClientRect(), b = strip?.getBoundingClientRect();\n\
+      if (a && a.left < b.left) strip.scrollLeft -= b.left - a.left + 8;\n\
+      else if (a && a.right > b.right) strip.scrollLeft += a.right - b.right + 8;\n\
       if (key === 'continue' && this.r && Date.now() - this.r.now > 30000) this.refold();\n\
     },\n\
 \n\
@@ -69394,6 +69725,7 @@ document.addEventListener('alpine:init', function() {\n\
     bin(b) { return b.hi === b.lo ? String(b.lo) : Number.isFinite(b.hi) ? b.lo + '-' + b.hi : b.lo + '+'; },\n\
     gap(ms) {\n\
       const h = ms / 3600000;\n\
+      if (ms < 60000) return Math.round(ms / 1000) + ' s';\n\
       return h < 1 ? Math.round(ms / 60000) + ' min' : h < 48 ? +h.toFixed(1) + ' h' : +(h / 24).toFixed(1) + ' d';\n\
     },\n\
 \n\
@@ -69415,7 +69747,6 @@ document.addEventListener('alpine:init', function() {\n\
       return { read: 'bg-[' + h.a + ']', reload: 'bg-[' + h.b + ']', write: 'bg-base-content/40', output: 'bg-base-content/20',\n\
                ahead: 'border-[' + h.b + ']' };\n\
     },\n\
-    get paneLabel() { return PANES.find((p) => p.key === this.pane)?.label || ''; },\n\
 \n\
  \n\
     get progress() {\n\
@@ -69484,11 +69815,11 @@ document.addEventListener('alpine:init', function() {\n\
       return `<span class=\"flex min-w-0 items-baseline gap-2\">${span('min-w-0 truncate text-base', this.name(s))} ${out(href, tip)} ${more}</span>`;\n\
     },\n\
     get spendRows() {\n\
-      const { rows, max } = this.r.spend;\n\
+      const { rows } = this.r.spend;\n\
       return rows.map((s) => rowOf('session', s.id, SPEND, s.id === row,\n\
         [span(WHEN, dayOf(s.day)), this.who(s, this.costHref(s), \"Open the session's Cost tab\"),\n\
           span(FACT, window.plural(this.prompts(s), 'prompt')), span(FACT, window.plural(this.reloads(s), 're-load')),\n\
-          `<span class=\"${BAR}\" data-title-tip=\"${esc(this.spendTip(s))}\">${this.bar(s.parts, max)}</span>`, span(FIG, this.money(s.cost))])).join('');\n\
+          `<span class=\"${BAR}\" data-title-tip=\"${esc(this.spendTip(s))}\">${this.bar(s.parts, s.cost)}</span>`, span(FIG, this.money(s.cost))])).join('');\n\
     },\n\
     get continueHtml() {\n\
       return this.continueRows.map((s) => {\n\
@@ -69693,7 +70024,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
+ \n\
  \n\
  \n\
  \n\
@@ -69733,15 +70064,16 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
     const SYSTEM_REPOS = /^mehrlander\\/(web-tools|web-tools-private|home)$/;\n\
-    const TOOL_WORDS = /\\b(diff|tool|transform|convert|compress|shorter|render|viewer|editor|picker|generator|helper|playground|clipboard)/i;\n\
+    const TOOL_WORDS = /\\b(diff|tool|transform|convert|compress|shorter|render|viewer|editor|picker|generator|helper|playground|clipboard|extractor|cleaner)(s|er|ers)?\\b/i;\n\
     const OPS_WORDS = /\\b(map|atlas|dashboard|report|board|status|growth|session|program|monitor|audit|approve|compaction|entit|inventory|census|activity)/i;\n\
 \n\
-\n\
  \n\
+\n\
+\n\
  \n\
     const inferKind = (repo, path, title, listed) => {\n\
       if (listed) return 'tool';\n\
-      const words = (title || '') + ' ' + path;\n\
+      const words = (title || '') + ' ' + path.replace(/\\/index\\.html?$/, '').split('/').pop();\n\
       if (TOOL_WORDS.test(words)) return 'tool';\n\
       if (OPS_WORDS.test(words) || SYSTEM_REPOS.test(repo)) return 'operational';\n\
       return 'domain';\n\
@@ -69753,28 +70085,20 @@ document.addEventListener('alpine:init', function() {\n\
     return {\n\
       description: 'Content view (?view=content): every page the estate\\'s manifests declare, plus the hub utilities named in docs/tools.csv, grouped by repo in a list beside a live preview of the selected page, filtered by kind (domain, operational, tool; declared or inferred); an on-demand scan lists undeclared pages.',\n\
       KINDS,\n\
-      SCHEMES,\n\
       get schemeKinds(){ return SCHEMES[this.scheme].kinds; },\n\
       kindOf(r){ return kindIn(this.scheme, r); },\n\
-      setScheme(k){\n\
-        this.scheme = schemeOf(k); this.kind = '';\n\
-        try {\n\
-          const u = new URL(location.href);\n\
-          if (this.scheme === 'three') u.searchParams.delete('kinds'); else u.searchParams.set('kinds', this.scheme);\n\
-          history.replaceState(history.state, '', u.pathname + u.search.replace(/%2F/gi, '/') + u.hash);\n\
-        } catch {}\n\
-      },\n\
-\n\
+      kindMark(r){ return this.schemeKinds.find(k => k.k === this.kindOf(r)) || {}; },\n\
+      kindSaid(r){ return this.kindMark(r).n + (r.kindInferred ? ', inferred: the page declares no kind' : ', declared in the manifest'); },\n\
       template: `\n\
         <div class=\"h-full min-h-0 flex flex-col gap-2\" data-pattern=\"list-detail\">\n\
           <div class=\"flex items-center gap-2\">\n\
-            <span class=\"badge badge-ghost badge-sm font-mono tabular-nums\" x-text=\"declaredCount\"></span>\n\
-            <input type=\"search\" x-model=\"q\" placeholder=\"Pages by title, note or repo\"\n\
+            <input type=\"search\" x-model=\"q\" placeholder=\"Find a page\"\n\
                    class=\"input input-sm input-bordered grow max-w-xs\">\n\
             <div class=\"grow\"></div>\n\
-            <button class=\"btn btn-xs btn-ghost border border-base-300 font-normal\" @click=\"scanUndeclared()\" :disabled=\"!!scanning\">\n\
+            <button class=\"btn btn-xs btn-ghost border border-base-300 font-normal\" @click=\"scanUndeclared()\" :disabled=\"!!scanning\"\n\
+                    aria-label=\"Find undeclared\" data-title-tip=\"Find pages no manifest declares\">\n\
               <i class=\"ph ph-file-dashed\"></i>\n\
-              <span x-text=\"scanning ? 'Scanning ' + scanning : (scanned ? undeclaredTotal + ' undeclared' : 'Find undeclared')\"></span>\n\
+              <span :class=\"!scanning && !scanned && 'max-sm:hidden'\" x-text=\"scanning ? 'Scanning ' + scanning : (scanned ? undeclaredTotal + ' undeclared' : 'Find undeclared')\"></span>\n\
               <span data-unscanned :class=\"unscanned ? '' : 'hidden'\" :data-title-tip=\"unscanned?.tip\"><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"unscanned?.text\"></span></span>\n\
             </button>\n\
           </div>\n\
@@ -69790,17 +70114,9 @@ document.addEventListener('alpine:init', function() {\n\
               </button>\n\
             </template>\n\
             <span class=\"mx-1 h-4 w-px shrink-0 bg-base-300\"></span>\n\
-            <button class=\"btn btn-xs rounded-full font-normal gap-1 italic\" :class=\"onlyInferred ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
+            <button class=\"btn btn-xs rounded-full font-normal gap-1\" :class=\"onlyInferred ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
                     data-title-tip=\"Only pages that declare no kind (pages[].kind), whose kind is inferred\" @click=\"onlyInferred = !onlyInferred\" data-at=\"content-inferred\">\n\
-              Inferred <span class=\"font-mono opacity-60 not-italic\" x-text=\"inferredCount\"></span></button>\n\
-          </div>\n\
-          <div class=\"flex items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none]\" data-part=\"schemes\" data-at=\"content-schemes\">\n\
-            <span class=\"text-xs text-base-content/50 mr-1 w-8\" data-title-tip=\"Which set of kinds sorts the list (?kinds=): inquiry top-level-views, question 1\">Set</span>\n\
-            <template x-for=\"[k, sc] in Object.entries(SCHEMES)\" :key=\"k\">\n\
-              <button class=\"btn btn-xs rounded-full font-normal gap-1\" :class=\"scheme === k ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
-                      @click=\"setScheme(k)\" :data-scheme=\"k\" :data-title-tip=\"sc.kinds.map(x => x.n).join(', ')\">\n\
-                <span x-text=\"sc.n\"></span><span class=\"opacity-60\" x-text=\"sc.kinds.length + ' kinds'\"></span></button>\n\
-            </template>\n\
+              Inferred <span class=\"font-mono opacity-60\" x-text=\"inferredCount\"></span></button>\n\
           </div>\n\
           <div class=\"flex items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none]\" data-part=\"filters\">\n\
             <span class=\"text-xs text-base-content/50 mr-1 w-8\">Repo</span>\n\
@@ -69818,7 +70134,7 @@ document.addEventListener('alpine:init', function() {\n\
           <div x-show=\"loading\" class=\"flex justify-center py-12\"><span class=\"loading loading-dots loading-md opacity-30\"></span></div>\n\
           <div data-content-unread class=\"text-base\" :class=\"unread ? '' : 'hidden'\"><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"unread\"></span></div>\n\
 \n\
-          <div x-show=\"!loading\" class=\"flex-1 min-h-0 grid gap-3 grid-rows-[minmax(0,2fr)_minmax(0,3fr)] @3xl:grid-rows-1 @3xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]\">\n\
+          <div x-show=\"!loading\" class=\"flex-1 min-h-0 grid gap-3 grid-rows-[minmax(0,1fr)] @3xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]\">\n\
             <div class=\"min-h-0 overflow-y-auto border border-base-300 rounded-box outline-none\" tabindex=\"0\"\n\
                  @keydown.down.prevent=\"step(1)\" @keydown.up.prevent=\"step(-1)\" data-part=\"list\">\n\
               <template x-for=\"g in shownGroups\" :key=\"g.repo\">\n\
@@ -69828,21 +70144,24 @@ document.addEventListener('alpine:init', function() {\n\
                     <span class=\"font-mono text-xs text-base-content/50\" x-text=\"g.rows.length\"></span>\n\
                   </div>\n\
                   <template x-for=\"r in g.rows\" :key=\"r.key\">\n\
-                    <button type=\"button\" class=\"w-full flex items-center gap-2 px-2 py-0.5 text-left min-w-0\"\n\
+\n\
+\n\
+                    <a :href=\"r.appHref\" class=\"w-full flex items-center gap-2 px-2 py-0.5 max-sm:py-1.5 text-left min-w-0\"\n\
                             :class=\"sel === r.key ? 'bg-primary/10 text-primary' : 'hover:bg-base-200'\"\n\
-                            :data-key=\"r.key\" @click=\"select(r.key)\" data-part=\"item\">\n\
+                            :data-key=\"r.key\" @click=\"pick($event, r.key)\" data-part=\"item\">\n\
                       <i class=\"ph shrink-0\" :class=\"r.undeclared ? 'ph-file-dashed text-base-content/40' : r.icon + ' text-base-content/50'\"></i>\n\
                       <span class=\"truncate\" :class=\"r.undeclared && 'font-mono text-sm text-base-content/60'\" x-text=\"r.title\"></span>\n\
-                      <span x-show=\"!r.undeclared\" class=\"ml-auto shrink-0 text-xs text-base-content/40\" :class=\"r.kindInferred && 'italic'\"\n\
-                            :data-title-tip=\"r.kindInferred ? 'Inferred; the page declares no kind' : 'Declared in the manifest'\" x-text=\"kindOf(r)\"></span>\n\
-                    </button>\n\
+\n\
+                      <i x-show=\"!r.undeclared\" class=\"ml-auto shrink-0\" :class=\"(r.kindInferred ? 'ph ' : 'ph-fill ') + kindMark(r).i + ' text-base-content/60'\"\n\
+                         :data-title-tip=\"kindSaid(r)\" :aria-label=\"kindSaid(r)\" data-kind-mark></i>\n\
+                    </a>\n\
                   </template>\n\
                 </div>\n\
               </template>\n\
               <div data-shown=\"empty\" x-show=\"!shownGroups.length\" class=\"p-3 text-base-content/50\">No page matches.</div>\n\
             </div>\n\
 \n\
-            <div class=\"min-h-0 flex flex-col border border-base-300 rounded-box overflow-hidden\" data-part=\"detail\">\n\
+            <div class=\"min-h-0 hidden @3xl:flex flex-col border border-base-300 rounded-box overflow-hidden\" data-part=\"detail\">\n\
               <template x-if=\"current\">\n\
                 <div class=\"flex flex-col h-full min-h-0\">\n\
                   <div class=\"px-3 py-2 border-b border-base-300 flex flex-wrap items-baseline gap-x-3 gap-y-0.5\">\n\
@@ -69850,16 +70169,14 @@ document.addEventListener('alpine:init', function() {\n\
                       <i class=\"ph text-base-content/60\" :class=\"current.undeclared ? 'ph-file-dashed' : current.icon\"></i>\n\
                       <span x-text=\"current.title\"></span>\n\
                     </span>\n\
-                    <span x-show=\"!current.undeclared\" class=\"badge badge-sm badge-ghost gap-1\" :class=\"current.kindInferred && 'italic'\" data-at=\"content-kind\"\n\
-                          :data-title-tip=\"current.kindInferred ? 'Inferred; the page declares no kind (pages[].kind)' : 'Declared in the manifest (pages[].kind)'\"\n\
-                          x-text=\"kindOf(current) + (current.kindInferred ? ', inferred' : '')\"></span>\n\
+                    <span x-show=\"!current.undeclared\" class=\"badge badge-sm badge-ghost gap-1\" data-at=\"content-kind\" :data-title-tip=\"kindSaid(current)\">\n\
+                      <i :class=\"(current.kindInferred ? 'ph ' : 'ph-fill ') + kindMark(current).i\"></i><span x-text=\"kindMark(current).n\"></span></span>\n\
                     <a :href=\"current.sourceUrl\" target=\"_blank\" rel=\"noopener\"\n\
                        class=\"font-mono text-xs text-base-content/50 hover:text-primary truncate\"\n\
                        x-text=\"current.repo + ':' + current.path\"></a>\n\
                     <div class=\"grow\"></div>\n\
                     <a :href=\"current.appHref\" class=\"btn btn-xs btn-primary font-normal\"><i class=\"ph ph-app-window\"></i>Open in app</a>\n\
-                    <a :href=\"current.ownUrl\" target=\"_blank\" rel=\"noopener\" class=\"btn btn-xs btn-ghost border-base-300 font-normal\"><i class=\"ph ph-arrow-square-out\"></i>Own address</a>\n\
-                    <p x-show=\"current.note\" class=\"hidden @3xl:block basis-full text-sm text-base-content/70\" x-text=\"current.note\"></p>\n\
+                    <a :href=\"current.ownUrl\" target=\"_blank\" rel=\"noopener\" class=\"btn btn-xs btn-ghost border-base-300 font-normal\"><i class=\"ph ph-arrow-square-out\"></i>New tab</a>\n\
                   </div>\n\
 \n\
 \n\
@@ -70034,6 +70351,14 @@ document.addEventListener('alpine:init', function() {\n\
       get undeclaredTotal(){ return Object.values(this.undeclared).reduce((n, l) => n + l.length, 0); },\n\
 \n\
       select(key){ this.sel = key; },\n\
+ \n\
+\n\
+      pick(ev, key){\n\
+        const pane = this.$root.querySelector('[data-part=\"detail\"]');\n\
+        if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || getComputedStyle(pane).display === 'none') return;\n\
+        ev.preventDefault();\n\
+        this.select(key);\n\
+      },\n\
 \n\
  \n\
       step(d){\n\
@@ -77966,7 +78291,7 @@ const ViewRegistry = {\n\
  \n\
         target.__jsonTree = window.JsonExplorer.mount(target, {\n\
           data: parsed, name: (f.name || 'document.json').split('/').pop(), fill: true,\n\
-          views: ['tree', 'schema', 'table'],\n\
+          views: ['tree', 'schema', 'table'], stored: !!host?.opts?.stored,\n\
         });\n\
       }\n\
     },\n\
@@ -79195,19 +79520,20 @@ else document.addEventListener('alpine:init', registerViewer);\n\
 \n\
 \n\
 \n\
+\n\
     const ROW = `<div class=\"border-b border-base-200 px-2 py-1.5 hover:bg-base-200/60\" data-part=\"item\"\n\
                       :class=\"[isOn('call:' + c.id) && 'bg-primary/10 hover:bg-primary/10', (settled(c) || !c.open) && 'opacity-60']\">\n\
                    <button type=\"button\" @click=\"pickRow(c.id)\" data-waiting-call :data-kind=\"c.kind\" :data-key=\"'call:' + c.id\"\n\
                            class=\"flex w-full min-w-0 cursor-pointer items-start gap-2.5 text-left\" :aria-current=\"isOn('call:' + c.id) ? 'true' : null\">\n\
-                     <i class=\"ph mt-0.5 shrink-0 text-lg text-base-content/50\" :class=\"kindIcon(c)\" aria-hidden=\"true\"></i>\n\
+                     <i x-show=\"tab !== 'decision'\" class=\"ph mt-0.5 shrink-0 text-lg text-base-content/50\" :class=\"kindIcon(c)\" aria-hidden=\"true\"></i>\n\
                      <span class=\"flex min-w-0 flex-1 flex-col\">\n\
                        <span class=\"flex min-w-0 items-start gap-2\">\n\
                          <span class=\"min-w-0 flex-1 text-base font-medium line-clamp-2\" data-part=\"title\" x-text=\"c.name || c.question\"\n\
                                :data-title-tip=\"c.name ? c.question : ''\"></span>\n\
                          <span x-show=\"c.open && ((c.pr && (!!ciIcon(c) || !!mergeIcon(c))) || easy(c) || unmet(c).length > 0)\"\n\
                                class=\"flex h-6 shrink-0 items-center gap-1 text-lg leading-none\" data-waiting-row-status>\n\
-                           <span x-show=\"easy(c)\" data-waiting-row-easy data-title-tip=\"Easy: firm, reversible, small, and waiting on nothing.\"\n\
-                                 class=\"text-success-content\"><i class=\"ph ph-lightning\"></i></span>\n\
+                           <span x-show=\"easy(c)\" data-waiting-row-easy data-title-tip=\"Firm, reversible, small, and waiting on nothing.\"\n\
+                                 class=\"inline-flex items-center gap-0.5 text-success-content\"><i class=\"ph ph-lightning\" aria-hidden=\"true\"></i><span class=\"text-sm font-medium\">Easy</span></span>\n\
                            <span x-show=\"unmet(c).length > 0\" data-waiting-row-waits :data-title-tip=\"depsTip(c)\"\n\
                                  class=\"text-warning\"><i class=\"ph ph-hourglass-medium\"></i></span>\n\
                            <span x-show=\"!!ciIcon(c)\" :data-title-tip=\"ciTip(c)\" :class=\"ciTone(c)\"><i class=\"ph\" :class=\"ciIcon(c)\"></i></span>\n\
@@ -79219,7 +79545,7 @@ else document.addEventListener('alpine:init', registerViewer);\n\
                        <span x-show=\"!!rowLine(c)\" class=\"text-sm leading-snug text-base-content/70 line-clamp-2\" data-waiting-line data-part=\"summary\" x-html=\"rowHtml(c)\"></span>\n\
                      </span>\n\
                    </button>\n\
-                   <div class=\"min-w-0 truncate pl-7 text-sm leading-snug text-base-content/50\" data-waiting-context\n\
+                   <div class=\"min-w-0 truncate text-sm leading-snug text-base-content/50\" :class=\"tab !== 'decision' && 'pl-7'\" data-waiting-context\n\
                         @click=\"openCallContext($event)\" x-html=\"callContextHtml(c, group || 'row')\"></div>\n\
                  </div>`;\n\
 \n\
@@ -80158,7 +80484,7 @@ ${CARD}\n\
       tabOf(c) { return c.purpose === 'consultation' ? 'comment' : c.kind === 'documentation' ? 'docs' : c.kind === 'merge' ? 'merge' : !c.kind || c.kind === 'decision' ? 'decision' : 'other'; },\n\
       callsOf(t, list) {\n\
         if (t === 'comment') return list.filter((c) => c.consultation);\n\
-        if (t === 'you') return list.filter((c) => c.purpose !== 'consultation');\n\
+        if (t === 'you') return list;\n\
         return list.filter((c) => this.tabOf(c) === t);\n\
       },\n\
       get tabCalls() { return this.callsOf(this.tab, this.listCalls); },\n\
@@ -89682,6 +90008,9 @@ return (async () => {\n\
     return '';\n\
   }\n\
 \n\
+  const INVERSE = { 'registry harness.callers':'code-map calls', 'registry kits.used_by':'code-map loads', 'registry components.mounted_by':'code-map mounts' };\n\
+  const STATED = new Set(Object.values(INVERSE));\n\
+\n\
   function read(data) {\n\
     if (data.schema !== 'connected-web-map/1') throw Error('Unknown connections snapshot');\n\
     const byKey = new Map();\n\
@@ -89693,14 +90022,22 @@ return (async () => {\n\
       return n;\n\
     });\n\
     const missing = [];\n\
-    const edges = data.links.map(([from, to, tier, field, resolution, why], i) => {\n\
-      const a = nodes[from], b = nodes[to];\n\
+\n\
+\n\
+ \n\
+    const uses = new Map(), used = (field, from, to) => field + ' ' + from + ' ' + to;\n\
+    const edges = [];\n\
+    for (const l of data.links) if (STATED.has(l[3])) uses.set(used(l[3], l[0], l[1]), null);\n\
+    for (const [i, [from, to, tier, field, resolution, why]] of data.links.entries()) {\n\
+      const a = nodes[from], b = nodes[to], twin = INVERSE[field] && used(INVERSE[field], to, from);\n\
+      if (resolution !== 'missing' && uses.has(twin)) { uses.set(twin, field); continue; }\n\
       const e = { i, a, b, tier, field, resolution, why };\n\
       a.count++;\n\
       if (resolution === 'missing') missing.push(e);\n\
       else b.count++;\n\
-      return e;\n\
-    });\n\
+      edges.push(e);\n\
+    }\n\
+    for (const e of edges) if (STATED.has(e.field)) { const also = uses.get(used(e.field, e.a.id, e.b.id)); if (also) e.also = also; }\n\
  \n\
 \n\
     for (const [readme, file] of data.folders || []) nodes[file].folder = nodes[readme];\n\
@@ -90841,11 +91178,13 @@ return (async () => {\n\
   const feeder = (s, i) => s.decks.findIndex(d => d.key === s.overview.rows[i]?.from);\n\
   const follows = (s, i) => i > 0 && feeder(s, i) === i - 1;\n\
   const strays = (s, i) => feeder(s, i) >= 0 && !follows(s, i);\n\
+ \n\
+  const readOwn = (s, r, cls) => { const own = s.decks.find(d => d.key === r.deck)?.read; return own && own !== s.read ? `<span data-series-own-read class=\"whitespace-nowrap text-xs text-slate-600 ${cls}\">as of ${day(own)}</span>` : ''; };\n\
   const stepLabel = (n, tone = 'text-primary') => `<span class=\"inline-flex items-center gap-1 whitespace-nowrap font-semibold text-sm ${tone}\">from step ${n}</span>`;\n\
   const listHtml = (s, whole) => whole ? acrossHtml(s) : s.overview.rows.map((r, i) => `<button type=\"button\" role=\"option\" aria-selected=\"false\" data-series-deck=\"${esc(r.deck)}\"\n\
       class=\"group relative block w-full text-left bg-white rounded-lg border border-transparent hover:bg-base-200 aria-selected:border-primary aria-selected:bg-primary/10 cursor-pointer\">\n\
       ${follows(s, i) ? '<span class=\"@3xl:hidden absolute left-[5%] -translate-x-1/2 -top-1 h-2.5 w-0.5 bg-slate-400\" aria-hidden=\"true\"></span>' : ''}${follows(s, i + 1) ? '<span class=\"@3xl:hidden absolute left-[5%] -translate-x-1/2 top-[54%] bottom-0 w-0.5 bg-slate-400\" aria-hidden=\"true\"></span>' : ''}\n\
-      ${feeder(s, i) >= 0 ? `<span data-series-from ${strays(s, i) ? 'data-series-stray ' : ''}class=\"${strays(s, i) ? 'flex' : 'hidden @3xl:flex'} items-center gap-1 pl-[7.5%] pt-2 -mb-2\"><i class=\"ph-bold ph-arrow-elbow-down-right text-slate-600 text-sm\" aria-hidden=\"true\"></i>${stepLabel(feeder(s, i) + 1, 'text-slate-600')}</span>` : ''}\n\
+      ${feeder(s, i) >= 0 ? `<span data-series-from ${strays(s, i) ? 'data-series-stray ' : ''}class=\"${strays(s, i) ? 'flex' : 'hidden @3xl:flex'} items-center gap-1 pl-[7.5%] pt-2 -mb-2\"><i class=\"ph-bold ph-arrow-elbow-down-right text-slate-600 text-sm\" aria-hidden=\"true\"></i>${stepLabel(feeder(s, i) + 1, 'text-slate-600')}${readOwn(s, r, 'ml-auto pr-2')}</span>` : ''}\n\
       ${draw(r, r.title, 'block relative')}\n\
     </button>`).join('');\n\
 \n\
@@ -90860,7 +91199,7 @@ return (async () => {\n\
       class=\"relative text-left bg-white rounded-xl border-2 border-base-300 hover:border-primary/50 hover:bg-base-200 aria-selected:border-primary aria-selected:bg-primary/10 cursor-pointer px-2 ${worded ? '@[90rem]:px-3' : '@[75rem]:px-3'} py-2 min-w-0 flex flex-col justify-between gap-1.5 text-slate-700\">\n\
       <span class=\"flex gap-1.5 @[75rem]:gap-2.5 items-start\">${badge(i + 1, 'size-5 text-xs @[75rem]:size-6 @[75rem]:text-sm')}<span class=\"font-semibold tracking-tight text-sm @[75rem]:text-base @[120rem]:text-lg leading-5 @[75rem]:leading-6\">${esc(r.title)}</span></span>\n\
       ${r.flow?.out ? `<span class=\"@[90rem]:hidden text-sm font-semibold text-primary leading-tight\">${esc(r.flow.out)}</span>` : ''}\n\
-      <span class=\"flex flex-wrap ${worded || r.waits?.length > 1 ? '' : '@[90rem]:flex-nowrap'} items-center justify-between gap-x-3 gap-y-1\">${r.flow ? `<svg viewBox=\"0 0 ${+r.flow.w} ${+r.flow.h}\" class=\"block ${worded ? (r.flow.out ? 'hidden @[90rem]:block ' : '') + 'shrink-0 h-6 w-auto max-w-full' : 'min-w-0 w-full max-w-56 h-auto'} overflow-visible\" role=\"img\" aria-label=\"${esc(r.title)}\">${r.flow.svg}</svg>` : ''}${r.waits?.length ? `<span class=\"${worded ? 'basis-full' : '@[75rem]:shrink-0'} flex flex-wrap gap-1\">${r.waits.map(w => waitHtml(w, worded)).join('')}</span>` : ''}</span>\n\
+      <span class=\"flex flex-wrap items-center justify-between gap-x-3 gap-y-1\">${r.flow ? `<svg viewBox=\"0 0 ${+r.flow.w} ${+r.flow.h}\" class=\"block ${worded ? (r.flow.out ? 'hidden @[90rem]:block ' : '') + 'shrink-0 h-6 w-auto max-w-full' : 'min-w-0 w-full max-w-56 h-auto'} overflow-visible\" role=\"img\" aria-label=\"${esc(r.title)}\">${r.flow.svg}</svg>` : ''}${r.waits?.length ? `<span class=\"basis-full flex flex-wrap items-center gap-1\">${r.waits.map(w => waitHtml(w, worded)).join('')}${readOwn(s, r, 'ml-auto')}</span>` : ''}</span>\n\
       ${follows(s, i + 1) ? '<i class=\"ph-bold ph-arrow-right absolute top-1/2 -right-[1.5rem] -translate-y-1/2 text-lg text-slate-500\" aria-hidden=\"true\"></i>' : ''}\n\
     </button>`).join('') + s.overview.rows.map((r, i) => strays(s, i) ? `<span data-series-from data-series-stray class=\"pointer-events-none absolute border-2 border-b-0 border-primary rounded-t-lg\" style=\"top:${22 - 12 * (crossed(s, i) + 1)}px;height:${12 * (crossed(s, i) + 1)}px;left:${at(feeder(s, i))}%;right:${100 - at(i)}%\"><i class=\"ph-fill ph-caret-down absolute -right-2 -bottom-0.5 text-sm text-primary\" aria-hidden=\"true\"></i><span class=\"absolute right-8 -top-3 bg-base-100 px-2\">${stepLabel(feeder(s, i) + 1)}</span></span>` : '').join(''); };\n\
 \n\
@@ -91763,12 +92102,12 @@ return (async () => {\n\
       ? tile(g, o, 'font-medium ' + (o.headWidth || 'w-28') + ' shrink-0 !px-0 !bg-transparent !border-transparent @7xl:w-auto @7xl:!px-1.5 @7xl:!bg-neutral @7xl:!border-neutral @7xl:text-neutral-content')\n\
       : tile({ tone: 'root', ...g }, o, 'font-medium ' + low);\n\
     const leaves = o.compact ? 'flex flex-wrap gap-0.5 flex-1 min-w-0 @7xl:flex-none @7xl:flex-nowrap' : 'contents';\n\
-    const cols = groups.map(g => `<div role=\"group\" aria-label=\"${esc(g.title)}\" data-part=\"group\" class=\"flex ${o.compact ? 'items-start gap-1.5' : 'flex-wrap items-center gap-1' + (o.words ? ' gap-y-0.5' : '')} min-w-0 @7xl:flex-col @7xl:flex-nowrap @7xl:items-stretch @7xl:gap-1 ${onBus}\">`\n\
+    const cols = groups.map(g => `<div role=\"group\" aria-label=\"${esc(g.title)}\" data-part=\"group\" class=\"flex ${o.compact ? 'items-start gap-1.5' : 'flex-wrap items-center gap-1' + (o.words ? ' gap-y-px' : '')} min-w-0 @7xl:flex-col @7xl:flex-nowrap @7xl:items-stretch @7xl:gap-1 ${onBus}\">`\n\
       + head(g)\n\
       + `<div class=\"${leaves} @7xl:flex @7xl:flex-col @7xl:gap-1 @7xl:ml-3 @7xl:pl-2 @7xl:min-w-0\">${(g.children || []).map(l => tile(l, { ...o, small: o.compact }, (o.words ? '@max-7xl:[&>i:first-child]:hidden ' : '') + onRail + (o.compact ? '' : ' ' + low) + (l.within ? ' @7xl:ml-5 @7xl:!w-[calc(100%-1.25rem)] @7xl:before:!-left-7 @7xl:before:!w-7 @7xl:after:!-left-7' : ''))).join('')}</div></div>`).join('');\n\
     return `<div class=\"@container\" role=\"group\"${o.label ? ` aria-label=\"${esc(o.label)}\"` : ''}>`\n\
       + `<div class=\"hidden @7xl:flex flex-col items-center\">${tile({ tone: 'root', ...tree, children: null }, o, 'font-semibold px-3' + (tree.key == null ? ' !bg-transparent !border-transparent !text-base-content' : ''))}<span class=\"h-3 w-px ${LINE}\"></span></div>`\n\
-      + `<div class=\"flex flex-col ${o.words ? 'gap-0.5' : o.compact ? 'gap-1' : 'gap-2'} @7xl:grid @7xl:grid-flow-col @7xl:auto-cols-fr @7xl:gap-0 @7xl:items-start\">${cols}</div></div>`;\n\
+      + `<div class=\"flex flex-col ${o.words ? 'gap-px' : o.compact ? 'gap-1' : 'gap-2'} @7xl:grid @7xl:grid-flow-col @7xl:auto-cols-fr @7xl:gap-0 @7xl:items-start\">${cols}</div></div>`;\n\
   };\n\
 \n\
   window.Diagram = { TONES, esc, wrap, boxHeight, box, elbow, rail, org, flow, chain, layers, rows, find, step, keyAt, tile, tiles };\n\
@@ -92197,7 +92536,7 @@ return (async () => {\n\
  \n\
 \n\
  \n\
- \n\
+\n\
  \n\
 \n\
 \n\
@@ -92315,8 +92654,8 @@ return (async () => {\n\
 \n\
 \n\
   function groups(data) {\n\
-    const n = {};\n\
-    for (const f of shown(data)) n[data.groups[f.g]] = (n[data.groups[f.g]] ?? 0) + 1;\n\
+    const n = {}, k = data.frames.length - 1;\n\
+    for (const f of shown(data)) if (f.w[k] > 0) n[data.groups[f.g]] = (n[data.groups[f.g]] ?? 0) + 1;\n\
     return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);\n\
   }\n\
 \n\
@@ -92334,6 +92673,8 @@ return (async () => {\n\
     const peak = data.peak || { w: 100 }, most = peak.cap || peak.w, max = Math.max(12, Math.sqrt(W * H) / 14);\n\
     return w => Math.max(2, max * Math.sqrt(Math.min(w, most) / most));\n\
   }\n\
+\n\
+ \n\
 \n\
 \n\
  \n\
@@ -92364,9 +92705,10 @@ return (async () => {\n\
     const size = radius(W, H, data), rMax = size(Infinity);\n\
 \n\
 \n\
-    const band = Math.max(36, Math.min(2 * rMax, (H - P.t - P.b) * 0.25)), zero = H - P.b - band / 2;\n\
-    const up = v => H - P.b - band - inset - (Math.log1p(v) - Math.LN2) / Math.max(Math.log1p(peak.o) - Math.LN2, 1e-9) * (H - P.t - P.b - band - 2 * inset);\n\
-    const ly = v => v <= 0 ? zero : v < 1 ? zero + (up(1) - zero) * v : up(v);\n\
+    const words = s.up === 'words', most = words ? peak.w : peak.o;\n\
+    const band = words ? 0 : Math.max(36, Math.min(2 * rMax, (H - P.t - P.b) * 0.25)), zero = H - P.b - band / 2;\n\
+    const up = v => H - P.b - band - inset - (Math.log1p(v) - Math.LN2) / Math.max(Math.log1p(most) - Math.LN2, 1e-9) * (H - P.t - P.b - band - 2 * inset);\n\
+    const ly = v => words ? up(Math.max(1, v)) : v <= 0 ? zero : v < 1 ? zero + (up(1) - zero) * v : up(v);\n\
     const label = data.frames[Math.round(s.t)] ?? '';\n\
 \n\
  \n\
@@ -92379,13 +92721,13 @@ return (async () => {\n\
 \n\
 \n\
     const here = shown(data).map(f => ({ f, w: at(f.w, s.t) })).filter(q => q.w != null && s.t >= q.f.born - 0.5)\n\
-      .map(q => ({ ...q, e: at(q.f.ec, s.t), o: at(q.f.o, s.t) }));\n\
+      .map(q => ({ ...q, e: at(q.f.ec, s.t), o: words ? q.w : at(q.f.o, s.t) }));\n\
  \n\
  \n\
 \n\
     const ticks = (k) => {\n\
       const top = Math.round(Math.max(1, ...here.map(q => q[k])));\n\
-      return [...new Set([...[0, 1, 3, 10, 30, 100, 300, 1000, 3000].filter(v => v <= peak[k] && (v <= top / 1.5 || v >= top * 1.5)), top])];\n\
+      return [...new Set([...[0, 1, 3, 10, 30, 100, 300, 1000, 3000, 10000, 30000, 100000].filter(v => (v || !words || k === 'e') && v <= (k === 'o' ? most : peak[k]) && (v <= top / 1.5 || v >= top * 1.5)), top])];\n\
     };\n\
     const yt = ticks('o').map(v => [v, Math.round(ly(v)) + 0.5]), xt = ticks('e').map(v => [v, Math.round(lx(v)) + 0.5]);\n\
     c.fillStyle = col.grid; c.globalAlpha = 0.5; c.fillRect(P.l, H - P.b - band, W - P.l - P.r, band); c.globalAlpha = 1;\n\
@@ -92420,7 +92762,7 @@ return (async () => {\n\
       let started = false;\n\
       for (let k = 0; k <= Math.round(s.t); k++) {\n\
         if (f.w[k] == null) continue;\n\
-        const x = lx(f.ec[k]), y = ly(f.o[k]);\n\
+        const x = lx(f.ec[k]), y = ly(words ? f.w[k] : f.o[k]);\n\
         started ? c.lineTo(x, y) : (c.moveTo(x, y), started = true);\n\
       }\n\
       const sl = slot(f);\n\
@@ -92455,9 +92797,13 @@ return (async () => {\n\
       c.globalAlpha = 0.45;\n\
       c.textAlign = 'right';\n\
       c.fillText(TITLES.x + ' →', W - P.r, H - P.b + 18);\n\
-      c.save(); c.translate(11, P.t + 2); c.rotate(-Math.PI / 2); c.textAlign = 'right';\n\
-      c.fillText(TITLES.y + ' ↑', 0, 0);\n\
-      c.restore();\n\
+\n\
+      if (words) { c.textAlign = 'left'; c.fillText(TITLES.size + ' ↑', 0, P.t - 20); }\n\
+      else {\n\
+        c.save(); c.translate(11, P.t + 2); c.rotate(-Math.PI / 2); c.textAlign = 'right';\n\
+        c.fillText(TITLES.y + ' ↑', 0, 0);\n\
+        c.restore();\n\
+      }\n\
     }\n\
     c.globalAlpha = 1;\n\
 \n\
@@ -98554,7 +98900,7 @@ window.EstateGemini = {\n\
 \n\
 \n\
 \n\
-              <div x-show=\"sessionTab === 'gemini'\" class=\"relative flex flex-nowrap min-w-0 max-w-full overflow-x-auto [scrollbar-width:thin] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit\" role=\"radiogroup\" aria-label=\"Order\" data-at=\"gemini-order\">\n\
+              <div x-show=\"sessionTab === 'gemini'\" class=\"relative flex flex-nowrap min-w-0 max-w-full overflow-x-auto [scrollbar-width:thin] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit\" role=\"radiogroup\" aria-label=\"Show\" data-at=\"gemini-order\">\n\
                 <template x-for=\"v in [\n\
                     { key: 'latest', label: 'Latest', icon: 'ph-clock', note: 'The sessions Gemini summarized most recently, each with its latest turn headline' },\n\
                     { key: 'area',   label: 'By area', icon: 'ph-squares-four', note: 'The sessions and topics in each area' },\n\
@@ -101058,7 +101404,8 @@ window.EstateSessions = {\n\
 \n\
 \n\
             <div x-show=\"authed\" class=\"flex items-center gap-2 flex-wrap\" :class=\"(sessionLayoutTab || sessionTab === 'gemini') ? 'mb-2' : 'mb-3'\">\n\
-              <div class=\"flex flex-none items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:subtabs\">\n\
+              <div class=\"flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto [scrollbar-width:none] rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:subtabs\"\n\
+                   x-effect=\"sessionTab; requestAnimationFrame(() => showTab($el))\">\n\
                 <template x-for=\"l in [\n\
                     { key: 'sessions', label: 'Sessions', icon: 'ph-clock-counter-clockwise', note: 'The standing sessions, then every other session grouped by the standing session that started it, as cards with the branches each left behind nested under it, or as a sortable, queryable table' },\n\
                     { key: 'repos',    label: 'Repos',    icon: 'ph-graph', note: 'Each repo and the repos it is worked with: nearer the more of its sessions they shared' },\n\
@@ -102306,15 +102653,15 @@ window.EstateStanding = {\n\
                         <button type=\"button\" @click=\"r.row ? openSessionDetail(r.row) : window.open(r.url, '_blank', 'noopener')\"\n\
                                 class=\"min-w-0 sm:shrink-0 sm:w-60 truncate text-left text-base font-semibold hover:text-primary\" data-part=\"title\"\n\
                                 :data-title-tip=\"r.row ? 'Open the session' : 'No record of this session yet; opens it on claude.ai'\" x-text=\"r.name\"></button>\n\
-                        <span class=\"shrink-0\"><span x-show=\"r.status.mark || r.status.label\" class=\"inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm\"\n\
+                        <span class=\"shrink-0 sm:w-44\"><span x-show=\"r.status.mark || r.status.label\" class=\"inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm\"\n\
                               :class=\"r.status.owner ? 'bg-primary/10 text-primary font-medium' : r.status.ask === 'working' ? 'bg-base-200 text-base-content/70' : 'text-base-content/50'\"\n\
                               :data-title-tip=\"r.status.note\" data-part=\"meta\">\n\
                           <span x-show=\"r.status.mark\" class=\"leading-none\" x-text=\"r.status.mark\"></span><span x-show=\"r.status.label\" x-text=\"r.status.label\"></span></span></span>\n\
 \n\
-                        <span x-show=\"r.at\" class=\"ml-auto shrink-0 font-mono text-sm\" :class=\"r.asked ? 'text-primary' : 'text-base-content/50'\" data-standing-age\n\
+                        <span x-show=\"r.at\" class=\"ml-auto sm:ml-0 shrink-0 font-mono text-sm\" :class=\"r.asked ? 'text-primary' : 'text-base-content/70'\" data-standing-age\n\
                               :data-title-tip=\"(r.asked ? 'Asked ' + whenAgo(r.asked) + '. ' : '') + 'Last activity ' + whenAgo(r.at)\" x-text=\"window.GH.agoShort(r.asked || r.at)\"></span>\n\
                         <a :href=\"r.url\" target=\"_blank\" rel=\"noopener\" data-title-tip=\"Open on claude.ai\" aria-label=\"Open on claude.ai\"\n\
-                           class=\"shrink-0 inline-flex items-center text-base-content/50 hover:text-primary\" :class=\"r.at ? '' : 'ml-auto'\"><i class=\"ph ph-arrow-square-out text-base\"></i></a>\n\
+                           class=\"shrink-0 inline-flex items-center text-base-content/50 hover:text-primary sm:ml-auto\" :class=\"r.at ? '' : 'ml-auto'\"><i class=\"ph ph-arrow-square-out text-base\"></i></a>\n\
                       </div>\n\
 \n\
 \n\
@@ -102327,7 +102674,7 @@ window.EstateStanding = {\n\
                                 :data-title-tip=\"'Show the sessions ' + r.p.label + ' started, of the ' + allSessionRows.length + ' most recently active, under Other'\">\n\
                           <i class=\"ph ph-robot text-base text-base-content/40\"></i><span x-text=\"r.workers\"></span><span class=\"hidden sm:inline\" x-text=\"r.workers === 1 ? 'session' : 'sessions'\"></span></button>\n\
                         <button x-show=\"r.n && (r.threads || r.open.length || r.prs.length || standingUse(r))\" type=\"button\" @click=\"open = !open\" :aria-expanded=\"String(open)\" :aria-label=\"'More on ' + r.name\"\n\
-                                class=\"shrink-0 inline-flex items-center gap-1 hover:text-primary\" data-standing-disclosure\n\
+                                class=\"shrink-0 inline-flex items-center justify-end gap-1 cursor-pointer text-base-content/70 hover:text-primary pointer-coarse:min-h-10 pointer-coarse:min-w-10\" data-standing-disclosure\n\
                                 :data-title-tip=\"r.unlisted ? 'The workthreads list names this session in no open workthread, so its open topics show instead' : (r.onOwner ? r.onOwner + ' of its ' + window.plural((r.threads || r.open).length, r.threads ? 'open thread' : 'open topic') + ' wait on you. ' : '') + 'Workthreads, PRs, context and compactions'\">\n\
 \n\
                           <template x-if=\"r.threads || r.open.length\"><span class=\"inline-flex items-center gap-1 tabular-nums\">\n\
@@ -102336,7 +102683,8 @@ window.EstateStanding = {\n\
                               <i class=\"ph text-base\" :class=\"r.waits.find(w => w.w === 'owner')?.mark?.icon || 'ph-user-circle'\" aria-label=\"Waiting on you\"></i><span x-text=\"r.onOwner\"></span></span>\n\
                             <span x-text=\"(r.onOwner ? 'of ' : '') + (r.threads || r.open).length\"></span><span class=\"hidden sm:inline\" x-text=\"(r.threads ? 'thread' : 'topic') + ((r.threads || r.open).length === 1 ? '' : 's')\"></span></span></template>\n\
                           <template x-if=\"r.prs.length\"><span class=\"inline-flex items-center gap-1 ml-1.5\"><i class=\"ph ph-git-pull-request text-base text-base-content/40\"></i><span x-text=\"r.prs.length + ' open'\"></span></span></template>\n\
-                          <i class=\"ph text-xs text-base-content/40\" :class=\"open ? 'ph-caret-up' : 'ph-caret-down'\"></i></button>\n\
+                          <span x-show=\"!(r.threads || r.open.length || r.prs.length)\">More</span>\n\
+                          <i class=\"ph text-sm\" :class=\"open ? 'ph-caret-up' : 'ph-caret-down'\"></i></button>\n\
                       </div>\n\
                       <template x-if=\"open\">\n\
                         <div class=\"pl-9.5 min-w-0 flex flex-col gap-1 text-sm\" data-part=\"links\">\n\
@@ -103581,35 +103929,77 @@ window.EstateWrites = {\n\
       writesDeepLeft: null,\n\
 \n\
 \n\
+      writesCut: null,\n\
+      writesRead: 0,\n\
+      WRITE_PERIODS: [{ days: 0, label: 'Newest 30 each' }, { days: 1, label: '1 day' }, { days: 7, label: '7 days' }],\n\
+\n\
+\n\
       get writeKindsWithCount(){\n\
         const K = window.WriteKinds;\n\
         if (!K) return [];\n\
         const t = K.tally(this.queriedWriteRows);\n\
         return K.KINDS.map(k => ({ ...k, count: t[k.key] }));\n\
       },\n\
+\n\
  \n\
-\n\
-\n\
-      get writeWindow(){\n\
-        const d = this.writeRows.map(r => r.date).filter(Boolean).sort();\n\
-        if (!d.length) return '';\n\
-        const day = s => String(s).slice(0, 10);\n\
-        return day(d[0]) === day(d.at(-1)) ? day(d[0]) : day(d[0]) + ' … ' + day(d.at(-1));\n\
+      get writeGroups(){\n\
+        const kinds = this.writeKindsWithCount;\n\
+        return [{ key: 'state', label: 'State' }, { key: 'development', label: 'Development' }]\n\
+          .map(g => ({ ...g, kinds: kinds.filter(k => !!k.state === (g.key === 'state')) }))\n\
+          .map(g => ({ ...g, n: g.kinds.reduce((a, k) => a + (k.count || 0), 0) }));\n\
       },\n\
  \n\
- \n\
+\n\
+      writeCount(k){\n\
+        const n = k.count || 0;\n\
+        if (n) return (k.sure === false ? '~' : '') + n;\n\
+        return this.writeDays && !this.writesDeepBusy && !this.writesDeepLeft ? '0' : '';\n\
+      },\n\
+\n\
+      writeLine(w){\n\
+        const m = /^Merge pull request (#\\d+) from [^/\\s]+\\/(\\S+)$/.exec(w.msg);\n\
+        return m ? m[1] + ' ' + m[2] : w.msg;\n\
+      },\n\
+      get writesCutNote(){\n\
+        const c = this.writesCut;\n\
+        return c ? 'Only since ' + new Date(c.from).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })\n\
+          + ': ' + c.repos.map(r => r.split('/').pop()).join(', ') + (c.repos.length > 1 ? ' have' : ' has') + ' more commits than one read takes' : '';\n\
+      },\n\
 \n\
 \n\
+\n\
  \n\
-      async loadDeepWrites(job){\n\
+      async setWriteDays(days, job){\n\
         if (this.writesDeepBusy) return;\n\
-        if (job !== IN_JOB) return window.GH.job('Writes: deep scan', 'tap', () => this.loadDeepWrites(IN_JOB));\n\
+        if (!days) { this.writeDays = 0; this.writesDeep = []; this.writesCut = null; this.writesDeepLeft = null; return; }\n\
+        if (job !== IN_JOB) return window.GH.job('Writes: ' + window.plural(days, 'day'), 'tap', () => this.setWriteDays(days, IN_JOB));\n\
+        const WRITE_PAGES = 240, WRITE_ABREAST = 8;\n\
         this.writesDeepBusy = true;\n\
+        this.writesRead = 0;\n\
         try {\n\
-          const { got, unread } = await window.GH.readEach(Object.keys(this.activity || {}), async (repo) =>\n\
-            (await new window.GH({ token: window.TOKEN, repo }).commits(100)).map(c => ({ ...c, repo })), { where: WHERE, what: 'commits of' });\n\
-          this.writesDeep = got.flat();\n\
+          const now = Date.now(), span = 'since=' + new Date(now - days * 864e5).toISOString() + '&until=' + new Date(now).toISOString(), cut = [];\n\
+          const { got, unread } = await window.GH.readEach(Object.keys(this.activity || {}), async (repo) => {\n\
+            const g = new window.GH({ token: window.TOKEN, repo }), out = [];\n\
+            const read = async (page) => {\n\
+              const list = await g.req('commits?' + span + '&per_page=100&page=' + page, { cache: 'no-store' }) || [];\n\
+              this.writesRead += list.length;\n\
+              return list.map(c => ({ repo, sha: c.sha, msg: (c.commit?.message || '').split('\\n')[0],\n\
+                date: c.commit?.committer?.date || c.commit?.author?.date || '', author: c.commit?.author?.name || c.author?.login || '' }));\n\
+            };\n\
+\n\
+            for (let page = 1, n = 1; page <= WRITE_PAGES; page += n, n = Math.min(WRITE_ABREAST, WRITE_PAGES - page + 1)) {\n\
+              const lists = await Promise.all(Array.from({ length: n }, (_, i) => read(page + i)));\n\
+              for (const list of lists) for (const c of list) out.push(c);\n\
+              if (lists.at(-1).length < 100) return out;\n\
+            }\n\
+            cut.push({ repo, from: out.reduce((a, c) => (c.date < a ? c.date : a), out[0].date) });\n\
+            return out;\n\
+          }, { where: WHERE, what: 'commits of' });\n\
+          const from = cut.map(c => c.from).sort().at(-1) || '';\n\
+          this.writesDeep = got.flat().filter(c => c.date >= from);\n\
+          this.writesCut = cut.length ? { from, repos: cut.map(c => c.repo) } : null;\n\
           this.writesDeepLeft = window.GH.leftOut(unread, 'repo');\n\
+          this.writeDays = days;\n\
         } finally { this.writesDeepBusy = false; }\n\
       },\n\
     };\n\
@@ -103623,43 +104013,42 @@ window.EstateWrites = {\n\
 \n\
 \n\
 \n\
-              <div class=\"flex flex-wrap items-center gap-1.5 mb-3\" data-slot=\"frame:count-chips\">\n\
+              <div class=\"flex flex-wrap items-center gap-x-1.5 gap-y-2 mb-3\" data-slot=\"frame:count-chips\">\n\
                 <button @click=\"writeKind = ''\"\n\
                         class=\"px-2.5 py-1 rounded-md text-sm transition-colors\"\n\
-                        :class=\"writeKind === '' ? 'bg-base-200 text-base-content' : 'text-base-content/60 hover:text-base-content'\">\n\
+                        :class=\"writeKind === '' ? 'bg-primary/10 text-primary' : 'text-base-content/60 hover:text-base-content'\">\n\
                   All <span class=\"font-mono text-xs\" x-text=\"queriedWriteRows.length\"></span>\n\
                 </button>\n\
-                <template x-for=\"k in writeKindsWithCount\" :key=\"k.key\">\n\
-                  <button @click=\"writeKind = (writeKind === k.key ? '' : k.key)\"\n\
-                          class=\"flex items-center gap-1 px-2.5 py-1 rounded-md text-sm transition-colors\"\n\
-                          :class=\"writeKind === k.key\n\
-                            ? (k.state ? 'bg-primary/10 text-primary' : 'bg-base-200 text-base-content')\n\
-                            : (k.state ? 'text-primary/70 hover:text-primary' : 'text-base-content/60 hover:text-base-content')\">\n\
-                    <i class=\"ph text-base\" :class=\"k.icon\"></i>\n\
-                    <span x-text=\"k.label\"></span>\n\
-                    <span class=\"font-mono text-xs\" x-text=\"k.count\"></span>\n\
-                    <span x-show=\"!k.sure\" class=\"text-xs opacity-60\">?</span>\n\
-                  </button>\n\
+                <template x-for=\"g in writeGroups\" :key=\"g.key\">\n\
+                  <div class=\"flex flex-wrap items-center gap-1 border-l border-base-300 pl-2.5\" :data-at=\"'writes-' + g.key\">\n\
+                    <span class=\"text-xs font-mono uppercase tracking-wide text-base-content/60 whitespace-nowrap max-sm:w-full\"><span x-text=\"g.label\"></span> <span x-show=\"g.n\" x-text=\"g.n\"></span></span>\n\
+                    <template x-for=\"k in g.kinds\" :key=\"k.key\">\n\
+                      <button @click=\"writeKind = (writeKind === k.key ? '' : k.key)\" :data-title-tip=\"k.what\"\n\
+                              class=\"flex items-center gap-1 px-2 py-1 rounded-md text-sm transition-colors\"\n\
+                              :class=\"writeKind === k.key ? 'bg-primary/10 text-primary' : 'text-base-content/60 hover:text-base-content'\">\n\
+                        <i class=\"ph text-base\" :class=\"k.icon\"></i>\n\
+                        <span x-text=\"k.label\"></span>\n\
+                        <span class=\"font-mono text-xs\" x-text=\"writeCount(k)\"></span>\n\
+                      </button>\n\
+                    </template>\n\
+                  </div>\n\
                 </template>\n\
-                <div class=\"grow\"></div>\n\
-\n\
-\n\
-\n\
-\n\
-                <span class=\"text-xs font-mono text-base-content/50\" x-text=\"writeWindow\"></span>\n\
               </div>\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-              <div class=\"flex items-center gap-2 mb-3\">\n\
-                <button @click=\"loadDeepWrites()\" :disabled=\"writesDeepBusy\"\n\
-                        class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm border border-base-300 hover:bg-base-200 transition-colors disabled:opacity-50\">\n\
-                  <i class=\"ph text-base\" :class=\"writesDeepBusy ? 'ph-circle-notch animate-spin' : 'ph-clock-counter-clockwise'\"></i>\n\
-                  <span x-text=\"writesDeepBusy ? 'Reading…' : 'Read 100 per repo'\"></span>\n\
-                </button>\n\
+              <div class=\"flex flex-wrap items-center gap-2 mb-3\">\n\
+                <div class=\"flex items-center gap-1\" role=\"group\" aria-label=\"Period\" data-slot=\"frame:period\">\n\
+                  <template x-for=\"p in WRITE_PERIODS\" :key=\"p.days\">\n\
+                    <button @click=\"setWriteDays(p.days)\" :disabled=\"writesDeepBusy\" :aria-pressed=\"writeDays === p.days\"\n\
+                            class=\"px-2.5 py-1 rounded-full text-sm whitespace-nowrap transition-colors disabled:opacity-50\"\n\
+                            :class=\"writeDays === p.days ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\"\n\
+                            x-text=\"p.label\"></button>\n\
+                  </template>\n\
+                </div>\n\
+                <span x-show=\"writesDeepBusy\" class=\"flex items-center gap-2 text-sm tabular-nums text-base-content/60\" role=\"status\">\n\
+                  <span class=\"loading loading-spinner loading-xs\"></span><span x-text=\"window.plural(writesRead, 'commit') + ' read'\"></span></span>\n\
+                <span x-show=\"writesCut\" class=\"text-sm\" data-at=\"writes-cut\"><i class=\"ph ph-warning text-warning\"></i> <span x-text=\"writesCutNote\"></span></span>\n\
                 <span x-show=\"writesDeepLeft\" class=\"text-sm text-error\" x-text=\"writesDeepLeft?.text\" :data-title-tip=\"writesDeepLeft?.tip || null\"></span>\n\
               </div>\n\
 \n\
@@ -103693,14 +104082,13 @@ window.EstateWrites = {\n\
                   <div class=\"flex items-baseline gap-2 py-1.5\"\n\
                        :class=\"i && 'border-t border-base-200'\" data-part=\"item\">\n\
                     <i class=\"ph shrink-0 text-base translate-y-0.5\" data-part=\"meta\"\n\
-                       :class=\"[w.kind.icon, w.kind.state ? 'text-primary' : 'text-base-content/40']\"></i>\n\
-                    <a :href=\"window.RepoAddress.github.commit(w.repo, w.sha)\" target=\"_blank\" rel=\"noopener\"\n\
-                       class=\"font-mono text-xs text-base-content/50 hover:text-primary shrink-0\" data-part=\"meta\"\n\
-                       x-text=\"w.sha.slice(0, 7)\"></a>\n\
-                    <span class=\"text-xs text-base-content/50 shrink-0 hidden sm:inline\" data-part=\"meta\" x-text=\"w.short\"></span>\n\
-                    <span class=\"text-base min-w-0 break-words\" data-part=\"title\" x-text=\"w.msg\"></span>\n\
-                    <div class=\"grow\"></div>\n\
-                    <span class=\"text-xs font-mono text-base-content/40 shrink-0\" data-part=\"meta\" x-text=\"w.when\"></span>\n\
+                       :class=\"[w.kind.icon, 'text-base-content/50']\" :data-title-tip=\"w.kind.label\"></i>\n\
+                    <div class=\"min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-2\">\n\
+                      <span class=\"block text-sm text-base-content/60 sm:w-36 sm:shrink-0 sm:truncate\" data-part=\"meta\" x-text=\"w.short\"></span>\n\
+                      <a :href=\"window.RepoAddress.github.commit(w.repo, w.sha)\" target=\"_blank\" rel=\"noopener\" data-write-line\n\
+                         class=\"block min-w-0 break-words text-base hover:text-primary\" data-part=\"title\" x-text=\"writeLine(w)\"></a>\n\
+                    </div>\n\
+                    <span class=\"text-xs font-mono text-base-content/60 shrink-0\" data-part=\"meta\" x-text=\"w.when\"></span>\n\
                   </div>\n\
                 </template>\n\
               </div>\n\
@@ -108876,8 +109264,14 @@ const PAGES_BODY = `\n\
     <span class=\"tabular-nums\" x-text=\"pagesUnreviewed.length ? pagesUnreviewed.length + ' not yet reviewed' : 'All reviewed'\"></span>\n\
     <i x-show=\"newsKind\" class=\"ph text-base text-base-content/40\" :class=\"newsKind === 'shared' ? 'ph-cloud-check' : 'ph-browser'\"\n\
        :data-title-tip=\"newsKind === 'shared' ? 'Reviews are saved to the registry, for every device' : 'Reviews are saved in this browser only: no token'\"></i>\n\
-    <button type=\"button\" x-show=\"pagesUnreviewed.length > 1\" @click=\"pagesReview(pagesUnreviewed)\" :disabled=\"newsBusy\"\n\
-            class=\"btn btn-ghost btn-xs ml-auto shrink-0 text-base-content/75 hover:text-primary\" data-fab-pages-review-all>Mark all reviewed</button>\n\
+\n\
+\n\
+    <div class=\"ml-auto flex shrink-0 items-center\">\n\
+      <button type=\"button\" x-show=\"newsUndo\" @click=\"newsTakeBack()\" :disabled=\"newsBusy\"\n\
+              class=\"btn btn-ghost btn-xs pointer-coarse:btn-sm gap-1 text-base-content/75 hover:text-primary\" data-fab-pages-review-undo><i class=\"ph ph-arrow-counter-clockwise\"></i>Undo</button>\n\
+      <button type=\"button\" x-show=\"pagesUnreviewed.length > 1\" @click=\"pagesReviewAll()\" :disabled=\"newsBusy\"\n\
+              class=\"btn btn-ghost btn-xs pointer-coarse:btn-sm text-base-content/75 hover:text-primary\" data-fab-pages-review-all x-text=\"'Mark all ' + pagesUnreviewed.length + ' reviewed'\"></button>\n\
+    </div>\n\
   </div>\n\
   <div x-show=\"pagesSession\" class=\"flex items-center gap-2 px-1 pb-1 text-sm min-w-0\" data-fab-pages-filter>\n\
     <i class=\"ph ph-funnel text-base shrink-0 text-base-content/60\"></i>\n\
@@ -108888,15 +109282,14 @@ const PAGES_BODY = `\n\
   <div x-show=\"pageRows.length &amp;&amp; newsError\" class=\"px-1 pb-1 text-sm text-error\" x-text=\"newsError\" data-fab-news-error></div>\n\
   <div x-show=\"pagesLeft\" class=\"px-1 pb-1 text-sm text-error\" x-text=\"pagesLeft?.text\" :data-title-tip=\"pagesLeft?.tip || null\" data-fab-pages-left></div>\n\
   <div x-show=\"pagesError\" data-shown=\"failed\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"pagesError\"></div>\n\
-  <div x-show=\"!pagesError &amp;&amp; pagesLoading &amp;&amp; !pageRows.length\" class=\"text-sm text-base-content/50 px-1 py-2\"\n\
-       x-text=\"pagesSession ? 'Reading the activity cache and this session\\\\'s commits…' : 'Reading the activity cache and the merged pull requests…'\"></div>\n\
+  <div x-show=\"!pagesError &amp;&amp; pagesLoading &amp;&amp; !pageRows.length\" class=\"px-1 py-2\" role=\"status\" aria-label=\"Loading\"><span class=\"loading loading-spinner loading-sm text-base-content/50\"></span></div>\n\
   <div x-show=\"!pagesError &amp;&amp; !pagesLoading &amp;&amp; pagesAt &amp;&amp; !pageRows.length\" data-shown=\"empty\" class=\"text-sm text-base-content/50 px-1 py-2\"\n\
        x-text=\"pagesSession ? 'This session has no open or merged pull request yet.' : 'No pull request is open or recently merged.'\"></div>\n\
   <div class=\"flex flex-col gap-2 min-w-0\" data-fab-pages-list x-effect=\"_pagesReach(Math.min(pagesShown, pageRows.length))\">\n\
     <template x-for=\"b in pageBandsShown\" :key=\"b.key\">\n\
       <section class=\"flex flex-col min-w-0\" :data-fab-pages-band=\"b.key\">\n\
         <h3 class=\"flex items-center gap-1.5 px-1 pb-0.5 text-xs font-semibold uppercase tracking-wide text-base-content/60\">\n\
-          <span x-text=\"b.label\"></span><span class=\"font-mono tabular-nums\" x-text=\"b.n\"></span>\n\
+          <span x-text=\"b.label\"></span><span class=\"font-mono tabular-nums\" x-text=\"b.cut ? b.rows.length + ' of ' + b.n : b.n\"></span>\n\
         </h3>\n\
         <ul class=\"flex flex-col divide-y divide-base-300\">\n\
           <template x-for=\"r in b.rows\" :key=\"r.key\">\n\
@@ -108906,8 +109299,8 @@ const PAGES_BODY = `\n\
               <div class=\"flex items-stretch gap-0.5 min-w-0\">\n\
               <div class=\"flex-1 flex flex-col min-w-0\">\n\
               <button type=\"button\" @click=\"pagesGo(r)\" :data-title-tip=\"pageWhere(r, r.to)\"\n\
-                      class=\"flex flex-col gap-0.5 rounded px-1 py-1 hover:bg-base-200 min-w-0 text-left cursor-pointer border border-transparent\"\n\
-                      :class=\"(recentOpened === r.key ? 'ring-1 ring-primary' : '') + (r.to?.stays ? '' : ' border-dashed !border-base-content/30')\"\n\
+                      class=\"flex flex-col gap-0.5 rounded px-1 py-1 hover:bg-base-200 min-w-0 text-left cursor-pointer\"\n\
+                      :class=\"recentOpened === r.key ? 'ring-1 ring-primary' : ''\"\n\
                       :data-fab-stays=\"r.to?.stays ? 'yes' : 'no'\">\n\
                 <span class=\"flex items-center gap-2 min-w-0 w-full\" :class=\"r.seen ? 'opacity-60' : ''\">\n\
                   <span class=\"min-w-0 flex-1 truncate text-sm text-base-content/90\" data-fab-page-headline\n\
@@ -108942,8 +109335,8 @@ const PAGES_BODY = `\n\
                 <template x-for=\"t in r.items\" :key=\"t.key\">\n\
                   <li class=\"min-w-0 max-w-full\">\n\
                     <button type=\"button\" @click=\"pagesGo(t)\" :data-title-tip=\"pageWhere(t)\" data-fab-page-pill :data-pill=\"t.kind\" :data-key=\"t.key\"\n\
-                            class=\"max-w-full rounded-full px-2 py-px text-xs font-medium inline-flex items-center gap-1 cursor-pointer border border-transparent\"\n\
-                            :class=\"newsPillClass(t) + (recentOpened === t.key ? ' ring-1 ring-primary' : '') + (pageStays(t) ? '' : ' border-dashed !border-base-content/30')\"\n\
+                            class=\"max-w-full rounded-full px-2 py-px text-xs font-medium inline-flex items-center gap-1 cursor-pointer\"\n\
+                            :class=\"newsPillClass(t) + (recentOpened === t.key ? ' ring-1 ring-primary' : '')\"\n\
                             :data-fab-stays=\"pageStays(t) ? 'yes' : 'no'\">\n\
                       <span class=\"truncate\" x-text=\"pageLabel(t)\"></span>\n\
                       <i x-show=\"!pageStays(t)\" class=\"ph ph-arrow-up-right text-sm shrink-0\" data-fab-recent-leaves></i>\n\
@@ -108953,7 +109346,7 @@ const PAGES_BODY = `\n\
               </ul>\n\
               </div>\n\
               <button type=\"button\" @click=\"pageReviewed(r) || pagesReview([r])\" :disabled=\"newsBusy &amp;&amp; !pageReviewed(r)\"\n\
-                      class=\"shrink-0 flex items-center justify-center rounded px-1.5 cursor-pointer hover:bg-base-200\" data-fab-page-review\n\
+                      class=\"shrink-0 flex items-center justify-center rounded px-1.5 pointer-coarse:w-11 cursor-pointer hover:bg-base-200\" data-fab-page-review\n\
                       :class=\"pageReviewed(r) ? 'text-success/70' : 'text-base-content/40 hover:text-primary'\"\n\
                       :aria-pressed=\"pageReviewed(r) ? 'true' : 'false'\"\n\
                       :aria-label=\"pageReviewed(r) ? 'Reviewed' : 'Mark reviewed'\" :data-title-tip=\"pageReviewed(r) ? 'Reviewed' : 'Mark reviewed'\">\n\
@@ -108973,7 +109366,6 @@ const PAGES_BODY = `\n\
                     <li class=\"min-w-0 max-w-full\">\n\
                       <button type=\"button\" @click=\"walkStopGo(r, i)\" data-fab-walk-stop :data-stop=\"st.n\"\n\
                               class=\"max-w-full inline-flex items-center gap-1 rounded-full border border-base-300 bg-base-100 px-2 py-0.5 text-xs hover:bg-base-200 cursor-pointer\"\n\
-                              :class=\"walkStopStays(r, i) ? '' : 'border-dashed'\"\n\
                               :data-title-tip=\"walkStopWhere(r, i, st)\">\n\
                         <span class=\"font-mono tabular-nums text-base-content/60\" x-text=\"st.n\"></span>\n\
                         <i class=\"ph text-sm shrink-0\" :class=\"(walkKindOf(st.kind) || {}).icon\"></i>\n\
@@ -109204,7 +109596,8 @@ window.FabNew = {\n\
         return this.pageBands.map(b => {\n\
           const rows = b.rows.slice(0, left);\n\
           left -= rows.length;\n\
-          return { ...b, n: b.rows.length, rows };\n\
+ \n\
+          return { ...b, n: b.rows.length, rows, cut: rows.length < b.rows.length && this.floorReach.new >= Math.min(this.pagesShown, this.pageRows.length) };\n\
         }).filter(b => b.rows.length);\n\
       },\n\
       get pagesLoading() { return this.recentLoading || this.newsLoading || this.landedNow.loading; },\n\
@@ -109564,8 +109957,25 @@ window.FabNew = {\n\
       get pagesUnreviewed() { return this.pageRows.filter(r => !this.pageReviewed(r)); },\n\
 \n\
       pagesReview(rows) {\n\
+        this.newsUndo = null;\n\
         const keys = rows.flatMap(r => [this.pageReviewKey(r), ...(r.hkey && !this.newsReviewed[r.hkey] ? [r.hkey] : [])]);\n\
         return this.newsAck(keys.map(key => ({ key })));\n\
+      },\n\
+ \n\
+      newsUndo: null,\n\
+      async pagesReviewAll() {\n\
+        const rows = this.pagesUnreviewed, was = this.newsReviewed;\n\
+        await this.pagesReview(rows);\n\
+        const added = Object.keys(this.newsReviewed).filter(k => !was[k] && rows.some(r => k === this.pageReviewKey(r) || k === r.hkey));\n\
+        this.newsUndo = added.length ? added : null;\n\
+      },\n\
+      async newsTakeBack() {\n\
+        const keys = this.newsUndo;\n\
+        if (!keys || !this._newsStore) return;\n\
+        this.newsBusy = true;\n\
+        try { this.newsReviewed = await this._newsStore.remove(keys); this.newsUndo = null; }\n\
+        catch (e) { this.newsError = 'Not taken back: ' + (e?.message || e); }\n\
+        finally { this.newsBusy = false; }\n\
       },\n\
  \n\
  \n\
@@ -122051,6 +122461,11 @@ window.FabTuck = {\n\
  \n\
 \n\
 \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
  \n\
 (function () {\n\
   const { h } = window;\n\
@@ -122059,6 +122474,9 @@ window.FabTuck = {\n\
 \n\
   const ISO_DATE_RE = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})$/;\n\
 \n\
+\n\
+  const dateOf = (v) => (Number.isInteger(v) && v > 1e12 && v < 4.1e12\n\
+    ? new Date(v).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');\n\
 \n\
   const agoOf = (s) => (ISO_DATE_RE.test(s) && Date.parse(s) <= Date.now() ? window.GH.ago(s) : '');\n\
 \n\
@@ -122161,7 +122579,9 @@ window.FabTuck = {\n\
 \n\
       const offered = Array.isArray(options.views) && options.views.length\n\
         ? options.views : ['tree', 'schema', 'table', 'raw'];\n\
-      const schemaInPanel = docked && offered.includes('tree') && options.schemaPanel !== false;\n\
+      const lone = !!options.stored && (!(rawData && typeof rawData === 'object' && Object.values(rawData).some(v => v && typeof v === 'object'))\n\
+        || (container.clientWidth > 0 && container.clientWidth < 560));\n\
+      const schemaInPanel = docked && offered.includes('tree') && options.schemaPanel !== false && !lone;\n\
       let currentView = offered.includes(options.mode) ? options.mode : offered[0];\n\
       if (schemaInPanel && currentView === 'schema') currentView = 'tree';\n\
       let focusedPath = Array.isArray(options.chunk) ? [...options.chunk] : [];\n\
@@ -122379,7 +122799,7 @@ window.FabTuck = {\n\
       },\n\
         h('div', { class: 'flex min-w-0 items-center gap-1' }, inLabel, inPath, copyPath, h('span', { class: 'ml-auto' }), modeSwitch, clearBtn),\n\
         panelBox, inWhat);\n\
-      const handle = h('div', { class: 'hidden h-1.5 shrink-0 self-stretch' });\n\
+      const handle = h('div', { class: 'h-1.5 shrink-0 self-stretch', style: 'display:none' });\n\
       let splitPct = 40;\n\
       try { const n = Number(localStorage.getItem('json-explorer:panel')); if (n >= 15 && n <= 85) splitPct = n; } catch {}\n\
       const applySplit = () => { if (docked) footer.style.height = splitPct + '%'; };\n\
@@ -122482,7 +122902,9 @@ window.FabTuck = {\n\
  \n\
  \n\
         if (isColl(val)) return h('span', { class: 'min-w-0 flex-1 font-sans text-xs leading-5 text-base-content/45' }, describe(val));\n\
-        return h('span', { class: 'min-w-0 flex-1 tabular-nums' }, String(val));\n\
+        const date = options.stored && dateOf(val);\n\
+        return h('span', { class: 'min-w-0 flex-1 tabular-nums' }, String(val),\n\
+          date && h('span', { class: 'ml-2 font-sans text-base-content/70' }, date));\n\
       };\n\
 \n\
  \n\
@@ -122529,14 +122951,14 @@ window.FabTuck = {\n\
         if (typeof v === 'string' && /^https?:\\/\\/\\S+$/i.test(v)) {\n\
           return h('a', { href: v, target: '_blank', rel: 'noopener', class: 'link block px-2.5 py-1.5 text-sm [overflow-wrap:anywhere]' }, v);\n\
         }\n\
-        const ago = typeof v === 'string' && agoOf(v);\n\
+        const ago = typeof v === 'string' ? agoOf(v) : options.stored && dateOf(v);\n\
         return h('div', { class: 'whitespace-pre-wrap px-2.5 py-1.5 [overflow-wrap:anywhere] text-sm leading-6' + (typeof v === 'string' ? '' : ' tabular-nums') },\n\
           v === null ? 'null' : String(v),\n\
           ago && h('span', { class: 'ml-2 text-xs text-base-content/45' }, ago));\n\
       };\n\
  \n\
       const panelTarget = () => selected\n\
-        || (docked ? { path: focusedPath, pk: null, val: getChunkData(focusedPath) } : null);\n\
+        || (docked && !lone ? { path: focusedPath, pk: null, val: getChunkData(focusedPath) } : null);\n\
       let shown = null, shownMode = null;\n\
  \n\
 \n\
@@ -122553,10 +122975,10 @@ window.FabTuck = {\n\
         const on = !!t && t.val !== undefined;\n\
         footer.classList.toggle('hidden', !on);\n\
         footer.classList.toggle('flex', on);\n\
-        handle.classList.toggle('hidden', !(on && split));\n\
+        handle.style.display = on && split ? '' : 'none';\n\
         if (!on) { shown = null; return; }\n\
-        inPath.textContent = copyPathOf(t.path) || name;\n\
-        inLabel.textContent = t.path.length ? 'path' : 'file';\n\
+        inPath.textContent = copyPathOf(t.path) || (options.stored ? '' : name);\n\
+        inLabel.textContent = t.path.length ? 'path' : options.stored ? '' : 'file';\n\
         if (t.path.length) {\n\
           inLabel.setAttribute('data-title-tip-lead', `${window.plural(t.path.length, 'step')} from the top of ${name}`);\n\
           inLabel.setAttribute('data-title-tip', pathSteps(t.path).join('\\n'));\n\
@@ -122728,7 +123150,7 @@ window.FabTuck = {\n\
               h('td', { class: 'font-mono' }, e.key),\n\
               h('td', { class: 'font-mono text-base-content/60' }, e.type),\n\
               h('td', { class: 'text-right tabular-nums text-base-content/70' }, e.count != null ? e.count.toLocaleString() : ''),\n\
-              h('td', { class: 'text-right tabular-nums text-base-content/70' }, fmtBytes(bytesOf(e.value)))));\n\
+              options.stored ? null : h('td', { class: 'text-right tabular-nums text-base-content/70' }, fmtBytes(bytesOf(e.value)))));\n\
           }\n\
  \n\
 \n\
@@ -122739,13 +123161,13 @@ window.FabTuck = {\n\
             h('table', { class: 'table table-sm' },\n\
               h('thead', {}, h('tr', { class: 'text-base-content/55' },\n\
                 h('th', {}, 'Field'), h('th', {}, 'Type'),\n\
-                h('th', { class: 'text-right' }, 'Items'), h('th', { class: 'text-right' }, 'Size'))),\n\
+                h('th', { class: 'text-right' }, 'Items'), options.stored ? null : h('th', { class: 'text-right' }, 'Size'))),\n\
               tbody,\n\
               h('tfoot', { 'data-schema-total': '' }, h('tr', { class: 'font-normal text-base-content/55' },\n\
                 h('td', {}, 'All'),\n\
                 h('td', { class: 'font-mono' }, `depth ${p.maxDepth}`),\n\
                 h('td', { class: 'text-right tabular-nums' }, `${p.nodeCount.toLocaleString()} nodes`),\n\
-                h('td', { class: 'text-right tabular-nums' }, fmtBytes(bytesOf(val))))))));\n\
+                options.stored ? null : h('td', { class: 'text-right tabular-nums' }, fmtBytes(bytesOf(val))))))));\n\
         }\n\
 \n\
         const recordArrays = p.collections.filter(c => c.isRecordArray);\n\
@@ -124361,6 +124783,7 @@ window.FabTuck = {\n\
   const OLD_VIEWS = { context: 'docs', content: 'tools', usage: 'token-usage', looks: 'rendered', waiting: 'calls' };\n\
   const viewKey = (v) => OLD_VIEWS[v] || v || '';\n\
   const cap = (s) => String(s || '').replace(/^./, c => c.toUpperCase());\n\
+  const viewName = (v) => VIEW_NAMES[viewKey(v)] || cap(viewKey(v).replace(/-/g, ' '));\n\
  \n\
  \n\
  \n\
@@ -124465,7 +124888,7 @@ window.FabTuck = {\n\
     return a.openLinkRoute(r);\n\
   }\n\
 \n\
-  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch, viewKey };\n\
+  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch, viewKey, viewName };\n\
 })();\n\
 ",
   "lib/kits/linked-swiper.js": " \n\
@@ -124640,7 +125063,7 @@ window.FabTuck = {\n\
 \n\
 \n\
     const pill = name.pill != null && name.pill !== '';\n\
-    const h2 = `<h2 class=\"m-0 min-w-0 ${o.after ? '' : 'flex-1 '}text-base font-bold leading-snug ${pill ? 'flex items-center gap-1.5' : 'truncate'}\" data-title-tip=\"${esc(full)}\">`\n\
+    const h2 = `<h2 class=\"m-0 min-w-0 ${o.after ? '' : 'flex-1 '}text-base font-bold leading-snug ${pill ? 'flex items-center gap-1.5' : o.wrap ? '' : 'truncate'}\" data-title-tip=\"${esc(full)}\">`\n\
       + lead\n\
       + (pill\n\
         ? `<span class=\"min-w-0 truncate\">${esc(name.title)}</span>`\n\
@@ -138980,7 +139403,7 @@ window.FabTuck = {\n\
 \n\
  \n\
 \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -139008,6 +139431,12 @@ window.FabTuck = {\n\
           writeLocal(cur);\n\
           return cur;\n\
         },\n\
+        async remove(ids) {\n\
+          const cur = readLocal();\n\
+          for (const id of ids) delete cur[id];\n\
+          writeLocal(cur);\n\
+          return cur;\n\
+        },\n\
       };\n\
     }\n\
  \n\
@@ -139022,20 +139451,22 @@ window.FabTuck = {\n\
     };\n\
     const TRIES = 3;\n\
     let last = Promise.resolve();\n\
-    const add = async (ids) => {\n\
+    const write = async (ids, drop) => {\n\
       if (typeof gh.save !== 'function' && window.gh && window.gh.load) await window.gh.load('gh-store.js');\n\
-      const n = ids.length, message = n === 1 ? `New badge: reviewed ${ids[0]}` : `New badge: reviewed ${n} items`;\n\
+      const n = ids.length, message = `New badge: ${drop ? 'not reviewed' : 'reviewed'} ${n === 1 ? ids[0] : n + ' items'}`;\n\
       for (let tries = 1; ; tries++) {\n\
         const { sha, reviewed } = await read(), at = new Date().toISOString();\n\
-        for (const id of ids) reviewed[id] ||= at;\n\
+        for (const id of ids) if (drop) delete reviewed[id]; else reviewed[id] ||= at;\n\
         try { await gh.save(PATH, { reviewed }, message, { sha, strict: true }); return reviewed; }\n\
         catch (e) { if (![409, 422].includes(e?.status) || tries >= TRIES) throw e; }\n\
       }\n\
     };\n\
+    const queue = (ids, drop) => (last = last.catch(() => {}).then(() => write(ids, drop)));\n\
     return {\n\
       kind: 'shared',\n\
       load: async () => (await read()).reviewed,\n\
-      add(ids) { return (last = last.catch(() => {}).then(() => add(ids))); },\n\
+      add: (ids) => queue(ids, false),\n\
+      remove: (ids) => queue(ids, true),\n\
     };\n\
   }\n\
 \n\
@@ -139342,11 +139773,14 @@ window.FabTuck = {\n\
     return { path, kind: targets.length === 0 ? 'none' : targets.length === 1 ? 'own' : 'shared', targets, units };\n\
   }\n\
  \n\
+ \n\
+  const KEYS = { context: 'docs', content: 'tools', usage: 'token-usage', looks: 'rendered', waiting: 'calls' };\n\
+ \n\
 \n\
   function ofPage(page) {\n\
     const p = String(page || '').replace(/^\\//, '');\n\
     const view = /^app\\/(?:index\\.html)?\\?(?:.*&)?view=([\\w-]+)/.exec(p);\n\
-    if (view) return target('web-tools:view/' + view[1]);\n\
+    if (view) return target('web-tools:view/' + (KEYS[view[1]] || view[1]));\n\
     const file = /^(pages\\/[^?#]+\\.html)/.exec(p);\n\
     return file ? 'web-tools:' + file[1] : '';\n\
   }\n\
@@ -148767,6 +149201,8 @@ window.ProgramTalk = {\n\
  \n\
 \n\
 \n\
+\n\
+\n\
  \n\
 \n\
  \n\
@@ -148880,9 +149316,10 @@ window.ProgramTalk = {\n\
     return best.field;\n\
   };\n\
 \n\
-  const headlineOf = (row, field, i) => {\n\
-    const v = field ? asText(row?.[field]) : '';\n\
-    return v.trim() ? v : `Record ${i + 1}`;\n\
+  const headField = (row, fields) => fields.find(f => !isEmpty(row?.[f]));\n\
+  const headlineOf = (row, fields, i) => {\n\
+    const f = headField(row, fields);\n\
+    return f ? asText(row[f]) : `Record ${i + 1}`;\n\
   };\n\
 \n\
   const wireCopy = (el, text) => {\n\
@@ -148908,7 +149345,10 @@ window.ProgramTalk = {\n\
     const note = describe ? describe(col.field) : null;\n\
     const dt = h('dt', { class: 'min-w-0 break-words text-[11px] uppercase tracking-wider text-base-content/40' },\n\
       h('span', { text: col.title ?? col.field }),\n\
-      note ? h('span', { class: 'mt-0.5 block normal-case tracking-normal text-base-content/40', text: note }) : null);\n\
+      note ? h('span', { class: 'mt-0.5 block normal-case tracking-normal text-base-content/70', text: note }) : null);\n\
+\n\
+    const link = /^https?:\\/\\/\\S+$/.test(text)\n\
+      ? h('a', { class: 'link link-primary', href: text, target: '_blank', rel: 'noopener', text: text.replace(/^https?:\\/\\//, '') }) : null;\n\
     const dd = h('dd', {\n\
  \n\
  \n\
@@ -148918,9 +149358,9 @@ window.ProgramTalk = {\n\
 \n\
       class: 'min-w-0 break-words text-[15px] leading-snug '\n\
         + (col.num ? 'font-mono tabular-nums' : ''),\n\
-      text: text || '—',\n\
-    });\n\
-    if (text) wireCopy(dd, text);\n\
+      text: link ? null : text || '—',\n\
+    }, link);\n\
+    if (text && !link) wireCopy(dd, text);\n\
     return h('div', { class: 'grid grid-cols-1 gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]' },\n\
       dt, dd);\n\
   };\n\
@@ -148931,37 +149371,33 @@ window.ProgramTalk = {\n\
  \n\
  \n\
  \n\
- \n\
+\n\
 \n\
   const renderRecord = (slide, row, i, o) => {\n\
     const columns = o.columns;\n\
-    const filled = [], empty = [];\n\
-    for (const c of columns) (isEmpty(row?.[c.field]) ? empty : filled).push(c);\n\
+    const filled = [], empty = [], named = headField(row, o.titleFields);\n\
 \n\
+    for (const c of columns) {\n\
+      if (c.field === named) continue;\n\
+      (isEmpty(row?.[c.field]) ? empty : filled).push(c);\n\
+    }\n\
+\n\
+    const note = named && o.describe ? o.describe(named) : null;\n\
     const list = h('dl', { class: '' },\n\
       ...filled.map(c => fieldRow(c, row?.[c.field], o.describe)));\n\
 \n\
     const head = h('div', { class: 'pb-3' },\n\
+      named\n\
+        ? h('p', { class: 'text-[11px] uppercase tracking-wider text-base-content/60', text: columns.find(c => c.field === named)?.title }) : null,\n\
       h('h2', { class: 'break-words text-lg font-semibold leading-snug',\n\
-                text: headlineOf(row, o.titleField, i) }),\n\
-      h('p', { class: 'mt-0.5 text-xs text-base-content/50',\n\
-               text: `${filled.length} of ${columns.length} fields` }));\n\
+                text: headlineOf(row, o.titleFields, i) }),\n\
+      note ? h('p', { class: 'mt-0.5 text-[11px] text-base-content/70', text: note }) : null);\n\
 \n\
     slide.replaceChildren(head, list);\n\
 \n\
     if (!empty.length) return;\n\
-    const emptyList = h('dl', { class: 'hidden opacity-60' },\n\
-      ...empty.map(c => fieldRow(c, '', o.describe)));\n\
-    const toggle = h('button', {\n\
-      type: 'button',\n\
-      class: 'btn btn-ghost btn-xs mt-3 gap-1.5 text-base-content/50',\n\
-    }, h('i', { class: 'ph ph-eye-slash' }),\n\
-       h('span', { text: `${empty.length} empty ${empty.length === 1 ? 'field' : 'fields'}` }));\n\
-    toggle.addEventListener('click', () => {\n\
-      const hidden = emptyList.classList.toggle('hidden');\n\
-      toggle.querySelector('i').className = hidden ? 'ph ph-eye-slash' : 'ph ph-eye';\n\
-    });\n\
-    slide.append(toggle, emptyList);\n\
+    slide.append(h('p', { class: 'mt-3 break-words text-sm text-base-content/70',\n\
+      text: 'Empty: ' + empty.map(c => c.title || c.field).join(', ') }));\n\
   };\n\
 \n\
   function open(o = {}) {\n\
@@ -148970,19 +149406,20 @@ window.ProgramTalk = {\n\
     if (!rows.length) return null;\n\
     const columns = (o.columns && o.columns.length ? o.columns : deriveColumns(rows))\n\
       .map(c => ({ field: c.field, title: c.title ?? c.field, num: !!c.num }));\n\
-    const opts = { columns, titleField: o.titleField || pickTitleField(columns, rows), describe: o.describe };\n\
+    const opts = { columns, titleFields: o.titleFields?.length ? o.titleFields : [o.titleField || pickTitleField(columns, rows)], describe: o.describe };\n\
     const start = Math.max(0, Math.min(o.start || 0, rows.length - 1));\n\
-    const sub = (i) => headlineOf(rows[i], opts.titleField, i);\n\
+    const sub = (i) => headlineOf(rows[i], opts.titleFields, i);\n\
 \n\
  \n\
  \n\
  \n\
     const actions = [{\n\
-      icon: 'ph-copy', title: 'Copy this record as JSON',\n\
+      icon: 'ph-copy', title: 'Copy this record for a spreadsheet',\n\
       onClick: async (deck, btn) => {\n\
         const row = rows[deck.active()], icon = btn.firstElementChild;\n\
         if (!row) return;\n\
-        const ok = await window.copy.text(JSON.stringify(row, null, 2));\n\
+        const ok = await window.copy.text([columns.map(c => c.title), columns.map(c => asText(row[c.field]))]\n\
+          .map(line => line.map(v => String(v).replace(/[\\t\\r\\n]+/g, ' ')).join('\\t')).join('\\n'));\n\
         icon.className = `ph ${ok ? 'ph-check text-success' : 'ph-warning-circle text-error'} text-base`;\n\
         setTimeout(() => { icon.className = 'ph ph-copy text-base'; }, 1200);\n\
       },\n\
@@ -162809,9 +163246,9 @@ window.StageErrands = {\n\
 \n\
                 <div x-show=\"errands.length || errandsOpen\" x-cloak class=\"flex flex-col gap-2 pt-2\"\n\
                      data-pattern=\"list-detail\">\n\
-                  <div class=\"flex items-center gap-1.5 text-base font-semibold uppercase tracking-wide text-base-content/40\">\n\
+                  <div class=\"flex items-center gap-1.5 text-base font-semibold uppercase tracking-wide text-base-content/70\">\n\
                     <i class=\"ph ph-moped text-lg\"></i><span>Errands</span>\n\
-                    <span x-show=\"errands.length\" class=\"opacity-70\" x-text=\"'· ' + errands.length\"></span>\n\
+                    <span x-show=\"errands.length\" class=\"tabular-nums text-base-content\" x-text=\"'· ' + errands.length\"></span>\n\
                     <span x-show=\"errandsLoading\" class=\"loading loading-spinner loading-xs\"></span>\n\
                   </div>\n\
                   <div x-show=\"errandsErr\" x-cloak class=\"text-base text-error font-mono\" x-text=\"errandsErr\"></div>\n\
@@ -162836,11 +163273,11 @@ window.StageErrands = {\n\
                   </div>\n\
                   <template x-for=\"e in (errandShown ? [errandShown] : [])\" :key=\"e.id\">\n\
                     <div class=\"border border-base-300 rounded-lg bg-base-100 p-2.5 flex flex-col gap-2\" data-part=\"detail\">\n\
-                      <div class=\"flex items-center gap-2 min-w-0\">\n\
-                        <i class=\"ph text-lg shrink-0\" :class=\"errandIcon(e)\" data-part=\"meta\"></i>\n\
-                        <span class=\"font-semibold truncate\" x-text=\"e.title\" data-part=\"title\"></span>\n\
-                        <span class=\"badge badge-ghost badge-sm shrink-0\" x-text=\"errandKind(e)\" data-part=\"meta\"></span>\n\
-                        <span x-show=\"e.age\" class=\"text-sm opacity-60 shrink-0\" x-text=\"e.age\" data-part=\"meta\"></span>\n\
+                      <div class=\"flex items-start gap-2 min-w-0\">\n\
+                        <i class=\"ph text-lg mt-0.5 shrink-0\" :class=\"errandIcon(e)\" data-part=\"meta\"></i>\n\
+                        <span class=\"font-semibold min-w-0 break-words\" x-text=\"e.title\" data-part=\"title\"></span>\n\
+                        <span x-show=\"errandKind(e)\" class=\"badge badge-ghost badge-sm mt-1 shrink-0\" x-text=\"errandKind(e)\" data-part=\"meta\"></span>\n\
+                        <span x-show=\"e.age\" class=\"text-sm opacity-60 mt-0.5 ml-auto shrink-0\" x-text=\"e.age\" data-part=\"meta\"></span>\n\
                       </div>\n\
                       <div x-show=\"errandBody(e)\" class=\"text-base whitespace-pre-line\" x-text=\"errandBody(e)\" data-part=\"summary\"></div>\n\
                       <div class=\"flex items-center gap-x-3 gap-y-1 flex-wrap font-mono text-sm opacity-60\" data-part=\"meta\">\n\
@@ -162853,8 +163290,10 @@ window.StageErrands = {\n\
                         <a x-show=\"e.run\" :href=\"errandScriptUrl(e)\" target=\"_blank\" rel=\"noopener\" data-part=\"links\"\n\
                            class=\"inline-flex items-center gap-1.5 min-w-0 link link-hover\">\n\
                           <i class=\"ph ph-file-code shrink-0\"></i><span class=\"truncate\" x-text=\"errandScriptPath(e)\"></span></a>\n\
-                        <span x-show=\"e.dest\" class=\"inline-flex items-center gap-1.5 min-w-0\">\n\
-                          <i class=\"ph ph-tray-arrow-down shrink-0\"></i><span class=\"truncate\" x-text=\"e.dest\"></span></span>\n\
+\n\
+                        <button x-show=\"e.dest\" type=\"button\" @click=\"aim(e.dest)\" :disabled=\"errandIsRead(e)\" data-title-tip=\"Send to this folder\" data-at=\"errand-aim\"\n\
+                                class=\"inline-flex items-center gap-1.5 min-w-0 pointer-coarse:min-h-9 enabled:cursor-pointer enabled:hover:text-primary\">\n\
+                          <i class=\"ph shrink-0\" :class=\"errandIsRead(e) ? 'ph-tray-arrow-down' : 'ph-crosshair-simple'\"></i><span class=\"truncate\" x-text=\"e.dest\"></span></button>\n\
                       </div>\n\
 \n\
                       <pre x-show=\"errandByHand(e) &amp;&amp; e.scriptText\" class=\"font-mono text-sm bg-base-200 rounded p-2 max-h-96 overflow-auto whitespace-pre\" data-part=\"body\"\n\
@@ -162867,41 +163306,38 @@ window.StageErrands = {\n\
                       </div>\n\
                       <div class=\"flex items-center gap-1.5 flex-wrap\" data-part=\"actions\">\n\
                         <button x-show=\"errandIsRead(e)\" type=\"button\" @click=\"runErrand(e)\" :disabled=\"!!e.busy\"\n\
-                                class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
+                                class=\"btn btn-sm btn-ghost border border-base-300 gap-1 font-normal\">\n\
                           <i class=\"ph ph-play\"></i><span x-text=\"e.outcome ? 'Run again' : 'Run'\"></span></button>\n\
                         <button x-show=\"errandByHand(e) &amp;&amp; e.run.method !== 'courier-bookmark'\" type=\"button\" @click=\"copyErrandScript(e)\"\n\
                                 :disabled=\"!e.scriptText\"\n\
-                                class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
+                                class=\"btn btn-sm btn-ghost border border-base-300 gap-1 font-normal\">\n\
                           <i class=\"ph\" :class=\"e.copied ? 'ph-check' : 'ph-copy'\"></i><span x-text=\"e.run?.method === 'computer-use' ? 'Copy prompt' : 'Copy script'\"></span></button>\n\
                         <a x-show=\"e.run?.method === 'courier-bookmark'\" :href=\"e.url\" target=\"_blank\" rel=\"noopener\"\n\
-                           class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
+                           class=\"btn btn-sm btn-ghost border border-base-300 gap-1 font-normal\">\n\
                           <i class=\"ph ph-arrow-square-out\"></i>Open the page</a>\n\
                         <a x-show=\"e.run?.method === 'device-link'\" :href=\"e.url\" target=\"_blank\" rel=\"noopener\"\n\
-                           class=\"btn btn-xs btn-primary gap-1 font-normal\">\n\
+                           class=\"btn btn-sm btn-primary gap-1 font-normal\">\n\
                           <i class=\"ph ph-device-mobile\"></i>Open on this phone</a>\n\
                         <a x-show=\"e.run?.method === 'step-form'\" :href=\"errandFormUrl(e)\" target=\"_blank\" rel=\"noopener\"\n\
-                           class=\"btn btn-xs btn-primary gap-1 font-normal\">\n\
+                           class=\"btn btn-sm btn-primary gap-1 font-normal\">\n\
                           <i class=\"ph ph-list-checks\"></i>Open the form</a>\n\
                         <span x-show=\"errandElsewhere(e)\" class=\"inline-flex items-center gap-1.5 text-sm opacity-70\">\n\
                           <i class=\"ph\" :class=\"errandElsewhere(e)?.[0]\"></i><span x-text=\"errandElsewhere(e)?.[1]\"></span></span>\n\
-                        <button x-show=\"!errandIsRead(e)\" type=\"button\" @click=\"aim(e.dest)\"\n\
-                                class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
-                          <i class=\"ph ph-crosshair-simple\"></i>Aim here</button>\n\
                         <a x-show=\"errandTaskUrl(e)\" :href=\"errandTaskUrl(e)\" target=\"_blank\" rel=\"noopener\" data-part=\"links\"\n\
-                           class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
+                           class=\"btn btn-sm btn-ghost border border-base-300 gap-1 font-normal\">\n\
                           <i class=\"ph ph-ticket\"></i>Task</a>\n\
                       </div>\n\
                       <div class=\"flex items-center gap-1.5 flex-wrap\" data-part=\"actions\">\n\
                         <input type=\"text\" x-model=\"e.message\" :disabled=\"!!e.busy\"\n\
-                               placeholder=\"a note on closing (required to decline)\"\n\
-                               class=\"input input-xs input-bordered grow min-w-40\">\n\
+                               placeholder=\"Reason\" aria-label=\"Reason\"\n\
+                               class=\"input input-sm input-bordered text-lg sm:text-base grow min-w-40\">\n\
                         <button type=\"button\" @click=\"completeErrand(e)\"\n\
                                 :disabled=\"!!e.busy || !errandGrade(e) || errandGrade(e).level === 'red'\"\n\
-                                class=\"btn btn-xs gap-1 font-normal\"\n\
+                                class=\"btn btn-sm gap-1 font-normal\"\n\
                                 :class=\"errandGrade(e)?.level === 'green' ? 'btn-success' : 'btn-warning'\">\n\
                           <i class=\"ph ph-check\"></i><span x-text=\"errandOkLabel(e)\"></span></button>\n\
-                        <button type=\"button\" @click=\"closeErrand(e, false)\" :disabled=\"!!e.busy\"\n\
-                                class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
+                        <button type=\"button\" @click=\"closeErrand(e, false)\" :disabled=\"!!e.busy || !(e.message || '').trim()\"\n\
+                                class=\"btn btn-sm btn-ghost border border-base-300 gap-1 font-normal\">\n\
                           <i class=\"ph ph-prohibit\"></i>Decline</button>\n\
                       </div>\n\
                     </div>\n\
@@ -162911,13 +163347,13 @@ window.StageErrands = {\n\
                   <div x-show=\"pointer &amp;&amp; (errandsOpen || errands.some(x => x.run?.method === 'courier-bookmark'))\" x-cloak\n\
                        class=\"flex items-center gap-1.5 flex-wrap pt-0.5\">\n\
                     <a :href=\"pointer\" @click.prevent=\"copyPointer()\" draggable=\"true\"\n\
-                       class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\"\n\
+                       class=\"btn btn-sm btn-ghost border border-base-300 gap-1 font-normal\"\n\
                        data-title-tip=\"Drag to your bookmarks bar to install, or tap to copy it for a new bookmark's URL\">\n\
                       <i class=\"ph\" :class=\"pointerCopied ? 'ph-check' : 'ph-bookmark-simple'\"></i>Courier bookmarklet</a>\n\
                     <a href=\"https://github.com/mehrlander/web-tools/blob/main/courier/README.md\"\n\
                        target=\"_blank\" rel=\"noopener\"\n\
-                       class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
-                      <i class=\"ph ph-book-open\"></i>How it works</a>\n\
+                       class=\"btn btn-sm btn-ghost border border-base-300 gap-1 font-normal\">\n\
+                      <i class=\"ph ph-book-open\"></i>How the courier works</a>\n\
                   </div>\n\
                 </div>`,\n\
   }),\n\
@@ -163095,7 +163531,9 @@ window.StageErrands = {\n\
             }\n\
           });\n\
           const focus = this.errandFocus;\n\
-          out.sort((x, y) => (y.id === focus) - (x.id === focus));\n\
+ \n\
+          const at = (e) => Date.parse(e.createdAt) || Infinity;\n\
+          out.sort((x, y) => (y.id === focus) - (x.id === focus) || (at(x) < at(y) ? -1 : at(x) > at(y) ? 1 : 0));\n\
           this.errands = out.map(e => ({ ...e, outcome: null, grade: null, message: '', busy: false, armed: false,\n\
                                          scriptText: '', scriptErr: '', copied: false,\n\
                                          age: this.askAge(e.createdAt) }));\n\
@@ -163128,7 +163566,7 @@ window.StageErrands = {\n\
 \n\
       errandIsRead(e) { return (window.Errands?.READS || []).includes(e?.action); },\n\
  \n\
-      errandKind(e) { return e?.action || e?.run?.method || 'note'; },\n\
+      errandKind(e) { return e?.action || e?.run?.method || ''; },\n\
 \n\
 \n\
       get errandShown() {\n\
@@ -169097,7 +169535,7 @@ window.StageTransform = {\n\
 \n\
  \n\
 \n\
- \n\
+\n\
 \n\
  \n\
  \n\
@@ -169382,7 +169820,9 @@ window.StageTransform = {\n\
       dataStage.append(mainRow, pivotSplit, pivotPane);\n\
 \n\
       let tabulatorInstance = null;\n\
-      let headerFiltersVisible = true;\n\
+ \n\
+ \n\
+      let headerFiltersVisible = !(rows.length < (opts.filtersFrom || 0) && !opts.filter?.find);\n\
       const emptyColNames = profile.columns.filter(c => c.type === 'empty').map(c => c.name);\n\
  \n\
  \n\
@@ -169400,8 +169840,8 @@ window.StageTransform = {\n\
 \n\
 \n\
             columns: (columns || profile.columns.map(c => ({ field: c.name, title: c.title }))).map(c => ({\n\
-              ...c, title: esc(c.title ?? c.field), ...(rows.some(r => r?.[c.field] && typeof r[c.field] === 'object') && { sorter: 'string' }),\n\
-              headerFilter: 'input', headerFilterPlaceholder: 'Filter...', headerFilterFunc: headerMatch(c.field),\n\
+              ...(headerFiltersVisible && { minWidth: 68 }), ...c, title: esc(c.title ?? c.field), ...(rows.some(r => r?.[c.field] && typeof r[c.field] === 'object') && { sorter: 'string' }),\n\
+              headerFilter: 'input', headerFilterPlaceholder: 'Filter', headerFilterFunc: headerMatch(c.field),\n\
             })),\n\
             nestedFieldSeparator: false,\n\
             ...(opts.filter?.col && opts.filter?.find ? {\n\
@@ -169422,6 +169862,7 @@ window.StageTransform = {\n\
             : new Tabulator(tableTarget, config);\n\
           tableTarget.__tabulator = tabulatorInstance;\n\
           tableTarget.tabulator = tabulatorInstance;\n\
+          if (!headerFiltersVisible) tabulatorInstance.on?.('tableBuilt', () => setHeaderFilters(headerFiltersVisible));\n\
         } catch (e) {\n\
           tableTarget.innerHTML = `<div class=\"p-4 text-error font-mono text-xs\">Error building table: ${esc(e.message)}</div>`;\n\
         }\n\
@@ -174399,8 +174840,14 @@ window.StageTransform = {\n\
 \n\
 \n\
 \n\
-    const leafLabel = (c, n, maxW, two) => {\n\
-      const full = o.label(n), fits = t => c.measureText(t).width <= maxW;\n\
+\n\
+    const leafLabel = (c, n, maxW, max) => {\n\
+      const full = o.label(n), fits = t => c.measureText(t).width <= maxW, two = max > 1;\n\
+      if (max > 2 && o.breakAt && !fits(full)) {\n\
+        const parts = full.split(o.breakAt).map((p, i, all) => (i < all.length - 1 ? p + o.breakAt : p)), out = [];\n\
+        for (const p of parts) out.length && fits(out.at(-1) + p) ? out.push(out.pop() + p) : out.push(p);\n\
+        if (out.length <= max && out.every(fits)) return out;\n\
+      }\n\
       if (two && o.breakAt && !fits(full))\n\
         for (let i = full.lastIndexOf(o.breakAt); i > 0; i = full.lastIndexOf(o.breakAt, i - 1))\n\
           if (i < full.length - 2 && fits(full.slice(0, i + 1)) && fits(full.slice(i + 1))) return [full.slice(0, i + 1), full.slice(i + 1)];\n\
@@ -174417,7 +174864,7 @@ window.StageTransform = {\n\
       const rest = full.slice(at);\n\
       for (let k = at - 2; k >= 0; k--) if (fits(full.slice(0, k) + '…' + rest)) return full.slice(0, k) + '…' + rest;\n\
       const cut = fitText(c, full[0] + '…' + rest, maxW);\n\
-      return cut.length > 5 ? cut : fitText(c, rest, maxW);\n\
+      return cut.length > 5 ? cut : fitText(c, '…' + rest, maxW);\n\
     };\n\
 \n\
     function drawLeaf(c, op) {\n\
@@ -174442,11 +174889,18 @@ window.StageTransform = {\n\
       if (bands?.length > 1) {\n\
         c.save();\n\
         c.clip();\n\
-        let at = bands[0].share;\n\
-        for (const b of bands.slice(1)) {\n\
-          fill(tone(b.color));\n\
-          if (w >= h) c.fillRect(x + w * at, y, w * b.share + 1, h); else c.fillRect(x, y + h * at, w, h * b.share + 1);\n\
+        let at = 0;\n\
+ \n\
+        for (const b of bands) {\n\
+          const t = tone(b.color), [bx, by, bw, bh] = w >= h ? [x + w * at, y, w * b.share, h] : [x, y + h * at, w, h * b.share];\n\
+          if (at) { fill(t); c.fillRect(bx, by, bw + (w >= h ? 1 : 0), bh + (w >= h ? 0 : 1)); }\n\
           at += b.share;\n\
+          if (!b.note || w < 90 || h < 90 || bh < 18) continue;\n\
+          c.fillStyle = t.ink;\n\
+          c.globalAlpha = 0.78;\n\
+          c.font = '11px system-ui, sans-serif';\n\
+          if (c.measureText(b.note).width <= bw - 10) c.fillText(b.note, bx + 5, by + 10);\n\
+          c.globalAlpha = 1;\n\
         }\n\
         c.restore();\n\
       }\n\
@@ -174462,7 +174916,7 @@ window.StageTransform = {\n\
         c.textAlign = 'center';\n\
         c.fillStyle = t.ink;\n\
         c.font = '600 12.5px system-ui, sans-serif';\n\
-        const lines = leafLabel(c, n, w - 14, h >= 62), top = y + h / 2 - 7 * lines.length;\n\
+        const lines = leafLabel(c, n, w - 14, h >= 62 ? Math.floor((h - 30) / 15) : 1), top = y + h / 2 - 7 * lines.length;\n\
         lines.forEach((t, i) => c.fillText(t, x + w / 2, top + 15 * i));\n\
         c.globalAlpha = 0.78;\n\
         c.font = '11px system-ui, sans-serif';\n\
@@ -174472,9 +174926,10 @@ window.StageTransform = {\n\
       } else if (w >= 36 && h >= 13) {\n\
         c.fillStyle = t.ink;\n\
         c.font = '600 10.5px system-ui, sans-serif';\n\
-        const lines = leafLabel(c, n, w - 8, h >= 38);\n\
+ \n\
+        const lines = leafLabel(c, n, w - 8, Math.max(1, Math.floor((h - 2) / 12)));\n\
         lines.forEach((t, i) => t && c.fillText(t, x + 4, y + (h >= 26 ? 10 : h / 2) + 0.5 + 12 * i));\n\
-        if (h >= 26) {\n\
+        if (h >= 14 + 12 * lines.length) {\n\
           c.globalAlpha = 0.75;\n\
           c.font = '10px system-ui, sans-serif';\n\
           c.fillText(fitText(c, sub, w - 8), x + 4, y + 10 + 12 * lines.length);\n\
@@ -175771,10 +176226,6 @@ window.StageTransform = {\n\
   "lib/kits/usage-readings.js": "\n\
 \n\
 \n\
- \n\
-\n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -175784,12 +176235,20 @@ window.StageTransform = {\n\
 \n\
 \n\
 \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
 \n\
 \n\
  \n\
  \n\
+ \n\
 \n\
 \n\
+\n\
+ \n\
 \n\
  \n\
 \n\
@@ -175914,6 +176373,7 @@ window.StageTransform = {\n\
       parts, cost: parts.read + parts.reload + parts.write + parts.output,\n\
       unpriced: [...unpriced].sort(),\n\
       steps: prompts.map((p) => num(p.steps)), calls,\n\
+      earlier: e.earlier ? session(e.earlier, now).cost : 0,\n\
       reloads, unlisted: listed || !reloadCount ? null : { n: reloadCount, cost: parts.reload },\n\
       continue: cont, compactions,\n\
     };\n\
@@ -175928,9 +176388,34 @@ window.StageTransform = {\n\
     return (before * t.read / 1e6 + t.fixed) / ((before - t.after) * t.read / 1e6);\n\
   }\n\
 \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+  function since(e, t) {\n\
+    if (!e || typeof e !== 'object' || !((time(e.last_step_at) ?? time(e.day)) >= t)) return null;\n\
+    const prompts = Array.isArray(e.prompts) ? e.prompts : [], listed = Array.isArray(e.idle_reloads) ? e.idle_reloads : [];\n\
+ \n\
+    const under = (r) => { let i = prompts.length - 1; while (i > 0 && !(time(prompts[i].at) <= time(r.at))) i--; return i; };\n\
+    const owner = listed.map(under);\n\
+    const last = prompts.map((p) => time(p.at) ?? 0);\n\
+    listed.forEach((r, i) => { if (owner[i] >= 0) last[owner[i]] = Math.max(last[owner[i]], time(r.at) ?? 0); });\n\
+    if (last.length) last[last.length - 1] = Math.max(last.at(-1), time(e.last_step_at) ?? 0);\n\
+    const early = prompts.filter((p, i) => last[i] >= t && time(p.at) < t);\n\
+ \n\
+    const before = String(e.day || '') < new Date(t).toISOString().slice(0, 10);\n\
+    return { ...e, prompts: prompts.filter((p, i) => last[i] >= t),\n\
+             idle_reloads: Array.isArray(e.idle_reloads) ? listed.filter((r, i) => owner[i] < 0 || last[owner[i]] >= t) : e.idle_reloads,\n\
+             compactions: Array.isArray(e.compactions) ? e.compactions.filter((c) => time(c?.at) >= t) : e.compactions,\n\
+             earlier: { prompts: early, unowned: before ? e.unowned : null } };\n\
+  }\n\
+\n\
   function fold(extracts, opts = {}) {\n\
     const now = Number.isFinite(opts.now) ? opts.now : Date.now();\n\
-    const sessions = (Array.isArray(extracts) ? extracts : []).filter((e) => e && typeof e === 'object').map((e) => session(e, now));\n\
+    const from = Number.isFinite(opts.since) ? opts.since : null;\n\
+    const sessions = (Array.isArray(extracts) ? extracts : []).map((e) => (from == null ? e : since(e, from))).filter((e) => e && typeof e === 'object').map((e) => session(e, now));\n\
 \n\
 \n\
     const total = { read: 0, reload: 0, write: 0, output: 0 };\n\
@@ -175946,7 +176431,8 @@ window.StageTransform = {\n\
       parts: total, total: total.read + total.reload + total.write + total.output,\n\
       rows: spendRows, max: spendRows.length ? spendRows[0].cost : 0,\n\
       unpriced: [...unpriced].map(([model, n]) => ({ model, sessions: n })).sort((a, b) => b.sessions - a.sessions || a.model.localeCompare(b.model)),\n\
-      sessions: sessions.length, from: days[0] || '', to: lasts.length ? new Date(Math.max(...lasts)).toISOString() : '',\n\
+      earlier: sessions.reduce((a, s) => a + s.earlier, 0),\n\
+      sessions: sessions.length, from: from != null && days.length && time(days[0]) < from ? new Date(from).toISOString() : days[0] || '', to: lasts.length ? new Date(Math.max(...lasts)).toISOString() : '',\n\
     };\n\
 \n\
  \n\
@@ -176005,7 +176491,7 @@ window.StageTransform = {\n\
     return { now, sessions, spend, calls, reloads, continue: cont, compactions };\n\
   }\n\
 \n\
-  window.UsageReadings = { fold, session, breakEven };\n\
+  window.UsageReadings = { fold, session, since, breakEven };\n\
 })();\n\
 ",
   "lib/kits/user-calls.js": " \n\
