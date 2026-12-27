@@ -85,15 +85,9 @@ test('pathUrl builds a path inside the repo, tree or blob by extension', () => {
   assert.equal(GL.pathUrl('me/r', '/'), '');
 });
 
-test('url() picks one destination out of the same list', () => {
-  assert.equal(GL.url('me/r', 'prs'), 'https://github.com/me/r/pulls');
-  assert.equal(GL.url('me/r', 'tracker', { tracker: 'tasks' }), '', 'the retired row is gone');
-  assert.equal(GL.url('me/r', 'nope'), '');
-});
-
 test('a ref that is the default branch does not reach the commits row', () => {
-  assert.equal(GL.url('me/r', 'commits', { ref: 'claude/x' }), 'https://github.com/me/r/commits');
-  assert.equal(GL.url('me/r', 'commits', { ref: 'main', defaultRef: 'main' }),
+  assert.equal(urlOf(GL.rows('me/r', { ref: 'claude/x' }), 'commits'), 'https://github.com/me/r/commits');
+  assert.equal(urlOf(GL.rows('me/r', { ref: 'main', defaultRef: 'main' }), 'commits'),
     'https://github.com/me/r/commits');
 });
 

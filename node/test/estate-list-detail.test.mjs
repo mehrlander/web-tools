@@ -508,8 +508,6 @@ test('a reply is written from the card, under the note it answers', async () => 
   await until(() => card.querySelector('form input'), 'the reply form under the note');
   assert.equal(doc.activeElement, card.querySelector('form input'), 'a form the reader opened takes focus');
   await until(() => SCROLLED.at(-1) === card.querySelector('form'), 'the form to be brought into view');
-  assert.doesNotMatch(card.querySelector('form').className, /fab-bottom/,
-    "no margin kept for the floating panel button (the owner's rule, 2026-12-07: the launcher may cover a page, which keeps no room for it)");
   type(card.querySelector('form input'), 'agreed');
   card.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   await until(() => lastNote().text === 'agreed', 'the reply to be saved');

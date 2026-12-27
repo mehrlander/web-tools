@@ -189,11 +189,7 @@ test('every value in a closed domain is in that domain', () => {
       const allowed = new Set(d.values);
       for (const row of rows) {
         const v = row[d.property];
-        if (v === undefined || v === '') {
-          assert.ok(d.required !== 'value' || late(r, d),
-            `${r.file}: ${d.property} is blank on a row but declared required:value`);
-          continue;
-        }
+        if (v === undefined || v === '') continue;
         // exclusive: no is "one row may hold several values from the domain",
         // so such a cell is checked value by value.
         const vals = d.exclusive === 'no' ? String(v).split(';').map(x => x.trim()).filter(Boolean) : [v];

@@ -302,10 +302,6 @@ test('a deck subject retargets the drawer without pretending to be a frame', asy
     assert.equal(d.ref, 'claude/some-branch', 'at the ref the deck is reading it');
     assert.equal(d.subjectRoute, 'deck');
     assert.equal(d.subjectFramed, false, 'there is no frame, and nothing should look for one');
-    // The annotator is NOT blind: the slide is in this document, so a note
-    // lands on the thing being described. `viaToss && !subjectReached` used to
-    // say otherwise, which is the bug this flag exists to fix.
-    assert.equal(d.annBlind, false);
     // And the fab fills in the app, since it recorded its own page before any
     // subject arrived and the announcer should not have to know what it is
     // inside of.
@@ -323,7 +319,6 @@ test('a framed subject still reads as framed', async () => {
   const d = Alpine.$data(el);
   try {
     assert.equal(d.subjectFramed, true);
-    assert.equal(d.annBlind, true, 'a frame not yet reached is exactly what the warning is for');
   } finally {
     window.__tossSubject = null; window.__tossFrame = null;
     window.dispatchEvent(new window.CustomEvent('toss-subject'));
@@ -479,17 +474,6 @@ test('the picker is handed a real component, not Alpine\'s scope proxy', async (
   } finally { window.GH = was; }
 });
 
-test('the drawer template carries no backtick, being a template literal', () => {
-  // The first attempt at the fix above put backticks in a comment inside the
-  // template, which ends the JS string and took the whole component out with a
-  // SyntaxError at load. Cheap to assert, and it fails loudly rather than as a
-  // blank page.
-  const d = Alpine.$data(doc.getElementById('f'));
-  assert.ok(typeof d.template === 'string' && d.template.length > 1000);
-  assert.ok(!d.template.includes('\u0060'), 'no backtick survived into the template');
-});
-
-
 // ── the compare bar ─────────────────────────────────────────────────────────
 //
 // The sidebar already owned WHICH version. From 2026-08-14 it owns the second
@@ -622,18 +606,6 @@ test('a ref pick over a deck slide is handed to the deck, not to the address bar
     window.__tossSubject = null;
     window.dispatchEvent(new window.CustomEvent('toss-subject'));
   }
-});
-
-test('the address grammar splits three ways, and refuses what is not one', async () => {
-  const d = Alpine.$data(doc.getElementById('f'));
-  const a = d._addrParts('mehrlander/web-tools@claude/b:app/index.html');
-  assert.equal(a.repo, 'mehrlander/web-tools');
-  assert.equal(a.ref, 'claude/b', 'a slashed ref is the normal case here');
-  assert.equal(a.path, 'app/index.html');
-  assert.equal(d._addrParts('mehrlander/web-tools:README.md').ref, '',
-    'no @ref means the default branch, which is a real answer');
-  assert.equal(d._addrParts('nonsense'), null);
-  assert.equal(d._addrParts(''), null);
 });
 
 // ── The fab loads what the fab mounts ───────────────────────────────────────

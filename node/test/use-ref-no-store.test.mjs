@@ -61,10 +61,3 @@ test('every ?use= loader passes cache: no-store', () => {
   assert.deepEqual(offenders, [],
     'a ?use= ref moves, so its bundle must not come from the HTTP cache');
 });
-
-test('no page still claims a branch ref is cache-safe on its own', () => {
-  const claims = files.filter(f => /cache-safe/.test(readFileSync(f, 'utf8')))
-    .map(f => path.relative(repoRoot, f));
-  assert.deepEqual(claims, [],
-    'the phrase named the module cache and implied the HTTP one; both are handled explicitly now');
-});

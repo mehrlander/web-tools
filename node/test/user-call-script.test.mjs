@@ -316,10 +316,6 @@ test('add writes the call to main, whatever branch the checkout is on, and leave
 
   const listed = run(dir, ['list', '2708d02c']);
   assert.equal(listed.stdout, '2708d02c-close-nine-prs: Close nine PRs?\n');
-  const closed = run(dir, ['close', '2708d02c-close-nine-prs', 'Close all']);
-  assert.equal(closed.status, 0, closed.stderr);
-  assert.equal(JSON.parse(onMain(dir, 'closed/2708d02c-close-nine-prs.json')).closed.answer, 'Close all');
-  assert.equal(run(dir, ['list']).stdout, '', 'a closed call is no longer listed');
 });
 
 test('answers prints the notes on the call after its answers, at any repo or ref, and list is unchanged', () => {
@@ -413,7 +409,8 @@ test('close moves the call and its answers into closed/, and the store still rea
   assert.equal(run(dir, ['add'], JSON.stringify(NEW)).status, 0);
   const r = run(dir, ['close', id, 'Close all']);
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(JSON.parse(onMain(dir, `closed/${id}.json`)).closed.answer, 'Close all');
+  const closed = JSON.parse(onMain(dir, `closed/${id}.json`));
+  assert.deepEqual([closed.status, closed.closed.answer], ['closed', 'Close all']);
   assert.ok(onMain(dir, `closed/${id}.answers.jsonl`).includes('Good cuts.'), 'the answers move beside it');
   const live = git(dir, 'ls-tree', '--name-only', 'origin/main', 'user-calls/');
   assert.ok(!live.includes(`user-calls/${id}.json`) && !live.includes(`user-calls/${id}.answers.jsonl`), live);
