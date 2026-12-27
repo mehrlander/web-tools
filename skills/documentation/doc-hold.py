@@ -1741,6 +1741,8 @@ def cmd_decisions(argv, store_dir):
     store = HoldStore(store_dir)
     rows = store.decisions(rid)
     rel = json.loads(store.read(f"{rid}.json") or "null")
+    if rel is None and not (store.converted and PR.resolve(rid, *store.state[:2])):
+        sys.exit(f"doc-hold: no hold {rid} on main")
     for row in rows:
         print("\n".join(UC.answer_lines(row, rel)))
     if not rows:

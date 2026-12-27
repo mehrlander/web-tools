@@ -204,6 +204,8 @@ test('old ids and numbers name the same records, and one that names several docu
     assert.match(s.ok('closure', '2-1', 'm-two-bbbbbb'), /matter 2: m-two-bbbbbb/);
     s.no(/proposition 3 holds no wording yet/, 'apply', '3', ...HERE(s));
     s.no(/no hold 9-1 on main/, 'apply', '9-1', ...HERE(s));
+    s.no(/no hold 9-1 on main/, 'decisions', '9-1');
+    assert.match(s.ok('decisions', '3'), /no decisions for 3/, 'a proposition with no wording has none');
     s.ok('apply', '2', ...HERE(s));
     assert.match(s.guide(), /Alpha line here[^]*Beta line, plainly[^]*Gamma line here/, 'the converted decision applies the edit it confirmed alone');
   } finally { s.done(); }
