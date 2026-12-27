@@ -90,6 +90,23 @@ test('discover finds titled files only, leaves out the built-ins and the lists r
   assert.match(found.unread[0].error, /could not be parsed/);
 });
 
+test('a search over every list holds the prompts and the questions, each naming where it opens, and the finds stay out', async () => {
+  const asked = { session: 'd2c10576', created_at: '2026-12-26T23:52:55.134Z' };
+  const reg = registry({
+    'lists/aphorisms.json': json({ title: 'Aphorisms', items: [{ id: 'l1', text: 'a', ...asked }] }),
+    'lists/finds.json': json({ title: 'Finds', items: [] }),
+    'lists/prompts.json': json({ title: 'Prompts', items: [{ text: 'move the button', ...asked }, { text: 'no time kept' }] }),
+    'lists/questions.json': json({ title: 'Questions', items: [] }),
+  });
+  assert.deepEqual((await L.discover(reg)).map(l => l.title), ['Aphorisms'], 'the Lists view draws neither');
+  const made = (await L.all(() => reg, 'me/registry', 'me/registry')).filter(l => !l.builtIn);
+  assert.deepEqual(made.map(l => [l.title, L.floorOf(l)]), [['Aphorisms', ''], ['Prompts', 'prompts'], ['Questions', 'questions']]);
+  const [own, prompts] = made;
+  assert.deepEqual(L.turnOf(prompts, prompts.items[0]), { view: 'sessions', item: 'd2c10576', itemtab: 'turns', at: asked.created_at });
+  assert.equal(L.turnOf(prompts, prompts.items[1]), null);
+  assert.equal(L.turnOf(own, own.items[0]), null, 'an item of a list the Lists view draws opens there');
+});
+
 test('a list file that cannot be read is named with its reason and noted, and a folder that reads whole names none', async () => {
   const files = { 'lists/a.json': json({ title: 'A', items: [] }), 'lists/b.json': json({ title: 'B', items: [] }) };
   const noted = [];

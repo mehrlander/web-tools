@@ -20965,7 +20965,9 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
               <div class=\"relative bg-base-200/40 border-b border-base-300 aspect-[16/10] overflow-hidden\" data-part=\"body\">\n\
                 <a :href=\"p.href\" x-show=\"p.view==='shot'\" class=\"block w-full h-full\">\n\
-                  <img :src=\"p.thumb\" :alt=\"p.label\" loading=\"lazy\"\n\
+\n\
+\n\
+                  <img :src=\"p.thumb || null\" :alt=\"p.label\" loading=\"lazy\"\n\
                        class=\"w-full h-full object-cover object-top\"\n\
                        @error=\"p.shotMissing = true; p.shotWhy = 'failed'\" x-show=\"!p.shotMissing\">\n\
                   <div x-show=\"p.shotMissing\"\n\
@@ -54242,6 +54244,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
+\n\
+\n\
  \n\
 \n\
 \n\
@@ -54391,7 +54395,7 @@ document.addEventListener('alpine:init', function () {\n\
       { ex: '@', about: 'walk repo, then folder, then file' },\n\
       { ex: 'h:', about: 'house policies by name; policy: too' },\n\
       { ex: 'skill:', about: 'every skill, narrowed by what follows; also agent:, inquiry:, call:' },\n\
-      { ex: 'list:', about: 'every list in the Lists view, narrowed by title, then by item text' },\n\
+      { ex: 'list:', about: 'every list in the Lists view, and your prompts and questions, narrowed by title, then by item text' },\n\
       { ex: '+', about: 'add an idea to the Jot list' },\n\
       { ex: 'owner/repo:path', about: 'a pasted address opens the file or branch' },\n\
       { ex: '3485aecb', about: 'a session id, Codex thread id or claude.ai link opens that session' },\n\
@@ -54405,7 +54409,7 @@ document.addEventListener('alpine:init', function () {\n\
     const GROUPS = [\n\
       { id: 'repos', title: 'Repos', icon: 'ph-folder', about: 'estate repositories by name; opens one in the sidebar' },\n\
       { id: 'views', title: 'Views', icon: 'ph-square', about: 'the app\\'s views by name' },\n\
-      { id: 'lists', title: 'Lists', icon: 'ph-list-bullets', about: 'the Lists view\\'s lists by title, then their items by text; opens the list' },\n\
+      { id: 'lists', title: 'Lists', icon: 'ph-list-bullets', about: 'the Lists view\\'s lists by title, then their items by text, your prompts and questions among them; opens the list, or the turn a prompt was sent in' },\n\
       { id: 'policies', title: 'Policies', icon: 'ph-tree-structure', about: 'house policies by name or title; opens the Map\\'s Policy tab' },\n\
     ];\n\
     const TAIL_GROUPS = [\n\
@@ -54647,9 +54651,9 @@ document.addEventListener('alpine:init', function () {\n\
         this.rev_++;\n\
       },\n\
 \n\
- \n\
- \n\
- \n\
+\n\
+\n\
+\n\
 \n\
  \n\
       async ensureLists() {\n\
@@ -55004,11 +55008,11 @@ document.addEventListener('alpine:init', function () {\n\
           const listRow = (l) => ({\n\
             key: 'l:' + l.repo + ':' + l.path, icon: 'ph-' + l.icon, label: l.title,\n\
             sub: window.plural(l.items.length, 'item'),\n\
-            kind: 'list', tab: listTab(l),\n\
+            kind: 'list', tab: listTab(l), floor: window.Lists.floorOf(l),\n\
           });\n\
           const itemRow = ({ l, it, text }) => ({\n\
-            key: 'li:' + l.repo + ':' + l.path + ':' + (it.id ?? text), icon: 'ph-' + l.icon,\n\
-            label: text, sub: l.title, kind: 'list', tab: listTab(l),\n\
+            key: 'li:' + l.repo + ':' + l.path + ':' + (it.id ?? it.created_at ?? text), icon: 'ph-' + l.icon,\n\
+            label: text, sub: l.title, kind: 'list', tab: listTab(l), floor: window.Lists.floorOf(l), turn: window.Lists.turnOf(l, it),\n\
           });\n\
           return { rows: [...lists.map(listRow), ...items.slice(0, CAP).map(itemRow)], total: lists.length + items.length };\n\
         };\n\
@@ -55462,6 +55466,12 @@ document.addEventListener('alpine:init', function () {\n\
         else if (r.kind === 'policy') S?.goPolicy?.(r.id);\n\
         else if (r.kind === 'policies-tab') { S?.goMap?.('policy'); if (r.frag) this.seedView(r.frag); }\n\
         else if (r.kind === 'view-seed') { r.vp.go(S); if (r.frag) this.seedView(r.frag); }\n\
+        else if (r.kind === 'list' && r.turn) {\n\
+\n\
+          const use = new URLSearchParams(location.search).get('use');\n\
+          S?.openLinkRoute?.({ kind: 'app', here: true, href: '?' + new URLSearchParams({ ...r.turn, ...(use && { use }) }) });\n\
+        }\n\
+        else if (r.kind === 'list' && r.floor) S?._fabData?.()?.openFloor?.(r.floor);\n\
         else if (r.kind === 'list') S?.goLists?.(r.tab);\n\
         else if (r.kind === 'branch') {\n\
           document.dispatchEvent(new CustomEvent('web-tools:open-branch-detail',\n\
@@ -112088,6 +112098,7 @@ window.FabSearch = {\n\
  \n\
  \n\
 \n\
+ \n\
       async _fsListsRead(token) {\n\
         const got = this._floorLists;\n\
         if (got && (!got.unread || Date.now() - this._floorListsAt < 60000)) return got;\n\
@@ -112105,13 +112116,14 @@ window.FabSearch = {\n\
         const lists = await this._fsListsRead(token), left = window.GH.leftOut(lists.unread), ql = q.toLowerCase(), rows = [];\n\
         for (const l of lists) if (String(l.title || '').toLowerCase().includes(ql)) {\n\
           rows.push({ key: 'l:' + l.repo + ':' + l.path, kind: 'list', tab: this._fsListTab(l), icon: 'ph-' + (l.icon || 'list-bullets'), tint: 'text-success',\n\
-                      label: l.title, sub: (l.items || []).length + ' items', tip: 'Opens the list in the Lists view above' });\n\
+                      label: l.title, sub: (l.items || []).length + ' items', floor: window.Lists.floorOf(l), tip: window.Lists.floorOf(l) ? 'Opens the list here in the panel' : 'Opens the list in the Lists view above' });\n\
         }\n\
         for (const l of lists) for (const it of (l.items || [])) {\n\
           const text = String(it.text || it.title || ''), name = window.Lists.itemName(it);\n\
           if (![text, name].some(s => s.toLowerCase().includes(ql))) continue;\n\
-          rows.push({ key: 'li:' + l.path + ':' + (it.id || text.slice(0, 40)), kind: 'list', tab: this._fsListTab(l), icon: 'ph-dot-outline', tint: 'text-base-content/50',\n\
-                      label: text.replace(/\\s+/g, ' ').slice(0, 140), sub: l.title, tip: 'Opens ' + l.title + ' in the Lists view above' });\n\
+          const turn = window.Lists.turnOf(l, it);\n\
+          rows.push({ key: 'li:' + l.path + ':' + (it.id || it.created_at || text.slice(0, 40)), kind: 'list', turn, tab: this._fsListTab(l), icon: 'ph-dot-outline', tint: 'text-base-content/50',\n\
+                      label: text.replace(/\\s+/g, ' ').slice(0, 140), sub: l.title, tip: turn ? 'Opens the turn in its session above' : 'Opens ' + l.title + ' in the Lists view above' });\n\
         }\n\
         return { rows: rows.slice(0, cap), total: rows.length, note: left?.text, noteTip: left?.tip };\n\
       },\n\
@@ -112146,7 +112158,7 @@ window.FabSearch = {\n\
       },\n\
 \n\
 \n\
-\n\
+ \n\
  \n\
       async floorSearchGo(h) {\n\
         if (!h) return;\n\
@@ -112164,6 +112176,8 @@ window.FabSearch = {\n\
           return;\n\
         }\n\
         if (h.kind === 'policy') return this._floorSearchApp({ view: 'map', tab: 'policy', h: h.id });\n\
+        if (h.kind === 'list' && h.turn) return this._floorSearchApp(h.turn);\n\
+        if (h.kind === 'list' && h.floor) return this.openFloor(h.floor);\n\
         if (h.kind === 'list') return this._floorSearchApp({ view: 'lists', tab: h.tab });\n\
         if (h.kind === 'pr') {\n\
           if (this._appRouter()) { document.dispatchEvent(new CustomEvent('web-tools:open-branch-detail', { detail: { repo: h.repo, name: h.head } })); return; }\n\
@@ -123734,7 +123748,16 @@ window.FabTuck = {\n\
  \n\
  \n\
 \n\
+\n\
+\n\
   const ELSEWHERE = { 'lists/finds.json': 'floor:finds', 'lists/questions.json': 'floor:questions', 'lists/prompts.json': 'floor:prompts' };\n\
+  const SEARCHED = ['lists/questions.json', 'lists/prompts.json'];\n\
+\n\
+\n\
+ \n\
+  const floorOf = (l) => (ELSEWHERE[l?.path] || '').replace(/^floor:/, '');\n\
+  const turnOf = (l, it) => (floorOf(l) && it?.session && it.created_at\n\
+    ? { view: 'sessions', item: String(it.session), itemtab: 'turns', at: String(it.created_at) } : null);\n\
 \n\
  \n\
 \n\
@@ -124009,16 +124032,17 @@ window.FabTuck = {\n\
 \n\
  \n\
  \n\
-\n\
+ \n\
+ \n\
   const WHERE = 'kits/lists.js';\n\
   const byTitle = (a, b) => a.title.localeCompare(b.title);\n\
   const naming = (lists, unread) => (unread.length ? Object.assign(lists, { unread }) : lists);\n\
-  async function discover(reg) {\n\
+  async function discover(reg, also = []) {\n\
     const entries = await window.GH.found(reg.req('contents/' + DIR, window.GH.FRESH), []);\n\
     const paths = (Array.isArray(entries) ? entries : [])\n\
       .filter(e => e && e.type === 'file' && /\\.json$/.test(e.name || ''))\n\
       .map(e => DIR + '/' + e.name)\n\
-      .filter(p => !isBuiltIn(p) && !Object.hasOwn(ELSEWHERE, p));\n\
+      .filter(p => !isBuiltIn(p) && (!Object.hasOwn(ELSEWHERE, p) || also.includes(p)));\n\
     const { got, unread } = await window.GH.readEach(paths, async (path) => {\n\
       const { header, items, text } = await read(reg, path);\n\
       return isList({ ...header, items }) ? { ...describe(path, header), header, items, text } : null;\n\
@@ -124027,9 +124051,9 @@ window.FabTuck = {\n\
   }\n\
  \n\
  \n\
-  async function created(homes) {\n\
+  async function created(homes, also) {\n\
     const { got, unread } = await window.GH.readEach(homes, async ([reg, repo]) => {\n\
-      const lists = await discover(reg);\n\
+      const lists = await discover(reg, also);\n\
       return { lists: lists.map(l => ({ ...l, repo })), unread: lists.unread || [] };\n\
     }, { where: WHERE, what: 'folder', id: ([, repo]) => 'lists in ' + repo.split('/').pop() });\n\
     return naming(got.flatMap(h => h.lists).sort(byTitle), [...unread, ...got.flatMap(h => h.unread)]);\n\
@@ -124037,14 +124061,13 @@ window.FabTuck = {\n\
 \n\
  \n\
 \n\
-\n\
   async function all(gh, reg, hub) {\n\
     const [own, made] = await Promise.all([\n\
       window.GH.readEach(BUILT_IN, async (b) => {\n\
         const { header, items } = await read(gh(reg), b.path);\n\
         return { ...describe(b.path, header), items, repo: reg };\n\
       }, { where: WHERE, what: 'list', id: (b) => b.path }),\n\
-      created([...new Set([reg, hub])].map(repo => [gh(repo), repo])),\n\
+      created([...new Set([reg, hub])].map(repo => [gh(repo), repo]), SEARCHED),\n\
     ]);\n\
     return naming([...own.got, ...made.map(({ text, header, ...l }) => l)], [...own.unread, ...(made.unread || [])]);\n\
   }\n\
@@ -124097,7 +124120,7 @@ window.FabTuck = {\n\
   }));\n\
 \n\
   window.Lists = { DIR, DEFAULT_ICON, CAPABILITIES, OPEN, BUILT_IN, isBuiltIn, icon, slug, pathFor,\n\
-                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
+                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, floorOf, turnOf, HITS, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
 })();\n\
 ",
   "lib/kits/load-timing.js": "\n\
@@ -151701,7 +151724,7 @@ window.ProgramTalk = {\n\
       covers: 'House policies by name and title, from the hub\\'s docs/house-policies.md.' },\n\
     { key: 'lists', label: 'Lists', icon: 'ph-list-bullets',\n\
       placeholder: 'A list\\'s title or an item\\'s words…',\n\
-      covers: 'The Lists view\\'s lists by title, then their items by text.' },\n\
+      covers: 'The Lists view\\'s lists by title, then their items by text, your prompts and questions among them.' },\n\
     { key: 'prs', label: 'Pull requests', icon: 'ph-git-pull-request',\n\
       placeholder: 'Words in a pull request\\'s title…',\n\
       covers: 'Open pull requests by title, from the hourly activity cache.' },\n\
