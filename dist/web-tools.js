@@ -38021,7 +38021,7 @@ function registerMapOverview() {\n\
       treeLegend(states, counts, lead){\n\
         const D = window.Diagram;\n\
         return `<div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 mb-2 text-sm\" data-part=\"legend\"><span class=\"max-sm:hidden text-base-content/60\">${window.esc(lead)}</span>` + states.map(s =>\n\
-          `<span class=\"inline-flex items-center gap-1.5\">${D.tile({ title: '', tone: s.tone }, {}, '!size-4 !px-0 shrink-0')}<span>${window.esc(s.n)}</span><span class=\"tabular-nums text-base-content/60\" data-state=\"${window.esc(s.k)}\">${counts[s.k] || 0}</span></span>`).join('') + '</div>';\n\
+          `<span class=\"${s.k === 'view' ? 'max-sm:hidden ' : ''}inline-flex items-center gap-1.5\">${D.tile({ title: '', tone: s.tone }, {}, '!size-4 !px-0 shrink-0')}<span>${window.esc(s.n)}</span><span class=\"tabular-nums text-base-content/60\" data-state=\"${window.esc(s.k)}\">${counts[s.k] || 0}</span></span>`).join('') + '</div>';\n\
       },\n\
 \n\
 \n\
@@ -100455,12 +100455,12 @@ return (async () => {\n\
       ? tile(g, o, 'font-medium ' + (o.headWidth || 'w-28') + ' shrink-0 !px-0 !bg-transparent !border-transparent @7xl:w-auto @7xl:!px-1.5 @7xl:!bg-neutral @7xl:!border-neutral @7xl:text-neutral-content')\n\
       : tile({ tone: 'root', ...g }, o, 'font-medium ' + low);\n\
     const leaves = o.compact ? 'flex flex-wrap gap-0.5 flex-1 min-w-0 @7xl:flex-none @7xl:flex-nowrap' : 'contents';\n\
-    const cols = groups.map(g => `<div role=\"group\" aria-label=\"${esc(g.title)}\" data-part=\"group\" class=\"flex ${o.compact ? 'items-start gap-1.5' : 'flex-wrap items-center gap-1' + (o.words ? ' gap-y-0.5' : '')} min-w-0 @7xl:flex-col @7xl:flex-nowrap @7xl:items-stretch @7xl:gap-1 ${onBus}\">`\n\
+    const cols = groups.map(g => `<div role=\"group\" aria-label=\"${esc(g.title)}\" data-part=\"group\" class=\"flex ${o.compact ? 'items-start gap-1.5' : 'flex-wrap items-center gap-1' + (o.words ? ' gap-y-px' : '')} min-w-0 @7xl:flex-col @7xl:flex-nowrap @7xl:items-stretch @7xl:gap-1 ${onBus}\">`\n\
       + head(g)\n\
-      + `<div class=\"${leaves} @7xl:flex @7xl:flex-col @7xl:gap-1 @7xl:ml-3 @7xl:pl-2 @7xl:min-w-0\">${(g.children || []).map(l => tile(l, { ...o, small: o.compact }, (o.words ? '@max-7xl:[&>i:first-child]:hidden @max-7xl:!px-1 ' : '') + onRail + (o.compact ? '' : ' ' + low) + (l.within ? ' @7xl:ml-5 @7xl:!w-[calc(100%-1.25rem)] @7xl:before:!-left-7 @7xl:before:!w-7 @7xl:after:!-left-7' : ''))).join('')}</div></div>`).join('');\n\
+      + `<div class=\"${leaves} @7xl:flex @7xl:flex-col @7xl:gap-1 @7xl:ml-3 @7xl:pl-2 @7xl:min-w-0\">${(g.children || []).map(l => tile(l, { ...o, small: o.compact }, (o.words ? '@max-7xl:[&>i:first-child]:hidden ' : '') + onRail + (o.compact ? '' : ' ' + low) + (l.within ? ' @7xl:ml-5 @7xl:!w-[calc(100%-1.25rem)] @7xl:before:!-left-7 @7xl:before:!w-7 @7xl:after:!-left-7' : ''))).join('')}</div></div>`).join('');\n\
     return `<div class=\"@container\" role=\"group\"${o.label ? ` aria-label=\"${esc(o.label)}\"` : ''}>`\n\
       + `<div class=\"hidden @7xl:flex flex-col items-center\">${tile({ tone: 'root', ...tree, children: null }, o, 'font-semibold px-3' + (tree.key == null ? ' !bg-transparent !border-transparent !text-base-content' : ''))}<span class=\"h-3 w-px ${LINE}\"></span></div>`\n\
-      + `<div class=\"flex flex-col ${o.words ? 'gap-0.5' : o.compact ? 'gap-1' : 'gap-2'} @7xl:grid @7xl:grid-flow-col @7xl:auto-cols-fr @7xl:gap-0 @7xl:items-start\">${cols}</div></div>`;\n\
+      + `<div class=\"flex flex-col ${o.words ? 'gap-px' : o.compact ? 'gap-1' : 'gap-2'} @7xl:grid @7xl:grid-flow-col @7xl:auto-cols-fr @7xl:gap-0 @7xl:items-start\">${cols}</div></div>`;\n\
   };\n\
 \n\
   window.Diagram = { TONES, esc, wrap, boxHeight, box, elbow, rail, org, flow, chain, layers, rows, find, step, keyAt, tile, tiles };\n\

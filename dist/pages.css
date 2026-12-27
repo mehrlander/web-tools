@@ -8125,6 +8125,9 @@
   .gap-y-9 {
     row-gap: calc(var(--spacing) * 9);
   }
+  .gap-y-px {
+    row-gap: 1px;
+  }
   :where(.divide-x > :not(:last-child)) {
     --tw-divide-x-reverse: 0;
     border-inline-style: var(--tw-border-style);
@@ -17293,11 +17296,6 @@
     .\@max-\[520px\]\:before\:text-\[var\(--ink-3\)\]::before {
       content: var(--tw-content);
       color: var(--ink-3);
-    }
-  }
-  @container (width < 80rem) {
-    .\@max-7xl\:\!px-1 {
-      padding-inline: var(--spacing) !important;
     }
   }
   @container (width < 56rem) {
