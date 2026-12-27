@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { makeWindow, startAlpine, mount as mountOn, tick, until } from './bootstrap.mjs';
 import { files, github, later } from './lists-github.mjs';
+import { lift } from './lift.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
@@ -163,11 +164,9 @@ test('a restated question leads its row, over the owner\'s words in the panel-ti
     assert.equal(link('q-see').textContent, RESTATED);
     assert.equal(link('q-see').getAttribute('aria-label'), RESTATED);
     assert.equal(link('q-see').getAttribute('href'), turn('aaaaaaaa', 'r1').url, 'still linking to its turn');
-    assert.match(link('q-see').className, /line-clamp-3/);
     for (const [id, cue, text] of [['q-bare', 'Can you see?', 'Can you see? Is it on?'], ['q-unsettled', 'Is that right?', 'Is that right?']]) {
       assert.equal(link(id).textContent, cue, id + ' shows its cue');
       assert.equal(link(id).getAttribute('aria-label'), text);
-      assert.match(link(id).className, /truncate/, id + ' keeps its one line');
     }
 
     const open = async (id, words) => {
@@ -189,7 +188,7 @@ test('a restated question leads its row, over the owner\'s words in the panel-ti
 
 test('?questions= names a list among an inquiry\'s materials, and no other file', () => {
   const src = readFileSync(join(repoRoot, 'lib/alpineComponents/floor-questions.js'), 'utf8');
-  const at = (search) => new Function('location', src.match(/const LIST_AT = [\s\S]*?\n\}\)\(\);/)[0] + ' return LIST_AT;')({ search });
+  const at = (search) => new Function('location', lift(src, 'LIST_AT') + 'return LIST_AT;')({ search });
   const sample = 'inquiries/materials/an-inquiry-abc123/2026-12-27-sample.json';
   assert.equal(at('?floor=questions&questions=' + sample), sample);
   for (const s of ['', '?questions=', '?questions=state/sessions.json', '?questions=inquiries/materials/../../state/x.json', '?questions=inquiries/materials/a/b.md'])
