@@ -221,6 +221,29 @@
       ]
     }
   ],
+  "nest": [
+    {
+      "name": "Outside the session",
+      "boxes": [{ "layer": "github" }, { "layer": "settings" }]
+    },
+    {
+      "name": "Session, kept by claude.ai",
+      "boxes": [
+        { "layer": "conversation" },
+        { "name": "Context", "icon": "ph-article", "lifetime": "until it fills and is summarized", "holds": ["what the model reads on each turn"] },
+        { "layer": "cache" }
+      ]
+    },
+    {
+      "name": "Environment, on Anthropic's machines",
+      "boxes": [{ "layer": "snapshot" }],
+      "inner": {
+        "name": "Container",
+        "gloss": "a disk and the machine running on it: a restart replaces the machine, a reclaim replaces both",
+        "boxes": [{ "layer": "disk" }, { "layer": "boot" }]
+      }
+    }
+  ],
   "items": [
     {
       "id": "branches",
