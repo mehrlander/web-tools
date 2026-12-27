@@ -26,23 +26,29 @@ const median = values => {
 };
 const order = (a, b) => a.finished_at < b.finished_at ? -1 : a.finished_at > b.finished_at ? 1 : a.run < b.run ? -1 : a.run > b.run ? 1 : 0;
 
-// A record the series counts: a full run whose worker observations are complete.
-// It also keeps the failing files and the shadow selection's proposal; a
-// sample built before these were kept lacks the keys, read as not collected.
+// A record the series counts: a full run that finished, whatever its worker rows
+// hold. A sample whose record is incomplete says so in `incomplete`. Where a test
+// file has no whole row, the process time, the failing files and the failing files
+// a proposal left out are unknown, and are null.
+// A sample built before the failing files and the shadow selection's proposal were
+// kept lacks those keys, read as not collected.
 export function dailySample(record) {
-  if (record?.schema !== RUN_SCHEMA || record.mode !== 'full' || record.complete !== true ||
+  if (record?.schema !== RUN_SCHEMA || record.mode !== 'full' || record.signal || !Number.isInteger(record.exit_code) ||
       !Array.isArray(record.tests) || !Number.isFinite(Date.parse(record.finished_at)) ||
       !/^\d+$/.test(String(record.run?.id)) || !/^\d+$/.test(String(record.run?.attempt))) return null;
+  const whole = record.tests.length > 0 && record.tests.every(row => row.complete);
+  const candidate = candidateReport(record);
   return {
     run: `${record.run.id}-${record.run.attempt}`,
     finished_at: record.finished_at,
-    exit_code: Number.isInteger(record.exit_code) ? record.exit_code : null,
+    exit_code: record.exit_code,
     wall_ms: Number.isFinite(record.wall_ms) ? record.wall_ms : null,
-    process_ms: Number.isFinite(record.sum_process_wall_ms) ? record.sum_process_wall_ms : null,
+    process_ms: whole && Number.isFinite(record.sum_process_wall_ms) ? record.sum_process_wall_ms : null,
     files: record.tests.length,
     concurrency: Number.isInteger(record.runtime?.concurrency) ? record.runtime.concurrency : null,
-    failing: failingFiles(record),
-    candidate: candidateReport(record),
+    failing: whole ? failingFiles(record) : null,
+    candidate: candidate && !whole ? { ...candidate, omitted_failures: null } : candidate,
+    ...(record.complete === true ? {} : { incomplete: true }),
   };
 }
 
@@ -71,6 +77,8 @@ export function dailySeries(samples) {
   });
   const last = all[all.length - 1];
   const seconds = ms => Number.isFinite(ms) ? `${(ms / 1000).toFixed(2)} s` : 'unknown';
+  // An absent list was never kept; a null one is of a run with a worker row missing.
+  const list = files => files === undefined ? 'not collected' : files === null ? 'unknown' : files.join(', ') || 'none';
   const proposal = c => !c ? 'not collected'
     : c.mode === 'full' ? `full-suite fallback: ${c.reason ?? 'no reason recorded'}` : `${c.selected}/${c.total} test files`;
   return {
@@ -89,9 +97,10 @@ export function dailySeries(samples) {
         ['Test files', last.files],
         ['Concurrency', last.concurrency ?? 'unknown'],
         ['Exit code', last.exit_code ?? 'unknown'],
-        ['Failing files', !last.failing ? 'not collected' : last.failing.length ? last.failing.join(', ') : 'none'],
+        ['Failing files', list(last.failing)],
         ['Proposed subset', proposal(last.candidate)],
-        ['Omitted failing files', !last.candidate ? 'not collected' : last.candidate.omitted_failures.join(', ') || 'none'],
+        ['Omitted failing files', list(last.candidate?.omitted_failures)],
+        ...(last.incomplete ? [['Worker observations', 'incomplete']] : []),
       ],
     } : null,
     summary: {
@@ -99,8 +108,8 @@ export function dailySeries(samples) {
       rows: days.map(d => [d.day, d.values.files, d.samples.length, d.runs.passed || 0, d.runs.failed || 0, d.values.wall_s, d.values.process_s]),
     },
     caveats: [
-      'A day is the UTC date a run finished. Only main\'s full runs with complete worker observations are counted; a run that stopped before publishing leaves no record.',
-      'Medians are over the day\'s passing runs. A day with no passing run has no medians.',
+      'A day is the UTC date a run finished. Every full run on main that finished and was captured is counted; a run that stopped before publishing leaves no record.',
+      'Medians are over the day\'s passing runs. A day with no passing run has no medians. A run with a test file\'s worker row missing has no process time, so that median leaves it out.',
       'Accumulated process time overlaps across concurrent workers and includes waiting; it is not CPU time or developer waiting.',
       'Durations describe the recorded venue, runtime and concurrency, which change over time.',
     ],
@@ -109,13 +118,19 @@ export function dailySeries(samples) {
 
 export const dailyFromRecords = records => dailySeries(records.map(dailySample).filter(Boolean));
 
+// More samples folded into the file held. `left_out` names the captured runs that
+// were read and are none to count, so no later publish reads them again.
+export function foldSamples(held, more, leftOut = []) {
+  if (held && held.schema !== DAILY_SCHEMA) throw new Error(`Refusing to replace ${DAILY_PATH} of another shape`);
+  const samples = (held?.days || []).flatMap(d => Array.isArray(d.samples) ? d.samples : []);
+  const left = [...new Set([...(held?.left_out || []), ...leftOut])].sort();
+  return { ...dailySeries([...samples, ...more]), ...(left.length ? { left_out: left } : {}) };
+}
+
 // One more run folded into the file held: null when the run is not counted.
 export function foldDaily(held, record) {
   const sample = dailySample(record);
-  if (!sample) return null;
-  if (held && held.schema !== DAILY_SCHEMA) throw new Error(`Refusing to replace ${DAILY_PATH} of another shape`);
-  const samples = (held?.days || []).flatMap(d => Array.isArray(d.samples) ? d.samples : []);
-  return dailySeries([...samples, sample]);
+  return sample && foldSamples(held, [sample]);
 }
 
 const recordsUnder = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {

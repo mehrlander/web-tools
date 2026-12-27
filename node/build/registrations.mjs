@@ -223,11 +223,24 @@ export function registers(src) {
 }
 
 // gh-boot.js's BOOT manifest: the files every page loads first, in order.
-export function manifest(ghBoot) {
-  const boot = ghBoot.match(/const BOOT = \[([\s\S]*?)\n\];/);
-  if (!boot) throw new Error('registrations: no BOOT manifest in gh-boot.js');
-  return [...boot[1].matchAll(/\{\s*path: '([^']+)'/g)].map(m => m[1]);
-}
+const declared = (ghBoot, re, name) => {
+  const m = ghBoot.match(re);
+  if (!m) throw new Error(`registrations: no ${name} manifest in gh-boot.js`);
+  return m[1];
+};
+export const manifest = (ghBoot) =>
+  [...declared(ghBoot, /const BOOT = \[([\s\S]*?)\n\];/, 'BOOT').matchAll(/\{\s*path: '([^']+)'/g)].map(m => m[1]);
+// FAB_BOOT's files, which gh-boot.js loads beside those. No bundle starts them
+// from here, so they stay out of what manifest() returns.
+export const fabManifest = (ghBoot) =>
+  [...declared(ghBoot, /const FAB_BOOT = \{([\s\S]*?)\n\};/, 'FAB_BOOT').matchAll(/:\s*'([^']+\.js)'/g)].map(m => m[1]);
+
+// The kits a component reads as it starts, so a bundle loads them ahead of the
+// components, in this order: kits/stage-link.js delegates the fragment-first
+// param read to url-params.js and the owner/repo[@ref]:path grammar to
+// repo-address.js, and a page's own gh.load chain runs after the bundle.
+export const AHEAD = ['kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/programs.js', 'kits/stage-link.js',
+  'kits/stage-intake.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js'];
 
 // emit()'s `defer` for the files a page loads at start, given each one's
 // registers() answer.

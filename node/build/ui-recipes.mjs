@@ -31,28 +31,61 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from './registries-load.mjs';
 import { forwardTally } from '../render/api-tally.mjs';
+import { findRepositoryCheckout } from '../workspace-paths.mjs';
+import { STORE_ROOT } from './shot-store.mjs';
 
 export const HUB = repoRoot;
 export const ESTATE = path.resolve(HUB, '..');
-export const HOME = path.join(ESTATE, 'home');
-export const BUDGET_DRS = path.join(ESTATE, 'budget-drs');
+// The checkout, or where one would sit beside this one when there is none.
+const sibling = (repo) => findRepositoryCheckout(HUB, repo) || path.join(ESTATE, repo);
+export const HOME = sibling('home');
+export const BUDGET_DRS = sibling('budget-drs');
 // The checkout each sibling render tool runs in, by a recipe's `tool`.
 export const TOOL_ROOT = { home: HOME, 'budget-drs': BUDGET_DRS };
 const BD_APP = 'app/view/app.html';
-export const PRIVATE = path.join(ESTATE, 'web-tools-private');
 
 // Split by where the tables are: web-tools' units' tables here, home's in home.
 // Both stores' shots go to web-tools-private's thumbs/ (shot-store.mjs), since
 // a unit can show private data and this repository is public.
 export const STORES = [
-  { name: 'public', tables: path.join(HUB, 'data/ui-units'), thumbs: path.join(PRIVATE, 'thumbs/mehrlander/web-tools/ui-units') },
-  { name: 'private', tables: path.join(HOME, 'data/ui-units'), thumbs: path.join(PRIVATE, 'thumbs/mehrlander/home/ui-units') },
+  { name: 'public', tables: path.join(HUB, 'data/ui-units'), thumbs: path.join(STORE_ROOT, 'thumbs/mehrlander/web-tools/ui-units') },
+  { name: 'private', tables: path.join(HOME, 'data/ui-units'), thumbs: path.join(STORE_ROOT, 'thumbs/mehrlander/home/ui-units') },
 ];
 
 export const rowsOf = (p) => existsSync(p) ? parseCsv(readFileSync(p, 'utf8')) : [];
 export const slug = (unit) => unit.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const tabSlug = (s) => String(s || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 export const head = execFileSync('git', ['-C', HUB, 'rev-parse', 'HEAD']).toString().trim();
+
+// What the four picture scripts take from the command line. An option with no
+// value, or a --jobs that is no whole number, stops the script: it would start
+// no worker, or shoot everything, and end as if it had done what was asked.
+export const stop = (who, why) => { console.error(`${who}: ${why}`); process.exit(2); };
+export function shotArgs(who, argv = process.argv.slice(2)) {
+  const opt = (k, d) => {
+    const i = argv.indexOf(k);
+    if (i < 0) return d;
+    if (!argv[i + 1] || argv[i + 1].startsWith('--')) stop(who, `${k} needs a value`);
+    return argv[i + 1];
+  };
+  const jobs = opt('--jobs', '3');
+  if (!/^[1-9]\d*$/.test(jobs)) stop(who, `--jobs takes a whole number above 0, not ${jobs}`);
+  return { only: opt('--only', '').split(',').filter(Boolean), jobs: +jobs };
+}
+// Stop unless each name --only gives reaches something. `hits(name)` says so.
+export const needHits = (who, only, hits, what) => {
+  const none = only.filter(o => !hits(o));
+  if (none.length) stop(who, `--only ${none.join(', ')} names no ${what}`);
+};
+
+// The owner's day, as every picture's shot_at gives it.
+export const dayOf = (at = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(at);
+
+// Why a render gave nothing: its own fatal line, else the last of its stderr.
+export const whyNot = ({ code, out = '', err = '' }) => {
+  const last = (text, test) => text.split('\n').filter(l => test.test(l)).pop();
+  return `exit ${code ?? 'by signal'}: ${(last(out, /^\s*\[fatal\]/) || last(err, /\S/) || 'it said nothing').trim().slice(0, 200)}`;
+};
 
 // Every sibling checkout whose tool the work will run needs the vendored libs;
 // a run of web-tools units alone needs none.
@@ -289,13 +322,15 @@ export const evalFrom = (out) => {
   try { return line ? JSON.parse(JSON.parse(line.slice(6))) : null; } catch { return null; }
 };
 
-function run(cmd, argv, cwd, env = process.env) {
+// Run a render tool, for `limit` ms at the most.
+export function run(cmd, argv, cwd, env = process.env, limit = 150000) {
   return new Promise((resolve) => {
     const p = spawn(cmd, argv, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let err = '', out = '';
     p.stderr.on('data', d => { err += d; });
     p.stdout.on('data', d => { out += d; });
-    const t = setTimeout(() => p.kill('SIGKILL'), 150000);
+    const t = setTimeout(() => { err += `\nstopped after ${limit / 1000} s`; p.kill('SIGKILL'); }, limit);
+    p.on('error', e => { clearTimeout(t); resolve({ code: 1, err: e.message, out }); });
     p.on('close', code => { clearTimeout(t); resolve({ code, err, out: forwardTally(out) }); });
   });
 }

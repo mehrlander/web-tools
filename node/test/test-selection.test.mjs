@@ -6,7 +6,10 @@ import { execFileSync } from 'node:child_process';
 import { runInNewContext } from 'node:vm';
 import yaml from 'js-yaml';
 import { repoRoot } from '../repo-root.mjs';
-import { planSelection, changesSince, testFiles } from '../testing/select.mjs';
+import { PLAN_SCHEMA, planSelection, changesSince, testFiles } from '../testing/select.mjs';
+import { boundSelection } from '../testing/run.mjs';
+import { splitArguments } from '../testing/suite.mjs';
+import { RUN_SCHEMA } from '../testing/records.mjs';
 import { put, scratch, scratchRepo } from './scratch-git.mjs';
 
 const sha = 'a'.repeat(40);
@@ -268,4 +271,17 @@ test('observed GitHub runs retain ancestor history in the actual checkout', {
     encoding: 'utf8', windowsHide: true, timeout: 30000, env,
   }).trim();
   assert.equal(shallow, 'false', 'observed CI runs need ancestor commits for baseline comparisons');
+});
+
+test('a plan and the runner\'s full fallback carry one schema name, and a baseline is read by the name records are written with', () => {
+  assert.equal(plan({ snapshot: snapshot({ schema: RUN_SCHEMA }) }).mode, 'selected');
+  assert.equal(plan().schema, PLAN_SCHEMA);
+  const long = boundSelection({ mode: 'selected', source_sha: sha, tests: [{ path: 'x'.repeat(25000) }] }, [alpha]);
+  assert.deepEqual([long.mode, long.schema], ['full', PLAN_SCHEMA]);
+});
+
+test('npm test keeps an option\'s value beside it, ahead of the files', () => {
+  assert.deepEqual(splitArguments(['--test-name-pattern', 'adds', alpha]), { options: ['--test-name-pattern', 'adds'], files: [alpha] });
+  assert.deepEqual(splitArguments(['--test-only', alpha]), { options: ['--test-only'], files: [alpha] });
+  assert.deepEqual(splitArguments(['--test-shard=1/3', 'node/more/*.mjs']), { options: ['--test-shard=1/3'], files: ['node/more/*.mjs'] });
 });

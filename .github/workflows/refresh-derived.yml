@@ -12,7 +12,8 @@ name: Refresh derived files
 #                      merge, and no test compares them.
 #
 # It repairs only what a generator can recompute. A change that needs a person
-# stays red in test.yml.
+# stays red in test.yml. A rule that fails leaves its file as it was: the rest
+# is committed and pushed all the same, and then the job fails.
 #
 # The repair is pushed with GITHUB_TOKEN, and such a push starts no workflow
 # run. That is why this cannot loop, and why the last step dispatches test.yml
@@ -54,9 +55,11 @@ jobs:
       - name: Run the repair pass
         id: repair
         run: |
-          npm run artifacts:refresh
+          failed=no
+          npm run artifacts:refresh || failed=yes
           git diff --cached --quiet && echo "repaired=no" >> "$GITHUB_OUTPUT" || echo "repaired=yes" >> "$GITHUB_OUTPUT"
-          npm run artifacts:main
+          npm run artifacts:main || failed=yes
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
 
       # --no-verify: the pre-commit hook has just run, and the commit-msg
       # consent gate is for sessions. A rejected push means main moved, often by
@@ -101,3 +104,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run test.yml --ref main
+
+      - name: Fail if a rule failed
+        if: steps.repair.outputs.failed == 'yes'
+        run: |
+          echo "::error title=Refresh derived files::a commit rule failed, and its file was left as it was; the repair step names it."
+          exit 1

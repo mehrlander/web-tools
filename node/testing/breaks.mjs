@@ -33,18 +33,21 @@ function runTest(root, test) {
   const r = spawnSync(process.execPath, ['--require', path.join(repoRoot, 'node/test/runtime-command.cjs'), '--test', '--test-reporter=tap', test],
     { cwd: root, env, encoding: 'utf8', timeout: 300000, maxBuffer: 1 << 28, windowsHide: true });
   const names = [...r.stdout.matchAll(/^\s*not ok \d+ - (.*?)(?: # .*)?$/gm)].map((m) => m[1].replace(/\\(.)/g, '$1'));
-  return { ok: r.status === 0, cases: names.filter((n) => !n.endsWith('.mjs')) };
+  // A file that cannot load fails under its own path, which is no case.
+  return { ok: r.status === 0, cases: names.filter((n) => path.resolve(root, n) !== path.resolve(root, test)) };
 }
 
 // Each break with its `result`, one of RESULTS, and the cases that `caught` it.
 export const RESULTS = { caught: 'caught', missed: 'MISSED', other: 'MISSED by the case named, caught by another', load: 'the file stopped running, so no case was tried' };
 export function* plant(breaks, root = repoRoot) {
   const unbroken = new Map();
-  for (const b of breaks) {
+  for (const given of breaks) {
+    const b = { ...given, new: given.new ?? '' }, git = (...args) => spawnSync('git', [...args, '--', b.file], { cwd: root, encoding: 'utf8' });
     const file = path.resolve(root, b.file), text = readFileSync(file, 'utf8'), found = text.split(b.old).length - 1;
-    const dirty = spawnSync('git', ['status', '--porcelain', '--', b.file], { cwd: root, encoding: 'utf8' }).stdout.trim();
+    const state = git('status', '--porcelain'), kept = state.status === 0 && git('ls-files', '-z', '--error-unmatch').status === 0;
     if (!b.old || found !== 1) { yield { ...b, result: `the old text stands in ${b.file} ${b.old ? found : 0} times, not once`, caught: [] }; continue; }
-    if (dirty) { yield { ...b, result: `${b.file} has uncommitted changes`, caught: [] }; continue; }
+    if (!kept) { yield { ...b, result: `git does not keep ${b.file}, so it could not be restored`, caught: [] }; continue; }
+    if (state.stdout.trim()) { yield { ...b, result: `${b.file} has uncommitted changes`, caught: [] }; continue; }
     if (!unbroken.has(b.test)) unbroken.set(b.test, runTest(root, b.test).ok);
     if (!unbroken.get(b.test)) { yield { ...b, result: 'the test fails unbroken', caught: [] }; continue; }
     let run;
@@ -63,7 +66,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error('usage: npm run test:break -- --test <test> --file <product file> --old <text> --new <text> [--case <name>]\n   or: npm run test:break -- --list <file.jsonl>');
     process.exit(2);
   }
-  const breaks = v.list ? readFileSync(v.list, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l)) : [{ ...v, new: v.new ?? '' }];
+  const breaks = v.list ? readFileSync(v.list, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l)) : [v];
   const clip = (s) => { const one = String(s).replace(/\s+/g, ' ').trim(); return one.length > 70 ? one.slice(0, 69) + '…' : one || '(nothing)'; };
   let caught = 0;
   for (const b of plant(breaks)) {
