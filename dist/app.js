@@ -46648,7 +46648,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
  \n\
  \n\
 \n\
-    const reading = new Map(), runs = new Map(), picks = new Map(), opened = new Set(), strips = new Map(), fits = new Map(), tips = new Map(), decks = new Map();\n\
+    const reading = new Map(), runs = new Map(), picks = new Map(), opened = new Set(), strips = new Map(), early = new Map(), fits = new Map(), tips = new Map(), decks = new Map();\n\
     const mapStickNav = mapStick + ' max-lg:top-0 max-lg:z-30 max-lg:pt-2 max-lg:-mt-2';\n\
  \n\
  \n\
@@ -47407,6 +47407,14 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       async strip(root, o){\n\
         const id = o.id || (r => r.id), rows = o.rows, find = x => rows().find(r => id(r) === x), at = x => rows().findIndex(r => id(r) === x);\n\
         if (!root || !rows().length) return;\n\
+ \n\
+        if (!strips.has(root) && !early.has(root)) {\n\
+          early.set(root, '');\n\
+          root.addEventListener('click', e => {\n\
+            const row = !strips.has(root) && !e.target.closest('a, button') && e.target.closest('[data-part=\"list\"] [data-row]');\n\
+            if (row) early.set(root, row.dataset.row);\n\
+          });\n\
+        }\n\
         await new Promise(requestAnimationFrame);\n\
         if (!root.getClientRects().length || !rows().length) return;\n\
         if (!find(this[o.sel])) this[o.sel] = id(rows()[0]);\n\
@@ -47466,6 +47474,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           swiper.watch();\n\
         }\n\
         strips.set(root, swiper);\n\
+        if (rows().some(r => String(id(r)) === early.get(root))) swiper.pick(early.get(root), 'list');\n\
         return swiper;\n\
       },\n\
       stripAt(root){ return strips.get(root) || null; },\n\

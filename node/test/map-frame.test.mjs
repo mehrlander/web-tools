@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeClock, readerSees, runLib, tick, until } from './bootstrap.mjs';
+import { fakeClock, readerSees, readerSettles, runLib, tick, until } from './bootstrap.mjs';
 import { committed, HUB, mapPage, REGISTRY } from './map-page.mjs';
 
 const GLOSS = committed('docs/glossary/terms.csv', 'docs/glossary/senses.csv', 'docs/glossary/stats.csv');
@@ -197,6 +197,24 @@ test('where the cards\' kit does not load, the column beside the list says so', 
     await until(() => /The cards could not be drawn: GitHub had a fault/.test(cards(m)?.textContent), 'the word in the column');
     assert.ok(notes.includes('A list\'s cards are left out'), notes.join());
   } finally { refused.clear(); window.linkedSwiper = kit; m.done(); }
+});
+
+test('a row tapped before the cards\' kit is in is the one picked once it is', async () => {
+  const kit = window.linkedSwiper, load = window.gh.load;
+  delete window.linkedSwiper;
+  let arrive;
+  const wait = new Promise((r) => { arrive = r; });
+  window.gh.load = async (k, ...a) => { if (k !== 'kits/linked-swiper.js') return load.call(window.gh, k, ...a); await wait; window.linkedSwiper = kit; };
+  const m = await open('peeves', { host: '', files: PEEVES }), rows = () => [...m.el.querySelectorAll('[data-part="list"] [data-row]')];
+  try {
+    await until(() => rows().length > 1, 'two rows');
+    await readerSettles(m.el, { quiet: 60 });
+    const key = rows()[1].dataset.row;
+    rows()[1].click();
+    arrive();
+    await until(() => cards(m)?.textContent.trim(), 'the cards');
+    assert.equal(rows().find((r) => r.getAttribute('aria-selected') === 'true')?.dataset.row, key);
+  } finally { window.linkedSwiper = kit; window.gh.load = load; m.done(); }
 });
 
 // ── The file reader (lib/kits/map-deck.js) ─────────────────────────────────
