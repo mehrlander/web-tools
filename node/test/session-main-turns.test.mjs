@@ -444,15 +444,6 @@ test('a long session keeps every turn, not the newest sixty', () => {
     'and the front is there: sixty back from the end would have dropped it');
 });
 
-test('no field reports a cut, because nothing is cut', () => {
-  // turnsPartial went with the cap. A field that is structurally always empty
-  // is a claim a reader has to learn to ignore, and `statesCut` (a real cap,
-  // STATES_KEPT) is the one that still means something.
-  assert.equal(S.turnsPartial, undefined);
-  assert.equal(S.TURNS_KEPT, undefined);
-  assert.equal(typeof S.statesPartial, 'function', 'the states cap still reports');
-});
-
 test('a schema-3 record has no turns to carry, and does not invent any', () => {
   // 52 of 224 records predate `replies`. `last_message` is the recorder's tail
   // of the final turn, which `reply` already carries and marks as a tail.

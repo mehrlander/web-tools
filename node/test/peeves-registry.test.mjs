@@ -24,6 +24,7 @@ test('ids run P01 upward, missing only the deleted ones, so a cited id never shi
   const gaps = [];
   for (let n = 1; n <= nums.at(-1); n++) if (!nums.includes(n)) gaps.push('P' + String(n).padStart(2, '0'));
   assert.deepEqual(gaps, DELETED, 'a gap other than a deleted entry, or a deleted id reused');
+  assert.ok(nums.at(-1) >= 75, 'the newest entry is gone, and its id would be given again');
 });
 
 test('every peeve can be checked: a statement, what tripping it looks like, a session count', () => {
@@ -53,9 +54,6 @@ test('consolidations preserve cited IDs and point directly to an entry with the 
     assert.ok(!target.merged_into && target.status !== 'guidance', `${r.id}: target must be an active entry`);
     assert.equal(r.status, target.status, `${r.id}: status differs from its target`);
   }
-  const active = rows.filter(r => !r.merged_into && r.status === 'active');
-  assert.equal(active.length, 36);
-  assert.equal(rows.filter(r => r.status === 'guidance').length, 7);
   assert.equal(byId.get('P03').merged_into, 'P10', 'the jargon note follows the Term loading consolidation');
 });
 

@@ -53,6 +53,5 @@ test('wsl.js (async gh.load shape) registers window.wsl once awaited', async () 
   assert.deepEqual(calls, ['kits/wsl-core.js'], 'wsl-core is loaded once');
   for (const k of ['getBillNumber', 'consolidate', 'groupWithCompanions', 'classifyPensionBill'])
     assert.equal(typeof w.wsl[k], 'function', `wsl.${k} passes through from wsl-core`);
-  assert.equal(typeof w.wsl.classifyPensionBill, 'function');
   assert.equal(typeof w.wsl.parseLegislationXml, 'function');
 });

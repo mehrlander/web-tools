@@ -32,10 +32,6 @@ const portable = marketplace.plugins.find(p => p.name === 'portable');
 const source = path.join(repoRoot, portable.source);
 const carried = new Set(portable.skills.map(s => path.posix.basename(s)));
 
-// Skills a plugin skill may name because the platform supplies them, not this
-// plugin. Each entry says where it comes from.
-const PLATFORM = new Map([]);
-
 const upstreams = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'upstream-skills.csv'), 'utf8'));
 const referenced = upstreams.filter(r => r.status === 'referenced').map(r => {
   const [repo, folder] = r.upstream.split(':');
@@ -68,7 +64,7 @@ test('every skill a plugin skill names is carried by the plugin', () => {
       const text = readFileSync(file, 'utf8');
       for (const re of PATTERNS) {
         for (const [, name] of text.matchAll(re)) {
-          if (!carried.has(name) && !referencedNames.has(name) && !PLATFORM.has(name)) {
+          if (!carried.has(name) && !referencedNames.has(name)) {
             missing.push(`${path.relative(repoRoot, file)} names "${name}"`);
           }
         }
@@ -78,12 +74,6 @@ test('every skill a plugin skill names is carried by the plugin', () => {
   assert.deepEqual(missing, [],
     'a plugin skill names a skill the plugin does not carry; add it to the roster in ' +
     '.claude-plugin/marketplace.json, or change the reference');
-});
-
-test('the platform allowlist names nothing the plugin now carries', () => {
-  for (const name of PLATFORM.keys()) {
-    assert.ok(!carried.has(name), `${name} is carried now; drop it from PLATFORM`);
-  }
 });
 
 function skillLinks() {

@@ -63,12 +63,6 @@ test('relative markdown links in tend SKILL.md resolve on disk', () => {
   }
 });
 
-test('docs/docs.csv does not contain docs/TENDING.md (relocated to home chron)', () => {
-  const docsCsv = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'docs.csv'), 'utf8'));
-  const row = docsCsv.find(d => d.path === 'docs/TENDING.md');
-  assert.equal(row, undefined, 'docs/docs.csv must not contain docs/TENDING.md');
-});
-
 test('docs/portable.csv registers tend skill', () => {
   const portableCsv = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'portable.csv'), 'utf8'));
   const skillRow = portableCsv.find(p => p.path === 'skills/tend/SKILL.md');

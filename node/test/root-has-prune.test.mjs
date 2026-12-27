@@ -13,10 +13,6 @@ const w = {};
 loadKit('root-has-prune', { window: w });
 const { RootHasPrune } = w;
 
-test('kit surface', () => {
-  assert.deepEqual(Object.keys(RootHasPrune).sort(), ['prune', 'run', 'split', 'strip']);
-});
-
 test('split cuts at top-level commas only', () => {
   assert.deepEqual(RootHasPrune.split(':root,:root:has(input.theme-controller[value=light]:checked),[data-theme=light]'),
     [':root', ':root:has(input.theme-controller[value=light]:checked)', '[data-theme=light]']);
@@ -45,7 +41,7 @@ const rule = (selectorText, kids) => {
 };
 const group = (kids) => ({ cssRules: kids, deleteRule: (i) => kids.splice(i, 1) });
 
-test('prune rewrites a mixed list, deletes an all-root list, and reaches nested and grouped rules', () => {
+test('prune rewrites a mixed list, deletes an all-root list, and reaches nested and grouped rules', async () => {
   const nested = rule('.modal-open', [rule(':root:has(&)'), rule('.inner')]);
   const layer = group([rule(':root:has(.drawer-toggle:checked)'), nested, rule('.btn')]);
   const sheet = group([
@@ -57,6 +53,8 @@ test('prune rewrites a mixed list, deletes an all-root list, and reaches nested 
   assert.equal(sheet.cssRules[0].selectorText, ':root, [data-theme=light]');
   assert.deepEqual(layer.cssRules.map(r => r.selectorText), ['.modal-open', '.btn']);
   assert.deepEqual(nested.cssRules.map(r => r.selectorText), ['.inner']);
+  const linked = { querySelectorAll: () => [{ sheet: group([rule(':root:has(.drawer-toggle:checked)')]) }] };
+  assert.deepEqual(await RootHasPrune.run(linked), { sheets: 1, rewritten: 0, removed: 1 }, 'run prunes a page\'s opted-in links');
 });
 
 test('a sheet whose rules cannot be read is left alone', () => {
