@@ -104761,6 +104761,11 @@
 ],[],[]],
 
 ["comment",[
+"A stub the index and pages.csv leave out while pages/README.md, whose rows",
+"change only with the owner's approval, still lists it."
+],["pages/README.md"],[]],
+
+["comment",[
 "Read title once per page; carry the metadata both outputs need. Each entry's",
 "`rel` is its virtual path (grouping/thumb key); href/viewUrl/codeUrl resolve",
 "to the real file regardless of which source root it came from."
@@ -135482,6 +135487,8 @@
 ],[],[]],
 
 ["comment","A row reads by its PR's guide line: #1900 has one and a walkthrough.",[],[]],
+
+["comment","own way: jsdom lays nothing out, so the class is the only sign of three lines on a phone and one from sm up",[],[]],
 
 ["comment",[
 "A change with no page is its guide line alone, with no pill and no",
