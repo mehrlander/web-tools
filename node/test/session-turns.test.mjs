@@ -41,7 +41,6 @@ window.readAloud = {};
 window.TitleTip = {};
 window.ClosingState = {};
 window.chatRender = { ready: async () => {}, message: (t) => { const d = window.document.createElement('div'); d.setAttribute('data-role', t.role); d.textContent = t.md; return d; } };
-window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
 const opens = [];
 fakeLayout(window);
 window.__t = { record, repo: 'me/private', framed: true, pane: 'turns' };

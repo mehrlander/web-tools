@@ -885,8 +885,7 @@ test('literal highlight spans preserve Unicode source and agree with occurrence 
   assert.deepEqual(window.sessionRender.findParts('ordinary', ['']), [{ text: 'ordinary', match: false }]);
 });
 
-test('find card indices and exchange labels agree with the exporter for irregular records', () => {
-  loadKit('session-export.js', { window });
+test('find card indices and exchange labels agree with the grouped cards for irregular records', () => {
   const records = [
     findRecord([say('needle ask', 2)], [say('needle before ask', 1), say('needle answer', 3)],
       { schema: 3, tools: { Bash: 1 } }),
@@ -896,15 +895,15 @@ test('find card indices and exchange labels agree with the exporter for irregula
   ];
   for (const r of records) {
     const result = find(r, 'needle');
-    const model = window.sessionExport.model(r);
+    const cards = groups(turns(r));
     const line = outline(r);
     for (const hit of result.hits) {
       assert.equal(hit.exchange, line[hit.card].exchange);
       assert.equal(hit.at, line[hit.card].at);
       assert.equal(hit.title, line[hit.card].title);
-      assert.equal(hit.total, model.cards[hit.card].filter(t =>
+      assert.equal(hit.total, cards[hit.card].filter(t =>
         (t.role === 'user' || t.role === 'assistant') && t.md.includes('needle')).length);
-      assert.ok(model.cards[hit.card].some(t => t.role === hit.passages[0].role));
+      assert.ok(cards[hit.card].some(t => t.role === hit.passages[0].role));
     }
   }
 });

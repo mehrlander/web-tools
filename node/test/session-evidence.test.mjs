@@ -141,19 +141,13 @@ test('cache and prose search do not inflate evidence or report packed calls as a
   assert.ok(record.evidence_encoding.payload.length, 'the full fetched archive remains intact');
 });
 
-test('exports require the full record and retain hydrated tool output', async () => {
+test('a decoded record\'s turns carry the hydrated tool output', async () => {
   const window = windowWithEvidence();
   withTraffic(window);
-  window.swipeDeck = { h: () => ({}) };
   const document = { createElement: () => ({ style: {}, append() {}, setAttribute() {} }) };
-  for (const file of ['session-render.js', 'session-export.js'])
-    new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits', file), 'utf8'))(window, document);
-  const record = packed();
-  assert.throws(() => window.sessionExport.model(record), /complete session record/);
-  const full = await window.SessionEvidence.decode(record);
-  const model = window.sessionExport.model(full);
-  const result = window.sessionExport.markdown(full, null, { model, bodies: true });
-  assert.ok(result.includes('Exact tool output café'));
+  new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/session-render.js'), 'utf8'))(window, document);
+  const full = await window.SessionEvidence.decode(packed());
+  assert.ok(window.sessionRender.turns(full).some(t => t.parts?.body?.includes('Exact tool output café')));
 });
 
 test('forced-small chunks hydrate through immutable blob reads in exact order, with repeated parts preserved', async () => {

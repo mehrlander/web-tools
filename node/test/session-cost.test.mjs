@@ -41,7 +41,6 @@ window.gh = { load: async (k) => {
 window.claudeMark = { svg: () => '<svg></svg>' };
 window.sessionRender = { describe: (r) => ({ title: r.short, subtitle: '' }), turns: (r) => r.replies || [], groups: (t) => t.map((x) => [x]),
                          open: async () => ({ close(){} }) };
-window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
 window.chatRender = { block: () => window.document.createElement('pre') };
 window.swipeDeck = { top: () => null };
 window.__cost = { id: 'c0517ab1', repo: 'me/private', framed: true, record, pane: 'cost' };

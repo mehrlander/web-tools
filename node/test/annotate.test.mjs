@@ -2458,7 +2458,7 @@ test('the copy key reports on itself, since the card has no status line', async 
   // one action whose success a reader cannot otherwise see saying nothing at
   // all: a copy that failed and a copy that took looked identical until the
   // paste. So the key wears the answer and puts it back, the same swap
-  // kits/chat-render.js and kits/session-export.js make.
+  // kits/chat-render.js makes.
   A.enable({ doc, subject: { title: 'x', url: '' } });
   A.clear();
   A.add({ type: 'page' }, 'one');

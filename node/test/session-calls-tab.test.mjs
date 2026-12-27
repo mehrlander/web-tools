@@ -57,7 +57,6 @@ const { window, problems } = makeWindow({ html: `<!doctype html><html><body>
 Object.assign(window, { GH: gh.GH, TOKEN: 'tkn', gh: { load: async () => {} }, claudeMark: { svg: () => '<svg></svg>' } });
 window.sessionRender = { describe: (r) => ({ title: r.short, subtitle: '' }), turns: (r) => r.replies || [], groups: (t) => t.map((x) => [x]),
                          open: async () => ({ close(){} }) };
-window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
 window.chatRender = { block: () => window.document.createElement('pre') };
 // A slide of the app's Sessions pane, framed, opened on the Calls tab as a
 // Waiting card's session link asks; and one whose session filed nothing.

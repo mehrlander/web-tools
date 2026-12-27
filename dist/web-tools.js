@@ -11223,9 +11223,9 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       holds: (v, rows, row) => {\n\
         const ask = v._openCard, q = v.activityQuery.trim();\n\
-        const compact = !ask?.pane && !ask?.at && !Number.isInteger(ask?.start) && v.sessionDiscussion && !!q;\n\
-        const find = String(ask?.find ?? (compact ? q : '')).trim();\n\
-        return { find, compact, finds: { ...(compact ? Object.fromEntries(rows.map(r => [r.id, q])) : {}), ...(compact || find ? { [row.id]: find } : {}) } };\n\
+        const searched = !ask?.pane && !ask?.at && !Number.isInteger(ask?.start) && v.sessionDiscussion && !!q;\n\
+        const find = String(ask?.find ?? (searched ? q : '')).trim();\n\
+        return { find, finds: { ...(searched ? Object.fromEntries(rows.map(r => [r.id, q])) : {}), ...(searched || find ? { [row.id]: find } : {}) } };\n\
       },\n\
     },\n\
   };\n\
@@ -13352,8 +13352,6 @@ document.addEventListener('alpine:init', function() {\n\
             await gh.load('kits/swipe-deck.js');\n\
             await gh.load('kits/chat-render.js');\n\
             await gh.load('kits/session-render.js');\n\
- \n\
-            await gh.load('kits/session-export.js');\n\
           }\n\
           const SR = window.sessionRender;\n\
           const start = o.at && SR.turns && SR.groups\n\
@@ -59789,7 +59787,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
-\n\
  \n\
 \n\
  \n\
@@ -59817,7 +59814,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
  \n\
-\n\
+ \n\
 \n\
  \n\
 (function () {\n\
@@ -59873,12 +59870,12 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
   const readTopics = async (repo, path) => JSON.parse((await aside(repo,\n\
     window.RepoSessionsCache?.TOPICS_REF || 'background').get(path.replace(/^sessions\\//, 'sessions/topics/'))).text);\n\
- \n\
+\n\
  \n\
  \n\
 \n\
 \n\
-\n\
+ \n\
   const TOPICS_WAIT_MS = 1500;\n\
 \n\
 \n\
@@ -59971,7 +59968,7 @@ document.addEventListener('alpine:init', function() {\n\
     const o = opts || {};\n\
 \n\
     const view = {\n\
-      description: 'One captured session as a page: its facts, its outline, and the deck that reads it',\n\
+      description: 'One captured session as a page: its facts, its turns, and the deck that reads it',\n\
 \n\
       id: o.id || '',\n\
       day: o.day || '',\n\
@@ -59990,7 +59987,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
       boxHeight: '100dvh',\n\
-      compact: !!o.compact,\n\
       facts: o.facts || null,\n\
  \n\
 \n\
@@ -60011,7 +60007,7 @@ document.addEventListener('alpine:init', function() {\n\
       err: '',\n\
 \n\
 \n\
-      asked: o.compact ? '' : (Number.isInteger(o.turn) ? 'turns' : paneOf(o.pane) || (o.at ? 'turns' : '')),\n\
+      asked: Number.isInteger(o.turn) ? 'turns' : paneOf(o.pane) || (o.at ? 'turns' : ''),\n\
  \n\
       _turnFile: Number.isInteger(o.turn) && o.file >= 1 ? { k: o.turn - 1, j: o.file } : null,\n\
  \n\
@@ -60027,15 +60023,12 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       copied: false,\n\
       rawBuilt: false,\n\
-      outlineBuilt: false,\n\
       deckOpening: false,\n\
       findText: String(o.find || ''),\n\
       findOpen: !!String(o.find || '').trim(),\n\
       findQuery: '',\n\
       findResult: { terms: [], hits: [], total: 0, occurrenceTotal: 0, matchedTerms: [], allTerms: false },\n\
       findAt: 0,\n\
-      findCopied: -1,\n\
-      findCopyError: '',\n\
  \n\
  \n\
       work: { loading: false, loaded: false, branches: [], views: [], viewsLeft: 0, viewsRead: false, asks: [], last: null, unread: [] },\n\
@@ -60114,7 +60107,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <template x-if=\"!compact && !hosted\">\n\
+          <template x-if=\"!hosted\">\n\
           <div class=\"shrink-0 flex items-center gap-1 min-w-0\" data-session-head>\n\
 \n\
 \n\
@@ -60137,7 +60130,6 @@ document.addEventListener('alpine:init', function() {\n\
           </div>\n\
           </template>\n\
 \n\
-          <template x-if=\"!compact\">\n\
 \n\
 \n\
 \n\
@@ -60242,9 +60234,6 @@ document.addEventListener('alpine:init', function() {\n\
                 </div>\n\
               </div>\n\
             </template>\n\
-\n\
-\n\
-\n\
 \n\
 \n\
             <template x-if=\"factTip && factTip.kind === 'time'\">\n\
@@ -60367,7 +60356,6 @@ document.addEventListener('alpine:init', function() {\n\
               </div>\n\
             </template>\n\
           </div>\n\
-          </template>\n\
 \n\
 \n\
 \n\
@@ -60380,7 +60368,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
           <div data-session-body class=\"flex flex-col gap-2 min-h-0 grow\">\n\
           <div class=\"flex flex-wrap items-center gap-x-1 gap-y-2 shrink-0 min-w-0\">\n\
-            <template x-if=\"!compact\">\n\
             <div role=\"tablist\" data-at=\"tabs\" class=\"tabs tabs-box tabs-xs flex-nowrap bg-base-200 p-0.5 min-w-0 max-w-full\n\
                                        overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
               <a role=\"tab\" class=\"tab gap-1 flex-nowrap whitespace-nowrap\" x-show=\"calls.length\" data-at=\"calls\" data-session-calls-tab\n\
@@ -60398,8 +60385,6 @@ document.addEventListener('alpine:init', function() {\n\
               <a role=\"tab\" class=\"tab flex-nowrap whitespace-nowrap\" data-at=\"record\"\n\
                  :class=\"pane === 'record' && 'tab-active'\" @click=\"show('record')\">Record</a>\n\
             </div>\n\
-            </template>\n\
-            <template x-if=\"!compact\">\n\
             <div class=\"ml-auto flex shrink-0 items-center\">\n\
 \n\
 \n\
@@ -60418,39 +60403,6 @@ document.addEventListener('alpine:init', function() {\n\
                 <i x-show=\"!deckOpening && !(loading && !record)\"\n\
                    class=\"ph ph-cards-three text-lg max-sm:text-xl\"></i></button>\n\
             </div>\n\
-            </template>\n\
-            <template x-if=\"compact\">\n\
-              <div class=\"flex w-full items-center gap-2 min-w-0\">\n\
-                <span class=\"text-sm font-semibold\">Discussion</span>\n\
-                <button type=\"button\" @click=\"openMatchedSession()\" :disabled=\"!!(!record || deckOpening)\"\n\
-                        class=\"btn btn-sm btn-ghost ml-auto\">\n\
-                  <span x-show=\"deckOpening\" class=\"loading loading-spinner loading-xs\"></span>\n\
-                  Open session<i class=\"ph ph-arrow-up-right\" aria-hidden=\"true\"></i>\n\
-                </button>\n\
-              </div>\n\
-            </template>\n\
-            <template x-if=\"compact\">\n\
-            <form @submit.prevent=\"submitFind()\"\n\
-                  class=\"w-full min-w-0 flex items-center gap-1\" role=\"search\" aria-label=\"Find in conversation\">\n\
-              <label class=\"input input-sm flex items-center gap-2 min-w-0 grow\">\n\
-                <i class=\"ph ph-magnifying-glass shrink-0\" aria-hidden=\"true\"></i>\n\
-                <input type=\"search\" x-model=\"findText\" @input.debounce.200ms=\"runFind()\"\n\
-                       @keydown.escape.stop.prevent=\"clearFind()\"\n\
-                       @keydown.enter.shift.stop.prevent=\"stepFind(-1)\"\n\
-                       placeholder=\"Find in conversation\" aria-label=\"Find in conversation\"\n\
-                       :disabled=\"!record\" class=\"min-w-0 w-full\" autocomplete=\"off\">\n\
-              </label>\n\
-              <button type=\"button\" @click=\"stepFind(-1)\" :disabled=\"!findResult.hits.length\"\n\
-                      class=\"btn btn-sm btn-square btn-ghost\" aria-label=\"Previous matching exchange\"\n\
-                      data-title-tip=\"Previous matching exchange\"><i class=\"ph ph-caret-up\"></i></button>\n\
-              <button type=\"button\" @click=\"stepFind(1)\" :disabled=\"!findResult.hits.length\"\n\
-                      class=\"btn btn-sm btn-square btn-ghost\" aria-label=\"Next matching exchange\"\n\
-                      data-title-tip=\"Next matching exchange\"><i class=\"ph ph-caret-down\"></i></button>\n\
-              <button type=\"button\" x-show=\"findText || findQuery\" @click=\"clearFind()\"\n\
-                      class=\"btn btn-sm btn-square btn-ghost\" aria-label=\"Clear conversation search\"\n\
-                      data-title-tip=\"Clear conversation search\"><i class=\"ph ph-x\"></i></button>\n\
-            </form>\n\
-            </template>\n\
           </div>\n\
 \n\
           <div x-show=\"loading && !record\" class=\"flex flex-col items-center gap-2 py-10 shrink-0\">\n\
@@ -60467,7 +60419,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <template x-if=\"!compact\">\n\
           <div x-show=\"pane === 'overview'\" x-cloak data-session-overview data-at-open=\"overview\"\n\
                class=\"min-h-0 grow overflow-y-auto overscroll-contain pb-3 flex flex-col gap-3\">\n\
 \n\
@@ -60759,7 +60710,6 @@ document.addEventListener('alpine:init', function() {\n\
             </template>\n\
           </div>\n\
           </div>\n\
-          </template>\n\
 \n\
 \n\
 \n\
@@ -60774,7 +60724,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <template x-if=\"!compact\">\n\
           <div x-show=\"pane === 'turns'\" x-cloak data-session-turns class=\"flex flex-col pb-3 min-h-0 grow\">\n\
             <p x-show=\"findQuery && !findResult.hits.length\" class=\"py-2 text-base text-base-content/65\" role=\"status\">No matching turns</p>\n\
             <div x-ref=\"turnRoot\" x-show=\"!findQuery || findResult.hits.length\" class=\"min-h-0 grow\">\n\
@@ -60782,60 +60731,6 @@ document.addEventListener('alpine:init', function() {\n\
               <div x-ref=\"turnCard\" data-turn-strip></div>\n\
             </div>\n\
           </div>\n\
-          </template>\n\
-\n\
-\n\
-\n\
-          <template x-if=\"compact\">\n\
-          <div x-ref=\"outline\" x-show=\"pane === 'outline' && !findQuery\" class=\"flex flex-col min-h-0 grow\"></div>\n\
-          </template>\n\
-          <template x-if=\"compact\">\n\
-          <div x-show=\"pane === 'outline' && findQuery\" x-cloak data-session-find\n\
-               class=\"min-w-0 pb-3 min-h-0 grow overflow-y-auto overscroll-contain\">\n\
-            <div class=\"flex items-center gap-2 py-2 text-sm text-base-content/65\" role=\"status\" aria-live=\"polite\">\n\
-              <span x-text=\"findResult.hits.length ? window.plural(findResult.occurrenceTotal, 'occurrence') + ' · ' + window.plural(findResult.total, 'passage') + ' · ' + window.plural(findResult.hits.length, 'exchange') : 'No matching discussion'\"></span>\n\
-              <span x-show=\"findResult.hits.length\" class=\"ml-auto shrink-0 whitespace-nowrap font-mono tabular-nums\"\n\
-                    x-text=\"findResult.hits.length ? (findAt + 1) + ' / ' + findResult.hits.length : ''\"></span>\n\
-            </div>\n\
-            <p x-show=\"findCopyError\" x-text=\"findCopyError\" class=\"text-sm text-error\" role=\"alert\"></p>\n\
-            <template x-for=\"(hit, hitIndex) in findResult.hits\" :key=\"hit.card\">\n\
-              <article :data-session-match=\"hit.card\" class=\"border-b border-base-300 py-3 min-w-0\"\n\
-                       :class=\"hitIndex === findAt && 'bg-base-200/50'\">\n\
-                <div class=\"flex items-center gap-2 px-2\">\n\
-                  <button type=\"button\" @click=\"findAt = hitIndex; openDeck(hit.card)\"\n\
-                          class=\"btn btn-sm btn-ghost min-w-0 justify-start font-semibold\"\n\
-                          :aria-label=\"'Read exchange ' + hit.exchange\">\n\
-                    <i class=\"ph ph-chats-circle\" aria-hidden=\"true\"></i>\n\
-                    <span x-text=\"hit.exchange ? 'Exchange ' + hit.exchange : 'Opening notes'\"></span>\n\
-                    <i class=\"ph ph-arrow-up-right text-base\" aria-hidden=\"true\"></i>\n\
-                  </button>\n\
-                  <span class=\"text-xs font-mono text-base-content/60\" x-text=\"findTime(hit.at)\"></span>\n\
-                  <button type=\"button\" @click=\"copyExchange(hit.card)\" :disabled=\"!exchangeUrl(hit.card)\"\n\
-                          class=\"btn btn-sm btn-square btn-ghost ml-auto shrink-0\"\n\
-                          :aria-label=\"findCopied === hit.card ? 'Exchange link copied' : 'Copy link to exchange ' + hit.exchange\"\n\
-                          :data-title-tip=\"findCopied === hit.card ? 'Link copied' : 'Copy exchange link'\">\n\
-                    <i class=\"ph\" :class=\"findCopied === hit.card ? 'ph-check' : 'ph-link'\"></i>\n\
-                  </button>\n\
-                </div>\n\
-                <div x-show=\"findResult.terms.length > 1 && !hit.allTerms\" class=\"px-3 pt-1 text-xs text-base-content/60\">\n\
-                  <span>Matches: </span><span x-text=\"hit.matchedTerms.join(', ')\"></span>\n\
-                </div>\n\
-                <template x-for=\"(passage, passageIndex) in hit.passages\" :key=\"passageIndex\">\n\
-                  <div class=\"px-3 pt-2 min-w-0\">\n\
-                    <div class=\"text-xs text-base-content/60 mb-1\" x-text=\"passage.label\"></div>\n\
-                    <button type=\"button\" @click=\"findAt = hitIndex; openDeck(hit.card)\"\n\
-                            class=\"block w-full text-left text-base leading-7 [overflow-wrap:anywhere]\"\n\
-                            :aria-label=\"'Read ' + ({ You: 'your prompt', Assistant: 'assistant reply' }[passage.label] || 'prompt') + ' in exchange ' + hit.exchange\">\n\
-                      <template x-for=\"(part, partIndex) in findParts(passage.text)\" :key=\"partIndex\"><span :class=\"part.match && 'bg-warning/25 text-base-content'\" x-text=\"part.text\"></span></template>\n\
-                    </button>\n\
-                  </div>\n\
-                </template>\n\
-                <button type=\"button\" x-show=\"hit.total > hit.passages.length\" @click=\"findAt = hitIndex; openDeck(hit.card)\"\n\
-                        class=\"btn btn-sm btn-ghost mx-2 mt-1\" x-text=\"'Read ' + window.plural(hit.total, 'matching passage')\"></button>\n\
-              </article>\n\
-            </template>\n\
-          </div>\n\
-          </template>\n\
 \n\
 \n\
 \n\
@@ -60844,7 +60739,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <template x-if=\"!compact\">\n\
           <div x-show=\"pane === 'record'\" x-cloak data-session-record data-at-open=\"record\" class=\"flex flex-col gap-2 min-h-0 grow pb-3\">\n\
             <div class=\"shrink-0 flex items-center gap-2\">\n\
               <div role=\"tablist\" class=\"join\" data-at=\"record-view\" aria-label=\"Show the record as\">\n\
@@ -60863,7 +60757,6 @@ document.addEventListener('alpine:init', function() {\n\
             </div>\n\
             <div x-ref=\"raw\" class=\"flex flex-col min-h-0 grow\"></div>\n\
           </div>\n\
-          </template>\n\
 \n\
 \n\
 \n\
@@ -60877,7 +60770,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <template x-if=\"!compact\">\n\
           <div x-show=\"pane === 'files'\" x-cloak data-session-files class=\"flex flex-col pb-3 min-h-0 grow\">\n\
             <div x-show=\"!fileRows.length\" class=\"text-sm opacity-60 py-3\" x-text=\"filesNote\"></div>\n\
             <div x-ref=\"fileRoot\" x-show=\"fileRows.length > 0\" class=\"min-h-0 grow\">\n\
@@ -60885,7 +60777,6 @@ document.addEventListener('alpine:init', function() {\n\
               <div x-ref=\"fileCard\" data-file-strip></div>\n\
             </div>\n\
           </div>\n\
-          </template>\n\
 \n\
 \n\
 \n\
@@ -60899,7 +60790,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <template x-if=\"!compact\">\n\
           <div x-show=\"pane === 'views' && work.views.length\" x-cloak data-session-views class=\"flex flex-col pb-3 min-h-0 grow\">\n\
             <div x-show=\"!work.viewsRead\" class=\"py-3\"><span class=\"loading loading-dots loading-sm opacity-40\"></span></div>\n\
             <p x-show=\"work.viewsLeft\" class=\"shrink-0 pb-2 text-sm text-base-content/60\" data-views-left\n\
@@ -60909,7 +60799,6 @@ document.addEventListener('alpine:init', function() {\n\
               <div x-ref=\"viewCard\" data-views></div>\n\
             </div>\n\
           </div>\n\
-          </template>\n\
 \n\
 \n\
 \n\
@@ -60918,7 +60807,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <template x-if=\"!compact\">\n\
           <div x-show=\"pane === 'calls'\" x-cloak data-session-calls class=\"flex flex-col pb-3 min-h-0 grow\">\n\
             <div x-show=\"callsLoading && !calls.length\" class=\"flex py-3\"><span class=\"loading loading-dots loading-sm opacity-40\"></span></div>\n\
 \n\
@@ -60928,7 +60816,6 @@ document.addEventListener('alpine:init', function() {\n\
                  @click=\"callHeadTap($event)\" @mouseover=\"callHeadOver($event)\" @mouseout=\"callHeadOut($event)\"\n\
                  @scroll.passive=\"factTip?.kind === 'topic' && closeFactTip()\"></div>\n\
           </div>\n\
-          </template>\n\
           </div>\n\
         </div>\n\
       `,\n\
@@ -60936,15 +60823,15 @@ document.addEventListener('alpine:init', function() {\n\
       init() {\n\
         window.mountTemplate(this, this.template, () => {\n\
           this.fitBox();\n\
-          if (!this.compact) this.wireHead();\n\
+          this.wireHead();\n\
         });\n\
-        if (!this.compact) window.addEventListener('keydown', (e) => this.findKey(e), { signal: this._ends.signal });\n\
+        window.addEventListener('keydown', (e) => this.findKey(e), { signal: this._ends.signal });\n\
  \n\
 \n\
         this.loadMarks(false);\n\
         this.load();\n\
  \n\
-        if (!this.compact && typeof o.onPlace === 'function') {\n\
+        if (typeof o.onPlace === 'function') {\n\
           const report = () => {\n\
             const tab = this.asked;\n\
             try { o.onPlace({ tab, at: tab === 'turns' ? this.turnAtOf(this.tSel) : '' }); }\n\
@@ -60969,16 +60856,10 @@ document.addEventListener('alpine:init', function() {\n\
         this._viewSwiper?.destroy(); this._viewSwiper = null;\n\
         this._turnSwiper?.destroy(); this._turnSwiper = null;\n\
         this._fileSwiper?.destroy(); this._fileSwiper = null;\n\
- \n\
- \n\
-\n\
-\n\
-        this.outlineOff?.(); this.outlineOff = null;\n\
         this._rawExplorer?.destroy?.(); this._rawExplorer = null;\n\
         this._costObs?.disconnect();\n\
         this._costObs = this._costHost = null;\n\
       },\n\
-      outlineOff: null,\n\
 \n\
 \n\
 \n\
@@ -61166,7 +61047,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -61217,7 +61098,6 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
       get tabs() {\n\
-        if (this.compact) return [];\n\
         return PANES.filter((t) => (t !== 'calls' || this.calls.length)\n\
           && (t !== 'views' || this.work.views.length) && (t !== 'files' || this.fileRows.length));\n\
       },\n\
@@ -61227,7 +61107,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
       get pane() {\n\
-        if (this.compact) return 'outline';\n\
         const a = this.asked;\n\
         if (a && this.tabs.includes(a)) return a;\n\
         return this.openCallCount ? 'calls' : 'overview';\n\
@@ -61730,17 +61609,12 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
  \n\
-        if (query && !this.compact) this.asked = 'turns';\n\
+        if (query) this.asked = 'turns';\n\
         this.findAt = 0;\n\
-        this.findCopied = -1;\n\
-        this.findCopyError = '';\n\
         this.findResult = window.sessionRender?.find?.(this.record, query)\n\
           || { terms: [], hits: [], total: 0, occurrenceTotal: 0, matchedTerms: [], allTerms: false };\n\
         if (notify && typeof o.onFind === 'function') o.onFind(query);\n\
-        if (!this.compact && this.pane === 'turns') this.$nextTick(() => this.mountTurns());\n\
-      },\n\
-      openMatchedSession() {\n\
-        return this.openDeck(this.findResult.hits[this.findAt]?.card ?? 0);\n\
+        if (this.pane === 'turns') this.$nextTick(() => this.mountTurns());\n\
       },\n\
       submitFind() {\n\
         if (this.findText.trim() === this.findQuery) this.stepFind(1);\n\
@@ -61750,7 +61624,6 @@ document.addEventListener('alpine:init', function() {\n\
         this.findText = '';\n\
         this.findOpen = false;\n\
         this.runFind();\n\
-        if (this.compact) this.$nextTick(() => this.mountOutline());\n\
       },\n\
       get findShown() { return this.findOpen || !!this.findText || !!this.findQuery; },\n\
 \n\
@@ -61761,7 +61634,7 @@ document.addEventListener('alpine:init', function() {\n\
         this.openFind();\n\
       },\n\
       openFind() {\n\
-        if (this.compact || !this.record) return;\n\
+        if (!this.record) return;\n\
         this.findOpen = true;\n\
         if (this.pane !== 'turns') this.show('turns');\n\
         this.$nextTick(() => requestAnimationFrame(() => {\n\
@@ -61776,7 +61649,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       findKey(e) {\n\
         if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== 'f') return;\n\
-        if (this.compact || !this.record || !this._head) return;\n\
+        if (!this.record || !this._head) return;\n\
         const top = window.swipeDeck?.top?.() || null;\n\
         const facts = this._head.facts;\n\
         const front = this.hosted ? facts.isConnected && (!top || !!top.el?.contains(facts))\n\
@@ -61790,53 +61663,10 @@ document.addEventListener('alpine:init', function() {\n\
         if (!n) return;\n\
 \n\
 \n\
-        if (!this.compact) {\n\
-          const at = this.turnIds.indexOf(this.tSel);\n\
-          this.findAt = ((at < 0 ? this.findAt : at) + delta + n) % n;\n\
-          this.selectTurn(this.findResult.hits[this.findAt].card);\n\
-          return;\n\
-        }\n\
-        this.findAt = (this.findAt + delta + n) % n;\n\
-        this.$nextTick(() => {\n\
-          this.$root.querySelectorAll('[data-session-match]')[this.findAt]\n\
-            ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });\n\
-        });\n\
+        const at = this.turnIds.indexOf(this.tSel);\n\
+        this.findAt = ((at < 0 ? this.findAt : at) + delta + n) % n;\n\
+        this.selectTurn(this.findResult.hits[this.findAt].card);\n\
       },\n\
-      findTime(at) {\n\
-        const date = new Date(at);\n\
-        return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });\n\
-      },\n\
-      findParts(text) {\n\
-        return window.sessionRender?.findParts?.(text, this.findResult.terms)\n\
-          || [{ text: String(text || ''), match: false }];\n\
-      },\n\
-      exchangeUrl(card) {\n\
-        if (!Number.isInteger(card) || card < 0) return '';\n\
- \n\
-\n\
- \n\
-        const identity = !this.framed && ['gz', 'gh', 'id'].find(param);\n\
-        const at = new URLSearchParams();\n\
-        if (identity !== 'gz' && this.path) at.set('gh', this.repo + ':' + this.path);\n\
-        else if (identity) at.set(identity, param(identity));\n\
-        else if (this.shortId && this.repo === STORE) at.set('id', this.shortId);\n\
-        else return '';\n\
-        at.set('card', String(card));\n\
-        if (this.findQuery) at.set('find', this.findQuery);\n\
-        if (param('now')) at.set('now', param('now'));\n\
-        const url = new URL(siteUrl('pages/session.html'));\n\
-        for (const ref of new URLSearchParams(location.search).getAll('refs')) url.searchParams.append('refs', ref);\n\
-        url.hash = at.toString();\n\
-        return url.href;\n\
-      },\n\
-      async copyExchange(card) {\n\
-        const url = this.exchangeUrl(card);\n\
-        if (!url) return;\n\
-        this.findCopyError = '';\n\
-        if (await window.copy.text(url)) this.findCopied = card;\n\
-        else this.findCopyError = 'The exchange link could not be copied. Try again with clipboard access enabled.';\n\
-      },\n\
-\n\
 \n\
       async load() {\n\
         this.loading = true; this.err = ''; this.archiving = '';\n\
@@ -61877,15 +61707,14 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
+\n\
 \n\
       async ready() {\n\
-        if (window.sessionRender && window.sessionExport && window.readAloud\n\
+        if (window.sessionRender && window.readAloud\n\
             && window.TitleTip && window.ClosingState) return;\n\
         if (!window.gh?.load) return;\n\
         for (const k of ['kits/swipe-deck.js', 'kits/chat-render.js',\n\
-                         'kits/session-render.js', 'kits/session-export.js', 'kits/read-aloud.js',\n\
+                         'kits/session-render.js', 'kits/read-aloud.js',\n\
                          'kits/title-tip.js', 'kits/closing-state.js']) {\n\
           await window.gh.load(k);\n\
         }\n\
@@ -62119,7 +61948,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
           if (this.pane === 'calls') this.$nextTick(() => this.mountCalls());\n\
         } catch (e) { this.topicsState = e?.status === 404 ? 'none' : 'unread'; return; }\n\
-        if (this.outlineBuilt) this.remountOutline();\n\
         if (this.pane === 'turns') this.$nextTick(() => this.mountTurns());\n\
       },\n\
 \n\
@@ -62204,7 +62032,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
 \n\
-        if (this.lent || this.compact) return;\n\
+        if (this.lent) return;\n\
         const want = param('user-call') || param('call');\n\
         if (!want) return;\n\
         const id = want.startsWith(sid + '-') ? want : sid + '-' + want;\n\
@@ -63196,7 +63024,6 @@ document.addEventListener('alpine:init', function() {\n\
           if (this.measured) this.mountCost();\n\
           if (this.pane === 'record') return this.openRecord();\n\
           await Promise.race([topicsRead, new Promise(r => setTimeout(r, TOPICS_WAIT_MS))]);\n\
-          this.mountOutline();\n\
           if (this.pane === 'turns') this.mountTurns();\n\
           if (this.pane === 'files') this.mountFiles();\n\
 \n\
@@ -63208,12 +63035,10 @@ document.addEventListener('alpine:init', function() {\n\
             if (t) requestAnimationFrame(() => this.goTopic(t));\n\
           }\n\
         });\n\
-        if (!this.compact) {\n\
-          this.warm();\n\
+        this.warm();\n\
  \n\
 \n\
-          if (!this.lent) this.loadWork(); else this.loadCalls();\n\
-        }\n\
+        if (!this.lent) this.loadWork(); else this.loadCalls();\n\
       },\n\
 \n\
 \n\
@@ -63228,44 +63053,6 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
  \n\
- \n\
- \n\
- \n\
-      mountOutline() {\n\
- \n\
-        if (!this.compact) return;\n\
-        const box = this.$refs.outline;\n\
-        if (!box || !this.record || !window.sessionExport || this.findQuery) return;\n\
-        if (this.outlineBuilt) return;\n\
-        try {\n\
-\n\
- \n\
-\n\
-          this.outlineOff?.();\n\
- \n\
- \n\
-          const built = window.sessionExport.index(this.record,\n\
-            { onOpen: (i) => this.openDeck(i),\n\
-              agenda: this.gist.agenda.map(x => ({ ...x, state: x.state ? { ...x.state } : null })),\n\
-              notes: this.turnNotes() });\n\
-          this.outlineOff = built.destroy || null;\n\
-          box.replaceChildren(built.el);\n\
-          this.outlineBuilt = true;\n\
-        } catch (e) { this.err = e?.message || String(e); }\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
-      remountOutline() {\n\
-        if (!this.outlineBuilt || this.findQuery) return;\n\
-        const box = this.$refs.outline;\n\
-        const at = box?.querySelector('.overflow-y-auto')?.scrollTop || 0;\n\
-        this.outlineBuilt = false;\n\
-        this.mountOutline();\n\
-        const now = box?.querySelector('.overflow-y-auto');\n\
-        if (now) now.scrollTop = at;\n\
-      },\n\
 \n\
 \n\
 \n\
@@ -63291,7 +63078,7 @@ document.addEventListener('alpine:init', function() {\n\
         }\n\
  \n\
  \n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -63367,7 +63154,7 @@ document.addEventListener('alpine:init', function() {\n\
         } catch (e) { this.err = e?.message || String(e); }\n\
       },\n\
 \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -63417,7 +63204,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -104734,7 +104521,6 @@ window.EstateDecks = {\n\
             const live = () => v.items.sessions?.rows === rows, active = () => v.items.sessions.i === i;\n\
             return {\n\
               id: r.id, day: r.day, repo: store,\n\
-              compact: !!v.items.sessions?.compact,\n\
 \n\
 \n\
 \n\
@@ -164494,948 +164280,6 @@ window.ProgramTalk = {\n\
   }\n\
 \n\
   window.SessionEvidence = { FORMAT, decode, chunkLoader };\n\
-})();\n\
-",
-  "lib/kits/session-export.js": " \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-(() => {\n\
-  const SR = () => {\n\
-    if (!window.sessionRender) throw new Error('session-export: load session-render.js first');\n\
-    return window.sessionRender;\n\
-  };\n\
-  const h = (...a) => {\n\
-    if (!window.swipeDeck) throw new Error('session-export: load swipe-deck.js first');\n\
-    return window.swipeDeck.h(...a);\n\
-  };\n\
-\n\
-  const ROLE = {\n\
-    user: { label: 'You', cls: 'text-primary' },\n\
-    assistant: { label: 'Claude', cls: 'text-secondary' },\n\
-    tool: { label: 'Tool', cls: 'text-base-content/60' },\n\
-    meta: { label: 'Note', cls: 'text-warning' },\n\
-  };\n\
-\n\
- \n\
- \n\
-\n\
-  const DEFAULTS = { asks: true, replies: true, args: true,\n\
-                     bodies: false, stamps: true, head: true, caveats: true };\n\
-\n\
- \n\
- \n\
- \n\
-  function model(record) {\n\
-    if (record && Object.hasOwn(record, 'evidence_encoding'))\n\
-      throw new Error('Open the complete session record before exporting its detailed activity.');\n\
-    const sr = SR();\n\
-    const cards = sr.groups(sr.turns(record));\n\
-    const flat = [], cardOf = [], cardStart = [];\n\
-    cards.forEach((c, ci) => {\n\
-      cardStart.push(flat.length);\n\
-      c.forEach(t => { cardOf.push(ci); flat.push(t); });\n\
-    });\n\
-    return { cards, flat, cardOf, cardStart };\n\
-  }\n\
-\n\
-  const asSet = sel => sel == null ? null : (sel instanceof Set ? sel : new Set(sel));\n\
-\n\
-\n\
-\n\
-  const heading = t => t.label || ROLE[t.role]?.label || t.role;\n\
-\n\
-  function emit(t, o) {\n\
-    const parts = ['**' + heading(t) + '**' + (o.stamps && t.ts ? '  ·  ' + t.ts : '')];\n\
-    if (t.role === 'tool') {\n\
-      if (o.args && t.parts?.arg) parts.push(t.parts.arg);\n\
-      if (o.bodies && t.parts?.body) parts.push(t.parts.body);\n\
-      if (!o.args && !o.bodies) parts.push('*(call only)*');\n\
-    } else if (t.md) {\n\
-      parts.push(t.md);\n\
-    }\n\
-    return parts.join('\\n\\n');\n\
-  }\n\
-\n\
- \n\
- \n\
- \n\
-  const gapsOf = m =>\n\
-    m.flat.find(t => t.role === 'meta' && (t.capture || /does not hold/i.test(t.label || '')))?.md || '';\n\
-\n\
-  function headBlock(record, m, chosen, o) {\n\
-    const sr = SR();\n\
-    const d = sr.describe(record);\n\
-    const cards = new Set(chosen.map(i => m.cardOf[i]));\n\
-    const whole = chosen.length === m.flat.length;\n\
-    const local = /^local-conversation\\/\\d+$/.test(record.format || '');\n\
-    const lines = ['# ' + d.title];\n\
-    if (d.subtitle) lines.push('_' + d.subtitle + '_');\n\
-\n\
-    const scope = whole\n\
-      ? `${local ? 'All rendered turns' : 'The whole record'}: ${m.flat.length} turns across ${m.cards.length} cards.`\n\
-      : `Excerpt: ${chosen.length} of ${m.flat.length} turns, from ${cards.size} of ${m.cards.length} cards`\n\
-        + (cards.size <= 6 ? ' (' + [...cards].sort((a, b) => a - b).map(i => i + 1).join(', ') + ').' : '.');\n\
-\n\
- \n\
-\n\
-    const hasCalls = chosen.some(i => m.flat[i].role === 'tool');\n\
-    const bound = (local\n\
-      ? 'This text export contains the rendered conversation and tool projections. See the record\\'s capture coverage for source limitations.'\n\
-      : (record.schema || 1) >= 16\n\
-        ? 'This excerpt reads a captured session record. Media bytes and redundant harness copies are omitted from the record.'\n\
-        : 'This is a captured session record, not a full transcript: prompts, prose and '\n\
-          + 'result bodies are stored under caps, and some results are dropped by policy.')\n\
-      + (hasCalls && !o.bodies ? ' Tool result bodies are omitted from this excerpt.' : '');\n\
-    lines.push(scope + ' ' + bound);\n\
-    if (record.agent_session) lines.push('Session: ' + record.agent_session);\n\
-\n\
-    if (o.caveats) {\n\
-      const g = gapsOf(m);\n\
-      if (g) lines.push((/^local-conversation\\/\\d+$/.test(record.format || '')\n\
-        ? '**Capture coverage**' : '**What this record does not hold**') + '\\n\\n' + g);\n\
-    }\n\
-    return lines.join('\\n\\n');\n\
-  }\n\
-\n\
- \n\
- \n\
-  function markdown(record, sel, opts = {}) {\n\
-    const o = { ...DEFAULTS, ...opts };\n\
-    const m = opts.model || model(record);\n\
-    const set = asSet(sel);\n\
-    const chosen = m.flat.map((_, i) => i).filter(i => !set || set.has(i));\n\
-    if (!chosen.length) return '';\n\
-\n\
-    const out = [];\n\
-    if (o.head) out.push(headBlock(record, m, chosen, o));\n\
- \n\
-\n\
-    let prev = -1;\n\
-    for (const i of chosen) {\n\
-      if (prev !== -1 && i !== prev + 1) out.push('---');\n\
-      else if (prev === -1 && o.head) out.push('---');\n\
-      out.push(emit(m.flat[i], o));\n\
-      prev = i;\n\
-    }\n\
-    return out.join('\\n\\n') + '\\n';\n\
-  }\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-  const TITLE_CLS = {\n\
-    'lead-sentence': 'text-base-content',\n\
-    'tool-calls': 'text-base-content/50 italic',\n\
-    'lead-short': 'text-base-content/50 italic',\n\
-    none: 'text-base-content/40 italic',\n\
-  };\n\
-\n\
- \n\
- \n\
-  const ROLE_WORD = { user: 'You', assistant: 'Claude', tool: 'Tool', meta: 'Note' };\n\
-\n\
-  const ROLE_CLS = {\n\
-    user: 'text-primary', assistant: '',\n\
-    tool: 'text-base-content/40', meta: 'text-warning',\n\
-  };\n\
-\n\
- \n\
-\n\
-  const roleOf = (role) => window.chatRender.ROLES[role] || window.chatRender.ROLES.meta;\n\
-\n\
- \n\
- \n\
-  function leadIcon(role, mt) {\n\
-    const { icon, tint } = roleOf(role);\n\
-    const el = h('i', { class: 'ph ' + icon + ' text-[11px] leading-none ' + mt + (tint ? ' opacity-80' : ' opacity-40') });\n\
-    if (tint) el.style.color = tint;\n\
-    return el;\n\
-  }\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-  function richLine(md, cls) {\n\
-    const el = h('span', { class: cls });\n\
-    const reduce = (t) => (window.readAloud?.speechText?.(t) || t || '').replace(/\\s+/g, ' ').trim();\n\
-    const src = String(md || '');\n\
-    const runs = [];\n\
-    const re = /\\*\\*(.+?)\\*\\*/g;\n\
-    let last = 0, m;\n\
-    while ((m = re.exec(src))) {\n\
-      if (m.index > last) runs.push({ raw: src.slice(last, m.index), bold: false });\n\
-      runs.push({ raw: m[1], bold: true });\n\
-      last = m.index + m[0].length;\n\
-    }\n\
-    if (last < src.length) runs.push({ raw: src.slice(last), bold: false });\n\
-    let prev = '';\n\
-    for (const r of runs) {\n\
-      const t = reduce(r.raw);\n\
-      if (!t) continue;\n\
- \n\
- \n\
- \n\
-      if (el.childNodes.length && (/^\\s/.test(r.raw) || /\\s$/.test(prev))) el.append(' ');\n\
-      el.append(r.bold ? h('span', { class: 'font-semibold text-base-content/80' }, t) : t);\n\
-      prev = r.raw;\n\
-    }\n\
-    return el;\n\
-  }\n\
-\n\
-\n\
-\n\
-  function roleTag(role, size = 'text-[13px]') {\n\
-    const el = h('span', { class: size + ' font-medium ' + (ROLE_CLS[role] ?? ROLE_CLS.tool) },\n\
-      ROLE_WORD[role] || ROLE_WORD.meta);\n\
-    if (role === 'assistant') el.style.color = roleOf(role).tint;\n\
-    return el;\n\
-  }\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-  function cardStretches(agenda, cards, record) {\n\
-    if (!Array.isArray(agenda) || !agenda.length) return (cards || []).map(() => -1);\n\
-    const ms = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : 0; };\n\
-    const prompts = record?.prompts || [];\n\
-    const starts = agenda.map(s => ms(s.at) || ms(prompts[s.start]?.at));\n\
-    let k = 0, asks = 0;\n\
-    return cards.map(turns => {\n\
-      const ask = (turns || []).find(t => t.role === 'user');\n\
-      if (!ask) return k;\n\
-      const at = ms(ask.at), u = asks++;\n\
-      for (let i = k; i < agenda.length; i++) {\n\
-        const begun = starts[i] && at ? starts[i] <= at : agenda[i].start <= u;\n\
-        if (begun) k = i;\n\
-      }\n\
-      return k;\n\
-    });\n\
-  }\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-  function index(record, opts = {}) {\n\
-    const m = model(record);\n\
-    const line = SR().cardOutline(m.cards);\n\
-    const o = { ...DEFAULTS, ...opts };\n\
-\n\
-    const el = h('div', { class: 'flex h-full flex-col min-h-0' });\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-    const peekBody = h('div', {});\n\
-    const peekTitle = h('span', { class: 'text-[11px] uppercase tracking-wide text-base-content/50' });\n\
-    const peekShut = h('button', {\n\
-      class: 'btn btn-ghost btn-xs btn-circle -mr-1 text-base-content/40',\n\
-      'aria-label': 'Close', 'data-title-tip': 'Close',\n\
-    }, h('i', { class: 'ph ph-x text-sm' }));\n\
-    const peek = h('div', {\n\
-\n\
- \n\
-      class: 'hidden absolute left-2 right-2 z-30 max-w-[34rem] max-h-[min(60vh,26rem)] overflow-y-auto '\n\
-        + 'overscroll-contain scrollbar-thin rounded-xl border border-base-300 bg-base-100 '\n\
-        + 'px-3 pb-3 pt-2 shadow-xl',\n\
-      role: 'group',\n\
-    },\n\
-      h('div', { class: 'mb-1 flex items-center justify-between gap-2' }, peekTitle, peekShut),\n\
-      peekBody);\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-    const HOVER_MS = 140, LEAVE_MS = 220;\n\
-    let hoverT = null, leaveT = null;\n\
-    const canHover = () => !window.matchMedia || window.matchMedia('(hover: hover)').matches;\n\
-    let peekAt = null;\n\
-    const shutPeek = () => {\n\
-      clearTimeout(hoverT);\n\
-      peek.classList.add('hidden');\n\
-      if (peekAt) {\n\
-        peekAt.trigger.setAttribute('aria-expanded', 'false');\n\
-        const rule = peek.parentElement?.querySelector(':scope > .pointer-events-none');\n\
-        if (rule) rule.style.opacity = '';\n\
-      }\n\
-      peek.remove();\n\
-      peekAt = null;\n\
-    };\n\
-\n\
-\n\
-    const showPeek = (key, trigger, host, label, fill) => {\n\
-      clearTimeout(leaveT);\n\
-      clearTimeout(hoverT);\n\
-      if (peekAt && peekAt.key === key) return shutPeek();\n\
-      shutPeek();\n\
-      peekTitle.textContent = label;\n\
-      peekAt = { key, trigger };\n\
-\n\
- \n\
-      const body = h('div', {});\n\
-      (async () => fill(body))().catch((e) => {\n\
-        window.__note?.(e, { where: 'the session outline', why: 'A line did not open' });\n\
-        body.textContent = 'This line did not open: ' + (e?.message || e);\n\
-      });\n\
-      peekBody.replaceChildren(body);\n\
-      host.append(peek);\n\
-      peek.style.top = (trigger.offsetTop + trigger.offsetHeight + 6) + 'px';\n\
-      peek.classList.remove('hidden');\n\
-      peek.scrollTop = 0;\n\
-      trigger.setAttribute('aria-expanded', 'true');\n\
-      const rule = host.querySelector(':scope > .pointer-events-none');\n\
-      if (rule) rule.style.opacity = '1';\n\
-    };\n\
-    peekShut.addEventListener('click', (e) => { e.stopPropagation(); shutPeek(); });\n\
-    const armLeave = () => { clearTimeout(leaveT); leaveT = setTimeout(shutPeek, LEAVE_MS); };\n\
-\n\
- \n\
-    peek.addEventListener('pointerover', () => { if (canHover()) clearTimeout(leaveT); });\n\
-    peek.addEventListener('pointerout', (e) => {\n\
-      if (!canHover()) return;\n\
-      if (!peek.contains(e.relatedTarget)) armLeave();\n\
-    });\n\
- \n\
- \n\
-\n\
-\n\
-    el.addEventListener('pointerdown', (e) => {\n\
-      if (peekAt && !peek.contains(e.target) && !peekAt.trigger.contains(e.target)) shutPeek();\n\
-    }, true);\n\
-    el.addEventListener('keydown', (e) => {\n\
-\n\
-      if (e.key === 'Escape' && peekAt) { e.preventDefault(); shutPeek(); }\n\
-    });\n\
-\n\
-\n\
-\n\
-    const asTrigger = (el, key, host, label, fill) => {\n\
-      el.setAttribute('role', 'button');\n\
-      el.setAttribute('tabindex', '0');\n\
-      el.setAttribute('aria-expanded', 'false');\n\
-      el.classList.add('cursor-pointer');\n\
-      const go = (e) => { e.stopPropagation(); showPeek(key, el, host, label, fill); };\n\
-      el.addEventListener('click', go);\n\
-      el.addEventListener('keydown', (e) => {\n\
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); }\n\
-      });\n\
-      el.addEventListener('pointerover', () => {\n\
-        if (!canHover()) return;\n\
-        clearTimeout(leaveT);\n\
-        if (peekAt && peekAt.key === key) return;\n\
-        clearTimeout(hoverT);\n\
-        hoverT = setTimeout(() => showPeek(key, el, host, label, fill), HOVER_MS);\n\
-      });\n\
-      el.addEventListener('pointerout', (e) => {\n\
-        if (!canHover()) return;\n\
-        clearTimeout(hoverT);\n\
-        if (!el.contains(e.relatedTarget)) armLeave();\n\
-      });\n\
-\n\
-\n\
-      return el;\n\
-    };\n\
-\n\
- \n\
-    const list = h('div', { class: 'flex flex-col' });\n\
-\n\
- \n\
-    const chips = [];\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-    const withChip = (el) => {\n\
-      const chip = window.chatRender.moreChip(0, false, 'Read the rest of this line');\n\
-      chip.hidden = true;\n\
-      chip.classList.add('not-prose');\n\
-      chips.push({ el, chip, orig: [...el.childNodes].map(n => n.cloneNode(true)) });\n\
-      return el;\n\
-    };\n\
-\n\
-\n\
-    const boxes = [];\n\
-\n\
-\n\
- \n\
-\n\
-    const agenda = Array.isArray(o.agenda) ? o.agenda.filter(x => x && x.topic) : [];\n\
-    const stretchOf = cardStretches(agenda, m.cards, record);\n\
-    const STICK = 'var(--chrome-h,0px)';\n\
-    const sections = [];\n\
-    let into = list;\n\
-    const seenTopics = new Set();\n\
-    const topicHead = (st) => {\n\
-      const again = seenTopics.has(st.topic.toLowerCase());\n\
-      seenTopics.add(st.topic.toLowerCase());\n\
-      const range = st.end > st.start ? 'turns ' + (st.start + 1) + '\\u2013' + (st.end + 1) : 'turn ' + (st.start + 1);\n\
-      const tip = [st.kind && ({ new: 'New work', improve: 'Improving something that existed',\n\
-                                 fix: 'A fix', explore: 'A question or investigation' })[st.kind],\n\
-                   again && 'The session comes back to this topic here',\n\
-                   st.state && 'Ended on: ' + st.state.line].filter(Boolean).join('. ');\n\
-      return h('div', {\n\
-        class: 'sticky z-10 flex items-baseline gap-2 border-b border-base-300 bg-base-100 px-3 '\n\
-          + (st.minor ? 'py-1 text-[12px] text-base-content/50' : 'py-1.5 text-[13px] font-semibold text-base-content/85'),\n\
-        style: 'top:' + STICK,\n\
-        'data-topic-head': '1',\n\
-        ...(tip ? { 'data-title-tip': tip } : {}),\n\
-      },\n\
-        again ? h('span', { class: 'shrink-0 font-normal text-base-content/45' }, '\\u21a9') : null,\n\
-        h('span', { class: 'min-w-0 grow line-clamp-2' }, st.topic),\n\
-        h('span', { class: 'shrink-0 font-mono text-[10px] font-normal tabular-nums text-base-content/40' }, range),\n\
-        st.state ? h('span', { class: 'shrink-0 text-[11px] font-normal' }, st.state.glyph) : null);\n\
-    };\n\
-\n\
-    const notesSeen = {};\n\
-    line.forEach((card, ci) => {\n\
-      const turns = m.cards[ci];\n\
-      const k = stretchOf[ci];\n\
-      if (k >= 0 && (!sections.length || sections[sections.length - 1].k !== k)) {\n\
-        into = h('section', { style: 'scroll-margin-top:' + STICK, 'data-stretch': String(k) },\n\
-          topicHead(agenda[k]));\n\
-        sections.push({ k, el: into, ci });\n\
-        list.append(into);\n\
-      }\n\
-\n\
- \n\
- \n\
-      const ask = turns.find(t => t.role === 'user');\n\
-      const lead = (ask?.md || '').trim() || card.title;\n\
-\n\
-      const title = h('div', {\n\
-\n\
- \n\
-\n\
-\n\
-        class: (ask ? 'w-fit max-w-full ' : 'w-full ') + 'text-left leading-snug line-clamp-2 '\n\
-          + (ask ? 'text-[13px] font-normal '\n\
-                 : 'text-[15px] font-medium sm:text-sm ')\n\
-          + (ask ? '' : (TITLE_CLS[card.source] || '')),\n\
-      }, lead);\n\
-\n\
- \n\
- \n\
-\n\
-      if (ask) {\n\
-        title.style.background = 'color-mix(in oklch, var(--color-primary, currentColor) 11%, transparent)';\n\
-        title.style.padding = '3px 5px';\n\
-        title.style.borderRadius = '3px';\n\
-        title.style.color = 'color-mix(in oklch, var(--color-primary, currentColor) 78%, black)';\n\
-      }\n\
-\n\
-      const leadMark = leadIcon(ask ? 'user' : card.role, ask ? 'mt-[7px]' : 'mt-[5px]');\n\
-\n\
-      const replies = turns.filter(t => t.role === 'assistant');\n\
-\n\
-\n\
-\n\
-      const last = replies[replies.length - 1];\n\
-      const answer = last && (window.readAloud?.speechText?.(last.md) || last.md || '')\n\
-        .replace(/\\s+/g, ' ').trim();\n\
-      const turnsWord = window.plural(card.turns, 'turn');\n\
-\n\
-\n\
-      const expand = h('span', {\n\
-        class: 'inline-flex shrink-0 items-center font-mono text-xs text-base-content/50',\n\
-      }, turnsWord);\n\
-\n\
- \n\
-\n\
-      const replyMark = answer ? h('i', { class: 'ph ph-sparkle mt-[9px] text-[11px] leading-none',\n\
-                                          style: 'color:' + roleOf('assistant').tint }) : null;\n\
-      const replyText = answer\n\
-        ? richLine(last.md, 'mt-1.5 line-clamp-1 text-[13px] leading-snug text-base-content/70')\n\
-        : null;\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-      const closings = [];\n\
-      for (const c of (card.states || [])) {\n\
-        const at = closings.findIndex(x => x.key === c.key);\n\
-        if (at === -1) closings.push(c); else closings[at] = c;\n\
-      }\n\
-      const CS = window.ClosingState;\n\
-      const stateEls = [];\n\
-      for (const c of closings) {\n\
-\n\
-\n\
-        const mark = h('span', {\n\
-          class: 'mt-[10px] block size-[6px] shrink-0 justify-self-center rounded-full',\n\
-          'aria-hidden': 'true' });\n\
-        mark.style.background = CS?.HUE?.[c.key] || 'transparent';\n\
-\n\
-\n\
- \n\
-        const line = richLine(c.text, 'mt-1 line-clamp-1 text-[13px] leading-snug text-base-content/70');\n\
-        stateEls.push(h('div', {\n\
-          class: 'col-start-2 grid min-w-0 gap-x-1.5',\n\
-          style: 'grid-template-columns:11px minmax(0,1fr)',\n\
-        }, mark, line));\n\
-      }\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      let note = ask && o.notes ? o.notes[ask.at] : null;\n\
-      if (Array.isArray(note)) note = note[(notesSeen[ask.at] = (notesSeen[ask.at] || 0) + 1) - 1] || null;\n\
-      const noteMark = note ? (window.assistantMark?.el?.('gemini', {\n\
-        cls: 'mt-[7px] block size-[11px] text-base-content/45', color: 'currentColor' })\n\
-        || h('i', { class: 'ph ph-sparkle mt-[7px] text-[11px] leading-none text-base-content/45' })) : null;\n\
-      const noteLine = note\n\
-        ? h('span', { class: 'mt-1 line-clamp-2 text-[13px] leading-snug text-base-content/60',\n\
-                      'data-turn-note': '1' }, note.summary)\n\
-        : null;\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-      const comps = turns.filter(t => t.role === 'compaction').map((c) => ({\n\
-        c,\n\
-        mark: h('i', { class: 'ph ph-arrows-in-line-vertical mt-[7px] text-[11px] leading-none text-base-content/40' }),\n\
-        line: h('span', { class: 'mt-1 w-fit max-w-full truncate font-mono text-xs text-base-content/50',\n\
-                          'data-compaction': c.at || '' }, SR().compactionLabel(c)),\n\
-      }));\n\
-      const compEls = (before) => comps\n\
-        .filter(x => (!last || x.c.at < last.at) === before)\n\
-        .flatMap(x => [x.mark, x.line]);\n\
-\n\
-\n\
- \n\
-      const row = h('div', {\n\
-\n\
-\n\
-        'data-card': String(ci + 1),\n\
-        class: 'grid min-w-0 grow gap-x-1.5 text-left',\n\
- \n\
-        style: 'grid-template-columns:11px minmax(0,1fr)',\n\
-      },\n\
-        leadMark,\n\
-        withChip(title),\n\
-        ...compEls(true),\n\
-        replyMark || '',\n\
-        replyText ? withChip(replyText) : '',\n\
-        ...stateEls,\n\
-        ...compEls(false),\n\
- \n\
-\n\
-        noteMark || '',\n\
-        noteLine ? withChip(noteLine) : '',\n\
- \n\
- \n\
-        h('div', { class: 'col-start-2 mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5' },\n\
-          ask ? '' : roleTag(card.role),\n\
-          card.ts ? h('span', { class: 'font-mono text-xs text-base-content/50' }, [card.day, card.ts].filter(Boolean).join(' ')) : '',\n\
-          expand,\n\
-          card.ran ? h('span', { class: 'font-mono text-xs text-base-content/50 truncate' }, card.ran) : ''));\n\
-\n\
-\n\
-      const go = opts.onOpen ? h('button', {\n\
-        class: 'btn btn-ghost btn-sm btn-circle shrink-0 -mr-1 text-base-content/30 hover:text-primary',\n\
-        'data-title-tip': 'Read card ' + (ci + 1) + ' in the deck',\n\
-        'aria-label': 'Read card ' + (ci + 1) + ' in the deck',\n\
-      }, h('i', { class: 'ph ph-cards-three text-lg' })) : '';\n\
-      if (opts.onOpen) go.addEventListener('click', () => opts.onOpen(ci));\n\
-\n\
-      const rail = h('div', { class: 'flex shrink-0 items-start' }, go);\n\
-\n\
- \n\
-      const head = h('div', {\n\
-        class: 'grid items-start gap-2.5',\n\
-        style: 'grid-template-columns:minmax(0,1fr) auto',\n\
-      }, row, rail);\n\
- \n\
-\n\
- \n\
-      const scope = h('div', {\n\
-        class: 'pointer-events-none absolute inset-y-1 left-0 w-[3px] rounded-full '\n\
-          + 'bg-base-content/40 opacity-0 transition-opacity group-hover:opacity-100' });\n\
-      const box = h('div', {\n\
-\n\
- \n\
-        class: 'group relative mb-0.5 border-b border-base-200 py-1 pl-3 pr-2.5 last:border-b-0 '\n\
-          + 'scroll-mt-[calc(var(--chrome-h,0px)+2rem)]',\n\
-      }, scope, head);\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-      const fillTurn = (t) => async (node) => {\n\
- \n\
- \n\
-        await SR().card([t], node, { dense: true, collapse: 0 });\n\
-        for (const pre of node.querySelectorAll('pre')) {\n\
-          pre.style.fontSize = '13px';\n\
-          pre.style.lineHeight = '1.5';\n\
-          pre.textContent = pre.textContent.replace(/(\\S)[ \\t]{2,}/g, '$1 ');\n\
-        }\n\
-      };\n\
-\n\
-\n\
-      const back = noteLine ? 1 : 0;\n\
-      const askChip = ask ? chips[chips.length - back - (answer ? 2 : 1)] : null;\n\
-      const repChip = answer ? chips[chips.length - back - 1] : null;\n\
-      const noteChip = noteLine ? chips[chips.length - 1] : null;\n\
-      if (askChip) asTrigger(askChip.chip, ci + ':a', box, ask.ts || card.ts || '', fillTurn(ask));\n\
-      if (repChip) asTrigger(repChip.chip, ci + ':r', box, last.ts || '', fillTurn(last));\n\
-\n\
- \n\
-      comps.forEach(({ c, line: trigger }, k) =>\n\
-        asTrigger(trigger, ci + ':c' + k, box, c.ts || '',\n\
-          (node) => node.append(SR().compactionBody(c.md, { dense: true }))));\n\
-\n\
-\n\
-      if (noteChip) asTrigger(noteChip.chip, ci + ':g', box, 'Gemini', (node) => {\n\
-        node.append(h('div', { class: 'flex flex-col gap-1 text-[13px] leading-snug' },\n\
-          note.headline ? h('div', { class: 'font-medium text-base-content/85' }, note.headline) : '',\n\
-          h('div', { class: 'text-base-content/70' }, note.summary)));\n\
-      });\n\
-\n\
-\n\
- \n\
-\n\
-      if (k >= 0) box.style.scrollMarginTop = 'calc(var(--chrome-h,0px) + 3.25rem)';\n\
-      into.append(box);\n\
-      boxes.push(box);\n\
-    });\n\
-\n\
-\n\
-\n\
-\n\
-    const scroll = h('div', { class: 'min-h-0 grow overflow-y-auto overscroll-contain' }, list);\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-    const railTicks = h('div', { class: 'absolute inset-0' });\n\
-\n\
-    const tickEls = [];\n\
-    const railHere = h('div', {\n\
- \n\
- \n\
-      class: 'absolute top-1/2 hidden w-[3px] h-3 -translate-y-1/2 -translate-x-px rounded-full bg-primary',\n\
-    });\n\
-    const railStrip = h('div', {\n\
- \n\
-      class: 'relative h-4 flex-1 cursor-pointer touch-none',\n\
-      'data-title-tip': 'The session, start to end. Tap or drag to move through it.',\n\
-    },\n\
-      h('div', { class: 'absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-base-content/20' }),\n\
-      railTicks, railHere);\n\
-    const railA = h('span', { class: 'shrink-0 font-mono text-[9px] tabular-nums text-base-content/30' });\n\
-    const railB = h('span', { class: 'shrink-0 font-mono text-[9px] tabular-nums text-base-content/30' });\n\
-    const rail = h('div', {\n\
- \n\
- \n\
-      class: 'sticky top-[var(--chrome-h,0px)] z-20 hidden shrink-0 items-center gap-1.5 '\n\
-        + 'border-b border-base-200 bg-base-100 px-3 py-1.5',\n\
-    }, railA, railStrip, railB);\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-    const ms = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : 0; };\n\
-    const cardAt = line.map(c => ms(c.at));\n\
-    const spanA = ms(record?.started) || cardAt.find(Boolean) || 0;\n\
-    const spanB = ms(record?.ended) || [...cardAt].reverse().find(Boolean) || 0;\n\
-    const spanMs = spanB > spanA ? spanB - spanA : 0;\n\
-    const pctOf = (i) => (spanMs && cardAt[i]\n\
-      ? Math.max(0, Math.min(100, ((cardAt[i] - spanA) / spanMs) * 100))\n\
-      : (line.length > 1 ? (i / (line.length - 1)) * 100 : 0));\n\
-    const pcts = line.map((_, i) => pctOf(i));\n\
- \n\
- \n\
-\n\
-    const oneDay = spanA && spanB && new Date(spanA).toDateString() === new Date(spanB).toDateString();\n\
-    const clock = (at) => oneDay\n\
-      ? new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })\n\
-      : new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' });\n\
-\n\
-    if (line.length > 1) {\n\
-      rail.classList.remove('hidden');\n\
-      rail.classList.add('flex');\n\
-      tickEls.push(...pcts.map(pct => h('div', {\n\
-        class: 'absolute top-1/2 w-px h-2 -translate-y-1/2 bg-base-content/30',\n\
-        style: 'left:' + pct + '%',\n\
-      })));\n\
-      railTicks.append(...tickEls);\n\
-      if (spanMs) { railA.textContent = clock(spanA); railB.textContent = clock(spanB); }\n\
-\n\
- \n\
-\n\
-      railTicks.append(...sections.slice(1).map(sec => h('div', {\n\
-        class: 'absolute inset-y-0 w-px bg-base-content/45',\n\
-        style: 'left:' + pcts[sec.ci] + '%',\n\
-        'data-title-tip': agenda[sec.k].topic,\n\
-      })));\n\
-    }\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-    let hereFrame = 0;\n\
-    const readHere = () => {\n\
-      hereFrame = 0;\n\
-      if (!rail.isConnected || line.length < 2) return;\n\
-      const y = rail.getBoundingClientRect().bottom + 1;\n\
-      let cur = boxes.length - 1;\n\
-      for (let i = 0; i < boxes.length; i++) {\n\
-        if (boxes[i].getBoundingClientRect().bottom > y) { cur = i; break; }\n\
-      }\n\
-      railHere.classList.remove('hidden');\n\
-      railHere.style.left = pcts[cur] + '%';\n\
-    };\n\
- \n\
- \n\
-    const onScroll = () => {\n\
-      if (hereFrame) return;\n\
-      hereFrame = requestAnimationFrame(readHere);\n\
-    };\n\
- \n\
-\n\
-    window.addEventListener('scroll', onScroll, true);\n\
-    requestAnimationFrame(readHere);\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-    const CHIP_ROOM = 16;\n\
-    const overflows = (el) => el.scrollHeight > el.clientHeight + 1;\n\
-    const textNodes = (el) => {\n\
-      const out = [];\n\
-      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);\n\
-      for (let n = walk.nextNode(); n; n = walk.nextNode()) out.push(n);\n\
-      return out;\n\
-    };\n\
-\n\
-    const visibleTo = (el) => {\n\
-      if (!el.getClientRects) return -1;\n\
-      const bottom = el.getBoundingClientRect().bottom;\n\
-      const nodes = textNodes(el);\n\
-      if (!nodes.length) return -1;\n\
-      const full = nodes.reduce((n, x) => n + x.length, 0);\n\
-      const at = (k) => {\n\
-        let left = k;\n\
-        for (const nd of nodes) { if (left <= nd.length) return [nd, left]; left -= nd.length; }\n\
-        const end = nodes[nodes.length - 1];\n\
-        return [end, end.length];\n\
-      };\n\
-      const r = document.createRange();\n\
-      let lo = 0, hi = full;\n\
-      while (lo < hi) {\n\
-        const mid = (lo + hi + 1) >> 1;\n\
-        const [nd, off] = at(mid);\n\
-        r.setStart(nodes[0], 0);\n\
-        r.setEnd(nd, off);\n\
-\n\
- \n\
-\n\
-        const rects = r.getClientRects();\n\
-        const bot = rects.length ? rects[rects.length - 1].bottom : 0;\n\
-        if (bot <= bottom + 0.5) lo = mid; else hi = mid - 1;\n\
-      }\n\
-      return lo;\n\
-    };\n\
- \n\
-\n\
-\n\
-    const cutTo = (el, keep) => {\n\
-      let left = keep;\n\
-      for (const n of textNodes(el)) {\n\
-        if (left >= n.length) { left -= n.length; continue; }\n\
-        n.data = n.data.slice(0, left);\n\
-        left = 0;\n\
-      }\n\
-      for (const n of textNodes(el)) if (!n.data) n.remove();\n\
-      for (const kid of [...el.querySelectorAll('*')]) if (!kid.textContent) kid.remove();\n\
-    };\n\
-\n\
-\n\
-    const wordCut = (text, to) => {\n\
-      const at = Math.max(0, to);\n\
-      const space = text.lastIndexOf(' ', at);\n\
-      return space > at - 24 ? space + 1 : at;\n\
-    };\n\
- \n\
-\n\
-    const place = (m) => {\n\
-      m.c.chip.remove();\n\
-      m.c.cut = true;\n\
-      cutTo(m.c.el, m.keep);\n\
-      m.c.chip.textContent = '+' + (m.full - m.keep).toLocaleString() + ' chars';\n\
-      m.c.chip.hidden = false;\n\
-      m.c.el.append(document.createTextNode('\\u2026 '), m.c.chip);\n\
-    };\n\
-    const measureChips = () => {\n\
-      if (!el.isConnected || !chips.length) return;\n\
-\n\
- \n\
-      for (const c of chips) {\n\
-        if (!c.cut) continue;\n\
-        c.el.replaceChildren(...c.orig.map(n => n.cloneNode(true)));\n\
-        c.chip.hidden = true;\n\
-        c.cut = false;\n\
-      }\n\
-      const over = chips.filter(c => overflows(c.el));\n\
-      if (!over.length) return;\n\
-\n\
-      const marks = over.map(c => ({ c, full: c.el.textContent.length, to: visibleTo(c.el) }));\n\
-      const placed = [];\n\
-      for (const m of marks) {\n\
-\n\
-        if (m.to <= CHIP_ROOM) continue;\n\
-        m.keep = wordCut(m.c.el.textContent, m.to - CHIP_ROOM);\n\
-        if (m.full - m.keep <= 0) continue;\n\
-        place(m);\n\
-        placed.push(m);\n\
-      }\n\
- \n\
- \n\
-      for (let round = 0; round < 2 && placed.length; round++) {\n\
-        const still = placed.filter(m => overflows(m.c.el));\n\
-        if (!still.length) break;\n\
-        for (const m of still) {\n\
-          m.keep = wordCut(m.c.el.textContent, m.keep - CHIP_ROOM);\n\
-          place(m);\n\
-        }\n\
-      }\n\
-    };\n\
- \n\
- \n\
-\n\
-    let measureFrame = 0;\n\
-    const remeasure = () => {\n\
-      if (measureFrame) return;\n\
-      measureFrame = requestAnimationFrame(() => { measureFrame = 0; measureChips(); });\n\
-    };\n\
-    requestAnimationFrame(remeasure);\n\
-\n\
-\n\
- \n\
-    const sizeObs = typeof ResizeObserver === 'function'\n\
-      ? new ResizeObserver(remeasure) : null;\n\
-    sizeObs?.observe(scroll);\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-    const lightTick = (i, on) => {\n\
-      const t = tickEls[i];\n\
-      if (!t) return;\n\
-      t.style.background = on ? 'var(--color-base-content, currentColor)' : '';\n\
-      t.style.height = on ? '12px' : '';\n\
-      t.style.width = on ? '2px' : '';\n\
-    };\n\
-    boxes.forEach((box, i) => {\n\
-      box.addEventListener('pointerenter', () => lightTick(i, true));\n\
-      box.addEventListener('pointerleave', () => lightTick(i, false));\n\
-\n\
-\n\
-\n\
-      box.addEventListener('focusin', () => lightTick(i, true));\n\
-      box.addEventListener('focusout', () => lightTick(i, false));\n\
-    });\n\
-\n\
-    const jump = (ev) => {\n\
-      const b = ev.currentTarget?.getBoundingClientRect();\n\
-      if (!b?.width || !boxes.length) return;\n\
-      const pct = ((ev.clientX - b.left) / b.width) * 100;\n\
-      let best = 0;\n\
-      pcts.forEach((p, i) => { if (Math.abs(p - pct) < Math.abs(pcts[best] - pct)) best = i; });\n\
-      boxes[best]?.scrollIntoView({ block: 'start', behavior: 'auto' });\n\
-    };\n\
-    let railHeld = false;\n\
-    railStrip.addEventListener('pointerdown', (ev) => {\n\
-      railHeld = true;\n\
-      railStrip.setPointerCapture?.(ev.pointerId);\n\
-      jump(ev);\n\
-    });\n\
-    railStrip.addEventListener('pointermove', (ev) => { if (railHeld) jump(ev); });\n\
-    const railRelease = (ev) => {\n\
-      railHeld = false;\n\
-      railStrip.releasePointerCapture?.(ev.pointerId);\n\
-    };\n\
-    railStrip.addEventListener('pointerup', railRelease);\n\
-    railStrip.addEventListener('pointercancel', railRelease);\n\
-\n\
-\n\
-    el.append(rail, scroll);\n\
-    return {\n\
-      el,\n\
-\n\
-\n\
-      measure: measureChips,\n\
-      destroy: () => {\n\
-        window.removeEventListener('scroll', onScroll, true);\n\
-        sizeObs?.disconnect();\n\
-        if (measureFrame) cancelAnimationFrame(measureFrame);\n\
-      },\n\
-    };\n\
-  }\n\
-\n\
-\n\
-  window.sessionExport = { model, markdown, index, cardStretches, DEFAULTS };\n\
 })();\n\
 ",
   "lib/kits/session-index.js": " \n\

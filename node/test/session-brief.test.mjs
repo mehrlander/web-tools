@@ -70,8 +70,7 @@ new window.Function('window', readFileSync(path.join(repoRoot, 'lib/kits/session
 const loads = [];
 window.gh = { load: async (k) => { loads.push(k); } };
 // The kit chain the component reads. Stubbed rather than loaded: what the deck
-// DOES with a record is session-render.js's own test, and the outline is
-// session-export.js's.
+// DOES with a record is session-render.js's own test.
 
 const opened = [];
 window.sessionRender = {
@@ -80,7 +79,6 @@ window.sessionRender = {
   groups: (t) => t.map(x => [x]),
   open: async (r, o) => { opened.push({ short: r.short, ...o }); return { close(){} }; },
 };
-window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
 window.chatRender = { block: () => window.document.createElement('pre') };
 window.swipeDeck = { top: () => null };
 
@@ -509,19 +507,6 @@ test('the last reply is not drawn above the tabs, and no fact asks for a hover',
   assert.equal(LENT.el.querySelectorAll('.cursor-help').length, 0);
 });
 
-test('a clamped box is never a button, because Safari sizes one from its unclipped content', () => {
-  // The outline clamps each turn's line and opens it from a trigger beside it.
-  // Safari sizes a <button> from its UNCLIPPED content, so it would stand as tall as the whole text; Chrome
-  // sizes from the clipped child and shows nothing wrong.
-  const w = { document: window.document, claudeMark: window.claudeMark, addEventListener() {} };
-  for (const k of ['swipe-deck.js', 'chat-render.js', 'session-render.js']) loadKit(k, { window: w });
-  const { sessionExport } = loadKit('session-export.js', { window: w });
-  const { el } = sessionExport.index({ ...record, prompts: [{ at: record.started, text: 'A long ask. '.repeat(60) }] });
-  const clamped = [...el.querySelectorAll('[class*="line-clamp"]')];
-  assert.ok(clamped.length, 'a clamped title');
-  assert.ok(clamped.every(c => !c.closest('button')), 'the trigger beside it is session-export-open.test.mjs\'s');
-});
-
 test('a fact carries its definition on data-title-tip, not in a title', () => {
   const d = lent();
   const el = LENT.el;
@@ -576,7 +561,7 @@ test('a fact carries its definition on data-title-tip, not in a title', () => {
 
 test('the kit that draws the title-tips is in the chain that loads them', async () => {
   // A `data-title-tip` with nothing listening says nothing when touched.
-  const chain = { sessionRender: 'session-render', sessionExport: 'session-export', readAloud: 'read-aloud', TitleTip: 'title-tip', ClosingState: 'closing-state' };
+  const chain = { sessionRender: 'session-render', readAloud: 'read-aloud', TitleTip: 'title-tip', ClosingState: 'closing-state' };
   const was = Object.fromEntries(Object.keys(chain).map(k => [k, window[k]]));
   try {
     for (const k in chain) window[k] ??= {};
@@ -973,21 +958,9 @@ test('turns sent at one instant keep both notes, in turn order', async () => {
 
 });
 
-test('outside the compact reader no outline is built: Turns reads the turn notes itself', async () => {
-  // The outline was built at settle for every slide, three at a time in the
-  // swiper. Turns took it in on 2026-11-17, and reads Gemini's notes for its
-  // rows and cards from the same file; the outline is the compact reader's.
-  const calls = [];
-  const was = window.sessionExport.index;
-  window.sessionExport.index = (rec, opts) => { calls.push(opts); return { el: window.document.createElement('div') }; };
-  try {
-    const data = await mountTopics(TOPICS_DOC, 'me/topics-d');
-    assert.equal(calls.length, 0, 'no outline built');
-    assert.equal(data.outlineBuilt, false);
-    assert.ok(data.turnNotes()?.[record.prompts[0].at], 'and the notes are there for the Turns tab');
-  } finally {
-    window.sessionExport.index = was;
-  }
+test('Turns reads Gemini\'s turn notes from the topics file', async () => {
+  const data = await mountTopics(TOPICS_DOC, 'me/topics-d');
+  assert.ok(data.turnNotes()?.[record.prompts[0].at]);
 });
 
 // ── How far Gemini has read ─────────────────────────────────────────────────

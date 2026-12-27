@@ -46,7 +46,6 @@ const COMPONENT = 'lib/alpineComponents/session-brief.js';
 await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/assistant-mark.js', 'lib/kits/session-render.js',
   'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js', 'lib/kits/guide-render.js', 'lib/kits/user-calls.js', 'lib/kits/branch-status.js', 'lib/kits/branch-brief.js', 'lib/alpine-bundle.js',
   'lib/alpineComponents/file-review.js', 'lib/alpineComponents/user-call-form.js', 'lib/kits/last-write.js', 'lib/kits/call-answer.js']);
-window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
 
 // The page over that GitHub, opened new as on a reload, and what it shows.
 async function page(refused, o = {}) {

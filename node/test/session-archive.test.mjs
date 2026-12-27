@@ -118,7 +118,7 @@ test('an unreadable archive says so, and a later try asks again', async () => {
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://example.test/pages/turn.html' });
 Object.assign(window, { GH, TOKEN: 't', claudeMark: { svg: () => '<svg></svg>' }, sessionRender: { describe: () => ({}), turns: () => [], groups: () => [] },
-  sessionExport: { index: () => ({ el: window.document.createElement('div') }) }, readAloud: {}, TitleTip: {}, ClosingState: {},
+  readAloud: {}, TitleTip: {}, ClosingState: {},
   Traffic: { fmtBytes: (n) => n + ' B' } });
 window.gh = { load: async (k) => { if (/session-record|session-evidence|gz-payload|repo-sessions-cache/.test(k)) loadKit(k.replace('kits/', ''), { window }); } };
 for (const k of ['repo-address.js', 'session-record.js', 'turn-views.js']) loadKit(k, { window });

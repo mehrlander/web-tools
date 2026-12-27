@@ -19,7 +19,7 @@ import { ESTATE, ESTATE_PARTS } from './estate-source.mjs';
 
 holdParts(test, { component: ESTATE, table: ESTATE_PARTS,
   kits: readdirSync(path.join(repoRoot, 'lib/kits')).filter((f) => /^estate-.*\.js$/.test(f) && f !== 'estate-search.js').map((f) => 'lib/kits/' + f),
-  loads: ['kits/panel-tip.js', 'kits/title-tip.js', 'kits/state-files.js', 'kits/session-record.js', 'kits/swipe-deck.js', 'kits/chat-render.js', 'kits/session-render.js', 'kits/session-export.js', 'kits/notes.js'],
+  loads: ['kits/panel-tip.js', 'kits/title-tip.js', 'kits/state-files.js', 'kits/session-record.js', 'kits/swipe-deck.js', 'kits/chat-render.js', 'kits/session-render.js', 'kits/notes.js'],
   uncalled: ['scopedSessions'] });
 
 test('a pane, a panel and a deck are drawn by a part, not by estate.js', () => {

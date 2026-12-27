@@ -79,7 +79,6 @@ window.TOKEN = 'tkn';
 // early when all three namespaces are present, and everything this file asserts
 // happens before any of them is called.
 window.sessionRender = { turns: () => [], outline: () => [], groups: () => [], describe: () => ({ title: 't', subtitle: '' }) };
-window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
 window.readAloud = { supported: false };
 
 await startAlpine(window, ['lib/alpine-bundle.js']);

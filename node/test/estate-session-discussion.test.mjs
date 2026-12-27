@@ -225,15 +225,12 @@ test('Activity seeds the discussion query into every reader card without changin
   data.mountDeck = () => {};
   const rows = data.sessionDeckRows;
   data.openSessionDetail(rows[0]);
-  assert.equal(data.items.sessions.compact, true);
   assert.deepEqual(data.items.sessions.finds, Object.fromEntries(rows.map(r => [r.id, 'cobalt'])));
   data._openCard = { find: 'specific phrase' };
   data.openSessionDetail(rows[0]);
-  assert.equal(data.items.sessions.compact, true, 'a cold/Forward find restores the compact reading');
   assert.equal(data.items.sessions.finds[rows[0].id], 'specific phrase');
   assert.equal(data.items.sessions.finds[rows[1].id], 'cobalt', 'other cards retain the Activity question');
   data._openCard = { find: 'specific phrase', start: 0 };
   data.openSessionDetail(rows[0]);
-  assert.equal(data.items.sessions.compact, false);
   assert.deepEqual(data.items.sessions.finds, { [rows[0].id]: 'specific phrase' });
 });

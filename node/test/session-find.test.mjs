@@ -22,8 +22,6 @@ window.chatRender = {};
 window.readAloud = {};
 window.TitleTip = {};
 const opens = [];
-let outlines = 0;
-window.sessionExport = { index: () => { outlines++; return { el: window.document.createElement('div') }; } };
 window.swipeDeck = { top: () => null };
 fakeLayout(window);
 await startAlpine(window, ['lib/kits/closing-state.js', 'lib/kits/session-render.js', 'lib/kits/session-record.js', 'lib/alpineComponents/session-brief.js']);
@@ -46,45 +44,37 @@ async function reader(t, options = {}) {
   await tick(6);
   return { box, d, changed };
 }
-const compactReader = (t, options) => reader(t, { compact: true, repo: undefined, path: undefined, facts: { summary: 'Unrelated overview', topics: ['Unrelated topic'] }, ...options });
 
-test('a supplied search finds source passages without changing the host address at mount', async (t) => {
+test('a supplied search lists its matching turns without changing the host address at mount', async (t) => {
   const { box: el, d, changed } = await reader(t);
   assert.deepEqual(problems, []);
   assert.equal(d.findResult.hits.length, 2);
   assert.equal(d.findResult.total, 4);
   assert.equal(d.findResult.occurrenceTotal, 4);
   assert.deepEqual([...d.findResult.matchedTerms], ['launch', 'budget']);
-  assert.equal(outlines, 0, 'active search must not construct a hidden outline');
   assert.equal(d.findResult.allTerms, true);
   assert.deepEqual(changed, []);
-  // The full view filters its Turns tab (session-head.test.mjs); the passages
-  // are the compact reader's, where literal markup stays text.
+  // The search filters the Turns tab (session-head.test.mjs).
   assert.equal(d.pane, 'turns');
-  assert.equal(el.querySelector('[data-session-find]'), null, 'no list of passages outside the compact reader');
-  const { box } = await compactReader(t);
-  assert.equal(box.querySelectorAll('[data-session-match]').length, 2);
-  assert.match(box.textContent, /Matches: launch/);
-  assert.match(box.textContent, /Matches: budget/);
-  assert.equal(box.querySelector('[data-session-find] img'), null, 'captured markup stays text');
-  assert.match(box.querySelector('[data-session-find]').textContent, /<img src=x/);
 });
 
-test('a match opens its actual deck card and next/previous wrap within matches', async (t) => {
-  const { box, d } = await compactReader(t);
-  const expected = d.findResult.hits[1].card;
-  const buttons = box.querySelectorAll('[data-session-match] button[aria-label^="Read exchange"]');
-  buttons[1].click();
-  await tick(2);
-  assert.equal(opens.at(-1).start, expected);
+test('a deck opened on a match carries the query, and next/previous wrap within matches', async (t) => {
+  const { d } = await reader(t);
+  d.selectTurn = () => {};
+  Object.defineProperty(d, 'turnIds', { get: () => [] });
+  assert.equal(d.findAt, 0);
+  d.stepFind(1);
   assert.equal(d.findAt, 1);
   d.stepFind(1);
   assert.equal(d.findAt, 0);
   d.stepFind(-1);
   assert.equal(d.findAt, 1);
+  await d.openDeck(d.findResult.hits[1].card);
+  assert.equal(opens.at(-1).start, d.findResult.hits[1].card);
+  assert.equal(opens.at(-1).find, 'launch budget');
 });
 
-test('search updates and clear notify only actual query changes, and no outline is built outside the compact reader', async (t) => {
+test('search updates and clear notify only actual query changes', async (t) => {
   const { box: el, d, changed } = await reader(t);
   d.findText = 'missing'; d.runFind();
   await tick(2);
@@ -96,108 +86,7 @@ test('search updates and clear notify only actual query changes, and no outline 
   await tick(3);
   assert.equal(d.findQuery, '');
   assert.deepEqual(changed, ['missing', '']);
-  assert.equal(outlines, 0, 'Turns took the outline in');
   assert.equal(d.pane, 'turns', 'the search leaves the reader on Turns');
-});
-
-test('exchange links retain the mounted subject, exact card, query and preview version', async (t) => {
-  const { d } = await reader(t, { find: 'launch' });
-  const card = d.findResult.hits[0].card;
-  let url = new URL(d.exchangeUrl(card));
-  let hash = new URLSearchParams(url.hash.slice(1));
-  assert.equal(hash.get('gh'), 'me/private:sessions/2026/10/2026-10-01-ab12cd34.json');
-  assert.equal(hash.has('gz'), false, 'framed reader must not inherit an outer identity');
-  assert.equal(hash.get('find'), 'launch');
-  assert.equal(hash.get('card'), String(card));
-  assert.equal(url.searchParams.get('use'), 'feature/find');
-  assert.deepEqual(url.searchParams.getAll('refs'), ['me/repo@draft']);
-  d.framed = false;
-  url = new URL(d.exchangeUrl(card));
-  hash = new URLSearchParams(url.hash.slice(1));
-  assert.equal(hash.get('gz'), 'synthetic-payload', 'standalone token-free address survives');
-  assert.equal(hash.has('gh'), false);
-  window.history.replaceState(null, '', '/pages/session.html#branch=me/repo@feature');
-  window.__lib = 'codex/preview';
-  url = new URL(d.exchangeUrl(card));
-  hash = new URLSearchParams(url.hash.slice(1));
-  assert.equal(hash.get('gh'), 'me/private:sessions/2026/10/2026-10-01-ab12cd34.json',
-    'a moving branch resolves to the exact recorded session');
-  assert.equal(hash.has('branch'), false);
-  assert.equal(url.searchParams.get('use'), 'codex/preview', 'the loaded preview ref survives without a query shim');
-  assert.equal(d.exchangeUrl(-1), '');
-});
-
-test('copy reports actual clipboard success or failure, and literal highlights cannot become markup', async (t) => {
-  const { d } = await reader(t);
-  let copied = '';
-  Object.defineProperty(window.navigator, 'clipboard', { configurable: true,
-    value: { writeText: async text => { copied = text; } } });
-  const card = d.findResult.hits[0].card;
-  await d.copyExchange(card);
-  assert.equal(copied, d.exchangeUrl(card));
-  assert.equal(d.findCopied, card);
-  window.navigator.clipboard.writeText = async () => { throw new Error('denied'); };
-  await d.copyExchange(card);
-  assert.match(d.findCopyError, /could not be copied/);
-  d.findResult.terms = ['a+b', '<img'];
-  const parts = JSON.parse(JSON.stringify(d.findParts('a+b <img ordinary')));
-  assert.deepEqual(parts.filter(p => p.match).map(p => p.text), ['a+b', '<img']);
-  assert.equal(parts.map(p => p.text).join(''), 'a+b <img ordinary');
-  assert.deepEqual(problems, []);
-});
-
-test('compact reader mounts only discussion context and opens the selected full exchange', async (t) => {
-  const before = outlines;
-  let pagesRead = 0;
-  const { box, d } = await compactReader(t, { pages: () => { pagesRead++; return []; } });
-  assert.equal(box.querySelector('[role="tablist"]'), null);
-  assert.equal(box.querySelector('section'), null, 'the unrelated overview never mounts');
-  assert.doesNotMatch(box.textContent, /Unrelated overview|Unrelated topic|stored record on GitHub/);
-  assert.equal(pagesRead, 0, 'the unrelated Look row is not evaluated');
-  assert.equal(outlines, before);
-  assert.equal(d.outlineBuilt, false);
-  assert.match(box.querySelector('[role="status"]').textContent, /4 occurrences · 4 passages · 2 exchanges/);
-  const open = [...box.querySelectorAll('button')].find(b => /Open session/.test(b.textContent));
-  open.click(); await tick(2);
-  assert.equal(opens.at(-1).start, d.findResult.hits[0].card);
-  assert.equal(opens.at(-1).find, 'launch budget');
-  d.stepFind(1); await tick(2);
-  open.click(); await tick(2);
-  assert.equal(opens.at(-1).start, d.findResult.hits[1].card);
-  d.mountOutline();
-  assert.equal(outlines, before, 'pane changes cannot build an invisible outline');
-  d.clearFind(); await tick(3);
-  assert.equal(outlines, before + 1);
-  assert.deepEqual(problems, []);
-});
-
-test('a compact search with no match says so and keeps full-session access', async (t) => {
-  const { box, d } = await compactReader(t, { find: 'not-in-discussion' });
-  assert.doesNotMatch(box.textContent, /search may have matched|No record|No matching captured exchanges/);
-  await d.openMatchedSession();
-  assert.equal(opens.at(-1).start, 0);
-  assert.match(box.querySelector('[role="status"]').textContent, /No matching discussion/);
-});
-
-test('the compact reader steps to a match with its own buttons', async (t) => {
-  const { box, d } = await compactReader(t);
-  let went = 0;
-  Object.assign(box.querySelectorAll('[data-session-match]')[1], { scrollIntoView: () => { went++; } });
-  box.querySelector('[aria-label="Next matching exchange"]').click(); await tick();
-  assert.deepEqual([d.findAt, went], [1, 1]);
-});
-
-test('compact mode avoids unrelated warming and work reads even when standalone', async (t) => {
-  const reads = [];
-  window.GH = class { async get(path) { reads.push(path); throw new Error('unexpected read'); }
-    async req(path) { reads.push(path); return {}; } };
-  const { box, d } = await compactReader(t, { framed: false,
-    warm: [{ path: 'sessions/unused-neighbour.json' }], pane: 'raw' });
-  assert.equal(d.pane, 'outline');
-  assert.equal(d.err, '');
-  assert.equal(d.findResult.total, 4);
-  assert.deepEqual(reads, []);
-  assert.deepEqual(problems, []);
 });
 
 test('a passage is cut around the match even when lowercasing lengthens the text before it', () => {
