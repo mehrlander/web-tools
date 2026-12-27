@@ -398,7 +398,7 @@
   //
   // The build is the same loader with GH.prototype.get served from an inlined
   // cache, so every gh.load below still runs and simply costs no network. One
-  // same-origin request of 189k (64k over the wire) replaces the fourteen.
+  // same-origin request replaces the fourteen.
   //
   // It is walked from THIS page's reach (node/build/build.mjs), not the whole
   // library: dist/web-tools.js would be 1.4 MB gzipped for a page that touches
@@ -408,7 +408,21 @@
   // ?use=<ref> keeps working the way the app's does: the build is fetched from
   // raw.githubusercontent at that ref and blob-imported, since jsDelivr's /gh/
   // cache holds a branch name for hours and a preview has to be the tip.
-  if (ref) {
+  //
+  // NOTHING ELSE CAN SAY THAT THIS DID NOT COME: the notice for a page that did
+  // not start is in it (lib/gh-auth.js). So the page says it, in its own styles.
+  const notStarted = (e) => {
+    const box = document.createElement('div');
+    box.setAttribute('role', 'alert');
+    box.style.cssText = 'margin:2rem 1rem;padding:1rem 1.25rem;border:1px solid #d9dee3;border-radius:.75rem;background:#fff;font:16px/1.5 system-ui,sans-serif;color:#1f2937';
+    const say = (text, css) => { const p = document.createElement('p'); p.style.cssText = css; p.textContent = text; box.append(p); };
+    say('This page could not start.', 'font-weight:600');
+    say(e?.message || String(e), 'margin:.4rem 0');
+    say((ref ? 'The link asks for the version "' + ref + '". Open it without ?use= for the current one.' : 'Reload the page to try again.')
+      + ' What you wrote here before is still kept on this device.', '');
+    document.body.replaceChildren(box);
+  };
+  try { if (ref) {
     let sha = /^[0-9a-f]{40}$/.test(ref) ? ref : '';
     if (!sha) {
       try {
@@ -425,7 +439,7 @@
     try { await import(u); } finally { URL.revokeObjectURL(u); }
   } else {
     await import('../dist/dictate.js');
-  }
+  } } catch (e) { notStarted(e); throw e; }
   await gh.load('gh-auth.js');
   await gh.load('gh-store.js');
   // Jot appends through the registry's list writer (window.Lists), which keeps
@@ -499,8 +513,7 @@
   const FILE_DRAFT = FILE ? draftKey(FILE.ref || 'main') : '';
   const OLD_DRAFT = FILE && (FILE.ref || 'main') === 'main' ? draftKey('') : '';
   // The proposal queue, reviewed: meaningful only beside ?file=. A value
-  // stages one kind of proposal (mdVariants.kind: 'edit' or 'tighten'), which
-  // is how each of the Waiting view's two tabs opens only what it listed.
+  // stages one kind of proposal (mdVariants.kind: 'edit' or 'tighten').
   const PROPOSED = !!FILE && q.has('proposed');
   const PROPOSED_KIND = PROPOSED ? (q.get('proposed') || '') : '';
 
@@ -620,12 +633,11 @@
       get fileDir() { return FILE ? [FILE.repo.split('/')[1], ...FILE.path.split('/').slice(0, -1)].join('/') : ''; },
       get fileWhere() { return FILE ? FILE.repo.split('/')[1] + (FILE.ref ? '@' + FILE.ref : '') + ':' + FILE.path : ''; },
       get fileUrl() { return FILE ? window.RepoAddress.github.blob(FILE.repo, FILE.ref || 'HEAD', FILE.path) : ''; },
-      // Which face of the file the pane shows. Rendered is where a markdown file
-      // opens: the document as it reads, still aimed at by offset into its source
-      // through kits/md-surface.js, so the pad, the pins, the long press and the
-      // voice all work on it. Source is the markdown itself; Changes is the
-      // document against what GitHub holds, read-only.
-      // A stored 'changes' is from before that face was retired, and opens Rendered.
+      // Rendered is where a markdown file opens: the document as it reads, still
+      // aimed at by offset into its source through kits/md-surface.js, so the pad,
+      // the pins, the long press and the voice all work on it. Source is the
+      // markdown itself. The six faces (FACES) are these two with the marks on or
+      // off, or GitHub's copy in their place (setFace).
       view: FILE ? ((/\.(md|markdown)$/i.test(FILE.path) && ['source', 'rendered'].includes(ls.get(VIEW)) && ls.get(VIEW)) || (/\.(md|markdown)$/i.test(FILE.path) ? 'rendered' : 'source')) : 'source',
       mdReady: false, changesCount: 0,
       confirmed: {},            // card key -> that card's text when confirmed; Apply commits these
@@ -951,6 +963,9 @@
         if (keys.length && !keys.includes(this.sendTarget)) this.sendTarget = keys[0];
 
         this.loadCorrections();
+        // Typed words are kept as they are typed, as spoken ones are: a phone can
+        // close the page under an open keyboard.
+        this.$watch('draft', () => { if (this.edit) this.save(); });
         // Paint AFTER binding, not only from onText. A restored draft is
         // assigned in init(), which runs before $refs.body exists, so its
         // paint had nowhere to land and the page came back blank with the
@@ -995,7 +1010,7 @@
         try {
           // Read-modify-write: pinned to the ref the save PUTs to, never the selection.
           const gh2 = new window.GH({ token: this.token, repo: FILE.repo, ref: FILE.ref || '' });
-          const res = await gh2.get(FILE.path, window.GH.FRESH);
+          const res = await window.GH.job('Dictate: open the file', first ? 'arrival' : 'tap', () => gh2.get(FILE.path, window.GH.FRESH));
           // NOTES OUTLIVE THE EDIT. A fresh start (Clear all edits) drops the
           // changes and keeps the notes, which are about the file rather than
           // about the edit.
@@ -1045,7 +1060,12 @@
         this.fileLoading = false;
         this.menu = false;
         if (this.view !== 'source' && !this.fileErr) await this.setView(this.view);
-        this.$nextTick(() => { this.paint(); if (this.$refs.view) this.$refs.view.scrollTop = 0; });
+        this.$nextTick(() => {
+          this.paint();
+          if (this.$refs.view) this.$refs.view.scrollTop = 0;
+          // The time to the file's text, or to the line that stands for it (lib/gh-boot.js).
+          if (first) requestAnimationFrame(() => setTimeout(() => window.__loadReady?.('file', 'content', this.fileErr ? 'failed' : 'content'), 0));
+        });
         if (this.fileBase !== null) this.recordKits().then(() => this.needDiff());
       },
 
@@ -1055,7 +1075,7 @@
       // guess there would take somebody's lines out.
       async bringOnto(gh2, sha, edit, now) {
         try {
-          const was = lf(window.GH.decode((await gh2.req('git/blobs/' + sha)).content));
+          const was = lf(window.GH.decode((await window.GH.job('Dictate: read the copy an edit was begun from', 'arrival', () => gh2.req('git/blobs/' + sha))).content));
           await gh.load('kits/md-diff.js');
           return mergeLines(await window.mdDiff.needDiff(), was, edit, now);
         } catch (e) { note(e, 'An edit of ' + this.fileWhere + ' is not on the newer copy'); return null; }
@@ -1072,7 +1092,7 @@
         try {
           await gh.load('kits/md-variants.js');
           const V = window.mdVariants;
-          const index = await V.index({ token: this.token || undefined });
+          const index = await window.GH.job('Dictate: read the proposals', 'arrival', () => V.index({ token: this.token || undefined }));
           const here = (v) => (v?.proposals || []).some((p) => p.repo === FILE.repo && p.path === FILE.path);
           // Rejected in the Docs reader or Text Lab: a down vote in reviews.jsonl
           // with no up vote. It stays rejected, so it is not staged again.
@@ -1082,8 +1102,8 @@
             return !!(r && r.down.length && !r.up.length);
           };
           const planned = V.plan(base, index, { file: FILE });
-          // The block's pick decides its kind, as it does in the Waiting
-          // view's count, so a link from there opens what it counted.
+          // The block's pick decides its kind, as it does where the proposals
+          // are counted (kits/md-variants.js).
           const kept = (v) => here(v) && !rejected(v) && (!PROPOSED_KIND || V.kind(v.purpose) === PROPOSED_KIND);
           planned.blocks = planned.blocks.filter((b) => kept(b.variants[b.pick]));
           const n = planned.blocks.length;
@@ -1219,7 +1239,7 @@
       // again over the newer copy.
       async putFile(text, message) {
         const gh2 = new window.GH({ token: this.token, repo: FILE.repo, ref: FILE.ref || '' });
-        const res = await gh2.save(FILE.path, this.asFile(text), message, { sha: this.fileSha, strict: true });
+        const res = await window.GH.job('Dictate: save the file', 'tap', () => gh2.save(FILE.path, this.asFile(text), message, { sha: this.fileSha, strict: true }));
         this.moved = '';
         return res;
       },
@@ -1348,8 +1368,11 @@
         // A phone that dims and locks takes the microphone with it, and the
         // reader is given no reason. Absent in a browser without the API,
         // which loses nothing that was working before.
-        if (this._wake || !navigator.wakeLock) return;
-        try { this._wake = await navigator.wakeLock.request('screen'); } catch {}
+        // The browser lets go of the lock whenever the page is hidden, and the
+        // object stays behind, so it is the lock's own word that counts.
+        if (this._wake && !this._wake.released || !navigator.wakeLock) return;
+        try { this._wake = await navigator.wakeLock.request('screen'); }
+        catch (e) { note(e, 'The screen can go dark while the page listens'); }
       },
       unwake() { try { this._wake && this._wake.release(); } catch {} this._wake = null; },
 
@@ -1373,12 +1396,13 @@
           this.keep(FILE_DRAFT, JSON.stringify(now));
           return;
         }
-        if (this.text.trim()) this.keep(DRAFT, this.text);
+        const text = this.edit ? this.draft : this.text;
+        if (text.trim()) this.keep(DRAFT, text);
         else { ls.del(DRAFT); this.unkept = false; }
       },
       draftNow() {
         const { notes, base } = this.unread || { notes: this.liveNotes(), base: this.baseSha };
-        return { text: this.text !== this.fileBase ? this.text : null, sha: this.fileSha, base, confirmed: this.confirmed, notes,
+        return { text: this.dirty ? (this.edit ? this.draft : this.text) : null, sha: this.fileSha, base, confirmed: this.confirmed, notes,
           ...(this._legacyNotes && { legacy: this._legacyNotes }) };
       },
 
@@ -3095,12 +3119,6 @@
         if (m && m.moved && m.target) this.landMove(m.a, m.b, m.target.at, m.target.para);
         this.paint();
       },
-      cancelMove() {
-        if (!this.mover) return;
-        this.mover = null;
-        this.stopEdgeScroll();
-        this.paint();
-      },
 
       // ── Native selection ──────────────────────────────────────────────
       // THE OPTION HANDS SELECTING TO THE PLATFORM. The words are made
@@ -3204,7 +3222,11 @@
         if (tg) this.d.caretAt(tg.at);
         this.paint();
       },
+      // Both ways words are carried end here: a drag the system interrupts, and
+      // words held for a move, which come back selected.
       cancelMove() {
+        this.mover = null;
+        this.stopEdgeScroll();
         const m = this.moveArm;
         this.moveArm = null; this.moveAim = null;
         if (m) this.d.select(m.a, m.b);
@@ -4263,7 +4285,7 @@
           const reg = new window.GH({ token: this.token, repo: REGISTRY, ref: 'main' });
           // `quiet`: a refused token here must not put the token form in place of
           // the words (lib/gh-auth.js). Jot and Drop still ask for one.
-          const got = await window.GH.found(reg.get(AUTOCORRECT, { quiet: true }));
+          const got = await window.GH.job('Dictate: read the autocorrect list', 'arrival', () => window.GH.found(reg.get(AUTOCORRECT, { quiet: true })));
           this.corrections = got ? JSON.parse(got.text).items || [] : [];
           this.compile();
         } catch (e) {
@@ -4307,7 +4329,7 @@
         this.autoSaving = true;
         try {
           const reg = new window.GH({ token: this.token, repo: REGISTRY, ref: 'main' });
-          this.corrections = (await window.Lists.mutate(reg, AUTOCORRECT, mutate, message)).items;
+          this.corrections = (await window.GH.job('Dictate: change the autocorrect list', 'tap', () => window.Lists.mutate(reg, AUTOCORRECT, mutate, message))).items;
           this.compile();
           this.autoErr = '';
           return true;
@@ -4435,7 +4457,7 @@
         this.saving = repo;
         try {
           const inst = new window.GH({ token: this.token, repo, ref: ref || '' });
-          const where = await work(inst, text);
+          const where = await window.GH.job('Dictate: file a note', 'tap', () => work(inst, text));
           const left = this.filed(sent);
           Alpine.store('toast')('check', 'Filed in ' + where + left, 'alert-success', left ? 6000 : 3200);
         } catch (e) { fail(e, 'Not saved: ' + (e?.message || e)); }
@@ -4501,7 +4523,7 @@
           const inst = new window.GH({ token: this.token });
           // `quiet`: a refused token here must not put the token form in place of
           // the words (lib/gh-auth.js).
-          const acct = await inst.repos(undefined, { quiet: true });
+          const acct = await window.GH.job('Dictate: list the repositories', 'tap', () => inst.repos(undefined, { quiet: true }));
           this.repoTotal = acct.length;
           this.privateFile = !!FILE && !!acct.find((r) => r.full_name === FILE.repo)?.private;
           this.repoList = acct.map((r) => r.full_name).slice(0, 15);
@@ -5289,9 +5311,9 @@
        out because it had a paragraph underneath saying why; a row has nowhere
        to put that sentence except a permanent line between these buttons and
        the keys, costing 34px on every screen to explain a state most readers
-       are never in. So the tap is left live and `commit()` answers it with the
-       toast it already carried and the sheet made unreachable: no token here,
-       use Copy or Share. The explanation arrives when it is asked for. -->
+       are never in. So the tap is left live and `commit()` answers it with a
+       toast: no token here, use Copy. The explanation arrives when it is asked
+       for. -->
   <div class="shrink-0 flex items-stretch gap-1 px-1 pb-1 pt-1"
        style="padding-bottom:calc(var(--dictate-foot) + 0.25rem)">
     <button @click="copy()" :disabled="blank"

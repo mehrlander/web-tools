@@ -508,3 +508,35 @@ test('a list not begun starts with the entry', async () => {
   assert.equal(page.autoErr, '');
   done();
 });
+
+test('words picked up are put down again where the system interrupts the drag', async () => {
+  const { page, done } = await open('', { held: { 'dictate:draft': 'one two three four' } });
+  page.mover = { a: 4, b: 13, moved: true, target: { at: 18, para: false } };
+  page.cancelMove();
+  page.dropMove();
+  assert.equal(page.text, 'one two three four');
+  assert.equal(page.mover, null);
+  done();
+});
+test('the screen lock is asked for again after the browser let it go', async (t) => {
+  let asked = 0;
+  Object.defineProperty(window.navigator, 'wakeLock', { configurable: true, value: { request: async () => { asked++; return { released: false, release: async () => {} }; } } });
+  t.after(() => { delete window.navigator.wakeLock; });
+  const { page, done } = await open('');
+  await page.wake(); await page.wake();
+  assert.equal(asked, 1);
+  page._wake.released = true;   // as it is once the page has been hidden
+  await page.wake();
+  assert.equal(asked, 2);
+  done();
+});
+test('typed words are kept as they are typed', async () => {
+  const { page, done } = await open('');
+  page.editOpen(); page.draft = 'Half a sentence';
+  await until(() => store.getItem('dictate:draft') === 'Half a sentence', 'the draft');
+  done();
+  const file = await opened('file=me/repo:' + FILE, { files: { [FILE]: BASE } });
+  file.page.editOpen(); file.page.draft = EDIT;
+  await until(() => draft()?.text === EDIT, 'the draft of the file');
+  file.done();
+});
