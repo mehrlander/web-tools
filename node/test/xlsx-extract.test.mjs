@@ -7,7 +7,8 @@
 //
 //   1. the survey's count and the extract's rows AGREE, per kind. A picker
 //      showing 400 beside an item holding 12 is a lie about the file.
-//   2. the two axes cross without nesting: sheets and kinds are independent.
+//   2. the two axes cross without nesting: sheets and kinds are independent,
+//      and a workbook-scoped kind appears once however many sheets are picked.
 //   3. every cut is reported, at both levels: rows past the cap, and the kinds
 //      and sheets that were never asked for.
 //   4. the envelope is one a data-view reader accepts today, unchanged.
@@ -167,23 +168,15 @@ const parts = () => [
 
 const read = () => xlsxKit.analyze(parts());
 const NOW = '2026-09-14T00:00:00.000Z';
-// The same kinds from every sheet named, or from all of them, with every
-// workbook object of those kinds.
-const pickFrom = (result, { sheets, kinds, headerRow }, opts) => {
-  const cat = XlsxExtract.catalog(result);
-  return XlsxExtract.extractSelected(result, {
-    sheets: (sheets || cat.sheets.map(s => s.name)).map(name => ({ name, kinds })),
-    objects: cat.objects.filter(o => kinds.includes(o.kind)).map(o => o.id), headerRow,
-  }, { now: NOW, ...opts });
-};
-const take = (pick, opts) => pickFrom(read(), pick, opts);
+const take = (pick, opts) => XlsxExtract.extract(read(), pick, { now: NOW, ...opts });
 const byName = (env, name) => env.items.find(i => i.name === name);
 const rowsOf = (item) => JSON.parse(item.content);
 
 test('kit surface', () => {
   assert.deepEqual(Object.keys(XlsxExtract).sort(),
-    ['KINDS', 'SELECTED_KIND', 'catalog', 'extractSelected',
+    ['KIND', 'KINDS', 'SELECTED_KIND', 'catalog', 'extract', 'extractSelected',
      'receptionTarget', 'receptions', 'sheetTables', 'survey']);
+  assert.equal(XlsxExtract.KIND, 'workbook-extract/1');
   assert.equal(XlsxExtract.SELECTED_KIND, 'workbook-extract/2');
 });
 
@@ -317,7 +310,7 @@ test("every kind's survey count matches the rows it actually produces", () => {
     }
   }
   for (const [kindId, n] of Object.entries(survey.workbook)) {
-    const items = env.items.filter(i => i.kind === kindId);
+    const items = env.items.filter(i => i.sheet === null && i.kind === kindId);
     if (!n) { assert.equal(items.length, 0, `${kindId}: zero produces no item`); continue; }
     assert.equal(items.reduce((a, i) => a + (i.total ?? 0), 0), n, `${kindId}: survey said ${n}`);
   }
@@ -331,11 +324,21 @@ test('the axes cross: two sheets and two kinds give the cells, not a nesting', (
   ], 'Notes has no comments, so that cell is absent rather than empty');
 });
 
-test('an empty pick takes nothing', () => {
+test('a workbook-scoped kind appears once however many sheets are picked', () => {
+  const one = take({ sheets: ['Ledger'], kinds: ['pivots'] });
+  const both = take({ sheets: ['Ledger', 'Notes'], kinds: ['pivots'] });
+  assert.equal(one.items.length, 1);
+  assert.equal(both.items.length, 1, 'the sheet axis does not multiply it');
+  assert.equal(both.items[0].sheet, null);
+});
+
+test('naming no sheet takes every sheet; naming no kind takes nothing', () => {
+  assert.deepEqual(take({ kinds: ['values'] }).picked.sheets, ['Ledger', 'Notes']);
   // An empty selection is a real state for a picker to be in, and guessing
   // "all" there hands over a whole workbook nobody asked for.
-  assert.deepEqual(XlsxExtract.extractSelected(read(), {}, { now: NOW }).items, []);
-  assert.deepEqual(take({ sheets: ['Ledger'], kinds: [] }).items, []);
+  const none = take({ sheets: ['Ledger'], kinds: [] });
+  assert.equal(none.items.length, 0);
+  assert.deepEqual(none.picked.kinds, []);
 });
 
 test('kinds come back in the catalogue order whatever order they were asked in', () => {
@@ -346,9 +349,10 @@ test('kinds come back in the catalogue order whatever order they were asked in',
 // Claim 3, the selection level.
 test('what was left behind is stated, not only what was taken', () => {
   const env = take({ sheets: ['Ledger'], kinds: ['values'] });
-  assert.deepEqual(env.picked, { sheets: [{ name: 'Ledger', kinds: ['values'] }], objects: [] });
+  assert.deepEqual(env.picked, { sheets: ['Ledger'], kinds: ['values'] });
   assert.deepEqual(env.left.sheets, ['Notes']);
-  assert.equal(env.left.sheetKinds[0].kinds.length, 9, 'the other readings this sheet has any of');
+  assert.equal(env.left.kinds.length, 13);
+  assert.ok(env.left.kinds.includes('queries'));
 });
 
 // Claim 3, the row level.
@@ -406,7 +410,7 @@ const clashing = () => xlsxKit.analyze(parts().map(([p, x]) =>
   [p, p === 'xl/workbook.xml' ? x.replace('name="Ledger"', 'name="Q1 / Q2"').replace('name="Notes"', 'name="Q1 + Q2"') : x]));
 
 test('item names are unique, because a name is how a link addresses one', () => {
-  const env = pickFrom(clashing(), { kinds: XlsxExtract.KINDS.map(k => k.id) });
+  const env = XlsxExtract.extract(clashing(), { kinds: XlsxExtract.KINDS.map(k => k.id) }, { now: NOW });
   const names = env.items.map(i => i.name);
   assert.equal(new Set(names).size, names.length);
   // And the address round-trips through the vocabulary that owns it.
@@ -417,7 +421,7 @@ test('item names are unique, because a name is how a link addresses one', () => 
 });
 
 test('a sheet name that is not a filename still becomes one, without colliding', () => {
-  const names = (result, sheets) => pickFrom(result, { sheets, kinds: ['values'] }).items.map(i => i.name);
+  const names = (result, sheets) => XlsxExtract.extract(result, { sheets, kinds: ['values'] }, { now: NOW }).items.map(i => i.name);
   assert.deepEqual(names(read(), ['Ledger']), ['Ledger.values.json']);
   assert.deepEqual(names(clashing(), ['Q1 / Q2', 'Q1 + Q2']), ['Q1-Q2.values.json', 'Q1-Q2.values-2.json']);
 });

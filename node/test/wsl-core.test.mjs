@@ -36,26 +36,29 @@ test('URLS build absolute by default, relative on request', () => {
 
 // ---- the biennium date rule (parity with wa-bills wsl-api/fetch-data.mjs) ----
 
-test('openBiennium: the next biennium opens December 1 of an even year (UTC)', () => {
+test('openBiennium/closingBiennium: the next biennium opens December 1 of an even year (UTC)', () => {
   const cases = [
-    // [UTC instant, open]
-    ['2025-01-01T12:00:00Z', '2025-26'],
-    ['2026-06-15T12:00:00Z', '2025-26'],
-    ['2026-11-30T12:00:00Z', '2025-26'],
-    ['2026-11-30T23:59:59Z', '2025-26'],
-    ['2026-12-01T00:00:00Z', '2027-28'],
-    ['2026-12-01T12:00:00Z', '2027-28'],
-    ['2026-12-31T23:59:59Z', '2027-28'],
-    ['2027-01-01T00:00:00Z', '2027-28'],
-    ['2027-01-15T12:00:00Z', '2027-28'],
-    ['2027-12-15T12:00:00Z', '2027-28'],
-    ['2028-11-30T12:00:00Z', '2027-28'],
-    ['2028-12-01T12:00:00Z', '2029-30'],
-    ['1998-12-07T12:00:00Z', '1999-00'],
-    ['2099-06-01T12:00:00Z', '2099-00'],
+    // [UTC instant, open, closing]
+    ['2025-01-01T12:00:00Z', '2025-26', null],
+    ['2026-06-15T12:00:00Z', '2025-26', null],
+    ['2026-11-30T12:00:00Z', '2025-26', null],
+    ['2026-11-30T23:59:59Z', '2025-26', null],
+    ['2026-12-01T00:00:00Z', '2027-28', '2025-26'],
+    ['2026-12-01T12:00:00Z', '2027-28', '2025-26'],
+    ['2026-12-31T23:59:59Z', '2027-28', '2025-26'],
+    ['2027-01-01T00:00:00Z', '2027-28', null],
+    ['2027-01-15T12:00:00Z', '2027-28', null],
+    ['2027-12-15T12:00:00Z', '2027-28', null],
+    ['2028-11-30T12:00:00Z', '2027-28', null],
+    ['2028-12-01T12:00:00Z', '2029-30', '2027-28'],
+    ['1998-12-07T12:00:00Z', '1999-00', '1997-98'],
+    ['2099-06-01T12:00:00Z', '2099-00', null],
   ];
-  for (const [at, open] of cases) {
-    assert.equal(wslCore.openBiennium(new Date(at)), open, `open at ${at}`);
+  for (const [at, open, closing] of cases) {
+    const d = new Date(at);
+    assert.equal(wslCore.openBiennium(d), open, `open at ${at}`);
+    assert.equal(wslCore.closingBiennium(d), closing, `closing at ${at}`);
+    assert.equal(wslCore.currentBiennium(d), open, `currentBiennium aliases openBiennium at ${at}`);
   }
 });
 

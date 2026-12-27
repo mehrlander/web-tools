@@ -181089,19 +181089,7 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
 \n\
  \n\
 \n\
- \n\
 \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -181111,11 +181099,26 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
 \n\
  \n\
 \n\
+\n\
+ \n\
+ \n\
+ \n\
  \n\
 \n\
  \n\
  \n\
+ \n\
+ \n\
 \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
 \n\
 \n\
 \n\
@@ -181125,6 +181128,7 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
  \n\
  \n\
 (() => {\n\
+  const KIND = 'workbook-extract/1';\n\
   const SELECTED_KIND = 'workbook-extract/2';\n\
 \n\
  \n\
@@ -181607,10 +181611,23 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
 \n\
 \n\
  \n\
+\n\
+\n\
  \n\
-  function readings(result, { sheets, kinds, headerRow = 1 }, { maxRows = 2000 }) {\n\
+\n\
+  function extract(result, pick, opts) {\n\
+    const cfg = opts || {};\n\
+    const want = pick || {};\n\
     const xl = result.xl;\n\
+    const maxRows = cfg.maxRows === undefined ? 2000 : cfg.maxRows;\n\
+    const headerRow = want.headerRow === undefined ? 1 : want.headerRow;\n\
+\n\
     const all = sheetsOf(xl);\n\
+    const names = all.map(s => s.name);\n\
+    const pickedSheets = want.sheets == null ? names : names.filter(n => want.sheets.includes(n));\n\
+    const wantKinds = want.kinds || [];\n\
+    const pickedKinds = KINDS.filter(k => wantKinds.includes(k.id)).map(k => k.id);\n\
+\n\
     const items = [];\n\
     const taken = new Set();\n\
 \n\
@@ -181645,10 +181662,10 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
       });\n\
     };\n\
 \n\
-    for (const name of sheets) {\n\
+    for (const name of pickedSheets) {\n\
       const entry = all.find(s => s.name === name);\n\
       if (!entry) continue;\n\
-      for (const kindId of kinds) {\n\
+      for (const kindId of pickedKinds) {\n\
         const k = BY_ID[kindId];\n\
         if (k.scope !== 'sheet') continue;\n\
 \n\
@@ -181658,13 +181675,28 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
         for (const part of k.parts({ s: entry.s, xl, name, result, headerRow, maxRows })) push({ kindId, sheetName: name, part });\n\
       }\n\
     }\n\
-    for (const kindId of kinds) {\n\
+    for (const kindId of pickedKinds) {\n\
       const k = BY_ID[kindId];\n\
       if (k.scope !== 'workbook' || !k.count(result)) continue;\n\
       for (const part of k.parts({ result, xl, headerRow, maxRows })) push({ kindId, sheetName: null, part });\n\
     }\n\
 \n\
-    return items;\n\
+    const leftSheets = names.filter(n => !pickedSheets.includes(n));\n\
+    const leftKinds = KINDS.map(k => k.id).filter(id => !pickedKinds.includes(id));\n\
+\n\
+    return {\n\
+      kind: KIND,\n\
+      title: cfg.title || extractTitle(cfg.source, pickedKinds),\n\
+      note: cfg.note || '',\n\
+      source: cfg.source || null,\n\
+      taken: cfg.now || new Date().toISOString(),\n\
+ \n\
+\n\
+ \n\
+      picked: { sheets: pickedSheets, kinds: pickedKinds },\n\
+      left: { sheets: leftSheets, kinds: leftKinds },\n\
+      items,\n\
+    };\n\
   }\n\
 \n\
   const extractTitle = (source, kinds) => {\n\
@@ -181713,6 +181745,7 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
 \n\
 \n\
 \n\
+ \n\
   function extractSelected(result, pick, opts) {\n\
     const want = pick || {};\n\
     const cfg = opts || {};\n\
@@ -181738,7 +181771,8 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
         bySheet.get(sh.name).includes(k.id)).map(k => k.id);\n\
       pickedSheets.push({ name: sh.name, kinds });\n\
       for (const kind of kinds) {\n\
-        readings(result, { sheets: [sh.name], kinds: [kind], headerRow: want.headerRow }, cfg).forEach(item => add(item));\n\
+        const one = extract(result, { sheets: [sh.name], kinds: [kind], headerRow: want.headerRow }, cfg);\n\
+        one.items.forEach(item => add(item));\n\
       }\n\
     }\n\
 \n\
@@ -181746,7 +181780,7 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
     for (const kind of ['pivots', 'records', 'sources', 'queries']) {\n\
       const group = pickedObjects.filter(o => o.kind === kind);\n\
       if (!group.length) continue;\n\
-      const all = readings(result, { sheets: [], kinds: [kind] }, cfg);\n\
+      const all = extract(result, { sheets: [], kinds: [kind] }, cfg).items;\n\
       for (const object of group) {\n\
         if (kind === 'pivots' || kind === 'sources') {\n\
           const aggregate = all[0];\n\
@@ -181855,7 +181889,7 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
     return { dest: fill(r?.dest), file: fill(r?.file) || `${stemName}.extract.json` };\n\
   }\n\
 \n\
-  window.XlsxExtract = { SELECTED_KIND, KINDS, survey, catalog, extractSelected,\n\
+  window.XlsxExtract = { KIND, SELECTED_KIND, KINDS, survey, catalog, extract, extractSelected,\n\
                          sheetTables, receptions, receptionTarget };\n\
 })();\n\
 ",
