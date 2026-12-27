@@ -527,6 +527,23 @@ test('a program\'s standing session closes on its program\'s emoji, linking its 
   } finally { s.done(); }
 });
 
+test('a session holding a cast role closes on the role\'s emoji, linking the role\'s page', () => {
+  const s = scratch();
+  try {
+    const declared = path.join(s.dir, 'declared.json');
+    writeFileSync(declared, JSON.stringify({ programs: [SESSIONS, { name: 'testing', emoji: '🛡️', session: 'session_01Abc' }],
+      standing: [{ name: 'ranganathan', emoji: '📇', session: 'session_01Cast', page: 'cast/ranganathan.md' },
+        { name: 'bach', emoji: '🎼', session: 'session_01Bare' },
+        { name: 'both', emoji: '🎭', session: 'session_01Abc', page: 'cast/both.md' }] }));
+    const as = (remote) => JSON.parse(s.run([typed('Hi.'), reply(120_000)], { prompt: 'Hi.' },
+      { CLAUDE_CODE_REMOTE_SESSION_ID: remote, WEB_TOOLS_PROGRAMS: declared }))
+      .hookSpecificOutput.additionalContext.split('\n')[0];
+    assert.ok(as('cse_01Cast').endsWith(' [📇](https://github.com/mehrlander/web-tools-private/blob/main/cast/ranganathan.md)'), as('cse_01Cast'));
+    assert.ok(as('cse_01Bare').endsWith(` ${MARK}`), 'a role with no page closes on the Sessions program');
+    assert.ok(as('cse_01Abc').endsWith(' [🛡️](https://mehrlander.github.io/web-tools/app/?view=program&program=testing)'), 'a program session keeps its program');
+  } finally { s.done(); }
+});
+
 for (const [folder, schema] of [['doc-releases', 'doc-release/1'], ['doc-holds', 'doc-hold/1']])
 test(`a decision on a hold in archive/${folder} is named at the next prompt`, () => {
   const s = scratch();

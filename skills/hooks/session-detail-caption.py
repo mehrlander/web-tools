@@ -63,7 +63,9 @@ mark left off says that nothing waits.
 THE PROGRAM SESSION. A program's standing session, the one whose cloud id a
 program declaration in the archive's .web-tools.json names as its `session`,
 closes on that program's emoji, linking that program's page rather than the
-Sessions program's; the line carries no program name. The cloud id is
+Sessions program's; the line carries no program name. A session that holds a role of the owner's cast,
+an entry of `standing` with a `page`, closes on the role's emoji, linking that
+page in web-tools-private. The cloud id is
 CLAUDE_CODE_REMOTE_SESSION_ID, as `cse_<id>`, matched against a declared
 `session_<id>` by the part after the first underscore; it is the id a claude.ai
 link carries, which a /clear does not change. The declarations are read from
@@ -258,9 +260,19 @@ def standing(environ, group="programs"):
     return None
 
 
+# The repository a standing role's `page` is a path in.
+ROLE_REPO = "mehrlander/web-tools-private"
+
+
 def closing(environ):
-    """The closing link: the emoji of the program it links, else `‹⋯›`."""
+    """The closing link: the emoji of the program it links, else `‹⋯›`. A
+    session holding a role of the owner's cast closes on the role's emoji,
+    linking the role's page."""
     program = standing(environ)
+    role = None if program else standing(environ, "standing")
+    if role and role.get("page"):
+        emoji = str(role.get("emoji") or "").strip()
+        return f"[{emoji or '`‹⋯›`'}]({cite('file', repo=ROLE_REPO, path=str(role['page']))})"
     name = program["name"] if program else "sessions"
     if not program:
         program = next((p for p in declarations(environ) if p.get("name") == name), {})
