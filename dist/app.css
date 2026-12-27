@@ -14651,8 +14651,8 @@
     .\@max-3xl\:z-30 {
       z-index: 30;
     }
-    .\@max-3xl\:flex {
-      display: flex;
+    .\@max-3xl\:grid {
+      display: grid;
     }
     .\@max-3xl\:hidden {
       display: none;
@@ -14685,11 +14685,11 @@
     .\@max-3xl\:basis-full {
       flex-basis: 100%;
     }
+    .\@max-3xl\:grid-cols-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
     .\@max-3xl\:grid-rows-\[minmax\(0\,1fr\)\] {
       grid-template-rows: minmax(0,1fr);
-    }
-    .\@max-3xl\:flex-col {
-      flex-direction: column;
     }
     .\@max-3xl\:gap-x-1 {
       column-gap: var(--spacing);

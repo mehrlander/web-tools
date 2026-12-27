@@ -25863,8 +25863,8 @@ document.addEventListener('alpine:init', function () {\n\
         </template>\n\
         <span class=\"grow @3xl:hidden\"></span>\n\
         <button type=\"button\" class=\"inline-flex h-10 cursor-pointer items-center gap-1 px-1 hover:text-primary @3xl:hidden\" @click.stop=\"more = !more\" :aria-expanded=\"more\" data-part=\"more\"><i class=\"ph ph-dots-three text-lg\"></i><span class=\"text-sm\">More</span></button>\n\
-        <div class=\"@3xl:contents @max-3xl:absolute @max-3xl:top-full @max-3xl:right-0 @max-3xl:z-30 @max-3xl:flex-col @max-3xl:rounded-box @max-3xl:border @max-3xl:border-base-300 @max-3xl:bg-base-100 @max-3xl:p-1 @max-3xl:shadow-lg\"\n\
-             :class=\"more ? '@max-3xl:flex' : '@max-3xl:hidden'\" @click.outside=\"more = false\" data-part=\"exits\">\n\
+        <div class=\"@3xl:contents @max-3xl:absolute @max-3xl:top-full @max-3xl:right-0 @max-3xl:z-30 @max-3xl:grid-cols-2 @max-3xl:rounded-box @max-3xl:border @max-3xl:border-base-300 @max-3xl:bg-base-100 @max-3xl:p-1 @max-3xl:shadow-lg\"\n\
+             :class=\"more ? '@max-3xl:grid' : '@max-3xl:hidden'\" @click.outside=\"more = false\" data-part=\"exits\">\n\
         <a :href=\"appHref({ view: 'map', tab: 'connections', focus: 'web-tools-private:inquiries/' + rec.id + '.md' })\" @click=\"follow($event)\"\n\
            class=\"inline-flex cursor-pointer items-center gap-1 hover:text-primary @max-3xl:h-10 @max-3xl:px-2\" data-title-tip=\"Explore connections in Map\" aria-label=\"Explore connections in Map\"><i class=\"ph ph-graph text-lg\"></i><span class=\"text-sm @3xl:hidden @5xl:inline\">Connections</span></a>\n\
         <a x-show=\"!opts.inView\" class=\"inline-flex cursor-pointer items-center gap-1 hover:text-primary @max-3xl:h-10 @max-3xl:px-2\" :href=\"appHref({ view: 'inquiries', item: rec.id })\" @click=\"follow($event)\" data-title-tip=\"This record in the Inquiries view\" aria-label=\"This record in the Inquiries view\"><i class=\"ph ph-list-magnifying-glass text-lg\"></i><span class=\"text-sm @3xl:hidden @5xl:inline\">Inquiries</span></a>\n\
@@ -26570,16 +26570,14 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
     lastDay() { return this.rec.front.closed || this.opts.acted || this.rec.log.at(-1)?.date || ''; },\n\
-\n\
-\n\
  \n\
+\n\
     nextWords() {\n\
       const n = this.rec.next;\n\
       if (!n) return '';\n\
       const text = /\\n/.test(n.text) ? '' : n.text.split(/(?<=[.!?][\"')]*)\\s+(?=[A-Z])/).slice(-2).join(' ');\n\
       const back = /\\b(?:those|these|above)\\b/i.test(n.next) && (n.lead || text);\n\
-      const step = back || this.holders()[0]?.kind !== 'owner' ? n.next : n.next.replace(/^the owner\\s+/i, '');\n\
-      return back ? back + ' ' + step[0].toUpperCase() + step.slice(1) : step;\n\
+      return back ? back + ' ' + n.next[0].toUpperCase() + n.next.slice(1) : n.next;\n\
     },\n\
 \n\
     nextOld() {\n\
