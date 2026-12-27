@@ -224,7 +224,7 @@ writers,starts,recorded,,counted,list,no,,,value,"what starts it directly: a req
 writers,started_by_writer,recorded,,none,list,no,,writers,value,"other writers that start this one, by their writer key"
 writers,polls,recorded,,none,column,yes,yes,,value,"yes where the writer finds its start by polling, so a schedule stands in for the event it waits for"
 writers,sets_on,recorded,,value,list,no,,,value,"where what it sets lands: a local copy, a working branch, or main directly"
-writers,branch,recorded,,none,column,yes,,,value,"the standing branch it sets on, by name, where that branch is not one a pull request merges; blank where it is a working branch"
+writers,branch,recorded,,none,list,no,,,value,"which branches it sets on, where one is a standing branch that no pull request merges: that one by name, and working where it sets a working branch too; blank where it sets only working branches"
 writers,mode,recorded,,value,list,no,,,value,"how it sets: replace a file, append a record, propose a branch, or merge one"
 writers,write_kind,recorded,,counted,list,no,,,value,the Writes view kinds its commits read as (lib/kits/write-kinds.js); blank where not yet measured
 writers,defined_in,recorded,,value,column,yes,,,locator,"the file that defines or documents it, a path here or owner/repo@ref:path"
