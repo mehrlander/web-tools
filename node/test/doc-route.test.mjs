@@ -325,6 +325,29 @@ test('the documentation test is governing-docs.py: research, generated files and
   } finally { s.done(); }
 });
 
+// Text a hook sends a session is a row of a CSV the hook looks up by key; its
+// wording waits for the owner's approval, wherever the file is and whatever it
+// is called. Other tables, tooltips among them, do not.
+test('a CSV of strings sent to a session is documentation, by its header; another CSV is not', () => {
+  const s = sandbox({ seed: { '.gitattributes': 'skills/hooks/made-strings.csv edit=regenerated\n',
+                              'skills/hooks/nudge-strings.csv': 'key,when,text\nstart,a new session,"Read the map, then begin."\n',
+                              'tools/messages.csv': 'key,when,text,note\na,b,c,d\n',
+                              'skills/hooks/made-strings.csv': 'key,when,text\na,b,c\n',
+                              'docs/tooltips.csv': 'placement,file,line,mechanism,form,text,expression,words,source\n',
+                              'docs/table.csv': 'id,title\nkey,"key,when,text"\n', 'data/empty.csv': '' } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    const denied = (rel) => s.hook(rel, rel).json?.permissionDecision === 'deny';
+    for (const rel of ['skills/hooks/nudge-strings.csv', 'tools/messages.csv'])
+      assert.ok(denied(rel), `${rel} is documentation`);
+    for (const rel of ['skills/hooks/made-strings.csv', 'docs/tooltips.csv', 'docs/table.csv', 'data/empty.csv'])
+      assert.ok(!denied(rel), `${rel} is not documentation`);
+    assert.match(s.run(['skills/hooks/nudge-strings.csv']).out, /strings sent to a session/);
+    const no = s.commit({ 'skills/hooks/nudge-strings.csv': 'key,when,text\nstart,a new session,Begin.\n' }, 'Shorten the start line\n');
+    assert.match(no.err, /nudge-strings\.csv/, 'the commit gate names it too');
+  } finally { s.done(); }
+});
+
 // A content repository declares its own documentation in .web-tools.json's
 // docs list; a bundle README marked write-once stays exempt inside it.
 test('a docs declaration in .web-tools.json makes its matches documentation, write-once still exempt', () => {

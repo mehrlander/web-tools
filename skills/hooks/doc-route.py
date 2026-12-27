@@ -446,7 +446,7 @@ def hook():
     try:
         data = json.load(sys.stdin)
         path = (data.get("tool_input") or {}).get("file_path") or ""
-        if not path.endswith((".md", ".json")):
+        if not path.endswith((".md", ".json", ".csv")):
             return 0
         root, rel = checkout_of(path)
         if not root:
