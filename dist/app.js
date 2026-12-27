@@ -50142,7 +50142,18 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           el.replaceChildren(box);\n\
         } else el.replaceChildren(await window.mdDiff.inline(e.from, e.to));\n\
         el.dataset.drawn = 'md';\n\
+        this.linkHeld(el, d);\n\
       } catch (err) { el.innerHTML = e.diff; }\n\
+    },\n\
+ \n\
+ \n\
+ \n\
+    async linkHeld(el, d) {\n\
+      if (!d.repo || !d.path || !el.querySelector('a[href]')) return;\n\
+      try {\n\
+        if (!window.mdDoc) { await window.gh.load('kits/src-doc.js'); await window.gh.load('kits/md-doc.js'); }\n\
+        if (el.isConnected) await window.mdDoc?.linkInRepo?.(el, { repo: d.repo, ref: d.r.base || 'main', path: d.path });\n\
+      } catch (err) { window.__note?.(err, { where: 'alpineComponents/matter-brief.js', why: 'Links in held wording stay as written' }); }\n\
     },\n\
     wrapPath(p) { return String(p || '').split('/').map((x) => esc(x)).join('/<wbr>'); },\n\
     monthDay(s) { const d = new Date(String(s || '')); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); },\n\
