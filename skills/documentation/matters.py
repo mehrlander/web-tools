@@ -246,15 +246,15 @@ def assign(r, store, picked, new_title, new_why, now):
         if mid in store:
             m = json.loads(json.dumps(store[mid]))
             if m.get("status") != "open":
-                raise ValueError(f"matter {mid} is {m.get('status')}; name an open matter or start a new one")
+                raise ValueError(f"proposition {mid} is {m.get('status')}; name an open proposition or start a new one")
         elif why:
             if not re.fullmatch(ID, mid):
-                raise ValueError(f"matter id {mid!r} is not a lowercase slug")
+                raise ValueError(f"proposition id {mid!r} is not a lowercase slug")
             m = {"schema": SCHEMA, "id": mid, "title": (title or mid).strip()[:80], "why": why.strip(),
                  "status": "open", "created": now, "updated": now, "releases": [], "sessions": []}
         else:
-            raise ValueError(f"no matter {mid} in the store; run `doc-release.py matters` to list open ones, "
-                             "or start one with --new-matter TITLE --matter-why WHY")
+            raise ValueError(f"no proposition {mid} in the store; run `doc-hold.py propositions` to list open ones, "
+                             "or start one with --new-proposition TITLE --proposition-why WHY")
         touched[mid] = m
         return m
 
@@ -264,16 +264,16 @@ def assign(r, store, picked, new_title, new_why, now):
     flags = [take(x) for x in picked]
     if new_title or new_why:
         if not (new_title and new_why):
-            raise ValueError("--new-matter TITLE needs --matter-why WHY, one sentence on why the edits were made")
+            raise ValueError("--new-proposition TITLE needs --proposition-why WHY, one sentence on why the edits were made")
         flags.append(take(mint(new_title), new_title, new_why))
     if not own and not flags:
-        raise ValueError("every held edit belongs to a matter: pass --matter ID (`doc-release.py matters` lists "
-                         "the open ones) or --new-matter TITLE --matter-why WHY")
+        raise ValueError("every held edit belongs to a proposition: pass --proposition ID (`doc-hold.py propositions` lists "
+                         "the open ones) or --new-proposition TITLE --proposition-why WHY")
     if n:
         have = covered({"matters": own})
         loose = [k for k in range(1, n + 1) if k not in have]
         if loose and not flags:
-            raise ValueError(f"edit(s) {', '.join(map(str, loose))} name no matter; pass --matter or --new-matter")
+            raise ValueError(f"edit(s) {', '.join(map(str, loose))} name no proposition; pass --proposition or --new-proposition")
         for m in flags:
             if loose:
                 own.append({"id": m["id"], "title": m["title"], "covers": [{"edit": k} for k in loose]})

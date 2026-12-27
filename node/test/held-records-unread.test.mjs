@@ -153,7 +153,7 @@ test('the documents the list draws are the ones the card steps through, in its o
 
 test('no matter reading is not every document having none', async () => {
   const failed = await props(TWO, { matters: LIMIT() });
-  assert.match(failed.sees, /The matters could not be read: GitHub's hourly limit is used up \(403\)/);
+  assert.match(failed.sees, /The propositions could not be read: GitHub's hourly limit is used up \(403\)/);
   const holds = await props(TWO, { 'doc-holds': LIMIT() });
   assert.match(holds.sees, /The held documents could not be read: GitHub's hourly limit is used up \(403\)/);
   assert.doesNotMatch(holds.sees, /No documentation is held/);
@@ -181,7 +181,7 @@ test('a refresh that fails keeps the matters drawn and says it was the refresh',
   await until(() => d.mattersAt && !d.mattersLoading, 'the matters');
   REFUSED = { matters: LIMIT() };
   await d.loadMatters(true);
-  await until(() => /Could not refresh the matters: GitHub's hourly limit is used up \(403\)/.test(readerSees(part)), 'the words');
+  await until(() => /Could not refresh the propositions: GitHub's hourly limit is used up \(403\)/.test(readerSees(part)), 'the words');
   assert.match(readerSees(part), /Matter the first/);
   await v.shut();
 });
@@ -205,6 +205,6 @@ test('the Matters tab names the record that did not read, and its counts are not
   assert.deepEqual(marks.heads, ['1'], 'the matters themselves were read');
   const none = await matters(ONE, { 'matters/m-one.json': LIMIT() });
   assert.match(none.sees, /1 record could not be read: m-one/);
-  assert.doesNotMatch(none.sees, /No matter is open/);
-  assert.match((await matters({ 'doc-holds/aaaa1111-one.json': ONE['doc-holds/aaaa1111-one.json'] })).sees, /No matter is open/);
+  assert.doesNotMatch(none.sees, /No proposition is open/);
+  assert.match((await matters({ 'doc-holds/aaaa1111-one.json': ONE['doc-holds/aaaa1111-one.json'] })).sees, /No proposition is open/);
 });

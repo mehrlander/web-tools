@@ -26,22 +26,11 @@ const repos = {
   ] },
 };
 
-test('rows list open PRs newest first, and a PR with no viewable file lists nothing', () => {
-  const rows = R.rows(repos);
-  assert.deepEqual(rows.map(r => r.repo + '#' + r.number + ':' + r.path),
-    ['mehrlander/web-tools#2:pages/b.html', 'mehrlander/budget-drs#9:cem/x.html']);
-  assert.equal(rows[0].branch, 'claude/new');
-  assert.equal(R.sessionShort(rows[0].session), '01AbCdEf');
-  assert.equal(rows[0].fromCache, true);
-});
-
-test('a fetched file list adds documents and data after pages, capped per PR', () => {
-  const pr = R.prs(repos)[0];
-  const files = { [R.filesKey(pr)]: ['docs/x.md', 'data/y.csv', 'dist/web-tools.js', 'lib/z.js', 'docs/kits.csv', 'notes.md'] };
-  const rows = R.rows(repos, { files, perPr: 3 }).filter(r => r.number === 2);
-  assert.deepEqual(rows.map(r => r.path), ['pages/b.html', 'docs/x.md', 'notes.md']);
-  assert.equal(rows[2].more, 1, 'the last row says how many it left');
-  assert.equal(rows[0].fromCache, false);
+test('prs() lists the open PRs of every repo, the newest push first', () => {
+  const prs = R.prs(repos);
+  assert.deepEqual(prs.map(p => R.filesKey(p)), ['mehrlander/web-tools#2@2026-12-03T20:00:00Z',
+    'mehrlander/budget-drs#9@2026-12-02T12:00:00Z', 'mehrlander/web-tools#1@2026-12-01T10:00:00Z']);
+  assert.equal(prs[0].branch, 'claude/new');
 });
 
 test('every file docs/commit-rules.csv says the hook writes is a generated file to the kit', () => {

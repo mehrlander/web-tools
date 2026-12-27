@@ -2924,88 +2924,18 @@ return (async () => {\n\
     return { rows: shown.map(hitRow), more: hits.length - shown.length };\n\
   };\n\
 \n\
-  // WHAT A FIND TURNED UP: an item's `hits`, each { kind, url, title?,\n\
-  // glyph? }, drawn by kind. `icon` is the Phosphor icon a hit row shows\n\
-  // for that kind where it has no glyph. The emoji a hit row leads with is hitRow's\n\
-  // (above), the vocabulary skills/find-session/finds.py prints in chat, so\n\
-  // the Finds detail and the reply cannot disagree. `pane` is where a hit\n\
-  // reads: the session reader, the shared file viewer, or a link out.\n\
+  // The Phosphor icon a hit row shows for its kind, where it has no glyph. The\n\
+  // emoji a hit row leads with is hitRow's (above).\n\
   const HITS = {\n\
-    session: { icon: 'ph-chat-circle-text', label: 'Session', pane: 'session' },\n\
-    chat:    { icon: 'ph-chats-circle',     label: 'Chat',    pane: 'link' },\n\
-    inquiry: { icon: 'ph-seal-question',    label: 'Inquiry', pane: 'file' },\n\
-    task:    { icon: 'ph-ticket',           label: 'Task',    pane: 'file' },\n\
-    branch:  { icon: 'ph-git-branch',       label: 'Branch',  pane: 'link' },\n\
-    pr:      { icon: 'ph-git-merge',        label: 'PR',      pane: 'link' },\n\
-    commit:  { icon: 'ph-git-commit',       label: 'Commit',  pane: 'link' },\n\
-    file:    { icon: 'ph-file-text',        label: 'File',    pane: 'file' },\n\
-    page:    { icon: 'ph-app-window',       label: 'Page',    pane: 'link' },\n\
-  };\n\
-  // A github.com URL's parts, by pathname segment: owner/repo, then what the\n\
-  // URL is of. A ref holding a slash cannot be told from the path after it,\n\
-  // so the first segment is the ref, which is what every hit written so far\n\
-  // carries (main).\n\
-  const ghParts = (url) => {\n\
-    let u; try { u = new URL(String(url || '')); } catch { return null; }\n\
-    if (u.hostname !== 'github.com') return null;\n\
-    const seg = u.pathname.split('/').filter(Boolean).map(decodeURIComponent);\n\
-    return seg.length >= 2 ? { repo: seg[0] + '/' + seg[1], kind: seg[2] || '', rest: seg.slice(3) } : null;\n\
-  };\n\
-  // A session hit's short id, as a session page's address names it: eight hex\n\
-  // characters for a Claude Code record, sixteen for a Codex or Antigravity one.\n\
-  const sessionId = (url) => (String(url || '').match(/[#&?]id=([0-9a-f]{8}(?:[0-9a-f]{8})?)\\b/) || [])[1] || '';\n\
-  // One hit as a row draws it. `lead` is the id that names a PR or a commit\n\
-  // (`web-tools#1705`, a nine-character hash), `code` true where the lead or\n\
-  // the title is set in code font; `file` is { repo, ref, path } for a hit the\n\
-  // file viewer can read; `out` says where a link-out goes.\n\
-  function hitOf(h) {\n\
-    const kind = h && Object.hasOwn(HITS, h.kind) ? h.kind : '';\n\
-    if (!kind || typeof h.url !== 'string' || !/^https:\\/\\//.test(h.url)) return null;\n\
-    const def = HITS[kind], url = h.url, title = String(h.title || '').trim();\n\
-    const gh = ghParts(url);\n\
-    const row = { kind, url, title, icon: def.icon, label: def.label, glyph: hitRow(h).glyph, pane: def.pane,\n\
-                  lead: '', code: false, file: null, session: '', out: '' };\n\
-    if (kind === 'session') {\n\
-      row.session = sessionId(url);\n\
-      if (!row.session) row.pane = 'link';\n\
-      row.title = title || 'Session ' + row.session;\n\
-      row.out = 'the session page';\n\
-    } else if (kind === 'pr') {\n\
-      const n = gh && gh.kind === 'pull' ? gh.rest[0] : '';\n\
-      row.lead = n ? gh.repo.split('/')[1] + '#' + n : '';\n\
-      row.out = 'the pull request on GitHub';\n\
-    } else if (kind === 'commit') {\n\
-      const sha = gh && gh.kind === 'commit' ? gh.rest[0] || '' : '';\n\
-      row.lead = /^[0-9a-f]{7,40}$/.test(sha) ? sha.slice(0, 9) : '';\n\
-      row.code = !!row.lead;\n\
-      row.out = 'the commit on GitHub';\n\
-    } else if (def.pane === 'file') {\n\
-      if (gh && gh.kind === 'blob' && gh.rest.length >= 2) {\n\
-        row.file = { repo: gh.repo, ref: gh.rest[0], path: gh.rest.slice(1).join('/') };\n\
-      } else row.pane = 'link';\n\
-      if (kind === 'file') { row.lead = row.file ? row.file.path : ''; row.code = !!row.lead; }\n\
-      else if (!title) row.title = row.file ? row.file.path.split('/').pop().replace(/\\.md$/, '') : url;\n\
-      row.out = 'the file on GitHub';\n\
-    } else if (kind === 'chat') {\n\
-      row.title = title || 'Chat';\n\
-      row.out = 'the chat on its provider\\u2019s site';\n\
-    } else if (kind === 'branch') {\n\
-      row.title = title || url.slice(url.lastIndexOf('@') + 1);\n\
-      row.out = 'the branch page';\n\
-    } else if (kind === 'page') {\n\
-      row.title = title || 'Page';\n\
-      row.out = 'the page';\n\
-    }\n\
-    if (!row.lead && !row.title) row.title = url;\n\
-    return row;\n\
-  }\n\
-  const hitsOf = (it) => (it && Array.isArray(it.hits) ? it.hits.map(hitOf).filter(Boolean) : []);\n\
-  // One entry per kind of hit an item holds, in HITS\n\
-  // order, with how many.\n\
-  const hitKinds = (it) => {\n\
-    const n = {};\n\
-    for (const h of hitsOf(it)) n[h.kind] = (n[h.kind] || 0) + 1;\n\
-    return Object.keys(HITS).filter(k => n[k]).map(k => ({ kind: k, count: n[k], icon: HITS[k].icon, label: HITS[k].label }));\n\
+    session: { icon: 'ph-chat-circle-text' },\n\
+    chat:    { icon: 'ph-chats-circle' },\n\
+    inquiry: { icon: 'ph-seal-question' },\n\
+    task:    { icon: 'ph-ticket' },\n\
+    branch:  { icon: 'ph-git-branch' },\n\
+    pr:      { icon: 'ph-git-merge' },\n\
+    commit:  { icon: 'ph-git-commit' },\n\
+    file:    { icon: 'ph-file-text' },\n\
+    page:    { icon: 'ph-app-window' },\n\
   };\n\
 \n\
   const split = (raw) => {\n\
@@ -3198,7 +3128,7 @@ return (async () => {\n\
   }));\n\
 \n\
   window.Lists = { DIR, DEFAULT_ICON, CAPABILITIES, OPEN, BUILT_IN, isBuiltIn, icon, slug, pathFor,\n\
-                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, hitOf, hitsOf, hitKinds, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
+                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
 })();\n\
 ",
   "lib/kits/dictate.js": "// kits/dictate.js: voice input as a plain text buffer: start the engine, speak,\n\
@@ -6732,15 +6662,11 @@ return (async () => {\n\
 //   mdDoc.locate(node)               -> { addr, sections, section } for any node in a render\n\
 //   mdDoc.sourceRef(node)            -> \"docs/APP.md § Mechanism (lines 16-28)\"\n\
 //   mdDoc.chain(sections, i)         -> section i and its ancestors by rank, innermost first\n\
-//   mdDoc.children(sections, i)      -> the sections exactly one rank finer under i\n\
 //   mdDoc.headOf(box, index)         -> the heading node for a section index\n\
-//   mdDoc.stats(raw)                 -> { words, paragraphs, listItems, code, tables, ... }\n\
-//                                       counted off the source, not the DOM\n\
 //   mdDoc.KIND                       -> the frozen kind row every declaration carries\n\
 //                                       (owned by docs/routes-kinds.csv)\n\
 //   mdDoc.declare(box, state)        -> box, stamped with KIND through kits/src-doc.js\n\
 //                                       (warns once and declares nothing without it)\n\
-//   mdDoc.declaredIn(doc)            -> src-doc's declared render in doc, or null\n\
 //\n\
 // `addr` is `{ repo, ref, path, url }`, all optional. It is what makes a copied\n\
 // section worth pasting: a section with no address is a passage nobody can find\n\
@@ -7378,11 +7304,6 @@ return (async () => {\n\
     });\n\
   }\n\
 \n\
-  // Kept as an alias so a markdown-specific caller reads as one; both\n\
-  // conditions (this kind declares an aim, and the render has sections in it)\n\
-  // are src-doc's now, since every kind needs the same pair.\n\
-  const declaredIn = (doc) => (window.srcDoc ? window.srcDoc.declaredIn(doc) : null);\n\
-\n\
   // Which section a node is in: walk up to the node's top-level ancestor inside\n\
   // the box, then back through its previous siblings to the nearest heading\n\
   // that render() stamped. That is the same rule the reader applies by eye,\n\
@@ -7657,54 +7578,9 @@ return (async () => {\n\
     return box.querySelector('[data-md-section=\"' + index + '\"]');\n\
   }\n\
 \n\
-  // The sections DIRECTLY under this one: the runs whose depth is exactly one\n\
-  // rank finer, before the next section of equal or higher rank closes it.\n\
-  function children(sections, i) {\n\
-    const sec = sections[i];\n\
-    if (!sec) return [];\n\
-    const out = [];\n\
-    for (let j = i + 1; j < sections.length; j++) {\n\
-      if (sections[j].depth <= sec.depth) break;\n\
-      if (sections[j].depth === sec.depth + 1) out.push(sections[j]);\n\
-    }\n\
-    return out;\n\
-  }\n\
-\n\
-  // WHAT A SECTION IS MADE OF, counted in markdown's own units rather than the\n\
-  // DOM's. A reader asking about a passage wants to know it is four paragraphs\n\
-  // and a table, not that it is a div containing nine elements. Counted off the\n\
-  // source, so a fence's contents cannot be mistaken for the structures they\n\
-  // resemble: a ``` block full of hyphens is one code block, not a list.\n\
-  function stats(raw) {\n\
-    const src = String(raw ?? '');\n\
-    let inFence = false, fences = 0, paras = 0, blank = true;\n\
-    let bullets = 0, tables = 0, quotes = 0, heads = 0;\n\
-    for (const line of src.split('\\n')) {\n\
-      if (/^\\s{0,3}(```|~~~)/.test(line)) {\n\
-        if (!inFence) fences++;\n\
-        inFence = !inFence; blank = true; continue;\n\
-      }\n\
-      if (inFence) continue;\n\
-      if (!line.trim()) { blank = true; continue; }\n\
-      if (/^\\s{0,3}#{1,6}\\s/.test(line)) { heads++; blank = true; continue; }\n\
-      if (/^\\s*([-*+]|\\d+[.)])\\s/.test(line)) { bullets++; blank = false; continue; }\n\
-      if (/^\\s{0,3}\\|/.test(line)) { if (blank) tables++; blank = false; continue; }\n\
-      if (/^\\s{0,3}>/.test(line)) { if (blank) quotes++; blank = false; continue; }\n\
-      if (blank) paras++;\n\
-      blank = false;\n\
-    }\n\
-    const words = src.replace(/```[\\s\\S]*?```/g, ' ').split(/\\s+/).filter(Boolean).length;\n\
-    return {\n\
-      words, chars: src.length, lines: src.split('\\n').length,\n\
-      headings: Math.max(0, heads - 1),   // its own heading is not a child\n\
-      paragraphs: paras, listItems: bullets, code: fences, tables, quotes,\n\
-      links: (src.match(/\\[[^\\]]*\\]\\([^)]*\\)/g) || []).length,\n\
-    };\n\
-  }\n\
-\n\
   window.mdDoc = {\n\
-    KIND, split, reference, payload, html, render, enhance, contain, declare, declaredIn, locate, sourceRef, withoutFront,\n\
-                   linkRepoFiles, linkInRepo, repoPath, chain, children, stats, headOf, _slugify: slugify };\n\
+    KIND, split, reference, payload, html, render, enhance, contain, declare, locate, sourceRef, withoutFront,\n\
+                   linkRepoFiles, linkInRepo, repoPath, chain, headOf, _slugify: slugify };\n\
 })();\n\
 ",
   "lib/kits/guide-render.js": "// kits/guide-render.js — a guide PR body, rendered as something you can walk.\n\
@@ -12956,8 +12832,8 @@ return (async () => {\n\
     return items;\n\
   }\n\
 \n\
-  // THE TABLE'S OWN ACTIONS, the same list wherever it is offered: under the\n\
-  // Table heading of every column menu, and from the table button below.\n\
+  // THE TABLE'S OWN ACTIONS, the same list under the Table heading of\n\
+  // every column menu.\n\
   function tableItems(table, opts = {}) {\n\
     const cols = table.getColumns().filter(c => c.getField());\n\
     const filterable = cols.some(c => c.getDefinition()?.headerFilter);\n\
@@ -12989,31 +12865,6 @@ return (async () => {\n\
     }\n\
     return items;\n\
   }\n\
-\n\
-  // ── the table button ──────────────────────────────────────────────────────\n\
-  //\n\
-  //   rowMenu.tableButton(table, opts) -> <button>\n\
-  //\n\
-  // THE VISIBLE WAY IN, for a host that has chrome to put it in. The column\n\
-  // menu needs a right-click or a hold, which nothing on screen announces;\n\
-  // this is a ⋮ that opens the table's own actions. Nothing places it by\n\
-  // default: a version that sat in the header row's corner covered the last\n\
-  // column's header, and Marcus did not want anything over the headers.\n\
-  function tableButton(table, opts = {}) {\n\
-    const btn = h('button', {\n\
-      type: 'button',\n\
-      class: 'btn btn-ghost btn-xs btn-square max-sm:btn-sm',\n\
-      'aria-label': 'Table options', 'data-title-tip': 'Table options',\n\
-    }, h('i', { class: 'ph ph-dots-three-vertical text-sm' }));\n\
-    btn.addEventListener('click', (e) => {\n\
-      e.stopPropagation();\n\
-      const r = btn.getBoundingClientRect();\n\
-      const items = tableItems(table, opts);\n\
-      if (items.length) open({ x: r.right - 160, y: r.bottom + 4, items });\n\
-    });\n\
-    return btn;\n\
-  }\n\
-\n\
 \n\
   // What a host merges into its Tabulator options' columnDefaults. A column\n\
   // that defines its own headerContextMenu keeps it.\n\
@@ -13055,7 +12906,7 @@ return (async () => {\n\
     return table;\n\
   }\n\
 \n\
-  window.rowMenu = { attach, open, close, tsv, columnsOf, grid, headerDefaults, showFilters, copyTableItem, tableItems, tableButton };\n\
+  window.rowMenu = { attach, open, close, tsv, columnsOf, grid, headerDefaults, showFilters, copyTableItem };\n\
 })();\n\
 ",
   "lib/gh-transfer.js": "(() => {\n\
@@ -17532,17 +17383,6 @@ window.copy.text = (text) => {\n\
 \n\
   // The strip's words, shared by both places that draw it.\n\
   const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
-  function counterFig(c) {\n\
-    const l = c && c.latest;\n\
-    if (!l) return 'not sampled yet';\n\
-    const span = c.range === 'six' ? 'last 6 hours' : 'last hour';\n\
-    return [\n\
-      l.used.toLocaleString() + (l.limit ? ' of ' + l.limit.toLocaleString() : '') + ' used',\n\
-      'resets ' + clock(l.reset * 1000),\n\
-      span + ': ' + (c.sampled ? c.spent.toLocaleString() + ' charged' : 'nothing measured'),\n\
-      c.mine.toLocaleString() + ' sent from this browser',\n\
-    ].join(' · ');\n\
-  }\n\
   function counterTip(b, step = 1) {\n\
     const at = clock(b.t) + (step > 1 ? ' to ' + clock(b.t + step * MIN) : '');\n\
     const sent = b.mine + ' sent from this browser';\n\
@@ -17566,7 +17406,7 @@ window.copy.text = (text) => {\n\
     RANGES, keepFor, binKey, binStart, emptyBin, addBins, pruneBins, lastBins, recordStart, dayBaseline, niceMax, axisMarks,\n\
     CALLER_CAP, CALLER_RANGES, isApi, callerOf, callerRows,\n\
     TRIPWIRES, tripwires, counterBaseline,\n\
-    counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterFig, counterTip, COUNTER_SOURCE,\n\
+    counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterTip, COUNTER_SOURCE,\n\
 \n\
     // Live reads (readLive above).\n\
     readBoot() { return readLive(boot); },\n\
@@ -17660,7 +17500,6 @@ window.copy.text = (text) => {\n\
 //\n\
 //   sessionMarks.entries(urls, o?) -> [{ url, page, label, day }]\n\
 //   sessionMarks.html(urls, o?)    -> markup, for x-html\n\
-//   sessionMarks.el(urls, o?)      -> a node, for a DOM kit's append()\n\
 //\n\
 // Rendering options: `mark` (the mark's classes), `btn` (the control's\n\
 // classes), `title` (the single mark's tooltip, which only the caller can word,\n\
@@ -17723,12 +17562,6 @@ window.copy.text = (text) => {\n\
       + items + `</ul></details>`;\n\
   }\n\
 \n\
-  function el(urls, o) {\n\
-    const box = document.createElement('div');\n\
-    box.innerHTML = html(urls, o);\n\
-    return box.firstElementChild;\n\
-  }\n\
-\n\
   // One listener for every menu on the page: a click outside an open menu\n\
   // closes it, as a menu is expected to.\n\
   document.addEventListener('click', (e) => {\n\
@@ -17750,7 +17583,7 @@ window.copy.text = (text) => {\n\
     if (dx) ul.style.translate = Math.round(dx) + 'px 0';\n\
   }, true);\n\
 \n\
-  window.sessionMarks = { entries, html, el };\n\
+  window.sessionMarks = { entries, html };\n\
 })();\n\
 ",
   "lib/kits/assistant-mark.js": "// assistant-mark.js: logomarks and attribution classifier for AI assistants\n\
@@ -18967,16 +18800,13 @@ window.copy.text = (text) => {\n\
   // ── For a mark that is NOT a node in the flow ────────────────────────────\n\
   //\n\
   // A rectangle sized from a PDF's text layer sits OVER the glyphs it covers, so\n\
-  // it has to multiply against them rather than paint on top of them, and it\n\
-  // needs a stronger percentage for the same reason: a number that reads\n\
-  // clearly behind DOM text reads as nothing over print.\n\
-  const OVERLAY = 'position:absolute;pointer-events:none;border-radius:2px;mix-blend-mode:multiply;';\n\
+  // it needs a stronger percentage than MARK's: a number that reads clearly\n\
+  // behind DOM text reads as nothing over print.\n\
   const tint = (pct) => `color-mix(in oklab, var(--color-warning) ${pct}%, transparent)`;\n\
-  const FLOW = { current: 30, rest: 10 };   // behind live text\n\
   const PAGE = { current: 45, rest: 25 };   // over a rendered page\n\
 \n\
   window.Land = { mark, clear, scrollerOf, tint, route,\n\
-                  LAND_AT, DWELL, MARK, MARK_REST, FADE, OVERLAY, FLOW, PAGE };\n\
+                  LAND_AT, DWELL, MARK, MARK_REST, FADE, PAGE };\n\
 })();\n\
 ",
   "lib/kits/look.js": "// look.js — look markers: a link that lands on a place in a page, says why, and can ring the control to tap.\n\
@@ -19136,7 +18966,7 @@ window.copy.text = (text) => {\n\
   // colour, so on a themed page a landing and a look mark now differ.\n\
   const WARN = '#facc15';\n\
   const tint = (pct) => `color-mix(in oklab, #fde047 ${pct}%, transparent)`;\n\
-  const TINT = 30;          // Land's FLOW strength, in the look mark's own yellow\n\
+  const TINT = 30;          // Land.MARK's strength, in the look mark's own yellow\n\
 \n\
   const reduced = () => {\n\
     try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }\n\
@@ -28539,20 +28369,6 @@ if (boot) {\n\
     return prompts.some(p => p?.text === ask) ? '' : ask;\n\
   };\n\
 \n\
-  // Search indexes conversation prose. Technical child inputs can quote a\n\
-  // parent's entire history; keep those inputs in the record without treating\n\
-  // the copied history as another conversation that said the same thing.\n\
-  function docText(record) {\n\
-    const r = record || {};\n\
-    const child = /^local-conversation\\/\\d+$/.test(r.format || '')\n\
-      && ['guardian_review', 'subagent'].includes(r.kind);\n\
-    const prompts = child ? [] : (r.prompts || []).filter(p => !TECHNICAL.has(p?.origin?.kind || p?.origin));\n\
-    return [child ? '' : askBeyond(r, prompts),\n\
-            ...prompts.map(p => p && p.text),\n\
-            ...(r.replies || []).map(p => p && p.text)]\n\
-      .filter(Boolean).join('\\n');\n\
-  }\n\
-\n\
   // The month a session STARTED, read off the same day the store's path is\n\
   // built from. Rows carry it, and a reader without the reach summary below\n\
   // falls back on it to guess which months exist.\n\
@@ -28584,8 +28400,10 @@ if (boot) {\n\
   const wordsIn = (text) => (String(text || '').match(/\\S+/g) || []).length;\n\
 \n\
   /**\n\
-   * { month: { text, prompts, replies, words } } for one record, with the same\n\
-   * inclusion rules as docText, so the months' texts joined are docText's.\n\
+   * { month: { text, prompts, replies, words } } for one record. Search indexes\n\
+   * conversation prose: technical child inputs can quote a parent's entire\n\
+   * history, so they stay in the record without the copied history counting as\n\
+   * another conversation that said the same thing.\n\
    */\n\
   function turnsByMonth(record, fallback = '') {\n\
     const r = record || {};\n\
@@ -28944,7 +28762,7 @@ if (boot) {\n\
 \n\
   window.SessionIndex = {\n\
     SHARD_DIR, SHARD_V, TURN_V, TERM_MIN, TERM_MAX,\n\
-    tokens, wordHash, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
+    tokens, wordHash, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
     monthAt, turnsByMonth, fileByMonth,\n\
     encode, decode, buildShard, readShard, readCounts, mergeShard, shardChanged, shardText,\n\
     REACH, reachMonth, buildReach, reachChanged,\n\
@@ -30478,14 +30296,10 @@ if (boot) {\n\
   const FORMAT = 'sharded/1';\n\
   const POOL = 4;   // shards read at once\n\
   const TTL_MS = 60000;   // how long a read is kept\n\
-  const SHARD_PATH = /^sessions\\/shards\\//;\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const ARCHIVE = 'mehrlander/session-histories';\n\
 \n\
   const isSharded = (head) => !!head && typeof head === 'object' && head.format === FORMAT && Array.isArray(head.shards);\n\
-  // A shard file, which a listing of records must never take for a record.\n\
-  const isShardPath = (p) => SHARD_PATH.test(String(p || ''));\n\
-\n\
   function rawBytes(value, path) {\n\
     if (typeof value === 'string') return new TextEncoder().encode(value);\n\
     if (value instanceof ArrayBuffer) return new Uint8Array(value);\n\
@@ -30728,7 +30542,7 @@ if (boot) {\n\
   // The same for a path `locate` found in the archive, or '' for one on main.\n\
   const archiveLineAt = (repo, path) => { const place = kept(repo, path); return place ? archiveLine(place) : ''; };\n\
 \n\
-  window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, isShardPath, applyOps, assemble, fromClient,\n\
+  window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, applyOps, assemble, fromClient,\n\
                            requestText, ownerText, listing, locate, archived, readArchived, archiveLine, archiveLineAt,\n\
                            whole, read };\n\
 })();\n\

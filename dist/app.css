@@ -13904,11 +13904,6 @@
       line-height: var(--tw-leading, var(--text-xl--line-height));
     }
     @layer daisyui.l1.l2 {
-      .max-sm\:btn-sm {
-        --fontsize: 0.75rem;
-        --btn-p: 0.75rem;
-        --size: calc(var(--size-field, 0.25rem) * 8);
-      }
       .max-sm\:btn-xs {
         --fontsize: 0.6875rem;
         --btn-p: 0.5rem;

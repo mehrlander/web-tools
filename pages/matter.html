@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Matter</title>
+<title>Proposition</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🎯</text></svg>">
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
@@ -72,7 +72,7 @@
 
   <div x-show="!id" class="border-b border-base-300 px-4 py-2 flex items-center gap-2">
     <i class="ph ph-target text-lg"></i>
-    <input x-model="input" @keydown.enter="go()" placeholder="matter id" class="input input-sm input-bordered font-mono flex-1 min-w-0" aria-label="Matter id">
+    <input x-model="input" @keydown.enter="go()" placeholder="proposition id" class="input input-sm input-bordered font-mono flex-1 min-w-0" aria-label="Proposition id">
     <button @click="go()" class="btn btn-sm btn-primary">Open</button>
   </div>
   <div x-show="err" class="m-4 alert alert-warning" x-text="err"></div>

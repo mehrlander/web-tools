@@ -1,6 +1,6 @@
 // Verifies kits/wring.js end-to-end: kit surface, lossless tokenizers,
-// Re-Pair grammar round-trip, induce() on both grouping strategies, the DOM
-// signature path, and the MDL selection layer. Loaded via the bootstrap's
+// Re-Pair grammar round-trip, induce() on both grouping strategies, and the
+// DOM signature path. Loaded via the bootstrap's
 // loadKit (the gh.load shape), so what's tested is the artifact pages run.
 //
 // This is a liveness + invariants check for the kit. Fixtures are inlined: the
@@ -8,7 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadKit } from './bootstrap.mjs';
+import { loadKit, makeWindow } from './bootstrap.mjs';
 
 const { wring } = loadKit('wring.js');
 
@@ -27,14 +27,13 @@ const HTML_SNIPPET = `<html><body>
 <h3 id="_r_d1_" class="text-[12px] break-words text-text-100 line-clamp-4">c</h3>
 <h3 id="_r_d3_" class="text-[12px] break-words text-text-100 line-clamp-4">d</h3>
 <div class="flex items-center gap-2">x</div>
-<script>ignored()</script>
+<script class="a">ignored()</script>
 </body></html>`;
 
 test('kit surface: every documented export present', () => {
-  const expected = ['tokenize', 'extractSignatures', 'extractSignaturesFromNodes',
-    'countSignatures', 'induceGrammar', 'expandRule', 'reconstructTokens',
-    'groupByTemplate', 'summarize', 'reconstruct', 'groupByAlignment',
-    'weightedIntervalSchedule', 'mdlCost', 'selectTemplates',
+  const expected = ['tokenize', 'extractSignaturesFromNodes',
+    'induceGrammar', 'expandRule', 'reconstructTokens',
+    'groupByTemplate', 'reconstruct', 'groupByAlignment',
     'NUL', 'recordsByLines', 'recordsByAnchor', 'induce'];
   for (const k of expected) assert.ok(k in wring, `wring.${k} exists`);
   assert.equal(wring.NUL, '\u0000');
@@ -71,8 +70,10 @@ test('induce: access.log, bookend grouping', () => {
     '100% reconstruction fidelity');
 });
 
-test('dom: signatures from raw HTML group into templates and reconstruct', () => {
-  const sigs = wring.extractSignatures(HTML_SNIPPET);
+test('dom: signatures from a parsed page group into templates and reconstruct', () => {
+  const page = makeWindow().window.document.implementation.createHTMLDocument('');
+  page.documentElement.innerHTML = HTML_SNIPPET;
+  const sigs = wring.extractSignaturesFromNodes(page);
   assert.equal(sigs.length, 5, 'script tag skipped');
   const res = wring.groupByTemplate(sigs);
   const h3 = res.groups.find((g) => g.template.startsWith('h3'));
@@ -137,52 +138,3 @@ test('the grammar is made only where it is asked for', () => {
   assert.equal(run.grammar, run.grammar, 'and once');
 });
 
-test('selection: weightedIntervalSchedule matches brute force on 100 random cases', () => {
-  // Mulberry32 PRNG for reproducibility
-  let s = 42;
-  const rnd = () => { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-
-  const bruteBest = (intervals) => {
-    let best = 0;
-    const n = intervals.length;
-    for (let mask = 0; mask < (1 << n); mask++) {
-      const chosen = intervals.filter((_, i) => mask & (1 << i));
-      const ok = chosen.every((a, i) => chosen.every((b, j) =>
-        i === j || a.end <= b.start || b.end <= a.start));
-      if (!ok) continue;
-      const w = chosen.reduce((t, x) => t + x.weight, 0);
-      if (w > best) best = w;
-    }
-    return best;
-  };
-
-  for (let c = 0; c < 100; c++) {
-    const n = 2 + Math.floor(rnd() * 8);
-    const intervals = Array.from({ length: n }, () => {
-      const start = Math.floor(rnd() * 20);
-      return { start, end: start + 1 + Math.floor(rnd() * 6), weight: Math.floor(rnd() * 21) - 4 };
-    });
-    const { totalWeight } = wring.weightedIntervalSchedule(intervals);
-    assert.equal(totalWeight, bruteBest(intervals));
-  }
-});
-
-test('selection: selectTemplates keeps a paying template, drops a losing one', () => {
-  const good = wring.selectTemplates({
-    templates: [{ id: 'T', dictBytes: 10 }],
-    instances: [
-      { templateId: 'T', start: 0, end: 25, encBytes: 5 },
-      { templateId: 'T', start: 30, end: 55, encBytes: 5 },
-    ],
-    docLength: 60,
-  });
-  assert.ok(good.templates.length === 1 && good.saved > 0, 'keeps a paying template');
-
-  const bad = wring.selectTemplates({
-    templates: [{ id: 'T', dictBytes: 500 }],
-    instances: [{ templateId: 'T', start: 0, end: 10, encBytes: 5 }],
-    docLength: 60,
-  });
-  assert.ok(bad.templates.length === 0 && bad.cost.total === bad.baselineCost,
-    'drops a template that cannot pay its dictionary cost');
-});

@@ -8682,7 +8682,7 @@ document.addEventListener('alpine:init', () => {\n\
   };\n\
   const ALL_FACETS = [\n\
 \n\
-    { key: 'matter', label: 'Matter', icon: 'ph-target', value: (r) => (r.held ? r.matterIds : ''), group: true },\n\
+    { key: 'matter', label: 'Proposition', icon: 'ph-target', value: (r) => (r.held ? r.matterIds : ''), group: true },\n\
     { key: 'repo', label: 'Repo', icon: 'ph-book-bookmark', value: (r) => r.repo, filter: true, group: true },\n\
     { key: 'program', label: 'Program', icon: 'ph-compass', value: (r) => r.program, filter: true, group: true },\n\
     { key: 'author', label: 'Author', icon: 'ph-pen-nib', value: (r) => r.authors, filter: true, group: true },\n\
@@ -8910,7 +8910,7 @@ document.addEventListener('alpine:init', () => {\n\
                 <template x-if=\"${v}.matter\">\n\
                   <span class=\"flex min-w-0 flex-1 basis-40 items-baseline gap-1.5\">\n\
                     <a :href=\"window.Matters?.page?.({ id: ${v}.matter })\" target=\"_blank\" rel=\"noopener\" @click=\"matterLink($event, ${v}.matter)\" class=\"min-w-0 truncate cursor-pointer text-base-content hover:text-primary\"\n\
-                       :class=\"${v}.level ? '' : 'font-medium'\" :data-title-tip=\"${v}.why\" :data-title-tip-lead=\"${v}.label\" :aria-label=\"${v}.label + ': open the matter page'\"\n\
+                       :class=\"${v}.level ? '' : 'font-medium'\" :data-title-tip=\"${v}.why\" :data-title-tip-lead=\"${v}.label\" :aria-label=\"${v}.label + ': open the proposition page'\"\n\
                        data-docs-head-label data-docs-matter-page data-at=\"docs-matter-head\" x-text=\"${v}.label\"></a>\n\
                     <span x-show=\"${v}.net?.tool\" class=\"shrink-0 self-center text-base leading-none\" role=\"img\" :aria-label=\"${v}.net?.tool?.key\" :data-title-tip=\"${v}.net?.tool?.tip\" x-text=\"${v}.net?.tool?.glyph\" data-docs-matter-tool></span>\n\
                     <i x-show=\"${v}.drafted\" class=\"ph ph-scribble-loop shrink-0 self-center text-base text-base-content/50\" role=\"img\" aria-label=\"Drafted\"\n\
@@ -9122,7 +9122,7 @@ document.addEventListener('alpine:init', () => {\n\
 ${ROW(v)}\n\
                   <template x-if=\"${v}.inMatter && r.held && editsOpen === r.id\">\n\
                     <div class=\"mt-1 mb-1 ml-[1.625rem] flex min-w-0 flex-col gap-0.5 rounded-lg bg-base-200/60 px-2.5 py-2 text-sm text-base-content/80\" data-docs-matter-edits data-at=\"docs-matter-edits\"\n\
-                         role=\"region\" aria-label=\"The held edits this matter covers\">\n\
+                         role=\"region\" aria-label=\"The held edits this proposition covers\">\n\
                       <span x-show=\"matterEdits(${v}.inMatter, r).head\" class=\"text-base-content/60\" x-text=\"matterEdits(${v}.inMatter, r).head\"></span>\n\
                       <template x-for=\"e in matterEdits(${v}.inMatter, r).lines\" :key=\"e.n\">\n\
                         <span class=\"flex min-w-0 gap-1.5\"><span class=\"w-4 shrink-0 text-right tabular-nums text-base-content/50\" x-text=\"e.n\"></span><span class=\"min-w-0 truncate\" x-html=\"e.html\" :data-title-tip=\"e.tip\"></span></span>\n\
@@ -9570,8 +9570,8 @@ ${ROWS('h')}\n\
         this.mattersErr = '';\n\
         this.asOfs.matters = 0; this.mattersReadAt = from;\n\
       } catch (e) {\n\
-        this.mattersErr = (some() ? 'Could not refresh the matters: ' : 'The matters could not be read: ') + window.GH.why(e);\n\
-        window.__note?.(e, { where: WHERE, why: some() ? 'The matters are shown as last read' : 'Every held document is listed under No matter' });\n\
+        this.mattersErr = (some() ? 'Could not refresh the propositions: ' : 'The propositions could not be read: ') + window.GH.why(e);\n\
+        window.__note?.(e, { where: WHERE, why: some() ? 'The propositions are shown as last read' : 'Every held document is listed under No proposition' });\n\
       } finally { given(); }\n\
     },\n\
 \n\
@@ -9620,7 +9620,7 @@ ${ROWS('h')}\n\
         return lines;\n\
       };\n\
       let lines = null;\n\
-      const tip = (nums.length === 1 ? '1 held edit' : nums.length + ' held edits') + (head ? ' of this document\\'s ' + edits.length : '') + ' in this matter; tap to list';\n\
+      const tip = (nums.length === 1 ? '1 held edit' : nums.length + ' held edits') + (head ? ' of this document\\'s ' + edits.length : '') + ' in this proposition; tap to list';\n\
       return { head, get lines() { return lines ||= linesOf(); }, n: nums.length, tip };\n\
     },\n\
 \n\
@@ -10379,7 +10379,7 @@ ${ROWS('h')}\n\
       const repo = list[0].repo;\n\
       if (key === 'matter') {\n\
         const m = this.matterIdx.byId.get(value);\n\
-        if (!m) return { label: 'No matter', tip: 'Held edits no matter in matters/ covers yet, and documents with nothing held' };\n\
+        if (!m) return { label: 'No proposition', tip: 'Held edits no proposition covers yet, and documents with nothing held' };\n\
         const n = m.proposition?.n;\n\
         return { label: (n ? (m.proposition.animal ? m.proposition.animal + ' ' : '') + n + '. ' : '') + (m.title || m.why), why: m.why, drafted: !!m.drafted, matter: m.id, net: this.matterNet(m),\n\
                  tip: m.title + ' (' + (n ? 'Proposition ' : '') + m.id + ', ' + m.status + ')' };\n\
@@ -14529,7 +14529,7 @@ const FLOOR_VIEWS = [\n\
   { key: 'new',      label: 'New',      again: 'the pull requests', timed: true, attrs: 'data-fab-bottom-new' },\n\
   { key: 'search',   label: 'Files',    again: 'the folder', attrs: 'data-fab-bottom-search data-fab-bottom-files' },\n\
   { key: 'threads',  label: 'Threads',  again: 'the threads', attrs: 'data-fab-bottom-threads' },\n\
-  { key: 'matters',  label: 'Matters',  again: 'the matters', attrs: 'data-fab-bottom-matters' },\n\
+  { key: 'matters',  label: 'Propositions',  again: 'the propositions', attrs: 'data-fab-bottom-matters' },\n\
   { key: 'standing', label: 'Standing', again: 'the session index', timed: true, attrs: 'data-fab-bottom-standing' },\n\
   { key: 'prompts',  label: 'Prompts',  attrs: 'data-fab-bottom-prompts' },\n\
   { key: 'stage',    label: 'Stage',    again: 'the staged repo files', extra: FLOOR_EXTRA.stage, attrs: 'data-fab-bottom-stage' },\n\
@@ -20023,9 +20023,9 @@ function registerFloorMatters() {\n\
 \n\
     mattersGroupTip(g) {\n\
       const n = g.items.length, docs = g.docs || [];\n\
-      if (!docs.length) return n + ' matters have edits in the same ' + (g.shared.length === 1 ? 'hold' : g.shared.length + ' holds');\n\
+      if (!docs.length) return n + ' propositions have edits in the same ' + (g.shared.length === 1 ? 'hold' : g.shared.length + ' holds');\n\
       const what = docs.length <= 3 ? docs.join(', ') : docs.length + ' documents';\n\
-      return n + ' matters have edits held on the same ' + (docs.length === 1 ? 'document' : 'documents') + ': ' + what;\n\
+      return n + ' propositions have edits held on the same ' + (docs.length === 1 ? 'document' : 'documents') + ': ' + what;\n\
     },\n\
     init() {\n\
       this.floorPartHandle('matters', { refresh: () => this.loadMatters(true), busy: () => this.mattersLoading });\n\
@@ -20061,7 +20061,7 @@ function registerFloorMatters() {\n\
       this.mattersTipShut();\n\
     },\n\
     loadMatters(force) {\n\
-      return this._readList(this, 'matters', { what: 'the matters', force, unsigned: 'Save a GitHub token to read the matters: they are in a private repository.' },\n\
+      return this._readList(this, 'matters', { what: 'the propositions', force, unsigned: 'Save a GitHub token to read the propositions: they are in a private repository.' },\n\
         (token) => this._mattersRead(token, force)).then(() => {\n\
           if (this.mattersError && this.mattersItems.length) this.mattersError = this.mattersError.replace('Could not read', 'Could not refresh');\n\
         });\n\
@@ -20178,7 +20178,7 @@ function registerFloorMatters() {\n\
       if (this.mattersBriefReady) return;\n\
       this.mattersBriefError = '';\n\
       this.mattersBriefReady = await this._selfLoad('alpineComponents/matter-brief.js', () => !!window.__matterBriefRegistered);\n\
-      if (!this.mattersBriefReady) this.mattersBriefError = 'The matter could not be shown: alpineComponents/matter-brief.js did not load.';\n\
+      if (!this.mattersBriefReady) this.mattersBriefError = 'The proposition could not be shown: alpineComponents/matter-brief.js did not load.';\n\
     },\n\
 \n\
 \n\
@@ -20204,10 +20204,10 @@ function registerFloorMatters() {\n\
     mattersTipRows(kind, x) {\n\
       if (kind === 'docs') return { head: window.plural(x.documents.length, 'document') + ' its edits touch',\n\
         rows: x.documents.map(d => ({ key: d.repo + ':' + d.path, label: d.path, repo: d.repo, href: d.href, mono: true, path: true })) };\n\
-      if (kind === 'doc') return { head: x.items.length ? this.mattersAtLeast(x.items.length) + (x.items.length === 1 ? ' open matter has' : ' open matters have') + ' edits on it' : this.mattersUnread.length ? 'No matter that was read has edits on it' : 'No open matter has edits on it',\n\
+      if (kind === 'doc') return { head: x.items.length ? this.mattersAtLeast(x.items.length) + (x.items.length === 1 ? ' open proposition has' : ' open propositions have') + ' edits on it' : this.mattersUnread.length ? 'No proposition that was read has edits on it' : 'No open proposition has edits on it',\n\
         rows: [{ key: x.path, label: x.path, repo: x.repo, href: x.href, mono: true, path: true },\n\
                ...x.items.map(it => ({ key: it.id, label: it.title, href: this.mattersPage(it), mono: false }))] };\n\
-      if (kind === 'holds') return { head: 'The holds these ' + x.items.length + ' matters have edits in',\n\
+      if (kind === 'holds') return { head: 'The holds these ' + x.items.length + ' propositions have edits in',\n\
         rows: x.shared.map(h => ({ key: h.id, label: h.id, sub: h.doc || '', href: h.href, mono: true })) };\n\
 \n\
  \n\
@@ -20258,9 +20258,9 @@ function registerFloorMatters() {\n\
           </div>\n\
           <div x-show=\"mattersError\" class=\"shrink-0 text-sm text-base-content/60 px-1 py-2\" x-text=\"mattersError\"></div>\n\
           <div x-show=\"mattersLeftOut\" class=\"shrink-0 text-sm text-error px-1 py-1 break-words\" x-text=\"mattersLeftOut?.text\" :data-title-tip=\"mattersLeftOut?.tip || null\" data-fab-matters-unread></div>\n\
-          <div x-show=\"!mattersError &amp;&amp; mattersLoading &amp;&amp; !mattersSections.length\" class=\"shrink-0 text-sm text-base-content/50 px-1 py-2\">Reading the matters…</div>\n\
-          <div x-show=\"!mattersError &amp;&amp; !mattersLoading &amp;&amp; mattersAt &amp;&amp; !mattersItems.length &amp;&amp; !mattersLeftOut\" class=\"shrink-0 text-sm text-base-content/50 px-1 py-2\">No matter is open.</div>\n\
-          <div x-show=\"mattersSections.length\" class=\"flex-1 min-h-0 overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable] flex flex-col gap-2 pb-2\" aria-label=\"Matter docket\" data-fab-matters-list>\n\
+          <div x-show=\"!mattersError &amp;&amp; mattersLoading &amp;&amp; !mattersSections.length\" class=\"shrink-0 text-sm text-base-content/50 px-1 py-2\">Reading the propositions…</div>\n\
+          <div x-show=\"!mattersError &amp;&amp; !mattersLoading &amp;&amp; mattersAt &amp;&amp; !mattersItems.length &amp;&amp; !mattersLeftOut\" class=\"shrink-0 text-sm text-base-content/50 px-1 py-2\">No proposition is open.</div>\n\
+          <div x-show=\"mattersSections.length\" class=\"flex-1 min-h-0 overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable] flex flex-col gap-2 pb-2\" aria-label=\"Proposition docket\" data-fab-matters-list>\n\
             <template x-for=\"(s, si) in mattersParts\" :key=\"s.key\">\n\
               <section class=\"grid content-start gap-x-6 @2xl:grid-cols-2\" :class=\"si ? 'border-t-2 border-base-300 pt-1' : ''\" :data-fab-matters-section=\"s.key\" :aria-label=\"s.docs ? s.label : mattersMark(s.key).tip\">\n\
                 <template x-if=\"s.docs\">\n\
@@ -20318,7 +20318,7 @@ function registerFloorMatters() {\n\
                               <i class=\"ph ph-file-text text-base\"></i><span x-text=\"it.documents.length\"></span>\n\
                             </button>\n\
                             <span class=\"shrink-0 inline-flex items-center gap-0.5\" :class=\"it.live ? '' : 'opacity-60'\" data-fab-matter-count\n\
-                                  :data-title-tip=\"(it.live ? 'Held edits this matter covers' : 'Held edits, from the Words audit') + ': ' + mattersCount(it).edits\">\n\
+                                  :data-title-tip=\"(it.live ? 'Held edits this proposition covers' : 'Held edits, from the Words audit') + ': ' + mattersCount(it).edits\">\n\
                               <i class=\"ph ph-git-diff text-base\" role=\"img\" aria-label=\"Edits\"></i><span x-text=\"mattersCount(it).edits\"></span>\n\
                             </span>\n\
                             <span class=\"shrink-0 font-mono text-xs\" :class=\"it.live ? '' : 'opacity-60'\" data-title-tip=\"Words removed and added\">\n\
@@ -20336,8 +20336,8 @@ function registerFloorMatters() {\n\
                                     class=\"relative shrink-0 cursor-pointer hover:text-primary before:absolute before:left-1/2 before:top-1/2 before:size-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']\"\n\
                                     :aria-label=\"mattersCopied === it.id ? 'Copied' : 'Copy reference to these edits'\" :data-title-tip=\"mattersCopied === it.id ? 'Copied' : 'Copy reference to these edits'\">\n\
                               <i class=\"ph text-base\" :class=\"mattersCopied === it.id ? 'ph-check text-success' : 'ph-copy'\"></i></button>\n\
-                            <a :href=\"mattersStandalone(it)\" target=\"_blank\" rel=\"noopener\" class=\"shrink-0 cursor-pointer hover:text-primary\" aria-label=\"Open the matter page in a new tab\"\n\
-                               data-title-tip=\"Open the matter page in a new tab\" data-fab-matter-page><i class=\"ph ph-arrow-square-out text-base\"></i></a>\n\
+                            <a :href=\"mattersStandalone(it)\" target=\"_blank\" rel=\"noopener\" class=\"shrink-0 cursor-pointer hover:text-primary\" aria-label=\"Open the proposition page in a new tab\"\n\
+                               data-title-tip=\"Open the proposition page in a new tab\" data-fab-matter-page><i class=\"ph ph-arrow-square-out text-base\"></i></a>\n\
                             <a :href=\"mattersDocs(it)\" @click=\"floorLink($event, mattersDocs(it))\" class=\"shrink-0 cursor-pointer hover:text-primary\" aria-label=\"Its group in the Props view\"\n\
                                data-title-tip=\"Its group in the Props view\" data-fab-matter-docs><i class=\"ph ph-files text-base\"></i></a>\n\
                           </div>\n\
@@ -20370,7 +20370,7 @@ function registerFloorMatters() {\n\
             </div>\n\
           </template>\n\
           <template x-teleport=\"body\">\n\
-            <div x-show=\"floorMatter &amp;&amp; (bottom === 'matters' || floorDocked === 'matters')\" x-cloak role=\"dialog\" :aria-label=\"'The matter ' + floorMatter\" data-fab-matter-overlay\n\
+            <div x-show=\"floorMatter &amp;&amp; (bottom === 'matters' || floorDocked === 'matters')\" x-cloak role=\"dialog\" :aria-label=\"'The proposition ' + floorMatter\" data-fab-matter-overlay\n\
                  @keydown.escape.window=\"!$event.defaultPrevented &amp;&amp; floorMatter &amp;&amp; (bottom === 'matters' || floorDocked === 'matters') &amp;&amp; mattersClose()\"\n\
                  class=\"fixed inset-x-0 top-0 z-[2147482870] flex flex-col bg-base-100 text-base-content shadow-xl lg:top-[var(--deck-top,0px)] lg:left-[var(--deck-left,0px)] lg:border-b lg:border-base-300\"\n\
                  :style=\"'bottom:' + mattersOverlayBottom + 'px'\">\n\
@@ -20383,8 +20383,8 @@ function registerFloorMatters() {\n\
                   </div>\n\
                 </template>\n\
                 <div x-show=\"!mattersBriefReady\" class=\"flex items-start gap-3 p-4 text-base-content/60\">\n\
-                  <span class=\"flex-1\" x-text=\"mattersBriefError || 'Reading the matter…'\"></span>\n\
-                  <button type=\"button\" @click=\"mattersClose()\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Close the matter\" data-title-tip=\"Close, back to the matters\" data-part=\"close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
+                  <span class=\"flex-1\" x-text=\"mattersBriefError || 'Reading the proposition…'\"></span>\n\
+                  <button type=\"button\" @click=\"mattersClose()\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Close the proposition\" data-title-tip=\"Close, back to the propositions\" data-part=\"close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
                 </div>\n\
               </div>\n\
             </div>\n\
@@ -48292,13 +48292,14 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
  \n\
  \n\
-\n\
- \n\
  \n\
 \n\
  \n\
+ \n\
 \n\
  \n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -48359,7 +48360,6 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
   const STATE = {\n\
     done: { icon: 'ph-check-circle', cls: 'text-emerald-600' },\n\
     pending: { icon: 'ph-circle-dashed', cls: 'text-amber-600' },\n\
-    clash: { icon: 'ph-warning', cls: 'text-amber-600' },\n\
     off: { icon: 'ph-minus-circle', cls: 'text-base-content/40' },\n\
   };\n\
   const FLAIRS = [\n\
@@ -48373,9 +48373,6 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     { key: 'session', icon: 'ph-chat-circle', label: 'Sessions' },\n\
     { key: 'history', icon: 'ph-clock-counter-clockwise', label: 'History' },\n\
   ];\n\
-\n\
-  const samePassage = (a, b) => typeof a === 'string' && typeof b === 'string' && Math.min(a.length, b.length) > 20 && (a.includes(b) || b.includes(a));\n\
-\n\
 \n\
 \n\
   const docName = (path) => {\n\
@@ -48461,14 +48458,11 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
     get tool() { const t = this.totals; return this.held.length ? window.WordCounts?.tool({ removed: t.removed, added: t.added, isNew: this.held.some((d) => d.r.new) }) : null; },\n\
  \n\
- \n\
- \n\
+\n\
     get standing() {\n\
       const of = (list, one, many) => (list.length === 1 ? one(list[0]) : window.plural(list.length, many));\n\
       const out = this.items.filter((x) => x.kindKey === 'needs' && x.state !== 'done' && x.state);\n\
       if (out.length) return { icon: STATE.pending.icon, text: 'Waits on ' + of(out, (x) => x.ref || x.title, 'change'), go: () => { this.pane = 'needs'; } };\n\
-      const clash = this.items.filter((x) => x.state === 'clash');\n\
-      if (clash.length) return { icon: STATE.clash.icon, text: 'Overlaps ' + of(clash, (x) => [x.glyph, x.kind.replace(/\\D+/, '')].filter(Boolean).join(' '), 'proposition'), go: () => this.toClash() };\n\
       return { icon: '', text: '' };\n\
     },\n\
     get docs() { return this.items.filter((x) => x.doc); },\n\
@@ -48476,21 +48470,10 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       return FLAIRS.map((f) => {\n\
         const list = this.items.filter((x) => x.kindKey === f.key);\n\
         return { ...f, list, n: f.key === 'history' ? this.history.length + this.quotes.length : list.length,\n\
-                 warn: list.some((x) => x.state === 'clash' || (f.key === 'needs' && x.state === 'pending')) };\n\
+                 warn: f.key === 'needs' && list.some((x) => x.state === 'pending') };\n\
       }).filter((f) => f.n);\n\
     },\n\
     get panel() { return this.flairs.find((f) => f.key === this.pane); },\n\
-\n\
-    toClash() {\n\
-      const doc = this.docs.find((x) => x.doc.edits.some((e) => this.rivals(x.doc, e).length));\n\
-      if (!doc) return;\n\
-      this._sw?.pick(doc.id);\n\
-      setTimeout(() => {\n\
-        const at = this._root?.querySelector('[data-card=\"' + doc.id + '\"] [data-part=rival]');\n\
-        at?.scrollIntoView({ block: 'center' });\n\
-        if (at && !at.querySelector('[data-part=rival-text]')) at.querySelector('button')?.click();\n\
-      }, 120);\n\
-    },\n\
     shortDate(s) { return String(s || '').slice(0, 10); },\n\
     statusTone() {\n\
       return { open: { pill: 'badge-info badge-soft text-base-content' }, released: { pill: 'badge-success badge-soft' }, dropped: { pill: 'badge-ghost' } }[this.m?.status] || { pill: 'badge-ghost' };\n\
@@ -48500,11 +48483,11 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 <div class=\"flex h-full min-h-0 grow flex-col bg-base-100 text-base-content\" data-part=\"matter-view\">\n\
   <div x-show=\"!!opts.onClose &amp;&amp; !m\" class=\"flex justify-end px-4 pt-3 text-base-content/60\">\n\
     <button type=\"button\" @click=\"opts.onClose()\" class=\"relative cursor-pointer hover:text-primary before:absolute before:left-1/2 before:top-1/2 before:size-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']\"\n\
-            aria-label=\"Close the matter\" data-title-tip=\"Close, back to the matters\" data-part=\"close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
+            aria-label=\"Close the proposition\" data-title-tip=\"Close, back to the propositions\" data-part=\"close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
   </div>\n\
   <div x-show=\"err\" class=\"m-4 alert alert-warning\" x-text=\"err\"></div>\n\
   <p x-show=\"left\" class=\"mx-4 mt-3 text-sm text-error break-words\" x-text=\"left?.text\" :data-title-tip=\"left?.tip || null\" data-matter-unread></p>\n\
-  <div x-show=\"loading &amp;&amp; !m\" class=\"m-4 text-base-content/60\">Reading the matter…</div>\n\
+  <div x-show=\"loading &amp;&amp; !m\" class=\"m-4 text-base-content/60\">Reading the proposition…</div>\n\
     <template x-if=\"m\">\n\
       <div class=\"flex min-h-0 grow flex-col\" data-part=\"matter-page\">\n\
   \n\
@@ -48513,7 +48496,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           <div class=\"flex items-center gap-x-2 text-sm text-base-content/60\">\n\
             <i x-show=\"!m.proposition?.animal\" class=\"ph ph-target text-base\"></i>\n\
             <span x-show=\"m.proposition?.animal\" class=\"text-lg leading-none text-base-content\" aria-hidden=\"true\" x-text=\"m.proposition?.animal\" data-part=\"animal\"></span>\n\
-            <span class=\"shrink-0 font-semibold tabular-nums\" data-part=\"kind\"><span class=\"max-sm:sr-only\" x-text=\"n ? 'Proposition' : 'Matter'\"></span> <span x-text=\"n || ''\"></span></span>\n\
+            <span class=\"shrink-0 font-semibold tabular-nums\" data-part=\"kind\"><span class=\"max-sm:sr-only\" x-text=\"n ? 'Proposition' : 'Proposition'\"></span> <span x-text=\"n || ''\"></span></span>\n\
             <span class=\"badge badge-sm border shrink-0\" :class=\"statusTone().pill\" x-text=\"m.status\" data-part=\"status\"></span>\n\
             <span x-show=\"tool\" class=\"shrink-0 text-base leading-none\" role=\"img\" :aria-label=\"tool?.key\" :data-title-tip=\"tool?.tip\" x-text=\"tool?.glyph\" data-part=\"tool\"></span>\n\
             <template x-for=\"t in tags\" :key=\"t.word\">\n\
@@ -48523,16 +48506,16 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
                data-title-tip-lead=\"Drafted\" data-title-tip=\"Drafted by a session from the release's own rationale, for the owner's review\"></i>\n\
             <span class=\"grow\"></span>\n\
             <span class=\"shrink-0 font-mono text-xs tabular-nums\" x-text=\"monthDay(m.updated)\" :data-title-tip=\"'Updated ' + shortDate(m.updated)\"></span>\n\
-            <a x-show=\"opts.appLink\" :href=\"appHref\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Open this matter in the app\"\n\
-               data-title-tip=\"Open this matter in the app\" data-part=\"app-link\"><i class=\"ph ph-app-window text-lg\"></i></a>\n\
+            <a x-show=\"opts.appLink\" :href=\"appHref\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Open this proposition in the app\"\n\
+               data-title-tip=\"Open this proposition in the app\" data-part=\"app-link\"><i class=\"ph ph-app-window text-lg\"></i></a>\n\
             <a :href=\"docsHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Its group in the Props view\"\n\
                data-title-tip=\"Its group in the Props view\"><i class=\"ph ph-list-magnifying-glass text-lg\"></i></a>\n\
-            <a :href=\"fileHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"The matter file on GitHub\"\n\
-               data-title-tip=\"The matter file on GitHub\"><i class=\"ph ph-github-logo text-lg\"></i></a>\n\
-            <a x-show=\"!!opts.standalone\" :href=\"standaloneHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Open the matter page in a new tab\"\n\
-               data-title-tip=\"Open the matter page in a new tab\" data-part=\"standalone\"><i class=\"ph ph-arrow-square-out text-lg\"></i></a>\n\
+            <a :href=\"fileHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"The proposition file on GitHub\"\n\
+               data-title-tip=\"The proposition file on GitHub\"><i class=\"ph ph-github-logo text-lg\"></i></a>\n\
+            <a x-show=\"!!opts.standalone\" :href=\"standaloneHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Open the proposition page in a new tab\"\n\
+               data-title-tip=\"Open the proposition page in a new tab\" data-part=\"standalone\"><i class=\"ph ph-arrow-square-out text-lg\"></i></a>\n\
             <button x-show=\"!!opts.onClose\" type=\"button\" @click=\"opts.onClose()\" class=\"relative cursor-pointer hover:text-primary before:absolute before:left-1/2 before:top-1/2 before:size-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']\"\n\
-                    aria-label=\"Close the matter\" data-title-tip=\"Close, back to the matters\" data-part=\"close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
+                    aria-label=\"Close the proposition\" data-title-tip=\"Close, back to the propositions\" data-part=\"close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
           </div>\n\
           <h1 x-show=\"!opts.titled\" class=\"mt-1 text-xl font-semibold leading-tight lg:text-2xl\" x-text=\"m.title\"></h1>\n\
           <p class=\"mt-0.5 text-base leading-6 text-base-content/75\" x-text=\"m.why\" data-part=\"why\"></p>\n\
@@ -48583,7 +48566,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     async init() {\n\
       window.mountTemplate(this);\n\
       this.loading = true;\n\
-      try { await need(); } catch (e) { this.err = 'Could not load the matter view: ' + (e?.message || e); this.loading = false; return; }\n\
+      try { await need(); } catch (e) { this.err = 'Could not load the proposition view: ' + (e?.message || e); this.loading = false; return; }\n\
       if (this.id) await this.open();\n\
     },\n\
 \n\
@@ -48593,7 +48576,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
  \n\
 \n\
-    open(fresh = false) { return window.__job('Matter', { cause: fresh ? 'refresh' : 'arrival' }, () => this.read(fresh)); },\n\
+    open(fresh = false) { return window.__job('Proposition', { cause: fresh ? 'refresh' : 'arrival' }, () => this.read(fresh)); },\n\
     async read(fresh) {\n\
       window.Matters.readPairs?.({ token: token() }).then((read) => { this.pairRead = read; if (this.m) this.pairs = window.Matters.pairsOf(this.m, read); });\n\
       this.err = ''; this.loading = true; this.quotes = []; this.quotesRead = false; this.quotesErr = ''; this.asOf = 0;\n\
@@ -48621,7 +48604,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         }\n\
         if (!fresh && !was && window.Matters.one && window.DocReleases.some) {\n\
 \n\
-          const early = (p) => p.catch((e) => window.__note?.(e, { where: WHERE, why: 'The matter waits for the whole store' }));\n\
+          const early = (p) => p.catch((e) => window.__note?.(e, { where: WHERE, why: 'The proposition waits for the whole store' }));\n\
           const m0 = await early(window.Matters.one(this.id, { token: token() }));\n\
           if (m0) {\n\
             this.id = m0.id;\n\
@@ -48639,8 +48622,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         this.id = window.Matters.canon?.(this.id) ?? this.id;\n\
         const m = all.find((x) => x.id === this.id);\n\
         const bad = !m && (all.unread || []).find((u) => u.id === this.id);\n\
-        if (bad) throw new Error('The matter ' + this.id + ' could not be read: ' + bad.error);\n\
-        if (!m) throw new Error('No matter ' + this.id + ' in ' + STORE + ' matters/.');\n\
+        if (bad) throw new Error('The proposition ' + this.id + ' could not be read: ' + bad.error);\n\
+        if (!m) throw new Error('No proposition ' + this.id + ' in ' + STORE + ' matters/.');\n\
         if (!this.m) opts.onMeta?.(m);\n\
         if (was !== all.rev + rels.rev || rels.unread) {\n\
           take(all, rels);\n\
@@ -48649,9 +48632,9 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         }\n\
         this.asOf = 0;\n\
       } catch (e) {\n\
-        window.__note?.(e, { where: WHERE, why: this.m ? 'The matter is not known to be current' : 'No matter is shown' });\n\
+        window.__note?.(e, { where: WHERE, why: this.m ? 'The proposition is not known to be current' : 'No proposition is shown' });\n\
         if (this.m) this.err = 'Could not refresh: ' + window.GH.why(e);\n\
-        else this.err = (e?.message || String(e)) + (token() ? '' : ' Save a GitHub token: the matters are in a private repository.');\n\
+        else this.err = (e?.message || String(e)) + (token() ? '' : ' Save a GitHub token: the propositions are in a private repository.');\n\
       } finally { this.loading = false; }\n\
       if (this.m) await Promise.all([this.checkCode(), this.readQuotes(), this.readNear()]);\n\
     },\n\
@@ -48721,16 +48704,12 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         const a = window.RepoAddress.parse(String(r.file || '')) || {}, d = mine.get(a.repo + ':' + a.path);\n\
         const landed = r.status !== 'held' && /^released/i.test(r.closed?.decision || '');\n\
         if (!d || !(r.status === 'held' || landed)) continue;\n\
-        const x = by.get(id) || { id, at: '', open: false, same: [], paths: [], edits: [] };\n\
+        const x = by.get(id) || { id, at: '', open: false, paths: [] };\n\
         x.open ||= r.status === 'held'; x.at = [x.at, r.closed?.at || r.created || ''].sort().at(-1);\n\
         x.paths.push(a.path);\n\
-        if (r.status === 'held') {\n\
-          if (d.edits.some((e) => (r.edits || []).some((o) => samePassage(e.from, o.from)))) x.same.push(a.path);\n\
-          x.edits.push({ path: a.path, repo: a.repo, r, edits: window.WordCounts.edits(r).map((e) => ({ ...e, diff: diffHtml(e.from, e.to) })) });\n\
-        }\n\
         by.set(id, x);\n\
       }\n\
-      const all = [...by.values()].sort((a, b) => !!b.same.length - !!a.same.length || b.open - a.open || b.at.localeCompare(a.at));\n\
+      const all = [...by.values()].sort((a, b) => b.open - a.open || b.at.localeCompare(a.at));\n\
       return [...all.filter((x) => x.open), ...all.filter((x) => !x.open).slice(0, 4)];\n\
     },\n\
  \n\
@@ -48778,7 +48757,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       for (const ref of this.pullRefs(m)) add('pr', prRow(...ref));\n\
       for (const b of seen) if (!['inquiry', 'user-call'].includes(b.k)) add('ref', { id: 'ref:' + b.s, icon: 'ph-file-text', title: b.l || b.s.replace(/^[\\w.-]+:/, ''), kind: 'Mentioned in', href: b.u, sub: b.c || b.s });\n\
       for (const s of m.sessions || []) add('session', { id: 'ses:' + s, icon: 'ph-chat-circle', title: this.near.titles[s] || s, kind: 'Session', href: window.RepoAddress.session(s) });\n\
-      for (const x of this.neighbors(m)) add('props', propRow(x.id, { put: { sub: [...new Set(x.paths)].map((p) => docName(p).title).join(', '), holds: x.edits, ...(x.same.length ? { state: 'clash', tip: 'Overlaps' } : {}) } }));\n\
+      for (const x of this.neighbors(m)) add('props', propRow(x.id, { put: { sub: [...new Set(x.paths)].map((p) => docName(p).title).join(', ') } }));\n\
 \n\
       return out;\n\
     },\n\
@@ -48787,11 +48766,6 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       const got = new Map(), text = [m.why, ...this.held.map((d) => [d.r.why, d.r.about, d.r.pr].flat().join(' '))].join(' ');\n\
       for (const x of text.matchAll(/(?:([\\w.-]+)\\/)?\\b([a-z][\\w.-]*)#(\\d+)\\b/g)) got.set(x[2] + '#' + x[3], [(x[1] || STORE.split('/')[0]) + '/' + x[2], x[3]]);\n\
       return [...got.values()].slice(0, 6);\n\
-    },\n\
-\n\
-    rivals(d, e) {\n\
-      return this.items.filter((x) => x.state === 'clash').flatMap((x) => x.holds.filter((h) => h.repo === d.repo && h.path === d.path)\n\
-        .flatMap((h) => h.edits.filter((o) => samePassage(e.from, o.from)).map((o) => ({ x, h, e: o }))));\n\
     },\n\
     relist(m = this.m) {\n\
       if (!m) return;\n\
@@ -48824,13 +48798,12 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     },\n\
     listHtml() {\n\
       return this.docs.map((x) => {\n\
-        const d = x.doc, clash = d.edits.some((e) => this.rivals(d, e).length), decided = !this.pending(d).length;\n\
+        const d = x.doc, decided = !this.pending(d).length;\n\
         return '<div data-item=\"' + esc(x.id) + '\" data-part=\"doc\" role=\"option\" tabindex=\"-1\" class=\"flex cursor-pointer items-center gap-2 border-b border-base-200 px-4 py-2 last:border-0 hover:bg-base-200/60 aria-selected:bg-primary/10\">'\n\
           + '<span class=\"inline-flex shrink-0 text-base\" role=\"img\" aria-label=\"' + esc(d.repo) + '\">' + this.repoMark(d.repo) + '</span>'\n\
           + '<span class=\"flex min-w-0 flex-1 items-baseline gap-2\"><span class=\"min-w-0 truncate text-base\">' + esc(x.title) + '</span>'\n\
           + (x.dir ? '<span class=\"min-w-0 shrink-[3] truncate text-sm text-base-content/50\">' + esc(x.dir) + '</span>' : '') + '</span>'\n\
           + (d.r.new ? '<span class=\"badge badge-ghost badge-sm shrink-0\">new</span>' : '')\n\
-          + (clash ? '<i class=\"ph ' + STATE.clash.icon + ' ' + STATE.clash.cls + ' shrink-0 text-base\" role=\"img\" aria-label=\"Overlaps another proposition\" data-title-tip=\"Overlaps another proposition\"></i>' : '')\n\
           + (decided ? '<i class=\"ph ph-gavel shrink-0 text-base text-emerald-600\" role=\"img\" aria-label=\"Decided\" data-title-tip=\"Decided\"></i>' : '')\n\
           + '<span class=\"shrink-0 font-mono text-xs tabular-nums\" aria-label=\"Words removed and added\"><span class=\"text-error\">−' + d.removed + '</span> <span class=\"text-success\">+' + d.added + '</span></span></div>';\n\
       }).join('');\n\
@@ -48850,22 +48823,6 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           + (x.sub ? '<span class=\"mt-0.5 line-clamp-2 break-words text-sm leading-5 text-base-content/60\">' + esc(x.sub) + '</span>' : '') + '</' + tag + '>';\n\
       }).join('');\n\
     },\n\
- \n\
- \n\
-    rivalLine({ x, h, e }) {\n\
-      const box = document.createElement('div');\n\
-      box.dataset.part = 'rival'; box.className = 'mt-2 rounded-box bg-amber-50 px-3 py-2 text-base';\n\
-      box.innerHTML = '<div class=\"flex items-center gap-1.5 text-amber-900\"><span>Also edited by</span><a href=\"' + esc(x.href) + '\" target=\"_blank\" rel=\"noopener\" class=\"min-w-0 flex-1 cursor-pointer hover:underline\" data-title-tip=\"' + esc(x.title) + '\">' + esc([x.glyph, x.kind.replace(/\\D+/, '')].filter(Boolean).join(' ')) + '</a>'\n\
-        + '<button type=\"button\" class=\"btn btn-xs shrink-0 cursor-pointer\" aria-expanded=\"false\">Compare</button></div>';\n\
-      const b = box.querySelector('button');\n\
-      b.addEventListener('click', () => {\n\
-        const old = box.querySelector('[data-part=rival-text]');\n\
-        if (old) old.remove();\n\
-        else { const el = document.createElement('div'); el.dataset.part = 'rival-text'; el.className = 'mt-2 min-w-0 leading-7 break-words'; box.append(el); this.drawEdit(el, h, e); }\n\
-        b.textContent = old ? 'Compare' : 'Hide'; b.setAttribute('aria-expanded', String(!old));\n\
-      });\n\
-      return box;\n\
-    },\n\
     cardLinks(x) {\n\
       return [[x.doc.href, 'ph-list-checks', 'Decide edit by edit in the Props view'], [x.href, 'ph-github-logo', 'The document on GitHub']].map(([href, icon, tip]) => {\n\
         const a = document.createElement('a');\n\
@@ -48879,7 +48836,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       const d = x.doc, box = document.createElement('div');\n\
       box.dataset.card = x.id;\n\
       box.innerHTML = ''\n\
-        + (d.others ? '<p class=\"mb-2 text-sm text-base-content/60\">' + esc(window.plural(d.others, 'more edit') + ' of this release under other matters') + '</p>' : '')\n\
+        + (d.others ? '<p class=\"mb-2 text-sm text-base-content/60\">' + esc(window.plural(d.others, 'more edit') + ' of this release under other propositions') + '</p>' : '')\n\
         + '<ol class=\"flex flex-col gap-4\" data-part=\"edits\" data-at=\"edits\"></ol>';\n\
       const ol = box.querySelector('ol');\n\
       for (const e of d.edits) {\n\
@@ -48888,7 +48845,6 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         li.innerHTML = (d.edits.length > 1 || e.state ? '<div class=\"flex items-baseline gap-2 font-mono text-xs tabular-nums text-base-content/60\"><span class=\"font-semibold\">' + e.edit + '</span><span class=\"text-error\">−' + e.removed + '</span><span class=\"text-success\">+' + e.added + '</span>'\n\
           + (e.state ? '<span class=\"badge badge-sm border ' + (e.state === 'confirmed' ? 'badge-success badge-soft' : 'badge-ghost') + '\">' + esc(e.state) + '</span>' : '') + '</div>' : '')\n\
           + '<div class=\"mt-0.5 min-w-0 text-base leading-7 break-words\" data-part=\"edit-text\"></div>';\n\
-        for (const v of this.rivals(d, e)) li.append(this.rivalLine(v));\n\
         ol.append(li);\n\
       }\n\
       el.replaceChildren(box);\n\
@@ -49007,7 +48963,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         this.relist();\n\
       } catch (e) {\n\
         this.quotesErr = 'The owner\\'s words could not be read: ' + window.GH.why(e);\n\
-        window.__note?.(e, { where: WHERE, why: 'A matter is shown without the owner\\'s words' });\n\
+        window.__note?.(e, { where: WHERE, why: 'A proposition is shown without the owner\\'s words' });\n\
       }\n\
     },\n\
 \n\
@@ -49025,7 +48981,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
           const d = list[this.at], mine = new Set(this.pending(d).map((e) => e.edit));\n\
           const decisions = d.r.new ? null : (d.r.edits || []).map((_, i) => (mine.has(i + 1) ? 'confirmed' : 'open'));\n\
-          await window.CallAnswer.releaseCall(d.r, { token: token(), from: 'the matter page',\n\
+          await window.CallAnswer.releaseCall(d.r, { token: token(), from: 'the proposition page',\n\
             ...(decisions ? { decisions } : {}), note: 'Approved ' + this.noun + ' ' + this.m.id });\n\
           done.push(d.r.id);\n\
         }\n\
@@ -49601,7 +49557,7 @@ document.addEventListener('alpine:init', () => {\n\
     return {\n\
       item: null, inline: false, outerTabs: false, ready: false, loading: true, error: '', notice: '', pane: 'code', editing: false, plain: false,\n\
       text: '', base: null, draft: false, ansi: false, saveState: '', discardAsk: false,\n\
-      analysis: { symbols: [], diagnostics: [], references: [] }, diffRows: [],\n\
+      analysis: { symbols: [], diagnostics: [] }, diffRows: [],\n\
 \n\
       template: `\n\
         <div class=\"flex flex-col h-full min-h-0\" data-ps-file>\n\
@@ -119945,26 +119901,11 @@ window.FabTuck = {\n\
     analyze(data) {\n\
       let nodeCount = 0;\n\
       let maxDepth = 0;\n\
-      const typeCounts = { object: 0, array: 0, string: 0, number: 0, boolean: 0, null: 0 };\n\
 \n\
       const walk = (val, depth = 0) => {\n\
         nodeCount++;\n\
         if (depth > maxDepth) maxDepth = depth;\n\
-        if (val === null) {\n\
-          typeCounts.null++;\n\
-        } else if (Array.isArray(val)) {\n\
-          typeCounts.array++;\n\
-          for (let i = 0; i < val.length; i++) walk(val[i], depth + 1);\n\
-        } else if (typeof val === 'object') {\n\
-          typeCounts.object++;\n\
-          for (const k in val) walk(val[k], depth + 1);\n\
-        } else if (typeof val === 'string') {\n\
-          typeCounts.string++;\n\
-        } else if (typeof val === 'number') {\n\
-          typeCounts.number++;\n\
-        } else if (typeof val === 'boolean') {\n\
-          typeCounts.boolean++;\n\
-        }\n\
+        if (val && typeof val === 'object') for (const k in val) walk(val[k], depth + 1);\n\
       };\n\
 \n\
       walk(data, 0);\n\
@@ -120017,7 +119958,6 @@ window.FabTuck = {\n\
       return {\n\
         nodeCount,\n\
         maxDepth,\n\
-        typeCounts,\n\
         rootEntries,\n\
         collections,\n\
       };\n\
@@ -121355,14 +121295,11 @@ window.FabTuck = {\n\
  \n\
  \n\
 \n\
- \n\
-  const OVERLAY = 'position:absolute;pointer-events:none;border-radius:2px;mix-blend-mode:multiply;';\n\
   const tint = (pct) => `color-mix(in oklab, var(--color-warning) ${pct}%, transparent)`;\n\
-  const FLOW = { current: 30, rest: 10 };\n\
   const PAGE = { current: 45, rest: 25 };\n\
 \n\
   window.Land = { mark, clear, scrollerOf, tint, route,\n\
-                  LAND_AT, DWELL, MARK, MARK_REST, FADE, OVERLAY, FLOW, PAGE };\n\
+                  LAND_AT, DWELL, MARK, MARK_REST, FADE, PAGE };\n\
 })();\n\
 ",
   "lib/kits/last-write.js": "\n\
@@ -124054,88 +123991,18 @@ window.FabTuck = {\n\
     return { rows: shown.map(hitRow), more: hits.length - shown.length };\n\
   };\n\
 \n\
- \n\
- \n\
 \n\
 \n\
-\n\
- \n\
   const HITS = {\n\
-    session: { icon: 'ph-chat-circle-text', label: 'Session', pane: 'session' },\n\
-    chat:    { icon: 'ph-chats-circle',     label: 'Chat',    pane: 'link' },\n\
-    inquiry: { icon: 'ph-seal-question',    label: 'Inquiry', pane: 'file' },\n\
-    task:    { icon: 'ph-ticket',           label: 'Task',    pane: 'file' },\n\
-    branch:  { icon: 'ph-git-branch',       label: 'Branch',  pane: 'link' },\n\
-    pr:      { icon: 'ph-git-merge',        label: 'PR',      pane: 'link' },\n\
-    commit:  { icon: 'ph-git-commit',       label: 'Commit',  pane: 'link' },\n\
-    file:    { icon: 'ph-file-text',        label: 'File',    pane: 'file' },\n\
-    page:    { icon: 'ph-app-window',       label: 'Page',    pane: 'link' },\n\
-  };\n\
-\n\
-\n\
-\n\
-\n\
-  const ghParts = (url) => {\n\
-    let u; try { u = new URL(String(url || '')); } catch { return null; }\n\
-    if (u.hostname !== 'github.com') return null;\n\
-    const seg = u.pathname.split('/').filter(Boolean).map(decodeURIComponent);\n\
-    return seg.length >= 2 ? { repo: seg[0] + '/' + seg[1], kind: seg[2] || '', rest: seg.slice(3) } : null;\n\
-  };\n\
-\n\
-\n\
-  const sessionId = (url) => (String(url || '').match(/[#&?]id=([0-9a-f]{8}(?:[0-9a-f]{8})?)\\b/) || [])[1] || '';\n\
-\n\
- \n\
-\n\
- \n\
-  function hitOf(h) {\n\
-    const kind = h && Object.hasOwn(HITS, h.kind) ? h.kind : '';\n\
-    if (!kind || typeof h.url !== 'string' || !/^https:\\/\\//.test(h.url)) return null;\n\
-    const def = HITS[kind], url = h.url, title = String(h.title || '').trim();\n\
-    const gh = ghParts(url);\n\
-    const row = { kind, url, title, icon: def.icon, label: def.label, glyph: hitRow(h).glyph, pane: def.pane,\n\
-                  lead: '', code: false, file: null, session: '', out: '' };\n\
-    if (kind === 'session') {\n\
-      row.session = sessionId(url);\n\
-      if (!row.session) row.pane = 'link';\n\
-      row.title = title || 'Session ' + row.session;\n\
-      row.out = 'the session page';\n\
-    } else if (kind === 'pr') {\n\
-      const n = gh && gh.kind === 'pull' ? gh.rest[0] : '';\n\
-      row.lead = n ? gh.repo.split('/')[1] + '#' + n : '';\n\
-      row.out = 'the pull request on GitHub';\n\
-    } else if (kind === 'commit') {\n\
-      const sha = gh && gh.kind === 'commit' ? gh.rest[0] || '' : '';\n\
-      row.lead = /^[0-9a-f]{7,40}$/.test(sha) ? sha.slice(0, 9) : '';\n\
-      row.code = !!row.lead;\n\
-      row.out = 'the commit on GitHub';\n\
-    } else if (def.pane === 'file') {\n\
-      if (gh && gh.kind === 'blob' && gh.rest.length >= 2) {\n\
-        row.file = { repo: gh.repo, ref: gh.rest[0], path: gh.rest.slice(1).join('/') };\n\
-      } else row.pane = 'link';\n\
-      if (kind === 'file') { row.lead = row.file ? row.file.path : ''; row.code = !!row.lead; }\n\
-      else if (!title) row.title = row.file ? row.file.path.split('/').pop().replace(/\\.md$/, '') : url;\n\
-      row.out = 'the file on GitHub';\n\
-    } else if (kind === 'chat') {\n\
-      row.title = title || 'Chat';\n\
-      row.out = 'the chat on its provider\\u2019s site';\n\
-    } else if (kind === 'branch') {\n\
-      row.title = title || url.slice(url.lastIndexOf('@') + 1);\n\
-      row.out = 'the branch page';\n\
-    } else if (kind === 'page') {\n\
-      row.title = title || 'Page';\n\
-      row.out = 'the page';\n\
-    }\n\
-    if (!row.lead && !row.title) row.title = url;\n\
-    return row;\n\
-  }\n\
-  const hitsOf = (it) => (it && Array.isArray(it.hits) ? it.hits.map(hitOf).filter(Boolean) : []);\n\
- \n\
- \n\
-  const hitKinds = (it) => {\n\
-    const n = {};\n\
-    for (const h of hitsOf(it)) n[h.kind] = (n[h.kind] || 0) + 1;\n\
-    return Object.keys(HITS).filter(k => n[k]).map(k => ({ kind: k, count: n[k], icon: HITS[k].icon, label: HITS[k].label }));\n\
+    session: { icon: 'ph-chat-circle-text' },\n\
+    chat:    { icon: 'ph-chats-circle' },\n\
+    inquiry: { icon: 'ph-seal-question' },\n\
+    task:    { icon: 'ph-ticket' },\n\
+    branch:  { icon: 'ph-git-branch' },\n\
+    pr:      { icon: 'ph-git-merge' },\n\
+    commit:  { icon: 'ph-git-commit' },\n\
+    file:    { icon: 'ph-file-text' },\n\
+    page:    { icon: 'ph-app-window' },\n\
   };\n\
 \n\
   const split = (raw) => {\n\
@@ -124328,7 +124195,7 @@ window.FabTuck = {\n\
   }));\n\
 \n\
   window.Lists = { DIR, DEFAULT_ICON, CAPABILITIES, OPEN, BUILT_IN, isBuiltIn, icon, slug, pathFor,\n\
-                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, hitOf, hitsOf, hitKinds, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
+                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
 })();\n\
 ",
   "lib/kits/load-timing.js": "\n\
@@ -132203,15 +132070,11 @@ window.FabTuck = {\n\
  \n\
  \n\
  \n\
- \n\
 \n\
 \n\
 \n\
 \n\
 \n\
-\n\
-\n\
- \n\
 \n\
  \n\
 \n\
@@ -132850,11 +132713,6 @@ window.FabTuck = {\n\
   }\n\
 \n\
  \n\
-\n\
-\n\
-  const declaredIn = (doc) => (window.srcDoc ? window.srcDoc.declaredIn(doc) : null);\n\
-\n\
- \n\
  \n\
 \n\
  \n\
@@ -133128,54 +132986,9 @@ window.FabTuck = {\n\
     return box.querySelector('[data-md-section=\"' + index + '\"]');\n\
   }\n\
 \n\
- \n\
- \n\
-  function children(sections, i) {\n\
-    const sec = sections[i];\n\
-    if (!sec) return [];\n\
-    const out = [];\n\
-    for (let j = i + 1; j < sections.length; j++) {\n\
-      if (sections[j].depth <= sec.depth) break;\n\
-      if (sections[j].depth === sec.depth + 1) out.push(sections[j]);\n\
-    }\n\
-    return out;\n\
-  }\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-  function stats(raw) {\n\
-    const src = String(raw ?? '');\n\
-    let inFence = false, fences = 0, paras = 0, blank = true;\n\
-    let bullets = 0, tables = 0, quotes = 0, heads = 0;\n\
-    for (const line of src.split('\\n')) {\n\
-      if (/^\\s{0,3}(```|~~~)/.test(line)) {\n\
-        if (!inFence) fences++;\n\
-        inFence = !inFence; blank = true; continue;\n\
-      }\n\
-      if (inFence) continue;\n\
-      if (!line.trim()) { blank = true; continue; }\n\
-      if (/^\\s{0,3}#{1,6}\\s/.test(line)) { heads++; blank = true; continue; }\n\
-      if (/^\\s*([-*+]|\\d+[.)])\\s/.test(line)) { bullets++; blank = false; continue; }\n\
-      if (/^\\s{0,3}\\|/.test(line)) { if (blank) tables++; blank = false; continue; }\n\
-      if (/^\\s{0,3}>/.test(line)) { if (blank) quotes++; blank = false; continue; }\n\
-      if (blank) paras++;\n\
-      blank = false;\n\
-    }\n\
-    const words = src.replace(/```[\\s\\S]*?```/g, ' ').split(/\\s+/).filter(Boolean).length;\n\
-    return {\n\
-      words, chars: src.length, lines: src.split('\\n').length,\n\
-      headings: Math.max(0, heads - 1),\n\
-      paragraphs: paras, listItems: bullets, code: fences, tables, quotes,\n\
-      links: (src.match(/\\[[^\\]]*\\]\\([^)]*\\)/g) || []).length,\n\
-    };\n\
-  }\n\
-\n\
   window.mdDoc = {\n\
-    KIND, split, reference, payload, html, render, enhance, contain, declare, declaredIn, locate, sourceRef, withoutFront,\n\
-                   linkRepoFiles, linkInRepo, repoPath, chain, children, stats, headOf, _slugify: slugify };\n\
+    KIND, split, reference, payload, html, render, enhance, contain, declare, locate, sourceRef, withoutFront,\n\
+                   linkRepoFiles, linkInRepo, repoPath, chain, headOf, _slugify: slugify };\n\
 })();\n\
 ",
   "lib/kits/md-edit-studio.js": " \n\
@@ -138108,17 +137921,6 @@ window.FabTuck = {\n\
     const targets = [...new Set(units.map(target))].sort();\n\
     return { path, kind: targets.length === 0 ? 'none' : targets.length === 1 ? 'own' : 'shared', targets, units };\n\
   }\n\
-\n\
-\n\
-  function change(index, paths) {\n\
-    const own = {}, shared = [];\n\
-    for (const p of paths || []) {\n\
-      const r = of(index, p);\n\
-      if (r.kind === 'own') (own[r.targets[0]] ||= []).push(p);\n\
-      else if (r.kind === 'shared') shared.push({ path: p, targets: r.targets.length });\n\
-    }\n\
-    return { own, shared };\n\
-  }\n\
  \n\
 \n\
   function ofPage(page) {\n\
@@ -138185,7 +137987,7 @@ window.FabTuck = {\n\
     }\n\
     return [...out].sort();\n\
   }\n\
-  window.PageReach = { index, of, change, target, ofPage, targets, ownFiles };\n\
+  window.PageReach = { index, of, target, ofPage, targets, ownFiles };\n\
 })();\n\
 ",
   "lib/kits/page-report.js": " \n\
@@ -140561,7 +140363,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 (() => {\n\
-  const DESCRIPTION = 'Heuristic PowerShell symbols, explicit WPF references, XAML controls and resources, DynamicResource keys missing from a form and Theme.xaml, the command names a file calls, a controller\\'s event wiring against its XAML, and selected Windows PowerShell 5.1 compatibility observations. Does not execute or validate code.';\n\
+  const DESCRIPTION = 'Heuristic PowerShell symbols, XAML controls and resources, DynamicResource keys missing from a form and Theme.xaml, the command names a file calls, a controller\\'s event wiring against its XAML, and selected Windows PowerShell 5.1 compatibility observations. Does not execute or validate code.';\n\
   const lineReader = text => {\n\
     const starts = [0];\n\
     for (let i = 0; i < text.length; i++) if (text[i] === '\\n') starts.push(i + 1);\n\
@@ -140709,39 +140511,13 @@ ${body.outerHTML}\n\
   }\n\
 \n\
   function inspectPowerShell(text) {\n\
-    const { code, strings, comments, diagnostics, lineAt } = lex(text);\n\
-    const symbols = [], references = [], controls = [], resources = [];\n\
-    const argumentAt = start => argumentIn(text, code, strings, start);\n\
+    const { code, comments, diagnostics, lineAt } = lex(text);\n\
+    const symbols = [];\n\
     for (const d of declared(text, code, lineAt)) symbols.push({ name: d.name, kind: d.kind, line: d.line, detail: d.params.map(p => p.name).join(', ') }, ...d.params);\n\
  \n\
 \n\
     const own = paramAt(code, 0);\n\
     if (own >= 0) symbols.push(...parameters(text, code, own, lineAt, 'script'));\n\
-\n\
-    for (const match of code.matchAll(/(?:^|[;{}\\r\\n])[ \\t]*\\.[ \\t]+/g)) {\n\
-      const start = match.index + match[0].lastIndexOf('.') + 1, arg = argumentAt(start);\n\
-      if (arg) references.push({ name: arg.name, kind: 'dot-source', line: lineAt(start), detail: 'Path expression; not resolved in the browser' });\n\
-    }\n\
-    for (const match of code.matchAll(/(?:^|[;|{}\\r\\n])\\s*(Import-Module|using\\s+module|Add-Type)\\b/gi)) {\n\
-      const command = match[1].toLowerCase();\n\
-      let start = match.index + match[0].length;\n\
-      const option = /^[ \\t]+-(Name|AssemblyName)\\b/i.exec(code.slice(start));\n\
-      if (option) start += option[0].length;\n\
-      if (command === 'add-type' && option?.[1].toLowerCase() !== 'assemblyname') continue;\n\
-      const arg = argumentAt(start);\n\
-      if (arg && !arg.name.startsWith('-')) references.push({ name: arg.name, kind: command === 'add-type' ? 'assembly' : 'module', line: lineAt(match.index + match[0].indexOf(match[1])), detail: arg.literal ? 'Declared reference' : 'Expression; not resolved in the browser' });\n\
-    }\n\
-    for (const match of code.matchAll(/\\$([\\w:]+)\\s*\\.\\s*FindName\\s*\\(/gi)) {\n\
-      const arg = argumentAt(match.index + match[0].length);\n\
-      if (!arg?.literal || !/^[A-Za-z_][\\w]*$/.test(arg.name) || code[afterSpace(code, arg.end)] !== ')') continue;\n\
-      const reference = { name: arg.name, kind: 'control', line: lineAt(match.index), detail: 'FindName lookup' };\n\
-      references.push(reference);\n\
-    }\n\
-    for (const match of code.matchAll(/\\$([\\w]+)\\s*\\.\\s*add_([\\w]+)\\s*\\(/gi)) {\n\
- \n\
-\n\
-      references.push({ name: '$' + match[1], kind: 'event', line: lineAt(match.index), detail: match[2] });\n\
-    }\n\
 \n\
     const compatibility = (match, message, rule) => diagnostics.push({ line: lineAt(match.index), severity: 'warning', message, rule });\n\
 \n\
@@ -140758,12 +140534,11 @@ ${body.outerHTML}\n\
       const [major, minor = 0] = version ? version[1].split('.').map(Number) : [0];\n\
       if (major > 5 || (major === 5 && minor > 1)) diagnostics.push({ line: lineAt(comment.start), severity: 'warning', rule: 'ps51-requires', message: '#requires declares PowerShell ' + version[1] + ', above the Windows PowerShell 5.1 target.' });\n\
     }\n\
-    return { language: 'powershell', heuristic: true, symbols: symbols.sort((a, b) => a.line - b.line), diagnostics: diagnostics.sort((a, b) => a.line - b.line), controls, resources, references: references.sort((a, b) => a.line - b.line) };\n\
+    return { language: 'powershell', heuristic: true, symbols: symbols.sort((a, b) => a.line - b.line), diagnostics: diagnostics.sort((a, b) => a.line - b.line), controls: [], resources: [] };\n\
   }\n\
 \n\
   function inspectXaml(text) {\n\
-    const lineAt = lineReader(text), controls = [], resources = [], references = [], symbols = [], diagnostics = [];\n\
-    const eventNames = new Set(['Click', 'Checked', 'Unchecked', 'SelectionChanged', 'TextChanged', 'KeyDown', 'KeyUp', 'Loaded', 'Unloaded', 'Closing', 'Closed', 'MouseDoubleClick', 'MouseDown', 'MouseUp', 'GotFocus', 'LostFocus', 'ValueChanged']);\n\
+    const lineAt = lineReader(text), controls = [], resources = [], symbols = [], diagnostics = [];\n\
  \n\
  \n\
 \n\
@@ -140800,7 +140575,6 @@ ${body.outerHTML}\n\
           const key = match[2].replace(/^ResourceKey\\s*=\\s*/, '').trim();\n\
           resources.push({ name: key, kind: match[1] === 'DynamicResource' ? 'dynamic' : 'static', line: attr.line });\n\
         }\n\
-        if (eventNames.has(attr.name) && /^[\\w]+$/.test(attr.value)) references.push({ name: attr.value, kind: 'handler', line: attr.line, detail: attr.name });\n\
       }\n\
       i++;\n\
     }\n\
@@ -140815,25 +140589,14 @@ ${body.outerHTML}\n\
     }\n\
     for (const { uses, symbol } of seen.values()) { symbol.detail = uses > 1 ? uses + ' uses' : ''; symbols.push(symbol); }\n\
     symbols.sort((a, b) => a.line - b.line);\n\
-    return { language: 'xaml', heuristic: true, symbols, diagnostics, controls, resources, references };\n\
+    return { language: 'xaml', heuristic: true, symbols, diagnostics, controls, resources };\n\
   }\n\
 \n\
   function inspect(source, path = 'script.ps1') {\n\
     const text = String(source ?? '');\n\
     return /\\.(?:xaml|xml|ps1xml)$/i.test(path) ? inspectXaml(text) : inspectPowerShell(text);\n\
   }\n\
-  function compareCompanions(script, xaml) {\n\
-    const ps = typeof script === 'string' ? inspectPowerShell(script) : script;\n\
-    const form = typeof xaml === 'string' ? inspectXaml(xaml) : xaml;\n\
-    const controlRefs = ps?.references?.filter(r => r.kind === 'control') || [], definitions = form?.controls || [];\n\
- \n\
- \n\
-    const names = new Set(definitions.map(c => c.name)), used = new Set(controlRefs.map(r => r.name));\n\
-    const matched = definitions.filter(c => used.has(c.name));\n\
-    const unreferenced = definitions.filter(c => !used.has(c.name));\n\
-    const missing = controlRefs.filter(r => !names.has(r.name));\n\
-    return { heuristic: true, matched, unreferenced, missing, diagnostics: missing.map(r => ({ line: r.line, severity: 'info', rule: 'companion-control', message: 'FindName references ' + r.name + ', which was not found among named controls in this companion. Check namescopes and dynamically added controls.' })) };\n\
-  }\n\
+\n\
 \n\
  \n\
 \n\
@@ -140989,7 +140752,7 @@ ${body.outerHTML}\n\
     return { heuristic: true, controls, window, elsewhere: [...off.values()], methods, handlers };\n\
   }\n\
 \n\
-  window.PowerShellLanguage = { description: DESCRIPTION, inspect, compareCompanions, compareTheme, compareStructure, functions, calls, formWiring };\n\
+  window.PowerShellLanguage = { description: DESCRIPTION, inspect, compareTheme, compareStructure, functions, calls, formWiring };\n\
 })();\n\
 ",
   "lib/kits/powershell-match.js": "\n\
@@ -141486,12 +141249,6 @@ ${body.outerHTML}\n\
     return { state, label, latest, history, conflict, partial };\n\
   };\n\
 \n\
-  const summary = derived => {\n\
-    const counts = Object.fromEntries(STATES.map(s => [s, 0]));\n\
-    for (const d of derived) counts[d.state] = (counts[d.state] || 0) + 1;\n\
-    return counts;\n\
-  };\n\
-\n\
 \n\
 \n\
  \n\
@@ -141635,15 +141392,14 @@ ${body.outerHTML}\n\
     return JSON.stringify(m, null, 2) + '\\n';\n\
   };\n\
 \n\
+\n\
+\n\
+\n\
+\n\
+\n\
  \n\
-\n\
-\n\
-\n\
-\n\
  \n\
  \n\
- \n\
-\n\
 \n\
  \n\
  \n\
@@ -141651,7 +141407,7 @@ ${body.outerHTML}\n\
   const append = async ({ gh, path, row: r, rows, message, manifestPath, unitRecord: partial }) => {\n\
     if (!gh) throw new Error('No repository client to write with.');\n\
     if (!gh.ref || /^[0-9a-f]{40}$/.test(gh.ref)) throw new Error('Recording needs a branch to commit to, not a pinned revision.');\n\
-    if (partial && !manifestPath) throw new Error('Selected-change recording needs its outpost manifest.');\n\
+    if (!manifestPath) throw new Error('Recording needs its outpost manifest.');\n\
     const list = partial ? [validateUnitRecord(partial)] : rows?.length ? rows : [r];\n\
     if (list.some(x => !x?.path)) throw new Error('Every observation needs its row.');\n\
     r = list[0];\n\
@@ -141665,14 +141421,6 @@ ${body.outerHTML}\n\
     client.repo = gh.repo;\n\
     client.ref = branch;\n\
     const reader = Object.create(client);\n\
-    if (!manifestPath) {\n\
-      const cur = await readObservations(reader, path);\n\
-      const body = { message: commitMessage, content: window.GH.toBase64(observationsText(cur, written, r.date)), branch };\n\
-      if (cur?.sha) body.sha = cur.sha;\n\
-      const res = await client.req('contents/' + path, { method: 'PUT', body: JSON.stringify(body) });\n\
-      return { line: written, sha: res?.content?.sha || '', commit: res?.commit?.sha || '' };\n\
-    }\n\
-\n\
     if (manifestPath === path) throw new Error('The PowerShell outpost manifest and observations file must be different files.');\n\
     const heads = 'heads/' + window.GH.path(branch), refPath = 'git/ref/' + heads;\n\
     const tip = await client.req(refPath, window.GH.FRESH);\n\
@@ -141719,7 +141467,7 @@ ${body.outerHTML}\n\
 \n\
   window.PowerShellOutpost = { HEADER, KINDS, STATES, LABELS, manifest, place, inventory, groups,\n\
     edges, uses, applicationFiles, installSet, resourceKey, resources, neighbours, composition, reach, pendingOf,\n\
-    observations, historyFor, derive, summary, row, fromCheck, isRecorded, line, append, whitespaceOnly, matchOf,\n\
+    observations, historyFor, derive, row, fromCheck, isRecorded, line, append, whitespaceOnly, matchOf,\n\
     unitObservations, unitRecord, validateUnitRecord, adoption };\n\
 })();\n\
 ",
@@ -142040,7 +141788,7 @@ ${body.outerHTML}\n\
   const textValue = (text, label) => {\n\
     if (typeof text !== 'string' || text.includes('\\0')) fail(label + ' must be text.');\n\
  \n\
-\n\
+ \n\
     for (let i = 0; i < text.length; i++) {\n\
       const n = text.charCodeAt(i);\n\
       if (n >= 0xd800 && n <= 0xdbff) {\n\
@@ -142112,7 +141860,7 @@ ${body.outerHTML}\n\
     || fail('Browser-local draft storage is unavailable.');\n\
   const writeDraft = (record, remove) => {\n\
     const normalized = normalizeDraft(record);\n\
- \n\
+\n\
  \n\
  \n\
     if (!recordIntents.has(record)) rememberDraft(record);\n\
@@ -142145,14 +141893,6 @@ ${body.outerHTML}\n\
   const removeDraft = async record => writeDraft(record, true);\n\
   const changed = draft => !!draft && typeof draft.text === 'string'\n\
     && (draft.baseBlob === '' || draft.text !== draft.baseText);\n\
-  const compare = (base, current, draft) => {\n\
-    textValue(base, 'The base'); textValue(current, 'GitHub text'); textValue(draft, 'The draft');\n\
-    const state = draft === base ? (current === base ? 'unchanged' : 'upstream')\n\
-      : current === base ? 'draft' : current === draft ? 'converged' : 'conflict';\n\
-    const labels = { unchanged: 'Unchanged', draft: 'Browser draft', upstream: 'GitHub changed',\n\
-      converged: 'Draft matches GitHub', conflict: 'Draft and GitHub changed' };\n\
-    return { state, label: labels[state] };\n\
-  };\n\
   const pinned = (gh, revision) => Object.assign(Object.create(gh), { ref: revision });\n\
   const checkTree = result => {\n\
     if (result?.truncated) fail('The GitHub tree is truncated. The workspace cannot establish a complete inventory.');\n\
@@ -142163,30 +141903,6 @@ ${body.outerHTML}\n\
       seen.add(item.path);\n\
     }\n\
     return result;\n\
-  };\n\
-  const snapshot = async ({ gh, project, ref }) => {\n\
-    if (!gh?.req || !gh?.get) fail('No repository client is available.');\n\
-    const projectPath = typeof project === 'string' ? project : project?.path;\n\
-    const manifestPath = project?.powershellOutpost;\n\
-    if (!validPath(projectPath) || !validPath(manifestPath)) fail('This project needs a PowerShell outpost manifest.');\n\
-    const sourceRef = ref || gh.ref;\n\
-    if (!validRef(sourceRef)) fail('A valid repository ref is required.');\n\
- \n\
-    const commit = await gh.req('commits/' + encodeURIComponent(sourceRef), window.GH.FRESH);\n\
-    const revision = commit?.sha;\n\
-    if (!SHA.test(revision || '')) fail('Could not resolve the repository revision.');\n\
-    const reader = pinned(gh, revision);\n\
-    const [file, response] = await Promise.all([\n\
-      reader.get(manifestPath, window.GH.FRESH), gh.req('git/trees/' + revision + '?recursive=1', window.GH.FRESH),\n\
-    ]);\n\
-    const tree = checkTree(response);\n\
-    if (!window.PowerShellOutpost) fail('The PowerShell outpost kit is required.');\n\
-    const manifest = window.PowerShellOutpost.manifest(file.text);\n\
-    const items = window.PowerShellOutpost.inventory({ tree: tree.tree, manifest, projectPath });\n\
-    const observationsPath = manifest.observations || projectPath + '/data/observations.csv';\n\
-    if (!validPath(observationsPath)) fail('The manifest contains an invalid observations path.');\n\
-    return { revision, manifest, items, groups: window.PowerShellOutpost.groups(items, manifest), observationsPath,\n\
-      tree: tree.tree, treeSha: tree.sha, manifestPath };\n\
   };\n\
   const blobBytes = async (gh, sha) => {\n\
     const blob = await gh.req('git/blobs/' + sha);\n\
@@ -142218,28 +141934,6 @@ ${body.outerHTML}\n\
   const readFile = async args => {\n\
     const { bytes, sha, revision } = await readBytes(args);\n\
     return { text: textOf(bytes), sha, revision };\n\
-  };\n\
-  const exportBundle = ({ repo, ref, revision, project, drafts }) => {\n\
-    context({ repo, ref, project });\n\
-    if (!SHA.test(revision || '')) fail('A draft bundle needs the workspace revision.');\n\
-    if (!Array.isArray(drafts)) fail('A draft bundle needs its draft list.');\n\
-    const files = drafts.map(normalizeDraft).sort((a, b) => a.path.localeCompare(b.path));\n\
-    if (files.some(d => d.repo !== repo || d.ref !== ref || d.project !== project)) fail('The bundle contains drafts from another workspace.');\n\
-    return { format: 'web-tools-powershell-drafts', version: 1, repo, ref, revision, project,\n\
-      storage: 'browser-local', drafts: files };\n\
-  };\n\
- \n\
- \n\
-  const restoreBundle = (input, scope) => {\n\
-    const value = typeof input === 'string' ? JSON.parse(input) : input;\n\
-    if (value?.format !== 'web-tools-powershell-drafts' || value.version !== 1) fail('This is not a supported PowerShell draft bundle.');\n\
-    const bundle = exportBundle(value);\n\
-    if (scope) {\n\
-      const c = context(scope);\n\
-      if (bundle.repo !== c.repo || bundle.project !== c.project || bundle.ref !== c.ref) fail('This bundle belongs to another repository workspace or ref.');\n\
-    }\n\
-    if (new Set(bundle.drafts.map(d => d.path)).size !== bundle.drafts.length) fail('The bundle contains duplicate draft paths.');\n\
-    return bundle;\n\
   };\n\
   const post = (gh, path, body) => gh.req(path, { method: 'POST', body: JSON.stringify(body) });\n\
   const publish = async ({ gh, baseRevision, branch, message, drafts }) => {\n\
@@ -142305,9 +141999,9 @@ ${body.outerHTML}\n\
       url: G.tree(gh.repo, branch),\n\
       compareUrl: G.compare(gh.repo, baseRevision, branch) + '?expand=1' };\n\
   };\n\
-  window.PowerShellWorkspace = { COLLECTION, validPath, validRef, draftId, snapshot, readFile, readBytes,\n\
+  window.PowerShellWorkspace = { COLLECTION, validPath, validRef, draftId, readFile, readBytes,\n\
     loadDrafts, saveDraft, removeDraft, rememberDraft, recoveryDrafts, forgetRecovery,\n\
-    changed, compare, exportBundle, restoreBundle, publish };\n\
+    changed, publish };\n\
 })();\n\
 ",
   "lib/kits/probe.js": "\n\
@@ -147116,30 +146810,6 @@ window.ProgramTalk = {\n\
 \n\
   const filesKey = pr => pr.repo + '#' + pr.number + '@' + pr.updatedAt;\n\
 \n\
- \n\
-\n\
- \n\
-\n\
-  function rows(repos, { files = {}, perPr = 3, cap = 40 } = {}) {\n\
-    const out = [];\n\
-    for (const pr of prs(repos)) {\n\
-      const listed = files[filesKey(pr)];\n\
-      const paths = [...new Set([...(pr.pages || []), ...(listed || [])])]\n\
-        .filter(viewable)\n\
-        .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));\n\
-      if (!paths.length) continue;\n\
-      paths.slice(0, perPr).forEach((path, i) => out.push({\n\
-        key: pr.repo + '#' + pr.number + ':' + path,\n\
-        repo: pr.repo, number: pr.number, title: pr.title, branch: pr.branch,\n\
-        updatedAt: pr.updatedAt, session: pr.session, path,\n\
-        more: i === perPr - 1 ? paths.length - perPr : 0,\n\
-        fromCache: !listed,\n\
-      }));\n\
-      if (out.length >= cap) break;\n\
-    }\n\
-    return out.slice(0, cap);\n\
-  }\n\
-\n\
 \n\
  \n\
 \n\
@@ -147357,9 +147027,6 @@ window.ProgramTalk = {\n\
     return { prs: [...byPr.values()].sort(newest), loose: loose.sort(newest) };\n\
   }\n\
 \n\
- \n\
-\n\
-  const sessionShort = url => (/session_([A-Za-z0-9]{8})/.exec(url || '') || [])[1] || '';\n\
 \n\
  \n\
 \n\
@@ -147539,7 +147206,7 @@ window.ProgramTalk = {\n\
   const walkWords = shape => !shape ? '' : shape.steps + (shape.steps === 1 ? ' step' : ' steps')\n\
     + (shape.kinds.length ? ': ' + shape.kinds.map(k => k.n + ' ' + (k.n === 1 ? k.one : k.many)).join(', ') : '');\n\
 \n\
-  window.RecentRenders = { VIEWABLE, GENERATED, viewable, prs, filesKey, rows, cards, targets, readGuide, walkthrough, summary, changes, diffHref, sessionId, sessionQuery, landed, sessionShort, label,\n\
+  window.RecentRenders = { VIEWABLE, GENERATED, viewable, prs, filesKey, cards, targets, readGuide, walkthrough, summary, changes, diffHref, sessionId, sessionQuery, landed, label,\n\
     WALK_KINDS, walkShape, walkRef, walkPath, walkWords, walkKindWords, walkPlaceLabel, walkHref, APP_CODE };\n\
 })();\n\
 ",
@@ -148083,18 +147750,12 @@ window.ProgramTalk = {\n\
 \n\
 \n\
  \n\
- \n\
+\n\
+\n\
   function changedRepos(prev, next) {\n\
     const pr = prev?.repos || {}, nr = next?.repos || {};\n\
     const keys = [...new Set([...Object.keys(pr), ...Object.keys(nr)])].sort();\n\
     return keys.filter(k => !(k in pr) || !(k in nr) || pr[k]?.hash !== nr[k]?.hash);\n\
-  }\n\
-\n\
- \n\
-\n\
-\n\
-  function cacheChanged(prev, next) {\n\
-    return changedRepos(prev, next).length > 0;\n\
   }\n\
 \n\
 \n\
@@ -148162,7 +147823,7 @@ window.ProgramTalk = {\n\
 \n\
   window.RepoActivityCache = {\n\
     CACHE_PATH, COMMIT_CAP, SHARD_DIR, shardPath, shardPlan, shardDoc, saveShards, readRepo,\n\
-    stateWrite, contentHead, hash, material, hashEntry, mergeRepo, mergeCommits, buildCache, changedRepos, cacheChanged, recentStream,\n\
+    stateWrite, contentHead, hash, material, hashEntry, mergeRepo, mergeCommits, buildCache, changedRepos, recentStream,\n\
   };\n\
 })();\n\
 ",
@@ -148867,14 +148528,7 @@ window.ProgramTalk = {\n\
       || pr[k]?.hash !== nr[k]?.hash || pr[k]?.alignHash !== nr[k]?.alignHash);\n\
   }\n\
 \n\
- \n\
-\n\
- \n\
-  function cacheChanged(prev, next) {\n\
-    return changedRepos(prev, next).length > 0;\n\
-  }\n\
-\n\
-  window.RepoConfigCache = { CACHE_PATH, HISTORY_CAP, hashConfig, mergeRepo, buildCache, changedRepos, cacheChanged };\n\
+  window.RepoConfigCache = { CACHE_PATH, HISTORY_CAP, hashConfig, mergeRepo, buildCache, changedRepos };\n\
 })();\n\
 ",
   "lib/kits/repo-config.js": " \n\
@@ -151871,6 +151525,9 @@ window.ProgramTalk = {\n\
  \n\
 \n\
  \n\
+ \n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -151883,12 +151540,6 @@ window.ProgramTalk = {\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
 \n\
  \n\
 \n\
@@ -151942,21 +151593,7 @@ window.ProgramTalk = {\n\
     return n;\n\
   }\n\
 \n\
-  function run(doc) {\n\
-    const d = doc || document;\n\
-    const links = [...d.querySelectorAll('link[rel~=\"stylesheet\"][data-prune-root-has]')];\n\
-    const one = (link) => new Promise((done) => {\n\
-      const go = () => done(link.sheet ? prune(link.sheet) : { rewritten: 0, removed: 0 });\n\
-      if (link.sheet) return go();\n\
-      link.addEventListener('load', go, { once: true });\n\
-      link.addEventListener('error', () => done({ rewritten: 0, removed: 0 }), { once: true });\n\
-    });\n\
-    return Promise.all(links.map(one)).then(all => all.reduce(\n\
-      (t, x) => ({ sheets: t.sheets + 1, rewritten: t.rewritten + x.rewritten, removed: t.removed + x.removed }),\n\
-      { sheets: 0, rewritten: 0, removed: 0 }));\n\
-  }\n\
-\n\
-  window.RootHasPrune = { run, prune, strip, split };\n\
+  window.RootHasPrune = { prune, strip, split };\n\
 })();\n\
 ",
   "lib/kits/route-activity.js": " \n\
@@ -152890,7 +152527,7 @@ window.ProgramTalk = {\n\
     return items;\n\
   }\n\
 \n\
-\n\
+ \n\
 \n\
   function tableItems(table, opts = {}) {\n\
     const cols = table.getColumns().filter(c => c.getField());\n\
@@ -152923,31 +152560,6 @@ window.ProgramTalk = {\n\
     }\n\
     return items;\n\
   }\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-  function tableButton(table, opts = {}) {\n\
-    const btn = h('button', {\n\
-      type: 'button',\n\
-      class: 'btn btn-ghost btn-xs btn-square max-sm:btn-sm',\n\
-      'aria-label': 'Table options', 'data-title-tip': 'Table options',\n\
-    }, h('i', { class: 'ph ph-dots-three-vertical text-sm' }));\n\
-    btn.addEventListener('click', (e) => {\n\
-      e.stopPropagation();\n\
-      const r = btn.getBoundingClientRect();\n\
-      const items = tableItems(table, opts);\n\
-      if (items.length) open({ x: r.right - 160, y: r.bottom + 4, items });\n\
-    });\n\
-    return btn;\n\
-  }\n\
-\n\
 \n\
  \n\
  \n\
@@ -152989,7 +152601,7 @@ window.ProgramTalk = {\n\
     return table;\n\
   }\n\
 \n\
-  window.rowMenu = { attach, open, close, tsv, columnsOf, grid, headerDefaults, showFilters, copyTableItem, tableItems, tableButton };\n\
+  window.rowMenu = { attach, open, close, tsv, columnsOf, grid, headerDefaults, showFilters, copyTableItem };\n\
 })();\n\
 ",
   "lib/kits/search-groups.js": " \n\
@@ -154452,20 +154064,6 @@ window.ProgramTalk = {\n\
   };\n\
 \n\
 \n\
- \n\
-\n\
-  function docText(record) {\n\
-    const r = record || {};\n\
-    const child = /^local-conversation\\/\\d+$/.test(r.format || '')\n\
-      && ['guardian_review', 'subagent'].includes(r.kind);\n\
-    const prompts = child ? [] : (r.prompts || []).filter(p => !TECHNICAL.has(p?.origin?.kind || p?.origin));\n\
-    return [child ? '' : askBeyond(r, prompts),\n\
-            ...prompts.map(p => p && p.text),\n\
-            ...(r.replies || []).map(p => p && p.text)]\n\
-      .filter(Boolean).join('\\n');\n\
-  }\n\
-\n\
-\n\
 \n\
  \n\
   function monthOf(row) {\n\
@@ -154496,8 +154094,10 @@ window.ProgramTalk = {\n\
   const wordsIn = (text) => (String(text || '').match(/\\S+/g) || []).length;\n\
 \n\
 \n\
+ \n\
 \n\
  \n\
+\n\
  \n\
   function turnsByMonth(record, fallback = '') {\n\
     const r = record || {};\n\
@@ -154856,7 +154456,7 @@ window.ProgramTalk = {\n\
 \n\
   window.SessionIndex = {\n\
     SHARD_DIR, SHARD_V, TURN_V, TERM_MIN, TERM_MAX,\n\
-    tokens, wordHash, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
+    tokens, wordHash, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
     monthAt, turnsByMonth, fileByMonth,\n\
     encode, decode, buildShard, readShard, readCounts, mergeShard, shardChanged, shardText,\n\
     REACH, reachMonth, buildReach, reachChanged,\n\
@@ -154890,7 +154490,6 @@ window.ProgramTalk = {\n\
 \n\
  \n\
  \n\
-\n\
 \n\
 \n\
 \n\
@@ -154957,12 +154556,6 @@ window.ProgramTalk = {\n\
       + items + `</ul></details>`;\n\
   }\n\
 \n\
-  function el(urls, o) {\n\
-    const box = document.createElement('div');\n\
-    box.innerHTML = html(urls, o);\n\
-    return box.firstElementChild;\n\
-  }\n\
-\n\
 \n\
  \n\
   document.addEventListener('click', (e) => {\n\
@@ -154984,7 +154577,7 @@ window.ProgramTalk = {\n\
     if (dx) ul.style.translate = Math.round(dx) + 'px 0';\n\
   }, true);\n\
 \n\
-  window.sessionMarks = { entries, html, el };\n\
+  window.sessionMarks = { entries, html };\n\
 })();\n\
 ",
   "lib/kits/session-record.js": " \n\
@@ -155032,14 +154625,10 @@ window.ProgramTalk = {\n\
   const FORMAT = 'sharded/1';\n\
   const POOL = 4;\n\
   const TTL_MS = 60000;\n\
-  const SHARD_PATH = /^sessions\\/shards\\//;\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const ARCHIVE = 'mehrlander/session-histories';\n\
 \n\
   const isSharded = (head) => !!head && typeof head === 'object' && head.format === FORMAT && Array.isArray(head.shards);\n\
-\n\
-  const isShardPath = (p) => SHARD_PATH.test(String(p || ''));\n\
-\n\
   function rawBytes(value, path) {\n\
     if (typeof value === 'string') return new TextEncoder().encode(value);\n\
     if (value instanceof ArrayBuffer) return new Uint8Array(value);\n\
@@ -155282,7 +154871,7 @@ window.ProgramTalk = {\n\
 \n\
   const archiveLineAt = (repo, path) => { const place = kept(repo, path); return place ? archiveLine(place) : ''; };\n\
 \n\
-  window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, isShardPath, applyOps, assemble, fromClient,\n\
+  window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, applyOps, assemble, fromClient,\n\
                            requestText, ownerText, listing, locate, archived, readArchived, archiveLine, archiveLineAt,\n\
                            whole, read };\n\
 })();\n\
@@ -162385,13 +161974,6 @@ window.StageErrands = {\n\
             ? { kind: 'text', type: it.type || 'text/plain', text: it.text }\n\
             : null)).filter(Boolean);\n\
     },\n\
-\n\
- \n\
- \n\
-\n\
-    pending() {\n\
-      try { return !!window.localStorage.getItem(KEY); } catch (e) { return false; }\n\
-    },\n\
   };\n\
 })();\n\
 ",
@@ -168169,7 +167751,7 @@ window.StageTransform = {\n\
  \n\
 \n\
   const PivotFields = {\n\
-    blank: () => ({ rows: [], cols: [], value: null, agg: 'sum', filters: [], pick: {}, excluded: {}, ranges: {} }),\n\
+    blank: () => ({ rows: [], cols: [], value: null, agg: 'sum', filters: [], excluded: {}, ranges: {} }),\n\
     roleOf: (s, f) => s.rows.includes(f) ? 'rows' : s.cols.includes(f) ? 'cols' : s.value === f ? 'value' : null,\n\
     list: (s, zone) => zone === 'value' ? (s.value ? [s.value] : []) : s[zone],\n\
     isEmpty: (s) => !s.rows.length && !s.cols.length && !s.value && !s.filters.length,\n\
@@ -168178,7 +167760,6 @@ window.StageTransform = {\n\
       rows: [...s.rows],\n\
       cols: [...s.cols],\n\
       filters: [...s.filters],\n\
-      pick: { ...(s.pick || {}) },\n\
       excluded: Object.fromEntries(Object.entries(s.excluded || {}).map(([k, v]) => [k, [...v]])),\n\
       ranges: Object.fromEntries(Object.entries(s.ranges || {}).map(([k, v]) => [k, { ...v }])),\n\
     }),\n\
@@ -168199,7 +167780,6 @@ window.StageTransform = {\n\
       const n = PivotFields.copy(s);\n\
       if (zone === 'filters') {\n\
         n.filters = n.filters.filter(x => x !== field);\n\
-        delete n.pick[field];\n\
         delete n.excluded[field];\n\
         delete n.ranges[field];\n\
         return n;\n\
@@ -168208,7 +167788,6 @@ window.StageTransform = {\n\
       n.cols = n.cols.filter(x => x !== field);\n\
       if (n.value === field) n.value = null;\n\
       if (!n.rows.includes(field) && !n.cols.includes(field) && n.value !== field && !n.filters.includes(field)) {\n\
-        delete n.pick[field];\n\
         delete n.excluded[field];\n\
         delete n.ranges[field];\n\
       }\n\
@@ -168221,7 +167800,6 @@ window.StageTransform = {\n\
     },\n\
     toggleExclude(s, field, value) {\n\
       const n = PivotFields.copy(s);\n\
-      delete n.pick[field];\n\
       const set = new Set(n.excluded[field] || []);\n\
       const v = String(value ?? '');\n\
       if (set.has(v)) set.delete(v); else set.add(v);\n\
@@ -168231,7 +167809,6 @@ window.StageTransform = {\n\
     },\n\
     setExcluded(s, field, values) {\n\
       const n = PivotFields.copy(s);\n\
-      delete n.pick[field];\n\
       const arr = [...new Set((values || []).map((v) => String(v ?? '')))].sort();\n\
       if (arr.length) n.excluded[field] = arr;\n\
       else delete n.excluded[field];\n\
@@ -168247,7 +167824,6 @@ window.StageTransform = {\n\
       return n;\n\
     },\n\
     isFiltered(s, field) {\n\
-      if (s.pick?.[field] != null) return true;\n\
       if (s.excluded?.[field]?.length) return true;\n\
       const g = s.ranges?.[field];\n\
       return !!(g && (g.lo != null || g.hi != null));\n\
@@ -168258,21 +167834,18 @@ window.StageTransform = {\n\
         return (g.lo != null ? '≥' + g.lo : '') + (g.lo != null && g.hi != null ? ' ' : '') + (g.hi != null ? '≤' + g.hi : '');\n\
       }\n\
       const total = allValues.length;\n\
-      if (s.pick?.[field] != null) return total > 0 ? '1/' + total : '1';\n\
       const ex = s.excluded?.[field]?.length || 0;\n\
       if (!ex) return '';\n\
       return total > 0 ? Math.max(0, total - ex) + '/' + total : '−' + ex;\n\
     },\n\
-\n\
+ \n\
     keep(s, rows) {\n\
-      const pickKeys = Object.keys(s.pick || {}).filter((f) => s.pick[f] != null);\n\
       const exKeys = Object.keys(s.excluded || {}).filter((f) => s.excluded[f]?.length);\n\
       const rangeKeys = Object.keys(s.ranges || {}).filter((f) => s.ranges[f] && (s.ranges[f].lo != null || s.ranges[f].hi != null));\n\
-      if (!pickKeys.length && !exKeys.length && !rangeKeys.length) return rows;\n\
+      if (!exKeys.length && !rangeKeys.length) return rows;\n\
       const exSets = Object.fromEntries(exKeys.map((f) => [f, new Set(s.excluded[f])]));\n\
       const parseNum = window.TableStats?.parseNum || ((v) => { const n = Number(v); return Number.isFinite(n) ? n : null; });\n\
       return rows.filter((r) => {\n\
-        if (!pickKeys.every((f) => String(r[f] ?? '') === s.pick[f])) return false;\n\
         if (!exKeys.every((f) => !exSets[f].has(String(r[f] ?? '')))) return false;\n\
         if (!rangeKeys.every((f) => {\n\
           const g = s.ranges[f], v = parseNum(r[f]);\n\
@@ -169228,10 +168801,7 @@ window.StageTransform = {\n\
       };\n\
       const VALUES_DRAWN = 500;\n\
       const allValsOf = (f) => valueCountsOf(f).map(([v]) => v);\n\
-      const isValKept = (f, v) => {\n\
-        if (pv.pick?.[f] != null) return v === pv.pick[f];\n\
-        return !(pv.excluded?.[f]?.includes(v));\n\
-      };\n\
+      const isValKept = (f, v) => !pv.excluded?.[f]?.includes(v);\n\
       const onDocDown = (e) => {\n\
         if (!filterCard || filterCard.classList.contains('hidden')) return;\n\
         if (!filterCard.contains(e.target) && !e.target?.closest?.('[data-pivot-filter]')) closeFilterCard();\n\
@@ -169285,12 +168855,7 @@ window.StageTransform = {\n\
               type: 'checkbox', class: 'checkbox checkbox-xs flex-none', 'data-pivot-check': v,\n\
               ...(kept ? { checked: 'checked' } : {}),\n\
               onChange: () => {\n\
-                let next = pv;\n\
-                if (next.pick?.[field] != null) {\n\
-                  const only = next.pick[field];\n\
-                  next = PivotFields.setExcluded(next, field, allVals.filter((x) => x !== only));\n\
-                }\n\
-                setPivot(PivotFields.toggleExclude(next, field, v));\n\
+                setPivot(PivotFields.toggleExclude(pv, field, v));\n\
                 renderFilterCardBody(field);\n\
               },\n\
             });\n\
@@ -172549,17 +172114,6 @@ window.StageTransform = {\n\
 \n\
 \n\
   const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
-  function counterFig(c) {\n\
-    const l = c && c.latest;\n\
-    if (!l) return 'not sampled yet';\n\
-    const span = c.range === 'six' ? 'last 6 hours' : 'last hour';\n\
-    return [\n\
-      l.used.toLocaleString() + (l.limit ? ' of ' + l.limit.toLocaleString() : '') + ' used',\n\
-      'resets ' + clock(l.reset * 1000),\n\
-      span + ': ' + (c.sampled ? c.spent.toLocaleString() + ' charged' : 'nothing measured'),\n\
-      c.mine.toLocaleString() + ' sent from this browser',\n\
-    ].join(' · ');\n\
-  }\n\
   function counterTip(b, step = 1) {\n\
     const at = clock(b.t) + (step > 1 ? ' to ' + clock(b.t + step * MIN) : '');\n\
     const sent = b.mine + ' sent from this browser';\n\
@@ -172583,7 +172137,7 @@ window.StageTransform = {\n\
     RANGES, keepFor, binKey, binStart, emptyBin, addBins, pruneBins, lastBins, recordStart, dayBaseline, niceMax, axisMarks,\n\
     CALLER_CAP, CALLER_RANGES, isApi, callerOf, callerRows,\n\
     TRIPWIRES, tripwires, counterBaseline,\n\
-    counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterFig, counterTip, COUNTER_SOURCE,\n\
+    counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterTip, COUNTER_SOURCE,\n\
 \n\
  \n\
     readBoot() { return readLive(boot); },\n\
@@ -174156,17 +173710,6 @@ window.StageTransform = {\n\
     return parse(l.search, /^\\?/).get(key) || null;\n\
   };\n\
 \n\
- \n\
- \n\
- \n\
-  const first = (keys, loc) => {\n\
-    for (const k of keys || []) {\n\
-      const v = get(k, loc);\n\
-      if (v) return [k, v];\n\
-    }\n\
-    return [null, null];\n\
-  };\n\
-\n\
 \n\
 \n\
  \n\
@@ -174255,7 +173798,7 @@ window.StageTransform = {\n\
   };\n\
   const restamp = (params) => { try { history.replaceState(history.state, '', location.pathname + text(params) + location.hash); } catch {} };\n\
 \n\
-  window.UrlParams = { get, first, source, withKey, subject, text, restamp };\n\
+  window.UrlParams = { get, source, withKey, subject, text, restamp };\n\
 })();\n\
 ",
   "lib/kits/usage-chart.js": " \n\
@@ -180473,23 +180016,16 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
  \n\
 \n\
 \n\
-\n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
 \n\
 \n\
 \n\
 \n\
  \n\
 \n\
- \n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -180557,49 +180093,9 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
       .map((t) => ({ turn: t.turn, at: t.at || '', headline: t.headline }));\n\
     const waiting = (doc.topic_status || []).filter((s) => s && s.status === 'open')\n\
       .map((s) => ({ topic: s.topic || '', waitsOn: s.waits_on || '', waiting: s.waiting || '' }));\n\
-    const flags = [];\n\
-    for (const t of doc.turns || []) {\n\
-      for (const f of (t && t.flags) || []) {\n\
-        if (f && f.quote) flags.push({ quote: f.quote, stance: f.stance || '', about: f.about || '', turn: t.turn, at: t.at || '' });\n\
-      }\n\
-    }\n\
-    flags.sort((a, b) => String(b.at).localeCompare(String(a.at)) || b.turn - a.turn);\n\
     return { short, name, title: doc.title || '', day: doc.day || '', turnCount: doc.turn_count || all.length,\n\
              at: at || doc.analyzed_at || '', analyzedAt: doc.analyzed_at || '',\n\
-             headlines: heads, waiting, state: lastState(doc), flags, prs: Object.keys(doc.prs || {}) };\n\
-  }\n\
-\n\
- \n\
-\n\
-  function flagFeed(sessions, { cap = 30 } = {}) {\n\
-    const out = [];\n\
-    for (const s of sessions || []) for (const f of s?.flags || []) out.push({ ...f, short: s.short, title: s.title });\n\
-    out.sort((a, b) => String(b.at).localeCompare(String(a.at)));\n\
-    return out.slice(0, cap);\n\
-  }\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-  function flagGroups(flags) {\n\
-    const out = [], by = new Map();\n\
-    for (const f of flags || []) {\n\
-      const key = (f.short || '') + '|' + f.turn + '|' + f.quote;\n\
-      let g = by.get(key);\n\
-      if (!g) { g = { key, quote: f.quote, short: f.short || '', title: f.title || '', turn: f.turn, at: f.at || '', stances: [] }; by.set(key, g); out.push(g); }\n\
-      if (!g.stances.some(x => x.stance === f.stance && x.about === f.about)) g.stances.push({ stance: f.stance || '', about: f.about || '' });\n\
-    }\n\
-    return out;\n\
-  }\n\
-\n\
- \n\
-  function openCalls(calls, { cap = 40 } = {}) {\n\
-    return (calls || []).filter((c) => c && c.open)\n\
-      .sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')))\n\
-      .slice(0, cap)\n\
-      .map((c) => ({ id: c.id, kind: c.kind || '', question: c.question || c.id, created: c.created || '',\n\
-                     session: c.session || '', file: c.file || '', call: c }));\n\
+             headlines: heads, waiting, state: lastState(doc), prs: Object.keys(doc.prs || {}) };\n\
   }\n\
 \n\
  \n\
@@ -180701,7 +180197,7 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
     return 'quiet';\n\
   }\n\
 \n\
-  window.WatchFeed = { topicPath, shortOf, topicNames, pathsIn, lastState, session, flagFeed, flagGroups, openCalls, prKey, turnPage,\n\
+  window.WatchFeed = { topicPath, shortOf, topicNames, pathsIn, lastState, session, prKey, turnPage,\n\
                        standing, current, ASKS, ask, lastTopicWrite, daemonCommit, geminiHealth, BEHIND_MS };\n\
 })();\n\
 ",
@@ -181030,16 +180526,7 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
     return out;\n\
   }\n\
 \n\
-\n\
- \n\
- \n\
-  function stateShare(commits) {\n\
-    const list = commits || [];\n\
-    if (!list.length) return 0;\n\
-    return list.filter(c => classify(c).state).length / list.length;\n\
-  }\n\
-\n\
-  window.WriteKinds = { KINDS, BY_KEY, classify, tally, stateShare };\n\
+  window.WriteKinds = { KINDS, BY_KEY, classify, tally };\n\
 })();\n\
 ",
   "lib/kits/xlsx-chart.js": "\n\

@@ -180,7 +180,7 @@ test('matter needs and matter title change one open proposition', () => {
   assert.match(s.git('log', '-1', '--format=%B', 'origin/main'), /titled A better name\n\nIt was: Title 2/);
   s.no(/title is one line of 80/, 'matter', 'title', '2', 'x'.repeat(81));
   s.no(/proposition 3 is already dropped/, 'matter', 'title', '3', 'x');
-  s.no(/matter title N TITLE/, 'matter', 'title', '2', 'Two', 'words');
+  s.no(/proposition title N TITLE/, 'matter', 'title', '2', 'Two', 'words');
 });
 
 test('a proposition records the role of the session that files it, or the one --role names, and matter role changes it', () => {
@@ -203,7 +203,7 @@ test('a proposition records the role of the session that files it, or the one --
   s.ok('matter', 'role', '1', 'none');
   assert.ok(!('role' in s.get(1)));
   s.no(/no standing role is named 'x'/, 'matter', 'role', '1', 'x');
-  s.no(/matter role N\[,N\] NAME\|none/, 'matter', 'role', '1');
+  s.no(/proposition role N\[,N\] NAME\|none/, 'matter', 'role', '1');
 });
 
 test('role is checked by the same words in both languages, and a held document carries it', () => {

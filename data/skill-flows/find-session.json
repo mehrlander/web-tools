@@ -19,7 +19,7 @@
       "actor": "skill",
       "label": "Reach the archive",
       "gloss": "The session archive in web-tools-private records the Claude Code sessions that had it checked out.",
-      "more": "Work in a web-tools-private checkout. Where none is in or beside the project root, attach and clone one as the `session-logging` skill describes. Run `git pull --ff-only origin main` in it first.",
+      "more": "Work in a web-tools-private checkout. Where none is in or beside the project root, attach and clone one as the `session-logging` skill describes. Run `git pull --ff-only origin main` in it first.\n- The archive also holds the Codex and Gemini (Antigravity) sessions captured on the owner's laptop, the Lenovo.\n- Chats from the Gemini app, ChatGPT and claude.ai are in the `mehrlander/chat-histories` repository. Search those with its `search-chats` skill.",
       "artifacts": [
         {
           "kind": "skill",
@@ -33,7 +33,7 @@
       "actor": "skill",
       "label": "Search",
       "gloss": "Search with `sessions/tools/search.py`, starting from the most distinctive phrase the request offers.",
-      "more": "Its `--help` lists the filters, which combine with AND. Do not raw-grep session files; sharded rows are missed.\n- For a pull request, the session is named by the `Claude-Session` line in its head commit's message.",
+      "more": "Its `--help` lists the filters, which combine with AND. Do not raw-grep session files; many keep their turns in separate files, which the grep would miss.\n- To search one assistant's sessions, add `--assistant claude`, `--assistant codex` or `--assistant gemini`.\n- For a pull request, the session is named by the `Claude-Session` or `Codex-Session` line in its head commit's message. Open a `Codex-Session` id with `--show <id>`. For a Gemini pull request, whose commits name no session, search for its branch with `--calls <branch>`.",
       "artifacts": [
         {
           "kind": "script",
