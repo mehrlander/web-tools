@@ -15,11 +15,13 @@ ones first, then a "+N more" line. A post for one repository prints everywhere
 with that repository in front of it, because a session's checkouts are often
 not cloned yet when it starts.
 
-The board is read from GitHub's main, else from a web-tools-private checkout's
-last fetched origin/main, else from its working tree. Where none can be read,
-one line says so and names the command, since silence would read as an empty
-board. A board with no live posts prints nothing. Never fails into the
-session: every path exits 0.
+The board is read from a web-tools-private checkout, at its last fetched
+origin/main, else in its working tree. This hook fetches nothing itself:
+inquiry-pending.py fetches that checkout's main at the same events and
+session-detail-caption.py at prompts, so the copy is seldom older than the
+session's last prompt. Where there is no checkout, one line says so and names
+the command, since silence would read as an empty board. A board with no live
+posts prints nothing. Never fails into the session: every path exits 0.
 """
 import importlib.util
 import os
@@ -31,7 +33,7 @@ for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
 
 CLI = Path(__file__).resolve().parent.parent / "notes" / "board.py"
-GITHUB_WAIT, GIT_WAIT = 3, 2    # seconds; hooks.json stops the hook at 10
+GIT_WAIT = 3    # seconds git gets to read the board; hooks.json stops the hook at 5
 HEADER = ("The session board: {n} for every session. Heed each one that applies to your work. A repository in "
           "parentheses limits a post to work there. For whole posts and their replies run: python3 {cli} show. "
           "To answer one, put reply <id> \"<text>\" in place of show.")
@@ -47,12 +49,7 @@ def board_module():
 
 
 def read(board, root):
-    """The board from the first place that has it, or None."""
-    got = board.run(["gh", "api", f"repos/{board.REGISTRY}/contents/{board.BOARD_PATH}",
-                     "-H", "Accept: application/vnd.github.raw"], timeout=GITHUB_WAIT)
-    doc = board.parse(got.stdout) if got and got.returncode == 0 else None
-    if doc:
-        return doc
+    """The board as a registry checkout has it, or None."""
     checkout = board.registry_checkout(root)
     if not checkout:
         return None

@@ -1,35 +1,30 @@
 // skills/hooks/session-board.py: what of the session board a session is given
-// at its start, on resume and after a compaction. The board is served by a
-// stand-in `gh`, or by a git checkout made here where `gh` fails.
-import { after, test } from 'node:test';
+// at its start, on resume and after a compaction, read from a registry checkout.
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { GIT_ENV, scratch, scratchRepo } from './scratch-git.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/session-board.py');
-const tmp = mkdtempSync(path.join(os.tmpdir(), 'session-board-hook-'));
-after(() => rmSync(tmp, { recursive: true, force: true }));
-
 const post = (id, over = {}) => ({ id, title: `Post ${id}`, author: { short: '0a1b2c3d' }, created_at: '2026-12-11T00:00:00Z', ...over });
 const doc = (...items) => JSON.stringify({ title: 'Board', items });
 
-// A project folder with a `gh` that prints `served`, or fails where it is null.
-let made = 0;
-function project(served) {
-  const root = path.join(tmp, `p${made++}`), bin = path.join(root, 'bin');
-  mkdirSync(bin, { recursive: true });
-  if (served !== null) writeFileSync(path.join(root, 'served'), served);
-  writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\nexec cat '${path.join(root, 'served')}' 2>/dev/null\n`, { mode: 0o755 });
-  const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, CLAUDE_PROJECT_DIR: root, WEB_TOOLS_BOARD_TODAY: '2026-12-16' };
-  delete env.WEB_TOOLS_BOARD_REPO;
-  return { root, lines: () => {
-    const out = spawnSync('python3', [HOOK], { encoding: 'utf8', env, input: '{"hook_event_name":"SessionStart","source":"compact"}' });
-    assert.deepEqual([out.status, out.stderr], [0, '']);
-    return out.stdout.replace(/\r\n/g, '\n').trim().split('\n').filter(Boolean);
-  } };
+function printed(root) {
+  const out = spawnSync('python3', [HOOK], { encoding: 'utf8', input: '{"hook_event_name":"SessionStart","source":"compact"}',
+    env: { ...GIT_ENV, CLAUDE_PROJECT_DIR: root, WEB_TOOLS_BOARD_TODAY: '2026-12-16', WEB_TOOLS_BOARD_REPO: 'acme/registry' } });
+  assert.deepEqual([out.status, out.stderr], [0, '']);
+  return out.stdout.replace(/\r\n/g, '\n').trim().split('\n').filter(Boolean);
+}
+
+// A project folder whose registry checkout holds `board` in its working tree.
+function project(board) {
+  const root = scratch('session-board-hook-');
+  const repo = scratchRepo({ files: { 'lists/board.json': board }, at: path.join(root, 'registry') });
+  repo.git('remote', 'add', 'origin', 'https://example.org/acme/registry.git');
+  return { root, repo, lines: () => printed(root) };
 }
 
 test('live posts print one line each, pinned first, and a longer post names what it leaves out', () => {
@@ -50,25 +45,17 @@ test('at most eight posts print, then a count of the rest; no live post prints n
   assert.deepEqual(project(doc(post('b1', { done: true }))).lines(), []);
 });
 
-test('where GitHub does not answer the checkout is read, its origin/main before its working tree', () => {
-  const p = project(null), repo = path.join(p.root, 'web-tools-private');
-  const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.org', '-c', 'core.hooksPath=/dev/null', ...args], { stdio: 'pipe' });
-  mkdirSync(path.join(repo, 'lists'), { recursive: true });
-  execFileSync('git', ['init', '-q', repo]);
-  git('remote', 'add', 'origin', 'https://github.com/mehrlander/web-tools-private.git');
-  const board = path.join(repo, 'lists', 'board.json');
-  writeFileSync(board, doc(post('main')));
-  git('add', '-A');
-  git('commit', '-qm', 'board');
-  writeFileSync(board, doc(post('tree')));
+test('the fetched main is read before the working tree', () => {
+  const p = project(doc(post('main')));
+  p.repo.put({ 'lists/board.json': doc(post('tree')) });
   assert.match(p.lines()[1], /\[tree\]/, 'with no origin/main, the working tree');
-  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  p.repo.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
   assert.match(p.lines()[1], /\[main\]/);
 });
 
 test('a board nobody can read is named in one line, not passed over', () => {
-  for (const served of [null, 'not json']) {
-    const out = project(served).lines();
+  for (const root of [scratch('session-board-none-'), project('not json').root]) {
+    const out = printed(root);
     assert.equal(out.length, 1);
     assert.match(out[0], /could not be read\. .*board\.py show$/);
   }

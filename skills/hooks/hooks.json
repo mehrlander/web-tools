@@ -128,7 +128,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/session-board.py\"",
-            "timeout": 10
+            "timeout": 5
           }
         ]
       },
