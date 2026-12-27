@@ -86,14 +86,16 @@
      body, and a fixed root ignores that and runs its footer under the bar. -->
 <div class="h-[calc(100dvh-var(--deck-bottom,0px))] grid grid-rows-[auto_1fr_auto] grid-cols-[minmax(0,1fr)]">
 
-  <header class="bg-base-100 border-b border-base-300 px-3 py-2 flex flex-col gap-2">
-    <div class="flex items-center gap-2">
+  <header id="head" class="group bg-base-100 border-b border-base-300 px-3 py-2 flex flex-col gap-2">
+    <!-- On a phone a workflow's own page gives this line to its name and state,
+         and the phone's date (#status) takes the line under it. -->
+    <div class="flex items-center gap-2 max-sm:group-data-[detail]:flex-wrap max-sm:group-data-[detail]:gap-y-1">
       <a id="back" class="btn btn-xs btn-ghost btn-circle hidden" href="#" aria-label="All workflows">
         <i class="ph ph-arrow-left"></i>
       </a>
       <h1 id="title" class="text-lg font-bold truncate min-w-0">Workflows</h1>
-      <span id="tally" class="text-xs opacity-60 font-mono truncate min-w-0">loading</span>
-      <span id="status" class="ml-auto shrink-0 text-xs tabular-nums">…</span>
+      <span id="tally" class="grow text-xs opacity-60 font-mono truncate min-w-0">loading</span>
+      <span id="status" class="shrink-0 text-xs tabular-nums max-sm:group-data-[detail]:order-last max-sm:group-data-[detail]:basis-full">…</span>
       <button id="refresh" class="btn btn-xs btn-ghost" aria-label="Refresh">
         <i class="ph ph-arrows-clockwise"></i>
       </button>
@@ -794,6 +796,7 @@ function route() {
 
   el('list').classList.toggle('hidden', detailed);
   el('detail').classList.toggle('hidden', !detailed);
+  el('head').toggleAttribute('data-detail', detailed);
   el('filters').classList.toggle('hidden', detailed);
   el('meta').classList.toggle('hidden', !detailed);
   el('back').classList.toggle('hidden', !detailed);
@@ -817,7 +820,7 @@ function phoneAsOf() {
     + (device.listed && m[4] ? ` ${m[4]}:${m[5]}` : '');
 }
 const say = (text, tone = '') => {
-  el('status').className = 'ml-auto shrink-0 text-xs tabular-nums ' + tone;
+  el('status').className = 'shrink-0 text-xs tabular-nums max-sm:group-data-[detail]:order-last max-sm:group-data-[detail]:basis-full ' + tone;
   el('status').textContent = text;
 };
 

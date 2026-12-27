@@ -214,7 +214,11 @@
       // A feed that opens its summary with the title: the summary from there on.
       gist(it) {
         const s = (it.summary || '').trim(), t = (it.title || '').trim();
-        return t && s.startsWith(t) ? s.slice(t.length).replace(/^[\s.:|-]+/, '') : s;
+        if (!t || !s.startsWith(t)) return s;
+        // A comma, a letter or a lower-case word next means the summary's first
+        // sentence only begins with the title, so it is kept whole.
+        const rest = s.slice(t.length);
+        return /^(\s*[,;]|\w|\s+[a-z]+\s)/.test(rest) ? s : rest.replace(/^[\s.:|-]+/, '');
       },
 
       // ── control facet: sources.json as a subscription list ───────────────

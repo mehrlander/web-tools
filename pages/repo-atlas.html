@@ -516,7 +516,7 @@ function renderViewStats() {
         <div class="flex justify-between"><span class="text-[var(--ink-3)]">Files, unpacked</span><span class="text-[var(--ink)]">${fmtBytes(v.size)}</span></div>
         <div class="flex justify-between"><span class="text-[var(--ink-3)]">File count</span><span class="text-[var(--ink)]">${v.fileCount.toLocaleString()}</span></div>
         <div class="flex justify-between"><span class="text-[var(--ink-3)]">Clones</span><span class="text-[var(--ink)]">${full} full · ${part} partial · ${rem} remote</span></div>
-        <div class="mt-1.5 border-t border-[var(--hairline)] pt-1.5 text-[var(--ink-3)]">Packed, in ${full} of ${v.dirCount} repos</div>
+        <div class="mt-1.5 border-t border-[var(--hairline)] pt-1.5 text-[var(--ink-3)]">Packed, in ${(S.constellation?.repos || []).filter(r => r?.local_clone?.pack).length} of ${v.dirCount} repos</div>
         <div class="flex justify-between"><span class="text-[var(--ink-3)]">HEAD</span><span class="text-[var(--ink)]">${fmtBytes(totals.local_head_pack_bytes || 0)}</span></div>
         <div class="flex justify-between"><span class="text-[var(--ink-3)]">Past</span><span class="text-[var(--ink)]">${fmtBytes(totals.local_past_pack_bytes || 0)}</span></div>`;
       return;
@@ -1086,7 +1086,7 @@ function renderHygiene() {
     <div class="panel rounded-lg p-3">
       <div class="flex items-center justify-between gap-2 mb-2">
         <div class="text-xs font-semibold uppercase tracking-wider text-[var(--ink)]">Packfile history weight</div>
-        <span class="text-sm num text-[var(--ink-3)]">${fmtBytes(totals.local_past_pack_bytes || 0)} past · ${fmtBytes(totals.local_head_pack_bytes || 0)} HEAD, packed · ${totals.local_full_clone_count || 0} of ${totals.repo_count || repos.length} repos</span>
+        <span class="text-sm num text-[var(--ink-3)]">${fmtBytes(totals.local_past_pack_bytes || 0)} past · ${fmtBytes(totals.local_head_pack_bytes || 0)} HEAD, packed · ${packRepos.length} of ${totals.repo_count || repos.length} repos</span>
       </div>
       <div class="${wrapCls}" tabindex="0" role="region" aria-label="Packfile history weight">
         <table class="${tblCls}">
