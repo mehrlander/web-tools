@@ -407,6 +407,9 @@ document.addEventListener('alpine:init', () => {
       this.$nextTick(() => {
         this.nodeEl(this.step?.id || '')
           ?.scrollIntoView({ block: 'nearest', inline: this.o === 'h' ? 'center' : 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+        // The current dot stays in the row, where the steps are too many to fit.
+        const row = this.$refs.dots, dot = row?.querySelector('[aria-current]');
+        if (dot) row.scrollLeft += dot.getBoundingClientRect().left + dot.offsetWidth / 2 - row.getBoundingClientRect().left - row.clientWidth / 2;
       });
     },
 
@@ -869,11 +872,11 @@ document.addEventListener('alpine:init', () => {
     <button type="button" class="btn btn-ghost btn-square" aria-label="Previous step" @click="go(cur - 1)" :disabled="cur === 0">
       <i class="ph ph-caret-left text-xl"></i>
     </button>
-    <div class="min-w-0 flex justify-center-safe overflow-x-auto">
+    <div x-ref="dots" class="min-w-0 flex justify-center-safe overflow-x-auto">
       <template x-if="n <= 25">
-        <div class="flex">
+        <div class="flex max-w-full">
           <template x-for="(s, i) in vis" :key="s.id + v">
-            <button type="button" class="h-10 w-6 shrink-0 grid place-items-center" :aria-label="'Step ' + (i + 1) + ', ' + s.label"
+            <button type="button" class="h-10 w-6 min-w-[1.125rem] grid place-items-center" :aria-label="'Step ' + (i + 1) + ', ' + s.label"
                     :aria-current="i === cur ? 'step' : null" @click="go(i)">
               <span class="rounded-full" :class="i === cur ? 'h-4 w-4 bg-neutral' : 'h-2.5 w-2.5 bg-base-content/30'"></span>
             </button>
