@@ -124080,7 +124080,11 @@
 
 ["comment","own way: the page's inline script, which is no file of lib/",[],[]],
 
-["comment","A button in sight, by its words. Null compares safely where a missing one is the point.",[],[]],
+["comment",[
+"A button in sight, by its words. Null compares safely where a missing one is the point.",
+"Alpine writes text at once but shows and hides (x-show) a frame later, so words on",
+"the page do not mean that the button beside them is in sight yet: wait for the button."
+],[],[]],
 
 ["comment","A line that stays above the text, by its key.",[],[]],
 
