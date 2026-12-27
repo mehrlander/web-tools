@@ -25098,7 +25098,9 @@ if (boot) {\n\
     };\n\
     const prune = a => { for (let i = 0; i < count; i++) if (Math.abs(i - a) > KEEP) drop(i); };\n\
     const width = () => track.clientWidth || 1;\n\
-    const active = () => Math.round(track.scrollLeft / width());\n\
+    // Before the observer below has put the track on `want`, its scrollLeft is 0\n\
+    // whatever slide the deck opened on, so the answer is `want`.\n\
+    const active = () => ro && (blind() || track.clientWidth !== seenW) ? want : Math.round(track.scrollLeft / width());\n\
     // `behavior` lets a caller say how a programmatic move should feel.\n\
     // Smooth is right for a deck a thumb drags, where the animation matches\n\
     // the motion the reader started. It is wrong for one driven by a click or\n\

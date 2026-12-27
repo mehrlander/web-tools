@@ -89,6 +89,23 @@ test('hiding a track that has width keeps its slide, and showing it puts it back
   assert.equal(deck.active(), 2);
 });
 
+// The Stage's Compare opened on the second of three files headed itself, and
+// copied, the first pair: its slide draws in the deck's first frame, before the
+// track has been moved to where it opens, and it asks the deck where it is.
+test('a deck answers with the slide it opens on before its track is there', async () => {
+  const said = [];
+  const deck = sd.core(3, () => said.push(deck.active()), { start: 1, slideScroll: false });
+  widths.set(deck.track, 400);
+  await frame();
+  assert.deepEqual(said, [1, 1, 1], 'each slide drawn in the first frame is told slide 1');
+  resized(deck.track);
+  assert.equal(deck.track.scrollLeft, 400);
+  assert.equal(deck.active(), 1);
+  widths.set(deck.track, 0);
+  deck.track.scrollLeft = 0;
+  assert.equal(deck.active(), 1, 'hidden, it is still on slide 1');
+});
+
 test('a resize that keeps the width does not move the track', () => {
   const deck = sd.core(3, () => {}, { slideScroll: false });
   widths.set(deck.track, 400);

@@ -77945,6 +77945,16 @@ const sitePage = (path) => {\n\
   const use = window.GH?.refFor?.('mehrlander/web-tools') || new URLSearchParams(location.search).get('use');\n\
   return 'https://mehrlander.github.io/web-tools/pages/' + path + (use ? '?use=' + encodeURIComponent(use) : '');\n\
 };\n\
+ \n\
+ \n\
+ \n\
+\n\
+const framedHtml = (html) => html.replace(/^(?:(?:\\s|<!--(?:(?!-->)[^])*-->)*<!doctype[^>]*>)?/i, (start) => start + `<script>addEventListener('click', (e) => {\n\
+  const a = e.target.closest?.('a[href^=\"#\"]');\n\
+  if (!a || e.defaultPrevented) return;\n\
+  e.preventDefault();\n\
+  location.href = 'about:srcdoc' + a.getAttribute('href');\n\
+});<\\/script>`);\n\
 \n\
 const TABULATOR = [\n\
   'https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator_simple.min.css',\n\
@@ -78229,7 +78239,7 @@ const ViewRegistry = {\n\
       assets: MARKDOWN,\n\
       render: (f) => {\n\
         if (f.ext === 'html') {\n\
-          return `<iframe srcdoc=\"${ViewRegistry.esc(f.content)}\" class=\"w-full h-full bg-white\" sandbox=\"allow-scripts allow-modals\"></iframe>`;\n\
+          return `<iframe srcdoc=\"${ViewRegistry.esc(framedHtml(f.content))}\" class=\"w-full h-full bg-white\" sandbox=\"allow-scripts allow-modals\"></iframe>`;\n\
         }\n\
  \n\
  \n\
@@ -180952,7 +180962,9 @@ window.StageTransform = {\n\
     };\n\
     const prune = a => { for (let i = 0; i < count; i++) if (Math.abs(i - a) > KEEP) drop(i); };\n\
     const width = () => track.clientWidth || 1;\n\
-    const active = () => Math.round(track.scrollLeft / width());\n\
+\n\
+\n\
+    const active = () => ro && (blind() || track.clientWidth !== seenW) ? want : Math.round(track.scrollLeft / width());\n\
  \n\
  \n\
  \n\

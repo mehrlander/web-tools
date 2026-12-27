@@ -5,6 +5,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
 import { makeWindow, startAlpine, mount, runLib, tick, until } from './bootstrap.mjs';
 import { joinViewKits } from './viewer-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
@@ -170,9 +171,37 @@ test('Comments, History and an HTML preview: a kit that fails is said, a longer 
     let made = 0; window.URL.createObjectURL = () => 'blob:' + ++made;
     await v.data.show('a.html', '<p title="x">é</p>', { local: true });
     await v.data.switchMode('preview');
-    assert.equal(pane(v).querySelector('iframe').getAttribute('srcdoc'), '<p title="x">é</p>');
+    assert.ok(pane(v).querySelector('iframe').getAttribute('srcdoc').endsWith('</script><p title="x">é</p>'));
     assert.equal(made, 0);
   } finally { loadLib = async () => {}; delete window.mdHistory; v.done(); }
+});
+
+// Found by a review of the rewrite: with the file in srcdoc, a tap on a contents
+// link showed the page holding the viewer in the file's place. jsdom does not
+// follow links, so this runs the script the file is given and reads where it goes.
+test('a link to a place in a previewed HTML file stays in the file', async () => {
+  const preview = R.modules.find((m) => m.id === 'preview');
+  const doc = (content) => {
+    const box = document.createElement('div');
+    box.innerHTML = preview.render({ ext: 'html', content });
+    return box.querySelector('iframe').getAttribute('srcdoc');
+  };
+  const html = '<!-- mine -->\n<!DOCTYPE html>\n<html lang="fr"><body><a href="#far"><b>go</b></a><a href="#own">own</a><a href="b.html">b</a></body></html>';
+  const src = doc(html), script = /<script>([^]*?)<\/script>/.exec(src);
+  assert.equal(src.replace(script[0], ''), html, 'the file itself is unchanged');
+  assert.ok(src.startsWith('<!-- mine -->\n<!DOCTYPE html><script>'), 'and its doctype still comes first');
+
+  const { window: w } = new JSDOM(html, { runScripts: 'outside-only' });
+  const location = { href: '' };
+  new w.Function('addEventListener', 'location', script[1])(w.addEventListener.bind(w), location);
+  const tap = (sel) => w.document.querySelector(sel).dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  assert.equal(tap('a[href="b.html"]'), true, 'any other link is left alone');
+  assert.equal(location.href, '');
+  w.document.querySelector('a[href="#own"]').addEventListener('click', (e) => e.preventDefault());
+  tap('a[href="#own"]');
+  assert.equal(location.href, '', 'and so is one the file answers itself');
+  assert.equal(tap('b'), false, 'the browser does not follow it');
+  assert.equal(location.href, 'about:srcdoc#far');
 });
 
 test('every extension Code takes is one Prism knows, and the code this estate holds is among them', async () => {
