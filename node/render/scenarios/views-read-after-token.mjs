@@ -6,7 +6,7 @@
 // The registry is stood in for, so that no checkout of it is needed: with a token
 // each of its files is there and empty, and without one GitHub has none of them.
 //
-// test:browser: SHOT_SIBLINGS=none app/index.html --width 1280 --height 844
+// test:browser: app/index.html --width 1280 --height 844
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';

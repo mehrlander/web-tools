@@ -111555,7 +111555,7 @@ window.FabPage = {\n\
       get floorLeft() { return this.floorFirstFor === this._pageKey() ? window.GH?.leftOut?.(this.floorUnread) || null : null; },\n\
       get floorBranchesNote() {\n\
         if (this.subjectLocal || !this.path) return 'This view is not a file in a repository.';\n\
-        if (!this.repo || !this.hasToken) return 'Save a GitHub token to tell which branches change this page.';\n\
+        if (!this.repo || !(this.hasToken || this._savedToken())) return 'Save a GitHub token to tell which branches change this page.';\n\
         if (this.floorFirstLoading || this.floorFirstFor !== this._pageKey() || this.floorUnread.length) return '';\n\
         return this.floorBranches.length ? '' : 'No open pull request, and no branch from the last ' + this.FLOOR_RECENT_DAYS + ' days, changes this page.';\n\
       },\n\
