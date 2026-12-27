@@ -35,6 +35,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+import hook_strings
+
+wording = hook_strings.read("hook-strings.csv")
 TAIL = 400_000
 DEFAULT_THRESHOLD = 400_000
 DEFAULT_STEP = 200_000
@@ -110,9 +113,7 @@ def main():
     mark.parent.mkdir(parents=True, exist_ok=True)
     mark.write_text(str(band))
     rounded = (tokens + 500) // 1000 * 1000
-    msg = (f"This session's context is now about {rounded:,} tokens. Say so in one line of "
-           "this reply, and that typing /compact would shrink it. Do not compact or change "
-           "anything yourself.")
+    msg = wording("context_size_hint").format(rounded=f"{rounded:,}")
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "UserPromptSubmit",
         "additionalContext": msg,

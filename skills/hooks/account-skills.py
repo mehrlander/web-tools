@@ -62,12 +62,15 @@ import time
 import zipfile
 from datetime import datetime, timezone
 
+import hook_strings
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN_ROOT = os.path.dirname(HERE)
 MARKETPLACE = os.path.expanduser("~/.claude/plugins/marketplaces/web-tools")
 SOURCES = {"anthropic": "anthropic", "anthropic-example": "anthropic-example", "plugin": "upload"}
 HOOK_WAIT = 15      # seconds: a 43-skill account took 6.4 on 2026-10-05
 APPEAR_WAIT = 5     # seconds: no manifest by then reads as no sync at all
+wording = hook_strings.read("hook-strings.csv")
 PARSE_WAIT = 2      # seconds: one still unreadable by then is broken, not half written
 POLL = 0.25
 
@@ -302,7 +305,7 @@ def main(argv):
                   f"Details: python3 {os.path.join(HERE, 'account-skills.py')}")
             return 0
         if a.write or a.zip:
-            print(f"Nothing written: {note}. Run it again once the download finishes.")
+            print(wording("account_skills_again").format(note=note))
             return 1
     declared_path = find_declared(a.declared)
     declared = read_declared(declared_path)

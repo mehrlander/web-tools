@@ -38,7 +38,7 @@
 # shape exits 0 and says nothing.
 set -uo pipefail
 
-HOOK_PAYLOAD="$(cat)" python3 <<'PY' 2>/dev/null || exit 0
+HOOK="${BASH_SOURCE[0]}" HOOK_PAYLOAD="$(cat)" python3 <<'PY' 2>/dev/null || exit 0
 import json, os, re, sys
 
 try:
@@ -69,15 +69,12 @@ elif name == "Bash":
 if not method:
     sys.exit(0)
 
+sys.path.insert(0, os.path.dirname(os.environ["HOOK"]))
+import hook_strings
 print(json.dumps({"hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": (
-        f"Refused: a {method} merge drops the branch's commits from main's history, and "
-        "pull requests merge with a merge commit by default. Merge with a merge commit "
-        f"(merge_method=merge, or name no method). If a {method} is really wanted, ask the "
-        "owner in chat, then run the merge from Bash ending in "
-        f'# {method.capitalize()}-approved: "<the owner\'s words>".'
-    ),
+    "permissionDecisionReason": hook_strings.refusal(
+        "hook-strings.csv", "merge_method_guard", method=method, marker=method.capitalize()),
 }}))
 PY

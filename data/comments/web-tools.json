@@ -61391,6 +61391,13 @@
 ],[],[]],
 
 ["comment",[
+"OTHER EXAMPLES: on a form page, the saved files it opens, newest",
+"first (owner, 2026-12-27: \"make the fab facilitate seeing other",
+"examples for page forms like this. From prior fillings\"; inquiry",
+"form-fillings-rp3e48). loadFillings."
+],[],[]],
+
+["comment",[
 "REFRESH: what refresh means for the page on screen, as its views",
 "declared it (kits/view-declarations.js), each with when it last",
 "ran, then the hard refresh. A scope of its own, so the FAB's",
@@ -61433,6 +61440,11 @@
 "{ sha, url, subject, ago }: the last commit touching this file on this ref",
 "The page's merged changes (loadPageChanges): rows, the read in flight,",
 "a one-line reason the list is empty, and the repo|path it was read for."
+],[],[]],
+
+["comment",[
+"The form page's other saved files (loadFillings), whether all are listed,",
+"why they could not be read, and the page and address they were read for."
 ],[],[]],
 
 ["comment",[
@@ -61561,6 +61573,14 @@
 "calls, against an anonymous limit of sixty an hour shared by the whole",
 "browser."
 ],[],[]],
+
+["comment",[
+"The saved files the form page in view opens, but for the one it shows, from the",
+"registry's index (python/form-fillings.py). None on a page that opens no",
+"registered format, and none without a token, since the index is private."
+],[],[]],
+
+["comment","The page's parameter and value, whole, so record 4 is not found in record 40.",[],[]],
 
 ["comment",[
 "The app view and tab on screen, for the change list: ?view= and ?tab= read",
@@ -113094,6 +113114,14 @@
 
 ["comment","x-if instantiate + slide",[],[]]
 ]],
+["node/render/scenarios/fab-fillings.mjs",[
+["header",[
+"Drive the FAB sidebar to a form page's Other examples for a pixel check. The",
+"index it reads is private and the sandbox holds no token, so one is stood in.",
+"",
+"  npm run shot -- pages/inspection.html --script node/render/scenarios/fab-fillings.mjs"
+],[],[]]
+]],
 ["node/render/scenarios/fab-finds-page.mjs",[
 ["header",[
 "The floor panel's Finds page, read through its own loader. cdn.mjs answers",
@@ -135437,6 +135465,12 @@
 
 ["comment","so the list is read as on a first visit",[],[]]
 ]],
+["node/test/form-fillings.test.mjs",[
+["header",[
+"The list of saved files each form page opens (python/form-fillings.py), and",
+"the FAB sidebar's Other examples section that reads it (kits/fab-guide.js)."
+],[],[]]
+]],
 ["node/test/format-id.test.mjs",[
 ["header","lib/kits/format-id.js and the `opens` column of docs/formats.csv.",["docs/formats.csv"],[]],
 
@@ -136575,6 +136609,35 @@
 "the properties registry declares."
 ],[],[]]
 ]],
+["node/test/hook-strings.test.mjs",[
+["header",[
+"The words the hooks and some scripts send a session are the rows of",
+"*-strings.csv: those in skills/hooks for the hooks, and one file beside each",
+"script. hook_strings.py reads them and, in a hook that prints from the shell,",
+"hook_strings.sh. A live hook that informs stays silent where its key is",
+"missing, and a script prints a plain line, so the key is named here; a row",
+"nothing asks for is wording no session can receive. A hook or a script that",
+"refuses must refuse without its words too."
+],[],[]],
+
+["comment","{strings file: the keys the hooks ask it for}",[],[]],
+
+["comment","[key, when, text]",[],[]],
+
+["comment","A payload each refusing hook refuses, and the file and key of its words.",[],[]],
+
+["comment","stat-card-ok: what the guard refuses",[],[]],
+
+["comment",[
+"The scripts with a strings file beside them. Each asks for a key by name, in",
+"wording(\"key\", blank=value) or refusal(\"key\", blank=value)."
+],[],[]],
+
+["comment",[
+"A run of each script that asks for a key: its arguments, its exit code, and",
+"what it prints besides that key's plain line."
+],[],[]]
+]],
 ["node/test/hop-addresses.test.mjs",[
 ["header",[
 "docs/hop-addresses.csv, the addresses node/render/hops.mjs loads headless to",
@@ -136713,12 +136776,6 @@
 ["comment","The supplied lines, word for word as the owner reads them.",[],[]],
 
 ["comment","Where the caption hook's clock cannot load the zone, the times are UTC with a Z.",[],[]],
-
-["comment",[
-"The hook's wording is the rows of idle-prod-strings.csv beside it. A key the",
-"code looks up and the file lacks fails here by name, and a row no code looks",
-"up is wording no session can receive."
-],[],[]],
 
 ["comment","── Transcript entries, in the shapes the harness writes ───────────────────",[],[]],
 
@@ -183869,6 +183926,41 @@
 
 ["comment","A listing holds the budget too; the full report names the blocks below.",[],[]]
 ]],
+["python/form-fillings.py",[
+["header",[
+"The form fillings: every saved JSON file that a form page opens, listed under that page.",
+"",
+"    python3 python/form-fillings.py                 # read the checkouts, print counts per page",
+"    python3 python/form-fillings.py --write         # and write <private>/state/form-fillings.json",
+"    python3 python/form-fillings.py --repo home=/elsewhere/home --write",
+"",
+"A filling registers itself: it is a tracked .json file whose format id has a row in",
+"docs/formats.csv naming the page that opens it, by `opens` or by `route`",
+"(docs/routes-routes.csv). A new form joins when its format gets that row. The FAB",
+"sidebar's Other examples section (lib/kits/fab-guide.js) reads the list.",
+"",
+"The id is looked for under every key a format may write it in, not only the row's id_key:",
+"half the stored inspection/1 files write `kind` where the row says `schema`. An idea board",
+"writes no id and is known by its fields, as in lib/kits/format-id.js.",
+"",
+"Left out: session records and caches, test fixtures and built files (SKIP), and formats",
+"opened by pages/toss-render.html itself, which is a viewer for any data.",
+"",
+"`added` is the date in the file's path, else the one the file gives, else the one the last",
+"index gave, else the day this script first saw it. A repository with no checkout, and a",
+"tracked file the checkout does not hold, keep the last index's rows; both are counted."
+],["docs/formats.csv","docs/routes-routes.csv"],[]],
+
+["comment","pages that take a record's name, as format-id.js has it",[],[]],
+
+["docstring","format id -> (page, the mark and parameter its address goes after)",[],[]],
+
+["comment","outside a sparse checkout",[],[]],
+
+["comment","not JSON, so no page opens it",[],[]],
+
+["comment","One filling a line, so a commit's diff is the fillings that changed.",[],[]]
+]],
 ["python/glossary-stats.py",[
 ["header",[
 "Measure how the estate's prose uses each glossary term, and propose new ones.",
@@ -184988,6 +185080,10 @@
 
 ["comment","This script is also distributed alone. Keep mixed-layout lookup local.",[],[]],
 
+["comment","What this tells a session to do is in showing-strings.csv beside it.",[],[]],
+
+["comment","A copy of this script fetched alone has neither the file nor its reader.",[],[]],
+
 ["comment",[
 "A lib file this many pages load says little about any one of them. Borrowed",
 "from lib/kits/route-activity.js, which draws the same line for the same",
@@ -185021,6 +185117,8 @@
 "A git command exited non-zero, carrying stderr so a caller can name the",
 "remedy rather than guess at one."
 ],[],[]],
+
+["docstring","The first of `names`, and … where there are more.",[],[]],
 
 ["docstring",[
 "stdout, stripped. `check=True` raises instead of letting a failed command",
@@ -187257,6 +187355,11 @@
 "that holds no role files one without. Once filed, `proposition role` alone changes it."
 ],["docs/envelopes/doc-release.md","skills/documentation/SKILL.md","docs/doc-versions.csv"],[]],
 
+["comment",[
+"What this tells a session to do is in doc-hold-strings.csv beside it. A rule a",
+"draft breaks, what a command takes and what was done are said here."
+],[],[]],
+
 ["comment","written; \"doc-hold/1\" is read as the same format",[],[]],
 
 ["comment","read order: the first holding an id wins",[],[]],
@@ -189045,6 +189148,51 @@
 
 ["docstring","Keep that `hook` failed with `error`. Never raises.",[],[]]
 ]],
+["skills/hooks/hook_strings.py",[
+["header",[
+"The words the hooks and some scripts send a session, kept beside them in",
+"*-strings.csv: key, the case that sends it, text. A blank in braces is filled by",
+"the code that asks. A hook with more than two instructions has a file of its",
+"own; the rest share hook-strings.csv. A hook that prints from the shell reads the",
+"same files through hook_strings.sh. A script has a file of its own beside it.",
+"",
+"    wording = hook_strings.read(\"idle-prod-strings.csv\")       in a hook",
+"    wording(\"early\").format(d=5)",
+"    wording = hook_strings.beside(__file__)                    in a script",
+"    wording(\"clear\", paths=\"`lib/`\")",
+"",
+"The file is read at the first key asked for, so a hook with nothing to say does",
+"not open it. A hook that informs asks through read, which raises where the words",
+"cannot be read, and the hook then stays silent. A hook that refuses an action",
+"asks through refusal, which never raises, so the action is still refused, in one",
+"plain line that names the key and the file. A script asks through beside, which",
+"never raises either, so it still reports or refuses.",
+"",
+"node/test/hook-strings.test.mjs names a missing key, a row that nothing asks",
+"for, and a blank a script leaves unfilled, and holds each refusal without its",
+"file."
+],[],[]],
+
+["docstring","wording(key): the text under `key` in the strings file `name`.",[],[]],
+
+["docstring",[
+"The text under `key` with its blanks filled, or \"\" where it cannot be",
+"had. A text asked for with no blanks is returned as it stands, braces",
+"included."
+],[],[]],
+
+["docstring",[
+"The text under `key` in the strings file `name` with its blanks filled,",
+"or a plain line in its place."
+],[],[]],
+
+["docstring",[
+"wording(key, blank=value, ...) for the script at the path `script`: the",
+"text under `key` in <its name>-strings.csv beside it with its blanks",
+"filled, or a plain line in its place. A list fills its blank as its items",
+"with a comma between them."
+],[],[]]
+]],
 ["skills/hooks/idle-prod.py",[
 ["header",[
 "UserPromptSubmit, and PostToolUse on send_later, on update_trigger and on",
@@ -189235,6 +189383,8 @@
 "blocks a prompt or a tool."
 ],["docs/environment/container.md"],[]],
 
+["comment","for a caller that loads this file by path",[],[]],
+
 ["comment","context tokens below which no idle prod follows the action recap",[],[]],
 
 ["comment","minutes from a session's last response to its action recap",[],[]],
@@ -189263,18 +189413,7 @@
 "`check-in` is the old mark."
 ],[],[]],
 
-["comment",[
-"Every word the hook sends a session is a row of idle-prod-strings.csv, beside",
-"this file, under a key; wording(key) returns it. A blank in braces is filled by",
-"the code below. The file is read once, at import; where it cannot be read the",
-"table is empty, and the KeyError the first lookup raises leaves the hook",
-"silent, as any failure does. Under the tests a missing key fails the case and",
-"names the key."
-],[],[]],
-
-["docstring","The rows of `path` as {key: text}, or {} where it cannot be read.",[],[]],
-
-["docstring","The registry's string under `key`.",[],[]],
+["comment","Every word the hook sends a session is a row of idle-prod-strings.csv.",[],[]],
 
 ["docstring","The message a session sends itself, under the id `stamp`.",[],[]],
 
@@ -189793,6 +189932,8 @@
 "not there, or holds nothing to read, exits 2: nothing was checked."
 ],[],[]],
 
+["comment","for a caller that loads this file by path",[],[]],
+
 ["comment",[
 "The sizes rule 3 names. Held to the skill's text by",
 "node/test/reading-column.test.mjs."
@@ -190040,6 +190181,8 @@
 "Silent and exit 0 on anything else: an unparseable payload, no session id, or",
 "any failure along the way. It never blocks a prompt."
 ],["docs/CONVERSATION.md"],[]],
+
+["comment","for a caller that loads this file by path",[],[]],
 
 ["comment","The owner's time zone, the one setting the printed time reads.",[],[]],
 
@@ -190404,7 +190547,7 @@
 "manifest on GitHub's main and refuses a session that holds none. Without",
 "--brief it prints what the brief of the role's state covers, for the model to",
 "write to a file. With --brief it composes the hand-off prompt from that file",
-"(PROMPT below is the fixed part), writes it beside the brief as",
+"(the row `prompt` is the fixed part), writes it beside the brief as",
 "hand-off-<role>-<day>.md, and prints the steps left to the model: renaming its",
 "own session \"<title> - retired <day>\", the title take gives a previous holder;",
 "stopping its idle prod and pull request events; giving the owner the prompt with",
@@ -190425,6 +190568,8 @@
 "Exit 0 on a pass, a hand-off, a dry run, or a session that already holds the role; 2 on a",
 "refusal or an unknown role; 1 where the manifest could not be read or written."
 ],[],[]],
+
+["comment","for a caller that loads this file by path",[],[]],
 
 ["docstring","The command is not carried out, for a reason the caller can act on.",[],[]],
 
@@ -190516,12 +190661,12 @@
 "and take the role whose title the session carries, unless it has a parent."
 ],[],[]],
 
-["comment",[
-"The hand-off prompt's fixed part. The new session's plugin sits under a folder",
-"named for its version, which this session cannot know, so the command finds it."
-],[],[]],
+["docstring","The holder's side of a pass that starts from it.",[],[]],
 
-["docstring","The holder's side of a pass that starts from it.",[],[]]
+["comment",[
+"The new session's plugin sits under a folder named for its version, which",
+"this session cannot know, so the command in the prompt finds it."
+],[],[]]
 ]],
 ["skills/hooks/standing-sessions.py",[
 ["header",[
@@ -190597,6 +190742,8 @@
 "entry's `name` or `label`, in any case and without its accents. Exit 2 when no",
 "standing session has it. python/cite.py loads this file for the same rows."
 ],[],[]],
+
+["comment","for a caller that loads this file by path",[],[]],
 
 ["comment","seconds the hook gives GitHub; hooks.json stops it at 5",[],[]],
 
@@ -190913,6 +191060,8 @@
 ["comment","Read from the lists, so after they are drawn.",[],[]]
 ]],
 ["skills/in-flight/in-flight.py",[
+["comment","Fetched alone, by a session without the plugin.",[],[]],
+
 ["comment","A claim's mark in the report: a tracker task's ticket, an inquiry's compass.",[],[]],
 
 ["docstring","A git command whose answer the report rests on failed; why, in git's words.",[],[]],
@@ -192199,6 +192348,13 @@
 "writes land on origin/main by git plumbing, so the checkout may sit on any branch."
 ],["docs/envelopes/user-call.md","skills/user-calls/SKILL.md"],[]],
 
+["comment",[
+"What this tells a session or the critic to do is in user-call-strings.csv",
+"beside it. A rule a call breaks and what a flag takes are said here."
+],[],[]],
+
+["comment","Fetched alone, by a session without the plugin.",[],[]],
+
 ["comment","What an edit's note says it is for: the text is wrong, or it reads poorly.",[],[]],
 
 ["comment",[
@@ -192206,13 +192362,11 @@
 "can name as a task link or wait on."
 ],[],[]],
 
-["comment",[
-"Tracker tasks were retired on 2026-12-09 in favor of inquiry records. Calls",
-"filed before then keep their task links and waits; a call filed now names",
-"the inquiry record it answers in inquiry_record instead."
+["docstring",[
+"The task paths a call names, as a material or in depends_on. Tracker",
+"tasks were retired on 2026-12-09 in favor of inquiry records: calls filed",
+"before then keep their task links and waits, and `add` refuses new ones."
 ],[],[]],
-
-["docstring","The task paths a call names, as a material or in depends_on.",[],[]],
 
 ["comment","41-2, the second document of proposition 41",[],[]],
 

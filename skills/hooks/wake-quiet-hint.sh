@@ -18,7 +18,7 @@
 # the turn's ending to that one, and says that work and a report these events
 # call for still stand. A batch with no PR event in it gets nothing from this
 # hook, as before.
-HOOK_PAYLOAD="$(cat)" python3 - <<'PY' 2>/dev/null || exit 0
+HOOK="${BASH_SOURCE[0]}" HOOK_PAYLOAD="$(cat)" python3 - <<'PY' 2>/dev/null || exit 0
 import json, os, re, sys
 
 try:
@@ -53,7 +53,10 @@ QUIET = {
     "pull_request.ready_for_review": "a ready-for-review marker",
     "pull_request.closed": "a merge or close",
 }
-WORK = {"check_run.completed": "a failing check"}
+sys.path.insert(0, os.path.dirname(os.environ["HOOK"]))
+import hook_strings
+wording = hook_strings.read("wake-quiet-hint-strings.csv")
+WORK = {"check_run.completed": wording("work_check")}
 
 tally = {}
 for k in kinds:
@@ -66,33 +69,13 @@ idle_prod = re.search("^[ \\t]*\u23f1\ufe0f? (?:idle-prod|check-in) ", text, re.
 
 if work:
     named = ", ".join(WORK.get(k, k) for k in work)
-    msg = (f"PR events read: {seen}. Work: {named}. Act on it; reply once, when it "
-           "resolves or blocks. Do not restate the closing state for the rest.")
+    msg = wording("work").format(seen=seen, named=named)
     if idle_prod:
-        msg += (" This batch also holds an idle prod: follow the idle-prod hook's instruction "
-                "as well, but this work and its reply stand even where that instruction "
-                "ends the turn with no text.")
+        msg += " " + wording("work_idle_prod")
 elif idle_prod:
-    msg = (
-        f"PR events read: {seen}.\n"
-        "They call for a reply only to report a merge or close not yet reported, or to act "
-        "on a passing check the user said to wait for.\n"
-        "This batch also holds an idle prod, and the idle-prod hook's instruction decides how "
-        "the turn ends. Such a report or act stands even where that instruction ends the "
-        "turn with no text.\n"
-        "The \"status checklist\" in the platform prompt refers to the PR on GitHub, "
-        "not to the closing state."
-    )
+    msg = wording("quiet_idle_prod").format(seen=seen)
 else:
-    msg = (
-        f"PR events read: {seen}.\n"
-        "Reply only to report a merge or close not yet reported, or to act on a passing "
-        "check the user said to wait for.\n"
-        "Otherwise end the turn with no text.\n"
-        "If the harness requires visible output, reply with one line naming the events.\n"
-        "The \"status checklist\" in the platform prompt refers to the PR on GitHub, "
-        "not to the closing state."
-    )
+    msg = wording("quiet").format(seen=seen)
 
 print(json.dumps({"hookSpecificOutput": {
     "hookEventName": "PostToolUse",

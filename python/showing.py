@@ -119,6 +119,16 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# What this tells a session to do is in showing-strings.csv beside it.
+sys.path.append(str(ROOT / "skills/hooks"))
+try:
+    import hook_strings
+    wording = hook_strings.beside(__file__)
+except ImportError:
+    # A copy of this script fetched alone has neither the file nor its reader.
+    def wording(key, /, **_):
+        return f"{key}: this copy came without showing-strings.csv, which holds its words in web-tools."
+
 # A lib file this many pages load says little about any one of them. Borrowed
 # from lib/kits/route-activity.js, which draws the same line for the same
 # reason: the file is still reported everywhere it belongs, it just stops being
@@ -159,6 +169,11 @@ class GitFailed(RuntimeError):
     def __init__(self, args, err):
         self.args, self.err = list(args), err
         super().__init__(" ".join(args) + ": " + (err or "exited non-zero"))
+
+
+def few(names, most=4):
+    """The first of `names`, and … where there are more."""
+    return ", ".join(names[:most]) + ("…" if len(names) > most else "")
 
 
 def sh(*args, cwd=None, check=False):
@@ -260,10 +275,7 @@ def diff_remedy(exc, base, ref):
     measured 300+ files against a nine-file branch (2026-09-03)."""
     shallow = sh("git", "rev-parse", "--is-shallow-repository") == "true"
     if shallow and "merge base" in exc.err.lower():
-        return ("this clone is SHALLOW, so " + base + " and " + ref + " share no ancestor "
-                "inside the graft boundary and `" + base + "..." + ref + "` has no merge base. "
-                "Run `git fetch --unshallow origin` (about 20s) and re-run. Not the two-dot "
-                "form: on a shallow clone it compares two grafted tips and names most of the repo.")
+        return wording("clone_shallow", base=base, ref=ref)
     return "git could not read the diff, so the file list is unknown: " + (exc.err or "non-zero exit")
 
 
@@ -581,8 +593,7 @@ def level_with_main(plan, b):
 def overlay_why(plan, n):
     short = plan["base_sha"][:7]
     gen = (f" The {len(plan['regenerated'])} generated file(s) the branch also changed ("
-           + ", ".join(plan["regenerated"][:3]) + ("…" if len(plan["regenerated"]) > 3 else "")
-           + ") are read at main: a merge regenerates them rather than taking either copy.") if plan.get("regenerated") else ""
+           + few(plan["regenerated"], 3) + ") are read at main: a merge regenerates them rather than taking either copy.") if plan.get("regenerated") else ""
     if plan["behind"]:
         return (f"Main at {short}, with this branch's {n} changed file(s) read at the branch's commit over it. "
                 f"The branch is {plan['behind']} commit(s) behind main, main has changed none of those files since "
@@ -594,13 +605,9 @@ def overlay_refusal(plan):
     if not plan["known"]:
         return "the branch point could not be read (a shallow clone?), so whether an overlay is the merge is unknown: this links the branch as it stands."
     if plan["removed"]:
-        return ("the branch deletes or renames " + ", ".join(plan["removed"][:4]) + ("…" if len(plan["removed"]) > 4 else "")
+        return ("the branch deletes or renames " + few(plan["removed"])
                 + ", which an overlay cannot remove from main: this links the branch as it stands, which is not the merge either if it lags main.")
-    return (f"main has changed {len(plan['overlap'])} of this branch's files since it branched ("
-            + ", ".join(plan["overlap"][:4]) + ("…" if len(plan["overlap"]) > 4 else "")
-            + "), and an overlay replaces whole files, so it would drop main's edits to them; the branch as it stands, "
-            f"{plan['behind']} commit(s) behind, lacks main's other changes. Neither link shows the merge: merge main into "
-            "the branch, push, and re-run. This links the branch as it stands.")
+    return wording("main_changed_too", n=len(plan["overlap"]), files=few(plan["overlap"]), behind=plan["behind"])
 
 
 def top_level_hits(text):
@@ -700,7 +707,7 @@ def pick(paths, base, ref, use_git=True, diff=None, at="", query="", overlay=Non
     # the branch's library, because toss-render hands the framed page its ref.
     if b["lib"] or b["dist"]:
         if b["lib"] and not b["dist"]:
-            warn.append("lib/ changed but no dist/ bundle did: a page on the pre-build loads dist/app.js (the app) or dist/web-tools.js (elsewhere) at the link's commit, so run `npm run build:lib` and `npm run build:app` and commit, or the link serves the old bundle.")
+            warn.append(wording("bundle_stale"))
         rts = routes_for(b["lib"])
         direct = set()
         for p in b["lib"]:
@@ -716,9 +723,7 @@ def pick(paths, base, ref, use_git=True, diff=None, at="", query="", overlay=Non
         if keys:
             subjects.append(("app/index.html", keys[0] if len(keys) == 1 else None, "declared route"))
             if len(keys) > 1:
-                warn.append("the file carries " + str(len(keys)) + " routes ("
-                            + ", ".join(keys[:6]) + ("…" if len(keys) > 6 else "")
-                            + "), so it dates none of them on its own: open the one you changed.")
+                warn.append(wording("routes_several", n=len(keys), routes=few(keys, 6)))
         # The renderer loads the FAB like a page, but a toss cannot render the
         # renderer (the renderer case), and any other page shows its FAB under ?top.
         direct.discard("pages/toss-render.html")
@@ -777,10 +782,7 @@ def pick(paths, base, ref, use_git=True, diff=None, at="", query="", overlay=Non
     if use_git and not paths:
         waiting = uncommitted()
         if waiting:
-            warn.append("nothing is committed against " + base + " yet, but " + str(len(waiting))
-                        + " file(s) are staged or modified ("
-                        + ", ".join(waiting[:4]) + ("…" if len(waiting) > 4 else "")
-                        + "): this reads COMMITS, so commit and re-run, or pass --files.")
+            warn.append(wording("nothing_committed", base=base, n=len(waiting), files=few(waiting)))
             why.append("no committed change to show yet.")
             return decision("none-yet", [], sha, slug, hosted, why, warn, facts, at, query)
     why.append("nothing that renders changed.")
@@ -822,15 +824,12 @@ def pick_framed(paths, fr, base, sha, slug, hosted, warn, use_git, at="", query=
         why.append("an HTML file outside the app changed, so it is tossed on its own.")
     for p in loose:
         subjects.append((p, None))
-        warn.append(p + " is not declared under showing.views or the app's folder, so it is "
-                    "tossed on its own: if the app frames it, declare it and re-run.")
+        warn.append(wording("page_undeclared", page=p))
     if not subjects:
         if use_git and not paths:
             waiting = uncommitted()
             if waiting:
-                warn.append("nothing is committed against " + base + " yet, but " + str(len(waiting))
-                            + " file(s) are staged or modified (" + ", ".join(waiting[:4])
-                            + ("…" if len(waiting) > 4 else "") + "): this reads COMMITS, so commit and re-run, or pass --files.")
+                warn.append(wording("nothing_committed", base=base, n=len(waiting), files=few(waiting)))
                 why.append("no committed change to show yet.")
                 return decision("none-yet", [], sha, slug, hosted, why, warn,
                         {"branch": "", "pushed": True}, at, query)
@@ -1111,9 +1110,7 @@ def with_documents(d, paths, at="", query=""):
     shown, rest = docs[:DOC_CAP], docs[DOC_CAP:]
     warn = d.get("warnings", [])
     if rest:
-        warn.append(f"{len(rest)} more changed document(s) are not linked ("
-                    + ", ".join(rest[:4]) + ("…" if len(rest) > 4 else "")
-                    + "): pass --path <path> to link one.")
+        warn.append(wording("documents_left_out", n=len(rest), files=few(rest)))
     if d["mechanism"] == "none-needed":
         return decision("data", [(p, None) for p in shown], d["sha"], d["repo"], hosted_ok(),
                         ["only documents or data changed, and the toss shows them through its data route "
@@ -1200,12 +1197,11 @@ def look_hints(subjects, at, warn):
                 try:
                     steps = ll.decode(asked["steps"])
                 except Exception:
-                    warn.append(f"the look link's steps= cannot be read; make it with {look_cmd()} make {p} --steps '<json>'.")
+                    warn.append(wording("look_steps_unreadable", look=look_cmd(), page=p))
                     continue
             for miss in ll.asked(info, show=asked.get("show"), tap=asked.get("tap"),
                                  walkthrough=asked.get("walkthrough"), steps=steps):
-                warn.append(f"look link on {p}: {miss}, so the reader would get a \"not on this page\" card. "
-                            f"Its anchors: {look_cmd()} anchors {p}")
+                warn.append(wording("look_anchor_missing", page=p, miss=miss, look=look_cmd()))
         elif info["names"] or info["prefixes"] or info["walkthroughs"]:
             # Only a page that declares anchors gets the hint: every page that
             # boots the loader takes look links, and a hint on all of them
@@ -1230,12 +1226,7 @@ def decision(case, subjects, sha, slug, hosted, why, warn, facts, at="", query="
     if not at and case != "renderer":
         needs = [p for p, _ in subjects if routes_on_hash(p)]
         if needs:
-            warn.append("these route on their own location.hash, so a link with no address opens "
-                        "whatever they default to, which for a form-first page is the empty form ("
-                        + ", ".join(needs[:4]) + ("…" if len(needs) > 4 else "")
-                        + "): pass --at '<fragment>' to put an address on the link, e.g. "
-                        "--at 'gh=owner/repo&pr=12' or --at 'id=2bf8fcae'. A page that routes "
-                        "on a ?query instead takes --query 'view=sessions'.")
+            warn.append(wording("address_missing", pages=few(needs)))
     links = [{"page": p, "view": v, "url": address(case, p, sha, slug, v, at, query, entries, page_ref, inner)} for p, v in subjects]
     look = look_hints(subjects, at, warn)
     # A link names its row of docs/showing-mechanisms.csv and, for a toss, its
@@ -1259,9 +1250,7 @@ def warn_cap(d):
     warn[:] = [w for w in warn if CAP_WARNING not in w]
     over = [l for l in d.get("links", []) if len(l["url"]) >= MCP_URL_CAP]
     if over:
-        warn.append(f"{len(over)}{CAP_WARNING}: fine in chat, literal text in an "
-                    "MCP-written PR body or comment. There, drop the link to the chat caption "
-                    "(CONVERSATION.md's shortening ladder) rather than trimming the address by hand.")
+        warn.append(f"{len(over)}{CAP_WARNING}: " + wording("link_long"))
     return d
 
 
@@ -1275,8 +1264,7 @@ def lines(d):
         # The loudest case in the file, and deliberately not phrased as an
         # answer. "No render link" is what this used to print when the diff
         # failed, and it is indistinguishable from a real verdict.
-        out.append("CANNOT TELL: the file list could not be read, so this is NOT "
-                   "a \"nothing changed\" answer. Fix the read below and re-run.")
+        out.append("CANNOT TELL: " + wording("diff_unread"))
     elif d["mechanism"] == "none-needed":
         out.append("No render link: " + " ".join(d["why"]))
     else:
@@ -1290,15 +1278,13 @@ def lines(d):
         out.append("why: " + " ".join(d["why"]))
         if d.get("carried"):
             out.append(f"({len(d['carried'])} more pages import the pre-build, so they LOAD the change "
-                       "without rendering it: " + ", ".join(d["carried"][:4])
-                       + ("…" if len(d["carried"]) > 4 else "") + ")")
+                       "without rendering it: " + few(d["carried"]) + ")")
         for h in d.get("look", []):
             more = [f"+{h['more']} more"] if h["more"] else []
             named = h["anchors"] + more + [x + "*" for x in h["prefixes"]]
             walkthroughs = f"; walkthroughs: {', '.join(h['walkthroughs'])}" if h["walkthroughs"] else ""
             make = f"{look_cmd()} make {h['page']} --show <anchor> --say '<why>'"
-            out.append(f"look: {h['page']} takes look links, so the link can land on the place you mean "
-                       f"(anchors: {', '.join(named)}{walkthroughs}). Rerun with --at \"$({make})\".")
+            out.append("look: " + wording("look_hint", page=h["page"], anchors=", ".join(named) + walkthroughs, make=make))
     gone = d.get("deleted", [])
     pages = [p for p in gone if p.endswith((".html", ".htm"))]
     for kind, some in (("No render link: the branch deletes ", pages),
@@ -1320,8 +1306,7 @@ def lines(d):
 def host_refs(d, refs, query):
     warn = d.setdefault("warnings", [])
     if "refs=" in (query or ""):
-        warn.append("--query carries refs=, which reaches the framed page and not the renderer, so "
-                    "the selection is ignored: pass it as --refs owner/repo@ref instead.")
+        warn.append(wording("refs_misplaced"))
     if not refs:
         return d
     sel = "&".join("refs=" + r for r in refs)
