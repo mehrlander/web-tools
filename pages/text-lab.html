@@ -1501,7 +1501,8 @@
       <div x-show="!guideHtml" class="py-24 text-center">
         <span class="loading loading-dots loading-md opacity-60"></span>
       </div>
-      <div :class="guideClass" x-html="guideHtml"></div>
+      <!-- On a phone a row stacks under its first cell, so no column is off the side. -->
+      <div :class="guideClass" class="[&_table]:!text-sm max-sm:[&_:is(table,tbody,tr,td)]:!block max-sm:[&_thead]:!hidden max-sm:[&_tr]:!py-2 max-sm:[&_td]:!border-0 max-sm:[&_tr]:!border-b max-sm:[&_tr]:!border-base-300 max-sm:[&_td]:!px-0 max-sm:[&_td]:!py-0.5 max-sm:[&_td:first-child]:!font-semibold" x-html="guideHtml"></div>
     </section>
 
     <!-- ── resources ──────────────────────────────────────────────────────

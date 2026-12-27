@@ -95,7 +95,7 @@
     if (m) return { a: null, b: null, total: +m[2], text: (m[1] ? '~' : '') + m[2] };
     return null;
   }
-  const warns = notes => /collide|collision|live sense/i.test(strip(notes));
+  const warns = notes => /collide|collision|live sense|already (?:use|mean)|uses it for/i.test(strip(notes));
   // The notes without the "N / M." count, which the page draws as labelled figures.
   const uncount = notes => String(notes || '').replace(/^\s*\d+(?:\s*\/\s*\d+)+\.?\s*/, '').trim();
   // The repositories the counts run over, read from the Candidates note: a
@@ -274,8 +274,10 @@
   // A field's short name: the table's, else the heading cut to its head words.
   const shortName = n => {
     let t = strip(n).replace(/\s*\([^)]*\)/g, '');
-    if (t.includes(':')) t = t.split(':').pop();
-    t = t.split(/,|\s+and\s+/)[0].trim().replace(/^the\s+/i, '').split(/\s+/).slice(0, 2).join(' ');
+    // "Fieldwork: archaeology, geology" names itself before the colon; one word after it names it better.
+    if (t.includes(':')) { const [a, b] = t.split(':'); t = b.includes(',') ? a : b; }
+    t = t.split(',')[0].trim().replace(/^the\s+/i, '');
+    if (t.length > 24) t = t.split(/\s+and\s+/)[0].split(/\s+/).slice(0, 2).join(' ');
     return t.replace(/^./, c => c.toUpperCase());
   };
   const INK = '#334155', QUIET = '#94a3b8', AXIS = '#475569';
@@ -299,6 +301,7 @@
         this.words = this.mkWords();
         this.bank = parseBank(this.md);
         if (p('bank')) { const b = window.RepoAddress.parse(p('bank')); if (b) { this.bankSrc = b; this.bank = parseBank(await this.read(b, p('bank'))); } }
+        if (!this.bank.length) { this.views = this.views.filter(v => v[0] !== 'bank'); if (this.view === 'bank') this.view = 'cloud'; }
         if (p('plot') === 'scatter') this.layout = 'scatter'; if (this.measure(p('x'))) this.xm = p('x'); if (this.measure(p('y'))) this.ym = p('y'); if (p('size') === '0') this.sized = false;
         document.title = this.short + ' · naming study';
       } catch (e) { this.err = e.message; }
@@ -494,7 +497,7 @@
     plot() { return this.layout === 'scatter' ? this.scatter() : this.swarm(); },
     swarm() {
       const W = this.w, H = Math.max(this.h, 320), vert = W < 640;
-      const lane = 26, pad = 3;
+      const lane = !vert && this.words.some(w => !w.c.count) ? 150 : 26, pad = 3;
       // The value axis: along x on a wide screen, along y on a phone (below the floating controls).
       const m = vert ? { a0: 50 + lane, a1: H - 14, c0: 46, c1: W - 8 } : { a0: 52 + lane, a1: W - 18, c0: 58, c1: H - 46 };
       const sc = this.scale(this.MX, m.a0, m.a1), V = w => sc.pos(w) ?? m.a0 - lane / 2 - 2;
@@ -639,7 +642,9 @@
         hitC.setAttribute('r', plot && it.dot ? 11 : 0);
         const hue = this.hue(c.c.field);
         dot.setAttribute('fill', hue); dot.setAttribute('stroke', '#fff'); dot.setAttribute('stroke-width', 1);
-        tx.setAttribute('fill', plot ? INK : hue);
+        // A word the study did not count is an outline: its size says nothing.
+        const hollow = !c.c.count, ink = plot ? INK : hue;
+        tx.setAttribute('fill', hollow ? 'var(--color-base-100)' : ink); tx.setAttribute('stroke', hollow ? ink : 'none'); tx.setAttribute('stroke-width', it.fs > 26 ? 1.5 : 1); tx.setAttribute('paint-order', 'stroke');
         // Collision: a red underline, stronger the more places the clashing sense lives.
         wn.style.display = c.warn ? '' : 'none';
         if (c.warn) for (const [k, v] of Object.entries({ x: -it.tw / 2, y: it.fs * .5, width: it.tw, height: Math.max(2, it.fs * .05), opacity: Math.max(.5, this.heat(c)) })) wn.setAttribute(k, v);
@@ -764,12 +769,12 @@
       </template>
       <!-- The key to size and to the underline, read before the words. -->
       <span class="max-sm:hidden ml-auto flex shrink-0 items-center gap-4 pl-4 text-sm text-base-content/70" data-at="key">
-        <span x-show="view === 'cloud' || (layout === 'swarm' && sized)" class="inline-flex items-baseline gap-1.5 tabular-nums"><span class="font-serif text-2xl leading-none">A</span><span>0</span><i class="ph ph-arrow-right self-center"></i><span class="font-serif text-sm leading-none">A</span><span x-text="plural(maxCount, 'file')"></span></span>
+        <span x-show="view === 'cloud' || (layout === 'swarm' && sized)" class="inline-flex items-baseline gap-1.5 tabular-nums"><span class="font-serif text-2xl leading-none">A</span><span>0</span><i class="ph ph-arrow-right self-center"></i><span class="font-serif text-sm leading-none">A</span><span x-text="plural(maxCount, 'file') + (S && S.countLabels.filter(Boolean).length ? ' in ' + S.countLabels.filter(Boolean).join(' + ') : '')"></span><span x-show="words.some(w => !w.c.count)" class="ml-3 inline-flex items-baseline gap-1.5"><span class="font-serif text-2xl leading-none text-transparent [-webkit-text-stroke:1px_#334155]">A</span>not counted</span></span>
         <span x-show="words.some(w => w.warn)"><span class="underline decoration-error decoration-2 underline-offset-4">word</span> already in use</span>
       </span>
     </div>
     <div class="sm:hidden flex flex-wrap items-center gap-x-4 px-4 pb-1.5 text-sm text-base-content/70">
-        <span x-show="view === 'cloud' || (layout === 'swarm' && sized)" class="inline-flex items-baseline gap-1.5 tabular-nums"><span class="font-serif text-2xl leading-none">A</span><span>0</span><i class="ph ph-arrow-right self-center"></i><span class="font-serif text-sm leading-none">A</span><span x-text="plural(maxCount, 'file')"></span></span>
+        <span x-show="view === 'cloud' || (layout === 'swarm' && sized)" class="inline-flex items-baseline gap-1.5 tabular-nums"><span class="font-serif text-2xl leading-none">A</span><span>0</span><i class="ph ph-arrow-right self-center"></i><span class="font-serif text-sm leading-none">A</span><span x-text="plural(maxCount, 'file') + (S && S.countLabels.filter(Boolean).length ? ' in ' + S.countLabels.filter(Boolean).join(' + ') : '')"></span><span x-show="words.some(w => !w.c.count)" class="ml-3 inline-flex items-baseline gap-1.5"><span class="font-serif text-2xl leading-none text-transparent [-webkit-text-stroke:1px_#334155]">A</span>not counted</span></span>
         <span x-show="words.some(w => w.warn)"><span class="underline decoration-error decoration-2 underline-offset-4">word</span> already in use</span>
     </div>
   </div>
