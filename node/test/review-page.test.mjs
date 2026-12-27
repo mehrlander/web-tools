@@ -254,14 +254,14 @@ test('a slow comparison does not fill the one opened after it, nor the empty for
     app().setHash({ repo: 'acme/tools', ref: 'quick', base: 'main' });
     await until(() => app().head === 'quick' && app().files.length, 'the second');
     for (const go of waiting.splice(0)) go();
-    await tick(4);
+    await tick();
     assert.deepEqual([app().head, [...app().files].map(f => f.path), app().loading], ['quick', ['quick.js'], false]);
     app().setHash({ repo: 'acme/tools', ref: 'slow', base: 'main' });
     await until(() => waiting.length, 'the comparison to be asked for');
     app().reset();
     await until(() => app().mode === 'empty', 'the form');
     for (const go of waiting.splice(0)) go();
-    await tick(4);
+    await tick();
     assert.deepEqual([app().mode, app().files.length], ['empty', 0]);
   } finally { gh.answers['compare/*'] = answers; }
 });
