@@ -30666,7 +30666,7 @@ function registerMapComponents() {\n\
 \n\
 \n\
 \n\
-            <div x-show=\"componentsReg && componentRows.length\" data-components-root data-pattern=\"linked-swiper\" data-at=\"component-strip\"\n\
+            <div x-show=\"componentsReg && componentRows.length\" data-components-root data-pattern=\"linked-swiper\" data-at=\"component-strip\" @click=\"componentClick($event, $el)\"\n\
                  x-effect=\"mapTab === 'components' && componentRows.length && (patThumbs, patMarks, patErr, patReg, componentShots, componentKind, componentFilter, componentPane, componentDemoAt, $nextTick(() => componentMount($el)))\">\n\
               <div data-components-list role=\"listbox\" aria-label=\"Components\" data-slot=\"list\" data-part=\"list\">\n\
                 <div class=\"sticky top-0 z-10 flex justify-end gap-2 bg-base-200 px-2.5 py-0.5 text-sm text-base-content/70\" aria-hidden=\"true\"><span class=\"px-1.5\">pages</span><span class=\"w-[5.875rem] text-right\">lines</span></div>\n\
@@ -31323,8 +31323,7 @@ function registerMapComponents() {\n\
           this._compShown = pick;\n\
           this.componentSel = pick;\n\
         }\n\
-        const fresh = !this.stripAt(root);\n\
-        const sw = await this.strip(root, { sel: 'componentSel', rows, id: c => c.path, floor: 360, name: c => ({ title: c.name }),\n\
+        await this.strip(root, { sel: 'componentSel', rows, id: c => c.path, floor: 360, name: c => ({ title: c.name }),\n\
           head: ({ i, n, tight }) => rows()[i] ? this.componentHead(rows()[i], i, n, tight) : '',\n\
           card: c => this.componentCard(c), drawn: () => this.queueComponentFrames(),\n\
           picked: (id, via) => {\n\
@@ -31336,7 +31335,6 @@ function registerMapComponents() {\n\
             if (via !== 'deck') deck?.deck.go(rows().findIndex(c => c.path === id), 'instant');\n\
           },\n\
           noun: 'component', splitter: 'map-components', listMax: 'max-h-[24vh]', deck: () => this.componentDeck(root) });\n\
-        if (sw && fresh) root.addEventListener('click', e => this.componentClick(e, root));\n\
         this.queueComponentFrames();\n\
       },\n\
  \n\

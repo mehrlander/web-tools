@@ -264,6 +264,25 @@ test('a component is reached by its address, from the component it sits in, and 
   m.done();
 });
 
+test('a tap on a chip is heard once, though the page tables arrive while the list waits for its frame', async () => {
+  const frame = window.requestAnimationFrame;
+  window.requestAnimationFrame = globalThis.requestAnimationFrame = (f) => setTimeout(f, 150);
+  let m;
+  try {
+    m = await components();
+    await m.picked(board);
+    await until(() => m.part.patReg, 'the page tables');
+    await new Promise((r) => setTimeout(r, 400));
+  } finally { window.requestAnimationFrame = globalThis.requestAnimationFrame = frame; }
+  const own = window.Alpine.raw(m.part.$root._x_dataStack[0]), was = own.componentClick;
+  let taps = 0;
+  own.componentClick = function (...a) { taps++; return was.apply(this, a); };
+  (await until(() => m.card(board).querySelector('[data-comp-def]'), 'a chip')).click();
+  assert.equal(taps, 1);
+  await until(m.panel, 'its definition');
+  m.done();
+});
+
 test('the Gallery pane draws the shots that hold a component, how much of each it covers, and why the others do not', async () => {
   const m = await components({ ctx: { component: 'picker' }, files: PLACED, token: true });
   await m.picked(picker);
