@@ -101436,7 +101436,7 @@
 
 ["comment",[
 "Seeds: the loader's own boot (gh-boot.js reads its BOOT manifest and the FAB",
-"block), the six kits the whole-library boot puts ahead of the components",
+"block), the kits the whole-library boot puts ahead of the components",
 "because a component reads them at init, and the page itself."
 ],[],[]],
 
@@ -101499,11 +101499,7 @@
 "Register all components, then boot Alpine (alpine-bundle.js last — it fires",
 "alpine:init, which runs every component's registration handler).",
 "",
-"kits/url-params.js and kits/repo-address.js go FIRST, ahead of the",
-"components. They are the kits a component reads at init: kits/stage-link.js delegates",
-"the fragment-first param read to one and the owner/repo[@ref]:path grammar to",
-"the other, and a page's own gh.load chain runs AFTER this import, so a",
-"component that read a stage link during init would find them undefined."
+"The kits a component reads at init go first (AHEAD, registrations.mjs)."
 ],[],[]],
 
 ["comment",[
@@ -101519,10 +101515,8 @@
 ],[],[]],
 
 ["comment",[
-"--check: compare instead of write, the same idiom pages-index uses. The",
-"commit hook is supposed to keep this file matching lib/, but a hook",
-"only runs where it is wired: a session whose project root sits above the repo",
-"never loads .claude/settings.json, and the staleness was silent. Emit is",
+"--check: compare instead of write, as pages-index does. A commit can miss the",
+"hook (derived-artifacts.test.mjs says how), so the suite runs this. Emit is",
 "deterministic, so comparing bytes is the whole test."
 ],[],[]]
 ]],
@@ -101658,7 +101652,10 @@
 "words, so only the indent of a comment on lines of its own goes."
 ],[],[]],
 
-["comment","LF whatever the checkout uses, so a bundle is the same bytes on every platform.",[],[]],
+["comment",[
+"LF whatever the checkout uses, so a bundle is the same bytes on every platform.",
+"A file's text with LF line ends, so a Windows checkout builds the same bytes."
+],[],[]],
 
 ["comment",[
 "A lib file as the bundles carry it: without the view-model literals",
@@ -101775,7 +101772,7 @@
 "questions this first cut answers provisionally.",
 "",
 "  node node/build/code-map.mjs            -> data/code-map/web-tools.json",
-"  node node/build/code-map.mjs --check    -> exit 1 if the payload is stale",
+"  node node/build/code-map.mjs --print    -> the same to stdout, nothing written",
 "",
 "EDGES are the two the app's pre-build walks (node/build/build-app.mjs):",
 "  loads   a string literal naming a lib file (gh.load, _selfLoad, a BOOT",
@@ -101818,11 +101815,8 @@
 "The sums stay out of this file: any change in lib/ would rewrite them, and two",
 "open pull requests would conflict.",
 "",
-"SIZES ARE ABOUT. Each file's lines, bytes, tests and bundle bytes are stored",
-"as counts.mjs stores a count: rounded, and moved only when more than a tenth",
-"off. An edit then seldom changes this file, two branches that edit one source",
-"merge, and a gzipped size that differs with Node's zlib does not count as",
-"stale.",
+"SIZES ARE EXACT: each file's lines, bytes, tests and bundle bytes. Only main",
+"writes this file, so two branches cannot conflict over them.",
 "",
 "LAYER is the folder, as docs/code-layers.md admits files: entry (the shell,",
 "app/index.html), component, kit, op, scaffolding (lib/ root).",
@@ -101867,7 +101861,8 @@
 "docs/harness.csv: one node per row, a family per folder (the row's layer),",
 "and a `calls` edge from each caller the registry names that is itself a",
 "file on the map. The render scenarios (node/render/scenarios/) are test",
-"drivers, one per page or view, and stay off the map."
+"drivers, one per page or view, and stay off the map.",
+"tracked, so a missing one is a fault and not an empty table"
 ],["docs/harness.csv"],[]],
 
 ["comment",[
@@ -101913,8 +101908,10 @@
 "rules before it that it depends on have finished, so a rule sees what they",
 "staged; a rule with no sources runs every time. When a command succeeds its",
 "outputs are staged. A check has no outputs, and its command's output is",
-"printed when the command exits nonzero. Nothing here blocks a commit: every",
-"failure is a warning and the exit code is 0.",
+"printed when the command exits nonzero. Nothing here blocks a commit: in the",
+"hook every failure is a warning and the exit code is 0. With --all, which a",
+"person or refresh-derived.yml runs, it is 1 when a rule that writes a file",
+"failed. A check that finds something is advice and never counts.",
 "",
 "WRITTEN ON MAIN. A rule whose `written` is main measures the whole tree, so",
 "two branches that share no source file would still both change its output. The",
@@ -101931,7 +101928,35 @@
 "order. Warnings print in file order."
 ],["docs/commit-rules.csv"],[]],
 
-["comment","Through a shell, so `npm` and a python3 shim resolve on Windows as they do in a terminal.",[],[]],
+["comment",[
+"What a git command printed. One that fails throws git's own words, since an",
+"empty answer would read as \"nothing\"; `quiet(result)` says which failures are",
+"an answer, and those give ''."
+],[],[]],
+
+["comment",[
+"The pending changes to files `specs` name, as [{ file, unstaged }]. -z, since",
+"git quotes a name with a space or an accent otherwise; a rename is followed",
+"by its old name."
+],[],[]],
+
+["comment",[
+"A generator that hangs would hold the commit with nothing on screen, so each",
+"has a limit, far above the slowest build. The command runs through a shell,",
+"so its whole group is ended, or the generator would live on and write later."
+],[],[]],
+
+["comment","it has ended",[],[]],
+
+["comment",[
+"Through a shell, so `npm` and a python3 shim resolve on Windows as they do in a terminal.",
+"`out` holds what it printed: a check's stdout and stderr, any other rule's stderr."
+],[],[]],
+
+["comment",[
+"The few lines of a failed command's stderr that say why: from its last error",
+"line on, or its last lines, without the stack."
+],[],[]],
 
 ["comment",[
 "Whether writing `out` can change a file the git pathspec `spec` names. A",
@@ -101975,6 +102000,13 @@
 ["comment","COMMIT_RULES_TIMES=1 prints each rule that ran and how long it took.",[],[]],
 
 ["comment",[
+"Runs the rules, prints the warnings, and returns how many rules that write a",
+"file did not."
+],[],[]],
+
+["comment","Files a rule read as they are on disk, and this commit does not hold so.",[],[]],
+
+["comment",[
 "npm adds node_modules/.bin to PATH and git does not, and checkout-setup can",
 "put a python3 shim there."
 ],[],[]],
@@ -101982,7 +102014,9 @@
 ["comment",[
 "Rules run at the same time, and only this process may take the index lock:",
 "a rule's own `git status` must not refresh the index while a stage runs."
-],[],[]]
+],[],[]],
+
+["comment","Each command has a process group of its own, which Ctrl-C does not reach.",[],[]]
 ]],
 ["node/build/commit-times.mjs",[
 ["header",[
@@ -102030,6 +102064,11 @@
 "and 15 cstime, the clock ticks (100 a second) of children already waited for."
 ],[],[]],
 
+["comment",[
+"`finally` does not run on a signal, and a worktree left behind stays",
+"registered in the owner's checkout. The signal is taken between two runs."
+],[],[]],
+
 ["comment","The first run of each command fills the disk cache, and is not kept.",[],[]],
 
 ["comment","The link goes first, so no removal can follow it into node_modules.",[],[]]
@@ -102064,6 +102103,10 @@
 "                \"desk\":  { \"file\": \"component-<file>.desk.jpg\", \"box\": [x, y, w, h] },",
 "                \"phone\": { \"file\": \"\", \"box\": null, \"refused\": true } } }",
 "",
+"A render that failed, or met GitHub's rate limit, says nothing about the",
+"component: the earlier picture and entry stay, with their date, and the run",
+"ends 1 with the failures listed.",
+"",
 "`refused` marks an address the shot could not show because the component",
 "needed a read the public-only render would not serve.",
 "",
@@ -102097,7 +102140,9 @@
 
 ["comment","Eight pixels either way at the least: a menu caught closing is a line.",[],[]],
 
-["comment","An image only where the component is in it.",[],[]]
+["comment","An image only where the component is in it.",[],[]],
+
+["comment","One date for both widths, so an earlier picture never carries today's.",[],[]]
 ]],
 ["node/build/components-index.mjs",[
 ["header",[
@@ -102125,7 +102170,7 @@
 "  gloss      the first sentence of the first `description:` string in the",
 "             file, else of its leading comment block (or pages.csv note for",
 "             pages/*.html); blank where none opens with a sentence",
-"  lines      file or inline function length, about (counts.mjs)",
+"  lines      file or inline function length",
 "  routes     how many rows of docs/app-routes.csv name the file among their",
 "             files (or match the inline route): above zero, the component",
 "             draws an app view",
@@ -102328,6 +102373,8 @@
 "Python, for repositories whose branches commit their own census."
 ],["docs/docs.csv","docs/harness.csv"],[]],
 
+["comment","A file's lines, the empty text after a last newline not counted as one.",[],[]],
+
 ["comment","The value to store for `n`, given the one stored now ('' or undefined for none).",[],[]]
 ]],
 ["node/build/diagram-shots.mjs",[
@@ -102360,7 +102407,9 @@
 "what to say. A row whose `drawn` is no gets no picture and the reason that",
 "no view draws it. An address whose element does not appear is recorded with",
 "`why` as well, and the previous picture is removed, so the gallery never",
-"shows a picture of a diagram that has stopped drawing.",
+"shows a picture of a diagram that has stopped drawing. A render that failed,",
+"or met GitHub's rate limit, never asked the page: the earlier picture and",
+"entry stay, and the run ends 1 with the failures listed.",
 "",
 "Not byte-deterministic, so no commit hook owns it: `npm run diagram-shots`,",
 "once per session at most, with `--only <id>[,<id>]` for some."
@@ -102430,7 +102479,10 @@
 
 ["comment","A PNG's size, from its header.",[],[]],
 
-["comment","One shot of the diagram in a window `width` wide, to `name` in the store.",[],[]],
+["comment",[
+"One shot of the diagram in a window `width` wide, to `name` in the store:",
+"its entry, 'gone' where the page answered without the diagram, or 'failed'."
+],[],[]],
 
 ["comment","The same diagram in a phone-width window, for one drawn differently there.",[],[]],
 
@@ -102474,6 +102526,11 @@
 "commit changes. A row waiting for a document whose own change is left out of",
 "this commit is dropped, or it would land without its wording: the commit",
 "that takes the document gets the row."
+],[],[]],
+
+["comment",[
+"Two failures are answers: a ref that is not there (no commit yet, no merge",
+"on), and a path the ref does not hold (a new file)."
 ],[],[]],
 
 ["comment",[
@@ -102710,8 +102767,9 @@
 "",
 "  node node/build/dropped-reads.mjs [file...]   each one, with its line",
 "  npm run dropped-reads                         lowers the counts to what is",
-"                                                there now and raises none. The",
-"                                                commit hook runs it",
+"                                                there now and raises none.",
+"                                                refresh-derived.yml runs it",
+"                                                on main",
 "",
 "A READ is a call that asks GitHub: a method of the client (gh.get, gh.req),",
 "a fetch, a function named read, fetch or scan, or a waited-for call that is",
@@ -102848,11 +102906,19 @@
 
 ["comment",[
 "Walk the graph from a page. Returns:",
-"  { files: [{ key, rel, src }], misses: [string], seeds: [string] }",
+"  { files: [{ key, rel, src }], misses: [string], lost: [string], seeds: [string] }",
 "where key = 'lib/<load-path>' (the gh.get cache key) and rel is the repo path."
 ],[],[]],
 
-["comment","rel -> { key, rel, src }",[],[]]
+["comment","rel -> { key, rel, src }",[],[]],
+
+["comment","A computed path, load('kits/' + name), leaves its folder here: a miss.",[],[]],
+
+["comment",[
+"Of the misses, those named as a file of lib/ or a folder in it: the page loads each,",
+"and a build without it would send the page to the network, or offline to",
+"nothing. The rest are computed paths and file names used for other things."
+],[],[]]
 ]],
 ["node/build/graphql-schema.mjs",[
 ["header",[
@@ -102922,6 +102988,8 @@
 "about twenty tries, from both curl and node), so retry rather than",
 "reporting the document unreachable on the strength of one answer."
 ],[],[]],
+
+["comment","the download too, over a megabyte",[],[]],
 
 ["comment",[
 "Validate against the FULL schema first, so the prune can never be derived",
@@ -103026,22 +103094,20 @@
 
 ["comment",[
 "*",
-"Kit load paths gh-boot.js pulls in on every page (BOOT plus FAB_BOOT). Read",
-"from those two declarations only: LOOK_BOOT, declared after them, loads on",
-"demand, and a kit a page pays for only when asked is not a boot cost."
-],[],[]],
-
-["comment",[
-"*",
 "Derive every row.",
 "@param {string} repoRoot",
 "@returns {object[]} rows, sorted by path"
 ],[],[]],
 
+["comment",[
+"What gh-boot.js pulls in on every page. LOOK_BOOT, declared after these two,",
+"loads on demand, and a kit a page pays for only when asked is no boot cost."
+],[],[]],
+
 ["comment","A comment that names a kit loads nothing. A demo loads its kit beside it.",[],[]],
 
 ["comment",[
-"The app's bundle carries the kits build-app.mjs lists, so the page that",
+"The app's bundle carries the kits it loads ahead and those build-app.mjs lists, so the page that",
 "loads the bundle loads them, with no path of its own to say so."
 ],[],[]]
 ]],
@@ -103265,9 +103331,12 @@
 "whose bare URL paints an auth/empty state instead of its real UI."
 ],[],[]],
 
-["comment","the render's GitHub API tally line",[],[]],
+["comment",[
+"as ui-recipes.mjs has it",
+"the render's GitHub API tally line"
+],[],[]],
 
-["comment","Surface any [pageerror]/[fatal] lines so broken pages are visible, not silent.",[],[]]
+["comment","The [pageerror] and [fatal] lines, and where it failed the last of stderr, are printed below.",[],[]]
 ]],
 ["node/build/peeves-csv.mjs",[
 ["header",[
@@ -103298,8 +103367,8 @@
 "it. Every skill is user-only (disable-model-invocation), which keeps all of",
 "them out of the skill list a session's model reads.",
 "",
-"It refuses a heading with no name or more than one, a name two entries",
-"claim, and a name a skill cannot carry.",
+"It refuses a source with no entry, a heading with no name or more than one, a",
+"name two entries claim, and a name a skill cannot carry.",
 "",
 "--check compares bytes and writes nothing, which is what",
 "derived-artifacts.test.mjs runs."
@@ -103311,6 +103380,11 @@
 "A description holding a double quote is single-quoted, since YAML's",
 "double-quoted form writes it as \\\" and a rendered page shows that escape",
 "as text it cannot map back to the file."
+],[],[]],
+
+["comment",[
+"Every skill with no entry is deleted below, so no entries at all is a source",
+"that did not read and not an empty list of policies."
 ],[],[]],
 
 ["comment","not written yet",[],[]]
@@ -103370,6 +103444,18 @@
 ["comment","gh-boot.js's BOOT manifest: the files every page loads first, in order.",[],[]],
 
 ["comment",[
+"FAB_BOOT's files, which gh-boot.js loads beside those. No bundle starts them",
+"from here, so they stay out of what manifest() returns."
+],[],[]],
+
+["comment",[
+"The kits a component reads as it starts, so a bundle loads them ahead of the",
+"components, in this order: kits/stage-link.js delegates the fragment-first",
+"param read to url-params.js and the owner/repo[@ref]:path grammar to",
+"repo-address.js, and a page's own gh.load chain runs after the bundle."
+],[],[]],
+
+["comment",[
 "emit()'s `defer` for the files a page loads at start, given each one's",
 "registers() answer."
 ],[],[]]
@@ -103424,6 +103510,12 @@
 "A list rides in one cell, semicolon separated. Values can contain semicolons",
 "(an assertion name did, and split it in half), so the delimiter is escaped on",
 "the way out and honoured on the way back. Backslash escapes itself. Csv's too."
+],[],[]],
+
+["comment",[
+"A table's rows, to change and write back with `cols`. writeCsv writes those",
+"columns alone, so a column the caller does not know would go with its cells:",
+"this refuses the table instead."
 ],[],[]],
 
 ["comment",[
@@ -103534,6 +103626,8 @@
 
 ["comment","The cache file for an entry, below <out>/<owner>/<repo>/.",[],[]],
 
+["comment","A page can show private data, and this repository is public.",[],[]],
+
 ["comment","Keep the local, this-repo entries; note the cross-repo ones so the skip is visible.",[],[]],
 
 ["comment",[
@@ -103620,7 +103714,7 @@
 "---- Ledger --------------------------------------------------------------",
 "",
 "Style 1 is the banded header, 2 the date column, 3 currency, 4 the bold",
-"total. Every one of them is a real appearance a reader can check against the",
+"total, 5 a percentage. Every one of them is a real appearance a reader can check against the",
 "Styles extract."
 ],[],[]],
 
@@ -103950,7 +104044,9 @@
 
 ["comment",[
 "*",
-"Derive the machine-visible fields for every test file on disk.",
+"Derive the machine-visible fields for every test file git tracks. The commit",
+"hook stages the rows, and a row for a scratch file that is not in the commit",
+"would name nothing on GitHub.",
 "@param {string} repoRoot",
 "@returns {Map<string, {test_count:number, test_names:string[], method:string, runner:string, boot_smoke:number}>}"
 ],[],[]],
@@ -103970,7 +104066,9 @@
 ["comment",[
 "Scaffold rather than fail: a new test file gets a row saying plainly that",
 "nobody has said what it protects yet."
-],[],[]]
+],[],[]],
+
+["comment","A renamed file keeps the words written about it.",[],[]]
 ]],
 ["node/build/tools-index.mjs",[
 ["header",[
@@ -104166,7 +104264,16 @@
 "@param {Map<string, {role?: string}>} byPath  registry rows by path, mutated",
 "@param {string[]} added  paths new to the registry this run",
 "@param {string[]} gone   paths no longer on disk",
+"A file whose own name changed shares no basename, so git's reading of the",
+"staged rename (renamesIn) answers for it.",
+"@param {string[]} [cells]  the columns a person wrote",
+"@param {Map<string, string>} [renames]  new path -> old path",
 "@returns {string[]} one \"from -> to\" line per carried role"
+],[],[]],
+
+["comment",[
+"* The renames staged in this checkout, new path -> old path. At 90% alike,",
+"since two short scripts can look like one another."
 ],[],[]],
 
 ["comment","── CLI: restamp docs/harness.csv, or with --rows only keep its rows in step ─",["docs/harness.csv"],[]],
@@ -104269,7 +104376,8 @@
 ["comment",[
 "The commit each repo's pages were read at: web-tools' app is served at HEAD,",
 "and home's and budget-drs's tools read their checkouts, which are HEAD once",
-"the markup is committed. A checkout that is not here was not read."
+"the markup is committed. A checkout that is not here was not read, and",
+"UI_WORKTREE=1 reads files no commit holds, so neither has one."
 ],[],[]],
 
 ["comment","code -> { required: [...], optional: [...], kits: [...] }, for the codes that have parts.",[],[]],
@@ -104282,6 +104390,12 @@
 ["comment","repo:file -> carries data-pattern",[],[]],
 
 ["comment","Every coded unit is loaded: its slots are checked whatever its body code.",[],[]],
+
+["comment",[
+"A page that was not read says nothing new of its unit, so the earlier",
+"readings stay with their own commit, and the contract opens by saying so,",
+"which the Map draws as failing."
+],[],[]],
 
 ["comment",[
 "One retry for a page that did not answer: three headless browsers at",
@@ -104328,6 +104442,8 @@
 "line is how a caller learns anything about the page it got back."
 ],[],[]],
 
+["comment","The checkout, or where one would sit beside this one when there is none.",[],[]],
+
 ["comment","The checkout each sibling render tool runs in, by a recipe's `tool`.",[],[]],
 
 ["comment",[
@@ -104335,6 +104451,18 @@
 "Both stores' shots go to web-tools-private's thumbs/ (shot-store.mjs), since",
 "a unit can show private data and this repository is public."
 ],[],[]],
+
+["comment",[
+"What the four picture scripts take from the command line. An option with no",
+"value, or a --jobs that is no whole number, stops the script: it would start",
+"no worker, or shoot everything, and end as if it had done what was asked."
+],[],[]],
+
+["comment","Stop unless each name --only gives reaches something. `hits(name)` says so.",[],[]],
+
+["comment","The owner's day, as every picture's shot_at gives it.",[],[]],
+
+["comment","Why a render gave nothing: its own fatal line, else the last of its stderr.",[],[]],
 
 ["comment",[
 "Every sibling checkout whose tool the work will run needs the vendored libs;",
@@ -104422,6 +104550,8 @@
 "prints on one line from both tools, where an object prints across several",
 "from home's."
 ],[],[]],
+
+["comment","Run a render tool, for `limit` ms at the most.",[],[]],
 
 ["comment",[
 "The render tool call that opens a unit at a window size, runs evalJs in it,",
@@ -104528,31 +104658,16 @@
 ],[],[]],
 
 ["comment",[
-"The unit's slots, drawn (data/ui-units/codebook.md, \"Slots\"): each control",
-"that carries one of its frame codes, and the element that is its body, are",
-"outlined in their dimension's colour (dimensions.csv) and labelled with the",
-"code's name (codes.csv), so a shot shows what the unit includes and which",
-"code each part of it carries. The generic parts of a declared pattern (item,",
-"title, meta) are no longer drawn: they are the anatomy of one slot, the",
-"body, and the deck slide lists them.",
-"",
-"Outlines paint over the page without moving anything, so the crop measured",
-"afterwards is the crop of the page as it lays out. The labels are drawn",
-"last, in a layer fixed over the window, at each slot's place once the crop",
-"has scrolled, so they cannot move the page either. A figure drawn in a",
-"same-origin frame (Atlas, Growth) has its controls in the framed page, so",
-"the frame is drawn into too; a host's frame holds another unit and is not."
-],["data/ui-units/codebook.md"],[]],
+"The unit's slots: each control that carries one of its frame codes, and the",
+"element that is its body. A figure drawn in a same-origin frame (Atlas,",
+"Growth) has its controls in the framed page, so the frame is read too; a",
+"host's frame holds another unit and is not."
+],[],[]],
 
 ["comment",[
-"NOTHING IS DRAWN ON THE PAGE. The outlines and labels were painted into",
-"every shot until 2026-11-12, which gave one image one job: the Map's Pages",
-"tab wanted the page's frame and body marked, and its Components tab,",
-"showing the same image to say where one component sits, got two outlines",
-"about something else. A shot is now the plain page, and what could be",
-"marked on it is written beside it (ui-unit-marks.json) for a tab to draw:",
-"`slots`, the unit's slots, each { k: frame|body, n: the code's name } with",
-"its box, and `comps`, every Alpine component's box.",
+"Nothing is drawn on the page: the boxes go to ui-unit-marks.json beside the",
+"shot, `slots` as { k: frame|body, n: the code's name } and `comps`, every",
+"Alpine component's box, and a tab draws those it is about.",
 "",
 "Only a slot whose code codes.csv names is a mark. The Map marks its",
 "toolbar, its filter strip and its list with data-slot values that are no",
@@ -104581,6 +104696,13 @@
 ],[],[]],
 
 ["comment",[
+"The shot a failed render leaves in place, named as such by a mark over it:",
+"the Map outlines the picture and, on a slide, says so."
+],[],[]],
+
+["comment","what each store's failed shots do to its marks",[],[]],
+
+["comment",[
 "A unit whose script reads a private repository is checked with it and",
 "shot without it (shots.csv's shot column, `no-script`)."
 ],[],[]],
@@ -104593,6 +104715,11 @@
 ["comment","A page's only focus is a declared pattern, so its missing one is the norm.",[],[]],
 
 ["comment","The day the shot was TAKEN, which a --reuse run must not move.",[],[]],
+
+["comment",[
+"A whole run also drops what is kept of a unit units.csv no longer lists. A",
+"store whose units.csv read as empty (home not checked out) drops nothing."
+],[],[]],
 
 ["comment",[
 "The marks, beside the manifest: this run's units replace their own",
@@ -104639,6 +104766,11 @@
 "which one row per document would give them."
 ],[],[]],
 
+["comment",[
+"Only as a script: a test imports VENDORED and versions, and must not repair",
+"the copies that another test is there to judge."
+],[],[]],
+
 ["comment","not vendored yet",[],[]]
 ]],
 ["node/build/verify-build.mjs",[
@@ -104656,7 +104788,10 @@
 "Exit 0 on parity, 1 otherwise. PNGs + logs are under node/.preview/."
 ],[],[]],
 
-["comment","the render's GitHub API tally line",[],[]],
+["comment",[
+"as ui-recipes.mjs has it",
+"the render's GitHub API tally line"
+],[],[]],
 
 ["comment","Parse \"loadedScripts ok (N)\" block from a screenshot log into a sorted list.",[],[]],
 
@@ -104742,9 +104877,9 @@
 ["comment","A comment that names the markers is no declaration.",[],[]],
 
 ["comment",[
-"The app's view ids in route order. A route's id is the ?view= value of its",
-"address (docs/app-routes.csv keys the Content view `tools` and the Context",
-"view `docs`; on screen they are `content` and `context`), else its key."
+"The app's view ids in route order: each route's key in docs/app-routes.csv,",
+"which is not always the ?view= value of its address (`tools` opens at",
+"?view=content and `docs` at ?view=context)."
 ],["docs/app-routes.csv"],[]],
 
 ["comment",[
@@ -114710,7 +114845,16 @@
 "bootstrap.mjs re-exports this for the tests that also use a window. A test",
 "that needs only `repoRoot` imports it from here and skips loading jsdom,",
 "about half a second per test process."
-],[],[]]
+],[],[]],
+
+["comment",[
+"Whether the module at `url` (its import.meta.url) is the script node was",
+"started with, rather than one that was imported. Real paths are compared, so",
+"it holds for a folder reached through a link, a path with a space, which a",
+"URL escapes, and a Windows path."
+],[],[]],
+
+["comment","not on disk: compare as given",[],[]]
 ]],
 ["node/sessions-crawl.mjs",[
 ["header",[
@@ -119210,6 +119354,27 @@
 "events, long animation frames and long tasks, summed into a verdict. The",
 "observers need a browser; the arithmetic below runs against a window stub."
 ],[],[]]
+]],
+["node/test/build-scripts.test.mjs",[
+["header",[
+"The scripts of node/build/ when something they need is missing or fails: each",
+"says so, exits nonzero, and leaves what it wrote before. Each case runs the",
+"script as a person does, in a small repository that holds the script, what it",
+"imports, and the few files the case is about.",
+"",
+"The scripts that take pictures have picture-scripts.test.mjs."
+],[],[]],
+
+["comment",[
+"A script of this repository with every file it imports, as { path: text }.",
+"registries-load.mjs evaluates lib/kits/csv.js, which no import names."
+],[],[]],
+
+["comment","For a script that needs an installed package.",[],[]],
+
+["comment","npm stood in for by a script that logs what it was asked and fails what FAIL names.",[],[]],
+
+["comment","its warm-up is done",[],[]]
 ]],
 ["node/test/bundle-comments.test.mjs",[
 ["header",[
@@ -124538,8 +124703,8 @@
 "A read that failed is not a read that found nothing. Where a catch drops the",
 "failure, a view draws a refused read as an empty list, a zero or a section",
 "that is not there. node/build/dropped-reads.mjs finds each such catch, and",
-"docs/dropped-reads.csv holds how many a file may still have. The commit hook",
-"lowers a count as its file is converted; nothing raises one."
+"docs/dropped-reads.csv holds how many a file may still have. On main,",
+"refresh-derived.yml lowers a count as its file is converted; nothing raises one."
 ],["docs/dropped-reads.csv"],[]],
 
 ["comment","The scan itself: what drops a failure, and what keeps it.",[],[]]
@@ -140670,6 +140835,27 @@
 
 ["comment","another tab, which does not let go",[],[]]
 ]],
+["node/test/picture-scripts.test.mjs",[
+["header",[
+"The scripts that keep pictures of the app (node/build/*-shots.mjs) and the",
+"reading of its units (ui-instances.mjs), when a render fails. Each runs in a",
+"small copy of this repository beside a store, with a stand-in for the render",
+"tool that does what the test's plan says, and a browser that draws nothing.",
+"",
+"The rule: a render that crashed, or met GitHub's rate limit, says nothing of",
+"its subject, so the last good result stays and the run ends 1. A page that",
+"answered without its subject clears the picture."
+],[],[]],
+
+["comment",[
+"What the stand-in render tool does, by window: crash, gone (the page answers",
+"without its subject), limited, or draw. A draw writes a PNG's first bytes."
+],[],[]],
+
+["comment","The two folders, and a run of one script in the first under a plan.",[],[]],
+
+["comment","The names of a store's units as the script writes their files.",[],[]]
+]],
 ["node/test/pill-drag.test.mjs",[
 ["header",[
 "kits/pill-drag.js: the click a drop's release fires is swallowed however",
@@ -140939,8 +141125,7 @@
 "so their mutual links stay relative; everything else in docs/ does not, and",
 "is written as an absolute hub URL. Thirteen such links were dead in the",
 "vendored copies until 2026-08-05 (dead-links.py found them); this is the",
-"gate that keeps the next one from shipping.",
-"The list mirrors VENDORED in node/build/vendor-docs.mjs, which writes files when imported."
+"gate that keeps the next one from shipping."
 ],[],[]],
 
 ["comment",[
@@ -154263,7 +154448,16 @@
 ["comment","The intentional output input above is not a worker observation.",[],[]]
 ]],
 ["node/test/test-publishing.test.mjs",[
-["comment","A full run with two failing files, beside the shadow selection's proposal.",[],[]]
+["comment","A full run with two failing files, beside the shadow selection's proposal.",[],[]],
+
+["comment","A passing run short of a row counts as passed and leaves the process median to the others.",[],[]],
+
+["comment","Captured runs that never reached the daily series.",[],[]],
+
+["comment","The next one tries the unread run again and does not read the stopped one twice.",[],[]]
+]],
+["node/test/test-run-records.test.mjs",[
+["comment","The worker holds a connection open, which says it runs and keeps it from ending.",[],[]]
 ]],
 ["node/test/test-selection.test.mjs",[
 ["comment","One test reads each shared path, so only its breadth calls for the rest.",[],[]],
@@ -160397,6 +160591,8 @@
 
 ["comment","so a test of this file can call it",[],[]],
 
+["comment","A file that cannot load fails under its own path, which is no case.",[],[]],
+
 ["comment","Each break with its `result`, one of RESULTS, and the cases that `caught` it.",[],[]]
 ]],
 ["node/testing/browser.mjs",[
@@ -160445,6 +160641,8 @@
 
 ["comment","* The line that says what went wrong: a failed check first, else the error.",[],[]],
 
+["comment","Playwright names the call that failed: \"browserType.launch: ...\".",[],[]],
+
 ["comment",[
 "A CONNECT proxy that refuses the two hosts and passes the rest on, through",
 "this machine's own proxy where it has one."
@@ -160465,9 +160663,19 @@
 ],[],[]],
 
 ["comment",[
-"A record the series counts: a full run whose worker observations are complete.",
-"It also keeps the failing files and the shadow selection's proposal; a",
-"sample built before these were kept lacks the keys, read as not collected."
+"A record the series counts: a full run that finished, whatever its worker rows",
+"hold. A sample whose record is incomplete says so in `incomplete`. Where a test",
+"file has no whole row, the process time, the failing files and the failing files",
+"a proposal left out are unknown, and are null.",
+"A sample built before the failing files and the shadow selection's proposal were",
+"kept lacks those keys, read as not collected."
+],[],[]],
+
+["comment","An absent list was never kept; a null one is of a run with a worker row missing.",[],[]],
+
+["comment",[
+"More samples folded into the file held. `left_out` names the captured runs that",
+"were read and are none to count, so no later publish reads them again."
 ],[],[]],
 
 ["comment","One more run folded into the file held: null when the run is not counted.",[],[]],
@@ -160553,13 +160761,30 @@
 
 ["comment","Spans as sorted, non-overlapping spans; and the time two such lists share.",[],[]],
 
+["comment","A part day ends with the last line read, which belongs to it.",[],[]],
+
+["comment","A day with no journal is unknown, so its zeros count in no total.",[],[]],
+
 ["comment",[
 "A journal file is named for the day its lines ended, so work under way at the",
 "end of the window is in the next day's file."
 ],[],[]]
 ]],
 ["node/testing/publish.mjs",[
-["comment","Why a passing full run is left out of the daily series, in one line; '' for one that is in it.",[],[]],
+["comment",[
+"The pause before the next try, longer each time and never the same for two",
+"writers that met: 0.5 to 1 s, then 1 to 2, 2 to 4 and 4 to 8."
+],[],[]],
+
+["comment",[
+"One read, compare and write, tried again from the read when another writer moved",
+"the branch or the file (409, 422)."
+],[],[]],
+
+["comment",[
+"What the daily series cannot say of a full run, in one line: why the run is left",
+"out, or, for a passing one, why its record is not whole. '' for any other."
+],[],[]],
 
 ["comment",[
 "The caller supplies the Contents API adapter. Captures are immutable; only",
@@ -160569,6 +160794,21 @@
 ["comment",[
 "A function value is a fold of the file held: reread on each attempt, and",
 "written whenever it changes, whatever order the runs arrive in."
+],[],[]],
+
+["comment",[
+"Captured runs the daily series lacks, folded in: a publish that broke off after",
+"its capture leaves one, and so does a rule that once refused the run. The newest",
+"go first, by run number, which GitHub gives out in order. `limit` and `seconds`",
+"bound one call, since a record is several megabytes; the next publish goes on.",
+"They are listed through the git tree: a folder listing stops at 1,000 names and",
+"does not say so, and one month can hold that many."
+],[],[]],
+
+["comment",[
+"A server error, a timeout or a dropped connection is tried again, TRIES times in",
+"all. A write that went through before its answer was lost is refused the second",
+"time (409 or 422), and `contended` then reads the file and finds it written."
 ],[],[]],
 
 ["comment",[
@@ -160588,7 +160828,14 @@
 "a replacement, even when the replacement still has the expected name."
 ],[],[]],
 
-["comment","Reject an incompatible baseline before starting Git subprocesses.",[],[]]
+["comment","Reject an incompatible baseline before starting Git subprocesses.",[],[]],
+
+["comment","A local baseline can be of a branch since left; the committed one may still serve.",[],[]],
+
+["comment",[
+"node --test ends an interrupted run with exit code 1 and no signal, which",
+"reads as a failed suite, so the record takes the signal sent on to it."
+],[],[]]
 ]],
 ["node/testing/select.mjs",[
 ["header","Observed reach narrows the inner work loop. Full preflight remains independent.",[],[]],
@@ -160619,8 +160866,9 @@
 "stopped getting faster at 6 files at once (the commit that added this has the",
 "figures). Nothing above 12 was measured, so the count is capped at 8.",
 "Arguments that start with -- are options and go before the suite's file glob,",
-"since node ignores an option such as --test-shard that follows a file; the",
-"rest are further file patterns and follow it.",
+"since node ignores an option such as --test-shard that follows a file. So does",
+"the value after an option written without =, as in --test-name-pattern adds. The",
+"rest are further file patterns and follow the glob.",
 "test:diff keeps its own fixed concurrency (run.mjs), which its cost records",
 "depend on."
 ],[],[]]
