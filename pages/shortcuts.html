@@ -10,75 +10,30 @@
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
-  shortcuts.html — home base for the shortcut estate.
+  shortcuts.html: the workflows shortcut-tools publishes, and whether the phone
+  carries the current copy of each.
 
-  WHAT WAS MISSING. Three surfaces existed and none of them was an entry point.
-  shortcut-log.html answers "what ran"; library.html in web-tools-private answers
-  "what is on the phone", all 606 of them; workflows/README.md answers "what have
-  we built", in 12,500 words ordered by the date each thing was discovered. The
-  question a reader actually opens with, "what do we maintain and is the phone
-  carrying the current copy", had no surface at all, and could not have one while
-  the answer lived in 75 separate workflow files.
+  THE JOIN. shortcut-tools' catalog.json carries one row per workflow, what its
+  file states and nothing about any device. Whether a shortcut is installed, and
+  which build ran, are facts about a phone: they live in web-tools-private, need a
+  token, and are layered on here. The catalog is public, so the list draws without
+  them, and an unread device is blank, never green or "not installed".
 
-  So shortcut-tools publishes catalog.json, one row per workflow, and this page is
-  its reader. The two are the same split every other page here runs: the
-  structured stage is committed and checked in the repo that owns the data, and
-  the render holds no judgment of its own.
+  THREE SOURCES SAY "ON DEVICE" AND ALL THREE ARE PARTIAL. library.json surveys
+  the last dump, so anything installed since is missing from it. The newest
+  manifest is the device's own list, newer, but still a moment in time. The log
+  holds installs and runs, only for shortcuts that report. They are read together,
+  and what could not be read is said over the list.
 
-  THE JOIN IS THIS PAGE'S JOB, AND ONLY THIS PAGE'S. catalog.json carries what
-  the workflow files state and nothing about any device, deliberately, so it stays
-  deterministic and its --check can be exact. Whether a shortcut is installed, which
-  build ran, and when, are facts about a phone. They live in web-tools-private,
-  they need a token, and they are layered on here.
-
-  WHICH MEANS THE PAGE HAS TO WORK WITHOUT THEM. catalog.json is public, so the
-  table renders with no token at all and the Device column stays empty. That is
-  the repo's standing rule about unknown answers: "current" and "not looked up"
-  must never render the same, so an unread device is blank rather than green.
-
-  THREE SOURCES SAY "ON DEVICE" AND ALL THREE ARE PARTIAL. library.json is a
-  snapshot of the last dump, so anything installed since is missing from it. The
-  newest manifest is the device's own list and is newer, but still a moment in
-  time. The log holds installs and runs and only for shortcuts that report. Reading
-  all three together is what run.py's own audit does, and it is the reason a name
-  installed yesterday does not read as absent.
-
-  THE INSTALL LINK PICKS ITS RECEIVER FROM THAT READ, which is the one thing
-  this page can do that tools/plist.py cannot. Library-Import and
-  Library-Replace take an identical two-line payload and differ only in whether
-  they delete the old copy by name first. Importing over a name the library
-  already holds leaves both copies and the OLDER one keeps the index, so every
-  link and every runworkflow card naming it still resolves to the copy that was
-  supposed to be replaced. This page knows which names the device holds, so it
-  emits Replace for those and Import for the rest; the CLI has no device read
-  and correctly defaults to Import. One rule, two owners, split on what each can
-  actually see. While the signing worker both receivers depend on is down
+  THE INSTALL LINK PICKS ITS RECEIVER FROM THAT READ (installTarget), which
+  tools/plist.py cannot, having no device to read. While the signing worker is down
   (SIGNER_DOWN below), every install goes through Library-Paste instead.
 
-  AND A NAME OFF THE CATALOG GETS AN ANSWER. 77 workflows here against 606
-  shortcuts surveyed on the device means most names a link can carry have no
-  workflow here, and the page used to answer all of them alike whether the name was
-  a device shortcut, newer than the dump, or genuinely nothing. It now says
-  which, and offers Open rather than Install, because a device shortcut has no
-  plist here to install.
-
-  NO STAT CARDS, AND NO LINE OF TOTALS. Each filter is a pill carrying the count
-  it would show under whatever the search box holds, so "how many need
-  installing" is read off the control that lists them (html-style rule 1).
-
-  ONE PAGE, TWO VIEWS. ?name=<Name> opens that workflow on its own: its sentence,
-  every action in order, what it calls, what calls it, and the same install and
-  run links its row carries. A view rather than a second page, because the two
-  halves share a boot, one catalog fetch and one read of the device, and because
-  a listing's `run X` line is then a link to X's own page. Unnamed workflows are
-  reachable the same way as ?file=<file>, since half the catalog is probes and
-  demos and a row that cannot be opened is a dead row.
-
-  WHY IT EXISTS AT ALL. A handover in chat carries the listing in its own table,
-  and used to carry a path into GitHub beside it. The path answered "where does
-  this come from" and nothing else. This view answers the question that follows
-  it: what the shortcut calls, what would break if it changed, and whether the phone
-  is holding this build.
+  TWO VIEWS. ?name=<Name> opens one workflow: its sentence, every action in order,
+  what it calls, what calls it, and its install and run links. An unnamed one
+  opens as ?file=<file>. A name off the catalog is answered from the phone's
+  records: a device shortcut with no workflow here, one newer than the dump, or
+  nothing by that name.
 -->
 </head>
 <body class="bg-base-200">
@@ -100,6 +55,8 @@
         <i class="ph ph-arrows-clockwise"></i>
       </button>
     </div>
+    <!-- What could not be read, why, and the way to try again. -->
+    <p id="unread" role="alert" class="hidden text-sm text-error"></p>
     <!-- The header's second line is the filters in the list and the workflow's own
          figures in the detail view: one slot, since a reader is never doing
          both, and a footer cannot hold them without truncating on a phone. -->
@@ -156,7 +113,10 @@
 // gh-auth.js, which owns token resolution and the token screen. ?use=<ref> pins
 // this page's library code to a branch for previewing edits.
 const q = new URLSearchParams(location.search);
-await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+await import('https://mehrlander.github.io/web-tools/lib/entry.js').catch(e => {
+  document.body.replaceChildren('This page could not start: ' + (e?.message || e));
+  throw e;
+});
 await gh.load('gh-auth.js');
 // The log is read by the same rules the Shortcut log uses, and a state is drawn
 // with the icons the PowerShell Overview uses.
@@ -182,15 +142,17 @@ const LOGS    = 40;   // enough history for build freshness; older runs say noth
 // the one thing lost.
 const NIGHTLY = /-0200\d\d\.json$/;
 
+const WHERE = 'pages/shortcuts.html';
+
 const el = id => document.getElementById(id);
 // main: device state is written there by the phone, not previewed.
 const priv = new window.GH({ repo: PRIVATE, ref: 'main' });
 
-// A private repo you cannot see answers 404, not 401, and gh-auth only takes
-// over on 401/403. So the device half is attempted, and a failure leaves the
-// Device column blank rather than stranding the page: the catalog is public and
-// the table is worth reading on its own.
-const NEED_TOKEN = 'GitHub token for web-tools-private';
+// The device half is attempted, and what of it cannot be read is said over the
+// list with the Device column left blank: the catalog is public and the table is
+// worth reading on its own. A private repo you cannot see answers 404, not 401,
+// so that case offers the token form, which would take the page's place.
+const askToken = () => window.ghAuth.prompt('GitHub token for web-tools-private', { title: 'Workflows' });
 
 const node = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -204,6 +166,11 @@ const link = (cls, href, text) => {
   return a;
 };
 const part = (n, name) => { n.dataset.part = name; return n; };   // see the comment on #rows
+const button = (cls, to, label, icon) => {
+  const a = link('btn btn-sm ' + cls, to, null);
+  a.append(node('i', 'ph ' + icon), node('span', null, label));
+  return a;
+};
 
 // ---- data -----------------------------------------------------------------
 
@@ -273,6 +240,7 @@ const INSTALL_ICON = 'ph-device-mobile';
 // an empty body, and `await r.json()` then fails with a parser message naming
 // neither the file nor the ref. Both failures say the same useful thing here.
 async function loadCatalog() {
+  if (REF !== 'main') await import('../lib/own-version.js').then(m => m.own([[TOOLS, REF]]));
   const r = await fetch(CATALOG, { cache: 'no-store' });
   if (!r.ok) throw new Error(`catalog.json at ${REF}: HTTP ${r.status}`);
   const text = await r.text();
@@ -304,54 +272,55 @@ async function loadDevice() {
   const lib  = new Map();            // name -> its survey row, for a name off the catalog
   let dumped = null;                 // the dump every lib row came from
   let listed = '';                   // the stamp of the phone's newest list of its own names
+  const read = {};                   // each source of the three, by what the reader is told of it
 
-  // library.json, the last dump, surveyed. A snapshot, so it misses anything
-  // newer. It replaced index.json here on 2026-09-19 and the swap is free: both
-  // are written by tools/survey.py over the same dump and carry the same 606
-  // names, checked identical before the change, but library.json rows also carry
-  // tier, provenance, connectivity and CALLERS. That last one is what lets a
-  // name this catalog does not hold still be answered rather than 404'd, and it
-  // is also the file library.html already reads, so the two shortcut surfaces
-  // now agree on where the library is rather than reading a file each.
-  try {
+  // library.json, the last dump, surveyed by shortcut-tools' tools/survey.py. A
+  // snapshot, so it misses anything newer. Its rows also carry tier, provenance,
+  // connectivity and callers, which answer a name this catalog does not hold.
+  read['last dump'] = async () => {
     const survey = JSON.parse((await priv.get('shortcuts/library.json')).text);
     for (const r of (survey.rows || [])) if (r && r.name) { have.add(r.name); lib.set(r.name, r) }
     // `from` is the dump zip each row came out of, so the newest one dates the
     // whole survey. Stated rather than inferred, because the gap between it and
     // the manifest is exactly what makes a name unlistable.
     for (const r of lib.values()) if (r.from && (!dumped || r.from > dumped)) dumped = r.from;
-  } catch (e) { if (e && e.status === 404) { window.ghAuth.prompt(NEED_TOKEN, { title: 'Workflows' }); return null } }
+  };
 
   // The newest manifest, which is newer than the dump and settles the names
   // installed since it.
-  try {
+  read['list of shortcuts'] = async () => {
     const list = await priv.req('contents/shortcuts/manifests');
     const newest = list.filter(f => f.name.endsWith('.txt'))
                        .sort((a, b) => b.name.localeCompare(a.name))[0];
     if (newest) {
-      const t = await (await fetch(newest.download_url, { cache: 'no-store' })).text();
+      const t = (await priv.get('shortcuts/manifests/' + newest.name)).text;
       listed = newest.name.replace(/\.txt$/, '');
       for (const n of manifestNames(t)) have.add(n);
     }
-  } catch {}
+  };
 
   // The log: installs prove arrival, runs carry the build id that decides
   // whether the copy on the phone is the copy that was published. Read through
   // the kit, because an install row's own `build` is its INSTALLER's stamp:
   // read directly, as it was until 2026-09-26, a paste of Dump-Named recorded
-  // Library-Paste's build as Dump-Named's and called the fresh copy stale.
-  try {
+  // Library-Paste's build as Dump-Named's and called the fresh copy stale. The
+  // entries are asked for together, which is one request (gh-fetch.js, textAt).
+  read.log = async () => {
     const list = await priv.req('contents/shortcuts/log');
     const newest = list.filter(f => f.name.endsWith('.json') && !NIGHTLY.test(f.name))
                        .sort((a, b) => b.name.localeCompare(a.name)).slice(0, LOGS);
-    const bodies = await Promise.all(newest.map(f =>
-      priv.get(f.path || `shortcuts/log/${f.name}`).then(r => r.text).catch(() => '')));
-    const seen = SE.observed(newest.map((f, i) => SE.parse(f.name.replace(/\.json$/, ''), bodies[i])));
+    const { got, unread } = await window.GH.readEach(newest, async f => ({ f, text: await priv.textAt('shortcuts/log/' + f.name) }), { id: f => f.name });
+    const seen = SE.observed(got.map(({ f, text }) => SE.parse(f.name.replace(/\.json$/, ''), text || '')));
     for (const n of seen.names) have.add(n);
     for (const [n, b] of seen.builds) ran.set(n, b.build);
-  } catch {}
+    if (unread.length) throw Object.assign(new Error(unread[0].error), { why: `${window.plural(unread.length, 'entry', 'entries')} of ${newest.length}: ${unread[0].error}` });
+  };
 
-  return { have, ran, lib, dumped, listed };
+  const { unread } = await window.GH.readEach(Object.keys(read), k => read[k](), { where: WHERE, what: "phone's" });
+  const lost = k => unread.some(u => u.id === k);
+  // Neither list of names: the device is unread. Without its own list alone, a name
+  // that is not found may still have been installed since the dump (`unsure`).
+  return { have, ran, lib, dumped, listed, unread, unsure: lost('list of shortcuts'), none: lost('list of shortcuts') && lost('last dump') };
 }
 
 // ---- state ----------------------------------------------------------------
@@ -364,7 +333,7 @@ function state(row) {
   const ran = device.ran.get(row.name);
   if (ran) return ran === row.build ? 'current' : 'stale';
   if (device.have.has(row.name)) return 'on device';
-  return 'not on device';
+  return device.unsure ? null : 'not on device';
 }
 
 // Each state as the estate draws it (kits/sync-status.js) and the word beside
@@ -415,7 +384,17 @@ function href(row) {
   const s = p.toString();
   return s ? '?' + s : location.pathname;
 }
-const go = to => { history.pushState(null, '', to); route(); };
+// Where each view was left, by its address, so that Back returns to the place.
+const main = document.querySelector('main'), places = new Map();
+let here = location.search;
+const move = (to, back) => {
+  places.set(here, main.scrollTop);
+  if (to) history.pushState(null, '', to);
+  here = location.search;
+  route();
+  main.scrollTop = back && places.get(here) || 0;
+};
+const go = to => move(to);
 // A link that navigates within the page still has to BE a link: long-press,
 // copy, open-in-new-tab and the keyboard all come from the href, not the click.
 const nav = a => { a.onclick = e => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); go(a.getAttribute('href')) } }; return a };
@@ -451,13 +430,14 @@ function gist(row) {
 }
 
 // The filters, each drawn with the count it would show. The three a device
-// read decides appear once the device has been read, since before then every
-// row's answer to them is unknown rather than zero.
+// read decides appear once the device has been read, and the two that count what
+// it lacks only when its own list was, since until then the answer is unknown
+// rather than zero.
 const VIEWS = [
   ['installable', 'Installable'],
-  ['stale', 'Needs installing', true],
-  ['device', 'On device', true],
-  ['absent', 'Not on device', true],
+  ['stale', 'Needs installing', () => device && !device.unsure],
+  ['device', 'On device', () => device],
+  ['absent', 'Not on device', () => device && !device.unsure],
   ['probes', 'Not installable'],
   ['all', 'All'],
 ];
@@ -465,8 +445,9 @@ let view = 'installable';
 function pills(needle) {
   const box = el('view');
   box.textContent = '';
-  for (const [key, label, read] of VIEWS) {
-    if (read && !device) continue;
+  const offered = VIEWS.filter(([, , known = () => true]) => known());
+  if (!offered.some(([key]) => key === view)) view = 'installable';
+  for (const [key, label] of offered) {
     const on = key === view;
     const b = node('button', 'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm transition-colors '
       + (on ? 'bg-base-200 text-base-content' : 'text-base-content/60 hover:text-base-content'));
@@ -636,7 +617,7 @@ function listing(row) {
 }
 
 function chips(label, names) {
-  if (!names.length) return null;
+  if (!names?.length) return null;
   const wrap = node('div', 'flex flex-wrap items-baseline gap-2');
   wrap.append(node('span', 'text-xs uppercase tracking-wide opacity-50 w-20 shrink-0', label));
   for (const n of names) wrap.append(target(n, 'badge badge-ghost badge-sm'));
@@ -652,23 +633,17 @@ function detail(row) {
 
   const bar = node('div', 'flex flex-wrap gap-2');
   const s = state(row);
-  const btn = (cls, to, label, icon) => {
-    const a = link('btn btn-sm ' + cls, to, null);
-    a.append(node('i', 'ph ' + icon));
-    a.append(node('span', null, label));
-    return a;
-  };
   if (row.name) {
     const t = installTarget(s);
-    const b = btn('btn-primary', installLink(row, t), installLabel(t, s), INSTALL_ICON);
+    const b = button('btn-primary', installLink(row, t), installLabel(t, s), INSTALL_ICON);
     if (t === PASTE && row.settings) b.dataset.titleTip = PASTE_NOTE;
     bar.append(b);
-    bar.append(btn('', runLink(row.name), 'Run', 'ph-play'));
+    bar.append(button('', runLink(row.name), 'Run', 'ph-play'));
   }
-  bar.append(btn('btn-ghost', BLOB(row.file), 'Source', 'ph-file-code'));
-  if (row.name) bar.append(btn('btn-ghost', PLIST(row.name), 'Plist', 'ph-file-text'));
+  bar.append(button('btn-ghost', BLOB(row.file), 'Source', 'ph-file-code'));
+  if (row.name) bar.append(button('btn-ghost', PLIST(row.name), 'Plist', 'ph-file-text'));
   // The evidence behind the state: this shortcut's entries in the phone's log.
-  if (row.name) bar.append(btn('btn-ghost', 'shortcut-log.html?name=' + encodeURIComponent(row.name), 'Log', 'ph-list-checks'));
+  if (row.name) bar.append(button('btn-ghost', 'shortcut-log.html?name=' + encodeURIComponent(row.name), 'Log', 'ph-list-checks'));
   wrap.append(bar);
 
   // What it calls, and what calls it. The second is the one no file holds: a
@@ -699,18 +674,9 @@ function detail(row) {
   el('count').textContent = '';
 }
 
-// A NAME OFF THE CATALOG IS STILL A QUESTION WITH AN ANSWER, and until
-// 2026-09-19 this page gave the same four words to three different situations.
-// `?name=Choose-GPT` is the case that exposed it: a real shortcut, second line
-// of the 2026-09-18 manifest, and the page said it had nothing by that name,
-// which reads as "no such thing" and is not what was checked.
-//
-// Three outcomes now, and the third is silence about a thing we did not look at.
-// The device holds 606 surveyed names against this catalog's 77 workflows, so most
-// names a link can carry are device shortcuts with no workflow here, and
-// the honest reply names which set it fell in. There is nothing to install
-// either way: a device shortcut has no plist here, so the button that appears is
-// Open, not Install, and saying so is the point rather than a consolation.
+// A name off the catalog has three answers: on the phone, on neither, or not
+// looked up. Most names a link can carry are device shortcuts with no workflow
+// here, so there is no plist to install and the button is Open.
 function missing(what) {
   const pane = el('detail');
   pane.textContent = '';
@@ -724,33 +690,15 @@ function missing(what) {
       + 'so there is no plist to install and no build to score.'));
 
     const bar = node('div', 'flex flex-wrap gap-2');
-    const btn = (cls, to, label, icon) => {
-      const a = link('btn btn-sm ' + cls, to, null);
-      a.append(node('i', 'ph ' + icon));
-      a.append(node('span', null, label));
-      return a;
-    };
-    bar.append(btn('btn-primary', openLink(what), 'Open', 'ph-arrow-square-out'));
-    bar.append(btn('', runLink(what), 'Run', 'ph-play'));
+    bar.append(button('btn-primary', openLink(what), 'Open', 'ph-arrow-square-out'));
+    bar.append(button('', runLink(what), 'Run', 'ph-play'));
     wrap.append(bar);
 
     if (row) {
       // Its callers are the half no single file holds for a workflow either, and
       // here survey.py has already computed both directions, so both are shown.
-      const chip = (label, names) => {
-        if (!names || !names.length) return null;
-        const w = node('div', 'flex flex-wrap items-baseline gap-2');
-        w.append(node('span', 'text-xs uppercase tracking-wide opacity-50 w-20 shrink-0', label));
-        for (const n of names) {
-          const target = byName(n);
-          w.append(target
-            ? nav(link('badge badge-ghost badge-sm hover:badge-primary', href(target), n))
-            : node('span', 'badge badge-outline badge-sm opacity-60', n));
-        }
-        return w;
-      };
       const rel = node('div', 'flex flex-col gap-2');
-      for (const c of [chip('Calls', row.calls), chip('Called by', row.callers)])
+      for (const c of [chips('Calls', row.calls), chips('Called by', row.callers)])
         if (c) rel.append(c);
       if (rel.children.length) wrap.append(rel);
       el('meta').textContent = [row.tier, row.provenance, row.connectivity,
@@ -758,10 +706,8 @@ function missing(what) {
                                .filter(Boolean).join(' · ');
       el('tally').textContent = 'on device';
     } else {
-      // In the manifest and not in the survey means installed since the dump,
-      // which is a fact worth stating rather than a gap worth hiding: 89 names
-      // were in that gap on 2026-09-19, and no listing exists for any of them
-      // until the next dump runs.
+      // In the manifest and not in the survey: installed since the dump, and no
+      // listing exists until the next dump runs.
       wrap.append(node('p', 'text-sm opacity-60',
         'Installed since the last dump'
         + (device.dumped ? ` (${device.dumped})` : '')
@@ -770,13 +716,11 @@ function missing(what) {
       el('tally').textContent = 'on device';
     }
   } else {
-    // Unread device is not an absent name. Without a token this page can see 77
-    // workflows and nothing else, so it says what it checked rather than what it
-    // concluded.
+    // An unread device is not an absent name, so it says what it checked.
     wrap.append(node('p', 'text-base leading-relaxed',
-      device
+      device && !device.unsure
         ? `Nothing called ${what}: no workflow by that name, and not on the device.`
-        : `No workflow here called ${what}. The device has not been read, so a shortcut `
+        : `No workflow here called ${what}. The device has not been read${device ? ' in full' : ''}, so a shortcut `
           + 'by that name would not be visible from here.'));
     el('meta').textContent = '';
     el('tally').textContent = '';
@@ -803,7 +747,7 @@ function route() {
   el('meta').classList.toggle('hidden', !detailed);
   el('back').classList.toggle('hidden', !detailed);
   el('back').setAttribute('href', href(null));
-  document.querySelector('main').scrollTop = 0;
+
 
   if (!detailed) { el('title').textContent = 'Workflows'; paint(); tally(); return }
   if (row) detail(row); else missing(name || file);
@@ -822,28 +766,57 @@ function phoneAsOf() {
     + (device.listed && m[4] ? ` ${m[4]}:${m[5]}` : '');
 }
 const say = (text, tone = '') => {
-  el('status').className = 'shrink-0 text-xs tabular-nums max-sm:group-data-[detail]:order-last max-sm:group-data-[detail]:basis-full ' + tone;
+  el('status').className = (tone === 'text-error' ? 'basis-full' : 'shrink-0') + ' text-xs tabular-nums max-sm:group-data-[detail]:order-last max-sm:group-data-[detail]:basis-full ' + tone;
   el('status').textContent = text;
 };
 
-async function load() {
-  say('loading');
-  try {
-    await loadCatalog();
-    route();                                  // the public half paints immediately
-    device = await loadDevice();
-    route();
-    if (device) say(phoneAsOf()); else say('no token', 'font-semibold text-warning');
-  } catch (e) {
-    say(String(e.message || e), 'text-error');
-  }
+// What was not read, over the list, with a button that sets it right.
+function unread(text = '', label = '', act = null) {
+  const p = el('unread');
+  p.classList.toggle('hidden', !text);
+  p.textContent = text ? text + ' ' : '';
+  if (!text) return;
+  const b = node('button', 'link', label);
+  b.type = 'button'; b.onclick = act;
+  p.append(b);
 }
 
-nav(el('back'));
-window.onpopstate = route;
-el('refresh').onclick = load;
+async function load(cause = 'tap') {
+  say('loading');
+  unread();
+  el('refresh').disabled = true;
+  try {
+    await window.GH.job('Workflows: read the catalog', cause, loadCatalog);
+    route();                                  // the public half paints immediately
+    window.__loadReady?.('workflows', 'content');
+    const got = await window.GH.job('Workflows: read what is on the phone', cause, loadDevice);
+    if (!el('status')) return;                // the token form took the page's place
+    device = got?.none ? null : got;
+    route();
+    if (!got) return say('no token', 'font-semibold text-warning');
+    say(device ? phoneAsOf() : 'phone not read', device ? '' : 'font-semibold text-warning');
+    if (!got.unread.length) return;
+    if (got.none && got.unread.every(u => u.error.includes('(404)'))) return unread("This token cannot see the phone's records.", 'Use another token', askToken);
+    const { id, error } = got.unread[0];
+    unread(`The phone's ${got.unread.map(u => u.id).join(' and ')} could not be read: ${error}.`, 'Try again', reload);
+  } catch (e) {
+    if (!el('status')) return;
+    say('');
+    if (!catalog) el('tally').textContent = '';
+    unread(`The workflows could not be read: ${e?.message || e}.`, 'Try again', reload);
+    window.__loadReady?.('workflows', 'content', 'failed');
+  } finally {
+    if (el('refresh')) el('refresh').disabled = false;
+  }
+}
+// A reload asks GitHub, not the last minute's answers kept here.
+const reload = () => { window.GH.freshFor(); return load(); };
+
+nav(el('back')).onclick = e => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); move(el('back').getAttribute('href'), true); } };
+window.onpopstate = () => move('', true);
+el('refresh').onclick = reload;
 el('q').oninput = () => paint();
-await load();
+await load('arrival');
 window.ghAuth.bootDone();
 </script>
 </body>

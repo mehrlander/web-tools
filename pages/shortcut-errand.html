@@ -28,7 +28,10 @@
   A ?use=<ref> loads that ref's bundle, as on every page.
 
   Answers are kept in this browser until submit, because opening a Shortcuts
-  link leaves Safari and iOS may reload the tab on the way back.
+  link leaves Safari and iOS may reload the tab on the way back: the words in
+  localStorage, the screenshots, which outgrow it, in IndexedDB.
+
+  A result already filed is shown and never written over.
 
   A framed copy cannot run a shortcuts:// link: toss-render's sandbox withholds
   top navigation, so the tap does nothing. The page says so and links the
@@ -36,20 +39,20 @@
 -->
 <script>window.__depsReady = new Promise(r => { window.__depsDone = r; });</script>
 <script type="module">
-  const q = new URLSearchParams(location.search);
-  const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-  if (ref) {
-    if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
-    const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
-    if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
-    const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
-    try { await import(url); } finally { URL.revokeObjectURL(url); }
-  } else {
-    await import('../dist/web-tools.js');
+  try {
+    const q = new URLSearchParams(location.search);
+    const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
+    if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
+    else await import('../dist/web-tools.js');
+  } catch (e) {
+    document.body.removeAttribute('x-cloak');
+    document.body.innerHTML = '<p role="alert" class="m-4 text-base text-error"></p>';
+    document.body.firstChild.textContent = 'This page could not start: ' + (e?.message || e);
+    throw e;
   }
   try {
     await gh.load('kits/repo-address.js'); await gh.load('kits/gz-payload.js');
-    await gh.load('kits/errands.js'); await gh.load('gh-store.js');
+    await gh.load('kits/errands.js'); await gh.load('gh-store.js'); await gh.load('kits/persistence.js');
   } finally { window.__depsDone(); }
 </script>
 <style>[x-cloak]{display:none!important}</style>
@@ -70,7 +73,8 @@
 
 <main class="grow px-3 py-4 flex flex-col gap-3">
 
-  <div x-show="error" class="alert alert-error"><i class="ph ph-warning"></i><span x-text="error"></span></div>
+  <div x-show="error" role="alert" class="alert alert-error text-base"><i class="ph ph-warning"></i><span x-text="error"></span>
+    <button x-show="unread" type="button" @click="open()" class="btn btn-sm">Try again</button></div>
 
   <div x-show="framed" class="alert alert-warning flex-col items-start gap-1">
     <span><i class="ph ph-warning"></i> Framed: Shortcuts links cannot run here.</span>
@@ -136,6 +140,7 @@
             </div>
           </template>
         </div>
+        <p x-show="shotErr" role="alert" class="text-base text-error" x-text="shotErr"></p>
 
       </div>
     </section>
@@ -147,7 +152,8 @@
   </div>
 </main>
 
-<footer x-show="steps.length" class="sticky bottom-0 z-30 bg-base-100 border-t border-base-300 px-3 py-2 flex items-center gap-2">
+<footer x-show="steps.length" class="sticky bottom-[var(--deck-bottom,0px)] z-30 bg-base-100 border-t border-base-300 px-3 py-2 flex flex-wrap items-center gap-2">
+  <p x-show="failed" role="alert" class="basis-full text-base text-error" x-text="failed"></p>
   <button type="button" @click="go(-1)" :disabled="i === 0" aria-label="Previous step"
           class="btn btn-ghost btn-square cursor-pointer"><i class="ph ph-caret-left text-xl"></i></button>
   <div class="grow flex justify-center items-center gap-1.5 flex-wrap">
@@ -173,11 +179,9 @@ document.addEventListener('alpine:init', () => {
   const token = () => window.GH.token();
   // Hash first, then query: a context that strips fragments keeps the query.
   const param = (k) => new URLSearchParams(location.hash.slice(1)).get(k) || new URLSearchParams(location.search).get(k);
-  const store = {
-    get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
-    drop(k) { try { localStorage.removeItem(k); } catch {} },
-  };
+  const noted = (e, why) => window.__note?.(e, { where: 'pages/shortcut-errand.html', why });
+  // Signing out deletes a database named web-tools- (gh-auth.js).
+  const SHOTS = 'web-tools-errand-shots.shots.';
   const dataUrlBytes = (u) => {
     const [head, b64] = String(u).split(',');
     return { bytes: window.GH.decodeBytes(b64 || ''), ext: ((head.match(/image\/(\w+)/) || [])[1] || 'png').replace('jpeg', 'jpg') };
@@ -186,7 +190,7 @@ document.addEventListener('alpine:init', () => {
   Alpine.data('stepErrand', () => ({
     req: null, steps: [], answers: {}, i: 0,
     registry: param('registry') || REGISTRY,
-    loading: true, error: '', sending: false, sent: false, closed: null, hasToken: false,
+    loading: true, error: '', unread: false, failed: '', shotErr: '', sending: false, sent: false, closed: null, hasToken: false,
     framed: window.top !== window.self,
 
     get id() { return this.req?.id || param('errand') || ''; },
@@ -212,19 +216,45 @@ document.addEventListener('alpine:init', () => {
     typing(ev) { return /^(TEXTAREA|INPUT)$/.test(ev.target?.tagName || ''); },
     go(d) { this.i = Math.max(0, Math.min(this.steps.length - 1, this.i + d)); window.scrollTo(0, 0); },
 
-    mark(key, val) {
-      const id = this.step.id;
+    // `id` is the step the answer is for, where it comes after the reader may
+    // have gone on to another.
+    mark(key, val, id = this.step.id) {
       this.answers[id] = { ...(this.answers[id] || {}), [key]: val };
-      // A draft over the browser's quota keeps its text and drops its images.
-      if (!store.set(this.draftKey, { i: this.i, answers: this.answers })) {
-        const lean = Object.fromEntries(Object.entries(this.answers).map(([k, v]) => [k, { ...v, screenshot: null }]));
-        store.set(this.draftKey, { i: this.i, answers: lean });
+      if (key === 'screenshot') this.keepShot(id, val);
+      const words = Object.fromEntries(Object.entries(this.answers).map(([k, { screenshot, ...v }]) => [k, v]));
+      try { localStorage.setItem(this.draftKey, JSON.stringify({ i: this.i, answers: words })); }
+      catch (e) { noted(e, 'The answers are not kept over a reload'); }
+    },
+    async keepShot(id, val) {
+      const at = SHOTS + this.id + '/' + id;
+      this.shotErr = '';
+      try { await (val ? window.persistence.save(at, val) : window.persistence.remove(at)); }
+      catch (e) {
+        if (val) this.shotErr = 'This browser does not keep the screenshots: they are here only while the page stays open.';
+        noted(e, 'A screenshot is not kept over a reload');
       }
+    },
+    async restore() {
+      let d = null;
+      try { d = JSON.parse(localStorage.getItem(this.draftKey)); } catch {}
+      if (d) { this.answers = d.answers || {}; this.i = Math.min(d.i || 0, this.steps.length - 1); }
+      // Before 2026-12-27 a screenshot was kept beside the words.
+      for (const [id, v] of Object.entries(this.answers)) if (v.screenshot) this.keepShot(id, v.screenshot);
+      for (const s of this.steps) {
+        try { const shot = await window.persistence.load(SHOTS + this.id + '/' + s.id); if (shot && !this.answers[s.id]?.screenshot) this.answers[s.id] = { ...(this.answers[s.id] || {}), screenshot: shot }; }
+        catch (e) { return noted(e, 'The screenshots kept here could not be read'); }
+      }
+    },
+    drop() {
+      try { localStorage.removeItem(this.draftKey); } catch {}
+      for (const s of this.steps) if (this.answers[s.id]?.screenshot) this.keepShot(s.id, null);
     },
     readImage(file) {
       if (!file || !file.type.startsWith('image/')) return;
-      const fr = new FileReader();
-      fr.onload = () => this.mark('screenshot', fr.result);
+      const fr = new FileReader(), id = this.step.id;
+      this.shotErr = '';
+      fr.onload = () => this.mark('screenshot', fr.result, id);
+      fr.onerror = () => { this.shotErr = 'That picture could not be read.'; noted(fr.error, 'A screenshot is not added'); };
       fr.readAsDataURL(file);
     },
     pasteImage(ev) {
@@ -234,8 +264,24 @@ document.addEventListener('alpine:init', () => {
     pickImage(ev) { this.readImage(ev.target.files?.[0]); ev.target.value = ''; },
     setToken() { window.ghAuth?.prompt('Paste a GitHub token: the errand and its result live in the private registry.'); this.hasToken = !!token(); },
 
+    registryAt() { return new window.GH({ token: token(), repo: this.registry, ref: window.Errands.BRANCH }); },
+    // The result on file, null for none.
+    async result(reg = this.registryAt()) {
+      const f = await window.GH.found(reg.get(this.resultPath, { ...window.GH.FRESH, ref: reg.ref }));
+      return f && { sha: f.sha, ...JSON.parse(f.text) };
+    },
+
     async init() {
       await window.__depsReady;
+      const at = () => ['errand', 'gz', 'registry'].map(param).join(' '), opened = at();
+      window.addEventListener('hashchange', () => { if (at() !== opened) location.reload(); });
+      window.__loadAsk?.('page/shortcut-errand', 0);
+      window.__loadPlace?.('page/shortcut-errand', () => this.$root, { asked: true, rows: 'main section' });
+      return this.open();
+    },
+    open() { return window.GH.job('Shortcut errand: read', 'arrival', () => this.read()); },
+    async read() {
+      this.loading = true; this.error = ''; this.unread = false;
       this.hasToken = !!token();
       try {
         const gz = param('gz');
@@ -244,16 +290,25 @@ document.addEventListener('alpine:init', () => {
         if (gz) raw = await window.GzPayload.decodeJson(gz);
         else if (id) {
           if (!token()) throw new Error('Set a token (the key, top right): the errand is in the private registry.');
-          const reg = new GH({ token: token(), repo: this.registry, ref: window.Errands.BRANCH });
-          raw = JSON.parse((await reg.get(window.Errands.DIR.req + '/' + id + '.json')).text);
-          try { this.closed = JSON.parse((await reg.get(this.resultPath)).text); } catch {}
+          try { raw = JSON.parse((await this.registryAt().get(window.Errands.DIR.req + '/' + id + '.json')).text); }
+          catch (e) {
+            this.unread = true;
+            noted(e, 'The errand is not shown');
+            throw new Error('The errand could not be read: ' + window.GH.why(e));
+          }
         } else throw new Error('No errand. Open one as ?errand=<id>, or carry it as #gz=.');
         const e = window.Errands.normalize(raw);
         this.req = e;
         this.steps = e.steps.map(s => ({ ...s, id: String(s.id) }));
         if (!this.steps.length) throw new Error('This errand has no steps.');
-        const d = store.get(this.draftKey);
-        if (d && !this.closed) { this.answers = d.answers || {}; this.i = Math.min(d.i || 0, this.steps.length - 1); }
+        if (id) {
+          try { this.closed = await this.result(); }
+          catch (e) {
+            this.failed = 'Whether this errand has a result could not be read: ' + window.GH.why(e);
+            noted(e, 'Whether an errand is closed is not shown');
+          }
+        }
+        if (!this.closed) await this.restore();
       } catch (e) {
         this.error = String(e?.message || e);
       }
@@ -261,34 +316,40 @@ document.addEventListener('alpine:init', () => {
     },
 
     async submit() {
-      if (!token()) { this.error = 'Set a token (the key, top right) to submit.'; return; }
-      this.sending = true; this.error = '';
-      try {
-        const E = window.Errands;
-        const reg = new GH({ token: token(), repo: this.registry, ref: E.BRANCH });
-        const out = [];
-        for (const s of this.steps) {
-          const a = this.answers[s.id] || {};
-          const row = { id: s.id, title: s.title || '', action: s.action || '', opened: !!a.opened,
-                        matched: a.matched || null, observed: String(a.observed || '').trim() };
-          if (a.screenshot) {
-            const { bytes, ext } = dataUrlBytes(a.screenshot);
-            const at = 'errands/output/' + this.id + '/' + s.id + '.' + ext;
-            await reg.saveBytes(at, bytes, 'errand screenshot: ' + this.id + ' ' + s.id);
-            row.screenshot = at;
-          }
-          out.push(row);
-        }
-        const grade = E.stepsVerdict(this.steps, this.answers);
-        const rec = E.close(this.req, { answered: true, message: grade.text, grade,
-                                        data: { form: E.FORM_PAGE, steps: out } });
-        await reg.save(this.resultPath, rec, 'errand result: ' + this.id + ' (step form)');
-        store.drop(this.draftKey);
-        this.sent = true;
-      } catch (e) {
-        this.error = String(e?.message || e);
+      if (!token()) { this.failed = 'Set a token (the key, top right) to submit.'; return; }
+      this.sending = true; this.failed = '';
+      try { await window.GH.job('Shortcut errand: submit', 'tap', () => this.send()); }
+      catch (e) {
+        this.failed = 'Not submitted: ' + (e?.message || e);
+        noted(e, 'An errand result is not saved');
       }
       this.sending = false;
+    },
+    // A result filed meanwhile stands, its screenshots too, and these answers
+    // stay here.
+    async send() {
+      const E = window.Errands, reg = this.registryAt(), taken = 'this errand has a result already. Your answers are still on this page.';
+      if (this.closed = await this.result(reg)) throw new Error(taken);
+      const out = [];
+      for (const s of this.steps) {
+        const a = this.answers[s.id] || {};
+        const row = { id: s.id, title: s.title || '', action: s.action || '', opened: !!a.opened,
+                      matched: a.matched || null, observed: String(a.observed || '').trim() };
+        if (a.screenshot) {
+          const { bytes, ext } = dataUrlBytes(a.screenshot);
+          const at = 'errands/output/' + this.id + '/' + s.id + '.' + ext;
+          await reg.saveBytes(at, bytes, 'errand screenshot: ' + this.id + ' ' + s.id);
+          row.screenshot = at;
+        }
+        out.push(row);
+      }
+      const grade = E.stepsVerdict(this.steps, this.answers);
+      const rec = E.close(this.req, { answered: true, message: grade.text, grade,
+                                      data: { form: E.FORM_PAGE, steps: out } });
+      const { held, text } = await reg.fold(this.resultPath, () => this.result(reg), (now) => now ? null : JSON.stringify(rec, null, 2), 'errand result: ' + this.id + ' (step form)');
+      if (text === null) { this.closed = held; throw new Error(taken); }
+      this.drop();
+      this.sent = true;
     },
   }));
 });

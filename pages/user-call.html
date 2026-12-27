@@ -9,7 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
-  user-call.html — one user call, on its own.
+  user-call.html: one user call, on its own.
 
   A user call is one decision a session needs from the owner (user-call/1,
   docs/envelopes/user-call.md; skills/user-calls/user-call.py writes them). The form is
@@ -22,6 +22,8 @@
 
   Read through the viewer's stored token, since calls usually live in the
   private store. Also read from ?query, for a context that strips fragments.
+  An address with no @ref is main, whatever refs= chooses: the form writes the
+  answer back where it read the call.
   ?use=<ref> pins this page's lib chain to a ref, as session.html's does.
 -->
 <script>
@@ -38,16 +40,10 @@
     document.body?.replaceChildren(box);
   };
   try {
-    const ref = new URLSearchParams(location.search).get('use');
-    if (ref) {
-      if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
-      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
-      if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
-      const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
-      try { await import(url); } finally { URL.revokeObjectURL(url); }
-    } else {
-      await import('../dist/web-tools.js');
-    }
+    const q = new URLSearchParams(location.search);
+    const ref = q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean) || q.get('use');
+    if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
+    else await import('../dist/web-tools.js');
     try {
       await gh.load('kits/guide-render.js');
       await gh.load('kits/chat-render.js');
@@ -67,6 +63,9 @@
   </div>
   <div id="mount" class="flex-1 min-h-0 flex flex-col"></div>
 <script>
+  // One form a call for as long as the page is open: words typed in one and not
+  // sent are still in it when the reader comes back from another.
+  const callForms = new Map();
   document.addEventListener('alpine:init', () => {
     Alpine.data('userCallPage', () => ({
       src: '',
@@ -90,21 +89,37 @@
             { source: 'GET /repos/{owner}/{repo}/commits/{sha}/check-runs', kind: 'endpoint', role: 'joined', on: "the pull request's newest commit" },
           ],
         } /* /view-model */ });
+        this.show();
+        // A link to another call changes the fragment alone, which loads nothing.
+        addEventListener('hashchange', () => this.show());
+      },
+      show() {
         const hash = new URLSearchParams((location.hash || '').replace(/^#/, ''));
-        this.src = hash.get('src') || new URLSearchParams(location.search).get('src') || '';
-        if (!this.src) return;
-        window.__callTarget = { src: this.src };
+        const src = hash.get('src') || new URLSearchParams(location.search).get('src') || '';
+        if (!src || src === this.src) return;
+        this.src = src;
         this.$nextTick(() => {
+          if (src !== this.src) return;
+          const old = document.getElementById('mount'), kept = callForms.get(src);
           // A fresh element: Alpine will not re-initialise a node it has
           // already walked, which is session.html's note too.
-          const old = document.getElementById('mount');
-          const el = document.createElement('div');
+          const el = kept || document.createElement('div');
+          // Out of Alpine's sight, which ends a form that leaves the page.
+          Alpine.mutateDom(() => old.replaceWith(el));
+          if (kept) return this.name(el);
           el.id = 'mount';
           el.className = old.className;
+          window.__callTarget = { src };
           el.setAttribute('x-data', 'userCallForm(window.__callTarget)');
-          old.replaceWith(el);
+          callForms.set(src, el);
           Alpine.initTree(el);
+          Alpine.effect(() => this.name(el));
         });
+      },
+      // The tab and the history entry take the call's name once it is read.
+      name(el) {
+        const c = Alpine.$data(el).c;
+        if (el.isConnected) document.title = (c ? (c.name || c.question || c.id) + ' · ' : '') + 'User call';
       },
     }));
   });

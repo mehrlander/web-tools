@@ -96,9 +96,8 @@
         <span class="text-xs font-mono uppercase tracking-wider text-base-content/50">sent</span>
         <span class="min-w-0 truncate font-semibold" x-text="sent.name"></span>
         <div class="grow"></div>
-        <button @click="copy(sent.link); copied = true; setTimeout(() => copied = false, 1500)"
-                class="btn btn-ghost btn-sm btn-square shrink-0" aria-label="Copy the link">
-          <i class="ph text-lg" :class="copied ? 'ph-check text-success' : 'ph-copy'"></i></button>
+        <button @click="copy(sent.link, 'link')" class="btn btn-ghost btn-sm btn-square shrink-0" :aria-label="said('link') || 'Copy the link'">
+          <i class="ph text-lg" :class="copyIcon('link')"></i></button>
         <a :href="sent.link" class="btn btn-primary btn-sm shrink-0"><i class="ph-fill ph-play"></i> Run again</a>
       </div>
       <div class="px-3 py-2 font-mono text-sm space-y-1" data-sent-link>
@@ -113,7 +112,10 @@
     </section>
   </template>
 
-  <p x-show="err" class="text-error px-3 py-2" x-text="err"></p>
+  <p x-show="err" role="alert" class="text-error px-3 py-2" x-text="err"></p>
+  <p x-show="left" role="alert" class="text-error px-3 py-2 flex flex-wrap items-center gap-2">
+    <span x-text="left?.text" :data-title-tip="left?.tip"></span>
+    <button @click="load(true)" class="btn btn-sm">Try again</button></p>
 
   <!-- data-pattern and data-part declare a List and detail and name its parts
        (data/ui-units/codebook.md, "Declaring a pattern in markup"); nothing at
@@ -185,7 +187,7 @@
               <div class="flex flex-wrap items-center gap-x-2">
                 <i class="ph text-xl" :class="[iconOf(item), item.install ? 'text-primary' : 'text-base-content/40']"></i>
                 <h2 class="text-lg font-semibold break-all" x-text="titleOf(item)"></h2>
-                <span class="badge badge-sm badge-ghost font-mono" x-text="item.verb"></span>
+                <span x-show="!item.unread" class="badge badge-sm badge-ghost font-mono" x-text="item.verb"></span>
               </div>
               <div class="text-xs font-mono text-base-content/50" x-text="fullTime(item)"></div>
               <p x-show="sentenceOf(item)" class="mt-1" :class="anomaly(item) && 'text-warning'" x-text="sentenceOf(item)" data-sentence></p>
@@ -218,7 +220,7 @@
                 <span class="text-xs font-mono uppercase tracking-wider text-base-content/50">contents</span>
                 <span class="text-xs font-mono text-base-content/40" x-text="zip.note"></span>
               </div>
-              <button x-show="zip.stem !== item.stem" @click="openZip(item)" class="btn btn-sm self-start"><i class="ph ph-file-zip"></i>Open the zip</button>
+              <button x-show="zip.stem !== item.stem || zip.err" @click="openZip(item)" class="btn btn-sm self-start"><i class="ph ph-file-zip"></i>Open the zip</button>
               <span x-show="zip.stem === item.stem && zip.loading" class="loading loading-dots loading-sm opacity-40"></span>
               <p x-show="zip.stem === item.stem && zip.err" class="text-error text-sm" x-text="zip.err"></p>
               <template x-for="s in (zip.stem === item.stem ? zip.list : [])" :key="s.name">
@@ -232,6 +234,8 @@
                   <div x-show="s.open" class="pb-2 flex flex-col gap-1" data-sketch>
                     <span x-show="s.loading" class="loading loading-dots loading-sm opacity-40"></span>
                     <p x-show="s.note" class="text-xs font-mono text-base-content/50" x-text="s.note"></p>
+                    <p x-show="s.err" class="text-sm text-error flex flex-wrap items-center gap-2"><span x-text="s.err"></span>
+                      <button @click="readSketch(s)" class="btn btn-sm">Try again</button></p>
                     <pre x-show="s.lines.length" class="bg-base-200 rounded-box p-2 text-xs overflow-x-auto max-h-[60dvh] overflow-y-auto"><template x-for="(l, i) in s.lines" :key="i"><div :class="l.t === '+' ? 'bg-success/15' : l.t === '-' ? 'bg-error/15 line-through opacity-70' : l.t === '…' ? 'text-base-content/40 italic' : ''" x-text="l.s"></div></template></pre>
                   </div>
                 </div>
@@ -239,14 +243,14 @@
             </div>
           </template>
 
-          <template x-if="item.payload || !item.name">
+          <template x-if="!item.unread && (item.payload || !item.name)">
             <div class="flex flex-col gap-1" data-payload>
               <div class="flex items-center gap-2">
                 <span class="text-xs font-mono uppercase tracking-wider text-base-content/50">payload</span>
                 <span class="text-xs font-mono text-base-content/40" x-text="size(item.payload || item.raw)"></span>
                 <div class="grow"></div>
                 <button x-show="pretty(item)" @click="raw = !raw" class="btn btn-xs btn-ghost" x-text="raw ? 'pretty' : 'raw'"></button>
-                <button @click="copy(item.payload || item.raw)" class="btn btn-xs btn-ghost"><i class="ph ph-copy"></i></button>
+                <button @click="copy(item.payload || item.raw, 'payload')" class="btn btn-xs btn-ghost" :aria-label="said('payload') || 'Copy the payload'"><i class="ph" :class="copyIcon('payload')"></i></button>
               </div>
               <pre class="bg-base-200 rounded-box p-3 text-sm whitespace-pre-wrap break-all max-h-[70dvh] overflow-y-auto" x-text="raw || !pretty(item) ? (item.payload || item.raw) : pretty(item)"></pre>
             </div>
@@ -262,7 +266,6 @@
 // previewing edits, exactly as the other loader pages do.
 const q = new URLSearchParams(location.search);
 await import('https://mehrlander.github.io/web-tools/lib/entry.js');
-await gh.load('gh-auth.js');
 await gh.load('kits/shortcut-evidence.js');
 await gh.load('kits/sync-status.js');
 
@@ -290,6 +293,8 @@ const NIGHTLY = /-0200\d\d\.json$/;
 
 // main: the device log folder is written there by the phone, not previewed.
 const log = new window.GH({ repo: LOG, ref: 'main' });
+const noted = (e, why) => window.__note?.(e, { where: 'pages/shortcut-log.html', why });
+const short = r => /^[0-9a-f]{40}$/.test(r) ? r.slice(0, 7) : r;
 
 // The number of actions in one workflow plist, or null when it will not parse
 // (the device exports at least one shortcut as invalid XML).
@@ -340,7 +345,8 @@ const dayKey = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate()
 
 document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => ({
   files: [],          // every log file name, newest first
-  bodies: {},         // stem -> raw text, fetched once
+  bodies: {},         // stem -> raw text, fetched once it could be read
+  unread: {},         // what could not be read -> why, asked for again at the next read
   entries: [],        // parsed, newest first, the loaded window
   limit: PAGE,        // how many files other than the nightly ones are loaded
   goal: PAGE,         // how many matches to look for while a filter or a name is on
@@ -352,36 +358,47 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
   loading: false,
   err: '',
   fresh: {},          // stems that arrived since the previous poll
-  at: {},             // ref -> builds.json at that ref (null: unreadable)
-  base: {},           // source ref -> baseOf() answer (null: unanswered)
+  at: {},             // ref -> builds.json at that ref (null: it has none)
+  base: {},           // source ref -> baseOf() answer
   verdicts: {},       // stem -> verdict
   scrollY: 0,
   zip: { stem: '', loading: false, err: '', note: '', list: [], fold: null, folded: false },
   sent: window.handedOff || null,   // {name, base, params, link}: the run the head script handed off
-  copied: false,
+  copied: '',         // 'link' or 'payload' for a moment after a copy, with a minus where it was refused
 
   async boot() {
     const head = this.$refs.head;
     new ResizeObserver(() => document.documentElement.style.setProperty('--head', head.offsetHeight + 'px')).observe(head);
     for (const k of ['filter', 'only']) this.$watch(k, () => { this.goal = PAGE; this.load(false); });
-    await this.load(false);
+    window.__loadAsk?.('page/shortcut-log', 0);
+    window.__loadPlace?.('page/shortcut-log', () => this.$root, { asked: true });
+    await this.load(false, 'arrival');
     window.ghAuth.bootDone();
-    setInterval(() => { if (!document.hidden) this.load(false); }, 60000);
+    const poll = () => { window.__jobArm?.('shortcut-log', 'Shortcut log: poll', Date.now() + 60000); };
+    poll();
+    setInterval(() => { poll(); if (!document.hidden && !(window.__ghRateWait?.() > 0)) this.load(false, 'timer'); }, 60000);
     // Back from Shortcuts: reload at once rather than at the next poll, so a
     // run's row shows as the reader looks for it.
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.load(false); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.load(false, 'return'); });
   },
 
-  async load(force) {
+  // The minute's poll is no job of its own: it would push the others out of the
+  // list a page keeps.
+  load(force, cause = 'tap') {
+    const read = () => this.readLog(force);
+    return cause === 'timer' ? read() : window.GH.job('Shortcut log: read', cause, read);
+  },
+  async readLog(force) {
     if (!window.ghAuth.resolve()) { window.ghAuth.prompt(...NEED_TOKEN); return; }
     if (this.loading) { this.again = true; return; }
     this.loading = true; this.err = '';
     try {
-      let list;
-      try { list = await log.req(`contents/${DIR}`, { cache: 'no-store' }); }
-      catch (e) { if (e && e.status === 404) { window.ghAuth.prompt(...NEED_TOKEN); return; } throw e; }
+      // The folder as a tree: its listing stops at the 1,000 oldest names.
+      const list = await window.GH.found(log.req(`git/trees/main:${DIR}`, window.GH.FRESH));
+      if (!list) { window.ghAuth.prompt(...NEED_TOKEN); return; }
+      if (list.truncated) this.err = 'GitHub listed only a part of the log, so entries can be missing.';
       const had = this.files.length ? new Set(this.files) : null;
-      this.files = list.filter(f => f.name.endsWith('.json')).map(f => f.name)
+      this.files = list.tree.filter(f => f.path.endsWith('.json')).map(f => f.path)
                        .sort((a, b) => b.localeCompare(a));
       // With a filter or a name on, older files are read until enough match or
       // the log ends, so an empty list means the log holds none.
@@ -394,11 +411,13 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
         }
       } while (this.again && !(this.again = false));
     } catch (e) {
-      this.err = String(e.message || e);
+      this.err = 'The log could not be read: ' + window.GH.why(e);
+      noted(e, 'The shortcut log is not up to date');
     } finally {
       this.loading = false;
     }
   },
+  get left() { return window.GH.leftOut(Object.entries(this.unread).map(([id, error]) => ({ id, error }))); },
 
   again: false,       // a filter was changed, or a run of nights opened, while a read was under way
   get narrowed() { return this.filter !== 'all' || !!this.only; },
@@ -433,37 +452,40 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
                   ...this.runs.filter(r => this.nights[r.key] || SCHEDULED.has(this.only)).flatMap(r => r.stems)]
       .sort((a, b) => b.localeCompare(a));
     const missing = want.filter(s => !(s in this.bodies));
-    const got = await Promise.all(missing.map(s =>
-      log.get(`${DIR}/${s}.json`).then(r => r.text).catch(() => '')));
-    missing.forEach((s, i) => { this.bodies[s] = got[i]; });
+    const { unread } = await window.GH.readEach(missing, async s => { this.bodies[s] = (await log.get(`${DIR}/${s}.json`)).text; },
+      { where: 'pages/shortcut-log.html', what: 'log entry' });
+    const left = Object.fromEntries(unread.map(u => [u.id, u.error]));
     this.fresh = had ? Object.fromEntries(want.filter(s => !had.has(s + '.json')).map(s => [s, true])) : {};
-    this.entries = SE.link(want.map(s => SE.parse(s, this.bodies[s])));
-    await this.score(force);
+    this.entries = SE.link(want.map(s => ({ ...SE.parse(s, this.bodies[s]), unread: left[s] || '' })));
+    await this.score(force, left);
+    this.unread = left;
   },
 
   // The lookups a verdict needs: builds.json on main, at every source ref, and
   // at the head of every open PR a source ref belongs to. A commit's builds
   // never change, so a sha stays cached; main and PR membership are re-read
-  // on Refresh.
-  async score(force) {
+  // on Refresh. A lookup that failed is kept nowhere, so the next read asks again.
+  async score(force, left) {
     if (force) {
       this.base = {};
       this.at = Object.fromEntries(Object.entries(this.at).filter(([k]) => /^[0-9a-f]{40}$/.test(k)));
     }
+    const ask = async (what, r, read) => {
+      try { await read(); }
+      catch (e) { left[what + ' ' + short(r)] = window.GH.why(e); noted(e, 'Whether a shortcut is current is not shown'); }
+    };
     const refs = SE.refs(this.entries).filter(r => !(r in this.base));
-    await Promise.all(refs.map(async r => {
+    await Promise.all(refs.map(r => ask('the pull requests of', r, async () => {
       const path = /^[0-9a-f]{40}$/.test(r) ? `commits/${r}/pulls`
                  : `pulls?head=${TOOLS.split('/')[0]}:${encodeURIComponent(r)}&state=all`;
-      let pulls = null;
-      if (r !== 'main') { try { pulls = await tools.req(path); } catch {} }
-      this.base[r] = SE.baseOf(r, pulls);
-    }));
+      this.base[r] = SE.baseOf(r, r === 'main' ? null : await window.GH.found(tools.req(path)));
+    })));
     const need = new Set(['main', ...SE.refs(this.entries)]);
     for (const b of Object.values(this.base)) if (b && b.kind === 'pr') need.add(b.head);
-    await Promise.all([...need].filter(r => !(r in this.at)).map(async r => {
-      try { this.at[r] = JSON.parse((await new window.GH({ repo: TOOLS, ref: r }).get('plists/builds.json')).text); }
-      catch { this.at[r] = null; }
-    }));
+    await Promise.all([...need].filter(r => !(r in this.at)).map(r => ask('the builds at', r, async () => {
+      const file = await window.GH.found(new window.GH({ repo: TOOLS, ref: r }).get('plists/builds.json'));
+      this.at[r] = file && JSON.parse(file.text);
+    })));
     const ctx = { at: this.at, base: this.base };
     this.verdicts = Object.fromEntries(this.entries.map(e => [e.stem, SE.verdict(e, ctx)]));
   },
@@ -528,12 +550,15 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
   open(stem) {
     if (!this.sel) this.scrollY = window.scrollY;
     this.sel = stem; this.raw = false;
-    window.scrollTo(0, 0);
+    this.$nextTick(() => { if (this.covers()) window.scrollTo(0, 0); });
   },
   close() {
+    const back = this.covers();
     this.sel = '';
-    this.$nextTick(() => window.scrollTo(0, this.scrollY));
+    if (back) this.$nextTick(() => window.scrollTo(0, this.scrollY));
   },
+  // Whether the detail stands in the list's place, as it does on a phone.
+  covers() { return !this.$root.querySelector('[data-list]').offsetParent; },
 
   scheduled(e) { return SCHEDULED.has(e.name); },
   // A dump that found more shortcuts than it was given names has matched
@@ -552,6 +577,7 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
   // zipped. A plain run has nothing to add, and the log does not record who
   // started it.
   sentenceOf(e) {
+    if (e.unread) return 'This entry could not be read: ' + e.unread + '.';
     if (e.install) {
       const from = e.source ? (this.base[e.source.ref]?.kind === 'pr' ? `PR #${this.base[e.source.ref].pr}` : 'main') : '';
       return `Installed${from ? ' from ' + from : ''} through ${e.installer?.name || 'a paste'}.`;
@@ -564,6 +590,7 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
     return '';
   },
   iconOf(e) {
+    if (e.unread) return 'ph-warning';
     if (this.scheduled(e)) return 'ph-clock';
     if (e.install) return 'ph-download-simple';
     if (e.op === 'dump') return 'ph-archive';
@@ -573,6 +600,7 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
   // The small mono word after the title: what happened, or for a row with no
   // name, the short values it carried.
   tagOf(e) {
+    if (e.unread) return '';
     if (this.anomaly(e)) return `${e.fields.found} for ${e.fields.names} name${e.fields.names == 1 ? '' : 's'}`;
     if (e.op === 'dump' && e.fields.found) return `zipped ${e.fields.found}`;
     if (this.scheduled(e)) return 'scheduled';
@@ -581,6 +609,7 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
       .slice(0, 2).map(([, x]) => x).join(' · ');
   },
   titleOf(e) {
+    if (e.unread) return 'Could not be read';
     if (e.name) return e.name;
     const first = (e.payload || '').split('\n')[0].trim();
     return first ? (first.length > 80 ? first.slice(0, 80) + '…' : first) : e.op;
@@ -599,71 +628,78 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
   fileUrl(e) { return window.RepoAddress.github.blob(LOG, 'main', `${DIR}/${e.stem}.json`); },
   size(t) { return window.Traffic.fmtBytes((t || '').length); },
   pretty(e) { return SE.pretty(e.payload || e.raw); },
-  copy(t) { navigator.clipboard?.writeText(t); },
+  async copy(t, what) {
+    this.copied = (await window.copy.text(t) ? '' : '-') + what;
+    setTimeout(() => { this.copied = ''; }, 1500);
+  },
+  said(what) { return { [what]: 'Copied', ['-' + what]: 'Not copied' }[this.copied] || ''; },
+  copyIcon(what) { return { [what]: 'ph-check text-success', ['-' + what]: 'ph-warning text-error' }[this.copied] || 'ph-copy'; },
 
   // A dump's zip: every entry is one shortcut's workflow, an XML plist. It is
   // fetched only on request, since a whole-library snapshot runs to megabytes.
   // The phone commits it to incoming/, and the fold moves it unchanged to
   // dumps/<stem>-dump.zip, so the folded name is tried first.
-  async openZip(e) {
+  openZip(e) { return window.GH.job('Shortcut log: open a zip', 'tap', () => this.readZip(e)); },
+  async readZip(e) {
     const file = e.fields.file, stem = file.replace(/\.zip$/, '');
     this.zip = { stem: e.stem, loading: true, err: '', note: '', list: [], fold: null, folded: false };
-    const raw = async path => {
-      const r = await fetch(`https://api.github.com/repos/${LOG}/contents/${path}`,
-        { headers: { ...log.headers, Accept: 'application/vnd.github.raw' }, cache: 'no-store' });
-      if (!r.ok) throw Object.assign(new Error(`${r.status} ${path}`), { status: r.status });
-      // The raw media type answers with bytes. An answer in the JSON envelope
-      // (the headless render's stand-in for the API gives only that) carries
-      // them base64'd, so read either.
-      if (!/json/.test(r.headers.get('content-type') || '')) return r.arrayBuffer();
-      const j = await r.json();
-      return window.GH.decodeBytes(j.content).buffer;
-    };
+    const zip = this.zip;   // another entry's may take its place meanwhile
+    const raw = async path => (await log.bytes(path, window.GH.FRESH)).bytes;
     try {
       const folded = `shortcuts/dumps/${stem}-dump.zip`;
-      let buf, where;
-      try { buf = await raw(folded); where = folded; }
-      catch (err) { if (err.status !== 404) throw err; where = `shortcuts/incoming/${file}`; buf = await raw(where); }
+      let where = folded, buf = await window.GH.found(raw(folded));
+      if (!buf) buf = await raw(where = `shortcuts/incoming/${file}`);
       const JSZip = window.JSZip ?? (await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm')).default;
       const z = await JSZip.loadAsync(buf);
       const list = [];
       for (const f of Object.values(z.files)) {
         if (f.dir) continue;
         const name = f.name.replace(/\.wflow$/, '');
-        list.push({ name, actions: countActions(await f.async('string')), open: false, loading: false, note: '', lines: [] });
+        list.push({ name, actions: countActions(await f.async('string')), open: false, loading: false, note: '', err: '', lines: [] });
       }
       list.sort((a, b) => a.name.localeCompare(b.name));
       if (where === folded) {
-        this.zip.folded = true;
-        const c = await log.req(`commits?path=${encodeURIComponent(folded)}&per_page=1`).catch(() => null);
-        if (c && c[0]) this.zip.fold = { sha: c[0].sha, parent: c[0].parents?.[0]?.sha || '' };
+        zip.folded = true;
+        try {
+          const [c] = await log.req(`commits?path=${encodeURIComponent(folded)}&per_page=1`);
+          if (c) zip.fold = { sha: c.sha, parent: c.parents?.[0]?.sha || '' };
+        } catch (e) {
+          zip.foldErr = window.GH.why(e);
+          noted(e, 'What a dump changed is not shown');
+        }
       }
-      this.zip.note = `${window.plural(list.length, 'shortcut')} · ${where === folded ? 'folded into the corpus' : 'waiting in incoming/'}`;
-      this.zip.list = list;
+      zip.note = `${window.plural(list.length, 'shortcut')} · ${where === folded ? 'folded into the corpus' : 'waiting in incoming/'}`;
+      zip.list = list;
     } catch (err) {
-      this.zip.err = String(err.message || err);
+      zip.err = 'The zip could not be opened: ' + window.GH.why(err);
+      noted(err, 'What is in a zip is not shown');
     } finally {
-      this.zip.loading = false;
+      zip.loading = false;
     }
   },
 
   // One shortcut's listing, as the fold wrote it to sketches/. Against the
   // commit before the fold it shows what this dump changed; with no fold on
   // record it shows the listing as it stands now, and says so.
-  async openSketch(s) {
+  openSketch(s) {
     s.open = !s.open;
-    if (!s.open || s.lines.length || s.loading) return;
-    s.loading = true;
+    if (s.open && !s.lines.length && !s.loading) return this.readSketch(s);
+  },
+  readSketch(s) { return window.GH.job('Shortcut log: read a listing', 'tap', () => this.sketch(s)); },
+  async sketch(s) {
+    s.loading = true; s.err = '';
     // shortcut-tools' sketch.py names the file: each character Windows
     // refuses in a file name becomes "_".
     const path = `shortcuts/sketches/${s.name.replace(/[<>:"\/\\|?*]/g, '_')}.txt`;
-    const at = ref => new window.GH({ repo: LOG, ref }).get(path).then(r => r.text).catch(() => null);
+    // Null for a version that has no such listing, and for that alone.
+    const at = async ref => (await window.GH.found(new window.GH({ repo: LOG, ref }).get(path)))?.text ?? null;
     try {
-      const f = this.zip.fold;
+      const { fold: f, foldErr } = this.zip;
       const after = await at(f ? f.sha : 'main');
       if (after === null) { s.note = 'no listing: the fold could not read this shortcut'; return; }
       if (!f) {
-        s.note = this.zip.folded ? 'as it stands now; the commit that folded this zip was not found'
+        s.note = foldErr ? 'as it stands now; the commit that folded this zip could not be read: ' + foldErr
+          : this.zip.folded ? 'as it stands now; the commit that folded this zip was not found'
                                  : 'as it stands now; this zip is not folded yet';
         s.lines = after.split('\n').map(x => ({ t: ' ', s: x }));
         return;
@@ -674,6 +710,9 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
       const add = d.filter(x => x.t === '+').length, del = d.filter(x => x.t === '-').length;
       s.note = add || del ? `changed with this dump: +${add} −${del} lines` : 'unchanged since the previous dump';
       s.lines = add || del ? around(d, 2) : [];
+    } catch (e) {
+      s.err = 'The listing could not be read: ' + window.GH.why(e);
+      noted(e, 'A shortcut\'s listing is not shown');
     } finally {
       s.loading = false;
     }
@@ -682,7 +721,7 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
   // The rows of the detail's definition list: the verdict first, then what the
   // row carried, with the install fields read for what they mean.
   facts(e) {
-    const out = [], v = this.v(e), short = r => /^[0-9a-f]{40}$/.test(r) ? r.slice(0, 7) : r;
+    const out = [], v = this.v(e);
     if (v) {
       const against = v.against.kind === 'pr' ? `PR #${v.against.pr}` : 'main';
       const title = v.against.kind === 'pr' ? Object.values(this.base).find(b => b && b.pr === v.against.pr)?.title : '';

@@ -49,10 +49,14 @@
     links/<area>.md      an area's dossier, fetched on first open
 
   Renderer lives here in web-tools; the content lives in home, which is private,
-  so this renders only in a browser holding the viewer's ghToken (gh-auth raises
-  the prompt on 401). Every edit is local until Commit; Commit writes board.json
-  and any touched dossier, each a whole-file PUT. A 404 on either is not an
-  error: the file does not exist on this ref yet, so it opens empty and writable.
+  so this renders only in a browser holding the viewer's ghToken, and asks for
+  one. Every edit is local until Commit, and kept on this device until then, so
+  a reload finds it again. Commit writes board.json and any touched dossier, each
+  over the version it was made from: what changed on GitHub in the meantime stays
+  (merged, below), and a dossier that changed there is refused. A dossier's 404
+  is not an error: the file does not exist on this ref yet, so it opens empty and
+  writable. The board's can also mean a token that cannot see it, so a new one
+  begins at a button.
 
   ── On styling ─────────────────────────────────────────────────────────────
   Utilities only. The one CSS rule below is [x-cloak], which is attribute state
@@ -72,8 +76,49 @@
 
 <script type="module">
   await import('https://mehrlander.github.io/web-tools/lib/entry.js');
-  await gh.load('gh-auth.js');
   await gh.load('gh-store.js');
+
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const byId = (l) => new Map(l.map((x) => [x.id, x])), ids = (l) => l.map((x) => x.id);
+  // What `mine` changed since `was`, on top of `theirs`: area by area, entry by
+  // entry and field by field, so what two devices did both stays. Where both
+  // changed one field, mine stands. An entry one side removed and the other left
+  // as it was is gone.
+  function merged(was, mine, theirs) {
+    if (same(mine, was)) return theirs;
+    if (same(theirs, was) || same(mine, theirs)) return mine;
+    if ([mine, theirs].every((l) => Array.isArray(l) && l.every((x) => x?.id))) {
+      const w = byId(was || []), m = byId(mine), t = byId(theirs);
+      const one = (id) => m.has(id) && t.has(id) ? merged(w.get(id), m.get(id), t.get(id))
+        : w.has(id) && same(w.get(id), m.get(id) || t.get(id)) ? null : m.get(id) || t.get(id);
+      const [lead, rest] = same(ids(mine), ids(was || [])) ? [theirs, mine] : [mine, theirs];
+      const out = lead.map((x) => one(x.id)).filter(Boolean);
+      rest.forEach((x, i) => {
+        const it = !lead.some((y) => y.id === x.id) && one(x.id);
+        if (it) out.splice(i ? out.findIndex((y) => y.id === rest[i - 1].id) + 1 || out.length : 0, 0, it);
+      });
+      return out;
+    }
+    if ([mine, theirs].every((x) => x && typeof x === 'object' && !Array.isArray(x))) {
+      return Object.fromEntries([...new Set([...Object.keys(mine), ...Object.keys(theirs)])]
+        .map((k) => [k, merged(was?.[k], mine[k], theirs[k])]).filter(([, v]) => v !== undefined));
+    }
+    return mine;
+  }
+  // The board out of its file. The file is written by hand too, and an area or
+  // entry with no id of its own, or another's, gets one made of its words, the
+  // same at every read.
+  function boardOf(text) {
+    const b = JSON.parse(text);
+    const named = (l, words, used = new Set()) => (l || []).map((x) => {
+      let id = x.id || words(x);
+      while (used.has(id)) id += '+';
+      used.add(id);
+      return { ...x, id };
+    });
+    b.areas = named(b.areas, (a) => 'a ' + a.label).map((a) => ({ ...a, items: named(a.items, (i) => 'i ' + i.title + ' ' + i.url) }));
+    return b;
+  }
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('links', () => ({
@@ -86,12 +131,13 @@
 
       home: null,
       board: { areas: [] },
-      baseline: '',
-      dossiers: {},
+      baseline: '{"areas":[]}',   // the board as GitHub has it
+      dossiers: {},               // path -> { text, baseline, sha, loading, error }
       open: null,                 // area id whose dossier is showing
 
       loading: true,
       error: '',
+      missing: false,             // GitHub has no board to show here
       committing: false,
       commitError: '',
       // ?edit=1 opens straight into edit mode, so a caller can hand over the
@@ -113,20 +159,49 @@
       },
 
       async init() {
+        const token = window.GH.token();
+        if (!token) return window.ghAuth.prompt('The board is a private file (' + this.at(this.PATH) + ').', { title: 'Links', required: true });
+        this.home = new window.GH({ token, repo: this.REPO, ref: this.DATA_REF });
+        window.__loadAsk?.('page/links', 0);
+        window.__loadPlace?.('page/links', () => this.$root, { asked: true });
+        this.$watch('kept', (text) => {
+          try { if (text) localStorage.setItem(this.DRAFT, text); else localStorage.removeItem(this.DRAFT); }
+          catch (e) { window.__note?.(e, { where: 'pages/links.html', why: 'Edits not yet committed are not kept over a reload' }); }
+        });
+        return this.load();
+      },
+      async load() {
+        this.loading = true; this.error = ''; this.missing = false;
         try {
-          const home = this.home = new window.GH({ token: window.TOKEN || '', repo: this.REPO, ref: this.DATA_REF });
-          const res = await home.get(this.PATH);
-          (home._shas ||= {})[this.PATH] = res.sha;
-          const b = JSON.parse(res.text);
-          b.areas = (b.areas || []).map(a => ({ ...a, items: a.items || [] }));
-          this.board = b;
-        } catch (e) {
-          if (e.status === 404) this.editing = true;
-          else this.error = `${e.message || e} — ${this.REPO}@${this.DATA_REF} ${this.PATH}`;
-        } finally {
+          const file = await window.GH.job('Links: read the board', 'arrival', () => window.GH.found(this.home.get(this.PATH, window.GH.FRESH)));
+          if (file) this.board = boardOf(file.text);
+          this.missing = !file;
           this.baseline = this.snapshot();
+          this.restore();
+        } catch (e) {
+          this.error = `${this.at(this.PATH)} could not be read: ${window.GH.why(e)}`;
+          window.__note?.(e, { where: 'pages/links.html', why: 'The board is not shown' });
+        } finally {
           this.loading = false;
         }
+      },
+      start() { this.missing = false; this.addArea(); },
+      at(path) { return `${this.REPO}@${this.DATA_REF} ${path}`; },
+
+      // ── edits not committed yet, kept on this device ─────────────────────
+      get DRAFT() { return 'links:' + this.at(this.PATH); },
+      get kept() {
+        const notes = Object.entries(this.dossiers).filter(([, d]) => d.text !== d.baseline);
+        return this.dirty ? JSON.stringify({ was: this.baseline, board: this.board, notes }) : '';
+      },
+      restore() {
+        let d = null;
+        try { d = JSON.parse(localStorage.getItem(this.DRAFT)); } catch {}
+        if (!d) return;
+        this.board = merged(JSON.parse(d.was), d.board, this.board);
+        this.dossiers = { ...Object.fromEntries(d.notes), ...this.dossiers };
+        if (this.dirty) { this.missing = false; this.editing = true; }
+        else localStorage.removeItem(this.DRAFT);   // committed since, here or elsewhere
       },
 
       // ── reads ────────────────────────────────────────────────────────────
@@ -197,8 +272,7 @@
       removeArea(a) { this.board.areas = this.board.areas.filter(x => x !== a) },
       copied: '',                 // id of the snippet just copied, or of the one that would not copy, with a minus
       async copy(it) {
-        let ok = false;
-        try { await navigator.clipboard.writeText(it.url); ok = true; } catch {}
+        const ok = await window.copy.text(it.url);
         this.copied = (ok ? '' : '-') + it.id;
         setTimeout(() => { if (this.copied.endsWith(it.id)) this.copied = ''; }, 1500);
       },
@@ -207,38 +281,70 @@
       async toggleDossier(a) {
         if (this.open === a.id) { this.open = null; return; }
         this.open = a.id;
-        if (this.dossiers[a.dossier]) return;
-        this.dossiers[a.dossier] = { text: '', baseline: '', loading: true, error: '' };
+        const had = this.dossiers[a.dossier];
+        if (!had || had.error) await this.readDossier(a.dossier);
+      },
+      async readDossier(path) {
+        const put = (d) => { this.dossiers[path] = { text: '', baseline: '', sha: '', loading: false, error: '', ...d }; };
+        put({ loading: true });
         try {
-          const res = await this.home.get(a.dossier);
-          (this.home._shas ||= {})[a.dossier] = res.sha;
-          this.dossiers[a.dossier] = { text: res.text, baseline: res.text, loading: false, error: '' };
+          const f = await window.GH.job('Links: read an area\'s notes', 'tap', () => window.GH.found(this.home.get(path, window.GH.FRESH)));
+          put(f && { text: f.text, baseline: f.text, sha: f.sha });
         } catch (e) {
-          const err = e.status === 404 ? '' : `${e.message || e} — ${this.REPO}@${this.DATA_REF} ${a.dossier}`;
-          this.dossiers[a.dossier] = { text: '', baseline: '', loading: false, error: err };
+          put({ error: `${this.at(path)} could not be read: ${window.GH.why(e)}` });
+          window.__note?.(e, { where: 'pages/links.html', why: 'An area\'s notes are not shown' });
         }
       },
 
       // ── write ────────────────────────────────────────────────────────────
-      discard() { location.reload() },
+      discarding: false,          // the button was tapped once
+      discard() {
+        if (!this.discarding) {
+          this.discarding = true;
+          setTimeout(() => { this.discarding = false; }, 4000);
+          return;
+        }
+        this.discarding = false; this.commitError = ''; this.editing = false;
+        this.board = JSON.parse(this.baseline);
+        // One GitHub has moved on from is read again when it is next opened.
+        this.dossiers = Object.fromEntries(Object.entries(this.dossiers).filter(([, d]) => d.text === d.baseline));
+        if (this.open && !this.dossiers[this.openArea?.dossier]) this.open = null;
+      },
       async commit() {
         if (!this.dirty || this.committing) return;
         this.committing = true; this.commitError = '';
         try {
-          if (this.snapshot() !== this.baseline) {
-            await this.home.save(this.PATH, this.board, `links: update board (${this.total} destinations)`);
-            this.baseline = this.snapshot();
-          }
-          for (const [path, d] of Object.entries(this.dossiers)) {
-            if (d.text === d.baseline) continue;
-            await this.home.save(path, d.text, `links: update ${path.split('/').pop()}`);
-            d.baseline = d.text;
-          }
-          this.editing = false;
+          await window.GH.job('Links: save', 'tap', () => this.save());
+          if (!this.dirty) this.editing = false;
         } catch (e) {
-          this.commitError = e.message || String(e);
+          this.commitError = 'Not saved: ' + (e.message || e);
+          window.__note?.(e, { where: 'pages/links.html', why: 'An edit to the board is not saved' });
         } finally {
           this.committing = false;
+        }
+      },
+      // Words typed while a save is under way stay on the page and unsaved: what
+      // is saved is what stood here when it began.
+      async save() {
+        const was = JSON.parse(this.baseline), mine = JSON.parse(this.snapshot());
+        if (!same(mine, was)) {
+          const path = this.PATH, message = `links: update board (${this.total} destinations)`;
+          const { text } = await this.home.fold(path, () => window.GH.found(this.home.get(path, window.GH.FRESH)),
+            (held) => JSON.stringify(held ? merged(was, mine, boardOf(held.text)) : mine, null, 2), message);
+          this.baseline = JSON.stringify(JSON.parse(text));
+          const now = JSON.parse(this.snapshot()), next = merged(mine, now, JSON.parse(text));
+          if (!same(now, next)) this.board = next;
+        }
+        for (const [path, d] of Object.entries(this.dossiers)) {
+          const text = d.text;
+          if (text === d.baseline) continue;
+          try {
+            const res = await this.home.save(path, text, `links: update ${path.split('/').pop()}`, { sha: d.sha, strict: true });
+            Object.assign(d, { baseline: text, sha: res.content.sha });
+          } catch (e) {
+            if (e.status !== 409 && e.status !== 422) throw e;
+            throw new Error(`${path} was changed on GitHub after it was read here. Your words are still in the box: copy them, discard, and open the notes again.`);
+          }
         }
       },
 
@@ -288,9 +394,13 @@
   <div x-show="!framed" class="h-px mt-2 bg-[color-mix(in_oklch,var(--a)_22%,transparent)]"></div>
 
   <div x-show="loading" class="py-24 text-center"><span class="loading loading-dots loading-md opacity-20"></span></div>
-  <div x-show="error" class="font-mono text-sm text-error py-4" x-text="error"></div>
+  <div x-show="error" role="alert" class="text-sm text-error py-4">
+    <span x-text="error"></span> <button class="btn btn-sm" @click="load()">Try again</button></div>
+  <div x-show="missing" class="text-sm py-4">
+    <span x-text="`${at(PATH)} is not there, or this token cannot see it.`"></span>
+    <button class="btn btn-sm" @click="start()">Start a board</button></div>
 
-  <template x-if="!loading && !error">
+  <template x-if="!loading && !error && !missing">
     <div>
 
       <!-- ── rail: the masthead band ──────────────────────────────────── -->
@@ -298,9 +408,11 @@
       <div class="flex gap-x-7 gap-y-2 py-3 max-sm:overflow-x-auto max-sm:-mx-5 max-sm:px-5 max-sm:gap-x-5 max-sm:py-1 sm:flex-wrap">
         <template x-for="it in rail" :key="it.id">
           <div class="flex shrink-0 items-center gap-2 whitespace-nowrap max-sm:min-h-11" :data-title-tip="it.note || ''" :style="`--a:${it.accent || 'currentColor'}`">
-            <a :href="href(it)" target="_blank" rel="noopener" class="group flex items-center gap-1.5">
-              <i class="text-[15px] text-[var(--a)]" :class="[it.glyph, it.kind === 'action' ? 'ph-fill' : 'ph']"></i>
+            <a :href="href(it)" target="_blank" rel="noopener" class="group relative flex items-center gap-1.5">
+              <button x-show="it.kind === 'snippet'" @click="copy(it)" class="absolute inset-0" :aria-label="it.title"></button>
+              <i class="text-[15px] text-[var(--a)]" :class="[copied === it.id ? 'ph-check' : it.glyph, it.kind === 'action' ? 'ph-fill' : 'ph']"></i>
               <span class="text-[14px] font-medium tracking-tight group-hover:underline underline-offset-2" x-text="it.title"></span>
+              <span x-show="copied === '-' + it.id" class="text-xs text-error" role="status">Not copied</span>
             </a>
             <template x-for="(d, di) in (it.doors || [])" :key="d.url">
               <span class="flex items-baseline text-[12.5px]">
@@ -398,22 +510,22 @@
             </div>
 
             <!-- editing: a form, because a column is for reading -->
-            <div x-show="editing" class="space-y-1">
+            <div x-show="editing" class="space-y-4">
               <template x-for="it in a.items" :key="it.id">
                <div>
                 <div class="flex items-center gap-1.5">
                   <i class="ph text-sm shrink-0 text-[var(--a)] opacity-50" :class="icon(it, a)"></i>
-                  <div class="flex flex-col sm:flex-row gap-1.5 grow min-w-0">
+                  <div class="flex flex-col gap-1.5 grow min-w-0">
                     <select class="select select-xs select-bordered w-24" x-model="it.kind">
                       <template x-for="(v, k) in KIND" :key="k">
                         <option :value="k" x-text="v.label"></option>
                       </template>
                     </select>
-                    <input class="input input-xs input-bordered sm:w-28" x-model="it.group" placeholder="group">
-                    <input class="input input-xs input-bordered sm:w-32" x-model="it.title" placeholder="title">
-                    <input class="input input-xs input-bordered sm:w-28 font-mono text-[11px]" x-model="it.icon" placeholder="icon">
-                    <input class="input input-xs input-bordered grow font-mono text-[11px]" x-model="it.url" placeholder="url">
-                    <input class="input input-xs input-bordered sm:w-40" x-model="it.note" placeholder="note">
+                    <input class="input input-xs input-bordered w-full" x-model="it.group" placeholder="group">
+                    <input class="input input-xs input-bordered w-full" x-model="it.title" placeholder="title">
+                    <input class="input input-xs input-bordered w-full font-mono text-[11px]" x-model="it.icon" placeholder="icon">
+                    <input class="input input-xs input-bordered w-full font-mono text-[11px]" x-model="it.url" placeholder="url">
+                    <input class="input input-xs input-bordered w-full" x-model="it.note" placeholder="note">
                   </div>
                   <button class="px-1" :class="it.rail ? 'text-[var(--a)]' : 'opacity-25'" @click="it.rail = !it.rail">
                     <i class="ph-push-pin text-xs" :class="it.rail ? 'ph-fill' : 'ph'"></i>
@@ -464,7 +576,8 @@
             <div class="py-2"><span class="loading loading-dots loading-sm opacity-20"></span></div>
           </template>
           <template x-if="dossiers[openArea.dossier]?.error">
-            <div class="font-mono text-xs text-warning" x-text="dossiers[openArea.dossier].error"></div>
+            <div class="text-sm text-error" role="alert"><span x-text="dossiers[openArea.dossier].error"></span>
+              <button class="btn btn-sm" @click="readDossier(openArea.dossier)">Try again</button></div>
           </template>
           <template x-if="dossiers[openArea.dossier] && !dossiers[openArea.dossier].loading && !dossiers[openArea.dossier].error">
             <div>
@@ -478,12 +591,13 @@
       </template>
 
       <!-- ── the write path ───────────────────────────────────────────── -->
-      <div x-show="dirty" x-transition class="sticky bottom-0 -mx-5 sm:-mx-7 px-5 sm:px-7 py-3 mt-8 bg-base-100/90 backdrop-blur">
+      <div x-show="dirty" x-transition class="sticky bottom-[var(--deck-bottom,0px)] -mx-5 sm:-mx-7 px-5 sm:px-7 py-3 mt-8 bg-base-100/90 backdrop-blur">
         <div class="h-px mb-3 bg-[color-mix(in_oklch,var(--a)_22%,transparent)]"></div>
+        <p x-show="commitError" role="alert" class="text-sm text-error mb-2" x-text="commitError"></p>
         <div class="flex items-center gap-4">
           <code class="font-mono text-[11px] opacity-35 grow truncate" x-text="`${REPO} @ ${DATA_REF}`"></code>
-          <span x-show="commitError" class="font-mono text-[11px] text-error truncate" x-text="commitError"></span>
-          <button class="text-sm opacity-40 hover:opacity-100" @click="discard()" :disabled="committing">discard</button>
+          <button class="text-sm" :class="discarding ? 'text-error font-medium' : 'opacity-60 hover:opacity-100'" @click="discard()" :disabled="committing"
+                  x-text="discarding ? 'discard all edits?' : 'discard'"></button>
           <button class="text-sm font-medium" @click="commit()" :disabled="committing">
             <span x-show="!committing">commit</span>
             <span x-show="committing" class="loading loading-spinner loading-xs"></span>

@@ -81,6 +81,10 @@ if (typeof window !== 'undefined' && !window.__refFor) {
       if (use && !E['mehrlander/web-tools']) E['mehrlander/web-tools'] = use;
     } catch (e) {}
     window.__refs = E;
+ 
+
+    const asked = Object.entries(E).map(([k, ref]) => [k.split(':')[0], ref]);
+    if (asked.length && /^(https?|file):/.test(import.meta.url)) await import('../lib/own-version.js').then(m => m.own(asked));
   }
   if (!window.__refsImplied) window.__refsImplied = {};
   window.__refFor = function (repo, path, pathOnly) {
@@ -84238,12 +84242,14 @@ const ref = new URL(import.meta.url).searchParams.get('ref')\n\
 const apiRef = sel[repo + ':lib/gh-api.js'] || sel[repo + ':lib/'] || ref;\n\
 window.__ghBlobBoot = { repo, ref };\n\
 try {\n\
+ \n\
+  const asked = [[repo, ref], ...Object.entries(sel).map(([k, v]) => [k.split(':')[0], v])].filter(v => v[1] !== 'main');\n\
+  const own = asked.length && import('./own-version.js').then(m => m.own(asked));\n\
   if (apiRef === 'main') {\n\
+    await own;\n\
     await import('./gh-api.js');\n\
   } else {\n\
-\n\
-    if (/\\.\\.|%/.test(apiRef)) throw new Error('entry.js: no ref of this repository: ' + apiRef);\n\
-    const res = await fetch(`https://raw.githubusercontent.com/${repo}/${apiRef}/lib/gh-api.js`, { cache: 'no-store' });\n\
+    const [res] = await Promise.all([fetch(`https://raw.githubusercontent.com/${repo}/${apiRef}/lib/gh-api.js`, { cache: 'no-store' }), own]);\n\
     if (!res.ok) throw new Error(`entry.js: gh-api.js@${apiRef} answered HTTP ${res.status}`);\n\
     const url = URL.createObjectURL(new Blob([await res.text()], { type: 'text/javascript' }));\n\
     try { await import(url); } finally { URL.revokeObjectURL(url); }\n\
@@ -198748,8 +198754,10 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
   function current(row, last) {\n\
     const key = row?.state || '', said = window.ClosingState?.MARK?.[last?.glyph] || '';\n\
     if (said && (said === key || Date.parse(last.at) > Date.parse(row?.ended || row?.started || '')))\n\
-      return { key: said, lead: last.name || leadOf(said), at: last.at || '',\n\
-               line: whole(plain(last.line).replace(/^\\S+\\s+[^:]*:\\s*/, '')) };\n\
+ \n\
+\n\
+      return { key: said, lead: said !== 'short' && last.name || leadOf(said), at: last.at || '',\n\
+               line: whole(plain(last.line).replace(said === 'short' ? /^\\S+\\s+/ : /^\\S+\\s+[^:]*:\\s*/, '')) };\n\
     return { key, lead: leadOf(key), line: '', at: '' };\n\
   }\n\
 \n\
@@ -208348,6 +208356,78 @@ return (async () => {\n\
              branch: branch, id: '', state: 'error', error: msg, probe: seen };\n\
   }\n\
 })\n\
+",
+  "lib/own-version.js": " \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+export const HUB = 'mehrlander/web-tools';\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+const NO_NAME = /[%\\\\~^:?*[{#\\s]|\\.\\.|(^|\\/)(\\.|\\/|pull\\/)/i;\n\
+\n\
+\n\
+ \n\
+ \n\
+const asked = (search = location.search) => {\n\
+  const q = new URLSearchParams(search);\n\
+  return [...['use', 'lib'].flatMap(k => q.getAll(k)).map(ref => [HUB, ref]),\n\
+    ...q.getAll('refs').map(v => (v.match(/^([^@]+)@([^:]+)/) || []).slice(1))];\n\
+};\n\
+\n\
+\n\
+\n\
+\n\
+export function inAddress(addr) {\n\
+  const [, repo, pin, path, query, frag] = String(addr || '').match(/^([\\w.-]+\\/[\\w.-]+?)(?:@([^:]+))?:([^?#]*)\\??([^#]*)#?([\\s\\S]*)$/) || [];\n\
+  if (!repo) return [];\n\
+\n\
+\n\
+  if (path === 'pages/render.html') throw new Error('This link opens pages/render.html, a page Toss Render replaced, and was not opened. '\n\
+    + 'It draws a page from any account, which would run with your saved GitHub token.');\n\
+  const [, branch, sha] = (pin || '').match(/^(.+)@([0-9a-f]{7,40})$/) || [];\n\
+  const inner = /(^|\\/)toss-[\\w-]+\\.html$/.test(path)\n\
+    ? [...new URLSearchParams(query).getAll('gh'), (frag.match(/(?:^|&)gh=([\\s\\S]*)/) || [])[1]] : [];\n\
+  return [[repo, sha || pin, branch], ...(query ? asked(query) : []), ...inner.flatMap(v => {\n\
+    try { v = decodeURIComponent(v || ''); } catch {}\n\
+    return inAddress(v);\n\
+  })];\n\
+}\n\
+\n\
+ \n\
+ \n\
+\n\
+export async function own(more = []) {\n\
+  for (const [repo, ...names] of [...asked(), ...more]) for (const name of names) {\n\
+    if (name && NO_NAME.test(name)) throw new Error(`This link asks for version \"${name}\" of ${repo}, and was not opened. `\n\
+      + 'It names no branch, tag or commit there. A pull request can hold anyone\\'s code, which would run with your saved GitHub token.');\n\
+  }\n\
+}\n\
+\n\
+ \n\
+ \n\
+ \n\
+export async function runAt(ref, file) {\n\
+  const [res] = await Promise.all([\n\
+    fetch(`https://raw.githubusercontent.com/${HUB}/${ref}/${file}`, { cache: 'no-store' }),\n\
+    own([[HUB, ref]]),\n\
+  ]);\n\
+  if (!res.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${res.status})`);\n\
+  const url = URL.createObjectURL(new Blob([await res.text()], { type: 'text/javascript' }));\n\
+  try { await import(url); } finally { URL.revokeObjectURL(url); }\n\
+}\n\
 ",
   "lib/vanilla-bundle.js": " \n\
 \n\

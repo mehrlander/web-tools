@@ -32,7 +32,8 @@ async function importBundle(win, { servedFrom } = {}) {
   });
   // A data: import has no https URL of its own; stand the module where a page
   // would have fetched it from.
-  if (servedFrom) src = src.split('import.meta.url').join(JSON.stringify(servedFrom));
+  if (servedFrom) src = src.split('import.meta.url').join(JSON.stringify(servedFrom))
+    .replace("import('../lib/own-version.js')", `import(${JSON.stringify(new URL('../../lib/own-version.js', import.meta.url).href)})`);
   if (win) Object.assign(globalThis, { window: win, location: win.location });
   try {
     const mod = await import('data:text/javascript;base64,' + Buffer.from(src + '\n//' + Math.random()).toString('base64'));

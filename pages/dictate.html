@@ -432,8 +432,10 @@
       } catch {}
     }
     const at = sha || ref;
-    if (/\.\.|%/.test(at)) throw new Error('?use= names no ref of this repository: ' + at);
-    const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${at}/dist/dictate.js`, sha ? {} : { cache: 'no-store' });
+    const [src] = await Promise.all([
+      fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${at}/dist/dictate.js`, sha ? {} : { cache: 'no-store' }),
+      import('../lib/own-version.js').then(m => m.own()),
+    ]);
     if (!src.ok) throw new Error(`?use=${ref}: could not fetch the build (HTTP ${src.status})`);
     const u = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
     try { await import(u); } finally { URL.revokeObjectURL(u); }

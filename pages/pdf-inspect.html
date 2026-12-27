@@ -39,6 +39,8 @@
 -->
 
 <style>
+  /* exempt(no-utility): Alpine's [x-cloak] attribute selector has no utility, and must hide before Tailwind compiles */
+  [x-cloak] { display: none !important; }
   .layer { position: absolute; inset: 0; pointer-events: none; }
   .lbl { font: 9px/1 ui-monospace, monospace; }
 
@@ -91,7 +93,11 @@
 </head>
 <body class="bg-base-200 text-base-content overscroll-none">
 
-<div x-data="pdfInspect()" class="flex flex-col h-[100dvh] overflow-hidden">
+<!-- Outside the hidden page, and removed by init(), so the page always says
+     something: starting, or what failed. -->
+<p id="boot" class="p-4 text-base"><span class="loading loading-dots loading-md opacity-60"></span></p>
+
+<div x-data="pdfInspect()" x-cloak class="flex flex-col h-[100dvh] overflow-hidden">
 
   <!-- Toolbar: one row at every width, and it never scrolls. What cannot fit on
        a phone moves into the panel rather than wrapping into the layer list. -->
@@ -145,7 +151,7 @@
 
     <!-- Where an addressed document came from, linked to the file on GitHub.
          Absent for the sample and for a drop, which have no address to state. -->
-    <a x-show="address" x-cloak :href="addressUrl" target="_blank"
+    <a x-show="address" :href="addressUrl" target="_blank"
        class="text-xs font-mono truncate hidden lg:inline opacity-55 hover:opacity-100 hover:text-primary transition-opacity"
        :data-title-tip="address && (address.repo + (address.ref ? '@' + address.ref : '') + ':' + address.path)">
       <i class="ph ph-git-branch align-[-0.1em]"></i>
@@ -176,7 +182,7 @@
            class="paper relative inline-block select-none touch-none shrink-0 cursor-crosshair" id="stage"
            @pointerdown="pointerDown($event)" @pointermove="pointerMove($event)"
            @pointerup="pointerUp($event)" @pointercancel="pointerUp($event)"
-           @pointerleave="clearProbe()" @dblclick="dividerDblclick($event)">
+           @pointerleave="$event.pointerType === 'touch' || clearProbe()" @dblclick="dividerDblclick($event)">
         <canvas id="page" class="block"></canvas>
         <svg class="layer" id="ov" :width="W" :height="H"></svg>
         <div class="layer" id="probeMark"></div>
@@ -482,6 +488,10 @@
 
   </aside>
 </div>
+
+<div class="toast toast-top toast-center z-[95]" x-show="toast" x-transition.opacity role="status">
+  <div class="rounded-box bg-neutral px-4 py-2 text-sm text-neutral-content whitespace-normal" x-text="toast"></div>
+</div>
 </div>
 
 <script type="module">
@@ -489,13 +499,18 @@
   // gh-boot.js, which auto-loads gh-auth.js, gh-fetch.js, kits/console.js, and
   // vanilla-bundle.js, and mounts the FAB.
   // ?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.
-  await import('https://mehrlander.github.io/web-tools/lib/entry.js');
-
-  await gh.load('kits/pdf.js');
-  await gh.load('kits/pdf-tables.js');
-  await gh.load('kits/persistence.js');
-  await gh.load('kits/repo-address.js');
-  await gh.load('alpine-bundle.js');
+  try {
+    await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+    await gh.load('kits/pdf.js');
+    await gh.load('kits/pdf-tables.js');
+    await gh.load('kits/persistence.js');
+    await gh.load('kits/repo-address.js');
+    await gh.load('alpine-bundle.js');
+  } catch (e) {
+    const boot = document.getElementById('boot');
+    if (boot) { boot.setAttribute('role', 'alert'); boot.textContent = 'This page did not start. ' + e.message; }
+    throw e;
+  }
 </script>
 
 <script>
@@ -556,7 +571,7 @@ const STACK_LEGEND = [
 document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => ({
   pageNum: 1, numPages: 0, scaleMode: 'fit', scale: 1.5, panel: false,
   mode: 'page', yaw: -32, pitch: 26, spread: 26, trimMode: 'keep', onlyFixed: false,
-  viewOpen: true, hud: false, _hudTimer: null,
+  hud: false, _hudTimer: null,
   trim: { x1: 0, x2: 612, y1: 0, y2: 792, pageFrom: 1, pageTo: 1 },
   trimFields: [], trimInfo: '', furniture: [],
   W: 0, H: 0, status: 'no document', layerList: LAYERS,
@@ -584,6 +599,8 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   address: null,
 
   async init() {
+    document.getElementById('boot')?.remove();
+    this.loadViews();
     let t;
     addEventListener('resize', () => {
       clearTimeout(t);
@@ -592,7 +609,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     // Keyboard, for the desktop half of the audience. Nothing here is the only
     // way to reach a function; every one of these has a control too.
     addEventListener('keydown', e => {
-      if (e.target.matches('input, select, textarea')) return;
+      if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key;
       if (k === 'ArrowLeft') { this.go(-1); }
       else if (k === 'ArrowRight') { this.go(1); }
@@ -614,7 +631,6 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     // than reloading, and what makes a second link land where it says.
     addEventListener('hashchange', () => this.loadHash());
     if (!await this.loadHash()) await this.loadSample();
-    await this.loadViews();
   },
 
   // --- addressed documents -------------------------------------------------
@@ -626,8 +642,8 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   // at the estate's own files: the DRS budget submittals it was built to read
   // sit in a repo it had no way to name.
   //
-  // Token-gated like every #gh= address, and honest when the token is missing:
-  // a 404 here usually means "not signed in", not "no such file".
+  // Token-gated like every #gh= address, and what a failed read says is GH.why's,
+  // since a 404 here usually means "not signed in", not "no such file".
   // The addressed file on GitHub. Blob rather than raw, since the point of the
   // header link is to reach the file where it lives, with its history beside it.
   get addressUrl() {
@@ -643,9 +659,9 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   // present: it is the one a reader can see and edit.
   addressInHash() {
     const m = /[#&]gh=([^&]+)/.exec(location.hash || '');
-    const spec = m ? decodeURIComponent(m[1])
-                   : new URLSearchParams(location.search).get('src') || '';
-    return spec ? (window.RepoAddress?.parse(spec) || null) : null;
+    if (!m) return new URLSearchParams(location.search).get('src') || '';
+    // Not URLSearchParams, which reads the + of a file's name as a space.
+    try { return decodeURIComponent(m[1]); } catch { return m[1]; }
   },
 
   // WHICH PAGE the address asks for, in the same two spellings as the address
@@ -655,7 +671,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   // opened on page 1 and the position was thrown away at the door. Silent
   // loss, since a link cannot report what it dropped.
   //
-  // Clamped after the document is parsed, not here: `numPages` is unknown
+  // Clamped after the document is parsed (take), not here: `numPages` is unknown
   // until then, and a page past the end should land on the last page rather
   // than fail the load.
   pageInHash() {
@@ -665,29 +681,21 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   },
 
   async loadHash() {
-    const a = this.addressInHash();
-    if (!a) return false;
-    if (!/\.pdf$/i.test(a.path)) {
-      this.error = `${a.path} is not a PDF`;
+    const spec = this.addressInHash();
+    if (!spec) return false;
+    const a = window.RepoAddress.parse(spec);
+    if (!a || !/\.pdf$/i.test(a.path)) {
+      this.error = a ? `${a.path} is not a PDF` : `Not an address: ${spec}. Use owner/repo[@ref]:path.pdf`;
       return true;
     }
-    this.address = a;
     // A fresh GH rather than the page's own: this address names another repo.
     // gh-auth patches the prototype's headers getter, so the stored token
     // reaches every instance and a private repo resolves without passing it.
-    const want = this.pageInHash();
     await this.open(async () => {
       // An address with no ref follows the link's selection for that repo.
-      const { bytes } = await new GH({ repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).bytes(a.path);
+      const { bytes } = await new window.GH({ repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).bytes(a.path);
       return bytes;
-    }, `fetching ${a.path.split('/').pop()}`);
-    // After `parse`, which sets pageNum to 1 unconditionally, and only when
-    // the document actually loaded: a failed fetch leaves numPages at 0 and
-    // there is no page to go to.
-    if (want && this.numPages) {
-      const n = Math.min(want, this.numPages);
-      if (n !== this.pageNum) { this.pageNum = n; await this.redraw(); }
-    }
+    }, 'fetching', a.path.split('/').pop(), { address: a, page: this.pageInHash() });
     return true;
   },
 
@@ -729,14 +737,24 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   // Failures here are never fatal: the page works without saved views, so a
   // blocked IndexedDB degrades to an in-memory list for the session.
 
-  async loadViews() {
-    try { this.views = (await window.persistence.load('pdfInspect.views')) ?? []; }
-    catch { this.views = []; }
+  // Read once and first, so that a view kept while a document is still coming is
+  // added to them. Resolves to whether they were read.
+  loadViews() {
+    return this._stored ||= window.persistence.load('pdfInspect.views').then(kept => {
+      this.views = [...(kept ?? []).filter(k => !this.views.some(v => v.name === k.name)), ...this.views];
+      return true;
+    }, e => { window.__note?.(e, { where: 'pages/pdf-inspect.html', why: 'The kept views are not shown' }); return false; });
   },
 
+  // Not written over views that could not be read.
   async persistViews() {
-    try { await window.persistence.save('pdfInspect.views', JSON.parse(JSON.stringify(this.views))); }
-    catch { this.flash('saved for this session only'); }
+    try {
+      if (await this.loadViews()) await window.persistence.save('pdfInspect.views', JSON.parse(JSON.stringify(this.views)));
+      else this.flash('kept for this session only');
+    } catch (e) {
+      window.__note?.(e, { where: 'pages/pdf-inspect.html', why: 'A view is not kept past this page' });
+      this.flash('kept for this session only');
+    }
   },
 
   saveView() {
@@ -781,8 +799,8 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   },
 
   async copy(text, what) {
-    try { await navigator.clipboard.writeText(text); this.flash(`copied ${what}`); }
-    catch { this.error = 'clipboard blocked in this context'; }
+    if (await window.copy.text(text)) this.flash(`copied ${what}`);
+    else this.error = 'The browser refused the copy.';
   },
 
   copyKept() {
@@ -859,9 +877,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   },
 
   async loadSample() {
-    this.address = null;
-    this.docName = 'Sample';
-    await this.open(() => this.sampleBytes(), 'building sample');
+    await this.open(() => this.sampleBytes(), 'building', 'Sample');
   },
 
   async loadFile(f) {
@@ -870,33 +886,45 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
       this.error = `${f.name} is not a PDF`;
       return;
     }
-    // A dropped file replaces whatever the hash named, so the address goes
-    // with it. Leaving it set would caption local bytes with a repo path.
-    this.address = null;
-    this.docName = f.name;
-    await this.open(() => f.arrayBuffer(), `reading ${f.name}`);
+    await this.open(() => f.arrayBuffer(), 'reading', f.name);
   },
 
   // One entry point for every source, so the busy state, the error surface, and
-  // the reset of per-document state cannot drift apart between them.
-  async open(source, what) {
-    this.busy = true; this.error = ''; this.status = what + '…'; this.clearProbe(); this.clearSel();
+  // the reset of per-document state cannot drift apart between them. The one asked
+  // for last is the one shown, and the document on screen keeps its name and its
+  // link until another has taken its place. A local file has no address.
+  async open(source, doing, name, { address = null, page = 0 } = {}) {
+    const n = this._opens = (this._opens || 0) + 1, late = () => n !== this._opens;
+    if (n > 1) window.__loadAsk?.('pdf');
+    this.busy = true; this.error = ''; this.status = `${doing} ${name}…`;
+    window.pdf.loadPdfjs().catch(() => {});   // beside the file, not after it; pdf.open says if it failed
     try {
-      const bytes = await source();
-      this.status = 'parsing…';
-      await this.parse(bytes);
+      await window.GH.job('PDF: open ' + name, async () => {
+        const bytes = await source();
+        if (late()) return;
+        this.status = 'parsing…';
+        const doc = await window.pdf.open(bytes);
+        if (late()) return;
+        S.doc = doc;
+        Object.assign(this, { docName: name, address });
+        await this.take(page);
+      });
     } catch (e) {
-      this.error = `could not open: ${e.message}`;
-      this.status = 'no document'; this.docName = '';
-    } finally {
-      this.busy = false;
+      window.__note?.(e, { where: 'pages/pdf-inspect.html', why: 'A document is not opened' });
+      if (late()) return;
+      this.error = `Could not open ${name}: ${window.GH.why(e)}`;
+      this.status = S.doc ? '' : 'no document';
     }
+    if (late()) return;
+    this.busy = false;
+    window.__loadReady?.('pdf', 'content', this.error ? 'failed' : 'content');
   },
 
-  async parse(bytes) {
-    S.doc = await window.pdf.open(bytes);
+  async take(page) {
+    this.clearProbe(); this.clearSel();
     this.numPages = S.doc.numPages;
-    this.pageNum = 1;
+    this.pageNum = Math.min(Math.max(1, page), this.numPages);
+    this.tableAt = 0;
     const box = S.doc.pages[0].getViewport({ scale: 1 });
     this.trim = { x1: 0, x2: Math.round(box.width), y1: 0, y2: Math.round(box.height),
                   pageFrom: 1, pageTo: this.numPages };
@@ -931,8 +959,8 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   },
 
   async render() {
-    const n = this.pageNum;
-    const page = S.doc.pages[n - 1];
+    const n = this.pageNum, doc = S.doc;
+    const page = doc.pages[n - 1];
     // 'fit' is the default because the first thing a phone showed was a page
     // squeezed into a sliver beside a panel that could not be closed.
     if (this.scaleMode === 'fit') {
@@ -954,6 +982,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     const octx = off.getContext('2d');
     octx.fillStyle = '#fff'; octx.fillRect(0, 0, w, h);
     await page.render({ canvasContext: octx, viewport: vp }).promise;
+    if (doc !== S.doc) return;   // another document came meanwhile, and is drawn next
     this.W = w; this.H = h;
     const canvas = document.getElementById('page');
     canvas.width = w; canvas.height = h;
@@ -1002,7 +1031,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
 
     // Painted back to front, so the fine detail is never buried.
     if (this.layers.gutters) for (const g of guts) {
-      const b = S.v.box({ x1: g.x1, y1: 0, x2: g.x2, y2: 792 });
+      const b = S.v.box({ x1: g.x1, y1: 0, x2: g.x2, y2: this.H / this.scale });
       rect(b, 'none', c.gutters + '22');
     }
     let colLabel = 0;
@@ -1419,9 +1448,11 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
       clearTimeout(p.timer); G.press = null;
       if (p.mode === 'select' && e.type !== 'pointercancel') this.dragEnd(e);
       else {
-        // A tap, with the dividers on, places one where the finger landed.
-        if (p.mode === 'wait' && e.type !== 'pointercancel')
-          this.addDivider(p.x - p.stage.getBoundingClientRect().left);
+        // A tap reads what is under it or, with the dividers on, places one.
+        if (p.mode === 'wait' && e.type !== 'pointercancel') {
+          if (this.splitOn) this.addDivider(p.x - p.stage.getBoundingClientRect().left);
+          else this.hover(e);
+        }
         this.drag = null;
       }
     } else if (G.pinch && G.pts.size < 2) this.pinchEnd();

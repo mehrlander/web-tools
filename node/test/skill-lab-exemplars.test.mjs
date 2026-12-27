@@ -156,7 +156,7 @@ function harness(search = '') {
   const loads = [];
   const gh = { load: async name => { loads.push(name); } };
   // DOMPurify because guide-render's render() refuses to run without one.
-  const window = { marked, DOMPurify: createDOMPurify(dom.window) };
+  const notes = [], window = { marked, DOMPurify: createDOMPurify(dom.window), GH: RealGH, __note: (e, about) => notes.push(about.why) };
   window.self = window; window.top = window; window.TOKEN = '';
   for (const kit of ['guide-render', 'standoff', 'linked-swiper', 'read-aloud', 'md-diff']) loadKit(kit, { window });
   const doc = new Proxy(dom.window.document, {
@@ -172,7 +172,7 @@ function harness(search = '') {
     doc, Alpine, window, new URLSearchParams(location.search), location, history, gh);
   const model = factory();
   model.$nextTick = fn => fn();
-  return { model, window, location, loads };
+  return { model, window, location, loads, notes };
 }
 
 // home, as the contents API answers it: the folder, each piece's bytes and
@@ -493,6 +493,46 @@ test('a ref from before `caption`, or a stale standoff, shows the whole body and
     if (why === 'stale') assert.equal(card.querySelector('[data-focus]'), null, 'stale: nothing marked');
     else assert.equal(card.querySelectorAll('[data-focus]').length, 1, 'no caption label: the focus still marks');
   }
+});
+
+test('a file that cannot be read costs its own piece or its own marks, and is said', async () => {
+  const open = async (bad, body, search = '') => {
+    const files = FILES(), h = harness(search), all = home(files);
+    if (body) files[bad] = body;
+    const refuse = (read) => async (p) => {
+      if (!body && p.endsWith('/' + bad)) throw Object.assign(new Error('Server Error'), { status: 502 });
+      return read(p);
+    };
+    h.model.home = { ...all, bytes: refuse(all.bytes), get: refuse(all.get) };
+    await h.model.loadExemplars();
+    return h;
+  };
+  const text = await open('short.md');
+  assert.deepEqual([text.model.exemplarState, text.model.exemplarIds()], ['done', ['fixture']], 'the other piece is there');
+  assert.match(text.model.notice.text, /^1 piece could not be read: short\.md/);
+  assert.equal(text.notes.length, 1);
+
+  for (const [file, body, says] of [
+    ['fixture.standoff.json', '', /marks its passages could not be read/],
+    ['fixture.standoff.json', JSON.stringify({ ...standoff(PIECE, FOCUS, CAPTION), target: { bytes: 1 } }), /marks its passages is for another version/],
+    ['fixture.citations.standoff.json', 'not JSON', /lists its citations could not be read, so reading aloud speaks them/],
+  ]) {
+    const h = await open(file, body), card = render(h.model.exemplarCardHtml('fixture'));
+    assert.equal(h.model.exemplars.length, 2, file);
+    assert.match(card.querySelector('[aria-label="Source"]').parentElement.textContent, says);
+    assert.equal(h.notes.length, 1, file);
+  }
+
+  const all = harness();
+  all.model.home = { ...home(FILES()), req: async () => { throw Object.assign(new Error('x'), { status: 502 }); } };
+  await all.model.loadExemplars();
+  assert.match(all.model.exemplarError, /^The pieces could not be read: GitHub had a fault of its own \(502\)/);
+  all.model.home = home(FILES());
+  await all.model.loadExemplars();
+  assert.equal(all.model.exemplars.length, 2, 'and can be asked for again');
+
+  const gone = await open('', '', '?exemplar=gone');
+  assert.match(gone.model.notice.text, /^No piece named gone is here/);
 });
 
 test('the address keeps the open piece, and the deck keeps its place', async () => {

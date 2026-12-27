@@ -110,6 +110,14 @@
 
 <div id="toss-data" class="h-full w-full hidden bg-base-200" data-toss-content></div>
 
+<!-- What is being read, or what the shown page goes without: over the content,
+     so nothing on screen moves for it. -->
+<div id="says" role="status" class="hidden fixed inset-x-0 top-2 z-[60] mx-auto w-fit max-w-[calc(100vw-1rem)] items-center gap-2 rounded-box border border-base-300 bg-base-100 px-3 py-2 text-sm shadow-lg">
+  <span class="loading loading-spinner loading-sm shrink-0"></span>
+  <span class="min-w-0 break-words"></span>
+  <button type="button" class="btn btn-ghost btn-xs shrink-0">Close</button>
+</div>
+
 <!-- Input panel (empty state). -->
 <div id="empty" class="hidden h-full w-full flex-col items-center justify-center gap-4 p-8 text-center">
   <!-- THE FRISBEE, not ph-disc, and it is the chat convention's own mark:
@@ -267,9 +275,46 @@
   const frame = document.getElementById('frame');
   const empty = document.getElementById('empty');
   const dataRoot = document.getElementById('toss-data');
+  // WHAT WAS ASKED FOR LAST IS WHAT SHOWS. Every way of showing something takes
+  // its turn here, and a read that answers after a later turn is dropped.
+  let turns = 0;
+  const turn = () => { const mine = ++turns; return () => mine !== turns; };
+
+  // The mark at the top. `busy` is a read under way: it waits a moment, so a quick
+  // one says nothing, says more after a while, and goes when anything is shown.
+  const says = document.getElementById('says');
+  let saysTimer = 0;
+  says.lastElementChild.onclick = () => say('');
+  function say(text, busy = false) {
+    clearTimeout(saysTimer);
+    document.querySelector('#addr-form button').disabled = busy;
+    const put = (words) => {
+      says.children[0].classList.toggle('hidden', !busy);
+      says.children[1].textContent = words;
+      says.children[2].classList.toggle('hidden', busy);
+      says.classList.toggle('hidden', !words);
+      says.classList.toggle('flex', !!words);
+    };
+    if (!busy) return put(text);
+    saysTimer = setTimeout(() => {
+      put(text);
+      saysTimer = setTimeout(() => put(text + ' GitHub has not answered yet.'), 6000);
+    }, 300);
+  }
+
+  // A failure for the page's record (lib/gh-boot.js, __note), held until the
+  // library that keeps it is in. A page shown top-level loads none.
+  const unsaid = [];
+  function note(error, why, tries = 60) {
+    if (error) unsaid.push([error, why]);
+    if (window.__note) for (const [e, w] of unsaid.splice(0)) window.__note?.(e, { where: 'pages/toss-render.html', why: w });
+    else if (unsaid.length && tries) setTimeout(() => note(null, '', tries - 1), 1000);
+  }
+
   let dataHost = null, dataSequence = 0, dataRequest = null, dataLookOff = null;
   function clearDataView() {
     dataSequence++;
+    say('');
     if (dataLookOff) { dataLookOff(); dataLookOff = null; window.Look?.stop({ keep: true }); }
     dataHost?.destroy(); dataHost = null;
     dataRequest = null;
@@ -315,8 +360,13 @@
     return location.origin + location.pathname + location.search + frag;
   };
 
+  // The way back names the file and no more. A fragment stays in the browser and a
+  // query is sent to the server, so what a fragment may hold besides an address
+  // stays out of this one: text in #gz=, #html= or #data=inline, and the shown
+  // page's own query and fragment.
   function tokenHref() {
-    const next = 'pages/toss-render.html' + (location.search || '') + (location.hash || '');
+    const at = (location.hash || '').replace(/%(23|3F|26)/gi, '#').match(/^#[\w-]+=[\w.-]+\/[\w.-]+(@[^:?#&]+)?:[^?#&]+/);
+    const next = 'pages/toss-render.html' + (location.search || '') + (at ? at[0] : '');
     return '../app/?view=here&next=' + encodeURIComponent(next);
   }
 
@@ -333,8 +383,8 @@
     document.body.style.overflow = '';
     msg.textContent = error || '';
     // Only token-shaped failures surface the token link, which sends the viewer
-    // to This browser (?view=here) with ?next= carrying this toss address so
-    // the Back button returns here once the token is updated.
+    // to This browser (?view=here) with ?next= carrying the file's address so
+    // the Back button returns to it once the token is updated.
     const tokLink = document.getElementById('empty-token');
     if (tokLink) {
       tokLink.href = tokenHref();
@@ -935,6 +985,7 @@
   }
 
   function showHtml(html, frag) {
+    turn();
     const t = html.match(/<title[^>]*>([^<]*)<\/title>/i);
     document.title = 'Toss · ' + (t ? t[1].trim() : 'inline');
     // Hand the payload up before the subject event fires. A payload toss has no
@@ -967,6 +1018,7 @@
   function showUrl(href) {
     const parsed = new URL(href);
     if (!/^https?:$/.test(parsed.protocol)) throw new Error('bad protocol');
+    turn();
     document.title = 'Toss · ' + parsed.host;
     setSubject(null);
     frame.removeAttribute('sandbox'); // a real cross-site load, not srcdoc
@@ -1081,9 +1133,8 @@ document.addEventListener('click',function(e){
   // page's URL carries is read BEFORE anything is restored: `lib` and `w` come
   // back when the page wrote none, and each `refs` entry comes back unless the
   // page wrote an entry for the same target (a repository, or a repository and
-  // a path). Until 2026-09-29 the loop asked q.has('refs') after each append,
-  // so restoring the first entry hid every later one: a page writing
-  // ?view=tools kept one repository's selection and lost the rest on reload.
+  // a path). Asked per target, not by q.has('refs'), or the first entry restored
+  // would hide every later one.
   function topKeepSource() {
     return 'function tgt(v){var m=String(v).match(/^([^/@:\\s]+\\/[^/@:\\s]+)@([^:]+?)(?::\\/*(.+))?$/);' +
       'return m?m[1]+(m[3]?":"+m[3]:""):String(v);}' +
@@ -1200,7 +1251,7 @@ document.addEventListener('click',function(e){
     // Each write is also ANNOUNCED to this renderer (toss-subject-route,
     // the mark's CustomEvent channel), since the failed write leaves nothing
     // anyone outside can read: the frame's location stays the bare blob: URL.
-    // The renderer relays it one window up (relaySubjectRoute), where the app
+    // The renderer relays it one window up (its toss-subject-route listener), where the app
     // writes a framed full app's route into its own address, pushing where
     // the page pushed (`push`). A hash-only write is not a route change and is
     // not announced.
@@ -1220,10 +1271,9 @@ document.addEventListener('click',function(e){
     // ref. Injected values only fill absent/empty keys, so a params string that
     // really carries the key wins.
     //
-    // ONLY THE PAGE'S OWN ADDRESS ANSWERS. The patch sits on the prototype, so
-    // until 2026-09-28 every URLSearchParams in the frame answered too:
-    // entry.js reads a `ref` pin off its OWN import URL, and a page whose query
-    // carried `ref=` (repo-atlas) re-pinned the library to it (case C10). The
+    // ONLY THE PAGE'S OWN ADDRESS ANSWERS, though the patch sits on the prototype:
+    // entry.js reads a `ref` pin off its OWN import URL, which a page's `ref=`
+    // must not answer (case C10). The
     // two ways a page reads its address are `new URLSearchParams(location.search)`,
     // which in this frame is empty, and `new URL(location.href).searchParams`.
     // So an instance answers when it came from a URL whose href IS this
@@ -1242,10 +1292,9 @@ document.addEventListener('click',function(e){
     // ASKED for (this renderer's ?lib=, or that page-query `lib`). So a page
     // that reads `lib` or __lib (home's pages, an app forwarding to its views,
     // or another renderer framed by this one) sees a selection only when there
-    // is one, and derives its own default otherwise. Until 2026-09-29 `lib`
-    // was injected with the default too, and a renderer running another
-    // renderer read that default as an ask and imposed it on the page inside
-    // (the top-mode launcher probe caught it). window.__ref is the SUBJECT's own
+    // is one, and derives its own default otherwise: a default stamped here would
+    // be an ask to a renderer running inside this one (the top-mode launcher
+    // probe). window.__ref is the SUBJECT's own
     // ref, for any subject. entry.js reads ?ref= on its import, then __lib, then
     // use, then main, so the channels never disagree about what a boot loads.
     const injected = {};
@@ -1369,12 +1418,30 @@ document.addEventListener('click',function(e){
     throw new Error('empty response');
   }
 
+  // A read of GitHub that goes out before the library's ledger exists is kept
+  // for it (lib/gh-boot.js, __preTraffic), as app/index.html keeps its own.
+  async function read(url) {
+    const row = { url, method: 'GET', t: Date.now(), ms: 0, status: 0, error: null, caller: 'pages/toss-render.html' };
+    if (!window.__traffic) (window.__preTraffic ||= []).push(row);
+    try {
+      const res = await fetch(url, { headers: ghHeaders(RAW_MEDIA) });
+      row.status = res.status;
+      return res;
+    } catch (e) { row.error = String(e?.message || e); throw e; }
+    finally {
+      row.ms = Date.now() - row.t;
+      // The ledger copied the row, if it came in the meantime.
+      const kept = window.__traffic?.find(r => r.t === row.t && r.url === url);
+      if (kept) Object.assign(kept, { status: row.status, error: row.error, ms: row.ms });
+    }
+  }
+
   // Fetch a single repo file's text via the contents API at <ref>.
   async function ghText(owner, name, ref, filePath) {
     const url = repoContentsUrl(owner, name, filePath, ref);
     if (!url) throw new Error('invalid repo path');
     const apiBase = 'https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(name);
-    const res = await fetch(url, { headers: ghHeaders(RAW_MEDIA) });
+    const res = await read(url);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     return await readContents(res, apiBase);
   }
@@ -1407,7 +1474,8 @@ document.addEventListener('click',function(e){
   function resolveRepoPath(dir, u) {
     try { return new URL(u, 'https://_/' + dir).pathname.slice(1); } catch (e) { return null; }
   }
-  async function inlineRelativeDeps(text, { owner, name, ref, path, refOf }) {
+  // `unread` is given each file that could not be read, { path, error }.
+  async function inlineRelativeDeps(text, { owner, name, ref, path, refOf, unread = [] }) {
     const at = p => (refOf && refOf(p)) || ref;
     let doc;
     try { doc = new DOMParser().parseFromString(text, 'text/html'); } catch (e) { return text; }
@@ -1425,9 +1493,14 @@ document.addEventListener('click',function(e){
           const code = await ghText(owner, name, at(p), p);
           const s = doc.createElement('script');
           for (const a of el.attributes) if (a.name !== 'src') s.setAttribute(a.name, a.value);
-          s.textContent = escapeClose(code, 'script');
+          // A browser defers only a script with a src, and runs those in order, so
+          // a deferred one carries its code as its address. data-from names it.
+          if (el.hasAttribute('defer') && el.type !== 'module') {
+            s.setAttribute('data-from', p);
+            s.setAttribute('src', 'data:text/javascript;charset=utf-8,' + encodeURIComponent(code));
+          } else s.textContent = escapeClose(code, 'script');
           el.replaceWith(s);
-        } catch (e) { el.setAttribute('data-inline-error', (e && e.message) || String(e)); }
+        } catch (e) { el.setAttribute('data-inline-error', (e && e.message) || String(e)); unread.push({ path: p, error: e }); }
       })());
     });
 
@@ -1445,7 +1518,7 @@ document.addEventListener('click',function(e){
           for (const a of el.attributes) if (a.name === 'media' || a.name.startsWith('data-')) st.setAttribute(a.name, a.value);
           st.textContent = escapeClose(css, 'style');
           el.replaceWith(st);
-        } catch (e) { el.setAttribute('data-inline-error', (e && e.message) || String(e)); }
+        } catch (e) { el.setAttribute('data-inline-error', (e && e.message) || String(e)); unread.push({ path: p, error: e }); }
       })());
     });
 
@@ -1587,7 +1660,7 @@ document.addEventListener('click',function(e){
         tokenHint: true,
       };
     }
-    if (res.status === 403) {
+    if (res.status === 403 || res.status === 429) {
       if (rem === '0') {
         return {
           why: tok ? 'hourly rate limit reached for saved token ' + tail
@@ -1595,6 +1668,12 @@ document.addEventListener('click',function(e){
           tokenHint: true,
         };
       }
+      let said = '';
+      try { said = (await res.json()).message || ''; } catch (e) {}
+      if (res.status === 429 || /secondary rate limit/i.test(said)) return {
+        why: 'too many requests at once, so GitHub refused this one (' + res.status + '); it takes them again within minutes',
+        tokenHint: false,
+      };
       return {
         why: tok ? 'forbidden with saved token ' + tail
                  : 'forbidden (no GitHub token saved in this browser)',
@@ -1645,7 +1724,7 @@ document.addEventListener('click',function(e){
         tokenHint: true,
       };
     }
-    return { why: 'GitHub error ' + res.status, tokenHint: false };
+    return { why: res.status >= 500 ? 'GitHub had a fault of its own (' + res.status + ')' : 'GitHub error ' + res.status, tokenHint: false };
   }
 
   // The address grammar, owner/repo[@ref]:path, and the pinned form
@@ -1665,7 +1744,14 @@ document.addEventListener('click',function(e){
   }
   // </toss-inline:address>
 
+  // Nothing of a version this link chose runs until lib/own-version.js, from
+  // the deployed site, answers for it: the versions given here, and those of
+  // SELECTED and of a renderer around this one. '' when it may, else the reason.
+  const refusal = named => import('../lib/own-version.js').then(m => m.own([...named(m), [DATA_VIEWER_REPO, window.__lib],
+    ...Object.entries(SELECTED).map(([k, ref]) => [k.split(':')[0], ref])])).then(() => '', e => e.message);
+
   async function showAddress(addr) {
+    const late = turn();
     // <owner>/<repo>[@<ref>]:<path>[?<query>][#<frag>] — ':' can't appear in a
     // git ref name. Neither suffix reaches the API: both are handed to the
     // PAGE. The ?query goes through the params shim (the frame has no
@@ -1705,34 +1791,49 @@ document.addEventListener('click',function(e){
     const url = repoContentsUrl(owner, name, path, ref);
     if (!url) return showEmpty('Invalid repository or file path in address: ' + addr);
     const apiBase = 'https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(name);
+    const refused = refusal(m => m.inAddress(addr));
     let res;
+    say('Reading ' + path.split('/').pop() + '.', true);
     try {
-      res = await fetch(url, { headers: ghHeaders(RAW_MEDIA) });
+      res = await read(url);
+      if (late()) return;
     } catch (e) {
+      note(e, 'A page is not shown');
+      if (late()) return;
       return showEmpty('Network error fetching ' + addr + ': ' + (e.message || e));
     }
     const at = owner + '/' + name + (ref ? '@' + (branch ? branch + '@' : '') + ref : '') + ':' + path;
     if (!res.ok) {
       const { why, tokenHint } = await explainAddressFailure(res);
+      note(new Error('HTTP ' + res.status), 'A page is not shown');
+      if (late()) return;
       return showEmpty(at + ' — ' + why + '.', tokenHint);
     }
     let text;
     try {
       text = await readContents(res, apiBase);
+      if (late()) return;
     } catch (e) {
+      if (late()) return;
       if (e.message === 'is a directory') return showEmpty('That path is a directory, not a file.');
       // The fetch itself succeeded: name the stage so this never reads as a
       // token problem.
       return showEmpty(at + ' — fetched OK, but the response could not be decoded (' +
         (e.message || e) + '). A renderer decoding failure, not a token or access problem.');
     }
+    const no = await refused;
+    if (late()) return;
+    if (no) return showEmpty(no);
     // Inline the page's relative script/CSS deps from the same ref, so a
     // private/un-deployed page that uses ordinary references renders whole.
     // A dependency's ref: the selection for it, else the ref the ADDRESS named.
     // Not the file's own version when a path entry chose that: an entry naming
     // one file is not an ask for the rest of its repository.
     const depOf = p => refForIn(SELECTED, {}, repoKey, p) || addrRef;
-    const baked = await inlineRelativeDeps(text, { owner, name, ref, path, refOf: depOf });
+    const unread = [];
+    const baked = await inlineRelativeDeps(text, { owner, name, ref, path, refOf: depOf, unread });
+    if (late()) return;
+    for (const u of unread) note(u.error, 'A shown page goes without ' + u.path.split('/').pop());
     // An explicit version wins over the rule: this renderer's ?lib= first, then
     // a `lib` the page query inside the address already carries, which is how
     // links minted before the renderer had one said it (the budget-drs
@@ -1751,14 +1852,16 @@ document.addEventListener('click',function(e){
       // withLook runs on addressHtml's output: addressHtml writes its prelude at the first <head> or <html> in its text.
       return writeTop(await withLook(addressHtml(baked, { ...opts, top: { addr, repo: repoKey, path } }), pageFrag, lib, true, baked));
     }
-    showTrusted(await withLook(addressHtml(baked, opts), pageFrag, lib),
-      'Toss · ' + name + (ref ? '@' + ref : '') + '/' + path, addr, pageFrag);
+    const shown = await withLook(addressHtml(baked, opts), pageFrag, lib);
+    if (late()) return;
+    showTrusted(shown, 'Toss · ' + name + (ref ? '@' + ref : '') + '/' + path, addr, pageFrag);
+    if (unread.length) say('Shown without ' + unread.map(u => u.path.split('/').pop() + ' (' + (u.error?.message || u.error) + ')').join(', ') + ', which could not be read.');
     // A pinned address's branch rides on the subject, so the FAB can tell
     // whether that branch has moved past the commit on screen.
     setSubject({ repo: owner + '/' + name, ref: ref || 'main', path, ...(branch ? { branch } : {}) });
   }
 
-  // Re-address in place, for the fab's "Re-toss at ref": swap the #gh= hash
+  // Re-address in place, for the panel and the fab's "Re-toss at ref": swap the #gh= hash
   // without a navigation (replaceState fires no hashchange, so the reload
   // listener above stays quiet) and re-render. The new render re-stamps the
   // subject, so the fab re-adopts the picked ref.
@@ -1777,13 +1880,8 @@ document.addEventListener('click',function(e){
   // browser. The subject can still CALL into this document (allow-same-origin),
   // and this document is not sandboxed, so the navigation happens here.
   //
-  // The fab never needed this because a fab inside the frame declines to mount
-  // (__fabHosted) and the one that runs is this document's own, already at the
-  // top. The app is the case that broke it: the app's sidebar mark grew a
-  // "Home" row, and inside a toss that row is running in the framed document.
-  // Reported from a phone as "it reloads but it doesn't navigate", which is
-  // exactly the shape of a blocked top navigation falling back to reloading the
-  // frame.
+  // For the app's sidebar "Home" row, which inside a toss runs in the framed
+  // document. The fab in a frame declines to mount (__fabHosted), so it needs none.
   //
   // Same-origin callers only, since a payload-mode frame has an opaque origin
   // and cannot reach this function at all. The URL is not validated here: a
@@ -1812,7 +1910,10 @@ document.addEventListener('click',function(e){
     // whole repository; anything else names the viewer's ref in the address.
     const onlyFile = refForIn(SELECTED, {}, r.repo, r.path, true);
     const viewerRef = refForIn(SELECTED, {}, r.repo, r.path) || window.__lib || r.ref;
-    await showAddress(`${r.repo}${onlyFile ? '' : '@' + viewerRef}:${r.path}?src=${encodeURIComponent(env)}` + (frag ? '#' + frag : ''));
+    const opening = showAddress(`${r.repo}${onlyFile ? '' : '@' + viewerRef}:${r.path}?src=${encodeURIComponent(env)}` + (frag ? '#' + frag : ''));
+    const mine = turns;
+    await opening;
+    if (mine !== turns) return;   // something else was asked for meanwhile
     // Re-emit the pretty route form for the "Link" action, not the resolved #gh=.
     tossLinkFn = async () => absUrl(`#${key}=${raw}`);
     // Specialized readers keep the content address as their subject.
@@ -1891,8 +1992,10 @@ document.addEventListener('click',function(e){
   const dataRuntimes = new Map();
   async function dataRuntime(ref) {
     if (!dataRuntimes.has(ref)) dataRuntimes.set(ref, (async () => {
+      const refused = await refusal(() => [[DATA_VIEWER_REPO, ref]]);
+      if (refused) throw new Error(refused);
       await import('https://mehrlander.github.io/web-tools/lib/entry.js?ref=main');
-      await window.gh.load('alpine-bundle.js');
+      await window.gh.load('alpine-bundle.js', { retry: true });
       if (!window.Alpine?.directive) await new Promise(resolve => document.addEventListener('alpine:initialized', resolve, { once: true }));
       const loader = new window.GH({ repo: DATA_VIEWER_REPO, ref, token: savedToken(), loadBase: 'lib/' });
       const load = window.GH.prototype.load;
@@ -1905,13 +2008,14 @@ document.addEventListener('click',function(e){
       };
       // kits/link-route.js again at the viewer's ref: entry.js booted main's, and
       // the data view's Map link (mapLink, below) reads this ref's rule.
-      for (const path of ['kits/gz-payload.js', 'kits/url-params.js', 'kits/data-payload.js', 'kits/link-route.js', 'alpineComponents/viewer.js', 'alpineComponents/data-view.js']) await loader.load(path);
+      for (const path of ['kits/gz-payload.js', 'kits/url-params.js', 'kits/data-payload.js', 'kits/link-route.js', 'alpineComponents/viewer.js', 'alpineComponents/data-view.js']) await loader.load(path, { retry: true });
       return { loader, host: window.DataViewHost };
-    })());
+    })().catch(e => { dataRuntimes.delete(ref); throw e; }));   // a failure is asked for again
     return dataRuntimes.get(ref);
   }
 
   async function showFile(src, options = {}) {
+    turn();
     clearDataView();
     const sequence = dataSequence;
     setSubject(null);
@@ -2005,6 +2109,7 @@ document.addEventListener('click',function(e){
         keepAddress();
       });
     } catch (e) {
+      note(e, 'A file is not shown');
       if (sequence === dataSequence) showEmpty('Could not read the file: ' + (e.message || e), /404|401|403/.test(String(e)));
     }
   }
@@ -2038,12 +2143,12 @@ document.addEventListener('click',function(e){
     const text = (raw || '').trim();
     if (!text) return;
     const addr = blobUrlToAddr(text);
-    if (addr) return showAddress(addr);
+    if (addr) return window.__tossNavigate(addr);
     if (/^https?:\/\/\S+$/i.test(text)) {
       try { return showUrl(text); }
       catch (e) { return showEmpty('Decoded value is not a valid http(s) URL: ' + text); }
     }
-    if (looksLikeAddress(text)) return showAddress(text);
+    if (looksLikeAddress(text)) return window.__tossNavigate(text);
     if (looksLikeDocument(text)) return showHtml(text);
     return showData(text);
   }
@@ -2077,8 +2182,8 @@ document.addEventListener('click',function(e){
   });
   document.getElementById('addr-form').addEventListener('submit', e => {
     e.preventDefault();
-    const v = document.getElementById('addr-input').value.trim();
-    if (v) showAddress(blobUrlToAddr(v) || v);
+    const typed = document.getElementById('addr-input').value.trim(), v = blobUrlToAddr(typed) || typed;
+    if (v) (looksLikeAddress(v) ? window.__tossNavigate : showAddress)(v);
   });
   // Desktop convenience: paste anywhere off a field renders straight away.
   // Images first here too, and from the event's own items, which need no
@@ -2114,8 +2219,7 @@ document.addEventListener('click',function(e){
         'than scrolled. The drawer\'s Render tab drives it through window.__tossWidth().',
       // `group` files this with the FAB's other clipboard outputs instead of
       // standing apart: copying the address of what is on screen belongs beside
-      // copying its HTML. "New toss" is retired; it only cleared the URL, which
-      // the empty panel and the address bar both already offer.
+      // copying its HTML.
       get actions() {
         if (!tossLinkFn) return [];
         return [{

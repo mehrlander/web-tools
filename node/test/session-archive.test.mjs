@@ -218,6 +218,17 @@ test('turn.html still offers a reload for a turn just asked, without reading the
   assert.equal(asked(/session-histories/), 0);
 });
 
+test('turn.html draws the turn on the page when the deck does not open, and records why', async () => {
+  const noted = [], drawn = [], was = window.__note;
+  Object.assign(window, { __note: (e, about) => noted.push(about.why), TurnView: { mount: (el, o) => drawn.push(o.n) },
+    sessionRender: { open: async () => { throw new Error('marked did not load'); } } });
+  try {
+    const p = Object.assign(make(), { framed: false, record: { short: 'abc12345' }, turn: { n: 1, files: [] }, $refs: { view: {} } });
+    await p.mountView();
+  } finally { window.__note = was; }
+  assert.deepEqual([drawn, noted], [[1], ['A turn is shown on the page, not in the deck']]);
+});
+
 test('a list of files that GitHub cut short does not say a session has no record', async () => {
   fresh();
   const R = kit(), send = window.GH.prototype.req;
