@@ -83,11 +83,16 @@
      be framed by a toss, so nothing here is fixed. -->
 <body class="h-dvh flex flex-col bg-base-100 text-base-content [--fab-bottom:4.5rem] [&[x-cloak]]:hidden" x-data="turnPage()" x-cloak>
 
-  <div x-show="!want || err" class="shrink-0 border-b border-base-300 px-4 py-2 flex items-center gap-2">
+  <div x-show="!want || err || noToken" class="shrink-0 border-b border-base-300 px-4 py-2 flex items-center gap-2">
     <i class="ph ph-chat-circle-text text-xl text-primary"></i><span class="font-semibold">Turn</span>
     <input x-model="input" @input="retype()" @keydown.enter="go()" placeholder="a session's words, id and turn, or a turn link"
            class="input input-sm input-bordered flex-1 min-w-0">
     <button @click="go()" class="btn btn-sm btn-primary">Open</button>
+  </div>
+
+  <div x-show="noToken" role="alert" class="m-4 alert alert-warning text-base">
+    <span>The session store is private; this browser has no GitHub token saved.</span>
+    <a class="link whitespace-nowrap" href="https://mehrlander.github.io/web-tools/app/?view=here">Save a token</a>
   </div>
 
   <div x-show="err" class="px-4 pt-3"><div class="alert alert-warning" x-text="err"></div></div>
@@ -163,7 +168,7 @@
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('turnPage', () => ({
-      input: '', typed: false, recent: [], want: null, busy: false, archiving: '', err: '', askOpen: false,
+      input: '', typed: false, recent: [], want: null, busy: false, archiving: '', err: '', noToken: false, askOpen: false,
       record: null, turn: null, pending: false, path: '', card: 0, turnAt: 0,
       framed: (() => { try { return window.self !== window.top; } catch { return true; } })(),
 
@@ -194,8 +199,15 @@
           ],
         } /* /view-model */ });
         this.want = this.address();
+        if (this.want) this.input = this.want.id + (this.want.n ? ' ' + this.want.n : '');
+        // A token saved in another tab comes without a reload (lib/gh-auth.js).
+        window.addEventListener('web-tools:token-changed', () => { if (this.noToken) this.start(); });
+        await this.start();
+      },
+      async start() {
+        this.noToken = !window.GH.token();
+        if (this.noToken) return;
         if (this.want) {
-          this.input = this.want.id + (this.want.n ? ' ' + this.want.n : '');
           await this.open();
           if (!this.err) return;
         }
