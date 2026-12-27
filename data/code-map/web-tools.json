@@ -9809,9 +9809,9 @@
    "path": "python/showing.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 1566,
-   "bytes": 83504,
-   "tests": 13,
+   "lines": 1551,
+   "bytes": 80910,
+   "tests": 14,
    "invocation": "npm:showing"
   },
   {
@@ -10052,8 +10052,8 @@
    "path": "skills/hooks/hook_strings.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 48,
-   "bytes": 1830,
+   "lines": 71,
+   "bytes": 2927,
    "tests": 3,
    "invocation": "imported"
   },
@@ -19649,16 +19649,6 @@
   {
    "from": "python/session-render-links.py",
    "to": "python/web_tools_workspace_paths.py",
-   "kind": "calls"
-  },
-  {
-   "from": "python/showing.py",
-   "to": "node/build/build-app.mjs",
-   "kind": "calls"
-  },
-  {
-   "from": "python/showing.py",
-   "to": "node/build/build-lib.mjs",
    "kind": "calls"
   },
   {

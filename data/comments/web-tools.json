@@ -136577,11 +136577,13 @@
 ]],
 ["node/test/hook-strings.test.mjs",[
 ["header",[
-"The words the hooks send a session are the rows of skills/hooks/*-strings.csv,",
-"read by hook_strings.py and, in a hook that prints from the shell, hook_strings.sh.",
-"A live hook that informs stays silent where its key is missing, so the key is",
-"named here; a row no hook asks for is wording no session can receive. A hook",
-"that refuses an action must refuse it without its words too."
+"The words the hooks and some scripts send a session are the rows of",
+"*-strings.csv: those in skills/hooks for the hooks, and one file beside each",
+"script. hook_strings.py reads them and, in a hook that prints from the shell,",
+"hook_strings.sh. A live hook that informs stays silent where its key is",
+"missing, and a script prints a plain line, so the key is named here; a row",
+"nothing asks for is wording no session can receive. A hook or a script that",
+"refuses must refuse without its words too."
 ],[],[]],
 
 ["comment","{strings file: the keys the hooks ask it for}",[],[]],
@@ -136590,7 +136592,17 @@
 
 ["comment","A payload each refusing hook refuses, and the file and key of its words.",[],[]],
 
-["comment","stat-card-ok: what the guard refuses",[],[]]
+["comment","stat-card-ok: what the guard refuses",[],[]],
+
+["comment",[
+"The scripts with a strings file beside them. Each asks for a key by name, in",
+"wording(\"key\", blank=value) or refusal(\"key\", blank=value)."
+],[],[]],
+
+["comment",[
+"A run of each script that asks for a key: its arguments, its exit code, and",
+"what it prints besides that key's plain line."
+],[],[]]
 ]],
 ["node/test/hop-addresses.test.mjs",[
 ["header",[
@@ -184999,6 +185011,10 @@
 
 ["comment","This script is also distributed alone. Keep mixed-layout lookup local.",[],[]],
 
+["comment","What this tells a session to do is in showing-strings.csv beside it.",[],[]],
+
+["comment","A copy of this script fetched alone has neither the file nor its reader.",[],[]],
+
 ["comment",[
 "A lib file this many pages load says little about any one of them. Borrowed",
 "from lib/kits/route-activity.js, which draws the same line for the same",
@@ -185032,6 +185048,8 @@
 "A git command exited non-zero, carrying stderr so a caller can name the",
 "remedy rather than guess at one."
 ],[],[]],
+
+["docstring","The first of `names`, and … where there are more.",[],[]],
 
 ["docstring",[
 "stdout, stripped. `check=True` raises instead of letting a failed command",
@@ -187268,6 +187286,11 @@
 "that holds no role files one without. Once filed, `proposition role` alone changes it."
 ],["docs/envelopes/doc-release.md","skills/documentation/SKILL.md","docs/doc-versions.csv"],[]],
 
+["comment",[
+"What this tells a session to do is in doc-hold-strings.csv beside it. A rule a",
+"draft breaks, what a command takes and what was done are said here."
+],[],[]],
+
 ["comment","written; \"doc-hold/1\" is read as the same format",[],[]],
 
 ["comment","read order: the first holding an id wins",[],[]],
@@ -189058,31 +189081,47 @@
 ]],
 ["skills/hooks/hook_strings.py",[
 ["header",[
-"The words the hooks send a session, kept beside them in *-strings.csv: key,",
-"the case that sends it, text. A blank in braces is filled by the hook. A hook",
-"with more than two instructions has a file of its own; the rest share",
-"hook-strings.csv. A hook that prints from the shell reads the same files through",
-"hook_strings.sh.",
+"The words the hooks and some scripts send a session, kept beside them in",
+"*-strings.csv: key, the case that sends it, text. A blank in braces is filled by",
+"the code that asks. A hook with more than two instructions has a file of its",
+"own; the rest share hook-strings.csv. A hook that prints from the shell reads the",
+"same files through hook_strings.sh. A script has a file of its own beside it.",
 "",
-"    wording = hook_strings.read(\"idle-prod-strings.csv\")",
+"    wording = hook_strings.read(\"idle-prod-strings.csv\")       in a hook",
 "    wording(\"early\").format(d=5)",
+"    wording = hook_strings.beside(__file__)                    in a script",
+"    wording(\"clear\", paths=\"`lib/`\")",
 "",
 "The file is read at the first key asked for, so a hook with nothing to say does",
 "not open it. A hook that informs asks through read, which raises where the words",
 "cannot be read, and the hook then stays silent. A hook that refuses an action",
 "asks through refusal, which never raises, so the action is still refused, in one",
-"plain line that names the key and the file.",
+"plain line that names the key and the file. A script asks through beside, which",
+"never raises either, so it still reports or refuses.",
 "",
-"node/test/hook-strings.test.mjs names a missing key, and a row that no hook asks",
-"for, and holds each refusal without its file."
+"node/test/hook-strings.test.mjs names a missing key, a row that nothing asks",
+"for, and a blank a script leaves unfilled, and holds each refusal without its",
+"file."
 ],[],[]],
 
 ["docstring","wording(key): the text under `key` in the strings file `name`.",[],[]],
 
 ["docstring",[
+"The text under `key` with its blanks filled, or \"\" where it cannot be",
+"had. A text asked for with no blanks is returned as it stands, braces",
+"included."
+],[],[]],
+
+["docstring",[
 "The text under `key` in the strings file `name` with its blanks filled,",
-"or a plain line in its place. A text asked for with no blanks is returned as",
-"it stands, braces included."
+"or a plain line in its place."
+],[],[]],
+
+["docstring",[
+"wording(key, blank=value, ...) for the script at the path `script`: the",
+"text under `key` in <its name>-strings.csv beside it with its blanks",
+"filled, or a plain line in its place. A list fills its blank as its items",
+"with a comma between them."
 ],[],[]]
 ]],
 ["skills/hooks/idle-prod.py",[
@@ -190952,6 +190991,8 @@
 ["comment","Read from the lists, so after they are drawn.",[],[]]
 ]],
 ["skills/in-flight/in-flight.py",[
+["comment","Fetched alone, by a session without the plugin.",[],[]],
+
 ["comment","A claim's mark in the report: a tracker task's ticket, an inquiry's compass.",[],[]],
 
 ["docstring","A git command whose answer the report rests on failed; why, in git's words.",[],[]],
@@ -192238,6 +192279,13 @@
 "writes land on origin/main by git plumbing, so the checkout may sit on any branch."
 ],["docs/envelopes/user-call.md","skills/user-calls/SKILL.md"],[]],
 
+["comment",[
+"What this tells a session or the critic to do is in user-call-strings.csv",
+"beside it. A rule a call breaks and what a flag takes are said here."
+],[],[]],
+
+["comment","Fetched alone, by a session without the plugin.",[],[]],
+
 ["comment","What an edit's note says it is for: the text is wrong, or it reads poorly.",[],[]],
 
 ["comment",[
@@ -192245,13 +192293,11 @@
 "can name as a task link or wait on."
 ],[],[]],
 
-["comment",[
-"Tracker tasks were retired on 2026-12-09 in favor of inquiry records. Calls",
-"filed before then keep their task links and waits; a call filed now names",
-"the inquiry record it answers in inquiry_record instead."
+["docstring",[
+"The task paths a call names, as a material or in depends_on. Tracker",
+"tasks were retired on 2026-12-09 in favor of inquiry records: calls filed",
+"before then keep their task links and waits, and `add` refuses new ones."
 ],[],[]],
-
-["docstring","The task paths a call names, as a material or in depends_on.",[],[]],
 
 ["comment","41-2, the second document of proposition 41",[],[]],
 
