@@ -160,7 +160,11 @@ if delivered or not needing:
 # repos was showing the work; its one use is catching a false positive, and the
 # skill already covers that, since its first instruction is to stop if the
 # checkout is present.
-DIRECTIVE = "Invoke /portable:default now for plugin context intended for all sessions."
+here = os.environ.get("HERE") or ""
+sys.path.insert(0, here)
+import hook_strings
+wording = hook_strings.read("hook-strings.csv")
+DIRECTIVE = wording("invoke_default")
 
 part = os.environ.get("PART") or ""
 if not part:
@@ -170,7 +174,6 @@ if not part:
 # The parts. Registered entries and this count must agree; the test holds them
 # together. 9,000 leaves a margin under the 10,000-character cap for the header.
 PARTS, PART_BUDGET = 3, 9000
-here = os.environ.get("HERE") or ""
 FILES = [("CONVERSATION.md", "default/CONVERSATION.md"),
          ("QUALIFIED-WRITING.md", "default/QUALIFIED-WRITING.md"),
          ("documentation/SKILL.md", "documentation/SKILL.md"),
@@ -217,8 +220,7 @@ if not parts or len(parts) > PARTS:
     sys.exit(0)
 if n > len(parts):
     sys.exit(0)
-print(f"The plugin's conventions, part {n} of {len(parts)}, reprinted after compaction: "
-      "follow this text where the summary paraphrases it.\n")
+print(wording("invoke_default_again").format(n=n, of=len(parts)) + "\n")
 print(parts[n - 1])
 PY
 exit 0

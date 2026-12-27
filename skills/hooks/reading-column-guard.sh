@@ -19,7 +19,7 @@
 # hooks.json is registered by the plugin and fires from any root, which is also
 # what puts every repo under the rule rather than this one.
 HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" \
-HOOK_PAYLOAD="$(cat)" python3 - <<'PY'
+HOOK_PAYLOAD="$(cat)" python3 - <<'PY' 2>/dev/null || exit 0
 import importlib.util, json, os, sys
 
 # Loaded by path, not imported: the engine keeps the hyphenated filename its
@@ -89,12 +89,8 @@ for (cls, msg), lines in by_class.items():
         where += f", and {len(lines) - 8} more"
     parts.append(f"{msg} ({where})")
 
-reason = (
-    f"{os.path.basename(path)} would still narrow text to a reading column after this edit.\n\n"
-    + "\n\n".join(parts)
-    + f"\n\nFix every line above in this edit; the check reads the whole resulting file, "
-      f"not just the part you changed. A genuine exception takes a `{OPT_OUT}` comment on the line."
-)
+wording = rc.hook_strings.read("reading-column-strings.csv")
+reason = wording("refusal").format(file=os.path.basename(path), findings="\n\n".join(parts), opt_out=OPT_OUT)
 
 print(json.dumps({"hookSpecificOutput": {
     "hookEventName": "PreToolUse",

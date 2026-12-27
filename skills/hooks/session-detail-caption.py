@@ -155,6 +155,11 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # for a caller that loads this file by path
+import hook_strings  # noqa: E402
+
+wording = hook_strings.read("session-detail-caption-strings.csv")
+
 # The owner's time zone, the one setting the printed time reads.
 OWNER_TZ = os.environ.get("OWNER_TZ") or "America/Los_Angeles"
 # Every URL the line carries is a row of skills/default/cite-kinds.csv, filled
@@ -755,11 +760,9 @@ def heard(store, short, state, now):
     state["heard"], state["heard_at"] = seen, until
     msgs = []
     if news:
-        msgs.append("Your user calls changed since the last prompt: " + "; ".join(news)
-                    + ". Read them with user-call.py answers <id>, which prints the answer and the comments.")
+        msgs.append(wording("calls").format(news="; ".join(news)))
     if rel_news:
-        msgs.append("Your propositions changed since the last prompt: " + "; ".join(rel_news)
-                    + ". Read them with doc-hold.py decisions <id>.")
+        msgs.append(wording("propositions").format(news="; ".join(rel_news)))
     return " ".join(msgs)
 
 
@@ -902,9 +905,7 @@ def main():
     save(path, state)
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": event,
-        "additionalContext": joined([f"`{clock(now)}`"] + parts)
-                             + "\nClose the reply with that line, unchanged, as its session detail caption."
-                             + (f"\n{news}" if news else ""),
+        "additionalContext": joined([f"`{clock(now)}`"] + parts) + "\n" + wording("close") + (f"\n{news}" if news else ""),
     }}))
 
 

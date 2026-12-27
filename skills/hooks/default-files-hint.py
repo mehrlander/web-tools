@@ -47,6 +47,10 @@ import re
 import sys
 from pathlib import Path
 
+import hook_strings
+
+wording = hook_strings.read("hook-strings.csv")
+
 MARK = "Base directory for this skill: "
 LISTED = re.compile(r"\$\{CLAUDE_SKILL_DIR\}/([^\s`]+\.md)")
 LOAD = re.compile(re.escape(MARK) + r"(\S+?/portable/([0-9a-f]{7,40})/default)(?![\w/.-])")
@@ -106,8 +110,8 @@ def named(name, was, now):
     for doc in ("docs/" + name, "skills/default/" + name, "skills/" + name):
         if was.get(doc) and now.get(doc):
             if was[doc] == now[doc]:
-                return f"{name} (changed, still version {now[doc]})"
-            return f"{name} (now version {now[doc]}; you read version {was[doc]})"
+                return wording("default_files_same_version").format(name=name, version=now[doc])
+            return wording("default_files_new_version").format(name=name, version=now[doc], was=was[doc])
     return name
 
 
@@ -136,13 +140,9 @@ def main():
             return
         was, held = versions(read), versions(now)
         names = [named(n, was, held) for n in names]
-        msg = (f"You last read the default skill files at commit {commit[:7]}. The plugin now "
-               f"carries {current}. Changed since: {', '.join(names)}. Invoke "
-               "/portable:default and review them before your next response.")
+        msg = wording("default_files_changed").format(commit=commit[:7], current=current, names=", ".join(names))
     else:
-        msg = (f"You last read the default skill files at commit {commit[:7]}. The plugin now "
-               f"carries {current}, and the copy you read is no longer on disk, so they may have "
-               "changed. Invoke /portable:default and review them before your next response.")
+        msg = wording("default_files_gone").format(commit=commit[:7], current=current)
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "UserPromptSubmit",
         "additionalContext": msg,

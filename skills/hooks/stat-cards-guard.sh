@@ -6,7 +6,7 @@
 # a stat card cannot be edited until it is clean, a fixing edit always passes,
 # and `stat-card-ok` on the line is the countable opt-out.
 HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" \
-HOOK_PAYLOAD="$(cat)" python3 - <<'PY'
+HOOK_PAYLOAD="$(cat)" python3 - <<'PY' 2>/dev/null || exit 0
 import importlib.util, json, os, sys
 
 engine = os.path.join(os.environ.get("HOOK_DIR", ""), "stat-cards.py")
@@ -61,12 +61,8 @@ if not hits:
 
 lines = sorted({line for _, line, _, _ in hits})
 where = ", ".join(f"line {n}" for n in lines[:8]) + (f", and {len(lines) - 8} more" if len(lines) > 8 else "")
-reason = (
-    f"{os.path.basename(path)} would still carry a stat card after this edit ({where}).\n\n"
-    + hits[0][3]
-    + f"\n\nFix every line above in this edit; the check reads the whole resulting file. "
-      f"A genuine exception takes a `{sc.OPT_OUT}` comment on the line or the line above."
-)
+wording = sc.hook_strings.read("hook-strings.csv")
+reason = wording("stat_cards_guard").format(file=os.path.basename(path), where=where, finding=hits[0][3], opt_out=sc.OPT_OUT)
 
 print(json.dumps({"hookSpecificOutput": {
     "hookEventName": "PreToolUse",

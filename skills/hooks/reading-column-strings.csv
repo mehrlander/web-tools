@@ -1,0 +1,11 @@
+key,when,text
+refusal,"reading-column-guard.sh refuses an edit; {findings} is one of the next rows for each class found, with its lines","{file} would still narrow text to a reading column after this edit.
+
+{findings}
+
+Fix every line above in this edit; the check reads the whole resulting file, not just the part you changed. A genuine exception takes a `{opt_out}` comment on the line."
+named,"a finding: a max-w size class, or container with mx-auto","{cls} narrows text to a reading column and is not allowed (html-style rule 3): the page's own layout sets the width. Note that a reading column is a common tell for explanatory prose (rule 2), and the fix is often to improve structural clarity so that the text can be removed."
+value,"a finding: a cap written as a value, such as max-w-[64ch]","{cls} is a reading column written as a value rather than a name (html-style rule 3), and a size list cannot see it: {why}. The page's own layout sets the width, so take the measure from a grid track or a flex basis instead of capping the element."
+value_ch,the {why} of value for a cap in ch,"a `ch` cap measures characters, so it is a text measure whatever the number"
+value_band,"the {why} of value for a cap in px, rem or em; {px} is the cap in pixels","at {px}px it falls in the band the named sizes cover, 2xl (672px) up to 5xl (1024px), where a cap is a reading column rather than a component or a page shell"
+prose,"a finding: prose with no !max-w-none; it has no blanks, and its braces are CSS","a `prose` class run with no `!max-w-none` keeps Tailwind's own 65ch reading column, which is rule 3 in a form no max-w-* grep finds. Add `!max-w-none`: the plain utility is layered and loses to typography's own unlayered `.prose{max-width:65ch}`, whatever the source order."

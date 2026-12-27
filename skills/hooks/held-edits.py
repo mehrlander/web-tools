@@ -39,6 +39,8 @@ import sys
 import tempfile
 import urllib.parse
 
+import hook_strings
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGES = "https://mehrlander.github.io/web-tools/pages/"
 
@@ -51,6 +53,7 @@ def load(name, path):
 
 
 route = load("doc_route", os.path.join(HERE, "doc-route.py"))
+wording = hook_strings.read("hook-strings.csv")
 KEEP = os.path.join(tempfile.gettempdir(), "held-edits")   # what this script remembers between runs
 
 
@@ -370,7 +373,7 @@ def note_on(path, session):
         msg += (f" The held change, in word-diff notation ([-removed-]{{+added+}}, … for unchanged text):\n{diff}\n"
                 f"Full listing: {command}")
     else:
-        msg += f" Before editing or relying on this document, list them: {command}"
+        msg += " " + wording("held_edits_list").format(command=command)
     return msg, mark
 
 
@@ -417,7 +420,7 @@ def main(argv):
             print(f"{p} is not inside a git checkout.", file=sys.stderr)
             return 2
         if root and r != root:
-            print("Give paths from one checkout per run.", file=sys.stderr)
+            print(wording("held_edits_checkouts"), file=sys.stderr)
             return 2
         root = r
         rels.append(rel)

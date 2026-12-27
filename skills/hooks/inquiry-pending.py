@@ -39,6 +39,9 @@ import time
 from datetime import date
 from pathlib import Path
 
+import hook_strings
+
+wording = hook_strings.read("hook-strings.csv")
 MAX = 6
 GOAL_CHARS = 240
 NEXT_CHARS = 400
@@ -87,14 +90,12 @@ def lines(environ, today=None):
         where = ic.inquiry_dir(repo).relative_to(repo).as_posix()
         rows = ic.pending(ic.main_records(repo, deadline), today, remote, ic.programs(environ, repo))
         for row in rows["drafts"]:
-            out.append(f"Draft inquiry your program keeps, not yet taken up: {where}/{row['id']}.md, "
-                       f"\"{row['title']}\" ({ic.age_text(row)}). Take it up and set status: open, "
-                       f"per the inquiries skill. Page: {page(row['id'])}")
+            out.append(wording("inquiry_draft").format(record=f"{where}/{row['id']}.md", title=row["title"],
+                                                       age=ic.age_text(row), page=page(row["id"])))
         for row in rows["next"]:
-            out.append(f"Inquiry step naming you: {where}/{row['id']}.md, \"{row['title']}\". "
-                       f"Goal: {ic.shorten(row['goal'], GOAL_CHARS)} "
-                       f"Next: {ic.shorten(row['next'], NEXT_CHARS)} "
-                       f"Take the step, or a better one toward the Goal. Page: {page(row['id'])}")
+            out.append(wording("inquiry_step").format(
+                record=f"{where}/{row['id']}.md", title=row["title"], goal=ic.shorten(row["goal"], GOAL_CHARS),
+                next=ic.shorten(row["next"], NEXT_CHARS), page=page(row["id"])))
     out = list(dict.fromkeys(out))
     if len(out) > MAX:
         more = len(out) - (MAX - 1)

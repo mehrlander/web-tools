@@ -60,7 +60,7 @@ HAND-OFF is run by a role's holder, in two calls. It finds the role in the
 manifest on GitHub's main and refuses a session that holds none. Without
 --brief it prints what the brief of the role's state covers, for the model to
 write to a file. With --brief it composes the hand-off prompt from that file
-(PROMPT below is the fixed part), writes it beside the brief as
+(the row `prompt` is the fixed part), writes it beside the brief as
 hand-off-<role>-<day>.md, and prints the steps left to the model: renaming its
 own session "<title> - retired <day>", the title take gives a previous holder;
 stopping its idle prod and pull request events; giving the owner the prompt with
@@ -92,6 +92,10 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # for a caller that loads this file by path
+import hook_strings  # noqa: E402
+
+wording = hook_strings.read("standing-pass-strings.csv")
 MANIFEST = ".web-tools.json"
 REGISTRY = "mehrlander/web-tools-private"
 GROUPS = ("standing", "programs")
@@ -279,10 +283,8 @@ def passed(text, name, session, title, when, ss, created="", override=False):
                   for p in (entry.get("past") if isinstance(entry.get("past"), list) else []))
         made, since = instant(created), instant(entry.get("since"))
         if was or (made is not None and since is not None and made < since):
-            why = ("held this role before and passed it on" if was else
-                   f"was created {created}, before the holder took the role ({entry['since']})")
-            raise Refused(f"this session {why}, so it is not newer than the holder, {entry.get('session')}. "
-                          "A role returns to an earlier session only on the owner's word: add --override")
+            why = wording("why_held") if was else wording("why_created").format(created=created, since=entry["since"])
+            raise Refused(wording("refused_earlier").format(why=why, holder=entry.get("session")))
     new = rewrite(text, group, index, change)
     want = json.loads(text)
     want[group][index].update(change)
@@ -364,8 +366,7 @@ def reading(entry, group, ss):
     page = ss.context_docs({"page": entry.get("page"), "group": group})
     context = ss.context_docs({"context": entry.get("context"), "repo": entry.get("repo")})
     return account(entry, group, page) + (
-        f"\nThe role's standing context, which its holder keeps loaded: {ss.context_names(context)}. "
-        "Read each whole before the first step." if context else "")
+        "\n" + wording("context").format(names=ss.context_names(context)) if context else "")
 
 
 def account(entry, group, page):
@@ -373,14 +374,13 @@ def account(entry, group, page):
     the description the manifest gives a role that has neither."""
     scope = str(entry.get("scope") or entry.get("description") or "").strip()
     if group == "programs" and entry.get("path"):
-        return (f"What the role is: the program's charter, {REGISTRY}:{entry['path']}/README.md"
-                + (f" (scope: {scope})" if scope else "") + ". Read it before the first step.")
+        return wording("role_charter").format(
+            charter=f"{REGISTRY}:{entry['path']}/README.md" + (f" (scope: {scope})" if scope else ""))
     if page:
-        return f"What the role is: its role page, {page[0]['label']}. Read it before the first step."
+        return wording("role_page").format(page=page[0]["label"])
     if scope:
         return f"What the role is, by the manifest: {scope}"
-    return ("What the role is: the manifest gives this role no description and no charter. "
-            "The previous holder's brief is the only account of it; ask the owner where that falls short.")
+    return wording("role_undescribed")
 
 
 def record(ss, environ, session, saved):
@@ -440,24 +440,17 @@ def take(args, environ, now, out=print):
     out(reading(entry, group, ss))
     steps = []
     if args.title != title:
-        steps.append(f"Set this session's own title to the role's exact one, which a sender's session_name must equal: "
-                     f"set_session_title, session_id {session}, title \"{title}\".")
+        steps.append(wording("step_title").format(session=session, title=title))
     if previous:
-        steps.append(f"Read the previous holder's title: get_session, session_id {previous}. If it is still \"{title}\", "
-                     f"accents and case aside, rename it: set_session_title, title \"{retired_title(title, day)}\". "
-                     "If it carries another title, as after its own hand-off or an owner's rename, leave it as it is.")
-        steps.append("If this session's first message carried the previous holder's brief, read that and ask for none. "
-            f"Otherwise ask for one: send_message, session_id {previous}, saying that {session} now holds {title} "
-            "and asking for work in flight: open pull requests, held documents, child sessions with their ids, "
-            "decisions waiting.")
+        steps.append(wording("step_previous").format(previous=previous, title=title, retired=retired_title(title, day)))
+        steps.append(wording("step_brief").format(previous=previous, session=session, title=title))
     if steps:
-        out(("After a real pass, the" if args.dry_run else "The") + " handover is yours to finish, in this order:")
+        out(wording("steps_dry") if args.dry_run else wording("steps"))
         for n, step in enumerate(steps, 1):
             out(f"{n}. {step}")
     if previous:
-        out(f"To message {title} from now on, pass session_id {session} and session_name \"{title}\".")
-        out(f"To return the role on the owner's word, run in {previous}, with its title set back to \"{title}\": "
-            f"take {args.name} --title \"{title}\" --override")
+        out(wording("address").format(title=title, session=session))
+        out(wording("give_back").format(previous=previous, title=title, name=args.name))
     return 0
 
 
@@ -473,8 +466,7 @@ def check(args, environ, now, out=print):
     if not args.dry_run:
         record(ss, environ, session, {"title": args.title, "parent": parent, "at": stamp(now)})
     if parent:
-        out(f"Recorded: this session was created by {parent}, so it takes no role by its title and is not asked again. "
-            "Where its prompt gives it a role, run take.")
+        out(wording("child").format(parent=parent))
         return 0
     try:
         local = ss.archive(environ)
@@ -482,42 +474,13 @@ def check(args, environ, now, out=print):
         local = ""
     found = ss.live(keep=local) or (ss.read(local) if local else [])
     if not found:
-        raise RuntimeError("the list of roles could not be read. If this session's title is a role's, run this again")
+        raise RuntimeError(wording("roles_unread"))
     row = next((r for r in found if ss.same_title(args.title, ss.title(r))), None)
     if not row:
         out(f"No standing role has the title {args.title!r}. Nothing was changed.")
         return 0
     args.name = row["name"]
     return take(args, environ, now, out)
-
-
-# The hand-off prompt's fixed part. The new session's plugin sits under a folder
-# named for its version, which this session cannot know, so the command finds it.
-PROMPT = """\
-This session takes over the standing role {title} from {session}, which has retired. Carry out these steps in order, before any other work.
-
-1. Set this session's own title to exactly "{title}": get_session with no id gives this session's id and created_at, then call set_session_title.
-2. If mehrlander/web-tools-private is not attached to this session with push access, attach it (add_repo). The role is recorded there.
-3. Take the role, with this session's created_at filled in:
-
-   python3 "$(ls -t ~/.claude/plugins/cache/web-tools/portable/*/hooks/standing-pass.py | head -1)" take {name} --title "{title}" --created <created_at>
-
-   Where that finds no file, run skills/hooks/standing-pass.py from a web-tools checkout with the same arguments. If take refuses, stop and tell the owner what it printed.
-4. Read what take prints, and what it names to read, and carry out its steps.
-5. Read the brief below. Do not ask the retired session for a brief unless this one leaves a gap.
-6. Send each child session the brief lists as running this session's id, since its @parent is still the retired session. Subscribe to the pull requests the brief lists as this role's.
-7. If the brief lists scheduled tasks, recreate each one so that it fires into this session (create_trigger, with the same prompt and schedule). Then send {session} one message naming the tasks recreated, so that it disables its own.
-
-# Brief from the retired session, {day}
-
-{brief}
-"""
-
-COVERS = ("what the role is doing now and what comes next; open pull requests, each with its state and whether this "
-          "session watched it; held documents and user calls, by id; child sessions, each with its id, its job and "
-          "whether it is running; scheduled tasks that fire into this session, other than its own idle prod, each with its "
-          "trigger id, prompt and schedule (list_triggers); decisions waiting on the "
-          "owner; and what the owner has told this session that no document records")
 
 
 def hand_off(args, environ, now, out=print):
@@ -528,7 +491,7 @@ def hand_off(args, environ, now, out=print):
         raise Refused("this is not a cloud session (CLAUDE_CODE_REMOTE_SESSION_ID holds no id), so it holds no role")
     found = ss.live()
     if not found:
-        raise RuntimeError("GitHub's main did not give the manifest, so the role this session holds is unknown; try again")
+        raise RuntimeError(wording("holder_unknown"))
     kind, row, _ = ss.role(found, session)
     if kind != "holder":
         raise Refused(f"{session} holds no standing role" + (
@@ -536,14 +499,9 @@ def hand_off(args, environ, now, out=print):
     title = ss.title(row)
     script = os.path.abspath(__file__)
     if not args.brief:
-        out(f"{session} holds {title}. To hand it off:")
-        out(f"1. Write a brief of the role's state to a Markdown file in the scratchpad, for a session that knows none "
-            f"of it: {COVERS}. Link what can be opened. "
-            "Where a program's charter or a role page defines the role, leave out what it says; where neither does, open with what "
-            "the role is and how the owner uses it.")
-        out(f"2. Run: python3 {script} hand-off --brief <that file>. It composes the prompt that starts the next "
-            "holder and prints the remaining steps. Do not write the prompt yourself, and do not create the new session: "
-            "the owner starts it.")
+        out(wording("hand_off").format(session=session, title=title))
+        out(wording("write_brief").format(covers=wording("covers")))
+        out(wording("run_brief").format(script=script))
         return 0
     with open(args.brief, encoding="utf-8") as fh:
         brief = fh.read().strip()
@@ -551,7 +509,9 @@ def hand_off(args, environ, now, out=print):
         raise Refused(f"the brief {args.brief} is empty")
     day = ss.caption_module().day(now)
     retired = retired_title(title, day)
-    prompt = PROMPT.format(title=title, session=session, name=row["name"], day=day, brief=brief)
+    # The new session's plugin sits under a folder named for its version, which
+    # this session cannot know, so the command in the prompt finds it.
+    prompt = wording("prompt").format(title=title, session=session, name=row["name"], day=day, brief=brief)
     path = os.path.join(os.path.dirname(os.path.abspath(args.brief)), f"hand-off-{row['name']}-{day}.md")
     if args.dry_run:
         out(f"Dry run: nothing was written. The prompt would be written to {path}:\n\n{prompt}")
@@ -562,28 +522,17 @@ def hand_off(args, environ, now, out=print):
         record(ss, environ, session, {"title": retired, "parent": str(checked.get("parent") or ""),
                                       "at": stamp(now), "prompt": path})
         out(f"The hand-off prompt for {title} is in {path}.")
-    out(("After a real hand-off, the" if args.dry_run else "The") + " remaining steps are yours, in this order:")
+    out(wording("left_dry") if args.dry_run else wording("left"))
+    lookup = os.path.join(os.path.dirname(script), "standing-sessions.py")
     for n, step in enumerate((
-        f"Rename this session: set_session_title, session_id {session}, title \"{retired}\".",
-        "Disable this session's pending idle prod (update_trigger, enabled false) and unsubscribe from its pull requests "
-        "(unsubscribe_pr_activity), so the new session can subscribe to them.",
-        f"Give the owner the prompt unchanged, to paste as the first message of a session the owner starts. With a "
-        f"web-tools checkout, give it as a link that opens it with a Copy button, which this prints when run there: "
-        f"npm run -s stage-link -- {path}. Without one, or where that command refuses, give it in a fenced block whose "
-        "fence is longer than any inside it. Name beside it what the owner chooses when starting the "
-        "session, as this session has them: the repositories, the environment, the model and the effort. get_session with no "
-        "id gives them (sources, environment_id, model and effort_level), and list_environments gives the environment's name. "
-        "Where it gives no effort, say so and do not guess one.",
-        "Leave the scheduled tasks the brief lists running, and carry out what they ask, until the new session reports that "
-        "it has recreated them. Then disable each one here (update_trigger, enabled false). Step 2's idle prod is this "
-        "session's own and is not recreated.",
-        f"Start no other work for the role. {title} stays recorded as this session's until the new session runs take. "
-        f"When a child session messages this one after that, forward the message to the holder, whose id this prints: "
-        f"python3 {os.path.join(os.path.dirname(script), 'standing-sessions.py')} {row['name']}",
+        wording("left_rename").format(session=session, retired=retired),
+        wording("left_quiet"),
+        wording("left_prompt").format(path=path),
+        wording("left_tasks"),
+        wording("left_role").format(title=title, lookup=lookup, name=row["name"]),
     ), 1):
         out(f"{n}. {step}")
-    out(f"If the owner keeps the role here instead, set the title back to \"{title}\" and run: "
-        f"python3 {script} take {row['name']} --title \"{title}\"")
+    out(wording("keep").format(title=title, script=script, name=row["name"]))
     return 0
 
 
