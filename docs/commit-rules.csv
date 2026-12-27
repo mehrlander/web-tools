@@ -19,7 +19,7 @@ order,rule,kind,sources,command,outputs,written,repair,description
 18,policy-skills,package,docs/house-policies.md;node/build/policy-skills.mjs,npm run policy-skills,plugins/h/skills,commit,yes,"the h plugin's skills, one per house policy"
 19,peeves-csv,package,lists/peeves.json;node/build/peeves-csv.mjs,npm run peeves-csv,skills/peeves/peeves.csv,commit,yes,the peeves list as CSV
 20,skill-flows,generate,skills/*/SKILL.md;node/build/skill-flows.mjs,npm run skill-flows,data/skill-flows,commit,yes,"each skill's Process section as a flow/1 file, and the index of the skills drawn and not drawn"
-21,tooltips,generate,lib;app;pages;userscripts;docs/commit-rules.csv;python/build-tooltips.py,python3 python/build-tooltips.py,docs/tooltips.csv,main,yes,"the tooltip table: every tooltip the app's code writes, its mechanism, its form, and its words or expression"
+21,tooltips,generate,lib;app;pages;userscripts;.gitattributes;python/build-tooltips.py,python3 python/build-tooltips.py,docs/tooltips.csv,main,yes,"the tooltip table: every tooltip the app's code writes, its mechanism, its form, and its words or expression"
 22,tests-registry,generate,node/test;package.json;node/build/tests-index.mjs,npm run tests-index,docs/tests.csv,main,yes,"the test registry: what each test file holds, read off the file"
 23,kits-registry,generate,lib;pages;app;node/test;node/build/kits-index.mjs;docs/kits.csv,npm run kits-index,docs/kits.csv,main,yes,the kits registry
 24,components-registry,generate,lib;pages;app;node/test;docs/app-routes.csv;data/ui-units/units.csv;node/build/components-index.mjs;docs/components.csv,npm run components-index,docs/components.csv,main,yes,the components registry

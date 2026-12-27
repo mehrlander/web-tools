@@ -13,9 +13,9 @@ writes the table after each push, since its line numbers move in most commits
 that touch lib/. A branch's own copy is not compared with the code.
 
 Scope: every tracked .html, .js and .mjs file under lib/, app/, pages/ and
-userscripts/, less vendored code and the outputs docs/commit-rules.csv declares
-(generated catalogs and builds). A file a rule both reads and writes, such as
-pages/toss-render.html, stays in.
+userscripts/, less vendored code and the files .gitattributes gives
+edit=regenerated (generated catalogs and builds). A file a commit rule writes
+only in part, such as pages/toss-render.html, stays in.
 
 A row is one of these, found across the whole file so an attribute may span lines:
 
@@ -46,7 +46,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "tooltips.csv"
-RULES = ROOT / "docs" / "commit-rules.csv"
 DIRS = ["lib", "app", "pages", "userscripts"]
 COLUMNS = ["placement", "file", "line", "mechanism", "form", "text", "expression", "words", "source"]
 
@@ -74,11 +73,9 @@ CONCAT = re.compile(r"""['"]\s*\+|\+\s*['"]""")
 def tracked():
     out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--", *DIRS],
                          capture_output=True, text=True, check=True).stdout.split("\0")
-    generated = set()
-    with open(RULES, encoding="utf-8", newline="") as fh:
-        for r in csv.DictReader(fh):
-            srcs = {s.strip() for s in r["sources"].split(";")}
-            generated.update(o.strip() for o in r["outputs"].split(";") if o.strip() and o.strip() not in srcs)
+    edit = subprocess.run(["git", "-C", str(ROOT), "check-attr", "--stdin", "-z", "edit"], input="\0".join(out),
+                          capture_output=True, text=True, check=True).stdout.split("\0")
+    generated = {f for f, value in zip(edit[::3], edit[2::3]) if value == "regenerated"}
     return [f for f in out if f.endswith((".html", ".js", ".mjs")) and f not in generated
             and not any(p in f.split("/") for p in ("vendor", "node_modules"))]
 

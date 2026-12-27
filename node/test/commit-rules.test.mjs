@@ -80,6 +80,7 @@ test('a file behind its sources is reported with them and the command of the rul
   assert.equal(behind(['x.csv', 'y.csv'], { sources: ['a', 'b'], command: 'npm run x', note: 'one row short' }), 'x.csv, y.csv are behind their sources (a, b): one row short. Run npm run x and commit the result.');
   const at = path.join(repoRoot, 'node/build'), own = readdirSync(at).filter(f => /'--check'/.test(readFileSync(path.join(at, f), 'utf8')));
   assert.ok(own.length > 9);
+  // own way: what each script says of a stale file shows only where a copy of the tree is made stale
   assert.deepEqual(own.filter(f => !/\bbehind\(/.test(readFileSync(path.join(at, f), 'utf8'))), [], 'use behind() from commit-rules.mjs');
 });
 
