@@ -310,3 +310,70 @@ test('proposals that do not read, or stand behind an edit, are said on the page'
   assert.match(await line(p.el, 'proposals'), /Your unsaved edit is shown/);
   p.done();
 });
+
+// Jot and Drop, with the save held while something else happens on the page.
+const JOTS = 'lists/jot.json';
+async function filing(act, meanwhile, held = { 'dictate:draft': 'Buy milk.' }) {
+  let go;
+  const wait = new Promise((r) => { go = r; });
+  const at = await open('', { files: { [JOTS]: async () => { await wait; return { title: 'Jots', items: [] }; } }, held });
+  const filed = at.page[act]();
+  await tick(2);
+  await meanwhile?.(at.page);
+  go();
+  await filed; await tick(2);
+  const jot = at.github.writes.find((w) => w.path === JOTS);
+  return { ...at, text: jot?.value.items[0].text };
+}
+test('words said while a Jot is being saved stay on the page', async () => {
+  const { page, text, done } = await filing('jot', (page) => { page.d.start(); speech.last.say([{ t: 'and call the dentist', final: true }]); });
+  assert.equal(text, 'Buy milk.');
+  assert.match(page.text, /^And call the dentist/i);
+  assert.equal(store.getItem('dictate:draft'), page.text);
+  assert.match(said.at(-1), /Filed in the jots pile\. What you added since is still here/);
+  page.undo();
+  assert.match(page.text, /^Buy milk\. And call/i, 'and one Undo brings the filed words back');
+  done();
+});
+test('words typed while a Jot is being saved stay in the field', async () => {
+  const { page, done } = await filing('jot', async (page) => { page.editOpen(); page.draft += ' And bread.'; await tick(1); });
+  assert.equal(page.draft, 'And bread.');
+  page.editClose();
+  assert.equal(page.text, 'And bread.');
+  done();
+});
+test('words changed while a Jot is being saved all stay', async () => {
+  const { page, done } = await filing('jot', (page) => { page.d.text = 'Buy oat milk.'; });
+  assert.equal(page.text, 'Buy oat milk.');
+  assert.match(said.at(-1), /keeps your words/);
+  done();
+});
+test('a filed note leaves the page blank, and offers the draft an arrival had set aside', async () => {
+  const { page, el, done } = await filing('jot', null, { 'dictate:draft': 'An older draft.', 'wt:dictate-handoff': { text: 'Carried here.', at: '/pages/x.html', sentAt: Date.now() } });
+  assert.equal(page.text, '');
+  assert.equal(store.getItem('dictate:aside'), 'An older draft.');
+  (await until(() => button(el, 'Bring back'), 'the offer')).click();
+  assert.equal(page.text, 'An older draft.');
+  assert.equal(store.getItem('dictate:draft'), 'An older draft.');
+  assert.equal(store.getItem('dictate:aside'), null);
+  done();
+  const later = await open('', { held: { 'dictate:aside': 'An older draft.' } });
+  assert.ok(await until(() => button(later.el, 'Bring back'), 'the offer on the next blank page'));
+  later.done();
+});
+test('two notes of one minute with one opening are two files, dated by this device', async (t) => {
+  const { page, github, done } = await open('dest=me/home:chron/dump', { files: {} });
+  // Half past six in the evening, where the UTC day is already the next one.
+  const zone = process.env.TZ, Own = window.Date, now = Date.parse('2026-12-27T02:30:07Z');
+  t.after(() => { window.Date = Own; if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; });
+  process.env.TZ = 'America/Los_Angeles';
+  window.Date = class extends Own { constructor(...a) { super(...(a.length ? a : [now])); } };
+  const opening = 'Note to self about the budget meeting on Monday. ';
+  for (const more of ['Ask for the room.', 'Bring the figures.']) { page.d.text = opening + more; await page.drop(); }
+  const paths = github.writes.map((w) => w.path);
+  assert.match(paths[0], /^chron\/dump\/2026-12-26-1830-note-to-self/);
+  assert.match(paths[1], /^chron\/dump\/2026-12-26-183007-note-to-self/);
+  assert.deepEqual(github.writes.map((w) => w.text), ['Ask for the room.', 'Bring the figures.'].map((x) => opening + x + '\n'));
+  assert.match(said.at(-1), /^Filed in me\/home:chron\/dump\//, 'and the toast names the repository');
+  done();
+});
