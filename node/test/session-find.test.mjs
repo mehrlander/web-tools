@@ -37,25 +37,24 @@ beforeEach(() => {
 });
 
 // The reader over that record, taken off the page when the case ends, and what
-// it told its host: each query, and each count of matches.
+// it told its host: each query.
 async function reader(t, options = {}) {
-  const changed = [], matches = [];
+  const changed = [];
   const { el: box, data: d, done } = await mount(window, 'sessionBrief', { props: { record, find: 'launch budget', framed: true, repo: 'me/private',
-    path: 'sessions/2026/10/2026-10-01-ab12cd34.json', onFind: value => changed.push(value),
-    onMatches: value => matches.push(JSON.parse(JSON.stringify(value))), ...options } });
+    path: 'sessions/2026/10/2026-10-01-ab12cd34.json', onFind: value => changed.push(value), ...options } });
   t.after(done);
   await tick(6);
-  return { box, d, changed, matches };
+  return { box, d, changed };
 }
 const compactReader = (t, options) => reader(t, { compact: true, repo: undefined, path: undefined, facts: { summary: 'Unrelated overview', topics: ['Unrelated topic'] }, ...options });
 
 test('a supplied search finds source passages without changing the host address at mount', async (t) => {
-  const { box: el, d, changed, matches } = await reader(t);
+  const { box: el, d, changed } = await reader(t);
   assert.deepEqual(problems, []);
   assert.equal(d.findResult.hits.length, 2);
   assert.equal(d.findResult.total, 4);
-  assert.deepEqual(matches, [{ exchanges: 2, passages: 4, occurrences: 4,
-    matchedTerms: ['launch', 'budget'], allTerms: true }]);
+  assert.equal(d.findResult.occurrenceTotal, 4);
+  assert.deepEqual([...d.findResult.matchedTerms], ['launch', 'budget']);
   assert.equal(outlines, 0, 'active search must not construct a hidden outline');
   assert.equal(d.findResult.allTerms, true);
   assert.deepEqual(changed, []);
@@ -86,7 +85,7 @@ test('a match opens its actual deck card and next/previous wrap within matches',
 });
 
 test('search updates and clear notify only actual query changes, and no outline is built outside the compact reader', async (t) => {
-  const { box: el, d, changed, matches } = await reader(t);
+  const { box: el, d, changed } = await reader(t);
   d.findText = 'missing'; d.runFind();
   await tick(2);
   assert.equal(d.findResult.hits.length, 0);
@@ -99,10 +98,6 @@ test('search updates and clear notify only actual query changes, and no outline 
   assert.deepEqual(changed, ['missing', '']);
   assert.equal(outlines, 0, 'Turns took the outline in');
   assert.equal(d.pane, 'turns', 'the search leaves the reader on Turns');
-  assert.deepEqual(matches.slice(1), [
-    { exchanges: 0, passages: 0, occurrences: 0, matchedTerms: [], allTerms: false },
-    { exchanges: 0, passages: 0, occurrences: 0, matchedTerms: [], allTerms: false },
-  ]);
 });
 
 test('exchange links retain the mounted subject, exact card, query and preview version', async (t) => {
@@ -176,18 +171,11 @@ test('compact reader mounts only discussion context and opens the selected full 
   assert.deepEqual(problems, []);
 });
 
-test('compact metadata-only results keep honest context and full-session access', async (t) => {
-  const note = 'Matched session title <img src=x>';
-  const reports = [];
-  const { box, d } = await compactReader(t, { find: 'not-in-discussion', matchNote: note,
-    onMatches: value => reports.push(JSON.parse(JSON.stringify(value))) });
-  assert.equal(box.querySelector('[role="status"]').textContent.trim(), note);
-  assert.equal(box.querySelector('[role="status"] img'), null);
+test('a compact search with no match says so and keeps full-session access', async (t) => {
+  const { box, d } = await compactReader(t, { find: 'not-in-discussion' });
   assert.doesNotMatch(box.textContent, /search may have matched|No record|No matching captured exchanges/);
-  assert.deepEqual(reports, [{ exchanges: 0, passages: 0, occurrences: 0, matchedTerms: [], allTerms: false }]);
   await d.openMatchedSession();
   assert.equal(opens.at(-1).start, 0);
-  d.matchNote = ''; await tick(2);
   assert.match(box.querySelector('[role="status"]').textContent, /No matching discussion/);
 });
 
@@ -199,52 +187,16 @@ test('the compact reader steps to a match with its own buttons', async (t) => {
   assert.deepEqual([d.findAt, went], [1, 1]);
 });
 
-test('a fixed compact query leaves search ownership with the host', async (t) => {
-  const { box, d } = await compactReader(t, { fixedFind: true });
-  assert.equal(box.querySelector('[role="search"]'), null);
-  assert.equal(d.findQuery, 'launch budget');
-  assert.equal(box.querySelectorAll('[data-session-match]').length, 2);
-  assert.match(box.textContent, /Open session/);
-  const { box: ordinary } = await reader(t);
-  assert.equal(ordinary.querySelectorAll('[role="search"]').length, 1, 'the ordinary session keeps its find input');
-});
-
-test('the embedding host receives the source deck handle it must release', async (t) => {
-  const received = [];
-  const { box, d } = await compactReader(t, { onOpen: handle => received.push(handle) });
-  await d.openMatchedSession();
-  assert.equal(received.length, 1);
-  assert.equal(typeof received[0], 'object');
-});
-
 test('compact mode avoids unrelated warming and work reads even when standalone', async (t) => {
   const reads = [];
   window.GH = class { async get(path) { reads.push(path); throw new Error('unexpected read'); }
     async req(path) { reads.push(path); return {}; } };
   const { box, d } = await compactReader(t, { framed: false,
-    warm: [{ path: 'sessions/unused-neighbour.json' }], pane: 'raw', onMatches: () => { throw new Error('host failed'); } });
+    warm: [{ path: 'sessions/unused-neighbour.json' }], pane: 'raw' });
   assert.equal(d.pane, 'outline');
   assert.equal(d.err, '');
   assert.equal(d.findResult.total, 4);
   assert.deepEqual(reads, []);
-  assert.deepEqual(problems, []);
-});
-
-test('exact badges wait for the record read and report its captured discussion', async (t) => {
-  const reports = [];
-  let finish;
-  window.GH = class { get() { return new Promise(resolve => { finish = resolve; }); } };
-  const { box, d } = await compactReader(t, { record: null, path: 'sessions/delayed-record.json',
-    fixedFind: true, onMatches: value => reports.push(JSON.parse(JSON.stringify(value))) });
-  assert.equal(d.loading, true);
-  d.runFind(false, true);
-  assert.deepEqual(reports, [], 'a pending read is not an exact zero');
-  finish({ text: JSON.stringify(record) });
-  await tick(6);
-  assert.equal(d.loading, false);
-  assert.deepEqual(reports, [{ exchanges: 2, passages: 4, occurrences: 4,
-    matchedTerms: ['launch', 'budget'], allTerms: true }]);
-  assert.equal(d.outlineBuilt, false);
   assert.deepEqual(problems, []);
 });
 

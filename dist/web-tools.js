@@ -60574,8 +60574,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
  \n\
-\n\
- \n\
  \n\
 \n\
  \n\
@@ -60594,8 +60592,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -60774,8 +60770,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       boxHeight: '100dvh',\n\
       compact: !!o.compact,\n\
-      fixedFind: !!o.fixedFind,\n\
-      matchNote: String(o.matchNote || ''),\n\
       facts: o.facts || null,\n\
  \n\
 \n\
@@ -61214,7 +61208,7 @@ document.addEventListener('alpine:init', function() {\n\
                 </button>\n\
               </div>\n\
             </template>\n\
-            <template x-if=\"compact && !fixedFind\">\n\
+            <template x-if=\"compact\">\n\
             <form @submit.prevent=\"submitFind()\"\n\
                   class=\"w-full min-w-0 flex items-center gap-1\" role=\"search\" aria-label=\"Find in conversation\">\n\
               <label class=\"input input-sm flex items-center gap-2 min-w-0 grow\">\n\
@@ -61578,7 +61572,7 @@ document.addEventListener('alpine:init', function() {\n\
           <div x-show=\"pane === 'outline' && findQuery\" x-cloak data-session-find\n\
                class=\"min-w-0 pb-3 min-h-0 grow overflow-y-auto overscroll-contain\">\n\
             <div class=\"flex items-center gap-2 py-2 text-sm text-base-content/65\" role=\"status\" aria-live=\"polite\">\n\
-              <span x-text=\"findResult.hits.length ? window.plural(findResult.occurrenceTotal, 'occurrence') + ' · ' + window.plural(findResult.total, 'passage') + ' · ' + window.plural(findResult.hits.length, 'exchange') : matchNote || 'No matching discussion'\"></span>\n\
+              <span x-text=\"findResult.hits.length ? window.plural(findResult.occurrenceTotal, 'occurrence') + ' · ' + window.plural(findResult.total, 'passage') + ' · ' + window.plural(findResult.hits.length, 'exchange') : 'No matching discussion'\"></span>\n\
               <span x-show=\"findResult.hits.length\" class=\"ml-auto shrink-0 whitespace-nowrap font-mono tabular-nums\"\n\
                     x-text=\"findResult.hits.length ? (findAt + 1) + ' / ' + findResult.hits.length : ''\"></span>\n\
             </div>\n\
@@ -61994,9 +61988,6 @@ document.addEventListener('alpine:init', function() {\n\
         return [t.area, kind, spans.join(', '), t.state && 'Ended on: ' + t.state.line, status].filter(Boolean).join('. ');\n\
       },\n\
  \n\
- \n\
- \n\
-      get hasTurns() { return this.geminiDetail.rows.length > 0; },\n\
 \n\
 \n\
       get measured() {\n\
@@ -62295,31 +62286,10 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
-\n\
       get geminiDetail() {\n\
         const g = this.gemini;\n\
-        if (!g) return { rows: [], lines: [] };\n\
+        if (!g) return { lines: [] };\n\
         const r = this.record, t = this.topics;\n\
-        const prompts = Array.isArray(r.prompts) ? r.prompts : [];\n\
-        const turns = g.perTurn ? t.turns : [];\n\
-        const byTurn = new Map(turns.filter(Boolean).map((u) => [u.turn, u]));\n\
- \n\
- \n\
-\n\
-        const at = (i) => g.aligned ? Date.parse(prompts[i]?.at) : NaN;\n\
-        const stretch = (i) => {\n\
-          const t0 = at(i);\n\
-          if (Number.isNaN(t0) || (i > 0 && !(t0 - at(i - 1) > 2 * 3600e3))) return '';\n\
-          return dayOf(t0) + ' · ' + clockOf(t0);\n\
-        };\n\
-        const rows = !g.perTurn ? [] : Array.from({ length: Math.max(g.asked, g.covered) }, (_, i) => {\n\
-          const x = byTurn.get(i) || null;\n\
-          const mark = i >= g.covered ? 'after' : x && x.summary ? 'done' : 'skipped';\n\
-          return { n: i + 1, mark, head: stretch(i),\n\
-                   text: mark === 'done' ? (x.headline || x.summary)\n\
-                       : mark === 'skipped' ? 'not summarized: skipped on both tries'\n\
-                       : 'said after Gemini read the record' };\n\
-        });\n\
         const when = (iso) => {\n\
           const d = new Date(iso);\n\
           if (!iso || Number.isNaN(d.getTime())) return '';\n\
@@ -62335,7 +62305,7 @@ document.addEventListener('alpine:init', function() {\n\
           g.moved && 'the record has moved since: it now ends at ' + when(r.ended),\n\
           drawn && 'topics drawn from ' + drawn,\n\
         ].filter(Boolean);\n\
-        return { rows, lines };\n\
+        return { lines };\n\
       },\n\
 \n\
 \n\
@@ -62545,13 +62515,6 @@ document.addEventListener('alpine:init', function() {\n\
         this.findCopyError = '';\n\
         this.findResult = window.sessionRender?.find?.(this.record, query)\n\
           || { terms: [], hits: [], total: 0, occurrenceTotal: 0, matchedTerms: [], allTerms: false };\n\
-        if (this.record && typeof o.onMatches === 'function') {\n\
-          const result = this.findResult;\n\
-          try {\n\
-            o.onMatches({ exchanges: result.hits.length, passages: result.total,\n\
-              occurrences: result.occurrenceTotal, matchedTerms: [...result.matchedTerms], allTerms: result.allTerms });\n\
-          } catch (e) { window.__note?.(e, { where: WHERE, why: 'The list does not show how many places match' }); }\n\
-        }\n\
         if (notify && typeof o.onFind === 'function') o.onFind(query);\n\
         if (!this.compact && this.pane === 'turns') this.$nextTick(() => this.mountTurns());\n\
       },\n\
@@ -64198,16 +64161,13 @@ document.addEventListener('alpine:init', function() {\n\
           await this.ready();\n\
           if (!window.sessionRender) throw new Error('the session renderer did not load');\n\
           const parent = window.swipeDeck?.top?.() || null;\n\
-          const deck = await window.sessionRender.open(this.record, {\n\
+          await window.sessionRender.open(this.record, {\n\
             ...(Number.isInteger(at) ? { start: at } : {}),\n\
             ...(this.findQuery ? { find: this.findQuery } : {}),\n\
             ...(parent ? { parent } : {}),\n\
  \n\
             ...(window.TurnViews ? { marks: (i) => { const calls = this.openCallsByTurn(); return this.turnMarks(i, calls.get(i) || 0); } } : {}),\n\
           });\n\
-          if (typeof o.onOpen === 'function') {\n\
-            try { o.onOpen(deck); } catch (e) { window.__note?.(e, { where: WHERE, why: 'The address does not follow the turn on screen' }); }\n\
-          }\n\
         } catch (e) {\n\
           this.err = e?.message || String(e);\n\
         } finally { this.deckOpening = false; }\n\
@@ -65242,7 +65202,7 @@ document.addEventListener('alpine:init', function() {\n\
                           data-title-tip=\"Attach a local file (or drop one anywhere on this view)\">\n\
                     <i class=\"ph ph-paperclip text-xl\"></i>\n\
                   </button>\n\
-                  <button @click=\"pasteIn()\" class=\"btn btn-square btn-ghost btn-sm hover:text-primary\"\n\
+                  <button @click=\"window.__app?.pasteAnywhere()\" class=\"btn btn-square btn-ghost btn-sm hover:text-primary\"\n\
                           data-title-tip=\"Paste the clipboard as a staged file (or as refs, one per line)\">\n\
                     <i class=\"ph ph-clipboard-text text-xl\"></i>\n\
                   </button>\n\
@@ -65283,7 +65243,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-                <button x-show=\"!items.length && !dictOpen && !offers.length\" @click=\"pasteIn()\"\n\
+                <button x-show=\"!items.length && !dictOpen && !offers.length\" @click=\"window.__app?.pasteAnywhere()\"\n\
                         class=\"block w-full border border-dashed border-base-300 rounded-lg px-3 py-4 text-center text-base text-base-content/50 cursor-pointer transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-base-content/70\">\n\
                   Paste here, drop a file anywhere, or use Add below.\n\
                 </button>\n\
@@ -66166,32 +66126,6 @@ document.addEventListener('alpine:init', function() {\n\
           return;\n\
         }\n\
         this.$nextTick(() => this.view(it));\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-      async pasteIn() {\n\
-        if (window.__app?.pasteAnywhere) return window.__app.pasteAnywhere();\n\
-        const toast = Alpine.store('toast');\n\
-        try {\n\
-          const { added } = await window.StageIntake.takeClipboard();\n\
-          if (!added.length) return toast('clipboard-text', 'Nothing came off the clipboard', 'alert-info', 2500);\n\
-          toast('success', added.length > 1 ? 'Staged ' + added.length + ' refs'\n\
-                                            : 'Staged ' + (added[0]?.name || 'the paste'), '', 3000);\n\
-        } catch (e) {\n\
-          toast('warning', 'Paste: ' + (e?.message || e), 'alert-error', 5000);\n\
-        }\n\
       },\n\
 \n\
 \n\
@@ -75139,7 +75073,7 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
                   <span x-show=\"!hosted\" class=\"flex min-w-0 items-center gap-1.5\"><i class=\"ph ph-file-text shrink-0\"></i><span class=\"break-all font-mono\" x-text=\"docPath\"></span></span>\n\
-                  <span x-show=\"c.new\" class=\"badge badge-success badge-sm\" x-text=\"docCount\"></span>\n\
+                  <span x-show=\"c.new\" class=\"badge badge-success badge-sm\">New</span>\n\
                   <span x-show=\"doc.filed\" class=\"opacity-70\" data-doc-filed>As filed</span>\n\
 \n\
 \n\
@@ -77257,11 +77191,6 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
         get docRows() { return /\\.csv$/i.test(this.docFile?.path || this.c?.file || ''); },\n\
-        get docCount() {\n\
-          const n = this.doc.dec.length, staged = this.doc.status.filter((x) => x === 'staged').length;\n\
-          if (this.c?.new) return 'New';\n\
-          return !n ? '' : (n === 1 ? '1 edit' : n + ' edits') + (staged ? ' · ' + (staged - this.docOpen) + ' of ' + staged + ' decided' : '');\n\
-        },\n\
         get docUnplaced() { return this.doc.status.map((x, i) => (x === 'staged' ? -1 : i)).filter((i) => i >= 0); },\n\
         docDecide(i, d) {\n\
           if (this.doc.status[i] !== 'staged' || this.done || this.busy) return;\n\
@@ -174925,27 +174854,14 @@ window.StageChange = {\n\
  \n\
       gitChangeVerified: 'idle',\n\
       gitChangeVerificationError: '',\n\
-      gitChangeApplyArmed: false,\n\
       gitChangeApplying: false,\n\
       gitChangeApplyStatus: '',\n\
       gitChangeApplyError: '',\n\
-      gitChangeCommitResult: null,\n\
-      gitChangePrCreated: null,\n\
       gitChangeCreateBranch: true,\n\
       gitChangeOpenDraftPr: true,\n\
       gitChangeInstructionsCopied: false,\n\
       gitChangeLinkCopied: false,\n\
       gitChangeLinkError: '',\n\
-\n\
-      armGitChangeApply() {\n\
-        this.gitChangeApplyArmed = true;\n\
-        this.sendArmed = true;\n\
-      },\n\
-\n\
-      disarmGitChangeApply() {\n\
-        this.gitChangeApplyArmed = false;\n\
-        this.sendArmed = false;\n\
-      },\n\
 \n\
       async verifyGitChange() {\n\
         const env = this.gitChangeEnv;\n\
@@ -175080,8 +174996,6 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
             }\n\
           });\n\
 \n\
-          this.gitChangeCommitResult = commitResult;\n\
-\n\
           const done = commitResult.alreadyApplied\n\
             ? 'Branch ' + branch + ' already has tree ' + env.expected_tree.slice(0, 8)\n\
             : 'Committed ' + commitResult.sha.slice(0, 8) + ' to ' + branch;\n\
@@ -175109,13 +175023,11 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
               this.gitChangeApplyError = 'The draft pull request could not be opened: ' + pr.failed;\n\
               Alpine.store('toast')?.('warning', done + ', but the draft pull request could not be opened: ' + pr.failed, 'alert-warning', 8000);\n\
             } else {\n\
-              this.gitChangePrCreated = pr;\n\
               this.gitChangeApplyStatus = this.sendStatus = done + ' (PR #' + pr.number + (pr.alreadyExists ? ' already exists)' : ' created)');\n\
               if (!pr.alreadyExists) Alpine.store('toast')?.('git-pull-request', 'Opened draft PR #' + pr.number, 'alert-success', 5000);\n\
             }\n\
           }\n\
 \n\
-          this.gitChangeApplyArmed = false;\n\
           this.sendArmed = false;\n\
         } catch (err) {\n\
           this.gitChangeApplyError = err.message || String(err);\n\
@@ -175165,8 +175077,6 @@ window.StageCompare = {\n\
       _cmpOpening: false,\n\
       _cmpReplacing: false,\n\
       diffRows: null,\n\
-      diffStat: '',\n\
-      diffBusy: false,\n\
       diffCopied: false,\n\
       promptCopiedIdx: -1,\n\
       _diffTextA: '', _diffTextB: '',\n\
@@ -175613,16 +175523,6 @@ window.StageCompare = {\n\
         return grid;\n\
       },\n\
 \n\
-\n\
-\n\
-\n\
- \n\
-      diffLines(aText, bText) {\n\
-        if (!window.textDiff) throw new Error('text-diff kit not loaded');\n\
-        const a = String(aText).split('\\n'), b = String(bText).split('\\n');\n\
-        return textDiff.rows(textDiff.lines(a, b), a, b);\n\
-      },\n\
-\n\
  \n\
 \n\
 \n\
@@ -175645,19 +175545,17 @@ window.StageCompare = {\n\
 \n\
       invalidateDiff() {\n\
         this.diffRows = null;\n\
-        this.diffStat = '';\n\
         this._diffTextA = '';\n\
         this._diffTextB = '';\n\
         this._diffOps = null; this._diffAl = null; this._diffBl = null;\n\
       },\n\
 \n\
-\n\
-\n\
  \n\
 \n\
  \n\
- \n\
 \n\
+\n\
+ \n\
  \n\
  \n\
       async _rDiff(a, b) {\n\
@@ -175708,7 +175606,6 @@ window.StageCompare = {\n\
         if (!d || d.error) { this.invalidateDiff(); return; }\n\
         this._cmpPair = pr.map(i => this.itemKey(this.items[i]));\n\
         this.diffRows = d.rows;\n\
-        this.diffStat = d.stat;\n\
         this._diffTextA = d.textA;\n\
         this._diffTextB = d.textB;\n\
 \n\
@@ -175716,26 +175613,6 @@ window.StageCompare = {\n\
  \n\
  \n\
         this._diffOps = d.ops; this._diffAl = d.al; this._diffBl = d.bl;\n\
-      },\n\
-\n\
-\n\
- \n\
-\n\
-      async runDiff() {\n\
-        if (this.diffBusy) return;\n\
-        this.diffBusy = true;\n\
-        try {\n\
-          const d = await this._rDiff(this.diffA, this.diffB);\n\
-          this.diffRows = d.rows;\n\
-          this.diffStat = d.stat;\n\
-          this._diffTextA = d.textA;\n\
-          this._diffTextB = d.textB;\n\
-        } catch (e) {\n\
-          this.diffRows = null;\n\
-          this.diffStat = '';\n\
-          Alpine.store('toast')('warning', 'Diff failed: ' + (e.message || e), 'alert-error', 5000);\n\
-        }\n\
-        this.diffBusy = false;\n\
       },\n\
 \n\
 \n\
@@ -175748,7 +175625,6 @@ window.StageCompare = {\n\
         const q = new URLSearchParams({ a: this.itemKey(a), b: this.itemKey(b) });\n\
         return new URL('../pages/diff-tool.html?' + q, location.href).href;\n\
       },\n\
-      get diffHandoff() { return this._diffHandoffFor(this.diffA, this.diffB); },\n\
 \n\
  \n\
 \n\
@@ -176182,11 +176058,6 @@ window.StageDictate = {\n\
           range: this._dict ? this._dict.range : null, armed: this.dictArmed,\n\
           overlay: this.$refs.dictLayer,\n\
         });\n\
-      },\n\
-      dictNudge(delta) {\n\
-        if (!this._dict || !this.dictArmed) return;\n\
-        this._dict.nudge(this.dictArmed, delta);\n\
-        this.dictPaint();\n\
       },\n\
       dictDrop() {\n\
         if (!this._dict) return;\n\
@@ -177139,10 +177010,6 @@ window.StageIntake = (() => {\n\
   };\n\
 \n\
 \n\
-\n\
-  const isDelimited = (text) => delimiterOf(text) !== '';\n\
-\n\
-\n\
  \n\
 \n\
 \n\
@@ -177458,24 +177325,7 @@ window.StageIntake = (() => {\n\
   };\n\
 \n\
  \n\
- \n\
- \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-  const takeClipboard = async (opts = {}) => {\n\
-    if (!window.io?.pasteItems) throw new Error('the clipboard kit is not loaded yet');\n\
-    return takeFlavors(await window.io.pasteItems(), opts);\n\
-  };\n\
-\n\
-\n\
- \n\
- \n\
  \n\
 \n\
 \n\
@@ -177706,9 +177556,9 @@ window.StageIntake = (() => {\n\
  \n\
   const aim = (spec) => { Alpine.store('browser').stageAim = spec; };\n\
 \n\
-  return { take, takeFile, takeDrop, takePaste, takeClipboard, takeFlavors, takeFlavor, offerable, focus, aim,\n\
+  return { take, takeFile, takeDrop, takePaste, takeFlavors, takeFlavor, offerable, focus, aim,\n\
            keyOf, textItem, noteNameFor, noteDoc, noteBody, isNote,\n\
-           capture, put, flavorsOf, nameForFlavor, nameForText, isDelimited,\n\
+           capture, put, flavorsOf, nameForFlavor, nameForText,\n\
            delimiterOf, isRowsFn, isJson, isPowerShell, isGitChange, transformKindOf, KIND_WORDS, textFromBytes, extOf,\n\
            derivedName, opensRaw, mdOf, isMarkup, extForText,\n\
            b64OfText, b64OfBytes, looksBase64, base64Info, sniffBytes };\n\
@@ -178243,7 +178093,6 @@ window.StagePaste = {\n\
 \n\
 \n\
 \n\
-      mdBusy: false,\n\
       _mdText: null,\n\
 \n\
  \n\
@@ -178255,13 +178104,10 @@ window.StagePaste = {\n\
         this._mdText ??= new Map();\n\
         const hit = this._mdText.get(fl.name);\n\
         if (hit && hit.src === fl.text) return hit.md;\n\
-        this.mdBusy = true;\n\
-        try {\n\
-          await this.loadMarkdownDeps();\n\
-          const md = window.StageIntake.mdOf(fl.text);\n\
-          this._mdText.set(fl.name, { src: fl.text, md });\n\
-          return md;\n\
-        } finally { this.mdBusy = false; }\n\
+        await this.loadMarkdownDeps();\n\
+        const md = window.StageIntake.mdOf(fl.text);\n\
+        this._mdText.set(fl.name, { src: fl.text, md });\n\
+        return md;\n\
       },\n\
       async stageMd(fl, opts) {\n\
         const md = await this.mdFor(fl);\n\
@@ -178276,13 +178122,6 @@ window.StagePaste = {\n\
         if (window.TurndownService && window.turndownPluginGfm) return;\n\
         await window.ViewRegistry.loadAsset('https://cdn.jsdelivr.net/npm/turndown@7.2.0/dist/turndown.js');\n\
         await window.ViewRegistry.loadAsset('https://cdn.jsdelivr.net/npm/turndown-plugin-gfm@1.0.2/dist/turndown-plugin-gfm.js');\n\
-      },\n\
-      offer(flavors) {\n\
- \n\
- \n\
- \n\
-\n\
-        this.offers = window.StageIntake.offerable(flavors);\n\
       },\n\
       dismissOffers() {\n\
         this.offers = [];\n\
@@ -178469,19 +178308,6 @@ window.StageReader = {\n\
         } catch (e) {\n\
           toast('warning', 'Keep the edit: ' + (e?.message || e), 'alert-error', 5000);\n\
         }\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-      readerStep(dir) {\n\
-        if (!this._rDeck) return;\n\
-        const core = this._rDeck.deck;\n\
-        const to = Math.max(0, Math.min(core.count - 1, core.active() + dir));\n\
-        core.go(to);\n\
-        if (this.reader) this.reader = { ...this.reader, i: to, name: this._rName(to), note: this._rNotes[to] || '' };\n\
-        this._rSyncChrome(to);\n\
       },\n\
       readerPair(at) {\n\
         const n = this.items.length;\n\
