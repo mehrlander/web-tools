@@ -6003,17 +6003,6 @@ window.copy.text = (text) => {\n\
 \n\
 \n\
   const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
-  function counterFig(c) {\n\
-    const l = c && c.latest;\n\
-    if (!l) return 'not sampled yet';\n\
-    const span = c.range === 'six' ? 'last 6 hours' : 'last hour';\n\
-    return [\n\
-      l.used.toLocaleString() + (l.limit ? ' of ' + l.limit.toLocaleString() : '') + ' used',\n\
-      'resets ' + clock(l.reset * 1000),\n\
-      span + ': ' + (c.sampled ? c.spent.toLocaleString() + ' charged' : 'nothing measured'),\n\
-      c.mine.toLocaleString() + ' sent from this browser',\n\
-    ].join(' · ');\n\
-  }\n\
   function counterTip(b, step = 1) {\n\
     const at = clock(b.t) + (step > 1 ? ' to ' + clock(b.t + step * MIN) : '');\n\
     const sent = b.mine + ' sent from this browser';\n\
@@ -6037,7 +6026,7 @@ window.copy.text = (text) => {\n\
     RANGES, keepFor, binKey, binStart, emptyBin, addBins, pruneBins, lastBins, recordStart, dayBaseline, niceMax, axisMarks,\n\
     CALLER_CAP, CALLER_RANGES, isApi, callerOf, callerRows,\n\
     TRIPWIRES, tripwires, counterBaseline,\n\
-    counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterFig, counterTip, COUNTER_SOURCE,\n\
+    counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterTip, COUNTER_SOURCE,\n\
 \n\
  \n\
     readBoot() { return readLive(boot); },\n\
@@ -6132,7 +6121,6 @@ window.copy.text = (text) => {\n\
 \n\
 \n\
 \n\
-\n\
  \n\
 \n\
  \n\
@@ -6194,12 +6182,6 @@ window.copy.text = (text) => {\n\
       + items + `</ul></details>`;\n\
   }\n\
 \n\
-  function el(urls, o) {\n\
-    const box = document.createElement('div');\n\
-    box.innerHTML = html(urls, o);\n\
-    return box.firstElementChild;\n\
-  }\n\
-\n\
 \n\
  \n\
   document.addEventListener('click', (e) => {\n\
@@ -6221,7 +6203,7 @@ window.copy.text = (text) => {\n\
     if (dx) ul.style.translate = Math.round(dx) + 'px 0';\n\
   }, true);\n\
 \n\
-  window.sessionMarks = { entries, html, el };\n\
+  window.sessionMarks = { entries, html };\n\
 })();\n\
 ",
   "lib/kits/assistant-mark.js": " \n\

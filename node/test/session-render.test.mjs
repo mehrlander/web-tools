@@ -761,7 +761,7 @@ test('find uses term matching, not phrase order or regular expressions', () => {
 test('find path normalization agrees with SessionIndex with and without that kit loaded', () => {
   const w = loadKit('session-index.js');
   const r = findRecord([say('Read lib/kits/estate-search.js and .claude/uploads/ROW_V.', 0)]);
-  const shard = w.SessionIndex.buildShard({ sample: w.SessionIndex.tokens(w.SessionIndex.docText(r)) });
+  const shard = w.SessionIndex.buildShard({ sample: w.SessionIndex.tokens(Object.values(w.SessionIndex.turnsByMonth(r, '2026-11')).map(e => e.text).join('\n')) });
   for (const query of ['.claude/uploads/', 'SEARCH.JS', '/lib/kits/ row_v', '.js', '..', 'lib /', '(ROW_V),', '#estate-search']) {
     const fallback = find(r, query);
     window.SessionIndex = w.SessionIndex;

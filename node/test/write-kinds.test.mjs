@@ -144,10 +144,3 @@ test('tally keeps every kind, in KINDS order, zeros included', () => {
   assert.equal(t.crawl, 0, 'an absent category and an empty one read differently');
 });
 
-test('stateShare is the share of application state, and an empty set is zero not NaN', () => {
-  assert.equal(K.stateShare([]), 0);
-  assert.equal(K.stateShare([
-    { msg: 'Update activity cache (state/activity.json)', author: 'x' },
-    { msg: 'Initial commit', author: 'x' },
-  ]), 0.5);
-});
