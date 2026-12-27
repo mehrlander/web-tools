@@ -73,16 +73,21 @@ test('a hook that refuses an action still refuses it without its strings file', 
 });
 
 // The scripts with a strings file beside them. Each asks for a key by name, in
-// wording("key", blank=value) or refusal("key", blank=value).
+// wording("key", blank=value) or refusal("key", blank=value). A script beside
+// it can ask through it, as dome.py does through swarm.py: its keys count too.
 const scripts = execFileSync('git', ['ls-files', '*-strings.csv'], { cwd: repoRoot, encoding: 'utf8' }).trim().split('\n')
   .filter(f => !f.startsWith('skills/hooks/') && f !== TABLE).map(f => f.replace(/-strings\.csv$/, '.py'));
 const said = py('skills/hooks/strings_file.py', `
-import ast, csv, string
+import ast, csv, glob, os, string
+def calls_in(path):
+    with open(path, encoding='utf-8') as fh:
+        text = fh.read()
+    return text, [c for c in ast.walk(ast.parse(text)) if isinstance(c, ast.Call) and getattr(c.func, 'id', '') in ('wording', 'refusal')]
 def script(path):
     with open(path[:-3] + '-strings.csv', encoding='utf-8', newline='') as fh:
         rows = [[r['key'], sorted({f for _, f, _, _ in string.Formatter().parse(r['text']) if f is not None})] for r in csv.DictReader(fh) if r['text']]
-    with open(path, encoding='utf-8') as fh:
-        calls = [c for c in ast.walk(ast.parse(fh.read())) if isinstance(c, ast.Call) and getattr(c.func, 'id', '') in ('wording', 'refusal')]
+    through = 'wording = ' + os.path.basename(path)[:-3] + '.wording'
+    calls = calls_in(path)[1] + [c for p in glob.glob(os.path.dirname(path) + '/*.py') for text, found in [calls_in(p)] if through in text for c in found]
     return {'rows': rows, 'asks': [[c.args[0].value, sorted(k.arg or '**' for k in c.keywords)] for c in calls if isinstance(c.args[0], ast.Constant)]}
 {p: script(p) for p in args}
 `, { cwd: repoRoot, args: scripts });
@@ -100,8 +105,10 @@ for (const [script, { rows, asks }] of Object.entries(said)) {
 
 // A run of each script that asks for a key: its arguments, its exit code, and
 // what it prints besides that key's plain line.
-const repo = scratchRepo({ files: { 'a.txt': 'a\n' }, origin: true }).dir;
+const repo = scratchRepo({ files: { 'a.txt': 'a\n', 'ledger.json': { units: [{ id: 'S1' }], entries: [] },
+  'r1-distiller.jsonl': JSON.stringify({ tag: 'core', anchors: ['S1'], text: 'word '.repeat(21) }) }, origin: true }).dir;
 const RUNS = {
+  'python/swarm/swarm.py': { args: ['check', '.', 'r1-distiller.jsonl'], status: 1, key: 'core_long', beside: /^line 1: / },
   'python/showing.py': { args: ['--files', 'docs/a.md', '--query', 'refs=o/r@x'], status: 0, key: 'refs_misplaced', beside: /^🥏 \[docs\/a\.md\]/ },
   'skills/in-flight/in-flight.py': { args: [repo, '--paths', 'a.txt'], status: 0, key: 'clear', beside: /^# In flight: / },
   'skills/documentation/doc-hold.py': { args: ['hold'], input: '{}', status: 1, key: 'critic_missing', beside: /^doc-hold: / },
