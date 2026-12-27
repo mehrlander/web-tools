@@ -46,8 +46,8 @@
 <link href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/duotone/style.css" rel="stylesheet" data-phosphor-weight="duotone" />
 <!-- Alpine and its collapse plugin, which lib/alpine-bundle.js inserts once
      the bundle has run: fetched from the first byte instead. -->
-<link rel="preload" as="script" href="https://unpkg.com/@alpinejs/collapse@3.17.6/dist/cdn.min.js">
-<link rel="preload" as="script" href="https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js">
+<link rel="preload" as="script" crossorigin href="https://unpkg.com/@alpinejs/collapse@3.17.6/dist/cdn.min.js">
+<link rel="preload" as="script" crossorigin href="https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js">
 <script type="module">
   // The pre-build, dist/app.js (node/build/build-app.mjs): one import carries the whole
   // lib/.
@@ -120,6 +120,8 @@
   window.ghAuth?.onFail?.(info => {
     const shell = window.__app;
     if (!shell) return false;
+    // A refused save keeps the reader where the edit is, with gh-auth's form over it.
+    if (info.method !== 'GET' && (info.status === 401 || !info.hadToken) && !shell.authFail) return false;
     if (shell._booted) shell.routeAuthFail(info);
     else window.__authFailPending ||= info;
     return true;
@@ -377,24 +379,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
 <!-- A copy that names one file while another is open asks which it is of
      (lib/kits/shell-intake.js). -->
 <template data-part-seat="whichFile" x-effect="drawPart($el, partSeats.whichFile)"></template>
-
-<!-- z-[95], above the swipe deck (70), the FAB drawer (75), menus (80), the peek (85)
-     and the deck's sign tip (90): a toast is the newest thing on screen, and
-     short-lived. -->
-<div class="toast toast-top toast-end z-[95]" x-data x-show="$store.toasts && $store.toasts.length">
-  <template x-for="t in ($store.toasts || [])" :key="t.id">
-  <div class="alert text-base gap-2" :class="t.cls">
-    <i class="ph" :class="'ph-'+t.icon"></i>
-    <span x-text="t.msg"></span>
-    <!-- At most one action, and it takes the toast away with it. The Lists
-         view's undo is the only caller so far; see the toast store for why a
-         reversal lives here rather than on the row it undoes. -->
-    <button x-show="t.action" @click="t.action.run()"
-            class="btn btn-ghost btn-xs gap-1 shrink-0">
-      <i class="ph ph-arrow-counter-clockwise"></i><span x-text="t.action?.label"></span></button>
-  </div>
-  </template>
-</div>
 
 <!-- The header: the app's views. THE MARK SWITCHES APPS
      (alpineComponents/app-switch.js, docs/apps.csv). It sits in the sidebar's top bar,
@@ -1133,15 +1117,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         </template>
       </div>
     </div>
-    <!-- The Tending view: the findings tending passes left (lib/kits/findings.js). -->
-    <div x-show="view==='tending'" data-pane="tending" class="h-full overflow-y-auto">
-      <div class="mx-auto px-4 lg:px-6 pt-4 pb-8 lg:pt-6 !max-w-none">
-        <template x-if="tendingSeen">
-          <div x-data="tending()"></div>
-        </template>
-      </div>
-    </div>
-
     <!-- The Tools view: every page the estate declares, in a list beside a
          live preview, with the hub utilities from docs/tools.csv among them.
          Estate-level, its own component and lazy mount. The pane does not
@@ -1636,7 +1611,7 @@ function app(){
   // override, dropped once the cache agrees.
   _hiddenOverride: null,
   stageTab: '',     // the Stage's sub-address; 'errands' opens the errand panel
-  waitingCount: 0,  // the open calls that wait on the owner, Activity's badge. '3+' or '?' where some or all did not read
+  waitingCount: 0,  // the open calls, Activity's badge: what the Calls view's All counts. '3+' or '?' where some or all did not read
   waitingSeen: false,
   // The Inquiries view (lib/alpineComponents/inquiries.js): mounted on the
   // first visit and kept; the open record's id, once a reader picks one.
@@ -1703,7 +1678,7 @@ function app(){
   tokenUsageSeen: false, // mount the Token usage pane on its first visit, and keep it
   renderedSeen: false, // mount the Rendered pane on its first visit, and keep it
   renderedTab: '',  // '' (By page) | 'walkthroughs'
-  renderedItem: '', // the open row's target, as pages/<name>.html or view/<key>
+  renderedItem: '', // the open row's target, or the page Walkthroughs is narrowed to, as pages/<name>.html or view/<key>
   tendingTab: '',   // '' (Open) | 'settled'
   tendingItem: '',  // a finding's note id, when a link names one
   tendingRepo: '',  // a filter handed in from a card or a row; not stamped
@@ -2366,7 +2341,7 @@ function app(){
     return gh;
   },
 
-  // How many calls wait on the owner: a listing of the store and a read per call, so it
+  // How many calls are open, as the Calls view's All counts them: a listing of the store and a read per call, so it
   // runs at boot. The Text collection's proposed edits are not counted.
   async loadWaitingCount(){
     if (!this.hasToken() || !window.UserCalls) { this.waitingCount = 0; return; }
@@ -2374,7 +2349,7 @@ function app(){
       const list = await window.UserCalls.list();
       await this.appViewsReady;   // the hide list comes with the sidebar
       const hidden = c => this.isRepoHidden(String(c.file || c.pr || '').split(/[@#:]/)[0]);
-      this.waitingCount = window.GH.atLeast(list.filter(c => c.open && c.purpose !== 'consultation' && !hidden(c)).length, list.unread);
+      this.waitingCount = window.GH.atLeast(list.filter(c => c.open && !hidden(c)).length, list.unread);
     }
     catch (e) {
       this.waitingCount = '?';
@@ -2687,7 +2662,12 @@ function app(){
     this.view = 'landing';
     this.syncUrl();
   },
+  // Pages, Files and Atlas are views of their own, which the sidebar opens too:
+  // both menus go to the one address. The front page keeps Overview and App.
   goLandingTab(tab){
+    if (tab === 'pages') return this.goPages();
+    if (tab === 'files') return this.goFiles();
+    if (tab === 'atlas') return this.goAtlas();
     this.landingTab = tab;
     this.syncUrl();
   },
@@ -3118,10 +3098,11 @@ function app(){
     // Rendered: each page or app view with the merged changes that reached it
     // and the walkthroughs that open on it, an Activity pill
     // (lib/alpineComponents/looks.js). `tab` is its Walkthroughs tab when not
-    // the default By page, and `item` the open row's target.
+    // the default By page, and `item` the open row's target, or the page
+    // the Walkthroughs tab is narrowed to.
     { key: 'rendered', open(u){ this.goRendered({ tab: u.tab, item: u.item }); },
       stamp(p){
-        put(p, { tab: this.renderedTab, item: !this.renderedTab && this.renderedItem });
+        put(p, { tab: this.renderedTab, item: this.renderedItem });
       } },
     // App views, by the promoted page and not the open repository. ?app= takes a slug a
     // manifest declares, or `owner/repo[@ref]:path`; the five appRepo… keys, the older
@@ -3643,7 +3624,7 @@ function app(){
   },
 
   // The views the estate component draws, on one mount.
-  get isEstate(){ return ['stage', 'lists', 'branches', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'props', 'calls', 'research', 'token-usage'].includes(this.view); },
+  get isEstate(){ return ['stage', 'lists', 'branches', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'props', 'calls', 'research', 'token-usage', 'tending'].includes(this.view); },
   // The panes that fill the pane and scroll inside themselves, so the page must not and
   // the chain down to them needs a definite height. Here, since the two ancestors that
   // take the classes are this file's.
@@ -4208,7 +4189,7 @@ function app(){
   // `repo` is a filter a Repos card or a branch row hands in, deliberately not
   // stamped: it narrows a reading, and a shared link should open the whole set.
   goTending(opts = {}){
-    this.tendingSeen = true; this.view = 'tending';
+    this.estateSeen = true; this.tendingSeen = true; this.view = 'tending';
     this.tendingTab = opts.tab === 'settled' ? 'settled' : '';
     this.tendingItem = opts.item || '';
     if ('repo' in opts) this.tendingRepo = opts.repo || '';

@@ -539,8 +539,8 @@ test('consultation shares notes with a call without requesting or recording an a
   try {
     data.calls = [rfc, { ...CALLS[1], open: true, consultation }];
     data.syncCount();
-    assert.equal(window.__app.waitingCount, 1);
-    assert.equal(data.callsOf('you', data.openCalls).length, 1);
+    assert.equal(window.__app.waitingCount, 2, 'All and the badge count a request for comment');
+    assert.equal(data.callsOf('you', data.openCalls).length, 2);
     assert.equal(data.callsOf('decision', data.openCalls).length, 1);
     assert.equal(data.callsOf('comment', data.openCalls).length, 2);
     data.setTab('comment'); data.focusCall(rfc.id); data.markNear();

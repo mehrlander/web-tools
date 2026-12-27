@@ -123,6 +123,13 @@ function mounted(c) {
 }
 const tap = (el) => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
 
+test('a tab left before its list is drawn draws nothing and throws nothing', async () => {
+  const c = await listed();
+  c.$refs = {};
+  c.mount();
+  assert.equal(c._swiper, null);
+});
+
 test('the list has one row per session, the latest compaction first, with a tab per compaction where there is more than one', async () => {
   const c = await listed();
   assert.deepEqual(own(c.groups.map((g) => g.id)), [B, C1], 'b2cdc8ac was last compacted on the 7th, after c0517ab1 on the 6th');
