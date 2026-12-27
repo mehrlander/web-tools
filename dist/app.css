@@ -5660,6 +5660,9 @@
   .h-0 {
     height: 0px;
   }
+  .h-0\.5 {
+    height: calc(var(--spacing) * 0.5);
+  }
   .h-1 {
     height: var(--spacing);
   }
