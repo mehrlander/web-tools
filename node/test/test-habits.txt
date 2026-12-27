@@ -598,8 +598,6 @@ reception-link.test.mjs
   temp 1
 record-deck.test.mjs
   style 3
-ref-picker.test.mjs
-  github 1
 ref-switch.test.mjs
   alpine 1, github 2, wait 1
 refs-select.test.mjs
