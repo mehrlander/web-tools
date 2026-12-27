@@ -68,19 +68,21 @@
 
 <div id="log" x-data="shortcutLog()" x-init="boot()" class="@container min-h-dvh flex flex-col">
 
-  <header class="sticky top-0 z-20 bg-base-100/95 backdrop-blur border-b border-base-300 px-3 py-2 flex items-center gap-2">
+  <header x-ref="head" class="sticky top-0 z-20 bg-base-100/95 backdrop-blur border-b border-base-300 px-3 py-2 flex flex-wrap items-center gap-x-2 gap-y-1">
     <i class="ph ph-list-checks text-xl text-base-content/50"></i>
     <h1 class="font-semibold whitespace-nowrap">Shortcut log</h1>
-    <span class="min-w-0 text-xs font-mono text-base-content/50 truncate" x-text="tally" data-tally></span>
+    <span class="min-w-0 text-xs text-base-content/70 truncate" x-text="since" data-tally></span>
     <button x-show="only" @click="only = ''" class="badge badge-primary badge-soft gap-1 shrink-0" data-only>
       <span class="max-w-32 truncate" x-text="only"></span><i class="ph ph-x"></i></button>
+    <!-- Each pill counts the loaded entries it would show; the line beside the title says how far back those go. -->
+    <div class="flex items-center gap-1 @max-xl:order-last @max-xl:basis-full @max-xl:overflow-x-auto" role="group" aria-label="Show" data-slot="frame:count-chips">
+      <template x-for="f in pills" :key="f.k">
+        <button @click="filter = f.k" :aria-pressed="filter === f.k" class="flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-sm @max-xl:py-2"
+                :class="filter === f.k ? 'bg-base-200' : 'text-base-content/70 hover:text-base-content'">
+          <span x-text="f.label"></span><span x-show="entries.length || !(err || loading)" class="font-mono text-xs" x-text="f.n"></span></button>
+      </template>
+    </div>
     <div class="grow"></div>
-    <select x-model="filter" class="select select-sm w-auto" aria-label="Show" data-slot="frame:filter-switch">
-      <option value="all">All</option>
-      <option value="installs">Installs</option>
-      <option value="runs">Runs</option>
-      <option value="stale">Behind</option>
-    </select>
     <button @click="load(true)" class="btn btn-ghost btn-sm btn-square" aria-label="Refresh">
       <i class="ph ph-arrows-clockwise text-lg" :class="loading && 'animate-spin'"></i></button>
   </header>
@@ -121,9 +123,19 @@
 
     <!-- The list: one line per entry, grouped by day. -->
     <div class="min-w-0 @3xl:border-r border-base-300" :class="sel ? 'hidden @3xl:block' : 'block'" data-list data-part="list">
-      <template x-for="g in groups" :key="g.day">
+      <template x-for="g in groups" :key="g.key">
         <section>
-          <h2 class="sticky top-12 z-10 bg-base-200/95 px-3 py-1 text-xs font-mono uppercase tracking-widest text-base-content/50" x-text="g.day" data-part="group"></h2>
+          <!-- A run of nights is one line; opened, its entries follow as days of their own. -->
+          <template x-if="g.night">
+            <button @click="toggleNight(g.night.key)" :aria-expanded="!!nights[g.night.key]" data-nights
+                    class="w-full flex items-center gap-3 px-3 py-2.5 text-left border-b border-base-200 text-base-content/70 hover:bg-base-200">
+              <i class="ph ph-clock text-xl shrink-0"></i>
+              <span class="grow" x-text="g.night.label"></span>
+              <span class="text-xs font-mono" x-text="g.night.span"></span>
+              <i class="ph" :class="nights[g.night.key] ? 'ph-caret-up' : 'ph-caret-down'"></i>
+            </button>
+          </template>
+          <h2 x-show="!g.night" class="sticky top-[var(--head,3rem)] z-10 bg-base-200/95 px-3 py-1 text-xs font-mono uppercase tracking-widest text-base-content/50" x-text="g.day" data-part="group"></h2>
           <template x-for="st in g.sittings" :key="st.key">
           <div>
           <div x-show="st.rows.length > 1" class="px-3 pt-2 pb-0.5 text-xs font-mono text-base-content/40" data-sitting x-text="st.label" data-part="group"></div>
@@ -152,11 +164,11 @@
           </template>
         </section>
       </template>
-      <div x-show="!groups.length && !loading" class="px-3 py-10 text-center text-base-content/40">Nothing matches.</div>
-      <div x-show="loading && !entries.length" class="flex justify-center py-16"><span class="loading loading-dots loading-md opacity-30"></span></div>
-      <div x-show="files.length > limit" class="p-3 flex justify-center">
+      <div x-show="!groups.length && !loading && !err" class="px-3 py-10 text-center text-base-content/70" x-text="'None in the log.'"></div>
+      <div x-show="loading && !groups.length" class="flex justify-center py-16"><span class="loading loading-dots loading-md opacity-30"></span></div>
+      <div x-show="waking.length > limit" class="p-3 flex justify-center">
         <button @click="more()" class="btn btn-sm btn-ghost" :disabled="loading">
-          <span x-text="'Older · ' + (files.length - limit)"></span></button>
+          <span x-text="'Older · ' + (waking.length - limit)"></span></button>
       </div>
     </div>
 
@@ -166,7 +178,7 @@
         <div class="hidden @3xl:flex justify-center py-16 text-base-content/30"><i class="ph ph-cursor-click text-4xl"></i></div>
       </template>
       <template x-if="item">
-        <div class="p-3 flex flex-col gap-4 @3xl:sticky @3xl:top-12">
+        <div class="p-3 flex flex-col gap-4 @3xl:sticky @3xl:top-[var(--head,3rem)]">
           <div class="flex items-start gap-2">
             <button @click="close()" class="btn btn-ghost btn-sm btn-square @3xl:hidden" aria-label="Back"><i class="ph ph-arrow-left text-lg"></i></button>
             <div class="min-w-0 grow">
@@ -176,7 +188,7 @@
                 <span class="badge badge-sm badge-ghost font-mono" x-text="item.verb"></span>
               </div>
               <div class="text-xs font-mono text-base-content/50" x-text="fullTime(item)"></div>
-              <p class="mt-1" :class="anomaly(item) && 'text-warning'" x-text="sentenceOf(item)" data-sentence></p>
+              <p x-show="sentenceOf(item)" class="mt-1" :class="anomaly(item) && 'text-warning'" x-text="sentenceOf(item)" data-sentence></p>
             </div>
             <a :href="fileUrl(item)" target="_blank" rel="noopener" class="btn btn-ghost btn-sm btn-square" aria-label="Open on GitHub"><i class="ph ph-github-logo text-lg"></i></a>
           </div>
@@ -214,7 +226,7 @@
                   <button @click="openSketch(s)" class="w-full flex items-center gap-2 py-2 text-left" data-zip-row>
                     <i class="ph ph-lightning text-base-content/40"></i>
                     <span class="grow min-w-0 truncate font-medium" x-text="s.name"></span>
-                    <span class="text-xs font-mono text-base-content/50" x-text="s.actions === null ? 'unreadable' : s.actions + ' actions'"></span>
+                    <span class="text-xs font-mono text-base-content/50" x-text="s.actions === null ? 'unreadable' : window.plural(s.actions, 'action')"></span>
                     <i class="ph" :class="s.open ? 'ph-caret-up' : 'ph-caret-down'"></i>
                   </button>
                   <div x-show="s.open" class="pb-2 flex flex-col gap-1" data-sketch>
@@ -263,15 +275,18 @@ const RECENT = 5 * 60 * 1000;
 // ("the installs this morning"), where a day is too coarse and a row too fine.
 const SITTING = 15 * 60 * 1000;
 // Shortcuts that run from a Shortcuts automation, not a tap. Nothing in a log
-// row says who started it, so this is a list, and a name missing from it reads
-// as a person's action. Probe-Unattended is the 02:00 automation.
+// row says who started it, so this is a list, and a name missing from it is
+// drawn as a plain run. Probe-Unattended is the 02:00 automation.
 const SCHEDULED = new Set(['Probe-Unattended']);
 const SE = window.ShortcutEvidence;
 
-const NEED_TOKEN =
-  'The device log lives in a private repo, so this page needs a GitHub token with repo scope. '
-  + 'Storage here is per-app: a token saved in Safari is not visible inside the Shortcuts sheet, '
-  + 'so this may need entering once in each place you open the page.';
+const NEED_TOKEN = ['GitHub token for web-tools-private', { title: 'Shortcut log', required: true }];
+
+// The 02:00 automation writes two rows a night, stamped 0200xx, and by
+// 2026-12-27 they filled the whole first window of 30. The page counts its
+// window in the other files, and draws each unbroken run of nights as one line
+// that opens (`nights`). pages/shortcuts.html skips the same files.
+const NIGHTLY = /-0200\d\d\.json$/;
 
 // main: the device log folder is written there by the phone, not previewed.
 const log = new window.GH({ repo: LOG, ref: 'main' });
@@ -327,7 +342,9 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
   files: [],          // every log file name, newest first
   bodies: {},         // stem -> raw text, fetched once
   entries: [],        // parsed, newest first, the loaded window
-  limit: PAGE,
+  limit: PAGE,        // how many files other than the nightly ones are loaded
+  goal: PAGE,         // how many matches to look for while a filter or a name is on
+  nights: {},         // key of a run of nights -> open
   filter: 'all',
   only: q.get('name') || '',   // ?name= opens on one shortcut; Workflows links here that way
   sel: '',
@@ -344,6 +361,9 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
   copied: false,
 
   async boot() {
+    const head = this.$refs.head;
+    new ResizeObserver(() => document.documentElement.style.setProperty('--head', head.offsetHeight + 'px')).observe(head);
+    for (const k of ['filter', 'only']) this.$watch(k, () => { this.goal = PAGE; this.load(false); });
     await this.load(false);
     window.ghAuth.bootDone();
     setInterval(() => { if (!document.hidden) this.load(false); }, 60000);
@@ -353,24 +373,26 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
   },
 
   async load(force) {
-    if (!window.ghAuth.resolve()) { window.ghAuth.prompt(NEED_TOKEN); return; }
-    if (this.loading) return;
+    if (!window.ghAuth.resolve()) { window.ghAuth.prompt(...NEED_TOKEN); return; }
+    if (this.loading) { this.again = true; return; }
     this.loading = true; this.err = '';
     try {
       let list;
       try { list = await log.req(`contents/${DIR}`, { cache: 'no-store' }); }
-      catch (e) { if (e && e.status === 404) { window.ghAuth.prompt(NEED_TOKEN); return; } throw e; }
+      catch (e) { if (e && e.status === 404) { window.ghAuth.prompt(...NEED_TOKEN); return; } throw e; }
       const had = this.files.length ? new Set(this.files) : null;
       this.files = list.filter(f => f.name.endsWith('.json')).map(f => f.name)
                        .sort((a, b) => b.localeCompare(a));
-      const want = this.files.slice(0, this.limit).map(n => n.replace(/\.json$/, ''));
-      const missing = want.filter(s => !(s in this.bodies));
-      const got = await Promise.all(missing.map(s =>
-        log.get(`${DIR}/${s}.json`).then(r => r.text).catch(() => '')));
-      missing.forEach((s, i) => { this.bodies[s] = got[i]; });
-      this.fresh = had ? Object.fromEntries(want.filter(s => !had.has(s + '.json')).map(s => [s, true])) : {};
-      this.entries = SE.link(want.map(s => SE.parse(s, this.bodies[s])));
-      await this.score(force);
+      // With a filter or a name on, older files are read until enough match or
+      // the log ends, so an empty list means the log holds none.
+      do {
+        const asked = this.filter + this.only;
+        for (;;) {
+          await this.read(had, force);
+          if (!this.narrowed || this.shown.length >= this.goal || this.limit >= this.waking.length || this.filter + this.only !== asked) break;
+          this.limit += PAGE;
+        }
+      } while (this.again && !(this.again = false));
     } catch (e) {
       this.err = String(e.message || e);
     } finally {
@@ -378,7 +400,46 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
     }
   },
 
-  more() { this.limit += PAGE; this.load(false); },
+  again: false,       // a filter was changed, or a run of nights opened, while a read was under way
+  get narrowed() { return this.filter !== 'all' || !!this.only; },
+  more() { this.limit += PAGE; this.goal = this.shown.length + PAGE; this.load(false); },
+  toggleNight(k) { this.nights = { ...this.nights, [k]: !this.nights[k] }; this.load(false); },
+
+  // The files the window counts, and the runs of nightly ones between them.
+  get waking() { return this.files.filter(f => !NIGHTLY.test(f)); },
+  get runs() {
+    const out = [];
+    let n = 0, cur = null;
+    for (const f of this.files) {
+      if (!NIGHTLY.test(f)) { cur = null; if (++n > this.limit) break; continue; }
+      if (n === this.limit && n < this.waking.length) break;   // older than the window
+      if (!cur) out.push(cur = { key: 'n' + n, stems: [] });
+      cur.stems.push(f.replace(/\.json$/, ''));
+    }
+    const day = s => new Date(+s.slice(0, 4), s.slice(5, 7) - 1, +s.slice(8, 10)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    for (const r of out) {
+      const a = day(r.stems.at(-1)), b = day(r.stems[0]);
+      // Keyed by its oldest file, which a new night does not change.
+      r.key = r.stems.at(-1);
+      r.label = window.plural(r.stems.length, 'scheduled run');
+      r.span = a === b ? a : `${a} to ${b}`;
+    }
+    return out;
+  },
+
+  // Fetch and score what the window now names.
+  async read(had, force) {
+    const want = [...this.waking.slice(0, this.limit).map(n => n.replace(/\.json$/, '')),
+                  ...this.runs.filter(r => this.nights[r.key] || SCHEDULED.has(this.only)).flatMap(r => r.stems)]
+      .sort((a, b) => b.localeCompare(a));
+    const missing = want.filter(s => !(s in this.bodies));
+    const got = await Promise.all(missing.map(s =>
+      log.get(`${DIR}/${s}.json`).then(r => r.text).catch(() => '')));
+    missing.forEach((s, i) => { this.bodies[s] = got[i]; });
+    this.fresh = had ? Object.fromEntries(want.filter(s => !had.has(s + '.json')).map(s => [s, true])) : {};
+    this.entries = SE.link(want.map(s => SE.parse(s, this.bodies[s])));
+    await this.score(force);
+  },
 
   // The lookups a verdict needs: builds.json on main, at every source ref, and
   // at the head of every open PR a source ref belongs to. A commit's builds
@@ -407,25 +468,37 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
     this.verdicts = Object.fromEntries(this.entries.map(e => [e.stem, SE.verdict(e, ctx)]));
   },
 
-  get shown() {
-    return this.entries.filter(e => {
-      if (this.only && e.name !== this.only) return false;
-      if (this.filter === 'installs') return e.install;
-      if (this.filter === 'runs') return !e.install;
-      if (this.filter === 'stale') return this.verdicts[e.stem]?.state === 'stale';
-      return true;
-    });
+  passes(e, filter) {
+    if (this.only && e.name !== this.only) return false;
+    if (filter === 'installs') return e.install;
+    if (filter === 'runs') return !e.install;
+    if (filter === 'stale') return this.verdicts[e.stem]?.state === 'stale';
+    return true;
+  },
+  get shown() { return this.entries.filter(e => this.passes(e, this.filter)); },
+  get pills() {
+    return [['all', 'All'], ['installs', 'Installs'], ['runs', 'Runs'], ['stale', 'Behind']]
+      .map(([k, label]) => ({ k, label, n: this.entries.filter(e => this.passes(e, k)).length }));
   },
   get groups() {
     const today = dayKey(new Date()), yest = dayKey(new Date(Date.now() - 864e5));
     const out = [];
+    // The runs of nights stand where they fall among the entries, except under
+    // a name or a filter they cannot match.
+    const nights = this.only || !['all', 'runs'].includes(this.filter) ? [] : this.runs;
+    let at = 0;
+    const upTo = stem => {
+      while (at < nights.length && nights[at].stems[0] >= stem) { const night = nights[at++]; out.push({ key: night.key, day: '', night, rows: [] }); }
+    };
     for (const e of this.shown) {
+      upTo(e.stem);
       const k = e.when ? dayKey(e.when) : '?';
       const day = k === today ? 'Today' : k === yest ? 'Yesterday'
         : e.when ? e.when.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Undated';
-      if (!out.length || out[out.length - 1].day !== day) out.push({ day, rows: [] });
+      if (!out.length || out[out.length - 1].day !== day) out.push({ key: e.stem, day, rows: [] });
       out[out.length - 1].rows.push(e);
     }
+    upTo('');
     // Within a day, rows closer than SITTING belong to one sitting. Rows are
     // newest first, so a sitting's span reads from its last row to its first.
     for (const g of out) {
@@ -443,9 +516,11 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
     }
     return out;
   },
-  get tally() {
-    const behind = this.entries.filter(e => this.verdicts[e.stem]?.state === 'stale').length;
-    return `${this.entries.length}` + (behind ? ` · ${behind} behind` : '');
+  // How far back the loaded entries go, while the log holds older ones.
+  get since() {
+    const last = this.entries.at(-1);
+    return last?.when && this.limit < this.waking.length
+      ? 'since ' + last.when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
   },
   get item() { return this.entries.find(e => e.stem === this.sel) || null; },
 
@@ -473,20 +548,19 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
     for (const e of rows) { const k = e.install ? 'install' : e.op === 'dump' ? 'dump' : 'run'; c[k] = (c[k] || 0) + 1; }
     return ['install', 'dump', 'run'].filter(k => c[k]).map(k => `${c[k]} ${k}${c[k] > 1 ? 's' : ''}`).join(', ');
   },
-  // One sentence for the detail: what happened, said the way a person would.
+  // What the title does not say: where an install came from, and what a dump
+  // zipped. A plain run has nothing to add, and the log does not record who
+  // started it.
   sentenceOf(e) {
-    const who = this.scheduled(e) ? 'An automation ran' : 'You ran';
     if (e.install) {
       const from = e.source ? (this.base[e.source.ref]?.kind === 'pr' ? `PR #${this.base[e.source.ref].pr}` : 'main') : '';
-      return `You installed ${e.name}${from ? ' from ' + from : ''} through ${e.installer?.name || 'a paste'}.`;
+      return `Installed${from ? ' from ' + from : ''} through ${e.installer?.name || 'a paste'}.`;
     }
     if (e.op === 'dump') {
       const f = e.fields.found, n = e.fields.names;
-      const got = f ? `zipped ${f} shortcut${f == 1 ? '' : 's'}` : 'zipped shortcuts';
-      const warn = this.anomaly(e) ? ` It was given ${n} name${n == 1 ? '' : 's'}, so it matched more than it should have.` : '';
-      return `${who} ${e.name}, which ${got} into ${e.fields.file || 'a zip'}.${warn}`;
+      const warn = this.anomaly(e) ? ` It was given ${window.plural(+n, 'name')}, so it matched more than it should have.` : '';
+      return `Zipped ${f ? window.plural(+f, 'shortcut') : 'shortcuts'} into ${e.fields.file || 'a zip'}.${warn}`;
     }
-    if (e.name) return `${who} ${e.name}.`;
     return '';
   },
   iconOf(e) {

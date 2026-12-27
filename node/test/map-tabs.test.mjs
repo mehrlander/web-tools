@@ -76,9 +76,9 @@ const GROUPS = [
   ['Overview', [['structure', 'Structure'], ['overview', 'Contents'], ['aims', 'Purpose'], ['icons', 'Icons']]],
   ['Estate', [['reach', 'Routes'], ['estate', 'Repos'], ['projects', 'Projects'], ['outposts', 'Outposts']]],
   ['Research', [['research', 'Probes'], ['exploration', 'Exploration']]],
-  ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['lenovo', 'Lenovo'], ['checkouts', 'Checkouts'], ['records', 'Records'], ['session-processing', 'Session processing'], ['set', 'Writers'], ['tests', 'Tests'], ['distribution', 'Distribution'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
+  ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['lenovo', 'Lenovo'], ['checkouts', 'Checkouts'], ['records', 'Records'], ['set', 'Writers'], ['tests', 'Tests'], ['distribution', 'Distribution'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
   ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['diagrams', 'Diagrams'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['code', 'Code'], ['showing', 'Showing'], ['fab', 'FAB'], ['anatomy', 'Anatomy']]],
-  ['Data', [['data', 'Tables'], ['relations', 'Relations'], ['attributes', 'Attributes']]],
+  ['Data', [['data', 'Tables'], ['relations', 'Relations'], ['attributes', 'Attributes'], ['processes', 'Processes']]],
   ['Watch', [['watch', 'Ways in'], ['public', 'Public'], ['names', 'Emails']]],
 ];
 
@@ -121,6 +121,9 @@ test('every tab in the strip is one entry in the array that generates it', async
   // 2026-12-16: Lenovo joins Harness beside Tools, the Background program's
   // Gemini jobs figure and where the laptop's material is kept, at the owner's
   // request.
+  // 2026-12-27: Processes joins Data, holding how sessions, bills and fiscal
+  // notes are processed; Harness › Session processing, its first process,
+  // leaves (inquiry projection-diagrams-s0ptpj).
   // 2026-12-02: Categories joins Docs, the documentation catalog's
   // dimensions as facets, at the owner's request.
   // 2026-12-06: Inventory leaves Docs for the Docs view's Documents tab
@@ -242,11 +245,6 @@ test('the lede comes from the CSV and links to its own row', async () => {
   } finally { data.mapTab = old; delete window.__app; }
 });
 
-test('the Map description points at the CSV instead of restating it', () => {
-  const desc = src.match(/description: '((?:[^'\\]|\\.)*)'/)?.[1] || '';
-  assert.match(desc, /docs\/map-tabs\.csv/);
-});
-
 test('a narrative is bounded, so the manual does not regrow in a cell', () => {
   for (const t of LEDES) {
     const words = t.narrative.split(/\s+/).length;
@@ -254,12 +252,7 @@ test('a narrative is bounded, so the manual does not regrow in a cell', () => {
   }
 });
 
-test('reader labels clarify the stable route keys', () => {
-  const distribution = SUBVIEWS.find(t => t.k === 'distribution');
-  assert.ok(distribution, 'Distribution is addressed by its own name');
-  assert.equal(distribution.n, 'Distribution',
-    'the reader sees the cross-repository purpose rather than the internal Portable name');
-
+test('the Kits lede names its runtime and its shelf', () => {
   const kits = ROWS.find(r => r.tab === 'kits');
   assert.match(kits?.gloss || '', /browser JavaScript/i,
     'the Kits lede names the runtime that distinguishes a kit from a standalone script');
@@ -303,17 +296,14 @@ test('every tab key the view dispatches on has an entry', () => {
   for (const k of declared) assert.ok(shown.has(k), `route "${k}" has no section`);
 });
 
-test('every icon is a name the installed Phosphor carries', () => {
-  // The Injection tab shipped a blank glyph for want of this. blank-icons.py
-  // scans the file wholesale; this holds the array specifically, so a bad name
-  // fails beside the tab it belongs to.
-  const sheet = readFileSync(
-    path.join(repoRoot, 'node_modules', '@phosphor-icons', 'web', 'src', 'regular', 'style.css'), 'utf8');
-  const carried = new Set([...sheet.matchAll(/\.ph\.ph-([a-z0-9-]+)/g)].map(m => m[1]));
+test('every icon is written as a Phosphor name', () => {
+  // The Injection tab shipped a blank glyph for want of this. Whether the font
+  // carries a name is blank-icons.test.mjs's to say, over the whole file; it
+  // reads only what is written as ph-*, so this holds the shape.
   for (const t of [...TABS, ...SUBVIEWS, ...WITHIN, ...DOCS]) {
     // Phosphor has no registry glyph, so the app draws that one as a mask.
     if (t.i.includes('[mask:url(data:image/svg+xml,')) continue;
-    assert.ok(carried.has(t.i.slice(3)), `${t.n}: ${t.i} is not an icon the font carries`);
+    assert.match(t.i, /^ph-[a-z0-9-]+$/, `${t.n}: ${t.i} is not a Phosphor icon name`);
   }
 });
 

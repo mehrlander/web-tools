@@ -1,6 +1,6 @@
 // The floor panel's Finds page: the newest finds of lists/finds.json, newest
 // first. A row's top line is its index (F<n>), its cue, which pins the
-// find's panel-tip, and its age; under it the hits as
+// find's panel-tip, a mark where it asked for everything on a topic, and its age; under it the hits as
 // Lists.hitRows draws them (a glyph per kind, five rows, then "+N more");
 // last, apart from the results, the session it was asked in (the owner,
 // 2026-12-15). Read on opening the page, at most once a minute, again on the
@@ -24,7 +24,7 @@ const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
 const hit = (kind, url, title, glyph) => ({ kind, url, title, ...(glyph ? { glyph } : {}) });
 const ITEMS = [
   { id: 'f-old', n: 1, text: 'Old find', created_at: ago(60 * 24 * 3), hits: [hit('page', 'https://mehrlander.github.io/web-tools/app/?view=map', 'Map')] },
-  { id: 'f-new', n: 2, text: 'Naming study', cue: 'the **naming study** page', created_at: ago(5), hits: [
+  { id: 'f-new', n: 2, text: 'Naming study', cue: 'the **naming study** page', kind: 'dish', created_at: ago(5), hits: [
     hit('session', 'https://mehrlander.github.io/web-tools/pages/session.html#id=aaaaaaaa', 'Search', '🔎'),
     hit('pr', 'https://github.com/mehrlander/web-tools/pull/1900', 'A pull request'),
     hit('file', 'https://github.com/mehrlander/web-tools/blob/main/docs/fab.md'),
@@ -63,8 +63,9 @@ test('the Finds page draws the newest finds with their hits', async () => {
     assert.equal(first.querySelector('[data-fab-find-age]').textContent, '5m');
     assert.deepEqual(rows.map(r => r.querySelector('[data-fab-find-n]').textContent), ['F2', 'F1'], 'each find leads with its index');
     const top = first.querySelector('[data-fab-find-link]').parentElement;
-    assert.deepEqual([...top.children].map(e => Object.keys(e.dataset)[0]), ['fabFindN', 'fabFindLink', 'fabFindAge'],
-      'the top line is the index, the cue and the age, and nothing else');
+    assert.deepEqual([...top.children].map(e => Object.keys(e.dataset)[0]), ['fabFindN', 'fabFindLink', 'fabFindDish', 'fabFindAge'],
+      'the top line is the index, the cue, the dish mark and the age, and nothing else');
+    assert.deepEqual(rows.map(r => r.querySelector('[data-fab-find-dish]').style.display), ['', 'none'], 'only a dish has the mark');
     const hits = [...first.querySelectorAll('[data-fab-find-hit]')];
     assert.equal(hits.length, 5, 'five hits');
     assert.deepEqual(hits.map(h => h.dataset.kind), ['session', 'pr', 'file', 'branch', 'inquiry']);

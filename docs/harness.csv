@@ -206,6 +206,7 @@ node/render/scenarios/docs-unified.mjs,,node/render/scenarios,51,driver,,no,no,n
 node/render/scenarios/drag-wheel.mjs,,node/render/scenarios,37,driver,,no,no,no
 node/render/scenarios/drop-reception.mjs,,node/render/scenarios,54,driver,,no,no,yes
 node/render/scenarios/drop-targets.mjs,,node/render/scenarios,87,driver,,no,no,yes
+node/render/scenarios/endless-reads.mjs,,node/render/scenarios,,,,,,
 node/render/scenarios/entities-stub.mjs,"pages/entities.html against the committed index, token-free",node/render/scenarios,35,driver,,no,no,no
 node/render/scenarios/estate-card-demo.mjs,screenshot driver: render the estate's Repos grid with seeded entries,node/render/scenarios,72,driver,,no,no,no
 node/render/scenarios/estate-crawl-progress.mjs,"Branches or Sessions mid-crawl: the pane seeded, then the shell's progress slot written by hand",node/render/scenarios,61,driver,,no,no,no
@@ -252,6 +253,7 @@ node/render/scenarios/failed-start.mjs,,node/render/scenarios,23,driver,,no,no,n
 node/render/scenarios/fence-label-clear.mjs,,node/render/scenarios,64,driver,,no,no,no
 node/render/scenarios/files-view-tap-and-deck.mjs,,node/render/scenarios,61,driver,,no,no,yes
 node/render/scenarios/finder-lists.mjs,,node/render/scenarios,69,driver,,no,no,no
+node/render/scenarios/floor-times.mjs,"whether the time the page keeps for a floor tab's first content is the frame that first showed one of its rows, with GitHub's answers held back",node/render/scenarios,46,driver,,no,no,yes
 node/render/scenarios/here-expired-token.mjs,,node/render/scenarios,50,driver,node/render/scenarios/here-stored.mjs,no,no,no
 node/render/scenarios/here-page.mjs,,node/render/scenarios,76,driver,,no,no,no
 node/render/scenarios/here-stored.mjs,,node/render/scenarios,19,driver,,no,no,no
@@ -311,6 +313,7 @@ node/render/scenarios/project-pages.mjs,the project view's Pages pill: the works
 node/render/scenarios/project-view.mjs,the project view with a workspace selected and its README rendered,node/render/scenarios,74,driver,,no,no,no
 node/render/scenarios/record-deck-wide.mjs,,node/render/scenarios,68,driver,,no,no,no
 node/render/scenarios/record-deck.mjs,,node/render/scenarios,37,driver,,no,no,no
+node/render/scenarios/recorded-content.mjs,,node/render/scenarios,81,driver,,no,no,no
 node/render/scenarios/ref-switch.mjs,the header ref switch seeded token-free,node/render/scenarios,57,driver,,no,no,no
 node/render/scenarios/rendered.mjs,,node/render/scenarios,64,driver,,no,no,yes
 node/render/scenarios/repo-landing-row.mjs,"the per-repo sidebar for a repo declaring a `landing`: the Landing row beside Overview, which no real repo produces",node/render/scenarios,56,driver,,no,no,no
@@ -417,6 +420,7 @@ python/dead-family.py,"report a daisyUI theme colour used in a utility family da
 python/dead-links.py,"report markdown links that no longer resolve, in three classes (internal, cross-repo, github), and portable skill names an instruction file cites that skills/manifest.csv lacks",python,520,argv,,no,yes,yes
 python/dead-opacity.py,"report a daisyUI theme colour carrying an opacity step that generates no CSS rule. The ramp daisyUI ships is 10..90 by tens, so every other step, both ends, and the bracket form fall back: a background to transparent and TEXT to full strength, which is the wrong direction and errors nowhere. Stock palette colours take any step and are never reported, which is the half a looser scan gets wrong. --check gates it",python,240,npm:opacity-scan,,no,yes,yes
 python/declared-paths.py,check every page a .web-tools.json declares still exists; runs in consumer repos' verify suites,python,180,argv,,no,yes,no
+python/device-record.py,"the slowest openings the reader's own browsers met, with what each waited on, and the failures by how many days and browsers met them, from the daily files in web-tools-private's logs/load-timing",python,140,argv,,no,no,yes
 python/doc-catalog.py,"the documentation catalog's computed codes for a path, or for every documentation-slot file across the five estate checkouts: position, folder kind, edit, approval, program, role by path and inbound links, each from the code's existing owner",python,290,npm:doc-catalog,,yes,no,yes
 python/doc-growth.py,"weekly size-and-edits series for a repo's markdown, as one JSON payload: every file's length in words and its commits in each sample's week, for pages/doc-growth.html and the Map's Growth tab. Samples trees rather than diffing, and reads blob contents through one cat-file batch fed from a thread",python,200,npm:doc-growth,docs/doc-growth.md,yes,yes,no
 python/doc-overlap-gold.py,"build, blind, check and score the gold set for the Similar wording section of the Themes tab: a seeded stratified sample of passage pairs labelled by reader and skeptic agents, scored per cosine cutoff into data/doc-overlap/gold-set/",python,440,argv,data/doc-overlap/gold-set/README.md,yes,yes,yes
@@ -426,6 +430,7 @@ python/doc-reads.py,"which sessions opened each Markdown file, by day, from the 
 python/duplicated-claims.py,"report file pairs sharing near-duplicated prose, the quiet failure where a claim is restated and the copies age apart (advisory; ported from home). The same pass builds a weighted graph of those pairs, which --emit writes to docs/themes.json for the Map view's Themes tab: a cluster of that graph is a theme, and which clusters exist depends on the weight threshold, so it emits every edge and the reader carries the dial. Each pair is also asked whether its shared text STATES A RULE, the duplication worth reviewing first: two files repeating a description can only go stale, while two files stating a rule can be obeyed differently and both are binding while they disagree",python,270,npm:claims-scan,python/doc-overlap.py;python/glossary-stats.py,no,no,yes
 python/embedded-prose.py,"count the prose inside .js, .mjs, .html and .py, split into commentary, text tables, and inline reader-facing text; --check gates a comment-length budget",python,820,imported,docs/text-content.md;python/comment-blocks.py,no,yes,yes
 python/glossary-stats.py,,python,200,npm:glossary-stats,docs/glossary/README.md;node/build/commit-rules.mjs,no,yes,no
+python/held-wording.py,"counts the documentation changes held for the owner, day by day, with their median age, from web-tools-private's propositions/ and doc-holds/; writes the file the Measures tab draws",python,100,argv,,no,no,yes
 python/look-link.py,"make a look link for a page (the fragment lib/kits/look.js reads) and check its anchors against the page's source: lists a page's data-at names, bound prefixes and ids, fails on a declared walkthrough step or a data-at-open opener that names nothing, and exits 1 when a link it makes names an anchor the page lacks. save stores a walkthrough in the registry and test opens one in a headless phone (node/render/walkthrough-run.mjs) and reports each stop. showing.py imports it for its look-link hint",python,860,imported,docs/CONVERSATION.md;python/showing.py;skills/default/CONVERSATION.md,no,yes,yes
 python/mcp-link-safe.py,"report markdown links the GitHub MCP write path would defang: a URL of 150 characters or more inside a markdown link is stored wrapped in backticks and renders dead, 149 or fewer survives, and the label never counts. Measures a slash-joined pair as one fused span, since )/[ does not end the URL token. --check gates; --unescape-entities is for a body read back through the MCP",python,250,argv,docs/CONVERSATION.md;docs/github/mcp.md;skills/default/CONVERSATION.md,no,yes,yes
 python/ocr-pdf.py,"OCR a scanned PDF into text, and say how much to trust the result",python,190,argv,,no,no,no
@@ -453,7 +458,7 @@ python/upstream-skills.py,"compares each outside skill's pinned version with wha
 python/userscript-stub.py,,python,240,argv,node/test/;skills/userscripts/SKILL.md;userscripts/README.md,no,yes,yes
 python/vba-project.py,"list, extract and build the VBA project in an .xlsm without Excel: writes a source-only xl/vbaProject.bin in the form of an Excel-tested example and turns an .xlsx into an .xlsm",python,990,argv,,yes,no,yes
 python/vendored-copies.py,"names each staged file data/vendored-copies.txt lists, for the vendored check in docs/commit-rules.csv",python,41,imported,node/build/commit-rules.mjs,no,no,yes
-python/web_tools_workspace_paths.py,"shared mixed-layout checkout discovery, estate roots and repository lookup for public Python CLIs",python,130,none found,python/annotate/anchors.py;python/dead-links.py;python/declared-paths.py;python/doc-catalog.py;python/look-link.py;python/session-render-links.py;python/showing.py,no,no,no
+python/web_tools_workspace_paths.py,"shared mixed-layout checkout discovery, estate roots and repository lookup for public Python CLIs",python,130,none found,python/annotate/anchors.py;python/dead-links.py;python/declared-paths.py;python/doc-catalog.py;python/held-wording.py;python/look-link.py;python/session-render-links.py;python/showing.py,no,no,no
 skills/hooks/account-skills.py,"compares the claude.ai account's synced skills with docs/account-skills.csv and the plugin's own copies, printing one line at session start only when something needs attention; by hand it lists every skill's state, writes the observation, and builds upload zips",skills/hooks,340,hook:SessionStart,,yes,yes,yes
 skills/hooks/ask-question-guard.sh,refuses AskUserQuestion in every session the plugin reaches and says to ask in prose; the project-settings deny in home and web-tools stays as a backstop,skills/hooks,38,hook:PreToolUse,,no,no,yes
 skills/hooks/check-edit-policy.py,"the edit-policy gate a repo's .githooks/commit-msg calls: refuses a change that breaks the edit attribute .gitattributes gives a file, unless the message names it as an exception; --range checks a branch's commits for CI",skills/hooks,280,imported,.githooks/commit-msg;.github/workflows/test.yml,yes,no,yes
@@ -487,7 +492,6 @@ skills/hooks/session-dispatch.sh,the plugin's dispatcher: runs every checkout's 
 skills/hooks/session-record.sh,writes a session receipt at Stop where a checkout declares a sessions store; inert elsewhere,skills/hooks,180,hook:Stop,,no,no,yes
 skills/hooks/standing-compact-window.py,raises autoCompactWindow in ~/.claude/settings.json to 400000 at session start when the session is a program's standing session,skills/hooks,160,hook:SessionStart,,yes,no,yes
 skills/hooks/standing-context.py,,skills/hooks,180,hook:SessionStart,,no,no,yes
-skills/hooks/standing-core.py,,skills/hooks,10,argv,,no,no,yes
 skills/hooks/standing-pass.py,,skills/hooks,640,argv,,yes,no,yes
 skills/hooks/standing-sessions.py,,skills/hooks,420,hook:SessionStart,python/cite.py;skills/hooks/idle-prod.py;skills/hooks/standing-context.py;skills/hooks/standing-pass.py,yes,no,yes
 skills/hooks/stat-cards-guard.sh,,skills/hooks,77,hook:PreToolUse,,no,no,yes

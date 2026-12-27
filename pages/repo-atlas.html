@@ -14,6 +14,7 @@
   // ?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.
   await import('https://mehrlander.github.io/web-tools/lib/entry.js');
   await gh.load('kits/treemap.js');
+  ghAuth.bootDone();   // no Alpine here to say the page has started
 </script>
 <style>
   :root {
@@ -74,11 +75,11 @@
   <div class="panel rounded-lg flex flex-wrap items-center gap-3 px-3 py-2 shrink-0">
     <div id="titleBox" class="flex items-center gap-2 text-[15px] font-semibold" style="color:var(--ink)">
       <i class="ph ph-map-trifold text-lg" style="color:var(--cat-code)"></i>
-      <span id="pageTitle">Repo Atlas</span>
+      <span>Atlas</span>
     </div>
     <div class="inline-flex items-center gap-1" role="group" aria-label="Atlas scope">
-      <button type="button" id="modeRepoBtn" class="chip cursor-pointer text-[var(--ink-2)] bg-[var(--surface)] hover:border-black/25 hover:text-[var(--ink)] aria-pressed:bg-blue-600/10 aria-pressed:text-[var(--cat-code)] aria-pressed:border-blue-600/35 aria-pressed:font-semibold" aria-pressed="true">Repo</button>
-      <button type="button" id="modeConstBtn" class="chip inline-flex items-center gap-1 cursor-pointer text-[var(--ink-2)] bg-[var(--surface)] hover:border-black/25 hover:text-[var(--ink)] aria-pressed:bg-blue-600/10 aria-pressed:text-[var(--cat-code)] aria-pressed:border-blue-600/35 aria-pressed:font-semibold" aria-pressed="false">
+      <button type="button" id="modeRepoBtn" class="chip cursor-pointer text-[var(--ink-2)] bg-[var(--surface)] hover:border-black/25 hover:text-[var(--ink)] aria-pressed:bg-blue-600/10 aria-pressed:text-[var(--cat-code)] aria-pressed:border-blue-600/35 aria-pressed:font-semibold max-md:min-h-9" aria-pressed="true">Repo</button>
+      <button type="button" id="modeConstBtn" class="chip inline-flex items-center gap-1 cursor-pointer text-[var(--ink-2)] bg-[var(--surface)] hover:border-black/25 hover:text-[var(--ink)] aria-pressed:bg-blue-600/10 aria-pressed:text-[var(--cat-code)] aria-pressed:border-blue-600/35 aria-pressed:font-semibold max-md:min-h-9" aria-pressed="false">
         <i class="ph ph-planet text-xs"></i>Constellation
       </button>
     </div>
@@ -92,7 +93,7 @@
       <button id="goBtn" class="field cursor-pointer hover:border-black/20" data-title-tip="Load repo">
         <i class="ph ph-arrow-right"></i>
       </button>
-      <button id="localBtn" class="field cursor-pointer hover:border-black/20" data-title-tip="Map a local folder (or drop a folder / .zip on the map)">
+      <button id="localBtn" class="field cursor-pointer hover:border-black/20" data-title-tip="Map a local folder, or drop a folder or .zip on the map. It stays in this tab.">
         <i class="ph ph-folder-open"></i>
       </button>
       <input id="dirInput" type="file" webkitdirectory multiple class="hidden">
@@ -105,29 +106,25 @@
     <div class="grow"></div>
     <div id="statChips" class="flex items-center gap-1.5 text-xs num" style="color:var(--ink-3)"></div>
     <div class="relative">
-      <span id="helpBtn" class="chip cursor-pointer hover:border-black/20 inline-flex items-center" data-title-tip="Help">
-        <i class="ph ph-question"></i>
-      </span>
-      <div id="helpPop" class="hidden absolute right-0 top-8 z-40 w-80 rounded-lg p-3 text-sm leading-relaxed"
+      <button type="button" id="helpBtn" class="chip cursor-pointer hover:border-black/20 inline-flex items-center gap-1 max-md:hidden">
+        <i class="ph ph-keyboard"></i>Keys
+      </button>
+      <div id="helpPop" class="hidden absolute right-0 top-8 z-40 w-72 rounded-lg p-3 text-sm leading-relaxed"
            style="background:rgba(252,252,251,0.98); border:1px solid rgba(11,11,11,0.16); box-shadow:0 4px 24px rgba(0,0,0,0.18)">
         <table class="w-full" style="color:var(--ink-2)">
-          <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">click dir</td><td>zoom in (breadcrumbs, Back or Backspace to go up)</td></tr>
-          <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">click tile</td><td>select, details in the sidebar</td></tr>
-          <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">dbl-click</td><td>open file on GitHub (or live repo in Constellation)</td></tr>
-          <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">type rows</td><td>hover to preview, click to isolate a type</td></tr>
-          <tr><td class="pr-2 align-top whitespace-nowrap text-[var(--ink-3)]">Constellation</td><td>estate map + packfile, duplicate &amp; index hygiene</td></tr>
-          <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">Esc</td><td>clear search / filter / selection</td></tr>
-          <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">Tab, arrows</td><td>focus the map, move between tiles; Enter zooms in or selects</td></tr>
+          <tr><td class="pr-3 align-top whitespace-nowrap text-[var(--ink)]">Tab, arrows</td><td>move between tiles</td></tr>
+          <tr><td class="pr-3 align-top whitespace-nowrap text-[var(--ink)]">Enter</td><td>zoom in, or select</td></tr>
+          <tr><td class="pr-3 align-top whitespace-nowrap text-[var(--ink)]">Backspace</td><td>up one level</td></tr>
+          <tr><td class="pr-3 align-top whitespace-nowrap text-[var(--ink)]">Esc</td><td>clear search, filter and selection</td></tr>
         </table>
-        <div class="mt-2" style="color:var(--ink-3)">Private repos and Constellation need a token in <code>localStorage.ghToken</code>.</div>
-        <div class="mt-2" style="color:var(--ink-3)">A folder or .zip dropped on the map stays in this tab.</div>
       </div>
     </div>
   </div>
 
   <!-- Breadcrumbs -->
-  <div class="flex items-center gap-2 px-1 text-sm shrink-0 min-h-6" id="crumbBar">
-    <div id="constTabs" class="hidden flex items-center gap-1 overflow-x-auto" role="tablist" focusgroup="tablist nomemory" aria-label="Constellation views">
+  <!-- Wraps on a phone, so a tab is never cut to make room for the controls. -->
+  <div class="flex items-center gap-2 px-1 text-sm shrink-0 min-h-6 max-md:flex-wrap" id="crumbBar">
+    <div id="constTabs" class="hidden flex shrink-0 items-center gap-1" role="tablist" focusgroup="tablist nomemory" aria-label="Constellation views">
       <button type="button" id="tabMap" class="relative flex-none px-2.5 py-0.5 rounded-md text-xs text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-black/5 cursor-pointer aria-selected:text-[var(--ink)] aria-selected:after:content-[''] aria-selected:after:absolute aria-selected:after:inset-x-1.5 aria-selected:after:bottom-0 aria-selected:after:border-b-2 aria-selected:after:border-[var(--cat-code)]" role="tab" aria-selected="true" focusgroupstart>Map</button>
       <button type="button" id="tabHygiene" class="relative flex-none px-2.5 py-0.5 rounded-md text-xs text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-black/5 cursor-pointer aria-selected:text-[var(--ink)] aria-selected:after:content-[''] aria-selected:after:absolute aria-selected:after:inset-x-1.5 aria-selected:after:bottom-0 aria-selected:after:border-b-2 aria-selected:after:border-[var(--cat-code)]" role="tab" aria-selected="false">Hygiene</button>
     </div>
@@ -137,11 +134,10 @@
     <span id="truncBadge" class="chip hidden" style="color:#fab219; border-color:#fab21944">
       <i class="ph ph-warning"></i> tree truncated by API
     </span>
-    <span id="areaControl" class="chip flex items-center gap-1.5" style="color:var(--ink-3)">
-      area
-      <span id="wBytes" class="cursor-pointer font-semibold" style="color:var(--ink)">bytes</span>
-      <span style="color:var(--grid)">|</span>
-      <span id="wFiles" class="cursor-pointer" >files</span>
+    <span id="areaControl" class="inline-flex items-center gap-1 text-xs text-[var(--ink-2)]" role="group" aria-label="Tile area">
+      <span class="mr-0.5">Area</span>
+      <button type="button" id="wBytes" class="chip cursor-pointer text-[var(--ink-2)] bg-[var(--surface)] hover:border-black/25 hover:text-[var(--ink)] aria-pressed:bg-blue-600/10 aria-pressed:text-[var(--cat-code)] aria-pressed:border-blue-600/35 aria-pressed:font-semibold max-md:min-h-9" aria-pressed="true">Bytes</button>
+      <button type="button" id="wFiles" class="chip cursor-pointer text-[var(--ink-2)] bg-[var(--surface)] hover:border-black/25 hover:text-[var(--ink)] aria-pressed:bg-blue-600/10 aria-pressed:text-[var(--cat-code)] aria-pressed:border-blue-600/35 aria-pressed:font-semibold max-md:min-h-9" aria-pressed="false">Files</button>
     </span>
     <span id="exportBtn" class="chip cursor-pointer hover:border-black/20" data-title-tip="Download the map as PNG">
       <i class="ph ph-download-simple"></i>
@@ -167,13 +163,13 @@
       <div id="overlayMsg" class="absolute inset-0 hidden items-center justify-center flex-col gap-2 text-sm" style="color:var(--ink-3)"></div>
     </div>
 
-    <div id="rail" class="w-72 shrink-0 flex flex-col gap-2 min-h-0 max-md:hidden max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-40 max-md:w-[min(18rem,88%)] max-md:overflow-y-auto max-md:rounded-lg max-md:shadow-xl" data-slot="frame:rail-filter">
+    <div id="rail" class="invisible w-72 shrink-0 flex flex-col gap-2 min-h-0 max-md:hidden max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-40 max-md:w-[min(18rem,88%)] max-md:overflow-y-auto max-md:rounded-lg max-md:shadow-xl" data-slot="frame:rail-filter">
       <div id="viewPanel" class="hidden panel rounded-lg p-3">
         <div class="text-[11px] uppercase tracking-wider mb-2" style="color:var(--ink-3)">This view</div>
         <div id="viewStats" class="text-sm flex flex-col gap-1 num"></div>
       </div>
       <div class="panel rounded-lg p-3">
-        <div class="text-[11px] uppercase tracking-wider mb-2" style="color:var(--ink-3)">File types <span class="normal-case tracking-normal">(click to isolate)</span></div>
+        <div class="text-[11px] uppercase tracking-wider mb-2" style="color:var(--ink-3)">File types</div>
         <div id="typeRows" class="flex flex-col gap-0.5"></div>
       </div>
       <div class="panel rounded-lg p-3 grow min-h-0 flex flex-col">
@@ -256,6 +252,7 @@ const S = {
   repo: '', ref: '', defaultRef: '',
   source: 'github',  // 'github' | 'local' | 'constellation'
   localLabel: '',
+  snapshotAt: '',      // when the constellation snapshot was committed, once read
   constellation: null, // raw state/constellation-atlas.json payload
   constellationTab: 'map', // 'map' | 'hygiene'
   root: null,        // full tree root node
@@ -280,7 +277,6 @@ function setModeChrome(source) {
   const isConst = source === 'constellation';
   $('modeRepoBtn').setAttribute('aria-pressed', String(!isConst));
   $('modeConstBtn').setAttribute('aria-pressed', String(isConst));
-  $('pageTitle').textContent = isConst ? 'Constellation Atlas' : 'Repo Atlas';
   $('repoSelectorGroup').classList.toggle('hidden', isConst);
   if (!isConst) $('selStrip').classList.remove('hidden');
   $('constTabs').classList.toggle('hidden', !isConst);
@@ -466,11 +462,22 @@ const repoGhUrl = () =>
 
 const constBlobUrl = () => window.RepoAddress.github.blob(CONSTELLATION_STORE, CONSTELLATION_REF, CONSTELLATION_PATH);
 
+async function snapshotDate() {
+  try {
+    const [c] = await new window.GH({ token: window.TOKEN, repo: CONSTELLATION_STORE })
+      .req(`commits?sha=${CONSTELLATION_REF}&path=${encodeURIComponent(CONSTELLATION_PATH)}&per_page=1`, { quiet: true });
+    S.snapshotAt = c?.commit?.committer?.date || '';
+    if (S.source === 'constellation') renderStats();
+  } catch (e) { window.__note?.(e, { where: 'pages/repo-atlas.html', why: 'The snapshot shows no date' }); }
+}
+
 function renderStats() {
   const r = S.root;
   if (S.source === 'constellation') {
     const c = S.constellation;
-    const stamp = String(c?.latest_committed_at || '').slice(0, 10) || 'background';
+    // The snapshot holds no time of its own, so its date is that of the commit
+    // that wrote it (snapshotDate).
+    const stamp = S.snapshotAt ? 'taken ' + S.snapshotAt.slice(0, 10) : 'snapshot';
     const repoCount = c?.totals?.repo_count ?? r?.dirCount ?? 0;
     const fileCount = c?.totals?.file_count ?? r?.fileCount ?? 0;
     const headBytes = c?.totals?.head_bytes ?? r?.size ?? 0;
@@ -507,10 +514,12 @@ function renderViewStats() {
       const rem = totals.remote_only_count ?? 0;
       $('viewStats').innerHTML = `
         <div class="flex justify-between"><span class="text-[var(--ink-3)]">Scope</span><span class="text-[var(--ink)]">${esc(v.name)} (${v.dirCount} repos)</span></div>
-        <div class="flex justify-between"><span class="text-[var(--ink-3)]">HEAD</span><span class="text-[var(--ink)]">${fmtBytes(v.size)}</span></div>
-        <div class="flex justify-between"><span class="text-[var(--ink-3)]">Files</span><span class="text-[var(--ink)]">${v.fileCount.toLocaleString()}</span></div>
+        <div class="flex justify-between"><span class="text-[var(--ink-3)]">Files, unpacked</span><span class="text-[var(--ink)]">${fmtBytes(v.size)}</span></div>
+        <div class="flex justify-between"><span class="text-[var(--ink-3)]">File count</span><span class="text-[var(--ink)]">${v.fileCount.toLocaleString()}</span></div>
         <div class="flex justify-between"><span class="text-[var(--ink-3)]">Clones</span><span class="text-[var(--ink)]">${full} full · ${part} partial · ${rem} remote</span></div>
-        <div class="flex justify-between"><span class="text-[var(--ink-3)]">Past packs</span><span class="text-[var(--ink)]">${fmtBytes(totals.local_past_pack_bytes || 0)}</span></div>`;
+        <div class="mt-1.5 border-t border-[var(--hairline)] pt-1.5 text-[var(--ink-3)]">Packed, in ${(S.constellation?.repos || []).filter(r => r?.local_clone?.pack).length} of ${v.dirCount} repos</div>
+        <div class="flex justify-between"><span class="text-[var(--ink-3)]">HEAD</span><span class="text-[var(--ink)]">${fmtBytes(totals.local_head_pack_bytes || 0)}</span></div>
+        <div class="flex justify-between"><span class="text-[var(--ink-3)]">Past</span><span class="text-[var(--ink)]">${fmtBytes(totals.local_past_pack_bytes || 0)}</span></div>`;
       return;
     }
     if (v.isRepo) {
@@ -519,15 +528,16 @@ function renderViewStats() {
       const cloneKind = lc.present ? (lc.partial ? 'partial clone' : 'full clone') : 'remote-only';
       const pk = lc.pack;
       const packRow = pk
-        ? `<div class="flex justify-between"><span class="text-[var(--ink-3)]">History pack</span><span class="text-[var(--ink)]">${fmtBytes(pk.past_pack_bytes)} (${pk.history_ratio}x)</span></div>`
+        ? `<div class="flex justify-between"><span class="text-[var(--ink-3)]">Packed HEAD</span><span class="text-[var(--ink)]">${fmtBytes(pk.head_pack_bytes || 0)}</span></div>
+           <div class="flex justify-between"><span class="text-[var(--ink-3)]">Packed past</span><span class="text-[var(--ink)]">${fmtBytes(pk.past_pack_bytes)} <span class="text-[var(--ink-3)]">(${pk.history_ratio}x)</span></span></div>`
         : '';
       const pct = S.root && S.root.size ? fmtPct(v.size, S.root.size) : '—';
       const ghRepoUrl = window.RepoAddress.github.repo(v.fullName);
       $('viewStats').innerHTML = `
         <div class="flex justify-between"><span class="text-[var(--ink-3)]">Repo</span><span class="text-right break-all text-[var(--ink)]">${esc(v.fullName)} <a href="${esc(ghRepoUrl)}" target="_blank" rel="noopener" data-title-tip="Open repo on GitHub" class="text-[var(--ink-3)]"><i class="ph ph-arrow-square-out"></i></a></span></div>
         <div class="flex justify-between"><span class="text-[var(--ink-3)]">Kind</span><span class="text-[var(--ink)]">${esc(m.role || 'working')} · ${esc(m.visibility || '')}</span></div>
-        <div class="flex justify-between"><span class="text-[var(--ink-3)]">HEAD</span><span class="text-[var(--ink)]">${fmtBytes(v.size)} <span class="text-[var(--ink-3)]">(${pct})</span></span></div>
-        <div class="flex justify-between"><span class="text-[var(--ink-3)]">Files</span><span class="text-[var(--ink)]">${v.fileCount.toLocaleString()}</span></div>
+        <div class="flex justify-between"><span class="text-[var(--ink-3)]">Files, unpacked</span><span class="text-[var(--ink)]">${fmtBytes(v.size)} <span class="text-[var(--ink-3)]">(${pct})</span></span></div>
+        <div class="flex justify-between"><span class="text-[var(--ink-3)]">File count</span><span class="text-[var(--ink)]">${v.fileCount.toLocaleString()}</span></div>
         <div class="flex justify-between"><span class="text-[var(--ink-3)]">Clone</span><span class="text-[var(--ink)]">${esc(cloneKind)}</span></div>
         ${packRow}
         <button type="button" id="openLiveRepoBtn" class="chip mt-1.5 inline-flex items-center justify-center gap-1 cursor-pointer hover:border-black/20 text-[var(--ink)]">
@@ -549,7 +559,13 @@ function renderViewStats() {
 }
 
 function renderTypes() {
-  const totals = window.treemap.catTotals(S.viewRoot || { children: [] });
+  // A constellation tile is a folder coloured by its main type, so adding up
+  // tiles would give each folder's every byte to that type. The snapshot counts
+  // the types file by file, for the estate and for each repo; read those.
+  const tiles = window.treemap.catTotals(S.viewRoot || { children: [] });
+  const counted = S.source !== 'constellation' ? null
+    : S.viewRoot?.isConstellation ? S.constellation?.categories : S.viewRoot?.repoMeta?.categories;
+  const totals = counted ? Object.fromEntries(Object.entries(counted).filter(([, t]) => t.files || t.bytes)) : tiles;
   const byFiles = S.weightMode === 'files';
   const of = t => byFiles ? t.files : t.bytes;
   const all = byFiles ? S.viewRoot?.fileCount : S.viewRoot?.size;
@@ -557,20 +573,23 @@ function renderTypes() {
   const order = Object.keys(CATS).filter(k => totals[k]);
   $('typeRows').innerHTML = order.map(k => {
     const t = totals[k];
-    return `<div class="typerow ${S.catFilter && S.catFilter !== k ? 'off' : ''} px-1.5 py-1" data-cat="${k}">
-      <div class="flex items-center gap-2 text-sm">
+    // A type no tile is coloured by has nothing to isolate, so its row is no button.
+    const on = S.catFilter === k, live = !!tiles[k];
+    return `<${live ? `button type="button" aria-pressed="${on}"` : 'div'} class="typerow block w-full text-left ${live ? '' : '!cursor-default hover:!bg-transparent'} ${on ? 'bg-blue-600/10' : S.catFilter ? 'off' : ''} px-1.5 py-1 max-md:py-2" data-cat="${k}">
+      <span class="flex items-center gap-2 text-sm">
         <span class="inline-block w-2.5 h-2.5 rounded-sm shrink-0" style="background:${CATS[k].color}"></span>
-        <span style="color:var(--ink)">${CATS[k].label}</span>
+        <span class="text-[var(--ink)]">${CATS[k].label}</span>
+        ${on ? '<i class="ph-fill ph-funnel text-[var(--cat-code)]"></i>' : ''}
         <span class="grow"></span>
-        <span class="num" style="color:var(--ink-2)">${byFiles ? t.files.toLocaleString() : fmtBytes(t.bytes)}</span>
-        <span class="num w-14 text-right" style="color:var(--ink-3)">${fmtPct(of(t), all)}</span>
-      </div>
-      <div class="mt-1 h-1 rounded-full" style="background:var(--grid)">
-        <div class="h-1 rounded-full" style="width:${Math.max(2, 100 * of(t) / max)}%;background:${CATS[k].color}"></div>
-      </div>
-    </div>`;
+        <span class="num text-[var(--ink-2)]">${byFiles ? t.files.toLocaleString() : fmtBytes(t.bytes)}</span>
+        <span class="num w-14 text-right text-[var(--ink-3)]">${fmtPct(of(t), all)}</span>
+      </span>
+      <span class="mt-1 block h-1 rounded-full bg-[var(--grid)]">
+        <span class="block h-1 rounded-full" style="width:${Math.max(2, 100 * of(t) / max)}%;background:${CATS[k].color}"></span>
+      </span>
+    </${live ? 'button' : 'div'}>`;
   }).join('') || `<div class="text-xs" style="color:var(--ink-3)">no files</div>`;
-  $('typeRows').querySelectorAll('.typerow').forEach(el => {
+  $('typeRows').querySelectorAll('button.typerow').forEach(el => {
     el.onclick = () => {
       S.catFilter = S.catFilter === el.dataset.cat ? null : el.dataset.cat;
       refresh();
@@ -716,6 +735,7 @@ function renderMatchChip() {
 }
 
 function refresh() {
+  $('rail').classList.toggle('invisible', !S.root);   // no headings over an empty rail
   S.matchCount = (S.search || S.catFilter) && S.viewRoot ? countMatches(S.viewRoot) : 0;
   buildScene();
   renderCrumbs();
@@ -781,10 +801,8 @@ $('railBtn').onclick = () => {
 };
 function setWeightMode(m) {
   S.weightMode = m;
-  $('wBytes').style.color = m === 'bytes' ? 'var(--ink)' : 'var(--ink-3)';
-  $('wBytes').classList.toggle('font-semibold', m === 'bytes');
-  $('wFiles').style.color = m === 'files' ? 'var(--ink)' : 'var(--ink-3)';
-  $('wFiles').classList.toggle('font-semibold', m === 'files');
+  $('wBytes').setAttribute('aria-pressed', String(m === 'bytes'));
+  $('wFiles').setAttribute('aria-pressed', String(m === 'files'));
   refresh();
 }
 $('wBytes').onclick = () => setWeightMode('bytes');
@@ -977,6 +995,16 @@ $('mapWrap').addEventListener('drop', async ev => {
   }
 });
 
+// What a failed private read offers: the token form where none is stored, else
+// the file or repo itself, whose GitHub page settles whether it is there.
+const hasToken = () => Boolean(window.TOKEN && window.TOKEN !== '🎟️GitHubToken');
+function readFailed(title, address, what) {
+  overlay(`<i class="ph ph-key text-2xl"></i><div class="text-base text-[var(--ink)]">${esc(title)}</div>`
+    + (hasToken() ? `<a class="chip inline-flex items-center gap-1 text-sm text-[var(--ink)] hover:border-black/20" target="_blank" rel="noopener" href="${esc(address)}"><i class="ph ph-github-logo"></i>${esc(what)}</a>`
+      : `<button type="button" id="signIn" class="chip inline-flex min-h-9 items-center gap-1 px-3 text-sm cursor-pointer text-[var(--cat-code)] border-blue-600/35 bg-blue-600/10"><i class="ph ph-sign-in"></i>Sign in</button>`));
+  if ($('signIn')) $('signIn').onclick = () => window.ghAuth.prompt('A token that reads ' + what);
+}
+
 async function loadRepo(repo, ref, deepPath) {
   if (!repo || !repo.includes('/')) return overlay(`<i class="ph ph-warning text-xl"></i><div>Enter a repo as <b>owner/name</b></div>`);
   setModeChrome('github');
@@ -1004,9 +1032,11 @@ async function loadRepo(repo, ref, deepPath) {
     refresh();
   } catch (e) {
     console.error('loadRepo:', e);
-    const hint = e?.status === 403
-      ? 'Rate-limited. Paste a token into localStorage.ghToken to raise the limit.'
-      : e?.status === 404 ? 'Repo or ref not found (private repos need a token).' : (e?.message || e);
+    $('rail').classList.add('invisible');
+    if (e?.status === 403 || e?.status === 404) {
+      return readFailed(e.status === 403 ? 'GitHub refused: rate limit or access' : 'Repo or ref not found', window.RepoAddress.github.repo(repo), repo);
+    }
+    const hint = e?.message || e;
     overlay(`<i class="ph ph-warning text-2xl"></i><div class="max-w-sm text-center">${esc(String(hint))}</div>`);
   }
 }
@@ -1057,7 +1087,7 @@ function renderHygiene() {
     <div class="panel rounded-lg p-3">
       <div class="flex items-center justify-between gap-2 mb-2">
         <div class="text-xs font-semibold uppercase tracking-wider text-[var(--ink)]">Packfile history weight</div>
-        <span class="text-sm num text-[var(--ink-3)]">${fmtBytes(totals.local_past_pack_bytes || 0)} past · ${fmtBytes(totals.local_head_pack_bytes || 0)} HEAD · ${totals.local_full_clone_count || 0} full clones</span>
+        <span class="text-sm num text-[var(--ink-3)]">${fmtBytes(totals.local_past_pack_bytes || 0)} past · ${fmtBytes(totals.local_head_pack_bytes || 0)} HEAD, packed · ${packRepos.length} of ${totals.repo_count || repos.length} repos</span>
       </div>
       <div class="${wrapCls}" tabindex="0" role="region" aria-label="Packfile history weight">
         <table class="${tblCls}">
@@ -1193,6 +1223,7 @@ async function loadConstellation(prefetchedPayload, opts = {}) {
       }
       const reg = new window.GH({ token: window.TOKEN, repo: CONSTELLATION_STORE, ref: CONSTELLATION_REF });
       payload = JSON.parse((await reg.get(CONSTELLATION_PATH)).text);
+      snapshotDate();
     }
     S.constellation = payload;
     S.root = window.treemap.buildConstellationTree(payload);
@@ -1203,12 +1234,13 @@ async function loadConstellation(prefetchedPayload, opts = {}) {
     refresh();
   } catch (e) {
     console.error('loadConstellation:', e);
-    const hint = e?.status === 401 || e?.status === 404
-      ? 'Constellation snapshot lives in private mehrlander/web-tools-private@background. Sign in to Web Tools or store a token in localStorage.ghToken.'
-      : (e?.message || e);
     S.constellation = null; S.root = null; S.viewRoot = null;
     renderStats();
-    overlay(`<i class="ph ph-key text-2xl"></i><div class="max-w-sm text-center">${esc(String(hint))}</div>`);
+    $('rail').classList.add('invisible');
+    if (e?.status === 401 || e?.status === 404) {
+      return readFailed(hasToken() ? 'Snapshot not found' : 'Constellation snapshot', constBlobUrl(), CONSTELLATION_STORE + '@' + CONSTELLATION_REF);
+    }
+    overlay(`<i class="ph ph-warning text-2xl"></i><div class="max-w-sm text-center">${esc(String(e?.message || e))}</div>`);
   }
 }
 
@@ -1264,8 +1296,7 @@ window.__atlas = {
   if (param('area') === 'files') setWeightMode('files');
   const mode = param('mode');
   const repoParam = param('repo');
-  const hasToken = Boolean(window.TOKEN && window.TOKEN !== '🎟️GitHubToken');
-  if (mode === 'constellation' || (mode !== 'repo' && !repoParam && hasToken)) {
+  if (mode === 'constellation' || (mode !== 'repo' && !repoParam && hasToken())) {
     await loadConstellation(null, { path: param('path'), tab: param('tab') || 'map' });
   } else {
     await loadRepo(repoParam || 'mehrlander/web-tools', param('ref'), param('path'));

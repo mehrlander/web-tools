@@ -36,8 +36,8 @@
   run's pictures as a deck, full size. A payload's shared input leads the list
   and the strip as a card of its own.
 
-  As a lineup, where every run took the same assignments (its outputs share
-  their ids across runs), a row of pills under the header picks one, whose
+  With shared assignments, where every run took the same ones (its outputs
+  share their ids across runs), a row of pills under the header picks one, whose
   question is the header's subtitle, and every card draws that assignment:
   tabs for its picture, sized to fit, its text as Markdown, and the run's
   input for it, over a footer with the output's flair, verdict and note. A
@@ -86,18 +86,18 @@
       tags: [{ tag: 'like', label: 'like', icon: 'ph-thumbs-up' }, { tag: 'dislike', label: 'dislike', icon: 'ph-thumbs-down' }],
       runs: [
         run('rules-1-2', 'House style, rules 1 and 2', [
-          ['r1', 'Rule 1', 'No stat cards. A row of tiles, each a label over a big number, spends the page\'s best space on figures with no comparison, baseline, denominator, or movement. Show a count with the content or controls that give it context.'],
-          ['r2', 'Rule 2', 'No explanatory prose. GitHub doesn\'t explain and neither should we. Use structure, labels, and controls to show relationships.'],
+          ['r1', 'Rule 1', 'No stat cards. A row of cards, each a label over a big number, spends the page\'s best space on figures with no comparison, baseline, denominator, or movement. Show a count with the content or controls that give it context. Filter pills can be especially effective to associate counts with the categories and units that they speak to.'],
+          ['r2', 'Rule 2', 'No explanatory prose. GitHub doesn\'t explain and neither should we. Use structure, labels, and controls to show relationships: a range control starting at 2015 says the data starts in 2015.'],
         ], [
           ['r1.1', 'r1', 'No stat cards.', 'dislike', 'stat cards'],
           ['r1.2', 'r1', 'Show a count with the content or controls that give it context.', 'like', 'counts shown with their context'],
           ['r2.1', 'r2', 'GitHub doesn\'t explain and neither should we.', 'like', 'GitHub\'s way of explaining'],
         ]),
         run('rules-9-15', 'House style, rules 9 and 15', [
-          ['r9', 'Rule 9', 'Use color to communicate. Color carries information, not decoration. Where most items are ordinary, leave them neutral and color the ones that differ.'],
-          ['r15', 'Rule 15', 'Keep the layout stable. Reserve space for scrollbars and content of varying lengths.'],
+          ['r9', 'Rule 9', 'Use color to communicate. Assign color by semantic role. In a comparison, keep each side\'s color the same in every view. Leave ordinary items neutral, so the ones that differ stand out.'],
+          ['r15', 'Rule 15', 'Keep the layout stable. Reserve space for scrollbars and content of varying lengths. For counters, use tabular-nums and reserve room for extra digits. Keep repeated card controls in one place: the header, or a footer on the card\'s bottom edge.'],
         ], [
-          ['r9.1', 'r9', 'Color carries information, not decoration.', 'like', 'color that carries information'],
+          ['r9.1', 'r9', 'Assign color by semantic role.', 'like', 'color assigned by role'],
           ['r15.1', 'r15', 'Keep the layout stable.', 'like', 'a layout that holds still'],
         ]),
       ],
@@ -130,7 +130,8 @@
   // between the caps under it and the line over it. The input pane's leading
   // (INPUT) and the gap between turns (TURN.gap) leave it that room, in the
   // strip and in the deck.
-  const BADGE = 'grid h-3.5 min-w-3.5 cursor-pointer place-items-center rounded-full border px-[2px] font-mono text-[11px] leading-none font-semibold tabular-nums';
+  // Its tap area reaches past it, over the words it stands by.
+  const BADGE = 'relative before:absolute before:-inset-x-2 before:-inset-y-3 grid h-3.5 min-w-3.5 cursor-pointer place-items-center rounded-full border px-[2px] font-mono text-[11px] leading-none font-semibold tabular-nums';
   const DISCS = 'absolute -top-[9px] -left-[9px] flex gap-px select-none';
   const INPUT = { strip: 'leading-7.5', deck: 'leading-8.5' };
   // A turn: its label's number, bold in the folds' grey at three quarters of
@@ -141,6 +142,10 @@
   // in place.
   // A turn's tag: the number its label ends with, else the whole label.
   const turnNo = b => (b.label || b.id).match(/(\d+)$/)?.[1] ?? (b.label || b.id);
+  // An output resting on passages is lettered, since its passages' turns are
+  // numbered; a version keeps its number.
+  const letter = j => (j > 25 ? String.fromCharCode(96 + Math.floor(j / 26)) : '') + String.fromCharCode(97 + j % 26);
+  const markOf = (r, o) => P.versions ? r.outputs.indexOf(o) + 1 : letter(r.outputs.indexOf(o));
   const TURN = {
     gap: 'space-y-2',
     badge: 'inline-block relative -top-[0.18em] mr-1.5 text-[0.75em] font-bold tabular-nums text-base-content/80',
@@ -208,8 +213,8 @@
       // rest are quiet.
       r.loud = new Set(r.outputs.flatMap(o => (o.anchors || (o.anchor ? [o.anchor] : [])).map(a => a.block)));
     }
-    // A lineup: as versions, every run holds the same outputs by id, each an
-    // assignment every run took. Named by its id, asked by its title.
+    // Shared assignments: as versions, every run holds the same outputs by id,
+    // each an assignment every run took. Named by its id, asked by its title.
     const sig = r => r.outputs.map(o => o.id).sort().join('\n');
     p.assignments = p.versions && p.runs.length > 1 && p.runs[0].outputs.length > 1 && p.runs.every(r => sig(r) === sig(p.runs[0]))
       ? p.runs[0].outputs.map(o => ({ id: o.id, title: o.title || o.id, label: o.id.replace(/[-_]+/g, ' ').replace(/^./, c => c.toUpperCase()) }))
@@ -293,9 +298,9 @@
     data-title-tip="${esc(g.label || g.id)}" aria-label="${esc(g.label || g.id)}"></i>`;
   const runOf = id => P.runs.find(r => r.id === id);
   const sharedName = () => ORIG ? ORIG.label || 'Original' : 'Shared input';
-  // The lineup's open assignment, from #asg= or the first.
-  const LINEUP = P?.assignments || null;
-  let A = LINEUP && (LINEUP.find(a => a.id === window.UrlParams.get('asg')) || LINEUP[0]);
+  // The open one of the shared assignments, from #asg= or the first.
+  const ASSIGNED = P?.assignments || null;
+  let A = ASSIGNED && (ASSIGNED.find(a => a.id === window.UrlParams.get('asg')) || ASSIGNED[0]);
   const outOf = (run, out) => runOf(run)?.outputs.find(o => o.id === out) || null;
   const tone = v => TONE[P.verdictOf[v]?.tone] || TONE.neutral;
   // A badge's colours: primary on the card's own output, as its tab and the
@@ -325,12 +330,12 @@
   function rowHTML(r) {
     if (r === SHARED) return `<div role="option" tabindex="-1" data-run="${SHARED}" aria-selected="false"
       class="flex min-h-9 cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-0.5 outline-none hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-selected:bg-primary/10">
-      <i class="ph ph-file-text shrink-0 text-base-content/60"></i><span class="min-w-0 flex-1 truncate font-medium" data-title-tip="${esc(ORIG ? 'The text every version starts from' : P.source.blocks.map(b => b.label || b.id).join(' · '))}">${esc(sharedName())}</span>${TEXTLINE && P.baseline ? pinHTML('') : ''}</div>`;
+      <i class="ph ph-file-text shrink-0 text-base-content/60"></i><span class="min-w-0 flex-1 truncate font-medium" data-title-tip="${esc(ORIG ? 'The text every version starts from' : P.source.blocks.map(b => b.label || b.id).join(' · '))}">${esc(sharedName())}</span>${TEXTS && P.baseline ? pinHTML('') : ''}</div>`;
     const g = P.groupOf[r.group];
     const tip = [r.title, g?.label, r.meta, r.model].filter(Boolean).join(' · ');
     return `<div role="option" tabindex="-1" data-run="${esc(r.id)}" aria-selected="false"
       class="flex min-h-9 cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-0.5 outline-none hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-selected:bg-primary/10">
-      ${g ? groupIcon(g, 'shrink-0') : ''}<span class="min-w-0 flex-1 truncate font-medium" data-title-tip="${esc(tip)}">${esc(r.title)}</span><span data-ls-tabs></span>${TEXTLINE ? pinHTML(r.id) : ''}</div>`;
+      ${g ? groupIcon(g, 'shrink-0') : ''}<span class="min-w-0 flex-1 truncate font-medium" data-title-tip="${esc(tip)}">${esc(r.title)}</span><span data-ls-tabs></span>${TEXTS ? pinHTML(r.id) : ''}</div>`;
   }
 
   // The tag starts the statement's first line, so a narrow panel's wrapped
@@ -347,7 +352,7 @@
   // A passage's tip: its outputs' numbers, stances and first words.
   const opening = s => s.length > 72 ? s.slice(0, 72).replace(/\s+\S*$/, '') + '…' : s;
   function tipOf(r, on) {
-    const name = o => [r.outputs.indexOf(o) + 1, o.tag && (P.tagOf[o.tag]?.label || o.tag)].filter(Boolean).join(' · ');
+    const name = o => [markOf(r, o), o.tag && (P.tagOf[o.tag]?.label || o.tag)].filter(Boolean).join(' · ');
     if (on.length === 1) return ` data-title-tip-lead="Output ${esc(name(on[0]))}" data-title-tip="${esc(opening(on[0].text))}"`;
     return ` data-title-tip="${esc(on.map(o => `${name(o)}: ${opening(o.text)}`).join('\n'))}"`;
   }
@@ -367,6 +372,7 @@
           class="btn btn-sm join-item gap-1 ${P.versions ? 'px-1.5' : 'px-2.5'} ${on ? tone(v.verdict).btn : 'border-base-300 bg-base-100 font-normal'}">${v.icon ? `<i class="ph ${esc(v.icon)}"></i>` : ''}${esc(v.label || v.verdict)}</button>`;
       }).join('')}</div>` : ''}
       <input data-note value="${esc(s.note)}" placeholder="Note" aria-label="Note" class="input input-sm min-w-0 flex-1 basis-40 max-sm:text-base">
+      ${under ? '<span class="w-16 flex-none" aria-hidden="true"></span>' : ''}
     </div>`;
   }
 
@@ -392,7 +398,7 @@
       const hue = hueOf(pick.find(s => s.role === role).o);
       const top = mine && first.block === b.id && first.at[0] === a;
       const nums = spans.filter(s => s.at[0] === a).map(({ o, role }) =>
-        `<span data-badge="${esc(o.id)}" data-role="${role}" class="${BADGE} ${badgeTone(r.id, o.id, o === own, role)}">${r.outputs.indexOf(o) + 1}</span>`).join('');
+        `<span data-badge="${esc(o.id)}" data-role="${role}" class="${BADGE} ${badgeTone(r.id, o.id, o === own, role)}">${markOf(r, o)}</span>`).join('');
       h += `<mark data-run="${esc(r.id)}" data-outs="${esc(on.map(o => o.id).join(' '))}"${mine ? ' data-cur' : ''}${top ? ' data-first' : ''}${tipOf(r, on)} tabindex="-1"`
         + ` class="${!mine || on.length > 1 ? 'cursor-pointer ' : ''}relative ${role === 'again' ? '' : 'rounded-sm '}text-inherit box-decoration-clone ${fillOf(mine, role, hue)}">${nums && `<span class="${DISCS}">${nums}</span>`}${t}</mark>`;
     }
@@ -406,7 +412,7 @@
   // (under) the controls stand beside the words when there is room.
   function outHTML(r, o, big, under) {
     const num = `<span class="mr-1.5 inline-flex shrink-0 align-[0.1em] @lg:mr-0 @lg:h-[1lh] @lg:items-center">`
-      + `<span class="badge badge-primary badge-sm px-1.5 font-mono font-medium tabular-nums">${r.outputs.indexOf(o) + 1}</span></span>`;
+      + `<span class="badge badge-primary badge-sm px-1.5 font-mono font-medium tabular-nums">${markOf(r, o)}</span></span>`;
     return `<div data-item="${esc(keyOf(r.id, o.id))}" data-out="${esc(o.id)}" class="flex flex-col gap-2 ${under ? '@3xl:flex-row @3xl:items-start @3xl:gap-4' : ''}">
         <div data-words class="max-h-[4lh] min-w-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] data-more:mask-b-from-75% ${under ? '@3xl:flex-1' : 'max-sm:max-h-[6lh]'}">
           <p class="font-semibold @lg:flex @lg:items-start @lg:gap-2">${num}${tagHTML(o, big)}<span class="@lg:min-w-0">${esc(o.text)}${o.note
@@ -493,7 +499,7 @@
   // tall one capped so its words stay near; in the deck (full) at the
   // slide's width, uncapped.
   function pictureHTML(r, o, full) {
-    const p = o.picture, alt = esc(`${o.title || 'Output ' + (r.outputs.indexOf(o) + 1)}: ${r.title}`);
+    const p = o.picture, alt = esc(`${o.title || 'Output ' + markOf(r, o)}: ${r.title}`);
     if (!p) return '';
     const body = p.src
       ? `<img src="${esc(p.src)}" alt="${alt}" class="block h-auto w-full ${full ? '' : 'max-h-[70dvh] object-contain'}">`
@@ -553,7 +559,7 @@
     }
   }
 
-  // ── the lineup ──────────────────────────────────────────────────────────
+  // ── shared assignments ──────────────────────────────────────────────────
   // A text as Markdown, through the Guide Renderer, its HTML cleaned as a
   // sketch's is; plain text where marked did not load.
   const md = new Map();
@@ -567,7 +573,7 @@
   };
   // A block belongs to the assignment its id names as a word, else to all.
   const word = id => new RegExp('(^|[^a-z0-9])' + id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)', 'i');
-  const blocksFor = bs => bs.filter(b => { const a = LINEUP.find(x => word(x.id).test(b.id)); return !a || a === A; });
+  const blocksFor = bs => bs.filter(b => { const a = ASSIGNED.find(x => word(x.id).test(b.id)); return !a || a === A; });
   const mdBlocksHTML = bs => bs.map(b => `<section class="rounded-lg bg-base-300/40 px-3.5 py-2.5">
         <p class="text-xs font-medium text-base-content/60">${esc(b.label || b.id)}</p>${mdHTML(b.text)}</section>`).join('');
   const paneScroll = (big, inner) => `<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2.5 [scrollbar-gutter:stable] ${big ? 'text-xl leading-8' : 'text-base leading-7 lg:text-lg lg:leading-8'}">
@@ -577,16 +583,16 @@
   const ATABS = [{ id: 'diagram', label: 'Diagram', icon: 'ph-image' }, { id: 'report', label: 'Report', icon: 'ph-article' }, { id: 'input', label: 'Input', icon: 'ph-file-text' }];
   let atab = 'diagram';
 
-  // A text lineup: every output is words, with no picture. Its versions
+  // Text assignments: every output is words, with no picture. Their versions
   // (a 20- and a 50-word one, say) are tabs in each run's row, so one swipe
   // walks every version of every run; by author, a run's card holds all of
   // its versions in order instead.
-  const TEXTLINE = !!LINEUP && P.runs.every(r => r.outputs.every(o => !o.picture));
+  const TEXTS = !!ASSIGNED && P.runs.every(r => r.outputs.every(o => !o.picture));
   let MODE = 'versions';
   // The block every version starts from: a row and a card like the others.
-  const ORIG = (TEXTLINE && P.source?.blocks?.find(b => b.id === P.baseline)) || null;
+  const ORIG = (TEXTS && P.source?.blocks?.find(b => b.id === P.baseline)) || null;
   // Whether the background shows: open where there is room for it, or on #how=1.
-  const HASHOW = TEXTLINE && !!(P.method || P.source?.blocks?.some(b => b !== ORIG));
+  const HASHOW = TEXTS && !!(P.method || P.source?.blocks?.some(b => b !== ORIG));
   let HOW = HASHOW && (window.UrlParams.get('how') === '1' || matchMedia('(min-width: 64rem) and (min-height: 50rem)').matches);
   // One reading for every change container, set over the list: md-diff's
   // three stops, old (the baseline), inline (marked) and new (the version).
@@ -614,7 +620,7 @@
   // baseline, the container the documentation views use (old, both and new,
   // a swipe apart); the baseline itself, and a run with none, plain.
   const changeHTML = (r, o) => `<div data-change="${esc(r.id)}|${esc(o.id)}">${mdHTML(o.text)}</div>`;
-  // A text lineup's card: one version, or by author every version in order,
+  // A card of text assignments: one version, or by author every version in order,
   // each over its note.
   function textCardHTML(r, out, big) {
     if (MODE === 'authors') return `<div data-arun="${esc(r.id)}"${big ? ' data-big' : ''} class="flex h-full min-h-0 flex-col">${paneScroll(big, r.outputs.map(o =>
@@ -693,9 +699,8 @@
       <div data-sheet class="mt-2 border-t border-base-200 pt-2 text-sm"><span class="loading loading-dots loading-md text-base-content/40"></span></div>`;
     voiceTip.classList.remove('hidden');
     voiceTip.scrollTop = 0;
-    // Under the whole roster, not the pill, so the other pills stay in reach;
-    // the edge clears the FAB's bar along the foot of the page.
-    const fit = () => PanelTip.place((({ left, right }, { top, bottom }) => ({ left, right, top, bottom }))(btn.getBoundingClientRect(), btn.parentElement.getBoundingClientRect()), voiceTip, { width: 360, maxHeight: innerHeight * 0.6, gutter: 8, edge: 36, apply: true });
+    // Under the whole roster, not the pill, so the other pills stay in reach.
+    const fit = () => PanelTip.place((({ left, right }, { top, bottom }) => ({ left, right, top, bottom }))(btn.getBoundingClientRect(), btn.parentElement.getBoundingClientRect()), voiceTip, { width: 360, maxHeight: innerHeight * 0.6, gutter: 8, apply: true });
     const fill = html => { if (voiceOf !== r.id) return; voiceTip.querySelector('[data-sheet]').innerHTML = html; fit(); };
     fit();
     sheetText(r.sheet).then(t => fill(mdHTML(t.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^\s*# .*\n/, ''))), e => fill(sheetErr(r, e)));
@@ -806,11 +811,11 @@
       aria-label="How the versions were made: ${n} agents in ${gs.length} groups; instructions, the ${esc(lower(m.inputs?.[0]) || 'original')} and an order go in a folder, the folder to one agent alone, and two versions come out">
       ${box}${steps}${para}${slip}${arrow(186, 80, 7, true)}${folder}${arrow(207, 109, 11)}${silo}${arrow(257, 109, 11)}${bars}</svg></figure>`;
   }
-  // A text lineup's background, over the list behind its own button: the
+  // The background of text assignments, over the list behind its own button: the
   // diagram, the roster (each name drops its writer's panel) and the prompt.
   function paintMethod() {
     const el = $('method');
-    if (!el || !TEXTLINE) return;
+    if (!el || !TEXTS) return;
     const rest = (P.source?.blocks || []).filter(b => b !== ORIG);
     el.classList.toggle('hidden', !HOW);
     el.classList.toggle('grid', HOW);
@@ -834,7 +839,7 @@
   // whose tips name them, and its note; one row once there is room.
   function footHTML(r, o, inline) {
     const s = stateOf(keyOf(r.id, o.id)), flair = flairHTML(o);
-    return `<div data-item="${esc(keyOf(r.id, o.id))}" data-out="${esc(o.id)}" class="@container flex-none ${inline ? 'pt-1 pb-2' : 'border-t border-base-200 px-3 pt-1.5 pb-6'}">
+    return `<div data-item="${esc(keyOf(r.id, o.id))}" data-out="${esc(o.id)}" class="@container flex-none ${inline ? 'pt-1 pb-2' : 'border-t border-base-200 px-3 py-1.5'}">
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
       ${r.sheet && !inline ? `<button type="button" data-voice="${esc(r.id)}" aria-label="Voice sheet" data-title-tip="The voice sheet ${esc(r.title)}'s agent read"
         class="btn btn-ghost btn-xs pointer-coarse:btn-sm btn-square shrink-0"><i class="ph ph-identification-card text-base"></i></button>` : ''}
@@ -867,7 +872,7 @@
   };
   // A run's card for the open assignment: one pane over the footer; the
   // shared input is its blocks for the assignment.
-  function lineupHTML(r, big) {
+  function assignedHTML(r, big) {
     if (!r && ORIG) return `<div data-arun="${SHARED}"${big ? ' data-big' : ''} class="flex h-full min-h-0 flex-col">${paneScroll(big, mdHTML(ORIG.text))}</div>`;
     if (!r) return `<div data-arun="${SHARED}"${big ? ' data-big' : ''} class="flex h-full min-h-0 flex-col">${paneScroll(big, methodHTML(P.method) + mdBlocksHTML(blocksFor(P.source.blocks)))}</div>`;
     const { o, bs, on } = tabsOf(r);
@@ -877,26 +882,26 @@
       : on === 'input' ? paneScroll(big, mdBlocksHTML(bs)) : '<div class="flex-1"></div>';
     return `<div data-arun="${esc(r.id)}"${big ? ' data-big' : ''} class="flex h-full min-h-0 flex-col">${bar}${pane}${footHTML(r, o)}</div>`;
   }
-  // Every card showing a lineup drawn again, after a tab or an assignment
+  // Every card showing an assignment drawn again, after a tab or an assignment
   // changed.
-  const redrawLineup = () => {
+  const redrawAssigned = () => {
     for (const c of document.querySelectorAll('[data-arun]')) {
       const id = c.dataset.arun, el = c.parentElement;
-      el.innerHTML = TEXTLINE && runOf(id) ? textCardHTML(runOf(id), c.dataset.aout, c.hasAttribute('data-big')) : lineupHTML(runOf(id), c.hasAttribute('data-big'));
+      el.innerHTML = TEXTS && runOf(id) ? textCardHTML(runOf(id), c.dataset.aout, c.hasAttribute('data-big')) : assignedHTML(runOf(id), c.hasAttribute('data-big'));
       hydrate(el);
     }
   };
   // The assignments as pills, one line that scrolls sideways (rule 4).
   function paintFilter() {
     const f = $('filter');
-    if (!f || !LINEUP) return;
+    if (!f || !ASSIGNED) return;
     f.classList.replace('hidden', 'flex');
     const groups = P.groups?.length ? `<div class="flex min-w-0 shrink-0 gap-1" role="group" aria-label="Groups">${P.groups.map(g => {
         const on = GROUPS.has(g.id);
         return `<button type="button" data-grp="${esc(g.id)}" aria-pressed="${on}" aria-label="${esc(g.label || g.id)}" data-title-tip="${esc((on ? 'Showing ' : 'Show only ') + (g.label || g.id))}"
           class="btn btn-xs btn-square pointer-coarse:btn-sm ${on ? 'border-base-content/40 bg-base-300' : 'btn-ghost'}">${groupIcon(g, 'text-base')}</button>`;
       }).join('')}</div>` : '';
-    if (TEXTLINE) {
+    if (TEXTS) {
       f.innerHTML = `<div class="join shrink-0" role="radiogroup" aria-label="Cards">${[['versions', 'By version', 'ph-cards'], ['authors', 'By author', 'ph-user-list']].map(([m, label, icon]) =>
         `<button type="button" role="radio" data-mode="${m}" aria-checked="${MODE === m}" class="btn btn-xs pointer-coarse:btn-sm join-item gap-1 ${MODE === m ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}"><i class="ph ${icon}"></i>${label}</button>`).join('')}</div>
       <div class="join shrink-0" role="radiogroup" aria-label="Reading">${READINGS.map(([id, label], i) =>
@@ -908,18 +913,18 @@
     }
     f.innerHTML = `<span class="shrink-0 text-xs font-medium text-base-content/60">Subject</span>
       <div class="flex min-w-0 gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Subject">
-      ${LINEUP.map(a => `<button type="button" role="radio" data-asg="${esc(a.id)}" aria-checked="${a === A}" data-title-tip="${esc(a.title)}"
+      ${ASSIGNED.map(a => `<button type="button" role="radio" data-asg="${esc(a.id)}" aria-checked="${a === A}" data-title-tip="${esc(a.title)}"
         class="btn btn-xs shrink-0 rounded-full px-2.5 ${a === A ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}">${esc(a.label)}</button>`).join('')}</div>
       ${groups}`;
   }
 
   // Every run's pictures as one deck, run by run, at the one tapped, each
-  // over its words; over an open deck it is a level down. In a lineup, the
-  // open assignment's pictures alone.
+  // over its words; over an open deck it is a level down. With shared assignments,
+  // the open assignment's pictures alone.
   function openPictures(key) {
     const all = P.runs.flatMap(r => r.outputs.filter(o => o.picture && (!A || o.id === A.id)).map(o => ({ r, o })));
     const start = Math.max(0, all.findIndex(x => keyOf(x.r.id, x.o.id) === key));
-    const named = ({ r, o }) => ({ title: r.title, subtitle: o.title || 'Output ' + (r.outputs.indexOf(o) + 1) });
+    const named = ({ r, o }) => ({ title: r.title, subtitle: o.title || 'Output ' + markOf(r, o) });
     const top = swipeDeck.top();
     const opts = {
       count: all.length, start, ...named(all[start]), icon: 'ph-image', innerClass: 'w-full min-w-0',
@@ -935,7 +940,7 @@
 
   // A card already showing the run keeps its input where it was and glides.
   function fill(el, r, o, big) {
-    if (LINEUP) { el.innerHTML = TEXTLINE && r ? textCardHTML(r, o?.id, big) : lineupHTML(r, big); hydrate(el); return; }
+    if (ASSIGNED) { el.innerHTML = TEXTS && r ? textCardHTML(r, o?.id, big) : assignedHTML(r, big); hydrate(el); return; }
     if (P.versions) { el.innerHTML = r ? versionsHTML(r, big) : scrollHTML(SHARED, big, blocksHTML(P.source.blocks)); return; }
     const was = el.querySelector(':scope > [data-scope]');
     const y = was?.dataset.scope === r.id ? was.querySelector('[data-pane="in"]').scrollTop : null;
@@ -1019,16 +1024,26 @@
     paintHead();
   }
 
+  const entriesOf = keys => {
+    const at = new Date().toISOString();
+    return keys.map(k => {
+      const [run, output] = k.split('|'), s = cur.get(k);
+      return { at: s.at || at, run, output, verdict: s.verdict || null, note: (s.note || '').trim() };
+    });
+  };
+  // Where the payload names no answers file, the lines that would be saved.
+  async function copyAnswers() {
+    S.copied = await window.copy.text(entriesOf(dirtyKeys()).map(e => JSON.stringify(e)).join('\n') + '\n');
+    paintHead();
+    setTimeout(() => { S.copied = false; paintHead(); }, 1500);
+  }
+
   async function save() {
     const keys = dirtyKeys();
     if (!keys.length || !S.target || S.saving) return;
     S.saving = true; S.saveErr = ''; paintHead();
     try {
-      const at = new Date().toISOString();
-      const entries = keys.map(k => {
-        const [run, output] = k.split('|'), s = cur.get(k);
-        return { at: s.at || at, run, output, verdict: s.verdict || null, note: (s.note || '').trim() };
-      });
+      const entries = entriesOf(keys);
       await window.CallAnswer.postAnswer({ repo: S.target.repo, ref: S.target.ref || 'main', path: S.target.path, entries });
       for (const k of keys) saved.set(k, { verdict: cur.get(k).verdict || '', note: (cur.get(k).note || '').trim() });
       S.savedAt = Date.now(); S.savedN = keys.length;
@@ -1044,7 +1059,6 @@
     if (!P) { head.innerHTML = `<h1 class="text-lg font-semibold">Inspection</h1>`; return; }
     const n = dirtyKeys().length;
     const status = S.saveErr ? `<span class="min-w-0 truncate text-sm text-error" data-title-tip="${esc(S.saveErr)}">${esc(S.saveErr)}</span>`
-      : !S.target ? `<span class="text-sm text-base-content/60">Kept in this browser</span>`
       : S.savedAt && !n ? `<span class="text-sm text-base-content/60">Saved ${S.savedN} · ${window.GH.ago(S.savedAt)}</span>` : '';
     head.innerHTML = `
       <div class="flex min-w-0 flex-1 items-center gap-2">
@@ -1053,16 +1067,18 @@
       </div>
       <div class="flex min-w-0 items-center gap-2">${status}
         ${S.target ? `<button type="button" id="save" class="btn btn-sm btn-primary min-w-[6.5rem] shrink-0 gap-1" ${n && !S.saving ? '' : 'disabled'}>
-          <i class="ph ph-floppy-disk"></i><span>${S.saving ? 'Saving' : n ? 'Save ' + n : 'Save'}</span></button>` : ''}
+          <i class="ph ph-floppy-disk"></i><span>${S.saving ? 'Saving' : n ? 'Save ' + n : 'Save'}</span></button>`
+          : `<button type="button" id="copy-answers" class="btn btn-sm btn-primary shrink-0 gap-1" ${n ? '' : 'disabled'}>
+          <i class="ph ${S.copied ? 'ph-check' : 'ph-copy'}"></i><span>${S.copied ? 'Copied' : 'Copy ' + (n ? window.plural(n, 'answer') : 'answers')}</span></button>`}
       </div>
-      ${A && !TEXTLINE ? `<p class="w-full truncate text-sm text-base-content/70 lg:text-base" data-title-tip="${esc(A.title)}">${esc(A.title)}</p>`
+      ${A && !TEXTS ? `<p class="w-full truncate text-sm text-base-content/70 lg:text-base" data-title-tip="${esc(A.title)}">${esc(A.title)}</p>`
         : P.question ? `<p class="w-full text-sm text-base-content/70 lg:text-base">${esc(P.question)}</p>` : ''}`;
     paintFilter();
   }
 
   // ── mount ───────────────────────────────────────────────────────────────
-  // A lineup's texts are Markdown; without marked they show as written.
-  if (LINEUP) try { await window.GuideRender.needMarked(); } catch {}
+  // An assignment's texts are Markdown; without marked they show as written.
+  if (ASSIGNED) try { await window.GuideRender.needMarked(); } catch {}
   paintHead();
   if (!P) {
     $('root').innerHTML = `<p class="p-2 text-error">${esc(S.err)}</p>`;
@@ -1081,7 +1097,7 @@
     const named = c => {
       const r = runOf(c.id);
       if (!r) return { title: sharedName(), subtitle: '' };
-      return { title: r.title, subtitle: [c.n > 1 ? (TEXTLINE && outOf(c.id, c.sub)?.title) || `output ${c.j + 1} of ${c.n}` : '', P.groupOf[r.group]?.label, r.meta, r.model].filter(Boolean).join(' · ') };
+      return { title: r.title, subtitle: [c.n > 1 ? (TEXTS && outOf(c.id, c.sub)?.title) || `output ${c.j + 1} of ${c.n}` : '', P.groupOf[r.group]?.label, r.meta, r.model].filter(Boolean).join(' · ') };
     };
     const openDeck = () => {
       const cards = swiper.slides();
@@ -1112,8 +1128,8 @@
       root: $('panes'), list, detail: $('card'), key: 'run', noun: 'output', subNoun: 'output',
       ids, sel: () => sel,
       // Versions show every output on the run's card: no tabs, no places.
-      // A text lineup's versions are tabs too, by version; by author, none.
-      ...(TEXTLINE ? { subs: id => MODE === 'versions' && runOf(id) ? runOf(id).outputs.map(o => o.id) : [], selSub: () => selOut }
+      // The versions of text assignments are tabs too, by version; by author, none.
+      ...(TEXTS ? { subs: id => MODE === 'versions' && runOf(id) ? runOf(id).outputs.map(o => o.id) : [], selSub: () => selOut }
         : P.versions ? {} : { subs: id => runOf(id).outputs.map(o => o.id), selSub: () => selOut, places: true }),
       // A tab: filled in its verdict's tone where the payload has verdicts,
       // else in its output's stance (hueOf), as its passages are; the open
@@ -1122,24 +1138,28 @@
         const o = outOf(id, out), v = stateOf(keyOf(id, out)).verdict, nt = noted(id, out);
         return {
           // A version's tab names its length ("20" for "20 words").
-          ...(TEXTLINE ? { label: o.short || (o.title || '').match(/\d+/)?.[0] || j + 1 } : {}),
+          ...(TEXTS ? { label: o.short || (o.title || '').match(/\d+/)?.[0] || j + 1 } : P.versions ? {} : { label: letter(j) }),
           cls: [judged ? v && tone(v).mark : TONE[hueOf(o)]?.mark, nt && NOTED].filter(Boolean).join(' '),
-          aria: [`Output ${j + 1} of ${n}`, o.tag && (P.tagOf[o.tag]?.label || o.tag), v && (P.verdictOf[v]?.label || v), nt && 'noted'].filter(Boolean).join(', '),
+          aria: [`Output ${P.versions ? j + 1 : letter(j)} of ${n}`, o.tag && (P.tagOf[o.tag]?.label || o.tag), v && (P.verdictOf[v]?.label || v), nt && 'noted'].filter(Boolean).join(', '),
         };
       },
       // Room for a run's meta beside six tabs (rule 15). Versions have no
       // tabs, so a row is its title, and the card keeps the room its
       // outputs share.
-      wide: P.versions && !TEXTLINE ? 'grid-cols-[minmax(0,22rem)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]',
+      wide: P.versions && !TEXTS ? 'grid-cols-[minmax(0,22rem)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]',
       listMax: 'max-h-[40dvh]', slideScroll: false, innerClass: 'h-full w-full min-w-0',
-      name: id => ({ title: runOf(id)?.title || sharedName() }),
-      // A lineup's card tabs sit in the head row, before the counter.
-      // A text lineup's head is its group's icon, the run and the version.
-      ...(LINEUP ? { head: ({ i, n, tight, id, sub }) => {
+      // Counted within its run, as its tabs are.
+      name: (id, out) => {
+        const r = runOf(id), title = r?.title || sharedName(), o = r && !P.versions && outOf(id, out);
+        return o ? { title, pill: markOf(r, o), count: { i: r.outputs.indexOf(o), n: r.outputs.length } } : { title };
+      },
+      // An assignment's card tabs sit in the head row, before the counter.
+      // For text assignments the head is its group's icon, the run and the version.
+      ...(ASSIGNED ? { head: ({ i, n, tight, id, sub }) => {
         const r = runOf(id), g = r && P.groupOf[r.group];
-        const pill = TEXTLINE && r && sub != null ? outOf(id, sub)?.title || '' : '';
+        const pill = TEXTS && r && sub != null ? outOf(id, sub)?.title || '' : '';
         const h = linkedSwiper.head({ title: r?.title || sharedName(), ...(pill ? { pill } : {}) }, i, n, 'output', { deck: true, tight });
-        return r ? h.replace('<h2', (g ? groupIcon(g, 'shrink-0 text-lg') : '') + '<h2').replace('</h2>', '</h2>' + (TEXTLINE ? '' : tabJoin(r))) : h;
+        return r ? h.replace('<h2', (g ? groupIcon(g, 'shrink-0 text-lg') : '') + '<h2').replace('</h2>', '</h2>' + (TEXTS ? '' : tabJoin(r))) : h;
       } } : {}),
       body: (id, el, out) => fill(el, runOf(id), outOf(id, out), false),
       onPick: (id, via, out) => { sel = id; selOut = out ?? null; paintOut(sel, selOut); },
@@ -1156,7 +1176,7 @@
       BASE = pin.dataset.pin === BASE ? '' : pin.dataset.pin;
       history.replaceState(null, '', location.pathname + location.search + window.UrlParams.withKey(location.hash, 'baseline', BASE));
       for (const b of list.querySelectorAll('[data-pin]')) b.outerHTML = pinHTML(b.dataset.pin);
-      redrawLineup();
+      redrawAssigned();
     }, true);
 
     // A robot is drawn in the diagram's SVG, so its keys are its own.
@@ -1166,14 +1186,15 @@
     });
     document.addEventListener('click', e => {
       if (e.target.closest('#save')) return save();
+      if (e.target.closest('#copy-answers')) return copyAnswers();
       const pic = e.target.closest('[data-picture]');
       if (pic) return openPictures(pic.dataset.picture);
       const vt = e.target.closest('[data-vtab]');
       if (vt) return pickVtab(vt);
       const at = e.target.closest('[data-atab]');
-      if (at) { atab = at.dataset.atab; redrawLineup(); return swiper.paint(); }
+      if (at) { atab = at.dataset.atab; redrawAssigned(); return swiper.paint(); }
       const ag = e.target.closest('[data-asg]');
-      if (ag) { A = LINEUP.find(a => a.id === ag.dataset.asg) || A; paintHead(); redrawLineup(); return swiper.paint(); }
+      if (ag) { A = ASSIGNED.find(a => a.id === ag.dataset.asg) || A; paintHead(); redrawAssigned(); return swiper.paint(); }
       const vo = e.target.closest('[data-voice]');
       if (vo) return openSheet(runOf(vo.dataset.voice));
       const pk = e.target.closest('[data-pick]');
@@ -1182,7 +1203,7 @@
       if (pill) return toggleVoice(pill);
       if (e.target.closest('[data-how]')) { HOW = !HOW; paintFilter(); return; }
       const rd = e.target.closest('[data-read]');
-      if (rd) { READ = +rd.dataset.read; paintFilter(); redrawLineup(); return; }
+      if (rd) { READ = +rd.dataset.read; paintFilter(); redrawAssigned(); return; }
       const md = e.target.closest('[data-mode]');
       if (md) { MODE = md.dataset.mode; selOut = null; paintFilter(); swiper.mount(); swiper.pick(sel, 'api'); return; }
       // A group's button shows only the groups held open; none open, all.

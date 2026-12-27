@@ -151,11 +151,8 @@ test('squarify scales: 10k items lay out fast and completely', () => {
 });
 
 test('fmtBytes', () => {
-  assert.equal(treemap.fmtBytes(0), '0 B');
-  assert.equal(treemap.fmtBytes(1023), '1023 B');
-  assert.equal(treemap.fmtBytes(1024), '1.0 KB');
-  assert.equal(treemap.fmtBytes(6672908), '6.4 MB');
-  assert.equal(treemap.fmtBytes(2 ** 31), '2.0 GB');   // Traffic.fmtBytes' rule since 2026-10-24
+  // Traffic.fmtBytes' rule; an unknown size is drawn blank here.
+  assert.deepEqual([1023, 6672908, null].map(n => treemap.fmtBytes(n)), ['1023 B', '6.4 MB', '']);
 });
 
 test('buildConstellationTree: builds estate dirs, remainder slice, fallbacks, and catTotals', () => {

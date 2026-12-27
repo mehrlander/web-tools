@@ -43,12 +43,12 @@ const show = async tab => { gh.requests.length = 0; return open(tab, { host: doc
 // Where a tab puts such words is looked at first, since a whole tab is slow to read.
 const says = m => SAID.test([...m.el.querySelectorAll('[data-map-left-out], [role="alert"], p.text-error, div.text-error, [x-text="patNote"]')].map(readerSees).join(' ') + m.frame.about.notes.join(' '));
 
-test('Lenovo and Session processing say that their diagram was not read', async () => {
+test('Lenovo and Processes say that their diagram was not read', async () => {
   const first = await open('kits', { host: '' });
   docs = first.frame.DOCS.map(d => d.k);
   first.done();
   failing = REGISTRY + ':.web-tools.json';
-  for (const tab of ['lenovo', 'session-processing']) {
+  for (const tab of ['lenovo', 'processes']) {
     const m = await show(tab);
     await until(() => /The diagram did not load: GitHub had a fault of its own \(500\)/.test(m.sees()), tab + ' to say it');
     m.done();
@@ -62,7 +62,7 @@ test('a failure the tab shows is not said twice, and one it has no words for is 
   await until(() => SAID.test(m.sees()), 'the tab\'s own words');
   assert.equal(readerSees(left(m)), '');
   m.done();
-  failing = HUB + ':docs/text-fields.csv';
+  failing = HUB + ':docs/vocabularies.csv';
   m = await show('tools');
   await until(() => /Registries did not load: GitHub had a fault/.test(readerSees(left(m))), 'the line above the tab');
   failing = '';

@@ -1101,6 +1101,11 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.equal(badges.measures, null);
   assert.equal(page.querySelector('[data-program-badge="changes"]').dataset.titleTip, data.railTip(p),
     'the one count whose window its tab does not say, as the side panel says it');
+  const picked = data.charterOf(p).areas.find(a => { window.__app.programArea = a.label; return data.railOf(p).count < 4; });
+  assert.ok(picked, 'a plot with fewer commits than the program');
+  await frame();
+  assert.match(page.querySelector('[data-program-badge="changes"]').dataset.titleTip, / · 4 commits$/, 'a plot picked narrows the side panel, not the badge or what it says');
+  window.__app.programArea = ''; await frame();
 
   page.querySelector('[data-program-tab="changes"]').click(); await frame();
   assert.equal(window.__app.programTab, 'changes', 'the tab is the shell\'s, so the address carries it');
@@ -1373,6 +1378,28 @@ test('a measure with per-day figures and a latest run draws a bar a day and the 
   delete data.measureData[m]; delete data.measureValue[m];
 });
 
+test('a measure with only per-day figures draws a bar a day, in the tab and on a tile', () => {
+  const m = 'owner/private@background:state/held-wording.json', plain = x => JSON.parse(JSON.stringify(x));
+  data.measureData[m] = { state: 'ok', authed: true, data: {
+    generated: '2026-12-08T09:00:00Z', question: 'How much wording waits?', daily_label: 'At the end of each day',
+    values: { held: 'Held changes', median_age: 'Median age in days' },
+    days: [{ day: '2026-12-06', values: { held: 0, median_age: null } }, { day: '2026-12-08', values: { held: 4, median_age: 1.5 } }] } };
+  const v = data.measureView(m);
+  assert.equal(v.kind, 'daily');
+  assert.equal(data.measureTitle(data.page, m), 'How much wording waits?');
+  assert.equal(data.measureDailyLabel(m), 'At the end of each day');
+  assert.deepEqual(plain(data.measureWeeks(m)), [], 'no weekly chart');
+  assert.deepEqual(plain(data.measureDays(m).map(d => [d.day, d.n, d.pct])),
+    [['2026-12-06', 0, 0], ['2026-12-07', null, 0], ['2026-12-08', 4, 100]]);
+  data.measureValue[m] = 'median_age';
+  assert.equal(data.measureDays(m)[2].label, '1.5');
+  assert.equal(data.tileDays(m)[2].label, '4', 'a tile keeps the first figure');
+  assert.equal(data.measureDayLast(m, 'held'), '4');
+  data.measureData[m] = { state: 'ok', authed: true, data: { days: [{ day: '2026-12-08' }] } };
+  assert.equal(data.measureView(m), null, 'days that name no figures are not a shape');
+  delete data.measureData[m]; delete data.measureValue[m];
+});
+
 test('a weekly rate measure and a file snapshot measure draw their shapes with filters, tooltips and metadata', async () => {
   const rateM = 'owner/private@background:state/landings.json';
   const snapM = 'owner/private@background:state/vendored.json';
@@ -1441,6 +1468,7 @@ test('a program declared outside web-tools-private is ignored with one console w
   const read = () => [...window.Programs.rows([stray('acme/one'), stray('acme/two'), stray(hub)]).map(p => p.key)];
   assert.deepEqual(read(), [hub + ':x']);
   assert.deepEqual([...new Set(names(at))], ['acme/one', 'acme/two']);
+  assert.ok(!names(0).includes(hub), 'web-tools-private, the one place they are read from, is never warned about');
   const said = problems.length;
   read();
   assert.equal(problems.length, said, 'nor again for either');
