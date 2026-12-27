@@ -9892,8 +9892,8 @@
    "path": "python/userscript-stub.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 232,
-   "bytes": 10664,
+   "lines": 247,
+   "bytes": 11594,
    "tests": 1,
    "invocation": "argv"
   },

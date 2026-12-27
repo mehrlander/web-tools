@@ -113341,6 +113341,19 @@
 "test:browser: pages/links.html --width 390"
 ],[],[]]
 ]],
+["node/render/scenarios/launcher-away.mjs",[
+["header",[
+"The userscript launcher on a page that is not ours, as the phone runs it: in a",
+"world of its own, over the page's document. Holds what jsdom cannot: what the",
+"page's own script can read of it, the copied HTML, where the button and its",
+"menu are drawn, a touch the phone takes over, a tap on a far tab, and the SVG",
+"picture's colours. userscript-stubs.test.mjs holds the rest.",
+"",
+"  npm run shot -- userscripts/setup.html --script node/render/scenarios/launcher-away.mjs --width 390 --height 844 --touch"
+],[],[]],
+
+["comment","Before the body runs: storage with an address in it, and hold of the closed root.",[],[]]
+]],
 ["node/render/scenarios/links-carry-no-script.mjs",[
 ["header",[
 "Opens each page that draws a payload from its address with one written to run a",
@@ -114396,7 +114409,9 @@
 ["comment",[
 "Let the repo-change watchers land before navigating (project-view.mjs's",
 "rule), then open the workspace straight onto its Docs pill."
-],[],[]]
+],[],[]],
+
+["comment","The folders stand closed, so one is opened to see its files.",[],[]]
 ]],
 ["node/render/scenarios/project-outpost.mjs",[
 ["header",[
@@ -159433,6 +159448,11 @@
 
 ["comment","On iOS a paste lands in an offscreen textarea.",[],[]],
 
+["comment",[
+"The launcher's shadow root is closed, so a page cannot read it. The test keeps",
+"what attachShadow gave the launcher."
+],[],[]],
+
 ["comment","A page with what jsdom lacks, for the launcher to run in.",[],[]],
 
 ["comment","Tap the launcher's button; its shadow root, or null where none is mounted.",[],[]],
@@ -159478,7 +159498,43 @@
 
 ["comment","2. Newer cached code runs via new Function, still receives real { gm }, reads Bridge URL, and hides .stale.",[],[]],
 
-["comment","3. Strict CSP EvalError preserves cached code and still mounts launcher with real GM.",[],[]]
+["comment","3. Strict CSP EvalError preserves cached code and still mounts launcher with real GM.",[],[]],
+
+["comment","GitHub, with one build published: `body` is what its launcher.js holds.",[],[]],
+
+["comment",[
+"A stub installed before 2026-12-27 calls the body with nothing round it, so",
+"the body answers for its own mistakes."
+],[],[]],
+
+["comment","A newer build is read once, then waits for a reload.",[],[]],
+
+["comment","An old body that an earlier updater kept under the new name is replaced.",[],[]],
+
+["comment","The build was in the store before this page and did not run: a reload will not help.",[],[]],
+
+["comment","Everything the page itself can read of the launcher and the Bridge address.",[],[]],
+
+["comment","Ours are told by what a stranger can have by chance too: an element with id=\"gh\".",[],[]],
+
+["comment","Mounted with a clipboard that keeps what it is given, or refuses it.",[],[]],
+
+["comment","jsdom packs nothing",[],[]],
+
+["comment","The box for a new unit: closed, opened again, and passed by a paste.",[],[]],
+
+["comment","One page of the shapes a capture has to carry, and what it comes to.",[],[]],
+
+["comment","What is typed in the launcher's boxes stays there, but for Escape.",[],[]],
+
+["comment","What jsdom has not and a browser has.",[],[]],
+
+["comment","own way: the names in the file are what is held",[],[]],
+
+["comment",[
+"The names a script uses where it has not declared them, with a line for each.",
+"A misplaced one is found only when its line runs, which here was on the phone."
+],[],[]]
 ]],
 ["node/test/vanilla-demo.test.mjs",[
 ["header",[
@@ -190891,17 +190947,18 @@
 "held in localStorage on the web-tools origin, which a foreign origin does not",
 "have and must not be given, and Inspect lists the modules gh.load() fetched,",
 "of which a foreign page has none. What a foreign page DOES hold is its own",
-"content, so the three panes here are the three answers it can give: what this",
-"page is, what it links to, what it says.",
+"content, so most slides here (ALL_SLIDES) are answers it can give: what this",
+"page is, what it links to, what it says. The Sandbox holds text pasted from",
+"elsewhere, and Shortcuts the links of userscripts/links.json.",
 "",
-"TWO ROUTES OUT, because one payload shape cannot carry both. Send hands the",
-"capture to the Log-Repo shortcut and it lands in the repo, but it rides",
-"inside a shortcuts:// URL, and a URL has a ceiling nobody has measured",
-"exactly (14,190 characters is known to work; the failure past it would be a",
-"truncated payload that arrives looking complete). So Send is capped well",
-"under that and says so, and Copy takes anything, since the clipboard has no",
-"such limit. The cap is on the delivery, never on the selection: a capture too",
-"big to send is still one you can copy.",
+"THREE WAYS OUT, because no one of them carries everything. The Log-Repo",
+"shortcut lands a capture in the repo, but it rides inside a shortcuts:// URL,",
+"and a URL has a ceiling nobody has measured exactly (14,190 characters is",
+"known to work; the failure past it would be a truncated payload that arrives",
+"looking complete). So it is capped well under that (SEND_MAX). The app's Stage",
+"takes what packs into GZ_MAX. Copy takes anything, since the clipboard has no",
+"such limit. The caps are on the delivery, never on the selection: a capture",
+"too big to send is still one you can copy.",
 "",
 "SO IT YIELDS. On a page that already carries a fab this must not mount, or",
 "every web-tools page grows a second launcher beside the real one, which is",
@@ -190943,6 +191000,27 @@
 ],[],[]],
 
 ["comment",[
+"The launcher's own failures, the last twenty, for the Details slide. They go in",
+"the extension's storage, which no site can read. What went wrong and why, and",
+"never an address: the page's, the Bridge's or a token could be in one."
+],[],[]],
+
+["comment","`stored` is true for a copy the stub fetched after it was installed.",[],[]],
+
+["comment","Kept in memory too, for the bookmarklet and for the slide.",[],[]],
+
+["comment",[
+"What was gathered here outlives a reload the launcher itself asks for. It",
+"waits in the extension's storage, where no site can read it, and is taken out",
+"at the next opening of the drawer, wherever that is."
+],[],[]],
+
+["comment",[
+"The Bridge address is private. Without the extension's storage, as in the",
+"bookmarklet, it stays in memory: the only other storage is the site's own."
+],[],[]],
+
+["comment",[
 "A pending read must not restore the address a later edit or clear replaced.",
 "Serializing this window's writes also keeps a Bridge visit's registration",
 "ahead of the first drawer read, even when GM.setValue is asynchronous."
@@ -190955,6 +191033,11 @@
 ["comment",[
 "Not this file's own tag: the bookmarklet route injects it from Pages, and",
 "counting it made the launcher stand down on every site (2026-10-13)."
+],[],[]],
+
+["comment",[
+"The two globals are tested for what they hold: on any page, window.gh is also",
+"the element with that id, and it may not have the Bridge address."
 ],[],[]],
 
 ["comment",[
@@ -190974,9 +191057,11 @@
 "question this file is asking, not a web-tools-only setting."
 ],[],[]],
 
+["comment","Builds before 2026-12-27 kept it in the storage of the site they ran on.",[],[]],
+
 ["comment",[
-"Under this many characters the whole shortcuts:// URL is sent; over it,",
-"Send stands down and names Copy. See the two-routes note above."
+"Up to this many characters the whole shortcuts:// URL is sent; over it, the",
+"menu's row goes to the Stage or copies. See the three ways out, above."
 ],[],[]],
 
 ["comment",[
@@ -190987,6 +191072,13 @@
 "the fab builds its own body on first open."
 ],[],[]],
 
+["comment","The same, with the line breaks kept.",[],[]],
+
+["comment",[
+"Code, and the indent of a list in a list, keep their spaces through tidy():",
+"they travel as marks it does not touch, and showMarks puts them back."
+],[],[]],
+
 ["comment",[
 "\"3h ago\" is readable without a second number to compare it to, which a hash",
 "is not. It is the always-available half of the freshness answer; the",
@@ -190994,14 +191086,8 @@
 ],[],[]],
 
 ["comment",[
-"Links, deduped by address. A page repeats its own navigation in a header",
-"and a footer, and a list of forty links where fifteen are the same six",
-"destinations is a list nobody reads. Anchors with no visible text are kept",
-"and labelled by their address, since an image link is still a link; ones",
-"that go nowhere a reader could follow are dropped.",
-"",
-"Shadow DOM Discovery: recursively finds all open shadow roots across the",
-"the launcher's own host root."
+"Shadow DOM Discovery: finds every open shadow root in the page, those inside",
+"others too, and passes over the launcher's own host."
 ],[],[]],
 
 ["comment",[
@@ -191029,6 +191115,14 @@
 ],[],[]],
 
 ["comment",[
+"What is left out of a reading of `top`. A <header> in the article or in the",
+"container chosen for it holds the headline; one over the whole page does not.",
+"Words the page does not show are left out too, but not when Full is on."
+],[],[]],
+
+["comment","a closed menu, not a page still hidden whole",[],[]],
+
+["comment",[
 "Picks the highest-signal readable container on the active document.",
 "Evaluates ALL <article>, <main>, [role=\"main\"], [role=\"article\"] candidates",
 "(including inside open shadow roots) rather than locking onto a single card on",
@@ -191038,6 +191132,12 @@
 ],[],[]],
 
 ["comment","Backup: Same-origin iframe harvester if main text is minimal (when reading top document)",[],[]],
+
+["comment",[
+"Choosing weighs every candidate's text, so the Text and the Markdown of one",
+"reading share the choice. It lasts until the running code ends, no longer: a",
+"page that has changed since is chosen from again."
+],[],[]],
 
 ["comment",[
 "The page's own text. The container is asked for by name first, because a",
@@ -191055,14 +191155,28 @@
 "has not seen, so scrolling accumulates rather than replaces."
 ],[],[]],
 
+["comment","25 characters is a paragraph rather than a label.",[],[]],
+
 ["comment",[
-"25 characters is a paragraph rather than a label, and the cap keeps an",
-"infinite feed from becoming an infinite capture."
+"The words of a block that no block inside it is collected with: an item's",
+"own, over the list inside it, and the parts too short to stand alone."
+],[],[]],
+
+["comment","The cap keeps an infinite feed from becoming an infinite capture.",[],[]],
+
+["comment",[
+"A paragraph that grows, as an answer does while it is written, keeps its",
+"place. One with other words is a row the feed has used again."
 ],[],[]],
 
 ["comment",[
-"The selection is read when the drawer OPENS, not when the launcher mounts:",
-"a page load has no selection, and the one the reader made a moment ago is"
+"Which page this is. A site can change its address, title and words without a",
+"load, so `page` is set again by each reading (readPage), with the words."
+],[],[]],
+
+["comment",[
+"One set for every site, in the extension's storage. The site's own is read",
+"first, being at hand, and is written only where there is no other."
 ],[],[]],
 
 ["comment",[
@@ -191071,16 +191185,35 @@
 "tables, bold/italics, links, and images across light DOM and open Shadow DOM."
 ],[],[]],
 
+["comment","The lines after an item's first stand under its words, not its mark.",[],[]],
+
+["comment","Its own rows and cells: those of a table inside it are that table's.",[],[]],
+
+["comment","One that holds another table is a layout, and its cells are blocks.",[],[]],
+
+["comment","a list set straight in a list",[],[]],
+
 ["comment",[
 "---- Read Aloud: Markdown-to-Speech Reduction & Chunking ----------------",
 "Ported from lib/kits/read-aloud.js with customizable options for code",
 "blocks, tables, blockquotes, and file paths."
 ],[],[]],
 
+["comment","Emphasis, as the kit has it: 4 * 6 keeps its star and max_line its underscore.",[],[]],
+
+["comment","one that never closes",[],[]],
+
+["comment","Too long and with no comma: at the last space that fits.",[],[]],
+
 ["comment",[
 "Markdown Preview Renderer: converts Markdown to styled prose HTML and",
 "stamps each block with data-tts-block so Read Aloud can highlight the",
 "active block and seek on tap."
+],[],[]],
+
+["comment",[
+"Items by their indent and number: a list in a list, and a numbered one",
+"from the number it starts with."
 ],[],[]],
 
 ["comment",[
@@ -191095,12 +191228,30 @@
 
 ["comment","Traverse shadow root as declarative template if present",[],[]],
 
+["comment",[
+"Closed, so that the page cannot read what is in it: the Bridge address, and",
+"whatever was pasted into the Sandbox."
+],[],[]],
+
 ["comment","Slide 0: Markdown (Local / Text / Jina)",[],[]],
 
 ["comment",[
 "Re-measured whenever the visible area changes: a rotation, a keyboard, a",
 "pinch, or the URL bar sliding away. Without the listeners the root is",
 "correct once and wrong after the first gesture."
+],[],[]],
+
+["comment",[
+"A word on a button for a moment. The label it stands for is kept once, so a",
+"second tap in that moment does not take the word for the label."
+],[],[]],
+
+["comment","A new label, for now or for when the word is gone.",[],[]],
+
+["comment",[
+"The clipboard is the route with no ceiling, and it needs the user gesture it",
+"is already inside. What came of it is said on the button, since a copy that",
+"silently did nothing is the worst outcome."
 ],[],[]],
 
 ["comment",[
@@ -191114,8 +191265,28 @@
 "Reads clipboard text within a user gesture. Uses navigator.clipboard.readText",
 "on secure contexts, then falls back to an offscreen <textarea inputmode=\"none\">",
 "on document.body + document.execCommand('paste') (reading ta.value in a nested",
-"setTimeout per skills/ios-clipboard), then to state.lastPageCopy if captured."
+"setTimeout per skills/ios-clipboard)."
 ],[],[]],
+
+["comment","Seconds are for a small file; a long one on a slow line needs LONG_READ.",[],[]],
+
+["comment","Words typed in the box stay there when another text came in.",[],[]],
+
+["comment",[
+"Where the browser refuses the clipboard, what was last copied on this page",
+"stands in for it, under a name that says so."
+],[],[]],
+
+["comment","The Details slide. It reads the whole page.",[],[]],
+
+["comment",[
+"---- Jina, a reader on someone else's server ---------------------------",
+"It is sent the page's address, and an address can be a key: a private file",
+"opened raw on GitHub has its token in the query. Why this one is not sent,",
+"or '' when it may be."
+],[],[]],
+
+["comment","Kept above whatever is on screen by now, and drawn only if Jina still is.",[],[]],
 
 ["comment","Re-number data-tts-block sequentially across all Sandbox unit previews",[],[]],
 
@@ -191147,11 +191318,23 @@
 "and wraps in an SVG data URL that WebKit renders directly inside <img class=\"snap-img\">."
 ],[],[]],
 
+["comment","The two lists below are matched by place, so both leave out the same.",[],[]],
+
+["comment","Only the Canvas picture is a kind of image a clipboard takes.",[],[]],
+
 ["comment",[
-"The readout is the whole of the size story: what this capture weighs, and",
-"whether Stage can carry it. Saying \"too big for Stage, use Copy\" is the point",
-"of measuring at all, since the alternative is a URL that arrives truncated",
-"and reads as complete."
+"A tap on a tab draws its slide and then moves the row there. The slides that",
+"pass on the way are not drawn: each has work of its own, a request or a",
+"picture. A finger on the row, or a move that never arrives, ends this."
+],[],[]],
+
+["comment",[
+"---- The ways out, in the drawer's menu --------------------------------",
+"Worked out when the menu opens, since nothing reads them before, and again",
+"when the slide under it is drawn. iOS opens Shortcuts only from a tap on a",
+"real link, so a row says \"Preparing…\" until it has one. Packing can end",
+"late: only the newest question may answer. A capture that no link can carry",
+"is never a dead row: its tap copies the record."
 ],[],[]],
 
 ["comment","Same-tab anchors for shortcuts:// prevent Safari from opening a blank tab behind the handoff.",[],[]],
@@ -191174,20 +191357,51 @@
 "its own body late: the launcher is on every page, the drawer on few."
 ],[],[]],
 
+["comment",[
+"Read when the drawer or the hold menu opens, not when the launcher mounts: a",
+"page load has no selection, and the one made a moment ago is the one meant."
+],[],[]],
+
+["comment",[
+"Adds what is on the page now to what is collected. It never clears: Clear",
+"and Recapture page do that."
+],[],[]],
+
 ["comment","COLLECTING / MERGING: captures new blocks across mutations and scrolling.",[],[]],
+
+["comment",[
+"Capture selection sends the page and the selection to the log. This record is",
+"the older shape, without a channel: pages/shortcut-log.html reads it there. A",
+"selection too long for the shortcut opens the drawer, which has other ways out."
+],[],[]],
+
+["comment",[
+"Over the button and to its left, where there is room: at the edges it goes",
+"under it, beside it, and as far across as the window lets it."
+],[],[]],
 
 ["comment","---- Sandbox & Paste Controls Wiring ------------------------------------",[],[]],
 
 ["comment","Sandbox unit card interactions (rename, auto-name, read, edit/crop, copy, remove)",[],[]],
+
+["comment",[
+"Every change to a unit's editor is kept on the unit, since anything that",
+"draws the list draws the editors again. Save and Cancel end it."
+],[],[]],
 
 ["comment","FAB Hold Menu Paste & Paste+Read actions",[],[]],
 
 ["comment","Deck scrolling & pagination: high-performance rAF updates tabs & dots instantly",[],[]],
 
 ["comment",[
-"The clipboard is the route with no ceiling, and it needs the user gesture",
-"it is already inside. A refusal is reported on the button rather than",
-"thrown away, since a Copy that silently did nothing is the worst outcome."
+"The record goes to the clipboard as well, which is the way out where the",
+"link cannot carry it or Shortcuts does not take it. What happens after the",
+"link is not known here, so the row says only what it did."
+],[],[]],
+
+["comment",[
+"What is typed in the launcher's own boxes is not for the page, which would",
+"take a letter for one of its shortcuts. Escape goes on, to close the drawer."
 ],[],[]],
 
 ["comment",[
@@ -191202,13 +191416,35 @@
 ],[],[]],
 
 ["comment",[
+"Drawn where it can be seen, and kept where it was put: a place chosen with",
+"the phone on its side is right again when the phone is."
+],[],[]],
+
+["comment","The phone took the touch over, for a swipe from the edge or a second finger.",[],[]],
+
+["comment",[
 "A right-click raises the SAME menu and does only that, spending the gesture",
 "the way a fired long press does."
 ],[],[]],
 
-["comment","Asked on drawer open (if autoCheck) and on refresh, and never allowed to fail loudly.",[],[]],
+["comment",[
+"Asked on drawer open (if autoCheck) and on refresh, and never allowed to fail",
+"loudly: a check nobody asked for leaves its failure on the Details slide."
+],[],[]],
 
-["comment","if background fetch fails, fall through to link",[],[]],
+["comment","The bookmarklet runs from a script tag and has no storage to keep a build in.",[],[]],
+
+["comment",[
+"What the store held when this page loaded. The installed copy reads it: the",
+"build it finds there is one the stub could not start on this page."
+],[],[]],
+
+["comment",[
+"The stored text itself is read, not the name beside it, which an",
+"older updater could put on another build."
+],[],[]],
+
+["comment","and fall through to the link",[],[]],
 
 ["comment",[
 "The second half of the yield rule. A web-tools page boots its loader and",
@@ -191216,6 +191452,13 @@
 "miss it; watching until it appears is what keeps the two from standing side",
 "by side. After the bounded observation window, the normal FAB's own",
 "registration request still hands over a page whose loader arrived late."
+],[],[]],
+
+["comment",[
+"A mistake in this file must not end the stub that calls it. The stub asks for a",
+"newer build after this returns, and stubs installed before 2026-12-27 catch",
+"nothing, so a throw would keep the broken build on the phone until someone",
+"reinstalled. The copy the stub came with starts in its place."
 ],[],[]]
 ]]
 ]}
