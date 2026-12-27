@@ -99,6 +99,7 @@ for (const [script, { rows, asks }] of Object.entries(said)) {
 // what it prints besides that key's plain line.
 const repo = scratchRepo({ files: { 'a.txt': 'a\n' }, origin: true }).dir;
 const RUNS = {
+  'python/showing.py': { args: ['--files', 'docs/a.md', '--query', 'refs=o/r@x'], status: 0, key: 'refs_misplaced', beside: /^🥏 \[docs\/a\.md\]/ },
   'skills/in-flight/in-flight.py': { args: [repo, '--paths', 'a.txt'], status: 0, key: 'clear', beside: /^# In flight: / },
 };
 
