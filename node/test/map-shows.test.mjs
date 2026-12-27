@@ -492,11 +492,11 @@ test('Growth at an earlier week tips the counts of that week, and another reposi
 
 test('Comments lists the files with most blocks first, and a kind, a folder, a cited document or a word leaves theirs', async () => {
   const m = await see('comments', COMMENTS, { host: 'docs' });
-  await m.reads(`3 files with comments 6 comment blocks Kind Header 2 Docstring 1 [Three words or more; a run of comment lines is one block] Inline 3 Folder python 3 lib 2 (root) 1 Cites [docs/A.md] docs/A.md 2 [docs/B.md] B.md 1 [notes/A.md] notes/A.md 1
+  await m.reads(`3 files with comments 6 comment blocks Kind Header 2 [Functions and classes; a module's own is under Header] Docstring 1 [Three words or more; a run of comment lines is one block] Inline 3 Folder python 3 lib 2 (root) 1 Cites [docs/A.md] docs/A.md 2 [docs/B.md] B.md 1 [notes/A.md] notes/A.md 1
     [Files] python/ two.py 3 lib/ one.js 2 top.js 1 ... python/two.py ... 3 [Comments fill 60% of its non-blank lines] ... 1/3 ... 1 """ Two reads a loop of rows and hands each of them to the next one. 2 # It is tidy first of all. 3 a = 1`);
-  assert.equal(m.about(), '3 code files and 6 comment blocks in mehrlander/web-tools, as python/comment-blocks.py found them; 3 documents named.');
+  assert.equal(m.about(), '3 code files with comments and 6 comment blocks in mehrlander/web-tools, as python/comment-blocks.py found them; 3 documents named.');
   await m.button('Header');
-  await m.reads('2 files with comments 2 comment blocks ... Header 2 Docstring 1 ... Inline 3 Folder (root) 1 lib 1 ... lib/ one.js Draws the first thing. top.js Top of it all.');
+  await m.reads('2 files with comments 2 comment blocks ... Header 2 ... Docstring 1 ... Inline 3 Folder (root) 1 lib 1 ... lib/ one.js Draws the first thing. top.js Top of it all.');
   await m.button('Header');
   await m.button('lib');
   await m.reads('1 file with comments 2 comment blocks ... [Files] lib/ one.js 2');
