@@ -292,6 +292,41 @@ test('the frame has a measured height, and the list and the open question each s
   for (const el of [part('options'), part('position'), ...[/Which one/, /Please proceed/].map((re) => [...open.querySelectorAll('*')].findLast((x) => re.test(x.textContent)))]) assert.ok(body.contains(el));
 });
 
+// Owner, 2026-12-25: "If it's a list detail concept it shouldn't need to use the
+// takeover. It should have a panel bottom half for viewing each item, and then
+// opportunity to break that out into takeover if desired."
+test('on a phone an open row stands under the list, opens out over the frame, and Back undoes each step', async () => {
+  const brief = window.Alpine.$data(document.getElementById('mount'));
+  const was = { q: brief.q, part: brief.part, wide: brief.wide };
+  const hidden = (el) => el.classList.contains('@max-3xl:hidden');
+  const shows = () => [!hidden(part('questions')), !hidden(part('detail')), part('numbers').style.display !== 'none', !hidden(part('next'))];
+  // The key open, then the list, the row, the numbers and Next: shown or not.
+  const is = (key, ...want) => until(() => brief.at().key === key && shows().join() === want.join(), key + ' open, showing ' + want);
+  const high = window.innerHeight;
+  const size = async (h, short) => { window.innerHeight = h; window.dispatchEvent(new window.Event('resize')); await until(() => brief.short === short, 'the frame measured'); };
+  brief.wide = false;
+  brief.shut();
+  await is('', true, false, false, true);
+  $('#q2').click();
+  await is('q2', true, true, false, false);
+  $('[data-row="positions"]').click();
+  await is('positions', true, true, false, false);
+  $('#q2').click();
+  $('[data-at="inquiry-expand"]').click();
+  await is('q2', false, true, true, false);
+  $('[data-n="3"]').click();
+  window.history.back();   // to the list, on the question read last
+  await is('q3', true, true, false, false);
+  window.history.back();
+  await is('', true, false, false, true);
+  await size(400, true);   // too low for the list and a panel
+  $('#q2').click();
+  await is('q2', false, true, true, false);
+  brief.shut();
+  await size(high, false);
+  Object.assign(brief, was);
+});
+
 const withPositions = (qs, positions, decisions = '') => R.read(`---
 id: parts-abc123
 title: Parts
