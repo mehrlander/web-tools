@@ -6,7 +6,7 @@
     {"on": "2026-12-26", "kind": "fixed", "what": "Words kept as typed", "at": "267c0df43e66"},
     {"on": "2026-12-26", "kind": "fixed", "what": "Edits follow a changed file", "at": "e87fac92b854"},
     {"on": "2026-12-24", "kind": "fixed", "what": "Buttons clear of the footer", "at": "82ff931c1397"},
-    {"on": "2026-12-15", "kind": "removed", "what": "Answering documentation calls", "at": "734d12d19cfc"},
+    {"on": "2026-12-15", "kind": "removed", "what": "Documentation calls dropped", "at": "734d12d19cfc"},
     {"on": "2026-10-03", "kind": "added", "what": "Answering documentation calls", "at": "1cc295fd44e0"},
     {"on": "2026-10-01", "kind": "changed", "what": "The phone's own text selection", "at": "f3030a1a3eac"},
     {"on": "2026-10-01", "kind": "added", "what": "Notes on any paragraph", "at": "2d22e69bdd34"},

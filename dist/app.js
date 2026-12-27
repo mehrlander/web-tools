@@ -107830,7 +107830,7 @@ window.FabGuide = {\n\
       this.prHistory = []; this._prsFor = ''; this.guideIdx = 0;\n\
     }\n\
     if (ref || path) { this.pageLast = null; this.pageChanges = []; this.pageChangesNote = ''; this._changesFor = ''; }\n\
-    if (path) { this.pageLog = null; this.logNote = ''; this.logMore = false; this._logFor = ''; }\n\
+    if (path) { this.pageLog = null; this.logNote = ''; this._logFor = ''; }\n\
  \n\
  \n\
 \n\
@@ -107917,6 +107917,7 @@ window.FabGuide = {\n\
 \n\
 \n\
 \n\
+\n\
                         <template x-if=\"logged\">\n\
                           <section data-page-log class=\"flex flex-col gap-2\">\n\
                             <h3 class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold\">Versions</h3>\n\
@@ -107927,7 +107928,7 @@ window.FabGuide = {\n\
                                   <a :href=\"versionUrl(v.at)\" @click.prevent=\"openVersion(v.at)\" data-page-log-version\n\
                                      :aria-current=\"atVersion(v.at) ? 'true' : null\"\n\
                                      class=\"flex min-h-9 max-sm:min-h-10 items-center gap-2 rounded px-1.5\"\n\
-                                     :class=\"atVersion(v.at) ? 'bg-warning/25 font-semibold' : 'hover:bg-base-content/10'\">\n\
+                                     :class=\"!atVersion(v.at) ? 'hover:bg-base-content/10' : (v.at ? 'bg-warning/25' : 'bg-base-content/10') + ' font-semibold cursor-default'\">\n\
                                     <i class=\"ph shrink-0 text-base text-base-content/80\" :class=\"LOG_KINDS[v.kind]\" role=\"img\" :aria-label=\"v.kind\" :data-title-tip=\"v.kind\"></i>\n\
                                     <span class=\"min-w-0 flex-1 truncate\" x-text=\"v.what\"></span>\n\
                                     <time class=\"shrink-0 text-[12px] tabular-nums text-base-content/55\" :datetime=\"v.on\" x-text=\"logDay(v.on)\"></time>\n\
@@ -107935,13 +107936,10 @@ window.FabGuide = {\n\
                                 </li>\n\
                               </template>\n\
                             </ul>\n\
-                            <button type=\"button\" @click=\"logMore = !logMore; logMore && loadPageChanges()\" data-page-log-more\n\
-                                    :aria-expanded=\"logMore ? 'true' : 'false'\" class=\"btn btn-ghost btn-xs max-sm:h-11 self-start\">\n\
-                              <i class=\"ph\" :class=\"logMore ? 'ph-caret-down' : 'ph-caret-right'\" aria-hidden=\"true\"></i><span x-text=\"guidePr ? 'Branch guide and merged changes' : 'Merged changes'\"></span></button>\n\
                           </section>\n\
                         </template>\n\
                         <p x-show=\"logNote\" data-shown=\"failed\" class=\"text-[12px] text-error/70\" x-text=\"logNote\"></p>\n\
-                        <template x-if=\"guidePr && (!logged || logMore)\">\n\
+                        <template x-if=\"guidePr && !logged\">\n\
                           <div class=\"flex flex-col gap-2\">\n\
                             <div class=\"flex items-center gap-2 min-w-0\" data-branch-view-pr>\n\
                               <a :href=\"prUrl(guidePr.number)\" target=\"_blank\" rel=\"noopener\"\n\
@@ -107993,7 +107991,7 @@ window.FabGuide = {\n\
 \n\
 \n\
 \n\
-                        <div x-show=\"!guidePr && (!logged || logMore)\" class=\"flex flex-col gap-2 text-[13px]\">\n\
+                        <div x-show=\"!guidePr && !logged\" class=\"flex flex-col gap-2 text-[13px]\">\n\
 \n\
 \n\
 \n\
@@ -108053,7 +108051,7 @@ window.FabGuide = {\n\
                           <div x-show=\"verLoading\" class=\"text-[12px] opacity-50\">checking version…</div>\n\
                           <div x-show=\"verError\" data-shown=\"failed\" class=\"text-[12px] text-error/70 break-all\" x-text=\"verError\"></div>\n\
                         </div>\n\
-                        <div x-show=\"!logged || logMore\" class=\"mt-2 flex flex-col gap-2\">\n\
+                        <div x-show=\"!logged\" class=\"mt-2 flex flex-col gap-2\">\n\
 \n\
 \n\
 \n\
@@ -108338,8 +108336,8 @@ window.FabGuide = {\n\
 \n\
       pageChanges: [], pageChangesBusy: false, pageChangesNote: '', _changesFor: '',\n\
  \n\
- \n\
-      pageLog: null, logNote: '', logMore: false, _logFor: '',\n\
+\n\
+      pageLog: null, logNote: '', _logFor: '',\n\
 \n\
 \n\
       fillings: [], fillingsAll: false, fillingsNote: '', _fillingsFor: '',\n\
@@ -108556,9 +108554,10 @@ window.FabGuide = {\n\
  \n\
 \n\
  \n\
-      LOG_KINDS: { today: 'ph-house', added: 'ph-plus-circle', changed: 'ph-pencil-simple',\n\
+      LOG_KINDS: { today: 'ph-house', added: 'ph-plus-circle', changed: 'ph-tilde',\n\
         fixed: 'ph-wrench', removed: 'ph-minus-circle' },\n\
-      logDay: on => on && new Date(on + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),\n\
+      logDay: on => on && new Date(on + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric',\n\
+        ...(+on.slice(0, 4) !== new Date().getFullYear() && { year: 'numeric' }) }),\n\
       PAGE_LOGS: ['dictate', 'inquiry', 'inspection'],\n\
       get logged() {\n\
         return !this.logNote && !this.subjectLocal && (this.repo || this.HUB) === this.HUB\n\
@@ -108621,7 +108620,7 @@ window.FabGuide = {\n\
  \n\
  \n\
       async loadPageChanges(force) {\n\
-        if (this.logged && !this.logMore) return;\n\
+        if (this.logged) return;\n\
         const repo = this.repo || this.HUB, path = this.path, base = this.defaultBranch || 'main';\n\
         const { view, tab } = this._changesView(), key = repo + '|' + path + '|' + view + '|' + tab;\n\
         if (!force && this._changesFor === key) return;\n\

@@ -37,6 +37,7 @@ test('each list names a page that exists, is complete, and gives each line its d
       assert.ok(v.what.length <= 30 && !/[.;]$/.test(v.what), `${n}: a line fits a phone, 30 characters with no full stop: ${v.what}`);
       assert.match(v.at, /^[0-9a-f]{12}$/);
     }
+    assert.equal(new Set(d.versions.map(v => v.what)).size, d.versions.length, n + ': the words tell the lines apart without the icon');
     const days = d.versions.map(v => v.on);
     assert.deepEqual(days, [...days].sort().reverse(), n + ' is newest first');
   }
