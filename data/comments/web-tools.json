@@ -2190,6 +2190,12 @@
 ],[],[]],
 
 ["comment",[
+"Harness › Session processing is the first process of Data › Processes since",
+"2026-12-27 (inquiry projection-diagrams-s0ptpj): its address opens that",
+"tab, keeping &lane=."
+],[],[]],
+
+["comment",[
 "The Repos view is the Map's Estate › Repos subview (key estate) since 2026-12-16",
 "(inquiry estate-split-qo2am1): ?view=repos, and ?view=estate before it,",
 "open it there."
@@ -9826,8 +9832,8 @@
 ["lib/alpineComponents/diagram-map.js",[
 ["header",[
 "diagram-map.js: one declared diagram as the body of a Map tab. The Lenovo",
-"tab (alpineComponents/lenovo-map.js) draws `gemini` with it, and the Session",
-"processing tab (alpineComponents/map.js) draws `session-flow`.",
+"tab (alpineComponents/lenovo-map.js) draws `gemini` with it, and the Processes",
+"tab (alpineComponents/map.js) draws `session-flow`.",
 "",
 "  <div x-data=\"diagramMap('session-flow')\"></div>",
 "  <div x-data=\"diagramMap('gemini', { heading: true })\"></div>   its label over it",
@@ -9839,13 +9845,16 @@
 "the other diagram's rows.",
 "",
 "A diagram may name a `series`, a JSON file of drawn diagrams",
-"(kits/diagram-series.js). Its tab then opens on the series: its steps, over a",
+"(kits/diagram-series.js), or a list of them, [{ label, file }], one per",
+"process, which a picker beside the title names. The first is the process the",
+"nodes and edges CSVs draw. Its tab then opens on the series: its steps, over a",
 "panel of the selected step's diagram, whose part is held in the sub-address.",
-"A control beside the title opens the form below, as an address that names one",
+"On the first, a control beside the title opens the form below, as an address that names one",
 "of its boxes does.",
 "",
-"`?data=<branch>` reads the registry at that branch instead of main, to look",
-"at a change to a diagram's files before it merges.",
+"`?data=<branch>`, or the page's `refs=` entry for the registry, reads the",
+"registry at that branch instead of main, to look at a change to a diagram's",
+"files before it merges.",
 "",
 "Top to bottom: the compact form, one screen tall; a strip of cards, one per",
 "box, that swipes and opens full screen (kits/linked-swiper.js over",
@@ -9872,7 +9881,10 @@
 
 ["comment","A diagram whose rows do not load carries its own error, so the others draw.",[],[]],
 
-["comment","A series that does not load leaves the lanes, and says why.",[],[]],
+["comment",[
+"A series that does not load says why and leaves the others, or the",
+"lanes where the first one is missing."
+],[],[]],
 
 ["comment","Without it the series stands, less the parts it draws.",[],[]],
 
@@ -9886,7 +9898,10 @@
 "false."
 ],[],[]],
 
-["comment","The address's pick, when Back, Forward or a link changes it.",[],[]],
+["comment",[
+"The address's pick, when Back, Forward or a link changes it. Read",
+"again here: a second pick made before this runs has moved it on."
+],[],[]],
 
 ["comment","The diagram stands without this count, so a failed read leaves it out.",[],[]],
 
@@ -9907,6 +9922,12 @@
 ],[],[]],
 
 ["comment","Again once the loading mark, which stood under it, has gone.",[],[]],
+
+["comment","The series that holds a part, by its place in the list, or -1.",[],[]],
+
+["comment","Draws one of the diagram's series. The lanes hold the first one's jobs.",[],[]],
+
+["comment","A part goes on to the part under the same heading.",[],[]],
 
 ["comment","The kits the cards stand on; without them the column says so.",[],[]],
 
@@ -25385,11 +25406,6 @@
 ],[],[]],
 
 ["comment",[
-"Session processing: how a session becomes a record and what is made",
-"from it (alpineComponents/diagram-map.js, `session-flow`)."
-],[],[]],
-
-["comment",[
 "Browser: what the apps put on screen and the code that draws it. The",
 "model first, every concept and how they relate; then the two concepts",
 "under their own names, the units (one card per view, tab or page) and",
@@ -25412,6 +25428,11 @@
 "same list narrowed to the hub's registries, is drawn inside it.",
 "Attributes is what .gitattributes gives each file, by pattern."
 ],["docs/column-primitives.md"],[]],
+
+["comment",[
+"Processes: how sessions, bills and fiscal notes are processed, step by",
+"step (alpineComponents/diagram-map.js, `session-flow`)."
+],[],[]],
 
 ["comment",[
 "Watch: what to keep an eye on, from the private registry: the paths",
@@ -25569,10 +25590,10 @@
 ],[],[]],
 
 ["comment",[
-"── Session processing: from a session to what is made of it ──",
+"── Processes: sessions, bills and fiscal notes, step by step ──",
 "lib/alpineComponents/diagram-map.js draws the session-flow",
-"diagram declared beside Lenovo's: its lanes in stages, sources,",
-"the record and the processing, a card a lane (&lane=)."
+"diagram declared beside Lenovo's: a series of steps per process,",
+"and for sessions the lanes, a card a lane (&lane=)."
 ],[],[]],
 
 ["comment",[
@@ -49165,7 +49186,9 @@
 "                               takeover; opts { onSlide(id), onClose() }",
 "",
 "attach() opts: sel, the id to start on; onPick(cardId), told of each move",
-"the reader makes; action { icon, title, onClick }, a control beside the title.",
+"the reader makes; action { icon, title, onClick }, a control beside the title;",
+"among { labels, on, onPick(i, zone) }, a picker of the series this one is one",
+"of, told the heading of the part shown.",
 "",
 "Under WHOLE pixels the list stands over a strip of parts",
 "(kits/linked-swiper.js), one sequence through every step: the list marks the",
@@ -49182,7 +49205,9 @@
 "overview: { title, rows }, decks: [{ key, title, chips, cards }] }. A card's",
 "`zone` names the heading it stands under, and `zones` keeps their order. A",
 "row's `from` names the step whose output it reads. Each `svg` is the inside",
-"of a drawing 358 wide. Every word and count drawn comes from that file, with",
+"of a drawing 358 wide. A card's `notes` [{ head, text }] are the sentences",
+"behind its labels, which the takeover shows beside the drawing. Where every",
+"step has one part to a heading, the headings keep the same places. Every word and count drawn comes from that file, with",
 "the date it was read beside the title; a deck read on another date states its",
 "own `read`.",
 "",
@@ -49210,6 +49235,11 @@
 ],[],[]],
 
 ["comment","Where two of these lines run over one another, the longer stands higher.",[],[]],
+
+["comment",[
+"Where a row's flow names its output in words, a narrow card shows the words",
+"in the flow's place."
+],[],[]],
 
 ["comment","o.bare leaves the title to the panel's head, which shows it under the tabs.",[],[]],
 
@@ -49244,7 +49274,8 @@
 "the widest give way first when they pass W together. It keeps the break",
 "that covers the most of the pane or, when none fits, the one that scrolls",
 "least. o.head(i, first) is the height that stands above part i, o.over(i, w)",
-"the height of its title and link at width w, and o.zone(i) its heading."
+"the height of its title and link at width w, and o.zone(i) its heading.",
+"o.equal gives each part a column of one width, where W has room for it."
 ],[],[]],
 
 ["comment","A heading that starts at a column's foot and runs on to the next.",[],[]],
@@ -107417,14 +107448,14 @@
 ["node/render/scenarios/app-map-lenovo.mjs",[
 ["header",[
 "screenshot.mjs interaction scenario: the Map's two diagram tabs, Lenovo and",
-"Session processing (Harness), drawn from the `diagrams` a web-tools-private",
+"Processes (Data), drawn from the `diagrams` a web-tools-private",
 "checkout declares, read through a contents shim.",
 "",
 "  WEB_TOOLS_PRIVATE_DIR=<checkout> node node/render/screenshot.mjs app/index.html \\",
 "    --script node/render/scenarios/app-map-lenovo.mjs --out node/.preview/app-map-lenovo.png",
 "  (a phone: add --width 390 --height 844 --touch)",
 "",
-"  FIG_TAB=lenovo        (default) the tab: lenovo or session-processing",
+"  FIG_TAB=lenovo        (default) the tab: lenovo or processes",
 "  FIG_PICK=<node id>    tap that box, so its card shows",
 "  FIG_IN=compact        (default) the drawing the box is tapped in: compact or figure",
 "  FIG_DECK=1            open the cards full screen",
@@ -134375,7 +134406,7 @@
 ["node/test/lenovo-map-kit.test.mjs",[
 ["header",[
 "The Map's two diagram tabs, Lenovo (lib/alpineComponents/lenovo-map.js) and",
-"Session processing, drawn by one component, diagramMap",
+"Processes, drawn by one component, diagramMap",
 "(lib/alpineComponents/diagram-map.js), from two files its getters read off",
 "window: kits/programs.js (window.Programs) and",
 "kits/figure-lanes.js. window is not reactive, so the component's `kit` flag",
@@ -134405,7 +134436,9 @@
 
 ["comment","A long title takes its room from its drawing, so both still fit the pane.",[],[]],
 
-["comment","The set is read once per page, so this component starts from its own copy.",[],[]]
+["comment","The set is read once per page, so this component starts from its own copy.",[],[]],
+
+["comment","Series of a facts file: one part to a heading, sentences behind each part.",[],[]]
 ]],
 ["node/test/lib-parses.test.mjs",[
 ["header",[
@@ -136206,6 +136239,9 @@
 "2026-12-16: Lenovo joins Harness beside Tools, the Background program's",
 "Gemini jobs figure and where the laptop's material is kept, at the owner's",
 "request.",
+"2026-12-27: Processes joins Data, holding how sessions, bills and fiscal",
+"notes are processed; Harness › Session processing, its first process,",
+"leaves (inquiry projection-diagrams-s0ptpj).",
 "2026-12-02: Categories joins Docs, the documentation catalog's",
 "dimensions as facets, at the owner's request.",
 "2026-12-06: Inventory leaves Docs for the Docs view's Documents tab",
