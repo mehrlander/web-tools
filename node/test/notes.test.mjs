@@ -31,11 +31,13 @@ const run = (...args) => spawnSync('python3', [NOTE, '--store', path.join(store,
 const onMain = () => git(store, 'show', 'origin/main:notes/notes.jsonl')
   .trim().split('\n').map((l) => JSON.parse(l));
 
+// The note every case below reads, so each also runs alone.
+const seeded = run('add', 'mehrlander/web-tools#803', 'Merged cleanly.', '--author', 'claude/x');
+
 test('add writes one line to main, whatever branch the checkout is on', () => {
-  const r = run('add', 'mehrlander/web-tools#803', 'Merged cleanly.', '--author', 'claude/x');
-  assert.equal(r.status, 0, r.stderr);
+  assert.equal(seeded.status, 0, seeded.stderr);
   const [n] = onMain();
-  assert.equal(n.id, r.stdout.trim());
+  assert.equal(n.id, seeded.stdout.trim());
   assert.deepEqual(Object.keys(n), ['id', 'at', 'author', 'about', 'text']);
   assert.equal(n.about, 'mehrlander/web-tools#803');
   assert.equal(git(store, 'branch', '--show-current').trim(), 'claude/elsewhere');
@@ -105,7 +107,7 @@ test('from a folder inside a checkout, the store is found beside the checkout ho
 });
 
 test('store discovery prioritizes plausible directories and still trusts main over branch hints', () => {
-  const result = JSON.parse(execFileSync('python3', ['-c', `
+  execFileSync('python3', ['-c', `
 import json, os, subprocess, sys, tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -131,7 +133,7 @@ with tempfile.TemporaryDirectory() as temporary:
         assert os.path.isdir(repo), 'files must never be probed as Git checkouts'
         assert command[3:] == ['show', 'origin/main:.web-tools.json']
         calls.append(repo)
-        notes = 'main-store' if mode == 'preferred' and repo == str(preferred) else None
+        notes = 'main-store/' if mode == 'preferred' and repo == str(preferred) else None
         if mode == 'fallback' and repo == str(hidden):
             notes = 'main-only-store'
         return subprocess.CompletedProcess(command, 0, json.dumps({'notes': notes}), '')
@@ -144,10 +146,7 @@ with tempfile.TemporaryDirectory() as temporary:
         assert calls[0] == str(preferred), calls
         assert len(calls) == len(set(calls)), 'a checkout must not be probed twice'
         assert len(calls) <= 3, calls
-    print(json.dumps({'preferred_calls': 1, 'fallback_calls': len(calls)}))
-`, path.dirname(NOTE)], { env: ENV, encoding: 'utf8' }));
-  assert.equal(result.preferred_calls, 1);
-  assert.ok(result.fallback_calls <= 3);
+`, path.dirname(NOTE)], { env: ENV, encoding: 'utf8' });
 });
 
 test('Unicode notes survive Git plumbing and display under a non-UTF-8 Python console', () => {

@@ -149,9 +149,16 @@ const read = () => page.evaluate(p => {
       return a.name + '=' + v.replace(/blob:[^\s"]*/g, 'blob:#').replace(/127\.0\.0\.1:\d+/g, '<origin>').replace(/\b(id|aria|tip|el|swiper)-?[a-z0-9]{5,}\b/gi, '$1#'); }).sort().join('|');
     return '<' + n.tagName.toLowerCase() + ' ' + at + '>' + [...n.childNodes].map(clean).join('') + '</>';
   };
+  // innerText leaves out the rows the browser has not laid out yet (content-visibility), so the words are read node by node.
+  const said = n => {
+    if (n.nodeType === 3) return n.nodeValue.replace(/\s+/g, ' ');
+    if (n.nodeType !== 1 || /^(TEMPLATE|SCRIPT|STYLE)$/.test(n.tagName)) return '';
+    const d = getComputedStyle(n).display;
+    return d === 'none' ? '' : [...n.childNodes].map(said).join('') + (/^inline|contents/.test(d) ? ' ' : '\n');
+  };
   const float = [...document.querySelectorAll('dialog[open], [popover]:popover-open')].filter(vis);
   const ago = t => t.replace(/^\d+%$/gm, '#%').replace(/\b\d+[sm] ago/g, '# ago');
-  return { html: secs.map(clean).join('\n').replace(/\s+/g, ' ').replace(/\b\d+[sm] ago/g, '# ago'), text: ago(secs.map(s => s.innerText).join('\n').replace(/[ \t]+/g, ' ')),
+  return { html: secs.map(clean).join('\n').replace(/\s+/g, ' ').replace(/\b\d+[sm] ago/g, '# ago'), text: ago(secs.map(said).join('\n').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n')),
            float: float.map(f => f.innerText.replace(/\s+/g, ' ').slice(0, 400)).join('|') };
 }, PANE);
 

@@ -18,6 +18,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { scratch } from './scratch-git.mjs';
 
 const SETUP = path.join(repoRoot, 'node', 'checkout-setup.mjs');
 const NPM_CLI = [
@@ -238,11 +239,11 @@ test('a failed config write exits nonzero and readiness names every unset settin
 });
 
 test('a linked worktree resolves the relative hooks path inside that worktree', () => {
-  const { box, root } = fixture();
+  const { box, root } = fixture({ dependency: false });
   const linked = path.join(box, 'linked');
   try {
     git(root, 'worktree', 'add', '-b', 'linked-checkout', linked);
-    const setup = checkout(linked);
+    const setup = checkout(linked, '--git-only');
     assert.equal(setup.status, 0, output(setup));
     const hooks = git(linked, 'rev-parse', '--path-format=absolute', '--git-path', 'hooks');
     assert.ok(samePath(hooks, path.join(linked, '.githooks')),
@@ -252,7 +253,7 @@ test('a linked worktree resolves the relative hooks path inside that worktree', 
 });
 
 test('setup repairs worktree config when the extension uses another true spelling', () => {
-  const { box, root } = fixture();
+  const { box, root } = fixture({ dependency: false });
   const linked = path.join(box, 'linked');
   try {
     git(root, 'config', 'extensions.worktreeConfig', 'yes');
@@ -261,7 +262,7 @@ test('setup repairs worktree config when the extension uses another true spellin
     git(linked, 'config', '--worktree', 'merge.derived-csv.name', 'wrong-name');
     git(linked, 'config', '--worktree', 'merge.derived-csv.driver', 'wrong-driver');
 
-    const setup = checkout(linked);
+    const setup = checkout(linked, '--git-only');
     assert.equal(setup.status, 0, output(setup));
     assert.equal(git(linked, 'config', '--worktree', '--get', 'core.hooksPath'), '.githooks');
     assert.equal(git(linked, 'config', '--worktree', '--get', 'merge.derived-csv.driver'),
@@ -271,9 +272,9 @@ test('setup repairs worktree config when the extension uses another true spellin
 });
 
 test('readiness rejects a hook Git cannot execute', { skip: process.platform === 'win32' }, () => {
-  const { box, root } = fixture();
+  const { box, root } = fixture({ dependency: false });
   try {
-    const setup = checkout(root);
+    const setup = checkout(root, '--git-only');
     assert.equal(setup.status, 0, output(setup));
     chmodSync(path.join(root, '.githooks', 'pre-merge-commit'), 0o644);
     const ready = checkout(root, '--check');
@@ -282,11 +283,18 @@ test('readiness rejects a hook Git cannot execute', { skip: process.platform ===
   } finally { rmSync(box, { recursive: true, force: true }); }
 });
 
-test('Claude startup hooks delegate their separate halves to the shared entry point', () => {
-  const gitHook = readFileSync(path.join(repoRoot, '.claude', 'hooks', 'session-githooks.sh'), 'utf8');
-  const depHook = readFileSync(path.join(repoRoot, '.claude', 'hooks', 'session-start.sh'), 'utf8');
-  assert.match(gitHook, /checkout-setup\.mjs.*--git-only/);
-  assert.doesNotMatch(gitHook, /git\s+-C[^\n]+config/);
-  assert.match(depHook, /checkout-setup\.mjs.*--dependencies-only/);
-  assert.doesNotMatch(depHook, /npm\s+install/);
+test('Claude startup hooks delegate their separate halves to the shared entry point', { skip: process.platform === 'win32' }, () => {
+  // Each hook runs with stand-ins that write down how they were called.
+  const box = scratch('startup-hooks-');
+  const log = path.join(box, 'log');
+  for (const name of ['node', 'npm', 'git']) write(box, `bin/${name}`, `#!/bin/sh\necho ${name} "$@" >> ${shellQuote(log)}\n`, true);
+  const env = { ...process.env, PATH: path.join(box, 'bin') + path.delimiter + process.env.PATH, CLAUDE_PROJECT_DIR: '/project', CLAUDE_CODE_REMOTE: 'true' };
+  for (const hook of ['session-githooks.sh', 'session-start.sh']) {
+    const r = run('bash', [path.join(repoRoot, '.claude', 'hooks', hook)], box, env);
+    assert.equal(r.status, 0, output(r));
+  }
+  assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n'), [
+    'node /project/node/checkout-setup.mjs --root /project --git-only --quiet',
+    'node /project/node/checkout-setup.mjs --root /project --dependencies-only --quiet',
+  ]);
 });

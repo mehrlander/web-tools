@@ -12,6 +12,8 @@
 // Still unverified, and not verifiable in this sandbox: the wire and the
 // browser-local token. There is no ghToken here and api.github.com is
 // unreachable, which is exactly why the route exists.
+//
+// test:browser: pages/diff-tool.html
 
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';

@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import * as Diff from 'diff';
 import { marked } from 'marked';
-import { makeWindow, tick, repoRoot, captureAlpineErrors, withBase64 } from './bootstrap.mjs';
+import { makeWindow, repoRoot, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const page = readFileSync(path.join(repoRoot, 'pages/review.html'), 'utf8');
 const script = [...page.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
@@ -23,27 +24,20 @@ window.__depsReady = Promise.resolve();
 window.reviewApp = new window.Function(script + '\nreturn reviewApp;')();
 window.ghAuth = { prompt() {} };
 
-const fetched = [];
 const suspendedReads = new Map();
-window.GH = withBase64(class {
-  constructor({ repo = '', ref = '' } = {}) { this.repo = repo; this.ref = ref; }
-  async get(file) {
-    fetched.push({ repo: this.repo, ref: this.ref, path: file });
-    if (suspendedReads.has(this.ref)) await new Promise(resolve => suspendedReads.get(this.ref).push(resolve));
-    return { text: /\.(md|markdown)$/i.test(file)
-      ? `# ${file}\n\nDocument at ${this.ref}.\n`
-      : `export const revision = ${JSON.stringify(this.ref)};\n`, size: 50 };
-  }
-  async req(p) {
-    return p === '' || p.startsWith('/repos/') ? { default_branch: 'main' } : [];
-  }
-  async compare() {
-    return { status: 'ahead', ahead_by: 1, behind_by: 0, commits: [], files: [
-      { filename: 'docs/readme.md', status: 'modified', patch: '@@ -1 +1 @@\n-old\n+new' },
-      { filename: 'lib/main.js', status: 'modified', patch: '@@ -1 +1 @@\n-old\n+new' },
-    ] };
-  }
+const doc = (text) => async (r) => {
+  if (suspendedReads.has(r.ref)) await new Promise(resolve => suspendedReads.get(r.ref).push(resolve));
+  return text(r);
+};
+const prose = doc(r => `# ${r.path}\n\nDocument at ${r.ref}.\n`);
+const changed = (filename) => ({ filename, status: 'modified', patch: '@@ -1 +1 @@\n-old\n+new' });
+const gh = fakeGH({
+  files: { 'docs/readme.md': prose, 'docs/other.markdown': prose, 'docs/current.md': prose,
+           'lib/main.js': doc(r => `export const revision = ${JSON.stringify(r.ref)};\n`) },
+  answers: { '': { default_branch: 'main' }, 'pulls': [], 'commits': [],
+             'compare/*': { status: 'ahead', ahead_by: 1, behind_by: 0, commits: [], files: ['docs/readme.md', 'lib/main.js'].map(changed) } },
 });
+window.GH = gh.GH;
 window.TOKEN = 'test';
 window.gh = { async load(name) { throw new Error('Unexpected dependency: ' + name); } };
 window.marked = marked;
@@ -74,19 +68,9 @@ window.cm6Merge = {
   split: (host, o) => renderSource(host, o.a + '\n' + o.b),
 };
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-const { default: collapse } = await import('@alpinejs/collapse/dist/module.esm.js');
-window.Alpine = Alpine;
-captureAlpineErrors(Alpine);
-Alpine.plugin(collapse);
-Alpine.data('reviewApp', window.reviewApp);
-for (const file of ['lib/vanilla-bundle.js', 'lib/kits/repo-address.js',
-                    'lib/kits/guide-render.js', 'lib/kits/source-peek.js', 'lib/kits/review-target.js',
-                    'lib/alpineComponents/file-review.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
-}
-Alpine.start();
-await tick(5);
+window.document.addEventListener('alpine:init', () => window.Alpine.data('reviewApp', window.reviewApp));
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/guide-render.js', 'lib/kits/source-peek.js',
+  'lib/kits/review-target.js', 'lib/alpineComponents/file-review.js'], { plugins: ['collapse'] });
 const app = () => Alpine.$data(window.document.body);
 const cardElement = () => window.document.querySelector('[x-data="fileReview(f)"]');
 const card = () => cardElement()?._x_dataStack ? Alpine.$data(cardElement()) : null;
@@ -101,14 +85,6 @@ const modeButton = key => {
   const mode = card()?.viewModes.find(m => m.key === key);
   return mode && headerButtons().find(b => b.getAttribute('aria-label') === mode.label);
 };
-async function until(check, message) {
-  const end = Date.now() + 2500;
-  while (Date.now() < end) {
-    if (check()) return;
-    await tick(2);
-  }
-  assert.fail(message);
-}
 const DOC = { repo: 'acme/tools', ref: 'feature', base: 'main', path: 'docs/readme.md' };
 async function navigate(target) {
   app().setHash(target);
@@ -135,12 +111,14 @@ test('Markdown opens on a rendered comparison with the controls in the page head
   assert.equal(button.getAttribute('aria-pressed'), 'true');
   assert.equal(visible(cardElement().querySelector('[role="tablist"]')), false,
     'the inner source-tab strip does not duplicate the host controls');
-  assert.equal([...cardElement().querySelectorAll('button')]
-    .filter(b => b.getAttribute('@click') === 'toggle()').some(visible), false,
-  'the hosted file has no visible collapse control');
+  // Both forms of it hold the file's name.
+  const collapse = [...cardElement().querySelectorAll('button')].filter(b => b.textContent.includes('readme.md'));
+  assert.ok(collapse.length);
+  assert.equal(collapse.some(visible), false, 'the hosted file has no visible collapse control');
 });
 
 test('header mode choices drive the shared card and keep their selected state', async () => {
+  await navigate(DOC);
   modeButton('file').click();
   await until(() => card().tab === 'read', 'the document reading opened');
   assert.equal(modeButton('file').getAttribute('aria-pressed'), 'true');
@@ -161,6 +139,7 @@ test('turning comparison off from rendered prose shows the document and can reco
     assert.ok(choice, 'the comparison choice is offered');
     choice.click();
   };
+  await navigate(DOC);
   await pickComparison('No comparison');
   await until(() => card().compareOff && card().tab === 'read'
     && visible(cardElement().querySelector('[x-ref="readBox"]')),
@@ -202,15 +181,16 @@ test('an explicit URL base overrides stale comparison state for the same file', 
   assert.equal(card().base, 'release');
   assert.equal(card().tab, 'mddiff');
   window.__compareRef = { repo: DOC.repo, ref: DOC.ref, base: 'old-selection' };
-  const firstNewRead = fetched.length;
+  const firstNewRead = gh.reads.length;
   await navigate(DOC);
   assert.equal(card().base, 'main');
   assert.equal(card().compareOff, false);
-  assert.equal(fetched.slice(firstNewRead).some(f => f.ref === 'old-selection'), false,
+  assert.equal(gh.reads.slice(firstNewRead).some(r => r.includes('@old-selection:')), false,
     'the new card never fetches the stale base');
 });
 
 test('the header follows a new Markdown target after a source comparison', async () => {
+  await navigate(DOC);
   modeButton('unified').click();
   await until(() => card().tab === 'diff', 'the source comparison opened');
   await navigate({ ...DOC, ref: 'next-feature', path: 'docs/other.markdown' });
@@ -228,11 +208,13 @@ test('a late response for a file already left cannot replace the current file or
     app().setHash({ ...DOC, ref: 'slow-feature' });
     await until(() => waiting.length && card()?.ref === 'slow-feature' && card().loading,
       'the first file is waiting for its response');
+    const left = card();
     await navigate({ ...DOC, ref: 'current-feature', path: 'docs/current.md' });
     const currentNode = cardElement();
     suspendedReads.delete('slow-feature');
     for (const resolve of waiting) resolve();
-    await tick(12);
+    await until(() => !left.loading, 'the late response to be taken in');
+    await tick(4);
     assert.equal(cardElement(), currentNode);
     assert.equal(app().card.ref, 'current-feature');
     assert.equal(app().card.path, 'docs/current.md');
@@ -248,12 +230,13 @@ test('a comparison choice made for another ref is not adopted by this file', asy
   await navigate(DOC);
   const send = detail => window.dispatchEvent(new window.CustomEvent('web-tools:compare-ref', { detail }));
   send({ repo: DOC.repo, ref: 'someother', base: 'zzz' });
-  await tick(4);
   assert.equal(card().base, 'main');
   send({ repo: DOC.repo, ref: 'someother', off: true });
-  await tick(4);
   assert.equal(card().compareOff, false);
   assert.equal(card().tab, 'mddiff');
+  send({ repo: DOC.repo, ref: DOC.ref, off: true });
+  assert.equal(card().compareOff, true, 'where one made for this ref is, at once');
+  send({ repo: DOC.repo, ref: DOC.ref, base: DOC.base });
 });
 
 test('page initialization and navigation produce no Alpine expression errors', async () => {

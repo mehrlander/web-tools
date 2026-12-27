@@ -184,7 +184,33 @@ def merge(prior, current, load_chunk=None):
     return result
 
 
+def one_per_message(prompts):
+    """The prompts with one row for each message the owner sent.
+
+    Codex keeps an owner message in its rollout file and in its history
+    database under two ids, about 20 ms apart, with one turn_id. The history
+    copy is kept: the rollout's repeats its text and adds the image tags sent
+    to the model. Both copies stay in `source_items`."""
+    def basis(row):
+        return (row.get('provenance') or {}).get('basis') if isinstance(row, dict) else None
+    copies = [row for row in prompts if basis(row) == 'provider-provenance' and row.get('turn_id')]
+    dropped = set()
+    for row in prompts:
+        if basis(row) != 'history-userMessage':
+            continue
+        text = (row.get('text') or '').strip()
+        for copy in copies:
+            if (id(copy) not in dropped and copy['turn_id'] == row.get('turn_id')
+                    and abs(local_sessions.time_key(copy.get('at')) - local_sessions.time_key(row.get('at'))) < 1
+                    and text in (copy.get('text') or '')):
+                dropped.add(id(copy))
+                break
+    return [row for row in prompts if id(row) not in dropped]
+
+
 def recalculate(record):
+    if record.get('prompts'):
+        record['prompts'] = one_per_message(record['prompts'])
     prompts, replies = record.get('prompts') or [], record.get('replies') or []
     record.update(opening_ask=prompts[0].get('text', '') if prompts else '',
                   exchanges=len(prompts), prompts_stored=len(prompts),

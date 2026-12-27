@@ -16,23 +16,17 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
-import { makeShell } from './shell.mjs';
+import { makeWindow, mount, runLib, startAlpine, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { makeShell, page } from './shell.mjs';
 
 const REGISTRY = 'mehrlander/web-tools-private';
 const BRANCH = 'claude/some-branch';
 
-const withRepoAddress = (win = {}) => {
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
-  return win;
-};
-
 test('?app=owner/repo@branch:path opens the page at the branch and lists it beside the declared one', async () => {
   const { shell } = makeShell({
     search: '?app=' + encodeURIComponent('me/home@' + BRANCH + ':pages/news.html'),
-    browserStore: { repo: '' }, win: withRepoAddress(),
+    browserStore: { repo: '' },
   });
   // main's manifest promotes the same page; the address names another ref.
   const declared = { repo: 'me/home', ref: '', path: 'pages/news.html', label: 'News',
@@ -55,13 +49,25 @@ test('?app=owner/repo@branch:path opens the page at the branch and lists it besi
     'an entry naming no ref says nothing about one');
 });
 
-test('the sidebar entry shows the ref an app view names', () => {
-  const page = readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8');
-  const at = page.indexOf('x-for="v in sidebarAppViews"');
-  assert.ok(at > 0, 'the sidebar app-view list was not found');
-  const entry = page.slice(at, page.indexOf('</template>', at));
-  assert.match(entry, /:data-title-tip="appViewTitle\(v\)"/);
-  assert.match(entry, /x-show="v\.ref"[^>]*x-text="'@' \+ v\.ref"/);
+test('the sidebar entry shows the ref an app view names', async () => {
+  const { window } = makeWindow();
+  await startAlpine(window);
+  const { shell } = makeShell();
+  const view = { repo: 'me/home', path: 'pages/news.html', label: 'News', icon: 'ph-newspaper' };
+  shell.appViews = [{ ...view, ref: '', key: 'main' }];
+  shell.appView = { ...view, ref: BRANCH, key: 'branch' };
+  shell.init = () => {};
+  window.__app = shell;
+  // The sidebar's lists are in a template of their own.
+  const templates = (at) => [...at.querySelectorAll('template')].flatMap((t) => [t, ...templates(t.content)]);
+  const list = templates(new window.DOMParser().parseFromString(page, 'text/html'))
+    .find((t) => t.getAttribute('x-for')?.endsWith('in sidebarAppViews'));
+  const { el, done } = await mount(window, `<div x-data="window.__app">${list.outerHTML}</div>`);
+  const rows = [...el.querySelectorAll('button')].map((b) => ({ tip: b.dataset.titleTip,
+    text: [...b.querySelectorAll('span')].filter((x) => x.style.display !== 'none').map((x) => x.textContent).join(' ') }));
+  done();
+  assert.deepEqual(rows.map((r) => r.text), ['News @' + BRANCH, 'News']);
+  assert.match(rows[0].tip, new RegExp('rendered at ' + BRANCH + '$'));
 });
 
 // A stand-in for the headless repo component (lib/alpineComponents/repo.js),
@@ -94,7 +100,7 @@ test('?repo=&ref= browses the branch, and the repo\'s own manifest is read there
   const store = { repo: '', ref: '', defaultRef: 'main', gh };
   const calls = [];
   const { shell, doc } = makeShell({
-    search: '?repo=me/home&ref=' + encodeURIComponent(BRANCH), browserStore: store,
+    search: '?repo=me/home&ref=' + encodeURIComponent(BRANCH), browserStore: store, win: { GH: {} },
   });
   doc.getElementById = (id) => (id === 'repo' ? repoElement(store, calls) : null);
   shell._setup = true;
@@ -128,41 +134,21 @@ test('a repo row names no branch: it keeps the browsed ref, and opens any other 
   assert.deepEqual(calls, [['me/ledger', undefined]], 'another repo opens with no ref named');
 });
 
-// A GH stub for the crawl: the registry's config cache, per-repo manifests at
-// a ref, the account enumeration, and the registry save. Every construction
-// and every save is recorded.
-function fakeGH({ cache, manifests = {}, account = [] }, log) {
-  return class FakeGH {
-    constructor(opts) { this.opts = opts; log.push(opts); }
-    async save(p) { log.push({ save: p, repo: this.opts.repo }); }
-    async get(p) {
-      if (this.opts.repo === REGISTRY && p === 'state/configs.json')
-        return { text: JSON.stringify(cache) };
-      if (p === '.web-tools.json') {
-        const m = manifests[this.opts.repo + '@' + this.opts.ref];
-        if (m) return { text: JSON.stringify(m) };
-      }
-      const e = new Error('GitHub Error 404'); e.status = 404; throw e;
-    }
-    async repos() { return account.map(n => ({ full_name: n, private: true })); }
-  };
-}
-
 test('the config crawl reads every repo at main while the reader browses a branch, and commits', async () => {
-  const log = [];
   const { shell, win } = makeShell({
     browserStore: { repo: 'me/home', ref: BRANCH, defaultRef: 'main' },
   });
-  win.TOKEN = 'tok';
-  win.GH = fakeGH({
-    cache: { repos: {} },
-    account: ['me/home', 'me/ledger'],
-    manifests: {
-      'me/home@main': { estate: true },
-      'me/ledger@main': { estate: true },
-      ['me/home@' + BRANCH]: { estate: true, projects: ['projects/x'] },
+  const manifest = { estate: true };
+  const gh = fakeGH({
+    files: {
+      [REGISTRY + ':state/configs.json']: { repos: {} },
+      'me/home@main:.web-tools.json': manifest, 'me/ledger@main:.web-tools.json': manifest,
+      ['me/home@' + BRANCH + ':.web-tools.json']: { ...manifest, projects: ['projects/x'] },
     },
-  }, log);
+    answers: { '/user/repos': ['me/home', 'me/ledger'].map((full_name) => ({ full_name, private: true })) },
+  });
+  win.TOKEN = 'tok';
+  win.GH = gh.GH;
   const built = [];
   win.RepoConfigCache = {
     CACHE_PATH: 'state/configs.json',
@@ -172,12 +158,10 @@ test('the config crawl reads every repo at main while the reader browses a branc
     changedRepos: () => ['me/home'],
   };
   await shell.refreshConfigCache(true);
-  assert.equal(built.length, 1, 'the crawl ran');
-  const perRepoReads = log.filter(o => o.repo && o.repo !== REGISTRY && o.ref !== undefined);
-  assert.ok(perRepoReads.length >= 2, 'the crawl read the account repos');
-  for (const o of perRepoReads)
-    assert.equal(o.ref, 'main', 'crawl inputs never read the browsed branch');
-  assert.ok(log.some(o => o.save === 'state/configs.json' && o.repo === REGISTRY),
+  const at = (config) => ({ config, configName: '.web-tools.json' });
+  for (const b of built) assert.deepEqual(b, { 'me/home': at(manifest), 'me/ledger': at(manifest) }, 'both manifests are main\'s');
+  assert.deepEqual([...new Set(gh.requests.map((r) => r.ref || 'main'))], ['main'], 'nothing is read from the browsed branch');
+  assert.deepEqual(gh.writes.map((w) => [w.repo, w.path]), [[REGISTRY, 'state/configs.json']],
     'the rebuilt cache commits to the registry');
 });
 
@@ -191,4 +175,33 @@ test('ensureBrowser on the open repo at another ref re-picks once, and lands on 
   await shell.ensureBrowser('me/home', BRANCH);
   assert.deepEqual(calls, [['me/home', BRANCH]], 'the same repo at a different ref is still picked');
   assert.equal(store.ref, BRANCH);
+});
+
+test('a repository still being read does not open over the one asked for after it', async () => {
+  const { window } = makeWindow(), Alpine = await startAlpine(window), waits = [];
+  const { shell, doc, browserStore: store } = makeShell({ browserStore: { repo: 'mehrlander/web-tools', ref: 'main', defaultRef: 'main' } });
+  const s = Alpine.reactive(shell);   // as the page has it: an object read back is not the one written
+  doc.getElementById = () => ({ __repo: { pickByName: async (repo, { still }) => { await new Promise((done) => waits.push(done)); if (still()) store.repo = repo; } } });
+  s._setup = true;
+  const first = s.ensureBrowser('me/slow'), second = s.ensureBrowser('mehrlander/web-tools');
+  await second;
+  await until(() => waits.length);
+  waits[0](); await first;
+  assert.equal(store.repo, 'mehrlander/web-tools');
+  const third = s.ensureBrowser('me/slow');
+  await until(() => waits.length === 2);
+  waits[1](); await third;
+  assert.equal(store.repo, 'me/slow', 'and one that nothing followed opens');
+});
+
+test('a pick whose place was taken while it was read changes nothing', async () => {
+  const { window } = makeWindow(), made = {};
+  window.Alpine = { data: (name, build) => { made[name] = build; }, store: () => ({}) };
+  runLib(window, 'lib/alpineComponents/repo.js');
+  window.document.dispatchEvent(new window.Event('alpine:init'));
+  const { pickByName } = made.repo(), picked = [], on = { gh: { req: async (at) => ({ full_name: at.slice(7) }) }, pick: async (r) => picked.push(r.full_name) };
+  await pickByName.call(on, 'me/a', { still: () => false });
+  await pickByName.call(on, 'me/b', { still: () => true });
+  await pickByName.call(on, 'me/c');
+  assert.deepEqual(picked, ['me/b', 'me/c']);
 });

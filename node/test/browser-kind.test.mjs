@@ -24,6 +24,8 @@ const UA = {
   ipadAsMac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
   macChrome: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
   windowsEdge: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 Edg/130.0',
+  iphoneEdge: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 EdgiOS/130.0 Mobile/15E148 Safari/605.1.15',
+  androidEdge: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36 EdgA/130.0',
 };
 
 test('the kind reads the browser and the platform, and says when it is a home-screen app', () => {
@@ -34,6 +36,8 @@ test('the kind reads the browser and the platform, and says when it is a home-sc
   assert.equal(B.kind(B.detect({ userAgent: UA.ipadAsMac, maxTouchPoints: 1 }, no)), 'Mac Safari', 'one touch point is not an iPad');
   assert.equal(B.kind(B.detect({ userAgent: UA.macChrome, maxTouchPoints: 0 }, no)), 'Mac Chrome');
   assert.equal(B.kind(B.detect({ userAgent: UA.windowsEdge, maxTouchPoints: 0 }, no)), 'Windows Edge');
+  assert.equal(B.kind(B.detect({ userAgent: UA.iphoneEdge, maxTouchPoints: 5 }, no)), 'iPhone Edge');
+  assert.equal(B.kind(B.detect({ userAgent: UA.androidEdge, maxTouchPoints: 5 }, no)), 'Android Edge');
   assert.equal(B.kind(B.detect({ userAgent: UA.iphoneSafari, maxTouchPoints: 5, standalone: true }, no)), 'iPhone Safari, home screen');
 });
 

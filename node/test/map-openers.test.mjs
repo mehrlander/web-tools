@@ -31,6 +31,9 @@ const FIGURE_ROWS = parseCsv(read('docs/figures.csv'));
 const FIGURES = new Set(FIGURE_ROWS.map(r => r.id));
 // Tabs whose section passes its parts to a layout helper as named slots.
 const SLOTTED = new Set(['model']);
+// Diagrams written above a tab's opener that show on another tab of the same
+// section, or on a choice the reader makes.
+const APART = { connections: ['map-coverage-repos', 'map-subject-overlap'] };
 const COMPONENTS = 'lib/alpineComponents';
 const src = mapSource();
 
@@ -86,6 +89,7 @@ test('each opener comes first in its tab\'s markup', t => {
     const before = m.text.slice(0, m.text.lastIndexOf('<', own.at))
       .replace(/<div[^>]*data-pattern="list-detail"[^>]*>\s*(?:<!--(?:(?!-->)[\s\S])*-->\s*)*$/, '').match(CONTENT);
     assert.equal(before, null, `${r.tab}: ${before?.[0]} precedes the opener ${r.opener} in ${m.where}`);
+    assert.deepEqual(marks(m.text.slice(0, own.at)).map(x => x.id).filter(id => !(APART[r.tab] || []).includes(id)), [], `${r.tab}: a diagram precedes the opener ${r.opener} in ${m.where}`);
     checked++;
   }
   assert.ok(checked >= 8, 'the order check covered too few tabs: ' + checked);

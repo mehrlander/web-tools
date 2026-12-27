@@ -9,9 +9,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { repoRoot, withReads } from './bootstrap.mjs';
 
-const win = { GH: { FRESH: { cache: 'no-store' } } };
+const win = withReads({ GH: { FRESH: { cache: 'no-store' } } });
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/lists.js'), 'utf8'))(win);
 const L = win.Lists;
 

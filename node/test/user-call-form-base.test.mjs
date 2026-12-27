@@ -8,9 +8,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const STORE = 'me/private';
 const OLD = 'One.\n\nTwo.\n';
@@ -18,28 +17,20 @@ const NEW = 'First.\n\nSecond.\n';
 const CALL = { id: 'c0ffee02-doc', session: 'c0ffee02', kind: 'documentation', question: 'Apply 2 edits to docs/x.md?',
   brief: 'Tidy the doc.', file: 'me/widget@feature:docs/x.md', pr: 'me/widget#7', materials: [{ kind: 'pr', ref: 'me/widget#7' }],
   edits: [{ from: 'One.', to: 'First.' }, { from: 'Two.', to: 'Second.' }] };
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || ''; }
-  async get(p) {
-    if (this.repo === 'me/widget' && p === 'docs/x.md') return { text: this.ref === 'main' ? OLD : NEW };
-    if (this.repo === STORE && p === 'user-calls/c0ffee02-doc.json') return { text: JSON.stringify(CALL) };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async req(p) {
-    if (p === '/user') return { login: 'owner' };
-    if (this.repo === 'me/widget' && p === 'pulls/7') return { state: 'open', draft: true, base: { ref: 'main' }, head: { ref: 'feature', sha: 'abc' } };
-    if (p.endsWith('/check-runs')) return { check_runs: [] };
-    return {};
-  }
-  static FRESH = { cache: 'no-store' };
-}
+const gh = fakeGH({
+  files: { 'me/widget@main:docs/x.md': OLD, 'me/widget@feature:docs/x.md': NEW, [STORE + ':user-calls/c0ffee02-doc.json']: CALL },
+  answers: {
+    '/user': { login: 'owner' },
+    'pulls/7': { state: 'open', draft: true, base: { ref: 'main' }, head: { ref: 'feature', sha: 'abc' } },
+    'commits/abc/check-runs': { check_runs: [] },
+  },
+});
 
 const { window, problems } = makeWindow({ html: `<!doctype html><html><body>
   <div id="form" x-data="userCallForm(window.__form)"></div></body></html>` });
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.TOKEN = 'tkn';
 window.gh = { load: async () => {} };
-window.AssistantMark = { shortBranch: (b) => String(b || '') };
 const drawn = [];
 // md-diff leaves its containers in the host, as the real one does.
 window.mdDiff = { render: async (host, a, b) => {
@@ -61,20 +52,11 @@ window.Diff = {};
 window.MdSurface = { patch: () => '' };
 window.__form = { src: STORE + ':user-calls/c0ffee02-doc.json' };
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
-for (const k of ['lib/kits/repo-address.js', 'lib/kits/call-answer.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, k), 'utf8'))(window);
-}
-for (const p of ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/alpineComponents/user-call-form.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
-}
-Alpine.start();
+const Alpine = await startAlpine(window, ['lib/kits/call-answer.js', 'lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
+  'lib/kits/user-calls.js', 'lib/kits/guide-render.js', 'lib/alpineComponents/user-call-form.js']);
 const root = () => window.document.getElementById('form');
 const data = () => Alpine.$data(root());
-const until = async (ok) => { for (let i = 0; i < 80 && !ok(); i++) await tick(2); return ok(); };
-await until(() => data().doc.ready && drawn.length);
+await until(() => data().doc.ready && drawn.length, 'the document to be drawn');
 
 test('mounting is quiet', () => assert.deepEqual(problems, []));
 
@@ -98,7 +80,7 @@ test('a documentation call has no deck below: the document card takes the full h
 });
 
 test('the PR card links the branch page at the PR\'s own branch', async () => {
-  await until(() => data().facts?.branch);
+  await until(() => data().facts?.branch, 'the PR to be read');
   await tick(2);
   const link = root().querySelector('[data-title-tip="Open the branch page"]');
   assert.match(link.getAttribute('href'), /\/pages\/branch\.html#gh=me\/widget@feature\b/);
@@ -107,14 +89,14 @@ test('the PR card links the branch page at the PR\'s own branch', async () => {
 test('Diff draws the whole file as one unified diff, and leaves when another view is chosen', async () => {
   const view = (v) => root().querySelector(`[data-doc-view="${v}"]`).click();
   view('diff');
-  await until(() => merges.length);
+  await until(() => merges.length, 'the diff');
   await tick(4);
   assert.deepEqual({ ...merges[0].o }, { original: OLD, doc: NEW, language: 'md' });
   assert.ok(root().querySelector('[data-doc-host] .cm-editor'));
   assert.equal(root().querySelector('[data-doc-host] [data-md]'), null, "the Changes view's containers are gone, not left above the diff");
   const before = drawn.length;
   view('changes');
-  await until(() => drawn.length > before);
+  await until(() => drawn.length > before, 'the changes to be drawn again');
   assert.equal(merges[0].destroyed, true, 'the diff is torn down');
   assert.equal(root().querySelector('[data-doc-host] .cm-editor'), null);
 });

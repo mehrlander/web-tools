@@ -3,11 +3,8 @@
 // signature path, and the MDL selection layer. Loaded via the bootstrap's
 // loadKit (the gh.load shape), so what's tested is the artifact pages run.
 //
-// This is a liveness + invariants check for the generated kit, not a
-// replacement for the full Wring test suite (six harnesses), which lives with
-// the source modules under archive/wring/ (regenerate the kit there with
-// `node export/build-kit.mjs`). Fixtures are inlined: the kit must be
-// testable with no repo files.
+// This is a liveness + invariants check for the kit. Fixtures are inlined: the
+// kit must be testable with no repo files.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,7 +34,7 @@ test('kit surface: every documented export present', () => {
   const expected = ['tokenize', 'extractSignatures', 'extractSignaturesFromNodes',
     'countSignatures', 'induceGrammar', 'expandRule', 'reconstructTokens',
     'groupByTemplate', 'summarize', 'reconstruct', 'groupByAlignment',
-    'reconstructAlign', 'weightedIntervalSchedule', 'mdlCost', 'selectTemplates',
+    'weightedIntervalSchedule', 'mdlCost', 'selectTemplates',
     'NUL', 'recordsByLines', 'recordsByAnchor', 'induce'];
   for (const k of expected) assert.ok(k in wring, `wring.${k} exists`);
   assert.equal(wring.NUL, '\u0000');
@@ -96,6 +93,48 @@ test('reconstruct: "$" replacement patterns in slot values stay verbatim', () =>
       assert.equal(wring.reconstruct(g.template, m.slots), m.original);
     }
   }
+});
+
+// Every group of every way of grouping, rebuilt.
+const lossless = (text, options) => {
+  const run = wring.induce(text, options);
+  assert.ok(run.fidelity.total > 0, 'groups formed');
+  assert.deepEqual(run.fidelity.failures, []);
+  assert.equal(run.fidelity.pass, run.fidelity.total);
+};
+
+test('text that looks like a slot marker rebuilds', () => {
+  const log = ['a1', 'b22', 'c3'].map((v, i) => `echo ${v} \${0} \${1} then ${i} done`).join('\n');
+  for (const group of ['align', 'bookend']) for (const tokens of ['punct', 'word']) for (const maxSlots of [1, 4]) lossless(log, { group, tokens, maxSlots });
+  const res = wring.groupByTemplate(['x.${0}a.end', 'x.${0}b.end']);
+  for (const m of res.groups[0].members) assert.equal(wring.reconstruct(res.groups[0].segs, m.slots), m.original);
+});
+
+test('an empty slot keeps the delimiters beside it, and a missing segment takes one with it', () => {
+  const cases = [
+    ['a.id_1_x.z', 'a.id__x.z', 'a.id_2_x.z'],        // literal text glued to a slot that comes out empty
+    ['a.b.c', 'a.c', 'a.b.b.c'],                      // no segment at all
+    ['a..c', 'a.b.c', 'a.c'],                         // an empty segment beside a missing one
+    ['h.pre#1.k.v', 'h.pre#2.k', 'h.pre#k.k.w'],
+  ];
+  for (const strings of cases) for (const maxSlots of [1, 3]) {
+    const res = wring.groupByTemplate(strings, { maxSlots, minLiteralChars: 1 });
+    for (const g of res.groups) for (const m of g.members)
+      assert.equal(wring.reconstruct(g.segs, m.slots), m.original, JSON.stringify([g.template, m.slots]));
+  }
+});
+
+test('values that end on emoji sharing half a character rebuild', () => {
+  const strings = ['mood.one😀', 'mood.two😀', 'mood.six🈀'];
+  const res = wring.groupByTemplate(strings.map((s) => s + '.end'));
+  for (const g of res.groups) for (const m of g.members) assert.equal(wring.reconstruct(g.segs, m.slots), m.original);
+});
+
+test('the grammar is made only where it is asked for', () => {
+  const run = wring.induce(ACCESS_LOG);
+  assert.equal(typeof Object.getOwnPropertyDescriptor(run, 'grammar').get, 'function');
+  assert.ok(run.grammar.rules.size > 1);
+  assert.equal(run.grammar, run.grammar, 'and once');
 });
 
 test('selection: weightedIntervalSchedule matches brute force on 100 random cases', () => {

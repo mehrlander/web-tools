@@ -725,9 +725,12 @@ try {
   await page.waitForTimeout(150);
   ok('a tap on the header background disarms', (await armed()) === null, String(await armed()));
   ok('and leaves the selection alone', !!(await sel()));
-  await target.click();
+  // Tapped, not clicked: a mouse click on this phone context focuses the button
+  // as a keyboard would, and its title-tip then opens over the words pressed below.
+  await target.tap();
   await page.waitForTimeout(150);
   ok('the header tap did not eat the target\'s own tap', (await armed()) === 'end');
+  ok('and opens no title-tip over the words', await page.evaluate(() => !document.querySelector('#wt-title-tip[data-open]')));
   await page.evaluate(() => { const c = document.querySelector('[x-data="dictate"]')._x_dataStack[0]; c.armed = null; c.paint(); });
 
   // AND IT HOLDS THE iOS SHEET for the length of the extension. The pane has
@@ -1308,7 +1311,7 @@ try {
   const bar = await page.evaluate(() => { const shown = [...document.querySelectorAll('[data-md-card-bar]')].filter((x) => !x.classList.contains('invisible'));
     const b = shown[0]; if (!b) return null;
     const card = b.closest('[data-md-card]').getBoundingClientRect(), r = b.getBoundingClientRect();
-    const k = b.querySelector('[title^="Remove"]'), kr = k.getBoundingClientRect(), hit = getComputedStyle(k, '::before');
+    const k = b.querySelector('[data-title-tip^="Remove"]'), kr = k.getBoundingClientRect(), hit = getComputedStyle(k, '::before');
     return { n: shown.length, inCard: !!b.closest('[data-md-card]'), straddles: r.top < card.bottom && r.bottom > card.bottom,
              centred: Math.abs((r.left + r.right) / 2 - (card.left + card.right) / 2), words: b.textContent.replace(/\s+/g, ''),
              h: Math.round(r.height), fs: parseFloat(getComputedStyle(b).fontSize),
@@ -1817,7 +1820,7 @@ try {
   await reset();
   const sheet = await page.evaluate(() => {
     const c = document.querySelector('[x-data="dictate"]')._x_dataStack[0], md = c.$refs.md;
-    const word = md.querySelector('p span[data-src]'), key = document.querySelector('[data-dictate-ui] button:has(i.ph-clipboard-text)');
+    const word = md.querySelector('p span[data-src]'), key = [...document.querySelectorAll('[data-dictate-ui] button')].find((b) => b.textContent.trim() === 'Copy');
     const fire = (el, type) => { const r = el.getBoundingClientRect();
       const t = new Touch({ identifier: 7, target: el, clientX: r.left + 2, clientY: r.top + 2 });
       return !el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [t], changedTouches: [t] })); };
@@ -2324,8 +2327,11 @@ try {
     await wait(100);
     out.undone = c.notesAt(u.o).map((n) => n.text).sort().join('|');
     const floor = c.$refs.view.getBoundingClientRect().bottom;
-    out.over = c.infoPlace({ getBoundingClientRect: () => ({ top: floor - 40, bottom: floor - 20, left: 30 }) }).pos;
-    out.under = c.infoPlace({ getBoundingClientRect: () => ({ top: 100, bottom: 120, left: 30 }) }).pos;
+    // A panel 300px tall, since the placement turns on whether it fits.
+    const place = (top) => { const p = c.infoPlace({ getBoundingClientRect: () => ({ top, bottom: top + 20, left: 30 }) }, { offsetWidth: 340, offsetHeight: 300, scrollHeight: 300 });
+      return { badge: top, top: parseInt(p.pos.match(/top:(\d+)px/)[1], 10), max: parseInt(p.pos.match(/max-height:(\d+)px/)[1], 10) }; };
+    out.over = place(floor - 40);
+    out.under = place(100);
     c.notes = saved; c.save(); c.cardInfo = null; c.d.caretAt(0); c.paint(); await wait(100);
     return out;
   });
@@ -2333,7 +2339,7 @@ try {
     single.fields === 1 && single.value === 'First thought.\n\nSecond thought.' && single.folded.join('|') === 'One thought.'
       && single.trashed === 0 && single.undone === 'First thought.|Second thought.', JSON.stringify(single));
   ok('with room under the badge the panel opens under it, and with none it opens over it',
-    single.under === 'top:126px' && /^bottom:\d+px$/.test(single.over), JSON.stringify({ under: single.under, over: single.over }));
+    single.under.top === 126 && single.under.max >= 300 && single.over.top + 300 === single.over.badge - 6 && single.over.max >= 300, JSON.stringify({ under: single.under, over: single.over }));
   const kept = await page.evaluate(async () => {
     const c = document.querySelector('[x-data="dictate"]')._x_dataStack[0], wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const on = () => c.notes.map((n) => (n.o == null ? null : c.fileBase.slice(n.o, n.e))).join();
@@ -2546,7 +2552,10 @@ try {
     const C = 'document.querySelector(\'[x-data="dictate"]\')._x_dataStack[0]';
     const st = () => pg.evaluate(`(() => { const x = ${C}, s = document.getSelection(); return { sel: s.toString(), a: x.d.range.start, b: x.d.range.end,
       native: x.native, typing: x.typing, painted: document.querySelectorAll('[data-md-surface="sel"]').length }; })()`);
+    // Scrolled to the middle first: a paragraph low in the view can sit under
+    // the count of changes, and a click there reaches the count.
     const at = (k, line = 0) => pg.evaluate(`(() => { const ps = ${C}.$refs.md.querySelectorAll('[data-md-block] p'), p = ps[Math.min(${k}, ps.length - 1)];
+      p.scrollIntoView({ block: 'center' });
       const r = [...p.querySelector('[data-src]').getClientRects()][${line}] || p.querySelector('[data-src]').getBoundingClientRect(); return { x: r.left, y: r.top, h: r.height, w: r.width }; })()`);
     const p1 = await at(1);
     await pg.mouse.click(p1.x + 30, p1.y + p1.h / 2); await pg.waitForTimeout(200);

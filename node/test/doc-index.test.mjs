@@ -5,15 +5,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
-import path from 'node:path';
-import { repoRoot as root } from '../repo-root.mjs';
+import { RealGH, runLib } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
-// GH.decode, as gh-api.js answers it: the contents API's base64 as UTF-8.
-const win = { GH: { decode: (s) => Buffer.from(String(s), 'base64').toString('utf8') } };
-for (const f of ['lib/kits/file-index.js', 'lib/kits/doc-index.js'])
-  new Function('window', readFileSync(path.join(root, f), 'utf8'))(win);
+const win = runLib({ GH: RealGH }, 'lib/kits/file-index.js', 'lib/kits/doc-index.js');
 const D = win.DocIndex;
 
 test('authorship survives a content refresh and author-only updates are material at an unchanged tip', async () => {
@@ -30,22 +25,11 @@ test('authorship survives a content refresh and author-only updates are material
   } finally { delete win.DocAuthors; }
 });
 
-// A flat repo: path -> text. Blob shas are derived from the text, so a changed
-// file gets a new blob and an unchanged one keeps its own.
+// A repository over a map of path to text, and what it was asked.
 function fakeRepo(files) {
-  const blob = (t) => createHash('sha1').update(t).digest('hex');
-  const calls = [];
-  const gh = {
-    async req(p) {
-      calls.push(p);
-      if (p.startsWith('git/trees/'))
-        return { truncated: false, tree: Object.entries(files).map(([path, t]) => ({ path, type: 'blob', sha: blob(t) })) };
-      const m = p.match(/^contents\/(.+)\?ref=/);
-      const name = decodeURIComponent(m[1]);
-      return { content: Buffer.from(files[name], 'utf8').toString('base64') };
-    },
-  };
-  return { gh, calls, makeGH: () => gh };
+  const gh = fakeGH({ files });
+  return { gh, files: gh.files, get calls() { return gh.requests.map((r) => r.path + (r.path.startsWith('contents/') ? '?ref=' + r.ref : '')); },
+    makeGH: (repo) => new gh.GH({ repo }) };
 }
 
 test('only Markdown is indexed, grouped by folder, with whitespace word counts', async () => {
@@ -89,10 +73,26 @@ test('the fetch cap leaves files pending, and the next run fills them without a 
     'a change in pending is a material change even at the same tip');
 });
 
-test('rows flattens an entry, and a folder over the cap is stored as its count', () => {
+test('rows flattens an entry, however many documents a folder holds', () => {
   const docs = [{ path: 'a/1.md', blob: 'x', words: 1 }, { path: 'a/2.md', blob: 'y', words: 2 }, { path: 'b.md', blob: 'z', words: 3 }];
-  const e = D.encode(docs, 1);
-  assert.equal(e.dirs.a, 2);
-  assert.equal(e.collapsed, 1);
-  assert.deepEqual(D.rows(e).map(r => r.path), ['b.md']);
+  assert.deepEqual(D.rows(D.encode(docs)).map(r => r.path), ['b.md', 'a/1.md', 'a/2.md']);
+});
+
+test('a document over a megabyte is counted from its blob', async () => {
+  const text = 'one two three', r = fakeRepo({ 'big.md': text });
+  r.gh.answers['contents/big.md'] = { content: '', encoding: 'none', size: 1159420, sha: 'blob1' };
+  r.gh.answers['git/blobs/blob1'] = { sha: 'blob1', content: Buffer.from(text).toString('base64'), encoding: 'base64' };
+  assert.equal((await D.crawlRepo('o/r', 'main', r)).dirs['']['big.md'][0], 3);
+});
+
+test('a document that did not read stays pending, the log says why, and a cut list stays cut', async () => {
+  const r = fakeRepo({ 'a.md': 'x', 'b.md': 403 }), warned = [], was = console.warn;
+  console.warn = (m) => warned.push(m);
+  let first;
+  try { first = await D.crawlRepo('o/r', 'main', r); } finally { console.warn = was; }
+  assert.equal(first.pending, 1);
+  assert.match(warned.join(), /o\/r: 1 not read, left for the next run\. b\.md: .*403/);
+  r.files['b.md'] = 'y y';
+  const next = await D.crawlRepo('o/r', 'main', { ...r, prev: { ...first, truncated: true } });
+  assert.deepEqual([next.pending, next.words, next.truncated], [0, 3, true]);
 });

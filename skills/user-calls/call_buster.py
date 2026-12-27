@@ -409,7 +409,7 @@ class World:
     # -- errands
     def errands(self):
         self._git("fetch", "-q", "origin", "+refs/heads/background:refs/remotes/origin/background")
-        names = lambda d: {p.rsplit("/", 1)[-1][:-5] for p in self._git("ls-tree", "--name-only", "origin/background", d).split()
+        names = lambda d: {p.rsplit("/", 1)[-1][:-5] for p in self._git("ls-tree", "-z", "--name-only", "origin/background", d).split("\0")
                            if p.endswith(".json")}
         self._results = names("errands/results/")
         out = []

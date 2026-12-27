@@ -10,6 +10,8 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { repoRoot } from '../repo-root.mjs';
 import { mapSource } from './map-source.mjs';
+import { makeWindow, mount, startAlpine, until } from './bootstrap.mjs';
+import { makeShell } from './shell.mjs';
 
 const read = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
 const ctx = { window: {}, document: { addEventListener() {} } };
@@ -53,8 +55,29 @@ test('every hook a part names is a plugin hook file', () => {
 
 test('the shell routes Default as a Docs tab of its own, and the Skills card points to it', () => {
   const shell = read('app/index.html');
-  assert.match(shell, /const DOCS_OWN = \['default', 'sources', 'invocations'\];/);
+  const { shell: s } = makeShell({ search: '?view=docs&tab=default&item=skills/default/SKILL.md' });
+  s.syncUrl = () => {};
+  s.VIEWS.find((v) => v.key === 'docs').open.call(s, s.parseUrl());
+  assert.deepEqual([s.view, s.docsTab, s.docsDefaultSeen, s.docsDefaultItem], ['docs', 'default', true, 'skills/default/SKILL.md']);
   assert.match(shell, /x-data="defaultBundle\(\)"/);
   assert.match(mapSource(), /s\.name === 'default' \? '\?view=docs&tab=default'/);
   assert.match(read('lib/alpineComponents/docs-held.js'), /DefaultBundle\?\.isOriginal\(r\.repo, r\.path\)/);
+});
+
+test('going back to the bare address shows the first part, and a tap empties the last part\'s held edits', async () => {
+  const { window } = makeWindow();
+  window.SourcePeek = { read: async (spec) => ({ text: 'text of ' + spec.split(':').pop() }) };
+  const Alpine = await startAlpine(window, ['lib/kits/repo-address.js', 'lib/alpineComponents/default-bundle.js']);
+  const shown = [];
+  Alpine.data('viewer', () => ({ init() { this.$el.__viewer = { show: (p) => shown.push(p) }; } }));
+  const app = window.__app = Alpine.reactive({ docsDefaultItem: '', syncUrl() {} });
+  const { el, data } = await mount(window, 'defaultBundle()'), [first, second] = B.PARTS;
+  await until(() => shown.at(-1) === first.path, 'the first part');
+  const slot = el.querySelector('[data-held-edits-slot]');
+  slot.append('2 held edits');
+  el.querySelector(`[data-default-part="${second.path}"]`).click();
+  await until(() => shown.at(-1) === second.path, 'the second part');
+  assert.equal(slot.textContent, ''); assert.equal(app.docsDefaultItem, second.path);
+  app.docsDefaultItem = '';
+  await until(() => shown.at(-1) === first.path && data.sel === first.path, 'the first part again');
 });

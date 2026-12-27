@@ -110,6 +110,31 @@ if (replacements.size) {
   syncBuiltinESMExports();
 }
 
+// The canvas package is an optional dependency that installs on some machines and
+// not on GitHub's runner, and jsdom draws with it where it is there. No test may
+// lean on it, so none finds it.
+const Module = require('node:module'), resolve = Module._resolveFilename;
+Module._resolveFilename = function (request, ...rest) {
+  if (request === 'canvas') throw Object.assign(new Error("Cannot find module 'canvas'"), { code: 'MODULE_NOT_FOUND' });
+  return resolve.call(this, request, ...rest);
+};
+
+// Everything a test writes to the system's temporary folder goes in one folder of
+// this run, removed when the run's first process ends. Most test files made a
+// folder of their own and few removed it: a day of runs left 26,000 of them on one
+// machine. A test process inherits the runner's folder; one started by itself makes
+// its own. WEB_TOOLS_KEEP_TMP=1 keeps the folder and prints where it is.
+const { mkdtempSync, rmSync } = require('node:fs');
+const TEMP = 'WEB_TOOLS_TEST_TMP';
+if (!process.env[TEMP]) {
+  const folder = mkdtempSync(path.join(require('node:os').tmpdir(), 'wt-'));
+  for (const name of [TEMP, 'TMPDIR', 'TMP', 'TEMP']) process.env[name] = folder;
+  process.on('exit', () => {
+    if (process.env.WEB_TOOLS_KEEP_TMP) return console.error(`temporary files kept in ${folder}`);
+    try { rmSync(folder, { recursive: true, force: true, maxRetries: 3 }); } catch {}
+  });
+}
+
 // Observe only when the caller supplies an output directory. Runtime probes
 // above finish before observation, so they do not count as test subprocesses.
 if (process.env.WEB_TOOLS_TEST_OBSERVATIONS) require('../testing/observe.cjs');

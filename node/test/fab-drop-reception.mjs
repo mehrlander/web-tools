@@ -71,10 +71,14 @@ const fresh = async () => {
   page.on('pageerror', e => console.log(`  [pageerror] ${e.message}`));
   return page;
 };
-const fabReady = (page) => page.waitForFunction(() => {
-  const w = document.querySelector('[data-fab-wrap]');
-  return !!w && !!window.Alpine && !!window.__fabReception;
-}, { timeout: 30000 });
+// The launcher, up; and, but for a case about the first drag of a page, listening:
+// a first link drag brings the file that hears it (kits/fab-drop.js).
+const fabReady = async (page, first = false) => {
+  await page.waitForFunction(() => !!window.Alpine && !!document.querySelector('[data-web-tools-fab] [data-fab-wrap]'), null, { timeout: 30000 });
+  if (first) return;
+  await drag(page, ['dragenter'], 'https://example.com/');
+  await page.waitForFunction(() => !!window.__fabReception, null, { timeout: 30000 });
+};
 // Drag events with a real DataTransfer, dispatched on `sel` (or the body) in
 // whichever document `frame` is. A drag that ends on dragover is held there,
 // as a browser holds one: dragover repeats until the next call, since the
@@ -161,14 +165,14 @@ try {
   {
     const page = await fresh();
     await page.goto(`${TOSS}#gh=mehrlander/web-tools:pages/launcher.html`, { waitUntil: 'domcontentloaded' });
-    await fabReady(page);
+    await fabReady(page, true);
     await page.waitForFunction(() => !!document.getElementById('frame')?.contentDocument?.body?.childElementCount, { timeout: 30000 });
     const f = subjectFrame(page);
     ok('the rendered page is a same-origin blob: frame', !!f, page.frames().map(x => x.url()).join(' | '));
     const link = 'https://github.com/mehrlander/web-tools/blob/main/lib/kits/link-route.js';
     const over = await drag(f, ['dragenter', 'dragover'], link);
     ok('the page keeps its own drag: the FAB does not take it there', over.found && over.dragover === false, JSON.stringify(over));
-    await page.waitForTimeout(150);
+    await page.waitForFunction(() => document.querySelector('[data-link-drop]'), null, { timeout: 5000 }).catch(() => {});
     ok('the FAB lights while the link is over the framed page', await lit(page) === 'lit', await lit(page));
     const atCentre = () => { const r = document.querySelector('[data-link-drop]')?.getBoundingClientRect(); return !!r && Math.abs(r.left + r.width / 2 - innerWidth / 2) < 40 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 40; };
     await page.waitForFunction(atCentre, null, { timeout: 5000 }).catch(() => {});

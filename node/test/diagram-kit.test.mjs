@@ -107,7 +107,8 @@ const FLOW_EDGES = [
 ];
 
 test('a flow layers its nodes by their longest path in', () => {
-  const { cols } = Diagram.layers(FLOW_NODES, FLOW_EDGES.filter(e => e.from !== 'gone'));
+  // flags is reached from poller too, a shorter way in.
+  const { cols } = Diagram.layers(FLOW_NODES, [{ from: 'poller', to: 'flags' }, ...FLOW_EDGES.filter(e => e.from !== 'gone')]);
   assert.deepEqual(cols.map(c => c.map(n => n.key).sort()), [['import'], ['poller'], ['fix', 'step1'], ['flags', 'step2']]);
 });
 

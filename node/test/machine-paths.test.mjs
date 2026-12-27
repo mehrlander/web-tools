@@ -11,37 +11,28 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { join } from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { scratchRepo } from './scratch-git.mjs';
 
 const GATE = join(repoRoot, 'skills/hooks/machine-paths.py');
 
-function git(cwd, ...args) {
-  return spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
-}
+const gate = (mode, cwd) => {
+  const r = spawnSync('python3', [GATE, mode], { cwd, encoding: 'utf8' });
+  return { mode, status: r.status, err: r.stderr.trim() };
+};
 
-/** Stage `files` ({ path: body }) in a fresh repository and run the gate on them. */
+/** Stage `files` ({ path: body }) in a fresh repository and run the gate on them, as the hook does and over the tree. */
 function staged(files) {
-  const root = mkdtempSync(join(tmpdir(), 'machine-paths-'));
-  try {
-    git(root, 'init', '-q', '-b', 'main');
-    for (const [rel, body] of Object.entries(files)) {
-      mkdirSync(join(root, dirname(rel)), { recursive: true });
-      writeFileSync(join(root, rel), body);
-    }
-    git(root, 'add', '-A');
-    const r = spawnSync('python3', [GATE, '--staged'], { cwd: root, encoding: 'utf8' });
-    return { status: r.status, err: (r.stderr || '').trim() };
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+  const repo = scratchRepo();
+  repo.put(files);
+  repo.git('add', '-A');
+  return [gate('--staged', repo.dir), gate('--tree', repo.dir)];
 }
 
 test('no tracked file names a path into one machine\'s user folder', () => {
-  const r = spawnSync('python3', [GATE, '--tree'], { cwd: repoRoot, encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
+  const r = gate('--tree', repoRoot);
+  assert.equal(r.status, 0, r.err);
 });
 
 test('a path into a user folder is refused, in code and prose alike, naming the file and line', () => {
@@ -54,9 +45,10 @@ test('a path into a user folder is refused, in code and prose alike, naming the 
     ['data/rows.csv', 'a,/home/someone/data.csv\n', 'a Linux home folder'], // machine-path-ok
     ['x.py', "ART = 'antigravity/brain/26c2bc15'\n", 'an Antigravity conversation folder'], // machine-path-ok
   ]) {
-    const r = staged({ [rel]: body });
-    assert.equal(r.status, 1, rel);
-    assert.match(r.err, new RegExp(rel.replace(/[.\\]/g, '\\$&') + ':1  ' + kind), rel);
+    for (const r of staged({ [rel]: body })) {
+      assert.equal(r.status, 1, r.mode + ' ' + rel);
+      assert.match(r.err, new RegExp(rel.replace(/[.\\]/g, '\\$&') + ':1  ' + kind), r.mode + ' ' + rel);
+    }
   }
 });
 
@@ -69,25 +61,15 @@ test('the cloud sandbox, a placeholder, a URL, the exempt folders and a marked l
     'research/probe-2026/source/notes.md': 'Read /Users/someone/Downloads/report.pdf\n', // machine-path-ok
     'node/test/x.test.mjs': "rowOf({ path: 'C:\\\\Users\\\\me\\\\F.psm1' }); // machine-path-ok\n",
   })) {
-    const r = staged({ [rel]: body });
-    assert.equal(r.status, 0, rel + ': ' + r.err);
+    for (const r of staged({ [rel]: body })) assert.equal(r.status, 0, r.mode + ' ' + rel + ': ' + r.err);
   }
 });
 
 test('only the lines a commit adds are read, so an existing line never blocks an unrelated commit', () => {
-  const root = mkdtempSync(join(tmpdir(), 'machine-paths-'));
-  try {
-    git(root, 'init', '-q', '-b', 'main');
-    git(root, 'config', 'user.email', 't@e.st');
-    git(root, 'config', 'user.name', 'T');
-    writeFileSync(join(root, 'old.mjs'), "const dir = 'C:/Users/someone/x/';\n"); // machine-path-ok
-    git(root, 'add', '-A');
-    git(root, 'commit', '-q', '--no-verify', '-m', 'seed');
-    writeFileSync(join(root, 'old.mjs'), "const dir = 'C:/Users/someone/x/';\nconst more = 1;\n"); // machine-path-ok
-    git(root, 'add', '-A');
-    const r = spawnSync('python3', [GATE, '--staged'], { cwd: root, encoding: 'utf8' });
-    assert.equal(r.status, 0, r.stderr);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+  const old = "const dir = 'C:/Users/someone/x/';\n"; // machine-path-ok
+  const repo = scratchRepo({ files: { 'old.mjs': old } });
+  repo.put({ 'old.mjs': old + 'const more = 1;\n' });
+  repo.git('add', '-A');
+  const r = gate('--staged', repo.dir);
+  assert.equal(r.status, 0, r.err);
 });

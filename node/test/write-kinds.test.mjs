@@ -5,14 +5,10 @@
 // one account identity, so most of these assertions are about the SUBJECT LINE
 // conventions the repo writes on purpose, and about the order they are read in,
 // since several patterns can match one message and only the first answer ships.
-//
-// The last test runs the classifier over the shapes actually observed in the
-// registry repo on 2026-09-08, so a convention that changes without this file
-// changing fails here rather than quietly reclassifying a year of commits.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -32,6 +28,25 @@ test('the four cache refreshes are the crawl, by the subject the app writes', ()
 
 test('the traffic log reads as the app writing its own state, beside the crawl', () => {
   assert.equal(kind('Log tab traffic (logs/traffic)'), 'crawl');
+});
+
+// Every subject the app, its node runners and the Lenovo's worker write on
+// their own. A new one that a reader would see as a person's commit fails here.
+test('each fixed subject a machine writes reads as something other than authored', () => {
+  const files = (dir, ext) => readdirSync(path.join(repoRoot, dir), { recursive: true })
+    .map(String).filter(f => f.endsWith(ext)).map(f => path.join(dir, f));
+  const text = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
+  const found = [];
+  for (const f of [...files('lib', '.js'), 'app/index.html', 'node/activity-crawl.mjs', 'node/sessions-crawl.mjs']) {
+    // A literal, or one with its path or its label put in.
+    const src = text(f).replace(/\$\{[^}]*\}/g, 'x').replace(/' \+ [\w.()]+ \+ '/g, 'x');
+    for (const m of src.matchAll(/['`]((?:Update|Log|Store) [^'`\n]*\((?:state|logs|x)[^)'`\n]*\))/g)) found.push([f, m[1].replace('(x)', '(state/x.json)')]);
+  }
+  for (const f of files('desktop/worker', '.py')) for (const m of text(f).matchAll(/'main', '([^']+ [^']+)'/g)) found.push([f, m[1]]);
+  assert.ok(found.length >= 12, 'the subjects were found: ' + found.length);
+  assert.deepEqual(found.filter(([, msg]) => kind(msg) === 'authored'), []);
+  for (const msg of ['Update session titles (state/session-titles.json)', 'Log load timing (logs/load-timing)', 'Capture local conversations'])
+    assert.ok(found.some(([, m]) => m === msg || kind(m) === kind(msg)) && kind(msg) !== 'authored', msg);
 });
 
 test('the trailer means a person tapped, under either name the app has had', () => {

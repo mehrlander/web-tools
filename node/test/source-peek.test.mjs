@@ -8,26 +8,15 @@
 // `document`, which does not exist here.
 //
 // The cases that carry real risk are the ones where a peek could mislead: a
-// truncated excerpt that does not say it is truncated, a JSON shape read off
-// bytes that do not parse, and an address built with a ref the caller did not
-// name. Each has a test.
+// truncated excerpt that does not say it is truncated, and an address built with
+// a ref the caller did not name. Each has a test; the card's own are in
+// source-peek-card.test.mjs.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
 
-const window = {};
-const run = rel => new Function('window', readFileSync(path.join(repoRoot, rel), 'utf8'))(window);
-run('lib/kits/repo-address.js');   // the address grammar source-peek reads with
-// vanilla-bundle.js's escape, which the kit interpolates through and which the
-// boot chain puts in before this file. The whole bundle needs a document, so
-// the one function it uses stands in.
-window.esc = s => String(s == null ? '' : s)
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-run('lib/kits/csv.js');          // the one CSV parser a table excerpt splits cells with
-run('lib/kits/source-peek.js');
+const window = loadKit('source-peek', { window: loadKit('csv') });   // a table excerpt splits its cells with csv
 const SP = window.SourcePeek;
 
 test('a seeder can state the rendition the extension would not', () => {
@@ -74,21 +63,18 @@ test('trailing blank lines do not inflate the count', () => {
   // A file ending in a newline would otherwise read as one line longer than it
   // is, which is the sort of quiet wrongness a footer should never carry.
   assert.equal(SP.excerpt('a\nb\n').total, 2);
-  assert.equal(SP.excerpt('a\r\nb\r\n').total, 2);
+  assert.equal(SP.excerpt('a\nb\n\n\n').total, 2);
+  assert.deepEqual([SP.excerpt('a\r\nb\r\n').total, SP.excerpt('a\r\nb\r\n').text], [2, 'a\nb']);
   assert.equal(SP.excerpt('').total, 0);
 });
 
-test('JSON is pretty-printed and its top level named', () => {
+test('JSON is pretty-printed', () => {
   const raw = '{"routes":[1,2,3],"hub":"me/web-tools"}';
-  assert.equal(SP.shape(raw), 'object · 2 keys');
-  assert.equal(SP.shape('[1,2,3]'), 'array · 3 items');
-  assert.equal(SP.shape('[1]'), 'array · 1 item');
   assert.match(SP.jsonText(raw), /^\{\n {2}"routes"/);
 });
 
-test('unparseable JSON is left alone and says so', () => {
+test('unparseable JSON is left alone', () => {
   const broken = '{ "a": 1,,, }';
-  assert.equal(SP.shape(broken), 'not valid JSON');
   assert.equal(SP.jsonText(broken), broken);   // shown as written, not mangled
 });
 
@@ -101,7 +87,7 @@ test('a long file peeks; only the reformat is skipped when it is huge', () => {
   const out = SP.body('docs/APP.md', big);
   assert.equal(out.kind, 'markdown');
   assert.equal(out.text.split('\n')[0], '# Title');
-  assert.equal(out.note, `first ${SP.LINES} of 20001 lines`);
+  assert.equal(out.text.split('\n').length, SP.LINES);
 
   const hugeJson = '{"a":[' + '1,'.repeat(400000) + '1]}';
   assert.ok(hugeJson.length > 512 * 1024);
@@ -112,17 +98,16 @@ test('a long file peeks; only the reformat is skipped when it is huge', () => {
 test('the body pulls the three decisions together', () => {
   const md = SP.body('docs/x.md', '# Title\n\nSome prose.');
   assert.equal(md.kind, 'markdown');
-  assert.equal(md.note, '3 lines');
+  assert.equal(md.truncated, false);
 
   const json = SP.body('docs/routes.json', '{"a":1,"b":2}');
   assert.equal(json.kind, 'json');
   assert.equal(json.text.split('\n')[0], '{');       // pretty-printed, not raw
-  assert.match(json.note, /^object · 2 keys/);
 
   const long = SP.body('lib/big.js', Array.from({ length: 80 }, (_, i) => 'x' + i).join('\n'));
   assert.equal(long.kind, 'source');
   assert.equal(long.truncated, true);
-  assert.equal(long.note, `first ${SP.LINES} of 80 lines`);
+  assert.equal(long.text.split('\n').length, SP.LINES);
 });
 
 test('markdown frontmatter comes back as fields, not as prose or fenced YAML', () => {
@@ -220,14 +205,16 @@ test('every address a peek builds parses back to its parts', () => {
   }
 });
 
-test('a seeded address is served from the cache, not refetched', () => {
+test('a seeded address is served from the cache, not refetched', async () => {
   // The Map view holds its two manifests already; seeding is what keeps a peek
-  // at the file a view projects from being a second round trip. window.GH is
-  // absent in this realm, so a read that tried the network would throw.
+  // at the file a view projects from being a second round trip.
   const addr = SP.addr('me/web-tools', 'main', 'docs/routes.json');
   assert.equal(SP.cached(addr), null);
   SP.seed(addr, '{"routes":[]}');
   assert.equal(SP.cached(addr), '{"routes":[]}');
+  // own way: a client that must never be made
+  window.GH = class { constructor() { throw new Error('a read of GitHub'); } };
+  assert.equal((await SP.read(addr)).text, '{"routes":[]}');
 });
 
 test('seeding ignores a non-string, so a failed load cannot poison the cache', () => {
@@ -309,6 +296,10 @@ test('a table peek names its size in the header and gives each column a pill', (
   const html = SP.colsHtml(columns);
   assert.match(html, /data-peek-col="id"/);
   assert.match(html, /data-peek-col="a &quot;b&quot;"/);
+});
+
+test('a line break inside quotes stays in its cell, and a byte order mark is no part of the first header', () => {
+  assert.deepEqual(SP.cellsOf('x.csv', '\uFEFFid,note\na,"one\ntwo"\nb,"say ""hi"""\n'), [['id', 'note'], ['a', 'one\ntwo'], ['b', 'say "hi"']]);
 });
 
 // An image is seeded as a URL with kind 'image' and drawn whole inside the

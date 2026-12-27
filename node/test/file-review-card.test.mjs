@@ -25,7 +25,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors, withBase64 } from './bootstrap.mjs';
+import { makeWindow, tick, until, repoRoot, captureAlpineErrors, withBase64 } from './bootstrap.mjs';
 import createDOMPurify from 'dompurify';
 
 const { window, problems } = makeWindow({
@@ -67,6 +67,7 @@ const { window, problems } = makeWindow({
          path: 'docs/hosted-summary.md', status: 'modified', read: true, open: true, openOn: 'host',
          hostPane: { label: 'Summary', icon: 'ph-info', html: () => '<p id=hostText>what the cleanup did</p>' },
          onView: (id) => { window.__picked = id } })"></div>
+    <div id="m2"></div>
   </body></html>`,
 });
 // guide-render runs every marked result through DOMPurify, as the page does.
@@ -275,10 +276,11 @@ test('bare drops the collapsed row, for a host that names the file itself', () =
 test('copy takes what is showing, and offers nothing when there is nothing', () => {
   const d = data('withPatch');
   const was = d.tab;
+  d.newText = 'the new side'; d.baseText = 'the base side';
   d.tab = 'patch';  assert.equal(d.copyable, d.patchDump);
   d.tab = 'diff';   assert.equal(d.copyable, d.patchDump, 'a CM6 editor is not text; its patch is');
-  d.tab = 'new';    assert.equal(d.copyable, d.newText);
-  d.tab = 'base';   assert.equal(d.copyable, d.baseText);
+  d.tab = 'new';    assert.equal(d.copyable, 'the new side');
+  d.tab = 'base';   assert.equal(d.copyable, 'the base side');
   d.tab = was;
 
   const img = data('png');
@@ -493,8 +495,10 @@ test('a reading card orders its row identity, arrangement, utility', async () =>
 test('what a file is compared against is a control, not a caption', async () => {
   const card = window.document.getElementById('page');
   const d = data('page');
-  assert.ok(!/against\s*<span/.test(card.innerHTML), 'the caption line is gone');
-  assert.ok(card.querySelector('details[x-ref="cmpMenu"]'), 'a dropdown on the row in its place');
+  assert.ok(card.querySelector('details[x-ref="cmpMenu"]'), 'a dropdown on the row');
+  const rest = card.cloneNode(true);
+  rest.querySelectorAll('details').forEach(e => e.remove());
+  assert.equal(rest.querySelector('[x-text*="baseName"]'), null, 'and nothing outside a menu names the base');
 
   // OFFERED WHERE THERE IS A COMPARISON, and nowhere else. A card being read is
   // not one, and the ref beside the glyph was already conditional on the diff
@@ -677,16 +681,14 @@ test('a hosted card draws no chrome, and still holds it', async () => {
   assert.equal(d.hosted, true);
   assert.equal(d.bare, true,
     'hosted implies bare: naming the file is part of the chrome');
-  // THE CONDITION, not the rendered display. A card still loading hides its row
-  // anyway, so reading style alone passed whether or not `hosted` was in the
-  // expression: the mutation that dropped it was silent (2026-09-07).
+  // Read once the card has loaded: one still loading hides its row anyway.
+  await settlesTo(() => d.loading || !d.loaded, false);
   const row = [...card.querySelectorAll('div')]
     .find(e => /\bflex items-center gap-1\b/.test(e.className || '')
             && e.querySelector('details[x-ref="ghMenu"]'));
   assert.ok(row, 'the row exists in the template');
-  assert.match(row.getAttribute('x-show') || '', /!hosted/,
-    'and stands down for a host: ' + row.getAttribute('x-show'));
-  assert.equal(row.style.display, 'none', 'so nothing of it is on screen');
+  assert.notEqual(controlRow('page').style.display, 'none', 'a card of its own shows it');
+  assert.equal(row.style.display, 'none', 'and it stands down for a host');
 
   // What the host reads instead. Not a copy of the markup: the host places
   // these, and a second rendering of them here is what this is preventing.
@@ -856,7 +858,6 @@ test('no render tab where the renderer cannot reach the repo', async () => {
 });
 
 test('the two classifiers agree about what markdown is', async () => {
-  window.document.body.insertAdjacentHTML('beforeend', '<div id="m2"></div>');
   const peek = window.SourcePeek.kindOf;
   for (const path of ['README.md', 'docs/a.markdown', 'docs/A.MD',
                       'lib/a.js', 'data/a.json', 'a', 'weird.mdx']) {
@@ -1172,6 +1173,16 @@ test('a card asked for stats counts the lines it compares, and recounts when the
   await c._countChange();
   assert.deepEqual(JSON.parse(JSON.stringify(c.changeStats)), { lines: 4, added: null, removed: null }, 'no comparison, the length alone');
   c.compareOff = false;
+
+  // Asked for when it is mounted, the count follows the base without a call.
+  window.__compareRef = null;
+  window.document.body.insertAdjacentHTML('beforeend', `<div id="counted" x-data="fileReview({ repo: 'acme/w', ref: 'feat/x',
+    base: 'main', path: 'lib/d.js', status: 'modified', read: true, open: true, stats: true })"></div>`);
+  await until(() => data('counted').changeStats?.removed === 1, 'the first count');
+  const own = data('counted');
+  own.changeStats = null;
+  window.dispatchEvent(new window.CustomEvent('web-tools:compare-ref', { detail: { repo: 'acme/w', ref: 'feat/x', base: 'other' } }));
+  await until(() => own.base === 'other' && own.changeStats?.removed === 1, 'a count against the new base');
 });
 
 // A host's own reading: pages/walkthrough.html puts its summary of a file in

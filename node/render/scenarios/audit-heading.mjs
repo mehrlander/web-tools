@@ -21,6 +21,8 @@
 //
 // The offsets are read off the render rather than typed, so this does not go
 // stale when the payload is refreshed or the grain moves.
+//
+// test:browser: pages/audit-render.html --width 900
 
 const H = 'h1,h2,h3,h4,h5,h6';
 

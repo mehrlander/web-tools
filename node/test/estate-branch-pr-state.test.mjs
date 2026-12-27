@@ -17,47 +17,31 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot, makeWindow, startAlpine, until } from './bootstrap.mjs';
+import { loadKit, makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 // ── the fetch layer ─────────────────────────────────────────────────────────
-// Same bare-window load as estate-branch-sessions: gh-fetch.js wants only
-// window.GH to hang its prototype on.
-
-const fetchSrc = readFileSync(path.join(repoRoot, 'lib/gh-fetch.js'), 'utf8');
-function loadFetch() {
-  function GH() {}
-  GH.prototype = {};
-  const win = { GH };
-  new Function('window', fetchSrc)(win);
-  return win.GH;
-}
-const GH = loadFetch();
-
 // A PR as the list endpoint returns it, trimmed to the fields branchPulls reads.
 const raw = (number, head, state, { merged = false, draft = false, at = '2026-08-15T00:00:00Z' } = {}) => ({
   number, head: { ref: head }, state, draft,
   merged_at: merged ? at : null, updated_at: at,
 });
-const fakeGH = (list, capture = {}) => {
-  const gh = Object.create(GH.prototype);
-  gh.req = async (p) => { capture.path = p; return list; };
-  return gh;
-};
+const reads = (list) => fakeGH({ answers: { 'pulls': list } });
+const pulls = (list, n) => new (reads(list).GH)({ repo: 'acme/widget' }).branchPulls(n);
 
 test('branchPulls asks for every state, newest activity first', async () => {
-  const seen = {};
-  await fakeGH([], seen).branchPulls(100);
-  assert.match(seen.path, /^pulls\?state=all&sort=updated&direction=desc&per_page=100$/);
+  const gh = reads([]);
+  await new gh.GH({ repo: 'acme/widget' }).branchPulls(100);
+  assert.deepEqual(gh.requests.map(r => r.query), [{ state: 'all', sort: 'updated', direction: 'desc', per_page: '100' }]);
 });
 
 test('a merged PR is its own state, not just closed', async () => {
-  const { rows } = await fakeGH([
+  const { rows } = await pulls([
     raw(425, 'claude/centralize', 'closed', { merged: true }),
     raw(400, 'claude/abandoned', 'closed'),
     raw(430, 'claude/live', 'open', { draft: true }),
-  ]).branchPulls();
+  ]);
   assert.deepEqual(rows.map(r => [r.head, r.state, r.draft]), [
     ['claude/centralize', 'merged', false],
     ['claude/abandoned', 'closed', false],
@@ -68,51 +52,45 @@ test('a merged PR is its own state, not just closed', async () => {
 test('a head with several PRs keeps the newest and counts the rest', async () => {
   // The real shape behind this whole fix: one long-lived branch, three merged
   // PRs over its life (web-tools #416, #427, #428 on note-taking-sidebar-issues).
-  const { rows } = await fakeGH([
+  const { rows } = await pulls([
     raw(428, 'claude/notes', 'closed', { merged: true }),
     raw(427, 'claude/notes', 'closed', { merged: true }),
     raw(416, 'claude/notes', 'closed', { merged: true }),
-  ]).branchPulls();
+  ]);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].number, 428);
   assert.equal(rows[0].count, 3);
 });
 
 test('the newest wins even when the page arrives out of order', async () => {
-  const { rows } = await fakeGH([
+  const { rows } = await pulls([
     raw(416, 'claude/notes', 'closed', { merged: true }),
     raw(428, 'claude/notes', 'open'),
-  ]).branchPulls();
+  ]);
   assert.equal(rows[0].number, 428);
   assert.equal(rows[0].state, 'open');
   assert.equal(rows[0].count, 2);
 });
 
 test('reach is empty when the read was not capped, and dated when it was', async () => {
-  const under = await fakeGH([raw(1, 'a', 'open')]).branchPulls(10);
+  const under = await pulls([raw(1, 'a', 'open')], 10);
   assert.equal(under.reach, '');
-  const capped = await fakeGH([
+  const capped = await pulls([
     raw(3, 'c', 'open', { at: '2026-08-15T00:00:00Z' }),
     raw(2, 'b', 'closed', { at: '2026-08-10T00:00:00Z' }),
     raw(1, 'a', 'closed', { merged: true, at: '2026-08-01T00:00:00Z' }),
-  ]).branchPulls(3);
+  ], 3);
   assert.equal(capped.reach, '2026-08-01T00:00:00Z');
 });
 
 test('a PR from a deleted fork with no head ref is skipped, not counted', async () => {
-  const { rows } = await fakeGH([{ number: 9, state: 'open', head: null, updated_at: '' }]).branchPulls();
+  const { rows } = await pulls([{ number: 9, state: 'open', head: null, updated_at: '' }]);
   assert.deepEqual(rows, []);
 });
 
 // ── the cache layer ─────────────────────────────────────────────────────────
 
-const cacheSrc = readFileSync(path.join(repoRoot, 'lib/kits/repo-activity-cache.js'), 'utf8');
-function loadCache() {
-  const win = {};
-  new Function('window', cacheSrc)(win);
-  return win.RepoActivityCache;
-}
-const A = loadCache();
+const A = loadKit('repo-activity-cache').RepoActivityCache;
 const NOW = '2026-08-15T12:00:00Z';
 const entryWith = (branchPRs, prReach = '') =>
   A.mergeRepo(null, { defaultBranch: 'main', branchPRs, prReach, counts: {} }, NOW);
@@ -148,19 +126,12 @@ test('a crawl that read it replaces it whole, reach included', () => {
 
 // ── the row layer ───────────────────────────────────────────────────────────
 
-class StubGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'recently'; }
-  async get() { throw new Error('404'); }
-  async ls() { throw new Error('404'); }
-  async req() { return { default_branch: 'main', description: '', private: true, pushed_at: '' }; }
-}
-
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div><div x-data="reposView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = StubGH;
+window.GH = fakeGH({ answers: { '/user/repos': [] } }).GH;
+window.esc = (v) => String(v ?? '');
 window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
                    quickLinks: [], hasToken: () => true, _authState: 'auth' };
 
@@ -168,9 +139,10 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/branch-status.js',
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
+  ...ESTATE_FILES, 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 // The Repos grid is its own component, mounted inside the estate.
 const repos = await until(() => Alpine.$data(window.document.querySelector('[x-data^="reposView"]')), 'the Repos pane mounts');
 
@@ -217,14 +189,16 @@ test('an open PR still outranks the index, draft and ready alike', () => {
     branches: [{ name: 'claude/live', group: 'active' }, { name: 'claude/ready', group: 'active' }],
     openPRs: [{ number: 430, head: 'claude/live', draft: true },
               { number: 431, head: 'claude/ready', draft: false }],
-    branchPRs: [{ head: 'claude/live', number: 430, state: 'open', draft: true, count: 1 },
-                { head: 'claude/ready', number: 431, state: 'open', draft: false, count: 1 }],
+    // The index still holds what these heads were before: one merged, one closed.
+    branchPRs: [{ head: 'claude/live', number: 400, state: 'merged', draft: false, count: 1 },
+                { head: 'claude/ready', number: 401, state: 'closed', draft: false, count: 1 }],
   });
   assert.equal(data.branchState(row('claude/live')), 'draft');
   assert.equal(data.branchState(row('claude/ready')), 'ready');
   // The scope axis still means OPEN work, which is the open PR and not the row's
   // last one: a merged branch must not leak into the Open scope.
   assert.equal(row('claude/live').pr.number, 430);
+  assert.equal(data.rowPR(row('claude/live')).number, 430);
 });
 
 test('a merged branch does not count as open work', () => {
@@ -329,7 +303,7 @@ test('Abandoned is a chip with its own count, beside the scan groups', () => {
   assert.equal(data.branchScopes.find(s => s.key === 'stranded').count, 1);
 });
 
-test('the card badge counts what the chip counts, from one derivation', () => {
+test('the card badge counts what the chip counts, from one derivation', async () => {
   // The trap this avoids: counting abandoned branches in the crawl, over the
   // full branch list, would give the card a larger number than the pane's chip
   // for the same word, and a card saying 5 beside a chip saying 2 makes a
@@ -342,7 +316,13 @@ test('the card badge counts what the chip counts, from one derivation', () => {
                 { head: 'claude/also-dropped', number: 301, state: 'closed', draft: false, count: 1 },
                 { head: 'claude/merged', number: 425, state: 'merged', draft: false, count: 1 }],
   });
+  await tick();
+  const state = data.branchState; let asked = 0;
+  data.branchState = function (r) { asked++; return state.call(this, r); };
+  await until(() => asked, 'the count follows the rows'); asked = 0;
   assert.equal(repos.cardAbandoned('acme/widget'), 2);
+  assert.equal(asked, 0, 'a card reads the count and walks no branch');
+  data.branchState = state;
   assert.equal(data.branchScopes.find(s => s.key === 'abandoned').count, 2);
   // A repo with none gets no badge at all, rather than a zero.
   assert.equal(repos.cardAbandoned('acme/other'), 0);
@@ -360,7 +340,7 @@ test('the badge opens the pane already narrowed to what it counted', () => {
   const went = [];
   window.__app.goBranches = () => went.push('branches');
   window.__app.goActivity = window.__app.goBranches;
-  repos.openAbandoned('acme/widget');
+  repos.openRepoBranches('acme/widget', 'abandoned');
   assert.equal(data.branchScope, 'abandoned');
   assert.equal(data.openRepoFilter, 'acme/widget');
   assert.deepEqual(went, ['branches']);
@@ -388,4 +368,43 @@ test('the row menu reaches a merged PR, and still offers a new one', () => {
   const keys = data.branchMenuItems.map(i => i.key);
   assert.ok(keys.includes('prFiles'), 'a merged PR has files worth reading');
   assert.ok(keys.includes('newPr'), 'a branch with no OPEN PR can still open one');
+});
+
+// The Branches Table's cells. A blank or a zero there stated what nobody had
+// measured: a branch whose first commit is unknown read "same day", and a
+// merged branch the crawl had not compared read as one that changed nothing.
+test('the Table leaves what the crawl has not read unread, and prints the pull request in words', () => {
+  seed({
+    branches: [{ name: 'claude/done', group: 'active', date: '2026-08-15T09:00:00Z', subject: 'Merge main into claude/done' },
+               { name: 'claude/none', group: 'active', date: '2026-08-14T09:00:00Z', subject: 'try a thing', aheadBy: 0,
+                 firstDate: '2026-08-14T08:00:00Z', stats: { n: 1, additions: 0, deletions: 3 } }],
+    branchPRs: [{ head: 'claude/done', number: 425, title: 'What it shipped', state: 'merged', draft: false, count: 1 }],
+  });
+  window.__app.view = 'branches';
+  assert.equal(data.tableGrain, 'branch');
+  const [done, none] = data.grainRows;
+  for (const k of ['days', 'adds', 'dels', 'files', 'ahead']) assert.equal(done[k], null, k + ' was never read');
+  assert.deepEqual([none.days, none.adds, none.dels, none.files, none.ahead], [0, 0, 3, 1, 0], 'and a measured zero stays one');
+  assert.deepEqual([done.prState, none.prState], ['merged', 'no PR']);
+  assert.deepEqual([done.subject, none.subject], ['What it shipped', 'try a thing'], 'the title, as the card has it');
+
+  const cell = (field, r) => data.tableColumns.find(c => c.field === field)
+    .formatter({ getValue: () => r[field], getRow: () => ({ getData: () => r }) });
+  for (const f of ['first', 'days', 'adds', 'dels', 'files']) assert.match(cell(f, done), />\?</, f + ' prints a question mark');
+  // A row's tap skips a cell that carries a title-tip, so these carry none.
+  for (const f of ['first', 'adds', 'pr']) assert.doesNotMatch(cell(f, done), /data-title-tip/, f + ' opens its row');
+  assert.match(cell('adds', none), /\+0/);
+  assert.match(cell('pr', done), /#425[\s\S]*merged/);
+  const pr = data.tableColumns.find(c => c.field === 'pr');
+  assert.ok(pr.headerFilterFunc('merg', 425, done) && pr.headerFilterFunc('#42', 425, done));
+  assert.ok(!pr.headerFilterFunc('draft', 425, done));
+});
+
+test('a scope that waits on another store holds its count back until the store lands', () => {
+  seed({ branches: [{ name: 'claude/x', group: 'landed' }] });
+  const count = (k) => data.branchScopes.find(s => s.key === k).count;
+  data.sessionRows_ = []; data.noteItems = []; data.notesRead = false;
+  assert.deepEqual([count('unrecorded'), count('found')], [null, null], 'not "every branch" and "none"');
+  data.sessionRows_ = [{ id: 'aaaa1111', repos: [] }]; data.notesRead = true;
+  assert.deepEqual([count('unrecorded'), count('found')], [1, 0]);
 });

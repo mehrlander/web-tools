@@ -18,7 +18,8 @@ import { parseCsv } from '../build/registries-load.mjs';
 const read = p => readFileSync(path.join(repoRoot, p), 'utf8');
 const tools = parseCsv(read('docs/harness-tools.csv'));
 const limits = parseCsv(read('docs/harness-limits.csv'));
-const HARNESSES = ['claude-code', 'gemini-cli', 'antigravity', 'codex'];
+// The harnesses the tab lays out, from its own list.
+const HARNESSES = new Function('return ' + read('lib/alpineComponents/map-tools.js').match(/const HARNESSES = (\[[\s\S]*?\n    \]);/)[1])().map(h => h.k);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 for (const [file, rows] of [['harness-tools', tools], ['harness-limits', limits]]) {
@@ -48,7 +49,7 @@ test('harness-tools: a first use names its session, and a first-use date is that
   }
 });
 
-test('harness-limits: a limit is checked no earlier than it arrived, and a retired one keeps its row', () => {
+test('harness-limits: a limit is checked no earlier than it arrived, and a retired one says when it was last probed', () => {
   for (const r of limits) {
     if (r.arrived && r.checked) assert.ok(r.checked >= r.arrived, `${r.name}: checked ${r.checked} before it arrived ${r.arrived}`);
     if (r.retired) assert.ok(r.checked, `${r.name}: a retired limit says when it was last probed`);

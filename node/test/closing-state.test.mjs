@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { sources } from './one-home.mjs';
 
 const win = {};
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/closing-state.js'), 'utf8'))(win);
@@ -113,6 +114,7 @@ test('every key the pattern can produce is complete in all three tables', () => 
     assert.equal(CS.MARK[CS.GLYPH[k]], k, 'glyph and key disagree for ' + k);
   }
   assert.equal(keys.length, 15);
+  for (const [glyph, k] of Object.entries(CS.MARK)) assert.deepEqual(CS.marks(glyph + ' **a**'), [k], 'the pattern reads ' + glyph);
 });
 
 test('direction and choice read in both spellings, and 🆚 still reads as choice', () => {
@@ -127,11 +129,7 @@ test('direction and choice read in both spellings, and 🆚 still reads as choic
 test('nobody keeps a second copy of the pattern or the table', () => {
   // repo-sessions-cache.js owned the parser and estate.js the glyph-and-gloss
   // table, each correct about its own half and neither able to see the other.
-  // estate.js is in this list because it was the OTHER half: it kept its own
-  // SESSION_STATE literal for one commit after this kit landed, which is the
-  // split with an extra step rather than the split ended.
-  for (const f of ['lib/kits/repo-sessions-cache.js', 'lib/kits/session-render.js',
-                   'lib/kits/session-export.js', 'lib/alpineComponents/estate.js']) {
+  for (const f of sources(new Set(['lib/kits/closing-state.js']))) {
     const src = readFileSync(path.join(repoRoot, f), 'utf8');
     assert.doesNotMatch(src, /🟢\|❇/, f + ' rebuilt the pattern');
     assert.doesNotMatch(src, /'🟢':\s*'ready'/, f + ' rebuilt the glyph table');

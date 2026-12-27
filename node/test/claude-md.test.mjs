@@ -28,9 +28,9 @@ const claude = readFileSync(path.join(repoRoot, 'CLAUDE.md'), 'utf8');
 // what keep it findable from the file that used to hold it. Permanent, and
 // carries no number.
 test('CLAUDE.md delegates the showing material to the mechanisms table and the frame', () => {
-  assert.match(claude, /docs\/showing-mechanisms\.csv/,
+  assert.match(claude, /\]\(docs\/showing-mechanisms\.csv\)/,
     'CLAUDE.md no longer points at the showing mechanisms (docs/showing-mechanisms.csv)');
-  assert.match(claude, /docs\/showing\.md/,
+  assert.match(claude, /\]\(docs\/showing\.md\)/,
     'CLAUDE.md no longer points at the showing frame (docs/showing.md)');
 });
 

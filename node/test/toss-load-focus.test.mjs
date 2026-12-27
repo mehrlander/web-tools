@@ -21,18 +21,24 @@ function shell() {
   const frame = document.getElementById('frame');
   // A payload page is sealed: the shell cannot read its document.
   Object.defineProperty(frame, 'contentDocument', { value: null });
-  const reveal = new Function('window', 'document', 'frame', 'empty', 'clearDataView', 'applyWidth',
-    SRC.slice(from, to) + '\nreturn reveal;')(window, document, frame, document.getElementById('empty'), () => {}, () => {});
+  const due = [];
+  const reveal = new Function('window', 'document', 'frame', 'empty', 'clearDataView', 'applyWidth', 'setTimeout',
+    SRC.slice(from, to) + '\nreturn reveal;')(window, document, frame, document.getElementById('empty'), () => {}, () => {}, (fn) => due.push(fn));
   const log = [];
   for (const type of ['blur', 'focus']) frame.addEventListener(type, () => log.push(type));
+  // Focusing the frame takes this window's focus, which jsdom does not say.
+  const say = (type) => window.dispatchEvent(new window.Event(type)), focus = frame.focus.bind(frame);
+  frame.focus = () => { focus(); say('blur'); };
   reveal();
   log.length = 0;
-  return { window, document, frame, log, load: () => frame.dispatchEvent(new window.Event('load')) };
+  const loaded = () => frame.dispatchEvent(new window.Event('load')), settle = () => due.splice(0).forEach((fn) => fn());
+  return { say, document, frame, log, loaded, settle, load: () => { loaded(); settle(); } };
 }
 
 test('at load the frame is let go and focused again', () => {
-  const { document, frame, log, load } = shell();
+  const { say, document, frame, log, load } = shell();
   assert.equal(document.activeElement, frame, 'the reveal focused the frame');
+  say('focus');   // the new document has replaced the old
   load();
   assert.deepEqual(log, ['blur', 'focus']);
   assert.equal(document.activeElement, frame);
@@ -45,9 +51,49 @@ test('a button the reader reached while the page loaded keeps the focus', () => 
   assert.equal(document.activeElement.id, 'b');
 });
 
+test('the frame is given the keyboard a moment after its load, unless the reader has gone elsewhere by then', () => {
+  const one = shell(), two = shell();
+  for (const s of [one, two]) { s.say('focus'); s.loaded(); assert.deepEqual(s.log, [], 'not at the load itself'); }
+  one.settle();
+  assert.deepEqual(one.log, ['blur', 'focus']);
+  two.document.getElementById('b').focus();
+  two.settle();
+  assert.equal(two.document.activeElement.id, 'b');
+});
+
 test('a frame the reader has clicked into is left alone', () => {
-  const { window, log, load } = shell();
-  window.dispatchEvent(new window.Event('blur'));
+  const { say, log, load } = shell();
+  say('focus');
+  say('blur');
   load();
   assert.deepEqual(log, []);
+});
+
+test('a click so soon after the new document that this window never had its focus back is left alone', () => {
+  const { log, load } = shell();
+  load();
+  assert.deepEqual(log, []);
+});
+
+test('where the news of the new document comes just after its load, the frame is focused again then', () => {
+  const { say, document, frame, log, load } = shell();
+  load();
+  assert.deepEqual(log, [], 'the frame seemed to have the keyboard');
+  say('focus');
+  assert.deepEqual(log, ['blur', 'focus']);
+  assert.equal(document.activeElement, frame);
+  say('focus');
+  assert.equal(log.length, 2, 'once');
+});
+
+test('this window having its focus back later, or by way of a button, leaves the frame alone', (t) => {
+  const at = performance.now(), one = shell(), two = shell();
+  one.load();
+  one.document.getElementById('b').focus();
+  one.say('focus');
+  assert.equal(one.document.activeElement.id, 'b');
+  two.load();
+  t.mock.method(performance, 'now', () => at + 5000);
+  two.say('focus');
+  assert.deepEqual(two.log, []);
 });

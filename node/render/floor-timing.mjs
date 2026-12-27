@@ -4,7 +4,7 @@
 //
 //   node node/render/floor-timing.mjs [--tabs prompts,new] [--cpu 4] [--delay 250]
 //       [--kbps 1500] [--width 1280] [--page 'app/index.html?view=inquiries']
-//       [--runs 1] [--code <dir>] [--json]
+//       [--runs 1] [--again [--edit <path>]] [--code <dir>] [--json]
 //
 // Each tab gets a page load of its own, since only a first opening builds the
 // panel. The loads run side by side; once every page is quiet they are opened
@@ -17,6 +17,9 @@
 //                the body to be a third of its size once compressed
 //   --width <n>  the window's width; under 640 the page is a phone's
 //   --runs <n>   openings of each tab, of which the median is given
+//   --again      time a second visit: each tab is opened once untimed, and again
+//                in a new page of the same browser, which keeps its storage
+//   --edit <p>   with --again, the registry's file at <p> has moved in between
 //   --code <dir> another checkout to measure, for a before and an after
 //   --json       the figures as JSON, before the line every render prints at exit
 //                (api-tally.mjs)
@@ -44,7 +47,7 @@
 import path from 'node:path';
 import { launch } from './chromium.mjs';
 import { serveRepo } from './net-harness.mjs';
-import { resolveCdn } from './cdn.mjs';
+import { resolveCdn, blobSha } from './cdn.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 const args = process.argv.slice(2);
@@ -59,6 +62,7 @@ const tabs = opt('tabs', Object.keys(ROWS).join(',')).split(',').filter(Boolean)
 for (const t of tabs) if (!ROWS[t]) { console.error('no tab ' + t + '; the tabs are ' + Object.keys(ROWS).join(', ')); process.exit(2); }
 const code = path.resolve(opt('code', repoRoot)), where = '/' + opt('page', 'app/index.html?view=inquiries').replace(/^\//, '');
 const cpu = +opt('cpu', 4), delay = +opt('delay', 250), kbps = +opt('kbps', 1500), width = +opt('width', 1280), runs = +opt('runs', 1), phone = width < 640;
+const again = args.includes('--again'), edit = opt('edit', '');
 
 const { origin, close } = await serveRepo(code);
 const browser = await launch({ args: ['--no-sandbox'] });
@@ -76,15 +80,32 @@ const folder = (post) => {
   return { status: 200, type: 'application/json', body: JSON.stringify({ data: { repository: { object: { entries } } } }) };
 };
 
-async function load(tab) {
-  const ctx = await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, reducedMotion: 'reduce', isMobile: phone, hasTouch: phone });
+// The registry's file at `edit`, a newline longer: its own answer, its folder's
+// tree and its new blob.
+const REGISTRY = 'https://api.github.com/repos/mehrlander/web-tools-private/', cut = edit.lastIndexOf('/');
+const edited = (url, r) => {
+  const rest = url.startsWith(REGISTRY) ? url.slice(REGISTRY.length) : '';
+  if (!edit || !rest) return r;
+  const was = JSON.parse(answer(REGISTRY + 'contents/' + edit + '?ref=main', {}).body), bytes = Buffer.concat([Buffer.from(was.content, 'base64'), Buffer.from('\n')]);
+  const now = { ...was, content: bytes.toString('base64'), sha: blobSha(bytes), size: bytes.length };
+  if (rest.startsWith('contents/' + edit + '?')) return { ...r, body: JSON.stringify(now) };
+  if (rest.startsWith('git/blobs/' + now.sha)) return { status: 200, type: 'application/vnd.github.raw', body: bytes };
+  if (rest !== 'git/trees/main:' + edit.slice(0, cut)) return r;
+  const tree = JSON.parse(r.body);
+  for (const e of tree.tree) if (e.path === edit.slice(cut + 1)) Object.assign(e, { sha: now.sha, size: now.size });
+  return { ...r, body: JSON.stringify(tree) };
+};
+
+async function load(tab, second) {
+  const ctx = second?.ctx || await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, reducedMotion: 'reduce', isMobile: phone, hasTouch: phone });
   const page = await ctx.newPage(), at = { tab, ctx, page, slow: false, reads: 0, bytes: 0, flying: 0, moved: Date.now(), errors: [] };
   page.on('pageerror', e => at.errors.push(e.message.slice(0, 200)));
   await page.route('**/*', async route => {
     const rq = route.request(), url = rq.url();
     if (url.startsWith(origin)) return route.continue();
     at.flying++; at.moved = Date.now();
-    const r = rq.method() === 'GET' ? answer(url, rq.headers()) : (/\/graphql$/.test(url) && folder(rq.postData())) || { status: 409, type: 'application/json', body: '{}' };
+    let r = rq.method() === 'GET' ? answer(url, rq.headers()) : (/\/graphql$/.test(url) && folder(rq.postData())) || { status: 409, type: 'application/json', body: '{}' };
+    if (second && rq.method() === 'GET') r = edited(url, r);
     if (at.slow && /^https:\/\/api\.github\.com\//.test(url) && !/\/rate_limit$/.test(url)) {
       const size = Buffer.byteLength(r.body);
       at.reads++; at.bytes += size;
@@ -96,8 +117,13 @@ async function load(tab) {
   await page.addInitScript(() => { try { localStorage.setItem('ghToken', 'ghp_fixture'); } catch {} });
   await page.goto(origin + where, { waitUntil: 'load' });
   await page.waitForFunction(() => window.Alpine && document.querySelector('[data-web-tools-fab]'), null, { timeout: 30000 });
-  for (const from = Date.now(); Date.now() - from < 20000 && (at.flying || Date.now() - at.moved < 1500);) await page.waitForTimeout(150);
-  return at;
+  const quiet = async () => { for (const from = at.moved = Date.now(); Date.now() - from < 20000 && (at.flying || Date.now() - at.moved < 1500);) await page.waitForTimeout(150); };
+  await quiet();
+  if (!again || second) return at;
+  await page.evaluate(tab => window.Alpine.$data(document.querySelector('[data-web-tools-fab]')).openFloor(tab), tab);
+  await quiet();
+  await page.close();
+  return load(tab, at);
 }
 
 async function open(at) {
@@ -138,7 +164,7 @@ async function open(at) {
 
 const all = [];
 for (let i = 0; i < runs; i++) {
-  const pages = await Promise.all(tabs.map(load));
+  const pages = await Promise.all(tabs.map(tab => load(tab)));
   while (pages.some(at => at.flying || Date.now() - at.moved < 2500)) await pages[0].page.waitForTimeout(150);
   for (const at of pages) { all.push(await open(at)); await at.ctx.close(); }
 }
@@ -149,9 +175,9 @@ const rows = tabs.map(tab => {
   const got = all.filter(r => r.tab === tab);
   return { ...Object.fromEntries(Object.keys(got[0]).filter(k => typeof got[0][k] !== 'string' && k !== 'errors').map(k => [k, mid(got.map(r => r[k]))])), tab, errors: [...new Set(got.flatMap(r => r.errors))] };
 });
-if (args.includes('--json')) console.log(JSON.stringify({ code, page: where, cpu, delay, kbps, width, runs, tabs: rows }, null, 2));
+if (args.includes('--json')) console.log(JSON.stringify({ code, page: where, again, edit, cpu, delay, kbps, width, runs, tabs: rows }, null, 2));
 else {
-  console.log(`${where} at ${width}px, processor ${cpu}x slower, ${delay} ms a read${runs > 1 ? ', the median of ' + runs : ''}`);
+  console.log(`${where} at ${width}px, processor ${cpu}x slower, ${delay} ms a read${again ? ', a second visit' + (edit ? ' after ' + edit + ' moved' : '') : ''}${runs > 1 ? ', the median of ' + runs : ''}`);
   const line = c => c.map((x, i) => i ? String(x).padStart([0, 7, 9, 9, 10, 8, 12, 7, 9][i]) : x.padEnd(10)).join('');
   console.log(line(['tab', 'panel', 'content', 'settled', 'longest', 'added', 'at content', 'reads', 'KB']));
   for (const r of rows) {

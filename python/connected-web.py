@@ -10,19 +10,20 @@ The record is web-tools-private inquiries/connected-web-0o5clv.md. Its survey
 web-tools-private, home and budget-drs; this script indexes the two tiers the record's
 Content position names, and nothing else:
 
-  tier 1  edges that state a reason or a typed relation: an inquiry's ## Related, a user
-          call's inquiry_record and materials, a note's about and finding.subjects, a find's
+  tier 1  edges that state a reason or a typed relation: an inquiry's ## Related and its
+          program, a user call's inquiry_record and materials, a note's about and finding.subjects, a find's
           session and hits, the web-tools code map, the budget-drs lineage pipeline, and the
           path columns of the registries in web-tools docs/registries.csv
   tier 2  hand-written links: Markdown links in files no generator writes, an inquiry's and
-          a task's prose links, and home's thread manifests
+          a task's prose links, a proposition an inquiry names by its number or older id,
+          and home's thread manifests
   tier 4  a file's place, which nobody wrote: the nearest folder README.md above a file no
           other edge reaches, so the record that describes a folder also reaches its files.
           A repository's root README.md is not used, since it would reach every file
 
 Left out, as the record says: tier 3 (text-similarity rows, code-span paths), links in
 generated files, a question's links to its own session, and tracker tags. Fields the
-record assigns to no tier (front matter keys, a user call's session and pr, Markdown
+record assigns to no tier (other front matter keys, a user call's session and pr, Markdown
 images) are left out too.
 
 Each edge keeps its field, so a view can filter by it, and its resolution: `direct` (the
@@ -37,6 +38,7 @@ Writes to <private>/state/connected-web/:
                        reason, clause; one row per occurrence, sorted
   backlinks/inquiry.json  per inquiry id, the records and files that link to it, one entry
                        per source and field with its count, label, clause and address
+  backlinks/proposition.json  the same per proposition number
   unresolved.csv       every missing target, with its field, edge count and first sources
   summary.json         the commit each repository was read at, and counts per tier and field
 
@@ -53,14 +55,16 @@ SITE = 'https://mehrlander.github.io/web-tools/'
 OUT_REL = 'state/connected-web'
 # Folders that moved: an address written before the move still names one file.
 MOVES = [('tracker/inquiries/', 'inquiries/'), ('user-calls/', 'user-calls/closed/')]
-TIER1 = ['inquiry ## Related', 'user-call inquiry_record', 'user-call materials', 'note about',
+TIER1 = ['inquiry ## Related', 'inquiry program', 'user-call inquiry_record', 'user-call materials', 'note about',
          'note finding.subjects', 'find session', 'find hits', 'code-map', 'lineage', 'registry']
-TIER2 = ['inquiry prose link', 'task body link', 'thread manifest link', 'Markdown link']
+TIER2 = ['inquiry prose link', 'inquiry names proposition', 'task body link', 'thread manifest link', 'Markdown link']
 FOLDER = 'folder README'                        # tier 4, derived in Estate.contained
 
 SCRIPT_EXT = {'py', 'js', 'mjs', 'cjs', 'sh', 'ps1', 'psm1', 'cs', 'm', 'ts', 'bas', 'vba', 'bat', 'cmd'}
 IMAGE_EXT = {'png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'ico'}
 LINK = re.compile(r'(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+"[^"]*")?\s*\)')
+# 'proposition 40', or an older id such as e39dc56a-lenovo-checks.
+PROPOSITION = re.compile(r'\b[Pp]roposition (\d+)\b|(?<![\w/-])([0-9a-f]{8}-[a-z0-9]+(?:-[a-z0-9]+)*)(?![\w-])')
 PATHISH = re.compile(r'[\w@.-]+(?:/[\w@.-]+)*\.[A-Za-z0-9]{1,5}|[\w.-]+(?:/[\w.-]+)+/?')
 
 
@@ -89,6 +93,7 @@ class Estate:
                     dirs.add(d); d = os.path.dirname(d)
             self.folders[r] = dirs
         self.edges = []
+        self.proposition_ids = None
         self.subjects = {}
         self.labels = {}                        # node id -> label
 
@@ -115,6 +120,7 @@ class Estate:
     def file_kind(self, repo, path):
         if repo == 'web-tools-private':
             if re.fullmatch(r'inquiries/[^/]+\.md', path) and not path.endswith('README.md'): return 'inquiry'
+            if re.fullmatch(r'propositions/\d+\.json', path): return 'proposition'
             if re.fullmatch(r'user-calls/(closed/)?[^/]+\.json', path) and not path.endswith('.answers.json'): return 'user-call'
         if re.search(r'(^|/)tracker/tasks/[^/]+\.md$', path): return 'task'
         if repo == 'home' and re.fullmatch(r'chron/chat-threads/[^/]+\.md', path) and not path.endswith('README.md'): return 'thread'
@@ -146,6 +152,18 @@ class Estate:
         p = f'inquiries/{i}.md'
         if p in self.files.get('web-tools-private', ()): return self.node('web-tools-private', p)
         return (f'web-tools-private:{p}', 'inquiry', 'missing')
+
+    def proposition(self, i):
+        """A proposition by its number, one of its documents (40-2), or the id an older
+        record had (propositions/ids.json), else None."""
+        if self.proposition_ids is None:
+            try: self.proposition_ids = json.loads(self.read('web-tools-private', 'propositions/ids.json') or '{}')
+            except ValueError: self.proposition_ids = {}
+        old = self.proposition_ids.get(i)
+        n = str((old[0] if isinstance(old, list) else old) if old else i).split('-')[0]
+        if not n.isdigit(): return None
+        p = f'propositions/{n}.json'
+        return (f'web-tools-private:{p}', 'proposition', 'direct' if p in self.files.get('web-tools-private', ()) else 'missing')
 
     def user_call(self, repo, path):
         for cand in (path, path.replace('user-calls/', 'user-calls/closed/', 1)):
@@ -182,6 +200,9 @@ class Estate:
             if path.endswith('inquiry.html'):
                 mm = re.search(r'id=([\w-]+)', frag)
                 return self.inquiry(mm[1]) if mm else None
+            if path.endswith('matter.html'):
+                mm = re.search(r'id=([\w-]+)', frag)
+                return self.proposition(mm[1]) if mm else None
             if path.endswith('user-call.html'):
                 mm = re.search(r'src=([\w.-]+/)?([\w.-]+):([^&]+)', frag)
                 return self.user_call(mm[2], unquote(mm[3])) if mm and mm[2] in self.files else None
@@ -261,6 +282,9 @@ class Estate:
                     tm = re.search(r'^title:\s*(.+)$', text[4:fm_end], re.M)
                     if tm: self.labels[src] = tm[1].strip().strip('"\'')
                     body = text[fm_end + 4:]
+                    # The program an inquiry belongs to, by the program's charter.
+                    pm = skind == 'inquiry' and re.search(r'^program:[ \t]*["\']?([\w-]+)', text[4:fm_end], re.M)
+                    if pm: self.edge('inquiry program', src, skind, self.locate(repo, f'programs/{pm[1]}/README.md'), 'none')
                 if src not in self.labels:
                     hm = re.search(r'^#\s+(.+)$', body, re.M)
                     if hm: self.labels[src] = hm[1].strip()
@@ -276,6 +300,12 @@ class Estate:
                     if fence: continue
                     h = re.match(r'(#{1,6})\s+(.*)', line)
                     if h: section = h[2].strip(); continue
+                    if skind == 'inquiry':
+                        # A record names a proposition by its number, or by the id its wording had
+                        # before propositions were numbered, more often than it links one.
+                        for m in PROPOSITION.finditer(LINK.sub(' ', line)):
+                            tgt = self.proposition(m[1] or m[2])
+                            if tgt: self.edge('inquiry names proposition', src, skind, tgt, 'context', clip(line.strip(' -*#')))
                     for m in LINK.finditer(line):
                         if m[1]: continue          # an image embeds; it is not a link
                         tgt = self.classify(m[3], repo, srcdir)
@@ -287,9 +317,22 @@ class Estate:
                             cm = re.match(r'[:—–-]\s*(\S.*)', rest)
                             reason, clause = ('clause', cm[1]) if cm and len(rest) > 3 else ('none', '')
                         elif skind == 'inquiry': field, reason = 'inquiry prose link', 'context'
-                        elif skind == 'thread': field, reason = 'thread manifest link', 'none'
+                        elif skind == 'thread':
+                            field, reason = 'thread manifest link', 'none'
+                            # Thread authors name chats. A turn label describes only
+                            # that reference, not every topic of the session.
+                            if tgt[1] == 'chat' and m[2].strip():
+                                self.labels.setdefault(tgt[0], clip(m[2]))
+                            if tgt[1] == 'session' and m[2].strip():
+                                reason, clause = 'context', m[2].strip()
                         elif skind == 'task': field, reason = 'task body link', 'context'
-                        else: field, reason = 'Markdown link', 'context'
+                        else:
+                            field, reason = 'Markdown link', 'context'
+                            # The author's words describe the link from this page.
+                            # A different page may cite the same item for another reason.
+                            label = m[2].strip()
+                            if label and label not in (m[3], tgt[0], posixpath.basename(tgt[0])):
+                                clause = label
                         self.edge(field, src, skind, tgt, reason, clause)
 
     def user_calls(self):
@@ -301,10 +344,13 @@ class Estate:
             if not isinstance(d, dict): continue
             src = f'web-tools-private:{path}'
             self.labels[src] = clip(d.get('name') or d.get('question') or d.get('id') or path, 160)
+            rid = ''
             for ir in str(d.get('inquiry_record') or '').replace(';', ',').split(','):
                 ir = ir.strip()
                 if not ir: continue
-                rid, _, frag = ir.partition('#')
+                # "id#3,4,5" names three clauses of one inquiry.
+                if rid and ir.isdigit(): frag = ir
+                else: rid, _, frag = ir.partition('#')
                 self.edge('user-call inquiry_record', src, 'user-call', self.inquiry(rid.replace('.md', '').split('/')[-1]),
                           'clause' if frag else 'none', frag)
             mats = d.get('materials') or []
@@ -390,9 +436,25 @@ class Estate:
                     t = t.strip().lstrip('~')
                     if t: self.edge(f'lineage {col}', s[0], s[1], self.folder_or_file('budget-drs', t), 'typed')
 
+    def name_chats(self):
+        # A catalog entry can name an existing node. It adds no membership.
+        if 'chron/chat-catalog.json' not in self.files.get('home', ()): return
+        try:
+            rows = json.loads(self.read('home', 'chron/chat-catalog.json'))
+        except ValueError:
+            return
+        if not isinstance(rows, list): return
+        wanted = {e[4] for e in self.edges if e[5] == 'chat'} - self.labels.keys()
+        for row in rows:
+            if not isinstance(row, dict) or not isinstance(row.get('title'), str): continue
+            match = re.fullmatch(r'https://claude\.ai/chat/([\w-]+)', str(row.get('url', '')))
+            if match and 'chat:' + match[1] in wanted and row['title'].strip():
+                self.labels.setdefault('chat:' + match[1], clip(row['title']))
+
     def build(self):
         self.markdown(); self.user_calls(); self.notes(); self.finds()
         self.registries(); self.code_map(); self.lineage()
+        self.name_chats()
         self.edges.sort()
         return self.edges
 
@@ -431,8 +493,8 @@ def backlinks(edges, labels, kind):
     groups = collections.OrderedDict()
     for tier, field, src, skind, tgt, tkind, res, reason, clause in edges:
         if tkind != kind or res == 'missing': continue
-        tid = os.path.basename(tgt.split(':', 1)[1])[:-3] if kind == 'inquiry' else tgt
-        if kind == 'inquiry' and src == tgt: continue
+        tid = os.path.splitext(os.path.basename(tgt.split(':', 1)[1]))[0] if kind in ('inquiry', 'proposition') else tgt
+        if src == tgt: continue
         g = groups.setdefault(tid, collections.OrderedDict())
         k = (src, field)
         if k in g: g[k]['n'] += 1; g[k]['c'] = g[k]['c'] or clause; continue
@@ -479,11 +541,11 @@ def write(out, est, edges, contained, refs, skipped):
         if e[2] not in m[1] and len(m[1]) < 3: m[1].append(e[2])
     csv_out('unresolved.csv', ['target', 'field', 'edges', 'first_sources'],
             [[t, f, n, ';'.join(s)] for (t, f), (n, s) in sorted(miss.items())])
-    bl = backlinks(edges, est.labels, 'inquiry')
-    with open(os.path.join(out, 'backlinks', 'inquiry.json'), 'w', encoding='utf-8') as fh:
-        json.dump({'schema': 'connected-web-backlinks/1', 'kind': 'inquiry', 'refs': refs, 'targets': bl},
-                  fh, ensure_ascii=False, separators=(',', ':'), sort_keys=False)
-        fh.write('\n')
+    for kind in ('inquiry', 'proposition'):
+        with open(os.path.join(out, 'backlinks', kind + '.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'schema': 'connected-web-backlinks/1', 'kind': kind, 'refs': refs, 'targets': backlinks(edges, est.labels, kind)},
+                      fh, ensure_ascii=False, separators=(',', ':'), sort_keys=False)
+            fh.write('\n')
     with open(os.path.join(out, 'summary.json'), 'w', encoding='utf-8') as fh:
         json.dump(summary(edges + contained, refs, skipped), fh, ensure_ascii=False, indent=1)
         fh.write('\n')

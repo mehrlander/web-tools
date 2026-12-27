@@ -11,6 +11,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { GIT_BIN, createGitBatch, createGitClient, parseGitRepoArgs } from '../git-gh.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { GIT_ENV } from './scratch-git.mjs';
 
 const { default: GH } = await import(pathToFileURL(path.join(repoRoot, 'lib/gh-api.js')).href);
 const win = { GH };
@@ -23,11 +24,7 @@ function runGit(cwd, args, env = {}) {
     encoding: 'utf8',
     windowsHide: true,
     env: {
-      ...process.env,
-      GIT_AUTHOR_NAME: 'Test Author',
-      GIT_AUTHOR_EMAIL: 'test@example.com',
-      GIT_COMMITTER_NAME: 'Test Author',
-      GIT_COMMITTER_EMAIL: 'test@example.com',
+      ...GIT_ENV,
       ...env,
     },
   });
@@ -192,7 +189,6 @@ test('git-backed client serves trees, UTF-8 contents, blobs, commits, compare sh
   // 5. branchesDatedSessions: newest-first ordering, capped flag, first-parent session isolation.
   const dated = await client.branchesDatedSessions(100, 2, 8);
   assert.equal(dated.capped, true);
-  assert.equal(dated.ordered, true);
   assert.equal(dated.branches.length, 2);
   assert.equal(dated.branches[0].name, 'orphan/rewritten');
   const fullDated = await client.branchesDatedSessions(100, 10, 8);

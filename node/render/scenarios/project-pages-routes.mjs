@@ -1,6 +1,6 @@
 // screenshot.mjs interaction scenario: the PROJECT VIEW's Pages tab with ROUTE
 // cards, the entries that name the workspace's landing with a `query` and open
-// the App tab there (app/index.html, projectPages). A route card shows its
+// the App tab there (project-view.js, projectPages). A route card shows its
 // cached shot or the project's icon, never a live frame; the ordinary page
 // beside them keeps its lazy live preview.
 //

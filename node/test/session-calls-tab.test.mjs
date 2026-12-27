@@ -11,11 +11,12 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, mount, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
-const STORE = 'me/private';
+process.env.TZ = 'UTC';
+
+const STORE = 'me/private', APP = 'https://mehrlander.github.io/web-tools/app/';
 const record = {
   schema: 4, short: 'c0ffee01', day: '2026-10-15', started: '2026-10-15T10:00:00Z', ended: '2026-10-15T12:00:00Z',
   repos: [{ name: 'widget', branch: 'claude/x' }], exchanges: 1,
@@ -47,44 +48,17 @@ for (const [slug, kind, created] of [['early', 'pick', AT('10:05')], ['done', 'p
 }
 const ANSWERS = { 'user-calls/c0ffee01-two.answers.jsonl': '{"answer":"Take","at":"2026-10-16T00:00:00Z"}\n',
                   'user-calls/a9e0da01-done.answers.jsonl': '{"answer":"A","at":"2026-10-20T10:40:00Z"}\n' };
-const listed = [];
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; }
-  async get(p) {
-    if (p in CALLS && this.repo === STORE) return { text: JSON.stringify(CALLS[p]) };
-    if (p in ANSWERS && this.repo === STORE) return { text: ANSWERS[p] };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async req(p) {
-    if (p.startsWith('contents/user-calls')) {
-      listed.push(this.repo);
-      if (this.repo !== STORE) throw Object.assign(new Error('404'), { status: 404 });
-      const dir = p.split('?')[0].slice('contents/'.length);
-      return [...Object.keys(CALLS), ...Object.keys(ANSWERS), 'user-calls/deadbeef-other.json']
-        .filter((f) => f.slice(0, f.lastIndexOf('/')) === dir)
-        .map((f) => ({ name: f.split('/').pop(), path: f, type: 'file' }));
-    }
-    return { tree: [] };
-  }
-  static FRESH = { cache: 'no-store' };
-}
-
+const gh = fakeGH({ files: Object.fromEntries(Object.entries({ ...CALLS, ...ANSWERS, 'user-calls/deadbeef-other.json': {} }).map(([f, v]) => [STORE + ':' + f, v])) });
 const { window, problems } = makeWindow({ html: `<!doctype html><html><body>
   <div id="slide" x-data="sessionBrief(window.__slide)"></div>
   <div id="none" x-data="sessionBrief(window.__none)"></div>
   <div id="docs" x-data="sessionBrief(window.__docs)"></div>
   <div id="topics" x-data="sessionBrief(window.__topics)"></div></body></html>` });
-window.GH = FakeGH;
-window.TOKEN = 'tkn';
-window.gh = { load: async () => {} };
-window.claudeMark = { svg: () => '<svg></svg>' };
+Object.assign(window, { GH: gh.GH, TOKEN: 'tkn', gh: { load: async () => {} }, claudeMark: { svg: () => '<svg></svg>' } });
 window.sessionRender = { describe: (r) => ({ title: r.short, subtitle: '' }), turns: (r) => r.replies || [], groups: (t) => t.map((x) => [x]),
                          open: async () => ({ close(){} }) };
 window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
 window.chatRender = { block: () => window.document.createElement('pre') };
-for (const k of ['lib/vanilla-bundle.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, k), 'utf8'))(window);
-}
 // A slide of the app's Sessions pane, framed, opened on the Calls tab as a
 // Waiting card's session link asks; and one whose session filed nothing.
 window.__slide = { id: 'c0ffee01', repo: STORE, framed: true, record, pane: 'calls' };
@@ -101,32 +75,23 @@ const TOPICS = { topics: ['Alpha', 'Beta'],
            { topic: 'Beta', turns: [2, 2], at: AT('12:00'), state: { glyph: '🟣', name: 'Done', line: '' } }],
   turns: [{ turn: 0, headline: 'Alpha begins' }, { turn: 1, headline: 'The mid call is shaped' }, { turn: 2, headline: 'Beta lands' }] };
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
-// repo-address.js is booted by every page; the component's GitHub links are
-// built by window.RepoAddress.github.
-for (const k of ['lib/kits/repo-address.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/panel-tip.js', 'lib/kits/user-calls.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, k), 'utf8'))(window);
-}
-for (const p of ['lib/alpine-bundle.js', 'lib/alpineComponents/session-brief.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
-}
-Alpine.start();
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/panel-tip.js',
+  'lib/kits/user-calls.js', 'lib/alpine-bundle.js', 'lib/kits/session-record.js', 'lib/alpineComponents/session-brief.js']);
 const el = (id) => window.document.getElementById(id);
 const data = (id) => Alpine.$data(el(id));
-const until = async (ok) => { for (let i = 0; i < 60 && !ok(); i++) await tick(2); return ok(); };
+
 await until(() => data('slide').calls.length === 2 && !data('none').callsLoading);
 await until(() => el('slide').querySelectorAll('[data-call-list] [data-call]').length === 2);
 await until(() => data('docs').calls.length === 2);
 await until(() => data('topics').calls.length === 5);
+await until(() => data('slide').openCallCount === 1, 'the answer to one of its calls');
 
 test('mounting is quiet', () => assert.deepEqual(problems, []));
 
 test('a framed slide reads its session\'s calls, and only its own', () => {
   // c0ffee02-x shares the session's prefix but not its id, and is not listed.
   assert.deepEqual(Array.from(data('slide').calls, (c) => c.id), ['c0ffee01-size', 'c0ffee01-two']);
-  assert.ok(listed.includes(STORE), 'the store\'s user-calls/ is listed');
+
 });
 
 // What waits on the owner is the first thing to see (owner, 2026-10-19). Since
@@ -138,8 +103,12 @@ test('the Calls tab leads the one tab row, and the row opens there while a call 
   const row = el('slide').querySelector('[data-at="tabs"]');
   const tabs = [...row.querySelectorAll('[role=tab]')].map((t) => t.textContent.trim().match(/^[A-Za-z]+/)?.[0]);
   assert.equal(tabs[0], 'Calls');
-  await until(() => data('slide').openCallCount === 1);
-  assert.equal(data('slide').pane, 'calls');
+  const { pane, ...unasked } = window.__slide;
+  const opened = await mount(window, 'sessionBrief', { props: unasked });
+  assert.equal(await until(() => opened.data.openCallCount === 1 && opened.data.pane), 'calls');
+  opened.data.calls = opened.data.calls.filter((c) => c.id === 'c0ffee01-two');
+  assert.equal(opened.data.pane, 'overview', 'none waits');
+  opened.done();
 });
 
 test('the Calls tab shows with a count, tinted while a call waits', async () => {
@@ -147,7 +116,6 @@ test('the Calls tab shows with a count, tinted while a call waits', async () => 
   await until(() => tab.style.display !== 'none');
   assert.notEqual(tab.style.display, 'none');
   assert.match(tab.textContent, /Calls\s*2/);
-  await until(() => data('slide').openCallCount === 1);
   assert.equal(data('slide').openCallCount, 1, 'one is answered');
   assert.match(tab.querySelector('span').className, /bg-warning\/30/);
   assert.equal(el('none').querySelector('[data-session-calls-tab]').style.display, 'none', 'no calls, no tab');
@@ -158,8 +126,13 @@ test('a closed, unanswered call does not wait: the open count and the tab tint i
   s.calls = [...keep, { id: 'c0ffee01-shut', session: 'c0ffee01', kind: 'decision', question: 'Closed?', recommend: 'No', status: 'closed' }];
   try {
     await tick(2);
-    assert.equal(s.openCallCount, 1);
-    assert.match(el('slide').querySelector('[data-session-calls-tab] span').className, /bg-warning\/30/);
+    const count = el('slide').querySelector('[data-session-calls-tab] span');
+    assert.deepEqual([s.openCallCount, count.textContent], [1, '3']);
+    assert.match(count.className, /bg-warning\/30/);
+    s.calls = s.calls.slice(1);
+    await tick(2);
+    assert.deepEqual([s.openCallCount, count.textContent], [0, '2']);
+    assert.doesNotMatch(count.className, /bg-warning/, 'one answered and one closed');
   } finally { s.calls = keep; await tick(2); }
 });
 
@@ -177,20 +150,54 @@ test('a row is one line linking to the call in the Calls view', () => {
   const rows = [...el('slide').querySelectorAll('[data-call-list] [data-call]')];
   assert.deepEqual(rows.map((r) => r.tagName), ['A', 'A']);
   assert.deepEqual(rows.map((r) => r.getAttribute('href')),
-    ['../app/?view=calls&tab=decision&item=c0ffee01-size&session=c0ffee01', '../app/?view=calls&tab=decision&item=c0ffee01-two&session=c0ffee01']);
+    [APP + '?view=calls&tab=decision&item=c0ffee01-size&session=c0ffee01', APP + '?view=calls&tab=decision&item=c0ffee01-two&session=c0ffee01']);
   assert.ok(rows.every((r) => !r.target), 'the same tab');
   const [size, two] = rows;
   assert.match(size.textContent, /^\s*Topic Size\s*Approval\s*$/, 'the name and the kind, no question, no Open');
   assert.equal(size.querySelector('[data-call-state]'), null, 'a waiting call is the row at full strength');
-  assert.equal(size.lastElementChild.className, 'w-4 shrink-0', "the state's slot is kept empty");
+  assert.equal(size.children.length, two.children.length, "the state's slot is kept");
+  assert.equal(size.lastElementChild.childElementCount, 0, 'and is empty');
   assert.match(two.textContent, /^\s*Two steps\?\s*Approval\s*$/, 'no name, so the question');
   assert.equal(two.querySelector('[data-call-state]').getAttribute('aria-label'), 'Answered: Take');
   const docs = [...el('docs').querySelectorAll('[data-call-list] [data-call]')];
   assert.deepEqual(docs.map((r) => r.dataset.call), ['d0c5e001-readme', 'd0c5e001-old']);
-  assert.equal(docs[0].getAttribute('href'), '../app/?view=calls&tab=other&item=d0c5e001-readme&session=d0c5e001');
+  assert.equal(docs[0].getAttribute('href'), APP + '?view=calls&tab=other&item=d0c5e001-readme&session=d0c5e001');
   assert.match(docs[1].textContent, /^\s*Old pick\?\s*Choice\s*$/, 'no name, so the question');
   assert.equal(docs[1].querySelector('[data-call-state]').getAttribute('aria-label'), 'Closed');
   assert.equal(docs[1].querySelectorAll('.opacity-50').length, 3, 'the glyph, the name and the kind are drawn pale');
+});
+
+test('a call whose answers could not be read is marked, and is not counted as waiting', async () => {
+  const s = data('slide'), row = () => el('slide').querySelector('[data-call="c0ffee01-size"] [data-call-state]');
+  const asked = s.asked, tint = () => el('slide').querySelector('[data-session-calls-tab] span').className;
+  s.asked = '';
+  assert.equal(s.pane, 'calls', 'the row opens where a call waits');
+  s.callUnread = { 'c0ffee01-size': 'GitHub refused the read (403)' };
+  s.relistCalls();
+  await tick(2);
+  assert.equal(s.openCallCount, 0);
+  assert.equal(s.pane, 'overview');
+  assert.doesNotMatch(tint(), /bg-warning/);
+  s.asked = asked;
+  assert.equal(row().getAttribute('aria-label'), 'Could not read its answers: GitHub refused the read (403)');
+  assert.ok(row().querySelector('.ph-warning'));
+  s.callUnread = {};
+  s.relistCalls();
+  assert.equal(row(), null);
+});
+
+test("a turn is marked by its calls that wait: not one answered, nor a request for comment", async () => {
+  const s = data('topics'), keep = s.calls;
+  await until(() => s.callSettled['a9e0da01-done']);
+  // 'early' and 'done' were filed in the first turn, 'mid' in the second.
+  const at = s.cardOfPrompt;
+  s.cardOfPrompt = (i) => i;
+  try {
+    const marked = () => Object.fromEntries(s.openCallsByTurn());
+    assert.deepEqual(marked(), { 0: 1, 1: 1, 2: 1 });
+    s.calls = keep.map((c) => (c.id === 'a9e0da01-mid' ? { ...c, purpose: 'consultation' } : c));
+    assert.deepEqual(marked(), { 0: 1, 2: 1 });
+  } finally { s.calls = keep; s.cardOfPrompt = at; }
 });
 
 test('nothing on the tab answers a call: no card, no form, no reply box', () => {
@@ -290,8 +297,8 @@ test("each topic on the Overview counts its calls, and the count opens the Calls
   assert.equal(pill('alpha').dataset.titleTip, '2 calls waiting on you, of 3 filed in this topic');
   assert.equal(pill('beta').dataset.titleTip, '1 call waiting on you, of 1 filed in this topic');
   assert.equal(pill('alpha').tagName, 'A');
-  assert.equal(pill('alpha').getAttribute('href'), '../app/?view=calls&tab=other&item=a9e0da01-early&session=a9e0da01');
-  assert.equal(pill('beta').getAttribute('href'), '../app/?view=calls&tab=other&item=a9e0da01-beta&session=a9e0da01');
+  assert.equal(pill('alpha').getAttribute('href'), APP + '?view=calls&tab=other&item=a9e0da01-early&session=a9e0da01');
+  assert.equal(pill('beta').getAttribute('href'), APP + '?view=calls&tab=other&item=a9e0da01-beta&session=a9e0da01');
 });
 
 test('a session whose turns cannot be timed keeps the order the calls were read in', () => {

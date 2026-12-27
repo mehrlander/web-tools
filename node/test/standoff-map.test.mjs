@@ -20,22 +20,19 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { marked } from 'marked';
-import { repoRoot } from './bootstrap.mjs';
+import { loadKit } from './bootstrap.mjs';
 
 const dom = new JSDOM('<!doctype html><body><div id="r"></div></body>');
-const win = { document: dom.window.document };
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/standoff.js'), 'utf8'))(win);
-const S = win.Standoff;
+const S = loadKit('standoff', { window: { document: dom.window.document } }).Standoff;
 
-// Render `src` and map it, returning the spans the map produced.
-function render(src, from = 0) {
+// Render `src`, the unit at `from` of `doc`, and map it, returning the spans
+// the map produced.
+function render(src, from = 0, doc = src) {
   const r = dom.window.document.getElementById('r');
   r.innerHTML = marked.parse(src);
-  const stats = S.mapText(r, src, from);
+  const stats = S.mapText(r, doc, from);
   const spans = [...r.querySelectorAll('[data-src]')].map(s => ({
     at: +s.dataset.src, text: s.textContent, atomic: !!s.dataset.atomic,
   }));
@@ -100,17 +97,19 @@ test('nodeAt skips atomic spans, so a pin cannot be drawn inside one', () => {
 test('the map is offset by where the unit starts in the document', () => {
   // A unit is rendered on its own, so the cursor starts at its own start and
   // every offset it produces is absolute.
-  const { spans } = render(LINE, 1000);
-  assert.ok(spans.every(s => s.at >= 1000), 'offsets are document-absolute');
+  const doc = '-'.repeat(1000) + LINE;
+  const { spans } = render(LINE, 1000, doc);
+  assert.equal(spans.length, 7);
+  assert.deepEqual(spans.map(s => doc.substr(s.at, s.text.length)), spans.map(s => s.text), 'offsets are document-absolute');
 });
 
 test('what it cannot find it leaves unwrapped rather than guessing', () => {
-  // An entity decodes on the way through the renderer, so the rendered text is
-  // not in the source at all. The safe answer is no offset, which means no
-  // boundary, not a plausible wrong one.
+  // An entity decodes on the way through the renderer, so what it renders as is
+  // not in the source at all. The words around it map, and it gets no offset,
+  // which means no boundary, not a plausible wrong one.
   const src = 'Tom &amp; Jerry and then some.';
   const { stats, spans } = render(src);
-  assert.ok(stats.unmapped >= 1, 'the decoded run is refused');
+  assert.ok(stats.unmapped >= 1, 'the decoded entity is refused');
   for (const s of spans)
     assert.equal(src.substr(s.at, s.text.length), s.text, 'nothing that survived is wrong');
 });
@@ -131,13 +130,13 @@ test('a heading, a list and a fence all map', () => {
 // unit mapped nothing, so no boundary in it could be dragged and no point in it
 // answered offsetAt. The page blamed markup, which was the wrong reason.
 test('a list item maps its own text, not the newline between its tags', () => {
-  const src = '1. **Is this a fact?** Delete it and link the view.';
+  const src = '1. **Is this a fact?** Delete it and link the view.\n2. Another item.';
   const { spans } = render(src);
   const body = spans.find(s => s.text.includes('Delete it'));
   assert.ok(body, `nothing mapped the item's own text: ${JSON.stringify(spans)}`);
   assert.equal(src.slice(body.at, body.at + body.text.length), body.text);
   // The end of the item is inside a mapped run, which is what a pin needs.
-  assert.ok(body.at + body.text.length >= src.length - 1);
+  assert.ok(body.at + body.text.length >= src.indexOf('\n') - 1);
 });
 
 test('a table maps its cells, which the same newlines used to eat', () => {

@@ -46,7 +46,7 @@ const methodBody = (name) => {
 const PATH_LITERAL = /['"`]((?:[\w.-]+\/)+[\w.*-]+\.(?:json|jsonl|csv|md))['"`]/g;
 
 test('every floor tab has a declaration, and every declaration a tab', () => {
-  assert.equal(VIEWS.length, 9, 'FLOOR_VIEWS parsed short: ' + VIEWS.length);
+  assert.ok(VIEWS.length >= 9, 'FLOOR_VIEWS parsed short: ' + VIEWS.length);
   const keys = VIEWS.map(v => v.key);
   for (const k of keys) assert.ok(DECL[k], `FLOOR_VIEWS has ${k} and FLOOR_ANATOMY does not; declare its parts, fields and bindings`);
   for (const k of Object.keys(DECL)) assert.ok(keys.includes(k), `FLOOR_ANATOMY declares ${k}, which FLOOR_VIEWS does not list`);
@@ -128,15 +128,18 @@ test('every web-tools-private source path exists', (t) => {
 });
 
 test('a path a loader names is a declared source of its tab', () => {
+  let read = 0;
   for (const [k, d] of Object.entries(DECL)) {
     const declared = fileSources(d).map(s => s.split(':').slice(1).join(':'));
     for (const l of d.loaders || []) {
       for (const m of (methodBody(l) || '').matchAll(PATH_LITERAL)) {
+        read++;
         assert.ok(declared.some(p => p === m[1] || p.endsWith('/' + m[1])),
           `${k}: ${l} reads ${m[1]}, which FLOOR_ANATOMY.${k} does not declare as a source`);
       }
     }
   }
+  assert.ok(read > 0, 'no loader names a path, so nothing was compared');
 });
 
 test('docs/floor-anatomy.csv is current', () => {

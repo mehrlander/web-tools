@@ -8,6 +8,7 @@
 #   branchSessions
 #   mergedFiles
 #   folderTexts
+#   lastCommits
 #
 # Kept fields carry their full argument list, so a missing required argument
 # is still an error. Regenerate with `npm run graphql-schema` after editing a
@@ -18,6 +19,7 @@ type Blob implements GitObject & Node {
 }
 
 type Commit implements GitObject & Node {
+  author: GitActor
   committedDate: DateTime!
   file(path: String!): TreeEntry
   history(after: String, author: CommitAuthor, before: String, first: Int, last: Int, path: String, since: GitTimestamp, until: GitTimestamp): CommitHistoryConnection!
@@ -25,6 +27,7 @@ type Commit implements GitObject & Node {
   messageHeadline: String!
   oid: GitObjectID!
   parents(after: String, before: String, first: Int, last: Int): CommitConnection!
+  url: URI!
 }
 
 input CommitAuthor {
@@ -41,6 +44,11 @@ type CommitHistoryConnection {
 }
 
 scalar DateTime
+
+type GitActor {
+  name: String
+  user: User
+}
 
 interface GitObject {
   abbreviatedOid: String!
@@ -130,4 +138,10 @@ type TreeEntry {
   name: String!
   object: GitObject
   oid: GitObjectID!
+}
+
+scalar URI
+
+type User implements Node {
+  login: String!
 }

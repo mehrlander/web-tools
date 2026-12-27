@@ -6,7 +6,7 @@
 // main's text; a branch that carries the new text is still read as the copy.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, runLib, startAlpine } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: `<!doctype html><html><body></body></html>` });
 const TEXTS = { 'claude/rename': 'Old wording here.\n', main: 'Old wording here.\n', 'claude/carries': 'New wording here.\n' };
@@ -20,7 +20,7 @@ window.marked = { parse: (s) => '<p>' + s + '</p>' };
 window.DOMPurify = { sanitize: (h) => h };
 window.mdDoc = { html: (s) => '<p>' + s + '</p>' };
 window.gh = { load: async () => {} };
-const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/alpineComponents/held-doc.js']);
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/guide-render.js', 'lib/alpineComponents/held-doc.js']);
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
 const open = async (ref) => {
@@ -46,4 +46,15 @@ test('a branch that carries the held text is read as the copy Approve releases',
   assert.deepEqual(reads, ['claude/carries']);
   assert.deepEqual(marks, [{ ref: 'claude/carries', held: true }]);
   assert.equal(d.reading, 'claude/carries');
+});
+
+test('the strip names the document Approve approves, with its repository and path', async () => {
+  runLib(window, 'lib/kits/doc-kinds.js');
+  await open('claude/carries');
+  const strip = window.document.querySelector('[data-held-doc-strip]'), kind = window.DocKinds.of('CLAUDE.md');
+  assert.ok(kind.kind.icon && strip.querySelector('i.' + kind.kind.icon), 'under the mark of its kind');
+  assert.equal(strip.querySelector('i.' + kind.kind.icon).getAttribute('aria-label'), kind.kind.one);
+  const name = window.document.querySelector('[data-held-doc-strip] [data-held-doc-name]');
+  assert.match(name.textContent, /CLAUDE\.md\s+home:CLAUDE\.md/);
+  assert.equal(name.getAttribute('data-title-tip'), 'me/home:CLAUDE.md');
 });

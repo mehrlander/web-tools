@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import jsdomPkg from 'jsdom';
 import { repoRoot } from '../repo-root.mjs';
-import { makeShell, page } from './shell.mjs';
+import { capture, makeShell, page } from './shell.mjs';
 
 // A shell with its window listeners captured by type, plus a StageIntake stand-in
 // recording what it was asked to do. The intake's real behavior is stage.test.mjs's
@@ -27,7 +27,7 @@ function wired({ view = 'repos', added = [{ name: 'one.md' }] } = {}) {
   win.dispatchEvent = (e) => { (win.announced ||= []).push(e.detail?.active); return true; };
   const { shell, history, location, toasts } = makeShell({ browserStore: { repo: '' }, win });
   const calls = [];
-  win.StageIntake = {
+  win.StageIntake = { capture,
     takePaste: async (cd, opts) => { calls.push({ kind: 'takePaste', cd, opts }); return { added, offers: [] }; },
     takeDrop: async (dt) => { calls.push({ kind: 'takeDrop', dt }); return added; },
     focus: (it) => { calls.push({ kind: 'focus', it }); },
@@ -62,6 +62,13 @@ test('a paste off the Stage stages, routes, and opens the one thing that landed'
   assert.equal(calls.filter(c => c.kind === 'takePaste').length, 1);
   assert.equal(shell.view, 'stage', 'a paste on another view is a navigation too');
   assert.ok(calls.some(c => c.kind === 'focus'), 'one item opens on itself');
+});
+
+test('with the launcher there, a paste opens the floor panel\'s Stage and leaves the view, as a drop does', async () => {
+  const { shell, fire } = wired({ view: 'map' }), shown = [];
+  shell._fabData = () => ({ showStaged: (added) => shown.push(added) });
+  await fire('paste', evt());
+  assert.deepEqual([shell.view, shown], ['map', [[{ name: 'one.md' }]]]);
 });
 
 test('a batch lands and stays listed', async () => {
@@ -152,9 +159,10 @@ test('leaving the window clears the counter rather than decrementing it', async 
   const { shell, fire } = wired();
   await fire('dragenter', dragEvt());
   await fire('dragenter', dragEvt());
-  assert.equal(shell._appDrag, 2, 'nested enters count');
+  await fire('dragenter', dragEvt());
+  assert.equal(shell._appDrag, 3, 'nested enters count');
   await fire('dragleave', { relatedTarget: {} });
-  assert.equal(shell._appDrag, 1);
+  assert.equal(shell._appDrag, 2);
   await fire('dragleave', { relatedTarget: null });
   assert.equal(shell._appDrag, 0,
     'an unbalanced enter/leave pair must not leave the cue standing');
@@ -324,12 +332,12 @@ test('a session link on the disc is looked up in the sessions cache, found or no
   shell.hasToken = () => true;
   win.GH = class {};
   const rows = [{ id: 'a5dce315', agent: 'https://claude.ai/code/session_01Known', title: 'Search', started: '2026-12-01T21:03:46Z', ended: '2026-12-11T22:15:35Z', mins: 125, state: 'ready', attached: ['web-tools'] }];
-  shell.findSessionRow = async (match) => rows.find(match) || null;
+  shell.findSession = async (match) => ({ row: rows.find(match) });
   await fire('drop', linkEvt('https://claude.ai/code/session_01Known', 'info'));
   const found = await got[0].lookup;
   assert.equal(got[0].reading.kind, 'session');
   assert.equal(found.state, 'found');
-  assert.deepEqual(Object.fromEntries(found.rows), { Title: 'Search', Record: 'a5dce315', Started: '2026-12-01 21:03Z', Ended: '2026-12-11 22:15Z', Length: '2 h 5 min', State: 'ready', Repos: 'web-tools' });
+  assert.deepEqual(Object.fromEntries(found.rows), { Title: 'Search', Record: 'a5dce315', Started: '2026-12-01 21:03Z', Ended: '2026-12-11 22:15Z', Length: '2h 5m', State: 'ready', Repos: 'web-tools' });
   await fire('drop', linkEvt('https://claude.ai/code/session_01Unknown', 'info'));
   const missing = await got[1].lookup;
   assert.equal(missing.state, 'missing');
@@ -343,7 +351,7 @@ test('Go on a session with no record shows it unpublished, not an error', async 
   const { shell, fire, toasts } = linked();
   const got = [];
   shell._fabData = () => ({ receiveDrop: (d) => got.push(d) });
-  shell.findSessionRow = async () => null;
+  shell.findSession = async () => ({});
   const before = toasts.length;
   await fire('drop', linkEvt('https://claude.ai/code/session_01Unknown', 'go'));
   assert.equal(toasts.length, before, 'no toast');
@@ -526,18 +534,18 @@ test('plain text naming an app address is text, not a link', async () => {
 
 function withClipboard(result, { view = 'map' } = {}) {
   const { shell, toasts, win } = makeShell({ browserStore: { repo: '' }, win: { addEventListener: () => {} } });
-  const focused = [];
+  const focused = [], takes = [];
   win.io = { pasteItems: async () => {
     if (result instanceof Error) throw result;
     return result.length ? [{ kind: 'text', type: 'text/plain', text: 'ordinary text' }] : [];
   } };
-  win.StageIntake = {
-    takeFlavors: async () => ({ added: result, offers: [] }),
+  win.StageIntake = { capture,
+    takeFlavors: async (flavors) => { takes.push(flavors); return { added: result, offers: [] }; },
     focus: (it) => focused.push(it),
   };
   shell.view = view;
   shell.syncUrl = () => {};
-  return { shell, toasts, focused };
+  return { shell, toasts, focused, takes };
 }
 
 test('an empty clipboard is reported as information, not as an error', async () => {
@@ -629,10 +637,11 @@ test('a paste that lands routes to the Stage and opens the one item', async () =
 });
 
 test('a second tap while the first is still reading is dropped', async () => {
-  const { shell } = withClipboard([{ name: 'one.csv' }]);
+  const { shell, takes } = withClipboard([{ name: 'one.csv' }]);
   const a = shell.pasteAnywhere();
   const b = shell.pasteAnywhere();
   await Promise.all([a, b]);
+  assert.equal(takes.length, 1);
   assert.equal(shell.view, 'stage');
 });
 
@@ -674,15 +683,12 @@ test('pasteAnywhere survives as the fab handle, since it is what the scan looks 
   assert.equal(shell.view, 'stage', 'one implementation, and the fab is one of its triggers');
 });
 
-test('the long press is still the only chrome route: no second button in the markup', () => {
-  // The header carried one for a day and it came out (2026-08-19), leaving the
-  // menu row as the phone's only intake. Asserted because the failure mode is
-  // silent in both directions: a re-added button nobody decided on, or the
-  // handle the fab reaches for quietly renamed.
-  assert.equal(/<button @click="pasteAnywhere\(\)"/.test(page), false,
-    'a paste button in the chrome is a decision, not something to drift back in');
-  assert.match(page, /async pasteAnywhere\(\)/,
-    'and the call the fab scans for must still be here');
+test('no control in the page calls pasteAnywhere, which the FAB finds by name', () => {
+  // The header carried a button for a day and it came out (2026-08-19).
+  const doc = new jsdomPkg.JSDOM(page).window.document;
+  const all = (root) => [...root.querySelectorAll('*')].flatMap(el => [el, ...(el.localName === 'template' ? all(el.content) : [])]);
+  const calls = all(doc).filter(el => [...el.attributes].some(a => /pasteAnywhere/.test(a.value)));
+  assert.deepEqual(calls.map(el => el.outerHTML), [], 'a paste button in the page is a decision, not something to drift back in');
 });
 
 // ---- the parked paste arriving ----
@@ -695,7 +701,7 @@ function withParked(flavors, { added = [{ name: 'one.md' }], view = 'landing' } 
   const focused = [];
   const calls = [];
   win.StageHandoff = { drain: () => flavors };
-  win.StageIntake = {
+  win.StageIntake = { capture,
     takeFlavors: async (fl) => { calls.push(fl); return { added, offers: [] }; },
     focus: (it) => focused.push(it),
   };
@@ -761,11 +767,16 @@ test('a framed page is re-wired when its document changes, and a drop is taken o
   frame.on.load();
   w1.fire('drop', drop());
   assert.equal(taken.length, 2, 'a new page in the same Window is wired again, and the old listeners are gone');
+  w1.document = doc();
+  w1.ls.length = 0;
+  frame.on.load();
+  w1.fire('drop', drop());
+  assert.equal(taken.length, 3, 'and where the new page took the old listeners with it');
   const w2 = win(doc());
   frame.contentWindow = w2;
   shell.wireFrame(frame);
   w2.fire('drop', drop());
-  assert.equal(taken.length, 3, 'a new Window is wired at the next scan, without waiting for load');
+  assert.equal(taken.length, 4, 'a new Window is wired at the next scan, without waiting for load');
 });
 
 // A link dropped on a framed page is the app's, unless the page keeps it: a

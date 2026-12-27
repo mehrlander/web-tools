@@ -127,11 +127,14 @@ test('duplicate records, bad blobs and moving source references are rejected', (
   duplicate.captures.push(structuredClone(duplicate.captures[0]));
   save(duplicate);
   assert.match(run().out, /duplicate capture/);
-  for (const [field, value] of [['git_blob', 'not-a-blob'], ['source', source.replace('a'.repeat(40), 'main')], ['source', null]]) {
+  for (const [field, value, why] of [['git_blob', 'not-a-blob', /invalid Git blob/],
+    ['source', source.replace('a'.repeat(40), 'main'), /capture source must/], ['source', null, /must be strings/]]) {
     const bad = structuredClone(data);
     bad.captures[0][field] = value;
     save(bad);
-    assert.equal(run().code, 2);
+    const result = run();
+    assert.equal(result.code, 2);
+    assert.match(result.out, why);
   }
 }));
 

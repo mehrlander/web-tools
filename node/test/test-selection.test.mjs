@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, renameSync, rmSync } from 'node:fs';
-import os from 'node:os';
+import { readFileSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { runInNewContext } from 'node:vm';
 import yaml from 'js-yaml';
 import { repoRoot } from '../repo-root.mjs';
 import { planSelection, changesSince, testFiles } from '../testing/select.mjs';
+import { put, scratch, scratchRepo } from './scratch-git.mjs';
 
 const sha = 'a'.repeat(40);
 const runtime = { node: 'v22.24.0', platform: 'linux', arch: 'x64' };
@@ -98,11 +98,13 @@ test('malformed external module miss metadata cannot narrow a baseline', () => {
 });
 
 test('unobserved code and shared test infrastructure expand to the complete suite', () => {
-  for (const changedPaths of [['lib/unseen.js'], ['node/test/bootstrap.mjs'],
-    ['package.json'], ['nested/package.json'], ['nested/package-lock.json'], ['nested/.npmrc'],
-    ['.github/workflows/test.yml'], ['node/testing/select.mjs']]) {
-    const result = plan({ changedPaths });
-    assert.equal(result.mode, 'full', changedPaths[0]);
+  const shared = ['node/test/bootstrap.mjs', 'package.json', 'nested/package.json', 'nested/package-lock.json',
+    'nested/.npmrc', '.github/workflows/test.yml', 'node/testing/select.mjs'];
+  // One test reads each shared path, so only its breadth calls for the rest.
+  const observed = snapshot({ tests: [row(alpha, { files: [alpha, ...shared] }), row(beta), row(gate)] });
+  for (const changed of ['lib/unseen.js', ...shared]) {
+    const result = plan({ snapshot: observed, changedPaths: [changed] });
+    assert.equal(result.mode, 'full', changed);
     assert.deepEqual(picked(result), [alpha, beta, gate]);
   }
 });
@@ -135,13 +137,13 @@ test('publishing only the reach snapshot still runs gates without forcing unrela
 });
 
 test('missing, selected, failed, dirty, malformed and partial snapshots cannot narrow a run', () => {
+  // One row of the default snapshot at fault, which without the fault narrows.
+  const rowFault = (extra) => { const s = snapshot(); Object.assign(s.tests[0], extra); return s; };
   const faults = [null, {}, snapshot({ mode: 'selected' }), snapshot({ complete: false }),
     snapshot({ exit_code: 1 }), snapshot({ source: { checkout_sha: sha, dirty: true } }),
     snapshot({ source: { checkout_sha: 'main', dirty: false } }),
-    snapshot({ tests: [row(alpha, { complete: false })] }),
-    snapshot({ tests: [row(alpha, { exit_code: 1 })] }),
-    snapshot({ tests: [row(alpha, { elapsed_ms: -1 })] }),
-    snapshot({ tests: [row(alpha), row(alpha)] })];
+    rowFault({ complete: false }), rowFault({ exit_code: 1 }), rowFault({ elapsed_ms: -1 }),
+    snapshot({ tests: [...snapshot().tests, row(beta)] })];
   for (const broken of faults) {
     const result = plan({ snapshot: broken });
     assert.equal(result.mode, 'full', JSON.stringify(broken));
@@ -167,50 +169,23 @@ test('changed or missing dependency fingerprints cannot reuse an observed baseli
 
 test('untrusted snapshot dependencies cannot escape the repository path space', () => {
   for (const unsafe of ['../outside', '/outside', 'C:/outside', 'lib/../../outside', 'lib\\outside', 'lib/./outside']) {
-    const broken = snapshot({ tests: [row(alpha, { files: [unsafe] })] });
+    const broken = snapshot();
+    broken.tests[0].files.push(unsafe);
     assert.equal(plan({ snapshot: broken }).mode, 'full', unsafe);
   }
   const rootReader = snapshot({ tests: [row(alpha, { directories: ['.'] }), row(beta), row(gate)] });
   assert.deepEqual(picked(plan({ snapshot: rootReader, changedPaths: ['some/new/file'] })), [alpha, gate]);
 });
 
-function fixture(t, repository = true) {
-  const temporary = mkdtempSync(path.join(os.tmpdir(), 'web-tools-test-selection-'));
-  const root = path.join(temporary, 'repo');
-  const globalConfig = path.join(temporary, 'gitconfig');
-  mkdirSync(root);
-  writeFileSync(globalConfig, '');
-  t.after(() => rmSync(temporary, { recursive: true, force: true }));
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^GIT_/i.test(name)));
-  const git = (...args) => execFileSync('git', ['-C', root,
-    '-c', 'user.name=Test Selection', '-c', 'user.email=test-selection@example.invalid',
-    '-c', 'core.autocrlf=false', '-c', 'commit.gpgSign=false', ...args], {
-    encoding: 'utf8', windowsHide: true, timeout: 30000,
-    env: { ...env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: globalConfig, GIT_CONFIG_COUNT: '0' },
-  }).trim();
-  if (repository) git('init', '--quiet');
-  const write = (file, text = file) => {
-    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-    writeFileSync(path.join(root, file), text);
-  };
-  return { root, git, write };
-}
-
-test('Git changes include baseline commits, both rename names, staged, unstaged and untracked files', t => {
-  const { root, git, write } = fixture(t);
-  for (const file of ['old name.js', 'staged.js', 'unstaged.js', 'deleted.js', 'committed.js']) write(file);
-  git('add', '--all');
-  git('commit', '--quiet', '-m', 'fixture baseline');
+test('Git changes include baseline commits, both rename names, staged, unstaged and untracked files', () => {
+  const names = ['old name.js', 'staged.js', 'unstaged.js', 'deleted.js', 'committed.js'];
+  const { dir: root, git, put, commit } = scratchRepo({ files: Object.fromEntries(names.map(f => [f, f])) });
   const baseline = git('rev-parse', 'HEAD');
-  write('committed.js', 'committed change');
-  git('add', 'committed.js');
-  git('commit', '--quiet', '-m', 'fixture branch change');
+  commit('fixture branch change', { 'committed.js': 'committed change' });
   renameSync(path.join(root, 'old name.js'), path.join(root, 'new name.js'));
-  write('staged.js', 'staged change');
+  put({ 'staged.js': 'staged change' });
   git('add', '--all');
-  write('unstaged.js', 'unstaged change');
-  rmSync(path.join(root, 'deleted.js'));
-  write('untracked space.js');
+  put({ 'unstaged.js': 'unstaged change', 'deleted.js': null, 'untracked space.js': '' });
   const previousGitDir = process.env.GIT_DIR;
   process.env.GIT_DIR = path.join(root, 'not-the-repository');
   try {
@@ -224,36 +199,26 @@ test('Git changes include baseline commits, both rename names, staged, unstaged 
   }
 });
 
-test('an unknown or nonancestor baseline cannot silently produce an empty diff', t => {
-  const { root, git, write } = fixture(t);
-  write('file.js');
-  git('add', '--all');
-  git('commit', '--quiet', '-m', 'first fixture');
+test('an unknown or nonancestor baseline cannot silently produce an empty diff', () => {
+  const { dir: root, git, commit } = scratchRepo();
   const first = git('rev-parse', 'HEAD');
-  write('file.js', 'second version');
-  git('add', '--all');
-  git('commit', '--quiet', '-m', 'second fixture');
-  const later = git('rev-parse', 'HEAD');
+  const later = commit('second fixture', { 'file.js': 'second version' });
   git('checkout', '--quiet', '--detach', first);
   assert.throws(() => changesSince(root, later), /not an available ancestor/);
   assert.throws(() => changesSince(root, 'f'.repeat(40)), /Cannot determine test changes/);
   assert.throws(() => changesSince(root, 'main'), /full source commit SHA/);
 });
 
-test('NUL-delimited Git changes preserve filenames containing newlines', { skip: process.platform === 'win32' }, t => {
-  const { root, git, write } = fixture(t);
-  write('baseline.js');
-  git('add', '--all');
-  git('commit', '--quiet', '-m', 'newline fixture');
+test('NUL-delimited Git changes preserve filenames containing newlines', { skip: process.platform === 'win32' }, () => {
+  const { dir: root, git, put } = scratchRepo();
   const baseline = git('rev-parse', 'HEAD');
-  write('line\nbreak.js');
+  put({ 'line\nbreak.js': '' });
   assert.deepEqual(changesSince(root, baseline), ['line\nbreak.js']);
 });
 
-test('test discovery includes nested suite files and excludes browser scripts and unrelated files', t => {
-  const { root, write } = fixture(t, false);
-  for (const file of ['node/test/z.test.mjs', 'node/test/nested/a.test.mjs',
-    'node/test/browser.mjs', 'node/test/not-a-test.js', 'other/other.test.mjs']) write(file);
+test('test discovery includes nested suite files and excludes browser scripts and unrelated files', () => {
+  const root = put(scratch('selection-'), Object.fromEntries(['node/test/z.test.mjs', 'node/test/nested/a.test.mjs',
+    'node/test/browser.mjs', 'node/test/not-a-test.js', 'other/other.test.mjs'].map(f => [f, f])));
   assert.deepEqual(testFiles(root), ['node/test/nested/a.test.mjs', 'node/test/z.test.mjs']);
 });
 

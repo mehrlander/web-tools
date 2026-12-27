@@ -26,6 +26,7 @@ const JSDELIVR = {
   '@alpinejs/sort': 'dist/module.cjs.js',
   'daisyui': 'daisyui.css',
   'tabulator-tables': 'dist/js/tabulator.js',
+  'js-yaml': 'dist/js-yaml.min.js',
 };
 
 const UNPKG = {

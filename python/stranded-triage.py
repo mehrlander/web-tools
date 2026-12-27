@@ -85,7 +85,7 @@ def tree(repo, ref):
     content test rather than a path test, which is the whole reason a file that
     moved without being edited never reaches this script at all."""
     out = {}
-    for line in git(repo, 'ls-tree', '-r', ref).splitlines():
+    for line in git(repo, 'ls-tree', '-r', '-z', ref).split('\0'):
         meta, _, path = line.partition('\t')
         parts = meta.split()
         if len(parts) >= 3 and parts[1] == 'blob':
@@ -151,9 +151,8 @@ def triage(repo, branch, base):
     # so is the difference between `stranded` and `unknown` below.
     complete = git(repo, 'rev-parse', '--is-shallow-repository').strip() != 'true'
 
-    changed = [l.strip() for l in
-               git(repo, 'diff', '--name-only', merge_base + '...' + branch).splitlines()
-               if l.strip()]
+    changed = [p for p in
+               git(repo, 'diff', '--name-only', '-z', merge_base + '...' + branch).split('\0') if p]
     tip = tree(repo, branch)
     rows = []
     for path in changed:

@@ -41,7 +41,7 @@ export default async (page) => {
       const r = m === 'none' ? { total: 11, changed: [], failed: [], committed: false }
               : m === 'fail' ? { total: 11, changed: ['me/home'], failed: ['me/scratch', 'me/wa-bills'] }
               : { total: 11, changed: ['me/web-tools', 'me/home', 'me/chat-histories'], committed: true, failed: [] };
-      window.__app.reportActivityRefresh(r);
+      window.__app.reportRefresh({ activity: r });
     }, mode);
     await page.waitForTimeout(400);
     return;

@@ -79,7 +79,7 @@ for (const { file, src, code } of atRisk) {
   });
 
   test(`${file} resolves the gate, and does so even when a load fails`, () => {
-    assert.match(src, /window\.__depsDone\(\)/, `${file} never resolves its gate`);
+    assert.match(code, /window\.__depsDone\(\)/, `${file} never resolves its gate`);
     // The call inside the finally's own braces: a nearby finally, such as the
     // one that revokes the import's blob URL, does not open the gate.
     assert.match(code, /finally\s*\{[^{}]*window\.__depsDone\(\)/,
@@ -88,7 +88,7 @@ for (const { file, src, code } of atRisk) {
   });
 
   test(`${file} awaits the gate in init`, () => {
-    assert.match(src, /await window\.__depsReady/,
+    assert.match(code, /await window\.__depsReady/,
       `${file} declares a gate nothing waits on`);
   });
 }

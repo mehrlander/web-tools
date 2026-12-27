@@ -144,20 +144,25 @@ test('every declared subfield key used by a real manifest has a subfield row', (
 // project falls back to the stock kanban glyph, which works and says nothing
 // about whose project it is, so a project without an icon is the gap. A `ph-`
 // glyph is accepted; a file must exist in the repo that declares it.
-test('every project names an icon, and an icon file exists', () => {
+function iconGaps(repo, m, root) {
   const gaps = [];
-  for (const [repo, m] of manifests()) {
-    if (m.__unparsable) continue;
-    const root = repo === 'mehrlander/web-tools' ? repoRoot : sibling(repo.split('/')[1]).root;
-    for (const e of Array.isArray(m.projects) ? m.projects : []) {
-      const o = typeof e === 'string' ? { path: e } : e;
-      if (!o || typeof o !== 'object' || !o.path) continue;
-      const icon = typeof o.icon === 'string' ? o.icon.trim() : '';
-      if (!icon) gaps.push(`${repo}: ${o.path} has no icon`);
-      else if (!icon.startsWith('ph-') && !existsSync(path.join(root, icon.replace(/^\/+/, ''))))
-        gaps.push(`${repo}: ${o.path}'s icon ${icon} is missing`);
-    }
+  for (const e of Array.isArray(m.projects) ? m.projects : []) {
+    const o = typeof e === 'string' ? { path: e } : e;
+    if (!o || typeof o !== 'object' || !o.path) continue;
+    const icon = typeof o.icon === 'string' ? o.icon.trim() : '';
+    if (!icon) gaps.push(`${repo}: ${o.path} has no icon`);
+    else if (!icon.startsWith('ph-') && !existsSync(path.join(root, icon.replace(/^\/+/, ''))))
+      gaps.push(`${repo}: ${o.path}'s icon ${icon} is missing`);
   }
+  return gaps;
+}
+test('every project names an icon, and an icon file exists', () => {
+  // The rule on a manifest that breaks it, since a machine with no sibling
+  // checkout has no project to read.
+  const projects = ['a', { path: 'b', icon: 'gone.svg' }, { path: 'c', icon: 'ph-house' }, { path: 'd', icon: '/' + MANIFEST }];
+  assert.deepEqual(iconGaps('me/x', { projects }, repoRoot), ['me/x: a has no icon', "me/x: b's icon gone.svg is missing"]);
+  const gaps = manifests().filter(([, m]) => !m.__unparsable)
+    .flatMap(([repo, m]) => iconGaps(repo, m, repo === 'mehrlander/web-tools' ? repoRoot : sibling(repo.split('/')[1]).root));
   assert.deepEqual(gaps, [], 'give the project an SVG icon in its repo and name it in projects[].icon');
 });
 

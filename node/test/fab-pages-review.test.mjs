@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { repoRoot, makeWindow, startAlpine, tick, until, mount } from './bootstrap.mjs';
 
 const win = {};
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
@@ -29,16 +29,11 @@ test('a New page row, one per pull request, is marked reviewed in the store, cou
   }
   FakeGH.FRESH = { cache: 'no-store' };
   window.GH = FakeGH;
-  const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js',
+  await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js',
     'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
   window.GH = FakeGH;
   window.__app = { DEFAULT_REPO: HUB, restoreFromUrl() {} };
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const d = Alpine.$data(host.firstElementChild);
+  const { el: host, data: d } = await mount(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
   try {
     d.loadPages = async () => {};
     // The browser backing, as a reader without a token has it.
@@ -79,6 +74,21 @@ test('a New page row, one per pull request, is marked reviewed in the store, cou
     await d.pagesReview(d.pagesUnreviewed);
     assert.equal(d.pagesUnreviewed.length, 2, 'a mark that was not saved does not show as saved');
     assert.match(d.newsError, /offline/);
+    // Two reviews at once: whichever write ends first, both marks stay, and a
+    // write that fails takes back its own alone.
+    const ends = {};
+    d._newsStore = { kind: 'shared', add: ([k]) => new Promise((ok, no) => { ends[k] = { ok: () => ok({ [k]: 't' }), no }; }) };
+    d.newsReviewed = {};
+    const both = [d.newsAck([{ key: 'a' }]), d.newsAck([{ key: 'b' }])];
+    ends.b.ok(); await tick(2); ends.a.ok();
+    await Promise.all(both);
+    assert.deepEqual(Object.keys(d.newsReviewed).sort(), ['a', 'b']);
+    d.newsReviewed = {};
+    const one = [d.newsAck([{ key: 'a' }]), d.newsAck([{ key: 'b' }])];
+    ends.b.ok(); await tick(2); ends.a.no(new Error('offline'));
+    await Promise.all(one);
+    assert.deepEqual(Object.keys(d.newsReviewed), ['b']);
+    d.newsReviewed = {};
     d._newsStore = kept;
     await tick(2);
 

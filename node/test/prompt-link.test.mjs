@@ -5,14 +5,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
 
-const src = readFileSync(path.join(repoRoot, 'lib/kits/prompt-link.js'), 'utf8');
-const window = {};
-new Function('window', src)(window);
-const D = window.PromptLink;
+const D = loadKit('prompt-link').PromptLink;
 
 const params = (url) => new URL(url).searchParams;
 

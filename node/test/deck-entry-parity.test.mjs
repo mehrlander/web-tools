@@ -53,11 +53,11 @@ const DOORS = [
   // floor off this door; `size` is how that stays a declaration by one surface
   // instead of a change to the shared class, which is what it was for a day.
   { what: 'Branch detail', file: 'lib/alpineComponents/branch-brief.js',
-    anchor: 'openFileDeck(0)', noun: 'file', count: "plural(deckFiles.length, 'file')",
+    anchor: 'openFileDeck(0)', noun: 'file', count: "window.plural(swipeFiles.length, 'file')",
     size: 'tight' },
   // Tight, so its three buttons fit beside the tabs, as the branch detail's do.
   { what: 'Session brief', file: 'lib/alpineComponents/session-brief.js',
-    anchor: 'openDeck()', noun: 'card', count: "plural(cards, 'card')", size: 'tight' },
+    anchor: 'openDeck()', noun: 'card', count: "window.plural(cards, 'card')", size: 'tight' },
   // The one door counted in something other than files. `noun` is the kit's
   // parameter for exactly this: the Tests tab's collection is checks, and
   // "Read 233 files one at a time" would name the wrong thing on the one tab
@@ -85,27 +85,28 @@ const DOORS = [
   // detail's, whose swiper header it copies: the owner found the 44px phone
   // floor made that header too tall.
   { what: 'Files browser', file: 'lib/alpineComponents/file-browser.js',
-    anchor: 'openDeck()', noun: 'file', count: "plural(folderFiles.length, 'file')",
+    anchor: 'openDeck()', noun: 'file', count: "window.plural(folderFiles.length, 'file')",
     pending: false, size: 'tight' },
   // The tenth, 2026-10-04: the Map's Patterns tab, over the units one code
-  // covers. Counted in units, since a unit is what the census codes; ghost,
+  // covers. Counted in pages, the tab's own name for what the census codes; ghost,
   // like every Map door, because the rows are the subject and the deck is one
   // way of reading them.
   { what: 'Map / Patterns', file: 'lib/alpineComponents/map.js',
-    anchor: 'openPatternDeck(g.units, 0, g.name)', noun: 'unit',
-    count: "plural(g.units.length, 'unit')", pending: false, tone: 'ghost' },
+    anchor: 'openPatternDeck(g.units, 0, g.name)', noun: 'page',
+    count: "plural(g.units.length, 'page')", pending: false, tone: 'ghost' },
 ];
 
-const src = (d) => d.file.endsWith('/map.js') ? mapSource() : readFileSync(path.join(repoRoot, d.file), 'utf8');
-
-// The deck button's own class attribute, found by the handler that makes it the
-// deck button. Anchoring on the handler rather than on the class string is the
+// The deck button's own markup, found by the handler that makes it the deck
+// button. Anchoring on the handler rather than on a class or a glyph is the
 // point: a test that grepped for the string could only ever confirm itself.
-const deckBtnClasses = (d) => {
-  const text = src(d);
-  const at = text.indexOf(d.anchor);
+const src = (d) => {
+  const text = d.file.endsWith('/map.js') ? mapSource() : readFileSync(path.join(repoRoot, d.file), 'utf8');
+  const at = text.search(new RegExp('@click(\\.\\w+)*="' + d.anchor.replace(/[()[\]$.]/g, '\\$&')));
   assert.ok(at > 0, `${d.file} no longer has a button calling ${d.anchor}`);
-  const m = /class="([^"]+)"/.exec(text.slice(at, at + 600));
+  return text.slice(text.lastIndexOf('<button', at), text.indexOf('</button>', at));
+};
+const deckBtnClasses = (d) => {
+  const m = /[^:]class="([^"]+)"/.exec(src(d));
   assert.ok(m, 'the deck button has no literal class attribute');
   return m[1].split(/\s+/).filter(Boolean).sort().join(' ');
 };

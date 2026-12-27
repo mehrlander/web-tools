@@ -3,7 +3,7 @@
 //
 // The tab draws what docs/environment/container.md establishes: the layers a
 // web session runs on and what each event does to each of them. The facts are
-// owned there, not here, so the data cites a passage for every effect and this
+// owned there, not here, so an effect can cite its passage, and this
 // check holds three things a reader of the tab cannot see for themselves:
 //
 //   every citation lands on a heading that exists, so a renamed section in
@@ -18,14 +18,13 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot as ROOT } from '../repo-root.mjs';
-import { mapSource } from './map-source.mjs';
+import { makeWindow, until } from './bootstrap.mjs';
+import { mountMap } from './map-fixture.mjs';
 
 const DATA_PATH = 'docs/environment/lifetimes.json';
-const VIEW_PATH = 'lib/alpineComponents/map-lifetimes.js';
 const data = JSON.parse(readFileSync(path.join(ROOT, DATA_PATH), 'utf8'));
-const view = readFileSync(path.join(ROOT, VIEW_PATH), 'utf8');
 
-const STATES = ['kept', 'partial', 'lost', 'new', 'used', 'untouched'];
+const STATES = ['kept', 'partial', 'lost', 'new', 'used', 'untouched', 'unknown'];
 const layerIds = data.layers.map(l => l.id);
 const eventIds = data.events.map(e => e.id);
 
@@ -43,16 +42,28 @@ const anchorsOf = file => {
 };
 
 const checkCited = (where, e) => {
-  if (!e.evidence) return;
+  if (!e.evidence) return assert.ok(['untouched', 'unknown'].includes(e.state), `${where}: a reading with no evidence`);
   assert.ok(data.evidence[e.evidence], `${where}: unknown evidence kind ${e.evidence}`);
   assert.ok(data.sources[e.source], `${where}: evidence without a known source (${e.source})`);
 };
 
-test('the tab reads this data file and colours every state it names', () => {
-  assert.ok(mapSource().includes(`const LT_DATA = '${DATA_PATH}'`), `${VIEW_PATH} no longer reads ${DATA_PATH}`);
-  for (const st of STATES) {
-    assert.match(view, new RegExp(`\\b${st}:\\s*\\{ icon:`), `${VIEW_PATH} has no LT_STATE entry for ${st}`);
-  }
+test('the tab reads this data file and colours every state it names', async () => {
+  const { window } = makeWindow({ html: '<!doctype html><html><body><div id="map" x-data="map()"></div></body></html>' });
+  const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
+  window.Alpine = Alpine;
+  const { data: map, el } = await mountMap(window, Alpine);
+  const get = window.GH.prototype.get;
+  window.GH.prototype.get = async function (p) { return p === DATA_PATH ? { text: JSON.stringify(data) } : get.call(this, p); };
+  map.setTab('lifetimes');
+  const dots = () => [...el.querySelectorAll('[data-diagram="map-lifetimes-effects"] [data-part="item"] [data-part="summary"] span')];
+  await until(() => dots().length);
+  assert.equal(dots().length, data.events.length * data.layers.length, `the tab reads ${DATA_PATH} and draws a dot per event and layer`);
+  const named = data.events.flatMap(ev => data.layers.map(l => ev.effects[l.id].state));
+  const tones = {};
+  dots().forEach((d, i) => { (tones[named[i]] ||= new Set()).add(d.className.replace('w-3.5 h-3.5 rounded', '').trim()); });
+  assert.deepEqual(Object.keys(tones).sort(), [...STATES].sort(), 'the data uses every state');
+  assert.ok(Object.values(tones).every(t => t.size === 1), 'a state has one tone');
+  assert.equal(new Set(Object.values(tones).flatMap(t => [...t])).size, STATES.length, 'and no other state has it');
 });
 
 test('every source exists, and every anchor is a real heading', () => {
@@ -80,7 +91,7 @@ test('each event has exactly one effect per layer, each a known state', () => {
 test('lifetime spans and ticks are well formed', () => {
   for (const l of data.layers) {
     for (const s of l.span) {
-      assert.ok(['solid', 'dashed', 'fade'].includes(s.style), `${l.id}: span style ${s.style}`);
+      assert.ok(['solid', 'dashed'].includes(s.style), `${l.id}: span style ${s.style}`);
       assert.ok(s.to === 'lasting' || s.to > s.from, `${l.id}: span ends before it starts`);
     }
     for (const t of l.ticks) checkCited(`${l.id} tick ${t.label}`, t);

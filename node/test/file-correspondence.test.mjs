@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { createHash, webcrypto } from 'node:crypto';
 import { repoRoot } from '../repo-root.mjs';
-import { makeShell } from './shell.mjs';
+import { capture, makeShell } from './shell.mjs';
 
 const source = readFileSync(path.join(repoRoot, 'lib/kits/file-correspondence.js'), 'utf8');
 const target = { repo: 'mehrlander/home', ref: 'main', path: 'projects/wps/app/Modules/Forms/Forms.psm1' };
@@ -25,10 +25,10 @@ function harness(storage = new Map()) {
   win.crypto = webcrypto;
   win.Alpine = { store: name => name === 'browser' ? browserStore : (...args) => toasts.push(args) };
   let failLookup = false;
-  let repositoryText = 'same\n';
+  let repositoryText = 'same\n', head = 'a'.repeat(40);
   win.GH = class {
     constructor(opts) { this.repo = opts.repo; calls.push(['repo', opts.repo]); }
-    async req(p) { calls.push(['commits', p]); return [{ sha: 'a'.repeat(40) }]; }
+    async req(p) { calls.push(['commits', p]); return [{ sha: p.match(/sha=([0-9a-f]{40})/)?.[1] || head }]; }
     async get(p) {
       calls.push(['get', p, this.ref]);
       if (failLookup) throw new Error('Repository file lookup failed');
@@ -51,7 +51,7 @@ function harness(storage = new Map()) {
     },
   }) };
   let localId = 0;
-  win.StageIntake = {
+  win.StageIntake = { capture,
     textItem: (name, text) => ({ local: true, id: ++localId, name, text, isText: true }),
     keyOf: it => it.local ? 'local:' + it.id : it.repo + '@' + it.ref + ':' + it.path,
     takePaste: async () => ({ added: [] }),
@@ -62,7 +62,7 @@ function harness(storage = new Map()) {
   shell.syncUrl = () => {};
   return { shell, win, saved, unfinished, calls, browserStore, toasts,
     setLookupFailure: value => { failLookup = value; },
-    setRepositoryText: value => { repositoryText = value; }, storage };
+    moveHead: sha => { head = sha; }, setRepositoryText: value => { repositoryText = value; }, storage };
 }
 
 test('declaration accepts repository-relative PowerShell paths and rejects local paths', () => {
@@ -118,7 +118,7 @@ test('conflicting signatures stop app intake before selecting a repository targe
 });
 
 test('a check pins the revision, holds exact incoming text, and persists an honest observation', async () => {
-  const { win, saved, calls, browserStore } = harness();
+  const { win, saved, calls, browserStore, moveHead } = harness();
   const result = await win.FileCorrespondence.open({ target, text: 'same\n', name: 'work.psm1' });
   assert.equal(result.saved, true);
   assert.equal(saved.length, 1);
@@ -138,7 +138,9 @@ test('a check pins the revision, holds exact incoming text, and persists an hone
   assert.equal(browserStore.stageFocus, '', 'successful intake goes straight to the comparison');
   assert.deepEqual(browserStore.stageCompare, { a: 'mehrlander/home@' + 'a'.repeat(40) + ':' + target.path, b: 'local:1' });
   const before = saved.length;
+  moveHead('c'.repeat(40));
   await win.FileCorrespondence.reopen(saved[0]);
+  assert.deepEqual(calls.at(-1), ['get', target.path, 'a'.repeat(40)], 'reopening reads the revision the check was made at');
   assert.equal(saved.length, before, 'reopening a saved check does not create a new dated check');
   assert.equal(browserStore.stage.filter(it => !it.local).length, 1, 'reopening reuses the repository item');
 });
@@ -250,7 +252,7 @@ test('lookup failure retains an app-wide submission across reload for retry or r
   assert.equal(first.browserStore.stage[0].text, submitted);
   assert.equal(first.browserStore.stageFocus, 'local:1', 'failed lookup opens the retained copy');
   assert.equal(first.shell.view, 'stage');
-  assert.ok(first.toasts.some(t => /unfinished submissions/.test(t.msg || t[1] || '')));
+  assert.ok(first.toasts.some(t => /The text is on the Stage\. /.test(t.msg || t[1] || '')));
   const second = harness(first.storage);
   const retained = (await second.win.FileCorrespondence.pending(target.repo))[0];
   const result = await second.win.FileCorrespondence.retry(retained, form);
@@ -276,7 +278,7 @@ test('retrying the original address reuses its staged submission and clears pend
   assert.equal(browserStore.stage.filter(it => !it.local).length, 1);
 });
 
-test('the Files view\'s open file supplies context for paste and drop; a conflicting declaration asks', async () => {
+test('the Files view\'s open file supplies context for submitted text; a conflicting declaration asks, and a text field keeps its own paste', async () => {
   const { shell, win, saved, browserStore } = harness();
   shell.view = 'files';
   shell.filesFile = target.path;

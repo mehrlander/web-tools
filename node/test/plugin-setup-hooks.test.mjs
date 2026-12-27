@@ -8,11 +8,12 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, rmSync, writeFileSync, chmodSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync, writeFileSync, chmodSync, mkdirSync, symlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { put, scratch } from './scratch-git.mjs';
 
 const GUARD = path.join(repoRoot, 'skills/hooks/ask-question-guard.sh');
 const REFRESH = path.join(repoRoot, 'skills/hooks/refresh-plugin.sh');
@@ -105,9 +106,11 @@ exit 0
 });
 
 test('the refresher exits quietly where there is no claude CLI', () => {
-  const out = execFileSync('bash', [REFRESH], {
-    input: '', encoding: 'utf8', env: { ...process.env, PATH: '/usr/bin:/bin' },
-  });
+  // A home with a plugin pin, and a PATH that holds only what the script runs.
+  const home = scratch('refresh-plugin-');
+  put(home, { '.claude/plugins/installed_plugins.json': { plugins: { 'portable@web-tools': [{ scope: 'user', version: 'aaa' }] } } });
+  for (const tool of ['bash', 'cat', 'python3']) symlinkSync(execFileSync('which', [tool], { encoding: 'utf8' }).trim(), path.join(home, tool));
+  const out = execFileSync('bash', [REFRESH], { input: '', encoding: 'utf8', env: { HOME: home, PATH: home } });
   assert.equal(out.trim(), '');
 });
 

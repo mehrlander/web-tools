@@ -23,7 +23,9 @@ export async function mapScope(el, Alpine, tick) {
   const keys = PART_FILES.map(f => f.replace(/^.*\/map-|\.js$/g, ''));
   for (const k of keys) map.openPart(k);
   await tick(2);
-  const parts = keys.map(k => el.querySelector(`[data-map-part="${k}"]`)).filter(Boolean).map(e => Alpine.$data(e));
+  // One search and not one a part: jsdom walks the whole Map for each.
+  const drawn = new Map([...el.querySelectorAll('[data-map-part]')].map(e => [e.dataset.mapPart, e]));
+  const parts = keys.map(k => drawn.get(k)).filter(Boolean).map(e => Alpine.$data(e));
   const own = parts.map(p => p.$root?._x_dataStack?.[0] || p);
   const at = name => { const i = own.findIndex(o => Object.prototype.hasOwnProperty.call(o, name)); return i < 0 ? map : parts[i]; };
   return new Proxy(map, {

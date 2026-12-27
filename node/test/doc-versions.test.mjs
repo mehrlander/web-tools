@@ -19,12 +19,12 @@
 // DOC_VERSIONS_HISTORY=required.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { repoRoot } from '../repo-root.mjs';
+import { GIT_ENV, git, put, scratch, scratchRepo } from './scratch-git.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 import { indexed, started, update } from '../build/doc-versions.mjs';
 import { versions } from '../build/vendor-docs.mjs';
@@ -32,8 +32,6 @@ import { readRules } from '../build/commit-rules.mjs';
 
 const FILE = 'docs/doc-versions.csv', COMMITS = 100;
 const HOLD = join(repoRoot, 'skills/documentation/doc-hold.py');
-const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_GLOBAL: '/dev/null' };
-const git = (cwd, ...a) => execFileSync('git', ['-c', 'gc.auto=0', '-C', cwd, ...a], { env: ENV, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 });
 const table = (p) => parseCsv(readFileSync(join(repoRoot, p), 'utf8'));
 
 // What is wrong with the rows, given the documents that must have some.
@@ -121,20 +119,14 @@ test('every change to a listed document\'s words in this checkout\'s history add
 
 // A repository with version rows for two documents, and a store of holds.
 function sandbox(holds = {}) {
-  const box = mkdtempSync(join(tmpdir(), 'versions-'));
-  const put = (root, files) => { for (const [p, body] of Object.entries(files)) { mkdirSync(join(root, dirname(p)), { recursive: true }); writeFileSync(join(root, p), body); } };
-  const init = (name, files) => {
-    const work = join(box, name), origin = work + '.git';
-    git(box, 'init', '-q', '--bare', '-b', 'main', origin); git(box, 'clone', '-q', origin, work); git(work, 'checkout', '-q', '-b', 'main');
-    put(work, files); git(work, 'add', '-A'); git(work, 'commit', '-qm', 'seed'); git(work, 'push', '-q', 'origin', 'main');
-    return work;
-  };
+  const box = scratch('versions-');
+  const init = (name, files) => scratchRepo({ files, origin: true, at: join(box, name) }).dir;
   const repo = init('widget', { 'docs/a.md': '# A\n\nAlpha one here.\n\nBeta one here.\n', 'docs/b.md': '# B\n\nGamma one here.\n', 'docs/c.md': '# C\n\nDelta one here.\n',
     [FILE]: 'document,version,date,propositions\ndocs/a.md,1,2026-12-24,\ndocs/b.md,1,2026-12-24,\n' });
   const store = init('store', { '.web-tools.json': '{"doc-releases":"doc-releases"}', ...Object.fromEntries(Object.entries(holds).map(([id, [doc, w]]) => [`doc-releases/${id}.json`,
     JSON.stringify({ schema: 'doc-release/1', id, status: 'held', file: `acme/widget:docs/${doc}.md`, base: 'main', summary: 'S', edits: [{ from: `${w} one here.`, to: `${w} two here.` }] })])) });
   const apply = (id, dir = repo) => {
-    const r = spawnSync('python3', ['-B', HOLD, 'apply', id, '--owner-words', 'Yes.', '--said', 'chat', '--repo-dir', dir, '--store', join(store, 'doc-releases')], { cwd: dir, env: ENV, encoding: 'utf8' });
+    const r = spawnSync('python3', ['-B', HOLD, 'apply', id, '--owner-words', 'Yes.', '--said', 'chat', '--repo-dir', dir, '--store', join(store, 'doc-releases')], { cwd: dir, env: GIT_ENV, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     return r.stdout;
   };

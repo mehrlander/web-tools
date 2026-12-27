@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { repoRoot, makeWindow, runLib } from './bootstrap.mjs';
 
 const KIT = 'lib/kits/claude-mark.js';
 // userscripts/lib/launcher.js executes standalone on external origins where
@@ -27,11 +27,7 @@ const KIT = 'lib/kits/claude-mark.js';
 const OFFSITE = new Set(['userscripts/lib/launcher.js']);
 const src = readFileSync(path.join(repoRoot, KIT), 'utf8');
 
-const load = () => {
-  const { window } = makeWindow();
-  new window.Function(src)();
-  return window;
-};
+const load = () => runLib(makeWindow().window, KIT);
 
 test('svg() defaults to the brand colour and the standard box', () => {
   const { claudeMark } = load();
@@ -121,12 +117,12 @@ test('every call site renders the mark, arguments and all', () => {
   const { claudeMark } = load();
   const sites = sourceFiles().flatMap((fp) => {
     const rel = path.relative(repoRoot, fp);
-    return [...readFileSync(fp, 'utf8').matchAll(/x-html="(window\.claudeMark\.svg\([^"]*\))"/g)]
+    return [...readFileSync(fp, 'utf8').matchAll(/x-html="(window\.claudeMark(?:\?\.|\.)svg[^"]*)"/g)]
       .map(m => [rel, m[1]]);
   });
-  // Three since 2026-12-02: the branch takeover's and the Activity row's
-  // session marks draw through kits/session-marks.js, whose own test covers it.
-  assert.ok(sites.length >= 3, `expected the known consumers, found ${sites.length}`);
+  // The branch takeover's and the Activity row's session marks draw through
+  // kits/session-marks.js, whose own test covers it.
+  assert.ok(sites.length >= 6, `expected the known consumers, found ${sites.length}`);
   for (const [rel, expr] of sites) {
     const out = new Function('window', `return ${expr};`)({ claudeMark });
     assert.ok(out.includes(claudeMark.PATH), `${rel} draws no mark: ${expr}`);
@@ -136,6 +132,6 @@ test('every call site renders the mark, arguments and all', () => {
 
 test('gh-boot carries the kit, since the FAB draws it and no page chain owns the FAB', () => {
   const boot = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
-  assert.ok(boot.includes("{ path: 'kits/claude-mark.js' }"),
+  assert.match(boot, /^\s*\{ path: 'kits\/claude-mark\.js'/m,
     'a component reading window.claudeMark needs it loaded before Alpine starts');
 });

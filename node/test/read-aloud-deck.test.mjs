@@ -21,11 +21,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
-
-const src = readFileSync(path.join(repoRoot, 'lib/kits/read-aloud.js'), 'utf8');
+import { fakeLayout, makeWindow, runLib, tick } from './bootstrap.mjs';
 
 // An engine that says every utterance immediately. Queued through the
 // microtask, since the real one is asynchronous and code that assumed otherwise
@@ -57,11 +53,12 @@ function fakeDeck() {
 const load = () => {
   const { window } = makeWindow();
   const spoken = stubSynth(window);
-  new window.Function(src)();
+  runLib(window, 'lib/kits/read-aloud.js');
   return { R: window.readAloud, spoken, window };
 };
 
-const settle = () => new Promise(r => setTimeout(r, 20));
+// The stub speaks in microtasks, so one timer is after all of them.
+const settle = () => tick(1);
 
 const ITEMS = [
   { key: 0, label: 'One', md: 'First card.' },
@@ -99,16 +96,42 @@ test('the voice drives the deck: finishing a card advances the screen', async ()
 test('a swipe re-points the voice, and neither echo moves the other again', async () => {
   const { R, spoken } = load();
   const deck = fakeDeck();
-  // Three items are not enough to see an oscillation, so give it room to run
-  // away if the guard is wrong.
   const items = Array.from({ length: 8 }, (_, i) => ({ key: i, label: 'C' + i, md: 'Card ' + i + '.' }));
   const a = R.deckAction({ items });
   deck.onSlide = (i) => a.onSlide(i);
   a.action.onClick(deck, null);
+  deck.go(5);   // while card 0 is being read
   await settle();
-  const movesBefore = deck.moves.length;
-  assert.equal(movesBefore, items.length - 1, 'one move per card, exactly');
-  assert.ok(spoken.length >= items.length);
+  assert.deepEqual([...spoken], ['Card 0.', 'Card 5.', 'Card 6.', 'Card 7.'], 'the voice goes on from the card swiped to');
+  assert.deepEqual([...deck.moves], [5, 6, 7], 'the swipe, then one move per card');
+});
+
+test('after the end, or before the start, a move is where the next tap reads', async () => {
+  const { R, spoken } = load();
+  const states = [], player = R.player({ onState: (s) => states.push(s.state) });
+  player.load([{ key: 0, md: 'one' }, { key: 1, md: 'two' }, { key: 2, md: 'three' }]);
+  player.next();
+  player.toggle();
+  await settle();
+  assert.deepEqual(spoken.splice(0), ['two', 'three']);
+  assert.equal(player.state, 'done');
+  player.seek(1);
+  player.toggle();
+  await settle();
+  assert.deepEqual(spoken, ['two', 'three'], 'not from the top');
+});
+
+test('a speech engine that fails leaves a note', () => {
+  const { R, window } = load(), notes = [];
+  window.__note = (e, about) => notes.push(e.message + ' | ' + about.why);
+  let said = null;
+  window.speechSynthesis.speak = (u) => { said = u; };
+  const player = R.player();
+  player.load([{ key: 0, md: 'one' }]);
+  player.play();
+  said.onerror({ error: 'network' });
+  assert.equal(player.state, 'idle');
+  assert.deepEqual(notes, ['network | Reading aloud stopped']);
 });
 
 test('an item with nothing sayable speaks its label rather than being skipped', async () => {
@@ -146,17 +169,11 @@ test('button() finds the control swipe-deck built, by the label swipe-deck sets'
   const { R, window } = load();
   const a = R.deckAction({ items: ITEMS, title: 'Read aloud from this card' });
 
-  // The deck's half: aria-label comes from the action's title.
-  const deckSrc = readFileSync(path.join(repoRoot, 'lib/kits/swipe-deck.js'), 'utf8');
-  assert.match(deckSrc, /'aria-label':\s*a\.title/,
-    'swipe-deck must keep setting aria-label from the action title, or button() finds nothing');
-
-  const overlay = window.document.createElement('div');
-  const btn = window.document.createElement('button');
-  btn.setAttribute('aria-label', 'Read aloud from this card');
-  btn.append(window.document.createElement('i'));
-  overlay.append(btn);
-  assert.equal(a.button(overlay), btn);
+  fakeLayout(window);
+  runLib(window, 'lib/kits/swipe-deck.js');
+  const deck = window.swipeDeck.open({ count: 1, title: 'T', render: () => window.document.createElement('p'), actions: [a.action] });
+  assert.ok(a.button(deck.el).querySelector('.ph-speaker-high'), 'the button the deck drew for the action');
+  deck.close();
   assert.equal(a.button(window.document.createElement('div')), null, 'and says so when it is not there');
 });
 

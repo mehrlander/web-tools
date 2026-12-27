@@ -1,6 +1,5 @@
 // python/session-render-links.py: what a reply carries for the session's
-// branches now that the Branches deck rides the caption's 🌿 mark. Driven as a
-// subprocess over a real checkout under a scratch estate, with GitHub skipped
+// branches. Driven as a subprocess over a real checkout under a scratch estate, with GitHub skipped
 // (SESSION_RENDER_LINKS_NO_GH) and TMPDIR pointed at the scratch folder.
 import { test } from 'node:test';
 import assert from 'node:assert';
@@ -38,7 +37,7 @@ function estate() {
   return { git, commit, push, run, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
-test('no deck line: a pushed branch that changed no page prints nothing', () => {
+test('a pushed branch that changed no page prints nothing', () => {
   const e = estate();
   try {
     assert.match(e.run(), /^No render link: no checkout under /, 'nothing ahead of main says so');
@@ -49,7 +48,7 @@ test('no deck line: a pushed branch that changed no page prints nothing', () => 
   } finally { e.done(); }
 });
 
-test('a changed page prints its render link, which reply-check accepts, and unpushed commits say so', () => {
+test('a changed page prints its render link, and unpushed commits say so', () => {
   const e = estate();
   try {
     e.git('checkout', '-q', '-b', 'claude/work');
@@ -64,7 +63,7 @@ test('a changed page prints its render link, which reply-check accepts, and unpu
     e.push();
     const out = e.run();
     assert.match(out, PAGE);
-    assert.ok(!/🔷|view=branches/.test(out), 'the deck is the caption\'s, not this output\'s');
+    assert.ok(!/🔷|view=branches/.test(out), 'no deck of the branches');
     assert.equal(out.split('\n').length, 1, 'only the page, not every changed file');
   } finally { e.done(); }
 });

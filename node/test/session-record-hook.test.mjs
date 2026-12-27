@@ -14,8 +14,13 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { repoRoot } from '../repo-root.mjs';
+import { git, scratch as folder, scratchRepo } from './scratch-git.mjs';
+import { until } from './bootstrap.mjs';
 
-const HOOK = 'skills/hooks/session-record.sh';
+const HOOK = join(repoRoot, 'skills/hooks/session-record.sh');
+// Without a store of this machine's own, which the hook would run.
+const { SESSIONS_STORE, ...ENV } = process.env;
 const PAYLOAD = JSON.stringify({
   session_id: 'abcdef12-0000-0000-0000-000000000000',
   transcript_path: '/does/not/matter.jsonl',
@@ -41,21 +46,24 @@ function run(root, { env = {}, payload = PAYLOAD, receipt } = {}) {
   const res = spawnSync('bash', [HOOK], {
     input: payload,
     encoding: 'utf8',
-    env: { ...process.env, CLAUDE_PROJECT_DIR: root, SESSIONS_SYNC_SECS: '0', ...env },
+    env: { ...ENV, CLAUDE_PROJECT_DIR: root, SESSIONS_SYNC_SECS: '0', ...env },
   });
   return {
     status: res.status,
+    stdout: res.stdout,
     delegated: receipt ? existsSync(receipt) : false,
     received: receipt && existsSync(receipt) ? readFileSync(receipt, 'utf8') : null,
   };
 }
 
+// The project root is a folder down, since the hook also looks beside it.
 function scratch(fn) {
-  const dir = mkdtempSync(join(tmpdir(), 'session-hook-'));
+  const top = mkdtempSync(join(tmpdir(), 'session-hook-')), dir = join(top, 'root');
+  mkdirSync(dir);
   try {
     return fn(dir);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(top, { recursive: true, force: true });
   }
 }
 
@@ -123,12 +131,33 @@ test('passes the store report through without waiting on its background job', ()
     const res = spawnSync('bash', [HOOK], {
       input: PAYLOAD,
       encoding: 'utf8',
-      env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+      env: { ...ENV, CLAUDE_PROJECT_DIR: dir },
     });
     assert.equal(res.status, 0);
     assert.equal(res.stdout.trim(), '{"systemMessage":"Session record: test"}');
     assert.ok(Date.now() - started < 3000, 'the hook waited on the background job');
   });
+});
+
+// A session can outlive the checkout's tools by weeks, so the hook runs a copy
+// of main's, made after one Stop for the next, and leaves the checkout alone.
+test("runs main's tools once it has a copy, and leaves an old checkout as it is", async () => {
+  const runner = (says) => ({ 'sessions/tools/on-stop.sh': `#!/usr/bin/env bash\ncat >/dev/null\necho "${says}"\n` });
+  const root = join(folder('session-hook-main-'), 'root');
+  mkdirSync(root);
+  const repo = scratchRepo({ files: { '.web-tools.json': '{"sessions": "sessions"}', ...runner('old') }, origin: true, at: join(root, 'private') });
+  git(repo.origin, 'config', 'uploadpack.allowFilter', 'true');
+  git(repo.origin, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
+  const old = repo.git('rev-parse', 'HEAD');
+  repo.commit('new', runner('new for $SESSIONS_CHECKOUT'));
+  repo.git('push', '-q', 'origin', 'main');
+  repo.git('reset', '-q', '--hard', old);
+
+  assert.equal(run(root).stdout, 'old\n');
+  await until(() => existsSync(join(repo.dir, '.git/sessions-tools/current')), 'the copy of the tools');
+  assert.equal(run(root).stdout, `new for ${repo.dir}\n`);
+  assert.equal(repo.git('status', '--porcelain'), '');
+  assert.equal(repo.git('rev-parse', 'HEAD'), old);
 });
 
 // Everything below is the quiet path: the common case is a session with no store
@@ -138,6 +167,7 @@ test('does nothing when no checkout declares a store', () => {
     manifest(join(dir, 'public'), '{"icon": "ph-wrench", "inbox": "inbox"}');
     const out = run(dir);
     assert.equal(out.status, 0);
+    assert.equal(out.stdout, '');
   });
 });
 
@@ -146,6 +176,7 @@ test('does nothing when there is no manifest anywhere', () => {
     mkdirSync(join(dir, 'plain'), { recursive: true });
     const out = run(dir);
     assert.equal(out.status, 0);
+    assert.equal(out.stdout, '');
   });
 });
 
@@ -155,9 +186,13 @@ test('declines a declared store whose runner is missing', () => {
   scratch((dir) => {
     const repo = manifest(join(dir, 'private'), '{"sessions": "sessions"}');
     mkdirSync(join(repo, 'sessions'), { recursive: true });
-    const out = run(dir, { receipt: join(repo, 'sessions', 'received.json') });
+    assert.deepEqual([run(dir).status, run(dir).stdout], [0, '']);
+    // The search goes on to a later checkout that has one.
+    const later = manifest(join(dir, 'z-private'), '{"sessions": "sessions"}');
+    store(join(later, 'sessions'));
+    const out = run(dir, { receipt: join(later, 'sessions', 'received.json') });
     assert.equal(out.status, 0);
-    assert.equal(out.delegated, false);
+    assert.ok(out.delegated);
   });
 });
 
@@ -166,6 +201,7 @@ test('survives a malformed manifest that mentions the field', () => {
     manifest(join(dir, 'broken'), '{"sessions": ');
     const out = run(dir);
     assert.equal(out.status, 0);
+    assert.equal(out.stdout, '');
   });
 });
 
@@ -174,6 +210,7 @@ test('ignores a sessions field of the wrong type', () => {
     manifest(join(dir, 'wrong'), '{"sessions": true}');
     const out = run(dir);
     assert.equal(out.status, 0);
+    assert.equal(out.stdout, '');
   });
 });
 
@@ -183,6 +220,7 @@ test('empty stdin is not an error', () => {
     store(join(repo, 'sessions'));
     const out = run(dir, { payload: '' });
     assert.equal(out.status, 0);
+    assert.equal(out.stdout, '');
   });
 });
 
@@ -205,6 +243,7 @@ test('SESSIONS_STORE pointing nowhere is not an error', () => {
   scratch((dir) => {
     const out = run(dir, { env: { SESSIONS_STORE: join(dir, 'absent') } });
     assert.equal(out.status, 0);
+    assert.equal(out.stdout, '');
   });
 });
 
@@ -221,7 +260,7 @@ test('SESSIONS_STORE pointing nowhere is not an error', () => {
 // which is where it already sat. Asserting the absence is the point: the old
 // declaration reads as diligence and would otherwise be added back.
 test('the hook is wired at the default location, and the entry does not redeclare it', () => {
-  const market = JSON.parse(readFileSync('.claude-plugin/marketplace.json', 'utf8'));
+  const market = JSON.parse(readFileSync(join(repoRoot, '.claude-plugin/marketplace.json'), 'utf8'));
   const portable = market.plugins.find((p) => p.name === 'portable');
   assert.ok(portable, 'the portable plugin should still exist');
   assert.equal(portable.hooks, undefined,
@@ -229,9 +268,8 @@ test('the hook is wired at the default location, and the entry does not redeclar
 
   // Default discovery: `hooks/hooks.json` in the plugin root, and the plugin
   // root is the entry's source, not the repo root.
-  const hooksPath = join(portable.source, 'hooks', 'hooks.json');
+  const hooksPath = join(repoRoot, portable.source, 'hooks', 'hooks.json');
   const hooks = JSON.parse(readFileSync(hooksPath, 'utf8'));
-  // Stop also carries the reply check (reply-check.test.mjs asserts its entry).
   const commands = hooks.hooks.Stop.flatMap((g) => g.hooks.map((h) => h.command))
     .filter((c) => /session-record\.sh/.test(c));
   assert.equal(commands.length, 1);

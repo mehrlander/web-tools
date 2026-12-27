@@ -13,7 +13,7 @@
 // touches `this.$watch` only inside init(), so its normalization, patch and
 // state methods run against a bare object with no Alpine and no DOM.
 //
-// The kit is shared with the stage's Diff lens (lib/alpineComponents/stage.js),
+// The kit is shared with the Stage's comparison (lib/kits/stage-compare.js),
 // so these tests cover both consumers' engine.
 
 import { test } from 'node:test';
@@ -46,7 +46,8 @@ const html = await readFile(path.join(repoRoot, 'pages', 'diff-tool.html'), 'utf
 const blocks = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 const src = blocks.find(b => b.includes('function diffApp()'));
 assert.ok(src, 'diffApp() factory not found in pages/diff-tool.html');
-const app = new Function(src + '\nreturn diffApp();')();
+const freshApp = new Function(src + '\nreturn diffApp();');
+const app = freshApp();
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -182,9 +183,9 @@ test('long inputs stay bounded: two 6000-line files', () => {
   const b = a.slice();
   b[2500] = 'line 2500 changed';
   b.splice(4000, 0, 'inserted');
-  const t0 = process.hrtime.bigint();
+  const t0 = process.cpuUsage();
   const ops = app.diffLines(a, b);
-  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  const ms = process.cpuUsage(t0).user / 1000;   // this process's own time, whatever else runs
   assert.deepEqual(reconstruct(ops, a, b).left, a);
   assert.deepEqual(reconstruct(ops, a, b).right, b);
   assert.equal(editCount(ops), 3);
@@ -204,6 +205,9 @@ test('two unrelated large texts degrade to a replacement, and say so', () => {
 });
 
 test('the warning clears on the next clean diff', () => {
+  const unrelated = word => Array.from({ length: 3000 }, (_, i) => word + i);
+  app.diffLines(unrelated('alpha'), unrelated('beta'));
+  assert.notEqual(textDiff.lastWarning, '', 'the case needs a warning to clear');
   app.diffLines(['x'], ['y']);
   assert.equal(textDiff.lastWarning, '', 'a small diff should leave no warning behind');
   assert.equal(app._diffWarn, '', 'the page mirrors the kit rather than keeping its own');
@@ -240,9 +244,9 @@ test('word diff escapes markup rather than emitting it', () => {
 
 test('word diff bails out on a pathological line instead of hanging', () => {
   const long = Array.from({ length: 5000 }, (_, i) => 'w' + i).join(' ');
-  const t0 = process.hrtime.bigint();
+  const t0 = process.cpuUsage();
   const { lh, rh } = app.wordDiff(long, long + ' tail');
-  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  const ms = process.cpuUsage(t0).user / 1000;   // this process's own time, whatever else runs
   assert.ok(!lh.includes('w-del') && !rh.includes('w-add'), 'over the cap the line is returned plain');
   assert.ok(ms < 300, `took ${ms.toFixed(0)}ms; the cap is not doing its job`);
 });
@@ -389,9 +393,7 @@ test('script and style content does not survive the strip', () => {
 });
 
 test('normalization is off by default and leaves text alone', () => {
-  app.stripHtml = false;
-  app.rules = [];
-  assert.equal(app.normalize('  <b>as is</b>  '), '<b>as is</b>');
+  assert.equal(freshApp().normalize('  <b>as is</b>  '), '<b>as is</b>');
 });
 
 // ── state round trip ───────────────────────────────────────────────────────
@@ -432,10 +434,13 @@ test('an unknown state version is refused', () => {
 // ── the kit's own surface, which the stage's Diff lens uses ─────────────────
 
 test('the page and the kit are the same engine, not two copies', () => {
-  const a = ['x', 'y', 'z'], b = ['x', 'Y', 'z'];
-  assert.deepEqual(app.diffLines(a, b), textDiff.lines(a, b));
-  assert.deepEqual(app.wordDiff('a b', 'a c'), textDiff.words('a b', 'a c'));
-  assert.equal(app.esc('<x>'), textDiff.esc('<x>'));
+  const { lines, words, esc } = textDiff;
+  Object.assign(textDiff, { lines: () => 'kit lines', words: () => 'kit words', esc: () => 'kit esc' });
+  try {
+    assert.equal(app.diffLines(['x'], ['y']), 'kit lines');
+    assert.equal(app.wordDiff('a b', 'a c'), 'kit words');
+    assert.equal(app.esc('<x>'), 'kit esc');
+  } finally { Object.assign(textDiff, { lines, words, esc }); }
 });
 
 test('rows() flattens ops to the stage lens shape, with full context', () => {
@@ -487,4 +492,19 @@ test('an indented changed line emits no empty highlight spans', () => {
   }
   assert.match(lh, /w-del/);
   assert.match(rh, /w-add/);
+});
+
+test('a patch of a rewrite longer than a call may take arguments is still a patch', () => {
+  const side = (c) => Array.from({ length: 130000 }, (_, i) => c + i), a = side('a'), b = side('b');
+  const text = textDiff.patch(textDiff.lines(a, b), a, b);
+  assert.ok(textDiff.lastWarning, 'nothing in them lines up');
+  assert.equal(text.split('\n').filter((l) => /^[-+][ab]\d/.test(l)).length, 260000);
+});
+
+test('numbered rows carry each side\'s line numbers, and say when a block could not be lined up', () => {
+  assert.deepEqual([...textDiff.numbered('one\r\ntwo \n', 'one\ntwo\nthree\n', { trimEnd: true })],
+    [{ type: 'eq', a: 1, b: 1, text: 'one' }, { type: 'eq', a: 2, b: 2, text: 'two' }, { type: 'add', a: '', b: 3, text: 'three' }]);
+  assert.deepEqual([...textDiff.numbered('', '')], []);
+  const far = (c) => Array.from({ length: 3000 }, (_, i) => c + i).join('\n');
+  assert.match(textDiff.numbered(far('a'), far('b')).warning, /too different to align/);
 });

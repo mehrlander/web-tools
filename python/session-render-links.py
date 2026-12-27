@@ -2,22 +2,15 @@
 """session-render-links.py - the render lines a reply carries for this session's branches.
 
 A session works on one branch name in each repo it touches, and each checkout
-sits beside the others under the project root. The Web Tools app's Branches
-view opens as a swipe deck on exactly those branches
-(?view=branches&branches=owner/repo@branch,...), each card a branch-brief with
-its file-review diffs. That deck is no longer a line of this script's output:
-the session detail caption carries it as its 🌿N mark
-(skills/hooks/session-detail-caption.py), built by branch_mark() below, so it
-rides every reply without a closing link of its own. A branch whose pull
-request merged with no commits since is left out, as is a checkout whose
-branch has no commits origin/main lacks.
+sits beside the others under the project root. A branch whose pull request
+merged with no commits since is left out, as is a checkout whose branch has no
+commits origin/main lacks.
 
-What this prints is what the caption cannot carry: a `No render link:` line
-for each change the deck cannot reach (commits not pushed to GitHub, and
-whatever showing.py says no link reaches, such as a shell change to the
-top-level document or a file list it could not read), and, for a branch that
-changed a page (an .html file), showing.py's link for each page, so that a
-reply after a page change still has the render link reply-check.py asks for.
+It prints, for a branch that changed a page (an .html file), showing.py's link
+for each page, so that a reply after a page change can carry it, and a `No
+render link:` line for each change no link reaches (commits not pushed to
+GitHub, and whatever showing.py says no link reaches, such as a shell change to
+the top-level document or a file list it could not read).
 In the common case, a branch that changed no page and is fully pushed, it
 prints nothing. showing.py's other links and working notes print with --each
 and --notes.
@@ -27,16 +20,10 @@ and --notes.
     python3 python/session-render-links.py --notes    # plus showing's notes
     python3 python/session-render-links.py --json     # [{repo, slug, branch, merged, unpushed, lines, notes}]
     python3 python/session-render-links.py --root DIR # the folder holding the checkouts
-    python3 python/session-render-links.py --refresh-merged   # refresh the merged cache only
 
-THE MERGED CACHE. Whether a branch's pull request merged is a GitHub question,
-and the caption runs on every prompt, so it never asks: it reads the verdicts
-this script keeps in a small JSON file under the temp directory, keyed by
-owner/repo@branch with the head they were taken at, and starts this script
-with --refresh-merged in the background when one is missing or stale. A
-merged verdict for a head is final; an unmerged one is asked again after
-MERGED_TTL seconds. SESSION_RENDER_LINKS_NO_GH set to 1 skips GitHub
-altogether, every branch then counting as unmerged (the tests).
+Whether a branch's pull request merged is asked of GitHub on each run.
+SESSION_RENDER_LINKS_NO_GH set to 1 skips that, every branch then counting as
+unmerged (the tests).
 
 A single checkout, a look link (--at) or an arbitrary file (--path) is
 showing.py's job; run it directly for those.
@@ -47,19 +34,16 @@ import os
 import re
 import subprocess
 import sys
-import time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from web_tools_workspace_paths import discover_checkouts, estate_root, repository_name  # noqa: E402
 
 SHOWING = Path(__file__).resolve().parent / "showing.py"
-APP = "https://mehrlander.github.io/web-tools/app/"
 NOTE = re.compile(r"^(why: |look: |! |\()")
 # What showing.py prints when no link reaches a change; these pass through.
 UNREACHED = re.compile(r"^(No render link: |CANNOT TELL: )")
-# A showing.py link line whose label is a page: what reply-check.py accepts.
+# A showing.py link line whose label is a page.
 PAGE_LINK = re.compile(r"^\S+ \[[^\]]*\.html\b[^\]]*\]\(")
-MERGED_TTL = 300
 
 
 def git(cwd, *args):
@@ -74,8 +58,7 @@ def project_root():
 
 
 def gits(calls):
-    """git(cwd, *args) for each (cwd, args) in calls, run side by side, since the
-    caption calls this on every prompt."""
+    """git(cwd, *args) for each (cwd, args) in calls, run side by side."""
     runs = []
     for cwd, args in calls:
         try:
@@ -139,55 +122,20 @@ def refs_of(checkout):
 
 def scan(root):
     """Each checkout under root whose branch has commits origin/main lacks, as
-    {checkout, branch, head, url}. The caption calls this on every prompt, so
-    branch, head and origin are read from the git files, and the ahead count is
-    kept per (head, origin/main) pair in the temp folder: once a pair is
-    counted, a prompt starts no git process at all."""
-    dirs = discover_checkouts(root)
-    memo_path = cache_path().with_name("ahead.json")
-    try:
-        memo = json.loads(memo_path.read_text(encoding="utf-8"))
-        memo = memo if isinstance(memo, dict) else {}
-    except (OSError, ValueError):
-        memo = {}
-    rows, ask = [], []
-    for d in dirs:
+    {checkout, branch, head, url}."""
+    rows = []
+    for d in discover_checkouts(root):
         r = refs_of(d)
         if r is None:  # detached, a symbolic oddity, or files git reads differently: ask git
             refs, url = gits([(d, ("rev-parse", "--abbrev-ref", "HEAD", "HEAD")),
                               (d, ("config", "--get", "remote.origin.url"))])
             branch, _, head = (refs or "").partition("\n")
             r = (branch, head.strip(), None, url)
-        branch, head, origin, url = r
-        if not branch or branch in ("HEAD", "main", "master") or not head:
-            continue
-        key = f"{head}..{origin}" if origin else None
-        rows.append((d, branch, head, url, key))
-        if key not in memo:
-            ask.append((d, key))
-    counts = gits([(d, ("rev-list", "--count", "origin/main..HEAD")) for d, _ in ask])
-    learned = {key: n for (_, key), n in zip(ask, counts) if key and n is not None}
-    if learned:
-        memo.update(learned)
-        try:
-            memo_path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = memo_path.with_suffix(".tmp%d" % os.getpid())
-            tmp.write_text(json.dumps(dict(list(memo.items())[-500:])), encoding="utf-8")
-            os.replace(tmp, memo_path)
-        except OSError:
-            pass
-    unkeyed = {d: n for (d, key), n in zip(ask, counts) if not key}
-    found = []
-    for d, branch, head, url, key in rows:
-        ahead = memo.get(key) if key else unkeyed.get(d)
-        if ahead and ahead != "0":
-            found.append({"checkout": d, "branch": branch, "head": head, "url": url})
-    return found
-
-
-def active(root):
-    """Checkouts under root whose branch has commits origin/main lacks, by name."""
-    return [(f["checkout"], f["branch"]) for f in scan(root)]
+        branch, head, _, url = r
+        if branch and branch not in ("HEAD", "main", "master") and head:
+            rows.append({"checkout": d, "branch": branch, "head": head, "url": url})
+    counts = gits([(f["checkout"], ("rev-list", "--count", "origin/main..HEAD")) for f in rows])
+    return [f for f, n in zip(rows, counts) if n and n != "0"]
 
 
 def showing(checkout):
@@ -202,7 +150,6 @@ def slug_from(url):
     """owner/repo from an origin URL, or None."""
     m = re.search(r"([^/:]+)/([^/]+?)(?:\.git)?/?$", url or "")
     return m.group(1) + "/" + m.group(2) if m else None
-
 
 
 def merged(slug, branch, head):
@@ -229,87 +176,10 @@ def unpushed(checkout, branch):
     return int(git(checkout, "rev-list", "--count", "origin/" + branch + "..HEAD") or 0)
 
 
-def cache_path():
-    """The merged cache, under tempfile.gettempdir()'s answer, read from the
-    environment first since importing tempfile costs the caption a few ms."""
-    for name in ("TMPDIR", "TEMP", "TMP"):
-        if os.path.isdir(os.environ.get(name) or ""):
-            return Path(os.environ[name]) / "session-render-links" / "merged.json"
-    import tempfile
-    return Path(tempfile.gettempdir()) / "session-render-links" / "merged.json"
-
-
-def load_cache():
-    try:
-        data = json.loads(cache_path().read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
-
-
-def save_cache(verdicts):
-    """Merge {key: {head, merged, at}} into the cache file, written whole."""
-    data = load_cache()
-    data.update(verdicts)
-    path = cache_path()
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp%d" % os.getpid())
-        tmp.write_text(json.dumps(data), encoding="utf-8")
-        os.replace(tmp, path)
-    except OSError:
-        pass
-
-
 def branches(root):
     """Each active checkout as {checkout, repo, slug, branch, head}, no network."""
     return [{"checkout": f["checkout"], "repo": repository_name(f["checkout"]), "slug": slug_from(f["url"]),
              "branch": f["branch"], "head": f["head"]} for f in scan(root)]
-
-
-def refresh_merged(found):
-    """Ask GitHub for each branch's verdict, and keep it in the cache."""
-    now = time.time()
-    verdicts = {}
-    for f in found:
-        if f["slug"]:
-            f["merged"] = merged(f["slug"], f["branch"], f["head"])
-            verdicts[f["slug"] + "@" + f["branch"]] = {"head": f["head"], "merged": f["merged"], "at": now}
-    if verdicts and os.environ.get("SESSION_RENDER_LINKS_NO_GH") != "1":
-        save_cache(verdicts)
-    return found
-
-
-def deck_link(found):
-    """The Branches deck as (number of branches, URL), or None when no branch is left to show."""
-    shown = [f for f in found if f["slug"] and not f.get("merged")]
-    if not shown:
-        return None
-    specs = list(dict.fromkeys(f["slug"] + "@" + f["branch"] for f in shown))
-    return len(specs), f"{APP}?view=branches&branches={','.join(specs)}"
-
-
-def branch_mark(root, refresh=True):
-    """The caption's 🌿N mark, as `[🌿N](deck URL)`, or "" with no branch to show.
-    Git only: merged verdicts come from the cache, and a missing or stale one
-    starts `--refresh-merged` in the background rather than waiting on GitHub."""
-    found = branches(estate_root(Path(root)))
-    cache, now, stale = load_cache(), time.time(), False
-    for f in found:
-        hit = cache.get(f"{f['slug']}@{f['branch']}") if f["slug"] else None
-        fresh = isinstance(hit, dict) and hit.get("head") == f["head"]
-        f["merged"] = bool(fresh and hit.get("merged"))
-        if f["slug"] and not (fresh and (hit.get("merged") or now - float(hit.get("at") or 0) < MERGED_TTL)):
-            stale = True
-    if stale and refresh and os.environ.get("SESSION_RENDER_LINKS_NO_GH") != "1":
-        try:
-            subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--refresh-merged",
-                              "--root", str(root)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL, start_new_session=True)
-        except OSError:
-            pass
-    deck = deck_link(found)
-    return f"[🌿{deck[0]}]({deck[1]})" if deck else ""
 
 
 def main():
@@ -321,22 +191,15 @@ def main():
                                                        "as before the one link")
     ap.add_argument("--notes", action="store_true", help="also print showing.py's why:, look: and ! lines")
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--refresh-merged", action="store_true",
-                    help="only refresh the merged cache the caption's 🌿 mark reads, printing nothing")
     a = ap.parse_args()
     root = Path(a.root).resolve() if a.root else project_root()
-    root = estate_root(root) if a.refresh_merged else root
-
-    found = [dict(f, merged=False) for f in branches(root)]
-    refresh_merged(found)
-    if a.refresh_merged:
-        return
+    found = [dict(f, merged=bool(f["slug"] and merged(f["slug"], f["branch"], f["head"]))) for f in branches(root)]
     for f in found:
         checkout = f.pop("checkout")
         f.pop("head")
         f["unpushed"] = unpushed(checkout, f["branch"])
         f["lines"], f["notes"] = showing(checkout)
-        f["pages"] = bool(git(checkout, "diff", "--name-only", "--diff-filter=d", "origin/main...HEAD",
+        f["pages"] = bool(git(checkout, "diff", "--name-only", "-z", "--diff-filter=d", "origin/main...HEAD",
                               "--", "*.html"))
 
     if a.json:
@@ -361,11 +224,11 @@ def main():
         if f["merged"]:
             continue
         if not f["slug"]:
-            print(f"No render link: {f['repo']}@{f['branch']} has no GitHub origin, so the deck cannot read it.")
+            print(f"No render link: {f['repo']}@{f['branch']} has no GitHub origin, so no link can show it.")
         elif f["unpushed"]:
             k = f["unpushed"]
             print(f"No render link: {tag(f)}{k} commit{'s' * (k != 1)} on {f['branch']} "
-                  "not pushed, so the deck and the page links show the branch without them.")
+                  "not pushed, so its links show the branch without them.")
         for l in f["lines"]:
             if UNREACHED.match(l) or (f["pages"] and PAGE_LINK.match(l)):
                 print(tag(f) + l)

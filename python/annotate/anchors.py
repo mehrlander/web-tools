@@ -248,13 +248,16 @@ def check_standoff(so, text, old=None):
 def staged(root):
     """path -> how this commit changes it: 'M', 'D', or 'R <new path>'."""
     out = {}
-    raw = (git(root, "diff", "--cached", "--name-status", "-M") or b"").decode()
-    for line in raw.splitlines():
-        f = line.split("\t")
-        if f[0].startswith("R") and len(f) == 3:
-            out[f[1]] = "R " + f[2]
-        elif len(f) == 2 and f[0][:1] in "MDT":
-            out[f[1]] = f[0][:1]
+    raw = (git(root, "diff", "--cached", "--name-status", "-z", "-M") or b"").decode()
+    fields = iter(raw.split("\0"))      # status, path, and a rename's new path
+    for how in fields:
+        if not how:
+            continue
+        path = next(fields)
+        if how.startswith("R"):
+            out[path] = "R " + next(fields)
+        elif how[:1] in "MDT":
+            out[path] = how[:1]
     return out
 
 
