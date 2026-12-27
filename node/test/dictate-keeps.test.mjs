@@ -248,6 +248,23 @@ test('an edit of lines that changed on GitHub too stays as it was, and is not sa
   assert.equal(draft().text, mine);
   done();
 });
+test('Undo after Clear all edits brought a newer copy is an edit of the older one again', async () => {
+  const theirs = LONG.replace('Line 6.', 'Line 6, theirs.'), mine = LONG.replace('Line 6.', 'Line 6, mine.');
+  const { page, github, done } = await newer(theirs, mine);
+  page.clearEdits();
+  await until(() => page.text === theirs, 'the newer copy');
+  page.undo();
+  assert.equal(page.text, mine);
+  assert.equal(draft().sha, blobSha(LONG));
+  await page.saveFile();
+  assert.equal(github.files[FILE], theirs, 'and is not saved over the newer');
+  page.redo();
+  assert.equal(page.text, theirs);
+  page.d.insert('Mine, below.');
+  await page.saveFile();
+  assert.match(github.files[FILE], /Mine, below[^]*theirs/);
+  done();
+});
 test('an edit that is in the newer copy already is no edit', async () => {
   const mine = LONG.replace('Line 6.', 'Line 6, mine.');
   const { page, done } = await newer(mine.replace('Line 1.\n', 'Line 1, theirs.\n'), mine);

@@ -754,6 +754,19 @@
       // a file just opened emptied it, and Save would then commit an empty file.
       // `opened` is that text, and `atOpen` whether nothing has changed since.
       opened: null, atOpen: false,
+      // The edit Clear all edits took away where that also brought a newer copy of
+      // the file, { text, sha, moved }. Undo past it is back to an edit of the
+      // older copy, so the older sha is back with it, and a save is refused
+      // instead of taking out what somebody else had added. Redo brings the newer.
+      older: null,
+      ofOlder() {
+        if (!this.older) return;
+        const at = this.d.text;
+        if (at === this.older.text) { this.fileSha = this.older.sha; this.moved = this.older.moved; }
+        else if (at === this.fileBase) { this.fileSha = this.baseSha; this.moved = ''; }
+        else return;
+        this.save();
+      },
       openOn(text) { this.d.text = text; this.opened = text; this.atOpen = true; },
       get canUndo() { this.beat; return !this.atOpen && !!(this.d && this.d.canUndo); },
       get canRedo() { this.beat; return !!(this.d && this.d.canRedo); },
@@ -1025,6 +1038,7 @@
             edit = both ?? edit;
           }
           const keep = edit !== null && edit !== now;
+          if (!first && this.dirty && this.fileSha !== res.sha) this.older = { text: this.text, sha: this.fileSha, moved: this.moved === 'apart' ? 'apart' : 'refused' };
           this.moved = keep ? moved : '';
           this.crlf = isCrlf(res.text);
           this.fileBase = now; this.baseSha = res.sha;
@@ -1090,6 +1104,7 @@
       async stageProposals(base) {
         const toast = Alpine.store('toast');
         try {
+          await gh.load('kits/md-diff.js');   // its blocks are what a proposal is for
           await gh.load('kits/md-variants.js');
           const V = window.mdVariants;
           const index = await window.GH.job('Dictate: read the proposals', 'arrival', () => V.index({ token: this.token || undefined }));
@@ -4196,9 +4211,10 @@
           this.d.undo(); this.atOpen = !this.d.canUndo; this.d.redo();
           this.asking = false;
         }
+        this.ofOlder();
         this.armed = null; this.paint();
       },
-      redo() { this.d.redo(); this.armed = null; this.paint(); },
+      redo() { this.d.redo(); this.ofOlder(); this.armed = null; this.paint(); },
 
       // ── The keyboard half ─────────────────────────────────────────────
       // THE PENCIL IS RETIRED, as it is in the composer: a double tap is the
