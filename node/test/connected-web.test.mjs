@@ -6,6 +6,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import os from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { py } from './python.mjs';
 
 // `files` are home's, `priv` web-tools-private's.
 function build(files, priv) {
@@ -144,4 +145,16 @@ test('the workflow publishes the index first and then fails on the count, printi
     assert.equal(red.status, 1);
     assert.equal(red.stderr.trim(), '2 record(s) could not be read and are left out of the index');
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a branch with a slash resolves, a missing path on main does not borrow one, and a dated name is not a proposition', () => {
+  const at = 'https://github.com/mehrlander/home/blob/';
+  const { csv } = build({ 'README.md': `[a](${at}claude/thing/docs/x.md) [b](${at}main/old/docs/y.md)\n`, 'docs/x.md': 'x\n', 'docs/y.md': 'y\n' });
+  assert.match(csv, /home:docs\/x\.md/);
+  assert.doesNotMatch(csv, /home:docs\/y\.md/);
+  assert.match(csv, /home:old\/docs\/y\.md/);
+  assert.deepEqual(py('python/connected-web.py', `
+e = m.Estate.__new__(m.Estate); e.proposition_ids = {'20261124-abc123': 7}; e.files = {'web-tools-private': {'propositions/7.json', 'propositions/40.json'}}
+[(e.proposition(i) or [None])[0] for i in args]`, { args: ['20261124-sketch', '40', '40-2', '20261124-abc123'] }),
+    [null, 'web-tools-private:propositions/40.json', 'web-tools-private:propositions/40.json', 'web-tools-private:propositions/7.json']);
 });

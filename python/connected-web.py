@@ -161,8 +161,10 @@ class Estate:
             try: self.proposition_ids = json.loads(self.read('web-tools-private', 'propositions/ids.json') or '{}')
             except ValueError: self.proposition_ids = {}; self.unread += 1
         old = self.proposition_ids.get(i)
-        n = str((old[0] if isinstance(old, list) else old) if old else i).split('-')[0]
-        if not n.isdigit(): return None
+        n = str((old[0] if isinstance(old, list) else old) if old else i)
+        # 40 or its document 40-2. A dated name such as 20261124-sketch is neither.
+        if not re.fullmatch(r'\d+(-\d+)*', n): return None
+        n = n.split('-')[0]
         p = f'propositions/{n}.json'
         return (f'web-tools-private:{p}', 'proposition', 'direct' if p in self.files.get('web-tools-private', ()) else 'missing')
 
@@ -178,7 +180,14 @@ class Estate:
         m = re.match(r'https?://github\.com/([\w.-]+)/([\w.-]+)/(?:blob|tree|raw)/([^/]+)/([^#?]+)', u)
         if m and m[1] == OWNER:
             r, p = m[2], unquote(m[4]).rstrip('/')
-            if r in self.files: return self.folder_or_file(r, p)
+            if r in self.files:
+                # A branch name can hold a slash (claude/x), which leaves its second
+                # part on the path. main and a commit id cannot, so a path missing there
+                # is missing.
+                parts = [] if re.fullmatch(r'main|HEAD|[0-9a-f]{7,40}', m[3]) else p.split('/')
+                for q in ('/'.join(parts[k:]) for k in range(min(2, len(parts)))):
+                    if q in self.files[r] or q in self.folders[r]: p = q; break
+                return self.folder_or_file(r, p)
             return (f'{r}:{p}', 'file:other-repo', 'direct')
         m = re.match(r'https?://github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)', u)
         if m: return (f'{m[2]}#{m[3]}', 'pr', 'direct')
