@@ -44,8 +44,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = 'f7c6e86';
-const BUILT = '2026-12-27T04:11:55Z';
+const BUILD = '00c05db';
+const BUILT = '2026-12-27T04:16:33Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -130,6 +130,11 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     if (parsed.username || parsed.password) return '';
     return parsed.origin + (parsed.pathname === '/' ? '/' : parsed.pathname);
   };
+  // The Bridge address is private. Without the extension's storage, as in the
+  // bookmarklet, it stays in memory: the only other storage is the site's own.
+  let bridgeHere = '';
+  const readBridge = async () => hasRealGm ? gmGetFn(BRIDGE_KEY) : bridgeHere;
+  const writeBridge = async url => { if (hasRealGm) await gmSetFn(BRIDGE_KEY, url); else bridgeHere = url; };
   // A pending read must not restore the address a later edit or clear replaced.
   // Serializing this window's writes also keeps a Bridge visit's registration
   // ahead of the first drawer read, even when GM.setValue is asynchronous.
@@ -137,7 +142,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   let bridgeWrite = Promise.resolve();
   const rememberBridgeUrl = url => {
     bridgeEpoch++;
-    bridgeWrite = bridgeWrite.catch(() => {}).then(() => writeGm(BRIDGE_KEY, url));
+    bridgeWrite = bridgeWrite.catch(() => {}).then(() => writeBridge(url));
     return bridgeWrite;
   };
   const normalizeShortcutLink = item => {
@@ -191,8 +196,10 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   );
   const noFab = () => document.documentElement.hasAttribute('data-no-fab') ||
     document.body?.hasAttribute('data-no-fab');
+  // The two globals are tested for what they hold: on any page, window.gh is also
+  // the element with that id, and it may not have the Bridge address.
   const normalFabHost = () => isWebToolsOrigin() || realFab() || hasWebToolsScript() ||
-    window.gh || window.__fabHosted;
+    typeof window.gh?.load === 'function' || window.__fabHosted === true;
 
   // Registration comes from real GM storage. A bookmarklet's origin-local
   // fallback, and the app's cached or private-board address, cannot supply it.
@@ -245,6 +252,9 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     window.__wtLauncherMounting = false;
     return;
   }
+
+  // Builds before 2026-12-27 kept it in the storage of the site they ran on.
+  if (!detectedBridge) { try { localStorage.removeItem(BRIDGE_KEY); } catch {} }
 
   // Under this many characters the whole shortcuts:// URL is sent; over it,
   // Send stands down and names Copy. See the two-routes note above.
@@ -707,7 +717,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     slide: 0, links: [], text: '', picked: new Set(),
     sel: '', selHtml: '', appendMode: false, seen: new Set(),
     blocks: [], blockChars: 0, seenLinks: new Map(),
-    localMd: null, jinaMd: null, mdEngine: 'local', mdView: 'preview', mdScope: 'auto',
+    localMd: null, jinaMd: null, jinaError: '', jinaBusy: false, mdEngine: 'local', mdView: 'preview', mdScope: 'auto',
     formattedHtml: null, htmlLines: 0,
     shadowRoots: [], frames: [], activeFrameIndex: -1,
     fullscreen: false, headMenuOpen: false, autoCheck: getPref('autocheck_updates'),
@@ -1476,7 +1486,9 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   const mix = (c, pct) => `color-mix(in oklch, ${c} ${pct}%, transparent)`;
   const host = document.createElement('div');
   host.id = ID;
-  const root = host.attachShadow({ mode: 'open' });
+  // Closed, so that the page cannot read what is in it: the Bridge address, and
+  // whatever was pasted into the Sandbox.
+  const root = host.attachShadow({ mode: 'closed' });
 
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(`
@@ -2533,11 +2545,11 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
               <div class="seg" role="group" aria-label="Markdown mode">
                 <button type="button" class="seg-btn on" data-md-engine="local">Local</button>
                 <button type="button" class="seg-btn" data-md-engine="text">Text</button>
-                <button type="button" class="seg-btn" data-md-engine="jina">Jina</button>
+                <button type="button" class="seg-btn" data-md-engine="jina" title="Sends this address to r.jina.ai">Jina</button>
               </div>
               <button type="button" class="tool-btn md-scope-btn" data-md-scope aria-pressed="false" title="Scope: Auto article (tap for full page)">Full</button>
               <button type="button" class="icon-btn md-view-toggle on" aria-label="Toggle preview" title="Preview mode (click for raw Markdown)">${svg(ICON.eye)}</button>
-              <a class="icon-btn jina-ext" href="https://r.jina.ai/${page.href}" target="_blank" rel="noopener" aria-label="Open in Jina Reader" title="Open in Jina Reader" hidden>${svg(ICON.out)}</a>
+              <a class="icon-btn jina-ext" target="_blank" rel="noopener" aria-label="Open in Jina Reader" title="Open in Jina Reader" hidden>${svg(ICON.out)}</a>
             </div>
             <button type="button" class="icon-btn paste-head-btn" aria-label="Paste into Sandbox" title="Paste into Sandbox">${svg(ICON.clipboardText)}</button>
             <button type="button" class="icon-btn tts-head-btn" aria-label="Read aloud" title="Read aloud">${svg(ICON.speakerHigh)}</button>
@@ -2673,11 +2685,11 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
               <div class="seg" role="group" aria-label="Markdown mode">
                 <button type="button" class="seg-btn on" data-md-engine="local">Local</button>
                 <button type="button" class="seg-btn" data-md-engine="text">Text</button>
-                <button type="button" class="seg-btn" data-md-engine="jina">Jina</button>
+                <button type="button" class="seg-btn" data-md-engine="jina" title="Sends this address to r.jina.ai">Jina</button>
               </div>
               <button type="button" class="tool-btn md-scope-btn" data-md-scope aria-pressed="false" title="Scope: Auto article (tap for full page)">Full</button>
               <button type="button" class="icon-btn md-view-toggle on" aria-label="Toggle preview" title="Preview mode (click for raw Markdown)">${svg(ICON.eye)}</button>
-              <a class="icon-btn jina-ext" href="https://r.jina.ai/${page.href}" target="_blank" rel="noopener" aria-label="Open in Jina Reader" title="Open in Jina Reader" hidden>${svg(ICON.out)}</a>
+              <a class="icon-btn jina-ext" target="_blank" rel="noopener" aria-label="Open in Jina Reader" title="Open in Jina Reader" hidden>${svg(ICON.out)}</a>
               <span class="tool-meta md-status"></span>
             </div>
           </div>
@@ -3584,33 +3596,58 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     refresh();
   };
 
-  const loadJina = async () => {
+  // ---- Jina, a reader on someone else's server ---------------------------
+  // It is sent the page's address, and an address can be a key: a private file
+  // opened raw on GitHub has its token in the query. Why this one is not sent,
+  // or '' when it may be.
+  const addressKeptBack = href => {
+    let u;
+    try { u = new URL(href); } catch { return 'This address cannot be sent.'; }
+    if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.') ||
+        /^(\[|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|\.(ts\.net|local|internal|lan|home\.arpa)$/i.test(u.hostname)) {
+      return 'This page is on a private address, so the address was not sent to r.jina.ai.';
+    }
+    const key = [...u.searchParams.keys()].find(k => /token|secret|passw|signature|credential|(api|access|auth)_?key|sess(ion)?_?id|(^|[^a-z])(key|code|sig|auth|pwd|jwt|sid|session|ticket|otp)([^a-z]|$)/
+      .test(k.replace(/([a-z\d])([A-Z])/g, '$1_$2').toLowerCase()));
+    return key ? `This address has “${key}” in it, which may be a key to the page, so the address was not sent to r.jina.ai.` : '';
+  };
+  const jinaUrl = () => 'https://r.jina.ai/' + page.href.split('#')[0];
+
+  const askJina = async () => {
+    const asked = page.href;
+    state.jinaBusy = true;
+    try {
+      const md = await fetchText(jinaUrl(), { Accept: 'text/markdown, text/plain, */*' }, LONG_READ);
+      if (!md.trim()) throw new Error('its answer was empty');
+      if (page.href === asked) state.jinaMd = md;
+    } catch (err) {
+      noteFailure('Jina', err);
+      if (page.href === asked) {
+        state.jinaError = (!gmXhrFn && err?.name === 'TypeError') ? 'this page lets nothing reach it' : (err?.message || 'no reason given');
+      }
+    } finally { state.jinaBusy = false; }
+    // Kept above whatever is on screen by now, and drawn only if Jina still is.
+    if (state.mdEngine === 'jina' && getSlideMeta().id === 'md') renderActiveSlide(state.slide);
+  };
+
+  const drawJina = () => {
     const statusEl = q('.md-status');
     const rawEl = q('.md-raw-wrap');
     const prevEl = q('.md-preview-wrap');
+    const keptBack = addressKeptBack(page.href);
     if (state.jinaMd) {
       if (rawEl) rawEl.textContent = state.jinaMd;
       if (prevEl) prevEl.innerHTML = renderMarkdownToHtml(state.jinaMd);
-      if (statusEl) statusEl.textContent = `${state.jinaMd.length.toLocaleString()} chars`;
-      refresh();
+      if (statusEl) statusEl.textContent = `${state.jinaMd.length.toLocaleString()} chars · r.jina.ai`;
       return;
     }
-    if (statusEl) statusEl.textContent = 'Reading…';
-    if (prevEl) prevEl.innerHTML = '<p class="none">Reading from Jina AI Reader (r.jina.ai)…</p>';
-    if (rawEl) rawEl.textContent = 'Reading from Jina AI Reader (r.jina.ai)…';
-    try {
-      const res = await fetchText('https://r.jina.ai/' + page.href, { Accept: 'text/markdown, text/plain, */*' });
-      state.jinaMd = res;
-      if (rawEl) rawEl.textContent = res;
-      if (prevEl) prevEl.innerHTML = renderMarkdownToHtml(res);
-      if (statusEl) statusEl.textContent = `${res.length.toLocaleString()} chars`;
-    } catch {
-      const msg = 'Direct fetch blocked by page CSP. Tap the external link icon above to read in Jina Reader.';
-      if (rawEl) rawEl.textContent = msg;
-      if (prevEl) prevEl.innerHTML = `<p class="none">${msg}</p>`;
-      if (statusEl) statusEl.textContent = 'Blocked by CSP';
-    }
-    refresh();
+    const words = keptBack || (state.jinaError
+      ? `Jina did not give the page: ${state.jinaError}. Tap Jina to ask again, or the arrow above to open it there.`
+      : 'Sending this address to r.jina.ai and reading its answer…');
+    if (rawEl) rawEl.textContent = words;
+    if (prevEl) prevEl.innerHTML = `<p class="none">${esc(words)}</p>`;
+    if (statusEl) statusEl.textContent = keptBack ? 'Not sent' : state.jinaError ? 'No page' : 'Reading…';
+    if (!keptBack && !state.jinaError && !state.jinaBusy) askJina();
   };
 
   const renderSandbox = () => {
@@ -4206,8 +4243,10 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
         const textEl = q('.md-text-wrap');
         const statusEl = q('.md-status');
 
-        root.querySelectorAll('.jina-ext').forEach(el => {
-          el.hidden = state.mdEngine !== 'jina';
+        const mayAsk = !addressKeptBack(page.href);
+        qa('.jina-ext').forEach(a => {
+          if (mayAsk) a.href = jinaUrl(); else a.removeAttribute('href');
+          a.hidden = state.mdEngine !== 'jina' || !mayAsk;
         });
         root.querySelectorAll('[data-md-scope]').forEach(el => {
           const isFull = state.mdScope === 'full';
@@ -4242,13 +4281,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
         } else {
           if (textEl) textEl.hidden = true;
           if (state.mdEngine === 'jina') {
-            if (state.jinaMd) {
-              if (rawEl) rawEl.textContent = state.jinaMd;
-              if (prevEl) prevEl.innerHTML = renderMarkdownToHtml(state.jinaMd);
-              if (statusEl) statusEl.textContent = `${state.jinaMd.length.toLocaleString()} chars`;
-            } else {
-              loadJina();
-            }
+            drawJina();
           } else {
             state.localMd = domToMarkdown();
             if (rawEl) rawEl.textContent = state.localMd;
@@ -4885,6 +4918,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   const readPage = () => {
     state.localMd = null;
     state.jinaMd = null;
+    state.jinaError = '';
     state.formattedHtml = null;
     state.snapDataUrl = '';
     state.snapBlob = null;
@@ -5170,6 +5204,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   root.querySelectorAll('[data-md-engine]').forEach(b => {
     b.onclick = () => {
       state.mdEngine = b.dataset.mdEngine;
+      state.jinaError = '';
       root.querySelectorAll('[data-md-engine]').forEach(el => {
         el.classList.toggle('on', el.dataset.mdEngine === state.mdEngine);
       });
@@ -5890,7 +5925,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     }
     const disp = q('[data-bridge-display]');
     if (disp) {
-      disp.textContent = u || 'Not set (visit Bridge to register)';
+      disp.textContent = u ? u + (hasRealGm ? '' : ' · kept until this page is reloaded') : 'Not set (visit Bridge to register)';
       disp.classList.toggle('none', !u);
     }
     const btnEdit = q('[data-edit-bridge]');
@@ -5905,7 +5940,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     const epoch = ++bridgeEpoch;
     try {
       await bridgeWrite;
-      const saved = await readGm(BRIDGE_KEY);
+      const saved = await readBridge();
       if (epoch !== bridgeEpoch) return;
       const norm = normalizeBridgeUrl(saved);
       if (norm !== state.bridgeUrl) {

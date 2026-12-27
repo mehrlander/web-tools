@@ -244,12 +244,22 @@ test('each stub pins the same ref as its body and both of its auto-update fetche
   }
 });
 
+// The launcher's shadow root is closed, so a page cannot read it. The test keeps
+// what attachShadow gave the launcher.
+const launcherRoots = new WeakMap();
+
 // A page with what jsdom lacks, for the launcher to run in.
 function launcherPage(html, { url, fetch, autoCheck }) {
   const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
   const { window } = dom;
   window.CSSStyleSheet = class { replaceSync() {} };
   fakeLayout(window);
+  const attach = window.Element.prototype.attachShadow;
+  window.Element.prototype.attachShadow = function (init) {
+    const root = attach.call(this, init);
+    launcherRoots.set(this, root);
+    return root;
+  };
   window.requestAnimationFrame = () => 0;
   window.visualViewport = { width: 390, height: 844, offsetLeft: 0, offsetTop: 0, addEventListener() {} };
   window.fetch = fetch || (async () => ({ ok: false, status: 404, text: async () => '' }));
@@ -259,7 +269,7 @@ function launcherPage(html, { url, fetch, autoCheck }) {
 
 // Tap the launcher's button; its shadow root, or null where none is mounted.
 function openDrawer(window) {
-  const root = window.document.getElementById('wt-launcher')?.shadowRoot ?? null;
+  const root = launcherRoots.get(window.document.getElementById('wt-launcher')) ?? null;
   const btn = root?.querySelector('.btn');
   btn?.dispatchEvent(Object.assign(new window.Event('pointerdown'), { clientX: 10, clientY: 10, pointerId: 1 }));
   btn?.dispatchEvent(new window.Event('pointerup'));
@@ -1003,4 +1013,83 @@ test('the bookmarklet is not told to update a wrapper it does not have', async (
     await until(() => /is current/.test(root.querySelector('.stale').textContent), 'the check');
     assert.equal(root.querySelector('.stale a'), null);
   } finally { dom.window.close(); }
+});
+
+const BRIDGE = 'https://box.fixture.ts.net/';
+// Everything the page itself can read of the launcher and the Bridge address.
+const pageSees = ({ document, localStorage }) => {
+  const host = document.getElementById('wt-launcher');
+  return [document.documentElement.outerHTML, host?.shadowRoot?.innerHTML, JSON.stringify({ ...localStorage })].join('\n');
+};
+
+test('a visited page cannot read the Bridge address or the Sandbox', async () => {
+  // Ours are told by what a stranger can have by chance too: an element with id="gh".
+  for (const html of [ARTICLE, ARTICLE.replace('<p>', '<p id="gh">'), ARTICLE.replace('<p>', '<p id="__fabHosted">')]) {
+    const { dom, window, root } = mountLauncherInJsdom(html, { gmStore: new Map([['wt_bridge_url', BRIDGE]]) });
+    try {
+      assert.ok(root, 'the launcher is there');
+      await until(() => root.querySelector('[data-bridge-link]').hasAttribute('href'), 'the address');
+      root.querySelector('.sb-compose-btn').click();
+      root.querySelector('.paste-input').value = 'words from another app';
+      root.querySelector('.paste-save-btn').click();
+      assert.match(root.querySelector('.sb-list').textContent, /words from another app/);
+      assert.doesNotMatch(pageSees(window), /fixture\.ts\.net|words from another app/);
+    } finally { dom.window.close(); }
+  }
+});
+
+test('without extension storage the Bridge address stays out of the site and is said to be temporary', async () => {
+  const { dom, window, root } = mountLauncherInJsdom(ARTICLE, { localBridgeUrl: 'https://older.fixture.ts.net/', prompt: () => BRIDGE });
+  try {
+    assert.doesNotMatch(pageSees(window), /fixture\.ts\.net/, 'what an earlier build left there is taken out');
+    root.querySelector('[data-bridge-link]').click();
+    await tick();
+    assert.equal(root.querySelector('[data-bridge-link]').getAttribute('href'), BRIDGE);
+    assert.match(root.querySelector('[data-bridge-display]').textContent, /kept until this page is reloaded/);
+    assert.doesNotMatch(pageSees(window), /fixture\.ts\.net/);
+  } finally { dom.window.close(); }
+});
+
+test('Jina is sent an address only when it opens nothing private, and its answer stays in its own view', async () => {
+  const ask = (url, answer) => {
+    const sent = [];
+    const xhr = req => { if (/r\.jina\.ai/.test(req.url)) { sent.push(req.url); answer?.(req); } else req.onload({ status: 404, responseText: '' }); };
+    const m = mountLauncherInJsdom(ARTICLE, { url, gmStore: new Map(), xhr });
+    const pick = engine => m.root.querySelector(`.slide-tools [data-md-engine="${engine}"]`).click();
+    return { ...m, sent, pick, shows: () => m.root.querySelector('.md-raw-wrap').textContent };
+  };
+  for (const url of ['https://raw.example.test/x.md?token=ABC', 'https://files.example.test/f?X-Amz-Signature=1', 'https://example.test/?accessToken=1', BRIDGE, 'http://192.168.1.4/']) {
+    const m = ask(url);
+    try {
+      m.pick('jina');
+      assert.deepEqual(m.sent, [], url);
+      assert.match(m.shows(), /not sent to r\.jina\.ai/);
+      assert.equal(m.root.querySelector('.jina-ext').hidden, true);
+    } finally { m.dom.window.close(); }
+  }
+
+  let reply;
+  const m = ask('https://example.test/a?page=2&keyword=x#part', req => { reply = req; });
+  try {
+    m.pick('jina');
+    assert.deepEqual(m.sent, ['https://r.jina.ai/https://example.test/a?page=2&keyword=x']);
+    m.pick('local');
+    reply.onload({ status: 200, responseText: 'FROM THE SERVICE' });
+    await tick();
+    assert.match(m.shows(), /Article/, 'Local still shows the page');
+    m.pick('jina');
+    assert.equal(m.shows(), 'FROM THE SERVICE');
+    assert.equal(m.sent.length, 1);
+  } finally { m.dom.window.close(); }
+
+  const no = ask('https://example.test/a', req => req.onload({ status: 503, responseText: '' }));
+  try {
+    no.pick('jina');
+    await until(() => /HTTP 503/.test(no.shows()), 'the reason');
+    for (const id of ['links', 'md', 'links', 'md']) no.root.querySelector(`.deck-tab[data-slide-id="${id}"]`).click();
+    assert.equal(no.sent.length, 1, 'a refusal is kept until Jina is tapped again');
+    no.pick('jina');
+    assert.equal(no.sent.length, 2);
+    await until(() => /HTTP 503/.test(no.shows()), 'the second reason');
+  } finally { no.dom.window.close(); }
 });
