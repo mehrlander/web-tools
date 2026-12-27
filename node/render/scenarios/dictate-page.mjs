@@ -58,7 +58,7 @@ export const speak = async (page, { select = false, anchor = false, pin = false 
   }
   if (anchor) {
     // The target's tap half: arm a selection from wherever the caret is.
-    await page.locator('button:has(i.ph-crosshair)').click();
+    await page.locator('button:has([data-pad-icon])').click();
     await page.waitForTimeout(250);
   }
   if (pin) {
