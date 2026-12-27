@@ -18657,8 +18657,10 @@
 "              sessions that recommend each, the decisions and pull requests",
 "              that name it, and what each position answered, side by side",
 "              where there is room, each scrolling by itself. On a phone the",
-"              open question fills the frame, under the numbers of all of",
-"              them. The record's other parts (Goal, Positions, General,",
+"              open question stands in a panel under the list, which stays in",
+"              view and scrolls by itself. The panel's own control opens it",
+"              over the whole frame, under the numbers of all the questions.",
+"              The record's other parts (Goal, Positions, General,",
 "              Decisions, Landing, and the three below) stand under the list and",
 "              open in the same place.",
 "  Related     sibling records with their status and title, each opening its",
@@ -18768,6 +18770,7 @@
 "the list and the open row stand side by side",
 "the open question has room for its answers' columns",
 "the frame is a strip card's height",
+"on a phone, the open row takes the whole frame, not the panel under the list",
 "the frame's height: what holds the page, less what stands around it",
 "when this browser last opened the record, before this visit",
 "the registry's declared programs (Programs.rows)",
@@ -18789,8 +18792,8 @@
 
 ["comment",[
 "THE FRAME fits what holds it; each part scrolls inside it. On a phone an",
-"open row takes the whole frame, and a record with no questions scrolls",
-"as one, head to Next."
+"open row stands under the list or takes the whole frame, and a record",
+"with no questions scrolls as one, head to Next."
 ],[],[]],
 
 ["comment",[
@@ -18810,8 +18813,9 @@
 ],[],[]],
 
 ["comment",[
-"On a phone everything between the head and Next scrolls as one; on a",
-"wide frame only the columns scroll, each by itself."
+"On a phone with no row open, everything between the head and Next",
+"scrolls as one. With a row open, and on a wide frame, the list and the",
+"row each scroll by itself."
 ],[],[]],
 
 ["comment",[
@@ -18827,7 +18831,7 @@
 
 ["comment","THE OPEN ROW",[],[]],
 
-["comment","On a phone the list stays in view as its numbers",[],[]],
+["comment","Over the whole of a phone the list stays in view as its numbers",[],[]],
 
 ["comment",[
 "With the room, the question and each answer stand side by",
@@ -18848,7 +18852,7 @@
 
 ["comment","LINKED FROM: the connected web's backlinks, tier 1 then tier 2",[],[]],
 
-["comment","On a phone, where the owner answers",[],[]],
+["comment","On a phone, where the owner answers: in the panel, only an open user call",[],[]],
 
 ["comment","THE PANEL a flair in the head opens, over the questions",[],[]],
 
@@ -18889,6 +18893,16 @@
 ["comment","The FAB sets the footer's reserve as a style on the body, after this mounts.",[],[]],
 
 ["comment","What stands above it takes from its room: the Calls panel over a card.",[],[]],
+
+["comment",[
+"The list opens at the row the address names, and comes back to the row",
+"read last once the whole-frame view is left."
+],[],[]],
+
+["comment",[
+"The entry gone back to may name the question opened out first; the",
+"panel keeps the one read last."
+],[],[]],
 
 ["comment","A page opened signed out reads its record once the reader signs in.",[],[]],
 
@@ -19113,13 +19127,20 @@
 
 ["comment","A record with no questions: a seed, or one that only gathers positions.",[],[]],
 
-["comment","On a phone, an open row of a record with questions takes the whole frame.",[],[]],
+["comment","A row of a record with questions is open.",[],[]],
+
+["comment",[
+"On a phone, it takes the whole frame: the reader opened it out, or the",
+"frame, a strip card's, is too low to hold the list and a panel."
+],[],[]],
 
 ["comment",[
 "`n` is a question's number, which can be 0.",
-"On a phone an open row fills the frame, so opening one is a step the",
-"phone's Back undoes; the Inquiries view keeps its own history."
+"On a phone, opening a row and opening it out are each a step the phone's",
+"Back undoes; the Inquiries view keeps its own history."
 ],[],[]],
+
+["comment","The open row, kept in view in the list where the list shows.",[],[]],
 
 ["comment","\"question 4\", \"questions 1 to 5\", \"questions 2, 4 and 7\"",[],[]]
 ]],
@@ -137191,6 +137212,18 @@
 ],[],[]],
 
 ["comment","own way: jsdom lays nothing out, so the class is what says how many lines",[],[]],
+
+["comment",[
+"Owner, 2026-12-25: \"If it's a list detail concept it shouldn't need to use the",
+"takeover. It should have a panel bottom half for viewing each item, and then",
+"opportunity to break that out into takeover if desired.\""
+],[],[]],
+
+["comment","The key open, then the list, the row, the numbers and Next: shown or not.",[],[]],
+
+["comment","to the list, on the question read last",[],[]],
+
+["comment","too low for the list and a panel",[],[]],
 
 ["comment","The component itself, its methods run on a record with no page drawn.",[],[]],
 
