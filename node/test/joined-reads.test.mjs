@@ -31,7 +31,7 @@ beforeEach(async () => {
   for (const { name } of await indexedDB.databases()) await new Promise((r) => { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = q.onblocked = r; });
 });
 function page() {
-  const win = Object.assign(new EventTarget(), { GH: gh.GH, TOKEN: token, gh: new Loader(), __job: ledger.__job, __note: (e, how) => notes.push(how.why) });
+  const win = Object.assign(new EventTarget(), { GH: gh.GH, TOKEN: token, gh: new Loader(), __job: ledger.__job, __jobOf: ledger.__jobOf, __note: (e, how) => notes.push(how.why) });
   globalThis.window = win;
   gh.requests.length = 0;
   return runLib(win, ...['last-write', 'user-calls', 'kept-files', 'inquiry-records', 'propositions', 'matters', 'doc-releases'].map((k) => 'lib/kits/' + k + '.js'));
@@ -155,14 +155,15 @@ test('a read by path is of the ref the client names', async () => {
   assert.deepEqual([at, rest[0], joined()], ['branch a', 'main a', [9]]);
 });
 
-test('each request belongs to a job, and a store that two views read at once to its own', async () => {
+test('each request belongs to a job, and a store that two views read at once to its own, with the cause of the one that asked', async () => {
   const at = '2026-12-20', matter = (i) => ({ schema: 'matter/1', id: 'm-' + i, title: 'M', why: 'A reason.', status: 'open', created: at, updated: at, sessions: [], releases: [{ id: 'aaaaaaaa-hold' }] });
   const proposition = (n) => ({ schema: 'proposition/1', n, title: 'P' + n, why: 'A reason.', status: 'open', created: at, updated: at, sessions: ['aaaaaaaa'], pairs: [], documents: [{ status: 'held', draft: 1, file: 'me/x:a.md', session: 'aaaaaaaa', slug: 'b', edits: [{ from: 'e', to: 'f' }] }] });
   github({ 'propositions/ids.json': {}, 'doc-holds/none.txt': '', 'doc-releases/none.txt': '',
     ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => [['matters/m-' + i + '.json', matter(i)], ['propositions/' + (i + 1) + '.json', proposition(i + 1)], ['docs/' + i, 'x']]).flat()) });
   const win = page();
-  const [matters] = await win.GH.job('A view', () => Promise.all([win.Matters.list(), win.DocReleases.list()]));
+  const [matters] = await win.GH.job('A view', 'tap', () => Promise.all([win.Matters.list(), win.DocReleases.list()]));
   await win.GH.job('Icons', () => Promise.all(Array.from({ length: 9 }, (_, i) => client(win).textAt('docs/' + i))));
   assert.equal(matters.length, 18);
   assert.deepEqual(senders.sort(), ['Icons', 'Read the matters', 'Read the propositions']);
+  assert.deepEqual(ledger.__jobs.filter((j) => /^Read the (m|p)/.test(j.name)).slice(-2).map((j) => j.cause), ['tap', 'tap']);
 });

@@ -91095,14 +91095,14 @@ return (async () => {\n\
     if (!window.UserCalls && window.gh?.load) await window.gh.load('kits/user-calls.js').catch(() => {});\n\
     if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
     const g = client(STORE, token), P = await props(), K = window.KeptFiles;\n\
-    const now = memo('releases', fresh, () => window.GH.job('Read the held documents', () => K.whole(g, [...DIRS, 'propositions'], async (again) => {\n\
+    const now = memo('releases', fresh, () => K.whole(g, [...DIRS, 'propositions'], async (again) => {\n\
 \n\
       const [at, ...trees] = await Promise.all([P?.read({ token, fresh: fresh || again }), ...DIRS.map((d) => K.tree(g, d))]);\n\
       const all = await assemble(P, at, trees, { text: (sha) => K.text(g, sha) });\n\
       DIRS.forEach((d, i) => K.keepTree(g, d, trees[i]));\n\
       last = new Map(all.map((r) => [r.id, r]));\n\
       return all;\n\
-    })));\n\
+    }, 'Read the held documents'));\n\
     return early ? K.first(now, () => kept({ token }), early) : now;\n\
   }\n\
   async function kept({ token } = {}) {\n\
@@ -119026,7 +119026,7 @@ window.FabTuck = {\n\
       let p = null;\n\
       p = (async () => {\n\
         let got = null;\n\
-        try { return got = await window.GH.job('Read the inquiry records', () => K.whole(gh, [DIR], read)); } finally { if (!got || got.unread.length) if (all.get(key) === p) all.delete(key); }\n\
+        try { return got = await K.whole(gh, [DIR], read); } finally { if (!got || got.unread.length) if (all.get(key) === p) all.delete(key); }\n\
       })();\n\
       all.set(key, p);\n\
     }\n\
@@ -120898,10 +120898,13 @@ window.FabTuck = {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
 \n\
+\n\
+\n\
+\n\
  \n\
+\n\
 \n\
  \n\
  \n\
@@ -121009,7 +121012,8 @@ window.FabTuck = {\n\
   const keepTree = (gh, dir, { at, entries }) => remember(gh, [['tree:' + dir, { at, entries: entries && entries.map(({ path, type, sha }) => ({ path, type, sha })) }]]);\n\
   const lastTree = async (gh, dir) => (await recall(gh, ['tree:' + dir])).get('tree:' + dir) || null;\n\
   const text = async (gh, sha, opts, size) => window.LastWrite?.text(sha) ?? (size > LARGE ? null : await gh.joinedText?.(sha)) ?? textOf(await gh._blobBytes(sha, opts), size);\n\
-  async function whole(gh, dirs, read) {\n\
+  async function whole(gh, dirs, read, job) {\n\
+    if (job) return window.GH.job(job, window.__jobOf?.()?.job?.cause || '', () => whole(gh, dirs, read));\n\
     const saves = () => dirs.map((d) => window.LastWrite?.count(gh.repo, d) || 0).join();\n\
     for (let again = false; ; again = true) {\n\
       const from = saves(), got = await read(again);\n\
@@ -129901,12 +129905,12 @@ window.FabTuck = {\n\
       let p = null;\n\
       p = cached = (async () => {\n\
         try {\n\
-          return (listed = await window.GH.job('Read the matters', () => K.whole(g, [DIR, 'propositions'], async (again) => {\n\
+          return (listed = await K.whole(g, [DIR, 'propositions'], async (again) => {\n\
             const [now, tree] = await Promise.all([P?.read({ token, fresh: fresh || again }), K.tree(g, DIR)]);\n\
             const got = await assemble(now, tree.entries, (sha) => K.text(g, sha));\n\
             K.keepTree(g, DIR, tree);\n\
             return got;\n\
-          })));\n\
+          }, 'Read the matters'));\n\
         } catch (e) { if (cached === p) cached = null; throw e; }\n\
       })();\n\
     }\n\
@@ -145805,7 +145809,7 @@ window.ProgramTalk = {\n\
       if (!p?.iconFile || !window.GH) return '';\n\
       icons ||= window.Alpine?.reactive ? window.Alpine.reactive({}) : {};\n\
       colors ||= window.Alpine?.reactive ? window.Alpine.reactive({}) : {};\n\
-      const key = p.repo + '@' + (p.ref || '') + ':' + p.iconFile;\n\
+      const key = p.repo + '@' + (p.ref || 'main') + ':' + p.iconFile;\n\
       if (!(ICONS_ASKED.get(key) > Date.now())) {\n\
         ICONS_ASKED.set(key, Infinity);\n\
         const read = async () => {\n\
@@ -145826,7 +145830,7 @@ window.ProgramTalk = {\n\
     color(p){\n\
       if (!p?.iconFile) return '';\n\
       window.Programs.iconSrc(p);\n\
-      return colors?.[p.repo + '@' + (p.ref || '') + ':' + p.iconFile] || '';\n\
+      return colors?.[p.repo + '@' + (p.ref || 'main') + ':' + p.iconFile] || '';\n\
     },\n\
     mdLinks(md){\n\
       const out = [], re = /\\[((?:[^[\\]]|\\[[^\\]]*\\])*)\\]\\(\\s*<?([^)\\s>]+)>?(?:\\s+[\"'][^\"']*[\"'])?\\s*\\)/g;\n\
@@ -146362,12 +146366,12 @@ window.ProgramTalk = {\n\
       let p = null;\n\
       p = cached = (async () => {\n\
         try {\n\
-          return (got = await window.GH.job('Read the propositions', () => K.whole(g, [DIR], async () => {\n\
+          return (got = await K.whole(g, [DIR], async () => {\n\
             const tree = await K.tree(g, DIR);\n\
             const state = await stateOf(tree.entries, (sha) => K.text(g, sha));\n\
             K.keepTree(g, DIR, tree);\n\
             return state;\n\
-          })));\n\
+          }, 'Read the propositions'));\n\
         } catch (e) { if (cached === p) cached = null; throw e; }\n\
       })();\n\
     }\n\
@@ -175031,14 +175035,14 @@ window.StageTransform = {\n\
   };\n\
   async function list({ token, fresh = false, kept } = {}) {\n\
     const K = await files(), g = client(STORE, token);\n\
-    const now = memo('calls', fresh, () => window.GH.job('Read the user calls', () => K.whole(g, [DIR], async () => {\n\
+    const now = memo('calls', fresh, () => K.whole(g, [DIR], async () => {\n\
       const tree = await K.tree(g, DIR);\n\
  \n\
       if (!tree.entries) throw Object.assign(new Error('no ' + DIR + '/ in ' + STORE + ', or this token cannot see it'), { status: 404 });\n\
       const calls = await listed(tree.entries, { text: (sha) => K.text(g, sha) });\n\
       K.keepTree(g, DIR, tree);\n\
       return calls;\n\
-    })));\n\
+    }, 'Read the user calls'));\n\
     return kept ? K.first(now, async () => { const was = await K.lastTree(g, DIR); return was && [await listed(was.entries || []), was.at]; }, kept) : now;\n\
   }\n\
 \n\

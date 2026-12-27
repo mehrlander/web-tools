@@ -30256,10 +30256,13 @@ if (boot) {\n\
 //                               together (gh-fetch.js, joinedText), and one alone\n\
 //                               where that gives none: a few, one cut short, or\n\
 //                               every one where GitHub refuses the joined read\n\
-//   KeptFiles.whole(gh, dirs, read)   what `read(again)` gives, `again` false,\n\
+//   KeptFiles.whole(gh, dirs, read, job)   what `read(again)` gives, `again` false,\n\
 //                               and once more, true, each time this page saved\n\
 //                               a file of those folders while it ran, since\n\
-//                               what was asked for before a save would undo it\n\
+//                               what was asked for before a save would undo it.\n\
+//                               `job`, where given, names it in the job ledger,\n\
+//                               with the cause of the job that asked first: a read\n\
+//                               two of them wait for belongs to neither\n\
 //   KeptFiles.first(now, last, kept)   what `now`, a promise, comes to. Where\n\
 //                               `last()`, null or [answer, at], comes before it\n\
 //                               or it fails, `kept(answer, at)` is called first\n\
@@ -30367,7 +30370,8 @@ if (boot) {\n\
   const keepTree = (gh, dir, { at, entries }) => remember(gh, [['tree:' + dir, { at, entries: entries && entries.map(({ path, type, sha }) => ({ path, type, sha })) }]]);\n\
   const lastTree = async (gh, dir) => (await recall(gh, ['tree:' + dir])).get('tree:' + dir) || null;\n\
   const text = async (gh, sha, opts, size) => window.LastWrite?.text(sha) ?? (size > LARGE ? null : await gh.joinedText?.(sha)) ?? textOf(await gh._blobBytes(sha, opts), size);\n\
-  async function whole(gh, dirs, read) {\n\
+  async function whole(gh, dirs, read, job) {\n\
+    if (job) return window.GH.job(job, window.__jobOf?.()?.job?.cause || '', () => whole(gh, dirs, read));\n\
     const saves = () => dirs.map((d) => window.LastWrite?.count(gh.repo, d) || 0).join();\n\
     for (let again = false; ; again = true) {\n\
       const from = saves(), got = await read(again);\n\
@@ -31061,14 +31065,14 @@ if (boot) {\n\
   };\n\
   async function list({ token, fresh = false, kept } = {}) {\n\
     const K = await files(), g = client(STORE, token);\n\
-    const now = memo('calls', fresh, () => window.GH.job('Read the user calls', () => K.whole(g, [DIR], async () => {\n\
+    const now = memo('calls', fresh, () => K.whole(g, [DIR], async () => {\n\
       const tree = await K.tree(g, DIR);\n\
       // The folder always holds closed/, so none is a store this token cannot see.\n\
       if (!tree.entries) throw Object.assign(new Error('no ' + DIR + '/ in ' + STORE + ', or this token cannot see it'), { status: 404 });\n\
       const calls = await listed(tree.entries, { text: (sha) => K.text(g, sha) });\n\
       K.keepTree(g, DIR, tree);\n\
       return calls;\n\
-    })));\n\
+    }, 'Read the user calls'));\n\
     return kept ? K.first(now, async () => { const was = await K.lastTree(g, DIR); return was && [await listed(was.entries || []), was.at]; }, kept) : now;\n\
   }\n\
 \n\
