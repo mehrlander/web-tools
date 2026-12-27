@@ -60,6 +60,7 @@
     "themes-graph": "python3 python/duplicated-claims.py --emit docs/themes.csv",
     "glossary-stats": "python3 python/glossary-stats.py --emit docs/glossary/stats.csv",
     "comment-blocks": "python3 python/comment-blocks.py . --skip archive/ --skip dump/ --skip research/ --emit data/comments/web-tools.json",
+    "hidden-text": "node node/render/hidden-text.mjs",
     "opacity-scan": "python3 python/dead-opacity.py",
     "family-scan": "python3 python/dead-family.py",
     "reading-column": "python3 skills/hooks/reading-column.py",

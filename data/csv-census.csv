@@ -10,6 +10,8 @@ data/design/content.csv,23,4,2800,"[""locator"",""creation_mode"",""analysis_use
 data/doc-overlap/docs.csv,200,5,10000,"[""path"",""sha"",""prose_words"",""passages"",""shingles""]"
 data/doc-overlap/gold-set/gold.csv,280,28,120000,"[""id"",""seed"",""stratum"",""stratum_size"",""stratum_seats"",""audit"",""cosine"",""literal"",""short"",""a_path"",""a_start"",""a_end"",""a_line"",""a_hash"",""b_path"",""b_start"",""b_end"",""b_line"",""b_hash"",""reader_relation"",""reader_confidence"",""rationale"",""sent"",""verdict"",""note"",""relation"",""reading"",""consolidate""]"
 data/doc-overlap/matches.csv,600,13,72000,"[""source"",""start"",""end"",""line"",""words"",""hash"",""target"",""target_start"",""target_end"",""target_line"",""target_words"",""target_hash"",""cosine""]"
+data/hidden-text/2026-12-27-held-findings.csv,28,6,2300,"[""finding"",""view"",""width"",""kind"",""tree"",""result""]"
+data/hidden-text/2026-12-27-held-flags.csv,44,17,4600,"[""tree"",""view"",""width"",""kind"",""why"",""count"",""rest"",""seen"",""px"",""x"",""y"",""w"",""h"",""edge"",""views"",""real"",""note""]"
 data/report-layout/three-way-compare.csv,35,6,1700,"[""group"",""subgroup"",""item"",""version"",""year"",""value""]"
 data/ui-units/coded.csv,150,14,150000,"[""unit"",""frame"",""body"",""phone"",""job"",""answer"",""built_on"",""hand_evidence"",""form"",""style"",""notes"",""confidence"",""coder"",""at""]"
 data/ui-units/codes.csv,49,10,9300,"[""axis"",""code"",""name"",""gloss"",""test"",""not_to_confuse"",""kits"",""parts"",""icon"",""search""]"
