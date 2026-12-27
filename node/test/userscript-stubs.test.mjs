@@ -966,42 +966,42 @@ test('the update check says how it ended, and asks for a build once', async () =
     return [root.querySelector('.head-sub-host').textContent, root.querySelector('[data-menu-update]').textContent];
   };
 
-  let store = new Map(), m = mountWith(store, req => req.onload({ status: 500, responseText: '' }));
+  let store = new Map(), away = mountWith(store, req => req.onload({ status: 500, responseText: '' }));
   try {
-    assert.deepEqual(await check(m.root), ['Check failed (HTTP 500)', 'Check failed (HTTP 500)']);
+    assert.deepEqual(await check(away.root), ['Check failed (HTTP 500)', 'Check failed (HTTP 500)']);
     await until(() => store.has('wt_launcher_failures'), 'the failure to be kept');
-  } finally { m.dom.window.close(); }
+  } finally { away.dom.window.close(); }
 
-  m = mountWith(new Map(), req => req.onload({ status: 200, responseText: '{"other":{"build":"1234567"}}' }));
-  try { assert.match((await check(m.root))[0], /^Check failed \(the list of builds has no launcher row\)$/); } finally { m.dom.window.close(); }
+  away = mountWith(new Map(), req => req.onload({ status: 200, responseText: '{"other":{"build":"1234567"}}' }));
+  try { assert.match((await check(away.root))[0], /^Check failed \(the list of builds has no launcher row\)$/); } finally { away.dom.window.close(); }
 
   // A newer build is read once, then waits for a reload.
   store = new Map();
   let fetch = publishes('eeeeeee', bodyOf('eeeeeee'));
-  m = mountWith(store, answer(fetch));
+  away = mountWith(store, answer(fetch));
   try {
-    for (let i = 0; i < 3; i++) assert.match((await check(m.root))[0], /Build eeeeeee ready/);
+    for (let i = 0; i < 3; i++) assert.match((await check(away.root))[0], /Build eeeeeee ready/);
     assert.equal(fetch.bodies(), 1);
-  } finally { m.dom.window.close(); }
+  } finally { away.dom.window.close(); }
 
   // An old body that an earlier updater kept under the new name is replaced.
   store = new Map([['wt_launcher_code', LAUNCHER], ['wt_launcher_build', 'eeeeeee']]);
   fetch = publishes('eeeeeee', bodyOf('eeeeeee'));
-  m = mountWith(store, answer(fetch));
+  away = mountWith(store, answer(fetch));
   try {
-    assert.match((await check(m.root))[0], /ready/);
+    assert.match((await check(away.root))[0], /ready/);
     assert.equal(store.get('wt_launcher_code'), bodyOf('eeeeeee'));
-  } finally { m.dom.window.close(); }
+  } finally { away.dom.window.close(); }
 
   // The build was in the store before this page and did not run: a reload will not help.
   store = new Map([['wt_launcher_code', bodyOf('eeeeeee')], ['wt_launcher_build', 'eeeeeee']]);
   fetch = publishes('eeeeeee', bodyOf('eeeeeee'));
-  m = mountWith(store, answer(fetch));
+  away = mountWith(store, answer(fetch));
   try {
-    await check(m.root);
-    assert.match(m.root.querySelector('.stale').textContent, /installed build · Reinstall for build eeeeeee/);
+    await check(away.root);
+    assert.match(away.root.querySelector('.stale').textContent, /installed build · Reinstall for build eeeeeee/);
     assert.equal(fetch.bodies(), 0);
-  } finally { m.dom.window.close(); }
+  } finally { away.dom.window.close(); }
 });
 
 test('the bookmarklet is not told to update a wrapper it does not have', async () => {
@@ -1055,33 +1055,33 @@ test('Jina is sent an address only when it opens nothing private, and its answer
   const ask = (url, answer) => {
     const sent = [];
     const xhr = req => { if (/r\.jina\.ai/.test(req.url)) { sent.push(req.url); answer?.(req); } else req.onload({ status: 404, responseText: '' }); };
-    const m = mountLauncherInJsdom(ARTICLE, { url, gmStore: new Map(), xhr });
-    const pick = engine => m.root.querySelector(`.slide-tools [data-md-engine="${engine}"]`).click();
-    return { ...m, sent, pick, shows: () => m.root.querySelector('.md-raw-wrap').textContent };
+    const away = mountLauncherInJsdom(ARTICLE, { url, gmStore: new Map(), xhr });
+    const pick = engine => away.root.querySelector(`.slide-tools [data-md-engine="${engine}"]`).click();
+    return { ...away, sent, pick, shows: () => away.root.querySelector('.md-raw-wrap').textContent };
   };
   for (const url of ['https://raw.example.test/x.md?token=ABC', 'https://files.example.test/f?X-Amz-Signature=1', 'https://example.test/?accessToken=1', BRIDGE, 'http://192.168.1.4/']) {
-    const m = ask(url);
+    const away = ask(url);
     try {
-      m.pick('jina');
-      assert.deepEqual(m.sent, [], url);
-      assert.match(m.shows(), /not sent to r\.jina\.ai/);
-      assert.equal(m.root.querySelector('.jina-ext').hidden, true);
-    } finally { m.dom.window.close(); }
+      away.pick('jina');
+      assert.deepEqual(away.sent, [], url);
+      assert.match(away.shows(), /not sent to r\.jina\.ai/);
+      assert.equal(away.root.querySelector('.jina-ext').hidden, true);
+    } finally { away.dom.window.close(); }
   }
 
   let reply;
-  const m = ask('https://example.test/a?page=2&keyword=x#part', req => { reply = req; });
+  const away = ask('https://example.test/a?page=2&keyword=x#part', req => { reply = req; });
   try {
-    m.pick('jina');
-    assert.deepEqual(m.sent, ['https://r.jina.ai/https://example.test/a?page=2&keyword=x']);
-    m.pick('local');
+    away.pick('jina');
+    assert.deepEqual(away.sent, ['https://r.jina.ai/https://example.test/a?page=2&keyword=x']);
+    away.pick('local');
     reply.onload({ status: 200, responseText: 'FROM THE SERVICE' });
     await tick();
-    assert.match(m.shows(), /Article/, 'Local still shows the page');
-    m.pick('jina');
-    assert.equal(m.shows(), 'FROM THE SERVICE');
-    assert.equal(m.sent.length, 1);
-  } finally { m.dom.window.close(); }
+    assert.match(away.shows(), /Article/, 'Local still shows the page');
+    away.pick('jina');
+    assert.equal(away.shows(), 'FROM THE SERVICE');
+    assert.equal(away.sent.length, 1);
+  } finally { away.dom.window.close(); }
 
   const no = ask('https://example.test/a', req => req.onload({ status: 503, responseText: '' }));
   try {
@@ -1098,197 +1098,199 @@ test('Jina is sent an address only when it opens nothing private, and its answer
 // Mounted with a clipboard that keeps what it is given, or refuses it.
 function mountWithClipboard(html, { refuse = false, before, ...options } = {}) {
   const copied = [];
-  const m = mountLauncherInJsdom(html, { gmStore: new Map(), ...options, before(window) {
+  const away = mountLauncherInJsdom(html, { gmStore: new Map(), ...options, before(window) {
     Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: {
       writeText: async text => { if (refuse) throw new Error('refused'); copied.push(text); } } });
     before?.(window);
   } });
-  const q = sel => m.root.querySelector(sel);
-  return { ...m, copied, q, all: sel => [...m.root.querySelectorAll(sel)], click: sel => q(sel).click(), slide: id => q(`.deck-tab[data-slide-id="${id}"]`).click() };
+  const q = sel => away.root.querySelector(sel);
+  return { ...away, copied, q, all: sel => [...away.root.querySelectorAll(sel)], click: sel => q(sel).click(), slide: id => q(`.deck-tab[data-slide-id="${id}"]`).click() };
 }
+const plain = away => away.q('.md-text-wrap').textContent;
+const linked = a => JSON.parse(new URL(a.href).searchParams.get('text'));
 const row = n => `<p class="row">Row number ${n} of the feed, long enough to be collected.</p>`;
 
 test('collecting keeps what it has until Clear, and says when it stops', () => {
-  const m = mountWithClipboard(`<!doctype html><html><body><main>${row(1)}${row(2)}</main></body></html>`);
-  const main = m.window.document.querySelector('main'), banner = () => m.q('.head-collect-banner');
+  const away = mountWithClipboard(`<!doctype html><html><body><main>${row(1)}${row(2)}</main></body></html>`);
+  const main = away.window.document.querySelector('main'), banner = () => away.q('.head-collect-banner');
   try {
-    m.click('.btn-merge');
-    m.click('.btn-stop-merge');
+    away.click('.btn-merge');
+    away.click('.btn-stop-merge');
     assert.match(banner().textContent, /Collected· 2 blocks/);
-    assert.equal(m.q('.btn-stop-merge').hidden, true);
+    assert.equal(away.q('.btn-stop-merge').hidden, true);
     main.innerHTML = row(3);
-    m.click('.btn-collect-now');
+    away.click('.btn-collect-now');
     assert.match(banner().textContent, /3 blocks/);
-    for (const n of [1, 2, 3]) assert.match(m.q('.md-raw-wrap').textContent, new RegExp(`Row number ${n} `));
+    for (const n of [1, 2, 3]) assert.match(away.q('.md-raw-wrap').textContent, new RegExp(`Row number ${n} `));
 
-    m.click('.btn-merge');
-    for (let i = 0; i < 3; i++) { main.innerHTML = `<p>${i} ${'word '.repeat(21000)}</p>`; m.click('.btn-collect-now'); }
+    away.click('.btn-merge');
+    for (let i = 0; i < 3; i++) { main.innerHTML = `<p>${i} ${'word '.repeat(21000)}</p>`; away.click('.btn-collect-now'); }
     assert.match(banner().textContent, /Stopped at 200,000 characters\. Copy, then Clear, to go on\./);
-    m.click('.btn-clear-merge');
+    away.click('.btn-clear-merge');
     assert.equal(banner().hidden, true);
-  } finally { m.dom.window.close(); }
+  } finally { away.dom.window.close(); }
 });
 
 test('a slide with nothing on it is not copied over the clipboard or sent', async () => {
-  const m = mountWithClipboard(ARTICLE);
+  const away = mountWithClipboard(ARTICLE);
   try {
-    m.slide('links');
-    m.click('.copy-btn');
-    assert.match(m.q('.copy-btn').textContent, /Empty/);
-    m.click('.more-btn');
+    away.slide('links');
+    away.click('.copy-btn');
+    assert.match(away.q('.copy-btn').textContent, /Empty/);
+    away.click('.more-btn');
     await tick();
     for (const name of ['store', 'stage']) {
-      assert.equal(m.q('.btn-' + name).hasAttribute('href'), false);
-      assert.match(m.q(`.${name}-menu-sub`).textContent, /Nothing on this slide yet/);
+      assert.equal(away.q('.btn-' + name).hasAttribute('href'), false);
+      assert.match(away.q(`.${name}-menu-sub`).textContent, /Nothing on this slide yet/);
     }
-    m.click('.btn-store');
-    assert.deepEqual(m.copied, []);
-  } finally { m.dom.window.close(); }
+    away.click('.btn-store');
+    assert.deepEqual(away.copied, []);
+  } finally { away.dom.window.close(); }
 });
 
 test('the menu carries the record by the way it names, and copies one no link can carry', async () => {
-  let m = mountWithClipboard(ARTICLE);
+  let away = mountWithClipboard(ARTICLE);
   try {
-    m.click('.more-btn');
-    const sent = JSON.parse(new URL(m.q('.btn-store').href).searchParams.get('text'));
+    away.click('.more-btn');
+    const sent = linked(away.q('.btn-store'));
     assert.match(sent.content, /Article/);
-    m.click('.btn-store');
-    assert.match(m.q('.store-menu-label').textContent, /^Opening Shortcuts/);
-    await until(() => /record copied/.test(m.q('.store-menu-label').textContent), 'the copy');
-    assert.deepEqual(JSON.parse(m.copied[0]), sent);
-  } finally { m.dom.window.close(); }
+    away.click('.btn-store');
+    assert.match(away.q('.store-menu-label').textContent, /^Opening Shortcuts/);
+    await until(() => /record copied/.test(away.q('.store-menu-label').textContent), 'the copy');
+    assert.deepEqual(JSON.parse(away.copied[0]), sent);
+  } finally { away.dom.window.close(); }
 
-  m = mountWithClipboard(`<!doctype html><html><body><main><p>${'word '.repeat(4000)}</p></main></body></html>`);
+  away = mountWithClipboard(`<!doctype html><html><body><main><p>${'word '.repeat(4000)}</p></main></body></html>`);
   try {
-    m.click('.more-btn');
-    await until(() => /Copy the record/.test(m.q('.store-menu-label').textContent), 'the way out'); // jsdom packs nothing
-    assert.equal(m.q('.btn-store').hasAttribute('href'), false);
-    assert.equal(m.q('.btn-store').classList.contains('off'), false);
-    m.click('.btn-store');
-    await until(() => /Record copied/.test(m.q('.store-menu-label').textContent), 'the copy');
-    assert.equal(JSON.parse(m.copied[0]).content.length > 20000, true);
-  } finally { m.dom.window.close(); }
+    away.click('.more-btn');
+    await until(() => /Copy the record/.test(away.q('.store-menu-label').textContent), 'the way out'); // jsdom packs nothing
+    assert.equal(away.q('.btn-store').hasAttribute('href'), false);
+    assert.equal(away.q('.btn-store').classList.contains('off'), false);
+    away.click('.btn-store');
+    await until(() => /Record copied/.test(away.q('.store-menu-label').textContent), 'the copy');
+    assert.equal(JSON.parse(away.copied[0]).content.length > 20000, true);
+  } finally { away.dom.window.close(); }
 });
 
 test('a packing that ends late does not fill the menu of the next slide', async () => {
   const waiting = [];
-  const m = mountWithClipboard(ARTICLE.replace('<p>', '<p><a href="https://example.test/other">Other</a> '), { before(window) {
-    Object.assign(window, { TextEncoder, CompressionStream, Blob, Response: class { constructor(s) { this.s = s; } arrayBuffer() { return new Promise(r => waiting.push(() => r(new Response(this.s).arrayBuffer()))); } } });
+  const away = mountWithClipboard(ARTICLE.replace('<p>', '<p><a href="https://example.test/other">Other</a> '), { before(window) {
+    Object.assign(window, { TextEncoder, CompressionStream, Blob, Response: class { constructor(s) { this.s = s; } arrayBuffer() { return new Promise(r => waiting.push(async () => r(await new Response(this.s).arrayBuffer()))); } } });
   } });
-  const sub = () => m.q('.stage-menu-sub').textContent;
+  const sub = () => away.q('.stage-menu-sub').textContent;
   try {
-    m.click('.more-btn');
-    m.slide('links');
+    away.click('.more-btn');
+    away.slide('links');
     await until(() => waiting.length === 2, 'both packings');
     waiting[1]();
     await until(() => /Send Links/.test(sub()), 'the link for this slide');
-    waiting[0]();
-    await tick(20);
+    await waiting[0]();
+    await tick();
     assert.match(sub(), /Send Links/);
-  } finally { m.dom.window.close(); }
+  } finally { away.dom.window.close(); }
 });
 
 test('words typed in the Sandbox outlive whatever draws it again', async () => {
-  const m = mountWithClipboard(ARTICLE);
-  const type = (sel, value) => { const el = m.q(sel); el.value = value; el.dispatchEvent(new m.window.Event('input', { bubbles: true })); };
-  const add = value => { if (m.q('.paste-composer').hidden) m.click('.sb-compose-btn'); type('.paste-input', value); m.click('.paste-save-btn'); };
+  const away = mountWithClipboard(ARTICLE);
+  const type = (sel, value) => { const el = away.q(sel); el.value = value; el.dispatchEvent(new away.window.Event('input', { bubbles: true })); };
+  const add = value => { if (away.q('.paste-composer').hidden) away.click('.sb-compose-btn'); type('.paste-input', value); away.click('.paste-save-btn'); };
   try {
     add('first'); add('second');
-    m.click('[data-sb-edit="0"]');
+    away.click('[data-sb-edit="0"]');
     type('[data-sb-ta="0"]', 'first, and more');
-    m.click('[data-sb-autoname="1"]');
-    m.slide('md'); m.slide('sandbox');
-    assert.equal(m.q('[data-sb-ta="0"]').value, 'first, and more');
-    m.click('[data-sb-edit-cancel="0"]');
-    m.click('[data-sb-edit="0"]');
-    assert.equal(m.q('[data-sb-ta="0"]').value, 'first', 'Cancel gives the change up');
+    away.click('[data-sb-autoname="1"]');
+    away.slide('md'); away.slide('sandbox');
+    assert.equal(away.q('[data-sb-ta="0"]').value, 'first, and more');
+    away.click('[data-sb-edit-cancel="0"]');
+    away.click('[data-sb-edit="0"]');
+    assert.equal(away.q('[data-sb-ta="0"]').value, 'first', 'Cancel gives the change up');
 
     // The box for a new unit: closed, opened again, and passed by a paste.
-    m.click('.sb-compose-btn');
+    away.click('.sb-compose-btn');
     type('.paste-input', 'half a thought');
-    m.click('.sb-compose-btn'); m.click('.sb-compose-btn');
-    assert.equal(m.q('.paste-input').value, 'half a thought');
-    m.window.navigator.clipboard.readText = async () => 'pasted';
-    Object.defineProperty(m.window, 'isSecureContext', { value: true });
-    m.click('.sb-paste-btn');
-    await until(() => m.all('.sb-card').length === 3, 'the pasted unit');
-    assert.equal(m.q('.paste-input').value, 'half a thought');
-    assert.equal(m.q('.paste-composer').hidden, false);
-  } finally { m.dom.window.close(); }
+    away.click('.sb-compose-btn'); away.click('.sb-compose-btn');
+    assert.equal(away.q('.paste-input').value, 'half a thought');
+    away.window.navigator.clipboard.readText = async () => 'pasted';
+    Object.defineProperty(away.window, 'isSecureContext', { value: true });
+    away.click('.sb-paste-btn');
+    await until(() => away.all('.sb-card').length === 3, 'the pasted unit');
+    assert.equal(away.q('.paste-input').value, 'half a thought');
+    assert.equal(away.q('.paste-composer').hidden, false);
+  } finally { away.dom.window.close(); }
 });
 
 test('what was gathered comes back after the reload the launcher asks for', async () => {
   const gmStore = new Map();
   const xhr = req => req.onload({ status: 200, responseText: /builds/.test(req.url) ? JSON.stringify({ launcher: { build: 'eeeeeee', built: FAR } }) : bodyOf('eeeeeee') });
-  let m = mountWithClipboard(ARTICLE, { gmStore, xhr });
+  let away = mountWithClipboard(ARTICLE, { gmStore, xhr });
   try {
-    m.click('.sb-compose-btn');
-    m.q('.paste-input').value = 'kept over the reload';
-    m.click('.paste-save-btn');
-    m.click('.head-sub');
-    await until(() => /reload/.test(m.q('.head-sub').textContent), 'the new build');
-    m.click('.head-sub');
+    away.click('.sb-compose-btn');
+    away.q('.paste-input').value = 'kept over the reload';
+    away.click('.paste-save-btn');
+    away.click('.head-sub');
+    await until(() => /reload/.test(away.q('.head-sub').textContent), 'the new build');
+    away.click('.head-sub');
     await until(() => gmStore.get('wt_launcher_carried'), 'the Sandbox to be put by');
     await tick();
-  } finally { m.dom.window.close(); }
-  m = mountWithClipboard(ARTICLE, { gmStore });
+  } finally { away.dom.window.close(); }
+  away = mountWithClipboard(ARTICLE, { gmStore });
   try {
-    await until(() => m.all('.sb-card').length || /Sandbox \(1\)/.test(m.q('.deck-tab[data-slide-id="sandbox"]').textContent), 'the Sandbox');
-    m.slide('sandbox');
-    assert.match(m.q('.sb-list').textContent, /kept over the reload/);
+    await until(() => away.all('.sb-card').length || /Sandbox \(1\)/.test(away.q('.deck-tab[data-slide-id="sandbox"]').textContent), 'the Sandbox');
+    away.slide('sandbox');
+    assert.match(away.q('.sb-list').textContent, /kept over the reload/);
     assert.equal(gmStore.get('wt_launcher_carried'), '', 'and is not kept longer');
-  } finally { m.dom.window.close(); }
+  } finally { away.dom.window.close(); }
 });
 
 test('a word on a button gives way to its label, however often it is tapped', async t => {
-  const m = mountWithClipboard(ARTICLE, { refuse: true, before(window) { window.getSelection = () => ({ toString: () => 'Para one.\n\nPara two.', rangeCount: 0 }); } });
-  const clock = fakeClock(t, m.window);
+  const away = mountWithClipboard(ARTICLE, { refuse: true, before(window) { window.getSelection = () => ({ toString: () => 'Para one.\n\nPara two.', rangeCount: 0 }); } });
+  const clock = fakeClock(t, away.window);
   try {
-    assert.equal(m.q('.sel-quote').textContent, 'Para one.\n\nPara two.', 'the breaks of a selection are kept');
+    assert.equal(away.q('.sel-quote').textContent, 'Para one.\n\nPara two.', 'the breaks of a selection are kept');
     for (let i = 0; i < 2; i++) {
-      m.click('.copy-sel-quote');
+      away.click('.copy-sel-quote');
       await clock.advance(300);
-      assert.equal(m.q('.copy-sel-quote').textContent, 'Blocked', 'a refusal is told');
+      assert.equal(away.q('.copy-sel-quote').textContent, 'Blocked', 'a refusal is told');
     }
     await clock.advance(2000);
-    assert.equal(m.q('.copy-sel-quote').textContent, 'Copy Quote');
-  } finally { m.dom.window.close(); }
+    assert.equal(away.q('.copy-sel-quote').textContent, 'Copy Quote');
+  } finally { away.dom.window.close(); }
 });
 
 test('the hold menu sends a short selection, and opens the drawer for a long one', () => {
   let words = 'Short.';
-  const m = mountWithClipboard(ARTICLE, { before(window) { window.getSelection = () => ({ toString: () => words, rangeCount: 0 }); } });
-  const hold = () => m.q('.btn').dispatchEvent(new m.window.Event('contextmenu'));
+  const away = mountWithClipboard(ARTICLE, { before(window) { window.getSelection = () => ({ toString: () => words, rangeCount: 0 }); } });
+  const hold = () => away.q('.btn').dispatchEvent(new away.window.Event('contextmenu'));
   try {
     hold();
-    assert.match(JSON.parse(new URL(m.q('[data-capture]').href).searchParams.get('text')).md, /> Short\./);
+    assert.match(linked(away.q('[data-capture]')).md, /> Short\./);
     words = 'word '.repeat(3000);
     hold();
-    assert.equal(m.q('[data-capture]').hasAttribute('href'), false);
+    assert.equal(away.q('[data-capture]').hasAttribute('href'), false);
     words = '';
-    m.click('[data-capture]');
-    assert.ok(m.q('.panel').classList.contains('open'));
-    assert.match(m.q('.sel-quote').textContent, /^word word/, 'the selection that was held, though a tap has ended it');
-  } finally { m.dom.window.close(); }
+    away.click('[data-capture]');
+    assert.ok(away.q('.panel').classList.contains('open'));
+    assert.match(away.q('.sel-quote').textContent, /^word word/, 'the selection that was held, though a tap has ended it');
+  } finally { away.dom.window.close(); }
 });
 
 test('a page that changes its address without a load is captured under its new name', () => {
-  const m = mountWithClipboard('<!doctype html><html><head><title>One</title></head><body><main><p>Words of one.</p></main></body></html>');
-  const { window } = m;
-  const tapButton = () => { for (const type of ['pointerdown', 'pointerup']) m.q('.btn').dispatchEvent(Object.assign(new window.Event(type), { clientX: 1, clientY: 1, pointerId: 1 })); };
+  const away = mountWithClipboard('<!doctype html><html><head><title>One</title></head><body><main><p>Words of one.</p></main></body></html>');
+  const { window } = away;
+  const tapButton = () => { for (const type of ['pointerdown', 'pointerup']) away.q('.btn').dispatchEvent(Object.assign(new window.Event(type), { clientX: 1, clientY: 1, pointerId: 1 })); };
   try {
     tapButton();
     window.history.pushState({}, '', '/two');
     window.document.title = 'Two';
     window.document.querySelector('main').innerHTML = '<p>Words of two.</p>';
     tapButton();
-    m.click('.more-btn');
-    const sent = JSON.parse(new URL(m.q('.btn-store').href).searchParams.get('text'));
+    away.click('.more-btn');
+    const sent = linked(away.q('.btn-store'));
     assert.deepEqual([sent.title, sent.url, sent.meta.slug], ['Two', 'https://example.test/two', 'example-test-two-md']);
     assert.match(sent.content, /^# Two\n\nhttps:\/\/example\.test\/two[\s\S]*Words of two\.$/);
-    m.click('.slide-tools [data-md-engine="text"]');
-    assert.equal(m.q('.md-text-wrap').textContent, 'Words of two.');
-  } finally { m.dom.window.close(); }
+    away.click('.slide-tools [data-md-engine="text"]');
+    assert.equal(plain(away), 'Words of two.');
+  } finally { away.dom.window.close(); }
 });
 
 // One page of the shapes a capture has to carry, and what it comes to.
@@ -1312,9 +1314,9 @@ ${'<div>'.repeat(45)}<p>Words forty-five deep.</p>${'</div>'.repeat(45)}
 const opening = 'An opening paragraph long enough to be the content. '.repeat(5).trim();
 
 test('an article is captured as it is written: code, outlines, tables, its header and its depth', () => {
-  const m = mountWithClipboard(SHAPES);
+  const away = mountWithClipboard(SHAPES);
   try {
-    assert.equal(m.q('.md-raw-wrap').textContent, ['# Shapes', '', 'https://example.test/article', '', '---', '',
+    assert.equal(away.q('.md-raw-wrap').textContent, ['# Shapes', '', 'https://example.test/article', '', '---', '',
       '# The headline', '', 'By the writer', '', opening, '',
       '```', 'def f(x):', '    if x:', '', '        return 1', '```', '',
       '- A', '  - B', '    3. C', '    4. D', '- E', '',
@@ -1322,108 +1324,108 @@ test('an article is captured as it is written: code, outlines, tables, its heade
       '| Laid out once. |', '| --- |', '',
       'Words forty-five deep.'].join('\n'));
 
-    const list = m.q('.md-preview-wrap ol');
+    const list = away.q('.md-preview-wrap ol');
     assert.equal(list.getAttribute('start'), '3', 'the preview keeps the numbers');
     assert.deepEqual([...list.children].map(li => li.textContent), ['C', 'D']);
     assert.equal(list.parentElement.closest('ul').parentElement.closest('ul').children.length, 2, 'and the depth');
-    assert.equal(m.q('.md-preview-wrap pre').textContent, 'def f(x):\n    if x:\n\n        return 1');
+    assert.equal(away.q('.md-preview-wrap pre').textContent, 'def f(x):\n    if x:\n\n        return 1');
 
-    m.click('.slide-tools [data-md-engine="text"]');
-    assert.equal(m.q('.md-text-wrap').textContent, ['The headline', 'By the writer', opening,
+    away.click('.slide-tools [data-md-engine="text"]');
+    assert.equal(plain(away), ['The headline', 'By the writer', opening,
       'def f(x):\n    if x:\n\n        return 1', 'A', 'B', 'C', 'D', 'E', 'Key Value', 'x 9', 'Laid out once.', 'Words forty-five deep.'].join('\n\n'));
-    m.click('.slide-tools [data-md-scope]');
-    assert.match(m.q('.md-text-wrap').textContent, /Words the page hides\./, 'Full takes what the page hides');
-    assert.doesNotMatch(m.q('.md-text-wrap').textContent, /The site's own header/);
-  } finally { m.dom.window.close(); }
+    away.click('.slide-tools [data-md-scope]');
+    assert.match(plain(away), /Words the page hides\./, 'Full takes what the page hides');
+    assert.doesNotMatch(plain(away), /The site's own header/);
+  } finally { away.dom.window.close(); }
 
   const long = mountWithClipboard(`<!doctype html><html><body><main><p>${'word '.repeat(24000)}the end</p></main></body></html>`);
   try {
     long.click('.slide-tools [data-md-engine="text"]');
-    assert.match(long.q('.md-text-wrap').textContent, /the end$/);
+    assert.match(plain(long), /the end$/);
   } finally { long.dom.window.close(); }
 });
 
 test('collecting takes every sentence once, whatever it stands in, and lets one grow', () => {
   const says = n => `Sentence ${n} is long enough to be collected.`;
-  const m = mountWithClipboard(`<!doctype html><html><body><main>
+  const away = mountWithClipboard(`<!doctype html><html><body><main>
     <blockquote><p>${says(1)}</p><p>${says(2)}</p>Said without a paragraph.</blockquote>
     <ul><li>Outer item<ul><li>${says(3)}</li><li>Short one</li></ul></li></ul>
     <p id="grows">An answer that is</p><p id="row">${says(4)}</p></main></body></html>`);
-  const at = id => m.window.document.getElementById(id);
-  const collected = () => { m.click('.btn-collect-now'); return m.q('.md-raw-wrap').textContent; };
+  const at = id => away.window.document.getElementById(id);
+  const collected = () => { away.click('.btn-collect-now'); return away.q('.md-raw-wrap').textContent; };
   const count = (text, words) => text.split(words).length - 1;
   try {
-    m.click('.btn-merge');
+    away.click('.btn-merge');
     for (const grown of [' still being written', ' still being written, and now is done.']) { at('grows').textContent = 'An answer that is' + grown; collected(); }
     at('row').textContent = says(5);
-    const text = collected();
-    for (const words of [says(1), says(2), says(3), says(4), says(5), 'Said without a paragraph.', 'Outer item', 'Short one', 'An answer that is']) assert.equal(count(text, words), 1, words);
-    assert.match(text, /and now is done\./);
-  } finally { m.dom.window.close(); }
+    const found = collected();
+    for (const words of [says(1), says(2), says(3), says(4), says(5), 'Said without a paragraph.', 'Outer item', 'Short one', 'An answer that is']) assert.equal(count(found, words), 1, words);
+    assert.match(found, /and now is done\./);
+  } finally { away.dom.window.close(); }
 });
 
 test('settings are the same on every site, and are not written into one', async () => {
   const gmStore = new Map([['wt_autocheck_updates', false], ['wt_tts_rate', 1.75], ['wt_tts_code', 'read']]);
-  const m = mountWithClipboard(ARTICLE, { gmStore, autoCheck: true, xhr: () => assert.fail('the check is off') });
+  const away = mountWithClipboard(ARTICLE, { gmStore, autoCheck: true, xhr: () => assert.fail('the check is off') });
   try {
-    await until(() => m.q('.tts-rate-btn').textContent === '1.75x', 'the settings');
-    assert.equal(m.q('.meta-pref-btn[data-toggle-autocheck]').textContent, 'OFF');
-    assert.ok(m.q('[data-code="read"]').classList.contains('on'));
-    m.click('.tts-rate-btn');
+    await until(() => away.q('.tts-rate-btn').textContent === '1.75x', 'the settings');
+    assert.equal(away.q('.meta-pref-btn[data-toggle-autocheck]').textContent, 'OFF');
+    assert.ok(away.q('[data-code="read"]').classList.contains('on'));
+    away.click('.tts-rate-btn');
     assert.equal(gmStore.get('wt_tts_rate'), 2);
-    assert.equal(m.window.localStorage.getItem('wt_tts_rate'), null);
-  } finally { m.dom.window.close(); }
+    assert.equal(away.window.localStorage.getItem('wt_tts_rate'), null);
+  } finally { away.dom.window.close(); }
 });
 
 test('a shortcut list that comes broken leaves the kept one', async () => {
   const kept = JSON.stringify([{ label: 'Kept', url: 'shortcuts://run-shortcut?name=Kept' }]);
   for (const responseText of ['{"links": [{"label": "Cut', '<html>Sign in to this network</html>', '{"message":"moved"}']) {
     const gmStore = new Map([['wt_shortcut_links', kept]]);
-    const m = mountWithClipboard(ARTICLE, { gmStore, xhr: req => req.onload({ status: 200, responseText }) });
+    const away = mountWithClipboard(ARTICLE, { gmStore, xhr: req => req.onload({ status: 200, responseText }) });
     try {
-      m.slide('shortcuts');
-      await until(() => m.q('.shortcuts-error'), 'the reason');
-      assert.match(m.q('[data-shortcuts-list]').textContent, /Refresh failed \(showing cached\).*Kept/);
+      away.slide('shortcuts');
+      await until(() => away.q('.shortcuts-error'), 'the reason');
+      assert.match(away.q('[data-shortcuts-list]').textContent, /Refresh failed \(showing cached\).*Kept/);
       assert.equal(gmStore.get('wt_shortcut_links'), kept);
-    } finally { m.dom.window.close(); }
+    } finally { away.dom.window.close(); }
   }
 });
 
 test('a request that is never answered ends, and the slide can be tried again', async t => {
-  const m = mountWithClipboard(ARTICLE, { xhr: () => {} });
-  const clock = fakeClock(t, m.window);
+  const away = mountWithClipboard(ARTICLE, { xhr: () => {} });
+  const clock = fakeClock(t, away.window);
   try {
-    m.slide('shortcuts');
+    away.slide('shortcuts');
     await clock.advance(16000);
-    assert.match(m.q('.shortcuts-error').textContent, /no answer in 15 s/);
-    assert.equal(m.q('[data-shortcuts-refresh]').disabled, false);
-  } finally { m.dom.window.close(); }
+    assert.match(away.q('.shortcuts-error').textContent, /no answer in 15 s/);
+    assert.equal(away.q('[data-shortcuts-refresh]').disabled, false);
+  } finally { away.dom.window.close(); }
 });
 
 test('reading aloud says why it could not, and reads names and sums as they stand', async () => {
   const spoken = [];
   let fails = true;
-  const m = mountWithClipboard(`<!doctype html><html><body><main><p>Run build_index_file, then 4 * 6 or 2 * 12.</p><p>${'word '.repeat(80)}</p></main></body></html>`, { before(window) {
+  const away = mountWithClipboard(`<!doctype html><html><body><main><p>Run build_index_file, then 4 * 6 or 2 * 12.</p><p>${'word '.repeat(80)}</p></main></body></html>`, { before(window) {
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
     window.speechSynthesis = { getVoices: () => [], cancel() {}, speak(u) { if (fails) setTimeout(() => u.onerror({ error: 'synthesis-failed' })); else { spoken.push(u.text); setTimeout(() => u.onend()); } } };
   } });
   try {
-    m.click('.tts-head-btn');
-    await until(() => /Could not read aloud: synthesis-failed\. Tap play again\./.test(m.q('.tts-status').textContent), 'the reason');
+    away.click('.tts-head-btn');
+    await until(() => /Could not read aloud: synthesis-failed\. Tap play again\./.test(away.q('.tts-status').textContent), 'the reason');
     fails = false;
-    m.click('.tts-play-btn');
-    await until(() => spoken.length > 3 && m.q('.tts-play-btn').title === 'Play', 'the page to be read');
+    away.click('.tts-play-btn');
+    await until(() => spoken.length > 3 && away.q('.tts-play-btn').title === 'Play', 'the page to be read');
     assert.ok(spoken.includes('Run build_index_file, then 4 * 6 or 2 * 12.'), String(spoken));
     assert.ok(spoken.every(s => s.length <= 180), 'no piece is longer than a voice takes');
-  } finally { m.dom.window.close(); }
+  } finally { away.dom.window.close(); }
 });
 
 test('the button answers the keyboard, a touch taken over opens nothing, and a tap on the page closes the menu', async t => {
-  const m = mountWithClipboard(ARTICLE);
-  const clock = fakeClock(t, m.window);
-  const btn = m.q('.btn'), menu = m.q('.menu'), open = () => m.q('.panel').classList.contains('open');
-  const { document, KeyboardEvent } = m.window;
-  const send = (el, type, more = {}) => el.dispatchEvent(Object.assign(new m.window.Event(type, { bubbles: true, composed: true }), { clientX: 1, clientY: 1, pointerId: 1 }, more));
+  const away = mountWithClipboard(ARTICLE);
+  const clock = fakeClock(t, away.window);
+  const btn = away.q('.btn'), menu = away.q('.menu'), open = () => away.q('.panel').classList.contains('open');
+  const { document, KeyboardEvent } = away.window;
+  const send = (el, type, more = {}) => el.dispatchEvent(Object.assign(new away.window.Event(type, { bubbles: true, composed: true }), { clientX: 1, clientY: 1, pointerId: 1 }, more));
   try {
     assert.equal(open(), true);
     for (const [key, then] of [['Enter', false], [' ', true]]) { btn.dispatchEvent(new KeyboardEvent('keydown', { key })); assert.equal(open(), then); }
@@ -1442,22 +1444,23 @@ test('the button answers the keyboard, a touch taken over opens nothing, and a t
     // What is typed in the launcher's boxes stays there, but for Escape.
     const heard = [];
     document.addEventListener('keydown', e => heard.push(e.key));
-    m.click('.sb-compose-btn');
-    for (const key of ['s', '/', 'Escape']) m.q('.paste-input').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }));
+    away.click('.sb-compose-btn');
+    for (const key of ['s', '/', 'Escape']) away.q('.paste-input').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }));
     assert.deepEqual(heard, ['Escape']);
-  } finally { m.dom.window.close(); }
+  } finally { away.dom.window.close(); }
 });
 
 test('the launcher uses no name and no colour that it does not have', () => {
-  const m = mountWithClipboard(ARTICLE);
+  const away = mountWithClipboard(ARTICLE);
   try {
     // What jsdom has not and a browser has.
     const browser = 'GM GM_getValue GM_setValue GM_xmlhttpRequest Blob TextEncoder CompressionStream Response ClipboardItem fetch SpeechSynthesisUtterance Highlight CSS XMLSerializer'.split(' ');
-    assert.deepEqual([...freeNames(LAUNCHER)].filter(([name]) => !(name in m.window) && !(name in globalThis) && !browser.includes(name)), []);
-    const css = m.window.sheet;
+    // own way: the names in the file are what is held
+    assert.deepEqual([...freeNames(LAUNCHER)].filter(([name]) => !(name in away.window) && !(name in globalThis) && !browser.includes(name)), []);
+    const css = away.window.sheet;
     const has = new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map(x => x[1]));
     assert.deepEqual([...css.matchAll(/var\((--[\w-]+)\)/g)].map(x => x[1]).filter(name => !has.has(name)), []);
-  } finally { m.dom.window.close(); }
+  } finally { away.dom.window.close(); }
 });
 
 // The names a script uses where it has not declared them, with a line for each.
