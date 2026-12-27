@@ -264,8 +264,8 @@ test('the frame has a measured height, and the list and the open question each s
   assert.equal(part('frame').style.height, brief.fit + 'px');
   assert.ok(part('lines').classList.contains('@3xl:overflow-y-auto'), 'the list scrolls by itself');
   const title = [...$('[data-row="q1"]').children].find((el) => words(el) === 'First');
-  // own way: jsdom lays nothing out, so the class is what says it is one line
-  assert.ok(title.classList.contains('truncate'), 'a question is one line in the list');
+  // own way: jsdom lays nothing out, so the class is what says how many lines
+  assert.ok(title.classList.contains('line-clamp-2'), 'a question takes two lines at most in the list');
   const after = (a, b) => Boolean(a.compareDocumentPosition(b) & window.Node.DOCUMENT_POSITION_FOLLOWING);
   assert.ok(after($('[data-part="frame"] aside'), part('next')) && !part('next').closest('aside, main, article'), 'Next stands at the foot, outside what scrolls');
   const open = part('detail'), body = part('detail-body');
