@@ -90,10 +90,9 @@ import tarfile
 import time
 from pathlib import Path
 
-KINDS = {"decision", "merge", "pick"}
+KINDS = {"decision", "pick"}
 PICK_SOURCES = {"icons", "commons"}
 PICK_GROUPS = {"off", "tight", "medium", "loose"}
-MERGE = ["Merge", "Message"]
 TAKE_ADJUST = ["Take", "Adjust"]
 THEN = {"go": "make the change and carry on", "return": "draft the change and file a new call before acting"}
 LINKS = {"pr", "branch", "file", "card", "url", "view", "task"}
@@ -132,12 +131,6 @@ PRIVATE_REPO = "mehrlander/web-tools-private"
 CLOSED = "closed"
 # A file or folder at a ref, the form a chain names its design and theme in.
 CHAIN_REF = r"[^/\s]+/[^@:\s]+@[^:\s]+:[^\s#]+"
-
-# The kind of a shipped change, and the detail each one carries: Keep a
-# Changelog's verbs (Deprecated and Security dropped as unused here) plus
-# `recorded`, for work that writes something down and alters no behaviour.
-CHANGES = {"added": {"new"}, "changed": {"old", "new"}, "fixed": {"old", "new"},
-           "removed": {"old"}, "recorded": {"new"}}
 
 # A peeves-critic run's verdict, and how the session answered each trip in it.
 VERDICTS = {"pass", "fail", "unknown"}
@@ -179,38 +172,7 @@ def check(c):
         errs.append("related_inquiries must list inquiry ids")
     if c.get("background"):
         errs.append("no background: put depth in materials")
-    if c.get("kind", "decision") == "merge":
-        if not c.get("pr"):
-            errs.append("a merge call names its pr")
-        shipped, loose = c.get("shipped") or [], c.get("loose") or []
-        texts = [x if isinstance(x, str) else (x or {}).get("text") or (x or {}).get("new") or (x or {}).get("old") or ""
-                 for x in shipped]
-        if not 1 <= len(shipped) <= 3 or not all(isinstance(t, str) and 0 < len(t) <= 120 for t in texts):
-            errs.append("shipped is 1 to 3 lines, 120 characters each")
-        for x in shipped:
-            p = x.get("proof") if isinstance(x, dict) else None
-            k = x.get("kind") if isinstance(x, dict) else None
-            if k is not None:
-                if k not in CHANGES:
-                    errs.append(f"a shipped kind is one of {sorted(CHANGES)}")
-                else:
-                    have = {f for f in ("old", "new") if x.get(f)}
-                    if have != CHANGES[k]:
-                        errs.append(f"a {k} line carries {' and '.join(sorted(CHANGES[k]))}, not {' and '.join(sorted(have)) or 'neither'}")
-                    for f in have:
-                        if len(str(x[f])) > 60:
-                            errs.append(f"{f} is a short phrase, 60 characters at most")
-            if isinstance(x, dict) and len(str(x.get("head") or "")) > 28:
-                errs.append("a shipped head is a topic, 28 characters at most")
-            if p and (p.get("kind") not in LINKS or not str(p.get("ref") or "").strip()):
-                errs.append(f"proof {p!r} needs a kind in {sorted(LINKS)} and a ref")
-        if len(loose) > 3 or not all(isinstance(x, str) and 0 < len(x) <= 120 for x in loose):
-            errs.append("loose is up to 3 lines, 120 characters each, or empty")
-        if len(str(c.get("effect") or "")) > 140:
-            errs.append("effect is one line, 140 characters at most")
-        if c.get("options") and c["options"] != MERGE:
-            errs.append("a merge call's answers are fixed: Merge / Message")
-    elif c.get("kind") == "pick":
+    if c.get("kind") == "pick":
         q, brief = (str(c.get(k) or "").strip() for k in ("question", "brief"))
         if not q or len(q) > 80:
             errs.append("question is required, 80 characters at most")
@@ -490,9 +452,9 @@ def shape(c):
     if "confidence" in c:
         if c["confidence"] not in CONFIDENCE:
             errs.append("confidence is firm or lean")
-        elif c.get("kind", "decision") != "merge" and not c.get("recommend"):
+        elif not c.get("recommend"):
             errs.append("confidence rates a recommendation, so it needs one")
-        elif c["confidence"] == "lean" and c.get("kind", "decision") != "merge" and not str(c.get("why") or "").strip():
+        elif c["confidence"] == "lean" and not str(c.get("why") or "").strip():
             errs.append("a lean recommendation says why in `why`")
     if "reversible" in c and not isinstance(c["reversible"], bool):
         errs.append("reversible is true or false")

@@ -208,8 +208,6 @@ test('the six fields that say what sort of call it is', () => {
     ['more than six dependencies', { ...DEC, depends_on: Array(7).fill('o/r#1') }, 'depends_on'],
     ['a task link to a tracker task', { ...DEC, materials: [task] }, null],
     ['a task link to anything else', { ...DEC, materials: [{ ...task, ref: 'mehrlander/web-tools:docs/x.md' }] }, 'tracker/tasks'],
-    ['a merge call rated without a recommend', { session: '2708d02c', slug: 'merge-7', kind: 'merge', pr: 'o/r#7',
-      shipped: ['x'], confidence: 'lean', size: 'XS', reversible: true }, null],
   ]);
 });
 
