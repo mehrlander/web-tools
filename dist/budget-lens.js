@@ -2844,6 +2844,7 @@ window.loadAsset = (url) => {\n\
 \n\
 \n\
  \n\
+ \n\
 \n\
  \n\
 window.markdownHtml = (src, o = {}) => {\n\
@@ -2855,7 +2856,7 @@ window.markdownHtml = (src, o = {}) => {\n\
   }\n\
   const text = tokens ? '' : String(src ?? '')\n\
   const html = tokens ? marked.parser(src) : o.inline ? marked.parseInline(text) : marked.parse(text)\n\
-  return purify.sanitize(html, o.config || {})\n\
+  return purify.sanitize(html, { ...o.config, FORBID_TAGS: [...(o.config?.FORBID_TAGS || []), 'style'] })\n\
 }\n\
 window.markdownHtml.ready = () => !!(window.marked?.parse && window.DOMPurify?.sanitize)\n\
 window.markdownHtml.load = () => Promise.all([\n\
@@ -9452,10 +9453,19 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     };\n\
     const prevB = circle('ph-arrow-left', 'Previous', () => deck.step(-1));\n\
     const nextB = circle('ph-arrow-right', 'Next', () => deck.step(1));\n\
-    const center = h('div', { class: 'flex items-center justify-center gap-2' });\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+    const center = h('div', { class: 'flex min-w-0 items-center justify-center gap-2' });\n\
     const useDots = total <= 25;\n\
     const dots = [];\n\
-    let barFill = null;\n\
+    const barFill = h('div', { class: 'h-1.5 rounded-full bg-primary transition-all duration-200', style: 'width:0%' });\n\
+    const bar = h('div', { class: 'h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-base-content/10' }, barFill);\n\
+    center.append(bar);\n\
     if (useDots) {\n\
  \n\
  \n\
@@ -9466,7 +9476,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
 \n\
-      const groups = [];\n\
+      const groups = [], row = h('div', { class: 'flex items-center gap-2', 'data-deck-dots': 'yes' });\n\
+      let gaps = 0;\n\
       for (let i = 0; i < total && indexOf; i++) {\n\
         let g;\n\
         try { const l = indexOf(i); g = l && typeof l === 'object' ? l.group : undefined; } catch { g = undefined; }\n\
@@ -9474,13 +9485,26 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       }\n\
       for (let i = 0; i < total; i++) {\n\
         const d = h('button', { class: 'h-1.5 rounded-full transition-all duration-200', 'aria-label': `Go to ${i + 1}` });\n\
-        if (i && groups[i] !== undefined && groups[i] !== groups[i - 1]) d.style.marginLeft = '0.75rem';\n\
+        if (i && groups[i] !== undefined && groups[i] !== groups[i - 1]) { d.style.marginLeft = '0.75rem'; gaps++; }\n\
         d.addEventListener('click', () => deck.go(i));\n\
-        dots.push(d); center.append(d);\n\
+        dots.push(d); row.append(d);\n\
       }\n\
-    } else {\n\
-      barFill = h('div', { class: 'h-1.5 rounded-full bg-primary transition-all duration-200', style: 'width:0%' });\n\
-      center.append(h('div', { class: 'h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-base-content/10' }, barFill));\n\
+      center.append(row);\n\
+ \n\
+\n\
+      const need = total * 0.375 + 1.375 + (total - 1) * 0.5 + gaps * 0.75;\n\
+      const fit = () => {\n\
+        const w = center.clientWidth, rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;\n\
+        const dotsFit = !w || need * rem <= w;\n\
+        row.classList.toggle('hidden', !dotsFit);\n\
+        bar.classList.toggle('hidden', dotsFit);\n\
+      };\n\
+      fit();\n\
+      if (typeof ResizeObserver === 'function') {\n\
+        const ro = new ResizeObserver(fit);\n\
+        ro.observe(center);\n\
+        dockWatch.push(() => ro.disconnect());\n\
+      }\n\
     }\n\
     const footer = h('div', { class: 'row-start-4 grid grid-cols-[2.75rem_1fr_2.75rem] items-center gap-4 border-t border-base-300 bg-base-100 px-4 py-3 sm:px-6' },\n\
       prevB, center, nextB);\n\
@@ -9667,7 +9691,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
  \n\
- \n\
+\n\
  \n\
 \n\
  \n\
@@ -9892,9 +9916,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       curEl.textContent = cur + 1;\n\
       prevB.classList.toggle('invisible', cur <= 0);\n\
       nextB.classList.toggle('invisible', cur >= total - 1);\n\
-      if (useDots) dots.forEach((d, i) => d.className = 'h-1.5 rounded-full transition-all duration-200 '\n\
+      dots.forEach((d, i) => d.className = 'h-1.5 rounded-full transition-all duration-200 '\n\
         + (i === cur ? 'w-7 bg-primary' : 'w-1.5 bg-base-content/20 hover:bg-base-content/30'));\n\
-      else barFill.style.width = ((cur + 1) / total * 100) + '%';\n\
+      barFill.style.width = ((cur + 1) / total * 100) + '%';\n\
       if (o.onSlide) o.onSlide(cur);\n\
     };\n\
     deck.onSlide(sync);\n\
@@ -10247,6 +10271,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
  \n\
+ \n\
+ \n\
 \n\
  \n\
 \n\
@@ -10327,7 +10353,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
     const pill = name.pill != null && name.pill !== '';\n\
-    const h2 = `<h2 class=\"m-0 min-w-0 ${o.after ? '' : 'flex-1 '}text-base font-bold leading-snug ${pill ? 'flex items-center gap-1.5' : o.wrap ? '' : 'truncate'}\" data-title-tip=\"${esc(full)}\">`\n\
+    const h2 = `<h2 class=\"m-0 min-w-0 ${o.after ? '' : 'flex-1 '}text-base font-bold leading-snug ${pill ? 'flex items-center gap-1.5' : !o.wrap ? 'truncate' : o.tight ? 'line-clamp-2' : ''}\" data-title-tip=\"${esc(full)}\">`\n\
       + lead\n\
       + (pill\n\
         ? `<span class=\"min-w-0 truncate\">${esc(name.title)}</span>`\n\
@@ -10388,7 +10414,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const kit = window.swipeDeck && window.swipeDeck.core ? window.swipeDeck : null;\n\
     const noun = o.noun || 'item';\n\
     const stackBelow = o.stackBelow ?? 980, tightBelow = o.tightBelow ?? 680;\n\
-    const listMax = o.listMax ?? 'max-h-[38vh]';\n\
+ \n\
+ \n\
+ \n\
+    const listMax = (o.listMax ?? 'max-h-[38vh]') + (store && !/min\\(/.test(o.listMax || '') ? ' max-sm:max-h-[min(20dvh,10.5rem)]' : '');\n\
 \n\
     const headEl = document.createElement('div'), bodyEl = document.createElement('div');\n\
  \n\

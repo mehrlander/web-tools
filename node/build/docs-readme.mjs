@@ -57,25 +57,24 @@ function render(reg) {
   lines.push('');
   lines.push('<!-- GENERATED from docs/docs.csv by node/build/docs-readme.mjs; do not hand-edit. -->');
   lines.push('');
-  const about = [];
-  about.push('Reference docs that don\'t belong at the repo root. This index is generated from [`docs.csv`](docs.csv), the documentation registry, '
+  lines.push('Reference docs that don\'t belong at the repo root. This index is generated from [`docs.csv`](docs.csv), the documentation registry, '
     + 'which also renders live in [the Web Tools app\'s Context view, Documents](https://mehrlander.github.io/web-tools/app/?view=docs&held=all&in=mehrlander/web-tools). '
     + 'A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is not edited once on main: a note corrects it; '
     + 'a **measured** doc carries dated observations and is corrected by re-probing; everything else is living and must stay correct.');
-  about.push('');
+  lines.push('');
   const records = writeOnce(reg.documents.map(d => d.path));
   // A record is not expected to be pointed at, so it is counted and not marked.
   const kept = reg.documents.filter(d => d.reach === 'orphan' && records.has(d.path)).length;
   const reach = {};
   for (const d of reg.documents) reach[d.reach] = (reach[d.reach] || 0) + 1;
-  about.push('**Reach** (derived by `node/build/docs-reach.mjs`):');
-  about.push(`${reg.documents.length} files, each counted once, under the strongest channel that reaches it:`);
-  about.push(`${reach.injected || 0} arrive in every session's context, ${reach.project || 0} are named by a document sessions load,`);
-  about.push(`${reach.skill || 0} by a skill, ${reach.app || 0} by a page or component. None of those names the remaining ${reach.orphan || 0}:`);
-  about.push(`${kept} records, and ${(reach.orphan || 0) - kept} marked *(orphan)* above. Other documents here may name them.`);
+  lines.push('**Reach** (derived by `node/build/docs-reach.mjs`):');
+  lines.push(`${reg.documents.length} files, each counted once, under the strongest channel that reaches it:`);
+  lines.push(`${reach.injected || 0} arrive in every session's context, ${reach.project || 0} are named by a document sessions load,`);
+  lines.push(`${reach.skill || 0} by a skill, ${reach.app || 0} by a page or component. None of those names the remaining ${reach.orphan || 0}:`);
+  lines.push(`${kept} records, and ${(reach.orphan || 0) - kept} marked *(orphan)* below. Other documents here may name them.`);
   const left = unlisted(reg.documents.map(d => d.path));
-  if (left.length) about.push(`Files of these types are not listed: ${left.join(', ')}.`);
-  about.push('');
+  if (left.length) lines.push(`Files of these types are not listed: ${left.join(', ')}.`);
+  lines.push('');
   for (const [dir, docs] of groups(reg.documents)) {
     lines.push(dir === '.' ? '## docs/' : `## docs/${dir}/`);
     lines.push('');
@@ -91,8 +90,7 @@ function render(reg) {
     }
     lines.push('');
   }
-  // The list first: it is what the page is opened for.
-  return lines.concat(about).join('\n');
+  return lines.join('\n');
 }
 
 const reg = { documents: parseCsv(await readFile(REG_PATH, 'utf8')) };
