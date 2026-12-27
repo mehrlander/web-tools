@@ -19,4 +19,4 @@ state-job-board,budget-wa,research/budget-offices/imports/state-job-board/*,daem
 test-reach,web-tools,data/tests/reach.json,tests,one push per passing full run on main,what each test file read in its last full run; written by node/testing/publish.mjs
 derived-files,web-tools,"docs/*, dist/*",refresh-derived,one push per run when a file is stale,"generated files a write to main left stale, which the commit hook would have rebuilt with their sources"
 progress-digests,web-tools-private,progress/*,progress-digest,one push per run when a digest changed,the daily and weekly progress digests; written by python/progress-digest.py
-connected-web-index,web-tools-private,state/connected-web/*,connected-web,one push per run when the index changed,the index of links between records; written by python/connected-web.py
+connected-web-index,web-tools-private,"state/connected-web/*, state/form-fillings.json",connected-web,one push per run when the index changed,the index of links between records and the list of form fillings; written by python/connected-web.py and python/form-fillings.py
