@@ -10256,8 +10256,8 @@
    "path": "skills/hooks/session-detail-caption.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 917,
-   "bytes": 43591,
+   "lines": 929,
+   "bytes": 44203,
    "tests": 7,
    "invocation": "hook:UserPromptSubmit"
   },

@@ -149638,6 +149638,8 @@
 
 ["comment","A folder that is a number, which main() cannot read past.",[],[]],
 
+["comment","The role page is in the registry; public-github-links keeps its address out of this file.",[],[]],
+
 ["comment","The session's first call, and its first wording in a proposition with old decisions.",[],[]],
 
 ["comment","Its own decision under a grant is no news; the owner's beside it is.",[],[]]
@@ -190009,7 +190011,9 @@
 "THE PROGRAM SESSION. A program's standing session, the one whose cloud id a",
 "program declaration in the archive's .web-tools.json names as its `session`,",
 "closes on that program's emoji, linking that program's page rather than the",
-"Sessions program's; the line carries no program name. The cloud id is",
+"Sessions program's; the line carries no program name. A session that holds a role of the owner's cast,",
+"an entry of `standing` with a `page`, closes on the role's emoji, linking that",
+"page in web-tools-private. The cloud id is",
 "CLAUDE_CODE_REMOTE_SESSION_ID, as `cse_<id>`, matched against a declared",
 "`session_<id>` by the part after the first underscore; it is the id a claude.ai",
 "link carries, which a /clear does not change. The declarations are read from",
@@ -190128,7 +190132,13 @@
 "with `group` \"standing\", the role of the owner's cast."
 ],[],[]],
 
-["docstring","The closing link: the emoji of the program it links, else `‹⋯›`.",[],[]],
+["comment","The repository a standing role's `page` is a path in.",[],[]],
+
+["docstring",[
+"The closing link: the emoji of the program it links, else `‹⋯›`. A",
+"session holding a role of the owner's cast closes on the role's emoji,",
+"linking the role's page."
+],[],[]],
 
 ["comment","── The checkouts, and what moved in them ───────────────────────────────────",[],[]],
 
