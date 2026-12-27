@@ -197,18 +197,6 @@ the link-dense text twin of the visual index above.
 | `toss-top-probe` | Toss top probe | [view](https://mehrlander.github.io/web-tools/pages/scratch/toss-top-probe.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/toss-top-probe.html) |
 | `web-tools-icon-preview` | Web Tools icon · iPhone size check | [view](https://mehrlander.github.io/web-tools/pages/scratch/web-tools-icon-preview.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/web-tools-icon-preview.html) |
 
-## pages/scratch/drag-probe-pilot/
-
-| Page | Title | Links |
-|---|---|---|
-| `arm-1-run-1` | Drag probe | [view](https://mehrlander.github.io/web-tools/pages/scratch/drag-probe-pilot/arm-1-run-1.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/drag-probe-pilot/arm-1-run-1.html) |
-| `arm-1-run-2` | Drag Probe | [view](https://mehrlander.github.io/web-tools/pages/scratch/drag-probe-pilot/arm-1-run-2.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/drag-probe-pilot/arm-1-run-2.html) |
-| `arm-2-run-1` | Drag probe | [view](https://mehrlander.github.io/web-tools/pages/scratch/drag-probe-pilot/arm-2-run-1.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/drag-probe-pilot/arm-2-run-1.html) |
-| `arm-2-run-2` | Drag probe | [view](https://mehrlander.github.io/web-tools/pages/scratch/drag-probe-pilot/arm-2-run-2.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/drag-probe-pilot/arm-2-run-2.html) |
-| `arm-3-run-1` | Drag probe | [view](https://mehrlander.github.io/web-tools/pages/scratch/drag-probe-pilot/arm-3-run-1.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/drag-probe-pilot/arm-3-run-1.html) |
-| `arm-3-run-2` | Drag probe | [view](https://mehrlander.github.io/web-tools/pages/scratch/drag-probe-pilot/arm-3-run-2.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/drag-probe-pilot/arm-3-run-2.html) |
-| `start` | Drag probe | [view](https://mehrlander.github.io/web-tools/pages/scratch/drag-probe-pilot/start.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/drag-probe-pilot/start.html) |
-
 ## skills/*/demo.html
 
 | Page | Title | Links |
