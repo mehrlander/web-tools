@@ -144,7 +144,7 @@
       <span style="color:var(--grid)">|</span>
       <span id="wFiles" class="cursor-pointer" >files</span>
     </span>
-    <button type="button" id="genBtn" class="chip cursor-pointer hover:border-black/20 hidden inline-flex items-center gap-1 num whitespace-nowrap text-[var(--ink-3)] aria-pressed:text-[var(--ink)]" aria-pressed="true"></button>
+    <button type="button" id="genBtn" class="chip cursor-pointer hover:border-black/20 hidden num whitespace-nowrap text-[var(--ink-3)] aria-pressed:text-[var(--ink)]" aria-pressed="true"></button>
     <span id="exportBtn" class="chip cursor-pointer hover:border-black/20" data-title-tip="Download the map as PNG">
       <i class="ph ph-download-simple"></i>
     </span>
@@ -1034,8 +1034,12 @@ async function loadRepo(repo, ref, deepPath) {
     const tree = await gh.req(`git/trees/${encodeURIComponent(S.ref)}?recursive=1`);
     $('truncBadge').classList.toggle('hidden', !tree.truncated);
     S.entries = tree.tree;
-    S.generated = await readGenerated(new window.GH({ token: window.TOKEN, repo, ref: S.ref }), S.entries)
+    S.generated = null;
+    const marks = readGenerated(new window.GH({ token: window.TOKEN, repo, ref: S.ref }), S.entries)
       .catch(e => { console.warn('repo-atlas: which files are generated could not be read:', e); return null; });
+    // The map waits for the marks only where they decide what it draws.
+    if (S.noGenerated) S.generated = await marks;
+    else marks.then(g => { if (S.entries === tree.tree) { S.generated = g; renderGenerated(); } });
     // deep link (?path=) applies only at boot; manual loads start at the root
     buildRepoTree(deepPath);
     $('repoInput').value = repo;
