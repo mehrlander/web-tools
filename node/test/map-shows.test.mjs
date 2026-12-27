@@ -314,9 +314,9 @@ const PLACED = { ...TYPES, [REGISTRY + ':data/documents/paths.csv']: 'pattern,ty
     types: { memo: { docs: [[1, [['a/old.md', 'archived', '', 'An old one', '']]], [0, [['a/new.md', '', '', 'A new one', 'Says hello']]], [0, [['a/two.md', '', '', '', ''], ['a/two.b.md', '', '', '', '']]]] }, log: { docs: [[1, [['l/x.md', '', '', 'Days', '']]]] }, unsorted: { docs: [[0, [['odd.md', '', '', '', '']]]] } } } };
 test('Peeves lists the active ones by area, the area with most sessions first, and a merged one counts in the entry it joined', async () => {
   const m = await see('peeves', PEEVES);
-  await m.reads(`4 peeves [Peeves by area, each as wide as its sessions] ... Pages [Loud colour, ~55 sessions] [Bare link, ~9 sessions] ... Code [Slow start, ~3 sessions] [Zebra order, ~3 sessions]
+  await m.reads(`4 peeves and 1 more marked guidance [Peeves by area, each as wide as its sessions] ... Pages [Loud colour, ~55 sessions] [Bare link, ~9 sessions] ... Code [Slow start, ~3 sessions] [Zebra order, ~3 sessions]
     ... [Pages] Pages Loud colour [tone] ~55 sessions Bare link ~9 sessions [Code] Code Slow start [start] ~3 sessions Zebra order ~3 sessions
-    ... A2 Loud colour ... 1/4 ... Too bright. References tone · start · tint Looks like red text; all red Combined entries A4 Red alone Checked by Lint; Hook`);
+    ... A2 Loud colour ... 1/4 ... Too bright. References tone · start · tint Looks like red text; all red Combined entries A2 Loud colour ~40 sessions A4 Red alone ~55 sessions Checked by Lint; Hook`);
   assert.deepEqual(m.all('[data-row] [style*="width"]').map((b) => Math.round(parseFloat(b.style.width))), [100, 16, 5, 5], 'against the most of any');
   await m.tap('[data-row="A6"]');
   await m.reads('A6 Zebra order ... 4/4');
@@ -540,7 +540,7 @@ test('Skills stand under their subjects, and a source, a subject or a word leave
 test('Registries counts its gaps and groups the tables by what their key is, each column by what it holds', async () => {
   const m = await see('registries', REGS);
   await m.reads(`4 of 6 tables Registries 4 no gate 2 no app surface 2 ... All columns 10 ... id 2 label 1 locator 3 ... value 3 ... undeclared 1
-    ... [keyed by a place] Places 3 tables pots.csv Pots 12 rows [Gated by node/test/pots.test.mjs] [Read by lib/pots.js] 1 path size stray maker docs.csv Documents not in a census [Gated by node/test/d.test.mjs] [Read by lib/docs.js, app/d.js] 2 path subject state glaze.csv Glazes not in a census no gate no app surface path [keyed by a name] Names 1 table kiln.csv Kiln not in a census no gate no app surface name heat`);
+    ... [keyed by a place] Places 3 tables pots.csv Pots ~12 rows [Gated by node/test/pots.test.mjs] [Read by lib/pots.js] read by 1 path size stray maker docs.csv Documents not in a census [Gated by node/test/d.test.mjs] [Read by lib/docs.js, app/d.js] read by 2 path subject state glaze.csv Glazes not in a census no gate no app surface path [keyed by a name] Names 1 table kiln.csv Kiln not in a census no gate no app surface name heat`);
   assert.equal(m.about(), '4 registries: 2 computed, 2 curated · 1 inheriting · 2 gated · 1 of 4 span the estate · 5 properties, 2 with a closed domain · 2 with no app surface');
   await m.button('no gate');
   await m.reads('2 of 6 tables ... Places 1 table glaze.csv ... Names 1 table kiln.csv');
@@ -558,7 +558,7 @@ test('Watch shows each way in by machine, the public files by their marks and th
   await m.reads(`All 2 undecided 1 accepted 1 ... Lenovo Anyone [Text that reaches it] A note A ping errand Any command accepted Fine by me ... GitHub's runners A stranger A fork A wasted hour undecided`);
   await m.done();
   const p = await see('public', WATCH, { token: true });
-  await p.reads(`2 files web-tools, scanned 3 days ago at main Marked 2 Private repo 1 Address 1 Last 30 days 2 Images 1 All 4 docs 2 ... a.md [Private repo] home, den, lab +1 ... old.md [Address] Ann@x.test`);
+  await p.reads(`2 files web-tools, scanned 3 days ago at main Marked 2 Private repo 1 Address 1 Last 30 days 2 Images 1 All 4 docs 2 ... a.md not on main now [Private repo] home, den, lab +1 ... old.md not on main now [Address] Ann@x.test`);
   await p.button('All');
   await p.reads('4 files ... (root) 1 ... docs 3');
   await p.done();
@@ -718,19 +718,18 @@ const testRows = (m, ...names) => m.rows(names.map((n) => `[Read node/test/${n}$
 
 test('Tests counts its files, and a filter or a tap on the chart leaves its rows', async () => {
   const m = await see('tests', TESTS), list = (...names) => testRows(m, ...names);
-  await m.reads(`5 files [1,210 tests: about this count] 1,210 tests ... gate 2 [ ... behavior 3 files, by method and runner ... suite 4 npm test ... browser 1 1 npm script
-    ... kit [1 kit file run by suite] 1 ... read [2 read files run by suite] 2 [1 read file run by browser] 1 ... pure [1 pure file run by suite] 1
-    ... runner ... suite [4 files] files: 4 [1210 test declarations] tests: 1,210 ... browser [1 files] files: 1 tests: — ... method kit
-    ... An elm runs. ... method read ... [1,200 tests in oak: view details] 1,200 An oak is counted. ... [Test count unavailable in view: view details] — A page is drawn. npm run view ... 1 smoke [3 tests in pine: view details] 3 A pine tree stands.`);
+  await m.reads(`5 files ... gate 2 files, 1,205 tests ... behavior 3 files, 5 tests ... runner method ... suite 4 files, 1,210 tests declared [About this count] npm test ... browser 1 file
+    ... calls the kit 2 tests [calls the kit, run by suite: 1 file] 1 ... reads the file 1,205 tests [reads the file, run by suite: 2 files] 2 [reads the file, run by browser: 1 file] 1 ... calls the function, or drives a page 3 tests [calls the function, or drives a page, run by suite: 1 file] 1
+    ... calls the kit ... An elm runs. ... reads the file ... [1,200 tests in oak: view details] 1,200 An oak is counted. ... [Test count unavailable in view: view details] — A page is drawn. npm run view ... 1 smoke [3 tests in pine: view details] 3 A pine tree stands.`);
   await list('elm', 'oak', 'view', 'fig', 'pine');
   assert.equal(m.el.querySelector('[data-node="read|suite"] [style*="width"]').style.width, '100%', 'the fullest cell fills its column');
   const clear = () => m.all('button').some((b) => one(b.textContent) === 'clear filters' && drawn(b));
   assert.equal(clear(), false, 'nothing to clear');
-  await m.tap('[data-test-filters] button', 'gate');
+  await m.tap('[data-test-dim]', 'gate');
   await list('oak', 'fig');
   await until(clear, 'a filter to clear');
-  await m.tap('[data-test-filters] button', 'behavior');
-  await m.tap('[data-test-filters] button', 'suite');
+  await m.tap('[data-test-dim]', 'behavior');
+  await m.tap('[data-test-dim]', 'suite');
   await list('elm', 'pine');
   await m.reads('runner suite: globbed by node --test');
   await m.button('clear filters');
@@ -745,7 +744,7 @@ test('Tests counts its files, and a filter or a tap on the chart leaves its rows
 test('Tests lists a test file whose counts are not measured yet, as a suite file', async () => {
   const added = 'node/test/yew.test.mjs|behavior|A yew is evergreen.', key = Object.keys(TESTS).find((k) => k.includes('tests-authored.csv'));
   const m = await see('tests', { ...TESTS, [key]: TESTS[key] + table('path|kind|protects\n' + added).split('\n').slice(1).join('\n') });
-  await m.reads('6 files ... suite 5 npm test ... browser 1 1 npm script ... new [1 new file run by suite] 1 ... method new ... [Test count unavailable in yew: view details] — A yew is evergreen.');
+  await m.reads('6 files ... suite 5 files, 1,210 tests declared ... npm test ... browser 1 file ... measured once on main [measured once on main, run by suite: 1 file] 1 ... measured once on main ... [Test count unavailable in yew: view details] — A yew is evergreen.');
   await testRows(m, 'elm', 'oak', 'view', 'fig', 'pine', 'yew');
   await m.tap('[data-test-metric="files"]');
   await m.reads('6 files ... 5 Suite files 1 Browser checks', () => m.el.querySelector('[data-test-tip-panel]'));
@@ -766,7 +765,7 @@ test("Tests: a count opens what it counts, and a name opens its file among those
   await m.tap('[data-test-files-summary] button', '1');
   await testRows(m, 'view');
   await m.button('clear filters');
-  await m.tap('[data-test-filters] button', 'gate');
+  await m.tap('[data-test-dim]', 'gate');
   await testRows(m, 'oak', 'fig');
   await m.tap('[data-test-row] [data-part="title"]', 'fig');
   await deckReads('2 / 2');
@@ -826,9 +825,9 @@ test('Tests: a lookup lists the files that read a path twelve at a time, each wi
     [REGISTRY + ':state/configs.json']: { repos: {} }, [REGISTRY + '@background:data/tests/latest.json']: { schema: 'web-tools-test-measures/1', record }, [REGISTRY + '@background:' + record]: run }, { token: true });
   const look = (text) => { const i = m.el.querySelector('[data-test-observations] input'); i.value = text; i.dispatchEvent(new window.Event('input', { bubbles: true })); };
   const shown = (n) => until(() => m.all('[data-test-observed-row]').length === n, n + ' rows').catch(() => assert.equal(m.all('[data-test-observed-row]').length, n));
-  await m.reads('Test files in this lookup: 30');
+  await m.reads('30 suite files');
   look(path);
-  await m.reads('Test files in this lookup: 30 ... t01 ... 1.50 s');
+  await m.reads('30 linked test files, 0 always run ... t01 ... 1.50 s');
   await shown(12);
   await m.button('Show 12 more');
   await shown(24);

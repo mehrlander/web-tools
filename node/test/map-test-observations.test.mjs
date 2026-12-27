@@ -105,7 +105,7 @@ test('the diagram separates path-linked files from independently retained files 
     const diagram = panel().querySelector('[data-test-observation-diagram]');
     assert.match(diagram.textContent, /Whole test files · one-path lookup/);
     assert.match(diagram.textContent, /5 Node suite files/);
-    assert.match(panel().textContent, /Test files in this lookup: 4/);
+    assert.match(panel().textContent, /2 linked test files, 2 always run/);
     assert.match(panel().querySelector('[data-test-lookup-count]').className, /tabular-nums/);
     assert.match(diagram.querySelector('[data-test-link-readers]').textContent, /Linked test files · 2/);
     assert.match(diagram.querySelector('[data-test-link-retained]').textContent, /Retained without a path link · 2/);
@@ -141,7 +141,7 @@ test('a picked method says its meaning once, in its group heading', async () => 
   assert.equal(notes.textContent.trim(), '');
   assert.deepEqual([...data.testGroups.map(g => g.method)], ['pure']);
   assert.ok(data.testGroups[0].hint.length > 10);
-  assert.ok(el.querySelector('[data-map-sticky="group"] [data-part="summary"]').textContent.includes(data.testGroups[0].hint));
+  assert.ok(el.querySelector('[data-test-row]').closest('[data-pattern="list"]').querySelector('[data-part="group"]').textContent.includes(data.testGroups[0].hint));
   data.toggleDim('kind', 'gate'); await tick(2);
   assert.match(notes.textContent, /kind gate:/);
   data.clearDims(); await tick(2);
@@ -162,6 +162,9 @@ test('large dependency groups keep a bounded sample and render file names and so
     assert.equal(data.testObservationDiagram.linked.length, 7);
     assert.equal(diagram.querySelectorAll('[data-test-link-readers] li').length, 4);
     assert.match(diagram.textContent, /\+3 more linked files/);
+    diagram.querySelector('[data-test-more-linked]').click(); await tick(2);
+    assert.equal(panel().querySelectorAll('[data-test-observed-row]').length, data.testObservationRows.length, 'which draws the rest of the list');
+    assert.deepEqual([...data.testObservationRows.slice(0, 7).map(r => r.path)], extras, 'the linked files first');
     assert.equal(diagram.getAttribute('aria-label').includes(query), true);
     assert.equal(diagram.querySelector('[data-test-link-readers] a').textContent, data.testTitle({ path: extras[0] }));
     assert.equal(diagram.querySelector('[data-test-link-readers] a [data-title-tip]').getAttribute('data-title-tip'), extras[0]);
