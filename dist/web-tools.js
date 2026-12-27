@@ -94234,7 +94234,6 @@ return (async () => {\n\
   const CAP = 20;\n\
 \n\
  \n\
- \n\
 \n\
  \n\
 \n\
@@ -159048,13 +159047,11 @@ window.ProgramTalk = {\n\
   };\n\
 })();\n\
 ",
-  "lib/kits/repo-config-cache.js": " \n\
- \n\
-\n\
-\n\
+  "lib/kits/repo-config-cache.js": "\n\
  \n\
 \n\
  \n\
+\n\
 \n\
 \n\
  \n\
@@ -159062,10 +159059,9 @@ window.ProgramTalk = {\n\
 \n\
 (() => {\n\
   const CACHE_PATH = 'state/configs.json';\n\
-  const HISTORY_CAP = 20;\n\
 \n\
 \n\
-\n\
+ \n\
 \n\
   function hashConfig(config) {\n\
     const s = config == null ? '\\0null' : JSON.stringify(config);\n\
@@ -159076,9 +159072,6 @@ window.ProgramTalk = {\n\
 \n\
  \n\
 \n\
-\n\
- \n\
-\n\
  \n\
  \n\
 \n\
@@ -159086,25 +159079,14 @@ window.ProgramTalk = {\n\
 \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-  function mergeRepo(prev, fetched, nowISO, cap = HISTORY_CAP) {\n\
+  function mergeRepo(prev, fetched, nowISO) {\n\
     const config = fetched?.config ?? null;\n\
     const configName = fetched?.configName ?? null;\n\
     const hash = hashConfig(config);\n\
-    const history = Array.isArray(prev?.history) ? prev.history.slice() : [];\n\
-    const last = history[history.length - 1];\n\
-    if (!last || last.hash !== hash) {\n\
-      history.push({ at: nowISO, hash, config, configName });\n\
-      while (history.length > cap) history.shift();\n\
-    }\n\
 \n\
 \n\
     const align = fetched?.align ?? prev?.align ?? null;\n\
-    return { config, configName, hash, fetchedAt: nowISO, history,\n\
+    return { config, configName, hash, fetchedAt: nowISO,\n\
              ...(align ? { align, alignHash: hashConfig(align) } : {}) };\n\
   }\n\
 \n\
@@ -159128,15 +159110,19 @@ window.ProgramTalk = {\n\
  \n\
 \n\
 \n\
-  function buildCache(prev, fetched, nowISO, cap = HISTORY_CAP, carry = null) {\n\
+  function buildCache(prev, fetched, nowISO, carry = null) {\n\
     const repos = {};\n\
     for (const [repo, f] of Object.entries(fetched || {})) {\n\
-      repos[repo] = mergeRepo(prev?.repos?.[repo], f, nowISO, cap);\n\
+      repos[repo] = mergeRepo(prev?.repos?.[repo], f, nowISO);\n\
     }\n\
     for (const repo of (carry || [])) {\n\
       if (repo in repos) continue;\n\
       const was = prev?.repos?.[repo];\n\
-      if (was) repos[repo] = was;\n\
+      if (!was) continue;\n\
+ \n\
+\n\
+      const { history, ...kept } = was;\n\
+      repos[repo] = kept;\n\
     }\n\
     return { generatedAt: nowISO, repos };\n\
   }\n\
@@ -159158,7 +159144,7 @@ window.ProgramTalk = {\n\
       || pr[k]?.hash !== nr[k]?.hash || pr[k]?.alignHash !== nr[k]?.alignHash);\n\
   }\n\
 \n\
-  window.RepoConfigCache = { CACHE_PATH, HISTORY_CAP, hashConfig, mergeRepo, buildCache, changedRepos };\n\
+  window.RepoConfigCache = { CACHE_PATH, hashConfig, mergeRepo, buildCache, changedRepos };\n\
 })();\n\
 ",
   "lib/kits/repo-config.js": " \n\
@@ -167206,7 +167192,7 @@ window.ShellCrawls = {\n\
 \n\
         let changed;\n\
         const fold = (prev) => {\n\
-          const next = R.buildCache(prev, Object.fromEntries(got), new Date().toISOString(), R.HISTORY_CAP, Object.keys(prev?.repos || {}));\n\
+          const next = R.buildCache(prev, Object.fromEntries(got), new Date().toISOString(), Object.keys(prev?.repos || {}));\n\
           changed = R.changedRepos(prev, next).length;\n\
           if (!changed) return null;\n\
           next.runs = this.runRecord(prev, t0, { checked: repos.length, changed, skipped: repos.length - due.length, failed: unread.length });\n\
