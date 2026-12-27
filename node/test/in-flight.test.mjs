@@ -108,21 +108,18 @@ function fixture() {
   return dir;
 }
 
-// Replaces the tracker outright. Appending would let one test's tasks inflate
+// Replaces the records outright. Appending would let one test's records inflate
 // the next test's counts, which is the failure mode a shared fixture invites.
-function withTracker(dir, tasks) {
-  const tdir = path.join(dir, 'tracker/tasks');
-  rmSync(tdir, { recursive: true, force: true });
-  mkdirSync(tdir, { recursive: true });
-  for (const [name, body] of Object.entries(tasks)) {
-    writeFileSync(path.join(tdir, `${name}.md`), body);
-  }
+function withRecords(dir, records) {
+  const idir = path.join(dir, 'inquiries');
+  rmSync(idir, { recursive: true, force: true });
+  mkdirSync(idir, { recursive: true });
+  for (const [name, body] of Object.entries(records)) writeFileSync(path.join(idir, `${name}.md`), body);
 }
 
-const task = ({ title, status = 'in-progress', session, next }) =>
+const record = ({ title, status = 'open', branch }) =>
   ['---', `id: ${title.toLowerCase().replace(/\W+/g, '-')}-aaaaaa`, `title: ${title}`,
-    `status: ${status}`, ...(session ? [`session: ${session}`] : []),
-    ...(next ? [`next: ${next}`] : []), '---', `# ${title}`, ''].join('\n');
+    `status: ${status}`, ...(branch ? [`branch: ${branch}`] : []), '---', `# ${title}`, ''].join('\n');
 
 let dir;
 test.before(() => { dir = fixture(); });
@@ -184,115 +181,95 @@ test('the origin/HEAD symref is not a branch, so nothing counts it', () => {
   assert.equal(r.total_branches, 2, 'main is the base and origin/HEAD only points at it');
 });
 
-test('a claim on a live branch is confirmed live and keeps its next tag', () => {
-  withTracker(dir, { t: task({ title: 'Real work', session: 'live-b', next: 'finish the parser' }) });
+test('a claim on a live branch is confirmed live', () => {
+  withRecords(dir, { t: record({ title: 'Real work', branch: 'live-b' }) });
   const c = run(dir).claims;
   assert.equal(c.length, 1);
   assert.equal(c[0].verdict, 'live');
-  assert.equal(c[0].next, 'finish the parser');
 });
 
 test('a claim on a merged branch is stale', () => {
-  withTracker(dir, { t: task({ title: 'Already landed', session: 'merged-b' }) });
+  withRecords(dir, { t: record({ title: 'Already landed', branch: 'merged-b' }) });
   const [c] = run(dir).claims;
   assert.equal(c.verdict, 'stale');
   assert.match(c.why, /merged/);
 });
 
-test('a claim on a branch that no longer exists is stale', () => {
-  withTracker(dir, { t: task({ title: 'Gone', session: 'deleted-branch' }) });
+test('a claim on a branch this repo lacks is unverifiable, since a record may name another repo\'s branch', () => {
+  withRecords(dir, { t: record({ title: 'Gone', branch: 'deleted-branch' }) });
   const [c] = run(dir).claims;
-  assert.equal(c.verdict, 'stale');
-  assert.match(c.why, /no longer exists/);
+  assert.equal(c.verdict, 'unverifiable');
+  assert.match(c.why, /no such branch in this repo/);
 });
 
 test('a claim on a squash-landed branch is stale despite the ahead-count', () => {
-  withTracker(dir, { t: task({ title: 'Squashed', session: 'squashed-b' }) });
+  withRecords(dir, { t: record({ title: 'Squashed', branch: 'squashed-b' }) });
   const [c] = run(dir).claims;
   assert.equal(c.verdict, 'stale', 'ahead>0 alone must not read as in flight');
 });
 
 test('a claim on a pre-rewrite branch is stale', () => {
-  withTracker(dir, { t: task({ title: 'Ancient', session: 'orphan-b' }) });
+  withRecords(dir, { t: record({ title: 'Ancient', branch: 'orphan-b' }) });
   const [c] = run(dir).claims;
   assert.equal(c.verdict, 'stale');
   assert.match(c.why, /no history/);
 });
 
-test('a claim naming no branch is unverifiable, not silently live', () => {
-  withTracker(dir, { t: task({ title: 'Unowned' }) });
-  const [c] = run(dir).claims;
-  assert.equal(c.verdict, 'unverifiable');
-});
-
-test('an origin/ prefix on the session tag still resolves', () => {
-  withTracker(dir, { t: task({ title: 'Prefixed', session: 'origin/live-b' }) });
+test('an origin/ prefix on the branch still resolves', () => {
+  withRecords(dir, { t: record({ title: 'Prefixed', branch: 'origin/live-b' }) });
   assert.equal(run(dir).claims[0].verdict, 'live');
 });
 
 test('a live branch idle past --quiet-days reads quiet, not live', () => {
-  withTracker(dir, { t: task({ title: 'Old', session: 'live-b' }) });
+  withRecords(dir, { t: record({ title: 'Old', branch: 'live-b' }) });
   assert.equal(run(dir, ['--quiet-days', '0']).claims[0].verdict, 'quiet');
 });
 
-test('only in-progress tasks are claims; the rest are counted, not listed', () => {
-  withTracker(dir, {
-    a: task({ title: 'Doing', session: 'live-b' }),
-    b: task({ title: 'Waiting', status: 'backlog' }),
-    c: task({ title: 'Finished', status: 'done' }),
+test('only an open record that names a branch is a claim; the rest are counted, not listed', () => {
+  withRecords(dir, {
+    a: record({ title: 'Doing', branch: 'live-b' }),
+    b: record({ title: 'No branch' }),
+    c: record({ title: 'Finished', status: 'closed', branch: 'live-b' }),
   });
   const r = run(dir);
-  assert.equal(r.claims.length, 1);
-  assert.equal(r.total_tasks, 3);
+  assert.deepEqual(r.claims.map(c => c.title), ['Doing']);
+  assert.equal(r.total_records, 3);
 });
 
-test('a malformed task file degrades to fewer keys, never to a crash', () => {
-  withTracker(dir, {
-    good: task({ title: 'Fine', session: 'live-b' }),
-    bad: '---\nnot: [valid, yaml\nstatus: in-progress\ntitle: Ragged\n---\nbody',
+test('a retired tracker task claims nothing', () => {
+  withRecords(dir, {});
+  const tasks = path.join(dir, 'tracker/tasks');
+  mkdirSync(tasks, { recursive: true });
+  writeFileSync(path.join(tasks, 't.md'), '---\ntitle: Old\nstatus: in-progress\nsession: live-b\n---\n');
+  try {
+    const r = run(dir);
+    assert.equal(r.claims.length, 0);
+    assert.equal(r.total_records, 0);
+  } finally { rmSync(path.join(dir, 'tracker'), { recursive: true, force: true }); }
+});
+
+test('a malformed record degrades to fewer keys, never to a crash', () => {
+  withRecords(dir, {
+    good: record({ title: 'Fine', branch: 'live-b' }),
+    bad: '---\nnot: [valid, yaml\nstatus: open\nbranch: gone-b\ntitle: Ragged\n---\nbody',
     noFrontmatter: '# Just a heading\n',
   });
   const r = run(dir);
-  assert.equal(r.total_tasks, 3);
+  assert.equal(r.total_records, 3);
   const ragged = r.claims.find((c) => c.title === 'Ragged');
   assert.ok(ragged, 'the parser contract keeps a file with one bad line readable');
   assert.equal(ragged.verdict, 'unverifiable');
 });
 
-test('an open inquiry naming a branch is a claim; a missing branch is unverifiable, not stale', () => {
-  withTracker(dir, {});
-  const idir = path.join(dir, 'inquiries');
-  rmSync(idir, { recursive: true, force: true });
-  mkdirSync(idir, { recursive: true });
-  const rec = (id, status, branch) => ['---', `id: ${id}`, `title: ${id}`, `status: ${status}`,
-    ...(branch ? [`branch: ${branch}`] : []), '---', `# ${id}`, ''].join('\n');
-  writeFileSync(path.join(idir, 'live-aaaaaa.md'), rec('live-aaaaaa', 'open', 'live-b'));
-  writeFileSync(path.join(idir, 'landed-aaaaaa.md'), rec('landed-aaaaaa', 'open', 'merged-b'));
-  writeFileSync(path.join(idir, 'elsewhere-aaaaaa.md'), rec('elsewhere-aaaaaa', 'open', 'other-repo-branch'));
-  writeFileSync(path.join(idir, 'closed-aaaaaa.md'), rec('closed-aaaaaa', 'closed', 'live-b'));
-  writeFileSync(path.join(idir, 'nobranch-aaaaaa.md'), rec('nobranch-aaaaaa', 'open', ''));
-  try {
-    const r = run(dir);
-    assert.equal(r.total_tasks, 5, 'every record is counted');
-    const by = Object.fromEntries(r.claims.map((c) => [c.title, c]));
-    assert.deepEqual(Object.keys(by).sort(), ['elsewhere-aaaaaa', 'landed-aaaaaa', 'live-aaaaaa']);
-    assert.equal(by['live-aaaaaa'].verdict, 'live');
-    assert.equal(by['live-aaaaaa'].kind, 'inquiry');
-    assert.equal(by['landed-aaaaaa'].verdict, 'stale');
-    assert.match(by['landed-aaaaaa'].why, /close the inquiry/);
-    assert.equal(by['elsewhere-aaaaaa'].verdict, 'unverifiable');
-  } finally { rmSync(idir, { recursive: true, force: true }); }
-});
-
 test('a status carrying a trailing comment still parses', () => {
-  withTracker(dir, { t: '---\ntitle: Commented\nstatus: in-progress  # mid-flight\nsession: live-b\n---\n' });
+  withRecords(dir, { t: '---\ntitle: Commented\nstatus: open  # mid-flight\nbranch: live-b\n---\n' });
   assert.equal(run(dir).claims[0].verdict, 'live');
 });
 
 // ── paths and PRs ───────────────────────────────────────────────────────────
 
 test('--paths reports only live branches touching the target, folders included', () => {
-  withTracker(dir, {});
+  withRecords(dir, {});
   const r = run(dir, ['--paths', 'docs/']);
   const live = r.live.find((b) => b.branch === 'live-b');
   assert.deepEqual(live.hits, ['docs']);
@@ -411,47 +388,47 @@ test('the repo slug survives a proxied origin URL', () => {
 });
 
 // ── where claims are read from ──────────────────────────────────────────────
-// Tracker state lives on the base branch by design, so that is the source. The
-// bug this guards: reading the checked-out files reports a task closed on the
-// base branch as still in progress for every session on a feature branch, which
-// is every session. Observed on the real repo before the source moved.
+// Records live on the base branch by design, so that is the source. The bug this
+// guards: reading the checked-out files reports a record closed on the base
+// branch as still open for every session on a feature branch, which is every
+// session. Observed on the real repo before the source moved.
 
-function trackerFixture() {
+function recordFixture() {
   const d = repoAt();
   commit(d, 'a.txt', 'a\n');
-  mkdirSync(path.join(d, 'tracker/tasks'), { recursive: true });
-  writeFileSync(path.join(d, 'tracker/tasks/t.md'),
-    task({ title: 'Settled', status: 'done', session: 'feature' }));
-  git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'tracker: close it');
+  mkdirSync(path.join(d, 'inquiries'), { recursive: true });
+  writeFileSync(path.join(d, 'inquiries/t.md'),
+    record({ title: 'Settled', status: 'closed', branch: 'feature' }));
+  git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'close it');
   publish(d, 'main');
   git(d, 'checkout', '-q', '-b', 'feature');
   commit(d, 'b.txt', 'b\n');
   publish(d, 'feature');
   // The branch still carries the pre-close copy, exactly as a feature branch cut
   // before the close does.
-  writeFileSync(path.join(d, 'tracker/tasks/t.md'),
-    task({ title: 'Settled', status: 'in-progress', session: 'feature' }));
+  writeFileSync(path.join(d, 'inquiries/t.md'),
+    record({ title: 'Settled', status: 'open', branch: 'feature' }));
   return d;
 }
 
 test('claims come from the base branch, not the checked-out files', () => {
-  const d = trackerFixture();
+  const d = recordFixture();
   const r = run(d);
-  assert.equal(r.claims.length, 0, 'the base branch says the task is done');
+  assert.equal(r.claims.length, 0, 'the base branch says the record is closed');
   assert.equal(r.claims_source, 'base');
 });
 
 test('--worktree reads the checked-out files instead', () => {
-  const d = trackerFixture();
+  const d = recordFixture();
   const r = run(d, ['--worktree']);
-  assert.equal(r.claims.length, 1, 'the branch copy still says in-progress');
+  assert.equal(r.claims.length, 1, 'the branch copy still says open');
   assert.equal(r.claims_source, 'worktree');
 });
 
-test('a tracker absent from the base branch falls back to the working tree', () => {
-  // A task dir that exists only on this branch is the one case where the
+test('records absent from the base branch are read from the working tree', () => {
+  // A records folder that exists only on this branch is the one case where the
   // checked-out files are the only source there is.
-  withTracker(dir, { t: task({ title: 'Branch-local', session: 'live-b' }) });
+  withRecords(dir, { t: record({ title: 'Branch-local', branch: 'live-b' }) });
   const r = run(dir);
   assert.equal(r.claims_source, 'worktree');
   assert.equal(r.claims.length, 1);
