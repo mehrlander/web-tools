@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Doc Growth</title>
 <!-- Gapminder-style animated bubble chart of a repo's markdown over time: every
-     file is a bubble whose area is its words, x is its edits to date and y is
+     file is a bubble whose area is its words, x is the commits that changed it to date and y is
      the sessions that opened it to date, so the cloud drifts right as files are
      edited and up as they are read. Data comes from python/doc-growth.py as one
      JSON payload and python/doc-reads.py as the session counts; see
@@ -113,7 +113,7 @@
         <table class="table table-xs table-pin-rows">
           <thead><tr>
             <th>File</th><th>Group</th><th class="text-right">Words</th>
-            <th class="text-right">Edits</th><th class="text-right">Opened</th>
+            <th class="text-right">Commits</th><th class="text-right">Opened</th>
           </tr></thead>
           <tbody>
             <template x-for="r in tableRows" :key="r.p">
@@ -174,7 +174,7 @@ function growth() {
     get tipMeta() {
       const f = this.hovered; if (!f) return '';
       const k = Math.round(this.t);
-      return `${(f.w[k] ?? 0).toLocaleString()} words · ${f.ec[k]} edits${this.data.reads ? ` · opened in ${f.o[k]} sessions` : ''} · ${this.data.groups[f.g]}`;
+      return `${(f.w[k] ?? 0).toLocaleString()} words · ${f.ec[k]} commits${this.data.reads ? ` · opened in ${f.o[k]} sessions` : ''} · ${this.data.groups[f.g]}`;
     },
     get tableRows() { return this.data ? DocGrowth.rank(this.data) : []; },
 
