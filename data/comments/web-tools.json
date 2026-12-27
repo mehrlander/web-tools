@@ -17608,6 +17608,11 @@
 ["comment","Token, where a refused read lands, does not wait on the inventory.",[],[]],
 
 ["comment",[
+"One saved in another tab comes without a reload (lib/gh-auth.js), and the",
+"failure shown here was the old one's."
+],[],[]],
+
+["comment",[
 "An item the address moves to (Back, a link) is shown by moving the",
 "strip; a swipe moves the address the other way, in place."
 ],[],[]],
@@ -41388,7 +41393,7 @@
 
 ["comment",[
 "A page in a frame keeps its edits only while the pages around it stay: each",
-"hears the change of token (`storage`, below), and is told that it came from here."
+"hears that the token went (`storage`, below), and is told that it was from here."
 ],[],[]],
 
 ["comment","another site's page",[],[]],
@@ -41419,9 +41424,11 @@
 ["comment","the page said so itself",[],[]],
 
 ["comment",[
-"A token changed in another same-origin tab is the same account boundary.",
-"Reload atomically rather than trying to enumerate every mounted private",
-"component and every in-flight request that could repaint from the old one.",
+"The token changed in another same-origin tab. One saved there does not reload",
+"this page, whose edits would go: it goes on with the new token (`replaced`), and",
+"a form standing here says that it is saved. One removed there is a sign-out, and",
+"the page reloads rather than trying to enumerate every mounted private component",
+"and every in-flight request that could repaint from the old one.",
 "key === null is another tab calling localStorage.clear(), which takes the",
 "saved token with it. Reading the value back covers both shapes without",
 "trusting the event to carry it."
@@ -124341,6 +124348,8 @@
 
 ["comment","Jot and Drop, with the save held while something else happens on the page.",[],[]],
 
+["comment","The next arrival brings the words on the page along, so they are not set aside too.",[],[]],
+
 ["comment","Half past six in the evening, where the UTC day is already the next one.",[],[]],
 
 ["comment","The Send sheet, and what each of its buttons hands over.",[],[]],
@@ -135074,6 +135083,8 @@
 ["comment","as after a tapped link",[],[]],
 
 ["comment","the token itself",[],[]],
+
+["comment","What another tab, or a page in a frame here, does to the saved token.",[],[]],
 
 ["comment","as the frame's form leaves it",[],[]],
 
@@ -150147,7 +150158,13 @@
 
 ["comment","A link that changes the fragment alone: Back's popstate closes an open deck first.",[],[]],
 
-["comment","the page's own search writes the address",[],[]]
+["comment","as another tab does",[],[]],
+
+["comment","the page's own search writes the address",[],[]],
+
+["comment","pages/turn.html lists the same sessions, and is run whole.",[],[]],
+
+["comment","as gh-auth.js tells of one saved in another tab",[],[]]
 ]],
 ["node/test/session-place.test.mjs",[
 ["header",[
@@ -166942,9 +166959,8 @@
 ],[],[]],
 
 ["comment",[
-"What a handoff displaced, kept so replacing is not discarding. One slot,",
-"overwritten by the next arrival and spent by restoring it: a queue here",
-"would be a second draft store nobody asked for."
+"What handoffs displaced, kept so replacing is not discarding: each draft in",
+"turn, the oldest first, a form feed between two. Bringing them back spends it."
 ],[],[]],
 
 ["comment",[
@@ -167035,11 +167051,11 @@
 ],[],[]],
 
 ["comment",[
-"The draft a handoff displaced, offered back in the band. Empty is the",
+"The drafts handoffs displaced, offered back in the band. Empty is the",
 "ordinary case: nothing was here, or it has already been brought back."
 ],[],[]],
 
-["comment","The offer to bring it back, made again on the page a filing left blank.",[],[]],
+["comment","The offer to bring them back, made again on the page a filing left blank.",[],[]],
 
 ["comment",[
 "── File mode ───────────────────────────────────────────────────────",
@@ -167295,10 +167311,7 @@
 "untaken stays in its slot for the next blank page."
 ],[],[]],
 
-["comment",[
-"The newest set-aside wins: an older one the reader has walked past",
-"twice is not what \"bring back what was here\" means to them."
-],[],[]],
+["comment","Not where the arrival opens with the very same words, whole.",[],[]],
 
 ["comment",[
 "A TARGET THE SHEET NO LONGER HAS falls back rather than stranding it.",
@@ -169370,8 +169383,8 @@
 ],[],[]],
 
 ["comment",[
-"Blank again, and the draft an arrival set aside is still nobody's to",
-"drop: it is offered once more."
+"Blank again, and the drafts arrivals set aside are still nobody's to",
+"drop: they are offered once more."
 ],[],[]],
 
 ["comment",[
@@ -171377,6 +171390,8 @@
 ],[],[]],
 
 ["comment","The latest answer already sent, and how many the log holds.",[],[]],
+
+["comment","What is posted on a public repository's pull request, anyone can read.",[],[]],
 
 ["comment","Fewer dots, broader groups: nine for every icon, one for the loosest fold.",[],[]],
 
@@ -175144,6 +175159,8 @@
 "handing a tapped link to the tab already showing this page. Without",
 "this the page kept showing the last session (2026-11-27)."
 ],[],[]],
+
+["comment","A token saved in another tab comes without a reload (lib/gh-auth.js).",[],[]],
 
 ["comment",[
 "What names the session on screen, so a new address can be told apart",
@@ -179182,6 +179199,8 @@
 "The turn arrows and a reader's edit change the hash alone; the",
 "page reads its address once, so a new one is a fresh load."
 ],[],[]],
+
+["comment","A token saved in another tab comes without a reload (lib/gh-auth.js).",[],[]],
 
 ["comment",[
 "Read through URLSearchParams: inside a toss, the renderer's shim",
