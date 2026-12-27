@@ -1,7 +1,7 @@
 // The words the hooks and some scripts send a session are the rows of
 // *-strings.csv: those in skills/hooks for the hooks, and one file beside each
-// script. hook_strings.py reads them and, in a hook that prints from the shell,
-// hook_strings.sh. A live hook that informs stays silent where its key is
+// script. strings_file.py reads them and, in a hook that prints from the shell,
+// strings_file.sh. A live hook that informs stays silent where its key is
 // missing, and a script prints a plain line, so the key is named here; a row
 // nothing asks for is wording no session can receive. A hook or a script that
 // refuses must refuse without its words too.
@@ -26,10 +26,10 @@ const ask = (hook, file, key) => {
   assert.ok(asked[file], `${hook} reads ${file}, which is not in skills/hooks`);
   asked[file].add(key);
 };
-for (const hook of names.filter(n => /\.(py|sh)$/.test(n) && !n.startsWith('hook_strings'))) {
+for (const hook of names.filter(n => /\.(py|sh)$/.test(n) && !n.startsWith('strings_file'))) {
   const source = read(hook);
   const keys = [...source.matchAll(/\bwording\("(\w+)"\)/g)].map(m => m[1]);
-  const files = [...source.matchAll(/hook_strings\.read\("([\w-]+\.csv)"\)/g)].map(m => m[1]);
+  const files = [...source.matchAll(/strings_file\.read\("([\w-]+\.csv)"\)/g)].map(m => m[1]);
   if (keys.length) assert.equal(files.length, 1, `${hook} reads its keys from one strings file`);
   for (const key of keys) ask(hook, files[0], key);
   for (const [, file, key] of source.matchAll(/\bwording ([\w-]+\.csv) (\w+)/g)) ask(hook, file, key);
@@ -56,7 +56,7 @@ const REFUSED = {
 };
 
 test('a hook that refuses an action still refuses it without its strings file', () => {
-  assert.deepEqual(names.filter(n => /\.(py|sh)$/.test(n) && read(n).includes('"permissionDecision": "deny"') && read(n).includes('hook_strings')).sort(),
+  assert.deepEqual(names.filter(n => /\.(py|sh)$/.test(n) && read(n).includes('"permissionDecision": "deny"') && read(n).includes('strings_file')).sort(),
     Object.keys(REFUSED), 'every hook that refuses with words from a strings file has a payload here');
   const dir = scratch('hook-strings-');
   cpSync(HOOKS, dir, { recursive: true, filter: (from) => !from.endsWith('-strings.csv') });
@@ -73,7 +73,7 @@ test('a hook that refuses an action still refuses it without its strings file', 
 // wording("key", blank=value) or refusal("key", blank=value).
 const scripts = execFileSync('git', ['ls-files', '*-strings.csv'], { cwd: repoRoot, encoding: 'utf8' }).trim().split('\n')
   .filter(f => !f.startsWith('skills/hooks/')).map(f => f.replace(/-strings\.csv$/, '.py'));
-const said = py('skills/hooks/hook_strings.py', `
+const said = py('skills/hooks/strings_file.py', `
 import ast, csv, string
 def script(path):
     with open(path[:-3] + '-strings.csv', encoding='utf-8', newline='') as fh:

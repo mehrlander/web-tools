@@ -1,4 +1,4 @@
-# hook_strings.py for a hook that prints from the shell, where starting Python
+# strings_file.py for a hook that prints from the shell, where starting Python
 # would add 10 ms.
 #   wording <strings file> <key> [blank=value ...]
 # prints the text with its blanks filled, or nothing, and fails, where the file

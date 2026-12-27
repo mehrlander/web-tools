@@ -43,8 +43,8 @@ if not m:
 owner, repo, number = m.groups()
 
 sys.path.insert(0, os.path.dirname(os.environ["HOOK"]))
-import hook_strings
-wording = hook_strings.read("hook-strings.csv")
+import strings_file
+wording = strings_file.read("hook-strings.csv")
 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext":
     wording("pr_subscribe_hint").format(owner=owner, repo=repo, number=number)}}))
 PY

@@ -94,7 +94,7 @@ from pathlib import Path
 # beside it. A rule a call breaks and what a flag takes are said here.
 sys.path.append(str(Path(__file__).resolve().parent.parent / "hooks"))
 try:
-    from hook_strings import beside  # noqa: E402
+    from strings_file import beside  # noqa: E402
 except ImportError:
     # Fetched alone, by a session without the plugin.
     def beside(_):

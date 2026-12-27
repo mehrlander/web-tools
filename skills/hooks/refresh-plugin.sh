@@ -53,7 +53,7 @@ fi
 hpin=$(pin h@web-tools)
 if [ -z "$hpin" ]; then
   if claude plugin install --scope user h@web-tools >> "$LOG" 2>&1; then
-    source "$(dirname "${BASH_SOURCE[0]}")/hook_strings.sh" && wording hook-strings.csv refresh_plugin pin="$(pin h@web-tools)"
+    source "$(dirname "${BASH_SOURCE[0]}")/strings_file.sh" && wording hook-strings.csv refresh_plugin pin="$(pin h@web-tools)"
   else
     echo "h@web-tools install FAILED; see $LOG"
   fi

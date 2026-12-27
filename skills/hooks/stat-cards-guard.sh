@@ -61,7 +61,7 @@ if not hits:
 
 lines = sorted({line for _, line, _, _ in hits})
 where = ", ".join(f"line {n}" for n in lines[:8]) + (f", and {len(lines) - 8} more" if len(lines) > 8 else "")
-reason = sc.hook_strings.refusal("hook-strings.csv", "stat_cards_guard",
+reason = sc.strings_file.refusal("hook-strings.csv", "stat_cards_guard",
                                  file=os.path.basename(path), where=where, finding=hits[0][3], opt_out=sc.OPT_OUT)
 
 print(json.dumps({"hookSpecificOutput": {
