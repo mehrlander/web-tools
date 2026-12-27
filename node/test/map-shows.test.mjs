@@ -412,8 +412,8 @@ test('FAB groups its signals by the part they change, a glyph in the order it is
 
 test('Themes puts identical passages before similar wording, the longest and the closest first', async () => {
   const m = await see('themes', THEMES, { host: 'docs' });
-  await m.reads(`2 groups 3 pairs ... To review 1 ... Identical words by folder ... skills [p/SKILL.md · q/SKILL.md, ~57 identical words] 57 docs [a.md · b.md, 20 identical words] 20
-    ... Identical passages ... p/SKILL.md · q/SKILL.md [to review] ~57 [docs/a.md · docs/b.md] a.md · b.md 20 Similar wording [docs/a.md · notes/d.md] a.md · d.md ≈ 1 [docs/a.md · notes/c.md] a.md · c.md = ~20 ≈ 1 [notes/c.md · notes/d.md] c.md · d.md ≈ 1
+  await m.reads(`2 groups 3 pairs ... To review 1 ... Folder Identical words ... skills [p/SKILL.md · q/SKILL.md, ~57 identical words] ~57 docs [a.md · b.md, 20 identical words] 20
+    ... Identical passages words ... p/SKILL.md · q/SKILL.md [to review] ~57 [docs/a.md · docs/b.md] a.md · b.md 20 Similar wording passages [docs/a.md · notes/d.md] a.md · d.md ≈ 1 [docs/a.md · notes/c.md] a.md · c.md = ~20 ≈ 1 [notes/c.md · notes/d.md] c.md · d.md ≈ 1
     ... 1/5 ... Red orange yellow`);
   assert.equal(m.about(), '7 Markdown files, runs of 10 identical words; similar wording from cosine 0.78, passages of 20 words or more.');
   await m.tap('[data-node="' + m.all('[data-themes-list] [data-row]')[1].dataset.row + '"]');
@@ -525,7 +525,7 @@ test('Automation counts the files by folder and by what starts them, and an even
 
 test('Skills stand under their subjects, and a source, a subject or a word leaves its own', async () => {
   const m = await see('skills', SKILLS, { token: true });
-  await m.reads(`8 skills ... Web [amy/bee] [moth] [zebra] 3 ... Device [ant] [bob/wasp] 2 ... Session [default] 1 ... Unsorted [fern] [zebra] 2 ... Source ... All 8 ... Yours 4 ... Estate 2 ... Third-party 2
+  await m.reads(`8 skills ... Web [amy/bee] [moth] [zebra] 3 ... Device [ant] [bob/wasp] 2 ... Session [default] 1 ... Unsorted [fern] [zebra] 2 ... All 8 ... Yours 4 ... Estate 2 ... Third-party 2
     ... Web 3 amy/bee Makes honey. moth zebra [Has a page] [has a page] stripes pages ... Device 2 ant bob/wasp Stings. ... Session 1 default ... Unsorted 2 fern home zebra home · forked ... Retired 1 dodo Nobody called it.
     ... amy/bee ... 1/8 ... Referenced Amy Makes honey.`);
   assert.equal(m.about(), 'Every skill the estate holds or follows: yours, the ones other repos commit, and third parties. A greyed name is one no session loads.');
