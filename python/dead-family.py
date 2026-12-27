@@ -120,14 +120,19 @@ def supported(root):
 
 
 def tracked(root):
-    out = subprocess.run(['git', 'ls-files', '-z'], cwd=root,
-                         capture_output=True, text=True).stdout
-    for rel in out.split('\0'):
+    r = subprocess.run(['git', 'ls-files', '-z'], cwd=root,
+                       capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(f'dead-family: git could not list {root}: {r.stderr.strip()}')
+    for rel in r.stdout.split('\0'):
         if not rel or not rel.endswith(EXTS):
             continue
         if any(part in SKIP_DIRS for part in rel.split('/')) or rel.startswith(SKIP_PREFIX) or LIB_CODE.match(rel):
             continue
         yield rel
+
+
+HTML_COMMENT = re.compile(r'<!--.*?-->', re.S)
 
 
 def scan(root, ship, paths=None):
@@ -144,22 +149,13 @@ def scan(root, ship, paths=None):
             continue
         if REACHES.search(text):
             continue
-        lines = text.splitlines()
-        in_html_comment = False
-        for n, line in enumerate(lines, 1):
-            # A comment naming the trap is documentation, not markup, and this
-            # tree carries several. HTML comments are tracked across lines
-            # because that is the shape they take here: the app's markup lives
-            # inside JS template literals, where a multi-line <!-- --> block is
-            # how a decision is recorded beside the element it governs.
-            was_comment = in_html_comment
-            if '<!--' in line and '-->' not in line[line.index('<!--'):]:
-                in_html_comment = True
-            elif in_html_comment and '-->' in line:
-                in_html_comment = False
-                was_comment = True
-            stripped = line.lstrip()
-            if was_comment or in_html_comment or stripped.startswith(('//', '*', '<!--', '#')):
+        # A comment naming the trap is documentation, not markup, and this tree
+        # carries several: a multi-line <!-- --> inside a JS template literal is
+        # how a decision is recorded beside the element it governs. Its words
+        # are blanked and its lines kept, so markup beside it is still read.
+        text = HTML_COMMENT.sub(lambda m: re.sub(r'[^\n]', ' ', m.group()), text)
+        for n, line in enumerate(text.splitlines(), 1):
+            if line.lstrip().startswith(('//', '*', '#')):
                 continue
             for m in PATTERN.finditer(line):
                 cls = m.group('cls')
@@ -204,6 +200,10 @@ def main():
 
     # The colour may hold a hyphen of its own (base-200, primary-content).
     fams = {re.sub('-(?:' + _COLOURS + ')$', '', c) for c in ship}
+    gone = [p for p in args.paths if not os.path.exists(os.path.join(args.root, p))]
+    if gone:
+        print(f'dead-family: no such file: {", ".join(gone)}', file=sys.stderr)
+        return 2
     hits = scan(args.root, ship, args.paths or None)
     for rel, n, cls, fix in hits:
         print(f'{rel}:{n}: {cls} generates no rule -> {fix}')

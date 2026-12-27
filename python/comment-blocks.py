@@ -47,6 +47,7 @@ Usage:
     --skip    a path prefix to leave out (repeatable)
     --emit    write the payload to PATH instead of stdout
 """
+import argparse
 import ast
 import hashlib
 import importlib.util
@@ -234,8 +235,8 @@ def _save_cache(path, version, files):
 
 
 def build(root, skips):
-    tracked = ep.tracked_files(root)
     every = _all_tracked(root)
+    tracked = [f for f in every if f.endswith(ep.EXTS)]
     resolve = resolver(every, repository_name(root))
     reg = ep.content_registry(root)
     # Lexing is most of the cost, and a file's blocks depend on its path and
@@ -279,7 +280,10 @@ def build(root, skips):
 
 
 def _all_tracked(root):
-    out = subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True, text=True).stdout
+    r = subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit(f"comment-blocks: git could not list {root}: {r.stderr.strip()}")
+    out = r.stdout
     return [f for f in out.split("\0") if f]
 
 
@@ -298,26 +302,25 @@ def render(files):
 
 
 def main(argv):
-    root, skips, emit = ".", [], None
-    it = iter(argv)
-    for a in it:
-        if a == "--skip":
-            skips.append(next(it))
-        elif a == "--emit":
-            emit = next(it)
-        elif a in ("-h", "--help"):
-            print(__doc__)
-            return 0
-        else:
-            root = a
-    text = render(build(root, skips))
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("root", nargs="?", default=".")
+    ap.add_argument("--skip", action="append", default=[])
+    ap.add_argument("--emit")
+    a = ap.parse_args(argv)
+    root, skips, emit = a.root, a.skip, a.emit
+    files = build(root, skips)
+    if not files:
+        raise SystemExit(f"comment-blocks: no comment found under {root}, so nothing is written")
+    text = render(files)
     if not emit:
         sys.stdout.write(text)
         return 0
     path = os.path.join(root, emit)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
         fh.write(text)
+    os.replace(tmp, path)
     held = json.loads(text)["files"]
     print(f"comment-blocks: {sum(len(f[1]) for f in held)} blocks in {len(held)} files -> {emit}", file=sys.stderr)
     return 0

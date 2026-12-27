@@ -107,9 +107,11 @@ CLASS_HEX = re.compile(r'[\w:-]-\[[^\]\s]*?(#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0
 # ---------------------------------------------------------------- the walk
 
 def tracked(root, under=()):
-    out = subprocess.run(['git', 'ls-files', '-z', '--', *(under or ['.'])], cwd=root,
-                         capture_output=True, text=True).stdout
-    for rel in out.split('\0'):
+    r = subprocess.run(['git', 'ls-files', '-z', '--', *(under or ['.'])], cwd=root,
+                       capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(f'css-blocks: git could not list {root}: {r.stderr.strip()}')
+    for rel in r.stdout.split('\0'):
         if not rel or not rel.endswith(EXTS):
             continue
         if any(p in SKIP_DIRS for p in rel.split('/')[:-1]) or rel.startswith(SKIP_PREFIX):
@@ -537,6 +539,13 @@ def main():
     args = ap.parse_args()
     root = args.root
 
+    # A deleted page may be named, so its baseline row can go; a path neither on
+    # disk nor in the baseline is a mistyped one.
+    known = read_baseline(args.baseline) if args.baseline else {}
+    gone = [p for p in args.paths if p not in known and not os.path.exists(os.path.join(root, p))]
+    if gone:
+        print(f'css-blocks: no such file: {", ".join(gone)}', file=sys.stderr)
+        return 2
     files = measure_all(root, args.paths or None, args.under)
 
     if args.classes:
