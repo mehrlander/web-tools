@@ -119,6 +119,44 @@ test('a branch with a history of its own changes nothing here, and is not a fail
   await assert.rejects(d._floorCompareFiles(refuse('Not Found'), 'o/r', { name: 'gone', sha: 'g1' }), /Not Found/);
 });
 
+test('a branch is compared once on this device, until its tip moves', async () => {
+  const kept = new Map(), was = window.KeptFiles, asked = [];
+  window.KeptFiles = { recall: async (gh, names) => new Map(names.filter(n => kept.has(n)).map(n => [n, kept.get(n)])), remember: async (gh, all) => { for (const [n, v] of all) kept.set(n, v); } };
+  const gh = { compare: async (base, head) => { asked.push(head); return { files: [{ filename: 'a.js' }] }; } };
+  try {
+    for (const sha of ['t1', 't1', 't2']) {   // each opened anew, as a page in another tab is
+      const { d } = await mountFab();
+      assert.deepEqual(plain(await d._floorCompareFiles(gh, 'o/r', { name: 'b', sha })), ['a.js']);
+    }
+    assert.equal(asked.length, 2);
+  } finally { window.KeptFiles = was; }
+});
+
+test('what landed stops asking once GitHub refuses, and asks for the same commits next time', async () => {
+  const { d } = await mountFab();
+  const asked = [], prev = window.GH;
+  let refuse = true;
+  window.GH = class {
+    constructor(o) { this.repo = o.repo; }
+    async req(url) {
+      if (url.startsWith('commits?')) return Array.from({ length: 60 }, (_, i) => ({ sha: 'r' + i, commit: { message: 'Work ' + i } }));
+      asked.push(url);
+      if (refuse) throw Object.assign(new Error('GitHub Error 403: rate limit'), { status: 403 });
+      const n = 500 + Number(/r(\d+)/.exec(url)[1]);
+      return [{ number: n, title: 'T' + n, merged_at: iso(1), base: { ref: 'main' }, head: { ref: 'h' + n }, body: '' }];
+    }
+  };
+  try {
+    await d._floorLandedRead(true, 'o/r', 'app/index.html', 'tok');
+    assert.equal(asked.length, d.MERGED_FETCH, 'one batch, not every commit');
+    assert.match(d.floorLandedError, /could not be read/);
+    refuse = false;
+    await d._floorLandedRead(false, 'o/r', 'app/index.html', 'tok', d.FLOOR_LANDED + 1);
+    assert.ok(d.floorLanded.some(m => m.number === 500), 'the first commit is asked for again');
+    assert.equal(d.floorLandedError, '');
+  } finally { window.GH = prev; }
+});
+
 test('Recently landed reads one file\'s history and maps each commit to its merged PR', async () => {
   const { d, host } = await mountFab();
   const asked = [];
@@ -367,6 +405,49 @@ test('a moved tip, an unread branch or a capped list that misses the page still 
 // branches (tip inside FLOOR_RECENT_DAYS) whose cached path list, or a
 // compare where the cache has none, includes it. The GraphQL scan runs only
 // when the older expander is tapped.
+
+test('the rows the cache answers for are drawn while GitHub is still asked about the rest', async () => {
+  const { d, host } = await mountFab();
+  const page = 'app/index.html', prev = window.GH;
+  let answer;
+  window.GH = class {
+    constructor(o) { this.repo = o.repo; }
+    async pulls() { return []; }
+    async req() { return []; }
+    compare() { return new Promise(go => { answer = () => go({ files: [{ filename: page }] }); }); }
+  };
+  try {
+    window.localStorage.setItem('ghToken', 'tok');
+    d.repo = 'o/r'; d.path = page; d.detect = () => {}; d.refreshLayers = () => {};
+    d.floorAct = { scan: { branches: [
+      { name: 'known', sha: 'e1', date: iso(2), group: 'active', paths: [page] },
+      { name: 'asked', sha: 'e2', date: iso(1), group: 'active' },
+    ] } };
+    d.floorActFor = 'o/r';
+    d.openFloor('branches');
+    const rows = () => [...host.querySelectorAll('[data-fab-floor-branch]')].map(li => /known|asked/.exec(li.textContent)?.[0]);
+    const dots = () => host.querySelector('[data-fab-floor-first-dots]').style.display !== 'none';
+    await until(() => answer && rows().length === 1, 'the known row');
+    assert.deepEqual(rows(), ['known']);
+    assert.ok(dots(), 'and the dots say there is more to come');
+
+    // Left before the answer: what was drawn in part is read again.
+    d.path = 'other.html'; answer(); await until(() => !dots(), 'the read to end');
+    assert.equal(d.floorFirstFor, '');
+    d.path = page; answer = null;
+    d.loadFloorBranches();
+    await until(() => rows().length === 2 && !dots(), 'both rows');
+    assert.deepEqual(rows(), ['asked', 'known'], 'newest first');
+
+    // Asked for again, with a tip that moved: nothing drawn goes away meanwhile.
+    d.floorAct.scan.branches[1].sha = 'e3'; d._scan = {}; answer = null;
+    d._floorFirstRead(true, 'o/r', page, 'tok');
+    await until(() => answer, 'the compare');
+    await tick(2);
+    assert.deepEqual(rows(), ['asked', 'known']);
+    answer(); await until(() => !dots(), 'the end');
+  } finally { window.GH = prev; }
+});
 
 test('first draw: open PRs and recent branches that change the page, no branch scan', async () => {
   const { d, host } = await mountFab();

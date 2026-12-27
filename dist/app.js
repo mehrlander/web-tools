@@ -111642,13 +111642,13 @@ window.FabPage = {\n\
                   <i class=\"ph ph-file shrink-0 text-sm text-base-content/50\"></i>\n\
                   <span class=\"min-w-0 truncate font-mono text-base-content/70\" x-text=\"(repo ? repo + ':' : '') + (path || 'no page')\"></span>\n\
                 </div>\n\
-                <div x-show=\"floorFirstLoading\" class=\"flex justify-center py-3\"><span class=\"loading loading-dots loading-md opacity-50\"></span></div>\n\
                 <div data-shown=\"empty\" x-show=\"!floorFirstLoading &amp;&amp; floorBranchesNote\" class=\"px-1 py-1 text-sm text-base-content/60\" x-text=\"floorBranchesNote\"></div>\n\
                 <div x-show=\"!floorFirstLoading &amp;&amp; floorLeft\" class=\"px-1 py-1 text-sm text-error\" x-text=\"floorLeft?.text\" :data-title-tip=\"floorLeft?.tip || null\" data-fab-floor-left></div>\n\
                 <div x-show=\"floorBranches.length\" class=\"px-1 pb-1 text-xs font-semibold text-base-content/60\" data-fab-floor-pending-head>Pending · not on the default branch</div>\n\
                 <ul x-show=\"floorBranches.length\" class=\"flex flex-col divide-y divide-base-300/60 rounded-box border border-base-300/70 bg-base-100 min-w-0\">\n\
                   <template x-for=\"b in floorBranches\" :key=\"'fb-' + b.name\">${FLOOR_BRANCH_ROW}</template>\n\
                 </ul>\n\
+                <div x-show=\"floorFirstLoading\" class=\"flex justify-center py-3\" data-fab-floor-first-dots><span class=\"loading loading-dots loading-md opacity-50\"></span></div>\n\
                 <div x-show=\"floorLanded.length\" class=\"px-1 pt-3 pb-1 text-xs font-semibold text-base-content/60\" data-fab-floor-landed-head\n\
                      x-text=\"'Recently landed · last ' + MERGED_DAYS + ' days'\"></div>\n\
                 <ul x-show=\"floorLanded.length\" class=\"flex flex-col divide-y divide-base-300/60 rounded-box border border-base-300/70 bg-base-100 min-w-0\">\n\
@@ -111795,7 +111795,8 @@ window.FabPage = {\n\
 \n\
 \n\
  \n\
-      async _floorTouchOf(repo, path, token, pulls, rows, days) {\n\
+\n\
+      async _floorTouchOf(repo, path, token, pulls, rows, days, known) {\n\
         const { group, last, paths } = this._floorLast(), touch = {}, gh = new window.GH({ repo, token });\n\
         const open = new Set(pulls.map(p => p.head)), cut = Date.now() - days * 86400000;\n\
         const asked = (list, name, sha) => list.filter(x => { const c = this._floorCached(paths, path, name(x), sha(x)); if (c) touch[name(x)] = c; return !c; });\n\
@@ -111803,6 +111804,7 @@ window.FabPage = {\n\
         const near = rows.filter(b => !open.has(b.name) && group.get(b.name) !== 'landed'\n\
           && !['merged', 'closed'].includes((last.get(b.name) || {}).state) && Date.parse(b.date) >= cut);\n\
         const ask = asked(near, b => b.name, b => b.sha).slice(0, this.FLOOR_COMPARES);\n\
+        if (known) known(touch, near);\n\
         const [ofPrs, ofBranches] = await Promise.all([\n\
           prs.length && this._need('kits/pulls.js', 'Pulls').then(async (P) => {\n\
             const { files, unread } = await P.files(prs.map(p => ({ repo, number: p.number, head: p.headSha || p.updatedAt })), { token });\n\
@@ -111825,10 +111827,12 @@ window.FabPage = {\n\
 \n\
 \n\
  \n\
+\n\
       _floorFirstRead(force, repo, path, token) {\n\
         const key = repo + '|' + path;\n\
         if (!force && this.floorFirstFor === key && !this.floorUnread.length) return Promise.resolve();\n\
         return this._oneRead('page ' + key, async () => {\n\
+          let part = false;\n\
           this.floorFirstLoading = true;\n\
           try {\n\
             await window.GH.job('Floor: the page\\'s branches', force ? 'tap' : 'arrival', async () => {\n\
@@ -111840,16 +111844,26 @@ window.FabPage = {\n\
               ], ([, read]) => read(), { where: 'kits/fab-page.js', what: 'list of', id: ([name]) => name });\n\
               if (this._pageKey() !== key) return;\n\
               const act = this.floorActFor === repo ? this.floorAct : null;\n\
+              const draw = (touch, near) => {\n\
+                const row = (name, date, sha) => touch[name]?.touches ? [{ name, status: 'differs', date: date || '', ago: date ? window.GH.ago(date) : '', sha: sha || '' }] : [];\n\
+                this._floorTouchKeep(key, pulls, touch);\n\
+                this.floorFirst = [...pulls.flatMap(p => row(p.head, p.updatedAt, p.headSha)), ...near.flatMap(b => row(b.name, b.date, b.sha))];\n\
+                this.floorFirstFor = key;\n\
+              };\n\
               const { touch, near, unread: more } = await this._floorTouchOf(repo, path, token, pulls,\n\
-                (act?.scan?.branches || []).filter(b => b && b.name), this.FLOOR_RECENT_DAYS);\n\
+                (act?.scan?.branches || []).filter(b => b && b.name), this.FLOOR_RECENT_DAYS,\n\
+\n\
+                this.floorFirstFor !== key && ((...known) => { part = true; draw(...known); }));\n\
               if (this._pageKey() !== key) return;\n\
-              const row = (name, date, sha) => touch[name]?.touches ? [{ name, status: 'differs', date: date || '', ago: date ? window.GH.ago(date) : '', sha: sha || '' }] : [];\n\
-              this._floorTouchKeep(key, pulls, touch);\n\
-              this.floorFirst = [...pulls.flatMap(p => row(p.head, p.updatedAt, p.headSha)), ...near.flatMap(b => row(b.name, b.date, b.sha))];\n\
-              this.floorFirstFor = key;\n\
+              draw(touch, near);\n\
+              part = false;\n\
               this.floorUnread = [...unread, ...more];\n\
             });\n\
-          } finally { this.floorFirstLoading = false; }\n\
+          } finally {\n\
+            this.floorFirstLoading = false;\n\
+\n\
+            if (part && this.floorFirstFor === key) this.floorFirstFor = '';\n\
+          }\n\
         });\n\
       },\n\
  \n\
@@ -111896,20 +111910,22 @@ window.FabPage = {\n\
         return unread;\n\
       },\n\
  \n\
+ \n\
 \n\
  \n\
  \n\
-\n\
       async _floorCompareFiles(gh, repo, b) {\n\
-        const store = b.sha && 'wt:floorCompare:' + repo + '|' + b.sha;\n\
-        try { const held = store && sessionStorage.getItem(store); if (held) return JSON.parse(held); } catch (e) {   }\n\
+        const store = b.sha && await this._need('kits/kept-files.js', 'KeptFiles'), name = 'branch files ' + b.sha;\n\
+        const kept = store && (await store.recall(gh, [name])).get(name);\n\
+        if (kept) return kept;\n\
 \n\
  \n\
         const { files } = await this._compareRead(gh, repo, this.defaultBranch || 'main', b)\n\
           .catch((e) => { if (e?.status === 404 && /common ancestor/i.test(e.message)) return { files: [] }; throw e; });\n\
-        try { if (store) sessionStorage.setItem(store, JSON.stringify(files)); } catch (e) {   }\n\
+        if (store) await store.remember(gh, [[name, files]]);\n\
         return files;\n\
       },\n\
+\n\
 \n\
 \n\
 \n\
@@ -111986,6 +112002,7 @@ window.FabPage = {\n\
             { where: 'kits/fab-page.js', what: 'pull request of', id: c => c.sha.slice(0, 7) });\n\
           batch.forEach(c => { if (found.get(c.sha) === null) again.push(c); else add(found.get(c.sha)); });\n\
           unread.push(...missed);\n\
+          if (missed.length === batch.length) break;\n\
         }\n\
         src.commits.splice(src.next, 0, ...again);\n\
         src.rows.sort((a, b) => String(b.at).localeCompare(String(a.at)));\n\
