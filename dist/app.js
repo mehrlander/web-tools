@@ -168533,12 +168533,14 @@ window.StageTransform = {\n\
  \n\
 \n\
       const P = () => window.TableStats.pivot;\n\
-      let pScan = null, pDim1 = '', pDim2 = '', pAcross = '', pMeasure = '', pAgg = 'sum';\n\
+      let pScan = null, pDim1 = '', pDim2 = '', pAcross = '', pMeasure = '', pAgg = 'sum', pChosen = false;\n\
 \n\
       function renderPivotView() {\n\
         pivotStage.replaceChildren();\n\
-        if (!pScan) {\n\
-          pScan = P().scan(rows);\n\
+        if (!pChosen) {\n\
+\n\
+          pChosen = true;\n\
+          scan();\n\
           const d = P().defaults(pScan, rows);\n\
           pDim1 = d.dims[0] || pScan.cols[0] || '';\n\
           pMeasure = d.measure;\n\
