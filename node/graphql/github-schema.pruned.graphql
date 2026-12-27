@@ -5,15 +5,17 @@
 #   branchesDated
 #   branchesForPath
 #   branchesDatedSessions
-#   branchSessions
 #   mergedFiles
 #   folderTexts
+#   blobTexts
+#   fileTexts
 #   lastCommits
 #
 # Kept fields carry their full argument list, so a missing required argument
 # is still an error. Regenerate with `npm run graphql-schema` after editing a
 # query; node/test/graphql-schema.test.mjs validates against this file offline.
 type Blob implements GitObject & Node {
+  byteSize: Int!
   isTruncated: Boolean!
   text: String
 }

@@ -29,6 +29,11 @@
 // an unrelated edit to a view's file leaves the CSV alone.
 // node/test/view-models.test.mjs holds the declarations to the code.
 //
+// A view whose tabs are in files of their own (the Map's) declares its model in
+// parts: one literal in each file, with the view's id, `part: true` and that
+// file's tabs. dist/view-models.json holds the parts as one model, each tab
+// with its file.
+//
 // A page outside the app declares its model in its own file, under the id
 // page/<name> for pages/<name>.html. Pages follow the routes in the CSV.
 //
@@ -109,7 +114,7 @@ export function readDeclarations(src, file) {
     // eslint-disable-next-line no-new-func
     try { m = new Function('return (' + src.slice(a + OPEN.length, b) + ')')(); }
     catch (e) { throw new Error(`${file}: the model of ${head[1]} is not a plain literal (${e.message})`); }
-    out.push({ id: head[1], file, default: Array.isArray(m.tabs) ? m.default : undefined, tabs: Array.isArray(m.tabs) ? m.tabs : [{ tab: '', ...m }] });
+    out.push({ id: head[1], file, part: !!m.part, default: Array.isArray(m.tabs) ? m.default : undefined, tabs: Array.isArray(m.tabs) ? m.tabs : [{ tab: '', ...m }] });
   }
   return out;
 }
@@ -166,19 +171,18 @@ export function deriveRows(root = repoRoot) {
 }
 
 // dist/view-models.json: { <view id>: { file, default?, tabs: [{ tab, label?, shape, row, key, sources }] } },
-// each source as { source, kind, role, on?, cache? }.
+// each source as { source, kind, role, on?, cache? }. A view declared in parts
+// has `part: true` in place of `file`, and a `file` on each tab.
 export function deriveJson(root = repoRoot) {
   const out = {};
   for (const d of declarations(root).sort((a, b) => a.id.localeCompare(b.id))) {
-    out[d.id] = {
-      file: d.file,
-      ...(d.default == null ? {} : { default: String(d.default) }),
-      tabs: d.tabs.map(t => ({
-        tab: t.tab || '', ...(t.label ? { label: t.label } : {}), shape: t.shape || '', row: t.row || '', key: t.key || '',
-        sources: (t.sources || []).map(s => ({ source: s.source, kind: s.kind, role: s.role,
-          ...(s.on ? { on: s.on } : {}), ...(s.cache ? { cache: s.cache } : {}) })),
-      })),
-    };
+    const tabs = d.tabs.map(t => ({
+      tab: t.tab || '', ...(d.part ? { file: d.file } : {}), ...(t.label ? { label: t.label } : {}), shape: t.shape || '', row: t.row || '', key: t.key || '',
+      sources: (t.sources || []).map(s => ({ source: s.source, kind: s.kind, role: s.role,
+        ...(s.on ? { on: s.on } : {}), ...(s.cache ? { cache: s.cache } : {}) })),
+    }));
+    if (d.part && out[d.id]) out[d.id].tabs.push(...tabs);
+    else out[d.id] = { ...(d.part ? { part: true } : { file: d.file }), ...(d.default == null ? {} : { default: String(d.default) }), tabs };
   }
   return JSON.stringify(out) + '\n';
 }

@@ -207,7 +207,7 @@ watchPage(page);
 await page.route('**/*', route => {
   const url = route.request().url();
   if (url.startsWith(`http://127.0.0.1:${port}`)) return route.continue();
-  const r = resolveCdn(url, repoRoot, opts.ref, route.request().headers());
+  const r = resolveCdn(url, repoRoot, opts.ref, route.request().headers(), route.request().postData());
   tally[r.kind]++;
   if (r.tag) log.push(r.tag);
   // A save is refused, as net-harness.mjs refuses one: the read's own body in
