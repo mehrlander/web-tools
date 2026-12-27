@@ -151572,6 +151572,9 @@ window.ProgramTalk = {\n\
  \n\
 \n\
  \n\
+ \n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -151584,12 +151587,6 @@ window.ProgramTalk = {\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
 \n\
  \n\
 \n\
@@ -151643,21 +151640,7 @@ window.ProgramTalk = {\n\
     return n;\n\
   }\n\
 \n\
-  function run(doc) {\n\
-    const d = doc || document;\n\
-    const links = [...d.querySelectorAll('link[rel~=\"stylesheet\"][data-prune-root-has]')];\n\
-    const one = (link) => new Promise((done) => {\n\
-      const go = () => done(link.sheet ? prune(link.sheet) : { rewritten: 0, removed: 0 });\n\
-      if (link.sheet) return go();\n\
-      link.addEventListener('load', go, { once: true });\n\
-      link.addEventListener('error', () => done({ rewritten: 0, removed: 0 }), { once: true });\n\
-    });\n\
-    return Promise.all(links.map(one)).then(all => all.reduce(\n\
-      (t, x) => ({ sheets: t.sheets + 1, rewritten: t.rewritten + x.rewritten, removed: t.removed + x.removed }),\n\
-      { sheets: 0, rewritten: 0, removed: 0 }));\n\
-  }\n\
-\n\
-  window.RootHasPrune = { run, prune, strip, split };\n\
+  window.RootHasPrune = { prune, strip, split };\n\
 })();\n\
 ",
   "lib/kits/route-activity.js": " \n\
