@@ -8,12 +8,15 @@
 //
 // A READ is a call that asks GitHub: a method of the client (gh.get, gh.req),
 // a fetch, a function named read, fetch or scan, or a waited-for call that is
-// handed a client or a token. A library file (gh.load) is not one.
+// handed a client or a token, or a wait on a function of the same file that does
+// one of these. A library file (gh.load) is not one.
 //
 // A CATCH is a try's catch, .catch(fn) or .then(ok, fn). It keeps the failure
 // when it throws, notes it (window.__note), tests it for a 404, or puts the
 // error where it can be seen: in an assignment, a returned value or a call's
-// arguments. `void e`, a bare `e` and console.log(e) put it nowhere.
+// arguments. `void e`, a bare `e` and console.log(e) put it nowhere. An answer
+// whose `ok` picks between it and nothing (r.ok ? await r.json() : []) drops a
+// refusal the same way.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -50,6 +53,7 @@ const waited = (n, up) => {
 function isRead(n, up) {
   if (n.type !== 'CallExpression') return false;
   const to = bare(n.callee), name = nameOf(to), from = nameOf(to.object);
+  if (own.has(name) && (to.type === 'Identifier' || to.object?.type === 'ThisExpression') && waited(n, up)) return true;
   if (NOT_GITHUB.test(from) || name === 'load' && (LOADER.test(from) || n.arguments[0]?.type === 'Literal')) return false;
   return READS.test(name) || name === 'get' && CLIENT.test(from)
     || waited(n, up) && (n.arguments.some(isClient) || WAITED.test(name) && (to.type === 'MemberExpression' || !/^(get|list|load|one|some)$/.test(name)));
@@ -97,6 +101,24 @@ function keeps({ param, body, value }) {
   return kept;
 }
 
+// The file's own functions that read and let the failure out: a wait on one of them,
+// by its name or on `this`, is a read too, as this.json(path) is in a page.
+let own = new Set();
+function ownReads(tree) {
+  own = new Set();
+  const names = new Set();
+  walk(tree, (n) => {
+    const fn = n.type === 'FunctionDeclaration' ? n : FN.test((n.value || n.init)?.type) ? n.value || n.init : null;
+    if (fn && reads(fn.body)) names.add(nameOf(n.key || n.id));
+  });
+  names.delete('');
+  return names;
+}
+// An answer's `ok` that picks between it and nothing: a refusal then reads as empty.
+const nothing = (n) => n && (n.type === 'ArrayExpression' && !n.elements.length || n.type === 'ObjectExpression' && !n.properties.length || n.type === 'Literal' && !n.value || nameOf(n) === 'undefined');
+const isOk = (n) => bare(n)?.type === 'MemberExpression' && nameOf(n) === 'ok';
+const okOrNothing = (n) => n.type === 'ConditionalExpression' && (isOk(n.test) && nothing(n.alternate) || isOk(n.test.argument) && nothing(n.consequent));
+
 const scripts = (src, file) => !file.endsWith('.html') ? [[0, src]]
   : [...src.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g)].filter((m) => !/type\s*=\s*["'](?!module|text\/javascript)/.test(m[1]))
     .map((m) => [m.index + m[0].indexOf('>') + 1, m[2]]);
@@ -104,12 +126,16 @@ const scripts = (src, file) => !file.endsWith('.html') ? [[0, src]]
 // [{ line, text }] of each dropped read in a file's source.
 export function dropped(src, file = 'x.js') {
   const found = [], lines = src.split('\n');
-  for (const [base, text] of scripts(src, file)) walk(parseLib(text), (n) => {
-    const c = catchOf(n);
-    if (!c || !reads(c.tries) || keeps(c)) return;
-    const line = src.slice(0, base + c.at).split('\n').length;
-    found.push({ line, text: lines[line - 1].trim().slice(0, 160) });
-  });
+  for (const [base, text] of scripts(src, file)) {
+    const tree = parseLib(text);
+    own = ownReads(tree);
+    walk(tree, (n) => {
+      const c = catchOf(n);
+      if (!okOrNothing(n) && (!c || !reads(c.tries) || keeps(c))) return;
+      const line = src.slice(0, base + (c ? c.at : n.start)).split('\n').length;
+      found.push({ line, text: lines[line - 1].trim().slice(0, 160) });
+    });
+  }
   return found;
 }
 

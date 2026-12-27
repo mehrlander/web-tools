@@ -133456,7 +133456,8 @@ window.FabTuck = {\n\
       if (rec?.kind === 'call') {\n\
         const gh = env.gh?.(registry, 'main');\n\
         const json = async (p) => JSON.parse((await gh.get(p)).text);\n\
-        return gh ? safe(async () => fromCall(await json('user-calls/' + rec.id + '.json').catch(() => json('user-calls/closed/' + rec.id + '.json')), base)) : base;\n\
+        const closed = (e) => { if (e?.status !== 404) throw e; return json('user-calls/closed/' + rec.id + '.json'); };\n\
+        return gh ? safe(async () => fromCall(await json('user-calls/' + rec.id + '.json').catch(closed), base)) : base;\n\
       }\n\
       return fromView(row, base);\n\
     }\n\
@@ -175421,7 +175422,8 @@ window.ShellSwipe = {\n\
           ? '<div class=\"px-3 pt-2 text-[0.8rem] leading-snug\">' + metaHtml(b.fields) + '</div>' : '';\n\
         html = '<div class=\"' + BODY_SCROLL + '\">' + meta + '<div class=\"' + BODY_MD + '\">'\n\
              + imagesBeside(markdownHtml(b.text), addr) + '</div></div>';\n\
-      } catch {\n\
+      } catch (e) {\n\
+        window.__note?.(e, { where: 'kits/source-peek.js', why: 'A Markdown file is shown as its source' });\n\
         html = '<pre class=\"' + BODY_CODE + '\">' + esc(b.text) + '</pre>';\n\
       }\n\
     } else if (b.kind === 'table') {\n\

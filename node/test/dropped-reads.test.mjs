@@ -32,6 +32,18 @@ test('a catch around a read that does nothing with the error drops it', () => {
     'Notes.load(gh).catch(() => [])', 'Matters.one(id, { token }).catch(() => null)', 'readRecord(p).catch(() => {})', 'GH.found(gh.get(p)).catch(() => null)'])
     assert.equal(n('return ' + x), 1, x);
 });
+test('a wait on the file\'s own function that reads is a read', () => {
+  const page = (body) => dropped(`function thing() { return { async json(p) { return JSON.parse((await gh.get(p)).text); }, async quiet(p) { try { return await gh.get(p); } catch (e) { this.err = e.message; } }, async load() { ${body} } }; }`).length;
+  assert.equal(page('try { this.names = await this.json(p); } catch {}'), 1);
+  assert.equal(page('return this.json(p).catch(() => null)'), 1);
+  assert.equal(page('try { this.names = await this.json(p); } catch (e) { this.err = e.message; }'), 0);
+  assert.equal(page('try { await this.quiet(p); } catch {}'), 0, 'one that keeps its own failure lets none out');
+  assert.equal(page('try { const r = await other.json(); } catch {}'), 0, 'another object\'s function of that name is not this one');
+});
+test('an answer that is not ok read as nothing is a dropped read', () => {
+  for (const x of ['r.ok ? await r.json() : []', 'r.ok ? await r.text() : ""', '!r.ok ? null : await r.json()', 'r?.ok ? (await r.json()).rows : undefined']) assert.equal(n('const r = await fetch(u); return ' + x), 1, x);
+  for (const x of ['r.ok ? await r.json() : fail(r)', 'ok ? short : ""', 'r.ok ? "fine" : "HTTP " + r.status']) assert.equal(n('const r = await fetch(u); return ' + x), 0, x);
+});
 test('naming the error is not keeping it', () => {
   for (const h of ['void e;', 'e;', 'e.message;', 'console.warn("x", e);', 'String(e);', 'const why = e.message;', 'if (e) return null;', 'if (e.name) return null;', 'e = null;', 'return (e, null);', 'return e ? [] : null;'])
     assert.equal(caught(`catch (e) { ${h} }`), 1, h);

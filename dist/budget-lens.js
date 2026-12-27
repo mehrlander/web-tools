@@ -5586,7 +5586,8 @@ window.copy.text = (text) => {\n\
           ? '<div class=\"px-3 pt-2 text-[0.8rem] leading-snug\">' + metaHtml(b.fields) + '</div>' : '';\n\
         html = '<div class=\"' + BODY_SCROLL + '\">' + meta + '<div class=\"' + BODY_MD + '\">'\n\
              + imagesBeside(markdownHtml(b.text), addr) + '</div></div>';\n\
-      } catch {\n\
+      } catch (e) {\n\
+        window.__note?.(e, { where: 'kits/source-peek.js', why: 'A Markdown file is shown as its source' });\n\
         html = '<pre class=\"' + BODY_CODE + '\">' + esc(b.text) + '</pre>';\n\
       }\n\
     } else if (b.kind === 'table') {\n\
