@@ -24,7 +24,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
 import { repoRoot as ROOT } from '../repo-root.mjs';
-import { fakeLayout, tick, until } from './bootstrap.mjs';
+import { fakeClock, fakeLayout, tick, until } from './bootstrap.mjs';
 import { makeShell } from './shell.mjs';
 
 const stubs = fs.readdirSync(path.join(ROOT, 'userscripts'))
@@ -161,7 +161,7 @@ test('launcher body includes the swipe deck and artifact definitions, and no err
     root.querySelector('.more-btn').click();
     assert.equal(menu.hidden, false, 'the three dots open the one menu');
     assert.ok(root.querySelector('.more-btn svg'));
-    assert.deepEqual([...menu.children].map((c) => c.className.replace('head-menu-row ', '')), ['btn-recapture', 'btn-merge', 'btn-store', 'btn-stage'],
+    assert.deepEqual([...menu.children].map((c) => c.className.match(/btn-\w+/)[0]), ['btn-recapture', 'btn-merge', 'btn-store', 'btn-stage'],
       'Paste, Read aloud and Details are not repeated in it');
     assert.equal(root.querySelector('.head-intro'), null, 'the old button row is gone');
 
@@ -1092,4 +1092,200 @@ test('Jina is sent an address only when it opens nothing private, and its answer
     assert.equal(no.sent.length, 2);
     await until(() => /HTTP 503/.test(no.shows()), 'the second reason');
   } finally { no.dom.window.close(); }
+});
+
+// Mounted with a clipboard that keeps what it is given, or refuses it.
+function mountWithClipboard(html, { refuse = false, before, ...options } = {}) {
+  const copied = [];
+  const m = mountLauncherInJsdom(html, { gmStore: new Map(), ...options, before(window) {
+    Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: {
+      writeText: async text => { if (refuse) throw new Error('refused'); copied.push(text); } } });
+    before?.(window);
+  } });
+  const q = sel => m.root.querySelector(sel);
+  return { ...m, copied, q, all: sel => [...m.root.querySelectorAll(sel)], click: sel => q(sel).click(), slide: id => q(`.deck-tab[data-slide-id="${id}"]`).click() };
+}
+const row = n => `<p class="row">Row number ${n} of the feed, long enough to be collected.</p>`;
+
+test('collecting keeps what it has until Clear, and says when it stops', () => {
+  const m = mountWithClipboard(`<!doctype html><html><body><main>${row(1)}${row(2)}</main></body></html>`);
+  const main = m.window.document.querySelector('main'), banner = () => m.q('.head-collect-banner');
+  try {
+    m.click('.btn-merge');
+    m.click('.btn-stop-merge');
+    assert.match(banner().textContent, /Collected· 2 blocks/);
+    assert.equal(m.q('.btn-stop-merge').hidden, true);
+    main.innerHTML = row(3);
+    m.click('.btn-collect-now');
+    assert.match(banner().textContent, /3 blocks/);
+    for (const n of [1, 2, 3]) assert.match(m.q('.md-raw-wrap').textContent, new RegExp(`Row number ${n} `));
+
+    m.click('.btn-merge');
+    for (let i = 0; i < 3; i++) { main.innerHTML = `<p>${i} ${'word '.repeat(21000)}</p>`; m.click('.btn-collect-now'); }
+    assert.match(banner().textContent, /Stopped at 200,000 characters\. Copy, then Clear, to go on\./);
+    m.click('.btn-clear-merge');
+    assert.equal(banner().hidden, true);
+  } finally { m.dom.window.close(); }
+});
+
+test('a slide with nothing on it is not copied over the clipboard or sent', async () => {
+  const m = mountWithClipboard(ARTICLE);
+  try {
+    m.slide('links');
+    m.click('.copy-btn');
+    assert.match(m.q('.copy-btn').textContent, /Empty/);
+    m.click('.more-btn');
+    await tick();
+    for (const name of ['store', 'stage']) {
+      assert.equal(m.q('.btn-' + name).hasAttribute('href'), false);
+      assert.match(m.q(`.${name}-menu-sub`).textContent, /Nothing on this slide yet/);
+    }
+    m.click('.btn-store');
+    assert.deepEqual(m.copied, []);
+  } finally { m.dom.window.close(); }
+});
+
+test('the menu carries the record by the way it names, and copies one no link can carry', async () => {
+  let m = mountWithClipboard(ARTICLE);
+  try {
+    m.click('.more-btn');
+    const sent = JSON.parse(new URL(m.q('.btn-store').href).searchParams.get('text'));
+    assert.match(sent.content, /Article/);
+    m.click('.btn-store');
+    assert.match(m.q('.store-menu-label').textContent, /^Opening Shortcuts/);
+    await until(() => /record copied/.test(m.q('.store-menu-label').textContent), 'the copy');
+    assert.deepEqual(JSON.parse(m.copied[0]), sent);
+  } finally { m.dom.window.close(); }
+
+  m = mountWithClipboard(`<!doctype html><html><body><main><p>${'word '.repeat(4000)}</p></main></body></html>`);
+  try {
+    m.click('.more-btn');
+    await until(() => /Copy the record/.test(m.q('.store-menu-label').textContent), 'the way out'); // jsdom packs nothing
+    assert.equal(m.q('.btn-store').hasAttribute('href'), false);
+    assert.equal(m.q('.btn-store').classList.contains('off'), false);
+    m.click('.btn-store');
+    await until(() => /Record copied/.test(m.q('.store-menu-label').textContent), 'the copy');
+    assert.equal(JSON.parse(m.copied[0]).content.length > 20000, true);
+  } finally { m.dom.window.close(); }
+});
+
+test('a packing that ends late does not fill the menu of the next slide', async () => {
+  const waiting = [];
+  const m = mountWithClipboard(ARTICLE.replace('<p>', '<p><a href="https://example.test/other">Other</a> '), { before(window) {
+    Object.assign(window, { TextEncoder, CompressionStream, Blob, Response: class { constructor(s) { this.s = s; } arrayBuffer() { return new Promise(r => waiting.push(() => r(new Response(this.s).arrayBuffer()))); } } });
+  } });
+  const sub = () => m.q('.stage-menu-sub').textContent;
+  try {
+    m.click('.more-btn');
+    m.slide('links');
+    await until(() => waiting.length === 2, 'both packings');
+    waiting[1]();
+    await until(() => /Send Links/.test(sub()), 'the link for this slide');
+    waiting[0]();
+    await tick(20);
+    assert.match(sub(), /Send Links/);
+  } finally { m.dom.window.close(); }
+});
+
+test('words typed in the Sandbox outlive whatever draws it again', async () => {
+  const m = mountWithClipboard(ARTICLE);
+  const type = (sel, value) => { const el = m.q(sel); el.value = value; el.dispatchEvent(new m.window.Event('input', { bubbles: true })); };
+  const add = value => { if (m.q('.paste-composer').hidden) m.click('.sb-compose-btn'); type('.paste-input', value); m.click('.paste-save-btn'); };
+  try {
+    add('first'); add('second');
+    m.click('[data-sb-edit="0"]');
+    type('[data-sb-ta="0"]', 'first, and more');
+    m.click('[data-sb-autoname="1"]');
+    m.slide('md'); m.slide('sandbox');
+    assert.equal(m.q('[data-sb-ta="0"]').value, 'first, and more');
+    m.click('[data-sb-edit-cancel="0"]');
+    m.click('[data-sb-edit="0"]');
+    assert.equal(m.q('[data-sb-ta="0"]').value, 'first', 'Cancel gives the change up');
+
+    // The box for a new unit: closed, opened again, and passed by a paste.
+    m.click('.sb-compose-btn');
+    type('.paste-input', 'half a thought');
+    m.click('.sb-compose-btn'); m.click('.sb-compose-btn');
+    assert.equal(m.q('.paste-input').value, 'half a thought');
+    m.window.navigator.clipboard.readText = async () => 'pasted';
+    Object.defineProperty(m.window, 'isSecureContext', { value: true });
+    m.click('.sb-paste-btn');
+    await until(() => m.all('.sb-card').length === 3, 'the pasted unit');
+    assert.equal(m.q('.paste-input').value, 'half a thought');
+    assert.equal(m.q('.paste-composer').hidden, false);
+  } finally { m.dom.window.close(); }
+});
+
+test('what was gathered comes back after the reload the launcher asks for', async () => {
+  const gmStore = new Map();
+  const xhr = req => req.onload({ status: 200, responseText: /builds/.test(req.url) ? JSON.stringify({ launcher: { build: 'eeeeeee', built: FAR } }) : bodyOf('eeeeeee') });
+  let m = mountWithClipboard(ARTICLE, { gmStore, xhr });
+  try {
+    m.click('.sb-compose-btn');
+    m.q('.paste-input').value = 'kept over the reload';
+    m.click('.paste-save-btn');
+    m.click('.head-sub');
+    await until(() => /reload/.test(m.q('.head-sub').textContent), 'the new build');
+    m.click('.head-sub');
+    await until(() => gmStore.get('wt_launcher_carried'), 'the Sandbox to be put by');
+    await tick();
+  } finally { m.dom.window.close(); }
+  m = mountWithClipboard(ARTICLE, { gmStore });
+  try {
+    await until(() => m.all('.sb-card').length || /Sandbox \(1\)/.test(m.q('.deck-tab[data-slide-id="sandbox"]').textContent), 'the Sandbox');
+    m.slide('sandbox');
+    assert.match(m.q('.sb-list').textContent, /kept over the reload/);
+    assert.equal(gmStore.get('wt_launcher_carried'), '', 'and is not kept longer');
+  } finally { m.dom.window.close(); }
+});
+
+test('a word on a button gives way to its label, however often it is tapped', async t => {
+  const m = mountWithClipboard(ARTICLE, { refuse: true, before(window) { window.getSelection = () => ({ toString: () => 'Para one.\n\nPara two.', rangeCount: 0 }); } });
+  const clock = fakeClock(t, m.window);
+  try {
+    assert.equal(m.q('.sel-quote').textContent, 'Para one.\n\nPara two.', 'the breaks of a selection are kept');
+    for (let i = 0; i < 2; i++) {
+      m.click('.copy-sel-quote');
+      await clock.advance(300);
+      assert.equal(m.q('.copy-sel-quote').textContent, 'Blocked', 'a refusal is told');
+    }
+    await clock.advance(2000);
+    assert.equal(m.q('.copy-sel-quote').textContent, 'Copy Quote');
+  } finally { m.dom.window.close(); }
+});
+
+test('the hold menu sends a short selection, and opens the drawer for a long one', () => {
+  let words = 'Short.';
+  const m = mountWithClipboard(ARTICLE, { before(window) { window.getSelection = () => ({ toString: () => words, rangeCount: 0 }); } });
+  const hold = () => m.q('.btn').dispatchEvent(new m.window.Event('contextmenu'));
+  try {
+    hold();
+    assert.match(JSON.parse(new URL(m.q('[data-capture]').href).searchParams.get('text')).md, /> Short\./);
+    words = 'word '.repeat(3000);
+    hold();
+    assert.equal(m.q('[data-capture]').hasAttribute('href'), false);
+    words = '';
+    m.click('[data-capture]');
+    assert.ok(m.q('.panel').classList.contains('open'));
+    assert.match(m.q('.sel-quote').textContent, /^word word/, 'the selection that was held, though a tap has ended it');
+  } finally { m.dom.window.close(); }
+});
+
+test('a page that changes its address without a load is captured under its new name', () => {
+  const m = mountWithClipboard('<!doctype html><html><head><title>One</title></head><body><main><p>Words of one.</p></main></body></html>');
+  const { window } = m;
+  const tapButton = () => { for (const type of ['pointerdown', 'pointerup']) m.q('.btn').dispatchEvent(Object.assign(new window.Event(type), { clientX: 1, clientY: 1, pointerId: 1 })); };
+  try {
+    tapButton();
+    window.history.pushState({}, '', '/two');
+    window.document.title = 'Two';
+    window.document.querySelector('main').innerHTML = '<p>Words of two.</p>';
+    tapButton();
+    m.click('.more-btn');
+    const sent = JSON.parse(new URL(m.q('.btn-store').href).searchParams.get('text'));
+    assert.deepEqual([sent.title, sent.url, sent.meta.slug], ['Two', 'https://example.test/two', 'example-test-two-md']);
+    assert.match(sent.content, /^# Two\n\nhttps:\/\/example\.test\/two[\s\S]*Words of two\.$/);
+    m.click('.slide-tools [data-md-engine="text"]');
+    assert.equal(m.q('.md-text-wrap').textContent, 'Words of two.');
+  } finally { m.dom.window.close(); }
 });
