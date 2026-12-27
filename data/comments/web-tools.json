@@ -54513,7 +54513,7 @@
 ],[],[]],
 
 ["comment",[
-"The Topics tab's selection: an area or a draft Budget DRS sub-area,",
+"The Topics tab's selection: an area,",
 "a kind, the list on the right, and how much of that list shows."
 ],[],[]],
 
@@ -54603,13 +54603,7 @@
 "rebuilding it."
 ],[],[]],
 
-["comment",[
-"The grid's rows: each area, with Budget DRS followed by its draft",
-"sub-areas. `parent` names an area's own row for a sub-area, and `kin`",
-"the sub-areas of an area, so picking one leaves its family lit."
-],[],[]],
-
-["comment","Whether an item is in the picked area (or draft sub-area) and kind.",[],[]],
+["comment","Whether an item is in the picked area and kind.",[],[]],
 
 ["comment","The four kinds as pills, counted within the picked area.",[],[]],
 
@@ -54677,9 +54671,7 @@
 "── Topics (the Gemini tab's By topic) ───────────────────────",
 "Every session's topics laid out to compare (inquiry",
 "topics-view-b7jhda, question 5). Left: areas by month, the",
-"pattern; Budget DRS opens into the split of user call",
-"8873f981-topics-drs-split, accepted and applied here alone",
-"until the records carry it. Right: the picked topics, the threads",
+"pattern. Right: the picked topics, the threads",
 "that join them to other sessions' topics through a shared pull",
 "request, the names that recur, and the inquiries their",
 "sessions addressed. A row of the grid picks an area; a pill",
@@ -81838,22 +81830,14 @@
 "topic name, the unit the inquiry's qualification and identity material",
 "counted. Minor asides are left out, as the Areas tab leaves them out. A",
 "topic's kind and area are its first stretch's; its pull requests are the",
-"union over its stretches; its day is its first stretch's.",
-"",
-"THE BUDGET DRS SPLIT IS A DRAFT, applied here and nowhere else. User",
-"call 8873f981-topics-drs-split asks the owner whether to adopt these",
-"eight sub-areas; adopting them means rows in web-tools-private's",
-"sessions/tools/topic-areas.csv, after which Gemini assigns them and this",
-"list retires. Until then a Budget DRS topic is placed by the first rule",
-"whose pattern its name matches, case-insensitive, copied from",
-"inquiries/materials/topics-view-b7jhda/budget_drs_split.py."
+"union over its stretches; its day is its first stretch's."
 ],[],[]],
 
 ["comment","Every row's topics as items, newest first. A row with no agenda gives none.",[],[]],
 
 ["comment",[
 "Areas by month: one row per area, largest first, with a count per month",
-"and per kind; Budget DRS carries its draft sub-areas as `subs`."
+"and per kind."
 ],[],[]],
 
 ["comment",[
@@ -112785,8 +112769,8 @@
 "",
 "REGISTRY=<dir> names the web-tools-private checkout (default: beside this",
 "one). TOPICS=<path> reads the rollup from that file, since it lives on the",
-"background branch. AREA=<name> picks an area or a draft sub-area, KIND=<key>",
-"a kind, MODE=<topics|threads|names|inquiries> the list on the right."
+"background branch. AREA=<name> picks an area, KIND=<key> a kind,",
+"MODE=<topics|threads|names|inquiries> the list on the right."
 ],[],[]]
 ]],
 ["node/render/scenarios/session-topics.mjs",[
@@ -119094,7 +119078,9 @@
 "decided, not landed",
 "one edit still open",
 "redrafted since"
-],[],[]]
+],[],[]],
+
+["comment","A card of the Inquiries view draws this one when the runner is slow enough.",[],[]]
 ]],
 ["node/test/card-pdf.mjs",[
 ["header",[
