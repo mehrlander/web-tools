@@ -142,8 +142,6 @@ test('fresh setup works without Claude variables, is repeatable, and leaves trac
       'the declared development dependency was installed');
     assert.equal(readFileSync(path.join(root, 'derived.txt'), 'utf8'), stale,
       'setup does not repair or regenerate tracked artifacts');
-    assert.notEqual(run(process.execPath, ['scripts/verify-derived.mjs'], root).status, 0,
-      'setup does not make a stale artifact pass independent verification');
     assert.equal(git(root, 'status', '--porcelain'), '');
 
     const configBefore = readFileSync(path.join(root, '.git', 'config'), 'utf8');

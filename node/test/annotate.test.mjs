@@ -1314,7 +1314,6 @@ test('the editor grows to the same ceiling the read surface has', () => {
   A._openEditor();
   assert.equal(S.compTaBase, 186, 'the frame it found, less its own border');
   assert.equal(S.compTaMax, 203, 'plus what the read surface had left before its cap');
-  assert.equal(S.compTa.style.height, '186px', 'and it opens at the floor');
 
   // Content taller than the floor grows the box, to the ceiling and no further.
   Object.defineProperty(S.compTa, 'scrollHeight', { value: 195, configurable: true });

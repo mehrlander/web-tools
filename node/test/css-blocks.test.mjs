@@ -146,7 +146,12 @@ test('the baseline ratchet: over fails, new fails, under passes and --write only
     writeFileSync(base, 'path,declarations\nprobe.html,1\n');
     assert.equal(run(['--baseline', base, '--check'], dir).code, 1, 'two declarations against a row of one');
     writeFileSync(base, 'path,declarations\nother.html,1\n');
-    assert.match(run(['--baseline', base, '--check'], dir).out, /probe\.html: 2 hand-written declarations in a file the baseline does not list/);
+    const two = readFileSync(f, 'utf8');
+    writeFileSync(f, '<style>.a{color:red}</style>');
+    const unlisted = run(['--baseline', base, '--check'], dir);
+    assert.equal(unlisted.code, 1, 'a file with no row fails at one declaration');
+    assert.match(unlisted.out, /probe\.html: 1 hand-written declarations in a file the baseline does not list/);
+    writeFileSync(f, two);
     writeFileSync(base, 'path,declarations\nprobe.html,5\n');
     assert.equal(run(['--baseline', base, '--check'], dir).code, 0, 'under its row passes');
     run(['--baseline', base, '--write'], dir);
@@ -158,18 +163,6 @@ test('the baseline ratchet: over fails, new fails, under passes and --write only
     run(['probe.html', '--baseline', base, '--write'], dir);
     assert.equal(readFileSync(base, 'utf8'), 'path,declarations\nelsewhere.html,7\nprobe.html,2\n',
       'a narrowed walk lowers only the rows it walked');
-  });
-});
-
-test('a file the baseline does not list fails --check even at one declaration', () => {
-  withFile('<style>.a{color:red}</style>', (f, dir) => {
-    execFileSync('git', ['init', '-q'], { cwd: dir });
-    execFileSync('git', ['add', '.'], { cwd: dir });
-    const base = path.join(dir, 'base.csv');
-    writeFileSync(base, 'path,declarations\nother.html,1\n');
-    const r = run(['--baseline', base, '--check'], dir);
-    assert.equal(r.code, 1);
-    assert.match(r.out, /probe\.html: 1 hand-written declarations in a file the baseline does not list/);
   });
 });
 
