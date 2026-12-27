@@ -63,8 +63,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 5436,
-   "bytes": 314495,
+   "lines": 5440,
+   "bytes": 314752,
    "tests": 128,
    "reads": [
     "state/activity.json",
@@ -1054,17 +1054,17 @@
    "path": "lib/alpineComponents/diagram-map.js",
    "layer": "component",
    "family": "alpineComponents/diagram-map",
-   "lines": 342,
-   "bytes": 22049,
+   "lines": 365,
+   "bytes": 23804,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 18665,
-     "gz": 5905
+     "raw": 19940,
+     "gz": 6354
     },
     "lib": {
-     "raw": 18665,
-     "gz": 5905
+     "raw": 19940,
+     "gz": 6354
     }
    },
    "reads": [
@@ -2312,17 +2312,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 1607,
-   "bytes": 99671,
+   "lines": 1609,
+   "bytes": 99993,
    "tests": 42,
    "bundle": {
     "app": {
-     "raw": 70293,
-     "gz": 18995
+     "raw": 70621,
+     "gz": 19049
     },
     "lib": {
-     "raw": 70293,
-     "gz": 18995
+     "raw": 70621,
+     "gz": 19049
     }
    },
    "reads": [
@@ -2332,6 +2332,8 @@
     "programs/background/README.md",
     "programs/background/gemini-edges.csv",
     "programs/background/gemini-jobs.csv",
+    "programs/background/process/bills.json",
+    "programs/background/process/fiscal-notes.json",
     "programs/background/session-diagrams.json",
     "programs/background/session-flow-edges.csv",
     "programs/background/session-flow.csv",
@@ -3780,17 +3782,17 @@
    "path": "lib/kits/diagram-series.js",
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
-   "lines": 385,
-   "bytes": 32826,
+   "lines": 403,
+   "bytes": 35921,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 28140,
-     "gz": 8555
+     "raw": 30813,
+     "gz": 9285
     },
     "lib": {
-     "raw": 28140,
-     "gz": 8555
+     "raw": 30813,
+     "gz": 9285
     }
    }
   },
@@ -8418,7 +8420,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 194,
-   "bytes": 12814,
+   "bytes": 12787,
    "tests": 2,
    "invocation": "npm:diagram-shots"
   },

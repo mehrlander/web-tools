@@ -93,7 +93,7 @@ const UNDECLARED = {
 // leaves this list when its file declares it.
 const MAP_UNDECLARED = [
   'connections', 'links', 'coverage', 'structure', 'overview', 'reach', 'estate', 'distribution', 'showing', 'fab', 'anatomy', 'icons',
-  'harness', 'lenovo', 'records', 'session-processing', 'events', 'scheduled', 'tests', 'kits', 'components', 'code', 'agents', 'data',
+  'harness', 'lenovo', 'records', 'events', 'scheduled', 'tests', 'kits', 'components', 'code', 'agents', 'data', 'processes',
   'registries', 'outposts', 'checkouts', 'units', 'forms', 'dimensions', 'patterns', 'diagrams', 'projects', 'research', 'exploration',
   'watch', 'public', 'names',
 ];

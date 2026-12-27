@@ -34,11 +34,12 @@
     page is the part that was expensive: going through it piece by piece.
 
     The local model (Llama-3.2-1B via web-llm, WebGPU) is OPTIONAL and lazy.
-    Nothing is fetched from huggingface.co until you press a ✨ Shorten
-    action, so the review flow works with zero model, and a network that
+    Nothing is fetched from huggingface.co until you press a Draft or
+    Shorten button, so the review flow works with zero model, and a network that
     can't reach the weights (cert/proxy) no longer breaks page load. web-llm
     still needs a real https origin (github.io) and a WebGPU browser; when a
-    ✨ action can't get there, the failure is reported inline, on the span.
+    model can't run, the failure is reported inline: on the span, or in the
+    empty box a draft was asked for.
 
     Input by URL, first match wins (contract: docs/envelopes/shorter.md):
       #gz=<base64url>   gzipped text or envelope in the fragment
@@ -64,7 +65,8 @@
        background. An unchanged span has no background, so the same padding is
        4px of dead air at every sentence join, and one segment per sentence
        makes that a visible stutter through a whole paragraph. */
-    .seg-equal { padding-inline:0; }
+    .seg-equal { padding-inline:0; cursor:pointer; }
+    .seg-equal:hover { background:rgba(0,0,0,.04); }
     .seg-edit  { cursor:pointer; box-shadow:inset 0 -1px 0 rgba(0,0,0,.18); }
     .seg-edit:hover { background:rgba(0,0,0,.04); }
     .seg-accept { background:#dcfce7; box-shadow:inset 0 -1px 0 #86efac; }
@@ -76,20 +78,12 @@
     .seg-empty  { background:#f1f5f9; box-shadow:inset 0 -1px 0 #cbd5e1; padding:1px 4px; color:#94a3b8; }
     .seg-active { outline:2px solid #6366f1; outline-offset:1px; }
 
-    /* The ✨ affordance that lets you rewrite an *unchanged* sentence: the
-       stuff the proposal left alone but you might still want tightened. */
-    .seg-spark { opacity:0; margin-left:1px; font-size:.72em; color:#8b5cf6; vertical-align:super;
-      transition:opacity .12s; cursor:pointer; }
-    .seg-equal:hover .seg-spark { opacity:.55; }
-    .seg-spark:hover { opacity:1 !important; }
-
     .pop { box-shadow:0 12px 40px -8px rgba(0,0,0,.35); }
-    .opt-preview { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
   </style>
 </head>
 
 <body class="min-h-dvh bg-base-200 text-base-content">
-<div x-data="shorter()" x-init="init()" class="mx-auto flex min-h-dvh flex-col px-4 py-6 sm:py-9">
+<div x-data="shorter()" x-init="init()" class="mx-auto flex min-h-dvh flex-col px-4 pt-6 sm:pt-9 pb-28">
 
   <!-- ── header ─────────────────────────────────────────────────────── -->
   <header class="mb-6 flex items-start justify-between gap-4">
@@ -106,20 +100,13 @@
           <path d="M9 9 L12 20 L15 9"/>
         </svg> Shorter
       </h1>
-      <!-- The contract link is a reader affordance and a reach channel at
-           once: docs/envelopes/shorter.md was named only from comments, which
-           the docs registry rightly refuses to count, so the page it serves now
-           links it where a reader can tap it. -->
-      <p class="mt-1 text-sm">
-        <a href="https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/shorter.md"
-           target="_blank" rel="noopener" class="link link-hover text-base-content/40">contract</a></p>
     </div>
-    <button class="badge badge-sm gap-1 shrink-0 mt-1 cursor-default"
-            :class="{'badge-ghost':model.status==='idle','badge-warning':model.status==='loading','badge-success':model.status==='ready','badge-error':model.status==='error'}"
-            :data-title-tip="model.status==='error' ? model.error : 'Local model runs in your browser; it loads only when you use ✨'">
+    <!-- The model's state, once it has been asked for. -->
+    <span x-show="model.status!=='idle'" class="badge gap-1 shrink-0 mt-1 max-w-[60%]"
+            :class="{'badge-ghost':model.status==='idle','badge-warning':model.status==='loading','badge-success':model.status==='ready','badge-error':model.status==='error'}">
       <i class="ph" :class="{'ph-circle-dashed':model.status==='idle','ph-spinner-gap animate-spin':model.status==='loading','ph-check-circle':model.status==='ready','ph-warning-circle':model.status==='error'}"></i>
       <span x-text="modelLabel()"></span>
-    </button>
+    </span>
   </header>
 
   <!-- ── EDIT MODE : the two inputs ─────────────────────────────────── -->
@@ -137,27 +124,35 @@
             <span>Your text</span>
             <span class="text-xs font-normal text-base-content/50" x-text="w(original)+' words'"></span>
           </label>
-          <textarea x-model="original" placeholder="Paste the original, longer text."
+          <textarea x-model="original" aria-label="Your text"
             class="textarea textarea-bordered h-full min-h-52 w-full leading-relaxed"></textarea>
         </div>
         <div class="flex flex-col">
           <label class="mb-1.5 flex items-center justify-between text-sm font-medium">
             <span>A shorter version</span>
-            <span class="text-xs font-normal text-base-content/50" x-text="proposal.trim() ? w(proposal)+' words' : 'optional'"></span>
+            <span class="text-xs font-normal text-base-content/50" x-text="w(proposal)+' words'"></span>
           </label>
-          <textarea x-model="proposal" placeholder="Paste a shortened version from any model, or leave this empty and let the local model draft one."
-            class="textarea textarea-bordered h-full min-h-52 w-full leading-relaxed"></textarea>
+          <div class="relative flex-1 flex flex-col">
+            <textarea x-model="proposal" aria-label="A shorter version" @input="draftError=''; cut=0"
+              class="textarea textarea-bordered h-full min-h-52 w-full flex-1 leading-relaxed"></textarea>
+            <div x-show="!proposal.trim()" class="absolute inset-x-4 bottom-4 grid justify-items-start gap-2">
+              <p x-show="draftError" class="text-base text-error [overflow-wrap:anywhere]" x-text="draftError"></p>
+              <button class="btn btn-secondary gap-2" :disabled="!!(!original.trim() || busy)" @click="draftIt()">
+                <i class="ph" :class="busy ? 'ph-spinner-gap animate-spin' : 'ph-sparkle'"></i>
+                <span x-text="busy ? model.note + (model.status==='loading' ? ' ' + model.pct + '%' : '') : 'Draft with the local model'"></span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
       <div class="mt-4 flex flex-wrap items-center gap-2">
-        <button class="btn btn-primary gap-2" :disabled="!!(!original.trim() || busy)" @click="compare()">
-          <i class="ph" :class="busy ? 'ph-spinner-gap animate-spin' : (proposal.trim() ? 'ph-git-diff' : 'ph-sparkle')"></i>
-          <span x-text="proposal.trim() ? 'Merge & review' : 'Draft a shorter version'"></span>
+        <button class="btn btn-primary gap-2" :disabled="!!(!original.trim() || !proposal.trim() || busy)" @click="compare()">
+          <i class="ph ph-git-diff"></i>
+          <span x-text="unchanged ? 'Back to the review' : 'Merge & review'"></span>
         </button>
         <button class="btn btn-ghost btn-sm gap-2" @click="loadExample()"><i class="ph ph-book-open-text"></i> Example</button>
         <button class="btn btn-ghost btn-sm gap-2" :disabled="!original && !proposal" @click="clearAll()"><i class="ph ph-eraser"></i> Clear</button>
-        <span x-show="busy && !proposal.trim()" class="text-xs text-base-content/50" x-text="model.note"></span>
       </div>
     </div>
   </template>
@@ -186,12 +181,15 @@
         </div>
       </div>
 
+      <div x-show="cut" class="alert alert-warning mb-3 text-base">
+        <i class="ph ph-warning text-xl"></i><span>The model ran out of room on <span x-text="window.plural ? window.plural(cut, 'paragraph') : cut + ' paragraphs'"></span>, kept as you wrote it.</span>
+      </div>
+
       <!-- legend -->
       <div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-base-content/60">
         <span class="flex items-center gap-1"><span class="inline-block h-3 w-3 rounded-sm" style="background:#dcfce7;box-shadow:inset 0 -1px 0 #86efac"></span> accepted (shorter)</span>
         <span class="flex items-center gap-1"><span class="inline-block h-3 w-3 rounded-sm" style="background:#f1f5f9;box-shadow:inset 0 -1px 0 #cbd5e1"></span> original kept</span>
         <span class="flex items-center gap-1"><span class="inline-block h-3 w-3 rounded-sm" style="background:#ede9fe;box-shadow:inset 0 -1px 0 #c4b5fd"></span> rewritten</span>
-        <span class="flex items-center gap-1 text-base-content/40"><i class="ph ph-sparkle" style="color:#8b5cf6"></i> hover an unchanged sentence to rewrite it</span>
       </div>
 
       <!-- The assembled document, inline and interactive. NOTE: the container
@@ -201,7 +199,7 @@
            with no incidental whitespace; the only whitespace in the flow is
            the segment text itself. -->
       <article class="review rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
-        ><template x-for="seg in segments" :key="seg.id"><span class="seg" :class="segClass(seg) + (activeId===seg.id ? ' seg-active' : '')" @click="seg.kind==='edit' && openPop(seg, $event)"><template x-if="!isEmpty(seg)"><span x-text="selectedText(seg)"></span></template><template x-if="isEmpty(seg)"><span class="seg-empty"><i class="ph ph-dots-three-outline"></i></span></template><template x-if="seg.kind==='equal' && seg.text.trim()"><button class="seg-spark" data-title-tip="Rewrite this sentence with the local model" @click.stop="shorten(seg, $event)"><i class="ph ph-sparkle"></i></button></template><template x-if="seg.busy"><span class="loading loading-dots loading-xs align-middle text-primary"></span></template></span></template></article>
+        ><template x-for="seg in segments" :key="seg.id"><span class="seg" :class="segClass(seg) + (activeId===seg.id ? ' seg-active' : '')" @click="(seg.kind==='edit' || seg.text.trim()) && openPop(seg, $event)"><template x-if="!isEmpty(seg)"><span x-text="selectedText(seg)"></span></template><template x-if="isEmpty(seg)"><span class="seg-empty"><i class="ph ph-dots-three-outline"></i></span></template><template x-if="seg.busy"><span class="loading loading-dots loading-xs align-middle text-primary"></span></template></span></template></article>
     </div>
   </template>
 
@@ -209,7 +207,7 @@
   <div x-show="activeId!==null" x-transition.opacity @click="closePop()"
        class="fixed inset-0 z-30" style="display:none"></div>
   <div x-show="activeId!==null && aSeg()" x-transition
-       class="pop fixed z-40 w-[min(22rem,calc(100vw-1.5rem))] rounded-box border border-base-300 bg-base-100 p-3"
+       class="pop fixed z-40 w-[min(32rem,calc(100vw-1.5rem))] rounded-box border border-base-300 bg-base-100 p-3"
        :style="popStyle()" @click.stop style="display:none">
     <template x-if="aSeg()">
       <div>
@@ -218,38 +216,38 @@
           <button class="btn btn-ghost btn-xs btn-circle" @click="closePop()"><i class="ph ph-x"></i></button>
         </div>
 
-        <div class="flex flex-col gap-1.5 max-h-72 overflow-y-auto pr-0.5">
+        <div class="flex flex-col gap-1.5 max-h-[50dvh] max-sm:max-h-[40dvh] overflow-y-auto pr-0.5">
           <template x-for="opt in aSeg().options" :key="opt.id">
             <button class="w-full rounded-btn border px-2.5 py-1.5 text-left transition"
                     :class="aSeg().selected===opt.id ? 'border-primary bg-primary/10' : 'border-base-300 hover:bg-base-200'"
                     @click="pick(aSeg(), opt.id)">
               <div class="flex items-center justify-between gap-2">
                 <span class="badge badge-xs" :class="toneBadge(opt.tone)" x-text="opt.label"></span>
-                <span class="text-[11px] tabular-nums text-base-content/40" x-text="w(opt.text)+'w'"></span>
+                <span class="text-xs tabular-nums text-base-content/70" x-text="w(opt.text)+' words'"></span>
               </div>
-              <div class="mt-1 text-xs leading-snug opt-preview"
-                   :class="opt.text.trim() ? 'text-base-content/80' : 'italic text-base-content/40'"
-                   x-text="opt.text.trim() || '(nothing; removes this text)'"></div>
+              <div class="mt-1 text-[1.05rem] leading-7 whitespace-pre-wrap"
+                   :class="opt.text.trim() ? '' : 'italic text-base-content/60'"
+                   x-text="opt.text.trim() || 'Nothing'"></div>
             </button>
           </template>
         </div>
 
         <template x-if="aSeg().error">
-          <div class="mt-2 rounded-btn bg-error/10 px-2 py-1 text-[11px] text-error" x-text="aSeg().error"></div>
+          <div class="mt-2 rounded-btn bg-error/10 px-2 py-1 text-sm text-error" x-text="aSeg().error"></div>
         </template>
 
         <div class="mt-3 flex items-center gap-2">
-          <button class="btn btn-xs btn-secondary gap-1 flex-1" :disabled="!!aSeg().busy" @click="shorten(aSeg())">
+          <button class="btn btn-sm btn-secondary gap-1 flex-1" :disabled="!!aSeg().busy" @click="shorten(aSeg())">
             <i class="ph" :class="aSeg().busy ? 'ph-spinner-gap animate-spin' : 'ph-sparkle'"></i>
             <span x-text="aSeg().busy ? 'Working…' : 'Shorten with local model'"></span>
           </button>
-          <button class="btn btn-xs btn-ghost gap-1" @click="toggleWrite()"><i class="ph ph-pencil-simple"></i> Write</button>
+          <button class="btn btn-sm btn-ghost gap-1" @click="toggleWrite()"><i class="ph ph-pencil-simple"></i> Write</button>
         </div>
 
         <template x-if="writing">
           <div class="mt-2">
-            <textarea x-model="draft" rows="3" class="textarea textarea-bordered textarea-xs w-full leading-snug"
-                      placeholder="Your own wording for this span."></textarea>
+            <textarea x-model="draft" rows="3" aria-label="Your own wording" class="textarea textarea-bordered w-full text-base leading-6"
+                     ></textarea>
             <div class="mt-1 flex justify-end gap-1">
               <button class="btn btn-ghost btn-xs" @click="writing=false">Cancel</button>
               <button class="btn btn-primary btn-xs" :disabled="!draft.trim()" @click="saveCustom(aSeg())">Use this</button>
@@ -272,6 +270,9 @@ function shorter() {
     busy: false,
     copied: false,
     linkError: '',
+    draftError: '',
+    cut: 0,            // paragraphs whose draft ran into its cap, which keep the original
+    built: null,       // the two texts the review on hand was built from
     // popover
     activeId: null,
     anchor: null,
@@ -332,36 +333,63 @@ function shorter() {
     // ── helpers ──────────────────────────────────────────────────────
     w(s) { return s ? (s.trim().match(/\S+/g) || []).length : 0; },
     modelLabel() {
-      return { idle: 'model off', loading: 'model ' + this.model.pct + '%', ready: 'model ready', error: 'model unavailable' }[this.model.status];
+      return { idle: '', loading: 'model ' + this.model.pct + '%', ready: 'model ready', error: 'model unavailable' }[this.model.status];
     },
     toneBadge(t) { return { accept: 'badge-success', reject: 'badge-ghost', custom: 'badge-secondary' }[t] || 'badge-ghost'; },
 
     // ── building the diff ────────────────────────────────────────────
-    async compare() {
-      if (!this.original.trim()) return;
-      let prop = this.proposal;
-      if (!prop.trim()) {
-        // No proposal supplied: draft one with the local model over the whole text.
-        this.busy = true;
-        this.model.note = 'loading model…';
-        try {
-          const engine = await this.ensureModel();
-          this.model.note = 'drafting…';
-          prop = await this.generate(engine, this.original);
-          this.proposal = prop;
-        } catch (e) {
-          this.busy = false;
-          this.model.note = '';
-          alert('Local model unavailable: ' + e.message + '\n\nPaste a shorter version into the right column instead.');
-          return;
-        }
-        this.busy = false;
-        this.model.note = '';
+    // The two boxes read as the review on hand was built, so going forward returns to it.
+    get unchanged() { return !!this.built && this.built.a === this.original && this.built.b === this.proposal; },
+    compare() {
+      if (!this.original.trim() || !this.proposal.trim()) return;
+      if (!this.unchanged) {
+        const next = this.build(this.original, this.proposal);
+        this.carry(this.segments, next);
+        this.segments = next;
+        this.built = { a: this.original, b: this.proposal };
       }
-      this.segments = this.build(this.original, prop);
       this.mode = 'review';
     },
+    // Draft with the local model, a paragraph at a time, then open the review.
+    async draftIt() {
+      if (!this.original.trim() || this.busy) return;
+      this.busy = true; this.draftError = ''; this.cut = 0;
+      this.model.note = 'Loading the model';
+      try {
+        const engine = await this.ensureModel();
+        const parts = this.original.split(/(\n\s*\n)/), n = Math.ceil(parts.length / 2);
+        const out = [];
+        for (const [k, t] of parts.entries()) {
+          if (k % 2 || !t.trim()) { out.push(t); continue; }
+          this.model.note = 'Drafting' + (n > 1 ? ' ' + (k / 2 + 1) + ' of ' + n : '');
+          const d = await this.generate(engine, t.trim());
+          if (d.capped) this.cut++;
+          out.push(d.capped || !d.text ? t : t.match(/^\s*/)[0] + d.text + t.match(/\s*$/)[0]);
+        }
+        this.proposal = out.join('');
+        this.compare();
+      } catch (e) {
+        this.draftError = 'The local model did not run: ' + e.message;
+      } finally {
+        this.busy = false; this.model.note = '';
+      }
+    },
 
+    // Choices, model rewrites and the reader's own wording, brought over from
+    // the last review to every span of the new one that covers the same text.
+    carry(from, to) {
+      const key = s => s.kind === 'edit' ? s.original : s.text;
+      const past = new Map();
+      for (const s of from) if (s.kind === 'edit') { const k = key(s); if (!past.has(k)) past.set(k, []); past.get(k).push(s); }
+      to.forEach((s, i) => {
+        const old = past.get(key(s))?.shift();
+        if (!old) return;
+        const extra = old.options.filter(o => o.tone === 'custom');
+        if (s.kind === 'equal') { if (extra.length) to[i] = { ...old, id: s.id, busy: false }; return; }
+        s.options.push(...extra);
+        if (s.options.some(o => o.id === old.selected)) s.selected = old.selected;
+      });
+    },
     build(a, b) {
       const parts = Diff.diffWordsWithSpace(a || '', b || '');
       // 1. coarse equal / change nodes
@@ -389,7 +417,7 @@ function shorter() {
         }
       }
       // 3. expand to segments; equal runs split to sentences so each is a
-      //    click target for the ✨ rewrite.
+      //    click target for a rewrite.
       let id = 0;
       const segs = [];
       for (const n of coarse) {
@@ -472,6 +500,8 @@ function shorter() {
     // ── popover ──────────────────────────────────────────────────────
     aSeg() { return this.activeId === null ? null : this.segments.find(s => s.id === this.activeId); },
     openPop(seg, ev) {
+      seg.options ||= [{ id: 'original', label: 'Original', text: seg.text, tone: 'reject', isOriginal: true }];
+      seg.selected ||= 'original';
       this.activeId = seg.id;
       this.anchor = ev.currentTarget.getBoundingClientRect();
       this.writing = false; this.draft = '';
@@ -481,18 +511,35 @@ function shorter() {
     popStyle() {
       if (!this.anchor) return '';
       const vw = window.innerWidth, vh = window.innerHeight;
-      if (vw < 520) return 'left:0.75rem; right:0.75rem; bottom:0.75rem;';
-      const width = Math.min(352, vw - 24);
+      // Above the bottom bar and the floating button, which would take the taps on its buttons.
+      if (vw < 520) return 'left:0.75rem; right:0.75rem; bottom:calc(5.5rem + var(--deck-bottom, 0px));';
+      const width = Math.min(512, vw - 24);
       let left = Math.min(Math.max(this.anchor.left, 12), vw - width - 12);
-      let top = this.anchor.bottom + 8;
-      if (top > vh - 200) top = Math.max(12, this.anchor.top - 8 - 320);
-      return `left:${left}px; top:${top}px; width:${width}px;`;
+      // Under the span, or over it where there is more room above.
+      const below = this.anchor.bottom + 8, up = vh - below < 420 && this.anchor.top > vh - below;
+      return `left:${left}px; width:${width}px; ` + (up ? `bottom:${vh - this.anchor.top + 8}px;` : `top:${below}px;`);
     },
     toggleWrite() {
       this.writing = !this.writing;
       if (this.writing) this.draft = this.selectedText(this.aSeg());
     },
+    // An unchanged sentence becomes an edit when it first gets another wording.
+    promote(seg) {
+      if (seg.kind !== 'equal') return seg;
+      const p = {
+        id: seg.id, kind: 'edit', original: seg.text, busy: false, error: '',
+        selected: 'original',
+        options: [{ id: 'original', label: 'Original', text: seg.text, tone: 'reject', isOriginal: true }],
+      };
+      const i = this.segments.findIndex(s => s.id === seg.id);
+      this.segments.splice(i, 1, p);
+      return this.segments[i];
+    },
     saveCustom(seg) {
+      seg = this.promote(seg);
+      // The span keeps the space around the wording it replaces.
+      const was = this.selectedText(seg);
+      if (was.trim()) this.draft = was.match(/^\s*/)[0] + this.draft.trim() + was.match(/\s*$/)[0];
       const n = seg.options.filter(o => o.tone === 'custom').length + 1;
       const id = 'custom' + n;
       seg.options.push({ id, label: 'Yours', text: this.draft, tone: 'custom' });
@@ -531,9 +578,9 @@ function shorter() {
           { role: 'system', content: 'You are a severe but faithful editor. Preserve meaning, stance, factual qualifications, and voice. Add nothing. Return only the rewritten text, with no explanation, label, or quotation marks.' },
           { role: 'user', content: `Rewrite in no more than ${limit} words:\n\n${text}` },
         ],
-        temperature: 0.8, max_tokens: 400,
+        temperature: 0.8, max_tokens: Math.max(200, Math.ceil(this.w(text) * 2)),
       });
-      return (res.choices[0]?.message?.content || '').trim();
+      return { text: (res.choices[0]?.message?.content || '').trim(), capped: res.choices[0]?.finish_reason === 'length' };
     },
 
     // Regenerate one span with the model. Works on an unchanged sentence
@@ -542,19 +589,7 @@ function shorter() {
       if (ev) ev.stopPropagation();
       if (seg.busy) return;
 
-      // Promote an equal sentence to an editable span first.
-      if (seg.kind === 'equal') {
-        const promoted = {
-          id: seg.id, kind: 'edit', original: seg.text, busy: true, error: '',
-          selected: 'original',
-          options: [{ id: 'original', label: 'Original', text: seg.text, tone: 'reject', isOriginal: true }],
-        };
-        const i = this.segments.findIndex(s => s.id === seg.id);
-        this.segments.splice(i, 1, promoted);
-        seg = promoted;
-        if (this.activeId !== null) this.activeId = seg.id;
-      }
-
+      seg = this.promote(seg);
       const base = seg.original || this.selectedText(seg) || '';
       const lead = (base.match(/^\s*/) || [''])[0];
       const trail = (base.match(/\s*$/) || [''])[0];
@@ -562,7 +597,8 @@ function shorter() {
       seg.busy = true; seg.error = '';
       try {
         const engine = await this.ensureModel();
-        const out = await this.generate(engine, base.trim());
+        const { text: out, capped } = await this.generate(engine, base.trim());
+        if (capped) throw new Error('The model stopped before the end of this span.');
         if (!out) throw new Error('Model returned nothing.');
         const n = seg.options.filter(o => o.tone === 'custom').length + 1;
         const id = 'model' + n;
@@ -576,8 +612,9 @@ function shorter() {
     },
 
     // ── inputs ───────────────────────────────────────────────────────
-    clearAll() { this.original = ''; this.proposal = ''; this.segments = []; },
+    clearAll() { this.original = ''; this.proposal = ''; this.segments = []; this.built = null; this.cut = 0; this.draftError = ''; },
     loadExample() {
+      this.cut = 0; this.draftError = '';
       this.original = "In light of the fact that the committee had not yet reached a final determination on the matter, it was decided by the members that they would postpone the vote until such time as additional information could be gathered and reviewed in a comprehensive manner. It is worth noting that several of the participants expressed a degree of concern regarding the timeline, which they felt was perhaps somewhat too aggressive given the current circumstances.";
       this.proposal = "Because the committee had not yet decided, the members postponed the vote until they could gather and review more information. Several participants worried the timeline was too aggressive.";
     },

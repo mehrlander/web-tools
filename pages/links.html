@@ -24,7 +24,7 @@
               the groups and their membership; an item with no group falls
               under the column's lead run.
     item      one line: glyph, title, doors. Nothing else; a note rides the
-              row's title attribute, where it costs no ink.
+              row's title-tip, where it costs no ink.
     doors     further ways into the SAME destination (Claude, code, usage),
               inline after the title. One row, three places.
     dossier   an area's own markdown, opened full width below the columns,
@@ -36,8 +36,9 @@
     link      an href
     action    an href that performs rather than shows; filled glyph
     repo      owner/repo, opened in the app; monospaced title
-    snippet   javascript: or data:, which no page can follow, so it copies;
-              dotted underline
+    snippet   javascript: or data:, which no page can follow, so it copies:
+              the copy glyph, and plain ink where a link is blue; the row says
+              Copied for a moment after
   An item with no url at all is not a link: it renders in plain weight, for a
   reference that has no address.
 
@@ -108,7 +109,7 @@
         link:    { icon: 'ph-arrow-up-right',  label: 'link' },
         action:  { icon: 'ph-lightning',       label: 'action' },
         repo:    { icon: 'ph-folder-simple',   label: 'repo' },
-        snippet: { icon: 'ph-brackets-curly',  label: 'snippet' },
+        snippet: { icon: 'ph-copy',  label: 'snippet' },
       },
 
       async init() {
@@ -134,10 +135,8 @@
         return this.snapshot() !== this.baseline
           || Object.values(this.dossiers).some(d => d.text !== d.baseline);
       },
-      // Counts are of destinations, not rows: a door is a place you can go, so
-      // folding three Claude entries into one must not read as losing two.
-      count(a) { return a.items.reduce((n, i) => n + 1 + (i.doors?.length || 0), 0) },
-      get total() { return this.board.areas.reduce((n, a) => n + this.count(a), 0) },
+      // For the commit message alone. It counts destinations, so a door counts.
+      get total() { return this.board.areas.flatMap(a => a.items).reduce((n, i) => n + 1 + (i.doors?.length || 0), 0) },
       get rail() {
         return this.board.areas.flatMap(a =>
           a.items.filter(i => i.rail).map(i => ({ ...i, accent: a.accent, glyph: this.icon(i, a) })));
@@ -196,7 +195,13 @@
         this.editing = true;
       },
       removeArea(a) { this.board.areas = this.board.areas.filter(x => x !== a) },
-      copy(it) { navigator.clipboard?.writeText(it.url) },
+      copied: '',                 // id of the snippet just copied, or of the one that would not copy, with a minus
+      async copy(it) {
+        let ok = false;
+        try { await navigator.clipboard.writeText(it.url); ok = true; } catch {}
+        this.copied = (ok ? '' : '-') + it.id;
+        setTimeout(() => { if (this.copied.endsWith(it.id)) this.copied = ''; }, 1500);
+      },
 
       // ── dossiers ─────────────────────────────────────────────────────────
       async toggleDossier(a) {
@@ -274,13 +279,11 @@
      style="--a: var(--color-base-content)">
 
   <!-- ── masthead ─────────────────────────────────────────────────────── -->
-  <div class="flex items-baseline gap-3">
+  <div class="flex items-center gap-3">
     <h1 x-show="!framed" class="font-serif text-[26px] sm:text-3xl tracking-tight">Links</h1>
-    <span class="font-mono text-[11px] opacity-25" x-text="total"></span>
     <div class="grow"></div>
-    <button class="text-[13px] opacity-35 hover:opacity-100 transition-opacity"
-            :class="editing && 'opacity-100 font-medium'"
-            @click="editing = !editing" x-text="editing ? 'done' : 'edit'"></button>
+    <button class="btn btn-ghost btn-sm gap-1 max-sm:h-11" @click="editing = !editing" :aria-pressed="editing">
+      <i class="ph text-base" :class="editing ? 'ph-check' : 'ph-pencil-simple'"></i><span x-text="editing ? 'Done' : 'Edit'"></span></button>
   </div>
   <div x-show="!framed" class="h-px mt-2 bg-[color-mix(in_oklch,var(--a)_22%,transparent)]"></div>
 
@@ -291,18 +294,19 @@
     <div>
 
       <!-- ── rail: the masthead band ──────────────────────────────────── -->
-      <div class="flex flex-wrap gap-x-7 gap-y-2 py-3">
+      <!-- One line on a phone, swiped sideways, since its rows repeat in the areas below. -->
+      <div class="flex gap-x-7 gap-y-2 py-3 max-sm:overflow-x-auto max-sm:-mx-5 max-sm:px-5 max-sm:gap-x-5 max-sm:py-1 sm:flex-wrap">
         <template x-for="it in rail" :key="it.id">
-          <div class="flex items-center gap-2" :style="`--a:${it.accent || 'currentColor'}`">
+          <div class="flex shrink-0 items-center gap-2 whitespace-nowrap max-sm:min-h-11" :data-title-tip="it.note || ''" :style="`--a:${it.accent || 'currentColor'}`">
             <a :href="href(it)" target="_blank" rel="noopener" class="group flex items-center gap-1.5">
-              <i class="ph text-[15px] text-[var(--a)] opacity-60 group-hover:opacity-100 transition-opacity" :class="it.glyph"></i>
+              <i class="text-[15px] text-[var(--a)]" :class="[it.glyph, it.kind === 'action' ? 'ph-fill' : 'ph']"></i>
               <span class="text-[14px] font-medium tracking-tight group-hover:underline underline-offset-2" x-text="it.title"></span>
             </a>
             <template x-for="(d, di) in (it.doors || [])" :key="d.url">
               <span class="flex items-baseline text-[12.5px]">
                 <span x-show="di > 0" class="opacity-25 mr-1.5">·</span>
                 <a :href="d.url" target="_blank" rel="noopener"
-                   class="text-[var(--a)] opacity-55 hover:opacity-100 hover:underline underline-offset-2 transition-opacity"
+                   class="text-[var(--a)] hover:underline underline-offset-2 max-sm:py-3"
                    x-text="d.label"></a>
               </span>
             </template>
@@ -339,9 +343,8 @@
               </template>
               <div class="grow"></div>
               <button x-show="a.dossier"
-                      class="text-[10.5px] font-semibold uppercase tracking-[.085em] text-[var(--a)] opacity-55 hover:opacity-100 transition-opacity"
+                      class="text-[10.5px] font-semibold uppercase tracking-[.085em] text-[var(--a)] hover:underline"
                       @click="toggleDossier(a)" x-text="open===a.id ? 'hide' : 'notes'"></button>
-              <span class="font-mono text-[10px] opacity-25" x-text="count(a)" data-part="meta"></span>
               <button x-show="editing" class="text-[11px] text-error opacity-60 hover:opacity-100"
                       @click="removeArea(a)">remove</button>
             </div>
@@ -358,7 +361,7 @@
                   <template x-for="it in g.items" :key="it.id">
                     <!-- Inline flow, not a flex row: a long qualifier wraps and
                          hangs under the title instead of truncating. -->
-                    <div class="group relative pl-[18px] pr-4 py-[1px] text-[13.5px] leading-[1.45]"
+                    <div class="group relative pl-[18px] pr-4 py-[1px] max-sm:py-2.5 text-[13.5px] leading-[1.45]"
                          :data-title-tip="it.note || ''" data-part="item">
 
                       <a x-show="href(it)" :href="href(it)" target="_blank" rel="noopener"
@@ -366,26 +369,28 @@
                       <button x-show="!href(it) && it.kind === 'snippet'" @click="copy(it)"
                               class="absolute -inset-x-1.5 inset-y-0" :aria-label="it.title"></button>
 
-                      <i class="absolute left-0 top-[4px] text-[11px] w-3.5 text-[var(--a)] opacity-45 group-hover:opacity-90 transition-opacity"
-                         :class="[icon(it, a), it.kind === 'action' ? 'ph-fill' : 'ph']" data-part="meta"></i>
+                      <i class="absolute left-0 top-[4px] max-sm:top-[13px] text-[11px] w-3.5 text-[var(--a)] opacity-45 group-hover:opacity-90 transition-opacity"
+                         :class="[it.kind === 'snippet' && copied === it.id ? 'ph-check' : icon(it, a), it.kind === 'action' ? 'ph-fill' : 'ph']" data-part="meta"></i>
 
                       <span :class="{ 'font-mono text-[12px]': it.kind === 'repo',
-                                      'text-primary group-hover:underline underline-offset-2': linkable(it),
+                                      'text-primary group-hover:underline underline-offset-2': !!href(it),
                                       'font-medium': !linkable(it),
-                                      'underline decoration-dotted underline-offset-[3px]': it.kind === 'snippet' }"
+                                      'group-hover:text-primary': it.kind === 'snippet' }"
                             x-text="it.title" data-part="title"></span>
+                      <span x-show="copied === it.id || copied === '-' + it.id" class="ml-1 text-xs" :class="copied === it.id ? 'text-success' : 'text-error'"
+                            role="status" x-text="copied === it.id ? 'Copied' : 'Not copied'"></span>
 
                       <template x-for="d in (it.doors || [])" :key="d.url">
-                        <span class="text-[12px]"><span class="opacity-25 mx-1">·</span><a
+                        <span class="text-[12px]"><span class="opacity-25 mx-1 max-sm:hidden">·</span><a
                           :href="d.url" target="_blank" rel="noopener"
-                          class="relative text-[var(--a)] opacity-60 hover:opacity-100 hover:underline underline-offset-2 transition-opacity"
+                          class="relative text-[var(--a)] hover:underline underline-offset-2 max-sm:-my-2.5 max-sm:inline-block max-sm:px-2.5 max-sm:py-2.5"
                           x-text="d.label" data-part="links"></a></span>
                       </template>
 
                       <!-- Anchored to the first line's right edge rather than
                            flowed, so a wrapped qualifier does not push it onto
                            a line of its own. -->
-                      <i x-show="it.rail" class="ph-fill ph-push-pin absolute right-0 top-[5px] text-[9px] text-[var(--a)] opacity-40" data-part="meta"></i>
+                      <i x-show="it.rail" class="ph-fill ph-push-pin absolute right-0 top-[5px] max-sm:top-[14px] text-[9px] text-[var(--a)] opacity-40" data-part="meta"></i>
                     </div>
                   </template>
                 </div>
