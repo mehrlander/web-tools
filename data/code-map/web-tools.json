@@ -130,8 +130,8 @@
    "path": "pages/audit-render.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 2618,
-   "bytes": 141861,
+   "lines": 2621,
+   "bytes": 142074,
    "tests": 3,
    "boot": "loader",
    "reads": [
@@ -294,9 +294,9 @@
    "path": "pages/gist-editor.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 242,
-   "bytes": 11089,
-   "tests": 0,
+   "lines": 252,
+   "bytes": 11539,
+   "tests": 1,
    "boot": "loader"
   },
   {
@@ -339,9 +339,9 @@
    "path": "pages/inspection.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 1258,
-   "bytes": 88493,
-   "tests": 3,
+   "lines": 1257,
+   "bytes": 88670,
+   "tests": 4,
    "boot": "prebuild"
   },
   {
@@ -397,7 +397,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 917,
-   "bytes": 62622,
+   "bytes": 62632,
    "tests": 0,
    "boot": "prebuild",
    "reads": [
@@ -3097,17 +3097,17 @@
    "path": "lib/gh-boot.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 1537,
-   "bytes": 85188,
-   "tests": 37,
+   "lines": 1554,
+   "bytes": 86310,
+   "tests": 38,
    "bundle": {
     "app": {
-     "raw": 50463,
-     "gz": 14484
+     "raw": 51179,
+     "gz": 14683
     },
     "lib": {
-     "raw": 50463,
-     "gz": 14484
+     "raw": 51179,
+     "gz": 14683
     }
    }
   },
@@ -9153,7 +9153,7 @@
    "family": "scripts:node",
    "lines": 32,
    "bytes": 1763,
-   "tests": 283,
+   "tests": 285,
    "invocation": "imported"
   },
   {

@@ -40898,6 +40898,14 @@
 ["comment","no window to listen on",[],[]],
 
 ["comment",[
+"── No script behind a link ─────────────────────────────────────────────",
+"A page may take its content whole from the address that opened it, so a link in",
+"that content is whatever its author wrote. One that is a script would run with the",
+"reader's saved token, so a click on it goes nowhere. A bookmarklet offered to be",
+"dragged says draggable=\"true\"."
+],[],[]],
+
+["comment",[
 "── The traffic ledger ──────────────────────────────────────────────────",
 "window.__traffic records every programmatic request the page makes, so the",
 "FAB's Traffic tab can answer \"what is this thing pulling\" without dev",
@@ -111851,6 +111859,17 @@
 "    --script node/render/scenarios/inspection-picture.mjs"
 ],[],[]]
 ]],
+["node/render/scenarios/links-carry-no-script.mjs",[
+["header",[
+"Opens each page that draws a payload from its address with one written to run a",
+"script, taps what the script hides behind, and reads whether it ran. Throws when it",
+"did, or when the page drew nothing to tap.",
+"",
+"  npm run shot -- pages/passage-reader.html --script node/render/scenarios/links-carry-no-script.mjs",
+"",
+"test:browser: pages/passage-reader.html"
+],[],[]]
+]],
 ["node/render/scenarios/list-filter.mjs",[
 ["header",[
 "screenshot.mjs interaction scenario: the header's find pill filtering a",
@@ -133484,6 +133503,13 @@
 
 ["comment","the POST to git/refs",[],[]]
 ]],
+["node/test/gist-editor.test.mjs",[
+["header",[
+"pages/gist-editor.html: a new gist starts empty and private, and the open gist's",
+"text comes back when it is given up. New Gist and Save used to publish the text of",
+"the private gist that was open."
+],[],[]]
+]],
 ["node/test/git-attributes-kit.test.mjs",[
 ["header",[
 "lib/kits/git-attributes.js: the browser's reading of .gitattributes, held to",
@@ -135595,6 +135621,19 @@
 "The neighbour is drawn just after the strip scrolls to its first card,",
 "and that scroll is reported on the next frame: pick between the two."
 ],[],[]]
+]],
+["node/test/links-carry-no-script.test.mjs",[
+["header",[
+"A page may take its whole content from the address that opened it (#gz=), so that",
+"content is a stranger's until it is cleaned, on the site whose storage holds the",
+"GitHub token. Held here: no page follows a link that is a script (lib/gh-boot.js),",
+"and an HTML picture on the inspection page loses what would run. The same addresses",
+"are opened in a browser by node/render/scenarios/links-carry-no-script.mjs."
+],[],[]],
+
+["comment","own way: gh-boot.js boots a page when it runs, and this part of it stands alone.",[],[]],
+
+["comment","jsdom would try to follow what is left to go; this listener is after the page's.",[],[]]
 ]],
 ["node/test/list-facets.test.mjs",[
 ["header",[
@@ -162443,6 +162482,11 @@
 ],[],[]],
 
 ["comment",[
+"The document's address as a link. The payload may come whole in the page's own",
+"address, so only a web address counts."
+],[],[]],
+
+["comment",[
 "WHICH PAGE IS ON SCREEN, said by the page rather than assumed from a link.",
 "Two rounds of \"no change\" were spent on a `?use=` address, which swaps the",
 "LIB at a ref and never the page file: Pages serves the page from the",
@@ -168762,6 +168806,8 @@
 "screen in turn: this switches between history and the editor."
 ],[],[]],
 
+["comment","The gist's text while a new one is written, and the new one's while it is not.",[],[]],
+
 ["comment",[
 "All gist calls route through window.gh.req(). A path starting with",
 "'/' is rooted at api.github.com (not the repo), so '/gists*' hits the",
@@ -169128,8 +169174,8 @@
 ["comment",[
 "An output's picture, by the idea board's rules (docs/idea-board.md,",
 "\"Sketches\"): an SVG sketch is drawn as an image, so it runs no script; an",
-"HTML one is drawn inline once it loses script, event attributes and",
-"javascript: links; an image is its URL."
+"HTML one is drawn inline once DOMPurify has taken what runs script out of",
+"it, and not at all where DOMPurify did not load; an image is its URL."
 ],["docs/idea-board.md"],[]],
 
 ["comment",[
@@ -169292,8 +169338,8 @@
 
 ["comment",[
 "── shared assignments ──────────────────────────────────────────────────",
-"A text as Markdown, through the Guide Renderer, its HTML cleaned as a",
-"sketch's is; plain text where marked did not load."
+"A text as Markdown, through the Guide Renderer, which cleans its HTML;",
+"plain text where marked did not load."
 ],[],[]],
 
 ["comment","A block belongs to the assignment its id names as a word, else to all.",[],[]],
