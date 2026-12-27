@@ -15180,8 +15180,8 @@
   .disabled\:opacity-50:disabled {
     opacity: 50%;
   }
-  .has-\[\[data-fab-bottom\]\[aria-hidden\=false\]\]\:\[--dictate-foot\:0px\]:has(:is([data-fab-bottom][aria-hidden=false])) {
-    --dictate-foot: 0px;
+  .has-\[\[data-fab-bottom\]\[aria-hidden\=false\]\]\:\[--dictate-foot\:0\.375rem\]:has(:is([data-fab-bottom][aria-hidden=false])) {
+    --dictate-foot: 0.375rem;
   }
   .has-\[button\:hover\]\:text-primary:has(:is(button:hover)) {
     color: var(--color-primary);
