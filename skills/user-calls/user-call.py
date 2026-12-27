@@ -1680,7 +1680,7 @@ def git(repo, *a, env=None, check=True, data=None):
 def held(repo, ref, path, git=git):
     """Whether the tree at `ref` holds `path`, asked of tree objects alone, so a
     clone without its file contents fetches none. Exits when git cannot say."""
-    return bool(git(repo, "ls-tree", "--full-tree", ref, "--", path).stdout)
+    return bool(git(repo, "ls-tree", "-z", "--full-tree", ref, "--", path).stdout)
 
 
 def read_at(repo, ref, path, *cmd, git=git):

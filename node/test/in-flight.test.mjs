@@ -10,7 +10,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { rmSync, writeFileSync, mkdirSync, utimesSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { gitWith, scratch } from './scratch-git.mjs';
+import { gitWith, scratch, scratchRepo } from './scratch-git.mjs';
 
 // Deliberately not ./bootstrap.mjs: that pulls in jsdom, and this suite drives
 // a stdlib-only python script through its CLI. Keeping the test's dependencies
@@ -315,13 +315,11 @@ const report = (d, extra = [], env = ENV) => {
 };
 // A bare origin with main and a branch that changes a.txt, and a clone of it.
 function cloned(...how) {
-  const at = scratch('inflight-origin-'), seed = path.join(at, 'seed'), bare = path.join(at, 'acme', 'widget.git'), d = path.join(at, 'clone');
-  git(at, 'init', '-q', '-b', 'main', seed);
-  commit(seed, 'a.txt', 'base\n');
-  git(seed, 'checkout', '-q', '-b', 'busy');
-  commit(seed, 'a.txt', 'changed\n');
-  git(seed, 'checkout', '-q', 'main');
-  git(at, 'clone', '-q', '--bare', seed, bare);
+  const at = scratch('inflight-origin-'), d = path.join(at, 'clone');
+  const seed = scratchRepo({ files: { 'a.txt': 'base\n' }, origin: true, at: path.join(at, 'acme', 'widget') }), bare = seed.origin;
+  seed.git('checkout', '-q', '-b', 'busy');
+  commit(seed.dir, 'a.txt', 'changed\n');
+  seed.git('push', '-q', 'origin', 'busy');
   git(at, 'clone', '-q', '-b', 'main', ...how, 'file://' + bare, d);
   return { d, bare };
 }

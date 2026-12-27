@@ -11,8 +11,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, rmSync, chmodSync, readFileSync, statSync, utimesSync } from 'node:fs';
 import { join, delimiter } from 'node:path';
-import { setTimeout as wait } from 'node:timers/promises';
 import { repoRoot } from '../repo-root.mjs';
+import { until } from './bootstrap.mjs';
 import { GIT_ENV, git, gitWith, put, scratch, scratchRepo } from './scratch-git.mjs';
 
 const ROUTER = join(repoRoot, 'skills/hooks/doc-route.py');
@@ -498,16 +498,15 @@ test('a background fetch that failed is tried again soon, one that worked after 
   const s = sandbox();
   try {
     const mark = join(s.work, '.git/doc-route-fetch'), age = () => (Date.now() - statSync(mark).mtimeMs) / 3600e3;
-    const settled = async (test) => { for (let i = 0; i < 100 && !test(); i++) await wait(100); return test(); };
     const log = join(s.box, 'fetches'), git1 = (exit) => ({ PATH: gitWith(`case " $* " in *" fetch "*) echo x >> "${log}"; exit ${exit};; esac`).PATH });
     const asked = () => { try { return readFileSync(log, 'utf8').length / 2; } catch { return 0; } };
     s.run(['--fetch'], undefined, git1(128));
-    assert.ok(await settled(() => age() > 5.7), 'the mark goes back, so the next start in a quarter of an hour asks');
+    await until(() => age() > 5.7, 'the mark to go back, so the next start in a quarter of an hour asks');
     s.run(['--fetch'], undefined, git1(0));
     assert.equal(asked(), 1, 'and not one before it');
     const old = (Date.now() - 7 * 3600e3) / 1000; utimesSync(mark, old, old);
     s.run(['--fetch'], undefined, git1(0));
-    assert.ok(await settled(() => asked() === 2));
+    await until(() => asked() === 2, 'the second fetch');
     assert.ok(age() < 0.1);
   } finally { s.done(); }
 });

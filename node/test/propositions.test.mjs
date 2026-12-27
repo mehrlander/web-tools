@@ -366,13 +366,13 @@ test('apply writes in the document\'s own repository and nowhere else', () => {
 
 test('apply of a new document leaves another text at its path alone', () => {
   const s = stored({ 1: [entry('docs/new.md', { new: true, content: 'As proposed.\n' })] });
-  const file = () => readFileSync(join(s.repo, 'docs/new.md'), 'utf8');
+  const there = () => readFileSync(join(s.repo, 'docs/new.md'), 'utf8');
   try {
     put(s.repo, { 'docs/new.md': 'Notes nobody saved.\n' });
     s.no(/already there with other text, which no commit holds, and 1-1 would replace it whole/, 'apply', '1-1', ...SAYS, ...HERE(s));
     git(s.repo, 'add', '-A'); git(s.repo, 'commit', '-qm', 'landed first'); git(s.repo, 'push', '-q', 'origin', 'main');
     s.no(/already there with other text, which is on main/, 'apply', '1-1', ...SAYS, ...HERE(s));
-    assert.equal(file(), 'Notes nobody saved.\n');
+    assert.equal(there(), 'Notes nobody saved.\n');
     put(s.repo, { 'docs/new.md': 'As proposed.\n' });
     assert.match(s.ok('apply', '1-1', ...SAYS, ...HERE(s)), /already reads as 1-1 proposes\.[^]*Doc-change-approved/);
 
@@ -384,7 +384,7 @@ test('apply of a new document leaves another text at its path alone', () => {
     Object.assign(p.documents[0], { draft: 2, content: 'As proposed again.\n' });
     put(s.store, { 'propositions/1.json': p }); git(s.store, 'commit', '-qam', 'draft 2'); git(s.store, 'push', '-q', 'origin', 'main');
     s.ok('apply', '1-1', ...SAYS, ...HERE(s));
-    assert.equal(file(), 'As proposed again.\n');
+    assert.equal(there(), 'As proposed again.\n');
   } finally { s.done(); }
 });
 
