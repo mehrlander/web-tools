@@ -28,4 +28,4 @@ submission,records,,Submission,A document as it was sent to an outside reader.,f
 chron-entry,papers,,Chron entry,A dated piece kept in the running log.,file,,,,
 note,papers,,Note,A dated working paper kept beside what it concerns.,file,date;purpose,front-matter,,
 draft,,scaffold,Draft,"Work toward one product, gone when the product is out.",file,,,,
-source-bundle,,,Source bundle,"Material brought in from outside, with a README that says where it came from.",folder,title;acquired,front-matter,docs/source-bundles.md,python/source-bundles.py
+source-bundle,,,Source bundle,"Captured material: brought in from outside, with a README that says where it came from.",folder,title;acquired,front-matter,docs/source-bundles.md,python/source-bundles.py
