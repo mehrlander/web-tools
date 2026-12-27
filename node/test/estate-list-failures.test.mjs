@@ -5,7 +5,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, mount, readerSees, runLib, startAlpine, tapUndo, tick, until } from './bootstrap.mjs';
+import { makeWindow, mount, readerSees, runLib, startAlpine, tapUndo, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const REG = 'me/reg', HUB = 'me/tools', TODO = REG + ':lists/to-do.json';
@@ -199,7 +199,7 @@ test('a due date is saved when its field is left, once, whatever was typed on th
 
 test('a date picked in the calendar is saved and shown at once, though the field keeps the focus', async (t) => {
   t.after(() => { delete window.BrowserKind; });
-  const { el, done } = await lists({ [TODO]: { items: [item('a', 'dated')] } });
+  const { data, el, done } = await lists({ [TODO]: { items: [item('a', 'dated')] } });
   const box = await until(() => [...el.querySelectorAll('input[type="date"]')].at(-1), 'the date in the row\'s menu');
   const pick = (v) => { box.dispatchEvent(new window.Event('pointerdown')); box.value = v; box.dispatchEvent(new window.Event('change', { bubbles: true })); };
   let n = gh.writes.length;
@@ -210,8 +210,7 @@ test('a date picked in the calendar is saved and shown at once, though the field
   window.BrowserKind = { detect: () => ({ os: 'iPhone' }) };
   n = gh.writes.length;
   pick('2027-02-15'); pick('2027-03-15');
-  await tick(5);
-  assert.equal(gh.writes.length, n);
+  assert.equal(data.todoItems[0].due, '2027-01-15');
   box.dispatchEvent(new window.Event('blur'));
   await until(() => gh.writes.length > n, 'the save when it is left');
   assert.deepEqual([gh.writes.length - n, inFile(TODO)[0].due], [1, '2027-03-15']);

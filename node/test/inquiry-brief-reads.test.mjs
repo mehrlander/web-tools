@@ -165,16 +165,13 @@ test('Copied is said only when the browser copied', async () => {
 });
 
 test('the frame ends inside what holds it when something above the card grows', async (t) => {
-  const box = window.document.createElement('div');
-  box.style.overflowY = 'auto';
-  box.innerHTML = '<div class="above"></div><div x-data="inquiryBrief({ id: \'sample-abc123\', inView: true })"></div>';
-  const [above, slot] = box.children;
+  const { el: box, done } = await mount(window, '<div style="overflow-y: auto"><div class="above"></div><div x-data="inquiryBrief({ id: \'sample-abc123\', inView: true })"></div></div>');
+  t.after(done);
+  const [above, slot] = box.children, card = window.Alpine.$data(slot);
   let high = 0;
   Object.defineProperty(box, 'clientHeight', { value: 800 });
   slot.getBoundingClientRect = () => ({ top: high });
-  window.document.body.append(box); window.Alpine.initTree(box);
-  t.after(() => { window.Alpine.destroyTree(box); box.remove(); });
-  const card = window.Alpine.$data(slot);
+  window.dispatchEvent(new window.Event('resize'));
   await until(() => !card.loading && card.fit === 800, 'the frame at its full height');
   high = 182;   // the Calls panel, once the calls are read
   for (const [el, heard] of sized) if (el === above) heard();

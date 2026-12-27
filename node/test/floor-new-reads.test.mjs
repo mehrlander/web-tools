@@ -120,16 +120,15 @@ test('a pull request whose files do not read is asked for once an opening, howev
   const times = () => asked(/pulls\/811\/files$/), named = () => /Could not be read: web-tools#811/.test(host.querySelector('[data-fab-pages-left]')?.textContent);
   d.openFloor('new');
   await until(named, 'the page to name it');
-  await tick(120);
-  assert.equal(times(), 1);
-  // Each asks what the rows shown lack, as a redraw does: here, thirty.
-  for (let i = 0; i < 30; i++) { d._pagesFill(); d.landedNow.rows = [...d.landedNow.rows]; await tick(2); }
+  // The list drawn anew asks for what its rows lack, and so does each of these.
+  for (let i = 0; i < 30; i++) { d.landedNow.rows = [...d.landedNow.rows]; await d._pagesFill(); }
   assert.equal(times(), 1);
   assert.ok(named(), 'and it is still named');
-  d.closeFloor(); await tick(5);
+  d.closeFloor();
+  await window.Alpine.nextTick();
   d.openFloor('new');
   await until(() => times() === 2, 'the next opening to ask again');
-  await tick(120);
+  for (let i = 0; i < 5; i++) await d._pagesFill();
   assert.equal(times(), 2);
 });
 
@@ -143,9 +142,9 @@ test('the merges that arrive while the open rows\' titles are being read get the
   await until(() => gh.reads.some((r) => r.endsWith('pages/pages.csv')), 'the titles to be asked for');
   search.go();
   await until(() => d.pageRows.length === 2, 'the merge');
-  await tick(5);
+  const joined = d._pagesFill();   // as the list does for its new row
   titles.go();
-  await all;
+  await Promise.all([all, joined]);
   await until(() => d.pageRows.every((r) => r.items.length), 'the pages of both');
 });
 
@@ -155,10 +154,7 @@ test('beside the app\'s view, the rows Show more adds get their pages too', asyn
   window.__app = { dock: 'recent' };
   // The list as the app's dock holds it (app/index.html, DOCKS.recent).
   await d.openPart('new');
-  const box = window.document.createElement('div');
-  box.innerHTML = d.pagesBody;
-  window.Alpine.addScopeToNode(box, d);
-  host.append(box); window.Alpine.initTree(box);
+  const box = (await mount(window, `<div>${d.pagesBody}</div>`, { parent: host.firstElementChild || host })).el;
   await d.loadPages(true); await read();
   const paged = () => d.pageRows.filter((r) => r.items.length).length;
   assert.equal(paged(), d.FLOOR_FINDS);
