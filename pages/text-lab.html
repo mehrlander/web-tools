@@ -76,7 +76,7 @@
   links.html does over the same repo.
 
   The probes pane takes no colour. A probe's finding is its summary, in words;
-  the list is read by its titles and grouped by date or a badge.
+  the list is read by its titles and grouped by month or a badge.
 
   Address params:
     ?use=<ref>   pins this page's own lib chain to a ref.
@@ -123,7 +123,7 @@
         variants:    { label: 'Variants',    icon: 'ph-git-diff' },
         instruments: { label: 'Instruments', icon: 'ph-toolbox' },
         resources:   { label: 'Resources',   icon: 'ph-books' },
-        runs:        { label: 'Runs',        icon: 'ph-play-circle' },
+        runs:        { label: 'Runs',        icon: 'ph-stack' },
       },
 
       // Dated runs, newest first. `page` is what a reader can open; a run that
@@ -172,6 +172,7 @@
         : (params.get('pane') || (params.get('run') ? 'runs' : 'probes')),
       probes: [],
       concept: '',
+      probeQ: '',
       runRows: [],
       VARIANT_BATCH: 40,
       variantLimit: 40,
@@ -184,7 +185,7 @@
       probeBy: 'date',
       runBy: 'date',
       // One icon per probe property, on the Group by strip, the rows and the card.
-      BADGE_ICONS: { date: 'ph-calendar-blank', asks: 'ph-question', grain: 'ph-ruler', how: 'ph-user-gear' },
+      BADGE_ICONS: { date: 'ph-calendar-blank', asks: 'ph-question', grain: 'ph-ruler', how: 'ph-cpu' },
       PROBE_BYS: [['date', 'date'], ['asks', 'asks'], ['grain', 'grain'], ['how', 'method']],
       RUN_BYS: [['date', 'date'], ['thread', 'thread'], ['kind', 'kind'], ['method', 'method']],
       SEG: {
@@ -208,8 +209,8 @@
       CHIP: 'rounded-md bg-base-200 px-1.5 py-0.5 text-sm text-base-content/80 whitespace-nowrap',
       BADGE_WORDS: {
         asks: { detect: 'detects', compare: 'compares', classify: 'classifies' },
-        how: { script: 'by script', readers: 'by readers', both: 'script and readers', none: 'not run' },
-        method: { script: 'by script', readers: 'by readers', both: 'script and readers' },
+        how: { script: 'by script', readers: 'by models', both: 'script and models', none: 'not run' },
+        method: { script: 'by script', readers: 'by models', both: 'script and models' },
       },
       open: null,
       guideHtml: '',
@@ -274,7 +275,7 @@
         // A new search or filter starts its list from the first batch again.
         for (const key of ['variantQ', 'variantAuthor', 'variantPurpose'])
           this.$watch(key, () => { this.variantLimit = this.VARIANT_BATCH; });
-        for (const key of ['concept', 'probeBy', 'badgeFilter', 'probeRun', 'runBy'])
+        for (const key of ['concept', 'probeQ', 'probeBy', 'badgeFilter', 'probeRun', 'runBy'])
           this.$watch(key, () => this.$nextTick(() => this.mountDetail()));
         // Whatever ?pane= asked for, not just the one that used to need it:
         // each pane's own guard makes the call a no-op when it has nothing to
@@ -304,12 +305,16 @@
       get concepts() {
         const m = new Map();
         this.probes.forEach(p => p.concepts.forEach(c => m.set(c, (m.get(c) || 0) + 1)));
-        return [...m].sort((a, b) => a[0].localeCompare(b[0]));
+        // Shared terms, largest first; one a single probe carries is reached by
+        // the search box, and is listed here only while it is the one picked.
+        return [...m].filter(([c, n]) => n > 1 || c === this.concept).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
       },
 
       get shown() {
+        const words = this.probeQ.toLowerCase().split(/\s+/).filter(Boolean);
         return this.probes.filter(p =>
-          (!this.concept || p.concepts.includes(this.concept))
+          words.every(w => [p.title, p.question, ...p.concepts].join(' ').toLowerCase().includes(w))
+          && (!this.concept || p.concepts.includes(this.concept))
           && (!this.probeRun || p.run === this.probeRun)
           && Object.entries(this.badgeFilter).every(([dim, value]) => p[dim] === value));
       },
@@ -341,7 +346,7 @@
       // A probe the current filters hide is shown by clearing them: the reader
       // asked for the probe, not for the filter.
       goProbe(id) {
-        if (!this.shown.some(p => p.id === id)) { this.concept = ''; this.badgeFilter = {}; this.probeRun = ''; }
+        if (!this.shown.some(p => p.id === id)) { this.concept = ''; this.probeQ = ''; this.badgeFilter = {}; this.probeRun = ''; }
         this.probeSel = id;
         this.showPane('probes');
       },
@@ -356,15 +361,20 @@
       chipHtml(text) {
         return `<span class="${this.CHIP}">${esc(text)}</span>`;
       },
+      // A month group's heading, '2026-12' as 'December 2026'; any other as it is.
+      monthName(k) {
+        return /^\d{4}-\d{2}$/.test(k) ? new Date(k + '-15T12:00').toLocaleDateString([], { month: 'long', year: 'numeric' }) : k;
+      },
+      dayName(d) { return new Date(d + 'T12:00').toLocaleDateString([], { month: 'short', day: 'numeric' }); },
       groupHtml(name, n) {
-        return `<div class="sticky top-0 z-[1] flex items-baseline gap-2 bg-base-100 px-3 py-1.5 border-b border-base-200 font-mono text-xs uppercase tracking-wide text-base-content/70" data-part="group">`
-          + `<span>${esc(name)}</span><span class="tabular-nums">${n}</span></div>`;
+        return `<div class="sticky top-0 z-[1] flex items-baseline justify-between gap-2 bg-base-100 px-3 py-1.5 border-b border-base-200 text-sm font-semibold text-base-content/80" data-part="group">`
+          + `<span>${esc(this.monthName(name))}</span><span class="font-normal tabular-nums">${n}</span></div>`;
       },
       probeRowHtml(p) {
         const line = this.probeBadges(p).map(b => `<span class="inline-flex items-center gap-1 whitespace-nowrap"><i class="ph ${this.BADGE_ICONS[b.dim]}" aria-hidden="true"></i>${esc(this.badgeText(b.dim, b.value))}</span>`).join('');
         return `<div data-probe="${esc(p.id)}" role="option" tabindex="-1" data-part="item" class="flex gap-2.5 px-3 py-2.5 cursor-pointer border-b border-base-200 aria-selected:bg-base-200">`
           + `<span class="min-w-0 grid gap-0.5"><span class="text-base leading-6 font-medium" data-part="title">${esc(p.title || p.question)}</span>`
-          + `<span class="flex flex-wrap gap-x-3 text-sm text-base-content/70" data-part="meta">${line}</span></span></div>`;
+          + `<span class="flex flex-wrap gap-x-3 text-sm text-base-content/70" data-part="meta"><span class="tabular-nums">${esc(this.dayName(p.date))}</span>${line}</span></span></div>`;
       },
       probeListHtml() {
         return this.probeGroups().map(g => this.groupHtml(g.date, g.items.length) + g.items.map(p => this.probeRowHtml(p)).join('')).join('');
@@ -387,7 +397,7 @@
         const kin = run ? this.probes.filter(x => x.run === p.run && x.id !== p.id) : [];
         const runHtml = !run ? '' :
           `<div class="grid gap-1.5"><button type="button" data-go-run="${esc(run.name)}" class="flex items-center gap-2.5 rounded-lg border border-base-300 px-3 py-2 text-left cursor-pointer hover:bg-base-200">`
-          + `<i class="ph ph-play-circle text-xl shrink-0"></i><span class="min-w-0 grow"><span class="block font-semibold">${esc(run.title)}</span>`
+          + `<i class="ph ph-stack text-xl shrink-0"></i><span class="min-w-0 grow"><span class="block font-semibold">${esc(run.title)}</span>`
           + `<span class="block text-sm text-base-content/70">${esc([run.kind, run.thread, run.date].join(' · '))}</span></span><i class="ph ph-arrow-right shrink-0"></i></button>`
           + kin.map(x => `<button type="button" data-go-probe="${esc(x.id)}" class="flex items-center gap-2.5 rounded-md px-3 py-1.5 text-left cursor-pointer hover:bg-base-200">`
             + `<span class="min-w-0 truncate">${esc(x.title || x.id)}</span></button>`).join('')
@@ -399,7 +409,7 @@
           + `</div>`;
         return `<div class="grid gap-4"><p class="text-xl leading-8">${esc(p.question)}</p>`
           + `<p class="text-base leading-7 font-medium">${esc(p.verdict || '')}</p>`
-          + (badges ? `<div class="flex flex-wrap gap-1.5">${badges}</div>` : '')
+          + `<div class="flex flex-wrap items-center gap-1.5"><span class="mr-1.5 text-sm tabular-nums text-base-content/70">${esc(p.date)}</span>${badges}</div>`
           + (facts ? `<div class="grid gap-3">${facts}</div>` : '') + runHtml + concepts + arts + `</div>`;
       },
       // A summary's opening: its first sentence, with the second when the first
@@ -438,7 +448,7 @@
         const kin = r.part_of ? this.runRows.filter(x => x.part_of === r.part_of && x.run !== r.run) : [];
         const effort = !kin.length ? '' : `<div class="grid">` + kin.map(x =>
           `<button type="button" data-go-run="${esc(x.name)}" class="flex items-center gap-2.5 rounded-md px-3 py-1.5 text-left cursor-pointer hover:bg-base-200">`
-          + `<i class="ph ph-play-circle text-lg shrink-0 text-base-content/60"></i><span class="min-w-0 truncate">${esc(x.title)}</span>`
+          + `<i class="ph ph-stack text-lg shrink-0 text-base-content/60"></i><span class="min-w-0 truncate">${esc(x.title)}</span>`
           + `<span class="text-sm text-base-content/70 shrink-0">${esc(x.kind)}</span></button>`).join('') + `</div>`;
         return `<div class="grid gap-4"><p class="text-xl leading-8">${esc(r.summary)}</p>`
           + `<div class="flex flex-wrap gap-1.5">${chips}</div><div class="flex flex-wrap gap-2">${acts}</div>${probes}${effort}</div>`;
@@ -449,7 +459,7 @@
           ids: () => this.probeGroups().flatMap(g => g.items.map(p => p.id)),
           sel: () => this.probeSel, set: id => { this.probeSel = id; },
           listHtml: () => this.probeListHtml(), body: id => this.probeCardHtml(id),
-          name: id => { const p = this.probes.find(x => x.id === id) || {}; return { when: p.date, title: p.title || id }; },
+          name: id => { const p = this.probes.find(x => x.id === id) || {}; return { title: p.title || id }; },
           empty: 'No probe carries that combination.',
         } : {
           box: this.$refs.runBox, list: this.$refs.runList, card: this.$refs.runCard, key: 'run', noun: 'run',
@@ -481,6 +491,7 @@
           this.swipers[kind] = kit.attach({
             root: d.box, list: d.list, detail: d.card, key: d.key, noun: d.noun,
             ids: d.ids, sel: d.sel, body: d.body, name: d.name,
+            tightBelow: 340,   // the arrows stay on a phone
             listMax: 'max-h-[36vh]', wide: 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]',
             empty: `<p class="p-4 text-base-content/70">${d.empty}</p>`,
             onPick: id => { d.set(id); this.syncSel(); },
@@ -537,10 +548,7 @@
         return key === 'date' ? groups : groups.sort((a, b) => b.items.length - a.items.length);
       },
 
-      // Sixteen probes are three working sessions, not sixteen loose questions,
-      // and ten of them share one date. Grouping turns that repetition into
-      // structure and takes the date off every row, where it was the same
-      // string ten times over.
+      // By month, since most days hold one or two probes; a row carries its day.
       probeGroups() {
         const out = [];
         if (this.probeBy !== 'date') {
@@ -555,8 +563,9 @@
         }
         for (const p of this.shown) {
           const last = out[out.length - 1];
-          if (last && last.date === p.date) last.items.push(p);
-          else out.push({ date: p.date, items: [p] });
+          const month = p.date.slice(0, 7);
+          if (last && last.date === month) last.items.push(p);
+          else out.push({ date: month, items: [p] });
         }
         return out;
       },
@@ -1280,9 +1289,9 @@
     <div class="flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5 w-fit max-w-full overflow-x-auto" role="tablist" data-slot="frame:tabs">
       <template x-for="key in PANES" :key="key">
         <button role="tab" @click="showPane(key)" :aria-selected="pane === key"
-                class="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors whitespace-nowrap shrink-0"
+                class="flex cursor-pointer items-center gap-1.5 px-2.5 max-sm:px-1.5 py-1 max-sm:py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap shrink-0"
                 :class="pane === key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'">
-          <i class="ph text-base" :class="PANE_META[key].icon"></i><span x-text="PANE_META[key].label" :class="pane === key ? '' : 'max-sm:sr-only'"></span>
+          <i class="ph text-base max-sm:hidden" :class="PANE_META[key].icon"></i><span x-text="PANE_META[key].label"></span>
         </button>
       </template>
     </div>
@@ -1336,16 +1345,21 @@
               x-model="concept">
         <option value="">Any concept</option>
         <template x-for="[name, n] in concepts" :key="name">
-          <option :value="name" x-text="name + ' (' + n + ')'"></option>
+          <option :value="name" x-text="n > 1 ? name + ' (' + n + ')' : name" :selected="name === concept"></option>
         </template>
       </select>
+      <label class="input input-sm input-bordered flex min-w-0 w-full items-center gap-2 sm:w-72">
+        <i class="ph ph-magnifying-glass opacity-70"></i>
+        <input type="search" class="grow min-w-0" aria-label="Search probes" placeholder="search probes" x-model.debounce.200ms="probeQ">
+      </label>
+      <span x-show="shown.length !== probes.length" class="shrink-0 text-sm tabular-nums" x-text="shown.length + ' of ' + probes.length"></span>
     </div>
     <div x-show="pane === 'probes'" :class="FILTER.row">
       <span :class="FILTER.label">Group by</span>
       <div :class="FILTER.strip">
         <div class="shrink-0" :class="SEG.box">
           <template x-for="[key, label] in PROBE_BYS" :key="key">
-            <button type="button" :class="[SEG.item, probeBy === key ? SEG.on : SEG.off]" @click="probeBy = key"><i class="ph mr-1" :class="BADGE_ICONS[key]" aria-hidden="true"></i><span x-text="label"></span></button>
+            <button type="button" :class="[SEG.item, probeBy === key ? SEG.on : SEG.off]" @click="probeBy = key"><i class="ph mr-1 max-sm:hidden" :class="BADGE_ICONS[key]" aria-hidden="true"></i><span x-text="label"></span></button>
           </template>
         </div>
         <template x-for="[dim, value] in Object.entries(badgeFilter)" :key="dim">
@@ -1354,7 +1368,7 @@
           </button>
         </template>
         <button type="button" x-show="probeRun" :class="[FILTER.chip, FILTER.on]" @click="probeRun = ''">
-          <i class="ph ph-play-circle"></i><span x-text="(runRows.find(r => r.run === probeRun) || {}).title || probeRun"></span><i class="ph ph-x"></i>
+          <i class="ph ph-stack"></i><span x-text="(runRows.find(r => r.run === probeRun) || {}).title || probeRun"></span><i class="ph ph-x"></i>
         </button>
       </div>
     </div>
