@@ -9,7 +9,7 @@
 //     exercised the kit would pass while a copy of it sat in the shell.
 //   * ONE budget. The shell's two constants and the kit's defaults are the same
 //     numbers, or CI reads a different slice of records than the app does.
-//   * COMPLETE means complete. The app marks the store unchanged only after a
+//   * COMPLETE means complete. A caller may take the store as folded only after a
 //     complete pass, so a capped pass has to say it was not one.
 //   * PAST THE CAP is remembered. A record the fold reads and does not keep
 //     used to read as new on every pass; with 125 of them against 120 reads a
@@ -49,7 +49,7 @@ async function shellCrawl() {
   page.GH = fakeGH().GH;
   page.SessionsCrawl = { listRecords: async (reg, kit) => { listed = [reg.repo, kit === S]; return listing; },
     fold: async (o) => { fold = o; return { committed: true }; }, readTitles: async (gh) => gh.repo };
-  return { shell, listing, answer: await shell._crawlSessions(true), listed, fold };
+  return { shell, listing, answer: await shell._crawlSessions(), listed, fold };
 }
 
 test('the shell hands its crawl to the kit instead of holding its own copy', async () => {

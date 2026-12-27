@@ -20,6 +20,7 @@
   await import('https://mehrlander.github.io/web-tools/lib/entry.js');
   await gh.load('kits/peek.js');
   window.armPeek = () => window.Peek.enabled ? window.Peek.disable() : window.Peek.enable();
+  ghAuth.bootDone();   // no Alpine here to say the page has started
 </script>
 </head>
 <body class="bg-base-200 min-h-dvh">

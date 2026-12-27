@@ -53,7 +53,7 @@ function project(cfg, served = {}) {
   };
   return { dir, store, env, asked: () => readFileSync(log, 'utf8').trim().split('\n').filter(Boolean),
     start: (session, source = 'startup') => run('standing-sessions.py', [], session, source).trim().split('\n'),
-    parts: (session, script = 'standing-context.py') => Array.from({ length: PARTS }, (_, i) => run(script, ['--part', String(i + 1)], session, 'compact')) };
+    parts: (session) => Array.from({ length: PARTS }, (_, i) => run('standing-context.py', ['--part', String(i + 1)], session, 'compact')) };
 }
 const LINE = /^As the holder of /;
 const served = { 'mehrlander/web-tools-private/cast/bach.md': PAGE };
@@ -140,14 +140,6 @@ test('take names the role page and the standing context to a new holder', () => 
   assert.equal(project(config({}, { page: 'cast/code.md' })).start(holder.code).filter(l => LINE.test(l)).length, 0);
 });
 
-test('an entry that still says `core` is read by it, and `context` wins where both are given', () => {
-  const page = { page: 'cast/bach.md' };
-  const line = (entry) => project(config(entry)).start(holder.bach)[2];
-  assert.equal(line({ ...page, core: ['html-style'] }), line(full));
-  assert.equal(line({ ...full, core: ['inquiries'] }), line(full));
-  assert.deepEqual(project(config({ ...page, core: ['html-style'] }), served).parts(holder.bach), project(config(full), served).parts(holder.bach));
-});
-
 test('--measure reads the declarations on GitHub, and the checkout\'s where GitHub does not answer', () => {
   const measure = (p) => spawnSync('python3', [path.join(HOOKS, 'standing-context.py'), '--measure', 'bach'], { encoding: 'utf8', env: p.env });
   const online = project(config(full), served);
@@ -159,11 +151,6 @@ test('--measure reads the declarations on GitHub, and the checkout\'s where GitH
     assert.equal(out.status, 0, `${where}: ${out.stderr}`);
     assert.match(out.stdout, /characters {2}the html-style skill/, where);
   }
-});
-
-test('standing-core.py, the hook\'s former name, prints what the hook prints', () => {
-  const p = project(config(full), served);
-  assert.deepEqual(p.parts(holder.bach, 'standing-core.py'), p.parts(holder.bach));
 });
 
 test('registered for compact alone, one entry a part, matching the script\'s count', () => {

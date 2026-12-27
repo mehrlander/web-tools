@@ -61,7 +61,7 @@ window.__app = { REGISTRY_REPO: 'mehrlander/web-tools-private', hasToken: () => 
 const gh = fakeGH({ files: {
   'state/configs.json': () => configs,
   ...committed('skills/manifest.csv', 'docs/portable.csv', 'docs/harness.csv', 'docs/registries.csv', 'docs/properties.csv', 'docs/vocabularies.csv',
-    'docs/text-fields.csv', 'archive/skills/archive.csv', 'pages/pages.csv', 'docs/upstream-skills.csv'),
+    'archive/skills/archive.csv', 'pages/pages.csv', 'docs/upstream-skills.csv'),
 } });
 window.GH = gh.GH;
 

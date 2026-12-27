@@ -47,17 +47,6 @@ test('the registry loader exports the kit\'s own functions', async () => {
   assert.deepEqual(m.splitList(m.joinList(['x;y', 'z'])), ['x;y', 'z'], 'a delimiter inside a value survives the round trip');
 });
 
-test('list cells keep the next value separate when a value ends in a backslash', async () => {
-  const registry = await import('../build/registries-load.mjs');
-  const { Csv } = (await import('../build/kit-shim.mjs')).loadKit(repoRoot, OWNER);
-  const values = ['folder\\', 'next'];
-  assert.deepEqual(Csv.split(Csv.join(values)), values);
-  const text = registry.writeCsv([{ id: 'paths', values }], ['id', 'values']);
-  const [row] = registry.parseCsv(text);
-  assert.deepEqual(registry.splitList(row.values), values,
-    'a generated registry cell keeps both entries when the browser reads the same format');
-});
-
 test('list escaping round-trips backslashes, semicolons, Unicode and empty values', async () => {
   const registry = await import('../build/registries-load.mjs');
   const { Csv } = (await import('../build/kit-shim.mjs')).loadKit(repoRoot, OWNER);

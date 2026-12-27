@@ -38,6 +38,10 @@ Goal: one page per inquiry.
 
 - [web-tools#12](https://github.com/mehrlander/web-tools/pull/12) from \`x\`, question 2: built.
 
+## Related
+
+- [The probe](../research/2026-12-02-p/README.md) and [its runs](../research/2026-12-02-p/runs.csv), after [a loose note](../research/loose.md).
+
 ## Progress log
 
 - 2026-12-01: Opened. Next: the owner answers.
@@ -46,7 +50,10 @@ const gh = fakeGH({
   files: {
     [AT + 'inquiries/sample-abc123.md']: RECORD,
     [AT + 'README.md']: '# Not a record\n',
-    [AT + '.web-tools.json']: { programs: [{ name: 'content', label: 'Content', session: 'session_Content1' }], standing: [{ name: 'search', label: 'Search', session: 'session_Search1' }] },
+    [AT + '.web-tools.json']: { programs: [{ name: 'content', label: 'Content', session: 'session_Content1' }], standing: [{ name: 'search', label: 'Search', session: 'session_Search1' }],
+      research: [{ path: 'research/2026-12-02-p/README.md', label: 'Which way is quicker?', kind: 'exploration', lifecycle: 'concluded' }] },
+    [AT + 'research/2026-12-02-p/README.md']: '# P\n\n## Question\n\nWhich **way**\nis quicker?\n\n## Findings\n\nThis one.\n',
+    [AT + 'research/loose.md']: '# A loose note\n\nWhat it noted.\n',
     [AT + 'state/sessions.json']: { rows: [{ id: 'aaaa1111', agent: 'session_Content1' }, { id: 'bbbb2222', agent: 'session_Work1', started: '2026-12-02T07:00:00Z', ask: 'Read the logs.' }] },
     [REG + '@background:state/session-topics.json']: { sessions: { bbbb2222: { title: 'Reading the logs', inquiries: { 'sample-abc123': { first: '2026-12-02', last: '2026-12-02', how: 'read' } } } } },
     [AT + 'user-calls/a1-pick.json']: { id: 'a1-pick', status: 'open', question: 'Which way?', inquiry_record: 'sample-abc123#1' },
@@ -160,5 +167,20 @@ test('Copied is said only when the browser copied', async () => {
   window.copy.text = async (t) => t === m.data.text;
   await m.data.copy();
   assert.equal(m.data.copied, true);
+  m.done();
+});
+
+test('the Research row lists the studies the record links, with each one\'s question once it opens', async () => {
+  const m = await card();
+  assert.equal(m.data.parts().find((p) => p.key === 'research').n, 2);
+  m.data.part = 'research';
+  const row = (path) => m.el.querySelector('[data-study="' + path + '"]');
+  await until(() => row('research/loose.md') && /What it noted/.test(readerSees(row('research/loose.md'))), 'the write-ups');
+  const probe = row('research/2026-12-02-p/README.md');
+  assert.match(readerSees(probe), /Which way is quicker\?.*concluded.*2026-12-02.*Which way is quicker\?.*runs\.csv/s);
+  assert.ok(probe.querySelector('.ph-compass[aria-label="exploration"]'));
+  assert.equal(probe.querySelector('a').href, 'https://mehrlander.github.io/web-tools/pages/probe.html#src=' + AT + 'research/2026-12-02-p/README.md');
+  assert.match(readerSees(row('research/loose.md')), /A loose note/);
+  assert.ok(row('research/loose.md').querySelector('[aria-label="not declared"]'));
   m.done();
 });

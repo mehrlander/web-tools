@@ -102,7 +102,7 @@ async function boot({ now = 30 * DAY } = {}) {
     Date: class extends Date { constructor(...a) { a.length ? super(...a) : super(clock); } static now() { return clock; } },
     GH: function () {
       this.save = async (p, body, msg) => { saves.push({ p, body, msg }); };
-      this.req = async (p) => w.answer(p);
+      this.req = async (p, o) => w.answer(p, o);
     },
   };
   withReads(Object.assign(w, { GH: env.GH }));
@@ -180,7 +180,7 @@ test('the counter is read as a job through the client, and a failed read is note
   const notes = [];
   w.__note = (e, about) => notes.push([e.message, about.why]);
   store.ghToken = 'secret-tok';
-  w.answer = (p) => { assert.equal(p, '/rate_limit'); return { resources: { core: { used: 7, limit: 5000, reset: 9 } } }; };
+  w.answer = (p, o) => { assert.deepEqual([p, o.quiet], ['/rate_limit', true], 'quiet: a refused token does not move the reader off the view'); return { resources: { core: { used: 7, limit: 5000, reset: 9 } } }; };
   call({ status: 0 }); call();
   await U.counter();
   assert.deepEqual(w.jobRuns, [['Traffic counter', 'timer']]);
