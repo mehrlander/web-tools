@@ -97,6 +97,7 @@ node/render/fab-parts.mjs,,node/render,12,imported,node/render/scenarios/fab-bra
 node/render/fab-surfaces.mjs,,node/render,310,argv,,yes,no,no
 node/render/floor-timing.mjs,,node/render,190,argv,,no,no,yes
 node/render/git-reads.mjs,,node/render,130,imported,node/render/live-proxy.mjs;node/render/walkthrough-run.mjs;node/test/,no,no,yes
+node/render/hidden-text.mjs,,node/render,,,,,,
 node/render/hops.mjs,,node/render,130,npm:hops,node/test/,no,no,yes
 node/render/hover-latency.mjs,"pointer-move latency on a page headless: move-to-frame-end per move, Event Timing, long tasks, main-thread phases and a CPU profile under CPU throttling; --idle and --before separate background work and test an ablation",node/render,220,npm:hover-idle,,yes,no,no
 node/render/live-budget.mjs,,node/render,110,imported,node/render/boot/capture.mjs;node/render/live-proxy.mjs;node/render/route-audit.mjs;node/render/screenshot.mjs;node/render/walkthrough-run.mjs;node/test/,no,no,yes
