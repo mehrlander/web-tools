@@ -136,8 +136,8 @@ test('a program\'s measure that is that folder is drawn on its tab, and in short
   try {
     await until(() => $('[data-area-filed] [data-times-tile]'), 'the tile');
     // The phone's Context (9.5 s) and Files (2.8 s) opened once each, so neither is its usual slowest.
-    same([...el.querySelectorAll('[data-times-tile]')].map(seen), ['Laptop Map once 2.5 s', 'Phone Map 6 opens ~2.7 s']);
-    assert.equal(seen($('[data-area-filed] [data-times-caption]')), 'Views slowest to open, usual time');
+    same([...el.querySelectorAll('[data-times-tile]')].map(seen), ['Laptop Map 1× 2.5 s', 'Phone Map 6× ~2.7 s']);
+    assert.equal(seen($('[data-area-filed] [data-times-caption]')), 'Slowest to open: times opened, usual time');
     $('[data-area-filed]').click();
     await until(() => $('[data-measure-filed] [data-times-row]'), 'the figure');
     assert.deepEqual(went, ['measures']);

@@ -118851,10 +118851,10 @@ window.FabTuck = {\n\
 \n\
   function tile(m, { name } = {}) {\n\
     if (!m.devices.some((d) => d.rows.length)) return '';\n\
-    return `<div class=\"text-xs leading-5 text-base-content/60\" data-times-caption>Views slowest to open, usual time</div>` + m.devices.filter((d) => d.rows.length).map((d) => {\n\
+    return `<div class=\"text-xs leading-5 text-base-content/60\" data-times-caption>Slowest to open: times opened, usual time</div>` + m.devices.filter((d) => d.rows.length).map((d) => {\n\
       const often = d.rows.filter((r) => r.n > 1);\n\
       return `<div class=\"min-w-0\" data-times-tile=\"${esc(d.id)}\"><div class=\"truncate text-xs leading-5 text-base-content/60\">${esc(d.label || d.name)}</div>`\n\
-        + (often.length ? often : d.rows).slice(0, 3).map((r) => `<div class=\"flex gap-2 text-sm leading-5\"><span class=\"min-w-0 flex-1 truncate\">${esc(label(r.view, name))}</span><span class=\"shrink-0 ${DIM} leading-5\">${r.n === 1 ? 'once' : r.n + ' opens'}</span><span class=\"shrink-0 tabular-nums font-semibold\">${about(r)}</span></div>`).join('') + `</div>`;\n\
+        + (often.length ? often : d.rows).slice(0, 3).map((r) => `<div class=\"flex gap-2 text-sm leading-5\"><span class=\"min-w-0 flex-1 truncate\">${esc(label(r.view, name))}</span><span class=\"shrink-0 ${DIM} leading-5\">${r.n}×</span><span class=\"shrink-0 tabular-nums font-semibold\">${about(r)}</span></div>`).join('') + `</div>`;\n\
     }).join('');\n\
   }\n\
 \n\
