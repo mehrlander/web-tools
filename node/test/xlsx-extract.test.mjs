@@ -7,8 +7,7 @@
 //
 //   1. the survey's count and the extract's rows AGREE, per kind. A picker
 //      showing 400 beside an item holding 12 is a lie about the file.
-//   2. the two axes cross without nesting: sheets and kinds are independent,
-//      and a workbook-scoped kind appears once however many sheets are picked.
+//   2. the two axes cross without nesting: sheets and kinds are independent.
 //   3. every cut is reported, at both levels: rows past the cap, and the kinds
 //      and sheets that were never asked for.
 //   4. the envelope is one a data-view reader accepts today, unchanged.
