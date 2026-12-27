@@ -5,9 +5,11 @@
 Reference docs that don't belong at the repo root. This index is generated from [`docs.csv`](docs.csv), the documentation registry, which also renders live in [the Web Tools app's Docs view](https://mehrlander.github.io/web-tools/app/?view=docs&held=all&in=mehrlander/web-tools). A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is not edited once on main: a note corrects it; a **measured** doc carries dated observations and is corrected by re-probing; everything else is living and must stay correct.
 
 **Reach** (derived by `node/build/docs-reach.mjs`):
-3 arrive in every session's context, 19 are named by CLAUDE.md,
+162 files, each counted once, under the strongest channel that reaches it:
+3 arrive in every session's context, 19 are named by a document sessions load,
 37 by a skill, 41 by a page or component. The remaining 62 are
-marked *(orphan)* below: nothing points at them except this index.
+marked *(orphan)* below: none of those names them. Other documents here may.
+Files of these types are not listed: .html, .png, .svg, .xlsx.
 
 ## docs/
 
@@ -17,7 +19,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`QUALIFIED-WRITING.md`](QUALIFIED-WRITING.md) — the prose rules: qualify noun phrases, introduce before you refer, no em dashes
 - [`README.md`](README.md) — the docs folder's front door: the generated index of this registry
 - [`aims-initiatives.csv`](aims-initiatives.csv) — the eight strategic initiatives the estate is pursuing
-- [`aims-goals.csv`](aims-goals.csv) — the five goals the estate's material is held to
+- [`aims-goals.csv`](aims-goals.csv) — the goals the estate's material is held to
 - [`aims-reading.csv`](aims-reading.csv) — the guided reading list Overview/Purpose offers a new reader
 - [`aims.json`](aims.json) — the mission sentence the estate's material serves; its goals and reading list moved to the two aims CSVs
 - [`app-routes.csv`](app-routes.csv) — the app's own destinations: every address, what it is for, and which files draw it
