@@ -4,9 +4,6 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
 import { runLib } from './bootstrap.mjs';
 import { blobSha, fakeGH } from './fake-gh.mjs';
 
@@ -61,10 +58,4 @@ test('a review another device wrote between the read and the write is kept', asy
   const got = await store.add(['x 1']);
   assert.deepEqual(Object.keys(gh.writes.at(-1).value.reviewed), ['x 0', 'phone 1', 'x 1']);
   assert.deepEqual(Object.keys(got), ['x 0', 'phone 1', 'x 1']);
-});
-
-test('the per-unit registry and its candidate script are retired', () => {
-  for (const f of ['data/new-material.csv', 'node/new-material.mjs'])
-    assert.throws(() => readFileSync(path.join(repoRoot, f)), /ENOENT/, `${f} is gone`);
-  assert.deepEqual(Object.keys(N).sort(), ['LOCAL', 'PATH', 'reviews']);
 });

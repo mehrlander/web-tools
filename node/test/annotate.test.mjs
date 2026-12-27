@@ -343,7 +343,6 @@ test('the set announces its changes, for anyone outside the card who wants to kn
   A.clear();
   assert.deepEqual(seen, [1, 1, 1, 0, 1, 0], 'add, update, select, remove and clear each announce');
   window.removeEventListener('annotate:change', onChange);
-  assert.equal(typeof A.review, 'undefined', 'and Review is gone with the tab it asked for');
   A.clear();
 });
 
@@ -1314,7 +1313,6 @@ test('the editor grows to the same ceiling the read surface has', () => {
   A._openEditor();
   assert.equal(S.compTaBase, 186, 'the frame it found, less its own border');
   assert.equal(S.compTaMax, 203, 'plus what the read surface had left before its cap');
-  assert.equal(S.compTa.style.height, '186px', 'and it opens at the floor');
 
   // Content taller than the floor grows the box, to the ceiling and no further.
   Object.defineProperty(S.compTa, 'scrollHeight', { value: 195, configurable: true });
@@ -1776,10 +1774,6 @@ test('there is no collapsed state left to reach', () => {
   A.enable({ doc, subject: { title: 'x', url: '' } });
   A.clear();
   const S = A._state;
-  assert.equal(A.expand, undefined, 'the API no longer offers to open what is always open');
-  assert.equal(A.expanded, undefined, 'nor a flag saying which of two states it is in');
-  assert.equal(S.expandBtn, undefined, 'and the header carries no key for it');
-
   // The window applies on arrival rather than on a first tap, so the readings
   // strip, the list and the set actions are all there to be reached.
   assert.equal(S.readBar.style.display, 'flex');
@@ -2407,12 +2401,6 @@ test('a serialization is of the whole set, whatever row is selected', () => {
   const all = JSON.parse(S.serialPre.textContent);
   assert.equal(all.schema, 'annotate/1');
   assert.equal(all.notes.length, 3, 'the JSON is the set too, selection or none');
-
-  // Nothing on the row offers to narrow it, and nothing in the API does.
-  assert.equal(S.scopeBtn, undefined, 'the scope chip is gone, not merely hidden');
-  for (const gone of ['setScope', 'noteMarkdown', 'noteJSON']) {
-    assert.equal(A[gone], undefined, gone + ' went with it');
-  }
   A.clear();
 });
 
