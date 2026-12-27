@@ -94,7 +94,7 @@ const earlyOf = (text, n, d) => EARLY(n, d, idOf(text), ...times(text, d * MIN))
 // The prompts that are not the owner's, as session-detail-caption.py tells them.
 const WAKES = ['<task-notification>\n<task-type>queued-remote-notifications</task-type>',
   '<agent-message from="a1">\nreport', '[SYSTEM] wake', '<system-reminder>x</system-reminder>',
-  'Another Claude session sent a message'];
+  'Another Claude session sent a message', '<cross-session-message from="b2">\nreport', '<channel source="github">a comment</channel>'];
 
 // The message an instruction quotes, and the id a message carries.
 const quoted = (text) => /«(.*?)»/s.exec(text)[1];
