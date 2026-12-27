@@ -58,21 +58,23 @@ function render(reg) {
   lines.push('<!-- GENERATED from docs/docs.csv by node/build/docs-readme.mjs; do not hand-edit. -->');
   lines.push('');
   lines.push('Reference docs that don\'t belong at the repo root. This index is generated from [`docs.csv`](docs.csv), the documentation registry, '
-    + 'which also renders live in [the Web Tools app\'s Docs view](https://mehrlander.github.io/web-tools/app/?view=docs&held=all&in=mehrlander/web-tools). '
+    + 'which also renders live in [the Web Tools app\'s Context view, Documents](https://mehrlander.github.io/web-tools/app/?view=docs&held=all&in=mehrlander/web-tools). '
     + 'A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is not edited once on main: a note corrects it; '
     + 'a **measured** doc carries dated observations and is corrected by re-probing; everything else is living and must stay correct.');
   lines.push('');
+  const records = writeOnce(reg.documents.map(d => d.path));
+  // A record is not expected to be pointed at, so it is counted and not marked.
+  const kept = reg.documents.filter(d => d.reach === 'orphan' && records.has(d.path)).length;
   const reach = {};
   for (const d of reg.documents) reach[d.reach] = (reach[d.reach] || 0) + 1;
   lines.push('**Reach** (derived by `node/build/docs-reach.mjs`):');
   lines.push(`${reg.documents.length} files, each counted once, under the strongest channel that reaches it:`);
   lines.push(`${reach.injected || 0} arrive in every session's context, ${reach.project || 0} are named by a document sessions load,`);
-  lines.push(`${reach.skill || 0} by a skill, ${reach.app || 0} by a page or component. The remaining ${reach.orphan || 0} are`);
-  lines.push('marked *(orphan)* below: none of those names them. Other documents here may.');
+  lines.push(`${reach.skill || 0} by a skill, ${reach.app || 0} by a page or component. None of those names the remaining ${reach.orphan || 0}:`);
+  lines.push(`${kept} records, and ${(reach.orphan || 0) - kept} marked *(orphan)* below. Other documents here may name them.`);
   const left = unlisted(reg.documents.map(d => d.path));
   if (left.length) lines.push(`Files of these types are not listed: ${left.join(', ')}.`);
   lines.push('');
-  const records = writeOnce(reg.documents.map(d => d.path));
   for (const [dir, docs] of groups(reg.documents)) {
     lines.push(dir === '.' ? '## docs/' : `## docs/${dir}/`);
     lines.push('');
@@ -82,9 +84,9 @@ function render(reg) {
       const marks = [];
       const status = records.has(d.path) ? 'record' : d.status;
       if (status && status !== 'living') marks.push(status);
-      if (d.reach === 'orphan') marks.push('orphan');
+      if (d.reach === 'orphan' && !records.has(d.path)) marks.push('orphan');
       const tag = marks.length ? ` *(${marks.join(', ')})*` : '';
-      lines.push(`- [\`${name}\`](${rel})${tag} — ${d.subject}`);
+      lines.push(`- [\`${name}\`](${rel})${tag}: ${d.subject}`);
     }
     lines.push('');
   }

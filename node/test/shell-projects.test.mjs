@@ -389,9 +389,13 @@ test('a landing is the App tab, rendered through toss-render at the browsed ref,
   shell.goProjectTab('docs');
   shell.refreshProjectPane();
   assert.deepEqual(reads, ['readme', 'docs']);
+  browserStore.config.pages = [{ path: 'projects/a/one.html' }];
   shell.goProjectTab('pages');
   shell.refreshProjectPane();
   assert.deepEqual(reads, ['readme', 'docs']);
+  browserStore.config.pages = [];
+  shell.refreshProjectPane();
+  assert.deepEqual(reads, ['readme', 'docs', 'readme'], 'with no page to show, Pages is the Overview');
   // App exists only where a landing is declared; asked of another workspace it draws the Overview.
   shell.goProject('projects/plain', 'app');
   assert.equal(shell.projectPane, 'overview');
@@ -509,7 +513,7 @@ test('a route into the project\'s landing is a card that opens the App tab there
   assert.equal(new URLSearchParams(shell.projectAppHref('view=submittal').split('?')[1]).get('item'), 'view=submittal');
 
   shell.openProjectApp('');
-  assert.equal(shell.projectLandingUrl, '../pages/toss-render.html#gh=mehrlander/home:' + APP, 'the App button is the app\'s front');
+  assert.equal(shell.projectLandingUrl, '../pages/toss-render.html#gh=mehrlander/home:' + APP, 'the App tab is the app\'s front');
   assert.equal(shell.deepLinkParams(new URLSearchParams()).get('item'), null);
 
   shell.goProject('projects/budget-drs', 'app', 'view=submittal');
@@ -534,7 +538,7 @@ test('a route card takes a plain click in place and leaves a modified one to its
   assert.equal(prevented, 1);
   const { press } = await drawPart(PROJECT, made);
   await press('[data-project-route]');
-  assert.deepEqual(opened, ['view=a', 'view=card'], 'the card\'s face opens its route');
+  assert.deepEqual(opened, ['view=a', 'view=card'], 'the card opens its route');
 });
 
 test('the repo Pages gallery gives a page query its own tile, and never defaults an app to live', async () => {
@@ -639,7 +643,7 @@ test('a doc opens in the reader beside the tree, and its path rides as &item=', 
   assert.equal(shell.deepLinkParams(new URLSearchParams()).get('item'), null);
 });
 
-test('Docs nests the listing into a tree, counts rolled up, the first level open', () => {
+test('Docs nests the listing into a tree, counts rolled up, folders first and closed', () => {
   const { shell } = makeShell();
   const f = (rel) => ({ rel, name: rel.split('/').pop() });
   shell.projectDocs = [
@@ -650,13 +654,14 @@ test('Docs nests the listing into a tree, counts rolled up, the first level open
   ];
   const show = () => shell.projectDocsRows.map(r => '  '.repeat(r.depth)
     + (r.kind === 'dir' ? r.name + '/ ' + r.n + (r.open ? '' : ' (closed)') : r.name));
-  assert.deepEqual(show(), ['README.md', 'app/ 3', '  README.md', '  view/ 2 (closed)', 'docs/ 1', '  x.md']);
+  assert.deepEqual(show(), ['app/ 3 (closed)', 'docs/ 1 (closed)', 'README.md'], 'folders lead, closed, with their counts');
+  shell.toggleProjectDocsDir('app', false);
   const view = shell.projectDocsRows.find(r => r.dir === 'app/view');
   shell.toggleProjectDocsDir(view.dir, view.open);
-  assert.deepEqual(show().slice(3, 6), ['  view/ 2', '    a.md', '    b.md'], 'a tap opens a folder and it stays open');
+  assert.deepEqual(show(), ['app/ 3', '  view/ 2', '    a.md', '    b.md', '  README.md', 'docs/ 1 (closed)', 'README.md'], 'a tap opens a folder and it stays open');
   const app = shell.projectDocsRows.find(r => r.dir === 'app');
   shell.toggleProjectDocsDir(app.dir, app.open);
-  assert.deepEqual(show(), ['README.md', 'app/ 3 (closed)', 'docs/ 1', '  x.md']);
+  assert.deepEqual(show(), ['app/ 3 (closed)', 'docs/ 1 (closed)', 'README.md']);
   shell.projectDocsQ = 'b.md';
   assert.deepEqual(show(), ['app/ 1', '  view/ 1', '    b.md'], 'a filter opens every folder holding a match');
 });
@@ -704,10 +709,10 @@ test('every tab and mode of the project pane can be pressed, and draws what it n
     pages: [{ path: 'projects/a/one.html', title: 'One' }],
   }, (s) => { s.view = 'project'; s.projectPath = 'projects/a'; });
   const { shell } = made;
-  const { app, args, $, $$, seen, press } = await drawPart(PROJECT, made);
+  const { app, args, store, $, $$, seen, press } = await drawPart(PROJECT, made);
   const tab = (name) => seen('[role=tab]').find((b) => b.textContent.trim().startsWith(name));
   const tabs = () => named(seen('[role=tab]')).map((name) => name.replace(/ \d+$/, ''));
-  assert.deepEqual(tabs(), ['Overview', 'Outpost', 'Pages', 'Files']);
+  assert.deepEqual(tabs(), ['App', 'Overview', 'Outpost', 'Pages', 'Files']);
   assert.equal(seen('[data-project-switch] img')[0].getAttribute('src'), 'data:me/home:a.svg', 'the mark is the project\'s icon');
 
   await press(tab('Outpost'));
@@ -722,11 +727,11 @@ test('every tab and mode of the project pane can be pressed, and draws what it n
   await press(tab('Overview'));
   assert.equal(shell.projectPane, 'overview');
 
-  // The App button opens the landing at its front, unless the app takes the window.
+  // The App tab opens the landing at its front, unless the app takes the window.
   app.projectAppRoute = 'view=x';
   await press('[data-project-app]');
   assert.equal(shell.projectAppRoute, '');
-  assert.equal($('[data-project-app]').getAttribute('aria-pressed'), 'true');
+  assert.equal($('[data-project-app]').getAttribute('aria-selected'), 'true');
   assert.equal($('iframe[data-pattern=host]').getAttribute('src'), shell.projectLandingUrl);
   app.fullAppKeys = ['me/home:' + landing];
   await drawn();
@@ -739,18 +744,28 @@ test('every tab and mode of the project pane can be pressed, and draws what it n
   await drawn();
   const articles = () => $$('[data-part=detail] article').filter((a) => a.style.display !== 'none').map((a) => a.textContent);
   assert.deepEqual(articles(), ['The curated lead']);
-  await press(seen('[data-part=item]').find((b) => b.textContent.trim() === 'x.md'));
+  await press(seen('[data-part=item]').find((b) => b.textContent.trim() === 'x'));
   assert.equal(shell.projectDocSel, 'x.md');
   app.texts.doc = { html: '<p>The doc itself</p>' };
   await drawn();
   assert.deepEqual(articles(), ['The doc itself']);
 
-  // No outpost and no landing: neither control. No pages: the tab stays, disabled.
-  app.goProject('projects/b');
+  // No outpost, no landing and no pages: none of the three tabs, and an address
+  // that names Pages draws the Overview.
+  app.goProject('projects/b', 'pages');
   await drawn();
-  assert.deepEqual(tabs(), ['Overview', 'Pages', 'Files']);
-  assert.equal(tab('Pages').disabled, true);
+  assert.deepEqual(tabs(), ['Overview', 'Files']);
+  assert.equal(tab('Overview').getAttribute('aria-selected'), 'true');
   assert.equal($('[data-project-app]'), null);
+
+  // Where the catalog names one route of the app for the project, the App tab opens
+  // that, and Pages, which would hold the same one door, is not shown.
+  store.config.pages = [{ path: landing, query: 'view=a', project: 'projects/a', title: 'Alpha' }];
+  app.goProject('projects/a');
+  await drawn();
+  assert.deepEqual(tabs(), ['App', 'Overview', 'Outpost', 'Files']);
+  await press('[data-project-app]');
+  assert.equal(shell.projectAppRoute, 'view=a');
 });
 
 test('repoProjects carries a project\'s icon root-relative, with or without a landing', () => {
