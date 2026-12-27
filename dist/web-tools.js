@@ -53210,12 +53210,9 @@ const PART_SEAT = (...at) => window.partSeat(PROGRAM_PARTS, ...at);\n\
 const TAB_SEAT = (tab) => `<div class=\"contents\" x-show=\"tabOf(p) === '${tab}'\">${PART_SEAT(tab, tab, `openPart('${tab}')`)}</div>`;\n\
 \n\
 document.addEventListener('alpine:init', function() {\n\
-  const HUB = 'mehrlander/web-tools', { HOME, dayKey } = window.Programs;\n\
+  const { HOME, dayKey } = window.Programs;\n\
  \n\
   const WHERE = 'alpineComponents/program.js';\n\
- \n\
-\n\
-  const PROGRAM_PUBLIC_PATHS = 8;\n\
 \n\
 \n\
  \n\
@@ -53469,7 +53466,7 @@ document.addEventListener('alpine:init', function() {\n\
                 ${TAB_SEAT('measures')}\n\
                 <section x-show=\"tabOf(p) === 'changes'\" role=\"tabpanel\" class=\"flex flex-col gap-2 min-w-0 pb-8\" data-at=\"program-changes\" data-program-commits>\n\
                   <span x-show=\"commitsOf(p).read < p.watches.length\" class=\"text-xs tabular-nums text-base-content/40\"\n\
-                        :data-title-tip=\"commitsOf(p).left?.tip || 'Signed in, every watched path is read'\"\n\
+                        :data-title-tip=\"commitsOf(p).left?.tip || ''\"\n\
                         x-text=\"'From ' + commitsOf(p).read + ' of ' + p.watches.length + ' paths'\"></span>\n\
                   <p x-show=\"!p.watches.length\" class=\"text-base text-base-content/50\">Watches no paths yet.</p>\n\
                   <p x-show=\"railState(p) === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
@@ -53924,12 +53921,11 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
-\n\
-\n\
+ \n\
       commitsOf(p){ return this.commits[p.key] || { state: 'loading', rows: [], read: p.watches.length }; },\n\
       loadCommits(p){\n\
         if (!p.watches.length) return;\n\
-        const paths = this.hasToken() ? p.watches : p.watches.slice(0, PROGRAM_PUBLIC_PATHS);\n\
+        const paths = p.watches;\n\
         return keep(this.commits, p.key, 'path history', 'The list of changes of ' + p.label, async () => {\n\
           const bySha = new Map(), by = new Map();\n\
           for (const w of paths) by.set(w.repo, [...(by.get(w.repo) || []), w.path]);\n\
@@ -53975,15 +53971,13 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
- \n\
 \n\
       activityOf(p){ return this.activity[p.key] || { state: 'loading', commits: [], read: [], total: 0 }; },\n\
       loadActivity(p){\n\
         const c = this.charterOf(p);\n\
         if (c.state !== 'ok') return;\n\
-        const all = [...new Set(c.areas.flatMap(a => a.docs.map(d => d.path)))];\n\
-        const paths = this.hasToken() ? all : all.slice(0, PROGRAM_PUBLIC_PATHS), none = { commits: [], read: paths, total: all.length };\n\
-        if (!all.length) { this.activity[p.key] ||= { ...none, state: 'ok' }; return; }\n\
+        const paths = [...new Set(c.areas.flatMap(a => a.docs.map(d => d.path)))], none = { commits: [], read: paths, total: paths.length };\n\
+        if (!paths.length) { this.activity[p.key] ||= { ...none, state: 'ok' }; return; }\n\
         const since = window.Programs.heatStart(Date.now(), PROGRAM_HEAT_WEEKS).toISOString();\n\
         return keep(this.activity, p.key, 'area activity', 'The activity of the plots of ' + p.label, async () => {\n\
           const bySha = new Map(), unread = await this.pathCommits(bySha, 'heat', p.repo, p.ref || 'main', paths, '&since=' + encodeURIComponent(since) + '&per_page=100');\n\
@@ -54195,7 +54189,7 @@ document.addEventListener('alpine:init', function() {\n\
         };\n\
       },\n\
     };\n\
-    return window.viewParts(own, WHERE, PROGRAM_PARTS, { HUB, PROGRAM_HEAT_WEEKS, RAIL_STEP, pc, wash, PART_SEAT, job, keep, memoPanel, dayWords, textOf, charterText });\n\
+    return window.viewParts(own, WHERE, PROGRAM_PARTS, { PROGRAM_HEAT_WEEKS, RAIL_STEP, pc, wash, PART_SEAT, job, keep, memoPanel, dayWords, textOf, charterText });\n\
   });\n\
 });\n\
 ",
@@ -152735,7 +152729,6 @@ window.ProgramMeasures = {\n\
                             <span x-html=\"measureMeans(p, m)\"></span></p>\n\
                         </div>\n\
                         <p x-show=\"measureState(m) === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
-                        <p x-show=\"measureState(m) === 'locked'\" class=\"text-base text-base-content/50\">Sign in to read it.</p>\n\
                         <p x-show=\"measureState(m) === 'missing'\" class=\"text-base text-base-content/50\">\n\
                           Not written yet at <span class=\"font-mono text-sm\" x-text=\"m\"></span></p>\n\
                         <p x-show=\"measureState(m) === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"measureData[m]?.err\"></p>\n\
@@ -152885,7 +152878,7 @@ window.ProgramMeasures = {\n\
                 </template>`,\n\
     };\n\
   },\n\
-  members({ HUB, keep }) {\n\
+  members({ keep }) {\n\
     const { weekOf, weekRange, weekParts, weekLabel } = window.MapUi;\n\
 \n\
  \n\
@@ -152954,7 +152947,6 @@ window.ProgramMeasures = {\n\
         for (const m of p.measures) {\n\
           const at = window.RepoAddress.parse(m);\n\
           if (!at) this.measureData[m] ||= { state: 'error', err: 'Not an owner/repo@ref:path address' };\n\
-          else if (!this.hasToken() && at.repo !== HUB) this.measureData[m] ||= { state: 'locked' };\n\
           else keep(this.measureData, m, 'measures', 'The measure ' + this.measureName(m),\n\
             async () => ({ data: JSON.parse((await this.ghAt(at.repo, at.ref).get(at.path, window.GH.FRESH)).text) }), { absent: 'missing' });\n\
         }\n\
@@ -153249,7 +153241,6 @@ window.ProgramPlots = {\n\
 \n\
     const panelState = expr => `\n\
                                   <p x-show=\"${expr} === 'loading'\" class=\"text-sm text-base-content/40\">Loading…</p>\n\
-                                  <p x-show=\"${expr} === 'locked'\" class=\"text-sm text-base-content/50\">Sign in to read it.</p>\n\
                                   <p x-show=\"${expr} === 'missing'\" class=\"text-sm text-base-content/50\">Not there at this revision.</p>\n\
                                   <p x-show=\"${expr} === 'error'\" class=\"text-sm text-error\">Could not read it.</p>`;\n\
  \n\
@@ -153281,7 +153272,7 @@ window.ProgramPlots = {\n\
 \n\
 \n\
                     <span x-show=\"activityOf(p).total && activityOf(p).read.length < activityOf(p).total\"\n\
-                          class=\"self-end px-1 text-xs tabular-nums text-base-content/45\" :data-title-tip=\"activityOf(p).left?.tip || 'Signed in, every linked path is read'\" data-program-areas-read\n\
+                          class=\"self-end px-1 text-xs tabular-nums text-base-content/45\" :data-title-tip=\"activityOf(p).left?.tip || ''\" data-program-areas-read\n\
                           x-text=\"'From ' + activityOf(p).read.length + ' of ' + activityOf(p).total + ' paths'\"></span>\n\
 \n\
 \n\
@@ -153659,7 +153650,7 @@ window.ProgramPlots = {\n\
                 </div>`,\n\
     };\n\
   },\n\
-  members({ HUB, PROGRAM_HEAT_WEEKS, RAIL_STEP, keep, memoPanel, dayWords, textOf }) {\n\
+  members({ PROGRAM_HEAT_WEEKS, RAIL_STEP, keep, memoPanel, dayWords, textOf }) {\n\
  \n\
  \n\
     const TILE_WEEKS = 26;\n\
@@ -153700,9 +153691,8 @@ window.ProgramPlots = {\n\
       briefMd(p){ return window.Programs.briefMd(p.label, this.briefOf(p).brief, this.briefNames(p), r => this.briefUrl(p, r)); },\n\
       copyBrief(p){ this.copy(this.briefMd(p), 'brief'); },\n\
 \n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
       areaState(p, a){\n\
         const act = this.activityOf(p);\n\
         if (!a.docs.length) return 'none';\n\
@@ -153863,7 +153853,6 @@ window.ProgramPlots = {\n\
       openRepoOf(repo){ if (repo) window.__app?.openPinned?.(repo); },\n\
 \n\
  \n\
- \n\
 \n\
       regTarget(p, path, repo = ''){\n\
         const targetRepo = repo || p.repo;\n\
@@ -153887,13 +153876,8 @@ window.ProgramPlots = {\n\
       },\n\
       readRegistry(p, path, repo = ''){\n\
         const t = this.regTarget(p, path, repo), key = t.repo + '@' + t.ref + ':' + path;\n\
-        if (!this.hasToken() && t.repo !== HUB) { this.registries[key] ||= { state: 'locked', rows: [] }; return; }\n\
-        return keep(this.registries, key, 'registry ' + path.split('/').pop(), 'The registry ' + key, async () => {\n\
-          if (this.hasToken()) return { rows: window.Csv.rows((await this.ghAt(t.repo, t.ref).get(path)).text) };\n\
-          const res = await window.fetch(rawUrl(t, path));\n\
-          if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { status: res.status });\n\
-          return { rows: window.Csv.rows(await res.text()) };\n\
-        }, { none: { rows: [] }, absent: 'missing' });\n\
+        return keep(this.registries, key, 'registry ' + path.split('/').pop(), 'The registry ' + key, async () =>\n\
+          ({ rows: window.Csv.rows((await this.ghAt(t.repo, t.ref).get(path)).text) }), { none: { rows: [] }, absent: 'missing' });\n\
       },\n\
 \n\
 \n\
@@ -153958,7 +153942,6 @@ window.ProgramPlots = {\n\
         const none = state => ({ state, icon, layout: '', items: [], total: 0, of: 0 });\n\
         if (pn.source === 'repos') {\n\
           const shell = window.__app;\n\
-          if (!this.hasToken()) return none('locked');\n\
           const repos = shell?.estateRepos || [];\n\
           return shape('icons', repos.map(r => ({ key: r.repo, label: r.repo.split('/').pop(),\n\
             markHtml: shell.repoMarkHtml?.(r, { cls: 'text-base' }) || '<i class=\"ph-duotone ph-github-logo\"></i>', repo: r.repo })), repos.length);\n\
@@ -153966,7 +153949,7 @@ window.ProgramPlots = {\n\
         if (pn.source === 'research') {\n\
  \n\
           const repo = pn.repo || p.repo, src = this.sources.find(x => x.repo === repo);\n\
-          if (!src) return none(!this.hasToken() ? 'locked' : Object.keys(window.__app?.estateConfigs || {}).length ? 'missing' : 'loading');\n\
+          if (!src) return none(Object.keys(window.__app?.estateConfigs || {}).length ? 'missing' : 'loading');\n\
           const at = { repo, ref: src.ref || 'main' }, all = (Array.isArray(src.config?.research) ? src.config.research : [])\n\
             .filter(e => e && typeof e.path === 'string');\n\
           const items = window.Programs.pick(all, pn.where).map(e => ({ key: e.path, label: e.label || e.path, peek: this.peek(at, e.path),\n\
