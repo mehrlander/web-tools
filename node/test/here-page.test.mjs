@@ -193,16 +193,22 @@ test('a classic token accepted with no repo scope warns that private repos will 
   assert.equal(data.cause, '');
 });
 
-test('a token saved in another tab is checked here, and the failure of the old one goes', async () => {
-  const was = { fetch: window.fetch, ghAuth: window.ghAuth }, asked = [];
-  window.ghAuth = { resolve: () => 'ghp_' + 'n'.repeat(36), meta: () => null };
+test('a token saved here or in another tab is checked without a reload, and Back opens its view in place', async () => {
+  const was = { fetch: window.fetch, ghAuth: window.ghAuth }, asked = [], opened = [], NEW = 'ghp_' + 'n'.repeat(36);
+  let saved = '';
+  const says = () => window.dispatchEvent(new window.Event('web-tools:token-changed'));   // lib/gh-auth.js, for either
+  window.ghAuth = { resolve: () => saved, meta: () => null, looksLikeToken: () => true, save: (t) => { saved = t; says(); return t; } };
   window.fetch = async (url, { headers }) => { asked.push(headers.Authorization); return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ login: 'someone' }) }; };
-  window.__app.authFail = { status: 401, hadToken: true };
+  Object.assign(window.__app, { hereNext: '?view=map', restoreFromUrl: () => opened.push(window.location.search) });
   try {
-    window.dispatchEvent(Object.assign(new window.Event('storage'), { key: 'ghToken', newValue: 'ghp_' + 'n'.repeat(36) }));
+    data.tokenDraft = NEW;
+    data.saveToken();
     await until(() => data.check.state === 'ok', 'the check of the new token');
-    assert.deepEqual([asked, window.__app.authFail, data.justSaved], [['Bearer ghp_' + 'n'.repeat(36)], null, true]);
-  } finally { Object.assign(window, was); window.__app.authFail = null; }
+    assert.deepEqual([asked, data.justSaved, data.tokenDraft], [['Bearer ' + NEW], true, '']);
+    const back = [...window.document.querySelectorAll('a')].find((a) => /^Back to/.test(a.textContent.trim()));
+    back.click();
+    assert.deepEqual(opened, ['?view=map']);
+  } finally { Object.assign(window, was); Object.assign(window.__app, { hereNext: '', restoreFromUrl: undefined }); }
 });
 
 test('mounts with no warnings or errors', () => {

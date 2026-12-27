@@ -18525,7 +18525,7 @@ window.copy.text = (text) => {\n\
 //   declare(id, {     (a view's route key, or page/<name> for pages/<name>.html)\n\
 //     search:  { kind: 'filter'|'find'|'query'|'none', prefix: [...], inline,\n\
 //                title, icon, sub, go(S) },\n\
-//     refresh: [{ label, kind, run, last?, default? }],\n\
+//     refresh: [{ label, kind, run, last?, default?, remounts? }],\n\
 //     model:   { shape, row, key, sources: [{ source, kind, role, on?, cache?, note? }] }\n\
 //              or { default?, tabs: [{ tab, label?, shape, row, key, sources }] },\n\
 //   })\n\
@@ -18584,7 +18584,9 @@ window.copy.text = (text) => {\n\
 // 'recompute' and 'retry' stay with the view. The shortcut takes the first\n\
 // re-read (or the one marked `default`); a view with none leaves the key to\n\
 // the browser. A second press within RELOAD_MS, or Shift with it, is also left\n\
-// to the browser, so a real reload is always one more press away.\n\
+// to the browser, so a real reload is always one more press away. One marked\n\
+// `remounts` mounts its view anew, and what is typed there goes. The app runs the\n\
+// others by itself after a token is saved (tokenSaved, app/index.html).\n\
 //\n\
 // A page outside the app registers the same way. A page that declares before\n\
 // this file has loaded can push [id, entry] pairs onto\n\
