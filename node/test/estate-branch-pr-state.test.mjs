@@ -324,6 +324,7 @@ test('the card badge counts what the chip counts, from one derivation', async ()
   assert.equal(asked, 0, 'a card reads the count and walks no branch');
   data.branchState = state;
   assert.equal(data.branchScopes.find(s => s.key === 'abandoned').count, 2);
+  assert.match(repos.abandonedText('acme/widget'), /^2 abandoned/);
   // A repo with none gets no badge at all, rather than a zero.
   assert.equal(repos.cardAbandoned('acme/other'), 0);
 });
