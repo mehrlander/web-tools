@@ -24,6 +24,6 @@ mehrlander/web-tools-private,data/design/scheduled-tasks.csv,budget-wa-pr-checks
 mehrlander/web-tools-private,data/design/scheduled-tasks.csv,spend-wa-pr-checks,a merge to spend-wa,No LBN in spend-wa,,after the fact,"the next session in the repository, which its start hook tells"
 mehrlander/web-tools-private,data/design/scheduled-tasks.csv,art-of-memory-pr-checks,a merge to art-of-memory,Art of Memory pages,,after the fact,"the next session in the repository, which its start hook tells"
 mehrlander/web-tools-private,data/design/scheduled-tasks.csv,lenovo-inquiries,a change to the records on main,Inquiry records,,after the fact,"the Testing standing session, by a note"
-mehrlander/web-tools-private,data/design/scheduled-tasks.csv,lenovo-workspace,a private pull request that changes them,Workspace tools on Windows,,blocking,the merge waits for a pass
+mehrlander/web-tools-private,data/design/scheduled-tasks.csv,lenovo-workspace,a private pull request that changes them,Workspace tools on Windows,,blocking,a failure holds the merge; a result that has not come does not
 mehrlander/web-tools-private,data/design/scheduled-tasks.csv,vendored-files,a daily run,Vendored copies,,after the fact,nobody named: the Vendored tab shows the result
 mehrlander/web-tools-private,data/design/scheduled-tasks.csv,net-wait,a daily run,Page waits on GitHub,,after the fact,nobody named: a report
