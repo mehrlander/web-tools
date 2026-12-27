@@ -46543,7 +46543,7 @@ function registerMapViews() {\n\
 \n\
 \n\
             <div x-show=\"authedHub && viewRows.length\" data-views-root data-pattern=\"linked-swiper\" data-at=\"view-strip\"\n\
-                 x-effect=\"mapTab === 'views' && !viewsBusy && viewIds && $nextTick(() => viewMount($el))\">\n\
+                 x-effect=\"mapTab === 'views' && viewIds && [viewsBusy] && $nextTick(() => viewMount($el))\">\n\
               <div data-views-list role=\"listbox\" aria-label=\"Views\" data-slot=\"list\" data-part=\"list\">\n\
               <template x-for=\"s in viewStops\" :key=\"s.stop\">\n\
                 <div role=\"group\" :aria-label=\"s.stop\">\n\
@@ -46666,7 +46666,7 @@ function registerMapViews() {\n\
       },\n\
       viewMount(root){\n\
         const rows = () => this.viewStops.flatMap(s => s.rows);\n\
-        return this.strip(root, { sel: 'viewSel', rows, id: r => r.key, name: r => ({ title: r.label }), card: r => this.viewCard(r),\n\
+        return this.strip(root, { sel: 'viewSel', rows, later: this.viewsBusy, id: r => r.key, name: r => ({ title: r.label }), card: r => this.viewCard(r),\n\
           drawn: el => { for (const b of el.querySelectorAll('[data-view-open]')) b.onclick = () => this.openAppView(rows().find(r => r.key === b.dataset.viewOpen)); },\n\
           noun: 'view', splitter: 'map-views', listMax: 'max-h-[min(38dvh,18rem)]' });\n\
       },\n\
@@ -48644,6 +48644,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
  \n\
 \n\
+ \n\
+\n\
 \n\
  \n\
  \n\
@@ -48665,6 +48667,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
             if (row) early.set(root, row.dataset.row);\n\
           });\n\
         }\n\
+        if (o.later) return;\n\
         await new Promise(requestAnimationFrame);\n\
         if (!root.getClientRects().length || !rows().length) return;\n\
         if (!find(this[o.sel])) this[o.sel] = id(rows()[0]);\n\
