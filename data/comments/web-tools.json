@@ -67700,7 +67700,8 @@
 "",
 "A HIDDEN TARGET IS REVEALED BY ITS REGION. A hidden ancestor carrying",
 "data-at-open=\"<anchor>\" names the control that shows it, so a link into a",
-"closed tab opens the tab first. Regions open outermost first, each opener",
+"closed tab opens the tab first. A region laid out beyond the window's left",
+"or right edge, such as a closed sidebar, is opened the same way. Regions open outermost first, each opener",
 "clicked once, since a second click on a toggle closes what the first opened.",
 "A target that still resolves to nothing visible says so on screen: a miss",
 "is an answer to \"did this land\", and silence is not.",
@@ -134945,6 +134946,11 @@
 "Estate view's file and not in the app's page, whatever it is called today."
 ],[],[]],
 
+["comment",[
+"Seven stored walkthroughs had one: a target under `show`, `sel` or `find`,",
+"so the reader got the note with nothing marked."
+],[],[]],
+
 ["comment","docs/components.csv is written on main, so a branch's own component is not in it.",["docs/components.csv"],[]],
 
 ["comment","The fixture lives outside the site, so name it the way make was given it.",[],[]],
@@ -140423,8 +140429,8 @@
 ],["docs/upstream-skills.csv"],[]],
 
 ["comment",[
-"Skills a plugin skill may name because the platform supplies them, not this",
-"plugin. Each entry says where it comes from."
+"Skills a plugin skill may name because the platform or another repository",
+"supplies them, not this plugin. Each entry says where it comes from."
 ],[],[]],
 
 ["comment","A link to a folder or file at a ref: github.com/<owner>/<repo>/tree|blob/<ref>/<path>.",[],[]]
@@ -178720,6 +178726,11 @@
 ],[],[]],
 
 ["docstring","The steps a save is given: JSON from a file, or stdin for '-' or none.",[],[]],
+
+["comment",[
+"What a stored step may hold. The kit ignores any other key, so a target written",
+"as `show` drew the note with nothing marked, and the test passed it as a note."
+],[],[]],
 
 ["comment",[
 "A helper invoked by absolute path may belong to a different worktree.",
