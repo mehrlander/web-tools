@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "267c0df43e66b6a8e692a5c9c9708c28b43b17db",
-    "head_sha": "267c0df43e66b6a8e692a5c9c9708c28b43b17db",
+    "checkout_sha": "5ed14732c699cd970d733aa6b1dd29cd36530f14",
+    "head_sha": "5ed14732c699cd970d733aa6b1dd29cd36530f14",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-27T05:50:38.130Z",
+  "finished_at": "2026-12-27T06:00:05.972Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -22220,9 +22220,17 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        "lib/alpineComponents/fab.js",
+        "lib/gh-api.js",
+        "lib/gh-fetch.js",
         "node/repo-root.mjs",
+        "node/test/at-end.mjs",
+        "node/test/bootstrap.mjs",
         "node/test/doc-route.test.mjs",
-        "node/test/scratch-git.mjs"
+        "node/test/fab-source.mjs",
+        "node/test/fake-browser.mjs",
+        "node/test/scratch-git.mjs",
+        "skills/hooks/doc-route.py"
       ],
       "directories": [],
       "missing": [],
@@ -37951,7 +37959,8 @@
       "directories": [],
       "missing": [],
       "opaque": [
-        "subprocess:execFileSync"
+        "subprocess:execFileSync",
+        "subprocess:spawnSync"
       ]
     },
     {
@@ -59505,6 +59514,7 @@
         "node/test/fake-browser.mjs",
         "node/test/fake-gh.mjs",
         "node/test/propositions.test.mjs",
+        "node/test/python.mjs",
         "node/test/scratch-git.mjs",
         "node/workspace-paths.mjs"
       ],
