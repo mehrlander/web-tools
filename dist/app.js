@@ -90930,9 +90930,10 @@ return (async () => {\n\
       fetched++; calls++;\n\
       let words = null;\n\
       try { words = countWords((await gh.get(d.path, { ref: headSha })).text); }\n\
-      catch (e) { unread++; why ||= d.path + ': ' + (e?.message || e); }\n\
+      catch (e) { unread++; why ||= String(e?.message || e); }\n\
       docs.push({ path: d.path, blob: b12, words });\n\
     }\n\
+ \n\
     if (unread) console.warn(`Doc index: ${repo}: ${unread} not read, left for the next run. ${why}`);\n\
     return { sha: headSha, at: new Date().toISOString(), truncated, calls, ...encode(docs), ...(authorship ? { authorship } : {}) };\n\
   }\n\

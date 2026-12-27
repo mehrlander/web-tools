@@ -91,7 +91,8 @@ test('a document that did not read stays pending, the log says why, and a cut li
   let first;
   try { first = await D.crawlRepo('o/r', 'main', r); } finally { console.warn = was; }
   assert.equal(first.pending, 1);
-  assert.match(warned.join(), /o\/r: 1 not read, left for the next run\. b\.md: .*403/);
+  assert.match(warned.join(), /o\/r: 1 not read, left for the next run\. .*403/);
+  assert.doesNotMatch(warned.join(), /b\.md/, 'the crawl prints this in a public log, and the path can be private');
   r.files['b.md'] = 'y y';
   const next = await D.crawlRepo('o/r', 'main', { ...r, prev: { ...first, truncated: true } });
   assert.deepEqual([next.pending, next.words, next.truncated], [0, 3, true]);
