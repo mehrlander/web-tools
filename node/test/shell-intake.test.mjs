@@ -289,7 +289,7 @@ test('a retired New tab choice is no target, and its drop takes the page default
 test('a link dropped on the disc opens the reception card and nothing else', async () => {
   const { shell, calls, fire, pushed } = linked();
   const got = [];
-  shell._fabData = () => ({ receiveDrop: (d) => got.push(d), deliverDrop: () => false });
+  shell._fabData = () => ({ receiveDrop: (d) => got.push(d) });
   const url = 'https://github.com/mehrlander/web-tools/pull/12';
   await fire('drop', linkEvt(url, 'info'));
   assert.deepEqual(pushed, [], 'no route yet');
@@ -358,20 +358,6 @@ test('Go on a session with no record shows it unpublished, not an error', async 
   assert.equal(got.length, 1);
   assert.equal(got[0].lookup.state, 'missing');
   assert.equal(got[0].lookup.link, 'https://claude.ai/code/session_01Unknown');
-});
-
-test('a link dropped on a page\'s ear goes to that page, and an unknown one takes the page default', async () => {
-  const { shell, calls, fire, pushed } = linked();
-  const handed = [];
-  shell._fabData = () => ({ deliverDrop: (id, d) => { handed.push([id, d.uri]); return id === 'pin'; } });
-  assert.equal(shell.fabDropChoice(fabAt('page:pin')), 'page:pin');
-  assert.equal(shell.fabDropChoice(fabAt('page:bad id')), null);
-  await fire('drop', linkEvt('https://example.com/a', 'page:pin'));
-  assert.deepEqual(handed, [['pin', 'https://example.com/a']]);
-  assert.deepEqual(pushed, []);
-  assert.equal(calls.length, 0);
-  await fire('drop', linkEvt('https://example.com/a', 'page:gone'));
-  assert.ok(calls.some(c => c.kind === 'takeDrop'), 'a page no longer listening: staged');
 });
 
 // THE DOCK PADS (dropPads): two 112 by 80 pads, Dock below centred just

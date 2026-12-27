@@ -14621,84 +14621,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 const TAPPABLE = 'button, a';\n\
 \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-const DROP_BUTTONS_ASK = 'web-tools:drop-buttons?';\n\
-const DROP_BUTTONS = 'web-tools:drop-buttons';\n\
-const DROP_BUTTON = 'web-tools:drop-button';\n\
-const DROP_BUILTIN = ['info', 'go', 'open', 'stage'];\n\
-const cleanDropButtons = (list) => {\n\
-  const seen = new Set(DROP_BUILTIN);\n\
-  return (Array.isArray(list) ? list : []).map(b => ({\n\
-    id: String(b?.id ?? '').trim(),\n\
-    label: String(b?.label ?? '').trim().slice(0, 80),\n\
-    icon: /^ph-[a-z0-9-]+$/.test(String(b?.icon ?? '')) ? b.icon : 'ph-lightning',\n\
-  })).filter(b => /^[\\w.-]{1,40}$/.test(b.id) && b.label && !seen.has(b.id) && seen.add(b.id));\n\
-};\n\
-\n\
-const dropButtonsIn = (win) => {\n\
-  const out = [];\n\
-  try {\n\
-    win.document.querySelectorAll('[data-drop-button]').forEach(el => {\n\
-      try { out.push(JSON.parse(el.getAttribute('data-drop-button'))); } catch (e) {   }\n\
-    });\n\
-  } catch (e) {}\n\
-  try {\n\
-    const detail = { buttons: [] };\n\
-    win.dispatchEvent(new win.CustomEvent(DROP_BUTTONS, { detail }));\n\
-    out.push(...detail.buttons);\n\
-  } catch (e) {}\n\
-  return cleanDropButtons(out);\n\
-};\n\
- \n\
- \n\
-\n\
-const wireDropButtonFrame = (win) => {\n\
-  let asker = null;\n\
-  try { if (win.top === win || win.__dropButtonsWired) return; } catch (e) { return; }\n\
-  win.__dropButtonsWired = true;\n\
-  win.addEventListener('message', (e) => {\n\
-    const d = e.data;\n\
-    if (!d || typeof d !== 'object' || !e.source) return;\n\
-    if (d.type === DROP_BUTTONS_ASK) {\n\
-      asker = { win: e.source, origin: e.origin };\n\
-      const buttons = dropButtonsIn(win);\n\
-      if (buttons.length) try { e.source.postMessage({ type: DROP_BUTTONS, buttons }, e.origin === 'null' ? '*' : e.origin); } catch (err) {}\n\
-      return;\n\
-    }\n\
-    if (d.type === DROP_BUTTON && asker && e.source === asker.win && e.origin === asker.origin)\n\
-      win.dispatchEvent(new win.CustomEvent(DROP_BUTTON, { detail: { id: String(d.id || ''), uri: String(d.uri || ''), text: String(d.text || '') } }));\n\
-  });\n\
-};\n\
-wireDropButtonFrame(window);\n\
-\n\
-window.FabDropButtons = { cleanDropButtons, dropButtonsIn, wireDropButtonFrame, DROP_BUTTONS_ASK, DROP_BUTTONS, DROP_BUTTON };\n\
  \n\
 \n\
 \n\
@@ -14885,10 +14807,9 @@ const FAB_KITS = {\n\
     opens: { openRadial: 'over', startWalk: 'over' } },\n\
   drop: { path: 'kits/fab-drop.js', ns: 'FabDrop', needs: ['ring'],\n\
     doors: [\n\
-      '_askDropButtons', 'readDropDir', 'openDropWheel', 'deliverDrop',\n\
-      'dropCardDo', 'riseFloor', 'floorCaught',\n\
+      'readDropDir', 'openDropWheel', 'dropCardDo', 'riseFloor', 'floorCaught',\n\
     ],\n\
-    rests: ['_dropButtonsHeard', 'dropLeave', 'floorSink', 'floorRelease'],\n\
+    rests: ['dropLeave', 'floorSink', 'floorRelease'],\n\
     opens: { takeLinkDrop: '', receiveDrop: '' } },\n\
   stage: { path: 'kits/fab-stage.js', ns: 'FabStage', needs: ['drop', 'links'],\n\
     doors: ['stageOpenView'],\n\
@@ -15322,9 +15243,6 @@ const registerFab = function() {\n\
  \n\
 \n\
       opened: false,\n\
- \n\
-\n\
-      pageMenu: [],\n\
 \n\
 \n\
       walkChoice: false,\n\
@@ -15577,7 +15495,7 @@ const registerFab = function() {\n\
  \n\
         on(window, 'web-tools:link-drag', (e) => {\n\
           const was = this.linkDrop, centred = this.dropCentred, aim = this.dropAim;\n\
-          if (e.detail?.active && !was) { this._radialRecede(); if (e.detail?.stay) this.dropShift = null; else this._readDropShift(); this._askDropButtons(); }\n\
+          if (e.detail?.active && !was) { this._radialRecede(); if (e.detail?.stay) this.dropShift = null; else this._readDropShift(); }\n\
           this.linkDrop = !!e.detail?.active;\n\
           this.linkQuiet = !!e.detail?.quiet;\n\
           if (this.linkDrop && !was) this.readDropDir();\n\
@@ -15585,7 +15503,6 @@ const registerFab = function() {\n\
           if (!this.linkDrop && was) this._radialReturn(!!aim);\n\
           if (centred !== this.dropCentred) this._glideDrop();\n\
         });\n\
-        on(window, 'message', (e) => this._dropButtonsHeard(e));\n\
         this._linkAwait(window);\n\
         document.querySelectorAll('iframe').forEach(f => this._linkAwait(f.contentWindow));\n\
 \n\
@@ -111748,7 +111665,6 @@ window.FabDrawer = {\n\
 ",
   "lib/kits/fab-drop.js": " \n\
  \n\
-\n\
  \n\
  \n\
 \n\
@@ -111757,23 +111673,9 @@ window.FabDrawer = {\n\
 \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-const framesUnder = (win, out = []) => {\n\
-  try {\n\
-    for (let i = 0; i < win.frames.length; i++) { const f = win.frames[i]; out.push(f); framesUnder(f, out); }\n\
-  } catch (e) {}\n\
-  return out;\n\
-};\n\
- \n\
- \n\
-const DROP_SOURCES = new Map();\n\
 \n\
 window.FabDrop = {\n\
   seats: () => ({ ears: `\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -111881,7 +111783,6 @@ window.FabDrop = {\n\
   },\n\
   left() { this.receptionUnwire(); },\n\
   members() {\n\
-    const { DROP_BUTTONS_ASK, DROP_BUTTONS, DROP_BUTTON, cleanDropButtons, dropButtonsIn } = window.FabDropButtons;\n\
     const radialOffset = window.FabRing.radialOffset;\n\
     return {\n\
       _floorRiseT: 0, _floorCaught: false,\n\
@@ -111916,26 +111817,13 @@ window.FabDrop = {\n\
       },\n\
 \n\
 \n\
-\n\
  \n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
-      DROP_R: 104, DROP_HALF: 40, DROP_STEP: 56, DROP_CHORD: 96,\n\
-      get dropSpread() {\n\
-        const n = 2 + this.dropExtras.length;\n\
-        const step = Math.min(this.DROP_STEP, this.dropCentred ? 360 / n : 90 / (n - 1));\n\
-        return { step, r: Math.max(this.DROP_R, Math.ceil(this.DROP_CHORD / 2 / Math.sin(step * Math.PI / 360))) };\n\
-      },\n\
+      DROP_R: 104, DROP_HALF: 40, DROP_STEP: 56,\n\
 \n\
  \n\
       dropDir: { x: -1, y: -1 },\n\
-\n\
-\n\
-      dropExtras: [],\n\
 \n\
 \n\
 \n\
@@ -111978,11 +111866,9 @@ window.FabDrop = {\n\
         const ears = [\n\
           { key: 'go', label: 'Go', title: 'Go: a Web Tools link opens in the app, any other link stages', icon: 'ph-arrow-square-in' },\n\
           { key: 'open', label: 'Open', title: 'Open: leave the app for the link itself', icon: 'ph-arrow-square-out' },\n\
-          ...this.dropExtras.map(b => ({ key: 'page:' + b.id, label: b.label, title: b.label, icon: b.icon })),\n\
         ];\n\
-        const { step, r } = this.dropSpread;\n\
         return ears.map((g, i) => {\n\
-          const at = radialOffset(axis + (i - (ears.length - 1) / 2) * step, r);\n\
+          const at = radialOffset(axis + (i - (ears.length - 1) / 2) * this.DROP_STEP, this.DROP_R);\n\
  \n\
  \n\
 \n\
@@ -112001,32 +111887,11 @@ window.FabDrop = {\n\
 \n\
 \n\
       get dropBackdropStyle() {\n\
-        const r = this.dropSpread.r + this.DROP_HALF * 1.1 + 12, k = this.dropKeep;\n\
+        const r = this.DROP_R + this.DROP_HALF * 1.1 + 12, k = this.dropKeep;\n\
         const at = (v) => Math.max(0, Math.round(v)) + 'px';\n\
         return { left: -r + 'px', top: -r + 'px', width: 2 * r + 'px', height: 2 * r + 'px',\n\
           clipPath: `inset(${at(r + k.t)} ${at(r - k.r)} ${at(r - k.b)} ${at(r + k.l)})` };\n\
       },\n\
- \n\
-\n\
- \n\
- \n\
-      _askDropButtons() {\n\
-        DROP_SOURCES.clear();\n\
-        this.dropExtras = [];\n\
-        this._addDropButtons(dropButtonsIn(window), { win: window, origin: '' });\n\
-        for (const f of framesUnder(window)) try { f.postMessage({ type: DROP_BUTTONS_ASK }, '*'); } catch (e) {}\n\
-      },\n\
-      _addDropButtons(list, src) {\n\
-        const add = cleanDropButtons(list).filter(b => !DROP_SOURCES.has(b.id)).slice(0, Math.max(0, 4 - this.dropExtras.length));\n\
-        add.forEach(b => DROP_SOURCES.set(b.id, src));\n\
-        if (add.length) this.dropExtras = [...this.dropExtras, ...add];\n\
-      },\n\
-      _dropButtonsHeard(e) {\n\
-        const d = e.data;\n\
-        if (!this.linkDrop || !d || d.type !== DROP_BUTTONS || !e.source) return;\n\
-        if (!framesUnder(window).includes(e.source)) return;\n\
-        this._addDropButtons(d.buttons, { win: e.source, origin: e.origin });\n\
-      },\n\
 \n\
  \n\
 \n\
@@ -112038,7 +111903,6 @@ window.FabDrop = {\n\
 \n\
 \n\
 \n\
- \n\
  \n\
  \n\
 \n\
@@ -112052,7 +111916,7 @@ window.FabDrop = {\n\
         const r = { kind: 'other', repo: '', ref: '', path: '', pr: '', opens: 'the Stage', ...(reading || {}) };\n\
         const pending = !!lookup && typeof lookup.then === 'function';\n\
         const refPending = !!referent && typeof referent.then === 'function';\n\
-        this.dropCard = { uri: String(uri), text: String(text), reading: r, buttons: this.dropExtras.map(b => ({ ...b })),\n\
+        this.dropCard = { uri: String(uri), text: String(text), reading: r,\n\
           lookup: pending ? { state: 'pending' } : (lookup || { state: 'none' }),\n\
           ref: (!refPending && referent) || this.dropSketch(String(uri || text), r), refPending, imgFailed: false };\n\
         const card = this.dropCard;\n\
@@ -112176,26 +112040,10 @@ window.FabDrop = {\n\
         const card = this.dropCard;\n\
         if (!card) return;\n\
         this.dropCardClose();\n\
-        if (how.startsWith('page:')) {\n\
-          if (!this.deliverDrop(how.slice(5), card)) Alpine.store('toast')?.('warning', 'That page is no longer listening for drops', 'alert-warning', 4000);\n\
-          return;\n\
-        }\n\
         if (typeof window.__app?.takeDropped === 'function') await window.__app.takeDropped(card, how);\n\
         else await this.takeLinkDrop(card, how);\n\
       },\n\
       dropCardClose() { this.dropCard = null; },\n\
- \n\
-\n\
-      deliverDrop(id, drop = {}) {\n\
-        const src = DROP_SOURCES.get(id);\n\
-        if (!src) return false;\n\
-        const detail = { id, uri: String(drop.uri || ''), text: String(drop.text || '') };\n\
-        try {\n\
-          if (src.win === window) window.dispatchEvent(new CustomEvent(DROP_BUTTON, { detail }));\n\
-          else src.win.postMessage({ type: DROP_BUTTON, ...detail }, src.origin && src.origin !== 'null' ? src.origin : '*');\n\
-          return true;\n\
-        } catch (e) { return false; }\n\
-      },\n\
  \n\
  \n\
  \n\
@@ -112265,10 +112113,6 @@ window.FabDrop = {\n\
  \n\
       async takeLinkDrop({ uri = '', text = '' } = {}, how = 'go') {\n\
         const toast = Alpine.store('toast');\n\
-        if (how.startsWith('page:')) {\n\
-          if (!this.deliverDrop(how.slice(5), { uri, text })) toast?.('warning', 'That page is no longer listening for drops', 'alert-warning', 4000);\n\
-          return;\n\
-        }\n\
         const link = uri || text;\n\
         if (!link) return;\n\
         if (how === 'open') {\n\
@@ -119564,7 +119408,6 @@ window.FabRefs = {\n\
 \n\
 \n\
 \n\
-\n\
  \n\
 \n\
  \n\
@@ -119746,7 +119589,7 @@ window.FabRing = {\n\
  \n\
  \n\
 \n\
- \n\
+\n\
 \n\
       toggleHeader() {\n\
         const t = this._headerToggle();\n\
@@ -119794,51 +119637,6 @@ window.FabRing = {\n\
         }\n\
         scan(document, Alpine, 'shell');\n\
       },\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-      readPageMenu() {\n\
-        const rows = [];\n\
-        this._scanPage((data, side) => {\n\
-          const list = Array.isArray(data?.menu) ? data.menu : [];\n\
-          for (const m of list) if (m && m.label) rows.push({ ...m, side });\n\
-        });\n\
-        this.pageMenu = rows;\n\
-      },\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      runMenuRow(m) {\n\
-        if (!m || typeof m.run !== 'function') return;\n\
-        try {\n\
-          const r = m.run();\n\
-          if (r && typeof r.catch === 'function') r.catch(e => { this.outError = (e && e.message) || String(e); });\n\
-        } catch (e) {\n\
-          this.outError = (e && e.message) || String(e);\n\
-        }\n\
-      },\n\
-\n\
 \n\
 \n\
 \n\
@@ -119872,9 +119670,7 @@ window.FabRing = {\n\
 \n\
  \n\
       pasteToStage() {\n\
-\n\
-\n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -120010,16 +119806,10 @@ window.FabRing = {\n\
           label: this.pageWalks.length > 1 ? 'Walkthroughs' : 'Walkthrough: ' + this.pageWalks[0],\n\
           icon: 'ph-footprints', key: 'walk', run: () => this.runWalkCircle(),\n\
         });\n\
-        for (const m of this.pageMenu) {\n\
-          if (m.place !== 'radial') continue;\n\
-          extra.push(...(m.buttons && m.buttons.length ? m.buttons : [m]));\n\
-        }\n\
  \n\
 \n\
         extra.forEach((b, i) => out.push({\n\
-          key: b.key || 'page:' + b.label, label: b.title || b.label, icon: b.icon || 'ph-dot-outline',\n\
-          deg: this.radialArc.from - this.radialArc.step * (i + 1), pressed: !!b.pressed,\n\
-          ...(b.key === 'walk' || b.key === 'header' ? { run: b.run } : { row: b }),\n\
+          ...b, deg: this.radialArc.from - this.radialArc.step * (i + 1), pressed: false,\n\
         }));\n\
         const { stage, half } = this.ringNow, d = 2 * half;\n\
         if (stage) {\n\
@@ -120073,7 +119863,6 @@ window.FabRing = {\n\
       openRadial() {\n\
         this._radialHeld = null;\n\
         this.walkChoice = false;\n\
-        this.readPageMenu();\n\
         this.readPageWalks();\n\
 \n\
  \n\
@@ -120215,7 +120004,6 @@ window.FabRing = {\n\
  \n\
  \n\
         this.closeRadial();\n\
-        if (r.row) return this.runMenuRow(r.row);\n\
         r.run();\n\
       },\n\
       runWalkCircle() {\n\
@@ -121189,7 +120977,7 @@ window.FabStage = {\n\
                         <i x-show=\"!dropRef.img || dropCard.imgFailed\" class=\"ph text-2xl\" :class=\"dropRef.icon\"></i>\n\
                       </div>\n\
                       <div class=\"min-w-0 flex-1\">\n\
-                        <div class=\"flex items-center gap-1.5 min-w-0 text-xs text-base-content/60\" :style=\"{ paddingRight: (1 + dropCardMore.length + dropCard.buttons.length) * 1.75 + 'rem' }\">\n\
+                        <div class=\"flex items-center gap-1.5 min-w-0 text-xs text-base-content/60\" :style=\"{ paddingRight: (1 + dropCardMore.length) * 1.75 + 'rem' }\">\n\
                           <span class=\"uppercase tracking-wide font-medium truncate\" x-text=\"dropRef.noun\" data-fab-drop-noun></span>\n\
                           <span x-show=\"dropRef.state\" class=\"badge badge-xs shrink-0 normal-case tracking-normal\"\n\
                                 :class=\"{ primary: 'badge-primary', secondary: 'badge-secondary', accent: 'badge-accent', info: 'badge-info', success: 'badge-success', warning: 'badge-warning', error: 'badge-error' }[dropRef.state?.tone] || 'badge-neutral'\" x-text=\"dropRef.state?.label\" data-fab-drop-state></span>\n\
@@ -121223,12 +121011,6 @@ window.FabStage = {\n\
                          :aria-label=\"a.label\" :data-title-tip=\"a.tip\">\n\
                         <i class=\"ph text-base\" :class=\"a.icon\"></i>\n\
                       </a>\n\
-                    </template>\n\
-                    <template x-for=\"b in dropCard.buttons\" :key=\"b.id\">\n\
-                      <button type=\"button\" @click=\"dropCardDo('page:' + b.id)\" class=\"btn btn-ghost btn-xs btn-square cursor-pointer hover:text-primary\" :data-fab-drop-do=\"'page:' + b.id\"\n\
-                              :aria-label=\"b.label\" :data-title-tip=\"b.label\">\n\
-                        <i class=\"ph text-base\" :class=\"b.icon\"></i>\n\
-                      </button>\n\
                     </template>\n\
                     <button type=\"button\" @click=\"dropCardClose()\" class=\"btn btn-ghost btn-xs btn-square cursor-pointer hover:text-error\" aria-label=\"Put the card away, staging nothing\" data-title-tip=\"Put the card away, staging nothing\" data-fab-drop-close>\n\
                       <i class=\"ph ph-x text-base\"></i>\n\
@@ -169677,16 +169459,13 @@ window.ShellIntake = {\n\
  \n\
 \n\
 \n\
- \n\
- \n\
+\n\
 \n\
  \n\
       async takeAppDrop(dt, how = 'go', { floor = false } = {}){\n\
         if (how === 'open') { this.navigateAway(this.dropRead(dt).uri); return; }\n\
-        if (how === 'info' || how.startsWith('page:')) {\n\
+        if (how === 'info') {\n\
           const drop = this.dropRead(dt), fab = this._fabData();\n\
-\n\
-          if (how.startsWith('page:')) { if (!fab?.deliverDrop?.(how.slice(5), drop)) await this.pageLinkDrop(dt); return; }\n\
           if (fab?.receiveDrop) {\n\
             const route = this.linkRoute(drop.uri, 'drop');\n\
             const reading = window.LinkRoute?.describe(drop.uri, route, this.linkContext('drop')) || null;\n\

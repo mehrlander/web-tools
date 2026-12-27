@@ -4488,13 +4488,13 @@ function app(){
   },
   // WHICH FAB TARGET A LINK WAS DROPPED ON: the launcher's disc carries
   // `data-fab-drop` 'info', the floor panel (open, risen, or its rise strip)
-  // 'stage', the ears 'go' and 'open', and a page's own ear 'page:<id>'; the
+  // 'stage', and the ears 'go' and 'open'; the
   // hit area between the ears carries it empty. Null off the FAB, and the
   // empty hit area, are the page's (pageLinkDrop).
   fabDropChoice(t){
     const el = t?.closest?.('[data-fab-drop]');
     const how = el?.getAttribute?.('data-fab-drop') || '';
-    return ['info', 'go', 'open', 'stage'].includes(how) || /^page:[\w.-]{1,40}$/.test(how) ? how : null;
+    return ['info', 'go', 'open', 'stage'].includes(how) ? how : null;
   },
   // A dragged link announces itself by type (text/uri-list), but its URL is
   // unreadable until release: a drag in flight exposes `types` and nothing

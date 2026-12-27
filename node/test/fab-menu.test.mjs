@@ -92,79 +92,6 @@ const clearPages = () => {
   for (const el of [...doc.body.children]) { Alpine.destroyTree(el); el.remove(); }
 };
 
-test('with nothing declaring one, the page contributes no rows', async () => {
-  clearPages();
-  const d = await mountFab();
-  d.readPageMenu();
-  assert.equal(d.pageMenu.length, 0, 'a page that contributes nothing adds no circle');
-});
-
-test('a page contributes its rows, and they carry the side they came from', async () => {
-  clearPages();
-  const d = await mountFab();
-  // A fixture, not the app's actual row: what this file guards is the fab's
-  // READ of the contract, and the shell owns its own wording (shell-intake).
-  await mountPage(`<div x-data="{ menu: [{ label: 'Do the thing', icon: 'ph-clipboard-text', run(){} }] }"></div>`);
-  d.readPageMenu();
-  assert.equal(d.pageMenu.length, 1);
-  assert.equal(d.pageMenu[0].label, 'Do the thing');
-  assert.equal(d.pageMenu[0].icon, 'ph-clipboard-text');
-  assert.equal(d.pageMenu[0].side, 'shell');
-});
-
-test('the read happens on every open, so a component that mounts late still lands', async () => {
-  clearPages();
-  const d = await mountFab();
-  d.readPageMenu();
-  assert.equal(d.pageMenu.length, 0, 'nothing to contribute yet');
-  await mountPage(`<div x-data="{ menu: [{ label: 'Late', run(){} }] }"></div>`);
-  d.readPageMenu();
-  assert.equal(d.pageMenu.length, 1,
-    'a menu cached at boot would be permanently wrong on a lazily mounted view');
-});
-
-test('a component nested inside a contributor does not contribute it a second time', async () => {
-  clearPages();
-  const d = await mountFab();
-  await mountPage(`<div x-data="{ menu: [{ label: 'Once', run(){} }] }">
-      <div x-data="{ other: 1 }"><div x-data="{ third: 2 }"></div></div>
-    </div>`);
-  d.readPageMenu();
-  assert.equal(d.pageMenu.length, 1,
-    'reading $data instead of the element’s own scope is how one row became fourteen');
-});
-
-test('the fab does not read its own subtree', async () => {
-  clearPages();
-  const d = await mountFab();
-  d.$root.insertAdjacentHTML('beforeend', `<div x-data="{ menu: [{ label: 'Its own', run(){} }] }"></div>`);
-  await tick(2);
-  d.readPageMenu();
-  assert.equal(d.pageMenu.length, 0,
-    'the drawer is full of x-data; none of it is the page');
-});
-
-test('a row with no label is dropped rather than painted blank', async () => {
-  clearPages();
-  const d = await mountFab();
-  await mountPage(`<div x-data="{ menu: [{ icon: 'ph-dot', run(){} }, { label: 'Real', run(){} }] }"></div>`);
-  d.readPageMenu();
-  // Joined rather than deep-equalled: pageMenu is built inside the jsdom realm,
-  // so its Array is not this realm's and deepStrictEqual fails on the prototype
-  // while reporting "same structure but not reference-equal".
-  assert.equal([...d.pageMenu].map(m => m.label).join(','), 'Real');
-});
-
-test('a contributor whose menu getter throws is skipped, not fatal', async () => {
-  clearPages();
-  const d = await mountFab();
-  await mountPage(`<div x-data="{ get menu(){ throw new Error('nope') } }"></div>`);
-  await mountPage(`<div x-data="{ menu: [{ label: 'Survivor', run(){} }] }"></div>`);
-  d.readPageMenu();
-  assert.equal([...d.pageMenu].map(m => m.label).join(','), 'Survivor',
-    'one bad contributor must not take the whole read down with it');
-});
-
 // ── The long press shows or hides the header ─────────────────────────────
 //
 // The owner, 2026-12-10: "What if long press just brought the header chrome
@@ -200,6 +127,17 @@ test('the ring\'s header circle flips the page\'s header toggle, and only that',
   assert.equal(window.__widthSet, false, 'the other toggles are left alone');
   assert.equal(d.open, false, 'no drawer');
   assert.equal(d.bottom, '', 'no floor panel');
+});
+
+test('the read of what a page declares skips a component whose getter throws, and the launcher\'s own', async () => {
+  clearPages();
+  const d = await mountFab();
+  d.$root.insertAdjacentHTML('beforeend', `<div x-data="{ toggles: [{ key: 'header', on: true, set() {} }] }"></div>`);
+  await tick(2);
+  assert.equal(d._headerToggle(), null, 'the launcher\'s own subtree is not the page');
+  await mountPage(`<div x-data="{ get toggles(){ throw new Error('nope') } }"></div>`);
+  await headerPage();
+  assert.equal(d._headerToggle()?.label, 'Header', 'one component that throws does not stop the read');
 });
 
 test('on a page that declares no header toggle, the ring has no header circle', async () => {
@@ -255,7 +193,7 @@ test('the long-press timer opens the ring and spends the release', async () => {
 // that reaches a Stage is what would otherwise discard it.
 //
 // The test for the first ending is a mounted component exposing pasteAnywhere,
-// read off each element's OWN scope for the same reason readPageMenu is: a
+// read off each element's OWN scope for the same reason _scanPage is: a
 // component nested inside the app answers for the app's methods through the
 // merged data stack, so a nested-scope read would find a host on every page
 // that has one anywhere above it.
@@ -511,33 +449,6 @@ test('Bridge registration rejects unsafe addresses and removes query and fragmen
     assert.equal(d.dockBridgeUrl, expected, raw);
   }
   doc.documentElement.removeAttribute('data-wt-bridge-registered-url');
-});
-
-test('running a row calls its run', async () => {
-  const d = await mountFab();
-  let ran = 0;
-  d.runMenuRow({ label: 'x', run: () => { ran++; } });
-  assert.equal(ran, 1);
-});
-
-test('a row that throws reports rather than escaping', async () => {
-  const d = await mountFab();
-  d.outError = '';
-  d.runMenuRow({ label: 'x', run: () => { throw new Error('clipboard refused'); } });
-  assert.equal(d.outError, 'clipboard refused');
-});
-
-test('a row that rejects reports too, instead of an unhandled rejection nobody sees', async () => {
-  const d = await mountFab();
-  d.outError = '';
-  d.runMenuRow({ label: 'x', run: () => Promise.reject(new Error('async refused')) });
-  await tick(2);
-  assert.equal(d.outError, 'async refused');
-});
-
-test('a malformed row is a no-op, not a crash', async () => {
-  const d = await mountFab();
-  assert.doesNotThrow(() => { d.runMenuRow(null); d.runMenuRow({ label: 'x' }); });
 });
 
 // ── The right-click spends the gesture it raised ─────────────────────────────
