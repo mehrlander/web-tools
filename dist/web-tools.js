@@ -117559,6 +117559,7 @@ const PAGES_BODY = `\n\
   <div x-show=\"pageRows.length &amp;&amp; newsError\" class=\"px-1 pb-1 text-sm text-error\" x-text=\"newsError\" data-fab-news-error></div>\n\
   <div x-show=\"pagesLeft\" class=\"px-1 pb-1 text-sm text-error\" x-text=\"pagesLeft?.text\" :data-title-tip=\"pagesLeft?.tip || null\" data-fab-pages-left></div>\n\
   <div x-show=\"activityError\" data-shown=\"failed\" class=\"px-1 pb-1 text-sm text-error\" x-text=\"activityError\" data-fab-activity-error></div>\n\
+  <div x-show=\"activityAt &amp;&amp; !activityError &amp;&amp; !activityThreads.length\" class=\"px-1 pb-1 text-xs text-base-content/60\" data-fab-activity-none>No list of threads was found, so only pull requests are here.</div>\n\
   <div x-show=\"activityMade\" class=\"px-1 pb-1 text-xs text-base-content/60\" data-fab-activity-made\n\
        x-text=\"window.plural(activityThreads.length, 'thread') + ', listed ' + window.GH.agoShort(activityMade) + ' ago'\" :data-title-tip=\"'Threads listed ' + activityMade\"></div>\n\
   <div x-show=\"pagesError\" data-shown=\"failed\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"pagesError\"></div>\n\
