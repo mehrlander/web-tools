@@ -273,13 +273,13 @@
                        name, which keeps the row inside the screen. -->
                   <td class="text-xl leading-8">
                     <span :class="(r.flags || []).length && 'opacity-50'" x-text="r.name"></span>
-                    <div class="sm:hidden text-xs font-mono opacity-40 leading-5"
+                    <div class="sm:hidden text-xs font-mono opacity-60 leading-5"
                          x-text="[r.files === undefined ? '' : `${n(r.files)} files`, ...(r.flags || [])].filter(Boolean).join(' · ')"></div>
                   </td>
                   <td class="text-xl leading-8 tabular text-right w-24" x-text="n(r.mentions)"></td>
-                  <td class="text-xs opacity-40 tabular text-right w-20 hidden sm:table-cell"
+                  <td class="text-xs opacity-60 tabular text-right whitespace-nowrap w-20 hidden sm:table-cell"
                       x-text="r.files === undefined ? '' : `${n(r.files)} files`"></td>
-                  <td class="text-xs font-mono opacity-40 hidden sm:table-cell" x-text="(r.flags || []).join(' ')"></td>
+                  <td class="text-xs font-mono opacity-60 hidden sm:table-cell" x-text="(r.flags || []).join(' ')"></td>
                 </tr>
               </template>
             </tbody>
