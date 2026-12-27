@@ -262,7 +262,7 @@ node/render/scenarios/inquiries-group.mjs,,node/render/scenarios,13,driver,,,no,
 node/render/scenarios/inquiries-item.mjs,,node/render/scenarios,27,driver,,,no,no,no
 node/render/scenarios/inquiry-page.mjs,,node/render/scenarios,39,driver,,,no,no,yes
 node/render/scenarios/inspection-picture.mjs,,node/render/scenarios,14,driver,,,no,no,no
-node/render/scenarios/launcher-away.mjs,,node/render/scenarios,,,,,,,
+node/render/scenarios/launcher-away.mjs,"The userscript launcher on a page that is not ours: what the page can read of it, the copied HTML, where its button and menu are drawn.",node/render/scenarios,,,,,,,
 node/render/scenarios/links-carry-no-script.mjs,,node/render/scenarios,40,driver,,,no,no,yes
 node/render/scenarios/list-filter.mjs,,node/render/scenarios,19,driver,,,no,no,no
 node/render/scenarios/local-work.mjs,,node/render/scenarios,46,driver,,,no,no,no
