@@ -33,7 +33,7 @@
     - drop a PDF anywhere on the stage
     - hover or tap a text box to read its own numbers, font, and cell
     - drag a rectangle to select, which re-runs the column detector on it
-    - keys: arrows page, p/s mode, c controls, +/- zoom, 0 reset, 1-6 layers
+    - keys: arrows page, p/s mode, c controls, +/- zoom, 0 reset, 1-8 layers
 
   Headless: npm run shot -- pages/pdf-inspect.html [--width 390] [--script ...]
 -->
@@ -235,8 +235,9 @@
       <template x-for="l in layerList" :key="l.key">
         <label class="flex items-center gap-3 lg:gap-2 cursor-pointer py-1.5 lg:py-1 rounded hover:bg-base-200 px-1 -mx-1">
           <input type="checkbox" class="checkbox checkbox-sm lg:checkbox-xs" x-model="layers[l.key]" @change="redraw()">
-          <span class="w-3 h-3 rounded-[3px] border shrink-0" :class="l.dash && 'border-dashed'"
-                :style="`background:${l.dash ? 'transparent' : l.color + '44'};border-color:${l.color}`"></span>
+          <!-- A stroke for a layer of lines, a box for a layer of boxes. -->
+          <span class="shrink-0" :class="[l.line ? 'w-4 border-t-2' : 'w-3 mx-0.5 h-3 rounded-[3px] border', l.dash && 'border-dashed']"
+                :style="`background:${l.line ? 'transparent' : l.color + '44'};border-color:${l.color}`"></span>
           <span class="text-sm leading-tight" x-text="l.label"></span>
           <span class="ml-auto text-xs opacity-70 font-mono tabular-nums" x-text="counts[l.key] ?? ''"></span>
         </label>
@@ -503,9 +504,9 @@
 const LAYERS = [
   { key: 'items',   label: 'Text containers', color: '#38bdf8' },
   { key: 'glyphs',  label: 'Characters',      color: '#a78bfa' },
-  { key: 'rules',   label: 'Rules used',      color: '#f97316' },
-  { key: 'unused',  label: 'Rules discarded', color: '#f97316', dash: true },
-  { key: 'decor',   label: 'Strikes and underlines', color: '#f43f5e' },
+  { key: 'rules',   label: 'Rules used',      color: '#f97316', line: true },
+  { key: 'unused',  label: 'Rules discarded', color: '#f97316', line: true, dash: true },
+  { key: 'decor',   label: 'Strikes and underlines', color: '#f43f5e', line: true },
   { key: 'columns', label: 'Columns (align)', color: '#22c55e' },
   { key: 'gutters', label: 'Gutters (space)', color: '#eab308' },
   { key: 'cells',   label: 'Lattice cells',   color: '#ef4444' },
