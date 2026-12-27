@@ -126,9 +126,9 @@ function registry(name) {
   const manifest = () => git(bare, 'show', 'main:.web-tools.json') + '\n';
   put(dir, { 'bin/gh': '#!/bin/sh\nexit 1\n' });
   chmodSync(path.join(bin, 'gh'), 0o755);
-  const run = (args, session = 'cse_01NewSession0001') => {
+  const run = (args, session = 'cse_01NewSession0001', more = {}) => {
     const env = { ...GIT_ENV, OWNER_TZ, CLAUDE_PROJECT_DIR: root, CLAUDE_CODE_REMOTE_SESSION_ID: session,
-      TMPDIR: dir, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+      TMPDIR: dir, PATH: `${bin}${path.delimiter}${process.env.PATH}`, ...more };
     delete env.SESSIONS_STORE;
     if (session === null) delete env.CLAUDE_CODE_REMOTE_SESSION_ID;
     return spawnSync('python3', [SCRIPT, ...args], { encoding: 'utf8', env });
@@ -220,6 +220,11 @@ test('check saves the title check, takes the role a parentless session\'s title 
   assert.equal(other.stdout, "No standing role has the title 'Fix the footer'. Nothing was changed.\n");
   assert.equal(saved('01OwnerStarted001').parent, '');
   assert.equal(r.manifest(), FIXTURE);
+
+  // With no list of roles to read, it does not say that no role has the title.
+  const blind = r.run(['check', '--title', '✂️ Fénéon'], 'cse_01OwnerStarted002', { CLAUDE_PROJECT_DIR: path.join(put(scratch('no-roles-'), { 'project/.keep': '' }), 'project') });
+  assert.deepEqual([blind.status, blind.stdout], [1, '']);
+  assert.match(blind.stderr, /the list of roles could not be read\. If this session's title is a role's, run this again/);
 
   const took = r.run(['check', '--title', '⚙️ Code', '--created', '2026-12-22T18:00:00Z']);
   assert.equal(took.status, 0, took.stderr);

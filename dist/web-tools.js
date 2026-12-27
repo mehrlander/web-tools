@@ -5605,6 +5605,7 @@ document.addEventListener('alpine:init', () => {\n\
     },\n\
 \n\
     mount() {\n\
+      if (!this.$refs.list) return;\n\
       this.$refs.list.innerHTML = this.groups.map(g => this.rowHtml(g)).join('');\n\
 \n\
  \n\
@@ -66242,6 +66243,7 @@ document.addEventListener('alpine:init', function() {\n\
     },\n\
 \n\
     mount() {\n\
+      if (!this.$refs.list) return;\n\
       this.$refs.list.innerHTML = this.listHtml();\n\
       this._swiper = linkedSwiper.attach({\n\
         root: this.$refs.root, list: this.$refs.list, detail: this.$refs.card, key: 'repo',\n\

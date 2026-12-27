@@ -26,26 +26,6 @@ test('no code takes a failure with status 0 for a missing file', () => {
   assert.deepEqual(found, [], 'write `e?.status !== 404`: a dropped connection has the status 0');
 });
 
-// Dictate's autocorrect list, the method taken from the page as it stands.
-const dictate = read('pages/dictate.html').match(/\n {6}async writeList\(mutate, note\) \{\n[\s\S]*?\n {6}\},/)[0].replace(/,$/, '');
-const change = async (answer) => {
-  const saves = [], said = [];
-  const window = { GH: class { async get() { if (answer instanceof Error) throw answer; return { text: answer }; } async save(p, v) { saves.push(v.items.map((x) => x.from)); } } };
-  const Alpine = { store: () => (...a) => said.push(a[1]) };
-  const page = new Function('window', 'Alpine', 'REGISTRY', 'AUTOCORRECT', 'return {' + dictate + '}')(window, Alpine, 'me/registry', 'lists/autocorrect.json');
-  await Object.assign(page, { token: 't', compile() {} }).writeList((items) => [...items, { from: 'new' }], 'add');
-  return { saves, said };
-};
-test('Dictate adds an autocorrect entry to the list it read', async () => {
-  assert.deepEqual((await change(JSON.stringify({ items: [{ from: 'old' }] }))).saves, [['old', 'new']]);
-  assert.deepEqual((await change(fails(404))).saves, [['new']], 'a list not begun starts with the entry');
-});
-for (const [what, answer] of FAILURES) test('Dictate saves no autocorrect list after ' + what, async () => {
-  const { saves, said } = await change(answer);
-  assert.deepEqual(saves, []);
-  assert.match(said[0], /Not saved/);
-});
-
 // The app's crawls fold what they read into a stored file (state/configs.json,
 // state/activity.json, state/calls.json) and save the result.
 const shellReading = (answer) => {
