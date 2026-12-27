@@ -221,8 +221,11 @@ def fetch_main(repo):
 
 
 def read_main(repo, path, ref="origin/main"):
-    r = git(repo, "show", f"{ref}:{path}", check=False)
-    return r.stdout if r.returncode == 0 else None
+    """The file's text, None when `ref` has no such file. A read that fails for any
+    other reason stops the command, so it is never saved over as an empty file."""
+    if not git(repo, "ls-tree", "-z", "--name-only", ref, "--", path).stdout:
+        return None
+    return git(repo, "show", f"{ref}:{path}").stdout
 
 
 def put(repo, tree, parts, blob):
