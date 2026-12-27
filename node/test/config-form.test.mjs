@@ -14,7 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, mount, startAlpine, tick, repoRoot } from './bootstrap.mjs';
+import { makeWindow, mount, startAlpine, tick, repoRoot, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const { window, problems } = makeWindow();
@@ -268,4 +268,16 @@ test('an unreachable registry leaves the editor working', async () => {
   assert.deepEqual([data.fields, data.fieldsFailed], [null, true], 'a failure is no empty list, so the next opening asks again');
   assert.deepEqual([data.fieldsLoading, data.readErr], [false, ''], 'and is no failure to read the manifest, which would refuse a save');
   assert.deepEqual(draft(), before);
+});
+
+test('the changed lines close when no edit is left, so the next typing stays in the JSON box', async () => {
+  const edit = async () => { data.obj.note = 'A note'; await tick(2); data.showChanges = true; await tick(2); };
+  await edit();
+  assert.equal(data.showChanges, true, 'open while an edit stands');
+  delete data.obj.note;
+  await until(() => !data.dirty && !data.showChanges, 'the lines to close, the edit taken back by hand');
+  await edit();
+  await data.discard();
+  await tick(2);
+  assert.deepEqual([data.dirty, data.showChanges], [false, false], 'Discard edits');
 });

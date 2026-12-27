@@ -187,7 +187,11 @@ class Estate:
                 parts = [] if re.fullmatch(r'main|HEAD|[0-9a-f]{7,40}', m[3]) else p.split('/')
                 for q in ('/'.join(parts[k:]) for k in range(min(2, len(parts)))):
                     if q in self.files[r] or q in self.folders[r]: p = q; break
-                return self.folder_or_file(r, p)
+                hit = self.folder_or_file(r, p)
+                # A link to a full commit id reads the file as it was then, so a
+                # file since removed is not a missing target.
+                if hit[2] == 'missing' and re.fullmatch('[0-9a-f]{40}', m[3]): return (m[0], 'github-other', 'direct')
+                return hit
             return (f'{r}:{p}', 'file:other-repo', 'direct')
         m = re.match(r'https?://github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)', u)
         if m: return (f'{m[2]}#{m[3]}', 'pr', 'direct')

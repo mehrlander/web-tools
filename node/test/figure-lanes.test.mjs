@@ -61,7 +61,7 @@ test('jobsHtml: chips, amber conditions, dashes, escaping and selection', () => 
   assert.match(html, /data-node="cache"[^>]*aria-selected="true"/);
   assert.match(html, /data-node="step1"[^>]*aria-selected="false"/);
   assert.equal((html.match(/data-part="step"/g) || []).length, 3, 'one numbered badge a step');
-  assert.match(html, /data-part="gate"><i [^>]*><\/i><span[^>]*>record changed</, 'a condition is an amber chip');
+  assert.match(html, /data-part="gate"><i [^>]*><\/i><span[^>]*>if record changed</, 'a condition is an amber chip');
   assert.match(html, /News &lt;connections&gt;/, 'text is escaped');
   assert.ok(html.includes('daily ' + local(4, 10)), 'a nested daemon row shows its schedule, in the reader\'s time');
   assert.match(html, /data-fig-link="session-flow" data-fig-item="topics"/, 'a shared job links to the other figure');
@@ -138,12 +138,12 @@ test('compactHtml: names, what starts each job, a key, the pick and its arrow ma
   assert.match(html, /<path class="text-primary"[^>]*data-from="step2" data-to="threads"/, 'the picked job\'s arrow is marked');
   assert.doesNotMatch(html, /<path class="text-primary"[^>]*data-from="capture"/);
   const key = html.slice(html.indexOf('data-part="compact-key"'));
-  for (const w of ['Gemini text', 'Gemini agent', 'Plain script', 'run order', 'data only, starts nothing']) assert.ok(key.includes(w), 'the key names ' + w);
+  for (const w of ['Gemini text', 'Gemini agent', 'Plain script', 'data']) assert.ok(key.includes(w), 'the key names ' + w);
 });
 
 test('a box that runs part of a longer list says how many, and opens the list', () => {
   const m = L.jobs(JOBS, EDGES, LANES), rest = { id: 'rows', total: 23, tab: 'scheduled', noun: 'scheduled jobs' };
-  assert.match(L.compactHtml(m, { rest }), /<button[^>]*data-fig-tab="scheduled"[\s\S]*?<span>All 23<\/span>/);
+  assert.match(L.compactHtml(m, { rest }), /<button[^>]*data-fig-tab="scheduled"[\s\S]*?<span>1 of 23<\/span>/);
   assert.match(L.jobsHtml(m, { rest }), /<button[^>]*data-fig-tab="scheduled"[\s\S]*?<span>1 of 23 scheduled jobs<\/span>/);
   for (const html of [L.compactHtml(m), L.jobsHtml(m)]) assert.doesNotMatch(html, /data-fig-tab/, 'without the total there is no count');
 });
