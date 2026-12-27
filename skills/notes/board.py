@@ -23,8 +23,8 @@ same private registry as the posts and replies they belong to.
 A POST IS LIVE when it is not done and its `until` date, if any, is today or
 later in UTC. `show` lists live notices; an expired one stays in the file.
 
-DELIVERY into sessions (a SessionStart hook, the default skill's wording) is
-not built yet; inquiry session-board-le0561 holds the proposal.
+DELIVERY into sessions is skills/hooks/session-board.py, which prints the live
+posts, one line each, at a session's start, on resume and after a compaction.
 
 WRITES and `show` need a registry checkout (shallow and blobless will do).
 Writes land on its `origin/main` by git plumbing; the Writing section says how
