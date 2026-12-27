@@ -1944,6 +1944,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     }
     .quote { border-left: 2px solid ${mix(P, 40)}; padding-left: .625rem;
              color: ${mix('var(--wt-bc)', 80)}; }
+    .said-link { color: inherit; text-decoration: underline; }
     .none { color: ${mix('var(--wt-bc)', 50)}; font-style: italic; }
     .stale { display: block; margin: .375rem .75rem .25rem; padding: .375rem .625rem;
              font-size: 11px; font-weight: 600; border-radius: .5rem;
@@ -6225,11 +6226,11 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
             await gmSetFn('wt_launcher_build', current);
             if (currentBuilt) await gmSetFn('wt_launcher_built', currentBuilt);
           } else if (await buildAtStart === current) {
-            say(`This site runs the installed build · <a href="${updateUrl}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Reinstall for build ${current}</a>`);
+            say(`This site runs the installed build · <a href="${updateUrl}" target="_blank" rel="noopener" class="said-link">Reinstall for build ${current}</a>`);
             setHeadSub('Runs the installed build');
             return { type: 'installed', build: current, url: updateUrl };
           }
-          say(`Build ${current} downloaded · <a href="#" style="color:inherit;text-decoration:underline">Reload page to apply</a>`, 'oklch(60% .18 140)');
+          say(`Build ${current} downloaded · <a href="#" class="said-link">Reload page to apply</a>`, 'oklch(60% .18 140)');
           el?.querySelector('a')?.addEventListener('click', e => { e.preventDefault(); reloadPage(); });
           setHeadSub(`Build ${current} ready · Tap to reload`);
           return { type: 'downloaded', build: current };
@@ -6244,7 +6245,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       const label = (current !== BUILD)
         ? `Build ${current} available · Tap to update`
         : 'Wrapper update available · Tap to update';
-      say(`<a href="${updateUrl}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">${label}</a>`);
+      say(`<a href="${updateUrl}" target="_blank" rel="noopener" class="said-link">${label}</a>`);
       setHeadSub(current !== BUILD ? `Build ${current} available` : 'Wrapper update available');
       return { type: 'available', build: current, url: updateUrl };
     } catch (err) {

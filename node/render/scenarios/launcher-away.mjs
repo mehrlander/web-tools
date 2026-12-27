@@ -11,7 +11,7 @@ import { repoRoot } from '../../repo-root.mjs';
 
 const BRIDGE = 'https://box.fixture.ts.net/';
 const AWAY = `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Away</title>
-  <body><noscript>none</noscript><script>1</script><p style="color:rgb(1, 2, 3)">First line of a page away.</p><p style="color:rgb(4, 5, 6)">Second line.</p>`;
+  <body><noscript>none</noscript><script>1</script><p style="${'color:rgb(1, 2, 3)'}">First line of a page away.</p><p style="${'color:rgb(4, 5, 6)'}">Second line.</p>`;
 // Before the body runs: storage with an address in it, and hold of the closed root.
 const BEFORE = `const kept = { wt_bridge_url: '${BRIDGE}', wt_autocheck_updates: false };
   globalThis.asked = []; globalThis.copied = [];
