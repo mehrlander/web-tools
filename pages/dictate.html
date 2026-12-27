@@ -4554,8 +4554,12 @@
               :data-title-tip="listening ? 'Recording. Tap to stop.' : 'Start listening'">
         <i class="ph text-xl" :class="(listening ? 'ph-microphone animate-pulse' : 'ph-microphone-slash')"></i>
       </button>
-      <span class="font-mono text-sm opacity-40 tabular-nums" :class="file && 'hidden sm:inline'" x-text="started ? clock : ''"></span>
-      <span class="font-mono text-sm opacity-40 tabular-nums" :class="file && 'hidden sm:inline'" x-text="words + 'w'"></span>
+      <!-- One over the other: side by side they pushed the buttons at the
+           other end into each other on a phone. -->
+      <div class="flex flex-col justify-center text-sm leading-4 tabular-nums whitespace-nowrap opacity-70" :class="file && 'hidden sm:flex'">
+        <span x-show="started" x-text="clock"></span>
+        <span x-show="words" x-text="window.plural(words, 'word')"></span>
+      </div>
       <!-- The armed capital has nothing on screen to show yet: the word it
            applies to has not been said. So it wears the ring red the pins and
            the target wear, which is this page's one word for "live". -->
@@ -4564,14 +4568,15 @@
     </div>
 
     <!-- The target in the header, for a note; in file mode it is in the
-         bottom row. See the one there for what it does. -->
-    <button x-show="!file" x-init="bindPad($el)" :disabled="edit" style="touch-action:none"
-            class="btn btn-md btn-square justify-self-center"
+         bottom row. See the one there for what it does, and why neither is
+         drawn on a desk. -->
+    <button x-show="!file && !desk" x-init="bindPad($el)" :disabled="edit || blank" style="touch-action:none"
+            class="btn btn-md btn-square justify-self-center disabled:opacity-40"
             :class="armed ? 'btn-error btn-outline' : (padDrag ? 'btn-info' : 'btn-ghost')"
             :data-title-tip="armed === 'anchor' ? 'Now tap where the selection should end (tap here again to cancel)'
                     : armed ? 'The ' + armed + ' of the selection is armed. Tap here to put it down.'
                     : 'Drag to move the cursor. Tap to start a selection from it.'">
-      <i class="ph ph-crosshair text-xl"></i>
+      <i class="ph ph-cursor-text text-xl" data-pad-icon></i>
     </button>
     <!-- Which file, and whether the buffer differs from it. The name links to
          GitHub, the only place a reader can check what Save would overwrite. -->
@@ -4778,7 +4783,6 @@
                 class="absolute inset-0 w-full flex flex-col items-center justify-center gap-3 text-center px-8">
           <i class="ph text-6xl opacity-20" :class="listening ? 'ph-waveform' : 'ph-microphone'"></i>
           <span class="text-lg opacity-50" x-text="listening ? 'Go ahead.' : (started ? 'Paused. Tap to carry on.' : 'Tap anywhere to start talking.')"></span>
-          <span x-show="!started" class="text-sm opacity-30">Your phone will ask for the microphone once.</span>
         </button>
       </div>
 
@@ -4989,10 +4993,12 @@
          since a tap anywhere outside the selection collapses it to a caret,
          so the key does one thing. -->
     <button @pointerdown.prevent="shift = !shift"
-            class="btn h-14 min-h-0 grow basis-0 px-0 font-mono text-sm"
+            class="btn h-14 min-h-0 grow basis-0 px-0 text-lg"
             :class="shift ? 'btn-warning' : 'btn-ghost bg-base-200'"
             :data-title-tip="file ? (sel ? 'Casing' : 'Heading, list, paragraph') : 'The other three marks'"
-            x-text="shift ? 'abc' : (file ? (sel ? 'Aa' : 'H•¶') : '·!¶')"></button>
+            :aria-label="file ? (sel ? 'Casing' : 'Heading, list, paragraph') : 'The other three marks'">
+      <i x-show="!file" class="text-2xl" :class="shift ? 'ph-fill ph-arrow-fat-up' : 'ph ph-arrow-fat-up'"></i>
+      <span x-show="file" x-text="shift ? 'abc' : (sel ? 'Aa' : 'H•¶')"></span></button>
     <!-- ── THE REPAIRS, past a rule ───────────────────────────────────────
          Four keys write and three take back, and until this rule they sat in
          one undifferentiated run where a thumb had to count cells to find the
@@ -5031,9 +5037,9 @@
          `jumpBack` in kits/dictate.js. -->
     <button @pointerdown.prevent="key('jump')" :disabled="!jumpable"
             class="btn h-14 min-h-0 grow basis-0 px-0 text-2xl"
-            :class="jumpable ? 'btn-ghost bg-base-200' : 'btn-ghost bg-base-200 opacity-40'"
+            :class="jumpable ? 'btn-ghost bg-base-200' : 'btn-ghost bg-base-200 disabled:text-base-content/50'"
             data-title-tip="Step the caret back to the previous sentence break, without changing anything">
-      <i class="ph ph-caret-double-left"></i>
+      <span class="relative flex items-center"><i class="ph ph-arrow-left"></i><span class="font-semibold">.</span></span>
     </button>
     <!-- THE STITCH, IN TWO TAPS. The first shows where it would happen and
          changes nothing; the second does it. This is the one edit on the page
@@ -5061,9 +5067,9 @@
          under a thumb that had already learned where they are. -->
     <button @pointerdown.prevent="key('stitch')" :disabled="!stitchable && !mendArmed"
             class="btn h-14 min-h-0 grow basis-0 px-0 text-2xl"
-            :class="mendArmed ? 'btn-warning' : (stitchable ? 'btn-ghost bg-base-200' : 'btn-ghost bg-base-200 opacity-40')"
+            :class="mendArmed ? 'btn-warning' : (stitchable ? 'btn-ghost bg-base-200' : 'btn-ghost bg-base-200 disabled:text-base-content/50')"
             :data-title-tip="stitchNote">
-      <i class="ph ph-arrows-in-line-horizontal"></i>
+      <span class="relative px-2 font-semibold">.<span class="absolute inset-x-0 bottom-[0.3em] h-0.5 -rotate-45 rounded bg-current" aria-hidden="true"></span></span>
     </button>
     <!-- BACKSPACE, at the right end, where every keyboard the reader has ever
          used puts it. It is red because it is
@@ -5107,7 +5113,7 @@
   <div class="shrink-0 flex items-stretch gap-1 px-1 pb-1 pt-1"
        style="padding-bottom:calc(var(--dictate-foot) + 0.25rem)">
     <button @click="copy()" :disabled="blank"
-            class="btn h-12 min-h-0 grow basis-0 px-0 gap-1.5 text-sm"
+            class="btn h-12 min-h-0 grow basis-0 px-0 gap-1.5 text-sm disabled:text-base-content/70"
             :class="lead('copy')" data-title-tip="Copy the words, to paste into a chat">
       <i class="ph ph-copy text-lg"></i>Copy
     </button>
@@ -5148,7 +5154,7 @@
                       : armed === 'anchor' ? 'Now tap where the selection should end (tap here again to cancel)'
                       : armed ? 'The ' + armed + ' of the selection is armed. Tap here to put it down.'
                       : 'Drag to move the cursor. Tap to start a selection from it.'">
-        <i class="ph text-xl" :class="moveArm || moveReady ? 'ph-arrows-out-cardinal' : 'ph-crosshair'"></i>
+        <i class="ph text-xl" :class="moveArm || moveReady ? 'ph-arrows-out-cardinal' : 'ph-cursor-text'" data-pad-icon></i>
       </button>
     </div>
     <!-- SEND, IN THE SLOT SHARE HELD, and it is the same button rather than a
@@ -5174,20 +5180,20 @@
          system sheet. It is lit while the edit is unsaved, so its colour still
          answers "is this saved" the way Save's did. -->
     <button @click="openSend()" :disabled="blank && !file"
-            class="btn h-12 min-h-0 grow basis-0 px-0 gap-1.5 text-sm"
+            class="btn h-12 min-h-0 grow basis-0 px-0 gap-1.5 text-sm disabled:text-base-content/70"
             :class="file ? (dirty ? 'btn-primary' : 'btn-ghost bg-base-200') : lead('send')"
             :data-title-tip="(file ? 'Save it, share it, or send the edit somewhere that can act on it' : 'Share it, or send it somewhere that can act on it') + (desk ? ' (' + chord('⌘↵') + ')' : '')">
       <i class="ph ph-paper-plane-tilt text-lg"></i>Send
     </button>
     <button x-show="!file" @click="jot()" :disabled="blank || !!saving"
-            class="btn h-12 min-h-0 grow basis-0 px-0 gap-1.5 text-sm"
+            class="btn h-12 min-h-0 grow basis-0 px-0 gap-1.5 text-sm disabled:text-base-content/70"
             :class="lead('jot')" data-title-tip="File it in the estate's jots pile, beside the others">
-      <i class="ph ph-note-pencil text-lg"></i>Jot
+      <i class="ph ph-note-pencil text-lg"></i>To jots
     </button>
     <button x-show="!file" @click="drop()" :disabled="blank || !!saving"
-            class="btn h-12 min-h-0 grow basis-0 px-0 gap-1.5 text-sm"
+            class="btn h-12 min-h-0 grow basis-0 px-0 gap-1.5 text-sm disabled:text-base-content/70"
             :class="lead('drop')" :data-title-tip="'Write a dated markdown file into ' + destName + ', for the next drain'">
-      <i class="ph ph-tray-arrow-down text-lg"></i>Drop
+      <i class="ph ph-tray-arrow-down text-lg"></i><span x-text="'To ' + destName.replace(/\/+$/, '').split('/').pop()">To dump</span>
     </button>
   </div>
 

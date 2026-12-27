@@ -1,6 +1,5 @@
 {
   "title": "What kind of thing is it, by when it acts?",
-  "lede": "Two questions name it: what sets it off, and whether it acts once, again as written down, or again decided each time.",
   "grid": {
     "across": {
       "values": [
@@ -40,7 +39,7 @@
           "gloss": "done once, for one occasion",
           "examples": [
             "a dated probe",
-            "a tracker task",
+            "an errand",
             "a one-off plugin install"
           ]
         }

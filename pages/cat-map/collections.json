@@ -1,6 +1,5 @@
 {
   "title": "What kind of collection is it?",
-  "lede": "Two questions name it. Four more words add to the name.",
   "grid": {
     "across": {
       "values": [
@@ -55,14 +54,18 @@
           "word": "stream",
           "gloss": "one entry per happening, added over time, never edited; also called a log or a ledger",
           "examples": [
-            "news/ledger",
-            "a task's progress log",
-            "data/checks-reading/"
-          ]
+            "news/items/"
+          ],
+          "sub": {
+            "word": "snapshot",
+            "gloss": "a registry as it stood at one time",
+            "examples": [
+              "data/checks-reading/"
+            ]
+          }
         }
       ]
-    ],
-    "note": "A snapshot is one stream entry: a registry as it stood at one time (docs/registries.md). For a collection rebuilt from other files, ask what each entry records, not how the file is rebuilt."
+    ]
   },
   "add": [
     {
@@ -80,8 +83,8 @@
       "icon": "check-square",
       "gloss": "each entry carries a status, such as open or done",
       "examples": [
-        "tracker/tasks/",
-        "tracker/board.csv"
+        "inquiries/",
+        "user-calls/"
       ]
     },
     {

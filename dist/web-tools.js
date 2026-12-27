@@ -85729,7 +85729,9 @@ return (async () => {\n\
     const b = S.placeBtn;\n\
     if (!b) return;\n\
     litKey(b, S.inPlace);\n\
-    setIcon(b, S.inPlace ? 'eye-slash' : 'eye');\n\
+ \n\
+ \n\
+    b.style.visibility = (S.inPlace || S.items.length) ? 'visible' : 'hidden';\n\
     b.dataset.titleTip = S.inPlace\n\
       ? 'Back to the list: take the notes off the page'\n\
       : 'Show every note on the page, beside what it is pinned to';\n\
@@ -86181,6 +86183,7 @@ return (async () => {\n\
     if (S.listEl) S.listEl.style.display = list ? 'flex' : 'none';\n\
     if (S.readBar) S.readBar.style.display = set ? 'flex' : 'none';\n\
     if (S.empty) S.empty.style.display = bare ? 'flex' : 'none';\n\
+    syncPlace();\n\
     if (S.serial) S.serial.style.display = serial ? 'flex' : 'none';\n\
 \n\
 \n\
@@ -86894,7 +86897,8 @@ return (async () => {\n\
  \n\
  \n\
 \n\
-    S.placeBtn = icon('eye', HEAD_KEY);\n\
+    S.placeBtn = icon('map-pin', HEAD_KEY);\n\
+    S.placeBtn.appendChild(el('span', 'font:600 11px ui-sans-serif,system-ui;white-space:nowrap;', 'On page'));\n\
     S.placeBtn.addEventListener('click', () => showInPlace(!S.inPlace));\n\
     head.appendChild(S.placeBtn);\n\
     syncPlace();\n\
@@ -87480,13 +87484,27 @@ return (async () => {\n\
 \n\
 \n\
 \n\
+ \n\
 \n\
-\n\
-\n\
-    S.empty = el('div', 'display:none;margin:0 8px 10px;padding:10px 16px;text-align:center;'\n\
-      + 'align-items:center;justify-content:center;flex-grow:1;flex-shrink:1;flex-basis:0;min-height:0;'\n\
-      + 'color:#a1a1aa;font:italic 12px/1.5 ui-sans-serif,system-ui;',\n\
-      'No notes yet. Select text on the page, or use Page, Element or Region above.');\n\
+    S.empty = el('div', 'display:none;margin:0 8px 10px;padding:4px 8px;gap:10px;flex-direction:column;'\n\
+      + 'align-items:stretch;justify-content:center;flex-grow:1;flex-shrink:1;flex-basis:0;min-height:0;'\n\
+      + 'color:#52525b;font:14px/1.4 ui-sans-serif,system-ui;text-align:center;',\n\
+      'Select text on the page, or note:');\n\
+    const aims = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:6px;');\n\
+    S.emptyAims = [S.pageChip, S.modeChips.section, S.modeChips.pick, S.modeChips.region].map((item) => {\n\
+      const b = el('button', 'display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 10px;'\n\
+        + 'border:1px solid #d4d4d8;border-radius:8px;background-color:#fff;color:#27272a;cursor:pointer;'\n\
+        + 'font:600 14px/1.2 ui-sans-serif,system-ui;text-align:left;');\n\
+      b._item = item;\n\
+      b._glyph = el('i', 'font-size:18px;line-height:1;color:#71717a;');\n\
+      b._label = el('span', '');\n\
+      b.appendChild(b._glyph);\n\
+      b.appendChild(b._label);\n\
+      b.addEventListener('click', (e) => { e.stopPropagation(); item.click(); });\n\
+      aims.appendChild(b);\n\
+      return b;\n\
+    });\n\
+    S.empty.appendChild(aims);\n\
     p.appendChild(S.empty);\n\
 \n\
     S.listEl = el('div', 'overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;'\n\
@@ -88756,6 +88774,13 @@ return (async () => {\n\
         }\n\
       }\n\
     }\n\
+    for (const b of S.emptyAims || []) {\n\
+      const it = b._item;\n\
+      b._glyph.className = it._glyph.className;\n\
+      b._label.textContent = it._label.textContent;\n\
+      b.style.display = it.style.display === 'none' ? 'none' : 'flex';\n\
+      b.style.backgroundColor = S.mode && S.modeChips[S.mode] === it ? '#facc15' : '#fff';\n\
+    }\n\
     const b = S.aimBtn;\n\
     if (!b) return;\n\
     const on = !!S.mode;\n\
@@ -89565,6 +89590,7 @@ return (async () => {\n\
  \n\
     syncChips();\n\
     S.panel.style.display = 'flex';\n\
+    emit();\n\
     return window.Annotate;\n\
   };\n\
 \n\
@@ -89601,7 +89627,7 @@ return (async () => {\n\
     if (S.aimMenu) S.aimMenu.remove();\n\
     S.aimMenu = S.aimBtn = S.aimGlyph = null;\n\
     S.pageChip = S.placeBtn = S.outBtn = S.saidEl = null;\n\
-    S.readBar = S.readGroup = S.readChips = S.empty = null;\n\
+    S.readBar = S.readGroup = S.readChips = S.empty = S.emptyAims = null;\n\
     S.serial = S.serialPre = S.serialCopy = S.setActs = null;\n\
     S.selBar = S.selQuote = null;\n\
     S.sel = null;\n\
@@ -89614,6 +89640,7 @@ return (async () => {\n\
     S.modeChips = {};\n\
     S.doc = null;\n\
     S.host = S.uiDoc = null;\n\
+    emit();\n\
   };\n\
 \n\
   window.Annotate = {\n\
