@@ -10,7 +10,7 @@ import path from 'node:path';
 import { readerSettles, repoRoot, runLib, until } from './bootstrap.mjs';
 import { committed, HUB, mapPage, REGISTRY } from './map-page.mjs';
 
-const { window, Alpine, open } = await mapPage();
+const { window, Alpine, open } = await mapPage({ answers: { 'commits/*': { commit: { committer: { date: '2026-10-02T00:00:00Z' } } } } });   // Patterns dates its check by its commits
 window.markdownHtml.load = async () => {};   // Forms draws the README's words, and marked is on the network
 window.FabParts = { sidebar: [], floorViews: [], floorTools: [] };   // Structure waits three seconds for fab.js
 

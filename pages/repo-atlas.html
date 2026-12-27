@@ -472,7 +472,7 @@ async function snapshotDate() {
       .req(`commits?sha=${CONSTELLATION_REF}&path=${encodeURIComponent(CONSTELLATION_PATH)}&per_page=1`, { quiet: true });
     S.snapshotAt = c?.commit?.committer?.date || '';
     if (S.source === 'constellation') renderStats();
-  } catch (e) { console.warn('snapshot date:', e); }   // the chip then links the file with no date
+  } catch (e) { window.__note?.(e, { where: 'pages/repo-atlas.html', why: 'The snapshot chip links its file with no date' }); }
 }
 
 function renderStats() {
@@ -1063,7 +1063,7 @@ async function loadRepo(repo, ref, deepPath) {
     S.entries = tree.tree;
     S.generated = null;
     const marks = readGenerated(new window.GH({ token: window.TOKEN, repo, ref: S.ref }), S.entries)
-      .catch(e => { console.warn('repo-atlas: which files are generated could not be read:', e); return null; });
+      .catch(e => { window.__note?.(e, { where: 'pages/repo-atlas.html', why: 'Generated files are not marked' }); return null; });
     // The map waits for the marks only where they decide what it draws.
     if (S.noGenerated) S.generated = await marks;
     else marks.then(g => { if (S.entries === tree.tree) { S.generated = g; renderGenerated(); } });

@@ -269,6 +269,7 @@ test('a leftover tracker check is ignored, not reported', async () => {
   const kept = await C.evaluate([left, { kind: 'dir-count', path: 'd', staleOver: 0 }], reader({}));
   assert.deepEqual(kept.map(r => r.kind), ['dir-count']);
   assert.ok(!C.KINDS.includes('tracker'));
+  assert.deepEqual(C.verdict([{ check: left, fact: {} }], new Date()), [], 'nor from a fact a cache still holds');
 });
 
 test('a path the repo no longer holds is not found, though GitHub dates its removal', async () => {
