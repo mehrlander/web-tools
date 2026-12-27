@@ -387,7 +387,7 @@
   <p class="px-2 pb-1.5 text-sm text-warning font-medium leading-snug"
      x-show="notice" x-cloak x-text="notice"></p>
   <div class="px-2 pb-1.5 flex flex-wrap items-center gap-2" x-show="share" x-cloak>
-    <p class="text-sm w-full" x-text="share.length > 7500 ? 'This link is ' + Math.round(share.length / 1024) + ' KB, and some apps cut a link that long. Saving the comparison as a file is safer.' : 'The browser refused the copy. Here is the link.'"></p>
+    <p class="text-sm w-full" x-text="share.length > 7500 ? 'Some apps cut a link this long. Saving the comparison as a file is safer.' : 'The browser refused the copy. Here is the link.'"></p>
     <input readonly :value="share" @focus="$el.select()" aria-label="Share link" class="input input-sm input-bordered grow min-w-0 font-mono">
     <button class="btn btn-sm" @click="copy(share, 'Share link copied')">Copy</button>
     <button class="btn btn-sm btn-ghost" @click="share = ''">Close</button>

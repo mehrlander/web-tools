@@ -953,6 +953,8 @@
       // is saved, all but what was typed meanwhile.
       get noteDraft() { return this.tip && this.drafts[this.tip.v.id] || ''; },
       set noteDraft(text) { if (this.tip) this.drafts[this.tip.v.id] = text; },
+      // The failure of this box's variant, and of no other.
+      get noteError() { return this.tip && this.reviewTarget === this.tip.v.id ? this.reviewError : ''; },
       async saveNote(v) {
         const typed = this.drafts[v.id] || '', note = typed.trim();
         if (!note || !await this.review(v, { note })) return;
@@ -1735,7 +1737,7 @@
                   placeholder="Comment" x-model="noteDraft"
                   @keydown.meta.enter="saveNote(tip.v)" @keydown.ctrl.enter="saveNote(tip.v)"></textarea>
         <div class="flex items-center justify-end gap-3">
-          <span class="text-sm text-error grow" x-show="reviewError && reviewTarget === tip.v.id" x-text="reviewError"></span>
+          <span class="text-sm text-error grow" x-show="noteError" x-text="noteError"></span>
           <button class="btn btn-primary btn-sm" :disabled="!noteDraft.trim() || !!reviewBusy" @click="saveNote(tip.v)">
             <span x-show="!reviewBusy">Save</span>
             <span x-show="reviewBusy" class="loading loading-spinner loading-xs"></span>

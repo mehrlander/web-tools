@@ -386,11 +386,14 @@ test('a comment being typed outlives its box, and goes once it is saved', async 
   g.answers['PUT contents/**'] = 500;
   await model.saveNote(v);
   assert.equal(model.noteDraft, 'three sentences', 'a refused save keeps it');
+  assert.match(model.noteError, /^Not saved/);
+  await model.openTip('note', other, button);
+  assert.equal(model.noteError, '', 'another variant\'s box does not show the failure');
+  await model.openTip('note', v, button);
   delete g.answers['PUT contents/**'];
   await model.saveNote(v);
   assert.equal(model.noteDraft, '');
   assert.equal(lines(g)[0].note, 'three sentences');
-  assert.match(SRC, /x-show="reviewError && reviewTarget === tip\.v\.id"/, 'a box shows its own variant\'s error only');
 });
 
 // ── A read that fails ───────────────────────────────────────────────────────
