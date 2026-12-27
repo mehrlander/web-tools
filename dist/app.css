@@ -9789,9 +9789,6 @@
   .\[mask-image\:linear-gradient\(to_left\,transparent\,black_1\.5rem\)\] {
     mask-image: linear-gradient(to left,transparent,black 1.5rem);
   }
-  .\[mask-image\:linear-gradient\(to_right\,black_calc\(100\%-1\.5rem\)\,transparent\)\] {
-    mask-image: linear-gradient(to right,black calc(100% - 1.5rem),transparent);
-  }
   .\[mask-image\:linear-gradient\(to_right\,black_calc\(100\%-1\.25rem\)\,transparent\)\] {
     mask-image: linear-gradient(to right,black calc(100% - 1.25rem),transparent);
   }
@@ -12315,6 +12312,9 @@
   .\[--k\:var\(--color-warning\)\] {
     --k: var(--color-warning);
   }
+  .\[--ls-list\:27rem\] {
+    --ls-list: 27rem;
+  }
   .\[--ls-list\:42\%\] {
     --ls-list: 42%;
   }
@@ -13771,9 +13771,6 @@
     .max-lg\:bg-base-100 {
       background-color: var(--color-base-100);
     }
-    .max-lg\:\[mask-image\:linear-gradient\(to_right\,black_calc\(100\%-1\.5rem\)\,transparent\)\] {
-      mask-image: linear-gradient(to right,black calc(100% - 1.5rem),transparent);
-    }
     .max-lg\:py-1\.5 {
       padding-block: calc(var(--spacing) * 1.5);
     }
@@ -13925,11 +13922,20 @@
     .max-sm\:w-full {
       width: 100%;
     }
+    .max-sm\:max-w-full {
+      max-width: 100%;
+    }
+    .max-sm\:min-w-0 {
+      min-width: 0px;
+    }
     .max-sm\:grow {
       flex-grow: 1;
     }
     .max-sm\:basis-1\/2 {
       flex-basis: calc(1 / 2 * 100%);
+    }
+    .max-sm\:basis-40 {
+      flex-basis: calc(var(--spacing) * 40);
     }
     .max-sm\:basis-full {
       flex-basis: 100%;
@@ -13976,6 +13982,14 @@
     .max-sm\:gap-y-0 {
       row-gap: 0px;
     }
+    .max-sm\:gap-y-0\.5 {
+      row-gap: calc(var(--spacing) * 0.5);
+    }
+    .max-sm\:truncate {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .max-sm\:overflow-x-auto {
       overflow-x: auto;
     }
@@ -13992,9 +14006,6 @@
     }
     .max-sm\:bg-base-100 {
       background-color: var(--color-base-100);
-    }
-    .max-sm\:\[mask-image\:linear-gradient\(to_right\,black_calc\(100\%-1\.5rem\)\,transparent\)\] {
-      mask-image: linear-gradient(to right,black calc(100% - 1.5rem),transparent);
     }
     .max-sm\:px-0 {
       padding-inline: 0px;
@@ -14032,9 +14043,6 @@
     .max-sm\:pr-1 {
       padding-right: var(--spacing);
     }
-    .max-sm\:pr-6 {
-      padding-right: calc(var(--spacing) * 6);
-    }
     .max-sm\:pb-1 {
       padding-bottom: var(--spacing);
     }
@@ -14055,6 +14063,9 @@
     .max-sm\:text-xl {
       font-size: var(--text-xl);
       line-height: var(--tw-leading, var(--text-xl--line-height));
+    }
+    .max-sm\:whitespace-normal {
+      white-space: normal;
     }
     @layer daisyui.l1.l2 {
       .max-sm\:input-sm {
@@ -14324,6 +14335,9 @@
     }
     .sm\:items-baseline {
       align-items: baseline;
+    }
+    .sm\:items-center {
+      align-items: center;
     }
     .sm\:items-stretch {
       align-items: stretch;
@@ -15670,6 +15684,14 @@
     .\@3xl\:bg-base-100 {
       background-color: var(--color-base-100);
     }
+    .\@3xl\:bg-primary\/10 {
+      background-color: var(--color-primary);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .\@3xl\:bg-primary\/10 {
+        background-color: color-mix(in oklab, var(--color-primary) 10%, transparent);
+      }
+    }
     .\@3xl\:p-0\! {
       padding: 0px !important;
     }
@@ -15709,6 +15731,9 @@
     .\@3xl\:text-2xl {
       font-size: var(--text-2xl);
       line-height: var(--tw-leading, var(--text-2xl--line-height));
+    }
+    .\@3xl\:text-primary {
+      color: var(--color-primary);
     }
     .\@3xl\:ring-inset {
       --tw-ring-inset: inset;
@@ -16420,9 +16445,6 @@
     }
     .pointer-coarse\:h-8 {
       height: calc(var(--spacing) * 8);
-    }
-    .pointer-coarse\:min-h-9 {
-      min-height: calc(var(--spacing) * 9);
     }
     .pointer-coarse\:min-h-10 {
       min-height: calc(var(--spacing) * 10);

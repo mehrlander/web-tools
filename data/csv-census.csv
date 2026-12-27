@@ -37,7 +37,7 @@ docs/context-sources.csv,48,20,15000,"[""id"",""circle"",""item"",""repo"",""pat
 docs/context-topics.csv,12,5,2700,"[""topic"",""label"",""verdict"",""gloss"",""sides""]"
 docs/credentials.csv,7,6,1400,"[""credential"",""label"",""kind"",""held_at"",""commits_as"",""gloss""]"
 docs/css-baseline.csv,87,2,2700,"[""path"",""declarations""]"
-docs/direct-to-main.csv,18,6,4900,"[""process"",""target_repo"",""path_pattern"",""writer"",""sync_discipline"",""gloss""]"
+docs/direct-to-main.csv,21,6,4900,"[""process"",""target_repo"",""path_pattern"",""writer"",""sync_discipline"",""gloss""]"
 docs/doc-versions.csv,110,4,4800,"[""document"",""version"",""date"",""propositions""]"
 docs/docs.csv,160,7,43000,"[""path"",""subject"",""status"",""reach"",""words"",""maintenance"",""formerly""]"
 docs/document-kinds.csv,7,4,750,"[""kind"",""zone"",""title"",""gloss""]"
