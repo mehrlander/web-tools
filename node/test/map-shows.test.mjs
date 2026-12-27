@@ -653,11 +653,11 @@ test('Context puts its sources at the moment each arrives, and a question or an 
 
 test('Projects, Probes, Routes, Distribution and Outposts tell what each repository holds and what the hub sends it', async () => {
   const m = await see('projects', CONFIGS, { token: true, app: { goMapTab(t) { this.mapTab = t; } } });
-  await m.reads(`3 projects ... web-tools 2 projects 2 probes 1 exploration Zinc projects/zinc Inbox 1 probe Amber projects/amber home 1 project App 1 probe Shed projects/shed yard`);
+  await m.reads(`3 projects ... web-tools 2 projects App 2 probe write-ups 1 exploration Zinc projects/zinc 1 probe write-up Amber projects/amber home 1 project App 1 probe write-up Shed projects/shed yard`);
   m.type('amber');
   await m.reads('1 project ... web-tools 2 projects ... Amber projects/amber');
   m.type('');
-  await m.tap('button[data-map-part]', '1 probe');
+  await m.tap('button[data-map-part]', '1 probe write-up');
   await m.reads('1 research account Clear project: projects/zinc ... All 3 ... web-tools 2 ... home 1 ... yard 0 Tin [Open the probe\'s page] web-tools 2026-01-02 investigating Zinc');
   await m.button('Clear project');
   await m.reads('2 research accounts ... Tin ... Iron web-tools research/iron/README.md');
