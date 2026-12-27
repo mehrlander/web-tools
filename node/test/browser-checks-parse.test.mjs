@@ -10,11 +10,12 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import * as acorn from 'acorn';
 import { repoRoot } from '../repo-root.mjs';
-import { browserChecks } from '../testing/browser.mjs';
+import { browserChecks, firstFailure } from '../testing/browser.mjs';
 
 const dir = path.join(repoRoot, 'node', 'test');
 const checks = readdirSync(dir).filter(f => f.endsWith('.mjs') && !f.includes('.test.'));
@@ -50,4 +51,18 @@ test('a screenshot script that says how to open its page is run on a page that i
       .../\bthrow\b|\bassert\b/.test(text + imported(c.path, text)) ? [] : [`${c.path}: throws nothing, so it cannot fail`]];
   });
   assert.deepEqual(wrong, []);
+});
+
+test('a part of a job is refused, since it would run no check and pass', () => {
+  const r = spawnSync(process.execPath, [path.join(repoRoot, 'node/testing/browser.mjs'), 'viewer-pptx', '--jobs', '0.5'], { encoding: 'utf8' });
+  assert.equal(r.status, 2, r.stdout);
+  assert.match(r.stderr, /--jobs takes a whole number/);
+});
+
+test('the reason printed for a failed check is the browser call that failed, not the tail of the dump', () => {
+  const dump = (line) => `file:///x.mjs:3\n  await go()\n        ^\n\n${line}\n    at x.mjs:3:9 {\n  name: 'Error'\n}\n`;
+  for (const line of ["browserType.launch: Executable doesn't exist at /x", 'page.goto: net::ERR_CONNECTION_REFUSED at http://x/', 'page.click: Timeout 5000ms exceeded.', 'TypeError: a is not a function'])
+    assert.equal(firstFailure(dump(line)), line);
+  assert.equal(firstFailure('viewer.js: 3 rows\nFAIL the table is empty'), 'FAIL the table is empty');
+  assert.equal(firstFailure('viewer.js: 3 rows\nan error came back'), 'an error came back');
 });

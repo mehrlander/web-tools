@@ -69,10 +69,15 @@ def parse_addr(spec):
 def build_standoff(doc, run, addr, self_repo, question, vocab):
     raw = pathlib.Path(doc).read_bytes()
     ann = {r["uid"]: r for r in csv.DictReader(open(f"{run}/labels.tsv"), delimiter="\t")}
+    vocabulary = load_vocab(vocab)
+    known = {v["label"] for v in vocabulary}
     units = []
     for line in open(f"{run}/units.jsonl"):
         u = json.loads(line)
-        a = ann.get(u["uid"], {})
+        a = ann.get(u["uid"])
+        if a is None or a.get("label") not in known:
+            sys.exit(f"{run}/labels.tsv: {u['uid']} has " +
+                     ("no row" if a is None else f"the label {a.get('label')!r}, which {vocab} does not declare"))
         units.append({"uid": u["uid"], "start": u["start"], "end": u["end"],
                       "kind": u["kind"], "words": u["words"],
                       "label": a.get("label", ""),
@@ -89,14 +94,17 @@ def build_standoff(doc, run, addr, self_repo, question, vocab):
             "question": question,
             "self": me,
             "target": addr | {"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()},
-            "vocabulary": load_vocab(vocab),
+            "vocabulary": vocabulary,
             "verdicts": [{"verdict": v, "gloss": g} for v, g in VERDICTS],
             "units": units}
 
 def build_payload(doc, run):
+    # The hash is of the bytes, as the standoff's is; the text has its line
+    # endings translated, as segment.py read it to measure the spans.
+    raw = pathlib.Path(doc).read_bytes()
     text = pathlib.Path(doc).read_text(encoding="utf-8")
     standoff = json.loads(pathlib.Path(f"{run}/standoff.json").read_text())
-    digest = hashlib.sha256(text.encode()).hexdigest()
+    digest = hashlib.sha256(raw).hexdigest()
     if digest != standoff["target"]["sha256"]:
         sys.exit(f"the document has changed since the annotation was made:\n"
                  f"  annotated {standoff['target']['sha256'][:12]}\n"
@@ -106,7 +114,8 @@ def build_payload(doc, run):
             "standoff": standoff, "text": text}
 
 if __name__ == "__main__":
-    a = sys.argv[1:]
+    reset = "--reset" in sys.argv
+    a = [x for x in sys.argv[1:] if x != "--reset"]
     def opt(flag, default=None):
         if flag in a:
             i = a.index(flag); v = a[i + 1]; del a[i:i + 2]; return v
@@ -114,6 +123,8 @@ if __name__ == "__main__":
     addr, question, inject = opt("--addr"), opt("--question", "is this unit binding?"), opt("--inject")
     vocab = opt("--vocab", BINDING)
     self_repo = opt("--self")
+    if len(a) < 3 or a[0] not in ("standoff", "payload"):
+        sys.exit("usage: audit-payload.py standoff|payload <doc.md> <run-dir> [options]; nothing written")
     cmd, doc, run = a[0], a[1], a[2].rstrip("/")
 
     if cmd == "standoff":
@@ -129,17 +140,28 @@ if __name__ == "__main__":
         # rebuilt clean, losing every one of them without asking. What the guard
         # is really for is work the two inputs cannot reconstruct, and that is
         # both kinds.
+        #
+        # A NOTE, A RELABEL AND A REMOVAL LEAVE NEITHER MARK, so each unit is
+        # held against the one this build makes. A label edited in labels.tsv
+        # since the last build differs too, and cannot be told from one edited
+        # in the page, so it asks as well.
+        s = build_standoff(doc, run, parse_addr(addr), self_repo, question, vocab)
         if out.exists():
             prior = json.loads(out.read_text())
             moved = [u["uid"] for u in prior["units"] if "from" in u]
             added = prior.get("insertions", [])
-            lost = ([f"{len(moved)} patched unit(s) ({', '.join(moved[:4])}"
+            built = {u["uid"]: u for u in s["units"]}
+            marked = [u["uid"] for u in prior["units"] if "from" not in u and (u.get("note") or any(
+                      u.get(k) != built.get(u["uid"], u).get(k) for k in ("label", "verdict")))]
+            lost = ([f"{len(marked)} unit(s) with a note, label or verdict of their own ({', '.join(marked[:4])}"
+                     f"{'…' if len(marked) > 4 else ''})"] if marked else []) + \
+                   ([f"{len(moved)} patched unit(s) ({', '.join(moved[:4])}"
                      f"{'…' if len(moved) > 4 else ''})"] if moved else []) + \
                    ([f"{len(added)} insertion(s)"] if added else [])
-            if lost and "--reset" not in sys.argv:
+            if lost and not reset:
                 sys.exit(f"{out} carries {' and '.join(lost)} that units.jsonl and labels.tsv "
-                         f"do not hold.\nRebuilding resets the grain. Pass --reset to mean it.")
-        s = build_standoff(doc, run, parse_addr(addr), self_repo, question, vocab)
+                         f"do not hold.\nRebuilding loses that. Pass --reset to mean it, as when the edit "
+                         f"was made in labels.tsv.")
         out.write_text(json.dumps(s, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         print(f"wrote {out}: {len(s['units'])} units over {s['target']['bytes']} bytes "
               f"(sha256 {s['target']['sha256'][:12]})")
@@ -148,9 +170,15 @@ if __name__ == "__main__":
         blob = json.dumps(p, ensure_ascii=False, indent=1)
         if inject:
             f = pathlib.Path(inject)
-            f.write_text(re.sub(r"(?s)(/\* AUDIT:BEGIN \*/).*?(/\* AUDIT:END \*/)",
-                                lambda m: m.group(1) + "\nwindow.__audit = " + blob + ";\n" + m.group(2),
-                                f.read_text(encoding="utf-8")), encoding="utf-8")
+            # "</script>" in the document would end the element that holds it,
+            # and "<!--" can keep the element from ending; JSON reads both back.
+            safe = blob.replace("</", "<\\/").replace("<!--", "<\\u0021--")
+            page, marks = re.subn(r"(?s)(/\* AUDIT:BEGIN \*/).*?(/\* AUDIT:END \*/)",
+                                lambda m: m.group(1) + "\nwindow.__audit = " + safe + ";\n" + m.group(2),
+                                f.read_text(encoding="utf-8"))
+            if marks != 1:
+                sys.exit(f"{inject} holds {marks} AUDIT:BEGIN to AUDIT:END pairs, not one; nothing written")
+            f.write_text(page, encoding="utf-8")
             print(f"injected {len(p['standoff']['units'])} units, {len(blob)} chars into {inject}")
         else:
             print(blob)

@@ -11,7 +11,7 @@
 // edit=write-once, read here through `git check-attr`.
 
 import { readFile, writeFile } from 'node:fs/promises';
-import { spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { parseCsv } from './registries-load.mjs';
 import { repoRoot } from '../repo-root.mjs';
@@ -35,8 +35,8 @@ function groups(documents) {
 
 // The registered paths .gitattributes holds write-once: the records.
 function writeOnce(paths) {
-  const out = spawnSync('git', ['check-attr', '--stdin', '-z', 'edit'],
-    { cwd: repoRoot, input: paths.join('\0') }).stdout.toString().split('\0');
+  const out = execFileSync('git', ['check-attr', '--stdin', '-z', 'edit'],
+    { cwd: repoRoot, input: paths.join('\0') }).toString().split('\0');
   const found = new Set();
   for (let i = 0; i + 2 < out.length; i += 3) if (out[i + 2] === 'write-once') found.add(out[i]);
   return found;

@@ -32,6 +32,11 @@ try {
   process.exit(1);
 }
 
+if (graph.lost.length) {
+  console.error(`bake: ${arg} loads ${graph.lost.map(l => 'lib/' + l).join(', ')}, which is not there; nothing was written`);
+  process.exit(1);
+}
+
 const { buildKit } = loadKit(repoRoot, 'lib/build.js');
 const ghApiSrc = await readFile(path.join(repoRoot, 'lib/gh-api.js'), 'utf8');
 const cache = Object.fromEntries(graph.files.map(f => [f.key, f.src]));
@@ -48,4 +53,5 @@ await writeFile(outPath, baked);
 
 console.log(`bake: ${arg}`);
 console.log(`  inlined ${graph.files.length} own-code files`);
+if (graph.misses.length) console.log(`  misses (not on disk): ${graph.misses.join(', ')}`);
 console.log(`  -> ${path.relative(repoRoot, outPath)}  (${(Buffer.byteLength(baked) / 1024).toFixed(0)}k)`);

@@ -133,6 +133,13 @@ test('rows go to the bins of the hour they happened, hidden ones counted apart',
   assert.equal(bins['2026-12-14T10'].calls, 0, 'a bin this makes is one the Traffic pane can draw');
 });
 
+test('gh-boot.js and the kit put the same limit on a wait', () => {
+  const kit = load().LoadTiming, most = +/mostMs: (\d+)/.exec(boot)[1];
+  assert.equal(kit.MOST_MS, most);
+  const page = (fcp) => kit.rows({ paint: { fcp, lcp: fcp + 10 }, hidden: null, views: [] }, 0, { page: true })[0].hidden;
+  assert.deepEqual([page(most), page(most + 1)], [false, true]);
+});
+
 test('a digest folds one local day, and none for a day with no timing', () => {
   const w = load(), L = w.LoadTiming;
   const bins = {};

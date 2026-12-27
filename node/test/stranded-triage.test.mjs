@@ -26,7 +26,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import path from 'node:path';
 import { git, scratch, scratchRepo } from './scratch-git.mjs';
 
 const SCRIPT = 'python/stranded-triage.py';
@@ -141,4 +142,44 @@ test('a shallow clone reads `unknown`, never `stranded`', () => {
   assert.equal(rows['new.bat'].note, 'history truncated');
   assert.ok(!Object.values(rows).some((r) => r.verdict === 'stranded'));
   assert.match(out, /shallow clone: .*fetch --unshallow/);
+});
+
+// Every row above came from a read that worked. A read that fails gave an empty
+// answer, so the branch printed "nothing to report", which skills/tend reads as
+// proof that it may be deleted.
+const failing = (...args) => {
+  const r = spawnSync('python3', [SCRIPT, ...args], { encoding: 'utf8' });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /COULD NOT READ: git /);
+  assert.match(r.stdout, /1 read failed/);
+  assert.doesNotMatch(r.stdout, /nothing to report/);
+  return r.stdout;
+};
+
+test('a branch that is not there, and a folder that is no checkout, are failed reads', () => {
+  const dir = repo({ branch: { 'new.txt': 'x\n' } });
+  failing(dir, 'nosuchbranch', '--base', 'main');
+  failing(scratch('stranded-triage-none-'), 'work', '--base', 'main');
+});
+
+test('a clone without file contents still names what the branch holds', () => {
+  // A changed file moved to a new name makes git read contents to pair the two,
+  // unless it is told not to look for renames.
+  const body = Array.from({ length: 40 }, (_, i) => 'line ' + i).join('\n');
+  const dir = repo({ seed: { 'old.txt': body }, branch: { 'old.txt': null, 'new.txt': body + '\nmore\n' } });
+  git(dir, 'config', 'uploadpack.allowFilter', 'true');
+  const bare = path.join(scratch('stranded-triage-blobless-'), 'clone');
+  git(dir, 'clone', '-q', '--no-checkout', '--filter=blob:none', 'file://' + dir, bare);
+  git(bare, 'remote', 'set-url', 'origin', 'file:///nowhere');
+  const { rows } = triage(bare, 'origin/work', 'origin/main');
+  assert.equal(rows['new.txt'].verdict, 'stranded');
+});
+
+test('a branch with no history in common says so, and is counted apart', () => {
+  const dir = repo({ branch: { 'new.txt': 'x\n' } });
+  git(dir, 'checkout', '-q', '--orphan', 'alone');
+  git(dir, 'commit', '-q', '-m', 'alone');
+  const { out } = triage(dir, 'alone');
+  assert.match(out, /no merge base with main/);
+  assert.match(out, /1 with no merge base/);
 });
