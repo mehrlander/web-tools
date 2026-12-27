@@ -223,7 +223,7 @@ def fetch_main(repo):
 def read_main(repo, path, ref="origin/main"):
     """The file's text, None when `ref` has no such file. A read that fails for any
     other reason stops the command, so it is never saved over as an empty file."""
-    if not git(repo, "ls-tree", "--name-only", ref, "--", path).stdout.strip():
+    if not git(repo, "ls-tree", "-z", "--name-only", ref, "--", path).stdout:
         return None
     return git(repo, "show", f"{ref}:{path}").stdout
 

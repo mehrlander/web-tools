@@ -10,6 +10,7 @@ import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, exis
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { scratch } from './scratch-git.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 
 const NOTE = path.join(repoRoot, 'skills', 'notes', 'note.py');
@@ -199,7 +200,7 @@ test('a note may be marked a run note, and no other kind', () => {
 // A git that fails to read the notes file, as a dropped connection does in a
 // clone that fetches a file when it is first read. Everything else works.
 function gitThatCannotRead(file) {
-  const bin = mkdtempSync(path.join(tmp, 'bin-')), real = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+  const bin = scratch('notes-bin-'), real = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
   writeFileSync(path.join(bin, 'git'), `#!/bin/sh\ncase "$*" in *" show "*${file}*) echo "fatal: could not fetch" >&2; exit 128;; esac\nexec ${real} "$@"\n`, { mode: 0o755 });
   return { ...ENV, PATH: bin + path.delimiter + ENV.PATH };
 }

@@ -185,7 +185,7 @@ def file_at(repo, ref, path):
     """The file's text, "" when `ref` has no such file. A read that fails for any
     other reason stops the command: taken for an empty store, it would be saved
     over every note. A blobless clone fetches the file here, so it can fail."""
-    if not git(repo, "ls-tree", "--name-only", ref, "--", path).stdout.strip():
+    if not git(repo, "ls-tree", "-z", "--name-only", ref, "--", path).stdout:
         return ""
     return git(repo, "show", f"{ref}:{path}").stdout
 
