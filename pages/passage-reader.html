@@ -70,7 +70,8 @@
 <script>
 document.addEventListener('alpine:init', () => {
   const SAMPLE = { repo: 'mehrlander/web-tools', path: 'skills/passage-reading/references/skill-prefs-description.json' };
-  // An atom's type: what kind of statement it is, shown as an icon on every atom.
+  // An atom's type: what kind of statement it is, shown as an icon on every atom,
+  // with its name beside it on a phone, where the bar has no room for one.
   const TYPE = {
     definition: { label: 'Definition', icon: 'ph-book-open-text' }, assertion: { label: 'Assertion', icon: 'ph-chat-centered-text' },
     judgment: { label: 'Judgment', icon: 'ph-scales' }, rule: { label: 'Rule', icon: 'ph-signpost' },
@@ -688,7 +689,7 @@ document.addEventListener('alpine:init', () => {
           const tags = [a.for ? `${VERB[a.as] || a.as} ${a.for}` : '', a.implied ? 'implied' : ''].filter(Boolean), t = TYPE[a.type] || { label: a.type, icon: 'ph-circle' };
           const key = `a${n}-${k}`;
           return { id: `atoms:${k}`, mode: 'atom', keys: [key], spans: [key], left: esc(a.id), about: a.on || [],
-            body: [`<span${a.implied ? ' class="italic"' : ''}><i class="ph ${t.icon} mr-1.5 align-[-0.125em] not-italic text-base-content/50" aria-label="${esc(t.label)}" data-title-tip="${esc(t.label)}"></i>`
+            body: [`<span${a.implied ? ' class="italic"' : ''}><i class="ph ${t.icon} mr-1.5 align-[-0.125em] not-italic text-base-content/50" aria-label="${esc(t.label)}" data-title-tip="${esc(t.label)}"></i><span class="sm:hidden not-italic mr-1.5 text-sm font-semibold text-base-content/60" aria-hidden="true">${esc(t.label)}</span>`
               + `${this.claimHtml(a, eid, n)}${tags.length ? ` <span class="not-italic text-base-content/50">(${esc(tags.join(', '))})</span>` : ''}</span>`,
                    this.text(a.note), X.rng[n].some(r => r.key === key) ? '' : this.flag(false)] };
         }),
