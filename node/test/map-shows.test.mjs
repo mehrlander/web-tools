@@ -547,7 +547,13 @@ test('Registries counts its gaps and groups the tables by what their key is, eac
   await m.done();
   const d = await see('data', REGS);
   await d.reads(`6 tables Registries 4 ... All columns 16 ... id 2 label 1 locator 3 ... value 3 ... undeclared 7
-    docs 4 tables docs.csv ... glaze.csv ... kiln.csv ... pots.csv ... data 2 tables csv-census.csv 4 rows not a registry path rows columns bytes headers loose.csv 7 rows not a registry only`);
+    docs 4 tables docs.csv ... glaze.csv ... kiln.csv ... pots.csv ... data 2 tables csv-census.csv 4 rows not a registry path rows columns bytes headers [The other 2 columns] +2 loose.csv 7 rows not a registry only`);
+  // A narrow pane shows the key and what fits beside it, and the count unfolds the rest.
+  const census = d.part.tableAll.find((t) => t.name === 'csv-census.csv'), folded = () => [...d.part.tableFold(census)].map((i) => census.cols[i].name);
+  assert.deepEqual(folded(), ['bytes', 'headers']);
+  d.el.querySelector('[data-table="' + census.path + '"] [data-cols-more]').click();
+  await until(() => !folded().length, 'the columns unfolded');
+  await d.reads('headers [Fewer columns] fewer');
   d.type('threw');
   await d.reads('1 of 6 table ... pots.csv');
   await d.done();
@@ -559,8 +565,15 @@ test('Watch shows each way in by machine, the public files by their marks and th
   await m.done();
   const p = await see('public', WATCH, { token: true });
   await p.reads(`2 files web-tools, scanned 3 days ago at main Marked 2 Private repo 1 Address 1 Last 30 days 2 Images 1 All 4 docs 2 ... a.md not on main now [Private repo] home, den, lab +1 ... old.md not on main now [Address] Ann@x.test`);
+  const docs = () => p.el.querySelector('[data-watch-folder="docs"] button');
+  docs().click();
+  await until(() => docs().getAttribute('aria-expanded') === 'false', 'the folder closed');
+  p.type('old');
+  await until(() => docs().getAttribute('aria-expanded') === 'true', 'a search opens every folder, one the reader closed too');
+  p.type('');
   await p.button('All');
   await p.reads('4 files ... (root) 1 ... docs 3');
+  assert.equal(docs().getAttribute('aria-expanded'), 'false', 'All opens on its folders');
   await p.done();
   const n = await see('names', WATCH, { token: true });
   await n.reads(`3 addresses Scanned 3 days ago [Repository] All 3 home 3 web-tools 1 [Domains] x.test [2 addresses] 2 [Public] web-tools home a.test [1 address] 1 home
@@ -660,6 +673,10 @@ test('Writers draws each writer by its machine, and a pick or a question says wh
   await m.reads('Changes on main directly (docs/direct-to-main.csv) ticks ticks/*.md');
   await m.button('A box');
   await m.reads('A box ... Agent docs/box.md Works in a box. ... Started by A page , The clock');
+  // The ends are the columns' heads, and a strip of chips where there are no columns.
+  m.el.querySelector('[data-at="set-ends"] button:last-child').click();
+  await until(() => m.part.writersPick === 'dest:main', 'the writers that land on main');
+  assert.deepEqual(m.all('[data-part="item"]').filter((r) => !/max-3xl:hidden/.test(r.className)).map((r) => words(r).match(/The clock|A box|A page/)[0]).sort(), ['A page', 'The clock']);
   await m.tap('[data-intent="late"]');
   await m.reads('The clock ... only at night');
   // own way: a step off the path is dimmed, and nothing else on the row says so.
@@ -697,7 +714,7 @@ test('Projects, Probes, Routes, Distribution and Outposts tell what each reposit
   await r.reads(`web-tools Plugin package 2 skills 1 directory Enabled in 1 repositories Fetched live 2 documents Adopt once 1 document On demand 1 script Plugin enabled · 1 home [Private] Plugin not enabled · 1 yard [Private] No record · 1 den [Private]
     Plugin package Copied with the installed plugin. A skill is typed as /portable:<name>. Open in Distribution 2 skills zebra ant 1 directory Hooks`);
   await r.tap('[data-reach-route="live"]');
-  await r.reads('No record · 1 den [Private] Fetched live Read from the hub when the convention is needed. Open in Distribution 2 documents docs/STYLE.md Live');
+  await r.reads('No record · 1 den [Private] Fetched live Read from the hub when the convention is needed. Takers not recorded Open in Distribution 2 documents docs/STYLE.md Live');
   await r.done();
   const d = await see('distribution', CONFIGS, { token: true });
   await d.reads(`7 artifacts [Artifact type] Document 3 Skill 2 Directory 1 Script 1 ... Plugin package [Plugin package, Skill, 2] [Plugin package, Directory, 1] 3 ... Fetched live [Fetched live, Document, 2] 2 ... Adopt once [Adopt once, Document, 1] 1 ... On demand [On demand, Script, 1] 1
@@ -706,8 +723,8 @@ test('Projects, Probes, Routes, Distribution and Outposts tell what each reposit
   await d.reads('3 of 7 artifacts ... Fetched live 2 ... Adopt once 1');
   await d.done();
   const o = await see('outposts', CONFIGS, { token: true });
-  await o.reads(`The shed [The document that owns this outpost: docs/shed.md] out the back [The home repository] home Last reading [Not compared here] Not read you report weekly Declared home:projects/shed/data/o.json Observed a copy pasted in Check lib/kits/s.js Record home:projects/shed/data/ How files arrive by hand When it is behind review it
-    The attic ... up the stairs [The den repository] den Last reading [Not compared here] Not read reports itself daily Declared den:a.json`);
+  await o.reads(`The shed [The document that owns this outpost: docs/shed.md] Last reading [Not compared here] Not read out the back [The home repository] home [Not compared here] Not read you report weekly Declared, Observed, Check, Record Declared home:projects/shed/data/o.json Observed a copy pasted in Check lib/kits/s.js Record home:projects/shed/data/ How files arrive by hand When it is behind review it
+    The attic ... up the stairs [The den repository] den [Not compared here] Not read reports itself daily Declared, Observed, Check, Record Declared den:a.json`);
   await o.done();
 });
 
@@ -1008,6 +1025,13 @@ ready|k|w|session-start|x|||observe||none|on`), [REGISTRY + ':data/design/schedu
   assert.equal(task('often').querySelectorAll('path').length, 2, 'a tick at each start');
   await mark(m, chart, 'task:often');
   await markTip(m, 'often ... Lenovo · on ... Show in the list');
+  // A press between dots takes the nearest, and its card names the others in reach.
+  const at = (id, left) => task(id).querySelectorAll('circle').forEach((c) => { c.getBoundingClientRect = () => ({ left, top: 0, width: 20, height: 20 }); });
+  at('dawn', 0); at('weekly', 14);
+  task('weekly').dispatchEvent(new window.MouseEvent('click', { bubbles: true, clientX: 14, clientY: 10 }));
+  await markTip(m, 'dawn ... weekly ... Show in the list');
+  m.el.querySelector('[data-node-near]').click();
+  await markTip(m, 'weekly ... dawn ... Show in the list');
   // A Tuesday: the weekly task leaves the chart, its key and the list.
   m.part.schedDate = '2026-12-29';
   await m.reads('Tuesday, 3 tasks ... on 3 ... GitHub Actions 1');
@@ -1085,6 +1109,15 @@ snow|yes|||`), 'docs/glossary/stats.csv': 'term,uses,files,areas,marked,importan
   await g.reads('kiln [beside] bowl clay rain [beside] snow');
   assert.deepEqual(g.all('[data-diagram="map-glossary-beside"] [role="group"] > div').map(words), ['kiln [beside] bowl clay', 'rain [beside] snow'], 'each term with those to read beside it');
   assert.match(await scrollsTo(() => mark(g, 'map-glossary-beside', 'clay')), /clay .*wet earth/);
+  // On a phone the same tap leaves that box's terms, the one tapped first, until its chip is pressed.
+  const wide = window.innerWidth, terms = () => g.all('[data-gloss-term]').map((e) => e.dataset.glossTerm);
+  Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
+  try {
+    await mark(g, 'map-glossary-beside', 'clay');
+    await until(() => terms().join() === 'clay,kiln,bowl', 'the box alone').catch(() => assert.deepEqual(terms(), ['clay', 'kiln', 'bowl']));
+    await g.tap('[data-gloss-set]');
+    await until(() => terms().length === 5, 'every term again');
+  } finally { Object.defineProperty(window, 'innerWidth', { value: wide, configurable: true }); }
   await g.done();
 });
 

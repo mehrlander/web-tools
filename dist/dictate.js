@@ -14487,7 +14487,8 @@ window.loadAsset = (url) => {\n\
 //   await markdownHtml.load()            -> loads them, where they are not\n\
 //   markdownHtml.line('**a** `b`')       -> a line's few marks, with neither library\n\
 //\n\
-// `src` is text, or an array of marked's own tokens. `config` is DOMPurify's.\n\
+// `src` is text, or an array of marked's own tokens. `config` is DOMPurify's. A\n\
+// <style> in the text is always dropped: it would style the page around it.\n\
 // `marked` and `DOMPurify` are for a caller outside a page. The libraries are\n\
 // large and few pages render Markdown, so the caller asks for them.\n\
 window.markdownHtml = (src, o = {}) => {\n\
@@ -14499,7 +14500,7 @@ window.markdownHtml = (src, o = {}) => {\n\
   }\n\
   const text = tokens ? '' : String(src ?? '')\n\
   const html = tokens ? marked.parser(src) : o.inline ? marked.parseInline(text) : marked.parse(text)\n\
-  return purify.sanitize(html, o.config || {})\n\
+  return purify.sanitize(html, { ...o.config, FORBID_TAGS: [...(o.config?.FORBID_TAGS || []), 'style'] })\n\
 }\n\
 window.markdownHtml.ready = () => !!(window.marked?.parse && window.DOMPurify?.sanitize)\n\
 window.markdownHtml.load = () => Promise.all([\n\
@@ -24866,10 +24867,19 @@ if (boot) {\n\
     };\n\
     const prevB = circle('ph-arrow-left', 'Previous', () => deck.step(-1));\n\
     const nextB = circle('ph-arrow-right', 'Next', () => deck.step(1));\n\
-    const center = h('div', { class: 'flex items-center justify-center gap-2' });\n\
+    // DOTS WHERE THEY FIT, A BAR WHERE THEY DO NOT. A deck of 25 or fewer draws\n\
+    // both and shows one: the count alone cannot choose, since the same 20\n\
+    // slides fit a desktop's footer and push Next off a phone's. The column has\n\
+    // `min-w-0`, so its width is the footer's and never its content's, which is\n\
+    // what lets the observer below read it. The footer's own grid class stays\n\
+    // the one a page's prebuilt stylesheet (Budget Lens's app.css) already\n\
+    // holds. A column with no width yet keeps the dots.\n\
+    const center = h('div', { class: 'flex min-w-0 items-center justify-center gap-2' });\n\
     const useDots = total <= 25;\n\
     const dots = [];\n\
-    let barFill = null;\n\
+    const barFill = h('div', { class: 'h-1.5 rounded-full bg-primary transition-all duration-200', style: 'width:0%' });\n\
+    const bar = h('div', { class: 'h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-base-content/10' }, barFill);\n\
+    center.append(bar);\n\
     if (useDots) {\n\
       // THE PAGER AS A PICTURE OF THE SHAPE, not only of the length. Where the\n\
       // labeler puts slides in groups, the dots cluster by group: a run of five\n\
@@ -24880,7 +24890,8 @@ if (boot) {\n\
       // A GAP RATHER THAN A COLOUR: the current dot is already the primary\n\
       // colour, and a tint per group would need a palette the kit has no\n\
       // business choosing. Space says a boundary in any theme.\n\
-      const groups = [];\n\
+      const groups = [], row = h('div', { class: 'flex items-center gap-2', 'data-deck-dots': 'yes' });\n\
+      let gaps = 0;\n\
       for (let i = 0; i < total && indexOf; i++) {\n\
         let g;\n\
         try { const l = indexOf(i); g = l && typeof l === 'object' ? l.group : undefined; } catch { g = undefined; }\n\
@@ -24888,13 +24899,26 @@ if (boot) {\n\
       }\n\
       for (let i = 0; i < total; i++) {\n\
         const d = h('button', { class: 'h-1.5 rounded-full transition-all duration-200', 'aria-label': `Go to ${i + 1}` });\n\
-        if (i && groups[i] !== undefined && groups[i] !== groups[i - 1]) d.style.marginLeft = '0.75rem';\n\
+        if (i && groups[i] !== undefined && groups[i] !== groups[i - 1]) { d.style.marginLeft = '0.75rem'; gaps++; }\n\
         d.addEventListener('click', () => deck.go(i));\n\
-        dots.push(d); center.append(d);\n\
+        dots.push(d); row.append(d);\n\
       }\n\
-    } else {\n\
-      barFill = h('div', { class: 'h-1.5 rounded-full bg-primary transition-all duration-200', style: 'width:0%' });\n\
-      center.append(h('div', { class: 'h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-base-content/10' }, barFill));\n\
+      center.append(row);\n\
+      // In rem, as the classes are: a dot, the current one's extra width, the\n\
+      // gap between two, and the margin where a group starts.\n\
+      const need = total * 0.375 + 1.375 + (total - 1) * 0.5 + gaps * 0.75;\n\
+      const fit = () => {\n\
+        const w = center.clientWidth, rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;\n\
+        const dotsFit = !w || need * rem <= w;\n\
+        row.classList.toggle('hidden', !dotsFit);\n\
+        bar.classList.toggle('hidden', dotsFit);\n\
+      };\n\
+      fit();\n\
+      if (typeof ResizeObserver === 'function') {\n\
+        const ro = new ResizeObserver(fit);\n\
+        ro.observe(center);\n\
+        dockWatch.push(() => ro.disconnect());\n\
+      }\n\
     }\n\
     const footer = h('div', { class: 'row-start-4 grid grid-cols-[2.75rem_1fr_2.75rem] items-center gap-4 border-t border-base-300 bg-base-100 px-4 py-3 sm:px-6' },\n\
       prevB, center, nextB);\n\
@@ -25081,7 +25105,7 @@ if (boot) {\n\
     //\n\
     // A list of every slide, over the track, opened from the mark. It earns its\n\
     // place where the footer stops helping: the pager draws dots only while\n\
-    // they stay countable and a bare progress bar past that, which says where\n\
+    // they stay countable and fit, and a bare progress bar past that, which says where\n\
     // the reader is and nothing about what the rest of the deck holds.\n\
     //\n\
     // IT TAKES A HISTORY ENTRY, for the same reason the deck itself does: on a\n\
@@ -25306,9 +25330,9 @@ if (boot) {\n\
       curEl.textContent = cur + 1;\n\
       prevB.classList.toggle('invisible', cur <= 0);\n\
       nextB.classList.toggle('invisible', cur >= total - 1);\n\
-      if (useDots) dots.forEach((d, i) => d.className = 'h-1.5 rounded-full transition-all duration-200 '\n\
+      dots.forEach((d, i) => d.className = 'h-1.5 rounded-full transition-all duration-200 '\n\
         + (i === cur ? 'w-7 bg-primary' : 'w-1.5 bg-base-content/20 hover:bg-base-content/30'));\n\
-      else barFill.style.width = ((cur + 1) / total * 100) + '%';\n\
+      barFill.style.width = ((cur + 1) / total * 100) + '%';\n\
       if (o.onSlide) o.onSlide(cur);\n\
     };\n\
     deck.onSlide(sync);\n\

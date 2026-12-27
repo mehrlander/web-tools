@@ -328,7 +328,7 @@ test('a standing row counts its open workthreads and those waiting on the owner,
   window.Date.now = () => now() + 60 * 60000;   // past the last read's five minutes
   try { await data.loadStanding(); } finally { window.Date.now = now; }
   const count = () => { const b = doc.querySelector('[data-standing-program="sessions"] [data-standing-disclosure]'); return b && readerSees(b).split('\n').filter((l) => !l.startsWith('[')).join(' '); };
-  await until(() => count() === '1 of 2', 'the count');
+  await until(() => count() === '1 of 2 threads', 'the count');
   data.standingThreads = null;
   delete FILES[path];
 });

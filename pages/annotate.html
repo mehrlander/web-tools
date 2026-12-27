@@ -152,7 +152,8 @@
       this.mark = '';
       if (file) window.RepoMark?.of(file.repo).then((m) => { if (m && this.from?.repo === file.repo) this.mark = window.RepoMark.html(m, {}); });
       document.title = name + ' · Annotate';
-      window.Annotate.enable({ subject: { title: name, url: file ? file.url : '' } });
+      // On a phone the empty card would cover half of the document, so it opens folded.
+      window.Annotate.enable({ subject: { title: name, url: file ? file.url : '' }, folded: matchMedia('(max-width: 40rem)').matches });
     },
   });
 
@@ -160,7 +161,8 @@
 </script>
 </head>
 <body class="bg-base-100 min-h-screen" x-data="annotatePage()">
-  <div class="px-4 py-4" :class="card && 'xl:pl-[24.5rem]'">
+  <!-- Below xl the card lies over the foot of the page, so the page ends that much lower. -->
+  <div class="px-4 py-4" :class="card && 'xl:pl-[24.5rem] max-xl:pb-[calc(min(408px,60vh)+2rem)]'">
     <div class="flex flex-wrap items-center gap-2 mb-4">
       <span class="text-base text-base-content/70">✎ Annotate</span>
       <template x-if="from">

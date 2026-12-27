@@ -1914,7 +1914,6 @@ function app(){
     this.wireAppPaste();
     this.wireAppTypeahead();
     this.wireViewRefresh();
-    this.guardFocusZoom();
     // The clipboard kit, loaded ahead: reading the clipboard needs the tap's own user
     // activation, which an await inside the handler spends. The launcher's paste row
     // uses it.
@@ -4633,19 +4632,6 @@ function app(){
       else if (this.view !== 'stage') return;
       return this.takePaste(window.StageIntake.capture(e.clipboardData), field, this.captureCorrespondence());
     });
-  },
-
-  // iOS Safari zooms a page when an input whose text is under 16px takes focus, and
-  // leaves it zoomed. maximum-scale=1 on the TOP document's viewport tag stops that,
-  // and iOS ignores it for pinch zoom. iOS only, since Android Chrome does honor it for
-  // a pinch (kits/annotate.js does the same for its note box).
-  guardFocusZoom(){
-    try {
-      const os = window.BrowserKind?.detect().os;
-      if (os !== 'iPhone' && os !== 'iPad') return;
-      const meta = window.top.document.querySelector('meta[name=viewport]');
-      if (meta && !/maximum-scale/.test(meta.content)) meta.content += ', maximum-scale=1';
-    } catch {}
   },
 
   // Ctrl or Cmd+R reads the view's caches again, for a view whose caches the shell

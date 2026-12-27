@@ -459,6 +459,11 @@ test('Patterns draws a square per page, checked pages first, and a square opens 
   const opened = []; m.part.openPatternDeck = (units, at, name) => opened.push([units[at].unit, name]);
   m.el.querySelectorAll('[data-pat-page="3"]')[rows.indexOf(list)].click();
   assert.deepEqual(opened, [[list.units[3].unit, 'List']]);
+  // A press between two squares takes the nearer; one on the name takes the first page.
+  const box = m.el.querySelectorAll('[data-pat-pages]')[rows.indexOf(list)];
+  [...box.querySelectorAll('[data-pat-page]')].forEach((s, i) => { s.getBoundingClientRect = () => ({ left: i * 15, top: 0, width: 12, height: 12 }); });
+  assert.equal(m.part.patPageAt({ target: box, clientX: 43, clientY: 6 }), 2);
+  assert.equal(m.part.patPageAt({ target: box.closest('button'), clientX: 43, clientY: 6 }), 0);
   m.done();
 });
 

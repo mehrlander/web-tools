@@ -587,6 +587,17 @@ test('Kits loads on demand, filters on its derived columns, and opens a demo as 
   assert.ok(data.kitRows.every(k => k.demo));
   data.kitFilter = '';
   assert.equal(data.kitRows.length, kits.length);
+  // A bar's label narrows the list to its folder, whenever the kits load; the
+  // chart's words draw its bars on a phone, which opens on them alone.
+  assert.match(data.kitsLoadersHtml, /max-sm:hidden" role="group"/);
+  data.kitsLoadersTap({ target: { closest: s => s === '[data-kit-bars]' ? {} : null } });
+  assert.doesNotMatch(data.kitsLoadersHtml, /max-sm:hidden" role="group"/);
+  data.kitLoader = 'pages/|';
+  assert.equal(data.kitRows.length, kits.filter(k => data.kitLoaders(k).includes('pages/')).length);
+  assert.ok(new Set(data.kitRows.map(k => k.when)).size > 1);
+  assert.equal(data.kitLoaderWords, 'Loaded by Pages');
+  assert.match(data.kitsLoadersHtml, /data-node="pages\/\|" aria-pressed="true"/);
+  data.kitLoader = '';
   // The demo opens through this app's own app-view route, not as a bare page.
   const withDemo = kits.find(k => k.demo);
   const href = data.kitDemoHref(withDemo);

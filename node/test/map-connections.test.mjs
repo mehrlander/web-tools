@@ -103,6 +103,24 @@ test('Programs hold their inquiries, and a program, a pair of programs and the c
   await until(() => m.all('[data-pair]').length === 1, 'the pair');
   assert.equal(blocks().length, 0);
   await m.tap('All programs');
+  // Under a finger the first touch names the pair, and the button opens it.
+  const media = window.matchMedia;
+  window.matchMedia = (q) => ({ ...media.call(window, q), matches: q === '(hover: none)' });
+  try {
+    await until(() => blocks().length === 3, 'every program');
+    m.root.querySelector('[data-cell="Code+Testing"]').click();
+    await until(() => words(m.root.querySelector('[data-cell-at]')) === 'Open 1 related pairs between Code program and Testing', 'the pair named');
+    assert.equal(blocks().length, 3, 'and nothing opened');
+    m.root.querySelector('[data-cell-at] button').click();
+    await until(() => m.all('[data-pair]').length === 1, 'the pair opened');
+    await m.tap('All programs');
+    // A mark goes with the grid it was made in.
+    await until(() => blocks().length === 3, 'every program again');
+    m.root.querySelector('[data-cell="Code+Testing"]').click();
+    await until(() => window.Alpine.$data(m.root.querySelector('[data-cell-at]')).cellAt, 'a cell marked');
+    window.Alpine.$data(m.root.querySelector('[data-cell-at]')).navigate({ nearby: '' });
+    assert.equal(window.Alpine.$data(m.root.querySelector('[data-cell-at]')).cellAt, null);
+  } finally { window.matchMedia = media; }
 
   (await until(() => m.root.querySelector(`[data-inquiry="${alpha}"]`), 'the inquiry')).click();
   await until(() => words(m.root.querySelector('[data-picked]')) === 'Alpha question', 'the inquiry in the middle');

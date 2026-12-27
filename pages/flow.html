@@ -146,6 +146,18 @@ document.addEventListener('alpine:init', () => {
     // lacks leaves a gap in the other. No change colors; a changed step or
     // branch carries a book mark that opens what the change does.
     get cmp() { return this.v === 'compare' && this.variants.length > 1; },
+    // On a narrow screen two maps with their lanes across show a step and a half
+    // each, so Compare is a list there: a row per step, a column per version, and
+    // a gap where a version lacks the step.
+    get paired() { return this.cmp && this.narrow; },
+    get pairs() { return this.paired ? this.vis.map((s, i) => ({ s, i, cells: this.variants.map((x, bi) => ({ s, i, bi, blk: x.id, in: this.inV(s, x.id) })) })) : []; },
+    // A step's branches in a version, by label and the number of the step each goes to.
+    exitsOf(s, vid) {
+      return (s.exits || []).filter(x => this.inV(x, vid)).flatMap(x => {
+        const j = this.vis.findIndex(y => y.id === x.to && this.inV(y, vid)), back = j <= this.vis.indexOf(s);
+        return j < 0 ? [] : [{ back, text: (x.label || (back ? 'loop' : 'branch')) + ' ' + (back ? '↺ ' : '→ ') + this.no(this.vis[j], vid) }];
+      });
+    },
     pickedV: '',   // in Compare, the version whose map the selected step was picked from
     gutters: [],   // in Compare, the loop lanes under each map
     get vis() { return this.F ? this.F.steps.filter(s => this.shows(s)) : []; },
@@ -166,7 +178,7 @@ document.addEventListener('alpine:init', () => {
       return [...ids].reverse().find(id => !s || this.inV(s, id)) || ids[0];
     },
     // The maps drawn: one, or in Compare one per version.
-    get blocks() { return this.cmp ? this.variants.map(x => x.id) : [null]; },
+    get blocks() { return this.paired ? [] : this.cmp ? this.variants.map(x => x.id) : [null]; },
     // Each node drawn, with the map it sits in.
     get cells() {
       return this.blocks.flatMap((blk, bi) => this.vis.map((s, i) => ({ s, i, blk, bi })).filter(c => !c.blk || this.inV(c.s, c.blk)));
@@ -453,6 +465,7 @@ document.addEventListener('alpine:init', () => {
     draw() {
       const map = this.$refs.map;
       if (!this.F || !map) return;
+      if (this.paired) { this.svg = ''; return; }
       const box = id => { const el = map.querySelector(`[data-step="${CSS.escape(id)}"]`); return el && { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }; };
       const grid = this.$refs.grid;
       const H_ = this.o === 'h';
@@ -819,7 +832,38 @@ document.addEventListener('alpine:init', () => {
     <section x-show="F" x-ref="map" aria-label="Map" class="relative min-h-0 overflow-auto [scrollbar-gutter:stable]">
       <!-- Lanes down: a backdrop under the lane heads, the map's full width, so an edge scrolled beneath them stays hidden. -->
       <div x-show="o === 'v'" class="sticky top-0 z-[5] h-[2.75rem] -mb-[2.75rem] bg-base-100"></div>
-      <div x-ref="grid" class="grid" :class="o === 'h' ? 'w-max gap-x-6 gap-y-3 p-3 pl-0' : 'gap-x-3 gap-y-6 px-3 pb-3'" :style="gridStyle">
+      <template x-if="paired">
+        <div class="grid gap-x-2 gap-y-2 px-3 pb-3" data-at="flow-pairs" :style="`grid-template-columns: repeat(${variants.length}, minmax(0, 1fr))`">
+          <template x-for="x in variants" :key="x.id">
+            <div class="sticky top-0 z-10 bg-base-100 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-base-content/60 [overflow-wrap:anywhere]" x-text="x.label"></div>
+          </template>
+          <template x-for="c in pairs.flatMap(p => p.cells)" :key="nodeKey(c.s, c.blk)">
+            <div class="grid">
+              <template x-if="c.in">
+                <button type="button" :data-step="nodeKey(c.s, c.blk)" @click="pick(c)" :aria-current="c.i === cur ? 'step' : null"
+                        class="relative scroll-my-14 content-start text-left rounded-box border px-2 py-1.5 text-sm leading-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-1.5"
+                        :class="nodeClass(c.i)" :style="nodeStyle(c.i)">
+                  <span class="tabular-nums text-xs opacity-60 pt-px" x-text="no(c.s, c.blk)"></span>
+                  <span class="grid gap-0.5">
+                    <span class="min-w-0 [overflow-wrap:anywhere]" x-text="c.s.label"></span>
+                    <span class="flex items-center gap-1 text-xs opacity-70"><i class="ph shrink-0 text-sm" :class="actorOf(c.s).icon"></i><span class="min-w-0 [overflow-wrap:anywhere]" x-text="actorOf(c.s).label"></span></span>
+                    <template x-for="(e, k) in exitsOf(c.s, c.blk)" :key="k"><span class="text-xs opacity-70" x-text="e.text"></span></template>
+                    <span x-show="files(c.s).length || changedNote(c.s)" class="flex gap-0.5">
+                      <template x-if="changedNote(c.s)">
+                        <span class="inline-flex" x-init="$el.append(bookEl(changedNote(c.s), $el.closest('[data-step]')))"></span>
+                      </template>
+                      <template x-for="f in files(c.s)" :key="f.k">
+                        <i class="ph text-sm" :class="f.icon + ' ' + f.color" :data-peek="f.addr" :aria-label="f.name"></i>
+                      </template>
+                    </span>
+                  </span>
+                </button>
+              </template>
+            </div>
+          </template>
+        </div>
+      </template>
+      <div x-ref="grid" x-show="!paired" class="grid" :class="o === 'h' ? 'w-max gap-x-6 gap-y-3 p-3 pl-0' : 'gap-x-3 gap-y-6 px-3 pb-3'" :style="gridStyle">
         <!-- Each lane is a band the height of its steps, headed above by a medallion and a name, so who does a step is read from where it sits. -->
         <template x-for="(blk, bi) in blocks" :key="'blk-' + bi + v">
           <div class="contents">

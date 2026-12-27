@@ -56,6 +56,14 @@ test('a card escapes what the registry holds and labels only the fields a row ha
   assert.doesNotMatch(box.textContent, /Text that reaches it|Sources/);
 });
 
+test('an address\'s file is a link to its first line, and each line is one where there are several', () => {
+  const box = window.document.createElement('div'), real = data.namesFiles;
+  data.namesFiles = () => [{ repo: 'home', files: [{ repo: 'home', path: 'a.md', lines: [4] }, { repo: 'home', path: 'b.md', lines: [7, 9] }] }];
+  box.innerHTML = data.namesCard({ domain: 'x.org', addrs: [{ text: 'a@x.org', places: 3 }] }, true);
+  data.namesFiles = real;
+  assert.deepEqual([...box.querySelectorAll('a')].map(a => a.textContent + ' ' + a.hash), ['a.md L4 #L4', 'b.md #L7', 'L7 #L7', 'L9 #L9']);
+  assert.equal(box.querySelector('h2').textContent, 'x.org', 'full screen, the card names its domain');
+});
 test('a set of Public counts the files it lists, and a search cuts the list alone', async () => {
   const hit = { n: 1, hits: [[1, 'me@example.com']] }, today = new Date().toISOString();
   const pub = await open('public', { host: '', token: true, files: { ...committed('docs/machines.csv'), [REGISTRY + ':data/design/triggers.csv']: triggers,

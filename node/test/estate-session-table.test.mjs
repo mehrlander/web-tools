@@ -108,6 +108,17 @@ test('Discussion controls follow both of the Sessions Table\'s grains', () => {
   assert.equal(data.sessionDiscussionTab, true);
 });
 
+test('a phone\'s Table folds its chip rows behind Filter, and keeps a row whose filter is set', () => {
+  data.sessionTab = 'table';
+  assert.equal(data.tableFold(''), 'max-sm:hidden');
+  assert.equal(data.tableFold('web-tools'), '', 'a filter in force stays in sight');
+  data.tableFiltersOpen = true;
+  assert.equal(data.tableFold(''), '');
+  data.tableFiltersOpen = false;
+  data.sessionTab = 'list';
+  assert.equal(data.tableFold(''), '', 'Cards keeps its rows');
+});
+
 // Two sessions, one of them across two repos, so the pair grain is genuinely
 // wider than the session grain and the count has something to get wrong.
 const NOW = Date.now();
@@ -434,6 +445,8 @@ test('a repo is a glyph it declares, and the tap that names it is not a navigati
   const tap = (sel) => on.rowClick({ target: box.querySelector(sel) }, { getData: () => ({ id: 'aaa11111' }) });
   try {
     await data.mountTable();
+    const deps = window.Alpine.reactive({ table: data.tabulator });
+    assert.equal(deps.table, window.Alpine.raw(data.tabulator), 'the table stays out of the proxy, so a scroll does not feed it again');
     tap('[data-title-tip]');
     assert.deepEqual(opened, []);
     tap('b');
