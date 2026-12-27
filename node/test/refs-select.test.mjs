@@ -175,7 +175,7 @@ const readers = {
     at('?ref=' + encodeURIComponent(ref));
     let made;
     const Alpine = { data: (name, make) => { made = make(); } }, document = { addEventListener: (type, fn) => fn() };
-    new Function('Alpine', 'document', 'location', 'fetch', inline('pages/shortcut-edit.html'))(Alpine, document, globalThis.location, async () => ({ ok: false }));
+    new Function('Alpine', 'document', 'location', 'fetch', inline('pages/shortcut-edit.html'))(Alpine, document, globalThis.location, async () => ({ ok: true, json: async () => [] }));
     await made.boot();
     return made.err;
   },
@@ -207,8 +207,8 @@ async function shown(addr, SELECTED = {}) {
   const says = [];
   const showAddress = new Function('says', 'SELECTED', `const OWNERS = ['mehrlander'], RAW_MEDIA = '', TOP = false, window = {}, DATA_VIEWER_REPO = 'mehrlander/web-tools';
     const refForIn = () => '', repoContentsUrl = () => 'u', ghHeaders = () => ({}), libRef = () => 'main', forcedWidth = 0;
-    const fetch = async () => ({ ok: true }), readContents = async () => 'page', inlineRelativeDeps = async t => t;
-    const addressHtml = t => t, withLook = async t => t, setSubject = () => {}, showTrusted = () => says.push('');
+    const read = async () => ({ ok: true }), readContents = async () => 'page', inlineRelativeDeps = async t => t;
+    const turn = () => () => false, say = () => {}, note = () => {}, addressHtml = t => t, withLook = async t => t, setSubject = () => {}, showTrusted = () => says.push('');
     const showEmpty = m => says.push(m);
     ${lift(RENDER, 'ADDR_RE', 'parse', 'PIN_RE', 'splitPin')}${REFUSAL}${lift(RENDER, 'showAddress')}return showAddress;`)(says, SELECTED);
   await showAddress(addr);

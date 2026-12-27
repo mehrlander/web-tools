@@ -3932,11 +3932,6 @@
       inset-inline-end: calc(0.25rem * 4);
       --toast-x: 0;
     }
-    .toast-start {
-      inset-inline-start: calc(0.25rem * 4);
-      inset-inline-end: auto;
-      --toast-x: 0;
-    }
     .dropdown-center {
       --anchor-h: center;
     }
