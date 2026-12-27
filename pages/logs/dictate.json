@@ -1,0 +1,46 @@
+{
+  "schema": "page-log/1",
+  "page": "pages/dictate.html",
+  "revised": "2026-12-27",
+  "now": "A page you talk or type into, and an editor for files on GitHub. An edit shows as a card you can undo or confirm, and nothing reaches GitHub until you apply or save it.",
+  "story": [
+    {
+      "title": "Nothing lost",
+      "when": "Dec 24 to 27",
+      "text": [
+        "A close reading found 42 faults, and [38 were repaired](@267c0df43e66). The worst had lost work: words went to storage only when the keyboard closed, so a phone that closed the page took them along. They are now kept as you type.",
+        "An edit also [follows a file that changed on GitHub](@e87fac92b854) instead of being refused. On a phone, [the buttons came clear of the footer](@82ff931c1397), and [typing in a long file got as fast as in a short one](@ce20c45cc8e1)."
+      ]
+    },
+    {
+      "title": "A job taken on, then dropped",
+      "when": "Oct 3 to Dec 15",
+      "text": [
+        "For ten weeks the page could [answer a documentation question](@1cc295fd44e0), with its own sheet and reasons. Those questions moved to the Docs view, and [the whole mode came out](@734d12d19cfc)."
+      ]
+    },
+    {
+      "title": "Cards, then Apply",
+      "when": "Sep 28 to Oct 1",
+      "text": [
+        "Changes had been shown but not decided. Now a card could be [confirmed, then applied to GitHub](@bc8022ba4f6e) with the others you had confirmed.",
+        "A note could [sit on any paragraph](@2d22e69bdd34), changed or not. [One control named every view](@e2f375015cb7) of the file, and the phone's own text selection [became the default](@f3030a1a3eac)."
+      ]
+    },
+    {
+      "title": "It becomes an editor",
+      "when": "Sep 24 to 27",
+      "text": [
+        "In one day the page learned to [open a file and save it back](@d6d337f21e61), to be [typed into directly](@6d8ce3ab57db), and to [track changes in place as cards](@6049c27ead21).",
+        "Three days later you could [join, split and carry paragraphs by hand](@172b736badb7)."
+      ]
+    },
+    {
+      "title": "A blank page you talk at",
+      "when": "Aug 25 to 27",
+      "text": [
+        "It began as [a blank page and an engine that survives your pauses](@7e1c7bf1f8a8). [Four places to send the words](@834eb019491f) came two days later."
+      ]
+    }
+  ]
+}

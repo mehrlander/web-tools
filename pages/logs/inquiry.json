@@ -1,0 +1,36 @@
+{
+  "schema": "page-log/1",
+  "page": "pages/inquiry.html",
+  "revised": "2026-12-27",
+  "now": "Shows one inquiry: its goal, each question on a line with its state, and what happens next. The timeline, sessions and full record open from icons at the top.",
+  "story": [
+    {
+      "title": "What an inquiry rests on",
+      "when": "Dec 26",
+      "text": [
+        "A [Research row](@7be45f1ea3d8) now lists the probes and studies the record links to."
+      ]
+    },
+    {
+      "title": "Down to one screen",
+      "when": "Dec 24",
+      "text": [
+        "The page had tabs and a good deal of scrolling. It was redrawn so that [every question is one line](@308c929e5c5d), with the open one beside the list, and the rest behind icons."
+      ]
+    },
+    {
+      "title": "A new page under an old name",
+      "when": "Dec 4",
+      "text": [
+        "The page as you know it [arrived here](@22c17adda098), built like the session and branch pages."
+      ]
+    },
+    {
+      "title": "The first Inquiry page",
+      "when": "Aug 22 to Dec 2",
+      "text": [
+        "An earlier page with this address did something else: it [carried questions to a chat and brought the answers back](@15ccc2c81cb6). It was retired when the shortcut errand page took over the work."
+      ]
+    }
+  ]
+}

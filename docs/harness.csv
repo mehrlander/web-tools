@@ -236,6 +236,7 @@ node/render/scenarios/fab-floor-page-cost.mjs,,node/render/scenarios,150,driver,
 node/render/scenarios/fab-guide.mjs,the fab's Render tab seeded token-free so the guide pane renders,node/render/scenarios,150,driver,,,no,no,no
 node/render/scenarios/fab-no-clearance.mjs,,node/render/scenarios,59,driver,,,no,no,no
 node/render/scenarios/fab-page-changes.mjs,,node/render/scenarios,46,driver,,,no,no,no
+node/render/scenarios/fab-page-log.mjs,,node/render/scenarios,,,,,,,
 node/render/scenarios/fab-pages-list.mjs,,node/render/scenarios,150,driver,,,no,no,no
 node/render/scenarios/fab-pages-session.mjs,,node/render/scenarios,96,driver,,,no,no,no
 node/render/scenarios/fab-paste-offapp.mjs,"The paste row's other ending, on a page that is not the app: no stage host, both small kits warmed by the press, and the 233K stage component not pulled.",node/render/scenarios,35,driver,,,no,no,no

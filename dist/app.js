@@ -107808,6 +107808,7 @@ window.FabFloor = {\n\
 \n\
 \n\
  \n\
+ \n\
 \n\
  \n\
 \n\
@@ -107827,6 +107828,7 @@ window.FabGuide = {\n\
       this.prHistory = []; this._prsFor = ''; this.guideIdx = 0;\n\
     }\n\
     if (ref || path) { this.pageLast = null; this.pageChanges = []; this.pageChangesNote = ''; this._changesFor = ''; }\n\
+    if (path) { this.pageLog = null; this.logNote = ''; this.logMore = false; this._logFor = ''; }\n\
  \n\
  \n\
 \n\
@@ -107838,7 +107840,7 @@ window.FabGuide = {\n\
  \n\
     if (this.activeTab === 'render') {\n\
       if (ref) this.loadGuide();\n\
-      else if (path) { this.loadPageLast(); this.loadPageChanges(); this.loadFillings(); }\n\
+      else if (path) { this.loadPageLog(); this.loadPageLast(); this.loadPageChanges(); this.loadFillings(); }\n\
     }\n\
   },\n\
   seats: () => ({ guide: `\n\
@@ -107907,7 +107909,43 @@ window.FabGuide = {\n\
                       </div>\n\
 \n\
                       <div x-show=\"!guideBusy\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\">\n\
-                        <template x-if=\"guidePr\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                        <template x-if=\"logged\">\n\
+                          <section data-page-log class=\"flex flex-col gap-3 text-[14px] leading-6\">\n\
+                            <div class=\"flex items-center gap-2\">\n\
+                              <h3 class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold\">Living history</h3>\n\
+                              <button x-show=\"offRef\" type=\"button\" @click=\"openVersion('')\" data-page-log-today\n\
+                                      class=\"btn btn-xs max-sm:h-11 ml-auto\"><i class=\"ph ph-arrow-u-up-left\" aria-hidden=\"true\"></i>Back to today</button>\n\
+                            </div>\n\
+                            <span x-show=\"!pageLog\" class=\"loading loading-dots loading-sm text-base-content/40\"></span>\n\
+                            <template x-if=\"pageLog\">\n\
+                              <div class=\"flex flex-col gap-4\">\n\
+                                <p x-text=\"pageLog.now\"></p>\n\
+                                <template x-for=\"c in pageLog.story\" :key=\"c.when\">\n\
+                                  <div data-page-log-chapter>\n\
+                                    <h4 class=\"font-semibold leading-snug\" x-text=\"c.title\"></h4>\n\
+                                    <div class=\"text-[12px] text-base-content/55\" x-text=\"c.when\"></div>\n\
+                                    <template x-for=\"(p, i) in c.text\" :key=\"i\">\n\
+                                      <p class=\"mt-1.5\"><template x-for=\"(w, j) in p\" :key=\"j\"><span><template x-if=\"!w.sha\"><span x-text=\"w.t\"></span></template><template x-if=\"w.sha\"><a :href=\"versionUrl(w.sha)\" @click.prevent=\"openVersion(w.sha)\" x-text=\"w.t\" data-page-log-version\n\
+                                        :aria-current=\"atVersion(w.sha) ? 'true' : null\"\n\
+                                        class=\"underline underline-offset-4\"\n\
+                                        :class=\"atVersion(w.sha) ? 'rounded bg-warning/25 px-0.5 font-semibold' : 'decoration-dotted text-primary'\"></a></template></span></template></p>\n\
+                                    </template>\n\
+                                  </div>\n\
+                                </template>\n\
+                              </div>\n\
+                            </template>\n\
+                            <button type=\"button\" @click=\"logMore = !logMore; logMore && loadPageChanges()\" data-page-log-more\n\
+                                    :aria-expanded=\"logMore ? 'true' : 'false'\" class=\"btn btn-ghost btn-xs max-sm:h-11 self-start\">\n\
+                              <i class=\"ph\" :class=\"logMore ? 'ph-caret-down' : 'ph-caret-right'\" aria-hidden=\"true\"></i><span x-text=\"guidePr ? 'Branch guide and merged changes' : 'Merged changes'\"></span></button>\n\
+                          </section>\n\
+                        </template>\n\
+                        <p x-show=\"logNote\" data-shown=\"failed\" class=\"text-[12px] text-error/70\" x-text=\"logNote\"></p>\n\
+                        <template x-if=\"guidePr && (!logged || logMore)\">\n\
                           <div class=\"flex flex-col gap-2\">\n\
                             <div class=\"flex items-center gap-2 min-w-0\" data-branch-view-pr>\n\
                               <a :href=\"prUrl(guidePr.number)\" target=\"_blank\" rel=\"noopener\"\n\
@@ -107959,7 +107997,7 @@ window.FabGuide = {\n\
 \n\
 \n\
 \n\
-                        <div x-show=\"!guidePr\" class=\"flex flex-col gap-2 text-[13px]\">\n\
+                        <div x-show=\"!guidePr && (!logged || logMore)\" class=\"flex flex-col gap-2 text-[13px]\">\n\
 \n\
 \n\
 \n\
@@ -108019,7 +108057,7 @@ window.FabGuide = {\n\
                           <div x-show=\"verLoading\" class=\"text-[12px] opacity-50\">checking version…</div>\n\
                           <div x-show=\"verError\" data-shown=\"failed\" class=\"text-[12px] text-error/70 break-all\" x-text=\"verError\"></div>\n\
                         </div>\n\
-                        <div class=\"mt-2 flex flex-col gap-2\">\n\
+                        <div x-show=\"!logged || logMore\" class=\"mt-2 flex flex-col gap-2\">\n\
 \n\
 \n\
 \n\
@@ -108304,6 +108342,9 @@ window.FabGuide = {\n\
 \n\
       pageChanges: [], pageChangesBusy: false, pageChangesNote: '', _changesFor: '',\n\
 \n\
+ \n\
+      pageLog: null, logNote: '', logMore: false, _logFor: '',\n\
+\n\
 \n\
       fillings: [], fillingsAll: false, fillingsNote: '', _fillingsFor: '',\n\
 \n\
@@ -108487,7 +108528,7 @@ window.FabGuide = {\n\
  \n\
       loadGuide() {\n\
         if (this.subjectLocal || !window.GH) return;\n\
-        window.GH.job('Launcher: guide', 'arrival', () => Promise.all([this.loadRepoFacts(), this.loadBranchPrs(), this.loadPageLast(), this.loadPageChanges()]));\n\
+        window.GH.job('Launcher: guide', 'arrival', () => Promise.all([this.loadRepoFacts(), this.loadBranchPrs(), this.loadPageLog(), this.loadPageLast(), this.loadPageChanges()]));\n\
       },\n\
 \n\
  \n\
@@ -108495,7 +108536,7 @@ window.FabGuide = {\n\
       guideRefresh() {\n\
         window.GH?.freshFor?.();\n\
         this._prsFor = '';\n\
-        this.loadBranchPrs(); this.loadVersion(true); this.loadPageLast(); this.loadPageChanges(true);\n\
+        this.loadBranchPrs(); this.loadVersion(true); this.loadPageLog(true); this.loadPageLast(); this.loadPageChanges(true);\n\
       },\n\
       get guideReading() { return this.verLoading || this.pageChangesBusy || !!this._prsBusy; },\n\
       _guideGh() { return new window.GH({ repo: this.repo || this.HUB, token: this._savedToken() }); },\n\
@@ -108514,6 +108555,68 @@ window.FabGuide = {\n\
         } catch (e) { window.__note?.(e, { where: 'kits/fab-guide.js', why: 'When ' + path + ' last changed is not shown' }); }\n\
         if (this._pageKey() + '@' + this.viewingRef === key) this.pageLast = last;\n\
       },\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+      PAGE_LOGS: ['dictate', 'inquiry', 'inspection'],\n\
+      get logged() {\n\
+        return !this.logNote && !this.subjectLocal && (this.repo || this.HUB) === this.HUB\n\
+          && this.PAGE_LOGS.includes((/^pages\\/([\\w-]+)\\.html$/.exec(this.path) || [])[1]);\n\
+      },\n\
+      async loadPageLog(force) {\n\
+        if (force) this.logNote = '';\n\
+        if (!this.logged || !window.GH) return;\n\
+        const line = this.refLine || this.defaultBranch || 'main', key = this.path + '@' + line;\n\
+        if (!force && this._logFor === key) return;\n\
+        this._logFor = key;\n\
+        try {\n\
+          const file = this.path.replace(/^pages\\/(.+)\\.html$/, 'pages/logs/$1.json');\n\
+          const { text } = await new window.GH({ repo: this.HUB, ref: line, token: this._savedToken() }).get(file);\n\
+          if (this._logFor !== key) return;\n\
+          const doc = JSON.parse(text), words = p => p.split(/(\\[[^\\]]+\\]\\(@[0-9a-f]+\\))/).filter(Boolean).map(t => {\n\
+            const m = /^\\[([^\\]]+)\\]\\(@([0-9a-f]+)\\)$/.exec(t);\n\
+            return m ? { t: m[1], sha: m[2] } : { t };\n\
+          });\n\
+          this.pageLog = { now: doc.now, story: doc.story.map(c => ({ ...c, text: c.text.map(words) })) };\n\
+ \n\
+          if (this.refPinned) this.$nextTick(() => document.querySelector('[data-page-log-version][aria-current]')?.scrollIntoView?.({ block: 'center' }));\n\
+        } catch (e) {\n\
+          if (this._logFor !== key) return;\n\
+          this._logFor = ''; this.pageLog = null;\n\
+          this.logNote = 'The living history could not be read: ' + (e?.why || window.GH.why(e));\n\
+          this.loadPageChanges();\n\
+        }\n\
+      },\n\
+      atVersion(sha) { return this.refPinned && !!this.refSha && sha.startsWith(this.refSha); },\n\
+\n\
+\n\
+\n\
+      _pageAsk() {\n\
+        const top = this._topAddress(), enc = this.viaToss && /[#&?]gh=([\\s\\S]*)/.exec(location.hash || location.search);\n\
+        let own = '';\n\
+        if (enc) { try { own = decodeURIComponent(enc[1]); } catch (e) { own = enc[1]; } own = own.split('?').slice(1).join('?'); }\n\
+        else own = [top?.pageQuery, location.search.slice(1), /^#[\\w-]+=/.test(location.hash) && location.hash.slice(1)].filter(Boolean).join('&');\n\
+        return own.split(/[&#]/).filter(kv => kv && !/^(gh|top|use|lib|refs|w|show|say|tap|walkthrough|steps|intro|look|stop)(=|$)/.test(kv)).join('&');\n\
+      },\n\
+ \n\
+\n\
+      openVersion(sha) {\n\
+        if (sha && this.atVersion(sha)) return;\n\
+        if (sha && this.viaToss && typeof window.__tossNavigate === 'function') return window.__tossNavigate(this._versionAddr(sha));\n\
+        this._handOffDrawer();\n\
+        this._go(this.versionUrl(sha));\n\
+      },\n\
+      _versionAddr(sha) {\n\
+        const ask = this._pageAsk(), page = this.path + (ask ? '?' + ask : '');\n\
+        return sha ? this.HUB + '@' + (this.defaultBranch || 'main') + '@' + sha + ':' + page : page;\n\
+      },\n\
+      versionUrl(sha) {\n\
+        const a = this._versionAddr(sha);\n\
+        return this.SITE + (sha ? 'pages/toss-render.html#gh=' + encodeURIComponent(a).replace(/%2F/g, '/').replace(/%40/g, '@').replace(/%3A/g, ':') : a);\n\
+      },\n\
  \n\
  \n\
  \n\
@@ -108523,6 +108626,7 @@ window.FabGuide = {\n\
  \n\
  \n\
       async loadPageChanges(force) {\n\
+        if (this.logged && !this.logMore) return;\n\
         const repo = this.repo || this.HUB, path = this.path, base = this.defaultBranch || 'main';\n\
         const { view, tab } = this._changesView(), key = repo + '|' + path + '|' + view + '|' + tab;\n\
         if (!force && this._changesFor === key) return;\n\
