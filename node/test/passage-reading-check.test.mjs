@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { lift } from './lift.mjs';
+import { scratch } from './scratch-git.mjs';
 
 const SKILL = path.join(repoRoot, 'skills', 'passage-reading');
 const CHECK = path.join(SKILL, 'scripts', 'check.py');
@@ -64,7 +65,7 @@ test('a mention, a link or an entity with a field missing is named, and the card
   const s4 = reading.sentences.find((s) => s.n === 4);
   delete s4.links[0].here;
   delete reading.entities.budget.label;
-  const file = path.join(mkdtempSync(path.join(tmpdir(), 'passage-reading-')), 'reading.json');
+  const file = path.join(scratch('passage-reading-'), 'reading.json');
   writeFileSync(file, JSON.stringify(reading));
   const r = check(file);
   assert.equal(r.status, 1);
@@ -95,7 +96,7 @@ test('check.py and the page agree on what each sentence carries in and holds wit
         links: [{ kind: 'narrows', to: 1, here: 'It drops it after a day', there: 'The cache keeps a page', gloss: 'g' }] },
       { n: 3, text: 'A second page replaces that one, and its text is new.', links: [], atoms: atom('A second page replaces that one'),
         mentions: [{ e: 'page', quote: 'A second page' }, { e: 'page', quote: 'that one', form: 'anaphor', ante: 1 }, { e: 'page', quote: 'its', form: 'anaphor', ante: 3 }] }] };
-  const file = path.join(mkdtempSync(path.join(tmpdir(), 'passage-reading-')), 'reading.json');
+  const file = path.join(scratch('passage-reading-'), 'reading.json');
   for (const reading of [JSON.parse(readFileSync(EXAMPLE, 'utf8')), made]) {
     writeFileSync(file, JSON.stringify(reading));
     const cards = check(file).stdout.split(/^### /m).slice(1);

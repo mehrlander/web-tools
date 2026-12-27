@@ -113,6 +113,7 @@ test('a hook that failed leaves its name, kind and line, never its words, and th
     assert.equal(fail(), '');
     fail();
     const kept = readFileSync(path.join(home, 'web-tools-hook-failures.jsonl'), 'utf8');
+    // own way: the file is what the hook wrote about its own failure, not code.
     assert.doesNotMatch(kept, /private word/);
     assert.equal(kept.trim().split('\n').length, 2);
     assert.match(run(home), /^2 hook failures in the last day, each of which went on without its output: invocation \(AttributeError at invocation\.py:\d+\)\. List: python3 \S+hook_log\.py$/);
