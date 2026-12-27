@@ -36,7 +36,6 @@ pages/drop/fills-concepts/2-tagged-factory/PROMPT.md,pages/drop/fills-concepts/3
 pages/drop/fills-concepts/1-chain-constructor/PROMPT.md,pages/drop/fills-concepts/3-reactive-surface/PROMPT.md,8,,each was pasted into its own fresh session see catalog md for the cross page analysis;the prompt that generated the pages in this folder aic,10,240
 docs/house-policies.md,skills/tend/SKILL.md,8,,csv https github com mehrlander web tools blob main docs conversation md every reply;js https github com mehrlander web tools blob main lib kits;md https github com mehrlander web tools blob main docs,10,240
 docs/house-policies.md,skills/html-style/SKILL.md,8,,https github com mehrlander web tools blob main docs code layers md;csv https github com mehrlander web tools blob main docs showing;js https github com mehrlander web tools blob main lib kits,10,240
-docs/fab.md,docs/text-tools.md,8,,registered files the files the text names with what their registry says about each;figures words sentences reading time the longest sentence and two;kits text collection js lib kits text collection js reads,10,240
 docs/environment/container.md,docs/environment/extending.md,8,,a cloud setup script https code claude com docs en claude code on the web environment caching,10,240
 skills/gold-set/SKILL.md,skills/wayback/SKILL.md,7,,docs environment capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,240
 skills/agents/sortal-critic.md,skills/naming/SKILL.md,7,,docs glossary terms csv https github com mehrlander web tools blob main docs glossary terms csv,10,240
@@ -45,6 +44,7 @@ docs/house-policies.md,skills/look-markers/SKILL.md,7,,lib kits look js https gi
 docs/envelopes/README.md,docs/envelopes/workbook-extract.md,7,true,no change to lib kits data payload js lib kits data payload js;why this is a profile over data view rather than a sibling,10,240
 skills/default/SKILL.md,skills/report-distiller/SKILL.md,6,,qualified writing md https github com mehrlander web tools blob main docs qualified writing md,10,240
 docs/house-policies.md,skills/report-distiller/SKILL.md,6,,qualified writing md https github com mehrlander web tools blob main docs qualified writing md,10,240
+docs/fab.md,docs/text-tools.md,6,,registered files the files the text names with what their registry says about each;figures words sentences reading time the longest sentence and two,10,240
 skills/scour/SKILL.md,skills/wayback/SKILL.md,5,,capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,240
 skills/scour/SKILL.md,skills/tend/SKILL.md,5,,https github com mehrlander web tools blob main docs harness limits csv;md https github com mehrlander web tools blob main docs environment,10,240
 skills/gold-set/SKILL.md,skills/scour/SKILL.md,5,,capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,240
