@@ -136,6 +136,25 @@ test('the tab draws again on a second visit, and says nothing is being drawn onc
   assert.equal(el.querySelector('p').style.display, 'none', 'and no claim is made of the store');
 });
 
+// The strip mounts a tick after the rows arrive, and a reader can leave in between.
+test('a tab left before its strip is drawn draws nothing and throws nothing', async () => {
+  const { window: w } = makeWindow({ html: '<!doctype html><body x-data="{}"><div id="host"></div></body>' });
+  w.gh = { load: async () => {} };
+  const A = await startAlpine(w, ['lib/vanilla-bundle.js', 'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js', 'lib/alpineComponents/session-repos.js']);
+  deckGeometry(w);
+  let rows = [];
+  w.cfg = { rows: () => rows, key: () => rows.length, state: () => 'read', mark: () => '', openSessions() {} };
+  const host = w.document.getElementById('host');
+  host.innerHTML = '<div x-data="sessionRepos(window.cfg)"></div>';
+  const el = host.firstElementChild, d = await until(() => A.$data(el)?.loading === false && A.$data(el), 'the tab');
+  rows = ROWS;
+  d.rebuild();             // asks for the strip on the next tick
+  host.replaceChildren();  // and the reader is gone before it
+  await A.nextTick();
+  await A.nextTick();
+  assert.equal(d._swiper, null);
+});
+
 test('Attached counts the repos a session was given, and a checkout folder is no repo', () => {
   const R = window.SessionRepos, known = new Set(['web-tools', 'home']);
   const rows = [

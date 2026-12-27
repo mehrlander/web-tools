@@ -9166,6 +9166,8 @@
 
 ["comment","An end with numbers past it fades out, so the strip shows it scrolls.",[],[]],
 
+["comment","the tab was left before this tick",[],[]],
+
 ["comment",[
 "A row is a session and a card one of its summaries: the kit's items",
 "and sub-items."
@@ -33183,6 +33185,8 @@
 "for the rows rather than saying no session names a repo, and the",
 "first fold that holds repos is the one that mounts."
 ],[],[]],
+
+["comment","the tab was left before this tick",[],[]],
 
 ["comment",[
 "html-style rule 16: a repo pointed at in the list or the drawing is",
@@ -149346,7 +149350,14 @@
 
 ["comment","Only the days a stored session was left out of are shaded, a run at a time.",[],[]],
 
-["comment","The spinner's x-show runs a tick after the paragraph is in the page, so wait for what it settles on.",[],[]]
+["comment","The spinner's x-show runs a tick after the paragraph is in the page, so wait for what it settles on.",[],[]],
+
+["comment","The strip mounts a tick after the rows arrive, and a reader can leave in between.",[],[]],
+
+["comment",[
+"asks for the strip on the next tick",
+"and the reader is gone before it"
+],[],[]]
 ]],
 ["node/test/session-search-browser.mjs",[
 ["header",[
