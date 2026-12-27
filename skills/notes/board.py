@@ -26,9 +26,8 @@ later in UTC. `show` lists live notices; an expired one stays in the file.
 DELIVERY into sessions (a SessionStart hook, the default skill's wording) is
 not built yet; inquiry session-board-le0561 holds the proposal.
 
-WRITES and `show` need a registry checkout (shallow and blobless will do).
-Writes land on its `origin/main` by git plumbing; the Writing section says how
-and why.
+WRITES and `show` need a registry checkout (shallow and blobless will do), and
+go to main on its remote without touching it (store_main.py beside this file).
 
 Usage:
   board.py show [--all] [--file PATH]       live posts with their replies;
@@ -40,17 +39,16 @@ Usage:
   board.py retire <id> [--reason TEXT] [--persona P]
 """
 
-import importlib.util
 import json
 import os
-import random
-import string
 import subprocess
 import sys
-import tempfile
-import time
 from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from note import appended, new_id  # noqa: E402  (skills/notes/note.py)
+from store_main import lines, main_of  # noqa: E402
 
 for stream in (sys.stdout, sys.stderr):
     if hasattr(stream, "reconfigure"):
@@ -58,11 +56,9 @@ for stream in (sys.stdout, sys.stderr):
 
 REGISTRY = os.environ.get("WEB_TOOLS_BOARD_REPO") or "mehrlander/web-tools-private"
 BOARD_PATH = "lists/board.json"
-NOTES_FILE = "notes.jsonl"
+NOTES_PATH = "notes/notes.jsonl"
 MAX_CHARS = 140
-MAX = 8
 HEADER = {"title": "Board", "icon": "push-pin-simple", "capabilities": ["done"]}
-HERE = Path(__file__).resolve().parent
 
 
 def now_iso():
@@ -71,16 +67,6 @@ def now_iso():
 
 def today():
     return os.environ.get("WEB_TOOLS_BOARD_TODAY") or datetime.now(timezone.utc).date().isoformat()
-
-
-def new_id():
-    t = int(time.time() * 1000)
-    digits = string.digits + string.ascii_lowercase
-    s = ""
-    while t:
-        t, r = divmod(t, 36)
-        s = digits[r] + s
-    return "b" + s + "".join(random.choices(digits, k=4))
 
 
 def live(items, day=None):
@@ -184,86 +170,27 @@ def line(it):
     return out
 
 
-# ── Writing ────────────────────────────────────────────────────────────────
-#
-# By git plumbing in a registry checkout, never through its working tree, so
-# the checkout may be shallow, blobless and on any branch. The agent proxy
-# refuses GitHub API writes, so a push it is. The new tree is built with
-# `mktree --missing`, never with `update-index` and `write-tree`: measured
-# 2026-12-16 in a `--depth 1 --filter=blob:none` clone of the registry,
-# write-tree after update-index fetched every blob of the tip (754 MB), where
-# mktree kept the clone at 12 MB. Fetches carry `--depth=1` in a shallow
-# checkout. A push that loses a race starts again from the new tip.
+# ── Main ───────────────────────────────────────────────────────────────────
 
-def git(repo, *args, check=True, input=None):
-    # Bytes in, so Windows does not turn LF into CRLF on the way to hash-object or
-    # mktree; the output is decoded as text mode would, line endings included.
-    r = subprocess.run(["git", "-C", repo, *args], capture_output=True,
-                       input=None if input is None else input.encode("utf-8"))
-    r.stdout, r.stderr = (b.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n") for b in (r.stdout, r.stderr))
-    if check and r.returncode:
-        raise SystemExit(f"board.py: git {' '.join(args)} failed: {r.stderr.strip()[:300]}")
-    return r
-
-
-def need_checkout():
+def registry_main():
     repo = registry_checkout(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
     if not repo:
         raise SystemExit(f"board.py: no {REGISTRY} checkout at the project root, under it or beside it; attach "
                          "and clone it (`git clone --depth 1 --filter=blob:none --sparse` is enough)")
-    return repo
+    return main_of(repo, "board.py")
 
 
-def fetch_main(repo):
-    shallow = git(repo, "rev-parse", "--is-shallow-repository").stdout.strip() == "true"
-    git(repo, "fetch", "-q", *(["--depth=1"] if shallow else []), "origin", "main")
-    return git(repo, "rev-parse", "origin/main").stdout.strip()
-
-
-def read_main(repo, path, ref="origin/main"):
-    """The file's text, None when `ref` has no such file. A read that fails for any
-    other reason stops the command, so it is never saved over as an empty file."""
-    if not git(repo, "ls-tree", "-z", "--name-only", ref, "--", path).stdout:
-        return None
-    return git(repo, "show", f"{ref}:{path}").stdout
-
-
-def put(repo, tree, parts, blob):
-    """The tree `tree` with the blob at path `parts` replaced, built by mktree."""
-    rows = [r for r in git(repo, "ls-tree", "-z", tree).stdout.split("\0") if r] if tree else []
-    entries = {}
-    for row in rows:
-        meta, name = row.split("\t", 1)
-        entries[name] = meta
-    head = parts[0]
-    if len(parts) == 1:
-        entries[head] = f"100644 blob {blob}"
-    else:
-        sub = entries.get(head, "").split()
-        inner = sub[2] if len(sub) == 3 and sub[1] == "tree" else None
-        entries[head] = f"040000 tree {put(repo, inner, parts[1:], blob)}"
-    listing = "".join(f"{meta}\t{name}\0" for name, meta in entries.items())
-    return git(repo, "mktree", "-z", "--missing", input=listing).stdout.strip()
-
-
-def commit(repo, path, change, message, attempts=5, files=None):
-    """Fetch main, apply change(old text or None) -> new text, commit onto main
-    by plumbing and push."""
-    for _ in range(attempts):
-        tip = fetch_main(repo)
-        body = change(read_main(repo, path, tip))
-        blob = git(repo, "hash-object", "-w", "--stdin", input=body).stdout.strip()
-        root = git(repo, "rev-parse", f"{tip}^{{tree}}").stdout.strip()
-        tree = put(repo, root, path.split("/"), blob)
-        for extra, data in (files or {}).items():
-            b = subprocess.run(["git", "-C", repo, "hash-object", "-w", "--stdin"], input=data,
-                               capture_output=True, check=True).stdout.decode().strip()
-            tree = put(repo, tree, extra.split("/"), b)
-        sha = git(repo, "commit-tree", tree, "-p", tip, "-m", message).stdout.strip()
-        if git(repo, "push", "-q", "origin", f"{sha}:refs/heads/main", check=False).returncode == 0:
-            return
-        time.sleep(1)
-    raise SystemExit("board.py: the push to main kept losing the race; nothing was written")
+def board_on(main):
+    """The board main holds, an empty one where it has no such file. A file that is
+    not a board stops the command: saved over, it would lose every post."""
+    text = main.read(BOARD_PATH)
+    if text is None:
+        return {**HEADER, "items": []}
+    doc = parse(text)
+    if doc is None:
+        raise SystemExit(f"board.py: the board could not be read: {BOARD_PATH} on main is not a board; "
+                         "nothing was written")
+    return doc
 
 
 def author(persona=None, session_title=None):
@@ -292,14 +219,13 @@ def note_author(who):
     return "claude:" + who["short"] if who.get("short") else who.get("persona") or who.get("session") or "?"
 
 
-def board_change(fn):
-    def change(old):
-        doc = parse(old) if old else None
-        if doc is None:
-            doc = {**HEADER, "items": []}
+def change_board(main, fn, message, more=lambda: {}):
+    """Change main's posts with `fn` and commit the board, with the files `more()` returns."""
+    def change():
+        doc = board_on(main)
         fn(doc["items"])
-        return json.dumps(doc, ensure_ascii=False, indent=2) + "\n"
-    return change
+        return {BOARD_PATH: json.dumps(doc, ensure_ascii=False, indent=2) + "\n", **more()}
+    main.save(change, message)
 
 
 def find(items, item_id):
@@ -309,20 +235,9 @@ def find(items, item_id):
     return hit
 
 
-def add_note(repo, about_, text, who, images=None):
-    note = {"id": "n" + new_id()[1:], "at": now_iso(), "author": note_author(who), "about": about_, "text": text,
+def note_of(about_, text, who):
+    return {"id": new_id(), "at": now_iso(), "author": note_author(who), "about": about_, "text": text,
             **{k: who[k] for k in ("session", "short", "persona", "title") if who.get(k)}}
-    files = {}
-    if images:
-        note["images"], files = stage_images(note["id"], images)
-
-    def change(old):
-        body = old or ""
-        if body and not body.endswith("\n"):
-            body += "\n"
-        return body + json.dumps(note, ensure_ascii=False) + "\n"
-    commit(repo, f"notes/{NOTES_FILE}", change, f"note: {about_}\n\n{text[:200]}", files=files)
-    return note["id"]
 
 
 IMAGE_DIR = "lists/board"
@@ -354,7 +269,7 @@ def cmd_post(args):
         except ValueError:
             raise SystemExit("board.py: --until takes a date, YYYY-MM-DD")
     body = Path(args.body_file).read_text(encoding="utf-8") if args.body_file else (args.body or "")
-    item = {"id": new_id(), "title": head, "author": author(args.persona, args.session_title), "created_at": now_iso()}
+    item = {"id": "b" + new_id()[1:], "title": head, "author": author(args.persona, args.session_title), "created_at": now_iso()}
     if body.strip():
         item["body"] = body.strip()
     files = {}
@@ -365,44 +280,47 @@ def cmd_post(args):
     for key in ("until", "repo", "link"):
         if getattr(args, key):
             item[key] = getattr(args, key)
-    repo = need_checkout()
-    commit(repo, BOARD_PATH, board_change(lambda items: items.append(item)), f"board: post {item['id']}\n\n{head}", files=files)
+    change_board(registry_main(), lambda items: items.append(item), f"board: post {item['id']}\n\n{head}", lambda: files)
     print(item["id"])
 
 
 def cmd_pin(args):
-    repo = need_checkout()
-
     def pin(items):
         it = find(items, args.id)
         if args.cmd == "pin":
             it["pinned"] = True
         else:
             it.pop("pinned", None)
-    commit(repo, BOARD_PATH, board_change(pin), f"board: {args.cmd} {args.id}")
+    change_board(registry_main(), pin, f"board: {args.cmd} {args.id}")
     print(f"{args.cmd}ned {args.id}")
 
 
 def cmd_comment(args):
-    repo = need_checkout()
-    doc = parse(read_main(repo, BOARD_PATH, fetch_main(repo)) or "")
-    find(doc["items"] if doc else [], args.id)
-    if not args.text.strip():
+    main = registry_main()
+    find(board_on(main)["items"], args.id)
+    text = args.text.strip()
+    if not text:
         raise SystemExit("board.py: a comment needs text")
-    print(add_note(repo, about(args.id), args.text.strip(), author(args.persona, args.session_title), args.image))
+    note, files = note_of(about(args.id), text, author(args.persona, args.session_title)), {}
+    if args.image:
+        note["images"], files = stage_images(note["id"], args.image)
+    main.save(lambda: {NOTES_PATH: appended(main.read(NOTES_PATH), note), **files},
+              f"note: {about(args.id)}\n\n{text[:200]}")
+    print(note["id"])
 
 
 def cmd_retire(args):
-    repo = need_checkout()
+    main = registry_main()
     who = author(args.persona)
+    reason = (args.reason or "").strip()
+    notes = [note_of(about(args.id), "Retired: " + reason, who)] if reason else []
 
     def retire(items):
         it = find(items, args.id)
         it["done"] = True
         it["done_at"] = now_iso()
-    commit(repo, BOARD_PATH, board_change(retire), f"board: retire {args.id}")
-    if args.reason and args.reason.strip():
-        add_note(repo, about(args.id), "Retired: " + args.reason.strip(), who)
+    change_board(main, retire, f"board: retire {args.id}",
+                 lambda: {NOTES_PATH: appended(main.read(NOTES_PATH), *notes)} if notes else {})
     print(f"retired {args.id}")
 
 
@@ -415,19 +333,20 @@ def cmd_show(args):
         for it in items:
             print(line(it) + ("  [retired]" if it.get("done") else ""))
         return
-    repo = need_checkout()
-    tip = fetch_main(repo)
-    doc = parse(read_main(repo, BOARD_PATH, tip) or "")
-    if doc is None:
+    main = registry_main()
+    doc = board_on(main)
+    if not doc["items"]:
         print("The board is empty.")
         return
     items = order(doc["items"] if args.all else live(doc["items"]))
-    notes = []
-    for raw in (read_main(repo, f"notes/{NOTES_FILE}", tip) or "").splitlines():
+    notes, bad = [], 0
+    for raw in lines(main.read(NOTES_PATH)):
         try:
             notes.append(json.loads(raw))
         except ValueError:
-            pass
+            bad += 1
+    if bad:
+        print(f"board.py: {bad} line(s) of {NOTES_PATH} could not be read, so replies may be missing", file=sys.stderr)
 
     def thread(about_, depth):
         for n in sorted((n for n in notes if n.get("about") == about_), key=lambda n: n.get("at", "")):

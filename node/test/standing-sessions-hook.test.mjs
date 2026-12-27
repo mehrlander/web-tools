@@ -175,9 +175,28 @@ test('an earlier holder of a role is told to wind down, by GitHub\'s main where 
   // A session that took a role back is its holder again, though `past` still lists it.
   const back = { ...FIXTURE, standing: [{ ...FIXTURE.standing[0], session: 'session_01EarlierBach001' }, FIXTURE.standing[1]] };
   assert.match(lines(run(project('back', back), [], back, 'cse_01EarlierBach001'))[1], /^This session holds the standing role 🎼 Bach\./);
-  // Where GitHub does not answer, the checkout gives the first line and no second.
-  assert.equal(lines(run(project('offline', FIXTURE), [], undefined, 'cse_01EarlierBach001')).length, 1);
-  assert.equal(lines(run(project('offline-new', FIXTURE), [], undefined, 'cse_01SomeWorker0001')).length, 1);
+});
+
+test('where GitHub does not answer, a session the copy names is told its role was not checked, and no other is', () => {
+  const start = (name, session) => lines(run(project(name, FIXTURE), [], undefined, session));
+  const earlier = start('offline', 'cse_01EarlierBach001');
+  assert.deepEqual([earlier.length, earlier[1]], [2, 'GitHub did not answer, so whether this session holds the standing role 🎼 Bach, as the copy on this ' +
+    `machine says it did, was not checked. Before work for the role, run: python3 ${HOOK}`]);
+  assert.match(start('offline-holder', 'cse_01HolderBach0001')[1], /the standing role 🎼 Bach, as the copy on this machine says it does, was not checked/);
+  assert.equal(start('offline-new', 'cse_01SomeWorker0001').length, 1);
+});
+
+test('the lookup takes main\'s word that nobody holds a name, and says when it reads a copy', () => {
+  const root = project('final', CONFIG);
+  const gone = run(root, ['bach'], { ...CONFIG, standing: [CONFIG.standing[1]] });
+  assert.deepEqual([gone.status, gone.stdout], [2, '']);
+  rmSync(path.join(root, 'web-tools-private/.git/standing-declarations.json'), { force: true });
+  assert.match(run(root, ['bach']).stderr, /^standing-sessions: GitHub did not answer; read from the checkout's manifest, as old as its last pull\n$/);
+  run(root, [], CONFIG);
+  const copy = run(root, ['bach']);
+  assert.equal(copy.stdout, 'session_01OLD\n');
+  assert.match(copy.stderr, /read from the copy saved at \d{4}-\d\d-\d\dT/);
+  assert.equal(run(root, ['bach'], CONFIG).stderr, '');
 });
 
 test('an unknown name exits 2 with nothing on stdout', () => {

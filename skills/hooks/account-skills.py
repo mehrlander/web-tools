@@ -68,6 +68,7 @@ MARKETPLACE = os.path.expanduser("~/.claude/plugins/marketplaces/web-tools")
 SOURCES = {"anthropic": "anthropic", "anthropic-example": "anthropic-example", "plugin": "upload"}
 HOOK_WAIT = 15      # seconds: a 43-skill account took 6.4 on 2026-10-05
 APPEAR_WAIT = 5     # seconds: no manifest by then reads as no sync at all
+PARSE_WAIT = 2      # seconds: one still unreadable by then is broken, not half written
 POLL = 0.25
 
 # One label per state, and the wording is the contract: what was compared and
@@ -128,11 +129,13 @@ def find_synced(explicit):
 
 def pending(synced):
     """How many downloads the sync has claimed and not finished, per its
-    manifest. Unreadable counts as none, so a format change ends the wait."""
+    manifest, or None where it does not parse."""
     try:
         with open(os.path.join(synced, "manifest.json"), encoding="utf-8") as fh:
             return len(json.load(fh).get("pendingClaims") or [])
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError):
+        return None
+    except (AttributeError, TypeError):
         return 0
 
 
@@ -144,10 +147,10 @@ def settle(explicit, wait):
         synced = find_synced(explicit)
         left = pending(synced) if synced else 0
         waited = time.monotonic() - start
-        if synced and not left:
+        if synced and (left == 0 or left is None and waited >= min(wait, PARSE_WAIT)):
             return synced, 0
         if waited >= wait or (not synced and waited >= min(wait, APPEAR_WAIT)):
-            return synced, left
+            return synced, left or 0
         time.sleep(POLL)
 
 
@@ -321,7 +324,9 @@ def main(argv):
         if left:
             print(f"pending:  {left} downloads not finished, so skills may read as missing")
         print()
-        w = max(len(r["name"]) for r in rows)
+        if not rows:
+            print("no skills on the account")
+        w = max((len(r["name"]) for r in rows), default=0)
         for r in rows:
             extra = f"  [{r['detail']}]" if r["detail"] else ""
             print(f"{r['name']:<{w}}  {r['source']:<17} {STATES[r['state']][0]}{extra}")
@@ -331,7 +336,9 @@ def main(argv):
 if __name__ == "__main__":
     try:
         sys.exit(main(sys.argv[1:]))
-    except Exception:
+    except Exception as e:
         if "--hook" in sys.argv:
+            print(f"Outpost check, claude.ai account skills: could not run ({type(e).__name__}: {e}). "
+                  f"Details: python3 {os.path.join(HERE, 'account-skills.py')}")
             sys.exit(0)
         raise

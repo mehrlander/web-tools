@@ -111,7 +111,19 @@ test('--check exits non-zero on a finding and zero on a clean tree', () => {
   assert.equal(run(['--check', page(el('max-w-3xl'))]).code, 1);
   assert.equal(run([page(el('max-w-3xl'))]).code, 0, 'advisory without --check');
   const clean = run(['--check', page(el('text-base'))]);
-  assert.deepEqual([clean.code, clean.out], [0, 'reading-column: none; no text is narrowed to a reading column\n']);
+  assert.deepEqual([clean.code, clean.out], [0, 'reading-column: none in 1 file(s); no text is narrowed to a reading column\n']);
+});
+
+test('a name in the arm of a condition is found, and a container with other names before mx-auto', () => {
+  assert.deepEqual(found(`<div :class="open ? 'prose text-sm' : ''">x</div>`), ['prose']);
+  assert.deepEqual(found('<div class="container px-4 mx-auto">x</div>'), ['container mx-auto']);
+  assert.deepEqual(found(`<div :class="open ? 'prose !max-w-none' : ''">x</div>`), []);
+});
+
+test('a scan that read nothing does not answer like a clean one', () => {
+  const none = run(['--check', path.join(scratch('reading-column-'), 'nosuch')]);
+  assert.equal(none.code, 2);
+  assert.equal(run(['--check', scratch('reading-column-')]).code, 2, 'a folder with no page in it');
 });
 
 test('the guard refuses a Write that introduces one, and passes a clean one', () => {

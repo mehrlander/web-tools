@@ -2,62 +2,38 @@
 """Tailwind classes that narrow text to a reading column (html-style rule 3).
 
 `max-w-3xl` on a paragraph caps it at 768px whatever the window is doing, so a
-sentence wider than the cap breaks mid-phrase beside a full-width page. Measured
-2026-09-01 on the Map view's tab gloss: the sentence wanted 842px, the cap gave
-768, and `text-balance` then evened the halves to 426 and 412, which is why the
-break reads as arbitrary. Rule 3 now rules out both; this scan finds the
-cap.
+sentence wider than the cap breaks mid-phrase beside a full-width page.
 
-WHY THIS SHIPS WITH THE PLUGIN RATHER THAN LIVING IN python/. The class is a
-model default, not a repo habit, so it arrives in every repo the same way. The
-hook that refuses it (reading-column-guard.sh, beside this file) has to run from
-any project root, so its engine has to travel with it. One file serves both the
-hook and `npm run reading-column`; a second copy under python/ would be the
-duplicate the registries doctrine warns about.
+It ships with the plugin because the class is a model default and arrives in
+every repo the same way: the hook that refuses it (reading-column-guard.sh,
+beside this file) runs from any project root. `npm run reading-column` runs the
+same file.
 
 Three findings, all mechanical:
 
   reading column   max-w-prose | max-w-2xl | max-w-3xl | max-w-4xl,
-                   or `container mx-auto`
+                   or `container` with `mx-auto`
   uncapped prose   a `prose` class run with no `!max-w-none`, which is the same
-                   cap at 65ch wearing a different name and invisible to a
-                   max-w-* grep
+                   cap at 65ch under a different name
   arbitrary cap    max-w-[64ch] or max-w-[920px], the same cap written as a
-                   value instead of a name, and invisible to a size list
+                   value instead of a name
 
-THE ARBITRARY FORM IS THE ONE THAT GOT PAST THIS, and it is the third disguise
-rather than a new rule. Six kit demos ran in `mx-auto max-w-[920px]` with their
-prose at `max-w-[64ch]`, 38 occurrences, and the scan called the tree clean
-because neither spelling is a name it knew. Found by eye on 2026-09-13, which is
-the failure mode a gate exists to prevent.
+A `ch` cap is flagged whatever the number, since the unit measures characters.
+An absolute cap is flagged only inside the band the named sizes cover, 2xl
+(42rem) up to but not including 5xl (64rem): under it is a component, at or
+above it a page shell.
 
-A `ch` cap is flagged whatever the number: the unit measures characters, so the
-class is a text measure by construction. An absolute cap is flagged only inside
-the band the named sizes already cover, 2xl (42rem) up to but not including 5xl
-(64rem). That boundary is the one this file already draws below: under it is a
-component, at or above it is a page shell. 920px sat in the gap between 4xl and
-5xl, which is why it read as neither.
+Two ways out. `modal-box` in the same class run is daisyUI component sizing, not
+a reading measure. A `reading-column-ok` comment on the line, or on the line
+above, is the explicit opt-out.
 
-Two suppressions. `modal-box` in the same class run is daisyUI component sizing,
-not a reading measure. A `reading-column-ok` comment on the line is the explicit
-opt-out, greppable so the exceptions stay countable.
+`!max-w-none` undoes `prose` and is never flagged. It needs its exclamation mark:
+Typography sets `.prose{max-width:65ch}` outside Tailwind's layers, and an
+unlayered rule beats every layered one, so a plain `max-w-none` looks right and
+does nothing.
 
-The wider sizes are deliberately not here: max-w-5xl..7xl are page shells (25
-uses in this repo, 21 centered, none on a text element) and everything xl and
-below is components. `!max-w-none` is how `prose` gets undone and must never be
-flagged.
-
-THE BANG IS THE WHOLE RULE, and this file taught the opposite until 2026-09-02.
-Typography's stylesheet is plain unlayered CSS setting `.prose{max-width:65ch}`;
-Tailwind v4 emits its utilities inside `@layer utilities`, and an unlayered rule
-beats every layer whatever the source order. So a plain `max-w-none` loses and
-the block stays capped. It reached a phone: chat-render's reply prose wrapped at
-470px of a 1280px viewport while the ask above it ran the full width, and four
-files in this repo carried the plain form while four others already carried the
-bang. The scan could not tell them apart, because it was written to the belief
-rather than to the cascade.
-
-Advisory by default, in the idiom of dead-opacity.py; `--check` makes it a gate.
+Advisory by default; `--check` makes it a gate. A folder that was named and is
+not there, or holds nothing to read, exits 2: nothing was checked.
 """
 
 import argparse
@@ -70,8 +46,9 @@ import sys
 COLUMN_SIZES = ['prose', '2xl', '3xl', '4xl']
 
 COLUMN = re.compile(r'\bmax-w-(?:' + '|'.join(COLUMN_SIZES) + r')\b')
-CONTAINER = re.compile(r'\bcontainer\s+mx-auto\b|\bmx-auto\s+container\b')
-PROSE = re.compile(r'(?:^|\s)prose(?:\s|$|-)')
+# A name in a condition's arm follows a quote mark: :class="open ? 'prose' : ''".
+EDGE = r"""[\s'"`]"""
+PROSE = re.compile(rf'(?:^|{EDGE})prose(?:{EDGE}|$|-)')
 OPT_OUT = 'reading-column-ok'
 
 # The same cap written as a value. Only absolute units: a percentage or a
@@ -153,10 +130,11 @@ def scan_text(text, path):
         for run in _class_runs(line):
             if 'modal-box' in run:
                 continue
-            for pattern in (COLUMN, CONTAINER):
-                for m in pattern.finditer(run):
-                    cls = m.group(0)
-                    out.append((path, i, cls, MESSAGE.format(cls=cls)))
+            caps = [m.group(0) for m in COLUMN.finditer(run)]
+            if {'container', 'mx-auto'} <= set(re.split(EDGE + '+', run)):
+                caps.append('container mx-auto')
+            for cls in caps:
+                out.append((path, i, cls, MESSAGE.format(cls=cls)))
             if PROSE.search(run) and '!max-w-none' not in run:
                 out.append((path, i, 'prose', PROSE_MESSAGE))
             for m in ARBITRARY.finditer(run):
@@ -185,9 +163,20 @@ def walk(roots):
                     yield os.path.join(dirpath, name)
 
 
+def unread(name, roots, files):
+    """Say that nothing was checked, where a named root is not there or gave no
+    file to read; a repository without the default folders is no fault."""
+    gone = [r for r in roots if not os.path.exists(r)]
+    if gone or roots and not files:
+        print(f"{name}: nothing was checked: " + (f"no {', '.join(gone)} here" if gone else f"no page in {', '.join(roots)}"),
+              file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument('roots', nargs='*', default=['lib', 'pages', 'app'],
+    ap.add_argument('roots', nargs='*',
                     help='files or directories to scan (default: lib pages app)')
     ap.add_argument('--check', action='store_true',
                     help='exit 1 when anything is found, for a gate')
@@ -196,15 +185,18 @@ def main(argv):
     args = ap.parse_args(argv[1:])
     roots = args.roots or ['lib', 'pages', 'app']
 
-    found = []
+    found, files = [], 0
     for path in walk(roots):
         try:
             with open(path, encoding='utf-8', errors='replace') as fh:
                 text = fh.read()
         except OSError:
             continue
+        files += 1
         found.extend(scan_text(text, path))
 
+    if stop := unread('reading-column', args.roots, files):
+        return stop
     if args.quiet:
         return 1 if (found and args.check) else 0
 
@@ -212,11 +204,10 @@ def main(argv):
         print(f'{path}:{line}: {cls}')
 
     if not found:
-        print('reading-column: none; no text is narrowed to a reading column')
+        print(f'reading-column: none in {files} file(s); no text is narrowed to a reading column')
         return 0
 
-    files = len({f for f, _, _, _ in found})
-    print(f'\nreading-column: {len(found)} in {files} file(s); html-style rule 3')
+    print(f'\nreading-column: {len(found)} in {len({f for f, _, _, _ in found})} file(s); html-style rule 3')
     return 1 if args.check else 0
 
 

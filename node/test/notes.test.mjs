@@ -29,7 +29,7 @@ git(store, 'checkout', '-qb', 'claude/elsewhere');
 
 const run = (...args) => spawnSync('python3', [NOTE, '--store', path.join(store, 'notes'), ...args],
   { env: ENV, encoding: 'utf8' });
-const onMain = () => git(store, 'show', 'origin/main:notes/notes.jsonl')
+const onMain = () => git(path.join(tmp, 'origin.git'), 'show', 'main:notes/notes.jsonl')
   .trim().split('\n').map((l) => JSON.parse(l));
 
 // The note every case below reads, so each also runs alone.
@@ -98,7 +98,7 @@ test('from a folder inside a checkout, the store is found beside the checkout ho
   mkdirSync(path.join(tools, 'skills', 'notes'), { recursive: true });
   mkdirSync(path.join(tools, 'skills', 'tend'), { recursive: true });
   git(tools, 'init', '-q');
-  copyFileSync(NOTE, path.join(tools, 'skills', 'notes', 'note.py'));
+  for (const f of ['note.py', 'store_main.py']) copyFileSync(path.join(path.dirname(NOTE), f), path.join(tools, 'skills', 'notes', f));
   git(estate, 'clone', '-q', path.join(tmp, 'origin.git'), 'store');
   const { CLAUDE_PROJECT_DIR, ...env } = ENV;
   const r = spawnSync('python3', [path.join(tools, 'skills', 'notes', 'note.py'), 'show', 'mehrlander/web-tools#803'],
@@ -209,7 +209,6 @@ test('a store that cannot be read is not taken for an empty one: nothing is writ
   const before = onMain().length;
   const env = gitThatCannotRead('notes.jsonl');
   const r = spawnSync('python3', [NOTE, '--store', path.join(store, 'notes'), 'add', 'o/r', 'late', '--author', 'claude/x'], { env, encoding: 'utf8' });
-  git(store, 'fetch', '-q', 'origin', 'main');
   assert.equal(onMain().length, before);
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /could not fetch/);
@@ -217,13 +216,3 @@ test('a store that cannot be read is not taken for an empty one: nothing is writ
   assert.notEqual(show.status, 0, 'a reader is told, not shown an empty list');
 });
 
-test('the session board reads the same way: absent is None, unreadable stops', () => {
-  const read = (env, file) => spawnSync('python3', ['-c', `
-import sys; sys.path.insert(0, sys.argv[1]); import board
-print(repr(board.read_main(sys.argv[2], sys.argv[3]))[:40])`, path.dirname(NOTE), store, file], { env, encoding: 'utf8' });
-  assert.equal(read(ENV, 'notes/absent.jsonl').stdout.trim(), 'None');
-  assert.match(read(ENV, 'notes/notes.jsonl').stdout, /"id"/);
-  const r = read(gitThatCannotRead('notes.jsonl'), 'notes/notes.jsonl');
-  assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /could not fetch/);
-});

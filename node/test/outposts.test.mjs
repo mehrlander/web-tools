@@ -119,6 +119,30 @@ test('the hook waits for a manifest that has not appeared yet', () => {
   });
 });
 
+test('a check that could not run says so, and a manifest caught half written is read once it is whole', () => {
+  withFixture((dir, put) => {
+    account(put);
+    assert.match(run(dir, ['--hook'], 'skill,want,twin\nalpha,on,alpha\n'),
+      /^Outpost check, claude\.ai account skills: could not run \(KeyError: 'name'\)\. Details: python3 /);
+    const text = readFileSync(path.join(dir, 'synced/manifest.json'), 'utf8');
+    put('synced/manifest.json', text.slice(0, 60));
+    put('declared.csv', decl(BASE));
+    const r = hook(dir, folders(dir), { finish: { at: 1, text } });
+    assert.deepEqual([r.status, r.waited], [0, 1]);
+    assert.match(r.out, /1 upload differs from the plugin \(beta\)/);
+    put('synced/manifest.json', text.slice(0, 60));
+    assert.match(run(dir, ['--hook', '--wait', '0']), /could not run \(JSONDecodeError: /);
+  });
+});
+
+test('by hand, an account with no skills and a declaration with no rows is said to be empty', () => {
+  withFixture((dir, put) => {
+    put('synced/manifest.json', '{"skills": []}');
+    put('plugin/x', '');
+    assert.match(run(dir, [], decl([]).trim() + '\n'), /\nno skills on the account$/);
+  });
+});
+
 test('the hook is silent when the account matches its declaration and the plugin', () => {
   withFixture((dir, put) => {
     account(put);

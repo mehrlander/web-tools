@@ -31,7 +31,8 @@ DEFN = re.compile(r"\b(?:the\s+)?\*\*([^*]{3,40}?)\*\*\s+(?:is|are|means?)\b", r
 CODE_SPAN = re.compile(r"`([^`\n]+)`")
 LINK = re.compile(r"\[([^\]]*)\]\(([^)]+)\)")
 FENCE = re.compile(r"^```.*?^```", re.M | re.S)
-PATH_TOKEN = re.compile(r"(?<![\w/.-])([\w][\w.-]*(?:/[\w.-]+)+)(?![\w/])")
+# A path, or a bare word, which is looked up only where it has an extension.
+PATH_TOKEN = re.compile(r"(?<![\w/.-])(\.?\w[\w.-]*(?:/[\w.-]+)*)(?![\w/])")
 
 STOP = set("""a an and are as at be been being but by can cannot do does did doing for from had has
 have he her his i if in into is it its may more most no not of on one or our she so than that the
@@ -142,8 +143,7 @@ def has_handle(text: str, s: int, term: str) -> bool:
         if head in span.lower():
             return True
     # A gloss in parentheses right after the mention also grounds it.
-    tail = text[s:s + len(term) + 90]
-    return bool(re.search(re.escape(term) + r"\s*[(—,:]", tail, re.I))
+    return bool(re.compile(r"\s+".join(map(re.escape, term.split())) + r"\s*\(", re.I).match(text, s))
 
 
 def referential_at(text: str, s: int) -> bool:
@@ -280,9 +280,10 @@ def check_text(index, text, repo=None, ref="main", tier_filter=None, reader=None
     paths_found = []
     for m in PATH_TOKEN.finditer(text):
         tok = m.group(1).rstrip(".,;:)")
-        hit = tok if tok in known else None
-        if not hit and tok in basenames and len(basenames[tok]) == 1:
-            hit = basenames[tok][0]
+        if "/" in tok:
+            hit = tok if tok in known else None
+        else:   # a bare file name; one that several files share names none of them
+            hit = basenames[tok][0] if "." in tok[1:] and len(basenames.get(tok, ())) == 1 else None
         if not hit:
             continue
         inside = any(tok in u for u in linked) or tok in linked_text
