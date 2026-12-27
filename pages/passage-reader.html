@@ -609,7 +609,7 @@ document.addEventListener('alpine:init', () => {
     // only leaves it out carries the gap's raised question mark.
     appears(k, n) {
       const where = [...(this.X.where[k] || [])].sort((a, b) => a - b);
-      return where.length ? `<span class="flex flex-wrap items-center gap-1 pt-0.5 text-sm text-base-content/60">Mentioned in ${where.map(w => this.num(w, this.side(w, n), `Sentence ${w}`) + (this.X.by[w].mentions.filter(m => m.e === k).every(m => m.form === 'ellipsis') ? `<span class="${GAP.base} ${GAP.idle}" aria-label="left out" data-title-tip="Left out of sentence ${w}, for the reader to supply">?</span>` : '')).join('')}</span>` : '';
+      return where.length ? `<span class="flex flex-wrap items-center gap-1 pt-0.5 text-sm text-base-content/60">Mentioned in ${where.map(w => `<span class="inline-flex items-start">${this.num(w, this.side(w, n), `Sentence ${w}`)}${this.X.by[w].mentions.filter(m => m.e === k).every(m => m.form === 'ellipsis') ? `<span class="${GAP.base} ${GAP.idle}" aria-label="left out" data-title-tip="Left out of sentence ${w}, for the reader to supply">?</span>` : ''}</span>`).join('')}</span>` : '';
     },
     // An entity's tip: its label as the lead, its gloss, and any further lines.
     entityTip(k, more = []) {

@@ -12862,6 +12862,61 @@ document.addEventListener('alpine:init', function () {\n\
     }\n\
 \n\
 \n\
+ \n\
+ \n\
+\n\
+\n\
+    const scrollStrip = (() => {\n\
+        const L = '[mask-image:linear-gradient(to_right,transparent,black_1.5rem)]',\n\
+            R = '[mask-image:linear-gradient(to_left,transparent,black_1.5rem)]',\n\
+            LR = '[mask-image:linear-gradient(to_right,transparent,black_1.5rem,black_calc(100%-1.5rem),transparent)]'\n\
+        const PEEK = 36, OPEN = '[role=tab][aria-selected=true],[role=radio][aria-checked=true],[aria-current=page]'\n\
+        const seen = new WeakSet()\n\
+        const fade = (el) => {\n\
+            const far = el.scrollWidth - el.clientWidth\n\
+            const left = far > 1 && el.scrollLeft > 1, right = far > 1 && el.scrollLeft < far - 1\n\
+            el.classList.toggle(L, left && !right)\n\
+            el.classList.toggle(R, right && !left)\n\
+            el.classList.toggle(LR, left && right)\n\
+        }\n\
+        const watch = (el) => {\n\
+            if (seen.has(el)) return\n\
+            seen.add(el)\n\
+            el.addEventListener('scroll', () => fade(el), { passive: true })\n\
+            if (!window.ResizeObserver || !window.requestAnimationFrame) return\n\
+ \n\
+\n\
+            let moved = false, was = null, due = 0\n\
+            for (const type of ['wheel', 'touchmove', 'keydown']) el.addEventListener(type, () => { moved = true }, { passive: true })\n\
+            el.addEventListener('pointerdown', (e) => { if (e.target === el) moved = true }, { passive: true })\n\
+            const settle = () => {\n\
+                due = 0\n\
+                if (!el.clientWidth) return\n\
+                const tab = el.querySelector(OPEN)\n\
+                if (tab !== was) moved = false\n\
+                if (tab && !moved) {\n\
+                    const t = tab.getBoundingClientRect(), r = el.getBoundingClientRect()\n\
+                    const left = t.left - r.left - PEEK, right = t.right - r.right + PEEK\n\
+                    if (t.width) {\n\
+                        if (left < 0) el.scrollLeft += left\n\
+                        else if (right > 0) el.scrollLeft += Math.min(left, right)\n\
+                        was = tab\n\
+                    }\n\
+                }\n\
+                fade(el)\n\
+            }\n\
+            const soon = () => { due ||= requestAnimationFrame(settle) }\n\
+            const sizes = new ResizeObserver(soon)\n\
+            const inside = () => { for (const c of [el, ...el.children, ...el.querySelectorAll('[role=tablist],[role=radiogroup]')]) sizes.observe(c) }\n\
+            new MutationObserver((ms) => { if (ms.some(m => m.type === 'childList')) inside(); soon() })\n\
+                .observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-selected', 'aria-checked', 'aria-current'] })\n\
+            inside()\n\
+        }\n\
+        return { fade, watch }\n\
+    })()\n\
+    window.ScrollStrip = scrollStrip\n\
+\n\
+\n\
 \n\
 \n\
  \n\
@@ -12877,6 +12932,8 @@ document.addEventListener('alpine:init', function () {\n\
             'primary','secondary','accent','info','success','warning','error',\n\
             'ghost','outline','soft','wide','block','circle','square'\n\
         ])\n\
+\n\
+        Alpine.interceptInit?.(el => el.classList?.contains('scroll-strip') && scrollStrip.watch(el))\n\
 \n\
 \n\
         Alpine.directive('lines', (el, { modifiers }) => {\n\
