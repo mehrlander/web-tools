@@ -33,7 +33,7 @@ export async function openPage(window, name, { gh, search = '', hash = '', token
   window.Alpine?.destroyTree(document.body);
   quietly(() => {
     for (const a of [...document.body.attributes]) document.body.removeAttribute(a.name);
-    for (const a of next.attributes) document.body.setAttribute(a.name, a.value);
+    for (const a of [...next.attributes]) document.body.setAttributeNode(a.cloneNode());
     document.body.replaceChildren(...next.childNodes);
   });
 
@@ -63,6 +63,8 @@ export async function openPage(window, name, { gh, search = '', hash = '', token
     started = true;
     document.addEventListener = listen;
     await lib('vanilla-bundle.js');
+    // Alpine reads x-data="shorter()" in the test's own scope.
+    for (const [, n] of body.matchAll(/x-data="(\w+)/g)) if (window[n]) globalThis[n] = window[n];
     if (window.Alpine) {
       for (const fn of mine) fn();
       return window.Alpine.initTree(document.body);
@@ -101,10 +103,8 @@ export async function openPage(window, name, { gh, search = '', hash = '', token
     },
   };
 }
-// A classic script, whose functions are the window's, and the test's too, since
-// Alpine reads x-data="shorter()" there.
+// A classic script, whose functions are the window's.
 function runs(window, code) {
   const names = [...code.matchAll(/^\s{0,2}(?:async\s+)?function\s+(\w+)/gm)].map((m) => m[1]);
   new window.Function(code + '\n' + names.map((n) => `window.${n} = ${n};`).join(''))();
-  for (const n of names) globalThis[n] = window[n];
 }

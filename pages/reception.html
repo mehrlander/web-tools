@@ -21,7 +21,7 @@
      before Alpine starts the page. -->
 <script type="module">import GH from "../lib/gh-api.js"; window.GH = GH;</script>
 <script src="../lib/kits/gz-payload.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js" defer onerror="document.body.prepend('This page did not start, because Alpine did not load. Reload it to try again.')"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js" crossorigin="anonymous" defer onerror="document.body.prepend('This page did not start, because Alpine did not load. Reload it to try again.')"></script>
 </head>
 <!--
   A RECEPTION LINK: a reception one errand sets up. Like the receptions a repo

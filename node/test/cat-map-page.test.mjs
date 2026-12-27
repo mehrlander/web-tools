@@ -17,10 +17,11 @@ test('another answer in the address is drawn, and a late one is not drawn over i
   let come;
   wait['slow.json'] = new Promise((r) => { come = r; });
   await go('slow.json');
+  const late = p.data().load('tap');
   await go('b.json');
   await p.says('Answer b.json');
   come();
-  await tick(5);
+  await late;
   assert.ok(p.shows('Answer b.json') && !p.shows('Answer slow.json'));
   await go('none.json');
   await until(() => p.shows('No answer at none.json') && !p.shows('Answer b.json'), 'the reason');

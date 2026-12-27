@@ -14,7 +14,7 @@ const reg = { rcwByRepo: { home: { 'RCW 2.01': 5 }, fn: { 'RCW 2.01': 1, 'RCW 3.
 async function open(files, hash = '') {
   const p = await openPage(window, 'citations.html', { gh: fakeGH({ files }), hash });
   await until(() => !p.data().loading, 'the files');
-  await tick(3);
+  await tick();
   return { p, d: p.data(), rows: () => [...p.root.querySelectorAll('td a')].map((a) => a.textContent) };
 }
 
@@ -23,7 +23,7 @@ test('the chapters the repositories discuss come first, the most discussed at th
   assert.deepEqual(rows(), ['RCW 3.01', 'RCW 2.01']);
   assert.match(d.headline, /^9 bills · 99 RCW citations · 2\/2 chapters we discuss/);
   d.go({ only: 'all' });
-  await tick(3);
+  await until(() => rows().length === 5, 'every chapter');
   assert.deepEqual(rows(), ['RCW 3.01', 'RCW 2.01', 'RCW 5.01', 'RCW 4.01', 'RCW 1.01']);
 });
 

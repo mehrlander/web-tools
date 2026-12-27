@@ -3,13 +3,11 @@
 // could not be read is said without hiding the one on the page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, tick, until } from './bootstrap.mjs';
+import { makeWindow, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { openPage } from './open-page.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html data-no-fab><body></body></html>', url: 'https://mehrlander.github.io/web-tools/pages/annotate.html' });
-// Alpine reads x-data="annotatePage()" from the test's own globals.
-Object.defineProperty(globalThis, 'annotatePage', { get: () => window.annotatePage });
 let subject, address, libraries;
 const loads = { 'kits/dictate.js': null, 'kits/peek.js': null, 'kits/src-doc.js': null,
   'kits/md-doc.js': () => { window.mdDoc = { enhance: (el, text, { addr } = {}) => { address = addr; } }; },
@@ -26,11 +24,11 @@ const slow = (gh, name) => { let go; const wait = new Promise((r) => { go = r; }
 test.beforeEach(() => { libraries = Promise.resolve(); delete window.__refFor; });
 
 test('a document asked for later is not replaced by the one before, whatever the field says meanwhile', async () => {
-  const gh = fakeGH({ files: files() }), go = slow(gh, 'docs/a.md'), { p, d, doc } = await open(gh);
+  const gh = fakeGH({ files: files() }), go = slow(gh, 'docs/a.md'), { d, doc } = await open(gh), first = d.load();
   d.spec = 'docs/b.md';
   await d.load();
   go();
-  await tick(30);
+  await first;
   assert.match(doc(), /words of B/);
   assert.match(subject.url, /docs\/b\.md$/);
 
@@ -42,12 +40,12 @@ test('a document asked for later is not replaced by the one before, whatever the
 });
 
 test('a paste stays when the first document answers after it', async () => {
-  const gh = fakeGH({ files: files() }), go = slow(gh, 'docs/a.md'), { d, doc } = await open(gh);
+  const gh = fakeGH({ files: files() }), go = slow(gh, 'docs/a.md'), { d, doc } = await open(gh), first = d.load();
   Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { readText: async () => 'My own text.' } });
   if (globalThis.navigator !== window.navigator) Object.defineProperty(globalThis.navigator, 'clipboard', { configurable: true, value: window.navigator.clipboard });
   await d.paste();
   go();
-  await tick(30);
+  await first;
   assert.deepEqual([doc(), subject.title, d.loading], ['My own text.', 'pasted text', false]);
 });
 
