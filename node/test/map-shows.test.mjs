@@ -412,8 +412,8 @@ test('FAB groups its signals by the part they change, a glyph in the order it is
 
 test('Themes puts identical passages before similar wording, the longest and the closest first', async () => {
   const m = await see('themes', THEMES, { host: 'docs' });
-  await m.reads(`2 groups 3 pairs ... To review 1 ... Identical words by folder ... skills [p/SKILL.md · q/SKILL.md, ~57 identical words] 57 docs [a.md · b.md, 20 identical words] 20
-    ... Identical passages ... p/SKILL.md · q/SKILL.md [to review] ~57 [docs/a.md · docs/b.md] a.md · b.md 20 Similar wording [docs/a.md · notes/d.md] a.md · d.md ≈ 1 [docs/a.md · notes/c.md] a.md · c.md = ~20 ≈ 1 [notes/c.md · notes/d.md] c.md · d.md ≈ 1
+  await m.reads(`2 groups 3 pairs ... To review 1 ... Folder Identical words ... skills [p/SKILL.md · q/SKILL.md, ~57 identical words] ~57 docs [a.md · b.md, 20 identical words] 20
+    ... Identical passages words ... p/SKILL.md · q/SKILL.md [to review] ~57 [docs/a.md · docs/b.md] a.md · b.md 20 Similar wording passages [docs/a.md · notes/d.md] a.md · d.md ≈ 1 [docs/a.md · notes/c.md] a.md · c.md = ~20 ≈ 1 [notes/c.md · notes/d.md] c.md · d.md ≈ 1
     ... 1/5 ... Red orange yellow`);
   assert.equal(m.about(), '7 Markdown files, runs of 10 identical words; similar wording from cosine 0.78, passages of 20 words or more.');
   await m.tap('[data-node="' + m.all('[data-themes-list] [data-row]')[1].dataset.row + '"]');
@@ -440,24 +440,24 @@ test('Lifetimes tells what the picked event does to each layer and to what it ho
   await m.done();
 });
 
-test('Growth ranks the documents by sessions, words or edits, and a file\'s panel gives its counts', async () => {
+test('Growth ranks the documents by sessions, words or commits, and a file\'s panel gives its counts', async () => {
   const m = await see('growth', GROWTH, { host: 'docs', token: true });
-  const table = (rows) => m.reads('Document Kind ... Words ... Edits ... Opened ' + rows);
-  await m.reads('4 documents ... Kind All 4 Instructions 1 Skill 1 README 1 Doc 1 ... Folder All 4 docs 2 (root) 1 skills 1 sessions that opened it ... words edits');
-  await m.reads('sessions from 2026-01-05 [Words and edits to this date; openings to 2026-01-20] 2026-01-15 opened to 01-20');
+  const table = (rows) => m.reads('Document Kind ... Words ... Commits ... Opened ' + rows);
+  await m.reads('4 documents ... Kind All Instructions 1 Skill 1 README 1 Doc 1 ... Folder All docs 2 (root) 1 skills 1 sessions that opened it ... words commits');
+  await m.reads('sessions from 2026-01-05 [Words and commits to this date; openings to 2026-01-20] 2026-01-15 opened to 01-20');
   await table('docs/ a.md Doc 1.5k 5 3 CLAUDE.md Instructions 44 9 1 skills/x/ SKILL.md Skill 210 3 0 docs/ README.md README 5 1 0');
   await m.button('Words');
   await table('docs/ a.md Doc 1.5k 5 3 skills/x/ SKILL.md Skill 210 3 0 CLAUDE.md Instructions 44 9 1 docs/ README.md README 5 1 0');
   await m.button('Words');
   await table('docs/ README.md README 5 1 0 CLAUDE.md');
-  await m.button('Edits');
+  await m.button('Commits');
   await table('CLAUDE.md Instructions 44 9 1 docs/ a.md Doc 1.5k 5 3');
   await m.button('docs2');
   await table('docs/ a.md Doc 1.5k 5 3 docs/ README.md README 5 1 0');
-  await m.reads('2 of 4 documents ... Kind All 2 Instructions 0 Skill 0 README 1 Doc 1 ... Folder All 4 docs 2');
+  await m.reads('2 of 4 documents ... Kind All Instructions 0 Skill 0 README 1 Doc 1 ... Folder All docs 2');
   const name = await m.tap('[data-growth-tip-trigger][data-part="title"]', 'docs/a.md');
   const panel = () => words(document.querySelector('[data-growth-tip-panel]'));
-  await until(() => panel().endsWith('a.md Doc · 1 of 2 in this order · last edited 2026-01-14 1,500 words · 5 edits in 2 weeks · opened in 3 sessions'), 'the panel', 15000).catch(() => assert.fail(panel()));
+  await until(() => panel().endsWith('a.md Doc · 1 of 2 in this order · last edited 2026-01-14 1,500 words · 5 commits in 2 weeks · opened in 3 sessions'), 'the panel', 15000).catch(() => assert.fail(panel()));
   name.click();
   await until(() => !panel(), 'the panel to close');
   await m.tap('[data-growth-tip-trigger][data-part="title"]', 'docs/README.md');
@@ -481,28 +481,28 @@ test('Growth at an earlier week tips the counts of that week, and another reposi
   await m.reads('2026-01-08');
   const over = new window.MouseEvent('pointerenter'); Object.defineProperty(over, 'pointerType', { value: 'mouse' });
   m.el.querySelector('[data-growth-row="docs/a.md"]').dispatchEvent(over);
-  await m.reads('docs/a.md 20 words · 1 edit · opened in 2 sessions · docs');
+  await m.reads('docs/a.md 20 words · 1 commit · opened in 2 sessions · docs');
 
   await m.button('docs2');
   await m.reads('2 of 4 documents');
   await m.button('home');
-  await m.reads('2 documents ... Folder All 2 (root) 1 chron 1 ... Document ... top.md Doc 9 2 chron/ day.md Log entry 30 1');
+  await m.reads('2 documents ... Folder All (root) 1 chron 1 ... Document ... top.md Doc 9 2 chron/ day.md Log entry 30 1');
   await m.done();
 });
 
 test('Comments lists the files with most blocks first, and a kind, a folder, a cited document or a word leaves theirs', async () => {
   const m = await see('comments', COMMENTS, { host: 'docs' });
-  await m.reads(`3 files 6 comments Kind Header 2 Docstring 1 Inline 3 Folder python 3 lib 2 (root) 1 Cites [docs/A.md] docs/A.md 2 [docs/B.md] B.md 1 [notes/A.md] notes/A.md 1
+  await m.reads(`3 files with comments 6 comment blocks Kind Header 2 Docstring 1 [Three words or more; a run of comment lines is one block] Inline 3 Folder python 3 lib 2 (root) 1 Cites [docs/A.md] docs/A.md 2 [docs/B.md] B.md 1 [notes/A.md] notes/A.md 1
     [Files] python/ two.py 3 lib/ one.js 2 top.js 1 ... python/two.py ... 3 [Comments fill 60% of its non-blank lines] ... 1/3 ... 1 """ Two reads a loop of rows and hands each of them to the next one. 2 # It is tidy first of all. 3 a = 1`);
   assert.equal(m.about(), '3 code files and 6 comment blocks in mehrlander/web-tools, as python/comment-blocks.py found them; 3 documents named.');
   await m.button('Header');
-  await m.reads('2 files 2 comments ... Header 2 Docstring 1 Inline 3 Folder (root) 1 lib 1 ... lib/ one.js Draws the first thing. top.js Top of it all.');
+  await m.reads('2 files with comments 2 comment blocks ... Header 2 Docstring 1 ... Inline 3 Folder (root) 1 lib 1 ... lib/ one.js Draws the first thing. top.js Top of it all.');
   await m.button('Header');
   await m.button('lib');
-  await m.reads('1 file 2 comments ... [Files] lib/ one.js 2');
+  await m.reads('1 file with comments 2 comment blocks ... [Files] lib/ one.js 2');
   await m.button('lib');
   await m.button('notes/A.md');
-  await m.reads('1 file 1 comment ... [Files] python/ two.py 1');
+  await m.reads('1 file with comments 1 comment block ... [Files] python/ two.py 1');
   await m.done();
 });
 test('Automation counts the files by folder and by what starts them, and an event lists what it runs', async () => {
@@ -525,7 +525,7 @@ test('Automation counts the files by folder and by what starts them, and an even
 
 test('Skills stand under their subjects, and a source, a subject or a word leaves its own', async () => {
   const m = await see('skills', SKILLS, { token: true });
-  await m.reads(`8 skills ... Web [amy/bee] [moth] [zebra] 3 ... Device [ant] [bob/wasp] 2 ... Session [default] 1 ... Unsorted [fern] [zebra] 2 ... Source ... All 8 ... Yours 4 ... Estate 2 ... Third-party 2
+  await m.reads(`8 skills ... Web [amy/bee] [moth] [zebra] 3 ... Device [ant] [bob/wasp] 2 ... Session [default] 1 ... Unsorted [fern] [zebra] 2 ... All 8 ... Yours 4 ... Estate 2 ... Third-party 2
     ... Web 3 amy/bee Makes honey. moth zebra [Has a page] [has a page] stripes pages ... Device 2 ant bob/wasp Stings. ... Session 1 default ... Unsorted 2 fern home zebra home · forked ... Retired 1 dodo Nobody called it.
     ... amy/bee ... 1/8 ... Referenced Amy Makes honey.`);
   assert.equal(m.about(), 'Every skill the estate holds or follows: yours, the ones other repos commit, and third parties. A greyed name is one no session loads.');
@@ -572,7 +572,7 @@ test('Watch shows each way in by machine, the public files by their marks and th
 
 test('Glossary gives each term its senses and what to read beside it, in the order asked for', async () => {
   const m = await see('glossary', GLOSS, { host: 'docs' });
-  await m.reads(`3 terms plain sense safe 1 qualify 2 ... [Terms to read beside one another] kiln clay bowl
+  await m.reads(`3 terms plain sense safe 1 qualify 2 ... [Terms to read beside one another] kiln [beside] bowl clay
     [2 uses of the word in 1 file and 1 top-level folder, in any sense; 0% in a defining form] bowl [Read beside] kiln craft a round pot docs/a.md
     [30 uses of the word in 9 files and 4 top-level folders, in any sense; 20% in a defining form] clay [Read beside] kiln craft wet earth docs/a.md
     [12 uses of the word in 3 files and 2 top-level folders, in any sense; 10% in a defining form] kiln [Read beside] bowl clay craft a hot room docs/a.md trade a maker of bricks → works docs/b.md Hot.`);
@@ -1010,13 +1010,13 @@ test('a chart of the harness counts each file and session once, and a tap goes t
   await m.done();
 
   const s = await see('skills', { ...SKILLS, [REGISTRY + ':state/sessions.json']: { count: 40, rows: [], skillAttention: [{ path: 'zebra', count: 9, sessions: 7, last: '2026-12-03T00:00:00Z' }, { path: 'ant', count: 1, sessions: 1, last: '2026-12-02T00:00:00Z' }] } }, { token: true });
-  await s.reads('sessions that invoked it, of the latest 40 10 or more 0 2 to 9 2 1 1 none 4 not loadable 1');
+  await s.reads('Latest 40 sessions 10 or more 0 2 to 9 2 1 1 none 4 not loadable 1');
   await mark(s, 'map-skills-use', 'yours:zebra');
   await markTip(s, 'zebra Invoked in 7 of the latest 40 sessions, last 2026-12-03 stripes pages Show its card');
   await mark(s, 'map-skills-use', 'yours:moth');
   await markTip(s, 'moth Not invoked in the latest 40 sessions');
   await s.tap('[data-diagram="map-skills-use"] [data-pick="device"]');
-  await s.reads('of the latest 40 10 or more 0 2 to 9 0 1 1 none 0 not loadable 1');
+  await s.reads('Latest 40 sessions 10 or more 0 2 to 9 0 1 1 none 0 not loadable 1');
   await s.done();
 
   const c = await see('context', CTX);
@@ -1046,8 +1046,8 @@ clay|yes|||
 bowl|qualify||kiln|
 rain|yes||snow|
 snow|yes|||`), 'docs/glossary/stats.csv': 'term,uses,files,areas,marked,importance,scanned\n' + ['kiln', 'clay', 'bowl', 'rain', 'snow'].map((t) => t + ',2,1,1,0,0.4,40\n').join('') }) }, { host: 'docs' });
-  await g.reads('kiln clay bowl rain snow');
-  assert.deepEqual(g.all('[data-diagram="map-glossary-beside"] [role="group"] > div').map(words), ['kiln clay bowl', 'rain snow'], 'the terms of one group together');
+  await g.reads('kiln [beside] bowl clay rain [beside] snow');
+  assert.deepEqual(g.all('[data-diagram="map-glossary-beside"] [role="group"] > div').map(words), ['kiln [beside] bowl clay', 'rain [beside] snow'], 'each term with those to read beside it');
   assert.match(await scrollsTo(() => mark(g, 'map-glossary-beside', 'clay')), /clay .*wet earth/);
   await g.done();
 });

@@ -268,7 +268,7 @@ test('Zoning draws a folder as large as its files are many, and a tap on one say
   const m = await open('zoning', { token: true, files: { ...ZONING, [DIR + 'group-files.json']: more } });
   const lot = (name) => m.el.querySelector(`[data-at="diagram-map-zoning-lots"] [data-node][aria-label^="${name}, one"]`);
   await until(() => lot('log') && lot('skills'), 'the map');
-  assert.deepEqual([...new Set([...m.el.querySelectorAll('[data-zone-pick]')].map((b) => words(b)))].sort(), ['Garden2 files', 'Stream6 files', 'Unzoned2 files']);
+  assert.deepEqual([...new Set([...m.el.querySelectorAll('[data-zone-pick]')].map((b) => words(b)))].sort(), ['Garden2 files', 'Garden2 files · edited in place', 'Stream6 files', 'Stream6 files · written once', 'Unzoned2 files']);
   const size = ({ style }) => parseFloat(style.width) * parseFloat(style.height);
   const ratio = size(lot('log')) / size(lot('skills'));
   assert.ok(ratio > 2.8 && ratio < 3.2, 'six files to two: ' + ratio);
