@@ -41,7 +41,11 @@ export default async function (page) {
     return route.fulfill({ ...got, headers: { ...headers, ...got.headers } });
   });
   // A wait that names itself, since a timeout says only that one ran out.
-  const until = (what, see, arg) => page.waitForFunction(see, arg).catch((e) => { throw new Error(what + ': ' + String(e.message).split('\n')[0]); });
+  const until = (what, see, arg) => page.waitForFunction(see, arg).catch(async () => {
+    const at = await page.evaluate(() => [document.activeElement, document.getElementById('find-pill-box'), document.querySelector('main input')]
+      .map((el) => el && el.cloneNode(false).outerHTML.replace(/ (class|style|x-[\w.:-]+|[@:][\w.:-]+)="[^"]*"/g, '').slice(0, 200) + ' holds ' + JSON.stringify(el.value)));
+    throw new Error(what + ': not within 30 s. The caret, the header\'s box and the view\'s: ' + at.join(' | '));
+  });
   const quiet = async () => { now(); while (open > 0 && Date.now() - last < 3000 || Date.now() - last < 120) await page.waitForTimeout(30); };
   const visit = async (view) => {
     await page.evaluate((to) => { history.pushState(null, '', location.pathname + to); return window.__app.restoreFromUrl(); }, '?view=' + view);
