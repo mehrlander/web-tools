@@ -119,7 +119,7 @@ document.addEventListener('alpine:init', () => {
   // An entity's number on a mention, off the top-right corner of its last
   // piece, overlapping the corner only, so it covers none of the words. Square, where a
   // sentence's number is round.
-  const NUM = 'place-items-center min-w-[14px] h-[14px] px-[2px] rounded-[3px] text-[9px] leading-none font-bold tabular-nums text-white select-none';
+  const NUM = 'place-items-center min-w-[15px] h-[15px] px-[2px] rounded-[3px] text-[11px] leading-none font-bold tabular-nums text-white select-none';
   const shortest = (x, y) => (x.b - x.a) - (y.b - y.a);
   // The badges go on the text's last character, held in its own span: a
   // badge placed against a phrase that wraps would take the first line's corner.
@@ -346,7 +346,7 @@ document.addEventListener('alpine:init', () => {
       if (this.deck) return;
       const head = i => ({ title: this.kindOf(i), subtitle: this.R.title, icon: 'ph-book-open-text' });
       this.deck = swipeDeck.open({
-        count: this.N, start: this.cur, render: (i, el) => this.render(i, el), innerClass: 'w-full',
+        count: this.N, start: this.cur, render: (i, el) => this.render(i, el, true), innerClass: 'w-full',
         ...head(this.cur), index: head,
         onClose: () => { this.deck = null; this.$nextTick(() => { this.revealLit(); this.drawArrows(); }); },
       });
@@ -625,7 +625,7 @@ document.addEventListener('alpine:init', () => {
     // only leaves it out carries the gap's raised question mark.
     appears(k, n) {
       const where = [...(this.X.where[k] || [])].sort((a, b) => a - b);
-      return where.length ? `<span class="flex flex-wrap items-center gap-1 pt-0.5 text-sm text-base-content/60">Mentioned in ${where.map(w => `<span class="inline-flex items-start">${this.num(w, this.side(w, n), `Sentence ${w}`)}${this.X.by[w].mentions.filter(m => m.e === k).every(m => m.form === 'ellipsis') ? `<span class="${GAP.base} ${GAP.idle}" aria-label="left out" data-title-tip="Left out of sentence ${w}, for the reader to supply">?</span>` : ''}</span>`).join('')}</span>` : '';
+      return where.length ? `<span class="flex flex-wrap items-center gap-1 pt-0.5 text-sm text-base-content/60" role="group" aria-label="Mentioned in">${where.map(w => `<span class="inline-flex items-start">${this.num(w, this.side(w, n), `Sentence ${w}`)}${this.X.by[w].mentions.filter(m => m.e === k).every(m => m.form === 'ellipsis') ? `<span class="${GAP.base} ${GAP.idle}" aria-label="left out" data-title-tip="Left out of sentence ${w}, for the reader to supply">?</span>` : ''}</span>`).join('')}</span>` : '';
     },
     // An entity's tip: its label as the lead, its gloss, and any further lines.
     entityTip(k, more = []) {
@@ -746,7 +746,8 @@ document.addEventListener('alpine:init', () => {
     // The card: the sentence alone under its bar, a rule, then its atoms and
     // each list, each under a heading; a list's heading carries a key naming
     // the parts present.
-    render(i, el) {
+    // `big` is the takeover's reading size; the strip's card shares the passage's.
+    render(i, el, big) {
       const n = this.R.sentences[i].n;
       const all = this.items(n), active = [...all.entities, ...all.links];
       el._items = Object.fromEntries(Object.values(all).flat().map(it => [it.id, it]));
@@ -757,7 +758,7 @@ document.addEventListener('alpine:init', () => {
         + `<span class="flex flex-wrap gap-x-3 text-sm text-base-content/60">${key(g)}</span></div>`;
       const list = its => `<ul class="grid">${its.map(it => this.row(it)).join('')}</ul>`;
       const atoms = all.atoms.length ? `<section class="grid gap-1"><h3 class="text-sm font-semibold text-base-content/60">Atoms</h3>${list(all.atoms)}</section>` : '';
-      el.innerHTML = `<article class="grid gap-4 text-lg">
+      el.innerHTML = `<article class="grid gap-4 ${big ? 'text-xl [&_li>div]:leading-8' : 'text-lg'}">
         <p class="leading-8 border-l-4 border-primary pl-4">${this.sentenceHtml(n, active)}</p>
         <hr class="border-base-300">
         ${atoms}
@@ -857,11 +858,11 @@ document.addEventListener('alpine:init', () => {
                class="overflow-y-auto overscroll-contain border-b lg:border-b-0 lg:border-r border-base-300 px-4 py-4 sm:px-6 grid gap-4 content-start">
         <div x-show="R.gist" class="hidden lg:grid gap-1">
           <h2 class="text-sm font-semibold text-base-content/60">Gist</h2>
-          <p class="text-lg leading-8" x-text="R.gist"></p>
+          <p class="text-xl leading-8" x-text="R.gist"></p>
         </div>
         <div x-ref="pwrap" class="relative">
           <div x-ref="arrows" class="absolute inset-0 pointer-events-none" aria-hidden="true"></div>
-          <p x-ref="ptext" class="relative text-lg leading-8" data-part="list" x-html="passageHtml" @click="pick($event)" @pointerover="gapOver($event); passageOver($event)" @pointerout="gapOut($event); passageOut($event)"></p>
+          <p x-ref="ptext" class="relative text-lg leading-8 sm:text-xl" data-part="list" x-html="passageHtml" @click="pick($event)" @pointerover="gapOver($event); passageOver($event)" @pointerout="gapOut($event); passageOut($event)"></p>
         </div>
       </section>
 
@@ -870,7 +871,7 @@ document.addEventListener('alpine:init', () => {
           <button class="btn btn-ghost btn-sm btn-square" @click="step(-1)" :disabled="cur === 0" aria-label="Previous sentence"><i class="ph ph-caret-left text-lg"></i></button>
           <div class="items-center gap-2 px-1" :class="N <= 12 ? 'hidden' : N <= 25 ? 'flex sm:hidden' : 'flex'">
             <progress class="progress progress-primary w-20 sm:w-32" :value="cur + 1" :max="N"></progress>
-            <span class="tabular-nums text-sm text-base-content/60" x-text="(cur + 1) + ' / ' + N"></span>
+            <span class="tabular-nums text-right text-sm text-base-content/60" :style="{ minWidth: 2 * String(N).length + 2 + 'ch' }" x-text="(cur + 1) + ' / ' + N"></span>
           </div>
           <div class="items-center touch-pan-y select-none" @pointerdown="_dotX = $event.clientX; _dotDrag = false" @pointermove="dragDots($event)" @pointerup.window="_dotX = null" :class="N <= 12 ? 'flex' : N <= 25 ? 'hidden sm:flex' : 'hidden'">
             <template x-for="(t, i) in R.sentences" :key="t.n">

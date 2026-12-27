@@ -60,7 +60,7 @@
       <span class="max-sm:hidden" data-title-tip="Basis: checked against a primary source"><i class="ph ph-seal-check"></i> <span x-text="s && s.bases.checked"></span></span>
       <span class="max-sm:hidden" data-title-tip="Basis: the topic reading alone"><i class="ph ph-book-open"></i> <span x-text="s && s.bases.reading"></span></span>
       <span class="text-error max-sm:hidden" data-title-tip="Basis: contradicted by a primary source"><i class="ph ph-warning"></i> <span x-text="s && s.bases.contradicted"></span></span>
-      <a class="cursor-pointer text-base hover:text-primary" :href="mdUrl" target="_blank" rel="noopener" aria-label="survey.md" data-title-tip="survey.md"><i class="ph ph-file-text"></i></a>
+      <a class="cursor-pointer text-base hover:text-primary" :href="mdUrl" target="_blank" rel="noopener" aria-label="survey.md" data-title-tip="survey.md"><i class="ph ph-arrow-square-out"></i></a>
     </div>
   </header>
 
@@ -166,7 +166,7 @@
       contradicted: { icon: 'ph-warning', word: 'Contradicted', cls: 'text-error' },
     },
     kind: {
-      duplicate: { icon: 'ph-copy', word: 'Duplicate' },
+      duplicate: { icon: 'ph-equals', word: 'Duplicate' },
       'same target': { icon: 'ph-crosshair', word: 'Same target' },
       supersedes: { icon: 'ph-arrow-bend-up-right', word: 'Supersedes' },
       blocks: { icon: 'ph-prohibit', word: 'Blocks' },
@@ -273,8 +273,7 @@
       },
       stepRow(n) {
         const who = /owner/.test(n.who) ? M.waits.owner : M.waits.session;
-        return this.row(n.id, `<span class="w-8 flex-none font-mono text-xs text-base-content/60">${e(n.id)}</span>`
-          + this.chip(who, n.who)
+        return this.row(n.id, this.chip(who, n.who)
           + `<span class="min-w-0 flex-1 truncate">${e(surveyPlain(n.action))}</span>`
           + `<span class="flex-none font-mono text-xs tabular-nums text-base-content/60" data-title-tip="Closes ${e(n.closes.join(', '))}">→${n.closes.length}</span>`);
       },
@@ -291,10 +290,11 @@
       },
 
       // ── The cards ────────────────────────────────────────────────────────
-      goto(id) {
+      // An item is named by its id too, which the survey's prose cites; a step is not.
+      goto(id, big) {
         const t = model.items.get(id) || model.steps.get(id);
-        return `<button type="button" data-goto="${e(id)}" class="btn btn-sm btn-ghost h-auto min-h-7 max-w-full justify-start gap-1.5 border-base-300 py-0.5 text-left text-sm font-normal">`
-          + `<span class="flex-none font-mono text-xs text-base-content/60">${e(id)}</span>`
+        return `<button type="button" data-goto="${e(id)}" class="btn btn-sm btn-ghost h-auto min-h-7 max-w-full justify-start gap-1.5 border-base-300 py-0.5 text-left ${big ? 'text-xl' : 'text-sm'} font-normal data-hot:bg-primary/10">`
+          + (model.steps.has(id) ? '' : `<span class="flex-none font-mono text-xs text-base-content/60">${e(id)}</span>`)
           + `<span class="min-w-0 truncate">${e(t ? surveyPlain(t.item || t.action) : id)}</span></button>`;
       },
       label(icon, text) {
@@ -306,8 +306,9 @@
           ? `<a class="badge badge-outline max-w-full cursor-pointer gap-1 hover:text-primary ${cls}" href="${e(href)}" target="_blank" rel="noopener">${inner}</a>`
           : `<span class="badge badge-ghost max-w-full gap-1 ${cls}">${inner}</span>`;
       },
-      card(id) {
-        if (model.steps.has(id)) return this.stepCard(model.steps.get(id));
+      // `big` is the takeover's reading size; the strip's card is a working surface.
+      card(id, big) {
+        if (model.steps.has(id)) return this.stepCard(model.steps.get(id), big);
         const i = model.items.get(id);
         if (!i) return '';
         const w = M.waits[i.waits_on], b = M.basis[i.basis];
@@ -325,26 +326,25 @@
         const cs = model.conns(id).map(c => {
           const k = M.kind[c.kind] || { icon: 'ph-link', word: c.kind };
           return `<div class="flex flex-col gap-1 rounded-lg border border-base-300 p-2">`
-            + `<div class="flex items-center gap-1.5"><i class="ph ${k.icon}"></i><span class="font-mono text-xs text-base-content/60">${e(c.id)}</span>`
-            + `<span class="font-semibold">${e(k.word)}</span></div>`
+            + `<div class="flex items-center gap-1.5"><i class="ph ${k.icon}"></i><span class="font-semibold">${e(k.word)}</span></div>`
             + `<div>${surveyMd(c.target)}</div>`
-            + `<div class="flex flex-wrap gap-1">${c.items.filter(x => x !== id).map(x => this.goto(x)).join('')}</div></div>`;
+            + `<div class="flex flex-wrap gap-1">${c.items.filter(x => x !== id).map(x => this.goto(x, big)).join('')}</div></div>`;
         }).join('');
-        const steps = model.closedBy(id).map(n => this.goto(n.id)).join('');
-        return `<div class="flex flex-1 flex-col gap-3 text-sm" data-card="${e(id)}">`
+        const steps = model.closedBy(id).map(n => this.goto(n.id, big)).join('');
+        return `<div class="flex flex-1 flex-col gap-3 ${big ? 'text-xl leading-8' : 'text-sm leading-6'}" data-card="${e(id)}">`
           + where + facts
-          + `<p class="leading-6">${surveyMd(i.state)}</p>` + links
+          + `<p>${surveyMd(i.state)}</p>` + links
           + (cs ? this.label('ph-graph', 'Connections') + cs : '')
           + (steps ? this.label('ph-list-checks', 'Next steps') + `<div class="flex flex-col items-start gap-1">${steps}</div>` : '')
           + this.grader(id) + `</div>`;
       },
-      stepCard(n) {
+      stepCard(n, big) {
         const who = /owner/.test(n.who) ? M.waits.owner : M.waits.session;
-        return `<div class="flex flex-1 flex-col gap-3 text-sm" data-card="${e(n.id)}">`
+        return `<div class="flex flex-1 flex-col gap-3 ${big ? 'text-xl leading-8' : 'text-sm leading-6'}" data-card="${e(n.id)}">`
           + `<div class="flex items-center gap-1.5"><i class="ph ${who.icon}"></i>${e(n.who)}</div>`
-          + `<p class="leading-6">${surveyMd(n.action)}</p>`
-          + this.label('ph-arrow-right', 'Closes')
-          + `<div class="flex flex-col items-start gap-1">${n.closes.map(x => this.goto(x)).join('')}</div>` + this.grader(n.id) + `</div>`;
+          + `<p>${surveyMd(n.action)}</p>`
+          + this.label('ph-flag-checkered', 'Closes')
+          + `<div class="flex flex-col items-start gap-1">${n.closes.map(x => this.goto(x, big)).join('')}</div>` + this.grader(n.id) + `</div>`;
       },
       grader(id) {
         const g = grades.get(id) || '';
@@ -357,7 +357,7 @@
       initName(k) { return this._inits?.get(k) || k; },
       name(id) {
         const i = model.items.get(id), n = model.steps.get(id);
-        return { code: id, title: i ? i.item : n ? surveyPlain(n.action) : id };
+        return { code: n ? '' : id, title: i ? i.item : n ? surveyPlain(n.action) : id };
       },
 
       // ── The strip and the takeover ───────────────────────────────────────
@@ -389,10 +389,12 @@
         if (!this._wired) {
           this._wired = true;
           // A card's link to another item marks that item's row while hovered
-          // or focused (html-style rule 16).
+          // or focused, and a row the links to it (html-style rule 16).
           const hot = (ev, on) => {
             const g = ev.target.closest?.('[data-goto]');
             if (g) document.querySelector(`#list [data-row="${g.dataset.goto}"]`)?.toggleAttribute('data-hot', on);
+            const r = ev.target.closest?.('#list [data-row]');
+            if (r) for (const x of document.querySelectorAll(`[data-goto="${r.dataset.row}"]`)) x.toggleAttribute('data-hot', on);
           };
           for (const [t, on] of [['mouseover', true], ['mouseout', false], ['focusin', true], ['focusout', false]])
             document.addEventListener(t, ev => hot(ev, on));
@@ -414,8 +416,11 @@
         deckIds = model.order(this.by);
         deck = window.swipeDeck.open({
           count: deckIds.length, start: Math.max(0, deckIds.indexOf(this.sel)), title: 'Session survey ' + this.day, icon: 'ph-binoculars',
-          index: i => ({ title: deckIds[i] + ' ' + this.name(deckIds[i]).title }),
-          render: (i, el) => { el.innerHTML = `<h2 class="mb-3 text-lg font-bold"><span class="mr-2 font-mono text-sm text-base-content/60">${e(deckIds[i])}</span>${e(this.name(deckIds[i]).title)}</h2>` + this.card(deckIds[i]); },
+          index: i => ({ title: [this.name(deckIds[i]).code, this.name(deckIds[i]).title].filter(Boolean).join(' ') }),
+          render: (i, el) => {
+            const { code, title } = this.name(deckIds[i]);
+            el.innerHTML = `<h2 class="mb-3 text-2xl font-bold">${code ? `<span class="mr-2 font-mono text-sm text-base-content/60">${e(code)}</span>` : ''}${e(title)}</h2>` + this.card(deckIds[i], true);
+          },
           onSlide: i => swiper.pick(deckIds[i], 'deck'),
           onClose: () => { deck = null; },
         });

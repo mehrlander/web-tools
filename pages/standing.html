@@ -80,12 +80,12 @@
       <h1 class="font-semibold">Standing sessions</h1>
       <span class="hidden sm:inline text-xs opacity-60 tabular-nums" x-show="indexAt" x-text="'index ' + window.GH.ago(indexAt, now)"></span>
       <span class="grow"></span>
-      <button class="btn btn-ghost btn-sm cursor-pointer" @click="load(true)" :disabled="busy" aria-label="Read again">
+      <button class="btn btn-ghost btn-sm cursor-pointer hover:text-primary" @click="load(true)" :disabled="busy" aria-label="Read again">
         <i class="ph ph-arrows-clockwise text-lg" :class="busy && 'animate-spin'"></i>
       </button>
-      <a class="btn btn-ghost btn-sm cursor-pointer hover:text-primary" aria-label="Sessions program"
-         href="https://mehrlander.github.io/web-tools/app/?view=program&program=sessions"><i class="ph ph-squares-four text-lg"></i></a>
-      <a class="btn btn-ghost btn-sm cursor-pointer hover:text-primary" aria-label="The sessions index on GitHub"
+      <a class="btn btn-ghost btn-sm cursor-pointer gap-1 hover:text-primary" aria-label="Sessions program"
+         href="https://mehrlander.github.io/web-tools/app/?view=program&program=sessions"><span class="max-sm:hidden font-normal">Sessions</span><i class="ph ph-arrow-right text-lg"></i></a>
+      <a class="btn btn-ghost btn-sm cursor-pointer hover:opacity-75" aria-label="The sessions index on GitHub"
          :href="sessionsIndexUrl"><i class="ph ph-github-logo text-lg"></i></a>
     </div>
   </header>
@@ -117,6 +117,7 @@
     <template x-for="(p, i) in programs" :key="p.id">
       <li :id="'p-' + p.program"
           class="scroll-mt-14 grid lg:grid-cols-[14rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] gap-x-4 gap-y-2 px-4 py-3 cursor-pointer hover:bg-base-200"
+          :class="last === p.id && 'bg-base-200 shadow-[inset_3px_0_0_var(--color-primary)]'"
           @click="openDeck(i)">
 
         <!-- Identity: name, closing state, last activity, the page link. -->
@@ -131,7 +132,6 @@
             <div class="text-xs opacity-70 tabular-nums flex items-center gap-1">
               <span x-text="glyph(p.row?.state)"></span>
               <span x-text="p.row ? window.GH.ago(p.row.ended, now) : 'no record'"></span>
-              <span class="font-mono opacity-70" x-text="p.short"></span>
             </div>
           </div>
         </div>
@@ -208,6 +208,7 @@
   document.addEventListener('alpine:init', () => {
     Alpine.data('standingPage', () => ({
       KIND, PR_SHOWN, programs: [], busy: false, err: '', unread: {}, noToken: false, stale: '', indexAt: '', now: Date.now(),
+      last: '',   // the session the deck was closed on, marked in the list
       get sessionsIndexUrl() { return window.RepoAddress?.github.blob(STORE, 'main', 'state/sessions.json') || ''; },
 
       async init() {
@@ -358,12 +359,13 @@
         if (!window.swipeDeck) { location.href = window.RepoAddress.session(this.programs[i].short); return; }
         const list = this.programs.filter(p => p.short);
         const start = Math.max(0, list.indexOf(this.programs[i]));
-        let deck = null;
+        let deck = null, at = start;
         deck = window.swipeDeck.open({
           count: list.length, start, slideScroll: false, innerClass: 'h-full w-full min-w-0',
           icon: 'ph-terminal-window', title: list[start].icon + ' ' + list[start].name,
           index: k => ({ title: list[k].icon + ' ' + list[k].name, subtitle: list[k].short }),
           onSlide: k => {
+            at = k;
             deck?.setTitle?.(list[k].icon + ' ' + list[k].name);
             deck?.setLink?.({ href: window.RepoAddress.session(list[k].id), title: 'Open this session in Claude Code',
                               svg: window.claudeMark?.svg?.({ cls: 'w-3.5 h-3.5 shrink-0' }) });
@@ -379,7 +381,15 @@
             slide.append(el);
             Alpine.initTree(el);
           },
-          onClose: () => { try { history.replaceState(history.state, '', location.pathname + location.search); } catch {} },
+          onClose: () => {
+            try { history.replaceState(history.state, '', location.pathname + location.search); } catch {}
+            this.last = list[at].id;
+            // Once the deck has given the page its scroll back.
+            setTimeout(() => {
+              const row = document.getElementById('p-' + list[at].program);
+              row?.scrollIntoView?.({ block: row.offsetHeight < innerHeight * 0.7 ? 'center' : 'start' });
+            }, 50);
+          },
         });
       },
 

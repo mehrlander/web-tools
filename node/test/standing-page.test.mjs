@@ -52,3 +52,13 @@ test('what GitHub refused is named over the list, and Read again asks for all of
   await d.load(true);
   assert.equal(d.programs[0].calls.length, 0, 'a call closed since is gone');
 });
+
+test('closing the deck marks the session it was closed on', async () => {
+  const d = (await open(store())).data();
+  let deck;
+  window.swipeDeck = globalThis.swipeDeck = { open: (o) => (deck = o) && {} };
+  d.openDeck(0);
+  assert.equal(d.last, '');
+  deck.onClose();
+  assert.equal(d.last, d.programs[0].id);
+});

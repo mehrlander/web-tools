@@ -451,6 +451,7 @@ window.__audit = {
     await gh.load('kits/dictate.js');        // Dictate.pins: the settled edge-pin treatment
     await gh.load('kits/page-report.js');
     await gh.load('kits/title-tip.js');      // the chips' title-tips
+    await gh.load('kits/panel-tip.js');      // the unit panel's and the patch's ways out
     // md-doc sanitizes through DOMPurify and shows the source as text without
     // it: a #gz= payload is whatever the link's author put there. A failed load
     // leaves the text view, not a dead page.
@@ -727,7 +728,7 @@ window.__audit = {
 
   window.auditPage = () => ({
     a: null, unread: '', src: null, sha: null, notices: [], view: 'read', docView: 'read', soView: 'table', hdrH: 0, inDeck: false, mark: 'fill', off: {}, sel: null, selPt: null,
-    sections: [], ref: '', lit: null, NOTED, rCat: null, rPick: null,
+    sections: [], ref: '', lit: null, NOTED, patchOpen: false, rCat: null, rPick: null,
     async init() {
       this.ref = (typeof gh !== 'undefined' && gh.ref) || '';
       const hp = new URLSearchParams(location.hash.slice(1));
@@ -759,17 +760,20 @@ window.__audit = {
       this.$nextTick(() => { this.bindDoc(); this.paint(); this.syncReport(); window.__auditSettled?.();
         // ?deck=off keeps the plain page, for a caller that frames it itself.
         if (p.get('deck') !== 'off') this.openViewer(); });
-      // Clicking off every unit clears the selection. Until now the only way
-      // out was the panel's own close button, which is the one control a
-      // reader is not looking at once they have decided they are done. Capture
-      // phase, so it settles before a unit's own handler runs; the early
-      // return is what lets a unit, a pin, the panel and the chrome keep their
-      // taps.
-      document.addEventListener('pointerdown', (e) => {
-        if (!this.sel) return;
-        if (e.target.closest('[data-uid],[data-ins],[data-edge],[data-panel],dialog,header,button')) return;
-        this.sel = null; this.menu = null; this.armed = null; this.paint();
-      }, true);
+      // Pressing off every unit, or Escape, clears the selection. The press is
+      // heard in the capture phase, so it settles before a unit's own handler
+      // runs; `except` is what lets a unit, a pin, the panel and the chrome
+      // keep their taps. The panel follows its unit through a scroll, so it is
+      // not stale after one.
+      this.$nextTick(() => {
+        window.PanelTip.wire(this.$refs.panel, { stale: false, label: 'unit panel',
+          except: ['[data-uid]', '[data-ins]', '[data-edge]', '[data-panel]', 'header', 'button'],
+          onClose: () => {
+            if (!this.sel) return;
+            this.sel = null; this.menu = null; this.armed = null; this.paint();
+          } });
+        window.PanelTip.wire(this.$refs.patch, { stale: false, label: 'patch', except: ['[data-patch]'], onClose: () => { this.patchOpen = false; } });
+      });
       // The standoff view fills the viewport under the header and scrolls
       // inside itself, so it needs the header's height, which wraps on a phone.
       this.$nextTick(() => {
@@ -874,44 +878,14 @@ window.__audit = {
                      shift: 'boundary moved with' }[f.slice(0, i)];
       return verb ? `${verb} ${f.slice(i + 1)}` : f;
     },
-    // Why there is no handle on an edge. It said "start and end sits in
-    // markup", which disagreed with itself and was usually not the reason: a
-    // boundary is undraggable when it falls where the rendered text has no
-    // character to put a pin beside, and a list marker or a `**` is only the
-    // commonest case of that.
-    // TWO DIFFERENT REASONS, and naming the wrong one is worse than saying
-    // nothing. A boundary may have no place on screen to put a pin, which is
-    // markup at the render's edges and what this sentence used to assume; or it
-    // may be the head or tail of the DOCUMENT, which has a unit on one side
-    // only, so there is nothing to relocate it between. The second arrived with
-    // insert, which needs one side where shift needs two, and it is the case
-    // where a boundary the reader can plainly see, and can plainly put text at,
-    // still cannot be moved.
-    // WHICH EDGE, AND WHAT THE OTHER ONE DOES. This said "the head of the
-    // document takes text and cannot be dragged" over a unit whose END pin
-    // drags perfectly well, and both pins are painted, so the reader read a
-    // flat refusal, moved the other pin, and watched it work. True about one
-    // edge, unreadable as written.
-    //
-    // x-text evaluates whether or not x-show is displaying it, so the empty
-    // case is a real branch and not a hypothetical one: without it this read
-    // "the undefined edge cannot be dragged" in the DOM of every unit whose
-    // boundaries are both fine.
+    // Which edges take no drag, and the reason: one that ends the document has
+    // no unit on its other side, and one in markup has no rendered character to
+    // hold a pin. The other edge, unnamed, still moves.
     get noDrag() {
       const e = this.unpinned;
-      const stuck = this.edges.filter(x => !x.shiftable && !e.includes(x.edge));
-      if (stuck.length) {
-        const free = this.edges.find(x => x.shiftable && !e.includes(x.edge));
-        const side = stuck[0].edge === 'start' ? 'starts' : 'ends';
-        const where = stuck[0].edge === 'start' ? 'start' : 'end';
-        return `this span ${side} the document, so its ${where} has nothing to `
-             + `move between; it still takes text.`
-             + (free ? ` Its ${free.edge} moves.` : '');
-      }
-      if (!e.length) return '';
-      return e.length === 2
-        ? 'neither edge can be moved: both fall in markup the render does not show'
-        : `this span's ${e[0]} cannot be moved: it falls in markup the render does not show`;
+      const stuck = this.edges.filter(x => !x.shiftable && !e.includes(x.edge)).map(x => x.edge);
+      return [stuck.length && `${stuck.join(' and ')} fixed: document edge`,
+              e.length && `${e.join(' and ')} fixed: in markup`].filter(Boolean).join(' · ');
     },
     // The panel's label pill, as data: the operation that edits it, the
     // choices, and the value in force.
@@ -1382,6 +1356,11 @@ window.__audit = {
     // Hovering a chip lights its units, where a pointer can hover and the
     // document is on screen.
     chipOver(k) { if (this.view !== 'review' && matchMedia('(hover: hover) and (pointer: fine)').matches) this.light(k); },
+    // The patch, under the count that opens it.
+    togglePatch(btn) {
+      this.patchOpen = !this.patchOpen;
+      if (this.patchOpen) this.$nextTick(() => window.PanelTip.place(btn, this.$refs.patch, { width: 672, align: 'end', gutter: 8, apply: true }));
+    },
     chipOut() { if (this.view !== 'review') this.light(null); },
     // ONE TAP, ONE THING, ON A TOUCHSCREEN. title-tip.js opens a chip's tip on
     // tap where nothing can hover, so a tap there used to open the tip and
@@ -1411,7 +1390,7 @@ window.__audit = {
     // category, so a chip cannot also open a tip that explains it.
     get rGloss() {
       return this.rKey === NOTED
-        ? `every unit with a note, whatever its label: ${this.noted.length} of ${this.units.length}`
+        ? `${this.noted.length} of ${window.plural(this.units.length, 'unit')}`
         : this.gloss(this.rKey);
     },
     get rRows() {
@@ -1452,7 +1431,7 @@ window.__audit = {
       const first = el.querySelector(`[data-uid="${CSS.escape(u.uid)}"]`);
       if (u.note && first) {
         const note = document.createElement('div');
-        note.className = 'my-2 rounded-box border-l-4 border-[var(--color-primary)] bg-base-200 px-3 py-2 text-sm leading-6 whitespace-pre-line';
+        note.className = 'my-2 rounded-box border-l-4 border-[var(--color-primary)] bg-base-200 px-3 py-2 text-sm leading-6 max-sm:text-[17px] max-sm:leading-7 whitespace-pre-line';
         note.textContent = u.note;
         const block = first.closest('li,p,h1,h2,h3,h4,h5,h6,blockquote,td');
         if (block && /^(LI|TD)$/.test(block.tagName)) block.append(note);
@@ -2320,7 +2299,7 @@ window.__audit = {
         <div class="join" x-show="patch.length" x-cloak>
           <button class="join-item btn btn-xs" :disabled="!canUndo" @click="undo()"
                   aria-label="undo"><i class="ph ph-arrow-counter-clockwise"></i></button>
-          <button class="join-item btn btn-xs btn-primary" @click="copied = ''; $refs.patch.showModal()" aria-label="patch">
+          <button class="join-item btn btn-xs btn-primary" @click="copied = ''; togglePatch($el)" data-patch aria-label="patch" :aria-expanded="patchOpen">
             <span class="max-sm:hidden">patch</span> <span class="font-mono" x-text="at + (canRedo ? '/' + patch.length : '')"></span></button>
           <button class="join-item btn btn-xs max-sm:hidden" :disabled="!canRedo" @click="redo()"
                   aria-label="redo"><i class="ph ph-arrow-clockwise"></i></button>
@@ -2385,7 +2364,8 @@ window.__audit = {
         <div class="basis-full flex h-1.5 rounded-full overflow-hidden" x-show="view !== 'review' && axis.length > 1"
              aria-hidden="true">
           <template x-for="k in groups.flatMap(g => g.keys)" :key="k">
-            <div :style="`flex:${wordsOf(k)} 0 0;background:rgba(${HUE[k]},${off[k] ? 0.15 : 0.85})`"></div>
+            <div :style="`flex:${wordsOf(k)} 0 0;background:rgba(${HUE[k]},${off[k] ? 0.15 : lit && lit !== k ? 0.3 : 0.85})`"
+                 @pointerenter="chipOver(k)" @pointerleave="chipOut()"></div>
           </template>
         </div>
       </div>
@@ -2456,7 +2436,7 @@ window.__audit = {
         <div class="flex items-center">
           <button type="button" class="btn btn-ghost btn-sm btn-square" :disabled="rRows.length < 2" @click="rGo(rAt - 1)"
                   data-title-tip="Previous" aria-label="Previous"><i class="ph ph-caret-left text-lg"></i></button>
-          <span class="font-mono" x-text="rRows.length ? `${rAt + 1} / ${rRows.length}` : '0'"></span>
+          <span class="font-mono text-center" :style="{ minWidth: 2 * String(rRows.length).length + 3 + 'ch' }" x-text="rRows.length ? `${rAt + 1} / ${rRows.length}` : '0'"></span>
           <button type="button" class="btn btn-ghost btn-sm btn-square" :disabled="rRows.length < 2" @click="rGo(rAt + 1)"
                   data-title-tip="Next" aria-label="Next"><i class="ph ph-caret-right text-lg"></i></button>
         </div>
@@ -2501,13 +2481,12 @@ window.__audit = {
         <span x-text="so.kind"></span>
         <a class="link link-primary" :href="docUrl" x-text="so.target.path"></a>
         <span x-text="so.target.bytes + ' bytes'"></span>
-        <span class="opacity-60" x-text="'sha256 ' + so.target.sha256.slice(0,16)"></span>
         <a class="link" :href="srcHref" download="standoff.json">download</a>
         <a class="link link-secondary" href="#" @click="toShorter($event)"
            x-text="shorterLabel">adjudicate</a>
       </div>
       <div class="flex-1 min-h-0 overflow-auto border border-base-300 rounded" x-show="soView === 'table'">
-        <table class="table table-xs table-pin-rows">
+        <table class="table table-xs table-pin-rows [&_td]:text-sm">
           <thead><tr><th class="text-right">#</th>
                      <th class="text-right">start</th><th class="text-right">end</th>
                      <th>kind</th><th class="text-right">w</th>
@@ -2540,11 +2519,11 @@ window.__audit = {
     <!-- Above the shared FAB (z-80), which is fixed to this same corner and was
          covering the split candidates. dictate.html's sheet takes the corner the
          same way: while a page's own bottom UI is up, it owns the bottom. -->
-    <div class="fixed z-[90] bg-base-100 border border-base-300 rounded-xl shadow-lg px-3 py-2 text-xs
+    <div class="fixed z-[90] bg-base-100 border border-base-300 rounded-xl shadow-lg px-3 py-2 text-sm
                 max-w-[min(20rem,calc(100vw-7rem))] max-h-[70vh] overflow-y-auto"
          data-panel x-ref="panel" x-show="sel && view !== 'review'" x-cloak>
       <div class="flex flex-wrap gap-x-3 gap-y-1 items-center">
-        <b class="font-mono" x-text="sel?.uid"></b>
+        <b class="font-mono" x-text="sel && num(sel)"></b>
 
         <!-- A PILL IS SIZED BY ITS TEXT, AND A SELECT IS NOT. A native select
              takes the width of its WIDEST option plus a chevron, so `KEEP` was
@@ -2594,14 +2573,14 @@ window.__audit = {
         <!-- Wrapping rather than truncating is what lets the panel be narrow:
              this line was the widest thing in it, and a truncated one still
              claims the width it was cut to. -->
-        <span class="opacity-60 font-mono basis-full" x-show="sel?.ref" x-cloak
+        <span class="opacity-60 text-xs font-mono basis-full" x-show="sel?.ref" x-cloak
               x-text="sel?.ref"></span>
         <span class="opacity-60 basis-full" x-show="noDrag" x-cloak
               x-text="noDrag"></span>
       </div>
 
       <div class="flex flex-wrap gap-x-3 gap-y-1 items-center mt-1">
-        <span class="opacity-60 font-mono basis-full" x-show="sel?.from" x-cloak
+        <span class="opacity-60 text-xs font-mono basis-full" x-show="sel?.from" x-cloak
               x-text="provenance"></span>
         <span class="italic opacity-70" x-show="sel?.note" x-cloak x-text="sel?.note"></span>
         <span class="text-error basis-full" x-show="opErr" x-cloak x-text="opErr"></span>
@@ -2616,8 +2595,8 @@ window.__audit = {
         <div class="flex items-center gap-2" x-show="armedEdge?.shiftable" x-cloak>
           <span class="opacity-60 font-mono" x-text="armedEdge?.at"></span>
         </div>
-        <input class="input input-xs input-bordered w-full mt-2"
-               placeholder="insert: text the document does not have"
+        <input class="input input-sm max-sm:text-base input-bordered w-full mt-2"
+               placeholder="Insert text"
                x-effect="$el.value = armedEdge ? (insAt(armedEdge.after)?.text || '') : ''"
                @change="armedEdge && push({op:'insert', after: armedEdge.after,
                                            text:$event.target.value})">
@@ -2659,8 +2638,8 @@ window.__audit = {
                 @click="push({op:'merge',uid:sel.uid})">Merge next</button>
       </div>
 
-      <input class="input input-xs input-bordered w-full mt-2"
-             placeholder="note: a rewording, where it goes, anything the label cannot say"
+      <input class="input input-sm max-sm:text-base input-bordered w-full mt-2"
+             placeholder="Note"
              x-effect="$el.value = sel?.note || ''"
              @change="push({op:'note',uid:sel.uid,text:$event.target.value})">
 
@@ -2669,7 +2648,7 @@ window.__audit = {
           <span class="opacity-60" x-text="splitNote"></span>
         </template>
         <template x-for="b in boundaries" :key="b.at">
-          <button class="btn btn-xs btn-block justify-start font-normal h-auto py-1 text-left"
+          <button class="btn btn-sm btn-block justify-start font-normal h-auto py-1 text-left"
                   @click="push({op:'split',uid:sel.uid,at:b.at})">
             <span class="opacity-50" x-text="'…' + b.lead"></span>
             <span class="text-primary">▸</span>
@@ -2681,8 +2660,8 @@ window.__audit = {
 
     <!-- The patch is the artifact of an editing session: what you decided,
          reviewable as a list of judgments rather than as a JSON diff. -->
-    <dialog class="modal" x-ref="patch">
-      <div class="modal-box max-w-2xl">
+    <div x-ref="patch" data-panel x-show="patchOpen" x-cloak role="region" aria-label="Patch"
+         class="fixed z-[90] overflow-y-auto overscroll-contain rounded-xl border border-base-300 bg-base-100 p-3 shadow-lg">
         <div class="flex items-center gap-2 mb-2 text-xs">
           <span class="font-mono" x-text="at + ' of ' + patch.length + ' applied'"></span>
           <a class="link" :href="patchHref" download="patch.json">download</a>
@@ -2707,9 +2686,7 @@ window.__audit = {
         <p class="text-xs opacity-60 mt-2 font-mono">
           python3 python/annotate/ops.py &lt;standoff.json&gt; patch.json &lt;doc.md&gt; --write
         </p>
-        <form method="dialog" class="modal-backdrop"><button class="btn btn-sm btn-block mt-3">close</button></form>
-      </div>
-    </dialog>
+    </div>
 
 
   </div>
