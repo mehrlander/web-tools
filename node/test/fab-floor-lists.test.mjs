@@ -203,7 +203,7 @@ test(`New: a list of ${N} draws only the rows shown, a few a frame, and its coun
     assert.equal(rows(), d.FLOOR_FINDS);
     assert.match(box.querySelector('[data-fab-pages-review]').textContent, new RegExp(N + ' not yet reviewed'));
     const band = [...box.querySelectorAll('[data-fab-pages-band]')].at(-1);
-    assert.equal(+band.querySelector('h3 .font-mono').textContent, d.pageBands.find(b => b.key === band.dataset.fabPagesBand).rows.length, 'a band counts all it holds');
+    assert.equal(band.querySelector('h3 .font-mono').textContent, band.querySelectorAll('[data-fab-page-row]').length + ' of ' + d.pageBands.find(b => b.key === band.dataset.fabPagesBand).rows.length, 'a band cut short counts what it shows and all it holds');
     box.querySelector('[data-fab-pages-more]').click();
     await until(() => rows() === 2 * d.FLOOR_FINDS, 'as many again');
     // The row an address names is drawn, however far down it is.
