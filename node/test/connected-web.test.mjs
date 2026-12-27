@@ -147,13 +147,14 @@ test('the workflow publishes the index first and then fails on the count, printi
 });
 
 test('a branch with a slash resolves, a missing path on main does not borrow one, and a dated name is not a proposition', () => {
-  const at = 'https://github.com/mehrlander/home/blob/';
-  const { csv } = build({ 'README.md': `[a](${at}claude/thing/docs/x.md) [b](${at}main/old/docs/y.md)\n`, 'docs/x.md': 'x\n', 'docs/y.md': 'y\n' });
-  assert.match(csv, /home:docs\/x\.md/);
-  assert.doesNotMatch(csv, /home:docs\/y\.md/);
-  assert.match(csv, /home:old\/docs\/y\.md/);
-  assert.deepEqual(py('python/connected-web.py', `
-e = m.Estate.__new__(m.Estate); e.proposition_ids = {'20261124-abc123': 7}; e.files = {'web-tools-private': {'propositions/7.json', 'propositions/40.json'}}
-[(e.proposition(i) or [None])[0] for i in args]`, { args: ['20261124-sketch', '40', '40-2', '20261124-abc123'] }),
+  const at = 'https://github.com/mehrlander/web-tools/blob/';
+  const [links, propositions] = py('python/connected-web.py', `
+e = m.Estate.__new__(m.Estate); e.proposition_ids = {'20261124-abc123': 7}
+e.files = {'web-tools': {'docs/x.md', 'docs/y.md'}, 'web-tools-private': {'propositions/7.json', 'propositions/40.json'}}
+e.folders = {'web-tools': {'docs'}, 'web-tools-private': {'propositions'}}
+[[e.classify(u, 'web-tools', '')[0] for u in args[0]], [(e.proposition(i) or [None])[0] for i in args[1]]]`,
+  { args: [[at + 'claude/thing/docs/x.md', at + 'main/old/docs/y.md', at + 'main/docs/y.md'], ['20261124-sketch', '40', '40-2', '20261124-abc123']] });
+  assert.deepEqual(links, ['web-tools:docs/x.md', 'web-tools:old/docs/y.md', 'web-tools:docs/y.md']);
+  assert.deepEqual(propositions,
     [null, 'web-tools-private:propositions/40.json', 'web-tools-private:propositions/40.json', 'web-tools-private:propositions/7.json']);
 });
