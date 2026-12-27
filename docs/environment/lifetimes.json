@@ -755,6 +755,7 @@
       "layer": "disk",
       "arrives": "model",
       "saved": "the session recorder copies it to web-tools-private",
+      "place": "web-tools-private",
       "path": "~/.claude/projects",
       "gloss": "the session's transcript and its subagents'",
       "effects": {
@@ -1467,7 +1468,7 @@
         "lane": "a",
         "at": 3.29,
         "kind": "cliff",
-        "label": "cache cliff",
+        "label": "cache lapses",
         "ev": {
           "cliff": "lost"
         }
@@ -1611,10 +1612,6 @@
     "reverts": {
       "icon": "ph-arrow-counter-clockwise",
       "word": "edits don't stick"
-    },
-    "saved": {
-      "icon": "ph-floppy-disk",
-      "word": "saved elsewhere"
     }
   }
 }
