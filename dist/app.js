@@ -72851,6 +72851,12 @@ window.__trafficViewRegistered = true;\n\
   </div>`;\n\
   }\n\
 \n\
+\n\
+\n\
+  if (!window.TransformWorkbench) document.addEventListener(\"click\", (e) => {\n\
+    const text = e.target.closest?.(\".tf-copy-btn\")?.dataset.clipboardText;\n\
+    if (text) window.copy.text(text);\n\
+  });\n\
   window.TransformWorkbench = { panelHTML };\n\
 })();\n\
 ",
@@ -140856,11 +140862,12 @@ ${body.outerHTML}\n\
         .sort((a, b) => b.share - a.share) };\n\
   };\n\
  \n\
+\n\
+\n\
  \n\
-\n\
-\n\
-  const VERBS = 'Add|Clear|Close|Compare|Convert|ConvertFrom|ConvertTo|Copy|Disable|Enable|Enter|Exit|Export|Find|ForEach|Format|Get|Group|Import|Install|Invoke|Join|Measure|Merge|Move|New|Open|Out|Pop|Push|Read|Receive|Register|Remove|Rename|Reset|Resolve|Restart|Restore|Resume|Save|Search|Select|Send|Set|Show|Sort|Split|Start|Stop|Submit|Switch|Sync|Tee|Test|Trace|Unblock|Undo|Uninstall|Unregister|Update|Use|Wait|Watch|Where|Write';\n\
-  const CODE = new RegExp('\\\\$(?:[A-Za-z_]|\\\\{)|\\\\bfunction\\\\s+[\\\\w:-]+\\\\s*[({]|\\\\b(?:' + VERBS + ')-[A-Z][A-Za-z]+\\\\b');\n\
+ \n\
+  const VERBS = 'Add|Approve|Assert|Backup|Block|Build|Checkpoint|Clear|Close|Compare|Complete|Compress|Confirm|Connect|Convert|ConvertFrom|ConvertTo|Copy|Debug|Deny|Deploy|Disable|Disconnect|Dismount|Edit|Enable|Enter|Exit|Expand|Export|Find|ForEach|Format|Get|Grant|Group|Hide|Import|Initialize|Install|Invoke|Join|Limit|Lock|Measure|Merge|Mount|Move|New|Open|Optimize|Out|Ping|Pop|Protect|Publish|Push|Read|Receive|Redo|Register|Remove|Rename|Repair|Request|Reset|Resize|Resolve|Restart|Restore|Resume|Revoke|Save|Search|Select|Send|Set|Show|Skip|Sort|Split|Start|Step|Stop|Submit|Suspend|Switch|Sync|Tee|Test|Trace|Unblock|Undo|Uninstall|Unlock|Unprotect|Unpublish|Unregister|Update|Use|Wait|Watch|Where|Write';\n\
+  const CODE = new RegExp('\\\\$(?:[A-Za-z_]|\\\\{)|\\\\bfunction\\\\s+[\\\\w:-]+\\\\s*[({]|\\\\b(?:' + VERBS + ')-[A-Z][A-Za-z]+\\\\b(?!-)');\n\
   const looksLike = text => CODE.test(String(text || ''));\n\
   window.PowerShellMatch = { description: 'Which repository file pasted PowerShell belongs to: units scored by shared 4-token runs against an index of files, then grouped by file.', tokens, grams, containment, index, add, rank, looksLike, STRONG, WEAK };\n\
 })();\n\
@@ -170692,7 +170699,8 @@ window.StageTransform = {\n\
         const gh = new GH({ repo: CFG.repo, ref: '' });\n\
         if (token(gh)) {\n\
           try {\n\
-            const c = (await GH.job('Traffic counter', 'timer', () => gh.req('/rate_limit', GH.FRESH))).resources.core;\n\
+ \n\
+            const c = (await GH.job('Traffic counter', 'timer', () => gh.req('/rate_limit', { ...GH.FRESH, quiet: true }))).resources.core;\n\
             sample = { used: c.used, limit: c.limit, reset: c.reset, at: Date.now() };\n\
           } catch (e) { note(e, 'A minute has no reading of the call counter'); }\n\
         }\n\

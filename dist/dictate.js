@@ -3199,6 +3199,7 @@ return (async () => {\n\
 //   .start() .stop() .toggle()\n\
 //   .punct(p)      write a real mark ('¶' for a paragraph break)\n\
 //   .flush()       commit the words still being heard, return the whole buffer\n\
+//   .drop()        let go of them, for a buffer whose words are thrown away\n\
 //   .backWord()    delete the last word, or the mark clinging to it\n\
 //   .segments      [{text, start, gap}] per finalized segment\n\
 //   .paragraphs(ms) the buffer with breaks proposed at the long pauses\n\
@@ -3252,10 +3253,12 @@ return (async () => {\n\
     // The engine's running hypothesis for the segment it is still hearing.\n\
     // Held here, not just painted, so it can be committed on demand.\n\
     let interim = '';\n\
-    // How many words of each of this engine's results are in `interim`, and how\n\
-    // many flush() has written. The engine still finalizes a flushed result, so\n\
-    // onresult takes from it only the words past those.\n\
-    let heard = [], written = [];\n\
+    // How many words of the phrase being heard are in `interim`, and how many\n\
+    // flush() has written. The engine still finalizes a flushed phrase, so\n\
+    // onresult takes from it only the words past those. They are counted over\n\
+    // the phrase, since Chrome can give one phrase as two results, the likely\n\
+    // words and the less likely, and finalizes them as one.\n\
+    let heard = 0, written = 0;\n\
 \n\
     // ── Keeping the engine alive ────────────────────────────────────\n\
     // `continuous` is a request, not a promise. WebKit ends a recognition at\n\
@@ -4164,11 +4167,20 @@ return (async () => {\n\
         if (interim) {\n\
           const t = interim;\n\
           interim = '';\n\
-          heard.forEach((n, i) => { written[i] = Math.max(n, written[i] || 0); });\n\
+          written = Math.max(heard, written);\n\
           onInterim('');\n\
           commitFinal(t);\n\
         }\n\
         return text;\n\
+      },\n\
+\n\
+      // The words still being heard and the marks waiting on the engine's end\n\
+      // go with the text they belonged to. Clearing the buffer alone leaves\n\
+      // both to arrive in whatever the buffer holds next.\n\
+      drop() {\n\
+        written = Math.max(heard, written);\n\
+        pending = [];\n\
+        if (interim) onInterim(interim = '');\n\
       },\n\
 \n\
       // Delete the last word, or the punctuation clinging to it, WITHOUT\n\
@@ -4240,7 +4252,7 @@ return (async () => {\n\
       const Ctor = SR();\n\
       if (!Ctor) { wanted = false; return onError('Dictation is not available in this browser'); }\n\
       const r = new Ctor();\n\
-      heard = []; written = [];\n\
+      heard = 0; written = 0;\n\
       r.continuous = true;\n\
       r.interimResults = true;\n\
       r.lang = opts.lang || (W().navigator && W().navigator.language) || 'en-US';\n\
@@ -4252,18 +4264,23 @@ return (async () => {\n\
         // The first words heard after a pause close it. Stamped before the\n\
         // segment is processed, since this event IS the resumption.\n\
         if (lastFinalAt && !resumedAt) resumedAt = now();\n\
-        let live = '';\n\
-        heard = [];\n\
+        let live = '', skip = written, open = false;\n\
+        heard = 0;\n\
         for (let i = ev.resultIndex; i < ev.results.length; i++) {\n\
-          const words = ev.results[i][0].transcript.trim().split(/\\s+/);\n\
-          const t = normalize(words.slice(written[i] || 0).join(' '));\n\
+          const words = ev.results[i][0].transcript.match(/\\S+/g) || [];\n\
+          const t = normalize(words.slice(skip).join(' '));\n\
+          skip = Math.max(0, skip - words.length);\n\
+          open = !ev.results[i].isFinal;\n\
           // Normalize and commit one at a time: normalize() reads the text a\n\
           // commit has just changed.\n\
-          if (ev.results[i].isFinal) commitFinal(t);\n\
+          if (!open) { commitFinal(t); written = skip; }\n\
           // A separator between hypotheses: normalize() trims each, and an\n\
           // engine may return several in one event.\n\
-          else { heard[i] = words.length; if (t) live += (live ? ' ' : '') + t; }\n\
+          else { heard += words.length; if (t) live += (live ? ' ' : '') + t; }\n\
         }\n\
+        // With nothing open the phrase is over, even one that ended with fewer\n\
+        // words than were written: the next one's are all new.\n\
+        if (!open) written = 0;\n\
         interim = live;\n\
         onInterim(interim);\n\
       };\n\
