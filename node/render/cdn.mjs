@@ -914,12 +914,13 @@ function resolve(rawUrl, repoRoot, ref, headers) {
   if (host === 'api.github.com' && sibGit && sibGit[1] !== REPO.split('/')[1] && siblingAllowed(sibGit[1])) {
     const [, name, what, arg] = sibGit;
     const root = siblingRoot(repoRoot, name);
+    if (what === 'trees' && !inside(root, decodeURIComponent(arg).replace(/^[^:]*:?/, ''))) return notFound(`MISS api ${name} git/${what}`);
     if (!existsSync(path.join(root, '.git'))) return notFound(`MISS api ${name} git/${what}`);
     if (what === 'trees') {
       const spec = decodeURIComponent(arg), i = spec.indexOf(':');
       if (i < 0 || u.searchParams.get('recursive')) return notFound(`MISS api ${name} tree ${spec} (only <ref>:<dir>)`);
-      const rel = spec.slice(i + 1).replace(/\/$/, ''), dir = inside(root, rel);
-      if (!dir || !existsSync(dir) || !statSync(dir).isDirectory()) return notFound(`MISS api ${name} tree ${spec}`);
+      const rel = spec.slice(i + 1).replace(/\/$/, ''), dir = path.join(root, rel);
+      if (!existsSync(dir) || !statSync(dir).isDirectory()) return notFound(`MISS api ${name} tree ${spec}`);
       const tree = readdirSync(dir, { withFileTypes: true }).map((e) => {
         if (e.isDirectory()) return { path: e.name, mode: '040000', type: 'tree', sha: 'local' };
         const fp = path.join(dir, e.name), bytes = readFileSync(fp), sha = blobSha(bytes);
