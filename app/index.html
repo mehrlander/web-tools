@@ -979,7 +979,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            (followSubjectRoute). appFrameNonce reloads it at the same address. -->
       <template x-for="src in (appView && !fullAppExit ? [appViewUrl] : [])" :key="src + ' ' + appFrameNonce">
         <iframe :src="src" data-pattern="host" class="relative w-full h-full border-0 bg-base-100"
-                x-init="appFrameUp = false" @load="watchAppFrame($el)" :class="appFrameUp || 'opacity-0'"
+                x-init="appFrameUp = false" @load="watchAppFrame($el)" :data-shown="appFrameUp ? 'content' : null" :class="appFrameUp || 'opacity-0'"
                 sandbox="allow-scripts allow-same-origin allow-popups allow-downloads"></iframe>
       </template>
     </div>
@@ -1479,7 +1479,7 @@ const SHELL_PARTS = {
   menu: { path: 'kits/shell-menu.js', ns: 'ShellMenu', what: 'The repo menu', doors: ['toggleRepoHidden'], taps: ['openRepoMenu'] },
   mark: { path: 'kits/shell-mark.js', ns: 'ShellMark', what: 'The mark of the app view', doors: ['onSubjectMark'], rests: ['resetAppIcon'] },
   swipe: { path: 'kits/shell-swipe.js', ns: 'ShellSwipe', what: 'The swipe between views',
-    rests: ['onSwipeStart', 'onSwipeMove', 'onSwipeEnd', 'onSwipeCancel'] },
+    doors: ['onSwipeStart'], rests: ['onSwipeMove', 'onSwipeEnd', 'onSwipeCancel'] },
 };
 
 // The shell: which repository and view are on screen.
@@ -1867,7 +1867,10 @@ function app(){
     const url = this.parseUrl();
     this._bootRouting = true;
     this.rowsUp = this._awaitRows(url?.view);
-    this.sidebarDrawn = false;
+    // The sidebar's list waits for them, unless the reader opens the sidebar, which may
+    // be before the first read has answered.
+    this.sidebarDrawn = this.sidebarOpen;
+    this.$watch('sidebarOpen', (open) => { if (open) this.sidebarDrawn = true; this.syncDeckFrame(); });
     this.rowsUp.then(() => { this.sidebarDrawn = true; });
     // An app link routes after the estate crawl that resolves its slug. Until then the
     // app view has the screen, empty, and the frame a remembered full app hides stays
@@ -1931,7 +1934,6 @@ function app(){
     if (window.gh?.load) window.gh.load('kits/io.js').catch(() => {});
     this.syncDeckFrame();
     this.__installDeckPane();
-    this.$watch('sidebarOpen', (open) => { if (open) this.sidebarDrawn = true; this.syncDeckFrame(); });
     this.$watch('showSidebar', () => this.syncDeckFrame());
     // The sidebar follows how it should START: an app view or a hidden header puts it
     // away, and leaving brings it back. Before syncDeckFrame, which reads sidebarOpen.
@@ -1959,6 +1961,7 @@ function app(){
     // A framed full app's route writes, relayed the same way (onSubjectRoute).
     window.addEventListener('toss-subject-route', () => this.onSubjectRoute());
     this.wireRevisit();
+    // Ahead of the first touch, which brings the file where it comes sooner.
     if (window.matchMedia?.('(any-pointer: coarse)').matches) this.rowsUp.then(() => this.openPart('swipe'));
     // The view on screen, stamped on every call the traffic ledger records
     // (gh-boot.js), which is all the Traffic page can say of a call no job
@@ -1966,8 +1969,12 @@ function app(){
     window.__trafficWhere = () => this.view;
     window.TrafficLog?.start();
     // Load timing (kits/load-timing.js): a view is asked for as its key changes and
-    // drawn once the browser has painted the frame after it.
-    const drawn = (view) => requestAnimationFrame(() => setTimeout(() => window.__loadReady?.(view), 0));
+    // drawn once the browser has painted the frame after it. What is in it comes
+    // later, and is timed apart (gh-boot.js, __loadPlace).
+    const drawn = (view) => {
+      requestAnimationFrame(() => setTimeout(() => window.__loadReady?.(view), 0));
+      window.__loadPlace?.(view, () => document.querySelector('main'), { asked: true });
+    };
     drawn(this.view);
     this.$watch('view', (v) => { window.__loadAsk?.(v); drawn(v); if (this._bootRouted) this.syncRepoSidebar(); });
   },
@@ -3451,12 +3458,19 @@ function app(){
     // bookmark and a home-screen tile all cut a title from the right.
     this.stampTitle();
     this.recordNavHistory();
+    // A tab of the view on screen, by the address's own word for it. Before Alpine
+    // draws it, so that what the last tab shows is known (gh-boot.js, __loadPlace). A
+    // view that changes is timed as itself (init).
+    const tab = new URLSearchParams(qs).get('tab') || '', was = this._placeOf;
+    this._placeOf = this.view + ': ' + tab;
+    if (was?.startsWith(this.view + ': ') && was !== this._placeOf) window.__loadPlace?.(tab ? this._placeOf : this.view + ': its first tab', () => document.querySelector('main'), { fresh: true });
     // Every route change passes through here, so this is the one place that
     // reliably sees an app view being LEFT. A watcher on `view` would miss the
     // boot case, where the shell arrives on a route without ever changing it.
     if (this.view !== 'app') { this._appTitle = ''; this.resetAppIcon(); }
   },
 
+  _placeOf: '',
   navHistory(){
     try {
       const list = JSON.parse(localStorage.getItem('wt:navHistory') || '[]');

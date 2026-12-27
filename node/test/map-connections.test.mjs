@@ -222,6 +222,21 @@ test('Saved Role links retain the chosen group until the reader changes views', 
   m.done();
 });
 
+test('A link that names a role alone opens the roles, and one that names a program its program', async () => {
+  let m = await connections({ctx:{bucket:'Knowledge'}});
+  await m.shows(/in Knowledge/);
+  assert.equal(m.root.querySelector('[aria-label="View by"]').value, 'role');
+  await m.tap('Inquiry', '[data-group]');
+  await m.shows(/in Inquiry/);
+  await m.tap('Inquiry', '[data-group]');
+  await m.shows(/items with a link/);
+  assert.equal(m.root.querySelector('[aria-label="View by"]').value, 'role', 'no role picked, and still by role');
+  m.done();
+  m = await connections({ctx:{bucket:'Knowledge'},app:{sidebarPrograms:[{name:'Knowledge',label:'Known'}]}});
+  await until(() => m.root.querySelector('a[href^="?view=program"]'), 'the program of that name');
+  m.done();
+});
+
 test('An item can be filtered by the description on its own source link', async () => {
   const files = {[INDEX]:{...SNAPSHOT, links:[...LINKS,link(alpha,beta,'Markdown link','the cost estimate')]}};
   const m = await connections({ctx:{focus:alpha},files});

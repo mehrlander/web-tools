@@ -28,7 +28,8 @@
 //   panel    the frame that first shows the tab's page was drawn
 //   content  the frame that first shows a row of its main list was drawn, or,
 //            for a tab with no list or an empty one, what it says instead;
-//            "none" when neither came
+//            "none" when neither came. FLOOR_ROWS in alpineComponents/fab.js
+//            says what counts, for this and for the page's own record
 //   settled  the last change to the panel, the clock apart
 //   longest  the longest task that kept the page from answering, "under 50"
 //            when the browser reported none
@@ -49,15 +50,10 @@ import { launch } from './chromium.mjs';
 import { serveRepo } from './net-harness.mjs';
 import { resolveCdn, blobSha } from './cdn.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { FLOOR_ROWS as ROWS } from '../test/fab-source.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
-// A tab's main list, by one of its rows.
-const ROWS = {
-  branches: '[data-fab-floor-branch], [data-fab-floor-landed], [x-text="floorBranchesNote"]', new: '[data-fab-page-row]', search: '[data-fab-search-hit]',
-  threads: '[data-fab-thread]', matters: '[data-fab-matter]', standing: '[data-fab-front-session]', prompts: '[data-fab-prompt]',
-  finds: '[data-fab-find]', questions: '[data-fab-question]', stage: '[data-fab-stage-bar], [data-fab-stage-away]', traffic: '[data-fab-floor-traffic-view] > *',
-};
 const tabs = opt('tabs', Object.keys(ROWS).join(',')).split(',').filter(Boolean);
 for (const t of tabs) if (!ROWS[t]) { console.error('no tab ' + t + '; the tabs are ' + Object.keys(ROWS).join(', ')); process.exit(2); }
 const code = path.resolve(opt('code', repoRoot)), where = '/' + opt('page', 'app/index.html?view=inquiries').replace(/^\//, '');

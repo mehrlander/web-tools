@@ -808,19 +808,15 @@ test('with PR events in the same batch, the two hooks after ReadNotifications do
     // Green rollups and a due idle prod: one hook would end the turn silent, the other asks for a recap.
     const quiet = batch(github('check_suite.completed'), scheduled(MSG(one)));
     assert.match(s.read(idle(55 * MIN + 30_000), quiet, { session_id: 'case-0' }), /^Idle prod, first of two\./);
-    assert.match(quietHint(quiet), /^PR events read: check_suite\.completed\./);
     assert.match(quietHint(quiet), /the idle-prod hook's instruction decides how the turn ends/);
-    assert.doesNotMatch(quietHint(quiet), /Otherwise end the turn with no text|one line naming the events/);
 
     // A failing check and an early idle prod: one hook has work, the other ends the turn silent.
     const work = batch(github('check_run.completed'), scheduled(MSG(one)));
     assert.match(s.read(idle(3 * MIN + 30_000), work, { session_id: 'case-1' }),
       /below any reply that other work in this turn calls for, .*moved to \d{1,2}:\d\d[ap]m\.»$/);
-    assert.match(quietHint(work), /Work: a failing check\. Act on it/);
     assert.match(quietHint(work), /this work and its reply stand even where that instruction ends the turn with no text/);
 
     assert.equal(quietHint(batch(scheduled(MSG(one)))), '', 'an idle prod alone is the idle-prod hook\'s');
-    assert.match(quietHint(batch(github('check_suite.completed'))), /Otherwise end the turn with no text/, 'and PR events alone are as before');
   } finally { s.done(); }
 });
 

@@ -179,7 +179,8 @@ test('asking for the files is what fetches the compare, and it asks once', async
 test('a branch with no PR has nothing to read first, so it reads the compare at once', async () => {
   window.BranchBrief.forget();
   reset();
-  await mount('feat/c');
+  const d = await mount('feat/c');
+  assert.equal(d.pane, '', 'no address asked for a section, so none is singled out');
   assert.deepEqual(calls.compare, ['me/tools@feat/c'],
     'the deferral buys a reader time on the guide, and there is no guide to spend it on');
 });
@@ -543,37 +544,6 @@ test('a compare that lands after a step does not overwrite the newer branch', as
 // between them was answering a question nobody had: they are not alternatives,
 // and a tab made each one the cost of hiding the other. Both render now, and
 // `pane` names what an ADDRESS asked for rather than what is visible.
-//
-// THE ORDER HAS MOVED TWICE, and each move was the reader's. Files led while
-// the guide was the only prose on the page, on the reading that the list is
-// what cannot be read anywhere else in one place. The guide led on 2026-09-06,
-// because presenting the readable files meant the page opened on a document
-// with no statement of what the branch was for. Files lead again from
-// 2026-09-07: the list is SHUT, so it costs a heading row rather than a screen,
-// and the guide keeps the clip that made leading with it affordable.
-
-test('the guide leads and one swiper follows it in the tree', async () => {
-  window.BranchBrief.forget();
-  reset();
-  const d = await mount('feat/a');
-  await openFiles(d);
-  const guide = d.$el.querySelector('[data-guide-section]');
-  const swipe = d.$el.querySelector('[data-swipe-section]');
-  assert.ok(guide && swipe, 'both sections are in the tree');
-  assert.ok(guide.compareDocumentPosition(swipe) & 4, 'the guide leads, the swiper follows');
-  assert.ok(d.$el.querySelector('[x-ref="swipeStrip"]'), 'one swipe strip');
-  assert.ok(swipe.textContent.includes('a.js'), 'carrying the branch\'s one changed file');
-});
-
-test('with no PR, compare is read without asking', async () => {
-  window.BranchBrief.forget();
-  reset();
-  const d = await mount('feat/c');
-  assert.equal(d.hasGuide, false);
-  assert.equal(d.pane, '', 'no address asked for a section, so none is singled out');
-  assert.deepEqual(calls.compare, ['me/tools@feat/c'],
-    'with no guide to read first there is nothing to defer for');
-});
 
 // The heading row keeps a marker for the guide, because a section below the
 // fold needs something at the top saying it is there. Tapping it is the one

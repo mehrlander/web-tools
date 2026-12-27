@@ -87,7 +87,7 @@ test('the list draws a page at a time, rows by name and word count', async () =>
   assert.ok(row, 'the row is drawn');
   assert.equal(row.dataset.held, 'no');
   const size = row.querySelector('[data-docs-size]');
-  assert.equal(size.getAttribute('data-title-tip'), '1,694 words on main', 'the word count in the size bar\'s tip');
+  assert.equal(size.getAttribute('data-title-tip'), '1,694 words on main', 'the word count in the size\'s tip');
   assert.match(size.textContent, /1\.7k/, 'and beside it, in a few characters');
   el.querySelector('[data-docs-more]').click();
   await tick();
@@ -128,7 +128,6 @@ test('Author is independent of holders, counts overlapping membership once, and 
   data.setPick('author', 'codex');
   await tick();
   assert.deepEqual(Array.from(data.shown, (r) => r.id), [doc.id]);
-  assert.equal(data.barMax, 1694, 'the size scale follows the author-filtered rows');
   data.setPick('author', 'gemini');
   assert.deepEqual(Array.from(data.shown, (r) => r.id), [doc.id], 'the same document belongs to each contributor');
   data.setPick('repo', 'mehrlander/home');

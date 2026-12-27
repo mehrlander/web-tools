@@ -107,6 +107,18 @@ test('the whole cache answers when the phone\'s copy does not, and a bare claude
   assert.equal(line(w).querySelector('[data-source-session]').href, SITE + 'session.html#id=aaaa1111');
 });
 
+test('the whole cache answers on a page the toss renderer showed, which has no window.gh', async () => {
+  const rec = { ...base, session: '01Ug8CX9BPJnvJay1vQHeMLF' };
+  const cache = { rows: [{ id: 'aaaa1111', agent: 'https://claude.ai/code/session_01Ug8CX9BPJnvJay1vQHeMLF' }] };
+  const { GH } = fakeGH({ files: { [PATH]: rec, [MENU]: { recent: [], branches: {} }, 'state/sessions.json': cache } });
+  const w = lookPage('<p data-at="a">A</p>', { hash: 'look=' + ID, gh: GH, token: 't0ken' });
+  w.GH.prototype.load = async (p) => runLib(w, 'lib/' + p);
+  assert.equal(w.gh, undefined);
+  await loaded(w);
+  await wait(80);
+  assert.equal(line(w).querySelector('[data-source-session]').href, SITE + 'session.html#id=aaaa1111');
+});
+
 test('a claude.ai id no cache row names links the session on claude.ai, with no turn', async () => {
   const rec = { ...base, session: 'session_01Ug8CXADM9gNAysPyjTAzMs' };
   const w = realm({ [PATH]: rec });

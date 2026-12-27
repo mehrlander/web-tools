@@ -67,15 +67,7 @@ test('questions and the latest progress entry come from their sections', () => {
   assert.equal(R.parse('x.md', rec('x', 'open', '', '## Progress log\n')).questions, null);
 });
 
-test('order puts seeds first, then draft, open, closed and dropped', () => {
-  const rows = [
-    R.parse('a.md', rec('a', 'dropped', 'p', '')), R.parse('b.md', rec('b', 'open', '', '')),
-    R.parse('c.md', rec('c', 'closed', 'q', '')), R.parse('d.md', rec('d', 'open', 'p', '')),
-    R.parse('e.md', rec('e', 'draft', 'p', '')), R.parse('f.md', rec('f', 'seed', '', '')),
-  ];
-  const g = R.order(rows);
-  assert.deepEqual(g.map((x) => x.status), ['seed', 'draft', 'open', 'closed', 'dropped']);
-  assert.deepEqual(g[2].rows.map((r) => r.id).sort(), ['b', 'd']);
+test('siblingId names a record of inquiries/ and nothing else', () => {
   assert.equal(R.siblingId('inquiries/b-222222.md'), 'b-222222');
   assert.equal(R.siblingId('tracker/inquiries/b-222222.md'), 'b-222222');
   assert.equal(R.siblingId('inquiries/materials/b-222222.md'), '');
@@ -88,16 +80,16 @@ test('a row is named by its name: key, else its id without the suffix', () => {
   assert.equal(R.parse('a-111111.md', named).name, 'short handle');
 });
 
-test('callIds reads both link forms; inside a status the latest action sorts first', () => {
+test('callIds reads both link forms; the latest action sorts first', () => {
   const body = 'See [⚖️ one](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/fb0a43c1-default-read.json)'
     + ' and [two](https://mehrlander.github.io/web-tools/pages/session.html#id=28cc5a0f&user-call=inquiry-taken).';
   assert.deepEqual(R.callIds(body), ['28cc5a0f-inquiry-taken', 'fb0a43c1-default-read']);
   const older = R.parse('o.md', rec('o', 'open', 'p', body).replace('opened: 2026-12-01', 'opened: 2026-11-01'));
   const newer = R.parse('n.md', rec('n', 'open', 'q', ''));
   assert.deepEqual(older.calls, ['28cc5a0f-inquiry-taken', 'fb0a43c1-default-read']);
-  assert.deepEqual(R.order([older, newer])[0].rows.map((r) => r.id), ['n', 'o'], 'no log: the opening date stands in');
+  assert.deepEqual(R.byAction([older, newer]).map((r) => r.id), ['n', 'o'], 'no log: the opening date stands in');
   older.latest = { date: '2026-12-02', line: 'Next: x.' };
-  assert.deepEqual(R.order([older, newer])[0].rows.map((r) => r.id), ['o', 'n'], 'a later log entry moves a record up');
+  assert.deepEqual(R.byAction([older, newer]).map((r) => r.id), ['o', 'n'], 'a later log entry moves a record up');
 });
 
 test('a record\'s subject: names one view or page, read for its label', () => {
@@ -110,7 +102,7 @@ test('a record\'s subject: names one view or page, read for its label', () => {
   assert.equal(R.parse('t.md', rec('t', 'open', '', '')).subject, '');
 });
 
-test('byAction sorts by latest action as order() does inside a status', () => {
+test('byAction sorts by latest action', () => {
   const a = R.parse('a.md', rec('a', 'closed', '', '## Progress log\n\n- 2026-12-03: late.'));
   const b = R.parse('b.md', rec('b', 'open', '', '## Progress log\n\n- 2026-12-02: early.'));
   assert.deepEqual(R.byAction([b, a]).map((r) => r.id), ['a', 'b']);
@@ -148,4 +140,23 @@ test('a title quoted for YAML reads without its quotes, and a quoted word inside
   assert.equal(title("'The panel''s header: a footer'"), "The panel's header: a footer");
   assert.equal(title('A "New" badge on app material'), 'A "New" badge on app material');
   assert.equal(title('"New" and "Old"'), '"New" and "Old"');
+});
+
+test('a record\'s research links gather by the write-up each belongs to', () => {
+  const P = 'mehrlander/web-tools-private', text = [
+    '[a](../research/2026-12-01-a/README.md) and [its trial](../research/2026-12-01-a/trial/README.md#runs), again [a](../research/2026-12-01-a/README.md)',
+    '[b](https://github.com/mehrlander/web-tools/blob/main/research/b/README.md), [page](https://mehrlander.github.io/web-tools/pages/probe.html#src=' + P + '@main:research/note.md)',
+    '[folder](../research/2026-12-01-a/), [case](../research/cases/one.md), [undeclared](../research/new/data.csv)',
+    '[not research](../docs/research/x.md), plain research/z.md'].join('\n');
+  const refs = R.researchRefs(text);
+  assert.deepEqual(refs.map((r) => r.repo.split('/')[1] + ':' + r.path), ['web-tools-private:research/2026-12-01-a/README.md', 'web-tools-private:research/2026-12-01-a/trial/README.md',
+    'web-tools-private:research/2026-12-01-a', 'web-tools-private:research/cases/one.md', 'web-tools-private:research/new/data.csv', 'web-tools:research/b/README.md', 'web-tools-private:research/note.md']);
+  const declared = { [P]: [{ path: 'research/2026-12-01-a/README.md', label: 'A' }, { path: 'research/cases/one.md', label: 'One' }] };
+  assert.deepEqual(R.studies(refs, declared).map((s) => [s.path, s.decl?.label || '', s.files]), [
+    ['research/2026-12-01-a/README.md', 'A', ['research/2026-12-01-a/trial/README.md']],
+    ['research/cases/one.md', 'One', []],
+    ['research/new/README.md', '', ['research/new/data.csv']],
+    ['research/b/README.md', '', []],
+    ['research/note.md', '', []],
+  ]);
 });

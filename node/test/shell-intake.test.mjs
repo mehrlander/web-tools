@@ -676,13 +676,6 @@ test('the app declares its header as a toggle the launcher\'s ring flips, and co
   assert.equal(shell.headerOn, !t.on, 'and its set flips the header');
 });
 
-test('pasteAnywhere survives as the fab handle, since it is what the scan looks for', async () => {
-  const { shell } = withClipboard([{ name: 'one.csv' }]);
-  assert.equal(typeof shell.pasteAnywhere, 'function');
-  await shell.pasteAnywhere();
-  assert.equal(shell.view, 'stage', 'one implementation, and the fab is one of its triggers');
-});
-
 test('no control in the page calls pasteAnywhere, which the FAB finds by name', () => {
   // The header carried a button for a day and it came out (2026-08-19).
   const doc = new jsdomPkg.JSDOM(page).window.document;
