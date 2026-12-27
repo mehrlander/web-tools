@@ -3205,7 +3205,7 @@ return (async () => {\n\
 //   .range .hasSelection            the selection, {start,end} into the buffer\n\
 //   .select(a,b) .selectWordAt(i) .caretAt(i) .clearRange() .moveEdge(w,i)\n\
 //   .insert(s) .recase('upper'|'lower'|'title')\n\
-//   .split(i) .canSplit(i)   open a paragraph break\n\
+//   .breakAt(i) .join(i) .split(i) .canSplit(i)   a paragraph break: find it, close it, open one\n\
 //   .move(a, b, to, asPara)          carry a range elsewhere, or out as its own paragraph\n\
 //   .stitch() .canStitch    close a sentence break: the caret's, else the newest\n\
 //   .stitchAim              which of those it would be: 'caret' / 'back' / ''\n\
@@ -3745,9 +3745,32 @@ return (async () => {\n\
         return true;\n\
       },\n\
 \n\
-      // ── Paragraphs: open a break, carry words across ───────────────────\n\
+      // ── Paragraphs: close a break, open one, carry words across ────────\n\
       // A BREAK is a run of whitespace holding a blank line, which is what a\n\
-      // paragraph boundary is in markdown and in a note alike.\n\
+      // paragraph boundary is in markdown and in a note alike. `breakAt`\n\
+      // answers for any offset inside that run or touching it, so a caret at\n\
+      // the start of a paragraph, at the end of the one before, or anywhere\n\
+      // in the blank line between means the same break.\n\
+      breakAt(i) {\n\
+        const at = clamp(i ?? (range ? range.start : text.length));\n\
+        let s = at, e = at;\n\
+        while (s > 0 && /\\s/.test(text[s - 1])) s--;\n\
+        while (e < text.length && /\\s/.test(text[e])) e++;\n\
+        if (!s || e >= text.length) return null;\n\
+        return /\\n[^\\S\\n]*\\n/.test(text.slice(s, e)) ? { start: s, end: e } : null;\n\
+      },\n\
+      // CLOSING a break is one space, whatever the run held: the sentence\n\
+      // marks either side are the reader's and stay, which is what separates\n\
+      // this from the stitch, whose break was invented by a pause.\n\
+      join(i) {\n\
+        const b = api.breakAt(i);\n\
+        if (!b) return false;\n\
+        record();\n\
+        text = text.slice(0, b.start) + ' ' + text.slice(b.end);\n\
+        range = { start: b.start + 1, end: b.start + 1 };\n\
+        onText(text);\n\
+        return true;\n\
+      },\n\
       // OPENING one at the caret, or at the start of a selection. The spaces\n\
       // either side of the cut go, so neither paragraph ends or begins with\n\
       // one, and the caret lands at the start of the new paragraph. A cut at\n\
@@ -18546,7 +18569,8 @@ window.copy.text = (text) => {\n\
 //\n\
 // A HIDDEN TARGET IS REVEALED BY ITS REGION. A hidden ancestor carrying\n\
 // data-at-open=\"<anchor>\" names the control that shows it, so a link into a\n\
-// closed tab opens the tab first. Regions open outermost first, each opener\n\
+// closed tab opens the tab first. A region laid out beyond the window's left\n\
+// or right edge, such as a closed sidebar, is opened the same way. Regions open outermost first, each opener\n\
 // clicked once, since a second click on a toggle closes what the first opened.\n\
 // A target that still resolves to nothing visible says so on screen: a miss\n\
 // is an answer to \"did this land\", and silence is not.\n\
@@ -26415,18 +26439,24 @@ if (boot) {\n\
     return n;\n\
   }\n\
 \n\
+  // The notes under each subject, oldest first. Grouped in one pass, since a\n\
+  // search of every note for each one's replies held a page for half a second.\n\
+  const bySubject = (notes) => {\n\
+    const by = new Map();\n\
+    for (const n of [...notes].sort((a, b) => a.at.localeCompare(b.at))) by.set(n.about, by.get(n.about) || []).get(n.about).push(n);\n\
+    return by;\n\
+  };\n\
+  const nest = (by, about) => (by.get(about) || []).map(n => ({ ...n, replies: nest(by, 'note:' + n.id) }));\n\
+\n\
   // Notes about `about`, oldest first, each with its replies nested the same way.\n\
-  function thread(notes, about) {\n\
-    return notes.filter(n => n.about === about)\n\
-      .sort((a, b) => a.at.localeCompare(b.at))\n\
-      .map(n => ({ ...n, replies: thread(notes, 'note:' + n.id) }));\n\
-  }\n\
+  const thread = (notes, about) => nest(bySubject(notes), about);\n\
 \n\
   // Top-level notes whose subject passes `test`, newest first, threaded.\n\
   function threads(notes, test) {\n\
+    const by = bySubject(notes);\n\
     return notes.filter(n => !n.about.startsWith('note:') && test(n.about))\n\
       .sort((a, b) => b.at.localeCompare(a.at))\n\
-      .map(n => ({ ...n, replies: thread(notes, 'note:' + n.id) }));\n\
+      .map(n => ({ ...n, replies: nest(by, 'note:' + n.id) }));\n\
   }\n\
 \n\
   // How many notes sit in a subject's threads, replies included.\n\

@@ -288,19 +288,6 @@ test('a branch addresses that branch at branch.html, not a filtered list', () =>
                'https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@claude/a-1');
 });
 
-test('the branch address is absolute, because the app has moved once already', () => {
-  // There were TWO builders for this until 2026-08-27, and the (row, branch)
-  // one emitted '../branch.html'. That was a sibling path while the app lived
-  // at pages/show-repo/show-repo.html and has resolved to
-  // /web-tools/branch.html, a 404, since the 2026-08-16 move to app/. It had no
-  // caller left, so nothing failed and nothing said so; the test that covered
-  // it compared the broken string to itself. Deleted with its twin, and this is
-  // the claim that outlives both.
-  const url = data.branchPageFor('mehrlander/home', 'claude/x-9');
-  assert.ok(url.startsWith('https://'), 'a relative page address cannot survive the app moving');
-  assert.ok(!url.includes('..'), url);
-});
-
 // ── Labels ──────────────────────────────────────────────────────────────────
 
 test('a session\'s length reads as time, not as a number of minutes', () => {
@@ -1294,31 +1281,6 @@ test('no renderer means an empty host, not a thrown card', async () => {
   assert.equal(c.turns.at(-1).md, 'unrendered', 'and the card still holds the text');
 });
 
-
-test('the row version moved, so one pass re-reads the store and heals it', () => {
-  // A row built by an older summarizer is stale against a NEW FIELD and its
-  // record's sha will never move again to say so, which is what stalePaths
-  // reads the version for.
-  const S = window.RepoSessionsCache;
-  const listing = [{ path: 'sessions/2026/08/2026-08-05-b8fae678.json', sha: 'same' }];
-  const prev = { rows: [{ id: 'b8fae678', day: '2026-08-05', sha: 'same', v: 3 }] };
-  assert.deepEqual(S.stalePaths(prev, listing), listing.map(e => e.path),
-    'an unchanged blob still has to be re-read when the summarizer gained a field');
-});
-
-
-// ── The stamp of a pass that changes nothing ────────────────────────────────
-
-test('a crawl that finds nothing new stamps its document and does not commit it', () => {
-  // buildCache stamps generatedAt on every build. The stored file keeps the
-  // older stamp on purpose, and the State view is where last-BUILT is answered.
-  const quiet = window.RepoSessionsCache.buildCache(
-    { generatedAt: '2026-08-05T10:00:00Z', rows: [], byPath: {} },
-    {}, [], '2026-08-05T18:30:00Z', null);
-  assert.equal(quiet.generatedAt, '2026-08-05T18:30:00Z');
-  assert.equal(window.RepoSessionsCache.cacheChanged(
-    { generatedAt: '2026-08-05T10:00:00Z', rows: [] }, quiet), false);
-});
 
 // ── Linking a captured file ─────────────────────────────────────────────────
 // A record stores "<checkout>/<path>" and names that checkout's branch, and

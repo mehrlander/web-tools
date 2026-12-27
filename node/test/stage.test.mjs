@@ -695,10 +695,11 @@ test('a bare script block is not JSON either', () => {
     'the other half of /^[{[]/, and the same misread');
 });
 
-test('JSON that parses is still named .json', () => {
+test('JSON that parses is still named .json, and an HTML page .html', () => {
   assert.equal(extOf('{"a": 1, "b": [2, 3]}'), 'json');
   assert.equal(extOf('[{"a": 1}, {"a": 2}]'), 'json');
   assert.equal(extOf('\n\n  [1, 2, 3]  \n'), 'json', 'surrounding whitespace is not content');
+  assert.equal(extOf('<!doctype html><html><body>hi</body></html>'), 'html');
 });
 
 test('a scalar parses but is not what pasting JSON means', () => {
@@ -1336,11 +1337,13 @@ test('tapping a ticked flavor takes it off, which is how you choose the other on
 
 test('a paste into a form field keeps its native paste, and offers the rest', async () => {
   reset();
-  await paste(fakeCd({
+  const r = await paste(fakeCd({
     types: ['text/plain', 'text/html', 'Files'],
     data: { 'text/plain': TSV, 'text/html': HTML },
     files: [fakeFile('image.png', 'image/png', 4096)],
   }), { tagName: 'INPUT' });
+  assert.equal(r.native, true, 'the caller is told to leave the event alone');
+  assert.equal(r.offers.length, 3, 'and what the copy held');
   assert.equal(data.localItems.length, 0, 'the field pastes its own text; nothing is stolen');
   assert.deepEqual(plain_(data.offers.map(o => data.flavorLabel(o)).sort()), ['html', 'png', 'tsv'],
     'what a text field cannot hold is offered, and what it took is still named');
@@ -1396,18 +1399,6 @@ test('the offers a paste leaves ride the store, so a bench that mounts later fin
   assert.equal(data.offers.length, 2, 'and the component reads it through');
   data.dismissOffers();
   assert.equal(store.stageOffers.length, 0, 'clearing the bar clears the store');
-});
-
-test('a paste into a field stages nothing, and says so rather than silently taking', async () => {
-  reset();
-  const r = await window.StageIntake.takePaste(fakeCd({
-    types: ['text/plain', 'text/html'],
-    data: { 'text/plain': TSV, 'text/html': HTML },
-  }), { editable: true });
-  assert.equal(r.added.length, 0, 'the field keeps its own paste');
-  assert.equal(r.native, true, 'and the caller is told to leave the event alone');
-  assert.equal(r.offers.length, 2, 'the bar still says what the copy held');
-  assert.equal(r.offers.some(o => /\.html$/.test(o.name)), true, 'including what the field could not hold');
 });
 
 test('offer: false reads the clipboard without touching the bar', async () => {
@@ -3331,19 +3322,6 @@ test('copyPrompt assembles both texts, the diff, and the specific ask', async ()
   assert.match(t, /DIFF:\n--- A:/);
   assert.match(t, /REVIEW REQUEST: Make it more succinct\.$/);
   assert.equal(data.promptCopiedIdx, 0);
-});
-
-test('pasted text is named by what it is, so the extension is not a lie', () => {
-  reset();
-  const nameOf = (text) => {
-    reset();
-    data.onDropped({ text, size: text.length, type: 'text/plain' });
-    return data.localItems[0].name;
-  };
-  assert.match(nameOf('<!doctype html><html><body>hi</body></html>'), /-paste\.html$/);
-  assert.match(nameOf('{"a":1}'), /-paste\.json$/);
-  assert.match(nameOf('# Title\n\nbody'), /-paste\.md$/);
-  assert.match(nameOf('just prose'), /-paste\.txt$/);
 });
 
 test('a dest-carrying send lands local files ON the named branch', async () => {

@@ -147,8 +147,8 @@ test('every skill directory on disk is a manifest skill item', () => {
 // The vendored copies. The plugin ships the VENDORED docs below inside the
 // default skill so loading them costs no fetch; docs/ is the
 // authoritative and these are copies by design. They have drifted
-// before and were resynced by hand (2b785b2), which is exactly the failure
-// mode of an ungated copy.
+// before and were resynced by hand (2b785b2), so derived-artifacts.test.mjs
+// holds them byte-identical.
 
 // A traveling doc's links have to resolve where it lands, not only where it is
 // written. These ship inside the plugin and are also fetched into a
@@ -177,13 +177,5 @@ test('the traveling docs link only to targets that travel with them', () => {
         `${name} links relatively to "${target}", which does not ship in the plugin; ` +
         'write it as an absolute https://github.com/mehrlander/web-tools/... URL in docs/' + name);
     }
-  }
-});
-
-test('vendored copies in the default skill stay byte-identical to docs/', () => {
-  for (const name of VENDORED) {
-    assert.equal(readFileSync(path.join(repoRoot, 'skills', 'default', name), 'utf8'),
-      readFileSync(path.join(repoRoot, 'docs', name), 'utf8'),
-      `skills/default/${name} has drifted from docs/${name}; run the vendor-docs build`);
   }
 });

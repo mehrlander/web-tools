@@ -7980,26 +7980,6 @@
 ],[],[]],
 
 ["comment",[
-"Read from here: the deck, opened at THIS file. The callback",
-"is built in the closure for the same reason the rest of this",
-"object is; see the note below."
-],[],[]],
-
-["comment",[
-"Cards start CLOSED, at every width and every size of change",
-"set. They opened on a wide screen with a modest one until",
-"2026-08-31, on the reading that a wall of closed caret rows",
-"was two taps of collapsing before any content, and that",
-"reading held while the files were a pane of their own with",
-"nothing below them. They are not: the guide sits under the",
-"list, so an open card is no longer free, and four of them",
-"put the judgment layer three screens down on a change set",
-"the reader can take in at a glance. Closed, the list is the",
-"scannable manifest the stacking was for, and the diff is one",
-"tap on a row or the deck button on the heading row."
-],[],[]],
-
-["comment",[
 "A slide's card. Reviewable files read as documents with Compare one",
 "tap away; the rest open on their diff. No per-card pager: the swiper's",
 "header carries n/m for every slide.",
@@ -10067,9 +10047,8 @@
 ],[],[]],
 
 ["comment",[
-"Per browser: { 'repo:path': { sha, calls: { id: [edit index] },",
-"spots: { id: [[at, out, in]] } } }, the landed test's answers and the",
-"edits' places against the main blob the index named."
+"Per browser: { 'repo:path': { sha, calls: { id: [edit index] } } },",
+"the landed test's answers against the main blob the index named."
 ],[],[]],
 
 ["comment",[
@@ -10083,13 +10062,6 @@
 "still holds `from` and `to` is only `from` cut down; a short `to` counts",
 "only once `from` is gone. An edit with no new text, or none that differs,",
 "is not judged."
-],[],[]],
-
-["comment",[
-"Where each edit sits in main's text, for the size bar: [at, out, in],",
-"`at` the share of main's words before the edit's old text, `out` and",
-"`in` its words removed and added. An edit whose old text main does not",
-"hold (landed, or never there) has no place and is left out."
 ],[],[]],
 
 ["comment",[
@@ -10550,16 +10522,8 @@
 ],[],[]],
 
 ["comment",[
-"The size bar's widest row: the most words (main's plus a call's",
-"additions) among the rows the picks leave, read once per list."
-],[],[]],
-
-["comment",[
-"A row's size bar: its width on the list's scale (a floor of 4%, as",
-"the Components list keeps), the words kept, out and in, and the marks",
-"on it, each a left and a width in the bar's percent: a call's words",
-"out (red) and in (green) where each edit sits in main's text (spots),",
-"or, until main's text is read, at the bar's end."
+"A row's size: main's words as a short figure, and in the tip the full",
+"count with a call's words out and in."
 ],[],[]],
 
 ["comment",[
@@ -11275,10 +11239,7 @@
 "{ \"owner/repo\": <cache entry> }"
 ],[],[]],
 
-["comment",[
-"why the last read of state/activity.json failed, or ''",
-"\"repo branch\" key being staged (a compare is in flight)"
-],[],[]],
+["comment","why the last read of state/activity.json failed, or ''",[],[]],
 
 ["comment",[
 "Sessions: the registry's derived sessions cache (state/sessions.json,",
@@ -11724,11 +11685,6 @@
 "resolver, which splits a GitHub URL's ref at a known name."
 ],[],[]],
 
-["comment",[
-"Force the crawl (the Activity view's Refresh button). The shell owns the",
-"crawl + throttle and fires web-tools:activity-refreshed when it commits."
-],[],[]],
-
 ["comment","Rows of its own, since a card opened on one fills it in (ensureProse).",[],[]],
 
 ["comment","Another copy can name new discussion shards.",[],[]],
@@ -11768,28 +11724,6 @@
 "event (the card's own route onward) it opens the session at the topic."
 ],[],[]],
 
-["comment",[
-"The same delay and the same fire-time guard as hoverSessionCard, for",
-"the reason it states: a click between the two would otherwise be",
-"toggled shut by the hover arriving late. It opened at once until",
-"2026-10-28, so sweeping the pointer down the list opened every card."
-],[],[]],
-
-["comment",[
-"The default is the short per-topic rail at each row's right end. The",
-"full-width bars (chrono-bar) plot a topic's turns within its own",
-"session, first to last, and drawn under the dated timeline they read",
-"as sharing its axis; the owner chose the short rail on 2026-11-16.",
-"?topicSize= still selects any mode."
-],[],[]],
-
-["comment",[
-"Topic hop paths: curved arcs hopping from the outer edge of an emoji",
-"out into the margin to trace return visits to earlier topics."
-],[],[]],
-
-["comment","left edge of the w-4 emoji (0..16)",[],[]],
-
 ["comment","The estate repo a short name is, as owner/repo, or ''.",[],[]],
 
 ["comment",[
@@ -11826,12 +11760,6 @@
 "either: a branch that changed no page, and a branch the crawl has not",
 "scanned yet. Every branch in the `active` group is scanned, which is the",
 "set a session's work is on."
-],[],[]],
-
-["comment",[
-"What a ROW draws, which is not the whole answer: see the note in the",
-"markup for the measurement behind the three, and branchPages above for",
-"the set itself. The detail surfaces draw every chip, having the room."
 ],[],[]],
 
 ["comment",[
@@ -13027,30 +12955,6 @@
 ],[],[]],
 
 ["comment",[
-"The row's primary action: stage the files this branch changed against",
-"its default (compare def...branch), then jump to the Stage. Navigating a",
-"whole branch tree is rarely the point; its diff is. One compare call per",
-"click (not per visit); removed paths are skipped (no branch content to",
-"stage), and the set is appended and deduped onto any working stage the",
-"same way a drop or paste adds refs, so it never clobbers one. Staged at",
-"ref=branch, so opening an item reads the branch's version and the Stage's",
-"own Diff tab compares it back to the default."
-],[],[]],
-
-["comment",[
-"No unique files versus the default: the branch's content is already",
-"in main (merged), so there is nothing to stage."
-],[],[]],
-
-["comment",[
-"The paths a branch changed against its default. Mirrors the branch",
-"scan's read (lib/kits/branch-status.js scanBranchLive): a plain compare,",
-"falling back on a 404 (no common ancestor, e.g. after a history rewrite)",
-"to a diff from the branch's fork point. Removed paths are dropped (no",
-"branch content to stage)."
-],[],[]],
-
-["comment",[
 "{ x, y } viewport coords, or null when closed",
 "Hover-to-open, on the shell's timings and its pointer test, so every",
 "anchored menu in this app behaves the same way. Touch is unaffected:",
@@ -13105,14 +13009,6 @@
 ["comment",[
 "An older cache knows the total and nothing else. Reported as a total",
 "with an unknown split rather than as a split that happens to be zero."
-],[],[]],
-
-["comment",[
-"The files control's hover, and where everything the row has no room for",
-"goes: the split it does show, the removals and renames it does not, the",
-"line totals, and the scan's three-way verdict where there is one.",
-"Written as lines rather than a sentence, since it is a small table and",
-"a title attribute honours a newline."
 ],[],[]],
 
 ["comment",[
@@ -15260,9 +15156,6 @@
 "Opaque, and full-bleed against the wrapper's px-3, because",
 "the pane under it is -mx-3: a transparent band, or one three",
 "units narrow, shows the prose sliding through it.",
-"Not on an unfilled reading card: there the PANE is the",
-"scroller and the row sits outside it, so sticky would pin",
-"the row to the page rather than to the text it names.",
 "Outside the lock the panel keeps overflow-hidden and only",
 "loses its max-height, and hidden is still a scroll container,",
 "so the row stays confined to the panel and scrolls off the",
@@ -15965,7 +15858,7 @@
 "pane's own border and padding. 42px of a 390px screen, and a reading",
 "column narrowed to 314. The negative margin cancels the wrapper's",
 "px-3 and px-2 is what keeps the text off the card's own border.",
-"`fill`: the HOST is the scroller, so this must not be a second one.",
+"The HOST is the scroller, so this must not be a second one.",
 "A card in the branch page's document strip sits in a panel with a",
 "definite height and its own overflow, and max-h-[70vh] there is 591px",
 "of pane inside a 352px panel: the pane's scrollbar lands below the",
@@ -22317,10 +22210,7 @@
 "A single-file account has none."
 ],[],[]],
 
-["comment",[
-"A probe's own page, at the version this view runs at, as textLabHref",
-"reaches its page."
-],[],[]]
+["comment","A probe's own page, at the version this view runs at.",[],[]]
 ]],
 ["lib/alpineComponents/map-reach.js",[
 ["header",[
@@ -26054,8 +25944,6 @@
 "The declaration table: each registry, its properties and the values a",
 "property may hold."
 ],[],[]],
-
-["comment","A prose column's kind, under each name the vocabulary gives it.",[],[]],
 
 ["comment","a row asks it a value at a time",[],[]],
 
@@ -30525,8 +30413,6 @@
 "            page's takeover), so the view reads its Now section, views and",
 "            calls itself; defaults to `framed`",
 "  compact   show the discussion search and its excerpts, without the overview",
-"  fixedFind keep a compact reader tied to the host's submitted query",
-"  matchNote plain text for a compact search with no matching captured prose",
 "  pages     render chips for what this session's branches changed, lent by a",
 "            host that can join a record to the crawl (see the Look row)",
 "  facts     what the host already knows, so the head is right before the",
@@ -30552,8 +30438,6 @@
 "  file      with turn: open that card on its file-th changed file (1-based)",
 "  find      find captured prose in this session after loading",
 "  onFind    called with the submitted query, for an address-owning host",
-"  onMatches called after a read or query change with exact local match counts",
-"  onOpen    called with the full source deck, for a host that owns its lifetime",
 "",
 "`facts` is the same contract branch-brief states and exists for the same",
 "reason: the app's sessions cache holds every number on the strip, so a",
@@ -31218,11 +31102,6 @@
 
 ["comment",[
 "── The tab row ────────────────────────────────────────────────────────",
-"Turns is Gemini's summary of each turn, there once its topics file",
-"carries them."
-],[],[]],
-
-["comment",[
 "Cost is drawn when the record kept each model step's usage, which is",
 "schema 16 on (sessions/README.md, `responses`)."
 ],[],["sessions/README.md"]],
@@ -31367,16 +31246,9 @@
 ],[],[]],
 
 ["comment",[
-"The panel's body: a row per turn and the provenance lines. Apart from",
+"The panel's provenance lines. Apart from",
 "the mark's getter because only the open panel reads it, and the mark's",
-"is read half a dozen times a render: building a row and a clock per",
-"turn on each read cost about 0.1s on a 193-turn session (2026-10-22)."
-],[],[]],
-
-["comment",[
-"A stretch starts at the first turn and after any break of more than",
-"two hours, and is headed by when it began. Only where the record's",
-"prompts line up with Gemini's turns, since the times are theirs."
+"is read half a dozen times a render."
 ],[],[]],
 
 ["comment",[
@@ -33255,22 +33127,6 @@
 ],[],[]],
 
 ["comment",[
-"The bench's own Paste button. The read and the fold are the intake's",
-"(takeClipboard), so this and the shell's app-wide button are one",
-"implementation with two triggers; what stays here is the reporting.",
-"NOTHING ARRIVING IS NOT A FAILURE. An empty clipboard is the ordinary",
-"outcome of tapping Paste before copying anything, and the error colour",
-"reads as \"this button is broken\" rather than \"there was nothing to",
-"take\". It is reported as information instead, and",
-"the wording stays honest about what the read actually establishes:",
-"io.pasteItems() returns an empty list both for a genuinely empty",
-"clipboard and for a read the platform refused without throwing, and",
-"from here the two are indistinguishable. So it says what happened",
-"rather than guessing why. A read that throws still lands in the catch,",
-"which is a real failure and keeps the error colour."
-],[],[]],
-
-["comment",[
 "The staged items the workbench could take, with the word for what each",
 "one would arrive as. Derived rather than stored, so removing an item or",
 "renaming it into another extension moves the chips with it."
@@ -33289,7 +33145,7 @@
 "LOCAL ITEMS ONLY, and the asymmetry is the point. A ref item's `path`",
 "is its identity at its source: the row states where the file lives,",
 "the GitHub jump-over resolves it, and the deposit reads the same field",
-"back through copyTo. Editing it there would either lie about where the",
+"back through getRaw. Editing it there would either lie about where the",
 "file came from or silently mean \"land it somewhere else\", which is a",
 "destination override and a different feature. A local item has no",
 "source to be honest about, so its name is only ever a proposal.",
@@ -41362,49 +41218,17 @@
 ]],
 ["lib/gh-transfer.js",[
 ["comment",[
-"Cross-repo file copy on top of the GH client. Loaded on demand (the",
-"navigator lazy-loads it on first send), not by the boot chain.",
+"Cross-repo file copy on top of the GH client. Loaded on demand, not by the",
+"boot chain.",
 "",
 "The payload travels as base64 and is never read as text, so an image or a",
 "zip copies whole.",
 "",
-"Two routes, and the difference is the destination's history. copyTo writes",
-"through the Contents API, one request and one commit per file, so an",
-"eight-file deposit reads as eight commits. commitFiles writes through the",
-"Git Data API (blobs → tree → commit → ref) and lands the whole set as one.",
-"",
-"The Stage lands a deposit with commitFiles."
+"commitFiles writes through the Git Data API (blobs → tree → commit → ref),",
+"so a deposit lands as one commit."
 ],[],[]],
 
 ["comment","A file as base64, at this client's own ref, which is the branch a write goes to.",[],[]],
-
-["comment",[
-"Contents PUT of base64 content, with the same stale-SHA recovery as",
-"gh-store's save(): 409/422 means the file already exists (or a racing",
-"write beat us), so refetch the current SHA and retry once. Writes to",
-"`branch` when given, else the repo's default branch."
-],[],[]],
-
-["comment",[
-"Borrow the branch for one read and give it back exactly, pin included:",
-"assigning gh.ref pins a client (gh-api.js), and a client that followed",
-"the page's selection for its reads should still follow it afterwards."
-],[],[]],
-
-["comment",[
-"Copy `paths` from this repo@ref into dest = { repo, dir, ref }, one commit",
-"per file. For one commit over the whole set, read with getRaw and hand the",
-"result to commitFiles below; that is what the stage's deposit does.",
-"Sequential on purpose: ordered commits at the destination, no rate-limit",
-"bursts. Each source path keeps its full path under dest.dir (provenance",
-"preserved, collisions impossible). A failed file doesn't abort the batch;",
-"the per-file result carries status 'ok' | 'error'.",
-"  opts.message                 override the per-file commit message",
-"  opts.onProgress(done, total, path, status)",
-"Returns [{ path, to, status, error? }]."
-],[],[]],
-
-["comment","'' = the destination's default branch",[],[]],
 
 ["comment","── One commit for a whole fileset ────────────────────────────────────────",[],[]],
 
@@ -41412,7 +41236,7 @@
 "The Contents API writes one path per request and makes one commit per",
 "request, so a deposit of N files arrives at the destination as N commits.",
 "A reader of that history sees a burst rather than a change, and there is no",
-"single sha to revert or cite. This is the other route: upload each file as",
+"single sha to revert or cite. So: upload each file as",
 "a blob, build one tree over the branch's current one, make one commit, move",
 "the ref.",
 "",
@@ -41425,7 +41249,7 @@
 "",
 "One limit this does NOT lift: a file's mode is not carried, since the",
 "Contents API never returned one and never took one, so every file lands",
-"100644, exactly as copyTo already left it. The read-side cap that used to",
+"100644, whatever it was at the source. The read-side cap that used to",
 "sit beside it is gone; getRaw above falls back to this same Git Data API,",
 "so read and write now meet at roughly 100 MB instead of 1 MB apart."
 ],[],[]],
@@ -41834,8 +41658,7 @@
 "phone puts its own callout, so the one offer was routinely covered or gone.",
 "Both belong to a card that is already up. With the annotator OFF, the fab",
 "(alpineComponents/fab.js) makes the same offer above its launcher, since",
-"2026-09-08, and takes it by turning this kit on and handing the Range to",
-"noteSelection(), which reads a passage itself when nothing is staged.",
+"2026-09-08, and writes its note with targetFor(), pend() and add().",
 "",
 "THE STITCH, the repair a dictated note needs most, is a key of its own in",
 "the composer's bottom row, as on pages/dictate.html: two taps, the first",
@@ -41885,9 +41708,9 @@
 "  saveJot()                                the set as one jot (async)",
 "  saveNotes()                              each worded note via kits/notes.js (async)",
 "  startPick(o?), startRegion()             element and region modes",
-"  notePage(opts?), noteSection(headEl), noteSelection(opts?)",
+"  notePage(opts?), noteSection(headEl), noteSelection()",
 "  editNote(id), showInPlace(on), setReading('notes' | 'md' | 'json')",
-"  goDictate(btn, note), handoffText(note), declaredKind()",
+"  goDictate(btn, note)",
 "  items, enabled, inPlace, reading, staged, selected   read-only getters",
 "  subject                                  {title, url} serialization override"
 ],["docs/APP.md"],[]],
@@ -42300,8 +42123,7 @@
 "frame, and the launcher on screen is the shell's.",
 "",
 "Cross-origin access throws and a #gz= sandbox is opaque, so both are caught",
-"and the local dispatch stands alone. Returns whether any listener claimed",
-"the event, which only a cancelable one can report."
+"and the local dispatch stands alone."
 ],[],[]],
 
 ["comment",[
@@ -42751,12 +42573,6 @@
 ],[],[]],
 
 ["comment",[
-"WITH NOTHING STAGED IT READS THE SELECTION ITSELF, from the range a",
-"caller hands in or from the live one. The stage exists for the card's own",
-"controls, which spend it after the tap that reached them may have",
-"collapsed the selection; a caller that turned the annotator on BECAUSE of",
-"a selection (the fab's offer, since 2026-09-08) has no stage yet, and the",
-"passage it is about is the one thing it can carry across the load.",
 "A TARGET AND A MARK FOR A COMPOSER THAT IS NOT THIS CARD. The launcher's",
 "Note tab (alpineComponents/fab.js) writes into this set with add(), and",
 "these two let it quote a passage and keep it highlighted while the reader",
@@ -42765,10 +42581,8 @@
 ],[],[]],
 
 ["comment",[
-"`listen: false` and `type: true` are the launcher's (alpineComponents/",
-"fab.js): a lit launcher tapped may be a reader who wanted the drawer,",
-"so its draft must not switch the microphone on, and on a desktop the",
-"keyboard is the way in. Every other caller keeps the voice-first default."
+"Drafts a note on the staged passage or, with none staged, on the live",
+"selection."
 ],[],[]],
 
 ["comment",[
@@ -44967,23 +44781,11 @@
 "the card has one state and the launcher owns whether it is there at all."
 ],[],[]],
 
-["comment",[
-"The way out of the card, and the string it would carry. Exposed as a",
-"pair so a caller can offer the gesture from somewhere else (the fab's",
-"launcher menu is the obvious one) and so the assembled text can be",
-"asserted without a navigation."
-],[],[]],
+["comment","The way out of the card, carrying one note to the dictation page.",[],[]],
 
 ["comment",[
 "The room the expand opens in, and the way out of it. Exposed because the",
 "decision is a width and a test has no layout to read one from."
-],[],[]],
-
-["comment",[
-"The kind declared on the document this instance is marking, or null. The",
-"fab's launcher menu asks so it can offer that aim without opening the",
-"card, and asking the enabled kit is more honest than asking a document",
-"the caller guessed at."
 ],[],[]],
 
 ["comment","On, with its card in a host nobody can see (the launcher's holder).",[],[]],
@@ -47694,7 +47496,7 @@
 "",
 "After loading:",
 "  window.compression.brotli  → { compress, decompress, compressRaw, decompressRaw, detect, findChunks }",
-"  window.compression.gzip    → the same, and sizeOf",
+"  window.compression.gzip    → the same",
 "  window.compression.acorn   → { parse, isJS }",
 "  window.compression.text    → { detectCompressionType, findCompressedChunks,",
 "                                 fromDataUrl, templates, assess, pack, process }",
@@ -49559,7 +49361,6 @@
 "  DictateRecord.refind(notes, base)             notes found again by their quotes",
 "  DictateRecord.build({ target, at, author, base, text, units, notes, accepted })",
 "  DictateRecord.markdown(record) / prompt(record)",
-"  DictateRecord.notesFrom(record, base)         a record's notes, anchored again",
 "",
 "Reads window.mdDiff (kits/md-diff.js) for rebase only. Attaches",
 "window.DictateRecord, loaded via gh.load('kits/dictate-record.js')."
@@ -49640,17 +49441,6 @@
 "THE RECORD. `units` are MdSurface.units for base and text; `accepted` the",
 "card numbers the reader confirmed. Notes come out in document order, the",
 "unplaced ones last."
-],[],[]],
-
-["comment",[
-"Back from a record: its notes, anchored again in `base` by their quotes,",
-"with the line numbers as the starting guess. The reader that opens a",
-"record rides on this; so does the test that holds a record to round-trip."
-],[],[]],
-
-["comment",[
-"A note the record says is unplaced stays so: refind would look for it",
-"again, which is the right thing when the copy moves and not on a read."
 ],[],[]],
 
 ["comment",[
@@ -51567,14 +51357,6 @@
 "  BULLET_GLYPHS                             font -> private-use code -> Unicode",
 "  CONTENT_PART, PAGE_FIELD, NUMPAGES_FIELD"
 ],[],[]],
-
-["comment",[
-"THE ROW THIS KIT ANSWERS TO in docs/routes-kinds.csv, carried here the way",
-"md-doc.js and code-doc.js carry theirs: the registry declares, the code",
-"holds a copy, and node/test/routes-manifest.test.mjs fails when they part.",
-"No aim yet: a phrase is what a cite names in a document today, and the",
-"paragraph id the survey records is the unit an aim would be built on."
-],["docs/routes-kinds.csv"],[]],
 
 ["comment",[
 "XMLSerializer drops the declaration Word wrote; it is put back so the",
@@ -54513,7 +54295,7 @@
 ],[],[]],
 
 ["comment",[
-"The Topics tab's selection: an area or a draft Budget DRS sub-area,",
+"The Topics tab's selection: an area,",
 "a kind, the list on the right, and how much of that list shows."
 ],[],[]],
 
@@ -54603,13 +54385,7 @@
 "rebuilding it."
 ],[],[]],
 
-["comment",[
-"The grid's rows: each area, with Budget DRS followed by its draft",
-"sub-areas. `parent` names an area's own row for a sub-area, and `kin`",
-"the sub-areas of an area, so picking one leaves its family lit."
-],[],[]],
-
-["comment","Whether an item is in the picked area (or draft sub-area) and kind.",[],[]],
+["comment","Whether an item is in the picked area and kind.",[],[]],
 
 ["comment","The four kinds as pills, counted within the picked area.",[],[]],
 
@@ -54677,9 +54453,7 @@
 "── Topics (the Gemini tab's By topic) ───────────────────────",
 "Every session's topics laid out to compare (inquiry",
 "topics-view-b7jhda, question 5). Left: areas by month, the",
-"pattern; Budget DRS opens into the split of user call",
-"8873f981-topics-drs-split, accepted and applied here alone",
-"until the records carry it. Right: the picked topics, the threads",
+"pattern. Right: the picked topics, the threads",
 "that join them to other sessions' topics through a shared pull",
 "request, the names that recur, and the inquiries their",
 "sessions addressed. A row of the grid picks an area; a pill",
@@ -58346,8 +58120,6 @@
 "shell row says which view it is on; a brief says which branch."
 ],[],[]],
 
-["comment","The selected layer, typed, for the Render tab's identity block.",[],[]],
-
 ["comment",[
 "Selecting a layer re-points the whole drawer, not part of it: one pane",
 "following the pick while another does not is worse than either fixed",
@@ -60778,21 +60550,6 @@
 "Both before annotate, so its card never mounts in the window between",
 "loads and decides there is nothing to dictate with or read structure",
 "from. Both are best-effort: a failure costs one chip, not the notes."
-],[],[]],
-
-["comment",[
-"A #gz= sandbox is opaque, so notes taken through the take grid would pin",
-"to the renderer shell rather than the page inside it. Worth saying",
-"before the fact, which the Annotate entry's caveat does.",
-"",
-"An IN-DOCUMENT subject is the opposite case and must not be caught by",
-"this: a file deck slide is rendered in this very document, so notes",
-"land on the thing being described and the annotator is not blind at",
-"all. `subjectFramed` is the distinction the flag actually wanted;",
-"`viaToss` only ever stood in for it because until 2026-08-14 every",
-"subject arrived inside a frame. The take grid's own `blind` local is",
-"still the viaToss reading, which is right for the module caveat beside",
-"it and wrong for this one, so the two are kept apart."
 ],[],[]],
 
 ["comment","An ENABLED kit wins: it is the one marking a document right now.",[],[]],
@@ -64463,11 +64220,6 @@
 ],[],[]],
 
 ["comment",[
-"The listed paths of an entry, flat. Capped folders contribute nothing here;",
-"folders() names them."
-],[],[]],
-
-["comment",[
 "Every blob path of the default branch, walking past truncation. With a",
 "`blobs` predicate it also returns { path, sha, size } for the paths it",
 "accepts, which is how doc-index.js learns which documents changed and",
@@ -64797,11 +64549,6 @@
 ],[],[]],
 
 ["comment",[
-"One destination by key, for a caller that wants a link rather than a",
-"menu. `opts` is the same shape `rows` takes."
-],[],[]],
-
-["comment",[
 "The menu. `opts`:",
 "ref, defaultRef  the browsed ref, so the open repo's rows can point at",
 "                 the branch rather than the default (a ref is",
@@ -65041,31 +64788,17 @@
 "`code` spans for addresses; `date` is the newest merge it reports, in the",
 "owner's time zone; `look` an optional address that shows the capability.",
 "",
-"Acknowledgement uses the New badge's review store (kits/new-material.js,",
-"reviews/new-material.json in the registry), so phone and desktop share",
-"one record. A headline's key there is `headline <week>/<id>`.",
+"A headline's `key` is `headline <week>/<id>`.",
 "",
 "  load({ gh, weeks })   the newest `weeks` week files, flattened: each",
 "                        headline with its `week` and `key`",
-"  open(list, reviewed)  the headlines not yet acknowledged",
-"  byProgram(list)       [{ program, label, rows }], programs in PROGRAMS",
-"                        order and then by name, rows newest first",
 "  check(doc)            the problems in one week file, [] when sound",
 "",
 "Pure apart from load(): no DOM, no Alpine. Attaches window.Headlines,",
 "loaded via gh.load('kits/headlines.js')."
 ],[],[]],
 
-["comment","The order programs are listed in; any other program follows, by name.",[],[]],
-
 ["comment","`owner/repo#n` → { repo, n, url }, the address from kits/repo-address.js.",[],[]],
-
-["comment","A pull request's short label: `#n` in web-tools, `private#n` in the registry.",[],[]],
-
-["comment",[
-"The line as HTML: escaped by the ambient window.esc, with `code` spans",
-"drawn as code."
-],[],[]],
 
 ["comment",[
 "The newest `weeks` files in DIR, newest first, through a GH client on the",
@@ -65262,11 +64995,8 @@
 "  InquiryRecords.parse(name, text, dir) -> a row (below), or null for a file",
 "                                        that is not a record; `dir` is the",
 "                                        folder it came from, DIR by default",
-"  InquiryRecords.order(rows)         -> [{ status, rows }]",
-"                                        seeds first, then draft, open, closed, dropped;",
-"                                        programs by name, the record-less last",
 "  InquiryRecords.byAction(rows)      -> the rows by latest action, most recent",
-"                                        first, as order() sorts inside a status",
+"                                        first",
 "  InquiryRecords.acted(row)          -> the date byAction sorts the row by",
 "  InquiryRecords.statusRank(status)  -> a status's place in STATUS, unknown last",
 "  InquiryRecords.markOf(status)      { icon, cls, label }, a record's status as drawn",
@@ -67700,7 +67430,8 @@
 "",
 "A HIDDEN TARGET IS REVEALED BY ITS REGION. A hidden ancestor carrying",
 "data-at-open=\"<anchor>\" names the control that shows it, so a link into a",
-"closed tab opens the tab first. Regions open outermost first, each opener",
+"closed tab opens the tab first. A region laid out beyond the window's left",
+"or right edge, such as a closed sidebar, is opened the same way. Regions open outermost first, each opener",
 "clicked once, since a second click on a toggle closes what the first opened.",
 "A target that still resolves to nothing visible says so on screen: a miss",
 "is an answer to \"did this land\", and silence is not.",
@@ -68950,8 +68681,8 @@
 ["header",[
 "kits/map-deck.js: the Map's document reader (window.MapDeck).",
 "A list of files read one at a time in a swipe deck: what each slide shows,",
-"the reading it is in, the links that page within the deck, the menu of",
-"places a file opens in, and the proposals waiting on its wording.",
+"the reading it is in, the links that page within the deck, and the menu of",
+"places a file opens in.",
 "",
 "The Map's component takes these members as its own (map.js, mix), so `this`",
 "is the Map, or the part that called."
@@ -68961,111 +68692,6 @@
 "ref:path -> raw text",
 "One recursive tree per repository and ref, shared by every slide, so a",
 "rendered document links a name only where the repository has the file."
-],[],[]],
-
-["comment",[
-"WHAT EACH NOTE ON A CALL'S EDIT IS FOR (owner, 2026-10-20). `correct`",
-"changes what the text claims, the test doc-audit's WRONG uses;",
-"`clarify` keeps the claim and changes the wording, its WEAK. An edit",
-"carries one note or several, every one shown, corrections first. A",
-"`why` with no `notes` is one note of no kind."
-],[],[]],
-
-["comment","docs path -> { staged, items }: edits waiting on it (loadDocPending)",[],[]],
-
-["comment",[
-"EDITS WAITING ON A DOCUMENT, on its row (owner, 2026-10-04: \"see",
-"current doc proposals directly in the view, so they are simply",
-"there\"). From lib/kits/user-calls.js: the Text collection's proposals",
-"Dictate would stage on the file as it stands. Read after the registry and never in its",
-"way: no token is no markers, and a failed read is noted and made again on the next call."
-],[],[]],
-
-["comment",[
-"PROPOSALS ON THE PAGE (owner, 2026-10-07: \"a little label on a given",
-"paragraph, that says, hey, there's a proposal on this. Then the ability",
-"to click it and turn the thing into a change container\"). The row's",
-"badge counts what waits on a document; this puts each item on the",
-"paragraph it would change, in the reading deck. A label opens the",
-"paragraph in place as a kits/md-diff.js container (old, marked, new on",
-"one swipe), with the item's note and what can be done about it shown",
-"while it is selected."
-],[],[]],
-
-["comment",[
-"The proposal's kind as the call's: an edit corrects what the text",
-"claims and a tightening clarifies it (lib/kits/md-variants.js)."
-],[],[]],
-
-["comment",[
-"ACTED ON WHERE IT IS READ (owner, 2026-10-07, of the first cut's",
-"\"Review in Dictate\": \"this is perfectly capable of doing what I would",
-"want to do, and there's no reason why I would want to go off into some",
-"other place\"). A proposal is applied, rejected or commented on in the",
-"container itself. Apply commits the one block to main, guarded by the",
-"blob sha it read, and offers Undo; refresh-derived.yml restamps what",
-"the edit moves. Reject is a down vote, with an optional reason, in",
-"home's projects/text/reviews.jsonl, the file Text Lab's votes already",
-"write, and kits/user-calls.js and Dictate stop staging a rejected",
-"proposal."
-],[],[]],
-
-["comment","the small guide body, the size of the deck's own prose",[],[]],
-
-["comment","Claimed on open, so its note and actions are there without a second tap.",[],[]],
-
-["comment",[
-"ONLY WHAT IS PARTICULAR TO THIS ITEM (owner: \"we would only want",
-"something there if it's an actual custom note explaining the edit\").",
-"A call's question and its reason for this edit, a proposal's reason",
-"when its record carries one, and the comments left on it. No purpose",
-"definition. Who proposed it and on what basis is the signature pill's."
-],[],[]],
-
-["comment",[
-"What a basis URL names, as fields: a batch run's folder in home, a",
-"pull request, or a commit. `short` is what the signature pill shows."
-],[],[]],
-
-["comment",[
-"THE SIGNATURE (owner, 2026-10-07: \"another little pill on the bottom",
-"right ... the quad icon and a date\", where a tap opens \"structured",
-"data ... the date of the run and some specific parameters of it rather",
-"than just unstructured text\"). The proposer's mark and the run's date;",
-"the tip's fields are counted from the collection, never captioned."
-],[],[]],
-
-["comment","Text Lab at the version this view runs at, as growthUrl reaches its page.",[],[]],
-
-["comment",[
-"A panel-tip built on the body, since the deck's overlay sits above",
-"anything in the view's template; kits/panel-tip.js owns the ways out."
-],[],[]],
-
-["comment",[
-"The tip's fields. `stats` is undefined while the collection is read,",
-"null when it could not be, and otherwise TextCollection.bases' entry."
-],[],[]],
-
-["comment",[
-"One appended line per act, the row shape Text Lab writes. A write that",
-"races another re-reads and appends again rather than overwriting."
-],[],[]],
-
-["comment",[
-"The one block, swapped in the file as main holds it, committed with",
-"the sha that was read: a file that moved since is refused, never",
-"overwritten."
-],[],[]],
-
-["comment",[
-"Off the row badge, the deck's count and the paragraph's label once it",
-"is applied or rejected; back on after an Undo."
-],[],[]],
-
-["comment",[
-"The pending edits load after the registry and may land after the deck",
-"has drawn the open slide; label it then rather than on the next swipe."
 ],[],[]],
 
 ["comment",[
@@ -73770,6 +73396,11 @@
 ],[],[]],
 
 ["comment","A title carries no closing full stop; a question or an exclamation keeps its mark.",[],[]],
+
+["comment",[
+"The notes under each subject, oldest first. Grouped in one pass, since a",
+"search of every note for each one's replies held a page for half a second."
+],[],[]],
 
 ["comment","Notes about `about`, oldest first, each with its replies nested the same way.",[],[]],
 
@@ -81837,22 +81468,14 @@
 "topic name, the unit the inquiry's qualification and identity material",
 "counted. Minor asides are left out, as the Areas tab leaves them out. A",
 "topic's kind and area are its first stretch's; its pull requests are the",
-"union over its stretches; its day is its first stretch's.",
-"",
-"THE BUDGET DRS SPLIT IS A DRAFT, applied here and nowhere else. User",
-"call 8873f981-topics-drs-split asks the owner whether to adopt these",
-"eight sub-areas; adopting them means rows in web-tools-private's",
-"sessions/tools/topic-areas.csv, after which Gemini assigns them and this",
-"list retires. Until then a Budget DRS topic is placed by the first rule",
-"whose pattern its name matches, case-insensitive, copied from",
-"inquiries/materials/topics-view-b7jhda/budget_drs_split.py."
+"union over its stretches; its day is its first stretch's."
 ],[],[]],
 
 ["comment","Every row's topics as items, newest first. A row with no agenda gives none.",[],[]],
 
 ["comment",[
 "Areas by month: one row per area, largest first, with a count per month",
-"and per kind; Budget DRS carries its draft sub-areas as `subs`."
+"and per kind."
 ],[],[]],
 
 ["comment",[
@@ -86637,7 +86260,7 @@
 ["comment","[{t:'ctx'|'add'|'del', line}] | null",[],[]],
 
 ["comment",[
-"the two sides' text from the last runDiff",
+"the two sides' text",
 "and its alignment, for the patch",
 "Lines of context around each hunk, Patch view only. The kit takes the",
 "number, so this is a control rather than logic. Three is git's default",
@@ -86862,13 +86485,6 @@
 ],[],[]],
 
 ["comment",[
-"Line diff via kits/text-diff.js, which is patience diff, so no pair is",
-"refused; a block past its cap degrades to a replacement run and sets",
-"`lastWarning`, which the caller surfaces. Returns [{t:'ctx'|'add'|'del', line}]",
-"with full context, since the row set here IS the whole compare."
-],[],[]],
-
-["comment",[
 "One side's text: a local text item reads its held text, a ref reads",
 "from its origin. Reads the bundle's content cache first: it is keyed",
 "by itemKey and holds exactly this, so a diff over a stage whose bundle",
@@ -86878,7 +86494,7 @@
 
 ["comment",[
 "A change to the A/B selection makes the shown diff stale: its rows and",
-"stored text are from the last runDiff, but the",
+"stored text are from the last compare, but the",
 "copy actions label their header from the CURRENT selection, so a copy",
 "taken without re-running would name one side and carry another's text.",
 "Drop the shown diff on any such change; the copy buttons (x-show on",
@@ -86887,13 +86503,12 @@
 
 ["comment",[
 "ONE PAIR'S COMPARE, ANSWERED ON ITS OWN. No component field is read or",
-"written here, which is the whole point of splitting it out of runDiff.",
+"written here.",
 "",
 "The deck builds the active slide AND ITS TWO NEIGHBOURS, each a diff of",
 "a different pair. Anything in here writing diffA/diffB/diffRows lets",
-"the last builder win, which publishes a pair nobody is looking at,",
-"leaves a neighbour with no rows at all (its runDiff returns on",
-"`diffBusy`), and draws a third slide's heading over the first pair's",
+"the last builder win, which publishes a pair nobody is looking at",
+"and draws a third slide's heading over the first pair's",
 "rows. A STAGE OF TWO HIDES ALL OF IT, since readerPair clamps both",
 "slides onto 0,1: coverage for this needs three."
 ],[],[]],
@@ -86929,12 +86544,6 @@
 "diff. Recomputing would be deterministic and therefore agree, but it",
 "would also be a second place the patch could be built from, which is",
 "exactly what lifting the generator into the kit was for."
-],[],[]],
-
-["comment",[
-"The published pair's compare, run and published. Kept as the component's",
-"own verb for a caller that sets diffA/diffB and wants them resolved;",
-"the deck goes through _rDiff and publishes per slide instead."
 ],[],[]],
 
 ["comment",[
@@ -87692,11 +87301,6 @@
 ],[],[]],
 
 ["comment",[
-"Kept as the boolean it always was, since it is exported and reads better at",
-"a call site that only asks whether the thing is a grid."
-],[],[]],
-
-["comment",[
 "A `rows => rows` TRANSFORM, which is the transform workbench's own contract:",
 "the parameter is literally named `rows`, so this is specific rather than a",
 "general \"looks like JavaScript\" guess. Worth its own extension because",
@@ -87900,27 +87504,12 @@
 ],[],[]],
 
 ["comment",[
-"THE BUTTON'S PASTE, for every place no paste EVENT will ever fire. iOS",
-"Safari raises one only when an editable is focused, so on a phone the",
-"window listener the shell installs has no intake at all and a tap is the",
-"whole story; kits/io.js owns the read and its textarea fallback.",
-"",
-"Same fold as takePaste, different source: that one is handed a",
-"clipboardData by the platform, this one goes and asks. Reading the",
-"clipboard needs the tap's OWN user activation, so a caller must not await",
-"anything before this: io.js is preloaded at boot for exactly that reason,",
-"and this throws rather than lazily fetching it, since a lazy fetch here",
-"spends the gesture and the failure looks like a clipboard problem."
-],[],[]],
-
-["comment",[
-"THE SAME FOLD, HANDED THE FLAVORS RATHER THAN GOING FOR THEM. Split out of",
-"takeClipboard for the handoff (kits/stage-handoff.js): a",
-"paste taken on a page that is not the app arrives here after a navigation,",
-"as flavors parked in storage, with no clipboard left to read and no",
-"gesture to ride. Whatever decides what a pasted thing becomes has to be",
-"one thing for both routes, so the deciding half is this function and the",
-"reading half is the two lines above it.",
+"THE SAME FOLD, HANDED THE FLAVORS RATHER THAN A PASTE EVENT. The shell's",
+"Paste reads the clipboard itself (kits/shell-intake.js), and a paste taken on",
+"a page that is not the app arrives after a navigation, as flavors parked in",
+"storage (kits/stage-handoff.js), with no clipboard left to read and no",
+"gesture to ride. Whatever decides what a pasted thing becomes has to be one",
+"thing for every route.",
 "",
 "Blob flavors are lifted to File flavors first, since takeFile is what",
 "reads bytes and a File is what it takes; io.js hands over a Blob because",
@@ -88469,13 +88058,6 @@
 ],[],[]],
 
 ["comment",[
-"Never offer what is already on the stage under the same name, which",
-"is what makes pasting the same thing twice quiet rather than",
-"cumulative. The naming and the dedupe are the intake's, so a host",
-"recording an offer without the bench gets the same answer."
-],[],[]],
-
-["comment",[
 "── WHAT A PILL LOOKS LIKE INSIDE ────────────────────────────────────",
 "",
 "THE HOUSE HOVER CARD, not one of this component's own and not a daisyUI",
@@ -88618,14 +88200,6 @@
 ],[],[]],
 
 ["comment","the original it replaces gives the name up",[],[]],
-
-["comment",[
-"The deck reports position from its scroll handler, on the next frame.",
-"That is right for a swipe, where the position IS where the track came",
-"to rest, and wrong for a press, where the caller already knows the",
-"answer and the header would otherwise name the old file for a frame.",
-"So a press moves the state itself and the scroll handler confirms it."
-],[],[]],
 
 ["comment",[
 "A pick that is where you are is not a comparison, so the neighbour",
@@ -93813,9 +93387,6 @@
 ["header",[
 "kits/user-calls.js — what waits on the owner (window.UserCalls).",
 "",
-"Two queues. The Calls view reads the first; the second marks documents on the",
-"Map with the edits proposed for them.",
-"",
 "  USER CALLS: one decision a session needs from the owner, one file each in",
 "  web-tools-private user-calls/ (user-call/1, written by user-call.py). A",
 "  call is open while its status is open and no answer line has come back in",
@@ -93824,20 +93395,6 @@
 "  its files to user-calls/closed/ (user-call.py close), so the live folder",
 "  holds the calls still in play and the list reads that folder alone; a",
 "  closed call is read one at a time, by `get` or `readAt`, when asked for.",
-"",
-"  PROPOSED EDITS: the Text collection's proposals in mehrlander/home",
-"  (projects/text/proposals.jsonl), each a passage pair put forward for one",
-"  file. The collection keeps a proposal after it is applied (\"the file",
-"  either carries the new text or it does not\"), so what counts is what",
-"  Dictate's &proposed would stage on the file as it stands: its own matcher,",
-"  mdVariants.plan, run over each named file at main, counting the blocks",
-"  whose picked variant is proposed for that file. Raw rows overcount badly",
-"  (582 rows, 2026-10-04), and so does any looser match: a passage spanning",
-"  two blocks, or one found only inside a longer block, is never staged, so a",
-"  marker promising it would open on nothing. Those are kept apart, each with",
-"  the reason Dictate cannot stage it, so a view can say they exist rather",
-"  than leave a file silently short. The plan needs the collection's",
-"  passages (4.5MB), so this is read when a view asks, never at boot.",
 "",
 "  UserCalls.list({ token, fresh, kept })    -> every live user call (the top of",
 "                                               user-calls/, never closed/), newest",
@@ -93864,25 +93421,6 @@
 "  UserCalls.answersAt(gh, path, how)        -> the answer lines beside a call file; [] when",
 "                                               none is filed. Both throw when a read fails",
 "  UserCalls.closedPath(path)                -> user-calls/closed/<f> for user-calls/<f>",
-"  UserCalls.pendingEdits({ token, fresh })  -> Map 'owner/repo:path' ->",
-"                                               { file, staged, items, bases, unstaged, moot }",
-"                                               items: [{ from, to, author, purpose, kind, basis, gloss,",
-"                                                         fromId, toId, notes }]",
-"                                               gloss: the purpose's definition in purposes.csv",
-"                                               fromId, toId: the passage ids a review row names",
-"                                               notes: the comments reviews.jsonl holds on the pair",
-"                                               A proposal a reader voted down is not pending:",
-"                                               rejecting is what that vote records.",
-"                                               kind: mdVariants.kind(purpose), 'edit' | 'tighten'",
-"                                               unstaged: the file's other open proposals, which",
-"                                               Dictate cannot stage (mdVariants.unstaged) and a",
-"                                               person still could by hand: the items' fields,",
-"                                               less the ids and notes, plus `reason`",
-"                                               moot: the same for those whose text or file is",
-"                                               gone (reason 'gone' or 'file'), which no one",
-"                                               can act on; an applied one is left out.",
-"                                               A file that did not read is in the",
-"                                               Map's `unread`, [{ id, error }]",
 "  UserCalls.where(call)                     -> owner/repo[@ref]:path of a call",
 "  UserCalls.inquiryRecord(call)             -> { id, questions } the call's",
 "                                               `inquiry_record` names, or null",
@@ -93894,15 +93432,10 @@
 "                                               invalid or unreadable context",
 "  UserCalls.href(call)                      -> where a call is answered",
 "  UserCalls.sessionHref(call)               -> the session page that filed it",
-"  UserCalls.dictateHref({ file, proposed })",
-"                                            -> Dictate on a file, its",
-"                                               proposals staged;",
-"                                               `proposed` true stages all of",
-"                                               them, 'edit' or 'tighten' one kind",
 "",
 "Links are built at the version of web-tools the page runs at (the",
 "selection, GH.refFor), so a view opened from a branch hands the reader the",
-"branch's Dictate rather than main's. Both reads are cached for the page;",
+"branch's call page rather than main's. The list is cached for the page;",
 "`fresh` reads again. The calls' own files are also kept across loads in",
 "IndexedDB by blob sha (see list), so a fresh read costs the tree and the",
 "files that changed.",
@@ -93921,8 +93454,6 @@
 "An answers file's lines. One that does not parse may be the latest answer:",
 "left out, it would show an answered call as open."
 ],[],[]],
-
-["comment","The reasons no one can act on: the text a proposal changes, or its file, is gone.",[],[]],
 
 ["comment",[
 "'owner/repo@ref:path' and 'owner/repo:path' name the same document here:",
@@ -94009,25 +93540,6 @@
 ["comment",[
 "One call by id, as list shapes it: the live folder first, else closed/,",
 "fetched on demand only. Null when neither holds it."
-],[],[]],
-
-["comment","A file main no longer holds is a reason, not a failure.",[],[]],
-
-["comment",[
-"A rejection is a down vote in reviews.jsonl (Text Lab's and the",
-"Docs reader's), and it sticks: a proposal some reader voted down and",
-"none voted up is no longer waiting on anyone."
-],[],[]],
-
-["comment",[
-"Each staged block as the detail draws it: the file's block as it",
-"stands, the proposed text, and who proposed it on what basis."
-],[],[]],
-
-["comment",[
-"What Dictate cannot stage, so a file is never silently short: an",
-"applied pair and a rejected one have been answered, and are left out.",
-"One whose text or file is gone is moot, apart from the rest."
 ],[],[]],
 
 ["comment",[
@@ -111451,7 +110963,7 @@
 "    --out node/.preview/map-tables.png --full",
 "",
 "The sandbox blocks api.github.com, so the scenario serves the committed",
-"registry pair, docs/vocabularies.csv, docs/text-fields.csv, the hub's",
+"registry pair, docs/vocabularies.csv, the hub's",
 "declaration, its CSV census and the drawn marks through a stubbed GH.get.",
 "No token is set, so the view shows the hub's tables alone, which is what a",
 "tokenless reader sees.",
@@ -111465,7 +110977,7 @@
 "TABLES_ESTATE=<path to a budget-drs checkout> also serves budget-drs's column",
 "lineage as a declared data.columns registry, through a stubbed token and",
 "config cache, so the estate half draws."
-],["docs/vocabularies.csv","docs/text-fields.csv"],[]],
+],["docs/vocabularies.csv"],[]],
 
 ["comment",[
 "Pin one tip: the registry pair's key_primitive column, or that table",
@@ -112784,8 +112296,8 @@
 "",
 "REGISTRY=<dir> names the web-tools-private checkout (default: beside this",
 "one). TOPICS=<path> reads the rollup from that file, since it lives on the",
-"background branch. AREA=<name> picks an area or a draft sub-area, KIND=<key>",
-"a kind, MODE=<topics|threads|names|inquiries> the list on the right."
+"background branch. AREA=<name> picks an area, KIND=<key> a kind,",
+"MODE=<topics|threads|names|inquiries> the list on the right."
 ],[],[]]
 ]],
 ["node/render/scenarios/session-topics.mjs",[
@@ -113202,8 +112714,8 @@
 ["node/render/scenarios/stage-diff-review.mjs",[
 ["header",[
 "Drive the app's Stage → Diff lens into a rendered state for a pixel check:",
-"stage two local text items (a before/after edit, no token needed), switch to",
-"the Diff tab, run the diff. Shows the diff table plus the review-prompts panel."
+"stage two local text items (a before/after edit, no token needed), open",
+"the comparison. Shows the diff table plus the review-prompts panel."
 ],[],[]],
 
 ["comment","let auto-pair + watchers settle",[],[]],
@@ -114649,11 +114161,6 @@
 ["comment","Anything unmeasurable scans rather than guessing.",[],[]],
 
 ["comment",[
-"What the omission buys, through the fold that reads it: an entry that knew",
-"about a merged PR still knows after a pass whose index read failed."
-],[],[]],
-
-["comment",[
 "── An exact answer of \"no session\" stands ─────────────────────────────────",
 "",
 "#915 on 2026-10-07: gemini/repo-view-presentation was open, three commits",
@@ -115113,6 +114620,8 @@
 "microphone or draft to the next. The notes outlive the card, as they should."
 ],[],[]],
 
+["comment","The text the expand carries to the dictation page, caught at the handover.",[],[]],
+
 ["comment",[
 "A pointer let go over the page. The kit reads the selection 10 ms after, and",
 "a timer of the same length set later fires later, however busy the machine."
@@ -115285,15 +114794,6 @@
 ["comment","before it reads as a long press",[],[]],
 
 ["comment","And a change in the text puts it down too.",[],[]],
-
-["comment",[
-"The fab's selection offer turns the annotator on BECAUSE of a selection,",
-"so the kit has no stage when the call arrives; the passage travels as the",
-"Range the offer read, which is also what survives a platform that",
-"collapses the selection on the tap."
-],[],[]],
-
-["comment","A range inside the card's own UI is refused, as the live path refuses it.",[],[]],
 
 ["comment",[
 "── The expand's two rooms ──────────────────────────────────────────────────",
@@ -116041,8 +115541,6 @@
 "is still offered, from that note's own row."
 ],[],[]],
 
-["comment","Nothing on the row offers to narrow it, and nothing in the API does.",[],[]],
-
 ["comment",[
 "The report was written for the header's key and hardwired to it, which left",
 "the key on each row silent: the row calls copyNote, copyNote reported",
@@ -116397,8 +115895,7 @@
 "opens that page (inquiry new-badge-k5o3y2, question 7). It once also",
 "counted the FAB's headlines not yet acknowledged (newsWaiting), and the app",
 "opened the New page on its own while one waited (newsNotice), until",
-"2026-12-08, when the owner set both aside until walkthroughs exist. This",
-"holds them out."
+"2026-12-08, when the owner set both aside until walkthroughs exist."
 ],[],[]]
 ]],
 ["node/test/app-program-diagram-redirect.test.mjs",[
@@ -118077,12 +117574,6 @@
 ],[],[]],
 
 ["comment",[
-"The base travels with it. Without it fileReview falls back to 'main', a",
-"guess this page never had to make, and the deck would have to repeat the",
-"guess to keep the two diffs agreeing."
-],[],[]],
-
-["comment",[
 "── The row cap ─────────────────────────────────────────────────────────────",
 "",
 "The guide sits under this list, so the list's length is the guide's distance.",
@@ -118323,15 +117814,7 @@
 "guide's own section. Guide and Files went on 2026-08-31, because a switch",
 "between them was answering a question nobody had: they are not alternatives,",
 "and a tab made each one the cost of hiding the other. Both render now, and",
-"`pane` names what an ADDRESS asked for rather than what is visible.",
-"",
-"THE ORDER HAS MOVED TWICE, and each move was the reader's. Files led while",
-"the guide was the only prose on the page, on the reading that the list is",
-"what cannot be read anywhere else in one place. The guide led on 2026-09-06,",
-"because presenting the readable files meant the page opened on a document",
-"with no statement of what the branch was for. Files lead again from",
-"2026-09-07: the list is SHUT, so it costs a heading row rather than a screen,",
-"and the guide keeps the clip that made leading with it affordable."
+"`pane` names what an ADDRESS asked for rather than what is visible."
 ],[],[]],
 
 ["comment",[
@@ -119093,7 +118576,9 @@
 "decided, not landed",
 "one edit still open",
 "redrafted since"
-],[],[]]
+],[],[]],
+
+["comment","A card of the Inquiries view draws this one when the runner is slow enough.",[],[]]
 ]],
 ["node/test/card-pdf.mjs",[
 ["header",[
@@ -119278,16 +118763,9 @@
 "the chat, not about one sentence."
 ],[],[]],
 
-["comment","Every term must land somewhere.",[],[]],
+["comment","Every term must land somewhere, a lone one too.",[],[]],
 
-["comment","An empty query is not a filter.",[],[]],
-
-["comment",[
-"The honest limit, held as a test because a miss here reads exactly like a",
-"chat that does not exist. The snapshots hold the transcript; nothing in a",
-"browser reads them, and chat-histories tools/search_chats.py is where the",
-"exhaustive pass lives."
-],[],[]]
+["comment","An empty query is not a filter.",[],[]]
 ]],
 ["node/test/chat-render-ask-fill.mjs",[
 ["header",[
@@ -119799,12 +119277,6 @@
 ["comment",[
 "Published desktop assets contain the canonical kit verbatim. Audit source,",
 "excluding ignored build output, as the contract above requires."
-],[],[]],
-
-["comment",[
-"A fragment rather than the whole path, so a reformatted paste (the copies",
-"this replaced were split across lines three different ways) is still",
-"caught. Two rays is past coincidence."
 ],[],[]],
 
 ["comment",[
@@ -123777,9 +123249,7 @@
 "has not landed, however long it is."
 ],[],[]],
 
-["comment","The Docs view's held items are doc-release records (kits/doc-releases.js).",[],[]],
-
-["comment","c1: 2000 words on main; the widest row is 2000 plus a call's additions.",[],[]]
+["comment","The Docs view's held items are doc-release records (kits/doc-releases.js).",[],[]]
 ]],
 ["node/test/docs-held.test.mjs",[
 ["header",[
@@ -123904,11 +123374,9 @@
 "                an inline code span",
 "  reported      every other figure in a living doc's prose",
 "",
-"\"Living\" is docs.csv's status column, the genre the census read. A living",
-"doc can be exempted by name below; the one that was, docs/SNAGS.md, became",
-"the Lists view's Snag list on 2026-10-20 and left docs/ with its entries.",
-"Added 2026-10-07 with the six figures it found deleted."
-],["docs/docs.csv"],["chron/2026/09/2026-09-06-hand-typed-fact-census.md","docs/SNAGS.md"]],
+"\"Living\" is docs.csv's status column, the genre the census read. No doc is",
+"exempted by name. Added 2026-10-07 with the six figures it found deleted."
+],["docs/docs.csv"],["chron/2026/09/2026-09-06-hand-typed-fact-census.md"]],
 
 ["comment","[first line number, paragraph] for each blank-line block outside fences and frontmatter.",[],[]]
 ]],
@@ -125551,21 +125019,6 @@
 ],[],[]],
 
 ["comment",[
-"The hover is where everything the row has no room for goes, so it is checked",
-"for the things that are ONLY there: renames, removals and the line totals."
-],[],[]],
-
-["comment",[
-"An older cache knows a total and nothing else, so the hover says the total",
-"and stops rather than printing a split of zeroes."
-],[],[]],
-
-["comment",[
-"And the key is gone from the RUNNER too, rather than left as a branch that",
-"nothing dispatches."
-],[],[]],
-
-["comment",[
 "── the file card ───────────────────────────────────────────────────────────",
 "",
 "A panel over one of the row's two file pairs. It opens on the crawl's digest",
@@ -125707,11 +125160,6 @@
 "The cross-check is only a check if it saw something: an empty `placed`",
 "would pass the loop below without comparing anything, which is how a",
 "vacuous assertion ships."
-],[],[]],
-
-["comment",[
-"The failures pair opens THIS card, being a subset of these calls, so the",
-"number it stands for has to be stated here or that pair explains nothing."
 ],[],[]],
 
 ["comment",[
@@ -127317,16 +126765,6 @@
 ],[],[]],
 
 ["comment",[
-"There were TWO builders for this until 2026-08-27, and the (row, branch)",
-"one emitted '../branch.html'. That was a sibling path while the app lived",
-"at pages/show-repo/show-repo.html and has resolved to",
-"/web-tools/branch.html, a 404, since the 2026-08-16 move to app/. It had no",
-"caller left, so nothing failed and nothing said so; the test that covered",
-"it compared the broken string to itself. Deleted with its twin, and this is",
-"the claim that outlives both."
-],[],[]],
-
-["comment",[
 "The row shows the key the list is SORTED on. It showed a duration while",
 "ordering by last activity, so three rows could read 8h1m, 8h19m, 7h14m in",
 "that order and look wrong; the reader who reported it was reading the only",
@@ -127677,19 +127115,6 @@
 ["comment","must not throw",[],[]],
 
 ["comment",[
-"A row built by an older summarizer is stale against a NEW FIELD and its",
-"record's sha will never move again to say so, which is what stalePaths",
-"reads the version for."
-],[],[]],
-
-["comment","── The stamp of a pass that changes nothing ────────────────────────────────",[],[]],
-
-["comment",[
-"buildCache stamps generatedAt on every build. The stored file keeps the",
-"older stamp on purpose, and the State view is where last-BUILT is answered."
-],[],[]],
-
-["comment",[
 "── Linking a captured file ─────────────────────────────────────────────────",
 "A record stores \"<checkout>/<path>\" and names that checkout's branch, and",
 "nothing in the store knows the OWNER. The estate is the only place that does,",
@@ -127806,13 +127231,6 @@
 ["comment","The state is the LAST stretch's (RepoSessionsCache.topicList).",[],[]],
 
 ["comment","The card's route onward opens the session at the topic.",[],[]],
-
-["comment","Verify exact zero-gap abutting",[],[]],
-
-["comment",[
-"Topic 1 ends at 5/17*100 = 29.41176%",
-"Topic 2 starts at 5/17*100 = 29.41176%"
-],[],[]],
 
 ["comment",[
 "── A deep link that opened the swiper before the rollup was joined ─────────",
@@ -130585,12 +130003,6 @@
 ],[],[]],
 
 ["comment",[
-"The annotator is NOT blind: the slide is in this document, so a note",
-"lands on the thing being described. `viaToss && !subjectReached` used to",
-"say otherwise, which is the bug this flag exists to fix."
-],[],[]],
-
-["comment",[
 "And the fab fills in the app, since it recorded its own page before any",
 "subject arrived and the announcer should not have to know what it is",
 "inside of."
@@ -130652,13 +130064,6 @@
 "The picker the drawer mounts, asked for its repositories: its callback",
 "runs inside that proxy and has to reach the component all the same, with a",
 "component registered as `repo`, as the app has one."
-],[],[]],
-
-["comment",[
-"The first attempt at the fix above put backticks in a comment inside the",
-"template, which ends the JS string and took the whole component out with a",
-"SyntaxError at load. Cheap to assert, and it fails loudly rather than as a",
-"blank page."
 ],[],[]],
 
 ["comment",[
@@ -131488,7 +130893,7 @@
 ["comment",[
 "── Who bounds the card ─────────────────────────────────────────────────────",
 "",
-"A reading card normally bounds its own pane at 70vh and scrolls it, because",
+"A card in a list bounds its own pane at 70vh and scrolls it, because",
 "nothing above it has a height. `fill` is the host saying it does: a panel",
 "with a definite height and its own overflow. Both bounds at once is not",
 "belt-and-braces, it is a scrollbar the reader cannot reach, since 70vh is",
@@ -132609,9 +132014,9 @@
 ["header",[
 "gh-transfer.js — the cross-repo copy methods on GH.prototype, and in",
 "particular commitFiles, which lands a whole fileset as ONE commit through the",
-"Git Data API where copyTo makes one commit per file through the Contents API.",
+"Git Data API.",
 "",
-"getRaw, saveRaw, copyTo, createRef and createPull are here too. Each test runs the IIFE",
+"getRaw, createRef and createPull are here too. Each test runs the IIFE",
 "against a minimal GH stub that records every request, then reads that log to",
 "prove the call SEQUENCE, which is the whole of what a Git Data write is: a",
 "blob per file, one tree over the branch's current one, one commit, one ref",
@@ -133936,12 +133341,7 @@
 
 ["comment","Root IS a checkout; the store is a sibling.",[],[]],
 
-["comment","Root above the checkouts; the store is a child.",[],[]],
-
-["comment",[
-"invoke-default, topic-context, inquiry-pending, standing-sessions and standing-context also fire on compact, to",
-"give again what a compaction loses (their own tests hold that matcher)."
-],[],[]]
+["comment","Root above the checkouts; the store is a child.",[],[]]
 ]],
 ["node/test/jsdom-frames.test.mjs",[
 ["header",[
@@ -134109,8 +133509,8 @@
 ]],
 ["node/test/kits-register.test.mjs",[
 ["header",[
-"Smoke test: every kit loads as a plain script against a bare window and",
-"registers exactly the global its header promises — the gh.load contract.",
+"Smoke test: each kit listed here loads as a plain script against a bare window",
+"and registers exactly the global its header promises — the gh.load contract.",
 "(build.js is exercised by the build pipeline's verify-build instead: it",
 "expects the baked-in __REPO/ref context that node/build/ provides.)"
 ],[],[]],
@@ -134943,6 +134343,11 @@
 ["comment",[
 "An anchor the app has only through a component it mounts: a data-at in the",
 "Estate view's file and not in the app's page, whatever it is called today."
+],[],[]],
+
+["comment",[
+"Seven stored walkthroughs had one: a target under `show`, `sel` or `find`,",
+"so the reader got the note with nothing marked."
 ],[],[]],
 
 ["comment","docs/components.csv is written on main, so a branch's own component is not in it.",["docs/components.csv"],[]],
@@ -136293,9 +135698,9 @@
 ["comment","The Docs view's sections are drawn by the same markup (MAP_STRIP.DOCS).",[],[]],
 
 ["comment",[
-"The Injection tab shipped a blank glyph for want of this. blank-icons.py",
-"scans the file wholesale; this holds the array specifically, so a bad name",
-"fails beside the tab it belongs to."
+"The Injection tab shipped a blank glyph for want of this. Whether the font",
+"carries a name is blank-icons.test.mjs's to say, over the whole file; it",
+"reads only what is written as ph-*, so this holds the shape."
 ],[],[]],
 
 ["comment","Phosphor has no registry glyph, so the app draws that one as a mask.",[],[]],
@@ -136725,19 +136130,6 @@
 ],[],[]],
 
 ["comment",[
-"The text-field vocabulary joined onto a property name, so a column says which",
-"KIND of prose it holds. The assertion that matters is the one about aliases:",
-"text-vocabulary-conformance.test.mjs gates only the unclaimed class and",
-"passes an alias on purpose, so eighteen names here resolve through",
-"`instead_of` and every one of them conforms. A tab that rendered those as",
-"warnings would invent eighteen defects the gate deliberately does not raise."
-],[],[]],
-
-["comment","Sanctioned names resolve to themselves.",[],[]],
-
-["comment","An alias resolves to the kind it is an alias OF, and conforms.",[],[]],
-
-["comment",[
 "The membership split is the load-bearing one, and it is the example of a",
 "definition that lived in prose: the value alone does not say why only a",
 "computed set can carry a coverage gate."
@@ -136812,24 +136204,6 @@
 "The caller falls back to the source rendition on null, so a one-column or",
 "header-only file stays what it is."
 ],[],[]],
-
-["comment",[
-"Proposals on the page: the reading deck labels the paragraph each pending",
-"edit would change. A Text proposal names a whole block. Matched on rendered",
-"text, so the real marked renders both the document and the block."
-],[],[]],
-
-["comment","md-diff's renderer and its two kits are here as they are in md-diff.test.mjs.",[],[]],
-
-["comment","a container opens only on a connected paragraph",[],[]],
-
-["comment",[
-"Apply swaps one block in the file as main holds it and commits with the sha",
-"it read; a paragraph that is not there exactly once is refused, never",
-"overwritten."
-],[],[]],
-
-["comment","the write encodes through gh-api.js's GH.toBase64",[],[]],
 
 ["comment",[
 "The Scheduled tab says each schedule in the reader's own time, and a Lenovo",
@@ -138352,9 +137726,6 @@
 "  data source and share one row design. A page component may render every",
 "  route of one set, never part of a set.",
 "- Any other file renders at most one route.",
-"- REMAINDER lists files that broke the rule when it was revised, each with",
-"  the routes it served then. An entry may only shrink; when its file obeys",
-"  the rule, remove the entry.",
 "No line limit applies: the owner declined one on 2026-12-11."
 ],["docs/app-routes.csv"],[]],
 
@@ -138364,9 +137735,7 @@
 "waiting.js: one queue design; the docs route became two on 2026-12-24",
 "docs-held.js and held-doc.js: one row and one reader, held and as main holds it",
 "one activity source; Cards and Table over the same rows"
-],[],[]],
-
-["comment","Empty: estate.js renders the activity set, which the rule allows.",[],[]]
+],[],[]]
 ]],
 ["node/test/ops.test.mjs",[
 ["header",[
@@ -140423,8 +139792,8 @@
 ],["docs/upstream-skills.csv"],[]],
 
 ["comment",[
-"Skills a plugin skill may name because the platform supplies them, not this",
-"plugin. Each entry says where it comes from."
+"Skills a plugin skill may name because the platform or another repository",
+"supplies them, not this plugin. Each entry says where it comes from."
 ],[],[]],
 
 ["comment","A link to a folder or file at a ref: github.com/<owner>/<repo>/tree|blob/<ref>/<path>.",[],[]]
@@ -140511,8 +139880,8 @@
 "The vendored copies. The plugin ships the VENDORED docs below inside the",
 "default skill so loading them costs no fetch; docs/ is the",
 "authoritative and these are copies by design. They have drifted",
-"before and were resynced by hand (2b785b2), which is exactly the failure",
-"mode of an ungated copy."
+"before and were resynced by hand (2b785b2), so derived-artifacts.test.mjs",
+"holds them byte-identical."
 ],[],[]],
 
 ["comment",[
@@ -140858,6 +140227,10 @@
 "only when the ref update succeeds. Failure tests inspect that published",
 "state rather than accepting success because the expected API was called."
 ],[],[]],
+
+["comment","The kit is given no client here, so one it makes for itself is this one, and its write shows.",[],[]],
+
+["comment","a write nothing waits for has gone out by now",[],[]],
 
 ["comment",[
 "The two derived tables a workspace may declare (loads.csv and an",
@@ -143247,13 +142620,6 @@
 ],[],[]],
 
 ["comment",[
-"It used to fill a missing @ref with 'main'. That was the only place the",
-"copies disagreed, and it was the wrong answer for a repo whose default",
-"branch is named otherwise. The fallback moved to the link-building",
-"boundary (RepoAddress.ref, used by the viewer's fileUrls)."
-],[],[]],
-
-["comment",[
 "Array.from, not .map: the items come from the jsdom realm, and strict",
 "deepEqual compares prototypes."
 ],[],[]],
@@ -144617,8 +143983,8 @@
 ],[],[]],
 
 ["comment",[
-"Every kind that names a kit inlines its own row there, the way toss-render",
-"inlines TOSS_ROUTES: the registry declares, the code carries a copy so no",
+"Every kit that declares its kind on what it renders inlines that kind's row,",
+"the way toss-render inlines TOSS_ROUTES: the registry declares, the code carries a copy so no",
 "render path takes a fetch, and adding to one alone fails here."
 ],[],[]],
 
@@ -145391,11 +144757,6 @@
 ],[],[]],
 
 ["comment",[
-"TWO's turns are exactly two hours apart, which is not more than two: one",
-"stretch, headed at its first turn."
-],[],[]],
-
-["comment",[
 "The last exchange can grow without a new turn: replies land, `ended` is",
 "rewritten. The blob is the poller's own test, so it is this one's too."
 ],[],[]],
@@ -145911,14 +145272,6 @@
 "reported as a control per item for something a reader would not do from a",
 "list they came to read. The kit's pure `markdown()` is untouched; what went",
 "is any way to reach it from a row."
-],[],[]],
-
-["comment",[
-"It is the half both removals kept, and nothing in the estate calls it, so",
-"this is the only thing holding its contract. The role flags decide which",
-"turns come along and the render flags decide how much of each: emit() gives",
-"a tool turn a heading whatever the render flags say, falling back to",
-"\"(call only)\", so dropping a call is the SELECTION's job and not a flag's."
 ],[],[]],
 
 ["comment",[
@@ -146577,7 +145930,7 @@
 
 ["comment",[
 "The reader over that record, taken off the page when the case ends, and what",
-"it told its host: each query, and each count of matches."
+"it told its host: each query."
 ],[],[]],
 
 ["comment",[
@@ -146898,13 +146251,8 @@
 ["comment",[
 "Every other entry is an opening, because the card is a scan. This one is",
 "the thing being scanned for, so a cap on it was cutting the answer: the",
-"median reply runs 746 characters against the 600 it used to be cut at."
-],[],[]],
-
-["comment",[
-"The recorder caps prose at 8 KB a turn. Measured over the 233 replies on",
-"file 2026-08-27 the longest is 7,453 characters, nine are over 5,000 and",
-"none over 10,000, so removing the cap here does not remove the bound."
+"median reply runs 746 characters against the 600 it used to be cut at.",
+"The recorder caps prose at 8 KB a turn, so this is as long as one gets."
 ],[],[]],
 
 ["comment",[
@@ -146966,12 +146314,6 @@
 ["comment",[
 "90 asks and 90 answers, less the opener and the closing reply, which the",
 "row carries in `ask` and `reply` of its own."
-],[],[]],
-
-["comment",[
-"turnsPartial went with the cap. A field that is structurally always empty",
-"is a claim a reader has to learn to ignore, and `statesCut` (a real cap,",
-"STATES_KEPT) is the one that still means something."
 ],[],[]],
 
 ["comment",[
@@ -147327,15 +146669,9 @@
 
 ["comment",[
 "Three agents writing 4 KB each is exactly what a reader wants on screen,",
-"and for a structured fan-out the authored file IS the answer."
+"and for a structured fan-out the authored file IS the answer.",
+"Thirty other calls beside them change nothing: agents are what is counted."
 ],[],[]],
-
-["comment",[
-"Built per turn, before the runs are grouped, and that is the truer unit: a",
-"session that dispatched a hundred agents is one a reader scans throughout."
-],[],[]],
-
-["comment","It is the number of agents that decides, not of calls.",[],[]],
 
 ["comment",[
 "── The header's title, when the prompt arrived with attachments ─────────────",
@@ -147580,7 +146916,7 @@
 "    exercised the kit would pass while a copy of it sat in the shell.",
 "  * ONE budget. The shell's two constants and the kit's defaults are the same",
 "    numbers, or CI reads a different slice of records than the app does.",
-"  * COMPLETE means complete. The app marks the store unchanged only after a",
+"  * COMPLETE means complete. A caller may take the store as folded only after a",
 "    complete pass, so a capped pass has to say it was not one.",
 "  * PAST THE CAP is remembered. A record the fold reads and does not keep",
 "    used to read as new on every pass; with 125 of them against 120 reads a",
@@ -148348,11 +147684,6 @@
 ],[],[]],
 
 ["comment","The Repos grid is the Map's Estate › Repos subview since 2026-12-16.",[],[]],
-
-["comment",[
-"The pane draws session rows AND a branch tile under each, so arriving on it",
-"with a cold branch cache would draw current sessions over stale branches."
-],[],[]],
 
 ["comment","── What the page does ahead of the view, and after it ───────────────────",[],[]],
 
@@ -150644,7 +149975,7 @@
 
 ["comment",[
 "A GH stand-in: srcGh builds `new base.constructor(...)`, so the methods must",
-"live on the class. copyTo (refs), save/saveBytes (local bytes), get (reads)."
+"live on the class. getRaw (refs), save/saveBytes (local bytes), get (reads)."
 ],[],[]],
 
 ["comment",[
@@ -150686,7 +150017,7 @@
 "pathPicker, and its inline reader mounts a viewer, so all three must be",
 "registered before it mounts. kits/text-diff.js is the Diff lens's engine,",
 "shared with pages/diff-tool.html: it attaches window.textDiff, which the",
-"stager's diffLines requires."
+"comparison requires."
 ],[],[]],
 
 ["comment",[
@@ -150797,8 +150128,6 @@
 "A binary local file is a position like any other: it opens with a note",
 "instead of a viewer, so stepping past it never skips or dead-ends."
 ],[],[]],
-
-["comment","The ends hold.",[],[]],
 
 ["comment","---- folding dropped local files into the stage -------------------------",[],[]],
 
@@ -150995,7 +150324,7 @@
 "consumer, and it has to stay off ref items, whose path is their identity."
 ],[],[]],
 
-["comment","---- one deposit: refs via copyTo, local bytes via saveBytes/save --------",[],[]],
+["comment","---- one deposit: refs and local bytes in one commit ---------------------",[],[]],
 
 ["comment","first tap arms",[],[]],
 
@@ -151051,6 +150380,11 @@
 ["comment","...and tapping Search reads what is left, not what is already in hand.",[],[]],
 
 ["comment","A repo with no commits answers 409, and that one is empty.",[],[]],
+
+["comment",[
+"The first pair compared as the reader's Compare button compares it, and its",
+"slide's own answer: { rows, stat, ... }, or { error }."
+],[],[]],
 
 ["comment",[
 "Each side is the staged address, nothing more. The per-side ref override",
@@ -151348,11 +150682,6 @@
 ],[],[]],
 
 ["comment",[
-"Nothing armed, nothing to move: the arrows are the armed state's controls",
-"and a pair that needs a prior tap to mean anything is worse than none."
-],[],[]],
-
-["comment",[
 "Same defect and same fix as the annotator's composer: the listeners are on",
 "the SCROLL BOX, not on the painted span, because a span shrink-wraps to",
 "its text and the canvas below the last line belongs to the box. jsdom has",
@@ -151400,23 +150729,6 @@
 ],[],[]],
 
 ["comment","A registry's errands folder, plus the scripts run blocks name, for loadErrands.",[],[]],
-
-["comment",[
-"── The bench's Paste button, and what it says when it takes nothing ────────",
-"",
-"One question only: an empty clipboard must not be reported in the error",
-"colour. Tapping Paste before copying anything is the ordinary outcome, and",
-"red there reads as \"this button is broken\" rather than \"there was nothing to",
-"take\" (reported from a phone, 2026-08-19).",
-"",
-"The read is the real one: io.pasteItems is stubbed, and everything from",
-"takeClipboard down runs as it ships. That matters because pasteItems returns",
-"an empty list for BOTH a genuinely empty clipboard and a read the platform",
-"refused without throwing, which is why the message says what happened rather",
-"than guessing why."
-],[],[]],
-
-["comment","takeClipboard throws rather than lazily fetching the kit",[],[]],
 
 ["comment",[
 "── Standoff notes ──────────────────────────────────────────────────────────",
@@ -151603,12 +150915,6 @@
 "declares no verdicts is one-axis rather than invalid. Both halves are held",
 "here because both fail quietly, one by refusing every unit and one by",
 "accepting anything."
-],[],[]],
-
-["comment",[
-"The waiver, and it is deliberate: every annotation written before the second",
-"axis existed carries no `verdicts` block and no per-unit verdict, and holding",
-"those to a list they never declared would fail each of their units at once."
 ],[],[]],
 
 ["comment","── the boundary, and the partition it keeps ───────────────────────────────",[],[]],
@@ -152188,11 +151494,6 @@
 ],[],[]],
 
 ["comment","168h reaches the 30h and 40h events the 24h span excluded.",[],[]],
-
-["comment",[
-"\"1d\" reads as a rounding of something; \"24h\" is the span itself. And 168h",
-"states a week without communicating one."
-],[],[]],
 
 ["comment",[
 "The pair shipped with a tinted band marking the slice the 24h rail expands.",
@@ -155701,7 +155002,7 @@
 
 ["comment","one giant + many tiny stays finite and contained",[],[]],
 
-["comment","Traffic.fmtBytes' rule since 2026-10-24",[],[]],
+["comment","Traffic.fmtBytes' rule; an unknown size is drawn blank here.",[],[]],
 
 ["comment","── The shared renderer's pure parts: nested layout, hit-testing, breadcrumb ──",[],[]],
 
@@ -156577,16 +155878,9 @@
 ["header",[
 "What waits on the owner (lib/kits/user-calls.js). The fixture is a store",
 "with four live user calls (one answered, one closed, two open) and one",
-"moved to user-calls/closed/, home's Text collection with four proposals, and the",
-"document three of them name. Of those three, one is pending as Dictate",
-"would stage it (one block the file still holds), one spans two blocks and",
-"so is never staged, and one was applied long ago; the fourth names a file",
-"that cannot be read. What is under test: which calls are open, what counts",
-"as pending, what is kept beside it as unstageable or moot and why, the per-file",
-"fold, and the links."
+"moved to user-calls/closed/. What is under test: which calls are open, what",
+"a read fetches, and the links."
 ],[],[]],
-
-["comment","Stageable, but a reader voted it down in reviews.jsonl: rejected, so not pending.",[],[]],
 
 ["comment","A call closed and moved: user-call.py close puts its files in closed/.",[],[]],
 
@@ -158436,6 +157730,8 @@
 "puts one, as the viewer's meta. The buttons are found by the mode-controls",
 "slot in their row: the row's last child is now its location line."
 ],[],[]],
+
+["comment","The viewer has a line for the figures in each of two places and shows one.",[],[]],
 
 ["comment",[
 "A structure table is WIDE rather than long: Sheets is 3 rows across 15",
@@ -178720,6 +178016,11 @@
 ],[],[]],
 
 ["docstring","The steps a save is given: JSON from a file, or stdin for '-' or none.",[],[]],
+
+["comment",[
+"What a stored step may hold. The kit ignores any other key, so a target written",
+"as `show` drew the note with nothing marked, and the test passed it as a note."
+],[],[]],
 
 ["comment",[
 "A helper invoked by absolute path may belong to a different worktree.",

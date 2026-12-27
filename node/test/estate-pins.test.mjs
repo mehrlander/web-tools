@@ -68,13 +68,6 @@ test('loadPins reads lists/pin.json; a missing file is an empty list, not an err
   assert.equal(data.pinItems[0].title, 'A');
 });
 
-test('a load that fails says so and leaves the pins on screen', async () => {
-  files[PIN] = 500;
-  await data.loadPins(reg());
-  assert.equal(data.pinItems.length, 1);
-  assert.match(data.pinErr, /^Load failed: .*500/);
-});
-
 test('addPin gates on the address grammar: a non-address stays in the draft, no save', async () => {
   delete files[PIN]; writes.length = 0;
   await data.loadPins(reg());

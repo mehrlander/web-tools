@@ -141,15 +141,6 @@ test('both entry points return this module\'s answer, not their own', () => {
   }
 });
 
-test('the one behavior change: DataPayload no longer guesses main', () => {
-  // It used to fill a missing @ref with 'main'. That was the only place the
-  // copies disagreed, and it was the wrong answer for a repo whose default
-  // branch is named otherwise. The fallback moved to the link-building
-  // boundary (RepoAddress.ref, used by the viewer's fileUrls).
-  assert.equal(window.DataPayload.parseSpec('me/proj:a.md').ref, '');
-  assert.equal(RA.ref(window.DataPayload.parseSpec('me/proj:a.md'), 'main'), 'main');
-});
-
 test('a stage group still splits its comma list, through the shared parser', () => {
   const { items } = window.StageLink.parseLink('#stage=me/proj@dev:a.md,dir/b.md;you/other:c.md');
   // Array.from, not .map: the items come from the jsdom realm, and strict

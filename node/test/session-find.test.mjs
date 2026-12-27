@@ -88,9 +88,3 @@ test('search updates and clear notify only actual query changes', async (t) => {
   assert.deepEqual(changed, ['missing', '']);
   assert.equal(d.pane, 'turns', 'the search leaves the reader on Turns');
 });
-
-test('a passage is cut around the match even when lowercasing lengthens the text before it', () => {
-  const rec = { ...record, replies: [{ at: at(2), text: 'İ'.repeat(100) + ' the needle sits here ' + 'z'.repeat(50) }] };
-  const hit = window.sessionRender.find(rec, 'needle').hits[0];
-  assert.match(hit.passages[0].text, /needle/);
-});

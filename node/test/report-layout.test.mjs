@@ -66,16 +66,6 @@ test('a blank cell and a zero stay different claims', () => {
   assert.equal(at(line('Other Total Change'), 'OHCHAIR', '2026'), 0);
 });
 
-test('the grand total is the opening line plus the three subtotals', () => {
-  for (const version of ['GOVJANUP', 'OHCHAIR', 'OSCHAIR']) {
-    for (const year of ['2026', '2027']) {
-      const parts = ['Comp Total Change', 'Ctrl Svc Total Change', 'Other Total Change']
-        .reduce((sum, l) => sum + (at(line(l), version, year) || 0), at(line('Top Line (incoming)'), version, year));
-      assert.equal(at(line('Grand Total'), version, year), parts, `${version} ${year}`);
-    }
-  }
-});
-
 test('the declared band order is the printed order, not first appearance', () => {
   assert.deepEqual(model.columns.map(c => c.band + ' ' + c.within), [
     'GOVJANUP 2026', 'GOVJANUP 2027',

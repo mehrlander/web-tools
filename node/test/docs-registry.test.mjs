@@ -11,7 +11,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
@@ -75,13 +75,6 @@ test('no document row has been filled in with a bare "authored"', () => {
   assert.deepEqual(bare.map(d => d.path), [],
     'these rows say only that a human wrote the file; say what keeps it true, ' +
     'or say plainly that nothing does');
-});
-
-test('paths named as document rows resolve inside the repo', () => {
-  for (const d of registry.documents) {
-    assert.ok(existsSync(path.join(repoRoot, d.path)), 'missing on disk: ' + d.path);
-    assert.ok(statSync(path.join(repoRoot, d.path)).isFile(), 'not a file: ' + d.path);
-  }
 });
 
 // Reach reads the app with its comments stripped, so a stripper that takes

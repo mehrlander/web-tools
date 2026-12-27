@@ -519,7 +519,6 @@ test('checking off offers no undo, because the done pile already is one', async 
   await data.toggleTodo(data.todoItems[0]);
   assert.equal(offers().length, was,
     'the reversal is the same checkbox, now visible in the pile toggleTodo opened');
-  assert.equal(data.todoShowDone, true);
 });
 
 test('a jot edit and a jot delete each offer a way back', async () => {

@@ -1425,6 +1425,7 @@ test('a program declared outside web-tools-private is ignored with one console w
   const read = () => [...window.Programs.rows([stray('acme/one'), stray('acme/two'), stray(hub)]).map(p => p.key)];
   assert.deepEqual(read(), [hub + ':x']);
   assert.deepEqual([...new Set(names(at))], ['acme/one', 'acme/two']);
+  assert.ok(!names(0).includes(hub), 'web-tools-private, the one place they are read from, is never warned about');
   const said = problems.length;
   read();
   assert.equal(problems.length, said, 'nor again for either');
