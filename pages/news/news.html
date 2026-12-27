@@ -265,9 +265,11 @@
       // the commit on the required param per kind being present and non-empty.
       invalidRow(s) {
         const p = s.params || {}, blank = v => Array.isArray(v) ? !v.length : !String(v ?? '').trim();
-        if (blank(p[this.REQUIRED[s.kind]])) return true;
-        if ('scope' in p && blank(p.scope)) return true;
-        return s.kind === 'hn-query' && (p.min_points === '' || isNaN(Number(p.min_points ?? 0)));
+        // The words name the field at fault; '' when the row can be committed.
+        const key = this.REQUIRED[s.kind];
+        if (blank(p[key])) return key + ' is empty';
+        if ('scope' in p && blank(p.scope)) return 'scope is empty';
+        return s.kind === 'hn-query' && (p.min_points === '' || isNaN(Number(p.min_points ?? 0))) ? 'min_points is not a number' : '';
       },
       get invalid() { return this.changes.some(c => this.invalidRow(c.s)); },
 
@@ -516,7 +518,7 @@
             </template>
           </div>
           <p x-show="invalidRow(s)" class="text-xs text-error mt-2">
-            <i class="ph ph-warning"></i> <span x-text="REQUIRED[s.kind]"></span> is empty, or another field is not usable
+            <i class="ph ph-warning"></i> <span x-text="invalidRow(s)"></span>
           </p>
         </div>
       </article>
