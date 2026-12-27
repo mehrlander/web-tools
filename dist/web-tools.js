@@ -42795,7 +42795,7 @@ function registerMapTests() {\n\
                 <thead class=\"max-sm:sr-only text-sm text-base-content/75\"><tr><th class=\"font-medium py-1 pr-4\">Check</th><th class=\"font-medium py-1 pr-4\">Runs on</th><th class=\"font-medium py-1\">What follows</th></tr></thead>\n\
                 <template x-for=\"k in testRunsTable\" :key=\"k.value\">\n\
                   <tbody class=\"border-t border-base-300\">\n\
-                    <tr><th colspan=\"3\" class=\"pt-3 pb-1 font-semibold max-sm:block\"><span class=\"flex items-center gap-2\"><i class=\"ph text-lg\" :class=\"decidesIcon(k.value)\" aria-hidden=\"true\"></i><span x-text=\"k.value\"></span>\n\
+                    <tr><th colspan=\"3\" class=\"pt-3 pb-1 font-semibold max-sm:block\"><span class=\"flex flex-wrap items-center gap-x-2\"><i class=\"ph text-lg\" :class=\"decidesIcon(k.value)\" aria-hidden=\"true\"></i><span class=\"whitespace-nowrap\" x-text=\"k.value\"></span>\n\
                       <span class=\"font-normal text-sm tabular-nums text-base-content/75\" x-text=\"k.rows.length\"></span><span class=\"font-normal text-sm text-base-content/75\" x-text=\"testsReg.decides[k.value]?.gloss\"></span></span></th></tr>\n\
                     <template x-for=\"r in k.rows\" :key=\"r.repo + r.file + r.run + r.occasion\">\n\
                       <tr class=\"align-top max-sm:block max-sm:py-2\" data-check-run>\n\
