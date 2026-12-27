@@ -96,7 +96,7 @@ export function readPageBoot(repoRoot, pagePath) {
 export function buildGraph(repoRoot, pagePath) {
   const { isGhBooted, loads, defaultRef } = readPageBoot(repoRoot, pagePath);
   if (!isGhBooted) {
-    throw new Error(`${pagePath} has no loader boot block (lib/entry.js, lib/start.js or its own dist/ build) — not a gh.load page, nothing to build.`);
+    throw new Error(`${pagePath} has no loader boot block (lib/entry.js, lib/start.js or its own dist/ build): not a gh.load page, nothing to build.`);
   }
 
   const seeds = [...new Set([...IMPLICIT_SEED, ...loads])];
