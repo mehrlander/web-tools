@@ -58,6 +58,7 @@ test('a page without the marks is refused, and text that holds a closing script 
   assert.match(bare.stderr, /holds 0 AUDIT/);
   assert.equal(t.go('payload', 'doc.md', 'run', '--inject', 'page.html').status, 0);
   const js = /^<script>([^]*?)<\/script>/.exec(readFileSync(path.join(t.dir, 'page.html'), 'utf8'))[1];
+  // own way: the characters are what an HTML parser trips on, and no code runs differently for them
   assert.doesNotMatch(js, /<!--/);
   const window = {};
   vm.runInNewContext(js, { window });

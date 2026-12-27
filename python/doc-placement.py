@@ -40,8 +40,10 @@ BUCKETS = ["research", "docs", "readme", "contract", "skill", "content", "residu
 
 def tracked(root, pattern=None):
     args = ["git", "-C", root, "ls-files", "-z"] + ([pattern] if pattern else [])
-    out = subprocess.run(args, capture_output=True, text=True).stdout
-    return [f for f in out.split("\0") if f and not f.startswith("node_modules/")]
+    r = subprocess.run(args, capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(f"doc-placement: git could not list {root}: {r.stderr.strip()}")
+    return [f for f in r.stdout.split("\0") if f and not f.startswith("node_modules/")]
 
 
 def research(root):
@@ -94,7 +96,7 @@ def report(root, show_list):
     by_dir = Counter(os.path.dirname(f) or "." for f in res)
     print("        docs-shaped   beside it   directory")
     for d, count in by_dir.most_common(10):
-        here = [f for f in everything if os.path.dirname(f) == d]
+        here = [f for f in everything if (os.path.dirname(f) or ".") == d]
         other = sum(1 for f in here if not CAPS.match(os.path.basename(f)))
         print("        %9d %11d   %s" % (count, other, d or "."))
     rest = by_dir.most_common()[10:]

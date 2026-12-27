@@ -134,6 +134,7 @@ test('a second bundle with the same date and slug is refused unless --replace is
   try {
     const a = path.join(dir, 'a.md'), b = path.join(dir, 'b.md');
     writeFileSync(a, 'one\n'); writeFileSync(b, 'two\n');
+    // own way: init is this script's command, not git's
     const init = (...more) => run(['init', 'x', 's', '--title', 'First', '--entry', 'e.json', '--date', '2026-12-18', '--root', dir, ...more]);
     const diff = (...more) => run(['diff', a, b, '--slug', 'd', '--label', 'L', '--date', '2026-12-18', '--root', dir, ...more]);
     for (const make of [init, diff]) {
@@ -151,6 +152,7 @@ test('a second bundle with the same date and slug is refused unless --replace is
 });
 
 test('a date the calendar lacks is refused, and the day is the one in Los Angeles', () => {
+  // own way: init is this script's command, not git's
   const r = run(['init', 'x', 's', '--title', 'T', '--entry', 'e.json', '--date', '2026-02-30', '--root', tmpdir()]);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /invalid date/);

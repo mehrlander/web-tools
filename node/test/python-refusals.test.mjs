@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { py } from './python.mjs';
 import { put, scratch, scratchRepo } from './scratch-git.mjs';
 
 const run = (script, args, opts = {}) => spawnSync('python3', [path.join(repoRoot, 'python', script + '.py'), ...args],
@@ -64,4 +65,70 @@ test('text-carriers names an authored file it could not read, counts a supplied 
 test('every address this repository declares in .web-tools.json resolves', () => {
   const r = run('declared-paths', ['.', '--check']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+test('a scan pointed at a folder git cannot list, or that holds nothing to read, says so', () => {
+  const none = put(scratch(), { 'README.md': '[gone](gone.md)\n' });
+  const env = { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(none) };
+  refused(run('dead-links', [none, '--check'], { env }), 2, /git could not list/);
+  refused(run('doc-placement', [none], { env }), 1, /git could not list/);
+  refused(run('css-blocks', ['--root', none], { env }), 1, /git could not list/);
+  refused(run('duplicated-claims', [], { env, cwd: none }), 1, /not a git repository/);
+  refused(run('dead-opacity', ['--check'], { env, cwd: none }), 2, /none in 0 page/);
+  refused(run('blank-icons', ['--check', '--repo-root', repoRoot], { env, cwd: none }), 2, /read no files|no icon set/);
+  refused(run('bound-boolean-attrs', [], { env, cwd: none }), 2, /read no files/);
+  refused(run('embedded-prose', ['lib', 'nope']), 2, /no code file under nope/);
+  const listed = py('python/glossary-stats.py', `
+import contextlib, io
+def said(fn, *a):
+    try: fn(*a)
+    except SystemExit as e: return str(e)
+[said(m.corpus, m.Path(args)), said(lambda: list(load('python/dead-family.py').tracked(args)))]`, { args: none, env });
+  for (const s of listed) assert.match(String(s), /git could not list/);
+});
+
+test('a path that is not there is refused, unless it is a deleted page the baseline still lists', () => {
+  refused(run('bound-boolean-attrs', ['nope.html']), 2, /no such path: nope\.html/);
+  if (existsSync(path.join(repoRoot, 'node_modules/daisyui/daisyui.css'))) refused(run('dead-family', ['nope.html']), 2, /no such file: nope\.html/);
+  const dir = put(scratch(), { 'base.csv': 'path,declarations\ngone.html,3\n' });
+  const css = (...a) => run('css-blocks', ['--root', dir, '--baseline', path.join(dir, 'base.csv'), '--write', ...a]);
+  refused(css('nope.html'), 2, /no such file: nope\.html/);
+  assert.equal(css('gone.html').status, 0);
+  assert.equal(readFileSync(path.join(dir, 'base.csv'), 'utf8'), 'path,declarations\n');
+});
+
+test('embedded-prose holds its budget whatever it lists, and weighs no Python file', () => {
+  const words = 'one two three four five six seven eight nine ten '.repeat(6);
+  const { dir } = scratchRepo({ files: { 'a.js': `// ${words}\nlet a;\n`, 'b.py': `# ${words}\nn = 7 // 3\n` } });
+  assert.equal(run('embedded-prose', [dir, '--blocks', '--check', '40']).status, 1);
+  assert.equal(run('embedded-prose', [dir, '--blocks', '--check', '400']).status, 0);
+  const csv = run('embedded-prose', [dir, '--csv', '--weight']).stdout.trim().split(/\r?\n/).map(l => l.split(','));
+  const saved = Object.fromEntries(csv.slice(1).map(r => [r[0], +r[csv[0].indexOf('gz_saved')]]));
+  assert.ok(saved['a.js'] > 0);
+  assert.equal(saved['b.py'], 0);
+});
+
+test('doc-placement counts what stands beside a document at the top of the tree', () => {
+  const { dir } = scratchRepo({ files: { 'NOTES.md': 'x', 'a.csv': 'x', 'b.csv': 'x', 's/PLAN.md': 'x', 's/c.csv': 'x' } });
+  const out = run('doc-placement', [dir]).stdout;
+  assert.match(out, /1 +2 +\.$/m);
+  assert.match(out, /1 +1 +s$/m);
+});
+
+test('the vendored-copies check fails when git fails, or its list is gone', () => {
+  const cut = { cwd: repoRoot, env: { ...process.env, GIT_DIR: '/nonexistent' } };
+  refused(run('vendored-copies', ['--staged'], cut), 1, /git could not list what is staged/);
+  const [said] = py('python/vendored-copies.py', `
+m.LIST = m.Path('/nonexistent')
+try: m.copies(); got = ['']
+except SystemExit as e: got = [str(e)]
+got`);
+  assert.match(said, /is gone/);
+});
+
+test('a Markdown file that is not UTF-8 is named and not counted as scanned', () => {
+  const { dir } = scratchRepo({ files: { 'a.md': 'words\n', 'b.md': new Uint8Array([233, 10]) } });
+  const r = run('duplicated-claims', [], { cwd: dir });
+  assert.match(r.stderr, /b\.md could not be read/);
+  assert.match(r.stdout, /scan: 1 files scanned/);
 });

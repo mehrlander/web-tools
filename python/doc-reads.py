@@ -394,7 +394,8 @@ def shard_reader(store, ref):
     return read
 
 
-def records(store, ref):
+def records(store, ref, skipped):
+    """Every record at `ref`; the path of one that cannot be read goes on `skipped`."""
     paths = [p for p in git(store, 'ls-tree', '-r', '-z', '--name-only', ref, 'sessions').split('\0')
              if RECORD.match(p)]
     proc = subprocess.Popen([*GIT_PREFIX, '-C', store, 'cat-file', '--batch'],
@@ -415,6 +416,7 @@ def records(store, ref):
             rec = assemble(json.loads(body), shards)
         except (ValueError, ShardError) as e:
             print(f'skipped unreadable record {p}: {e}', file=sys.stderr)
+            skipped.append(p)
             continue
         yield rec
     proc.wait()
@@ -553,6 +555,7 @@ def main():
         ap.error('--repo is required')
     repos = [Repo(full, clone, a.branch) for full, clone in (x.split('=', 1) for x in a.repo)]
 
+    skipped = []
     past = kept_at(a.store, a.keep) if a.keep else {'sessions': {}, 'totals': []}
     if a.restore:
         old = json.loads(git(a.store, 'show', f'{a.restore}:{OUTPUT}'))
@@ -561,7 +564,7 @@ def main():
         names = list(dict.fromkeys([*(r for t in past['totals'] for r in t['repos']), *(r.full for r in repos)]))
     else:
         now = {}
-        for rec in records(a.store, a.ref):
+        for rec in records(a.store, a.ref, skipped):
             sid = rec.get('session_id') or rec.get('short')
             day = rec.get('day') or (rec.get('started') or '')[:10]
             if sid and day and sid not in now:
@@ -571,6 +574,8 @@ def main():
         sessions, gone = merge_sessions(now, past['sessions'], {r.full for r in repos})
         names = [r.full for r in repos]
     doc = output({r: next((x for x in repos if x.full == r), None) for r in names}, sessions, past['totals'], gone)
+    if skipped:
+        doc['skipped'] = len(skipped)
     with open(a.out, 'w') as f:
         json.dump(doc, f, separators=(',', ':'))
         f.write('\n')
@@ -585,6 +590,8 @@ def main():
         print(f'{full}: {sum(1 for v in rows.values() if v["opened"])} files opened, '
               f'{sum(1 for v in rows.values() if v["context"])} in context')
     print(f"{a.out}: {doc['sessions']} sessions, {doc['from']}..{doc['to']}")
+    if skipped:
+        print(f'{len(skipped)} record(s) could not be read and are left out')
 
 
 if __name__ == '__main__':

@@ -72,11 +72,13 @@ $REPO_NAME_REPO, then a directory beside ROOT. A bare $HOME is never consulted:
 it is the user's home directory, and reading it marks every link into a repo
 named "home" dead.
 """
+import argparse
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 try:
     from web_tools_workspace_paths import sibling_checkout as _workspace_sibling_checkout
@@ -201,6 +203,21 @@ def build_patterns(owner):
 GH_URL = RAW_URL = None  # set per run by scan(), which knows the owner
 
 
+def there(base, rel):
+    """Whether a link's path names a file: as written, or without its query and
+    percent codes, which GitHub reads as something other than the name."""
+    return (base / rel).exists() or (base / unquote(rel.split("?")[0])).exists()
+
+
+def markdown(root):
+    """Every tracked Markdown file. A folder git cannot list is not a clean one."""
+    r = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "*.md"], capture_output=True, text=True)
+    if r.returncode:
+        print(f"dead-links: git could not list {root}: {r.stderr.strip()}", file=sys.stderr)
+        sys.exit(2)
+    return [f for f in r.stdout.split("\0") if f]
+
+
 def classify(root, owner, src, target):
     """Return (class, verdict, detail), or None when the link is not ours to check."""
     path = target.strip("<>").split("#")[0]
@@ -213,7 +230,7 @@ def classify(root, owner, src, target):
         base = sibling_root(root, repo)
         if not base.exists():
             return ("github", "unverifiable", f"no {repo} checkout")
-        return ("github", "ok" if (base / rel).exists() else "dead", f"{repo}:{rel}")
+        return ("github", "ok" if there(base, rel) else "dead", f"{repo}:{rel}")
     if path.startswith("http"):
         return None
 
@@ -230,8 +247,8 @@ def classify(root, owner, src, target):
             pass
         if name and not sibling_root(root, name).exists():
             return ("cross-repo", "unverifiable", f"no {name} checkout")
-        return ("cross-repo", "ok" if resolved.exists() else "dead", path)
-    return ("internal", "ok" if resolved.exists() else "dead", path)
+        return ("cross-repo", "ok" if there(src.parent, path) else "dead", path)
+    return ("internal", "ok" if there(src.parent, path) else "dead", path)
 
 
 def load_captures(root, manifest):
@@ -281,8 +298,7 @@ def load_captures(root, manifest):
 def scan(root, owner, captures=None):
     global GH_URL, RAW_URL
     GH_URL, RAW_URL = build_patterns(owner)
-    files = [f for f in subprocess.run(["git", "-C", str(root), "ls-files", "-z", "*.md"],
-                                       capture_output=True, text=True).stdout.split("\0") if f]
+    files = markdown(root)
     findings = []
     for f in files:
         if captures and f in captures:
@@ -431,8 +447,7 @@ def url_at(text, offset, url):
 def scan_skills(root, owner, manifest, captures=None):
     in_web_tools = manifest is not None and manifest.parent.parent == root
     known = manifest_names(manifest) if manifest else None
-    files = [f for f in subprocess.run(["git", "-C", str(root), "ls-files", "-z", "*.md"],
-                                       capture_output=True, text=True).stdout.split("\0") if f]
+    files = markdown(root)
     findings = []
     for f in files:
         if captures and f in captures:
@@ -458,15 +473,19 @@ def scan_skills(root, owner, manifest, captures=None):
 
 
 def main(argv):
-    args = [a for a in argv if not a.startswith("--")]
-    flags = [a for a in argv if a.startswith("--")]
-    owner = next((f.split("=", 1)[1] for f in flags if f.startswith("--owner=")), "mehrlander")
-    check = "--check" in flags
-    only_cross = check or "--cross-repo" in flags
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("root", nargs="?", default=".")
+    ap.add_argument("--owner", default="mehrlander", metavar="NAME")
+    ap.add_argument("--captures", metavar="FILE")
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--cross-repo", action="store_true")
+    a = ap.parse_args(argv)
+    owner, check = a.owner, a.check
+    only_cross = check or a.cross_repo
 
-    root = Path(args[0] if args else ".").resolve()
+    root = Path(a.root).resolve()
     manifest = find_manifest(root)
-    capture_path = next((f.split("=", 1)[1] for f in flags if f.startswith("--captures=")), None)
+    capture_path = a.captures
     try:
         captures = load_captures(root, capture_path)
     except (ValueError, OSError) as error:

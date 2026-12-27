@@ -253,3 +253,36 @@ code, msg = tool('build', src, os.path.join(work, 'y.xlsm'))
 assert code != 0 and 'UserForm' in msg, msg
 `, published);
   });
+
+test('extract refuses a module name that leads out of the folder, before writing any', () => {
+  py(`
+import types
+good, bad = [types.SimpleNamespace(name=n, kind='standard', source=b'x') for n in ('modOk', '../out')]
+vp.load_project = lambda path: (None, types.SimpleNamespace(modules=[good, bad]))
+at = os.path.join(work, 'back')
+try:
+    vp.cmd_extract(types.SimpleNamespace(workbook='w.xlsm', dir=at))
+    raise AssertionError('not refused')
+except SystemExit as e:
+    assert 'nothing written' in str(e), e
+assert not os.path.exists(at) and not os.path.exists(os.path.join(work, 'out.bas'))
+`);
+});
+
+test('a sheet tag in single quotes is read, and one that names no part is said', () => {
+  py(`
+import contextlib, re
+build_sample()
+def changed(edit):
+    src, to = os.path.join(work, 'plain.xlsx'), os.path.join(work, 'odd.xlsx')
+    with zipfile.ZipFile(src) as a, zipfile.ZipFile(to, 'w') as b:
+        for n in a.namelist():
+            b.writestr(n, edit(a.read(n).decode()) if n == 'xl/workbook.xml' else a.read(n))
+    said = io.StringIO()
+    with contextlib.redirect_stderr(said):
+        return len(vp.Package(to).sheets), said.getvalue()
+assert changed(lambda t: t.replace('"', "'"))[0] == 2, changed(lambda t: t.replace('"', "'"))
+n, said = changed(lambda t: re.sub(r'(<sheet\\b[^>]*?r:id=)"[^"]*"', r'\\1"rIdNone"', t, count=1))
+assert n == 1 and 'names no part' in said, (n, said)
+`);
+});

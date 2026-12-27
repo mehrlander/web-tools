@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { py } from './python.mjs';
+import { scratch } from './scratch-git.mjs';
 
 // `files` are home's, `priv` web-tools-private's.
 function build(files, priv) {
@@ -132,19 +133,17 @@ test('the workflow publishes the index first and then fails on the count, printi
   const last = yml.slice(yml.lastIndexOf('- name:'));
   assert.ok(yml.indexOf('Publish the private snapshot') < yml.lastIndexOf('- name:'));
   const code = /<<'PY'\n([^]*?)\n +PY/.exec(last)[1].replace(/^ {10}/gm, '');
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'connected-web-'));
-  try {
-    const at = path.join(dir, 'private/state/connected-web');
-    mkdirSync(at, { recursive: true });
-    const check = unread => {
-      writeFileSync(path.join(at, 'summary.json'), JSON.stringify({ unread }));
-      return spawnSync('python3', ['-c', code], { cwd: dir, encoding: 'utf8' });
-    };
-    assert.equal(check(0).status, 0);
-    const red = check(2);
-    assert.equal(red.status, 1);
-    assert.equal(red.stderr.trim(), '2 record(s) could not be read and are left out of the index');
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  const dir = scratch('connected-web-');
+  const at = path.join(dir, 'private/state/connected-web');
+  mkdirSync(at, { recursive: true });
+  const check = unread => {
+    writeFileSync(path.join(at, 'summary.json'), JSON.stringify({ unread }));
+    return spawnSync('python3', ['-c', code], { cwd: dir, encoding: 'utf8' });
+  };
+  assert.equal(check(0).status, 0);
+  const red = check(2);
+  assert.equal(red.status, 1);
+  assert.equal(red.stderr.trim(), '2 record(s) could not be read and are left out of the index');
 });
 
 test('a branch with a slash resolves, a missing path on main does not borrow one, and a dated name is not a proposition', () => {
