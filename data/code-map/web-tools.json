@@ -337,7 +337,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 1237,
-   "bytes": 86677,
+   "bytes": 86741,
    "tests": 3,
    "boot": "prebuild"
   },
@@ -1862,17 +1862,17 @@
    "path": "lib/alpineComponents/map-lifetimes.js",
    "layer": "component",
    "family": "alpineComponents/map-lifetimes",
-   "lines": 423,
-   "bytes": 30646,
+   "lines": 469,
+   "bytes": 33885,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 27289,
-     "gz": 6335
+     "raw": 30124,
+     "gz": 6795
     },
     "lib": {
-     "raw": 27289,
-     "gz": 6335
+     "raw": 30124,
+     "gz": 6795
     }
    },
    "reads": [
@@ -5147,7 +5147,7 @@
    "layer": "kit",
    "family": "shared:none",
    "lines": 178,
-   "bytes": 9573,
+   "bytes": 9540,
    "tests": 1,
    "bundle": {
     "lib": {

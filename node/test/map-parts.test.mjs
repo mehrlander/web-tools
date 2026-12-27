@@ -16,6 +16,7 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 import { FRAME, PART_FILES } from './map-source.mjs';
+import { APP, unasked } from './part-facts.mjs';
 
 const INLINE = [
   'connections', 'links', 'coverage', 'estate', 'anatomy', 'lenovo', 'records',
@@ -37,6 +38,10 @@ test('MAP_PARTS parses, and names every part file', () => {
   const files = readdirSync(path.join(repoRoot, 'lib/alpineComponents')).filter(f => /^map-.*\.js$/.test(f)).map(f => 'lib/alpineComponents/' + f);
   assert.deepEqual(PARTS.map(p => p.file).sort(), files.sort());
   assert.deepEqual([...PART_FILES].sort(), files, 'and map-source.mjs reads the same table');
+});
+
+test('a kit a tab cannot do without is loaded by its own file, before it is used', () => {
+  assert.deepEqual(unasked([FRAME, ...PART_FILES], APP), []);
 });
 
 test('every Map address is drawn by one part, or by the frame while INLINE names it', () => {

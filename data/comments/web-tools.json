@@ -21554,6 +21554,13 @@
 ],[],[]],
 
 ["comment",[
+"One box of the nest: a layer, or a part of the session the events do not",
+"track (`boxes` entries without a `layer`), which keeps a neutral edge. On a",
+"narrow pane it is one line, name and `short` lifetime, so the picture",
+"fits one phone screen; what it holds is in the detail below."
+],[],[]],
+
+["comment",[
 "── Lifetimes ──────────────────────────────────────────────────",
 "The layers a web session runs on and what each event does to",
 "them, from docs/environment/lifetimes.json. A List and detail:",
@@ -21565,10 +21572,17 @@
 ],[],[]],
 
 ["comment",[
+"What sits inside what: a box per layer, inside the box of",
+"what holds it, each with its lifetime and its items. The",
+"edge takes the picked event's effect, as every mark on the",
+"tab does."
+],[],[]],
+
+["comment",[
 "The events, one line each. The dot columns are the",
 "layers, in the order the detail lists them; the head",
 "row names them. The trigger is the name's tip here and",
-"a line in the detail. The tab's opening diagram: a",
+"a line in the detail. A",
 "matrix of events by layers, unchanged on a phone."
 ],[],[]],
 
@@ -21617,6 +21631,8 @@
 "brought in from the right; a lane's bar counts only when no mark or",
 "arrow is lit, since it can run the whole week."
 ],[],[]],
+
+["comment","The nest's boxes, each layer's filled in from its own row and items.",[],[]],
 
 ["comment",[
 "The items a layer holds. Each carries one arrival, the icon before its",
@@ -66351,9 +66367,9 @@
 "at mount. Framework-free and DOM-only, like title-tip.js and swipe-deck.js;",
 "a page that wants Alpine state binds `@lineup:change.window`.",
 "",
-"The word: \"lineup\" names this form (lineup-form-r7993a, question 1).",
-"pages/inspection.html also calls a set of runs that took the same",
-"assignments a lineup; that page's word is the one to change.",
+"The word: \"lineup\" names this form alone (lineup-form-r7993a, question 1).",
+"Runs that took the same assignments, in pages/inspection.html, have shared",
+"assignments.",
 "",
 "With look.js loaded and no walkthrough in the address, the kit starts the",
 "panel folded, one step per option with the option's mark in place of a",
@@ -167650,8 +167666,8 @@
 "run's pictures as a deck, full size. A payload's shared input leads the list",
 "and the strip as a card of its own.",
 "",
-"As a lineup, where every run took the same assignments (its outputs share",
-"their ids across runs), a row of pills under the header picks one, whose",
+"With shared assignments, where every run took the same ones (its outputs",
+"share their ids across runs), a row of pills under the header picks one, whose",
 "question is the header's subtitle, and every card draws that assignment:",
 "tabs for its picture, sized to fit, its text as Markdown, and the run's",
 "input for it, over a footer with the output's flair, verdict and note. A",
@@ -167730,8 +167746,8 @@
 ],[],[]],
 
 ["comment",[
-"A lineup: as versions, every run holds the same outputs by id, each an",
-"assignment every run took. Named by its id, asked by its title."
+"Shared assignments: as versions, every run holds the same outputs by id,",
+"each an assignment every run took. Named by its id, asked by its title."
 ],[],[]],
 
 ["comment","The tags' one width, so every output's text starts at one edge (rule 15).",[],[]],
@@ -167757,7 +167773,7 @@
 "theme's own pale info and success do not. The icon's tip is its label."
 ],[],[]],
 
-["comment","The lineup's open assignment, from #asg= or the first.",[],[]],
+["comment","The open one of the shared assignments, from #asg= or the first.",[],[]],
 
 ["comment",[
 "A badge's colours: primary on the card's own output, as its tab and the",
@@ -167866,7 +167882,7 @@
 ["comment","A tab opens its pane at its top, in every card that shows the run.",[],[]],
 
 ["comment",[
-"── the lineup ──────────────────────────────────────────────────────────",
+"── shared assignments ──────────────────────────────────────────────────",
 "A text as Markdown, through the Guide Renderer, its HTML cleaned as a",
 "sketch's is; plain text where marked did not load."
 ],[],[]],
@@ -167879,7 +167895,7 @@
 ],[],[]],
 
 ["comment",[
-"A text lineup: every output is words, with no picture. Its versions",
+"Text assignments: every output is words, with no picture. Their versions",
 "(a 20- and a 50-word one, say) are tabs in each run's row, so one swipe",
 "walks every version of every run; by author, a run's card holds all of",
 "its versions in order instead."
@@ -167909,7 +167925,7 @@
 ],[],[]],
 
 ["comment",[
-"A text lineup's card: one version, or by author every version in order,",
+"A card of text assignments: one version, or by author every version in order,",
 "each over its note."
 ],[],[]],
 
@@ -167970,7 +167986,7 @@
 ],[],[]],
 
 ["comment",[
-"A text lineup's background, over the list behind its own button: the",
+"The background of text assignments, over the list behind its own button: the",
 "diagram, the roster (each name drops its writer's panel) and the prompt."
 ],[],[]],
 
@@ -167997,7 +168013,7 @@
 ],[],[]],
 
 ["comment",[
-"Every card showing a lineup drawn again, after a tab or an assignment",
+"Every card showing an assignment drawn again, after a tab or an assignment",
 "changed."
 ],[],[]],
 
@@ -168005,8 +168021,8 @@
 
 ["comment",[
 "Every run's pictures as one deck, run by run, at the one tapped, each",
-"over its words; over an open deck it is a level down. In a lineup, the",
-"open assignment's pictures alone."
+"over its words; over an open deck it is a level down. With shared assignments,",
+"the open assignment's pictures alone."
 ],[],[]],
 
 ["comment","A card already showing the run keeps its input where it was and glides.",[],[]],
@@ -168030,7 +168046,7 @@
 
 ["comment",[
 "── mount ───────────────────────────────────────────────────────────────",
-"A lineup's texts are Markdown; without marked they show as written."
+"An assignment's texts are Markdown; without marked they show as written."
 ],[],[]],
 
 ["comment",[
@@ -168045,7 +168061,7 @@
 
 ["comment",[
 "Versions show every output on the run's card: no tabs, no places.",
-"A text lineup's versions are tabs too, by version; by author, none."
+"The versions of text assignments are tabs too, by version; by author, none."
 ],[],[]],
 
 ["comment",[
@@ -168063,8 +168079,8 @@
 ],[],[]],
 
 ["comment",[
-"A lineup's card tabs sit in the head row, before the counter.",
-"A text lineup's head is its group's icon, the run and the version."
+"An assignment's card tabs sit in the head row, before the counter.",
+"For text assignments the head is its group's icon, the run and the version."
 ],[],[]],
 
 ["comment",[

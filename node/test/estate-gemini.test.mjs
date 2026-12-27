@@ -128,6 +128,15 @@ test('By area lists each area with its topics by kind, and a tap opens the Table
   assert.equal(window.__app.sessionTopicSpec, '');
 });
 
+test('on a phone every tab of a group shows the same thing, the open one included', () => {
+  for (const [what, at] of [['the Sessions tabs', 'session-tab-'], ['the Gemini order', 'gemini-order-']]) {
+    const words = Array.from(doc.querySelectorAll(`button[data-at^="${at}"] span[x-text]`), (s) => s.className);
+    assert.ok(words.length > 2, what);
+    assert.equal(new Set(words).size, 1, what);
+    assert.match(words[0], /\bhidden\b/, what);
+  }
+});
+
 test('the topic status chip on the Table names the status and who it waits on', async () => {
   const chip = () => [...doc.querySelectorAll('[data-title-tip^="Showing only sessions"]')].map(readerSees).join();
   window.__app.sessionTab = 'table';
