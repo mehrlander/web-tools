@@ -23,6 +23,7 @@ test('alpine-bundle loads pinned addresses, collapse first, in order without wai
   assert.match(urls[0], /^https:\/\/unpkg\.com\/@alpinejs\/collapse@\d+\.\d+\.\d+\//, 'collapse first, at an exact version');
   assert.match(urls[1], /^https:\/\/unpkg\.com\/alpinejs@\d+\.\d+\.\d+\//, 'Alpine second, at an exact version');
   assert.deepEqual(scripts.map(s => s.async), [false, false], 'async off keeps execution in insertion order');
+  assert.deepEqual(scripts.map(s => s.crossOrigin), ['anonymous', 'anonymous'], 'else an error thrown there reaches the page as "Script error." and nothing keeps it');
   assert.equal(inserted({}).length, 0, 'a page that has Alpine gets no second copy');
 });
 
@@ -43,7 +44,7 @@ test('a page drawn by Alpine says so when Alpine does not load, and any other pa
 test('the app shell preloads exactly the addresses the bundle inserts', () => {
   const urls = inserted().map(s => s.src);
   assert.ok(urls.length);
-  for (const u of urls) assert.ok(shell.includes(`<link rel="preload" as="script" href="${u}">`), 'no preload for ' + u);
+  for (const u of urls) assert.ok(shell.includes(`<link rel="preload" as="script" crossorigin href="${u}">`), 'no preload for ' + u);
 });
 
 test('the app shell preloads its bundle at the address it imports', () => {

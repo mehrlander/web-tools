@@ -7,8 +7,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { py } from './python.mjs';
@@ -164,4 +164,61 @@ test('queue groups open records by the actor their last Next: names, following "
   assert.deepEqual(rows['the owner'], [['owner-aaaaaa', 'the owner answers the call']]);
   assert.deepEqual(rows['Content standing session'], [['owner-aaaaaa', 'the Content standing session builds it']]);
   assert.deepEqual(rows['unnamed actor'], [['again-bbbbbb', 'session_01Abc drafts the change']]);
+});
+
+const run = (root, args, env = {}) => spawnSync('python3', [script, '--root', root, ...args], { encoding: 'utf8', env: { ...process.env, WEB_TOOLS_PROGRAMS: '', ...env } });
+const open = (root, id, log, extra = '') => writeFileSync(path.join(root, 'inquiries', `${id}.md`),
+  record(id, 'open', 'lead', '2026-12-01').replace(/- 2026-12-01: .*\n/, log + '\n') + extra);
+
+test('a step that opens with a role names its holder, whatever list declares it', () => {
+  const root = fixture();
+  const both = { programs: [{ name: 'code', label: 'Code', session: 'session_10Code' }, { name: 'budget-drs', label: 'DRS budget', session: 'session_11Drs' }],
+    standing: [{ name: 'feneon', label: 'Fénéon', session: 'session_12Fen' }, { name: 'bach', label: 'Bach', session: 'session_13Bach' }] };
+  writeFileSync(path.join(root, '.web-tools.json'), JSON.stringify(both));
+  open(root, 'fen-111111', '- 2026-12-01: Opened. Next: The Feneon standing session cuts it; the owner reads it.');
+  open(root, 'bach-222222', '- 2026-12-01: Opened. Next: the owner decides; then Bach files it.');
+  open(root, 'near-333333', '- 2026-12-01: Opened. Next: the owner reads what Bach filed.');
+  open(root, 'drs-444444', '- 2026-12-01: Opened. Next: the DRS budget standing session adds it.');
+  const named = (sid) => JSON.parse(at(root, '--json', 'pending', sid)).next.map((r) => r.id);
+  assert.deepEqual([named('cse_12Fen'), named('cse_13Bach')], [['fen-111111'], ['bach-222222']]);
+  const rows = JSON.parse(at(root, '--json', 'queue'));
+  assert.deepEqual(['Fénéon', 'Bach', 'DRS budget'].map((n) => rows[n + ' standing session']?.map(([id]) => id)), [['fen-111111'], ['bach-222222'], ['drs-444444']]);
+  assert.equal(rows['unnamed actor'], undefined);
+});
+
+test('an entry of several lines is read whole, and a date that is none is a problem, not the end of the report', () => {
+  const root = fixture();
+  open(root, 'long-111111', '- 2026-11-30: Opened. Next: the owner signs the old wording.\n- 2026-12-01: Moved on.\n  Next: the owner decides\n  proposition 15.');
+  open(root, 'when-222222', '- 2026-02-30: Opened. Next: the owner reads it.');
+  const { problems } = JSON.parse(at(root, '--json', 'state', '--offline', '--today', '2026-12-02'));
+  assert.deepEqual(problems, { 'when-222222': ['date: 2026-02-30 is not a date'] });
+  assert.ok(JSON.parse(at(root, '--json', 'queue'))['the owner'].some(([id, step]) => id === 'long-111111' && step === 'the owner decides proposition 15'));
+  assert.equal(py('skills/inquiries/inquiry_check.py', '[m.front_value(v) for v in args]', { args: ['"Is C# in?"', 'open  # since May', "it's #1"] }).join('|'), 'Is C# in?|open|it\'s');
+});
+
+test('where GitHub cannot be read, state says so and calls no branch gone', () => {
+  const root = fixture(), bin = scratch('gh-');
+  open(root, 'branch-111111', '- 2026-12-01: Opened. Next: the owner reads it.');
+  const f = path.join(root, 'inquiries', 'branch-111111.md');
+  writeFileSync(f, readFileSync(f, 'utf8').replace('status: open', 'status: open\nbranch: claude/a-thing'));
+  const gh = (said) => { writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\necho "${said}" >&2\nexit 1\n`); chmodSync(path.join(bin, 'gh'), 0o755);
+    return run(root, ['state', '--today', '2026-12-02'], { PATH: bin + path.delimiter + process.env.PATH }); };
+  const refused = gh('gh: Bad credentials (HTTP 401)');
+  assert.equal(refused.status, 0, refused.stderr);
+  assert.match(refused.stdout, /^2 open records, 0 with problems \(GitHub could not be read, so no pr or branch checks: gh: Bad credentials \(HTTP 401\)\)/);
+  assert.match(gh('gh: Branch not found (HTTP 404)').stdout, /branch: claude\/a-thing is not on GitHub/);
+  assert.match(py('skills/inquiries/inquiry_check.py', 'os.environ["PATH"] = "/none"\ntry: m.gh("x")\nexcept m.NoAnswer as e: said = str(e)\nsaid'), /no gh here/);
+});
+
+test('with no folder of records each command says so and exits 2, and mint says what it could not check', () => {
+  const root = scratch('no-inquiries-');
+  for (const args of [['related', 'caption'], ['state', '--offline'], ['queue'], ['pending', 'cse_01Lead']]) {
+    const r = run(root, args);
+    assert.deepEqual([r.status, r.stdout], [2, ''], args[0]);
+    assert.match(r.stderr, /no inquiry records under .*; attach web-tools-private or pass --root/);
+  }
+  const id = run(root, ['mint', 'a-thing']);
+  assert.equal(id.status, 0);
+  assert.match(id.stdout, /^a-thing-[a-z0-9]{6}\n$/);
+  assert.match(id.stderr, /compared with none/);
 });

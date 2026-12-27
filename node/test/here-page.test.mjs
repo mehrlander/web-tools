@@ -57,7 +57,9 @@ test('opened on the Page tab, the list is the page\'s storage, read through the 
   assert.ok(data.lsRows.every(r => r.owner === null), 'web-tools owner labels are not claimed for another site\'s keys');
   assert.deepEqual(plain(data.dbs.map(d => [d.name, d.stores.map(s => s.name + ':' + s.count)])), [['shop', ['items:1']]]);
   assert.deepEqual(plain(data.items.map(it => it.id)), ['ls:cart', 'ls:theme', 'idb:shop/items']);
-  assert.match(data.storageLine, /^shop\.example/);
+  assert.equal(data.storageLine, 'shop.example', 'where the browser does not say whether it keeps the storage, the site is named');
+  data.persisted = false;
+  assert.equal(data.storageLine, 'Not persistent');
 });
 
 test('a card asks the page for its value or its records', async () => {
@@ -127,6 +129,17 @@ test('every database web-tools names has its line in the list of owners', () => 
   assert.deepEqual([...named].filter((n) => !owned.includes("'" + n + "'")), []);
 });
 
+test('a key heads under the file that writes it, not the one that reads it', () => {
+  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/here-view.js'), 'utf8').split('const LS_OWNERS = ')[1].split('];')[0] + ']';
+  // own way: a table inside the component, held against the files it names
+  const owners = new Function('APP', 'KIT', 'COMP', 'return ' + src)('app/index.html', 'lib/kits/', 'lib/alpineComponents/');
+  const text = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
+  for (const [re, , f] of owners) assert.match(text(f), /localStorage\??\.setItem\(|dragSplitter\(/, f + ' writes no key, for ' + re);
+  const writes = (key) => owners.find(([re]) => re.test(key))[2];
+  assert.deepEqual(['wt:defaultFilesAt:4', 'findPill:map', 'wt:recentSeen', 'wt-user-call-list-h', 'fab:ring', 'wt:fab-bottom-height:wide', 'wt:configWatermarks'].map(writes),
+    ['lib/kits/estate-sessions.js', 'lib/alpineComponents/find-pill.js', 'lib/kits/fab-new.js', 'lib/alpineComponents/user-call-form.js', 'lib/kits/fab-ring.js', 'lib/kits/fab-floor.js', 'lib/kits/shell-crawls.js']);
+});
+
 test('with no page on the line the tab says how to get one, and lists nothing', async () => {
   const link = window.__courier;
   delete window.__courier;
@@ -157,8 +170,10 @@ test('a page whose policy refuses the reader says so, and the list claims nothin
 test('backHref resolves both in-app queries and sibling pages under pages/', () => {
   window.__app.hereNext = '?view=map&tab=skills';
   assert.equal(data.backHref, '/catalog?view=map&tab=skills');
+  assert.equal(data.nextName, 'Map › Skills', 'the way back is named, not spelled as an address');
   window.__app.hereNext = 'pages/toss-render.html#gh=mehrlander/home@main:index.html';
   assert.equal(data.backHref, '../pages/toss-render.html#gh=mehrlander/home@main:index.html');
+  assert.equal(data.nextName, 'Toss render');
   window.__app.hereNext = '';
 });
 

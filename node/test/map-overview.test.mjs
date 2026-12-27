@@ -155,6 +155,15 @@ test('a tile of the tree says how its tab meets a diagram, opens the tab, and br
   await tap('estate', /^\S+ No diagram .*Open \S+$/);
   tile('group:docs').click();
   assert.deepEqual(went, ['kits', 'context documents']);
+  // A view outside the Map has a tile too, so the tiles add to the gallery.
+  const others = m.part.diagramsTree.tree.children.at(-1);
+  assert.equal(others.title + ': ' + others.children.map((l) => l.key + ' ' + l.count).join(), 'Other views: view:sessions 1');
+  // Its tone is its own, and the legend counts every tile once.
+  const states = [...m.el.querySelectorAll('[data-at="diagram-map-diagrams-tree"] [data-state]')].map((e) => [e.dataset.state, +e.textContent]);
+  assert.deepEqual(states.at(-1), ['view', 1]);
+  assert.equal(states.reduce((n, s) => n + s[1], 0), m.part.diagramsTree.tree.children.flatMap((g) => g.children).length);
+  assert.equal(others.children[0].tone, 'plain');
+  await tap('view:sessions', /Runs Its card$/);
   m.done();
 });
 
