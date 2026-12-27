@@ -96,8 +96,10 @@ const MAP_UNDECLARED = [
   'watch', 'public', 'names',
 ];
 
-// The Map's tab files, from its own table of them: the route's files name most.
-const MAP_FILES = [...read('lib/alpineComponents/map.js').matchAll(/\{ file: '(alpineComponents\/map-[\w-]+\.js)', data:/g)].map(m => 'lib/' + m[1]);
+// The file that draws each Map tab, from map.js's own table (MAP_PARTS). The
+// route's files leave some of them out.
+const MAP_FILE = Object.fromEntries([...read('lib/alpineComponents/map.js').matchAll(/\{ file: '(alpineComponents\/map-[\w-]+\.js)', data: '\w+', tabs: \[([^\]]*)\]/g)]
+  .flatMap(m => [...m[2].matchAll(/'([\w-]+)'/g)].map(t => [t[1], 'lib/' + m[1]])));
 
 // The map of this tree: the committed one is written on main only.
 const MAP = JSON.parse(spawnSync(process.execPath, ['node/build/code-map.mjs', '--print'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1 << 28 }).stdout);
@@ -155,7 +157,7 @@ test('every declaration names a route, sits in its code and is well formed', () 
     }
     const route = ROUTES.find(r => r.id === d.id);
     assert.ok(route, `${d.file} declares a model for ${d.id}, which docs/app-routes.csv does not list`);
-    assert.ok(d.file === SHELL || route.files.includes(d.file) || HOSTS[d.id] === d.file || (d.id === 'map' && d.part && MAP_FILES.includes(d.file)),
+    assert.ok(d.file === SHELL || route.files.includes(d.file) || HOSTS[d.id] === d.file || (d.id === 'map' && d.part && Object.values(MAP_FILE).includes(d.file)),
       `${d.id}: declared in ${d.file}, which is neither the shell nor one of the route's files`);
     wellFormed(d);
   }
@@ -195,8 +197,7 @@ test('every Map tab is declared once, by its own file or by the Context view tha
     assert.equal(at.length, 1, `map/${t}: ${at.length ? at.join(' and ') : 'no model declared; declare one in its file or add it to MAP_UNDECLARED'}`);
   }
   for (const t of [...own.map(x => x.tab), ...MAP_UNDECLARED]) assert.ok(tabs.includes(t), `${t} is no address of docs/map-tabs.csv`);
-  // The file a tab is declared in is the one that draws it.
-  for (const x of own) assert.match(stripModels(read(x.file)), new RegExp(`mapTab ?=== ?'${x.tab}'`), `${x.file} declares ${x.tab} and does not draw it`);
+  for (const x of own) assert.equal(x.file, MAP_FILE[x.tab], `map/${x.tab} is declared in a file that does not draw it`);
 });
 
 test('a declared file source with a fixed path matches the code the view reaches', () => {
