@@ -779,8 +779,8 @@ document.addEventListener('alpine:init', () => {
       <button type="button" class="btn btn-xs join-item" :class="o === 'v' ? 'btn-neutral' : 'btn-ghost'" @click="setO('v')" aria-label="Lanes down"><i class="ph ph-columns text-sm"></i></button>
     </nav>
         <span x-show="passes" class="badge badge-ghost gap-1 min-w-[4ch]"><i class="ph ph-arrow-u-up-left"></i><span x-text="passes"></span></span>
-        <!-- Not over both versions: the cards then number each version's steps, and this counts the merged list. -->
-        <span x-show="!both" class="min-w-[7ch] text-right" x-text="(cur + 1) + ' / ' + n"></span>
+        <!-- Not over both versions, merged or compared: the cards then number each version's steps, and this counts the merged list. -->
+        <span x-show="!both && !cmp" class="min-w-[7ch] text-right" x-text="(cur + 1) + ' / ' + n"></span>
       </span>
     </div>
     <nav x-show="variants.length > 1" aria-label="Version" class="flex flex-wrap items-center gap-x-1 sm:gap-x-2 gap-y-1 text-xs min-w-0">
