@@ -105,7 +105,7 @@ agent,,skills/agents/feynman.md,Feynman,,plugin
 agent,,skills/agents/sortal-critic.md,Sortal critic,,plugin
 dir,,skills,Plugin source,"the portable plugin's source tree: every skill it carries and the hook bundle, also served as static files that load-skill fetches",plugin
 script,,skills/inquiries/inquiry_check.py,inquiry_check.py,rank inquiry records related to a question and list where open records disagree with GitHub; ships inside the plugin,plugin
-script,,skills/in-flight/in-flight.py,in-flight.py,classify a branch estate into live / merged / unrelated / undecidable and reconcile tracker claims against it; ships inside the plugin,plugin
+script,,skills/in-flight/in-flight.py,in-flight.py,classify a branch estate into live / merged / unrelated / undecidable and reconcile the branches open inquiry records name against it; ships inside the plugin,plugin
 script,,python/sunset-scan.py,sunset-scan.py,,on-demand
 script,,python/unclaimed-code.py,unclaimed-code.py,,on-demand
 script,,python/doc-placement.py,doc-placement.py,,on-demand
