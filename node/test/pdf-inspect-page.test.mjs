@@ -96,6 +96,10 @@ test('a table cell and its text on the page mark each other', async () => {
   assert.equal(p.self.tableCell({ x1: 1, x2: 3, base: 4 }), '2,1');
   p.self.markCell(2, 1);
   assert.equal(p.marked[0].row, 2);
+  p.run(`S.items = []; window.pdf = { stream: { split: () => [] } }`);
+  p.self.splitOn = true;
+  p.self.readTable(1);
+  assert.equal(p.self.at, '', 'another reading leaves no cell marked');
 });
 
 test('a column\'s hue is no layer\'s, so one colour means one thing', () => {

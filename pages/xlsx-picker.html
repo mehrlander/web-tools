@@ -58,8 +58,9 @@
         <i class="ph ph-arrow-clockwise" x-show="busy !== 'rebuilding'"></i>
         <span x-text="busy === 'rebuilding' ? 'Rebuilding' : 'Rebuild'"></span>
       </button>
-      <!-- There from the start, so that its size arriving moves nothing. -->
-      <button class="btn btn-sm btn-success min-w-32" :disabled="!result" @click="save()">
+      <!-- There before its result, so that its size arriving moves nothing. An
+           empty phone page leaves it out, since it would take a second row. -->
+      <button class="btn btn-sm btn-success min-w-32" :class="!plan && 'max-sm:hidden'" :disabled="!result" @click="save()">
         <i class="ph ph-download-simple"></i> <span x-text="'.' + suffix"></span>
         <span class="font-mono font-normal opacity-80" x-text="result ? kb(result.bytes.length) : ''"></span>
       </button>
@@ -129,7 +130,7 @@
         <!-- what a writer cannot model, offered as real options because the
              kit grafts the source's own bytes back in -->
         <div x-show="available.length || refused.length" class="flex flex-col gap-2">
-          <span class="font-semibold">Carry over</span>
+          <span class="font-semibold">Carry over from the original</span>
           <ul class="menu bg-base-100 rounded-box p-1 gap-0.5">
             <template x-for="g in available" :key="g.id">
               <li>

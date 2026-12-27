@@ -1350,6 +1350,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   // table by construction and says nothing. Scoped to the ruled area, the two
   // readings are actually answerable against each other.
   readTable(n) {
+    this.clearProbe();   // its cell and its mark are the last reading's
     this.agree = this.lattice = false; this.differ = new Set(); this.tableInfo = '';
     if (this.splitOn) {
       S.split = window.pdf.stream.split(S.items, this.splits);

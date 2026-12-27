@@ -233,7 +233,7 @@ button:disabled { color: var(--muted); opacity: .5; cursor: default; }
 
 <header class="bar">
   <h1>Word Select</h1>
-  <span class="stat" id="stat">Tap, or hold and drag</span>
+  <span class="stat" id="stat">Tap a word, or hold and drag</span>
   <button id="copy" disabled>Copy</button>
   <button id="clear" disabled>Clear</button>
 </header>
@@ -405,7 +405,7 @@ function paintStat() {
     if (i === 0 || owner[i - 1] !== owner[i]) spans++;
   }
   statEl.textContent = n === 0
-    ? 'Tap, or hold and drag'
+    ? 'Tap a word, or hold and drag'
     : `${n} word${n === 1 ? '' : 's'} in ${spans} span${spans === 1 ? '' : 's'}`;
   copyBtn.disabled = clearBtn.disabled = ranges.length === 0;
 }
