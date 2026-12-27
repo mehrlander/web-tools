@@ -48292,13 +48292,14 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
  \n\
  \n\
-\n\
- \n\
  \n\
 \n\
  \n\
+ \n\
 \n\
  \n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -48359,7 +48360,6 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
   const STATE = {\n\
     done: { icon: 'ph-check-circle', cls: 'text-emerald-600' },\n\
     pending: { icon: 'ph-circle-dashed', cls: 'text-amber-600' },\n\
-    clash: { icon: 'ph-warning', cls: 'text-amber-600' },\n\
     off: { icon: 'ph-minus-circle', cls: 'text-base-content/40' },\n\
   };\n\
   const FLAIRS = [\n\
@@ -48373,9 +48373,6 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     { key: 'session', icon: 'ph-chat-circle', label: 'Sessions' },\n\
     { key: 'history', icon: 'ph-clock-counter-clockwise', label: 'History' },\n\
   ];\n\
-\n\
-  const samePassage = (a, b) => typeof a === 'string' && typeof b === 'string' && Math.min(a.length, b.length) > 20 && (a.includes(b) || b.includes(a));\n\
-\n\
 \n\
 \n\
   const docName = (path) => {\n\
@@ -48461,14 +48458,11 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
     get tool() { const t = this.totals; return this.held.length ? window.WordCounts?.tool({ removed: t.removed, added: t.added, isNew: this.held.some((d) => d.r.new) }) : null; },\n\
  \n\
- \n\
- \n\
+\n\
     get standing() {\n\
       const of = (list, one, many) => (list.length === 1 ? one(list[0]) : window.plural(list.length, many));\n\
       const out = this.items.filter((x) => x.kindKey === 'needs' && x.state !== 'done' && x.state);\n\
       if (out.length) return { icon: STATE.pending.icon, text: 'Waits on ' + of(out, (x) => x.ref || x.title, 'change'), go: () => { this.pane = 'needs'; } };\n\
-      const clash = this.items.filter((x) => x.state === 'clash');\n\
-      if (clash.length) return { icon: STATE.clash.icon, text: 'Overlaps ' + of(clash, (x) => [x.glyph, x.kind.replace(/\\D+/, '')].filter(Boolean).join(' '), 'proposition'), go: () => this.toClash() };\n\
       return { icon: '', text: '' };\n\
     },\n\
     get docs() { return this.items.filter((x) => x.doc); },\n\
@@ -48476,21 +48470,10 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       return FLAIRS.map((f) => {\n\
         const list = this.items.filter((x) => x.kindKey === f.key);\n\
         return { ...f, list, n: f.key === 'history' ? this.history.length + this.quotes.length : list.length,\n\
-                 warn: list.some((x) => x.state === 'clash' || (f.key === 'needs' && x.state === 'pending')) };\n\
+                 warn: f.key === 'needs' && list.some((x) => x.state === 'pending') };\n\
       }).filter((f) => f.n);\n\
     },\n\
     get panel() { return this.flairs.find((f) => f.key === this.pane); },\n\
-\n\
-    toClash() {\n\
-      const doc = this.docs.find((x) => x.doc.edits.some((e) => this.rivals(x.doc, e).length));\n\
-      if (!doc) return;\n\
-      this._sw?.pick(doc.id);\n\
-      setTimeout(() => {\n\
-        const at = this._root?.querySelector('[data-card=\"' + doc.id + '\"] [data-part=rival]');\n\
-        at?.scrollIntoView({ block: 'center' });\n\
-        if (at && !at.querySelector('[data-part=rival-text]')) at.querySelector('button')?.click();\n\
-      }, 120);\n\
-    },\n\
     shortDate(s) { return String(s || '').slice(0, 10); },\n\
     statusTone() {\n\
       return { open: { pill: 'badge-info badge-soft text-base-content' }, released: { pill: 'badge-success badge-soft' }, dropped: { pill: 'badge-ghost' } }[this.m?.status] || { pill: 'badge-ghost' };\n\
@@ -48721,16 +48704,12 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         const a = window.RepoAddress.parse(String(r.file || '')) || {}, d = mine.get(a.repo + ':' + a.path);\n\
         const landed = r.status !== 'held' && /^released/i.test(r.closed?.decision || '');\n\
         if (!d || !(r.status === 'held' || landed)) continue;\n\
-        const x = by.get(id) || { id, at: '', open: false, same: [], paths: [], edits: [] };\n\
+        const x = by.get(id) || { id, at: '', open: false, paths: [] };\n\
         x.open ||= r.status === 'held'; x.at = [x.at, r.closed?.at || r.created || ''].sort().at(-1);\n\
         x.paths.push(a.path);\n\
-        if (r.status === 'held') {\n\
-          if (d.edits.some((e) => (r.edits || []).some((o) => samePassage(e.from, o.from)))) x.same.push(a.path);\n\
-          x.edits.push({ path: a.path, repo: a.repo, r, edits: window.WordCounts.edits(r).map((e) => ({ ...e, diff: diffHtml(e.from, e.to) })) });\n\
-        }\n\
         by.set(id, x);\n\
       }\n\
-      const all = [...by.values()].sort((a, b) => !!b.same.length - !!a.same.length || b.open - a.open || b.at.localeCompare(a.at));\n\
+      const all = [...by.values()].sort((a, b) => b.open - a.open || b.at.localeCompare(a.at));\n\
       return [...all.filter((x) => x.open), ...all.filter((x) => !x.open).slice(0, 4)];\n\
     },\n\
  \n\
@@ -48778,7 +48757,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       for (const ref of this.pullRefs(m)) add('pr', prRow(...ref));\n\
       for (const b of seen) if (!['inquiry', 'user-call'].includes(b.k)) add('ref', { id: 'ref:' + b.s, icon: 'ph-file-text', title: b.l || b.s.replace(/^[\\w.-]+:/, ''), kind: 'Mentioned in', href: b.u, sub: b.c || b.s });\n\
       for (const s of m.sessions || []) add('session', { id: 'ses:' + s, icon: 'ph-chat-circle', title: this.near.titles[s] || s, kind: 'Session', href: window.RepoAddress.session(s) });\n\
-      for (const x of this.neighbors(m)) add('props', propRow(x.id, { put: { sub: [...new Set(x.paths)].map((p) => docName(p).title).join(', '), holds: x.edits, ...(x.same.length ? { state: 'clash', tip: 'Overlaps' } : {}) } }));\n\
+      for (const x of this.neighbors(m)) add('props', propRow(x.id, { put: { sub: [...new Set(x.paths)].map((p) => docName(p).title).join(', ') } }));\n\
 \n\
       return out;\n\
     },\n\
@@ -48787,11 +48766,6 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       const got = new Map(), text = [m.why, ...this.held.map((d) => [d.r.why, d.r.about, d.r.pr].flat().join(' '))].join(' ');\n\
       for (const x of text.matchAll(/(?:([\\w.-]+)\\/)?\\b([a-z][\\w.-]*)#(\\d+)\\b/g)) got.set(x[2] + '#' + x[3], [(x[1] || STORE.split('/')[0]) + '/' + x[2], x[3]]);\n\
       return [...got.values()].slice(0, 6);\n\
-    },\n\
-\n\
-    rivals(d, e) {\n\
-      return this.items.filter((x) => x.state === 'clash').flatMap((x) => x.holds.filter((h) => h.repo === d.repo && h.path === d.path)\n\
-        .flatMap((h) => h.edits.filter((o) => samePassage(e.from, o.from)).map((o) => ({ x, h, e: o }))));\n\
     },\n\
     relist(m = this.m) {\n\
       if (!m) return;\n\
@@ -48824,13 +48798,12 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     },\n\
     listHtml() {\n\
       return this.docs.map((x) => {\n\
-        const d = x.doc, clash = d.edits.some((e) => this.rivals(d, e).length), decided = !this.pending(d).length;\n\
+        const d = x.doc, decided = !this.pending(d).length;\n\
         return '<div data-item=\"' + esc(x.id) + '\" data-part=\"doc\" role=\"option\" tabindex=\"-1\" class=\"flex cursor-pointer items-center gap-2 border-b border-base-200 px-4 py-2 last:border-0 hover:bg-base-200/60 aria-selected:bg-primary/10\">'\n\
           + '<span class=\"inline-flex shrink-0 text-base\" role=\"img\" aria-label=\"' + esc(d.repo) + '\">' + this.repoMark(d.repo) + '</span>'\n\
           + '<span class=\"flex min-w-0 flex-1 items-baseline gap-2\"><span class=\"min-w-0 truncate text-base\">' + esc(x.title) + '</span>'\n\
           + (x.dir ? '<span class=\"min-w-0 shrink-[3] truncate text-sm text-base-content/50\">' + esc(x.dir) + '</span>' : '') + '</span>'\n\
           + (d.r.new ? '<span class=\"badge badge-ghost badge-sm shrink-0\">new</span>' : '')\n\
-          + (clash ? '<i class=\"ph ' + STATE.clash.icon + ' ' + STATE.clash.cls + ' shrink-0 text-base\" role=\"img\" aria-label=\"Overlaps another proposition\" data-title-tip=\"Overlaps another proposition\"></i>' : '')\n\
           + (decided ? '<i class=\"ph ph-gavel shrink-0 text-base text-emerald-600\" role=\"img\" aria-label=\"Decided\" data-title-tip=\"Decided\"></i>' : '')\n\
           + '<span class=\"shrink-0 font-mono text-xs tabular-nums\" aria-label=\"Words removed and added\"><span class=\"text-error\">−' + d.removed + '</span> <span class=\"text-success\">+' + d.added + '</span></span></div>';\n\
       }).join('');\n\
@@ -48849,22 +48822,6 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           + (s ? '<span class=\"inline-flex shrink-0 items-center gap-1 text-sm leading-6 ' + s.cls + '\"><i class=\"ph ' + s.icon + ' text-base\"></i>' + esc(String(x.tip).toLowerCase()) + '</span>' : '') + '</span>'\n\
           + (x.sub ? '<span class=\"mt-0.5 line-clamp-2 break-words text-sm leading-5 text-base-content/60\">' + esc(x.sub) + '</span>' : '') + '</' + tag + '>';\n\
       }).join('');\n\
-    },\n\
- \n\
- \n\
-    rivalLine({ x, h, e }) {\n\
-      const box = document.createElement('div');\n\
-      box.dataset.part = 'rival'; box.className = 'mt-2 rounded-box bg-amber-50 px-3 py-2 text-base';\n\
-      box.innerHTML = '<div class=\"flex items-center gap-1.5 text-amber-900\"><span>Also edited by</span><a href=\"' + esc(x.href) + '\" target=\"_blank\" rel=\"noopener\" class=\"min-w-0 flex-1 cursor-pointer hover:underline\" data-title-tip=\"' + esc(x.title) + '\">' + esc([x.glyph, x.kind.replace(/\\D+/, '')].filter(Boolean).join(' ')) + '</a>'\n\
-        + '<button type=\"button\" class=\"btn btn-xs shrink-0 cursor-pointer\" aria-expanded=\"false\">Compare</button></div>';\n\
-      const b = box.querySelector('button');\n\
-      b.addEventListener('click', () => {\n\
-        const old = box.querySelector('[data-part=rival-text]');\n\
-        if (old) old.remove();\n\
-        else { const el = document.createElement('div'); el.dataset.part = 'rival-text'; el.className = 'mt-2 min-w-0 leading-7 break-words'; box.append(el); this.drawEdit(el, h, e); }\n\
-        b.textContent = old ? 'Compare' : 'Hide'; b.setAttribute('aria-expanded', String(!old));\n\
-      });\n\
-      return box;\n\
     },\n\
     cardLinks(x) {\n\
       return [[x.doc.href, 'ph-list-checks', 'Decide edit by edit in the Props view'], [x.href, 'ph-github-logo', 'The document on GitHub']].map(([href, icon, tip]) => {\n\
@@ -48888,7 +48845,6 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         li.innerHTML = (d.edits.length > 1 || e.state ? '<div class=\"flex items-baseline gap-2 font-mono text-xs tabular-nums text-base-content/60\"><span class=\"font-semibold\">' + e.edit + '</span><span class=\"text-error\">−' + e.removed + '</span><span class=\"text-success\">+' + e.added + '</span>'\n\
           + (e.state ? '<span class=\"badge badge-sm border ' + (e.state === 'confirmed' ? 'badge-success badge-soft' : 'badge-ghost') + '\">' + esc(e.state) + '</span>' : '') + '</div>' : '')\n\
           + '<div class=\"mt-0.5 min-w-0 text-base leading-7 break-words\" data-part=\"edit-text\"></div>';\n\
-        for (const v of this.rivals(d, e)) li.append(this.rivalLine(v));\n\
         ol.append(li);\n\
       }\n\
       el.replaceChildren(box);\n\
