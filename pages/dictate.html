@@ -192,15 +192,13 @@
     SAVE TO GITHUB as the first row, so committing is one destination among
     the places the edit can go rather than a button of its own.
 
-    SAVE WRITES WITH THE SHA IT LOADED, AND NOTHING ELSE. It does not go
-    through GH.prototype.save, whose recovery answers a 409 by fetching the
-    current sha and writing again: right for the estate's own JSON, and a
-    silent overwrite of somebody else's edit here. A conflict is reported, the
-    buffer stays, and Reload is the way back to what GitHub holds.
+    SAVE WRITES WITH THE SHA IT LOADED, AND NOTHING ELSE (putFile), so a file
+    somebody else has changed since is refused, never written over.
 
-    THE DRAFT IS KEYED TO THE FILE and carries the sha it was begun from, so an
-    interrupted edit reopens in the file it belongs to, and a save of it still
-    conflicts if the file moved in the meantime.
+    THE DRAFT IS KEYED TO THE FILE and carries the sha it was begun from. Where
+    the file has moved by the next arrival, the edit is put onto the newer copy
+    (bringOnto) and the page says so; where both changed the same lines it is
+    left as it was, and saving it is still refused.
 
     NOTHING STARTS LISTENING ON ARRIVAL. The remembered grant opens a blank
     page into the microphone, which is what a blank page is for; a document is
@@ -506,10 +504,36 @@
   const PROPOSED = !!FILE && q.has('proposed');
   const PROPOSED_KIND = PROPOSED ? (q.get('proposed') || '') : '';
 
-  // Base64 of UTF-8, through gh-api.js's chunked encoder: a spread of a whole
-  // document's bytes into String.fromCharCode overruns the argument limit
-  // somewhere past 100 KB.
-  const b64 = (s) => window.GH.toBase64(s);
+  // THE PAGE WORKS IN LF, whatever the file's lines end with: a text field turns
+  // CRLF into LF as it is typed in, which rewrote every line of such a file. What
+  // is written goes back to the file's own ends (`asFile`).
+  const lf = (s) => String(s).replace(/\r\n/g, '\n');
+  const isCrlf = (s) => (s.match(/\r\n/g) || []).length * 2 > (s.match(/\n/g) || []).length;
+
+  // Two edits of one text as one text, by lines (D is jsdiff). A change both made
+  // is made once; null where they changed the same or touching lines differently.
+  const mergeLines = (D, was, mine, theirs) => {
+    const lines = (s) => s.split(/(?<=\n)/), base = lines(was);
+    const changes = (to) => {
+      const out = [];
+      let at = 0, c = null;
+      for (const p of D.diffArrays(base, lines(to))) {
+        if (!p.added && !p.removed) { at += p.count; c = null; continue; }
+        if (!c) out.push(c = { a: at, b: at, put: '' });
+        if (p.removed) c.b = at += p.count; else c.put += p.value.join('');
+      }
+      return out;
+    };
+    const same = (x) => (y) => x.a === y.a && x.b === y.b && x.put === y.put;
+    const a = changes(mine), b = changes(theirs);
+    let out = '', at = 0, last = -1;
+    for (const c of [...a, ...b.filter((x) => !a.some(same(x)))].sort((x, y) => x.a - y.a)) {
+      if (c.a <= last) return null;
+      out += base.slice(at, c.a).join('') + c.put;
+      at = last = c.b;
+    }
+    return out + base.slice(at).join('');
+  };
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('dictate', () => ({
@@ -564,11 +588,24 @@
       // words written now would go when it arrives, so the mic and the keys wait.
       get waiting() { return !!FILE && (this.fileLoading || this.fileBase === null); },
       unkept: false,            // the browser refused to store what is on the page
+      // The file's copy on GitHub is newer than the one the edit was begun from:
+      // 'brought' onto it, left 'apart' from it, or a save 'refused' for it.
+      moved: '',
+      proposals: '',            // ?proposed= showed none: 'held' behind an edit, or why they did not read
+      crlf: false,
       // WHAT STAYS TRUE UNTIL SOMEBODY ACTS ON IT, a line each above the text. A
       // toast is gone in seconds, and the page behind it then looks sound.
       get standing() {
         const out = [];
         if (this.unkept) out.push({ key: 'unkept', say: 'These words are not kept on this device: the browser refused to store them. Copy or send them before you leave.' });
+        const changed = 'The file changed on GitHub after you began this edit';
+        if (this.moved === 'brought') out.push({ key: 'moved', say: changed + ', and your edit is now on the new copy. Look it over before you save.', act: 'OK', run: () => { this.moved = ''; } });
+        if (this.moved === 'apart') out.push({ key: 'moved', say: changed + ', where you edited it too, so this cannot be saved over it. Copy what you need, then clear all edits for the new copy.' });
+        if (this.moved === 'refused') out.push({ key: 'moved', say: changed + ', so nothing was saved.' + (this.unkept ? '' : ' Reload the page to bring your edit onto the new copy.'),
+          ...(!this.unkept && { act: 'Reload', run: () => location.reload() }) });
+        if (this.proposals === 'held') out.push({ key: 'proposals', say: 'Your unsaved edit is shown. Clear all edits to see the proposals.' });
+        else if (this.proposals) out.push({ key: 'proposals', say: 'The proposals for this file could not be read: ' + this.proposals + '.',
+          ...(!this.dirty && { act: 'Try again', run: () => this.clearEdits() }) });
         if (this.unread) out.push({ key: 'notes', say: 'Your notes on this file are kept on this device and cannot be shown now.', act: 'Try again', run: () => this.showNotes() });
         return out;
       },
@@ -961,26 +998,31 @@
           this.unread = Array.isArray(held?.notes) && held.notes.length ? { notes: held.notes, base: held.base } : null;
           this.notes = [];
           if (this.unread) await this.recordKits();
-          this.fileBase = res.text; this.baseSha = res.sha;
+          const now = lf(res.text), begun = held?.sha || res.sha;
+          let edit = !fresh && typeof held?.text === 'string' ? lf(held.text) : null, moved = '';
+          if (edit !== null && edit !== now && begun !== res.sha) {
+            const both = await this.bringOnto(gh2, begun, edit, now);
+            moved = both === null ? 'apart' : 'brought';
+            edit = both ?? edit;
+          }
+          const keep = edit !== null && edit !== now;
+          this.moved = keep ? moved : '';
+          this.crlf = isCrlf(res.text);
+          this.fileBase = now; this.baseSha = res.sha;
           this.placeNotes();
-          const keep = !fresh && held && typeof held.text === 'string' && held.text !== res.text;
           // After Clear all edits one Undo reaches the edit, so only the first
           // text is the opening one.
           const put = (text) => { first ? this.openOn(text) : this.d.text = text; };
           // A draft from before notes were records keeps them by card key;
           // they are read once the cards are drawn (paint).
           this._legacyNotes = keep ? held.legacy || (held.notes && !Array.isArray(held.notes) ? held.notes : null) : null;
-          if (keep) {
-            this.fileSha = held.sha || res.sha;
-            this.confirmed = held.confirmed || {};
-            put(held.text);
-            this.restored = held.text.length;
-          } else {
-            this.fileSha = res.sha;
-            this.confirmed = {};
-            put(PROPOSED ? await this.stageProposals(res.text) : res.text);
-            this.restored = 0;
-          }
+          this.proposals = PROPOSED && keep ? 'held' : '';
+          // Left apart, the edit keeps the sha it was begun from, so GitHub goes
+          // on refusing to save it over the newer copy.
+          this.fileSha = this.moved === 'apart' ? begun : res.sha;
+          this.confirmed = keep && !this.moved && held.confirmed || {};
+          this.restored = keep ? edit.length : 0;
+          put(keep ? edit : PROPOSED ? await this.stageProposals(now) : now);
           this.save();
           if (held?.key === OLD_DRAFT && !this.unkept) ls.del(OLD_DRAFT);
           // A document opens at its top with the caret there, so the first
@@ -1001,6 +1043,18 @@
         if (this.view !== 'source' && !this.fileErr) await this.setView(this.view);
         this.$nextTick(() => { this.paint(); if (this.$refs.view) this.$refs.view.scrollTop = 0; });
         if (this.fileBase !== null) this.recordKits().then(() => this.needDiff());
+      },
+
+      // A HELD EDIT, ON THE COPY GITHUB HOLDS NOW: the lines it changed in the copy
+      // it was begun from, changed in the new one, so the text has both. Null where
+      // both changed the same lines, or the older copy or jsdiff does not load; a
+      // guess there would take somebody's lines out.
+      async bringOnto(gh2, sha, edit, now) {
+        try {
+          const was = lf(window.GH.decode((await gh2.req('git/blobs/' + sha)).content));
+          await gh.load('kits/md-diff.js');
+          return mergeLines(await window.mdDiff.needDiff(), was, edit, now);
+        } catch (e) { note(e, 'An edit of ' + this.fileWhere + ' is not on the newer copy'); return null; }
       },
 
       // ── File mode: the proposal queue ─────────────────────────────────
@@ -1035,7 +1089,8 @@
             + (more ? `; ${more} block${more === 1 ? ' has' : 's have'} more than one, and the first is shown` : ''), 'alert-success', 4500);
           return V.compose(base, planned);
         } catch (e) {
-          toast('warning', 'Proposals not staged: ' + (e?.message || e), 'alert-error', 6000);
+          note(e, 'The proposals for ' + this.fileWhere + ' are not shown');
+          this.proposals = window.GH.why(e);
           return base;
         }
       },
@@ -1139,12 +1194,9 @@
         const text = this.outgoing();
         this.saving = FILE.repo;
         try {
-          const gh2 = new window.GH({ token: this.token, repo: FILE.repo, ref: FILE.ref || '' });
           // The message says what changed and nothing else: notes are not
           // commit text (they leave in the record), and they stay on the page.
-          const body = { message: `Edit ${this.fileName} via dictate`, content: b64(text), sha: this.fileSha };
-          if (FILE.ref) body.branch = FILE.ref;
-          const res = await gh2.req('contents/' + FILE.path, { method: 'PUT', body: JSON.stringify(body) });
+          const res = await this.putFile(text, `Edit ${this.fileName} via dictate`);
           const was = this.fileBase;
           this.fileSha = this.baseSha = res.content.sha;
           this.fileBase = text;
@@ -1154,14 +1206,24 @@
           this.save();
           this.paint();             // the base moved, so the change marks clear
           Alpine.store('toast')('check', 'Saved ' + this.fileWhere, 'alert-success', 3200);
-        } catch (e) {
-          const conflict = e?.status === 409 || e?.status === 422;
-          Alpine.store('toast')('warning', conflict
-            ? 'Not saved: the file changed on GitHub after you opened it. Copy your text, then Reload.'
-            : 'Not saved: ' + (e?.message || e), 'alert-error', 8000);
-        }
+        } catch (e) { this.notPut(e, 'Not saved'); }
         this.saving = '';
         this.beat++;
+      },
+      // ONE COMMIT OF THE FILE, for Save and for Apply, under the sha the text was
+      // made from. gh.save's `strict` hands a conflict back rather than putting
+      // again over the newer copy.
+      async putFile(text, message) {
+        const gh2 = new window.GH({ token: this.token, repo: FILE.repo, ref: FILE.ref || '' });
+        const res = await gh2.save(FILE.path, this.asFile(text), message, { sha: this.fileSha, strict: true });
+        this.moved = '';
+        return res;
+      },
+      asFile(text) { return this.crlf ? text.replace(/\n/g, '\r\n') : text; },
+      notPut(e, what) {
+        const conflict = e?.status === 409 || e?.status === 422;
+        if (conflict && this.moved !== 'apart') this.moved = 'refused';
+        fail(e, what + ': ' + (conflict ? 'the file changed on GitHub after you opened it.' : e?.message || e), 8000);
       },
 
       // ── The two modifier taps ─────────────────────────────────────────
@@ -2618,7 +2680,7 @@
         // Only while the menu is open: Alpine evaluates the menu's bindings even
         // hidden, and a whole-file diff per keystroke is not free.
         if (!(this.patchMenu || this.sendOpen) || !FILE || this.fileBase == null) return '';
-        return window.MdSurface?.patch(FILE.path, this.fileBase, this.text) || '';
+        return window.MdSurface?.patch(FILE.path, this.asFile(this.fileBase), this.asFile(this.text)) || '';
       },
       // What rides to Claude Code: where the edit belongs, what it was made
       // against, and the patch. Addresses plus the change, which is what a
@@ -3623,12 +3685,10 @@
       },
       // APPLY: one commit of confirmedText. To the file's own branch, it then
       // is the base, so the applied cards go and the rest stay as edits,
-      // keeping their notes. To a NEW branch, the file's branch has not moved, so the page keeps everything as
-      // it was and the commit is reported by its link. Returns the commit as
-      // { target, url }, or null when nothing landed.
-      async applyConfirmed(opts = {}) {
-        if (!FILE || this.applying || !this.confirmedCount) return null;
-        if (!this.token) { Alpine.store('toast')('warning', 'No token on this browser: nothing applied', 'alert-error', 5000); return null; }
+      // keeping their notes.
+      async applyConfirmed() {
+        if (!FILE || this.applying || !this.confirmedCount) return;
+        if (!this.token) { Alpine.store('toast')('warning', 'No token on this browser: nothing applied', 'alert-error', 5000); return; }
         const base = this.fileBase, { next, applied } = this.confirmedText();
         const first = (s) => (s.replace(/\s+/g, ' ').trim().slice(0, 60) || '(removed)');
         // What changed, by each change's opening words, and nothing else:
@@ -3638,35 +3698,18 @@
         const message = `Apply ${window.plural(applied.length, 'change')} to ${this.fileName} via dictate\n\n` + lines.join('\n');
         this.applying = true;
         try {
-          const gh2 = new window.GH({ token: this.token, repo: FILE.repo, ref: FILE.ref || '' });
-          const body = { message, content: b64(next), sha: this.fileSha };
-          if (opts.branch) {
-            await gh.load('gh-transfer.js');
-            await gh2.createRef(opts.branch, FILE.ref || '');
-            body.branch = opts.branch;
-          } else if (FILE.ref) body.branch = FILE.ref;
-          const res = await gh2.req('contents/' + FILE.path, { method: 'PUT', body: JSON.stringify(body) });
-          const target = opts.branch || FILE.ref || 'main';
-          const url = res?.commit?.html_url || '';
-          if (!opts.branch) {
-            this.fileSha = this.baseSha = res.content.sha;
-            this.fileBase = next;
-            this.confirmed = {};
-            // Every note moves through the commit: one on an applied change
-            // lands on its text, now GitHub's; one on a change still pending
-            // stays on it; one whose text went out is kept unplaced.
-            this.notes = this.carryNotes(base, next);
-            this.paint();
-            this.save();
-          }
-          Alpine.store('toast')('check', `Applied ${applied.length} to ` + (opts.branch ? FILE.repo.split('/')[1] + '@' + opts.branch + ':' + FILE.path : this.fileWhere), 'alert-success', 3200);
-          return { target, url };
-        } catch (e) {
-          const conflict = e?.status === 409 || e?.status === 422;
-          Alpine.store('toast')('warning', conflict
-            ? 'Not applied: the file changed on GitHub after you opened it' + (opts.branch ? ', or differs on ' + opts.branch : '') + '. Reload, then confirm again.'
-            : 'Not applied: ' + (e?.message || e), 'alert-error', 8000);
-          return null;
+          const res = await this.putFile(next, message);
+          this.fileSha = this.baseSha = res.content.sha;
+          this.fileBase = next;
+          this.confirmed = {};
+          // Every note moves through the commit: one on an applied change
+          // lands on its text, now GitHub's; one on a change still pending
+          // stays on it; one whose text went out is kept unplaced.
+          this.notes = this.carryNotes(base, next);
+          this.paint();
+          this.save();
+          Alpine.store('toast')('check', `Applied ${applied.length} to ` + this.fileWhere, 'alert-success', 3200);
+        } catch (e) { this.notPut(e, 'Not applied');
         } finally { this.applying = false; }
       },
       cardAct(btn) {

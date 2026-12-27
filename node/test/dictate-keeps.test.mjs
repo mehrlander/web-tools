@@ -60,7 +60,10 @@ const opened = async (query, given) => {
   return at;
 };
 const draft = (key = AT) => JSON.parse(store.getItem(key) || 'null');
-const button = (el, label) => [...el.querySelectorAll('button')].find((b) => b.textContent.trim() === label);
+// A button in sight, by its words. Null compares safely where a missing one is the point.
+const button = (el, label) => [...el.querySelectorAll('button')].find((b) => b.textContent.trim() === label && !b.closest('[style*="display: none"]')) || null;
+// A line that stays above the text, by its key.
+const line = (el, key) => until(() => el.querySelector(`[data-standing=${key}]`)?.textContent, 'the line about ' + key);
 const BASE = 'one\n\ntwo\n\nthree\n', EDIT = 'one\n\ntwo, edited\n\nthree\n', SHA = blobSha(BASE);
 const NOTE = { id: 'n1', at: '2026-12-01T00:00:00Z', o: 5, e: 8, exact: 'two', prefix: 'one\n\n', suffix: '\n\nthree\n', text: 'Is this so?' };
 
@@ -69,7 +72,7 @@ test('Try again after a file did not open keeps the edit this device holds', asy
   assert.match(el.querySelector('[data-file-err]').textContent, /GitHub did not answer\. What you wrote on it is kept on this device\./);
   assert.equal(notes.length, 1, 'and the failure is recorded');
   github.files[FILE] = BASE;
-  button(el, 'Try again').click();
+  (await until(() => button(el, 'Try again'), 'the way to try again')).click();
   await until(() => page.fileBase, 'the file');
   assert.equal(page.text, EDIT);
   assert.equal(draft().text, EDIT);
@@ -124,11 +127,11 @@ for (const missing of [['diff'], ['kits/dictate-record.js']]) test(`the notes on
   await until(() => page.text === BASE, 'GitHub\'s copy');
   assert.deepEqual(draft().notes, [NOTE], 'and so does Clear all edits');
   if (missing[0] !== 'diff') {
-    assert.match(el.querySelector('[data-standing=notes]').textContent, /cannot be shown/);
+    assert.match(await line(el, 'notes'), /cannot be shown/);
     out.clear();
     button(el, 'Try again').click();
     await until(() => page.notes.length, 'the notes');
-    assert.equal(el.querySelector('[data-standing=notes]'), null);
+    assert.ok(!el.querySelector('[data-standing=notes]'));
   }
   assert.equal(page.notes[0].text, NOTE.text);
   done();
@@ -197,12 +200,12 @@ test('a browser that will not store the words is said on the page, and once', as
   try {
     page.d.insert('buy milk'); page.d.insert('and bread');
     await tick(2);
-    assert.match(el.querySelector('[data-standing=unkept]').textContent, /not kept on this device/);
+    assert.match(await line(el, 'unkept'), /not kept on this device/);
     assert.equal(notes.length, 1);
   } finally { window.Storage.prototype.setItem = set; }
   page.d.insert('and eggs');
   await tick(2);
-  assert.equal(el.querySelector('[data-standing=unkept]'), null);
+  assert.ok(!el.querySelector('[data-standing=unkept]'));
   assert.match(store.getItem('dictate:draft'), /eggs/);
   done();
 });
@@ -216,4 +219,94 @@ test('the unsaved mark asks before it clears, on a file that is not markdown too
   assert.equal(draft(at).text, 'one\nmine\n');
   window.rowMenu.close?.();
   done();
+});
+
+// GitHub's copy moved while an edit of the one before it was held here.
+const LONG = Array.from({ length: 12 }, (_, i) => 'Line ' + (i + 1) + '.').join('\n\n') + '\n';
+const newer = (now, edit) => opened('file=me/repo:' + FILE, { files: { [FILE]: now, 'docs/was.md': LONG }, held: { [AT]: { text: edit, sha: blobSha(LONG), base: blobSha(LONG), confirmed: { o0: 'Line 1.' }, notes: [] } } });
+test('a held edit is put onto a newer copy of the file, and the page says so', async () => {
+  const theirs = LONG.replace('Line 2.\n', 'Line 2.\n\nSomebody else added this.\n');
+  const { page, el, github, done } = await newer(theirs, LONG.replace('Line 11.', 'Line 11, edited.'));
+  assert.equal(page.text, theirs.replace('Line 11.', 'Line 11, edited.'));
+  assert.match(await line(el, 'moved'), /changed on GitHub.*now on the new copy/);
+  assert.deepEqual({ ...page.confirmed }, {}, 'what was confirmed on the older copy is confirmed no more');
+  await page.saveFile();
+  assert.equal(github.files[FILE], page.text, 'Save is taken');
+  assert.equal(draft(), null);
+  await tick(2);
+  assert.ok(!el.querySelector('[data-standing=moved]'));
+  done();
+});
+test('an edit of lines that changed on GitHub too stays as it was, and is not saved over them', async () => {
+  const theirs = LONG.replace('Line 6.', 'Line 6, theirs.'), mine = LONG.replace('Line 6.', 'Line 6, mine.');
+  const { page, el, github, done } = await newer(theirs, mine);
+  assert.equal(page.text, mine);
+  assert.match(await line(el, 'moved'), /cannot be saved over it/);
+  await page.saveFile();
+  assert.equal(github.files[FILE], theirs);
+  assert.equal(draft().sha, blobSha(LONG), 'nor on the next visit');
+  assert.equal(draft().text, mine);
+  done();
+});
+test('an edit that is in the newer copy already is no edit', async () => {
+  const mine = LONG.replace('Line 6.', 'Line 6, mine.');
+  const { page, done } = await newer(mine.replace('Line 1.\n', 'Line 1, theirs.\n'), mine);
+  assert.equal(page.dirty, false);
+  assert.equal(page.moved, '');
+  assert.equal(draft(), null);
+  done();
+});
+test('a save GitHub refuses for a newer copy keeps the edit and says how to bring it along', async () => {
+  const { page, el, github, done } = await opened('file=me/repo:' + FILE, { files: { [FILE]: BASE } });
+  page.d.text = EDIT;
+  github.files[FILE] = BASE + 'theirs\n';
+  await page.saveFile();
+  assert.equal(github.files[FILE], BASE + 'theirs\n');
+  assert.equal(page.text, EDIT);
+  assert.equal(draft().text, EDIT);
+  assert.match(await line(el, 'moved'), /nothing was saved/);
+  assert.ok(button(el, 'Reload'));
+  done();
+});
+
+test('a file is saved under its whole name, and a save whose answer was lost counts as saved', async () => {
+  const at = 'docs/C# notes.md';
+  const { page, github, done } = await opened('file=me/repo:' + encodeURIComponent(at), { files: { [at]: BASE } });
+  page.d.text = EDIT;
+  const send = github.GH.prototype._send;
+  github.GH.prototype._send = async function (...a) { const got = await send.apply(this, a); if (a[2] === 'PUT') throw Object.assign(new Error('Network error'), { status: 0 }); return got; };
+  await page.saveFile();
+  github.GH.prototype._send = send;
+  assert.equal(github.files[at], EDIT);
+  assert.equal(page.dirty, false);
+  assert.match(said.at(-1), /^Saved /);
+  done();
+});
+
+test('a file with Windows line ends keeps them', async () => {
+  const win = BASE.replace(/\n/g, '\r\n');
+  const { page, github, done } = await opened('file=me/repo:' + FILE, { files: { [FILE]: win } });
+  assert.equal(page.dirty, false);
+  page.draft = page.text; page.edit = true; page.draft = EDIT; page.editClose();
+  assert.equal(page.text, EDIT);
+  page.sendOpen = true;
+  await until(() => page.diffs, 'jsdiff');
+  assert.equal(Diff.applyPatch(win, page.patchText.replace(/^diff --git.*\n/, '')), EDIT.replace(/\n/g, '\r\n'), 'the patch applies to the file');
+  await page.saveFile();
+  assert.equal(github.files[FILE], EDIT.replace(/\n/g, '\r\n'));
+  done();
+});
+
+test('proposals that do not read, or stand behind an edit, are said on the page', async () => {
+  const kits = { missing: ['kits/md-variants.js'] };
+  let p = await opened('proposed&file=me/repo:' + FILE, { files: { [FILE]: BASE }, ...kits });
+  assert.match(await line(p.el, 'proposals'), /could not be read/);
+  assert.ok(button(p.el, 'Try again'));
+  p.page.d.text = EDIT;
+  await tick(2);
+  assert.ok(!button(p.el, 'Try again'), 'trying again would write over an edit');
+  p.done();
+  p = await opened('proposed&file=me/repo:' + FILE, { files: { [FILE]: BASE }, held: { [AT]: { text: EDIT, sha: SHA, base: SHA, notes: [] } }, ...kits });
+  assert.match(await line(p.el, 'proposals'), /Your unsaved edit is shown/);
+  p.done();
 });
