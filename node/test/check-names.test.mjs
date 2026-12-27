@@ -80,3 +80,10 @@ test('a partial clone has its history left unread, since git would download it, 
   assert.match(use.first_use.unread, /partial clone/);
   assert.match(run(args), /\(part of it checked out\)/);
 });
+
+test('a word older than a shallow clone is not dated by its first commit', () => {
+  const at = path.join(scratch('shallow-'), 'part');
+  execFileSync('git', ['clone', '-q', '--depth=1', 'file://' + wt.dir, at], { env: GIT_ENV });
+  const [use] = Object.values(ask('card', '--repo', at, '--since-when').card.repos);
+  assert.match(use.first_use.unread, /in use before \d{4}-\d\d-\d\d, where this shallow clone's history begins/);
+});

@@ -176,8 +176,12 @@ def first_use(root, name):
     if not lines:
         return None
     commit, day, subject = lines[-1].split("\t", 2)
-    return {"commit": commit, "date": day, "subject": subject,
-            "shallow": git(root, "rev-parse", "--is-shallow-repository").strip() == "true"}
+    # A shallow clone's first commit appears to add every file it holds.
+    parents = git(root, "rev-list", "--parents", "-1", commit).split()[1:]
+    shallow = git(root, "rev-parse", "--is-shallow-repository").strip() == "true"
+    if shallow and not parents:
+        return {"unread": f"in use before {day}, where this shallow clone's history begins"}
+    return {"commit": commit, "date": day, "subject": subject, "shallow": shallow}
 
 
 # ── the report ──────────────────────────────────────────────────────────────
@@ -211,7 +215,7 @@ def render(report):
             for r, u in c["repos"].items():
                 f = u.get("first_use")
                 if f and "unread" in f:
-                    out.append(f"| **{cell(c['name'])}** | {r} | not read | {f['unread']} |")
+                    out.append(f"| **{cell(c['name'])}** | {r} | not found | {f['unread']} |")
                 elif f:
                     out.append(f"| **{cell(c['name'])}** | {r} | {f['date']} `{f['commit']}` {cell(f['subject'])} | "
                                + ("shallow clone: an earlier use may exist" if f["shallow"] else "") + " |")
