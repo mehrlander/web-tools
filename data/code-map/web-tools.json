@@ -5667,16 +5667,16 @@
    "layer": "kit",
    "family": "alpineComponents/viewer",
    "lines": 675,
-   "bytes": 36428,
+   "bytes": 36406,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 29912,
-     "gz": 8713
+     "raw": 29890,
+     "gz": 8710
     },
     "lib": {
-     "raw": 29912,
-     "gz": 8713
+     "raw": 29890,
+     "gz": 8710
     }
    }
   },
