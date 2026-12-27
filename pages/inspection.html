@@ -1095,7 +1095,7 @@
     if (!P) { head.innerHTML = `<h1 class="text-lg font-semibold">Inspection</h1>`; return; }
     const n = dirtyKeys().length;
     const status = S.savedAt && !n ? `<span class="text-sm text-base-content/60">Saved ${S.savedN} · ${window.GH.ago(S.savedAt)}</span>` : '';
-    const errs = [S.saveErr, S.keepErr, S.readErr].filter(Boolean);
+    const errs = [S.absent, S.saveErr, S.keepErr, S.readErr].filter(Boolean);
     head.innerHTML = `
       <div class="flex min-w-0 flex-1 items-center gap-2">
         <i class="ph ph-list-checks shrink-0 text-xl text-primary"></i>
@@ -1115,6 +1115,11 @@
   // ── mount ───────────────────────────────────────────────────────────────
   // An assignment's texts are Markdown; without marked they show as written.
   if (ASSIGNED) await window.GuideRender.needMarked().catch(e => window.__note?.(e, { where: WHERE, why: 'The texts are shown as written, not as Markdown' }));
+  const asked = window.UrlParams.get('run');
+  if (P && asked && !runOf(asked)) {
+    S.absent = `No run named ${asked} is here`;
+    window.__note?.(new Error(S.absent), { where: WHERE, why: 'The first run is open in place of the one asked for' });
+  }
   paintHead();
   paintFilter();
   if (!P) {
@@ -1128,7 +1133,7 @@
       ${P.versions ? '' : `<section id="out" aria-label="Output" class="@container flex-none rounded-lg border border-base-300 bg-base-100 px-3.5 py-2"></section>`}`;
     const list = $('list');
     list.innerHTML = ids().map(id => rowHTML(id === SHARED ? id : runOf(id))).join('');
-    let sel = (() => { const h = window.UrlParams.get('run'); return runOf(h) ? h : ids()[0]; })();
+    let sel = runOf(asked) ? asked : ids()[0];
     let selOut = null, deck = null;
 
     // The deck holds the strip's cards, in the strip's order.
