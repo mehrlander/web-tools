@@ -60,7 +60,7 @@ test('a list or exports GitHub refused say so', async () => {
   assert.match(p.data().proposals[0].status.detail, /could not be read: GitHub refused the token \(401\)/);
 });
 
-test('a saved token GitHub no longer takes still lists the public proposals', async () => {
+test('the public proposals are listed with no token', async () => {
   const rows = [{ name: 'one.json' }];
   await github({ [LIST]: (init) => init.headers.Authorization ? 401 : rows });
   assert.equal((await open()).data().proposals.length, 1);

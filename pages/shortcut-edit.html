@@ -158,13 +158,11 @@ function actionIds(xml) {
 
 const token = () => { try { return localStorage.getItem('ghToken') || ''; } catch { return ''; } };
 // One read of GitHub: null for a 404, and an error that names any other
-// refusal. `open` is a public file's, asked again with no token where GitHub
-// refuses the saved one.
+// refusal. A public file is read with no token (`open`).
 async function ask(url, { open = false, headers = {} } = {}) {
-  const go = t => fetch(url, { cache: 'no-store', headers: { ...headers, ...(t && { Authorization: 'token ' + t }) } })
+  const t = open ? '' : token();
+  const r = await fetch(url, { cache: 'no-store', headers: { ...headers, ...(t && { Authorization: 'token ' + t }) } })
     .catch(() => { throw new Error('GitHub did not answer'); });
-  let r = await go(token());
-  if (r.status === 401 && open) r = await go('');
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(r.status === 401 ? 'GitHub refused the token (401)' : `GitHub refused the read (${r.status})`);
   return r;
