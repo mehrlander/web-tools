@@ -193,7 +193,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # for a caller that loads this file by path
-import hook_strings  # noqa: E402
+import strings_file  # noqa: E402
 
 FLOOR = 150_000  # context tokens below which no idle prod follows the action recap
 RECAP = 10       # minutes from a session's last response to its action recap
@@ -219,7 +219,7 @@ TRIGGER = re.compile(r"trigger_id\W+(trig_[\w-]+)")
 OWNER_FIRST = re.compile(r"\s*(?:the )?owner\b", re.I)
 
 # Every word the hook sends a session is a row of idle-prod-strings.csv.
-wording = hook_strings.read("idle-prod-strings.csv")
+wording = strings_file.read("idle-prod-strings.csv")
 
 
 # ── The rules ───────────────────────────────────────────────────────────────

@@ -59,10 +59,10 @@ if isinstance(message, str) and re.match("\\s*\u23f1\ufe0f? (?:idle-prod|check-i
     sys.exit(0)
 
 sys.path.insert(0, os.path.dirname(os.environ["HOOK"]))
-import hook_strings
+import strings_file
 print(json.dumps({"hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": hook_strings.refusal("hook-strings.csv", "send_later_guard"),
+    "permissionDecisionReason": strings_file.refusal("hook-strings.csv", "send_later_guard"),
 }}))
 PY

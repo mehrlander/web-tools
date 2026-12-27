@@ -89,7 +89,7 @@ for (cls, msg), lines in by_class.items():
         where += f", and {len(lines) - 8} more"
     parts.append(f"{msg} ({where})")
 
-reason = rc.hook_strings.refusal("reading-column-strings.csv", "reading_column_guard",
+reason = rc.strings_file.refusal("reading-column-strings.csv", "reading_column_guard",
                                  file=os.path.basename(path), findings="\n\n".join(parts), opt_out=OPT_OUT)
 
 print(json.dumps({"hookSpecificOutput": {

@@ -15,8 +15,8 @@ err, tool = str(d.get("error", "")), str(d.get("tool_name", ""))
 if not tool.startswith("mcp__") or ("-32003" not in err and "requires approval" not in err.lower()):
     sys.exit(0)
 sys.path.insert(0, os.path.dirname(os.environ["HOOK"]))
-import hook_strings
-wording = hook_strings.read("hook-strings.csv")
+import strings_file
+wording = strings_file.read("hook-strings.csv")
 hint = wording("mcp_fail_hint").format(tool=tool)
 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUseFailure", "additionalContext": hint}}))
 PY

@@ -7498,6 +7498,12 @@ return (async () => {\n\
 (() => {\n\
   if (window.mdDiff) return;\n\
 \n\
+  // <agent-prompts from lib/kits/agent-prompts-strings.csv>\n\
+  const wording = (key, blanks) => ({\n\
+    patch_reply: \"To propose another version, send this block back with its + lines rewritten.\",\n\
+  })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+  // </agent-prompts>\n\
+\n\
   const DIFF_JS = 'https://cdn.jsdelivr.net/npm/diff@5.2.0/dist/diff.min.js';\n\
   const ABSORB = 4;        // an equal run this short between two changes is noise\n\
 \n\
@@ -8247,7 +8253,7 @@ return (async () => {\n\
       ...lines(chg.new || '', '+'),\n\
       '```',\n\
       '',\n\
-      'To propose another version, send this block back with its + lines rewritten.',\n\
+      wording('patch_reply'),\n\
     ].join('\\n');\n\
   }\n\
   // True when the clipboard took it, which `glyph` shows for a moment.\n\
@@ -13233,6 +13239,13 @@ return (async () => {\n\
 // Reads window.mdDiff (kits/md-diff.js) for rebase only. Attaches\n\
 // window.DictateRecord, loaded via gh.load('kits/dictate-record.js').\n\
 (() => {\n\
+  // <agent-prompts from lib/kits/agent-prompts-strings.csv>\n\
+  const wording = (key, blanks) => ({\n\
+    dictate_changes: \"Here are changes and notes on `{path}` in {repo}{branch}, made against blob {blob}.\",\n\
+    dictate_apply: \"A change marked accepted is one the reader confirmed. Apply the accepted changes on a new branch, weigh the others, act on the notes where they ask for something, and open a PR for anything you change.\",\n\
+  })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+  // </agent-prompts>\n\
+\n\
   const CTX = 32;\n\
   const KIND = 'dictate/1';\n\
   const ALPHA = '0123456789abcdefghijklmnopqrstuvwxyz';\n\
@@ -13503,10 +13516,8 @@ return (async () => {\n\
   // accepted means, and the record's markdown.\n\
   const prompt = (rec) => {\n\
     const t = rec.target || {};\n\
-    return 'Here are changes and notes on `' + t.path + '` in ' + t.repository + (t.ref ? ' (branch ' + t.ref + ')' : '')\n\
-      + ', made against blob ' + String(t.blob || '').slice(0, 7) + '. A change marked accepted is one the reader confirmed.'\n\
-      + ' Apply the accepted changes on a new branch, weigh the others, act on the notes where they ask for something,'\n\
-      + ' and open a PR for anything you change.\\n\\n' + markdown(rec);\n\
+    return wording('dictate_changes', { path: t.path, repo: t.repository, branch: t.ref ? ' (branch ' + t.ref + ')' : '', blob: String(t.blob || '').slice(0, 7) })\n\
+      + ' ' + wording('dictate_apply') + '\\n\\n' + markdown(rec);\n\
   };\n\
 \n\
   window.DictateRecord = { KIND, newId, stamp, quote, make, place, refresh, rebase, refind, build, markdown, prompt };\n\
@@ -19411,6 +19422,12 @@ window.copy.text = (text) => {\n\
 (() => {\n\
   if (window.Look && window.Look.start) return;\n\
 \n\
+  // <agent-prompts from lib/kits/agent-prompts-strings.csv>\n\
+  const wording = (key, blanks) => ({\n\
+    walkthrough_failed: \"A walkthrough step failed and needs fixing: the walkthrough could not show its target.\",\n\
+  })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+  // </agent-prompts>\n\
+\n\
   const KEYS = ['show', 'tap', 'walkthrough', 'steps', 'intro', 'look'];\n\
   const MAX_STEPS = 50;\n\
   const MAX_SAY = 500;\n\
@@ -20266,7 +20283,7 @@ window.copy.text = (text) => {\n\
     const waited = r.sought ? (((r.missed || Date.now()) - r.sought) / 1000).toFixed(1) : '?';\n\
     const since = r.missed ? ((Date.now() - r.missed) / 1000).toFixed(1) : '0';\n\
     return [\n\
-      'A walkthrough step failed and needs fixing: the walkthrough could not show its target.',\n\
+      wording('walkthrough_failed'),\n\
       `Why: ${missOf(r)}`,\n\
       `Walkthrough: ${r.look ? 'look=' + r.look : 'steps carried in the link'}`,\n\
       `Step: ${r.i + 1} of ${n}`,\n\
@@ -26242,6 +26259,12 @@ if (boot) {\n\
 (() => {\n\
   if (window.mdEdit) return;\n\
 \n\
+  // <agent-prompts from lib/kits/agent-prompts-strings.csv>\n\
+  const wording = (key, blanks) => ({\n\
+    section_review: \"Review this edit to the section named below. Does the new text read better, stay consistent with the rest of the document, and keep every fact? Point to specific lines.\",\n\
+  })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+  // </agent-prompts>\n\
+\n\
   const ghRef = typeof gh !== 'undefined' ? gh : (window.gh || null);\n\
   // Literal paths, so the build walker sees each one (docs/loader.md).\n\
   const needStore = () => (window.GH && window.GH.prototype.save) ? Promise.resolve()\n\
@@ -26439,9 +26462,7 @@ if (boot) {\n\
 \n\
   // ── Pure: what a reviewer gets, and what the checks say ───────────────────\n\
 \n\
-  const REVIEW = 'Review this edit to the section named below. Does the new text read '\n\
-               + 'better, stay consistent with the rest of the document, and keep every '\n\
-               + 'fact? Point to specific lines.';\n\
+  const REVIEW = wording('section_review');\n\
 \n\
   function fenceFor(text) {\n\
     const runs = String(text ?? '').match(/`{3,}/g) || [];\n\
@@ -31117,6 +31138,12 @@ if (boot) {\n\
 //   UserCalls.fromTree(entries, { text, store }) -> list's assembly from a tree\n\
 //   UserCalls.memStore()                          -> an in-memory sha store\n\
 (() => {\n\
+  // <agent-prompts from lib/kits/agent-prompts-strings.csv>\n\
+  const wording = (key, blanks) => ({\n\
+    call_review: \"Use the notes skill to leave a signed comment on {call}. Include your recommendation, reasons and any concerns. Please leave the call open and the proposal unchanged.\",\n\
+  })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+  // </agent-prompts>\n\
+\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const DIR = 'user-calls';\n\
   const CLOSED = DIR + '/closed';\n\
@@ -31402,8 +31429,7 @@ if (boot) {\n\
     const at = window.RepoAddress.app({ view: 'calls', tab: 'comment', item: c.id });\n\
     return [...new Set([invitee.to + ', please review ' + (c.name || c.question), c.question, c.brief,\n\
       c.consultation.request, invitee.question, at,\n\
-      'Use the notes skill to leave a signed comment on ' + c._repo + ':' + c._path +\n\
-      '. Include your recommendation, reasons and any concerns. Please leave the call open and the proposal unchanged.'].filter(Boolean))].join('\\n\\n');\n\
+      wording('call_review', { call: c._repo + ':' + c._path })].filter(Boolean))].join('\\n\\n');\n\
   }\n\
 \n\
   async function addInvite(c, to, question) {\n\

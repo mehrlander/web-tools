@@ -35,10 +35,10 @@ from pathlib import Path
 HERE = str(Path(__file__).resolve().parent)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-import hook_strings  # noqa: E402
+import strings_file  # noqa: E402
 import pr_cache  # noqa: E402
 
-wording = hook_strings.read("hook-strings.csv")
+wording = strings_file.read("hook-strings.csv")
 DEFAULT_INTERVAL = 300
 RETRY = 60     # seconds before a read that gave no answer is tried again
 TIMEOUT = 5

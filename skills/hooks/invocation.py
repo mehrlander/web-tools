@@ -46,14 +46,14 @@ import sys
 import tempfile
 from pathlib import Path
 
-import hook_strings
+import strings_file
 
 LISTS = [Path("lists") / "invocations.json",
          # SUNSET(2027-01-31): the list's name before 2026-12-12. Remove once
          # no checkout still carries only lists/acronyms.json.
          Path("lists") / "acronyms.json"]
 SKILLS = Path(__file__).resolve().parent.parent
-wording = hook_strings.read("hook-strings.csv")
+wording = strings_file.read("hook-strings.csv")
 BUDGET = 9500  # under Claude Code's 10,000-character additionalContext cap
 CAPS = re.compile(r"^[A-Z][A-Z0-9]+$")
 # Harness turns (a subagent's report, a task notification, a system reminder)

@@ -35,6 +35,7 @@ const CHECKS = [
   ['dist/pages.css matches the pages\' sources', 'build-pages-css.mjs'],
   ['dist/dictate.js matches lib/ and the dictation page', 'build.mjs', 'pages/dictate.html'],
   ['pages/toss-render.html\'s generated copies match their sources', 'toss-inline.mjs'],
+  ['the app\'s prompts for an agent match lib/kits/agent-prompts-strings.csv', 'agent-prompts.mjs'],
   ['the page catalogs match pages/', 'pages-index.mjs'],
   // The plugin carries its own copies, so that injecting them is a file read
   // and not a fetch. A stale one is silent: it governs a session by old rules.

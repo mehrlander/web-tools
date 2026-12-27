@@ -2,11 +2,11 @@
 *-strings.csv: key, the case that sends it, text. A blank in braces is filled by
 the code that asks. A hook with more than two instructions has a file of its
 own; the rest share hook-strings.csv. A hook that prints from the shell reads the
-same files through hook_strings.sh. A script has a file of its own beside it.
+same files through strings_file.sh. A script has a file of its own beside it.
 
-    wording = hook_strings.read("idle-prod-strings.csv")       in a hook
+    wording = strings_file.read("idle-prod-strings.csv")       in a hook
     wording("early").format(d=5)
-    wording = hook_strings.beside(__file__)                    in a script
+    wording = strings_file.beside(__file__)                    in a script
     wording("clear", paths="`lib/`")
 
 The file is read at the first key asked for, so a hook with nothing to say does
@@ -16,7 +16,7 @@ asks through refusal, which never raises, so the action is still refused, in one
 plain line that names the key and the file. A script asks through beside, which
 never raises either, so it still reports or refuses.
 
-node/test/hook-strings.test.mjs names a missing key, a row that nothing asks
+node/test/strings-files.test.mjs names a missing key, a row that nothing asks
 for, and a blank a script leaves unfilled, and holds each refusal without its
 file.
 """

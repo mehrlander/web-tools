@@ -37,6 +37,7 @@ import path from 'node:path';
 import { writeFile, readFile, mkdir } from 'node:fs/promises';
 import JSZip from 'jszip';
 import { repoRoot as root } from '../repo-root.mjs';
+import { behind } from './commit-rules.mjs';
 
 const argv = process.argv.slice(2);
 const flag = (name, fallback = null) => {
@@ -377,9 +378,8 @@ if (flag('--check') !== null) {
     console.log(`sample-workbook: ${AT} is current`);
     process.exit(0);
   }
-  console.error(have
-    ? `sample-workbook: ${AT} is behind its generator (${have.length} B on disk, ${bytes.length} B built). Run: npm run sample-workbook`
-    : `sample-workbook: ${AT} is missing. Run: npm run sample-workbook`);
+  console.error(behind(AT, { sources: ['node/build/sample-workbook.mjs'], command: 'npm run sample-workbook',
+    note: have ? `${have.length} B on disk, ${bytes.length} B built` : 'it is not there' }));
   process.exit(1);
 }
 

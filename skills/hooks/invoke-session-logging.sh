@@ -93,8 +93,8 @@ if not pointer:
 # because here it is not a term the reader lacks context for; it is the
 # argument to the clone.
 sys.path.insert(0, os.path.dirname(os.environ["HOOK"]))
-import hook_strings
-wording = hook_strings.read("hook-strings.csv")
+import strings_file
+wording = strings_file.read("hook-strings.csv")
 print(wording("invoke_session_logging").format(store=pointer))
 PY
 exit 0

@@ -39,7 +39,7 @@ import sys
 import tempfile
 import urllib.parse
 
-import hook_strings
+import strings_file
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGES = "https://mehrlander.github.io/web-tools/pages/"
@@ -53,7 +53,7 @@ def load(name, path):
 
 
 route = load("doc_route", os.path.join(HERE, "doc-route.py"))
-wording = hook_strings.read("hook-strings.csv")
+wording = strings_file.read("hook-strings.csv")
 KEEP = os.path.join(tempfile.gettempdir(), "held-edits")   # what this script remembers between runs
 
 

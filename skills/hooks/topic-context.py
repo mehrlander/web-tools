@@ -82,10 +82,10 @@ import sys
 import time
 from datetime import datetime, timezone
 
-import hook_strings
+import strings_file
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-wording = hook_strings.read("hook-strings.csv")
+wording = strings_file.read("hook-strings.csv")
 MIN, HOUR, DAY = 60, 3600, 86400
 ESTATE_BEHIND = 60 * MIN
 SESSION_BEHIND = 3 * HOUR

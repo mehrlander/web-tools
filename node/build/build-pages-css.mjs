@@ -29,6 +29,7 @@ import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { isMain, repoRoot } from '../repo-root.mjs';
+import { behind } from './commit-rules.mjs';
 import { readLf } from './bundle-text.mjs';
 import { compile } from 'tailwindcss';
 import { tokens, SAFELIST, derived, input, variants, loadModule, loadStylesheet, rewriteHasClassAttr } from './build-app-css.mjs';
@@ -70,7 +71,7 @@ if (isMain(import.meta.url)) {
   let have = null;
   try { have = readFileSync(path.join(repoRoot, OUT_CSS), 'utf8'); } catch {}
   if (process.argv.includes('--check')) {
-    if (have !== css) { console.error(`${OUT_CSS} stale: run npm run build:pages-css`); process.exit(1); }
+    if (have !== css) { console.error(behind(OUT_CSS)); process.exit(1); }
   } else {
     mkdirSync(path.join(repoRoot, 'dist'), { recursive: true });
     writeFileSync(path.join(repoRoot, OUT_CSS), css);

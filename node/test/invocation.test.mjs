@@ -21,7 +21,7 @@ for (const [dir, body] of [['hooks', ''], ['writing-sprint', SPRINT], ['tend', '
   mkdirSync(path.join(PLUGIN, dir));
   if (body) writeFileSync(path.join(PLUGIN, dir, 'SKILL.md'), `---\nname: ${dir}\n---\n\n${body}\n`);
 }
-for (const f of ['invocation.py', 'hook_strings.py', 'hook-strings.csv']) copyFileSync(path.join(repoRoot, 'skills/hooks', f), path.join(PLUGIN, 'hooks', f));
+for (const f of ['invocation.py', 'strings_file.py', 'hook-strings.csv']) copyFileSync(path.join(repoRoot, 'skills/hooks', f), path.join(PLUGIN, 'hooks', f));
 const HOOKS_JSON = JSON.parse(
   readFileSync(path.join(repoRoot, 'skills/hooks/hooks.json'), 'utf8'));
 

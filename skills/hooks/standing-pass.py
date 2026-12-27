@@ -93,9 +93,9 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # for a caller that loads this file by path
-import hook_strings  # noqa: E402
+import strings_file  # noqa: E402
 
-wording = hook_strings.read("standing-pass-strings.csv")
+wording = strings_file.read("standing-pass-strings.csv")
 MANIFEST = ".web-tools.json"
 REGISTRY = "mehrlander/web-tools-private"
 GROUPS = ("standing", "programs")

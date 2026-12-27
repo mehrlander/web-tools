@@ -43,8 +43,8 @@ os.makedirs(os.path.dirname(mark), exist_ok=True)
 open(mark, "w").close()
 label = prog.get("label") or prog["name"]
 try:
-    import hook_strings
-    wording = hook_strings.read("hook-strings.csv")
+    import strings_file
+    wording = strings_file.read("hook-strings.csv")
     said = wording("program_files").format(
         file=rel, label=label, charter=f"{repo}:{prog.get('path', '')}/README.md", name=prog["name"])
 except Exception:

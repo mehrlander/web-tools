@@ -42,7 +42,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # for a caller that loads this file by path
-import hook_strings  # noqa: E402
+import strings_file  # noqa: E402
 
 # The sizes rule 3 names. Held to the skill's text by
 # node/test/reading-column.test.mjs.
@@ -109,20 +109,20 @@ def scan_text(text, path):
             if {'container', 'mx-auto'} <= set(re.split(EDGE + '+', run)):
                 caps.append('container mx-auto')
             for cls in caps:
-                out.append((path, i, cls, hook_strings.refusal("reading-column-strings.csv", "named", cls=cls)))
+                out.append((path, i, cls, strings_file.refusal("reading-column-strings.csv", "named", cls=cls)))
             if PROSE.search(run) and '!max-w-none' not in run:
-                out.append((path, i, 'prose', hook_strings.refusal("reading-column-strings.csv", "prose")))
+                out.append((path, i, 'prose', strings_file.refusal("reading-column-strings.csv", "prose")))
             for m in ARBITRARY.finditer(run):
                 value, unit = float(m.group(1)), m.group(2)
                 if unit == 'ch':
-                    why = hook_strings.refusal("reading-column-strings.csv", "value_ch")
+                    why = strings_file.refusal("reading-column-strings.csv", "value_ch")
                 else:
                     px = value * PX_PER[unit]
                     if not (BAND_MIN <= px < BAND_MAX):
                         continue
-                    why = hook_strings.refusal("reading-column-strings.csv", "value_band", px=f"{px:.0f}")
+                    why = strings_file.refusal("reading-column-strings.csv", "value_band", px=f"{px:.0f}")
                 out.append((path, i, m.group(0),
-                            hook_strings.refusal("reading-column-strings.csv", "value", cls=m.group(0), why=why)))
+                            strings_file.refusal("reading-column-strings.csv", "value", cls=m.group(0), why=why)))
     return out
 
 

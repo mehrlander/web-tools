@@ -54,8 +54,8 @@ QUIET = {
     "pull_request.closed": "a merge or close",
 }
 sys.path.insert(0, os.path.dirname(os.environ["HOOK"]))
-import hook_strings
-wording = hook_strings.read("wake-quiet-hint-strings.csv")
+import strings_file
+wording = strings_file.read("wake-quiet-hint-strings.csv")
 WORK = {"check_run.completed": wording("work_check")}
 
 tally = {}

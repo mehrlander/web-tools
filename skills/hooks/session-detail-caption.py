@@ -156,9 +156,9 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # for a caller that loads this file by path
-import hook_strings  # noqa: E402
+import strings_file  # noqa: E402
 
-wording = hook_strings.read("session-detail-caption-strings.csv")
+wording = strings_file.read("session-detail-caption-strings.csv")
 
 # The owner's time zone, the one setting the printed time reads.
 OWNER_TZ = os.environ.get("OWNER_TZ") or "America/Los_Angeles"

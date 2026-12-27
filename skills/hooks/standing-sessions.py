@@ -80,7 +80,7 @@ import time
 import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # for a caller that loads this file by path
-import hook_strings  # noqa: E402
+import strings_file  # noqa: E402
 
 REGISTRY = "mehrlander/web-tools-private"
 REMOTE = f"repos/{REGISTRY}/contents/.web-tools.json"
@@ -89,7 +89,7 @@ PASS = "standing-pass"    # the stem of the script that gives a role to a sessio
 
 SAVED = "standing-declarations.json"
 
-wording = hook_strings.read("standing-sessions-strings.csv")
+wording = strings_file.read("standing-sessions-strings.csv")
 
 
 def plain(name):

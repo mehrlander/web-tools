@@ -1,0 +1,30 @@
+key,when,text
+page_reinterpret,the Reinterpret review ask on a page's Stage link,"This is a working page plus the modules it loads. Propose a different concept for it: a reinterpretation, not a refactor. What is this page really for, and what would a better answer to that look like?"
+page_focus,the Focus one piece review ask on a page's Stage link,Pick the single weakest part of this page and go deep on just that. Ignore everything else. Say what is wrong and show a concrete alternative.
+page_fresh_eyes,the Fresh eyes review ask on a page's Stage link,"You have never seen this codebase. Read this page and tell me what confused you, in the order it confused you."
+page_cut,the Cut it down review ask on a page's Stage link,What could be removed from this page without losing anything a user relies on? Be specific and name the lines.
+edit_tighten,the Tighten it review ask under a comparison on the Stage,"Read the edit above without losing any information. Where can this be tightened further? Point to specific sentences or phrases that could be cut, and say what would be lost or gained by cutting them."
+edit_fresh_eyes,the Fresh-eyes clarity review ask under a comparison,"Read this as someone new to the topic. Where does it lose you, assume too much, or need more context?"
+edit_consistency,the Consistency check review ask under a comparison,"Does the edited version stay consistent with the original in tone, terminology, and claims? Flag anything that drifted."
+edit_facts,the Fact and logic check review ask under a comparison,"Check the edit for factual, numerical, or logical errors relative to the original. Call out anything that does not hold up."
+edit_worth,the Was it worth it review ask under a comparison,"Compare the two versions plainly. Does the edit make the document better, or just different? Would you have made this edit?"
+edit_critique,the Open critique review ask under a comparison,"Give an unprompted, honest critique of this edit. What would you push back on?"
+section_review,the first line of a section's edit copied for review from the Markdown editor; the section before and after follows,"Review this edit to the section named below. Does the new text read better, stay consistent with the rest of the document, and keep every fact? Point to specific lines."
+patch_reply,"the last line of a change copied from a rendered Markdown diff, after its patch","To propose another version, send this block back with its + lines rewritten."
+ticket_edit,"the task of a ticket filed from the Markdown viewer's tracked edits, before the patch; {where} is the repository, branch and blob","Apply this edit to `{path}`{where}. The owner typed it over the rendered document in the Web Tools viewer, as tracked changes."
+dictate_patch,"the dictation page sends a file's edit as a patch, which follows; {branch} is in parentheses, or empty","Here is an edit to `{path}` in {repo}{branch}, made against blob {blob}. Review it, then apply it with `git apply` on a new branch and open a PR."
+dictate_changes,"the dictation page sends a file's changes and notes as Markdown; {branch} is in parentheses, or empty, and dictate_apply and the record follow","Here are changes and notes on `{path}` in {repo}{branch}, made against blob {blob}."
+dictate_json,the same as JSON; dictate_apply and the record follow,Here is a `dictate/1` record of changes and notes on `{path}` in {repo}.
+dictate_apply,after dictate_changes and dictate_json,"A change marked accepted is one the reader confirmed. Apply the accepted changes on a new branch, weigh the others, act on the notes where they ask for something, and open a PR for anything you change."
+talk_invite,the first line of the invitation copied from a program's Talk tab,Read the talk page of the {program} program and reply where a reply is due.
+talk_invite_charter,the invitation's second paragraph; {charter} is the charter's address,"Charter: {charter}. Read it first, then each thread with `python3 note.py show {charter}` (skills/notes)."
+talk_invite_none_open,"in place of the list of threads with no reply, when each has one",Every thread has a reply; read the newest ones for anything left open.
+talk_invite_reply,the invitation's rule for a reply,"Reply with `python3 note.py reply <id> ""<text>"" --author invited:claude:<short>` where you can add a fact from the repositories, a correction, or a question whose answer would settle the thread. Pass over notes you would only agree with."
+talk_invite_end,the invitation's last line,"End with a list of the threads you answered and the ones you passed over, each with a reason."
+talk_inquiry,Copy inquiry prompt on a thread of a program's Talk tab; {opening} is the thread's first line,"/portable:inquiries open an inquiry with program: {name} from the talk thread {thread} on the {program} program's charter ({charter}). The thread opens: ""{opening}"". Read it with `python3 note.py show note:{thread}` and link the note in the inquiry."
+call_review,the last line of an invitation to comment on a user call; {call} is the call's file,"Use the notes skill to leave a signed comment on {call}. Include your recommendation, reasons and any concerns. Please leave the call open and the proposal unchanged."
+call_adjust_go,"the comment that answers a call with a change, set to Adjust and go",then **go**: make the change and carry on
+call_adjust_return,"the comment that answers a call with a change, set to Come back first",then **come back**: draft the change and file a new call before acting
+call_patch,the comment that answers a call whose confirmed edits are kept as a patch,"Recorded with the confirmed edits as a patch, for a session to apply."
+call_patch_out,the same where the document already holds the edits and some are discarded,"Recorded with the discarded edits as a patch that takes them back out, for a session to apply."
+walkthrough_failed,the first line of the report copied where a walkthrough finds no target; the step's facts follow,A walkthrough step failed and needs fixing: the walkthrough could not show its target.

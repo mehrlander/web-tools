@@ -41,12 +41,12 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-import hook_strings
+import strings_file
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PARTS, PART_BUDGET = 3, 9500
 WAIT = 5    # seconds GitHub gets for one document; hooks.json stops the hook at 10
-wording = hook_strings.read("hook-strings.csv")
+wording = strings_file.read("hook-strings.csv")
 
 
 def sessions_module():
