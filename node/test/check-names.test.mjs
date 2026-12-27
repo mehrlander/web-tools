@@ -68,3 +68,15 @@ test('--hits quotes a line from as many files as asked', () => {
   const { quotes } = ask('drop link', '--hits', '1')['drop link'].repos['web-tools'];
   assert.deepEqual(quotes, [{ file: 'docs/a.md', line: 1, text: 'A Drop link, and a drop_link.' }]);
 });
+
+test('a partial clone has its history left unread, since git would download it, and a part checkout is named', () => {
+  const src = scratchRepo({ files: { 'a.md': 'a card\n', 'b/b.md': 'a card\n' } });
+  src.git('config', 'uploadpack.allowFilter', 'true');
+  const at = path.join(scratch('partial-'), 'part');
+  execFileSync('git', ['clone', '-q', '--filter=blob:none', '--sparse', 'file://' + src.dir, at], { env: GIT_ENV });
+  const args = ['card', '--repo', at, '--since-when'];
+  const [use] = Object.values(ask(...args).card.repos);
+  assert.equal(use.files, 1, 'only what is checked out');
+  assert.match(use.first_use.unread, /partial clone/);
+  assert.match(run(args), /\(part of it checked out\)/);
+});

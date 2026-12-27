@@ -19,7 +19,7 @@ For each candidate it reports:
   First use    with --since-when, the oldest commit that added it, for each
                repository that uses it. It reads history, so it is slow. In a
                shallow clone the oldest commit at hand is not the first use,
-               and the report says so.
+               and the report says so. A partial clone's history is not read.
 
 A candidate is matched as whole words in any case. The words of a longer one
 may be joined by a space, a hyphen or an underscore. A plural is another
@@ -33,6 +33,7 @@ in silence. No network, no writes.
 import argparse
 import csv
 import json
+import os
 import re
 import subprocess
 import sys
@@ -41,6 +42,9 @@ from pathlib import Path
 
 LEFT_OUT = [":(exclude,glob)dist/**", ":(exclude,glob)**/node_modules/**"]
 GLOSSARY = Path("docs/glossary")
+# Reading history in a partial clone makes git download each file version it
+# lacks. With no protocol allowed, git fails there instead.
+OFFLINE = {**os.environ, "GIT_ALLOW_PROTOCOL": "none"}
 
 
 # ── finding the checkouts ───────────────────────────────────────────────────
@@ -81,8 +85,8 @@ def label(root):
 
 
 def git(root, *args):
-    r = subprocess.run(["git", "-C", str(root), *args], capture_output=True)
-    if r.returncode not in (0, 1) and args[0] != "remote":
+    r = subprocess.run(["git", "-C", str(root), *args], capture_output=True, env=OFFLINE)
+    if r.returncode not in (0, 1) and args[0] not in ("remote", "config"):
         raise SystemExit(f"git {args[0]} failed in {root}: {r.stderr.decode('utf-8', 'replace').strip()}")
     return r.stdout.decode("utf-8", "replace")
 
@@ -160,7 +164,13 @@ def uses(root, name, hits):
     return {"files": len(files), "quotes": quotes}
 
 
+def is_set(root, pattern):
+    return any(not v.endswith(" false") for v in git(root, "config", "--get-regexp", pattern).splitlines())
+
+
 def first_use(root, name):
+    if is_set(root, r"^remote\..*\.(promisor|partialclonefilter)$"):
+        return {"unread": "partial clone: its history is not all here, so it was not read"}
     out = git(root, "log", "--format=%h%x09%cs%x09%s", "-i", "--pickaxe-regex", f"-S{pattern(name)}", "--", ".", *LEFT_OUT)
     lines = out.splitlines()
     if not lines:
@@ -200,7 +210,9 @@ def render(report):
         for c in report["candidates"]:
             for r, u in c["repos"].items():
                 f = u.get("first_use")
-                if f:
+                if f and "unread" in f:
+                    out.append(f"| **{cell(c['name'])}** | {r} | not read | {f['unread']} |")
+                elif f:
                     out.append(f"| **{cell(c['name'])}** | {r} | {f['date']} `{f['commit']}` {cell(f['subject'])} | "
                                + ("shallow clone: an earlier use may exist" if f["shallow"] else "") + " |")
     quoted = [(c["name"], r, q) for c in report["candidates"] for r, u in c["repos"].items() for q in u["quotes"]]
@@ -209,7 +221,7 @@ def render(report):
         out += [f"- **{n}**, {r} `{q['file']}:{q['line']}`: {q['text']}" for n, r, q in quoted]
     out += ["", f"Read: the glossary in {report['web_tools']}; "
             + (report["invocations"] or "no Invocations list (web-tools-private's lists/invocations.json was not found)")
-            + "; files in " + ", ".join(report["repos"]) + "."]
+            + "; files in " + ", ".join(r + (" (part of it checked out)" if r in report["sparse"] else "") for r in report["repos"]) + "."]
     return "\n".join(out) + "\n"
 
 
@@ -247,6 +259,7 @@ def main():
         jobs = {(n, p): pool.submit(one, n, p) for n in names for p in repos}
         report = {
             "web_tools": str(wt), "invocations": str(inv) if inv else "", "repos": list(labels.values()),
+            "sparse": [labels[p] for p in repos if is_set(p, r"^core\.sparsecheckout$")],
             "since_when": a.since_when,
             "candidates": [{
                 "name": n, "glossary": glossary(n, terms, senses), "invocations": invocations(n, items),
