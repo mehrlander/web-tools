@@ -59,22 +59,6 @@ test('the launcher stands clear of the panel after the window turns', () => {
   window.innerHeight = was;
 });
 
-test('leaving the page ends the trail of a tap, so the next page reports no crash', () => {
-  d._crumb('toggle:enter');
-  assert.ok(window.localStorage.getItem('fab:step'));
-  window.dispatchEvent(new window.Event('pagehide'));
-  assert.equal(window.localStorage.getItem('fab:step'), null);
-});
-
-test('a trail is taken at boot, so a tap just after it is not reported as an earlier one', async () => {
-  window.localStorage.setItem('fab:step', JSON.stringify({ steps: [{ stage: 'open' }], at: 1 }));
-  const other = await mount(window, FAB);
-  assert.equal(window.localStorage.getItem('fab:step'), null);
-  // The trail's report has no page-report kit here to file it, and says so.
-  await until(() => notes.includes('An unfinished tap was found and not reported'), 'the end of its report');
-  other.done();
-});
-
 test('a page two folders deep finds the site\'s root', () => {
   const at = (page, own) => { window.history.replaceState(null, '', page); d.shellPath = own; return d._siteRoot(); };
   try {
@@ -103,7 +87,6 @@ test('a kit that does not load is noted by its name, and asked for again', async
   let asked = 0;
   window.gh = { load: async (p, o) => { asked++; assert.equal(o.retry, true); throw new Error('dropped'); } };
   await assert.rejects(d._need('kits/none.js', 'None'), /kits\/none\.js did not load/);
-  // Its own notes only: the crash report of the trail taken above is filed late, and can land here.
   assert.deepEqual(notes.filter(n => n.includes('none.js')), ['kits/none.js did not load']);
   await assert.rejects(d._need('kits/none.js', 'None'));
   assert.equal(asked, 4);

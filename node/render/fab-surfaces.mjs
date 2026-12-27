@@ -164,7 +164,6 @@ const SURFACES = {
   'selection-note': { at: async p => { await SELECT(p); await p.waitForTimeout(400); await tap(p); }, in: '[data-fab-bottom]', clicks: 0 },
   peek: { at: p => p.evaluate(() => window.__fab().openPeek()), in: '[data-fab-bottom]', clicks: 0 },
   'probe-address': { query: 'probe=1', at: async () => {}, in: '[data-fab-bottom]', clicks: 0 },
-  'crash-trail': { init: () => { try { localStorage.setItem('fab:step', JSON.stringify({ start: 1, at: 2, steps: [{ stage: 'x', ms: 0 }], where: {} })); } catch {} }, at: async p => { await p.waitForTimeout(1500); }, in: '[data-fab-wrap]', clicks: 0 },
 };
 const every = (opt('only', '') || Object.keys(SURFACES).join(',')).split(',').filter(Boolean);
 

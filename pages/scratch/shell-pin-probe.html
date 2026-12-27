@@ -20,11 +20,9 @@
   pinned with ?use=, was there to say which. Since PR #825 the renderer ignores
   ?use=, so cell G no longer tests the pin.
 
-  THE RETURN CHANNEL is the FAB's own: every cell carries ?case=<cell>, the FAB
-  stamps it into its crash trail at tap time, and the next page to boot a FAB
-  files the trail to web-tools-private logs/page/. This page also keeps its
-  own tally in localStorage, and "File results" commits it through the same
-  kit, so a run ends in one commit rather than a relayed screenshot. Each
+  THE RETURN CHANNEL is this page's own: every cell carries ?case=<cell>, this page
+  notes each tap in localStorage and reads a note left behind as a tab that
+  died. Its tally is there too, and "File results" commits it, so a run ends in one commit rather than a relayed screenshot. Each
   cell's instructions are in its own frame, where the reader is looking when
   the tap is due.
 
@@ -64,7 +62,7 @@
 <script type="module">
   const REPO = 'mehrlander/web-tools';
   const PAGES = 'https://mehrlander.github.io/web-tools/';
-  const KEY = 'shellprobe:results';
+  const KEY = 'shellprobe:results', TAP = 'shellprobe:tap';
 
   // One variable per cell. `load` is how gh-api.js arrives; `ref` is the ref
   // the shell's gh names (sha = main's current commit, so the CODE is main's in
@@ -84,17 +82,16 @@
   const write = (r) => { try { localStorage.setItem(KEY, JSON.stringify(r)); } catch {} };
   const mark = (cell, state, extra = {}) => { const r = read(); r[cell] = { state, at: new Date().toISOString(), ...extra }; write(r); };
 
-  // A cell left 'armed' whose FAB trail is still in storage is a tap that never
-  // finished. Read before the FAB boots, since the FAB clears the trail when it
-  // files it. Safari reloads the page that died, so this usually runs on the
+  // A cell left 'armed' whose tap is still noted (TAP) is a tap that never
+  // finished: the drawer opening and leaving the page both clear the note.
+  // Safari reloads the page that died, so this usually runs on the
   // dead cell's own address, and that load must not re-arm it.
   const died = (() => {
-    let trail = null;
-    try { trail = JSON.parse(localStorage.getItem('fab:step') || 'null'); } catch {}
-    const cell = trail?.where?.case;
+    let cell = null;
+    try { cell = localStorage.getItem(TAP); localStorage.removeItem(TAP); } catch {}
     const r = read();
     if (!(cell && r[cell] && r[cell].state === 'armed')) return null;
-    mark(cell, 'died', { stage: trail.steps?.at(-1)?.stage || null });
+    mark(cell, 'died');
     return cell;
   })();
 
@@ -138,11 +135,16 @@
 
   // Survival is the drawer opening. Polled rather than hooked, so the probe
   // adds nothing to the FAB's own code path.
+  const untap = () => { try { localStorage.removeItem(TAP); } catch {} };
   function watchDrawer(cell) {
+    addEventListener('pagehide', untap);
+    document.addEventListener('pointerdown', (e) => {
+      if (e.target.closest?.('[data-fab-wrap]')) try { localStorage.setItem(TAP, cell); } catch {}
+    }, true);
     const t = setInterval(() => {
       try {
         const el = document.querySelector('[x-data^="fab"]');
-        if (el && window.Alpine && Alpine.$data(el).open) { mark(cell, 'survived'); clearInterval(t); }
+        if (el && window.Alpine && Alpine.$data(el).open) { mark(cell, 'survived'); untap(); clearInterval(t); }
       } catch {}
     }, 250);
   }
@@ -154,7 +156,7 @@
       const res = r[id];
       return `<tr><td><a class="link link-primary font-mono" href="${href}">${id}</a></td>
         <td>${loader}</td><td>${frame ? 'yes' : 'no'}</td>
-        <td class="${tone[res?.state] || 'text-base-content/40'}">${res ? res.state + (res.stage ? ' at ' + res.stage : '') : 'not run'}</td></tr>`;
+        <td class="${tone[res?.state] || 'text-base-content/40'}">${res ? res.state : 'not run'}</td></tr>`;
     };
     document.getElementById('rows').innerHTML =
       Object.entries(CELLS).map(([id, s]) =>
@@ -189,18 +191,16 @@
   } else {
     renderMatrix();
     // The real thing, in the shape lib/alpineComponents/ref-switch.js minted.
-    // Its drawer cannot be watched from here, and a crash there is filed by
-    // toss-render's own FAB, which clears the trail before this page could
-    // read it. So G's row says only that it was opened, and its result is the
-    // filed report carrying case G, or the absence of one.
+    // Its drawer cannot be watched from here, and nothing
+    // files a crash there. So G's row says only that it was opened, and its
+    // result is what the reader saw.
     //
     // H and I are the same shape of question for experiment E6: the page
     // replaces the renderer (pages/scratch/toss-top-probe.html), so it runs as
     // the top-level document with its OWN FAB, booted at the sha by the blob
     // route. H has no frame anywhere, which the 2026-09-08 matrix says
     // survives; I is the app with an app view open, which puts a frame back
-    // under a blob-booted top document. The case tag rides the page query,
-    // where the params shim hands it to the FAB's trail.
+    // under a blob-booted top document.
     const OUT = {
       G: sha => `${PAGES}pages/toss-render.html?use=${sha}&case=G#gh=${REPO}@${sha}:pages/diff-tool.html`,
       H: sha => `${PAGES}pages/scratch/toss-top-probe.html?gh=${REPO}@${sha}:pages/diff-tool.html?case=H`,

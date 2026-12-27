@@ -427,9 +427,7 @@ test('an idle page that read the launcher by address reads the panel\'s file ahe
 });
 
 // ── What a few visits need, asked for by what they do ───────────────────────
-// The report on a tap of a case above that its launcher did not live to finish comes
-// late, and is none of these.
-const brought = () => [...new Set(kitsAsked())].filter(p => p !== 'kits/fab-crash.js');
+const brought = () => [...new Set(kitsAsked())];
 const drag = (win, type, types = ['text/uri-list']) => {
   const e = new win.Event(type, { bubbles: true, cancelable: true });
   Object.defineProperty(e, 'dataTransfer', { value: { types, getData: () => '' } });

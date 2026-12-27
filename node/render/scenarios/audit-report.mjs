@@ -25,8 +25,7 @@ export default async function (page) {
       // Mirror the real send's bookkeeping, which is what the repeat gate reads.
       const all = JSON.parse(localStorage.getItem('pageReport:seen') || '{}');
       const faults = (extra.faults || []).map(f => f.line).join('|');
-      const crumb = extra.crumb ? `crumb:${extra.crumb.stage || extra.crumb}` : '';
-      all[[extra.reason || '', crumb, faults].join('~').slice(0, 400)] = Date.now();
+      all[[extra.reason || '', faults].join('~').slice(0, 400)] = Date.now();
       localStorage.setItem('pageReport:seen', JSON.stringify(all));
       return { ok: true, path: 'stub/' + window.__sent.length + '.json' };
     };
@@ -50,8 +49,8 @@ export default async function (page) {
   // 2. Clean load, nothing filed. Reporting on is not a request to record
   //    every load, which is the whole reason it can be on by default.
   const clean = await page.evaluate(async () => {
-    window.__auditFaults.length = 0; window.__auditCrumb = null;
-    return window.PageReport.auto({ faults: [], crumb: null });
+    window.__auditFaults.length = 0;
+    return window.PageReport.auto({ faults: [] });
   });
   if (clean.ok) throw new Error('a clean load filed a report anyway');
 

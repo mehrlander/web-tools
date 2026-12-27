@@ -58,13 +58,13 @@ test('silent until a page opts in, and it is the page that opts in', async () =>
 test('a clean load writes nothing, however long it has been watching', async () => {
   const { P } = load();
   P.watch();
-  assert.equal((await P.auto({ faults: [], crumb: null })).why, 'nothing to report');
+  assert.equal((await P.auto({ faults: [] })).why, 'nothing to report');
 });
 
-test('a fault, a crumb or a named reason each earn a report', async () => {
+test('a fault or a named reason each earns a report', async () => {
   // No GH in the stub, so reaching the write is the assertion: `no GH` means
   // every gate passed and the send was attempted.
-  for (const extra of [{ faults: [{ line: 'x' }] }, { crumb: { stage: 'paint' } }, { reason: 'asked for' }]) {
+  for (const extra of [{ faults: [{ line: 'x' }] }, { reason: 'asked for' }]) {
     const { P } = load();
     P.watch();
     assert.equal((await P.auto(extra)).why, 'no GH', JSON.stringify(extra));
@@ -107,13 +107,13 @@ test('a report with no token to write it is not taken for filed', async () => {
 });
 
 test('a repeat well inside the quiet window is still dropped', async () => {
-  const { P } = load({ storage: { 'pageReport:seen': JSON.stringify({ '~~boom': Date.now() - 10 * 60000 }) } });
+  const { P } = load({ storage: { 'pageReport:seen': JSON.stringify({ '~boom': Date.now() - 10 * 60000 }) } });
   P.watch({ quietMinutes: 30 });
   assert.equal((await P.auto({ faults: [{ line: 'boom' }] })).why, 'already filed');
 });
 
 test('a stale signature stops suppressing once the quiet window has passed', async () => {
-  const storage = { 'pageReport:seen': JSON.stringify({ '~~boom': Date.now() - 60 * 60000 }) };
+  const storage = { 'pageReport:seen': JSON.stringify({ '~boom': Date.now() - 60 * 60000 }) };
   const { P } = load({ storage });
   P.watch({ quietMinutes: 30 });
   assert.equal((await P.auto({ faults: [{ line: 'boom' }] })).why, 'no GH');

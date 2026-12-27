@@ -14091,8 +14091,6 @@ const FAB_KITS = {\n\
   dock: { path: 'kits/fab-dock.js', ns: 'FabDock',\n\
     doors: ['_lookWatch'],\n\
     rests: ['_endWalk', '_flipFrom', '_liftDocks'] },\n\
-  crash: { path: 'kits/fab-crash.js', ns: 'FabCrash',\n\
-    doors: ['_reportUnfinished'] },\n\
   page: { path: 'kits/fab-page.js', ns: 'FabPage', needs: ['new', 'refs', 'links', 'inspect'],\n\
     doors: ['loadFloorBranches'] },\n\
   new: { path: 'kits/fab-new.js', ns: 'FabNew', needs: ['links', 'finds'],\n\
@@ -14870,15 +14868,6 @@ const registerFab = function() {\n\
         this._restoreDrawer();\n\
  \n\
  \n\
- \n\
-\n\
- \n\
-\n\
-        let left = null;\n\
-        try { left = localStorage.getItem('fab:step'); } catch { }\n\
-        this._crumbDone();\n\
-        if (left) setTimeout(() => { if (!gone) this._reportUnfinished(left); }, 1200);\n\
-        on(window, 'pagehide', this._crumbDone);\n\
         on(window, 'toss-subject', () => this.adoptSubject());\n\
  \n\
 \n\
@@ -15559,85 +15548,19 @@ const registerFab = function() {\n\
         this.tap(held);\n\
       },\n\
 \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-      get _crumbDetail() {\n\
-        try {\n\
-          if (/[?&]crumb=1\\b/.test(location.search)) return true;\n\
-          return localStorage.getItem('fab:crumb') === '1';\n\
-        } catch { return false; }\n\
-      },\n\
-      _crumbD(stage, soft) { if (this._crumbDetail) this._crumb(stage, soft); },\n\
-\n\
-      _crumb(stage, soft) {\n\
-        try {\n\
-          const t = Date.now();\n\
-          let trail = JSON.parse(localStorage.getItem('fab:step') || 'null');\n\
-\n\
-\n\
-          if (trail && !(t - (trail.at || trail.start || 0) < 10000)) trail = null;\n\
-          if (!trail && soft) return;\n\
-\n\
-\n\
-          trail = trail || { start: t, steps: [], where: (() => {\n\
-            try {\n\
-              const q = new URLSearchParams(location.search);\n\
-              return { case: q.get('case') || null, use: q.get('use') || null,\n\
-                       lp: q.get('lp') || null, url: location.href.slice(0, 300),\n\
-                       frame: !!document.getElementById('frame'),\n\
-                       subject: !!window.__tossSubject, hosted: !!window.__fabHosted };\n\
-            } catch { return null; }\n\
-          })() };\n\
-          const heap = (() => { try { return performance.memory\n\
-            ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null; } catch { return null; } })();\n\
-          trail.steps.push({ stage, ms: t - trail.start, heap });\n\
-          trail.at = t;\n\
- \n\
-\n\
-          if (trail.steps.length > 24) trail.steps.splice(0, trail.steps.length - 24);\n\
-          localStorage.setItem('fab:step', JSON.stringify(trail));\n\
-        } catch {}\n\
-      },\n\
-      _crumbDone() {\n\
-        try { localStorage.removeItem('fab:step'); } catch {}\n\
-      },\n\
-\n\
       toggle() {\n\
-        this._crumb('toggle:enter');\n\
-        if (this.open) { this.close(); this._crumbDone(); return; }\n\
-        this._crumb('detect');\n\
+        if (this.open) { this.close(); return; }\n\
         this.detect();\n\
-        this._crumb('refreshLayers');\n\
         this.refreshLayers();\n\
-        this._crumb('open');\n\
         this.open = true;\n\
         if (this.bottom && this._narrow()) this.closeFloor();\n\
 \n\
  \n\
 \n\
  \n\
-        const settles = (name, p) => { try { Promise.resolve(p)\n\
-          .then(() => this._crumbD(name + ':ok', true), () => this._crumbD(name + ':err', true)); } catch { } };\n\
-        this._crumb('ensureBrief');\n\
-        settles('ensureBrief', this.ensureBrief());\n\
-        this._crumb('loadVersion');\n\
-        settles('loadVersion', this.loadVersion());\n\
-\n\
-        this._crumb('loadGuide');\n\
-        if (this.activeTab === 'render') settles('loadGuide', this.loadGuide());\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-        this._crumb('paint');\n\
-        setTimeout(() => this._crumb('t0:' + (() => { try { return document.querySelectorAll('*').length; } catch { return '?'; } })(), true), 0);\n\
-        setTimeout(() => this._crumb('t300', true), 300);\n\
-        setTimeout(() => this._crumbDone(), 1500);\n\
+        this.ensureBrief();\n\
+        this.loadVersion();\n\
+        if (this.activeTab === 'render') this.loadGuide();\n\
       },\n\
 \n\
  \n\
@@ -101155,59 +101078,6 @@ window.EstateWrites = {\n\
   window.exporter = exporter;\n\
 })();\n\
 ",
-  "lib/kits/fab-crash.js": "\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-window.FabCrash = {\n\
-  members() {\n\
-    return {\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-      async _reportUnfinished(raw) {\n\
-        if (!raw) return;\n\
-        let trail = null;\n\
-        try { trail = JSON.parse(raw); } catch { }\n\
-        try {\n\
-          const P = await this._need('kits/page-report.js', 'PageReport');\n\
-          P.watch();\n\
-          const q = new URLSearchParams(location.search);\n\
-          const filed = await P.auto({\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-            case: trail?.where?.case || null,\n\
-            where: trail?.where || null,\n\
-            filedOn: q.get('case') || null,\n\
-            reason: 'fab tap never finished',\n\
-            crumb: trail ? { stage: trail.steps?.at(-1)?.stage, steps: trail.steps, at: trail.at } : { raw },\n\
-\n\
- \n\
-            use: trail?.where?.use || null,\n\
-            viaToss: !!window.__tossSubject || !!window.__tossFrame || !!window.__fabHosted,\n\
-            hosted: !!window.__fabHosted,\n\
-            subject: (() => { try { return window.__tossSubject || null; } catch { return null; } })(),\n\
-            fabRef: this.ref || null,\n\
-            offRef: !!this.offRef,\n\
-            width: (() => { try { return { w: innerWidth, h: innerHeight, dpr: devicePixelRatio }; } catch { return null; } })(),\n\
-          });\n\
-          if (!filed.ok) throw new Error(filed.why);\n\
-        } catch (e) { window.__note?.(e, { where: 'kits/fab-crash.js', why: 'An unfinished tap was found and not reported' }); }\n\
-      },\n\
-    };\n\
-  },\n\
-};\n\
-",
   "lib/kits/fab-data.js": " \n\
  \n\
  \n\
@@ -101697,7 +101567,7 @@ window.FabDrawer = {\n\
 \n\
 \n\
 \n\
-          <div x-init=\"_crumbD('d:body')\"\n\
+          <div\n\
                class=\"flex-1 min-h-0 bg-base-100 border-l border-base-300 shadow-2xl flex flex-col pointer-events-auto overscroll-contain\">\n\
 \n\
 \n\
@@ -101873,16 +101743,6 @@ window.FabDrawer = {\n\
               </div>\n\
             </nav>\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-init=\"_crumbD('d:end')\" class=\"hidden\"></div>\n\
             </div>` };\n\
   },\n\
   joined() { this._typeLayers(this.layers, window); },\n\
@@ -104034,7 +103894,7 @@ window.FabGuide = {\n\
     }\n\
   },\n\
   seats: () => ({ guide: `\n\
-              <div x-init=\"_crumbD('d:render-body')\" x-show=\"activeTab === 'render'\" class=\"min-h-0 flex-1 flex flex-col\">\n\
+              <div x-show=\"activeTab === 'render'\" class=\"min-h-0 flex-1 flex flex-col\">\n\
                 <div x-show=\"!path\" class=\"text-sm text-base-content/50 italic px-3 py-6 text-center\">\n\
                   No page path detected on this URL.\n\
                 </div>\n\
@@ -104054,7 +103914,7 @@ window.FabGuide = {\n\
 \n\
 \n\
 \n\
-                    <div x-init=\"_crumbD('d:rb-guide')\" class=\"min-h-0 flex-1 flex flex-col\">\n\
+                    <div class=\"min-h-0 flex-1 flex flex-col\">\n\
 \n\
 \n\
 \n\
@@ -104426,7 +104286,6 @@ window.FabGuide = {\n\
 \n\
                     <div x-show=\"frameError\" class=\"text-[12px] text-error font-mono break-all shrink-0\" x-text=\"frameError\"></div>\n\
 \n\
-                    <div x-init=\"_crumbD('d:rb-take')\" class=\"contents\"></div>\n\
 \n\
 \n\
 \n\
@@ -104905,7 +104764,7 @@ window.FabInspect = {\n\
 \n\
 \n\
 \n\
-              <div x-init=\"_crumbD('d:inspect')\" x-show=\"activeTab === 'inspect'\" class=\"min-h-0 flex-1 flex flex-col\">\n\
+              <div x-show=\"activeTab === 'inspect'\" class=\"min-h-0 flex-1 flex flex-col\">\n\
                 <div x-show=\"viaToss && !subjectInspect\" class=\"px-2.5 pt-2 flex items-center gap-1 text-[12px] text-base-content/50 shrink-0\">\n\
                   <i class=\"ph ph-disc shrink-0\"></i>\n\
                   <span>These describe the toss-render shell, not the tossed page.</span>\n\
@@ -108526,7 +108385,7 @@ window.FabRefs = {\n\
   },\n\
   seats: () => ({ refs: `\n\
 \n\
-              <div x-init=\"_crumbD('d:render-head')\" x-show=\"activeTab === 'render'\" class=\"shrink-0\">\n\
+              <div x-show=\"activeTab === 'render'\" class=\"shrink-0\">\n\
 \n\
 \n\
 \n\
@@ -113721,7 +113580,7 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-              <div x-init=\"_crumbD('d:traffic')\" x-show=\"activeTab === 'traffic'\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\">\n\
+              <div x-show=\"activeTab === 'traffic'\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\">\n\
                 <div x-show=\"trafficError\" class=\"text-sm text-base-content/50 italic px-3 py-6 text-center\" x-text=\"trafficError\"></div>\n\
 \n\
 \n\
@@ -135616,7 +135475,7 @@ window.FabTuck = {\n\
  \n\
 \n\
  \n\
- \n\
+\n\
 \n\
 \n\
 \n\
@@ -135655,8 +135514,7 @@ window.FabTuck = {\n\
   const signature = (extra) => {\n\
     try {\n\
       const faults = (extra.faults || []).map(f => f.line).join('|');\n\
-      const crumb = extra.crumb ? `crumb:${extra.crumb.stage || extra.crumb}` : '';\n\
-      return [extra.reason || '', crumb, faults].join('~').slice(0, 400);\n\
+      return [extra.reason || '', faults].join('~').slice(0, 400);\n\
     } catch { return 'unreadable'; }\n\
   };\n\
   const seen = () => { try { return JSON.parse(get(SEEN_KEY) || '{}'); } catch { return {}; } };\n\
@@ -135791,7 +135649,7 @@ window.FabTuck = {\n\
       const c = { ...this.config, ...o };\n\
       if (!this.enabled) return { ok: false, why: 'not watching' };\n\
       const worth = o.worth !== undefined ? o.worth\n\
-        : !!(extra.faults?.length || extra.crumb || extra.reason);\n\
+        : !!(extra.faults?.length || extra.reason);\n\
       if (!worth) return { ok: false, why: 'nothing to report' };\n\
       if ((this._filed || 0) >= c.perLoad) return { ok: false, why: 'enough for one load' };\n\
       const sig = signature(extra);\n\
