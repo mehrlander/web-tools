@@ -225,7 +225,7 @@ test('the registry client is held, not rebuilt per gesture', async () => {
   BUILT = 0;
   await data.writeList(data.TODO_PATH, items => [...items], 'probe');
   await data.writeList(data.PIN_PATH, items => [...items], 'probe');
-  await data.reloadTodos();
+  await data.loadTodos(data.regGH());
   assert.equal(BUILT, 0, 'no gesture builds its own client');
   assert.equal(data.regGH(), first, 'and they all share the one the writes cache their shas on');
 });

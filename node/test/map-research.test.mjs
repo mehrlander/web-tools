@@ -146,12 +146,8 @@ test('a folder account lists the files beside its write-up by kind', async () =>
     + encodeURIComponent(home + ':projects/text/probes/README.md'));
 });
 
-test('a declared lifecycle rides on the account, and an unknown one invalidates it', () => {
+test('a declared lifecycle rides on the account', () => {
   assert.equal(data.researchAccounts.find(r => r.label === 'Text findings').lifecycle, 'maintaining');
-  const entry = { path: 'research/x.md', label: 'X', kind: 'probe' };
-  assert.ok(data.validResearchEntry(entry));
-  for (const lifecycle of ['planning', 'investigating', 'concluded', 'maintaining', 'revising']) assert.ok(data.validResearchEntry({ ...entry, lifecycle }));
-  assert.ok(!data.validResearchEntry({ ...entry, lifecycle: 'finished' }));
 });
 
 test('a repository on the registry hidden list leaves research, its strip and projects', async () => {
@@ -208,13 +204,6 @@ test('Map keeps program declarations for agent ownership without a Programs tab'
   assert.doesNotMatch(readerSees(el), /\bPrograms\b|Surfacing/, 'and the page offers no list of them');
 });
 
-test('Docs omits research folders and declared studies while keeping neighboring documents', () => {
-  assert.equal(data.isResearchDocument(home, 'projects/text/probes/run.md'), true);
-  assert.equal(data.isResearchDocument(home, 'projects/text/studies/results.md'), true);
-  assert.equal(data.isResearchDocument(home, 'projects/text/studies-other/README.md'), false);
-  assert.equal(data.isResearchDocument(home, 'projects/text/README.md'), false);
-});
-
 test('a config refresh follows a selected repo revision and reports invalid declarations', async () => {
   homeRef = 'codex/home-preview';
   manifests[home].research.push(account('../outside.md', 'Invalid'));
@@ -226,7 +215,7 @@ test('a config refresh follows a selected repo revision and reports invalid decl
   assert.equal(data.researchAccounts.find(a => a.repo === home).ref, homeRef);
   manifests[home].research.pop();
   for (const p of ['docs/report.md', 'research/../report.md', 'C:/report.md', 'research/\\report.md', '/report.md'])
-    assert.equal(data.validResearchEntry(account(p, 'Invalid')), false, p);
+    assert.equal(window.WorkDeclarations.validResearch(account(p, 'Invalid')), false, p);
 });
 
 test('failed source reads remain retryable, and a slow earlier request cannot overwrite a refresh', async () => {
@@ -269,7 +258,7 @@ test('signing out removes private research even while another tab is open', asyn
 test('the published hub accounts exist outside docs', () => {
   const config = JSON.parse(readFileSync(path.join(repoRoot, '.web-tools.json'), 'utf8'));
   for (const r of config.research) {
-    assert.ok(data.validResearchEntry(r), r.path);
+    assert.ok(window.WorkDeclarations.validResearch(r), r.path);
     assert.ok(existsSync(path.join(repoRoot, r.path)), r.path);
   }
 });

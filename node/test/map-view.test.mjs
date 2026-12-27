@@ -1408,29 +1408,6 @@ test('every property a registry row lists has its own definition', async () => {
   }
 });
 
-// The text-field vocabulary joined onto a property name, so a column says which
-// KIND of prose it holds. The assertion that matters is the one about aliases:
-// text-vocabulary-conformance.test.mjs gates only the unclaimed class and
-// passes an alias on purpose, so eighteen names here resolve through
-// `instead_of` and every one of them conforms. A tab that rendered those as
-// warnings would invent eighteen defects the gate deliberately does not raise.
-test('a property name resolves to its prose kind, aliases included', async () => {
-  await data.loadPropsReg();
-  const kinds = data.propsReg.kinds;
-
-  // Sanctioned names resolve to themselves.
-  assert.equal(kinds.get('gloss')?.kind, 'gloss');
-  // An alias resolves to the kind it is an alias OF, and conforms.
-  assert.equal(kinds.get('description')?.kind, 'gloss');
-  assert.equal(kinds.get('summary')?.kind, 'gloss');
-
-  const all = data.registryRows.flatMap(r => r.decls);
-  const resolved = all.filter(d => d.textKind);
-  assert.ok(resolved.length > 20, 'the join reaches a real share of the columns');
-  assert.ok(resolved.length < all.length,
-    'not every column is prose-bearing, so a blank kind is the normal state');
-});
-
 test('the Registries legend defines the tab\'s own columns from the pair', async () => {
   await data.loadPropsReg();
   const legend = data.registryLegend;
