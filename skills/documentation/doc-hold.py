@@ -460,7 +460,13 @@ def read_propositions(repo, folder, ref="origin/main", broken=None):
             if broken is None:
                 sys.exit(f"doc-hold: {folder}/{name} on main is not valid JSON: {e}")
             broken[name] = str(e)
-    return props, UC.parsed(files[PR.IDS], f"{folder}/{PR.IDS}"), logs
+    try:
+        ids = json.loads(files[PR.IDS])
+    except ValueError as e:
+        if broken is None:
+            sys.exit(f"doc-hold: {folder}/{PR.IDS} on main is not valid JSON: {e}")
+        ids, broken[PR.IDS] = {}, str(e)
+    return props, ids, logs
 
 
 class HoldStore(UC.Store):
