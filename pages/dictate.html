@@ -956,7 +956,8 @@
           this.loadFile();
         } else if (sent) {
           this.openOn(sent.text.replace(/\s+$/, ''));
-          if (held && !this.d.text.includes(held)) this.keep(ASIDE, (this.aside = [...this.aside, held]).join('\f'));
+          // Not where the arrival opens with the very same words, whole.
+          if (held && !(this.d.text.startsWith(held) && !(this.d.text[held.length] || '').trim())) this.keep(ASIDE, (this.aside = [...this.aside, held]).join('\f'));
           this.restored = this.d.text.length;
           this.started = true;
           this.arrived = sent.text.length;

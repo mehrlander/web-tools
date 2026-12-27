@@ -392,6 +392,9 @@ test('drafts that arrivals set aside are all kept, and all offered', async () =>
   assert.equal(at.page.text, 'The first draft.\n\nThe second draft.\n\nCarried here. And more.');
   assert.equal(store.getItem('dictate:aside'), null);
   at.done();
+  at = await open('', { held: { 'dictate:draft': 'ok', ...sent('okay, it looks ok') } });
+  assert.equal(store.getItem('dictate:aside'), 'ok', 'a short draft that is only part of a word there');
+  at.done();
 });
 test('an address that names where notes go is said on the page', async () => {
   const at = await open('dest=me/notes@next:in/box');
