@@ -298,31 +298,33 @@ test('the frame has a measured height, and the list and the open question each s
 test('on a phone an open row stands under the list, opens out over the frame, and Back undoes each step', async () => {
   const brief = window.Alpine.$data(document.getElementById('mount'));
   const was = { q: brief.q, part: brief.part, wide: brief.wide };
-  // Alpine's x-show shows an element a timer later than the tick.
-  const settle = () => new Promise((ok) => setTimeout(ok, 30));
   const hidden = (el) => el.classList.contains('@max-3xl:hidden');
   const shows = () => [!hidden(part('questions')), !hidden(part('detail')), part('numbers').style.display !== 'none', !hidden(part('next'))];
-  const back = async () => { window.history.back(); await new Promise((ok) => window.addEventListener('popstate', ok, { once: true })); await settle(); };
-  brief.wide = false;
-  brief.shut(); await settle();
-  assert.deepEqual(shows(), [true, false, false, true], 'the list, and Next at the foot');
-  $('#q2').click(); await settle();
-  assert.deepEqual(shows(), [true, true, false, false], 'a question under the list');
-  $('[data-row="positions"]').click(); await settle();
-  assert.deepEqual([brief.at().key, ...shows()], ['positions', true, true, false, false], "a part in the question's place");
-  $('#q2').click(); await settle();
-  $('[data-at="inquiry-expand"]').click(); await settle();
-  assert.deepEqual(shows(), [false, true, true, false], 'the question over the whole frame');
-  $('[data-n="3"]').click(); await settle();
-  await back();
-  assert.deepEqual([brief.at().key, ...shows()], ['q3', true, true, false, false], 'Back to the list, on the question read last');
-  await back();
-  assert.deepEqual([brief.at().key, ...shows()], ['', true, false, false, true], 'Back to the list alone');
-  const size = async (h) => { window.innerHeight = h; window.dispatchEvent(new window.Event('resize')); await settle(); };
+  // The key open, then the list, the row, the numbers and Next: shown or not.
+  const is = (key, ...want) => until(() => brief.at().key === key && shows().join() === want.join(), key + ' open, showing ' + want);
   const high = window.innerHeight;
-  await size(400); $('#q2').click(); await settle();
-  assert.deepEqual(shows(), [false, true, true, false], 'a frame too low for both gives the row the whole of it');
-  brief.shut(); await size(high); Object.assign(brief, was); await settle();
+  const size = async (h, short) => { window.innerHeight = h; window.dispatchEvent(new window.Event('resize')); await until(() => brief.short === short, 'the frame measured'); };
+  brief.wide = false;
+  brief.shut();
+  await is('', true, false, false, true);
+  $('#q2').click();
+  await is('q2', true, true, false, false);
+  $('[data-row="positions"]').click();
+  await is('positions', true, true, false, false);
+  $('#q2').click();
+  $('[data-at="inquiry-expand"]').click();
+  await is('q2', false, true, true, false);
+  $('[data-n="3"]').click();
+  window.history.back();   // to the list, on the question read last
+  await is('q3', true, true, false, false);
+  window.history.back();
+  await is('', true, false, false, true);
+  await size(400, true);   // too low for the list and a panel
+  $('#q2').click();
+  await is('q2', false, true, true, false);
+  brief.shut();
+  await size(high, false);
+  Object.assign(brief, was);
 });
 
 const withPositions = (qs, positions, decisions = '') => R.read(`---
