@@ -9007,6 +9007,15 @@
    "invocation": "imported"
   },
   {
+   "path": "node/render/hidden-text.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 397,
+   "bytes": 28277,
+   "tests": 1,
+   "invocation": "npm:hidden-text"
+  },
+  {
    "path": "node/render/hops.mjs",
    "layer": "script",
    "family": "scripts:node/render",
@@ -12225,6 +12234,7 @@
     "node/render/fab-surfaces.mjs",
     "node/render/floor-timing.mjs",
     "node/render/git-reads.mjs",
+    "node/render/hidden-text.mjs",
     "node/render/hops.mjs",
     "node/render/hover-latency.mjs",
     "node/render/live-budget.mjs",
@@ -19058,6 +19068,11 @@
   {
    "from": "node/render/git-reads.mjs",
    "to": "node/render/cdn.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/hidden-text.mjs",
+   "to": "node/build/ui-recipes.mjs",
    "kind": "calls"
   },
   {
