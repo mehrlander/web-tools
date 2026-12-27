@@ -107918,7 +107918,7 @@ window.FabGuide = {\n\
                           <section data-page-log class=\"flex flex-col gap-3 text-[14px] leading-6\">\n\
                             <div class=\"flex items-center gap-2\">\n\
                               <h3 class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold\">Living history</h3>\n\
-                              <button x-show=\"offRef\" type=\"button\" @click=\"openVersion('')\" data-page-log-today\n\
+                              <button x-show=\"refPinned\" type=\"button\" @click=\"openVersion('')\" data-page-log-today\n\
                                       class=\"btn btn-xs max-sm:h-11 ml-auto\"><i class=\"ph ph-arrow-u-up-left\" aria-hidden=\"true\"></i>Back to today</button>\n\
                             </div>\n\
                             <span x-show=\"!pageLog\" class=\"loading loading-dots loading-sm text-base-content/40\"></span>\n\

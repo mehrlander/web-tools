@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { makeWindow, startAlpine, mount, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const dir = path.join(repoRoot, 'pages/logs');
 const names = readdirSync(dir).map(f => f.replace(/\.json$/, '')).sort();
@@ -37,13 +38,12 @@ test('each history names a page that exists, is complete, and links full enough 
 });
 
 test('the history is read at main while an older commit is on screen, and that commit is marked', async () => {
-  const { data: d } = await launcher(), asked = [];
-  window.GH = class { constructor(o) { this.o = o; } static why = e => e.message;
-    async get(p) { asked.push(this.o.ref + ':' + p); return { text: JSON.stringify(read('inspection')) }; } };
+  const { data: d } = await launcher(), gh = fakeGH({ files: { 'pages/logs/inspection.json': read('inspection') } });
+  window.GH = gh.GH;
   const sha = /@([0-9a-f]{12})/.exec(JSON.stringify(read('inspection')))[1];
   d.viaToss = true; d.ref = sha; d.subjectBranch = 'main'; d.defaultBranch = 'main';
   await d.loadPageLog(true);
-  assert.deepEqual(asked, ['main:pages/logs/inspection.json']);
+  assert.deepEqual(gh.reads, ['mehrlander/web-tools@main:pages/logs/inspection.json']);
   assert.equal(d.atVersion(sha), true);
   const links = d.pageLog.story.flatMap(c => c.text.flat()).filter(w => w.sha);
   assert.equal(links.filter(w => d.atVersion(w.sha)).length, 1);
@@ -62,10 +62,10 @@ test('a version opens on the same content, in place inside the renderer', async 
 
 test('a history that cannot be read says so and gives the merged changes back', async () => {
   const { data: d } = await launcher();
-  window.GH = class { static why = e => e.message; async get() { throw new Error('offline'); } };
+  window.GH = fakeGH({ files: { 'pages/logs/inspection.json': 500 } }).GH;
   let changes = 0; d.loadPageChanges = () => { changes++; };
   await d.loadPageLog(true);
-  assert.match(d.logNote, /offline/);
+  assert.match(d.logNote, /^The living history could not be read: ./);
   assert.equal(d.logged, false);
   assert.equal(changes, 1);
 });
