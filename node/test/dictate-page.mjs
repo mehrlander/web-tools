@@ -142,8 +142,8 @@ try {
     const r = (el) => el ? el.getBoundingClientRect().toJSON() : null;
     return {
       copy: r([...document.querySelectorAll('button')].find(b => /Copy/.test(b.textContent))),
-      drop: r([...document.querySelectorAll('button')].find(b => /Drop/.test(b.textContent))),
-      pad: r(document.querySelector('[data-dictate-ui] button:has(i.ph-crosshair)')),
+      drop: r([...document.querySelectorAll('button')].find(b => /To dump/.test(b.textContent))),
+      pad: r(document.querySelector('[data-dictate-ui] button:has([data-pad-icon])')),
       mic: r(document.querySelector('button[data-title-tip*="listening"], button[data-title-tip*="Recording"]')),
       back: r(document.querySelector('button:has(i.ph-backspace)')),
       fab: r(document.querySelector('.fixed[class*="bottom-[var(--fab-bottom"]')),
@@ -206,7 +206,7 @@ try {
   const four = await page.evaluate(() => new Promise(done =>
     requestAnimationFrame(() => requestAnimationFrame(() => {
       done([...document.querySelectorAll('[data-dictate-ui] button')]
-        .filter(x => x.offsetParent && /^(Copy|Send|Jot|Drop)$/.test(x.textContent.trim()))
+        .filter(x => x.offsetParent && /^(Copy|Send|To jots|To dump)$/.test(x.textContent.trim()))
         .map(x => ({ name: x.textContent.trim(), ...x.getBoundingClientRect().toJSON() })));
     }))));
   ok('all four fit the row at phone width', four.length === 4
@@ -329,7 +329,7 @@ try {
       view: cs('[x-ref="view"]'),
       layer: cs('[x-ref="layer"]'),
       marks: cs('[x-ref="layer"] ~ div button'),
-      pad: cs('[data-dictate-ui] button:has(i.ph-crosshair)'),
+      pad: cs('[data-dictate-ui] button:has([data-pad-icon])'),
       root: cs('[data-dictate-ui]'),
     };
   });
@@ -410,7 +410,7 @@ try {
   // The pad is pressed and dragged. The caret starts at the end (a null
   // range), so the first drag has to place one; dragging LEFT walks it back
   // through the buffer, which is the whole of what the control does.
-  const padBox = await page.locator('[data-dictate-ui] button:has(i.ph-crosshair):visible').boundingBox();
+  const padBox = await page.locator('[data-dictate-ui] button:has([data-pad-icon]):visible').boundingBox();
   await page.mouse.move(padBox.x + padBox.width / 2, padBox.y + padBox.height / 2);
   await page.mouse.down();
   for (let i = 0; i < 14; i++) {
@@ -429,7 +429,7 @@ try {
   // THE TARGET'S TAP HALF. Tap it and the caret becomes one end of a
   // selection; the next tap in the text is the other end. Two taps for an
   // arbitrary range, where the long press gives only a word.
-  const target = page.locator('[data-dictate-ui] button:has(i.ph-crosshair):visible');
+  const target = page.locator('[data-dictate-ui] button:has([data-pad-icon]):visible');
   const armed = () => page.evaluate(() =>
     document.querySelector('[x-data="dictate"]')._x_dataStack[0].armed);
   const targetRed = () => target.evaluate(el => el.className.includes('btn-error'));
@@ -828,7 +828,7 @@ try {
       return seen;
     };
     return {
-      pad: probe(document.querySelector('[data-dictate-ui] button:has(i.ph-crosshair)')),
+      pad: probe(document.querySelector('[data-dictate-ui] button:has([data-pad-icon])')),
       pin: probe(document.querySelector('[x-ref="layer"] [data-edge]')),
     };
   });
@@ -929,8 +929,8 @@ try {
   // false. Both writing destinations were dead, with a token present, and
   // nothing anywhere said why.
   ok('Drop is live when a token is present',
-    await page.locator('button:has-text("Drop")').isEnabled());
-  await page.locator('button:has-text("Drop")').click();
+    await page.locator('button:has-text("To dump")').isEnabled());
+  await page.locator('button:has-text("To dump")').click();
   await page.waitForTimeout(600);
   ok('Drop wrote one file', writes.length === 1, JSON.stringify(writes.map(w => w.url)));
   ok('into the dated tray', /chron%2Fdump|chron\/dump/.test(writes[0]?.url || ''), writes[0]?.url);
@@ -1074,7 +1074,7 @@ try {
     await page.evaluate(() => {
       const b = document.querySelector('button:has(i.ph-backspace)');
       if (!b) return false;
-      const shift = [...document.querySelectorAll('button')].find(x => /^(·!¶|abc)$/.test(x.textContent.trim()));
+      const shift = document.querySelector('button[aria-label="The other three marks"]');
       if (!shift || b.parentElement !== shift.parentElement) return false;
       const kids = [...b.parentElement.children];
       const rule = kids.find(e => e.tagName === 'DIV' && e.className.includes('w-px'));
@@ -1622,7 +1622,7 @@ try {
   });
   const fileTarget = await page.evaluate(() => {
     const vis = (el) => el && el.getClientRects().length > 0;
-    const t = [...document.querySelectorAll('[data-dictate-ui] button:has(i.ph-crosshair), [data-target]')].filter(vis);
+    const t = [...document.querySelectorAll('[data-dictate-ui] button:has([data-pad-icon]), [data-target]')].filter(vis);
     const b = document.querySelector('[data-target]').getBoundingClientRect();
     return { shown: t.length, bottom: b.top > innerHeight / 2, centre: Math.abs(b.left + b.width / 2 - innerWidth / 2) };
   });

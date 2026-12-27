@@ -217,6 +217,7 @@ window.GH = class {
       return Object.keys(inquiries).map(name => ({ type: 'file', name }));
     const e = new Error('Not found'); e.status = 404; throw e;
   }
+  async textAt(file){ return (await this.get(file)).text; }
   async get(file, opts){
     asked.push({ ...this.opts, file, cache: opts?.cache });
     if (file.startsWith('inquiries/') && this.opts.repo === 'mehrlander/web-tools-private' && inquiries[file.slice(10)])
@@ -513,6 +514,7 @@ test('a program\'s colour is its drawn mark\'s first fill, read with its icon', 
   window.Programs.color(p);
   for (let i = 0; i < 10 && !window.Programs.color(p); i++) await tick();
   assert.equal(window.Programs.color(p), '#0891b2');
+  assert.ok(window.Programs.iconSrc({ ...p, ref: '' }), 'and one named with no ref is the same file, read once');
   assert.equal(window.Programs.color({ repo: hub, icon: 'ph-gauge', iconFile: '' }), '', 'a glyph has none');
   assert.equal(data.programColor({ repo: hub, iconFile: '' }), 'var(--color-primary)', 'and the view falls back to primary');
   assert.equal(el.querySelector('[data-program-areas]').style.getPropertyValue('--program'), 'var(--color-primary)',
@@ -1101,6 +1103,11 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.equal(badges.measures, null);
   assert.equal(page.querySelector('[data-program-badge="changes"]').dataset.titleTip, data.railTip(p),
     'the one count whose window its tab does not say, as the side panel says it');
+  const picked = data.charterOf(p).areas.find(a => { window.__app.programArea = a.label; return data.railOf(p).count < 4; });
+  assert.ok(picked, 'a plot with fewer commits than the program');
+  await frame();
+  assert.match(page.querySelector('[data-program-badge="changes"]').dataset.titleTip, / · 4 commits$/, 'a plot picked narrows the side panel, not the badge or what it says');
+  window.__app.programArea = ''; await frame();
 
   page.querySelector('[data-program-tab="changes"]').click(); await frame();
   assert.equal(window.__app.programTab, 'changes', 'the tab is the shell\'s, so the address carries it');
@@ -1370,6 +1377,28 @@ test('a measure with per-day figures and a latest run draws a bar a day and the 
   assert.equal(data.measureDays(m)[2].label, '480');
   assert.equal(data.measureDayLast(m, 'wall_s'), '200');
   assert.deepEqual(plain(v.latest.rows), [['Suite wall time', '200.00 s'], ['Accumulated process time', '600.00 s']]);
+  delete data.measureData[m]; delete data.measureValue[m];
+});
+
+test('a measure with only per-day figures draws a bar a day, in the tab and on a tile', () => {
+  const m = 'owner/private@background:state/held-wording.json', plain = x => JSON.parse(JSON.stringify(x));
+  data.measureData[m] = { state: 'ok', authed: true, data: {
+    generated: '2026-12-08T09:00:00Z', question: 'How much wording waits?', daily_label: 'At the end of each day',
+    values: { held: 'Held changes', median_age: 'Median age in days' },
+    days: [{ day: '2026-12-06', values: { held: 0, median_age: null } }, { day: '2026-12-08', values: { held: 4, median_age: 1.5 } }] } };
+  const v = data.measureView(m);
+  assert.equal(v.kind, 'daily');
+  assert.equal(data.measureTitle(data.page, m), 'How much wording waits?');
+  assert.equal(data.measureDailyLabel(m), 'At the end of each day');
+  assert.deepEqual(plain(data.measureWeeks(m)), [], 'no weekly chart');
+  assert.deepEqual(plain(data.measureDays(m).map(d => [d.day, d.n, d.pct])),
+    [['2026-12-06', 0, 0], ['2026-12-07', null, 0], ['2026-12-08', 4, 100]]);
+  data.measureValue[m] = 'median_age';
+  assert.equal(data.measureDays(m)[2].label, '1.5');
+  assert.equal(data.tileDays(m)[2].label, '4', 'a tile keeps the first figure');
+  assert.equal(data.measureDayLast(m, 'held'), '4');
+  data.measureData[m] = { state: 'ok', authed: true, data: { days: [{ day: '2026-12-08' }] } };
+  assert.equal(data.measureView(m), null, 'days that name no figures are not a shape');
   delete data.measureData[m]; delete data.measureValue[m];
 });
 
