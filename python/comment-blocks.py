@@ -68,7 +68,7 @@ DOC_REF = re.compile(r"(?<![\w/.@:-])((?:\.{1,2}/)*[\w@.-]+(?:/[\w@.-]+)*\.md|do
 SHEBANG = re.compile(r"^(!|-\*-|(vim?|coding)[:=])")
 PRELUDE = re.compile(
     r"""^\s*(#!.*|['"]use strict['"];?|<!doctype[^>]*>|</?(html|head|body)\b[^>]*>|<meta\b[^>]*>"""
-    r"""|document\.addEventListener\(\s*['"]alpine:init['"].*\{|\(\s*(async\s*)?(function\b.*|\(\)\s*=>)\s*\{|\{)\s*$""",
+    r"""|\(\s*(async\s*)?(function\b.*|\(\)\s*=>)\s*\{|\{)\s*$""",
     re.I,
 )
 
@@ -114,6 +114,7 @@ def blocks_of(rel, src):
     if rel.endswith(".py"):
         module, defs = py_kinds(src)
         found = [b for b in found if _from_hash(lines, b) or b[0] == module or b[0] in defs]
+        found = sorted(found + _short_docstrings(src, {b[0] for b in found}, defs | {module}), key=lambda b: b[0])
         for i, (line, body, _n) in enumerate(found):
             quoted = not _from_hash(lines, (line, body, _n))
             if quoted:
@@ -131,6 +132,16 @@ def blocks_of(rel, src):
     for i, (line, body, _n) in enumerate(found):
         first = i == 0 and (_only_prelude(lines, line) or (body_at and line < body_at))
         out.append((line, "header" if first else "comment", clean(body)))
+    return out
+
+
+def _short_docstrings(src, have, at):
+    """The docstrings embedded-prose.py leaves out as too short to be prose, which are docstrings here."""
+    out = []
+    for a, z, kind in ep.py_spans(src):
+        line = src.count("\n", 0, a) + 1
+        if kind == "string" and line in at and line not in have and src[a:a + 3] in ep.TRIPLES and src[a + 3:z - 3].strip():
+            out.append((line, src[a + 3:z - 3], 0))
     return out
 
 
