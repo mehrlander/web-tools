@@ -209257,7 +209257,7 @@ export async function start(files = []) {\n\
 \n\
     const { body } = document;\n\
     body.removeAttribute('x-cloak');\n\
-    body.innerHTML = '<div role=\"alert\" class=\"mx-auto my-8 max-w-xl px-4 text-base wrap-anywhere\">'\n\
+    body.innerHTML = '<div role=\"alert\" class=\"mx-4 my-8 max-w-xl rounded-box border border-base-300 bg-base-100 p-4 text-base wrap-anywhere sm:mx-auto\">'\n\
       + '<p></p><button class=\"btn btn-sm mt-3\" onclick=\"location.reload()\">Reload</button></div>';\n\
     body.querySelector('p').textContent = 'This page could not start: ' + (e?.message || e);\n\
     throw e;\n\

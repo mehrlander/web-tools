@@ -37,8 +37,8 @@ async function run(code, { search = '', ok = true, comes = false, gh, win = {}, 
   } finally { globalThis.fetch = real; delete globalThis.location; }
   return { log, fetched, said: said.filter(Boolean).join(' '), hidden: body.hidden, failed, window };
 }
-const START = read('lib/start.js');
-const start = (o = {}) => run(START, { then: `await start(${JSON.stringify(o.files || [])});`, ...o });
+// own way: start.js is a module, and what it imports is answered here
+const start = (o = {}) => run(read('lib/start.js'), { then: `await start(${JSON.stringify(o.files || [])});`, ...o });
 
 test('a page whose library does not come says so', async () => {
   const module = (html) => [...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((c) => /import\(/.test(c));
@@ -67,7 +67,7 @@ test("the page's own files run in order, and what waits for them goes on when on
   const win = {};
   const s = await start({ win, comes: true, files: ['kits/a.js', 'kits/b.js', 'kits/c.js'], gh: async (f) => { if (f === 'kits/b.js') throw new Error('no b'); } });
   assert.deepEqual(s.log.slice(-3), ['import ../dist/web-tools.js', 'load kits/a.js', 'load kits/b.js']);
-  assert.equal(await Promise.race([win.__depsReady.then(() => 'open'), new Promise((r) => setTimeout(r, 20, 'shut'))]), 'open');
+  await win.__depsReady;   // shut, this case never ends
   assert.deepEqual([s.failed, s.said], ['no b', ''], 'lib/gh-auth.js says it');
   // A component that starts as the library comes in finds the promise.
   assert.ok((await start()).window.__depsReady instanceof Promise, 'made though the library never came');
@@ -79,6 +79,7 @@ const pages = execFileSync('git', ['ls-files', 'pages/*.html'], { cwd: repoRoot,
   code: read(f).replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$/gm, '') }));
 
 test('every page that takes the whole library does so through lib/start.js', () => {
+  // own way: which file a page imports is said by its text alone
   assert.deepEqual(pages.filter(({ code }) => /import\([^)]*dist\/web-tools\.js|runAt\(/.test(code)).map(({ f }) => f), Object.keys(ITS_OWN));
   const started = pages.filter(({ code }) => /lib\/start\.js/.test(code));
   assert.ok(started.length > 20, `${started.length} pages were read`);
@@ -91,6 +92,7 @@ test('every page that takes the whole library does so through lib/start.js', () 
     const wrote = (search) => { let out = ''; new Function('document', 'location', ahead)({ write: (t) => { out += t; } }, { search }); return out; };
     assert.equal(wrote('?id=1'), `<link rel="modulepreload" href="${up}dist/web-tools.js">`, f);
     assert.equal(wrote('?use=A') + wrote('?refs=mehrlander/web-tools@B'), '', f);
+    // own way: a browser waits by the order of the tags, which jsdom does not
     assert.doesNotMatch(code.slice(0, code.indexOf(tag)), /<link[^>]*stylesheet|<script[^>]*\ssrc=/, f + ': something is waited for before them');
     const [, error, from, list = ''] = /<script type="module" onerror="([^"]*)">\s*import \{ start \} from '([^']*)';[\s\S]*?\bawait start\((?:\[([^\]]*)\])?\);/.exec(code) || no('it starts in another shape');
     assert.equal(from, up + 'lib/start.js', f);
@@ -105,6 +107,7 @@ test('a page that takes Alpine from a CDN by its own tag says when it does not c
   for (const name of ['launcher', 'reception', 'pip-steps']) {
     const page = read(`pages/${name}.html`);
     const tag = page.match(/<script[^>]*alpinejs[^>]*>/)[0], says = [];
+    // own way: the tag's handler is run, not a file of lib/
     new Function('document', tag.match(/ onerror="([^"]*)"/)?.[1] || '')({ body: { prepend: (t) => says.push(t) } });
     assert.match(says.join(), /did not start, because Alpine did not load/, name);
   }
