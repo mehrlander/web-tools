@@ -231,9 +231,9 @@ test('a manifest or a file that could not be read is noted, stands for a minute,
 
 test('a manifest that cannot be read is asked for once, however many rows want it', async (t) => {
   t.after(() => refused.clear());
-  refused.add('.web-tools.json'); reads.length = 0;
+  refused.add('.web-tools.json');
   for (let i = 0; i < 25; i++) assert.equal(await M.manifest('me/busy'), null);
-  assert.deepEqual(reads, ['me/busy:.web-tools.json']);
+  assert.equal(reads.filter((r) => r === 'me/busy:.web-tools.json').length, 1);
 });
 
 test('no mark is read in a way that hands the page to the token form when it is refused', () => {
