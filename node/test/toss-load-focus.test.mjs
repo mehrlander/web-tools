@@ -15,9 +15,11 @@ const SRC = fs.readFileSync(new URL('../../pages/toss-render.html', import.meta.
 const from = SRC.indexOf('  function reveal() {'), to = SRC.indexOf('  // ── Forced frame width', from);
 assert.ok(from > 0 && to > from, 'reveal() or the forced-width section moved in toss-render.html');
 
-function shell() {
-  const { window } = new JSDOM('<div id="empty"></div><iframe id="frame"></iframe><button id="b">b</button>');
-  const { document } = window;
+function shell({ framed = false } = {}) {
+  const HTML = '<div id="empty"></div><iframe id="frame"></iframe><button id="b">b</button>';
+  const outer = new JSDOM(framed ? '<iframe></iframe>' : HTML).window;
+  const window = framed ? outer.document.querySelector('iframe').contentWindow : outer, { document } = window;
+  if (framed) { document.body.innerHTML = HTML; document.hasFocus = () => framed.keys; }
   const frame = document.getElementById('frame');
   // A payload page is sealed: the shell cannot read its document.
   Object.defineProperty(frame, 'contentDocument', { value: null });
@@ -96,4 +98,17 @@ test('this window having its focus back later, or by way of a button, leaves the
   t.mock.method(performance, 'now', () => at + 5000);
   two.say('focus');
   assert.deepEqual(two.log, []);
+});
+
+test('in a frame of another page the keyboard stays where the reader is, and is handed on when it comes', () => {
+  const framed = { keys: false };
+  const { say, document, frame, load } = shell({ framed });
+  assert.notEqual(document.activeElement, frame, 'not taken at the reveal');
+  say('focus');
+  load();
+  framed.keys = false;
+  assert.notEqual(document.activeElement, frame, 'nor at the load');
+  framed.keys = true;
+  say('focus');
+  assert.equal(document.activeElement, frame, 'a click, or an outer renderer, brings it');
 });
