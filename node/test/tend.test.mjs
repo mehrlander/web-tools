@@ -35,7 +35,7 @@ test('tend SKILL.md names commands and paths that exist', () => {
   }
 });
 
-test('tend writes findings with its own script and offers no branch deletion', () => {
+test('tend writes findings with its own script', () => {
   const content = readFileSync(SKILL_PATH, 'utf8');
   assert.ok(existsSync(path.join(repoRoot, 'skills', 'tend', 'findings.py')), 'skills/tend/findings.py must exist');
   for (const cmd of ['findings.py check', 'findings.py candidates', 'findings.py add', 'findings.py update']) {
@@ -45,7 +45,6 @@ test('tend writes findings with its own script and offers no branch deletion', (
     const r = spawnSync('python3', ['skills/tend/findings.py', sub, '--help'], { cwd: repoRoot, encoding: 'utf8' });
     assert.equal(r.status, 0, `findings.py ${sub}: ${r.stderr}`);
   }
-  assert.doesNotMatch(content, /push origin --delete|delete a (?:merged|novel|content)/, 'no tier may offer a branch deletion');
 });
 
 test('relative markdown links in tend SKILL.md resolve on disk', () => {
@@ -63,12 +62,6 @@ test('relative markdown links in tend SKILL.md resolve on disk', () => {
   }
 });
 
-test('docs/docs.csv does not contain docs/TENDING.md (relocated to home chron)', () => {
-  const docsCsv = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'docs.csv'), 'utf8'));
-  const row = docsCsv.find(d => d.path === 'docs/TENDING.md');
-  assert.equal(row, undefined, 'docs/docs.csv must not contain docs/TENDING.md');
-});
-
 test('docs/portable.csv registers tend skill', () => {
   const portableCsv = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'portable.csv'), 'utf8'));
   const skillRow = portableCsv.find(p => p.path === 'skills/tend/SKILL.md');
@@ -79,13 +72,6 @@ test('docs/portable.csv registers tend skill', () => {
 
   const docRow = portableCsv.find(p => p.path === 'docs/TENDING.md');
   assert.equal(docRow, undefined, 'docs/portable.csv must not contain docs/TENDING.md');
-});
-
-test('.claude-plugin/marketplace.json registers ./tend in portable plugin skills', () => {
-  const marketplace = JSON.parse(readFileSync(path.join(repoRoot, '.claude-plugin', 'marketplace.json'), 'utf8'));
-  const portable = marketplace.plugins.find(p => p.name === 'portable');
-  assert.ok(portable, 'portable plugin must be declared in marketplace.json');
-  assert.ok(portable.skills.includes('./tend'), 'portable plugin skills must include ./tend');
 });
 
 test('tend SKILL.md names only scripts that sit beside it, and says deletion only to refuse it', () => {

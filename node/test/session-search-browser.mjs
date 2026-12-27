@@ -31,7 +31,7 @@ const rows = records.map(r => kit.RepoSessionsCache.summarize(r, r.short));
 const files = {
   'state/sessions.json': JSON.stringify({ generatedAt: at(20), rows }),
   ['state/sessions-index/' + month + '.json']: JSON.stringify(kit.SessionIndex.buildShard(
-    Object.fromEntries(records.map(r => [r.short, kit.SessionIndex.tokens(kit.SessionIndex.docText(r))])))),
+    Object.fromEntries(records.map(r => [r.short, kit.SessionIndex.tokens(Object.values(kit.SessionIndex.turnsByMonth(r, month)).map(e => e.text).join('\n'))])))),
   'state/configs.json': JSON.stringify({ generatedAt: at(20), repos: {} }),
   'state/activity.json': JSON.stringify({ generatedAt: at(20), repos: {} }),
   '.web-tools.json': JSON.stringify({ estate: false }),

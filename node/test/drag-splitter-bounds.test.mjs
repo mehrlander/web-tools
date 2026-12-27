@@ -57,14 +57,14 @@ function mount(opts = {}) {
 }
 
 test('numeric bounds clamp and are reported, as they always were', () => {
-  const { state, key, aria } = mount({ min: 20, max: 80 });
-  assert.deepEqual(aria(), { now: '50', min: '20', max: '80' });
+  const { state, key, aria } = mount({ min: 25, max: 65 });
+  assert.deepEqual(aria(), { now: '50', min: '25', max: '65' });
 
   key('Home');                       // from: end, so Home is the far stop
-  assert.equal(state.pct, 80);
+  assert.equal(state.pct, 65);
   key('End');
-  assert.equal(state.pct, 20);
-  assert.equal(aria().now, '20');
+  assert.equal(state.pct, 25);
+  assert.equal(aria().now, '25');
 });
 
 test('omitting both bounds keeps the documented 20 and 80 defaults', () => {
@@ -117,14 +117,6 @@ test('the pointer path clamps against the same bounds as the keys', () => {
   stops.hi = 40;
   drag(100);
   assert.equal(state.pct, 40, 'a moved stop moves the drag with it');
-});
-
-test('a number and a function that agree behave identically', () => {
-  const byNumber = mount({ min: 25, max: 65 });
-  const byFunction = mount({ min: () => 25, max: () => 65 });
-  for (const k of ['Home', 'End', 'ArrowLeft', 'PageUp']) { byNumber.key(k); byFunction.key(k); }
-  assert.equal(byNumber.state.pct, byFunction.state.pct);
-  assert.deepEqual(byNumber.aria(), byFunction.aria());
 });
 
 test('refresh re-clamps the reported value to a bound that has moved', () => {

@@ -1,6 +1,6 @@
 # Propositions: the record format
 
-A **proposition** is a numbered record of one proposed documentation change: the reason for it, and its wording in each document it changes. The number stays the same through every redraft. Its schema is `proposition/1`. The wording proposed for one document is a [doc hold](doc-release.md). The Web Tools app lists the open propositions on the floor panel's Matters tab. [`pages/matter.html`](../../pages/matter.html)`#id=<number>` shows one on a page of its own.
+A **proposition** is a numbered record of one proposed documentation change: the reason for it, and its wording in each document it changes. The number stays the same through every redraft. Its schema is `proposition/1`. The wording proposed for one document is a [doc hold](doc-release.md). The Web Tools app lists the open propositions on the floor panel's Propositions tab. [`pages/matter.html`](../../pages/matter.html)`#id=<number>` shows one on a page of its own.
 
 ## Writing one
 
@@ -59,5 +59,11 @@ What the edit does:
 - **`rule`:** a category is prescriptive.
 - **`new`:** a category's second word is `new`.
 - **`fix`:** a category's second word is `correct`.
-- **`cut`:** the proposition removes at least 20 more words than it adds.
 - **`bulk`:** the proposition adds at least 250 more words than it removes, and has no `new` tag.
+
+Before the tags, one emoji shows the size of the edits. The first of these rules that fits applies:
+
+1. **🪓 (cut):** the proposition removes at least 20 more words than it adds.
+2. **No emoji:** the proposition has no wording yet, holds a new document, or adds more than 100 words and removes fewer than 15% as many.
+3. **🪛 (tweak):** the words added and removed total at most 100.
+4. **⚒️ (rebuild):** the words added and removed total more than 100.

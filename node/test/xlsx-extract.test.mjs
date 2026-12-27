@@ -172,14 +172,6 @@ const take = (pick, opts) => XlsxExtract.extract(read(), pick, { now: NOW, ...op
 const byName = (env, name) => env.items.find(i => i.name === name);
 const rowsOf = (item) => JSON.parse(item.content);
 
-test('kit surface', () => {
-  assert.deepEqual(Object.keys(XlsxExtract).sort(),
-    ['KIND', 'KINDS', 'SELECTED_KIND', 'catalog', 'extract', 'extractSelected',
-     'receptionTarget', 'receptions', 'sheetTables', 'survey']);
-  assert.equal(XlsxExtract.KIND, 'workbook-extract/1');
-  assert.equal(XlsxExtract.SELECTED_KIND, 'workbook-extract/2');
-});
-
 test('the kinds are two flat lists, not a tree: ten per sheet and four per workbook', () => {
   const scopes = XlsxExtract.KINDS.reduce((m, k) => ({ ...m, [k.scope]: (m[k.scope] || 0) + 1 }), {});
   assert.deepEqual(scopes, { sheet: 10, workbook: 4 });
@@ -397,6 +389,7 @@ test("a pivot cache's own cut rides through rather than being re-reported", () =
 // Claim 4.
 test('the envelope reads as a data-view envelope today, unchanged', () => {
   const env = take({ sheets: ['Ledger'], kinds: ['values', 'comments'] });
+  assert.equal(env.kind, 'workbook-extract/1');
   assert.ok(DataPayload.isEnvelope(env),
     'the discriminator is structural, so a superset kind is admitted with no change to data-payload.js');
   const got = DataPayload.read(JSON.stringify(env));

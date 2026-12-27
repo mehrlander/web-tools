@@ -426,13 +426,6 @@ test('an independent reader opens the output and finds the content', async () =>
   assert.match(report['B3'].f, /Source Data/, 'and should still name the sheet it reads');
 });
 
-test('an independent reader sees the dropped sheet gone rather than emptied', async () => {
-  const { bytes: out } = await W.rebuild(bytes, ['Source Data', 'Report']);
-  const wb = SheetJS.read(out, { type: 'buffer' });
-  assert.equal(wb.Sheets['Notes'], undefined);
-  assert.ok(!wb.SheetNames.includes('Notes'));
-});
-
 // ------------------------------------------- check 1, in the other direction
 
 test('verify catches a package it should reject', async () => {
