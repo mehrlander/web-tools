@@ -62,6 +62,8 @@ const opened = async (query, given) => {
 };
 const draft = (key = AT) => JSON.parse(store.getItem(key) || 'null');
 // A button in sight, by its words. Null compares safely where a missing one is the point.
+// Alpine writes text at once but shows and hides (x-show) a frame later, so words on
+// the page do not mean that the button beside them is in sight yet: wait for the button.
 const button = (el, label) => [...el.querySelectorAll('button')].find((b) => b.textContent.trim() === label && !b.closest('[style*="display: none"]')) || null;
 // A line that stays above the text, by its key.
 const line = (el, key) => until(() => el.querySelector(`[data-standing=${key}]`)?.textContent, 'the line about ' + key);
@@ -130,7 +132,7 @@ for (const missing of [['diff'], ['kits/dictate-record.js']]) test(`the notes on
   if (missing[0] !== 'diff') {
     assert.match(await line(el, 'notes'), /cannot be shown/);
     out.clear();
-    button(el, 'Try again').click();
+    (await until(() => button(el, 'Try again'), 'the way to try again')).click();
     await until(() => page.notes.length, 'the notes');
     assert.ok(!el.querySelector('[data-standing=notes]'));
   }
@@ -283,7 +285,7 @@ test('a save GitHub refuses for a newer copy keeps the edit and says how to brin
   assert.equal(page.text, EDIT);
   assert.equal(draft().text, EDIT);
   assert.match(await line(el, 'moved'), /nothing was saved/);
-  assert.ok(button(el, 'Reload'));
+  await until(() => button(el, 'Reload'), 'the way to bring it along');
   done();
 });
 
@@ -319,10 +321,9 @@ test('proposals that do not read, or stand behind an edit, are said on the page'
   const kits = { missing: ['kits/md-variants.js'] };
   let p = await opened('proposed&file=me/repo:' + FILE, { files: { [FILE]: BASE }, ...kits });
   assert.match(await line(p.el, 'proposals'), /could not be read/);
-  assert.ok(button(p.el, 'Try again'));
+  await until(() => button(p.el, 'Try again'), 'the way to try again');
   p.page.d.text = EDIT;
-  await tick(2);
-  assert.ok(!button(p.el, 'Try again'), 'trying again would write over an edit');
+  await until(() => !button(p.el, 'Try again'), 'the button to go: trying again would write over an edit');
   p.done();
   p = await opened('proposed&file=me/repo:' + FILE, { files: { [FILE]: BASE }, held: { [AT]: { text: EDIT, sha: SHA, base: SHA, notes: [] } }, ...kits });
   assert.match(await line(p.el, 'proposals'), /Your unsaved edit is shown/);
@@ -439,7 +440,7 @@ test('spoken words over the limit are refused in words, and are never sent as no
   assert.equal(page.text, '', 'the open sheet settles no guess of the engine');
   say('word '.repeat(1300).trim(), true);
   await until(() => /Too long to carry: 6\d{3} characters/.test(el.textContent), 'the refusal');
-  assert.equal(button(el, 'Open, prefilled').disabled, true);
+  assert.equal((await until(() => button(el, 'Open, prefilled'), 'the button in sight')).disabled, true);
   page.send();
   assert.deepEqual(out.opened, []);
   page.d.text = 'Call the dentist.';
