@@ -2603,6 +2603,75 @@ try {
     await cx.close();
   }
 
+  // WHAT A FAILURE LEAVES ON SCREEN. dictate-keeps.test.mjs holds what is kept;
+  // here are the parts that need a browser: that the document is drawn while a
+  // script is late and marked once it comes, and that each way on can be tapped.
+  console.log('what a failure leaves:');
+  {
+    const FIX = 'tools/test/keeps-fixture.md', DOC = '# Title\n\nFirst para.\n\nSecond para.\n';
+    const key = 'dictate:file:mehrlander/web-tools@main:' + FIX, C = 'document.querySelector(\'[x-data="dictate"]\')._x_dataStack[0]';
+    const cx = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true });
+    await cx.addInitScript(() => { try { localStorage.setItem('ghToken', 'test-token'); } catch {}
+      window.__shared = []; Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ text }) => { window.__shared.push(text); } }); });
+    const pg = await cx.newPage(), put = [];
+    await pg.route('**/*', routeAll);
+    pg.on('pageerror', e => console.log(`  [pageerror] ${e.message}`));
+    let down = false, late = null;
+    await pg.route(`**/repos/mehrlander/web-tools/contents/${FIX}*`, (route) => {
+      if (down) return route.abort();
+      if (route.request().method() === 'PUT') { put.push(route.request().postData()); return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ content: { sha: 'k2' } }) }); }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: Buffer.from(DOC).toString('base64'), encoding: 'base64', sha: 'k', size: DOC.length }) });
+    });
+    await pg.route('**/diff.min.js', async (route) => { await late; return route.fallback(); });
+    const arrive = async (held) => {
+      await pg.goto(`${origin}/node/test/none.html`).catch(() => {});
+      await pg.evaluate(([k, v]) => { localStorage.removeItem(k); if (v) localStorage.setItem(k, JSON.stringify(v)); }, [key, held]);
+      await pg.goto(`${origin}/pages/dictate.html?file=mehrlander/web-tools:${FIX}`, { waitUntil: 'domcontentloaded' });
+      await pg.waitForFunction(() => { const x = document.querySelector('[x-data="dictate"]')?._x_dataStack?.[0]; return x && !x.fileLoading && (x.fileErr || x.rendered); }, null, { timeout: 20000 });
+      await pg.waitForTimeout(400);
+    };
+    const wide = () => pg.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    const edit = { text: DOC.replace('Second para.', 'Second para, mine.'), sha: 'k', base: 'k', confirmed: {}, notes: [] };
+
+    await arrive(null);
+    const undo = pg.locator('button[data-title-tip="Undo"]');
+    ok('Undo is off on a file just opened', await undo.isDisabled());
+
+    let come;
+    late = new Promise((r) => { come = r; });
+    await arrive(edit);
+    const before = await pg.evaluate(`({ shown: ${C}.$refs.md.textContent, cards: ${C}.$refs.md.querySelectorAll('[data-md-card]').length })`);
+    ok('a document is drawn while jsdiff is on its way', /Second para, mine/.test(before.shown) && before.cards === 0, JSON.stringify(before));
+    come(); late = null;
+    await pg.waitForSelector('[data-md-card]', { timeout: 10000 });
+    ok('and its changes are marked once it comes', await pg.locator('[data-md-card] ins').count() > 0);
+    ok('with nothing to undo: the edit is what the page opened on', await undo.isDisabled());
+
+    await pg.locator('button:has-text("Send")').first().tap();
+    await pg.locator('button:has-text("Share")').tap();
+    await pg.waitForTimeout(300);
+    const shared = await pg.evaluate(() => window.__shared);
+    ok('Share hands over the changes the sheet showed, and closes it', shared.length === 1 && /Second para, mine/.test(shared[0]) && !(await pg.locator('[data-send-what="record"]').isVisible()), JSON.stringify(shared));
+
+    down = true;
+    await arrive(edit);
+    const err = pg.locator('[data-file-err]');
+    ok('a file that did not open says the edit is kept, inside the screen', /kept on this device/.test(await err.innerText()) && await wide() <= 0, await err.innerText());
+    ok('and takes no words meanwhile', await pg.locator('button[data-title-tip="Start listening"]').isDisabled());
+    down = false;
+    await err.locator('button').tap();
+    await pg.waitForSelector('[data-md-card]', { timeout: 15000 });
+    ok('Try again brings the edit back', (await pg.evaluate(`${C}.text`)) === edit.text);
+
+    // The page's own code, which holds the notice every other failure uses.
+    await pg.route('**/dist/dictate.js', (route) => route.abort());
+    await pg.goto(`${origin}/pages/dictate.html`, { waitUntil: 'domcontentloaded' });
+    await pg.waitForSelector('[role=alert]', { timeout: 10000 });
+    const alert = await pg.locator('[role=alert]').innerText();
+    ok('a page whose own code did not come says so, and that the words are kept', /could not start/.test(alert) && /kept on this device/.test(alert) && await wide() <= 0, alert);
+    await cx.close();
+  }
+
   // THE PROPOSAL QUEUE: with &proposed, the Text collection's proposals for
   // this file arrive as change cards, and nothing else does. The fixture has
   // two passages proposed here, a tightening and an update, one with a variant
