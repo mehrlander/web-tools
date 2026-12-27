@@ -4569,6 +4569,22 @@ test('a second kept edit keeps one -redacted suffix', async () => {
   data.reader = null;
 });
 
+test('a download reads the kit that saves a file, and says so where it did not come', async (t) => {
+  reset();
+  const { gh } = window, said = [], was = Alpine.store('toast');
+  t.after(() => { window.io = io; if (gh) window.gh = gh; else delete window.gh; Alpine.store('toast', was); });
+  Alpine.store('toast', (icon, text) => said.push(text));
+  store.stage = [local(931, 'a.txt', 'one')];
+  delete window.io; saved.length = 0;
+  window.gh = { load: async () => { throw new Error('refused'); } };
+  await data.download();
+  assert.deepEqual(said, ['Could not save stage-bundle.txt: refused']);
+  window.gh = { load: async (p) => { if (p === 'kits/io.js') window.io = io; } };
+  await data.download();
+  assert.equal(saved[0]?.name, 'stage-bundle.txt');
+  assert.match(said[1], /^Downloaded 1 file/);
+});
+
 test('nothing above left a warning behind but the copies meant to fail', () => {
   assert.deepEqual(problems.filter(p => !/^copy failures: /.test(p[1])), []);
 });

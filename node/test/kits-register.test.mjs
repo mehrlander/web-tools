@@ -5,7 +5,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadKit } from './bootstrap.mjs';
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+import { loadKit, repoRoot } from './bootstrap.mjs';
+import { unasked } from './part-facts.mjs';
 
 const KITS = {
   'cm6.js': 'cm6',
@@ -48,4 +51,11 @@ test('wsl.js (async gh.load shape) registers window.wsl once awaited', async () 
   for (const k of ['getBillNumber', 'consolidate', 'groupWithCompanions', 'classifyPensionBill'])
     assert.equal(typeof w.wsl[k], 'function', `wsl.${k} passes through from wsl-core`);
   assert.equal(typeof w.wsl.parseLegislationXml, 'function');
+});
+
+// Which kits a file must load for itself is held for the files of a component
+// (holdParts, part-facts.mjs). This half holds for every file.
+test('no file of the library uses a kit before the call that loads it', () => {
+  const files = ['lib', 'lib/kits', 'lib/alpineComponents'].flatMap((d) => readdirSync(path.join(repoRoot, d)).filter((f) => f.endsWith('.js')).map((f) => d + '/' + f));
+  assert.deepEqual(files.flatMap((f) => unasked([f])).filter((b) => b.endsWith('used before it is asked for')), []);
 });

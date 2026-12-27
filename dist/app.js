@@ -20942,9 +20942,9 @@ function registerFloorStanding() {\n\
     loadStanding(force) {\n\
       return this._readList(this, 'standing', { what: 'the session index', every: 300000, force,\n\
         unsigned: 'Save a GitHub token to read the standing sessions: the session index is in a private repository.' }, async (token) => {\n\
-        const [W, S] = await Promise.all([this._watchKits(), this._need('kits/state-files.js', 'StateFiles'), this._selfLoad('kits/closing-state.js', () => !!window.ClosingState)]);\n\
+        const [W, S, K] = await Promise.all([this._watchKits(), this._need('kits/state-files.js', 'StateFiles'), this._need('kits/kept-files.js', 'KeptFiles'), this._selfLoad('kits/closing-state.js', () => !!window.ClosingState)]);\n\
         const [reg, bg] = ['main', 'background'].map(ref => new window.GH({ token, repo: this.noteRegistry(), ref })), left = [], LINES = 'closing lines';\n\
-        const lines = this.standingList.length ? {} : (await window.KeptFiles.recall(bg, [LINES])).get(LINES) || {};\n\
+        const lines = this.standingList.length ? {} : (await K.recall(bg, [LINES])).get(LINES) || {};\n\
         const early = (doc) => { if (!this.standingList.length) this.standingList = W.standing(doc?.rows).map(p => ({ ...p, last: lines[p.id], pending: !lines[p.id] })); };\n\
         const list = W.standing((await S.read(reg, 'state/sessions.json', { fresh: !!force, draw: early })).doc?.rows);\n\
 \n\
@@ -20965,7 +20965,7 @@ function registerFloorStanding() {\n\
         }\n\
         await lastOf(late);\n\
         this.standingList = list;\n\
-        window.KeptFiles.remember(bg, [[LINES, Object.fromEntries(list.filter(p => p.last).map(p => [p.id, p.last]))]]);\n\
+        K.remember(bg, [[LINES, Object.fromEntries(list.filter(p => p.last).map(p => [p.id, p.last]))]]);\n\
         this.standingLeft = window.GH.leftOut(left, 'closing line');\n\
       });\n\
     },\n\
@@ -64301,6 +64301,19 @@ document.addEventListener('alpine:init', function() {\n\
         return ok;\n\
       },\n\
 \n\
+\n\
+ \n\
+      async saveFile(data, name, type) {\n\
+        try {\n\
+          if (!window.io) await window.gh.load('kits/io.js', { retry: true });\n\
+          window.io.save(data, name, type);\n\
+          return true;\n\
+        } catch (e) {\n\
+          Alpine.store('toast')?.('warning', 'Could not save ' + name + ': ' + window.GH.why(e), 'alert-error', 5000);\n\
+          return false;\n\
+        }\n\
+      },\n\
+\n\
  \n\
  \n\
  \n\
@@ -65197,8 +65210,8 @@ document.addEventListener('alpine:init', function() {\n\
         return this.bundleOut(n => this.copied(this.bundleText, 'Copied ' + n + ' as text', 'bundleCopied'));\n\
       },\n\
       download() {\n\
-        return this.bundleOut(n => {\n\
-          window.io.save(this.bundleText, 'stage-bundle.txt', 'text/plain');\n\
+        return this.bundleOut(async n => {\n\
+          if (!await this.saveFile(this.bundleText, 'stage-bundle.txt', 'text/plain')) return false;\n\
           Alpine.store('toast')('download-simple', 'Downloaded ' + n + ' as stage-bundle.txt', 'alert-success', 2500);\n\
           return true;\n\
         });\n\
@@ -102054,6 +102067,7 @@ window.FabData = {\n\
 \n\
 \n\
 \n\
+\n\
               <div x-show=\"activeTab === 'data'\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\" data-fab-data-pane\n\
                    x-data=\"{ tick: 0 }\" x-init=\"document.addEventListener('web-tools:views-declared', () => { if (open && activeTab === 'data') tick++; })\" @pointerenter=\"tick++\">\n\
                 <template x-if=\"open && activeTab === 'data'\">\n\
@@ -102073,7 +102087,7 @@ window.FabData = {\n\
                       name: '', page: false, file: '',\n\
                       read(retry) { const { D } = this.dataSubject(); this.wait = true; this.failed = false;\n\
                         D.loadModels(null, { retry }).then(() => { this.wait = false; this.failed = D.modelsFailed(); }); },\n\
-                      seen(a) { return a && Object.keys(a).filter(k => k === 'view' || k === 'programName' || k.endsWith('Tab')).map(k => a[k]); },\n\
+                      seen(a) { return a && Reflect.ownKeys(a).filter(k => /^(view|programName)$|Tab$/.test(String(k))).map(k => a[k]); },\n\
                       none() { return this.wait ? 'Reading the declared models.' : this.failed ? 'The declared models could not be read.' : !this.tabs.length ? 'No data model declared for this ' + (this.page ? 'page.' : 'view.') : (this.pick ?? this.at) ? 'No data model declared for this tab.' : 'This tab shows no rows.'; },\n\
                       icon(s) { return s.kind === 'endpoint' ? 'ph-plugs-connected' : s.kind === 'browser' ? 'ph-browser' : /[/*]$/.test(s.source) ? 'ph-folder' : 'ph-file'; },\n\
                       shape() { return this.SHAPES[this.m?.shape] || this.SHAPES.collection; },\n\
@@ -106864,7 +106878,6 @@ window.FabLinks = {\n\
 \n\
  \n\
 \n\
-\n\
  \n\
  \n\
  \n\
@@ -106907,9 +106920,6 @@ window.FabLinks = {\n\
 \n\
  \n\
  \n\
- \n\
- \n\
-\n\
  \n\
  \n\
  \n\
@@ -107323,8 +107333,8 @@ window.FabNew = {\n\
 \n\
 \n\
  \n\
-\n\
-      _newShows() { return this.bottom === 'new' || this.floorDocked === 'new'; },\n\
+ \n\
+      _newShows() { return this.bottom === 'new' || this.floorDocked === 'new' || window.__app?.dock === 'recent'; },\n\
       _pagesFill() {\n\
         const token = this._savedToken(), shows = this._newShows();\n\
         if (!token) return Promise.resolve();\n\
@@ -107350,7 +107360,9 @@ window.FabNew = {\n\
         const loose = alone ? some.filter(m => !m.number) : [];\n\
         const { unread: more } = await window.GH.readEach(loose, async m => files.set(m.pr, await P.commitFiles(m.repo, m.sha, token)),\n\
           { where: 'kits/fab-new.js', what: 'commit', id: m => m.pr });\n\
-        land.rows = land.rows.map(m => files.has(m.pr) ? { ...m, targets: window.RecentRenders.targets(m.repo, files.get(m.pr), routes, window.routeActivity) } : m);\n\
+\n\
+ \n\
+        if (files.size) land.rows = land.rows.map(m => files.has(m.pr) ? { ...m, targets: window.RecentRenders.targets(m.repo, files.get(m.pr), routes, window.routeActivity) } : m);\n\
         land.unread = [...land.unread.filter(u => !some.some(m => m.pr === u.id)), ...unread, ...more];\n\
       },\n\
  \n\
@@ -107381,12 +107393,12 @@ window.FabNew = {\n\
         }\n\
         return out;\n\
       },\n\
+ \n\
       async _routeManifest(token) {\n\
         if (this._routes) return this._routes;\n\
         const RA = await this._need('kits/route-activity.js', 'routeActivity'), C = await this._need('kits/csv.js', 'Csv');\n\
-        const gh = new window.GH({ repo: this.HUB, token, ref: 'main' });\n\
-        const [routes, vocab] = await Promise.all(['docs/app-routes.csv', 'docs/vocabularies.csv'].map(p => gh.get(p)));\n\
-        return this._routes = RA.manifest(C.rows(routes.text).map(r => ({ ...r, files: C.list(r.files), tabs: C.list(r.tabs) })), C.rows(vocab.text));\n\
+        const { text } = await new window.GH({ repo: this.HUB, token, ref: 'main' }).get('docs/app-routes.csv');\n\
+        return this._routes = RA.manifest(C.rows(text).map(r => ({ ...r, files: C.list(r.files), tabs: C.list(r.tabs) })), []);\n\
       },\n\
  \n\
       async _recentPlan(rows = this.pageRows) {\n\
@@ -108029,7 +108041,10 @@ window.FabNotes = {\n\
         const epoch = this.noteEpoch;\n\
         this.noteLoading = true;\n\
         try {\n\
-          const items = await window.GH.job('Notes: read', 'arrival', async () => window.Notes.load(await this._noteStore()));\n\
+          const items = await window.GH.job('Notes: read', 'arrival', async () => {\n\
+            const reg = await this._noteStore();\n\
+            return window.Notes.load(reg);\n\
+          });\n\
           if (epoch !== this.noteEpoch) return;\n\
           this.noteItems = items;\n\
           this.noteLoaded = true;\n\
@@ -108541,11 +108556,14 @@ const FLOOR_BRANCH_ROW = `\n\
                               <span class=\"min-w-0 truncate text-base-content/70\" x-text=\"b.prRow.title\"></span>\n\
                             </span>\n\
                           </template>\n\
-                          <span x-show=\"!b.prRow\" class=\"text-base-content/50 italic\">no pull request</span>\n\
+                          <span x-show=\"!b.prRow\" class=\"text-base-content/50 italic\" x-text=\"floorPrsUnread ? 'pull request not read' : 'no pull request'\"></span>\n\
                         </span>\n\
                       </button>\n\
                     </li>\n\
 `;\n\
+\n\
+\n\
+const OPEN_PRS = 'open pull requests';\n\
 \n\
 window.FabPage = {\n\
   joined() {\n\
@@ -108686,12 +108704,16 @@ window.FabPage = {\n\
         return this._oneRead('older branches ' + key, async () => {\n\
           this.floorScanBusy = true; this.floorScanError = '';\n\
           try {\n\
+            let unread = null;\n\
             await window.GH.job('Floor: older branches', force ? 'tap' : 'arrival', async () => {\n\
               await this.loadPageBranches(force);\n\
-              if (token) await this._floorTouchRead(force, repo, path, token);\n\
+              if (token) unread = await this._floorTouchRead(force, repo, path, token);\n\
             });\n\
             if (this._pageKey() !== key) return;\n\
-            this.floorScanError = this.pageBranchesLoaded ? this.branchNote : this.frameError;\n\
+\n\
+ \n\
+            if (unread) this.floorUnread = [...this.floorUnread.filter(u => u.id !== OPEN_PRS && !unread.some(x => x.id === u.id)), ...unread];\n\
+            this.floorScanError = this.pageBranchesLoaded ? this.scanNote : this.frameError;\n\
             if (this.pageBranchesLoaded) this.floorScanFor = key;\n\
           } finally { this.floorScanBusy = false; }\n\
         });\n\
@@ -108761,7 +108783,7 @@ window.FabPage = {\n\
               const gh = new window.GH({ repo, token });\n\
               let pulls = [];\n\
               const { unread } = await window.GH.readEach([\n\
-                ['open pull requests', async () => { pulls = await this._scanRead('pulls|' + repo, () => gh.pulls('open', 100)) || []; }],\n\
+                [OPEN_PRS, async () => { pulls = await this._scanRead('pulls|' + repo, () => gh.pulls('open', 100)) || []; }],\n\
                 ['recent branches', () => this._floorActRead(force, repo, token)],\n\
               ], ([, read]) => read(), { where: 'kits/fab-page.js', what: 'list of', id: ([name]) => name });\n\
               if (this._pageKey() !== key) return;\n\
@@ -108807,14 +108829,19 @@ window.FabPage = {\n\
       },\n\
  \n\
 \n\
+\n\
       async _floorTouchRead(force, repo, path, token) {\n\
         const key = repo + '|' + path;\n\
-        if (!force && this.floorTouchScanFor === key) return;\n\
-        const gh = new window.GH({ repo, token }), pulls = await this._scanRead('pulls|' + repo, () => gh.pulls('open', 100)) || [];\n\
-        const { touch, unread } = await this._floorTouchOf(repo, path, token, pulls, this.pageBranches.filter(b => b.status === 'differs'), this.FLOOR_CUTOFF_DAYS);\n\
-        if (this._pageKey() !== key) return;\n\
+        if (!force && this.floorTouchScanFor === key) return null;\n\
+        const gh = new window.GH({ repo, token });\n\
+        const { got, unread: none } = await window.GH.readEach([OPEN_PRS], () => this._scanRead('pulls|' + repo, () => gh.pulls('open', 100)), { where: 'kits/fab-page.js', what: 'list of' });\n\
+        const pulls = got[0] || (none.length && this.floorTouchFor === key ? this.floorPulls : []);\n\
+        const { touch, unread: more } = await this._floorTouchOf(repo, path, token, pulls, this.pageBranches.filter(b => b.status === 'differs'), this.FLOOR_CUTOFF_DAYS);\n\
+        if (this._pageKey() !== key) return null;\n\
+        const unread = [...none, ...more];\n\
         this._floorTouchKeep(key, pulls, touch);\n\
         this.floorTouchScanFor = unread.length ? '' : key;\n\
+        return unread;\n\
       },\n\
  \n\
 \n\
@@ -108990,6 +109017,7 @@ window.FabPage = {\n\
       get floorLanded() {\n\
         return this.repo && this.path && this.floorLandedFor === this._pageKey() ? this.floorLandedRows : [];\n\
       },\n\
+      get floorPrsUnread() { return this.floorUnread.some(u => u.id === OPEN_PRS); },\n\
       get floorLeft() { return this.floorFirstFor === this._pageKey() ? window.GH?.leftOut?.(this.floorUnread) || null : null; },\n\
       get floorBranchesNote() {\n\
         if (this.subjectLocal || !this.path) return 'This view is not a file in a repository.';\n\
@@ -109361,7 +109389,7 @@ window.FabRefs = {\n\
     this.compareMenu = false;\n\
     if (repo) { this._div = {}; this.subjectPages = null; }\n\
     if (ref || path) {\n\
-      this.pageBranches = []; this.pageBranchesLoaded = false; this.branchNote = '';\n\
+      this.pageBranches = []; this.pageBranchesLoaded = false; this.scanNote = this.pullsNote = '';\n\
       this.docCopies = null; this.showUnsanctioned = false;\n\
     }\n\
   },\n\
@@ -109857,7 +109885,10 @@ window.FabRefs = {\n\
 \n\
  \n\
       docCopies: null, showUnsanctioned: false,\n\
-      branchNote: '',\n\
+ \n\
+\n\
+      scanNote: '', pullsNote: '',\n\
+      get branchNote() { return [this.scanNote, this.pullsNote].filter(Boolean).join(' '); },\n\
  \n\
  \n\
  \n\
@@ -110045,7 +110076,7 @@ window.FabRefs = {\n\
         else if (this.pageBranchesLoaded) return Promise.resolve();\n\
         return this._oneRead('branches ' + key, async () => {\n\
           this.pageBranchesLoading = key;\n\
-          this.frameError = ''; this.branchNote = '';\n\
+          this.frameError = ''; this.scanNote = this.pullsNote = '';\n\
           try { await window.GH.job('Launcher: branches of the page', force ? 'tap' : 'arrival', () => this._loadPageBranches(key)); }\n\
           catch (e) {\n\
             window.__note?.(e, { where: 'kits/fab-refs.js', why: 'The branch menu is empty' });\n\
@@ -110071,7 +110102,7 @@ window.FabRefs = {\n\
         }\n\
         if (this._pageKey() !== key) return;\n\
         if (seen) this.defaultBranch = seen.defaultBranch || 'main';\n\
-        this.branchNote = note;\n\
+        this.scanNote = note;\n\
         this.pageBranches = this.classifyRows(seen ? seen.branches : list, this.defaultBranch, seen ? seen.defaultOid : null);\n\
         this.pageBranchesLoaded = true;\n\
         this._branchGh = gh;\n\
@@ -110155,7 +110186,7 @@ window.FabRefs = {\n\
         try { pulls = await this._scanRead('pulls|' + this.repo, () => gh.pulls('open', 100)) || []; }\n\
         catch (e) {\n\
           window.__note?.(e, { where: 'kits/fab-refs.js', why: 'Branches show no open pull request' });\n\
-          if (this._pageKey() === key) this.branchNote = (this.branchNote + ' The open pull requests could not be read: ' + window.GH.why(e) + '.').trim();\n\
+          if (this._pageKey() === key) this.pullsNote = 'The open pull requests could not be read: ' + window.GH.why(e) + '.';\n\
         }\n\
         if (this._pageKey() !== key) return;\n\
         const byHead = new Map(pulls.map(p => [p.head, p]));\n\
@@ -159894,17 +159925,16 @@ window.StageChange = {\n\
 \n\
       downloadGitChangeEnvelope() {\n\
         const it = this.gitChangeItem;\n\
-        if (it?.text) window.io.save(it.text, it.name || 'change.git-change.json', 'application/json');\n\
+        if (it?.text) return this.saveFile(it.text, it.name || 'change.git-change.json', 'application/json');\n\
       },\n\
 \n\
       downloadGitBundle() {\n\
         const env = this.gitChangeEnv;\n\
         if (!env?.payload?.data) return;\n\
-        try {\n\
-          window.io.save(window.GH.decodeBytes(env.payload.data), changeSlug(env.proposed_branch) + '.git-bundle');\n\
-        } catch (e) {\n\
-          Alpine.store('toast')?.('warning', 'Bundle download failed: ' + e.message, 'alert-error', 4000);\n\
-        }\n\
+        let bytes;\n\
+        try { bytes = window.GH.decodeBytes(env.payload.data); }\n\
+        catch (e) { return Alpine.store('toast')?.('warning', 'Bundle download failed: ' + e.message, 'alert-error', 4000); }\n\
+        return this.saveFile(bytes, changeSlug(env.proposed_branch) + '.git-bundle');\n\
       },\n\
 \n\
       copyGitChangeInstructions() {\n\
@@ -172931,12 +172961,16 @@ window.StageTransform = {\n\
 \n\
  \n\
   const SENT = new Map();\n\
+\n\
   async function registry() {\n\
     if (!window.TOKEN) throw new Error('no GitHub token is saved in this browser');\n\
     if (!window.Notes) await window.gh.load('kits/notes.js');\n\
     return new window.GH({ token: window.TOKEN, repo: STORE, ref: 'main' });\n\
   }\n\
-  const loadSent = () => window.GH.once(SENT, 'notes', () => job('sent notes', async () => window.Notes.load(await registry())));\n\
+  const loadSent = () => window.GH.once(SENT, 'notes', () => job('sent notes', async () => {\n\
+    const g = await registry();\n\
+    return window.Notes.load(g);\n\
+  }));\n\
 \n\
   function model({ record, path, n, store }) {\n\
     const turn = window.TurnViews.of(record, n);\n\
