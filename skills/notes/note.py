@@ -181,12 +181,18 @@ def new_id():
     return "n" + s + "".join(random.choices(digits, k=4))
 
 
+def file_at(repo, ref, path):
+    """The file's text, "" when `ref` has no such file. A read that fails for any
+    other reason stops the command: taken for an empty store, it would be saved
+    over every note. A blobless clone fetches the file here, so it can fail."""
+    if not git(repo, "ls-tree", "-z", "--name-only", ref, "--", path).stdout:
+        return ""
+    return git(repo, "show", f"{ref}:{path}").stdout
+
+
 def read_notes(repo, store):
     git(repo, "fetch", "-q", "origin", "main")
-    r = git(repo, "show", f"origin/main:{store}/{NOTES_FILE}", check=False)
-    if r.returncode:
-        return []
-    return [json.loads(line) for line in r.stdout.splitlines() if line.strip()]
+    return [json.loads(line) for line in file_at(repo, "origin/main", f"{store}/{NOTES_FILE}").splitlines() if line.strip()]
 
 
 def append(repo, store, note, attempts=5):
@@ -195,8 +201,7 @@ def append(repo, store, note, attempts=5):
     for _ in range(attempts):
         git(repo, "fetch", "-q", "origin", "main")
         tip = git(repo, "rev-parse", "origin/main").stdout.strip()
-        cur = git(repo, "show", f"{tip}:{path}", check=False)
-        body = cur.stdout if cur.returncode == 0 else ""
+        body = file_at(repo, tip, path)
         if body and not body.endswith("\n"):
             body += "\n"
         body += json.dumps(note, ensure_ascii=False) + "\n"

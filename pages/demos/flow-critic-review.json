@@ -38,8 +38,8 @@
       "artifacts": [
         {
           "kind": "skill",
-          "label": "doc-craft, Review",
-          "path": "skills/doc-craft/SKILL.md"
+          "label": "documentation",
+          "path": "skills/documentation/SKILL.md"
         }
       ]
     },

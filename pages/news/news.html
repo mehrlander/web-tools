@@ -61,6 +61,10 @@
       // ── facet ────────────────────────────────────────────────────────────
       facet: 'items',           // items | sources
 
+      // The param a row of each kind cannot do without: KINDS in home's
+      // news/tools/fetch.py, which refuses the whole spec over one bad row.
+      REQUIRED: { rss: 'url', 'page-watch': 'url', 'sitemap-watch': 'url', 'hn-query': 'query' },
+
       // ── control-facet state ──────────────────────────────────────────────
       draft: [],                // working copy of sources; edits mutate this
       expanded: null,           // source id whose param editor is open
@@ -78,12 +82,15 @@
       // ── display maps ─────────────────────────────────────────────────────
       TOPIC_LABEL: {
         ai: 'AI', 'wa-gov': 'WA Gov', pensions: 'Pensions', powershell: 'PowerShell',
-        shortcuts: 'Shortcuts', 'civic-tech': 'Civic Tech', ideas: 'Ideas', general: 'General'
+        shortcuts: 'Shortcuts', 'civic-tech': 'Civic Tech', dataviz: 'Dataviz', 'legal-tech': 'Legal Tech', ideas: 'Ideas', general: 'General'
       },
-      KIND_LABEL: { rss: 'RSS', 'hn-query': 'HN', 'page-watch': 'Watch' },
-      KIND_ICON: { rss: 'ph-rss', 'hn-query': 'ph-magnifying-glass', 'page-watch': 'ph-eye' },
+      KIND_LABEL: { rss: 'RSS', 'hn-query': 'HN', 'page-watch': 'Watch', 'sitemap-watch': 'Sitemap' },
+      KIND_ICON: { rss: 'ph-rss', 'hn-query': 'ph-magnifying-glass', 'page-watch': 'ph-eye', 'sitemap-watch': 'ph-tree-structure' },
 
       async init() {
+        // The group headings stick under the page header, whose height varies.
+        const head = document.querySelector('header');
+        new ResizeObserver(() => document.documentElement.style.setProperty('--head', head.offsetHeight + 'px')).observe(head);
         try {
           const home = this.home = new window.GH({ token: window.TOKEN || '', repo: this.REPO, ref: this.DATA_REF });
           const [src, dir] = await Promise.all([
@@ -108,7 +115,7 @@
           }
           // Newest first, by published_at, falling back to fetched_at.
           items.sort((a, b) => this.when(b).localeCompare(this.when(a)));
-          this.items = items;
+          this.items = Alpine.raw(items).map(Object.freeze);   // read only, and thousands of them
         } catch (e) {
           this.error = e.message || String(e);
         } finally {
@@ -131,15 +138,21 @@
       host(url) { try { return new URL(url).host.replace(/^www\./, ''); } catch { return ''; } },
 
       // ── derived: the topic + kind universe (from items and the spec) ──────
-      get allTopics() {
-        const s = new Set(this.items.map(i => i.topic));
-        for (const src of this.sources) s.add(src.topic);
-        return [...s].filter(Boolean).sort((a, b) => this.topicLabel(a).localeCompare(this.topicLabel(b)));
+      // One pill per topic and per kind, in the order the groups below take:
+      // fullest first over every item, so typing in the search never moves a
+      // pill. `n` is what the pill would show under the other filters.
+      pills(field, set) {
+        const all = new Map(), now = new Map();
+        for (const src of this.sources) if (src[field]) all.set(src[field], 0);
+        for (const it of this.items) if (it[field]) all.set(it[field], (all.get(it[field]) || 0) + 1);
+        for (const it of this.passing(set)) now.set(it[field], (now.get(it[field]) || 0) + 1);
+        return [...all].sort((a, b) => b[1] - a[1]).map(([k]) => ({ k, n: now.get(k) || 0 }));
       },
-      get allKinds() {
-        const s = new Set(this.items.map(i => i.kind));
-        for (const src of this.sources) s.add(src.kind);
-        return [...s].filter(Boolean).sort();
+      get topicPills() { return this.pills('topic', 'topics'); },
+      get kindPills() { return this.pills('kind', 'kinds'); },
+      get captures() {
+        const all = this.passing('capture'), back = all.filter(i => i.backfilled).length;
+        return [['all', 'All', all.length], ['live', 'Live', all.length - back], ['backfilled', 'Backfilled', back]].map(([k, label, n]) => ({ k, label, n }));
       },
 
       toggle(set, v) {
@@ -149,13 +162,16 @@
       get hasFilters() { return this.topics.size || this.kinds.size || this.q || this.capture !== 'all'; },
 
       // ── derived: the filtered, grouped result ────────────────────────────
-      get filtered() {
-        const q = this.q.trim().toLowerCase();
+      get filtered() { return this.passing(); },
+      // The items every filter but `skip` lets through.
+      passing(skip = '') {
+        const q = this.q.trim().toLowerCase(), { topics, kinds, capture } = this;
+        const T = skip !== 'topics' && topics.size, K = skip !== 'kinds' && kinds.size, C = skip === 'capture' ? 'all' : capture;
         return this.items.filter(it => {
-          if (this.topics.size && !this.topics.has(it.topic)) return false;
-          if (this.kinds.size && !this.kinds.has(it.kind)) return false;
-          if (this.capture === 'live' && it.backfilled) return false;
-          if (this.capture === 'backfilled' && !it.backfilled) return false;
+          if (T && !topics.has(it.topic)) return false;
+          if (K && !kinds.has(it.kind)) return false;
+          if (C === 'live' && it.backfilled) return false;
+          if (C === 'backfilled' && !it.backfilled) return false;
           if (q) {
             const hay = ((it.title || '') + ' ' + (it.summary || '') + ' ' + (it.source || '')).toLowerCase();
             if (!hay.includes(q)) return false;
@@ -182,12 +198,27 @@
         return entries.map(([k, v]) => ({ key: k, label: this.topicLabel(k), items: v }));
       },
 
-      get backfilledCount() { return this.items.filter(i => i.backfilled).length; },
+      // The days the items on show were published, so a backfilled item sets
+      // the start only where backfilled items are shown.
       get dateRange() {
-        const ds = this.items.map(i => this.when(i)).filter(Boolean).sort();
+        const ds = this.filtered.map(i => this.when(i)).filter(Boolean);   // newest first already
         if (!ds.length) return '';
-        const a = ds[0].slice(0, 10), b = ds[ds.length - 1].slice(0, 10);
+        const a = ds[ds.length - 1].slice(0, 10), b = ds[0].slice(0, 10);
         return a === b ? a : `${a} → ${b}`;
+      },
+      // An item's site, where it is not the site its source reads.
+      site(it) {
+        const at = this.host(it.url), src = this.sources.find(s => s.id === it.source);
+        return at && at !== this.host(src?.params?.url) ? at : '';
+      },
+      // A feed that opens its summary with the title: the summary from there on.
+      gist(it) {
+        const s = (it.summary || '').trim(), t = (it.title || '').trim();
+        if (!t || !s.startsWith(t)) return s;
+        // A comma, a letter or a lower-case word next means the summary's first
+        // sentence only begins with the title, so it is kept whole.
+        const rest = s.slice(t.length);
+        return /^(\s*[,;]|\w|\s+[a-z]+\s)/.test(rest) ? s : rest.replace(/^[\s.:|-]+/, '');
       },
 
       // ── control facet: sources.json as a subscription list ───────────────
@@ -205,9 +236,7 @@
 
       // The identifying param per kind, for the one-line row summary.
       keyParam(s) {
-        if (s.kind === 'rss' || s.kind === 'page-watch') return s.params?.url || '';
-        if (s.kind === 'hn-query') return s.params?.query || '';
-        return Object.values(s.params || {})[0] || '';
+        return s.params?.[this.REQUIRED[s.kind]] || Object.values(s.params || {})[0] || '';
       },
       paramKeys(s) { return Object.keys(s.params || {}); },
 
@@ -216,7 +245,9 @@
       },
       setParam(s, k, v) {
         s.params ||= {};
-        s.params[k] = (k === 'min_points') ? (v === '' ? '' : Number(v)) : v;
+        // A param held as a list is edited one entry a line and stays a list.
+        s.params[k] = Array.isArray(this.original(s.id)?.params?.[k]) ? v.split('\n').map(x => x.trim()).filter(Boolean)
+          : (k === 'min_points') ? (v === '' ? '' : Number(v)) : v;
       },
 
       // Per-row diff vs the original spec: followed/unfollowed or params edited.
@@ -237,10 +268,12 @@
       // A malformed row would make the fetcher refuse the whole spec, so gate
       // the commit on the required param per kind being present and non-empty.
       invalidRow(s) {
-        const p = s.params || {};
-        if (s.kind === 'rss' || s.kind === 'page-watch') return !String(p.url || '').trim();
-        if (s.kind === 'hn-query') return !String(p.query || '').trim() || p.min_points === '' || isNaN(Number(p.min_points));
-        return false;
+        const p = s.params || {}, blank = v => Array.isArray(v) ? !v.length : !String(v ?? '').trim();
+        // The words name the field at fault; '' when the row can be committed.
+        const key = this.REQUIRED[s.kind];
+        if (blank(p[key])) return key + ' is empty';
+        if ('scope' in p && blank(p.scope)) return 'scope is empty';
+        return s.kind === 'hn-query' && (p.min_points === '' || isNaN(Number(p.min_points ?? 0))) ? 'min_points is not a number' : '';
       },
       get invalid() { return this.changes.some(c => this.invalidRow(c.s)); },
 
@@ -281,17 +314,11 @@
 
 <!-- ── Header ─────────────────────────────────────────────────────────────── -->
 <header class="sticky top-0 z-20 bg-base-100/90 backdrop-blur border-b border-base-300">
-  <div class="max-w-5xl mx-auto px-4 py-3">
-    <div class="flex items-center gap-3 flex-wrap">
+  <div class="max-w-5xl mx-auto px-4 py-3 max-sm:py-2">
+    <div class="flex items-center gap-3 max-sm:gap-2">
       <span class="text-xl">📰</span>
       <div class="min-w-0">
         <h1 class="font-semibold leading-tight">news</h1>
-        <p class="text-xs opacity-60 leading-tight" x-show="!loading && facet==='items'">
-          <span x-text="items.length"></span> items ·
-          <span x-text="sources.length"></span> sources ·
-          <span x-text="dateRange"></span>
-          <span x-show="backfilledCount" class="ml-1">· <span x-text="backfilledCount"></span> backfilled</span>
-        </p>
         <p class="text-xs opacity-60 leading-tight" x-show="!loading && facet==='sources'">
           <span x-text="liveCount()"></span> followed · <span x-text="draft.length"></span> total
           <span x-show="dirty" class="text-warning ml-1">· <span x-text="changes.length"></span> pending</span>
@@ -302,10 +329,10 @@
       <!-- Facet switch: the two facets of the panel. -->
       <div class="join" x-show="!loading && !error" data-slot="frame:tabs">
         <button class="join-item btn btn-sm gap-1" :class="facet==='items' && 'btn-active btn-primary'" @click="facet='items'">
-          <i class="ph ph-newspaper"></i><span class="hidden sm:inline">Items</span>
+          <i class="ph ph-newspaper"></i><span>Items</span>
         </button>
         <button class="join-item btn btn-sm gap-1" :class="facet==='sources' && 'btn-active btn-primary'" @click="facet='sources'">
-          <i class="ph ph-broadcast"></i><span class="hidden sm:inline">Sources</span>
+          <i class="ph ph-broadcast"></i><span>Sources</span><span class="tabular-nums font-normal" x-text="sources.filter(isActive).length"></span>
           <span x-show="dirty" class="badge badge-warning badge-xs" x-text="changes.length"></span>
         </button>
       </div>
@@ -317,14 +344,16 @@
     </div>
 
     <!-- Items controls -->
-    <div x-show="!loading && !error && facet==='items'" class="mt-3 flex flex-col gap-2">
+    <div x-show="!loading && !error && facet==='items'" class="mt-3 flex flex-col gap-2 max-sm:mt-2">
+      <!-- On a phone the search box takes a line, and the switches and the pills one line each that scrolls sideways. -->
       <div class="flex items-center gap-2 flex-wrap">
-        <label class="input input-bordered input-sm flex items-center gap-2 grow max-w-sm" data-slot="frame:search">
+        <label class="input input-bordered input-sm flex items-center gap-2 grow max-w-sm max-sm:max-w-none max-sm:basis-full" data-slot="frame:search">
           <i class="ph ph-magnifying-glass opacity-50"></i>
           <input x-model="q" type="search" placeholder="Search titles, summaries, sources" class="grow min-w-0">
         </label>
 
-        <div class="join">
+        <div class="flex min-w-0 items-center gap-2 max-sm:overflow-x-auto">
+        <div class="join shrink-0">
           <button class="join-item btn btn-xs" :class="groupBy==='topic' && 'btn-active btn-primary'" @click="groupBy='topic'">
             <i class="ph ph-tag"></i> Topic
           </button>
@@ -333,32 +362,35 @@
           </button>
         </div>
 
-        <div class="join" data-slot="frame:filter-switch">
-          <button class="join-item btn btn-xs" :class="capture==='all' && 'btn-active'" @click="capture='all'">All</button>
-          <button class="join-item btn btn-xs" :class="capture==='live' && 'btn-active'" @click="capture='live'">Live</button>
-          <button class="join-item btn btn-xs" :class="capture==='backfilled' && 'btn-active'" @click="capture='backfilled'">Backfilled</button>
+        <div class="join shrink-0" data-slot="frame:filter-switch">
+          <template x-for="c in captures" :key="c.k">
+            <button class="join-item btn btn-xs gap-1" :class="capture===c.k && 'btn-active'" :aria-pressed="capture===c.k" @click="capture=c.k">
+              <span x-text="c.label"></span><span class="font-normal tabular-nums" x-text="c.n.toLocaleString()"></span></button>
+          </template>
         </div>
+        <span class="shrink-0 whitespace-nowrap text-xs tabular-nums" x-text="dateRange"></span>
 
-        <button x-show="hasFilters" @click="clearFilters()" class="btn btn-ghost btn-xs gap-1 opacity-60">
+        <button x-show="hasFilters" @click="clearFilters()" class="btn btn-ghost btn-xs gap-1 shrink-0">
           <i class="ph ph-x"></i> Clear
         </button>
+        </div>
       </div>
 
       <!-- Topic pills -->
-      <div class="flex items-center gap-1.5 flex-wrap" data-slot="frame:filter-switch">
-        <template x-for="t in allTopics" :key="t">
-          <button @click="toggle('topics', t)"
-                  class="badge badge-sm cursor-pointer transition-colors"
-                  :class="topics.has(t) ? 'badge-primary' : 'badge-ghost hover:badge-neutral'">
-            <span x-text="topicLabel(t)"></span>
+      <div class="flex items-center gap-1.5 sm:flex-wrap max-sm:overflow-x-auto max-sm:-mx-4 max-sm:px-4" data-slot="frame:filter-switch">
+        <template x-for="t in topicPills" :key="t.k">
+          <button @click="toggle('topics', t.k)" :aria-pressed="topics.has(t.k)"
+                  class="badge badge-sm max-sm:h-7 shrink-0 gap-1 cursor-pointer transition-colors"
+                  :class="topics.has(t.k) ? 'badge-primary' : 'badge-ghost hover:badge-neutral'">
+            <span x-text="topicLabel(t.k)"></span><span class="tabular-nums" x-text="t.n"></span>
           </button>
         </template>
-        <span class="w-px h-4 bg-base-300 mx-1"></span>
-        <template x-for="k in allKinds" :key="k">
-          <button @click="toggle('kinds', k)"
-                  class="badge badge-sm badge-outline gap-1 cursor-pointer transition-colors"
-                  :class="kinds.has(k) ? 'badge-secondary' : 'opacity-60 hover:opacity-100'">
-            <i class="ph text-[0.9em]" :class="kindIcon(k)"></i><span x-text="kindLabel(k)"></span>
+        <span class="w-px h-4 bg-base-300 mx-1 shrink-0"></span>
+        <template x-for="k in kindPills" :key="k.k">
+          <button @click="toggle('kinds', k.k)" :aria-pressed="kinds.has(k.k)"
+                  class="badge badge-sm max-sm:h-7 badge-outline shrink-0 gap-1 cursor-pointer transition-colors"
+                  :class="kinds.has(k.k) ? 'badge-secondary' : 'hover:badge-neutral'">
+            <i class="ph text-[0.9em]" :class="kindIcon(k.k)"></i><span x-text="kindLabel(k.k)"></span><span class="tabular-nums" x-text="k.n"></span>
           </button>
         </template>
       </div>
@@ -397,7 +429,7 @@
        data-pattern="list" data-part="list">
     <template x-for="g in groups" :key="g.key">
       <section>
-        <div class="flex items-baseline gap-2 mb-2 sticky top-[104px] z-10 bg-base-200/90 backdrop-blur py-1">
+        <div class="flex items-baseline gap-2 mb-2 sticky top-[var(--head,104px)] z-10 bg-base-200/90 backdrop-blur py-1">
           <h2 class="font-semibold text-sm" x-text="g.label" data-part="group"></h2>
           <span class="badge badge-ghost badge-sm" x-text="g.items.length" data-part="meta"></span>
         </div>
@@ -416,14 +448,14 @@
                 <div class="min-w-0 grow">
                   <a :href="it.url" target="_blank"
                      class="font-medium leading-snug hover:link hover:link-primary" x-text="it.title || '(untitled)'" data-part="title"></a>
-                  <p x-show="it.summary" class="text-sm opacity-70 mt-1 line-clamp-2" x-text="it.summary" data-part="summary"></p>
-                  <div class="flex items-center gap-2 flex-wrap mt-1.5 text-xs opacity-60">
+                  <p x-show="gist(it)" class="text-sm opacity-70 mt-1 line-clamp-2" x-text="gist(it)" data-part="summary"></p>
+                  <div class="flex items-center gap-2 flex-wrap mt-1.5 text-xs text-base-content/70">
                     <span class="inline-flex items-center gap-1" data-part="meta">
                       <i class="ph" :class="kindIcon(it.kind)"></i><span x-text="it.source"></span>
                     </span>
                     <span x-show="groupBy!=='topic'" class="badge badge-ghost badge-xs" x-text="topicLabel(it.topic)" data-part="meta"></span>
-                    <span x-text="host(it.url)" class="opacity-50" data-part="meta"></span>
-                    <span class="opacity-50" x-text="window.GH.ago(when(it))" data-part="meta"></span>
+                    <span x-show="site(it)" x-text="site(it)" data-part="meta"></span>
+                    <span x-text="window.GH.ago(when(it))" data-part="meta"></span>
                     <span x-show="it.backfilled"
                           class="badge badge-warning badge-xs gap-1" data-part="meta">
                       <i class="ph ph-clock-counter-clockwise"></i> backfilled
@@ -476,14 +508,21 @@
             <template x-for="k in paramKeys(s)" :key="k">
               <label class="flex flex-col gap-1">
                 <span class="text-xs uppercase tracking-wide opacity-50" x-text="k"></span>
-                <input class="input input-bordered input-xs w-full font-mono"
-                       :type="k==='min_points' ? 'number' : 'text'"
-                       :value="s.params[k]" @input="setParam(s, k, $event.target.value)">
+                <template x-if="!Array.isArray(original(s.id)?.params?.[k])">
+                  <input class="input input-bordered input-xs w-full font-mono"
+                         :type="k==='min_points' ? 'number' : 'text'"
+                         :value="s.params[k]" @input="setParam(s, k, $event.target.value)">
+                </template>
+                <template x-if="Array.isArray(original(s.id)?.params?.[k])">
+                  <textarea class="textarea textarea-bordered textarea-xs w-full font-mono" wrap="off"
+                            :rows="original(s.id).params[k].length + 1" x-init="$el.value = s.params[k].join('\n')"
+                            @input="setParam(s, k, $event.target.value)"></textarea>
+                </template>
               </label>
             </template>
           </div>
           <p x-show="invalidRow(s)" class="text-xs text-error mt-2">
-            <i class="ph ph-warning"></i> Required param is empty or invalid; the fetcher would refuse this row.
+            <i class="ph ph-warning"></i> <span x-text="invalidRow(s)"></span>
           </p>
         </div>
       </article>

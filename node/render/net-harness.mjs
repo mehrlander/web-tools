@@ -97,7 +97,7 @@ export async function guardAndRecord(page, { origin, root, reqs, t0 = Date.now()
     }
     const tree = siblingTrees && r.method() === 'GET' && siblingTree(url, root);
     if (tree) { noteApi(url, 'local'); rec.kind = 'fulfill'; rec.bytes = tree.length; keepBody(rec, tree); return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: tree }); }
-    const c = resolveCdn(url, root, null);
+    const c = resolveCdn(url, root, null, {}, r.postData());
     rec.kind = c.refused ? 'blocked' : c.kind;
     if (c.kind === 'continue' && live && host === 'api.github.com') return live(route, rec);
     if (c.kind === 'continue') return route.continue();

@@ -38,6 +38,14 @@ export function baselineEligible(record) {
   } catch { return false; }
 }
 
+// Why a passing full run is left out of the daily series, in one line; '' for one that is in it.
+export function uncounted(record) {
+  if (record.mode !== 'full' || record.exit_code !== 0 || record.complete) return '';
+  const errors = record.observation_errors || [], short = (record.tests || []).filter(row => !row.complete).map(row => row.path);
+  return `The suite passed and its record is incomplete, so data/tests/daily.json does not hold it: ${[...errors, ...short.map(p => 'no record of ' + p)].slice(0, 3).join('; ') || 'no reason was recorded'}` +
+    (errors.length + short.length > 3 ? `; and ${errors.length + short.length - 3} more` : '');
+}
+
 export function reachSnapshot(record) {
   if (!baselineEligible(record)) throw new Error('A baseline needs a complete, passing, clean full run');
   return {
@@ -173,5 +181,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       repository: publicReach ? 'mehrlander/web-tools' : 'mehrlander/web-tools-private' });
     const result = publicReach ? await publishReach(record, { request }) : await publishRun(record, { request });
     console.log(JSON.stringify(result));
+    if (!publicReach && uncounted(record)) console.log(`::warning title=This run is not counted::${uncounted(record)}`);
   } catch (error) { console.error(`Test observations: ${error.message}`); process.exitCode = 1; }
 }
