@@ -4554,8 +4554,12 @@
               :data-title-tip="listening ? 'Recording. Tap to stop.' : 'Start listening'">
         <i class="ph text-xl" :class="(listening ? 'ph-microphone animate-pulse' : 'ph-microphone-slash')"></i>
       </button>
-      <span class="font-mono text-sm opacity-40 tabular-nums" :class="file && 'hidden sm:inline'" x-text="started ? clock : ''"></span>
-      <span class="text-sm opacity-70 tabular-nums whitespace-nowrap" :class="file && 'hidden sm:inline'" x-text="words ? window.plural(words, 'word') : ''"></span>
+      <!-- One over the other: side by side they pushed the buttons at the
+           other end into each other on a phone. -->
+      <div class="flex flex-col justify-center text-sm leading-4 tabular-nums whitespace-nowrap opacity-70" :class="file && 'hidden sm:flex'">
+        <span x-show="started" x-text="clock"></span>
+        <span x-show="words" x-text="window.plural(words, 'word')"></span>
+      </div>
       <!-- The armed capital has nothing on screen to show yet: the word it
            applies to has not been said. So it wears the ring red the pins and
            the target wear, which is this page's one word for "live". -->
