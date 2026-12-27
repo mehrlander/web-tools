@@ -16,7 +16,8 @@
                       private-safe: never reaches a server)
     ?src=<path>       envelope JSON fetched via the GitHub contents API;
                       plain path = this repo, or owner/repo@ref:path
-    (neither)         a small built-in demo envelope
+    (neither)         a small built-in example, each card marked so, under the
+                      searches saved in chat-histories/results where they read
   Each key is read fragment first, query as fallback (lib/kits/url-params.js), so
   ?gz= and #src= work too. Prefer the forms above: the payload wants '#'
   because a query string is capped at roughly 8KB by the Pages edge, and the
@@ -88,7 +89,7 @@
   };
 
   window.app = () => ({
-    env: null, error: '', q: '', active: [], copied: false,
+    env: null, error: '', q: '', active: [], copied: false, example: false, saved: [],
 
     async init() {
       while (!window.chatRender) await new Promise(r => setTimeout(r, 50));
@@ -110,26 +111,47 @@
         const src = UrlParams.get('src');
         if (gz) this.env = JSON.parse(await gunzipB64url(gz));
         else if (src) this.env = JSON.parse(await fetchText(src));
-        else this.env = window.DEMO_ENVELOPE;
+        else { this.env = window.DEMO_ENVELOPE; this.example = true; this.listSaved(); }
       } catch (e) { this.error = e.message; return; }
       document.title = this.env.query ? `Chats · ${this.env.query}` : 'Chat Search Results';
     },
 
+    // The archive is private, so a browser without a token gets the example alone.
+    async listSaved() {
+      const at = 'mehrlander/chat-histories';
+      try {
+        const files = await gh.req(`/repos/${at}/contents/results`);
+        this.saved = (Array.isArray(files) ? files : []).filter(f => /\.json$/.test(f.name))
+          .map(f => ({ name: f.name.replace(/\.json$/, '').replace(/-/g, ' '), href: `?src=${encodeURIComponent(`${at}@main:${f.path}`)}` }));
+      } catch (e) { window.__note?.(e, { where: 'pages/chat-results.html', why: 'The saved searches are not listed' }); }
+    },
+
     providerBadge: p => PROVIDERS[String(p || '').toLowerCase()] || 'badge-ghost',
 
-    // ── filtering: facet chips (union) ∩ search text ──
+    // ── filtering: facet chips ∩ search text ──
+    // Chips of one kind widen the list and the two kinds narrow each other. A
+    // facet whose id starts `found-by` says how a chat matched, not its topic.
     facetsOf(r) { return (this.env.facets || []).filter(f => (f.members || []).includes(r.id)); },
     haystack(r) {
       return [r.title, r.provider, r.date, r.relevance, (r.tags || []).join(' '),
         (r.excerpts || []).map(e => e.md).join(' '),
         this.facetsOf(r).map(f => f.label).join(' ')].join(' ').toLowerCase();
     },
-    get results() {
-      let rs = this.env?.results || [];
-      if (this.active.length) rs = rs.filter(r => this.active.some(id => ((this.env.facets || []).find(f => f.id === id)?.members || []).includes(r.id)));
+    get facetRows() {
+      const by = f => /^found-by/.test(f.id), all = this.env?.facets || [];
+      return [{ label: 'Any of', facets: all.filter(f => !by(f)) }, { label: 'Found by', facets: all.filter(by) }].filter(g => g.facets.length);
+    },
+    matching(rows) {
       const q = this.q.trim().toLowerCase();
-      if (q) rs = rs.filter(r => this.haystack(r).includes(q));
-      return rs;
+      return (this.env?.results || []).filter(r => (!q || this.haystack(r).includes(q))
+        && rows.every(g => { const on = g.facets.filter(f => this.active.includes(f.id));
+                             return !on.length || on.some(f => (f.members || []).includes(r.id)); }));
+    },
+    get results() { return this.matching(this.facetRows); },
+    // What a chip holds under the words typed and the other kind's chips.
+    facetCount(f) {
+      const rows = this.facetRows.filter(g => !g.facets.includes(f));
+      return this.matching(rows).filter(r => (f.members || []).includes(r.id)).length;
     },
     toggleFacet(id) {
       this.active = this.active.includes(id) ? this.active.filter(x => x !== id) : [...this.active, id];
@@ -232,20 +254,20 @@
     <div>
       <!-- header: the question, then the filter bar -->
       <header class="mb-5">
-        <!-- The eyebrow doubles as the contract link: docs/envelopes/chat-results.md
-             was named only from comments, which the docs registry refuses to
-             count, so the page that renders the envelope links its contract
-             where a reader can tap it. -->
-        <p class="font-mono text-[10px] tracking-widest uppercase opacity-40 mb-1">Chat search
-          <a href="https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/chat-results.md"
-             target="_blank" rel="noopener" class="link link-hover normal-case tracking-normal">contract</a></p>
+        <div x-show="saved.length" data-saved-searches class="flex items-center gap-1.5 mb-4 overflow-x-auto [scrollbar-width:none]">
+          <span class="text-sm font-medium shrink-0">Saved searches</span>
+          <template x-for="s in saved" :key="s.href">
+            <a :href="s.href" class="btn btn-sm font-normal shrink-0" x-text="s.name"></a>
+          </template>
+        </div>
+        <p class="text-xs mb-1 flex items-center gap-2"><span class="opacity-70">Chat search</span>
+          <span x-show="example" class="badge badge-warning badge-sm text-base-content">Example, not from the archive</span></p>
         <h1 class="text-[1.35rem] leading-tight font-bold tracking-tight" x-text="env.query || 'Results'"></h1>
-        <p class="text-xs opacity-50 mt-1" x-show="env.generated" x-text="env.generated"></p>
+        <p class="text-xs opacity-70 mt-1" x-show="env.generated && !example" x-text="env.generated"></p>
       </header>
 
       <!-- narrative: how the search was prosecuted, what it concluded -->
       <section x-show="env.narrative" class="mb-5 rounded-box bg-base-100 border border-base-300 px-4 py-3">
-        <p class="font-mono text-[9.5px] tracking-widest uppercase opacity-40 mb-1.5">Findings</p>
         <div x-init="mountNarrative($el)"></div>
       </section>
 
@@ -255,7 +277,7 @@
           <i class="ph ph-magnifying-glass opacity-40"></i>
           <input type="search" class="grow text-sm" placeholder="Filter these results…" x-model="q">
         </label>
-        <span class="font-mono text-[10px] opacity-50 whitespace-nowrap"
+        <span class="font-mono text-xs opacity-70 tabular-nums whitespace-nowrap"
               x-text="`${results.length} of ${(env.results||[]).length} chats`"></span>
         <!-- copy-out: serialize the filtered set to markdown. The point of a
              search result is something to carry off, not just browse. -->
@@ -274,15 +296,20 @@
       </div>
 
       <!-- facet chips -->
-      <div x-show="(env.facets||[]).length" class="flex flex-wrap gap-1.5 mb-5">
-        <template x-for="f in env.facets" :key="f.id">
-          <button class="btn btn-xs gap-1.5 font-normal"
-                  :class="active.includes(f.id) ? 'btn-neutral' : 'btn-ghost bg-base-100 border border-base-300'"
-                  :data-title-tip="f.note || ''"
-                  @click="toggleFacet(f.id)">
-            <span x-text="f.label"></span>
-            <span class="opacity-50 font-mono text-[10px]" x-text="(f.members||[]).length"></span>
-          </button>
+      <div x-show="facetRows.length" class="flex flex-wrap gap-x-6 gap-y-1.5 mb-5">
+        <template x-for="g in facetRows" :key="g.label">
+          <div data-facet-row class="flex flex-wrap items-center gap-1.5">
+            <span class="text-sm opacity-70" x-text="g.label"></span>
+            <template x-for="f in g.facets" :key="f.id">
+              <button class="btn btn-sm sm:btn-xs gap-1.5 font-normal" :aria-pressed="String(active.includes(f.id))"
+                      :class="active.includes(f.id) ? 'btn-neutral' : 'btn-ghost bg-base-100 border border-base-300'"
+                      :data-title-tip="f.note || ''"
+                      @click="toggleFacet(f.id)">
+                <span x-text="f.label"></span>
+                <span class="opacity-70 font-mono text-xs tabular-nums" x-text="facetCount(f)"></span>
+              </button>
+            </template>
+          </div>
         </template>
       </div>
 
@@ -291,23 +318,25 @@
         <template x-for="r in results" :key="r.id">
           <article data-card class="rounded-box bg-base-100 border border-base-300 overflow-hidden">
             <div class="px-4 pt-3.5 pb-3">
-              <!-- Read chat rides the title row as an icon. It used to sit in a
-                   full-width footer bar of its own, which spent a band of card
-                   the height of a turn on one button. -->
-              <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <h2 class="font-semibold text-[0.98rem] leading-snug" x-text="r.title"></h2>
-                <span class="badge badge-xs font-mono" :class="providerBadge(r.provider)" x-text="r.provider"></span>
-                <span class="font-mono text-[10px] opacity-40" x-text="r.date"></span>
-                <span class="grow"></span>
+              <!-- Read keeps the card's top right corner, whatever the title's length. -->
+              <div class="flex items-start gap-2">
+                <div class="grow min-w-0">
+                  <h2 class="font-semibold text-[0.98rem] leading-snug" x-text="r.title"></h2>
+                  <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-sm">
+                    <span class="badge badge-sm" :class="providerBadge(r.provider)" x-text="r.provider"></span>
+                    <span class="tabular-nums" x-text="r.date"></span>
+                    <span x-show="example" class="badge badge-warning badge-sm text-base-content">example</span>
+                  </div>
+                </div>
                 <button x-show="hasTranscript(r)" @click="viewTranscript(r)"
-                        class="btn btn-ghost btn-xs gap-1 self-center px-1.5 text-primary"
+                        class="btn btn-ghost btn-sm shrink-0 gap-1 px-2 text-primary"
                         data-title-tip="Read the chat" aria-label="Read the chat">
                   <span class="loading loading-spinner loading-xs" x-show="r._loading"></span>
                   <i class="ph ph-cards-three text-base" x-show="!r._loading"></i>
-                  <span class="font-mono text-[10px]">Read</span>
+                  <span class="text-sm">Read</span>
                 </button>
                 <a x-show="blobUrl(r)" :href="blobUrl(r)" target="_blank" rel="noopener"
-                   class="btn btn-ghost btn-xs self-center px-1.5 opacity-50"
+                   class="btn btn-ghost btn-sm shrink-0 px-1.5 opacity-70"
                    data-title-tip="Source in the archive" aria-label="Source in the archive">
                   <i class="ph ph-github-logo text-sm"></i>
                 </a>
@@ -315,14 +344,13 @@
               <p class="text-[0.83rem] opacity-70 mt-1" x-show="r.relevance" x-text="r.relevance"></p>
               <div class="flex flex-wrap gap-1 mt-1.5" x-show="(r.tags||[]).length">
                 <template x-for="t in r.tags" :key="t">
-                  <button class="badge badge-ghost badge-xs font-mono cursor-pointer" x-text="t" @click="q = t"></button>
+                  <button class="btn btn-xs max-sm:btn-sm font-normal hover:text-primary" @click="q = t" :aria-label="'Filter by ' + t"><i class="ph ph-funnel opacity-60"></i><span x-text="t"></span></button>
                 </template>
               </div>
             </div>
 
             <!-- excerpts: the matched passages, rendered as chat turns -->
             <div class="px-4 pb-3 bg-base-200/30 pt-3 border-t border-base-300" x-show="(r.excerpts||[]).length">
-              <p class="font-mono text-[9.5px] tracking-widest uppercase opacity-40 mb-2">Matched passages</p>
               <div x-init="mountExcerpts($el, r)"></div>
             </div>
 
@@ -343,7 +371,7 @@
 // Doubles as living documentation of the schema (docs/envelopes/chat-results.md).
 window.DEMO_ENVELOPE = {
   query: "Where did I work out the compression bookmarklet approach?",
-  generated: "demo data — pass ?src= or #gz= for real results",
+  generated: "Example, not from the archive",
   narrative: "Searched **chat-histories** three ways: by title keywords (*brotli, gzip, bookmarklet*), by fenced-code content (`CompressionStream`), and by date around the compression-helper commits. Three conversations carry the thread; the first has the working packer.",
   facets: [
     { id: "topic-compression", label: "Compression", note: "Chats that touch the packing pipeline", members: ["c1", "c2"] },
