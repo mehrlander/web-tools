@@ -1085,6 +1085,15 @@ snow|yes|||`), 'docs/glossary/stats.csv': 'term,uses,files,areas,marked,importan
   await g.reads('kiln [beside] bowl clay rain [beside] snow');
   assert.deepEqual(g.all('[data-diagram="map-glossary-beside"] [role="group"] > div').map(words), ['kiln [beside] bowl clay', 'rain [beside] snow'], 'each term with those to read beside it');
   assert.match(await scrollsTo(() => mark(g, 'map-glossary-beside', 'clay')), /clay .*wet earth/);
+  // On a phone the same tap leaves that box's terms, the one tapped first, until its chip is pressed.
+  const wide = window.innerWidth, terms = () => g.all('[data-gloss-term]').map((e) => e.dataset.glossTerm);
+  Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
+  try {
+    await mark(g, 'map-glossary-beside', 'clay');
+    await until(() => terms().join() === 'clay,kiln,bowl', 'the box alone').catch(() => assert.deepEqual(terms(), ['clay', 'kiln', 'bowl']));
+    await g.tap('[data-gloss-set]');
+    await until(() => terms().length === 5, 'every term again');
+  } finally { Object.defineProperty(window, 'innerWidth', { value: wide, configurable: true }); }
   await g.done();
 });
 

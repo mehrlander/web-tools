@@ -147,3 +147,22 @@ test('a session on a model with no price draws its context and no dollars', () =
   assert.match(s, /no price for its model/);
   assert.match(s, /height="82"/, 'the panel keeps its height');
 });
+
+// The place of each compaction's circle and the outline of its hit area.
+const compactionMarks = (s) => [...s.matchAll(/<polygon points="([^"]*)" fill="transparent"\/><circle cx="([\d.]+)" cy="([\d.]+)"/g)]
+  .map((m) => ({ x: +m[2], y: +m[3], hit: m[1].split(' ').map((p) => p.split(',').map(Number)) }));
+const within = (x, y, hit) => hit.reduce((c, [ax, ay], i) => { const [bx, by] = hit.at(i - 1); return (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !c : c; }, false);
+
+test('compactions that crowd on a phone stand apart, and a tap at a circle reaches its own', () => {
+  const near = Array.from({ length: 60 }, (_, i) => ({ ...u.prompts[i % u.prompts.length], n: i + 1 }));
+  const crowded = { ...u, prompts: near, compactions: [50, 51, 52, 53].map((n) => ({ ...u.compactions[0], prompt: n, name: FIRST })) };
+  const phone = compactionMarks(C.svg(crowded, 328, { ph: 48, combined: true }));
+  assert.equal(phone.length, 4);
+  phone.forEach((m, i) => {
+    if (i) assert.ok(m.x - phone[i - 1].x > 9.5, 'about 10 px between one circle and the next');
+    assert.deepEqual(phone.map((o) => within(m.x, m.y, o.hit)), phone.map((o) => o === m), 'only its own area holds a circle\'s centre');
+  });
+  const wide = compactionMarks(C.svg(crowded, 1000, { ph: 96 }));
+  const step = wide[1].x - wide[0].x;
+  assert.ok(wide.every((m, i) => !i || Math.abs(m.x - wide[i - 1].x - step) < 0.3), 'a wide chart keeps each at its prompt');
+});

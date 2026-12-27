@@ -74,6 +74,12 @@ test('markdownHtml sanitizes blocks, a sentence and tokens', () => {
   assert.equal(window.markdownHtml.ready(), true);
 });
 
+test('markdownHtml drops a style element, which would style the page around the document, and keeps the text beside it', () => {
+  const html = window.markdownHtml('<style>body { max-width: 900px }</style>\n\n# Hello\n\n<b style="color: red">kept</b>', { config: { FORBID_TAGS: ['i'] } });
+  assert.doesNotMatch(html, /<style|max-width/);
+  assert.match(html, /<h1>Hello<\/h1>[\s\S]*<b style="color: red">kept<\/b>/);
+});
+
 for (const lib of ['DOMPurify', 'marked']) {
   test('markdownHtml without ' + lib + ' returns the text escaped', () => {
     const keep = window[lib];
