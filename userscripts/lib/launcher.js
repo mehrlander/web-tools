@@ -45,8 +45,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = '1fd5ecc';
-const BUILT = '2026-12-27T06:10:02Z';
+const BUILD = 'd2bd36e';
+const BUILT = '2026-12-27T07:46:51Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -2488,53 +2488,39 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     .dot.on::before { width: 14px; background: var(--wt-p); }
 
     /* Compact borderless quick-links dock pinned along the bottom of drawer mode;
-       right padding reserves the corner gutter for the floating FAB button. */
+       right padding reserves the corner gutter for the floating FAB button, and
+       the links share the rest, all six clear of it from a 375px window up. */
     .dock {
       flex: none;
       display: flex;
       align-items: center;
-      gap: .25rem;
       overflow-x: auto;
       scrollbar-width: none;
       border-top: 1px solid var(--wt-b300);
       background: var(--wt-b100);
-      padding: .3rem 5rem max(.34rem, env(safe-area-inset-bottom, 0px)) .45rem;
+      padding: .3rem 5.25rem max(.34rem, env(safe-area-inset-bottom, 0px)) .25rem;
       box-sizing: border-box;
     }
     .dock::-webkit-scrollbar { display: none; }
     .panel.fullscreen .dock { display: none !important; }
-    .dock-pair {
-      display: inline-flex;
-      align-items: center;
-      gap: 2px;
-      flex: none;
-    }
-    .dock-sep { width: 1px; height: 1.45rem; background: var(--wt-b300); flex: none; }
-    .dock-trio {
-      display: inline-flex;
-      align-items: center;
-      gap: 2px;
-      flex: none;
-    }
     .dock-link {
       display: inline-flex;
+      flex: 1 0 auto;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 3px;
-      padding: .24rem .32rem;
+      padding: .24rem 1px;
       border-radius: .45rem;
-      border: 1px solid transparent;
       background: transparent;
       color: var(--wt-bc);
       text-decoration: none;
       cursor: pointer;
-      transition: background-color .15s, border-color .15s;
+      transition: background-color .15s;
       box-sizing: border-box;
-      flex: none;
     }
     .dock-link:hover, .dock-link:focus-visible { background: var(--wt-b200); outline: none; }
-    .dock-link:focus-visible { border-color: ${mix(P, 55)}; }
+    .dock-link:focus-visible { box-shadow: inset 0 0 0 1px ${mix(P, 55)}; }
     .dock-link svg { width: 20px; height: 20px; flex: none; display: block; }
     .dock-link span {
       font: 600 9.5px/1 ui-sans-serif, -apple-system, system-ui, sans-serif;
@@ -2545,10 +2531,6 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     .dock-link.is-unset { opacity: .68; }
     @media (pointer: coarse) {
       .dock-link { min-height: 42px; }
-    }
-    @media (max-width: 350px) {
-      .dock { padding-left: .35rem; padding-right: 4.85rem; gap: .2rem; }
-      .dock-link { padding: .22rem .24rem; }
     }
   `);
   root.adoptedStyleSheets = [sheet];
@@ -2938,17 +2920,12 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
         </div>
       </div>
       <nav class="dock" data-wt-dock aria-label="Favorite links">
-        <div class="dock-pair">
-          <a class="dock-link" href="${app}" target="_blank" rel="noopener noreferrer" aria-label="Web Tools" title="Open Web Tools">${DOCK_MARK.webTools}<span>Tools</span></a>
-          <a class="dock-link is-unset" data-bridge-link target="_blank" rel="noopener noreferrer" aria-label="Bridge" title="Set up Bridge">${DOCK_MARK.bridge}<span>Bridge</span></a>
-          <a class="dock-link" href="https://antigravity.google.com/" target="_blank" rel="noopener noreferrer" aria-label="Antigravity" title="Open Antigravity">${DOCK_MARK.antigravity}<span>Antigravity</span></a>
-        </div>
-        <span class="dock-sep" aria-hidden="true"></span>
-        <div class="dock-trio" role="group" aria-label="AI tools">
-          <a class="dock-link" href="https://claude.ai/code" target="_blank" rel="noopener noreferrer" aria-label="Claude Code" title="Open Claude Code">${DOCK_MARK.claude}<span>Claude Code</span></a>
-          <a class="dock-link" href="https://chatgpt.com/codex" target="_blank" rel="noopener noreferrer" aria-label="Codex" title="Open Codex">${DOCK_MARK.codex}<span>Codex</span></a>
-          <a class="dock-link" href="https://gemini.google.com" target="_blank" rel="noopener noreferrer" aria-label="Gemini" title="Open Gemini">${DOCK_MARK.gemini}<span>Gemini</span></a>
-        </div>
+        <a class="dock-link" href="${app}" target="_blank" rel="noopener noreferrer" aria-label="Web Tools" title="Open Web Tools">${DOCK_MARK.webTools}<span>Tools</span></a>
+        <a class="dock-link is-unset" data-bridge-link target="_blank" rel="noopener noreferrer" aria-label="Bridge" title="Set up Bridge">${DOCK_MARK.bridge}<span>Bridge</span></a>
+        <a class="dock-link" href="https://antigravity.google.com/" target="_blank" rel="noopener noreferrer" aria-label="Antigravity" title="Open Antigravity">${DOCK_MARK.antigravity}<span>Antigravity</span></a>
+        <a class="dock-link" href="https://claude.ai/code" target="_blank" rel="noopener noreferrer" aria-label="Claude Code" title="Open Claude Code">${DOCK_MARK.claude}<span>Claude Code</span></a>
+        <a class="dock-link" href="https://chatgpt.com/codex" target="_blank" rel="noopener noreferrer" aria-label="Codex" title="Open Codex">${DOCK_MARK.codex}<span>Codex</span></a>
+        <a class="dock-link" href="https://gemini.google.com" target="_blank" rel="noopener noreferrer" aria-label="Gemini" title="Open Gemini">${DOCK_MARK.gemini}<span>Gemini</span></a>
       </nav>
       <div class="foot">
         <div class="foot-inner">
