@@ -447,7 +447,7 @@ test('the memoised lists still move when their inputs do', () => {
   assert.deepEqual([...data.sessionNodes.map(n => n.id)], ['aaaaaaaa']);
 });
 
-test('Writes says the span it covers, and names the repo a deeper read could not reach', async () => {
+test('Writes opens on the cached commits, reads a period by its dates, and names the repo it could not reach', async () => {
   seedSessions();
   const doc = window.document, kinds = window.WriteKinds, commit = (sha, date) => ({ sha, msg: sha, date });
   window.WriteKinds = { classify: () => ({ key: 'dev', label: 'Dev' }), tally: () => ({}), KINDS: [] };
@@ -455,11 +455,22 @@ test('Writes says the span it covers, and names the repo a deeper read could not
   data.activity = { 'me/web-tools': { recentCommits: [commit('abc1234', '2026-08-09T10:00:00Z'), commit('def5678', '2026-08-02T10:00:00Z')] },
                     'me/home': { recentCommits: [commit('fed9876', '2026-08-05T10:00:00Z')] } };
   const shown = (words) => until(() => [...doc.querySelectorAll('span')].find((s) => s.textContent === words && s.style.display !== 'none'), words);
-  await shown('2026-08-02 … 2026-08-09');
-  gh.answers.commits = (r) => (r.repo === 'me/home' ? 403 : []);
-  const deeper = [...doc.querySelectorAll('button')].find((b) => /Read 100 per repo/.test(b.textContent));
-  deeper.click();
+  const pick = async (label) => (await until(() => [...doc.querySelectorAll('[data-slot="frame:period"] button')].find((b) => b.textContent === label), label)).click();
+  assert.equal(data.writeDays, 0);
+  assert.equal(data.writeRows.length, 3);
+  assert.equal(data.writeCount({ count: 0, sure: true }), '', 'none in the newest thirty is not none');
+  gh.answers.commits = (r) => (r.repo === 'me/home' ? 403 : [{ sha: 'aaa1111', commit: { message: 'new work', committer: { date: new Date().toISOString() }, author: { name: 'me' } } }]);
+  await pick('1 day');
   await shown('1 repo could not be read: home');
+  assert.deepEqual([...data.writeRows.map((r) => r.sha)], ['aaa1111'], 'only the period');
+  assert.equal(data.writeCount({ count: 0, sure: true }), '', 'nor with a repository unread');
+  gh.answers.commits = [];
+  await pick('7 days');
+  await until(() => data.writeDays === 7, 'the week');
+  assert.equal(data.writeCount({ count: 0, sure: true }), '0', 'a whole window counts none as none');
+  assert.equal(data.writeCount({ count: 12, sure: false }), '~12');
+  await pick('Newest 30 each');
+  assert.equal(data.writeRows.length, 3);
   gh.answers.commits = [];
   data.activity = {};
   window.WriteKinds = kinds;
