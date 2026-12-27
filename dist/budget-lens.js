@@ -3212,11 +3212,11 @@ window.copy.text = (text) => {\n\
  \n\
   const plain = (s) => String(s || '').replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
 \n\
+\n\
  \n\
- \n\
-  let dropped = false;\n\
-  window.addEventListener('drop', () => { dropped = true; }, true);\n\
-  const touched = () => dropped || navigator.userActivation?.hasBeenActive !== false;\n\
+\n\
+  let touched = !!window.Alpine && navigator.userActivation?.hasBeenActive !== false;\n\
+  for (const on of ['pointerdown', 'keydown', 'drop', 'paste']) window.addEventListener(on, (e) => { touched ||= !form?.contains(e.target); }, true);\n\
 \n\
 \n\
  \n\
@@ -3238,9 +3238,7 @@ window.copy.text = (text) => {\n\
     if (info && info.status !== 401 && info.hadToken) return;\n\
     if (form || (closed && info?.method === 'GET') || typeof document === 'undefined' || !document.body) return;\n\
     if (info) msg = 'GitHub refused ' + (info.hadToken ? 'the saved token' : 'a request without a token') + (info.detail ? ': ' + info.detail : '') + '.';\n\
-    let stay = touched();\n\
-    const body = document.body, used = () => { stay = true; };\n\
-    for (const on of ['pointerdown', 'keydown']) body.addEventListener(on, used, true);\n\
+    const stay = touched;\n\
     form = document.createElement('dialog');\n\
     form.dataset.slot = 'token-form';\n\
     form.className = 'fixed top-2 bottom-auto inset-x-2 z-[130] mx-auto w-auto max-w-md rounded-box border border-base-300 bg-base-100 text-base-content shadow-lg p-4';\n\
@@ -3266,7 +3264,6 @@ window.copy.text = (text) => {\n\
     const f = form.firstElementChild, says = f.querySelector('[data-slot=says]');\n\
 \n\
     const close = () => {\n\
-      for (const on of ['pointerdown', 'keydown']) body.removeEventListener(on, used, true);\n\
       form?.remove(); form = null;\n\
       if (!started) bootFailed(lastFail);\n\
     };\n\
@@ -3276,9 +3273,9 @@ window.copy.text = (text) => {\n\
       const by = e.submitter?.name;\n\
       if (by === 'close') { closed = true; close(); return; }\n\
       const t = by === 'clear' ? '' : f.querySelector('[name=t]').value.trim();\n\
-      if (stay) heldFrames(t);\n\
+      if (touched) heldFrames(t);\n\
       if (!writeSaved(t) && t) { says.textContent = NOT_SAVED; return; }\n\
-      if (!stay) { location.reload(); return; }\n\
+      if (!touched) { location.reload(); return; }\n\
       f.innerHTML = `\n\
         <h2 class=\"font-semibold text-lg mb-2\">${t ? 'Token saved' : 'Token removed'}</h2>\n\
         <p class=\"text-base mb-4\">The page is as you left it. Save or open again what was refused. Reloading loses what is not saved yet.</p>\n\
@@ -3287,7 +3284,7 @@ window.copy.text = (text) => {\n\
       f.elements.reload.onclick = () => location.reload();\n\
       f.elements.back.onclick = () => { closed = false; close(); };\n\
     };\n\
-    document.documentElement.insertBefore(form, body);\n\
+    document.documentElement.insertBefore(form, document.body);\n\
 \n\
 \n\
     let held = null;\n\

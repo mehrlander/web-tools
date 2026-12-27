@@ -209,10 +209,11 @@ const OLD = 'ghp_abcdefghijklmnop1234', NEW = 'ghp_zyxwvutsrqponmlk9876';
 async function refusedSave({ idle = false } = {}) {
   const h = harness(), { document: doc } = h.window;
   h.window.ghAuth.save(OLD);
-  Object.defineProperty(h.window.navigator, 'userActivation', { value: { hasBeenActive: !idle } });
+  Object.defineProperty(h.window.navigator, 'userActivation', { value: { hasBeenActive: true } });   // as after a tapped link
   doc.body.innerHTML = '<textarea></textarea>';
   doc.querySelector('textarea').value = 'not saved yet';
   h.window.ghAuth.bootDone();
+  if (!idle) doc.querySelector('textarea').dispatchEvent(new h.window.Event('keydown', { bubbles: true }));
   const gh = Object.assign(new h.window.GH(), { token: OLD }), put = (method = 'PUT') => assert.rejects(gh.req('contents/a.md', { method }), /401/);
   h.failWith({ status: 401, detail: 'Bad credentials' });
   await put();
@@ -249,10 +250,11 @@ test('a form that is closed leaves the page, and only a refused save brings it b
 
 test('a page nobody has touched is read again with the new token', async () => {
   const p = await refusedSave({ idle: true });
+  p.form().querySelector('[name=t]').dispatchEvent(new p.window.Event('keydown', { bubbles: true }));   // the token itself
   p.type(NEW);
   assert.equal(p.reloads(), 1);
   const used = await refusedSave({ idle: true });
-  used.doc.body.dispatchEvent(new used.window.Event('pointerdown'));
+  used.doc.body.dispatchEvent(new used.window.Event('pointerdown', { bubbles: true }));
   used.type(NEW);
   assert.equal(used.reloads(), 0, 'nor is one that is used while the form stands');
 });

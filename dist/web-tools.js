@@ -21976,7 +21976,8 @@ document.addEventListener('alpine:init', () => {\n\
         </div>\n\
 \n\
         <p x-show=\"!filteredGroups.length\" class=\"text-base-content/40 text-base\">\n\
-          No pages match<span x-show=\"q\"> “<span x-text=\"q\"></span>”</span>.\n\
+          No pages match<span x-show=\"q\"> “<span x-text=\"q\"></span>”</span> here.\n\
+          <button x-show=\"elsewhere\" class=\"link link-primary\" @click=\"filter='all'\" x-text=\"elsewhere + ' in other folders'\"></button>\n\
         </p>\n\
 \n\
         ${CARDS}\n\
@@ -22133,6 +22134,11 @@ document.addEventListener('alpine:init', () => {\n\
       if (this.filter === 'all') return this.groups.filter(g => g.items.length);\n\
       return this.groups.filter(g => g.top === this.filter && g.items.length);\n\
     },\n\
+ \n\
+    get elsewhere(){\n\
+      const hit = window.hasWords(this.q);\n\
+      return this.filter === 'all' ? 0 : this.groups.reduce((n, g) => n + g.items.filter(p => hit(p.label, p.title, p.note)).length, 0);\n\
+    },\n\
     get filteredGroups(){\n\
       const hit = window.hasWords(this.q);\n\
       return this.visibleGroups\n\
@@ -22140,13 +22146,7 @@ document.addEventListener('alpine:init', () => {\n\
         .filter(g => g.items.length);\n\
     },\n\
     CARD_FACES: [['shot', 'ph-image', 'Screenshot'], ['live', 'ph-play', 'Live preview'], ['html', 'ph-code', 'HTML source']],\n\
-\n\
-    SHOT_FACE: {\n\
-      loading: ['ph-circle-notch animate-spin', 'Loading screenshot'],\n\
-      token: ['ph-key', 'Screenshots need a token'],\n\
-      failed: ['ph-warning-circle', 'Screenshot could not be read'],\n\
-      none: ['ph-image-broken', 'No screenshot taken'],\n\
-    },\n\
+    get SHOT_FACE(){ return window.PageThumbs.FACE; },\n\
  \n\
  \n\
     cardName(p){ return p.title || p.label; },\n\
@@ -83040,11 +83040,11 @@ try {\n\
  \n\
   const plain = (s) => String(s || '').replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
 \n\
+\n\
  \n\
- \n\
-  let dropped = false;\n\
-  window.addEventListener('drop', () => { dropped = true; }, true);\n\
-  const touched = () => dropped || navigator.userActivation?.hasBeenActive !== false;\n\
+\n\
+  let touched = !!window.Alpine && navigator.userActivation?.hasBeenActive !== false;\n\
+  for (const on of ['pointerdown', 'keydown', 'drop', 'paste']) window.addEventListener(on, (e) => { touched ||= !form?.contains(e.target); }, true);\n\
 \n\
 \n\
  \n\
@@ -83066,9 +83066,7 @@ try {\n\
     if (info && info.status !== 401 && info.hadToken) return;\n\
     if (form || (closed && info?.method === 'GET') || typeof document === 'undefined' || !document.body) return;\n\
     if (info) msg = 'GitHub refused ' + (info.hadToken ? 'the saved token' : 'a request without a token') + (info.detail ? ': ' + info.detail : '') + '.';\n\
-    let stay = touched();\n\
-    const body = document.body, used = () => { stay = true; };\n\
-    for (const on of ['pointerdown', 'keydown']) body.addEventListener(on, used, true);\n\
+    const stay = touched;\n\
     form = document.createElement('dialog');\n\
     form.dataset.slot = 'token-form';\n\
     form.className = 'fixed top-2 bottom-auto inset-x-2 z-[130] mx-auto w-auto max-w-md rounded-box border border-base-300 bg-base-100 text-base-content shadow-lg p-4';\n\
@@ -83094,7 +83092,6 @@ try {\n\
     const f = form.firstElementChild, says = f.querySelector('[data-slot=says]');\n\
 \n\
     const close = () => {\n\
-      for (const on of ['pointerdown', 'keydown']) body.removeEventListener(on, used, true);\n\
       form?.remove(); form = null;\n\
       if (!started) bootFailed(lastFail);\n\
     };\n\
@@ -83104,9 +83101,9 @@ try {\n\
       const by = e.submitter?.name;\n\
       if (by === 'close') { closed = true; close(); return; }\n\
       const t = by === 'clear' ? '' : f.querySelector('[name=t]').value.trim();\n\
-      if (stay) heldFrames(t);\n\
+      if (touched) heldFrames(t);\n\
       if (!writeSaved(t) && t) { says.textContent = NOT_SAVED; return; }\n\
-      if (!stay) { location.reload(); return; }\n\
+      if (!touched) { location.reload(); return; }\n\
       f.innerHTML = `\n\
         <h2 class=\"font-semibold text-lg mb-2\">${t ? 'Token saved' : 'Token removed'}</h2>\n\
         <p class=\"text-base mb-4\">The page is as you left it. Save or open again what was refused. Reloading loses what is not saved yet.</p>\n\
@@ -83115,7 +83112,7 @@ try {\n\
       f.elements.reload.onclick = () => location.reload();\n\
       f.elements.back.onclick = () => { closed = false; close(); };\n\
     };\n\
-    document.documentElement.insertBefore(form, body);\n\
+    document.documentElement.insertBefore(form, document.body);\n\
 \n\
 \n\
     let held = null;\n\
@@ -150129,6 +150126,8 @@ window.PageStorage = {\n\
  \n\
 \n\
  \n\
+ \n\
+ \n\
 \n\
 \n\
 (() => {\n\
@@ -150171,7 +150170,15 @@ window.PageStorage = {\n\
     io.observe(el);\n\
   }\n\
 \n\
-  window.PageThumbs = { pathOf, src, whenShown };\n\
+\n\
+  const FACE = {\n\
+    loading: ['ph-circle-notch animate-spin', 'Loading screenshot'],\n\
+    token: ['ph-key', 'Screenshots need a token'],\n\
+    failed: ['ph-warning-circle', 'Screenshot could not be read'],\n\
+    none: ['ph-image-broken', 'No screenshot taken'],\n\
+  };\n\
+\n\
+  window.PageThumbs = { pathOf, src, whenShown, FACE };\n\
 })();\n\
 ",
   "lib/kits/panel-tip.js": "\n\
