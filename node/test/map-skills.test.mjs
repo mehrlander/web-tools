@@ -174,7 +174,7 @@ test('an agent\'s card says when to use it, and its links open its skill, its pr
   const m = await harness('agents');
   await until(() => m.part.agentsReg && m.part.estateAgents && m.part.programRows.length, 'the agents');
   const critic = await m.pick('portable:critic', /Read it all/);
-  assert.equal(words(critic), 'Words Judges a text. preloads alpha model sonnet memory user tools Read, Grep Use when a text is done. Critic Read it all. File header name critic description Judges a text. Use when a text is done. model sonnet');
+  assert.equal(words(critic), 'Words Judges a text. preloads alpha model sonnet memory user tools read only summon when a text is done. Critic Read it all. File header name critic description Judges a text. Use when a text is done. model sonnet');
   // The card stands as it was drawn, and the program's own icon takes the stock one's place once read.
   const mark = (sel) => critic.isConnected && critic.querySelector('[data-harness-program] ' + sel);
   await until(() => /<svg id="words"/.test(decodeURIComponent(mark('img')?.src)) && mark('i')?.style.display === 'none' && mark('img').style.display !== 'none', 'the program\'s own icon');

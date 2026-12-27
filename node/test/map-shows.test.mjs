@@ -100,7 +100,7 @@ toss|disc|Toss it|pages/show.html#gh=x|file;page|branch|page;merge|A branch chan
 live|diamond|Live page|https://x.test/a.html|page|tokenless||It has merged|Everyone|A branch||`),
   'docs/routes-modes.csv': table(`param|form|carries|trust|sandbox|reach|note
 gh|#gh=<owner/repo>|address|trusted|same origin|a token|By address.
-src|?src=<owner/repo>|address|trusted|none|a token|The older one.
+src|?src=<owner/repo>|address|n/a|none|a token|The older one.
 <route>|#<route>=<x>|address|trusted|none|any|Per kind.`),
   'docs/routes-routes.csv': table(`key|repo|ref|path|renders|doc|example
 memo|me/x|main|pages/memo.html|A memo.|docs/memo.md|a.json
@@ -385,7 +385,7 @@ test('Policies stand under their groups with what backs each, and a group recoun
 test('Showing answers its three questions from the made-up rows, and a form or a page opens its card', async () => {
   const m = await see('showing', SHOWING);
   await m.reads(`Send a link Open a file Paste ... Toss it Use it when A branch changed Shows Private pages Can't show Old browsers Unmerged work No token needed: no
-    Address #gh= or ?src= #<route>= #<route>=<owner/repo> Reader pages #memo= #call= ... Live page Use it when It has merged Shows Everyone Can't show A branch Unmerged work: no No token needed`);
+    Address #gh= #<route>= #<route>=<owner/repo> Reader pages #memo= #call= ... ?src= ... Live page Use it when It has merged Shows Everyone Can't show A branch Unmerged work: no No token needed`);
   assert.equal(m.about(), 'Three ways to show a change.');
   assert.ok(m.frame.mapSources.some((s) => s.path === 'pages/show.html' && s.role === 'Renderer'));
   await m.button('Open a file');
@@ -393,7 +393,7 @@ test('Showing answers its three questions from the made-up rows, and a form or a
   await m.button('Paste');
   await m.reads('Stage Files Picks up any file Turns into A held file A link Picks up a link Turns into Its page A place that reads a paste The search box Picks up words Turns into A search');
   await m.button('Send a link');
-  for (const [form, card] of [['#gh= or ?src=', '4 / 13 #gh=<owner/repo>'], ['#<route>=<owner/repo>', '3 / 13 #<route>=<owner/repo>'], ['#call=', '8 / 13 #call=']]) {
+  for (const [form, card] of [['#gh=', '4 / 13 #gh=<owner/repo>'], ['#<route>=<owner/repo>', '3 / 13 #<route>=<owner/repo>'], ['#call=', '8 / 13 #call=']]) {
     await m.button(form);
     await deckReads(card);
     await deckShut();
@@ -403,10 +403,10 @@ test('Showing answers its three questions from the made-up rows, and a form or a
 
 test('FAB groups its signals by the part they change, a glyph in the order it is tried, and what is planned last', async () => {
   const m = await see('fab', FAB);
-  await m.reads(`Colour Home branch ... Glyph, the first that applies Pad Drawer [Badge] Badge Newer copy [Planned] Planned Late job
-    ... Colour Home branch ... 1/5 ... The live copy Appears when On main`);
+  await m.reads(`Colour Home branch ... Glyph Drawer Pad ... Drawer ... Badge Newer copy ... Planned Late job
+    ... Colour Home branch ... 1/5 ... The live copy When on main`);
   await m.tap('[data-fab-signal="glyph-pad-aim"]');
-  await m.reads('Pad ... 2/5 ... Aims it Appears when The pad is out Letting go A note');
+  await m.reads('Pad ... 2/5 ... Aims it When the pad is out Letting go A note');
   await m.done();
 });
 
@@ -507,19 +507,19 @@ test('Comments lists the files with most blocks first, and a kind, a folder, a c
 });
 test('Automation counts the files by folder and by what starts them, and an event lists what it runs', async () => {
   const m = await see('harness', HARNESS);
-  await m.reads(`6 of 7 files described ... All files 7 ... On demand 1 ... No route 1 ... Event ... Schedule ... All folders 7 [6 of 7 described] ... .claude 1 [1 of 1 described] ... .githooks 1 ... .github 1 ... workflows 1 ... node 1 ... build 1 ... python 2 [1 of 2 described] ... skills 1 ... hooks 1
-    ... node/ 1 ... node/build/ 1 [emits: writes a file] [Read node/build/bundle.mjs here] bundle.mjs npm:bundle [a file under node/test/ exercises it] tested bundles it`);
+  await m.reads(`Undescribed 1 1 run both on demand and on an event ... All files 7 ... On demand 1 ... No route 1 ... Event ... Schedule ... All folders 7 [6 of 7 described] ... .claude 1 [1 of 1 described] ... .githooks 1 ... .github 1 ... workflows 1 ... node 1 ... build 1 ... python 2 [1 of 2 described] ... skills 1 ... hooks 1
+    ... node/ 1 ... node/build/ 1 [emits: writes a file] [Read node/build/bundle.mjs here] bundle.mjs npm:bundle [a Markdown file names this file] bundles it`);
   await m.button('python');
-  await m.reads('python/ 2 ... count.py cli counts the rows ... zip.py cli [no Markdown file names this file] not in docs');
+  await m.reads('python/ 2 ... count.py cli [a Markdown file names this file] [no file under node/test/ names it] no test counts the rows ... zip.py cli [no file under node/test/ names it] no test');
   await m.button('No route');
-  await m.reads('0 of 1 file described ... All folders 1 ... python 1 [0 of 1 described]');
+  await m.reads('Undescribed 1 ... All folders 1 [0 of 1 described] ... python 1 [0 of 1 described]');
   await m.done();
   const e = await see('events', HARNESS);
-  await e.reads(`Environment build 1 file on 1 event build · When the cloud environment is built, before any session starts .claude/setup.sh Claude Code 2 files on 2 events
-    turn 0 of 1 ... Stop · When it stops [Added in Claude Code 1.0, published 2025-07-01, per its changelog] · 1.0, Jul '25 Session 1 of 1 ... SessionStart · When it starts ... greet.py runs count.py
-    Tool calls 1 of 1 ... PreToolUse · Before a tool ... greet.py Bash · Edit runs count.py echo hi Bash · Edit Git 1 file on 1 event pre-commit · Before a commit is recorded .githooks/pre-commit
+  await e.reads(`Environment build ... build · When the cloud environment is built, before any session starts .claude/setup.sh Claude Code ...
+    turn 0 of 1 event ... Stop · When it stops Session 1 of 1 event ... SessionStart · When it starts greet.py runs count.py
+    Tool calls 1 of 1 event ... PreToolUse · Before a tool Bash · Edit greet.py runs count.py echo hi Git pre-commit · Before a commit is recorded .githooks/pre-commit
     2 [build rule; runs when lib/ changes; runs npm run late; writes dist/b.js] late · the late one 1 [generate rule; runs when docs/a.csv changes; runs npm run early; writes docs/a.md] early · the early one
-    GitHub Actions 1 file on 2 events push · A push to the repository test.yml pull_request · A pull request opens or gets a new commit test.yml`);
+    GitHub Actions push · A push to the repository test.yml pull_request · A pull request opens or gets a new commit test.yml`);
   await e.done();
 });
 
@@ -555,7 +555,7 @@ test('Registries counts its gaps and groups the tables by what their key is, eac
 
 test('Watch shows each way in by machine, the public files by their marks and the addresses by domain', async () => {
   const m = await see('watch', WATCH, { token: true });
-  await m.reads(`All 2 undecided 1 accepted 1 ... Lenovo Anyone [Text that reaches it] A note A ping errand Any command accepted Fine by me ... GitHub's runners A stranger A fork A wasted hour undecided`);
+  await m.reads(`All 2 undecided 1 accepted 1 ... Lenovo Anyone Text that reaches it: A note A ping errand Any command accepted Fine by me ... GitHub's runners undecided 1 A stranger A fork A wasted hour`);
   await m.done();
   const p = await see('public', WATCH, { token: true });
   await p.reads(`2 files web-tools, scanned 3 days ago at main Marked 2 Private repo 1 Address 1 Last 30 days 2 Images 1 All 4 docs 2 ... a.md [Private repo] home, den, lab +1 ... old.md [Address] Ann@x.test`);
@@ -585,12 +585,12 @@ test('Glossary gives each term its senses and what to read beside it, in the ord
 
 test('Tools lists what each harness offers, the latest first, with where its date comes from', async () => {
   const m = await see('tools', TOOLS);
-  await m.reads(`3 tools [Kind] Tools 3 Environment limits 2 [Harness] Claude Code 2 Codex 1 ... Built-in 2 [From an account connector or app, such as Gmail or a ChatGPT app.] Connector 1
+  await m.reads(`3 tools ... [Kind] Tools 3 Environment limits 2 [Harness] Claude Code 2 Codex 1 ... Built-in 2 [From an account connector or app, such as Gmail or a ChatGPT app.] Connector 1
     Claude Code 2 [Connector] [Read Fetch here] Fetch Gets a page [Changelog mention 2.0: The earliest changelog line names or describes the tool without announcing it, so the date is an upper bound.] ≤2026-01-05
     [Built-in] [Read Bash here] Bash Runs a command [First called 2026-01-01 in session aaaa1111] ... [Changelog 1.0: A Claude Code changelog line announces the tool; dated by that release's npm publish.] 2025-03-01
     Codex 1 [Built-in] [Read shell here] shell Runs one there`);
   await m.button('Codex');
-  await m.reads('1 of 3 tools ... Codex 1 ... shell');
+  await m.reads('1 tool ... Codex 1 ... shell');
   await m.button('Codex');
   await m.button('Environment limits');
   await m.reads('2 limits ... big-output');
@@ -623,12 +623,12 @@ test('Pages puts the coded pages in sections by job, and a code or a warning lea
 });
 test('Writers draws each writer by its machine, and a pick or a question says what starts it and where its changes go', async () => {
   const m = await see('set', SET);
-  await m.reads(`How do I… How is it late? fill it? ... [Process] The clock Claude Time main ... [Agent] A box You, An event, A page, The clock Local copy In a browser [Person] A page The clock Working branch, main`);
+  await m.reads(`How do I… How is it late? fill it? ... [Process] The clock Claude Time main ... [Agent] A box ... You, An event, A page, The clock Local copy In a browser [Person] A page The clock Working branch, main`);
   await m.tap('[data-part="item"]', 'The clock');
-  await m.reads(`The clock [Code decided what the commit contains, with no model deciding.] Process docs/clock.md Ticks once a day. Runs on lenovo Writes with The one key, committing as Keyholder Model Claude Started by Time Starts A page , A box Changes go to main ... In the Writes view Authored, the residual`);
+  await m.reads(`The clock [Code decided what the commit contains, with no model deciding.] Process Claude docs/clock.md Ticks once a day. Writes with The one key, committing as Keyholder Starts A page , A box ... In the Writes view Authored, the residual`);
   await m.reads('Changes on main directly (docs/direct-to-main.csv) ticks ticks/*.md');
   await m.button('A box');
-  await m.reads('A box ... Agent docs/box.md Works in a box. ... Started by You, An event Also started by A page , The clock Changes go to A local copy');
+  await m.reads('A box ... Agent docs/box.md Works in a box. ... Started by A page , The clock');
   await m.tap('[data-intent="late"]');
   await m.reads('The clock ... only at night');
   // own way: a step off the path is dimmed, and nothing else on the row says so.
@@ -640,8 +640,8 @@ test('Writers draws each writer by its machine, and a pick or a question says wh
 test('Context puts its sources at the moment each arrives, and a question or an assistant leaves its own', async () => {
   const m = await see('context', CTX);
   await m.reads(`All assistants Codex Claude Code ... Content 2 Automation 1 Configuration 1 ... Environment build [A kit] ... 1 ... Session start [The rules] ... 1 ... On an event [The tail] ... 1 ... When invoked [An ask] ... 1
-    ... Who rules? [two sources disagree, and either may win] conflicting What shapes it? [several sources on purpose, each a backstop for another] layered All sources 4
-    ... A kit Configuration Sets it up. Cloud environment · Environment build The rules Content What to do. Checked-out repos · Session start The tail Automation Comes last. The session · On an event An ask Content Asks once. Portable plugin · When invoked`);
+    ... conflicting two sources disagree, and either may win Who rules? layered several sources on purpose, each a backstop for another What shapes it? All sources 4
+    ... Environment build 1 [Configuration] A kit Sets it up. Cloud environment Session start 1 [Content] The rules What to do. Checked-out repos On an event 1 [Automation] The tail Comes last. The session When invoked 1 [Content] An ask Asks once. Portable plugin`);
   await m.button('Codex');
   await m.reads('Content 1 Automation 1 ... All sources 2');
   await m.button('All assistants');
@@ -675,8 +675,8 @@ test('Projects, Probes, Routes, Distribution and Outposts tell what each reposit
   await d.reads('3 of 7 artifacts ... Fetched live 2 ... Adopt once 1');
   await d.done();
   const o = await see('outposts', CONFIGS, { token: true });
-  await o.reads(`The shed [The document that owns this outpost: docs/shed.md] out the back [The home repository] home Not compared here you report weekly Declared home:projects/shed/data/o.json Observed a copy pasted in Check compares the two lib/kits/s.js Record home:projects/shed/data/ How files arrive by hand When it is behind review it
-    The attic ... up the stairs [The den repository] den Not compared here reports itself daily Declared den:a.json`);
+  await o.reads(`The shed [The document that owns this outpost: docs/shed.md] out the back [The home repository] home [Not compared here] Not read you report weekly Declared home:projects/shed/data/o.json Observed a copy pasted in Check lib/kits/s.js Record home:projects/shed/data/ How files arrive by hand When it is behind review it
+    The attic ... up the stairs [The den repository] den [Not compared here] Not read reports itself daily Declared den:a.json`);
   await o.done();
 });
 
@@ -966,7 +966,7 @@ often|k|w|daemon|x|30 0,12 * * *||observe||none|on
 ready|k|w|session-start|x|||observe||none|on`), [REGISTRY + ':data/design/scheduled-task-stages.csv']: 'task,order,stage\n', [REGISTRY + ':state/scheduled-tasks.json']: { tasks: {} },
     [REGISTRY + '@background:state/scheduled-daemon.json']: {}, ...committed('.github/workflows/test.yml', 'docs/harness.csv', 'docs/commit-rules.csv') }, { token: true });
   const chart = 'map-scheduled-day', task = (id) => m.el.querySelector(`[data-diagram="${chart}"] [data-node="task:${id}"]`);
-  await m.reads('on 3 ... off 1 every day some days ... GitHub Actions 2 [dawn] [weekly] Lenovo 1 [often] ... ready · when a session starts, if due');
+  await m.reads('on 3 ... off 1 every day some days ... GitHub Actions 2 due times, each started within the hour [dawn] [weekly] Lenovo 1 [often] often ... Claude Code SessionStart hook 1 ready');
   // This reader's hours are three behind UTC: 6 there is 3 here, 18 is 15.
   const hour = (el) => { const [six, noon] = ['6 AM', '12 PM'].map((h) => +[...m.el.querySelectorAll(`[data-diagram="${chart}"] text`)].find((t) => t.textContent === h).getAttribute('x') - 3); return Math.round(6 + (el - six) / (noon - six) * 6); };
   assert.equal(hour(across(task('dawn'))), 3);
@@ -976,6 +976,10 @@ ready|k|w|session-start|x|||observe||none|on`), [REGISTRY + ':data/design/schedu
   assert.equal(task('often').querySelectorAll('path').length, 2, 'a tick at each start');
   await mark(m, chart, 'task:often');
   await markTip(m, 'often ... Lenovo · on ... Show in the list');
+  // A Tuesday: the weekly task leaves the chart, its key and the list.
+  m.part.schedDate = '2026-12-29';
+  await m.reads('Tuesday, 3 tasks ... on 3 ... GitHub Actions 1');
+  assert.deepEqual(m.all('[data-sched-task]').map((r) => r.dataset.schedTask).sort(), ['dawn', 'often', 'ready']);
   await m.done();
 
   const h = await see('tools', { ...TOOLS, ...hub({ 'docs/harness-tools.csv': table(`harness|name|family|summary|version|arrived|basis|evidence|first_use|first_use_session
@@ -984,8 +988,8 @@ claude-code|Read|built-in|Reads a file||2025-03-09|first-use|https://x.test/s||
 claude-code|Fetch|connector|Gets a page|2.0|2026-01-05|changelog-mention|https://x.test/log||
 claude-code|Lost|built-in|Has no date||||||
 codex|shell|built-in|Runs one there||2025-06-01|first-use|https://x.test/s||`) }) });
-  await h.reads('Tools a month Released First called in a session');
-  assert.deepEqual(names(h, 'map-tools-arrivals').map((n) => n.replace(/ tools?/, '')), ['Claude Code, Mar 2025: 2, 1 by release date, 1 by first call', 'Claude Code, Jan 2026: 1, 1 by release date', 'Codex, Jun 2025: 1, 1 by first call']);
+  await h.reads('Tools a month Released, or first mentioned No release date, first called');
+  assert.deepEqual(names(h, 'map-tools-arrivals').map((n) => n.replace(/ tools?/, '')), ['Claude Code, Mar 2025: 2, 1 by release or first mention, 1 by first call', 'Claude Code, Jan 2026: 1, 1 by release or first mention', 'Codex, Jun 2025: 1, 1 by first call']);
   await h.reads('1 undated');
   await mark(h, 'map-tools-arrivals', 'claude-code|2025-03');
   await markTip(h, 'Claude Code · Mar 2025 2 tools Read, Bash Show in the list');
@@ -1005,7 +1009,7 @@ test('a chart of the harness counts each file and session once, and a tap goes t
   // One file on two tools of an event, beside a command of its own.
   const greet = { type: 'command', command: 'python3 ${ROOT}/hooks/greet.py' };
   const m = await see('events', { ...HARNESS, ...hub({ 'skills/hooks/hooks.json': { hooks: { SessionStart: [{ hooks: [greet] }], PreToolUse: [{ matcher: 'Bash', hooks: [greet, { type: 'command', command: 'echo hi' }] }, { matcher: 'Read', hooks: [greet] }] } } }) });
-  await m.reads('Environment build 1 file on 1 event build · 1 ... Claude Code 2 files on 2 events SessionStart · 1 PreToolUse · 2 ... Git');
+  await m.reads('Environment build 1 file build · 1 ... Claude Code 2 files SessionStart · 1 PreToolUse · 2 ... Git');
   assert.match(await scrollsTo(() => mark(m, 'map-events-chain', 'git')), /^Git .*pre-commit/);
   await m.done();
 

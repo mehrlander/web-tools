@@ -29,7 +29,7 @@ await until(() => heads().length === 5, 'the groups on the page');
 test('the groups follow docs/machines.csv, under its labels, read from the hub', () => {
   assert.deepEqual(problems, []);
   assert.deepEqual(plain(data.watchGroups.slice(0, 3).map(g => [g.machine, g.label, g.rows.map(r => r.id)])),
-    [['anthropic-cloud', labels['anthropic-cloud'], ['cloud']], ['lenovo', labels['lenovo'], ['ping', 'tools']], ['actions-hosted', labels['actions-hosted'], ['fork']]]);
+    [['anthropic-cloud', labels['anthropic-cloud'], ['cloud']], ['lenovo', labels['lenovo'], ['tools', 'ping']], ['actions-hosted', labels['actions-hosted'], ['fork']]]);
   assert.deepEqual([...heads()].map(h => h.textContent.trim()), [labels['anthropic-cloud'], labels['lenovo'], labels['actions-hosted'], 'Home laptop', 'Any machine']);
 });
 
