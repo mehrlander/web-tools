@@ -112,6 +112,9 @@ test('a folder chip shows its folder with its count, All shows every one, and th
 
 test('a card says why it has no picture, runs its page, shows its source, and opens its file', async () => {
   const card = view.querySelector('[data-part="item"]'), face = (name) => $('[aria-label="' + name + '"]', card);
+  // A browser reports an empty address as a picture that failed.
+  if ($('img', card).getAttribute('src') === '') $('img', card).dispatchEvent(new window.Event('error'));
+  await window.Alpine.nextTick();
   assert.match(readerSees(card), /Screenshots need a token/);
   assert.match(readerSees(card), /Blue page\n(\[one\]\n)?one/, 'its file name stands beside a title that says otherwise');
   face('Live preview').click();

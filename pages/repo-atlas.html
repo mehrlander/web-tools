@@ -14,6 +14,7 @@
   // ?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.
   await import('https://mehrlander.github.io/web-tools/lib/entry.js');
   await gh.load('kits/treemap.js');
+  ghAuth.bootDone();   // no Alpine here to say the page has started
 </script>
 <style>
   :root {

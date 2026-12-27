@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import jsyaml from 'js-yaml';
-import { readerSees, tick, until } from './bootstrap.mjs';
+import { readerSees, readerSettles, tick, until } from './bootstrap.mjs';
 import { committed, HUB, mapPage, REGISTRY } from './map-page.mjs';
 
 const { window, open } = await mapPage({ answers: { 'actions/workflows/*/runs': { workflow_runs: [] }, '/user/repos': ['home', 'yard', 'web-tools', 'den'].map((n) => ({ full_name: 'mehrlander/' + n, private: n !== 'web-tools', pushed_at: '2026-01-02T00:00:00Z' })) } });
@@ -609,6 +609,37 @@ test('Components says what each draws and holds, and its card what it takes, pla
   await m.done();
 });
 
+test('Views says what each view shows, and its card the note kept for it', async () => {
+  const route = (key, label, o) => ({ key, label, address: '?view=' + key, stop: label, group: 'g', what: label + ' in rows.', files: ['lib/' + key + '.js'], tabs: [], note: '', ...o });
+  const routeManifest = { shell: 'app/index.html', groups: [{ key: 'g', label: 'Estate' }], routes: [route('one', 'One', { note: 'Its tab <b> is &tab=list.' }), route('two', 'Two')] };
+  const m = await see('views', hub({ 'docs/map-tabs.csv': 'tab,gloss,refs\n' }), { token: true, app: { routeManifest, routeBranchFiles: [], routeJoinRef: 'main', routesRef: 'main', ROUTES_REPO: HUB,
+    loadRouteJoin: async () => ({ lastCommits: async (paths) => paths.map((p) => [p, { committedDate: '2026-12-01T00:00:00Z', oid: 'a'.repeat(40), messageHeadline: 'Move ' + p, url: '#' }]) }) } });
+  const card = (key) => until(() => m.el.querySelector(`[data-view-card="${key}"]`), 'the card ' + key);
+  await until(() => m.el.querySelector('[data-row="one"]'), 'the rows');
+  assert.match(words(await card('one')), /^One in rows\. .*Note Its tab <b> is &tab=list\. .*Last change/);
+  m.el.querySelector('[data-row="two"]').click();
+  assert.doesNotMatch(words(await card('two')), /Note/);
+  await m.done();
+});
+
+test('Views: a view tapped while the dates are still being read is the one whose card opens', async () => {
+  const route = (key, label) => ({ key, label, address: '?view=' + key, stop: label, group: 'g', what: label + ' in rows.', files: ['lib/' + key + '.js'], tabs: [], note: '' });
+  await window.gh.load('kits/route-activity.js');
+  let answer;
+  const routeManifest = { shell: 'app/index.html', groups: [{ key: 'g', label: 'Estate' }], routes: [route('one', 'One'), route('two', 'Two')] };
+  const dates = new Promise((r) => { answer = r; });
+  const m = await see('views', hub({ 'docs/map-tabs.csv': 'tab,gloss,refs\n' }), { token: true, app: { routeManifest: null,
+    routeBranchFiles: [], routeJoinRef: 'main', routesRef: 'main', ROUTES_REPO: HUB,
+    loadRouteJoin: async () => (window.__app.routeManifest = routeManifest, { lastCommits: async (paths) => { await dates; return paths.map((p) => [p, { committedDate: '2026-12-01T00:00:00Z', oid: 'a'.repeat(40), messageHeadline: 'Move', url: '#' }]); } }) } });
+  const row = await until(() => m.el.querySelector('[data-row="two"]'), 'the rows');
+  await readerSettles(m.el);
+  row.click();
+  assert.equal(m.el.querySelector('[data-view-card]'), null, 'the dates are still being read');
+  answer();
+  await until(() => m.el.querySelector('[data-row="two"][aria-selected="true"]') && m.el.querySelector('[data-view-card="two"]'), 'the card tapped');
+  await m.done();
+});
+
 test('Pages puts the coded pages in sections by job, and a code or a warning leaves its pages', async () => {
   const m = await see('units', UFILES);
   await m.reads(`7 web-tools ... 1 repeats a kit ... 4 own phone layout ... 7 pages ... Job All 7 ... Explore 3 ... Make 2 ... Follow 1 ... Respond 1 ... None 1
@@ -723,6 +754,8 @@ test('Tests counts its files, and a filter or a tap on the chart leaves its rows
     ... runner ... suite [4 files] files: 4 [1210 test declarations] tests: 1,210 ... browser [1 files] files: 1 tests: — ... method kit
     ... An elm runs. ... method read ... [1,200 tests in oak: view details] 1,200 An oak is counted. ... [Test count unavailable in view: view details] — A page is drawn. npm run view ... 1 smoke [3 tests in pine: view details] 3 A pine tree stands.`);
   await list('elm', 'oak', 'view', 'fig', 'pine');
+  // own way: jsdom lays nothing out, and without this class the row's text runs past a phone's edge
+  assert.deepEqual(m.all('[data-test-row] > p').filter((p) => !p.classList.contains('min-w-0')).map(words), [], 'a long address in a row breaks at the edge of the screen');
   assert.equal(m.el.querySelector('[data-node="read|suite"] [style*="width"]').style.width, '100%', 'the fullest cell fills its column');
   const clear = () => m.all('button').some((b) => one(b.textContent) === 'clear filters' && drawn(b));
   assert.equal(clear(), false, 'nothing to clear');
