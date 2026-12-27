@@ -1101,6 +1101,11 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.equal(badges.measures, null);
   assert.equal(page.querySelector('[data-program-badge="changes"]').dataset.titleTip, data.railTip(p),
     'the one count whose window its tab does not say, as the side panel says it');
+  const picked = data.charterOf(p).areas.find(a => { window.__app.programArea = a.label; return data.railOf(p).count < 4; });
+  assert.ok(picked, 'a plot with fewer commits than the program');
+  await frame();
+  assert.match(page.querySelector('[data-program-badge="changes"]').dataset.titleTip, / · 4 commits$/, 'a plot picked narrows the side panel, not the badge or what it says');
+  window.__app.programArea = ''; await frame();
 
   page.querySelector('[data-program-tab="changes"]').click(); await frame();
   assert.equal(window.__app.programTab, 'changes', 'the tab is the shell\'s, so the address carries it');

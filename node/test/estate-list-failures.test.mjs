@@ -5,7 +5,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, mount, readerSees, runLib, startAlpine, tapUndo, until } from './bootstrap.mjs';
+import { makeWindow, mount, readerSees, runLib, startAlpine, tapUndo, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const REG = 'me/reg', HUB = 'me/tools', TODO = REG + ':lists/to-do.json';
@@ -189,11 +189,32 @@ test('a due date is saved when its field is left, once, whatever was typed on th
   const { data, el, done } = await lists({ [TODO]: { items: [item('a', 'dated', { due: '2026-12-30' })] } });
   const box = await until(() => el.querySelector('input[type="date"]'), 'the date field');
   const n = gh.writes.length;
-  for (const v of ['0002-01-15', '', '2027-01-15']) { box.value = v; box.dispatchEvent(new window.Event('change', { bubbles: true })); }
+  for (const v of ['0002-01-15', '', '2027-01-15']) { box.dispatchEvent(new window.KeyboardEvent('keydown', { key: '5' })); box.value = v; box.dispatchEvent(new window.Event('change', { bubbles: true })); }
   assert.equal(gh.writes.length, n, 'nothing while it is being typed');
   box.dispatchEvent(new window.Event('blur'));
   await until(() => gh.writes.length > n, 'the save');
   assert.deepEqual([gh.writes.length - n, inFile(TODO)[0].due], [1, '2027-01-15']);
+  done();
+});
+
+test('a date picked in the calendar is saved and shown at once, though the field keeps the focus', async (t) => {
+  t.after(() => { delete window.BrowserKind; });
+  const { el, done } = await lists({ [TODO]: { items: [item('a', 'dated')] } });
+  const box = await until(() => [...el.querySelectorAll('input[type="date"]')].at(-1), 'the date in the row\'s menu');
+  const pick = (v) => { box.dispatchEvent(new window.Event('pointerdown')); box.value = v; box.dispatchEvent(new window.Event('change', { bubbles: true })); };
+  let n = gh.writes.length;
+  pick('2027-01-15');
+  await until(() => gh.writes.length > n, 'the save');
+  assert.equal(inFile(TODO)[0].due, '2027-01-15');
+  // An iPhone's wheels report each date they pass, and its picker leaves the field as it closes.
+  window.BrowserKind = { detect: () => ({ os: 'iPhone' }) };
+  n = gh.writes.length;
+  pick('2027-02-15'); pick('2027-03-15');
+  await tick(5);
+  assert.equal(gh.writes.length, n);
+  box.dispatchEvent(new window.Event('blur'));
+  await until(() => gh.writes.length > n, 'the save when it is left');
+  assert.deepEqual([gh.writes.length - n, inFile(TODO)[0].due], [1, '2027-03-15']);
   done();
 });
 
@@ -238,12 +259,13 @@ test('a question to Gemini that cannot be read is counted, and a poll that fails
 });
 
 test('the daemon is not called quiet when what it leaves could not be read', async () => {
-  const { data, done } = await lists({});
+  const { data, el, done } = await lists({}, 'ping');
   await until(() => data.daemon.read, 'the first reading');
   assert.equal(data.daemonText, 'Daemon not heard from yet');
   gh.files['state/session-topics.json'] = 500;
   await data.loadDaemon(data.regGH());
-  assert.equal(data.daemonText, '');
+  await until(() => /Could not read whether the daemon is running: GitHub had a fault of its own \(500\)\s*Check/.test(readerSees(el)), 'the reason, and Check beside it');
+  assert.equal(data.daemonDot, '');
   gh.files['state/session-topics.json'] = 404;
   done();
 });
