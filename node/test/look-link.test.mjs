@@ -144,9 +144,9 @@ test('make finds anchors in mounted components and accepts a page query without 
 
 test('make and save reject sequences the runtime would discard or silently truncate', () => {
   const bad = [[], [{ at: 42 }], [{ say: ' ' }], [{ say: 'Do it', tap: true }],
-    [{ at: 'total', tap: {} }], [{ say: 'x'.repeat(501) }], Array.from({ length: 51 }, () => ({ say: 'Note' }))];
+    [{ at: 'total', tap: {} }], [{ say: 'x'.repeat(501) }], [{ say: 'Note', mark: 'check' }], Array.from({ length: 51 }, () => ({ say: 'Note' }))];
   const demo = 'lib/kits/demos/look.html';
-  const got = runs([[['make', demo, '--steps', '[{"say":"Note"}]']], dryRun(demo, [{ say: 'Note' }]),
+  const got = runs([[['make', demo, '--steps', '[{"say":"Note"}]']], dryRun(demo, [{ say: 'Note', mark: '✅' }]),
     ...bad.flatMap((steps) => [[['make', demo, '--steps', JSON.stringify(steps)]], dryRun(demo, steps)])]);
   assert.deepEqual(got.splice(0, 2).map((r) => r.status), [0, 0], 'a good sequence passes both');
   assert.equal(got.length, 2 * bad.length);

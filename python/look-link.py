@@ -663,6 +663,11 @@ def validate_steps(steps):
                              + json.dumps({k: fixed[k] for k in ("page", "at", *step) if fixed[k]}, ensure_ascii=False))
         if len(" ".join(step.get("say", "").split())) > 500:
             raise ValueError(f"step {i}: say exceeds the runtime's 500-character limit")
+        # The badge's length as the kit counts it (lib/kits/look.js), in UTF-16 units.
+        badge = " ".join(step.get("mark", "").split())
+        if len(badge.encode("utf-16-le")) // 2 > 3:
+            raise ValueError(f"step {i}: the badge shows three characters of `mark`, so {badge!r} would be cut. "
+                             "Leave `mark` out for the step's number, or give an emoji")
         if "tap" in step and not isinstance(step["tap"], (bool, str)):
             raise ValueError(f"step {i}: tap must be true, false or a label")
         if step.get("tap") and not step.get("at", "").strip():
