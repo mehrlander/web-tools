@@ -1124,3 +1124,26 @@ test('warming a packed neighbour defers evidence inflation until that session op
   } finally {
     window.SessionEvidence = previousCodec;  }
 });
+
+// A STANDING SESSION IS NAMED BY ITS ROLE. Its first message is the brief that
+// handed the role over, which would otherwise be its title.
+test("a standing session's header names the role and the days it was held, now or before", async () => {
+  const url = (id) => 'https://claude.ai/code/' + id, NOW = 'session_01NowHoldsTheRole00000000', WAS = 'session_01HeldItBefore0000000000';
+  const put = (short, agent) => ({ id: short, repo: STORE, framed: true, record: { ...record, short, agent_session: url(agent) } });
+  const HOME = 'mehrlander/web-tools-private';
+  gh.files[HOME + ':.web-tools.json'] = JSON.stringify({ programs: [], standing: [{ name: 'feneon', label: 'F\u00e9n\u00e9on', emoji: '\u{1F93A}',
+    session: NOW, since: '2026-12-23T12:00:00Z', past: [{ session: WAS, since: '2026-12-01T12:00:00Z', to: '2026-12-23T12:00:00Z' }] }] });
+  let told;
+  const now = await brief({ ...put('aaaa0001', NOW), onMeta: (m) => { told = m; } });
+  await until(() => now.data.seat, 'the declaration');
+  assert.equal(now.data.head.title, '\u{1F93A} F\u00e9n\u00e9on');
+  assert.equal(told.title, '\u{1F93A} F\u00e9n\u00e9on', "the host's header is told");
+  assert.equal(strip(now.data).day, 'since Dec 23');
+  const was = await brief(put('aaaa0002', WAS));
+  await until(() => was.data.seat);
+  assert.equal(strip(was.data).day, 'Dec 1 \u2192 Dec 23');
+  const other = await brief(put('aaaa0003', 'session_01NoRoleAtAll000000000000'));
+  await tick(5);
+  assert.equal(other.data.seat, null);
+  assert.equal(other.data.head.title, 'described aaaa0003');
+});
