@@ -363,8 +363,8 @@ test('readRepo reads one repo’s shard, and the page\'s copy of the whole file 
 
 test('saveShards lands every write and deletion as one commit, and nothing when level', async () => {
   const calls = [];
-  const reg = fakeReg({ 'state/activity/o__gone.json': '{}' }, calls);
-  const next = { repos: { 'o/a': { hash: '1' } } };
+  const next = { repos: { 'o/a': { hash: '1' } } }, whole = { 'state/activity.json': JSON.stringify(next) };
+  const reg = fakeReg({ ...whole, 'state/activity/o__gone.json': '{}' }, calls);
   const plan = await A.saveShards(reg, next, next, { via: ' via Actions' });
   assert.deepEqual(plan, { write: ['o/a'], remove: ['state/activity/o__gone.json'] });
   const commit = calls.find(c => c.list);
@@ -375,8 +375,49 @@ test('saveShards lands every write and deletion as one commit, and nothing when 
   const level = fakeReg({ 'state/activity/o__a.json': '{}' });
   assert.equal(await A.saveShards(level, next, next), null);
   const dry = [];
-  assert.deepEqual(await A.saveShards(fakeReg({}, dry), next, next, { dryRun: true }), { write: ['o/a'], remove: [] });
-  assert.deepEqual(dry, [], 'a dry run writes nothing');
+  assert.deepEqual(await A.saveShards(fakeReg(whole, dry), next, next, { dryRun: true }), { write: ['o/a'], remove: [] });
+  assert.ok(!dry.some(c => c.list), 'a dry run writes nothing');
+});
+
+// A registry whose one-commit write can be refused, and a pass over it in the
+// order both callers run one: the whole file where anything moved, then the shards.
+const registry = () => {
+  const gh = fakeGH({ methods: { async commitFiles(list) {
+    if (gh.refuse) throw Object.assign(new Error('Update is not a fast forward'), { status: 422 });
+    for (const f of list) if (f.sha === null) delete gh.files[f.path]; else gh.files[f.path] = new TextDecoder().decode(f.bytes);
+  } } });
+  const reg = new gh.GH({ repo: 'me/registry', token: 't' });
+  const held = () => gh.files[A.CACHE_PATH] ? JSON.parse(gh.files[A.CACHE_PATH]) : null;
+  const pass = (fetched, at, prev = held()) => {
+    const next = A.buildCache(prev, fetched, at, A.COMMIT_CAP, Object.keys(prev?.repos || {}));
+    if (A.changedRepos(prev, next).length) gh.files[A.CACHE_PATH] = JSON.stringify(next);
+    return A.saveShards(reg, prev, next);
+  };
+  const shard = () => JSON.parse(gh.files['state/activity/o__r.json']);
+  return { gh, held, pass, shard, shas: () => shard().recentCommits.map(c => c.sha) };
+};
+const read = (...commits) => ({ 'o/r': { recentCommits: commits } });
+
+test('a shard whose commit failed is written by the next pass, though nothing moved in it', async () => {
+  const { gh, held, pass, shard, shas } = registry(), wrote = { write: ['o/r'], remove: [] };
+  assert.deepEqual(await pass(read(commit('a', 1)), 't1'), wrote);
+  gh.refuse = true;
+  await assert.rejects(pass(read(commit('b', 2)), 't2'), /fast forward/);
+  gh.refuse = false;
+  assert.deepEqual(shas(), ['a'], 'the shard is behind the whole file');
+  assert.deepEqual(await pass(read(commit('b', 2)), 't3'), wrote);
+  assert.deepEqual(shard(), { repo: 'o/r', ...held().repos['o/r'] }, 'the entry the whole file holds');
+  assert.equal(await pass(read(commit('b', 2)), 't4'), null, 'level, so the same read again writes nothing');
+  assert.equal(await pass({}, 't5'), null);
+});
+
+test('a pass that moved nothing does not put an older entry over a shard written since its read', async () => {
+  const { held, pass, shas } = registry();
+  await pass(read(commit('a', 1)), 't1');
+  const early = held();
+  await pass(read(commit('b', 2)), 't2');
+  assert.equal(await pass({}, 't3', early), null);
+  assert.deepEqual(shas(), ['b', 'a']);
 });
 
 test('any part of a check\'s declaration is material', () => {

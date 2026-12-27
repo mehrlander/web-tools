@@ -4960,6 +4960,9 @@
   .mt-auto {
     margin-top: auto;
   }
+  .mt-px {
+    margin-top: 1px;
+  }
   .-mr-0\.5 {
     margin-right: calc(var(--spacing) * -0.5);
   }
@@ -5515,6 +5518,10 @@
     width: 0px;
     height: 0px;
   }
+  .size-0\.5 {
+    width: calc(var(--spacing) * 0.5);
+    height: calc(var(--spacing) * 0.5);
+  }
   .size-1 {
     width: var(--spacing);
     height: var(--spacing);
@@ -5652,6 +5659,9 @@
   }
   .h-0 {
     height: 0px;
+  }
+  .h-0\.5 {
+    height: calc(var(--spacing) * 0.5);
   }
   .h-1 {
     height: var(--spacing);
@@ -6022,6 +6032,9 @@
   .min-h-14 {
     min-height: calc(var(--spacing) * 14);
   }
+  .min-h-15 {
+    min-height: calc(var(--spacing) * 15);
+  }
   .min-h-16 {
     min-height: calc(var(--spacing) * 16);
   }
@@ -6048,6 +6061,9 @@
   }
   .min-h-\[8rem\] {
     min-height: 8rem;
+  }
+  .min-h-\[15px\] {
+    min-height: 15px;
   }
   .min-h-\[16rem\] {
     min-height: 16rem;
@@ -7071,6 +7087,9 @@
   .grid-cols-\[6\.5rem_minmax\(0\,1fr\)_2\.25rem\] {
     grid-template-columns: 6.5rem minmax(0,1fr) 2.25rem;
   }
+  .grid-cols-\[6\.5rem_minmax\(0\,1fr\)_2\.25rem_4\.5rem\] {
+    grid-template-columns: 6.5rem minmax(0,1fr) 2.25rem 4.5rem;
+  }
   .grid-cols-\[7\.5rem_minmax\(0\,1fr\)\] {
     grid-template-columns: 7.5rem minmax(0,1fr);
   }
@@ -7163,6 +7182,9 @@
   }
   .grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,6rem\)_3\.5rem\] {
     grid-template-columns: minmax(0,1fr) minmax(0,6rem) 3.5rem;
+  }
+  .grid-cols-\[minmax\(0\,1fr\)_minmax\(5rem\,1fr\)_2\.75rem_2\.5rem_2\.25rem_2\.25rem\] {
+    grid-template-columns: minmax(0,1fr) minmax(5rem,1fr) 2.75rem 2.5rem 2.25rem 2.25rem;
   }
   .grid-cols-\[minmax\(0\,1fr\)_repeat\(var\(--repos\)\,2rem\)_2\.5rem\] {
     grid-template-columns: minmax(0,1fr) repeat(var(--repos),2rem) 2.5rem;
@@ -9176,6 +9198,18 @@
     background-color: var(--color-error);
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab, var(--color-error) 40%, transparent);
+    }
+  }
+  .bg-error\/50 {
+    background-color: var(--color-error);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-error) 50%, transparent);
+    }
+  }
+  .bg-error\/70 {
+    background-color: var(--color-error);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-error) 70%, transparent);
     }
   }
   .bg-error\/75 {
@@ -14944,11 +14978,20 @@
     }
   }
   @container (width >= 36rem) {
+    .\@xl\:order-2 {
+      order: 2;
+    }
+    .\@xl\:order-3 {
+      order: 3;
+    }
     .\@xl\:col-span-1 {
       grid-column: span 1 / span 1;
     }
     .\@xl\:col-span-2 {
       grid-column: span 2 / span 2;
+    }
+    .\@xl\:col-start-2 {
+      grid-column-start: 2;
     }
     .\@xl\:col-start-3 {
       grid-column-start: 3;
@@ -15001,11 +15044,20 @@
     .\@xl\:grid-cols-\[4\.5rem_minmax\(0\,1fr\)_minmax\(0\,6rem\)_minmax\(0\,5\.5rem\)_minmax\(0\,6rem\)_0\.875rem_2\.25rem_3rem\] {
       grid-template-columns: 4.5rem minmax(0,1fr) minmax(0,6rem) minmax(0,5.5rem) minmax(0,6rem) 0.875rem 2.25rem 3rem;
     }
+    .\@xl\:grid-cols-\[11rem_minmax\(0\,1fr\)_6\.5rem\] {
+      grid-template-columns: 11rem minmax(0,1fr) 6.5rem;
+    }
+    .\@xl\:grid-cols-\[minmax\(0\,1fr\)_8rem_5rem\] {
+      grid-template-columns: minmax(0,1fr) 8rem 5rem;
+    }
     .\@xl\:grid-cols-\[minmax\(0\,1fr\)_auto\] {
       grid-template-columns: minmax(0,1fr) auto;
     }
     .\@xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,1fr\)\] {
       grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    }
+    .\@xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(8rem\,1\.4fr\)_3rem_3rem_3rem_2\.5rem\] {
+      grid-template-columns: minmax(0,1fr) minmax(8rem,1.4fr) 3rem 3rem 3rem 2.5rem;
     }
     .\@xl\:flex-col {
       flex-direction: column;
@@ -15583,6 +15635,9 @@
     }
     .\@4xl\:order-none {
       order: 0;
+    }
+    .\@4xl\:col-span-2 {
+      grid-column: span 2 / span 2;
     }
     .\@4xl\:col-start-1 {
       grid-column-start: 1;

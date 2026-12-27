@@ -57,6 +57,11 @@ export function parseGitRepoArgs(entries = []) {
   return map;
 }
 
+// The owner/repo an origin's address names, '' for one that is not GitHub's or a
+// cloud session's proxy to it (http://…/git/owner/repo).
+export const originRepo = (url) =>
+  /(?:github\.com[^/:]*(?::\d+)?[/:]|\/git\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?\s*$/i.exec(String(url || ''))?.[1] || '';
+
 async function gitRun(cwd, cmdArgs, encoding = 'utf8') {
   const { stdout } = await execFileAsync(GIT_BIN, ['-c', 'core.protectNTFS=false', ...cmdArgs], {
     cwd,
@@ -78,9 +83,11 @@ export function createGitBatch(cwd) {
   let current = null;
   let pending = null;
   let closed = false;
+  let dead = null;   // why no later read can be answered
   const queue = [];
 
   const failAll = (err) => {
+    dead ||= err;
     const waiters = [];
     if (current) { waiters.push(current); current = null; }
     while (queue.length) waiters.push(queue.shift());
@@ -155,6 +162,8 @@ export function createGitBatch(cwd) {
       resolveExit();
     });
     proc.on('error', (err) => { failAll(err); resolveExit(); });
+    // A write that meets the closing pipe; 'close' follows with git's own words.
+    proc.stdin.on('error', () => {});
     proc.stderr.on('data', (d) => { stderr += d.toString('utf8'); });
     proc.stdout.on('data', (chunk) => {
       chunks.push(chunk);
@@ -166,6 +175,7 @@ export function createGitBatch(cwd) {
   return {
     read(spec) {
       if (closed) return Promise.reject(new Error('git batch reader closed'));
+      if (dead) return Promise.reject(dead);
       if (!spec || /[\r\n]/.test(spec)) return Promise.reject(new Error(`Invalid git object spec: ${spec}`));
       ensureProc();
       return new Promise((resolve, reject) => {

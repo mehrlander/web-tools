@@ -981,6 +981,9 @@ window.__audit = {
     HUE: RGB,
     get so() { return this.a.standoff; },
     get units() { return this.so.units; },
+    // The document's address as a link. The payload may come whole in the page's own
+    // address, so only a web address counts.
+    get docUrl() { const u = this.so.target?.url || ''; return /^https?:\/\//i.test(u) ? u : null; },
     get raw() { return JSON.stringify(this.so, null, 1); },
     // THE LAST FEW THINGS THIS PAGE DID, in the order it did them, on screen.
     // Added 2026-09-07 after two rounds of diagnosis from the outside settled
@@ -2309,7 +2312,7 @@ window.__audit = {
         </div>
         <button class="btn btn-sm btn-ghost btn-square" @click="deck()" x-show="view !== 'review'"
                 data-title-tip="Read by section" aria-label="Read by section"><i class="ph ph-cards-three text-lg max-sm:text-xl"></i></button>
-        <a class="btn btn-sm btn-ghost btn-square" :href="so.target.url" x-show="so.target.url" target="_blank" rel="noopener"
+        <a class="btn btn-sm btn-ghost btn-square" :href="docUrl" x-show="docUrl" target="_blank" rel="noopener"
            data-title-tip="The source on GitHub" aria-label="The source on GitHub"><i class="ph ph-github-logo text-lg max-sm:text-xl"></i></a>
         <!-- On a phone the pair shrinks to undo and the count, so the deck's
              header keeps its title: redo stays in the unit panel and on the
@@ -2496,7 +2499,7 @@ window.__audit = {
          :style="{ height: inDeck ? '100%' : `calc(100dvh - ${hdrH}px)` }">
       <div class="shrink-0 flex flex-wrap gap-x-4 gap-y-1 text-xs font-mono mb-2">
         <span x-text="so.kind"></span>
-        <a class="link link-primary" :href="so.target.url" x-text="so.target.path"></a>
+        <a class="link link-primary" :href="docUrl" x-text="so.target.path"></a>
         <span x-text="so.target.bytes + ' bytes'"></span>
         <span class="opacity-60" x-text="'sha256 ' + so.target.sha256.slice(0,16)"></span>
         <a class="link" :href="srcHref" download="standoff.json">download</a>
