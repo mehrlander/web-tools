@@ -793,7 +793,7 @@ async function load(cause = 'tap') {
     if (!got) return say('no token', 'font-semibold text-warning');
     say(device ? phoneAsOf() : 'phone not read', device ? '' : 'font-semibold text-warning');
     if (!got.unread.length) return;
-    if (got.unread.every(u => u.error.includes('(404)'))) return unread("This token cannot see the phone's records.", 'Use another token', askToken);
+    if (got.none && got.unread.every(u => u.error.includes('(404)'))) return unread("This token cannot see the phone's records.", 'Use another token', askToken);
     const { id, error } = got.unread[0];
     unread(`The phone's ${got.unread.map(u => u.id).join(' and ')} could not be read: ${error}.`, 'Try again', reload);
   } catch (e) {

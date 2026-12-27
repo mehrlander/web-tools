@@ -941,7 +941,7 @@ function begin(source, { repo = '', ref = '', path = '', cat = null, push = true
   return current;
 }
 function show(root) {
-  const want = S.want;
+  const want = S.want.replace(/^\(root\)$|\/+$/, '');
   S.root = root; S.want = '';
   S.viewRoot = dirByPath(want);
   renderStats(); refresh();
