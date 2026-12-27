@@ -24799,6 +24799,8 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
  \n\
+\n\
+ \n\
  \n\
 \n\
 \n\
@@ -24945,6 +24947,7 @@ document.addEventListener('alpine:init', function () {\n\
     wide: false,\n\
     roomy: false,\n\
     short: false,\n\
+    full: false,\n\
     fit: 0,\n\
     seen: '',\n\
     programs: [],\n\
@@ -25015,22 +25018,23 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
+\n\
     <div class=\"relative flex min-h-0 grow flex-col\" :class=\"solo() ? '@max-3xl:shrink-0' : ''\">\n\
-    <div class=\"flex min-h-0 grow flex-col overflow-y-auto @3xl:overflow-hidden\" :class=\"fills() ? '@max-3xl:overflow-hidden' : solo() ? '@max-3xl:shrink-0 @max-3xl:overflow-visible' : ''\">\n\
+    <div class=\"flex min-h-0 grow flex-col overflow-y-auto @3xl:overflow-hidden\" :class=\"opened() ? '@max-3xl:overflow-hidden' : solo() ? '@max-3xl:shrink-0 @max-3xl:overflow-visible' : ''\">\n\
 \n\
       <div class=\"grid min-h-0 grow grid-cols-[minmax(0,1fr)]\"\n\
            :class=\"solo() ? '@max-3xl:shrink-0 @3xl:grid-rows-[auto_minmax(0,1fr)]'\n\
-             : '@3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @3xl:grid-rows-[minmax(0,1fr)] @5xl:grid-cols-[minmax(20rem,30%)_minmax(0,1fr)]' + (fills() ? ' @max-3xl:grid-rows-[minmax(0,1fr)]' : ' @max-3xl:shrink-0')\">\n\
+             : '@3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @3xl:grid-rows-[minmax(0,1fr)] @5xl:grid-cols-[minmax(20rem,30%)_minmax(0,1fr)]' + (fills() ? ' @max-3xl:grid-rows-[minmax(0,1fr)]' : opened() ? ' @max-3xl:grid-rows-[fit-content(40%)_minmax(0,1fr)]' : ' @max-3xl:shrink-0')\">\n\
 \n\
 \n\
 \n\
 \n\
         <main class=\"flex min-h-0 min-w-0 flex-col px-2.5 @5xl:px-4\" data-part=\"questions\"\n\
-              :class=\"solo() ? 'border-b border-base-200' : 'pt-1.5 @3xl:border-r @3xl:border-base-300' + (fills() ? ' @max-3xl:hidden' : '')\">\n\
-          <div class=\"min-h-0 @3xl:overflow-y-auto [scrollbar-width:thin]\" data-part=\"lines\">\n\
+              :class=\"solo() ? 'border-b border-base-200' : 'pt-1.5 @3xl:border-r @3xl:border-base-300' + (fills() ? ' @max-3xl:hidden' : opened() ? ' @max-3xl:overflow-y-auto' : '')\">\n\
+          <div class=\"min-h-0 @max-3xl:shrink-0 @3xl:overflow-y-auto [scrollbar-width:thin]\" data-part=\"lines\">\n\
             <template x-for=\"qu in rec.questions\" :key=\"qu.n\">\n\
               <button type=\"button\" :id=\"'q' + qu.n\" :data-row=\"'q' + qu.n\" data-part=\"question\" @click=\"pick(qu.n)\" :aria-current=\"at().key === 'q' + qu.n\"\n\
-                      class=\"flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-field px-1.5 py-1 text-left hover:bg-base-200 @max-3xl:min-h-11\"\n\
+                      class=\"flex min-h-8 w-full scroll-my-3 cursor-pointer items-center gap-2 rounded-field px-1.5 py-1 text-left hover:bg-base-200 @max-3xl:min-h-11\"\n\
                       :class=\"at().key === 'q' + qu.n ? 'bg-base-200 font-medium' : ''\">\n\
                 <span class=\"flex size-6 flex-none items-center justify-center rounded-full border-2 font-mono text-xs font-semibold tabular-nums\" :class=\"qstate(qu.n).dot\" :data-title-tip=\"qstate(qu.n).label\" x-text=\"qu.n\"></span>\n\
                 <span class=\"line-clamp-2 min-w-0 flex-1 text-base leading-5\" :data-title-tip=\"qu.title\" x-html=\"plainTitle(qu)\"></span>\n\
@@ -25054,10 +25058,10 @@ document.addEventListener('alpine:init', function () {\n\
         </main>\n\
 \n\
 \n\
-        <article class=\"flex min-h-0 min-w-0 flex-col\" :class=\"at().key ? '' : '@max-3xl:hidden'\" data-part=\"detail\" data-at=\"inquiry-question\">\n\
+        <article class=\"flex min-h-0 min-w-0 flex-col\" :class=\"!at().key ? '@max-3xl:hidden' : opened() && !fills() ? '@max-3xl:border-t-2 @max-3xl:border-base-300' : ''\" data-part=\"detail\" data-at=\"inquiry-question\">\n\
 \n\
-          <div x-show=\"!solo()\" class=\"flex flex-none items-center gap-1 border-b border-base-200 px-2 py-1.5 @3xl:hidden\" data-part=\"numbers\">\n\
-            <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square flex-none\" @click=\"back()\" aria-label=\"Back to the questions\"><i class=\"ph ph-arrow-left text-xl\"></i></button>\n\
+          <div x-show=\"fills()\" class=\"flex flex-none items-center gap-1 border-b border-base-200 px-2 py-1.5 @3xl:hidden\" data-part=\"numbers\">\n\
+            <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square flex-none\" @click=\"back()\" aria-label=\"Back to the questions\" data-at=\"inquiry-back\"><i class=\"ph ph-arrow-left text-xl\"></i></button>\n\
             <div class=\"flex min-w-0 flex-1 gap-1.5 overflow-x-auto p-1 [scrollbar-width:none]\">\n\
               <template x-for=\"x in rec.questions\" :key=\"x.n\">\n\
                 <button type=\"button\" class=\"flex size-8 flex-none cursor-pointer items-center justify-center rounded-full border-2 font-mono text-sm font-semibold tabular-nums\" @click=\"pick(x.n)\" :data-n=\"x.n\"\n\
@@ -25065,7 +25069,7 @@ document.addEventListener('alpine:init', function () {\n\
               </template>\n\
             </div>\n\
           </div>\n\
-          <div x-show=\"!solo()\" class=\"flex flex-none items-start gap-2 border-b border-base-200 px-4 py-2.5 @5xl:px-6\">\n\
+          <div x-show=\"!solo()\" class=\"flex flex-none items-start gap-2 border-b border-base-200 px-4 py-2.5 @5xl:px-6\" :class=\"fills() ? '' : '@max-3xl:items-center @max-3xl:py-1 @max-3xl:pr-1'\" data-part=\"detail-title\">\n\
             <template x-if=\"at().qu\"><span class=\"flex size-8 flex-none @max-3xl:hidden items-center justify-center rounded-full border-2 font-mono text-sm font-semibold tabular-nums\" :class=\"qstate(at().qu.n).dot\" x-text=\"at().qu.n\"></span></template>\n\
             <div class=\"flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 pt-0.5\">\n\
               <h2 class=\"text-lg font-semibold leading-snug\" x-html=\"at().qu ? plainTitle(at().qu) : (parts().find((p) => p.key === at().key)?.label || '')\"></h2>\n\
@@ -25076,6 +25080,10 @@ document.addEventListener('alpine:init', function () {\n\
                 <span class=\"contents\" x-html=\"callHtml(c)\"></span>\n\
               </template>\n\
             </div></template>\n\
+            <div x-show=\"!fills()\" class=\"flex flex-none @3xl:hidden\" data-part=\"panel-controls\">\n\
+              <button type=\"button\" class=\"btn btn-ghost btn-square\" @click=\"expand()\" aria-label=\"Full screen\" data-at=\"inquiry-expand\"><i class=\"ph ph-arrows-out text-xl\"></i></button>\n\
+              <button type=\"button\" class=\"btn btn-ghost btn-square\" @click=\"back()\" aria-label=\"Close\" data-part=\"panel-close\"><i class=\"ph ph-x text-xl\"></i></button>\n\
+            </div>\n\
           </div>\n\
 \n\
           <div class=\"min-h-0 grow text-base leading-7 [&_a]:link [overflow-wrap:anywhere]\" :class=\"columns() ? 'overflow-x-auto overflow-y-hidden' : 'overflow-y-auto px-4 pt-3 pb-6 @5xl:px-6'\" data-part=\"detail-body\">\n\
@@ -25300,7 +25308,7 @@ document.addEventListener('alpine:init', function () {\n\
           </div>\n\
 \n\
 \n\
-          <template x-if=\"at().qu && waits(at().qu) && !short\">\n\
+          <template x-if=\"at().qu && waits(at().qu) && !short && (full || callsFor(at().qu.n).length)\">\n\
             <div class=\"flex flex-none flex-wrap items-center gap-2 border-t border-base-300 bg-base-100 px-4 py-2 @3xl:hidden\" data-part=\"footer\">\n\
               <template x-for=\"c in callsFor(at().qu.n)\" :key=\"c.id\">\n\
                 <span class=\"contents\" x-html=\"callHtml(c)\"></span>\n\
@@ -25423,7 +25431,7 @@ document.addEventListener('alpine:init', function () {\n\
     </template>\n\
     <section x-show=\"done() ? rec.log.length : rec.next\" data-part=\"next\"\n\
              class=\"relative z-20 flex flex-none flex-col gap-1 border-t border-l-4 px-3 py-1.5 @5xl:px-5\"\n\
-             :class=\"(done() ? 'border-base-300 bg-base-200/50' : nextTone()) + (fills() ? ' @max-3xl:hidden' : '')\">\n\
+             :class=\"(done() ? 'border-base-300 bg-base-200/50' : nextTone()) + (opened() ? ' @max-3xl:hidden' : '')\">\n\
       <div class=\"flex flex-wrap items-center gap-1.5\" data-part=\"next-who\">\n\
         <span x-show=\"done()\" class=\"mr-1 text-sm font-semibold uppercase tracking-wide text-base-content/60\" x-text=\"status().label\"></span>\n\
         <button x-show=\"!done()\" type=\"button\" @click.stop=\"openNext()\" class=\"mr-1 cursor-pointer text-sm font-semibold uppercase tracking-wide text-base-content/60 hover:text-primary\" aria-label=\"Next: open its Progress log entry\" data-part=\"next-entry\">Next<span x-show=\"nextOld()\" class=\"ml-1 font-mono text-xs font-normal normal-case\" x-text=\"nextOld()\"></span></button>\n\
@@ -25496,8 +25504,18 @@ document.addEventListener('alpine:init', function () {\n\
       styled.observe(document.body, { attributes: true, attributeFilter: ['style'] });\n\
       off.push(() => { sized.disconnect(); styled.disconnect(); cancelAnimationFrame(frame); clearTimeout(seenTimer); });\n\
       on('resize', again);\n\
-      this.$watch('rec', () => this.$nextTick(measure));\n\
-      on('popstate', () => { if (!this.wide && (this.q !== null || this.part)) this.shut(); });\n\
+ \n\
+ \n\
+      this.$watch('rec', () => this.$nextTick(() => { measure(); this.$nextTick(() => this.rowInView()); }));\n\
+      this.$watch('full', (on) => { if (!on) this.$nextTick(() => this.rowInView()); });\n\
+      on('popstate', () => {\n\
+        if (this.wide || (this.q === null && !this.part)) return;\n\
+        if (history.state?.inquiryFull) this.full = true;\n\
+ \n\
+\n\
+        else if (this.full) { this.full = false; this.opts.onState?.({ q: String(this.q ?? '') }); }\n\
+        else this.shut();\n\
+      });\n\
       on('keydown', (e) => {\n\
         if (this.opts.inView || e.altKey || e.ctrlKey || e.metaKey || !this.rec) return;\n\
         if (e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]')) return;\n\
@@ -26183,24 +26201,38 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
     solo() { return !!this.rec && !this.rec.questions.length; },\n\
 \n\
-    fills() { return !!this.at().key && !this.solo(); },\n\
+    opened() { return !!this.at().key && !this.solo(); },\n\
+\n\
+ \n\
+    fills() { return this.opened() && (this.full || this.short); },\n\
     rows() { return [...this.rec.questions.map((x) => ({ key: 'q' + x.n, n: x.n })), ...this.parts().map((p) => ({ key: p.key }))]; },\n\
     step(d) { const r = this.rows(), to = r[r.findIndex((x) => x.key === this.at().key) + d]; if (to) this.open(to); },\n\
 \n\
- \n\
- \n\
+\n\
+\n\
     open({ n = null, key = '' }) {\n\
       const first = !this.wide && !this.solo() && this.q === null && !this.part;\n\
-      if (first && !this.opts.inView && /^https?:$/.test(location.protocol)) history.pushState({ ...(history.state || {}), inquiryRow: true }, '', location.href);\n\
+      if (first) this.stepTo({ inquiryRow: true });\n\
       this.q = n; this.part = n !== null ? '' : key; this.pane = 'questions';\n\
       this.opts.onState?.({ q: String(n ?? ''), pane: '' });\n\
       this.$nextTick(() => {\n\
         this.$root.querySelector('[data-part=detail-body]')?.scrollTo(0, 0);\n\
-        if (this.wide) this.$root.querySelector('[data-row=\"' + (n !== null ? 'q' + n : key) + '\"]')?.scrollIntoView({ block: 'nearest' });\n\
+        this.rowInView();\n\
       });\n\
     },\n\
-    shut() { this.q = null; this.part = ''; this.opts.onState?.({ q: '' }); },\n\
-    back() { if (history.state?.inquiryRow) history.back(); else this.shut(); },\n\
+\n\
+    rowInView() {\n\
+      const at = this.at().key;\n\
+      if (at && (this.wide || !this.fills())) this.$root.querySelector('[data-row=\"' + at + '\"]')?.scrollIntoView?.({ block: 'nearest' });\n\
+    },\n\
+    stepTo(step) { if (!this.opts.inView && /^https?:$/.test(location.protocol)) history.pushState({ ...(history.state || {}), ...step }, '', location.href); },\n\
+    expand() { this.stepTo({ inquiryFull: true }); this.full = true; },\n\
+    shut() { this.q = null; this.part = ''; this.full = false; this.opts.onState?.({ q: '' }); },\n\
+    back() {\n\
+      if (history.state?.[this.full ? 'inquiryFull' : 'inquiryRow']) history.back();\n\
+      else if (this.full) this.full = false;\n\
+      else this.shut();\n\
+    },\n\
     pick(n) { this.open({ n }); },\n\
     whole(i) {\n\
       this.open({ key: 'positions' });\n\

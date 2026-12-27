@@ -7582,6 +7582,9 @@
   .scroll-mx-24 {
     scroll-margin-inline: calc(var(--spacing) * 24);
   }
+  .scroll-my-3 {
+    scroll-margin-block: calc(var(--spacing) * 3);
+  }
   .scroll-my-14 {
     scroll-margin-block: calc(var(--spacing) * 14);
   }
@@ -17785,11 +17788,17 @@
     .\@max-3xl\:grid-cols-2 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .\@max-3xl\:grid-rows-\[fit-content\(40\%\)_minmax\(0\,1fr\)\] {
+      grid-template-rows: fit-content(40%) minmax(0,1fr);
+    }
     .\@max-3xl\:grid-rows-\[minmax\(0\,1fr\)\] {
       grid-template-rows: minmax(0,1fr);
     }
     .\@max-3xl\:flex-nowrap {
       flex-wrap: nowrap;
+    }
+    .\@max-3xl\:items-center {
+      align-items: center;
     }
     .\@max-3xl\:gap-x-1 {
       column-gap: var(--spacing);
@@ -17813,6 +17822,10 @@
       border-style: var(--tw-border-style);
       border-width: 1px;
     }
+    .\@max-3xl\:border-t-2 {
+      border-top-style: var(--tw-border-style);
+      border-top-width: 2px;
+    }
     .\@max-3xl\:border-base-300 {
       border-color: var(--color-base-300);
     }
@@ -17827,6 +17840,12 @@
     }
     .\@max-3xl\:px-2 {
       padding-inline: calc(var(--spacing) * 2);
+    }
+    .\@max-3xl\:py-1 {
+      padding-block: var(--spacing);
+    }
+    .\@max-3xl\:pr-1 {
+      padding-right: var(--spacing);
     }
     .\@max-3xl\:shadow-lg {
       --tw-shadow: 0 10px 15px -3px var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
