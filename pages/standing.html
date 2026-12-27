@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Standing sessions</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🎙️</text></svg>">
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/gz-payload.js', 'kits/swipe-deck.js', 'kits/chat-render.js', 'kits/session-render.js',
+    'kits/session-export.js', 'kits/closing-state.js', 'kits/watch-feed.js', 'kits/state-files.js',
+    'kits/user-calls.js']);
+</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <link href="https://cdn.jsdelivr.net/npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
@@ -34,43 +42,7 @@
   stepping between them needs no navigation between pages.
 
     #open=<program>   opens the deck on that program's session
-    ?use=<ref>        pins the lib chain, as session.html's does
 -->
-<script>
-  window.__depsReady = new Promise(r => { window.__depsDone = r; });
-</script>
-<script type="module">
-  const bootFailed = (e) => {
-    document.body?.removeAttribute('x-cloak');
-    const box = document.createElement('div');
-    box.setAttribute('role', 'alert');
-    box.style.cssText = 'margin:2rem auto;max-width:34rem;padding:1rem 1.25rem;border:1px solid #d9dee3;'
-      + 'border-radius:.75rem;background:#fff;font:14px/1.55 system-ui,sans-serif;color:#1f2937';
-    box.textContent = 'This page could not start: ' + (e?.message || e);
-    document.body?.replaceChildren(box);
-  };
-  try {
-    const q = new URLSearchParams(location.search);
-    const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-    if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
-    else await import('../dist/web-tools.js');
-    // session.html's chain: the deck's slides are session briefs.
-    try {
-      await gh.load('kits/gz-payload.js');
-      await gh.load('kits/swipe-deck.js');
-      await gh.load('kits/chat-render.js');
-      await gh.load('kits/session-render.js');
-      await gh.load('kits/session-export.js');
-      if (!window.ClosingState) await gh.load('kits/closing-state.js');
-      if (!window.WatchFeed) await gh.load('kits/watch-feed.js');
-      if (!window.StateFiles) await gh.load('kits/state-files.js');
-      if (!window.UserCalls) await gh.load('kits/user-calls.js');
-    } finally { window.__depsDone(); }
-  } catch (e) {
-    bootFailed(e);
-    throw e;
-  }
-</script>
 </head>
 <body class="[&[x-cloak]]:!hidden min-h-dvh bg-base-100 text-base-content" x-data="standingPage()" x-cloak>
 

@@ -136,9 +136,9 @@ function transformPage(html) {
 // from the page's own source, since that is what decides which code runs, and
 // it is the precondition for the staleness warning built after the render.
 // Which pre-build, if any: the app imports its walked build (dist/app.js),
-// other pre-build pages the whole library (dist/web-tools.js).
+// other pre-build pages the whole library (dist/web-tools.js, by lib/start.js).
 const pageSrcText = await readFile(pageAbs, 'utf8');
-const preBuildPage = pageSrcText.includes('dist/app.js') ? 'app' : pageSrcText.includes('dist/web-tools.js') ? 'lib' : '';
+const preBuildPage = pageSrcText.includes('dist/app.js') ? 'app' : /lib\/start\.js|dist\/web-tools\.js/.test(pageSrcText) ? 'lib' : '';
 
 // Loopback static server rooted at the repo. The target page is transformed in
 // flight; every other path is served raw from disk (lets dist/<page>.js and any

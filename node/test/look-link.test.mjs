@@ -313,7 +313,7 @@ test('a page takes look links by loading the kit or booting the loader, not by n
   assert.equal(takes('inlined.html', '<script>window.Look = { start };</script>'), true);
   // Booting the loader is enough: gh-boot.js brings the kit when a fragment asks.
   assert.equal(takes('boots.html', "<script type=module>await import('https://mehrlander.github.io/web-tools/lib/entry.js');</script>"), true);
-  assert.equal(takes('prebuilt.html', "<script type=module>import '../dist/web-tools.js';</script>"), true);
+  assert.equal(takes('prebuilt.html', "<script type=module>import { start } from '../lib/start.js';</script>"), true);
   // A relative src resolves against the page's own folder: the demo's ../look.js.
   assert.equal(JSON.parse(py('anchors', 'lib/kits/demos/look.html', '--json').stdout).takes, true);
   assert.equal(JSON.parse(py('anchors', 'lib/kits/demos/index.html', '--json').stdout).takes, false);

@@ -69,7 +69,7 @@ test('only the real ES modules are skipped; a function-body file quoting export 
     .map(rel => rel.split(path.sep).join('/'))
     .filter(rel => !loadable(readFileSync(path.join(repoRoot, rel), 'utf8'), rel))
     .sort();
-  assert.deepEqual(skipped, ['lib/build.js', 'lib/entry.js', 'lib/gh-api.js', 'lib/own-version.js']);
+  assert.deepEqual(skipped, ['lib/build.js', 'lib/entry.js', 'lib/gh-api.js', 'lib/own-version.js', 'lib/start.js']);
 });
 
 // The later of two members with one name silently replaces the earlier, so every

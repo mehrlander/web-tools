@@ -81,6 +81,8 @@ window.TOKEN = 't';
 window.ResizeObserver = class { observe() {} disconnect() {} };
 window.GH = gh.GH;
 window.gh = { load: async (p) => { runLib(window, 'lib/' + p); } };
+let ready;
+window.__depsReady = new Promise((r) => { ready = r; });   // as lib/start.js does
 await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpineComponents/inquiry-brief.js']);
 // Run in this realm, so its lists compare with the ones written here.
 new Function('window', src('lib/kits/inquiry-records.js'))(window);
@@ -178,7 +180,7 @@ const words = (el) => el.textContent.replace(/\s+/g, ' ').trim();
 
 test('the page owns the address and mounts inquiryBrief behind its ready gate', async () => {
   assert.equal(gh.requests.length, 0, 'nothing is read before the gate opens');
-  window.__depsDone();
+  ready();
   await until(() => part('timeline'), 'the timeline');
   for (const name of ['head', 'next', 'questions', 'timeline']) assert.ok(part(name), name);
   assert.equal(document.title, 'A sample inquiry · Inquiry');

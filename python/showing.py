@@ -343,9 +343,10 @@ SCRIPT_SRC = re.compile(r"<script\b[^>]*\bsrc=['\"]([^'\"]+)['\"]", re.I)
 
 def consumers():
     """lib path -> the pages that load it. Read from the pages themselves: a
-    gh.load argument is a path under lib/, and a page importing the pre-build
-    adopts the whole of it. Derived rather than declared, because a declared
-    copy is a second list to keep in step with the imports it describes.
+    gh.load argument, or a file of the list a page gives lib/start.js, is a path
+    under lib/, and a page on a pre-build adopts the whole of it. Derived rather
+    than declared, because a declared copy is a second list to keep in step with
+    the imports it describes.
 
     The third map is the pages that load a lib file by a relative <script src>
     (pages/doc-growth.html loads its kit that way). ?use= is a loader
@@ -357,7 +358,8 @@ def consumers():
             src = (ROOT / page).read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
-        for arg in re.findall(r"gh\.load\(\s*['\"]([^'\"]+)['\"]", src):
+        started = " ".join(re.findall(r"\bstart\(\s*\[([^\]]*)\]", src))
+        for arg in re.findall(r"gh\.load\(\s*['\"]([^'\"]+)['\"]", src) + re.findall(r"['\"]([^'\"]+)['\"]", started):
             out.setdefault(f"lib/{arg}", set()).add(page)
         for ref in SCRIPT_SRC.findall(src):
             if "://" in ref or ref.startswith("/"):
@@ -365,7 +367,7 @@ def consumers():
             target = posixpath.normpath(posixpath.join(posixpath.dirname(page), ref.split("?")[0]))
             if target.startswith("lib/"):
                 tagged.setdefault(target, set()).add(page)
-        if "dist/web-tools.js" in src or "dist/app.js" in src:
+        if any(f in src for f in ("lib/start.js", "dist/web-tools.js", "dist/app.js")):
             prebuilt.append(page)
     return out, prebuilt, tagged
 

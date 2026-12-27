@@ -48,7 +48,7 @@ test('lib/kits/: every file registers a window namespace and no component', () =
   assert.deepEqual(odd.map(r => r.path).sort(), EXCUSED);
 });
 
-const isLoader = r => ['lib/gh-api.js', 'lib/entry.js', 'lib/own-version.js'].includes(r.path);
+const isLoader = r => ['lib/gh-api.js', 'lib/entry.js', 'lib/start.js', 'lib/own-version.js'].includes(r.path);
 
 test('lib/ root: only the loader, prototype extenders, and boot bundles', () => {
   for (const r of rows.filter(r => r.layer === 'lib')) {

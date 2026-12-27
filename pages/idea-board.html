@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Idea board</title>
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
@@ -14,18 +16,11 @@
   drawn, and docs/idea-board.md states the address grammar and the fields.
   This page brings the window and the address (#src= or #gh=, #gz=, #user-call=); with
   none it draws demos/idea-board.json. The component loads the kits it draws
-  with, so the module below imports the pre-build and nothing else.
+  with.
 -->
-<script type="module">
-  const q = new URLSearchParams(location.search);
-  const ref = q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean) || q.get('use');
-  try {
-    if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
-    else await import('../dist/web-tools.js');
-  } catch (e) {
-    document.body.textContent = 'This page could not start: ' + (e?.message || e);
-    throw e;
-  }
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start();
 
   // Another board in the address, which a link puts there, loads nothing by itself. The
   // component keeps the picks and notes of each board as they are made.

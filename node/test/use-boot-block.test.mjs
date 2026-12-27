@@ -12,7 +12,8 @@
 // a FAB on it. The suite was green, because no test sets `use` and the toss's
 // #gh= route is what injects it. Some sixty pages carried their own copy of the
 // block then. Since 2026-09-26 there is one copy, in lib/entry.js, and since
-// 2026-12-27 the pre-build pages share one too, runAt in lib/own-version.js.
+// 2026-12-27 the pre-build pages share one too, runAt in lib/own-version.js,
+// which lib/start.js calls (page-starts.test.mjs).
 // Two pages fetch dist/<bundle>.js themselves: the app and pages/dictate.html,
 // which name the commit a branch stands at first.
 //
@@ -38,8 +39,8 @@ const pages = ['app', 'pages', 'popups', 'lib', 'archive']
   .map(full => ({ rel: path.relative(repoRoot, full).split(path.sep).join('/'),
                   src: readFileSync(full, 'utf8') }));
 
-// The raw fetch is what identifies a hand-written ?use= block: the pre-build
-// pages fetch dist/<bundle>.js. (The chain block lives in lib/entry.js, below.)
+// The raw fetch is what identifies a hand-written ?use= block: it asks for
+// dist/<bundle>.js. (The chain block lives in lib/entry.js, below.)
 const RAW = /https:\/\/raw\.githubusercontent\.com\/([^/`'"]+\/[^/`'"]+)\/\$\{(\w+)\}\/([^`'"]+)/g;
 
 // One block per raw fetch: from the `if (` guarding it to the revoke that ends
@@ -62,10 +63,8 @@ function blocks(src) {
 
 const found = pages.flatMap(p => blocks(p.src).map(b => ({ ...b, rel: p.rel }))).filter(b => b.file.endsWith('.js'));
 
-test('two pages fetch a pre-build themselves, and the rest go through runAt', () => {
+test('two pages fetch a pre-build themselves', () => {
   assert.deepEqual(found.map(b => b.rel).sort(), ['app/index.html', 'pages/dictate.html']);
-  const shared = pages.filter(p => /m\.runAt\((ref|use), 'dist\/web-tools\.js'\)/.test(p.src));
-  assert.ok(shared.length >= 25, `only ${shared.length} pages call runAt; the shape moved and this gate went blind`);
   assert.deepEqual(pages.filter(p => /\/web-tools[@/]\$\{\w+\}\/(lib|dist)\//.test(p.src)).map(p => p.rel).sort(),
     ['app/index.html', 'pages/dictate.html'], 'no other page reads its code at a version by hand');
 });
