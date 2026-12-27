@@ -158,6 +158,7 @@ test('compactions that crowd on a phone stand apart, and a tap at a circle reach
   const crowded = { ...u, prompts: near, compactions: [50, 51, 52, 53].map((n) => ({ ...u.compactions[0], prompt: n, name: FIRST })) };
   const phone = compactionMarks(C.svg(crowded, 328, { ph: 48, combined: true }));
   assert.equal(phone.length, 4);
+  assert.doesNotMatch(C.svg(crowded, 328, { ph: 48, combined: true }), /<polygon[^>]*\/><circle (?![^>]*pointer-events="none")/, 'a circle over its neighbour takes no tap');
   phone.forEach((m, i) => {
     if (i) assert.ok(m.x - phone[i - 1].x > 9.5, 'about 10 px between one circle and the next');
     assert.deepEqual(phone.map((o) => within(m.x, m.y, o.hit)), phone.map((o) => o === m), 'only its own area holds a circle\'s centre');

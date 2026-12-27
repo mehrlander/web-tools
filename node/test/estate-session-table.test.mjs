@@ -445,6 +445,8 @@ test('a repo is a glyph it declares, and the tap that names it is not a navigati
   const tap = (sel) => on.rowClick({ target: box.querySelector(sel) }, { getData: () => ({ id: 'aaa11111' }) });
   try {
     await data.mountTable();
+    const deps = window.Alpine.reactive({ table: data.tabulator });
+    assert.equal(deps.table, window.Alpine.raw(data.tabulator), 'the table stays out of the proxy, so a scroll does not feed it again');
     tap('[data-title-tip]');
     assert.deepEqual(opened, []);
     tap('b');
