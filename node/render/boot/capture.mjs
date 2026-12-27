@@ -1,13 +1,15 @@
 // Boot capture: filmstrip + request log for one URL at one viewport, a cold
 // pass and a warm pass (PASSES=cold,warm) in one browser profile.
 // usage: node node/render/boot/capture.mjs <label> <url> <phone|desktop> [maxSeconds]
-// env: OUT (output root), LOCAL ("owner/repo=/checkout,..." serves those repos'
-// Pages and contents-API reads from a checkout), DELAY_GH / DELAY_PAGES (ms added
-// to local answers), GAP_S (virtual seconds between passes), USER_REPOS (a JSON
-// file answering /user/repos, which a cloud session's GitHub scope refuses),
+// env: OUT (output root, default node/.preview/boot, which git ignores),
+// LOCAL ("owner/repo=/checkout,..." serves those repos' Pages and contents-API
+// reads from a checkout), DELAY_GH / DELAY_PAGES (ms added to local answers),
+// GAP_S (virtual seconds between passes), USER_REPOS (a JSON file answering /user/repos, which a cloud session's GitHub scope refuses),
 // BLOB_CACHE (folder keeping blob-by-sha reads across runs, so repeated captures
 // do not spend the account's hourly API limit; a cold capture is ~1,300 calls
-// without it, ~300 with it). The run reads the proxy credential's limit first
+// without it, ~300 with it; default ~/.cache/web-tools-capture-blobs. The files
+// come from the owner's private repositories, so a folder git would add is
+// refused). The run reads the proxy credential's limit first
 // and stops relaying below the guard's floor (by default the limit less 3,500
 // calls; LIVE_FLOOR sets another; ../live-budget.mjs).
 // VIEWS (a JSON file of [{key, to}]) records each view after the shell has
@@ -22,24 +24,39 @@
 // GitHub API calls are relayed through Node (undici via the session proxy,
 // which authenticates them); everything else goes through Chromium's own
 // network stack via the proxy.
-import { chromium, devices } from 'playwright';
-import { ProxyAgent, fetch } from 'undici';
-import { budgetGuard } from '../live-budget.mjs';
+import { devices } from 'playwright';
+import { fetch } from 'undici';
+import { launch } from '../chromium.mjs';
+import { inside, isWrite } from '../cdn.mjs';
+import { budgetGuard, proxyDispatcher } from '../live-budget.mjs';
+import { keep, recall } from '../live-proxy.mjs';
 import { armTally, noteApi, noteRate } from '../api-tally.mjs';
+import { repoRoot } from '../../repo-root.mjs';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const [label, url, vp = 'desktop', maxS = '60'] = process.argv.slice(2);
-const OUT = path.join(process.env.OUT || '.', label + '-' + vp);
+const OUT = path.join(process.env.OUT || path.join(repoRoot, 'node/.preview/boot'), label + '-' + vp);
+const BLOBS = path.resolve(process.env.BLOB_CACHE || path.join(os.homedir(), '.cache', 'web-tools-capture-blobs'));
+// Asked of the nearest folder that exists, since the cache may not yet: inside
+// a checkout, it must be one git ignores.
+let near = BLOBS;
+while (!fs.existsSync(near)) near = path.dirname(near);
+const git = (...args) => spawnSync('git', ['-C', near, ...args], { encoding: 'utf8' });
+if (git('rev-parse', '--is-inside-work-tree').stdout?.trim() === 'true' && git('check-ignore', '-q', path.join(BLOBS, 'x')).status !== 0) {
+  console.error(`capture: git would add the private files kept in ${BLOBS}; name a BLOB_CACHE outside the checkout, or one it ignores`);
+  process.exit(2);
+}
 
-const agent = new ProxyAgent(process.env.HTTPS_PROXY);
 // The relayed reads spend the agent proxy's credential: read its limit first,
 // refuse below the guard's floor (by default the limit less 3,500 calls), and
 // stop relaying below it mid-run
 // (node/render/live-budget.mjs).
 const guard = budgetGuard();
 try { await guard.start(); } catch (e) { console.error(e.message); process.exit(2); }
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', proxy: { server: process.env.HTTPS_PROXY } });
+const browser = await launch(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {});
 const ctxOpts = vp === 'phone' ? { ...devices['iPhone 13'] } : { viewport: { width: 1440, height: 900 } };
 // iPhone 13 descriptor is webkit-flavored; keep its viewport/UA/touch on chromium
 delete ctxOpts.defaultBrowserType;
@@ -58,7 +75,9 @@ if (process.env.CRAWL !== '1') await ctx.addInitScript(() => {
 const page = await ctx.newPage();
 const T0 = { t: 0 };
 const reqs = [];
-let inflight = 0, lastActivity = Date.now();
+// The requests under way. A set, since an answer to one pass can land in the next.
+const flying = new Set();
+let lastActivity = Date.now();
 const now = () => Date.now() - T0.t;
 
 // ── Emulated HTTP cache ─────────────────────────────────────────────────────
@@ -96,8 +115,8 @@ function localFor(u, hdrs) {
   if (url.hostname !== 'api.github.com' || !m) return null;
   const root = LOCAL[m[1]]; const ref = url.searchParams.get('ref') || 'main';
   if (!root || ref !== 'main') return null;
-  const f = path.join(root, decodeURIComponent(m[2]));
-  if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return null;
+  const f = inside(root, decodeURIComponent(m[2]));
+  if (!f || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return null;
   const body = fs.readFileSync(f);
   const sha = createHash('sha1').update(`blob ${body.length}\0`).update(body).digest('hex');
   const accept = hdrs.accept || '';
@@ -118,13 +137,13 @@ await ctx.route(/^https?:\/\//, async (route) => {
   const u = r.url();
   const isGh = /^https:\/\/api\.github\.com\//.test(u);
   const rec = { url: u, method: r.method(), type: r.resourceType(), start: now(), frame: r.frame()?.url?.().slice(0, 40) || '' };
-  reqs.push(rec); inflight++; lastActivity = Date.now();
+  reqs.push(rec); flying.add(rec); lastActivity = Date.now();
   // A capture reads; it never writes. Any GitHub API write (a crawl's commit,
   // a log append) is dropped before it leaves, GraphQL queries excepted, as a
   // failed connection: a 403 would send the shell to This browser (?view=here)
   // and take the view being measured with it.
-  if (isGh && !['GET', 'HEAD', 'OPTIONS'].includes(r.method()) && !/\/graphql$/.test(u)) {
-    rec.status = 0; rec.blockedWrite = true; rec.end = now(); inflight--; noteApi(u, 'blocked');
+  if (isWrite(r)) {
+    rec.status = 0; rec.blockedWrite = true; rec.end = now(); flying.delete(rec); noteApi(u, 'blocked');
     return route.abort('failed').catch(() => {});
   }
   const finish = async (status, headers, body, how) => {
@@ -132,7 +151,7 @@ await ctx.route(/^https?:\/\//, async (route) => {
     headers['access-control-allow-origin'] = '*';
     headers['access-control-expose-headers'] = 'ETag, Link, X-RateLimit-Remaining, X-RateLimit-Limit, Content-Type';
     try { await route.fulfill({ status, headers, body }); } catch {}
-    inflight--; lastActivity = Date.now();
+    flying.delete(rec); lastActivity = Date.now();
   };
   if (process.env.USER_REPOS && /^https:\/\/api\.github\.com\/user\/repos/.test(u)) {
     const pg = +(new URL(u).searchParams.get('page') || 1);
@@ -164,24 +183,24 @@ await ctx.route(/^https?:\/\//, async (route) => {
   // Blobs by sha never change: kept on disk across runs, so repeated captures
   // do not spend the account's hourly API limit on them again.
   const bm = /^https:\/\/api\.github\.com\/repos\/[^/]+\/[^/]+\/git\/blobs\/([0-9a-f]{40})/.exec(u);
-  const bfile = bm && path.join(process.env.BLOB_CACHE || 'blobcache', bm[1] + '-' + createHash('sha1').update(h.accept || '').digest('hex').slice(0, 8));
-  if (bfile && fs.existsSync(bfile + '.body')) {
-    const c = JSON.parse(fs.readFileSync(bfile + '.json', 'utf8'));
-    rec.bytes = fs.statSync(bfile + '.body').size; rec.diskBlob = true; noteApi(u, 'local');
+  const bfile = bm && path.join(BLOBS, bm[1] + '-' + createHash('sha1').update(h.accept || '').digest('hex').slice(0, 8));
+  const kept = bfile && recall(bfile);
+  if (kept) {
+    const { headers: c, body } = kept;
+    rec.bytes = body.length; rec.diskBlob = true; noteApi(u, 'local');
     await new Promise(res => setTimeout(res, +(process.env.DELAY_GH || 300)));
     stats.network++;
-    const body = fs.readFileSync(bfile + '.body');
     // Held in the emulated HTTP cache as the network answer would have been,
     // so a repeat read inside max-age is a cache hit here as in Chromium.
     if (r.method() === 'GET' && !noCache) cache.set(key, { status: 200, headers: c, body, at: vnow(), maxAge: /no-cache/.test(c['cache-control'] || '') ? 0 : maxAgeOf(c['cache-control']) });
     return finish(200, { ...c }, body, 'net');
   }
   if (isGh && guard.tripped) {
-    rec.status = 0; rec.budget = true; rec.end = now(); inflight--; noteApi(u, 'blocked');
+    rec.status = 0; rec.budget = true; rec.end = now(); flying.delete(rec); noteApi(u, 'blocked');
     return route.abort('failed').catch(() => {});
   }
   try {
-    const res = await fetch(u, { method: r.method(), headers: h, body: r.postDataBuffer() || undefined, dispatcher: agent, redirect: 'manual' });
+    const res = await fetch(u, { method: r.method(), headers: h, body: r.postDataBuffer() || undefined, dispatcher: proxyDispatcher(), redirect: 'manual' });
     if (isGh) { noteApi(u, 'live-proxy'); noteRate(res.headers); guard.note(res.headers); }
     let body = Buffer.from(await res.arrayBuffer());
     rec.bytes = body.length;
@@ -193,13 +212,13 @@ await ctx.route(/^https?:\/\//, async (route) => {
       return finish(hit.status, { ...hit.headers }, hit.body, '304');
     }
     stats.network++;
-    if (bfile && status === 200) { fs.mkdirSync(process.env.BLOB_CACHE || 'blobcache', { recursive: true }); fs.writeFileSync(bfile + '.body', body); fs.writeFileSync(bfile + '.json', JSON.stringify(hdrs)); }
+    if (bfile && status === 200) keep(bfile, hdrs, body);
     const cc = res.headers.get('cache-control') || '';
     if (r.method() === 'GET' && status === 200 && !/no-store/.test(cc)) {
       cache.set(key, { status, headers: hdrs, body, at: vnow(), maxAge: /no-cache/.test(cc) ? 0 : maxAgeOf(cc) });
     }
     return finish(status, hdrs, body, 'net');
-  } catch (e) { rec.err = String(e); rec.end = now(); inflight--; lastActivity = Date.now(); await route.abort().catch(() => {}); }
+  } catch (e) { rec.err = String(e); rec.end = now(); flying.delete(rec); lastActivity = Date.now(); await route.abort().catch(() => {}); }
 });
 const logs = [];
 page.on('console', (m) => logs.push([now(), m.type(), m.text().slice(0, 300)]));
@@ -234,23 +253,25 @@ cdp.on('Page.screencastFrame', async (f) => {
 });
 const passes = (process.env.PASSES || 'cold,warm').split(',');
 const VIEWS = process.env.VIEWS ? JSON.parse(fs.readFileSync(process.env.VIEWS, 'utf8')) : [];
+// When the page went quiet, and whether the wait ended at its limit instead.
 const settle = async (maxMs, minMs = 1500, quietMs = 2500) => {
+  let capped = false;
   while (true) {
     await new Promise(r => setTimeout(r, 250));
     const t = now();
-    if (t > maxMs) break;
-    if (t > minMs && inflight <= 0 && Date.now() - lastActivity > quietMs) break;
+    if (t > maxMs) { capped = true; break; }
+    if (t > minMs && !flying.size && Date.now() - lastActivity > quietMs) break;
   }
-  return now();
+  return { settled: now(), capped };
 };
-const save = async (dir, meta, settled, paint) => {
+const save = async (dir, meta, { settled, capped }, paint) => {
   const used = new Set();
   for (const r of reqs) { const i = inits.findIndex((x, k) => !used.has(k) && x[0] === r.url); if (i >= 0) { used.add(i); r.init = inits[i][1]; } }
   inits.length = 0;
-  fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify({ ...meta, settled, paint, frames, reqs, logs, lifecycle: lifecycle.splice(0) }, null, 1));
+  fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify({ ...meta, settled, capped, paint, frames, reqs, logs, lifecycle: lifecycle.splice(0) }, null, 1));
   const tot = reqs.reduce((a, r) => a + (r.bytes || 0), 0);
   const gh = reqs.filter(r => r.url.startsWith('https://api.github.com/'));
-  console.log(JSON.stringify({ ...meta, settled, paint, requests: reqs.length, MB: +(tot / 1e6).toFixed(2), ghApi: gh.length, ghMB: +(gh.reduce((a, r) => a + (r.bytes || 0), 0) / 1e6).toFixed(2), frames: frames.length, cache: { ...stats }, errors: logs.filter(l => l[1] === 'pageerror').length }));
+  console.log(JSON.stringify({ ...meta, settled, capped, paint, requests: reqs.length, MB: +(tot / 1e6).toFixed(2), ghApi: gh.length, ghMB: +(gh.reduce((a, r) => a + (r.bytes || 0), 0) / 1e6).toFixed(2), frames: frames.length, cache: { ...stats }, errors: logs.filter(l => l[1] === 'pageerror').length }));
 };
 const segment = (dir) => {
   reqs.length = 0; logs.length = 0; frames = [];
@@ -275,7 +296,7 @@ const navigate = async (to) => {
   logs.push([now(), 'nav', 'no frame took ' + to]);
 };
 for (const pass of passes) {
-  inflight = 0;
+  flying.clear();
   if (pass !== passes[0]) CLOCK_SKEW += +(process.env.GAP_S || 300) * 1000;
   const POUT = path.join(OUT, pass); fs.mkdirSync(POUT, { recursive: true });
   await page.goto('about:blank');

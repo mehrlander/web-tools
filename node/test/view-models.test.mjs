@@ -6,7 +6,8 @@
 //   1. A declaration names a route of docs/app-routes.csv. It sits in one of
 //      that route's files, in the shell, or in the file HOSTS names for it.
 //      Each tab has a row sentence, a key and at least one base source.
-//   2. Every route is declared or listed in UNDECLARED with a reason.
+//   2. Every route is declared or listed in UNDECLARED with a reason, and so is
+//      every address of docs/map-tabs.csv, in MAP_UNDECLARED.
 //   3. A declared file source is matched against the code the view reaches,
 //      with the view's own declaration left out of that code. A whole path
 //      must be a read site of the code map (node/build/code-map.mjs,
@@ -25,6 +26,8 @@
 //   6. Checks 1 and 3 run on the floor panel's tabs too (FLOOR_ANATOMY's
 //      models), against the panel's own code. Every source a panel tab's
 //      fields name is in a model of the tab or in its `outside`.
+//      A view declared in parts (the Map's, a model in each tab's file) is
+//      held file by file: each part against its own file's reads.
 //   7. A page outside the app declares under page/<name>, in its own file.
 //      Checks 1, 3 and 4 run on it, with the files it mounts and loads as its
 //      own. A page with no model is allowed.
@@ -43,7 +46,9 @@ import path from 'node:path';
 import { makeWindow, mount, repoRoot, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { OUT, JSON_OUT, COLS, SHAPES, KINDS, ROLES, declarations, floorDeclarations, routeIds, deriveRows, deriveJson, stripModels, pageFiles, pageId } from '../build/view-models.mjs';
-import { writeCsv } from '../build/registries-load.mjs';
+import { writeCsv, parseCsv } from '../build/registries-load.mjs';
+import { makeShell } from './shell.mjs';
+import { TAB_FILE } from './map-source.mjs';
 import { floorFiles, floorViews, floorSource, readDeclaration } from '../build/floor-anatomy.mjs';
 
 const read = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
@@ -64,6 +69,8 @@ const HOSTS = { writes: 'lib/alpineComponents/estate.js' };
 // built at run time, so the code map has no edge to them.
 const READS_THROUGH = {
   'token-usage': ['lib/alpineComponents/estate.js'],
+  // A Map tab is mounted in the frame's scope and calls its loaders.
+  map: ['lib/alpineComponents/map.js', 'lib/kits/map-ui.js'],
   docs: ['lib/kits/map-ui.js', ...['skills', 'growth', 'policy', 'themes', 'glossary', 'comments', 'zoning', 'types'].map(p => `lib/alpineComponents/map-${p}.js`)],
 };
 // Reads every view may make without declaring them: the shell's crawl caches,
@@ -80,8 +87,16 @@ const UNDECLARED = {
   config: 'a form over one document, the repository\'s .web-tools.json',
   code: 'draws a diagram of the code map',
   app: 'frames a page another repository promotes',
-  map: 'its tabs each show rows of their own; the Map view is outside the first build',
 };
+// The Map's tabs with no model yet (inquiry view-data-model-7zlexc): ten were
+// declared first, to measure how many drafted models the code bears out. A tab
+// leaves this list when its file declares it.
+const MAP_UNDECLARED = [
+  'connections', 'links', 'coverage', 'structure', 'overview', 'reach', 'estate', 'distribution', 'showing', 'fab', 'anatomy', 'icons',
+  'harness', 'lenovo', 'records', 'events', 'scheduled', 'tests', 'kits', 'components', 'code', 'agents', 'data', 'processes',
+  'registries', 'outposts', 'checkouts', 'units', 'forms', 'dimensions', 'patterns', 'diagrams', 'projects', 'research', 'exploration',
+  'watch', 'public', 'names',
+];
 
 // The map of this tree: the committed one is written on main only.
 const MAP = JSON.parse(spawnSync(process.execPath, ['node/build/code-map.mjs', '--print'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1 << 28 }).stdout);
@@ -99,7 +114,7 @@ const pathOf = (s) => s.source.slice(s.source.indexOf(':') + 1);
 const sources = (d) => d.tabs.flatMap(t => (t.sources || []).map(s => ({ tab: t.tab, ...s })));
 const PAGES = new Set(pageFiles());
 const isPage = (d) => d.id.startsWith('page/');
-const ownFiles = (d) => isPage(d) ? [...(out.get(d.file) || [])] : (ROUTES.find(r => r.id === d.id)?.files || []).filter(f => f.startsWith('lib/'));
+const ownFiles = (d) => d.part ? [d.file] : isPage(d) ? [...(out.get(d.file) || [])] : (ROUTES.find(r => r.id === d.id)?.files || []).filter(f => f.startsWith('lib/'));
 
 // One declaration's tabs: a row sentence, a key and well-formed sources each.
 function wellFormed(d) {
@@ -127,8 +142,10 @@ function wellFormed(d) {
 
 test('every declaration names a route, sits in its code and is well formed', () => {
   assert.ok(DECLS.length >= 8, 'read ' + DECLS.length + ' declarations where at least 8 are expected; the markers or the parser changed');
-  const ids = DECLS.map(d => d.id);
+  const ids = DECLS.filter((d, i) => !d.part || DECLS.findIndex(x => x.part && x.id === d.id) === i).map(d => d.id);
   assert.equal(new Set(ids).size, ids.length, 'a view is declared twice; a second declaration replaces the first: ' + ids.filter((x, i) => ids.indexOf(x) !== i));
+  const parts = DECLS.filter(d => d.part).flatMap(d => d.tabs.map(t => d.id + '/' + t.tab));
+  assert.equal(new Set(parts).size, parts.length, 'two files declare one tab: ' + parts.filter((x, i) => parts.indexOf(x) !== i));
   for (const d of DECLS) {
     if (isPage(d)) {
       assert.ok(PAGES.has(d.file) && pageId(d.file) === d.id, `${d.file} declares ${d.id}; a page declares its own model, as ${pageId(d.file)}`);
@@ -137,7 +154,7 @@ test('every declaration names a route, sits in its code and is well formed', () 
     }
     const route = ROUTES.find(r => r.id === d.id);
     assert.ok(route, `${d.file} declares a model for ${d.id}, which docs/app-routes.csv does not list`);
-    assert.ok(d.file === SHELL || route.files.includes(d.file) || HOSTS[d.id] === d.file,
+    assert.ok(d.file === SHELL || route.files.includes(d.file) || HOSTS[d.id] === d.file || (d.id === 'map' && d.tabs.every(t => TAB_FILE[t.tab] === d.file)),
       `${d.id}: declared in ${d.file}, which is neither the shell nor one of the route's files`);
     wellFormed(d);
   }
@@ -162,6 +179,22 @@ test('every route is declared or listed with the reason it is not', () => {
       `${r.id}: ${declared.has(r.id) ? 'declared and also listed in UNDECLARED' : 'no model declared; declare one beside the view or add it to UNDECLARED with the reason'}`);
   }
   for (const k of Object.keys(UNDECLARED)) assert.ok(ROUTES.some(r => r.id === k), `UNDECLARED lists ${k}, which is no route`);
+});
+
+test('every Map tab is declared once, by its own file or by the Context view that draws it, or listed', () => {
+  const tabs = parseCsv(read('docs/map-tabs.csv')).map(r => r.tab);
+  const own = DECLS.filter(d => d.id === 'map').flatMap(d => d.tabs.map(t => ({ tab: t.tab, file: d.file })));
+  // The shell opens these in the Context view, whatever view the address names,
+  // so the Data tab shows them that view's model.
+  const context = makeShell().shell.docsSections;
+  const docs = DECLS.find(d => d.id === 'docs').tabs.map(t => t.tab);
+  for (const t of context) assert.ok(docs.includes(t), `${t} is a section of the Context view, whose model does not name it`);
+  for (const t of tabs) {
+    const at = [own.some(x => x.tab === t) && 'declared under map', context.includes(t) && 'a section of the Context view', MAP_UNDECLARED.includes(t) && 'in MAP_UNDECLARED'].filter(Boolean);
+    assert.equal(at.length, 1, `map/${t}: ${at.length ? at.join(' and ') : 'no model declared; declare one in its file or add it to MAP_UNDECLARED'}`);
+  }
+  for (const t of [...own.map(x => x.tab), ...MAP_UNDECLARED]) assert.ok(tabs.includes(t), `${t} is no address of docs/map-tabs.csv`);
+  for (const x of own) assert.equal(x.file, TAB_FILE[x.tab], `map/${x.tab} is declared in a file that does not draw it`);
 });
 
 test('a declared file source with a fixed path matches the code the view reaches', () => {
@@ -227,7 +260,8 @@ test('docs/view-models.csv is the declarations, derived', () => {
 test('dist/view-models.json is the declarations, and the bundles carry no literal', () => {
   assert.equal(read(JSON_OUT), deriveJson(), JSON_OUT + ' is behind the declarations; run: npm run view-models');
   const built = JSON.parse(read(JSON_OUT));
-  assert.deepEqual(Object.keys(built).sort(), DECLS.map(d => d.id).sort());
+  assert.deepEqual(Object.keys(built).sort(), [...new Set(DECLS.map(d => d.id))].sort());
+  for (const d of DECLS) for (const t of d.tabs) assert.equal(built[d.id].tabs.filter(x => x.tab === (t.tab || '') && (!d.part || x.file === d.file)).length, 1, `${d.id}/${t.tab}: not in ${JSON_OUT} once`);
   for (const f of ['dist/app.js', 'dist/web-tools.js']) {
     const text = read(f);
     for (const d of DECLS) {
@@ -274,6 +308,26 @@ test('declare keeps a model without changing the view\'s refreshes, and modelFor
   assert.equal(D.modelFor('tabbed', 'growth'), null, 'a tab the model does not name has no model; it does not show another tab\'s');
   D.declare('tabbed', { model: null });
   assert.equal(D.modelFor('tabbed', 'sources'), null);
+});
+
+test('a model declared in parts gathers its tabs, and the built file fills in the rest', async () => {
+  const D = boot();
+  const tab = (name, row) => ({ tab: name, row, key: 'id', sources: [SRC('o/r:state/x.json', 'file', 'base')] });
+  D.declare('map', { model: { part: true, tabs: [tab('one', 'One.')] } });
+  D.declare('map', { model: { part: true, tabs: [tab('two', 'Two.')] } });
+  D.declare('map', { refresh: [{ label: 'Read again', run: () => 1 }] });
+  assert.deepEqual([...D.model('map').map(t => t.tab)], ['one', 'two'], 'a part adds its tabs');
+  D.declare('map', { model: { part: true, tabs: [tab('one', 'One again.')] } });
+  assert.equal(D.model('map').length, 2, 'a file run twice declares its tab once');
+  assert.equal(D.modelFor('map', 'one').row, 'One again.');
+  assert.equal(D.modelFor('map', 'three'), null);
+  assert.equal(D.modelFor('map'), null, 'with no tab named there is no first tab to answer for');
+  const built = { map: { part: true, tabs: [{ ...tab('one', 'Built.'), file: 'lib/one.js' }, { ...tab('three', 'Three.'), file: 'lib/three.js' }] } };
+  await D.loadModels(async () => JSON.stringify(built));
+  assert.equal(D.modelFor('map', 'one').row, 'One again.', 'the declared tab wins');
+  assert.equal(D.modelFor('map', 'three').row, 'Three.');
+  assert.equal(D.modelFile('map', 'three'), 'lib/three.js');
+  assert.equal(D.modelFile('map', 'one'), 'lib/one.js');
 });
 
 test('loadModels reads the built file once, and a declared model wins over a built one', async () => {
@@ -425,7 +479,8 @@ test('the Data tab is built only while open, with no timer and one listener', as
   assert.equal(gh.reads.length, 0, 'a declared model needs no read');
 
   // The shell's view changes, and the bundle holds no model for this one.
-  window.__app = window.Alpine.reactive({ view });
+  // The shell is the component's own scope, as app/index.html's init gives it.
+  window.__app = (await mount(window, `<div x-data="{ view: 'one', listsTab: 'todo' }"></div>`)).data;
   data.open = false; await tick(); assert.ok(!tab(), 'shut, it is taken down');
   data.open = true; await until(() => at('row'), 'the model again');
   view = window.__app.view = 'inquiries';
@@ -440,6 +495,9 @@ test('the Data tab is built only while open, with no timer and one listener', as
   await until(() => at('row'), 'the model the bundle left out');
   assert.equal(gh.reads.length, 2, 'Try again does');
   assert.match(at('row').textContent, /inquiry/);
+  window.history.replaceState(null, '', '?view=inquiries&tab=done');
+  window.__app.listsTab = 'done';
+  await until(() => /inquiries \/ done/.test(at('view').textContent), 'a tab inside the view');
 
   data.activeTab = 'session'; await tick();
   assert.ok(!tab(), 'another tab takes it down too');

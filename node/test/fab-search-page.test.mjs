@@ -301,6 +301,21 @@ test('Lists: a list or a folder of them that does not read is named above the re
   } finally { window.GH = GH; host.remove(); }
 });
 
+test('Lists: a prompt opens at its turn in its session, and the Prompts list here in the panel', async () => {
+  reset();
+  runLib(window, 'lib/kits/lists.js');
+  const { host, d } = await mount(), all = window.Lists.all, went = [];
+  window.Lists.all = async () => [{ path: 'lists/prompts.json', repo: 'me/r', title: 'Prompts', icon: 'chat-text', builtIn: false,
+    items: [{ session: 'd2c10576', created_at: '2026-12-26T23:57:12.221Z', text: 'the prompts I sent' }] }];
+  d._floorSearchApp = (q) => went.push(q);
+  d.openFloor = (tab) => went.push(tab);
+  try {
+    const { rows } = await d._fsLists('prompts', 20, 'tkn');
+    for (const h of rows) await d.floorSearchGo(h);
+    assert.deepEqual(plain(went), ['prompts', { view: 'sessions', item: 'd2c10576', itemtab: 'turns', at: '2026-12-26T23:57:12.221Z' }]);
+  } finally { window.Lists.all = all; host.remove(); }
+});
+
 test('a Sessions search hands over the hidden repositories, from the app or the registry\'s config', async () => {
   reset();
   const { host, d } = await mount();

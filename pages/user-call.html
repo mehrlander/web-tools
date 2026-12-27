@@ -78,10 +78,11 @@
           sources: [
             { source: '{owner}/{repo}:user-calls/{id}.json', kind: 'file', role: 'base' },
             { source: '{owner}/{repo}:user-calls/closed/{id}.json', kind: 'file', role: 'base', note: 'read when the first address is not found, since a closed call moves there' },
-            { source: '{owner}/{repo}:user-calls/{id}.answers.jsonl', kind: 'file', role: 'joined', on: 'the call id' },
+            { source: '{owner}/{repo}:user-calls/{id}.answers.jsonl', kind: 'file', role: 'joined', on: 'the call id', note: 'beside the call file, in closed/ for a closed call' },
             { source: '{owner}/{repo}:{material}', kind: 'file', role: 'joined', on: "each file in the call's materials" },
             { source: '{owner}/{repo}:{document}', kind: 'file', role: 'joined', on: 'the file a documentation call edits' },
             { source: '{owner}/{repo}:{tree}.json', kind: 'file', role: 'joined', on: "the call's tree" },
+            { source: '{owner}/{repo}:user-calls/{other id}.json', kind: 'file', role: 'joined', on: 'each other call a decision in the tree names', note: 'whether that call is open or closed; one that has closed is read in closed/' },
             { source: '{owner}/{repo}:{glossary}.json', kind: 'file', role: 'joined', on: "the call's glossary" },
             { source: '{owner}/{repo}:{views}.json', kind: 'file', role: 'joined', on: "the call's views" },
             { source: 'mehrlander/web-tools:skills/peeves/peeves.csv', kind: 'file', role: 'joined', on: 'the peeve id in a critic run' },

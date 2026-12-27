@@ -590,7 +590,7 @@ const nothing = { '**': 500, '/**': 500 };
 // Overview lists the strip's own names, so it is whole with nothing read. The
 // rest here are components of their own: the case after this one has three, and
 // the others are tested with their files.
-const APART = ['overview', 'connections', 'links', 'coverage', 'anatomy', 'records', 'code', 'estate', 'lenovo', 'session-processing', 'checkouts'];
+const APART = ['overview', 'connections', 'links', 'coverage', 'anatomy', 'records', 'code', 'estate', 'lenovo', 'processes', 'checkouts'];
 test('a tab that could read nothing says so, and none stands empty without a word', async () => {
   const tabs = window.Csv.rows(committed('docs/map-tabs.csv')[HUB + ':docs/map-tabs.csv']).map(r => r.tab).filter(t => !APART.includes(t));
   assert.ok(tabs.length > 30);

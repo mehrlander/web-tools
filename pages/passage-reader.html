@@ -622,7 +622,7 @@ document.addEventListener('alpine:init', () => {
     // still lists it, and hovering the atom still marks its row.
     claimHtml(a, eid, n) {
       const T = k => TONE[(this.X.fresh[n] || []).includes(k) ? 'fresh' : 'again'];
-      return this.markNames(a.claim, a.on || [], (k, t) => `<span data-k="e:${k}" data-items="${eid[k] || ''}" class="rounded box-decoration-clone ${T(k).fill} ${T(k).lit}"${this.entityTip(k)}>${t}</span>`);
+      return this.markNames(a.claim, a.on || [], (k, t) => `<span data-k="e:${esc(k)}" data-items="${eid[k] || ''}" class="rounded box-decoration-clone ${T(k).fill} ${T(k).lit}"${this.entityTip(k)}>${t}</span>`);
     },
     // Text with the words naming entities `ks` wrapped by `wrap(k, words)`, the rest escaped.
     markNames(text, ks, wrap) {
@@ -677,7 +677,7 @@ document.addEventListener('alpine:init', () => {
         const tone = m === n ? 'fresh' : 'again', T = TONE[tone];
         const left = X.num[k] ? `<span class="inline-grid place-items-center min-w-5 h-5 px-1 rounded text-xs leading-none font-bold tabular-nums text-white ${T.mark}" aria-label="Entity ${X.num[k]}">${X.num[k]}</span>` : '';
         return { id: `entities:${j}`, mode: 'ev', e: k, keys, spans: here(k), gloss: e.gloss, tone, left,
-          body: [`<span>${kindIcon(e.kind)}<span data-k="${keys.join(' ')}" class="font-semibold rounded box-decoration-clone px-1 -mx-1 ${T.lit}">${esc(e.label || k)}</span>: ${esc(e.gloss || '')}${basis ? `<span class="text-base-content/50">${basis}</span>` : ''}</span>`, ...notes(k).map(t => this.text(t)), this.appears(k, n)] };
+          body: [`<span>${kindIcon(e.kind)}<span data-k="${esc(keys.join(' '))}" class="font-semibold rounded box-decoration-clone px-1 -mx-1 ${T.lit}">${esc(e.label || k)}</span>: ${esc(e.gloss || '')}${basis ? `<span class="text-base-content/50">${basis}</span>` : ''}</span>`, ...notes(k).map(t => this.text(t)), this.appears(k, n)] };
       });
       const eid = Object.fromEntries(entities.map(it => [it.e, it.id]));
       return {

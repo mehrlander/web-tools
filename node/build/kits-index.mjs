@@ -40,11 +40,12 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { writeCsv } from './registries-load.mjs';
 import { matcher } from './needles.mjs';
 import { stripComments } from './docs-reach.mjs';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
+import { AHEAD, fabManifest, manifest } from './registrations.mjs';
+import { countLines } from './counts.mjs';
 
 // Fixed here so a restamp cannot reorder the file.
 export const KITS_COLS = ['path', 'namespace', 'gloss', 'lines', 'boot', 'demo', 'users', 'used_by', 'tested'];
@@ -112,21 +113,6 @@ export function namespaceOf(src) {
 }
 
 /**
- * Kit load paths gh-boot.js pulls in on every page (BOOT plus FAB_BOOT). Read
- * from those two declarations only: LOOK_BOOT, declared after them, loads on
- * demand, and a kit a page pays for only when asked is not a boot cost.
- */
-function bootSet(repoRoot) {
-  const src = read(repoRoot, 'lib/gh-boot.js');
-  const start = src.indexOf('const BOOT = [');
-  const fab = src.indexOf('const FAB_BOOT = {');
-  const manifest = start === -1 || fab === -1 ? src : src.slice(start, src.indexOf('\n};', fab) + 3);
-  const out = new Set();
-  for (const m of manifest.matchAll(/['"](kits\/[\w-]+\.js)['"]/g)) out.add(m[1]);
-  return out;
-}
-
-/**
  * Kit load paths the app's boot script awaits one after another. Its lines are
  * indented once; a load inside a function, made on demand, is deeper.
  */
@@ -142,7 +128,11 @@ function appSet(repoRoot) {
 export function deriveKits(repoRoot) {
   const files = tracked(repoRoot);
   const kits = files.filter(f => /^lib\/kits\/[\w-]+\.js$/.test(f)).sort();
-  const boot = bootSet(repoRoot), app = appSet(repoRoot);
+  // What gh-boot.js pulls in on every page. LOOK_BOOT, declared after these two,
+  // loads on demand, and a kit a page pays for only when asked is no boot cost.
+  const ghBoot = read(repoRoot, 'lib/gh-boot.js');
+  const boot = new Set([...manifest(ghBoot), ...fabManifest(ghBoot)]);
+  const app = appSet(repoRoot);
   const tests = files.filter(f => f.startsWith('node/test/')).map(f => read(repoRoot, f)).join('\n');
   const readers = files.filter(f =>
     ['lib/', 'pages/', 'app/', 'docs/prototypes/'].some(d => f.startsWith(d)) &&
@@ -152,9 +142,9 @@ export function deriveKits(repoRoot) {
   // A comment that names a kit loads nothing. A demo loads its kit beside it.
   const code = names.map(f => stripComments(f.startsWith('lib/kits/demos/') ? sources.get(f).replace(/(["'])\.\.\/([\w-]+\.js)/g, '$1kits/$2') : sources.get(f)));
   const holders = matcher(kits.map(rel => 'kits/' + path.posix.basename(rel))).within(code);
-  // The app's bundle carries the kits build-app.mjs lists, so the page that
+  // The app's bundle carries the kits it loads ahead and those build-app.mjs lists, so the page that
   // loads the bundle loads them, with no path of its own to say so.
-  const bundled = new Set([...read(repoRoot, 'node/build/build-app.mjs').matchAll(/['"](kits\/[\w-]+\.js)['"]/g)].map(m => m[1]));
+  const bundled = new Set([...AHEAD, ...read(repoRoot, 'node/build/build-app.mjs').matchAll(/['"](kits\/[\w-]+\.js)['"]/g)].map(m => m[1]));
   const inTests = matcher(kits.map(rel => path.posix.basename(rel))).present(tests);
 
   return kits.map(rel => {
@@ -167,7 +157,7 @@ export function deriveKits(repoRoot) {
       path: rel,
       namespace: namespaceOf(src),
       gloss: headlineOf(src, base),
-      lines: src.split('\n').length,
+      lines: countLines(src),
       boot: boot.has(load) ? 'yes' : app.has(load) ? 'app' : 'no',
       demo: existsSync(path.join(repoRoot, 'lib/kits/demos', base.replace(/\.js$/, '.html'))) ? 'yes' : 'no',
       users,
@@ -179,7 +169,7 @@ export function deriveKits(repoRoot) {
 
 // ── CLI: write docs/kits.csv ───────────────────────────────────────────────
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   const rows = deriveKits(repoRoot);
   writeFileSync(path.join(repoRoot, 'docs', 'kits.csv'), writeCsv(rows, KITS_COLS));
   const n = (k) => rows.filter(r => r[k] === 'yes').length;

@@ -2,7 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readerSees, tick, until } from './bootstrap.mjs';
+import { readerSees, readerSettles, tick, until } from './bootstrap.mjs';
 import { committed, HUB, mapPage, REGISTRY } from './map-page.mjs';
 
 const { window, notes, shown, open } = await mapPage();
@@ -261,6 +261,27 @@ test('a component is reached by its address, from the component it sits in, and 
   await m.picked(solo);
   await until(() => /^\[solo\] solo\b/.test(plain(m.el.querySelector('[data-components-root] [data-part="detail"]'))), 'its card at the front');
   assert.ok(m.row(leaf), 'an address outside the filter clears it');
+  m.done();
+});
+
+test('a tap on a chip is heard once, though the page tables arrive while the list waits for its frame', async () => {
+  const frame = window.requestAnimationFrame, held = [];
+  window.requestAnimationFrame = globalThis.requestAnimationFrame = (f) => held.push(f);
+  let m;
+  try {
+    m = await components();
+    await until(() => m.part.patReg, 'the page tables');
+    await readerSettles(m.el, { quiet: 60 });
+  } finally { window.requestAnimationFrame = globalThis.requestAnimationFrame = frame; }
+  assert.ok(held.length > 1, 'the list was asked for more than once');
+  for (const f of held) frame(f);
+  await m.picked(board);
+  const own = window.Alpine.raw(m.part.$root._x_dataStack[0]), was = own.componentClick;
+  let taps = 0;
+  own.componentClick = function (...a) { taps++; return was.apply(this, a); };
+  (await until(() => m.card(board).querySelector('[data-comp-def]'), 'a chip')).click();
+  assert.equal(taps, 1);
+  await until(m.panel, 'its definition');
   m.done();
 });
 

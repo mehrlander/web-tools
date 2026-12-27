@@ -115,6 +115,7 @@
           sources: [
             { source: 'mehrlander/web-tools-private:inquiries/{id}.md', kind: 'file', role: 'base' },
             { source: '{owner}/{repo}:{path}', kind: 'file', role: 'base', note: 'in place of the first, when the address names a file by repository and path' },
+            { source: "memory:the record packed in the address's gz", kind: 'browser', role: 'base', note: 'in place of either file' },
             { source: 'mehrlander/web-tools-private:inquiries/{related id}.md', kind: 'file', role: 'joined', on: 'each related record id named in the record', note: 'its title and status' },
             { source: 'mehrlander/web-tools-private:state/sessions.json', kind: 'file', role: 'joined', on: 'session id', note: "the short id and dates of the record's sessions" },
             { source: 'mehrlander/web-tools-private:state/session-topics.json', kind: 'file', role: 'joined', on: 'session id, and record id', note: 'read at the background branch: session titles, and the sessions that addressed the record' },
@@ -124,6 +125,7 @@
             { source: 'mehrlander/web-tools-private:.web-tools.json', kind: 'file', role: 'joined', on: 'program name', note: 'its `programs` entries: label, icon and standing session' },
             { source: 'GET /repos/{owner}/{repo}/pulls/{number}', kind: 'endpoint', role: 'joined', on: 'repository and pull request number named in the record', note: 'the state and title of each' },
             { source: 'mehrlander/web-tools-private:state/connected-web/backlinks/inquiry.json', kind: 'file', role: 'joined', on: 'record id', note: 'what links to the record' },
+            { source: 'localStorage:web-tools-inquiry-seen', kind: 'browser', role: 'joined', on: 'record id', note: 'when this browser last opened the record, to mark what is new since' },
             { source: '{owner}/{repo}:research/{study}/README.md', kind: 'file', role: 'joined', on: 'each study whose files the record links', note: 'its title and question, read when the Research row opens' },
           ],
         } /* /view-model */ });
@@ -173,8 +175,9 @@
           this.target = opts;
           window.__inquiryTarget = opts;
           const rec = STORE + ':inquiries/{id}.md', named = '{owner}/{repo}:{path}';
-          if (t.kind !== 'gz') window.ViewDeclarations?.fill?.('page/inquiry', t.kind === 'id'
-            ? { [rec]: STORE + ':inquiries/' + t.id + '.md', [named]: null } : { [rec]: null, [named]: opts.repo + ':' + opts.path });
+          window.ViewDeclarations?.fill?.('page/inquiry', {
+            [rec]: t.kind === 'id' ? STORE + ':inquiries/' + t.id + '.md' : null,
+            [named]: t.kind === 'path' ? opts.repo + ':' + opts.path : null });
           this.$nextTick(() => {
             // A fresh element each time: Alpine cannot re-initialise a tree
             // it already owns (session.html's note).

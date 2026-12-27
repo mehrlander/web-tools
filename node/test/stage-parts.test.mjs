@@ -16,7 +16,7 @@ import { fakeGH } from './fake-gh.mjs';
 import { holdParts } from './part-facts.mjs';
 import { STAGE, STAGE_KITS, STAGE_PARTS } from './stage-source.mjs';
 
-holdParts(test, { component: STAGE, table: STAGE_PARTS, loads: ['gh-transfer.js'],
+holdParts(test, { component: STAGE, table: STAGE_PARTS, loads: ['kits/io.js', 'gh-transfer.js'],
   kits: readdirSync(path.join(repoRoot, 'lib/kits')).filter(f => /^stage-.*\.js$/.test(f)).map(f => 'lib/kits/' + f)
     .filter(f => !STAGE_KITS.includes(f) && f !== 'lib/kits/stage-handoff.js') });
 

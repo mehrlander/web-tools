@@ -10,6 +10,7 @@ import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, exis
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { scratch } from './scratch-git.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 
 const NOTE = path.join(repoRoot, 'skills', 'notes', 'note.py');
@@ -194,4 +195,35 @@ test('a note may be marked a run note, and no other kind', () => {
   assert.equal(run('add', about, 'Talk.', '--author', 'claude:abc').status, 0);
   assert.equal('kind' in onMain().at(-1), false, 'unmarked, a note has no kind');
   assert.notEqual(run('add', about, 'x', '--author', 'claude:abc', '--kind', 'chat').status, 0);
+});
+
+// A git that fails to read the notes file, as a dropped connection does in a
+// clone that fetches a file when it is first read. Everything else works.
+function gitThatCannotRead(file) {
+  const bin = scratch('notes-bin-'), real = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+  writeFileSync(path.join(bin, 'git'), `#!/bin/sh\ncase "$*" in *" show "*${file}*) echo "fatal: could not fetch" >&2; exit 128;; esac\nexec ${real} "$@"\n`, { mode: 0o755 });
+  return { ...ENV, PATH: bin + path.delimiter + ENV.PATH };
+}
+
+test('a store that cannot be read is not taken for an empty one: nothing is written over it', () => {
+  const before = onMain().length;
+  const env = gitThatCannotRead('notes.jsonl');
+  const r = spawnSync('python3', [NOTE, '--store', path.join(store, 'notes'), 'add', 'o/r', 'late', '--author', 'claude/x'], { env, encoding: 'utf8' });
+  git(store, 'fetch', '-q', 'origin', 'main');
+  assert.equal(onMain().length, before);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /could not fetch/);
+  const show = spawnSync('python3', [NOTE, '--store', path.join(store, 'notes'), 'show', 'mehrlander/web-tools#803'], { env, encoding: 'utf8' });
+  assert.notEqual(show.status, 0, 'a reader is told, not shown an empty list');
+});
+
+test('the session board reads the same way: absent is None, unreadable stops', () => {
+  const read = (env, file) => spawnSync('python3', ['-c', `
+import sys; sys.path.insert(0, sys.argv[1]); import board
+print(repr(board.read_main(sys.argv[2], sys.argv[3]))[:40])`, path.dirname(NOTE), store, file], { env, encoding: 'utf8' });
+  assert.equal(read(ENV, 'notes/absent.jsonl').stdout.trim(), 'None');
+  assert.match(read(ENV, 'notes/notes.jsonl').stdout, /"id"/);
+  const r = read(gitThatCannotRead('notes.jsonl'), 'notes/notes.jsonl');
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /could not fetch/);
 });

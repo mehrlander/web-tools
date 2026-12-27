@@ -131,6 +131,7 @@ test('every database web-tools names has its line in the list of owners', () => 
 
 test('a key heads under the file that writes it, not the one that reads it', () => {
   const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/here-view.js'), 'utf8').split('const LS_OWNERS = ')[1].split('];')[0] + ']';
+  // own way: a table inside the component, held against the files it names
   const owners = new Function('APP', 'KIT', 'COMP', 'return ' + src)('app/index.html', 'lib/kits/', 'lib/alpineComponents/');
   const text = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
   for (const [re, , f] of owners) assert.match(text(f), /localStorage\??\.setItem\(|dragSplitter\(/, f + ' writes no key, for ' + re);

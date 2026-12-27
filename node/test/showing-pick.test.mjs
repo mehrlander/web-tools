@@ -22,6 +22,7 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 import { py } from './python.mjs';
+import { GIT_ENV, scratchRepo } from './scratch-git.mjs';
 
 const SCRIPT = path.join(repoRoot, 'python/showing.py');
 const ZERO = '0'.repeat(40);
@@ -758,4 +759,61 @@ test('a framed full app\'s view rides the app address\'s fragment', () => {
   writeFileSync(path.join(dir, '.web-tools.json'), JSON.stringify(m));
   assert.equal(runIn(dir, 'projects/budget-drs/submittal/data.js').links[0].url,
     `https://mehrlander.github.io/web-tools/app/?app=example/home@${Z12}:projects/budget-drs/app/view/app.html#view=submittal`);
+});
+
+// Over a repository of its own, where the branch and its base are git's.
+function branch(files, { seed = {}, args = [], origin = true } = {}) {
+  const r = scratchRepo({ files: { 'README.md': 'x\n', ...seed } });
+  if (origin) r.git('remote', 'add', 'origin', 'https://github.com/acme/app.git');
+  r.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  r.git('checkout', '-qb', 'work');
+  r.commit('work', files);
+  r.git('update-ref', 'refs/remotes/origin/work', 'HEAD');
+  const show = (...more) => execFileSync('python3', [SCRIPT, '--root', r.dir, ...args, ...more], { encoding: 'utf8', env: GIT_ENV });
+  return { ...r, show };
+}
+
+test('a deleted page is named as deleted, and neither it nor a deleted document is linked', () => {
+  const seed = { 'pages/gone.html': 'x\n', 'pages/kept.html': 'x\n', 'docs/gone.md': 'x\n' };
+  const out = branch({ 'pages/gone.html': null, 'docs/gone.md': null, 'pages/kept.html': 'y\n' }, { seed }).show();
+  assert.match(out, /^🥏 \[pages\/kept\.html\]/m);
+  assert.match(out, /^No render link: the branch deletes pages\/gone\.html\.$/m);
+  assert.match(out, /^! no link, the branch deletes docs\/gone\.md\.$/m);
+  assert.doesNotMatch(out, /\]\([^)]*gone/);
+  const alone = branch({ 'pages/gone.html': null }, { seed }).show();
+  assert.match(alone, /No render link: the branch deletes pages\/gone\.html/);
+  assert.doesNotMatch(alone, /🥏/);
+});
+
+test('a page that assigns its own address opens as the tab', () => {
+  const top = js => JSON.parse(branch({ 'pages/x.html': `<script>${js}</script>\n` }).show('--json')).top === true;
+  assert.equal(top("location.href = '/x'"), true);
+  assert.equal(top("window.location = '/x'"), true);
+  assert.equal(top("if (location.href == here || window.location === there) go()"), false);
+});
+
+test('whether a commit is pushed is asked of the branch --ref names', () => {
+  const r = branch({ 'pages/x.html': 'x\n' });
+  const sha = r.git('rev-parse', 'HEAD');
+  r.git('checkout', '-qb', 'elsewhere', 'main');
+  r.commit('not pushed', { 'b.txt': 'b\n' });
+  for (const ref of ['work', sha]) assert.doesNotMatch(r.show('--ref', ref), /not pushed/, ref);
+  assert.match(r.show(), /not pushed/);
+});
+
+test('a manifest that does not parse is said, since the link is then to the bare page', () => {
+  const manifest = '{"showing": {"app": "app/x.html", "views": {"cem": "cem/"}}}';
+  const good = branch({ 'cem/v.html': 'x\n' }, { seed: { '.web-tools.json': manifest } }).show();
+  assert.match(good, /app\/x\.html \?view=cem/);
+  assert.doesNotMatch(good, /could not be read/);
+  const bad = branch({ 'cem/v.html': 'x\n' }, { seed: { '.web-tools.json': manifest.replace(/}$/, ',}') } }).show();
+  assert.match(bad, /^! \.web-tools\.json could not be read, .*line 1/m);
+});
+
+test('a page with a space in its name gives an address that holds none', () => {
+  const plain = branch({ 'pages/a b.html': 'x\n' }).show();
+  assert.match(plain, /\]\(\S+pages\/a%20b\.html\)/);
+  const declared = branch({ 'pages/a b.html': 'x\n' },
+    { seed: { '.web-tools.json': { pages: [{ path: 'pages/a b.html', appView: true }] } } }).show();
+  assert.match(declared, /\]\(\S+\/app\/\?app=\S+pages\/a%20b\.html\)/);
 });

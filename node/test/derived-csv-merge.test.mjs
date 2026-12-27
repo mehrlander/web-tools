@@ -17,6 +17,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { scratchRepo } from './scratch-git.mjs';
 
 const DRIVER = path.join(repoRoot, 'node/derived-csv-merge.mjs');
 const HEAD = 'path,subject,status,reach,words,maintenance,formerly';
@@ -66,6 +67,30 @@ test('an authored cell changed on both sides differently is refused, not picked'
                   csv(row('docs/a.md', 'what they say')));
   assert.equal(r.code, 1, 'a person wrote both of those sentences and no rule here can choose');
   assert.match(r.err, /cell\(s\) changed on both sides/);
+});
+
+// Git keeps the file as a refusing driver left it, and adds no markers of its own.
+test('a refusal leaves both sides and the conflict markers in the file', () => {
+  const both = (r, ...lines) => {
+    assert.equal(r.code, 1, r.err);
+    for (const l of ['<<<<<<< ours', '=======', '>>>>>>> theirs', ...lines]) assert.ok(r.out.split('\n').includes(l), l + '\n' + r.out);
+  };
+  const base = csv(row('docs/a.md')), ours = row('docs/a.md', 'what we say'), theirs = row('docs/a.md', 'what they say');
+  both(merge(base, csv(ours), csv(theirs)), ours, theirs);
+  both(merge(base, csv(ours), csv(theirs), 'docs/no-registry.csv'), ours, theirs);
+  // Lines that join though the rows cannot: one key, added at both ends of the file.
+  const [first, last] = [row('docs/new.md', 'ours says'), row('docs/new.md', 'theirs says')], kept = ['b', 'c', 'd', 'e'].map(n => row(`docs/${n}.md`));
+  both(merge(csv(...kept), csv(first, ...kept), csv(...kept, last)), first, last);
+
+  const repo = scratchRepo({ files: { '.gitattributes': 'docs/docs.csv merge=derived-csv\n', 'docs/docs.csv': base } });
+  repo.git('config', 'merge.derived-csv.driver', `"${process.execPath}" "${DRIVER}" %O %A %B %P`);
+  repo.git('checkout', '-qb', 'side');
+  repo.commit('theirs', { 'docs/docs.csv': csv(theirs, row('docs/theirs.md')) });
+  repo.git('checkout', '-q', 'main');
+  repo.commit('ours', { 'docs/docs.csv': csv(ours, row('docs/ours.md')) });
+  assert.throws(() => repo.git('merge', 'side'));
+  assert.equal(repo.git('status', '--porcelain'), 'UU docs/docs.csv');
+  both({ code: 1, out: readFileSync(path.join(repo.dir, 'docs/docs.csv'), 'utf8') }, ours, theirs, row('docs/ours.md'), row('docs/theirs.md'));
 });
 
 test('an authored cell changed on one side only takes that side', () => {

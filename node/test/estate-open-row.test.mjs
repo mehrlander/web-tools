@@ -30,6 +30,14 @@ const shell = {
 };
 window.__app = shell;
 const { shown } = fakeLayout(window);
+// What the page watches for a change of size as it mounts, so a test can say one happened.
+const sized = [];
+window.ResizeObserver = class {
+  constructor(fire) { this.fire = () => fire([], this); this.seen = []; sized.push(this); }
+  observe(el) { this.seen.push(el); }
+  unobserve(el) { this.seen = this.seen.filter((x) => x !== el); }
+  disconnect() { this.seen = []; }
+};
 // jsdom has no offsetParent, by which the list finds the marked row on screen.
 Object.defineProperty(window.HTMLElement.prototype, 'offsetParent', { get() { return this.getClientRects().length ? this.parentElement : null; } });
 window.gh = { load: async () => {} };
@@ -58,6 +66,7 @@ Alpine.data('branchBrief', (opts) => ({
 const doc = window.document;
 const data = Alpine.$data(doc.getElementById('es'));
 await openEstateParts(data);
+delete window.ResizeObserver;   // the decks below size themselves by hand
 
 // A pane mounts on its first visit. The shell here is a plain object, so setting
 // its view wakes no watcher; the list panes are opened by hand.
@@ -376,11 +385,30 @@ test('Escape closes the strip on screen, after whatever is open over it', () => 
     esc();
     assert.deepEqual(closed, [], 'then a pinned tip');
     data.branchTip = null;
+    const field = window.document.body.appendChild(window.document.createElement('input'));
+    field.addEventListener('keydown', (e) => e.stopPropagation());
+    field.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    field.remove();
+    assert.deepEqual(closed, [], 'then a field that keeps the key, as Find in conversation does');
     esc();
     assert.deepEqual(closed, ['sessions']);
   } finally { data.closeStrip = real; data.strips.sessions = null; data.timeMenu = false; data.branchTip = null; shell.view = view; }
 });
 
+test('the open tab of the pane row stays wholly in view when a tab before it widens', () => {
+  const row = window.document.querySelector('[data-activity-tabs] > div'), tab = row.querySelector('[role=tab][aria-selected=true]');
+  let widened = 0;
+  row.getBoundingClientRect = () => ({ left: 0, right: 390 });
+  tab.getBoundingClientRect = () => ({ left: 281 + widened - row.scrollLeft, right: 390 + widened - row.scrollLeft });
+  const resized = () => sized.filter((o) => o.seen.some((el) => row.contains(el))).forEach((o) => o.fire());
+  try {
+    resized();
+    assert.equal(row.scrollLeft, 0, 'a tab already in view moves nothing');
+    widened = 23;
+    resized();
+    assert.equal(row.scrollLeft, 23);
+  } finally { delete row.getBoundingClientRect; delete tab.getBoundingClientRect; row.scrollLeft = 0; }
+});
 
 // ── The strip, which an open from the list shows where its kit loads ─────────
 const strip = (at) => doc.querySelector('[data-at="' + at + '-strip"]');

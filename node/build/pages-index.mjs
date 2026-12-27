@@ -130,7 +130,7 @@ const titleOf = src => (src.match(/<title>([^<]*)<\/title>/i)?.[1] ?? '').trim()
 // carries no screen to shoot and nothing to read, so a gallery tile for one is
 // a promise it cannot keep. Listed by path rather than sniffed, since "has a
 // location.replace" would also catch a real page that routes on boot.
-const SKIP = new Set(['show-repo/show-repo.html', 'data-view.html']);
+const SKIP = new Set(['show-repo/show-repo.html']);
 
 // Read title once per page; carry the metadata both outputs need. Each entry's
 // `rel` is its virtual path (grouping/thumb key); href/viewUrl/codeUrl resolve

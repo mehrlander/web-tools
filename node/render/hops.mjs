@@ -20,9 +20,9 @@
 // and pull reads from git (SHOT_GIT_API=siblings, set unless already set).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { serveRepo, newContext, guardAndRecord } from './net-harness.mjs';
+import { serveRepo, newContext, guardAndRecord, visit } from './net-harness.mjs';
 import { endRender } from './api-tally.mjs';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 
 export const CSV = 'docs/hop-addresses.csv';
@@ -65,7 +65,7 @@ async function measure(browser, row, o, origin) {
   page.on('pageerror', e => notes.push(`[pageerror] ${e.message.slice(0, 160)}`));
   page.on('framenavigated', f => { if (f === page.mainFrame()) { navs.push(f.url()); last = Date.now(); } });
   let err = '';
-  await page.goto(`${origin}/${row.address}`, { waitUntil: 'commit', timeout: 60000 }).catch(e => { err = e.message.split('\n')[0]; });
+  await visit(page, `${origin}/${row.address}`, { waitUntil: 'commit', timeout: 60000 }).catch(e => { err = e.message.split('\n')[0]; });
   while (Date.now() - last < o.quiet && Date.now() - t0 < o.max) await new Promise(r => setTimeout(r, 200));
   const settled = Math.min(last, t0 + o.max) - t0;
   const docs = reqs.filter(r => r.type === 'document' && r.main);
@@ -98,7 +98,9 @@ async function main() {
     else if (a === '--max') o.max = +argv[++i];
   }
   process.env.SHOT_GIT_API ??= 'siblings';
-  const rows = readRows().filter(r => !o.only || o.only.has(r.id));
+  const every = readRows(), rows = every.filter(r => !o.only || o.only.has(r.id));
+  const unknown = [...o.only || []].filter(id => !every.some(r => r.id === id));
+  if (unknown.length) { console.error(`hops: no row ${unknown.join(', ')} in ${CSV}`); process.exit(2); }
   const { origin, close } = await serveRepo(repoRoot);
   const { launch } = await import('./chromium.mjs');
   const browser = await launch({ args: ['--no-sandbox'] });
@@ -125,4 +127,4 @@ async function main() {
   if (o.strict && out.some(r => r.why.length)) process.exitCode = 1;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) await main();
+if (isMain(import.meta.url)) await main();

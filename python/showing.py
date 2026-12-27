@@ -142,7 +142,7 @@ TOP_LEVEL = [
     (r"document\.title", "document.title"),
     (r"history\.(replace|push)State", "history.replaceState/pushState"),
     (r"rel=[\"']icon[\"']|favicon", "the favicon"),
-    (r"\blocation\.(href\s*=|assign|replace)\(", "top-level navigation"),
+    (r"\blocation\.(?:href\s*=(?!=)|(?:assign|replace)\()|\bwindow\.location\s*=(?!=)", "top-level navigation"),
     (r"\btop\.location", "top.location"),
 ]
 
@@ -193,10 +193,21 @@ def repo_slug():
 
 def manifest_showing():
     """The `showing` block of the root's `.web-tools.json`, or {}."""
+    m = manifest()[0]
+    return m.get("showing") or {}
+
+
+def manifest():
+    """(the root's `.web-tools.json`, why it could not be read). A missing file
+    declares nothing and is no fault."""
+    f = ROOT / ".web-tools.json"
+    if not f.exists():
+        return {}, ""
     try:
-        return json.loads((ROOT / ".web-tools.json").read_text()).get("showing", {}) or {}
-    except Exception:
-        return {}
+        m = json.loads(f.read_text(encoding="utf-8"))
+        return (m, "") if isinstance(m, dict) else ({}, "it is not an object")
+    except (OSError, ValueError) as e:
+        return {}, str(e)
 
 
 def frame():
@@ -230,6 +241,12 @@ def hosted_ok():
 def changed(base, ref):
     out = sh("git", "diff", "--name-only", "-z", f"{base}...{ref}", check=True)
     return [p for p in out.split("\0") if p]
+
+
+def deleted(base, ref):
+    """What the branch deleted: `changed` names it, and no link can open it."""
+    out = sh("git", "diff", "--name-only", "-z", "--diff-filter=D", f"{base}...{ref}", check=True)
+    return {p for p in out.split("\0") if p.endswith((".html", ".htm")) or documents([p])}
 
 
 def diff_remedy(exc, base, ref):
@@ -289,9 +306,11 @@ def ref_facts(ref):
     from memory is well-formed and reads as correct to every check until the
     renderer finds no such commit. Nothing here types one."""
     sha = sh("git", "rev-parse", ref)
-    branch = sh("git", "rev-parse", "--abbrev-ref", "HEAD")
-    remote = sh("git", "rev-parse", f"origin/{branch}") if branch != "HEAD" else ""
-    return {"sha": sha, "branch": branch, "pushed": bool(remote) and remote == sha}
+    branch = branch_of(ref)
+    # A commit or a detached HEAD names no branch, so any remote branch holding it will do.
+    pushed = (sh("git", "rev-parse", f"origin/{branch}") == sha if branch
+              else bool(sh("git", "branch", "-r", "--contains", sha)))
+    return {"sha": sha, "branch": branch or "HEAD", "pushed": bool(sha) and pushed}
 
 
 # ---- who renders what ----------------------------------------------------
@@ -323,7 +342,7 @@ def consumers():
     prebuilt = []
     for page in page_files():
         try:
-            src = (ROOT / page).read_text(errors="ignore")
+            src = (ROOT / page).read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
         for arg in re.findall(r"gh\.load\(\s*['\"]([^'\"]+)['\"]", src):
@@ -355,7 +374,7 @@ def mounted(lib_paths, pages):
     names = set()
     for p in lib_paths:
         try:
-            names |= set(REGISTERS.findall((ROOT / p).read_text(errors="ignore")))
+            names |= set(REGISTERS.findall((ROOT / p).read_text(encoding="utf-8", errors="ignore")))
         except OSError:
             pass
     if not names:
@@ -364,7 +383,7 @@ def mounted(lib_paths, pages):
     out = set()
     for page in pages:
         try:
-            if call.search((ROOT / page).read_text(errors="ignore")):
+            if call.search((ROOT / page).read_text(encoding="utf-8", errors="ignore")):
                 out.add(page)
         except OSError:
             pass
@@ -940,6 +959,10 @@ def walk_at(at, slug, pin):
     return re.sub(r"(^|&)steps=[^&]*", lambda m: m.group(1) + "steps=" + look_link().encode(steps), at, count=1)
 
 
+def quoted(path):
+    return quote(path, safe="/@:._-~")
+
+
 def address(case, page, sha, slug, view=None, at="", query="", entries=None, page_ref="", inner=""):
     sha, page_ref = short(sha), short(page_ref)
     # The subject's ref: the commit, with its branch ahead of it once main's
@@ -952,7 +975,7 @@ def address(case, page, sha, slug, view=None, at="", query="", entries=None, pag
             # The data route has no top mode that keeps a document's fragment,
             # so the walkthrough starts on the data viewer's own address.
             return (f"https://mehrlander.github.io/web-tools/pages/data-view.html"
-                    f"?src={slug}@{pin}:{quote(page, safe='/@:._-~')}#{at.lstrip('#')}")
+                    f"?src={slug}@{pin}:{quoted(page)}#{at.lstrip('#')}")
     entries = [short_entry(e) for e in (entries or [])]
     base = renderer_base(slug)
     pretty = page[:-len("index.html")] if page.endswith("/index.html") else page
@@ -996,7 +1019,7 @@ def address(case, page, sha, slug, view=None, at="", query="", entries=None, pag
         # A route key opens the app on that view, joined with --query as on
         # the app case below.
         q = join_query([("view", view)], query)
-        return f"{base}pages/toss-render.html#gh={slug}@{pin}:{page}{q}{frag}"
+        return f"{base}pages/toss-render.html#gh={slug}@{pin}:{quoted(page)}{q}{frag}"
     if case == "app":
         # The renderer is web-tools' own, on main, so no ?use= pins it; the
         # ref belongs to the framed repo and rides in the #gh= address, where
@@ -1007,7 +1030,7 @@ def address(case, page, sha, slug, view=None, at="", query="", entries=None, pag
         # `sessions?tab=table` and routes nowhere.
         q = join_query([("view", view)], query)
         return (f"https://mehrlander.github.io/web-tools/pages/toss-render.html"
-                f"#gh={slug}@{pin}:{page}{q}{frag}")
+                f"#gh={slug}@{pin}:{quoted(page)}{q}{frag}")
     if case == "merge":
         # The renderer is main's; the selection rides on ITS query as refs=, and
         # the page is addressed at the branch only when the page itself changed.
@@ -1015,7 +1038,7 @@ def address(case, page, sha, slug, view=None, at="", query="", entries=None, pag
         at_ref = f"@{PIN_BRANCH + '@' if PIN_BRANCH else ''}{page_ref}" if page_ref else ""
         vq = join_query([("view", view)], query)
         return (f"https://mehrlander.github.io/web-tools/pages/toss-render.html" + (f"?{sel}" if sel else "")
-                + f"#gh={slug}{at_ref}:{page}{vq}{frag}")
+                + f"#gh={slug}{at_ref}:{quoted(page)}{vq}{frag}")
     if case == "renderer":
         return (f"{base}pages/toss-render.html#gh={slug}@{pin}:pages/toss-render.html"
                 f"#gh={slug}@{pin}:{inner or 'pages/index.html'}")
@@ -1025,7 +1048,7 @@ def address(case, page, sha, slug, view=None, at="", query="", entries=None, pag
         # picks a mode by its content. A trailing #frag reaches the viewer page,
         # so a look link rides here as it does on a page.
         return (f"https://mehrlander.github.io/web-tools/pages/toss-render.html"
-                f"#data={slug}@{pin}:{quote(page, safe='/@:._-~')}{frag}")
+                f"#data={slug}@{pin}:{quoted(page)}{frag}")
     return ""
 
 
@@ -1047,7 +1070,7 @@ BOARD_FILES = ("board.md", "board.csv", "board-tags.csv")
 
 def doc_exts():
     try:
-        src = (Path(__file__).resolve().parents[1] / "lib/kits/guide-render.js").read_text(errors="ignore")
+        src = (Path(__file__).resolve().parents[1] / "lib/kits/guide-render.js").read_text(encoding="utf-8", errors="ignore")
         m = re.search(r"const DATA_EXT = \[([^\]]*)\]", src)
         if m:
             return tuple(re.findall(r"'([^']+)'", m.group(1)))
@@ -1113,7 +1136,7 @@ def routes_on_hash(page):
         return False
     f = ROOT / page
     try:
-        return "location.hash" in f.read_text(errors="ignore")
+        return "location.hash" in f.read_text(encoding="utf-8", errors="ignore")
     except OSError:
         return False
 
@@ -1274,6 +1297,12 @@ def lines(d):
             make = f"{look_cmd()} make {h['page']} --show <anchor> --say '<why>'"
             out.append(f"look: {h['page']} takes look links, so the link can land on the place you mean "
                        f"(anchors: {', '.join(named)}{walkthroughs}). Rerun with --at \"$({make})\".")
+    gone = d.get("deleted", [])
+    pages = [p for p in gone if p.endswith((".html", ".htm"))]
+    for kind, some in (("No render link: the branch deletes ", pages),
+                       ("! no link, the branch deletes ", [p for p in gone if p not in pages])):
+        if some:
+            out.append(kind + ", ".join(some[:4]) + (f" and {len(some) - 4} more" if len(some) > 4 else "") + ".")
     for w in d["warnings"]:
         out.append("! " + w)
     return out
@@ -1393,7 +1422,7 @@ def declared_pages(base=None):
                 out[pg["path"]] = out.get(pg["path"]) or (pg.get("slug") or "")
         return out
     try:
-        here = read((ROOT / ".web-tools.json").read_text())
+        here = read((ROOT / ".web-tools.json").read_text(encoding="utf-8"))
     except Exception:
         return {}
     if base:
@@ -1477,7 +1506,7 @@ def main():
         top = sh("git", "rev-parse", "--show-toplevel", cwd=Path.cwd())
         if top:
             ROOT = Path(top)
-    diff = Path(a.diff).read_text() if a.diff else None
+    diff = Path(a.diff).read_text(encoding="utf-8") if a.diff else None
     branch = a.branch if a.files is not None else branch_of(a.ref)
     if branch and pin_ready(a.base, a.files is None, None if a.pin is None else a.pin == "yes"):
         PIN_BRANCH = branch
@@ -1494,10 +1523,18 @@ def main():
         d = with_documents(d, paths, a.at, a.query)
     else:
         try:
-            paths = changed(a.base, a.ref)
-            d = pick(paths, a.base, a.ref, diff=diff, at=a.at, query=a.query,
-                     overlay=None if a.overlay is None else a.overlay == "yes")
-            d = with_documents(d, paths, a.at, a.query)
+            gone = deleted(a.base, a.ref)
+            paths = [p for p in changed(a.base, a.ref) if p not in gone]
+            if gone and not paths:
+                facts = ref_facts(a.ref)
+                d = decision("none-needed", [], facts["sha"], repo_slug(), hosted_ok(),
+                             ["the branch deletes files and changes no other."], [], facts)
+            else:
+                d = pick(paths, a.base, a.ref, diff=diff, at=a.at, query=a.query,
+                         overlay=None if a.overlay is None else a.overlay == "yes")
+                d = with_documents(d, paths, a.at, a.query)
+            if gone:
+                d["deleted"] = sorted(gone)
         except GitFailed as e:
             facts = ref_facts(a.ref)
             d = decision("unknown", [], facts["sha"], repo_slug(), hosted_ok(),
@@ -1513,6 +1550,10 @@ def main():
                                            "Back walks the app's views as it does in the deployed app.")
     if a.top and not d.get("top"):
         d = as_tab(d)
+    why_not = manifest()[1]
+    if why_not:
+        d.setdefault("warnings", []).append(".web-tools.json could not be read, so a page an app frames is linked "
+                                            "on its own: " + why_not)
     d = app_address(d, a.at, a.query, a.refs, None if a.files is not None or a.path else a.base)
     d = warn_cap(host_refs(d, a.refs, a.query))
     print(json.dumps(d, indent=2) if a.json else "\n".join(lines(d)))

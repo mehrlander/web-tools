@@ -67,3 +67,14 @@ test('a skill is listed by its folder', () => {
   const h = hold(1, 1, 'skills/find-session/SKILL.md', [{ from: PASSAGE, to: 'x' }]);
   assert.equal(page([prop(1, [h])], [h]).items[0].title, 'find-session');
 });
+
+test('pages: those the wording names and the program whose charter it edits, not a link to a record', () => {
+  const to = 'See [the study](https://mehrlander.github.io/web-tools/pages/naming-study.html), `pages/standing.html`, the [Tests tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=tests), '
+    + '[💬](https://mehrlander.github.io/web-tools/pages/turn.html#id=x) and https://example.com/pages/other.html.';
+  const h = hold(1, 1, 'docs/fab.md', [{ from: PASSAGE, to }]);
+  const charter = { ...hold(1, 2, 'x', [{ from: PASSAGE, to: 'Bare pages/annotate.html.' }]), file: 'mehrlander/web-tools-private:programs/testing/README.md' };
+  const d = page([prop(1, [h, charter])], [h, charter]);
+  assert.deepEqual(JSON.parse(JSON.stringify(d.items.filter((x) => x.kindKey === 'page').map((x) => [x.title, x.sub]))), [
+    ['Naming study', 'Named in fab.md'], ['Standing', 'Named in fab.md'], ['Map view, Tests tab', 'Named in fab.md'],
+    ['Testing program', 'Its charter is programs/testing/README.md']]);
+});

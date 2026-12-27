@@ -8,6 +8,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, stat
 import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { py } from './python.mjs';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 
@@ -179,4 +180,9 @@ test('every kind a skills/ script cites is a row', () => {
   for (const k of ['inquiry', 'session', 'turn', 'branch', 'program', 'session-props', 'role-props', 'program-inquiries', 'user-call'])
     assert.ok(used.has(k), `${k}: no hook or script cites it any more; drop this line or the row`);
   for (const k of used) assert.ok(byKind.has(k), `${k}: cited in skills/ and not a row of cite-kinds.csv`);
+});
+
+test('a command that cannot start says why, and is not called slow', () => {
+  const [why] = py('python/cite.py', '[m.run([os.getcwd()], 5)[1]]');
+  assert.match(why, /did not start: Permission denied/);
 });

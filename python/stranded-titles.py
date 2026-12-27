@@ -199,7 +199,7 @@ def mask_js(src, whole_file):
                     i = end
                     continue
                 if nxt != '/':
-                    word = re.search(r'([A-Za-z_$][\w$]*)\s*$', src[a:i])
+                    word = re.search(r'([A-Za-z_$][\w$]*)\s*$', src[max(a, i - 64):i])
                     starts_regex = (prev in REGEX_OK_BEFORE
                                     or (word and word.group(1) in KEYWORD_BEFORE))
                     if starts_regex:
@@ -320,9 +320,16 @@ def changed_paths(base='main'):
     def git(*a):
         r = subprocess.run(['git', *a], capture_output=True, text=True)
         return r.stdout.split('\0') if r.returncode == 0 else None
-    names = git('diff', '--name-only', '-z', '--merge-base', base)
-    if names is None:
-        names = git('diff', '--name-only', '-z', base) or []
+    # A clone of one branch has no main of its own, only origin's.
+    for ref in (base, 'origin/' + base):
+        names = git('diff', '--name-only', '-z', '--merge-base', ref)
+        if names is None:
+            names = git('diff', '--name-only', '-z', ref)
+        if names is not None:
+            break
+    else:
+        print(f'stranded-titles: cannot compare with {base}, so no changed file was read', file=sys.stderr)
+        sys.exit(2)
     names += git('ls-files', '-z', '--others', '--exclude-standard') or []
     return sorted({n for n in names if n and os.path.isfile(n)
                    and not set(n.split('/')) & SKIP_DIRS})

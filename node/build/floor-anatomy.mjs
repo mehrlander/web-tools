@@ -21,8 +21,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
 import { writeCsv } from './registries-load.mjs';
 
 export const FAB = 'lib/alpineComponents/fab.js';
@@ -86,7 +85,7 @@ export function deriveRows(root = repoRoot) {
   return rows;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   const file = path.join(repoRoot, OUT);
   const rows = deriveRows();
   const bytes = writeCsv(rows, COLS);

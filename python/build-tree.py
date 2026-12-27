@@ -87,11 +87,10 @@ def infer_repo():
 
 
 def tracked_paths(root):
-    try:
-        out = subprocess.check_output(["git", "ls-files", "-z", root], text=True)
-    except Exception:
-        return None
-    return [p for p in out.split("\0") if p]
+    r = subprocess.run(["git", "ls-files", "-z", "--", root], capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(f"build-tree: {r.stderr.strip()}")
+    return [p for p in r.stdout.split("\0") if p]
 
 
 def build_index(root, ignore, tracked_only):
@@ -110,12 +109,7 @@ def build_index(root, ignore, tracked_only):
         return any(fnmatch.fnmatch(name, g) for g in ignore)
 
     if tracked_only:
-        paths = tracked_paths(root)
-        if paths is None:
-            tracked_only = False
-
-    if tracked_only:
-        for p in paths:
+        for p in tracked_paths(root):
             segs = p.split("/")
             if any(pruned(s) for s in segs):
                 continue
@@ -240,6 +234,18 @@ def main(argv):
     root = args.root.rstrip("/") or "."
     if root != "." and not os.path.isdir(root):
         sys.exit(f"not a directory: {root}")
+    # Links and git's own list are both relative to the top of the checkout, so
+    # work from there, whatever form the folder was written in.
+    at = subprocess.run(["git", "-C", root, "rev-parse", "--show-toplevel", "--show-prefix"],
+                        capture_output=True, text=True)
+    if at.returncode == 0:
+        top, prefix = at.stdout.split("\n")[:2]
+        os.chdir(top)
+        root = prefix.rstrip("/") or "."
+    elif args.all:
+        root = os.path.normpath(root)
+    else:
+        sys.exit(f"build-tree: {at.stderr.strip()}\nPass --all to list a folder that is not a checkout.")
     repo = args.repo or infer_repo()
 
     root_key, dirs_of, files_of = build_index(root, args.ignore, tracked_only=not args.all)

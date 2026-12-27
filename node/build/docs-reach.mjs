@@ -101,8 +101,7 @@ import { keepCount } from './counts.mjs';
 
 // Column order is fixed here so a restamp cannot reorder the file.
 const DOC_COLS = ['path', 'subject', 'status', 'reach', 'words', 'maintenance', 'formerly'];
-import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
 
 export const CHANNELS = ['injected', 'project', 'skill', 'app', 'orphan'];
 
@@ -169,7 +168,7 @@ export const APP_EXT = new Set(['.js', '.html', '.mjs']);
 // A quoted string ends at its line's end even unclosed, so an apostrophe in
 // HTML prose misreads one line at most. The `:` guard keeps a URL's `//` in
 // unquoted text from reading as a comment.
-const REGEX_AFTER = /[(,=:[!&|?{};]$|(?:^|[^\w$])(?:return|typeof|case|in|of|delete|void|throw|yield|await)$/;
+const REGEX_AFTER = /[(,=:[!&|?{};]$|=>$|(?:^|[^\w$])(?:return|typeof|case|in|of|delete|void|throw|yield|await)$/;
 
 export function stripComments(text) {
   text = text.replace(/<!--[\s\S]*?-->/g, ' ');
@@ -297,7 +296,7 @@ export function deriveWords(repoRoot, paths) {
 
 // ── CLI: restamp docs/docs.csv ──────────────────────────────────────────────
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   const file = path.join(repoRoot, 'docs', 'docs.csv');
   const registry = { documents: parseCsv(readFileSync(file, 'utf8')) };
   const paths = registry.documents.map(d => d.path);
