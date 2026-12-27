@@ -94432,6 +94432,13 @@
 "stands for every tab the model does not name; without one, a tab the model",
 "does not name has no model.",
 "",
+"A view whose tabs live in files of their own declares its model in parts:",
+"each file declares the same id with `part: true` and its own `tabs`, and a",
+"part adds its tabs to the ones held in place of replacing them. The Map does",
+"this (alpineComponents/map.js, MAP_PARTS), whose tab files load as each tab",
+"is first opened. The built file (MODELS) holds the parts as one model, each",
+"tab with the file it is written in.",
+"",
 "fill(id, { <placeholder>: value }) gives the values a page put in the",
 "{placeholders} of its sources, once it knows them: a string, a list where",
 "one source stands for several files, or null for a source this record does",
@@ -94480,6 +94487,8 @@
 "entry whose tab is ''. An entry without a row sentence or a source is",
 "dropped, and a model left with none is not held."
 ],[],[]],
+
+["comment","A model with a part's tabs in it, in place of any it held under the same names.",[],[]],
 
 ["comment",[
 "── DECLARED AGAINST FETCHED ─────────────────────────────────────────────",
@@ -94547,14 +94556,16 @@
 "tab. A model with tabs answers for the tab named, else for its '{…}'",
 "entry, else with null: that tab has no model. With no tab named it",
 "answers for the tab the view opens on: `default`, which shows no rows",
-"where the model has no entry for it, else the first entry."
+"where the model has no entry for it, else the first entry. A model",
+"declared in parts has no first entry, so it answers null."
 ],[],[]],
 
 ["comment","What the page put in its sources' placeholders (THE MODEL, above).",[],[]],
 
 ["comment",[
 "The file the model is written in: the page's own, else the one the",
-"built file names. '' where neither is known."
+"built file names, for the tab where the model is declared in parts. ''",
+"where neither is known."
 ],[],[]],
 
 ["comment",[
@@ -104619,6 +104630,11 @@
 "an unrelated edit to a view's file leaves the CSV alone.",
 "node/test/view-models.test.mjs holds the declarations to the code.",
 "",
+"A view whose tabs are in files of their own (the Map's) declares its model in",
+"parts: one literal in each file, with the view's id, `part: true` and that",
+"file's tabs. dist/view-models.json holds the parts as one model, each tab",
+"with its file.",
+"",
 "A page outside the app declares its model in its own file, under the id",
 "page/<name> for pages/<name>.html. Pages follow the routes in the CSV.",
 "",
@@ -104671,7 +104687,8 @@
 
 ["comment",[
 "dist/view-models.json: { <view id>: { file, default?, tabs: [{ tab, label?, shape, row, key, sources }] } },",
-"each source as { source, kind, role, on?, cache? }."
+"each source as { source, kind, role, on?, cache? }. A view declared in parts",
+"has `part: true` in place of `file`, and a `file` on each tab."
 ],[],[]],
 
 ["comment","absent counts as stale",[],[]]
@@ -136322,6 +136339,8 @@
 "lives, a part before the frame, so a test need not know which file holds it."
 ],[],[]],
 
+["comment","The file that draws each tab a part has: { aims: 'lib/alpineComponents/map-aims.js', ... }.",[],[]],
+
 ["comment","One search and not one a part: jsdom walks the whole Map for each.",[],[]],
 
 ["comment","A method runs in the scope it belongs to, as Alpine runs it.",[],[]]
@@ -138365,6 +138384,11 @@
 ["comment",[
 "The snag notes-store-search-from-the-skill-folder: findings.py run from",
 "skills/tend, with the store checked out beside web-tools."
+],[],[]],
+
+["comment",[
+"A git that fails to read the notes file, as a dropped connection does in a",
+"clone that fetches a file when it is first read. Everything else works."
 ],[],[]]
 ]],
 ["node/test/one-escape-helper.test.mjs",[
@@ -157042,7 +157066,8 @@
 "  1. A declaration names a route of docs/app-routes.csv. It sits in one of",
 "     that route's files, in the shell, or in the file HOSTS names for it.",
 "     Each tab has a row sentence, a key and at least one base source.",
-"  2. Every route is declared or listed in UNDECLARED with a reason.",
+"  2. Every route is declared or listed in UNDECLARED with a reason, and so is",
+"     every address of docs/map-tabs.csv, in MAP_UNDECLARED.",
 "  3. A declared file source is matched against the code the view reaches,",
 "     with the view's own declaration left out of that code. A whole path",
 "     must be a read site of the code map (node/build/code-map.mjs,",
@@ -157061,6 +157086,8 @@
 "  6. Checks 1 and 3 run on the floor panel's tabs too (FLOOR_ANATOMY's",
 "     models), against the panel's own code. Every source a panel tab's",
 "     fields name is in a model of the tab or in its `outside`.",
+"     A view declared in parts (the Map's, a model in each tab's file) is",
+"     held file by file: each part against its own file's reads.",
 "  7. A page outside the app declares under page/<name>, in its own file.",
 "     Checks 1, 3 and 4 run on it, with the files it mounts and loads as its",
 "     own. A page with no model is allowed.",
@@ -157070,7 +157097,7 @@
 "source has, the row sentence and the key, and a path the code assembles at",
 "run time. The third test prints how many file sources each form of check 3",
 "covered."
-],["docs/view-models.csv","docs/app-routes.csv"],[]],
+],["docs/view-models.csv","docs/app-routes.csv","docs/map-tabs.csv"],[]],
 
 ["comment",[
 "What any view may draw with, from no file of its route: the shell, and the kit that",
@@ -157090,6 +157117,8 @@
 "built at run time, so the code map has no edge to them."
 ],[],[]],
 
+["comment","A Map tab is mounted in the frame's scope and calls its loaders.",[],[]],
+
 ["comment",[
 "Reads every view may make without declaring them: the shell's crawl caches,",
 "which a view's files name to ask the shell for a re-read."
@@ -157105,11 +157134,22 @@
 "listed here fails check 2."
 ],[],[]],
 
+["comment",[
+"The Map's tabs with no model yet (inquiry view-data-model-7zlexc): ten were",
+"declared first, to measure how many drafted models the code bears out. A tab",
+"leaves this list when its file declares it."
+],[],[]],
+
 ["comment","The map of this tree: the committed one is written on main only.",[],[]],
 
 ["comment","What a set of files reaches through loads and mounts, itself included.",[],[]],
 
 ["comment","One declaration's tabs: a row sentence, a key and well-formed sources each.",[],[]],
+
+["comment",[
+"The shell opens these in the Context view, whatever view the address names,",
+"so the Data tab shows them that view's model."
+],[],[]],
 
 ["comment",[
 "A file that draws two views (docs-held.js: Props and Documents) declares",
@@ -185738,6 +185778,11 @@
 "mktree; the output is decoded as text mode would, line endings included."
 ],[],[]],
 
+["docstring",[
+"The file's text, None when `ref` has no such file. A read that fails for any",
+"other reason stops the command, so it is never saved over as an empty file."
+],[],[]],
+
 ["docstring","The tree `tree` with the blob at path `parts` replaced, built by mktree.",[],[]],
 
 ["docstring",[
@@ -185830,6 +185875,12 @@
 ["comment",[
 "main holds the declaration, as it holds the notes; the checkout may sit",
 "on a branch cut before either existed."
+],[],[]],
+
+["docstring",[
+"The file's text, \"\" when `ref` has no such file. A read that fails for any",
+"other reason stops the command: taken for an empty store, it would be saved",
+"over every note. A blobless clone fetches the file here, so it can fail."
 ],[],[]],
 
 ["docstring","Commit one appended line onto origin/main without touching the working tree.",[],[]],
