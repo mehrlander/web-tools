@@ -1,7 +1,6 @@
 // screenshot.mjs interaction scenario: the PROJECT VIEW's App tab, which a
 // workspace that declares a `landing` page gains: that page whole in a frame
-// (app/index.html, projectLandingUrl), opened by the App button beside the
-// project name, under a mark drawn as the project's `icon` SVG.
+// (app/index.html, projectLandingUrl), opened from the App tab, under a mark drawn as the project's `icon` SVG.
 //
 //   node node/render/screenshot.mjs app/index.html \
 //     --script node/render/scenarios/project-app.mjs \

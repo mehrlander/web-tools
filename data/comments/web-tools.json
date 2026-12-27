@@ -86,6 +86,8 @@
 "routes at once."
 ],[],[]],
 
+["comment","A refused save keeps the reader where the edit is, with gh-auth's form over it.",[],[]],
+
 ["comment",[
 "The kits the app reads. The bundle answers each load without waiting, so they are all",
 "in before Alpine, whose own files run next, calls app(): nothing else may be waited",
@@ -305,18 +307,6 @@
 ["comment",[
 "A copy that names one file while another is open asks which it is of",
 "(lib/kits/shell-intake.js)."
-],[],[]],
-
-["comment",[
-"z-[95], above the swipe deck (70), the FAB drawer (75), menus (80), the peek (85)",
-"and the deck's sign tip (90): a toast is the newest thing on screen, and",
-"short-lived."
-],[],[]],
-
-["comment",[
-"At most one action, and it takes the toast away with it. The Lists",
-"view's undo is the only caller so far; see the toast store for why a",
-"reversal lives here rather than on the row it undoes."
 ],[],[]],
 
 ["comment",[
@@ -658,8 +648,6 @@
 "The Code view: the source files, scripts and hooks",
 "(lib/alpineComponents/code-map.js)."
 ],[],[]],
-
-["comment","The Tending view: the findings tending passes left (lib/kits/findings.js).",[],[]],
 
 ["comment",[
 "The Tools view: every page the estate declares, in a list beside a",
@@ -1045,7 +1033,7 @@
 
 ["comment",[
 "the Stage's sub-address; 'errands' opens the errand panel",
-"the open calls that wait on the owner, Activity's badge. '3+' or '?' where some or all did not read"
+"the open calls, Activity's badge: what the Calls view's All counts. '3+' or '?' where some or all did not read"
 ],[],[]],
 
 ["comment",[
@@ -1127,7 +1115,7 @@
 "mount the Token usage pane on its first visit, and keep it",
 "mount the Rendered pane on its first visit, and keep it",
 "'' (By page) | 'walkthroughs'",
-"the open row's target, as pages/<name>.html or view/<key>",
+"the open row's target, or the page Walkthroughs is narrowed to, as pages/<name>.html or view/<key>",
 "'' (Open) | 'settled'",
 "a finding's note id, when a link names one",
 "a filter handed in from a card or a row; not stamped",
@@ -1574,7 +1562,7 @@
 ],[],[]],
 
 ["comment",[
-"How many calls wait on the owner: a listing of the store and a read per call, so it",
+"How many calls are open, as the Calls view's All counts them: a listing of the store and a read per call, so it",
 "runs at boot. The Text collection's proposed edits are not counted."
 ],[],[]],
 
@@ -1753,6 +1741,11 @@
 "The open repository's front page: its masthead, and the tabs below it.",
 "'overview' | 'app' | 'pages' | 'files'",
 "page query for app if any"
+],[],[]],
+
+["comment",[
+"Pages, Files and Atlas are views of their own, which the sidebar opens too:",
+"both menus go to the one address. The front page keeps Overview and App."
 ],[],[]],
 
 ["comment",[
@@ -2068,7 +2061,8 @@
 "Rendered: each page or app view with the merged changes that reached it",
 "and the walkthroughs that open on it, an Activity pill",
 "(lib/alpineComponents/looks.js). `tab` is its Walkthroughs tab when not",
-"the default By page, and `item` the open row's target."
+"the default By page, and `item` the open row's target, or the page",
+"the Walkthroughs tab is narrowed to."
 ],[],[]],
 
 ["comment",[
@@ -6892,6 +6886,13 @@
 ],[],[]],
 
 ["comment",[
+"The box they are drawn in, added at the first toast to a page that draws",
+"the list nowhere itself. z-[95] is above the swipe deck (70), the FAB",
+"drawer (75), menus (80), the peek (85) and the deck's sign tip (90): a",
+"toast is the newest thing on screen, and short-lived."
+],[],[]],
+
+["comment",[
 "$attrs — reactive read of the host custom element's attributes,",
 "for templates registered via <template x-define=\"...\">. Walks up",
 "to the nearest host whose connectedCallback stashed a reactive",
@@ -7017,8 +7018,14 @@
 "Pinned, so each address is one cacheable answer rather than a redirect",
 "to revalidate, and inserted together with async off, so both download at",
 "once and still run in order: collapse registers its alpine:init listener",
-"before Alpine starts. app/index.html preloads the same two addresses",
-"(node/test/alpine-load.test.mjs holds them equal)."
+"before Alpine starts. app/index.html preloads the same two addresses, asked",
+"for the same way (node/test/alpine-load.test.mjs holds them equal)."
+],[],[]],
+
+["comment",[
+"Without it the browser gives an error thrown in another site's script",
+"to nobody ('Script error.'), and every fault in an expression or a tap",
+"handler is thrown there. gh-boot.js keeps what it is given."
 ],[],[]],
 
 ["comment",[
@@ -8718,6 +8725,13 @@
 ],[],[]],
 
 ["comment",[
+"On a narrow screen a group's tiles too small to hold a name stand as one",
+"tile that says how many it holds and what the largest weighs. A tap opens",
+"it at the full size, where their names fit; what is still too small there",
+"is one tile again. `held` keeps each group's one while its size holds."
+],[],[]],
+
+["comment",[
 "The Overview's canvas view (treemap.view), kept out of Alpine's reactive",
 "state so drawing never runs through its proxy."
 ],[],[]],
@@ -8840,6 +8854,8 @@
 ["comment","Each node knows its parent, for the breadcrumb and the drill animation.",[],[]],
 
 ["comment","The node at an address and the nodes above it.",[],[]],
+
+["comment","The tile that stands for the tiles too small to read (fold).",[],[]],
 
 ["comment",[
 "The node an address names, from the tree (each node knows its parent).",
@@ -9690,6 +9706,11 @@
 "first word sorts the links; the rest is read out in words."
 ],[],[]],
 
+["comment",[
+"Every place that records a reference: a row the code map and a registry",
+"both report counts under each."
+],[],[]],
+
 ["comment","A user call names an inquiry's clause by its number alone.",[],[]],
 
 ["comment",[
@@ -10164,7 +10185,9 @@
 "",
 "Top to bottom: the compact form, one screen tall; a strip of cards, one per",
 "box, that swipes and opens full screen (kits/linked-swiper.js over",
-"kits/swipe-deck.js); the full drawing. A wider pane stands the strip beside",
+"kits/swipe-deck.js); the full drawing, which a phone leaves out for jobs in",
+"lanes, since the card holds what a box adds: its note and the other diagram",
+"that shows it. A wider pane stands the strip beside",
 "the compact form, and the widest beside both drawings, where it stays in",
 "view. The picked box is marked in both drawings and",
 "held in the Map's sub-address (`&job=`, `&lane=`; MAP_ITEM_KEY in",
@@ -10235,6 +10258,8 @@
 
 ["comment","A part goes on to the part under the same heading.",[],[]],
 
+["comment","What a job's box says and its record's rows above leave out.",[],[]],
+
 ["comment","The kits the cards stand on; without them the column says so.",[],[]],
 
 ["comment",[
@@ -10245,6 +10270,12 @@
 ["comment","The tab opened from down the other's page starts at its top.",[],[]],
 
 ["comment","Every card full screen; the strip and the drawings follow its slide.",[],[]],
+
+["comment",[
+"The deck stands outside the element choose() listens on, and over",
+"the other diagram. It closes by going Back, so the move waits for",
+"onClose, and for the shell to answer the same Back."
+],[],[]],
 
 ["comment","The one place a pick lands, whoever made it.",[],[]],
 
@@ -11878,14 +11909,20 @@
 ],[],[]],
 
 ["comment",[
+"The days the list covers: 0 is the newest commits the activity cache",
+"keeps of each repository, a different span in each, so a kind with no",
+"row there may still have been written."
+],[],[]],
+
+["comment",[
 "Every cached commit across the estate, newest first, each carrying its",
 "repo and its kind. The activity cache already holds these for the",
 "Branches pane, so the default reading costs no request at all."
 ],[],[]],
 
 ["comment",[
-"The deeper read first, so where it and the cache hold the same commit",
-"the deduplication keeps one row rather than two."
+"A period holds its own read alone: a repository it could not read is",
+"named, and its few cached commits would pass for the whole period."
 ],[],[]],
 
 ["comment",[
@@ -14755,6 +14792,8 @@
 "than 48px from the slot ends it and leaves the launcher where it was dropped."
 ],[],[]],
 
+["comment","The page's own --fab-bottom is inherited, and a lift set here would hide it.",[],[]],
+
 ["comment",[
 "THE CLASS PRIMER. The in-browser Tailwind compiles a class the first time it meets",
 "one in the document, and each compile restyles and lays out the whole page. So, at",
@@ -15135,11 +15174,13 @@
 "there moves this position too. Browsing and searching are separate surfaces:",
 "the floor panel's Search page finds; this view walks one scope's tree.",
 "",
-"  <div x-data=\"fileBrowser({ repo, ref, dir, start, file })\"></div>",
+"  <div x-data=\"fileBrowser({ repo, ref, dir, start, file, wait })\"></div>",
 "",
 "`dir` is the folder the tree is based at ('' for the repo root), and the",
 "crumbs never climb above it. `start` is a folder under it to open on.",
-"`file`, a path inside the repo, is selected on mount. The host remounts the",
+"`file`, a path inside the repo, is selected on mount. `wait` gives the tree",
+"the full height in `dir` itself until a file is tapped, for a host that shows",
+"that folder's README elsewhere; a folder below still opens on its own. The host remounts the",
 "component for a new scope; nothing here follows a scope change.",
 "",
 "The slides are built in plain DOM rather than an x-for, the way the deck's",
@@ -15182,7 +15223,8 @@
 
 ["comment",[
 "The swiper: one header row, then the strip. Hidden for a folder",
-"with no files of its own, which has nothing to read."
+"with no files of its own, which has nothing to read, and while",
+"the wait option holds."
 ],[],[]],
 
 ["comment",[
@@ -15223,6 +15265,8 @@
 ["comment","Focus walks with the selection, once the tree has marked it.",[],[]],
 
 ["comment","The files directly in the folder the tree is showing, as repo paths.",[],[]],
+
+["comment","Whether the lower half has something to show (`wait`, above).",[],[]],
 
 ["comment",[
 "A folder with no files has no selection, so the picker's cursor,",
@@ -17241,7 +17285,7 @@
 "pages/ alone reads as the parent of the folders after it."
 ],[],[]],
 
-["comment","Why a card has no picture, so a wait never reads as an absence.",[],[]],
+["comment","How many pages of any folder the search finds, for when the one selected has none.",[],[]],
 
 ["comment",[
 "A card is named by what the page calls itself. Its file name stands",
@@ -17441,9 +17485,11 @@
 ],[],[]],
 
 ["comment",[
-"Who writes each key, where the code says so. A key matching nothing is",
-"shown without a label rather than called unknown: some keys are built at",
-"runtime, and a missing label is not a claim that nothing writes it."
+"Who writes each key, where the code says so: what it holds, in a few",
+"words, and the file that writes it, which heads its keys in the list. A",
+"key matching nothing is shown without a label rather than called unknown:",
+"some keys are built at runtime, and a missing label is not a claim that",
+"nothing writes it."
 ],[],[]],
 
 ["comment",[
@@ -17470,6 +17516,8 @@
 "One viewer in one host, handed one item, as the Stage reader mounts its",
 "own (kits/stage-reader.js, _rRender). A card and a deck slide both come through here."
 ],[],[]],
+
+["comment","The most records of one store a courier's page sends (kits/page-storage.js).",[],[]],
 
 ["comment",[
 "The strip's driver (swipeDeck.strip) and the open deck with the item in",
@@ -17502,6 +17550,8 @@
 "component (lib/alpineComponents/state-view.js) reads the state",
 "files on mount."
 ],[],[]],
+
+["comment","Left out where the live check below gives the same answer.",[],[]],
 
 ["comment",[
 "The failed request runs the full width under its label: a",
@@ -17557,6 +17607,18 @@
 ["comment","── Where the reader came from ─────────────────────────────────────────",[],[]],
 
 ["comment",[
+"The way back named as the bar at the foot names a place: a view and its",
+"tab, or a page by its file."
+],[],[]],
+
+["comment",[
+"Whether Status already says what the failed read said: the saved token",
+"is refused. While the check is out, it is waited for."
+],[],[]],
+
+["comment","A new token is what mends this, so its box leads.",[],[]],
+
+["comment",[
 "The request line as gh-api.js sent it, method and API path, cut after",
 "each slash, ? and & so the template can offer a line break there."
 ],[],[]],
@@ -17590,15 +17652,19 @@
 ],[],[]],
 
 ["comment",[
-"The estimate covers quota-managed storage (IndexedDB, caches), not the",
-"HTTP cache, and Web Storage is counted separately by lsSummary.",
-"Persistent is the browser's promise not to clear storage on its own."
+"The estimate covers IndexedDB and caches, never localStorage, which",
+"lsSummary counts."
+],[],[]],
+
+["comment",[
+"Persistent is the browser's promise not to clear storage on its own.",
+"Where it does not say, the site's name stands here."
 ],[],[]],
 
 ["comment",[
 "── Tabs and the item in view, both part of the address ────────────────",
 "Held on the shell (hereTab, hereItem) and stamped by its route row, so",
-"?view=here&tab=stored&item=ls:visits names what is on screen. A tab is",
+"?view=here&tab=stored&item=ls:wt:navHistory names what is on screen. A tab is",
 "a history entry; the item is written in place, since a swipe through",
 "twenty cards is not twenty places to go Back to. An item id is",
 "`ls:<key>` or `idb:<database>/<store>`.",
@@ -17665,6 +17731,8 @@
 "reader may have scrolled away from."
 ],[],[]],
 
+["comment","The section heading holds at the list's top, over the rows.",[],[]],
+
 ["comment",[
 "── The expander: the deck takeover over the same items ────────────────",
 "Opened on the card in view; a swipe in the deck moves the selection,",
@@ -17680,6 +17748,11 @@
 ],[],[]],
 
 ["comment","UTF-16 code units, as Traffic counts them",[],[]],
+
+["comment",[
+"By the file that writes them, each named once above its keys; the",
+"keys nothing here names come last."
+],[],[]],
 
 ["comment",[
 "The strip's cards exist once the list does: land on the item in",
@@ -20562,14 +20635,14 @@
 "By page, the default tab, is a list over a strip (html-style rule 11,",
 "through kits/linked-swiper.js). A row is a target, a page file or an app",
 "view, newest first by its latest own change or walkthrough. Its card lists",
-"the target's walkthroughs, the merged pull requests that changed its own",
-"files, and, apart from those, the ones that reached it only through shared",
+"the merged pull requests that changed its own files, its newest",
+"walkthroughs, and, apart from those, the ones that reached it only through shared",
 "files. lib/kits/page-reach.js decides which files are a target's own from",
 "docs/components.csv and docs/kits.csv, as the FAB sidebar's Render tab",
 "does (inquiry page-changes-abbayb), so the two read one mapping. A change",
 "links its pull request, the target pinned at the merge commit, the",
 "walkthrough the PR guide names (look=<id>) at that commit, and the session",
-"the body names. The view reads the last MERGED merged pull requests and",
+"the body names. The view reads the last 60 merged, or 200, pull requests and",
 "each one's files (kits/pulls.js). A change touching only shared files makes",
 "no row of its own.",
 "",
@@ -20592,7 +20665,10 @@
 "Mounted by estate.js as x-data=\"looks()\". Exposes window.Looks for the suite."
 ],["docs/components.csv","docs/kits.csv"],[]],
 
-["comment","merged pull requests By page reads",[],[]],
+["comment",[
+"merged pull requests By page reads: the first, or the wider choice",
+"walkthroughs a page's card lists before its link to all of them"
+],[],[]],
 
 ["comment","The site address of a page with one more key in its fragment.",[],[]],
 
@@ -20601,8 +20677,13 @@
 ["comment","Newest first, by when it was made, then by id, which opens with the day.",[],[]],
 
 ["comment",[
+"What an address opens, in words with its icon: the document a viewer page",
+"shows, the app's view and tab, another app's, or the page's file name."
+],[],[]],
+
+["comment",[
 "A target's id in the address (web-tools:view/map → view/map), its label",
-"(?view=map, or the page's file name) and its live address."
+"(the view's name in the app, or the page's file name) and its live address."
 ],[],[]],
 
 ["comment",[
@@ -20619,8 +20700,8 @@
 ],[],[]],
 
 ["comment",[
-"A card's body: the target's walkthroughs, its own changes, then the",
-"changes that reached it through shared files."
+"A card's body: the target's own changes, its newest walkthroughs, then",
+"the changes that reached it through shared files."
 ],[],[]],
 
 ["comment",[
@@ -20631,6 +20712,11 @@
 ["comment","Declared, since a name Alpine finds on no scope goes on the app's own.",[],[]],
 
 ["comment",[
+"The wider or narrower reach of By page, and the page Walkthroughs is",
+"narrowed to (a target's id, 'other' for an address that is none)."
+],[],[]],
+
+["comment",[
 "THE VIEW'S DATA MODEL (kits/view-declarations.js): what one row is and",
 "what the rows are built from, for the FAB sidebar's Data tab and",
 "docs/view-models.csv. node/test/view-models.test.mjs holds it to this code."
@@ -20638,10 +20724,17 @@
 
 ["comment","Back and Forward move the tab and the open row through the shell's address.",[],[]],
 
+["comment",[
+"The pages the stored walkthroughs open on, the most walked first, and",
+"the rows of the chosen one by day."
+],[],[]],
+
+["comment","The kits that name a page and what an address opens.",[],[]],
+
 ["comment","The kits the strip draws with, from the pre-build's cache in the app.",[],[]],
 
 ["comment",[
-"By page: the two registries PageReach reads, the last MERGED merged pull",
+"By page: the two registries PageReach reads, the last `reach` merged pull",
 "requests, and each one's files (kits/pulls.js)."
 ],[],[]],
 
@@ -20653,8 +20746,9 @@
 ],[],[]],
 
 ["comment",[
-"The folder's list, then the texts this device has not kept. A folder that",
-"is not there yet is an empty store, not a failure."
+"The folder's list, then the texts this device has not kept: many of one",
+"month in one request, the rest one by one. A folder that is not found",
+"is said, since a token without the store reads the same."
 ],[],[]]
 ]],
 ["lib/alpineComponents/map-aims.js",[
@@ -22480,7 +22574,11 @@
 "opener where that is registered at another."
 ],[],[]],
 
+["comment","A view the Map's tree does not draw (diagramsTree): all of its diagrams.",[],[]],
+
 ["comment","The Map's Code tab opens a view of its own (setTab).",[],[]],
+
+["comment","The views outside the Map, so the tiles' numbers add to the gallery's count.",[],[]],
 
 ["comment",[
 "Each tile carries the number of diagrams its tab draws. On a phone the",
@@ -22670,6 +22768,11 @@
 ],[],[]],
 
 ["comment",[
+"The last day of the records the session estimates were made from",
+"(skills/peeves/SKILL.md, Columns)."
+],["skills/peeves/SKILL.md"],[]],
+
+["comment",[
 "A peeve link, or Back and Forward to one; none named is the first. The",
 "search clears, since a narrowed list may not hold the entry."
 ],[],[]],
@@ -22694,6 +22797,11 @@
 ],[],[]],
 
 ["comment","The registry's session counts are orders of magnitude (docs/properties.csv).",["docs/properties.csv"],[]],
+
+["comment",[
+"An entry first quoted after the records the estimates were made from has",
+"no estimate worth reading, so it shows its first quote's day."
+],[],[]],
 
 ["comment","A reader checks nearly all of them, so only another check is named.",[],[]],
 
@@ -27747,9 +27855,7 @@
 "corpus has, so a tap never moves the row under the finger. Each",
 "row is labelled, as the Map's test dimensions are, because rows",
 "of chips that compose otherwise read as rivals. A label names its",
-"chips and sits below them in size: the budget-drs data explorer's",
-"strip label (9px, uppercase, /40) under btn-xs text at 11px. The",
-"labels share a grid column, and leading-6 matches a btn-xs, so a",
+"chips. The labels share a grid column, and leading-6 matches a btn-xs, so a",
 "label sits level with the first line of its chips. Below lg each row is",
 "one line that scrolls sideways, as the Map's tab strips do; from",
 "lg up it wraps, since a hidden scrollbar would hide chips from a",
@@ -27797,6 +27903,8 @@
 ],[],[]],
 
 ["comment","The selected file: where it goes, what is known, what to do next.",[],[]],
+
+["comment","Before a pick: the files waiting on the work computer.",[],[]],
 
 ["comment",[
 "The whole column takes a dropped work copy for the selected",
@@ -27954,6 +28062,11 @@
 "count is the files passing the area and application pills.",
 "One pill per stage, in the order a change moves through them, each",
 "counting the files that pass the area and application pills."
+],[],[]],
+
+["comment",[
+"The files a reader acts on, drawn where a picked file would be: a change",
+"not adopted yet, or a work copy that differs, within the pills picked."
 ],[],[]],
 
 ["comment",[
@@ -28381,8 +28494,8 @@
 "      set the document title",
 "  options also: decl, the repository's research entry for the path when the",
 "      host has it (otherwise .web-tools.json is read for it); inView, for a",
-"      host whose own head row shows the title, which drops the H1; pageHref,",
-"      a link to the record's own page, drawn in the meta row",
+"      host whose own list and head row show the title, kind, repository and",
+"      links, which drops the H1 and the meta row",
 "",
 "The write-up's H1 is the question. Its Question, Method and Not covered",
 "sections render as they are; Findings renders as steps where its headings",
@@ -28398,9 +28511,9 @@
 ],["docs/probes.md"],[]],
 
 ["comment",[
-"The sections a probe's write-up names (docs/probes.md), in the order the",
-"record shows them; any other H2 follows them, and Findings comes last."
-],["docs/probes.md"],[]],
+"The sections the record shows first, in this order; any other H2 follows",
+"in the write-up's own order, and Findings comes last."
+],[],[]],
 
 ["comment",[
 "`### Step N: name (date, actor)`. The parenthesis is optional, and so is",
@@ -28916,14 +29029,14 @@
 
 ["comment",[
 "One line: the project's mark, which opens the switcher among the repo's",
-"projects, its name, the App button where it declares a landing, and the",
-"repo."
+"projects, its name, and the repo."
 ],[],[]],
 
 ["comment",[
 "The tabs. Below sm a tab is its label alone, so that five fit a phone.",
-"Pages is disabled where the catalog has none for the project. Docs is a",
-"mode of Files, not a tab."
+"App stands first where the project declares a landing, and Pages where the",
+"catalog has a page for it that App does not open. Docs is a mode of",
+"Files, not a tab."
 ],[],[]],
 
 ["comment",[
@@ -28938,7 +29051,7 @@
 ],[],[]],
 
 ["comment",[
-"App: the project's landing page, opened from the App button, or at a",
+"App: the project's landing page, opened from the App tab, or at a",
 "route (a page query, stamped as &item=) from a route card in Pages."
 ],[],[]],
 
@@ -28951,15 +29064,14 @@
 
 ["comment",[
 "THE OVERVIEW IS THE README, in every workspace, the promise a",
-"repo's Overview makes one level up. A landing is the App (the",
-"icon beside the name) and a PowerShell outpost its own tab."
+"repo's Overview makes one level up. A landing is the App tab and a PowerShell outpost its own tab."
 ],[],[]],
 
 ["comment",[
 "Pages: the project's slice of the repo's catalog, as lean cards. A",
 "ROUTE card, the landing page with a query, is a door into the app:",
-"its face is the cached shot of that route or the project's icon, and",
-"it opens the App tab at the route (openProjectApp) through a real",
+"its face is the cached shot of that route, or where there is none",
+"the project's icon beside its name, and it opens the App tab at the route (openProjectApp) through a real",
 "link, so it still opens in a new tab."
 ],[],[]],
 
@@ -28973,9 +29085,9 @@
 "Files › Docs: every markdown file in the project, from one recursive",
 "tree read, as a folder tree. A document reads beside the tree and",
 "rides as &item=; before one is picked, the reader shows",
-"docs/README.md where the project keeps one. Source packages are",
+"the project's own map of its documents, marked in the tree. Source packages are",
 "counted, not listed."
-],["docs/README.md"],[]],
+],[],[]],
 
 ["comment",[
 "Outpost: the PowerShell outpost view",
@@ -28987,18 +29099,35 @@
 ["comment","the README, the document open in Docs, and what stands there before one is",[],[]],
 
 ["comment",[
-"a route card's cached shot by thumb path, as a data URL ('' when the cache has none)",
+"a route card's cached shot by thumb path, as a data URL: '' while it is read, null where there is none",
 "grouped listing; null = not loaded (or the tree read failed)"
 ],[],[]],
 
-["comment","GitHub sent only part of the repository's list",[],[]],
+["comment",[
+"GitHub sent only part of the repository's list",
+"the project's own map of its documents, open until a document is picked"
+],[],[]],
 
 ["comment","markdown inside source packages, counted rather than listed",[],[]],
 
 ["comment",[
-"folder -> open, where the reader has toggled it; the first level starts open",
+"folder -> open, where the reader has toggled it; all start closed",
+"Whether Pages has a page that the App tab does not open."
+],[],[]],
+
+["comment",[
+"The tab drawn: the shell's (projectPane), except that Pages with no tab",
+"of its own is the Overview."
+],[],[]],
+
+["comment",[
+"Where the App tab goes: the project's own section of the landing, where the",
+"catalog names exactly one for it, else the landing's front."
+],[],[]],
+
+["comment",[
 "The App tab at a route into the app ('' for its front), which is where",
-"the App button goes and where a route card in Pages goes. The frame's",
+"the tab goes and where a route card in Pages goes. The frame's",
 "address carries the route, so changing it reloads the app there."
 ],[],[]],
 
@@ -29024,8 +29153,8 @@
 "that name it with a `project` key.",
 "Where an entry's page is the project's own landing, the card is a ROUTE into the",
 "app (`route` is its query), and the landing with no query is left out, since the",
-"App tab is that. A route card shows its cached shot (loadProjectPageThumbs) or the",
-"project's icon and never a live preview: a private landing is inlined file by file",
+"App tab is that. A route card shows its cached shot (loadProjectPageThumbs), or is a",
+"row with the project's icon, and never a live preview: a private landing is inlined file by file",
 "at each mount, 46 files and 9.7 MB for budget-drs."
 ],[],[]],
 
@@ -29051,7 +29180,7 @@
 
 ["comment",[
 "The map a workspace keeps of its own documents stands beside the list:",
-"docs/README.md, or DOCS.md, its older name."
+"docs/README.md, or DOCS.md, its older name, or the folder's own README."
 ],["docs/README.md"],["DOCS.md"]],
 
 ["comment",[
@@ -29071,8 +29200,8 @@
 
 ["comment",[
 "Files › Docs as a tree: the grouped listing nested by folder, each folder",
-"counting everything below it. The first level starts open and a toggled",
-"folder keeps the reader's choice; a filter opens every folder, since a",
+"counting everything below it. Folders lead, closed, as in the file browser,",
+"and a toggled one keeps the reader's choice; a filter opens every folder, since a",
 "match hidden under a closed one would read as no match."
 ],[],[]],
 
@@ -29118,7 +29247,14 @@
 "the picked path in a standard attribute beside its class."
 ],["data/ui-units/codebook.md"],[]],
 
+["comment",[
+"No padding or border on the row: the app hides the label, and",
+"find-pill.js reads whether the view is shown off the row."
+],[],[]],
+
 ["comment","data-find-input: the way this view's file list is narrowed.",[],[]],
+
+["comment","A long path gives up its folder before its name.",[],[]],
 
 ["comment",[
 "THE VIEW'S DATA MODEL (kits/view-declarations.js): what one row is and",
@@ -29145,6 +29281,8 @@
 ],[],[]],
 
 ["comment","HEAD is the repository's own default branch, whatever it is called.",[],[]],
+
+["comment","The repository's README stands open until a file is picked, else its first file.",[],[]],
 
 ["comment","Specific over vague: name why the listing is empty, and what to do.",[],[]]
 ]],
@@ -31300,8 +31438,9 @@
 ],[],[]],
 
 ["comment",[
-"Two lines: the kind's icon, the label, the lifecycle and, at the right,",
-"the date; then the repository, the project and the folder."
+"The kind's icon and the label on up to two lines; then the date, the",
+"lifecycle, the repository, the project and the folder, where the folder",
+"is not the usual dated one, which would only say the date again."
 ],[],[]],
 
 ["comment","A card is the entry's record, read at its repository's selected ref.",[],[]],
@@ -31376,8 +31515,8 @@
 
 ["comment",[
 "The client for a read the page can do without. It is quiet: a refusal is",
-"said where its part goes, and does not put gh-auth.js's token form in place",
-"of the page."
+"said where its part goes, and does not bring gh-auth.js's token form over",
+"the page."
 ],[],[]],
 
 ["comment","A value of this page's address, from the fragment, else the query.",[],[]],
@@ -32339,6 +32478,13 @@
 "Preserve a standalone payload. Named records use the resolved path,",
 "so a branch acquiring another session cannot retarget this exchange.",
 "A deck mount must name its own subject, not its outer page."
+],[],[]],
+
+["comment",[
+"── The read ──────────────────────────────────────────────────────────",
+"Timed to its first content (gh-boot.js, __loadReady): from the page's own",
+"opening, or in a deck and in the app from here. A slide beside the one on",
+"screen is not waited for."
 ],[],[]],
 
 ["comment",[
@@ -33583,9 +33729,9 @@
 ],[],[]],
 
 ["comment",[
-"Where the items will appear, saying what puts them there. A",
-"tap pastes, as the clipboard button above does, since",
-"an empty box reads as the place to put something."
+"Where the items will appear. A tap pastes, as the clipboard",
+"button above does, since an empty box reads as the place to",
+"put something."
 ],[],[]],
 
 ["comment",[
@@ -33709,7 +33855,9 @@
 ["comment",[
 "RECENT: the cross-repo sweep, with its own repo filter.",
 "Badges, not tabs: they narrow one list rather than swapping",
-"panes, and reading as a different control is the point."
+"panes, and reading as a different control is the point. A",
+"repo whose commits are not read yet is an outline with no",
+"count; a tap reads it."
 ],[],[]],
 
 ["comment",[
@@ -33784,7 +33932,10 @@
 "header toggles; the list scrolls inside its box"
 ],[],[]],
 
-["comment","the repositories whose commits did not read: { text, tip }",[],[]],
+["comment",[
+"repositories a tap on their pill added to the first four",
+"the repositories whose commits did not read: { id, error }"
+],[],[]],
 
 ["comment",[
 "── Add: three panes ───────────────────────────────────────────────",
@@ -34303,6 +34454,12 @@
 "that fails just contributes nothing."
 ],[],[]],
 
+["comment","Why a repository's commits did not read, or ''.",[],[]],
+
+["comment","`only` reads one more repository into the list.",[],[]],
+
+["comment","A read of one repository leaves the others' failures standing.",[],[]],
+
 ["comment","Tap to stage, tap again to unstage: the row is the whole affordance.",[],[]],
 
 ["comment","\"web-tools · lib/alpineComponents\": repo short name, then the folder.",[],[]],
@@ -34509,8 +34666,10 @@
 "are the only encoded variables. Only a row whose cache holds dated events",
 "gets one: repo configs stores the crawl's own `at` alone, and a strip of",
 "that would show when the cache was written as when the estate changed.",
-"Drawn whether or not anything happened; `partial` marks a list capped",
-"(RepoActivityCache.COMMIT_CAP) inside the window, and the title-tip says so.",
+"Drawn whether or not anything happened. Each repository keeps its newest",
+"RepoActivityCache.COMMIT_CAP commits, so a busy one's list starts later",
+"than a quiet one's: the part of a rail that some list does not reach is",
+"hatched (`gap`, its width).",
 "",
 "Two spans at once: the week as the context, the day under it as the",
 "detail. Each keeps its own linear axis; the calendar ties them."
@@ -34694,7 +34853,10 @@
 "A workflow it dispatches keeps its last run in GitHub's own record."
 ],[],[]],
 
-["comment","A row this view cannot refresh: `note` is the title-tip that says why.",[],[]],
+["comment",[
+"A row this view cannot refresh: `note` is the title-tip that says why, on",
+"the row's name. `open` is its caret, where it has a file to read."
+],[],[]],
 
 ["comment","When it was written and by what.",[],[]],
 
@@ -34703,6 +34865,8 @@
 "the card list with the files that have a panel, beside the picked one's",
 "card and panel; All state, Escape and Back return to the cards."
 ],[],[]],
+
+["comment","The rail and the age read the default branches alone.",[],[]],
 
 ["comment","A grouped row's press is on its group's header.",[],[]],
 
@@ -34717,6 +34881,7 @@
 
 ["comment",[
 "key -> why its events could not be read",
+"key -> the moment from which its events are whole",
 "key -> the events themselves, placed again each minute",
 "the entity index row, resolved",
 "the scheduled-tasks state row, resolved",
@@ -34987,9 +35152,9 @@
 
 ["comment",[
 "The events themselves, per source, in the source's own terms.",
-"`capped` is the oldest event the underlying list holds: when that is",
-"INSIDE the window, the quiet stretch to its left is unknown rather than",
-"empty, because the list ran out rather than the estate going quiet."
+"`capped` is the moment from which every list is whole, null where none",
+"was cut: when it is INSIDE the window, the stretch to its left lacks",
+"the events a full list dropped. A list below its cap holds everything."
 ],[],[]],
 
 ["comment","Every repo's stored commits, past recentStream's display limit.",[],[]],
@@ -35012,7 +35177,11 @@
 
 ["comment","The export's own date, from its file name.",[],[]],
 
+["comment","The oldest row the file keeps, by when it was last active.",[],[]],
+
 ["comment","The capture is meant to be daily.",[],[]],
+
+["comment","The file keeps the newest sessions alone, so the count says from when.",[],[]],
 
 ["comment",[
 "Why some rows are not named: each still shows the name derived from its",
@@ -35025,6 +35194,8 @@
 "The list ran out inside the window: the left of the rail is a gap in",
 "the record."
 ],[],[]],
+
+["comment","The moment from which the rails are whole, beside a sample of the hatch.",[],[]],
 
 ["comment","The widest span, whose `newest` is the whole list's.",[],[]],
 
@@ -35122,14 +35293,19 @@
 "finding id -> details open",
 "finding id -> text in its reply box",
 "finding id being written",
+"the kind shown, by its label; '' is every kind",
 "finding id -> why its last write did not save"
 ],[],[]],
+
+["comment","The kinds in this list, as filters: none pressed shows them all.",[],[]],
 
 ["comment",[
 "data-pattern and data-part declare this a List and name its",
 "parts (data/ui-units/codebook.md, \"Declaring a pattern in",
 "markup\"); nothing at runtime reads them."
 ],["data/ui-units/codebook.md"],[]],
+
+["comment","Open findings are sorted by kind, so each kind is named once.",[],[]],
 
 ["comment",[
 "The list reads as a list: kind, title, the next step and the",
@@ -35142,6 +35318,8 @@
 "The outstanding step stays on the row until someone does it:",
 "the assessment being finished is not the work being done."
 ],[],[]],
+
+["comment","More than a few are counted by type until the row opens.",[],[]],
 
 ["comment","notes:changed (kits/notes.js) keeps this copy current.",[],[]],
 
@@ -35160,12 +35338,23 @@
 "card sent the reader in with."
 ],[],[]],
 
+["comment","The kinds of the open list, in reading order, each with its count.",[],[]],
+
+["comment","A kind this list has none of narrows nothing.",[],[]],
+
 ["comment","── Writing: a comment, a resolution, a reopening ────────────────────",[],[]],
 
 ["comment",[
 "What closed a finding, which is the other half of \"assessed\": nothing",
 "was left to do, tending did it, or the owner handled it."
 ],[],[]],
+
+["comment",[
+"A reply's words, less the word a press with an empty box is stored under",
+"(Notes.make needs one), which its own label already says."
+],[],[]],
+
+["comment","When it was found, and the day of a later assessment: Nov 7 → Dec 3.",[],[]],
 
 ["comment","A session opens in place, unless the click asks for a tab of its own.",[],[]]
 ]],
@@ -35192,19 +35381,19 @@
 "  cfg.shown()               whether this tab is the one on screen",
 "",
 "A row is one line. Where it has a bar, the bar is short and inline, on one",
-"scale down its list, and the row ends in the bar and a dollar figure, so a",
+"scale down its list (Spend's rows excepted: their figure carries the size), and the row ends in the bar and a dollar figure, so a",
 "figure keeps its place from reading to reading.",
 "",
 "  Spend        one stacked bar of the four things the money goes on, then a",
-"               row per session: its day, its name, the same four as a bar,",
-"               its dollars. A pane of 48rem also has its prompts and its",
+"               row per session: its day, its name, its own four-way split as",
+"               a full bar, its dollars. A pane of 48rem also has its prompts and its",
 "               idle re-loads; a narrower one gives them in the bar's tip.",
-"  Calls        a row per bin of calls per prompt: two bars on one scale, the",
+"  Per prompt   a row per bin of calls per prompt: two bars on one scale, the",
 "               share of prompts, outlined, over the share of calls, filled,",
 "               then each share and count.",
 "  Re-loads     a row per thing that ended an idle gap: how many re-loads,",
 "               the median gap, and the dollars they wrote as its bar.",
-"  Continue     a row per session: how long idle, its name, its context's",
+"  Next message a row per session: how long idle, its name, its context's",
 "               size, and what the next message would cost as its bar,",
 "               orange where the cache has lapsed; where it is warm, grey,",
 "               with the bar it becomes in outline and the minutes left.",
@@ -35218,9 +35407,9 @@
 "figures in a title-tip, at the dot, and the list does not scroll to the row.",
 "The one way out of a row is the small arrow after its name (OUT): a link",
 "to the session's Cost tab, the session, or the compaction's summary. The",
-"five pills keep their places: under a 42rem pane each is its icon alone, in",
-"five equal columns, and the open reading's name stands beside them; nothing",
-"in the strip scrolls. What arrives later has its room kept (rule 15): the",
+"five pills carry their words at every width, in a strip that scrolls",
+"sideways where the pane is narrower. The period (7 days, 30 days, All)",
+"narrows all five readings. What arrives later has its room kept (rule 15): the",
 "reading line shows the progress and then the count in one slot, and the",
 "scatter's host is as tall as the chart before the chart is drawn.",
 "",
@@ -35251,15 +35440,9 @@
 "hundred objects nothing on the page reacts to."
 ],[],[]],
 
-["comment",[
-"A pill's tip is its name and what the reading is of: under a 42rem pane",
-"the pill is its icon alone."
-],[],[]],
+["comment","A pill's tip is its name and what the reading is of.",[],[]],
 
-["comment",[
-"A label is one word, the same word on every reading, and its tip says",
-"the rest."
-],[],[]],
+["comment","A label is short, the same on every reading, and its tip says the rest.",[],[]],
 
 ["comment",[
 "A ROW IS ONE LINE, and it ends in the same two columns on every reading,",
@@ -35400,6 +35583,11 @@
 ],[],[]],
 
 ["comment",[
+"The period narrows every reading: the turns that ran in it, with their",
+"re-loads, and the compactions and sessions in it."
+],[],[]],
+
+["comment",[
 "Nothing on the page reacts inside a reading, so it is handed over",
 "frozen: Alpine wraps the one property, not five hundred rows."
 ],[],[]],
@@ -35408,6 +35596,8 @@
 "A pill changes the reading and nothing else: no pill moves, and the",
 "marks of the reading that closed go with it."
 ],[],[]],
+
+["comment","A pill cut by the strip's edge comes whole into it.",[],[]],
 
 ["comment","A bin's count, short from a hundred thousand: its column is six characters.",[],[]],
 
@@ -35539,8 +35729,8 @@
 "the owner's to trim (inquiry top-level-views in web-tools-private).",
 "",
 "THE SCHEMES. Question 1 of that inquiry asks whether the three are the",
-"right values, so two alternatives sit beside them, picked by the Scheme",
-"row or ?kinds=: two folds operational and tool into system against the",
+"right values, so two alternatives sit beside them, reached",
+"by ?kinds= until it is answered: two folds operational and tool into system against the",
 "subject; four splits reference (glossaries, guides, explainers) out of",
 "the other two. Each is read off the three-kind value and the page's",
 "words, so a declaration in any scheme still lands. The Inferred chip",
@@ -35564,12 +35754,20 @@
 
 ["comment",[
 "The kind a page gets when it declares none: a hub utility listed in",
-"docs/tools.csv is a tool; otherwise its title and path are read for a",
-"utility's or a report's words, and a page in a subject repository that",
+"docs/tools.csv is a tool; otherwise its title and file name are read for",
+"a utility's or a report's words (not its folders: a map can sit in tools/; an",
+"index.html goes by its folder's name), and a page in a subject repository that",
 "matches neither is that repository's domain."
 ],["docs/tools.csv"],[]],
 
 ["comment","What the hub's two files gave, null for one that could not be read.",[],[]],
+
+["comment",[
+"A row picks the page for the preview; where the pane is too",
+"narrow for one, it opens the page in the app."
+],[],[]],
+
+["comment","The kind, by its pill's icon; filled where the page declares it.",[],[]],
 
 ["comment",[
 "Keyed on the address, so each page picked is a new frame: a",
@@ -35610,6 +35808,11 @@
 ["comment","A utility a manifest already declares keeps that row.",[],[]],
 
 ["comment","Repos with pages, in the sidebar's order: group, order, name.",[],[]],
+
+["comment",[
+"A row's click selects while the preview is drawn, and is otherwise the",
+"link the row is. A click with a modifier is always the link."
+],[],[]],
 
 ["comment",[
 "Up and Down move the selection through the visible rows and keep the",
@@ -39418,7 +39621,8 @@
 "ONE ROW FOR EVERY LIST (owner, 2026-12-25): the Inquiries list's type",
 "and rules, so Calls reads at the size of its neighbours. A name, the",
 "recommendation under it, then the program and inquiry the call belongs",
-"to, less whichever the grouping's heading already says."
+"to, less whichever the grouping's heading already says. The kind's mark",
+"leaves the Decisions tab, where every row would wear the same one."
 ],[],[]],
 
 ["comment",[
@@ -40722,7 +40926,8 @@
 ["comment",[
 "A read pinned to a commit sha never changes, so a validator for it is never worth",
 "sending. Status, check, and PR reads on a sha still change, and a compare is",
-"immutable only when both sides are commit shas (not a branch name)."
+"immutable only when both sides are commit shas (not a branch name). A list of",
+"commits that ends at a set time (`until`) is as good as fixed, and is large."
 ],[],[]],
 
 ["comment",[
@@ -41044,11 +41249,12 @@
 "no-op; if it didn't, the localStorage fallback fires.",
 "",
 "Also patches GH.prototype.req so that a refused token (401), or a 403 where",
-"none was sent, takes over the page with a token-entry form, which is how a",
-"stale token is replaced on a phone. A 403 with a token is about that one",
-"request (the hourly limit, a write the token may not make), so the page stays",
-"and the caller hears the error. The form is drawn once, however many reads",
-"failed.",
+"none was sent, puts a token form over the page, which is how a stale token is",
+"replaced on a phone. The page under it is left as it was, and closing the form",
+"goes back to it. A 403 with a token is about that one request (the hourly",
+"limit, a write the token may not make), so no form comes and the caller hears",
+"the error. One form stands at a time, however many reads failed, and once it is",
+"closed only a refused write brings it back.",
 "",
 "Also says on the page that it did not start, or that a library file did not",
 "load, where nothing caught the error (\"A page that did not start\", below).",
@@ -41060,12 +41266,12 @@
 "",
 "A PAGE WITH A BETTER PLACE FOR THE FAILURE CAN CLAIM IT. ghAuth.onFail(fn)",
 "registers a handler that receives the failure (status, GitHub's message,",
-"the rate figure, the path and repo it was reading) before the takeover",
-"runs; a truthy return means the page took it and the takeover stays away.",
+"the rate figure, the path and repo it was reading) before the form comes;",
+"a truthy return means the page took it and the form stays away.",
 "The Web Tools app registers one and routes to its This browser view, where",
 "the failure can be explained beside the token, the browser note and what",
-"the origin stores. A page that registers nothing keeps the takeover, which",
-"is also what still renders when the boot chain itself broke.",
+"the origin stores. A page that registers nothing keeps the form, which is",
+"also what still renders when the boot chain itself broke.",
 "",
 "And a small record beside the token, wt:tokenMeta: when this browser saved",
 "it, when GitHub last accepted it and as whom, and its last four characters,",
@@ -41090,13 +41296,13 @@
 ],[],[]],
 
 ["comment",[
-"Signing out also deletes every other store of private text and images, each",
+"Signing out also deletes every other store of text and images read from GitHub, each",
 "a database named web-tools- (UserCalls.shaStore's, the app's thumbnails),",
 "and the three below that are not. A new token leaves them: they are read again",
 "by the names it can see. The names here go at once, and are all there is",
 "where a browser does not list its databases. The page is often reloaded",
 "before the list answers, so OWED says until the end that the next load is to",
-"do it again."
+"do it again. What the reader has written and not saved stays (DRAFTS, below)."
 ],[],[]],
 
 ["comment",[
@@ -41110,16 +41316,56 @@
 ],[],[]],
 
 ["comment",[
+"The reader's own unsaved words, and what they quote, by the key each page keeps",
+"them under. There is no other copy, so no page that empties the token deletes",
+"them. A control that signs out says that they stay, and offers to (signOut)."
+],[],[]],
+
+["comment",[
+"The saved tokens another has taken the place of while this page was open. A",
+"client made before that holds its own copy, and goes on with the new one."
+],[],[]],
+
+["comment",[
 "Escaped here and not through window.esc: the form and the notice are what a page",
 "shows when the boot chain has broken, and vanilla-bundle.js, which has it, is",
 "a link of that chain. Both land in a text node, so < and & are enough.",
 "Exempted by name in node/test/one-escape-helper.test.mjs."
 ],[],[]],
 
-["comment","a page hidden until Alpine starts",[],[]],
+["comment",[
+"Whether the reader can have left anything on this page. The browser's own answer",
+"(navigator.userActivation) counts the tap that opened it from another page here,",
+"so it stands only for the time before this file, where the page was drawn by then."
+],[],[]],
 
 ["comment",[
-"opts.quiet suppresses the prompt takeover for that one request: callers",
+"The form stands over the page, which stays as it is and can still be used.",
+"Where the reader has done nothing there yet, nothing can be lost, and a saved",
+"token reloads it, so that it reads again. Otherwise the page goes on with the",
+"new token (`replaced`, above), and reloading is theirs to choose."
+],[],[]],
+
+["comment","A page that never started has nothing under the form, and says so.",[],[]],
+
+["comment","Escape, over a page's own dialog",[],[]],
+
+["comment",[
+"Nothing outside a dialog the page holds open can be reached, so over one the",
+"form is a dialog of the same kind."
+],[],[]],
+
+["comment","a browser without :modal",[],[]],
+
+["comment",[
+"A page in a frame keeps its edits only while the pages around it stay: each",
+"hears the change of token (`storage`, below), and is told that it came from here."
+],[],[]],
+
+["comment","another site's page",[],[]],
+
+["comment",[
+"opts.quiet keeps the form away for that one request: callers",
 "doing optional/background work (e.g. populating a picker after the page",
 "already painted) catch the rethrow themselves instead of losing the page.",
 "",
@@ -41136,7 +41382,9 @@
 "A library file that did not load is said at any time, since part of the page",
 "is then missing. document.readyState cannot tell the two apart: it leaves",
 "'loading' before a module script runs. The notice stands above the page and",
-"replaces nothing."
+"replaces nothing. One that says a file is slow to come (`slow`, from",
+"gh-boot.js) goes when the page starts, or gives way to the failure.",
+"a page with an Alpine of its own may have started already"
 ],[],[]],
 
 ["comment","the page said so itself",[],[]],
@@ -41153,7 +41401,8 @@
 ["comment","'' where it was not stored",[],[]],
 
 ["comment",[
-"opts.title names the page the form stands in for. opts.required says the",
+"false where the reader thought better of it",
+"opts.title names the page in the form's head. opts.required says the",
 "page reads nothing without a token, so the form offers no way on without one."
 ],[],[]],
 
@@ -41400,6 +41649,11 @@
 ],[],[]],
 
 ["comment",[
+"The stack as it stands. Chrome keeps ten frames of its own accord, and a read",
+"through the library has that many before the code that asked for it."
+],[],[]],
+
+["comment",[
 "── Framed pages: the ledgers go up to the host ───────────────────────────",
 "A page the app frames (an app view, through toss-render and then a blob",
 "frame) boots its own copy of this file and keeps its own ledgers, which",
@@ -41556,7 +41810,7 @@
 "What this load waited on, for the kept days above: the wait before each",
 "moment a reader waited through, in the order they came.",
 "  first byte, page   the document's answer began, and was all in",
-"  library   dist/app.js was in, or on a page with no pre-build the last file",
+"  library   the pre-build (dist/) was in, or on a page with none the last file",
 "            it loaded before Alpine. `library` says where it came from: the",
 "            network, this browser's cache, a kept copy GitHub Pages said was",
 "            current ('checked'), or 'unknown'",
@@ -41566,13 +41820,17 @@
 "            content, or `empty` or `failed` for the message there instead;",
 "            else `painted`, the largest paint",
 "  left      the reader left or reloaded with none of those yet, or with the",
-"            view drawn and still waiting for its content",
+"            view drawn and still waiting for its content. A page that marks no",
+"            content and was not waiting is `painted`, and `open` is how long the",
+"            reader stayed",
 "A moment the browser does not report is 'unknown', last, and its wait falls",
 "into the next. A browser gives no size for a file from another site, and",
 "Safari none for one of this site's that it held in its cache.",
 "`on` is the file under way for most of the longest wait. A load whose tab",
 "was hidden before it ended is not one anybody waited for, and is left out."
 ],[],[]],
+
+["comment","A page that marks nothing was left waiting only where it had drawn nothing, or still loads.",[],[]],
 
 ["comment",[
 "for the Traffic pane (kits/traffic-openings.js)",
@@ -41866,7 +42124,8 @@
 "After STALL_MS, flip a still-pending row to a visible 'error' with the",
 "elapsed time so the stall surfaces. It's diagnostic, not fatal: the",
 "original promise stays alive, so if the load later settles the try/catch",
-"below overwrites this with the real ok/error outcome (self-healing)."
+"below overwrites this with the real ok/error outcome (self-healing).",
+"It is noted, and a page that has not started yet says that it waits."
 ],[],[]],
 
 ["comment",[
@@ -41980,6 +42239,13 @@
 ["comment",[
 "Now the fab itself. The registry dedupes it against a page that",
 "pulled it in its own chain."
+],[],[]],
+
+["comment",[
+"A page that loads Alpine itself is waited for however long its files take:",
+"Alpine started before they are in draws the page against names it does not",
+"have, and the page stays so. It is given up on once one of them has failed,",
+"or gh-auth.js says it did not start, and nothing more is on its way."
 ],[],[]],
 
 ["comment",[
@@ -48909,6 +49175,12 @@
 ["comment","The index assigns chat: keys to Claude conversation links.",[],[]],
 
 ["comment",[
+"A registry that lists a file's callers, users or mounts states from the",
+"other end the use the code map reads from the code. The code map's",
+"reference stands for both and names the registry in `also`."
+],[],[]],
+
+["comment",[
 "A folder README describes the unlinked files under it. Nobody wrote that",
 "reference, so it stays out of the links, their counts and the graph."
 ],[],[]],
@@ -50203,6 +50475,8 @@
 "stack, an arrow where they stand across. A row that reads from a step",
 "other than the one before it says so in words."
 ],[],[]],
+
+["comment","The date of a step whose counts were read on another day than the rest.",[],[]],
 
 ["comment",[
 "The steps across the top. A line over the cards runs from a step to one",
@@ -52282,7 +52556,7 @@
 "  DocGrowth.rank(data, { by })      -> rows { p, w, e, o, c, via, last, g, k },",
 "                                       most first (by reads, edits or words)",
 "  DocGrowth.kind(path)              -> what the file is, a key of KINDS",
-"  DocGrowth.groups(data)            -> the three folders with the most files, for hue",
+"  DocGrowth.groups(data)            -> the three folders with the most files at the last sample, for hue",
 "  DocGrowth.draw(canvas, data, s)   -> the points drawn, for hit testing",
 "  DocGrowth.radius(w, h, data)      -> words -> a bubble's radius on a canvas that size",
 "  DocGrowth.nearest(points, x, y)   -> the point under (x, y), or null",
@@ -52342,7 +52616,7 @@
 
 ["comment","Every file the last sample still holds, with words to show.",[],[]],
 
-["comment","The full page's hue: the three folders holding the most files.",[],[]],
+["comment","The full page's hue: the three folders holding the most files now.",[],[]],
 
 ["comment",[
 "Ink and gridlines from the canvas's own computed text colour, so the",
@@ -52355,7 +52629,9 @@
 ],[],[]],
 
 ["comment",[
-"s: { t, groups, picked, hovered, trails, mark, hue, top, titles, unread }",
+"s: { t, groups, picked, hovered, trails, mark, hue, top, titles, unread, up }",
+"`up: 'words'` places a file by its words instead of its sessions, for a host",
+"with no session counts, whose files would otherwise all lie at zero.",
 "`unread` hatches the plot above the zero band: the sample is from before",
 "the session records, so no file there has an opening to show.",
 "`titles: false` leaves the axis titles to the host, which can set them",
@@ -52401,6 +52677,8 @@
 ["comment","a surface ring keeps overlapping marks separable",[],[]],
 
 ["comment","the scale's numbers and, unless the host sets them, the axis titles",[],[]],
+
+["comment","Words run to five digits, so their title stands over the scale, not beside it.",[],[]],
 
 ["comment","direct label for the pinned file",[],[]]
 ]],
@@ -58911,23 +59189,35 @@
 ],[],[]],
 
 ["comment",[
+"Where a repository had more commits than WRITE_PAGES holds: { from, repos },",
+"the start every repository is then cut to, so all cover one span."
+],[],[]],
+
+["comment",[
 "KINDS order with counts folded in, so the row is stable as the data",
 "moves and a kind with nothing in it still reads as present."
 ],[],[]],
 
 ["comment",[
-"The span the rows actually cover. A share of an unknown window is not a",
-"share, and the cache's window is three hours in the repo the app writes",
-"to most and a month in a quiet one."
+"The two sides of the row: the records that keep the app's state, and",
+"the work on the code."
 ],[],[]],
 
 ["comment",[
-"One page of commits per estate repo, on request. The cache keeps thirty",
-"per repo, which in web-tools-private is about three hours, so the app's",
-"own writes are usually outside it: this is how the pane reaches the",
-"thing it exists to show. A repo that fails is skipped rather than",
-"taking the batch down, since a partial read is still a longer window."
+"A count, told as a guess where the kind is one. None is a count only",
+"where every repository was read for the span shown."
 ],[],[]],
+
+["comment","GitHub's merge line, without the words every one of them has.",[],[]],
+
+["comment",[
+"Every repository's commits of the last `days`, a hundred a page and",
+"WRITE_ABREAST pages at once. `until` holds the pages still while they",
+"are read. A repository that fails is named rather than taking the batch",
+"down. The pages are read past the cache: they are too large to keep."
+],[],[]],
+
+["comment","The first page alone, since most repositories have no second.",[],[]],
 
 ["comment",[
 "The mix, as the filter: each kind's count rides on the chip",
@@ -58936,18 +59226,8 @@
 ],[],[]],
 
 ["comment",[
-"The window, stated rather than assumed. The cache keeps the",
-"newest 30 commits per repo, so in a repo taking 200 a day",
-"that is three hours and in a quiet one it is a month. A",
-"share read without this is a share of an unknown span."
-],[],[]],
-
-["comment",[
-"Deeper: the cache's window is short where the app writes",
-"most, which is exactly where this pane is worth reading. One",
-"page of commits per repo, on request, merged into the same",
-"list. Not automatic: ten calls is what the activity cache",
-"exists to avoid paying on every visit."
+"The window. The cache's list opens the pane and costs no",
+"call; a number of days reads every repository for them."
 ],[],[]],
 
 ["comment",[
@@ -61409,6 +61689,11 @@
 ],[],[]],
 
 ["comment",[
+"Mark all takes every row, those under Show more too, so the last",
+"press can be taken back until another mark is made."
+],[],[]],
+
+["comment",[
 "THE NEWEST PUSH'S AGE, compact (42m, 3h, 2d; 45s and 4m 12s",
 "while fresh), and a tap on it pins a panel-tip on that pull",
 "request (pushTipToggle), from the cards already read. A",
@@ -61507,6 +61792,8 @@
 "The bands as far as the rows shown are drawn (floorReach), each with its",
 "full count (`n`)."
 ],[],[]],
+
+["comment","Cut by Show more, not by a first draw still on its way down.",[],[]],
 
 ["comment",[
 "Either source alone still draws its rows; the page says in their place",
@@ -61660,6 +61947,8 @@
 ["comment","The rows the header's sparkle counts (app/index.html, newCount).",[],[]],
 
 ["comment","A row reviewed acknowledges the headline riding under it too.",[],[]],
+
+["comment","Every row at once, with the keys this press adds kept for Undo.",[],[]],
 
 ["comment",[
 "Acknowledge lines: shown at once, then written; a failed write puts",
@@ -66277,6 +66566,11 @@
 "The base64 halves are gh-api.js's (GH.toBase64url, GH.decodeBytes), which",
 "every page boots first: decodeBytes reads either alphabet, padded or not,",
 "with any whitespace."
+],[],[]],
+
+["comment",[
+"A link cut short on its way fails here, and Chrome's word for that is",
+"\"Failed to fetch\", though nothing was fetched."
 ],[],[]]
 ]],
 ["lib/kits/headlines.js",[
@@ -66962,10 +67256,17 @@
 "                 //   included (the Schema view's arrows open the tree and the table)",
 "    schemaPanel, // false keeps Schema a view of its own beside a filled tree, for a",
 "                 //   host whose own switch reaches it (the session page's Record tab)",
+"    stored,      // true for a value that is not a file, such as a localStorage key: the",
+"                 //   panel names no file, Schema states no size (the host's list has the",
+"                 //   size stored, key included), and a number that is a time in",
+"                 //   milliseconds shows its date. On a phone, and for a value with nothing",
+"                 //   nested, the panel waits for a picked row and Schema is a tab.",
 "  }) -> { destroy, setView, focusChunk, updateSearch, copy, profile }"
 ],[],[]],
 
 ["comment","vanilla-bundle.js, as is copy.text",[],[]],
+
+["comment","A number read as a time in milliseconds, from 2001 to 2099, as its date.",[],[]],
 
 ["comment","How long ago a dated value was, blank for any other text and for a date to come.",[],[]],
 
@@ -67130,6 +67431,8 @@
 "A list or an object as indented JSON, cut at JSON_CAP characters with a",
 "label saying so, since a multi-megabyte file would stall the pane."
 ],[],[]],
+
+["comment","the splitter's own display outranks the hidden class",[],[]],
 
 ["comment",[
 "the rows a drawing of the tree has come to, past ROW_CAP counted and not drawn",
@@ -74864,8 +75167,8 @@
 "",
 "The record is { reviewed: { \"<key>\": \"<UTC ISO>\" } }. A write adds to a fresh",
 "read under that read's sha, and reads again if another write landed between",
-"the two, so two devices that each mark a different row keep both. Keys are",
-"never removed from it.",
+"the two, so two devices that each mark a different row keep both. Keys leave",
+"it only by `remove`, the Undo of a Mark all reviewed.",
 "",
 "No DOM, no Alpine. Attaches window.NewMaterial, loaded via",
 "gh.load('kits/new-material.js')."
@@ -75026,6 +75329,11 @@
 ["comment",[
 "One file: own (one target), shared (several), or none (no page reaches",
 "it, such as a doc or a test). A page file reaches itself."
+],[],[]],
+
+["comment",[
+"The key the app opens for each key an address may still write, as",
+"LinkRoute.viewKey has it (page-reach.test.mjs holds the two together)."
 ],[],[]],
 
 ["comment",[
@@ -75239,6 +75547,8 @@
 "  PageThumbs.pathOf(repo, path, query) -> where a page's shot is kept",
 "  PageThumbs.src(path)                 -> Promise of it as a data URL, '' for none",
 "  PageThumbs.whenShown(el, fn)         -> runs fn once el is on screen",
+"  PageThumbs.FACE                      -> what a card with no picture says, and its icon:",
+"                                          loading, token, failed or none",
 "",
 "Attaches to window.PageThumbs."
 ],[],[]],
@@ -75262,7 +75572,9 @@
 ["comment",[
 "A gallery behind x-show never intersects, so a hidden one reads nothing until it is",
 "opened."
-],[],[]]
+],[],[]],
+
+["comment","Why a card has no picture, so a wait or a failure never reads as an absence.",[],[]]
 ]],
 ["lib/kits/panel-tip.js",[
 ["header",[
@@ -80431,6 +80743,8 @@
 "  titleField which field is the card's headline. Defaults to the first",
 "             non-numeric column, since that is nearly always the name of the",
 "             thing: `vendor`, `agency`, `path`, `title`.",
+"  titleFields the fields that can name a record, best first: each slide is",
+"             headed by the first one it fills. `titleField` alone is a list of one.",
 "  describe   (field) => string | null, an optional per-column note rendered",
 "             under its label. The hook exists because SOME hosts know what",
 "             their columns mean (budget-drs carries a column dictionary at",
@@ -80512,6 +80826,8 @@
 "URL in one cell is all it takes, so nothing here may set its own width."
 ],[],[]],
 
+["comment","A web address opens, as it does in the grid; every other value copies on a tap.",[],[]],
+
 ["comment",[
 "Mono and tabular for a number, but NOT right-aligned. Right alignment",
 "earns its keep in a table, where a column of numbers stacks and the",
@@ -80528,9 +80844,11 @@
 "is mostly blank on any given row, and printing every blank turns the one",
 "format that was supposed to make a wide record readable into ninety lines",
 "of nothing. Hiding them silently is the other failure: the reader cannot",
-"tell a field that is empty from a field the format dropped. So they are",
-"collapsed, COUNTED, and one tap away."
+"tell a field that is empty from a field the format dropped. So their names",
+"close the slide in one run of text."
 ],[],[]],
+
+["comment","The field in the headline is not said again: its name and note stand by it.",[],[]],
 
 ["comment",[
 "Copy the record the reader is ON, which is the one thing the deck's own",
@@ -88608,6 +88926,8 @@
 "pattern in markup\"); nothing at runtime reads them."
 ],["data/ui-units/codebook.md"],[]],
 
+["comment","Where the answer goes; a tap puts it in the Send to box above.",[],[]],
+
 ["comment","A run errand's script, whole: what you are about to run.",[],[]],
 
 ["comment",[
@@ -88681,6 +89001,8 @@
 
 ["comment","One closed since the listing is a 404, and gone; one that would not load is said.",[],[]],
 
+["comment","The one a link opened, then the longest waiting; an undated one last.",[],[]],
+
 ["comment",[
 "A read opened by its own link is previewed on arrival: nothing is",
 "sent back until OK, and reading your own repo is the preview."
@@ -88692,7 +89014,7 @@
 "and a reload would reopen what you had just dismissed."
 ],[],[]],
 
-["comment","What the badge says: the read, the run method, or `note` for the plain case.",[],[]],
+["comment","What the badge says: the read or the run method. One done by hand has neither.",[],[]],
 
 ["comment",[
 "The errand whose card shows: the tab picked by hand, else the one a",
@@ -92610,7 +92932,7 @@
 "    rows,          // [{}], raw record array",
 "    columns,       // optional [{ field, title, ... }]",
 "    name,          // file name for titles & downloads",
-"    opts,          // optional { filter, onWorkbench, ... }",
+"    opts,          // optional { filter, onWorkbench, filtersFrom, ... }",
 "  }) -> { destroy, setView, dock(on), fit(width), place(field, zone),",
 "          remove(field, zone), state(), ... }",
 "  window.TabularExplorer.PivotFields  -> the pivot pane's pure field state"
@@ -92673,6 +92995,11 @@
 ],[],[]],
 
 ["comment","drag-splitter.js styles its handle unlayered, so a wrapper hides it.",[],[]],
+
+["comment",[
+"`filtersFrom`: a table with fewer rows opens without the filter boxes,",
+"which Show header filters in Options brings back."
+],[],[]],
 
 ["comment",[
 "A value tapped in Columns stands in its header box and matches whole;",
@@ -94521,7 +94848,8 @@
 
 ["comment",[
 "A leaf's label as the lines it draws: whole where it fits or no break",
-"helps, else broken at the last opts.breakAt that leaves both parts whole, or at",
+"helps, else on up to `max` lines broken at opts.breakAt where every part",
+"fits, else broken at the last opts.breakAt that leaves both parts whole, or at",
 "the first with the second line cut."
 ],[],[]],
 
@@ -94537,7 +94865,11 @@
 "surfaces instead of flat fields; hue (the identity channel) unchanged"
 ],[],[]],
 
+["comment","A band with room for it carries its own size, `note`, at its corner.",[],[]],
+
 ["comment","labels: centered pair on big tiles, corner label on small ones",[],[]],
+
+["comment","A tile with room for two lines alone gives both to a broken name.",[],[]],
 
 ["comment",[
 "Cross-zoom between two rendered scenes. `r` is the anchor rect: for 'in'",
@@ -95060,8 +95392,9 @@
 "kits/usage-readings.js — every session's usage extract folded into five",
 "readings of where token spending goes, for the app's Usage tab.",
 "",
-"  UsageReadings.fold(extracts, { now }) -> { now, sessions, spend, calls,",
+"  UsageReadings.fold(extracts, { now, since }) -> { now, sessions, spend, calls,",
 "      reloads, continue, compactions }",
+"  UsageReadings.since(extract, t)           its turns that ran at `t` or later, or null",
 "  UsageReadings.session(extract, now)       one session's part of each",
 "  UsageReadings.breakEven(before, typical)  the calls a typical compaction",
 "      of that context needs to pay for itself, or null",
@@ -95077,11 +95410,14 @@
 "               (cache reads, and the little input no cache held), idle",
 "               re-loads (what the steps that re-wrote a lapsed context",
 "               wrote), other cache writes, output. The same per session.",
+"               `earlier` is the part from turns begun before `since`.",
 "  calls        model calls per owner prompt, in bins of 1, 2-3, 4-7 and",
 "               doubling to 64 and over, as shares of prompts and of calls.",
 "  reloads      idle re-loads by what ended the idle gap, in the dollars",
 "               they wrote. An extract from before `idle_reloads` counts its",
 "               re-loads as `unlisted`, so the rows add up to spend's.",
+"               A re-load is told by what the call wrote (session-usage.js),",
+"               so a few follow a gap under an hour.",
 "  continue     what the next message to each session costs at `now`: its",
 "               context at the cache-read price, or at the one-hour write",
 "               price once its last step is over an hour old. `cold` is the",
@@ -95123,6 +95459,19 @@
 "itself, for the typical compaction: the middle one's fixed cost (its",
 "summary's output and its first write), context afterwards and read price."
 ],[],[]],
+
+["comment",[
+"An extract cut to the turns still running at `t` or begun after it, or null",
+"where nothing did. An extract times no step but the last and the re-loads,",
+"so a turn (a prompt with its steps, or the steps of a session with no",
+"prompt) counts whole, by the last time known in it. Its re-loads go with it,",
+"so Spend and Re-loads count the same ones. `earlier` holds the kept turns",
+"that began before `t`: what the period counts from before its start."
+],[],[]],
+
+["comment","The prompt a re-load came under: the latest sent by then, or the first.",[],[]],
+
+["comment","A day alone cannot place a session begun on the day the period starts.",[],[]],
 
 ["comment","Calls per prompt.",[],[]],
 
@@ -103876,7 +104225,9 @@
 
 ["comment","The registered paths .gitattributes holds write-once: the records.",[],[]],
 
-["comment","The tracked files under docs/ the registry leaves out, as their extensions.",[],[]]
+["comment","The tracked files under docs/ the registry leaves out, as their extensions.",[],[]],
+
+["comment","A record is not expected to be pointed at, so it is counted and not marked.",[],[]]
 ]],
 ["node/build/dropped-reads.mjs",[
 ["header",[
@@ -103891,12 +104242,15 @@
 "",
 "A READ is a call that asks GitHub: a method of the client (gh.get, gh.req),",
 "a fetch, a function named read, fetch or scan, or a waited-for call that is",
-"handed a client or a token. A library file (gh.load) is not one.",
+"handed a client or a token, or a wait on a function of the same file that does",
+"one of these. A library file (gh.load) is not one.",
 "",
 "A CATCH is a try's catch, .catch(fn) or .then(ok, fn). It keeps the failure",
 "when it throws, notes it (window.__note), tests it for a 404, or puts the",
 "error where it can be seen: in an assignment, a returned value or a call's",
-"arguments. `void e`, a bare `e` and console.log(e) put it nowhere."
+"arguments. `void e`, a bare `e` and console.log(e) put it nowhere. An answer",
+"whose `ok` picks between it and nothing (r.ok ? await r.json() : []) drops a",
+"refusal the same way."
 ],["docs/dropped-reads.csv"],[]],
 
 ["comment",[
@@ -103907,6 +104261,13 @@
 ["comment","Whether a read's failure can leave `node`: one an inner catch keeps cannot.",[],[]],
 
 ["comment","Whether the caught error gets anywhere (A CATCH, above).",[],[]],
+
+["comment",[
+"The file's own functions that read and let the failure out: a wait on one of them,",
+"by its name or on `this`, is a read too, as this.json(path) is in a page."
+],[],[]],
+
+["comment","An answer's `ok` that picks between it and nothing: a refusal then reads as empty.",[],[]],
 
 ["comment","[{ line, text }] of each dropped read in a file's source.",[],[]],
 
@@ -104380,6 +104741,11 @@
 ],[],[]],
 
 ["comment","Generated by node/build/pages-index.mjs — do not edit by hand. Regenerate: npm run pages-index",[],[]],
+
+["comment",[
+"Outside what is hidden until Alpine starts, and taken away by init(): the page",
+"is loading, or did not start."
+],[],[]],
 
 ["comment",[
 "The page's standard walkthrough, for look links (#walkthrough=tour) and",
@@ -108728,6 +109094,16 @@
 "State opens a file by its caret: KEY names it (default sessions)."
 ],[],[]]
 ]],
+["node/render/scenarios/alpine-errors-kept.mjs",[
+["header",[
+"What an Alpine expression or a tap handler throws is in the page's record with its own",
+"words (lib/alpine-bundle.js, crossOrigin). Only a real browser can hold this: it is the",
+"browser that gives the page \"Script error.\" in place of an error from another site's",
+"script.",
+"",
+"test:browser: pages/approve.html"
+],[],[]]
+]],
 ["node/render/scenarios/annotate-caret-wrap.mjs",[
 ["header",[
 "The caret must not break the word it sits inside. A caret splits its word",
@@ -112767,6 +113143,15 @@
 "    --script node/render/scenarios/inspection-picture.mjs"
 ],[],[]]
 ]],
+["node/render/scenarios/late-file.mjs",[
+["header",[
+"A page whose own file comes late says what it waits for and is drawn when the file is",
+"in (lib/gh-boot.js). The floor button used to start Alpine after 13.5 seconds, and the",
+"page was then blank for good.",
+"",
+"test:browser: pages/links.html --width 390"
+],[],[]]
+]],
 ["node/render/scenarios/links-carry-no-script.mjs",[
 ["header",[
 "Opens each page that draws a payload from its address with one written to run a",
@@ -113788,8 +114173,7 @@
 ["header",[
 "screenshot.mjs interaction scenario: the PROJECT VIEW's App tab, which a",
 "workspace that declares a `landing` page gains: that page whole in a frame",
-"(app/index.html, projectLandingUrl), opened by the App button beside the",
-"project name, under a mark drawn as the project's `icon` SVG.",
+"(app/index.html, projectLandingUrl), opened from the App tab, under a mark drawn as the project's `icon` SVG.",
 "",
 "  node node/render/screenshot.mjs app/index.html \\",
 "    --script node/render/scenarios/project-app.mjs \\",
@@ -115434,6 +115818,22 @@
 "",
 "test:browser: app/index.html --width 390 --height 844 --touch"
 ],[],[]]
+]],
+["node/render/scenarios/token-form-keeps-edits.mjs",[
+["header",[
+"A refused save puts the token form over the page and leaves what was typed there",
+"(lib/gh-auth.js). Only a real browser can hold this: whether the reader has touched the",
+"page is the browser's to say, and so is what can be reached under a dialog the page",
+"holds open.",
+"",
+"test:browser: pages/shorter.html --width 390 --height 844 --touch"
+],[],[]],
+
+["comment","a key pressed on the page, which a filled field alone is not",[],[]],
+
+["comment","Over a dialog the page holds open, nothing outside which can be reached.",[],[]],
+
+["comment","A page nobody has touched reads again with the new token.",[],[]]
 ]],
 ["node/render/scenarios/token-usage-view.mjs",[
 ["header",[
@@ -126435,7 +126835,9 @@
 "── A list whose file cannot be read ─────────────────────────────────────────",
 "The reader would see the Lists view with one list gone and nothing said, which",
 "is how a list somebody deleted looks."
-],[],[]]
+],[],[]],
+
+["comment","the messages of the cases before, which name lists too",[],[]]
 ]],
 ["node/test/estate-deck-subject.test.mjs",[
 ["header",[
@@ -127680,7 +128082,9 @@
 
 ["comment","The chips say where the rest are, which is the reader's cue to widen.",[],[]],
 
-["comment","The bar names the other panes' matches, each a tap away, and not its own.",[],[]]
+["comment","The bar names the other panes' matches, each a tap away, and not its own.",[],[]],
+
+["comment","One repository past what a read takes: every one is cut to its start.",[],[]]
 ]],
 ["node/test/estate-parts.test.mjs",[
 ["header",[
@@ -129804,6 +130208,8 @@
 "button. It takes turns with the sidebar on a phone, its header is the",
 "handle that sets its height, and the launcher stands on its top edge."
 ],[],[]],
+
+["comment","anything that places it again",[],[]],
 
 ["comment",[
 "Every unit marked new, as the app's retired newMark answered while a",
@@ -134192,6 +134598,19 @@
 "handler, or a handler that declines, keeps the takeover."
 ],[],[]],
 
+["comment",[
+"── The form stands over the page ───────────────────────────────────────────",
+"It took the page's place, and a refused save threw away every edit on it."
+],[],[]],
+
+["comment","A page the reader has typed on, unless `idle`, whose client holds the old token.",[],[]],
+
+["comment","as after a tapped link",[],[]],
+
+["comment","the token itself",[],[]],
+
+["comment","as the frame's form leaves it",[],[]],
+
 ["comment","── A page that did not start ───────────────────────────────────────────────",[],[]],
 
 ["comment","as it is once a module script awaits anything",[],[]],
@@ -134283,7 +134702,16 @@
 ["comment",[
 "The second layer: pages that publish no __pageBoot (all of them, today)",
 "are protected by the in-flight tally gh-api.js keeps on the GH class."
-],[],[]]
+],[],[]],
+
+["comment",[
+"A page whose file came after the allowance was drawn against names that did not",
+"exist, and stayed so (links.html, one file 16 s late)."
+],[],[]],
+
+["comment","dictate.html takes the library whole, and then waits for Markdown.",[],[]],
+
+["comment","its own, in the end",[],[]]
 ]],
 ["node/test/gh-graphql-partial.test.mjs",[
 ["header",[
@@ -135047,6 +135475,8 @@
 
 ["comment","own way: a table of names, held against the code that opens the databases",[],[]],
 
+["comment","own way: a table inside the component, held against the files it names",[],[]],
+
 ["comment",[
 "Measured on github.com on 2026-10-15: its policy refuses the reader, and the",
 "list beneath the reason still said \"localStorage none\", a claim about storage",
@@ -135399,6 +135829,16 @@
 "Replaces the tracker outright. Appending would let one test's tasks inflate",
 "the next test's counts, which is the failure mode a shared fixture invites."
 ],[],[]],
+
+["comment",[
+"── what could not be read ──────────────────────────────────────────────────",
+"\"Clear\" says no live branch touches a file, so it is said only where every",
+"branch was looked at."
+],[],[]],
+
+["comment","A bare origin with main and a branch that changes a.txt, and a clone of it.",[],[]],
+
+["comment","One that fetches every branch finds the change, and is clear on the rest.",[],[]],
 
 ["comment",[
 "The regression this guards: reading a fixed window back from the tip runs",
@@ -135873,15 +136313,23 @@
 
 ["comment","Another browser, on a page that is not the app: a file of its own, with its own failure alone.",[],[]],
 
+["comment","Alpine throws what an expression did wrong, with the expression on it.",[],[]],
+
 ["comment","own way: the caller's own read between the failure and its note, on the faked clock",[],[]],
 
 ["comment","gh-boot ran as this window opened: on a page it runs once the library is in.",[],[]],
 
 ["comment","What WebKit reports of a file of this site it held, and any browser of one from another.",[],[]],
 
+["comment","A pre-build of one page, and a package's own dist/, which is none of ours.",[],[]],
+
 ["comment","A page with no pre-build: the files it loaded, one by one.",[],[]],
 
 ["comment","Drawn, and still without its content.",[],[]],
+
+["comment","The page as the reader leaves it, eight seconds in.",[],[]],
+
+["comment","Blank until Alpine starts, whatever was painted before.",[],[]],
 
 ["comment","What a page says of its opening view, `ms` after it was asked for.",[],[]],
 
@@ -136293,6 +136741,10 @@
 ["comment","── With a token: the declaration read, drawn and linked ───────────────────",[],[]],
 
 ["comment","The set is kept once per page, so this component starts from its own copy.",[],[]],
+
+["comment","The strip has a track too; the last one is the full screen deck's.",[],[]],
+
+["comment","The link on a full screen card closes the cards, then opens the other diagram.",[],[]],
 
 ["comment","── A diagram with a series: the overview, its decks and the lanes ─────────",[],[]],
 
@@ -137817,6 +138269,10 @@
 ["comment","An item with a box of its own picks it; one with an address goes there.",[],[]],
 
 ["comment","The head of a tab's tiles, a tile under it, and the one the search keeps.",[],[]],
+
+["comment","A view outside the Map has a tile too, so the tiles add to the gallery.",[],[]],
+
+["comment","Its tone is its own, and the legend counts every tile once.",[],[]],
 
 ["comment","An address the app could not reach in place is loaded outright.",[],[]]
 ]],
@@ -140636,6 +141092,13 @@
 ["comment",[
 "Fixed cases exercise version ancestry, handoff honesty and resource limits.",
 "The information model's own schema is deliberately outside this check."
+],[],[]]
+]],
+["node/test/page-index.test.mjs",[
+["header",[
+"pages/index.html, the cards of node/build/pages-index.mjs: what a card with no picture",
+"says of itself, how often a picture that failed is asked for, what the source button",
+"does with an answer that is not the source, and a search that finds nothing here."
 ],[],[]]
 ]],
 ["node/test/page-loads.mjs",[
@@ -143963,11 +144426,34 @@
 
 ["comment","A converted store with a remote, and the repository its documents are in.",[],[]],
 
+["comment",[
+"Runs `f` with a git that first runs the shell lines `before` (gitWith), and",
+"with this environment and standard input."
+],[],[]],
+
 ["comment","the line that names no document decides none",[],[]],
 
 ["comment","A line forged onto the new draft under the old grant does not stand either.",[],[]],
 
 ["comment","The same session holding its draft again replaces its own.",[],[]],
+
+["comment","The log is read by itself where a decision is added to it.",[],[]],
+
+["comment","A document main has, unread, is no new document.",[],[]],
+
+["comment","A store of propositions as given: { number: [its documents] }.",[],[]],
+
+["comment","A second draft goes over the first, applied and not committed yet.",[],[]],
+
+["comment","The same document held again under it is its next draft, as before.",[],[]],
+
+["comment","The same of drafts under review: the second is refused, and its report kept.",[],[]],
+
+["comment","A pull does not write over what only the file here holds.",[],[]],
+
+["comment","A draft that was never committed stays here.",[],[]],
+
+["comment","With main's text taken in, whether merged or copied, it is the one edit.",[],[]],
 
 ["comment",[
 "Two held edits in one block, on different lines of it. The two cases are",
@@ -144582,7 +145068,7 @@
 "",
 "  - a bare array of records needs no configuration, and a RAGGED one still",
 "    shows every field, which is the failure a first-row read would have;",
-"  - empty fields are collapsed and COUNTED rather than dropped, since a",
+"  - empty fields are NAMED at the foot rather than dropped, since a",
 "    90-column fact table is mostly blank on any row and a reader cannot tell",
 "    a blank field from a field the format lost;",
 "  - zero is not empty;",
@@ -144610,6 +145096,8 @@
 ],[],[]],
 
 ["comment","An explicit titleField outranks the heuristic for a host that knows.",[],[]],
+
+["comment","Several naming fields: each record takes the first it fills.",[],[]],
 
 ["comment",[
 "A Tabulator stand-in at exactly the depth the adapter uses it. The point",
@@ -146795,6 +147283,7 @@
 "",
 "  scratchRepo({ files, origin: true })         and a bare origin, main pushed to it",
 "  scratchRepo({ files, at: path.join(dir, 'acme/widget') })   where it goes",
+"  gitWith('...')                               a git that fails or races on cue",
 "",
 "GIT_ENV is the environment for a script under test that runs git itself. It",
 "holds a name to commit under and leaves out the machine's git settings and any",
@@ -146812,6 +147301,13 @@
 ["comment","The path is the real one, so it equals what a script prints for its folder.",[],[]],
 
 ["comment","Write files into a folder: text, bytes, or an object as JSON. null removes one.",[],[]],
+
+["comment",[
+"GIT_ENV with a `git` first on the PATH that runs the shell lines `before`, then",
+"the real one, which they can call as \"$GIT\": a command that fails, or another",
+"writer who lands a commit just as the script pushes.",
+"  gitWith('case \" $* \" in *\" archive \"*) echo \"fatal: no answer\" >&2; exit 128;; esac')"
+],[],[]],
 
 ["comment",[
 "A repository with these files is built once and copied for each case after the",
@@ -147009,8 +147505,10 @@
 
 ["comment","The page over that GitHub, opened new as on a reload, and what it shows.",[],[]],
 
+["comment","the slide begins past the window's edge",[],[]],
+
 ["comment",[
-"lib/gh-auth.js puts its token form in place of the page at a refusal, unless",
+"lib/gh-auth.js puts its token form over the page at a refusal, unless",
 "the read is quiet."
 ],[],[]],
 
@@ -147703,7 +148201,11 @@
 
 ["comment","A transcript shorter than what was read is a different file: start over.",[],[]],
 
-["comment","A folder that is a number, which main() cannot read past.",[],[]]
+["comment","A folder that is a number, which main() cannot read past.",[],[]],
+
+["comment","The session's first call, and its first wording in a proposition with old decisions.",[],[]],
+
+["comment","Its own decision under a grant is no news; the owner's beside it is.",[],[]]
 ]],
 ["node/test/session-dispatch.test.mjs",[
 ["header",[
@@ -150544,11 +151046,21 @@
 "no project falls through to the landing instead of opening an empty pane."
 ],[],[]],
 
-["comment","The App button opens the landing at its front, unless the app takes the window.",[],[]],
+["comment","The App tab opens the landing at its front, unless the app takes the window.",[],[]],
 
 ["comment","The docs tree, and the reader beside it.",[],[]],
 
-["comment","No outpost and no landing: neither control. No pages: the tab stays, disabled.",[],[]],
+["comment",[
+"No outpost, no landing and no pages: none of the three tabs, and an address",
+"that names Pages draws the Overview."
+],[],[]],
+
+["comment",[
+"Where the catalog names one route of the app for the project, the App tab opens",
+"that, and Pages, which would hold the same one door, is not shown."
+],[],[]],
+
+["comment","An address that names that hidden Pages draws the Overview too, with its tab lit.",[],[]],
 
 ["comment",[
 "The estate's nested rows and the repo sidebar's section are written twice",
@@ -150682,7 +151194,10 @@
 
 ["comment","2. Each tab opens its pane.",[],[]],
 
-["comment","3. The file browser is on the browsed ref.",[],[]],
+["comment",[
+"3. Pages, Files and Atlas open the views the sidebar opens; an old ?tab=",
+"address still draws its pane, and the file browser is on the browsed ref."
+],[],[]],
 
 ["comment",[
 "4. The README has !max-w-none (reading column house style).",
@@ -153515,6 +154030,8 @@
 ["comment","── The write, against a bare repository ────────────────────────────────────",[],[]],
 
 ["comment","The earlier holder takes the role back only with the override: the log keeps both tenures.",[],[]],
+
+["comment","With no list of roles to read, it does not say that no role has the title.",[],[]],
 
 ["comment","While the take holds the text it read, another writer adds a key to main.",[],[]],
 
@@ -157919,6 +158436,14 @@
 
 ["comment","deleted, not yet staged",[],[]]
 ]],
+["node/test/unopened-records.test.mjs",[
+["header",[
+"A page of one record whose read fails: the call, the inquiry and the research",
+"write-up each say so in the record's place, and hand the failure to the page's own",
+"record (gh-boot.js, __note), since the job their read runs in ends as done. An",
+"address that names nothing is no failure. session-brief-unread.test.mjs has the session."
+],[],[]]
+]],
 ["node/test/untracked-carriers.test.mjs",[
 ["header",[
 "untracked-carriers.test.mjs — the third sighting of a snag that had already",
@@ -158489,6 +159014,8 @@
 
 ["comment","Reports in the shapes the critic has returned them (a tend pass, 2026-11-19).",[],[]],
 
+["comment","Cut off after the heading, or saying it could not read: nothing was checked.",[],[]],
+
 ["comment","A store whose main holds `held` in doc-releases/.",[],[]],
 
 ["comment","An active held release on the same document, and a closed one, which holds nothing.",[],[]],
@@ -158547,7 +159074,20 @@
 ["comment",[
 "The main checkout sits beside the store; its worktrees sit in a scratch",
 "folder elsewhere, so a worktree's siblings are only other worktrees."
-],[],[]]
+],[],[]],
+
+["comment",[
+"A git under which another writer lands `files` on the store's main at the",
+"script's first push, so that push loses."
+],[],[]],
+
+["comment","Closed again, with the answer read, it moves with the call.",[],[]],
+
+["comment","The same for a call that `add --replaces` closes.",[],[]],
+
+["comment","A folder that is not there yet is empty, and the first call makes it.",[],[]],
+
+["comment","Filed again from its own closed JSON, it is an open call under its own id.",[],[]]
 ]],
 ["node/test/user-call-tree.test.mjs",[
 ["header",[
@@ -162372,10 +162912,10 @@
 ["node/ui-units-surfaces.mjs",[
 ["header",[
 "Shell surfaces no route declares, as UI units: the dock, a row of the DOCKS",
-"table in app/index.html, and the FAB floor panel's Recent tab, a tab of the",
-"panel in lib/alpineComponents/fab.js. node/ui-units.mjs adds them to",
+"table in app/index.html, and the FAB floor panel's New tab (its unit id keeps",
+"`recent`, the tab's name until 2026-12), drawn by lib/kits/fab-new.js. node/ui-units.mjs adds them to",
 "units.csv, and node/test/ui-units-coverage.test.mjs admits them without an",
-"address, since neither has one of its own."
+"address, since neither is a view."
 ],[],[]]
 ]],
 ["node/ui-units.mjs",[
@@ -169166,7 +169706,7 @@
 "Gapminder-style animated bubble chart of a repo's markdown over time: every",
 "file is a bubble whose area is its words, x is the commits that changed it to date and y is",
 "the sessions that opened it to date, so the cloud drifts right as files are",
-"edited and up as they are read. Data comes from python/doc-growth.py as one",
+"edited and up as they are read. Without the session counts y is its words. Data comes from python/doc-growth.py as one",
 "JSON payload and python/doc-reads.py as the session counts; see",
 "docs/doc-growth.md.",
 "",
@@ -169177,13 +169717,23 @@
 "table view and the always-on tooltip are it."
 ],["docs/doc-growth.md"],[]],
 
-["comment","legend: three hue slots, everything else recessive",[],[]],
+["comment","The size key: rings at the sizes the chart draws.",[],[]],
+
+["comment",[
+"legend: three hue slots, everything else recessive, each with its",
+"files at the date in view"
+],[],[]],
 
 ["comment","table view: the relief the light-mode contrast warn obliges",[],[]],
 
 ["comment",[
 "The chart and its arithmetic are kits/doc-growth.js, which the Map's Docs →",
 "Growth tab draws with too; this page holds the state and the controls."
+],[],[]],
+
+["comment",[
+"The folders with the most files now first; one with none now keeps its",
+"place at the end, since the play sweeps through the dates it had some."
 ],[],[]],
 
 ["comment",[
@@ -169216,7 +169766,7 @@
 ["comment",[
 "The session counts the y axis reads: `?reads=owner/repo[@ref]:path`, else",
 "the private registry's at main, through the viewer's stored token. Any",
-"failure is null, and every file sits at zero up the chart."
+"failure is null, and the chart's height is the files' words."
 ],[],[]],
 
 ["comment",[
@@ -184619,7 +185169,10 @@
 "      (acts on the owner's decision in the Props view, a decision under a",
 "      grant, or every edit on the owner's quoted words; refuses otherwise.",
 "      A document docs/doc-versions.csv lists gets its next version there)",
-"    doc-hold.py close <id> <decision> [note] [--by AGENT] [--store D]",
+"    doc-hold.py close <id> <decision> [note] [--by AGENT] [--all] [--store D]",
+"      (a decision is released, applied or approved, or discarded, withdrawn,",
+"      replaced, closed or dropped. --all closes a release of which the owner",
+"      left an edit undecided)",
 "      (a released proposition's landing can change lines beside other held",
 "      edits: those are moved onto main's new text in the same commit)",
 "    doc-hold.py refit <id> [--store D]",
@@ -184675,6 +185228,8 @@
 
 ["docstring","Return (repo, ref, path) from `owner/repo[@ref]:path[#item]`, or None.",[],[]],
 
+["docstring","(repo, path) of the document a record is on, whatever branch it names, or None.",[],[]],
+
 ["docstring","Ids of other active (`held`) releases targeting the same `(repo, path)`.",[],[]],
 
 ["docstring",[
@@ -184727,22 +185282,16 @@
 
 ["docstring","Prefer `origin/<ref>` when present so base comparisons reflect main.",[],[]],
 
-["docstring","Validate a doc hold (`doc-release/1` or `doc-hold/1`); return a list of error strings.",[],[]],
-
-["docstring","`{name: (mode, type, sha)}` of one tree object, read without its blobs.",[],[]],
-
 ["docstring",[
-"A new tree: `tree` with each `{path: blob_sha}` in `files` set, and each",
-"path whose blob is None removed (a folder left empty goes with it).",
-"It reads and writes tree objects only, along the paths it changes, so a",
-"`--filter=blob:none` clone fetches no blob (write-tree on a full index",
-"would check, and lazily fetch, every blob in the tree)."
+"Bring a checkout's origin/main up to date before a document is read from",
+"it, or say on stderr that it is read as last fetched."
 ],[],[]],
 
+["docstring","Validate a doc hold (`doc-release/1` or `doc-hold/1`); return a list of error strings.",[],[]],
+
 ["docstring",[
-"`{name: text}` for files directly in `folder` at `ref`. It archives the",
-"folder's own tree object (`ref:folder`), so only that folder's blobs are",
-"fetched on a partial clone. `{}` when the folder is absent."
+"`{name: text}` for files directly in `folder` at `ref`, `{}` when the",
+"folder is absent; exits when it could not be read (UC.read_at)."
 ],[],[]],
 
 ["docstring",[
@@ -184754,7 +185303,9 @@
 
 ["docstring",[
 "({n: record}, ids, {n: decision rows}) of the store's propositions, or",
-"None before the conversion, which is when ids.json is not there."
+"None before the conversion, which is when ids.json is not there. A file",
+"that is not JSON exits, named; with `broken`, a dict, it is left out and",
+"put there with the reason, for a command that only lists."
 ],[],[]],
 
 ["docstring",[
@@ -184764,8 +185315,6 @@
 "first, in the same shapes, and the old folders hold only closed records."
 ],[],[]],
 
-["comment","what reads see; transact pins it to one commit",[],[]],
-
 ["comment",[
 "The matter store (matters.py): .web-tools.json \"matters\" on main,",
 "else matters/ beside the hold folder."
@@ -184773,7 +185322,11 @@
 
 ["docstring","Where drafts under review are committed: doc-drafts/ beside the store.",[],[]],
 
-["docstring","(props, ids, logs) at `ref`, or None before the conversion.",[],[]],
+["docstring",[
+"(props, ids, logs) at `ref`, or None before the conversion. A file",
+"that is not JSON is named on stderr and left out, so it hides no other;",
+"nothing is written until it is put right (prop_files)."
+],[],[]],
 
 ["docstring",[
 "The hold records `ref` names, any status: a proposition's documents",
@@ -184789,15 +185342,8 @@
 
 ["docstring",[
 "{repo path: text} for propositions, and ids.json, to write; exits",
-"on a record that does not validate."
-],[],[]],
-
-["docstring",[
-"Commit and push what `build()` returns, (files, message, result),",
-"and return the result. Each attempt pins `ref` to one commit, builds",
-"from it and pushes onto it, so a rejected push is built again from",
-"what the other session wrote: a new number is counted again, and a",
-"change to the same proposition is kept."
+"on a record that does not validate, and where one on main could not be",
+"read: a new number could be that one's."
 ],[],[]],
 
 ["docstring",[
@@ -184807,8 +185353,6 @@
 "proposition with this one changed, returns others to write with it.",
 "Returns (path, the record)."
 ],[],[]],
-
-["comment","rev-parse resolves the path through tree objects alone: no blob fetch.",[],[]],
 
 ["docstring","The folder holding `<rid>.json`, else the folder new holds go to.",[],[]],
 
@@ -184831,12 +185375,9 @@
 
 ["docstring","Commit `{repo path: text}` onto origin/main and push it.",[],[]],
 
-["docstring",[
-"Commit `{repo path: text}` (None removes) onto `tip` and push it to",
-"main; whether the push was taken."
-],[],[]],
-
 ["comment","the old name, for callers that load the script by it",[],[]],
+
+["comment","The verdicts that settle an edit: the rest, `open` among them, leave it held.",[],[]],
 
 ["docstring","Words for a trailer's quotation: one line, no double quotes.",[],[]],
 
@@ -184851,7 +185392,8 @@
 "owner wrote in the Props view (an `answer` and no `decision`; its `by` is",
 "the owner's GitHub login), or one a delegate wrote under a grant that covers it. Returns the per-edit",
 "decisions (None: every edit) and the words for the commit trailer; exits",
-"when neither exists."
+"when neither exists. The note the owner typed beside a decision is printed",
+"and left out of the trailer: a commit is as public as its repository."
 ],[],[]],
 
 ["docstring","Exact substring spans, else whitespace-normalized spans (matching CallAnswer.spans).",[],[]],
@@ -184868,6 +185410,28 @@
 ],[],[]],
 
 ["docstring",[
+"(text, None) of a document at `ref`, fetched first, or (None, \"new\"), to",
+"work a draft's edits out against. Stops where `ref` changed the document",
+"since this branch was cut and `text` has not taken the change in: the draft",
+"would hold an edit that puts the older wording back."
+],[],[]],
+
+["docstring",[
+"The edits `found` between two copies of a document where they can be put",
+"back on `old`, else the same change as edits that can. UC.edits anchors an",
+"added block on its neighbour alone, which may stand twice in the document",
+"or anchor another edit; here each change takes in unchanged blocks until it",
+"has one place, and two that meet become one."
+],[],[]],
+
+["comment","it grows into the change before it",[],[]],
+
+["docstring",[
+"What differs between two copies of a list beside its entries' text and",
+"note, which are all an edit to a list holds."
+],[],[]],
+
+["docstring",[
 "The version a critic run read: the file's repository and path, the",
 "checkout's HEAD, the git blob id of the text read, and whether the file",
 "differed from HEAD. The blob id names the revision whatever is committed",
@@ -184875,9 +185439,31 @@
 ],[],[]],
 
 ["docstring",[
+"What a session wrote on a draft's critic runs: {place: words}, for each",
+"fault answered, change that answers one, and note."
+],[],[]],
+
+["docstring",[
+"What the draft `there` holds that `have` does not: a run, or what a",
+"session wrote on one."
+],[],[]],
+
+["docstring",[
 "Commit the draft to doc-drafts/<id>.json on the store's main. Refuses,",
-"writing nothing, when the committed draft holds runs this one lacks: a",
-"second session recorded since this draft was pulled."
+"writing nothing, when the committed draft is another document's, or holds",
+"what `before`, the draft as this command read it, lacks: a second session",
+"wrote on it since it was pulled. With `recorded` false the command only",
+"answered a run, and a draft that was never committed stays local."
+],[],[]],
+
+["comment",[
+"The report comes on standard input. It is kept beside the draft until",
+"it is recorded, so a refusal or a failed push does not lose it."
+],[],[]],
+
+["comment",[
+"A run goes to main first, so a refusal leaves the draft as it was pulled;",
+"an answer to one is kept here first, since nothing else holds it."
 ],[],[]],
 
 ["docstring","The commit message trailer naming what a hold is about, or \"\".",[],[]],
@@ -184920,6 +185506,12 @@
 ],[],[]],
 
 ["docstring",[
+"The held documents already under the name `rid`, which holding `r` again",
+"replaces, beside those in `gone`. Exits where one is of another file: the",
+"session used the name before, and that document would be closed by this."
+],[],[]],
+
+["docstring",[
 "`hold` on a converted store: each edit goes to one proposition. A",
 "document --replaces names keeps its number and its entry, with the next",
 "draft; the same <session>-<slug> held again replaces its own."
@@ -184956,6 +185548,17 @@
 "commit is one version: a row HEAD lacks takes the id, not a second row."
 ],["docs/doc-versions.csv"],[]],
 
+["docstring",[
+"Why the file standing where the new document `r` goes, reading `cur`, is",
+"not to be written over: main has it, or its text is in no commit. \"\" where",
+"this branch committed it or an earlier draft of `r` put it there."
+],[],[]],
+
+["docstring",[
+"The {text, note} of a list entry the owner reworded, which the Props view",
+"shows as one text (UC.entry_text); None where it is no longer in that form."
+],[],[]],
+
 ["comment","what --owner-words means",[],[]],
 
 ["comment",[
@@ -184984,6 +185587,13 @@
 ["comment",[
 "A text the owner wrote for an edit was written on the old `from`:",
 "apply moves the two together."
+],[],[]],
+
+["docstring","Exits where the hold `rid` was decided already, saying how.",[],[]],
+
+["docstring",[
+"{edit: decision} of the last Props view line that decides `rid`'s edits",
+"one by one; {} where none does."
 ],[],[]],
 
 ["comment",[
@@ -185032,10 +185642,17 @@
 ],[],[]],
 
 ["docstring",[
+"What keeps the edits of `r` from being applied to its document as main",
+"has it, by the rule `apply` goes by, with the same refit from the",
+"document's history in `checkout`; [] where nothing does."
+],[],[]],
+
+["docstring",[
 "What a reviewer should know about a held release before reading it:",
 "its critic verdict, matter coverage, whether it still applies to main,",
 "and whether it removes headings or much of the document. `main_text` is",
-"the document on main, None when unread, or \"\" when absent."
+"the document on main, None when unread, or \"\" when absent; `checkout`",
+"holds its history."
 ],[],[]],
 
 ["docstring",[
@@ -185045,8 +185662,9 @@
 ],[],[]],
 
 ["docstring",[
-"The held document's text on main from a local checkout: None when no",
-"checkout is found, \"\" when the document is absent."
+"The held document's text on main from a local checkout, fetched once and",
+"kept in `cache` by repository: None when no checkout is found or git could",
+"not read it, which is said on stderr, \"\" when the document is absent."
 ],[],[]],
 
 ["docstring",[
@@ -185069,9 +185687,13 @@
 
 ["docstring",[
 "Open matters that may be orphaned: every covered hold decided, no",
-"hold at all after --days N (default 7), or held wording already on main. Reads each document from",
-"a local checkout's origin/main, as check does."
+"hold at all after --days N (default 7), or held wording already on main; and",
+"the drafts in doc-drafts/ last reviewed that long ago, or that main has",
+"overtaken. Reads each document from a local checkout's origin/main, as",
+"check does."
 ],[],[]],
+
+["comment","A draft the critic read and nobody held: no list shows it.",[],[]],
 
 ["docstring",[
 "matter assign HOLD (--matter ID[,ID] | --new-matter TITLE --matter-why WHY):",
@@ -185113,7 +185735,9 @@
 ["comment",[
 "The commands and flags by the record's present name, and the names the code",
 "keeps from before 2026-12-24, when a proposition was called a matter. Both work."
-],[],[]]
+],[],[]],
+
+["comment","Each command with its flags, by their present names.",[],[]]
 ]],
 ["skills/documentation/doc-release.py",[
 ["header",[
@@ -186019,8 +186643,8 @@
 "                                               for a pull request whose head is B",
 "    doc-route.py --pushed BEFORE AFTER         a push to the default branch: documents changed",
 "                                               outside a pull request without approval (report only)",
-"    doc-route.py --fetch                       fetch staging refs and the user-call store",
-"                                               in the background (the one networked mode)",
+"    doc-route.py --fetch                       fetch main and the staging refs of this",
+"                                               checkout in the background",
 "",
 "WHAT IT PRINTS for PATH, inside the checkout that holds it:",
 "  - whether PATH is documentation, by governing-docs.py beside this file (the",
@@ -186028,8 +186652,8 @@
 "  - the program whose `watches` list in a .web-tools.json (this checkout's or",
 "    one beside it, skills/programs/watches.py) names it, with that program's",
 "    reviewers;",
-"  - the branch to edit it on: the staging branch that already holds it, else its",
-"    folder's branch, FOLDER_PREFIX plus the folder with \"/\" written as \".\";",
+"  - where to put the change: the branch that already holds it, else the store of",
+"    held wording (doc-hold.py);",
 "  - the steps in force, each linking the rule that owns it (STEPS).",
 "",
 "WHERE \"HOLDS\" COMES FROM. A branch holds PATH when a held doc-release record",
@@ -186046,10 +186670,9 @@
 "",
 "VERDICTS, and the exit status each gives:",
 "  not-doc    0  not documentation",
-"  ok         0  the branch holds PATH, or is PATH's folder branch",
-"  new        1  PATH is not on the default branch and no other branch holds it; add",
-"                it on its folder branch",
-"  unstaged   1  no branch holds PATH; stage it on its folder branch",
+"  ok         0  the branch holds PATH",
+"  hold-in-store",
+"             1  no branch holds PATH; hold its wording with doc-hold.py",
 "  main       1  the branch is the default branch, or HEAD is detached",
 "  elsewhere  1  another branch holds PATH",
 "  double     1  more than one other branch holds PATH, or this branch and another",
@@ -186058,6 +186681,10 @@
 "`programs` beside an existing docs/programs/...) is why the folder is",
 "flattened rather than nested."
 ],[],[]],
+
+["comment","and this long after one that failed",[],[]],
+
+["comment","Runs the fetch given after the mark's path, and sets the mark back if it fails.",[],[]],
 
 ["comment",[
 "The steps in force. Each line names the rule that owns it; this script states",
@@ -186083,7 +186710,8 @@
 "doc-releases/, read from origin/main without touching the working tree.",
 "Each folder's own tree is archived, so a blobless clone fetches only the",
 "store's blobs. A converted store's propositions (documentation/propositions.py)",
-"come first, each held document as a hold. None if no store checkout found."
+"come first, each held document as a hold. None if no store checkout found.",
+"A folder git could not read is left out, and why is added to `unread`."
 ],[],[]],
 
 ["comment",[
@@ -186145,6 +186773,11 @@
 ["comment","the router failing must never block an edit",[],[]],
 
 ["docstring",[
+"The paths the `key` trailers of a message name after their arrows, one",
+"or several, set apart by a comma or a semicolon."
+],[],[]],
+
+["docstring",[
 "Each documentation file the pull request changes: fail on a wrong branch",
 "without the escape trailer; report a modified document with no approval",
 "trailer, which may still be approved by a doc release CI cannot read."
@@ -186156,11 +186789,15 @@
 "request's merge commit is skipped, since the pull request was checked."
 ],[],[]],
 
+["comment","A document moved with its words changed reads R and how much is the same.",[],[]],
+
 ["docstring",[
 "Detached, so a session start does not wait on it, and at most once per",
 "FETCH_EVERY seconds, since a cloud session resumes on every wake. It can",
 "collide with the session's own fetch on the shallow file or a ref lock; that",
-"fetch then fails once, and the next one succeeds."
+"fetch then fails once, and the next one succeeds. The mark is put as it",
+"starts, so two starts do not fetch at once, and put back to ask again after",
+"FETCH_AGAIN where the fetch failed."
 ],[],[]],
 
 ["comment",[
@@ -186552,7 +187189,15 @@
 
 ["docstring","The message a session sends itself, under the id `stamp`.",[],[]],
 
-["docstring","Whether a submitted prompt is one the owner typed, not a wake.",[],[]],
+["docstring",[
+"session-detail-caption.py, loaded once: its clock, its standing(), and",
+"its list of the openings that are not the owner's."
+],[],[]],
+
+["docstring",[
+"Whether a submitted prompt is one the owner typed, not a wake, an outside",
+"event or another session's message."
+],[],[]],
 
 ["docstring",[
 "Whether an environment is a cloud session's, the one kind that has a",
@@ -187184,17 +187829,19 @@
 "by proposition, whatever grouping the browser last used, so its heads are the",
 "count. Both are read from the archive's last fetched origin/main, never its",
 "working tree, which is as old as its last pull; heard() below fetches it in the",
-"background. Without the archive there is neither.",
+"background. Without the archive there is neither. Where git could not answer in",
+"time, the mark reads 🗳️? in place of a number, and 🎫? for a program, since a",
+"mark left off says that nothing waits.",
 "",
 "THE PROGRAM SESSION. A program's standing session, the one whose cloud id a",
-"program declaration in web-tools' .web-tools.json names as its `session`,",
+"program declaration in the archive's .web-tools.json names as its `session`,",
 "closes on that program's emoji, linking that program's page rather than the",
 "Sessions program's; the line carries no program name. The cloud id is",
 "CLAUDE_CODE_REMOTE_SESSION_ID, as `cse_<id>`, matched against a declared",
 "`session_<id>` by the part after the first underscore; it is the id a claude.ai",
 "link carries, which a /clear does not change. The declarations are read from",
-"the plugin marketplace's clone of web-tools, which tracks main, so a declaration",
-"reaches every session without a pull; WEB_TOOLS_PROGRAMS names another file, for",
+"the archive, by the copy standing-sessions.py last saved there from GitHub's",
+"main, else by the checkout's own file; WEB_TOOLS_PROGRAMS names another file, for",
 "the tests. standing() below is the lookup, and idle-prod.py loads it to arm no",
 "idle prod in such a session.",
 "",
@@ -187336,7 +187983,7 @@
 ],[],[]],
 
 ["docstring",[
-"Bring the owner-message count and the first message's time up to the",
+"Bring the owner-message count and the last message's time up to the",
 "transcript's last whole line, reading only what the state does not cover."
 ],[],[]],
 
@@ -187386,12 +188033,20 @@
 ["docstring","A key of a Markdown record's frontmatter, unquoted, or \"\".",[],[]],
 
 ["docstring",[
+"{name: text} from what `git cat-file --batch` printed for the names",
+"`want`, one that is not there left out; None where the output ends early."
+],[],[]],
+
+["docstring",[
 "What waits, as ([proposition numbers], [inquiry ids]), on the archive's",
 "fetched origin/main: for `role` where one is given, its open inquiries too",
 "where it is a `program`, else for the session `short`. One git grep names",
 "the files that hold the role or the session, and one cat-file reads those",
-"alone. ([], []) where git cannot answer."
+"alone. ([], []) where the archive has no origin/main, and None where git",
+"could not answer, which is no count of nothing."
 ],[],[]],
+
+["comment","1 is that no file has it",[],[]],
 
 ["comment","the view leaves out a record it cannot read, too",[],[]],
 
@@ -187410,13 +188065,20 @@
 ],[],[]],
 
 ["docstring",[
-"One line naming this session's calls or doc-releases that gained an answer,",
-"decision, or comment since the last prompt, or \"\"."
+"One line naming this session's calls or propositions that gained an answer,",
+"decision, or comment since the last prompt, or \"\". What a session wrote",
+"itself is no news to it. A call or proposition met for the first time counts",
+"what came after the last prompt, so one filed and answered in between is",
+"named, and the old decisions on a proposition joined late are not. Where git",
+"could not read them all, nothing is said or saved, and the next prompt asks",
+"again from the same place."
 ],[],[]],
 
 ["comment","A doc hold lies in doc-holds/ or doc-releases/; doc-holds/ wins on a shared id.",[],[]],
 
 ["comment","The propositions holding this session's documents, by number.",[],[]],
+
+["docstring","[(when it was written, whether another than this session wrote it)]",[],[]],
 
 ["docstring","The branch page of the current checkout, or \"\" when none can be named.",[],[]],
 
@@ -188115,9 +188777,13 @@
 ["skills/in-flight/in-flight.py",[
 ["comment","A claim's mark in the report: a tracker task's ticket, an inquiry's compass.",[],[]],
 
+["docstring","A git command whose answer the report rests on failed; why, in git's words.",[],[]],
+
+["docstring","Run a git command, returning stdout, and raise Unread where it fails.",[],[]],
+
 ["docstring",[
-"Run a git command, returning stdout. Failure yields '' rather than raising:",
-"every call site here treats absence as a legitimate answer."
+"Run a git command, returning stdout. Failure yields '' rather than raising,",
+"for the calls that treat absence as a legitimate answer; must() is the other."
 ],[],[]],
 
 ["docstring","True when the command succeeds. For existence probes.",[],[]],
@@ -188154,6 +188820,13 @@
 "stale refs is a reading of the past, so the age is part of the finding."
 ],[],[]],
 
+["comment","A fetch that failed leaves the file empty, with the time it failed.",[],[]],
+
+["docstring",[
+"The branches this clone fetches where it does not fetch every one, else",
+"[]: in a clone of main alone, no other branch is there to be found."
+],[],[]],
+
 ["docstring",[
 "Every remote branch, sorted into landed / unrelated / unknown / live.",
 "",
@@ -188170,17 +188843,10 @@
 "forced the distinction. Reporting the ambiguous case as `unrelated` states",
 "a conclusion the object store cannot support.",
 "",
-"Ordered so the expensive per-branch calls run over the smallest set that",
-"still needs them. `--merged` settles the landed group in one invocation;",
-"merge-base then runs only over the remainder, and the ahead-count only over",
-"what survives that. The merge-base probes run on a thread pool because they",
-"are independent and spend their time in a subprocess, not in Python.",
-"",
-"The remainder is probed one branch at a time on purpose. Deciding it in bulk",
-"with `for-each-ref --contains <roots>` is tempting and wrong: a base branch",
-"with several root commits (this repo has three) makes that filter",
-"misclassify, and it was measured dropping a genuinely related branch. An",
-"exact answer over a few hundred refs is worth more than a fast wrong one."
+"One for-each-ref gives every branch's commits ahead of and behind the base.",
+"A branch behind by every commit the base has shares none with it, which is",
+"the case of no merge-base. Git before 2.41 has no such field, so there each",
+"branch is asked by itself, for the same two numbers."
 ],[],[]],
 
 ["comment",[
@@ -188283,6 +188949,8 @@
 "and a claim must not be retired on an answer the clone cannot give."
 ],[],[]],
 
+["comment","A file whose change is on base already is no longer worked on there.",[],[]],
+
 ["comment",[
 "The commit trailer is preferred: it is attached to the work and",
 "survives the PR being merged or closed. The PR body is the fallback."
@@ -188306,6 +188974,11 @@
 ["comment",[
 "A PR-sourced link describes the PR's author, which need not be the author",
 "of the branch's latest commits. Mark it rather than implying equivalence."
+],[],[]],
+
+["docstring",[
+"What the scan did not see, one line each: where there is any, that no",
+"live branch was found does not say that none is there."
 ],[],[]],
 
 ["comment","Claims first: the declared answer, and the one that decays.",[],[]],
@@ -188356,6 +189029,7 @@
 "  goal       no \"Goal:\" in the text above the first section",
 "  next       the last Progress log entry has no \"Next:\"",
 "  stale      the last Progress log entry is older than --days (default 3)",
+"  date       a log entry's date is no day of the calendar",
 "  heading    a section heading outside the skill's list, or out of its order",
 "  pr         a Landing line whose stated state for a web-tools PR (open,",
 "             draft, merged, closed) disagrees with GitHub",
@@ -188366,7 +189040,8 @@
 "  call       an open user call whose inquiry_record names this record, in",
 "             user-calls/ beside inquiries/, that its Decisions section does not",
 "             list by id",
-"--offline skips the pr and branch checks. After the open records, `state`",
+"--offline skips the pr and branch checks. Where GitHub cannot be read, `state`",
+"says so, with the reason, and goes on without them. After the open records, `state`",
 "lists each draft record with its program and the date and age of its last log",
 "entry, then each seed, an idea logged before it is a question for an inquiry,",
 "with the same two. A seed is checked for nothing and names no next step, so",
@@ -188377,8 +189052,11 @@
 "as `session_<id>`, `cse_<id>` or the bare `<id>`, and prints one line per draft",
 "record whose program's standing session is that session, then one per open",
 "record whose current Next: names it: by id, or as \"the <Program> standing",
-"session\" for the program whose `session` it is. The inquiry-pending SessionStart",
-"hook prints the same set. Exit status is 0 whatever it finds.",
+"session\" for the program whose `session` it is. A named role, an entry of that",
+"file's `standing` list, is named by a step that opens with its label or name,",
+"accents aside. The inquiry-pending SessionStart hook prints the same set. Exit",
+"status is 0 whatever it finds, and 2 where there is no folder of records to",
+"look in.",
 "",
 "Every command reads the working tree, so a record being edited is read as it",
 "stands. A long-lived session's checkout can be days behind, and its records",
@@ -188390,6 +189068,8 @@
 ],["skills/inquiries/SKILL.md"],[]],
 
 ["comment","seconds main_records() may take in all; the hooks that call it are stopped at 5",[],[]],
+
+["comment","seconds one question to GitHub may take",[],[]],
 
 ["comment","of those, the seconds the fetch leaves for reading the records",[],[]],
 
@@ -188412,6 +189092,18 @@
 ],[],[]],
 
 ["docstring",[
+"A front matter value: without the quotes around it or a comment after it,",
+"and with a # that is part of a word or of a quoted text."
+],[],[]],
+
+["docstring",[
+"(the date a log entry opens with, as written; that day, or None where it",
+"is none, as 2026-02-30 is), or (None, None) for an entry with no date."
+],[],[]],
+
+["comment","An entry runs on over the lines under it, and its Next: may be on any.",[],[]],
+
+["docstring",[
 "The open user calls in the checkout's user-calls/ folder that name an",
 "inquiry record, as {record id: [call id, ...]}."
 ],[],[]],
@@ -188428,6 +189120,13 @@
 ["comment","One commit for both reads, as a fetch may still be moving the ref.",[],[]],
 
 ["docstring","PR numbers a text names in mehrlander/web-tools, by link or as #n, web-tools#n, PR n.",[],[]],
+
+["docstring","GitHub could not be read; why.",[],[]],
+
+["docstring",[
+"What GitHub has at `path`, or None where it says there is nothing. Any",
+"other failure raises NoAnswer: a branch nobody could look up is not gone."
+],[],[]],
 
 ["docstring",[
 "(PR number, stated state) for each web-tools PR a Landing line states a",
@@ -188452,6 +189151,14 @@
 
 ["docstring","The record's current Next: text, following \"unchanged\" back to the step it repeats.",[],[]],
 
+["docstring","Text without its accents, as names are compared here.",[],[]],
+
+["docstring",[
+"The declared program or role a step opens with, by its label or name, as",
+"in \"Fénéon cuts it\" and \"the DRS budget standing session\", or None. Before",
+"\"standing session\" or \"worker\" in any case; by itself with a capital."
+],[],[]],
+
 ["docstring","[(actor, step)] for each step a Next: text names, the actor read from the step's start.",[],[]],
 
 ["docstring","{actor: [(record id, step)]} for open records, one row per step their Next: names.",[],[]],
@@ -188459,7 +189166,8 @@
 ["comment","skills/hooks/standing-sessions.py, THE SAVED DECLARATIONS",[],[]],
 
 ["docstring",[
-"The first available program declarations, or [] where none can be read.",
+"The first available program declarations, or [] where none can be read,",
+"then the named roles of the same file's `standing` list, each marked `role`.",
 "WEB_TOOLS_PROGRAMS is authoritative; otherwise prefer the canonical private",
 "store, with record-root, public and plugin copies as legacy fallbacks. Beside",
 "each, the copy standing-sessions.py saved from GitHub's main comes first: the",
@@ -188472,11 +189180,12 @@
 "the current standing session with its older declaration."
 ],[],[]],
 
-["docstring","The name of the program whose standing session is this session, or None.",[],[]],
+["docstring","The programs and roles whose standing session is this session.",[],[]],
 
 ["docstring",[
 "Whether a Next: text names the session: by id (session_, cse_, or a claude.ai/code",
-"link), or as \"the <Program> standing session\" where the program is the session's."
+"link), as \"the <Program> standing session\" where the program is the session's, or",
+"in a step that opens with the role it holds."
 ],[],[]],
 
 ["docstring","Open records whose current Next: names the session, with each record's Goal and Next.",[],[]],
@@ -189213,6 +189922,7 @@
 "",
 "    user-call.py add < call.json [--store D]              write (validates, stamps)",
 "          [--replaces ID[,ID]]                            and close those open calls as Replaced, in one commit",
+"          [--keep-answers]                                a call filed again that was answered: the answers still hold",
 "    user-call.py close <id> <answer> [note] [--by WHO] [--store D]",
 "                                                          mark it decided; closed.by is WHO, else this session",
 "    user-call.py answers <id> [--store D]                 what the owner answered, and notes on the call",
@@ -189242,7 +189952,7 @@
 "                                                          call id or a draft's path",
 "",
 "`add` refuses a documentation call: a documentation change is held as a",
-"doc release (skills/documentation/doc-release.py), which imports this script",
+"doc hold (skills/documentation/doc-hold.py), which imports this script",
 "for the edits, review, needs and matters functions below. `review` is the",
 "peeves critic's runs on a draft's document, in order; the contract's Review",
 "section states what a run and a trip hold. `review` refreshes the draft's edits",
@@ -189312,12 +190022,6 @@
 ],[],[]],
 
 ["comment","A file or folder at a ref, the form a chain names its design and theme in.",[],[]],
-
-["comment",[
-"The kind of a shipped change, and the detail each one carries: Keep a",
-"Changelog's verbs (Deprecated and Security dropped as unused here) plus",
-"`recorded`, for work that writes something down and alters no behaviour."
-],[],[]],
 
 ["comment","A peeves-critic run's verdict, and how the session answered each trip in it.",[],[]],
 
@@ -189435,6 +190139,8 @@
 "heads that section the same way."
 ],[],[]],
 
+["comment","A report that opens with the one word has stated its verdict too.",[],[]],
+
 ["docstring",[
 "`P<id> · E<n> · <where> · \"<quote>\" · <one clause>`, the critic's own",
 "form, or the same without the edit tag; None for any other line."
@@ -189488,8 +190194,9 @@
 ],[],[]],
 
 ["comment",[
-"Trips the critic wrote in some other shape read as no trips here, so",
-"a section naming peeves without saying None is not taken as a pass."
+"Trips the critic wrote in some other shape read as no trips here, and",
+"a report cut off after the heading has none to read, so a section",
+"that does not say None passes only on a stated PASS and no peeve."
 ],[],[]],
 
 ["docstring","A trip in a list's form, on the entry `entry`, or None.",[],[]],
@@ -189643,7 +190350,7 @@
 ],[],[]],
 
 ["docstring",[
-"Before `add` files a call: each trip's misquote mark settled against the",
+"Before doc-hold.py holds a draft: each trip's misquote mark settled against the",
 "text its run read, each run's spans mapped onto the call's edits, and the",
 "kept texts dropped. The last run's spans are the call's edits worked out",
 "from the same text, so they map by the text they replace. An earlier run's",
@@ -189704,6 +190411,49 @@
 ],[],[]],
 
 ["docstring",[
+"Whether the tree at `ref` holds `path`, asked of tree objects alone, so a",
+"clone without its file contents fetches none. Exits when git cannot say."
+],[],[]],
+
+["docstring",[
+"What `git <cmd>` prints of `path` at `ref`, by default the file itself,",
+"or None where the tree holds no such path. A read that failed for another",
+"reason exits with git's words: taken for an empty store, it would be",
+"reported as nothing waiting, or saved over what could not be read."
+],[],[]],
+
+["docstring",[
+"`{name: text}` for files directly in `folder` at `ref`, `{}` when the",
+"folder is absent. It archives the folder's own tree object, so only that",
+"folder's blobs are fetched on a partial clone."
+],[],[]],
+
+["docstring","`{name: (mode, type, sha)}` of one tree object, read without its blobs.",[],[]],
+
+["docstring",[
+"A new tree: `tree` with each `{path: blob_sha}` in `files` set, and each",
+"path whose blob is None removed (a folder left empty goes with it).",
+"It reads and writes tree objects only, along the paths it changes, so a",
+"`--filter=blob:none` clone fetches no blob (write-tree on a full index",
+"would check, and lazily fetch, every blob in the tree)."
+],[],[]],
+
+["docstring",[
+"The JSON in `text`, read from the file `name`; exits naming the file",
+"where it is not JSON, as after a merge that left its marks."
+],[],[]],
+
+["docstring",[
+"The records in `{name: text}`, to list; one that is not JSON is named on",
+"stderr and left out, so it hides no other."
+],[],[]],
+
+["comment",[
+"A push that lost to another writer's commit, which is worth building again.",
+"standing-pass.py has the same pattern; the last two are git's newer words."
+],[],[]],
+
+["docstring",[
 "The numbers of an inquiry record's questions, sorted: the numbered items at the",
 "left margin of its `## Questions` section."
 ],[],[]],
@@ -189740,7 +190490,12 @@
 "`titles` maps a record id to its title; `page(id)` is a call's page."
 ],[],[]],
 
-["docstring","The calls folder: `path` inside the checkout `repo`, read and written on origin/main.",[],[]],
+["docstring",[
+"The calls folder: `path` inside the checkout `repo`, read and written on",
+"origin/main. doc-hold.py's store extends it."
+],[],[]],
+
+["comment","what reads see; transact pins it to one commit",[],[]],
 
 ["comment","the folder may not exist before the first call",[],[]],
 
@@ -189750,6 +190505,11 @@
 "A linked worktree's siblings may be only other worktrees, so after the",
 "candidates above, also search its main checkout, found from the common",
 "git directory, with that checkout's children and its parent's children."
+],[],[]],
+
+["docstring",[
+"A file's text at `ref` by its path in the checkout, or None where",
+"there is none; exits when it could not be read (read_at)."
 ],[],[]],
 
 ["docstring",[
@@ -189764,9 +190524,14 @@
 ],[],[]],
 
 ["docstring",[
-"The files and removals that close call `cid` with `text`: the call",
-"and its answers move to CLOSED/, one commit with whatever else is",
-"written (write_many's `files` and `remove`)."
+"Every answer line on call `cid`: those moved to CLOSED/ with it, then",
+"those in the live folder, where one given just after a close lands."
+],[],[]],
+
+["docstring",[
+"The files that put call `cid`, reading `text`, and its answers in the",
+"live folder, or with `live` false in CLOSED/, and take them out of the",
+"other; None removes a file."
 ],[],[]],
 
 ["docstring","An inquiry record's text on main, from the store's own repo, or None.",[],[]],
@@ -189776,8 +190541,6 @@
 "Do not fall back to a public checkout or the working branch."
 ],[],[]],
 
-["comment","Beside the call: a closed call's answers moved with it.",[],[]],
-
 ["docstring",[
 "Every note on main in this checkout's notes store, the folder its",
 ".web-tools.json declares as \"notes\" (skills/notes/note.py reads it the same way)."
@@ -189786,16 +190549,28 @@
 ["docstring",[
 "Every live call on main whose id starts with prefix, as {id: text},",
 "from one archive; with suffix \".answers.jsonl\", every answers file",
-"instead. With closed, the closed calls in CLOSED/ too, which the",
-"archive reads only then."
+"instead. With closed, the closed calls in CLOSED/ too."
 ],[],[]],
 
-["docstring","Commit one file onto origin/main without touching the working tree.",[],[]],
+["docstring",[
+"Commit and push what `build()` returns, ({repo path: text, None to",
+"remove}, message, result), and return the result, without touching the",
+"working tree. Each attempt pins `ref` to one commit, builds from it and",
+"pushes onto it, so a push that another writer's commit came before is",
+"built again from what that writer wrote, and never put over it."
+],[],[]],
+
+["comment","Once more, for a connection that dropped; then git's reason.",[],[]],
 
 ["docstring",[
-"Commit {name: text} onto origin/main as one commit, without touching",
-"the working tree, taking the names in `remove` out in the same commit;",
-"the paths written, in order."
+"Commit `{repo path: text}` (None removes) onto `tip` and push it to",
+"main; what git answered to the push."
+],[],[]],
+
+["docstring",[
+"Exits, printing it, when call `cid` has an answer it did not have when",
+"this command first read it: the owner answered while it was being closed.",
+"`seen` holds what that first read found."
 ],[],[]],
 
 ["docstring",[
@@ -189861,6 +190636,14 @@
 "call's page (lib/alpineComponents/fab.js) is the owner's usual answer."
 ],[],[]],
 
+["comment","What each command takes: the words it cannot do without, and its flags.",[],[]],
+
+["docstring",[
+"Exits on a flag the command does not have, which was read as its next",
+"word (`close ID Take --note TEXT` stored the note \"--note\"), and on too few",
+"words. Text that only opens with two dashes is no flag."
+],[],[]],
+
 ["comment",[
 "A list call: the critic reads the call's entries as text, and an",
 "edit's span is its entry, by id."
@@ -189868,10 +190651,8 @@
 
 ["comment",[
 "A closed call filed again comes back to the live folder, its",
-"answers with it."
-],[],[]],
-
-["comment","Closing moves the call, and its answers, to closed/ (Store.closing).",[],[]]
+"answers with it. It is open again, whatever the JSON given says."
+],[],[]]
 ]],
 ["userscripts/lib/launcher.js",[
 ["header",[

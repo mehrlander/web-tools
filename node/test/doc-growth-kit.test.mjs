@@ -122,6 +122,20 @@ test('a bubble sits at its edits and its sessions, sized by its words; a mark dr
   assert.ok(!pts.some(q => q.f.p === 'docs/gone.md'), 'a file gone at the sample is not drawn');
 });
 
+test('the hues go to the folders with the most files at the last sample, not the most that ever existed', () => {
+  const d = payload();
+  d.groups = ['docs', 'tracker'];
+  for (let i = 0; i < 9; i++) d.files.push(file('tracker/t' + i + '.md', [300, 300, null], [1, 0, 0], { g: 1 }));
+  assert.deepEqual(G.groups(G.join(d, null, '')), ['docs']);
+});
+
+test('with no session counts a host can place files by their words', () => {
+  const cv = { clientWidth: 400, clientHeight: 300, getContext: () => new Proxy({}, { get: (t, k) => k in t ? t[k] : () => {}, set: (t, k, v) => { t[k] = v; return true; } }) };
+  const pts = G.draw(cv, G.join(payload(), null, ''), { t: 2, up: 'words' });
+  const y = p => pts.find(q => q.f.p === p).y;
+  assert.ok(y('docs/long.md') < y('docs/short.md') && y('docs/short.md') < y('chron/2026/10/note.md'));
+});
+
 // ── pages/doc-growth.html ──────────────────────────────────────────────────
 // The full-page chart's own state, over made-up answers.
 const PAGE = readFileSync(path.join(repoRoot, 'pages/doc-growth.html'), 'utf8');
@@ -142,17 +156,17 @@ test('the chart is drawn before the session counts, and says while they are awai
   const done = page.boot();
   await new Promise((r) => setTimeout(r));
   assert.equal(page.data.files.length, 6);
-  assert.equal(page.counts, 'session counts still loading');
+  assert.equal(page.readsSay, 'session counts still loading');
   come(ok({ from: FROM, repos: { 'me/a': ROWS } }));
   await done;
-  assert.equal(page.counts, '');
+  assert.equal(page.readsSay, '');
   assert.equal(page.data.files[0].opened, 3);
 });
 
 test('session counts that could not be read are not told as none', async () => {
   const { page } = chart((u) => /doc-reads/.test(u) ? { ok: false, status: 503 } : ok({ ...payload(), repo: 'me/a' }));
   await page.boot();
-  assert.equal(page.counts, 'session counts could not be read: HTTP 503');
+  assert.equal(page.readsSay, 'session counts could not be read: HTTP 503');
 });
 
 test('a data file that is not there is named with its status', async () => {

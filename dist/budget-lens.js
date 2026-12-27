@@ -433,8 +433,10 @@ class GH {
   static ETAG_CAP = 200;
 
 
- 
+
+
   static _immutable(path) {
+    if (/^commits\?.*\buntil=/.test(path)) return true;
     const compare = /(?:^|\/)compare\/([^/?]+?)\.{2,3}([^?]+)/.exec(path);
     if (compare) return /^[0-9a-f]{40}$/.test(compare[1]) && /^[0-9a-f]{40}$/.test(compare[2]);
     return /(^|[/=.])[0-9a-f]{40}(?![0-9a-f])/.test(path)
@@ -4947,6 +4949,7 @@ window.copy.text = (text) => {\n\
   const OLD_VIEWS = { context: 'docs', content: 'tools', usage: 'token-usage', looks: 'rendered', waiting: 'calls' };\n\
   const viewKey = (v) => OLD_VIEWS[v] || v || '';\n\
   const cap = (s) => String(s || '').replace(/^./, c => c.toUpperCase());\n\
+  const viewName = (v) => VIEW_NAMES[viewKey(v)] || cap(viewKey(v).replace(/-/g, ' '));\n\
  \n\
  \n\
  \n\
@@ -5051,7 +5054,7 @@ window.copy.text = (text) => {\n\
     return a.openLinkRoute(r);\n\
   }\n\
 \n\
-  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch, viewKey };\n\
+  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch, viewKey, viewName };\n\
 })();\n\
 ",
   "lib/kits/source-peek.js": " \n\
@@ -10316,7 +10319,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
     const pill = name.pill != null && name.pill !== '';\n\
-    const h2 = `<h2 class=\"m-0 min-w-0 ${o.after ? '' : 'flex-1 '}text-base font-bold leading-snug ${pill ? 'flex items-center gap-1.5' : 'truncate'}\" data-title-tip=\"${esc(full)}\">`\n\
+    const h2 = `<h2 class=\"m-0 min-w-0 ${o.after ? '' : 'flex-1 '}text-base font-bold leading-snug ${pill ? 'flex items-center gap-1.5' : o.wrap ? '' : 'truncate'}\" data-title-tip=\"${esc(full)}\">`\n\
       + lead\n\
       + (pill\n\
         ? `<span class=\"min-w-0 truncate\">${esc(name.title)}</span>`\n\

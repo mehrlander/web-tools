@@ -436,8 +436,10 @@ class GH {
   static ETAG_CAP = 200;
   // A read pinned to a commit sha never changes, so a validator for it is never worth
   // sending. Status, check, and PR reads on a sha still change, and a compare is
-  // immutable only when both sides are commit shas (not a branch name).
+  // immutable only when both sides are commit shas (not a branch name). A list of
+  // commits that ends at a set time (`until`) is as good as fixed, and is large.
   static _immutable(path) {
+    if (/^commits\?.*\buntil=/.test(path)) return true;
     const compare = /(?:^|\/)compare\/([^/?]+?)\.{2,3}([^?]+)/.exec(path);
     if (compare) return /^[0-9a-f]{40}$/.test(compare[1]) && /^[0-9a-f]{40}$/.test(compare[2]);
     return /(^|[/=.])[0-9a-f]{40}(?![0-9a-f])/.test(path)
@@ -16056,6 +16058,7 @@ window.copy.text = (text) => {\n\
   const OLD_VIEWS = { context: 'docs', content: 'tools', usage: 'token-usage', looks: 'rendered', waiting: 'calls' };\n\
   const viewKey = (v) => OLD_VIEWS[v] || v || '';\n\
   const cap = (s) => String(s || '').replace(/^./, c => c.toUpperCase());\n\
+  const viewName = (v) => VIEW_NAMES[viewKey(v)] || cap(viewKey(v).replace(/-/g, ' '));\n\
   // { where, view } for an app address: the view it opens and its subject,\n\
   // read from the address's own keys. A framed page is named for its file\n\
   // (pages/branch.html, 'Branch page'); an address no key names is the\n\
@@ -16160,7 +16163,7 @@ window.copy.text = (text) => {\n\
     return a.openLinkRoute(r);\n\
   }\n\
 \n\
-  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch, viewKey };\n\
+  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch, viewKey, viewName };\n\
 })();\n\
 ",
   "lib/kits/source-peek.js": "// source-peek.js — the hover card behind an exact-file GitHub jump-over.\n\
@@ -22585,8 +22588,10 @@ export default class GH {\n\
   static ETAG_CAP = 200;\n\
   // A read pinned to a commit sha never changes, so a validator for it is never worth\n\
   // sending. Status, check, and PR reads on a sha still change, and a compare is\n\
-  // immutable only when both sides are commit shas (not a branch name).\n\
+  // immutable only when both sides are commit shas (not a branch name). A list of\n\
+  // commits that ends at a set time (`until`) is as good as fixed, and is large.\n\
   static _immutable(path) {\n\
+    if (/^commits\\?.*\\buntil=/.test(path)) return true;\n\
     const compare = /(?:^|\\/)compare\\/([^/?]+?)\\.{2,3}([^?]+)/.exec(path);\n\
     if (compare) return /^[0-9a-f]{40}$/.test(compare[1]) && /^[0-9a-f]{40}$/.test(compare[2]);\n\
     return /(^|[/=.])[0-9a-f]{40}(?![0-9a-f])/.test(path)\n\
