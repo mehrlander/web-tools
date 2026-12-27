@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stepwise</title>
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/gz-payload.js', 'kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js',
+    'kits/guide-render.js', 'kits/md-diff.js', 'kits/csv.js', 'kits/title-tip.js']);
+</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <link href="https://cdn.jsdelivr.net/npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
@@ -88,30 +95,6 @@
   takes them back to the start and brings them in one at a time; the arrows
   there, a swipe on the detail and the arrow keys move by step.
 -->
-<script>window.__depsReady = new Promise(r => { window.__depsDone = r; });</script>
-<script type="module">
-  const q = new URLSearchParams(location.search);
-  const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-  try {
-    if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
-    else await import('../dist/web-tools.js');
-  } catch (e) {
-    // The library says what else did not load (lib/gh-auth.js), once it is here.
-    document.body.innerHTML = '<p role="alert" class="mx-4 my-8 font-sans text-base"> <button onclick="location.reload()">Reload</button></p>';
-    document.body.firstChild.prepend('This page could not start: ' + (e?.message || e));
-    throw e;
-  }
-  try {
-    await gh.load('kits/gz-payload.js');    // the #gz= codec
-    await gh.load('kits/swipe-deck.js');    // the track
-    await gh.load('kits/drag-splitter.js');    // the seams between list and detail
-    await gh.load('kits/linked-swiper.js'); // the list over the detail
-    await gh.load('kits/guide-render.js');  // Markdown to HTML
-    await gh.load('kits/md-diff.js');       // the redline
-    await gh.load('kits/csv.js');           // skills/peeves/peeves.csv
-    await gh.load('kits/title-tip.js');     // a peeve pill's name and sentence
-  } finally { window.__depsDone(); }
-</script>
 <script>
 document.addEventListener('alpine:init', () => {
   const tokenNow = () => window.GH.token();

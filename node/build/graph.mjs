@@ -43,6 +43,9 @@ const LOAD_RE = /(?:_selfLoad|(?:\bgh|this)?\.?load)\s*\(\s*['"`]([^'"`]+)['"`]/
 // that is not own code lands in `misses`, which the build reports.
 const BOOT_PATH_RE = /\bpath:\s*['"]([^'"]+\.js)['"]/g;
 
+// The list a page gives lib/start.js: start(['X', 'Y']).
+const START_RE = /\bstart\(\s*\[([^\]]*)\]/g;
+
 function scanLoads(src) {
   // Drop comment-only lines so doc examples (e.g. `// gh.load('something.js')`)
   // aren't mistaken for real loads. In-code loads sit on non-comment lines.
@@ -56,12 +59,13 @@ function scanLoads(src) {
       if (!/^https?:/i.test(p) && !p.includes('${')) out.add(p);
     }
   }
+  for (const [, list] of code.matchAll(START_RE)) for (const [, p] of list.matchAll(/['"`]([^'"`]+)['"`]/g)) out.add(p);
   return out;
 }
 
 // Pull the gh.load args out of a page's <script type="module"> boot block, and
-// confirm the page actually boots the loader (imports lib/entry.js, or its own
-// build). Returns { isGhBooted, loads:Set, defaultRef }.
+// confirm the page actually boots the loader (imports lib/entry.js, lib/start.js,
+// or its own build). Returns { isGhBooted, loads:Set, defaultRef }.
 //
 // A PAGE THAT HAS ADOPTED ITS BUILD IS STILL A gh.load PAGE, which is the
 // circularity this second pattern breaks: adopting the build replaces the
@@ -71,7 +75,7 @@ function scanLoads(src) {
 // build with nothing to say so. What makes a page buildable is the CHAIN, and
 // the chain is unchanged: the build is the same loader with its reads served
 // from memory. Found the moment pages/dictate.html adopted one (2026-09-08).
-const BOOT_IMPORT = /lib\/entry\.js|dist\/[\w.-]+\.js/;
+const BOOT_IMPORT = /lib\/(?:entry|start)\.js|dist\/[\w.-]+\.js/;
 
 export function readPageBoot(repoRoot, pagePath) {
   const html = readFileSync(path.join(repoRoot, pagePath), 'utf8');
@@ -92,7 +96,7 @@ export function readPageBoot(repoRoot, pagePath) {
 export function buildGraph(repoRoot, pagePath) {
   const { isGhBooted, loads, defaultRef } = readPageBoot(repoRoot, pagePath);
   if (!isGhBooted) {
-    throw new Error(`${pagePath} has no loader boot block (lib/entry.js or its own dist/ build) — not a gh.load page, nothing to build.`);
+    throw new Error(`${pagePath} has no loader boot block (lib/entry.js, lib/start.js or its own dist/ build) — not a gh.load page, nothing to build.`);
   }
 
   const seeds = [...new Set([...IMPLICIT_SEED, ...loads])];

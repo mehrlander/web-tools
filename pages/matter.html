@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Proposition</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🎯</text></svg>">
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/user-calls.js', 'kits/matters.js', 'kits/doc-releases.js', 'kits/word-counts.js',
+    'kits/title-tip.js', 'alpineComponents/matter-brief.js']);
+</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
@@ -24,39 +31,8 @@
   inquiryBrief; the floor panel's Propositions tab opens this page in the
   app's page area.
 
-  ?use=<branch|tag|sha> pins the lib chain to a ref, as on inquiry.html.
+  ?use=<branch|tag|sha> chooses the version of the library (lib/start.js).
 -->
-<script>
-  window.__depsReady = new Promise(r => { window.__depsDone = r; });
-</script>
-<script type="module">
-  const bootFailed = (e) => {
-    document.body?.removeAttribute('x-cloak');
-    const box = document.createElement('div');
-    box.setAttribute('role', 'alert');
-    box.style.cssText = 'margin:2rem auto;max-width:34rem;padding:1rem 1.25rem;border:1px solid #d9dee3;'
-      + 'border-radius:.75rem;background:#fff;font:14px/1.55 system-ui,sans-serif;color:#1f2937';
-    box.textContent = 'This page could not start. ' + (e?.message || String(e));
-    document.body?.replaceChildren(box);
-  };
-  try {
-    const q = new URLSearchParams(location.search);
-    const ref = q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean) || q.get('use');
-    if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
-    else await import('../dist/web-tools.js');
-    try {
-      await gh.load('kits/user-calls.js');
-      await gh.load('kits/matters.js');
-      await gh.load('kits/doc-releases.js');
-      await gh.load('kits/word-counts.js');
-      await gh.load('kits/title-tip.js');
-      await gh.load('alpineComponents/matter-brief.js');
-    } finally { window.__depsDone(); }
-  } catch (e) {
-    bootFailed(e);
-    throw e;
-  }
-</script>
 <style>
   /* exempt(no-utility): Alpine's [x-cloak] attribute selector has no utility, and must hide before Tailwind compiles */
   [x-cloak]{display:none!important}

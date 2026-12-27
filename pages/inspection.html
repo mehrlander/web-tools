@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inspection</title>
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 <!--
@@ -43,24 +45,10 @@
   input for it, over a footer with the output's flair, verdict and note. A
   block of an input belongs to the assignment its id names, else to all.
 -->
-<script type="module">
-  const use = new URLSearchParams(location.search).get('use');
-  try {
-    if (use) await import('../lib/own-version.js').then(m => m.runAt(use, 'dist/web-tools.js'));
-    else await import('../dist/web-tools.js');
-  } catch (e) {
-    // The library says what else did not load (lib/gh-auth.js), once it is here.
-    document.body.innerHTML = '<p role="alert" class="mx-4 my-8 font-sans text-base"> <button onclick="location.reload()">Reload</button></p>';
-    document.body.firstChild.prepend('This page could not start: ' + (e?.message || e));
-    throw e;
-  }
-  await gh.load('kits/gz-payload.js');
-  await gh.load('kits/swipe-deck.js');
-  await gh.load('kits/title-tip.js');
-  await gh.load('kits/panel-tip.js');
-  await gh.load('kits/guide-render.js');
-  await gh.load('kits/linked-swiper.js');
-  await gh.load('kits/call-answer.js');
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/gz-payload.js', 'kits/swipe-deck.js', 'kits/title-tip.js', 'kits/panel-tip.js',
+    'kits/guide-render.js', 'kits/linked-swiper.js', 'kits/call-answer.js']);
 
   const esc = window.esc;
   const $ = id => document.getElementById(id);

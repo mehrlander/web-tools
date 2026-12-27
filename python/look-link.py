@@ -120,9 +120,9 @@ SRCS = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["']([^"'?#]+)""", re.I)
 
 
 # Booting the web-tools loader, which loads the kit itself when a fragment asks
-# for a look marker (lib/gh-boot.js, LOOK_BOOT): an import of entry.js or
-# gh-api.js, or of a pre-build.
-BOOTS = re.compile(r"""(?:import\s*\(\s*|import\s+|from\s*|src\s*=\s*)["'`][^"'`]*(?:lib/entry\.js|gh-api\.js|dist/(?:web-tools|app)\.js)""")
+# for a look marker (lib/gh-boot.js, LOOK_BOOT): an import of entry.js,
+# start.js or gh-api.js, or of a pre-build.
+BOOTS = re.compile(r"""(?:import\s*\(\s*|import\s+|from\s*|src\s*=\s*)["'`][^"'`]*(?:lib/(?:entry|start)\.js|gh-api\.js|dist/(?:web-tools|app)\.js)""")
 
 
 def takes_look(text, page=None):

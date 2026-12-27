@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Session survey</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🔭</text></svg>">
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js', 'kits/title-tip.js']);
+</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
@@ -16,7 +22,7 @@
 
   The survey file is written beside its survey.md. Read through the viewer's
   stored token, since surveys live in the private store, as user-call.html
-  reads a call. ?use=<ref> pins the lib chain to a ref.
+  reads a call.
 
   The list gives the next steps first, then the items in groups. `by` picks
   the grouping: a workstream is the items joined by the survey's connections
@@ -24,31 +30,6 @@
   item's own fields. The grading control on a card is for display only and
   saves nothing.
 -->
-<script>
-  window.__depsReady = new Promise(r => { window.__depsDone = r; });
-</script>
-<script type="module">
-  const bootFailed = (e) => {
-    document.body?.removeAttribute('x-cloak');
-    const box = document.createElement('div');
-    box.setAttribute('role', 'alert');
-    box.className = 'm-8 rounded-lg border border-base-300 bg-base-100 p-4 text-sm';
-    box.textContent = 'This page could not start: ' + (e?.message || e);
-    document.body?.replaceChildren(box);
-  };
-  try {
-    const q = new URLSearchParams(location.search);
-    const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-    if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
-    else await import('../dist/web-tools.js');
-    try {
-      for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js', 'kits/title-tip.js']) await gh.load(k);
-    } finally { window.__depsDone(); }
-  } catch (e) {
-    bootFailed(e);
-    throw e;
-  }
-</script>
 </head>
 <body class="fixed inset-0 grid grid-rows-[auto_auto_minmax(0,1fr)] bg-base-200 text-base-content [&[x-cloak]]:hidden" x-data="surveyPage()" x-cloak>
   <header class="flex min-w-0 items-center gap-2 border-b border-base-300 bg-base-100 px-4 py-2">

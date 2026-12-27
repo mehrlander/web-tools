@@ -213,7 +213,7 @@ test('top-mode pages that boot themselves, own a FAB or opt out keep their equip
   const { withLook } = build();
   const pages = [
     PAGE.replace('window.page = 1;', 'await import("https://mehrlander.github.io/web-tools/lib/entry.js");'),
-    PAGE.replace('window.page = 1;', 'await import("../dist/web-tools.js");'),
+    PAGE.replace('window.page = 1;', 'import { start } from "../lib/start.js"; await start();'),
     PAGE.replace('window.page = 1;', 'await import("../dist/app.js");'),
     PAGE.replace('window.page = 1;', 'window.__ghBlobBoot = { ref: "own" };'),
     PAGE.replace('window.page = 1;', 'window.gh = new GH();'),

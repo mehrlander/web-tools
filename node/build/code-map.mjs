@@ -113,7 +113,7 @@ const PART_RE = /file: 'alpineComponents\/[\w-]+\.js', data: '([A-Za-z_$][\w$]*)
 
 const src = new Map(files.map(f => [f, text(f)]));
 // How a page boots: the import its code makes.
-const bootOf = f => { const c = code(src.get(f)); return /import\([^)]*dist\/web-tools\.js/.test(c) ? 'prebuild' : /import\([^)]*lib\/entry\.js/.test(c) ? 'loader' : 'standalone'; };
+const bootOf = f => { const c = code(src.get(f)); return /import [^;]*lib\/start\.js/.test(c) ? 'prebuild' : /import\([^)]*lib\/entry\.js/.test(c) ? 'loader' : 'standalone'; };
 const BOOT_TITLE = { prebuild: 'Pre-build pages', loader: 'Loader pages', standalone: 'Standalone pages' };
 const edges = [], reads = new Map();
 for (const f of files) {
@@ -122,7 +122,8 @@ for (const f of files) {
   const add = (to, kind) => { const k = to + '|' + kind; if (to !== f && !seen.has(k)) { seen.add(k); edges.push({ from: f, to, kind }); } };
   for (const m of c.matchAll(PATH_RE)) if (libSet.has(m[1])) add('lib/' + m[1], 'loads');
   for (const re of [XDATA_RE, PART_RE]) for (const m of c.matchAll(re)) { const to = componentByName.get(m[1]); if (to) add(to, 'mounts'); }
-  if (f.startsWith('pages/') && bootOf(f) === 'loader') add('lib/entry.js', 'imports');
+  const start = f.startsWith('pages/') && { prebuild: 'lib/start.js', loader: 'lib/entry.js' }[bootOf(f)];
+  if (start) add(start, 'imports');
 }
 edges.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.kind.localeCompare(b.kind));
 
@@ -266,7 +267,7 @@ const payload = {
     { key: 'page', label: 'Pages', note: 'pages/*.html: standalone pages, by how each boots' },
     { key: 'script', label: 'Scripts', note: 'node/, python/ and hooks, from docs/harness.csv' },
   ],
-  edge_kinds: { loads: 'names the file as a lib path', mounts: 'names the component in x-data', imports: 'a page imports the loader, lib/entry.js', frames: 'the shell frames the page in a route (docs/app-routes.csv)', reads: 'names a repo data file (files[].reads)', calls: 'invokes or imports the script, per docs/harness.csv callers', events: 'sends a custom event the other file listens for, per docs/components.csv events and hears (events[])' },
+  edge_kinds: { loads: 'names the file as a lib path', mounts: 'names the component in x-data', imports: 'a page imports its start, lib/start.js or lib/entry.js', frames: 'the shell frames the page in a route (docs/app-routes.csv)', reads: 'names a repo data file (files[].reads)', calls: 'invokes or imports the script, per docs/harness.csv callers', events: 'sends a custom event the other file listens for, per docs/components.csv events and hears (events[])' },
   bundles,
   files: [
     ...files.map(f => {
