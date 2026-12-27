@@ -57,7 +57,9 @@ test('opened on the Page tab, the list is the page\'s storage, read through the 
   assert.ok(data.lsRows.every(r => r.owner === null), 'web-tools owner labels are not claimed for another site\'s keys');
   assert.deepEqual(plain(data.dbs.map(d => [d.name, d.stores.map(s => s.name + ':' + s.count)])), [['shop', ['items:1']]]);
   assert.deepEqual(plain(data.items.map(it => it.id)), ['ls:cart', 'ls:theme', 'idb:shop/items']);
-  assert.match(data.storageLine, /^shop\.example/);
+  assert.equal(data.storageLine, 'shop.example', 'where the browser does not say whether it keeps the storage, the site is named');
+  data.persisted = false;
+  assert.equal(data.storageLine, 'Not persistent');
 });
 
 test('a card asks the page for its value or its records', async () => {
@@ -157,8 +159,10 @@ test('a page whose policy refuses the reader says so, and the list claims nothin
 test('backHref resolves both in-app queries and sibling pages under pages/', () => {
   window.__app.hereNext = '?view=map&tab=skills';
   assert.equal(data.backHref, '/catalog?view=map&tab=skills');
+  assert.equal(data.nextName, 'Map › Skills', 'the way back is named, not spelled as an address');
   window.__app.hereNext = 'pages/toss-render.html#gh=mehrlander/home@main:index.html';
   assert.equal(data.backHref, '../pages/toss-render.html#gh=mehrlander/home@main:index.html');
+  assert.equal(data.nextName, 'Toss render');
   window.__app.hereNext = '';
 });
 
