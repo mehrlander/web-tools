@@ -54,6 +54,7 @@ window.GH = class {
     if (t == null) throw Object.assign(new Error('404'), { status: 404 });
     return { text: t };
   }
+  async textAt(p, o) { return (await window.GH.found(this.get(p, o)))?.text ?? null; }
 };
 // vanilla-bundle and repo-address first, as gh-boot orders them: html()
 // escapes through window.esc, and a qualified mark path is RepoAddress's to parse.

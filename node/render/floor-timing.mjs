@@ -40,8 +40,7 @@
 // earlier (fab.js, floorPrebuild), so a reader's tap is at least this fast.
 //
 // No request reaches the network: every read resolves through cdn.mjs from the
-// working tree and the sibling checkouts, and one nothing answers is a 404. The
-// one GraphQL read answered is a folder's texts (gh-fetch.js, folderTexts).
+// working tree and the sibling checkouts, and one nothing answers is a 404.
 // The figures compare two versions on one machine; they are no gate, and the
 // suite does not run this.
 import path from 'node:path';
@@ -66,18 +65,9 @@ const again = args.includes('--again'), edit = opt('edit', '');
 
 const { origin, close } = await serveRepo(code);
 const browser = await launch({ args: ['--no-sandbox'] });
-const answer = (url, headers) => {
-  const r = resolveCdn(url, code, null, headers);
+const answer = (url, headers, post) => {
+  const r = resolveCdn(url, code, null, headers, post);
   return r.kind === 'continue' ? { status: 404, type: 'application/json', body: '{"message":"Not Found"}' } : { status: r.status || 200, type: r.contentType || 'application/json', body: r.kind === 'empty' ? '' : r.body };
-};
-// A folder's texts in one read, from the tree and the blobs cdn.mjs answers.
-const folder = (post) => {
-  let q; try { q = JSON.parse(post); } catch { return null; }
-  if (!/^query FolderTexts\b/.test(q?.query || '')) return null;
-  const at = 'https://api.github.com/repos/' + q.variables.owner + '/' + q.variables.name + '/git/', tree = answer(at + 'trees/' + q.variables.at, {});
-  if (tree.status !== 200) return { status: 200, type: 'application/json', body: '{"data":{"repository":{"object":null}}}' };
-  const entries = JSON.parse(tree.body).tree.map(e => ({ name: e.path, oid: e.sha, object: e.type === 'blob' ? { isTruncated: false, text: String(answer(at + 'blobs/' + e.sha, { accept: 'application/vnd.github.raw' }).body) } : {} }));
-  return { status: 200, type: 'application/json', body: JSON.stringify({ data: { repository: { object: { entries } } } }) };
 };
 
 // The registry's file at `edit`, a newline longer: its own answer, its folder's
@@ -104,7 +94,7 @@ async function load(tab, second) {
     const rq = route.request(), url = rq.url();
     if (url.startsWith(origin)) return route.continue();
     at.flying++; at.moved = Date.now();
-    let r = rq.method() === 'GET' ? answer(url, rq.headers()) : (/\/graphql$/.test(url) && folder(rq.postData())) || { status: 409, type: 'application/json', body: '{}' };
+    let r = rq.method() === 'GET' || /\/graphql$/.test(url) ? answer(url, rq.headers(), rq.postData()) : { status: 409, type: 'application/json', body: '{}' };
     if (second && rq.method() === 'GET') r = edited(url, r);
     if (at.slow && /^https:\/\/api\.github\.com\//.test(url) && !/\/rate_limit$/.test(url)) {
       const size = Buffer.byteLength(r.body);
