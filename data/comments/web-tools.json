@@ -1260,6 +1260,11 @@
 ],[],[]],
 
 ["comment",[
+"The sidebar's list waits for them, unless the reader opens the sidebar, which may",
+"be before the first read has answered."
+],[],[]],
+
+["comment",[
 "An app link routes after the estate crawl that resolves its slug. Until then the",
 "app view has the screen, empty, and the frame a remembered full app hides stays",
 "hidden (fullAppPending). A view this browser has resolved before is seated at",
@@ -1330,6 +1335,8 @@
 
 ["comment","A framed full app's route writes, relayed the same way (onSubjectRoute).",[],[]],
 
+["comment","Ahead of the first touch, which brings the file where it comes sooner.",[],[]],
+
 ["comment",[
 "The view on screen, stamped on every call the traffic ledger records",
 "(gh-boot.js), which is all the Traffic page can say of a call no job",
@@ -1338,7 +1345,8 @@
 
 ["comment",[
 "Load timing (kits/load-timing.js): a view is asked for as its key changes and",
-"drawn once the browser has painted the frame after it."
+"drawn once the browser has painted the frame after it. What is in it comes",
+"later, and is timed apart (gh-boot.js, __loadPlace)."
 ],[],[]],
 
 ["comment","What this repository's commit hook writes is not recent work.",[],[]],
@@ -2326,6 +2334,12 @@
 "The tab names what the address names, stamped here so that the two agree: the",
 "product and the open repo, or an app view's own name first, since a tab strip, a",
 "bookmark and a home-screen tile all cut a title from the right."
+],[],[]],
+
+["comment",[
+"A tab of the view on screen, by the address's own word for it. Before Alpine",
+"draws it, so that what the last tab shows is known (gh-boot.js, __loadPlace). A",
+"view that changes is timed as itself (init)."
 ],[],[]],
 
 ["comment",[
@@ -13235,6 +13249,12 @@
 ],[],[]],
 
 ["comment",[
+"A tab's first content, by one of its rows or by what it says in their place:",
+"what the panel times an opening to (openFloor), and node/render/floor-timing.mjs",
+"after it."
+],[],[]],
+
+["comment",[
 "THE LAUNCHER'S PARTS IN FILES OF THEIR OWN. This file is the launcher at rest.",
 "Every other part is a kit, which joins this component the first time something asks",
 "for it (window.viewParts in lib/vanilla-bundle.js says how, and what the table's",
@@ -13651,6 +13671,8 @@
 ["comment","Render leads and opens first; About's content sits under its guide.",[],[]],
 
 ["comment","About shares one composer with page and selected-record notes.",[],[]],
+
+["comment","The sidebar's first content on the tab it opens on or is turned to.",[],[]],
 
 ["comment",[
 "The strip's one label. A getter rather than a second piece of state,",
@@ -16789,6 +16811,11 @@
 ],["data/ui-units/codebook.md"],[]],
 
 ["comment",[
+"No src until there is one: an empty one is an error to a browser,",
+"which would say that a screenshot still on its way had failed."
+],[],[]],
+
+["comment",[
 "Tinted, so the footer reads as the card's own rather",
 "than as page under the shot."
 ],[],[]],
@@ -18064,10 +18091,13 @@
 "              where there is room, each scrolling by itself. On a phone the",
 "              open question fills the frame, under the numbers of all of",
 "              them. The record's other parts (Goal, Positions, General,",
-"              Decisions, Landing, and the two below) stand under the list and",
+"              Decisions, Landing, and the three below) stand under the list and",
 "              open in the same place.",
 "  Related     sibling records with their status and title, each opening its",
 "              own inquiry page",
+"  Research    the probes and studies whose files the record links, each by its",
+"              declared name with its question, opening its own page, and",
+"              under it the study's other files the record links",
 "  Linked from the records and files that link to this one, from the",
 "              connected web's derived index (python/connected-web.py, written",
 "              to the registry's state/connected-web/backlinks/inquiry.json):",
@@ -18113,6 +18143,7 @@
 "Reads, signed in: the record, the registry's .web-tools.json for the programs'",
 "standing sessions, the registry's sessions index and topics rollup for",
 "session names, the linked user calls, the related records' front matter,",
+"each linked study's write-up once Research is open,",
 "the connected web's backlinks, and each pull request the record names. Signed out the registry is",
 "unreadable and the view says so; a #gz= record still renders, with public",
 "pull requests read anonymously."
@@ -18161,7 +18192,7 @@
 ],[],[]],
 
 ["comment",[
-"the list's row that is open where it is not a question: goal, positions, decisions, landing, related, backlinks",
+"the list's row that is open where it is not a question: goal, positions, decisions, landing, related, research, backlinks",
 "the list and the open row stand side by side",
 "the open question has room for its answers' columns",
 "the frame is a strip card's height",
@@ -18174,6 +18205,8 @@
 "how many pull requests the record names did not read",
 "call id -> { id, open, unread, href, label, answer, qs }",
 "record id -> { title, status }",
+"repo -> its manifest's `research` entries",
+"'repo:path' -> { title, question } read from a study's write-up",
 "[{ s, k, l, u, f, t, c, n }] from the connected web's index; null until read",
 "why they did not read",
 "the commits the index was built from, for the section's tip",
@@ -18222,6 +18255,8 @@
 ["comment","What each position answered, newest first",[],[]],
 
 ["comment","Positions that answer no one question: a review, a plan, a finding",[],[]],
+
+["comment","RESEARCH: the studies whose files the record links",[],[]],
 
 ["comment","LINKED FROM: the connected web's backlinks, tier 1 then tier 2",[],[]],
 
@@ -18279,6 +18314,13 @@
 ],["docs/envelopes/user-call.md"],[]],
 
 ["comment",[
+"Each linked study's title and question, from its write-up",
+"(ProbeRecord.parse); one that does not read keeps its declared name."
+],[],[]],
+
+["comment","The other repositories' declarations; the registry's came with the programs.",[],[]],
+
+["comment",[
 "A related record's title and status; one that does not read keeps the name",
 "its link gives it."
 ],[],[]],
@@ -18287,6 +18329,8 @@
 "The connected web's index is derived and private: read whole, once,",
 "and keep this record's entries. A missing index leaves the section out."
 ],[],[]],
+
+["comment","A folder no entry declares and whose README did not read opens on GitHub.",[],[]],
 
 ["comment",[
 "A host with its own reader (the Inquiries view's viewer, with its",
@@ -27505,7 +27549,8 @@
 "beside the text wherever the record is wide, page or pane.",
 "",
 "Read through the viewer's stored token, since probes usually live in the",
-"private store. Also registers window.ProbeRecord = { parse }, the pure parse."
+"private store. Also registers window.ProbeRecord = { parse, KIND }: the pure",
+"parse, and each declaration kind's icon and label."
 ],["docs/probes.md"],[]],
 
 ["comment",[
@@ -28334,8 +28379,10 @@
 "                  holds the query first, then the items whose text does,",
 "                  from every list the Lists view draws (kits/lists.js: the",
 "                  built-in four and the titled files in the registry's and",
-"                  the hub's lists/), read once on first focus. A row opens",
-"                  the list's tab in the Lists view.",
+"                  the hub's lists/) and the owner's prompts and questions,",
+"                  read once on first focus. A row opens the list's tab in",
+"                  the Lists view; Prompts and Questions open in the floor",
+"                  panel, and one of theirs at its turn in its session.",
 "                  RECOGNIZED KINDS get their own heading instead of",
 "                  sitting among Files. Policies are matched on name and",
 "                  title, from the hub's docs/house-policies.md headings",
@@ -28599,10 +28646,10 @@
 ],[],[]],
 
 ["comment",[
-"The lists the Lists view draws, read once per page through the kit",
-"that view reads them with (kits/lists.js, all): the built-in four in",
-"the registry, then every titled list in the registry's and the hub's",
-"lists/. What did not read is named in `listsLeft_` and asked for again",
+"The lists, read once per page through the kit the Lists view reads",
+"them with (kits/lists.js, all): the built-in four in the registry,",
+"then every titled list in the registry's and the hub's lists/, the",
+"owner's prompts and questions too. What did not read is named in `listsLeft_` and asked for again",
 "a minute on, at the next focus or key."
 ],[],[]],
 
@@ -28913,6 +28960,8 @@
 "A folder the index holds as a count: the floor panel lists it, one",
 "level, which is where a folder of thousands is readable at all."
 ],[],[]],
+
+["comment","The build the app runs rides along, or the address would load another one.",[],[]],
 
 ["comment",[
 "A file opens in the house reader: the shared viewer (viewer.js) in a",
@@ -34666,7 +34715,8 @@
 "           and flags from the last hour",
 "  History  this browser's calls over 24 hours or 7 days against a normal day,",
 "           by-caller totals, tripwires, Store status, and stored logs",
-"  Live     this tab's armed timers, failures, jobs, page load, and request log",
+"  Live     this tab's armed timers, failures, jobs, page load, and request log,",
+"           and this browser's failures and slow openings of the last 7 days",
 "  Routes   this browser's navigation route trail (Alt+H jumps straight here)",
 "  Browser  whether this page is making the browser sluggish, and what is",
 "           doing it (kits/browser-perf.js)",
@@ -34680,8 +34730,9 @@
 "attributes a call to its job), window.__traffic (the call ledger, capped at",
 "400 rows), window.__trafficTotals (counts that outlive the cap),",
 "window.__jobArmed (what is scheduled next) and window.__notes (the failures the",
-"page went on without), plus the browser's Resource Timing entries for the files and",
-"localStorage['wt:navHistory'] for the route trail. The arithmetic is",
+"page went on without), plus the browser's Resource Timing entries for the files,",
+"localStorage['wt:navHistory'] for the route trail and localStorage['loadTiming:days']",
+"for the week's failures and slow openings (TrafficLog.week, kits/traffic-log.js). The arithmetic is",
 "lib/kits/traffic.js's, so it tests without a browser.",
 "",
 "trafficView(opts) takes two options:",
@@ -34754,6 +34805,11 @@
 "(@md/@lg/@2xl) so desktop side-by-side panes show full tabular columns."
 ],[],[]],
 
+["comment",[
+"A failure or a slow opening: a title, what went wrong or was waited on, and",
+"when. Each argument is an expression."
+],[],[]],
+
 ["comment","The stored files as chips, the newest six until asked for the rest.",[],[]],
 
 ["comment","A wait, in its two largest units.",[],[]],
@@ -34817,6 +34873,16 @@
 ["comment",[
 "Wide hosts (>= 640px) always lay columns side by side regardless of",
 "floor height; narrow hosts stack when tall (>= 480px) or split when short."
+],[],[]],
+
+["comment",[
+"On what visits it was met: a failure none of whose are a refresh may be",
+"one a refresh hides."
+],[],[]],
+
+["comment",[
+"What an opening waited on: the longest wait of a page load, or how much",
+"of a tap's went by with reads under way."
 ],[],[]],
 
 ["comment","Older hosts can load this component before the matching kit.",[],[]],
@@ -38084,6 +38150,11 @@
 ["comment","whether the last copy was made, for a moment after it",[],[]],
 
 ["comment",[
+"A host that mounts one for a tap reads the file next, so the wait",
+"starts here (_timeFile); one bound to the store waits on nobody yet."
+],[],[]],
+
+["comment",[
 "A VIEWER OWNS ITS TAPS. Inside an immersive deck (the Stage reader,",
 "the file browser's) a tap on the document toggles the deck's header",
 "and footer, and nearly every reading here is worked with rather",
@@ -38223,6 +38294,12 @@
 "grid can narrow to rows. A module claims by reading the host's options",
 "for itself, which is the same slice `after` is handed, so a claim can",
 "never be made on another module's behalf or on options it cannot see."
+],[],[]],
+
+["comment",[
+"How long a file took to show itself, from the mount or, for the next file",
+"in the same viewer, from its own opening (gh-boot.js, __loadReady). A",
+"slide beside the one on screen is not waited for."
 ],[],[]],
 
 ["comment",[
@@ -40032,6 +40109,11 @@
 ],[],[]],
 
 ["comment",[
+"failures by day (gh-boot.js), whose messages name files",
+"and those it has yet to write"
+],[],[]],
+
+["comment",[
 "The token as saved, or '' where this browser would not store it, and then",
 "nothing else has changed."
 ],[],[]],
@@ -40344,6 +40426,51 @@
 ],[],[]],
 
 ["comment",[
+"── What is kept past the page ──────────────────────────────────────────",
+"The ledgers below end with the page. What a person met with goes on to",
+"localStorage (loadTiming:days), from every page of this site, so that one",
+"closed or reloaded at once still counts. kits/traffic-log.js files each",
+"day (logs/load-timing/) and the Traffic pane's Live page shows the week.",
+"window.__keptDays() reads it: by local day, the last 7,",
+"  failures  the first 40 different failures of the day (window.__note and",
+"            failed jobs, below), { where, why, message, count, first, last,",
+"            after, views, visits }: `after` is how long the page had been",
+"            open the first time, `views` where the reader was, and `visits`",
+"            how often on each kind of visit (visit, below)",
+"  leftOut   how many more times a failure past those 40 was met",
+"  loads     the ten slowest page loads, each with what it waited on",
+"  openings  the ten slowest views, tabs and files opened, of a second or more",
+"  pages     the pages opened",
+"At most 60,000 characters. Past that, or where the browser has no room, the",
+"oldest day goes first and today last. A browser that refuses even today is",
+"noted once, and this page keeps nothing more."
+],[],[]],
+
+["comment","The page by its path, or in a frame by the frame's name; never its query.",[],[]],
+
+["comment","A day that is not in this shape is left out, so the next write mends the record.",[],[]],
+
+["comment","not JSON: kept anew",[],[]],
+
+["comment","'refresh', or 'again' where this browser opened the page in these days, or 'first'.",[],[]],
+
+["comment","One of a day's ten slowest, in place of the row it had for the same moment.",[],[]],
+
+["comment",[
+"The figures in a message are left out of the comparison, since GitHub's",
+"carries the calls remaining."
+],[],[]],
+
+["comment",[
+"A failure new to this page is written at once; one met again, a second",
+"later with the others, or as the page is left."
+],[],[]],
+
+["comment","Signing out (gh-auth.js) drops the kept days, and what waits here to be written.",[],[]],
+
+["comment","nothing was kept",[],[]],
+
+["comment",[
 "── The load-timing ledger ──────────────────────────────────────────────",
 "window.__loadTiming records WHEN this page painted and when each of its",
 "views was drawn: time only, in milliseconds from navigation start",
@@ -40364,20 +40491,94 @@
 "",
 "__loadReady(view, kind) records the first time a view is drawn for each",
 "ask: a second call for the same ask is ignored. `kind` defaults to",
-"'drawn' (the pane is on screen); a view that later has its data can say",
-"so under another kind. Bounded to the newest LOAD_CAP rows.",
+"'drawn', the pane on screen, which says nothing of what is in it. Its",
+"first content is a second row, of kind 'content', whose `outcome` says what",
+"came: 'content', or the message that stands in its place, 'empty' or",
+"'failed'. Bounded to the newest LOAD_CAP rows.",
+"",
+"__loadPlace(place, root) times that content for a place: a view, or a tab,",
+"the ring or a file, named 'map: tests'. It asks for the place at the tap",
+"being handled, else now (`asked` leaves an ask already made), and then looks",
+"on each frame, in the element root() gives, for the first thing in sight",
+"that what draws there has marked:",
+"  data-part=\"item\"   content, one row or card of a list, which most views",
+"                     mark already (data/ui-units/codes.csv), or what `rows`",
+"                     selects",
+"  data-shown=\"…\"     content that is no list, or a message: its value is the outcome",
+"An error's text or box counts as 'failed' once a failure has been noted since",
+"the ask and nothing there still loads. What the last place drew is still up for",
+"a frame or two: a view (`asked`) is looked at from the third, and a tab",
+"(`fresh`) counts nothing that was in sight at the tap. Looking takes at most",
+"an eighth of the page's time: where one look is slow the next waits, and the",
+"reading is late by as much. One place of a kind is timed at a time, the newest,",
+"for up to a minute. A place that marks nothing leaves no row",
+"(docs/unmarked-content.csv lists them).",
 "",
 "In a framed window each row also goes up to the ledger host, above, with",
 "`t`, its wall time; and the page's paints go up once, as one `page` row,",
 "a few seconds after its first contentful paint so the largest has",
 "usually landed. A host takes them with __adoptTiming as rows of its own,",
 "tagged `frame`."
+],["docs/unmarked-content.csv"],[]],
+
+["comment","The calls under way in a stretch of time, and how much of it they filled.",[],[]],
+
+["comment","When the tap being handled was made, which is before its handler ran where the page was busy.",[],[]],
+
+["comment",[
+"What a selector finds in a box and nothing has put away. checkVisibility alone is",
+"slow to answer for an element in a hidden part, and a view keeps every tab it has",
+"drawn, so the selector leaves out what x-show hides and is asked first."
 ],[],[]],
+
+["comment","looked for again",[],[]],
+
+["comment","The frame that shows it, though the page may be too busy to write it down for a while after.",[],[]],
+
+["comment","the view this page opened on",[],[]],
 
 ["comment",[
 "A framed window's row, as above: kept with this window's numbering and",
 "the frame's name. Its `t` stays the frame's own wall time."
 ],[],[]],
+
+["comment",[
+"What this load waited on, for the kept days above: the wait before each",
+"moment a reader waited through, in the order they came.",
+"  first byte, page   the document's answer began, and was all in",
+"  library   dist/app.js was in, or on a page with no pre-build the last file",
+"            it loaded before Alpine. `library` says where it came from: the",
+"            network, this browser's cache, a kept copy GitHub Pages said was",
+"            current ('checked'), or 'unknown'",
+"  code      the library began to run, here",
+"  Alpine    Alpine started",
+"  drawn     the view the page opened on was drawn, and `content`, its first",
+"            content, or `empty` or `failed` for the message there instead;",
+"            else `painted`, the largest paint",
+"  left      the reader left or reloaded with none of those yet, or with the",
+"            view drawn and still waiting for its content",
+"A moment the browser does not report is 'unknown', last, and its wait falls",
+"into the next. A browser gives no size for a file from another site, and",
+"Safari none for one of this site's that it held in its cache.",
+"`on` is the file under way for most of the longest wait. A load whose tab",
+"was hidden before it ended is not one anybody waited for, and is left out."
+],[],[]],
+
+["comment","Written two seconds after the last of these moments, and as the page is left.",[],[]],
+
+["comment",[
+"An error's message without what it can quote: the text of a file that is",
+"not JSON, which V8 prints between double quotes, a URL's query, a token."
+],[],[]],
+
+["comment",[
+"A job that fails is kept at once. The caller usually catches the same error and",
+"notes it, at once or after a read of its own, and that note is then kept in the",
+"job's place, with the job's name. The two are joined by the error, or by what it",
+"says where the caller made one of its own."
+],[],[]],
+
+["comment","its message cannot be read",[],[]],
 
 ["comment",[
 "── The job ledger ──────────────────────────────────────────────────────",
@@ -40427,7 +40628,7 @@
 "window.__notes records an error the code caught and survived: a list that",
 "could not be read and was left out, a kit that did not load. The view tells",
 "the reader; this keeps the reason, and the Traffic pane's Live page shows",
-"it beside the jobs.",
+"it beside the jobs. Each is kept past the page too (keepFailure, above).",
 "",
 "window.__note(error, { where, why }): `where` is the file that caught it,",
 "`why` what the page goes without, as in 'lists/a.json is left out'. It",
@@ -40440,12 +40641,14 @@
 "carries the calls remaining. The list keeps the NOTES_CAP seen last."
 ],[],[]],
 
+["comment","the record is never what breaks the page",[],[]],
+
 ["comment",[
-"An error's message without what it can quote: the text of a file that is",
-"not JSON, which V8 prints between double quotes, a URL's query, a token."
+"And an error nothing caught, such as a binding that names something not",
+"loaded yet, unless a note or a failed job has told it already."
 ],[],[]],
 
-["comment","the record is never what breaks the page",[],[]],
+["comment","no window to listen on",[],[]],
 
 ["comment",[
 "── The traffic ledger ──────────────────────────────────────────────────",
@@ -60134,6 +60337,11 @@
 ],[],[]],
 
 ["comment",[
+"Where nothing was read the rows stand as they are: the list asks again for",
+"what it lacks each time its rows are replaced (_pagesReach)."
+],[],[]],
+
+["comment",[
 "The titles of this app's pages (pages/pages.csv), and each other",
 "repo's tone and page titles (its .web-tools.json), for the repos the",
 "rows name, each read once per page load."
@@ -62317,7 +62525,8 @@
 ["comment",[
 "Lists: the Lists view's lists (kits/lists.js, all), read once per page,",
 "or again a minute on where one did not read; a title match first, then",
-"the items whose text holds the query."
+"the items whose text holds the query. Prompts and Questions, which that view",
+"does not draw, open here in the panel, and one of theirs at its turn."
 ],[],[]],
 
 ["comment","Pull requests: the open ones of the activity cache New has read, by title.",[],[]],
@@ -62330,7 +62539,7 @@
 ["comment",[
 "A hit opens in the page area above, the list staying: a file as a",
 "New row does (openRecentRow); a session in the Sessions view; a",
-"policy in the Docs view; a list in the Lists view; a pull request's",
+"policy in the Docs view; a list in the Lists view, or where it is read; a pull request's",
 "branch in the Activity takeover; a chat on its provider's site."
 ],[],[]],
 
@@ -65007,6 +65216,13 @@
 "                                        page:pages/turn.html, or null",
 "  InquiryRecords.siblingId(path)     -> the inquiry id a repository path names,",
 "                                        or '' when it is not a record's file",
+"  InquiryRecords.researchRefs(text)  -> [{ repo, path }], each file or folder",
+"                                        under a research/ folder the text links,",
+"                                        by a relative link or by an address that",
+"                                        names the repository",
+"  InquiryRecords.studies(refs, declared) -> [{ key, repo, path, decl, files }],",
+"                                        those links gathered by the write-up they",
+"                                        belong to; `files` are the others linked",
 "  InquiryRecords.callIds(text)       -> the user call ids a record's text links,",
 "                                        sorted: user-call.html#src=…user-calls/<id>.json",
 "                                        and session.html#id=<short>&user-call=<slug>",
@@ -65100,6 +65316,14 @@
 ["comment",[
 "Top-level list items: a line that starts at the margin with `-`, `*` or",
 "`1.`. A continuation line or a nested item belongs to the item above."
+],[],[]],
+
+["comment","A record sits one folder down, so `../research/` is its own repository's.",[],[]],
+
+["comment",[
+"`declared`: repo -> its manifest's `research` entries. A link belongs to the",
+"deepest declared write-up whose folder holds it; one no entry holds belongs",
+"to its own study's README, or is itself the write-up where research/ holds it."
 ],[],[]],
 
 ["comment",[
@@ -67084,7 +67308,15 @@
 "LISTS THAT LIVE IN THE FOLDER BUT ARE READ ELSEWHERE. Each is a list by",
 "shape (a title and items) that a script writes and the floor panel draws,",
 "so the Lists view leaves it out of the created lists rather than reading",
-"and drawing it a second time. The value names the page that draws it."
+"and drawing it a second time. The value names the page that draws it.",
+"SEARCHED are the ones a search over the lists (all, below) holds all the same:",
+"the owner's own prompts and questions, found by their words."
+],[],[]],
+
+["comment",[
+"Where a row of a search opens, for one the Lists view does not draw: the list on",
+"its page of the floor panel, and an item, which names its session and its time, at",
+"that turn (the app's address keys)."
 ],[],[]],
 
 ["comment",[
@@ -67231,7 +67463,8 @@
 ["comment",[
 "The created lists of one repository, title order. A file that fails to read",
 "or parse is left out rather than failing the folder, and the array then",
-"carries `unread`, [{ id, error }], for GH.leftOut to say."
+"carries `unread`, [{ id, error }], for GH.leftOut to say. `also` names the lists",
+"read elsewhere that the caller wants with them."
 ],[],[]],
 
 ["comment",[
@@ -67240,9 +67473,8 @@
 ],[],[]],
 
 ["comment",[
-"Every list the Lists view draws, for a search over them, each with its",
-"`repo`: the built-in ones, then the created ones of the registry and the",
-"hub. `gh(repo)` makes a client. `unread` is as above."
+"Every list a search over them holds, each with its `repo`: the built-in ones,",
+"then the created ones of the registry and the hub, with SEARCHED among them. `gh(repo)` makes a client. `unread` is as above."
 ],[],[]],
 
 ["comment","A list's file is named from its title, here and on every rename (move).",[],[]],
@@ -67278,7 +67510,12 @@
 "          largest-contentful-paint (lcp).",
 "  views   each view drawn, as gh-boot records it: a COLD row is the view",
 "          the page opened on, timed from navigation start; a WARM row is a",
-"          view switched to inside the page, timed from the switch.",
+"          view switched to inside the page, timed from the switch. Kind",
+"          'drawn' is the pane on screen, before its files are read, and",
+"          'content' its first content, kept apart by outcome: 'content',",
+"          'empty' or 'failed'. Files from before 2026-12-27 have 'drawn' alone.",
+"          A tab, the ring or a file opened is a warm row with content alone,",
+"          named 'map: tests', 'floor: new', 'sidebar: data', 'ring', 'file'.",
 "  frames  what a framed page handed up (gh-boot, \"Framed pages\"): its",
 "          paints, timed from the FRAME's own navigation start, and any",
 "          view it marked drawn, each tagged with the frame's name.",
@@ -67291,6 +67528,9 @@
 "BUCKETS (ms upper edges, the last open). n, sum and max give a mean and a",
 "worst; h gives a percentile to the bucket, which is as fine as a phone's",
 "own variance makes worth keeping, and keeps a month of bins small.",
+"",
+"The digest also carries the day's failures and its slowest page loads and",
+"openings, which gh-boot.js keeps as they happen (window.__keptDays).",
 "",
 "Pure functions over plain objects, plus read() for a live page. Attaches",
 "window.LoadTiming. Loading this file starts nothing: kits/traffic-log.js",
@@ -67340,7 +67580,10 @@
 "One day of a store (its bins keyed by local time, as Traffic.binKey",
 "writes them) folded to one small record: each paint and each view's",
 "cold and warm times as a brief, with the stats kept so days can be",
-"added up later. Null when the day holds no timing."
+"added up later. `kept` is what the browser kept of that day besides",
+"(gh-boot.js, \"What is kept past the page\"): its failures, with how many",
+"more were met than it lists, and its slowest page loads and openings. Null",
+"when the day holds neither."
 ],[],[]]
 ]],
 ["lib/kits/local-work.js",[
@@ -73396,6 +73639,11 @@
 ],[],[]],
 
 ["comment","A title carries no closing full stop; a question or an exclamation keeps its mark.",[],[]],
+
+["comment",[
+"The notes under each subject, oldest first. Grouped in one pass, since a",
+"search of every note for each one's replies held a page for half a second."
+],[],[]],
 
 ["comment","Notes about `about`, oldest first, each with its replies nested the same way.",[],[]],
 
@@ -91954,7 +92202,11 @@
 "Once a day a browser files the day before as one small digest to",
 "logs/load-timing/<day>/<browser>.json: paint and per-view times as counts,",
 "means and percentile bounds, never a URL. <browser> is a random name this",
-"browser keeps (loadTiming:browser), so a day has one file per browser.",
+"browser keeps (loadTiming:browser), so a day has one file per browser. The",
+"file also holds what gh-boot.js kept of that day from every page of this",
+"site: the failures met, how many more there were, and the ten slowest page",
+"loads and openings with what each waited on. A file with these is `v` 2, and",
+"an earlier one, `v` 1, has the same fields without them.",
 "",
 "IT ALSO KEEPS THE LAST 7 DAYS, in this browser only. Every minute, and when",
 "the tab is hidden or closed, each app tab adds its own calls since it last",
@@ -92001,7 +92253,7 @@
 
 ["comment",[
 "The daily load-timing digest, above: each day of the last week this",
-"browser has not filed and its hours store holds timing for, one file a",
+"browser has not filed and holds timing or failures for, one file a",
 "day. The day is marked filed before its write, so two triggers racing do",
 "not both file it, and unmarked if the write fails."
 ],[],[]],
@@ -92012,6 +92264,12 @@
 ],[],[]],
 
 ["comment","Unfiled from the first day that did not land, so the next try picks it up.",[],[]],
+
+["comment",[
+"The week this browser keeps (gh-boot.js, __keptDays), for the Traffic pane's",
+"Live page: each different failure once, the latest first, with the days it",
+"was met on, and the slowest page loads and openings, the slowest first."
+],[],[]],
 
 ["comment",[
 "── The user's counter, once a minute ───────────────────────────────────",
@@ -105535,7 +105793,8 @@
 "  panel    the frame that first shows the tab's page was drawn",
 "  content  the frame that first shows a row of its main list was drawn, or,",
 "           for a tab with no list or an empty one, what it says instead;",
-"           \"none\" when neither came",
+"           \"none\" when neither came. FLOOR_ROWS in alpineComponents/fab.js",
+"           says what counts, for this and for the page's own record",
 "  settled  the last change to the panel, the clock apart",
 "  longest  the longest task that kept the page from answering, \"under 50\"",
 "           when the browser reported none",
@@ -105552,8 +105811,6 @@
 "The figures compare two versions on one machine; they are no gate, and the",
 "suite does not run this."
 ],[],[]],
-
-["comment","A tab's main list, by one of its rows.",[],[]],
 
 ["comment","A folder's texts in one read, from the tree and the blobs cdn.mjs answers.",[],[]],
 
@@ -110558,6 +110815,23 @@
 
 ["comment","The sidebar shows at desktop width only with an estate to list.",[],[]]
 ]],
+["node/render/scenarios/floor-times.mjs",[
+["header",[
+"test:browser: needs=web-tools-private app/index.html --query view=inquiries --width 390 --height 844 --touch",
+"The time the page keeps for a floor tab's first content, read back from its own",
+"record (window.__loadTiming, lib/gh-boot.js) and set beside the frame that first",
+"showed one of the tab's rows (FLOOR_ROWS, lib/alpineComponents/fab.js). GitHub's",
+"answers are held back, so a mark made as the tab opens, or once its files are in,",
+"comes too early. The slower of the two openings must be among the day's.",
+"",
+"  npm run shot -- app/index.html --query view=inquiries --width 390 --height 844 \\",
+"    --touch --script node/render/scenarios/floor-times.mjs",
+"",
+"Prints one line a tab. It throws where a tab leaves no content row, or one more",
+"than 100 ms from that frame, or where the day does not keep an opening that took",
+"over a second."
+],[],[]]
+]],
 ["node/render/scenarios/here-expired-token.mjs",[
 ["header",[
 "The This browser view as an expired token reaches it: a saved token GitHub",
@@ -111854,6 +112128,35 @@
 ["comment",[
 "The measurement the picture cannot make: a slide must be exactly one track",
 "width, or the pager and the counter disagree with what is on screen."
+],[],[]]
+]],
+["node/render/scenarios/recorded-content.mjs",[
+["header",[
+"Whether the time the app records for a view is the time its text came.",
+"",
+"  SHOT_TOKEN=1 npm run shot -- app/index.html \\",
+"    --script node/render/scenarios/recorded-content.mjs",
+"  VIEWS=context,code DELAY=800 ... for some of the views, or slower reads",
+"",
+"Each view is opened cold in the one page, with every GitHub read held back by",
+"DELAY ms (default 500), so a view that waits for a read shows its text well",
+"after its frame. Local files answer the reads. The page's text is measured at",
+"each frame that follows a change, and set beside the marks gh-boot.js recorded",
+"(__loadTiming.views). One row a view, in ms from the start of the load:",
+"  drawn    the mark made one frame after the view was chosen",
+"  content  the mark made at the view's first content, or \"none\"",
+"  first    the first frame with STEP characters (25) more than showed at",
+"           `drawn`, so that a count or a word such as \"Loading\" is not taken",
+"           for content",
+"  half     the frame by which half of the view's final text showed, printed",
+"           and not judged: a view can show its first rows well before the rest",
+"  chars    the final text's length",
+"It fails when a view's `content` mark is more than SLACK ms away from `first`.",
+"A view that had half its text at `drawn` may be marked there instead: its",
+"content came with the pane. STEPS=1 prints each view's text by frame.",
+"A view with no such mark is listed and does not fail. A page is taken as",
+"settled once no read is under way and its text has stood still for 700 ms, or",
+"after 15 seconds."
 ],[],[]]
 ]],
 ["node/render/scenarios/ref-switch.mjs",[
@@ -120228,6 +120531,20 @@
 
 ["comment","The caps: data kinds at DATA_CAP, the rest at SIZE_CAP, Markdown none.",[],[]]
 ]],
+["node/test/content-marks.test.mjs",[
+["header",[
+"How long a view, a tab, the ring or a file took to show its first content, or",
+"the message in its place (lib/gh-boot.js, __loadPlace and __loadReady), and",
+"that it is told apart from `drawn`, the pane on screen with nothing read yet.",
+"What asks for each place: the shell's syncUrl, the launcher and the viewer.",
+"The places that mark nothing are docs/unmarked-content.csv, whose rows may only",
+"go. A browser's own painting is node/render/scenarios/floor-times.mjs's."
+],["docs/unmarked-content.csv"],[]],
+
+["comment","One page whose body the case fills, and the content rows it recorded.",[],[]],
+
+["comment","After the viewer's case: the launcher leaves timers of its own on the clock.",[],[]]
+]],
 ["node/test/content-registry.test.mjs",[
 ["header",[
 "lib/kits/content-registry.js — the browser-side registry reader: the CSV parse",
@@ -122048,6 +122365,11 @@
 ["comment",[
 "But the pill already lights the reading under the finger, before any",
 "settle: it used to wait for the release and the quiet spell after it."
+],[],[]],
+
+["comment",[
+"Whether the track glides itself, noted in the page: a glide can be over before",
+"a question asked from here is answered."
 ],[],[]],
 
 ["comment",[
@@ -129047,7 +129369,7 @@
 "layout for the sake of the FAB.\"",
 "",
 "The test reads every .js and .html file under lib/, app/ and pages/ and",
-"fails on four signs of such room:",
+"fails on five signs of such room:",
 "  1. a padding, margin or scroll-margin class or style computed from --fab-bottom;",
 "  2. a constant or function named for the launcher's room (FAB_ROOM, fabRoom);",
 "  3. a comment line that names the launcher (FAB, launcher, floater, floating",
@@ -129056,12 +129378,18 @@
 "  4. a comment that names the launcher, with 40px or more of padding or margin",
 "     on the right or bottom, as a class or a style, in one of the two lines",
 "     of code after it. The launcher is 56px wide and stands at the lower",
-"     right, so a smaller space, or one on another side, is not room for it.",
-"Room that says nothing of what it is for, such as a bare pb-24, is not seen.",
+"     right, so a smaller space, or one on another side, is not room for it;",
+"  5. a comment that names the launcher, with an `edge:` over 8px in one of the",
+"     two lines of code after it. That is the margin PanelTip.place",
+"     (lib/kits/panel-tip.js) keeps, 8px by default, and it already ends above the bar.",
+"Room that says nothing of what it is for, such as a bare pb-24 or a height",
+"short of the window's, is not seen.",
 "Setting --fab-bottom itself moves the launcher, not the page, and passes."
 ],[],[]],
 
 ["comment","The widest right or bottom padding or margin a line of code sets, in px.",[],[]],
+
+["comment","The margin a line of code gives PanelTip.place, in px.",[],[]],
 
 ["comment","The hits of one file's text, each `<line> <what>`.",[],[]]
 ]],
@@ -129515,6 +129843,8 @@
 "fabSource() is all their text, for a check that reads the launcher's code, and",
 "FabParts what a kit is handed, for one that reads a kit's markup by itself."
 ],[],[]],
+
+["comment","a floor tab's first content, by selector",[],[]],
 
 ["comment","What fab.js hands its kits (window.FabParts), from running it with no page.",[],[]]
 ]],
@@ -131491,6 +131821,11 @@
 "say is headlines.test.mjs's."
 ],[],[]],
 
+["comment",[
+"Each refusal once drew the list again, and the list asked again: 451 requests in 30",
+"seconds in a browser, for one pull request (2026-12-27)."
+],[],[]],
+
 ["comment","Noon on 2 November 2026 in New York is 37 hours after midnight on 1 November.",[],[]]
 ]],
 ["node/test/floor-page-reads.test.mjs",[
@@ -133414,6 +133749,26 @@
 ["comment","Tabulator draws a column's title as HTML, so a key is escaped into it.",[],[]],
 
 ["comment","── where the editor can be imported from ───────────────────────────────────",[],[]]
+]],
+["node/test/kept-days.test.mjs",[
+["header",[
+"What a browser keeps past the page and files once a day (lib/gh-boot.js, \"What",
+"is kept past the page\"; kits/traffic-log.js, fileTiming; kits/load-timing.js,",
+"digest), the Traffic pane's week, and python/device-record.py, which reads the",
+"files. page-loads.mjs is the browser."
+],[],[]],
+
+["comment","Another browser, on a page that is not the app: a file of its own, with its own failure alone.",[],[]],
+
+["comment","own way: the caller's own read between the failure and its note, on the faked clock",[],[]],
+
+["comment","gh-boot ran as this window opened: on a page it runs once the library is in.",[],[]],
+
+["comment","What WebKit reports of a file of this site it held, and any browser of one from another.",[],[]],
+
+["comment","A page with no pre-build: the files it loaded, one by one.",[],[]],
+
+["comment","Drawn, and still without its content.",[],[]]
 ]],
 ["node/test/kept-files.test.mjs",[
 ["header",[
@@ -138123,6 +138478,26 @@
 "The information model's own schema is deliberately outside this check."
 ],[],[]]
 ]],
+["node/test/page-loads.mjs",[
+["header",[
+"A browser that opens one page after another, for a test of what a page records",
+"of itself (lib/gh-boot.js): each page is a jsdom window running the real",
+"gh-boot.js, kits/load-timing.js and kits/traffic-log.js on a faked clock, and",
+"what outlives a page is its storage.",
+"",
+"  const b = browser(t, 2);                    two pages, `all` their windows",
+"  const p = await b.boot(0, { type: 'reload', resources: [...] });",
+"  await b.time.advance(3000);",
+"  p.today()                                   what is kept for the day (loadTiming:days)",
+"  p.leave();                                  the reader goes; { tidy: false }, the tab dies",
+"",
+"`gh` is the GitHub the daily file is written to: gh.writes."
+],[],[]],
+
+["comment","`app: false` is a page that is not the app; `refuse` a browser that keeps nothing.",[],[]],
+
+["comment","makeWindow's stand-in, for gh-boot's own",[],[]]
+]],
 ["node/test/page-measures.mjs",[
 ["header",[
 "The page-measures pass, against a page whose defects are known.",
@@ -138260,7 +138635,9 @@
 "(find-pill.js), which a reader of the catalog uses together. app/index.html's own",
 "places for them are taken from the page: folder chips, the filter typed in the header,",
 "the address they keep, the recent terms and a card's faces."
-],[],[]]
+],[],[]],
+
+["comment","A browser reports an empty address as a picture that failed.",[],[]]
 ]],
 ["node/test/panel-tip-kit.test.mjs",[
 ["header",[
@@ -147716,6 +148093,8 @@
 
 ["comment","The branch being read is the open repository's; another one's links open it at its own.",[],[]],
 
+["comment","The file comes while the finger is down.",[],[]],
+
 ["comment","The view it stepped to stands in the same pane, and takes a swipe of its own once still.",[],[]]
 ]],
 ["node/test/shell-powershell-intake.test.mjs",[
@@ -148182,7 +148561,7 @@
 ["comment",[
 "Run the boot itself, with everything it calls answering at once and the",
 "address opening on `view`. `watch` holds what each watcher runs, and how the",
-"sidebar stood when it was set."
+"sidebar stood when it was set; `reading` runs while the repository's first read is out."
 ],[],[]],
 
 ["comment",[
@@ -167422,10 +167801,7 @@
 
 ["comment","A picked robot's pill can be off either end of the row: bring it to the middle.",[],[]],
 
-["comment",[
-"Under the whole roster, not the pill, so the other pills stay in reach;",
-"the edge clears the FAB's bar along the foot of the page."
-],[],[]],
+["comment","Under the whole roster, not the pill, so the other pills stay in reach.",[],[]],
 
 ["comment","What a drawn card leaves to fill: each version's change container.",[],[]],
 
@@ -176966,6 +177342,29 @@
 "first deposit, so a missing directory is not a broken declaration."
 ],[],[]]
 ]],
+["python/device-record.py",[
+["header",[
+"What the reader's own browsers met: slow openings and what they waited on, and failures.",
+"",
+"    python3 python/device-record.py                  # the last 7 days that have a file",
+"    python3 python/device-record.py --days 30 --top 25",
+"    python3 python/device-record.py --store <dir>    # another copy of logs/load-timing",
+"",
+"Reads the files the app writes once a day per browser (lib/kits/traffic-log.js,",
+"fileTiming) from logs/load-timing/<day>/<browser>.json, in a web-tools-private",
+"checkout beside this one. It asks no network, so pull that checkout first.",
+"",
+"A file with `v` 1, from before the browser kept these, holds counts and averages alone. Its",
+"worst paint and view are listed among the openings, with no word of what they",
+"waited on, and it says nothing about failures."
+],[],[]],
+
+["docstring","The files of the last `days` days that have one, each with its day and browser.",[],[]],
+
+["docstring","(ms, when, what, what it waited on) for each slow opening in one file.",[],[]],
+
+["docstring","Each different failure once, as lib/gh-boot.js folds them, over every day and browser.",[],[]]
+]],
 ["python/doc-catalog.py",[
 ["header",[
 "The documentation catalog's computed codes, looked up for a path.",
@@ -183535,14 +183934,6 @@
 
 ["comment","a hook never fails into the session",[],[]]
 ]],
-["skills/hooks/standing-core.py",[
-["header",[
-"The former name of standing-context.py, which it runs. A plugin refresh moves",
-"a running session from one version of the plugin to the next, so hooks that",
-"session registered under this name may still be called. Remove this file with",
-"the `core` key's fallback in standing-sessions.py."
-],[],[]]
-]],
 ["skills/hooks/standing-pass.py",[
 ["header",[
 "Pass a standing role to the session that runs this, and list who has held each.",
@@ -183749,8 +184140,7 @@
 "in web-tools-private that says what the role is; a program has its charter for",
 "that, so a `page` on a program is ignored. Either kind may name, in `context`,",
 "the documents and skills its holder keeps loaded. The page and that list are",
-"delivered together as the role's standing context. Where an entry has no",
-"`context`, its `core`, the former name, is read. An item with neither a slash",
+"delivered together as the role's standing context. An item with neither a slash",
 "nor a dot is a skill of this plugin (html-style). Any other is a path in the",
 "entry's `repo`, else in web-tools-private, or owner/repo:path in another",
 "repository, as an entry of `watches` is written. At startup and on resume the",
@@ -183816,11 +184206,6 @@
 ],[],[]],
 
 ["docstring","The row of the role a session holds and has not handed off, or None.",[],[]],
-
-["docstring",[
-"What an entry lists as its holder's standing context: `context`, else",
-"`core`, the key's former name."
-],[],[]],
 
 ["docstring",[
 "The documents a role's entry names, its page first: [{label, skill,",
