@@ -659,8 +659,6 @@
 "(lib/alpineComponents/code-map.js)."
 ],[],[]],
 
-["comment","The Tending view: the findings tending passes left (lib/kits/findings.js).",[],[]],
-
 ["comment",[
 "The Tools view: every page the estate declares, in a list beside a",
 "live preview, with the hub utilities from docs/tools.csv among them.",
@@ -1127,7 +1125,7 @@
 "mount the Token usage pane on its first visit, and keep it",
 "mount the Rendered pane on its first visit, and keep it",
 "'' (By page) | 'walkthroughs'",
-"the open row's target, as pages/<name>.html or view/<key>",
+"the open row's target, or the page Walkthroughs is narrowed to, as pages/<name>.html or view/<key>",
 "'' (Open) | 'settled'",
 "a finding's note id, when a link names one",
 "a filter handed in from a card or a row; not stamped",
@@ -2073,7 +2071,8 @@
 "Rendered: each page or app view with the merged changes that reached it",
 "and the walkthroughs that open on it, an Activity pill",
 "(lib/alpineComponents/looks.js). `tab` is its Walkthroughs tab when not",
-"the default By page, and `item` the open row's target."
+"the default By page, and `item` the open row's target, or the page",
+"the Walkthroughs tab is narrowed to."
 ],[],[]],
 
 ["comment",[
@@ -8723,6 +8722,13 @@
 ],[],[]],
 
 ["comment",[
+"On a narrow screen a group's tiles too small to hold a name stand as one",
+"tile that says how many it holds and what the largest weighs. A tap opens",
+"it at the full size, where their names fit; what is still too small there",
+"is one tile again. `held` keeps each group's one while its size holds."
+],[],[]],
+
+["comment",[
 "The Overview's canvas view (treemap.view), kept out of Alpine's reactive",
 "state so drawing never runs through its proxy."
 ],[],[]],
@@ -8845,6 +8851,8 @@
 ["comment","Each node knows its parent, for the breadcrumb and the drill animation.",[],[]],
 
 ["comment","The node at an address and the nodes above it.",[],[]],
+
+["comment","The tile that stands for the tiles too small to read (fold).",[],[]],
 
 ["comment",[
 "The node an address names, from the tree (each node knows its parent).",
@@ -11896,14 +11904,20 @@
 ],[],[]],
 
 ["comment",[
+"The days the list covers: 0 is the newest commits the activity cache",
+"keeps of each repository, a different span in each, so a kind with no",
+"row there may still have been written."
+],[],[]],
+
+["comment",[
 "Every cached commit across the estate, newest first, each carrying its",
 "repo and its kind. The activity cache already holds these for the",
 "Branches pane, so the default reading costs no request at all."
 ],[],[]],
 
 ["comment",[
-"The deeper read first, so where it and the cache hold the same commit",
-"the deduplication keeps one row rather than two."
+"A period holds its own read alone: a repository it could not read is",
+"named, and its few cached commits would pass for the whole period."
 ],[],[]],
 
 ["comment",[
@@ -11923,6 +11937,11 @@
 ["comment","The panes that fill the view and scroll inside themselves.",[],[]],
 
 ["comment",[
+"The open tab in the middle of its row, so the one after it shows too. Asked",
+"again when the row widens, as the icon font and the counts arrive."
+],[],[]],
+
+["comment",[
 "Open a pane with every match of the query in view. The pill counts",
 "(activityCounts) are at every scope and under no chip, so a pane",
 "reached from a count, the find pill's Also row or an empty pane's",
@@ -11930,8 +11949,6 @@
 "off. Without it a tap on \"14 branches\" would land on Recent and say",
 "nothing matched."
 ],[],[]],
-
-["comment","The pane row slides sideways alone, so the page stays where it was scrolled.",[],[]],
 
 ["comment",[
 "One GH for the registry per branch and token, held for the life of the",
@@ -20614,14 +20631,14 @@
 "By page, the default tab, is a list over a strip (html-style rule 11,",
 "through kits/linked-swiper.js). A row is a target, a page file or an app",
 "view, newest first by its latest own change or walkthrough. Its card lists",
-"the target's walkthroughs, the merged pull requests that changed its own",
-"files, and, apart from those, the ones that reached it only through shared",
+"the merged pull requests that changed its own files, its newest",
+"walkthroughs, and, apart from those, the ones that reached it only through shared",
 "files. lib/kits/page-reach.js decides which files are a target's own from",
 "docs/components.csv and docs/kits.csv, as the FAB sidebar's Render tab",
 "does (inquiry page-changes-abbayb), so the two read one mapping. A change",
 "links its pull request, the target pinned at the merge commit, the",
 "walkthrough the PR guide names (look=<id>) at that commit, and the session",
-"the body names. The view reads the last MERGED merged pull requests and",
+"the body names. The view reads the last 60 merged, or 200, pull requests and",
 "each one's files (kits/pulls.js). A change touching only shared files makes",
 "no row of its own.",
 "",
@@ -20644,7 +20661,10 @@
 "Mounted by estate.js as x-data=\"looks()\". Exposes window.Looks for the suite."
 ],["docs/components.csv","docs/kits.csv"],[]],
 
-["comment","merged pull requests By page reads",[],[]],
+["comment",[
+"merged pull requests By page reads: the first, or the wider choice",
+"walkthroughs a page's card lists before its link to all of them"
+],[],[]],
 
 ["comment","The site address of a page with one more key in its fragment.",[],[]],
 
@@ -20653,8 +20673,13 @@
 ["comment","Newest first, by when it was made, then by id, which opens with the day.",[],[]],
 
 ["comment",[
+"What an address opens, in words with its icon: the document a viewer page",
+"shows, the app's view and tab, another app's, or the page's file name."
+],[],[]],
+
+["comment",[
 "A target's id in the address (web-tools:view/map → view/map), its label",
-"(?view=map, or the page's file name) and its live address."
+"(the view's name in the app, or the page's file name) and its live address."
 ],[],[]],
 
 ["comment",[
@@ -20671,8 +20696,8 @@
 ],[],[]],
 
 ["comment",[
-"A card's body: the target's walkthroughs, its own changes, then the",
-"changes that reached it through shared files."
+"A card's body: the target's own changes, its newest walkthroughs, then",
+"the changes that reached it through shared files."
 ],[],[]],
 
 ["comment",[
@@ -20683,6 +20708,11 @@
 ["comment","Declared, since a name Alpine finds on no scope goes on the app's own.",[],[]],
 
 ["comment",[
+"The wider or narrower reach of By page, and the page Walkthroughs is",
+"narrowed to (a target's id, 'other' for an address that is none)."
+],[],[]],
+
+["comment",[
 "THE VIEW'S DATA MODEL (kits/view-declarations.js): what one row is and",
 "what the rows are built from, for the FAB sidebar's Data tab and",
 "docs/view-models.csv. node/test/view-models.test.mjs holds it to this code."
@@ -20690,10 +20720,17 @@
 
 ["comment","Back and Forward move the tab and the open row through the shell's address.",[],[]],
 
+["comment",[
+"The pages the stored walkthroughs open on, the most walked first, and",
+"the rows of the chosen one by day."
+],[],[]],
+
+["comment","The kits that name a page and what an address opens.",[],[]],
+
 ["comment","The kits the strip draws with, from the pre-build's cache in the app.",[],[]],
 
 ["comment",[
-"By page: the two registries PageReach reads, the last MERGED merged pull",
+"By page: the two registries PageReach reads, the last `reach` merged pull",
 "requests, and each one's files (kits/pulls.js)."
 ],[],[]],
 
@@ -20705,8 +20742,9 @@
 ],[],[]],
 
 ["comment",[
-"The folder's list, then the texts this device has not kept. A folder that",
-"is not there yet is an empty store, not a failure."
+"The folder's list, then the texts this device has not kept: many of one",
+"month in one request, the rest one by one. A folder that is not found",
+"is said, since a token without the store reads the same."
 ],[],[]]
 ]],
 ["lib/alpineComponents/map-aims.js",[
@@ -28452,8 +28490,8 @@
 "      set the document title",
 "  options also: decl, the repository's research entry for the path when the",
 "      host has it (otherwise .web-tools.json is read for it); inView, for a",
-"      host whose own head row shows the title, which drops the H1; pageHref,",
-"      a link to the record's own page, drawn in the meta row",
+"      host whose own list and head row show the title, kind, repository and",
+"      links, which drops the H1 and the meta row",
 "",
 "The write-up's H1 is the question. Its Question, Method and Not covered",
 "sections render as they are; Findings renders as steps where its headings",
@@ -28469,9 +28507,9 @@
 ],["docs/probes.md"],[]],
 
 ["comment",[
-"The sections a probe's write-up names (docs/probes.md), in the order the",
-"record shows them; any other H2 follows them, and Findings comes last."
-],["docs/probes.md"],[]],
+"The sections the record shows first, in this order; any other H2 follows",
+"in the write-up's own order, and Findings comes last."
+],[],[]],
 
 ["comment",[
 "`### Step N: name (date, actor)`. The parenthesis is optional, and so is",
@@ -31396,8 +31434,9 @@
 ],[],[]],
 
 ["comment",[
-"Two lines: the kind's icon, the label, the lifecycle and, at the right,",
-"the date; then the repository, the project and the folder."
+"The kind's icon and the label on up to two lines; then the date, the",
+"lifecycle, the repository, the project and the folder, where the folder",
+"is not the usual dated one, which would only say the date again."
 ],[],[]],
 
 ["comment","A card is the entry's record, read at its repository's selected ref.",[],[]],
@@ -33675,9 +33714,9 @@
 ],[],[]],
 
 ["comment",[
-"Where the items will appear, saying what puts them there. A",
-"tap pastes, as the clipboard button above does, since",
-"an empty box reads as the place to put something."
+"Where the items will appear. A tap pastes, as the clipboard",
+"button above does, since an empty box reads as the place to",
+"put something."
 ],[],[]],
 
 ["comment",[
@@ -33801,7 +33840,9 @@
 ["comment",[
 "RECENT: the cross-repo sweep, with its own repo filter.",
 "Badges, not tabs: they narrow one list rather than swapping",
-"panes, and reading as a different control is the point."
+"panes, and reading as a different control is the point. A",
+"repo whose commits are not read yet is an outline with no",
+"count; a tap reads it."
 ],[],[]],
 
 ["comment",[
@@ -33876,7 +33917,10 @@
 "header toggles; the list scrolls inside its box"
 ],[],[]],
 
-["comment","the repositories whose commits did not read: { text, tip }",[],[]],
+["comment",[
+"repositories a tap on their pill added to the first four",
+"the repositories whose commits did not read: { id, error }"
+],[],[]],
 
 ["comment",[
 "── Add: three panes ───────────────────────────────────────────────",
@@ -34395,6 +34439,12 @@
 "that fails just contributes nothing."
 ],[],[]],
 
+["comment","Why a repository's commits did not read, or ''.",[],[]],
+
+["comment","`only` reads one more repository into the list.",[],[]],
+
+["comment","A read of one repository leaves the others' failures standing.",[],[]],
+
 ["comment","Tap to stage, tap again to unstage: the row is the whole affordance.",[],[]],
 
 ["comment","\"web-tools · lib/alpineComponents\": repo short name, then the folder.",[],[]],
@@ -34601,8 +34651,10 @@
 "are the only encoded variables. Only a row whose cache holds dated events",
 "gets one: repo configs stores the crawl's own `at` alone, and a strip of",
 "that would show when the cache was written as when the estate changed.",
-"Drawn whether or not anything happened; `partial` marks a list capped",
-"(RepoActivityCache.COMMIT_CAP) inside the window, and the title-tip says so.",
+"Drawn whether or not anything happened. Each repository keeps its newest",
+"RepoActivityCache.COMMIT_CAP commits, so a busy one's list starts later",
+"than a quiet one's: the part of a rail that some list does not reach is",
+"hatched (`gap`, its width).",
 "",
 "Two spans at once: the week as the context, the day under it as the",
 "detail. Each keeps its own linear axis; the calendar ties them."
@@ -34786,7 +34838,10 @@
 "A workflow it dispatches keeps its last run in GitHub's own record."
 ],[],[]],
 
-["comment","A row this view cannot refresh: `note` is the title-tip that says why.",[],[]],
+["comment",[
+"A row this view cannot refresh: `note` is the title-tip that says why, on",
+"the row's name. `open` is its caret, where it has a file to read."
+],[],[]],
 
 ["comment","When it was written and by what.",[],[]],
 
@@ -34795,6 +34850,8 @@
 "the card list with the files that have a panel, beside the picked one's",
 "card and panel; All state, Escape and Back return to the cards."
 ],[],[]],
+
+["comment","The rail and the age read the default branches alone.",[],[]],
 
 ["comment","A grouped row's press is on its group's header.",[],[]],
 
@@ -34809,6 +34866,7 @@
 
 ["comment",[
 "key -> why its events could not be read",
+"key -> the moment from which its events are whole",
 "key -> the events themselves, placed again each minute",
 "the entity index row, resolved",
 "the scheduled-tasks state row, resolved",
@@ -35079,9 +35137,9 @@
 
 ["comment",[
 "The events themselves, per source, in the source's own terms.",
-"`capped` is the oldest event the underlying list holds: when that is",
-"INSIDE the window, the quiet stretch to its left is unknown rather than",
-"empty, because the list ran out rather than the estate going quiet."
+"`capped` is the moment from which every list is whole, null where none",
+"was cut: when it is INSIDE the window, the stretch to its left lacks",
+"the events a full list dropped. A list below its cap holds everything."
 ],[],[]],
 
 ["comment","Every repo's stored commits, past recentStream's display limit.",[],[]],
@@ -35104,7 +35162,11 @@
 
 ["comment","The export's own date, from its file name.",[],[]],
 
+["comment","The oldest row the file keeps, by when it was last active.",[],[]],
+
 ["comment","The capture is meant to be daily.",[],[]],
+
+["comment","The file keeps the newest sessions alone, so the count says from when.",[],[]],
 
 ["comment",[
 "Why some rows are not named: each still shows the name derived from its",
@@ -35117,6 +35179,8 @@
 "The list ran out inside the window: the left of the rail is a gap in",
 "the record."
 ],[],[]],
+
+["comment","The moment from which the rails are whole, beside a sample of the hatch.",[],[]],
 
 ["comment","The widest span, whose `newest` is the whole list's.",[],[]],
 
@@ -35214,14 +35278,19 @@
 "finding id -> details open",
 "finding id -> text in its reply box",
 "finding id being written",
+"the kind shown, by its label; '' is every kind",
 "finding id -> why its last write did not save"
 ],[],[]],
+
+["comment","The kinds in this list, as filters: none pressed shows them all.",[],[]],
 
 ["comment",[
 "data-pattern and data-part declare this a List and name its",
 "parts (data/ui-units/codebook.md, \"Declaring a pattern in",
 "markup\"); nothing at runtime reads them."
 ],["data/ui-units/codebook.md"],[]],
+
+["comment","Open findings are sorted by kind, so each kind is named once.",[],[]],
 
 ["comment",[
 "The list reads as a list: kind, title, the next step and the",
@@ -35234,6 +35303,8 @@
 "The outstanding step stays on the row until someone does it:",
 "the assessment being finished is not the work being done."
 ],[],[]],
+
+["comment","More than a few are counted by type until the row opens.",[],[]],
 
 ["comment","notes:changed (kits/notes.js) keeps this copy current.",[],[]],
 
@@ -35252,12 +35323,23 @@
 "card sent the reader in with."
 ],[],[]],
 
+["comment","The kinds of the open list, in reading order, each with its count.",[],[]],
+
+["comment","A kind this list has none of narrows nothing.",[],[]],
+
 ["comment","── Writing: a comment, a resolution, a reopening ────────────────────",[],[]],
 
 ["comment",[
 "What closed a finding, which is the other half of \"assessed\": nothing",
 "was left to do, tending did it, or the owner handled it."
 ],[],[]],
+
+["comment",[
+"A reply's words, less the word a press with an empty box is stored under",
+"(Notes.make needs one), which its own label already says."
+],[],[]],
+
+["comment","When it was found, and the day of a later assessment: Nov 7 → Dec 3.",[],[]],
 
 ["comment","A session opens in place, unless the click asks for a tab of its own.",[],[]]
 ]],
@@ -35284,19 +35366,19 @@
 "  cfg.shown()               whether this tab is the one on screen",
 "",
 "A row is one line. Where it has a bar, the bar is short and inline, on one",
-"scale down its list, and the row ends in the bar and a dollar figure, so a",
+"scale down its list (Spend's rows excepted: their figure carries the size), and the row ends in the bar and a dollar figure, so a",
 "figure keeps its place from reading to reading.",
 "",
 "  Spend        one stacked bar of the four things the money goes on, then a",
-"               row per session: its day, its name, the same four as a bar,",
-"               its dollars. A pane of 48rem also has its prompts and its",
+"               row per session: its day, its name, its own four-way split as",
+"               a full bar, its dollars. A pane of 48rem also has its prompts and its",
 "               idle re-loads; a narrower one gives them in the bar's tip.",
-"  Calls        a row per bin of calls per prompt: two bars on one scale, the",
+"  Per prompt   a row per bin of calls per prompt: two bars on one scale, the",
 "               share of prompts, outlined, over the share of calls, filled,",
 "               then each share and count.",
 "  Re-loads     a row per thing that ended an idle gap: how many re-loads,",
 "               the median gap, and the dollars they wrote as its bar.",
-"  Continue     a row per session: how long idle, its name, its context's",
+"  Next message a row per session: how long idle, its name, its context's",
 "               size, and what the next message would cost as its bar,",
 "               orange where the cache has lapsed; where it is warm, grey,",
 "               with the bar it becomes in outline and the minutes left.",
@@ -35310,9 +35392,9 @@
 "figures in a title-tip, at the dot, and the list does not scroll to the row.",
 "The one way out of a row is the small arrow after its name (OUT): a link",
 "to the session's Cost tab, the session, or the compaction's summary. The",
-"five pills keep their places: under a 42rem pane each is its icon alone, in",
-"five equal columns, and the open reading's name stands beside them; nothing",
-"in the strip scrolls. What arrives later has its room kept (rule 15): the",
+"five pills carry their words at every width, in a strip that scrolls",
+"sideways where the pane is narrower. The period (7 days, 30 days, All)",
+"narrows all five readings. What arrives later has its room kept (rule 15): the",
 "reading line shows the progress and then the count in one slot, and the",
 "scatter's host is as tall as the chart before the chart is drawn.",
 "",
@@ -35343,15 +35425,9 @@
 "hundred objects nothing on the page reacts to."
 ],[],[]],
 
-["comment",[
-"A pill's tip is its name and what the reading is of: under a 42rem pane",
-"the pill is its icon alone."
-],[],[]],
+["comment","A pill's tip is its name and what the reading is of.",[],[]],
 
-["comment",[
-"A label is one word, the same word on every reading, and its tip says",
-"the rest."
-],[],[]],
+["comment","A label is short, the same on every reading, and its tip says the rest.",[],[]],
 
 ["comment",[
 "A ROW IS ONE LINE, and it ends in the same two columns on every reading,",
@@ -35492,6 +35568,11 @@
 ],[],[]],
 
 ["comment",[
+"The period narrows every reading: the turns that ran in it, with their",
+"re-loads, and the compactions and sessions in it."
+],[],[]],
+
+["comment",[
 "Nothing on the page reacts inside a reading, so it is handed over",
 "frozen: Alpine wraps the one property, not five hundred rows."
 ],[],[]],
@@ -35500,6 +35581,8 @@
 "A pill changes the reading and nothing else: no pill moves, and the",
 "marks of the reading that closed go with it."
 ],[],[]],
+
+["comment","A pill cut by the strip's edge comes whole into it.",[],[]],
 
 ["comment","A bin's count, short from a hundred thousand: its column is six characters.",[],[]],
 
@@ -40828,7 +40911,8 @@
 ["comment",[
 "A read pinned to a commit sha never changes, so a validator for it is never worth",
 "sending. Status, check, and PR reads on a sha still change, and a compare is",
-"immutable only when both sides are commit shas (not a branch name)."
+"immutable only when both sides are commit shas (not a branch name). A list of",
+"commits that ends at a set time (`until`) is as good as fixed, and is large."
 ],[],[]],
 
 ["comment",[
@@ -50316,6 +50400,8 @@
 "other than the one before it says so in words."
 ],[],[]],
 
+["comment","The date of a step whose counts were read on another day than the rest.",[],[]],
+
 ["comment",[
 "The steps across the top. A line over the cards runs from a step to one",
 "further on that reads its output, and names it."
@@ -59027,23 +59113,35 @@
 ],[],[]],
 
 ["comment",[
+"Where a repository had more commits than WRITE_PAGES holds: { from, repos },",
+"the start every repository is then cut to, so all cover one span."
+],[],[]],
+
+["comment",[
 "KINDS order with counts folded in, so the row is stable as the data",
 "moves and a kind with nothing in it still reads as present."
 ],[],[]],
 
 ["comment",[
-"The span the rows actually cover. A share of an unknown window is not a",
-"share, and the cache's window is three hours in the repo the app writes",
-"to most and a month in a quiet one."
+"The two sides of the row: the records that keep the app's state, and",
+"the work on the code."
 ],[],[]],
 
 ["comment",[
-"One page of commits per estate repo, on request. The cache keeps thirty",
-"per repo, which in web-tools-private is about three hours, so the app's",
-"own writes are usually outside it: this is how the pane reaches the",
-"thing it exists to show. A repo that fails is skipped rather than",
-"taking the batch down, since a partial read is still a longer window."
+"A count, told as a guess where the kind is one. None is a count only",
+"where every repository was read for the span shown."
 ],[],[]],
+
+["comment","GitHub's merge line, without the words every one of them has.",[],[]],
+
+["comment",[
+"Every repository's commits of the last `days`, a hundred a page and",
+"WRITE_ABREAST pages at once. `until` holds the pages still while they",
+"are read. A repository that fails is named rather than taking the batch",
+"down. The pages are read past the cache: they are too large to keep."
+],[],[]],
+
+["comment","The first page alone, since most repositories have no second.",[],[]],
 
 ["comment",[
 "The mix, as the filter: each kind's count rides on the chip",
@@ -59052,18 +59150,8 @@
 ],[],[]],
 
 ["comment",[
-"The window, stated rather than assumed. The cache keeps the",
-"newest 30 commits per repo, so in a repo taking 200 a day",
-"that is three hours and in a quiet one it is a month. A",
-"share read without this is a share of an unknown span."
-],[],[]],
-
-["comment",[
-"Deeper: the cache's window is short where the app writes",
-"most, which is exactly where this pane is worth reading. One",
-"page of commits per repo, on request, merged into the same",
-"list. Not automatic: ten calls is what the activity cache",
-"exists to avoid paying on every visit."
+"The window. The cache's list opens the pane and costs no",
+"call; a number of days reads every repository for them."
 ],[],[]],
 
 ["comment",[
@@ -61525,6 +61613,11 @@
 ],[],[]],
 
 ["comment",[
+"Mark all takes every row, those under Show more too, so the last",
+"press can be taken back until another mark is made."
+],[],[]],
+
+["comment",[
 "THE NEWEST PUSH'S AGE, compact (42m, 3h, 2d; 45s and 4m 12s",
 "while fresh), and a tap on it pins a panel-tip on that pull",
 "request (pushTipToggle), from the cards already read. A",
@@ -61623,6 +61716,8 @@
 "The bands as far as the rows shown are drawn (floorReach), each with its",
 "full count (`n`)."
 ],[],[]],
+
+["comment","Cut by Show more, not by a first draw still on its way down.",[],[]],
 
 ["comment",[
 "Either source alone still draws its rows; the page says in their place",
@@ -61776,6 +61871,8 @@
 ["comment","The rows the header's sparkle counts (app/index.html, newCount).",[],[]],
 
 ["comment","A row reviewed acknowledges the headline riding under it too.",[],[]],
+
+["comment","Every row at once, with the keys this press adds kept for Undo.",[],[]],
 
 ["comment",[
 "Acknowledge lines: shown at once, then written; a failed write puts",
@@ -74989,8 +75086,8 @@
 "",
 "The record is { reviewed: { \"<key>\": \"<UTC ISO>\" } }. A write adds to a fresh",
 "read under that read's sha, and reads again if another write landed between",
-"the two, so two devices that each mark a different row keep both. Keys are",
-"never removed from it.",
+"the two, so two devices that each mark a different row keep both. Keys leave",
+"it only by `remove`, the Undo of a Mark all reviewed.",
 "",
 "No DOM, no Alpine. Attaches window.NewMaterial, loaded via",
 "gh.load('kits/new-material.js')."
@@ -75151,6 +75248,11 @@
 ["comment",[
 "One file: own (one target), shared (several), or none (no page reaches",
 "it, such as a doc or a test). A page file reaches itself."
+],[],[]],
+
+["comment",[
+"The key the app opens for each key an address may still write, as",
+"LinkRoute.viewKey has it (page-reach.test.mjs holds the two together)."
 ],[],[]],
 
 ["comment",[
@@ -88739,6 +88841,8 @@
 "pattern in markup\"); nothing at runtime reads them."
 ],["data/ui-units/codebook.md"],[]],
 
+["comment","Where the answer goes; a tap puts it in the Send to box above.",[],[]],
+
 ["comment","A run errand's script, whole: what you are about to run.",[],[]],
 
 ["comment",[
@@ -88812,6 +88916,8 @@
 
 ["comment","One closed since the listing is a 404, and gone; one that would not load is said.",[],[]],
 
+["comment","The one a link opened, then the longest waiting; an undated one last.",[],[]],
+
 ["comment",[
 "A read opened by its own link is previewed on arrival: nothing is",
 "sent back until OK, and reading your own repo is the preview."
@@ -88823,7 +88929,7 @@
 "and a reload would reopen what you had just dismissed."
 ],[],[]],
 
-["comment","What the badge says: the read, the run method, or `note` for the plain case.",[],[]],
+["comment","What the badge says: the read or the run method. One done by hand has neither.",[],[]],
 
 ["comment",[
 "The errand whose card shows: the tab picked by hand, else the one a",
@@ -94657,7 +94763,8 @@
 
 ["comment",[
 "A leaf's label as the lines it draws: whole where it fits or no break",
-"helps, else broken at the last opts.breakAt that leaves both parts whole, or at",
+"helps, else on up to `max` lines broken at opts.breakAt where every part",
+"fits, else broken at the last opts.breakAt that leaves both parts whole, or at",
 "the first with the second line cut."
 ],[],[]],
 
@@ -94673,7 +94780,11 @@
 "surfaces instead of flat fields; hue (the identity channel) unchanged"
 ],[],[]],
 
+["comment","A band with room for it carries its own size, `note`, at its corner.",[],[]],
+
 ["comment","labels: centered pair on big tiles, corner label on small ones",[],[]],
+
+["comment","A tile with room for two lines alone gives both to a broken name.",[],[]],
 
 ["comment",[
 "Cross-zoom between two rendered scenes. `r` is the anchor rect: for 'in'",
@@ -95196,8 +95307,9 @@
 "kits/usage-readings.js — every session's usage extract folded into five",
 "readings of where token spending goes, for the app's Usage tab.",
 "",
-"  UsageReadings.fold(extracts, { now }) -> { now, sessions, spend, calls,",
+"  UsageReadings.fold(extracts, { now, since }) -> { now, sessions, spend, calls,",
 "      reloads, continue, compactions }",
+"  UsageReadings.since(extract, t)           its turns that ran at `t` or later, or null",
 "  UsageReadings.session(extract, now)       one session's part of each",
 "  UsageReadings.breakEven(before, typical)  the calls a typical compaction",
 "      of that context needs to pay for itself, or null",
@@ -95213,11 +95325,14 @@
 "               (cache reads, and the little input no cache held), idle",
 "               re-loads (what the steps that re-wrote a lapsed context",
 "               wrote), other cache writes, output. The same per session.",
+"               `earlier` is the part from turns begun before `since`.",
 "  calls        model calls per owner prompt, in bins of 1, 2-3, 4-7 and",
 "               doubling to 64 and over, as shares of prompts and of calls.",
 "  reloads      idle re-loads by what ended the idle gap, in the dollars",
 "               they wrote. An extract from before `idle_reloads` counts its",
 "               re-loads as `unlisted`, so the rows add up to spend's.",
+"               A re-load is told by what the call wrote (session-usage.js),",
+"               so a few follow a gap under an hour.",
 "  continue     what the next message to each session costs at `now`: its",
 "               context at the cache-read price, or at the one-hour write",
 "               price once its last step is over an hour old. `cold` is the",
@@ -95259,6 +95374,19 @@
 "itself, for the typical compaction: the middle one's fixed cost (its",
 "summary's output and its first write), context afterwards and read price."
 ],[],[]],
+
+["comment",[
+"An extract cut to the turns still running at `t` or begun after it, or null",
+"where nothing did. An extract times no step but the last and the re-loads,",
+"so a turn (a prompt with its steps, or the steps of a session with no",
+"prompt) counts whole, by the last time known in it. Its re-loads go with it,",
+"so Spend and Re-loads count the same ones. `earlier` holds the kept turns",
+"that began before `t`: what the period counts from before its start."
+],[],[]],
+
+["comment","The prompt a re-load came under: the latest sent by then, or the first.",[],[]],
+
+["comment","A day alone cannot place a session begun on the day the period starts.",[],[]],
 
 ["comment","Calls per prompt.",[],[]],
 
@@ -127775,7 +127903,9 @@
 
 ["comment","The chips say where the rest are, which is the reader's cue to widen.",[],[]],
 
-["comment","The bar names the other panes' matches, each a tap away, and not its own.",[],[]]
+["comment","The bar names the other panes' matches, each a tap away, and not its own.",[],[]],
+
+["comment","One repository past what a read takes: every one is cut to its start.",[],[]]
 ]],
 ["node/test/estate-parts.test.mjs",[
 ["header",[
@@ -162487,10 +162617,10 @@
 ["node/ui-units-surfaces.mjs",[
 ["header",[
 "Shell surfaces no route declares, as UI units: the dock, a row of the DOCKS",
-"table in app/index.html, and the FAB floor panel's Recent tab, a tab of the",
-"panel in lib/alpineComponents/fab.js. node/ui-units.mjs adds them to",
+"table in app/index.html, and the FAB floor panel's New tab (its unit id keeps",
+"`recent`, the tab's name until 2026-12), drawn by lib/kits/fab-new.js. node/ui-units.mjs adds them to",
 "units.csv, and node/test/ui-units-coverage.test.mjs admits them without an",
-"address, since neither has one of its own."
+"address, since neither is a view."
 ],[],[]]
 ]],
 ["node/ui-units.mjs",[
