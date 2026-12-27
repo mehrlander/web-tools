@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { py } from './python.mjs';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { findRepositoryCheckout, repositoryCandidates } from '../workspace-paths.mjs';
@@ -84,3 +85,15 @@ test('repository identifiers cannot inject path traversal', () => {
   for (const invalid of ['../private', '/private', 'owner/../private', '.', '..', 'C:/private'])
     assert.throws(() => repositoryCandidates('.', invalid), TypeError);
 });
+
+test('the Python copy used without desktop/ keeps the checkouts beside a folder it cannot read', () => fixture((root, checkout) => {
+  for (const name of ['a', 'b', 'c']) checkout(name + '/main');
+  const found = py('python/web_tools_workspace_paths.py', `
+m._layout, plain = None, m._plain
+def refuse(p):
+    if m.Path(p).name == 'b': raise PermissionError(p)
+    return plain(p)
+m._plain = refuse
+[m.Path(p).parent.name for p in m.discover_checkouts(args)]`, { args: root });
+  assert.deepEqual(found, ['a', 'c']);
+}));

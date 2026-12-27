@@ -40898,6 +40898,14 @@
 ["comment","no window to listen on",[],[]],
 
 ["comment",[
+"── No script behind a link ─────────────────────────────────────────────",
+"A page may take its content whole from the address that opened it, so a link in",
+"that content is whatever its author wrote. One that is a script would run with the",
+"reader's saved token, so a click on it goes nowhere. A bookmarklet offered to be",
+"dragged says draggable=\"true\"."
+],[],[]],
+
+["comment",[
 "── The traffic ledger ──────────────────────────────────────────────────",
 "window.__traffic records every programmatic request the page makes, so the",
 "FAB's Traffic tab can answer \"what is this thing pulling\" without dev",
@@ -105717,6 +105725,8 @@
 
 ["comment","* Parse one line back; null if it is not one.",[],[]],
 
+["comment","On stderr where stdout is closed, so the calls it counts are not lost.",[],[]],
+
 ["comment",[
 "*",
 "Arm the exit line. `render: true` marks this process as one that renders",
@@ -105853,13 +105863,15 @@
 "Boot capture: filmstrip + request log for one URL at one viewport, a cold",
 "pass and a warm pass (PASSES=cold,warm) in one browser profile.",
 "usage: node node/render/boot/capture.mjs <label> <url> <phone|desktop> [maxSeconds]",
-"env: OUT (output root), LOCAL (\"owner/repo=/checkout,...\" serves those repos'",
-"Pages and contents-API reads from a checkout), DELAY_GH / DELAY_PAGES (ms added",
-"to local answers), GAP_S (virtual seconds between passes), USER_REPOS (a JSON",
-"file answering /user/repos, which a cloud session's GitHub scope refuses),",
+"env: OUT (output root, default node/.preview/boot, which git ignores),",
+"LOCAL (\"owner/repo=/checkout,...\" serves those repos' Pages and contents-API",
+"reads from a checkout), DELAY_GH / DELAY_PAGES (ms added to local answers),",
+"GAP_S (virtual seconds between passes), USER_REPOS (a JSON file answering /user/repos, which a cloud session's GitHub scope refuses),",
 "BLOB_CACHE (folder keeping blob-by-sha reads across runs, so repeated captures",
 "do not spend the account's hourly API limit; a cold capture is ~1,300 calls",
-"without it, ~300 with it). The run reads the proxy credential's limit first",
+"without it, ~300 with it; default ~/.cache/web-tools-capture-blobs. The files",
+"come from the owner's private repositories, so a folder git would add is",
+"refused). The run reads the proxy credential's limit first",
 "and stops relaying below the guard's floor (by default the limit less 3,500",
 "calls; LIVE_FLOOR sets another; ../live-budget.mjs).",
 "VIEWS (a JSON file of [{key, to}]) records each view after the shell has",
@@ -105874,6 +105886,11 @@
 "GitHub API calls are relayed through Node (undici via the session proxy,",
 "which authenticates them); everything else goes through Chromium's own",
 "network stack via the proxy."
+],[],[]],
+
+["comment",[
+"Asked of the nearest folder that exists, since the cache may not yet: inside",
+"a checkout, it must be one git ignores."
 ],[],[]],
 
 ["comment",[
@@ -105892,6 +105909,8 @@
 "a cost the owner's browser does not pay. CRAWL=1 lets it run; by default the",
 "crawl's floor is stamped as just checked on every document."
 ],[],[]],
+
+["comment","The requests under way. A set, since an answer to one pass can land in the next.",[],[]],
 
 ["comment",[
 "── Emulated HTTP cache ─────────────────────────────────────────────────────",
@@ -105944,6 +105963,8 @@
 "page (app -> toss-render -> blob frame) times each document separately."
 ],[],[]],
 
+["comment","When the page went quiet, and whether the wait ended at its limit instead.",[],[]],
+
 ["comment",[
 "The frame a view-navigation runs in: the top document for the shell, the",
 "deepest frame holding an Alpine root with go() for a framed app."
@@ -105970,7 +105991,9 @@
 "before it started, so the chain is a heuristic reading of the waterfall, not a",
 "dependency the code declares.",
 "usage: python3 node/render/boot/views.py <capture dir>/<pass> [--json out.json]"
-],[],[]]
+],[],[]],
+
+["comment","Different files can share one shortened address, so theirs are added up.",[],[]]
 ]],
 ["node/render/cdn.mjs",[
 ["header",[
@@ -106021,7 +106044,8 @@
 "          calls an hour for an address. Chromium uses HTTPS_PROXY where it",
 "          is set, so in a cloud session the request leaves through the agent",
 "          proxy, which may add its own credential and spend the allowance",
-"          live-budget.mjs guards.",
+"          live-budget.mjs guards. A write never goes: resolveCdn is not told",
+"          the method, so each route refuses one first (isLiveRead below).",
 "  proxy   passed on to a caller that relays reads through the agent proxy,",
 "          with its credential, behind live-budget.mjs's guard. Such a caller",
 "          says so (relayLiveReads): screenshot.mjs and route-audit.mjs do.",
@@ -106064,6 +106088,11 @@
 "two public shots showed private data, the Waiting view's open user calls",
 "(2026-10-06) and a session's compaction summary on the Compactions page's",
 "thumbnail (2026-11-22)."
+],[],[]],
+
+["comment",[
+"Where `rel` sits in the checkout at `root`, or null when it climbs out of it:",
+"a decoded `..%2f` could otherwise name a private checkout beside this one."
 ],[],[]],
 
 ["comment",[
@@ -106121,6 +106150,11 @@
 ["comment",[
 "The files of a `git --numstat -z` output. With -z a rename leaves the path",
 "empty and gives the old and the new one after it; the file is the new one."
+],[],[]],
+
+["comment",[
+"The files of a `git --name-status -z -M` output, in the API's words: status,",
+"path, and for a rename a second path, the new one."
 ],[],[]],
 
 ["comment",[
@@ -106220,6 +106254,8 @@
 "shell-pin probe; answered as JSON, both read the whole document as a ref."
 ],[],[]],
 
+["comment","A merge's files are its changes against the first parent, as GitHub gives them.",[],[]],
+
 ["comment",[
 "One git process reads an object's id, type and bytes together. A read used to",
 "start four, each blocking every other answer, and on Windows, where starting",
@@ -106233,6 +106269,18 @@
 ],[],[]],
 
 ["comment",[
+"The crawl's record of every repository, off origin/main of the store. It is",
+"several megabytes, so it is parsed once for each commit it is read at."
+],[],[]],
+
+["comment",[
+"Whether a request asks for the file itself, as gh.rawText does, and not the",
+"JSON around it."
+],[],[]],
+
+["comment","One file as the contents API gives it, in the form the request asked for.",[],[]],
+
+["comment",[
 "SHOT_GIT_API's answers (see its call in resolveCdn). Returns null for a",
 "request it does not own, so every other rule still applies."
 ],[],[]],
@@ -106241,8 +106289,6 @@
 "The merge base and the files that differ from it, as GitHub's compare",
 "gives them. The viewer's Changes mode reads both."
 ],[],[]],
-
-["comment","With -z: status, path, and for a rename a second path, the new one.",[],[]],
 
 ["comment",[
 "Pull requests are not in git; the crawl's cache in the registry is the",
@@ -106257,12 +106303,16 @@
 
 ["comment","gh.rawText asks for the raw media type, which GitHub answers with the file itself.",[],[]],
 
+["comment","The contents API's answer for a path that is not there.",[],[]],
+
 ["comment",[
-"The raw media type answers the file itself, as GitHub does and as the",
-"sibling route in resolve() does."
+"Whether a request to GitHub only reads: GET, HEAD, and a POST to /graphql",
+"whose body is a query. A mutation may follow a comment, a fragment or another",
+"query, so the word is looked for at the start of every definition, with",
+"comments, strings and everything in braces taken out first."
 ],[],[]],
 
-["comment","The contents API's answer for a path that is not there.",[],[]],
+["comment","* Whether a Playwright request would write to GitHub. Every render route refuses one, whatever SHOT_LIVE_API says.",[],[]],
 
 ["comment","Whether this run's caller relays live reads behind the budget guard.",[],[]],
 
@@ -106453,10 +106503,7 @@
 "utf8 decode replaces every invalid sequence, so a gzip inventory or an",
 "image served this way arrived corrupted, and a page reading it through",
 "DecompressionStream reported the damage as \"Failed to fetch\"",
-"(2026-09-18, the viewer's Proposals mode, now Variants, over home's drafts.jsonl.gz)."
-],[],[]],
-
-["comment",[
+"(2026-09-18, the viewer's Proposals mode, now Variants, over home's drafts.jsonl.gz).",
 "The raw media type answers the file itself, as GitHub does. The",
 "budget-drs app's tenant reader asks for it and takes the body as the",
 "page; answered with the JSON envelope it mounted base64 text as the",
@@ -106541,7 +106588,8 @@
 "surface's first n visible controls in turn, its tabs apart, with the surface",
 "opened again when a click left the page. One <surface>.json each, and run.json with page",
 "and console errors and the launcher's element count before the first open.",
-"--compare prints a line per surface that differs and exits 1 when any does.",
+"--compare prints a line per surface that differs and exits 1 when any does, or",
+"when one failed in both runs, and 2 when the folders hold nothing to compare.",
 "",
 "The page keeps its published address, https://mehrlander.github.io/web-tools/,",
 "so the launcher knows which repository and file it stands on. No request",
@@ -106665,6 +106713,8 @@
 "A file over 1 MB comes back with no content and encoding \"none\" when it is",
 "asked for as JSON, as GitHub sends it; a page that forgets that fails here too."
 ],[],[]],
+
+["comment","A fetch that asks for a login or stalls ends, and the read then goes to GitHub.",[],[]],
 
 ["comment","* A git object as { sha, type, bytes }, or null when the checkout does not have it.",[],[]],
 
@@ -106830,7 +106880,7 @@
 "dropped, so a fixture token set in localStorage never reaches GitHub.",
 "",
 "Reads only: GET, HEAD, and a POST to /graphql whose body is a query, not a",
-"mutation. Anything else is answered 409 locally and never leaves the sandbox:",
+"mutation (isLiveRead, cdn.mjs). Anything else is answered 409 locally and never leaves the sandbox:",
 "not 403, which the app reads as a bad token and answers with its token view."
 ],[],[]],
 
@@ -106848,10 +106898,16 @@
 "What GitHub answered last time, kept on disk under its ETag. The next read",
 "sends the ETag, and a 304 spends nothing, so a second run of the same page",
 "costs only what changed. Bodies come from the owner's private repositories:",
-"the folder is outside every checkout."
+"the folder is outside every checkout. What no run has read for a week goes."
 ],[],[]],
 
-["comment","a full disk costs the next run a read",[],[]],
+["comment","no folder yet, or another run took the file first",[],[]],
+
+["comment","* What keep() left at `file`, marked as read now, or null.",[],[]],
+
+["comment","* Keep an answer in one file, put in place whole, so a run stopped midway leaves none by halves.",[],[]],
+
+["comment","the next run spends a read on it",[],[]],
 
 ["comment",[
 "The proxy's credential covers only the session's repositories, so a read",
@@ -106881,7 +106937,9 @@
 "  - with --shots, a screenshot of the pane.",
 "One <tab>.json per tab, and run.json with page errors, console errors and the",
 "element count of the Map. --compare prints a line per",
-"tab that differs and exits 1 when any does.",
+"tab that differs and exits 1 when any does, or 2 when there is nothing to",
+"compare. It reads all a tab's record holds: where it landed, an open box, the",
+"text, the markup and the clicks.",
 "--code serves the app from another checkout, so two versions of the code can",
 "be compared over one set of data.",
 "--host docs opens the Docs view's sections, which the same component draws."
@@ -106978,8 +107036,8 @@
 
 ["comment",[
 "The stored thumbnail a page's shot is compared with: the page's shot in",
-"web-tools-private's thumbs/, beside this checkout, as node/build/pages-shots.mjs",
-"names it (node/build/shot-store.mjs). With no store beside the checkout, as in",
+"web-tools-private's thumbs/, where node/build/pages-shots.mjs writes it",
+"(node/build/shot-store.mjs). With no checkout of the store, as in",
 "CI, there is none to compare with."
 ],[],[]],
 
@@ -106999,9 +107057,9 @@
 ["header",[
 "The pieces netlog.mjs and hops.mjs share: the loopback static server over the",
 "working tree, and the request route that answers CDN and same-repo API calls",
-"from local files (cdn.mjs) and refuses every write to api.github.com. A",
-"GraphQL read is the one non-GET cdn.mjs is asked about, so a run can never",
-"write to any repo. A read cdn.mjs has no answer for is refused too, unless",
+"from local files (cdn.mjs) and refuses every write to GitHub (isWrite,",
+"cdn.mjs). A GraphQL read is the one non-GET cdn.mjs is asked about, so a run",
+"can never write to any repo. A read cdn.mjs has no answer for is refused too, unless",
 "SHOT_LIVE_API allows it (cdn.mjs's header), and is recorded as `blocked`.",
 "Each request is recorded as { t, method, url, kind, bytes, type, status,",
 "frame } in the array the caller passes. `bytes` counts the body",
@@ -107012,6 +107070,10 @@
 ["comment","* Serve `root` on 127.0.0.1 at a free port. Returns { origin, close }.",[],[]],
 
 ["comment","A folder address serves its index.html, as GitHub Pages does (app/?view=…).",[],[]],
+
+["comment","* Open an address, and throw when the page is not there: a 404 would be measured as a fast page.",[],[]],
+
+["comment","* The number an option was given, `least` or more. Anything else ends the run, which would otherwise measure nothing.",[],[]],
 
 ["comment",[
 "*",
@@ -107031,18 +107093,18 @@
 
 ["comment",[
 "*",
-"Route every request of `page` (or a context): loopback passes, writes to",
-"api.github.com are answered 403 and marked WRITE-BLOCKED, the rest resolve",
-"through cdn.mjs. Records into `reqs`, timed from `t0`. With `siblingTrees`,",
+"Route every request of `page` (or a context): loopback passes, a write to",
+"GitHub is answered 409 and marked WRITE-BLOCKED, the rest resolve through",
+"cdn.mjs with the page's own headers. Not 403: the app reads that as a bad",
+"token and opens its token view, as live-proxy.mjs explains. Records into `reqs`, timed from `t0`. With `siblingTrees`,",
 "a sibling checkout's recursive tree is answered by siblingTree above. With",
 "`live`, an api.github.com read no rule answered and SHOT_LIVE_API allowed is",
 "handed to live(route, rec) instead of passing to the network",
 "(route-audit.mjs, which sets the variable: the agent proxy or the machine's",
-"own token, behind live-budget.mjs's guard). `writeStatus` is the status a",
-"refused write gets (default 403); a run with a token seeded passes 409, since",
-"the app reads a 403 as a bad token and opens its token view, as",
-"live-proxy.mjs explains."
-],[],[]]
+"own token, behind live-budget.mjs's guard)."
+],[],[]],
+
+["comment","An answer's form follows the headers the page sent, as in a screenshot.",[],[]]
 ]],
 ["node/render/net-wait-calibrate.mjs",[
 ["header",[
@@ -107052,11 +107114,11 @@
 "",
 "  npm run net-wait:calibrate [-- --from <dir>] [--min N] [--dry]",
 "",
-"<dir> defaults to logs/traffic-store/ in the web-tools-private checkout",
-"beside this one. The files there are what the app's Traffic pane files on a",
-"Store tap (format: lib/kits/traffic-store.js). With no file there, nothing",
-"is written and the run exits 1, so the committed table stays as it is and",
-"says it is provisional. Reads local files only; no network."
+"<dir> defaults to logs/traffic-store/ in this machine's web-tools-private",
+"checkout (node/workspace-paths.mjs finds it). The files there are what the",
+"app's Traffic pane files on a Store tap (format: lib/kits/traffic-store.js). With no file there, or no",
+"endpoint with enough usable calls, nothing is written and the run exits 1, so",
+"the committed table stays as it is. Reads local files only; no network."
 ],[],[]]
 ]],
 ["node/render/net-wait-sweep.mjs",[
@@ -107079,9 +107141,9 @@
 "NOTHING REACHES GITHUB'S API. SHOT_LIVE_API is cleared before any page",
 "loads, so every api.github.com call that cdn.mjs cannot answer from this",
 "checkout or a sibling checkout beside it is answered with a local 404, and",
-"net-harness.mjs answers every write 403. No token is read from the",
-"environment. The run's render-api tally must read live-proxy=0 and",
-"live-anon=0; if it does not, the run stops and exits 3.",
+"net-harness.mjs refuses every write. No token is read from the environment.",
+"The run's render-api tally must read live-proxy=0 and live-anon=0; if it does",
+"not, the report says so once every page is done and the run exits 3.",
 "",
 "A placeholder token is seeded (not a credential: it never leaves this",
 "machine, since no API call does), so the paths a signed-in reader runs are",
@@ -107269,7 +107331,7 @@
 "than a picture. The sibling of screenshot.mjs (same loopback static server,",
 "same cdn.mjs resolution of CDN and same-repo API calls to local files), with",
 "three differences: a stored token is seeded so the token-gated paths run;",
-"every non-GET to api.github.com except a GraphQL read is answered 403 and",
+"every non-GET to api.github.com except a GraphQL read is answered 409 and",
 "logged, so a run can never write to any repo; and every request is recorded",
 "and printed grouped by host and by normalised endpoint, with a timeline of",
 "the API calls and the writes that were attempted.",
@@ -107286,8 +107348,7 @@
 "from disk in contents-API shape, so their byte column is the base64 payload",
 "size, not gzip on the wire; and a host the sandbox proxy refuses (it 403s",
 "/user/repos without CORS headers) shows as a failure plus the loader's one",
-"network retry, so its count reads double. Measured with it on 2026-09-02:",
-"the boot-cost review in PR #<this branch's PR>."
+"network retry, so its count reads double."
 ],[],[]],
 
 ["comment","{t, method, url, host, kind, bytes}",[],[]]
@@ -107301,7 +107362,7 @@
 "  node node/render/page-measures.mjs <page...>       the named pages",
 "  node node/render/page-measures.mjs --base <ref>    pages changed since <ref>",
 "  node node/render/page-measures.mjs --all           every page pages-shots shoots",
-"      [--jobs N] [--boot-runs N] [--summary <file>]",
+"      [--jobs N] [--boot-runs N] [--summary <file>] [--limit SECONDS]",
 "",
 "With --base, a change to the pass itself (anything in node/render/, or the",
 "workflow) widens the set to every page, so a PR that changes how pages are",
@@ -107310,7 +107371,8 @@
 "Report only, by design: findings never set the exit code. Under this repo's",
 "PR rules a red check on a session's own PR is work that session must come",
 "back for, and the measures are signals, not verdicts. The exit code is",
-"nonzero only when this script itself fails.",
+"nonzero only when this script itself fails. A page whose shot runs past",
+"--limit (default 120 seconds) is stopped and reported as failed.",
 "",
 "Each page is shot at 1000x625, the thumbnail size, with its declared",
 "shot-query, so the pixel comparison is like for like. Output lands in",
@@ -107556,6 +107618,8 @@
 "its three heaviest routes."
 ],[],[]],
 
+["comment","A load that ended on the token view measured that view, not its route.",[],[]],
+
 ["comment","* This machine's own token, without printing it: GH_TOKEN, GITHUB_TOKEN, then `gh auth token`.",[],[]],
 
 ["comment","* Which live mode `auto` resolves to here.",[],[]],
@@ -107590,7 +107654,7 @@
 "sends any 401 or 403 to its token view (routeAuthFail), so passing one on",
 "measures that view instead of the route. The first audit on the Lenovo",
 "(2026-12-21) ended 54 of 58 loads on the token view, sent there by a",
-"refused write answered 403 (see writeStatus below), with 239 reads",
+"refused write answered 403, with 239 reads",
 "answered 403 besides."
 ],[],[]],
 
@@ -111795,6 +111859,17 @@
 "    --script node/render/scenarios/inspection-picture.mjs"
 ],[],[]]
 ]],
+["node/render/scenarios/links-carry-no-script.mjs",[
+["header",[
+"Opens each page that draws a payload from its address with one written to run a",
+"script, taps what the script hides behind, and reads whether it ran. Throws when it",
+"did, or when the page drew nothing to tap.",
+"",
+"  npm run shot -- pages/passage-reader.html --script node/render/scenarios/links-carry-no-script.mjs",
+"",
+"test:browser: pages/passage-reader.html"
+],[],[]]
+]],
 ["node/render/scenarios/list-filter.mjs",[
 ["header",[
 "screenshot.mjs interaction scenario: the header's find pill filtering a",
@@ -114738,8 +114813,8 @@
 "",
 "--clip shoots one element instead of the window: the first visible match of",
 "the selector, whole, even where it runs past the window. It prints",
-"`clip: <box json>`, or `clip: none` and writes no PNG when nothing visible",
-"matches, so a caller can tell a missing element from a picture of it",
+"`clip: <box json>`, or `clip: none`, writes no PNG and exits 1 when nothing",
+"visible matches, so a caller can tell a missing element from a picture of it",
 "(node/build/diagram-shots.mjs shoots each [data-diagram] this way).",
 "",
 "The page is served from the on-disk working tree over loopback; every external",
@@ -114761,8 +114836,8 @@
 "",
 "A GitHub API request cdn.mjs has no rule for is answered 404 here and never",
 "leaves, and the last line of the run says how many were. SHOT_LIVE_API=1 lets",
-"them out as the page sent them, with no budget guard (cdn.mjs's header says",
-"what that spends).",
+"the reads out as the page sent them, with no budget guard (cdn.mjs's header",
+"says what that spends). A write is refused whatever the variable says.",
 "",
 "SHOT_LIVE_API=proxy answers those reads through the sandbox's agent proxy,",
 "which supplies credentials, so a private read works headless",
@@ -114774,7 +114849,9 @@
 "one, so a run that needs live web-tools-private data (the Sessions view's",
 "store) also sets SHOT_SIBLINGS=none.",
 "",
-"Output PNG + a render log land under node/.preview/ (gitignored) by default."
+"Output PNG + a render log land under node/.preview/ (gitignored) by default.",
+"`wrote: <png>` is printed for a picture this run made. A run that made none",
+"says so and exits 1, and leaves an earlier picture of that name as it was."
 ],[],[]],
 
 ["comment",[
@@ -114835,7 +114912,7 @@
 
 ["comment",[
 "A save is refused, as net-harness.mjs refuses one: the read's own body in",
-"answer would tell the page it had saved."
+"answer would tell the page it had saved, and SHOT_LIVE_API=1 would send it."
 ],[],[]],
 
 ["comment",[
@@ -117803,6 +117880,15 @@
 
 ["comment","Node reports a test file that fails to load",[],[]]
 ]],
+["node/test/audit-payload.test.mjs",[
+["header",[
+"python/annotate/audit-payload.py: the build of a standoff from a run folder,",
+"and its delivery into a page. A build that would lose work says so and stops,",
+"and so does one that would write an annotation no page can read."
+],[],[]],
+
+["comment","own way: the characters are what an HTML parser trips on, and no code runs differently for them",[],[]]
+]],
 ["node/test/authored-tip.test.mjs",[
 ["header","kits/authored-tip.js: the tip on an authored label, by whom and when.",[],[]]
 ]],
@@ -119613,6 +119699,12 @@
 ["comment","npm stood in for by a script that logs what it was asked and fails what FAIL names.",[],[]],
 
 ["comment","its warm-up is done",[],[]]
+]],
+["node/test/build-tooltips.test.mjs",[
+["header",[
+"python/build-tooltips.py: the tooltips a file declares. A comment that shows",
+"how one is written declares none."
+],[],[]]
 ]],
 ["node/test/bundle-comments.test.mjs",[
 ["header",[
@@ -124216,6 +124308,12 @@
 
 ["comment","A skill named like a log folder is still a skill, and a retired one is archive.",[],[]]
 ]],
+["node/test/doc-growth.test.mjs",[
+["header",[
+"python/doc-growth.py: the weekly word counts behind the Docs growth chart,",
+"over throwaway repositories. (doc-growth-kit.test.mjs holds the player.)"
+],[],[]]
+]],
 ["node/test/doc-hold-script.test.mjs",[
 ["header",[
 "skills/documentation/doc-hold.py: the branch-free doc hold workflow in a",
@@ -124761,6 +124859,11 @@
 ["comment",[
 "The cutter's six words land first and write 'by hand'; the fuser's",
 "'weekly, by' still matches the text, but its last word is the cutter's."
+],[],[]],
+
+["comment",[
+"What a referee wrote about a text that is gone is moved aside with its sealed",
+"answers, so the new text is asked about afresh."
 ],[],[]]
 ]],
 ["node/test/drag-splitter-bounds.test.mjs",[
@@ -132600,6 +132703,27 @@
 
 ["comment","Its own words, so only the session and the time can tie it to the ask.",[],[]]
 ]],
+["node/test/fixtures/fake-render.mjs",[
+["header",[
+"A browser and a network for a render script run without either:",
+"",
+"  node --import <this file> node/render/<script>.mjs …",
+"",
+"`playwright` and `undici` then resolve to this file. What the pretend page",
+"does comes from FAKE_RENDER, as JSON:",
+"  requests   [{ url, method, headers, body, after }] the page makes on each load",
+"             of a page (after: ms its answer takes)",
+"  evaluate   what page.evaluate answers, call by call; [] once they run out",
+"  errors     the messages of errors the page throws as it loads",
+"  matches    how many elements a locator finds",
+"  speed      how many times faster the clock runs",
+"  log        a file that gets a line of JSON for each request: its url, method,",
+"             what the script did with it (left: it went to the network)",
+"A request to 127.0.0.1 really is made, so a script's own server answers it."
+],[],[]],
+
+["comment","undici, for what a script reads through the agent proxy.",[],[]]
+]],
 ["node/test/fixtures/full-app.html",[
 ["comment",[
 "A stand-in for a full app (budget-drs is private, so a headless browser",
@@ -133378,6 +133502,13 @@
 ],[],[]],
 
 ["comment","the POST to git/refs",[],[]]
+]],
+["node/test/gist-editor.test.mjs",[
+["header",[
+"pages/gist-editor.html: a new gist starts empty and private, and the open gist's",
+"text comes back when it is given up. New Gist and Save used to publish the text of",
+"the private gist that was open."
+],[],[]]
 ]],
 ["node/test/git-attributes-kit.test.mjs",[
 ["header",[
@@ -135490,6 +135621,19 @@
 "The neighbour is drawn just after the strip scrolls to its first card,",
 "and that scroll is reported on the next frame: pick between the two."
 ],[],[]]
+]],
+["node/test/links-carry-no-script.test.mjs",[
+["header",[
+"A page may take its whole content from the address that opened it (#gz=), so that",
+"content is a stranger's until it is cleaned, on the site whose storage holds the",
+"GitHub token. Held here: no page follows a link that is a script (lib/gh-boot.js),",
+"and an HTML picture on the inspection page loses what would run. The same addresses",
+"are opened in a browser by node/render/scenarios/links-carry-no-script.mjs."
+],[],[]],
+
+["comment","own way: gh-boot.js boots a page when it runs, and this part of it stands alone.",[],[]],
+
+["comment","jsdom would try to follow what is left to go; this listener is after the page's.",[],[]]
 ]],
 ["node/test/list-facets.test.mjs",[
 ["header",[
@@ -139445,7 +139589,9 @@
 "docs/upstream-skills.csv and python/upstream-skills.py. The check fetches",
 "over the network by default; --from points it at a local folder instead, so",
 "these tests never leave the machine."
-],["docs/upstream-skills.csv"],[]]
+],["docs/upstream-skills.csv"],[]],
+
+["comment","A git that never answers from the network: the clone fails, and its folder goes with the run.",[],[]]
 ]],
 ["node/test/page-chain.test.mjs",[
 ["header",[
@@ -141131,6 +141277,14 @@
 
 ["comment","No click follows (an iPhone long press); the next press clears the flag.",[],[]]
 ]],
+["node/test/pip-steps.test.mjs",[
+["header",[
+"python/pip-steps.py: cards to a video. Pillow is stood in for, a letter as wide",
+"as half its size, so the test needs neither it nor ffmpeg."
+],[],[]],
+
+["comment","The last argument is where ffmpeg writes.",[],[]]
+]],
 ["node/test/pivot.test.mjs",[
 ["header",[
 "alpineComponents/transform-workbench.js — the Pivot view's arithmetic: the",
@@ -142520,7 +142674,11 @@
 
 ["comment","A session nobody standing started, and a call it filed on 12/1.",[],[]],
 
-["comment","07:30Z on 12/3 is 11:30pm on 12/2 in Los Angeles.",[],[]]
+["comment","07:30Z on 12/3 is 11:30pm on 12/2 in Los Angeles.",[],[]],
+
+["comment","GitHub's lists, 100 at a time, from a stand-in for `gh`.",[],[]],
+
+["comment","The index names a day it leaves out and a day no run wrote.",[],[]]
 ]],
 ["node/test/prompt-link.test.mjs",[
 ["header",[
@@ -142979,6 +143137,13 @@
 ["comment","A script's own function, called on the fixture. `m` is the module.",[],[]],
 
 ["comment","A rename is one entry with two paths.",[],[]]
+]],
+["node/test/python-refusals.test.mjs",[
+["header",[
+"The scans under python/ that a session or a check runs: one that read nothing,",
+"could not read what it was given or did not know an argument says so and does",
+"not exit 0, since its silence reads as a clean result."
+],[],[]]
 ]],
 ["node/test/python.mjs",[
 ["header",[
@@ -143725,6 +143890,24 @@
 
 ["comment","no window at all (Node, a worker)",[],[]]
 ]],
+["node/test/render-answers.test.mjs",[
+["header",[
+"What the render tools answer a page in place of GitHub (node/render/cdn.mjs,",
+"net-harness.mjs, live-proxy.mjs, git-reads.mjs): which files they may read,",
+"that no write leaves, and that one kind of read has one answer however it is",
+"taken. Browser-free and offline. The repositories are scratch ones."
+],[],[]],
+
+["comment","Run fn with these variables and nothing else of the kind set.",[],[]],
+
+["comment","This repository and the private one beside it, both with an origin.",[],[]],
+
+["comment","The page's own headers decide the form of an answer, as they do in a screenshot.",[],[]],
+
+["comment","The object is taken away: only a second parse would miss it.",[],[]],
+
+["comment","Reading an answer marks it read.",[],[]]
+]],
 ["node/test/render-api-tally.test.mjs",[
 ["header",[
 "The GitHub API tally a headless render prints (node/render/api-tally.mjs):",
@@ -143924,6 +144107,25 @@
 "The shell is holding the HTML though, and a #gz= payload is self-contained by",
 "definition, so the rendering copy is that string and nothing has to be built."
 ],[],[]]
+]],
+["node/test/render-runs.test.mjs",[
+["header",[
+"The render scripts run whole, against a pretend browser and network",
+"(fixtures/fake-render.mjs): what each says and exits with when it made",
+"nothing, and that such a run leaves the last good result alone. Each runs",
+"from a scratch folder standing for the checkout, so no report here is touched."
+],[],[]],
+
+["comment",[
+"A stand-in for the checkout at `at`: this one's own folders linked in, with",
+"node/render copied and `files` written over. A folder `files` names holds only them."
+],[],[]],
+
+["comment","Run node/render/<script> of the checkout at `at`: { status, out, err, asked }.",[],[]],
+
+["comment","Each load's read is answered after 12 s, and a pass waits 8 s at most.",[],[]],
+
+["comment","Pillow, as far as the three readings use it: a frame is a file holding \"r,g,b\".",[],[]]
 ]],
 ["node/test/rendered-view.test.mjs",[
 ["header",[
@@ -145628,9 +145830,16 @@
 "history note in brackets."
 ],[],[]],
 
+["comment","A run that reached nothing ends red, with its state written all the same.",[],[]],
+
 ["comment","A push-started run after the firing covers it.",[],[]],
 
-["comment","The monthly one carries its row's inputs.",[],[]]
+["comment","The monthly one carries its row's inputs.",[],[]],
+
+["comment",[
+"GitHub's contents API as read_with_sha meets it, with nothing sent anywhere:",
+"`content` is empty past 1 MB, and the blob route answers with the bytes."
+],[],[]]
 ]],
 ["node/test/scratch-git.mjs",[
 ["header",[
@@ -147960,7 +148169,9 @@
 "checkout it reads has an origin/main whose renderer takes that form; a",
 "PR's CI checkout (fetch-depth 1) has none, so the pin is the commit alone.",
 "Which form is showing.py's call, so either passes here."
-],[],[]]
+],[],[]],
+
+["comment","A PATH holding git, python3 and, when given, a stand-in for `gh`.",[],[]]
 ]],
 ["node/test/session-render.test.mjs",[
 ["header",[
@@ -150729,7 +150940,9 @@
 "does a link the app address cannot carry (--at, ?top, --refs)."
 ],[],["inquiries/full-app-address-q2zvuy.md"]],
 
-["comment","Without a slug, the page's address.",[],[]]
+["comment","Without a slug, the page's address.",[],[]],
+
+["comment","Over a repository of its own, where the branch and its base are git's.",[],[]]
 ]],
 ["node/test/showing-refs-live.mjs",[
 ["header",[
@@ -151037,6 +151250,11 @@
 ["comment","A mark reached another way is where the reader is, so the pad counts it.",[],[]],
 
 ["comment","own way: only its presence is asked",[],[]]
+]],
+["node/test/skill-output-cli.test.mjs",[
+["comment","own way: init is this script's command, not git's",[],[]],
+
+["comment","own way: init is this script's command, not git's",[],[]]
 ]],
 ["node/test/skills-registry.test.mjs",[
 ["header",[
@@ -153843,7 +154061,9 @@
 "Not tooltips, and the task that converted the rest says they stay: an",
 "iframe's title is its accessible name, and `data-title` or",
 "`data-axis-title` is data that happens to end in \"title\"."
-],[],[]]
+],[],[]],
+
+["comment","Asked of the whole, the time grows with the square of the file.",[],[]]
 ]],
 ["node/test/stranded-triage.test.mjs",[
 ["header",[
@@ -153909,6 +154129,17 @@
 ["comment",[
 "The failure that cost real work: a truncated history cannot show a",
 "deletion older than its horizon, so \"missing\" must not become \"lost\"."
+],[],[]],
+
+["comment",[
+"Every row above came from a read that worked. A read that fails gave an empty",
+"answer, so the branch printed \"nothing to report\", which skills/tend reads as",
+"proof that it may be deleted."
+],[],[]],
+
+["comment",[
+"A changed file moved to a new name makes git read contents to pair the two,",
+"unless it is told not to look for renames."
 ],[],[]]
 ]],
 ["node/test/strip-one-owner.test.mjs",[
@@ -154050,6 +154281,13 @@
 
 ["comment","toss-render's mark, here with the parent still this window",[],[]]
 ]],
+["node/test/sunset-scan.test.mjs",[
+["header",[
+"python/sunset-scan.py: the removal dates written in comments, and which are",
+"due. The markers here are put together from two halves, since the scan reads",
+"this file too."
+],[],[]]
+]],
 ["node/test/surface.test.mjs",[
 ["header",[
 "lib/kits/surface.js — the surface envelope.",
@@ -154092,6 +154330,12 @@
 "Read a v1 file, which is what every .surface file on disk is, and write",
 "it back: the manifest is stamped v2, and a key that says nothing is",
 "absent rather than present-and-empty."
+],[],[]]
+]],
+["node/test/swarm-ledger.test.mjs",[
+["header",[
+"python/swarm/swarm.py and ladder.py: what a run's ledger takes in. A ledger is",
+"written over many agents' work, so a repeated or empty step must not erase it."
 ],[],[]]
 ]],
 ["node/test/swipe-deck-count.test.mjs",[
@@ -156681,6 +156925,13 @@
 "A typo in `at` still matches the hex shape the test above checks, and sends",
 "the reader to a commit that does not exist. Needs history, so a shallow",
 "checkout (the CI job's depth 1, most sandboxes) skips it."
+],[],[]]
+]],
+["node/test/unclaimed-code.test.mjs",[
+["header",[
+"python/unclaimed-code.py: which code files no prose names. A table with a row",
+"per file names them all, and a longer name holds a shorter one, so neither is",
+"a mention."
 ],[],[]]
 ]],
 ["node/test/unguarded-api.test.mjs",[
@@ -162228,6 +162479,11 @@
 ["comment",[
 "The legend's groups: the labels in use, by side. The binding question's",
 "two plain answers stand in for the names of their sides."
+],[],[]],
+
+["comment",[
+"The document's address as a link. The payload may come whole in the page's own",
+"address, so only a web address counts."
 ],[],[]],
 
 ["comment",[
@@ -168550,6 +168806,8 @@
 "screen in turn: this switches between history and the editor."
 ],[],[]],
 
+["comment","The gist's text while a new one is written, and the new one's while it is not.",[],[]],
+
 ["comment",[
 "All gist calls route through window.gh.req(). A path starting with",
 "'/' is rooted at api.github.com (not the repo), so '/gists*' hits the",
@@ -168916,8 +169174,8 @@
 ["comment",[
 "An output's picture, by the idea board's rules (docs/idea-board.md,",
 "\"Sketches\"): an SVG sketch is drawn as an image, so it runs no script; an",
-"HTML one is drawn inline once it loses script, event attributes and",
-"javascript: links; an image is its URL."
+"HTML one is drawn inline once DOMPurify has taken what runs script out of",
+"it, and not at all where DOMPurify did not load; an image is its URL."
 ],["docs/idea-board.md"],[]],
 
 ["comment",[
@@ -169080,8 +169338,8 @@
 
 ["comment",[
 "── shared assignments ──────────────────────────────────────────────────",
-"A text as Markdown, through the Guide Renderer, its HTML cleaned as a",
-"sketch's is; plain text where marked did not load."
+"A text as Markdown, through the Guide Renderer, which cleans its HTML;",
+"plain text where marked did not load."
 ],[],[]],
 
 ["comment","A block belongs to the assignment its id names as a word, else to all.",[],[]],
@@ -176869,6 +177127,11 @@
 "The parsed `kind` decides what is a standoff."
 ],[],[]],
 
+["comment",[
+"What could hold an annotation and could not be read, so that finding none can",
+"be told from reading none."
+],[],[]],
+
 ["docstring",[
 "Whether the marker occurs as a value, after a colon.",
 "",
@@ -176949,6 +177212,11 @@
 ],[],[]],
 
 ["comment",[
+"The hash is of the bytes, as the standoff's is; the text has its line",
+"endings translated, as segment.py read it to measure the spans."
+],[],[]],
+
+["comment",[
 "A REBUILD IS A RESET, NOT A REFRESH. units.jsonl and labels.tsv record",
 "steps 1 and 2; once a patch has moved the grain (python/annotate/",
 "ops.py), the standoff carries units those inputs never held, and `from`",
@@ -176959,7 +177227,17 @@
 "so a standoff holding nothing but insertions has no `from` anywhere and",
 "rebuilt clean, losing every one of them without asking. What the guard",
 "is really for is work the two inputs cannot reconstruct, and that is",
-"both kinds."
+"both kinds.",
+"",
+"A NOTE, A RELABEL AND A REMOVAL LEAVE NEITHER MARK, so each unit is",
+"held against the one this build makes. A label edited in labels.tsv",
+"since the last build differs too, and cannot be told from one edited",
+"in the page, so it asks as well."
+],[],[]],
+
+["comment",[
+"\"</script>\" in the document would end the element that holds it,",
+"and \"<!--\" can keep the element from ending; JSON reads both back."
 ],[],[]]
 ]],
 ["python/annotate/check.py",[
@@ -177537,7 +177815,7 @@
 "key is `true`, never undefined. A call WITH ARGUMENTS also ends the chain: the",
 "author wrote a function to answer this question and its return type is that",
 "function's contract, not a field that might not be there. Flagging those would",
-"have meant 12 findings instead of 12 and a great deal of noise from",
+"have meant a great deal of noise from",
 "`isStaging(row.repo, row.name)` and its kind.",
 "",
 "The fix is always the same: `!!`.",
@@ -177768,6 +178046,11 @@
 "The root is the table header (bold, tappable), not a body row: no folder",
 "icon, no literal \"Tree\" label. Body rows keep their box art, so the first",
 "level still hangs off the root with a rail."
+],[],[]],
+
+["comment",[
+"Links and git's own list are both relative to the top of the checkout, so",
+"work from there, whatever form the folder was written in."
 ],[],[]]
 ]],
 ["python/cite.py",[
@@ -177899,6 +178182,11 @@
 "containing '//' survives. Trailing comments are left in, which is a known",
 "and deliberate under-strip: removing them safely needs a tokenizer, and",
 "the residue is a few words rather than a file header."
+],[],[]],
+
+["docstring",[
+"Whether the file holds a NUL byte or is not UTF-8. Asked of the bytes: a",
+"source that writes the replacement character on purpose is neither."
 ],[],[]],
 
 ["comment",[
@@ -178090,6 +178378,8 @@
 
 ["comment","name -> checkout path",[],[]],
 
+["comment","records whose JSON does not parse",[],[]],
+
 ["comment","node id -> label",[],[]],
 
 ["docstring",[
@@ -178102,7 +178392,15 @@
 "record had (propositions/ids.json), else None."
 ],[],[]],
 
+["comment","40 or its document 40-2. A dated name such as 20261124-sketch is neither.",[],[]],
+
 ["docstring","(target id, target kind, resolution) for a link, or None to skip it.",[],[]],
+
+["comment",[
+"A branch name can hold a slash (claude/x), which leaves its second",
+"part on the path. main and a commit id cannot, so a path missing there",
+"is missing."
+],[],[]],
 
 ["comment","---------- generated Markdown, by the survey's rule ----------",[],[]],
 
@@ -178142,7 +178440,13 @@
 
 ["docstring","Per target id of one kind, the sources that link to it, one entry per source and field.",[],[]],
 
-["docstring","One atomic read for Map. Integer endpoints keep repeated paths out of link rows.",[],[]]
+["docstring","One atomic read for Map. Integer endpoints keep repeated paths out of link rows.",[],[]],
+
+["docstring",[
+"`unread` counts the records left out because their JSON does not parse.",
+"The workflow publishes the index and then fails on it, so one broken record",
+"neither passes unseen nor holds back the rest."
+],[],[]]
 ]],
 ["python/conventions-delivery.py",[
 ["header",[
@@ -178333,6 +178637,11 @@
 ["comment","a token holding an interpolation is a fragment (st-${kind}), not a class",[],[]],
 
 ["comment",[
+"A deleted page may be named, so its baseline row can go; a path neither on",
+"disk nor in the baseline is a mistyped one."
+],[],[]],
+
+["comment",[
 "A narrowed walk (paths, --under) speaks only for the files it walked;",
 "every other row is carried through untouched rather than read as zero."
 ],[],[]]
@@ -178499,11 +178808,10 @@
 ],[],[]],
 
 ["comment",[
-"A comment naming the trap is documentation, not markup, and this",
-"tree carries several. HTML comments are tracked across lines",
-"because that is the shape they take here: the app's markup lives",
-"inside JS template literals, where a multi-line <!-- --> block is",
-"how a decision is recorded beside the element it governs."
+"A comment naming the trap is documentation, not markup, and this tree",
+"carries several: a multi-line <!-- --> inside a JS template literal is",
+"how a decision is recorded beside the element it governs. Its words",
+"are blanked and its lines kept, so markup beside it is still read."
 ],[],[]],
 
 ["docstring",[
@@ -178640,6 +178948,13 @@
 ],[],[]],
 
 ["comment","set per run by scan(), which knows the owner",[],[]],
+
+["docstring",[
+"Whether a link's path names a file: as written, or without its query and",
+"percent codes, which GitHub reads as something other than the name."
+],[],[]],
+
+["docstring","Every tracked Markdown file. A folder git cannot list is not a clean one.",[],[]],
 
 ["docstring","Return (class, verdict, detail), or None when the link is not ours to check.",[],[]],
 
@@ -178816,7 +179131,11 @@
 "Files the branch changed against `base`, committed or not, anywhere in",
 "the tree: the shape `npm run showing` reads, so a page built in dump/ is",
 "seen too. Falls back to a plain diff when a shallow clone has no merge base."
-],[],[]]
+],[],[]],
+
+["comment","A clone of one branch has no main of its own, only origin's.",[],[]],
+
+["comment","A branch that changed no page is clean; a tree with no page was not read.",[],[]]
 ]],
 ["python/declared-paths.py",[
 ["header",[
@@ -178962,6 +179281,11 @@
 ["comment","Every quantifier is bounded and no two overlap, so a long line cannot backtrack.",[],[]],
 
 ["comment",[
+"Checkouts whose manifest did not parse: the table is still written, and the",
+"run then fails."
+],[],[]],
+
+["comment",[
 "Every present checkout's programs as (name, watched pairs), set by",
 "main(): a program declared in one repo may watch another's files."
 ],[],[]],
@@ -179004,6 +179328,11 @@
 ["comment","git's break after a commit's line",[],[]],
 
 ["comment","With -z a rename leaves the path empty and gives old, then new.",[],[]],
+
+["comment",[
+"Filed under today's name, unless a file of that name stands beside",
+"it: then this one took the old name after the rename."
+],[],[]],
 
 ["comment","--- word counts, one read per distinct blob ------------------------------",[],[]],
 
@@ -179108,6 +179437,11 @@
 ],[],[]],
 
 ["comment",[
+"The text each reader was given. The offsets were measured when the sample",
+"was drawn, so a file edited since would be cut in another place."
+],[],[]],
+
+["comment",[
 "The file is precious and grows by sample: rows from other seeds are kept",
 "exactly as they are, and this run's seed replaces only its own rows."
 ],[],[]],
@@ -179163,6 +179497,11 @@
 ["comment",[
 "The segmenter's abbreviation guards shift its offsets; re-anchor each",
 "unit against the untouched, length-preserving input, in order."
+],[],[]],
+
+["docstring",[
+"Both tables, written whole before either replaces the last run's, so the",
+"two always come from one run."
 ],[],[]]
 ]],
 ["python/doc-placement.py",[
@@ -179338,6 +179677,8 @@
 "Paths at `ref` through a second `cat-file --batch`, opened on first use:",
 "the records' batch is already fed in one stream."
 ],[],[]],
+
+["docstring","Every record at `ref`; the path of one that cannot be read goes on `skipped`.",[],[]],
 
 ["comment",[
 "Fed from a thread, as python/doc-growth.py does: the batch outgrows a",
@@ -179684,9 +180025,16 @@
 ],[],[]],
 
 ["comment",[
+"The weight is what a browser is sent, and strip_comments reads by",
+"JavaScript's rules, so a Python file has none."
+],[],[]],
+
+["comment",[
 "The date is a figure too; cut every one out before asking whether",
 "the sentence around it is counting anything."
-],[],[]]
+],[],[]],
+
+["comment","A listing holds the budget too; the full report names the blocks below.",[],[]]
 ]],
 ["python/glossary-stats.py",[
 ["header",[
@@ -179936,6 +180284,11 @@
 ["docstring",[
 "The checkout's owner/repo and branch, or (\"\", \"\") on a default branch, a",
 "detached head, or no GitHub origin: a walkthrough saved there shows no work."
+],[],[]],
+
+["docstring",[
+"`text` with the user part of any address removed: a remote's address can",
+"hold a token, and git repeats the address in what it says."
 ],[],[]],
 
 ["comment",[
@@ -180225,7 +180578,11 @@
 "actually moved you on: two adjacent segments look alike at a glance."
 ],[],[]],
 
-["comment","Position as segments, one per card: filled behind, accent here, dim ahead.",[],[]]
+["comment","Position as segments, one per card: filled behind, accent here, dim ahead.",[],[]],
+
+["comment","Written beside the last good video, which a failed run leaves in place.",[],[]],
+
+["comment","ffmpeg stopped early, and its exit code says so below",[],[]]
 ]],
 ["python/portable-eval.py",[
 ["header",[
@@ -180268,7 +180625,12 @@
 "",
 "Ported on 2026-11-10 from home's projects/budget-drs/data/design/tools/",
 "verify-probes.py, whose registry passes unchanged."
-],["docs/probes.md"],[]]
+],["docs/probes.md"],[]],
+
+["docstring",[
+"The research entries in root's .web-tools.json. One that does not parse",
+"stops the check, which would otherwise pass over every registry."
+],[],[]]
 ]],
 ["python/progress-digest.py",[
 ["header",[
@@ -180334,6 +180696,13 @@
 
 ["comment","A record runs to megabytes; the keys needed sit in its first lines.",[],[]],
 
+["docstring","One GitHub read. A dropped call or a 5xx is asked again; a refusal is not.",[],[]],
+
+["comment",[
+"Past this many changed files GitHub's list stops, so a program watching a",
+"later one goes unnamed."
+],[],[]],
+
 ["docstring","Pull requests created or merged at or after `since`, with files and commit trailers.",[],[]],
 
 ["comment",[
@@ -180346,7 +180715,9 @@
 ["comment",[
 "A charter's earlier addresses (watches.charters): a former folder, or the",
 "repository its declaration moved from, which no watched path covers."
-],[],[]]
+],[],[]],
+
+["comment","A day whose run failed is never written later, so each run names the gaps.",[],[]]
 ]],
 ["python/repo_address.py",[
 ["header",[
@@ -180423,7 +180794,7 @@
 "    python3 python/scheduled-tasks.py --dry-run          # run every stage, write nothing",
 "    python3 python/scheduled-tasks.py --task statutes-rcw --force    # past the gate's schedule",
 "    python3 python/scheduled-tasks.py --dry-run \\\\",
-"        --local mehrlander/web-tools-private=../web-tools-private --local mehrlander/home=../home",
+"        --local mehrlander/web-tools-private=../web-tools-private --local mehrlander/budget-drs=../budget-drs",
 "",
 "THE REGISTRY is web-tools-private's data/design/scheduled-tasks.csv, one row per",
 "task the estate runs on a schedule, and data/design/scheduled-task-stages.csv, each",
@@ -180492,7 +180863,14 @@
 
 ["comment","── Where files come from: GitHub, or a local checkout ─────────────────────────",[],[]],
 
-["docstring","(text, sha) at main, or (None, None) when the file does not exist.",[],[]],
+["docstring",[
+"(text, sha) at main, or (None, None) when the file does not exist.",
+"",
+"The contents API leaves `content` empty for a file over 1 MB, and the",
+"caller writes back what it read, so the text is held to the size the",
+"same answer names: a short one is read again as the blob, whose limit is",
+"100 MB, and a blob that is short too stops the run."
+],[],[]],
 
 ["comment",[
 "── Cron ───────────────────────────────────────────────────────────────────────",
@@ -180524,7 +180902,7 @@
 ["docstring",[
 "The text of the element whose class names `main-page-content`, a line",
 "per block, without scripts or styles: the same element the Law view's",
-"trimmed copies keep (home data/source/2026-10-09-pension-statutes)."
+"trimmed copies keep (budget-drs data/source/2026-10-09-pension-statutes)."
 ],[],[]],
 
 ["comment","> 0 inside the content element",[],[]],
@@ -180533,6 +180911,8 @@
 
 ["docstring","Climb the stages for each target; return (targets state, reached, outcomes, notes).",[],[]],
 
+["comment","the first is enough to tell a refusal from a new page shape",[],[]],
+
 ["comment","the first fingerprint: nothing to compare with",[],[]],
 
 ["comment",[
@@ -180540,9 +180920,16 @@
 "run for the rest; the run still ends red, which is what makes it seen."
 ],[],[]],
 
+["comment","a schedule such as 31 February never does",[],[]],
+
 ["comment","Stage 0, the gate: off, or not fired since the last run.",[],[]],
 
-["comment","a workflow not on main is a 404",[],[]],
+["comment","a workflow not on main is a 404; a dropped connection has no code",[],[]],
+
+["comment",[
+"The findings go first: a state saved ahead of a finding that then failed",
+"to file would show the next run an unchanged page, and lose it."
+],[],[]],
 
 ["comment","another writer may land between the read and the write",[],[]]
 ]],
@@ -180580,6 +180967,8 @@
 
 ["comment","What showing.py prints when no link reaches a change; these pass through.",[],[]],
 
+["comment","The repositories whose merge state was not asked, since `gh` is not installed.",[],[]],
+
 ["comment","A showing.py link line whose label is a page.",[],[]],
 
 ["docstring","git(cwd, *args) for each (cwd, args) in calls, run side by side.",[],[]],
@@ -180591,10 +180980,12 @@
 
 ["docstring",[
 "Each checkout under root whose branch has commits origin/main lacks, as",
-"{checkout, branch, head, url}."
+"{checkout, branch, head, url}, and the checkouts git gave no count for."
 ],[],[]],
 
 ["comment","detached, a symbolic oddity, or files git reads differently: ask git",[],[]],
+
+["comment","No count at all (no origin/main here, or git too slow) is not a count of none.",[],[]],
 
 ["docstring",[
 "Whether the branch's latest pull request merged with HEAD as its head,",
@@ -180602,7 +180993,14 @@
 "a branch left in is a slide too many, one left out is work unshown."
 ],[],[]],
 
-["docstring","Commits on HEAD that origin/<branch> lacks; all of them when it has none.",[],[]]
+["docstring","Commits on HEAD that origin/<branch> lacks; all of them when it has none.",[],[]],
+
+["docstring",[
+"Each active checkout as {checkout, repo, slug, branch, head}, no network,",
+"and the names of those that could not be compared with origin/main."
+],[],[]],
+
+["comment","On stderr beside the JSON, which a program reads.",[],[]]
 ]],
 ["python/showing.py",[
 ["header",[
@@ -180728,6 +181126,11 @@
 ],[],[]],
 
 ["docstring",[
+"(the root's `.web-tools.json`, why it could not be read). A missing file",
+"declares nothing and is no fault."
+],[],[]],
+
+["docstring",[
 "The app that frames this repo's pages, and which prefixes it frames as",
 "which view, from the manifest. Declared rather than derived because the",
 "app's own view table is JavaScript, and a view's folder is not its key",
@@ -180740,6 +181143,8 @@
 "Declared rather than probed: the answer cannot be had offline, and a wrong",
 "guess produces a link that 404s for the one reader it was written for."
 ],[],[]],
+
+["docstring","What the branch deleted: `changed` names it, and no link can open it.",[],[]],
 
 ["docstring",[
 "Why the diff could not be read, and what to run. One case is named",
@@ -180781,6 +181186,8 @@
 "from memory is well-formed and reads as correct to every check until the",
 "renderer finds no such commit. Nothing here types one."
 ],[],[]],
+
+["comment","A commit or a detached HEAD names no branch, so any remote branch holding it will do.",[],[]],
 
 ["comment",[
 "A kit demo boots the loader and gh.loads its kit like any page, so a kit",
@@ -181287,7 +181694,14 @@
 "    validate  Verify one output.json, one bundle folder, or a skill-outputs/ tree.",
 "",
 "Standard library only; compatible with Python 3.11+."
-],[],[]]
+],[],[]],
+
+["docstring",[
+"The owner's day. A cloud machine's clock is UTC, a day ahead by evening;",
+"a machine without time zone data gives its own."
+],[],[]],
+
+["docstring","Stop before writing over an earlier bundle with this date and slug.",[],[]]
 ]],
 ["python/source-bundles.py",[
 ["header",[
@@ -181332,6 +181746,12 @@
 "the bundle owes an inventory of its own. A declaration may set `enumerateMax`."
 ],[],[]],
 
+["docstring",[
+"Tracked regular files under the prefixes, path -> blob id. A file of a",
+"merge in progress has several, so it is refused, except the tables this",
+"script is about to write again."
+],[],[]],
+
 ["comment","a submodule is not a file",[],[]],
 
 ["docstring",[
@@ -181348,7 +181768,7 @@
 "contract did not ask for."
 ],[],[]],
 
-["comment","inside a block list",[],[]],
+["comment","Inside a block list, whose dashes may stand at the margin or indented.",[],[]],
 
 ["comment","a list just ended",[],[]],
 
@@ -181517,7 +181937,9 @@
 "Files the branch changed against `base`, committed or not, anywhere in",
 "the tree: the shape `npm run showing` reads, so a page built in dump/ is",
 "seen too. Falls back to a plain diff when a shallow clone has no merge base."
-],[],[]]
+],[],[]],
+
+["comment","A clone of one branch has no main of its own, only origin's.",[],[]]
 ]],
 ["python/stranded-triage.py",[
 ["header",[
@@ -181578,11 +182000,12 @@
 ],[],["docs/CONVENTIONS.md","docs/PORTABLE.md"]],
 
 ["docstring",[
-"Run one git command in `repo`, returning stdout or '' on failure.",
+"Run one git command in `repo`, returning stdout. A failure raises, since",
+"an empty file list reads as a branch that holds nothing.",
 "",
-"Failure is a normal answer here, not an error: a branch the clone does not",
-"hold and a path with no history both come back empty, and the caller has a",
-"verdict for each."
+"`quiet` is for the questions where failure is itself an answer, returned as",
+"'': two histories with no merge base, a path no commit deleted, and an",
+"origin that names no default branch."
 ],[],[]],
 
 ["docstring",[
@@ -181616,6 +182039,8 @@
 "file that is plainly present."
 ],[],[]],
 
+["comment","a name that is not there has no merge base either",[],[]],
+
 ["comment",[
 "Reverse index by content, so `landed` finds bytes that moved. First path",
 "wins on a duplicate; which one is named does not change the verdict."
@@ -181624,6 +182049,11 @@
 ["comment",[
 "A shallow clone cannot see a deletion older than its horizon, and saying",
 "so is the difference between `stranded` and `unknown` below."
+],[],[]],
+
+["comment",[
+"--no-renames: looking for renames reads file contents, which a clone made",
+"with --filter=blob:none may not have. The `moved` verdict is made below."
 ],[],[]],
 
 ["comment","the branch DELETED it; nothing is stranded",[],[]],
@@ -181648,7 +182078,7 @@
 "A SUNSET marker flags code kept only for backward compatibility, with the date",
 "it can probably be removed:",
 "",
-"    // SUNSET(2027-01-01): reads the old manifest name too. Remove once",
+"    // SUNSET(YYYY-MM-DD): reads the old manifest name too. Remove once",
 "    // consumer repos are migrated to the new one.",
 "",
 "By default this prints only markers whose date is today or earlier (the ones",
@@ -181661,6 +182091,8 @@
 "    python3 sunset-scan.py [--all] [--strict] [root]"
 ],[],[]],
 
+["comment","Generated copies of every comment in a repository (comment-blocks.py).",[],[]],
+
 ["comment",[
 "A report line carries file:line; the snippet is orientation, not the source.",
 "One long line should not be able to flood the report."
@@ -181672,6 +182104,11 @@
 "then every marker in its source is reported a second time, from a",
 "bundled line thousands of characters wide. A marker in generated",
 "output is a copy: acting on it means editing the source anyway."
+],[],[]],
+
+["docstring",[
+"Yield (date, rel_path, lineno, snippet) for every marker found. A date",
+"the calendar does not have is the earliest there is, so it reads as due."
 ],[],[]]
 ]],
 ["python/swarm/dome.py",[
@@ -181729,6 +182166,11 @@
 
 ["comment","--- checks on what agents wrote",[],[]],
 
+["docstring",[
+"Move an agent's earlier output out of the way, a referee's sealed answers",
+"with it, so it is not read as the answer to what is asked now."
+],[],[]],
+
 ["comment","A bout smashed again replaces itself, every bout after it, and their checks.",[],[]],
 
 ["comment","A complaint: the words the reader lost are the repair's reason.",[],[]],
@@ -181748,6 +182190,8 @@
 "An edit lands only on words the bout started with: the spans this bout",
 "has already written are off limits, so two fighters' words never stack."
 ],[],[]],
+
+["comment","What a referee wrote about a text that is gone, and an order to check it.",[],[]],
 
 ["docstring","The next action and its reason, or present and the reason to stop.",[],[]]
 ]],
@@ -181773,10 +182217,14 @@
 
 ["comment","noqa: E402  (shared: load, save, where, words, gz)",[],[]],
 
+["comment","noqa: E402  (python/annotate/segment.py)",[],[]],
+
 ["docstring",[
 "The owner's active writing peeves, by id, each with the look-for",
 "examples of the rows merged into it (the peeves skill's rule)."
 ],[],[]],
+
+["comment","A fence can hold blank lines, so each is taken whole before the split.",[],[]],
 
 ["comment","--- spans: an edit names consecutive paragraphs and, optionally, words in them",[],[]],
 
@@ -181903,6 +182351,8 @@
 
 ["comment","a pipe- or semicolon-delimited list is a list, however long",[],[]],
 
+["comment","path -> why, for each file that could not be read as what its name says.",[],[]],
+
 ["docstring",[
 "Yield (keypath, cells, words) for each prose-bearing key.",
 "",
@@ -181961,6 +182411,8 @@
 "which silently scopes the run to a directory that does not exist and reports",
 "a clean zero: the most misleading possible failure for a scan."
 ],[],[]],
+
+["comment","A supplied file is kept as it came, so only an authored one is a fault.",[],[]],
 
 ["comment",[
 "`mechanical` counts with `supplied` here: neither is the estate's",
@@ -182037,10 +182489,17 @@
 ],[],[]],
 
 ["comment",[
+"web-tools' tables with a row per file. Each names every file there is, so being",
+"in one says nothing about whether anybody described the file."
+],[],[]],
+
+["comment",[
 "A basename shared by two candidates cannot be attributed to either, so",
 "only path matches count for those. Without this rule a generic name",
 "(index.js, build.mjs) reads as documented wherever the word appears."
-],[],[]]
+],[],[]],
+
+["docstring","Whether blob holds the name whole: my-index.js does not name index.js.",[],[]]
 ]],
 ["python/upstream-skills.py",[
 ["header",[
@@ -182072,6 +182531,11 @@
 
 ["comment","statuses that carry a pin",[],[]],
 
+["docstring",[
+"repo -> (commit, root dir) for every GitHub upstream the rows name, each",
+"cloned into `tmp`."
+],[],[]],
+
 ["comment",[
 "A held copy and a vendored one are the pinned version byte for byte; an",
 "adapted copy differs by design, so only its existence is checked."
@@ -182081,7 +182545,9 @@
 "Without a recorded commit there is no \"since\": the copy may",
 "never have matched any commit upstream, so the label says only",
 "that the two differ."
-],[],[]]
+],[],[]],
+
+["comment","2 when an upstream could not be read: nothing was learned about that copy.",[],[]]
 ]],
 ["python/userscript-stub.py",[
 ["header",[
@@ -182246,7 +182712,9 @@
 ["docstring",[
 "Give the workbook and each worksheet a codeName, as Excel does when",
 "it first saves a project, so each document module has its object."
-],[],[]]
+],[],[]],
+
+["comment","The workbook chooses these names, so one could lead out of the folder.",[],[]]
 ]],
 ["python/vendored-copies.py",[
 ["header",[
@@ -182275,7 +182743,9 @@
 ["comment",[
 "Public-source subsets can omit desktop. The same narrow discovery shapes",
 "remain available without importing a package or traversing working files."
-],[],[]]
+],[],[]],
+
+["comment","one folder that cannot be read hides only itself",[],[]]
 ]],
 ["sites/lawfilesext.leg.wa.gov/console/helper.js",[
 ["comment","1. Splinter Inline Subsections",[],[]],

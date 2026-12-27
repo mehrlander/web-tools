@@ -62,14 +62,15 @@ def read_rows(path):
         return list(csv.DictReader(fh))
 
 
-def fetch(rows, local):
-    """repo -> (commit, root dir) for every GitHub upstream the rows name."""
+def fetch(rows, local, tmp):
+    """repo -> (commit, root dir) for every GitHub upstream the rows name, each
+    cloned into `tmp`."""
     repos = {}
     for r in rows:
         m = LOCATOR.match(r.get("upstream", ""))
         if m:
             repos.setdefault(f"{m[1]}/{m[2]}", set()).add(m[3])
-    out, tmp = {}, tempfile.mkdtemp(prefix="upstreams-")
+    out = {}
     for repo, paths in sorted(repos.items()):
         if repo in local:
             out[repo] = ("local", local[repo])
@@ -84,7 +85,9 @@ def fetch(rows, local):
                                     capture_output=True, text=True).stdout.strip()
             out[repo] = (commit, dest)
         except Exception as e:
-            out[repo] = (None, str(e).splitlines()[0] if str(e) else "fetch failed")
+            said = (getattr(e, "stderr", None) or b"")
+            said = said.decode("utf-8", "replace") if isinstance(said, bytes) else said
+            out[repo] = (None, (said.strip() or str(e) or "fetch failed").splitlines()[-1])
     return out
 
 
@@ -146,7 +149,10 @@ def write_pin(path, ident, commit, dig):
     w = csv.DictWriter(buf, fieldnames=cols, lineterminator="\r\n" if "\r\n" in raw else "\n")
     w.writeheader()
     w.writerows(rows)
-    open(path, "w", newline="", encoding="utf-8").write(buf.getvalue())
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "w", newline="", encoding="utf-8") as fh:
+        fh.write(buf.getvalue())
+    os.replace(tmp, path)
 
 
 def main(argv):
@@ -157,6 +163,11 @@ def main(argv):
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--from", dest="local", action="append", default=[], metavar="OWNER/REPO=DIR")
     a = ap.parse_args(argv)
+    with tempfile.TemporaryDirectory(prefix="upstreams-") as tmp:
+        return report(a, tmp)
+
+
+def report(a, tmp):
     local = dict(x.split("=", 1) for x in a.local)
     rows = read_rows(a.registry)
 
@@ -166,9 +177,15 @@ def main(argv):
         if not m:
             print(f"{a.pin}: no GitHub upstream to pin", file=sys.stderr)
             return 1
-        commit, where = fetch([row], local)[f"{m[1]}/{m[2]}"]
+        commit, where = fetch([row], local, tmp)[f"{m[1]}/{m[2]}"]
         if not commit:
             print(f"{a.pin}: {where}", file=sys.stderr)
+            return 1
+        if not folder(os.path.join(where, m[3])):
+            print(f"{a.pin}: upstream folder is gone", file=sys.stderr)
+            return 1
+        if a.write and commit == "local":
+            print(f"{a.pin}: --from names a folder and not a commit, so there is no commit to record", file=sys.stderr)
             return 1
         dig = digest(folder(os.path.join(where, m[3])))
         print(f"{a.pin}: commit {commit[:12]}, fingerprint {dig}")
@@ -177,7 +194,7 @@ def main(argv):
             print(f"recorded in {os.path.relpath(a.registry, ROOT)}")
         return 0
 
-    results = assess(rows, None if a.offline else fetch(rows, local))
+    results = assess(rows, None if a.offline else fetch(rows, local, tmp))
     w = max(len(r["id"]) for r in results)
     bad = 0
     for r in results:
@@ -186,7 +203,9 @@ def main(argv):
             line += f"\n{'':<{w}}  ! {p}"
             bad += 1
         print(line.rstrip())
-    return 1 if bad else 0
+    # 2 when an upstream could not be read: nothing was learned about that copy.
+    lost = sum(r["state"].startswith("upstream unreachable") for r in results)
+    return 1 if bad else 2 if lost else 0
 
 
 if __name__ == "__main__":
