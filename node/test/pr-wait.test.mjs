@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { scratch } from './scratch-git.mjs';
 import { askGate, gh, parseArgs, prWait } from '../pr-wait.mjs';
 
 const SHA = 'a'.repeat(40), NEW = 'b'.repeat(40);
@@ -109,6 +110,19 @@ test('the merge gate can stop the merge', async () => {
   assert.ok(r.seen.every(s => s.method === 'GET'));
 });
 
+test('a merge whose gate did not run goes ahead, and says so', { skip: process.platform === 'win32' }, async () => {
+  const r = await play({ merge: true, gate: () => null });
+  assert.deepEqual([r.outcome, r.text], ['merged', 'as c1; the merge gate did not run']);
+  assert.equal((await play({ merge: true })).text, 'as c1');
+  const dir = scratch('pr-wait-'), old = process.env.PATH;
+  try {
+    process.env.PATH = dir;
+    assert.equal(askGate('o/r', 5), null, 'a machine without python3');
+    writeFileSync(path.join(dir, 'python3'), '#!/bin/sh\nexit 1\n'); chmodSync(path.join(dir, 'python3'), 0o755);
+    assert.equal(askGate('o/r', 5), null, 'a gate that crashed');
+  } finally { process.env.PATH = old; }
+});
+
 test('a real gh call reads the status, the body and how long a refusal lasts', { skip: process.platform === 'win32' }, () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'pr-wait-')), old = process.env.PATH;
   const fake = (text, code = 0) => { writeFileSync(path.join(dir, 'gh'), `#!/bin/sh\ncat <<'X'\n${text}\nX\nexit ${code}\n`); chmodSync(path.join(dir, 'gh'), 0o755); };
@@ -122,6 +136,8 @@ test('a real gh call reads the status, the body and how long a refusal lasts', {
     assert.equal(gh('GET', 'x').retry, 30000);
     fake('HTTP/1.1 403 Forbidden\nX-Ratelimit-Remaining: 90\n\n{"message":"Resource not accessible"}', 1);
     assert.equal(gh('GET', 'x').retry, null, 'a refusal of permission is not a wait');
+    writeFileSync(path.join(dir, 'gh'), "#!/bin/sh\nsleep 5\nprintf 'HTTP/2.0 200 OK\\n\\n{}'\n");
+    assert.equal(gh('GET', 'x', {}, 0, 200).status, 0, 'a call that hangs is cut off, and read as one with no answer');
   } finally { process.env.PATH = old; rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -151,6 +167,8 @@ esac
 test('the arguments: a number, a repository or the origin here, and nothing unknown', () => {
   assert.deepEqual(parseArgs(['12', '--merge', '--repo', 'o/r', '--first', '0']), { merge: true, number: 12, repo: 'o/r', first: 0 });
   assert.throws(() => parseArgs(['--repo', 'o/r']), /give the pull request number/);
+  for (const bad of [['--limit', '40m'], ['--limit', '0'], ['--limit'], ['--first', 'soon'], ['--first', '-1']])
+    assert.throws(() => parseArgs(['12', '--repo', 'o/r', ...bad]), /takes a number of minutes/, bad.join(' '));
   assert.throws(() => parseArgs(['12', '--squash']), /unknown argument/);
   assert.throws(() => parseArgs(['12', '--repo', 'nope']), /owner\/name/);
 });

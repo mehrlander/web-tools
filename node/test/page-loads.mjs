@@ -16,16 +16,17 @@ import { fakeGH } from './fake-gh.mjs';
 const APP = '/web-tools/app/index.html', STORE = 'loadTiming:days';
 export const gh = fakeGH({ files: {}, methods: { load: async () => {} } });
 
-// `app: false` is a page that is not the app; `refuse` a browser that keeps nothing.
+// `app: false` is a page that is not the app; `refuse` a browser that keeps nothing;
+// `seen` what the browser says of when the page was in sight before this library ran.
 export function browser(t, pages) {
   const all = Array.from({ length: pages }, () => makeWindow({ html: '<!doctype html><html data-no-fab><body></body></html>', url: 'https://mehrlander.github.io' + APP }));
   const time = fakeClock(t, ...all.map((p) => p.window));
-  return { time, all, kept: {}, async boot(i, { type = 'navigate', at = APP, resources = [], nav = {}, refuse = false, app = true } = {}) {
+  return { time, all, kept: {}, async boot(i, { type = 'navigate', at = APP, resources = [], nav = {}, refuse = false, app = true, seen = [] } = {}) {
     const { window } = all[i], origin = Date.now(), store = window.localStorage;
     global.window = window;
     window.history.replaceState(null, '', at);
     for (const [k, v] of Object.entries(this.kept)) store.setItem(k, v);
-    const entries = { navigation: [{ type, responseStart: 120, responseEnd: 180, ...nav }], resource: resources };
+    const entries = { navigation: [{ type, responseStart: 120, responseEnd: 180, ...nav }], resource: resources, 'visibility-state': seen };
     Object.defineProperties(window.performance, { timeOrigin: { value: origin }, now: { value: () => Date.now() - origin }, getEntriesByType: { value: (k) => entries[k] || [] } });
     if (refuse) Object.defineProperty(window, 'localStorage', { value: { getItem: () => null, setItem() { throw new Error('The quota has been exceeded.'); }, removeItem() {} } });
     window.fetch = async () => new Response('{}');

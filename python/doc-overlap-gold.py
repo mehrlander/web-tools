@@ -289,11 +289,17 @@ def merge(args):
         outp = run / p.name.replace('skeptic-in-', 'skeptic-out-')
         for r in load(outp):
             skep[r['id']] = dict(r, sent=sent[r['id']])
+    # The text each reader was given. The offsets were measured when the sample
+    # was drawn, so a file edited since would be cut in another place.
+    read = {r['id']: r for p in run.glob('batch-*.jsonl') for r in load(p)}
     store = load_passages()
     for u in rows:
         r, s = reader[u['id']], skep.get(u['id'])
         for side in 'ab':
             t = cut(u[f'{side}_path'], int(u[f'{side}_start']), int(u[f'{side}_end']))
+            if u['id'] in read and read[u['id']][f'{side}_text'] != t:
+                sys.exit(f"{u['id']}: {u[f'{side}_path']} changed since the sample was drawn, so its words are not "
+                         'the ones the reader labelled; check out the commit it was drawn from. Nothing written.')
             store[sha(t)] = t
             u[f'{side}_hash'] = sha(t)[:12]
         u.update(reader_relation=r['relation'], reader_confidence=r['confidence'], rationale=r['rationale'],
@@ -310,6 +316,10 @@ def merge(args):
             u['seed'] = u['seed'] or '20260929'
             if u['seed'] != seed:
                 kept.append(u)
+    twice = sorted({u['id'] for u in kept} & {u['id'] for u in rows})
+    if twice:
+        sys.exit(f'{len(twice)} id(s) belong to another seed in gold.csv, first {twice[0]}; draw this sample with '
+                 'another --prefix. Nothing written.')
     rows = kept + rows
     rows.sort(key=lambda u: u['id'])
     GOLD.mkdir(parents=True, exist_ok=True)

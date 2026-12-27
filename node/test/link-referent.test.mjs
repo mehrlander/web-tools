@@ -124,3 +124,16 @@ test('an old view key is the view the app opens for it', async () => {
   assert.deepEqual(notes.at(-1), ['offline', 'the view is named by its key']);
   assert.equal(r.state, null, 'the thing itself was not what failed');
 });
+
+test('a call that GitHub refuses is not looked for among the closed ones, and one that has closed is', async () => {
+  const uri = APP + '?view=calls&item=a1b2c3d4-gone', asked = [];
+  const resolve = (first) => R.resolve(uri, { kind: 'app address', opens: '/web-tools/app/?view=calls&item=a1b2c3d4-gone', where: 'Calls view' }, { ...env, gh: () => ({ get: async (p) => {
+    asked.push(p);
+    if (/closed\//.test(p)) return { text: JSON.stringify({ id: 'a1b2c3d4-gone', question: 'Which way?', status: 'closed' }) };
+    throw Object.assign(new Error('GitHub Error ' + first), { status: first });
+  } }) });
+  assert.equal((await resolve(404)).state.label, 'Closed');
+  assert.equal(asked.splice(0).length, 2);
+  assert.equal((await resolve(500)).state.label, 'Not read');
+  assert.deepEqual(asked, ['user-calls/a1b2c3d4-gone.json']);
+});

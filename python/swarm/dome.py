@@ -324,10 +324,24 @@ def reveal(run, out):
     return True
 
 
+def aside(run, name):
+    """Move an agent's earlier output out of the way, a referee's sealed answers
+    with it, so it is not read as the answer to what is asked now."""
+    for p in (run / name, sealed_of(run / name)):
+        k = 1
+        while p.exists():
+            to = p.with_name(f'old{k}-{p.name}')
+            if to.exists():
+                k += 1
+            else:
+                p.rename(to)
+
+
 # --- the smash
 
 def smash(run, n, model='', files=None):
     run, led = Path(run), swarm.load(run)
+    was = {b['n']: b['text'] for b in led['bouts'] if b['n'] >= n}
     # A bout smashed again replaces itself, every bout after it, and their checks.
     led['bouts'] = [b for b in led['bouts'] if b['n'] < n]
     led['edits'] = [e for e in led['edits'] if e['bout'] < n]
@@ -376,6 +390,13 @@ def smash(run, n, model='', files=None):
     landed = sum(e['landed'] for e in order)
     led['bouts'].append({'n': n, 'model': model, 'fighters': [bout_of(f)[1] for f in files],
                          'landed': landed, 'knocked': len(order) - landed, 'text': text, 'words': words(text)})
+    # What a referee wrote about a text that is gone, and an order to check it.
+    for k in was:
+        if k > n or was[k] != text:
+            aside(run, f'c{k}-referee.jsonl')
+            for act in led.get('actions', []):
+                if act['op'] == 'run_check' and act.get('target') == k and act['status'] == 'issued':
+                    act['status'] = 'dropped'
     swarm.save(run, led)
     print(f'bout {n}: {landed} landed, {len(order) - landed} knocked out, {words(before(led, n))} -> {words(text)} words')
 
@@ -461,7 +482,7 @@ def next_(run, force=False):
         orig = led['blocks'][0]['words']
         print(f'ready for review: {why}.')
         print(f'result: {"the original" if best == 0 else f"after bout {best}"}, {words(before(led, best + 1))} of {orig} words'
-              f', every task passing; {used} of {al["jobs"]} agent jobs used')
+              f', {"every task passing" if live(led) else "no task could be checked"}; {used} of {al["jobs"]} agent jobs used')
         print(before(led, best + 1))
         return 0
     if op == 'write_tasks':
@@ -470,6 +491,8 @@ def next_(run, force=False):
         agents = [referee(run, led, n)]
     else:
         agents = [fighter(run, led, n, f) for f in al['fighters']]
+    for a in agents:
+        aside(run, a['output'])
     act = {'id': f'a{len(led["actions"]) + 1}', 'op': op, 'target': n, 'reason': why, 'agents': agents, 'status': 'issued'}
     led['actions'].append(act)
     swarm.save(run, led)

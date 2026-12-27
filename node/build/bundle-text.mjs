@@ -87,13 +87,14 @@ export function stripComments(src, name = 'the file') {
 }
 
 // LF whatever the checkout uses, so a bundle is the same bytes on every platform.
-const read = (file) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+// A file's text with LF line ends, so a Windows checkout builds the same bytes.
+export const readLf = (file) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 
 // A lib file as the bundles carry it: without the view-model literals
 // (dist/view-models.json has those, view-models.mjs) and without comments.
 const texts = new Map();
 export const bundleText = (file) => texts.get(file)
-  || texts.set(file, stripComments(stripModels(read(file)), file)).get(file);
+  || texts.set(file, stripComments(stripModels(readLf(file)), file)).get(file);
 
 // The cache entries of a built bundle, as [{ path, entry }], `entry` being the
 // text the file adds to the build: a string literal that runs over the file's
@@ -103,4 +104,4 @@ export const bundleEntries = (built) => [...built.matchAll(/^  "(lib\/[^"\\]+)":
 
 // gh-api.js as emit() wants it. A comment marks where its bootstrap is cut, so
 // the cut comes before the comments go.
-export const loaderText = (buildKit, file) => stripComments(buildKit.stripLoader(read(file)), file);
+export const loaderText = (buildKit, file) => stripComments(buildKit.stripLoader(readLf(file)), file);

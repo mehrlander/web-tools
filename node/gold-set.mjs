@@ -174,6 +174,9 @@ for (const entry of SELECTION) {
     + (manifest.carried.length ? `  carried: ${manifest.carried.map(c => c.id).join(', ')}` : ''));
 }
 
+// Before the sweep, which would delete the refused sample's committed files.
+if (refused) { console.error(`\n${refused} file(s) refused; fix the selection above.`); process.exit(1); }
+
 // The folder is the selection, which means deleting too: a file left behind by
 // a selection that no longer claims it keeps answering for a sample that has
 // been withdrawn.
@@ -188,7 +191,6 @@ for (const name of readdirSync(outDir)) {
   console.log(`removed ${name}, which no selection claims`);
 }
 
-if (refused) { console.error(`\n${refused} file(s) refused; fix the selection above.`); process.exit(1); }
 if (flag('check')) {
   if (stale) { console.error(`\ngold-set/ is behind its sources; run: npm run gold-set`); process.exit(1); }
   console.log('\ngold-set: current');

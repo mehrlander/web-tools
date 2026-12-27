@@ -97,8 +97,7 @@ const first = await d.evaluate(o => o.writeRows[0]);
 check(first.msg.startsWith('Update activity cache'), 'newest first across repos');
 check(first.short === 'one', 'each row carries the repo it came from');
 
-check(await d.evaluate(o => o.writeWindow) === '2026-09-05 … 2026-09-08',
-      'the window the rows actually cover is stated, not assumed');
+check(await d.evaluate(o => o.writeDays) === 0, 'the pane opens on the cached commits');
 
 // The filter, from the count chip rather than from state, since the chip IS the
 // control and a chip that does not filter is the same silent failure as a pill
@@ -113,7 +112,7 @@ check(await d.evaluate(o => o.writeKind) === 'tap', 'a count chip filters');
 check(await d.evaluate(o => o.writeList.length) === 1, 'and the list follows it');
 check(await d.evaluate(o => o.writeList[0].kind.state) === true, 'a tap is application state, which is what the accent marks');
 
-const visible = await pane.locator('[x-text="w.msg"]').allTextContents();
+const visible = await pane.locator('[data-write-line]').allTextContents();
 check(visible.length === 1 && visible[0].includes('Jot "the lightbulb"'), 'the rendered list is the filtered one: ' + JSON.stringify(visible));
 
 await pane.getByRole('button', { name: 'All' }).click();

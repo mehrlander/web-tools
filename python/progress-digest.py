@@ -138,8 +138,11 @@ def load_programs(hub, private=None):
         try:
             with open(os.path.join(root, '.web-tools.json')) as f:
                 cfg = json.load(f)
-        except (OSError, ValueError):
+        except FileNotFoundError:
+            print(f'progress-digest: {repo} has no .web-tools.json, so no program of its own', file=sys.stderr)
             continue
+        except ValueError as e:
+            raise RuntimeError(f'{repo} .web-tools.json does not parse, and every item would read as unattributed: {e}') from None
         for p in cfg.get('programs') or []:
             pairs = watches.watched(p, repo)
             if p.get('path'):
@@ -226,11 +229,34 @@ def merge(*hits):
 
 # ── Sources ──────────────────────────────────────────────────────────────────
 
-def gh(path):
-    r = subprocess.run(['gh', 'api', path], capture_output=True, text=True)
-    if r.returncode:
-        raise RuntimeError(f'gh api {path}: {r.stderr.strip()}')
-    return json.loads(r.stdout)
+def gh(path, tries=3):
+    """One GitHub read. A dropped call or a 5xx is asked again; a refusal is not."""
+    for left in range(tries - 1, -1, -1):
+        try:
+            r = subprocess.run(['gh', 'api', path], capture_output=True, text=True, timeout=60)
+            why = r.stderr.strip()
+        except subprocess.TimeoutExpired:
+            r, why = None, 'no answer in 60 seconds'
+        if r and not r.returncode:
+            return json.loads(r.stdout)
+        if not left or re.search(r'HTTP 4\d\d', why):
+            raise RuntimeError(f'gh api {path}: {why}')
+
+
+def paged(path):
+    """Every row of a list GitHub answers 100 at a time."""
+    rows, page = [], 1
+    while True:
+        got = gh(f'{path}?per_page=100&page={page}')
+        rows += got
+        if len(got) < 100:
+            return rows
+        page += 1
+
+
+# Past this many changed files GitHub's list stops, so a program watching a
+# later one goes unnamed.
+FILES_LISTED = 3000
 
 
 def fetch_prs(since):
@@ -251,13 +277,14 @@ def fetch_prs(since):
     def detail(item):
         repo, r = item
         n = r['number']
-        files = [f['filename'] for f in gh(f'repos/{repo}/pulls/{n}/files?per_page=100')]
-        commits = gh(f'repos/{repo}/pulls/{n}/commits?per_page=100')
+        files = [f['filename'] for f in paged(f'repos/{repo}/pulls/{n}/files')]
+        commits = paged(f'repos/{repo}/pulls/{n}/commits')
         sessions = sorted({s for c in commits for s in SESSION_RE.findall(c['commit']['message'])}
                           | set(SESSION_RE.findall(r.get('body') or '')))
         return {'repo': repo, 'number': n, 'title': r['title'], 'url': r['html_url'],
                 'created_at': r['created_at'], 'merged_at': r.get('merged_at'),
-                'draft': r.get('draft', False), 'files': files, 'sessions': sessions}
+                'draft': r.get('draft', False), 'files': files, 'sessions': sessions,
+                **({'files_cut': True} if len(files) >= FILES_LISTED else {})}
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         return list(pool.map(detail, rows))
@@ -270,7 +297,7 @@ def front(text):
         for line in m[1].splitlines():
             if ':' in line:
                 k, v = line.split(':', 1)
-                meta[k.strip()] = v.strip()
+                meta[k.strip()] = re.sub(r'^(["\'])(.*)\1$', r'\2', v.strip())
     return meta
 
 
@@ -279,9 +306,9 @@ def log_lines(text):
     out, on = [], False
     for line in text.splitlines():
         if line.startswith('## '):
-            on = 'log' in line.lower()
+            on = re.search(r'\blog\b', line, re.I)
             continue
-        m = on and re.match(r'- (\d{4}-\d{2}-\d{2}):?\s*(.*)', line)
+        m = on and re.match(r'- (?:\*\*)?(\d{4}-\d{2}-\d{2})(?::?\*\*)?:?\s*(.*)', line)
         if m:
             out.append((m[1], m[2]))
     return out
@@ -305,7 +332,7 @@ def gather(w, hub, private, prs):
         _JOINS[(hub, private)] = (programs, *load_sessions(private, programs))
     programs, by_session, short_to_session = _JOINS[(hub, private)]
     at = Attributor(programs, by_session, short_to_session)
-    items = []
+    items, unread = [], {'user calls': 0, 'notes': 0}
 
     def add(kind, when, title, url, hits, repo, **extra):
         items.append({'kind': kind, 'at': when, 'repo': repo, 'title': title, 'url': url,
@@ -314,11 +341,12 @@ def gather(w, hub, private, prs):
     for pr in prs:
         hits = merge(at.paths(pr['files'], pr['repo']), at.sessions(pr['sessions']))
         ref = f"{pr['repo'].split('/')[1]}#{pr['number']}"
+        cut = {'text': f'GitHub lists only its first {FILES_LISTED} files.'} if pr.get('files_cut') else {}
         if within(w, pr.get('merged_at')):
-            add('pr-merged', pr['merged_at'], pr['title'], pr['url'], hits, pr['repo'], ref=ref)
+            add('pr-merged', pr['merged_at'], pr['title'], pr['url'], hits, pr['repo'], ref=ref, **cut)
         if within(w, pr['created_at']):
             add('pr-opened', pr['created_at'], pr['title'], pr['url'], hits, pr['repo'], ref=ref,
-                draft=pr.get('draft', False))
+                draft=pr.get('draft', False), **cut)
 
     # Inquiries moved from tracker/inquiries/ to inquiries/ on 2026-12-09; the
     # older folder is read only where the store has no inquiries/ yet.
@@ -345,6 +373,7 @@ def gather(w, hub, private, prs):
         try:
             c = json.load(open(f))
         except ValueError:
+            unread['user calls'] += 1
             continue
         path = str(c.get('file') or '').split(':', 1)
         repo = path[0].split('@')[0] if len(path) == 2 else ''
@@ -368,6 +397,7 @@ def gather(w, hub, private, prs):
         try:
             n = json.loads(line)
         except ValueError:
+            unread['notes'] += 1
             continue
         if not within(w, n.get('at')):
             continue
@@ -383,13 +413,13 @@ def gather(w, hub, private, prs):
             'mehrlander/web-tools-private', author=n.get('author'), text=short_text(str(n.get('text') or '')), note=n.get('id'))
 
     items.sort(key=lambda i: (parse_at(i['at']) or w['start']))
-    return programs, items
+    return programs, items, {k: v for k, v in unread.items() if v}
 
 
 # ── Output ───────────────────────────────────────────────────────────────────
 
 def digest(w, hub, private, prs, program=None, pr_source='github'):
-    programs, items = gather(w, hub, private, prs)
+    programs, items, unread = gather(w, hub, private, prs)
     if program:
         items = [i for i in items if program in i['programs']]
     counts = {}
@@ -404,6 +434,7 @@ def digest(w, hub, private, prs, program=None, pr_source='github'):
         'generated': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
         'program': program,
         'pull_requests': pr_source,
+        **({'unread': unread} if unread else {}),
         'programs': [{'name': p['name'], 'label': p['label'], 'emoji': p['emoji']} for p in programs],
         'counts': counts,
         'items': items,
@@ -433,6 +464,8 @@ def to_markdown(d):
            f"{span}, {d['tz']}. Generated {d['generated']} by `python/progress-digest.py` in web-tools."]
     if d['pull_requests'] != 'github':
         out.append(f"Pull requests: {d['pull_requests']}.")
+    if d.get('unread'):
+        out.append('Not read, since the JSON does not parse: ' + ', '.join(f'{n} of the {k}' for k, n in d['unread'].items()) + '.')
     out += ['']
     kinds = [k for k, _ in KINDS if any(k in c for c in d['counts'].values())]
     order = [p['name'] for p in d['programs'] if p['name'] in d['counts']] + \
@@ -481,10 +514,19 @@ def write_index(private):
             try:
                 d = json.load(open(f))
             except ValueError:
+                print(f'progress-digest: {kind}/{os.path.basename(f)} does not parse, so the index leaves it out', file=sys.stderr)
                 continue
             idx[kind].append({'label': d['window']['label'], 'path': os.path.relpath(f, private).replace(os.sep, '/'),
                               'generated': d.get('generated'),
                               'counts': {p: sum(c.values()) for p, c in d.get('counts', {}).items()}})
+    # A day whose run failed is never written later, so each run names the gaps.
+    days = sorted(x['label'] for x in idx['daily'])
+    if days:
+        first, last = dt.date.fromisoformat(days[0]), dt.date.fromisoformat(days[-1])
+        every = ((first + dt.timedelta(days=k)).isoformat() for k in range((last - first).days))
+        gone = [x for x in every if x not in days]
+        if gone:
+            print(f'progress-digest: no digest for {", ".join(gone)}; --day writes one', file=sys.stderr)
     with open(os.path.join(root, 'index.json'), 'w') as f:
         json.dump(idx, f, indent=1)
         f.write('\n')
@@ -510,6 +552,8 @@ def main(argv=None):
     if a.write and a.program:
         ap.error('--write covers every program; drop --program')
 
+    if a.backfill is not None and a.backfill < 1:
+        ap.error('--backfill takes a number of days, 1 or more')
     if a.backfill:
         today = dt.datetime.now(TZ).date()
         days = [(today - dt.timedelta(days=k)).isoformat() for k in range(a.backfill, 0, -1)]
@@ -541,4 +585,7 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except RuntimeError as e:
+        sys.exit(f'progress-digest: {e}')

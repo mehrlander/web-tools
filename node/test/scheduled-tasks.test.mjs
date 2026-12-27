@@ -20,6 +20,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, exist
 import os from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { py } from './python.mjs';
 
 const SCRIPT = path.join(repoRoot, 'python/scheduled-tasks.py');
 const STAGES = 'task,order,stage,cost,does,continue_when,otherwise\n'
@@ -42,7 +43,7 @@ const page = (sec, body, note) => `<html><body><nav>menu</nav>
     <h1>RCW ${sec}</h1><div>${body}</div><div>[ ${note} ]</div>
   </div></div><footer>Washington State Legislature, updated daily</footer></body></html>`;
 
-function setup({ status = 'on', stages = STAGES, schedule = '0 14 * * 1', extra = '', runs = {} } = {}) {
+function setup({ status = 'on', stages = STAGES, schedule = '0 14 * * 1', extra = '', runs = {}, budget = 25 } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'sched-'));
   const store = path.join(dir, 'store'), home = path.join(dir, 'home'), pages = path.join(dir, 'pages');
   mkdirSync(path.join(store, 'data/design'), { recursive: true });
@@ -50,7 +51,7 @@ function setup({ status = 'on', stages = STAGES, schedule = '0 14 * * 1', extra 
   mkdirSync(pages);
   writeFileSync(path.join(store, 'data/design/scheduled-tasks.csv'),
     'id,keeps,watches,runner,entry,schedule,with,authority,budget,findings_to,status\n'
-    + `statutes-rcw,k,mehrlander/home@main:law/topics.csv,hosted,${WT}scheduled-tasks.yml,${schedule},,observe,25,notes,${status}\n`
+    + `statutes-rcw,k,mehrlander/home@main:law/topics.csv,hosted,${WT}scheduled-tasks.yml,${schedule},,observe,${budget},notes,${status}\n`
     + 'news-fetch,k,feeds,session-start,mehrlander/home@main:.claude/hooks/session-news-fetch.sh,,,ingest,,none,on\n'
     + extra);
   writeFileSync(path.join(store, 'data/design/scheduled-task-stages.csv'), stages);
@@ -69,7 +70,7 @@ function setup({ status = 'on', stages = STAGES, schedule = '0 14 * * 1', extra 
   const read = () => JSON.parse(readFileSync(state, 'utf8'));
   const noteLines = () => existsSync(notes) ? readFileSync(notes, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse) : [];
   const dispatched = () => JSON.parse(readFileSync(actions, 'utf8')).dispatched || [];
-  return { put, run, read, noteLines, dispatched, state, pages };
+  return { put, run, read, noteLines, dispatched, state, pages, store };
 }
 
 test('the first run in the hour its schedule fires records a baseline, and nothing is reported', () => {
@@ -135,10 +136,18 @@ test('the report: a new session law at the head of the note becomes a finding, a
 test('a run in which every target failed is retried a day later, not a week', () => {
   const t = setup();
   for (const f of readdirSync(t.pages)) writeFileSync(path.join(t.pages, f), '<html></html>');
-  assert.match(t.run(MON), /\(failed 2\); outcome failed/);
+  // A run that reached nothing ends red, with its state written all the same.
+  const red = (now) => {
+    try { t.run(now); } catch (e) {
+      assert.match(e.stderr, /FAIL statutes-rcw: every target failed/);
+      return e.stdout;
+    }
+    throw new Error('a run whose every target failed must not pass');
+  };
+  assert.match(red(MON), /first failure: ValueError\n[^]*\(failed 2\); outcome failed/);
   assert.equal(t.read().tasks['statutes-rcw'].failures, 1);
   assert.match(t.run('2026-10-12T20:20:00Z'), /statutes-rcw: not due/);
-  assert.match(t.run('2026-10-13T14:20:00Z'), /statutes-rcw: due; .*outcome failed/);
+  assert.match(red('2026-10-13T14:20:00Z'), /statutes-rcw: due; .*outcome failed/);
   assert.equal(t.read().tasks['statutes-rcw'].failures, 2);
 });
 
@@ -160,7 +169,7 @@ test('the registry and the code must name the same stages, or that task does not
 test('a schedule that is not five cron fields is refused alone, and the other rows still run', () => {
   const t = setup({ schedule: '7d', extra: `hourly,k,x,hosted,${WT}activity-cache.yml,0 * * * *,,refresh,,none,on\n`,
     runs: { 'mehrlander/web-tools:.github/workflows/activity-cache.yml': '2026-10-12T12:30:00Z' } });
-  assert.throws(() => t.run(MON), (e) => /statutes-rcw: schedule '7d' is not five cron fields/.test(e.stderr)
+  assert.throws(() => t.run(MON), (e) => /statutes-rcw: schedule is not five cron fields/.test(e.stderr)
     && /hourly: due \(fired 2026-10-12T14:00Z\); dispatched activity-cache\.yml/.test(e.stdout));
 });
 
@@ -197,4 +206,85 @@ test('one schedule: no workflow but the scheduled-tasks one carries a cron', () 
     .filter(f => /^\s*schedule:\s*$/m.test(readFileSync(path.join(dir, f), 'utf8')));
   assert.deepEqual(withCron, ['scheduled-tasks.yml'],
     "a schedule belongs in web-tools-private's data/design/scheduled-tasks.csv, where the Map shows it, not in a workflow");
+});
+
+// GitHub's contents API as read_with_sha meets it, with nothing sent anywhere:
+// `content` is empty past 1 MB, and the blob route answers with the bytes.
+const STORE_READ = `
+import base64
+def files(size, content, blob):
+    f = m.Files({}, None, None)
+    def api(method, url, token, body=None, accept=''):
+        if '/git/blobs/' in url: return blob
+        return json.dumps({'sha': 'abc', 'size': size, 'content': content}).encode()
+    f._api = api
+    return f
+def tried(f):
+    try: return f.read_with_sha('o/r', 'notes/notes.jsonl')
+    except RuntimeError as e: return str(e)
+`;
+
+test('a store past 1 MB is read by its blob, and a short read stops the run before anything is written', () => {
+  const [small, large, short, empty] = py('python/scheduled-tasks.py', STORE_READ + `
+big = b'{"id": "n1"}\\n' * 90000
+[tried(files(3, base64.b64encode(b'a\\nb').decode(), b'')), len(tried(files(len(big), '', big))[0]) == len(big),
+ tried(files(len(big), '', b'')), tried(files(0, '', b''))]`);
+  assert.deepEqual(small, ['a\nb', 'abc']);
+  assert.equal(large, true, 'the whole store, not the empty content');
+  assert.match(short, /read 0 of 1170000 bytes, so nothing is written back/);
+  assert.deepEqual(empty, ['', 'abc'], 'a file that is empty reads as empty');
+});
+
+test('a finding that cannot be filed leaves the state as it was, so the next run finds it again', () => {
+  const t = setup();
+  t.run(MON);
+  const before = readFileSync(t.state, 'utf8');
+  t.put('41.50.110', 'Amended.', '2027 c 12 § 3; 2025 c 424 § 941; 2015 3rd sp.s. c 4 § 951');
+  assert.throws(() => t.run(NEXT_MON, '--notes-file', path.join(t.pages, 'no/such/notes.jsonl')), /FileNotFoundError/);
+  assert.equal(readFileSync(t.state, 'utf8'), before);
+  assert.match(t.run(NEXT_MON), /finding 1/);
+  assert.equal(t.noteLines().length, 1);
+});
+
+test('a row whose schedule never fires, or whose status is no status, is refused alone', () => {
+  const row = (id, schedule, status) => `${id},k,x,hosted,${WT}activity-cache.yml,${schedule},,refresh,,none,${status}\n`;
+  const t = setup({ extra: row('never', '0 0 31 2 *', 'on') + row('paused', '0 * * * *', 'paused') + row('hourly', '0 * * * *', 'on') });
+  assert.throws(() => t.run(MON), (e) => /FAIL never: schedule never fires/.test(e.stderr)
+    && /FAIL paused: status is not on, dry or off/.test(e.stderr) && /hourly: due .*dispatched/.test(e.stdout));
+  assert.equal(t.dispatched().length, 1);
+});
+
+test('a problem line names the task and the field, never the text, since the log is public', () => {
+  const t = setup({ extra: `odd,k,x,hosted,${WT}activity-cache.yml,0 * * * *,private words here,refresh,,none,on\n`
+    + 'lost,k,x,hosted,some private place,0 * * * *,,refresh,,none,on\n' });
+  assert.throws(() => t.run(MON), (e) => /FAIL odd: a `with` pair is not name=value/.test(e.stderr)
+    && /FAIL lost: entry is not/.test(e.stderr) && !/private/.test(e.stderr));
+});
+
+test('a connection that drops on one row is said, and the rows after it still run', () => {
+  const extra = `first,k,x,hosted,${WT}a.yml,0 * * * *,,refresh,,none,on\nsecond,k,x,hosted,${WT}b.yml,0 * * * *,,refresh,,none,on\n`;
+  const t = setup({ status: 'off', extra });
+  const [code, sent, urls] = py('python/scheduled-tasks.py', `
+import io, urllib.error
+urls, sent = [], []
+class Dropping(m.Actions):
+    def last_run(self, repo, path):
+        if path.endswith('a.yml'): raise urllib.error.URLError('dropped')
+        return None
+    def dispatch(self, repo, path, inputs): sent.append(path)
+m2 = m.Actions(m.Files({}, None, None), None, None)
+m2.files._api = lambda method, url, token: urls.append(url) or b'{}'
+m2.last_run('o/r', '.github/workflows/a.yml')
+m.Actions = Dropping
+[m.main(args), sent, urls]`, { args: ['--local', 'mehrlander/web-tools-private=' + t.store, '--now', MON, '--state-file', t.state] });
+  assert.equal(code, 1);
+  assert.deepEqual(sent, ['.github/workflows/b.yml']);
+  assert.match(urls[0], /branch=main/, 'a pull request run on a branch does not count as the last run');
+});
+
+test('a list cut to its budget, and a dry task with nothing to compare, each say so', () => {
+  const t = setup({ status: 'dry', budget: 1 });
+  const out = t.run(MON);
+  assert.match(out, /statutes-rcw: checks 1 of 2; the row's budget leaves out the rest/);
+  assert.match(out, /statutes-rcw: nothing to compare with: dry keeps no fingerprint/);
 });

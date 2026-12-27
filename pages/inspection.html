@@ -171,17 +171,14 @@
   const u16 = (t, cp) => { let i = 0; for (let n = 0; n < cp && i < t.length; n++) i += t.codePointAt(i) > 0xffff ? 2 : 1; return i; };
   // An output's picture, by the idea board's rules (docs/idea-board.md,
   // "Sketches"): an SVG sketch is drawn as an image, so it runs no script; an
-  // HTML one is drawn inline once it loses script, event attributes and
-  // javascript: links; an image is its URL.
+  // HTML one is drawn inline once DOMPurify has taken what runs script out of
+  // it, and not at all where DOMPurify did not load; an image is its URL.
   const svgSrc = s => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(/xmlns=/.test(s) ? s : String(s).replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'));
-  const clean = html => {
-    const d = new DOMParser().parseFromString(html, 'text/html');
-    d.querySelectorAll('script,iframe,object,embed').forEach(e => e.remove());
-    d.querySelectorAll('*').forEach(e => [...e.attributes].forEach(a => (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) && e.removeAttribute(a.name)));
-    return d.body.innerHTML;
-  };
+  const isSvg = s => /^\s*(<\?xml[^>]*>\s*)?<svg/i.test(s);
+  const clean = html => window.DOMPurify?.sanitize ? window.DOMPurify.sanitize(html, { FORBID_TAGS: ['form', 'style'], ADD_ATTR: ['target'] })
+    : '<p>This picture is left out: the code that makes it safe to show did not load.</p>';
   const pictureOf = o => typeof o.sketch === 'string' && o.sketch.trim()
-    ? (/^\s*(<\?xml[^>]*>\s*)?<svg/i.test(o.sketch) ? { src: svgSrc(o.sketch) } : { html: clean(o.sketch) })
+    ? (isSvg(o.sketch) ? { src: svgSrc(o.sketch) } : { html: clean(o.sketch) })
     : typeof o.image === 'string' && o.image.trim() ? { src: o.image.trim() } : null;
   function adopt(p) {
     // Versions: no output rests on a passage, so each is a whole text, such
@@ -271,6 +268,8 @@
     else S.p = SAMPLE;
     // Its producer, in mehrlander/home, still writes `kind`.
     if ((S.p?.schema ?? S.p?.kind) !== 'inspection/1') throw new Error('not an inspection/1 payload');
+    if (S.p.runs.some(r => r.outputs.some(o => typeof o.sketch === 'string' && o.sketch.trim() && !isSvg(o.sketch))))
+      await window.markdownHtml.load().catch(e => window.__note?.(e, { where: 'pages/inspection.html', why: 'An HTML picture is left out' }));
     adopt(S.p);
     S.target = targetOf(S.p);
     await readAnswers();
@@ -560,12 +559,12 @@
   }
 
   // ── shared assignments ──────────────────────────────────────────────────
-  // A text as Markdown, through the Guide Renderer, its HTML cleaned as a
-  // sketch's is; plain text where marked did not load.
+  // A text as Markdown, through the Guide Renderer, which cleans its HTML;
+  // plain text where marked did not load.
   const md = new Map();
   const mdHTML = t => {
     if (!md.has(t)) {
-      const h = window.marked && window.GuideRender ? clean(window.GuideRender.render(t).html) : '';
+      const h = window.marked && window.GuideRender ? window.GuideRender.render(t).html : '';
       md.set(t, h ? `<div class="${window.GuideRender.bodyClass('page')} [font-size:inherit]! [line-height:inherit]! [&_h1]:text-[1.1em]! [&_h2]:text-[1em]! [&_h3]:text-[1em]!">${h}</div>`
         : `<p class="whitespace-pre-wrap [overflow-wrap:anywhere]">${esc(t)}</p>`);
     }
