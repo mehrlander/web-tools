@@ -7875,17 +7875,17 @@
    "path": "lib/kits/watch-feed.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 188,
-   "bytes": 11256,
+   "lines": 190,
+   "bytes": 11454,
    "tests": 15,
    "bundle": {
     "app": {
-     "raw": 7371,
-     "gz": 2657
+     "raw": 7433,
+     "gz": 2677
     },
     "lib": {
-     "raw": 7371,
-     "gz": 2657
+     "raw": 7433,
+     "gz": 2677
     }
    }
   },
@@ -8727,8 +8727,8 @@
    "path": "node/build/ui-recipes.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 403,
-   "bytes": 23600,
+   "lines": 405,
+   "bytes": 23777,
    "tests": 3,
    "invocation": "imported"
   },
@@ -8962,7 +8962,7 @@
    "layer": "script",
    "family": "scripts:node/render",
    "lines": 1069,
-   "bytes": 60936,
+   "bytes": 60998,
    "tests": 12,
    "invocation": "imported"
   },
