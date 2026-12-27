@@ -533,7 +533,8 @@ function shorter() {
     isEmpty(seg) { return seg.kind === 'edit' && this.selectedText(seg) === ''; },
     segClass(seg) {
       if (seg.kind === 'equal') return 'seg-equal';
-      if (this.isEmpty(seg)) return 'seg-edit seg-empty';
+      // A removal wears its tint while its words stand struck in it.
+      if (this.isEmpty(seg) && !this.cutWords(seg)) return 'seg-edit seg-empty';
       const t = this.selOpt(seg)?.tone;
       return 'seg-edit ' + (t === 'accept' ? 'seg-accept' : t === 'custom' ? 'seg-custom' : 'seg-reject');
     },

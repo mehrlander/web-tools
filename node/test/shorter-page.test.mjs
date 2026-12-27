@@ -48,7 +48,10 @@ test('the words a choice takes out stand struck beside it until they are turned 
   const struck = () => [...window.document.querySelectorAll('article del')].map((e) => e.textContent).join('|');
   await until(() => struck().includes('very'), 'the struck words');
   assert.equal(d.assembled, PAIR.proposal);
+  const gone = { kind: 'edit', original: 'very ', selected: 's', options: [{ id: 's', tone: 'accept', text: '' }] };
+  assert.match(d.segClass(gone), /seg-accept/, 'a removal is tinted as accepted, not as the original kept');
   d.cuts = false;
+  assert.match(d.segClass(gone), /seg-empty/);
   await until(() => !struck(), 'them to go');
   d.cuts = true; d.rejectAll();
   await until(() => !struck() && d.assembled === PAIR.original, 'nothing struck where the original stands');

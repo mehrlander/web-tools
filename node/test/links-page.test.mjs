@@ -57,6 +57,7 @@ test('an entry shows its note, is marked with its copy in the rail, and an area\
   d.toggleDossier(d.board.areas[0]);
   await until(() => d.drawn, 'the parser');
   assert.match(d.render('# Top\n\n## Costs\n\n- first'), /^<h2[^>]*>Costs<\/h2>\s*<ul>/);
+  assert.match(d.render('[x](https://github.com/a/b/blob/main/c.md)'), /<a href="https:\/\/github\.com\/a\/b\/blob\/main\/c\.md" target="_blank"/, 'a link opens beside the board');
 });
 
 test('what another device saved since the page was read stays, beside this one\'s edits', async () => {

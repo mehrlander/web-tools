@@ -159,7 +159,7 @@ function probeWindow() {
         const p = this.probe();
         if (!p) {
           this.live = false;
-          this.why = 'The page has gone. alt+shift+W there opens this window again.';
+          this.why = 'The page that opened this window has gone. alt+shift+W on it opens this window again.';
           return;
         }
         this.live = true;

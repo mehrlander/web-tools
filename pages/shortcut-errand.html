@@ -212,11 +212,12 @@ document.addEventListener('alpine:init', () => {
     },
 
     isShortcut(u) { return /^shortcuts:/i.test(String(u || '')); },
-    // The shortcut a step runs, or the site its page is on.
+    // The shortcut a step runs, or the site its page is on. Only a run link's
+    // `name` is a shortcut it runs; an import link's is one it adds.
     actionLabel(u) {
       let at = null;
       try { at = new URL(u); } catch {}
-      if (this.isShortcut(u)) return 'Run ' + (at?.searchParams.get('name') || 'shortcut');
+      if (this.isShortcut(u)) return 'Run ' + (/run-shortcut\b/i.test(u) && at?.searchParams.get('name') || 'shortcut');
       return 'Open ' + (at?.host || 'page');
     },
     typing(ev) { return /^(TEXTAREA|INPUT)$/.test(ev.target?.tagName || ''); },

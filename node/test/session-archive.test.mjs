@@ -202,11 +202,11 @@ test('turn.html heads a turn with the time on the reader\'s clock', () => {
     p.record = { short: 'abc12345' };
     p.turn = { from: '2026-11-02T02:05:09Z' };
     // In the words of whatever language the machine is set to.
-    assert.equal(p.title, 'abc12345 · ' + new Date(p.turn.from).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Phoenix' }));
+    assert.equal(p.title, new Date(p.turn.from).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Phoenix' }));
     p.turn = {};
-    assert.equal(p.title, 'abc12345');
+    assert.equal(p.title, 'abc12345', 'the id alone where nothing else names the turn');
     p.record.repos = [{ name: 'web-tools' }];
-    assert.equal(p.title, 'web-tools · abc12345');
+    assert.equal(p.title, 'web-tools');
   } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
 });
 

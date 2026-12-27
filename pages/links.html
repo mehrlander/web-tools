@@ -153,10 +153,10 @@
       framed: window.self !== window.top,
 
       KIND: {
-        link:    { icon: 'ph-arrow-square-out', label: 'site' },
-        action:  { icon: 'ph-lightning',        label: 'action' },
-        repo:    { icon: 'ph-folder-simple',    label: 'repo' },
-        snippet: { icon: 'ph-copy',            label: 'snippet' },
+        link:    { icon: 'ph-arrow-square-out' },
+        action:  { icon: 'ph-lightning' },
+        repo:    { icon: 'ph-folder-simple' },
+        snippet: { icon: 'ph-copy' },
       },
 
       async init() {
@@ -356,10 +356,11 @@
       // An area's notes, drawn as the house draws Markdown, and as they are
       // written until the parser is here or where it does not load.
       drawn: false,
-      // Their first heading is the area's name, which stands over them.
+      // Their first heading is the area's name, which stands over them. A link
+      // keeps its address and opens beside the board, never over it.
       render(md) {
         md = String(md || '').replace(/^\s*#\s.*\n*/, '');
-        return this.drawn ? window.GuideRender.render(md).html : `<div class="whitespace-pre-wrap">${window.esc(md)}</div>`;
+        return this.drawn ? window.GuideRender.render(md, { resolve: () => null }).html : `<div class="whitespace-pre-wrap">${window.esc(md)}</div>`;
       },
     }));
   });
@@ -475,7 +476,7 @@
                          :class="[it.kind === 'snippet' && copied === it.id ? 'ph-check' : icon(it, a), it.kind === 'action' ? 'ph-fill' : 'ph']" data-part="meta"></i>
 
                       <span :class="{ 'text-primary group-hover:underline underline-offset-2': !!href(it),
-                                      'underline': hot === it.id && !!href(it),
+                                      'underline': hot === it.id && linkable(it),
                                       'font-medium': !linkable(it),
                                       'group-hover:text-primary': it.kind === 'snippet' }"
                             x-text="it.title" data-part="title"></span>
@@ -512,7 +513,7 @@
                   <div class="flex flex-col gap-1.5 grow min-w-0 max-sm:grid max-sm:grid-cols-2 max-sm:basis-[80%]">
                     <select class="select select-xs select-bordered w-24 max-sm:w-full" x-model="it.kind">
                       <template x-for="(v, k) in KIND" :key="k">
-                        <option :value="k" x-text="v.label"></option>
+                        <option :value="k" x-text="k"></option>
                       </template>
                     </select>
                     <input class="input input-xs input-bordered w-full max-sm:order-3" x-model="it.group" placeholder="group">

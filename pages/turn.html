@@ -301,7 +301,7 @@
       // Whether the ask runs past its two lines, which is when tapping it does something.
       measureAsk() {
         const el = this.$refs.ask;
-        if (el && !this.askOpen) this.askLong = el.scrollHeight > el.clientHeight + 2;
+        if (el) this.askLong = el.scrollHeight > 2 * parseFloat(getComputedStyle(el).lineHeight) + 2;
       },
       get ask() {
         // A wake's prompt is the harness's envelope; its first line names it.
