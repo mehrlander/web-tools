@@ -143,6 +143,7 @@ test('the second key rides along, for the views that carry one', () => {
     ['props', (s) => { s.propsGroup = 'branch'; }, 'group', 'branch'],
     ['props', (s) => { s.propsMatter = '44'; }, 'matter', '44'],
     ['props', (s) => { s.propsSession = 'd0c5e001'; }, 'session', 'd0c5e001'],
+    ['props', (s) => { s.propsRole = 'bach'; }, 'role', 'bach'],
     ['props', (s) => { s.propsPicks = { in: 'mehrlander/budget-drs', watch: '' }; }, 'in', 'mehrlander/budget-drs'],
     ['docs', (s) => { s.docsGroup = 'folder'; }, 'group', 'folder'],
     ['docs', (s) => { s.docsPicks = { in: 'mehrlander/budget-drs', watch: '' }; }, 'in', 'mehrlander/budget-drs'],

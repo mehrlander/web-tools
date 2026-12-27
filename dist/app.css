@@ -5903,6 +5903,9 @@
   .max-h-\[34dvh\] {
     max-height: 34dvh;
   }
+  .max-h-\[34vh\] {
+    max-height: 34vh;
+  }
   .max-h-\[36\%\] {
     max-height: 36%;
   }
@@ -5938,6 +5941,9 @@
   }
   .max-h-\[55vh\] {
     max-height: 55vh;
+  }
+  .max-h-\[60dvh\] {
+    max-height: 60dvh;
   }
   .max-h-\[60vh\] {
     max-height: 60vh;
@@ -10299,6 +10305,9 @@
   .pr-16 {
     padding-right: calc(var(--spacing) * 16);
   }
+  .pr-24 {
+    padding-right: calc(var(--spacing) * 24);
+  }
   .pr-px {
     padding-right: 1px;
   }
@@ -13901,11 +13910,6 @@
       line-height: var(--tw-leading, var(--text-xl--line-height));
     }
     @layer daisyui.l1.l2 {
-      .max-sm\:btn-sm {
-        --fontsize: 0.75rem;
-        --btn-p: 0.75rem;
-        --size: calc(var(--size-field, 0.25rem) * 8);
-      }
       .max-sm\:btn-xs {
         --fontsize: 0.6875rem;
         --btn-p: 0.5rem;
@@ -14311,6 +14315,12 @@
     .lg\:top-\[var\(--deck-top\,0px\)\] {
       top: var(--deck-top,0px);
     }
+    .lg\:right-auto {
+      right: auto;
+    }
+    .lg\:left-4 {
+      left: calc(var(--spacing) * 4);
+    }
     .lg\:left-\[var\(--deck-left\,0px\)\] {
       left: var(--deck-left,0px);
     }
@@ -14364,6 +14374,9 @@
     }
     .lg\:w-\[32rem\] {
       width: 32rem;
+    }
+    .lg\:w-\[34rem\] {
+      width: 34rem;
     }
     .lg\:w-auto {
       width: auto;
@@ -14466,6 +14479,9 @@
     }
     .lg\:pb-6 {
       padding-bottom: calc(var(--spacing) * 6);
+    }
+    .lg\:pl-6 {
+      padding-left: calc(var(--spacing) * 6);
     }
     .lg\:text-2xl {
       font-size: var(--text-2xl);

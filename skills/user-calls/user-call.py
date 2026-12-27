@@ -59,9 +59,9 @@ Existing calls remain readable without either field.
 
 `brief` prints the open calls (of one session, given its short id) as one
 block per inquiry record, then a block for the calls naming none. With a
-session it first prints the session detail caption's ✍️ figure, counted by the
-caption hook's own function (skills/hooks/session-detail-caption.py, waiting);
-the changed documents no call names count only for the session running it.
+session it first prints the propositions holding that session's wording that
+wait on the owner, counted by the session detail caption's own function
+(skills/hooks/session-detail-caption.py, open_items).
 
 A draft may edit entries of a list instead of a document: its
 file names lists/<name>.json, with #<id> for one entry, and each edit names its
@@ -1766,7 +1766,7 @@ def grounding_errors(c, record, programs):
 
 def caption_hook():
     """skills/hooks/session-detail-caption.py, loaded by path since its name is
-    hyphenated, so brief counts ✍️ with the hook's own functions."""
+    hyphenated, so brief counts 🗳️ with the hook's own function."""
     import importlib.util
     path = Path(__file__).resolve().parent.parent / "hooks" / "session-detail-caption.py"
     spec = importlib.util.spec_from_file_location("session_detail_caption", path)
@@ -1792,7 +1792,7 @@ def cite(kind, **fields):
 
 
 def brief_lines(calls, titles, page, waiting=None):
-    """The chat blocks for `brief`: the ✍️ figure when given, then one block per
+    """The chat blocks for `brief`: the 🗳️ figure when given, then one block per
     inquiry record the open calls name, by id, and last the calls naming none.
     `titles` maps a record id to its title; `page(id)` is a call's page."""
     groups = {}
@@ -1801,7 +1801,7 @@ def brief_lines(calls, titles, page, waiting=None):
             continue
         m = re.fullmatch(INQUIRY_RECORD, str(c.get("inquiry_record") or ""))
         groups.setdefault(m.group(1) if m else "", []).append((c, m.group(2) if m else None))
-    out = [] if waiting is None else [f"✍️ {waiting} document{'' if waiting == 1 else 's'} waiting on sign-off", ""]
+    out = [] if waiting is None else [f"🗳️ {waiting} proposition{'' if waiting == 1 else 's'} waiting on the owner", ""]
     for rid in sorted(k for k in groups if k) + ([""] if "" in groups else []):
         head = (f"**[{rid}](https://github.com/{PRIVATE_REPO}/blob/main/{INQUIRIES}/{rid}.md)**"
                 + (f": {titles[rid]}" if titles.get(rid) else "")) if rid else "**No inquiry**"
@@ -2500,15 +2500,7 @@ def main(argv):
             titles[rid] = title.group(1).strip() if title else ""
         waiting = None
         if short:
-            hook = caption_hook()
-            root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-            repos = hook.checkouts(root)
-            # The caption counts this session's held doc releases, read from
-            # this store's checkout, and its changed documents that no held
-            # release names; another session's checkouts are not here to read.
-            mine = os.environ.get("CLAUDE_CODE_SESSION_ID", "")[:8] == short
-            names = hook.changed(repos) if mine else [[] for _ in repos]
-            waiting = hook.awaiting(repos, names, store.repo, short)[0]
+            waiting = len(caption_hook().open_items(store.repo, short)[0])
         page = lambda cid: cite("user-call", repo=PRIVATE_REPO, path=f"{store.path}/{cid}.json")
         print("\n".join(brief_lines(calls, titles, page, waiting)))
 

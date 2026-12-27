@@ -128,7 +128,7 @@ test('cache and prose search do not inflate evidence or report packed calls as a
   assert.equal(row.docFilesPartial, true);
   assert.deepEqual(row.evidenceUnavailable, ['docShell', 'skillCalls', 'defaultAt', 'spawned']);
   assert.equal(row.evidence.state, 'packed');
-  assert.ok(window.SessionIndex.docText(record).includes('The source was read'));
+  assert.ok(JSON.stringify(window.SessionIndex.turnsByMonth(record, '2026-11')).includes('The source was read'));
   assert.ok(!JSON.stringify(row).includes(record.evidence_encoding.payload));
   const projection = window.RepoSessionsCache.recordForCache(record);
   assert.notEqual(projection, record);

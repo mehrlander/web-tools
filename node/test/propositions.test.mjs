@@ -187,6 +187,7 @@ const HERE = (s) => ['--repo-dir', s.repo];
 test('old ids and numbers name the same records, and one that names several documents asks which', () => {
   const s = sandbox();
   try {
+    assert.equal(s.ok('propositions'), s.ok('matters'), 'the list answers to both names');
     assert.match(s.ok('matters'), /^1 \[open drafted, 2 doc\(s\), 2 edit\(s\)\] m-one-aaaaaa/m);
     assert.match(s.ok('list', '--session', 'bbbb2222'), /^1-2: \[held\] acme\/widget:docs\/new\.md/);
     assert.match(s.ok('list', '--all'), /^cccc3333-done: \[released\]/m, 'a closed hold is read where it lies');
@@ -205,7 +206,7 @@ test('hold numbers a new proposition, an edit goes to one, and two share a docum
   const s = sandbox();
   try {
     const b = s.draft('dddd4444', 'b-plain', 'docs/b.md', '# B\n\nB says one thing.\n');
-    s.no(/every held edit belongs to a matter/, 'hold', b);
+    s.no(/every held edit belongs to a proposition/, 'hold', b);
     s.no(/pairs: 'nice' is not a pair/, 'hold', b, '--new-matter', 'B', '--matter-why', 'w', '--pairs', 'nice');
     s.no(/would go under several propositions \(1, 2\)/, 'hold', b, '--matter', '1,m-two-bbbbbb');
     const out = s.ok('hold', b, '--new-matter', 'B is plain', '--matter-why', 'B wanders.', '--pairs', 'prescriptive-clarify');
@@ -218,7 +219,7 @@ test('hold numbers a new proposition, an edit goes to one, and two share a docum
       s.draft('dddd4444', 'g-clash', 'docs/guide.md', GUIDE.replace('Beta line here.', 'Beta again.')), '--matter', '4');
     const own = GUIDE.replace('Delta line here.', 'Delta, plainly.');
     const g = s.draft('dddd4444', 'g-more', 'docs/guide.md', GUIDE.replace('# Guide', '# The guide'));
-    assert.match(s.ok('hold', g, '--matter', '4'), /4-2/);
+    assert.match(s.ok('hold', g, '--proposition', '4'), /4-2/, 'the flag by its present name');
     assert.deepEqual(s.prop(4).documents.map((d) => d.file), ['acme/widget:docs/b.md', 'acme/widget:docs/guide.md']);
     s.no(/proposition 4 already holds acme\/widget:docs\/guide\.md as 4-2; pass --replaces 4-2/, 'hold', s.draft('eeee5555', 'g-end', 'docs/guide.md', own), '--matter', '4');
   } finally { s.done(); }
@@ -269,7 +270,7 @@ test('close settles a proposition once no document is held; matter file, frame, 
     const p = s.prop(1);
     assert.deepEqual([p.status, p.documents.map((d) => d.status), p.closed.decision], ['released', ['released', 'closed'], 'released']);
     assert.deepEqual(pyErrors([p]), [[]]);
-    s.no(/matter 1 is released/, 'hold', s.draft('dddd4444', 'b-plain', 'docs/b.md', '# B\n\nB says.\n'), '--matter', 'm-one-aaaaaa');
+    s.no(/proposition 1 is released/, 'hold', s.draft('dddd4444', 'b-plain', 'docs/b.md', '# B\n\nB says.\n'), '--matter', 'm-one-aaaaaa');
 
     const FR = ['--condition', 'Seen.', '--spot', 'docs/b.md: B', '--taken', 'docs/b.md: It owns it.'];
     assert.match(s.ok('matter', 'file', '--title', 'B drifts', '--why', 'It names a gone flag.', '--needs', 'm-two-bbbbbb', '--pairs', 'descriptive-correct', ...FR), /Proposition 4 \(open\)/);
@@ -554,7 +555,7 @@ ${code}`, ...a], { cwd: s.repo, env: ENV, encoding: 'utf8' }));
     assert.deepEqual(rels.map((r) => [r.id, r._dir, !!r._decision]).sort(), [['1-1', 'propositions', false], ['1-2', 'propositions', false], ['2-1', 'propositions', true], ['cccc3333-done', 'doc-holds', false]]);
     const text = spawnSync('python3', ['-B', at('skills/hooks/doc-route.py'), join(s.repo, 'docs/guide.md')], { cwd: s.repo, env: ENV, encoding: 'utf8' }).stdout;
     assert.match(text, /held in Proposition 1, m-one-aaaaaa, as 1-1:.*--replaces 1-1\)/);
-    const cap = (short) => py('print(json.dumps(load(sys.argv[1]).awaiting([], [], sys.argv[2], sys.argv[3])))', at('skills/hooks/session-detail-caption.py'), s.store, short);
-    assert.deepEqual([cap('bbbb2222'), cap('aaaa1111'), cap('cccc3333')], [[1, 'new'], [1, 'guide'], [0, '']]);
+    const cap = (short) => py('print(json.dumps(load(sys.argv[1]).open_items(sys.argv[2], sys.argv[3])[0]))', at('skills/hooks/session-detail-caption.py'), s.store, short);
+    assert.deepEqual([cap('bbbb2222'), cap('aaaa1111'), cap('cccc3333')], [[1], [1, 2], []], '2-1 has an edit its one decision left open');
   } finally { s.done(); }
 });

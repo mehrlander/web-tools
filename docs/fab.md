@@ -29,7 +29,7 @@ Render's ref bar names the branch in its first row, with ↑/↓ commit counts a
 
 ## Render: the width bar
 
-Under it a WIDTH bar answers the sibling question, what shape the view is rendered at: Actual / Phone 390 / Tablet 820 / Desktop 1280, each resolving to a frame of that width, since a frame is the only thing in a browser that is a viewport to media queries and a boot-time innerWidth read alike (pointer and hover are what no width can fake, and the bar says so). Inside a toss it moves the frame in place through the shell's window.__tossWidth; outside one it navigates to toss-render carrying ?w=, so the page boots fresh at the target width. It tints itself warning off actual; the FAB's mark stays reserved for the off-ref state.
+Under it a WIDTH bar answers the sibling question, what shape the view is rendered at: Actual / Phone 390 / Tablet 820 / Desktop 1280, each resolving to a frame of that width, since a frame is the only thing in a browser that is a viewport to media queries and a boot-time innerWidth read alike (pointer and hover are what no width can fake, and the bar says so). Inside a toss it moves the frame in place through toss-render's window.__tossWidth; outside one it navigates to toss-render carrying ?w=, so the page boots fresh at the target width. It tints itself warning off actual; the FAB's mark stays reserved for the off-ref state.
 
 ## Render: page toggles
 
@@ -45,7 +45,7 @@ The body of the tab is the branch's GUIDE, its PR body rendered as markdown, wit
 
 ## Inspect
 
-Inspect merges the page scripts (loaded via gh.load(), with per-entry status) and Alpine components (tap to outline in place) into one scroll; in a #gh= toss it scans the subject frame too, listing the tossed page first and badging the rows that belong to the shell; each script row carries what it cost, reading "inlined" for a module the pre-build served from its cache rather than a byte figure that would imply a fetch nobody made.
+Inspect merges the page scripts (loaded via gh.load(), with per-entry status) and Alpine components (tap to outline in place) into one scroll; in a #gh= toss it scans the subject frame too, listing the tossed page first and badging the rows that belong to toss-render; each script row carries what it cost, reading "inlined" for a module the pre-build served from its cache rather than a byte figure that would imply a fetch nobody made.
 
 ## Traffic
 
@@ -61,10 +61,6 @@ Text reads what the page says, as against Render, Inspect and Traffic, which rep
 
 The tab treats a page as an app when its text runs, the pieces of text between tags, average fewer than 6 words. On an app it withholds those two counts. [`node/test/fab-text.test.mjs`](../node/test/fab-text.test.mjs) checks what each section reports and when the counts are withheld.
 
-A setting on the tab, stored in this browser, shows or hides the variant marks. [`kits/md-variants.js`](../lib/kits/md-variants.js) draws a mark beside each paragraph of a previewed markdown document that has a retained variant.
-
-A filled mark means a proposal is queued: a variant filed for one file, with the PR or commit that makes the old text wrong. [Dictate](../pages/dictate.html), opened with `&proposed`, applies the proposals the reader confirms. [`kits/text-collection.js`](../lib/kits/text-collection.js) reads variants and proposals.
-
 The file viewer's History mode ([`kits/md-history.js`](../lib/kits/md-history.js)) shows each paragraph's earlier wordings from git, paired between versions by shared words.
 
 ## Notes and the annotator
@@ -79,7 +75,7 @@ The ring's **Header** circle shows or hides the page's header, through the page'
 
 - **The token card** opens from the no-token badge. Its field takes a pasted token, and a clipboard button beside it fills the field. Save checks the token's shape before it writes.
 - **"Get token"** on the card is a link to `shortcuts://run-shortcut` that runs the `Route-Gesture` shortcut with the label `web-token`. `Route-Gesture` runs the shortcut that its table ([`workflows/route-gesture.json`](https://github.com/mehrlander/shortcut-tools/blob/main/workflows/route-gesture.json) in shortcut-tools) lists for that label. The FAB reopens the card when the reader returns from Shortcuts.
-- **Why a field:** iOS asks for a system Paste confirmation before `navigator.clipboard.read()` runs. The Shortcuts-bridge comments in [`fab.js`](../lib/alpineComponents/fab.js) give the details.
+- **Why a field:** iOS asks for a system Paste confirmation before `navigator.clipboard.read()` runs. The Shortcuts-bridge comments in [`fab-token.js`](../lib/kits/fab-token.js) give the details.
 - **"Test the bridge"** is a verb on the floor panel's Probe tool. It fires a Shortcuts link at the Log-Repo shortcut. Log-Repo commits what it is handed. A working bridge therefore leaves an entry in the device log. A link to a scheme with no registered app does not open and shows no error. Each Shortcuts link watches for the page going to the background. When the page stays in front, the link reports the exact URL it tried.
 
 ## Paste
@@ -88,7 +84,7 @@ The ring's **Paste** puts the clipboard on the app's Stage view. A page showing 
 
 ## The take menu
 
-A take menu sits under the render tab in every context the FAB sidebar appears in, toss included, with six named outputs: a rendering copy (one pasteable HTML string carrying the page plus its own code and read() data inlined, for CodePen or any bare HTML preview), a review brief (sized before it is taken, and refused over a token cap rather than silently copying megabytes), a picked REGION (Peek armed on its Render reading: tap an element, step to the ancestor you mean, and copy it wrapped as a page that renders alone, with the theme and vendor tags carried and the framework attributes stripped, proved in a frame before the copy), a stage link, and the two zips. Inside a toss it aims at the subject rather than the shell.
+A take menu sits under the render tab in every context the FAB sidebar appears in, toss included, with six named outputs: a rendering copy (one pasteable HTML string carrying the page plus its own code and read() data inlined, for CodePen or any bare HTML preview), a review brief (sized before it is taken, and refused over a token cap rather than silently copying megabytes), a picked REGION (Peek armed on its Render reading: tap an element, step to the ancestor you mean, and copy it wrapped as a page that renders alone, with the theme and vendor tags carried and the framework attributes stripped, proved in a frame before the copy), a stage link, and the two zips. Inside a toss it aims at the subject rather than toss-render.
 
 ## The floor panel
 
@@ -119,5 +115,5 @@ A header hard-refresh button reloads bypassing the browser cache, for Safari on 
 
 ## One per viewport
 
-Singleton per viewport: toss-render stamps __fabHosted so a fab booting under it declines to mount (handing the rendered subject up via __tossSubject/__tossFrame for the shell fab to adopt), and a fab booting inside an iframe declines on its own (data-allow-framed opts back in). The host page offers the bust-out instead.
+Singleton per viewport: toss-render stamps __fabHosted so a fab booting under it declines to mount (handing the rendered subject up via __tossSubject/__tossFrame for toss-render's fab to adopt), and a fab booting inside an iframe declines on its own (data-allow-framed opts back in). The host page offers the bust-out instead.
 

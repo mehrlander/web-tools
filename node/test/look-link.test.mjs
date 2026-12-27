@@ -169,6 +169,18 @@ test('save refuses a page that carries its anchor, and gives the step to write',
   assert.equal(at.status, 0, 'the same address in `at` stays valid');
 });
 
+test('save refuses a step key the kit does not read, and says where a target goes', () => {
+  // Seven stored walkthroughs had one: a target under `show`, `sel` or `find`,
+  // so the reader got the note with nothing marked.
+  const keys = ['show', 'sel', 'find'];
+  const got = runs(keys.map((key) => dryRun('app/?view=map', [{ [key]: 'text:Showing', say: 'Read this.' }])));
+  got.forEach((r, i) => {
+    assert.equal(r.status, 2, keys[i] + ' is refused');
+    assert.match(r.stderr, new RegExp(`step 1: ${keys[i]} is not a step key`));
+    assert.match(r.stderr, /target goes in `at`/);
+  });
+});
+
 test('save validates site paths against its checkout and checks cross-page destinations before storing', () => {
   const outside = ['pages/does-not-exist.html', 'https://example.com/app/', '../outside.html', 'pages/%2e%2e/../x'].map((page) => [page, [{ say: 'Note' }]]);
   for (const [i, r] of runs(outside.map((c) => dryRun(...c))).entries()) {

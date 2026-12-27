@@ -16,6 +16,13 @@ test('only a complete chat address opens a Claude conversation', () => {
     assert.equal(url(key, 'chat'), '');
 });
 
+test('External documents require a complete HTTPS address without credentials', () => {
+  const doc = 'https://example.org/notes?packageID=240';
+  assert.equal(url(doc, 'external'), doc);
+  for (const key of ['https://', 'http://example.org', '//example.org', 'https://a:b@example.org', 'https://example.org/invalid path', doc.padEnd(120, 'a')])
+    assert.equal(url(key, 'external'), '');
+});
+
 test('Connections keeps repeated and reciprocal references, with missing paths out of the graph', () => {
   const model = read({schema:'connected-web-map/1', nodes:[
     ['web-tools-private:inquiries/example.md','inquiry','An example'],
@@ -23,7 +30,8 @@ test('Connections keeps repeated and reciprocal references, with missing paths o
     links:[[0,1,1,'Related','direct','explains'],[0,1,2,'prose','direct',''],[1,0,2,'prose','moved',''],[0,2,2,'prose','missing','']],
     isolated:[3]});
   const [a,b] = model.nodes;
-  assert.deepEqual(model.neighbors(a),[{node:b,incoming:1,outgoing:2,first:model.edges[0]}]);
+  assert.deepEqual(model.neighbors(a),[{node:b,incoming:1,outgoing:2,first:model.edges[0],reasons:{outgoing:['explains']}}]);
+  assert.deepEqual(model.neighbors(b)[0].reasons,{incoming:['explains']});
   assert.equal(model.missing.length,1);
   assert.equal(model.partition(model.ranked,'role').pairs[0].count,3);
   assert.equal(model.ranked.length,2);

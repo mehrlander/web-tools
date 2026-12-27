@@ -80,7 +80,7 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
     assert.match(head.className, /\bbg-blue-900\b/);
     assert.match(head.className, /\btext-blue-50\b/);
     const pills = [...head.querySelectorAll('[data-fab-bottom-tabs] [role="tab"]')];
-    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'index.html,New,Files,Threads,Matters,Standing,Prompts,Stage,Traffic', 'the page pill, named for the page in view, then the subjects, and nothing else');
+    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'index.html,New,Files,Threads,Propositions,Standing,Prompts,Stage,Traffic', 'the page pill, named for the page in view, then the subjects, and nothing else');
     for (const p of pills) assert.doesNotMatch(p.innerHTML, /sr-only/, 'no pill hides its name');
     assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
     assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');

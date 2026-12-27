@@ -116,13 +116,13 @@ test('hold requires a matter, writes it to matters/ in the same commit, matters 
 
   let r = run(['hold', d1, ...S]);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /every held edit belongs to a matter/);
+  assert.match(r.stderr, /every held edit belongs to a proposition/);
   r = run(['hold', d1, ...S, '--new-matter', 'Plain openings']);
   assert.equal(r.status, 1, 'a new matter without its why');
-  assert.match(r.stderr, /--matter-why/);
+  assert.match(r.stderr, /--proposition-why/);
   r = run(['hold', d1, ...S, '--matter', 'no-such-matter']);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /no matter no-such-matter in the store/);
+  assert.match(r.stderr, /no proposition no-such-matter in the store/);
   assert.equal(store.git('ls-remote', 'origin', 'main').split('\t')[0], store.git('rev-parse', 'origin/main'), 'a refusal writes nothing');
 
   r = run(['hold', d1, ...S, '--new-matter', 'Plain openings', '--matter-why', 'Each document opens on a sentence a newcomer can follow.']);
@@ -154,10 +154,10 @@ test('hold requires a matter, writes it to matters/ in the same commit, matters 
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, new RegExp(`Matter: ${mid} is now released`));
   assert.equal(fileAt(`matters/${mid}.json`).status, 'released');
-  assert.match(run(['matters', ...S]).stdout, /no open matter/);
+  assert.match(run(['matters', ...S]).stdout, /no open proposition/);
   r = run(['hold', d2, ...S, '--matter', mid]);
   assert.equal(r.status, 1, 'a released matter takes no more edits');
-  assert.match(r.stderr, new RegExp(`matter ${mid} is released`));
+  assert.match(r.stderr, new RegExp(`proposition ${mid} is released`));
 });
 
 // The store repairs of 2026-12-18 (Words program's matter docket): a hold

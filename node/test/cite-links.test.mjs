@@ -176,7 +176,7 @@ test('every kind a skills/ script cites is a row', () => {
   const used = new Set();
   for (const f of files)
     for (const m of readFileSync(f, 'utf8').matchAll(/\b(?:cite|cite_kinds\(\)\.url)\(\s*["']([\w-]+)["']/g)) used.add(m[1]);
-  for (const k of ['inquiry', 'session', 'turn', 'branch', 'program', 'session-calls', 'session-pages', 'user-call'])
+  for (const k of ['inquiry', 'session', 'turn', 'branch', 'program', 'session-props', 'role-props', 'program-inquiries', 'user-call'])
     assert.ok(used.has(k), `${k}: no hook or script cites it any more; drop this line or the row`);
   for (const k of used) assert.ok(byKind.has(k), `${k}: cited in skills/ and not a row of cite-kinds.csv`);
 });

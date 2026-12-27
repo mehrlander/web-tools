@@ -77,7 +77,7 @@ function fixture(records, { metadata = false, fail = [], hold = [] } = {}) {
     ...Object.fromEntries(records.map(r => [kit.RepoSessionsCache.pathOf({ id: r.short, day: r.day }), JSON.stringify(r)])),
     ...Object.fromEntries(months.map(month => [
       kit.SessionIndex.shardPath(month), JSON.stringify(kit.SessionIndex.buildShard(Object.fromEntries(
-        records.filter(r => r.day.startsWith(month)).map(r => [r.short, kit.SessionIndex.tokens(kit.SessionIndex.docText(r))])))),
+        records.filter(r => r.day.startsWith(month)).map(r => [r.short, kit.SessionIndex.tokens(Object.values(kit.SessionIndex.turnsByMonth(r, month)).map(e => e.text).join('\n'))])))),
     ])),
   };
   const failed = new Set(fail), gates = new Map();
