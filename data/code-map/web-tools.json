@@ -65,7 +65,7 @@
    "family": "app/index",
    "lines": 5493,
    "bytes": 318755,
-   "tests": 137,
+   "tests": 138,
    "reads": [
     "state/activity.json",
     "state/configs.json",
@@ -124,7 +124,7 @@
    "family": "pages:prebuild",
    "lines": 285,
    "bytes": 14449,
-   "tests": 5,
+   "tests": 6,
    "boot": "prebuild"
   },
   {
@@ -288,7 +288,7 @@
    "family": "pages:prebuild",
    "lines": 953,
    "bytes": 60712,
-   "tests": 1,
+   "tests": 2,
    "boot": "prebuild"
   },
   {
@@ -306,7 +306,7 @@
    "family": "pages:prebuild",
    "lines": 46,
    "bytes": 2065,
-   "tests": 2,
+   "tests": 3,
    "boot": "prebuild"
   },
   {
@@ -324,7 +324,7 @@
    "family": "pages:loader",
    "lines": 1454,
    "bytes": 61757,
-   "tests": 137,
+   "tests": 138,
    "boot": "loader"
   },
   {
@@ -342,7 +342,7 @@
    "family": "pages:prebuild",
    "lines": 1303,
    "bytes": 92068,
-   "tests": 5,
+   "tests": 6,
    "boot": "prebuild"
   },
   {
@@ -369,7 +369,7 @@
    "family": "pages:prebuild",
    "lines": 140,
    "bytes": 9167,
-   "tests": 5,
+   "tests": 6,
    "boot": "prebuild"
   },
   {
@@ -1185,7 +1185,7 @@
    "family": "alpineComponents/fab",
    "lines": 2731,
    "bytes": 161807,
-   "tests": 75,
+   "tests": 76,
    "bundle": {
     "app": {
      "raw": 101840,
@@ -2414,7 +2414,7 @@
    "family": "alpineComponents/path-picker",
    "lines": 517,
    "bytes": 28326,
-   "tests": 50,
+   "tests": 51,
    "bundle": {
     "app": {
      "raw": 19437,
@@ -3292,7 +3292,7 @@
    "family": "alpineComponents/lists-view",
    "lines": 98,
    "bytes": 5975,
-   "tests": 10,
+   "tests": 11,
    "bundle": {
     "app": {
      "raw": 3532,
@@ -4458,22 +4458,23 @@
    "path": "lib/kits/fab-guide.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 865,
-   "bytes": 61841,
-   "tests": 1,
+   "lines": 921,
+   "bytes": 66208,
+   "tests": 2,
    "bundle": {
     "app": {
-     "raw": 46576,
-     "gz": 9977
+     "raw": 50318,
+     "gz": 10687
     },
     "lib": {
-     "raw": 46576,
-     "gz": 9977
+     "raw": 50318,
+     "gz": 10687
     }
    },
    "reads": [
     "docs/components.csv",
-    "docs/kits.csv"
+    "docs/kits.csv",
+    "state/form-fillings.json"
    ]
   },
   {
@@ -5006,7 +5007,7 @@
    "family": "shared:both",
    "lines": 380,
    "bytes": 21127,
-   "tests": 69,
+   "tests": 70,
    "bundle": {
     "app": {
      "raw": 14089,
@@ -8225,8 +8226,8 @@
    "path": ".github/workflows/connected-web.yml",
    "layer": "script",
    "family": "scripts:.github/workflows",
-   "lines": 98,
-   "bytes": 3617,
+   "lines": 107,
+   "bytes": 4116,
    "tests": 1,
    "invocation": "ci:workflow_dispatch"
   },
@@ -9190,7 +9191,7 @@
    "family": "scripts:node",
    "lines": 32,
    "bytes": 1763,
-   "tests": 292,
+   "tests": 293,
    "invocation": "imported"
   },
   {
@@ -9676,6 +9677,15 @@
    "family": "scripts:python",
    "lines": 854,
    "bytes": 33850,
+   "tests": 1,
+   "invocation": "imported"
+  },
+  {
+   "path": "python/form-fillings.py",
+   "layer": "script",
+   "family": "scripts:python",
+   "lines": 139,
+   "bytes": 7045,
    "tests": 1,
    "invocation": "imported"
   },
@@ -12382,6 +12392,7 @@
     "python/doc-reads.py",
     "python/duplicated-claims.py",
     "python/embedded-prose.py",
+    "python/form-fillings.py",
     "python/glossary-stats.py",
     "python/held-wording.py",
     "python/look-link.py",
@@ -15952,6 +15963,11 @@
    "kind": "loads"
   },
   {
+   "from": "lib/kits/fab-guide.js",
+   "to": "lib/kits/state-files.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/kits/fab-inspect.js",
    "to": "lib/kits/csv.js",
    "kind": "loads"
@@ -18379,6 +18395,11 @@
   {
    "from": ".github/workflows/connected-web.yml",
    "to": "python/connected-web.py",
+   "kind": "calls"
+  },
+  {
+   "from": ".github/workflows/connected-web.yml",
+   "to": "python/form-fillings.py",
    "kind": "calls"
   },
   {

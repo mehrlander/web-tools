@@ -61391,6 +61391,13 @@
 ],[],[]],
 
 ["comment",[
+"OTHER EXAMPLES: on a form page, the saved files it opens, newest",
+"first (owner, 2026-12-27: \"make the fab facilitate seeing other",
+"examples for page forms like this. From prior fillings\"; inquiry",
+"form-fillings-rp3e48). loadFillings."
+],[],[]],
+
+["comment",[
 "REFRESH: what refresh means for the page on screen, as its views",
 "declared it (kits/view-declarations.js), each with when it last",
 "ran, then the hard refresh. A scope of its own, so the FAB's",
@@ -61433,6 +61440,11 @@
 "{ sha, url, subject, ago }: the last commit touching this file on this ref",
 "The page's merged changes (loadPageChanges): rows, the read in flight,",
 "a one-line reason the list is empty, and the repo|path it was read for."
+],[],[]],
+
+["comment",[
+"The form page's other saved files (loadFillings), whether all are listed,",
+"why they could not be read, and the page and address they were read for."
 ],[],[]],
 
 ["comment",[
@@ -61561,6 +61573,14 @@
 "calls, against an anonymous limit of sixty an hour shared by the whole",
 "browser."
 ],[],[]],
+
+["comment",[
+"The saved files the form page in view opens, but for the one it shows, from the",
+"registry's index (python/form-fillings.py). None on a page that opens no",
+"registered format, and none without a token, since the index is private."
+],[],[]],
+
+["comment","The page's parameter and value, whole, so record 4 is not found in record 40.",[],[]],
 
 ["comment",[
 "The app view and tab on screen, for the change list: ?view= and ?tab= read",
@@ -113094,6 +113114,14 @@
 
 ["comment","x-if instantiate + slide",[],[]]
 ]],
+["node/render/scenarios/fab-fillings.mjs",[
+["header",[
+"Drive the FAB sidebar to a form page's Other examples for a pixel check. The",
+"index it reads is private and the sandbox holds no token, so one is stood in.",
+"",
+"  npm run shot -- pages/inspection.html --script node/render/scenarios/fab-fillings.mjs"
+],[],[]]
+]],
 ["node/render/scenarios/fab-finds-page.mjs",[
 ["header",[
 "The floor panel's Finds page, read through its own loader. cdn.mjs answers",
@@ -135436,6 +135464,12 @@
 ["comment","so it is read as on a first visit",[],[]],
 
 ["comment","so the list is read as on a first visit",[],[]]
+]],
+["node/test/form-fillings.test.mjs",[
+["header",[
+"The list of saved files each form page opens (python/form-fillings.py), and",
+"the FAB sidebar's Other examples section that reads it (kits/fab-guide.js)."
+],[],[]]
 ]],
 ["node/test/format-id.test.mjs",[
 ["header","lib/kits/format-id.js and the `opens` column of docs/formats.csv.",["docs/formats.csv"],[]],
@@ -183891,6 +183925,41 @@
 ],[],[]],
 
 ["comment","A listing holds the budget too; the full report names the blocks below.",[],[]]
+]],
+["python/form-fillings.py",[
+["header",[
+"The form fillings: every saved JSON file that a form page opens, listed under that page.",
+"",
+"    python3 python/form-fillings.py                 # read the checkouts, print counts per page",
+"    python3 python/form-fillings.py --write         # and write <private>/state/form-fillings.json",
+"    python3 python/form-fillings.py --repo home=/elsewhere/home --write",
+"",
+"A filling registers itself: it is a tracked .json file whose format id has a row in",
+"docs/formats.csv naming the page that opens it, by `opens` or by `route`",
+"(docs/routes-routes.csv). A new form joins when its format gets that row. The FAB",
+"sidebar's Other examples section (lib/kits/fab-guide.js) reads the list.",
+"",
+"The id is looked for under every key a format may write it in, not only the row's id_key:",
+"half the stored inspection/1 files write `kind` where the row says `schema`. An idea board",
+"writes no id and is known by its fields, as in lib/kits/format-id.js.",
+"",
+"Left out: session records and caches, test fixtures and built files (SKIP), and formats",
+"opened by pages/toss-render.html itself, which is a viewer for any data.",
+"",
+"`added` is the date in the file's path, else the one the file gives, else the one the last",
+"index gave, else the day this script first saw it. A repository with no checkout, and a",
+"tracked file the checkout does not hold, keep the last index's rows; both are counted."
+],["docs/formats.csv","docs/routes-routes.csv"],[]],
+
+["comment","pages that take a record's name, as format-id.js has it",[],[]],
+
+["docstring","format id -> (page, the mark and parameter its address goes after)",[],[]],
+
+["comment","outside a sparse checkout",[],[]],
+
+["comment","not JSON, so no page opens it",[],[]],
+
+["comment","One filling a line, so a commit's diff is the fillings that changed.",[],[]]
 ]],
 ["python/glossary-stats.py",[
 ["header",[
