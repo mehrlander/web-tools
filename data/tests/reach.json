@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "0f8caa9ad744e2d7b2e24ee6928ec381c0011d3e",
-    "head_sha": "0f8caa9ad744e2d7b2e24ee6928ec381c0011d3e",
+    "checkout_sha": "273d9f0632c58e619693599c8274ccdae3c590f4",
+    "head_sha": "273d9f0632c58e619693599c8274ccdae3c590f4",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-27T15:16:43.184Z",
+  "finished_at": "2026-12-27T16:05:13.433Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -71929,11 +71929,13 @@
         "lib/kits/claude-mark.js",
         "lib/kits/closing-state.js",
         "lib/kits/doc-kinds.js",
+        "lib/kits/linked-swiper.js",
         "lib/kits/panel-tip.js",
         "lib/kits/repo-address.js",
         "lib/kits/repo-mark.js",
         "lib/kits/repo-sessions-cache.js",
         "lib/kits/session-record.js",
+        "lib/kits/swipe-deck.js",
         "lib/kits/traffic.js",
         "lib/kits/user-calls.js",
         "lib/vanilla-bundle.js",
