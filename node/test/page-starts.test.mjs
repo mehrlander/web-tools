@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
-const WHOLE = ['inquiry', 'user-call', 'matter', 'open', 'cat-map', 'compactions', 'probe-snap'];
+const WHOLE = ['inquiry', 'user-call', 'matter', 'open', 'cat-map', 'compactions', 'probe-snap', 'probe', 'idea-board'];
 const PARTS = ['gist-editor', 'annotate', 'citations', 'compression-helper', 'peek', 'transform', 'xlsx-picker'];
 
 // The page's module script, up to where the library is in, run with an import that fails.

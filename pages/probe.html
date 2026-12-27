@@ -31,7 +31,8 @@
     document.body?.replaceChildren(box);
   };
   try {
-    const ref = new URLSearchParams(location.search).get('use');
+    const q = new URLSearchParams(location.search);
+    const ref = q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean) || q.get('use');
     if (ref) {
       if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
       const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
