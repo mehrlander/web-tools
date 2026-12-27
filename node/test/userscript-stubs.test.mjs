@@ -636,9 +636,8 @@ test('Bridge visit registration reaches Web Tools through closure GM without a s
     await flush();
     assert.equal(offSiteMount.root.querySelector('[data-bridge-link]').getAttribute('href'), 'https://lenovo.fixture.ts.net/');
     assert.equal(offSiteMount.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), null, 'ordinary third-party pages do not receive a registration attribute');
-    const trioLinks = Array.from(offSiteMount.root.querySelectorAll('.dock-trio .dock-link'));
-    assert.equal(trioLinks.length, 3, 'all three AI tools must render as labeled dock-link tiles');
-    assert.deepEqual(trioLinks.map(el => el.querySelector('span')?.textContent), ['Claude Code', 'Codex', 'Gemini']);
+    const dock = Array.from(offSiteMount.root.querySelectorAll('.dock .dock-link'));
+    assert.deepEqual(dock.map(el => el.querySelector('span')?.textContent), ['Tools', 'Bridge', 'Antigravity', 'Claude Code', 'Codex', 'Gemini'], 'every link wears its name');
   } finally {
     offSiteMount.dom.window.close();
   }

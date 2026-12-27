@@ -171,6 +171,11 @@
     <div class="alert alert-warning" x-text="err"></div>
   </div>
 
+  <div x-show="noToken && !target && !busy" role="alert" class="m-4 alert alert-warning text-base">
+    <span>The session store is private; this browser has no GitHub token saved.</span>
+    <a class="link whitespace-nowrap" href="https://mehrlander.github.io/web-tools/app/?view=here">Save a token</a>
+  </div>
+
   <div x-show="!target && !busy && recent.length" class="flex flex-col py-2" data-at="recent">
     <span class="px-4 pb-1 text-sm font-semibold">Newest sessions</span>
     <template x-for="s in recent" :key="s.id">
@@ -200,7 +205,7 @@
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('sessionPage', () => ({
-      input: '', target: null, busy: true, err: '', shown: '', left: '', deck: null, recent: [],
+      input: '', target: null, busy: true, err: '', shown: '', left: '', deck: null, recent: [], noToken: false,
       // Whether this PAGE sits in an iframe (a toss). Not handed to the brief;
       // it decides only whether a named session opens in the takeover.
       framed: (() => { try { return window.self !== window.top; } catch { return true; } })(),
@@ -243,11 +248,17 @@
         const t = this.resolve();
         if (!t) {
           this.busy = false;
-          this.recent = await window.SessionRecords.recent('state/session-menu.json').catch((e) => { window.__note?.(e, { where: 'pages/session.html', why: 'The newest sessions are not listed' }); return []; });
-          return;
+          // A token saved in another tab comes without a reload (lib/gh-auth.js).
+          addEventListener('web-tools:token-changed', () => { if (this.noToken) this.list(); });
+          return this.list();
         }
         this.input = t.label || '';
         await this.open(t);
+      },
+      async list(){
+        this.noToken = !window.GH.token();
+        if (this.noToken) return;
+        this.recent = await window.SessionRecords.recent('state/session-menu.json').catch((e) => { window.__note?.(e, { where: 'pages/session.html', why: 'The newest sessions are not listed' }); return []; });
       },
 
       // What names the session on screen, so a new address can be told apart
