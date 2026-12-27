@@ -119,7 +119,7 @@ const REFUSED = ['refs/pull/5/head', 'pull/5/head', 'refs/pull/5/merge', 'Refs/P
   'refs\\pull\\5\\head', 're\tfs/pull/5/head', 'refs%2Fpull%2F5%2Fhead', '../../someone/else/main', '.\t./.\t./someone/else/main',
   '%2e%2e/%2e%2e/someone/else/main', 'someone:main', 'main~0', 'main^2', 'main@{1}', 'main?x', 'main#x'];
 const TAKEN = ['main', 'claude/x-y', 'v1.2.3', 'dependabot/npm_and_yarn/a-1.2', 'refs/heads/main', 'fix/pull-to-refresh', 'a.b_c+d'];
-const { own, inAddress } = await import('../../lib/own-version.js');
+const { own, inAddress, runAt } = await import('../../lib/own-version.js');
 const at = (search = '', hash = '') => { globalThis.location = { search, hash, pathname: '/p' }; };
 test.afterEach(() => { delete globalThis.location; delete globalThis.window; delete globalThis.document; });
 // The page body a refusal is written on.
@@ -141,20 +141,13 @@ const readers = {
     assert.equal(ran.length, document.body.says ? 0 : 1, 'the library runs only where nothing was refused');
     return document.body.says || '';
   },
-  'lib/gh-api.js': async (ref) => {
-    globalThis.document = { body: body() };
-    const why = await said(freshGhApi('?refs=mehrlander/web-tools@' + encodeURIComponent(ref) + ':lib/a.js'));
-    assert.equal(globalThis.document.body.says || '', why, 'the page says it');
-    return why;
-  },
+  'lib/gh-api.js': (ref) => said(freshGhApi('?refs=mehrlander/web-tools@' + encodeURIComponent(ref) + ':lib/a.js')),
   'a page with a pre-build': async (ref) => {
     at('?use=' + encodeURIComponent(ref));
-    globalThis.window = {}; globalThis.document = { body: body() };
     const real = globalThis.fetch;
     globalThis.fetch = async () => ({ ok: true, text: async () => '' });
-    const { runAt } = await import('../../lib/own-version.js');
-    try { await runAt(ref, 'dist/web-tools.js'); } catch (e) { return /blob:/.test(e.message) ? '' : globalThis.document.body.says; } finally { globalThis.fetch = real; }
-    return '';
+    // Node imports no blob, so a bundle that would have run fails there.
+    try { return (await said(runAt(ref, 'dist/web-tools.js'))).replace(/^.*blob:.*$/s, ''); } finally { globalThis.fetch = real; }
   },
   'pages/toss-render.html': (ref) => shown(`mehrlander/web-tools@${ref}:pages/x.html`),
   'the version a toss asks of the library': (ref) => shown('mehrlander/web-tools:pages/x.html', { 'mehrlander/web-tools': ref }),
@@ -183,8 +176,8 @@ const readers = {
     at('?use=' + encodeURIComponent(ref));
     const setup = new Function('window', 'location', 'fetch', inline('pages/launcher.html') + 'return launcherSetup();')({}, globalThis.location, async () => ({ ok: true, text: async () => 'theirs' }));
     await setup.fetchTemplate();
-    assert.equal(setup.template === 'theirs', !setup.refused, 'the bookmarklet is the bundled copy where the version was refused');
-    return setup.refused;
+    assert.equal(setup.template, setup.templateError ? '' : 'theirs', 'no bookmarklet to copy where the version was refused');
+    return setup.templateError;
   },
   'pages/scratch/toss-top-probe.html': async (ref) => {
     at('?gh=' + encodeURIComponent(`mehrlander/web-tools@${ref}:pages/x.html`));

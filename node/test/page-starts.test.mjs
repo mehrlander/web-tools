@@ -2,14 +2,15 @@
 // library that does not come is said on the page. Until Alpine starts such a page is
 // hidden or has buttons that do nothing, and nothing of the library can speak for it.
 //
-// A page that takes the whole library in one file (dist/web-tools.js) writes its start
-// by hand; one that takes it in parts imports lib/entry.js. These are the pages held
+// A page that takes the whole library in one file (dist/web-tools.js) takes a chosen
+// version of it through lib/own-version.js; one that takes it in parts imports lib/entry.js. These are the pages held
 // to it so far; add one here as its start is repaired.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { runAt } from '../../lib/own-version.js';
 
 const WHOLE = ['inquiry', 'user-call', 'matter', 'open', 'cat-map', 'compactions', 'probe-snap', 'probe', 'idea-board'];
 const PARTS = ['gist-editor', 'annotate', 'citations', 'compression-helper', 'peek', 'transform', 'xlsx-picker'];
@@ -24,9 +25,13 @@ async function start(name, { search = '', ok = true } = {}) {
   const body = Object.assign(el(), { hidden: true, removeAttribute(a) { if (a === 'x-cloak') this.hidden = false; } });
   const run = new Function('window', 'document', 'location', 'import_', 'fetch', 'URL', 'Blob', 'return (async () => {' + code.replace(/\bimport\(/g, 'import_(') + '\n})()');
   const URL_ = Object.assign(class extends URL {}, { createObjectURL: () => 'blob:x', revokeObjectURL() {} });
-  await run({}, { body, createElement: el, getElementById: () => body }, { search, hash: '', href: 'https://x/pages/' + name + '.html' },
-    async (u) => { imported.push(u); throw new Error('the file did not come'); },
-    async (u) => { fetched.push(u); return { ok, status: ok ? 200 : 404, text: async () => '' }; }, URL_, class {}).catch(() => {});
+  const location = { search, hash: '', href: 'https://x/pages/' + name + '.html' }, real = globalThis.fetch;
+  const fetch = async (u) => { fetched.push(u); return { ok, status: ok ? 200 : 404, text: async () => '' }; };
+  Object.assign(globalThis, { location, fetch });   // own-version.js reads the page's own
+  try {
+    await run({}, { body, createElement: el, getElementById: () => body }, location,
+      async (u) => { if (/\/own-version\.js$/.test(u)) return { runAt }; imported.push(u); throw new Error('the file did not come'); }, fetch, URL_, class {}).catch(() => {});
+  } finally { globalThis.fetch = real; delete globalThis.location; }
   return { fetched, imported, said: said.filter(Boolean).join(' '), hidden: body.hidden, cloaked: /<body[^>]*x-cloak/.test(page) };
 }
 

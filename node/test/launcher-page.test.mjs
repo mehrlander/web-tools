@@ -89,8 +89,11 @@ test('another repository in the field reads its own list, with the token', async
   assert.equal(d.popups.length, 1);
 });
 
-test('a version that climbs to another account is refused before anything is read', async () => {
-  const { p } = await open({ search: '?use=' + encodeURIComponent('../../someone/else/main') });
-  await p.says('names no ref of this repository');
+// That lib/own-version.js is asked, and what it refuses: refs-select.test.mjs. This
+// window has no module loader, so here the file does not come.
+test('a version nothing answers for gives no bookmarklet, and the page says so', async () => {
+  const { p, d } = await open({ search: '?use=refs/pull/5/head' });
+  await p.says('The bookmarklet could not be read');
+  assert.equal(d.template, '');
   assert.ok(!sent.some(([u]) => /popup-launcher/.test(u)));
 });

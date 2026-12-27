@@ -84,7 +84,7 @@ if (typeof window !== 'undefined' && !window.__refFor) {
  
 
     const asked = Object.entries(E).map(([k, ref]) => [k.split(':')[0], ref]);
-    if (asked.length && /^(https?|file):/.test(import.meta.url)) await import('../lib/own-version.js').then(m => m.own(asked).catch(m.stop));
+    if (asked.length && /^(https?|file):/.test(import.meta.url)) await import('../lib/own-version.js').then(m => m.own(asked));
   }
   if (!window.__refsImplied) window.__refsImplied = {};
   window.__refFor = function (repo, path, pathOnly) {
@@ -207851,25 +207851,16 @@ export async function own(more = []) {\n\
 }\n\
 \n\
  \n\
-export function stop(e) {\n\
-  const body = !window.ghAuth && document.body;\n\
-  if (body) { body.removeAttribute('x-cloak'); body.replaceChildren(e.message); }\n\
-  throw e;\n\
-}\n\
-\n\
  \n\
  \n\
-\n\
 export async function runAt(ref, file) {\n\
-  try {\n\
-    const [res] = await Promise.all([\n\
-      fetch(`https://raw.githubusercontent.com/${HUB}/${ref}/${file}`, { cache: 'no-store' }),\n\
-      own([[HUB, ref]]),\n\
-    ]);\n\
-    if (!res.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${res.status})`);\n\
-    const url = URL.createObjectURL(new Blob([await res.text()], { type: 'text/javascript' }));\n\
-    try { await import(url); } finally { URL.revokeObjectURL(url); }\n\
-  } catch (e) { stop(e); }\n\
+  const [res] = await Promise.all([\n\
+    fetch(`https://raw.githubusercontent.com/${HUB}/${ref}/${file}`, { cache: 'no-store' }),\n\
+    own([[HUB, ref]]),\n\
+  ]);\n\
+  if (!res.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${res.status})`);\n\
+  const url = URL.createObjectURL(new Blob([await res.text()], { type: 'text/javascript' }));\n\
+  try { await import(url); } finally { URL.revokeObjectURL(url); }\n\
 }\n\
 ",
   "lib/vanilla-bundle.js": " \n\

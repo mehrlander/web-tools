@@ -434,7 +434,7 @@
     const at = sha || ref;
     const [src] = await Promise.all([
       fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${at}/dist/dictate.js`, sha ? {} : { cache: 'no-store' }),
-      import('../lib/own-version.js').then(m => m.own().catch(m.stop)),
+      import('../lib/own-version.js').then(m => m.own()),
     ]);
     if (!src.ok) throw new Error(`?use=${ref}: could not fetch the build (HTTP ${src.status})`);
     const u = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));

@@ -30,7 +30,8 @@ test('the chapters the repositories discuss come first, the most discussed at th
 test('without the second file every chapter is listed, whatever the address says, and the page says why', async () => {
   const files = { [BILLS]: bills(5), [REG]: 503 }, { p, rows } = await open(files, '#only=joined');
   assert.equal(rows().length, 5);
-  assert.ok(p.shows('Which repositories discuss a chapter could not be read') && p.shows('(503)'));
+  await p.says('Which repositories discuss a chapter could not be read');
+  await p.says('(503)');
   files[REG] = reg;
   await p.tap('Try again');
   await until(() => rows().length === 2, 'the chapters discussed');
@@ -38,7 +39,7 @@ test('without the second file every chapter is listed, whatever the address says
 
 test('without the first file the page says why, and reads it again at a tap', async () => {
   const files = { [BILLS]: 500, [REG]: reg }, { p, rows } = await open(files);
-  assert.ok(p.shows('The bill index could not be read: GitHub had a fault of its own (500)'));
+  await p.says('The bill index could not be read: GitHub had a fault of its own (500)');
   files[BILLS] = bills(5);
   await p.tap('Try again');
   await until(() => rows().length === 2, 'the chapters');
