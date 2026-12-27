@@ -59427,7 +59427,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
- \n\
+\n\
   const aside = (repo, ref) => {\n\
     const g = new window.GH({ token: window.TOKEN, repo, ref }), { req } = g;\n\
     return Object.assign(g, { req: (path, o) => req.call(g, path, { ...o, quiet: true }) });\n\

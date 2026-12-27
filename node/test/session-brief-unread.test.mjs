@@ -143,19 +143,17 @@ test('a refused record is said as refused, without a walk of the store', async (
 test('a session is timed to its first content, or to the message in its place, from its own opening in a deck', async () => {
   const marks = [];
   Object.assign(window, { __loadAsk: (v) => marks.push('ask ' + v), __loadReady: (...a) => marks.push(a.join(' ')) });
-  const width = Object.getOwnPropertyDescriptor(window.Element.prototype, 'getBoundingClientRect');
-  let left = 0;
-  window.Element.prototype.getBoundingClientRect = () => ({ left, right: left + 390, width: 390, top: 0, bottom: 800, height: 800 });
+  fakeLayout(window, { width: 390 });
   try {
     await page(); assert.deepEqual(marks.splice(0), ['session content content'], 'a page of its own is timed from its own opening');
     await page(null, { framed: true, lent: true }); assert.deepEqual(marks.splice(0), ['ask session', 'session content content']);
     await page(STORE + ':' + RECORD, { record: null }); assert.deepEqual(marks.splice(0), ['session content failed']);
-    left = 5000;
+    window.innerWidth = 0;   // the slide begins past the window's edge
     await page(null, { framed: true, lent: true }); assert.deepEqual(marks.splice(0), ['ask session'], 'a slide beside the one on screen is not waited for');
-  } finally { Object.defineProperty(window.Element.prototype, 'getBoundingClientRect', width); delete window.__loadAsk; delete window.__loadReady; }
+  } finally { delete window.__loadAsk; delete window.__loadReady; }
 });
 
-// lib/gh-auth.js puts its token form in place of the page at a refusal, unless
+// lib/gh-auth.js puts its token form over the page at a refusal, unless
 // the read is quiet.
 test('a refused part never takes the page, and a refused record does', async () => {
   const asked = [], { req } = gh.GH.prototype;

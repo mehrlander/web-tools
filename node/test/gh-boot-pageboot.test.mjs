@@ -20,6 +20,7 @@ const readme = readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
 // the clock's reading. A wait passes at once and moves the clock by its length.
 const mountBlock = boot.match(/  try \{\n    if \([^\n]*wantsFab\(window\)[\s\S]*?\n  \} catch \(e\) \{[^\n]*/)[0];
 const FAB_BOOT = { fab: 'fab', alpine: 'alpine' };
+// own way: the mount block is cut out of gh-boot.js, and so is the one function it calls
 const pageLoads = new Function(boot.match(/\nfunction pageLoads\(doc\) \{[\s\S]*?\n\}/)[0] + '\nreturn pageLoads;')();
 function runMount(props, html = '') {
   const win = Object.assign(new JSDOM(html).window, props), loads = [];
