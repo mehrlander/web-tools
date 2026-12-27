@@ -80,7 +80,7 @@
 // registry that carries only one of them will keep pointing at the tail.
 //
 // Whitespace-delimited tokens of the file as it sits on disk, markdown and
-// JSON alike. Crude on purpose: a prose-aware count would need a parser per
+// JSON alike, and in a CSV the words inside its cells. Crude on purpose: a prose-aware count would need a parser per
 // format, and the field only has to support "which of these is large," which
 // survives the crudeness. Frontmatter, code fences, and JSON punctuation are
 // all counted, so a schema's number is not comparable to an essay's.
@@ -286,7 +286,8 @@ export function deriveWords(repoRoot, paths) {
   const out = new Map();
   for (const p of paths) {
     let n = 0;
-    try { n = readFileSync(path.join(repoRoot, p), 'utf8').split(/\s+/).filter(Boolean).length; }
+    // A CSV's cells are joined by commas, so its words are those inside them.
+    try { n = readFileSync(path.join(repoRoot, p), 'utf8').split(p.endsWith('.csv') ? /[\s,"]+/ : /\s+/).filter(Boolean).length; }
     catch { /* an unreadable file counts as nothing; the registry test owns its absence */ }
     out.set(p, n);
   }

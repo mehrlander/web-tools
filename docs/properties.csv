@@ -21,6 +21,7 @@ harness,layer,computed,node/build/tools-index.mjs,value,column,yes,python;python
 harness,lines,computed,node/build/tools-index.mjs,value,column,yes,,,value,"file length, about: two significant figures, moved only when more than a tenth off (node/build/counts.mjs)"
 harness,invocation,computed,node/build/tools-index.mjs,value,column,yes,,,value,"the route execution arrives on: pulled (npm:<script>, argv, imported, driver) or event-fired (env:build, git:<name>, session:SessionStart, hook:<event>, ci:<events>), with 'none found' the warning state"
 harness,callers,computed,node/build/tools-index.mjs,none,list,yes,,,locator,"what runs the file: a harness file that imports it, runs it by path, runs its npm script or finds it through plugin_script; node/test/ when the suite imports it; a tracked .md that gives the command to run it. A file more than 40 others run lists their top folders instead"
+harness,loaded_by,computed,node/build/tools-index.mjs,none,list,yes,,,locator,"the callers that only load the file for its functions, by an import or as a module found by path, and never start it"
 harness,emits,computed,node/build/tools-index.mjs,value,column,yes,yes;no,,label,writes a file: a generator rather than a reader
 harness,named,computed,node/build/tools-index.mjs,value,column,yes,yes;no,,label,its path or basename appears in tracked prose
 harness,tested,computed,node/build/tools-index.mjs,value,column,yes,yes;no,,label,a file under node/test/ exercises it
@@ -35,7 +36,7 @@ commit-rules,description,recorded,,value,column,yes,,,value,"what the outputs ar
 components,names,computed,node/build/components-index.mjs,value,column,yes,,,value,"every name the component registers with Alpine.data or defines for x-data, in file order; blank is the warning state for a file in lib/alpineComponents/ that registers nothing"
 components,source,computed,node/build/components-index.mjs,value,column,yes,library;shell;page,,label,"where the component is defined: library (lib/alpineComponents/*.js), shell (inline in app/index.html), or page (inline in pages/*.html)"
 components,gloss,computed,node/build/components-index.mjs,counted,column,yes,,,value,"the first sentence of the component's own description property, or of its leading comment where it has none. Read rather than authored; blank where neither opens with a sentence"
-components,lines,computed,node/build/components-index.mjs,value,column,yes,,,value,file length
+components,lines,computed,node/build/components-index.mjs,value,column,yes,,,value,"the component's own lines: the whole file in lib/alpineComponents/, and the factory it names where a page or the shell defines it"
 components,routes,computed,node/build/components-index.mjs,value,column,yes,,,value,how many rows of docs/app-routes.csv name the file among their files
 components,views,computed,node/build/components-index.mjs,none,column,yes,,,value,"the keys of the docs/app-routes.csv rows that name the file, in that file's order; ?view=<key> opens each"
 components,leads,computed,node/build/components-index.mjs,none,column,yes,,,value,"the app views it draws whole: the keys of the docs/app-routes.csv rows where, of the components the row names, no other mounts this one"
@@ -57,9 +58,9 @@ components,tested,computed,node/build/components-index.mjs,value,column,yes,yes;
 kits,namespace,computed,node/build/kits-index.mjs,value,column,yes,,,value,"the public handle: the last window.<name> assignment in the file, which the shelf's shape rule makes the namespace. Blank is the warning state: a kit nothing can reach by name"
 kits,gloss,computed,node/build/kits-index.mjs,counted,column,yes,,,value,"the first sentence of the kit's own header comment, its filename prefix stripped. The header is the kit's authoritative doc, so this is read rather than authored; blank where the file opens with code, and blanks are counted rather than hidden"
 kits,lines,computed,node/build/kits-index.mjs,value,column,yes,,,value,file length
-kits,boot,computed,node/build/kits-index.mjs,value,column,yes,yes;no,,label,gh-boot.js loads it on every chain-boot page: a fact about what a page pays to start
+kits,boot,computed,node/build/kits-index.mjs,value,column,yes,yes;app;no,,label,yes: gh-boot.js loads it on every chain-boot page; app: app/index.html loads it each time the app opens; no: on request
 kits,demo,computed,node/build/kits-index.mjs,value,column,yes,yes;no,,label,lib/kits/demos/<name>.html exists
-kits,users,computed,node/build/kits-index.mjs,value,column,yes,,,value,"how many other files under lib/, pages/ and app/ name the kit by its load path; zero is the warning state"
+kits,users,computed,node/build/kits-index.mjs,value,column,yes,,,value,"how many other files under lib/, pages/, app/ and docs/prototypes/ name the kit by its load path; zero is the warning state"
 kits,used_by,computed,node/build/kits-index.mjs,counted,column,yes,,,value,"the files counted in users, `;`-joined: the pages and components that load the kit, which lib/kits/page-reach.js reads to place a kit's change"
 kits,tested,computed,node/build/kits-index.mjs,value,column,yes,yes;no,,label,a file under node/test/ names it
 content,creation_mode,recorded,,none,column,yes,supplied;mechanical;human-authored;model-authored;hybrid-authored;mixed,,label,what the artifact IS epistemically; the portable content skill owns the convention
@@ -223,6 +224,7 @@ writers,starts,recorded,,counted,list,no,,,value,"what starts it directly: a req
 writers,started_by_writer,recorded,,none,list,no,,writers,value,"other writers that start this one, by their writer key"
 writers,polls,recorded,,none,column,yes,yes,,value,"yes where the writer finds its start by polling, so a schedule stands in for the event it waits for"
 writers,sets_on,recorded,,value,list,no,,,value,"where what it sets lands: a local copy, a working branch, or main directly"
+writers,branch,recorded,,none,list,no,,,value,"which branches it sets on, where one is a standing branch that no pull request merges: that one by name, and working where it sets a working branch too; blank where it sets only working branches"
 writers,mode,recorded,,value,list,no,,,value,"how it sets: replace a file, append a record, propose a branch, or merge one"
 writers,write_kind,recorded,,counted,list,no,,,value,the Writes view kinds its commits read as (lib/kits/write-kinds.js); blank where not yet measured
 writers,defined_in,recorded,,value,column,yes,,,locator,"the file that defines or documents it, a path here or owner/repo@ref:path"
@@ -270,8 +272,10 @@ context-links,gloss,recorded,,value,column,yes,,,value,the condition and meaning
 context-topics,label,recorded,,value,column,yes,,,value,the topic as a reader would name it
 context-topics,verdict,recorded,,value,column,yes,layered;redundant;conflicting;transitional,,label,"whether the overlap is layered by design, redundant, conflicting, or transitional while a replacement lands"
 context-topics,gloss,recorded,,value,column,yes,,,value,"who says what about the topic, in a sentence or two"
+context-topics,sides,recorded,,none,column,yes,,,value,"on a conflicting topic, the sources that disagree: each `source id: what it says`, semicolon-separated; blank elsewhere"
 hook-events,phase,recorded,,value,column,yes,session;prompt;tool;agents,,label,"which part of a session the event belongs to: the session's own lifecycle, a prompt and its reply, a tool call, or subagents, teammates and tasks"
 hook-events,summary,recorded,,value,column,yes,,,value,"when the event fires, in the words of Claude Code's /hooks menu"
+hook-events,self_named,recorded,,value,column,yes,yes;no,,label,"whether the summary only says the event's name again, so the Events view keeps it for the tip on the name"
 hook-events,version,recorded,,value,column,yes,,,value,"the Claude Code release that added the event: the one whose changelog names it as added, or, where no line does, the first published package whose code names it. Code can precede the changelog line: the Agent SDK's types name Elicitation 13 releases before it"
 hook-events,released,recorded,,value,column,yes,,,value,"the date that release was published to npm, in UTC"
 hook-events,basis,recorded,,value,column,yes,changelog;package,,label,"how the release was found: a changelog line naming the event as added, or, where no line names it, the first published package whose code names it"
@@ -353,6 +357,7 @@ agents,model,recorded,,counted,column,yes,haiku;sonnet;opus;inherit;claude-fable
 agents,tools,recorded,,none,column,no,,,value,"the tools a definition is limited to, semicolon-separated, a COPY of its frontmatter held by the gate; blank on an inline reader, which runs with the tools of the agent type it is spawned as"
 agents,preloads,recorded,,none,column,no,,,value,"the skills a definition preloads at startup through its `skills` frontmatter, a COPY held by the gate; this is the agent's backing documentation"
 agents,memory,recorded,,none,column,yes,user;project;local,,label,"a definition's persistent memory scope, a COPY of its `memory` frontmatter: project keeps the memory folder in the repository, where it is reviewed and committed like any file; blank where the agent keeps none"
+agents,called_by,recorded,,none,column,no,,,value,"the skills whose text names the definition as the agent to run, semicolon-separated; the gate requires each to name it. Blank where no skill does, and on an inline reader, whose id gives its skill"
 agents,role,recorded,,value,column,yes,,,value,"what the agent does, in one or two sentences a reader can act on"
 peeves,name,recorded,,value,column,yes,,,value,"the peeve in a few words, the label a row shows before its statement is opened"
 peeves,area,recorded,,value,column,yes,writing;naming;chat-reply;questions;reporting;process;git-pr;page-design;code,,label,the kind of work the peeve is about
@@ -384,7 +389,7 @@ fab-signals,label,recorded,,value,column,yes,,,value,the signal's name as a read
 fab-signals,icon,recorded,,none,column,yes,,,value,"the glyph or badge mark: a Phosphor class, or the path of a drawn SVG; blank on a tint, which has no mark of its own"
 fab-signals,tone,recorded,,value,column,yes,primary;warning;error;info;success;accent;tint,,label,"the colour the signal is drawn in, or tint for a glyph that takes the FAB's current colour"
 fab-signals,when,recorded,,value,column,yes,,,value,"the condition that shows it, and what it outranks where two signals compete for one part"
-fab-signals,gloss,recorded,,value,column,yes,,,value,"what the signal means, for a reader who has not met it"
+fab-signals,gloss,recorded,,counted,column,yes,,,value,"what the signal means, for a reader who has not met it; blank where when says it"
 fab-signals,note,recorded,,none,column,yes,,,value,"what a tap on the FAB, or on the badge itself, does while the signal shows, where that differs from opening the FAB sidebar; blank where it does not"
 fab-signals,status,recorded,,value,column,yes,live;proposed,,label,"whether fab.js draws the signal today, which the gate checks, or the row describes a signal not yet built"
 formats,contract,recorded,,value,column,yes,,,locator,"the one file that defines the format: a path here, or owner/repo:path in another repository"
@@ -417,6 +422,7 @@ harness-tools,version,recorded,,counted,column,yes,,,value,"for Claude Code, the
 harness-tools,arrived,recorded,,counted,column,yes,,,value,"the date the tool arrived, by the basis given; blank where no source gives one"
 harness-tools,basis,recorded,,counted,column,yes,changelog;changelog-mention;release-notes;repo-history;first-use;docs-only,,label,how the arrival date was found
 harness-tools,evidence,recorded,,counted,column,yes,,,locator,"a link that shows the arrival date: a changelog, a release, a documentation page or a session record"
+harness-tools,not_offered,recorded,,counted,column,yes,,,value,"the date of a session checked for the tool that did not offer it; blank where it was offered or not checked"
 harness-tools,first_use,recorded,,counted,column,yes,,,value,the date of the earliest session record in web-tools-private sessions/ whose tools field counts a call to the tool
 harness-tools,first_use_session,recorded,,counted,column,yes,,,value,"that record's short id, which opens pages/session.html#id=<short>"
 harness-limits,subject,recorded,,value,column,yes,,,value,"the tool or layer the limit constrains: a tool name, the proxy, the GitHub proxy, the container or the harness"

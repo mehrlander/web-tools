@@ -50,6 +50,9 @@
 //               than MANY_CALLERS run names their top folders (`node/`)
 //               instead: nearly every script imports node/repo-root.mjs, so
 //               naming them all would have every new script rewrite its row.
+//   loaded_by   the callers that only load the file for its functions, by an
+//               import or as a module found by path, and never start it. The
+//               Events view says "uses" for these and "runs" for the rest.
 //   emits       writes a file (a generator rather than a reader); for a
 //               workflow, runs `git push`, so its run lands a commit (added
 //               2026-10-07: the file-write patterns below never match YAML, so
@@ -82,7 +85,7 @@ import { countLines, keepCount } from './counts.mjs';
 const MANY_CALLERS = 40;
 
 // Fixed here so a restamp cannot reorder the file.
-const HARNESS_COLS = ['path', 'role', 'layer', 'lines', 'invocation', 'callers', 'emits', 'named', 'tested'];
+const HARNESS_COLS = ['path', 'role', 'layer', 'lines', 'invocation', 'callers', 'loaded_by', 'emits', 'named', 'tested'];
 import { isMain, repoRoot } from '../repo-root.mjs';
 
 const CODE_EXT = ['.mjs', '.js', '.cjs', '.py', '.sh'];
@@ -100,7 +103,8 @@ function npmScriptMap(repoRoot) {
   const scripts = JSON.parse(read(repoRoot, 'package.json')).scripts || {};
   for (const [name, cmd] of Object.entries(scripts)) {
     for (const m of cmd.matchAll(/[\w./-]+\.(?:mjs|js|cjs|py|sh)/g)) {
-      if (!out.has(m[0])) out.set(m[0], name);
+      const file = m[0].replace(/^\.\//, '');
+      if (!out.has(file)) out.set(file, name);
     }
   }
   return out;
@@ -193,7 +197,8 @@ const ruleCommands = (repoRoot) => parseCsv(read(repoRoot, 'docs/commit-rules.cs
 const RUN = /\b(?:python3?|node|bash|sh)\s+(?:-\S+\s+)*["']?\.?\/?((?:[\w.$\{\}-]+\/)*([\w.-]+\.(?:py|mjs|js|cjs|sh)))\b/g;
 
 /**
- * path -> sorted callers, for every subject. See the header's `callers`.
+ * path -> { callers, loadedBy }, each sorted, for every subject. See the
+ * header's `callers` and `loaded_by`.
  * @param {string} repoRoot
  * @param {string[]} subjects  the harness files
  * @param {string[]} files     every tracked file
@@ -202,8 +207,12 @@ const RUN = /\b(?:python3?|node|bash|sh)\s+(?:-\S+\s+)*["']?\.?\/?((?:[\w.$\{\}-
 export function deriveCallers(repoRoot, subjects, files, npm) {
   const known = new Set(subjects);
   const callers = new Map(subjects.map(p => [p, new Set()]));
-  const add = (target, from) => {
-    if (callers.has(target) && target !== from) callers.get(target).add(from.startsWith('node/test/') ? 'node/test/' : from);
+  const starts = new Map(subjects.map(p => [p, new Set()]));
+  const add = (target, from, loads = false) => {
+    if (!callers.has(target) || target === from) return;
+    const who = from.startsWith('node/test/') ? 'node/test/' : from;
+    callers.get(target).add(who);
+    if (!loads) starts.get(target).add(who);
   };
   const byScript = new Map();
   for (const rel of subjects) {
@@ -221,22 +230,28 @@ export function deriveCallers(repoRoot, subjects, files, npm) {
     const code = codeOf(from, read(repoRoot, from));
     const dir = path.posix.dirname(from);
     for (const m of code.matchAll(/(?:from\s+|import\s*\(\s*|require\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g)) {
-      add(path.posix.normalize(path.posix.join(dir, m[1])), from);
+      add(path.posix.normalize(path.posix.join(dir, m[1])), from, true);
+    }
+    // A file node preloads: the path of the variable that --import names.
+    for (const [, name] of code.matchAll(/--import \$\{(\w+)\}/g)) {
+      const m = code.match(new RegExp('\\b' + name + ' = [^;\\n]*[\'"]([\\w./-]+)[\'"]'));
+      if (m) add(m[1], from, true);
     }
     if (from.endsWith('.py')) {
       for (const m of code.matchAll(/^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.]+))/gm)) {
         const mod = (m[1] || m[2]).replace(/^\.+/, '').split('.');
         for (const base of [dir, 'python']) {
           const t = path.posix.join(base, ...mod) + '.py';
-          if (known.has(t)) add(t, from);
+          if (known.has(t)) add(t, from, true);
         }
       }
-      // A hyphenated name cannot be imported, so such a module is loaded by
-      // path through importlib, with the file named in a string.
-      if (code.includes('spec_from_file_location')) {
-        for (const m of code.matchAll(/['"]([\w.-]+\.py)['"]/g)) {
-          for (const t of subjects) if (t.endsWith('/' + m[1])) add(t, from);
-        }
+    }
+    // A hyphenated name cannot be imported, so such a module is loaded by
+    // path through importlib, with the file named in a string. A shell hook
+    // does so inside a heredoc.
+    if (/\.(py|sh)$/.test(from) && code.includes('spec_from_file_location')) {
+      for (const m of code.matchAll(/['"]([\w.-]+\.py)['"]/g)) {
+        for (const t of subjects) if (t.endsWith('/' + m[1])) add(t, from, true);
       }
     }
     // A command inside a string counts: checkout-setup.mjs registers git's
@@ -269,10 +284,14 @@ export function deriveCallers(repoRoot, subjects, files, npm) {
   }
   // A document that gives the command stands for a reader running it.
   for (const doc of files.filter(f => f.endsWith('.md'))) {
-    for (const m of read(repoRoot, doc).matchAll(RUN)) if (known.has(m[1])) callers.get(m[1]).add(doc);
+    for (const m of read(repoRoot, doc).matchAll(RUN)) if (known.has(m[1])) add(m[1], doc);
   }
   const top = (c) => (c === 'node/test/' ? c : c.split('/')[0] + '/');
-  return new Map([...callers].map(([p, c]) => [p, [...(c.size > MANY_CALLERS ? new Set([...c].map(top)) : c)].sort()]));
+  const listed = (c) => [...(c.size > MANY_CALLERS ? new Set([...c].map(top)) : c)].sort();
+  return new Map([...callers].map(([p, c]) => {
+    const all = listed(c), started = new Set(c.size > MANY_CALLERS ? [...starts.get(p)].map(top) : starts.get(p));
+    return [p, { callers: all, loadedBy: all.filter(x => !started.has(x)) }];
+  }));
 }
 
 /** The files the registry has a row for, sorted. */
@@ -323,6 +342,7 @@ export function deriveTools(repoRoot) {
   for (const rel of subjects) {
     const src = srcs.get(rel);
     const base = path.posix.basename(rel);
+    const { callers: by, loadedBy } = callers.get(rel);
     let invocation;
     if (rel.startsWith('node/render/scenarios/')) invocation = 'driver';
     else if (fetchesItselfIntoBash(rel, src)) invocation = 'env:build';
@@ -331,15 +351,17 @@ export function deriveTools(repoRoot) {
     else if (hookEvents.has(base)) invocation = 'hook:' + hookEvents.get(base);
     else if (rel.startsWith('.github/workflows/')) invocation = 'ci:' + workflowEvents(src);
     else if (npm.has(rel) || npm.has(base)) invocation = 'npm:' + (npm.get(rel) || npm.get(base));
-    else if (imported.has(rel)) invocation = 'imported';
-    else if (invoked.has(base) && (callers.get(rel) || []).some(c => !c.endsWith('.md'))) invocation = 'imported';
+    // A command only the suite imports is still a command a person runs.
+    else if (imported.has(rel) && !(src.startsWith('#!') && by.every(c => c === 'node/test/' || c.endsWith('.md')))) invocation = 'imported';
+    else if (invoked.has(base) && by.some(c => !c.endsWith('.md') && c !== 'node/test/')) invocation = 'imported';
     else if (src.startsWith('#!')) invocation = 'argv';
     else invocation = 'none found';
     out.set(rel, {
       layer: path.posix.dirname(rel),
       lines: countLines(src),
       invocation,
-      callers: (callers.get(rel) || []).join(';'),
+      callers: by.join(';'),
+      loaded_by: loadedBy.join(';'),
       // yes/no rather than a raw boolean, which is the estate's CSV spelling
       // (manifest-fields.required, properties.exclusive) and is declared as a
       // closed domain so the gate holds it. Letting a JS boolean stringify

@@ -27,6 +27,7 @@ test('a writer row carries what starts it and where its changes go, and a questi
   const daemon = data.writersReg.find(r => r.writer === 'daemon');
   assert.equal(data.writersHas(daemon, 'dest:branch'), true);
   assert.equal(data.writersHas(daemon, 'dest:local'), false);
+  assert.deepEqual(Array.from(daemon.branch), ['working', 'background'], 'its tickets go on a working branch, its replies on the standing one');
   data.writersWant('gemini-errand');
   try {
     assert.equal(data.writersPicked, null, 'a question takes the place of a pick');
