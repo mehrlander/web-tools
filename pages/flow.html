@@ -646,7 +646,7 @@ document.addEventListener('alpine:init', () => {
     // edit carries it.
     bookEl(text, host) {
       if (!text) return null;
-      const b = h('button', 'inline-grid place-items-center opacity-60 hover:opacity-100');
+      const b = h('button', 'inline-grid cursor-pointer place-items-center opacity-60 hover:text-primary hover:opacity-100');
       b.type = 'button'; b.setAttribute('aria-label', 'Background'); b.dataset.flowTip = '';
       b.innerHTML = window.CallMarks?.svg('background', { size: 15 }) || '';
       let panel = null, fade = 0, wired = null;
@@ -655,7 +655,7 @@ document.addEventListener('alpine:init', () => {
         if (panel) { clearTimeout(fade); if (!hover && !panel._hover) close(); else if (!hover) panel._hover = false; return; }
         // Fixed and placed by the kit (PanelTip.place) under the mark, or
         // over it where there is more room, inside the window.
-        panel = h('div', 'fixed z-30 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto cursor-default rounded-lg border border-base-300 bg-base-100 px-2.5 py-2 text-[13px] leading-snug shadow-md');
+        panel = h('div', 'fixed z-30 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto cursor-default rounded-lg border border-base-300 bg-base-100 px-3 py-2 text-base font-normal leading-6 text-base-content shadow-md');
         panel._hover = hover;
         panel.append(inline(h('p'), text));
         panel.addEventListener('click', ev => { ev.stopPropagation(); close(); });
@@ -675,7 +675,7 @@ document.addEventListener('alpine:init', () => {
     render(i, el) {
       el.replaceChildren();
       const s = this.vis[i];
-      const root = h('article', 'grid gap-3 text-base leading-6');
+      const root = h('article', 'grid gap-3 text-lg leading-7 lg:text-xl lg:leading-8');
       const ch = this.both ? this.change(s) : null;
       const CK = { edited: { name: 'Edited', badge: 'badge-warning', hue: 'warning', icon: 'ph-pencil-simple-line' },
                    added: { name: 'Added', badge: 'badge-success', hue: 'success', icon: 'ph-plus-circle' },
@@ -704,7 +704,7 @@ document.addEventListener('alpine:init', () => {
       if (ch) {
         const [a, b] = this.variants.map(x => this.inV(s, x.id) ? gloss(x.id) : '');
         const c0 = CK[ch.kind];
-        const slot = h('div', 'relative min-w-0 mt-2');
+        const slot = h('div', 'relative min-w-0 mt-2 [&_.guide-body]:text-lg! [&_.guide-body]:leading-7! lg:[&_.guide-body]:text-xl! lg:[&_.guide-body]:leading-8!');
         const pill = h('span', `badge ${c0.badge} badge-sm gap-1 absolute -top-2.5 left-2 z-10`);
         pill.append(icon(c0.icon), document.createTextNode(c0.name));
         const mark = book(ch.gloss, slot);
@@ -739,7 +739,7 @@ document.addEventListener('alpine:init', () => {
         exits.forEach(x => {
           const j = this.vis.findIndex(y => y.id === x.to), back = j <= i;
           const hue = this.both && x.in && x.in.length < this.variants.length ? this.hue(x.in[0]) : null;
-          const b = h('button', `w-full text-left grid grid-cols-[auto_auto_minmax(0,1fr)] items-baseline gap-x-2 py-1.5 hover:bg-base-200 ${hue ? hue.band.replace('pl-3', 'pl-2') : ''}`);
+          const b = h('button', `w-full text-left grid grid-cols-[auto_auto_minmax(0,1fr)] items-baseline gap-x-2 py-1.5 cursor-pointer hover:bg-base-200 ${hue ? hue.band.replace('pl-3', 'pl-2') : ''}`);
           b.type = 'button';
           b.append(icon(back ? 'ph-arrow-u-up-left' : 'ph-arrow-bend-down-right', 'self-start mt-1'));
           const lab = h('span', 'badge badge-neutral badge-sm gap-1', x.label || (back ? 'loop' : 'branch'));
@@ -791,16 +791,19 @@ document.addEventListener('alpine:init', () => {
   <header class="border-b border-base-300 px-4 py-2 grid gap-1">
     <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
       <i class="ph ph-flow-arrow text-xl"></i>
-      <h1 class="font-semibold text-lg leading-6 line-clamp-2 sm:line-clamp-1" x-text="F ? F.title : 'Flow'"></h1>
+      <div class="flex min-w-0 items-center gap-2">
+        <h1 class="font-semibold text-lg leading-6 line-clamp-2 sm:line-clamp-1" x-text="F ? F.title : 'Flow'"></h1>
+        <!-- Beside the title, so the first loop taken does not move the lane switch. -->
+        <span x-show="passes" class="badge badge-ghost shrink-0 gap-1"><i class="ph ph-arrow-u-up-left"></i><span class="tabular-nums" x-text="passes"></span></span>
+      </div>
       <span x-show="F" class="flex items-center gap-2 text-sm text-base-content/70 tabular-nums">
         <span class="inline-flex" data-at="flow-gloss" x-effect="if (F?.gloss && !$el.firstChild) $el.append(bookEl(F.gloss, document.body))"></span>
         <a x-show="F?.source?.path" :href="sourceHref" :data-peek="sourcePeek" target="_blank" rel="noopener" class="flex items-center text-lg hover:text-primary"
-           :aria-label="sourceTip" :data-title-tip="sourceTip"><i class="ph ph-file-text"></i></a>
+           :aria-label="sourceTip" :data-title-tip="sourceTip"><i class="ph ph-arrow-square-out"></i></a>
 <nav x-show="F && !cmp" aria-label="Lanes" class="join shrink-0">
       <button type="button" class="btn btn-xs join-item" :class="o === 'h' ? 'btn-neutral' : 'btn-ghost'" @click="setO('h')" aria-label="Lanes across"><i class="ph ph-rows text-sm"></i></button>
       <button type="button" class="btn btn-xs join-item" :class="o === 'v' ? 'btn-neutral' : 'btn-ghost'" @click="setO('v')" aria-label="Lanes down"><i class="ph ph-columns text-sm"></i></button>
     </nav>
-        <span x-show="passes" class="badge badge-ghost gap-1 min-w-[4ch]"><i class="ph ph-arrow-u-up-left"></i><span x-text="passes"></span></span>
         <!-- Not over both versions, merged or compared: the cards then number each version's steps, and this counts the merged list. -->
         <span x-show="!both && !cmp" class="min-w-[7ch] text-right" x-text="(cur + 1) + ' / ' + n"></span>
       </span>
@@ -810,7 +813,7 @@ document.addEventListener('alpine:init', () => {
         Changes <span class="tabular-nums opacity-70" x-text="changed"></span>
       </button>
       <button type="button" class="btn btn-xs rounded-full shrink-0 gap-1" :class="v === 'compare' ? 'btn-neutral' : 'btn-ghost'" @click="setV('compare')">
-        <i class="ph ph-rows"></i> Compare
+        <i class="ph ph-git-diff"></i> Compare
       </button>
       <template x-for="(x, k) in variants" :key="x.id">
         <button type="button" class="btn btn-xs rounded-full shrink-0 gap-1" :class="v === x.id ? 'btn-neutral' : 'btn-ghost'" @click="setV(x.id)">

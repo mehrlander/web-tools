@@ -23,11 +23,16 @@
   703 bills and named 109 times in home and 125 in fn-data.
 
   Built to skills/html-style: no stat cards (the header line carries the join
-  rate with its denominator), no page prose (the method sits in the info
-  dialog), full-viewport takeover, content at text-xl.
+  rate with its denominator), no page prose, full-viewport takeover, content at text-xl.
 
   Accent discipline: `accent` marks a chapter the reading repos also discuss,
   and means nothing else on the page.
+
+  Limits: a section rolls up to its chapter; the index keeps the ten heaviest
+  citers of each; session-law and bill citations are extracted but not indexed;
+  the mentions come from Markdown only, so a repo of PDF or XML reads low. Both
+  halves were read by regex, since a recognizer tried on 150 bills returned 2%
+  confirmable organization names.
 
   Both sources are private and token-gated; ?use= pins the lib chain. Each
   data read takes ?data= (both repos, as before), else the link's selection
@@ -130,9 +135,6 @@
     <div class="flex items-center gap-3 min-w-0">
       <h1 class="text-lg font-semibold shrink-0">Citations</h1>
       <span class="text-xs opacity-60 tabular truncate hidden sm:block" x-text="headline"></span>
-      <button class="btn btn-ghost btn-xs ml-auto shrink-0" @click="$refs.info.showModal()">
-        <i class="ph ph-info"></i>
-      </button>
     </div>
     <div class="flex items-center gap-2 mt-2">
       <div class="join shrink-0">
@@ -156,7 +158,8 @@
       <span x-text="error"></span> <button class="btn btn-sm" @click="load()">Try again</button></div>
 
     <div class="max-w-5xl" x-show="!loading && !error">
-      <table class="table table-sm">
+      <table class="table table-sm max-sm:[&_th]:px-1.5 max-sm:[&_td]:px-1.5">
+        <thead><tr><th>Chapter</th><th class="text-right">Bills citing it</th><th>In our Markdown</th></tr></thead>
         <!-- A body to each chapter, so that its bills open under it. -->
         <template x-for="r in rows.slice(0, limit)" :key="r.ch">
           <tbody class="border-b border-base-content/5">
@@ -166,25 +169,24 @@
                    :class="r.total && 'text-accent'"
                    :href="rcwUrl(r.ch)" target="_blank" x-text="r.ch"></a>
               </td>
-              <td class="text-xs opacity-40 tabular text-right w-28 whitespace-nowrap"
-                  x-text="`${n(r.bills)} bills`"></td>
+              <td class="text-right w-28">
+                <button class="btn btn-ghost btn-sm text-xl font-normal tabular" @click="open = open===r.ch ? null : r.ch"
+                        :aria-expanded="open===r.ch" :aria-label="`${open===r.ch ? 'Collapse' : 'Expand'} the bills citing ${r.ch}`">
+                  <span x-text="n(r.bills)"></span><i class="ph text-base" :class="open===r.ch ? 'ph-caret-up' : 'ph-caret-down'"></i></button>
+              </td>
               <td class="text-xl leading-8">
                 <template x-for="(count, repo) in r.readers" :key="repo">
-                  <span class="mr-4 whitespace-nowrap">
+                  <span class="inline-block mr-4 whitespace-nowrap">
                     <span x-text="label(repo)"></span>
                     <span class="text-xs opacity-40 tabular" x-text="count"></span>
                   </span>
                 </template>
                 <span class="opacity-20 text-xl" x-show="!r.total">—</span>
               </td>
-              <td class="text-right w-20">
-                <button class="btn btn-ghost btn-xs" @click="open = open===r.ch ? null : r.ch"
-                        x-text="open===r.ch ? 'hide' : 'bills'"></button>
-              </td>
             </tr>
             <template x-if="open === r.ch">
-              <tr><td colspan="4">
-                <div class="sticky left-0 w-fit mb-2 pl-4 border-l-2 border-accent">
+              <tr><td colspan="3">
+                <div class="sticky left-0 w-fit mb-2 pl-4 border-l-2" :class="r.total ? 'border-accent' : 'border-base-300'">
                   <div class="text-xs opacity-50 mb-1" x-text="`heaviest citers of ${r.ch}`"></div>
                   <template x-for="(count, bill) in r.topBills" :key="bill">
                     <div class="text-xl leading-8">
@@ -209,48 +211,6 @@
        :href="window.RepoAddress.github.blob(BILLS, BILLS_REF, BILLS_PATH)">index</a>
   </footer>
 
-  <dialog x-ref="info" class="modal">
-    <div class="modal-box max-w-2xl text-sm space-y-4">
-      <h3 class="text-lg font-semibold">Method</h3>
-      <div>
-        <p class="font-medium mb-1">Two halves, neither useful alone</p>
-        <p class="opacity-70"><strong>wa-bills</strong> holds which bills cite each RCW
-        chapter, extracted in six minutes by regex over the bill XML. <strong>The estate index</strong> holds
-        which repos discuss each chapter, harvested the same way from their prose.
-        A chapter in both is a thread you can pull.</p>
-      </div>
-      <div>
-        <p class="font-medium mb-1">Why it is sorted this way</p>
-        <p class="opacity-70">By how much the reading repos discuss a chapter, not by
-        how much the corpus cites it. Corpus volume answers a different question and
-        is dominated by procedural furniture: the heaviest-cited chapter is
-        <code>RCW 34.05</code>, the Administrative Procedure Act.</p>
-      </div>
-      <div>
-        <p class="font-medium mb-1">No model was involved</p>
-        <p class="opacity-70">A 150-bill probe measured the alternative: an entity
-        recognizer over bill bodies returns 2% confirmable organization names, headed
-        by <code>RCW</code> and <code>Sec</code>, roughly fourteen hours of model time
-        for a worse answer. The bill XML already tags its sponsors and numbers, and
-        regex reads its citations exactly.</p>
-      </div>
-      <div>
-        <p class="font-medium mb-1">Limits</p>
-        <ul class="list-disc ml-5 opacity-70 space-y-1">
-          <li>Sections roll up to their chapter, since the chapter is the unit the
-          reading repos name. Section-level detail is in the gitignored shards.</li>
-          <li>Ten heaviest citers per chapter are committed; the full
-          chapter-to-every-bill mapping is 15.8 MB and stays out.</li>
-          <li>Only RCW is aggregated. Session-law and bill-reference citations are
-          extracted but not indexed.</li>
-          <li>The reading-side counts come from markdown prose only, so a repo whose
-          material is PDF or XML is under-represented here.</li>
-        </ul>
-      </div>
-      <div class="modal-action"><form method="dialog"><button class="btn btn-sm">close</button></form></div>
-    </div>
-    <form method="dialog" class="modal-backdrop"><button>close</button></form>
-  </dialog>
 </div>
 </body>
 </html>

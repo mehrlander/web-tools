@@ -70,6 +70,13 @@ test('a commit that lands during the save does not stop it, and a refusal is sai
   assert.deepEqual([d.sent, d.failed, gh.writes.length], [true, '', 1]);
 });
 
+test('a step\'s button names the shortcut it runs or the site it opens', async () => {
+  await fresh();
+  const d = (await open(store())).data();
+  assert.deepEqual(['shortcuts://run-shortcut?name=Dump%20Named&input=text', 'shortcuts://', 'shortcuts://import-shortcut?name=X&url=u', 'https://github.com/a/b', 'odd'].map((u) => d.actionLabel(u)),
+    ['Run Dump Named', 'Run shortcut', 'Run shortcut', 'Open github.com', 'Open page']);
+});
+
 test('a picture stays with the step it was picked on', async () => {
   await fresh();
   const d = (await open(store())).data();

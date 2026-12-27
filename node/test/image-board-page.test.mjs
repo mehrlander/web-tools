@@ -128,3 +128,19 @@ test('the box that posts on a pull request says when its repository is public', 
     await until(() => label() === says, says);
   }
 });
+
+test('a pick in the row says that it is removed, and is marked with its tile', async () => {
+  window.localStorage.clear();
+  await open(store(), { hash: '#q=gem' });
+  (await tile('iconify a:one')).click();
+  await until(() => document.querySelector('#act [data-id]'), 'the row of picks');
+  const pick = () => document.querySelector('#act [data-id="iconify a:one"]');
+  assert.equal(pick().getAttribute('aria-label'), 'Remove one');
+  const over = (type) => document.querySelector('#grid [data-id="iconify a:one"]').dispatchEvent(new window.Event(type, { bubbles: true }));
+  over('pointerover');
+  assert.ok(pick().hasAttribute('data-same'));
+  over('pointerout');
+  assert.ok(!pick().hasAttribute('data-same'));
+  pick().click();
+  await until(() => !pick(), 'the pick to go');
+});

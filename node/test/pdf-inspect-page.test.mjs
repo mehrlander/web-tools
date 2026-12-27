@@ -23,11 +23,11 @@ function page({ hash = '', files = {}, kept = [], refused = false } = {}) {
   const Alpine = { data: (_, f) => { make = f; } };
   const document = { addEventListener: (_, f) => f(), getElementById: () => null };
   const location = { hash, search: '' };
-  new Function('window', 'document', 'Alpine', 'location', 'addEventListener', code)(window, document, Alpine, location, (n, f) => { heard[n] = f; });
+  const run = new Function('window', 'document', 'Alpine', 'location', 'addEventListener', code + '\nreturn (src, o = {}) => eval(`((${Object.keys(o)}) => { ${src} })`)(...Object.values(o));')(window, document, Alpine, location, (n, f) => { heard[n] = f; });
   const self = make();
   self.redraw = async () => {};
   self.loadSample = async () => { self.sample = true; };
-  return { self, heard, notes, store, location, window };
+  return { self, heard, notes, store, location, window, run };
 }
 const later = () => { let go; const wait = new Promise((r) => { go = r; }); return { wait, go }; };
 
@@ -69,17 +69,42 @@ test('an address the page cannot read is said, and the sample is for the bare pa
 
 test('a view kept before the kept ones are read joins them, and none is written over unread ones', async () => {
   const p = page({ kept: [{ name: 'one' }, { name: 'two' }] });
-  globalThis.prompt = () => 'three';
   p.self.flash = (m) => { p.said = m; };
+  p.self.naming = 'three';
   p.self.saveView();
+  assert.equal(p.self.naming, null);
   await new Promise((r) => setTimeout(r));
   assert.deepEqual(p.store.views.map((v) => v.name), ['one', 'two', 'three']);
   const q = page({ kept: [{ name: 'one' }], refused: true });
   q.self.flash = (m) => { q.said = m; };
+  q.self.naming = 'three';
   q.self.saveView();
   await new Promise((r) => setTimeout(r));
   assert.deepEqual(q.store.views.map((v) => v.name), ['one']);
   assert.equal(q.said, 'kept for this session only');
+});
+
+test('a table cell and its text on the page mark each other', async () => {
+  const p = page();
+  p.self.mark = (boxes) => { p.marked = boxes; };
+  const a = { str: 'a' }, b = { str: 'b' };
+  p.run(`S.table = { rows: [{ parts: [[{ items: [a] }], [{ items: [b] }]] }] }; S.projected = [{ source: a, str: 'a' }, { source: b, str: 'b' }]`, { a, b });
+  assert.equal(p.self.tableCell(b), '0,1');
+  p.self.markCell(0, 0);
+  assert.deepEqual([p.self.at, p.marked.map((m) => m.str)], ['0,0', ['a']]);
+  p.run(`S.table = { cells: [{ row: 2, col: 1, x1: 0, x2: 9, y1: 0, y2: 9 }] }; S.v = { box: (c) => c }`);
+  assert.equal(p.self.tableCell({ x1: 1, x2: 3, base: 4 }), '2,1');
+  p.self.markCell(2, 1);
+  assert.equal(p.marked[0].row, 2);
+  p.run(`S.items = []; window.pdf = { stream: { split: () => [] } }`);
+  p.self.splitOn = true;
+  p.self.readTable(1);
+  assert.equal(p.self.at, '', 'another reading leaves no cell marked');
+});
+
+test('a column\'s hue is no layer\'s, so one colour means one thing', () => {
+  const [hues, layers] = [page().run('return COLUMN_HUES'), page().run('return LAYERS')];
+  assert.deepEqual(hues.filter((h) => layers.some((l) => l.color === h)), []);
 });
 
 test('the browser keeps its own shortcuts', async () => {

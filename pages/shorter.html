@@ -58,7 +58,7 @@
     :root { --seam:#e5e7eb; }
     body { -webkit-font-smoothing:antialiased; }
 
-    .review { white-space:pre-wrap; word-break:break-word; line-height:2.05; font-size:1.05rem; }
+    .review { white-space:pre-wrap; word-break:break-word; line-height:2.05; }
 
     /* An edit span: the selected candidate for one changed region. Default
        tone is "accept" (the shorter reading), so a clean skim reads as the
@@ -174,7 +174,7 @@
         <div class="flex items-center gap-2 text-sm">
           <span class="tabular-nums text-base-content/60" x-text="baseWords"></span>
           <i class="ph ph-arrow-right text-xs text-base-content/40"></i>
-          <span class="tabular-nums font-semibold" x-text="curWords"></span>
+          <span class="tabular-nums font-semibold text-right" :style="`min-width:${String(baseWords).length}ch`" x-text="curWords"></span>
           <span class="text-base-content/50">words</span>
           <span class="badge badge-sm" :class="reductionPct>=0 ? 'badge-success badge-outline' : 'badge-error badge-outline'"
                 x-text="(reductionPct>=0?'−':'+')+Math.abs(reductionPct)+'%'"></span>
@@ -184,7 +184,7 @@
           <button class="btn btn-ghost btn-xs gap-1 max-sm:order-1" @click="acceptAll()"><i class="ph ph-check-fat"></i> Accept all</button>
           <button class="btn btn-ghost btn-xs gap-1" @click="rejectAll()"><i class="ph ph-arrow-counter-clockwise"></i> Restore original</button>
           <button class="btn btn-primary btn-xs gap-1 max-sm:order-2 max-sm:ml-auto" @click="copyResult()">
-            <i class="ph" :class="{ yes: 'ph-check', no: 'ph-warning' }[copied] || 'ph-copy'"></i> <span x-text="{ yes: 'Copied', no: 'Not copied' }[copied] || 'Copy result'"></span>
+            <i class="ph" :class="{ yes: 'ph-check', no: 'ph-warning' }[copied] || 'ph-copy'"></i> <span class="min-w-14 text-left" x-text="{ yes: 'Copied', no: 'Not copied' }[copied] || 'Copy result'"></span>
           </button>
         </div>
       </div>
@@ -198,6 +198,8 @@
         <span class="flex items-center gap-1"><span class="inline-block h-3 w-3 rounded-sm" style="background:#dcfce7;box-shadow:inset 0 -1px 0 #86efac"></span> accepted (shorter)</span>
         <span class="flex items-center gap-1"><span class="inline-block h-3 w-3 rounded-sm" style="background:#f1f5f9;box-shadow:inset 0 -1px 0 #cbd5e1"></span> original kept</span>
         <span class="flex items-center gap-1"><span class="inline-block h-3 w-3 rounded-sm" style="background:#ede9fe;box-shadow:inset 0 -1px 0 #c4b5fd"></span> rewritten</span>
+        <button type="button" @click="cuts = !cuts" :aria-pressed="String(cuts)" class="flex cursor-pointer items-center gap-1 hover:text-primary max-sm:min-h-10">
+          <i class="ph text-base" :class="cuts ? 'ph-check-square' : 'ph-square'"></i><del class="decoration-1">words cut</del></button>
       </div>
 
       <!-- The assembled document, inline and interactive. NOTE: the container
@@ -206,8 +208,8 @@
            literally. The x-for below is therefore written on a single line
            with no incidental whitespace; the only whitespace in the flow is
            the segment text itself. -->
-      <article class="review rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
-        ><template x-for="seg in segments" :key="seg.id"><span class="seg" :class="segClass(seg) + (activeId===seg.id ? ' seg-active' : '')" @click="(seg.kind==='edit' || seg.text.trim()) && openPop(seg, $event)"><template x-if="!isEmpty(seg)"><span x-text="selectedText(seg)"></span></template><template x-if="isEmpty(seg)"><span class="seg-empty"><i class="ph ph-dots-three-outline"></i></span></template><template x-if="seg.busy"><span class="loading loading-dots loading-xs align-middle text-primary"></span></template></span></template></article>
+      <article class="review text-xl rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
+        ><template x-for="seg in segments" :key="seg.id"><span class="seg" :class="segClass(seg) + (activeId===seg.id ? ' seg-active' : '')" @click="(seg.kind==='edit' || seg.text.trim()) && openPop(seg, $event)"><template x-if="cutWords(seg)"><del class="text-base-content/50 decoration-1" x-text="cutWords(seg)"></del></template><template x-if="!isEmpty(seg)"><span x-text="selectedText(seg)"></span></template><template x-if="isEmpty(seg) && !cutWords(seg)"><span class="seg-empty"><i class="ph ph-dots-three-outline"></i></span></template><template x-if="seg.busy"><span class="loading loading-dots loading-xs align-middle text-primary"></span></template></span></template></article>
     </div>
   </template>
 
@@ -233,7 +235,7 @@
                 <span class="badge badge-xs" :class="toneBadge(opt.tone)" x-text="opt.label"></span>
                 <span class="text-xs tabular-nums text-base-content/70" x-text="w(opt.text)+' words'"></span>
               </div>
-              <div class="mt-1 text-[1.05rem] leading-7 whitespace-pre-wrap"
+              <div class="mt-1 text-xl leading-8 whitespace-pre-wrap"
                    :class="opt.text.trim() ? '' : 'italic text-base-content/60'"
                    x-text="opt.text.trim() || 'Nothing'"></div>
             </button>
@@ -288,6 +290,7 @@ function shorter() {
     diffError: '',
     draftError: '',
     cut: 0,            // paragraphs whose draft ran into its cap, which keep the original
+    cuts: true,        // whether the words each choice takes out stand struck beside it
     built: null,       // the two texts the review on hand was built from
     // popover
     activeId: null,
@@ -525,10 +528,13 @@ function shorter() {
     // ── rendering the segments ───────────────────────────────────────
     selOpt(seg) { return seg.options ? seg.options.find(o => o.id === seg.selected) : null; },
     selectedText(seg) { return seg.kind === 'equal' ? seg.text : (this.selOpt(seg)?.text ?? ''); },
+    // The original words of a span that something else now stands in for.
+    cutWords(seg) { return this.cuts && seg.kind === 'edit' && seg.selected !== 'original' && seg.original.trim() ? seg.original : ''; },
     isEmpty(seg) { return seg.kind === 'edit' && this.selectedText(seg) === ''; },
     segClass(seg) {
       if (seg.kind === 'equal') return 'seg-equal';
-      if (this.isEmpty(seg)) return 'seg-edit seg-empty';
+      // A removal wears its tint while its words stand struck in it.
+      if (this.isEmpty(seg) && !this.cutWords(seg)) return 'seg-edit seg-empty';
       const t = this.selOpt(seg)?.tone;
       return 'seg-edit ' + (t === 'accept' ? 'seg-accept' : t === 'custom' ? 'seg-custom' : 'seg-reject');
     },

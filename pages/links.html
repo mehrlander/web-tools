@@ -77,6 +77,7 @@
 <script type="module">
   await import('https://mehrlander.github.io/web-tools/lib/entry.js');
   await gh.load('gh-store.js');
+  await gh.load('kits/guide-render.js');   // an area's notes
 
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const byId = (l) => new Map(l.map((x) => [x.id, x])), ids = (l) => l.map((x) => x.id);
@@ -152,10 +153,10 @@
       framed: window.self !== window.top,
 
       KIND: {
-        link:    { icon: 'ph-arrow-up-right',  label: 'link' },
-        action:  { icon: 'ph-lightning',       label: 'action' },
-        repo:    { icon: 'ph-folder-simple',   label: 'repo' },
-        snippet: { icon: 'ph-copy',  label: 'snippet' },
+        link:    { icon: 'ph-arrow-square-out' },
+        action:  { icon: 'ph-lightning' },
+        repo:    { icon: 'ph-folder-simple' },
+        snippet: { icon: 'ph-copy' },
       },
 
       async init() {
@@ -282,6 +283,8 @@
         if (this.open === a.id) { this.open = null; return; }
         this.open = a.id;
         const had = this.dossiers[a.dossier];
+        window.GuideRender.needMarked().then(() => { window.GuideRender.ensureStyle(); this.drawn = true; },
+          (e) => window.__note?.(e, { where: 'pages/links.html', why: 'An area\'s notes are shown as plain text' }));
         if (!had || had.error) await this.readDossier(a.dossier);
       },
       async readDossier(path) {
@@ -348,28 +351,16 @@
         }
       },
 
-      // ── markdown-lite, enough for a dossier ──────────────────────────────
-      // Classes are baked into the output rather than applied by a descendant
-      // rule, since x-html injects this markup and a utility cannot reach it.
+      hot: '',                    // the entry under the pointer, marked in the rail and in its area alike
+
+      // An area's notes, drawn as the house draws Markdown, and as they are
+      // written until the parser is here or where it does not load.
+      drawn: false,
+      // Their first heading is the area's name, which stands over them. A link
+      // keeps its address and opens beside the board, never over it.
       render(md) {
-        if (!md) return '';
-        // Escaped first, and a link keeps its address only on a web or mail scheme.
-        const link = (m, label, url) => {
-          const a = Object.assign(document.createElement('a'), { href: url });
-          return /^(https?|mailto):$/.test(a.protocol)
-            ? `<a href="${url}" target="_blank" rel="noopener" class="text-primary underline underline-offset-2 decoration-1">${label}</a>` : label;
-        };
-        const inline = s => window.esc(s)
-          .replace(/\[([^\]]+)\]\(([^)]+)\)/g, link)
-          .replace(/`([^`]+)`/g, '<code class="font-mono text-[.85em] opacity-70">$1</code>')
-          .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
-        return md.split('\n').map(l => {
-          if (/^#\s/.test(l))     return '';
-          if (/^##\s/.test(l))    return `<h3 class="text-[10.5px] font-semibold uppercase tracking-[.085em] mt-5 first:mt-0 mb-1 text-[var(--a)]">${inline(l.slice(3))}</h3>`;
-          if (/^#{3,}\s/.test(l)) return `<h4 class="font-medium opacity-70 mt-3">${inline(l.replace(/^#+\s/, ''))}</h4>`;
-          if (/^[-*]\s/.test(l))  return `<div class="pl-4 -indent-4">${inline(l.slice(2))}</div>`;
-          return l.trim() ? `<p class="my-1.5">${inline(l)}</p>` : '';
-        }).join('');
+        md = String(md || '').replace(/^\s*#\s.*\n*/, '');
+        return this.drawn ? window.GuideRender.render(md, { resolve: () => null }).html : `<div class="whitespace-pre-wrap">${window.esc(md)}</div>`;
       },
     }));
   });
@@ -378,7 +369,7 @@
 </script>
 </head>
 
-<body class="bg-base-100 min-h-screen text-base-content">
+<body class="bg-base-100 min-h-dvh text-base-content">
 
 <div x-data="links" x-cloak class="max-w-[78rem] mx-auto px-5 sm:px-7"
      :class="framed ? 'py-4' : 'py-7 sm:py-9'"
@@ -407,15 +398,15 @@
       <!-- One line on a phone, swiped sideways, since its rows repeat in the areas below. -->
       <div class="flex gap-x-7 gap-y-2 py-3 max-sm:overflow-x-auto max-sm:-mx-5 max-sm:px-5 max-sm:gap-x-5 max-sm:py-1 sm:flex-wrap">
         <template x-for="it in rail" :key="it.id">
-          <div class="flex shrink-0 items-center gap-2 whitespace-nowrap max-sm:min-h-11" :data-title-tip="it.note || ''" :style="`--a:${it.accent || 'currentColor'}`">
+          <div class="flex shrink-0 items-center gap-2 whitespace-nowrap max-sm:min-h-11" @mouseenter="hot = it.id" @mouseleave="hot = ''" :style="`--a:${it.accent || 'currentColor'}`">
             <a :href="href(it)" target="_blank" rel="noopener" class="group relative flex items-center gap-1.5">
-              <button x-show="it.kind === 'snippet'" @click="copy(it)" class="absolute inset-0" :aria-label="it.title"></button>
+              <button x-show="it.kind === 'snippet'" @click="copy(it)" class="absolute inset-0 cursor-pointer" :aria-label="it.title"></button>
               <i class="text-[15px] text-[var(--a)]" :class="[copied === it.id ? 'ph-check' : it.glyph, it.kind === 'action' ? 'ph-fill' : 'ph']"></i>
-              <span class="text-[14px] font-medium tracking-tight group-hover:underline underline-offset-2" x-text="it.title"></span>
+              <span class="text-sm font-medium tracking-tight group-hover:underline underline-offset-2 decoration-1" :class="hot === it.id && 'underline'" x-text="it.title"></span>
               <span x-show="copied === '-' + it.id" class="text-xs text-error" role="status">Not copied</span>
             </a>
             <template x-for="(d, di) in (it.doors || [])" :key="d.url">
-              <span class="flex items-baseline text-[12.5px]">
+              <span class="flex items-baseline text-sm">
                 <span x-show="di > 0" class="opacity-25 mr-1.5">·</span>
                 <a :href="d.url" target="_blank" rel="noopener"
                    class="text-[var(--a)] hover:underline underline-offset-2 max-sm:py-3"
@@ -455,9 +446,9 @@
               </template>
               <div class="grow"></div>
               <button x-show="a.dossier"
-                      class="text-[10.5px] font-semibold uppercase tracking-[.085em] text-[var(--a)] hover:underline"
+                      class="text-[10.5px] font-semibold uppercase tracking-[.085em] text-[var(--a)] hover:underline cursor-pointer"
                       @click="toggleDossier(a)" x-text="open===a.id ? 'hide' : 'notes'"></button>
-              <button x-show="editing" class="text-[11px] text-error opacity-60 hover:opacity-100"
+              <button x-show="editing" class="cursor-pointer text-[11px] text-error opacity-60 hover:opacity-100"
                       @click="removeArea(a)">remove</button>
             </div>
             <div class="h-0.5 mt-1.5 mb-3 bg-[color-mix(in_oklch,var(--a)_80%,transparent)]"></div>
@@ -473,19 +464,19 @@
                   <template x-for="it in g.items" :key="it.id">
                     <!-- Inline flow, not a flex row: a long qualifier wraps and
                          hangs under the title instead of truncating. -->
-                    <div class="group relative pl-[18px] pr-4 py-[1px] max-sm:py-2.5 text-[13.5px] leading-[1.45]"
-                         :data-title-tip="it.note || ''" data-part="item">
+                    <div class="group relative pl-[18px] pr-4 py-[1px] max-sm:py-2.5 text-sm"
+                         @mouseenter="hot = it.id" @mouseleave="hot = ''" data-part="item">
 
                       <a x-show="href(it)" :href="href(it)" target="_blank" rel="noopener"
                          class="absolute -inset-x-1.5 inset-y-0" :aria-label="it.title"></a>
                       <button x-show="!href(it) && it.kind === 'snippet'" @click="copy(it)"
-                              class="absolute -inset-x-1.5 inset-y-0" :aria-label="it.title"></button>
+                              class="absolute -inset-x-1.5 inset-y-0 cursor-pointer" :aria-label="it.title"></button>
 
                       <i class="absolute left-0 top-[4px] max-sm:top-[13px] text-[11px] w-3.5 text-[var(--a)] opacity-45 group-hover:opacity-90 transition-opacity"
                          :class="[it.kind === 'snippet' && copied === it.id ? 'ph-check' : icon(it, a), it.kind === 'action' ? 'ph-fill' : 'ph']" data-part="meta"></i>
 
-                      <span :class="{ 'font-mono text-[12px]': it.kind === 'repo',
-                                      'text-primary group-hover:underline underline-offset-2': !!href(it),
+                      <span :class="{ 'text-primary group-hover:underline underline-offset-2': !!href(it),
+                                      'underline': hot === it.id && linkable(it),
                                       'font-medium': !linkable(it),
                                       'group-hover:text-primary': it.kind === 'snippet' }"
                             x-text="it.title" data-part="title"></span>
@@ -493,11 +484,13 @@
                             role="status" x-text="copied === it.id ? 'Copied' : 'Not copied'"></span>
 
                       <template x-for="d in (it.doors || [])" :key="d.url">
-                        <span class="text-[12px]"><span class="opacity-25 mx-1 max-sm:hidden">·</span><a
+                        <span><span class="opacity-25 mx-1 max-sm:hidden">·</span><a
                           :href="d.url" target="_blank" rel="noopener"
                           class="relative text-[var(--a)] hover:underline underline-offset-2 max-sm:-my-2.5 max-sm:inline-block max-sm:px-2.5 max-sm:py-2.5"
                           x-text="d.label" data-part="links"></a></span>
                       </template>
+
+                      <span x-show="it.note" class="opacity-60" x-text="it.note" data-part="meta"></span>
 
                       <!-- Anchored to the first line's right edge rather than
                            flowed, so a wrapped qualifier does not push it onto
@@ -520,7 +513,7 @@
                   <div class="flex flex-col gap-1.5 grow min-w-0 max-sm:grid max-sm:grid-cols-2 max-sm:basis-[80%]">
                     <select class="select select-xs select-bordered w-24 max-sm:w-full" x-model="it.kind">
                       <template x-for="(v, k) in KIND" :key="k">
-                        <option :value="k" x-text="v.label"></option>
+                        <option :value="k" x-text="k"></option>
                       </template>
                     </select>
                     <input class="input input-xs input-bordered w-full max-sm:order-3" x-model="it.group" placeholder="group">
@@ -530,15 +523,15 @@
                     <input class="input input-xs input-bordered w-full max-sm:order-3" x-model="it.note" placeholder="note">
                   </div>
                   <div class="contents max-sm:flex max-sm:w-full max-sm:gap-1 max-sm:text-xs max-sm:[&>button]:min-h-10 max-sm:[&>button]:px-2 max-sm:[&>button]:inline-flex max-sm:[&>button]:items-center max-sm:[&>button]:gap-1">
-                    <button class="px-1" :class="it.rail ? 'text-[var(--a)]' : 'opacity-25 max-sm:opacity-60'" aria-label="Pin to the top" :aria-pressed="!!it.rail" @click="it.rail = !it.rail">
+                    <button class="cursor-pointer px-1" :class="it.rail ? 'text-[var(--a)]' : 'opacity-25 max-sm:opacity-60'" aria-label="Pin to the top" :aria-pressed="!!it.rail" @click="it.rail = !it.rail">
                       <i class="ph-push-pin text-xs" :class="it.rail ? 'ph-fill' : 'ph'"></i><span class="sm:hidden">Pin</span>
                     </button>
-                    <button class="px-0.5 opacity-35 max-sm:opacity-60 hover:opacity-100" aria-label="Move up" @click="move(a, it, -1)"><i class="ph ph-caret-up text-xs"></i><span class="sm:hidden">Up</span></button>
-                    <button class="px-0.5 opacity-35 max-sm:opacity-60 hover:opacity-100" aria-label="Move down" @click="move(a, it, 1)"><i class="ph ph-caret-down text-xs"></i><span class="sm:hidden">Down</span></button>
-                    <button class="px-1 opacity-30 max-sm:opacity-60 hover:opacity-100" aria-label="Add a door" @click="addDoor(it)" data-title-tip="Add a door">
+                    <button class="cursor-pointer px-0.5 opacity-35 max-sm:opacity-60 hover:opacity-100" aria-label="Move up" @click="move(a, it, -1)"><i class="ph ph-caret-up text-xs"></i><span class="sm:hidden">Up</span></button>
+                    <button class="cursor-pointer px-0.5 opacity-35 max-sm:opacity-60 hover:opacity-100" aria-label="Move down" @click="move(a, it, 1)"><i class="ph ph-caret-down text-xs"></i><span class="sm:hidden">Down</span></button>
+                    <button class="cursor-pointer px-1 opacity-30 max-sm:opacity-60 hover:opacity-100" aria-label="Add a door" @click="addDoor(it)" data-title-tip="Add a door">
                       <i class="ph ph-door-open text-xs"></i><span class="sm:hidden">Add door</span>
                     </button>
-                    <button class="px-1 text-error opacity-60 max-sm:opacity-100 hover:opacity-100 max-sm:ml-auto" aria-label="Delete the entry" @click="remove(a, it)"><i class="ph ph-trash text-xs"></i><span class="sm:hidden">Delete</span></button>
+                    <button class="cursor-pointer px-1 text-error opacity-60 max-sm:opacity-100 hover:opacity-100 max-sm:ml-auto" aria-label="Delete the entry" @click="remove(a, it)"><i class="ph ph-trash text-xs"></i><span class="sm:hidden">Delete</span></button>
                   </div>
                 </div>
 
@@ -548,19 +541,19 @@
                       <i class="ph ph-arrow-elbow-down-right text-xs shrink-0 opacity-25"></i>
                       <input class="input input-xs input-bordered w-24 max-sm:w-20 shrink-0" x-model="d.label" placeholder="door">
                       <input class="input input-xs input-bordered grow min-w-0 font-mono text-[11px]" x-model="d.url" placeholder="url">
-                      <button class="px-1 max-sm:min-h-10 max-sm:min-w-10 text-error opacity-60 hover:opacity-100" aria-label="Delete the door" @click="removeDoor(it, d)"><i class="ph ph-trash text-xs"></i></button>
+                      <button class="cursor-pointer px-1 max-sm:min-h-10 max-sm:min-w-10 text-error opacity-60 hover:opacity-100" aria-label="Delete the door" @click="removeDoor(it, d)"><i class="ph ph-trash text-xs"></i></button>
                     </div>
                   </template>
                 </div>
                </div>
               </template>
-              <button class="text-[12px] opacity-40 hover:opacity-100 pl-6 pt-1" @click="add(a)">+ entry</button>
+              <button class="cursor-pointer text-[12px] opacity-40 hover:opacity-100 pl-6 pt-1" @click="add(a)">+ entry</button>
             </div>
           </section>
         </template>
 
         <div x-show="editing">
-          <button class="text-[12px] opacity-40 hover:opacity-100" @click="addArea()">+ area</button>
+          <button class="cursor-pointer text-[12px] opacity-40 hover:opacity-100" @click="addArea()">+ area</button>
         </div>
       </div>
 
@@ -572,7 +565,7 @@
             <h2 class="font-semibold text-[15px] tracking-tight" x-text="openArea.label"></h2>
             <span class="text-[10.5px] font-semibold uppercase tracking-[.085em] opacity-30">notes</span>
             <div class="grow"></div>
-            <button class="text-[13px] opacity-35 hover:opacity-100" @click="open = null">close</button>
+            <button class="cursor-pointer text-[13px] opacity-35 hover:opacity-100" @click="open = null">close</button>
           </div>
           <div class="h-0.5 mt-1.5 mb-4 bg-[color-mix(in_oklch,var(--a)_80%,transparent)]"></div>
 
@@ -585,7 +578,7 @@
           </template>
           <template x-if="dossiers[openArea.dossier] && !dossiers[openArea.dossier].loading && !dossiers[openArea.dossier].error">
             <div>
-              <div x-show="!editing" class="font-serif text-[15px] leading-relaxed"
+              <div x-show="!editing" class="guide-body !text-base"
                    x-html="render(dossiers[openArea.dossier].text)"></div>
               <textarea x-show="editing" x-model="dossiers[openArea.dossier].text" rows="12"
                         class="textarea textarea-bordered w-full font-mono text-xs leading-relaxed"></textarea>
@@ -600,9 +593,9 @@
         <p x-show="commitError" role="alert" class="text-sm text-error mb-2" x-text="commitError"></p>
         <div class="flex items-center gap-4">
           <code class="font-mono text-[11px] opacity-35 grow truncate" x-text="`${REPO} @ ${DATA_REF}`"></code>
-          <button class="text-sm" :class="discarding ? 'text-error font-medium' : 'opacity-60 hover:opacity-100'" @click="discard()" :disabled="committing"
+          <button class="cursor-pointer text-sm" :class="discarding ? 'text-error font-medium' : 'opacity-60 hover:opacity-100'" @click="discard()" :disabled="committing"
                   x-text="discarding ? 'discard all edits?' : 'discard'"></button>
-          <button class="text-sm font-medium" @click="commit()" :disabled="committing">
+          <button class="cursor-pointer text-sm font-medium" @click="commit()" :disabled="committing">
             <span x-show="!committing">commit</span>
             <span x-show="committing" class="loading loading-spinner loading-xs"></span>
           </button>

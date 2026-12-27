@@ -27,3 +27,10 @@ test('another call opens in the same tab, and the words typed in the first are k
   await until(() => p.shows('Ship it now?'), 'and the form still draws');
   assert.equal(p.data().src, at('one'));
 });
+
+test('with no address the page takes one, a whole link included', async () => {
+  const p = await openPage(window, 'user-call.html', { gh, hash: '', needs: ['kits/user-calls.js', 'alpineComponents/user-call-form.js'] });
+  p.data().srcInput = 'https://mehrlander.github.io/web-tools/pages/user-call.html#src=' + at('two');
+  p.data().open();
+  await until(() => p.data().src === at('two'), 'the call');
+});

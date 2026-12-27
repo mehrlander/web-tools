@@ -14,7 +14,7 @@ let deck = null;
 const open = (gh) => {
   deck = null;
   window.Annotate = { items: [], disable() {}, _addressText: () => '' };
-  window.fileDeck = { open: (o) => (deck = { ...o, setSubheader(el) { this.sub = el; } }) };
+  window.fileDeck = { open: (o) => (deck = { ...o, setSubheader(el) { this.sub = el; }, get deck() { return { onSlide: (cb) => { this.turn = cb; } }; } }) };
   return openPage(window, 'approve.html', { gh, hash: HASH, needs: ['kits/repo-address.js'], loads: Object.fromEntries(['swipe-deck', 'subject-channel', 'file-deck', 'cm6-merge', 'annotate'].map((k) => ['kits/' + k + '.js', null]).concat([['alpineComponents/file-review.js', null]])) });
 };
 const store = (files = {}) => fakeGH({ files: { [AT]: REQUEST, ...files } });
@@ -75,4 +75,12 @@ test('a request that could not be read says why and is read again, and one with 
   await p.tap('Try again');
   await until(() => deck, 'the deck');
   await (await open(store({ [AT]: { ...REQUEST, items: [] } }))).says('This request lists no files.');
+});
+
+test('a deck closed on a later file opens again on it', async () => {
+  await open(store({ [AT]: { ...REQUEST, items: [{ title: 'docs/a.md' }, { title: 'docs/b.md' }] } }));
+  await until(() => deck?.turn, 'the deck');
+  deck.turn(1);
+  deck.onClose();
+  await until(() => deck.start === 1, 'the second file');
 });
