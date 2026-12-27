@@ -17,60 +17,88 @@
   //   #q=gem,crystal    searches         &src=icons|commons  Iconify or Wikimedia Commons
   //   &sets=game-icons  Iconify sets     &color=d97706       tint for one-colour icons
   //   &title=Surfacing  the board's name &group=medium       how far near-alike icons fold
-  const ref = new URLSearchParams(location.search).get('use');
-  if (ref) {
-    if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
-    const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
-    if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
-    const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
-    try { await import(url); } finally { URL.revokeObjectURL(url); }
-  } else {
-    await import('../dist/web-tools.js');
+  try {
+    const q = new URLSearchParams(location.search);
+    const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
+    if (ref) {
+      if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
+      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
+      if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
+      const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
+      try { await import(url); } finally { URL.revokeObjectURL(url); }
+    } else {
+      await import('../dist/web-tools.js');
+    }
+    await gh.load('kits/repo-address.js');
+    await gh.load('kits/call-answer.js');
+    await gh.load('kits/title-tip.js');
+  } catch (e) {
+    document.body.innerHTML = '<p role="alert" class="m-4 text-base text-error"></p>';
+    document.body.firstChild.textContent = 'This page could not start: ' + (e?.message || e);
+    throw e;
   }
-  await gh.load('kits/repo-address.js');
-  await gh.load('kits/call-answer.js');
-  await gh.load('kits/title-tip.js');
+  const noted = (e, why) => window.__note?.(e, { where: 'pages/image-board.html', why });
   const P = new URLSearchParams(location.hash.slice(1) || location.search.slice(1));
   const S = {
     title: P.get('title') || 'Image board',
     src: P.get('src') === 'commons' ? 'commons' : 'icons',
     color: (P.get('color') || '').replace(/[^0-9a-f]/gi, ''),
-    queries: (P.get('q') || 'gem,crystal,pickaxe').split(',').map(s => s.trim()).filter(Boolean),
+    queries: (P.get('user-call') ? '' : P.get('q') || 'gem,crystal,pickaxe').split(',').map(s => s.trim()).filter(Boolean),
     sets: (P.get('sets') || '').split(',').map(s => s.trim()).filter(Boolean),
     group: ['off', 'tight', 'medium', 'loose'].includes(P.get('group')) ? P.get('group') : 'medium',
     results: {}, full: {}, limit: {}, more: {}, shapes: {}, open: {}, level: {}, picks: [], copied: '',
-    call: null, at: null, err: '', sent: null, sending: false, note: '', post: true,
+    call: null, at: null, err: '', sent: null, seen: undefined, sending: false, note: '', post: true,
   };
 
-  // The latest answer already sent comes back as the starting picks.
-  const callAt = P.get('user-call') ? window.RepoAddress?.parse(P.get('user-call')) : null;
-  if (P.get('user-call') && !callAt) S.err = 'Not a call address: ' + P.get('user-call');
-  if (callAt) {
+  const asked = P.get('user-call');
+  // The latest answer already sent, and how many the log holds.
+  async function readAnswers(g) {
+    const lines = window.CallAnswer.jsonl((await window.GH.found(g.get(S.at.answers, window.GH.FRESH)))?.text);
+    S.seen = lines.length;
+    S.sent = lines.at(-1) || null;
+  }
+  async function readCall() {
+    const callAt = window.RepoAddress.parse(asked);
+    if (!callAt) { S.err = 'Not a call address: ' + asked; return; }
+    const g = new window.GH({ token: window.TOKEN, repo: callAt.repo, ref: callAt.ref });
     try {
-      const g = new window.GH({ token: window.TOKEN, repo: callAt.repo, ref: callAt.ref });
       S.call = JSON.parse((await g.get(callAt.path, window.GH.FRESH)).text);
-      S.at = { ...callAt, answers: callAt.path.replace(/\.json$/, '.answers.jsonl') };
-      const b = S.call.board || {};
-      S.title = S.call.question || S.title;
-      S.src = b.src === 'commons' ? 'commons' : 'icons';
-      S.color = String(b.color || '').replace(/[^0-9a-f]/gi, '');
-      S.queries = (b.q || []).map(x => String(x).trim()).filter(Boolean);
-      S.sets = b.sets || [];
-      S.group = ['off', 'tight', 'medium', 'loose'].includes(b.group) ? b.group : 'medium';
-      try {
-        const lines = (await g.get(S.at.answers, window.GH.FRESH)).text.split('\n').filter(l => l.trim());
-        const last = lines.length ? JSON.parse(lines[lines.length - 1]) : null;
-        if (last) { S.sent = last; S.picks = (last.picks || []).map(x => ({ id: x.id, href: x.href, img: '' })); S.note = last.note || ''; }
-      } catch (e) { if (e?.status !== 404) S.err = 'Could not read the answers: ' + (e?.message || e); }
-    } catch (e) { S.err = 'Could not read the call: ' + (e?.message || e) + (window.TOKEN ? '' : '. It needs your GitHub token.'); }
+    } catch (e) {
+      S.err = 'The call could not be read: ' + window.GH.why(e) + (window.GH.token() ? '' : '. It needs your GitHub token.');
+      return noted(e, 'The call is not shown');
+    }
+    S.at = { ...callAt, answers: callAt.path.replace(/\.json$/, '.answers.jsonl') };
+    const b = S.call.board || {};
+    S.title = S.call.question || S.title;
+    S.src = b.src === 'commons' ? 'commons' : 'icons';
+    S.color = String(b.color || '').replace(/[^0-9a-f]/gi, '');
+    S.queries = (b.q || []).map(x => String(x).trim()).filter(Boolean);
+    S.sets = b.sets || [];
+    S.group = ['off', 'tight', 'medium', 'loose'].includes(b.group) ? b.group : 'medium';
+    try { await readAnswers(g); }
+    catch (e) {
+      S.err = 'Whether this call has an answer could not be read: ' + window.GH.why(e);
+      noted(e, 'The answers already given are not shown');
+    }
+    S.picks = (S.sent?.picks || []).map(x => ({ id: x.id, href: x.href, img: '' })); S.note = S.sent?.note || '';
   }
   const CUT = { off: 0, tight: 0.12, medium: 0.22, loose: 0.32 };
   // Fewer dots, broader groups: nine for every icon, one for the loosest fold.
   const LEVELS = [['off', 'ph-dots-nine', 'all'], ['tight', 'ph-dots-six', 'tight'], ['medium', 'ph-dots-three', 'medium'], ['loose', 'ph-dot', 'loose']];
   const levelOf = q => S.level[q] || S.group;
-  const KEY = 'image-board:' + (P.get('user-call') || S.title + ':' + S.queries.join(','));
-  if (!S.sent) try { S.picks = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch {}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S.picks)); } catch {} };
+  // The picks and the note not sent yet, kept on this device over a reload. An
+  // entry of before 2026-12-27 is the list of picks alone.
+  const KEY = 'image-board:' + (asked || S.title + ':' + S.queries.join(','));
+  const save = () => {
+    try { if (sentNow() || !S.picks.length && !S.note.trim()) localStorage.removeItem(KEY); else localStorage.setItem(KEY, JSON.stringify({ picks: S.picks, note: S.note })); }
+    catch (e) { noted(e, 'The picks are not kept over a reload'); }
+  };
+  const restore = () => {
+    let was = null;
+    try { was = JSON.parse(localStorage.getItem(KEY)); } catch {}
+    if (Array.isArray(was) && (was.length || !S.sent)) S.picks = was;
+    else if (was?.picks) ({ picks: S.picks, note: S.note } = was);
+  };
   const esc = window.esc;
 
   // Each source answers a search with items { id, img, label, href, from },
@@ -92,9 +120,9 @@
       const bySet = {};
       for (const [set, name] of ids) (bySet[set] ||= []).push(name);
       const ink = '#' + (S.color || '374151');
-      const svgs = {};
+      const svgs = {}, unread = [];
       await Promise.all(Object.entries(bySet).map(async ([set, names]) => {
-        const d = await fetch(`https://api.iconify.design/${set}.json?icons=${names.join(',')}`).then(r => r.json()).catch(() => null);
+        const d = await fetch(`https://api.iconify.design/${set}.json?icons=${names.join(',')}`).then(json).catch(e => { noted(e, 'The icons of a set are left out'); unread.push(set); });
         for (const name of names) {
           let ic = d?.icons?.[name], al = d?.aliases?.[name];
           if (!ic && al) ic = { ...d.icons?.[al.parent], ...al };
@@ -103,9 +131,9 @@
           svgs[set + ':' + name] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${ic.left || 0} ${ic.top || 0} ${w} ${h}">${ic.body.replaceAll('currentColor', ink)}</svg>`;
         }
       }));
-      return ids.filter(([set, name]) => svgs[set + ':' + name]).map(([set, name]) => ({
+      return Object.assign(ids.filter(([set, name]) => svgs[set + ':' + name]).map(([set, name]) => ({
         id: 'iconify ' + set + ':' + name, label: name, from: set, href: `https://icon-sets.iconify.design/${set}/${name}/`,
-        img: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgs[set + ':' + name]) }));
+        img: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgs[set + ':' + name]) })), { unread });
     },
     async commons(q, n) {
       const pages = [];
@@ -180,8 +208,11 @@
     S.results[q] = had; render();
     let got;
     for (let attempt = 0; attempt < 2; attempt++) {
-      try { got = await SOURCES[src](q, S.limit[q]); break; }
-      catch (e) { got = { err: String(e.message || e) }; await new Promise(r => setTimeout(r, 1500)); }
+      try { got = await window.GH.job('Image board: search', () => SOURCES[src](q, S.limit[q])); break; }
+      catch (e) {
+        got = { err: String(e.message || e) };
+        if (attempt) noted(e, 'A search is not shown'); else await new Promise(r => setTimeout(r, 1500));
+      }
     }
     if (src !== S.src) return;   // the source was switched while this was asked
     S.more[q] = false;
@@ -207,7 +238,12 @@
   // names a PR, the same answer commented there, which wakes a waiting session.
   async function send() {
     S.sending = true; S.err = ''; render();
+    const g = new window.GH({ token: window.TOKEN, repo: S.at.repo, ref: S.at.ref });
     try {
+      if (S.seen === undefined) {
+        await readAnswers(g);
+        if (S.sent) throw new Error('it has an answer already. Send again adds this one');
+      }
       const entry = { answer: 'Picked', picks: S.picks.map(p => ({ id: p.id, href: p.href || '' })),
                       note: S.note.trim(), at: new Date().toISOString() };
       const pr = S.call.pr && S.post ? window.CallAnswer.prOf(S.call.pr) : null;
@@ -215,8 +251,15 @@
       const comment = pr ? `**User call: ${S.call.question}**\n\nAnswer: **Picked**, ${entry.picks.length}\n\n`
         + entry.picks.map(x => `- [${x.id.replace(/^\w+ /, '')}](${x.href})`).join('\n')
         + (entry.note ? '\n\n> ' + entry.note : '') + `\n\n_${id}, sent from the image board._` : '';
-      S.sent = await window.CallAnswer.postAnswer({ repo: S.at.repo, ref: S.at.ref || 'main', path: S.at.answers, entry, pr, comment });
-    } catch (e) { S.err = 'Not sent: ' + (e?.message || e); }
+      S.sent = await window.GH.job('Image board: send', 'tap', () => window.CallAnswer.postAnswer({ repo: S.at.repo, ref: S.at.ref || 'main', path: S.at.answers, entry, seen: S.seen, pr, comment }));
+      S.seen++;
+      save();
+    } catch (e) {
+      S.err = 'Not sent: ' + (e?.message || e);
+      // Answered elsewhere: that answer is read, and Send again adds this one after it.
+      if (e?.answered) await readAnswers(g).catch(x => noted(x, 'The answer given elsewhere is not shown'));
+      noted(e, 'An answer is not sent');
+    }
     S.sending = false; render();
   }
   const sentNow = () => S.sent && JSON.stringify((S.sent.picks || []).map(x => x.id)) === JSON.stringify(S.picks.map(p => p.id))
@@ -228,9 +271,7 @@
   const ACT = 'btn btn-sm btn-ghost shrink-0 gap-1 border-[color-mix(in_srgb,var(--color-primary)_45%,var(--color-base-100))] bg-primary/10 text-primary hover:bg-primary/15';
   const pickText = () => S.picks.map(p => `${p.id}  ${p.href || p.img}`).join('\n');
   async function copy() {
-    const text = pickText();
-    try { await navigator.clipboard.writeText(text); S.copied = 'ok'; }
-    catch { S.copied = 'manual'; }
+    S.copied = await window.copy.text(pickText()) ? 'ok' : 'manual';
     render();
     if (S.copied === 'manual') { const t = document.getElementById('picktext'); t?.focus(); t?.select(); }
   }
@@ -253,9 +294,9 @@
   function section(q) {
     const r = S.results[q];
     const body = r == null ? '<span class="loading loading-dots loading-md text-base-content/40"></span>'
-      : r.err ? `<p class="font-mono text-sm text-error">${esc(r.err)}</p>`
-      : !r.length ? '<p class="text-base-content/50">Nothing found.</p>'
-      : `<div class="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-2">${grouping(q)
+      : r.err ? `<p class="flex flex-wrap items-center gap-2 text-base text-error">${esc(r.err)}<button type="button" data-again="${esc(q)}" class="btn btn-sm">Try again</button></p>`
+      : !r.length && !r.unread?.length ? '<p class="text-base-content/50">Nothing found.</p>'
+      : (r.unread?.length ? `<p class="flex flex-wrap items-center gap-2 text-base text-error">${window.plural(r.unread.length, 'icon set')} could not be read<button type="button" data-again="${esc(q)}" class="btn btn-sm">Try again</button></p>` : '') + `<div class="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-2">${grouping(q)
           ? groupsOf(r, levelOf(q)).map(g => tile(g.item, g.members.length) + (S.open[g.item.id] ? g.members.map(m => tile(m, 0, true)).join('') : '')).join('')
           : r.map(it => tile(it)).join('')}</div>`;
     const full = Array.isArray(r) && S.full[q];
@@ -276,55 +317,67 @@
   const sources = cls => `<div class="join shrink-0 ${cls}">${['icons', 'commons'].map(s => `<button type="button" data-src="${s}" aria-pressed="${S.src === s}"
     class="btn btn-xs join-item ${S.src === s ? 'btn-neutral' : 'btn-ghost'}">${s === 'icons' ? 'Icons' : 'Commons'}</button>`).join('')}</div>`;
 
+  // One part of the page, written only when it changed, so an answer that
+  // arrives leaves a word being typed alone.
+  const drawn = {};
+  const put = (id, html) => { if (drawn[id] !== html) document.getElementById(id).innerHTML = drawn[id] = html; };
   function render() {
     const pr = S.call?.pr ? window.CallAnswer.prOf(S.call.pr) : null;
-    document.getElementById('top').innerHTML = `
+    put('top', `
       <div class="flex flex-col gap-1.5 px-4 pt-3 pb-1">
         <div class="flex items-start gap-2"><h1 class="min-w-0 flex-1 text-xl font-semibold leading-snug">${esc(S.title)}</h1>${sources('sm:hidden')}</div>
         ${S.call?.brief || pr ? `<p class="text-base leading-snug">${esc(S.call?.brief || '')}
           ${pr ? `<a href="${esc(window.RepoAddress.github.pull(pr.slug, pr.n))}" class="ml-1 inline-flex items-center gap-1 rounded-full border border-base-300 px-2 text-sm leading-6 hover:bg-base-200"><i class="ph ph-git-pull-request"></i>#${esc(pr.n)}</a>` : ''}</p>` : ''}
-      </div>`;
-    document.getElementById('head').innerHTML = `
+      </div>`);
+    const word = document.querySelector('#add input')?.value || '';
+    put('head', `
       <div class="flex items-center gap-2 px-4 py-2">
         <div class="flex min-w-0 items-center gap-1.5 overflow-x-auto">
           ${S.queries.map(q => `<span class="badge badge-ghost h-8 shrink-0 gap-0 whitespace-nowrap p-0"><a href="#q-${esc(q)}" data-jump="${esc(q)}" class="py-1.5 pl-3 pr-1">${esc(q)}</a><button type="button" data-drop="${esc(q)}" aria-label="Remove ${esc(q)}" class="grid h-8 w-7 cursor-pointer place-items-center hover:text-primary"><i class="ph ph-x text-xs"></i></button></span>`).join('')}
         </div>
         <form id="add" class="join shrink-0"><input name="q" placeholder="Add a word" aria-label="Add a word" class="input input-sm join-item w-28 max-sm:text-base"><button class="btn btn-sm btn-square join-item" aria-label="Add"><i class="ph ph-plus"></i></button></form>
         ${sources('ml-auto max-sm:hidden')}
-      </div>`;
-    document.getElementById('grid').innerHTML = callAt && !S.call
-      ? `<p class="pt-6 text-error">${esc(S.err)}</p>` : S.queries.map(section).join('');
+      </div>`);
+    document.querySelector('#add input').value = word;
+    put('grid', !asked || S.call ? S.queries.map(section).join('')
+      : S.err ? `<p role="alert" class="flex flex-wrap items-center gap-2 pt-6 text-base text-error">${esc(S.err)}<button type="button" data-again="" class="btn btn-sm">Try again</button></p>`
+      : '<span class="loading loading-dots loading-md mt-6 text-base-content/40"></span>');
     const thumb = p => { const img = byId(p.id)?.img || p.img;
       return img ? `<img src="${esc(img)}" alt="" class="size-7 object-contain">`
         : `<span class="block max-w-24 truncate px-1 font-mono text-xs">${esc(p.id.split(/[ :]/).pop())}</span>`; };
     const action = S.call
       ? `<button type="button" id="send" class="${ACT}" ${canSend() ? '' : 'disabled'}><i class="ph ph-paper-plane-tilt"></i><span>${sendLabel()}</span></button>`
       : `<button type="button" id="copy" class="${ACT}" ${S.picks.length ? '' : 'disabled'}><i class="ph ph-copy"></i><span>${S.copied === 'ok' ? 'Copied' : 'Copy'}</span></button>`;
-    document.getElementById('foot').innerHTML = `
+    put('act', `
       <div class="flex items-center gap-3 px-4 py-2.5">
         ${action}
         <div class="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
           <span class="shrink-0 text-sm font-medium">${S.picks.length} picked</span>
           ${S.picks.map(p => `<button type="button" data-id="${esc(p.id)}" class="shrink-0 rounded border border-base-200 bg-base-100 p-1">${thumb(p)}</button>`).join('')}
         </div>
-      </div>
+      </div>`);
+    put('say', `
       ${S.call ? `<div class="flex flex-wrap items-center gap-x-3 gap-y-1 pb-2.5 px-4">
-        <input id="note" value="${esc(S.note)}" placeholder="Note" class="input input-sm min-w-0 flex-1 max-sm:text-base" ${closed() ? 'disabled' : ''}>
+        <input id="note" placeholder="Note" class="input input-sm min-w-0 flex-1 max-sm:text-base" ${closed() ? 'disabled' : ''}>
         ${pr && !closed() ? `<label class="flex items-center gap-1 text-sm"><input type="checkbox" id="post" class="checkbox checkbox-xs" ${S.post ? 'checked' : ''}>Post on #${esc(pr.n)}</label>` : ''}
-        <span class="text-sm text-base-content/60">${closed() ? 'Closed' : S.sent ? `Sent ${(S.sent.picks || []).length} · ${window.GH.ago(S.sent.at)}` : 'Not sent'}</span>
-        ${S.err ? `<span class="w-full text-sm text-error">${esc(S.err)}</span>` : ''}
+        <span class="text-sm text-base-content/60">${closed() ? 'Closed' : S.sent ? `Sent ${(S.sent.picks || []).length} · ${window.GH.ago(S.sent.at)}` : S.seen === undefined ? '' : 'Not sent'}</span>
+        ${S.err ? `<span role="alert" class="w-full text-base text-error">${esc(S.err)}</span>` : ''}
       </div>` : ''}
-      ${S.copied === 'manual' ? `<textarea id="picktext" readonly rows="3" class="textarea textarea-sm mx-4 mb-3 w-[calc(100%-2rem)] font-mono">${esc(pickText())}</textarea>` : ''}`;
+      ${S.copied === 'manual' ? `<textarea id="picktext" readonly rows="3" class="textarea textarea-sm mx-4 mb-3 w-[calc(100%-2rem)] font-mono">${esc(pickText())}</textarea>` : ''}`);
+    const note = document.getElementById('note');
+    if (note && note.value !== S.note) note.value = S.note;
   }
 
   const byId = id => Object.values(S.results).flat().find(x => x && x.id === id) || S.picks.find(p => p.id === id);
   addEventListener('click', e => {
     const x = e.target.closest('[data-expand]');
     if (x) { S.open[x.dataset.expand] = !S.open[x.dataset.expand]; return render(); }
-    const t = e.target.closest('[data-id],[data-src],[data-level],[data-more],[data-drop],#copy,#send,[data-jump]');
+    const t = e.target.closest('[data-id],[data-src],[data-level],[data-more],[data-again],[data-drop],#copy,#send,[data-jump]');
     if (!t) return;
     if (t.dataset.level) { S.level[t.dataset.q] = t.dataset.level; return render(); }
     if (t.dataset.more) return load(t.dataset.more, true);
+    if (t.dataset.again === '') return open();
+    if (t.dataset.again) return load(t.dataset.again);
     if (t.dataset.drop) { S.queries = S.queries.filter(q => q !== t.dataset.drop); return render(); }
     if (t.id === 'copy') return copy();
     if (t.id === 'send') return send();
@@ -342,6 +395,7 @@
   addEventListener('submit', e => {
     e.preventDefault();
     const q = new FormData(e.target).get('q')?.trim();
+    e.target.reset();
     if (q && !S.queries.includes(q)) { S.queries.push(q); load(q); }
   });
   // The note is read as typed, and the Send button follows it without a
@@ -349,12 +403,19 @@
   addEventListener('input', e => {
     if (e.target.id === 'post') { S.post = e.target.checked; return; }
     if (e.target.id !== 'note') return;
-    S.note = e.target.value;
+    S.note = e.target.value; save();
     const b = document.getElementById('send');
     if (b) { b.disabled = !canSend(); b.querySelector('span').textContent = sendLabel(); }
   });
-  render();
-  if (!callAt || S.call) loadAll();
+  async function open() {
+    S.err = ''; render();
+    if (asked) await window.GH.job('Image board: read the call', 'arrival', readCall);
+    restore(); render();
+    if (!asked || S.call) loadAll();
+  }
+  window.__loadAsk?.('page/image-board', 0);
+  window.__loadPlace?.('page/image-board', () => document.getElementById('grid'), { asked: true, rows: '[data-id]' });
+  open();
 </script>
 </head>
 <body class="bg-base-200">
@@ -365,7 +426,7 @@
     <header id="top" class="bg-base-100"></header>
     <div id="head" class="sticky top-0 z-20 border-b border-base-300 bg-base-100"></div>
     <main id="grid" class="flex flex-1 flex-col gap-6 px-4 pb-6"></main>
-    <footer id="foot" class="sticky bottom-[var(--deck-bottom,0px)] z-20 border-t border-base-300 bg-base-100"></footer>
+    <footer id="foot" class="sticky bottom-[var(--deck-bottom,0px)] z-20 border-t border-base-300 bg-base-100"><div id="act"></div><div id="say"></div></footer>
   </div>
 </body>
 </html>

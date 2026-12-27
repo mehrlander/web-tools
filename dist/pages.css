@@ -11407,9 +11407,6 @@
   .pr-16 {
     padding-right: calc(var(--spacing) * 16);
   }
-  .pr-20 {
-    padding-right: calc(var(--spacing) * 20);
-  }
   .pr-24 {
     padding-right: calc(var(--spacing) * 24);
   }
@@ -16212,11 +16209,6 @@
       inset-block: calc(var(--spacing) * -3);
     }
   }
-  @media (width >= 1440px) {
-    .min-\[1440px\]\:pr-7 {
-      padding-right: calc(var(--spacing) * 7);
-    }
-  }
   @media (width >= 40rem) {
     .sm\:absolute {
       position: absolute;
@@ -16644,9 +16636,6 @@
     }
     .sm\:pl-3 {
       padding-left: calc(var(--spacing) * 3);
-    }
-    .sm\:pl-7 {
-      padding-left: calc(var(--spacing) * 7);
     }
     .sm\:pl-8 {
       padding-left: calc(var(--spacing) * 8);

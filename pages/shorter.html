@@ -115,8 +115,9 @@
     <i class="ph ph-warning"></i><span x-text="linkError"></span>
   </div>
   <div x-show="reading" class="flex flex-wrap items-center gap-3 text-base">
-    <span class="loading loading-dots text-primary"></span> Reading the linked text
-    <button class="btn btn-sm" @click="skipLink()">Start without it</button>
+    <span class="loading loading-dots text-primary"></span>
+    <span x-show="reading==='link'">Reading the linked text</span>
+    <button x-show="reading==='link'" class="btn btn-sm" @click="skipLink()">Start without it</button>
   </div>
 
   <!-- ── EDIT MODE : the two inputs ─────────────────────────────────── -->
@@ -277,9 +278,10 @@ function shorter() {
     segments: [],
     busy: false,
     copied: '',        // 'yes' or 'no' for a moment after a copy
-    reading: false,    // a link's text is on its way
+    reading: 'kept',   // what is on its way: 'link', the work 'kept' here, or ''
     linked: null,      // the two texts as the link gave them
     place: '',         // where this work is kept on the device
+    tracked: false,
     linkError: '',
     diffError: '',
     draftError: '',
@@ -294,13 +296,20 @@ function shorter() {
     model: { status: 'idle', pct: 0, note: '', error: '', engine: null, _loading: null },
 
     async init() {
+      if (this.place) return;   // started already
       window.addEventListener('keydown', e => { if (e.key === 'Escape') this.closePop(); });
       const link = UrlParams.get('gz') || UrlParams.get('src');
-      if (link) this.reading = true;
+      if (link) this.reading = 'link';
       const held = await this.held(link ? link.slice(-200) : 'pasted');   // a packed text ends in its checksum
       if (link) await this.ingestLink(held);
       else if (held) this.takeUp(held);
-      this.$watch('kept', (text) => this.keep(text));
+      this.ready();
+    },
+    // The form is there, and from now on each change is kept.
+    ready() {
+      this.reading = '';
+      if (!this.tracked) this.$watch('kept', (text) => this.keep(text));
+      this.tracked = true;
     },
 
     // ── the work, kept on this device ────────────────────────────────
@@ -353,7 +362,6 @@ function shorter() {
         noted(e, 'The linked text is not shown');
       }
       if (this.place !== from) return;   // the reader went on without it
-      this.reading = false;
       this.linkError = failed;
       if (held && (!payload || same(payload, held.linked) || !same(held, held.linked))) return this.takeUp(held);
       if (!payload) return;
@@ -363,9 +371,10 @@ function shorter() {
       if (ShorterPayload.isReviewable(payload)) await this.compare();
     },
     async skipLink() {
-      this.reading = false;
+      this.reading = 'kept';
       const held = await this.held('pasted');
       if (held) this.takeUp(held);
+      this.ready();
     },
 
     // An addressed payload, or a plain path in the hub repo. The parse is

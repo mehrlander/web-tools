@@ -13,7 +13,11 @@ const { window } = makeWindow({ html: '<!doctype html><html data-no-fab><body></
 const AT = 'me/r:a.json', LINK = '#src=me/r:a.json';
 const PAIR = { original: 'We met on a cold Monday. It was very late. Nobody spoke.', proposal: 'We met Monday. It was late. Nobody spoke.' };
 const gh = fakeGH({ files: { [AT]: PAIR } });
-const open = (hash = '') => openPage(window, 'shorter.html', { gh, hash, loads: { 'kits/persistence.js': () => { loadKit('persistence', { window }); } } });
+const open = async (hash = '') => {
+  const p = await openPage(window, 'shorter.html', { gh, hash, loads: { 'kits/persistence.js': () => { loadKit('persistence', { window }); } } });
+  await until(() => p.data().reading !== 'kept', 'the work kept to be read');
+  return p;
+};
 const kept = async () => (await window.persistence.entries('web-tools-shorter.work.x')).map(([, v]) => v);
 const saved = async (d) => { await tick(); await until(async () => (await kept()).some((v) => JSON.stringify(v.segments) === JSON.stringify(d.segments) && v.original === d.original), 'the work to be kept'); };
 const choices = (d) => d.segments.filter((s) => s.kind === 'edit').map((s) => s.selected).join();
