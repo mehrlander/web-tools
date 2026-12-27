@@ -6656,6 +6656,575 @@ return (async () => {\n\
   window.TitleTip = { open, close, refresh, text, fits, into, CSS, LINES, isOpen: () => !!current };\n\
 })();\n\
 ",
+  "lib/kits/row-menu.js": "// ── row-menu: a tap on a row, and what you can do with it ───────────────────\n\
+//\n\
+//   rowMenu.attach(table, opts)   -> detach()      Tabulator table + a gesture\n\
+//   rowMenu.grid(el, config, opts) -> Tabulator    a new grid with a header menu\n\
+//                                                  on every column and the row menu\n\
+//   rowMenu.headerDefaults(opts)  -> columnDefaults  the header menu alone\n\
+//   rowMenu.open({ x, y, items, square }) -> close()   the menu alone, for any host\n\
+//   rowMenu.tsv(columns, rows)    -> string        the copy format, exported\n\
+//\n\
+// THE GESTURE THE OTHER TWO KITS DECLINED TO IMPOSE. record-deck's header says\n\
+// its way in \"belongs to the host\", and swipe-deck's `entry` says \"a surface is\n\
+// free to add a gesture of its own on top (a row tap)\". Both left the row tap\n\
+// to whoever owned the rows, and every host that wanted it wrote a button\n\
+// instead, because a button is easy and a menu is not. So the row tap never\n\
+// happened anywhere, and one host's button became the whole affordance.\n\
+//\n\
+// WHAT IT COSTS, stated where a host will read it before adopting: swipe-deck's\n\
+// same note warns that \"a gesture nobody is told about is a feature only its\n\
+// author can find\". This IS that gesture. A host that drops its visible entry\n\
+// for this alone is trading a discoverable affordance for a discovered one, and\n\
+// should mean it. Two things make the trade defensible rather than merely\n\
+// cheaper: tapping a row is what a reader already tries on a phone, and the\n\
+// menu is not a deck opener wearing a disguise, since the copies are useful on\n\
+// a table that has no deck at all.\n\
+//\n\
+// WHY A MENU AND NOT A ROW ACTION. A row has more than one thing to say. \"Read\n\
+// from here\" is the deck, \"copy this row\" is the row as data, and a host can\n\
+// append its own. One tap that guesses between them is wrong half the time.\n\
+//\n\
+// THE ROW MENU IS ABOUT THE ROW. It used to offer \"Copy N rows\" too, and\n\
+// that item answered a question about the table from a menu opened on one\n\
+// row (Marcus, 2026-10-24): the reader cannot tell from the row what a copy\n\
+// of seven rows takes. Copying the table is the column menu's Table section\n\
+// (copyTable below), where a host's own table menu can reach it too.\n\
+//\n\
+// It follows the finger: the menu opens where the row was tapped rather than in\n\
+// a corner, clamped into the viewport, because on a phone the distance between\n\
+// what you touched and what answers is the whole of whether it feels connected.\n\
+//\n\
+// NO TABULATOR IMPORT. `attach` reads five members of a table: `on`, `off`,\n\
+// `element`, `getColumns` and `getRows`; `open` reads nothing and takes items,\n\
+// so a host with a different grid can raise the same menu. `grid` and the header\n\
+// menu are Tabulator's alone, and call the global the host already loaded.\n\
+(() => {\n\
+  const { h } = window;   // vanilla-bundle.js, as is copy.text\n\
+  const copyItem = (label, icon, text) => ({ icon, label, run: () => window.copy.text(text()).then(ok => ok ? 'Copied' : 'Copy failed') });\n\
+\n\
+  // A CELL AS ONE FIELD OF ONE LINE. Tabs and newlines inside a value would\n\
+  // otherwise become column and row breaks in the paste, so a single cell\n\
+  // holding a paragraph turns into rows of garbage in the sheet it lands in.\n\
+  // Collapsed rather than quoted, because TSV has no quoting anyone agrees on.\n\
+  const cell = (v) => v == null ? '' : String(v).replace(/[\\t\\r\\n]+/g, ' ');\n\
+\n\
+  // TSV, HEADERS INCLUDED, for one row and for the whole list alike. It is the\n\
+  // one format that survives a paste into a spreadsheet, a chat and an editor\n\
+  // without a decision at either end. A single row keeps its header line for\n\
+  // the same reason: pasted alone, a row of bare values says nothing about\n\
+  // which column each one came from.\n\
+  const tsv = (columns, rows) => [\n\
+    columns.map(c => cell(c.title || c.field)),\n\
+    ...rows.map(r => columns.map(c => cell(r[c.field]))),\n\
+  ].map(r => r.join('\\t')).join('\\n');\n\
+\n\
+  // A column's title as its header reads. The definition holds markup, since\n\
+  // Tabulator draws titles as HTML, and hosts escape them for it.\n\
+  const titleOf = (c) => c.getElement?.()?.querySelector('.tabulator-col-title')?.textContent.trim()\n\
+    || String(c.getDefinition()?.title || c.getField() || '').replace(/<[^>]*>/g, '');\n\
+\n\
+  // The visible, field-bearing columns, in the order the grid shows them. Same\n\
+  // filter record-deck's fromGrid applies, so the copy and the card agree about\n\
+  // what the row consists of.\n\
+  const columnsOf = (table) => {\n\
+    try {\n\
+      return table.getColumns()\n\
+        .filter(c => c.getField && c.getField() && (!c.isVisible || c.isVisible()))\n\
+        .map(c => ({ field: c.getField(), title: titleOf(c) }));\n\
+    } catch { return []; }\n\
+  };\n\
+  const activeRows = (table) => {\n\
+    try { return table.getRows('active').map(r => r.getData()); } catch { return []; }\n\
+  };\n\
+\n\
+  // ── the menu ──────────────────────────────────────────────────────────────\n\
+  //\n\
+  // One at a time, held in a module-level handle rather than a stack: a second\n\
+  // menu opening while the first is up is a mis-tap, not a drill-down, and two\n\
+  // floating panels at once on a phone is the failure this is meant to avoid.\n\
+  let live = null;\n\
+  const TINT = ['bg-primary/15'];\n\
+\n\
+  function close() {\n\
+    if (!live) return;\n\
+    const { el, onDoc, onKey, onMove, mark, tinted } = live;\n\
+    live = null;\n\
+    document.removeEventListener('pointerdown', onDoc, true);\n\
+    document.removeEventListener('keydown', onKey, true);\n\
+    document.removeEventListener('scroll', onMove, true);\n\
+    window.removeEventListener('resize', onMove);\n\
+    if (mark) mark.classList.remove('row-menu-on');\n\
+    for (const c of tinted) c.classList.remove(...TINT);\n\
+    el.remove();\n\
+  }\n\
+\n\
+  // Placed after it is in the document, because its size is not known until it\n\
+  // has been laid out and the clamp needs the size. Hidden for that one frame\n\
+  // so the reader never sees it at the origin first.\n\
+  function place(el, x, y) {\n\
+    el.style.visibility = 'hidden';\n\
+    el.style.left = '0px';\n\
+    el.style.top = '0px';\n\
+    document.body.append(el);\n\
+    const r = el.getBoundingClientRect();\n\
+    const w = window.innerWidth, hgt = window.innerHeight;\n\
+    el.style.left = Math.round(Math.min(Math.max(8, x), Math.max(8, w - r.width - 8))) + 'px';\n\
+    el.style.top = Math.round(Math.min(Math.max(8, y), Math.max(8, hgt - r.height - 8))) + 'px';\n\
+    el.style.visibility = '';\n\
+  }\n\
+\n\
+  // items: [{ label, icon, run, keep } | { heading }]. `run` may return a string, which\n\
+  // replaces the label for a beat before the menu closes: that is how a copy\n\
+  // reports, since a clipboard write has no other visible effect and a toast\n\
+  // would be a second floating thing to dismiss. `keep` holds the menu open.\n\
+  // `square`: Excel's own look, for a host that is drawing a sheet (the\n\
+  // formula-bar copy menu): square corners, a hairline frame, tighter rows.\n\
+  // The phone hit target stays, since a mis-tap there costs an action.\n\
+  // `dense`: rows a third shorter, for a long list of short choices (a\n\
+  // filter's values); the phone target drops to 32px, about a fingertip.\n\
+  function open({ x = 0, y = 0, items = [], mark = null, square = false, dense = false } = {}) {\n\
+    close();\n\
+    if (!items.length) return () => {};\n\
+    const el = h('div', {\n\
+      class: square\n\
+        ? 'menu menu-xs fixed z-[70] w-max min-w-36 max-w-[80vw] rounded-none border border-base-content/20 bg-base-100 p-0.5 shadow-md'\n\
+        : 'menu menu-sm fixed z-[70] w-max min-w-40 max-w-[80vw] rounded-box border border-base-300 bg-base-100 p-1 shadow-xl',\n\
+      role: 'menu',\n\
+    });\n\
+    for (const it of items) {\n\
+      // A HEADING names the section that follows: the column a header menu was\n\
+      // opened on, then the whole table. A rule above every heading but the\n\
+      // first is what separates the two sections.\n\
+      if (it.heading) {\n\
+        el.append(h('div', {\n\
+          class: 'truncate px-2 ' + (dense ? 'pt-1 pb-0' : 'pt-1.5 pb-0.5') + ' text-xs font-semibold opacity-60'\n\
+               + (el.childElementCount ? ' mt-1 border-t border-base-300' : ''),\n\
+          text: it.heading,\n\
+        }));\n\
+        continue;\n\
+      }\n\
+      const label = h('span', { class: 'grow truncate', text: it.label });\n\
+      const row = h('button', {\n\
+        type: 'button', role: 'menuitem',\n\
+        // max-sm:min-h-11 is the phone hit target, the same 44px swipe-deck's\n\
+        // entry buys with max-sm:h-11: a menu is the one place a mis-tap costs\n\
+        // an action rather than nothing.\n\
+        class: (square ? 'rounded-none px-2 py-1 text-[13px]' : dense ? 'rounded px-2 py-0.5 text-sm' : 'rounded px-2 py-1.5')\n\
+             + ' flex w-full items-center gap-2 text-left ' + (dense ? 'max-sm:min-h-8' : 'max-sm:min-h-11') + ' hover:bg-base-200',\n\
+      }, it.icon ? h('i', { class: 'ph ' + it.icon + ' shrink-0 text-base opacity-70' }) : null, label);\n\
+      row.addEventListener('click', () => {\n\
+        const failed = (e) => { window.__note?.(e, { where: 'kits/row-menu.js', why: 'The menu item \"' + it.label + '\" failed' }); return 'Failed'; };\n\
+        let said;\n\
+        try { said = it.run && it.run(); } catch (e) { said = failed(e); }\n\
+        const settle = (t) => {\n\
+          if (!t || live?.el !== el) return;\n\
+          label.textContent = t;\n\
+          // This menu's own close: one opened in the 700ms since, by a\n\
+          // second right-click, is not the one that reported.\n\
+          if (!it.keep) setTimeout(() => { if (live?.el === el) close(); }, 700);\n\
+        };\n\
+        if (said && typeof said.then === 'function') said.catch(failed).then(settle);\n\
+        else if (typeof said === 'string') settle(said);\n\
+        else if (!it.keep) close();\n\
+      });\n\
+      el.append(row);\n\
+    }\n\
+\n\
+    // Dismissal, four ways, all outside the menu: a tap elsewhere, Escape, any\n\
+    // scroll (the menu is fixed and the row under it is not, so a scrolled menu\n\
+    // is pointing at the wrong row), and a resize.\n\
+    const onDoc = (e) => { if (!el.contains(e.target)) close(); };\n\
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };\n\
+    const onMove = () => close();\n\
+    place(el, x, y);\n\
+    // THE ROW IS TINTED while its menu is up, so the reader can see what\n\
+    // \"this row\" is. The cells carry the tint, not the row: Tabulator's\n\
+    // stylesheet paints the row outside Tailwind's layers, so a utility on\n\
+    // the row loses, while the cells are transparent (land.js's finding).\n\
+    const tinted = mark ? [mark, ...mark.querySelectorAll('.tabulator-cell')] : [];\n\
+    if (mark) mark.classList.add('row-menu-on');\n\
+    for (const c of tinted) c.classList.add(...TINT);\n\
+    live = { el, onDoc, onKey, onMove, mark, tinted };\n\
+    document.addEventListener('pointerdown', onDoc, true);\n\
+    document.addEventListener('keydown', onKey, true);\n\
+    document.addEventListener('scroll', onMove, true);\n\
+    window.addEventListener('resize', onMove);\n\
+    return close;\n\
+  }\n\
+\n\
+  // ── attaching to a Tabulator table ────────────────────────────────────────\n\
+  //\n\
+  // opts:\n\
+  //   deck      options handed to recordDeck.fromGrid ({ title, describe, … }),\n\
+  //             or false to leave the item out. The item is omitted anyway when\n\
+  //             record-deck is not loaded, so a host that never wants the deck\n\
+  //             can simply not load the kit.\n\
+  //   copy      false to leave both copy items out. Default on.\n\
+  //   items     [{ label, icon, run(ctx) }] appended, ctx = { row, data, table }\n\
+  //   noun      what one row is, for the deck item's wording. Default 'record'.\n\
+  //   on        'tap' (the default) opens on a click or tap of the row;\n\
+  //             'context' opens on a right-click or a long press instead, for\n\
+  //             a grid where a tap already means something or nothing should\n\
+  //             interrupt it. Both answer with the same menu.\n\
+  //\n\
+  // THE LINK RULE. A row whose cell holds a link, a button or a field is a row\n\
+  // where the tap already meant something, so the menu stays out of the way.\n\
+  // Checked on the tap's own target rather than declared per column, since the\n\
+  // host that renders a link into a cell is rarely the host wiring this up.\n\
+  const INTERACTIVE = 'a,button,input,select,textarea,label,[contenteditable],[data-no-row-menu]';\n\
+\n\
+  // WHERE A MENU OPENS: at the pointer for a mouse, and below the element for\n\
+  // a long press. The finger is still down when a hold opens the menu, and a\n\
+  // menu drawn under it would take the release as a tap on its first item.\n\
+  // A touch is a TouchEvent, or a contextmenu that Android raised from one.\n\
+  const touched = (e) => !!e && typeof window.MouseEvent === 'function'\n\
+    && (!(e instanceof window.MouseEvent) || e.pointerType === 'touch' || !!e.sourceCapabilities?.firesTouchEvents);\n\
+  const at = (e, el) => {\n\
+    if (e && !touched(e) && e.clientX != null) return { x: e.clientX, y: e.clientY };\n\
+    const r = el ? el.getBoundingClientRect() : { left: 0, bottom: 0 };\n\
+    return { x: r.left, y: r.bottom + 4 };\n\
+  };\n\
+  // AND THE RELEASE IS SWALLOWED. Lifting the finger after a long press can\n\
+  // still send a click, which on a header would sort the column the menu was\n\
+  // opened on. One click, in the moment after the finger lifts, never more;\n\
+  // the outer timer only cleans up after a touch that never ended.\n\
+  const swallowRelease = (e) => {\n\
+    if (!touched(e)) return;\n\
+    let after = null;\n\
+    const eat = (ev) => { ev.preventDefault(); ev.stopPropagation(); drop(); };\n\
+    const lifted = () => { after = setTimeout(drop, 400); };\n\
+    const drop = () => {\n\
+      clearTimeout(timer); clearTimeout(after);\n\
+      document.removeEventListener('click', eat, true);\n\
+      document.removeEventListener('touchend', lifted, true);\n\
+      document.removeEventListener('touchcancel', lifted, true);\n\
+    };\n\
+    const timer = setTimeout(drop, 8000);\n\
+    document.addEventListener('click', eat, true);\n\
+    document.addEventListener('touchend', lifted, true);\n\
+    document.addEventListener('touchcancel', lifted, true);\n\
+  };\n\
+\n\
+  // ── the long press, owned here ────────────────────────────────────────────\n\
+  //\n\
+  // NOT TABULATOR'S. Its rowTapHold and headerTapHold wait a fixed second, and\n\
+  // on an iPhone the press never got there (2026-10-24, Marcus's phone): by\n\
+  // about half a second Safari has begun selecting the cell's text, and the\n\
+  // gesture is Safari's. A Chromium touch emulation opened both menus, which\n\
+  // is why the browser this kit was checked in did not show it. So the hold\n\
+  // is timed here, shorter than Safari's, and the cells and header titles do\n\
+  // not select or call out on a touch screen. Header filter inputs keep both,\n\
+  // since an input that cannot select is an input that cannot be typed in.\n\
+  //\n\
+  // A move past a few pixels is a scroll, not a hold, and cancels it.\n\
+  const HOLD_MS = 450, SLOP = 10;\n\
+  const NO_SELECT = [\n\
+    'pointer-coarse:[&_.tabulator-cell]:select-none',\n\
+    'pointer-coarse:[&_.tabulator-col-title]:select-none',\n\
+    'pointer-coarse:[&_.tabulator-cell]:[-webkit-touch-callout:none]',\n\
+    'pointer-coarse:[&_.tabulator-col-title]:[-webkit-touch-callout:none]',\n\
+  ];\n\
+  function holdGesture(root, onHold) {\n\
+    if (!root || typeof root.addEventListener !== 'function') return () => {};\n\
+    root.classList.add(...NO_SELECT);\n\
+    let timer = null, x0 = 0, y0 = 0;\n\
+    const clear = () => { clearTimeout(timer); timer = null; };\n\
+    const start = (e) => {\n\
+      clear();\n\
+      if (e.touches.length !== 1) return;\n\
+      const p = e.touches[0], target = e.target;\n\
+      x0 = p.clientX; y0 = p.clientY;\n\
+      timer = setTimeout(() => {\n\
+        timer = null;\n\
+        try { window.getSelection?.()?.removeAllRanges(); } catch { /* none to clear */ }\n\
+        onHold(target, e);\n\
+      }, HOLD_MS);\n\
+    };\n\
+    const move = (e) => {\n\
+      const p = e.touches[0];\n\
+      if (timer && p && Math.hypot(p.clientX - x0, p.clientY - y0) > SLOP) clear();\n\
+    };\n\
+    root.addEventListener('touchstart', start, { passive: true });\n\
+    root.addEventListener('touchmove', move, { passive: true });\n\
+    root.addEventListener('touchend', clear);\n\
+    root.addEventListener('touchcancel', clear);\n\
+    return () => {\n\
+      clear();\n\
+      root.removeEventListener('touchstart', start);\n\
+      root.removeEventListener('touchmove', move);\n\
+      root.removeEventListener('touchend', clear);\n\
+      root.removeEventListener('touchcancel', clear);\n\
+    };\n\
+  }\n\
+\n\
+  function rowItems(table, row, opts) {\n\
+    const noun = opts.noun || 'record';\n\
+    const data = (row && row.getData && row.getData()) || null;\n\
+    if (!data) return [];\n\
+    const cols = copyColumns(table);\n\
+    const items = [];\n\
+    if (opts.deck !== false && window.recordDeck && typeof window.recordDeck.fromGrid === 'function') {\n\
+      items.push({\n\
+        icon: window.swipeDeck?.entry?.icon || 'ph-cards-three',\n\
+        label: 'Read from here',\n\
+        run: () => { window.recordDeck.fromGrid(table, { ...(opts.deck || {}), startRow: data }); },\n\
+      });\n\
+    }\n\
+    if (opts.copy !== false && cols.length) items.push(copyItem('Copy this ' + noun, 'ph-copy', () => tsv(cols, [data])));\n\
+    for (const it of (opts.items || [])) {\n\
+      items.push({ ...it, run: () => it.run && it.run({ row, data, table }) });\n\
+    }\n\
+    return items;\n\
+  }\n\
+\n\
+  function attach(table, opts = {}) {\n\
+    if (!table || typeof table.on !== 'function') return () => {};\n\
+    // Answers whether it opened a menu.\n\
+    const onRow = (e, row) => {\n\
+      if (e && e.target && e.target.closest && e.target.closest(INTERACTIVE)) return;\n\
+      // A click that ends a drag across text is a selection, not a request.\n\
+      if (opts.on !== 'context' && String(window.getSelection?.() || '')) return;\n\
+      const items = rowItems(table, row, opts);\n\
+      if (!items.length) return;\n\
+      if (opts.on === 'context' && e && e.cancelable) e.preventDefault();\n\
+      const el = row.getElement && row.getElement();\n\
+      open({ ...at(e, el), items, mark: el });\n\
+      return true;\n\
+    };\n\
+    // On a touch screen the hold below is the context gesture; a contextmenu\n\
+    // Android raises from the same press is kept from opening a second menu\n\
+    // (and its own), not answered.\n\
+    const onContext = (e, row) => {\n\
+      if (touched(e)) { if (e.cancelable) e.preventDefault(); return; }\n\
+      onRow(e, row);\n\
+    };\n\
+    const events = opts.on === 'context' ? ['rowContext'] : ['rowClick'];\n\
+    const handler = opts.on === 'context' ? onContext : onRow;\n\
+    for (const ev of events) table.on(ev, handler);\n\
+    const unhold = opts.on === 'context' ? holdGesture(table.element, (target, e) => {\n\
+      if (target.closest?.('.tabulator-header, ' + INTERACTIVE)) return;\n\
+      const rowEl = target.closest?.('.tabulator-row');\n\
+      if (!rowEl) return;\n\
+      let row = null;\n\
+      try { row = table.getRows('visible').find(r => r.getElement() === rowEl); } catch { /* not built */ }\n\
+      if (row && onRow(e, row)) swallowRelease(e);\n\
+    }) : () => {};\n\
+    return () => {\n\
+      close();\n\
+      unhold();\n\
+      for (const ev of events) {\n\
+        try { table.off(ev, handler); } catch { /* a table already destroyed */ }\n\
+      }\n\
+    };\n\
+  }\n\
+\n\
+  // ── a column header, and what you can do with it ──────────────────────────\n\
+  //\n\
+  // Opened by a right-click on the header, which is Tabulator's\n\
+  // headerContextMenu, or by a long press, which is the hold in grid() below.\n\
+  // The function opens this menu and returns no items, so Tabulator's own popup\n\
+  // never draws and the two menus a grid can raise look alike.\n\
+  //\n\
+  // NO HEADER BUTTON. Tabulator's headerMenu draws a glyph in every column\n\
+  // header, and on a narrow grid that glyph is a share of every column's\n\
+  // width. The trade is discoverability: the menu is found the way a\n\
+  // spreadsheet's is, by right-clicking or holding the header.\n\
+  //\n\
+  // TWO SECTIONS, under headings: what applies to the whole grid, then what\n\
+  // applies to the column the menu was opened on. The grid section repeats\n\
+  // on every column, which is the point: there is no other place in a grid's\n\
+  // chrome to put it without a toolbar, and the toolbar is what this replaced.\n\
+  //\n\
+  // HEADER FILTERS ARE HIDDEN, NEVER REMOVED. Tabulator builds them with the\n\
+  // columns; hiding the row is a display change and a redraw, while removing\n\
+  // them would mean redefining every column. `filters` lets a host that keeps\n\
+  // the setting above one table (the workbench, across its grids) own it:\n\
+  // { on: () => boolean, set: (on, table) => void }. Without it the setting\n\
+  // lives on the table.\n\
+  const filtersOn = (table, opts) => opts.filters?.on ? !!opts.filters.on(table) : table.__rmFilters !== false;\n\
+  function showFilters(table, on) {\n\
+    table.element?.querySelectorAll('.tabulator-header-filter').forEach(el => { el.style.display = on ? '' : 'none'; });\n\
+    table.__rmFilters = on;\n\
+    try { table.redraw(true); } catch { /* not built yet */ }\n\
+  }\n\
+  const setFilters = (table, opts, on) => opts.filters?.set ? opts.filters.set(on, table) : showFilters(table, on);\n\
+\n\
+  // COPY THE TABLE: what the filters show, in the columns shown plus any\n\
+  // grouped ones, as TSV.\n\
+  //\n\
+  // THE COUNT IS THE LABEL, and it is the count of what is on screen. A\n\
+  // filtered grid copies what the filter left, so a label reading \"Copy\n\
+  // table\" over 74 of 322 rows would be describing the file rather than the\n\
+  // copy. Same promise swipe-deck's entry makes about its own count. Exported\n\
+  // as an item, so a host's own table menu (the explorer's Options) offers\n\
+  // the same copy under the same words.\n\
+  function copyTableItem(table) {\n\
+    const n = activeRows(table).length;\n\
+    if (!n || !copyColumns(table).length) return null;\n\
+    return copyItem(n === 1 ? 'Copy 1 row' : 'Copy ' + n.toLocaleString() + ' rows', 'ph-table',\n\
+      () => tsv(copyColumns(table), activeRows(table)));\n\
+  }\n\
+\n\
+  // A column groups when its values are few enough to make groups of: under\n\
+  // GROUP_MAX distinct values among the rows the filters show. Past that a\n\
+  // group is mostly one row, which is the table again with headings in it.\n\
+  const GROUP_MAX = 100;\n\
+  const keyOf = (r, fields) => fields.map(f => r[f] == null || r[f] === '' ? '(blank)' : String(r[f])).join(' | ');\n\
+  const distinctKeysUnder = (rows, fields, max) => {\n\
+    const seen = new Set();\n\
+    for (const r of rows) {\n\
+      seen.add(keyOf(r, fields));\n\
+      if (seen.size >= max) return false;\n\
+    }\n\
+    return seen.size > 0;\n\
+  };\n\
+\n\
+  // GROUPING, as this menu sets it: the fields in order, on the table.\n\
+  //\n\
+  // ONE LEVEL, ITS NAME EVERY VALUE. A second column joins the grouping\n\
+  // rather than nesting under it, so a group reads \"PERS | 9.11\" and the\n\
+  // grid stays one level deep (Marcus, 2026-10-24). Tabulator's array\n\
+  // groupBy would nest a level per field.\n\
+  //\n\
+  // A GROUPED COLUMN IS HIDDEN while it groups, since every row in a group\n\
+  // would repeat the value its heading already says, and shown again when\n\
+  // the grouping lets it go. Kept apart from the columns Hide column hid, so\n\
+  // \"Show hidden columns\" does not undo a grouping.\n\
+  const groupFields = (table) => table.__rmGroup || [];\n\
+  function setGrouping(table, fields) {\n\
+    for (const f of groupFields(table)) if (!fields.includes(f)) table.getColumn(f)?.show();\n\
+    table.__rmGroup = fields;\n\
+    table.setGroupBy(fields.length ? (d) => keyOf(d, fields) : false);\n\
+    for (const f of fields) table.getColumn(f)?.hide();\n\
+  }\n\
+  // What a copy carries: the grouped columns first, which are hidden but are\n\
+  // still the data, then the columns shown.\n\
+  const copyColumns = (table) => {\n\
+    const shown = columnsOf(table);\n\
+    const grouped = groupFields(table)\n\
+      .filter(f => !shown.some(c => c.field === f))\n\
+      .map(f => ({ field: f, title: nameOf(table, f) }));\n\
+    return [...grouped, ...shown];\n\
+  };\n\
+  const nameOf = (table, field) => {\n\
+    const c = table.getColumns().find(x => x.getField() === field);\n\
+    return c ? titleOf(c) : field;\n\
+  };\n\
+\n\
+  // THE TABLE FIRST, then the column. What applies to the whole grid is the\n\
+  // reason most menus are opened (the filter switch above all), and it reads\n\
+  // the same on every column, so it leads; the column's own items follow\n\
+  // under its name. NO SORTS AND NO FILTER ITEMS for the column: a click on\n\
+  // the header already sorts it, and its filter box is right under the title,\n\
+  // so a menu item for either only repeats the header (Marcus, 2026-10-24).\n\
+  function headerItems(table, column, opts) {\n\
+    const field = column.getField();\n\
+    const name = titleOf(column) || 'Column';\n\
+    const cols = table.getColumns().filter(c => c.getField());\n\
+    const shown = cols.filter(c => c.isVisible());\n\
+    const values = () => activeRows(table);\n\
+    const items = [];\n\
+    const rest = tableItems(table, opts);\n\
+    if (rest.length) items.push({ heading: 'Table' }, ...rest);\n\
+    const own = [];\n\
+\n\
+    const by = groupFields(table);\n\
+    if (field && !by.includes(field) && distinctKeysUnder(values(), [...by, field], GROUP_MAX)) {\n\
+      own.push(by.length\n\
+        ? { icon: 'ph-list-plus', label: 'Add to grouping', run: () => setGrouping(table, [...by, field]) }\n\
+        : { icon: 'ph-list-dashes', label: 'Group by this column', run: () => setGrouping(table, [field]) });\n\
+    }\n\
+    if (field && opts.copy !== false) {\n\
+      const n = values().length;\n\
+      if (n) own.push(copyItem(n === 1 ? 'Copy 1 value' : 'Copy ' + n.toLocaleString() + ' values', 'ph-copy',\n\
+        () => tsv([{ field, title: name }], values())));\n\
+    }\n\
+    if (shown.length > 1) own.push({\n\
+      icon: 'ph-eye-slash', label: 'Hide column',\n\
+      run: () => { (table.__rmHidden ||= new Set()).add(column); column.hide(); },\n\
+    });\n\
+    if (own.length) items.push({ heading: name }, ...own);\n\
+    return items;\n\
+  }\n\
+\n\
+  // THE TABLE'S OWN ACTIONS, the same list under the Table heading of\n\
+  // every column menu.\n\
+  function tableItems(table, opts = {}) {\n\
+    const cols = table.getColumns().filter(c => c.getField());\n\
+    const filterable = cols.some(c => c.getDefinition()?.headerFilter);\n\
+    const items = [];\n\
+    const by = groupFields(table);\n\
+    if (by.length) {\n\
+      items.push({ icon: 'ph-list', label: 'Ungroup (' + by.map(f => nameOf(table, f)).join(' | ') + ')', run: () => setGrouping(table, []) });\n\
+      if (by.length > 1) for (const f of by) items.push({\n\
+        icon: 'ph-minus', label: 'Stop grouping by ' + nameOf(table, f),\n\
+        run: () => setGrouping(table, by.filter(x => x !== f)),\n\
+      });\n\
+    }\n\
+    if (filterable) {\n\
+      const on = filtersOn(table, opts);\n\
+      items.push({ icon: on ? 'ph-funnel-x' : 'ph-funnel', label: on ? 'Hide header filters' : 'Show header filters', run: () => setFilters(table, opts, !on) });\n\
+      if ((table.getHeaderFilters() || []).length) items.push({ icon: 'ph-x', label: 'Clear all filters', run: () => table.clearHeaderFilter() });\n\
+    }\n\
+    // Only the columns this menu hid: a host that hides its own (the explorer's\n\
+    // empty columns) keeps its own switch for them, and a count that included\n\
+    // them would undo a choice made somewhere else.\n\
+    const hid = [...(table.__rmHidden || [])].filter(c => !c.isVisible());\n\
+    if (hid.length) items.push({\n\
+      icon: 'ph-eye', label: hid.length === 1 ? 'Show the hidden column' : 'Show ' + hid.length + ' hidden columns',\n\
+      run: () => { hid.forEach(c => c.show()); table.__rmHidden.clear(); },\n\
+    });\n\
+    if (opts.copy !== false) {\n\
+      const it = copyTableItem(table);\n\
+      if (it) items.push(it);\n\
+    }\n\
+    return items;\n\
+  }\n\
+\n\
+  // What a host merges into its Tabulator options' columnDefaults. A column\n\
+  // that defines its own headerContextMenu keeps it.\n\
+  function headerDefaults(opts = {}) {\n\
+    // A touch arrives here twice over, from Tabulator's own second-long hold\n\
+    // and from Android's contextmenu; the kit's hold (in grid) answers touch,\n\
+    // so both are let through empty, which still stops the browser's menu.\n\
+    const menu = (e, column) => {\n\
+      if (touched(e)) return [];\n\
+      open({ ...at(e, column.getElement()), items: headerItems(column.getTable(), column, opts) });\n\
+      return [];\n\
+    };\n\
+    return { headerContextMenu: menu };\n\
+  }\n\
+\n\
+  // ── a whole grid ──────────────────────────────────────────────────────────\n\
+  //\n\
+  //   rowMenu.grid(el, config, opts) -> Tabulator\n\
+  //\n\
+  // `new Tabulator(el, config)` with both menus, each opened by a right-click\n\
+  // or a long press: the header menu on every column, and the row menu (opts.on\n\
+  // decides, as for attach). opts carries attach's options and `filters`;\n\
+  // `rows: false` leaves the row menu off.\n\
+  function grid(el, config = {}, opts = {}) {\n\
+    const table = new window.Tabulator(el, {\n\
+      ...config,\n\
+      columnDefaults: { ...headerDefaults(opts), ...(config.columnDefaults || {}) },\n\
+    });\n\
+    if (opts.rows !== false) attach(table, { on: 'context', ...opts });\n\
+    holdGesture(table.element, (target, e) => {\n\
+      if (target.closest?.('.tabulator-header-filter')) return;\n\
+      const colEl = target.closest?.('.tabulator-col');\n\
+      if (!colEl) return;\n\
+      const column = table.getColumns().find(c => c.getElement() === colEl);\n\
+      if (!column) return;\n\
+      swallowRelease(e);\n\
+      open({ ...at(e, colEl), items: headerItems(table, column, opts) });\n\
+    });\n\
+    return table;\n\
+  }\n\
+\n\
+  window.rowMenu = { attach, open, close, tsv, columnsOf, grid, headerDefaults, showFilters, copyTableItem };\n\
+})();\n\
+",
   "lib/kits/md-variants.js": "// kits/md-variants.js: a markdown document read WITH the variants retained\n\
 // against its paragraphs, and the proposals among them made for this file.\n\
 //\n\
@@ -12699,575 +13268,6 @@ return (async () => {\n\
   };\n\
 \n\
   window.DictateRecord = { KIND, newId, stamp, quote, make, place, refresh, rebase, refind, build, markdown, prompt };\n\
-})();\n\
-",
-  "lib/kits/row-menu.js": "// ── row-menu: a tap on a row, and what you can do with it ───────────────────\n\
-//\n\
-//   rowMenu.attach(table, opts)   -> detach()      Tabulator table + a gesture\n\
-//   rowMenu.grid(el, config, opts) -> Tabulator    a new grid with a header menu\n\
-//                                                  on every column and the row menu\n\
-//   rowMenu.headerDefaults(opts)  -> columnDefaults  the header menu alone\n\
-//   rowMenu.open({ x, y, items, square }) -> close()   the menu alone, for any host\n\
-//   rowMenu.tsv(columns, rows)    -> string        the copy format, exported\n\
-//\n\
-// THE GESTURE THE OTHER TWO KITS DECLINED TO IMPOSE. record-deck's header says\n\
-// its way in \"belongs to the host\", and swipe-deck's `entry` says \"a surface is\n\
-// free to add a gesture of its own on top (a row tap)\". Both left the row tap\n\
-// to whoever owned the rows, and every host that wanted it wrote a button\n\
-// instead, because a button is easy and a menu is not. So the row tap never\n\
-// happened anywhere, and one host's button became the whole affordance.\n\
-//\n\
-// WHAT IT COSTS, stated where a host will read it before adopting: swipe-deck's\n\
-// same note warns that \"a gesture nobody is told about is a feature only its\n\
-// author can find\". This IS that gesture. A host that drops its visible entry\n\
-// for this alone is trading a discoverable affordance for a discovered one, and\n\
-// should mean it. Two things make the trade defensible rather than merely\n\
-// cheaper: tapping a row is what a reader already tries on a phone, and the\n\
-// menu is not a deck opener wearing a disguise, since the copies are useful on\n\
-// a table that has no deck at all.\n\
-//\n\
-// WHY A MENU AND NOT A ROW ACTION. A row has more than one thing to say. \"Read\n\
-// from here\" is the deck, \"copy this row\" is the row as data, and a host can\n\
-// append its own. One tap that guesses between them is wrong half the time.\n\
-//\n\
-// THE ROW MENU IS ABOUT THE ROW. It used to offer \"Copy N rows\" too, and\n\
-// that item answered a question about the table from a menu opened on one\n\
-// row (Marcus, 2026-10-24): the reader cannot tell from the row what a copy\n\
-// of seven rows takes. Copying the table is the column menu's Table section\n\
-// (copyTable below), where a host's own table menu can reach it too.\n\
-//\n\
-// It follows the finger: the menu opens where the row was tapped rather than in\n\
-// a corner, clamped into the viewport, because on a phone the distance between\n\
-// what you touched and what answers is the whole of whether it feels connected.\n\
-//\n\
-// NO TABULATOR IMPORT. `attach` reads five members of a table: `on`, `off`,\n\
-// `element`, `getColumns` and `getRows`; `open` reads nothing and takes items,\n\
-// so a host with a different grid can raise the same menu. `grid` and the header\n\
-// menu are Tabulator's alone, and call the global the host already loaded.\n\
-(() => {\n\
-  const { h } = window;   // vanilla-bundle.js, as is copy.text\n\
-  const copyItem = (label, icon, text) => ({ icon, label, run: () => window.copy.text(text()).then(ok => ok ? 'Copied' : 'Copy failed') });\n\
-\n\
-  // A CELL AS ONE FIELD OF ONE LINE. Tabs and newlines inside a value would\n\
-  // otherwise become column and row breaks in the paste, so a single cell\n\
-  // holding a paragraph turns into rows of garbage in the sheet it lands in.\n\
-  // Collapsed rather than quoted, because TSV has no quoting anyone agrees on.\n\
-  const cell = (v) => v == null ? '' : String(v).replace(/[\\t\\r\\n]+/g, ' ');\n\
-\n\
-  // TSV, HEADERS INCLUDED, for one row and for the whole list alike. It is the\n\
-  // one format that survives a paste into a spreadsheet, a chat and an editor\n\
-  // without a decision at either end. A single row keeps its header line for\n\
-  // the same reason: pasted alone, a row of bare values says nothing about\n\
-  // which column each one came from.\n\
-  const tsv = (columns, rows) => [\n\
-    columns.map(c => cell(c.title || c.field)),\n\
-    ...rows.map(r => columns.map(c => cell(r[c.field]))),\n\
-  ].map(r => r.join('\\t')).join('\\n');\n\
-\n\
-  // A column's title as its header reads. The definition holds markup, since\n\
-  // Tabulator draws titles as HTML, and hosts escape them for it.\n\
-  const titleOf = (c) => c.getElement?.()?.querySelector('.tabulator-col-title')?.textContent.trim()\n\
-    || String(c.getDefinition()?.title || c.getField() || '').replace(/<[^>]*>/g, '');\n\
-\n\
-  // The visible, field-bearing columns, in the order the grid shows them. Same\n\
-  // filter record-deck's fromGrid applies, so the copy and the card agree about\n\
-  // what the row consists of.\n\
-  const columnsOf = (table) => {\n\
-    try {\n\
-      return table.getColumns()\n\
-        .filter(c => c.getField && c.getField() && (!c.isVisible || c.isVisible()))\n\
-        .map(c => ({ field: c.getField(), title: titleOf(c) }));\n\
-    } catch { return []; }\n\
-  };\n\
-  const activeRows = (table) => {\n\
-    try { return table.getRows('active').map(r => r.getData()); } catch { return []; }\n\
-  };\n\
-\n\
-  // ── the menu ──────────────────────────────────────────────────────────────\n\
-  //\n\
-  // One at a time, held in a module-level handle rather than a stack: a second\n\
-  // menu opening while the first is up is a mis-tap, not a drill-down, and two\n\
-  // floating panels at once on a phone is the failure this is meant to avoid.\n\
-  let live = null;\n\
-  const TINT = ['bg-primary/15'];\n\
-\n\
-  function close() {\n\
-    if (!live) return;\n\
-    const { el, onDoc, onKey, onMove, mark, tinted } = live;\n\
-    live = null;\n\
-    document.removeEventListener('pointerdown', onDoc, true);\n\
-    document.removeEventListener('keydown', onKey, true);\n\
-    document.removeEventListener('scroll', onMove, true);\n\
-    window.removeEventListener('resize', onMove);\n\
-    if (mark) mark.classList.remove('row-menu-on');\n\
-    for (const c of tinted) c.classList.remove(...TINT);\n\
-    el.remove();\n\
-  }\n\
-\n\
-  // Placed after it is in the document, because its size is not known until it\n\
-  // has been laid out and the clamp needs the size. Hidden for that one frame\n\
-  // so the reader never sees it at the origin first.\n\
-  function place(el, x, y) {\n\
-    el.style.visibility = 'hidden';\n\
-    el.style.left = '0px';\n\
-    el.style.top = '0px';\n\
-    document.body.append(el);\n\
-    const r = el.getBoundingClientRect();\n\
-    const w = window.innerWidth, hgt = window.innerHeight;\n\
-    el.style.left = Math.round(Math.min(Math.max(8, x), Math.max(8, w - r.width - 8))) + 'px';\n\
-    el.style.top = Math.round(Math.min(Math.max(8, y), Math.max(8, hgt - r.height - 8))) + 'px';\n\
-    el.style.visibility = '';\n\
-  }\n\
-\n\
-  // items: [{ label, icon, run, keep } | { heading }]. `run` may return a string, which\n\
-  // replaces the label for a beat before the menu closes: that is how a copy\n\
-  // reports, since a clipboard write has no other visible effect and a toast\n\
-  // would be a second floating thing to dismiss. `keep` holds the menu open.\n\
-  // `square`: Excel's own look, for a host that is drawing a sheet (the\n\
-  // formula-bar copy menu): square corners, a hairline frame, tighter rows.\n\
-  // The phone hit target stays, since a mis-tap there costs an action.\n\
-  // `dense`: rows a third shorter, for a long list of short choices (a\n\
-  // filter's values); the phone target drops to 32px, about a fingertip.\n\
-  function open({ x = 0, y = 0, items = [], mark = null, square = false, dense = false } = {}) {\n\
-    close();\n\
-    if (!items.length) return () => {};\n\
-    const el = h('div', {\n\
-      class: square\n\
-        ? 'menu menu-xs fixed z-[70] w-max min-w-36 max-w-[80vw] rounded-none border border-base-content/20 bg-base-100 p-0.5 shadow-md'\n\
-        : 'menu menu-sm fixed z-[70] w-max min-w-40 max-w-[80vw] rounded-box border border-base-300 bg-base-100 p-1 shadow-xl',\n\
-      role: 'menu',\n\
-    });\n\
-    for (const it of items) {\n\
-      // A HEADING names the section that follows: the column a header menu was\n\
-      // opened on, then the whole table. A rule above every heading but the\n\
-      // first is what separates the two sections.\n\
-      if (it.heading) {\n\
-        el.append(h('div', {\n\
-          class: 'truncate px-2 ' + (dense ? 'pt-1 pb-0' : 'pt-1.5 pb-0.5') + ' text-xs font-semibold opacity-60'\n\
-               + (el.childElementCount ? ' mt-1 border-t border-base-300' : ''),\n\
-          text: it.heading,\n\
-        }));\n\
-        continue;\n\
-      }\n\
-      const label = h('span', { class: 'grow truncate', text: it.label });\n\
-      const row = h('button', {\n\
-        type: 'button', role: 'menuitem',\n\
-        // max-sm:min-h-11 is the phone hit target, the same 44px swipe-deck's\n\
-        // entry buys with max-sm:h-11: a menu is the one place a mis-tap costs\n\
-        // an action rather than nothing.\n\
-        class: (square ? 'rounded-none px-2 py-1 text-[13px]' : dense ? 'rounded px-2 py-0.5 text-sm' : 'rounded px-2 py-1.5')\n\
-             + ' flex w-full items-center gap-2 text-left ' + (dense ? 'max-sm:min-h-8' : 'max-sm:min-h-11') + ' hover:bg-base-200',\n\
-      }, it.icon ? h('i', { class: 'ph ' + it.icon + ' shrink-0 text-base opacity-70' }) : null, label);\n\
-      row.addEventListener('click', () => {\n\
-        const failed = (e) => { window.__note?.(e, { where: 'kits/row-menu.js', why: 'The menu item \"' + it.label + '\" failed' }); return 'Failed'; };\n\
-        let said;\n\
-        try { said = it.run && it.run(); } catch (e) { said = failed(e); }\n\
-        const settle = (t) => {\n\
-          if (!t || live?.el !== el) return;\n\
-          label.textContent = t;\n\
-          // This menu's own close: one opened in the 700ms since, by a\n\
-          // second right-click, is not the one that reported.\n\
-          if (!it.keep) setTimeout(() => { if (live?.el === el) close(); }, 700);\n\
-        };\n\
-        if (said && typeof said.then === 'function') said.catch(failed).then(settle);\n\
-        else if (typeof said === 'string') settle(said);\n\
-        else if (!it.keep) close();\n\
-      });\n\
-      el.append(row);\n\
-    }\n\
-\n\
-    // Dismissal, four ways, all outside the menu: a tap elsewhere, Escape, any\n\
-    // scroll (the menu is fixed and the row under it is not, so a scrolled menu\n\
-    // is pointing at the wrong row), and a resize.\n\
-    const onDoc = (e) => { if (!el.contains(e.target)) close(); };\n\
-    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };\n\
-    const onMove = () => close();\n\
-    place(el, x, y);\n\
-    // THE ROW IS TINTED while its menu is up, so the reader can see what\n\
-    // \"this row\" is. The cells carry the tint, not the row: Tabulator's\n\
-    // stylesheet paints the row outside Tailwind's layers, so a utility on\n\
-    // the row loses, while the cells are transparent (land.js's finding).\n\
-    const tinted = mark ? [mark, ...mark.querySelectorAll('.tabulator-cell')] : [];\n\
-    if (mark) mark.classList.add('row-menu-on');\n\
-    for (const c of tinted) c.classList.add(...TINT);\n\
-    live = { el, onDoc, onKey, onMove, mark, tinted };\n\
-    document.addEventListener('pointerdown', onDoc, true);\n\
-    document.addEventListener('keydown', onKey, true);\n\
-    document.addEventListener('scroll', onMove, true);\n\
-    window.addEventListener('resize', onMove);\n\
-    return close;\n\
-  }\n\
-\n\
-  // ── attaching to a Tabulator table ────────────────────────────────────────\n\
-  //\n\
-  // opts:\n\
-  //   deck      options handed to recordDeck.fromGrid ({ title, describe, … }),\n\
-  //             or false to leave the item out. The item is omitted anyway when\n\
-  //             record-deck is not loaded, so a host that never wants the deck\n\
-  //             can simply not load the kit.\n\
-  //   copy      false to leave both copy items out. Default on.\n\
-  //   items     [{ label, icon, run(ctx) }] appended, ctx = { row, data, table }\n\
-  //   noun      what one row is, for the deck item's wording. Default 'record'.\n\
-  //   on        'tap' (the default) opens on a click or tap of the row;\n\
-  //             'context' opens on a right-click or a long press instead, for\n\
-  //             a grid where a tap already means something or nothing should\n\
-  //             interrupt it. Both answer with the same menu.\n\
-  //\n\
-  // THE LINK RULE. A row whose cell holds a link, a button or a field is a row\n\
-  // where the tap already meant something, so the menu stays out of the way.\n\
-  // Checked on the tap's own target rather than declared per column, since the\n\
-  // host that renders a link into a cell is rarely the host wiring this up.\n\
-  const INTERACTIVE = 'a,button,input,select,textarea,label,[contenteditable],[data-no-row-menu]';\n\
-\n\
-  // WHERE A MENU OPENS: at the pointer for a mouse, and below the element for\n\
-  // a long press. The finger is still down when a hold opens the menu, and a\n\
-  // menu drawn under it would take the release as a tap on its first item.\n\
-  // A touch is a TouchEvent, or a contextmenu that Android raised from one.\n\
-  const touched = (e) => !!e && typeof window.MouseEvent === 'function'\n\
-    && (!(e instanceof window.MouseEvent) || e.pointerType === 'touch' || !!e.sourceCapabilities?.firesTouchEvents);\n\
-  const at = (e, el) => {\n\
-    if (e && !touched(e) && e.clientX != null) return { x: e.clientX, y: e.clientY };\n\
-    const r = el ? el.getBoundingClientRect() : { left: 0, bottom: 0 };\n\
-    return { x: r.left, y: r.bottom + 4 };\n\
-  };\n\
-  // AND THE RELEASE IS SWALLOWED. Lifting the finger after a long press can\n\
-  // still send a click, which on a header would sort the column the menu was\n\
-  // opened on. One click, in the moment after the finger lifts, never more;\n\
-  // the outer timer only cleans up after a touch that never ended.\n\
-  const swallowRelease = (e) => {\n\
-    if (!touched(e)) return;\n\
-    let after = null;\n\
-    const eat = (ev) => { ev.preventDefault(); ev.stopPropagation(); drop(); };\n\
-    const lifted = () => { after = setTimeout(drop, 400); };\n\
-    const drop = () => {\n\
-      clearTimeout(timer); clearTimeout(after);\n\
-      document.removeEventListener('click', eat, true);\n\
-      document.removeEventListener('touchend', lifted, true);\n\
-      document.removeEventListener('touchcancel', lifted, true);\n\
-    };\n\
-    const timer = setTimeout(drop, 8000);\n\
-    document.addEventListener('click', eat, true);\n\
-    document.addEventListener('touchend', lifted, true);\n\
-    document.addEventListener('touchcancel', lifted, true);\n\
-  };\n\
-\n\
-  // ── the long press, owned here ────────────────────────────────────────────\n\
-  //\n\
-  // NOT TABULATOR'S. Its rowTapHold and headerTapHold wait a fixed second, and\n\
-  // on an iPhone the press never got there (2026-10-24, Marcus's phone): by\n\
-  // about half a second Safari has begun selecting the cell's text, and the\n\
-  // gesture is Safari's. A Chromium touch emulation opened both menus, which\n\
-  // is why the browser this kit was checked in did not show it. So the hold\n\
-  // is timed here, shorter than Safari's, and the cells and header titles do\n\
-  // not select or call out on a touch screen. Header filter inputs keep both,\n\
-  // since an input that cannot select is an input that cannot be typed in.\n\
-  //\n\
-  // A move past a few pixels is a scroll, not a hold, and cancels it.\n\
-  const HOLD_MS = 450, SLOP = 10;\n\
-  const NO_SELECT = [\n\
-    'pointer-coarse:[&_.tabulator-cell]:select-none',\n\
-    'pointer-coarse:[&_.tabulator-col-title]:select-none',\n\
-    'pointer-coarse:[&_.tabulator-cell]:[-webkit-touch-callout:none]',\n\
-    'pointer-coarse:[&_.tabulator-col-title]:[-webkit-touch-callout:none]',\n\
-  ];\n\
-  function holdGesture(root, onHold) {\n\
-    if (!root || typeof root.addEventListener !== 'function') return () => {};\n\
-    root.classList.add(...NO_SELECT);\n\
-    let timer = null, x0 = 0, y0 = 0;\n\
-    const clear = () => { clearTimeout(timer); timer = null; };\n\
-    const start = (e) => {\n\
-      clear();\n\
-      if (e.touches.length !== 1) return;\n\
-      const p = e.touches[0], target = e.target;\n\
-      x0 = p.clientX; y0 = p.clientY;\n\
-      timer = setTimeout(() => {\n\
-        timer = null;\n\
-        try { window.getSelection?.()?.removeAllRanges(); } catch { /* none to clear */ }\n\
-        onHold(target, e);\n\
-      }, HOLD_MS);\n\
-    };\n\
-    const move = (e) => {\n\
-      const p = e.touches[0];\n\
-      if (timer && p && Math.hypot(p.clientX - x0, p.clientY - y0) > SLOP) clear();\n\
-    };\n\
-    root.addEventListener('touchstart', start, { passive: true });\n\
-    root.addEventListener('touchmove', move, { passive: true });\n\
-    root.addEventListener('touchend', clear);\n\
-    root.addEventListener('touchcancel', clear);\n\
-    return () => {\n\
-      clear();\n\
-      root.removeEventListener('touchstart', start);\n\
-      root.removeEventListener('touchmove', move);\n\
-      root.removeEventListener('touchend', clear);\n\
-      root.removeEventListener('touchcancel', clear);\n\
-    };\n\
-  }\n\
-\n\
-  function rowItems(table, row, opts) {\n\
-    const noun = opts.noun || 'record';\n\
-    const data = (row && row.getData && row.getData()) || null;\n\
-    if (!data) return [];\n\
-    const cols = copyColumns(table);\n\
-    const items = [];\n\
-    if (opts.deck !== false && window.recordDeck && typeof window.recordDeck.fromGrid === 'function') {\n\
-      items.push({\n\
-        icon: window.swipeDeck?.entry?.icon || 'ph-cards-three',\n\
-        label: 'Read from here',\n\
-        run: () => { window.recordDeck.fromGrid(table, { ...(opts.deck || {}), startRow: data }); },\n\
-      });\n\
-    }\n\
-    if (opts.copy !== false && cols.length) items.push(copyItem('Copy this ' + noun, 'ph-copy', () => tsv(cols, [data])));\n\
-    for (const it of (opts.items || [])) {\n\
-      items.push({ ...it, run: () => it.run && it.run({ row, data, table }) });\n\
-    }\n\
-    return items;\n\
-  }\n\
-\n\
-  function attach(table, opts = {}) {\n\
-    if (!table || typeof table.on !== 'function') return () => {};\n\
-    // Answers whether it opened a menu.\n\
-    const onRow = (e, row) => {\n\
-      if (e && e.target && e.target.closest && e.target.closest(INTERACTIVE)) return;\n\
-      // A click that ends a drag across text is a selection, not a request.\n\
-      if (opts.on !== 'context' && String(window.getSelection?.() || '')) return;\n\
-      const items = rowItems(table, row, opts);\n\
-      if (!items.length) return;\n\
-      if (opts.on === 'context' && e && e.cancelable) e.preventDefault();\n\
-      const el = row.getElement && row.getElement();\n\
-      open({ ...at(e, el), items, mark: el });\n\
-      return true;\n\
-    };\n\
-    // On a touch screen the hold below is the context gesture; a contextmenu\n\
-    // Android raises from the same press is kept from opening a second menu\n\
-    // (and its own), not answered.\n\
-    const onContext = (e, row) => {\n\
-      if (touched(e)) { if (e.cancelable) e.preventDefault(); return; }\n\
-      onRow(e, row);\n\
-    };\n\
-    const events = opts.on === 'context' ? ['rowContext'] : ['rowClick'];\n\
-    const handler = opts.on === 'context' ? onContext : onRow;\n\
-    for (const ev of events) table.on(ev, handler);\n\
-    const unhold = opts.on === 'context' ? holdGesture(table.element, (target, e) => {\n\
-      if (target.closest?.('.tabulator-header, ' + INTERACTIVE)) return;\n\
-      const rowEl = target.closest?.('.tabulator-row');\n\
-      if (!rowEl) return;\n\
-      let row = null;\n\
-      try { row = table.getRows('visible').find(r => r.getElement() === rowEl); } catch { /* not built */ }\n\
-      if (row && onRow(e, row)) swallowRelease(e);\n\
-    }) : () => {};\n\
-    return () => {\n\
-      close();\n\
-      unhold();\n\
-      for (const ev of events) {\n\
-        try { table.off(ev, handler); } catch { /* a table already destroyed */ }\n\
-      }\n\
-    };\n\
-  }\n\
-\n\
-  // ── a column header, and what you can do with it ──────────────────────────\n\
-  //\n\
-  // Opened by a right-click on the header, which is Tabulator's\n\
-  // headerContextMenu, or by a long press, which is the hold in grid() below.\n\
-  // The function opens this menu and returns no items, so Tabulator's own popup\n\
-  // never draws and the two menus a grid can raise look alike.\n\
-  //\n\
-  // NO HEADER BUTTON. Tabulator's headerMenu draws a glyph in every column\n\
-  // header, and on a narrow grid that glyph is a share of every column's\n\
-  // width. The trade is discoverability: the menu is found the way a\n\
-  // spreadsheet's is, by right-clicking or holding the header.\n\
-  //\n\
-  // TWO SECTIONS, under headings: what applies to the whole grid, then what\n\
-  // applies to the column the menu was opened on. The grid section repeats\n\
-  // on every column, which is the point: there is no other place in a grid's\n\
-  // chrome to put it without a toolbar, and the toolbar is what this replaced.\n\
-  //\n\
-  // HEADER FILTERS ARE HIDDEN, NEVER REMOVED. Tabulator builds them with the\n\
-  // columns; hiding the row is a display change and a redraw, while removing\n\
-  // them would mean redefining every column. `filters` lets a host that keeps\n\
-  // the setting above one table (the workbench, across its grids) own it:\n\
-  // { on: () => boolean, set: (on, table) => void }. Without it the setting\n\
-  // lives on the table.\n\
-  const filtersOn = (table, opts) => opts.filters?.on ? !!opts.filters.on(table) : table.__rmFilters !== false;\n\
-  function showFilters(table, on) {\n\
-    table.element?.querySelectorAll('.tabulator-header-filter').forEach(el => { el.style.display = on ? '' : 'none'; });\n\
-    table.__rmFilters = on;\n\
-    try { table.redraw(true); } catch { /* not built yet */ }\n\
-  }\n\
-  const setFilters = (table, opts, on) => opts.filters?.set ? opts.filters.set(on, table) : showFilters(table, on);\n\
-\n\
-  // COPY THE TABLE: what the filters show, in the columns shown plus any\n\
-  // grouped ones, as TSV.\n\
-  //\n\
-  // THE COUNT IS THE LABEL, and it is the count of what is on screen. A\n\
-  // filtered grid copies what the filter left, so a label reading \"Copy\n\
-  // table\" over 74 of 322 rows would be describing the file rather than the\n\
-  // copy. Same promise swipe-deck's entry makes about its own count. Exported\n\
-  // as an item, so a host's own table menu (the explorer's Options) offers\n\
-  // the same copy under the same words.\n\
-  function copyTableItem(table) {\n\
-    const n = activeRows(table).length;\n\
-    if (!n || !copyColumns(table).length) return null;\n\
-    return copyItem(n === 1 ? 'Copy 1 row' : 'Copy ' + n.toLocaleString() + ' rows', 'ph-table',\n\
-      () => tsv(copyColumns(table), activeRows(table)));\n\
-  }\n\
-\n\
-  // A column groups when its values are few enough to make groups of: under\n\
-  // GROUP_MAX distinct values among the rows the filters show. Past that a\n\
-  // group is mostly one row, which is the table again with headings in it.\n\
-  const GROUP_MAX = 100;\n\
-  const keyOf = (r, fields) => fields.map(f => r[f] == null || r[f] === '' ? '(blank)' : String(r[f])).join(' | ');\n\
-  const distinctKeysUnder = (rows, fields, max) => {\n\
-    const seen = new Set();\n\
-    for (const r of rows) {\n\
-      seen.add(keyOf(r, fields));\n\
-      if (seen.size >= max) return false;\n\
-    }\n\
-    return seen.size > 0;\n\
-  };\n\
-\n\
-  // GROUPING, as this menu sets it: the fields in order, on the table.\n\
-  //\n\
-  // ONE LEVEL, ITS NAME EVERY VALUE. A second column joins the grouping\n\
-  // rather than nesting under it, so a group reads \"PERS | 9.11\" and the\n\
-  // grid stays one level deep (Marcus, 2026-10-24). Tabulator's array\n\
-  // groupBy would nest a level per field.\n\
-  //\n\
-  // A GROUPED COLUMN IS HIDDEN while it groups, since every row in a group\n\
-  // would repeat the value its heading already says, and shown again when\n\
-  // the grouping lets it go. Kept apart from the columns Hide column hid, so\n\
-  // \"Show hidden columns\" does not undo a grouping.\n\
-  const groupFields = (table) => table.__rmGroup || [];\n\
-  function setGrouping(table, fields) {\n\
-    for (const f of groupFields(table)) if (!fields.includes(f)) table.getColumn(f)?.show();\n\
-    table.__rmGroup = fields;\n\
-    table.setGroupBy(fields.length ? (d) => keyOf(d, fields) : false);\n\
-    for (const f of fields) table.getColumn(f)?.hide();\n\
-  }\n\
-  // What a copy carries: the grouped columns first, which are hidden but are\n\
-  // still the data, then the columns shown.\n\
-  const copyColumns = (table) => {\n\
-    const shown = columnsOf(table);\n\
-    const grouped = groupFields(table)\n\
-      .filter(f => !shown.some(c => c.field === f))\n\
-      .map(f => ({ field: f, title: nameOf(table, f) }));\n\
-    return [...grouped, ...shown];\n\
-  };\n\
-  const nameOf = (table, field) => {\n\
-    const c = table.getColumns().find(x => x.getField() === field);\n\
-    return c ? titleOf(c) : field;\n\
-  };\n\
-\n\
-  // THE TABLE FIRST, then the column. What applies to the whole grid is the\n\
-  // reason most menus are opened (the filter switch above all), and it reads\n\
-  // the same on every column, so it leads; the column's own items follow\n\
-  // under its name. NO SORTS AND NO FILTER ITEMS for the column: a click on\n\
-  // the header already sorts it, and its filter box is right under the title,\n\
-  // so a menu item for either only repeats the header (Marcus, 2026-10-24).\n\
-  function headerItems(table, column, opts) {\n\
-    const field = column.getField();\n\
-    const name = titleOf(column) || 'Column';\n\
-    const cols = table.getColumns().filter(c => c.getField());\n\
-    const shown = cols.filter(c => c.isVisible());\n\
-    const values = () => activeRows(table);\n\
-    const items = [];\n\
-    const rest = tableItems(table, opts);\n\
-    if (rest.length) items.push({ heading: 'Table' }, ...rest);\n\
-    const own = [];\n\
-\n\
-    const by = groupFields(table);\n\
-    if (field && !by.includes(field) && distinctKeysUnder(values(), [...by, field], GROUP_MAX)) {\n\
-      own.push(by.length\n\
-        ? { icon: 'ph-list-plus', label: 'Add to grouping', run: () => setGrouping(table, [...by, field]) }\n\
-        : { icon: 'ph-list-dashes', label: 'Group by this column', run: () => setGrouping(table, [field]) });\n\
-    }\n\
-    if (field && opts.copy !== false) {\n\
-      const n = values().length;\n\
-      if (n) own.push(copyItem(n === 1 ? 'Copy 1 value' : 'Copy ' + n.toLocaleString() + ' values', 'ph-copy',\n\
-        () => tsv([{ field, title: name }], values())));\n\
-    }\n\
-    if (shown.length > 1) own.push({\n\
-      icon: 'ph-eye-slash', label: 'Hide column',\n\
-      run: () => { (table.__rmHidden ||= new Set()).add(column); column.hide(); },\n\
-    });\n\
-    if (own.length) items.push({ heading: name }, ...own);\n\
-    return items;\n\
-  }\n\
-\n\
-  // THE TABLE'S OWN ACTIONS, the same list under the Table heading of\n\
-  // every column menu.\n\
-  function tableItems(table, opts = {}) {\n\
-    const cols = table.getColumns().filter(c => c.getField());\n\
-    const filterable = cols.some(c => c.getDefinition()?.headerFilter);\n\
-    const items = [];\n\
-    const by = groupFields(table);\n\
-    if (by.length) {\n\
-      items.push({ icon: 'ph-list', label: 'Ungroup (' + by.map(f => nameOf(table, f)).join(' | ') + ')', run: () => setGrouping(table, []) });\n\
-      if (by.length > 1) for (const f of by) items.push({\n\
-        icon: 'ph-minus', label: 'Stop grouping by ' + nameOf(table, f),\n\
-        run: () => setGrouping(table, by.filter(x => x !== f)),\n\
-      });\n\
-    }\n\
-    if (filterable) {\n\
-      const on = filtersOn(table, opts);\n\
-      items.push({ icon: on ? 'ph-funnel-x' : 'ph-funnel', label: on ? 'Hide header filters' : 'Show header filters', run: () => setFilters(table, opts, !on) });\n\
-      if ((table.getHeaderFilters() || []).length) items.push({ icon: 'ph-x', label: 'Clear all filters', run: () => table.clearHeaderFilter() });\n\
-    }\n\
-    // Only the columns this menu hid: a host that hides its own (the explorer's\n\
-    // empty columns) keeps its own switch for them, and a count that included\n\
-    // them would undo a choice made somewhere else.\n\
-    const hid = [...(table.__rmHidden || [])].filter(c => !c.isVisible());\n\
-    if (hid.length) items.push({\n\
-      icon: 'ph-eye', label: hid.length === 1 ? 'Show the hidden column' : 'Show ' + hid.length + ' hidden columns',\n\
-      run: () => { hid.forEach(c => c.show()); table.__rmHidden.clear(); },\n\
-    });\n\
-    if (opts.copy !== false) {\n\
-      const it = copyTableItem(table);\n\
-      if (it) items.push(it);\n\
-    }\n\
-    return items;\n\
-  }\n\
-\n\
-  // What a host merges into its Tabulator options' columnDefaults. A column\n\
-  // that defines its own headerContextMenu keeps it.\n\
-  function headerDefaults(opts = {}) {\n\
-    // A touch arrives here twice over, from Tabulator's own second-long hold\n\
-    // and from Android's contextmenu; the kit's hold (in grid) answers touch,\n\
-    // so both are let through empty, which still stops the browser's menu.\n\
-    const menu = (e, column) => {\n\
-      if (touched(e)) return [];\n\
-      open({ ...at(e, column.getElement()), items: headerItems(column.getTable(), column, opts) });\n\
-      return [];\n\
-    };\n\
-    return { headerContextMenu: menu };\n\
-  }\n\
-\n\
-  // ── a whole grid ──────────────────────────────────────────────────────────\n\
-  //\n\
-  //   rowMenu.grid(el, config, opts) -> Tabulator\n\
-  //\n\
-  // `new Tabulator(el, config)` with both menus, each opened by a right-click\n\
-  // or a long press: the header menu on every column, and the row menu (opts.on\n\
-  // decides, as for attach). opts carries attach's options and `filters`;\n\
-  // `rows: false` leaves the row menu off.\n\
-  function grid(el, config = {}, opts = {}) {\n\
-    const table = new window.Tabulator(el, {\n\
-      ...config,\n\
-      columnDefaults: { ...headerDefaults(opts), ...(config.columnDefaults || {}) },\n\
-    });\n\
-    if (opts.rows !== false) attach(table, { on: 'context', ...opts });\n\
-    holdGesture(table.element, (target, e) => {\n\
-      if (target.closest?.('.tabulator-header-filter')) return;\n\
-      const colEl = target.closest?.('.tabulator-col');\n\
-      if (!colEl) return;\n\
-      const column = table.getColumns().find(c => c.getElement() === colEl);\n\
-      if (!column) return;\n\
-      swallowRelease(e);\n\
-      open({ ...at(e, colEl), items: headerItems(table, column, opts) });\n\
-    });\n\
-    return table;\n\
-  }\n\
-\n\
-  window.rowMenu = { attach, open, close, tsv, columnsOf, grid, headerDefaults, showFilters, copyTableItem };\n\
 })();\n\
 ",
   "lib/gh-transfer.js": "(() => {\n\

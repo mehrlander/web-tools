@@ -450,6 +450,9 @@
   // markup written later included. A fact never rides in a `title`, which
   // no phone shows (html-style rule 10).
   await gh.load('kits/title-tip.js');
+  // The menu the unsaved mark opens. Loaded for every arrival, since a file that
+  // is not markdown never loads the rendered view's kits.
+  await gh.load('kits/row-menu.js');
 
   const REGISTRY = 'mehrlander/web-tools-private';
   const JOT = 'lists/jot.json';
@@ -468,9 +471,15 @@
 
   const ls = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-    set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+    // Whether it was stored. A browser with no room, or told to keep nothing, throws.
+    set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { this.refused = e; return false; } },
     del(k) { try { localStorage.removeItem(k); } catch {} },
   };
+
+  // A failure the page goes on without: `why` is what is missing. window.__note
+  // (lib/gh-boot.js) keeps it, where a toast is gone in seconds. `fail` says it too.
+  const note = (e, why) => window.__note?.(e, { where: 'pages/dictate.html', why });
+  const fail = (e, msg, ms = 6000) => { note(e, msg); Alpine.store('toast')('warning', msg, 'alert-error', ms); };
 
   // A destination address: "owner/repo[@ref]:dir". The same grammar every
   // envelope here uses (lib/kits/repo-address.js), so ?dest= reads like a stage
@@ -485,7 +494,12 @@
   // File mode's address, in the same grammar with a file where the directory
   // was. Null is the blank page, which is every arrival without ?file=.
   const FILE = ((f) => f && f.dir ? { repo: f.repo, ref: f.ref, path: f.dir } : null)(parseDest(q.get('file')));
-  const FILE_DRAFT = FILE ? `dictate:file:${FILE.repo}@${FILE.ref}:${FILE.path}` : '';
+  // ONE FILE, ONE DRAFT, whichever way its address is written: main is the branch
+  // read where an address names none. A draft from before 2026-12-28 can be under
+  // the bare form (OLD_DRAFT), and storedDraft looks there second.
+  const draftKey = (ref) => `dictate:file:${FILE.repo}@${ref}:${FILE.path}`;
+  const FILE_DRAFT = FILE ? draftKey(FILE.ref || 'main') : '';
+  const OLD_DRAFT = FILE && (FILE.ref || 'main') === 'main' ? draftKey('') : '';
   // The proposal queue, reviewed: meaningful only beside ?file=. A value
   // stages one kind of proposal (mdVariants.kind: 'edit' or 'tighten'), which
   // is how each of the Waiting view's two tabs opens only what it listed.
@@ -546,6 +560,18 @@
       // knows, and `dirty` is the buffer measured against it.
       file: FILE,
       fileSha: '', fileBase: null, fileErr: '', fileLoading: false,
+      // No file on screen yet, or a newer copy on its way over the one there:
+      // words written now would go when it arrives, so the mic and the keys wait.
+      get waiting() { return !!FILE && (this.fileLoading || this.fileBase === null); },
+      unkept: false,            // the browser refused to store what is on the page
+      // WHAT STAYS TRUE UNTIL SOMEBODY ACTS ON IT, a line each above the text. A
+      // toast is gone in seconds, and the page behind it then looks sound.
+      get standing() {
+        const out = [];
+        if (this.unkept) out.push({ key: 'unkept', say: 'These words are not kept on this device: the browser refused to store them. Copy or send them before you leave.' });
+        if (this.unread) out.push({ key: 'notes', say: 'Your notes on this file are kept on this device and cannot be shown now.', act: 'Try again', run: () => this.showNotes() });
+        return out;
+      },
       get fileName() { return FILE ? FILE.path.split('/').pop() : ''; },
       // The line under the name on a phone: the repository and the folders.
       get fileDir() { return FILE ? [FILE.repo.split('/')[1], ...FILE.path.split('/').slice(0, -1)].join('/') : ''; },
@@ -564,6 +590,9 @@
       // dictate-record.js), on a block whether or not it changed. They are not
       // part of any commit: they leave the page in the record Send hands over.
       notes: [],
+      // A draft's notes as they were stored, { notes, base }, while the kit that
+      // places them is not there (placeNotes). save() writes them back so.
+      unread: null,
       baseSha: '',              // the blob fileBase is; the record's line numbers count in it
       applying: false,
       // Typing into the Rendered face: the sink has focus and the keyboard is up.
@@ -666,7 +695,13 @@
       // notion of "where" can drift from the first.
       mendArmed: false,
       get breakable() { this.beat; return !this.edit && !!this.text && !!(this.d && this.d.segments.length); },
-      get canUndo() { this.beat; return !!(this.d && this.d.canUndo); },
+      // THE TEXT THE PAGE OPENED ON IS THE FIRST STEP, and Undo stops at it. The
+      // kit counts putting it there as a change to an empty page, so one Undo on
+      // a file just opened emptied it, and Save would then commit an empty file.
+      // `opened` is that text, and `atOpen` whether nothing has changed since.
+      opened: null, atOpen: false,
+      openOn(text) { this.d.text = text; this.opened = text; this.atOpen = true; },
+      get canUndo() { this.beat; return !this.atOpen && !!(this.d && this.d.canUndo); },
       get canRedo() { this.beat; return !!(this.d && this.d.canRedo); },
       get capsArmed() { this.beat; return !!(this.d && this.d.capitalArmed); },
 
@@ -794,7 +829,8 @@
           // to re-aim it. Moving the caret re-derives the marker instead, which
           // is why nothing here has to special-case the jump.
           onText: (t) => {
-            if (t !== this.text) this.mendArmed = false;
+            if (this.asking) return;                 // see undo
+            if (t !== this.text) this.mendArmed = this.atOpen = false;
             // Words held for Move name offsets, and an edit moves them.
             if (t !== this.text) { this.moveArm = null; this.moveAim = null; this.cardInfo = null; this.wordPop = null; this.keyCard = null; }
             // A CARRY IS OVER WHEN THE TEXT MOVES UNDER IT: its range names
@@ -849,7 +885,7 @@
         if (FILE) {
           this.loadFile();
         } else if (sent) {
-          this.d.text = sent.text.replace(/\s+$/, '');
+          this.openOn(sent.text.replace(/\s+$/, ''));
           // The newest set-aside wins: an older one the reader has walked past
           // twice is not what "bring back what was here" means to them.
           this.aside = held;
@@ -859,7 +895,7 @@
           this.arrived = sent.text.length;
           this.arrivedFrom = sent.at;
         } else if (held) {
-          this.d.text = held;
+          this.openOn(held);
           this.restored = this.d.text.length;
           this.started = true;
         }
@@ -899,42 +935,54 @@
       },
 
       // ── File mode: load and save ──────────────────────────────────────
+      // The draft this device holds of the file, or null.
+      storedDraft() {
+        for (const key of [FILE_DRAFT, OLD_DRAFT]) try {
+          const held = JSON.parse(ls.get(key) || 'null');
+          if (held) return { ...held, key };
+        } catch (e) { note(e, 'A draft of ' + FILE.path + ' on this device cannot be read'); }
+        return null;
+      },
       // A held draft wins over the file, with the sha it was begun from, so
       // saving it conflicts if the file moved since. `fresh` discards it,
-      // which is what Reload and the band's Start fresh mean here.
+      // which is what Clear all edits means here.
       async loadFile(fresh = false) {
         if (!FILE) return;
+        const first = this.fileBase === null;
         this.fileLoading = true; this.fileErr = '';
-        let held = null;
-        try { held = JSON.parse(ls.get(FILE_DRAFT) || 'null'); } catch {}
+        const held = fresh && !first ? this.draftNow() : this.storedDraft();
         try {
           // Read-modify-write: pinned to the ref the save PUTs to, never the selection.
           const gh2 = new window.GH({ token: this.token, repo: FILE.repo, ref: FILE.ref || '' });
           const res = await gh2.get(FILE.path, window.GH.FRESH);
-          await this.ensureRecord();
+          // NOTES OUTLIVE THE EDIT. A fresh start (Clear all edits) drops the
+          // changes and keeps the notes, which are about the file rather than
+          // about the edit.
+          this.unread = Array.isArray(held?.notes) && held.notes.length ? { notes: held.notes, base: held.base } : null;
+          this.notes = [];
+          if (this.unread) await this.recordKits();
           this.fileBase = res.text; this.baseSha = res.sha;
-          // NOTES OUTLIVE THE EDIT. A fresh start (Clear all edits, Reload)
-          // drops the changes and keeps the notes, which are about the file
-          // rather than about the edit; where GitHub's copy moved since they
-          // were written, each is found again by its quote, and one that
-          // cannot be is kept unplaced and said so.
-          this.notes = this.heldNotes(held, res);
+          this.placeNotes();
+          const keep = !fresh && held && typeof held.text === 'string' && held.text !== res.text;
+          // After Clear all edits one Undo reaches the edit, so only the first
+          // text is the opening one.
+          const put = (text) => { first ? this.openOn(text) : this.d.text = text; };
           // A draft from before notes were records keeps them by card key;
           // they are read once the cards are drawn (paint).
-          const keep = !fresh && held && typeof held.text === 'string' && held.text !== res.text;
-          this._legacyNotes = keep && held.notes && !Array.isArray(held.notes) ? held.notes : null;
+          this._legacyNotes = keep ? held.legacy || (held.notes && !Array.isArray(held.notes) ? held.notes : null) : null;
           if (keep) {
             this.fileSha = held.sha || res.sha;
             this.confirmed = held.confirmed || {};
-            this.d.text = held.text;
+            put(held.text);
             this.restored = held.text.length;
           } else {
             this.fileSha = res.sha;
             this.confirmed = {};
-            this.d.text = PROPOSED ? await this.stageProposals(res.text) : res.text;
+            put(PROPOSED ? await this.stageProposals(res.text) : res.text);
             this.restored = 0;
           }
           this.save();
+          if (held?.key === OLD_DRAFT && !this.unkept) ls.del(OLD_DRAFT);
           // A document opens at its top with the caret there, so the first
           // spoken word lands where the reader is looking. The painter follows
           // growth to the end when no range is set, which is right for a note
@@ -942,14 +990,17 @@
           this.d.caretAt(0);
           this.started = true;
         } catch (e) {
-          this.fileErr = e?.status === 404
-            ? 'Not found, or this browser’s token cannot read it: ' + this.fileWhere
-            : 'Could not open ' + this.fileWhere + ': ' + (e?.message || e);
+          this.fileErr = (e?.status === 404
+            ? 'Not found, or this browser’s token cannot read it: ' + this.fileWhere + '.'
+            : 'Could not ' + (first ? 'open ' : 'read again ') + this.fileWhere + ': ' + window.GH.why(e) + '.')
+            + (held?.text != null || held?.notes?.length ? ' What you wrote on it is kept on this device.' : '');
+          note(e, this.fileWhere + ' is not shown');
         }
         this.fileLoading = false;
         this.menu = false;
         if (this.view !== 'source' && !this.fileErr) await this.setView(this.view);
         this.$nextTick(() => { this.paint(); if (this.$refs.view) this.$refs.view.scrollTop = 0; });
+        if (this.fileBase !== null) this.recordKits().then(() => this.needDiff());
       },
 
       // ── File mode: the proposal queue ─────────────────────────────────
@@ -1000,14 +1051,11 @@
           await gh.load('kits/guide-render.js');
           await gh.load('kits/standoff.js');
           await gh.load('kits/md-surface.js');
-          await window.GuideRender.needMarked();
-          // jsdiff, for the change marks, through md-diff's own loader so the
-          // Changes face and the marks share one copy. Without it the marks are
-          // simply absent.
           await gh.load('kits/md-diff.js');
-          await window.mdDiff.needDiff();
           await gh.load('kits/dictate-record.js');
-          await gh.load('kits/row-menu.js');
+          this.placeNotes();
+          this.needDiff();
+          await window.GuideRender.needMarked();
           // NOT content-visibility:auto, though it halved a re-render on a 160k
           // file: fresh blocks lay out at their placeholder height for a frame,
           // so the caret and the selection were measured a line off, and blocks
@@ -1015,32 +1063,42 @@
           // reader. Correct first; kits/md-surface.js notes the cost.
           this.$refs.md.className = window.GuideRender.bodyClass() + ' min-h-full';
           this.mdReady = true;
-        } catch (e) {
-          Alpine.store('toast')('warning', 'Rendered view unavailable: ' + (e?.message || e), 'alert-error', 5000);
-        }
+        } catch (e) { fail(e, 'Rendered view unavailable: ' + (e?.message || e), 5000); }
         return this.mdReady;
       },
       // What the notes and the record need, and nothing that draws: the
       // alignment (md-diff, md-surface's units) and the record kit. A Source
       // session pays for these and not for the renderer.
-      async ensureRecord() {
-        if (window.DictateRecord && window.MdSurface && window.mdDiff && window.Diff) return true;
+      async recordKits() {
         try {
           await gh.load('kits/md-diff.js');
-          await window.mdDiff.needDiff();
           await gh.load('kits/md-surface.js');
           await gh.load('kits/dictate-record.js');
-        } catch {}
-        return !!window.DictateRecord;
+        } catch (e) { note(e, 'The notes on ' + FILE.path + ' are not shown'); }
       },
-      heldNotes(held, res) {
-        const R = window.DictateRecord, list = held && Array.isArray(held.notes) ? held.notes : [];
-        if (!list.length || !R) return [];
-        if (!held.base || held.base === res.sha) return list;
-        const found = R.refind(list, res.text);
-        const lost = found.filter((n) => n.o == null).length - list.filter((n) => n.o == null).length;
+      // JSDIFF COMES FROM ANOTHER SITE, AND NOTHING WAITS FOR IT. It marks the
+      // changes and sorts them into the record, so the text is up first and the
+      // page paints again when it is there. Without it the document reads and
+      // edits as ever, unmarked, and Send offers the whole file (`diffs`).
+      diffs: false,
+      async needDiff() {
+        if (this.diffs || !window.mdDiff) return;
+        try { await window.mdDiff.needDiff(); this.diffs = true; this.paint(); }
+        catch (e) { note(e, 'Changes are not marked, and go with the whole file only'); }
+      },
+      async showNotes() { await this.recordKits(); this.placeNotes(); this.save(); this.paint(); },
+      // The draft's notes, found in the copy on screen. Where GitHub's copy moved
+      // since they were written, each is found again by its quote, and one that
+      // cannot be is kept unplaced and said so.
+      placeNotes() {
+        const held = this.unread, R = window.DictateRecord;
+        if (!held || !R) return;
+        this.unread = null;
+        const list = held.notes;
+        if (!held.base || held.base === this.baseSha) { this.notes = list; return; }
+        this.notes = R.refind(list, this.fileBase);
+        const lost = this.notes.filter((n) => n.o == null).length - list.filter((n) => n.o == null).length;
         if (lost > 0) Alpine.store('toast')('warning', `${window.plural(lost, 'note')} could not be placed: the text ${lost === 1 ? 'it was' : 'they were'} on changed on GitHub. Kept in the record.`, 'alert-warning', 6000);
-        return found;
       },
       async setView(v) {
         if (!FILE) return;
@@ -1052,7 +1110,6 @@
         const layer = this.$refs.layer;
         if (layer) for (const n of [...layer.querySelectorAll('[data-md-surface],[data-edge],[data-mend]')]) n.remove();
         this.view = v;
-        ls.set(VIEW, v);
         this.$nextTick(() => this.paint());
       },
       // One rewrite of the whole buffer, so one undo takes it back, and unsaved
@@ -1093,7 +1150,7 @@
           this.fileBase = text;
           this.restored = 0;
           this.confirmed = {};
-          this.notes = window.DictateRecord ? window.DictateRecord.rebase(this.notes, was, text) : this.notes;
+          this.notes = this.carryNotes(was, text);
           this.save();
           this.paint();             // the base moved, so the change marks clear
           Alpine.store('toast')('check', 'Saved ' + this.fileWhere, 'alert-success', 3200);
@@ -1193,6 +1250,7 @@
 
       // ── Starting ──────────────────────────────────────────────────────
       begin() {
+        if (this.waiting) return;
         this.started = true;
         this.since = Date.now() - this.elapsed;
         this.err = '';
@@ -1229,6 +1287,11 @@
       },
       unwake() { try { this._wake && this._wake.release(); } catch {} this._wake = null; },
 
+      keep(k, v) {
+        const ok = ls.set(k, v);
+        if (!ok && !this.unkept) note(ls.refused, 'What is said and typed is not kept on this device');
+        this.unkept = !ok;
+      },
       save() {
         if (FILE) {
           // Before the file has loaded, the buffer is not an edit of anything.
@@ -1239,13 +1302,18 @@
           // tell whether GitHub's copy moved under them. The text is kept only
           // when it is an edit, or a notes-only draft would restore GitHub's
           // old copy over a newer one.
-          const edited = this.text !== this.fileBase;
-          if (!edited && !this.notes.length) { ls.del(FILE_DRAFT); return; }
-          ls.set(FILE_DRAFT, JSON.stringify({ text: edited ? this.text : null, sha: this.fileSha, base: this.baseSha,
-            confirmed: this.confirmed, notes: this.liveNotes() }));
+          const now = this.draftNow();
+          if (now.text === null && !now.notes.length) { ls.del(FILE_DRAFT); this.unkept = false; return; }
+          this.keep(FILE_DRAFT, JSON.stringify(now));
           return;
         }
-        this.text.trim() ? ls.set(DRAFT, this.text) : ls.del(DRAFT);
+        if (this.text.trim()) this.keep(DRAFT, this.text);
+        else { ls.del(DRAFT); this.unkept = false; }
+      },
+      draftNow() {
+        const { notes, base } = this.unread || { notes: this.liveNotes(), base: this.baseSha };
+        return { text: this.text !== this.fileBase ? this.text : null, sha: this.fileSha, base, confirmed: this.confirmed, notes,
+          ...(this._legacyNotes && { legacy: this._legacyNotes }) };
       },
 
       // ── The painted surface and its gestures ──────────────────────────
@@ -2195,6 +2263,7 @@
       // ── The pad ───────────────────────────────────────────────────────
       shift: false,
       key(k) {
+        if (this.waiting) return;
         if (k === 'stitch') {
           if (this.mendArmed) { this.d.stitch(); this.mendArmed = false; this.paint(); return; }
           if (!this.d.canStitch) return;
@@ -3402,7 +3471,7 @@
       unitsNow() {
         const u = this.$refs.md && this.$refs.md.__units;
         if (u && u.base === this.fileBase && u.text === this.text) return u;
-        return window.MdSurface && this.fileBase != null ? window.MdSurface.unitsOf(this.fileBase, this.text) : [];
+        return window.MdSurface && window.Diff && this.fileBase != null ? window.MdSurface.unitsOf(this.fileBase, this.text) : [];
       },
       // A card's confirmation key from its unit, the same key cardId reads
       // off the painted card, so the record can say which changes are
@@ -3420,6 +3489,12 @@
       liveNotes() {
         if (!window.DictateRecord || !this.notes.some((n) => n.o != null && n.o === n.e)) return this.notes;
         return window.DictateRecord.refresh(this.notes, this.unitsNow(), this.text);
+      },
+      // The notes from one of GitHub's copies onto the next, by where their blocks
+      // went, or by their quotes where jsdiff is not there to say.
+      carryNotes(was, now) {
+        const R = window.DictateRecord;
+        return !R ? this.notes : window.Diff ? R.rebase(this.notes, was, now) : R.refind(this.notes, now);
       },
       get unplacedCount() { return this.notes.filter((n) => n.o == null).length; },
       discardUnplaced() {
@@ -3498,7 +3573,7 @@
       // key; once the cards are drawn each is put on the card it named.
       adoptLegacyNotes() {
         const old = this._legacyNotes, R = window.DictateRecord;
-        if (!old || !R) return;
+        if (!old || !R || !window.Diff) return;
         this._legacyNotes = null;
         const add = [];
         for (const u of this.unitsNow()) if (u.card != null && old[this.unitKey(u)]) add.push(R.make(u, this.fileBase, this.text, old[this.unitKey(u)]));
@@ -3580,7 +3655,7 @@
             // Every note moves through the commit: one on an applied change
             // lands on its text, now GitHub's; one on a change still pending
             // stays on it; one whose text went out is kept unplaced.
-            this.notes = window.DictateRecord.rebase(this.notes, base, next);
+            this.notes = this.carryNotes(base, next);
             this.paint();
             this.save();
           }
@@ -3834,9 +3909,10 @@
       // CLEAR ALL EDITS: the file as GitHub holds it, the local edit gone and
       // the notes kept (loadFile). One undo still reaches the edit. Offered
       // from the unsaved mark itself and from the menu.
-      clearEdits() { this.loadFile(true); },
+      // With no file on screen there is nothing to clear, and the same row reads
+      // Reload: it tries again and keeps the draft.
+      clearEdits() { this.loadFile(this.fileBase !== null); },
       unsavedTap(ev) {
-        if (!window.rowMenu) { this.clearEdits(); return; }
         const r = ev.currentTarget.getBoundingClientRect();
         window.rowMenu.open({ x: r.left, y: r.bottom + 4, items: [
           { label: 'Clear all edits', icon: 'ph-x-circle', run: () => this.clearEdits() },
@@ -3987,6 +4063,9 @@
           return;
         }
         this.before = null;
+        // Stored here, where a face is picked: a view the page fell back to is
+        // nobody's choice, and must not open the next file.
+        ls.set(VIEW, f === 'raw-after' ? 'source' : 'rendered');
         if (f === 'raw-after') return this.setView('source');
         this.showMarks = f === 'changes' || f === 'raw-changes';
         this.rawCards = f === 'raw-changes';
@@ -4053,7 +4132,18 @@
         } else put(text, ls, ls + block.length);
       },
       back() { this.d.backWord(); },
-      undo() { this.d.undo(); this.armed = null; this.paint(); },
+      undo() {
+        if (!this.canUndo) return;
+        this.d.undo();
+        // Back on the opening text. Whether the opening is the one step left is
+        // asked by taking it and putting it back, which onText sits out.
+        if (this.d.canUndo && this.d.text === this.opened) {
+          this.asking = true;
+          this.d.undo(); this.atOpen = !this.d.canUndo; this.d.redo();
+          this.asking = false;
+        }
+        this.armed = null; this.paint();
+      },
       redo() { this.d.redo(); this.armed = null; this.paint(); },
 
       // ── The keyboard half ─────────────────────────────────────────────
@@ -4069,6 +4159,7 @@
       // has; the button has none and takes the selection instead. Both end at
       // the same call, so the textarea is always opened somewhere deliberate.
       editOpen(at) {
+        if (this.waiting) return;
         // In the Rendered face the keyboard types where the caret is, into the
         // document as it reads, rather than swapping in the source.
         if (this.rendered) {
@@ -4548,7 +4639,7 @@
       <!-- RECORD, and the state readout as well as the switch: red and pulsing
            while live, so the one question a capture surface has to answer
            without being asked is answered by the control that changes it. -->
-      <button @click="mic()" :disabled="edit"
+      <button @click="mic()" :disabled="edit || waiting"
               class="btn btn-md btn-square shrink-0"
               :class="listening ? 'btn-error' : 'btn-ghost'"
               :data-title-tip="listening ? 'Recording. Tap to stop.' : 'Start listening'">
@@ -4614,7 +4705,7 @@
            does the other thing, and it is the reason it exists rather than
            being a second route to the same place: whatever is selected comes
            across selected, so the first thing typed replaces it. -->
-      <button @click="editOpen()" @pointerdown.prevent :disabled="edit"
+      <button @click="editOpen()" @pointerdown.prevent :disabled="edit || waiting"
               class="btn btn-md btn-square" :class="typing ? 'btn-info' : 'btn-ghost'"
               data-title-tip="Type. Anything selected comes across selected, so typing replaces it.">
         <i class="ph ph-keyboard text-xl"></i>
@@ -4710,7 +4801,12 @@
             data-title-tip="Put the draft this page was holding back above these words">Bring back</button>
     <button @click="clear()" class="link link-hover font-medium shrink-0">Start fresh</button>
   </div>
-  <div x-show="fileErr" class="shrink-0 px-4 py-1.5 text-sm bg-error/10 text-error" x-text="fileErr"></div>
+  <div x-show="fileErr" data-file-err class="shrink-0 px-4 py-1.5 text-sm bg-error/10 text-error"><span x-text="fileErr"></span>
+    <button x-show="fileBase === null" @click="clearEdits()" class="link link-hover font-medium">Try again</button></div>
+  <template x-for="l in standing" :key="l.key">
+    <div :data-standing="l.key" class="shrink-0 px-4 py-1.5 text-sm bg-warning/10"><span x-text="l.say"></span>
+      <button x-show="l.act" @click="l.run()" class="link link-hover font-medium" x-text="l.act"></button></div>
+  </template>
   <!-- ── The text ────────────────────────────────────────────────────────
        The whole width and the whole remaining height. THE COMPOSER'S MARK
        COLUMN DID NOT COME ACROSS, and it is the one piece of that card's
