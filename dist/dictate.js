@@ -18242,11 +18242,14 @@ window.copy.text = (text) => {\n\
 \n\
   // A file's text, read once per repository, ref and path for the page's life,\n\
   // through `make`; null where there is no such file. One that could not be\n\
-  // read is null too, noted as `why`, and asked for again. The read is a job of\n\
-  // its own, `job`, since one that two wait for belongs to neither's.\n\
+  // read is null too, noted as `why`, and asked for again after RETRY_MS: a list\n\
+  // asks once a row. The read is a job of its own, `job`, since one that two wait\n\
+  // for belongs to neither's.\n\
   let missed = 0;\n\
+  const failed = new Map();   // `why` -> when it failed\n\
   async function once(map, key, { repo, ref, path }, make, why, job) {\n\
     if (!window.GH) return null;\n\
+    if (Date.now() - failed.get(why) < RETRY_MS) { missed++; return null; }\n\
     try {\n\
       return await window.GH.once(map, key, () => window.GH.job(job, 'arrival', async () => {\n\
         // No ref named means the page's selection decides (refs=, ?use= for\n\
@@ -18256,7 +18259,7 @@ window.copy.text = (text) => {\n\
         const text = await new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).textAt(path, { quiet: true });\n\
         return text == null ? null : make(text);\n\
       }));\n\
-    } catch (e) { missed++; window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
+    } catch (e) { missed++; failed.set(why, Date.now()); window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
   }\n\
   // { src, ink } for a drawable SVG, and null for anything else.\n\
   const FILES = new Map();\n\

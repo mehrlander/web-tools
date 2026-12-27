@@ -6926,10 +6926,13 @@ window.copy.text = (text) => {\n\
  \n\
 \n\
 \n\
+ \n\
 \n\
   let missed = 0;\n\
+  const failed = new Map();\n\
   async function once(map, key, { repo, ref, path }, make, why, job) {\n\
     if (!window.GH) return null;\n\
+    if (Date.now() - failed.get(why) < RETRY_MS) { missed++; return null; }\n\
     try {\n\
       return await window.GH.once(map, key, () => window.GH.job(job, 'arrival', async () => {\n\
 \n\
@@ -6939,7 +6942,7 @@ window.copy.text = (text) => {\n\
         const text = await new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).textAt(path, { quiet: true });\n\
         return text == null ? null : make(text);\n\
       }));\n\
-    } catch (e) { missed++; window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
+    } catch (e) { missed++; failed.set(why, Date.now()); window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
   }\n\
 \n\
   const FILES = new Map();\n\
