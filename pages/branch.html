@@ -149,7 +149,7 @@
      viewport and its two sections scroll inside themselves. `dvh` measures a
      frame too, and this is an `h-dvh` flex column, not `fixed inset-0`, which
      the house style keeps for a page that is never framed. -->
-<body class="min-h-screen bg-base-200 text-base-content roomy:h-dvh roomy:min-h-0 roomy:overflow-hidden roomy:flex roomy:flex-col"
+<body class="min-h-dvh bg-base-200 text-base-content roomy:h-dvh roomy:min-h-0 roomy:overflow-hidden roomy:flex roomy:flex-col"
       x-data="branchPage()" x-cloak>
 
   <!-- The address bar shows only while no branch is open, as on
@@ -166,12 +166,6 @@
     </div>
     <p x-show="err" role="alert" class="px-4 pb-2 text-base text-error flex flex-wrap items-center gap-2"><span x-text="err"></span>
       <button x-show="failed" @click="open(failed)" class="btn btn-sm">Try again</button></p>
-  </div>
-
-  <div x-show="!target" class="mx-auto p-8 text-center opacity-60 text-sm">
-    Address a branch above, or link straight to one:
-    <code class="text-xs">#gh=owner/repo@branch</code>,
-    <code class="text-xs">#gh=owner/repo&amp;pr=364</code>
   </div>
 
   <!-- The mount is the flex item that gives the brief a height to divide. Its

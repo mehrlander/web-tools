@@ -60,8 +60,8 @@
 <div class="px-3 py-3">
   <div class="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
     <b class="text-sm">Probe snap</b>
-    <span class="text-[11px] opacity-55">flick each track left, hard, from stop 1</span>
-    <span class="text-[11px] opacity-55" id="ua"></span>
+    <span class="text-sm opacity-70">flick each track left, hard, from stop 1</span>
+    <span class="text-sm opacity-70" id="ua"></span>
   </div>
   <div id="lanes" class="flex flex-col gap-4"></div>
 </div>
@@ -115,9 +115,9 @@
 
   function lane({ key, note, fit, equal }) {
     const wrap = el('div', 'rounded-box border border-base-300 overflow-hidden');
-    const head = el('div', 'flex items-baseline gap-2 px-2 py-1 bg-base-200 text-[11px]');
-    const name = el('b', 'text-xs', key);
-    const why = el('span', 'opacity-55', note);
+    const head = el('div', 'flex flex-wrap items-baseline gap-x-2 px-2 py-1 bg-base-200 text-sm');
+    const name = el('b', '', key);
+    const why = el('span', 'opacity-70', note);
     const out = el('span', 'ml-auto font-mono tabular-nums opacity-55', 'rest —');
     head.append(name, why, out);
 

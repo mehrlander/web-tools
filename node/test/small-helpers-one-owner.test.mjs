@@ -43,7 +43,7 @@ const HELPERS = [
   { call: 'markdownHtml.line(text)', home: VANILLA, shape: /\*\\\*\/g, '<(strong|b)\b/,
     seen: ["          .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')", ".replace(/\\*\\*([^*]+)\\*\\*/g, '<b>$1</b>');"],
     others: { 'lib/kits/inquiry-records.js': 'a record\'s links to its neighbors, and Markdown\'s escapes', 'lib/alpineComponents/floor-finds.js': 'bold alone, in the owner\'s own words',
-      'pages/links.html': 'keeps a relative link', 'pages/naming-study.html': 'as links.html' } },
+      'pages/naming-study.html': 'keeps a relative link' } },
   { call: 'window.saveFile(data, name, type)', home: VANILLA, shape: /\ba\.download = |setAttribute\('download'|download: name \}/,
     seen: ['a.download = name;'], others: { 'lib/kits/swipe-deck.js': 'the Lenovo\'s phone pages load it with no bundle', 'lib/kits/io.js': 'a page outside the app loads it alone' } },
   { call: 'window.hasWords(q)(...texts)', home: VANILLA, shape: /(terms|words)\.every\(\(?\w+\)? => .*includes\(|\.toLowerCase\(\)\.includes\(q\)/,

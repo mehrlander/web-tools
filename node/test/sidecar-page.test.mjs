@@ -41,6 +41,9 @@ test('a session shows its latest prompt, its open calls and the asks still stand
   assert.equal(d.left, null);
   assert.deepEqual([[...d.calls].map((c) => c.id), [...d.asks].map((a) => a.line)], [['aaaa1111-q'], ['Standing ask']]);
   assert.equal(d.sessions.length, 2);
+  // The picker leads with the words that name a session, its id alone where it has none.
+  d.names = { x1: '**Mend** the pages' };
+  assert.deepEqual([d.label({ id: 'x1' }), d.label({ id: 'x2' })], ['Mend the pages · no recent signal', 'x2 · no recent signal']);
   // A prompt the timer reads settles an ask older than it.
   d.prompts = [{ at: at(1), text: 'Newer' }, ...d.prompts];
   assert.equal(d.asks.length, 0);

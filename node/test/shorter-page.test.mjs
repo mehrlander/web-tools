@@ -41,6 +41,24 @@ test('a reload finds the two pasted texts and every choice', async () => {
   assert.equal((await open()).data().original, '');
 });
 
+test('the words a choice takes out stand struck beside it until they are turned off, and are never copied', async () => {
+  const p = await open(), d = p.data();
+  Object.assign(d, PAIR);
+  await d.compare();
+  const struck = () => [...window.document.querySelectorAll('article del')].map((e) => e.textContent).join('|');
+  await until(() => struck().includes('very'), 'the struck words');
+  assert.equal(d.assembled, PAIR.proposal);
+  const gone = { kind: 'edit', original: 'very ', selected: 's', options: [{ id: 's', tone: 'accept', text: '' }] };
+  assert.match(d.segClass(gone), /seg-accept/, 'a removal is tinted as accepted, not as the original kept');
+  d.cuts = false;
+  assert.match(d.segClass(gone), /seg-empty/);
+  await until(() => !struck(), 'them to go');
+  d.cuts = true; d.rejectAll();
+  await until(() => !struck() && d.assembled === PAIR.original, 'nothing struck where the original stands');
+  d.clearAll();
+  await until(async () => !(await kept()).length, 'Clear to drop it');
+});
+
 test('a link\'s review is taken up where it was left, and over a file that has changed keeps its choices', async () => {
   let d = (await open(LINK)).data();
   await until(() => d.mode === 'review', 'the review');
