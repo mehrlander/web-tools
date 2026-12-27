@@ -2765,7 +2765,16 @@ return (async () => {\n\
   // shape (a title and items) that a script writes and the floor panel draws,\n\
   // so the Lists view leaves it out of the created lists rather than reading\n\
   // and drawing it a second time. The value names the page that draws it.\n\
+  // SEARCHED are the ones a search over the lists (all, below) holds all the same:\n\
+  // the owner's own prompts and questions, found by their words.\n\
   const ELSEWHERE = { 'lists/finds.json': 'floor:finds', 'lists/questions.json': 'floor:questions', 'lists/prompts.json': 'floor:prompts' };\n\
+  const SEARCHED = ['lists/questions.json', 'lists/prompts.json'];\n\
+  // Where a row of a search opens, for one the Lists view does not draw: the list on\n\
+  // its page of the floor panel, and an item, which names its session and its time, at\n\
+  // that turn (the app's address keys).\n\
+  const floorOf = (l) => (ELSEWHERE[l?.path] || '').replace(/^floor:/, '');\n\
+  const turnOf = (l, it) => (floorOf(l) && it?.session && it.created_at\n\
+    ? { view: 'sessions', item: String(it.session), itemtab: 'turns', at: String(it.created_at) } : null);\n\
 \n\
   // The built-in lists, described in the shape a created list describes\n\
   // itself. Their files carry no header: the pane's markup for them predates\n\
@@ -3040,16 +3049,17 @@ return (async () => {\n\
 \n\
   // The created lists of one repository, title order. A file that fails to read\n\
   // or parse is left out rather than failing the folder, and the array then\n\
-  // carries `unread`, [{ id, error }], for GH.leftOut to say.\n\
+  // carries `unread`, [{ id, error }], for GH.leftOut to say. `also` names the lists\n\
+  // read elsewhere that the caller wants with them.\n\
   const WHERE = 'kits/lists.js';\n\
   const byTitle = (a, b) => a.title.localeCompare(b.title);\n\
   const naming = (lists, unread) => (unread.length ? Object.assign(lists, { unread }) : lists);\n\
-  async function discover(reg) {\n\
+  async function discover(reg, also = []) {\n\
     const entries = await window.GH.found(reg.req('contents/' + DIR, window.GH.FRESH), []);\n\
     const paths = (Array.isArray(entries) ? entries : [])\n\
       .filter(e => e && e.type === 'file' && /\\.json$/.test(e.name || ''))\n\
       .map(e => DIR + '/' + e.name)\n\
-      .filter(p => !isBuiltIn(p) && !Object.hasOwn(ELSEWHERE, p));\n\
+      .filter(p => !isBuiltIn(p) && (!Object.hasOwn(ELSEWHERE, p) || also.includes(p)));\n\
     const { got, unread } = await window.GH.readEach(paths, async (path) => {\n\
       const { header, items, text } = await read(reg, path);\n\
       return isList({ ...header, items }) ? { ...describe(path, header), header, items, text } : null;\n\
@@ -3058,24 +3068,23 @@ return (async () => {\n\
   }\n\
   // Those of several, `homes` being [[client, repo]], each list with its `repo`.\n\
   // A folder that does not read is named in `unread` as \"lists in <repo>\".\n\
-  async function created(homes) {\n\
+  async function created(homes, also) {\n\
     const { got, unread } = await window.GH.readEach(homes, async ([reg, repo]) => {\n\
-      const lists = await discover(reg);\n\
+      const lists = await discover(reg, also);\n\
       return { lists: lists.map(l => ({ ...l, repo })), unread: lists.unread || [] };\n\
     }, { where: WHERE, what: 'folder', id: ([, repo]) => 'lists in ' + repo.split('/').pop() });\n\
     return naming(got.flatMap(h => h.lists).sort(byTitle), [...unread, ...got.flatMap(h => h.unread)]);\n\
   }\n\
 \n\
-  // Every list the Lists view draws, for a search over them, each with its\n\
-  // `repo`: the built-in ones, then the created ones of the registry and the\n\
-  // hub. `gh(repo)` makes a client. `unread` is as above.\n\
+  // Every list a search over them holds, each with its `repo`: the built-in ones,\n\
+  // then the created ones of the registry and the hub, with SEARCHED among them. `gh(repo)` makes a client. `unread` is as above.\n\
   async function all(gh, reg, hub) {\n\
     const [own, made] = await Promise.all([\n\
       window.GH.readEach(BUILT_IN, async (b) => {\n\
         const { header, items } = await read(gh(reg), b.path);\n\
         return { ...describe(b.path, header), items, repo: reg };\n\
       }, { where: WHERE, what: 'list', id: (b) => b.path }),\n\
-      created([...new Set([reg, hub])].map(repo => [gh(repo), repo])),\n\
+      created([...new Set([reg, hub])].map(repo => [gh(repo), repo]), SEARCHED),\n\
     ]);\n\
     return naming([...own.got, ...made.map(({ text, header, ...l }) => l)], [...own.unread, ...(made.unread || [])]);\n\
   }\n\
@@ -3128,7 +3137,7 @@ return (async () => {\n\
   }));\n\
 \n\
   window.Lists = { DIR, DEFAULT_ICON, CAPABILITIES, OPEN, BUILT_IN, isBuiltIn, icon, slug, pathFor,\n\
-                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
+                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, floorOf, turnOf, HITS, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
 })();\n\
 ",
   "lib/kits/dictate.js": "// kits/dictate.js: voice input as a plain text buffer: start the engine, speak,\n\
