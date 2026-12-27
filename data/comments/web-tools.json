@@ -105717,6 +105717,8 @@
 
 ["comment","* Parse one line back; null if it is not one.",[],[]],
 
+["comment","On stderr where stdout is closed, so the calls it counts are not lost.",[],[]],
+
 ["comment",[
 "*",
 "Arm the exit line. `render: true` marks this process as one that renders",
@@ -105853,13 +105855,15 @@
 "Boot capture: filmstrip + request log for one URL at one viewport, a cold",
 "pass and a warm pass (PASSES=cold,warm) in one browser profile.",
 "usage: node node/render/boot/capture.mjs <label> <url> <phone|desktop> [maxSeconds]",
-"env: OUT (output root), LOCAL (\"owner/repo=/checkout,...\" serves those repos'",
-"Pages and contents-API reads from a checkout), DELAY_GH / DELAY_PAGES (ms added",
-"to local answers), GAP_S (virtual seconds between passes), USER_REPOS (a JSON",
-"file answering /user/repos, which a cloud session's GitHub scope refuses),",
+"env: OUT (output root, default node/.preview/boot, which git ignores),",
+"LOCAL (\"owner/repo=/checkout,...\" serves those repos' Pages and contents-API",
+"reads from a checkout), DELAY_GH / DELAY_PAGES (ms added to local answers),",
+"GAP_S (virtual seconds between passes), USER_REPOS (a JSON file answering /user/repos, which a cloud session's GitHub scope refuses),",
 "BLOB_CACHE (folder keeping blob-by-sha reads across runs, so repeated captures",
 "do not spend the account's hourly API limit; a cold capture is ~1,300 calls",
-"without it, ~300 with it). The run reads the proxy credential's limit first",
+"without it, ~300 with it; default ~/.cache/web-tools-capture-blobs. The files",
+"come from the owner's private repositories, so a folder git would add is",
+"refused). The run reads the proxy credential's limit first",
 "and stops relaying below the guard's floor (by default the limit less 3,500",
 "calls; LIVE_FLOOR sets another; ../live-budget.mjs).",
 "VIEWS (a JSON file of [{key, to}]) records each view after the shell has",
@@ -105874,6 +105878,11 @@
 "GitHub API calls are relayed through Node (undici via the session proxy,",
 "which authenticates them); everything else goes through Chromium's own",
 "network stack via the proxy."
+],[],[]],
+
+["comment",[
+"Asked of the nearest folder that exists, since the cache may not yet: inside",
+"a checkout, it must be one git ignores."
 ],[],[]],
 
 ["comment",[
@@ -105892,6 +105901,8 @@
 "a cost the owner's browser does not pay. CRAWL=1 lets it run; by default the",
 "crawl's floor is stamped as just checked on every document."
 ],[],[]],
+
+["comment","The requests under way. A set, since an answer to one pass can land in the next.",[],[]],
 
 ["comment",[
 "── Emulated HTTP cache ─────────────────────────────────────────────────────",
@@ -105944,6 +105955,8 @@
 "page (app -> toss-render -> blob frame) times each document separately."
 ],[],[]],
 
+["comment","When the page went quiet, and whether the wait ended at its limit instead.",[],[]],
+
 ["comment",[
 "The frame a view-navigation runs in: the top document for the shell, the",
 "deepest frame holding an Alpine root with go() for a framed app."
@@ -105970,7 +105983,9 @@
 "before it started, so the chain is a heuristic reading of the waterfall, not a",
 "dependency the code declares.",
 "usage: python3 node/render/boot/views.py <capture dir>/<pass> [--json out.json]"
-],[],[]]
+],[],[]],
+
+["comment","Different files can share one shortened address, so theirs are added up.",[],[]]
 ]],
 ["node/render/cdn.mjs",[
 ["header",[
@@ -106021,7 +106036,8 @@
 "          calls an hour for an address. Chromium uses HTTPS_PROXY where it",
 "          is set, so in a cloud session the request leaves through the agent",
 "          proxy, which may add its own credential and spend the allowance",
-"          live-budget.mjs guards.",
+"          live-budget.mjs guards. A write never goes: resolveCdn is not told",
+"          the method, so each route refuses one first (isLiveRead below).",
 "  proxy   passed on to a caller that relays reads through the agent proxy,",
 "          with its credential, behind live-budget.mjs's guard. Such a caller",
 "          says so (relayLiveReads): screenshot.mjs and route-audit.mjs do.",
@@ -106064,6 +106080,11 @@
 "two public shots showed private data, the Waiting view's open user calls",
 "(2026-10-06) and a session's compaction summary on the Compactions page's",
 "thumbnail (2026-11-22)."
+],[],[]],
+
+["comment",[
+"Where `rel` sits in the checkout at `root`, or null when it climbs out of it:",
+"a decoded `..%2f` could otherwise name a private checkout beside this one."
 ],[],[]],
 
 ["comment",[
@@ -106121,6 +106142,11 @@
 ["comment",[
 "The files of a `git --numstat -z` output. With -z a rename leaves the path",
 "empty and gives the old and the new one after it; the file is the new one."
+],[],[]],
+
+["comment",[
+"The files of a `git --name-status -z -M` output, in the API's words: status,",
+"path, and for a rename a second path, the new one."
 ],[],[]],
 
 ["comment",[
@@ -106220,6 +106246,8 @@
 "shell-pin probe; answered as JSON, both read the whole document as a ref."
 ],[],[]],
 
+["comment","A merge's files are its changes against the first parent, as GitHub gives them.",[],[]],
+
 ["comment",[
 "One git process reads an object's id, type and bytes together. A read used to",
 "start four, each blocking every other answer, and on Windows, where starting",
@@ -106233,6 +106261,18 @@
 ],[],[]],
 
 ["comment",[
+"The crawl's record of every repository, off origin/main of the store. It is",
+"several megabytes, so it is parsed once for each commit it is read at."
+],[],[]],
+
+["comment",[
+"Whether a request asks for the file itself, as gh.rawText does, and not the",
+"JSON around it."
+],[],[]],
+
+["comment","One file as the contents API gives it, in the form the request asked for.",[],[]],
+
+["comment",[
 "SHOT_GIT_API's answers (see its call in resolveCdn). Returns null for a",
 "request it does not own, so every other rule still applies."
 ],[],[]],
@@ -106241,8 +106281,6 @@
 "The merge base and the files that differ from it, as GitHub's compare",
 "gives them. The viewer's Changes mode reads both."
 ],[],[]],
-
-["comment","With -z: status, path, and for a rename a second path, the new one.",[],[]],
 
 ["comment",[
 "Pull requests are not in git; the crawl's cache in the registry is the",
@@ -106257,12 +106295,16 @@
 
 ["comment","gh.rawText asks for the raw media type, which GitHub answers with the file itself.",[],[]],
 
+["comment","The contents API's answer for a path that is not there.",[],[]],
+
 ["comment",[
-"The raw media type answers the file itself, as GitHub does and as the",
-"sibling route in resolve() does."
+"Whether a request to GitHub only reads: GET, HEAD, and a POST to /graphql",
+"whose body is a query. A mutation may follow a comment, a fragment or another",
+"query, so the word is looked for at the start of every definition, with",
+"comments, strings and everything in braces taken out first."
 ],[],[]],
 
-["comment","The contents API's answer for a path that is not there.",[],[]],
+["comment","* Whether a Playwright request would write to GitHub. Every render route refuses one, whatever SHOT_LIVE_API says.",[],[]],
 
 ["comment","Whether this run's caller relays live reads behind the budget guard.",[],[]],
 
@@ -106453,10 +106495,7 @@
 "utf8 decode replaces every invalid sequence, so a gzip inventory or an",
 "image served this way arrived corrupted, and a page reading it through",
 "DecompressionStream reported the damage as \"Failed to fetch\"",
-"(2026-09-18, the viewer's Proposals mode, now Variants, over home's drafts.jsonl.gz)."
-],[],[]],
-
-["comment",[
+"(2026-09-18, the viewer's Proposals mode, now Variants, over home's drafts.jsonl.gz).",
 "The raw media type answers the file itself, as GitHub does. The",
 "budget-drs app's tenant reader asks for it and takes the body as the",
 "page; answered with the JSON envelope it mounted base64 text as the",
@@ -106541,7 +106580,8 @@
 "surface's first n visible controls in turn, its tabs apart, with the surface",
 "opened again when a click left the page. One <surface>.json each, and run.json with page",
 "and console errors and the launcher's element count before the first open.",
-"--compare prints a line per surface that differs and exits 1 when any does.",
+"--compare prints a line per surface that differs and exits 1 when any does, or",
+"when one failed in both runs, and 2 when the folders hold nothing to compare.",
 "",
 "The page keeps its published address, https://mehrlander.github.io/web-tools/,",
 "so the launcher knows which repository and file it stands on. No request",
@@ -106665,6 +106705,8 @@
 "A file over 1 MB comes back with no content and encoding \"none\" when it is",
 "asked for as JSON, as GitHub sends it; a page that forgets that fails here too."
 ],[],[]],
+
+["comment","A fetch that asks for a login or stalls ends, and the read then goes to GitHub.",[],[]],
 
 ["comment","* A git object as { sha, type, bytes }, or null when the checkout does not have it.",[],[]],
 
@@ -106830,7 +106872,7 @@
 "dropped, so a fixture token set in localStorage never reaches GitHub.",
 "",
 "Reads only: GET, HEAD, and a POST to /graphql whose body is a query, not a",
-"mutation. Anything else is answered 409 locally and never leaves the sandbox:",
+"mutation (isLiveRead, cdn.mjs). Anything else is answered 409 locally and never leaves the sandbox:",
 "not 403, which the app reads as a bad token and answers with its token view."
 ],[],[]],
 
@@ -106848,10 +106890,16 @@
 "What GitHub answered last time, kept on disk under its ETag. The next read",
 "sends the ETag, and a 304 spends nothing, so a second run of the same page",
 "costs only what changed. Bodies come from the owner's private repositories:",
-"the folder is outside every checkout."
+"the folder is outside every checkout. What no run has read for a week goes."
 ],[],[]],
 
-["comment","a full disk costs the next run a read",[],[]],
+["comment","no folder yet, or another run took the file first",[],[]],
+
+["comment","* What keep() left at `file`, marked as read now, or null.",[],[]],
+
+["comment","* Keep an answer in one file, put in place whole, so a run stopped midway leaves none by halves.",[],[]],
+
+["comment","the next run spends a read on it",[],[]],
 
 ["comment",[
 "The proxy's credential covers only the session's repositories, so a read",
@@ -106881,7 +106929,9 @@
 "  - with --shots, a screenshot of the pane.",
 "One <tab>.json per tab, and run.json with page errors, console errors and the",
 "element count of the Map. --compare prints a line per",
-"tab that differs and exits 1 when any does.",
+"tab that differs and exits 1 when any does, or 2 when there is nothing to",
+"compare. It reads all a tab's record holds: where it landed, an open box, the",
+"text, the markup and the clicks.",
 "--code serves the app from another checkout, so two versions of the code can",
 "be compared over one set of data.",
 "--host docs opens the Docs view's sections, which the same component draws."
@@ -106978,8 +107028,8 @@
 
 ["comment",[
 "The stored thumbnail a page's shot is compared with: the page's shot in",
-"web-tools-private's thumbs/, beside this checkout, as node/build/pages-shots.mjs",
-"names it (node/build/shot-store.mjs). With no store beside the checkout, as in",
+"web-tools-private's thumbs/, where node/build/pages-shots.mjs writes it",
+"(node/build/shot-store.mjs). With no checkout of the store, as in",
 "CI, there is none to compare with."
 ],[],[]],
 
@@ -106999,9 +107049,9 @@
 ["header",[
 "The pieces netlog.mjs and hops.mjs share: the loopback static server over the",
 "working tree, and the request route that answers CDN and same-repo API calls",
-"from local files (cdn.mjs) and refuses every write to api.github.com. A",
-"GraphQL read is the one non-GET cdn.mjs is asked about, so a run can never",
-"write to any repo. A read cdn.mjs has no answer for is refused too, unless",
+"from local files (cdn.mjs) and refuses every write to GitHub (isWrite,",
+"cdn.mjs). A GraphQL read is the one non-GET cdn.mjs is asked about, so a run",
+"can never write to any repo. A read cdn.mjs has no answer for is refused too, unless",
 "SHOT_LIVE_API allows it (cdn.mjs's header), and is recorded as `blocked`.",
 "Each request is recorded as { t, method, url, kind, bytes, type, status,",
 "frame } in the array the caller passes. `bytes` counts the body",
@@ -107012,6 +107062,10 @@
 ["comment","* Serve `root` on 127.0.0.1 at a free port. Returns { origin, close }.",[],[]],
 
 ["comment","A folder address serves its index.html, as GitHub Pages does (app/?view=…).",[],[]],
+
+["comment","* Open an address, and throw when the page is not there: a 404 would be measured as a fast page.",[],[]],
+
+["comment","* The number an option was given, `least` or more. Anything else ends the run, which would otherwise measure nothing.",[],[]],
 
 ["comment",[
 "*",
@@ -107031,18 +107085,18 @@
 
 ["comment",[
 "*",
-"Route every request of `page` (or a context): loopback passes, writes to",
-"api.github.com are answered 403 and marked WRITE-BLOCKED, the rest resolve",
-"through cdn.mjs. Records into `reqs`, timed from `t0`. With `siblingTrees`,",
+"Route every request of `page` (or a context): loopback passes, a write to",
+"GitHub is answered 409 and marked WRITE-BLOCKED, the rest resolve through",
+"cdn.mjs with the page's own headers. Not 403: the app reads that as a bad",
+"token and opens its token view, as live-proxy.mjs explains. Records into `reqs`, timed from `t0`. With `siblingTrees`,",
 "a sibling checkout's recursive tree is answered by siblingTree above. With",
 "`live`, an api.github.com read no rule answered and SHOT_LIVE_API allowed is",
 "handed to live(route, rec) instead of passing to the network",
 "(route-audit.mjs, which sets the variable: the agent proxy or the machine's",
-"own token, behind live-budget.mjs's guard). `writeStatus` is the status a",
-"refused write gets (default 403); a run with a token seeded passes 409, since",
-"the app reads a 403 as a bad token and opens its token view, as",
-"live-proxy.mjs explains."
-],[],[]]
+"own token, behind live-budget.mjs's guard)."
+],[],[]],
+
+["comment","An answer's form follows the headers the page sent, as in a screenshot.",[],[]]
 ]],
 ["node/render/net-wait-calibrate.mjs",[
 ["header",[
@@ -107052,11 +107106,11 @@
 "",
 "  npm run net-wait:calibrate [-- --from <dir>] [--min N] [--dry]",
 "",
-"<dir> defaults to logs/traffic-store/ in the web-tools-private checkout",
-"beside this one. The files there are what the app's Traffic pane files on a",
-"Store tap (format: lib/kits/traffic-store.js). With no file there, nothing",
-"is written and the run exits 1, so the committed table stays as it is and",
-"says it is provisional. Reads local files only; no network."
+"<dir> defaults to logs/traffic-store/ in this machine's web-tools-private",
+"checkout (node/workspace-paths.mjs finds it). The files there are what the",
+"app's Traffic pane files on a Store tap (format: lib/kits/traffic-store.js). With no file there, or no",
+"endpoint with enough usable calls, nothing is written and the run exits 1, so",
+"the committed table stays as it is. Reads local files only; no network."
 ],[],[]]
 ]],
 ["node/render/net-wait-sweep.mjs",[
@@ -107079,9 +107133,9 @@
 "NOTHING REACHES GITHUB'S API. SHOT_LIVE_API is cleared before any page",
 "loads, so every api.github.com call that cdn.mjs cannot answer from this",
 "checkout or a sibling checkout beside it is answered with a local 404, and",
-"net-harness.mjs answers every write 403. No token is read from the",
-"environment. The run's render-api tally must read live-proxy=0 and",
-"live-anon=0; if it does not, the run stops and exits 3.",
+"net-harness.mjs refuses every write. No token is read from the environment.",
+"The run's render-api tally must read live-proxy=0 and live-anon=0; if it does",
+"not, the report says so once every page is done and the run exits 3.",
 "",
 "A placeholder token is seeded (not a credential: it never leaves this",
 "machine, since no API call does), so the paths a signed-in reader runs are",
@@ -107269,7 +107323,7 @@
 "than a picture. The sibling of screenshot.mjs (same loopback static server,",
 "same cdn.mjs resolution of CDN and same-repo API calls to local files), with",
 "three differences: a stored token is seeded so the token-gated paths run;",
-"every non-GET to api.github.com except a GraphQL read is answered 403 and",
+"every non-GET to api.github.com except a GraphQL read is answered 409 and",
 "logged, so a run can never write to any repo; and every request is recorded",
 "and printed grouped by host and by normalised endpoint, with a timeline of",
 "the API calls and the writes that were attempted.",
@@ -107286,8 +107340,7 @@
 "from disk in contents-API shape, so their byte column is the base64 payload",
 "size, not gzip on the wire; and a host the sandbox proxy refuses (it 403s",
 "/user/repos without CORS headers) shows as a failure plus the loader's one",
-"network retry, so its count reads double. Measured with it on 2026-09-02:",
-"the boot-cost review in PR #<this branch's PR>."
+"network retry, so its count reads double."
 ],[],[]],
 
 ["comment","{t, method, url, host, kind, bytes}",[],[]]
@@ -107301,7 +107354,7 @@
 "  node node/render/page-measures.mjs <page...>       the named pages",
 "  node node/render/page-measures.mjs --base <ref>    pages changed since <ref>",
 "  node node/render/page-measures.mjs --all           every page pages-shots shoots",
-"      [--jobs N] [--boot-runs N] [--summary <file>]",
+"      [--jobs N] [--boot-runs N] [--summary <file>] [--limit SECONDS]",
 "",
 "With --base, a change to the pass itself (anything in node/render/, or the",
 "workflow) widens the set to every page, so a PR that changes how pages are",
@@ -107310,7 +107363,8 @@
 "Report only, by design: findings never set the exit code. Under this repo's",
 "PR rules a red check on a session's own PR is work that session must come",
 "back for, and the measures are signals, not verdicts. The exit code is",
-"nonzero only when this script itself fails.",
+"nonzero only when this script itself fails. A page whose shot runs past",
+"--limit (default 120 seconds) is stopped and reported as failed.",
 "",
 "Each page is shot at 1000x625, the thumbnail size, with its declared",
 "shot-query, so the pixel comparison is like for like. Output lands in",
@@ -107556,6 +107610,8 @@
 "its three heaviest routes."
 ],[],[]],
 
+["comment","A load that ended on the token view measured that view, not its route.",[],[]],
+
 ["comment","* This machine's own token, without printing it: GH_TOKEN, GITHUB_TOKEN, then `gh auth token`.",[],[]],
 
 ["comment","* Which live mode `auto` resolves to here.",[],[]],
@@ -107590,7 +107646,7 @@
 "sends any 401 or 403 to its token view (routeAuthFail), so passing one on",
 "measures that view instead of the route. The first audit on the Lenovo",
 "(2026-12-21) ended 54 of 58 loads on the token view, sent there by a",
-"refused write answered 403 (see writeStatus below), with 239 reads",
+"refused write answered 403, with 239 reads",
 "answered 403 besides."
 ],[],[]],
 
@@ -114738,8 +114794,8 @@
 "",
 "--clip shoots one element instead of the window: the first visible match of",
 "the selector, whole, even where it runs past the window. It prints",
-"`clip: <box json>`, or `clip: none` and writes no PNG when nothing visible",
-"matches, so a caller can tell a missing element from a picture of it",
+"`clip: <box json>`, or `clip: none`, writes no PNG and exits 1 when nothing",
+"visible matches, so a caller can tell a missing element from a picture of it",
 "(node/build/diagram-shots.mjs shoots each [data-diagram] this way).",
 "",
 "The page is served from the on-disk working tree over loopback; every external",
@@ -114761,8 +114817,8 @@
 "",
 "A GitHub API request cdn.mjs has no rule for is answered 404 here and never",
 "leaves, and the last line of the run says how many were. SHOT_LIVE_API=1 lets",
-"them out as the page sent them, with no budget guard (cdn.mjs's header says",
-"what that spends).",
+"the reads out as the page sent them, with no budget guard (cdn.mjs's header",
+"says what that spends). A write is refused whatever the variable says.",
 "",
 "SHOT_LIVE_API=proxy answers those reads through the sandbox's agent proxy,",
 "which supplies credentials, so a private read works headless",
@@ -114774,7 +114830,9 @@
 "one, so a run that needs live web-tools-private data (the Sessions view's",
 "store) also sets SHOT_SIBLINGS=none.",
 "",
-"Output PNG + a render log land under node/.preview/ (gitignored) by default."
+"Output PNG + a render log land under node/.preview/ (gitignored) by default.",
+"`wrote: <png>` is printed for a picture this run made. A run that made none",
+"says so and exits 1, and leaves an earlier picture of that name as it was."
 ],[],[]],
 
 ["comment",[
@@ -114835,7 +114893,7 @@
 
 ["comment",[
 "A save is refused, as net-harness.mjs refuses one: the read's own body in",
-"answer would tell the page it had saved."
+"answer would tell the page it had saved, and SHOT_LIVE_API=1 would send it."
 ],[],[]],
 
 ["comment",[
@@ -132600,6 +132658,27 @@
 
 ["comment","Its own words, so only the session and the time can tie it to the ask.",[],[]]
 ]],
+["node/test/fixtures/fake-render.mjs",[
+["header",[
+"A browser and a network for a render script run without either:",
+"",
+"  node --import <this file> node/render/<script>.mjs …",
+"",
+"`playwright` and `undici` then resolve to this file. What the pretend page",
+"does comes from FAKE_RENDER, as JSON:",
+"  requests   [{ url, method, headers, body, after }] the page makes on each load",
+"             of a page (after: ms its answer takes)",
+"  evaluate   what page.evaluate answers, call by call; [] once they run out",
+"  errors     the messages of errors the page throws as it loads",
+"  matches    how many elements a locator finds",
+"  speed      how many times faster the clock runs",
+"  log        a file that gets a line of JSON for each request: its url, method,",
+"             what the script did with it (left: it went to the network)",
+"A request to 127.0.0.1 really is made, so a script's own server answers it."
+],[],[]],
+
+["comment","undici, for what a script reads through the agent proxy.",[],[]]
+]],
 ["node/test/fixtures/full-app.html",[
 ["comment",[
 "A stand-in for a full app (budget-drs is private, so a headless browser",
@@ -143725,6 +143804,24 @@
 
 ["comment","no window at all (Node, a worker)",[],[]]
 ]],
+["node/test/render-answers.test.mjs",[
+["header",[
+"What the render tools answer a page in place of GitHub (node/render/cdn.mjs,",
+"net-harness.mjs, live-proxy.mjs, git-reads.mjs): which files they may read,",
+"that no write leaves, and that one kind of read has one answer however it is",
+"taken. Browser-free and offline. The repositories are scratch ones."
+],[],[]],
+
+["comment","Run fn with these variables and nothing else of the kind set.",[],[]],
+
+["comment","This repository and the private one beside it, both with an origin.",[],[]],
+
+["comment","The page's own headers decide the form of an answer, as they do in a screenshot.",[],[]],
+
+["comment","The object is taken away: only a second parse would miss it.",[],[]],
+
+["comment","Reading an answer marks it read.",[],[]]
+]],
 ["node/test/render-api-tally.test.mjs",[
 ["header",[
 "The GitHub API tally a headless render prints (node/render/api-tally.mjs):",
@@ -143924,6 +144021,25 @@
 "The shell is holding the HTML though, and a #gz= payload is self-contained by",
 "definition, so the rendering copy is that string and nothing has to be built."
 ],[],[]]
+]],
+["node/test/render-runs.test.mjs",[
+["header",[
+"The render scripts run whole, against a pretend browser and network",
+"(fixtures/fake-render.mjs): what each says and exits with when it made",
+"nothing, and that such a run leaves the last good result alone. Each runs",
+"from a scratch folder standing for the checkout, so no report here is touched."
+],[],[]],
+
+["comment",[
+"A stand-in for the checkout at `at`: this one's own folders linked in, with",
+"node/render copied and `files` written over. A folder `files` names holds only them."
+],[],[]],
+
+["comment","Run node/render/<script> of the checkout at `at`: { status, out, err, asked }.",[],[]],
+
+["comment","Each load's read is answered after 12 s, and a pass waits 8 s at most.",[],[]],
+
+["comment","Pillow, as far as the three readings use it: a frame is a file holding \"r,g,b\".",[],[]]
 ]],
 ["node/test/rendered-view.test.mjs",[
 ["header",[

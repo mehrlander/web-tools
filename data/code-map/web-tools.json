@@ -123,7 +123,7 @@
    "family": "pages:prebuild",
    "lines": 374,
    "bytes": 20532,
-   "tests": 3,
+   "tests": 4,
    "boot": "prebuild"
   },
   {
@@ -4511,7 +4511,7 @@
    "family": "alpineComponents/fab",
    "lines": 843,
    "bytes": 61502,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 44043,
@@ -4551,7 +4551,7 @@
    "family": "alpineComponents/fab",
    "lines": 466,
    "bytes": 25439,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 18885,
@@ -5732,7 +5732,7 @@
    "family": "shared:both",
    "lines": 256,
    "bytes": 13867,
-   "tests": 45,
+   "tests": 46,
    "bundle": {
     "app": {
      "raw": 9694,
@@ -8881,9 +8881,9 @@
    "path": "node/render/api-tally.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 189,
-   "bytes": 8555,
-   "tests": 2,
+   "lines": 194,
+   "bytes": 8659,
+   "tests": 3,
    "invocation": "imported"
   },
   {
@@ -8892,7 +8892,7 @@
    "family": "scripts:node/render",
    "lines": 100,
    "bytes": 5351,
-   "tests": 1,
+   "tests": 2,
    "invocation": "imported"
   },
   {
@@ -8900,53 +8900,53 @@
    "layer": "script",
    "family": "scripts:node/render",
    "lines": 176,
-   "bytes": 9658,
-   "tests": 1,
+   "bytes": 9716,
+   "tests": 2,
    "invocation": "imported"
   },
   {
    "path": "node/render/boot/capture.mjs",
    "layer": "script",
    "family": "scripts:node/render/boot",
-   "lines": 304,
-   "bytes": 19654,
-   "tests": 0,
+   "lines": 325,
+   "bytes": 20720,
+   "tests": 1,
    "invocation": "none found"
   },
   {
    "path": "node/render/boot/filmstrip.py",
    "layer": "script",
    "family": "scripts:node/render/boot",
-   "lines": 21,
-   "bytes": 1385,
-   "tests": 0,
+   "lines": 22,
+   "bytes": 1387,
+   "tests": 1,
    "invocation": "none found"
   },
   {
    "path": "node/render/boot/milestones.py",
    "layer": "script",
    "family": "scripts:node/render/boot",
-   "lines": 33,
-   "bytes": 1461,
-   "tests": 0,
+   "lines": 34,
+   "bytes": 1506,
+   "tests": 1,
    "invocation": "none found"
   },
   {
    "path": "node/render/boot/views.py",
    "layer": "script",
    "family": "scripts:node/render/boot",
-   "lines": 70,
-   "bytes": 3827,
-   "tests": 0,
+   "lines": 73,
+   "bytes": 3973,
+   "tests": 1,
    "invocation": "none found"
   },
   {
    "path": "node/render/cdn.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 1032,
-   "bytes": 58523,
-   "tests": 11,
+   "lines": 1069,
+   "bytes": 60936,
+   "tests": 12,
    "invocation": "imported"
   },
   {
@@ -8971,54 +8971,54 @@
    "path": "node/render/fab-parts.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 11,
-   "bytes": 692,
-   "tests": 0,
+   "lines": 13,
+   "bytes": 907,
+   "tests": 1,
    "invocation": "imported"
   },
   {
    "path": "node/render/fab-surfaces.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 308,
-   "bytes": 31326,
-   "tests": 0,
+   "lines": 314,
+   "bytes": 31899,
+   "tests": 1,
    "invocation": "argv"
   },
   {
    "path": "node/render/floor-timing.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 174,
-   "bytes": 11315,
-   "tests": 1,
+   "lines": 175,
+   "bytes": 11319,
+   "tests": 2,
    "invocation": "argv"
   },
   {
    "path": "node/render/git-reads.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 127,
-   "bytes": 8013,
-   "tests": 1,
+   "lines": 136,
+   "bytes": 8605,
+   "tests": 2,
    "invocation": "imported"
   },
   {
    "path": "node/render/hops.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 128,
-   "bytes": 7030,
-   "tests": 2,
+   "lines": 130,
+   "bytes": 7241,
+   "tests": 3,
    "invocation": "npm:hops"
   },
   {
    "path": "node/render/hover-latency.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 222,
-   "bytes": 14713,
-   "tests": 0,
+   "lines": 227,
+   "bytes": 15065,
+   "tests": 1,
    "invocation": "npm:hover-idle"
   },
   {
@@ -9026,7 +9026,7 @@
    "layer": "script",
    "family": "scripts:node/render",
    "lines": 106,
-   "bytes": 6066,
+   "bytes": 6102,
    "tests": 2,
    "invocation": "imported"
   },
@@ -9034,54 +9034,54 @@
    "path": "node/render/live-proxy.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 103,
-   "bytes": 5824,
-   "tests": 2,
+   "lines": 115,
+   "bytes": 6391,
+   "tests": 3,
    "invocation": "imported"
   },
   {
    "path": "node/render/map-tabs.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 195,
-   "bytes": 13802,
-   "tests": 0,
+   "lines": 200,
+   "bytes": 14194,
+   "tests": 1,
    "invocation": "argv"
   },
   {
    "path": "node/render/measure.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 189,
-   "bytes": 11019,
-   "tests": 0,
+   "lines": 190,
+   "bytes": 11110,
+   "tests": 1,
    "invocation": "imported"
   },
   {
    "path": "node/render/net-harness.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 121,
-   "bytes": 6909,
-   "tests": 1,
+   "lines": 135,
+   "bytes": 7668,
+   "tests": 2,
    "invocation": "imported"
   },
   {
    "path": "node/render/net-wait-calibrate.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 57,
-   "bytes": 3230,
-   "tests": 0,
+   "lines": 64,
+   "bytes": 3759,
+   "tests": 1,
    "invocation": "npm:net-wait:calibrate"
   },
   {
    "path": "node/render/net-wait-sweep.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 272,
-   "bytes": 16694,
-   "tests": 1,
+   "lines": 277,
+   "bytes": 17211,
+   "tests": 2,
    "invocation": "npm:net-wait"
   },
   {
@@ -9097,18 +9097,18 @@
    "path": "node/render/netlog.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 116,
-   "bytes": 6927,
-   "tests": 0,
+   "lines": 114,
+   "bytes": 6742,
+   "tests": 1,
    "invocation": "argv"
   },
   {
    "path": "node/render/page-measures.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 127,
-   "bytes": 6839,
-   "tests": 0,
+   "lines": 130,
+   "bytes": 7252,
+   "tests": 1,
    "invocation": "npm:page-measures"
   },
   {
@@ -9124,18 +9124,18 @@
    "path": "node/render/route-audit.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 531,
-   "bytes": 27870,
-   "tests": 2,
+   "lines": 534,
+   "bytes": 28210,
+   "tests": 3,
    "invocation": "imported"
   },
   {
    "path": "node/render/screenshot.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 366,
-   "bytes": 19548,
-   "tests": 6,
+   "lines": 374,
+   "bytes": 20241,
+   "tests": 7,
    "invocation": "npm:shot"
   },
   {
@@ -9153,7 +9153,7 @@
    "family": "scripts:node",
    "lines": 32,
    "bytes": 1763,
-   "tests": 274,
+   "tests": 276,
    "invocation": "imported"
   },
   {
@@ -9342,7 +9342,7 @@
    "family": "scripts:node",
    "lines": 49,
    "bytes": 2144,
-   "tests": 2,
+   "tests": 3,
    "invocation": "imported"
   },
   {
@@ -18984,7 +18984,22 @@
   },
   {
    "from": "node/render/boot/capture.mjs",
+   "to": "node/render/cdn.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/boot/capture.mjs",
+   "to": "node/render/chromium.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/boot/capture.mjs",
    "to": "node/render/live-budget.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/boot/capture.mjs",
+   "to": "node/render/live-proxy.mjs",
    "kind": "calls"
   },
   {
@@ -18995,6 +19010,11 @@
   {
    "from": "node/render/fab-surfaces.mjs",
    "to": "node/render/chromium.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/floor-timing.mjs",
+   "to": "node/render/boot-stats.mjs",
    "kind": "calls"
   },
   {
@@ -19064,6 +19084,11 @@
   },
   {
    "from": "node/render/live-proxy.mjs",
+   "to": "node/render/cdn.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/live-proxy.mjs",
    "to": "node/render/git-reads.mjs",
    "kind": "calls"
   },
@@ -19093,6 +19118,11 @@
    "kind": "calls"
   },
   {
+   "from": "node/render/measure.mjs",
+   "to": "node/workspace-paths.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/render/net-harness.mjs",
    "to": "node/render/api-tally.mjs",
    "kind": "calls"
@@ -19104,7 +19134,17 @@
   },
   {
    "from": "node/render/net-wait-calibrate.mjs",
+   "to": "node/render/net-harness.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-calibrate.mjs",
    "to": "node/render/net-wait.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-calibrate.mjs",
+   "to": "node/workspace-paths.mjs",
    "kind": "calls"
   },
   {
@@ -19115,6 +19155,11 @@
   {
    "from": "node/render/net-wait-sweep.mjs",
    "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-sweep.mjs",
+   "to": "node/render/boot-stats.mjs",
    "kind": "calls"
   },
   {
@@ -19165,6 +19210,11 @@
   {
    "from": "node/render/page-measures.mjs",
    "to": "node/render/measure.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/page-measures.mjs",
+   "to": "node/render/net-harness.mjs",
    "kind": "calls"
   },
   {
