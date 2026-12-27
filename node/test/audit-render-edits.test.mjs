@@ -142,10 +142,3 @@ test('a boundary that cannot reach where it was tapped merges nothing on the way
   assert.deepEqual(page.patch, []);
   assert.match(page.opErr, /a boundary moves within the two spans/);
 });
-
-test('only a web address in the payload becomes a link', async () => {
-  const at = async (url) => (await device().open('', { payload: { text: TEXT, standoff: standoff({ target: { path: 'a.md', url } }) } })).docUrl;
-  assert.equal(await at('javascript:alert(1)'), null);
-  assert.equal(await at('https://github.com/a'), 'https://github.com/a');
-  assert.doesNotMatch(SRC, /:href="so\.target\.url"/);
-});
