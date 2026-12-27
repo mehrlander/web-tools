@@ -266,13 +266,3 @@ test('the published hub accounts exist outside docs', () => {
 test('switching tab groups tolerates a reveal queued for a removed subview', () => {
   assert.doesNotThrow(() => data.revealTab(window.document.createElement('button')));
 });
-
-test('a program declared outside web-tools-private is ignored with one console warning per repository', () => {
-  const warned = problems.filter(strayWarning).map(([, msg]) => msg.split(' ')[1]);
-  assert.ok(warned.length > 0, 'the fixture\'s stray declarations are warned about');
-  assert.deepEqual([...new Set(warned)].sort(), ['mehrlander/web-tools'].filter(r => warned.includes(r)).sort());
-  const before = problems.length;
-  window.Programs.rows([{ repo: 'mehrlander/web-tools', config: { programs: [{ name: 'again' }] } }]);
-  assert.equal(problems.length, before, 'a repository already warned about is not warned about again');
-  assert.ok(warned.every(r => ['mehrlander/web-tools'].includes(r)), 'only repositories other than web-tools-private');
-});

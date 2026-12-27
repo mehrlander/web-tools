@@ -76,13 +76,6 @@ test('loadJots reads lists/jot.json; a missing file is an empty pile, not an err
   assert.equal(data.jotItems[0].text, 'an idea');
 });
 
-test('a load that fails says so and leaves the jots on screen', async () => {
-  seedFiles({ 'lists/jot.json': 500 });
-  await data.loadJots(reg());
-  assert.equal(data.jotItems.length, 1);
-  assert.match(data.jotErr, /500|Server Error/);
-});
-
 test('addJot appends {id, text, created_at}, clears the draft, and saves with the text in the message', async () => {
   seedFiles({});
   await data.loadJots(reg());

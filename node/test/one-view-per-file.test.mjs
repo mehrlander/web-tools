@@ -16,9 +16,6 @@
 //   data source and share one row design. A page component may render every
 //   route of one set, never part of a set.
 // - Any other file renders at most one route.
-// - REMAINDER lists files that broke the rule when it was revised, each with
-//   the routes it served then. An entry may only shrink; when its file obeys
-//   the rule, remove the entry.
 // No line limit applies: the owner declined one on 2026-12-11.
 
 import test from 'node:test';
@@ -43,9 +40,6 @@ const SETS = {
   activity: ['branches', 'sessions'], // one activity source; Cards and Table over the same rows
 };
 
-// Empty: estate.js renders the activity set, which the rule allows.
-const REMAINDER = {};
-
 const rows = parseCsv(readFileSync(path.join(repoRoot, 'docs/app-routes.csv'), 'utf8'));
 const routesOf = new Map();
 for (const r of rows) {
@@ -60,7 +54,7 @@ const isCompleteSet = keys => Object.values(SETS).some(s => sameSet(s, keys));
 
 test('a page component renders one route or one complete set', () => {
   const over = [...routesOf]
-    .filter(([f, keys]) => keys.length > 1 && !(f in REMAINDER) && !isCompleteSet(keys))
+    .filter(([f, keys]) => keys.length > 1 && !isCompleteSet(keys))
     .map(([f, keys]) => `${f}: ${keys.join(', ')}`);
   assert.deepEqual(over, [], 'one view per file: split the file, name the set in SETS, or (for a piece several views embed) add it to EMBEDDED, and say why in the inquiry');
 });
@@ -69,20 +63,4 @@ test('every SETS route exists in the sitemap', () => {
   const keys = new Set(rows.map(r => r.key));
   for (const [name, set] of Object.entries(SETS))
     assert.deepEqual(set.filter(k => !keys.has(k)), [], `SETS.${name} names a route the sitemap lacks`);
-});
-
-test('a file in REMAINDER serves no route beyond its entry', () => {
-  for (const [f, allowed] of Object.entries(REMAINDER)) {
-    const extra = (routesOf.get(f) || []).filter(k => !allowed.includes(k));
-    assert.deepEqual(extra, [], `${f} gained a route`);
-  }
-});
-
-test('REMAINDER only shrinks: an entry lists exactly the routes its file still serves', () => {
-  for (const [f, allowed] of Object.entries(REMAINDER)) {
-    const now = routesOf.get(f) || [];
-    const gone = allowed.filter(k => !now.includes(k));
-    assert.deepEqual(gone, [], `${f} no longer serves these; remove them from REMAINDER`);
-    assert.ok(now.length > 1 && !isCompleteSet(now), `${f} now obeys the rule; remove its REMAINDER entry`);
-  }
 });

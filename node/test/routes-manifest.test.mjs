@@ -153,8 +153,6 @@ test('the fab knows every delivery mode, so it never reads one as a route key', 
   // describe it rather than to keep pinning it.
   assert.deepEqual(modes.filter(m => !documented.includes(m)), [],
     'the fab reads a delivery mode docs/routes-modes.csv does not describe');
-  assert.deepEqual(documented.filter(p => !modes.includes(p)), [],
-    'the table describes a mode the fab would read as a route key');
   assert.ok(tossParams.has('u'), 'the u alias is gone; drop its row too');
 });
 

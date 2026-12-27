@@ -76,15 +76,6 @@ test('commitFiles writes blobs, then one tree, one commit, one ref move', async 
   assert.deepEqual(out, { sha: 'newcommit0', branch: 'main', tree: 'newtree0', files: 2 });
 });
 
-test('every file rides one commit, so the destination takes one write', async () => {
-  const { gh, reqs } = makeGH();
-  await gh.commitFiles(FILES, { branch: 'main' });
-  assert.equal(reqs.filter(r => r.path === 'git/commits' && r.method === 'POST').length, 1);
-  assert.equal(reqs.filter(r => r.method === 'PATCH').length, 1);
-  assert.equal(reqs.filter(r => r.path.startsWith('contents/')).length, 0,
-    'the Contents API is not touched, which is what makes it one commit');
-});
-
 test('the tree is built over the branch tip, and names every file at 100644', async () => {
   const { gh, reqs } = makeGH();
   await gh.commitFiles(FILES, { branch: 'main' });

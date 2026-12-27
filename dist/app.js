@@ -96114,28 +96114,16 @@ window.EstateGemini = {\n\
         topicWebMemo = { rows: raw, key, v };\n\
         return v;\n\
       },\n\
- \n\
- \n\
- \n\
-      get topicWebGridRows(){\n\
-        const out = [];\n\
-        for (const a of this.topicWeb?.grid.areas || []) {\n\
-          const kin = (a.subs || []).map(x => x.area);\n\
-          out.push({ ...a, sub: false, parent: a.area, kin });\n\
-          for (const x of a.subs || []) out.push({ ...x, sub: true, parent: a.area, kin: [a.area, ...kin] });\n\
-        }\n\
-        return out;\n\
-      },\n\
 \n\
       topicWebPicked(i){\n\
         const a = this.topicWebArea, k = this.topicWebKind;\n\
-        return (!a || i.area === a || i.sub === a || (a === 'No area' && !i.area)) && (!k || i.kind === k);\n\
+        return (!a || i.area === a || (a === 'No area' && !i.area)) && (!k || i.kind === k);\n\
       },\n\
 \n\
       get topicWebKinds(){\n\
         const w = this.topicWeb, a = this.topicWebArea, n = { '': 0 };\n\
         for (const i of w?.items || []) {\n\
-          if (a && i.area !== a && i.sub !== a && !(a === 'No area' && !i.area)) continue;\n\
+          if (a && i.area !== a && !(a === 'No area' && !i.area)) continue;\n\
           n[''] += 1;\n\
           if (i.kind) n[i.kind] = (n[i.kind] || 0) + 1;\n\
         }\n\
@@ -96188,7 +96176,7 @@ window.EstateGemini = {\n\
       topicCellInk(n, max, dim){ return !dim && max && n / max > 0.3 ? 'text-primary-content' : (dim ? 'text-base-content/40' : 'text-base-content/70'); },\n\
       topicRowDim(r){\n\
         const a = this.topicWebArea;\n\
-        return !!a && a !== r.area && a !== r.parent && !r.kin.includes(a);\n\
+        return !!a && a !== r.area;\n\
       },\n\
       topicMonthLabel(m){\n\
         const [y, mm] = String(m).split('-');\n\
@@ -96344,8 +96332,6 @@ window.EstateGemini = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
             <div x-show=\"authed && sessionPane === 'topic-map'\" class=\"grid gap-6 lg:grid-cols-[minmax(0,38rem)_minmax(0,1fr)]\" data-pattern=\"figure\" data-at=\"topic-map\">\n\
               <p x-show=\"sessionTopicsErr\" class=\"lg:col-span-2 text-sm text-error\" x-text=\"sessionTopicsErr\"></p>\n\
               <p x-show=\"!sessionTopicsErr && !topicWeb?.items.length\" class=\"text-base text-base-content/50\">No topics in this scope.</p>\n\
@@ -96371,17 +96357,12 @@ window.EstateGemini = {\n\
                       </tr>\n\
                     </thead>\n\
                     <tbody>\n\
-                      <template x-for=\"r in topicWebGridRows\" :key=\"r.area\">\n\
+                      <template x-for=\"r in topicWeb?.grid.areas || []\" :key=\"r.area\">\n\
                           <tr @click=\"pickTopicWebArea(r.area)\" class=\"cursor-pointer group\"\n\
                               :class=\"topicWebArea === r.area ? 'text-primary' : (topicRowDim(r) ? 'text-base-content/40' : '')\">\n\
-                            <td class=\"py-0.5 pr-2 truncate max-w-0 w-full group-hover:text-primary\" :class=\"r.sub ? 'pl-4 text-base-content/70' : 'font-medium'\">\n\
-                              <span x-text=\"r.sub ? r.area.replace(/^DRS /, '') : r.area\"\n\
-                                    :data-title-tip=\"r.sub ? 'A sub-area of Budget DRS, from user call 8873f981-topics-drs-split: accepted, and not yet applied to the records' : (r.area + ' · ' + areaTip().text)\"\n\
-                                    :data-title-tip-lead=\"r.sub ? 'Sub-area' : areaTip().lead\"></span>\n\
-                              <a x-show=\"r.kin.length && !r.sub\" href=\"https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/8873f981-topics-drs-split.json\"\n\
-                                 target=\"_blank\" rel=\"noopener\" @click.stop\n\
-                                 class=\"ml-1 text-xs text-warning hover:text-primary cursor-pointer\"\n\
-                                 data-title-tip=\"The sub-areas below are accepted, and not yet applied to the records; this opens the call\" data-title-tip-lead=\"Accepted split\">split</a>\n\
+                            <td class=\"py-0.5 pr-2 truncate max-w-0 w-full font-medium group-hover:text-primary\">\n\
+                              <span x-text=\"r.area\" :data-title-tip=\"r.area + ' · ' + areaTip().text\"\n\
+                                    :data-title-tip-lead=\"areaTip().lead\"></span>\n\
                             </td>\n\
                             <template x-for=\"(n, k) in r.cells\" :key=\"k\">\n\
                               <td class=\"p-0.5\"><div class=\"h-6 rounded-sm text-center text-xs leading-6 tabular-nums\"\n\
@@ -149446,59 +149427,6 @@ window.ProgramTalk = {\n\
 \n\
 \n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-  const DRS_AREA = 'Budget DRS';\n\
-  const DRS_DRAFT_SPLIT = [\n\
-    ['DRS packages', 'decision package|package|\\\\bCORE\\\\b|CORE-PAM|\\\\bPAM\\\\b|Portals|OneWA|\\\\bIT pool|gated|WaTech'\n\
-      + '|IT addend|Appendix B|Voya|\\\\bTAP\\\\b|recordkeep|record keeper|\\\\bfees?\\\\b'\n\
-      + '|reductions? (decision|package|memo|question|workbook|table|submittal)|budget reduction|DRS reduction'\n\
-      + '|Agency 740|accessibility (package|budget|requirements|tab)|Digital accessibility'\n\
-      + '|\\\\b9[A-Z]\\\\b|9[A-Z]-\\\\d|Prioritization|Packet \\\\d|PT-\\\\d+|CC-\\\\d'],\n\
-    ['DRS research', '\\\\bCEM\\\\b|Costs tab|probes?\\\\b|job posting|LEAP|State HR|Workforce|position description|Roles sheet'\n\
-      + '|Org view|Proactive Planner|CRM 360|Wayback|Research dive|Budget offices|news'\n\
-      + '|Personnel fiscal impact'],\n\
-    ['DRS submittal', 'submittal|checklist|\\\\bABS\\\\b|ABS\\\\d|\\\\bOFM\\\\b|\\\\bRPM\\\\b|measures|transmittal|one-pager'\n\
-      + '|open[ -]loops|\\\\bfiled\\\\b|Gate 12|cover letter|Requirements tab|\\\\bTALS\\\\b|To do tab'\n\
-      + '|Budget instructions|Reader guidance|Round four'],\n\
-    ['DRS pensions and ACFR', 'ACFR|PEFI|Benefits|Trends|Actuar|CPI|covered comp|payroll|pension|Plan 1|UAAL'\n\
-      + '|contribution|GASB|NAGDCA|WSIB|INPRS|SEIU|Returns view|Landscape tab|DPML8Y'\n\
-      + '|NAMES row|Small account balance|PFC'],\n\
-    ['DRS bills and law', '\\\\bbills?\\\\b|fiscal notes?\\\\b|\\\\bnotes?\\\\b|note-sides|Note\\\\.js|Law view|proviso|\\\\bHB \\\\d|ESSB'\n\
-      + '|\\\\bWSL\\\\b|Legislative|legal liabilit|budget-wa|WA budget landscape|bargaining'],\n\
-    ['DRS ledgers and spend', 'AEF05|WebI|AFRS|monthly|\\\\bfunds?\\\\b|Fund 600|600-[16]|Fund 888|funding|allotments?'\n\
-      + '|Desk guide|\\\\bspend|reversions?|projection|recipe|Workbench|Load tab|paste|expenditure'\n\
-      + '|\\\\bEA\\\\b|\\\\bcash\\\\b|ledger|backup|workbook|Power Query|M queries|checkbook|vendor'\n\
-      + '|\\\\bCSM\\\\b|Drivers tab|\\\\bitem|reserve|Headroom|fiscal\\\\.wa\\\\.gov|Built view|Budget build'\n\
-      + '|outflow|receipt|PowerShell|New-\\\\w+|\\\\.ps1|Excel|xlsx|pivot|Named range|\\\\bcells?\\\\b'\n\
-      + '|Withheld sheets|Stacked bar|Revenue|account|Program index|Fiscal details|GWI'],\n\
-    ['DRS data and upkeep', 'schema|lineage|catalog|Data view|register|crosswalk|\\\\bCross\\\\b|vocabular|dictionary'\n\
-      + '|\\\\bdim_|item_id|table name|authored|frozen|README|documentation|LAYERS|tracker'\n\
-      + '|repository|repo split|cutover|repoint|fn-data|manifests|verif|PR #|pull requests?'\n\
-      + '|cleanup|\\\\breview|assessment|work status|unlanded|Parked|declarations|consistency'\n\
-      + '|Source (bundle|README|capability)|dependency|Pinned|data gaps|Data explorer|dataset'\n\
-      + '|Data and|Data organization|amount_k|Derived tables|\\\\bjoin|Entity cards|kit development'\n\
-      + '|Pasted data|Windows path|Screenshot tool|Python|archive|loader|Project jots'\n\
-      + '|Prototype|conversation summary|claims matrix|Claim-count|divergence|Orchestration'\n\
-      + '|Folder-local|triage|Static blurbs'],\n\
-    ['DRS app interface', 'sidebar|dock|splitter|split|swipe|deck|mobile|touch|iOS|tooltip|search|PDF|viewer'\n\
-      + '|navigation|breadcrumb|hamburger|icon|layout|\\\\btabs?\\\\b|pills?\\\\b|chips|card|view|links?\\\\b'\n\
-      + '|style|Tailwind|daisyUI|render|route|header|pane\\\\b|scroll|chart|appendix|rail|banner'\n\
-      + '|overflow|preview|drawer|table of contents|addressing|parameter|form|rendition|diagram|shading'],\n\
-    ['DRS other', '.'],\n\
-  ].map(([name, src]) => ({ name, rx: new RegExp(src, 'i') }));\n\
-  const DRS_SUB_AREAS = DRS_DRAFT_SPLIT.map(r => r.name);\n\
-  function drsSubArea(topic) {\n\
-    const t = String(topic || '');\n\
-    for (const r of DRS_DRAFT_SPLIT) if (r.rx.test(t)) return r.name;\n\
-    return '';\n\
-  }\n\
-\n\
  \n\
   function topicItems(rows) {\n\
     const out = [];\n\
@@ -149512,13 +149440,12 @@ window.ProgramTalk = {\n\
         if (!it) {\n\
           const day = (s.at || r.day || '').slice(0, 10);\n\
           it = { key: r.id + '|' + key, sid: r.id, topic: s.topic, name: key, day, month: day.slice(0, 7),\n\
-                 kind: s.kind || null, area: s.area || null, sub: '', start: s.start, prs: [],\n\
+                 kind: s.kind || null, area: s.area || null, start: s.start, prs: [],\n\
                  inquiries: r.topicInquiries || [], title: r.topicTitle || r.title || '' };\n\
-          if (it.area === DRS_AREA) it.sub = drsSubArea(s.topic);\n\
           by.set(key, it);\n\
         }\n\
         if (!it.kind && s.kind) it.kind = s.kind;\n\
-        if (!it.area && s.area) { it.area = s.area; if (it.area === DRS_AREA) it.sub = drsSubArea(s.topic); }\n\
+        if (!it.area && s.area) it.area = s.area;\n\
         for (const p of s.prs || []) if (!it.prs.includes(p)) it.prs.push(p);\n\
       }\n\
       out.push(...by.values());\n\
@@ -149531,7 +149458,7 @@ window.ProgramTalk = {\n\
   function topicAreaMonths(items) {\n\
     const months = [...new Set((items || []).map(i => i.month).filter(Boolean))].sort();\n\
     const row = (area) => ({ area, total: 0, cells: months.map(() => 0), kinds: {} });\n\
-    const by = new Map(), subs = new Map();\n\
+    const by = new Map();\n\
     const add = (e, i) => {\n\
       e.total += 1;\n\
       const m = months.indexOf(i.month);\n\
@@ -149542,15 +149469,8 @@ window.ProgramTalk = {\n\
       const area = i.area || 'No area';\n\
       if (!by.has(area)) by.set(area, row(area));\n\
       add(by.get(area), i);\n\
-      if (i.sub) {\n\
-        if (!subs.has(i.sub)) subs.set(i.sub, row(i.sub));\n\
-        add(subs.get(i.sub), i);\n\
-      }\n\
     }\n\
     const areas = [...by.values()].sort((a, b) => b.total - a.total || a.area.localeCompare(b.area));\n\
-    const drs = by.get(DRS_AREA);\n\
-    if (drs) drs.subs = DRS_SUB_AREAS.filter(n => subs.has(n)).map(n => subs.get(n))\n\
-      .sort((a, b) => (a.area === 'DRS other') - (b.area === 'DRS other') || b.total - a.total);\n\
     const max = Math.max(0, ...areas.flatMap(a => a.cells));\n\
     return { months, areas, max };\n\
   }\n\
@@ -149943,7 +149863,7 @@ window.ProgramTalk = {\n\
     MENU_PATH, MENU_ASK, MENU_RECENT, buildMenuIndex, menuChanged,\n\
     sessionIdOf, newestExport, parseTitles, withTitles,\n\
     TOPICS_PATH, TOPICS_REF, slimTopics, readSlimTopics, withTopics, topicStretches, topicStatuses, statusSpec, statusNote, statusMark, topicList, areaCounts, carriesTopic,\n\
-    DRS_SUB_AREAS, drsSubArea, topicItems, topicAreaMonths, topicThreads, recurringTopics, topicInquiries,\n\
+    topicItems, topicAreaMonths, topicThreads, recurringTopics, topicInquiries,\n\
   };\n\
 })();\n\
 ",

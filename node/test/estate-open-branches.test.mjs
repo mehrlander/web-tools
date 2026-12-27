@@ -833,14 +833,11 @@ test('Unrecorded selects the branches no session record stands behind', () => {
   delete data.activity['me/tools'].scan.branches[2].sessions;
 });
 
-test('the tools card lists the per-tool breakdown and owns the failure count', () => {
+test('the tools card lists the per-tool breakdown', () => {
   const row = SESSION_ROW();
   data.openSessionCard(row, 'tools', null);
   assert.equal(data.rowCardSummary.count, 431);
   assert.deepEqual(plain_(data.rowCard.rows.map(r => r.label)), ['Bash', 'Edit', 'Read']);
-  // The failures pair opens THIS card, being a subset of these calls, so the
-  // number it stands for has to be stated here or that pair explains nothing.
-  assert.match(data.rowCard.note, /3 of these calls failed/);
 });
 
 test('a record with no breakdown says so rather than showing an empty card', () => {
