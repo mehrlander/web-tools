@@ -193,9 +193,9 @@ test('open PRs join on the files they touch, and only those', () => {
   assert.ok(view.viewRows.every(r => r.branches.every(b => b.pr !== 8)));
 });
 
-test('the registry counts the routes with no code of their own', () => {
+test('the registry marks the routes with no code of their own, and counts those with an open pull request', () => {
   assert.equal(view.viewRows.length, 3);
-  assert.equal(view.viewsWithoutCode, 1);
+  assert.equal(view.viewRows.filter(r => !r.hasOwnCode).length, 1);
   assert.equal(view.viewsInFlight, 1);
 });
 

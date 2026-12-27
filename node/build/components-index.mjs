@@ -125,6 +125,29 @@ function extractInlineFn(src, name) {
 }
 
 /**
+ * How many lines a page's own component runs to: each factory it names, from
+ * its declaration to the closing brace at the same indent. A component written
+ * straight into x-data has no such declaration, so its script block counts.
+ */
+export function inlineLines(src, names) {
+  const lines = src.split(/\r?\n/);
+  let total = 0;
+  for (const name of names) {
+    const n = name.replace(/[$]/g, '\\$&');
+    const decl = new RegExp('^(\\s*)(?:(?:async\\s+)?function\\s+' + n + '\\s*\\(|(?:const|let|var)\\s+' + n + '\\s*=|window\\.' + n + '\\s*=|(?:window\\.)?Alpine\\.data\\(\\s*[\'"]' + n + '[\'"])');
+    const at = lines.findIndex(l => decl.test(l));
+    if (at < 0) continue;
+    const close = new RegExp('^' + lines[at].match(/^\s*/)[0] + '[}\\])]');
+    let end = at;
+    if (/[{([]\s*(?:\/\/.*)?$/.test(lines[at])) for (end = at + 1; end < lines.length - 1 && !close.test(lines[end]);) end++;
+    total += end - at + 1;
+  }
+  if (total) return total;
+  const blocks = [...src.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1].split(/\r?\n/).length);
+  return blocks.length ? Math.max(...blocks) : lines.length;
+}
+
+/**
  * What the component says it is: the first sentence of its `description:`
  * string, or of its leading comment. A sentence ends at a period, a colon or
  * a semicolon followed by a space, since most descriptions here open with a
@@ -391,7 +414,7 @@ export function deriveComponents(root) {
       names: names.join(';'),
       source: 'page',
       gloss: glossOfPage(src, pageNotes.get(rel) || ''),
-      lines: countLines(src),
+      lines: inlineLines(src, names),
       routes: named.length,
       views: named.map(r => r.key).join(';'),
       leads: '',
