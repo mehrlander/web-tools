@@ -46,12 +46,13 @@ const missing = (status) => say({ message: 'no' }, status);
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(input.url || input), method = init.method || 'GET', p = decodeURIComponent(url.pathname);
   asked.push(method + ' ' + p + url.search);
-  if (p === '/graphql') return say({ data: { viewer: { login: 'me' } } });
+  if (p === '/graphql') return say({ data: { viewer: { login: 'me' }, repository: { refs: { pageInfo: { hasNextPage: false }, nodes: [] } } } });
   const file = p.match(/^\\/repos\\/mehrlander\\/web-tools-private\\/contents\\/(.+)$/)?.[1];
   if (file && method === 'PUT') { saved[file] = JSON.parse(Buffer.from(JSON.parse(init.body).content, 'base64').toString()); return say({ content: { sha: 's2' }, commit: { sha: 'c2' } }); }
   if (file && FILES[file]) return say({ type: 'file', sha: 's1', encoding: 'base64', content: Buffer.from(JSON.stringify(FILES[file])).toString('base64') });
   const [, name, rest] = p.match(/^\\/repos\\/(me\\/[\\w-]+)\\/?(.*)$/) || [], repo = REPOS[name];
   if (!repo) return missing(404);
+  if (rest.startsWith('git/trees/')) return say({ tree: [] });
   if (!rest) return repo.pushed === 500 ? missing(500) : say({ pushed_at: repo.pushed, default_branch: 'main' });
   if (rest === 'pulls' && url.searchParams.get('per_page') === '1') return repo.mark === 500 ? missing(500) : say([{ number: 1, updated_at: repo.mark }]);
   if (/^(pulls|commits|branches)$/.test(rest)) return say([]);
