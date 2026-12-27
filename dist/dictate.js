@@ -30622,9 +30622,6 @@ if (boot) {\n\
 ",
   "lib/kits/user-calls.js": "// kits/user-calls.js — what waits on the owner (window.UserCalls).\n\
 //\n\
-// Two queues. The Calls view reads the first; the second marks documents on the\n\
-// Map with the edits proposed for them.\n\
-//\n\
 //   USER CALLS: one decision a session needs from the owner, one file each in\n\
 //   web-tools-private user-calls/ (user-call/1, written by user-call.py). A\n\
 //   call is open while its status is open and no answer line has come back in\n\
@@ -30633,20 +30630,6 @@ if (boot) {\n\
 //   its files to user-calls/closed/ (user-call.py close), so the live folder\n\
 //   holds the calls still in play and the list reads that folder alone; a\n\
 //   closed call is read one at a time, by `get` or `readAt`, when asked for.\n\
-//\n\
-//   PROPOSED EDITS: the Text collection's proposals in mehrlander/home\n\
-//   (projects/text/proposals.jsonl), each a passage pair put forward for one\n\
-//   file. The collection keeps a proposal after it is applied (\"the file\n\
-//   either carries the new text or it does not\"), so what counts is what\n\
-//   Dictate's &proposed would stage on the file as it stands: its own matcher,\n\
-//   mdVariants.plan, run over each named file at main, counting the blocks\n\
-//   whose picked variant is proposed for that file. Raw rows overcount badly\n\
-//   (582 rows, 2026-10-04), and so does any looser match: a passage spanning\n\
-//   two blocks, or one found only inside a longer block, is never staged, so a\n\
-//   marker promising it would open on nothing. Those are kept apart, each with\n\
-//   the reason Dictate cannot stage it, so a view can say they exist rather\n\
-//   than leave a file silently short. The plan needs the collection's\n\
-//   passages (4.5MB), so this is read when a view asks, never at boot.\n\
 //\n\
 //   UserCalls.list({ token, fresh, kept })    -> every live user call (the top of\n\
 //                                                user-calls/, never closed/), newest\n\
@@ -30673,25 +30656,6 @@ if (boot) {\n\
 //   UserCalls.answersAt(gh, path, how)        -> the answer lines beside a call file; [] when\n\
 //                                                none is filed. Both throw when a read fails\n\
 //   UserCalls.closedPath(path)                -> user-calls/closed/<f> for user-calls/<f>\n\
-//   UserCalls.pendingEdits({ token, fresh })  -> Map 'owner/repo:path' ->\n\
-//                                                { file, staged, items, bases, unstaged, moot }\n\
-//                                                items: [{ from, to, author, purpose, kind, basis, gloss,\n\
-//                                                          fromId, toId, notes }]\n\
-//                                                gloss: the purpose's definition in purposes.csv\n\
-//                                                fromId, toId: the passage ids a review row names\n\
-//                                                notes: the comments reviews.jsonl holds on the pair\n\
-//                                                A proposal a reader voted down is not pending:\n\
-//                                                rejecting is what that vote records.\n\
-//                                                kind: mdVariants.kind(purpose), 'edit' | 'tighten'\n\
-//                                                unstaged: the file's other open proposals, which\n\
-//                                                Dictate cannot stage (mdVariants.unstaged) and a\n\
-//                                                person still could by hand: the items' fields,\n\
-//                                                less the ids and notes, plus `reason`\n\
-//                                                moot: the same for those whose text or file is\n\
-//                                                gone (reason 'gone' or 'file'), which no one\n\
-//                                                can act on; an applied one is left out.\n\
-//                                                A file that did not read is in the\n\
-//                                                Map's `unread`, [{ id, error }]\n\
 //   UserCalls.where(call)                     -> owner/repo[@ref]:path of a call\n\
 //   UserCalls.inquiryRecord(call)             -> { id, questions } the call's\n\
 //                                                `inquiry_record` names, or null\n\
@@ -30703,15 +30667,10 @@ if (boot) {\n\
 //                                                invalid or unreadable context\n\
 //   UserCalls.href(call)                      -> where a call is answered\n\
 //   UserCalls.sessionHref(call)               -> the session page that filed it\n\
-//   UserCalls.dictateHref({ file, proposed })\n\
-//                                             -> Dictate on a file, its\n\
-//                                                proposals staged;\n\
-//                                                `proposed` true stages all of\n\
-//                                                them, 'edit' or 'tighten' one kind\n\
 //\n\
 // Links are built at the version of web-tools the page runs at (the\n\
 // selection, GH.refFor), so a view opened from a branch hands the reader the\n\
-// branch's Dictate rather than main's. Both reads are cached for the page;\n\
+// branch's call page rather than main's. The list is cached for the page;\n\
 // `fresh` reads again. The calls' own files are also kept across loads in\n\
 // IndexedDB by blob sha (see list), so a fresh read costs the tree and the\n\
 // files that changed.\n\
@@ -30722,7 +30681,6 @@ if (boot) {\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const DIR = 'user-calls';\n\
   const CLOSED = DIR + '/closed';\n\
-  const HUB = 'mehrlander/web-tools';\n\
   const cache = new Map();\n\
 \n\
   const client = (repo, token) => new window.GH({ token: token ?? window.TOKEN, repo, ref: 'main' });\n\
@@ -30741,8 +30699,6 @@ if (boot) {\n\
   // left out, it would show an answered call as open.\n\
   const answersIn = (text) => String(text || '').split('\\n').filter((l) => l.trim())\n\
     .map((l) => { try { return JSON.parse(l); } catch { throw new Error('the answers file is not JSON'); } });\n\
-  // The reasons no one can act on: the text a proposal changes, or its file, is gone.\n\
-  const MOOT = new Set(['gone', 'file']);\n\
   // 'owner/repo@ref:path' and 'owner/repo:path' name the same document here:\n\
   // a proposal names no ref, and a call's ref only says where to read it.\n\
   const fileKey = (f) => { const s = String(f || ''), i = s.indexOf(':'); return i < 0 ? s : s.slice(0, i).replace(/@.*$/, '') + s.slice(i); };\n\
@@ -30924,62 +30880,8 @@ if (boot) {\n\
     return memo('call:' + id, fresh, () => window.GH.found(readCall(client(STORE, token), DIR + '/' + id + '.json', fresh ? window.GH.FRESH : undefined)));\n\
   }\n\
 \n\
-  function pendingEdits({ token, fresh = false } = {}) {\n\
-    return memo('pending', fresh, async () => {\n\
-      const by = new Map();\n\
-      const at = (file) => {\n\
-        const k = fileKey(file);\n\
-        if (!by.has(k)) by.set(k, { file: k, staged: 0, items: [], bases: [], unstaged: [], moot: [] });\n\
-        return by.get(k);\n\
-      };\n\
-      if (!window.mdVariants) await window.gh?.load?.('kits/md-variants.js');\n\
-      if (!window.mdDiff) await window.gh?.load?.('kits/md-diff.js');\n\
-      const V = window.mdVariants;\n\
-      const index = V && window.mdDiff ? await V.index({ token, fresh }) : null;\n\
-      const named = new Set((index?.proposals || []).map((p) => p.repo + ':' + p.path));\n\
-      const { unread } = await window.GH.readEach([...named], async (k) => {\n\
-        const i = k.indexOf(':'), repo = k.slice(0, i), path = k.slice(i + 1);\n\
-        // A file main no longer holds is a reason, not a failure.\n\
-        const text = (await window.GH.found(client(repo, token).get(path, fresh ? window.GH.FRESH : undefined)))?.text ?? null;\n\
-        const file = { repo, path };\n\
-        const mine = (v) => (v?.proposals || []).filter((p) => p.repo === repo && p.path === path);\n\
-        // A rejection is a down vote in reviews.jsonl (Text Lab's and the\n\
-        // Docs reader's), and it sticks: a proposal some reader voted down and\n\
-        // none voted up is no longer waiting on anyone.\n\
-        const T = window.TextCollection;\n\
-        const reviews = (from, to) => (T?.reviewsFor && from ? T.reviewsFor(index, from, to) : { up: [], down: [], notes: [] });\n\
-        const live = (from, to) => { const r = reviews(from, to); return !(r.down.length && !r.up.length); };\n\
-        // Each staged block as the detail draws it: the file's block as it\n\
-        // stands, the proposed text, and who proposed it on what basis.\n\
-        const planned = text == null ? null : V.plan(text, index, { file });\n\
-        const items = (planned?.blocks || [])\n\
-          .map((b) => ({ b, v: b.variants[b.pick] })).filter(({ v }) => mine(v).length && live(v.from?.passage_id, v.to?.passage_id))\n\
-          .map(({ b, v }) => ({ from: b.block.text, to: v.to?.text || '', author: v.author || '', purpose: v.purpose || '',\n\
-                                kind: V.kind(v.purpose), basis: mine(v)[0].basis || '', why: mine(v)[0].why || '',\n\
-                                gloss: index?.purposes?.[v.purpose]?.gloss || '',\n\
-                                fromId: v.from?.passage_id || '', toId: v.to?.passage_id || '',\n\
-                                notes: reviews(v.from?.passage_id, v.to?.passage_id).notes }));\n\
-        // What Dictate cannot stage, so a file is never silently short: an\n\
-        // applied pair and a rejected one have been answered, and are left out.\n\
-        // One whose text or file is gone is moot, apart from the rest.\n\
-        const missed = (V.unstaged?.(text, index, { file, planned }) || [])\n\
-          .filter((u) => u.reason !== 'applied' && live(u.from, u.to))\n\
-          .map((u) => ({ from: index.passages[u.from] || '', to: index.passages[u.to] || '', author: u.variant?.author || '',\n\
-                         purpose: u.variant?.purpose || '', kind: u.kind, basis: u.proposal.basis || '', why: u.proposal.why || '',\n\
-                         reason: u.reason }));\n\
-        if (items.length) Object.assign(at(k), { staged: items.length, items, bases: [...new Set(items.map((x) => x.basis).filter(Boolean))] });\n\
-        if (missed.length) Object.assign(at(k), { unstaged: missed.filter((u) => !MOOT.has(u.reason)),\n\
-                                                  moot: missed.filter((u) => MOOT.has(u.reason)) });\n\
-      }, { where: 'kits/user-calls.js', what: 'list of edits on' });\n\
-      return unread.length ? Object.assign(by, { unread }) : by;\n\
-    });\n\
-  }\n\
-\n\
   const where = (c) => c._repo + (c._ref && c._ref !== 'main' ? '@' + c._ref : '') + ':' + c._path;\n\
   const page = (name, tail) => window.RepoAddress.page(name, tail);\n\
-  const dictateHref = ({ file, proposed } = {}) =>\n\
-    page('dictate.html', '?file=' + fileKey(file)\n\
-      + (proposed ? '&proposed' + (typeof proposed === 'string' ? '=' + proposed : '') : ''));\n\
   // A pick call is answered on its board: an idea board (board.ideas) in the\n\
   // app, in a takeover over the content program, and any other on the image\n\
   // board. Every other kind is answered on its call page.\n\
@@ -31087,7 +30989,7 @@ if (boot) {\n\
     return discussion;\n\
   }\n\
 \n\
-  window.UserCalls = { invitation, addInvite, STORE, DIR, CLOSED, list, get, readAt, readCall, answersAt, closedPath, inquiryRecord, byInquiry, context, fromTree, memStore, shaStore, pendingEdits, where, href, boardHref, dictateHref, sessionHref, fileKey,\n\
+  window.UserCalls = { invitation, addInvite, STORE, DIR, CLOSED, list, get, readAt, readCall, answersAt, closedPath, inquiryRecord, byInquiry, context, fromTree, memStore, shaStore, where, href, boardHref, sessionHref, fileKey,\n\
                        clear() { cache.clear(); made.clear(); } };\n\
 })();\n\
 ",

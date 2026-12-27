@@ -137499,478 +137499,8 @@ window.FabTuck = {\n\
       const shortRef = ref => /^[0-9a-f]{40}$/.test(ref) ? ref.slice(0, 7) : ref;\n\
       const addressOf = src => src.repo + '@' + src.ref + ':' + src.path;\n\
 \n\
- \n\
-\n\
-\n\
-\n\
-      const CALL_KINDS = {\n\
-        correct: { icon: 'ph-flag', cls: 'text-orange-600', word: 'Correct' },\n\
-        clarify: { icon: 'ph-wrench', cls: 'text-sky-700', word: 'Clarify' },\n\
-        '':      { icon: 'ph-dot-outline', cls: 'text-base-content/50', word: '' },\n\
-      };\n\
-\n\
       return {\n\
-        docPending: null,\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-        async loadDocPending(){\n\
-          if (this.docPending || this._docPendingRun) return;\n\
-          if (!window.GH.token()) return;\n\
-          this._docPendingRun = true;\n\
-          try {\n\
-            if (!window.UserCalls) await window.gh?.load?.('kits/user-calls.js');\n\
-            const by = await window.UserCalls.pendingEdits();\n\
-            const hub = this.hub() + ':', mine = new Map();\n\
-            for (const [k, v] of by) if (k.startsWith(hub) && v.staged) mine.set(k.slice(hub.length), v);\n\
-            this.docPending = mine;\n\
-            this.remarkDeck();\n\
-          } catch (e) { window.__note?.(e, { where: 'kits/map-deck.js', why: 'The edits waiting on a document are not marked' }); }\n\
-          finally { this._docPendingRun = false; }\n\
-        },\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-        deckEdits(path){\n\
-          const p = this.docPending?.get(path);\n\
-          if (!p) return [];\n\
-          const file = this.hub() + ':' + path;\n\
-          const out = (p.items || []).map(x => ({\n\
-            path, from: x.from, to: x.to, kind: x.kind || 'edit', purpose: x.purpose || '',\n\
-            author: x.author || '', basis: x.basis || '', why: x.why || '', question: '',\n\
-            fromId: x.fromId || '', toId: x.toId || '', notes: [...(x.notes || [])],\n\
-            href: window.UserCalls?.dictateHref({ file, proposed: x.kind || true }) || '' }));\n\
-          return out.filter(e => e.from && typeof e.to === 'string');\n\
-        },\n\
-        async markDeckProposals(box, path, text){\n\
-          const edits = this.deckEdits(path);\n\
-          if (!edits.length || !window.marked) return 0;\n\
-          if (!window.mdDiff) { try { await window.gh?.load?.('kits/md-diff.js'); } catch {   } }\n\
-          const D = window.mdDiff;\n\
-          if (!D) return 0;\n\
-          const flat = s => String(s || '').replace(/\\s+/g, ' ').trim();\n\
-          const shown = md => { const d = document.createElement('div'); d.innerHTML = window.markdownHtml(md); return flat(d.textContent); };\n\
-          const blocks = [...D.blocks(text, { items: true }), ...D.blocks(text)];\n\
-          const els = [...box.querySelectorAll('p, li, blockquote')];\n\
-          const used = new Set();\n\
-          let n = 0;\n\
-          for (const e of edits) {\n\
-            const f = flat(e.from);\n\
-            const whole = blocks.find(b => flat(b.text) === f);\n\
-            let el = null, oldMd = '', newMd = '';\n\
-            if (!el) {\n\
-              const b = whole || blocks.find(x => x.text.includes(e.from));\n\
-              const want = b ? shown(b.text) : '';\n\
-              el = b ? els.find(x => !used.has(x) && flat(x.textContent) === want) || null : null;\n\
-              if (el) { oldMd = b.text; newMd = whole ? e.to : b.text.replace(e.from, e.to); }\n\
-            }\n\
-            if (!el) continue;\n\
-            used.add(el);\n\
-            this.labelDeckProposal(el, { ...e, oldMd, newMd });\n\
-            n++;\n\
-          }\n\
-          return n;\n\
-        },\n\
-        labelDeckProposal(el, e){\n\
-          const tone = e.kind === 'tighten' ? 'badge-info' : 'badge-warning';\n\
-          el.classList.add('relative', 'rounded-sm', 'outline', 'outline-1', 'outline-dashed', 'outline-offset-4',\n\
-                           'outline-[color-mix(in_oklab,var(--color-warning)_40%,transparent)]');\n\
-          const chip = document.createElement('button');\n\
-          chip.type = 'button';\n\
-          chip.dataset.deckProposal = e.kind;\n\
-          chip.className = 'badge badge-xs ' + tone + ' gap-0.5 absolute -top-3 right-0 z-10 cursor-pointer not-prose';\n\
-\n\
-\n\
-          const as = CALL_KINDS[e.kind === 'tighten' ? 'clarify' : 'correct'];\n\
-          chip.innerHTML = '<i class=\"ph-bold ' + as.icon + '\"></i>' + as.word.toLowerCase();\n\
-          chip.dataset.titleTip = as.word;\n\
-          chip.addEventListener('click', (ev) => { ev.stopPropagation(); this.openDeckProposal(el, e); });\n\
-          el.append(chip);\n\
-        },\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-        async openDeckProposal(el, e){\n\
-          const D = window.mdDiff;\n\
-          if (!D || !el.isConnected) return;\n\
-          const holder = document.createElement('div');\n\
-          holder.dataset.deckProposalOpen = e.kind;\n\
-          holder.className = 'my-3 not-prose';\n\
-          el.replaceWith(holder);\n\
-          const note = this.deckProposalNote(e);\n\
-          const close = () => { this.closeDeckSignTip(); holder.replaceWith(el); };\n\
-          await D.render(holder, e.oldMd, e.newMd, {\n\
-            strip: false,\n\
-            group: true,\n\
-            size: 'drawer',\n\
-            note: () => note,\n\
-            sign: () => this.deckProposalSign(e),\n\
-            actions: () => [\n\
-              { label: 'Apply', title: 'Commit this change to ' + e.path + ' on main',\n\
-                run: (_c, _i, btn) => this.applyDeckProposal(e, holder, el, btn) },\n\
-              { label: 'Reject', title: 'Say no, with a reason if you like; it is not proposed here again',\n\
-                run: () => this.deckProposalForm(e, note, 'reject', holder, el) },\n\
-              { label: 'Comment', title: 'Leave a note on this proposal',\n\
-                run: () => this.deckProposalForm(e, note, 'comment', holder, el) },\n\
-              { label: 'Close', icon: 'ph-x', title: 'Back to the paragraph; nothing is recorded, and it stays proposed', run: close },\n\
-            ],\n\
-          });\n\
-\n\
-          holder.querySelector('.md-diff-change')\n\
-            ?.dispatchEvent(new CustomEvent('md-diff:here', { bubbles: true, detail: { at: 0 } }));\n\
-        },\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-        deckProposalNote(e){\n\
-          const box = document.createElement('div');\n\
-          box.className = 'flex flex-col gap-1';\n\
-          box.dataset.deckProposalNote = '';\n\
-          const line = (cls, ...kids) => { const d = document.createElement('div'); if (cls) d.className = cls; d.append(...kids); box.append(d); return d; };\n\
-          if (e.question) line('font-medium', e.question);\n\
-          if (e.why) line('', e.why);\n\
-          for (const n of e.notes || []) box.append(this.deckProposalComment(n));\n\
-          return box;\n\
-        },\n\
-        deckProposalComment(n){\n\
-          const d = document.createElement('div');\n\
-          d.className = 'flex items-start gap-1.5 text-[12px]';\n\
-          d.innerHTML = '<i class=\"ph ph-chat-circle mt-0.5 opacity-50\"></i>';\n\
-          const t = document.createElement('span');\n\
-          t.textContent = n.note;\n\
-          if (n.by || n.at) t.setAttribute('data-title-tip', [n.by, String(n.at || '').slice(0, 10)].filter(Boolean).join(', '));\n\
-          d.append(t);\n\
-          return d;\n\
-        },\n\
-\n\
-\n\
-        basisOf(url){\n\
-          const s = String(url || '');\n\
-          if (!s) return null;\n\
-          const r = window.TextCollection?.basisRun?.(s);\n\
-          if (r) {\n\
-            const name = r.run.slice(11).replace(/-/g, ' ');\n\
-            const day = new Date(r.date + 'T00:00:00Z');\n\
-            return { kind: 'run', run: r.run, date: r.date, name: name.charAt(0).toUpperCase() + name.slice(1) + ' run',\n\
-                     short: isNaN(day) ? r.date : day.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) };\n\
-          }\n\
-          let m = /github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/pull\\/(\\d+)/.exec(s);\n\
-          if (m) return { kind: 'pr', repo: m[1], name: 'PR #' + m[2], short: '#' + m[2] };\n\
-          m = /github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/commit\\/([0-9a-f]{7})/.exec(s);\n\
-          if (m) return { kind: 'commit', repo: m[1], name: 'Commit ' + m[2], short: m[2] };\n\
-          return { kind: 'other', name: 'Basis', short: 'basis' };\n\
-        },\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-        deckProposalSign(e){\n\
-          const b = this.basisOf(e.basis);\n\
-          const who = (e.author || '').toLowerCase();\n\
-          const M = window.AssistantMark;\n\
-          if (!b && !who) return null;\n\
-          const btn = document.createElement('button');\n\
-          btn.type = 'button';\n\
-          btn.dataset.deckProposalSign = '';\n\
-          btn.className = 'flex items-center gap-1 cursor-pointer rounded-full px-2 py-1 hover:bg-base-200 tabular-nums';\n\
-          btn.dataset.titleTip = 'Who proposed this, and on what basis';\n\
-          if (who && M?.COLOR?.[who]) btn.append(M.el(who, { cls: 'w-3.5 h-3.5 shrink-0' }));\n\
-          else if (e.author) btn.append(Object.assign(document.createElement('span'), { textContent: e.author }));\n\
-          if (b) btn.append(Object.assign(document.createElement('span'), { textContent: b.short }));\n\
-          btn.addEventListener('click', (ev) => { ev.stopPropagation(); this.toggleDeckSignTip(e, btn); });\n\
-          return btn;\n\
-        },\n\
-\n\
-        textLabHref(query){\n\
-          const ref = useRef();\n\
-          return ref && ref !== 'main'\n\
-            ? '../pages/toss-render.html#gh=' + this.hub() + '@' + ref + ':pages/text-lab.html' + query\n\
-            : '../pages/text-lab.html' + query;\n\
-        },\n\
-\n\
- \n\
-        async toggleDeckSignTip(e, anchor){\n\
-          if (this._signTip?.anchor === anchor) return this.closeDeckSignTip();\n\
-          this.closeDeckSignTip();\n\
-          await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
-          const tip = document.createElement('div');\n\
-          tip.dataset.deckSignTip = '';\n\
-          tip.setAttribute('role', 'dialog');\n\
-          tip.setAttribute('aria-label', 'Who proposed this, and on what basis');\n\
-          tip.className = 'fixed z-[90] rounded-xl border border-base-300 bg-base-100 shadow-lg px-4 py-3 text-sm leading-6 '\n\
-                        + 'max-h-[60vh] overflow-y-auto not-prose';\n\
-          let body = this.deckSignBody(e, undefined);\n\
-          tip.append(body);\n\
-          document.body.append(tip);\n\
-          const place = () => {\n\
-            const r = anchor.getBoundingClientRect();\n\
-            const w = Math.min(360, innerWidth - 16);\n\
-            tip.style.width = w + 'px';\n\
-            tip.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';\n\
-            const h = tip.offsetHeight;\n\
-            tip.style.top = (r.bottom + 6 + h <= innerHeight - 8 ? r.bottom + 6 : Math.max(8, r.top - 6 - h)) + 'px';\n\
-          };\n\
-          place();\n\
-          const wired = window.PanelTip?.wire(tip, { onClose: () => this.closeDeckSignTip(), stale: 'geometry',\n\
-            except: ['[data-deck-proposal-sign]'], label: 'proposal signature' });\n\
-          this._signTip = { el: tip, anchor, wired };\n\
-          let stats = null;\n\
-          try {\n\
-            const index = await window.mdVariants?.index?.();\n\
-            stats = index && window.TextCollection?.bases ? window.TextCollection.bases(index).get(e.basis) || null : null;\n\
-          } catch { stats = null; }\n\
-          if (this._signTip?.el !== tip) return;\n\
-          const next = this.deckSignBody(e, stats);\n\
-          body.replaceWith(next);\n\
-          body = next;\n\
-          place();\n\
-        },\n\
-        closeDeckSignTip(){\n\
-          const t = this._signTip;\n\
-          this._signTip = null;\n\
-          if (!t) return;\n\
-          t.wired?.detach?.();\n\
-          t.el.remove();\n\
-        },\n\
-\n\
-\n\
-        deckSignBody(e, stats){\n\
-          const b = this.basisOf(e.basis);\n\
-          const who = (e.author || '').toLowerCase();\n\
-          const M = window.AssistantMark;\n\
-          const box = document.createElement('div');\n\
-          box.className = 'flex flex-col gap-2';\n\
-          box.dataset.deckSignBody = '';\n\
-          const head = document.createElement('div');\n\
-          head.className = 'flex items-center gap-2 font-medium';\n\
-          if (who && M?.COLOR?.[who]) head.append(M.el(who, { cls: 'w-4 h-4 shrink-0' }));\n\
-          head.append(b ? b.name : 'Proposal');\n\
-          box.append(head);\n\
-          const grid = document.createElement('dl');\n\
-          grid.className = 'grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 tabular-nums';\n\
-          const row = (k, v) => {\n\
-            if (v === '' || v === null || v === undefined) return;\n\
-            const dt = document.createElement('dt'); dt.className = 'opacity-60'; dt.textContent = k;\n\
-            const dd = document.createElement('dd'); dd.textContent = v;\n\
-            grid.append(dt, dd);\n\
-          };\n\
-          const tally = (o) => Object.entries(o || {}).sort((x, y) => y[1] - x[1]).map(([k, n]) => k + ' ' + n).join(' · ');\n\
-          row('Proposed by', e.author);\n\
-          row('Purpose', e.purpose || e.kind);\n\
-          if (b?.kind === 'run') row('Run date', b.date);\n\
-          if (b?.kind === 'pr' || b?.kind === 'commit') row('Repository', b.repo);\n\
-          if (stats) {\n\
-            row('Filed', [window.plural(stats.proposals, 'proposal', 'proposals'), window.plural(stats.files.length, 'document', 'documents'),\n\
-                          window.plural(stats.repos.length, 'repo', 'repos')].join(' · '));\n\
-            row('Purposes', tally(stats.by_purpose));\n\
-            if (Object.keys(stats.by_author).length > 1) row('Proposers', tally(stats.by_author));\n\
-            const here = stats.files.find(f => f.repo === this.hub() && f.path === e.path)?.proposals || 0;\n\
-            const pending = (this.docPending?.get(e.path)?.items || []).filter(x => x.basis === e.basis).length;\n\
-            row('This document', here + ' filed · ' + pending + ' pending');\n\
-            row('Reviews', stats.rejected + ' rejected · ' + window.plural(stats.notes, 'comment', 'comments'));\n\
-          }\n\
-          box.append(grid);\n\
-          if (stats === undefined) {\n\
-            const wait = document.createElement('div');\n\
-            wait.className = 'loading loading-dots loading-xs opacity-40';\n\
-            box.append(wait);\n\
-          } else if (stats === null) {\n\
-            const miss = document.createElement('div');\n\
-            miss.className = 'text-[12px] opacity-60';\n\
-            miss.textContent = 'The Text collection could not be read, so the run is not counted here.';\n\
-            box.append(miss);\n\
-          }\n\
-          if (b?.kind === 'run') {\n\
-            const a = document.createElement('a');\n\
-            a.className = 'link link-hover text-[13px] inline-flex items-center gap-1';\n\
-            a.href = this.textLabHref('?pane=runs&run=' + encodeURIComponent(b.run));\n\
-            a.target = '_blank';\n\
-            a.rel = 'noopener';\n\
-            a.innerHTML = '<i class=\"ph ph-flask\"></i>';\n\
-            a.append('This run in Text Lab');\n\
-            box.append(a);\n\
-          }\n\
-          return box;\n\
-        },\n\
-        deckProposalForm(e, note, mode, holder, el){\n\
-          note.querySelector('[data-deck-proposal-form]')?.remove();\n\
-          const toast = window.Alpine?.store?.('toast');\n\
-          const form = document.createElement('div');\n\
-          form.dataset.deckProposalForm = mode;\n\
-          form.className = 'flex flex-col gap-1.5 mt-1';\n\
-          const ta = document.createElement('textarea');\n\
-          ta.className = 'textarea textarea-sm w-full text-[13px] leading-snug';\n\
-          ta.rows = 2;\n\
-          ta.placeholder = mode === 'reject' ? 'Why not (optional)' : 'Your comment';\n\
-          const row = document.createElement('div');\n\
-          row.className = 'flex justify-end gap-1.5';\n\
-          const btn = (label, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-xs ' + cls; b.textContent = label; return b; };\n\
-          const cancel = btn('Cancel', 'btn-ghost');\n\
-          const go = btn(mode === 'reject' ? 'Reject' : 'Save', mode === 'reject' ? 'btn-error btn-outline' : 'btn-primary');\n\
-          cancel.onclick = () => form.remove();\n\
-          go.onclick = async () => {\n\
-            const text = ta.value.trim();\n\
-            if (mode === 'comment' && !text) { ta.focus(); return; }\n\
-            go.disabled = true;\n\
-            try {\n\
-              const row = await this.writeProposalReview(e, mode === 'reject' ? { vote: 'down', note: text } : { note: text });\n\
-              if (mode === 'reject') {\n\
-                this.retireDeckProposal(e, el);\n\
-                holder.replaceWith(el);\n\
-                toast?.('check', 'Rejected' + (text ? ', with your reason' : ''), 'alert-success', 2500);\n\
-              } else {\n\
-                e.notes.push({ by: row.by, at: row.at, note: text });\n\
-                form.replaceWith(this.deckProposalComment(e.notes[e.notes.length - 1]));\n\
-                toast?.('check', 'Comment saved', 'alert-success', 2000);\n\
-              }\n\
-            } catch (err) {\n\
-              go.disabled = false;\n\
-              toast?.('warning', 'Not saved: ' + (err?.message || err), 'alert-error', 6000);\n\
-            }\n\
-          };\n\
-          row.append(cancel, go);\n\
-          form.append(ta, row);\n\
-          note.append(form);\n\
-          ta.focus();\n\
-        },\n\
-        tokenOk(){ return !!window.GH.token(); },\n\
         b64(text){ return window.GH.toBase64(text); },\n\
-\n\
- \n\
-        async writeProposalReview(e, patch){\n\
-          const T = window.TextCollection;\n\
-          if (!T?.reviewLine || !e.fromId || !e.toId) throw new Error('this proposal carries no passage ids');\n\
-          if (!this.tokenOk()) throw new Error('a review needs a token that can write to mehrlander/home');\n\
-          const home = new window.GH({ token: window.TOKEN, repo: 'mehrlander/home', ref: 'main' });\n\
-          this._ghLogin ||= (await home.req('/user'))?.login || '';\n\
-          const row = { from: e.fromId, to: e.toId, by: this._ghLogin, at: new Date().toISOString(),\n\
-                        ...(patch.vote !== undefined ? { vote: patch.vote } : {}), ...(patch.note ? { note: patch.note } : {}) };\n\
-          const path = T.PATHS.reviews;\n\
-          for (let tries = 0; ; tries++) {\n\
-            let text = '', sha;\n\
-            try { const cur = await home.get(path, window.GH.FRESH); text = cur.text; sha = cur.sha; }\n\
-            catch (err) { if (err?.status !== 404) throw err; }\n\
-            if (text && !text.endsWith('\\n')) text += '\\n';\n\
-            const body = { message: 'Text review: ' + (patch.vote === 'down' ? 'reject' : 'comment') + ' on a proposal for '\n\
-                             + e.path + ' via Web Tools',\n\
-                           content: this.b64(text + T.reviewLine(row) + '\\n'), branch: 'main', ...(sha ? { sha } : {}) };\n\
-            try { await home.req('contents/' + path, { method: 'PUT', body: JSON.stringify(body) }); return row; }\n\
-            catch (err) { if ((err?.status === 409 || err?.status === 422) && tries < 2) continue; throw err; }\n\
-          }\n\
-        },\n\
- \n\
-\n\
-\n\
-        async commitBlockSwap(path, from, to, message){\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: 'main' });\n\
-          const cur = await gh.get(path, window.GH.FRESH);\n\
-          const n = cur.text.split(from).length - 1;\n\
-          if (n !== 1) throw new Error(n ? 'the paragraph appears more than once in the file'\n\
-                                         : 'the paragraph has changed on main since this was proposed');\n\
-          const res = await gh.req('contents/' + path, { method: 'PUT', body: JSON.stringify({\n\
-            message, content: this.b64(cur.text.replace(from, () => to)), sha: cur.sha, branch: 'main' }) });\n\
-          for (const k of [...docCache.keys()]) if (k.endsWith(':' + path)) docCache.delete(k);\n\
-          return res?.commit?.sha || '';\n\
-        },\n\
-        async applyDeckProposal(e, holder, el, btn){\n\
-          const toast = window.Alpine?.store?.('toast');\n\
-          if (!this.tokenOk()) return toast?.('warning', 'Applying needs a token that can write to ' + this.hub(), 'alert-error', 5000);\n\
-          if (btn) btn.disabled = true;\n\
-          try {\n\
-            const sha = await this.commitBlockSwap(e.path, e.oldMd, e.newMd,\n\
-              'Apply a proposed ' + (e.purpose || e.kind) + ' to ' + e.path + ' via Web Tools'\n\
-              + (e.basis ? '\\n\\nBasis: ' + e.basis : ''));\n\
-            this.retireDeckProposal(e, el);\n\
-            this.showDeckApplied(e, holder, el, sha);\n\
-          } catch (err) {\n\
-            if (btn) btn.disabled = false;\n\
-            const moved = err?.status === 409 || err?.status === 422;\n\
-            toast?.('warning', 'Not applied: ' + (moved ? 'the file changed on main; reopen it and try again' : (err?.message || err)),\n\
-                    'alert-error', 8000);\n\
-          }\n\
-        },\n\
-        showDeckApplied(e, holder, el, sha){\n\
-          const body = document.createElement('div');\n\
-          body.className = 'prose prose-sm !max-w-none';\n\
-          body.innerHTML = window.markdownHtml(e.newMd);\n\
-          const bar = document.createElement('div');\n\
-          bar.className = 'flex items-center gap-2 text-[12px] opacity-70 mt-1';\n\
-          bar.dataset.deckProposalApplied = '';\n\
-          bar.innerHTML = '<i class=\"ph ph-check-circle text-success\"></i>';\n\
-          bar.append('Applied to main' + (sha ? ' in ' + sha.slice(0, 7) : ''));\n\
-          const undo = document.createElement('button');\n\
-          undo.type = 'button';\n\
-          undo.className = 'btn btn-xs btn-ghost';\n\
-          undo.textContent = 'Undo';\n\
-          undo.onclick = async () => {\n\
-            undo.disabled = true;\n\
-            try {\n\
-              await this.commitBlockSwap(e.path, e.newMd, e.oldMd, 'Undo a proposed ' + (e.purpose || e.kind) + ' to ' + e.path + ' via Web Tools');\n\
-              this.retireDeckProposal(e, el, true);\n\
-              this.labelDeckProposal(el, e);\n\
-              holder.replaceWith(el);\n\
-            } catch (err) {\n\
-              undo.disabled = false;\n\
-              window.Alpine?.store?.('toast')?.('warning', 'Not undone: ' + (err?.message || err), 'alert-error', 6000);\n\
-            }\n\
-          };\n\
-          bar.append(undo);\n\
-          holder.replaceChildren(body, bar);\n\
-        },\n\
- \n\
-\n\
-        retireDeckProposal(e, el, restore = false){\n\
-          const p = this.docPending?.get(e.path);\n\
-          if (p && e.kind !== 'call') {\n\
-            const same = x => x.from === e.from && x.to === e.to;\n\
-            if (restore) { if (!p.items.some(same)) p.items.push(e._item || e); }\n\
-            else { e._item = p.items.find(same); p.items = p.items.filter(x => !same(x)); }\n\
-            p.staged = p.items.length;\n\
-            this.docPending = new Map(this.docPending);\n\
-          }\n\
-          if (!restore) {\n\
-            el.querySelector('[data-deck-proposal]')?.remove();\n\
-            el.classList.remove('outline', 'outline-1', 'outline-dashed', 'outline-offset-4',\n\
-                                'outline-[color-mix(in_oklab,var(--color-warning)_40%,transparent)]');\n\
-          }\n\
-          this._deck?.setActions?.(this.deckActions(e.path));\n\
-        },\n\
-        nextDeckProposal(){\n\
-          const box = this.deckBox();\n\
-          const chips = box ? [...box.querySelectorAll('[data-deck-proposal]')] : [];\n\
-          if (!chips.length) return;\n\
-          this._deckProposalAt = ((this._deckProposalAt ?? -1) + 1) % chips.length;\n\
-          const el = chips[this._deckProposalAt].parentElement;\n\
-          el.scrollIntoView({ block: 'center', behavior: 'smooth' });\n\
-          this.markLead(el);\n\
-        },\n\
-\n\
-\n\
-        remarkDeck(){\n\
-          const path = this.deckPath(), box = this.deckBox();\n\
-          if (!path || !box || this.deckSource(path).foreign) return;\n\
-          this._deck?.setActions?.(this.deckActions(path));\n\
-          if (this.deckReading(path) !== 'rendered' || box.querySelector('[data-deck-proposal]')) return;\n\
-          this.docDeckText(path).then(t => this.markDeckProposals(box, path, t)).catch(() => {});\n\
-        },\n\
         docTitle(d){ return d.path.slice(d.path.lastIndexOf('/') + 1); },\n\
 \n\
         _deck: null,\n\
@@ -138043,7 +137573,6 @@ window.FabTuck = {\n\
             href: (target, hash) => window.RepoAddress.github.blob(src.repo, src.ref, target) + (hash || ''),\n\
             open: target => this.openDeckLink(target, src),\n\
           });\n\
-          if (actual === 'rendered' && !src.foreign) this.markDeckProposals(host, src.path, text).catch(() => {});\n\
           return host;\n\
         },\n\
 \n\
@@ -138121,10 +137650,6 @@ window.FabTuck = {\n\
               onClick: () => this.toggleDeckReading(),\n\
             });\n\
           }\n\
-          const proposed = this.deckReading(path) === 'rendered' ? this.deckEdits(path).length : 0;\n\
-          if (proposed) actions.push({ icon: 'ph-pencil-simple',\n\
-            title: window.plural(proposed, 'proposed edit') + ' on this document: go to the next',\n\
-            onClick: () => this.nextDeckProposal() });\n\
           actions.push({ icon: 'ph-dots-three-vertical', title: 'Reference and actions',\n\
             onClick: (_deck, btn) => this.openDeckMenu(btn) });\n\
           return actions;\n\
@@ -189113,29 +188638,12 @@ window.StageTransform = {\n\
   "lib/kits/user-calls.js": " \n\
 \n\
 \n\
- \n\
-\n\
-\n\
 \n\
 \n\
 \n\
 \n\
 \n\
  \n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
  \n\
 \n\
  \n\
@@ -189163,25 +188671,6 @@ window.StageTransform = {\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
  \n\
 \n\
 \n\
@@ -189193,11 +188682,6 @@ window.StageTransform = {\n\
  \n\
  \n\
  \n\
- \n\
-\n\
- \n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -189212,7 +188696,6 @@ window.StageTransform = {\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const DIR = 'user-calls';\n\
   const CLOSED = DIR + '/closed';\n\
-  const HUB = 'mehrlander/web-tools';\n\
   const cache = new Map();\n\
 \n\
   const client = (repo, token) => new window.GH({ token: token ?? window.TOKEN, repo, ref: 'main' });\n\
@@ -189231,8 +188714,6 @@ window.StageTransform = {\n\
  \n\
   const answersIn = (text) => String(text || '').split('\\n').filter((l) => l.trim())\n\
     .map((l) => { try { return JSON.parse(l); } catch { throw new Error('the answers file is not JSON'); } });\n\
- \n\
-  const MOOT = new Set(['gone', 'file']);\n\
  \n\
 \n\
   const fileKey = (f) => { const s = String(f || ''), i = s.indexOf(':'); return i < 0 ? s : s.slice(0, i).replace(/@.*$/, '') + s.slice(i); };\n\
@@ -189414,62 +188895,8 @@ window.StageTransform = {\n\
     return memo('call:' + id, fresh, () => window.GH.found(readCall(client(STORE, token), DIR + '/' + id + '.json', fresh ? window.GH.FRESH : undefined)));\n\
   }\n\
 \n\
-  function pendingEdits({ token, fresh = false } = {}) {\n\
-    return memo('pending', fresh, async () => {\n\
-      const by = new Map();\n\
-      const at = (file) => {\n\
-        const k = fileKey(file);\n\
-        if (!by.has(k)) by.set(k, { file: k, staged: 0, items: [], bases: [], unstaged: [], moot: [] });\n\
-        return by.get(k);\n\
-      };\n\
-      if (!window.mdVariants) await window.gh?.load?.('kits/md-variants.js');\n\
-      if (!window.mdDiff) await window.gh?.load?.('kits/md-diff.js');\n\
-      const V = window.mdVariants;\n\
-      const index = V && window.mdDiff ? await V.index({ token, fresh }) : null;\n\
-      const named = new Set((index?.proposals || []).map((p) => p.repo + ':' + p.path));\n\
-      const { unread } = await window.GH.readEach([...named], async (k) => {\n\
-        const i = k.indexOf(':'), repo = k.slice(0, i), path = k.slice(i + 1);\n\
- \n\
-        const text = (await window.GH.found(client(repo, token).get(path, fresh ? window.GH.FRESH : undefined)))?.text ?? null;\n\
-        const file = { repo, path };\n\
-        const mine = (v) => (v?.proposals || []).filter((p) => p.repo === repo && p.path === path);\n\
-\n\
-\n\
- \n\
-        const T = window.TextCollection;\n\
-        const reviews = (from, to) => (T?.reviewsFor && from ? T.reviewsFor(index, from, to) : { up: [], down: [], notes: [] });\n\
-        const live = (from, to) => { const r = reviews(from, to); return !(r.down.length && !r.up.length); };\n\
-\n\
- \n\
-        const planned = text == null ? null : V.plan(text, index, { file });\n\
-        const items = (planned?.blocks || [])\n\
-          .map((b) => ({ b, v: b.variants[b.pick] })).filter(({ v }) => mine(v).length && live(v.from?.passage_id, v.to?.passage_id))\n\
-          .map(({ b, v }) => ({ from: b.block.text, to: v.to?.text || '', author: v.author || '', purpose: v.purpose || '',\n\
-                                kind: V.kind(v.purpose), basis: mine(v)[0].basis || '', why: mine(v)[0].why || '',\n\
-                                gloss: index?.purposes?.[v.purpose]?.gloss || '',\n\
-                                fromId: v.from?.passage_id || '', toId: v.to?.passage_id || '',\n\
-                                notes: reviews(v.from?.passage_id, v.to?.passage_id).notes }));\n\
-\n\
-\n\
-\n\
-        const missed = (V.unstaged?.(text, index, { file, planned }) || [])\n\
-          .filter((u) => u.reason !== 'applied' && live(u.from, u.to))\n\
-          .map((u) => ({ from: index.passages[u.from] || '', to: index.passages[u.to] || '', author: u.variant?.author || '',\n\
-                         purpose: u.variant?.purpose || '', kind: u.kind, basis: u.proposal.basis || '', why: u.proposal.why || '',\n\
-                         reason: u.reason }));\n\
-        if (items.length) Object.assign(at(k), { staged: items.length, items, bases: [...new Set(items.map((x) => x.basis).filter(Boolean))] });\n\
-        if (missed.length) Object.assign(at(k), { unstaged: missed.filter((u) => !MOOT.has(u.reason)),\n\
-                                                  moot: missed.filter((u) => MOOT.has(u.reason)) });\n\
-      }, { where: 'kits/user-calls.js', what: 'list of edits on' });\n\
-      return unread.length ? Object.assign(by, { unread }) : by;\n\
-    });\n\
-  }\n\
-\n\
   const where = (c) => c._repo + (c._ref && c._ref !== 'main' ? '@' + c._ref : '') + ':' + c._path;\n\
   const page = (name, tail) => window.RepoAddress.page(name, tail);\n\
-  const dictateHref = ({ file, proposed } = {}) =>\n\
-    page('dictate.html', '?file=' + fileKey(file)\n\
-      + (proposed ? '&proposed' + (typeof proposed === 'string' ? '=' + proposed : '') : ''));\n\
 \n\
 \n\
  \n\
@@ -189577,7 +189004,7 @@ window.StageTransform = {\n\
     return discussion;\n\
   }\n\
 \n\
-  window.UserCalls = { invitation, addInvite, STORE, DIR, CLOSED, list, get, readAt, readCall, answersAt, closedPath, inquiryRecord, byInquiry, context, fromTree, memStore, shaStore, pendingEdits, where, href, boardHref, dictateHref, sessionHref, fileKey,\n\
+  window.UserCalls = { invitation, addInvite, STORE, DIR, CLOSED, list, get, readAt, readCall, answersAt, closedPath, inquiryRecord, byInquiry, context, fromTree, memStore, shaStore, where, href, boardHref, sessionHref, fileKey,\n\
                        clear() { cache.clear(); made.clear(); } };\n\
 })();\n\
 ",
