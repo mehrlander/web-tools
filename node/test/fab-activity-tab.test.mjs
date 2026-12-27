@@ -38,7 +38,7 @@ test('threads and the pull requests no thread claims share one list, by day', as
     d._pagesEffect && window.Alpine.release(d._pagesEffect);
     d._pagesEffect = { kept: true };
     d._pagesMemo = { rows: [row(7, 0), row(5, 0.00001), row(4, 48), row(3, 49), row(2, 50), row(1, 51), row(8, 240)] };
-    await tick(4);
+    await until(() => d.pageRows.length === 7, 'the rows');
 
     const segs = d._segments(20);
     same(segs.map(s => [s.thread?.title || '', s.rows.map(r => r.number)]),
