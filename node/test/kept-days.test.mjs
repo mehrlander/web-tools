@@ -98,6 +98,15 @@ test('a kept record that is not in shape is dropped a day at a time, and the pag
   assert.ok(!window.__notes.some((n) => /not kept/.test(n.why)));
 });
 
+test('signing out also drops the failures not yet written', async (t) => {
+  const b = browser(t, 1), { window } = await b.boot(0), at = { where: 'a.js', why: 'private.md is left out' };
+  window.__note(new Error('gone'), at);
+  window.__note(new Error('gone'), at);
+  window.__keptForget();
+  await b.time.advance(1500);
+  assert.ok(!(window.localStorage.getItem(STORE) || '').includes('private.md'));
+});
+
 test('a token, a query and quoted file text are not in what is kept', async (t) => {
   const b = browser(t, 1), { window, today } = await b.boot(0);
   window.TOKEN = 'plain-secret-value';

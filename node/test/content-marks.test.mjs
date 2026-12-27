@@ -43,6 +43,17 @@ test('a view is drawn before it is read, and has its content once a row is in si
   assert.deepEqual([load.drawn.warm.docs.n, load.content.warm.docs.n, load.drawn.warm.docs.max], [1, 1, 0], 'the day\'s file has the two apart');
 });
 
+test('content is timed to the frame that shows it, though the page is then too busy to write it down', async (t) => {
+  const p = await page(t), later = p.window.setTimeout;
+  p.window.__loadPlace('docs', () => p.body);
+  await p.time.advance(300);
+  p.window.setTimeout = (fn, ms, ...a) => later(fn, ms + 600, ...a);
+  p.put(row());
+  await p.time.advance(1000);
+  assert.deepEqual(p.marks(), ['docs content']);
+  near(p.last().ms, 300);
+});
+
 test('a tab is not timed to what the last tab shows, and one drawn before is there at once', async (t) => {
   const p = await page(t, `<nav>${row('a rail that stays')}</nav><section>${row()}</section><section style="display: none;">${row()}</section>`), [one, two] = p.body.querySelectorAll('section');
   p.window.__loadPlace('map: new', () => p.body, { fresh: true });

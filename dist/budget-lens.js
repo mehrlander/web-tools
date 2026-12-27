@@ -1465,6 +1465,11 @@ return (async () => {\n\
   };\n\
   leaving(keepFailures);\n\
 \n\
+  window.__keptForget = () => {\n\
+    waiting = [];\n\
+    try { localStorage.removeItem(KEPT.key); } catch (e) {   }\n\
+  };\n\
+\n\
  \n\
  \n\
  \n\
@@ -1542,11 +1547,10 @@ return (async () => {\n\
     });\n\
     watch('largest-contentful-paint', (e) => { LT.paint['largest-contentful-paint'] = Math.round(e.startTime); });\n\
     window.__loadAsk = (view, at = clock()) => { if (view) LT.asked[view] = at; };\n\
-    window.__loadReady = (view, kind = 'drawn', outcome = kind === 'content' ? kind : undefined) => {\n\
+    window.__loadReady = (view, kind = 'drawn', outcome = kind === 'content' ? kind : undefined, at = clock()) => {\n\
       if (!view) return null;\n\
       const ask = LT.asked[view] ?? 0;\n\
       if (LT.views.some((r) => r.view === view && r.kind === kind && r.ask === Math.round(ask))) return null;\n\
-      const at = clock();\n\
       const row = { n: ++LT.n, view: String(view), kind, ...(outcome && { outcome }), ask: Math.round(ask), at: Math.round(at),\n\
                     ms: Math.round(at - ask), cold: ask === 0,\n\
                     hidden: hiddenNow() || (LT.lastHidden != null && LT.lastHidden >= Math.round(ask)) };\n\
@@ -1602,7 +1606,13 @@ return (async () => {\n\
         const t = clock();\n\
         let said = '';\n\
         try { const box = asked && ++frames < 3 ? null : root(); said = box && says(box); } catch (e) {   }\n\
-        if (said) { looking.delete(kind); setTimeout(() => { if (LT.asked[place] === ask) window.__loadReady(place, 'content', said); }, 0); return; }\n\
+        if (said) {\n\
+ \n\
+          const at = clock();\n\
+          looking.delete(kind);\n\
+          setTimeout(() => { if (LT.asked[place] === ask) window.__loadReady(place, 'content', said, at); }, 0);\n\
+          return;\n\
+        }\n\
         if (t - from > 60000) { looking.delete(kind); return; }\n\
         const rest = Math.max((clock() - t) * 8, t - from > 5000 ? 100 : 0);\n\
         if (rest < 16) requestAnimationFrame(look); else setTimeout(() => requestAnimationFrame(look), rest);\n\
@@ -3030,6 +3040,7 @@ window.copy.text = (text) => {\n\
     const first = PRIVATE.map(gone);\n\
     try {\n\
       localStorage.removeItem('loadTiming:days');\n\
+      window.__keptForget?.();\n\
       localStorage.setItem(OWED, '1');\n\
       const names = (await indexedDB.databases?.() || []).map((d) => d.name);\n\
       await Promise.all([...first, ...names.filter((n) => /^web-tools-/.test(n)).map(gone)]);\n\

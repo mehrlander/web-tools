@@ -11,15 +11,21 @@
 // (__loadTiming.views). One row a view, in ms from the start of the load:
 //   drawn    the mark made one frame after the view was chosen
 //   content  the mark made at the view's first content, or "none"
-//   half     the frame by which half of the view's final text showed
+//   first    the first frame with STEP characters (25) more than showed at
+//            `drawn`, so that a count or a word such as "Loading" is not taken
+//            for content
+//   half     the frame by which half of the view's final text showed, printed
+//            and not judged: a view can show its first rows well before the rest
 //   chars    the final text's length
-// It fails when a view's `content` mark is more than SLACK ms away from `half`.
+// It fails when a view's `content` mark is more than SLACK ms away from `first`.
+// A view that had half its text at `drawn` may be marked there instead: its
+// content came with the pane. STEPS=1 prints each view's text by frame.
 // A view with no such mark is listed and does not fail. A page is taken as
 // settled once no read is under way and its text has stood still for 700 ms, or
 // after 15 seconds.
 
 const DELAY = +(process.env.DELAY || 500), SLACK = +(process.env.SLACK || 300);
-const QUIET = 700, LONGEST = 15000;
+const QUIET = 700, STEP = 25, LONGEST = 15000;
 
 export default async (page) => {
   const all = await page.evaluate(() => window.__app.VIEWS.map((v) => v.key ?? v.k ?? v[0]));
@@ -52,19 +58,23 @@ export default async (page) => {
       const now = performance.now(), last = window.__textSeen?.at(-1);
       return now > longest || (last?.n && !window.__reads.under && now - Math.max(last.at, window.__reads.last) > quiet);
     }, { quiet: QUIET, longest: LONGEST }, { timeout: LONGEST + 20000 });
-    rows.push(await page.evaluate((view) => {
+    rows.push(await page.evaluate(({ view, step }) => {
       const marks = window.__loadTiming.views.filter((r) => r.cold && r.view === view && !r.frame);
       const at = (kind) => marks.find((r) => r.kind === kind)?.at ?? null;
-      const seen = window.__textSeen, chars = seen.at(-1)?.n || 0;
-      return { view: window.__app.view === view ? view : null, asked: view, reads: window.__reads.under, drawn: at('drawn'), content: at('content'), half: seen.find((s) => s.n >= chars / 2)?.at ?? null, chars };
-    }, view));
+      const seen = window.__textSeen, chars = seen.at(-1)?.n || 0, drawn = at('drawn');
+      const frame = seen.findLast((s) => s.at <= drawn)?.n || 0;
+      return { view: window.__app.view === view ? view : null, asked: view, reads: window.__reads.under, drawn, content: at('content'), frame,
+        first: seen.find((s) => s.at > drawn && s.n >= frame + step)?.at ?? null, steps: seen.slice(0, 14).map((s) => s.at + ':' + s.n).join(' '), half: seen.find((s) => s.n >= chars / 2)?.at ?? null, chars };
+    }, { view, step: STEP }));
   }
   const other = rows.filter((r) => !r.view).map((r) => r.asked);
   if (other.length) console.log('opened another view by that name alone, so not measured: ' + other.join(', '));
   rows.splice(0, rows.length, ...rows.filter((r) => r.view));
-  console.log(rows.map((r) => [r.view.padEnd(14), 'drawn ' + r.drawn, 'content ' + (r.content ?? 'none'), 'half ' + r.half, 'chars ' + r.chars, r.reads ? r.reads + ' reads unanswered' : ''].join('  ')).join('\n'));
-  const wrong = rows.filter((r) => r.content != null && Math.abs(r.content - r.half) > SLACK);
+  if (process.env.STEPS) console.log(rows.map((r) => r.view + '  ' + r.frame + ' | ' + r.steps).join('\n'));
+  console.log(rows.map((r) => [r.view.padEnd(14), 'drawn ' + r.drawn, 'content ' + (r.content ?? 'none'), 'first ' + r.first, 'half ' + r.half, 'chars ' + r.chars, r.reads ? r.reads + ' reads unanswered' : ''].join('  ')).join('\n'));
+  const near = (r, at) => at != null && Math.abs(r.content - at) <= SLACK;
+  const wrong = rows.filter((r) => r.content != null && !near(r, r.first) && !(r.frame >= r.chars / 2 && near(r, r.drawn)));
   const bare = rows.filter((r) => r.content == null).map((r) => r.view);
   if (bare.length) console.log('no content mark: ' + bare.join(', '));
-  if (wrong.length) throw new Error('recorded time is not when the text came: ' + wrong.map((r) => `${r.view} (${r.content} recorded, ${r.half} seen)`).join('; '));
+  if (wrong.length) throw new Error('recorded time is not when the text came: ' + wrong.map((r) => `${r.view} (${r.content} recorded, ${r.first} seen)`).join('; '));
 };
