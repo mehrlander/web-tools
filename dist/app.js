@@ -17062,6 +17062,8 @@ if (window.Alpine && window.Alpine.data) {\n\
 \n\
  \n\
  \n\
+ \n\
+\n\
 \n\
 \n\
 \n\
@@ -17101,18 +17103,19 @@ const registerFileBrowser = function() {\n\
       template: `\n\
         <div class=\"h-full min-h-0 flex flex-col gap-2\" data-file-browser>\n\
 \n\
-          <div class=\"min-h-0\" :class=\"folderFiles.length ? 'h-[var(--fb-tree,40%)] shrink-0' : 'flex-1'\" @path-pick=\"pick($event.detail.path)\"\n\
+          <div class=\"min-h-0\" :class=\"reading ? 'h-[var(--fb-tree,40%)] shrink-0' : 'flex-1'\" @path-pick=\"pick($event.detail.path)\"\n\
                x-ref=\"tree\" @pointerenter=\"treeHovered = true\" @pointerleave=\"treeHovered = false\">\n\
             <div class=\"h-full\" x-data=\"pathPicker({ inline: true, trigger: false, base: { repo: fbRepo, ref: fbRef, dir: fbDir }, start: fbStart })\"></div>\n\
           </div>\n\
 \n\
 \n\
-          <div x-show=\"folderFiles.length\" class=\"shrink-0 -my-2\" x-data=\"dragSplitter({ axis: 'row', unit: '%', sets: '--fb-tree', store: 'fileBrowserTree', min: 15, max: 80, label: 'Resize the folder list' })\"></div>\n\
+          <div x-show=\"reading\" class=\"shrink-0 -my-2\" x-data=\"dragSplitter({ axis: 'row', unit: '%', sets: '--fb-tree', store: 'fileBrowserTree', min: 15, max: 80, label: 'Resize the folder list' })\"></div>\n\
+\n\
 \n\
 \n\
 \n\
           <div class=\"relative flex-1 min-h-0 flex flex-col rounded-box border border-base-300 bg-base-100 overflow-hidden\"\n\
-               :class=\"!folderFiles.length && 'hidden'\"\n\
+               :class=\"!reading && 'hidden'\"\n\
                data-fb-strip data-part=\"detail\">\n\
             <div class=\"flex items-center gap-1 shrink-0 pl-2 pr-0.5 py-0.5 bg-base-200 border-b border-base-300\">\n\
               <div x-show=\"at >= 0\" class=\"min-w-0 flex items-baseline font-mono text-sm\" data-slide-name>\n\
@@ -17129,10 +17132,10 @@ const registerFileBrowser = function() {\n\
 \n\
               <span data-fb-held class=\"contents\"></span>\n\
               <div x-show=\"at >= 0 && folderFiles.length > 1\" class=\"flex items-center shrink-0\">\n\
-                <button type=\"button\" class=\"btn btn-xs btn-ghost btn-square max-sm:hidden\" @click=\"go(at - 1)\" :disabled=\"at <= 0\"\n\
+                <button type=\"button\" class=\"btn btn-xs btn-ghost btn-square\" @click=\"go(at - 1)\" :disabled=\"at <= 0\"\n\
                         aria-label=\"Previous file\"><i class=\"ph ph-caret-left\"></i></button>\n\
                 <span class=\"font-mono text-xs opacity-60 tabular-nums px-1\" data-pager-label x-text=\"(at + 1) + '/' + folderFiles.length\"></span>\n\
-                <button type=\"button\" class=\"btn btn-xs btn-ghost btn-square max-sm:hidden\" @click=\"go(at + 1)\" :disabled=\"at >= folderFiles.length - 1\"\n\
+                <button type=\"button\" class=\"btn btn-xs btn-ghost btn-square\" @click=\"go(at + 1)\" :disabled=\"at >= folderFiles.length - 1\"\n\
                         aria-label=\"Next file\"><i class=\"ph ph-caret-right\"></i></button>\n\
               </div>\n\
 \n\
@@ -17221,6 +17224,9 @@ const registerFileBrowser = function() {\n\
         const dir = p.scope.slice(1).map(n => n.name).join('/');\n\
         return p.children().filter(n => !n.children && n.kind === 'file').map(n => (dir ? dir + '/' : '') + n.name);\n\
       },\n\
+\n\
+      get waiting() { return !!cfg.wait && this.picker?.scope?.slice(1).map(n => n.name).join('/') === this.fbDir; },\n\
+      get reading() { return !!this.folderFiles.length && (this.at >= 0 || !this.waiting); },\n\
       pick(path) { if (path) this.sel = path; },\n\
 \n\
 \n\
@@ -17251,7 +17257,8 @@ const registerFileBrowser = function() {\n\
         const i = stripFiles.indexOf(this.sel);\n\
         if (i >= 0) return this.go(i, jump);\n\
         this.at = -1;\n\
-        if (stripFiles.length) {\n\
+        if (stripFiles.length && this.waiting) { this.sel = ''; this.markInTree(); }\n\
+        else if (stripFiles.length) {\n\
           auto = true;\n\
           this.sel = stripFiles.find(p => README.test(short(p))) || stripFiles[0];\n\
         }\n\
@@ -21946,42 +21953,53 @@ document.addEventListener('alpine:init', function () {\n\
       return 'unrecognized format';\n\
     }\n\
 \n\
-\n\
+ \n\
  \n\
 \n\
+ \n\
+ \n\
+    const APP = 'app/index.html', KIT = 'lib/kits/', COMP = 'lib/alpineComponents/';\n\
     const LS_OWNERS = [\n\
       [/^ghToken$/, 'GitHub token', 'lib/gh-auth.js'],\n\
-      [/^wt:tokenMeta$/, 'Token record: saved, last accepted', 'lib/gh-auth.js'],\n\
-      [/^wt:kept$/, 'The token whose files this device keeps, by its last four characters', 'the kept-files kit'],\n\
-      [/^wt:browserNote$/, 'Browser note', 'this view'],\n\
-      [/^visits$/, 'Recent visits', 'the app shell'],\n\
-      [/^wt:navHistory$/, 'Navigation route history for this browser', 'the app shell'],\n\
-      [/^wt:(config|activity|sessions)/, 'When the app last checked a cache', 'the app shell'],\n\
-      [/^wt:dictate-handoff$/, 'Dictation handed between pages', 'the dictate-handoff kit'],\n\
-      [/^wt:stage-handoff$/, 'A paste handed to the Stage', 'the stage-handoff kit'],\n\
-      [/^(fab:|__fabDrawer$)/, 'Launcher state', 'lib/alpineComponents/fab.js'],\n\
-      [/^deckDock/, 'Deck docking', 'the app shell'],\n\
-      [/^stageAsidePct$/, 'Stage layout', 'lib/alpineComponents/stage.js'],\n\
-      [/^reviewDiffView$/, 'Review layout', 'lib/alpineComponents/file-review.js'],\n\
-      [/^pageReport:/, 'Page report', 'the page-report kit'],\n\
-      [/^traffic:quarters$/, \"Calls by quarter hour, the last day in this browser\", 'lib/kits/traffic-log.js'],\n\
-      [/^traffic:hours$/, \"Calls by hour, the last 7 days in this browser\", 'lib/kits/traffic-log.js'],\n\
-      [/^trafficLog:seen$/, 'Traffic findings filed lately', 'lib/kits/traffic-log.js'],\n\
-      [/^trafficLog:off$/, 'Traffic log switched off', 'lib/kits/traffic-log.js'],\n\
-      [/^(diffTool\\.v2|diff_url[AB])$/, 'Diff tool', 'pages/diff-tool.html'],\n\
-      [/^wt:signedOut$/, 'Private stores still to be deleted after signing out', 'lib/gh-auth.js'],\n\
-      [/^(wt:(defaultFilesAt|appViews|fullApps)|findPill:|wt_bridge_url$)/, 'App state', 'the app shell'],\n\
-      [/^wt:(fab-bottom-height|recentSeen)/, 'Launcher state', 'lib/alpineComponents/fab.js'],\n\
-      [/^web-tools-inquiry-seen$/, 'When each inquiry was last opened', 'lib/alpineComponents/inquiry-brief.js'],\n\
-      [/^inquiries:shut$/, 'Inquiries layout', 'lib/alpineComponents/inquiries.js'],\n\
-      [/^(web-tools:calls-split|wt-user-call-list-h)$/, 'Calls layout', 'lib/alpineComponents/waiting.js'],\n\
-      [/^web-tools:sessions-layout$/, 'Sessions layout', 'lib/kits/estate-sessions.js'],\n\
-      [/^web-tools:docs-held:landed$/, 'Held documents that landed', 'lib/alpineComponents/docs-held.js'],\n\
-      [/^wt:map:/, 'Map layout', 'lib/alpineComponents/map-themes.js'],\n\
-      [/^wt\\.new-material\\.reviewed$/, 'New material already seen', 'lib/kits/new-material.js'],\n\
-      [/^mdEdit:/, 'Markdown editor', 'lib/kits/md-edit.js'],\n\
-      [/^json-explorer:/, 'JSON explorer layout', 'lib/kits/json-explorer.js'],\n\
-      [/^transform-workbench/, 'Transform workbench', 'lib/alpineComponents/transform-workbench.js'],\n\
+      [/^wt:tokenMeta$/, 'Saved, last accepted', 'lib/gh-auth.js'],\n\
+      [/^wt:kept$/, 'Kept files: token', KIT + 'kept-files.js'],\n\
+      [/^wt:browserNote$/, 'Browser name', COMP + 'here-view.js'],\n\
+      [/^wt:navHistory$/, 'Navigation history', APP],\n\
+      [/^wt:(config|activity|sessions)/, 'Cache last checked', KIT + 'shell-crawls.js'],\n\
+      [/^wt:dictate-handoff$/, 'Dictation between pages', KIT + 'dictate-handoff.js'],\n\
+      [/^wt:stage-handoff$/, 'Paste for the Stage', KIT + 'stage-handoff.js'],\n\
+      [/^fab:ring$/, 'Launcher ring', KIT + 'fab-ring.js'],\n\
+      [/^(fab:|__fabDrawer$)/, 'Launcher state', COMP + 'fab.js'],\n\
+      [/^deckDock/, 'Deck docking', APP],\n\
+      [/^stageAsidePct$/, 'Stage layout', COMP + 'stage.js'],\n\
+      [/^reviewDiffView$/, 'Review layout', COMP + 'file-review.js'],\n\
+      [/^pageReport:/, 'Page report', KIT + 'page-report.js'],\n\
+      [/^traffic:quarters$/, 'Calls by quarter hour, 1 day', KIT + 'traffic-log.js'],\n\
+      [/^traffic:hours$/, 'Calls by hour, 7 days', KIT + 'traffic-log.js'],\n\
+      [/^traffic:counter$/, 'Calls used, by minute', KIT + 'traffic-log.js'],\n\
+      [/^traffic:flags$/, 'Warnings, 1 day', KIT + 'traffic-log.js'],\n\
+      [/^trafficLog:seen$/, 'Findings filed lately', KIT + 'traffic-log.js'],\n\
+      [/^trafficLog:off$/, 'Log switched off', KIT + 'traffic-log.js'],\n\
+      [/^diffTool\\.v2$/, 'Diff tool', 'pages/diff-tool.html'],\n\
+      [/^diff_url[AB]$/, 'Diff tool', 'pages/drop/diff-tool.html'],\n\
+      [/^wt:signedOut$/, 'Stores to delete after signing out', 'lib/gh-auth.js'],\n\
+      [/^(wt:(appViews|fullApps)|wt_bridge_url$)/, 'App state', APP],\n\
+      [/^wt:defaultFilesAt:/, 'Default skill versions', KIT + 'estate-sessions.js'],\n\
+      [/^findPill:/, 'Recent filters', COMP + 'find-pill.js'],\n\
+      [/^wt:fab-bottom-height/, 'Launcher height', KIT + 'fab-floor.js'],\n\
+      [/^wt:recentSeen$/, 'Recent files seen', KIT + 'fab-new.js'],\n\
+      [/^web-tools-inquiry-seen$/, 'Inquiries last opened', COMP + 'inquiry-brief.js'],\n\
+      [/^inquiries:shut$/, 'Inquiries layout', COMP + 'inquiries.js'],\n\
+      [/^web-tools:calls-split$/, 'Calls layout', COMP + 'waiting.js'],\n\
+      [/^wt-user-call-list-h$/, 'Calls layout', COMP + 'user-call-form.js'],\n\
+      [/^web-tools:sessions-layout$/, 'Sessions layout', KIT + 'estate-sessions.js'],\n\
+      [/^web-tools:docs-held:landed$/, 'Held documents landed', COMP + 'docs-held.js'],\n\
+      [/^wt:map:/, 'Map layout', COMP + 'map-themes.js'],\n\
+      [/^wt\\.new-material\\.reviewed$/, 'New material seen', KIT + 'new-material.js'],\n\
+      [/^mdEdit:studio$/, 'Markdown editor', KIT + 'md-edit-studio.js'],\n\
+      [/^mdEdit:/, 'Markdown editor', KIT + 'md-edit.js'],\n\
+      [/^json-explorer:/, 'JSON explorer layout', KIT + 'json-explorer.js'],\n\
+      [/^transform-workbench/, 'Transform workbench', COMP + 'transform-workbench.js'],\n\
     ];\n\
     const lsOwner = (k) => {\n\
       const hit = LS_OWNERS.find(([re]) => re.test(k));\n\
@@ -22005,7 +22023,7 @@ document.addEventListener('alpine:init', function () {\n\
       'web-tools-traffic-store': { label: 'Stored traffic files', src: 'lib/kits/traffic-log.js' },\n\
       'web-tools-load-timing': { label: 'Filed load times', src: 'lib/kits/filed-times.js' },\n\
       'web-tools-looks': { label: 'Walkthroughs the Rendered view has read', src: 'lib/alpineComponents/looks.js' },\n\
-      'web-tools-thumbs': { label: 'Page thumbnails', src: 'the app shell' },\n\
+      'web-tools-thumbs': { label: 'Page thumbnails', src: 'lib/kits/page-thumbs.js' },\n\
       'demo-persistence': { label: 'The persistence kit\\'s page', src: 'lib/kits/demos/persistence.html' },\n\
       DataJarDB: { label: 'DataJar, the older bookmarklet', legacy: true },\n\
       DataShelfDB: { label: 'DataShelf version 1', legacy: true },\n\
@@ -22044,7 +22062,7 @@ document.addEventListener('alpine:init', function () {\n\
       const el = document.createElement('div');\n\
       el.className = 'flex flex-col h-full w-full min-w-0 overflow-hidden';\n\
       el.setAttribute('x-data', \"viewer({ bindStore: false, fill: true, identify: false, \"\n\
-        + \"defaultMode: (f) => window.ViewRegistry.READ_MODE(f) })\");\n\
+        + \"defaultMode: (f) => window.ViewRegistry.READ_MODE(f), modules: { tree: { stored: true }, table: { filtersFrom: 10 } } })\");\n\
       host.replaceChildren(el);\n\
       window.Alpine.initTree(el);\n\
       return el;\n\
@@ -22053,7 +22071,9 @@ document.addEventListener('alpine:init', function () {\n\
       const rec = value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype ? value : { value };\n\
       return outOfLine ? { key, ...rec } : rec;\n\
     });\n\
-    const lsSub = (r) => [r.owner && r.owner.label, r.owner && r.owner.src, r.size].filter(Boolean).join(' · ');\n\
+    const lsSub = (r) => [r.size, r.owner && r.owner.label, r.owner && r.owner.src].filter(Boolean).join(' · ');\n\
+ \n\
+    const PAGE_ROWS = 500;\n\
 \n\
  \n\
  \n\
@@ -22063,7 +22083,7 @@ document.addEventListener('alpine:init', function () {\n\
     let asked = 0;\n\
 \n\
     return {\n\
-      description: 'This browser: the GitHub token and why a read failed, a note naming the browser, what this origin stores in localStorage and IndexedDB, and, from the courier, what the page it was opened from stores',\n\
+      description: 'This browser: the GitHub token and why a read failed, a name for the browser, what this origin stores in localStorage and IndexedDB, and, from the courier, what the page it was opened from stores',\n\
 \n\
       host: location.host || location.origin,\n\
       ctx: detectContext(),\n\
@@ -22113,7 +22133,7 @@ document.addEventListener('alpine:init', function () {\n\
                       class=\"px-2 md:px-3 py-1 rounded-md flex items-center gap-1.5 transition-colors\"\n\
                       :class=\"tab === 'page' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\"\n\
                       :data-title-tip=\"'What ' + courierHost + ' stores in this browser, read through the courier'\">\n\
-                <i class=\"ph ph-globe-simple text-lg hidden md:inline-block\"></i>Page<span class=\"hidden sm:inline font-mono text-sm opacity-60 max-w-[12rem] truncate\" x-text=\"courierHost\"></span></button>\n\
+                <i class=\"ph ph-globe-simple text-lg hidden md:inline-block\"></i><span class=\"max-w-[7.5rem] sm:max-w-[16rem] truncate\" x-text=\"courierHost.replace(/^www\\\\./, '')\"></span></button>\n\
 \n\
 \n\
 \n\
@@ -22137,18 +22157,9 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
           <div x-show=\"tab === 'token'\" class=\"flex-1 min-h-0 overflow-y-auto overscroll-contain\">\n\
             <div class=\"max-w-5xl flex flex-col gap-3 pb-4\" data-shown=\"content\" data-pattern=\"fields\">\n\
-              <div class=\"text-sm text-base-content/60\" x-text=\"contextLine\"></div>\n\
-              <div class=\"flex flex-wrap items-center gap-2\">\n\
-                <label class=\"input input-bordered input-sm flex items-center gap-2 flex-1 min-w-56\">\n\
-                  <span class=\"text-base-content/60\">Note</span>\n\
-                  <input type=\"text\" x-model=\"noteDraft\" @keyup.enter=\"saveNote()\" maxlength=\"120\"\n\
-                         :placeholder=\"suggestion\" class=\"grow\">\n\
-                </label>\n\
-                <button class=\"btn btn-sm\" @click=\"saveNote()\" :disabled=\"noteDraft.trim() === note\">Save</button>\n\
-                <span class=\"text-sm text-success\" x-show=\"noteMsg\" x-text=\"noteMsg\"></span>\n\
-              </div>\n\
-              <template x-if=\"fail\">\n\
-                <div role=\"alert\" class=\"alert alert-warning items-start text-base\">\n\
+\n\
+              <template x-if=\"fail && !failSaid\">\n\
+                <div role=\"alert\" class=\"-order-2 alert alert-warning items-start text-base\">\n\
                   <i class=\"ph ph-warning-circle text-xl shrink-0\"></i>\n\
                   <div class=\"flex flex-col gap-0.5 min-w-0\">\n\
                     <div class=\"font-semibold\" x-text=\"failTitle\"></div>\n\
@@ -22156,11 +22167,7 @@ document.addEventListener('alpine:init', function () {\n\
                   </div>\n\
                 </div>\n\
               </template>\n\
-              <a x-show=\"next\" :href=\"backHref\" class=\"btn btn-sm self-start max-w-full\"\n\
-                 :class=\"justSaved && check.state === 'ok' && !missingRepoScope && !fail ? 'btn-success' : 'btn-ghost'\">\n\
-                <i class=\"ph ph-arrow-left\"></i><span class=\"truncate\">Back to <span class=\"font-mono\" x-text=\"next\"></span></span>\n\
-              </a>\n\
-              <dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1\">\n\
+              <dl class=\"-order-2 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-4 gap-y-1\">\n\
                 <dt class=\"text-sm text-base-content/60 pt-0.5\">Status</dt>\n\
                 <dd class=\"flex items-center gap-1.5\"><i class=\"ph\" :class=\"statusIcon\"></i><span x-text=\"statusValue\"></span></dd>\n\
                 <template x-if=\"cause\">\n\
@@ -22169,10 +22176,26 @@ document.addEventListener('alpine:init', function () {\n\
                     <dd x-text=\"cause\"></dd>\n\
                   </div>\n\
                 </template>\n\
+              </dl>\n\
+              <a x-show=\"next\" :href=\"backHref\" class=\"btn btn-sm self-start max-w-full\"\n\
+                 :class=\"justSaved && check.state === 'ok' && !missingRepoScope && !fail ? 'btn-success' : 'btn-ghost'\">\n\
+                <i class=\"ph ph-arrow-left\"></i><span class=\"truncate\" x-text=\"'Back to ' + nextName\"></span>\n\
+              </a>\n\
+              <dl class=\"grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-4 gap-y-1\">\n\
+\n\
+\n\
+\n\
+                <template x-if=\"failRequestParts.length\">\n\
+                  <div class=\"contents\">\n\
+                    <dt class=\"col-span-2 text-sm text-base-content/60 pt-2\">Failed request</dt>\n\
+                    <dd class=\"col-span-2\"><code class=\"block rounded-md bg-base-200 px-3 py-2 font-mono text-sm break-words\"><template x-for=\"(s, i) in failRequestParts\" :key=\"i\"><span><span x-text=\"s\"></span><wbr></span></template></code></dd>\n\
+                  </div>\n\
+                </template>\n\
                 <template x-if=\"saved\">\n\
                   <div class=\"contents\">\n\
                     <dt class=\"text-sm text-base-content/60 pt-0.5\">Token</dt>\n\
-                    <dd><span class=\"font-mono\" x-text=\"'…' + saved.slice(-4)\"></span> · <span x-text=\"kind\"></span></dd>\n\
+                    <dd class=\"flex flex-wrap items-center gap-x-1\"><span class=\"font-mono\" x-text=\"'…' + saved.slice(-4)\"></span> · <span x-text=\"kind\"></span>\n\
+                      <button class=\"btn btn-ghost btn-xs gap-1 font-normal text-error\" @click=\"removeToken()\"><i class=\"ph ph-trash text-sm\"></i>Remove</button></dd>\n\
                     <dt class=\"text-sm text-base-content/60 pt-0.5\">Saved</dt>\n\
                     <dd x-text=\"savedLine\"></dd>\n\
                     <dt class=\"text-sm text-base-content/60 pt-0.5\">Last accepted</dt>\n\
@@ -22191,30 +22214,28 @@ document.addEventListener('alpine:init', function () {\n\
                     <dd class=\"tabular-nums\" x-text=\"rateLine\"></dd>\n\
                   </div>\n\
                 </template>\n\
-\n\
-\n\
-\n\
-                <template x-if=\"failRequestParts.length\">\n\
-                  <div class=\"contents\">\n\
-                    <dt class=\"col-span-2 text-sm text-base-content/60 pt-2\">Failed request</dt>\n\
-                    <dd class=\"col-span-2\"><code class=\"block rounded-md bg-base-200 px-3 py-2 font-mono text-sm break-words\"><template x-for=\"(s, i) in failRequestParts\" :key=\"i\"><span><span x-text=\"s\"></span><wbr></span></template></code></dd>\n\
-                  </div>\n\
-                </template>\n\
               </dl>\n\
-              <div class=\"flex flex-wrap gap-2\">\n\
-                <input type=\"password\" x-model=\"tokenDraft\" @keyup.enter=\"saveToken()\"\n\
-                       :placeholder=\"saved ? 'New token' : 'GitHub token'\"\n\
-                       autocomplete=\"off\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"\n\
-                       class=\"input input-bordered input-sm flex-1 min-w-56 font-mono\">\n\
-                <button class=\"btn btn-sm btn-primary\" @click=\"saveToken()\" :disabled=\"!tokenDraft.trim()\">Save</button>\n\
+              <div class=\"flex flex-col gap-3\" :class=\"needsToken ? '-order-1' : ''\" data-token-box>\n\
+                <div class=\"flex flex-wrap gap-2\">\n\
+                  <input type=\"password\" x-model=\"tokenDraft\" @keyup.enter=\"saveToken()\"\n\
+                         :placeholder=\"saved ? 'New token' : 'GitHub token'\"\n\
+                         autocomplete=\"off\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"\n\
+                         class=\"input input-bordered input-sm flex-1 min-w-56 font-mono\">\n\
+                  <button class=\"btn btn-sm btn-primary\" @click=\"saveToken()\" :disabled=\"!tokenDraft.trim()\">Save</button>\n\
+                </div>\n\
+                <div class=\"text-sm text-warning\" x-show=\"tokenMsg\" x-text=\"tokenMsg\"></div>\n\
+                <div class=\"flex flex-wrap items-center gap-x-4 gap-y-1 text-sm\">\n\
+                  <a href=\"https://github.com/settings/tokens/new?scopes=repo&description=web-tools\"\n\
+                     target=\"_blank\" rel=\"noopener\" class=\"link link-primary flex items-center gap-1\">\n\
+                    <i class=\"ph ph-arrow-square-out\"></i>Get a token</a>\n\
+                </div>\n\
               </div>\n\
-              <div class=\"text-sm text-warning\" x-show=\"tokenMsg\" x-text=\"tokenMsg\"></div>\n\
-              <div class=\"flex flex-wrap items-center gap-x-4 gap-y-1 text-sm\">\n\
-                <a href=\"https://github.com/settings/tokens/new?scopes=repo&description=web-tools\"\n\
-                   target=\"_blank\" rel=\"noopener\" class=\"link link-primary flex items-center gap-1\">\n\
-                  <i class=\"ph ph-arrow-square-out\"></i>Get a token</a>\n\
-                <button x-show=\"saved\" class=\"link link-hover text-base-content/60\" @click=\"removeToken()\">Remove token</button>\n\
-              </div>\n\
+              <label class=\"input input-bordered input-sm flex items-center gap-2 w-full\" data-browser-name>\n\
+                <span class=\"text-base-content/60\">Browser name</span>\n\
+                <input type=\"text\" x-model=\"noteDraft\" @change=\"saveNote()\" maxlength=\"120\" :placeholder=\"suggestion\" class=\"grow\">\n\
+                <span class=\"text-success\" x-show=\"noteMsg\" x-text=\"noteMsg\"></span>\n\
+                <span x-show=\"ctx.standalone\" class=\"flex items-center gap-1 text-base-content/60\" data-title-tip=\"A home-screen app keeps its own storage\"><i class=\"ph ph-device-mobile\"></i>Home-screen app</span>\n\
+              </label>\n\
             </div>\n\
           </div>\n\
 \n\
@@ -22231,7 +22252,9 @@ document.addEventListener('alpine:init', function () {\n\
             <section class=\"shrink-0 min-h-0 max-h-[40%] flex flex-col overflow-hidden rounded-box border border-base-300 bg-base-100\n\
                             @3xl:max-h-none @3xl:w-[22rem]\">\n\
               <div class=\"flex items-center gap-2 shrink-0 pl-3 pr-1 py-1 border-b border-base-300 bg-base-200/60\">\n\
-                <span class=\"grow min-w-0 truncate text-sm text-base-content/60\" x-text=\"storageLine\"></span>\n\
+                <span class=\"grow min-w-0 truncate text-sm text-base-content/60\" :data-title-tip=\"persisted == null ? null : persisted ? 'The browser keeps this storage until you clear it' : 'The browser may clear this storage on its own'\">\n\
+                  <i x-show=\"persisted != null\" class=\"ph\" :class=\"persisted ? 'ph-lock-simple' : 'ph-lock-simple-open'\"></i>\n\
+                  <span x-text=\"storageLine\"></span></span>\n\
                 <button type=\"button\" class=\"btn btn-ghost btn-xs btn-square text-base-content/50 shrink-0\" @click=\"reload()\"\n\
                         :disabled=\"dbState === 'loading'\" aria-label=\"Refresh\"><i class=\"ph ph-arrows-clockwise text-base\"></i></button>\n\
               </div>\n\
@@ -22240,7 +22263,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
               <div x-ref=\"list\" x-show=\"!(source === 'page' && pageErr)\" class=\"min-h-0 overflow-y-auto overscroll-contain p-1\" data-part=\"list\"\n\
                    @keydown.down.prevent=\"key(1)\" @keydown.up.prevent=\"key(-1)\">\n\
-                <div class=\"flex items-center gap-2 px-2 pt-1\">\n\
+                <div class=\"sticky -top-1 z-10 -mx-1 px-3 py-1 bg-base-100 flex items-center gap-2\" data-list-head>\n\
                   <h3 class=\"font-semibold\">localStorage</h3>\n\
                   <span class=\"text-sm text-base-content/60\" x-text=\"lsSummary\"></span>\n\
                 </div>\n\
@@ -22248,14 +22271,14 @@ document.addEventListener('alpine:init', function () {\n\
                 <ul class=\"divide-y divide-[var(--color-base-200)]\">\n\
                   <template x-for=\"r in lsRows\" :key=\"r.key\">\n\
                     <li>\n\
+                      <div x-show=\"r.head\" class=\"px-2 pt-2 pb-0.5 font-mono text-xs text-base-content/60 break-all\" x-text=\"r.head\"></div>\n\
                       <button type=\"button\" @click=\"pick('ls:' + r.key)\" :data-id=\"'ls:' + r.key\" data-part=\"item\"\n\
                               :aria-current=\"shownId === 'ls:' + r.key ? 'true' : null\"\n\
                               class=\"w-full text-left py-1.5 px-2 rounded flex items-start justify-between gap-3\"\n\
                               :class=\"shownId === 'ls:' + r.key ? 'bg-primary/10' : 'hover:bg-base-200'\">\n\
-                        <div class=\"min-w-0\">\n\
-                          <div class=\"font-mono break-all\" x-text=\"r.key\"></div>\n\
-                          <div class=\"text-sm text-base-content/60\" x-show=\"r.owner\"\n\
-                               x-text=\"r.owner ? r.owner.label + ' · ' + r.owner.src : ''\"></div>\n\
+                        <div class=\"min-w-0 flex flex-wrap items-baseline gap-x-2\">\n\
+                          <span class=\"font-mono break-all\" x-text=\"r.key\"></span>\n\
+                          <span class=\"text-sm text-base-content/60\" x-show=\"r.owner\" x-text=\"r.owner ? r.owner.label : ''\"></span>\n\
                         </div>\n\
                         <span class=\"shrink-0 text-sm tabular-nums text-base-content/60\" x-text=\"r.size\"></span>\n\
                       </button>\n\
@@ -22263,7 +22286,7 @@ document.addEventListener('alpine:init', function () {\n\
                   </template>\n\
                 </ul>\n\
 \n\
-                <div class=\"flex items-center gap-2 px-2 pt-3\">\n\
+                <div class=\"sticky -top-1 z-10 -mx-1 px-3 py-1 mt-2 bg-base-100 flex items-center gap-2\" data-list-head>\n\
                   <h3 class=\"font-semibold\">IndexedDB</h3>\n\
                   <span class=\"text-sm text-base-content/60\" x-text=\"dbSummary\"></span>\n\
                 </div>\n\
@@ -22309,15 +22332,15 @@ document.addEventListener('alpine:init', function () {\n\
             <section data-strip-card data-part=\"detail\" class=\"flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden rounded-box border border-base-300 bg-base-100\">\n\
               <div class=\"flex items-center gap-1 shrink-0 min-h-12 pl-3 pr-1 py-1 border-b border-base-300 bg-base-200/60\">\n\
                 <div x-show=\"items.length > 1\" class=\"flex items-center shrink-0 sm:-ml-2\">\n\
-                  <button type=\"button\" class=\"btn btn-xs btn-ghost btn-square max-sm:hidden\" @click=\"go(at - 1)\"\n\
+                  <button type=\"button\" class=\"btn btn-xs btn-ghost btn-square\" @click=\"go(at - 1)\"\n\
                           :disabled=\"at <= 0\" aria-label=\"Previous\"><i class=\"ph ph-caret-left\"></i></button>\n\
                   <span class=\"font-mono text-xs opacity-60 tabular-nums px-1\" x-text=\"(at + 1) + '/' + items.length\"></span>\n\
-                  <button type=\"button\" class=\"btn btn-xs btn-ghost btn-square max-sm:hidden\" @click=\"go(at + 1)\"\n\
+                  <button type=\"button\" class=\"btn btn-xs btn-ghost btn-square\" @click=\"go(at + 1)\"\n\
                           :disabled=\"at >= items.length - 1\" aria-label=\"Next\"><i class=\"ph ph-caret-right\"></i></button>\n\
                 </div>\n\
                 <div class=\"grow min-w-0 pl-1\">\n\
                   <div class=\"font-mono font-semibold truncate\" x-text=\"cur ? cur.title : ''\"></div>\n\
-                  <div class=\"text-sm text-base-content/60 truncate\" x-text=\"cur ? cur.meta : ''\"></div>\n\
+                  <div x-show=\"cur && cur.meta\" class=\"text-sm text-base-content/60 truncate\" x-text=\"cur ? cur.meta : ''\"></div>\n\
                 </div>\n\
                 <button type=\"button\" class=\"btn btn-sm btn-ghost btn-square shrink-0\" @click=\"expand()\" :disabled=\"!items.length\"\n\
                         aria-label=\"Swipe through these, full screen\">\n\
@@ -22394,6 +22417,29 @@ document.addEventListener('alpine:init', function () {\n\
       get next() { return window.__app?.hereNext || ''; },\n\
       get backHref() { return /^[?#]/.test(this.next) ? location.pathname + this.next : '../' + this.next.replace(/^\\.\\.\\//, ''); },\n\
 \n\
+ \n\
+\n\
+      get nextName() {\n\
+        const n = this.next;\n\
+        const words = (t) => t.replace(/[-_]+/g, ' ').replace(/^./, c => c.toUpperCase());\n\
+        if (!/^[?#]/.test(n)) return words(n.split(/[?#]/)[0].split('/').pop().replace(/\\.html$/, ''));\n\
+        const q = new URLSearchParams(n.replace(/#.*$/, '')), view = q.get('view') || '';\n\
+        const label = view ? window.__app?.routeLabel?.(view) || view : '', tab = q.get('tab') || '';\n\
+        const parts = [(q.get('repo') || '').split('/').pop(), label && words(label), tab && words(tab)].filter(Boolean);\n\
+        return parts.join(' › ') || 'Web Tools';\n\
+      },\n\
+\n\
+ \n\
+      get failSaid() {\n\
+        const f = this.fail, s = this.check.state;\n\
+        return !!f && f.status === 401 && f.hadToken && (s === 'rejected' || s === 'checking' || s === 'idle');\n\
+      },\n\
+ \n\
+      get needsToken() {\n\
+        const s = this.check.state;\n\
+        return !!this.fail || s === 'none' || s === 'rejected' || this.missingRepoScope;\n\
+      },\n\
+\n\
       get failTitle() {\n\
         const f = this.fail;\n\
         if (!f) return '';\n\
@@ -22413,11 +22459,6 @@ document.addEventListener('alpine:init', function () {\n\
       },\n\
 \n\
 \n\
-      get contextLine() {\n\
-        const c = this.ctx;\n\
-        return [this.host, c.browser, c.os, c.standalone ? 'home-screen app' : 'browser tab',\n\
-                c.touch ? 'touch' : 'mouse and keyboard'].filter(Boolean).join(' · ');\n\
-      },\n\
       get suggestion() { return BK() ? BK().kind(this.ctx) : ''; },\n\
 \n\
 \n\
@@ -22471,8 +22512,8 @@ document.addEventListener('alpine:init', function () {\n\
       get cause() {\n\
         const s = this.check.state;\n\
         if (s === 'idle' || s === 'checking') return '';\n\
-        if (!this.saved) return this.note ? 'token removed · note kept' : 'storage new or cleared · no note';\n\
-        if (s === 'rejected') return this.note ? 'expired or revoked · note kept' : 'expired or revoked';\n\
+        if (!this.saved) return this.note ? 'token removed · browser name kept' : 'storage new or cleared · no browser name';\n\
+        if (s === 'rejected') return 'expired or revoked';\n\
         if (this.missingRepoScope) return 'no repo scope · private repos will answer 404';\n\
         return '';\n\
       },\n\
@@ -22543,6 +22584,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       saveNote() {\n\
         const v = this.noteDraft.trim();\n\
+        if (v === this.note) return;\n\
         try {\n\
           if (v) localStorage.setItem(NOTE_KEY, v); else localStorage.removeItem(NOTE_KEY);\n\
         } catch (e) { this.noteMsg = 'not saved: ' + ((e && e.message) || e); return; }\n\
@@ -22564,14 +22606,14 @@ document.addEventListener('alpine:init', function () {\n\
         if (this.dbState === 'unlisted') return 'not listed by this browser';\n\
         if (this.dbState !== 'ok') return '';\n\
         if (!this.dbs.length) return 'none';\n\
-        return window.plural(this.dbs.length, 'database');\n\
-      },\n\
 \n\
+\n\
+        return [window.plural(this.dbs.length, 'database'), this.quotaLine].filter(Boolean).join(' · ');\n\
+      },\n\
  \n\
- \n\
+\n\
       get storageLine() {\n\
-        return [this.srcHost || this.host, this.quotaLine ? this.quotaLine + ' quota storage' : '',\n\
-                this.persisted == null ? '' : (this.persisted ? 'persistent' : 'not persistent')].filter(Boolean).join(' · ');\n\
+        return this.persisted == null ? (this.srcHost || this.host) : this.persisted ? 'Persistent' : 'Not persistent';\n\
       },\n\
       get quotaLine() {\n\
         if (this.usage == null) return '';\n\
@@ -22580,7 +22622,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
  \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -22624,7 +22666,7 @@ document.addEventListener('alpine:init', function () {\n\
           ...ls.map(r => ({ id: 'ls:' + r.key, title: r.key, meta: lsSub(r) })),\n\
           ...dbs.flatMap(d => d.stores.map(st => ({\n\
             id: 'idb:' + d.name + '/' + st.name, title: d.name + ' · ' + st.name,\n\
-            meta: window.plural(st.count, 'record') + (source === 'page' && st.count > 500 ? ' · the first 500 shown' : ''),\n\
+            meta: source === 'page' && st.count > PAGE_ROWS ? PAGE_ROWS + ' / ' + st.count.toLocaleString('en-US') : '',\n\
             db: d.name, store: st.name, keyPath: st.keyPath,\n\
           }))),\n\
         ];\n\
@@ -22720,7 +22762,9 @@ document.addEventListener('alpine:init', function () {\n\
           const list = this.$refs.list, row = this.rowEl();\n\
           if (!list || !row || !list.clientHeight) return;\n\
           const box = list.getBoundingClientRect(), r = row.getBoundingClientRect();\n\
-          if (r.top < box.top + 4) list.scrollTop -= box.top + 4 - r.top;\n\
+\n\
+          const top = box.top + 4 + (list.querySelector('[data-list-head]')?.offsetHeight || 0);\n\
+          if (r.top < top) list.scrollTop -= top - r.top;\n\
           else if (r.bottom > box.bottom - 4) list.scrollTop += r.bottom - box.bottom + 4;\n\
         });\n\
       },\n\
@@ -22793,7 +22837,11 @@ document.addEventListener('alpine:init', function () {\n\
             rows.push({ key: k, bytes, size: fmtBytes(bytes), owner: lsOwner(k) });\n\
           }\n\
         } catch (e) { this.lsErr = 'not readable: ' + said(e); }\n\
-        rows.sort((a, b) => a.key.localeCompare(b.key));\n\
+\n\
+ \n\
+        const src = (r) => r.owner ? r.owner.src : '\\uffff';\n\
+        rows.sort((a, b) => (src(a) < src(b) ? -1 : src(a) > src(b) ? 1 : 0) || a.key.localeCompare(b.key));\n\
+        rows.forEach((r, i) => { r.head = i && src(rows[i - 1]) === src(r) ? '' : r.owner ? r.owner.src : i ? 'Other keys' : ''; });\n\
         this.lsRows = rows;\n\
 \n\
         this.dbState = 'loading';\n\
@@ -51282,12 +51330,10 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
           <div class=\"grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1\" data-filters data-slot=\"frame:count-chips\">\n\
             <template x-if=\"groups.length > 1\">\n\
               <div class=\"contents\">\n\
-                <span class=\"text-[9px] leading-6 uppercase tracking-wider text-base-content/40\" aria-hidden=\"true\" data-filter-label>Area</span>\n\
+                <span class=\"text-xs leading-6 text-base-content/70\" aria-hidden=\"true\" data-filter-label>Area</span>\n\
                 <div class=\"flex items-center gap-1 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-wrap\"\n\
                      role=\"group\" aria-label=\"Filter by area\" data-area-filter>\n\
                   <template x-for=\"a in areaPills\" :key=\"a.key\">\n\
@@ -51301,7 +51347,7 @@ document.addEventListener('alpine:init', function () {\n\
             </template>\n\
             <template x-if=\"apps.length\">\n\
               <div class=\"contents\">\n\
-                <span class=\"text-[9px] leading-6 uppercase tracking-wider text-base-content/40\" aria-hidden=\"true\" data-filter-label>App</span>\n\
+                <span class=\"text-xs leading-6 text-base-content/70\" aria-hidden=\"true\" data-filter-label>App</span>\n\
                 <div class=\"flex items-center gap-1 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-wrap\"\n\
                      role=\"group\" aria-label=\"Filter by application\" data-app-filter>\n\
                   <template x-for=\"a in appPills\" :key=\"a.key\">\n\
@@ -51313,7 +51359,7 @@ document.addEventListener('alpine:init', function () {\n\
                 </div>\n\
               </div>\n\
             </template>\n\
-            <span class=\"text-[9px] leading-6 uppercase tracking-wider text-base-content/40\" aria-hidden=\"true\" data-filter-label>State</span>\n\
+            <span class=\"text-xs leading-6 text-base-content/70\" aria-hidden=\"true\" data-filter-label>State</span>\n\
             <div class=\"flex items-center gap-1 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-wrap\"\n\
                  role=\"group\" aria-label=\"Filter by state\" data-state-filter>\n\
               <button @click=\"filter = ''\" class=\"btn btn-xs shrink-0 whitespace-nowrap gap-1\" :aria-pressed=\"!filter\"\n\
@@ -51461,17 +51507,16 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
               <section x-show=\"!filter && !app && !area && localAreas.length\">\n\
                 <h3 class=\"flex items-baseline gap-2 text-sm font-mono uppercase tracking-widest text-base-content/50 mb-1.5\">\n\
-                  <span>Local areas</span>\n\
-                  <span class=\"normal-case tracking-normal text-base-content/40\">no repository counterpart</span>\n\
+                  <span>Only on the work computer</span>\n\
                 </h3>\n\
                 <div class=\"rounded-lg border border-dashed border-base-300 px-2 py-1\">\n\
                   <template x-for=\"(a, i) in localAreas\" :key=\"a.name\">\n\
-                    <div class=\"flex flex-wrap items-baseline gap-x-2 gap-y-0.5 px-1 py-1\"\n\
+                    <div class=\"flex items-baseline gap-x-2 px-1 py-1 min-w-0\"\n\
                          :class=\"i && 'border-t border-base-200'\">\n\
-                      <i class=\"ph ph-folder-dashed text-base-content/40 shrink-0\"></i>\n\
-                      <span class=\"font-mono text-base\" x-text=\"a.name\"></span>\n\
-                      <span class=\"badge badge-sm badge-ghost shrink-0\" x-text=\"a.status === 'local-only' ? 'local only' : 'unresolved'\"></span>\n\
-                      <span class=\"text-base text-base-content/60\" x-text=\"a.shape\"></span>\n\
+                      <i class=\"ph text-base-content/50 shrink-0\" :class=\"/\\\\.\\\\w+$/.test(a.name) ? 'ph-file-dashed' : 'ph-folder-dashed'\"></i>\n\
+                      <span class=\"font-mono text-base break-all\" x-text=\"a.name\"></span>\n\
+                      <span x-show=\"a.status !== 'local-only'\" class=\"badge badge-sm badge-ghost shrink-0\">unresolved</span>\n\
+                      <span class=\"min-w-[25%] flex-1 truncate text-base text-base-content/60\" x-text=\"a.shape\" :data-title-tip=\"a.shape\" tabindex=\"0\"></span>\n\
                     </div>\n\
                   </template>\n\
                 </div>\n\
@@ -51481,7 +51526,18 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
             <div class=\"min-w-0 @3xl:flex-col @3xl:overflow-y-auto\" :class=\"selected || resource ? 'block @3xl:flex' : 'hidden @3xl:flex'\" data-part=\"detail\">\n\
               <template x-if=\"!item && !res\">\n\
-                <p class=\"text-base-content/40 italic text-base py-8\">Select a file to see its intended location, its observations, and the actions on it, or a module or form by its name to see it whole.</p>\n\
+\n\
+                <div class=\"flex flex-col\" data-waiting>\n\
+                  <p x-show=\"items.length && !waiting.length\" class=\"text-base text-base-content/60 py-1\" x-text=\"filter || app || area ? 'None of the files listed is waiting on the work computer.' : 'No file is waiting on the work computer.'\"></p>\n\
+                  <template x-for=\"it in waiting\" :key=\"it.path\">\n\
+                    <a :href=\"hrefFor(it.path)\" @click=\"go($event, () => select(it.path))\"\n\
+                       class=\"grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)] items-baseline gap-x-3 rounded px-2 py-1 text-base hover:bg-base-200\">\n\
+                      <i class=\"self-center\" :class=\"statusOf(it.path).cls\"></i>\n\
+                      <span class=\"truncate\" x-text=\"it.name\"></span>\n\
+                      <span class=\"truncate text-base-content/60\" x-text=\"it.unit === it.area ? it.area : it.area + ' / ' + it.unit\" :data-title-tip=\"it.rel\"></span>\n\
+                      <span class=\"truncate text-base-content/60\" x-text=\"statusLine(it)\"></span></a>\n\
+                  </template>\n\
+                </div>\n\
               </template>\n\
 \n\
 \n\
@@ -52135,6 +52191,12 @@ ${DIFF_ROWS}\n\
         const order = Object.values(STAGE).map(x => x.short);\n\
         return [...pills.values()].sort((x, y) => order.indexOf(x.key) - order.indexOf(y.key));\n\
       },\n\
+ \n\
+ \n\
+      get waiting() {\n\
+        return this.items.filter(it => ['Shipped', 'Differs'].includes(this.statusOf(it.path).short)\n\
+          && this.inApp(it.path) && this.inArea(it.path) && this.inState(it.path));\n\
+      },\n\
       get stateTotal() { return this.states.reduce((n, s) => n + s.count, 0); },\n\
  \n\
  \n\
@@ -52399,7 +52461,7 @@ ${DIFF_ROWS}\n\
       },\n\
       destinationOf(g) {\n\
         if (g.installs === undefined) return '';\n\
-        return g.installs === null ? 'no outpost destination' : g.installs === '' ? 'outpost root' : g.installs;\n\
+        return g.installs === null ? STAGE.repo.short : g.installs === '' ? 'outpost root' : g.installs;\n\
       },\n\
 \n\
 \n\
@@ -54816,7 +54878,6 @@ document.addEventListener('alpine:init', () => {\n\
       <div class=\"flex flex-wrap items-center gap-x-3 gap-y-2\">\n\
 \n\
 \n\
-\n\
       <div class=\"flex items-center gap-2.5 min-w-[7rem] shrink\">\n\
         <button @click=\"toggleRepoMenu($store.browser.repo, $event.currentTarget, 'projects', { align: 'left' })\"\n\
                 class=\"relative shrink-0 size-9 rounded-xl flex items-center justify-center transition-colors\"\n\
@@ -54827,13 +54888,6 @@ document.addEventListener('alpine:init', () => {\n\
           <i x-show=\"!projectIconSrc($store.browser.repo, project)\" class=\"ph-duotone text-xl\" :class=\"projectGlyph(project)\"></i>\n\
           <i class=\"ph-bold ph-caret-down absolute -bottom-0.5 -right-0.5 text-[10px] leading-none rounded-full bg-base-100 p-0.5 text-base-content/60\"></i></button>\n\
         <h1 class=\"text-xl font-bold tracking-tight truncate\" x-text=\"project.label\"></h1>\n\
-        <template x-if=\"project.landing\">\n\
-          <button @click=\"openProjectApp('')\" :aria-pressed=\"projectPane==='app'\" data-project-app\n\
-                  :data-title-tip=\"'Open ' + project.label + '\\\\'s app' + (projectLandingFull ? ' outside Web Tools' : '')\" :aria-label=\"'Open ' + project.label + '\\\\'s app'\"\n\
-                  class=\"shrink-0 rounded p-0.5 transition-colors\"\n\
-                  :class=\"projectPane==='app' ? 'bg-primary/10 ring-1 ring-[var(--color-primary)]/30' : 'hover:bg-base-200'\">\n\
-            <i class=\"ph text-base text-primary\" :class=\"projectLandingFull ? 'ph-arrow-square-out' : 'ph-app-window'\"></i></button>\n\
-        </template>\n\
         <button @click=\"goLanding()\" class=\"hidden sm:block min-w-0 truncate font-mono text-xs text-base-content/40 hover:text-primary transition-colors\"\n\
                 :data-title-tip=\"$store.browser.repo\" x-text=\"$store.browser.repo\"></button>\n\
       </div>\n\
@@ -54841,22 +54895,30 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
+\n\
       <div class=\"shrink-0 inline-flex max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:tabs\">\n\
-        <button role=\"tab\" @click=\"goProjectTab('overview')\" :aria-selected=\"projectPane==='overview'\"\n\
+        <template x-if=\"project.landing\">\n\
+          <button role=\"tab\" @click=\"openProjectApp(projectFront)\" :aria-selected=\"projectShown==='app'\" data-project-app\n\
+                  :data-title-tip=\"projectLandingFull ? project.label + '\\\\'s app, outside Web Tools' : null\"\n\
+                  class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
+                  :class=\"projectShown==='app' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+            <i class=\"ph text-base\" :class=\"projectLandingFull ? 'ph-arrow-square-out' : 'ph-app-window max-sm:hidden'\"></i>App</button>\n\
+        </template>\n\
+        <button role=\"tab\" @click=\"goProjectTab('overview')\" :aria-selected=\"projectShown==='overview'\"\n\
                 class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
-                :class=\"projectPane==='overview' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+                :class=\"projectShown==='overview' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
           <i class=\"ph ph-house text-base hidden sm:inline\"></i>Overview</button>\n\
-        <button role=\"tab\" x-show=\"project.powershellOutpost\" @click=\"goProjectTab('outpost')\" :aria-selected=\"projectPane==='outpost'\"\n\
+        <button role=\"tab\" x-show=\"project.powershellOutpost\" @click=\"goProjectTab('outpost')\" :aria-selected=\"projectShown==='outpost'\"\n\
                 class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
-                :class=\"projectPane==='outpost' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+                :class=\"projectShown==='outpost' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
           <span x-show=\"hubMarkSrc('docs/favicons/map/outposts.svg')\" class=\"hidden sm:inline-block size-4 shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat]\"\n\
                 :style=\"markStyle(hubMarkSrc('docs/favicons/map/outposts.svg'))\" aria-hidden=\"true\"></span>\n\
           <i x-show=\"!hubMarkSrc('docs/favicons/map/outposts.svg')\" class=\"ph ph-desktop text-base hidden sm:inline\"></i>Outpost</button>\n\
-        <button role=\"tab\" @click=\"goProjectTab('pages')\" :disabled=\"!projectPages.length\" :aria-selected=\"projectTab==='pages'\"\n\
+        <button role=\"tab\" x-show=\"projectPagesTab\" @click=\"goProjectTab('pages')\" :aria-selected=\"projectShown==='pages'\"\n\
                 class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
-                :class=\"projectTab==='pages' ? 'bg-base-100 text-primary shadow-sm' : projectPages.length ? 'text-base-content/60 hover:text-base-content' : 'text-base-content/25 cursor-default'\">\n\
+                :class=\"projectShown==='pages' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
           <i class=\"ph ph-squares-four text-base hidden sm:inline\"></i>Pages\n\
-          <span x-show=\"projectPages.length\" class=\"font-mono text-xs opacity-60\" x-text=\"projectPages.length\"></span></button>\n\
+          <span class=\"font-mono text-xs opacity-60\" x-text=\"projectPages.length\"></span></button>\n\
         <button role=\"tab\" @click=\"goProjectTab(projectTab==='docs' ? 'docs' : 'files')\" :aria-selected=\"projectTab==='files' || projectTab==='docs'\"\n\
                 class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
                 :class=\"projectTab==='files' || projectTab==='docs' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
@@ -54869,12 +54931,12 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
       <div x-show=\"projectTab==='files' || projectTab==='docs'\" class=\"mt-3 flex items-center gap-1\" role=\"group\" aria-label=\"All files or docs\" data-files-mode data-slot=\"frame:subtabs\">\n\
         <button @click=\"goProjectTab('files')\" :aria-pressed=\"projectTab==='files'\"\n\
-                class=\"btn btn-xs gap-1\" :class=\"projectTab==='files' ? 'btn-neutral' : 'btn-ghost'\">\n\
+                class=\"btn btn-xs max-sm:btn-sm gap-1\" :class=\"projectTab==='files' ? 'btn-neutral' : 'btn-ghost'\">\n\
           <i class=\"ph ph-folder-simple text-sm\"></i>All files</button>\n\
         <button @click=\"goProjectTab('docs')\" :aria-pressed=\"projectTab==='docs'\"\n\
-                class=\"btn btn-xs gap-1\" :class=\"projectTab==='docs' ? 'btn-neutral' : 'btn-ghost'\">\n\
+                class=\"btn btn-xs max-sm:btn-sm gap-1\" :class=\"projectTab==='docs' ? 'btn-neutral' : 'btn-ghost'\">\n\
           <i class=\"ph ph-files text-sm\"></i>Docs<span x-show=\"projectDocsCount\" class=\"opacity-60 tabular-nums\" x-text=\"projectDocsCount\"></span></button>\n\
-        <label x-show=\"projectTab==='docs'\" class=\"ml-auto input input-xs input-bordered flex items-center gap-1 w-44 max-w-[45%]\" data-slot=\"frame:search\">\n\
+        <label x-show=\"projectTab==='docs'\" class=\"ml-auto input input-xs max-sm:input-sm input-bordered flex items-center gap-1 w-44 max-w-[45%]\" data-slot=\"frame:search\">\n\
           <i class=\"ph ph-magnifying-glass opacity-50\"></i>\n\
 \n\
 \n\
@@ -54884,7 +54946,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-      <template x-if=\"projectPane==='app' && !fullAppExit\">\n\
+      <template x-if=\"projectShown==='app' && !fullAppExit\">\n\
         <iframe :src=\"projectLandingUrl\" data-pattern=\"host\" class=\"grow w-full border-0 bg-base-100 mt-2\"\n\
                 sandbox=\"allow-scripts allow-same-origin allow-popups allow-downloads\"></iframe>\n\
       </template>\n\
@@ -54896,18 +54958,17 @@ document.addEventListener('alpine:init', () => {\n\
       <template x-if=\"projectTab==='files'\">\n\
         <div class=\"grow min-h-0 flex flex-col px-6 pb-6 mt-4\">\n\
           <template x-for=\"p in [project]\" :key=\"p.path + '@' + $store.browser.repo + '@' + $store.browser.ref\">\n\
-            <div class=\"grow min-h-0\" data-pattern=\"linked-swiper\" x-data=\"fileBrowser({ repo: $store.browser.repo, ref: $store.browser.ref || '', dir: p.path })\"></div>\n\
+            <div class=\"grow min-h-0\" data-pattern=\"linked-swiper\" x-data=\"fileBrowser({ repo: $store.browser.repo, ref: $store.browser.ref || '', dir: p.path, wait: true })\"></div>\n\
           </template>\n\
         </div>\n\
       </template>\n\
 \n\
-      <div x-show=\"projectPane!=='files' && projectPane!=='app'\"\n\
+      <div x-show=\"projectShown!=='files' && projectShown!=='app'\"\n\
            class=\"grow min-h-0 overflow-y-auto px-6 pb-8 mt-4\">\n\
 \n\
 \n\
 \n\
-\n\
-        <div x-show=\"projectPane==='overview'\">\n\
+        <div x-show=\"projectShown==='overview'\">\n\
           <div x-show=\"texts.project.loading\" class=\"flex justify-center py-16\">\n\
             <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
           </div>\n\
@@ -54926,14 +54987,11 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-        <div x-show=\"projectTab==='pages'\" x-effect=\"loadProjectPageThumbs()\">\n\
+        <div x-show=\"projectShown==='pages'\" x-effect=\"loadProjectPageThumbs()\">\n\
 \n\
 \n\
 \n\
-          <p x-show=\"!projectPages.length\" class=\"text-base-content/40 italic text-base py-8\">\n\
-            No pages in this workspace yet. A page the repo's .web-tools.json lists under this folder, or with this folder as its project, appears here.\n\
-          </p>\n\
-          <div class=\"grid gap-4 @xl:grid-cols-2 @3xl:grid-cols-3\" data-pattern=\"card-grid\" data-part=\"list\">\n\
+          <div class=\"grid items-start gap-4 @xl:grid-cols-2 @3xl:grid-cols-3\" data-pattern=\"card-grid\" data-part=\"list\">\n\
             <template x-for=\"pg in projectPages\" :key=\"pg.key\">\n\
               <div class=\"card bg-base-100 border border-base-300 shadow-sm overflow-hidden\" data-part=\"item\">\n\
                 <template x-if=\"pg.route === null\">\n\
@@ -54943,28 +55001,28 @@ document.addEventListener('alpine:init', () => {\n\
                             class=\"w-full h-full bg-base-100 pointer-events-none\"></iframe>\n\
                   </a>\n\
                 </template>\n\
-                <template x-if=\"pg.route !== null\">\n\
+                <template x-if=\"pg.route !== null && projectPageThumbs[pg.thumb] !== null\">\n\
                   <a :href=\"projectAppHref(pg.route)\" @click=\"followProjectRoute($event, pg.route)\" data-project-route\n\
                      class=\"block relative bg-base-200/40 border-b border-base-300 aspect-[16/10] overflow-hidden\" data-part=\"body\">\n\
                     <img x-show=\"projectPageThumbs[pg.thumb]\" :src=\"projectPageThumbs[pg.thumb]\" alt=\"\"\n\
                          class=\"w-full h-full object-cover object-top\">\n\
-                    <div x-show=\"!projectPageThumbs[pg.thumb]\" class=\"w-full h-full flex items-center justify-center\">\n\
-                      <img x-show=\"projectIconSrc($store.browser.repo, project)\" :src=\"projectIconSrc($store.browser.repo, project)\" alt=\"\" class=\"block size-16 opacity-80\">\n\
-                      <i x-show=\"!projectIconSrc($store.browser.repo, project)\" class=\"ph ph-app-window text-5xl text-base-content/30\"></i>\n\
-                    </div>\n\
                   </a>\n\
                 </template>\n\
                 <div class=\"card-body p-3 gap-1\">\n\
-                  <div class=\"flex items-baseline justify-between gap-2\">\n\
+                  <div class=\"flex items-center gap-2\">\n\
+                    <template x-if=\"pg.route !== null && projectPageThumbs[pg.thumb] === null\">\n\
+                      <span class=\"contents\">\n\
+                        <img x-show=\"projectIconSrc($store.browser.repo, project)\" :src=\"projectIconSrc($store.browser.repo, project)\" alt=\"\" class=\"block size-5 shrink-0\">\n\
+                        <i x-show=\"!projectIconSrc($store.browser.repo, project)\" class=\"ph ph-app-window text-xl shrink-0 text-base-content/40\"></i></span>\n\
+                    </template>\n\
                     <a :href=\"pg.route === null ? pg.live : projectAppHref(pg.route)\"\n\
-                       @click=\"pg.route !== null && followProjectRoute($event, pg.route)\"\n\
-                       class=\"font-semibold text-base hover:text-primary transition-colors truncate\"\n\
+                       @click=\"pg.route !== null && followProjectRoute($event, pg.route)\" :data-project-route=\"pg.route !== null || null\"\n\
+                       class=\"grow min-w-0 font-semibold text-base hover:text-primary transition-colors truncate\"\n\
                        x-text=\"pg.label\" data-part=\"title\"></a>\n\
                     <a :href=\"pg.code\" target=\"_blank\" rel=\"noopener\"\n\
                        class=\"text-base-content/30 hover:text-base-content/60 shrink-0\" data-title-tip=\"Source on GitHub\" data-part=\"links\">\n\
                       <i class=\"ph ph-github-logo\"></i></a>\n\
                   </div>\n\
-                  <p class=\"text-base text-base-content/50\" x-text=\"pg.note\" data-part=\"summary\"></p>\n\
                 </div>\n\
               </div>\n\
             </template>\n\
@@ -54988,7 +55046,7 @@ document.addEventListener('alpine:init', () => {\n\
                           class=\"flex items-center gap-2 py-1 pr-2 rounded-lg text-left transition-colors min-w-0\"\n\
                           :style=\"'padding-left:' + (0.5 + r.depth * 1.1) + 'rem'\"\n\
                           :class=\"r.kind === 'dir' ? 'text-base font-mono text-base-content/60 hover:bg-base-200'\n\
-                            : projectDocSel === r.rel ? 'text-base bg-primary/10 text-primary' : 'text-base text-base-content/80 hover:bg-base-200'\"\n\
+                            : (projectDocSel || projectDocsMap) === r.rel ? 'text-base bg-primary/10 text-primary' : 'text-base text-base-content/80 hover:bg-base-200'\"\n\
                           :aria-expanded=\"r.kind === 'dir' ? r.open : null\" :aria-current=\"r.kind === 'file' && projectDocSel === r.rel ? 'true' : null\"\n\
                           :data-part=\"r.kind === 'dir' ? 'group' : 'item'\">\n\
                     <template x-if=\"r.kind === 'dir'\">\n\
@@ -55000,10 +55058,7 @@ document.addEventListener('alpine:init', () => {\n\
                       </span>\n\
                     </template>\n\
                     <template x-if=\"r.kind === 'file'\">\n\
-                      <span class=\"flex items-center gap-2 min-w-0\">\n\
-                        <i class=\"ph ph-file-text text-base-content/40\"></i>\n\
-                        <span class=\"truncate\" x-text=\"r.name\" data-part=\"title\"></span>\n\
-                      </span>\n\
+                      <span class=\"truncate pl-5\" x-text=\"r.name.replace(/\\.(md|markdown)$/i, '')\" data-part=\"title\"></span>\n\
                     </template>\n\
                   </button>\n\
                 </template>\n\
@@ -55048,8 +55103,8 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-        <div x-show=\"projectPane==='outpost'\">\n\
-          <template x-for=\"p in (projectPane==='outpost' ? [project] : [])\" :key=\"p.path + '@' + $store.browser.ref\">\n\
+        <div x-show=\"projectShown==='outpost'\">\n\
+          <template x-for=\"p in (projectShown==='outpost' ? [project] : [])\" :key=\"p.path + '@' + $store.browser.ref\">\n\
             <div x-data=\"powershellOutpostView(p)\"></div>\n\
           </template>\n\
         </div>\n\
@@ -55067,10 +55122,22 @@ document.addEventListener('alpine:init', () => {\n\
     projectDocsLoading: false,\n\
     projectDocsErr: '',\n\
     projectDocsCut: false,\n\
+    projectDocsMap: '',\n\
     projectDocsQ: '',\n\
     projectDocsSourced: 0,\n\
     _projectDocsKey: '',\n\
     projectDocsOpen: {},\n\
+ \n\
+    get projectPagesTab(){ return this.projectPages.some(pg => pg.route === null || pg.route !== this.projectFront); },\n\
+ \n\
+ \n\
+    get projectShown(){ return this.projectTab === 'pages' && !this.projectPagesTab ? 'overview' : this.projectPane; },\n\
+ \n\
+ \n\
+    get projectFront(){\n\
+      const own = this.projectPages.filter(pg => pg.route !== null);\n\
+      return own.length === 1 ? own[0].route : '';\n\
+    },\n\
 \n\
  \n\
  \n\
@@ -55096,14 +55163,14 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
     refreshProjectPane(){\n\
       if (this.projectTab === 'docs') { this.loadProjectDocs(); this.loadProjectDoc(); }\n\
-      else if (this.projectPane === 'overview') this.loadProjectReadme();\n\
+      else if (this.projectShown === 'overview') this.loadProjectReadme();\n\
     },\n\
 \n\
  \n\
  \n\
  \n\
 \n\
- \n\
+\n\
  \n\
     get projectPages(){\n\
       const p = this.project;\n\
@@ -55121,7 +55188,6 @@ document.addEventListener('alpine:init', () => {\n\
         out.push({\n\
           key: t.repo + ':' + t.path + (t.query ? '?' + t.query : ''),\n\
           label: e.title || t.path.split('/').pop(),\n\
-          note: e.note || '',\n\
           live: t.url,\n\
           code: t.code,\n\
           route: app ? t.query : null,\n\
@@ -55136,11 +55202,12 @@ document.addEventListener('alpine:init', () => {\n\
     loadProjectPageThumbs(){\n\
       if (this.projectTab !== 'pages') return;\n\
       const want = this.projectPages.filter(pg => pg.thumb && !(pg.thumb in this.projectPageThumbs));\n\
-      if (!want.length || !this.hasToken() || !window.GH) return;\n\
+      if (!want.length) return;\n\
+      if (!this.hasToken() || !window.GH) { for (const pg of want) this.projectPageThumbs[pg.thumb] = null; return; }\n\
       for (const pg of want) {\n\
         this.projectPageThumbs[pg.thumb] = '';\n\
-        window.GH.job('Page screenshots', 'arrival', () => window.PageThumbs.src(pg.thumb)).then(url => { if (url) this.projectPageThumbs[pg.thumb] = url; })\n\
-          .catch(e => window.__note?.(e, { where: WHERE, why: 'A page card has no screenshot' }));\n\
+        window.GH.job('Page screenshots', 'arrival', () => window.PageThumbs.src(pg.thumb)).then(url => { this.projectPageThumbs[pg.thumb] = url || null; })\n\
+          .catch(e => { this.projectPageThumbs[pg.thumb] = null; window.__note?.(e, { where: WHERE, why: 'A page card has no screenshot' }); });\n\
       }\n\
     },\n\
 \n\
@@ -55151,7 +55218,7 @@ document.addEventListener('alpine:init', () => {\n\
       const key = s.repo + '@' + s.ref + ':' + this.projectPath;\n\
       if (key === this._projectDocsKey) return;\n\
       this._projectDocsKey = key;\n\
-      this.projectDocsLoading = true; this.projectDocs = null; this.texts.map = {};\n\
+      this.projectDocsLoading = true; this.projectDocs = null; this.projectDocsMap = ''; this.texts.map = {};\n\
       const prefix = this.projectPath + '/';\n\
       let all = null, cut = false, err = '';\n\
       try {\n\
@@ -55176,8 +55243,8 @@ document.addEventListener('alpine:init', () => {\n\
       this.projectDocsErr = err; this.projectDocsCut = cut;\n\
       this.projectDocsLoading = false;\n\
 \n\
- \n\
-      const map = ['docs/README.md', 'DOCS.md'].find(n => rels?.includes(n));\n\
+\n\
+      const map = this.projectDocsMap = ['docs/README.md', 'DOCS.md', 'README.md'].find(n => rels?.includes(n)) || '';\n\
       if (map) await this.readText('map', [prefix + map]);\n\
     },\n\
 \n\
@@ -55217,8 +55284,8 @@ document.addEventListener('alpine:init', () => {\n\
       return (this.projectDocs || []).reduce((n, g) => n + g.files.length, 0);\n\
     },\n\
  \n\
- \n\
 \n\
+ \n\
  \n\
     get projectDocsRows(){\n\
       const all = !!this.projectDocsQ.trim();\n\
@@ -55236,12 +55303,12 @@ document.addEventListener('alpine:init', () => {\n\
       count(root);\n\
       const rows = [];\n\
       const walk = (node, depth) => {\n\
-        for (const f of node.files) rows.push({ key: 'f:' + f.rel, kind: 'file', depth, name: f.name, rel: f.rel });\n\
         for (const d of [...node.dirs.values()].sort((x, y) => x.name.localeCompare(y.name))){\n\
-          const open = all || (this.projectDocsOpen[d.dir] ?? depth === 0);\n\
+          const open = all || (this.projectDocsOpen[d.dir] ?? false);\n\
           rows.push({ key: 'd:' + d.dir, kind: 'dir', depth, name: d.name, dir: d.dir, n: d.n, open });\n\
           if (open) walk(d, depth + 1);\n\
         }\n\
+        for (const f of node.files) rows.push({ key: 'f:' + f.rel, kind: 'file', depth, name: f.name, rel: f.rel });\n\
       };\n\
       walk(root, 0);\n\
       return rows;\n\
@@ -55255,7 +55322,7 @@ document.addEventListener('alpine:init', () => {\n\
       window.mountTemplate(this);\n\
  \n\
  \n\
-      const at = () => { const s = Alpine.store('browser'); return this.view === 'project' && [s.repo, s.ref, this.projectPath, this.projectTab, this.projectPane, this.projectTurn].join('\\n'); };\n\
+      const at = () => { const s = Alpine.store('browser'); return this.view === 'project' && [s.repo, s.ref, this.projectPath, this.projectTab, this.projectShown, this.projectTurn].join('\\n'); };\n\
       const read = (on) => { if (on) this.refreshProjectPane(); };\n\
       this.$watch(at, read);\n\
       read(at());\n\
@@ -55355,16 +55422,13 @@ document.addEventListener('alpine:init', function() {\n\
             <h1 class=\"text-lg font-semibold flex items-center gap-2\">\n\
               <i class=\"ph ph-cloud-arrow-down text-primary\"></i>Public browse\n\
             </h1>\n\
-            <p class=\"text-base text-base-content/60 mt-1\">\n\
-              Public repos only.\n\
-            </p>\n\
           </div>\n\
 \n\
           <div class=\"flex items-center gap-2 mb-4\">\n\
             <label class=\"input input-bordered flex items-center gap-2 flex-1 font-mono text-base\" data-slot=\"frame:selector\">\n\
               <i class=\"ph ph-git-branch text-base-content/40\"></i>\n\
               <input type=\"text\" x-model=\"input\" @keyup.enter=\"browse()\"\n\
-                     placeholder=\"owner/repo or owner/repo@ref\" class=\"grow\" />\n\
+                     placeholder=\"public owner/repo[@ref]\" class=\"grow\" />\n\
             </label>\n\
             <button @click=\"browse()\" :disabled=\"loading\" class=\"btn btn-primary gap-1\">\n\
               <i class=\"ph\" :class=\"loading ? 'ph-circle-notch animate-spin' : 'ph-magnifying-glass'\"></i>\n\
@@ -55378,8 +55442,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
           <template x-if=\"!error && files.length\">\n\
             <div>\n\
-              <div class=\"flex items-center gap-3 text-base text-base-content/50 mb-2\">\n\
-                <span class=\"font-mono font-semibold text-base-content/70\" x-text=\"named(repo, ref)\"></span>\n\
+              <div class=\"flex flex-wrap items-center gap-x-3 text-base text-base-content/50 mb-2\">\n\
+                <span class=\"min-w-0 break-all font-mono font-semibold text-base-content/70\" x-text=\"named(repo, /^[0-9a-f]{40}$/.test(ref) ? ref.slice(0, 7) : ref)\"></span>\n\
                 <span x-text=\"files.length + (files.truncated ? '+' : '') + ' files'\" :data-title-tip=\"files.truncated ? 'GitHub sent only part of the list' : null\" data-public-count></span>\n\
                 <span x-text=\"fmtSize(totalSize)\"></span>\n\
                 <a :href=\"window.RepoAddress.github.tree(repo, ref)\" target=\"_blank\"\n\
@@ -55393,9 +55457,11 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
               <div class=\"grid gap-3 @2xl:grid-cols-2\" data-pattern=\"list-detail\">\n\
 \n\
-                <div class=\"border border-base-300 rounded-lg overflow-hidden flex flex-col min-h-0\" style=\"max-height:32rem\">\n\
-                  <div class=\"p-2 border-b border-base-200 shrink-0\">\n\
-                    <label class=\"input input-bordered flex items-center gap-2 font-mono\" data-slot=\"frame:search\">\n\
+                <div class=\"border border-base-300 rounded-lg overflow-hidden flex flex-col min-h-0 max-h-[35dvh] @2xl:max-h-[70dvh]\">\n\
+\n\
+\n\
+                  <div class=\"flex shrink-0\">\n\
+                    <label class=\"input input-bordered grow m-2 flex items-center gap-2 font-mono\" data-slot=\"frame:search\">\n\
                       <i class=\"ph ph-funnel text-base-content/40\"></i>\n\
 \n\
                       <input type=\"text\" x-model=\"filter\" placeholder=\"Files by path\" data-find-input data-find-noun=\"file\" :data-find-count=\"filtered.length\" class=\"grow\" />\n\
@@ -55403,11 +55469,14 @@ document.addEventListener('alpine:init', function() {\n\
                   </div>\n\
                   <div class=\"overflow-y-auto flex-1\" data-part=\"list\">\n\
                     <template x-for=\"f in visible\" :key=\"f.path\">\n\
-                      <button @click=\"open(f.path)\"\n\
+                      <button @click=\"open(f.path); $nextTick(() => $root.querySelector('[data-part=detail]')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }))\"\n\
                               class=\"w-full flex items-center gap-2 px-2 py-1 text-left hover:bg-base-200 transition-colors\"\n\
                               :class=\"sel === f.path ? 'bg-primary/10' : ''\" :aria-current=\"sel === f.path ? 'true' : 'false'\" data-part=\"item\">\n\
                         <i class=\"ph ph-file text-base text-base-content/40 shrink-0\"></i>\n\
-                        <span class=\"font-mono text-base truncate flex-1\" :data-title-tip=\"f.path\" x-text=\"f.path\" data-part=\"title\"></span>\n\
+                        <span class=\"flex min-w-0 flex-1 font-mono text-base\" :data-title-tip=\"f.path\" data-part=\"title\">\n\
+\n\
+                          <span x-show=\"f.path.includes('/')\" class=\"truncate shrink-[9999] text-base-content/50\" x-text=\"f.path.slice(0, f.path.lastIndexOf('/') + 1)\"></span>\n\
+                          <span class=\"min-w-0 truncate\" x-text=\"f.path.split('/').pop()\"></span></span>\n\
                         <span class=\"text-base text-base-content/40 shrink-0 font-mono\" x-text=\"fmtSize(f.size)\" data-part=\"meta\"></span>\n\
                       </button>\n\
                     </template>\n\
@@ -55427,12 +55496,7 @@ document.addEventListener('alpine:init', function() {\n\
                 </div>\n\
 \n\
 \n\
-                <div class=\"border border-base-300 rounded-lg overflow-hidden flex flex-col min-h-0\" style=\"max-height:32rem\" data-part=\"detail\">\n\
-                  <template x-if=\"!sel\">\n\
-                    <div class=\"flex-1 flex items-center justify-center text-base text-base-content/40 p-6 text-center\">\n\
-                      Pick a file to preview it. Text opens inline; anything larger or binary gets links.\n\
-                    </div>\n\
-                  </template>\n\
+                <div class=\"border border-base-300 rounded-lg overflow-hidden flex flex-col min-h-0 h-[60dvh] @2xl:h-auto @2xl:max-h-[70dvh]\" data-part=\"detail\">\n\
                   <template x-if=\"sel\">\n\
                     <div class=\"flex flex-col min-h-0 flex-1\">\n\
                       <div class=\"flex items-center gap-2 p-2 border-b border-base-200 shrink-0\">\n\
@@ -55533,7 +55597,9 @@ document.addEventListener('alpine:init', function() {\n\
           this.repo = repo; this.ref = ref;\n\
           this.files = files.sort((a, b) => a.path.localeCompare(b.path));\n\
           this.totalSize = this.files.reduce((s, f) => s + (f.size || 0), 0);\n\
-          if (!files.length) this.error = 'GitHub returned no files for ' + what + '. The ref may be empty.';\n\
+\n\
+          if (files.length) this.open((files.find(f => /^readme(\\.(md|markdown|txt))?$/i.test(f.path)) || files[0]).path);\n\
+          else this.error = 'GitHub returned no files for ' + what + '. The ref may be empty.';\n\
         } catch (e) {\n\
           note(e, 'the files of ' + what + ' are not listed');\n\
           if (n !== listing) return;\n\
@@ -69743,7 +69809,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
+ \n\
  \n\
  \n\
  \n\
@@ -69783,15 +69849,16 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
     const SYSTEM_REPOS = /^mehrlander\\/(web-tools|web-tools-private|home)$/;\n\
-    const TOOL_WORDS = /\\b(diff|tool|transform|convert|compress|shorter|render|viewer|editor|picker|generator|helper|playground|clipboard)/i;\n\
+    const TOOL_WORDS = /\\b(diff|tool|transform|convert|compress|shorter|render|viewer|editor|picker|generator|helper|playground|clipboard|extractor|cleaner)(s|er|ers)?\\b/i;\n\
     const OPS_WORDS = /\\b(map|atlas|dashboard|report|board|status|growth|session|program|monitor|audit|approve|compaction|entit|inventory|census|activity)/i;\n\
 \n\
-\n\
  \n\
+\n\
+\n\
  \n\
     const inferKind = (repo, path, title, listed) => {\n\
       if (listed) return 'tool';\n\
-      const words = (title || '') + ' ' + path;\n\
+      const words = (title || '') + ' ' + path.replace(/\\/index\\.html?$/, '').split('/').pop();\n\
       if (TOOL_WORDS.test(words)) return 'tool';\n\
       if (OPS_WORDS.test(words) || SYSTEM_REPOS.test(repo)) return 'operational';\n\
       return 'domain';\n\
@@ -69803,28 +69870,20 @@ document.addEventListener('alpine:init', function() {\n\
     return {\n\
       description: 'Content view (?view=content): every page the estate\\'s manifests declare, plus the hub utilities named in docs/tools.csv, grouped by repo in a list beside a live preview of the selected page, filtered by kind (domain, operational, tool; declared or inferred); an on-demand scan lists undeclared pages.',\n\
       KINDS,\n\
-      SCHEMES,\n\
       get schemeKinds(){ return SCHEMES[this.scheme].kinds; },\n\
       kindOf(r){ return kindIn(this.scheme, r); },\n\
-      setScheme(k){\n\
-        this.scheme = schemeOf(k); this.kind = '';\n\
-        try {\n\
-          const u = new URL(location.href);\n\
-          if (this.scheme === 'three') u.searchParams.delete('kinds'); else u.searchParams.set('kinds', this.scheme);\n\
-          history.replaceState(history.state, '', u.pathname + u.search.replace(/%2F/gi, '/') + u.hash);\n\
-        } catch {}\n\
-      },\n\
-\n\
+      kindMark(r){ return this.schemeKinds.find(k => k.k === this.kindOf(r)) || {}; },\n\
+      kindSaid(r){ return this.kindMark(r).n + (r.kindInferred ? ', inferred: the page declares no kind' : ', declared in the manifest'); },\n\
       template: `\n\
         <div class=\"h-full min-h-0 flex flex-col gap-2\" data-pattern=\"list-detail\">\n\
           <div class=\"flex items-center gap-2\">\n\
-            <span class=\"badge badge-ghost badge-sm font-mono tabular-nums\" x-text=\"declaredCount\"></span>\n\
-            <input type=\"search\" x-model=\"q\" placeholder=\"Pages by title, note or repo\"\n\
+            <input type=\"search\" x-model=\"q\" placeholder=\"Find a page\"\n\
                    class=\"input input-sm input-bordered grow max-w-xs\">\n\
             <div class=\"grow\"></div>\n\
-            <button class=\"btn btn-xs btn-ghost border border-base-300 font-normal\" @click=\"scanUndeclared()\" :disabled=\"!!scanning\">\n\
+            <button class=\"btn btn-xs btn-ghost border border-base-300 font-normal\" @click=\"scanUndeclared()\" :disabled=\"!!scanning\"\n\
+                    aria-label=\"Find undeclared\" data-title-tip=\"Find pages no manifest declares\">\n\
               <i class=\"ph ph-file-dashed\"></i>\n\
-              <span x-text=\"scanning ? 'Scanning ' + scanning : (scanned ? undeclaredTotal + ' undeclared' : 'Find undeclared')\"></span>\n\
+              <span :class=\"!scanning && !scanned && 'max-sm:hidden'\" x-text=\"scanning ? 'Scanning ' + scanning : (scanned ? undeclaredTotal + ' undeclared' : 'Find undeclared')\"></span>\n\
               <span data-unscanned :class=\"unscanned ? '' : 'hidden'\" :data-title-tip=\"unscanned?.tip\"><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"unscanned?.text\"></span></span>\n\
             </button>\n\
           </div>\n\
@@ -69840,17 +69899,9 @@ document.addEventListener('alpine:init', function() {\n\
               </button>\n\
             </template>\n\
             <span class=\"mx-1 h-4 w-px shrink-0 bg-base-300\"></span>\n\
-            <button class=\"btn btn-xs rounded-full font-normal gap-1 italic\" :class=\"onlyInferred ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
+            <button class=\"btn btn-xs rounded-full font-normal gap-1\" :class=\"onlyInferred ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
                     data-title-tip=\"Only pages that declare no kind (pages[].kind), whose kind is inferred\" @click=\"onlyInferred = !onlyInferred\" data-at=\"content-inferred\">\n\
-              Inferred <span class=\"font-mono opacity-60 not-italic\" x-text=\"inferredCount\"></span></button>\n\
-          </div>\n\
-          <div class=\"flex items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none]\" data-part=\"schemes\" data-at=\"content-schemes\">\n\
-            <span class=\"text-xs text-base-content/50 mr-1 w-8\" data-title-tip=\"Which set of kinds sorts the list (?kinds=): inquiry top-level-views, question 1\">Set</span>\n\
-            <template x-for=\"[k, sc] in Object.entries(SCHEMES)\" :key=\"k\">\n\
-              <button class=\"btn btn-xs rounded-full font-normal gap-1\" :class=\"scheme === k ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
-                      @click=\"setScheme(k)\" :data-scheme=\"k\" :data-title-tip=\"sc.kinds.map(x => x.n).join(', ')\">\n\
-                <span x-text=\"sc.n\"></span><span class=\"opacity-60\" x-text=\"sc.kinds.length + ' kinds'\"></span></button>\n\
-            </template>\n\
+              Inferred <span class=\"font-mono opacity-60\" x-text=\"inferredCount\"></span></button>\n\
           </div>\n\
           <div class=\"flex items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none]\" data-part=\"filters\">\n\
             <span class=\"text-xs text-base-content/50 mr-1 w-8\">Repo</span>\n\
@@ -69868,7 +69919,7 @@ document.addEventListener('alpine:init', function() {\n\
           <div x-show=\"loading\" class=\"flex justify-center py-12\"><span class=\"loading loading-dots loading-md opacity-30\"></span></div>\n\
           <div data-content-unread class=\"text-base\" :class=\"unread ? '' : 'hidden'\"><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"unread\"></span></div>\n\
 \n\
-          <div x-show=\"!loading\" class=\"flex-1 min-h-0 grid gap-3 grid-rows-[minmax(0,2fr)_minmax(0,3fr)] @3xl:grid-rows-1 @3xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]\">\n\
+          <div x-show=\"!loading\" class=\"flex-1 min-h-0 grid gap-3 grid-rows-[minmax(0,1fr)] @3xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]\">\n\
             <div class=\"min-h-0 overflow-y-auto border border-base-300 rounded-box outline-none\" tabindex=\"0\"\n\
                  @keydown.down.prevent=\"step(1)\" @keydown.up.prevent=\"step(-1)\" data-part=\"list\">\n\
               <template x-for=\"g in shownGroups\" :key=\"g.repo\">\n\
@@ -69878,21 +69929,24 @@ document.addEventListener('alpine:init', function() {\n\
                     <span class=\"font-mono text-xs text-base-content/50\" x-text=\"g.rows.length\"></span>\n\
                   </div>\n\
                   <template x-for=\"r in g.rows\" :key=\"r.key\">\n\
-                    <button type=\"button\" class=\"w-full flex items-center gap-2 px-2 py-0.5 text-left min-w-0\"\n\
+\n\
+\n\
+                    <a :href=\"r.appHref\" class=\"w-full flex items-center gap-2 px-2 py-0.5 max-sm:py-1.5 text-left min-w-0\"\n\
                             :class=\"sel === r.key ? 'bg-primary/10 text-primary' : 'hover:bg-base-200'\"\n\
-                            :data-key=\"r.key\" @click=\"select(r.key)\" data-part=\"item\">\n\
+                            :data-key=\"r.key\" @click=\"pick($event, r.key)\" data-part=\"item\">\n\
                       <i class=\"ph shrink-0\" :class=\"r.undeclared ? 'ph-file-dashed text-base-content/40' : r.icon + ' text-base-content/50'\"></i>\n\
                       <span class=\"truncate\" :class=\"r.undeclared && 'font-mono text-sm text-base-content/60'\" x-text=\"r.title\"></span>\n\
-                      <span x-show=\"!r.undeclared\" class=\"ml-auto shrink-0 text-xs text-base-content/40\" :class=\"r.kindInferred && 'italic'\"\n\
-                            :data-title-tip=\"r.kindInferred ? 'Inferred; the page declares no kind' : 'Declared in the manifest'\" x-text=\"kindOf(r)\"></span>\n\
-                    </button>\n\
+\n\
+                      <i x-show=\"!r.undeclared\" class=\"ml-auto shrink-0\" :class=\"(r.kindInferred ? 'ph ' : 'ph-fill ') + kindMark(r).i + ' text-base-content/60'\"\n\
+                         :data-title-tip=\"kindSaid(r)\" :aria-label=\"kindSaid(r)\" data-kind-mark></i>\n\
+                    </a>\n\
                   </template>\n\
                 </div>\n\
               </template>\n\
               <div data-shown=\"empty\" x-show=\"!shownGroups.length\" class=\"p-3 text-base-content/50\">No page matches.</div>\n\
             </div>\n\
 \n\
-            <div class=\"min-h-0 flex flex-col border border-base-300 rounded-box overflow-hidden\" data-part=\"detail\">\n\
+            <div class=\"min-h-0 hidden @3xl:flex flex-col border border-base-300 rounded-box overflow-hidden\" data-part=\"detail\">\n\
               <template x-if=\"current\">\n\
                 <div class=\"flex flex-col h-full min-h-0\">\n\
                   <div class=\"px-3 py-2 border-b border-base-300 flex flex-wrap items-baseline gap-x-3 gap-y-0.5\">\n\
@@ -69900,16 +69954,14 @@ document.addEventListener('alpine:init', function() {\n\
                       <i class=\"ph text-base-content/60\" :class=\"current.undeclared ? 'ph-file-dashed' : current.icon\"></i>\n\
                       <span x-text=\"current.title\"></span>\n\
                     </span>\n\
-                    <span x-show=\"!current.undeclared\" class=\"badge badge-sm badge-ghost gap-1\" :class=\"current.kindInferred && 'italic'\" data-at=\"content-kind\"\n\
-                          :data-title-tip=\"current.kindInferred ? 'Inferred; the page declares no kind (pages[].kind)' : 'Declared in the manifest (pages[].kind)'\"\n\
-                          x-text=\"kindOf(current) + (current.kindInferred ? ', inferred' : '')\"></span>\n\
+                    <span x-show=\"!current.undeclared\" class=\"badge badge-sm badge-ghost gap-1\" data-at=\"content-kind\" :data-title-tip=\"kindSaid(current)\">\n\
+                      <i :class=\"(current.kindInferred ? 'ph ' : 'ph-fill ') + kindMark(current).i\"></i><span x-text=\"kindMark(current).n\"></span></span>\n\
                     <a :href=\"current.sourceUrl\" target=\"_blank\" rel=\"noopener\"\n\
                        class=\"font-mono text-xs text-base-content/50 hover:text-primary truncate\"\n\
                        x-text=\"current.repo + ':' + current.path\"></a>\n\
                     <div class=\"grow\"></div>\n\
                     <a :href=\"current.appHref\" class=\"btn btn-xs btn-primary font-normal\"><i class=\"ph ph-app-window\"></i>Open in app</a>\n\
-                    <a :href=\"current.ownUrl\" target=\"_blank\" rel=\"noopener\" class=\"btn btn-xs btn-ghost border-base-300 font-normal\"><i class=\"ph ph-arrow-square-out\"></i>Own address</a>\n\
-                    <p x-show=\"current.note\" class=\"hidden @3xl:block basis-full text-sm text-base-content/70\" x-text=\"current.note\"></p>\n\
+                    <a :href=\"current.ownUrl\" target=\"_blank\" rel=\"noopener\" class=\"btn btn-xs btn-ghost border-base-300 font-normal\"><i class=\"ph ph-arrow-square-out\"></i>New tab</a>\n\
                   </div>\n\
 \n\
 \n\
@@ -70084,6 +70136,14 @@ document.addEventListener('alpine:init', function() {\n\
       get undeclaredTotal(){ return Object.values(this.undeclared).reduce((n, l) => n + l.length, 0); },\n\
 \n\
       select(key){ this.sel = key; },\n\
+ \n\
+\n\
+      pick(ev, key){\n\
+        const pane = this.$root.querySelector('[data-part=\"detail\"]');\n\
+        if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || getComputedStyle(pane).display === 'none') return;\n\
+        ev.preventDefault();\n\
+        this.select(key);\n\
+      },\n\
 \n\
  \n\
       step(d){\n\
@@ -78016,7 +78076,7 @@ const ViewRegistry = {\n\
  \n\
         target.__jsonTree = window.JsonExplorer.mount(target, {\n\
           data: parsed, name: (f.name || 'document.json').split('/').pop(), fill: true,\n\
-          views: ['tree', 'schema', 'table'],\n\
+          views: ['tree', 'schema', 'table'], stored: !!host?.opts?.stored,\n\
         });\n\
       }\n\
     },\n\
@@ -92259,7 +92319,7 @@ return (async () => {\n\
  \n\
 \n\
  \n\
- \n\
+\n\
  \n\
 \n\
 \n\
@@ -92377,8 +92437,8 @@ return (async () => {\n\
 \n\
 \n\
   function groups(data) {\n\
-    const n = {};\n\
-    for (const f of shown(data)) n[data.groups[f.g]] = (n[data.groups[f.g]] ?? 0) + 1;\n\
+    const n = {}, k = data.frames.length - 1;\n\
+    for (const f of shown(data)) if (f.w[k] > 0) n[data.groups[f.g]] = (n[data.groups[f.g]] ?? 0) + 1;\n\
     return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);\n\
   }\n\
 \n\
@@ -92396,6 +92456,8 @@ return (async () => {\n\
     const peak = data.peak || { w: 100 }, most = peak.cap || peak.w, max = Math.max(12, Math.sqrt(W * H) / 14);\n\
     return w => Math.max(2, max * Math.sqrt(Math.min(w, most) / most));\n\
   }\n\
+\n\
+ \n\
 \n\
 \n\
  \n\
@@ -92426,9 +92488,10 @@ return (async () => {\n\
     const size = radius(W, H, data), rMax = size(Infinity);\n\
 \n\
 \n\
-    const band = Math.max(36, Math.min(2 * rMax, (H - P.t - P.b) * 0.25)), zero = H - P.b - band / 2;\n\
-    const up = v => H - P.b - band - inset - (Math.log1p(v) - Math.LN2) / Math.max(Math.log1p(peak.o) - Math.LN2, 1e-9) * (H - P.t - P.b - band - 2 * inset);\n\
-    const ly = v => v <= 0 ? zero : v < 1 ? zero + (up(1) - zero) * v : up(v);\n\
+    const words = s.up === 'words', most = words ? peak.w : peak.o;\n\
+    const band = words ? 0 : Math.max(36, Math.min(2 * rMax, (H - P.t - P.b) * 0.25)), zero = H - P.b - band / 2;\n\
+    const up = v => H - P.b - band - inset - (Math.log1p(v) - Math.LN2) / Math.max(Math.log1p(most) - Math.LN2, 1e-9) * (H - P.t - P.b - band - 2 * inset);\n\
+    const ly = v => words ? up(Math.max(1, v)) : v <= 0 ? zero : v < 1 ? zero + (up(1) - zero) * v : up(v);\n\
     const label = data.frames[Math.round(s.t)] ?? '';\n\
 \n\
  \n\
@@ -92441,13 +92504,13 @@ return (async () => {\n\
 \n\
 \n\
     const here = shown(data).map(f => ({ f, w: at(f.w, s.t) })).filter(q => q.w != null && s.t >= q.f.born - 0.5)\n\
-      .map(q => ({ ...q, e: at(q.f.ec, s.t), o: at(q.f.o, s.t) }));\n\
+      .map(q => ({ ...q, e: at(q.f.ec, s.t), o: words ? q.w : at(q.f.o, s.t) }));\n\
  \n\
  \n\
 \n\
     const ticks = (k) => {\n\
       const top = Math.round(Math.max(1, ...here.map(q => q[k])));\n\
-      return [...new Set([...[0, 1, 3, 10, 30, 100, 300, 1000, 3000].filter(v => v <= peak[k] && (v <= top / 1.5 || v >= top * 1.5)), top])];\n\
+      return [...new Set([...[0, 1, 3, 10, 30, 100, 300, 1000, 3000, 10000, 30000, 100000].filter(v => (v || !words || k === 'e') && v <= (k === 'o' ? most : peak[k]) && (v <= top / 1.5 || v >= top * 1.5)), top])];\n\
     };\n\
     const yt = ticks('o').map(v => [v, Math.round(ly(v)) + 0.5]), xt = ticks('e').map(v => [v, Math.round(lx(v)) + 0.5]);\n\
     c.fillStyle = col.grid; c.globalAlpha = 0.5; c.fillRect(P.l, H - P.b - band, W - P.l - P.r, band); c.globalAlpha = 1;\n\
@@ -92482,7 +92545,7 @@ return (async () => {\n\
       let started = false;\n\
       for (let k = 0; k <= Math.round(s.t); k++) {\n\
         if (f.w[k] == null) continue;\n\
-        const x = lx(f.ec[k]), y = ly(f.o[k]);\n\
+        const x = lx(f.ec[k]), y = ly(words ? f.w[k] : f.o[k]);\n\
         started ? c.lineTo(x, y) : (c.moveTo(x, y), started = true);\n\
       }\n\
       const sl = slot(f);\n\
@@ -92517,9 +92580,13 @@ return (async () => {\n\
       c.globalAlpha = 0.45;\n\
       c.textAlign = 'right';\n\
       c.fillText(TITLES.x + ' →', W - P.r, H - P.b + 18);\n\
-      c.save(); c.translate(11, P.t + 2); c.rotate(-Math.PI / 2); c.textAlign = 'right';\n\
-      c.fillText(TITLES.y + ' ↑', 0, 0);\n\
-      c.restore();\n\
+\n\
+      if (words) { c.textAlign = 'left'; c.fillText(TITLES.size + ' ↑', 0, P.t - 20); }\n\
+      else {\n\
+        c.save(); c.translate(11, P.t + 2); c.rotate(-Math.PI / 2); c.textAlign = 'right';\n\
+        c.fillText(TITLES.y + ' ↑', 0, 0);\n\
+        c.restore();\n\
+      }\n\
     }\n\
     c.globalAlpha = 1;\n\
 \n\
@@ -122113,6 +122180,11 @@ window.FabTuck = {\n\
  \n\
 \n\
 \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
  \n\
 (function () {\n\
   const { h } = window;\n\
@@ -122121,6 +122193,9 @@ window.FabTuck = {\n\
 \n\
   const ISO_DATE_RE = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})$/;\n\
 \n\
+\n\
+  const dateOf = (v) => (Number.isInteger(v) && v > 1e12 && v < 4.1e12\n\
+    ? new Date(v).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');\n\
 \n\
   const agoOf = (s) => (ISO_DATE_RE.test(s) && Date.parse(s) <= Date.now() ? window.GH.ago(s) : '');\n\
 \n\
@@ -122223,7 +122298,9 @@ window.FabTuck = {\n\
 \n\
       const offered = Array.isArray(options.views) && options.views.length\n\
         ? options.views : ['tree', 'schema', 'table', 'raw'];\n\
-      const schemaInPanel = docked && offered.includes('tree') && options.schemaPanel !== false;\n\
+      const lone = !!options.stored && (!(rawData && typeof rawData === 'object' && Object.values(rawData).some(v => v && typeof v === 'object'))\n\
+        || (container.clientWidth > 0 && container.clientWidth < 560));\n\
+      const schemaInPanel = docked && offered.includes('tree') && options.schemaPanel !== false && !lone;\n\
       let currentView = offered.includes(options.mode) ? options.mode : offered[0];\n\
       if (schemaInPanel && currentView === 'schema') currentView = 'tree';\n\
       let focusedPath = Array.isArray(options.chunk) ? [...options.chunk] : [];\n\
@@ -122441,7 +122518,7 @@ window.FabTuck = {\n\
       },\n\
         h('div', { class: 'flex min-w-0 items-center gap-1' }, inLabel, inPath, copyPath, h('span', { class: 'ml-auto' }), modeSwitch, clearBtn),\n\
         panelBox, inWhat);\n\
-      const handle = h('div', { class: 'hidden h-1.5 shrink-0 self-stretch' });\n\
+      const handle = h('div', { class: 'h-1.5 shrink-0 self-stretch', style: 'display:none' });\n\
       let splitPct = 40;\n\
       try { const n = Number(localStorage.getItem('json-explorer:panel')); if (n >= 15 && n <= 85) splitPct = n; } catch {}\n\
       const applySplit = () => { if (docked) footer.style.height = splitPct + '%'; };\n\
@@ -122544,7 +122621,9 @@ window.FabTuck = {\n\
  \n\
  \n\
         if (isColl(val)) return h('span', { class: 'min-w-0 flex-1 font-sans text-xs leading-5 text-base-content/45' }, describe(val));\n\
-        return h('span', { class: 'min-w-0 flex-1 tabular-nums' }, String(val));\n\
+        const date = options.stored && dateOf(val);\n\
+        return h('span', { class: 'min-w-0 flex-1 tabular-nums' }, String(val),\n\
+          date && h('span', { class: 'ml-2 font-sans text-base-content/70' }, date));\n\
       };\n\
 \n\
  \n\
@@ -122591,14 +122670,14 @@ window.FabTuck = {\n\
         if (typeof v === 'string' && /^https?:\\/\\/\\S+$/i.test(v)) {\n\
           return h('a', { href: v, target: '_blank', rel: 'noopener', class: 'link block px-2.5 py-1.5 text-sm [overflow-wrap:anywhere]' }, v);\n\
         }\n\
-        const ago = typeof v === 'string' && agoOf(v);\n\
+        const ago = typeof v === 'string' ? agoOf(v) : options.stored && dateOf(v);\n\
         return h('div', { class: 'whitespace-pre-wrap px-2.5 py-1.5 [overflow-wrap:anywhere] text-sm leading-6' + (typeof v === 'string' ? '' : ' tabular-nums') },\n\
           v === null ? 'null' : String(v),\n\
           ago && h('span', { class: 'ml-2 text-xs text-base-content/45' }, ago));\n\
       };\n\
  \n\
       const panelTarget = () => selected\n\
-        || (docked ? { path: focusedPath, pk: null, val: getChunkData(focusedPath) } : null);\n\
+        || (docked && !lone ? { path: focusedPath, pk: null, val: getChunkData(focusedPath) } : null);\n\
       let shown = null, shownMode = null;\n\
  \n\
 \n\
@@ -122615,10 +122694,10 @@ window.FabTuck = {\n\
         const on = !!t && t.val !== undefined;\n\
         footer.classList.toggle('hidden', !on);\n\
         footer.classList.toggle('flex', on);\n\
-        handle.classList.toggle('hidden', !(on && split));\n\
+        handle.style.display = on && split ? '' : 'none';\n\
         if (!on) { shown = null; return; }\n\
-        inPath.textContent = copyPathOf(t.path) || name;\n\
-        inLabel.textContent = t.path.length ? 'path' : 'file';\n\
+        inPath.textContent = copyPathOf(t.path) || (options.stored ? '' : name);\n\
+        inLabel.textContent = t.path.length ? 'path' : options.stored ? '' : 'file';\n\
         if (t.path.length) {\n\
           inLabel.setAttribute('data-title-tip-lead', `${window.plural(t.path.length, 'step')} from the top of ${name}`);\n\
           inLabel.setAttribute('data-title-tip', pathSteps(t.path).join('\\n'));\n\
@@ -122790,7 +122869,7 @@ window.FabTuck = {\n\
               h('td', { class: 'font-mono' }, e.key),\n\
               h('td', { class: 'font-mono text-base-content/60' }, e.type),\n\
               h('td', { class: 'text-right tabular-nums text-base-content/70' }, e.count != null ? e.count.toLocaleString() : ''),\n\
-              h('td', { class: 'text-right tabular-nums text-base-content/70' }, fmtBytes(bytesOf(e.value)))));\n\
+              options.stored ? null : h('td', { class: 'text-right tabular-nums text-base-content/70' }, fmtBytes(bytesOf(e.value)))));\n\
           }\n\
  \n\
 \n\
@@ -122801,13 +122880,13 @@ window.FabTuck = {\n\
             h('table', { class: 'table table-sm' },\n\
               h('thead', {}, h('tr', { class: 'text-base-content/55' },\n\
                 h('th', {}, 'Field'), h('th', {}, 'Type'),\n\
-                h('th', { class: 'text-right' }, 'Items'), h('th', { class: 'text-right' }, 'Size'))),\n\
+                h('th', { class: 'text-right' }, 'Items'), options.stored ? null : h('th', { class: 'text-right' }, 'Size'))),\n\
               tbody,\n\
               h('tfoot', { 'data-schema-total': '' }, h('tr', { class: 'font-normal text-base-content/55' },\n\
                 h('td', {}, 'All'),\n\
                 h('td', { class: 'font-mono' }, `depth ${p.maxDepth}`),\n\
                 h('td', { class: 'text-right tabular-nums' }, `${p.nodeCount.toLocaleString()} nodes`),\n\
-                h('td', { class: 'text-right tabular-nums' }, fmtBytes(bytesOf(val))))))));\n\
+                options.stored ? null : h('td', { class: 'text-right tabular-nums' }, fmtBytes(bytesOf(val))))))));\n\
         }\n\
 \n\
         const recordArrays = p.collections.filter(c => c.isRecordArray);\n\
@@ -169159,7 +169238,7 @@ window.StageTransform = {\n\
 \n\
  \n\
 \n\
- \n\
+\n\
 \n\
  \n\
  \n\
@@ -169444,7 +169523,9 @@ window.StageTransform = {\n\
       dataStage.append(mainRow, pivotSplit, pivotPane);\n\
 \n\
       let tabulatorInstance = null;\n\
-      let headerFiltersVisible = true;\n\
+ \n\
+ \n\
+      let headerFiltersVisible = !(rows.length < (opts.filtersFrom || 0) && !opts.filter?.find);\n\
       const emptyColNames = profile.columns.filter(c => c.type === 'empty').map(c => c.name);\n\
  \n\
  \n\
@@ -169462,8 +169543,8 @@ window.StageTransform = {\n\
 \n\
 \n\
             columns: (columns || profile.columns.map(c => ({ field: c.name, title: c.title }))).map(c => ({\n\
-              ...c, title: esc(c.title ?? c.field), ...(rows.some(r => r?.[c.field] && typeof r[c.field] === 'object') && { sorter: 'string' }),\n\
-              headerFilter: 'input', headerFilterPlaceholder: 'Filter...', headerFilterFunc: headerMatch(c.field),\n\
+              ...(headerFiltersVisible && { minWidth: 68 }), ...c, title: esc(c.title ?? c.field), ...(rows.some(r => r?.[c.field] && typeof r[c.field] === 'object') && { sorter: 'string' }),\n\
+              headerFilter: 'input', headerFilterPlaceholder: 'Filter', headerFilterFunc: headerMatch(c.field),\n\
             })),\n\
             nestedFieldSeparator: false,\n\
             ...(opts.filter?.col && opts.filter?.find ? {\n\
@@ -169484,6 +169565,7 @@ window.StageTransform = {\n\
             : new Tabulator(tableTarget, config);\n\
           tableTarget.__tabulator = tabulatorInstance;\n\
           tableTarget.tabulator = tabulatorInstance;\n\
+          if (!headerFiltersVisible) tabulatorInstance.on?.('tableBuilt', () => setHeaderFilters(headerFiltersVisible));\n\
         } catch (e) {\n\
           tableTarget.innerHTML = `<div class=\"p-4 text-error font-mono text-xs\">Error building table: ${esc(e.message)}</div>`;\n\
         }\n\
