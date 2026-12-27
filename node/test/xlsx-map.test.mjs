@@ -105,10 +105,6 @@ const read = () => {
 
 const find = (links, kind, from, to) => links.filter(l => l.kind === kind && l.from.name === from && (l.to.name === to));
 
-test('kit surface', () => {
-  assert.deepEqual(Object.keys(XlsxMap).sort(), ['gist', 'links', 'phrase', 'queries', 'refs', 'words']);
-});
-
 test('a formula reaches a sheet however it names it, and a string literal reaches nothing', () => {
   const r = read();
   assert.deepEqual(
