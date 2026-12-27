@@ -22,7 +22,7 @@
 # is what keeps the claim layer worth reading.
 #
 # Portable: python3, stdlib only, no network. What it tells a session to do is in
-# in-flight-strings.csv beside it, read through ../hooks/hook_strings.py.
+# in-flight-strings.csv beside it, read through ../hooks/strings_file.py.
 # Canonical source: mehrlander/web-tools at skills/in-flight/in-flight.py
 # (ships inside the `portable` plugin, beside the `in-flight` skill that drives it)
 #
@@ -59,7 +59,7 @@ from datetime import date
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'hooks'))
 try:
-    from hook_strings import beside  # noqa: E402
+    from strings_file import beside  # noqa: E402
 except ImportError:
     # Fetched alone, by a session without the plugin.
     def beside(_):

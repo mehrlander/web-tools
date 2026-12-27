@@ -37,7 +37,7 @@ OPT_OUT = 'stat-card-ok'
 EXTENSIONS = _rc.EXTENSIONS
 SKIP_DIRS = _rc.SKIP_DIRS
 
-hook_strings = _rc.hook_strings
+strings_file = _rc.strings_file
 
 
 def scan_text(text, path):
@@ -49,7 +49,7 @@ def scan_text(text, path):
             continue
         for run in _rc._class_runs(line):
             for m in STAT.finditer(run):
-                out.append((path, i, m.group(1), hook_strings.refusal("hook-strings.csv", "stat_card", cls=m.group(1))))
+                out.append((path, i, m.group(1), strings_file.refusal("hook-strings.csv", "stat_card", cls=m.group(1))))
     return out
 
 

@@ -109,9 +109,9 @@ HERE = Path(__file__).resolve().parent
 # What this tells a session to do is in doc-hold-strings.csv beside it. A rule a
 # draft breaks, what a command takes and what was done are said here.
 sys.path.append(str(HERE.parent / "hooks"))
-import hook_strings  # noqa: E402
+import strings_file  # noqa: E402
 
-wording = hook_strings.beside(__file__)
+wording = strings_file.beside(__file__)
 
 
 def refusal(key, /, **blanks):

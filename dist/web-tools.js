@@ -82021,6 +82021,13 @@ if (window.Alpine?.directive) registerViewer();\n\
 else document.addEventListener('alpine:init', registerViewer);\n\
 ",
   "lib/alpineComponents/waiting.js": "document.addEventListener('alpine:init', function() {\n\
+ \n\
+  const wording = (key, blanks) => ({\n\
+    call_adjust_go: \"then **go**: make the change and carry on\",\n\
+    call_adjust_return: \"then **come back**: draft the change and file a new call before acting\",\n\
+  })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+ \n\
+\n\
   Alpine.data('waiting', function(opts = {}) {\n\
  \n\
 \n\
@@ -83922,7 +83929,7 @@ ${CARD}\n\
           if (adj && !note) throw new Error('say what should change');\n\
           const entry = { answer: opt, ...(adj ? { then } : {}), note, at: new Date().toISOString() };\n\
           const body = '**User call: ' + c.question + '**\\n\\nAnswer: **' + opt + '**'\n\
-            + (adj ? then === 'go' ? ', then **go**: make the change and carry on' : ', then **come back**: draft the change and file a new call before acting'\n\
+            + (adj ? ', ' + (then === 'go' ? wording('call_adjust_go') : wording('call_adjust_return'))\n\
               : opt === 'Take' ? ', the recommendation: ' + c.recommend : '')\n\
             + (note ? '\\n\\n> ' + note : '') + '\\n\\n_' + (c.id || '') + ', sent from the Waiting view._';\n\
           await asJob('answer', () => A.postAnswer({ repo: c._repo, ref: c._ref || 'main', path: A.logPath(c, c._path), entry,\n\
@@ -95050,6 +95057,13 @@ return (async () => {\n\
 \n\
  \n\
 (() => {\n\
+ \n\
+  const wording = (key, blanks) => ({\n\
+    call_patch: \"Recorded with the confirmed edits as a patch, for a session to apply.\",\n\
+    call_patch_out: \"Recorded with the discarded edits as a patch that takes them back out, for a session to apply.\",\n\
+  })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+ \n\
+\n\
   const WHERE = 'kits/call-answer.js';\n\
   const ORDER = ['confirmed', 'amended', 'discarded', 'open', 'applied', 'stale', 'ambiguous', 'overlap'];\n\
 \n\
@@ -95162,7 +95176,7 @@ return (async () => {\n\
 \n\
   const comment = (call, e, from) => '**User call: ' + call.question + '**\\n\\nAnswer: **' + e.answer + '**'\n\
     + (e.commit ? '\\n\\nCommitted: ' + e.commit : '')\n\
-    + (e.patch ? '\\n\\nRecorded with ' + (e.base ? 'the discarded edits as a patch that takes them back out' : 'the confirmed edits as a patch') + ', for a session to apply.' : '')\n\
+    + (e.patch ? '\\n\\n' + (e.base ? wording('call_patch_out') : wording('call_patch')) : '')\n\
     + (e.note ? '\\n\\n> ' + e.note : '')\n\
     + '\\n\\n_' + (call.id || '') + ', answered in ' + from + '._';\n\
 \n\
@@ -95396,8 +95410,8 @@ return (async () => {\n\
   async function sameWording(where, token, c) {\n\
     const now = JSON.parse((await new window.GH({ token, repo: where.repo, ref: where.ref || 'main' }).get(where.path, window.GH.FRESH)).text);\n\
     const doc = c.proposition ? now.documents?.[c.proposition.document - 1] : now;\n\
-    const wording = (r) => JSON.stringify([(r?.edits || []).map((e) => [e.item, e.from, e.to]), r?.content || '']);\n\
-    if (wording(doc) !== wording(c) || (c.proposition && doc.draft !== c.proposition.draft)) throw new Error('its wording has changed since this page read it. Read the held documents again');\n\
+    const words = (r) => JSON.stringify([(r?.edits || []).map((e) => [e.item, e.from, e.to]), r?.content || '']);\n\
+    if (words(doc) !== words(c) || (c.proposition && doc.draft !== c.proposition.draft)) throw new Error('its wording has changed since this page read it. Read the held documents again');\n\
   }\n\
 \n\
  \n\
@@ -101222,6 +101236,13 @@ return (async () => {\n\
  \n\
 \n\
 (() => {\n\
+ \n\
+  const wording = (key, blanks) => ({\n\
+    dictate_changes: \"Here are changes and notes on `{path}` in {repo}{branch}, made against blob {blob}.\",\n\
+    dictate_apply: \"A change marked accepted is one the reader confirmed. Apply the accepted changes on a new branch, weigh the others, act on the notes where they ask for something, and open a PR for anything you change.\",\n\
+  })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+ \n\
+\n\
   const CTX = 32;\n\
   const KIND = 'dictate/1';\n\
   const ALPHA = '0123456789abcdefghijklmnopqrstuvwxyz';\n\
@@ -101492,10 +101513,8 @@ return (async () => {\n\
 \n\
   const prompt = (rec) => {\n\
     const t = rec.target || {};\n\
-    return 'Here are changes and notes on `' + t.path + '` in ' + t.repository + (t.ref ? ' (branch ' + t.ref + ')' : '')\n\
-      + ', made against blob ' + String(t.blob || '').slice(0, 7) + '. A change marked accepted is one the reader confirmed.'\n\
-      + ' Apply the accepted changes on a new branch, weigh the others, act on the notes where they ask for something,'\n\
-      + ' and open a PR for anything you change.\\n\\n' + markdown(rec);\n\
+    return wording('dictate_changes', { path: t.path, repo: t.repository, branch: t.ref ? ' (branch ' + t.ref + ')' : '', blob: String(t.blob || '').slice(0, 7) })\n\
+      + ' ' + wording('dictate_apply') + '\\n\\n' + markdown(rec);\n\
   };\n\
 \n\
   window.DictateRecord = { KIND, newId, stamp, quote, make, place, refresh, rebase, refind, build, markdown, prompt };\n\
@@ -126449,15 +126468,24 @@ window.FabStage = {\n\
  \n\
 \n\
 \n\
+ \n\
+const wording = (key, blanks) => ({\n\
+  page_reinterpret: \"This is a working page plus the modules it loads. Propose a different concept for it: a reinterpretation, not a refactor. What is this page really for, and what would a better answer to that look like?\",\n\
+  page_focus: \"Pick the single weakest part of this page and go deep on just that. Ignore everything else. Say what is wrong and show a concrete alternative.\",\n\
+  page_fresh_eyes: \"You have never seen this codebase. Read this page and tell me what confused you, in the order it confused you.\",\n\
+  page_cut: \"What could be removed from this page without losing anything a user relies on? Be specific and name the lines.\",\n\
+})[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+ \n\
+\n\
 \n\
  \n\
  \n\
  \n\
 const BRIEF_PROMPTS = [\n\
-  { label: 'Reinterpret', ask: 'This is a working page plus the modules it loads. Propose a different concept for it: a reinterpretation, not a refactor. What is this page really for, and what would a better answer to that look like?' },\n\
-  { label: 'Focus one piece', ask: 'Pick the single weakest part of this page and go deep on just that. Ignore everything else. Say what is wrong and show a concrete alternative.' },\n\
-  { label: 'Fresh eyes', ask: 'You have never seen this codebase. Read this page and tell me what confused you, in the order it confused you.' },\n\
-  { label: 'Cut it down', ask: 'What could be removed from this page without losing anything a user relies on? Be specific and name the lines.' },\n\
+  { label: 'Reinterpret', ask: wording('page_reinterpret') },\n\
+  { label: 'Focus one piece', ask: wording('page_focus') },\n\
+  { label: 'Fresh eyes', ask: wording('page_fresh_eyes') },\n\
+  { label: 'Cut it down', ask: wording('page_cut') },\n\
 ];\n\
  \n\
 \n\
@@ -138716,6 +138744,12 @@ window.FabTuck = {\n\
 (() => {\n\
   if (window.Look && window.Look.start) return;\n\
 \n\
+ \n\
+  const wording = (key, blanks) => ({\n\
+    walkthrough_failed: \"A walkthrough step failed and needs fixing: the walkthrough could not show its target.\",\n\
+  })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+ \n\
+\n\
   const KEYS = ['show', 'tap', 'walkthrough', 'steps', 'intro', 'look'];\n\
   const MAX_STEPS = 50;\n\
   const MAX_SAY = 500;\n\
@@ -139571,7 +139605,7 @@ window.FabTuck = {\n\
     const waited = r.sought ? (((r.missed || Date.now()) - r.sought) / 1000).toFixed(1) : '?';\n\
     const since = r.missed ? ((Date.now() - r.missed) / 1000).toFixed(1) : '0';\n\
     return [\n\
-      'A walkthrough step failed and needs fixing: the walkthrough could not show its target.',\n\
+      wording('walkthrough_failed'),\n\
       `Why: ${missOf(r)}`,\n\
       `Walkthrough: ${r.look ? 'look=' + r.look : 'steps carried in the link'}`,\n\
       `Step: ${r.i + 1} of ${n}`,\n\
@@ -143701,6 +143735,12 @@ window.FabTuck = {\n\
 (() => {\n\
   if (window.mdDiff) return;\n\
 \n\
+ \n\
+  const wording = (key, blanks) => ({\n\
+    patch_reply: \"To propose another version, send this block back with its + lines rewritten.\",\n\
+  })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+ \n\
+\n\
   const DIFF_JS = 'https://cdn.jsdelivr.net/npm/diff@5.2.0/dist/diff.min.js';\n\
   const ABSORB = 4;\n\
 \n\
@@ -144450,7 +144490,7 @@ window.FabTuck = {\n\
       ...lines(chg.new || '', '+'),\n\
       '```',\n\
       '',\n\
-      'To propose another version, send this block back with its + lines rewritten.',\n\
+      wording('patch_reply'),\n\
     ].join('\\n');\n\
   }\n\
  \n\
@@ -148000,6 +148040,12 @@ window.FabTuck = {\n\
 (() => {\n\
   if (window.mdEdit) return;\n\
 \n\
+ \n\
+  const wording = (key, blanks) => ({\n\
+    section_review: \"Review this edit to the section named below. Does the new text read better, stay consistent with the rest of the document, and keep every fact? Point to specific lines.\",\n\
+  })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+ \n\
+\n\
   const ghRef = typeof gh !== 'undefined' ? gh : (window.gh || null);\n\
  \n\
   const needStore = () => (window.GH && window.GH.prototype.save) ? Promise.resolve()\n\
@@ -148197,9 +148243,7 @@ window.FabTuck = {\n\
 \n\
  \n\
 \n\
-  const REVIEW = 'Review this edit to the section named below. Does the new text read '\n\
-               + 'better, stay consistent with the rest of the document, and keep every '\n\
-               + 'fact? Point to specific lines.';\n\
+  const REVIEW = wording('section_review');\n\
 \n\
   function fenceFor(text) {\n\
     const runs = String(text ?? '').match(/`{3,}/g) || [];\n\
@@ -150491,6 +150535,12 @@ window.FabTuck = {\n\
 (() => {\n\
   if (window.mdTrack) return;\n\
 \n\
+ \n\
+  const wording = (key, blanks) => ({\n\
+    ticket_edit: \"Apply this edit to `{path}`{where}. The owner typed it over the rendered document in the Web Tools viewer, as tracked changes.\",\n\
+  })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+ \n\
+\n\
   const SKIP = '[data-annotate-ui], [data-md-track-ui], .md-fence-lang, button, [aria-hidden=\"true\"]';\n\
   const OLD = 'del, [data-md-redline=\"removed\"], [data-md-redline-row=\"removed\"]';\n\
   const REGISTRY = 'mehrlander/web-tools-private';\n\
@@ -150553,10 +150603,9 @@ window.FabTuck = {\n\
 \n\
   const prompt = (file, patch, note) => {\n\
     const f = file || {};\n\
-    return 'Apply this edit to `' + (f.path || 'the document') + '`' + (f.repo ? ' in ' + f.repo : '')\n\
+    return wording('ticket_edit', { path: f.path || 'the document', where: (f.repo ? ' in ' + f.repo : '')\n\
       + (f.ref ? ' (branch ' + f.ref + ')' : '')\n\
-      + (f.sha ? ', made against blob ' + String(f.sha).slice(0, 7) : '') + '. '\n\
-      + 'The owner typed it over the rendered document in the Web Tools viewer, as tracked changes.'\n\
+      + (f.sha ? ', made against blob ' + String(f.sha).slice(0, 7) : '') })\n\
       + (String(note || '').trim() ? '\\n\\nThe owner adds: ' + String(note).trim() : '')\n\
       + '\\n\\n```diff\\n' + patch + '\\n```';\n\
   };\n\
@@ -161697,6 +161746,18 @@ window.ProgramSearch = {\n\
 \n\
  \n\
  \n\
+\n\
+ \n\
+const wording = (key, blanks) => ({\n\
+  talk_invite: \"Read the talk page of the {program} program and reply where a reply is due.\",\n\
+  talk_invite_charter: \"Charter: {charter}. Read it first, then each thread with `python3 note.py show {charter}` (skills/notes).\",\n\
+  talk_invite_none_open: \"Every thread has a reply; read the newest ones for anything left open.\",\n\
+  talk_invite_reply: \"Reply with `python3 note.py reply <id> \\\"<text>\\\" --author invited:claude:<short>` where you can add a fact from the repositories, a correction, or a question whose answer would settle the thread. Pass over notes you would only agree with.\",\n\
+  talk_invite_end: \"End with a list of the threads you answered and the ones you passed over, each with a reason.\",\n\
+  talk_inquiry: \"/portable:inquiries open an inquiry with program: {name} from the talk thread {thread} on the {program} program's charter ({charter}). The thread opens: \\\"{opening}\\\". Read it with `python3 note.py show note:{thread}` and link the note in the inquiry.\",\n\
+})[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+ \n\
+\n\
 window.ProgramTalk = {\n\
   seats() {\n\
 \n\
@@ -161838,19 +161899,18 @@ window.ProgramTalk = {\n\
         const open = this.notesOf(p).rows.filter(t => !t.count);\n\
         const lines = open.map(t => '- ' + t.id + (this.sectionOf(p, t) ? ' (§ ' + this.sectionOf(p, t) + ')' : '') + ', '\n\
           + t.author + ', ' + t.day + ': ' + (window.Notes?.title ? window.Notes.title(t.text) : t.text.split('\\n')[0].slice(0, 90)));\n\
-        return ['Read the talk page of the ' + (p.label || p.name) + ' program and reply where a reply is due.',\n\
-          'Charter: ' + this.charterAbout(p) + '. Read it first, then each thread with `python3 note.py show ' + this.charterAbout(p) + '` (skills/notes).',\n\
-          open.length ? 'Threads with no reply:\\n' + lines.join('\\n') : 'Every thread has a reply; read the newest ones for anything left open.',\n\
-          'Reply with `python3 note.py reply <id> \"<text>\" --author invited:claude:<short>` where you can add a fact from the repositories, a correction, or a question whose answer would settle the thread. Pass over notes you would only agree with.',\n\
-          'End with a list of the threads you answered and the ones you passed over, each with a reason.'].join('\\n\\n');\n\
+        return [wording('talk_invite', { program: p.label || p.name }),\n\
+          wording('talk_invite_charter', { charter: this.charterAbout(p) }),\n\
+          open.length ? 'Threads with no reply:\\n' + lines.join('\\n') : wording('talk_invite_none_open'),\n\
+          wording('talk_invite_reply'),\n\
+          wording('talk_invite_end')].join('\\n\\n');\n\
       },\n\
       invite(p){ this.copy(this.invitePrompt(p), 'invite'); },\n\
 \n\
 \n\
       makeTask(p, t){\n\
-        this.copy('/portable:inquiries open an inquiry with program: ' + p.name + ' from the talk thread ' + t.id + ' on the ' + (p.label || p.name) + ' program\\'s charter ('\n\
-          + this.charterAbout(p) + (t.fragment ? '#' + t.fragment : '') + '). The thread opens: \"' + t.text.split('\\n')[0].slice(0, 200)\n\
-          + '\". Read it with `python3 note.py show note:' + t.id + '` and link the note in the inquiry.', 'task:' + t.id);\n\
+        this.copy(wording('talk_inquiry', { name: p.name, thread: t.id, program: p.label || p.name,\n\
+          charter: this.charterAbout(p) + (t.fragment ? '#' + t.fragment : ''), opening: t.text.split('\\n')[0].slice(0, 200) }), 'task:' + t.id);\n\
       },\n\
     };\n\
   },\n\
@@ -178451,6 +178511,17 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
 \n\
 \n\
 \n\
+ \n\
+const wording = (key, blanks) => ({\n\
+  edit_tighten: \"Read the edit above without losing any information. Where can this be tightened further? Point to specific sentences or phrases that could be cut, and say what would be lost or gained by cutting them.\",\n\
+  edit_fresh_eyes: \"Read this as someone new to the topic. Where does it lose you, assume too much, or need more context?\",\n\
+  edit_consistency: \"Does the edited version stay consistent with the original in tone, terminology, and claims? Flag anything that drifted.\",\n\
+  edit_facts: \"Check the edit for factual, numerical, or logical errors relative to the original. Call out anything that does not hold up.\",\n\
+  edit_worth: \"Compare the two versions plainly. Does the edit make the document better, or just different? Would you have made this edit?\",\n\
+  edit_critique: \"Give an unprompted, honest critique of this edit. What would you push back on?\",\n\
+})[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+ \n\
+\n\
 \n\
  \n\
  \n\
@@ -178458,12 +178529,12 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
  \n\
  \n\
 const DIFF_PROMPTS = [\n\
-  ['Tighten it', 'Read the edit above without losing any information. Where can this be tightened further? Point to specific sentences or phrases that could be cut, and say what would be lost or gained by cutting them.'],\n\
-  ['Fresh-eyes clarity', 'Read this as someone new to the topic. Where does it lose you, assume too much, or need more context?'],\n\
-  ['Consistency check', 'Does the edited version stay consistent with the original in tone, terminology, and claims? Flag anything that drifted.'],\n\
-  ['Fact and logic check', 'Check the edit for factual, numerical, or logical errors relative to the original. Call out anything that does not hold up.'],\n\
-  ['Was it worth it', 'Compare the two versions plainly. Does the edit make the document better, or just different? Would you have made this edit?'],\n\
-  ['Open critique', 'Give an unprompted, honest critique of this edit. What would you push back on?'],\n\
+  ['Tighten it', wording('edit_tighten')],\n\
+  ['Fresh-eyes clarity', wording('edit_fresh_eyes')],\n\
+  ['Consistency check', wording('edit_consistency')],\n\
+  ['Fact and logic check', wording('edit_facts')],\n\
+  ['Was it worth it', wording('edit_worth')],\n\
+  ['Open critique', wording('edit_critique')],\n\
 ];\n\
 window.StageCompare = {\n\
   members({ asJob }) {\n\
@@ -193238,6 +193309,12 @@ window.StageTransform = {\n\
 \n\
 \n\
 (() => {\n\
+ \n\
+  const wording = (key, blanks) => ({\n\
+    call_review: \"Use the notes skill to leave a signed comment on {call}. Include your recommendation, reasons and any concerns. Please leave the call open and the proposal unchanged.\",\n\
+  })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+ \n\
+\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const DIR = 'user-calls';\n\
   const CLOSED = DIR + '/closed';\n\
@@ -193523,8 +193600,7 @@ window.StageTransform = {\n\
     const at = window.RepoAddress.app({ view: 'calls', tab: 'comment', item: c.id });\n\
     return [...new Set([invitee.to + ', please review ' + (c.name || c.question), c.question, c.brief,\n\
       c.consultation.request, invitee.question, at,\n\
-      'Use the notes skill to leave a signed comment on ' + c._repo + ':' + c._path +\n\
-      '. Include your recommendation, reasons and any concerns. Please leave the call open and the proposal unchanged.'].filter(Boolean))].join('\\n\\n');\n\
+      wording('call_review', { call: c._repo + ':' + c._path })].filter(Boolean))].join('\\n\\n');\n\
   }\n\
 \n\
   async function addInvite(c, to, question) {\n\

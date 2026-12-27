@@ -39,9 +39,9 @@ import time
 from datetime import date
 from pathlib import Path
 
-import hook_strings
+import strings_file
 
-wording = hook_strings.read("hook-strings.csv")
+wording = strings_file.read("hook-strings.csv")
 MAX = 6
 GOAL_CHARS = 240
 NEXT_CHARS = 400

@@ -162,8 +162,8 @@ if delivered or not needing:
 # checkout is present.
 here = os.environ.get("HERE") or ""
 sys.path.insert(0, here)
-import hook_strings
-wording = hook_strings.read("hook-strings.csv")
+import strings_file
+wording = strings_file.read("hook-strings.csv")
 DIRECTIVE = wording("invoke_default")
 
 part = os.environ.get("PART") or ""

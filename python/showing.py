@@ -122,8 +122,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # What this tells a session to do is in showing-strings.csv beside it.
 sys.path.append(str(ROOT / "skills/hooks"))
 try:
-    import hook_strings
-    wording = hook_strings.beside(__file__)
+    import strings_file
+    wording = strings_file.beside(__file__)
 except ImportError:
     # A copy of this script fetched alone has neither the file nor its reader.
     def wording(key, /, **_):

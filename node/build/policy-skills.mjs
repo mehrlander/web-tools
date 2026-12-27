@@ -16,6 +16,7 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { isMain, repoRoot } from '../repo-root.mjs';
+import { behind } from './commit-rules.mjs';
 
 const SOURCE = 'docs/house-policies.md';
 const SKILLS = path.join(repoRoot, 'plugins', 'h', 'skills');
@@ -83,24 +84,21 @@ if (isMain(import.meta.url)) {
     ? readdirSync(SKILLS, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name) : [];
   const extra = have.filter(n => !want.has(n));
   const check = process.argv.includes('--check');
-  const behind = [];
+  const stale = [];
 
   for (const [name, text] of want) {
     const file = path.join(SKILLS, name, 'SKILL.md');
     let current = null;
     try { current = readFileSync(file, 'utf8'); } catch { /* not written yet */ }
     if (current === text) continue;
-    if (check) { behind.push(name); continue; }
+    if (check) { stale.push(name); continue; }
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, text);
   }
 
   if (check) {
-    if (behind.length || extra.length) {
-      console.error('plugins/h/skills is behind ' + SOURCE + ':' +
-        (behind.length ? ' stale ' + behind.join(', ') + ';' : '') +
-        (extra.length ? ' no entry for ' + extra.join(', ') + ';' : '') +
-        "\nrun 'npm run policy-skills' and commit the result");
+    if (stale.length || extra.length) {
+      console.error(behind([...stale, ...extra].map(n => 'plugins/h/skills/' + n)));
       process.exit(1);
     }
     process.exit(0);

@@ -103296,6 +103296,31 @@
 
 ["comment","A label that switches with state (a ternary) names two actions by design.",[],[]]
 ]],
+["node/build/agent-prompts.mjs",[
+["header",[
+"The prompts the app writes for an agent: the rows of",
+"lib/kits/agent-prompts-strings.csv, written into each file that sends them.",
+"",
+"A copy on an iPhone has to reach the clipboard inside the tap, so its words",
+"are in memory before the tap. A kit of their own would put one more request",
+"on every page that loads kits one at a time. So each file holds the rows it",
+"asks for, between marker comments, and they arrive with the file by whichever",
+"route it comes: a pre-build, gh.load, or either at another ref.",
+"",
+"  // <agent-prompts from lib/kits/agent-prompts-strings.csv>",
+"  const wording = (key, blanks) => …",
+"  // </agent-prompts>",
+"",
+"  wording('patch_reply')",
+"  wording('dictate_json', { path, repo })     a blank in braces is filled",
+"",
+"A row is written where the file says wording('<key>', so a key is always",
+"spelled out. The files are the outputs of the agent-prompts rule in",
+"docs/commit-rules.csv. --check compares and writes nothing."
+],["docs/commit-rules.csv"],[]],
+
+["comment","`text`, the file `file`, with its region written from `rows`.",[],[]]
+]],
 ["node/build/bake.mjs",[
 ["header",[
 "Bake a page's gh.load chain inline -> a standalone dist/<page>.html.",
@@ -104024,6 +104049,13 @@
 "Whether writing `out` can change a file the git pathspec `spec` names. A",
 "pattern's * crosses folders, as in a git pathspec. A pattern against an",
 "output folder is compared by its literal start, so *.md reaches any folder."
+],[],[]],
+
+["comment",[
+"What a script's --check says when the generated files `files` are not what",
+"their sources give: the files, the sources and the command that writes them,",
+"the last two from the rules that write the files. `sources` and `command` are",
+"for a file no rule writes, and `note` is what else the script found."
 ],[],[]],
 
 ["comment",[
@@ -123375,6 +123407,8 @@
 "left out: doc-versions watches docs/*.md and versions only listed documents."
 ],["docs/README.md"],[]],
 
+["comment","own way: what each script says of a stale file shows only where a copy of the tree is made stale",[],[]],
+
 ["comment","The hook over a small repository, with node standing in for each generator.",[],[]],
 
 ["comment","Taking main in brings its count, which is no stray; a count of the branch's own still is.",[],[]]
@@ -136609,35 +136643,6 @@
 "the properties registry declares."
 ],[],[]]
 ]],
-["node/test/hook-strings.test.mjs",[
-["header",[
-"The words the hooks and some scripts send a session are the rows of",
-"*-strings.csv: those in skills/hooks for the hooks, and one file beside each",
-"script. hook_strings.py reads them and, in a hook that prints from the shell,",
-"hook_strings.sh. A live hook that informs stays silent where its key is",
-"missing, and a script prints a plain line, so the key is named here; a row",
-"nothing asks for is wording no session can receive. A hook or a script that",
-"refuses must refuse without its words too."
-],[],[]],
-
-["comment","{strings file: the keys the hooks ask it for}",[],[]],
-
-["comment","[key, when, text]",[],[]],
-
-["comment","A payload each refusing hook refuses, and the file and key of its words.",[],[]],
-
-["comment","stat-card-ok: what the guard refuses",[],[]],
-
-["comment",[
-"The scripts with a strings file beside them. Each asks for a key by name, in",
-"wording(\"key\", blank=value) or refusal(\"key\", blank=value)."
-],[],[]],
-
-["comment",[
-"A run of each script that asks for a key: its arguments, its exit code, and",
-"what it prints besides that key's plain line."
-],[],[]]
-]],
 ["node/test/hop-addresses.test.mjs",[
 ["header",[
 "docs/hop-addresses.csv, the addresses node/render/hops.mjs loads headless to",
@@ -146267,8 +146272,8 @@
 ],[],[]],
 
 ["comment",[
-"A hand-kept page whose marked regions a rule writes (node/build/",
-"toss-inline.mjs) is still recent work when it changes."
+"A hand-kept file whose marked regions a rule writes (node/build/",
+"toss-inline.mjs, agent-prompts.mjs) is still recent work when it changes."
 ],[],[]],
 
 ["comment","Read twice, once before its last change: the later reading is the row.",[],[]],
@@ -157066,6 +157071,46 @@
 "A changed file moved to a new name makes git read contents to pair the two,",
 "unless it is told not to look for renames."
 ],[],[]]
+]],
+["node/test/strings-files.test.mjs",[
+["header",[
+"The words the hooks, some scripts and the app send a session are the rows of",
+"*-strings.csv: those in skills/hooks for the hooks, one file beside each",
+"script, and one for the app. strings_file.py reads them and, in a hook that",
+"prints from the shell, strings_file.sh; node/build/agent-prompts.mjs writes",
+"the app's into the files that send them. A live hook that informs stays silent where its key is",
+"missing, and a script prints a plain line, so the key is named here; a row",
+"nothing asks for is wording no session can receive. A hook or a script that",
+"refuses must refuse without its words too."
+],[],[]],
+
+["comment","{strings file: the keys the hooks ask it for}",[],[]],
+
+["comment","[key, when, text]",[],[]],
+
+["comment","A payload each refusing hook refuses, and the file and key of its words.",[],[]],
+
+["comment","stat-card-ok: what the guard refuses",[],[]],
+
+["comment",[
+"The scripts with a strings file beside them. Each asks for a key by name, in",
+"wording(\"key\", blank=value) or refusal(\"key\", blank=value). A script beside",
+"it can ask through it, as dome.py does through swarm.py: its keys count too."
+],[],[]],
+
+["comment",[
+"A run of each script that asks for a key: its arguments, its exit code, and",
+"what it prints besides that key's plain line."
+],[],[]],
+
+["comment",[
+"The app's prompts. derived-artifacts.test.mjs holds each file's region to the",
+"table; a key or a blank is wrong in the code that asks, so it is read there."
+],[],[]],
+
+["comment","The call that starts `text`, up to the parenthesis that ends it.",[],[]],
+
+["comment","not yet its end",[],[]]
 ]],
 ["node/test/strip-one-owner.test.mjs",[
 ["header",[
@@ -181700,9 +181745,9 @@
 "that touch lib/. A branch's own copy is not compared with the code.",
 "",
 "Scope: every tracked .html, .js and .mjs file under lib/, app/, pages/ and",
-"userscripts/, less vendored code and the outputs docs/commit-rules.csv declares",
-"(generated catalogs and builds). A file a rule both reads and writes, such as",
-"pages/toss-render.html, stays in.",
+"userscripts/, less vendored code and the files .gitattributes gives",
+"edit=regenerated (generated catalogs and builds). A file a commit rule writes",
+"only in part, such as pages/toss-render.html, stays in.",
 "",
 "A row is one of these, found across the whole file so an attribute may span lines:",
 "",
@@ -186210,7 +186255,7 @@
 "(kind dome/1), read by pages/swarm.html."
 ],["python/swarm/dome.md"],[]],
 
-["comment","noqa: E402  (shared: load, save, where, git, words, gz)",[],[]],
+["comment","noqa: E402  (shared: load, save, where, git, words, gz, wording)",[],[]],
 
 ["comment","next's exit status while an action's agents have not all written",[],[]],
 
@@ -186354,6 +186399,11 @@
 "The ledger is <run>/ledger.json (kind swarm/1), read by pages/swarm.html. Roles",
 "and their briefs are in roles.md beside this file."
 ],["python/swarm/roles.md"],[]],
+
+["comment",[
+"What this and dome.py tell an agent or a session to do beyond the briefs is in",
+"swarm-strings.csv. A rule a line breaks and what was done are said in the code."
+],[],[]],
 
 ["comment","What each role may write; 'vote' is a vote line. A role not listed may write anything.",[],[]],
 
@@ -189148,51 +189198,6 @@
 
 ["docstring","Keep that `hook` failed with `error`. Never raises.",[],[]]
 ]],
-["skills/hooks/hook_strings.py",[
-["header",[
-"The words the hooks and some scripts send a session, kept beside them in",
-"*-strings.csv: key, the case that sends it, text. A blank in braces is filled by",
-"the code that asks. A hook with more than two instructions has a file of its",
-"own; the rest share hook-strings.csv. A hook that prints from the shell reads the",
-"same files through hook_strings.sh. A script has a file of its own beside it.",
-"",
-"    wording = hook_strings.read(\"idle-prod-strings.csv\")       in a hook",
-"    wording(\"early\").format(d=5)",
-"    wording = hook_strings.beside(__file__)                    in a script",
-"    wording(\"clear\", paths=\"`lib/`\")",
-"",
-"The file is read at the first key asked for, so a hook with nothing to say does",
-"not open it. A hook that informs asks through read, which raises where the words",
-"cannot be read, and the hook then stays silent. A hook that refuses an action",
-"asks through refusal, which never raises, so the action is still refused, in one",
-"plain line that names the key and the file. A script asks through beside, which",
-"never raises either, so it still reports or refuses.",
-"",
-"node/test/hook-strings.test.mjs names a missing key, a row that nothing asks",
-"for, and a blank a script leaves unfilled, and holds each refusal without its",
-"file."
-],[],[]],
-
-["docstring","wording(key): the text under `key` in the strings file `name`.",[],[]],
-
-["docstring",[
-"The text under `key` with its blanks filled, or \"\" where it cannot be",
-"had. A text asked for with no blanks is returned as it stands, braces",
-"included."
-],[],[]],
-
-["docstring",[
-"The text under `key` in the strings file `name` with its blanks filled,",
-"or a plain line in its place."
-],[],[]],
-
-["docstring",[
-"wording(key, blank=value, ...) for the script at the path `script`: the",
-"text under `key` in <its name>-strings.csv beside it with its blanks",
-"filled, or a plain line in its place. A list fills its blank as its items",
-"with a comma between them."
-],[],[]]
-]],
 ["skills/hooks/idle-prod.py",[
 ["header",[
 "UserPromptSubmit, and PostToolUse on send_later, on update_trigger and on",
@@ -190882,6 +190887,51 @@
 ],[],[]],
 
 ["docstring","[(path, line_no, class, message)], in line order.",[],[]]
+]],
+["skills/hooks/strings_file.py",[
+["header",[
+"The words the hooks and some scripts send a session, kept beside them in",
+"*-strings.csv: key, the case that sends it, text. A blank in braces is filled by",
+"the code that asks. A hook with more than two instructions has a file of its",
+"own; the rest share hook-strings.csv. A hook that prints from the shell reads the",
+"same files through strings_file.sh. A script has a file of its own beside it.",
+"",
+"    wording = strings_file.read(\"idle-prod-strings.csv\")       in a hook",
+"    wording(\"early\").format(d=5)",
+"    wording = strings_file.beside(__file__)                    in a script",
+"    wording(\"clear\", paths=\"`lib/`\")",
+"",
+"The file is read at the first key asked for, so a hook with nothing to say does",
+"not open it. A hook that informs asks through read, which raises where the words",
+"cannot be read, and the hook then stays silent. A hook that refuses an action",
+"asks through refusal, which never raises, so the action is still refused, in one",
+"plain line that names the key and the file. A script asks through beside, which",
+"never raises either, so it still reports or refuses.",
+"",
+"node/test/strings-files.test.mjs names a missing key, a row that nothing asks",
+"for, and a blank a script leaves unfilled, and holds each refusal without its",
+"file."
+],[],[]],
+
+["docstring","wording(key): the text under `key` in the strings file `name`.",[],[]],
+
+["docstring",[
+"The text under `key` with its blanks filled, or \"\" where it cannot be",
+"had. A text asked for with no blanks is returned as it stands, braces",
+"included."
+],[],[]],
+
+["docstring",[
+"The text under `key` in the strings file `name` with its blanks filled,",
+"or a plain line in its place."
+],[],[]],
+
+["docstring",[
+"wording(key, blank=value, ...) for the script at the path `script`: the",
+"text under `key` in <its name>-strings.csv beside it with its blanks",
+"filled, or a plain line in its place. A list fills its blank as its items",
+"with a comma between them."
+],[],[]]
 ]],
 ["skills/hooks/topic-context.py",[
 ["header",[

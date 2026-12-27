@@ -55,8 +55,8 @@ if root and rel.endswith(".json") and ("/" + rel).rsplit("/", 1)[0].endswith("/l
             shown = ", ".join(ids[:6]) + (f" and {len(ids) - 6} more" if len(ids) > 6 else "")
             try:
                 sys.path.insert(0, os.path.dirname(os.environ["HOOK"]))
-                import hook_strings
-                wording = hook_strings.read("hook-strings.csv")
+                import strings_file
+                wording = strings_file.read("hook-strings.csv")
                 say = [wording("list_critic").format(list=rel, ids=shown)]
                 if changed or propose:
                     why = wording("list_hold_changed") if changed else wording("list_hold_propose")

@@ -35,9 +35,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-import hook_strings
+import strings_file
 
-wording = hook_strings.read("hook-strings.csv")
+wording = strings_file.read("hook-strings.csv")
 TAIL = 400_000
 DEFAULT_THRESHOLD = 400_000
 DEFAULT_STEP = 200_000

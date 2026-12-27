@@ -96,7 +96,7 @@ export WEB_TOOLS_OUTPUT_BUDGET="$OUTPUT_BUDGET"
 # resolve in a plain shell.
 WEB_TOOLS_HOOKS=$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd) || WEB_TOOLS_HOOKS=""
 export WEB_TOOLS_HOOKS
-source "$WEB_TOOLS_HOOKS/hook_strings.sh"
+source "$WEB_TOOLS_HOOKS/strings_file.sh"
 
 ROOT=${CLAUDE_PROJECT_DIR:-$PWD}
 [ -d "$ROOT" ] || exit 0

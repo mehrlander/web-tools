@@ -47,9 +47,9 @@ import re
 import sys
 from pathlib import Path
 
-import hook_strings
+import strings_file
 
-wording = hook_strings.read("hook-strings.csv")
+wording = strings_file.read("hook-strings.csv")
 
 MARK = "Base directory for this skill: "
 LISTED = re.compile(r"\$\{CLAUDE_SKILL_DIR\}/([^\s`]+\.md)")
