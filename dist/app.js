@@ -24188,34 +24188,16 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
  \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
  \n\
  \n\
 \n\
- \n\
+\n\
  \n\
  \n\
 \n\
 \n\
 \n\
-\n\
-\n\
  \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
  \n\
  \n\
  \n\
@@ -24224,6 +24206,27 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
  \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
 \n\
  \n\
 \n\
@@ -24236,6 +24239,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
  \n\
+\n\
 \n\
 \n\
  \n\
@@ -24317,7 +24321,7 @@ document.addEventListener('alpine:init', function () {\n\
    let meta = { index: {}, titles: {}, addressed: {} }, frame = 0, seenTimer = 0;\n\
    const off = [];\n\
    return {\n\
-    description: 'Inquiry page: one inquiry record from inquiries/, its Goal, status, program and next step, its questions each with the positions, decisions and pull requests that name it, a merged timeline of its log, positions, decisions and pull request events, the sessions that took part, and the records and files that link to it.',\n\
+    description: 'Inquiry page: one inquiry record from inquiries/, its Goal, status, program and next step, its questions each with the positions, decisions and pull requests that name it, a merged timeline of its log, positions, decisions and pull request events, the sessions that took part, the probes and studies it links, and the records and files that link to it.',\n\
     opts,\n\
     rec: null, err: '', loading: true,\n\
     repo: opts.repo || REGISTRY, ref: opts.ref || 'main', file: '',\n\
@@ -24335,6 +24339,8 @@ document.addEventListener('alpine:init', function () {\n\
     prsUnread: 0,\n\
     calls: {},\n\
     related: {},\n\
+    declared: {},\n\
+    writeups: {},\n\
     backlinks: null,\n\
     backlinksErr: '',\n\
     backlinksAt: '',\n\
@@ -24606,6 +24612,31 @@ document.addEventListener('alpine:init', function () {\n\
                       <a x-show=\"r.id\" class=\"cursor-pointer font-medium hover:text-primary\" :href=\"pageHref(r.id)\" x-text=\"related[r.id]?.title || r.label\"></a>\n\
                       <span x-show=\"!r.id\" class=\"font-medium\" x-html=\"inl('[' + r.label + '](' + r.href + ')')\"></span>\n\
                       <span class=\"text-base-content/70\" x-html=\"r.note ? ' ' + inl(r.note) : ''\"></span>\n\
+                    </div>\n\
+                  </div>\n\
+                </template>\n\
+              </div>\n\
+            </template>\n\
+\n\
+\n\
+            <template x-if=\"at().key === 'research'\">\n\
+              <div class=\"flex flex-col gap-4\" data-part=\"research\" x-init=\"loadWriteups()\">\n\
+                <template x-for=\"s in studies()\" :key=\"s.key\">\n\
+                  <div class=\"flex items-start gap-2\" :data-study=\"s.path\">\n\
+                    <i class=\"ph mt-1.5 flex-none text-base-content/50\" :class=\"studyKind(s)?.icon || 'ph-folder'\" :aria-label=\"studyKind(s)?.label || 'not declared'\" :data-title-tip=\"studyKind(s)?.label || 'Not declared as research in its repository'\"></i>\n\
+                    <div class=\"min-w-0 flex-1\">\n\
+                      <div class=\"flex flex-wrap items-baseline gap-x-2\">\n\
+                        <a class=\"min-w-0 cursor-pointer font-medium hover:text-primary\" :href=\"studyHref(s)\" x-text=\"studyTitle(s)\"></a>\n\
+                        <span x-show=\"s.decl?.lifecycle\" class=\"badge badge-ghost badge-sm\" x-text=\"s.decl?.lifecycle\"></span>\n\
+                        <span class=\"ml-auto font-mono text-xs text-base-content/60 tabular-nums\" x-text=\"studyDate(s)\"></span>\n\
+                      </div>\n\
+                      <div x-show=\"writeups[s.key]?.question\" class=\"line-clamp-2 text-base-content/70\" x-text=\"writeups[s.key]?.question\"></div>\n\
+                      <div x-show=\"s.files.length\" class=\"flex flex-wrap gap-x-3\">\n\
+                        <template x-for=\"f in s.files\" :key=\"f\">\n\
+                          <a class=\"inline-flex min-w-0 cursor-pointer items-center gap-1 text-sm text-base-content/70 hover:text-primary\" :href=\"studyFileHref(s, f)\" target=\"_blank\" rel=\"noopener\">\n\
+                            <i class=\"ph ph-arrow-square-out\"></i><span class=\"truncate font-mono\" x-text=\"f.slice(s.path.lastIndexOf('/') + 1)\"></span></a>\n\
+                        </template>\n\
+                      </div>\n\
                     </div>\n\
                   </div>\n\
                 </template>\n\
@@ -24885,6 +24916,7 @@ document.addEventListener('alpine:init', function () {\n\
         if (this.pane === 'record') this.renderRecord();\n\
       }\n\
       this.loadPrs(); this.loadCalls(); this.loadRelated();\n\
+      if (this.at().key === 'research') this.loadWriteups();\n\
     },\n\
  \n\
 \n\
@@ -24897,6 +24929,7 @@ document.addEventListener('alpine:init', function () {\n\
           return [{ repo: REGISTRY, ref: 'main', config: got ? JSON.parse(got.text) : {} }];\n\
         });\n\
         this.programs = window.Programs.rows(from);\n\
+        this.declared = { [REGISTRY]: from[0].config.research || [] };\n\
         this.seats = [...this.programs, ...window.Programs.standing(from)];\n\
       } catch (e) { window.__note?.(e, { where: WHERE, why: 'Programs have no mark, and standing sessions no name' }); }\n\
     },\n\
@@ -24932,6 +24965,25 @@ document.addEventListener('alpine:init', function () {\n\
     callQs(c) {\n\
       const m = /^(?:[^#]*\\/)?([\\w-]+)#([\\d,\\s]+)$/.exec(String(c?.inquiry_record || ''));\n\
       return m && m[1] === this.rec.id ? (m[2].match(/\\d+/g) || []).map(Number) : [];\n\
+    },\n\
+\n\
+ \n\
+    async loadWriteups() {\n\
+      if (!hasToken()) return;\n\
+      if (!window.ProbeRecord) await window.gh.load('alpineComponents/probe-record.js');\n\
+ \n\
+      const others = [...new Set(this.rec.research.map((r) => r.repo))].filter((r) => !this.declared[r]);\n\
+      const { got: declared } = await window.GH.readEach(others, async (r) => [r, await once('research ' + r, async () => {\n\
+        const m = await window.GH.found(this.gh(r, 'main').get('.web-tools.json'));\n\
+        return (m && JSON.parse(m.text).research) || [];\n\
+      })], { where: WHERE, what: 'research declaration' });\n\
+      this.declared = { ...this.declared, ...Object.fromEntries(declared) };\n\
+      const { got } = await window.GH.readEach(this.studies(), async (s) => [s.key, await once('study ' + s.key, async () => {\n\
+        const doc = window.ProbeRecord.parse((await this.gh(s.repo, 'main').get(s.path)).text);\n\
+        const asked = doc.sections.find((x) => /^(?:the )?question$/i.test(x.name))?.body || doc.lead;\n\
+        return { title: doc.title, question: window.InquiryRecords.plain(asked.split(/\\n\\s*\\n/)[0].replace(/\\s+/g, ' ')) };\n\
+      })], { where: WHERE, what: 'research write-up', id: (s) => s.key });\n\
+      this.writeups = { ...this.writeups, ...Object.fromEntries(got) };\n\
     },\n\
  \n\
  \n\
@@ -24969,6 +25021,16 @@ document.addEventListener('alpine:init', function () {\n\
         { t: 2, label: 'Tier 2 · hand-written links', items: all.filter((b) => b.t === 2) },\n\
       ].filter((g) => g.items.length);\n\
     },\n\
+    studies() { return window.InquiryRecords.studies(this.rec.research, this.declared); },\n\
+    studyKind(s) { return s.decl && (window.ProbeRecord?.KIND[s.decl.kind] || { icon: 'ph-flask', label: s.decl.kind }); },\n\
+    studyTitle(s) { return s.decl?.label || this.writeups[s.key]?.title || s.path.replace(/^research\\/|(?:\\/README)?\\.md$/g, ''); },\n\
+    studyDate(s) { return /(\\d{4}-\\d{2}-\\d{2})/.exec(s.path)?.[1] || ''; },\n\
+ \n\
+    studyHref(s) {\n\
+      return s.decl || this.writeups[s.key] ? window.RepoAddress.page('probe.html', '#src=' + s.repo + ':' + s.path)\n\
+        : this.studyFileHref(s, s.path.replace(/\\/README\\.md$/, ''));\n\
+    },\n\
+    studyFileHref(s, f) { return window.RepoAddress.github[/\\.\\w+$/.test(f) ? 'blob' : 'tree'](s.repo, 'main', f); },\n\
     sourceIcon(k) { return SOURCE_ICON[k] || (String(k).startsWith('file:') ? 'ph-file' : 'ph-link'); },\n\
     sourceName(s) { return String(s).replace(/^[\\w.-]+:/, ''); },\n\
     fieldName(f) { return String(f).replace(/^(inquiry|user-call|note|find) /, '').replace(/^## /, ''); },\n\
@@ -25416,6 +25478,7 @@ document.addEventListener('alpine:init', function () {\n\
         { key: 'decisions', label: 'Decisions', icon: 'ph-gavel', n: r.decisions.length + calls, on: r.decisions.length + calls },\n\
         { key: 'landing', label: 'Landing', icon: 'ph-git-merge', n: r.landing.length, on: r.landing.length },\n\
         { key: 'related', label: 'Related', icon: 'ph-seal-question', n: r.related.length, on: r.related.length },\n\
+        { key: 'research', label: 'Research', icon: 'ph-flask', n: this.studies().length, on: this.studies().length },\n\
         { key: 'backlinks', label: 'Linked from', icon: 'ph-link', n: this.backlinks?.length || 0, on: this.backlinks?.length || this.backlinksErr },\n\
       ].filter((p) => p.on);\n\
     },\n\
@@ -52023,6 +52086,7 @@ ${DIFF_ROWS}\n\
 \n\
  \n\
  \n\
+ \n\
 (() => {\n\
 \n\
 \n\
@@ -52078,13 +52142,12 @@ ${DIFF_ROWS}\n\
     doc.sections = [...named.sort((a, b) => a.i - b.i), ...other];\n\
     return doc;\n\
   }\n\
-  window.ProbeRecord = { parse };\n\
-\n\
   const KIND = {\n\
     probe: { icon: 'ph-flask', label: 'probe' },\n\
     exploration: { icon: 'ph-compass', label: 'exploration' },\n\
     'case-study': { icon: 'ph-books', label: 'case study' },\n\
   };\n\
+  window.ProbeRecord = { parse, KIND };\n\
 \n\
   const TEMPLATE = `\n\
     <div x-show=\"!src\" class=\"p-8 text-center opacity-60 text-sm\">\n\
@@ -118301,6 +118364,13 @@ window.FabTuck = {\n\
 \n\
  \n\
 \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
 \n\
  \n\
  \n\
@@ -118491,6 +118561,37 @@ window.FabTuck = {\n\
     for (const m of t.matchAll(/user-call\\.html#src=[^)\\s]*?user-calls\\/(?:closed\\/)?([\\w.-]+?)\\.json/g)) out.add(m[1]);\n\
     for (const m of t.matchAll(/session\\.html#id=([0-9a-f]{8})[^)\\s]*?[&?]user-call=([\\w-]+)/g)) out.add(m[2].startsWith(m[1] + '-') ? m[2] : m[1] + '-' + m[2]);\n\
     return [...out].sort();\n\
+  }\n\
+\n\
+\n\
+  function researchRefs(text, own = 'mehrlander/web-tools-private') {\n\
+    const out = new Map(), t = String(text ?? '');\n\
+    const add = (repo, raw) => {\n\
+      let path = raw.replace(/[#?].*$/, '').replace(/[.,;:]+$/, '').replace(/\\/$/, '');\n\
+      try { path = decodeURIComponent(path); } catch {}\n\
+      if (/^research\\/[^/]/.test(path)) out.set(repo + ':' + path, { repo, path });\n\
+    };\n\
+    for (const m of t.matchAll(/\\]\\((?:\\.\\.\\/)+(research\\/[^)\\s]+)\\)/g)) add(own, m[1]);\n\
+    for (const m of t.matchAll(/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/(?:blob|tree)\\/[^/\\s)]+\\/(research\\/[^)\\s]+)/g)) add(m[1], m[2]);\n\
+    for (const m of t.matchAll(/[#&?](?:src|gh|data)=([\\w.-]+\\/[\\w.-]+)(?:@[^:\\s)]+)?:(research\\/[^)&\\s]+)/g)) add(m[1], m[2]);\n\
+    return [...out.values()];\n\
+  }\n\
+\n\
+ \n\
+\n\
+ \n\
+  function studies(refs, declared = {}) {\n\
+    const out = new Map(), folder = (p) => p.replace(/[^/]*$/, '');\n\
+    for (const { repo, path } of refs) {\n\
+      const holds = (d) => d.path === path || (/(^|\\/)README\\.md$/i.test(d.path) && (path + '/').startsWith(folder(d.path)));\n\
+      const decl = (declared[repo] || []).filter((d) => d?.path && holds(d)).sort((a, b) => b.path.length - a.path.length)[0] || null;\n\
+      const top = path.split('/')[1];\n\
+      const home = decl?.path || (/\\.\\w+$/.test(top) ? path : 'research/' + top + '/README.md');\n\
+      const key = repo + ':' + home;\n\
+      if (!out.has(key)) out.set(key, { key, repo, path: home, decl, files: [] });\n\
+      if (path !== home && path + '/' !== folder(home)) out.get(key).files.push(path);\n\
+    }\n\
+    return [...out.values()];\n\
   }\n\
 \n\
   function parse(name, text, dir = DIR) {\n\
@@ -118958,7 +119059,7 @@ window.FabTuck = {\n\
       questions, positions, decisions, landing, related, log, next,\n\
       prior: (s['Prior discussion'] || '').trim(),\n\
       standing: standing ? { heading: standing, body: s[standing].trim() } : null,\n\
-      sessions: sessionRefs(t), prs: prRefs(t), calls: callIds(t),\n\
+      sessions: sessionRefs(t), prs: prRefs(t), calls: callIds(t), research: researchRefs(t),\n\
     };\n\
   }\n\
 \n\
@@ -119152,7 +119253,7 @@ window.FabTuck = {\n\
       };\n\
     }).sort((x, y) => (y.at || '').localeCompare(x.at || ''));\n\
   }\n\
-  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, list, get, readAll, STATUS, markOf, QSTATE, front, sections, parse, byAction, acted, statusRank, subject, siblingId, callIds,\n\
+  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, list, get, readAll, STATUS, markOf, QSTATE, front, sections, parse, byAction, acted, statusRank, subject, siblingId, callIds, researchRefs, studies,\n\
     read, addressed, sessions, thread, questionState, questionRefs, sessionRefs, prRefs, actors, picks, inline, markdown, plain };\n\
 })();\n\
 ",
@@ -136474,17 +136575,23 @@ window.FabTuck = {\n\
   }\n\
 \n\
  \n\
-  function thread(notes, about) {\n\
-    return notes.filter(n => n.about === about)\n\
-      .sort((a, b) => a.at.localeCompare(b.at))\n\
-      .map(n => ({ ...n, replies: thread(notes, 'note:' + n.id) }));\n\
-  }\n\
+\n\
+  const bySubject = (notes) => {\n\
+    const by = new Map();\n\
+    for (const n of [...notes].sort((a, b) => a.at.localeCompare(b.at))) by.set(n.about, by.get(n.about) || []).get(n.about).push(n);\n\
+    return by;\n\
+  };\n\
+  const nest = (by, about) => (by.get(about) || []).map(n => ({ ...n, replies: nest(by, 'note:' + n.id) }));\n\
+\n\
+ \n\
+  const thread = (notes, about) => nest(bySubject(notes), about);\n\
 \n\
 \n\
   function threads(notes, test) {\n\
+    const by = bySubject(notes);\n\
     return notes.filter(n => !n.about.startsWith('note:') && test(n.about))\n\
       .sort((a, b) => b.at.localeCompare(a.at))\n\
-      .map(n => ({ ...n, replies: thread(notes, 'note:' + n.id) }));\n\
+      .map(n => ({ ...n, replies: nest(by, 'note:' + n.id) }));\n\
   }\n\
 \n\
 \n\

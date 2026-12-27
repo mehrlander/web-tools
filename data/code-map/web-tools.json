@@ -5702,17 +5702,17 @@
    "path": "lib/kits/notes.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 251,
-   "bytes": 13447,
+   "lines": 257,
+   "bytes": 13819,
    "tests": 42,
    "bundle": {
     "app": {
-     "raw": 9411,
-     "gz": 3458
+     "raw": 9646,
+     "gz": 3553
     },
     "lib": {
-     "raw": 9411,
-     "gz": 3458
+     "raw": 9646,
+     "gz": 3553
     }
    }
   },
