@@ -75,6 +75,9 @@ test('a message in the place of content is told by its outcome, and an error onl
   window.__note(new Error('500'), { where: 'a.js', why: 'x' });
   await p.time.advance(100);
   assert.equal(p.marks().at(-1), 'floor: refused failed', 'a refused read is not an empty list');
+  window.TrafficLog.stores();
+  const { views } = window.LoadTiming.digest(window.TrafficLog.stores().hours, new Date().toLocaleDateString('sv'));
+  assert.deepEqual([Object.keys(views.empty).join(), Object.keys(views.failed).join(), views.content], ['floor: none,floor: partly', 'floor: refused', undefined], 'and the day\'s file keeps the three apart');
 });
 
 test('a place has one content for an opening, and the place opened next is the one timed', async (t) => {

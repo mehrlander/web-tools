@@ -1,11 +1,11 @@
-// test:browser: needs=web-tools-private SHOT_TOKEN=1 app/index.html --query view=inquiries --width 390 --height 844 --touch
+// test:browser: needs=web-tools-private app/index.html --query view=inquiries --width 390 --height 844 --touch
 // The time the page keeps for a floor tab's first content, read back from its own
 // record (window.__loadTiming, lib/gh-boot.js) and set beside the frame that first
 // showed one of the tab's rows (FLOOR_ROWS, lib/alpineComponents/fab.js). GitHub's
 // answers are held back, so a mark made as the tab opens, or once its files are in,
 // comes too early. The slower of the two openings must be among the day's.
 //
-//   SHOT_TOKEN=1 npm run shot -- app/index.html --query view=inquiries --width 390 --height 844 \
+//   npm run shot -- app/index.html --query view=inquiries --width 390 --height 844 \
 //     --touch --script node/render/scenarios/floor-times.mjs
 //
 // Prints one line a tab. It throws where a tab leaves no content row, or one more
@@ -16,6 +16,8 @@ import { FLOOR_ROWS } from '../../test/fab-source.mjs';
 const HOLD = 1200;
 
 export default async function (page) {
+  await page.addInitScript(() => localStorage.setItem('ghToken', 'ghp_fixture'));
+  await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.Alpine && window.__app?._bootRouted && document.querySelector('[data-web-tools-fab]'), null, { timeout: 30000 });
   await page.waitForTimeout(3000);
   await page.route('https://api.github.com/**', async (route) => { await new Promise((r) => setTimeout(r, HOLD)); return route.fallback(); });
