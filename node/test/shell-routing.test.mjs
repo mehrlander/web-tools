@@ -825,6 +825,10 @@ test('an address with a view\'s older record key lands on the record and leaves 
   }
 });
 
+test('&session= on Calls or Props keeps that session\'s rows, and names no open session', () => {
+  for (const view of ['calls', 'props', 'docs', 'waiting']) assert.equal(makeShell({ search: '?view=' + view + '&session=2bf8fcae' }).shell.sessionSpec, '', view);
+});
+
 // Documentation left Calls and the Map for the Docs view on 2026-12-06, and
 // the held edits left that view for Activity's Props on 2026-12-24. An
 // address that named a held edit in either opens Props with its other keys;
