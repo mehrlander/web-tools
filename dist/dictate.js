@@ -18800,16 +18800,13 @@ window.copy.text = (text) => {\n\
   // ── For a mark that is NOT a node in the flow ────────────────────────────\n\
   //\n\
   // A rectangle sized from a PDF's text layer sits OVER the glyphs it covers, so\n\
-  // it has to multiply against them rather than paint on top of them, and it\n\
-  // needs a stronger percentage for the same reason: a number that reads\n\
-  // clearly behind DOM text reads as nothing over print.\n\
-  const OVERLAY = 'position:absolute;pointer-events:none;border-radius:2px;mix-blend-mode:multiply;';\n\
+  // it needs a stronger percentage than MARK's: a number that reads clearly\n\
+  // behind DOM text reads as nothing over print.\n\
   const tint = (pct) => `color-mix(in oklab, var(--color-warning) ${pct}%, transparent)`;\n\
-  const FLOW = { current: 30, rest: 10 };   // behind live text\n\
   const PAGE = { current: 45, rest: 25 };   // over a rendered page\n\
 \n\
   window.Land = { mark, clear, scrollerOf, tint, route,\n\
-                  LAND_AT, DWELL, MARK, MARK_REST, FADE, OVERLAY, FLOW, PAGE };\n\
+                  LAND_AT, DWELL, MARK, MARK_REST, FADE, PAGE };\n\
 })();\n\
 ",
   "lib/kits/look.js": "// look.js — look markers: a link that lands on a place in a page, says why, and can ring the control to tap.\n\
@@ -18969,7 +18966,7 @@ window.copy.text = (text) => {\n\
   // colour, so on a themed page a landing and a look mark now differ.\n\
   const WARN = '#facc15';\n\
   const tint = (pct) => `color-mix(in oklab, #fde047 ${pct}%, transparent)`;\n\
-  const TINT = 30;          // Land's FLOW strength, in the look mark's own yellow\n\
+  const TINT = 30;          // Land.MARK's strength, in the look mark's own yellow\n\
 \n\
   const reduced = () => {\n\
     try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }\n\

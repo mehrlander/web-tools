@@ -121339,14 +121339,11 @@ window.FabTuck = {\n\
  \n\
  \n\
 \n\
- \n\
-  const OVERLAY = 'position:absolute;pointer-events:none;border-radius:2px;mix-blend-mode:multiply;';\n\
   const tint = (pct) => `color-mix(in oklab, var(--color-warning) ${pct}%, transparent)`;\n\
-  const FLOW = { current: 30, rest: 10 };\n\
   const PAGE = { current: 45, rest: 25 };\n\
 \n\
   window.Land = { mark, clear, scrollerOf, tint, route,\n\
-                  LAND_AT, DWELL, MARK, MARK_REST, FADE, OVERLAY, FLOW, PAGE };\n\
+                  LAND_AT, DWELL, MARK, MARK_REST, FADE, PAGE };\n\
 })();\n\
 ",
   "lib/kits/last-write.js": "\n\
