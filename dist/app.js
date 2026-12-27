@@ -64980,11 +64980,6 @@ document.addEventListener('alpine:init', function() {\n\
       callsBusy: '',\n\
       callsErr: '',\n\
       callsRun: null,\n\
-      graphQLRepo: 'all',\n\
-      graphQLLoading: false,\n\
-      graphQLErr: '',\n\
-      graphQLTab: 'response',\n\
-      graphQLCopied: false,\n\
 \n\
       template: `\n\
         <div class=\"w-full\">\n\
@@ -64995,8 +64990,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
           ${STRIP}\n\
 \n\
-\n\
-          <div x-show=\"!stripOpen\" class=\"grid gap-6 @3xl:grid-cols-2 @3xl:items-start\">\n\
+          <div x-show=\"!stripOpen\">\n\
             <div class=\"min-w-0 flex flex-col\" data-pattern=\"list\" data-part=\"list\">\n\
 \n\
 \n\
@@ -65094,157 +65088,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
             </div>\n\
 \n\
-\n\
-            <div class=\"min-w-0 flex flex-col\">\n\
-              <h3 class=\"text-base font-mono uppercase tracking-widest text-base-content/40 mb-2 flex items-center gap-2\">\n\
-                <span>Discovery</span>\n\
-                <span class=\"badge badge-sm badge-ghost font-mono text-xs normal-case\">GraphQL</span>\n\
-                <div class=\"grow\"></div>\n\
-                <button @click=\"fetchActivityGraphQL(graphQLRepo, true)\" :disabled=\"graphQLLoading\"\n\
-                        class=\"btn btn-ghost btn-sm gap-1.5 text-primary\" data-title-tip=\"Send live GraphQL query to GitHub\">\n\
-                  <i class=\"ph\" :class=\"graphQLLoading ? 'ph-circle-notch animate-spin' : 'ph-arrows-clockwise'\"></i>\n\
-                  <span class=\"hidden sm:inline\" x-text=\"graphQLLoading ? 'Querying…' : (graphQLRepo === 'all' ? 'Fetch all live' : 'Fetch live')\"></span>\n\
-                </button>\n\
-              </h3>\n\
-\n\
-              <div class=\"rounded-box border border-base-300 bg-base-100 p-3 shadow-sm flex flex-col gap-3\">\n\
-\n\
-                <div class=\"flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-base-200\">\n\
-                  <div class=\"flex items-center gap-2\">\n\
-                    <i class=\"ph ph-brackets-curly text-primary text-lg\"></i>\n\
-                    <span class=\"font-semibold text-base\">BranchesDatedSessions</span>\n\
-                  </div>\n\
-                  <div class=\"flex items-center gap-2\">\n\
-                    <label class=\"text-xs text-base-content/60\">Repo:</label>\n\
-                    <select x-model=\"graphQLRepo\" @change=\"fetchActivityGraphQL(graphQLRepo, false)\"\n\
-                            class=\"select select-bordered select-xs font-mono\">\n\
-                      <template x-for=\"r in graphQLReposList\" :key=\"r\">\n\
-                        <option :value=\"r\" x-text=\"r === 'all' ? 'All Repositories (' + (graphQLReposList.length - 1) + ')' : (r.split('/')[1] || r)\"></option>\n\
-                      </template>\n\
-                    </select>\n\
-                  </div>\n\
-                </div>\n\
-\n\
-\n\
-                <div class=\"text-xs text-base-content/70 bg-base-200/50 rounded-lg p-2.5 flex items-start gap-2 leading-relaxed\">\n\
-                  <i class=\"ph ph-lightbulb text-warning text-base shrink-0 mt-0.5\"></i>\n\
-                  <span>\n\
-                    GitHub's GraphQL schema scopes queries to a single repository (<code>repository(owner, name)</code>). To discover activity across the entire estate without N+1 REST calls, the crawler executes <code>BranchesDatedSessions</code> for each active repo in parallel. Each query inspects commit dates (<code>TAG_COMMIT_DATE</code>) and recent history (<code>depth: 8</code>) for <code>Claude-Session: &lt;url&gt;</code> git trailers.\n\
-                  </span>\n\
-                </div>\n\
-\n\
-\n\
-                <div x-show=\"graphQLErr\" class=\"rounded-lg bg-error/10 border border-error/30 text-error p-2.5 text-xs font-mono whitespace-pre-line\"\n\
-                     x-text=\"graphQLErr\"></div>\n\
-\n\
-\n\
-                <div x-show=\"currentGraphQL\" class=\"flex items-center flex-wrap gap-x-4 gap-y-1 text-xs text-base-content/60 font-mono py-1 border-b border-base-200\">\n\
-                  <span>Queried: <span class=\"text-base-content font-medium\" x-text=\"currentGraphQL?.at ? (new Date(currentGraphQL.at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'})) : 'live'\"></span></span>\n\
-                  <span x-show=\"currentGraphQL?.duration != null\">Duration: <span class=\"text-base-content font-medium\" x-text=\"(currentGraphQL?.duration ?? 0) + 'ms' + (currentGraphQL?.isAll ? ' (' + (currentGraphQL?.repoCount ?? 0) + ' repos)' : '')\"></span></span>\n\
-                  <span>Branches: <span class=\"text-base-content font-semibold\" x-text=\"currentGraphQL?.branches?.length ?? currentGraphQL?.branchesCount ?? 0\"></span></span>\n\
-                  <span>Sessions linked: <span class=\"text-primary font-semibold\" x-text=\"currentGraphQL?.sessions ? Object.keys(currentGraphQL.sessions).length : (currentGraphQL?.sessionsCount ?? 0)\"></span></span>\n\
-                  <span x-show=\"currentGraphQL?.isAll\">Scope: <span class=\"text-primary font-semibold\" x-text=\"(currentGraphQL?.repoCount ?? 0) + ' repos'\"></span></span>\n\
-                  <span>Order: <span class=\"text-success\">TAG_COMMIT_DATE</span></span>\n\
-                </div>\n\
-\n\
-\n\
-                <div class=\"flex items-center justify-between border-b border-base-200 pb-1\">\n\
-                  <div class=\"flex items-center gap-1\">\n\
-                    <button @click=\"graphQLTab = 'response'\"\n\
-                            class=\"px-2.5 py-1 text-xs font-medium rounded-md transition-colors\"\n\
-                            :class=\"graphQLTab === 'response' ? 'bg-primary/10 text-primary font-semibold' : 'text-base-content/60 hover:text-base-content'\">\n\
-                      Response JSON\n\
-                    </button>\n\
-                    <button @click=\"graphQLTab = 'extracted'\"\n\
-                            class=\"px-2.5 py-1 text-xs font-medium rounded-md transition-colors\"\n\
-                            :class=\"graphQLTab === 'extracted' ? 'bg-primary/10 text-primary font-semibold' : 'text-base-content/60 hover:text-base-content'\">\n\
-                      Extracted Data (<span x-text=\"currentGraphQL?.branches?.length ?? currentGraphQL?.branchesCount ?? 0\"></span>)\n\
-                    </button>\n\
-                    <button @click=\"graphQLTab = 'query'\"\n\
-                            class=\"px-2.5 py-1 text-xs font-medium rounded-md transition-colors\"\n\
-                            :class=\"graphQLTab === 'query' ? 'bg-primary/10 text-primary font-semibold' : 'text-base-content/60 hover:text-base-content'\">\n\
-                      Query & Variables\n\
-                    </button>\n\
-                  </div>\n\
-                  <button @click=\"copyGraphQLText(graphQLTab === 'query' ? currentGraphQL?.query : (graphQLTab === 'extracted' ? currentGraphQL?.branches : currentGraphQL?.raw))\"\n\
-                          class=\"btn btn-ghost btn-xs gap-1 text-xs text-base-content/60 hover:text-base-content\"\n\
-                          data-title-tip=\"Copy current tab contents\">\n\
-                    <i class=\"ph\" :class=\"graphQLCopied ? 'ph-check text-success' : 'ph-copy'\"></i>\n\
-                    <span x-text=\"graphQLCopied ? 'Copied!' : 'Copy'\"></span>\n\
-                  </button>\n\
-                </div>\n\
-\n\
-\n\
-                <div x-show=\"graphQLTab === 'response'\">\n\
-                  <div x-show=\"!currentGraphQL && !graphQLLoading\" class=\"text-xs text-base-content/50 py-6 text-center\">\n\
-                    <span x-text=\"graphQLRepo === 'all' ? 'No GraphQL response recorded yet. Click &quot;Fetch all live&quot; above to run the query across the estate.' : 'No GraphQL response recorded yet for this repo. Click &quot;Fetch live&quot; above to query GitHub.'\"></span>\n\
-                  </div>\n\
-                  <div x-show=\"graphQLLoading\" class=\"flex justify-center py-8\">\n\
-                    <span class=\"loading loading-dots loading-sm opacity-40\"></span>\n\
-                  </div>\n\
-                  <pre x-show=\"currentGraphQL && !graphQLLoading\"\n\
-                       class=\"bg-base-200/80 rounded-lg p-3 text-xs font-mono max-h-[30rem] overflow-y-auto overflow-x-auto text-base-content/80 select-all leading-relaxed\"\n\
-                       x-text=\"currentGraphQL?.raw ? JSON.stringify(currentGraphQL.raw, null, 2) : 'No raw response available'\"></pre>\n\
-                </div>\n\
-\n\
-\n\
-                <div x-show=\"graphQLTab === 'extracted'\" class=\"overflow-x-auto max-h-[30rem] overflow-y-auto border border-base-200 rounded-lg\">\n\
-                  <table class=\"table table-xs w-full\">\n\
-                    <thead>\n\
-                      <tr class=\"text-base-content/60 bg-base-200/60 border-b border-base-200\">\n\
-                        <th x-show=\"currentGraphQL?.isAll\">Repo</th>\n\
-                        <th>Branch</th>\n\
-                        <th>Committed</th>\n\
-                        <th>Headline</th>\n\
-                        <th>Session Trailer</th>\n\
-                      </tr>\n\
-                    </thead>\n\
-                    <tbody>\n\
-                      <template x-for=\"b in (currentGraphQL?.branches || [])\" :key=\"(b.repo || '') + '@' + b.name\">\n\
-                        <tr class=\"border-b border-base-200/40 hover:bg-base-200/30 font-mono text-xs\">\n\
-                          <td x-show=\"currentGraphQL?.isAll\" class=\"text-base-content/60 font-sans font-medium\" x-text=\"b.repo ? b.repo.split('/').pop() : ''\"></td>\n\
-                          <td class=\"font-semibold text-primary\" x-text=\"b.name\"></td>\n\
-                          <td class=\"whitespace-nowrap text-base-content/60\" x-text=\"b.ago || (stamp(b.committedDate) || b.date)\"></td>\n\
-                          <td class=\"truncate max-w-xs text-base-content/80 font-sans\" :data-title-tip=\"b.subject || b.headline\" x-text=\"b.subject || b.headline\"></td>\n\
-                          <td class=\"whitespace-nowrap\">\n\
-                            <template x-if=\"b.sessionUrl\">\n\
-                              <a :href=\"b.sessionUrl\" target=\"_blank\" rel=\"noopener\"\n\
-                                 class=\"badge badge-xs badge-primary badge-outline gap-1 font-mono hover:badge-primary\"\n\
-                                 :data-title-tip=\"b.sessionUrl\">\n\
-                                <i class=\"ph ph-arrow-square-out text-[10px]\"></i>\n\
-                                <span x-text=\"b.sessionUrl.split('/').pop().slice(0, 15) + '…'\"></span>\n\
-                              </a>\n\
-                            </template>\n\
-                            <template x-if=\"!b.sessionUrl\">\n\
-                              <span class=\"text-base-content/30 italic font-sans text-xs\">none</span>\n\
-                            </template>\n\
-                          </td>\n\
-                        </tr>\n\
-                      </template>\n\
-                    </tbody>\n\
-                  </table>\n\
-                </div>\n\
-\n\
-\n\
-                <div x-show=\"graphQLTab === 'query'\" class=\"space-y-2\">\n\
-                  <div x-show=\"currentGraphQL?.isAll\" class=\"text-xs text-base-content/60 italic\">\n\
-                    GitHub's GraphQL schema requires querying a single repository at a time. The query below is dispatched per repository:\n\
-                  </div>\n\
-                  <div>\n\
-                    <div class=\"text-xs font-semibold text-base-content/70 mb-1\">Query Document</div>\n\
-                    <pre class=\"bg-base-200/80 rounded-lg p-3 text-xs font-mono max-h-56 overflow-y-auto overflow-x-auto text-base-content/80 select-all leading-relaxed\"\n\
-                         x-text=\"currentGraphQL?.query || (window.GH?.queries?.branchesDatedSessions || 'query BranchesDatedSessions...')\"></pre>\n\
-                  </div>\n\
-                  <div>\n\
-                    <div class=\"text-xs font-semibold text-base-content/70 mb-1\">Variables</div>\n\
-                    <pre class=\"bg-base-200/80 rounded-lg p-3 text-xs font-mono max-h-32 overflow-y-auto overflow-x-auto text-base-content/80 select-all\"\n\
-                         x-text=\"currentGraphQL?.isAll ? JSON.stringify((currentGraphQL.repos || []).map(r => ({ owner: r.split('/')[0], name: r.split('/')[1] })), null, 2) : (currentGraphQL?.variables ? JSON.stringify(currentGraphQL.variables, null, 2) : '{}')\"></pre>\n\
-                  </div>\n\
-                </div>\n\
-\n\
-              </div>\n\
-            </div>\n\
-\n\
           </div>\n\
         </div>\n\
       `,\n\
@@ -65257,16 +65100,14 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
         window.ViewDeclarations?.declare?.('state', { model: {}\n\
 \n\
-\n\
-\n\
- \n\
  \n\
 \n\
  \n\
  \n\
- \n\
- \n\
 \n\
+ \n\
+ \n\
+ \n\
  \n\
 \n\
  \n\
@@ -65659,108 +65500,6 @@ document.addEventListener('alpine:init', function() {\n\
         }\n\
       },\n\
 \n\
-\n\
-      get allGraphQL() {\n\
-        const byRepo = (typeof window !== 'undefined' && window.__graphQLByRepo) || {};\n\
-        const repos = Object.keys(byRepo);\n\
-        const totalBranches = [];\n\
-        const totalSessions = {};\n\
-        let totalDuration = 0;\n\
-        const rawAll = {};\n\
-        let newestAt = null;\n\
-\n\
-        for (const r of repos) {\n\
-          const snap = byRepo[r];\n\
-          if (!snap) continue;\n\
-          if (snap.duration) totalDuration += snap.duration;\n\
-          if (snap.at && (!newestAt || snap.at > newestAt)) newestAt = snap.at;\n\
-          if (Array.isArray(snap.branches)) {\n\
-            for (const b of snap.branches) {\n\
-              totalBranches.push({\n\
-                ...b,\n\
-                repo: r,\n\
-                sessionUrl: snap.sessions?.[b.name] || b.sessionUrl,\n\
-              });\n\
-            }\n\
-          }\n\
-          if (snap.sessions) {\n\
-            for (const [k, v] of Object.entries(snap.sessions)) {\n\
-              totalSessions[`${r}@${k}`] = v;\n\
-            }\n\
-          }\n\
-          rawAll[r] = snap.raw || snap;\n\
-        }\n\
-\n\
-        totalBranches.sort((a, b) => {\n\
-          const ta = Date.parse(a.committedDate || a.date || 0) || 0;\n\
-          const tb = Date.parse(b.committedDate || b.date || 0) || 0;\n\
-          return tb - ta;\n\
-        });\n\
-\n\
-        return {\n\
-          isAll: true,\n\
-          repoCount: repos.length,\n\
-          repos,\n\
-          at: newestAt,\n\
-          duration: totalDuration,\n\
-          branches: totalBranches,\n\
-          branchesCount: totalBranches.length,\n\
-          sessions: totalSessions,\n\
-          sessionsCount: Object.keys(totalSessions).length,\n\
-          raw: rawAll,\n\
-          query: (typeof window !== 'undefined' && window.GH?.queries?.branchesDatedSessions) || 'query BranchesDatedSessions...',\n\
-        };\n\
-      },\n\
-      get currentGraphQL() {\n\
-        void this.graphQLLoading;\n\
-        if (this.graphQLRepo === 'all' || !this.graphQLRepo) {\n\
-          const all = this.allGraphQL;\n\
-          return (all && all.repoCount > 0) ? all : null;\n\
-        }\n\
-        const r = this.graphQLRepo;\n\
-        if (typeof window !== 'undefined') {\n\
-          return window.__graphQLByRepo?.[r] || null;\n\
-        }\n\
-        return null;\n\
-      },\n\
-      get graphQLReposList() {\n\
-        const set = new Set();\n\
-        if (window.__app?.estateRepos) {\n\
-          for (const r of window.__app.estateRepos) {\n\
-            const name = r?.repo || (typeof r === 'string' ? r : '');\n\
-            if (name && name.includes('/')) set.add(name);\n\
-          }\n\
-        }\n\
-        if (window.__app?.estateConfigs) {\n\
-          for (const k of Object.keys(window.__app.estateConfigs)) {\n\
-            if (k && k.includes('/')) set.add(k);\n\
-          }\n\
-        }\n\
-        const reg = REGISTRY();\n\
-        if (reg && reg.includes('/')) set.add(reg);\n\
-        set.add('mehrlander/web-tools');\n\
-        if (typeof window !== 'undefined' && window.__graphQLByRepo) {\n\
-          for (const r of Object.keys(window.__graphQLByRepo)) {\n\
-            if (r && r.includes('/')) set.add(r);\n\
-          }\n\
-        }\n\
-        return ['all', ...set];\n\
-      },\n\
-      async fetchActivityGraphQL(repo, force = false) {\n\
-        const target = repo || this.graphQLRepo || 'all';\n\
-        this.graphQLRepo = target;\n\
-        this.graphQLErr = !this.authed() ? 'Signed out: Please set a GitHub token in the account control to query GraphQL.' : '';\n\
-        if (this.graphQLErr) return;\n\
-        const repos = (target === 'all' ? this.graphQLReposList.slice(1) : [target]).filter(r => force || !window.__graphQLByRepo?.[r]);\n\
-        this.graphQLLoading = true;\n\
-        const { unread } = await window.GH.job('State: discovery', 'tap', () => window.GH.readEach(repos,\n\
-          (repo) => new window.GH({ token: window.TOKEN, repo }).branchesDatedSessions(25, 25, 8), { where: WHERE, what: 'branches of' }));\n\
-        this.graphQLErr = window.GH.leftOut(unread, 'repo')?.tip || '';\n\
-        this.graphQLLoading = false;\n\
-      },\n\
-      copyGraphQLText(text) {\n\
-        if (text) return this.copy(typeof text === 'string' ? text : JSON.stringify(text, null, 2), 'graphQLCopied');\n\
-      },\n\
 \n\
  \n\
       SPANS,\n\
@@ -151100,7 +150839,6 @@ window.ProgramTalk = {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
 \n\
 \n\
