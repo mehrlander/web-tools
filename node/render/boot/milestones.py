@@ -13,7 +13,7 @@ def milestones(run):
     d = json.load(open(os.path.join(run, 'run.json')))
     fr = [f for f in d['frames'] if os.path.exists(os.path.join(run, 'frames', f['name']))]
     ims = [load(run, f) for f in fr]
-    blank = ims[0]
+    if not ims: return None
     first = next((f['t'] for f, im in zip(fr, ims) if ImageStat.Stat(im).stddev[0] > 8), None)
     final = ims[-1]
     vc = fr[0]['t']
@@ -30,4 +30,5 @@ def milestones(run):
 
 if __name__ == '__main__':
     for run in sys.argv[1:]:
-        print(run, json.dumps(milestones(run)))
+        m = milestones(run)
+        print(run, json.dumps(m) if m else 'no frames')

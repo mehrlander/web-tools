@@ -194,12 +194,15 @@ def main(argv):
     ap.add_argument("--emit", metavar="PATH", help="write the weighted graph as CSV")
     args = ap.parse_args(argv[1:])
 
-    root = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"],
-                               capture_output=True, text=True).stdout.strip())
+    def git(*a, **kw):
+        r = subprocess.run(["git", *a], capture_output=True, text=True, **kw)
+        if r.returncode:
+            sys.exit(f"duplicated-claims: {r.stderr.strip()}")
+        return r.stdout
+
+    root = Path(git("rev-parse", "--show-toplevel").strip())
     scope = args.scope
-    files = [f for f in subprocess.run(["git", "ls-files", "-z", "--", scope],
-                                       capture_output=True, text=True, cwd=root
-                                       ).stdout.split("\0") if f]
+    files = [f for f in git("ls-files", "-z", "--", scope, cwd=root).split("\0") if f]
     records = record_paths(root) | vendored_paths(root)
     files = [f for f in files if f.endswith(".md")
              and not any(f.startswith(p) for p in EXCLUDE_PREFIXES)
@@ -207,10 +210,12 @@ def main(argv):
              and f not in records]
 
     index = defaultdict(set)          # shingle -> {file}
-    for f in files:
+    for f in list(files):
         try:
             words = WORD.findall(prose((root / f).read_text(encoding="utf-8")).lower())
-        except (UnicodeDecodeError, OSError):
+        except (UnicodeDecodeError, OSError) as e:
+            print(f"duplicated-claims: {f} could not be read and is not counted: {e}", file=sys.stderr)
+            files.remove(f)
             continue
         for i in range(len(words) - SHINGLE + 1):
             index[" ".join(words[i:i + SHINGLE])].add(f)
@@ -239,7 +244,7 @@ def main(argv):
         # Bytes, since text I/O translates LF to CRLF on Windows.
         data = buf.getvalue().encode("utf-8")
         Path(args.emit).write_bytes(data)
-        print(f"themes-graph: {len(payload(files, hits)['nodes'])} nodes, "
+        print(f"themes-graph: {len(p['nodes'])} nodes, "
               f"{len(hits)} edges -> {args.emit}")
         return 0
 

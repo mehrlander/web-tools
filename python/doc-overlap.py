@@ -127,6 +127,27 @@ def utf16(raw):
     return idx
 
 
+DOC_COLS = ['path', 'sha', 'prose_words', 'passages', 'shingles']
+MATCH_COLS = ['source', 'start', 'end', 'line', 'words', 'hash', 'target', 'target_start', 'target_end',
+              'target_line', 'target_words', 'target_hash', 'cosine']
+
+
+def write(out, docs, rows):
+    """Both tables, written whole before either replaces the last run's, so the
+    two always come from one run."""
+    out.mkdir(parents=True, exist_ok=True)
+    done = []
+    for name, cols, table in (('docs.csv', DOC_COLS, docs), ('matches.csv', MATCH_COLS, rows)):
+        tmp = out / f'.{name}.tmp'
+        with tmp.open('w', newline='', encoding='utf-8') as f:
+            w = csv.DictWriter(f, fieldnames=cols, lineterminator='\n')
+            w.writeheader()
+            w.writerows(table)
+        done.append((tmp, out / name))
+    for tmp, to in done:
+        tmp.replace(to)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', type=Path, default=OUT)
@@ -189,15 +210,7 @@ def main():
                                  cosine=f'{s:.3f}'))
     rows.sort(key=lambda r: (r['source'], r['start'], r['target']))
 
-    args.out.mkdir(parents=True, exist_ok=True)
-    with (args.out / 'docs.csv').open('w', newline='', encoding='utf-8') as f:
-        w = csv.DictWriter(f, fieldnames=['path', 'sha', 'prose_words', 'passages', 'shingles'], lineterminator='\n')
-        w.writeheader()
-        w.writerows(docs)
-    with (args.out / 'matches.csv').open('w', newline='', encoding='utf-8') as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator='\n')
-        w.writeheader()
-        w.writerows(rows)
+    write(args.out, docs, rows)
     print(f'doc-overlap: {len(docs)} files, {len(passages)} passages, '
           f'{len(rows)} matches at cosine >= {FLOOR}', file=sys.stderr)
 

@@ -43,6 +43,7 @@ ffmpeg is taken from imageio_ffmpeg when present, otherwise from PATH.
 """
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -92,6 +93,9 @@ def card(entry, index, total, size):
     note = entry.get("note")
     body_size = fit(lines, inner, ceiling=round(h * 0.16))
     body_f = font("DejaVuSans-Bold.ttf", body_size)
+    for text in lines:
+        if MEASURE.textlength(text, font=body_f) > inner:
+            sys.exit(f"card {index + 1}: this line is cut off even at the smallest size: {text}")
     note_f = font("DejaVuSans.ttf", round(body_size * 0.62))
 
     img = Image.new("RGB", size, BG)
@@ -159,23 +163,30 @@ def ffmpeg_exe():
 
 def encode(cards, out, seconds, fps):
     out.parent.mkdir(parents=True, exist_ok=True)
+    # Written beside the last good video, which a failed run leaves in place.
+    tmp = out.with_name(f".{os.getpid()}-{out.name}")
     cmd = [
         ffmpeg_exe(), "-y", "-loglevel", "error",
         "-f", "image2pipe", "-framerate", str(fps), "-i", "-",
         "-c:v", "libx264", "-profile:v", "baseline", "-level", "3.1",
         "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-        "-r", str(fps), str(out),
+        "-r", str(fps), str(tmp),
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
-    for img in cards:
-        b = BytesIO()
-        img.save(b, format="PNG")
-        frame = b.getvalue()
-        for _ in range(seconds * fps):
-            proc.stdin.write(frame)
-    proc.stdin.close()
+    try:
+        for img in cards:
+            b = BytesIO()
+            img.save(b, format="PNG")
+            frame = b.getvalue()
+            for _ in range(seconds * fps):
+                proc.stdin.write(frame)
+        proc.stdin.close()
+    except BrokenPipeError:
+        pass  # ffmpeg stopped early, and its exit code says so below
     if proc.wait() != 0:
+        tmp.unlink(missing_ok=True)
         sys.exit("ffmpeg failed")
+    os.replace(tmp, out)
 
 
 def main():

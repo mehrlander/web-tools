@@ -19,7 +19,7 @@ LIST = ROOT / "data" / "vendored-copies.txt"
 
 def copies():
     if not LIST.is_file():
-        return set()
+        sys.exit("vendored-copies: data/vendored-copies.txt is gone, so no copy can be told from a file of this repo")
     lines = LIST.read_text(encoding="utf-8").splitlines()
     return {l.strip() for l in lines if l.strip() and not l.startswith("#")}
 
@@ -28,8 +28,10 @@ def main(argv):
     if argv[1:] != ["--staged"]:
         sys.exit(__doc__.strip().splitlines()[-1].strip())
     staged = subprocess.run(["git", "-C", str(ROOT), "diff", "--cached", "--name-only", "-z"],
-                            capture_output=True, text=True).stdout.split("\0")
-    named = sorted(copies() & set(staged))
+                            capture_output=True, text=True)
+    if staged.returncode:
+        sys.exit(f"vendored-copies: git could not list what is staged: {staged.stderr.strip()}")
+    named = sorted(copies() & set(staged.stdout.split("\0")))
     for path in named:
         print(f"{path} is a vendored copy: edit its source, or the next refresh "
               "overwrites this (fine if this commit is that refresh)")

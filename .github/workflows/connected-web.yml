@@ -87,3 +87,12 @@ jobs:
             sleep $((i * 5))
           done
           exit 1
+      # After the publish step, so one broken record does not hold back the
+      # rest. A count only: this log is public and the names are private.
+      - name: Fail when a record could not be read
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          unread = json.load(open('private/state/connected-web/summary.json'))['unread']
+          sys.exit(f'{unread} record(s) could not be read and are left out of the index' if unread else 0)
+          PY
