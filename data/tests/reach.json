@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "7f852ba03323a1324a2be284cdd13584d729a347",
-    "head_sha": "7f852ba03323a1324a2be284cdd13584d729a347",
+    "checkout_sha": "a27c7c0457ce79c7a2b15c2e325240f8f346019b",
+    "head_sha": "a27c7c0457ce79c7a2b15c2e325240f8f346019b",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-27T07:37:02.536Z",
+  "finished_at": "2026-12-27T07:53:57.814Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -49836,13 +49836,11 @@
         "lib/f000.js",
         "lib/f001.js",
         "lib/f003.js",
-        "lib/f077.js",
         "lib/f078.js",
         "lib/f079.js",
         "lib/f080.js",
         "lib/f081.js",
         "lib/f169.js",
-        "lib/f170.js",
         "lib/f171.js",
         "lib/gh-api.js",
         "lib/gh-boot.js",
@@ -49891,13 +49889,11 @@
         "lib/f000.js",
         "lib/f001.js",
         "lib/f003.js",
-        "lib/f077.js",
         "lib/f078.js",
         "lib/f079.js",
         "lib/f080.js",
         "lib/f081.js",
         "lib/f169.js",
-        "lib/f170.js",
         "lib/f171.js",
         "state/scheduled-daemon.json",
         "state/scheduled-tasks.json"
