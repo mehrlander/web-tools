@@ -393,6 +393,16 @@ test('drafts that arrivals set aside are all kept, and all offered', async () =>
   assert.equal(store.getItem('dictate:aside'), null);
   at.done();
 });
+test('an address that names where notes go is said on the page', async () => {
+  const at = await open('dest=me/notes@next:in/box');
+  assert.equal((await line(at.el, 'dest')).trim(), '\u201cTo box\u201d writes to me/notes@next:in/box.');
+  assert.ok(button(at.el, 'To box'));
+  at.done();
+  const plain = await open('');
+  assert.equal(plain.el.querySelector('[data-standing=dest]'), null);
+  assert.ok(button(plain.el, 'To dump'));
+  plain.done();
+});
 test('two notes of one minute with one opening are two files, dated by this device', async (t) => {
   const { page, github, done } = await open('dest=me/home:chron/dump', { files: {} });
   // Half past six in the evening, where the UTC day is already the next one.

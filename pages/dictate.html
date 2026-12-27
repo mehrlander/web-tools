@@ -596,7 +596,8 @@
       offer: false,
       saving: '',
       canShare: typeof navigator !== 'undefined' && !!navigator.share,
-      destName: DEST.repo + (DEST.dir && ':' + DEST.dir),
+      destName: DEST.repo + (DEST.ref && '@' + DEST.ref) + (DEST.dir && ':' + DEST.dir),
+      dropLabel: 'To ' + (DEST.dir || DEST.repo).split('/').pop(),
       _wake: null,
       // ── File mode ───────────────────────────────────────────────────────
       // `fileBase` is the text GitHub holds at `fileSha`, as far as this page
@@ -616,6 +617,7 @@
       // toast is gone in seconds, and the page behind it then looks sound.
       get standing() {
         const out = [];
+        if (q.get('dest') && !FILE) out.push({ key: 'dest', say: '\u201c' + this.dropLabel + '\u201d writes to ' + this.destName + '.' });
         if (this.unkept) out.push({ key: 'unkept', say: 'These words are not kept on this device: the browser refused to store them. Copy or send them before you leave.' });
         if (this.refusedToken) out.push({ key: 'token', say: 'GitHub refused this browser\u2019s token. Your words are kept here, and Copy and Share need none.' });
         const changed = 'The file changed on GitHub after you began this edit';
@@ -5413,7 +5415,7 @@
     <button x-show="!file" @click="drop()" :disabled="blank || !!saving"
             class="btn h-12 min-h-0 grow basis-0 px-0 gap-1.5 text-sm disabled:text-base-content/70"
             :class="lead('drop')" :data-title-tip="'Write a dated markdown file into ' + destName + ', for the next drain'">
-      <i class="ph ph-tray-arrow-down text-lg"></i><span x-text="'To ' + destName.split(/[/:]/).pop()">To dump</span>
+      <i class="ph ph-tray-arrow-down text-lg"></i><span x-text="dropLabel">To dump</span>
     </button>
   </div>
 
