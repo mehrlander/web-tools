@@ -53210,7 +53210,7 @@ const PART_SEAT = (...at) => window.partSeat(PROGRAM_PARTS, ...at);\n\
 const TAB_SEAT = (tab) => `<div class=\"contents\" x-show=\"tabOf(p) === '${tab}'\">${PART_SEAT(tab, tab, `openPart('${tab}')`)}</div>`;\n\
 \n\
 document.addEventListener('alpine:init', function() {\n\
-  const { HOME, dayKey } = window.Programs;\n\
+  const HUB = 'mehrlander/web-tools', { HOME, dayKey } = window.Programs;\n\
  \n\
   const WHERE = 'alpineComponents/program.js';\n\
 \n\
@@ -54189,7 +54189,7 @@ document.addEventListener('alpine:init', function() {\n\
         };\n\
       },\n\
     };\n\
-    return window.viewParts(own, WHERE, PROGRAM_PARTS, { PROGRAM_HEAT_WEEKS, RAIL_STEP, pc, wash, PART_SEAT, job, keep, memoPanel, dayWords, textOf, charterText });\n\
+    return window.viewParts(own, WHERE, PROGRAM_PARTS, { HUB, PROGRAM_HEAT_WEEKS, RAIL_STEP, pc, wash, PART_SEAT, job, keep, memoPanel, dayWords, textOf, charterText });\n\
   });\n\
 });\n\
 ",
