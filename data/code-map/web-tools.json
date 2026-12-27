@@ -3115,17 +3115,17 @@
    "path": "lib/gh-fetch.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 579,
-   "bytes": 31396,
+   "lines": 580,
+   "bytes": 31517,
    "tests": 12,
    "bundle": {
     "app": {
-     "raw": 19188,
-     "gz": 5612
+     "raw": 19226,
+     "gz": 5614
     },
     "lib": {
-     "raw": 19188,
-     "gz": 5612
+     "raw": 19226,
+     "gz": 5614
     }
    }
   },
@@ -3169,17 +3169,17 @@
    "path": "lib/kits/activity-crawl.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 361,
-   "bytes": 21909,
+   "lines": 366,
+   "bytes": 22368,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 10761,
-     "gz": 3249
+     "raw": 11111,
+     "gz": 3372
     },
     "lib": {
-     "raw": 10761,
-     "gz": 3249
+     "raw": 11111,
+     "gz": 3372
     }
    }
   },
@@ -3617,17 +3617,17 @@
    "path": "lib/kits/content-index.js",
    "layer": "kit",
    "family": "kits/content-*",
-   "lines": 375,
-   "bytes": 20844,
-   "tests": 6,
+   "lines": 378,
+   "bytes": 21163,
+   "tests": 8,
    "bundle": {
     "app": {
-     "raw": 13655,
-     "gz": 4758
+     "raw": 13899,
+     "gz": 4877
     },
     "lib": {
-     "raw": 13655,
-     "gz": 4758
+     "raw": 13899,
+     "gz": 4877
     }
    },
    "reads": [
@@ -3931,16 +3931,16 @@
    "layer": "kit",
    "family": "kits/doc-*",
    "lines": 119,
-   "bytes": 6121,
-   "tests": 1,
+   "bytes": 6180,
+   "tests": 2,
    "bundle": {
     "app": {
-     "raw": 4269,
-     "gz": 1569
+     "raw": 4328,
+     "gz": 1600
     },
     "lib": {
-     "raw": 4269,
-     "gz": 1569
+     "raw": 4328,
+     "gz": 1600
     }
    },
    "reads": [
@@ -4862,16 +4862,16 @@
    "layer": "kit",
    "family": "kits/file-*",
    "lines": 192,
-   "bytes": 9612,
-   "tests": 7,
+   "bytes": 9620,
+   "tests": 8,
    "bundle": {
     "app": {
-     "raw": 6168,
-     "gz": 2053
+     "raw": 6176,
+     "gz": 2058
     },
     "lib": {
-     "raw": 6168,
-     "gz": 2053
+     "raw": 6176,
+     "gz": 2058
     }
    },
    "reads": [
@@ -6382,17 +6382,17 @@
    "path": "lib/kits/repo-activity-cache.js",
    "layer": "kit",
    "family": "kits/repo-*",
-   "lines": 315,
-   "bytes": 17966,
+   "lines": 317,
+   "bytes": 18132,
    "tests": 11,
    "bundle": {
     "app": {
-     "raw": 8582,
-     "gz": 2741
+     "raw": 8659,
+     "gz": 2768
     },
     "lib": {
-     "raw": 8582,
-     "gz": 2741
+     "raw": 8659,
+     "gz": 2768
     }
    },
    "reads": [
@@ -6835,16 +6835,16 @@
    "layer": "kit",
    "family": "kits/shell-*",
    "lines": 406,
-   "bytes": 26887,
+   "bytes": 26944,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 20298,
-     "gz": 5611
+     "raw": 20325,
+     "gz": 5623
     },
     "lib": {
-     "raw": 20298,
-     "gz": 5611
+     "raw": 20325,
+     "gz": 5623
     }
    },
    "reads": [
@@ -8275,9 +8275,9 @@
    "path": "node/activity-crawl.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 437,
-   "bytes": 21764,
-   "tests": 6,
+   "lines": 480,
+   "bytes": 23976,
+   "tests": 7,
    "invocation": "npm:activity-refresh"
   },
   {
@@ -8502,7 +8502,7 @@
    "family": "scripts:node/build",
    "lines": 19,
    "bytes": 887,
-   "tests": 12,
+   "tests": 13,
    "invocation": "imported"
   },
   {
@@ -8716,8 +8716,8 @@
    "path": "node/check-branch-status.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 144,
-   "bytes": 7482,
+   "lines": 141,
+   "bytes": 7390,
    "tests": 1,
    "invocation": "argv"
   },
@@ -8734,17 +8734,17 @@
    "path": "node/content-index-seed.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 112,
-   "bytes": 6457,
-   "tests": 0,
+   "lines": 124,
+   "bytes": 6815,
+   "tests": 1,
    "invocation": "argv"
   },
   {
    "path": "node/derived-csv-merge.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 134,
-   "bytes": 6154,
+   "lines": 147,
+   "bytes": 6808,
    "tests": 4,
    "invocation": "imported"
   },
@@ -8752,8 +8752,8 @@
    "path": "node/doc-authors-seed.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 105,
-   "bytes": 5604,
+   "lines": 106,
+   "bytes": 5747,
    "tests": 2,
    "invocation": "imported"
   },
@@ -8761,17 +8761,17 @@
    "path": "node/doc-index-seed.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 84,
-   "bytes": 4551,
-   "tests": 0,
+   "lines": 88,
+   "bytes": 4631,
+   "tests": 1,
    "invocation": "argv"
   },
   {
    "path": "node/gh-traffic.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 104,
-   "bytes": 4066,
+   "lines": 112,
+   "bytes": 4432,
    "tests": 2,
    "invocation": "imported"
   },
@@ -8779,8 +8779,8 @@
    "path": "node/git-change.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 302,
-   "bytes": 11510,
+   "lines": 304,
+   "bytes": 11530,
    "tests": 1,
    "invocation": "argv"
   },
@@ -8788,8 +8788,8 @@
    "path": "node/git-gh.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 645,
-   "bytes": 24230,
+   "lines": 655,
+   "bytes": 24769,
    "tests": 1,
    "invocation": "imported"
   },
@@ -8797,9 +8797,9 @@
    "path": "node/gold-set.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 199,
-   "bytes": 9986,
-   "tests": 0,
+   "lines": 201,
+   "bytes": 10065,
+   "tests": 1,
    "invocation": "npm:gold-set"
   },
   {
@@ -8815,8 +8815,8 @@
    "path": "node/pr-wait.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 168,
-   "bytes": 8802,
+   "lines": 173,
+   "bytes": 9363,
    "tests": 2,
    "invocation": "npm:pr-wait"
   },
@@ -8825,7 +8825,7 @@
    "layer": "script",
    "family": "scripts:node",
    "lines": 25,
-   "bytes": 1262,
+   "bytes": 1255,
    "tests": 14,
    "invocation": "imported"
   },
@@ -9114,15 +9114,15 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 267,
+   "tests": 271,
    "invocation": "imported"
   },
   {
    "path": "node/sessions-crawl.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 273,
-   "bytes": 12804,
+   "lines": 287,
+   "bytes": 13636,
    "tests": 3,
    "invocation": "npm:sessions-refresh"
   },
@@ -9283,8 +9283,8 @@
    "path": "node/ui-units.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 484,
-   "bytes": 28415,
+   "lines": 500,
+   "bytes": 29433,
    "tests": 2,
    "invocation": "npm:ui-units"
   },
@@ -9311,7 +9311,7 @@
    "layer": "script",
    "family": "scripts:node",
    "lines": 104,
-   "bytes": 4848,
+   "bytes": 4834,
    "tests": 1,
    "invocation": "argv"
   },
@@ -18288,6 +18288,11 @@
   },
   {
    "from": "node/activity-crawl.mjs",
+   "to": "node/build/kit-shim.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/activity-crawl.mjs",
    "to": "node/gh-traffic.mjs",
    "kind": "calls"
   },
@@ -18782,8 +18787,23 @@
    "kind": "calls"
   },
   {
+   "from": "node/check-branch-status.mjs",
+   "to": "node/build/kit-shim.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/checkout-setup.mjs",
    "to": "node/derived-csv-merge.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/content-index-seed.mjs",
+   "to": "node/build/kit-shim.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/content-index-seed.mjs",
+   "to": "node/git-gh.mjs",
    "kind": "calls"
   },
   {
@@ -18798,12 +18818,37 @@
   },
   {
    "from": "node/doc-authors-seed.mjs",
+   "to": "node/build/kit-shim.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/doc-authors-seed.mjs",
    "to": "node/workspace-paths.mjs",
    "kind": "calls"
   },
   {
    "from": "node/doc-index-seed.mjs",
+   "to": "node/build/kit-shim.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/doc-index-seed.mjs",
+   "to": "node/git-gh.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/doc-index-seed.mjs",
    "to": "node/workspace-paths.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/git-change.mjs",
+   "to": "node/git-gh.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/pr-wait.mjs",
+   "to": "node/git-gh.mjs",
    "kind": "calls"
   },
   {
@@ -19124,6 +19169,11 @@
   {
    "from": "node/render/walkthrough-run.mjs",
    "to": "node/render/live-proxy.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/sessions-crawl.mjs",
+   "to": "node/build/kit-shim.mjs",
    "kind": "calls"
   },
   {
