@@ -33,7 +33,7 @@ export async function openPage(window, name, { gh, search = '', hash = '', token
   window.Alpine?.destroyTree(document.body);
   quietly(() => {
     for (const a of [...document.body.attributes]) document.body.removeAttribute(a.name);
-    for (const a of next.attributes) document.body.setAttribute(a.name, a.value);
+    for (const a of [...next.attributes]) document.body.setAttributeNode(a.cloneNode());
     document.body.replaceChildren(...next.childNodes);
   });
 
