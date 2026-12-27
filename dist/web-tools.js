@@ -118351,7 +118351,7 @@ window.FabGuide = {\n\
  \n\
     if (this.activeTab === 'render') {\n\
       if (ref) this.loadGuide();\n\
-      else if (path) { this.loadPageLast(); this.loadPageChanges(); }\n\
+      else if (path) { this.loadPageLast(); this.loadPageChanges(); this.loadFillings(); }\n\
     }\n\
   },\n\
   seats: () => ({ guide: `\n\
@@ -118592,6 +118592,31 @@ window.FabGuide = {\n\
 \n\
 \n\
 \n\
+                        <template x-if=\"fillings.length || fillingsNote\">\n\
+                          <section data-fab-fillings>\n\
+                            <div class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold mb-1\">Other examples</div>\n\
+                            <p x-show=\"fillingsNote\" data-shown=\"failed\" class=\"text-[12px] text-error/70\" x-text=\"fillingsNote\"></p>\n\
+                            <ul x-show=\"fillings.length\" class=\"flex flex-col rounded border border-base-300/70 bg-base-200/40 divide-y divide-base-300/60 min-w-0\">\n\
+                              <template x-for=\"f in fillingsShown\" :key=\"f.id\">\n\
+                                <li class=\"min-w-0\">\n\
+                                  <a :href=\"f.href\" data-fab-filling class=\"flex min-w-0 flex-col gap-0.5 px-2 py-1.5 hover:bg-base-content/10\">\n\
+                                    <span class=\"text-[13px] leading-snug break-words\" x-text=\"f.title\"></span>\n\
+                                    <span class=\"flex min-w-0 gap-2 text-[12px] text-base-content/55\">\n\
+                                      <span class=\"min-w-0 truncate font-mono\" x-text=\"f.name\" :data-title-tip=\"f.id\"></span>\n\
+                                      <span class=\"ml-auto shrink-0\" x-text=\"f.added\"></span>\n\
+                                    </span>\n\
+                                  </a>\n\
+                                </li>\n\
+                              </template>\n\
+                            </ul>\n\
+                            <button x-show=\"fillings.length > fillingsShown.length\" type=\"button\" @click=\"fillingsAll = true\" data-fab-fillings-all\n\
+                                    class=\"btn btn-ghost btn-xs max-sm:h-11 mt-1\" x-text=\"'Show all ' + fillings.length\"></button>\n\
+                          </section>\n\
+                        </template>\n\
+\n\
+\n\
+\n\
+\n\
 \n\
 \n\
                         <section data-fab-refresh data-at=\"fab-refresh\" x-data=\"{ rs: [], tick: 0,\n\
@@ -118791,6 +118816,9 @@ window.FabGuide = {\n\
  \n\
 \n\
       pageChanges: [], pageChangesBusy: false, pageChangesNote: '', _changesFor: '',\n\
+\n\
+\n\
+      fillings: [], fillingsAll: false, fillingsNote: '', _fillingsFor: '',\n\
 \n\
  \n\
  \n\
@@ -119049,6 +119077,33 @@ window.FabGuide = {\n\
           if (this._changesFor === key || !this._changesFor) this.pageChangesBusy = false;\n\
         }\n\
       },\n\
+ \n\
+ \n\
+ \n\
+      async loadFillings() {\n\
+        const page = (this.repo || this.HUB) === this.HUB && !this.subjectLocal && /^pages\\/.+\\.html$/.test(this.path) ? this.path : '';\n\
+        let here = '';\n\
+        try { const { search, hash } = this._subjectWin().location; here = decodeURIComponent(search + '&' + hash); } catch (e) {}\n\
+        const key = page + ' ' + here;\n\
+        if (this._fillingsFor === key) return;\n\
+        this._fillingsFor = key; this.fillings = []; this.fillingsAll = false; this.fillingsNote = '';\n\
+        if (!page || !this.hasToken || !window.GH) return;\n\
+        try {\n\
+          const S = await this._need('kits/state-files.js', 'StateFiles');\n\
+          const { doc } = await S.read(new window.GH({ token: this._savedToken(), repo: this.noteRegistry(), ref: 'main' }), 'state/form-fillings.json');\n\
+          if (this._fillingsFor !== key) return;\n\
+\n\
+          const shown = (open) => here.split(/[?#&]/).includes(decodeURIComponent(open.split(/[?#]/)[1]));\n\
+          this.fillings = (doc?.pages?.[page] || []).filter(f => !shown(f.open)).map(f => ({\n\
+            id: f.repo + ':' + f.path, title: f.title, name: f.path.split('/').pop(), added: f.added, href: this.SITE + f.open,\n\
+          }));\n\
+        } catch (e) {\n\
+          if (this._fillingsFor !== key) return;\n\
+          this._fillingsFor = '';\n\
+          if (e?.status !== 404) this.fillingsNote = 'The other examples could not be read: ' + (e?.why || window.GH.why(e));\n\
+        }\n\
+      },\n\
+      get fillingsShown() { return this.fillingsAll ? this.fillings : this.fillings.slice(0, 5); },\n\
 \n\
  \n\
 \n\
@@ -119178,6 +119233,7 @@ window.FabGuide = {\n\
         this.loadCompIndex();\n\
         this.noteSync();\n\
         this.loadNoteItems();\n\
+        this.loadFillings();\n\
       },\n\
     };\n\
   },\n\
