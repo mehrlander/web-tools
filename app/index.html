@@ -1694,7 +1694,7 @@ function app(){
   tokenUsageSeen: false, // mount the Token usage pane on its first visit, and keep it
   renderedSeen: false, // mount the Rendered pane on its first visit, and keep it
   renderedTab: '',  // '' (By page) | 'walkthroughs'
-  renderedItem: '', // the open row's target, as pages/<name>.html or view/<key>
+  renderedItem: '', // the open row's target, or the page Walkthroughs is narrowed to, as pages/<name>.html or view/<key>
   tendingTab: '',   // '' (Open) | 'settled'
   tendingItem: '',  // a finding's note id, when a link names one
   tendingRepo: '',  // a filter handed in from a card or a row; not stamped
@@ -3102,10 +3102,11 @@ function app(){
     // Rendered: each page or app view with the merged changes that reached it
     // and the walkthroughs that open on it, an Activity pill
     // (lib/alpineComponents/looks.js). `tab` is its Walkthroughs tab when not
-    // the default By page, and `item` the open row's target.
+    // the default By page, and `item` the open row's target, or the page
+    // the Walkthroughs tab is narrowed to.
     { key: 'rendered', open(u){ this.goRendered({ tab: u.tab, item: u.item }); },
       stamp(p){
-        put(p, { tab: this.renderedTab, item: !this.renderedTab && this.renderedItem });
+        put(p, { tab: this.renderedTab, item: this.renderedItem });
       } },
     // App views, by the promoted page and not the open repository. ?app= takes a slug a
     // manifest declares, or `owner/repo[@ref]:path`; the five appRepo… keys, the older

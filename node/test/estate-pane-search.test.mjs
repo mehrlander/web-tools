@@ -469,6 +469,15 @@ test('Writes opens on the cached commits, reads a period by its dates, and names
   await until(() => data.writeDays === 7, 'the week');
   assert.equal(data.writeCount({ count: 0, sure: true }), '0', 'a whole window counts none as none');
   assert.equal(data.writeCount({ count: 12, sure: false }), '~12');
+  assert.equal(doc.querySelector('[data-at="writes-cut"]').style.display, 'none');
+  // One repository past what a read takes: every one is cut to its start.
+  const at = (h) => new Date(Date.now() - h * 36e5).toISOString(), one = (sha, h) => ({ sha, commit: { message: sha, committer: { date: at(h) }, author: { name: 'me' } } });
+  gh.answers.commits = (r) => (r.repo === 'me/web-tools' ? Array.from({ length: 100 }, (_, i) => one('w' + r.query.page + '-' + i, 2)) : [one('new', 1), one('old', 30)]);
+  await pick('7 days');
+  await until(() => data.writesCut, 'the cut');
+  assert.deepEqual([...data.writesCut.repos], ['me/web-tools']);
+  assert.deepEqual([...data.writeRows.filter((r) => r.repo === 'me/home').map((r) => r.sha)], ['new'], 'the other repository starts where the cut one does');
+  assert.match(doc.querySelector('[data-at="writes-cut"]').textContent, /Only since .+: web-tools has more commits than one read takes/);
   await pick('Newest 30 each');
   assert.equal(data.writeRows.length, 3);
   gh.answers.commits = [];
