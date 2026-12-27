@@ -17,9 +17,9 @@
 // NOTHING REACHES GITHUB'S API. SHOT_LIVE_API is cleared before any page
 // loads, so every api.github.com call that cdn.mjs cannot answer from this
 // checkout or a sibling checkout beside it is answered with a local 404, and
-// net-harness.mjs answers every write 403. No token is read from the
-// environment. The run's render-api tally must read live-proxy=0 and
-// live-anon=0; if it does not, the run stops and exits 3.
+// net-harness.mjs refuses every write. No token is read from the environment.
+// The run's render-api tally must read live-proxy=0 and live-anon=0; if it does
+// not, the report says so once every page is done and the run exits 3.
 //
 // A placeholder token is seeded (not a credential: it never leaves this
 // machine, since no API call does), so the paths a signed-in reader runs are
@@ -46,16 +46,18 @@ import { mkdir, readFile, writeFile, appendFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { launch } from './chromium.mjs';
-import { serveRepo, newContext, guardAndRecord } from './net-harness.mjs';
+import { serveRepo, newContext, guardAndRecord, visit, numberOf } from './net-harness.mjs';
 import { endRender, parseLine } from './api-tally.mjs';
 import { estimateWait, busySpan, endpointOf, latencyOf, DEFAULTS } from './net-wait.mjs';
+import { median } from './boot-stats.mjs';
 import { listPages } from '../build/pages-shots.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, dflt = null) => { const i = args.indexOf(name); return i < 0 ? dflt : args.splice(i, 2)[1]; };
 const flag = name => { const i = args.indexOf(name); return i >= 0 && !!args.splice(i, 1); };
-const summary = opt('--summary'), jobs = +opt('--jobs', 2), settleMs = +opt('--settle', 2500), capMs = +opt('--cap', 25000);
+const number = (name, dflt, least) => numberOf(name, opt(name, dflt), least);
+const summary = opt('--summary'), jobs = number('--jobs', 2, 1), settleMs = number('--settle', 2500), capMs = number('--cap', 25000);
 const tablePath = path.resolve(repoRoot, opt('--table', 'data/net-wait/latency.json'));
 const gitApi = opt('--git-api', 'siblings'), signedIn = !flag('--visitor'), all = flag('--all'), simulate = !flag('--no-simulate');
 const OUT = path.join(repoRoot, 'node/.preview/net-wait');
@@ -118,7 +120,7 @@ async function load(rel, address, hold) {
     }).catch(() => {}));
   });
   let loadErr = null;
-  try { await page.goto(`${origin}/${rel}${address}`, { waitUntil: 'load', timeout: 30000 }); }
+  try { await visit(page, `${origin}/${rel}${address}`, { waitUntil: 'load', timeout: 30000 }); }
   catch (e) { loadErr = e.message.split('\n')[0]; }
   // Settle: no new request for settleMs, or the cap.
   let seen = -1, quietSince = Date.now();
@@ -209,6 +211,7 @@ const ok = rows.filter(r => !r.error);
 const leak = tally['live-proxy'] + tally['live-anon'];
 const P = { ...DEFAULTS, ...(table.bandwidthBytesPerSec ? { bandwidthBytesPerSec: table.bandwidthBytesPerSec } : {}) };
 const quiet = ok.filter(r => !r.calls);
+const broke = r => !!r.loadErr || !!r.errors.length;
 const lines = [
   '## GitHub wait per page', '',
   `${pages.length} page(s) in ${wall} s, ${jobs} at a time, ${signedIn ? 'signed in (a placeholder token that never leaves the machine)' : 'as a visitor (no token)'}, ` +
@@ -227,13 +230,16 @@ const lines = [
   '| Page | API calls | Unanswered | Depth | Bytes | Transfer | Inferred | Simulated | Worst on inferred chain |',
   '|---|--:|--:|--:|--:|--:|--:|--:|---|',
   ...rows.filter(r => r.error || r.calls).map(r => r.error ? `| \`${cell(r.page)}\` | failed: ${cell(r.error)} | | | | | | | |`
-    : `| \`${cell(r.page)}\`${r.capped || r.sim?.capped ? ' (cap)' : ''} | ${r.calls} | ${r.unanswered} | ${r.depth} / ${r.sim ? r.sim.depth : '-'} | ` +
+    : `| \`${cell(r.page)}\`${r.capped || r.sim?.capped ? ' (cap)' : ''}${broke(r) ? ' (errors)' : ''} | ${r.calls} | ${r.unanswered} | ${r.depth} / ${r.sim ? r.sim.depth : '-'} | ` +
       `${kb(r.bytes)} | ${s(r.transferMs)} | ${s(r.estimateMs)} | ${r.sim ? '**' + s(r.sim.waitMs) + '**' : '-'} | ` +
       `${r.worst ? cell(`${r.worst.endpoint} ×${r.worst.onChain} (${s(r.worst.ms)})`) : ''} |`),
 ];
 const short = ok.filter(r => r.unanswered).sort((a, b) => b.unanswered - a.unanswered).slice(0, 10);
 if (short.length) lines.push('', '### What the unanswered calls were', '', '| Page | Unanswered, by endpoint |', '|---|---|',
   ...short.map(r => `| \`${cell(r.page)}\` | ${cell(Object.entries(r.missed).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ×${n}`).join(', '))} |`));
+const broken = ok.filter(broke);
+if (broken.length) lines.push('', '### Pages that failed as they loaded', '', 'Their figures may be of a page cut short.', '',
+  ...broken.map(r => `- \`${r.page}\`: ${[r.loadErr && 'the load failed, ' + r.loadErr, ...r.errors].filter(Boolean).join('; ')}`));
 if (quiet.length) lines.push('', `${quiet.length} page(s) made no API call: ${quiet.map(r => `\`${r.page}\``).join(', ')}.`);
 // Endpoints across the run: where the calls go, and which the table does not list.
 const across = {};
@@ -247,9 +253,8 @@ if (top.length) lines.push('', '### Endpoints across the run', '', '| Endpoint |
 const both = ok.filter(r => r.sim && r.calls >= 5);
 if (both.length) {
   const ratio = both.map(r => r.estimateMs ? r.sim.waitMs / r.estimateMs : 1).sort((a, b) => a - b);
-  const mid = ratio[Math.floor(ratio.length / 2)];
   lines.push('', `Inferred against simulated, over ${both.length} page(s) with five calls or more: the simulated wait is ` +
-    `${mid.toFixed(2)}× the inferred at the median (range ${ratio[0].toFixed(2)}× to ${ratio.at(-1).toFixed(2)}×).`);
+    `${median(ratio).toFixed(2)}× the inferred at the median (range ${ratio[0].toFixed(2)}× to ${ratio.at(-1).toFixed(2)}×).`);
 }
 const later = ok.filter(r => r.sim?.later);
 if (later.length) lines.push('', `Calls after the load went quiet for over ${P.maxGapMs} ms (a timer or a poll; left out of the simulated span): ` +
