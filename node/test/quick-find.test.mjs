@@ -883,6 +883,29 @@ test('a list answers by title above the items that hold the query, and opens its
   assert.deepEqual(went, ['peeves', 'to-do']);
 });
 
+test('the owner\'s own prompts and questions answer by their words, and open at the turn or in the floor panel', async () => {
+  FILES['lists/prompts.json'] = { title: 'Prompts', icon: 'chat-text', items: [
+    { session: 'd2c10576', created_at: '2026-12-26T23:57:12.221Z', text: 'Go ahead with the workbook' },
+    { session: '8873f981', created_at: '2026-12-26T23:54:27.723Z', text: 'Go ahead with the workbook' }] };
+  FILES['lists/questions.json'] = { title: 'Questions', icon: 'seal-question', items: [
+    { id: 'q-1', session: 'd2c10576', created_at: '2026-12-26T23:52:55.134Z', text: 'Is the workbook in?' }] };
+  await armLists();
+  LISTINGS[REGISTRY].push('prompts.json', 'questions.json');
+  data._listsNext = 0;
+  await data.ensureLists();
+  const went = [], rows = () => data.sections.find(s => s.id === 'lists').rows;
+  Object.assign(shell, { openLinkRoute: (r) => went.push(r.href), _fabData: () => ({ openFloor: (tab) => went.push(tab) }) });
+  try {
+    data.q = 'the workbook';
+    assert.deepEqual(j(rows().map(r => r.sub)), ['Prompts', 'Prompts', 'Questions']);
+    assert.equal(new Set(rows().map(r => r.key)).size, 3, 'the same words sent twice are two rows');
+    data.act(rows()[1]);
+    data.q = 'list:questions';
+    data.act(rows()[0]);
+    assert.deepEqual(went, ['?view=sessions&item=8873f981&itemtab=turns&at=2026-12-26T23%3A54%3A27.723Z', 'questions']);
+  } finally { delete shell.openLinkRoute; delete shell._fabData; data.q = ''; delete FILES['lists/prompts.json']; delete FILES['lists/questions.json']; }
+});
+
 test('list: names every list, list:frag narrows by title then items, and offers the Lists view', async () => {
   await armLists();
   data.q = 'list:';
