@@ -47,6 +47,8 @@ import { makeWindow, mount, repoRoot, runLib, startAlpine, tick, until } from '.
 import { fakeGH } from './fake-gh.mjs';
 import { OUT, JSON_OUT, COLS, SHAPES, KINDS, ROLES, declarations, floorDeclarations, routeIds, deriveRows, deriveJson, stripModels, pageFiles, pageId } from '../build/view-models.mjs';
 import { writeCsv, parseCsv } from '../build/registries-load.mjs';
+import { makeShell } from './shell.mjs';
+import { TAB_FILE } from './map-source.mjs';
 import { floorFiles, floorViews, floorSource, readDeclaration } from '../build/floor-anatomy.mjs';
 
 const read = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
@@ -95,11 +97,6 @@ const MAP_UNDECLARED = [
   'registries', 'outposts', 'checkouts', 'units', 'forms', 'dimensions', 'patterns', 'diagrams', 'projects', 'research', 'exploration',
   'watch', 'public', 'names',
 ];
-
-// The file that draws each Map tab, from map.js's own table (MAP_PARTS). The
-// route's files leave some of them out.
-const MAP_FILE = Object.fromEntries([...read('lib/alpineComponents/map.js').matchAll(/\{ file: '(alpineComponents\/map-[\w-]+\.js)', data: '\w+', tabs: \[([^\]]*)\]/g)]
-  .flatMap(m => [...m[2].matchAll(/'([\w-]+)'/g)].map(t => [t[1], 'lib/' + m[1]])));
 
 // The map of this tree: the committed one is written on main only.
 const MAP = JSON.parse(spawnSync(process.execPath, ['node/build/code-map.mjs', '--print'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1 << 28 }).stdout);
@@ -157,7 +154,7 @@ test('every declaration names a route, sits in its code and is well formed', () 
     }
     const route = ROUTES.find(r => r.id === d.id);
     assert.ok(route, `${d.file} declares a model for ${d.id}, which docs/app-routes.csv does not list`);
-    assert.ok(d.file === SHELL || route.files.includes(d.file) || HOSTS[d.id] === d.file || (d.id === 'map' && d.part && Object.values(MAP_FILE).includes(d.file)),
+    assert.ok(d.file === SHELL || route.files.includes(d.file) || HOSTS[d.id] === d.file || (d.id === 'map' && d.tabs.every(t => TAB_FILE[t.tab] === d.file)),
       `${d.id}: declared in ${d.file}, which is neither the shell nor one of the route's files`);
     wellFormed(d);
   }
@@ -189,7 +186,7 @@ test('every Map tab is declared once, by its own file or by the Context view tha
   const own = DECLS.filter(d => d.id === 'map').flatMap(d => d.tabs.map(t => ({ tab: t.tab, file: d.file })));
   // The shell opens these in the Context view, whatever view the address names,
   // so the Data tab shows them that view's model.
-  const context = [...read(SHELL).match(/^const DOCS_SECTIONS = \[([^\]]*)\]/m)[1].matchAll(/'([\w-]+)'/g)].map(m => m[1]);
+  const context = makeShell().shell.docsSections;
   const docs = DECLS.find(d => d.id === 'docs').tabs.map(t => t.tab);
   for (const t of context) assert.ok(docs.includes(t), `${t} is a section of the Context view, whose model does not name it`);
   for (const t of tabs) {
@@ -197,7 +194,7 @@ test('every Map tab is declared once, by its own file or by the Context view tha
     assert.equal(at.length, 1, `map/${t}: ${at.length ? at.join(' and ') : 'no model declared; declare one in its file or add it to MAP_UNDECLARED'}`);
   }
   for (const t of [...own.map(x => x.tab), ...MAP_UNDECLARED]) assert.ok(tabs.includes(t), `${t} is no address of docs/map-tabs.csv`);
-  for (const x of own) assert.equal(x.file, MAP_FILE[x.tab], `map/${x.tab} is declared in a file that does not draw it`);
+  for (const x of own) assert.equal(x.file, TAB_FILE[x.tab], `map/${x.tab} is declared in a file that does not draw it`);
 });
 
 test('a declared file source with a fixed path matches the code the view reaches', () => {
