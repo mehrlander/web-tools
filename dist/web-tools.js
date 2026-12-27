@@ -20576,7 +20576,8 @@ function registerFloorFinds() {\n\
     _floorFindsMark() { this._findHitStates(this.floorFinds.filter(f => seen.has(f.id)).flatMap(f => f.hits)); },\n\
  \n\
 \n\
- \n\
+\n\
+\n\
  \n\
  \n\
 \n\
@@ -20591,7 +20592,7 @@ function registerFloorFinds() {\n\
           const hit = r => ({ ...r, icon: (L.HITS[r.kind] || {}).icon || 'ph-link', glyph: this._hitGlyph(r, seats || {}),\n\
                               after: r.after && r.after.startsWith(r.label) ? r.after.slice(r.label.length).trim() : r.after });\n\
           return {\n\
-            id: String(it.id), n: Number.isInteger(it.n) && it.n > 0 ? it.n : 0, more,\n\
+            id: String(it.id), n: Number.isInteger(it.n) && it.n > 0 ? it.n : 0, more, dish: it.kind === 'dish',\n\
             asked: this._askedMark(L.askedIn(it), seats),\n\
             ask: String(it.ask || '').trim(), backfill: it.backfill === true,\n\
             all: L.hitRows(it, true).rows.map(hit),\n\
@@ -20635,6 +20636,7 @@ function registerFloorFinds() {\n\
                      :aria-expanded=\"findTip &amp;&amp; findTip.id === f.id &amp;&amp; !findTip.kind ? 'true' : 'false'\"\n\
                      class=\"min-w-0 flex-1 truncate text-left text-sm text-base-content/80 rounded hover:text-primary cursor-pointer [&_strong]:font-semibold [&_strong]:text-base-content\"\n\
                      x-html=\"f.cueHtml\" :aria-label=\"(f.n ? 'F' + f.n + ' ' : '') + f.cuePlain\"></button>\n\
+                  <span x-show=\"f.dish\" class=\"shrink-0 self-center flex text-base-content/60\" data-fab-find-dish role=\"img\" aria-label=\"Asked for everything on the topic\" data-title-tip=\"Asked for everything on the topic\"><i class=\"ph ph-bowl-food text-sm\" aria-hidden=\"true\"></i></span>\n\
                   <span class=\"shrink-0 font-mono text-xs tabular-nums text-base-content/50\" x-text=\"f.age\" :data-title-tip=\"f.when\" data-fab-find-age></span>\n\
                 </div>\n\
                 <div class=\"flex flex-col min-w-0 ml-10\" role=\"list\" :aria-label=\"'Found for ' + (f.n ? 'F' + f.n : 'this find')\" data-fab-find-hits>\n\
