@@ -38176,7 +38176,6 @@ function registerMapProjects() {\n\
       },\n\
       researchDate(r){ return (r.path.match(/(\\d{4}-\\d{2}-\\d{2})/) || [])[1] || ''; },\n\
 \n\
-\n\
       probeHref(r){\n\
         return this.componentDemoUrl({ path: 'pages/probe.html', query: 'src=' + encodeURIComponent(r.repo + (r.ref && r.ref !== 'main' ? '@' + r.ref : '') + ':' + r.path) });\n\
       },\n\
