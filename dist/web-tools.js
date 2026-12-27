@@ -197473,9 +197473,6 @@ window.wring = {\n\
  \n\
  \n\
  \n\
-\n\
- \n\
- \n\
  \n\
  \n\
 \n\
@@ -197497,19 +197494,13 @@ window.wring = {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
+ \n\
  \n\
   const bienniumName = (s) => `${s}-${String((s + 1) % 100).padStart(2, '0')}`;\n\
   const openBiennium = (d = new Date()) => {\n\
     const y = d.getUTCFullYear(), dec = d.getUTCMonth() === 11;\n\
     return bienniumName(y % 2 ? y : dec ? y + 1 : y - 1);\n\
   };\n\
-  const closingBiennium = (d = new Date()) => {\n\
-    const y = d.getUTCFullYear();\n\
-    return y % 2 === 0 && d.getUTCMonth() === 11 ? bienniumName(y - 1) : null;\n\
-  };\n\
-  const currentBiennium = openBiennium;\n\
   const startYear = (biennium) => +String(biennium).slice(0, 4);\n\
   const bienniumBefore = (biennium) => bienniumName(startYear(biennium) - 2);\n\
 \n\
@@ -197856,7 +197847,7 @@ window.wring = {\n\
 \n\
   const root = (typeof window !== 'undefined' ? window : globalThis);\n\
   root.wslCore = {\n\
-    BASE, URLS, ABBR, sanitize, openBiennium, closingBiennium, currentBiennium, bienniumBefore,\n\
+    BASE, URLS, ABBR, sanitize, openBiennium, bienniumBefore,\n\
     PENSION_MAP, classifyPensionBill,\n\
     consolidate, findArray, getBillNumber, groupWithCompanions,\n\
     makeParsers\n\
