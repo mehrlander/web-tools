@@ -2791,7 +2791,7 @@ window.copy.text = (text) => {\n\
   let failHandler = null;\n\
   let handedOff = false;\n\
   let lastFail = null;\n\
-  const showPrompt = (msg, info) => {\n\
+  const showPrompt = (msg, info, { title = '', required = false } = {}) => {\n\
     lastFail = info || { message: String(msg || ''), at: Date.now() };\n\
     if (failHandler) {\n\
       let taken = false;\n\
@@ -2806,7 +2806,7 @@ window.copy.text = (text) => {\n\
     document.body.removeAttribute('x-cloak');\n\
     document.body.innerHTML = `\n\
       <form id=\"__ghAuthForm\" class=\"max-w-md mx-auto mt-10 p-4\">\n\
-        <h2 class=\"font-semibold text-lg mb-2\">GitHub token needed</h2>\n\
+        <h2 class=\"font-semibold text-lg mb-2\">${plain(title) || 'GitHub token needed'}</h2>\n\
         <p class=\"text-sm opacity-70 mb-4 break-words\" data-slot=\"says\">${safe}</p>\n\
         <div class=\"flex flex-wrap gap-2 mb-2\">\n\
           <input name=\"t\" type=\"password\" placeholder=\"GitHub token\"\n\
@@ -2818,7 +2818,7 @@ window.copy.text = (text) => {\n\
           <a href=\"https://github.com/settings/tokens/new?scopes=repo&description=web-tools\"\n\
              target=\"_blank\" rel=\"noopener\" class=\"link link-primary text-xs flex items-center gap-1\">\n\
             <i class=\"ph ph-arrow-square-out\"></i>Get a token</a>\n\
-          <button name=\"clear\" class=\"btn btn-link btn-xs opacity-60 px-0\">Retry without token</button>\n\
+          ${required ? '' : '<button name=\"clear\" class=\"btn btn-link btn-xs opacity-60 px-0\">Retry without token</button>'}\n\
         </div>\n\
       </form>\n\
     `;\n\
@@ -2909,7 +2909,9 @@ window.copy.text = (text) => {\n\
     save(t)     { return writeSaved(t); },\n\
     NOT_SAVED,\n\
     clear()     { return writeSaved(''); },\n\
-    prompt(msg) { showPrompt(msg); },\n\
+\n\
+ \n\
+    prompt(msg, opts) { showPrompt(msg, null, opts); },\n\
     bootDone()  { started = true; },\n\
     bootFailed,\n\
 \n\

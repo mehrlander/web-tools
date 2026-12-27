@@ -22546,6 +22546,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
  \n\
+ \n\
 \n\
  \n\
 \n\
@@ -22565,9 +22566,10 @@ document.addEventListener('alpine:init', function () {\n\
   window.IdeaBoard = { loaded: true };\n\
   const TEMPLATE = `<div class=\"@container h-full min-h-0 flex flex-col\">\n\
 \n\
-  <header class=\"bg-base-100 border-b border-base-300 px-4 py-2 flex items-center gap-3\">\n\
+  <header class=\"bg-base-100 border-b border-base-300 px-4 py-2 flex flex-wrap items-center gap-x-3 gap-y-2\">\n\
     <i x-show=\"!framed\" class=\"ph ph-squares-four text-xl text-primary\"></i>\n\
-    <div x-show=\"!framed\" class=\"min-w-0\">\n\
+\n\
+    <div x-show=\"!framed\" class=\"min-w-0 flex-1 @max-lg:basis-[calc(100%-2.5rem)]\">\n\
       <h1 class=\"font-semibold text-lg truncate\" x-text=\"B ? B.title : 'Idea board'\"></h1>\n\
       <div class=\"text-xs truncate\" x-text=\"B?.subject\"></div>\n\
     </div>\n\
@@ -22575,14 +22577,14 @@ document.addEventListener('alpine:init', function () {\n\
       <div class=\"ml-auto flex items-center gap-1\">\n\
 \n\
         <button class=\"btn btn-sm gap-1\" :class=\"cur === 0 ? 'btn-active' : 'btn-ghost'\" @click=\"sync(0, 'header')\" :aria-pressed=\"cur === 0\" aria-label=\"Brief\" data-title-tip=\"Background and method\">\n\
-          <span class=\"text-sky-700\" x-html=\"mark('background', 18)\"></span><span class=\"@max-sm:hidden\">Brief</span>\n\
+          <span class=\"text-sky-700\" x-html=\"mark('background', 18)\"></span><span>Brief</span>\n\
         </button>\n\
-        <button class=\"btn btn-ghost btn-sm gap-1 tabular-nums min-w-28 justify-start\" @click=\"copy()\" aria-label=\"Copy picks\" data-title-tip=\"Copy picks and notes\">\n\
-          <i class=\"ph text-lg\" :class=\"copied ? 'ph-check' : 'ph-copy'\"></i><span x-text=\"copied ? 'Copied' : picks.length + ' picked'\"></span>\n\
+        <button class=\"btn btn-ghost btn-sm gap-1 tabular-nums min-w-36 justify-start\" @click=\"copy()\" :disabled=\"!hasAnswer\" aria-label=\"Copy picks and notes\" data-title-tip=\"Copy picks and notes\">\n\
+          <i class=\"ph text-lg\" :class=\"copied ? 'ph-check' : 'ph-copy'\"></i><span x-text=\"copyLabel\"></span>\n\
         </button>\n\
 \n\
 \n\
-        <button @click=\"send()\" :disabled=\"!canSend\" :aria-label=\"sendTip\" :data-title-tip=\"sendTip\"\n\
+        <button x-show=\"call\" @click=\"send()\" :disabled=\"!canSend\" :aria-label=\"sendTip\" :data-title-tip=\"sendTip\"\n\
                 class=\"btn btn-sm btn-ghost gap-1 min-w-28 justify-start border-[color-mix(in_srgb,var(--color-primary)_45%,var(--color-base-100))] bg-primary/10 text-primary hover:bg-primary/15 disabled:opacity-40\">\n\
           <i class=\"ph text-lg\" :class=\"sending ? 'ph-spinner animate-spin' : sentNow ? 'ph-check' : 'ph-paper-plane-tilt'\"></i><span x-text=\"sendLabel\"></span>\n\
         </button>\n\
@@ -22597,13 +22599,15 @@ document.addEventListener('alpine:init', function () {\n\
     <main data-pattern=\"linked-swiper\" class=\"flex-1 grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] min-h-0 min-w-0\">\n\
 \n\
 \n\
+\n\
+\n\
       <ol x-ref=\"list\" role=\"listbox\" aria-label=\"Concepts\" data-part=\"list\" @keydown=\"listKey($event)\"\n\
-          class=\"max-h-[38dvh] overflow-y-auto [scrollbar-gutter:stable] border-b border-base-300 grid grid-cols-[minmax(0,1fr)] @lg:grid-cols-2 @4xl:grid-cols-3 content-start\">\n\
+          class=\"max-h-[calc(round(down,38dvh,65px)+2rem)] overflow-y-auto [scrollbar-gutter:stable] border-b border-base-300 grid grid-cols-[minmax(0,1fr)] @lg:grid-cols-2 @4xl:grid-cols-3 content-start\">\n\
         <template x-for=\"(d, i) in B.ideas\" :key=\"d.n\">\n\
           <li role=\"option\" data-part=\"item\" :aria-selected=\"cur === i + 1 ? 'true' : 'false'\" :tabindex=\"tab(i + 1)\" @click=\"sync(i + 1, 'list'); $el.focus({ preventScroll: true })\"\n\
               class=\"cursor-pointer grid gap-x-3 items-center px-3 py-2 border-b border-base-200\"\n\
-              :class=\"[row(i + 1), thumbs ? 'grid-cols-[4rem_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]']\">\n\
-            <template x-if=\"thumbs\"><span class=\"h-12 grid place-items-center overflow-hidden\"><img :src=\"d.src\" alt=\"\" class=\"max-h-12 w-auto bg-white\"></span></template>\n\
+              :class=\"[row(i + 1), thumbs ? 'grid-cols-[4rem_minmax(0,1fr)_auto] @4xl:grid-cols-[10rem_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]']\">\n\
+            <template x-if=\"thumbs\"><span class=\"h-12 @4xl:h-24 grid place-items-center overflow-hidden\"><img :src=\"d.src\" alt=\"\" class=\"max-h-12 @4xl:max-h-24 w-auto bg-white\"></span></template>\n\
             <span class=\"grid min-w-0 gap-0.5\">\n\
               <span class=\"font-semibold truncate flex items-center gap-2\"><span x-html=\"chip(d.n)\"></span><span class=\"truncate\" x-text=\"d.title\"></span></span>\n\
               <span class=\"text-xs truncate flex items-center gap-1.5\">\n\
@@ -22611,15 +22615,17 @@ document.addEventListener('alpine:init', function () {\n\
                 <template x-if=\"role(d.n)\"><span class=\"flex items-center gap-0.5 text-emerald-600\"><i class=\"ph\" :class=\"role(d.n) === 'base' ? 'ph-anchor-simple' : 'ph-plus'\"></i><span x-text=\"role(d.n) === 'base' ? 'base' : 'graft'\"></span></span></template>\n\
               </span>\n\
             </span>\n\
-            <i class=\"ph text-lg text-amber-500\" :class=\"picked(d.n) ? 'ph-fill ph-star' : 'ph-star'\"></i>\n\
+\n\
+            <button type=\"button\" tabindex=\"-1\" @click.stop=\"toggle(d.n); paint(d.n)\" class=\"btn btn-ghost btn-square btn-sm @max-lg:size-11\" :aria-pressed=\"picked(d.n)\" :aria-label=\"'Pick ' + d.title\">\n\
+              <i class=\"ph text-xl\" :class=\"picked(d.n) ? 'ph-fill ph-star text-amber-500' : 'ph-star'\"></i></button>\n\
           </li>\n\
         </template>\n\
         <li role=\"option\" data-part=\"item\" :aria-selected=\"cur === last ? 'true' : 'false'\" :tabindex=\"tab(last)\" @click=\"sync(last, 'list'); $el.focus({ preventScroll: true })\"\n\
             class=\"cursor-pointer grid gap-x-3 items-center px-3 py-2 border-b border-base-200\"\n\
-            :class=\"[row(last), thumbs ? 'grid-cols-[4rem_minmax(0,1fr)]' : 'grid-cols-[auto_minmax(0,1fr)]']\">\n\
+            :class=\"[row(last), thumbs ? 'grid-cols-[4rem_minmax(0,1fr)] @4xl:grid-cols-[10rem_minmax(0,1fr)]' : 'grid-cols-[auto_minmax(0,1fr)]']\">\n\
           <span class=\"justify-self-center text-emerald-600\" x-html=\"mark('conclusion', 26)\"></span>\n\
           <span class=\"grid min-w-0 gap-0.5\">\n\
-            <span class=\"font-semibold\">Selection</span>\n\
+            <span class=\"font-semibold\">Proposed</span>\n\
             <span class=\"flex items-center gap-1 text-xs\" x-html=\"B.selection.pick.concat(B.selection.grafts.map(([n]) => n)).map(n => chip(n, true)).join('<i class=&quot;ph ph-plus&quot;></i>')\"></span>\n\
           </span>\n\
         </li>\n\
@@ -22780,7 +22786,7 @@ document.addEventListener('alpine:init', function () {\n\
       catch (e) { this.err = 'Your picks and notes are not kept in this browser: copy or send them before you leave.'; }\n\
     },\n\
     idea(n) { return this.B.ideas.find(d => d.n === n); },\n\
-    label(i) { return i === 0 ? 'Brief' : i === this.last ? 'Selection' : this.at(i).title; },\n\
+    label(i) { return i === 0 ? 'Brief' : i === this.last ? 'Proposed' : this.at(i).title; },\n\
     picked(n) { return this.picks.includes(n); },\n\
     toggle(n) { this.picks = this.picked(n) ? this.picks.filter(x => x !== n) : [...this.picks, n].sort((a, b) => a - b); },\n\
  \n\
@@ -22980,7 +22986,7 @@ document.addEventListener('alpine:init', function () {\n\
         <div class=\"grid gap-4 @lg:grid-cols-3\">${S.pick.map(n => item(n, 'ph-anchor-simple')).join('')}${S.grafts.map(([n, w]) => item(n, 'ph-plus', w)).join('')}</div>\n\
         <div class=\"grid gap-3\">${prose(S.rationale)}</div>\n\
         <ul class=\"grid gap-2\">${S.assumptions.map(a => `<li class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-2\"><i class=\"ph ph-question text-sky-700 mt-1\"></i><span>${esc(a)}</span></li>`).join('')}</ul>\n\
-        ${noteBox('Note on the selection')}\n\
+        ${noteBox('Note on what is proposed')}\n\
       </div></div>`;\n\
       el.querySelectorAll('[data-go]').forEach(b => {\n\
         b.onclick = () => {\n\
@@ -23008,6 +23014,8 @@ document.addEventListener('alpine:init', function () {\n\
       if ((this.notes.selection || '').trim()) notes.push({ on: 'selection', note: this.notes.selection.trim() });\n\
       return { answer: 'Picked', picks: this.picks.map(n => ({ id: id(n), href: '', n })), ...(notes.length ? { notes } : {}) };\n\
     },\n\
+    get hasAnswer() { return this.picks.length > 0 || Object.values(this.notes).some(v => (v || '').trim()); },\n\
+    get copyLabel() { return this.copied ? 'Copied' : this.picks.length ? 'Copy ' + this.picks.length + ' picked' : this.hasAnswer ? 'Copy notes' : 'Copy'; },\n\
     get closed() { return !!this.call && (this.call.status === 'closed' || !!this.call.closed); },\n\
     get sentNow() {\n\
       if (!this.sent) return false;\n\
@@ -23015,10 +23023,10 @@ document.addEventListener('alpine:init', function () {\n\
       return same(this.sent.picks?.map(x => x.n), a.picks.map(x => x.n)) && same(this.sent.notes?.map(x => x.note), a.notes?.map(x => x.note));\n\
     },\n\
     get canSend() { return !!this.call && !!tokenNow() && !this.sending && !this.sentNow && !this.closed && (this.picks.length || this.answerOf().notes); },\n\
-    get sendLabel() { return this.closed ? 'Closed' : this.sending ? 'Sending' : this.sentNow ? 'Sent' : this.sent ? 'Send again' : 'Send'; },\n\
+    get sendLabel() { return this.closed ? 'Closed' : this.sending ? 'Sending' : this.sentNow ? 'Sent' : !tokenNow() ? 'No token' : this.sent ? 'Send again' : 'Send'; },\n\
     get sendTip() {\n\
       const pr = window.CallAnswer.prOf(this.call?.pr);\n\
-      return !this.call ? 'No call to send to; use Copy' : this.closed ? 'This call is closed'\n\
+      return this.closed ? 'This call is closed'\n\
         : !tokenNow() ? 'Sending needs a stored GitHub token' : 'Send to the call' + (pr ? ' and ' + pr.label : '');\n\
     },\n\
     async send() {\n\
@@ -79495,7 +79503,7 @@ ${CARD}\n\
   let failHandler = null;\n\
   let handedOff = false;\n\
   let lastFail = null;\n\
-  const showPrompt = (msg, info) => {\n\
+  const showPrompt = (msg, info, { title = '', required = false } = {}) => {\n\
     lastFail = info || { message: String(msg || ''), at: Date.now() };\n\
     if (failHandler) {\n\
       let taken = false;\n\
@@ -79510,7 +79518,7 @@ ${CARD}\n\
     document.body.removeAttribute('x-cloak');\n\
     document.body.innerHTML = `\n\
       <form id=\"__ghAuthForm\" class=\"max-w-md mx-auto mt-10 p-4\">\n\
-        <h2 class=\"font-semibold text-lg mb-2\">GitHub token needed</h2>\n\
+        <h2 class=\"font-semibold text-lg mb-2\">${plain(title) || 'GitHub token needed'}</h2>\n\
         <p class=\"text-sm opacity-70 mb-4 break-words\" data-slot=\"says\">${safe}</p>\n\
         <div class=\"flex flex-wrap gap-2 mb-2\">\n\
           <input name=\"t\" type=\"password\" placeholder=\"GitHub token\"\n\
@@ -79522,7 +79530,7 @@ ${CARD}\n\
           <a href=\"https://github.com/settings/tokens/new?scopes=repo&description=web-tools\"\n\
              target=\"_blank\" rel=\"noopener\" class=\"link link-primary text-xs flex items-center gap-1\">\n\
             <i class=\"ph ph-arrow-square-out\"></i>Get a token</a>\n\
-          <button name=\"clear\" class=\"btn btn-link btn-xs opacity-60 px-0\">Retry without token</button>\n\
+          ${required ? '' : '<button name=\"clear\" class=\"btn btn-link btn-xs opacity-60 px-0\">Retry without token</button>'}\n\
         </div>\n\
       </form>\n\
     `;\n\
@@ -79613,7 +79621,9 @@ ${CARD}\n\
     save(t)     { return writeSaved(t); },\n\
     NOT_SAVED,\n\
     clear()     { return writeSaved(''); },\n\
-    prompt(msg) { showPrompt(msg); },\n\
+\n\
+ \n\
+    prompt(msg, opts) { showPrompt(msg, null, opts); },\n\
     bootDone()  { started = true; },\n\
     bootFailed,\n\
 \n\

@@ -5912,9 +5912,6 @@
   .max-h-\[36dvh\] {
     max-height: 36dvh;
   }
-  .max-h-\[38dvh\] {
-    max-height: 38dvh;
-  }
   .max-h-\[38vh\] {
     max-height: 38vh;
   }
@@ -5968,6 +5965,9 @@
   }
   .max-h-\[calc\(100vh-4rem\)\] {
     max-height: calc(100vh - 4rem);
+  }
+  .max-h-\[calc\(round\(down\,38dvh\,65px\)\+2rem\)\] {
+    max-height: calc(round(down, 38dvh, 65px) + 2rem);
   }
   .max-h-\[min\(26dvh\,11rem\)\] {
     max-height: min(26dvh, 11rem);
@@ -14611,6 +14611,15 @@
       display: none;
     }
   }
+  @container (width < 32rem) {
+    .\@max-lg\:size-11 {
+      width: calc(var(--spacing) * 11);
+      height: calc(var(--spacing) * 11);
+    }
+    .\@max-lg\:basis-\[calc\(100\%-2\.5rem\)\] {
+      flex-basis: calc(100% - 2.5rem);
+    }
+  }
   @container (width < 28rem) {
     .\@max-md\:sticky {
       position: sticky;
@@ -15478,6 +15487,12 @@
     .\@4xl\:hidden {
       display: none;
     }
+    .\@4xl\:h-24 {
+      height: calc(var(--spacing) * 24);
+    }
+    .\@4xl\:max-h-24 {
+      max-height: calc(var(--spacing) * 24);
+    }
     .\@4xl\:max-h-\[calc\(100dvh-12rem\)\] {
       max-height: calc(100dvh - 12rem);
     }
@@ -15495,6 +15510,12 @@
     }
     .\@4xl\:grid-cols-4 {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .\@4xl\:grid-cols-\[10rem_minmax\(0\,1fr\)\] {
+      grid-template-columns: 10rem minmax(0,1fr);
+    }
+    .\@4xl\:grid-cols-\[10rem_minmax\(0\,1fr\)_auto\] {
+      grid-template-columns: 10rem minmax(0,1fr) auto;
     }
     .\@4xl\:grid-cols-\[14rem_11rem_minmax\(0\,1fr\)_11rem_13rem\] {
       grid-template-columns: 14rem 11rem minmax(0,1fr) 11rem 13rem;
