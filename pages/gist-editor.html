@@ -12,7 +12,11 @@
   // entry.js exposes window.gh and (via gh-boot.js) loads gh-auth.js, which
   // resolves the token from localStorage.ghToken and shows a paste-a-token form
   // on a 401/403. No inline token, no per-page try/catch needed.
-  await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+  try { await import('https://mehrlander.github.io/web-tools/lib/entry.js'); }
+  catch (e) {
+    if (!window.ghAuth) document.body.textContent = 'Web Tools did not load. ' + (e?.message || e);
+    throw e;
+  }
   await gh.load('alpine-bundle.js');
 </script>
 </head>
@@ -23,32 +27,42 @@
     <h1 class="text-[10px] font-black uppercase tracking-widest opacity-60 flex items-center gap-1.5 mr-2">
       <i class="ph ph-file-code text-primary text-base"></i> Gist Editor
     </h1>
-    <button class="btn btn-sm btn-success text-white gap-1" @click="toggleNew()">
+    <button class="btn btn-sm btn-success text-white gap-1" @click="toggleNew()" :disabled="!!doing.save">
       <i class="ph" :class="isNew ? 'ph-x' : 'ph-plus'"></i><span x-text="isNew ? 'Cancel' : 'New Gist'"></span>
     </button>
-    <button class="btn btn-sm btn-primary gap-1" @click="save()" :disabled="busy">
-      <i class="ph ph-floppy-disk"></i>Save
+    <button class="btn btn-sm btn-primary gap-1" @click="save()" :disabled="!!(doing.save || locked)">
+      <i class="ph ph-floppy-disk"></i><span x-text="told.save || 'Save'"></span>
     </button>
-    <button class="btn btn-sm gap-1" @click="copy()"><i class="ph ph-copy"></i>Copy</button>
+    <button class="btn btn-sm gap-1" @click="copy()"><i class="ph ph-copy"></i><span x-text="told.copy || 'Copy'"></span></button>
     <!-- Below sm the sidebar would leave the editor a sliver, so it takes the
          screen in turn: this switches between history and the editor. -->
     <button class="btn btn-sm gap-1 sm:hidden" x-show="!isNew" @click="side = !side" :class="side && 'btn-active'">
       <i class="ph" :class="side ? 'ph-code' : 'ph-clock-counter-clockwise'"></i><span x-text="side ? 'Editor' : 'History'"></span>
     </button>
 
-    <select class="select select-sm select-bordered w-full sm:w-64 sm:ml-4" x-model="selectedId" @change="load(selectedId)" x-show="!isNew">
+    <select class="select select-sm select-bordered w-full sm:w-64 sm:ml-4" x-model="selectedId" @change="load(selectedId)" x-show="!isNew && gists.length" :disabled="!!doing.save" aria-label="Gist">
       <template x-for="g in gists" :key="g.id">
         <option :value="g.id" x-text="g.description || Object.keys(g.files)[0] || g.id"></option>
       </template>
+      <template x-if="gists.length === LISTED"><option disabled x-text="'Only the ' + LISTED + ' changed last are listed'"></option></template>
     </select>
+    <span class="text-sm sm:ml-4" x-show="!isNew && listed && !gists.length">No gists yet</span>
 
     <input type="text" class="input input-sm input-bordered w-full sm:w-64 sm:ml-4" x-model="meta.desc" placeholder="New gist description..." x-show="isNew">
     <label class="cursor-pointer label gap-2" x-show="isNew">
       <input type="checkbox" class="checkbox checkbox-sm" x-model="meta.public"> <span>Public</span>
     </label>
 
-    <span class="ml-auto text-xs opacity-50" x-show="busy"><span class="loading loading-spinner loading-xs align-middle"></span></span>
+    <span class="ml-auto text-xs opacity-50" x-show="Object.values(doing).some(Boolean)"><span class="loading loading-spinner loading-xs align-middle"></span></span>
   </div>
+
+  <template x-if="err">
+    <div class="flex items-start gap-2 p-2 border-b border-error/40 bg-error/10 text-base shrink-0" role="status" data-slot="err">
+      <span class="flex-1 min-w-0 break-words" x-text="err?.text"></span>
+      <button class="btn btn-sm" x-show="!!err?.again" @click="err.again()">Try again</button>
+      <button class="btn btn-sm btn-ghost btn-square" aria-label="Close" @click="err = null"><i class="ph ph-x"></i></button>
+    </div>
+  </template>
 
   <div class="flex flex-1 overflow-hidden">
 
@@ -70,7 +84,7 @@
             </li>
           </template>
         </ul>
-        <button class="btn btn-xs btn-outline mt-2 w-full gap-1" x-show="diff.from && diff.to" @click="renderDiff()">
+        <button class="btn btn-xs btn-outline mt-2 w-full gap-1" x-show="diff.from && diff.to" @click="renderDiff()" :disabled="!!(doing.open || doing.compare)">
           <i class="ph ph-git-diff"></i>View Diff
         </button>
       </div>
@@ -88,7 +102,7 @@
           </template>
         </div>
         <textarea class="textarea textarea-bordered textarea-sm w-full" x-model="newComment" placeholder="Add comment..."></textarea>
-        <button class="btn btn-xs btn-success text-white w-full mt-1" @click="addComment()" :disabled="!newComment">Post</button>
+        <button class="btn btn-xs btn-success text-white w-full mt-1" @click="addComment()" :disabled="!newComment || !!doing.comment || !gist">Post</button>
       </div>
     </div>
 
@@ -96,13 +110,24 @@
 
       <div class="flex gap-2 p-2 border-b border-base-300 items-center bg-base-200">
         <span class="font-bold text-xs uppercase opacity-70">Filename:</span>
-        <input type="text" class="input input-sm input-ghost font-mono flex-1" x-model="file.name" placeholder="script.js">
+        <input type="text" class="input input-sm input-ghost font-mono flex-1 min-w-0" x-model="file.name" placeholder="script.js" :readonly="locked">
+        <select class="select select-sm select-bordered font-mono w-32 sm:w-56" x-show="!isNew && files.length > 1" x-model.number="at" aria-label="File in this gist">
+          <template x-for="(f, i) in files" :key="i">
+            <option :value="i" :selected="i === at" x-text="`${i + 1} of ${files.length}: ${f.orig}${edited(f) ? ' (edited)' : ''}`"></option>
+          </template>
+        </select>
         <button class="btn btn-xs btn-outline gap-1" x-show="viewMode === 'diff'" @click="viewMode = 'edit'"><i class="ph ph-x"></i>Close Diff</button>
+      </div>
+
+      <div class="p-2 border-b border-warning/40 bg-warning/10 text-base" x-show="file.cut">
+        Only the first part of this file is here, since it is over 1 MB, so this page cannot save it.
+        <a class="link" target="_blank" rel="noopener" :href="gist?.html_url">Open it on GitHub</a>
       </div>
 
       <textarea
         class="w-full h-full p-4 font-mono text-sm resize-none outline-none bg-base-100 text-base-content"
         x-model="file.content"
+        :readonly="locked"
         x-show="viewMode === 'edit'"
         spellcheck="false"
         placeholder="Code goes here..."></textarea>
@@ -113,140 +138,211 @@
   </div>
 
   <script>
-    function gistApp() {
-      return {
-        busy: false,
-        isNew: false,
-        side: false,
-        viewMode: 'edit', // 'edit' | 'diff'
-        gists: [],
-        selectedId: '',
-        gist: null,
-        versions: [],
-        comments: [],
-        newComment: '',
-        file: { orig: '', name: '', content: '' },
-        // The gist's text while a new one is written, and the new one's while it is not.
-        other: { orig: '', name: '', content: '' },
-        meta: { desc: '', public: false },
-        diff: { from: null, to: null },
-        diffHtml: '',
+  // What each piece of work is called in the page's record, and what is said when it fails.
+  const GIST_WORK = {
+    list: ['Gists: list', 'The list of gists could not be read'],
+    open: ['Gists: open one', 'The gist could not be opened'],
+    save: ['Gists: save', 'Not saved'],
+    talk: ['Gists: read the comments', 'The comments could not be read'],
+    comment: ['Gists: comment', 'The comment was not posted'],
+    compare: ['Gists: compare two revisions', 'The revisions could not be compared'],
+  };
 
-        // All gist calls route through window.gh.req(). A path starting with
-        // '/' is rooted at api.github.com (not the repo), so '/gists*' hits the
-        // gist API directly. The token + 401 prompt come from gh-auth.js — no
-        // inline secret. gh.req() returns res.json(); none of these calls 204.
-        async api(path, opts = {}) {
-          return window.gh.req(path, opts);
-        },
+  function gistApp() {
+    const LISTED = 100;   // the most GitHub lists at once
+    const entry = (name = '', content = '', cut = false) => ({ orig: name, name, content, read: content, cut });
+    const edited = (f) => f.name !== f.orig || f.content !== f.read;
+    return {
+      LISTED, edited,
+      doing: { list: 0, open: 0, save: 0, talk: 0, comment: 0, compare: 0 },   // how many of each are under way
+      err: null,   // what failed last: { text, again }
+      told: {},    // 'Copied' and 'Saved', on their buttons for two seconds
+      isNew: false,
+      side: false,
+      viewMode: 'edit', // 'edit' | 'diff'
+      gists: [],
+      listed: false,
+      selectedId: '',
+      // The gist on the screen, and its files as they stand there. A save goes to
+      // this gist, whatever the menu says.
+      gist: null,
+      files: [entry()],
+      at: 0,
+      fresh: entry(),   // the gist being written
+      get file() { return this.isNew ? this.fresh : this.files[this.at] || this.files[0]; },
+      // Nothing can be typed where it would be lost: no gist, one about to be replaced, or a file cut short.
+      get locked() { return !this.isNew && (!this.gist || !!this.doing.open || this.file.cut); },
+      versions: [],
+      comments: [],
+      newComment: '',
+      meta: { desc: '', public: false },
+      diff: { from: null, to: null },
+      diffHtml: '',
+      opened: 0,   // counts what was asked for, so that a late answer is dropped
 
-        async init() {
-          // window.gh is created by gh-api.js's bootstrap; gh-auth.js patches
-          // its headers getter to read localStorage.ghToken lazily.
-          this.busy = true;
-          try {
-            this.gists = await this.api('/gists');
-            if (this.gists.length) {
-              this.selectedId = this.gists[0].id;
-              await this.load(this.selectedId);
-            }
-          } catch (e) {
-            // 401/403 is handled by gh-auth's paste-a-token form; log the rest.
-            console.error('init:', e?.message || e);
-          } finally {
-            this.busy = false;
-          }
-        },
+      // All gist calls route through window.gh.req(). A path starting with
+      // '/' is rooted at api.github.com (not the repo), so '/gists*' hits the
+      // gist API directly. The token comes from gh-auth.js, with no inline
+      // secret. gh.req() returns res.json(); none of these calls 204.
+      async api(path, opts = {}) {
+        return window.gh.req(path, opts);
+      },
 
-        async load(id) {
-          this.busy = true;
-          try {
-            this.gist = await this.api(`/gists/${id}`);
-            this.versions = this.gist.history || [];
-            this.comments = await this.api(`/gists/${id}/comments`);
-            this.extractFile(this.gist);
-            this.viewMode = 'edit';
-            this.diff = { from: null, to: null };
-          } finally {
-            this.busy = false;
-          }
-        },
+      // One piece of work: its name in the record, its spinner, and its reason
+      // under the buttons when it fails, where it answers undefined. One that is
+      // no longer wanted says nothing.
+      async work(key, again, fn, wanted = () => true) {
+        const [name, failed] = GIST_WORK[key];
+        this.doing[key]++;
+        this.err = null;
+        try { return await window.GH.job(name, this.listed ? 'tap' : 'arrival', fn); }
+        catch (e) {
+          const own = [403, 422].includes(e?.status) && e.detail && e.rateRemaining !== 0;
+          if (wanted()) this.err = { text: `${failed}: ${own ? `${e.detail} (${e.status})` : window.GH.why(e)}`, again };
+        } finally { this.doing[key]--; }
+      },
 
-        async loadSha(sha) {
-          const v = await this.api(`/gists/${this.gist.id}/${sha}`);
-          this.extractFile(v);
-          this.viewMode = 'edit';
-        },
+      tell(key, word) {
+        this.told[key] = word;
+        setTimeout(() => { this.told[key] = ''; }, 2000);
+      },
 
-        extractFile(data) {
-          const [name, obj] = Object.entries(data.files)[0];
-          this[this.isNew ? 'other' : 'file'] = { orig: name, name: name, content: obj.content };
-        },
+      async init() {
+        const gists = await this.work('list', () => this.init(), () => this.api('/gists?per_page=' + LISTED));
+        if (!gists) return;
+        this.gists = gists;
+        if (gists.length && !this.gist) await this.load(gists[0].id);
+        this.listed = true;
+      },
 
-        toggleNew() {
-          this.isNew = !this.isNew;
-          [this.file, this.other] = [this.other, this.file];
-          this.viewMode = 'edit';
-        },
+      // Whether what was typed in the open gist may go, asked only where there is some.
+      mayLeave() {
+        const typed = this.files.filter(edited).map((f) => f.orig);
+        return !typed.length || confirm(`Drop what you typed in ${typed.join(', ')}? It is not saved.`);
+      },
 
-        async save() {
-          if (!this.file.name) return alert('Needs a filename.');
-          const payload = { files: {} };
-          this.busy = true;
-          try {
-            if (this.isNew) {
-              payload.description = this.meta.desc;
-              payload.public = this.meta.public;
-              payload.files[this.file.name] = { content: this.file.content };
-              const res = await this.api('/gists', { method: 'POST', body: JSON.stringify(payload) });
-              this.isNew = false;
-              this.other = { orig: '', name: '', content: '' };
-              this.meta = { desc: '', public: false };
-              await this.init();
-              this.selectedId = res.id;
-            } else {
-              payload.files[this.file.name] = { content: this.file.content };
-              if (this.file.orig && this.file.orig !== this.file.name) {
-                payload.files[this.file.orig] = { filename: this.file.name };
-              }
-              await this.api(`/gists/${this.gist.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
-              await this.load(this.gist.id);
-            }
-          } finally {
-            this.busy = false;
-          }
-        },
+      async load(id) {
+        this.selectedId = id;
+        if (!this.mayLeave()) return this.selectedId = this.gist?.id || '';
+        const mine = ++this.opened, wanted = () => mine === this.opened;
+        // As it is now: it is read to be written back.
+        const got = await this.work('open', () => this.load(id), () => this.api(`/gists/${id}`, window.GH.FRESH), wanted);
+        if (!wanted()) return;
+        if (!got) return this.selectedId = this.gist?.id || '';
+        this.show(got);
+        this.diff = { from: null, to: null };
+        this.comments = [];
+        await this.readComments(id);
+      },
 
-        async addComment() {
-          await this.api(`/gists/${this.gist.id}/comments`, {
-            method: 'POST', body: JSON.stringify({ body: this.newComment })
-          });
-          this.newComment = '';
-          this.comments = await this.api(`/gists/${this.gist.id}/comments`);
-        },
+      async readComments(id) {
+        const got = await this.work('talk', () => this.readComments(id), () => this.api(`/gists/${id}/comments?per_page=100`, window.GH.FRESH));
+        if (got && id === this.gist.id) this.comments = got;
+      },
 
-        async renderDiff() {
-          const [base, head] = await Promise.all([
-            this.api(`/gists/${this.gist.id}/${this.diff.from}`),
-            this.api(`/gists/${this.gist.id}/${this.diff.to}`)
-          ]);
+      async loadSha(sha) {
+        if (!this.mayLeave()) return;
+        const mine = ++this.opened, wanted = () => mine === this.opened;
+        const got = await this.work('open', () => this.loadSha(sha), () => this.api(`/gists/${this.gist.id}/${sha}`), wanted);
+        if (got && wanted()) this.showFiles(got);
+      },
 
+      // `before` is the files as they stood when a save answered: what was typed
+      // in them while it was on its way stays.
+      show(gist, before = []) {
+        this.gist = gist;
+        this.selectedId = gist.id;
+        this.versions = gist.history || [];
+        this.showFiles(gist);
+        for (const f of before.filter(edited)) {
+          const now = this.files.find((x) => x.orig === f.orig);
+          if (now) Object.assign(now, { name: f.name, content: f.content });
+        }
+      },
+
+      showFiles(data) {
+        const was = this.files[this.at]?.orig;
+        this.files = Object.entries(data.files || {}).map(([name, f]) => entry(name, f.content || '', !!f.truncated));
+        if (!this.files.length) this.files = [entry()];
+        this.at = Math.max(0, this.files.findIndex((f) => f.orig === was));
+        this.viewMode = 'edit';
+      },
+
+      toggleNew() {
+        this.isNew = !this.isNew;
+        this.viewMode = 'edit';
+      },
+
+      async save() {
+        if ((this.isNew ? [this.fresh] : this.files).some((f) => !f.name)) return alert('Needs a filename.');
+        return this.isNew ? this.create() : this.update();
+      },
+
+      async create() {
+        const f = this.fresh, { name, content } = f;
+        const got = await this.work('save', null, () => this.api('/gists', { method: 'POST', body: JSON.stringify({
+          description: this.meta.desc, public: this.meta.public, files: { [name]: { content } } }) }));
+        if (!got) return;
+        this.tell('save', 'Saved');
+        this.gists.unshift(got);
+        this.isNew = false;
+        this.meta = { desc: '', public: false };
+        Object.assign(f, { orig: name, read: content });
+        // Words typed in the open gist are not dropped for the new one, which is in the menu.
+        const stay = this.files.some(edited);
+        if (!stay || !edited(f)) this.fresh = entry();
+        if (stay) return;
+        this.opened++;
+        this.comments = [];
+        this.show(got, [f]);
+      },
+
+      // The file on the screen, which may be an old revision put back, and any other that was edited.
+      async update() {
+        if (new Set(this.files.map((f) => f.name)).size < this.files.length) return alert('Two files have the same name.');
+        const mine = this.opened;
+        const sent = this.files.filter((f) => f === this.file || edited(f)).map((f) => ({ f, name: f.name, content: f.content }));
+        const files = Object.fromEntries(sent.map(({ f, name, content }) => [f.orig, name === f.orig ? { content } : { filename: name, content }]));
+        const got = await this.work('save', null, () => this.api(`/gists/${this.gist.id}`, { method: 'PATCH', body: JSON.stringify({ files }) }));
+        if (!got) return;
+        this.tell('save', 'Saved');
+        for (const { f, name, content } of sent) Object.assign(f, { orig: name, read: content });
+        if (mine === this.opened) this.show(got, this.files);
+      },
+
+      async addComment() {
+        const { id } = this.gist, body = this.newComment;
+        const got = await this.work('comment', null, () => this.api(`/gists/${id}/comments`, { method: 'POST', body: JSON.stringify({ body }) }));
+        if (!got) return;
+        if (this.newComment === body) this.newComment = '';
+        if (this.gist.id === id) this.comments.push(got);
+      },
+
+      async renderDiff() {
+        const mine = this.opened, { id } = this.gist, { from, to } = this.diff;
+        const cut = new Set();
+        const html = await this.work('compare', () => this.renderDiff(), async () => {
+          const [base, head] = await Promise.all([from, to].map((sha) => this.api(`/gists/${id}/${sha}`)));
           let patch = '';
           new Set([...Object.keys(base.files), ...Object.keys(head.files)]).forEach(n => {
             const a = base.files[n]?.content || '';
             const b = head.files[n]?.content || '';
+            if (base.files[n]?.truncated || head.files[n]?.truncated) cut.add(n);
             patch += Diff.createPatch(n, a, b, 'Older', 'Newer');
           });
+          return Diff2Html.html(patch, { drawFileList: false, matching: 'lines', outputFormat: 'side-by-side' });
+        });
+        if (html == null || mine !== this.opened) return;
+        this.diffHtml = html;
+        this.viewMode = 'diff';
+        if (cut.size) this.err = { text: `Only the first part of ${[...cut].join(', ')} is compared, since it is over 1 MB` };
+      },
 
-          this.diffHtml = Diff2Html.html(patch, { drawFileList: false, matching: 'lines', outputFormat: 'side-by-side' });
-          this.viewMode = 'diff';
-        },
-
-        copy() {
-          navigator.clipboard.writeText(this.file.content);
-        }
+      async copy() {
+        this.tell('copy', await window.copy.text(this.file.content) ? 'Copied' : 'Not copied');
       }
     }
+  }
   </script>
 </body>
 </html>

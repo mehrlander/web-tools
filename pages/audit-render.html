@@ -440,26 +440,29 @@ window.__audit = {
   // ?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.
   const p = new URLSearchParams(location.search);
   await import('https://mehrlander.github.io/web-tools/lib/entry.js');
-  await gh.load('kits/gz-payload.js');   // the #gz= codec
-  await gh.load('vanilla-bundle.js');   // window.esc; the suite gates local copies
-  await gh.load('kits/md-doc.js');
-  await gh.load('kits/swipe-deck.js');
-  await gh.load('kits/guide-render.js');   // house markdown type, not prose-sm
-  await gh.load('kits/standoff.js');       // the annotation's rules, shared with ops.py
-  await gh.load('kits/dictate.js');        // Dictate.pins: the settled edge-pin treatment
-  await gh.load('kits/page-report.js');
-  await gh.load('kits/title-tip.js');           // the chips' title-tips
+  // Published, so gh-boot.js waits for all of it before it starts Alpine itself
+  // (README.md, the canonical boot block).
+  window.__pageBoot = (async () => {
+    await gh.load('kits/gz-payload.js');     // the #gz= codec
+    await gh.load('kits/md-doc.js');
+    await gh.load('kits/swipe-deck.js');
+    await gh.load('kits/guide-render.js');   // house markdown type, not prose-sm
+    await gh.load('kits/standoff.js');       // the annotation's rules, shared with ops.py
+    await gh.load('kits/dictate.js');        // Dictate.pins: the settled edge-pin treatment
+    await gh.load('kits/page-report.js');
+    await gh.load('kits/title-tip.js');      // the chips' title-tips
+    // md-doc sanitizes through DOMPurify and shows the source as text without
+    // it: a #gz= payload is whatever the link's author put there. A failed load
+    // leaves the text view, not a dead page.
+    await window.markdownHtml.load().catch((e) => window.__note?.(e, { where: 'pages/audit-render.html', why: 'The text is shown as its source' }));
+  })();
+  await window.__pageBoot;
   // THE OPT-IN, and it is the page's, not the reader's. Reporting is on from
   // here: a failure that needs a tap before it is recorded is a failure nobody
   // records, and the person holding the phone is the last one who should have
   // to decide whether this load was worth keeping. Quiet by having nothing to
   // say, not by friction; see the kit's header for the four gates.
   window.PageReport?.watch();
-  // md-doc sanitizes through DOMPurify and shows the source as text without
-  // it: a #gz= payload is whatever the link's author put there. A failed load
-  // leaves the text view, not a dead page.
-  await window.markdownHtml.load().catch((e) => window.__note?.(e, { where: 'pages/audit-render.html', why: 'The text is shown as its source' }));
-
   // One hue per label. Side decides the family; the label picks the shade.
   const HUE = { WHAT: '16,185,129', HOW: '14,165,233', WHY: '245,158,11',
                 PROV: '219,39,119', EVID: '192,38,211', NAV: '79,70,229',
@@ -704,32 +707,55 @@ window.__audit = {
 
   const tint = (k, a) => `rgba(${RGB[k] || '148,163,184'},${a})`;
 
+  // EDITS NOT SAVED YET, KEPT ON THIS DEVICE for two weeks, since a phone drops
+  // a tab without asking: { key: { path, when, patch } }, the key naming the
+  // annotation and the document's text.
+  const KEPT = 'audit:edits', KEEP_MS = 14 * 864e5;
+  const kept = (change) => {
+    let all = {};
+    try {
+      all = Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem(KEPT)) || {}).filter(([, k]) => Date.now() - k.when < KEEP_MS));
+      if (!change) return all;
+      change(all);
+      if (Object.keys(all).length) localStorage.setItem(KEPT, JSON.stringify(all)); else localStorage.removeItem(KEPT);
+    } catch (e) { window.__note?.(e, { where: 'pages/audit-render.html', why: 'Edits are not kept past this page' }); }
+    return all;
+  };
+
   // A unit renders alone only if its slice closes what it opens. Where it does
   // not, the split ran through inline markup, which is a finding.
 
   window.auditPage = () => ({
-    a: null, view: 'read', docView: 'read', soView: 'table', hdrH: 0, inDeck: false, mark: 'fill', off: {}, sel: null, selPt: null,
+    a: null, unread: '', src: null, sha: null, notices: [], view: 'read', docView: 'read', soView: 'table', hdrH: 0, inDeck: false, mark: 'fill', off: {}, sel: null, selPt: null,
     sections: [], ref: '', lit: null, NOTED, rCat: null, rPick: null,
     async init() {
       this.ref = (typeof gh !== 'undefined' && gh.ref) || '';
-      let payload = window.__audit;
       const hp = new URLSearchParams(location.hash.slice(1));
       const gz = hp.get('gz') || p.get('gz'), spec = p.get('src') || hp.get('src');
-      if (gz) payload = await this.join(await gunzipJson(gz));
-      else if (spec) payload = await this.fetchPayload(spec);
+      const what = gz ? 'the audit in this link' : spec || 'this audit';
+      window.__loadPlace?.('audit', () => document.body, { rows: '[data-uid]', asked: true });
+      let payload;
+      try {
+        payload = await window.GH.job('Read ' + what, 'arrival', () => this.fetchPayload(gz, spec));
+        // INTO THIS BROWSER'S COORDINATES, ONCE. segment.py writes offsets in code
+        // points and every slice below is UTF-16, so an emoji anywhere earlier in
+        // the document shifts a span silently. Everything from here to save() is
+        // native; emit() puts it back. Identity on a document with no astral
+        // character, which is every one annotated so far.
+        payload.standoff = Standoff.adopt(payload.standoff, payload.text);
+        this.sections = mdDoc.split(payload.text);
+      } catch (e) {
+        window.__note?.(e, { where: 'pages/audit-render.html', why: 'The audit is not shown' });
+        this.unread = `Could not read ${what}: ${window.GH.why(e)}`;
+        return;
+      }
       this.a = payload;
       if ((hp.get('view') || p.get('view')) === 'review') this.view = 'review';
-      // INTO THIS BROWSER'S COORDINATES, ONCE. segment.py writes offsets in code
-      // points and every slice below is UTF-16, so an emoji anywhere earlier in
-      // the document shifts a span silently. Everything from here to save() is
-      // native; emit() puts it back. Identity on a document with no astral
-      // character, which is every one annotated so far.
-      this.a.standoff = Standoff.adopt(this.a.standoff, this.a.text);
       (this.a.standoff.vocabulary || []).forEach((v, i) => {
         if (!RGB[v.label]) RGB[v.label] = HUE[v.label] = v.color || PALETTE[i % PALETTE.length];
       });
-      this.sections = mdDoc.split(this.a.text);
       this.base = JSON.parse(JSON.stringify(this.a.standoff));
+      await this.takeUp();
       this.$nextTick(() => { this.bindDoc(); this.paint(); this.syncReport(); window.__auditSettled?.();
         // ?deck=off keeps the plain page, for a caller that frames it itself.
         if (p.get('deck') !== 'off') this.openViewer(); });
@@ -764,22 +790,72 @@ window.__audit = {
       window.visualViewport?.addEventListener('scroll', () => this.placePanel());
     },
     // ?src= NAMES THE STANDOFF ITSELF, which is also the file Save writes, so
-    // a reload shows what was saved. The document it annotates is fetched
-    // from the same branch by the path the standoff records, and checked
-    // against the sha256 it records: a document edited since the annotation
-    // was made is reported, since every span would then point at the wrong
-    // text. A pre-joined audit/1 payload (the builder's `payload` output)
-    // still loads as it is, from ?src= or #gz=.
-    async fetchPayload(spec) { return this.join(JSON.parse((await gh.get(spec)).text)); },
+    // a reload shows what was saved: owner/repo[@ref]:path, or a path in this
+    // repository. The document it annotates is fetched from the same branch by
+    // the path the standoff records, and checked against the sha256 it records:
+    // a document edited since the annotation was made is reported, since every
+    // span would then point at the wrong text. A pre-joined audit/1 payload (the
+    // builder's `payload` output) still loads as it is, from ?src= or #gz=.
+    //
+    // `src` is the client for the repository and ref the annotation was read at,
+    // and `sha` the blob it had there: null where that is not known yet, as for
+    // a payload that came in the link. Each client is told its ref, so a read
+    // and the save after it cannot be on two branches.
+    clientFor(repo, path = '', ref = '') {
+      return new window.GH({ token: window.TOKEN || '', repo, ref: ref || window.GH.refFor(repo, path) || (repo === gh.repo && gh.ref) || 'main' });
+    },
+    async fetchPayload(gz, spec) {
+      const at = spec && !gz ? window.RepoAddress.parse(spec) || { repo: gh.repo, path: spec } : { repo: gh.repo };
+      this.src = this.clientFor(at.repo, at.path, at.ref);
+      this.notices = [];
+      if (gz) return this.join(await gunzipJson(gz));
+      if (!spec) return window.__audit;
+      const file = await this.src.get(at.path), got = JSON.parse(file.text);
+      if (at.path === (got.standoff || got).self?.path) this.sha = file.sha;
+      return this.join(got);
+    },
     async join(got) {
       if (got.kind !== 'standoff/1') return got;
-      const text = (await gh.get(got.target.path)).text;
-      if (got.target.sha256 && await window.GH.sha256(text) !== got.target.sha256)
-        fault(`${got.target.path} has changed since this annotation was made; its spans may point at the wrong text`);
-      return { schema: 'audit/1', title: got.target.path.split('/').pop(), standoff: got, text };
+      const { repo, path, sha256 } = got.target;
+      const text = (await (repo && repo !== this.src.repo ? this.clientFor(repo, path) : this.src).get(path)).text;
+      if (sha256 && await window.GH.sha256(text) !== sha256)
+        this.notices.push({ says: `${path} has changed since this annotation was made, so its colors may be on the wrong words.` });
+      return { schema: 'audit/1', title: path.split('/').pop(), standoff: got, text };
     },
+    // Puts back the edits this device holds for this annotation. They are
+    // operations on named units, so they may go onto a newer copy of it too; a
+    // set that does not fit, or was made to another text of the document, is
+    // offered as a patch to copy.
+    async takeUp() {
+      const path = `${this.src.repo}:${this.so.self?.path || this.so.target.path}`;
+      this.keptPath = path;
+      this.keptAs = path + '#' + await window.GH.sha256(this.a.text);
+      const said = (k) => `${window.plural(k.patch.length, 'unsaved edit')} from ${new Date(k.when).toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
+      const mine = kept()[this.keptAs];
+      if (mine) {
+        this.patch = mine.patch;
+        if (this.replay(mine.patch.length)) this.notices.push({ says: 'Put back: ' + said(mine) + '.' });
+        else {
+          this.patch = []; this.opErr = '';
+          kept(all => { delete all[this.keptAs]; all[this.keptAs + '#' + mine.when] = mine; });
+        }
+      }
+      for (const [key, k] of Object.entries(kept())) if (k.path === path && key !== this.keptAs)
+        this.notices.push({ says: said(k) + ', made to another version of the document or its audit: only a copy can be taken.', key, patch: k.patch });
+    },
+    // The applied edits, onto this device or, once there are none, off it.
+    keep() {
+      const { keptAs, keptPath: path } = this, patch = JSON.parse(JSON.stringify(this.applied));
+      if (keptAs) kept(all => {
+        if (!patch.length) delete all[keptAs];
+        else if (JSON.stringify(all[keptAs]?.patch) !== JSON.stringify(patch)) all[keptAs] = { path, when: Date.now(), patch };
+      });
+    },
+    // Whether a copy went, said beside the button that asked for it.
+    copied: '',
+    async copyPatch(text) { this.copied = await window.copy.text(text) ? 'copied' : 'This browser refused the copy.'; },
+    shutNotice(n) { if (n.key) kept(all => { delete all[n.key]; }); this.notices = this.notices.filter(x => x !== n); },
     get vocab() { return this.so.vocabulary.filter(v => this.count(v.label)); },
-    get sides() { return [...new Set(this.vocab.map(v => v.side))]; },
     count(l) { return this.units.filter(u => u.label === l).length; },
     side(l) { return (this.so.vocabulary.find(v => v.label === l) || {}).side || ''; },
 
@@ -883,12 +959,6 @@ window.__audit = {
     },
     pctOn(side) { return Math.round(100 * this.wordsOn(side) / (this.words || 1)); },
     get words() { return this.units.reduce((n, u) => n + u.words, 0); },
-    get shareOf() {
-      const t = this.words || 1;
-      return Object.fromEntries(this.vocab.map(v => [v.label,
-        Math.round(100 * this.units.filter(u => u.label === v.label)
-                            .reduce((n, u) => n + u.words, 0) / t)]));
-    },
     // What the header says under the title: the run's date, from the standoff's
     // own path, since the document may have moved on; and the question, where
     // the legend's headings do not already answer it.
@@ -915,17 +985,6 @@ window.__audit = {
     // address, so only a web address counts.
     get docUrl() { const u = this.so.target?.url || ''; return /^https?:\/\//i.test(u) ? u : null; },
     get raw() { return JSON.stringify(this.so, null, 1); },
-    // WHICH PAGE IS ON SCREEN, said by the page rather than assumed from a link.
-    // Two rounds of "no change" were spent on a `?use=` address, which swaps the
-    // LIB at a ref and never the page file: Pages serves the page from the
-    // default branch, so a fix living in this file was absent with nothing on
-    // screen to say so (the snag use-swaps-the-lib-not-the-page).
-    //
-    // A stamp injected at build time would be the general answer and is not
-    // what this is. This is cheaper and cannot go stale: each token is a claim
-    // the live code makes about ITSELF, read off the object at render time, so
-    // a token can only appear when the behaviour it names is actually present.
-    // Add one whenever a change here is worth being able to see from a phone.
     // THE LAST FEW THINGS THIS PAGE DID, in the order it did them, on screen.
     // Added 2026-09-07 after two rounds of diagnosis from the outside settled
     // nothing: a boundary moved that nobody armed, and every account of why was
@@ -940,18 +999,6 @@ window.__audit = {
     // absorbed in its own words. A driver reads `trace` directly, so the
     // evidence survives without the scaffolding.
     say(s) { this.trace.push(s); if (this.trace.length > 8) this.trace.shift(); },
-    // THE KITS THIS PAGE CANNOT WORK WITHOUT, named rather than assumed. Each
-    // one loads over the network through gh.load, and inside a toss that chain
-    // is re-pointed through the shell's fetch shim, which is the arrangement
-    // this page is read in and the one that has never been testable from the
-    // sandbox. A kit that fails to arrive takes its controls with it and
-    // leaves the text rendering perfectly.
-    get missing() {
-      const want = { Standoff: 'boundaries', mdDoc: 'the document render',
-                     Dictate: 'the pins', marked: 'markdown' };
-      const gone = Object.keys(want).filter(k => !window[k]);
-      return gone.length ? `not loaded: ${gone.map(k => `${k} (${want[k]})`).join(', ')}` : '';
-    },
     // ── THE REPORT LINE ──────────────────────────────────────────────────
     // A projection of the kit's state, not a second copy of it: Alpine cannot
     // see a localStorage write, so this is refreshed whenever the page does
@@ -1019,7 +1066,8 @@ window.__audit = {
     // write, none to get wrong, and the two implementations stay one rule.
     // `at` is the cursor into the patch, not its length: a new operation after
     // an undo truncates the redo tail the way every editor does.
-    get canUndo() { return this.at > 0; },
+    // Undo stops at what a save under way has taken.
+    get canUndo() { return this.at > (this.saving ? this.savingAt : 0); },
     get canRedo() { return this.at < this.patch.length; },
     replay(n) {
       const r = Standoff.apply(this.base, this.patch.slice(0, n), this.a.text);
@@ -1027,6 +1075,7 @@ window.__audit = {
       this.a.standoff = r.so;
       this.at = n;
       this.opErr = '';
+      this.keep();
       // UNDO MUST NOT CLOSE THE PANEL, or the control is unreachable a second
       // time: undoing a split destroys the very uid that was selected, so the
       // panel vanished after one press and the rest of the patch had to be
@@ -1056,8 +1105,6 @@ window.__audit = {
     // THE SAME STACK AS THE BUTTONS, FROM THE KEYBOARD. Ctrl or Cmd with Z
     // steps back, and with Shift, or Ctrl+Y, steps forward. A text field keeps
     // its own undo, so the page takes the keys only when focus is elsewhere.
-    // Bound with @keydown.window on <body> rather than in init(), which runs
-    // twice here, so a listener added there fires twice per press.
     key(e) {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       if (e.target.closest?.('input,textarea,select,[contenteditable=""],[contenteditable="true"]')) return;
@@ -1123,12 +1170,12 @@ window.__audit = {
       // Applied to the live annotation so the view moves under your thumb, then
       // checked and rolled back if it broke something. Same rule ops.py runs on
       // a whole patch: valid against its base, or it does not stand.
-      const before = JSON.parse(JSON.stringify(this.units));
+      const before = JSON.parse(JSON.stringify(this.so));
       const uid = Standoff.ops[op.op]?.(this.so, this.a.text, op) ?? null;
       const bad = uid === null ? [`${op.op} ${op.uid ?? op.after} was refused` + this.whyRefused(op)]
                               : Standoff.check(this.so, this.a.text);
       if (bad.length) {
-        this.so.units = before;
+        this.a.standoff = before;
         this.opErr = uid === null ? this.refusal(op) : bad[0];
         this.say(`refused: ${bad[0]}`);
         return false;
@@ -1138,6 +1185,7 @@ window.__audit = {
       this.patch.length = this.at;      // a new move drops the redo tail
       this.patch.push(op);
       this.at = this.patch.length;
+      this.keep();
       this.menu = null;
       // The selection is set BEFORE the repaint, because paint() is what
       // schedules placePins and the pins are drawn from the selected unit's
@@ -1256,31 +1304,54 @@ window.__audit = {
     // SAVING. The page writes to the ref it is READING: you previewed a branch,
     // you edited, the edit lands on that branch. Standoff.saveTarget owns which
     // refs qualify and says why when none does.
-    saving: false, saved: '', saveErr: '',
-    get where() { return Standoff.saveTarget(this.so, this.ref); },
+    saving: false, savingAt: 0, saved: '', saveErr: '',
+    // The file is the one in the repository it was read from, and nowhere else.
+    get where() {
+      const { repo, ref } = this.src, { self } = this.so;
+      if (self?.repo && self.repo !== repo) return { ref: null, why: `This annotation belongs to ${self.repo}. Open it at ${self.repo}@<branch>:${self.path} to save.` };
+      const w = Standoff.saveTarget(this.so, ref);
+      return w.ref || !self?.path || repo === gh.repo ? w : { ref: null, why: `reading ${ref} of ${repo}. Open it at ${repo}@<branch>:${self.path} to save.` };
+    },
     get target() { return this.where.ref; },
     get whyNoSave() { return this.where.why; },
     async save() {
       if (this.saving || !this.target) return;
       this.saving = true; this.saveErr = ''; this.saved = '';
+      // What goes out is what stands now. An edit made while it is on its way
+      // stays in the patch, for the next save.
+      const n = this.savingAt = this.at, now = JSON.parse(JSON.stringify(this.so)), { path } = now.self;
       try {
-        if (!gh.save) await gh.load('gh-store.js');
+        await gh.load('gh-store.js', { retry: true });
+        this.sha ??= await this.shaAt(path);
         // The patch rides in the commit message rather than in a file of its
         // own: the judgment belongs to the change that carries it, and each
         // unit already records its own `from`.
-        const head = `standoff: ${window.plural(this.at, 'operation')} `
-                   + `on ${this.so.target.path}`;
-        await gh.save(this.so.self.path, Standoff.serialize(Standoff.emit(this.so, this.a.text)),
+        const head = `standoff: ${window.plural(n, 'operation')} on ${now.target.path}`;
+        const res = await this.src.save(path, Standoff.serialize(Standoff.emit(now, this.a.text)),
                       `${head}\n\n`
-                      + `${Standoff.describe(Standoff.emitPatch(this.applied, this.a.text)).join('\n')}\n`);
-        this.saved = `${this.units.length} units to ${this.target}`;
-        this.base = JSON.parse(JSON.stringify(this.so));
-        this.patch = []; this.at = 0;
+                      + `${Standoff.describe(Standoff.emitPatch(this.patch.slice(0, n), this.a.text)).join('\n')}\n`,
+                      { sha: this.sha, strict: true });
+        this.sha = res.content.sha;
+        this.saved = `${window.plural(now.units.length, 'unit')} to ${this.target}`;
+        this.base = now;
+        this.patch = this.patch.slice(n); this.at -= n;
+        this.keep();
       } catch (e) {
-        this.saveErr = e.message || String(e);
+        window.__note?.(e, { where: 'pages/audit-render.html', why: 'The edits are not saved' });
+        this.saveErr = 'Not saved: ' + (e.status === 409 || e.status === 422
+          ? `${path} has changed on ${this.target} since this page read it. Your edits are kept on this device: reload, and they are put back onto the newer version.`
+          : window.GH.why(e));
       } finally {
         this.saving = false;
       }
+    },
+    // The blob a payload that came in a link would replace, '' for no such file.
+    // One that says something else than the link did is a conflict too.
+    async shaAt(path) {
+      const file = await window.GH.found(this.src.get(path, window.GH.FRESH));
+      const plain = ({ self, ...so }) => Standoff.serialize(so);
+      if (file && plain(JSON.parse(file.text)) !== plain(Standoff.emit(this.base, this.a.text))) throw Object.assign(new Error('another version is there'), { status: 409 });
+      return file?.sha || '';
     },
     // A label set aside fades hard; a label lit from its chip fades the rest
     // less, so the document stays readable around the lit units.
@@ -1733,14 +1804,20 @@ window.__audit = {
           const outside = i >= 0 && i + 1 < us.length
                        && (off >= us[i + 1].end || off <= us[i].start);
           if (outside) {
+            const { patch, at } = this;
+            this.patch = [...patch];
             const r = this.absorbTo(e.after, off);
-            if (r && r.lost.length) {
-              this.push({ op: 'shift', after: r.after, to: off }, this.sel?.uid);
+            if (r && r.lost.length && this.push({ op: 'shift', after: r.after, to: off }, this.sel?.uid)) {
               const what = r.lost.map(l => `${l.label} ${l.verdict}`).join(', ');
               this.opErr = `absorbed ${r.lost.length} span${r.lost.length > 1 ? 's' : ''}: ${what}`;
               this.say(`absorbed ${r.lost.length} (${what})`);
               return;
             }
+            // Refused part of the way: the spans it crossed come back, and the
+            // move below says why.
+            const undo = this.at !== at;
+            this.patch = patch;
+            if (undo) this.replay(at);
           }
           this.push({ op: 'shift', after: e.after, to: off }, this.sel?.uid);
           return;
@@ -2048,6 +2125,7 @@ window.__audit = {
       const lineH = parseFloat(getComputedStyle(this.$refs.doc).lineHeight) || 26;
       const EDGE = 6;
       let moved = false, landed = null;
+      const held = JSON.parse(JSON.stringify(this.units));   // put back when the finger lifts
       const d = document;
       const move = (ev2) => {
         if (!from) return;
@@ -2075,13 +2153,13 @@ window.__audit = {
         d.body.style.userSelect = ''; d.body.style.touchAction = '';
         if (landed != null && landed !== e0.at) {
           this.say(`drag ${which} from ${e0.at} to ${landed}, after ${after}`);
-          Standoff.ops.shift(this.so, this.a.text, { after, to: e0.at });
+          this.so.units = held;
           const subject = this.sel?.uid;
           this.armed = null;
           this.push({ op: 'shift', after, to: landed }, subject);
           return;
         }
-        if (landed != null) Standoff.ops.shift(this.so, this.a.text, { after, to: e0.at });
+        if (landed != null) { this.so.units = held; this.paint(); }
         // A TAP IS A DRAG THAT WENT NOWHERE, and it toggles: tap to arm, tap
         // again to put down.
         if (was) this.armed = null;
@@ -2103,6 +2181,9 @@ window.__audit = {
       host.addEventListener('pointerdown', (e) => {
         this.lastTapOffset = this.offsetAt(e.clientX, e.clientY);
       });
+      // A tap on a pin, or one that places a boundary, does not follow a link
+      // under it.
+      host.addEventListener('click', (e) => { if (this.armed || this.pinUnder(e)) e.preventDefault(); }, true);
       // One source of position beats two that must agree, so the pins are
       // re-measured rather than offset. Cheap: at most two of them.
       addEventListener('scroll', () => this.placePins(), { passive: true });
@@ -2185,8 +2266,13 @@ window.__audit = {
 </head>
 <!-- Busy until the payload has loaded, so a look link waits for the header and
      legend it renders (lib/kits/look.js, seek). -->
-<body class="bg-base-100 min-h-dvh" x-data="auditPage()" x-init="init()" @keydown.window="key($event)"
-      aria-busy="true" :aria-busy="a ? 'false' : 'true'">
+<body class="bg-base-100 min-h-dvh" x-data="auditPage()" @keydown.window="key($event)"
+      aria-busy="true" :aria-busy="a || unread ? 'false' : 'true'">
+<div class="hidden p-4 text-base" :class="{ hidden: a }">
+  <span x-show="!unread" class="loading loading-dots loading-md opacity-60" role="status" aria-label="Reading the audit"></span>
+  <p x-show="unread" role="alert" class="mb-3 text-error break-words" x-text="unread"></p>
+  <button type="button" x-show="unread" class="btn btn-sm" @click="unread = ''; init()">Try again</button>
+</div>
 <template x-if="a">
   <div>
 
@@ -2234,7 +2320,7 @@ window.__audit = {
         <div class="join" x-show="patch.length" x-cloak>
           <button class="join-item btn btn-xs" :disabled="!canUndo" @click="undo()"
                   aria-label="undo"><i class="ph ph-arrow-counter-clockwise"></i></button>
-          <button class="join-item btn btn-xs btn-primary" @click="$refs.patch.showModal()" aria-label="patch">
+          <button class="join-item btn btn-xs btn-primary" @click="copied = ''; $refs.patch.showModal()" aria-label="patch">
             <span class="max-sm:hidden">patch</span> <span class="font-mono" x-text="at + (canRedo ? '/' + patch.length : '')"></span></button>
           <button class="join-item btn btn-xs max-sm:hidden" :disabled="!canRedo" @click="redo()"
                   aria-label="redo"><i class="ph ph-arrow-clockwise"></i></button>
@@ -2308,6 +2394,16 @@ window.__audit = {
     <!-- Everything below the header. In the deck viewer this is the one slide,
          and it scrolls inside itself: the whole document, top to bottom. -->
     <div x-ref="main" :class="inDeck && 'h-full overflow-y-auto'">
+    <!-- What a reader is to know before reading: the document has changed, or
+         edits this device kept are back. -->
+    <template x-for="(n, i) in notices" :key="i">
+      <div data-notice class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-base-300 bg-base-200 px-4 py-2 text-base">
+        <span class="min-w-0" x-text="n.says"></span>
+        <button type="button" class="btn btn-sm" x-show="n.patch" @click="copyPatch(JSON.stringify(Standoff.emitPatch(n.patch, a.text), null, 1))">Copy</button>
+        <span class="text-sm" x-show="n.patch && copied" x-text="copied"></span>
+        <button type="button" class="btn btn-sm btn-ghost" @click="shutNotice(n)" x-text="n.key ? 'Discard' : 'Close'"></button>
+      </div>
+    </template>
     <!-- Shown only when the page has a fault to report. -->
     <div id="audit-faults" class="px-4 py-2 text-sm font-mono whitespace-pre-line leading-tight"
          @click="window.__auditFaults.length = 0; window.__auditSettled()">checking…</div>
@@ -2590,8 +2686,9 @@ window.__audit = {
         <div class="flex items-center gap-2 mb-2 text-xs">
           <span class="font-mono" x-text="at + ' of ' + patch.length + ' applied'"></span>
           <a class="link" :href="patchHref" download="patch.json">download</a>
-          <button class="link" @click="navigator.clipboard?.writeText(patchJson)">copy</button>
-          <button class="link text-error ml-auto" @click="location.reload()">discard</button>
+          <button class="link" @click="copyPatch(patchJson)">copy</button>
+          <span x-text="copied" role="status"></span>
+          <button class="link ml-auto" :disabled="saving" x-show="patch.length" @click="replay(at ? 0 : patch.length)" x-text="at ? 'undo all' : 'redo all'"></button>
         </div>
         <pre class="text-xs overflow-x-auto bg-base-200 p-3 rounded" x-text="patchJson"></pre>
 

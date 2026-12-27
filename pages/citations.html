@@ -9,7 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
-  citations.html — which bills touch the statute a document is discussing.
+  citations.html: which bills touch the statute a document is discussing.
 
   The join is the point, so it is the default view and the sort. Two halves,
   each useless alone and neither able to see the other before this page:
@@ -39,12 +39,15 @@
 </style>
 
 <script type="module">
-  await import('https://mehrlander.github.io/web-tools/lib/entry.js');
-  await gh.load('gh-auth.js');
-  await gh.load('gh-store.js');
+  try { await import('https://mehrlander.github.io/web-tools/lib/entry.js'); }
+  catch (e) {
+    if (!window.ghAuth) document.body.textContent = 'Web Tools did not load. ' + (e?.message || e);
+    throw e;
+  }
 
   const REPO_LABEL = { wt:'web-tools', home:'home', chats:'chat-histories', bwa:'budget-wa',
                        spend:'spend-wa', bills:'wa-bills', fn:'fn-data' };
+  const PAGE = 200;   // rows drawn at a time
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('citations', () => ({
@@ -59,80 +62,57 @@
       REG_REF: new URLSearchParams(location.search).get('data')
                || window.GH?.refFor?.('mehrlander/web-tools-private', 'state/entities.json') || 'main',
 
-      bills: null, rcwByRepo: {}, loading: true, error: '', regError: '',
+      bills: null, loading: true, error: '', regError: '',
+      all: [], headline: '',   // every chapter, in order, and the header's counts, worked out as the files come in
       q: '', only: 'joined',   // joined | all
-      open: null,
+      open: null, PAGE, limit: PAGE,
 
-      async init() {
-        try {
-          const b = new window.GH({ token: window.TOKEN || '', repo: this.BILLS, ref: this.BILLS_REF });
-          this.bills = JSON.parse((await b.get(this.BILLS_PATH)).text);
-        } catch (e) {
-          this.error = `${e.message || e} (${this.BILLS}@${this.BILLS_REF} ${this.BILLS_PATH})`;
-          this.loading = false; return;
-        }
+      init() { return this.load(); },
+      async load() {
+        Object.assign(this, { loading: true, error: '', regError: '' });
+        const read = (name, repo, ref, path) => window.GH.job('Citations: ' + name, 'arrival',
+          async () => JSON.parse((await new window.GH({ token: window.TOKEN || '', repo, ref }).get(path)).text));
         // The reading half is optional: without it the page still lists the
         // corpus, it just cannot mark the join. Failing soft keeps one
         // token-gated read from taking the whole page down.
-        try {
-          const r = new window.GH({ token: window.TOKEN || '', repo: this.REGISTRY, ref: this.REG_REF });
-          this.rcwByRepo = JSON.parse((await r.get(this.REG_PATH)).text).rcwByRepo || {};
-        } catch (e) {
-          this.regError = 'reading-side counts unavailable; the join column is blank';
-        }
+        const reading = read('what the repositories mention', this.REGISTRY, this.REG_REF, this.REG_PATH)
+          .catch((e) => { this.regError = 'Which repositories discuss a chapter could not be read, so every chapter is listed without them: ' + window.GH.why(e); });
+        try { this.bills = await read('the bill index', this.BILLS, this.BILLS_REF, this.BILLS_PATH); }
+        catch (e) { this.error = `The bill index could not be read: ${window.GH.why(e)} (${this.BILLS}@${this.BILLS_REF} ${this.BILLS_PATH})`; }
+        const { rcwByRepo = {} } = await reading || {};
+        if (!this.error) this.count(rcwByRepo);
         const h = new URLSearchParams(location.hash.slice(1));
-        if (h.get('only')) this.only = h.get('only');
+        this.only = this.regError ? 'all' : h.get('only') || 'joined';
         if (h.get('q')) this.q = h.get('q');
         this.loading = false;
+      },
+
+      // chapter -> {repo: mentions} for the repos that discuss it, bills aside.
+      count(rcwByRepo) {
+        const repos = Object.entries(rcwByRepo).filter(([repo]) => repo !== 'bills');
+        // Sorted by how much the reading repos discuss it, not by how much
+        // the corpus cites it: the question is "what are we working on that
+        // the legislature also touches", and corpus volume answers a
+        // different one (RCW 34.05, the APA, tops that).
+        const all = Object.entries(this.bills.index).map(([ch, v]) => {
+          const readers = Object.fromEntries(repos.filter(([, counts]) => counts[ch]).map(([repo, counts]) => [repo, counts[ch]]));
+          return { ...v, ch, readers, total: Object.values(readers).reduce((a, b) => a + b, 0) };
+        }).sort((a, b) => b.total - a.total || b.citations - a.citations);
+        this.all = Object.freeze(all);   // frozen, so that Alpine does not watch each of thousands
+        const b = this.bills, discussed = new Set(repos.flatMap(([, counts]) => Object.keys(counts)));
+        this.headline = `${this.n(b.bills)} bills · ${this.n(b.citations.rcw)} RCW citations`
+          + (discussed.size ? ` · ${this.n(all.filter((r) => r.total).length)}/${this.n(discussed.size)} chapters we discuss are cited here` : '');
       },
 
       label(k) { return REPO_LABEL[k] || k },
       n(x) { return (x ?? 0).toLocaleString() },
 
-      // chapter -> {repo: mentions} for the repos that discuss it, bills aside.
-      readers(ch) {
-        const out = {};
-        for (const [repo, counts] of Object.entries(this.rcwByRepo)) {
-          if (repo === 'bills') continue;
-          if (counts[ch]) out[repo] = counts[ch];
-        }
-        return out;
-      },
-      readerTotal(ch) { return Object.values(this.readers(ch)).reduce((a, b) => a + b, 0) },
-
       get rows() {
-        if (!this.bills) return [];
         const q = this.q.trim().toLowerCase();
-        return Object.entries(this.bills.index)
-          .map(([ch, v]) => ({ ch, ...v, readers: this.readers(ch) }))
-          .filter(r => (this.only !== 'joined' || Object.keys(r.readers).length))
-          .filter(r => !q || r.ch.toLowerCase().includes(q))
-          // Sorted by how much the reading repos discuss it, not by how much
-          // the corpus cites it: the question is "what are we working on that
-          // the legislature also touches", and corpus volume answers a
-          // different one (RCW 34.05, the APA, tops that at 7,403 bills).
-          .sort((a, b) => this.readerTotal(b.ch) - this.readerTotal(a.ch)
-                       || b.citations - a.citations);
-      },
-      get joinedCount() {
-        if (!this.bills) return 0;
-        return Object.keys(this.bills.index).filter(ch => Object.keys(this.readers(ch)).length).length;
-      },
-      get readerChapters() {
-        const s = new Set();
-        for (const [repo, counts] of Object.entries(this.rcwByRepo)) {
-          if (repo !== 'bills') Object.keys(counts).forEach(c => s.add(c));
-        }
-        return s.size;
-      },
-      get headline() {
-        if (!this.bills) return '';
-        const b = this.bills;
-        return `${this.n(b.bills)} bills · ${this.n(b.citations.rcw)} RCW citations · `
-             + `${this.n(this.joinedCount)}/${this.n(this.readerChapters)} chapters we discuss are cited here`;
+        return this.all.filter((r) => (this.only !== 'joined' || r.total) && (!q || r.ch.toLowerCase().includes(q)));
       },
       go(patch) {
-        Object.assign(this, patch);
+        Object.assign(this, patch, { limit: PAGE });
         history.replaceState(null, '', `#${new URLSearchParams({ only: this.only, q: this.q })}`);
       },
       rcwUrl(ch) { return `https://app.leg.wa.gov/RCW/default.aspx?cite=${ch.replace('RCW ', '')}` },
@@ -163,24 +143,27 @@
       </div>
       <input type="search" class="input input-xs flex-1 max-w-xs" placeholder="RCW 41.50"
              :value="q" @input="go({q:$event.target.value})">
-      <span class="text-xs opacity-50 tabular ml-auto" x-text="`${n(rows.length)} shown`"></span>
+      <span class="text-xs opacity-50 tabular ml-auto" x-text="rows.length > limit ? `${n(limit)} of ${n(rows.length)}` : `${n(rows.length)} shown`"></span>
     </div>
     <div class="text-xs opacity-60 tabular mt-1 sm:hidden" x-text="headline"></div>
-    <div class="text-xs text-warning mt-1" x-show="regError" x-text="regError"></div>
+    <div class="text-base mt-1 px-2 py-1 rounded-field bg-warning/30" x-show="regError">
+      <span x-text="regError"></span> <button class="btn btn-xs" @click="load()">Try again</button></div>
   </header>
 
   <main class="min-h-0 min-w-0 overflow-auto px-4 py-4">
     <div x-show="loading" class="opacity-60">loading…</div>
-    <div x-show="error" class="alert alert-warning" x-text="error"></div>
+    <div x-show="error" class="alert alert-warning">
+      <span x-text="error"></span> <button class="btn btn-sm" @click="load()">Try again</button></div>
 
     <div class="max-w-5xl" x-show="!loading && !error">
       <table class="table table-sm">
-        <tbody>
-          <template x-for="r in rows" :key="r.ch">
+        <!-- A body to each chapter, so that its bills open under it. -->
+        <template x-for="r in rows.slice(0, limit)" :key="r.ch">
+          <tbody class="border-b border-base-content/5">
             <tr class="hover align-baseline">
               <td class="w-40">
                 <a class="text-xl leading-8 link link-hover whitespace-nowrap"
-                   :class="Object.keys(r.readers).length && 'text-accent'"
+                   :class="r.total && 'text-accent'"
                    :href="rcwUrl(r.ch)" target="_blank" x-text="r.ch"></a>
               </td>
               <td class="text-xs opacity-40 tabular text-right w-28 whitespace-nowrap"
@@ -192,29 +175,31 @@
                     <span class="text-xs opacity-40 tabular" x-text="count"></span>
                   </span>
                 </template>
-                <span class="opacity-20 text-xl" x-show="!Object.keys(r.readers).length">—</span>
+                <span class="opacity-20 text-xl" x-show="!r.total">—</span>
               </td>
               <td class="text-right w-20">
                 <button class="btn btn-ghost btn-xs" @click="open = open===r.ch ? null : r.ch"
                         x-text="open===r.ch ? 'hide' : 'bills'"></button>
               </td>
             </tr>
-          </template>
-        </tbody>
+            <template x-if="open === r.ch">
+              <tr><td colspan="4">
+                <div class="sticky left-0 w-fit mb-2 pl-4 border-l-2 border-accent">
+                  <div class="text-xs opacity-50 mb-1" x-text="`heaviest citers of ${r.ch}`"></div>
+                  <template x-for="(count, bill) in r.topBills" :key="bill">
+                    <div class="text-xl leading-8">
+                      <span x-text="bill"></span>
+                      <span class="text-xs opacity-40 tabular" x-text="count"></span>
+                    </div>
+                  </template>
+                </div>
+              </td></tr>
+            </template>
+          </tbody>
+        </template>
       </table>
-
-      <template x-if="open">
-        <div class="mt-2 mb-6 pl-4 border-l-2 border-accent">
-          <div class="text-xs opacity-50 mb-1"
-               x-text="`heaviest citers of ${open}`"></div>
-          <template x-for="(count, bill) in bills.index[open].topBills" :key="bill">
-            <div class="text-xl leading-8">
-              <span x-text="bill"></span>
-              <span class="text-xs opacity-40 tabular" x-text="count"></span>
-            </div>
-          </template>
-        </div>
-      </template>
+      <button class="btn btn-sm mt-3" x-show="rows.length > limit" @click="limit += PAGE"
+              x-text="`Show ${n(Math.min(PAGE, rows.length - limit))} more of ${n(rows.length)}`"></button>
     </div>
   </main>
 
@@ -230,8 +215,7 @@
       <div>
         <p class="font-medium mb-1">Two halves, neither useful alone</p>
         <p class="opacity-70"><strong>wa-bills</strong> holds which bills cite each RCW
-        chapter: 63,880 bills, 1,663,223 citations, 2,822 chapters, extracted in six
-        minutes by regex over the bill XML. <strong>The estate index</strong> holds
+        chapter, extracted in six minutes by regex over the bill XML. <strong>The estate index</strong> holds
         which repos discuss each chapter, harvested the same way from their prose.
         A chapter in both is a thread you can pull.</p>
       </div>
@@ -240,7 +224,7 @@
         <p class="opacity-70">By how much the reading repos discuss a chapter, not by
         how much the corpus cites it. Corpus volume answers a different question and
         is dominated by procedural furniture: the heaviest-cited chapter is
-        <code>RCW 34.05</code>, the Administrative Procedure Act, at 7,403 bills.</p>
+        <code>RCW 34.05</code>, the Administrative Procedure Act.</p>
       </div>
       <div>
         <p class="font-medium mb-1">No model was involved</p>

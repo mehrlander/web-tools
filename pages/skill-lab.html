@@ -85,6 +85,7 @@
       exemplars: [],
       exemplarState: 'idle',
       exemplarError: '',
+      notice: { text: '', tip: '' },   // what is missing from the list, over it
       exemplarSel: params.get('exemplar') || '',
       exemplarTab: 'text',
       voice: null,
@@ -115,10 +116,17 @@
         // The list-with-a-detail kit. A page that cannot load it still shows a
         // list over a card; it only loses the swipe.
         this.swipers = {};
-        try { await gh.load('kits/swipe-deck.js'); await gh.load('kits/linked-swiper.js'); } catch (_) {}
+        try { await gh.load('kits/swipe-deck.js'); await gh.load('kits/linked-swiper.js'); }
+        catch (e) { window.__note?.(e, { where: 'pages/skill-lab.html', why: 'The pieces are shown without the swipe' }); }
         this.$watch('padSig', () => this.pad?.refresh());
+        await this.openExemplars();
+      },
+      async openExemplars() {
         await this.loadExemplars();
-        this.$nextTick(() => this.mountDetail());
+        this.$nextTick(() => {
+          this.mountDetail();
+          window.__loadReady?.('skill lab', 'content', this.exemplarState === 'error' ? 'failed' : 'content');
+        });
       },
 
       // ── a list and its swiper ──────────────────────────────────────────
@@ -218,47 +226,70 @@
       // opens, since the list needs every piece's front matter and the
       // card reads the rest.
       async loadExemplars() {
-        if (this.exemplarState !== 'idle') return;
+        if (this.exemplarState === 'loading' || this.exemplarState === 'done') return;
         this.exemplarState = 'loading';
         this.exemplarError = '';
+        const where = 'pages/skill-lab.html';
         try {
-          await Promise.all(['kits/guide-render.js', 'kits/standoff.js', 'kits/read-aloud.js', 'kits/md-diff.js'].map(k => gh.load(k)));
-          await window.GuideRender.needMarked();
-          const dir = this.EXEMPLARS;
-          const names = (await this.home.req(`contents/${dir}?ref=${encodeURIComponent(this.DATA_REF)}`))
-            .filter(f => f.type === 'file').map(f => f.name);
-          const pieces = await Promise.all(names.filter(n => n.endsWith('.md')).map(async name => {
-            const id = name.slice(0, -3);
-            const { bytes } = await this.home.bytes(`${dir}/${name}`);
-            const text = new TextDecoder().decode(bytes);
-            const { fields, bodyAt } = this.exemplarFields(text);
-            const so = names.includes(`${id}.standoff.json`)
-              ? JSON.parse((await this.home.get(`${dir}/${id}.standoff.json`)).text) : null;
-            // The citations are a second standoff, optional, at a finer grain
-            // than the paragraphs: what reading aloud leaves out.
-            const cso = names.includes(`${id}.citations.standoff.json`)
-              ? JSON.parse((await this.home.get(`${dir}/${id}.citations.standoff.json`)).text) : null;
-            const digest = await window.GH.sha256(bytes).catch(() => '');   // none off https; the byte count still checks
-            const { spans, captions, stale } = this.exemplarFocus(so, text, digest, bytes.length);
-            const cites = this.standoffRuns(cso, text, digest, bytes.length);
-            const textAt = this.textStart(bodyAt, captions);
-            return { ...fields, id, text, bodyAt, textAt, focusSpans: spans, captionSpans: captions, stale, standoff: !!so,
-                     citationSpans: cites.runs.citation || [], citations: !!cso,
-                     words: this.wordCount(text.slice(textAt)), doc: '', captionDoc: '', speech: '' };
-          }));
-          this.exemplars = pieces;
-          if (!this.exemplarOf(this.exemplarSel)) this.exemplarSel = '';
-          this.exemplarState = 'done';
-          await gh.load('kits/mark-pad.js');
-          this.mountPad();
-          if (this.deckParam === 'exemplars') {
-            this.deckParam = '';
-            this.$nextTick(() => this.openExemplarDeck(this.deckAt));
-          }
+          const { got, unread } = await window.GH.job('Skill Lab: read the pieces', 'arrival', () => this.readPieces(where));
+          if (!got.length && unread.length) throw Object.assign(new Error(unread[0].error), { why: unread[0].error });
+          this.exemplars = got;
+          // A link to a piece that is not here opens the first, and says so.
+          const asked = this.exemplarSel, absent = asked && !this.exemplarOf(asked), left = window.GH.leftOut(unread, 'piece');
+          if (absent) { this.exemplarSel = ''; window.__note?.(new Error('No piece named ' + asked), { where, why: 'The first piece is open in place of the one asked for' }); }
+          this.notice = { text: [absent && `No piece named ${asked} is here.`, left?.text].filter(Boolean).join(' '), tip: left?.tip || '' };
         } catch (e) {
-          this.exemplarError = `${e.message || e} (${this.REPO}@${this.DATA_REF})`;
+          this.exemplarError = `The pieces could not be read: ${window.GH.why(e)} (${this.REPO}@${this.DATA_REF})`;
           this.exemplarState = 'error';
+          return;
         }
+        this.exemplarState = 'done';
+        if (this.deckParam === 'exemplars') {
+          this.deckParam = '';
+          this.$nextTick(() => this.openExemplarDeck(this.deckAt));
+        }
+        try { await gh.load('kits/mark-pad.js'); this.mountPad(); }
+        catch (e) { window.__note?.(e, { where, why: "The pad that steps through a piece's marks is left out" }); }
+      },
+      // Every piece, and those that could not be read. A standoff that cannot be
+      // read, or no longer matches its text, costs the piece its marks: noted,
+      // and said on its card (`gaps`).
+      async readPieces(where) {
+        await Promise.all(['kits/guide-render.js', 'kits/standoff.js', 'kits/read-aloud.js', 'kits/md-diff.js'].map(k => gh.load(k)));
+        await window.GuideRender.needMarked();
+        const dir = this.EXEMPLARS;
+        const names = (await this.home.req(`contents/${dir}?ref=${encodeURIComponent(this.DATA_REF)}`))
+          .filter(f => f.type === 'file').map(f => f.name);
+        const MARKS = ['marks its passages', ''], CITES = ['lists its citations', ', so reading aloud speaks them'];
+        return window.GH.readEach(names.filter(n => n.endsWith('.md')), async name => {
+          const id = name.slice(0, -3), gaps = [];
+          const standoff = async (file, [what, cost]) => {
+            if (!names.includes(file)) return null;
+            try { return JSON.parse((await this.home.get(`${dir}/${file}`)).text); }
+            catch (e) {
+              window.__note?.(e, { where, why: `The file ${file} is left out` });
+              gaps.push(`The file that ${what} could not be read${cost}.`);
+              return null;
+            }
+          };
+          // The citations are a second standoff, optional, at a finer grain
+          // than the paragraphs: what reading aloud leaves out.
+          const [{ bytes }, so, cso] = await Promise.all([this.home.bytes(`${dir}/${name}`),
+            standoff(`${id}.standoff.json`, MARKS), standoff(`${id}.citations.standoff.json`, CITES)]);
+          const text = new TextDecoder().decode(bytes);
+          const { fields, bodyAt } = this.exemplarFields(text);
+          const digest = await window.GH.sha256(bytes).catch(() => '');   // none off https; the byte count still checks
+          const { spans, captions, stale } = this.exemplarFocus(so, text, digest, bytes.length);
+          const cites = this.standoffRuns(cso, text, digest, bytes.length);
+          for (const [old, [what, cost]] of [[stale, MARKS], [cites.stale, CITES]]) if (old) {
+            gaps.push(`The file that ${what} is for another version of this text${cost}.`);
+            window.__note?.(new Error(gaps.at(-1)), { where, why: `Marks on ${id} are left out` });
+          }
+          const textAt = this.textStart(bodyAt, captions);
+          return { ...fields, id, text, bodyAt, textAt, focusSpans: spans, captionSpans: captions, gaps, standoff: !!so,
+                   citationSpans: cites.runs.citation || [], citations: !!cso,
+                   words: this.wordCount(text.slice(textAt)), doc: '', captionDoc: '', speech: '' };
+        }, { where, what: 'piece' });
       },
 
       // A piece's front matter: one `key: value` a line, each value a YAML
@@ -283,8 +314,8 @@
       // The standoff's offsets count code points, as Python does, and
       // kits/standoff.js adopts them into UTF-16; consecutive units of one
       // label are one run, adjacent units included. A standoff that no longer
-      // pins these bytes, or does not partition them, yields nothing and says
-      // so (`stale`), rather than marking the wrong text.
+      // pins these bytes, or does not partition them, yields nothing (`stale`)
+      // rather than marking the wrong text; readPieces notes it for the card.
       standoffRuns(so, text, digest = '', size = null) {
         const S = window.Standoff, none = stale => ({ runs: {}, stale });
         if (!so || !S) return none(false);
@@ -447,6 +478,7 @@
           `<p class="text-base leading-7 font-medium">${esc(p.publisher || '')}</p>`
           + `<p class="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm">${where}</p>`
           + (sentences ? `<div class="${read}">${sentences}</div>` : '')
+          + (p.gaps.length ? `<p class="text-sm leading-6 text-base-content/70">${esc(p.gaps.join(' '))}</p>` : '')
           + `<p class="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs">${files}</p>`);
         return head + praise + caption + source;
       },
@@ -693,11 +725,6 @@
           }
         });
       },
-      // A tap on a stop: the reading the passage shows, and the passage is
-      // where the reader now is, so it is the one selected (ringMark). The
-      // box follows the reading, so a reader deep in a long passage would be
-      // left past the end of a short background: the card goes back to the
-      // passage's top.
       // A tap on a passage's number claims it, as md-diff's index claims a
       // change: it is selected, and the pad counts it.
       claimFocus(sec) {
@@ -706,6 +733,11 @@
         const id = sec.closest('[data-exemplar-body]')?.getAttribute('data-exemplar-body');
         if (id != null) this.padFollow(id, 'focus', +sec.dataset.focus);
       },
+      // A tap on a stop: the reading the passage shows, and the passage is
+      // where the reader now is, so it is the one selected (ringMark). The
+      // box follows the reading, so a reader deep in a long passage would be
+      // left past the end of a short background: the card goes back to the
+      // passage's top.
       setFocusReading(sec, r) {
         if (!sec || (r !== 'text' && r !== 'context')) return;
         // Mounted, the track goes there and its settling does the rest.
@@ -1056,13 +1088,13 @@
 </script>
 </head>
 
-<body class="bg-base-100 min-h-dvh text-base-content">
+<body class="bg-base-100 h-dvh text-base-content">
 
 <!-- Sits outside the cloaked root and is removed by init(), so the page always
      says something: booting, or which step failed. -->
 <div id="boot" class="p-6 font-mono text-sm opacity-70">loading…</div>
 
-<div x-data="skillLab" x-cloak class="[&[x-cloak]]:hidden h-dvh grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
+<div x-data="skillLab" x-cloak class="[&[x-cloak]]:hidden h-full grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)]">
 
   <!-- The title shows only when the page stands alone; framed, the app's
        header names it. One pane, so no tab strip. -->
@@ -1071,7 +1103,10 @@
     <h1 class="text-lg font-semibold">Skill Lab</h1>
   </header>
 
-  <main class="row-start-2 min-h-0" :class="listDetail ? 'overflow-hidden' : 'overflow-y-auto'">
+  <p x-show="notice.text" class="row-start-2 px-4 sm:px-6 pt-2 text-sm text-error"><span x-text="notice.text" :data-title-tip="notice.tip || null"></span>
+    <button type="button" x-show="notice.tip" class="link" @click="exemplarState = 'idle'; openExemplars()">Try again</button></p>
+
+  <main class="row-start-3 min-h-0" :class="listDetail ? 'overflow-hidden' : 'overflow-y-auto'">
 
    <!-- ── a list and its swiper ──────────────────────────────────────────
         html-style rule 11, drawn by kits/linked-swiper.js: the list beside
@@ -1092,7 +1127,8 @@
      <div x-show="exemplarState === 'idle' || exemplarState === 'loading'" class="py-24 text-center">
        <span class="loading loading-dots loading-md opacity-60"></span>
      </div>
-     <div x-show="exemplarState === 'error'" class="font-mono text-sm text-error py-6 break-words" x-text="exemplarError"></div>
+     <div x-show="exemplarState === 'error'" class="text-error py-6 break-words"><span x-text="exemplarError"></span>
+       <button type="button" class="link" @click="openExemplars()">Try again</button></div>
      <p x-show="exemplarState === 'done' && !exemplars.length" class="py-16 text-center font-mono text-xs opacity-70">
        no pieces at this ref
      </p>

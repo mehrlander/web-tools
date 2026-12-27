@@ -70,15 +70,13 @@
 
   const exCache = new Map();   // result id -> excerpt DOM (kept out of Alpine's proxy)
 
-  // The #gz= codec is kits/gz-payload.js's.
-  const gunzipB64url = s => window.GzPayload.decode(s);
+  const noted = (e, why) => window.__note?.(e, { where: 'pages/chat-results.html', why });
 
   const fetchText = async spec => {
     // spec: 'owner/repo@ref:path' (lib/kits/repo-address.js) or a path in this repo
     const a = window.RepoAddress.parse(spec);
-    if (!a) return (await gh.get(spec)).text;
-    const data = await gh.req(`/repos/${a.repo}/contents/${a.path}?ref=${encodeURIComponent(a.ref || window.GH.refFor(a.repo, a.path) || 'main')}`);
-    return gh.decode(data.content);
+    const from = a ? new window.GH({ token: window.TOKEN, repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }) : gh;
+    return (await from.get(a ? a.path : spec)).text;
   };
 
   const PROVIDERS = {
@@ -92,8 +90,6 @@
     env: null, error: '', q: '', active: [], copied: false, example: false, saved: [],
 
     async init() {
-      while (!window.chatRender) await new Promise(r => setTimeout(r, 50));
-      await chatRender.ready();
       window.ViewDeclarations?.declare?.('page/chat-results', { model: /* view-model */ {
         shape: 'collection', row: 'One chat that a search of the chat archive returned, with why it matched and the passages that did.',
         key: 'the result id in the envelope',
@@ -103,16 +99,31 @@
           { source: '{owner}/{repo}:{transcript}', kind: 'file', role: 'joined', on: "the result's source", note: 'read when a chat is opened, unless the envelope carries its transcript' },
         ],
       } /* /view-model */ });
+      // Another search in the same tab. The other keys a link can add, such as a
+      // look's, leave the page as it is.
+      const at = () => (UrlParams.get('src') || '') + ' ' + (UrlParams.get('gz') || ''), opened = at();
+      window.addEventListener('hashchange', () => { if (at() !== opened) location.reload(); });
+      window.__loadAsk?.('page/chat-results', 0);
+      window.__loadPlace?.('page/chat-results', () => this.$root, { asked: true, rows: '[data-card]' });
+      return this.open();
+    },
+    async open() {
+      this.error = '';
+      try { await chatRender.ready(); }
+      catch (e) { this.error = 'The chats cannot be drawn: ' + (e?.message || e); return noted(e, 'The search results are not shown'); }
       try {
         // Fragment first, query as fallback, per key (lib/kits/url-params.js): the
         // payload wants '#' for size and privacy, while ?src= is how a routed
         // toss delivers an address through toss-render's params shim.
         const gz = UrlParams.get('gz');
         const src = UrlParams.get('src');
-        if (gz) this.env = JSON.parse(await gunzipB64url(gz));
-        else if (src) this.env = JSON.parse(await fetchText(src));
+        if (gz) this.env = JSON.parse(await window.GzPayload.decode(gz));
+        else if (src) this.env = JSON.parse(await window.GH.job('Chat results: read the search', 'arrival', () => fetchText(src)));
         else { this.env = window.DEMO_ENVELOPE; this.example = true; this.listSaved(); }
-      } catch (e) { this.error = e.message; return; }
+      } catch (e) {
+        this.error = 'The search results could not be read: ' + window.GH.why(e);
+        return noted(e, 'The search results are not shown');
+      }
       document.title = this.env.query ? `Chats · ${this.env.query}` : 'Chat Search Results';
     },
 
@@ -123,7 +134,7 @@
         const files = await gh.req(`/repos/${at}/contents/results`);
         this.saved = (Array.isArray(files) ? files : []).filter(f => /\.json$/.test(f.name))
           .map(f => ({ name: f.name.replace(/\.json$/, '').replace(/-/g, ' '), href: `?src=${encodeURIComponent(`${at}@main:${f.path}`)}` }));
-      } catch (e) { window.__note?.(e, { where: 'pages/chat-results.html', why: 'The saved searches are not listed' }); }
+      } catch (e) { noted(e, 'The saved searches are not listed'); }
     },
 
     providerBadge: p => PROVIDERS[String(p || '').toLowerCase()] || 'badge-ghost',
@@ -183,12 +194,13 @@
         let messages = r.transcript;
         if (!messages) {
           const spec = `${r.source.repo}@${r.source.ref || 'main'}:${r.source.path}`;
-          const text = await fetchText(spec);
+          const text = await window.GH.job('Chat results: read a chat', 'tap', () => fetchText(spec));
           messages = r.source.path.endsWith('.json') ? JSON.parse(text) : text;
         }
         chatRender.openTranscript(messages, { title: r.title, provider: r.provider, date: r.date, url: r.url });
       } catch (e) {
-        r._error = `Couldn't load transcript: ${e.message}`;
+        r._error = 'The chat could not be read: ' + window.GH.why(e);
+        noted(e, 'A chat is not opened');
       } finally {
         r._loading = false;
       }
@@ -229,20 +241,15 @@
 </script>
 </head>
 <body class="min-h-screen bg-base-200">
-<div x-data="app()" x-init="init()" class="mx-auto px-4 py-8">
+<div x-data="app()" class="mx-auto px-4 py-8">
 
   <!-- error. GitHub answers 404 (not 401) for a private repo fetched with
        no token, so gh-auth's automatic prompt never fires here; offer it. -->
-  <div x-show="error" x-cloak class="alert alert-error text-sm" role="alert">
-    <i class="ph ph-warning-circle"></i>
-    <div>
-      <div x-text="error"></div>
-      <div class="text-xs opacity-70 mt-0.5" x-show="/404|401|403/.test(error)">
-        A 404 on a private repo usually means no GitHub token is stored in this browser.
-      </div>
-    </div>
-    <button class="btn btn-xs" x-show="/404|401|403/.test(error) && window.ghAuth"
+  <div x-show="error" x-cloak class="alert alert-error flex flex-wrap text-base" role="alert">
+    <span class="grow basis-60" x-text="error"></span>
+    <button class="btn btn-sm" x-show="/404|401|403/.test(error) && window.ghAuth"
             @click="ghAuth.prompt('Token needed to read this envelope')">Set token</button>
+    <button class="btn btn-sm" @click="open()">Try again</button>
   </div>
 
   <!-- loading -->

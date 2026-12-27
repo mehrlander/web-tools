@@ -97,16 +97,16 @@
   window.__depsReady = new Promise(r => { window.__depsDone = r; });
 </script>
 <script type="module">
-  const q = new URLSearchParams(location.search);
-  const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-  if (ref) {
-    if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
-    const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
-    if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
-    const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
-    try { await import(url); } finally { URL.revokeObjectURL(url); }
-  } else {
-    await import('../dist/web-tools.js');
+  try {
+    const q = new URLSearchParams(location.search);
+    const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
+    if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
+    else await import('../dist/web-tools.js');
+  } catch (e) {
+    document.body.removeAttribute('x-cloak');
+    document.body.innerHTML = '<p role="alert" class="m-4 text-base text-error"></p>';
+    document.body.firstChild.textContent = 'This page could not start: ' + (e?.message || e);
+    throw e;
   }
   try {
     await gh.load('kits/gz-payload.js');   // the #gz= codec
@@ -136,50 +136,19 @@
 <style>
   [x-cloak]{display:none!important}
 </style>
-<!-- `roomy`: THE ONE CONDITION THE LOCK BELOW TURNS ON, declared once so the
-     page and alpineComponents/branch-brief.js cannot state it two ways.
-
-     BOTH HALVES ARE MEASURED, and the first one is not the obvious one. Height
-     is what decides whether two panes are worth having: the head costs a flat
-     234px (masthead 49, brief 185) from 1440 all the way down to 640 wide, so
-     at 900 tall the sections get 618px however narrow the window is, and at
-     390 tall (a phone turned sideways) they would get 108. The floor is 700.
-
-     THE WIDTH CLAUSE IS GONE, 2026-09-07, and it was the reader who took it
-     out. It read `min-width: 640px` as the phone-in-portrait test: 390 by 844
-     clears the height floor, and locking there was held to be wrong because an
-     app shell costs a phone its URL-bar collapse. That was a fair trade when
-     the head cost 234px and the sections were a list and some prose. It is not
-     now: the head is 93, the guide is a pane that scrolls itself, and the
-     reader asked for the two panels to divide the screen rather than run off
-     the bottom of it. A URL bar that stays put is the price and it is theirs to
-     pay.
-
-     So height is the only axis. 700 is still the floor, which a phone in
-     portrait clears and a phone turned sideways (390 tall) does not, and
-     sideways is exactly where two panels are worth nothing.
-
-     THIS REPLACED `lg:`, which was the wrong axis and too high besides: a
-     900px-wide desktop window, an ordinary thing, kept scrolling the document
-     while the head measured the same 234px it does at 1440 (2026-09-04). -->
+<!-- `roomy`: the one condition the lock below turns on, declared once so the
+     page and alpineComponents/branch-brief.js cannot state it two ways. It is a
+     height, since that decides whether two panes are worth having. A phone held
+     upright meets it too, by the reader's choice of 2026-09-07; one turned
+     sideways (390 tall) does not. node/build/build-app-css.mjs reads it here. -->
 <style type="text/tailwindcss">
   @custom-variant roomy (@media (min-height: 700px));
 </style>
 </head>
-<!-- WHERE THE SCROLLBAR IS, and the two answers are both deliberate.
-     Outside `roomy` the document scrolls, which is what a phone wants.
-
-     Inside it the page is locked to the viewport and the two sections scroll
-     inside themselves. Measured 2026-09-04 at 1440x900: 618px for the
-     sections, which the file list caps at 45% of and the guide takes the rest
-     of. Before this the guide began at y=575 and ran off the bottom of a 983px
-     document, so reading it scrolled the branch name, the facts strip and
-     every control away.
-
-     `dvh` rather than `vh`: the page is a tenant (the app's branch-detail
-     takeover embeds it), and inside a frame `dvh` measures the frame. This is
-     an `h-dvh` flex column, NOT `fixed inset-0`, which is the shape the house
-     style reserves for a known top-level page. -->
+<!-- Outside `roomy` the document scrolls. Inside it the page is locked to the
+     viewport and its two sections scroll inside themselves. `dvh` measures a
+     frame too, and this is an `h-dvh` flex column, not `fixed inset-0`, which
+     the house style keeps for a page that is never framed. -->
 <body class="min-h-screen bg-base-200 text-base-content roomy:h-dvh roomy:min-h-0 roomy:overflow-hidden roomy:flex roomy:flex-col"
       x-data="branchPage()" x-cloak>
 
@@ -195,6 +164,8 @@
              class="input input-sm input-bordered font-mono flex-1 min-w-0">
       <button @click="go()" class="btn btn-sm btn-primary">Open</button>
     </div>
+    <p x-show="err" role="alert" class="px-4 pb-2 text-base text-error flex flex-wrap items-center gap-2"><span x-text="err"></span>
+      <button x-show="failed" @click="open(failed)" class="btn btn-sm">Try again</button></p>
   </div>
 
   <div x-show="!target" class="mx-auto p-8 text-center opacity-60 text-sm">
@@ -204,14 +175,21 @@
   </div>
 
   <!-- The mount is the flex item that gives the brief a height to divide. Its
-       `lg:` classes are inert below the breakpoint, where the body is a plain
-       document again. -->
+       `roomy:` classes are inert where the window is under 700 px tall, and the
+       body is a plain document again. -->
+  <p x-show="target && guess" role="status" class="px-4 py-1 text-base text-warning roomy:shrink-0" x-text="guess"></p>
   <div x-show="target" id="mount" class="roomy:min-h-0 roomy:grow roomy:flex roomy:flex-col"></div>
 
 <script>
+  const noted = (e, why) => window.__note?.(e, { where: 'pages/branch.html', why });
   document.addEventListener('alpine:init', () => {
     Alpine.data('branchPage', () => ({
       input: '', target: null,
+      err: '', failed: null,   // why the address did not open, and the address, where asking again can help
+      guess: '',               // what the page took for the base when it could not read it
+      // The addresses this page gave itself. Closing the deck goes back to one of
+      // them, and any other is a new thing to open.
+      own: new Set([location.hash]),
       framed: (() => { try { return window.self !== window.top; } catch { return true; } })(),
 
       async init() {
@@ -219,6 +197,7 @@
         // inside the pre-build's import, so nothing this page loaded for
         // itself exists yet. See the gate above the module script.
         await window.__depsReady;
+        window.addEventListener('hashchange', () => { if (!this.own.has(location.hash)) location.reload(); });
         window.ViewDeclarations?.declare?.('page/branch', { model: /* view-model */ {
           shape: 'record', row: "One branch of a repository compared with its base, the one the page's address names, with its commits, changed files and pull requests.",
           key: 'repository and branch name',
@@ -297,6 +276,7 @@
       },
 
       async open(t) {
+        this.err = ''; this.failed = null; this.guess = '';
         let repo = t.repo, ref = t.ref, base = t.base;
         let pull = t.pull || null;
         // A PR names its own head and base, so a link to one needs neither. It
@@ -311,7 +291,10 @@
               base = base || p.base;
               pull = p.pull || null;
             }
-          } catch (e) { console.warn('pr resolve:', e?.message || e); }
+          } catch (e) {
+            noted(e, 'The pull request in the address is not opened');
+            if (!ref) { this.err = `Pull request #${t.pr} of ${repo} could not be read: ${window.GH.why(e)}`; this.failed = t; return; }
+          }
         }
         if (!ref) return;
         // The base: an explicit &base= wins, then the PR's, else the repo's own default.
@@ -319,28 +302,18 @@
           try {
             const meta = await new window.GH({ token: window.TOKEN, repo }).req('');
             base = meta?.default_branch || 'main';
-          } catch { base = 'main'; }
+          } catch (e) {
+            base = 'main';
+            this.guess = `The default branch of ${repo} could not be read, so this compares with main: ${window.GH.why(e)}`;
+            noted(e, 'The branch is compared with main');
+          }
         }
         const authored = await this.readAuthored();
         this.input = repo + '@' + ref;
-        // ONE FLAG WAS STANDING FOR TWO FACTS, and this line passed the wrong
-        // one. `this.framed` says the PAGE is in an iframe, which is why the
-        // masthead above stands down. The brief's `framed` says something
-        // else: that a HOST draws the branch name and the state, so the view
-        // need not repeat them, AND that it is a slide rather than a page, so
-        // it takes the single-scroller shape. That is true of the app's
-        // branch deck, which mounts the COMPONENT with framed: true. It is
-        // true of nothing that embeds this PAGE: the takeover stopped using an
-        // iframe on 2026-08-13, so the only embedder left is the toss, and the
-        // toss draws nothing.
-        //
-        // So a tossed branch showed no branch name anywhere and refused the
-        // two-pane lock at any window size, because every roomy: class sits
-        // behind !framed (reported 2026-09-04, measured through the toss at
-        // 1440x900 with the media query matching and the flag still true).
-        // session.html carried the identical defect and fixed it on
-        // 2026-09-01; node/test/branch-brief-groups.test.mjs now holds both
-        // pages to the literal.
+        // `framed: false`, whatever this.framed says: the brief's flag means a
+        // host draws the branch name and the state, and no embedder of this page
+        // does. node/test/branch-brief-groups.test.mjs holds this page and
+        // session.html to the literal.
         this.target = { repo, branch: ref, base, authored, pr: t.pr || '', pull, framed: false,
                         // `&pane=` names a section and `&file=` opens the file
                         // deck on one path; the component owns what each means.
@@ -355,6 +328,7 @@
                               if (meta.pane) h += '&pane=' + meta.pane;
                               if (t.file) h += '&file=' + encodeURIComponent(t.file);
                               history.replaceState(null, '', h);
+                              this.own.add(location.hash);
                             } catch {}
                           }
                         } };
@@ -372,13 +346,8 @@
           const old = document.getElementById('mount');
           const el = document.createElement('div');
           el.id = 'mount';
-          // THE CLASSES COME FROM THE ELEMENT BEING REPLACED, not from a second
-          // copy written here. They are what hands the brief a height to divide
-          // at lg, and a fresh div built without them left the shell 934px
-          // inside a 900px body with `overflow: hidden` on it: content clipped
-          // and nothing to scroll, which is exactly the failure session.html
-          // shipped on 2026-09-02. Reading them off `old` means the markup
-          // above stays the one place the layout is stated.
+          // Its classes, which hand the brief a height to divide in `roomy`,
+          // come from the element it replaces, so the markup above states them.
           el.className = old.className;
           el.setAttribute('x-data', 'branchBrief(window.__branchTarget)');
           // The page's body slot (web-tools data/ui-units/codebook.md, "Slots").
@@ -413,14 +382,15 @@
             slide.append(el);
             Alpine.initTree(el);
           },
-          onClose: () => location.replace(app),
+          onClose: () => this.own.has(location.hash) ? location.replace(app) : location.reload(),
         });
+        if (this.guess) deck.setSubheader(window.h('p', { role: 'status', class: 'px-4 py-1 text-base text-warning' }, this.guess));
         return true;
       },
 
       // The optional authored layer, by whichever delivery the link used.
-      // Failure is silent by design: the derived page is the product, and an
-      // unreadable envelope should cost its own contents and nothing else.
+      // The page does not say when it fails, by design: the derived page is the
+      // product, and an unreadable envelope costs its own contents alone.
       async readAuthored() {
         const params = new URLSearchParams(location.search.replace(/^\?/, ''));
         const hash = new URLSearchParams((location.hash || '').replace(/^#/, ''));
@@ -438,7 +408,7 @@
             const f = await g.get(spec?.path || src);
             return window.BranchBrief.readAuthored(JSON.parse(f.text));
           }
-        } catch (e) { console.warn('authored layer:', e?.message || e); }
+        } catch (e) { noted(e, 'The written context in the link is not shown'); }
         return null;
       },
 
@@ -451,13 +421,16 @@
         if (!v) return;
         // A pasted PR URL parses on its own; anything else is the gh= grammar.
         const t = window.reviewTarget.parse(v) || window.reviewTarget.parse('gh=' + v);
-        if (!t || !t.repo) return;
-        if (t.kind === 'pull') t.pr = String(t.number);
-        if (!t.ref && !t.pr) return;
+        if (t?.kind === 'pull') t.pr = String(t.number);
+        this.failed = null;
+        this.err = !t?.repo ? 'Not a branch. Write owner/repo@branch, or paste a pull request link.'
+          : !t.ref && !t.pr ? `Which branch? Write ${t.repo}@branch, or paste a pull request link.` : '';
+        if (this.err) return;
         try {
           history.replaceState(null, '', t.pr && !t.ref
             ? '#gh=' + t.repo + '&pr=' + t.pr
             : '#gh=' + t.repo + '@' + t.ref);
+          this.own.add(location.hash);
         } catch {}
         this.target = null;
         await this.open(t);

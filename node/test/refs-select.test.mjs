@@ -111,6 +111,125 @@ test('the grammar reads repository, file and folder entries, and a ref with slas
   assert.deepEqual(parseRefs(['o/r@new'], { 'o/r': 'old', 'o/other': 'kept' }), { 'o/r': 'new', 'o/other': 'kept' }, 'over what it was given');
 });
 
+// ── which names a link may choose ────────────────────────────────────────────
+// lib/own-version.js is asked by every reader of a version before anything of
+// it runs (its header names them). Each reader is run here on the same names:
+// refused ones spell a pull request, or climb to another account's repository.
+const REFUSED = ['refs/pull/5/head', 'pull/5/head', 'refs/pull/5/merge', 'Refs/Pull/5/head', './pull/5/head', 'refs/./pull/5/head',
+  'refs\\pull\\5\\head', 're\tfs/pull/5/head', 'refs%2Fpull%2F5%2Fhead', '../../someone/else/main', '.\t./.\t./someone/else/main',
+  '%2e%2e/%2e%2e/someone/else/main', 'someone:main', 'main~0', 'main^2', 'main@{1}', 'main?x', 'main#x'];
+const TAKEN = ['main', 'claude/x-y', 'v1.2.3', 'dependabot/npm_and_yarn/a-1.2', 'refs/heads/main', 'fix/pull-to-refresh', 'a.b_c+d'];
+const { own, inAddress, runAt } = await import('../../lib/own-version.js');
+const at = (search = '', hash = '') => { globalThis.location = { search, hash, pathname: '/p' }; };
+test.afterEach(() => { delete globalThis.location; delete globalThis.window; delete globalThis.document; });
+// The page body a refusal is written on.
+const body = () => ({ removeAttribute() {}, replaceChildren(t) { this.says = t; } });
+
+// Each reader as (name) => what it said when it refused, or '' when it went on.
+const said = (p) => p.then(() => '', (e) => e.message);
+const readers = {
+  'the address of any page': (ref) => { at('?use=' + encodeURIComponent(ref)); return said(own()); },
+  'the last of two values, which a renderer passes on': (ref) => { at('?use=main&use=' + encodeURIComponent(ref)); return said(own()); },
+  'lib/entry.js': async (ref) => {
+    const ran = [], search = '?use=' + encodeURIComponent(ref), document = { body: body() }, window = { document };
+    at(search);
+    const code = ENTRY.replace(/import\.meta\.url/g, "'https://x/lib/entry.js'").replace(/\bimport\(/g, 'import_(');
+    // own way: entry.js is a module, and what it imports is answered here
+    await said(new Function('window', 'location', 'import_', 'fetch', 'URL', `return (async () => {${code}})()`)(window, globalThis.location,
+      async (u) => { if (u !== './own-version.js') ran.push(u); return { own }; }, async () => ({ ok: true, text: async () => '' }),
+      Object.assign(function (u) { return new URL(u); }, { createObjectURL: () => 'blob:x', revokeObjectURL() {} })));
+    assert.equal(ran.length, document.body.says ? 0 : 1, 'the library runs only where nothing was refused');
+    return document.body.says || '';
+  },
+  'lib/gh-api.js': (ref) => said(freshGhApi('?refs=mehrlander/web-tools@' + encodeURIComponent(ref) + ':lib/a.js')),
+  'a page with a pre-build': async (ref) => {
+    at('?use=' + encodeURIComponent(ref));
+    const real = globalThis.fetch;
+    globalThis.fetch = async () => ({ ok: true, text: async () => '' });
+    // Node imports no blob, so a bundle that would have run fails there.
+    try { return (await said(runAt(ref, 'dist/web-tools.js'))).replace(/^.*blob:.*$/s, ''); } finally { globalThis.fetch = real; }
+  },
+  'pages/toss-render.html': (ref) => shown(`mehrlander/web-tools@${ref}:pages/x.html`),
+  'the version a toss asks of the library': (ref) => shown('mehrlander/web-tools:pages/x.html', { 'mehrlander/web-tools': ref }),
+  'a toss inside a toss': (ref) => shown(`mehrlander/web-tools@old:pages/toss-render.html#gh=${encodeURIComponent(`mehrlander/web-tools@${ref}:x.html`)}`),
+  'the viewer a file is shown in': async (ref) => {
+    at();
+    const run = new Function('SELECTED', 'window', `const DATA_VIEWER_REPO = 'mehrlander/web-tools', dataRuntimes = new Map();
+      ${REFUSAL}${lift(RENDER, 'dataRuntime').replace("import('https", "went('https")}return dataRuntime;`);
+    const why = await said(run({}, {})(ref));
+    return /went/.test(why) ? '' : why;
+  },
+  'pages/shortcuts.html': (ref) => {
+    at();
+    return said(new Function('REF', `const TOOLS = 'mehrlander/shortcut-tools', CATALOG = '', fetch = async () => ({ ok: true, text: async () => '{}' });
+      let catalog; ${lift(read('pages/shortcuts.html'), 'loadCatalog').replace("import('../lib/own-version.js')", OWN)}return loadCatalog();`)(ref));
+  },
+  'pages/shortcut-edit.html': async (ref) => {
+    at('?ref=' + encodeURIComponent(ref));
+    let made;
+    const Alpine = { data: (name, make) => { made = make(); } }, document = { addEventListener: (type, fn) => fn() };
+    new Function('Alpine', 'document', 'location', 'fetch', inline('pages/shortcut-edit.html'))(Alpine, document, globalThis.location, async () => ({ ok: true, json: async () => [] }));
+    await made.boot();
+    return made.err;
+  },
+  'pages/launcher.html': async (ref) => {
+    at('?use=' + encodeURIComponent(ref));
+    const setup = new Function('window', 'location', 'fetch', inline('pages/launcher.html') + 'return launcherSetup();')({}, globalThis.location, async () => ({ ok: true, text: async () => 'theirs' }));
+    await setup.fetchTemplate();
+    assert.equal(setup.template, setup.templateError ? '' : 'theirs', 'no bookmarklet to copy where the version was refused');
+    return setup.templateError;
+  },
+  'pages/scratch/toss-top-probe.html': async (ref) => {
+    at('?gh=' + encodeURIComponent(`mehrlander/web-tools@${ref}:pages/x.html`));
+    let wrote = false;
+    const document = { body: {}, open() {}, close() {}, write() { wrote = true; } };
+    await new AsyncFunction('document', 'location', 'fetch', inline('pages/scratch/toss-top-probe.html'))(document, globalThis.location, async () => ({ ok: true, text: async () => 'page' }));
+    assert.equal(wrote, !document.body.textContent);
+    return document.body.textContent || '';
+  },
+};
+const AsyncFunction = (async () => {}).constructor;
+// A page's one script, with own-version.js where it is on this disk.
+const inline = (page) => read(page).match(/<script(?: type="module")?>\n([\s\S]*?)<\/script>\n/g).map((t) => t.replace(/^<script[^>]*>|<\/script>\n$/g, '')).at(-1)
+  .replace(/import\('(?:\.\.\/)+lib\/own-version\.js'\)/, OWN);
+const OWN = `import(${JSON.stringify(new URL('../../lib/own-version.js', import.meta.url).href)})`;
+const REFUSAL = lift(RENDER, 'refusal').replace("import('../lib/own-version.js')", OWN);
+// The toss renderer's showAddress: what it says in place of the page, or ''.
+async function shown(addr, SELECTED = {}) {
+  at();
+  const says = [];
+  const showAddress = new Function('says', 'SELECTED', `const OWNERS = ['mehrlander'], RAW_MEDIA = '', TOP = false, window = {}, DATA_VIEWER_REPO = 'mehrlander/web-tools';
+    const refForIn = () => '', repoContentsUrl = () => 'u', ghHeaders = () => ({}), libRef = () => 'main', forcedWidth = 0;
+    const read = async () => ({ ok: true }), readContents = async () => 'page', inlineRelativeDeps = async t => t;
+    const turn = () => () => false, say = () => {}, note = () => {}, addressHtml = t => t, withLook = async t => t, setSubject = () => {}, showTrusted = () => says.push('');
+    const showEmpty = m => says.push(m);
+    ${lift(RENDER, 'ADDR_RE', 'parse', 'PIN_RE', 'splitPin')}${REFUSAL}${lift(RENDER, 'showAddress')}return showAddress;`)(says, SELECTED);
+  await showAddress(addr);
+  assert.equal(says.length, 1);
+  return says[0];
+}
+// These read a ref up to its ':', so 'someone:main' is a ref and a path to them.
+const COLON_ENDS = ['lib/gh-api.js', 'pages/toss-render.html', 'a toss inside a toss', 'pages/scratch/toss-top-probe.html'];
+for (const [name, reader] of Object.entries(readers)) {
+  test(`${name} refuses a name no branch, tag or commit has, and says so`, async () => {
+    for (const ref of REFUSED) if (!ref.includes(':') || !COLON_ENDS.includes(name)) assert.match(await reader(ref), /was not opened[\s\S]*A pull request can hold anyone's code/, ref);
+    for (const ref of TAKEN) assert.equal(await reader(ref), '', ref);
+  });
+}
+
+test('a toss address names its page, its query and the address inside it', () => {
+  assert.deepEqual(inAddress('o/r@claude/x@1014b18:pages/a.html?use=u&lib=l&refs=o/s@z:lib/#top'),
+    [['o/r', '1014b18', 'claude/x'], ['mehrlander/web-tools', 'u'], ['mehrlander/web-tools', 'l'], ['o/s', 'z']]);
+  assert.deepEqual(inAddress('o/r:pages/toss-render.html?lib=l#gh=o/s@in:x.html').filter((v) => v[1]).map((v) => v[1]), ['l', 'in']);
+  assert.deepEqual(inAddress('o/r@b:pages/viewer.html#gh=o/s@in:x.html').map((v) => v[1]), ['b'], 'only a renderer opens the address inside');
+});
+
+test('the renderer this one replaced is not opened, at any version, nor by a toss inside a toss', async () => {
+  const old = 'mehrlander/web-tools@claude/old:pages/render.html?repo=someone/else&page=x.html';
+  for (const addr of [old, 'mehrlander/web-tools@old:pages/toss-render.html#gh=' + encodeURIComponent(old)])
+    assert.match(await shown(addr), /was not opened[\s\S]*from any account/);
+});
+
 // ── a deployed page installs the selection from its own address ─────────────
 async function freshGhApi(search) {
   // __consoleLogs set skips the console capture, which needs a real window.

@@ -161,7 +161,7 @@
     : v === '' || v == null ? '' : st.compact && Math.abs(v) >= 1000
     ? compactFmt.format(v)
     : Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: dec });
-  // Ten steps of the accent, the only opacities a daisyUI colour takes.
+  // Five steps of the accent, in opacities a daisyUI colour takes.
   const TINT = ['', 'bg-primary/10', 'bg-primary/20', 'bg-primary/30', 'bg-primary/40', 'bg-primary/50'];
   const tint = (v, max) => st.heat && max > 0 && typeof v === 'number' ? TINT[Math.max(1, Math.round((Math.abs(v) / max) * 5))] : '';
   const aggName = () => st.value ? ({ avg: 'Average', count: 'Count', list: 'List' }[st.agg] || st.agg[0].toUpperCase() + st.agg.slice(1)) + ' of ' + st.value : 'Rows';
@@ -247,11 +247,10 @@
         const add = (zone, word) => ` <button type="button" class="btn btn-xs rounded-full btn-ghost bg-base-200 font-normal align-middle" data-slot="${zone}" data-index="-1"><i class="ph ph-plus"></i>${word}</button>`;
         const by = st.rows.map((f, i) => (i ? ' then ' : ' by ') + slot('rows', f, i)).join('') + (st.rows.length < 4 ? add('rows', st.rows.length ? 'then' : 'by') : '');
         const across = st.cols.length ? ' across ' + st.cols.map((f, i) => slot('cols', f, i)).join(' and ') : add('cols', 'across');
-        const where = '';
         const what = st.value
           ? `<button type="button" class="link link-primary decoration-dotted font-semibold" data-slot="agg">${esc(st.agg === 'avg' ? 'average' : st.agg)}</button> of ${slot('value', st.value, 0)}`
           : `<button type="button" class="link link-primary decoration-dotted font-semibold" data-slot="value" data-index="0">count of rows</button>`;
-        return `<p class="text-xl leading-9">Show ${what}${by}${across}${where}</p>`;
+        return `<p class="text-xl leading-9">Show ${what}${by}${across}</p>`;
       },
     },
     table: {
@@ -269,10 +268,8 @@
   // column stay put while the body scrolls both ways.
   function grid({ cfg, res }, zones) {
     const keys = res.colKeys, dec = cfg.dec, depth = cfg.rows.length;
-    const valueOf = (node) => keys.length ? node.value : node.value;
     let max = 0;
-    const leaves = [];
-    (function walk(n, d) { if (d === depth) { leaves.push(n); for (const k of keys) if (k in n.cells) max = Math.max(max, Math.abs(n.cells[k])); if (!keys.length) max = Math.max(max, Math.abs(n.value)); } n.children.forEach(c => walk(c, d + 1)); })(res.tree, 0);
+    (function walk(n, d) { if (d === depth) { for (const k of keys) if (k in n.cells) max = Math.max(max, Math.abs(n.cells[k])); if (!keys.length) max = Math.max(max, Math.abs(n.value)); } n.children.forEach(c => walk(c, d + 1)); })(res.tree, 0);
     const th = 'sticky top-0 z-10 bg-base-200 px-2 py-1.5 text-right font-mono text-xs font-medium whitespace-nowrap';
     const corner = zones
       ? `<div class="flex flex-col gap-1 items-start" data-zone="rows">${st.rows.length ? st.rows.map(f => pill(f, 'rows', {})).join('') : empty('rows', 'rows here')}</div>`
@@ -319,9 +316,9 @@
 
   // ── the field's card ────────────────────────────────────────────────────────
   // What TableStats.profile reads in the column, the same figures the
-  // explorer's Columns view and the workbench's Profile show. No buttons of
-  // its own: a field becomes a filter the way it takes any role, by drag or by
-  // tap and drop onto the strip.
+  // explorer's Columns view and the workbench's Profile show. A
+  // value's card also picks its function and separator, and a filter's its
+  // values; a field takes a role by drag, or by tap and drop onto the strip.
   const PROFILE = Object.fromEntries(S.profile(ROWS).columns.map(c => [c.name, c]));
   function openCard(anchor, field) {
     const c = PROFILE[field], card = $('card');
@@ -353,7 +350,8 @@
   }
   const closeCard = () => $('card').classList.add('hidden');
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#card, [data-info]')) closeCard(); }, true);
-  document.addEventListener('scroll', closeCard, true);
+  // Placed against the window, so a scroll of the page closes it, and one of its own list does not.
+  document.addEventListener('scroll', (e) => { if (!e.target.closest?.('#card')) closeCard(); }, true);
 
   // A PILL'S FACTS are the house title-tip (kits/title-tip.js). Not its name,
   // which the pill already shows, nor its role, which its place shows: the
@@ -544,10 +542,14 @@
     const { zone, index } = d.target;
     if (zone === d.from && zone === 'tray') return;
     // Moving within one line: the index counted the line without the pill.
-    if (zone === 'tray') return remove(d.field, d.from);
+    // The Tap builder's pills sit in the tray itself, so one let go there has not moved.
+    if (zone === 'tray') return d.src.closest('[data-cycle]') ? undefined : remove(d.field, d.from);
     if (d.from === 'filters' && zone !== 'filters') remove(d.field, 'filters');
     place(d.field, zone, index);
   }
+
+  // The value's own pill, wherever the builder in view draws it.
+  const valuePill = () => document.querySelector('[data-zone="value"] [data-pill]') || document.querySelector(`[data-pill][data-field="${CSS.escape(st.value || '')}"]`);
 
   // ── taps ────────────────────────────────────────────────────────────────────
   document.addEventListener('click', (e) => {
@@ -562,8 +564,8 @@
     const inf = t.closest('[data-info]');
     if (inf) { e.preventDefault(); const p = inf.closest('[data-pill]'); return $('card').classList.contains('hidden') || $('card').dataset.field !== p.dataset.field ? ($('card').dataset.field = p.dataset.field, openCard(p, p.dataset.field)) : closeCard(); }
     const ca = t.closest('[data-card-agg]');
-    if (ca) { st.agg = ca.dataset.cardAgg; render(); return openCard(document.querySelector('[data-zone="value"] [data-pill]') || ca, st.value); }
-    const cs = t.closest('[data-card-sep]'); if (cs) { st.sep = cs.dataset.cardSep; render(); return openCard(document.querySelector('[data-zone="value"] [data-pill]') || cs, st.value); }
+    if (ca) { st.agg = ca.dataset.cardAgg; render(); return openCard(valuePill() || ca, st.value); }
+    const cs = t.closest('[data-card-sep]'); if (cs) { st.sep = cs.dataset.cardSep; render(); return openCard(valuePill() || cs, st.value); }
     const ta = t.closest('[data-tick-all], [data-tick-none]');
     if (ta) {
       const f = ta.dataset.tickAll ?? ta.dataset.tickNone;

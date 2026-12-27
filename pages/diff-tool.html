@@ -16,7 +16,11 @@
 
 <script type="module">
   // ?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.
-  await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+  try { await import('https://mehrlander.github.io/web-tools/lib/entry.js'); } catch (e) {
+    document.body.removeAttribute('x-cloak');
+    if (!document.body.textContent.startsWith('Web Tools did not load')) document.body.textContent = 'This page did not start. ' + e.message;
+    throw e;
+  }
   await gh.load('kits/gz-payload.js');   // the #gz= codec
   await gh.load('kits/url-params.js');
   await gh.load('kits/repo-address.js');
@@ -176,16 +180,8 @@
      markup, and the browser build injects its sheet at a position this file
      cannot depend on.
 
-     WHAT THIS BLOCK NO LONGER HAS TO PAPER OVER. The page ran on 22 hand-typed
-     text-[11px] and text-[10px] declarations, and this block bumped them by
-     matching the escaped bracket values, which works only for the sizes someone
-     happened to have typed and silently misses the next one. Those are retired
-     (2026-08-19) for the two tiers skills/html-style names: text-xs for
-     chrome, meaning labels, counters and control text, and text-sm for the
-     messages, which is the part the old scheme got wrong rather than merely
-     untidy. An error a reader has to act on was rendering a notch smaller than
-     the label above it, which is precisely the demotion that file warns about:
-     "a smaller summary quietly demotes what may matter most." */
+     Two tiers (skills/html-style): text-xs for labels, counters and control
+     text, text-sm for messages, which a reader has to act on. */
   @media (pointer: coarse) {
     input, select, textarea, .lctl { font-size: 16px !important; }
     .lctl { height: 2.25rem !important; min-height: 2.25rem !important; }
@@ -230,7 +226,7 @@
 </head>
 
 <body class="h-dvh min-h-0 flex flex-col overflow-hidden bg-base-200 text-base-content"
-      x-data="diffApp()" x-init="init()" x-cloak @keydown.window="onKey($event)">
+      x-data="diffApp()" x-cloak @keydown.window="onKey($event)">
 
 <!-- ── App bar ──────────────────────────────────────────────────────────── -->
 <header class="shrink-0 h-11 px-2 flex items-center gap-1.5 bg-base-100 border-b border-base-300">
@@ -258,7 +254,7 @@
   </div>
   <div class="grow" :class="tab !== 'sources' && (slots.A.name || slots.B.name) && 'sm:hidden'"></div>
 
-  <button class="btn btn-ghost btn-xs btn-square shrink-0" @click="swap()" data-title-tip="Swap A and B">
+  <button class="btn btn-ghost btn-xs btn-square shrink-0" @click="swap()" :disabled="!!(slots.A.loading || slots.B.loading)" data-title-tip="Swap A and B">
     <i class="ph ph-arrows-left-right"></i>
   </button>
 
@@ -267,6 +263,7 @@
       <i class="ph ph-dots-three-vertical"></i></button>
     <ul tabindex="0" class="dropdown-content menu menu-sm bg-base-100 rounded-box border border-base-300 shadow-lg z-50 w-64 mt-1">
       <li><a @click="shareLink()"><i class="ph ph-link"></i>Copy share link</a></li>
+      <li x-show="earlier"><a @click="bringBack()"><i class="ph ph-clock-counter-clockwise"></i>My earlier texts</a></li>
       <li><a @click="saveJSON()"><i class="ph ph-floppy-disk"></i>Save comparison (.json)</a></li>
       <li><a @click="$refs.stateFile.click()"><i class="ph ph-folder-open"></i>Open comparison or .patch</a></li>
       <li><a @click="copyForLLM()"><i class="ph ph-robot"></i>Copy patch for an LLM</a></li>
@@ -389,6 +386,12 @@
        to say. -->
   <p class="px-2 pb-1.5 text-sm text-warning font-medium leading-snug"
      x-show="notice" x-cloak x-text="notice"></p>
+  <div class="px-2 pb-1.5 flex flex-wrap items-center gap-2" x-show="share" x-cloak>
+    <p class="text-sm w-full" x-text="share.length > 7500 ? 'Some apps cut a link this long. Saving the comparison as a file is safer.' : 'The browser refused the copy. Here is the link.'"></p>
+    <input readonly :value="share" @focus="$el.select()" aria-label="Share link" class="input input-sm input-bordered grow min-w-0 font-mono">
+    <button class="btn btn-sm" @click="copy(share, 'Share link copied')">Copy</button>
+    <button class="btn btn-sm btn-ghost" @click="share = ''">Close</button>
+  </div>
 </div>
 
 <!-- ── Normalization strip ──────────────────────────────────────────────── -->
@@ -455,17 +458,11 @@
         <div class="shrink-0 flex items-center gap-1.5 px-2 py-1.5 border-b border-base-300">
           <span class="grid place-items-center size-6 rounded text-sm font-bold shrink-0 text-base-content"
                 :class="id === 'A' ? 'bg-error/25' : 'bg-success/25'" x-text="id"></span>
-          <input x-model="slots[id].name" :placeholder="id === 'A' ? 'original' : 'modified'"
+          <input x-model="slots[id].name" @input="slots[id].named = !!slots[id].name" :placeholder="id === 'A' ? 'original' : 'modified'"
                  class="input input-xs input-ghost grow min-w-0 font-mono text-xs">
           <span class="text-xs opacity-55 font-mono shrink-0 whitespace-nowrap" x-text="lineCount(id)"></span>
-          <!-- PASTE, ON THE SLOT RATHER THAN INSIDE THE SOURCE PICKER. It was
-               only ever reachable by first choosing "Paste" in the select
-               below, which meant that on a phone, where pasting is the whole
-               way most content arrives, the page appeared to have no paste
-               button at all (reported 2026-08-19). It is an intake action ON
-               the slot, the same class of thing as clearing it, so it belongs
-               beside the clear button where it cannot move; pasteInto writes
-               the content directly and does not care which source is selected. -->
+          <!-- Paste sits on the slot, beside Clear: inside the source select a
+               phone reader does not find it. -->
           <button class="btn btn-ghost btn-xs btn-square shrink-0" @click="pasteInto(id)"
                   data-title-tip="Paste the clipboard into this side">
             <i class="ph ph-clipboard-text"></i></button>
@@ -518,7 +515,7 @@
         <div class="shrink-0 px-2 pb-1.5 bg-base-200/60" x-show="slots[id].src === 'gh'" x-cloak>
           <template x-if="pickerReady">
             <div :id="'grab-' + id"
-                 x-data="pathPicker({ mode: 'file', roots: () => grabRoots(), placeholder: 'Browse a repo for a file' })"
+                 x-data="pathPicker({ mode: 'file', roots: () => grabRoots(id), placeholder: 'Browse a repo for a file' })"
                  @path-pick="onGrab(id, $event.detail)" @path-descend="onDescend(id)"></div>
           </template>
           <template x-if="!pickerReady">
@@ -530,9 +527,10 @@
 
         <p class="shrink-0 px-2 py-1 text-sm text-error leading-snug" x-show="slots[id].error"
            x-text="slots[id].error"></p>
+        <p class="shrink-0 px-2 py-1 text-sm text-warning leading-snug" x-show="notKept(id)" x-text="notKept(id)"></p>
 
         <textarea class="slot grow basis-0 min-h-0 w-full resize-none p-3 bg-base-100 border-0 outline-none focus:outline-none"
-                  x-model="slots[id].content" @input.debounce.300="onEdit()" spellcheck="false"
+                  x-model="slots[id].content" @input.debounce.300="onEdit()" :readonly="!!slots[id].loading" spellcheck="false"
                   placeholder="Paste or type"></textarea>
       </div>
     </template>
@@ -540,10 +538,11 @@
 
   <!-- ============ DIFF ============ -->
   <section x-show="tab === 'diff'" class="absolute inset-0 overflow-auto bg-base-100" x-ref="scroller">
-    <template x-if="!rows.length">
+    <p class="px-3 py-2 text-base" x-show="filled && same" x-text="same"></p>
+    <template x-if="!filled">
       <div class="h-full flex flex-col items-center justify-center gap-3 opacity-50 px-6 text-center">
         <i class="ph ph-git-diff text-6xl"></i>
-        <p class="text-sm" x-text="bothLoaded ? normActive ? 'Nothing is left of either side after Normalize.' : 'The two sides are identical.' : 'Load A and B in Sources to compare.'"></p>
+        <p class="text-sm" x-text="bothLoaded ? 'Nothing is left of either side after Normalize.' : 'Load A and B in Sources to compare.'"></p>
         <button class="btn btn-sm btn-primary" x-show="!bothLoaded" @click="tab = 'sources'">
           <i class="ph ph-textbox"></i>Open Sources</button>
       </div>
@@ -551,7 +550,7 @@
 
     <!-- Split: four columns, so a row's two sides are the same grid row and
          therefore the same height. -->
-    <div x-show="view === 'split' && rows.length" class="dbody dgrid split" :class="wrap ? '' : 'nowrap'">
+    <div x-show="view === 'split' && filled" class="dbody dgrid split" :class="wrap ? '' : 'nowrap'">
       <div class="dhead" style="grid-column: 1 / 3" x-text="slots.A.name || 'Original (A)'"></div>
       <div class="dhead" style="grid-column: 3 / 5" x-text="slots.B.name || 'Modified (B)'"></div>
       <template x-for="(row, i) in rows" :key="i">
@@ -575,7 +574,7 @@
     </div>
 
     <!-- Unified -->
-    <div x-show="view === 'unified' && unified.length" class="dbody dgrid unified" :class="wrap ? '' : 'nowrap'">
+    <div x-show="view === 'unified' && filled" class="dbody dgrid unified" :class="wrap ? '' : 'nowrap'">
       <div class="dhead" style="grid-column: 1 / -1">
         <span x-text="slots.A.name || 'A'"></span> &rarr; <span x-text="slots.B.name || 'B'"></span>
       </div>
@@ -589,7 +588,7 @@
           </template>
           <template x-if="!line.gap">
             <div class="contents">
-              <div class="dln" :class="tone(line.type)" :id="line.anchor" x-text="line.ln"></div>
+              <div class="dln" :class="tone(line.type)" :id="line.anchor && 'u-' + line.anchor" x-text="line.ln"></div>
               <div class="dln" :class="tone(line.type)" x-text="line.rn"></div>
               <div class="dsg" :class="tone(line.type)" x-text="sign(line.type)"></div>
               <div class="dcode" :class="tone(line.type)" x-html="line.html"></div>
@@ -643,20 +642,25 @@
 
 </main>
 
-<div class="toast toast-start z-50" x-show="toast" x-transition.opacity x-cloak>
-  <div class="alert alert-neutral py-2 px-4 text-sm" x-text="toast"></div>
+<div class="toast toast-top toast-center z-[95]" x-show="toast" x-transition.opacity x-cloak>
+  <div class="rounded-box bg-neutral px-4 py-2 text-sm text-neutral-content whitespace-normal" x-text="toast"></div>
 </div>
 
 <script>
 function diffApp() {
   // Past this the grid stops being readable and the browser starts to hurt.
   const ROW_CAP = 6000;
-  // Per-side localStorage ceiling. Above it the text is not persisted, but the
-  // slot's address is, so a reload can refetch.
+  // Per-side localStorage ceiling. Above it the text is not kept, but the
+  // slot's address is, and a reload reads it again.
   const STORE_CAP = 512 * 1024;
   // Tag detection scans a prefix, not the whole document: it runs on every
   // recompute and only needs to name the tags in use.
   const TAG_SCAN = 200 * 1024;
+  const hasText = (slots) => !!(slots?.A?.content || slots?.B?.content);
+  // Outside the component, whose own data Alpine wraps: both layouts' rows, and
+  // the listing GH.once holds.
+  let grid = { split: [], unified: [] };
+  const listed = new Map();
 
   return {
     TABS: [
@@ -687,19 +691,23 @@ function diffApp() {
     tags: [],
     normSummary: '',
 
+    // `named`: the reader typed the name, so it stays when another text comes.
     slots: {
-      A: { src: 'gh', value: '', name: '', content: '', loading: false, error: '' },
-      B: { src: 'gh', value: '', name: '', content: '', loading: false, error: '' },
+      A: { src: 'gh', value: '', name: '', named: false, content: '', loading: false, error: '' },
+      B: { src: 'gh', value: '', name: '', named: false, content: '', loading: false, error: '' },
     },
+    _asked: { A: 0, B: 0 },   // reads of a side, so only the newest answer lands
+    linked: false,            // the texts came with the address, and no side is edited yet
+    earlier: false,           // a pair of the reader's own is set aside (bringBack)
+    unkept: '',               // why the texts would not outlive a reload
+    share: '',                // a link the browser would not copy
 
-    // Promise for the token's repo listing, shared by both slots' pickers.
-    _repoList: null,
     // Whether alpineComponents/path-picker.js loaded (set by the boot chain).
     // Read once at init: if the load failed, the grab row says so instead of
     // rendering as blank space that reads like an unbuilt feature.
     pickerReady: false,
 
-    rows: [], unified: [], patch: '', patchLines: [],
+    rows: [], unified: [], filled: false, same: '', patch: '', patchLines: [],
     stats: { add: 0, del: 0, sim: 100 },
     numChanges: 0, curChange: 0, gapCount: 0,
     notice: '',
@@ -731,17 +739,17 @@ function diffApp() {
       this.applySize();
       this.recompute();
       if (this.bothLoaded) this.tab = 'diff';
+      this.earlier = this.hasEarlier();
 
       // The strip does not follow from Sources or Apply onto a comparison no rule touches.
       this.$watch('tab', (t, was) => {
         if (this.comparing && was !== 'diff' && was !== 'patch' && !this.normActive) this.normOpen = false;
       });
       this.$watch('wrap', () => this.persist());
-      this.$watch('view', () => this.persist());
+      this.$watch('view', () => { this.drawGrid(); this.persist(); });
       for (const id of ['A', 'B']) {
-        for (const k of ['src', 'value', 'name', 'content']) {
-          this.$watch('slots.' + id + '.' + k, () => this.persist());
-        }
+        for (const k of ['src', 'value', 'name']) this.$watch('slots.' + id + '.' + k, () => this.persist());
+        this.$watch('slots.' + id + '.content', () => this.own());
       }
     },
 
@@ -782,22 +790,26 @@ function diffApp() {
     promptToken() {
       if (!window.ghAuth || !ghAuth.prompt) { this.showToast('The auth helper has not loaded yet'); return; }
       ghAuth.prompt('Paste a GitHub token to read private repos and branches.');
-      // The repo listing is token-gated, so a token entered now should be able
-      // to produce one without a reload.
-      this.resetPickers();
     },
 
     // ── sources ──────────────────────────────────────────────────────────
     lineCount(id) {
       const c = this.slots[id].content;
       if (!c) return 'empty';
-      const n = c.split('\n').length;
-      return window.plural(n, 'line');
+      return window.plural(c.replace(/\n$/, '').split('\n').length, 'line');
     },
 
-    resetSlot(id) {
-      Object.assign(this.slots[id], { content: '', value: '', name: '', error: '' });
+    // A side's text and all that is said of it, set together, however the text
+    // came. A read still under way was for the text before, and is dropped.
+    put(id, content, { name = '', value = '' } = {}) {
+      const s = this.slots[id];
+      this._asked[id]++;
       this.expanded = {};
+      Object.assign(s, { content, value, error: '', loading: false }, s.named ? {} : { name });
+    },
+    resetSlot(id) {
+      Object.assign(this.slots[id], { name: '', named: false });
+      this.put(id, '');
       this.onEdit();
     },
 
@@ -809,90 +821,68 @@ function diffApp() {
       this.onEdit();
     },
 
-    async fill(id) {
-      const s = this.slots[id];
-      const spec = (s.value || '').trim();
+    async fill(id, cause = 'tap') {
+      const s = this.slots[id], spec = (s.value || '').trim();
       if (!spec) return;
+      const n = ++this._asked[id];
       s.loading = true;
       s.error = '';
-      try {
-        if (s.src === 'gh') await this.fillFromGitHub(id, spec);
-        else {
-          const res = await fetch(spec);
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          s.content = await res.text();
-          if (!s.name) s.name = spec.split(/[/?#]/).filter(Boolean).pop() || spec;
-        }
-      } catch (e) {
-        s.error = this.readFailure(e, s.src, spec);
-      } finally {
-        s.loading = false;
-        this.onEdit();
+      let got, failed = '';
+      try { got = await window.GH.job('Diff: read side ' + id, cause, () => this[s.src === 'gh' ? 'readGitHub' : 'readUrl'](spec)); }
+      catch (e) {
+        window.__note?.(e, { where: 'pages/diff-tool.html', why: 'Side ' + id + ' is not filled' });
+        failed = this.readFailure(e, s.src, spec);
       }
+      if (n !== this._asked[id]) return;
+      s.loading = false;
+      if (failed) s.error = failed; else this.put(id, got.text, { name: got.name, value: spec });
+      this.onEdit();
+    },
 
+    async readUrl(spec) {
+      const res = await fetch(spec);
+      if (!res.ok) throw Object.assign(new Error('The site answered ' + res.status + ': ' + spec), { why: 'The site answered ' + res.status + ': ' + spec });
+      return { text: await res.text(), name: spec.split(/[/?#]/).filter(Boolean).pop() || spec };
     },
 
     // owner/repo[@ref]:path through the stored token, so a private repo or an
     // un-pushed branch reads the same way a public file does.
-    async fillFromGitHub(id, spec) {
-      if (!window.RepoAddress || !window.GH) throw new Error('The GitHub helpers have not loaded yet.');
-      const addr = RepoAddress.parse(spec);
-      if (!addr) throw new Error('Not an address. Use owner/repo[@ref]:path.');
-      const api = new window.GH({ repo: addr.repo, ref: addr.ref || 'HEAD' });
-      const file = await api.get(addr.path);
-      const s = this.slots[id];
-      s.content = file.text;
-      if (!s.name) s.name = addr.path.split('/').pop() + (addr.ref ? '@' + addr.ref : '');
+    async readGitHub(spec) {
+      const addr = window.RepoAddress.parse(spec);
+      if (!addr) throw Object.assign(new Error('Not an address. Use owner/repo[@ref]:path.'), { why: 'Not an address. Use owner/repo[@ref]:path.' });
+      const file = await new window.GH({ repo: addr.repo, ref: addr.ref || 'HEAD' }).get(addr.path);
+      return { text: file.text, name: addr.path.split('/').pop() + (addr.ref ? '@' + addr.ref : '') };
     },
 
     // ── the browse row's roots ───────────────────────────────────────────
     // Every repo the stored token can see, in the order GitHub returns them
-    // (most recently updated first), and nothing reordered on top of that.
-    //
-    // An earlier pass pulled the repos this page had read from to the front. It
-    // was wrong twice over: on a first visit that is one repo, so the list
-    // looked broken; and once the panel filters as you type with the top row
-    // pre-selected, an authored first item is what Tab commits. A guessed
-    // default is worse than a neutral one when a keystroke accepts it.
+    // (most recently updated first). No first row of this page's own choosing:
+    // the top row is what Tab takes.
     //
     // Awaited by pathPicker, memoized so the two slots' pickers share one fetch.
-    async grabRoots() {
-      const repos = await this.repoList();
+    async grabRoots(id) {
+      let repos = [];
+      try { repos = await this.repoList(); }
+      catch (e) {
+        window.__note?.(e, { where: 'pages/diff-tool.html', why: 'The repositories are not listed' });
+        // Once the picker has drawn the one row below. Its next opening asks again.
+        setTimeout(() => {
+          const picker = this.pickerFor(id);
+          if (picker) Object.assign(picker, { error: 'Could not list the repositories: ' + window.GH.why(e), _loaded: false });
+        });
+      }
       if (repos.length) return repos.map(repo => ({ repo, ref: '' }));
       // No listing (no token, or the call failed): at least offer this repo, so
       // the panel is navigable rather than empty.
       return window.gh && gh.repo ? [{ repo: gh.repo, ref: '' }] : [];
     },
 
+    // With a token gh.repos() reads /user/repos, which includes private repos and
+    // org repos the token can reach. Without one it falls back to a public
+    // listing, so pass this repo's owner rather than the library's default.
     repoList() {
-      if (!this._repoList) {
-        this._repoList = (async () => {
-          if (!window.gh || typeof gh.repos !== 'function') return [];
-          // With a token gh.repos() reads /user/repos, which includes private
-          // repos and org repos the token can reach. Without one it falls back
-          // to a public listing, so pass this repo's owner rather than the
-          // library's default.
-          const owner = (gh.repo || '/').split('/')[0];
-          try {
-            const list = await gh.repos(owner);
-            return (list || []).map(r => r && r.full_name).filter(Boolean);
-          } catch (e) {
-            console.warn('could not list repositories:', e);
-            return [];
-          }
-        })();
-      }
-      return this._repoList;
-    },
-
-    // Drop the cached listing and the picker trees, so a token entered after a
-    // failed listing is retried without a reload.
-    resetPickers() {
-      this._repoList = null;
-      for (const id of ['A', 'B']) {
-        const picker = document.getElementById('grab-' + id)?.__pathPicker;
-        if (picker) { picker._loaded = false; picker.tree = []; picker.scope = []; picker.error = ''; }
-      }
+      return window.GH.once(listed, 'all', async () =>
+        ((await gh.repos((gh.repo || '/').split('/')[0])) || []).map(r => r && r.full_name).filter(Boolean));
     },
 
     // ── the address field as the picker's keyboard ───────────────────────
@@ -964,13 +954,9 @@ function diffApp() {
     },
 
     readFailure(e, src, spec) {
-      const msg = String((e && e.message) || e);
-      if (src === 'url' && /Failed to fetch|NetworkError|CORS|Load failed/i.test(msg)) {
-        return 'The other site refused a cross-origin read (CORS). Use the GitHub source, or paste the text.';
-      }
-      if (/\b40[13]\b/.test(msg)) return 'Not authorized. Set a GitHub token from the menu.';
-      if (/\b404\b/.test(msg)) return 'Nothing at that path and ref: ' + spec;
-      return msg;
+      if (e?.why) return e.why;
+      if (src === 'url') return 'Not read: no connection, or that site does not let other pages read it. Paste the text instead.';
+      return window.GH.why(e) + ': ' + spec;
     },
 
     pickFile(id) {
@@ -979,10 +965,7 @@ function diffApp() {
       inp.onchange = async () => {
         const f = inp.files && inp.files[0];
         if (!f) return;
-        const s = this.slots[id];
-        s.content = await f.text();
-        if (!s.name) s.name = f.name;
-        s.error = '';
+        this.put(id, await f.text(), { name: f.name });
         this.onEdit();
       };
       inp.click();
@@ -997,8 +980,7 @@ function diffApp() {
         const text = window.io?.paste ? await window.io.paste()
                                       : await navigator.clipboard.readText();
         if (text == null) throw new Error('nothing came back');
-        this.slots[id].content = text;
-        this.slots[id].error = '';
+        this.put(id, text);
         this.onEdit();
       } catch {
         this.slots[id].error = 'The browser would not hand over the clipboard. Paste into the box below instead.';
@@ -1053,7 +1035,7 @@ function diffApp() {
         const rep = String(r.replace || '').replace(/\\n/g, '\n').replace(/\\t/g, '\t');
         try { t = t.replace(new RegExp(r.find, 'g'), rep); } catch { /* flagged in validateRules */ }
       }
-      return t.trim();
+      return this.normActive ? t.trim() : t;
     },
 
     detectTags() {
@@ -1115,7 +1097,7 @@ function diffApp() {
         : '';
 
       if (!cache.a && !cache.b) {
-        this.rows = []; this.unified = [];
+        grid = { split: [], unified: [] }; this.drawGrid(); this.same = '';
         this.numChanges = 0; this.gapCount = 0; this.notice = '';
         this.stats = { add: 0, del: 0, sim: 100 };
         return;
@@ -1135,6 +1117,15 @@ function diffApp() {
         ops = this.diffLines(a.map(s => this.key(s)), b.map(s => this.key(s)));
         this.notice = this._diffWarn;
       }
+      // A text's final newline ends its last line and starts no other, so the
+      // grid leaves it out. The patch carries it (kits/text-diff.js, patch).
+      const aEnd = a.length - 1, bEnd = b.length - 1;
+      const isEnd = (list, i, last) => i === last && list[i] === '';
+      ops = ops.flatMap(o => {
+        const ea = o.type !== 'add' && isEnd(a, o.a, aEnd), eb = o.type !== 'del' && isEnd(b, o.b, bEnd);
+        if (o.type !== 'eq') return ea || eb ? [] : [o];
+        return ea && eb ? [] : ea ? [{ type: 'add', b: o.b }] : eb ? [{ type: 'del', a: o.a }] : [o];
+      });
       const an = i => (aIdx ? aIdx[i] : i) + 1;
       const bn = j => (bIdx ? bIdx[j] : j) + 1;
 
@@ -1148,7 +1139,10 @@ function diffApp() {
           }
 
       const rows = [], unified = [];
-      let eqCount = 0, add = 0, del = 0, changeIdx = 0, gaps = 0, k = 0;
+      // Counted over the whole comparison, though the drawing stops at ROW_CAP.
+      const count = (type) => ops.reduce((sum, o) => sum + (o.type === type), 0);
+      const add = count('add'), del = count('del'), eq = count('eq');
+      let changeIdx = 0, gaps = 0, k = 0;
       const pushEq = (ia, ib) => {
         const t = this.esc(a[ia]);
         rows.push({ left: { n: an(ia), type: 'eq', html: t }, right: { n: bn(ib), type: 'eq', html: t } });
@@ -1158,9 +1152,9 @@ function diffApp() {
       while (k < n && rows.length < ROW_CAP) {
         const op = ops[k];
         if (op.type === 'eq') {
-          if (keep[k]) { pushEq(op.a, op.b); eqCount++; k++; continue; }
+          if (keep[k]) { pushEq(op.a, op.b); k++; continue; }
           const s = k;
-          while (k < n && ops[k].type === 'eq' && !keep[k]) { eqCount++; k++; }
+          while (k < n && ops[k].type === 'eq' && !keep[k]) k++;
           const id = 'g' + s, count = k - s;
           if (this.expanded[id]) {
             for (let q = s; q < k; q++) pushEq(ops[q].a, ops[q].b);
@@ -1186,30 +1180,37 @@ function diffApp() {
             left:  d  ? { n: an(d.a),  type: 'del', html: lhtml } : { n: '', type: 'empty', html: '' },
             right: ad ? { n: bn(ad.b), type: 'add', html: rhtml } : { n: '', type: 'empty', html: '' },
           });
-          if (d) {
-            unified.push({ anchor: r === 0 ? anchor : undefined, ln: an(d.a), rn: '', type: 'del', html: lhtml });
-            del++;
-          }
-          if (ad) { addLines.push({ ln: '', rn: bn(ad.b), type: 'add', html: rhtml }); add++; }
+          if (d) unified.push({ anchor: r === 0 ? anchor : undefined, ln: an(d.a), rn: '', type: 'del', html: lhtml });
+          if (ad) addLines.push({ ln: '', rn: bn(ad.b), type: 'add', html: rhtml });
         }
         if (!dels.length && addLines.length) addLines[0].anchor = anchor;
         for (const l of addLines) unified.push(l);
       }
 
-      if (k < n) this.notice = 'Showing the first ' + ROW_CAP.toLocaleString() + ' rows.';
+      if (k < n) {
+        const past = ops.reduce((sum, o, i) => sum + (i >= k && o.type !== 'eq' && (i === k || ops[i - 1].type === 'eq')), 0);
+        this.notice = 'Showing the first ' + ROW_CAP.toLocaleString() + ' rows. ' + window.plural(past, 'more change') + ' below them, and the patch has all of them.';
+      }
+      this.same = add || del ? '' : cache.a === cache.b ? 'The two sides are identical' + (this.normActive ? ' after Normalize.' : '.')
+        : anyIgnore ? 'No differences but those ignored.' : 'Only the newline at the end of the file differs.';
 
-      const total = a.length + b.length;
-      this.rows = rows;
-      this.unified = unified;
+      grid = { split: rows, unified };
+      this.drawGrid();
       this.gapCount = gaps;
       this.numChanges = changeIdx;
       this.curChange = changeIdx ? Math.min(this.curChange, changeIdx - 1) : 0;
-      this.stats = { add, del, sim: total ? Math.round(2 * eqCount / total * 100) : 100 };
+      this.stats = { add, del, sim: n ? Math.round(2 * eq / (2 * eq + add + del) * 100) : 100 };
+    },
+    // The layout on screen. The other is drawn when it is asked for, since each
+    // of them is most of the page.
+    drawGrid() {
+      if (this.view === 'split') this.rows = grid.split; else this.unified = grid.unified;
+      this.filled = grid.split.length > 0;
     },
 
     expand(id) { this.expanded[id] = true; this.compute(); },
     expandAll() {
-      for (const r of this.rows) if (r.gap) this.expanded[r.id] = true;
+      for (const r of grid.split) if (r.gap) this.expanded[r.id] = true;
       this.compute();
     },
 
@@ -1218,7 +1219,7 @@ function diffApp() {
       this.tab = 'diff';
       this.curChange = (this.curChange + dir + this.numChanges) % this.numChanges;
       this.$nextTick(() => {
-        const el = document.getElementById('chg' + this.curChange);
+        const el = document.getElementById((this.view === 'split' ? '' : 'u-') + 'chg' + this.curChange);
         if (!el) return;
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         el.classList.add('dcur');
@@ -1251,8 +1252,10 @@ function diffApp() {
     },
 
     // Inside a hunk's counts `--- ` is a removed line that began with `-- `,
-    // not a file name. The final newline is the source's unless a
-    // `\ No newline` marker says it changed.
+    // not a file name, and an empty line is a blank context line whose space a
+    // chat dropped. The final newline is the source's unless a `\ No newline`
+    // marker says it changed. A line the patch keeps or removes has to be the
+    // text's own, spaces at its end and a Windows line end aside.
     applyPatch(srcText, patchText) {
       const src = srcText.split('\n'), out = [];
       const lines = patchText.split('\n');
@@ -1269,14 +1272,18 @@ function diffApp() {
         // With no old lines, the header names the line the insertion follows.
         const oldStart = parseInt(m[1], 10) - (oldLeft ? 1 : 0);
         if (oldStart < si) throw new Error('Hunks are out of order at line ' + (li + 1));
-        while (si < oldStart && si < src.length) out.push(src[si++]);
+        if (oldStart > src.length) throw new Error('This patch is for another text: it changes line ' + (oldStart + 1) + ', and this one has ' + window.plural(src.length, 'line') + '.');
+        while (si < oldStart) out.push(src[si++]);
         li++;
         let last = '';
         while (li < lines.length && !lines[li].startsWith('@@')
                && (oldLeft > 0 || newLeft > 0 || !/^(--- |\+\+\+ )/.test(lines[li]))) {
           const pl = lines[li];
-          if (pl === '') { li++; continue; }
-          const tag = pl[0], txt = pl.slice(1);
+          const done = oldLeft <= 0 && newLeft <= 0;
+          if (pl.trim() === '' && done) { li++; continue; }
+          const tag = pl[0] ?? ' ', txt = pl.slice(1);
+          if ((tag === ' ' || tag === '-') && src[si]?.trimEnd() !== txt.trimEnd())
+            throw new Error('This patch is for another text: line ' + (si + 1) + ' is not “' + txt.trim().slice(0, 40) + '”.');
           if (tag === ' ') { out.push(src[si++]); oldLeft--; newLeft--; }
           else if (tag === '-') { si++; oldLeft--; }
           else if (tag === '+') { out.push(txt); newLeft--; }
@@ -1299,10 +1306,8 @@ function diffApp() {
     },
 
     useResult() {
-      this.slots.A.content = this.applySource;
-      this.slots.B.content = this.applyResult;
-      if (!this.slots.B.name) this.slots.B.name = 'patched';
-      this.expanded = {};
+      if (this.applySource !== this.slots.A.content) this.put('A', this.applySource);
+      this.put('B', this.applyResult, { name: 'patched' });
       this.tab = 'diff';
       this.onEdit();
       this.showToast('Result loaded into B');
@@ -1328,20 +1333,17 @@ function diffApp() {
     loadState(o) {
       if (!o) throw new Error('Nothing to load');
       const op = o.options || {};
+      const take = (id, name, content) => { this.slots[id].named = false; this.put(id, content || '', { name: name || '' }); };
       if (o.v === 2) {
-        this.slots.A.name = (o.a || {}).name || '';
-        this.slots.A.content = (o.a || {}).content || '';
-        this.slots.B.name = (o.b || {}).name || '';
-        this.slots.B.content = (o.b || {}).content || '';
+        take('A', o.a?.name, o.a?.content);
+        take('B', o.b?.name, o.b?.content);
         this.rules = Array.isArray(op.rules) ? op.rules : [];
         this.stripHtml = !!op.stripHtml;
         if (typeof op.wrap === 'boolean') this.wrap = op.wrap;
       } else if (o.v === 1) {
         // The v1 shape this page shipped with: one filename, two bodies.
-        this.slots.A.name = o.filename || '';
-        this.slots.A.content = o.original || '';
-        this.slots.B.name = o.filename || '';
-        this.slots.B.content = o.modified || '';
+        take('A', o.filename, o.original);
+        take('B', o.filename, o.modified);
       } else {
         throw new Error('Unsupported file version');
       }
@@ -1350,43 +1352,43 @@ function diffApp() {
       this.ignoreCase = !!op.ignoreCase;
       this.ignoreBlank = !!op.ignoreBlank;
       this.validateRules();
-      this.expanded = {};
       this._opsCache = null;
     },
 
     // #d= payload first, then a pair of ?a= / ?b= addresses; fragment before
-    // query on both, per lib/kits/url-params.js.
+    // query on both, per lib/kits/url-params.js. A link opens on its own texts
+    // or on none: the ones kept from before are not what it asks for.
     async loadFromUrl() {
       const P = window.UrlParams;
-      if (!P) return;
-      const d = P.get('d');
+      const d = P.get('d'), specs = [['A', P.get('a')], ['B', P.get('b')]];
+      if (!d && !specs.some(([, spec]) => spec)) {
+        // A long text is not kept, and one with an address is read again.
+        return Promise.all(specs.filter(([id]) => this.slots[id].long && this.slots[id].value).map(([id]) => this.fill(id, 'arrival')));
+      }
+      this.linked = true;
+      for (const [id] of specs) { this.slots[id].named = false; this.put(id, ''); }
       if (d) {
-        try { this.loadState(JSON.parse(await this.gunzipB64(d))); return; }
-        catch { this.showToast('That share link would not decode'); }
+        try { this.loadState(JSON.parse(await this.gunzipB64(d))); }
+        catch (e) {
+          window.__note?.(e, { where: 'pages/diff-tool.html', why: 'A share link is not opened' });
+          this.slots.A.error = 'This share link is cut short or damaged, so there is nothing to compare. Ask for it again.';
+        }
+        return;
       }
-      const jobs = [];
-      for (const id of ['A', 'B']) {
-        const spec = P.get(id.toLowerCase());
-        if (!spec) continue;
-        this.slots[id].src = 'gh';
-        this.slots[id].value = spec;
-        jobs.push(this.fill(id));
-      }
-      if (jobs.length) await Promise.all(jobs);
+      await Promise.all(specs.filter(([, spec]) => spec).map(([id, spec]) => {
+        Object.assign(this.slots[id], { src: 'gh', value: spec });
+        return this.fill(id, 'arrival');
+      }));
     },
 
+    // The whole comparison as a link. It does not go into this page's own
+    // address: a reload would read it back over what was edited since. Where the
+    // browser refuses the copy, or the link is long, the link stands in a field.
     async shareLink() {
-      try {
-        const enc = await this.gzipB64(JSON.stringify(this.state()));
-        const url = location.origin + location.pathname + '#d=' + enc;
-        history.replaceState(null, '', '#d=' + enc);
-        if (url.length > 7500) {
-          this.showToast('Over 7.5 KB, which some hosts truncate. Save the .json instead.');
-          return;
-        }
-        await navigator.clipboard.writeText(url);
-        this.showToast('Share link copied');
-      } catch { this.showToast('The link is in the address bar'); }
+      const url = location.origin + location.pathname + '#d=' + await this.gzipB64(JSON.stringify(this.state()));
+      if (await window.copy.text(url) && url.length <= 7500) this.showToast('Share link copied');
+      else this.share = url;
+      document.activeElement?.blur();   // the menu it was asked from covers the field
     },
 
     saveJSON() {
@@ -1415,47 +1417,83 @@ function diffApp() {
     },
 
     // ── persistence: a tool you come back to should still hold your text ──
-    persist() {
+    // The texts a link brought are the link's, and are not kept over the
+    // reader's own until the reader edits one (own).
+    held() { try { return JSON.parse(localStorage.getItem('diffTool.v2') || 'null') || {}; } catch { return {}; } },
+    packed() {
+      return Object.fromEntries(Object.entries(this.slots).map(([id, { src, value, name, named, content }]) =>
+        [id, { src, value, name, named, ...(content.length > STORE_CAP ? { content: '', long: true } : { content }) }]));
+    },
+    persist(more = {}) {
+      const was = this.held();
       try {
-        const slots = {};
-        for (const id of ['A', 'B']) {
-          const s = this.slots[id];
-          slots[id] = {
-            src: s.src, value: s.value, name: s.name,
-            content: s.content.length <= STORE_CAP ? s.content : '',
-          };
-        }
         localStorage.setItem('diffTool.v2', JSON.stringify({
           view: this.view, wrap: this.wrap, fontStep: this.fontStep,
-          stripHtml: this.stripHtml, rules: this.rules, slots,
+          stripHtml: this.stripHtml, rules: this.rules,
+          slots: this.linked ? was.slots : this.packed(), earlier: was.earlier, ...more,
         }));
-      } catch { /* quota, or a private window: the tool still works */ }
+        this.unkept = '';
+      } catch (e) {   // quota, or a private window: the tool still works
+        if (!this.unkept) window.__note?.(e, { where: 'pages/diff-tool.html', why: 'The texts are not kept past this page' });
+        this.unkept = 'This browser would not keep the texts, so a reload loses them.';
+      }
+    },
+    notKept(id) {
+      const s = this.slots[id];
+      return !s.content || this.linked ? '' : s.content.length > STORE_CAP
+        ? 'Too long to keep here: a reload ' + (s.value ? 'reads it again from its address.' : 'loses it.') : this.unkept;
+    },
+    // The first edit of a linked pair makes it the reader's. The pair kept until
+    // then is set aside, and the link leaves the address, so a reload opens the
+    // edited texts.
+    own() {
+      if (!this.linked) return this.persist();
+      this.linked = false;
+      const { slots, earlier } = this.held();
+      this.persist({ earlier: hasText(slots) ? slots : earlier });
+      this.earlier = this.hasEarlier();
+      try {
+        const [query, hash] = [location.search, location.hash].map(x => ['a', 'b', 'd'].reduce((t, k) => window.UrlParams.withKey(t, k, ''), x));
+        history.replaceState(history.state, '', location.pathname + query + hash);
+      } catch { /* a frame with no address of its own */ }
+    },
+    hasEarlier() { const h = this.held(); return hasText(this.linked ? h.slots : h.earlier); },
+    // Trades the pair on screen for the one set aside.
+    bringBack() {
+      const h = this.held(), mine = this.linked ? h.slots : h.earlier, now = this.linked ? h.earlier : this.packed();
+      this.linked = false;
+      this.unpack(mine);
+      this.persist({ earlier: now });
+      this.earlier = this.hasEarlier();
+      this.tab = 'sources';
+      this.onEdit();
+      document.activeElement?.blur();
+    },
+    unpack(slots) {
+      for (const id of ['A', 'B']) {
+        const s = slots?.[id];
+        if (!s) continue;
+        Object.assign(this.slots[id], { src: s.src === 'paste' ? 'gh' : s.src || 'url', named: !!s.named, long: !!s.long });
+        this.put(id, s.content || '', { name: s.name || '', value: s.value || '' });
+        this.slots[id].name = s.name || '';
+        if (s.long && !s.value) this.slots[id].error = 'The text that was here was too long to keep.';
+      }
     },
 
     restore() {
-      let saved = null;
-      try { saved = JSON.parse(localStorage.getItem('diffTool.v2') || 'null'); } catch { return; }
-      if (!saved) return;
+      const saved = this.held();
       if (saved.view) this.view = saved.view;
       if (typeof saved.wrap === 'boolean') this.wrap = saved.wrap;
       if (typeof saved.fontStep === 'number') this.fontStep = saved.fontStep;
       this.stripHtml = !!saved.stripHtml;
       if (Array.isArray(saved.rules)) this.rules = saved.rules;
-      for (const id of ['A', 'B']) {
-        const s = saved.slots && saved.slots[id];
-        if (s) Object.assign(this.slots[id], {
-          src: s.src === 'paste' ? 'gh' : s.src || 'url', value: s.value || '', name: s.name || '', content: s.content || '',
-        });
-      }
+      this.unpack(saved.slots);
       this.validateRules();
     },
 
     // ── clipboard / download ─────────────────────────────────────────────
     copy(text, msg) {
-      if (!navigator.clipboard) { this.showToast('No clipboard access here'); return; }
-      navigator.clipboard.writeText(text)
-        .then(() => this.showToast(msg || 'Copied'))
-        .catch(() => this.showToast('The browser refused the copy'));
+      window.copy.text(text).then(ok => this.showToast(ok ? msg || 'Copied' : 'The browser refused the copy'));
     },
     copyMarkdown() { this.copy('```diff\n' + this.patch + '```\n', 'Markdown copied'); },
     copyForLLM() {

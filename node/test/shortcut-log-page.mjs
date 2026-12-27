@@ -84,12 +84,12 @@ const handler = async route => {
   const p = u.pathname;
   if (u.host === 'api.github.com' && p.startsWith('/repos/mehrlander/web-tools-private/')) {
     if (access === 404) return json(route, 404, { message: 'Not Found' });
-    if (p.endsWith('/contents/shortcuts/log'))
-      return json(route, 200, Object.keys(LOG).map(s => ({ name: s + '.json', type: 'file' })));
+    if (decodeURIComponent(p).endsWith('/git/trees/main:shortcuts/log'))
+      return json(route, 200, { truncated: false, tree: Object.keys(LOG).map(s => ({ path: s + '.json', type: 'blob', sha: 'x' })) });
     const m = p.match(/\/contents\/shortcuts\/log\/(.+)\.json$/);
     if (m) return json(route, 200, { content: b64(LOG[m[1]] || ''), encoding: 'base64', sha: 'x', size: 1 });
     if (p.endsWith('/contents/shortcuts/dumps/2026-09-20-120000-dump.zip'))
-      return route.fulfill({ status: 200, contentType: 'application/zip', body: zipBytes });
+      return json(route, 200, { content: zipBytes.toString('base64'), encoding: 'base64', sha: 'z', size: zipBytes.length });
     if (p.endsWith('/commits') && /dumps/.test(u.searchParams.get('path') || ''))
       return json(route, 200, [{ sha: FOLD, parents: [{ sha: PARENT }] }]);
     if (p.endsWith('/contents/shortcuts/sketches/Show-Loop.txt')) {

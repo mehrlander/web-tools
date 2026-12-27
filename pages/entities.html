@@ -31,19 +31,6 @@
   Accent discipline: `warning` means a measured-weak number, `primary` marks
   the selected repo. Neither is used decoratively.
 
-  Removed 2026-08-05: a third view, "confirmed", listing the ORG names that
-  also appeared in a curated estate table (OFM's agency and fund registries,
-  spend-wa's vendor crosswalk, an acronym bridge). The framing was incoherent.
-  Every name in that set was a table key found in the prose, so it would be
-  reached by scanning the text for table keys with no model involved; the
-  recognizer contributed nothing to it except discarding table matches it had
-  failed to tag. A dictionary lookup with a handicap, presented as though the
-  table had graded the model. Its headline figure, 0 type errors in 24 sampled,
-  was circular: the sample was drawn from a set built by matching an agency
-  table, then checked for being agencies. A lookup over this prose may still be
-  worth having. It would be its own thing, run without the model, and not a
-  tier above the extraction.
-
   Data: mehrlander/web-tools-private state/entities.json, private because the
   names come from private repos. ?use=<ref> pins the lib chain; &data=<ref>
   pins which ref of the registry.
@@ -55,15 +42,12 @@
 
 <script type="module">
   await import('https://mehrlander.github.io/web-tools/lib/entry.js');
-  await gh.load('gh-auth.js');
-  await gh.load('gh-store.js');
 
   const LABEL = { wt:'web-tools', home:'home', chats:'chat-histories', bwa:'budget-wa',
                   spend:'spend-wa', bills:'wa-bills', fn:'fn-data' };
   const FULL = Object.fromEntries(Object.entries(LABEL).map(([k,v]) => [k, `mehrlander/${v}`]));
   const NAMED = ['ORG','PERSON','GPE','LAW','NORP','PRODUCT','EVENT','WORK_OF_ART','FAC','LOC','LANGUAGE'];
   const VALUE = ['DATE','MONEY','CARDINAL','PERCENT','QUANTITY','ORDINAL','TIME'];
-  const JUDGED = { ORG: 0.23, PERSON: 0.07 };   // adjudicated; everything else is unjudged
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('entities', () => ({
@@ -86,16 +70,26 @@
       corpus: '',     // '' = every corpus pooled; else one analysis_use value
 
       async init() {
+        window.addEventListener('hashchange', () => this.address());
+        window.__loadAsk?.('page/entities', 0);
+        window.__loadPlace?.('page/entities', () => this.$root, { asked: true, rows: 'tbody tr' });
+        await this.load();
+      },
+      async load() {
+        this.loading = true; this.error = '';
         try {
           const reg = new window.GH({ token: window.TOKEN || '', repo: this.REGISTRY, ref: this.DATA_REF });
-          this.idx = JSON.parse((await reg.get(this.PATH)).text);
-          const h = new URLSearchParams(location.hash.slice(1));
-          for (const k of ['view','repo','label']) if (h.get(k)) this[k] = h.get(k);
+          this.idx = JSON.parse((await window.GH.job('Entities: read the index', 'arrival', () => reg.get(this.PATH))).text);
+          this.address();
         } catch (e) {
-          this.error = e.status === 404
-            ? `No index at ${this.REGISTRY}@${this.DATA_REF} ${this.PATH}`
-            : `${e.message || e} (${this.REGISTRY}@${this.DATA_REF})`;
+          this.error = `The index could not be read: ${window.GH.why(e)}. ${this.REGISTRY}@${this.DATA_REF} ${this.PATH}`;
+          window.__note?.(e, { where: 'pages/entities.html', why: 'The entity index is not shown' });
         } finally { this.loading = false }
+      },
+      // What the address asks for, where the index has it.
+      address() {
+        const h = new URLSearchParams(location.hash.slice(1)), has = { view: ['extracted', 'contrast'], repo: this.repos, label: [...NAMED, ...VALUE] };
+        for (const [k, known] of Object.entries(has)) if (known.includes(h.get(k))) this[k] = h.get(k);
       },
 
       get repos() { return this.idx ? Object.keys(this.idx.repos) : [] },
@@ -140,7 +134,12 @@
         // names), so the filter is a no-op there rather than emptying the table.
         return this.hideFlagged ? t.filter(r => !(r.flags || []).length) : t;
       },
-      judged(l) { return JUDGED[l] },
+      // The index's precision for a label: of the ten most mentioned in each
+      // repository, or of a sample from the whole list, as it was judged.
+      judged(l) {
+        const p = this.idx?.precision || {}, head = p[l + '_head'], rate = head ?? p[l + '_stratified'];
+        return rate == null ? '' : `${this.pct(rate)} precision, ${head == null ? 'of a judged sample' : 'of the top 10 judged'}`;
+      },
       // Columns are the named labels any repo actually carries, in a fixed
       // order so a column means the same thing in every row.
       get matrixLabels() {
@@ -206,13 +205,15 @@
   <!-- ── content: the thing ─────────────────────────────────────────────── -->
   <main class="min-h-0 min-w-0 overflow-auto px-4 py-4">
     <div x-show="loading" class="opacity-60">loading…</div>
-    <div x-show="error" class="alert alert-warning" x-text="error"></div>
+    <div x-show="error" role="alert" class="alert alert-warning text-base"><span x-text="error"></span>
+      <button class="btn btn-sm" @click="load()">Try again</button></div>
 
     <template x-if="idx">
     <div class="max-w-5xl">
 
       <!-- EXTRACTED: everything the model returned -->
       <section x-show="view==='extracted'">
+        <p x-show="!curLabel" class="text-base opacity-70" x-text="`No ${label} names in ${name(repo)}${corpus ? ', ' + corpus : ''}.`"></p>
         <template x-if="curLabel">
         <div>
           <!-- Opacity is set per span, never on this row. CSS opacity applies to
@@ -225,8 +226,8 @@
                  amber on a light ground, so colour alone reads as de-emphasis,
                  which is the opposite of what this figure needs. -->
             <span x-show="!corpus"
-                  :class="judged(label)!==undefined ? 'badge badge-warning badge-sm font-medium' : 'opacity-60 italic'"
-                  x-text="judged(label)!==undefined ? `${pct(judged(label))} precision, adjudicated` : 'precision not judged'"></span>
+                  :class="judged(label) ? 'badge badge-warning badge-sm font-medium' : 'opacity-60 italic'"
+                  x-text="judged(label) || 'precision not judged'"></span>
             <label class="cursor-pointer flex items-center gap-1 ml-auto opacity-60" x-show="!corpus">
               <input type="checkbox" class="checkbox checkbox-xs" x-model="hideFlagged">
               <span class="whitespace-nowrap" x-text="`hide ${pct(curLabel.flagRate)} flagged`"></span>
@@ -248,7 +249,7 @@
                   <!-- On a phone the files and flags columns fold under the
                        name, which keeps the row inside the screen. -->
                   <td class="text-xl leading-8">
-                    <span :class="r.flags.length && 'opacity-50'" x-text="r.name"></span>
+                    <span :class="(r.flags || []).length && 'opacity-50'" x-text="r.name"></span>
                     <div class="sm:hidden text-xs font-mono opacity-40 leading-5"
                          x-text="[r.files === undefined ? '' : `${n(r.files)} files`, ...(r.flags || [])].filter(Boolean).join(' · ')"></div>
                   </td>
@@ -354,6 +355,9 @@
               <tr><td><code>ORG</code>, stratified</td><td class="text-right tabular">19%</td><td class="opacity-50 text-right">68 judged</td></tr>
               <tr><td><code>PERSON</code>, top 10 per repo</td><td class="text-right tabular">7%</td><td class="opacity-50 text-right">67 judged</td></tr>
               <tr><td><code>PERSON</code>, stratified</td><td class="text-right tabular">9%</td><td class="opacity-50 text-right">69 judged</td></tr>
+              <template x-for="l in Object.keys(idx.precision || {}).filter((k) => /_judged$/.test(k)).map((k) => k.slice(0, -7))" :key="l">
+                <tr><td><code x-text="l"></code>, stratified</td><td class="text-right tabular" x-text="pct(idx.precision[l + '_stratified'])"></td><td class="opacity-50 text-right" x-text="idx.precision[l + '_judged'] + ' judged'"></td></tr>
+              </template>
             </tbody>
           </table>
           <p class="opacity-70 mt-1">One rater, against the OntoNotes definitions. The

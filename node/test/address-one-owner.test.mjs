@@ -35,6 +35,7 @@ const ALLOWED = {
   // node/build/toss-inline.mjs writes repo-address.js's parse into it.
   'lib/gh-api.js': 'refs= at boot',
   'lib/entry.js': 'refs= at boot',
+  'lib/own-version.js': 'asked before any kit of the version it judges can load',
   'pages/toss-render.html': 'refs= at boot, and a render path that loads no lib',
 };
 // Probes and frozen copies: not product code.

@@ -140,6 +140,7 @@ node/render/scenarios/approve-header.mjs,,node/render/scenarios,290,driver,,,no,
 node/render/scenarios/audit-absorb.mjs,,node/render/scenarios,180,driver,,,no,no,no
 node/render/scenarios/audit-boots.mjs,,node/render/scenarios,79,driver,,,no,no,no
 node/render/scenarios/audit-deck.mjs,"the audit render in the swipe deck, one document section per slide",node/render/scenarios,22,driver,,,no,no,no
+node/render/scenarios/audit-drag-back.mjs,,node/render/scenarios,,,,,,,
 node/render/scenarios/audit-edit.mjs,"drive the audit render's grain edits and read back the patch: split a fused unit at its connective, relabel the reason half, note the rule half, then assert the units still tile and the patch names exactly the operations that moved them. The touched units are printed so they can be diffed against skills/state-the-rule/ops.py over the same patch, which is the property that makes the optimistic view a preview rather than a second implementation. stop=menu photographs the offer instead of the result",node/render/scenarios,130,driver,,,no,yes,yes
 node/render/scenarios/audit-heading.mjs,"drive a boundary into a heading's own line on the audit render, and back out of it, asserting the heading stays one heading element carrying two units. This is the case that motivated rendering the document once: under the per-unit render the same drag moved the previous unit's text into a heading and dropped the heading's own words to a paragraph, so one drag changed the document's outline. Both directions are driven because the report named both. The offsets are read off the render rather than typed, so it does not go stale when the payload is refreshed. audit-list.mjs guards the same property for list items",node/render/scenarios,130,driver,,,no,no,no
 node/render/scenarios/audit-insert.mjs,"drive an insertion on the audit render: arm a boundary, push text the document does not have, and assert the anchor the page recorded, the place it drew, and that no offset can be found inside the drawn text. The last one is what a picture cannot show: an insertion is inert with respect to every span invariant, so a page that mapped the inserted text would look exactly right while offering a boundary inside characters the document does not contain. stop=head drives the head of the document instead, the boundary that follows no unit",node/render/scenarios,150,driver,,,no,no,no
@@ -298,6 +299,7 @@ node/render/scenarios/mem-watch.mjs,,node/render/scenarios,56,driver,,,no,no,no
 node/render/scenarios/nest-probe.mjs,"probe: a nested self-toss's address bar, and the FAB's actions at depth two",node/render/scenarios,44,driver,,,no,no,no
 node/render/scenarios/open-drawer.mjs,the FAB drawer open with the take grid scrolled into view,node/render/scenarios,20,driver,,,no,no,no
 node/render/scenarios/outline-follows-page.mjs,scroll the page and check every live outline stays on the thing it is drawn around,node/render/scenarios,78,driver,,,no,no,no
+node/render/scenarios/page-back.mjs,opens a turn page and a branch page over another page and closes each; fails when the reader does not land where they came from,node/render/scenarios,,,,,,,
 node/render/scenarios/paste-address-routes.mjs,,node/render/scenarios,52,driver,,,no,no,no
 node/render/scenarios/paste-anywhere.mjs,dispatches a real two-flavor ClipboardEvent on a non-Stage view and reports where the app-wide paste routed it,node/render/scenarios,42,driver,,,no,no,no
 node/render/scenarios/paste-button.mjs,"drives the header Paste button from a non-Stage view with window.io stubbed, and reports where it routed",node/render/scenarios,46,driver,,,no,no,no
@@ -316,11 +318,13 @@ node/render/scenarios/project-outpost.mjs,,node/render/scenarios,79,driver,,,no,
 node/render/scenarios/project-pages-routes.mjs,"the project view's Pages pill with route cards into the workspace's app, over a public stand-in",node/render/scenarios,57,driver,,,no,no,no
 node/render/scenarios/project-pages.mjs,the project view's Pages pill: the workspace's slice of the repo catalog,node/render/scenarios,63,driver,,,no,no,no
 node/render/scenarios/project-view.mjs,the project view with a workspace selected and its README rendered,node/render/scenarios,74,driver,,,no,no,no
+node/render/scenarios/reading-pages.mjs,,node/render/scenarios,,,,,,,
 node/render/scenarios/record-deck-wide.mjs,,node/render/scenarios,68,driver,,,no,no,no
 node/render/scenarios/record-deck.mjs,,node/render/scenarios,37,driver,,,no,no,no
 node/render/scenarios/recorded-content.mjs,,node/render/scenarios,81,driver,,,no,no,no
 node/render/scenarios/ref-switch.mjs,the header ref switch seeded token-free,node/render/scenarios,57,driver,,,no,no,no
 node/render/scenarios/rendered.mjs,,node/render/scenarios,64,driver,,,no,no,yes
+node/render/scenarios/repo-atlas-loads.mjs,,node/render/scenarios,,,,,,,
 node/render/scenarios/repo-landing-row.mjs,"the per-repo sidebar for a repo declaring a `landing`: the Landing row beside Overview, which no real repo produces",node/render/scenarios,56,driver,,,no,no,no
 node/render/scenarios/report-layout-by-year.mjs,"Shoots the report-layout demo on its second committed layout, the half a default shot cannot reach: the same rows banded on fiscal year instead of on budget version.",node/render/scenarios,13,driver,,,no,no,no
 node/render/scenarios/repos-abandoned-badge.mjs,"the repo card's abandoned-branch badge, beside stranded and open PRs",node/render/scenarios,22,driver,,,no,no,no

@@ -135,3 +135,52 @@ test('with no session counts a host can place files by their words', () => {
   const y = p => pts.find(q => q.f.p === p).y;
   assert.ok(y('docs/long.md') < y('docs/short.md') && y('docs/short.md') < y('chron/2026/10/note.md'));
 });
+
+// ── pages/doc-growth.html ──────────────────────────────────────────────────
+// The full-page chart's own state, over made-up answers.
+const PAGE = readFileSync(path.join(repoRoot, 'pages/doc-growth.html'), 'utf8');
+const pageScript = [...PAGE.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((c) => c.includes('function growth()'));
+function chart(answer, { search = '' } = {}) {
+  const frames = [];
+  const make = new Function('DocGrowth', 'window', 'location', 'localStorage', 'fetch', 'addEventListener', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance',
+    pageScript + '\nreturn growth();');
+  const page = make(G, {}, { search, hash: '' }, { getItem: () => 'made-up' }, async (url) => answer(String(url)), () => {}, (f) => frames.push(f), () => {}, { now: () => 0 });
+  Object.assign(page, { $nextTick: (f) => f(), $refs: {} });
+  return { page, frames };
+}
+const ok = (v) => ({ ok: true, status: 200, json: async () => v });
+
+test('the chart is drawn before the session counts, and says while they are awaited', async () => {
+  let come;
+  const { page } = chart((u) => /doc-reads/.test(u) ? new Promise((r) => { come = r; }) : ok({ ...payload(), repo: 'me/a' }));
+  const done = page.boot();
+  await new Promise((r) => setTimeout(r));
+  assert.equal(page.data.files.length, 6);
+  assert.equal(page.readsSay, 'session counts still loading');
+  come(ok({ from: FROM, repos: { 'me/a': ROWS } }));
+  await done;
+  assert.equal(page.readsSay, '');
+  assert.equal(page.data.files[0].opened, 3);
+});
+
+test('session counts that could not be read are not told as none', async () => {
+  const { page } = chart((u) => /doc-reads/.test(u) ? { ok: false, status: 503 } : ok({ ...payload(), repo: 'me/a' }));
+  await page.boot();
+  assert.equal(page.readsSay, 'session counts could not be read: HTTP 503');
+});
+
+test('a data file that is not there is named with its status', async () => {
+  const { page } = chart((u) => /doc-reads/.test(u) ? ok({}) : { ok: false, status: 404, json: async () => { throw new Error('Unexpected token'); } }, { search: '?url=https://x.test/a.json' });
+  await page.boot();
+  assert.equal(page.err, 'Could not load data: https://x.test/a.json (HTTP 404)');
+});
+
+test('moving the slider stops the playback', async () => {
+  const { page, frames } = chart((u) => /doc-reads/.test(u) ? ok({}) : ok({ ...payload(), repo: 'me/a' }));
+  await page.boot();
+  page.toggle();
+  Object.assign(page, { playing: false, t: 0.5 });
+  frames.pop()(1000);
+  assert.equal(page.t, 0.5);
+  assert.equal(frames.length, 0);
+});
