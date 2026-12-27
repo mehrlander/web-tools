@@ -9973,8 +9973,8 @@
    "path": "skills/hooks/doc-route.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 588,
-   "bytes": 29012,
+   "lines": 604,
+   "bytes": 29771,
    "tests": 10,
    "invocation": "hook:PreToolUse"
   },
@@ -10009,8 +10009,8 @@
    "path": "skills/hooks/idle-prod.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 797,
-   "bytes": 37308,
+   "lines": 803,
+   "bytes": 37222,
    "tests": 3,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -10171,8 +10171,8 @@
    "path": "skills/hooks/session-detail-caption.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 902,
-   "bytes": 42730,
+   "lines": 916,
+   "bytes": 43711,
    "tests": 7,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -10216,8 +10216,8 @@
    "path": "skills/hooks/standing-pass.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 643,
-   "bytes": 33713,
+   "lines": 645,
+   "bytes": 33850,
    "tests": 4,
    "invocation": "argv"
   },

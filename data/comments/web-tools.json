@@ -135401,6 +135401,16 @@
 ],[],[]],
 
 ["comment",[
+"── what could not be read ──────────────────────────────────────────────────",
+"\"Clear\" says no live branch touches a file, so it is said only where every",
+"branch was looked at."
+],[],[]],
+
+["comment","A bare origin with main and a branch that changes a.txt, and a clone of it.",[],[]],
+
+["comment","One that fetches every branch finds the change, and is clear on the rest.",[],[]],
+
+["comment",[
 "The regression this guards: reading a fixed window back from the tip runs",
 "past the branch point and counts the base branch's sessions as this",
 "branch's. Main here carries three sessions the branch never touched."
@@ -143963,11 +143973,34 @@
 
 ["comment","A converted store with a remote, and the repository its documents are in.",[],[]],
 
+["comment",[
+"Runs `f` with a git that first runs the shell lines `before` (gitWith), and",
+"with this environment and standard input."
+],[],[]],
+
 ["comment","the line that names no document decides none",[],[]],
 
 ["comment","A line forged onto the new draft under the old grant does not stand either.",[],[]],
 
 ["comment","The same session holding its draft again replaces its own.",[],[]],
+
+["comment","The log is read by itself where a decision is added to it.",[],[]],
+
+["comment","A document main has, unread, is no new document.",[],[]],
+
+["comment","A store of propositions as given: { number: [its documents] }.",[],[]],
+
+["comment","A second draft goes over the first, applied and not committed yet.",[],[]],
+
+["comment","The same document held again under it is its next draft, as before.",[],[]],
+
+["comment","The same of drafts under review: the second is refused, and its report kept.",[],[]],
+
+["comment","A pull does not write over what only the file here holds.",[],[]],
+
+["comment","A draft that was never committed stays here.",[],[]],
+
+["comment","With main's text taken in, whether merged or copied, it is the one edit.",[],[]],
 
 ["comment",[
 "Two held edits in one block, on different lines of it. The two cases are",
@@ -146795,6 +146828,7 @@
 "",
 "  scratchRepo({ files, origin: true })         and a bare origin, main pushed to it",
 "  scratchRepo({ files, at: path.join(dir, 'acme/widget') })   where it goes",
+"  gitWith('...')                               a git that fails or races on cue",
 "",
 "GIT_ENV is the environment for a script under test that runs git itself. It",
 "holds a name to commit under and leaves out the machine's git settings and any",
@@ -146812,6 +146846,13 @@
 ["comment","The path is the real one, so it equals what a script prints for its folder.",[],[]],
 
 ["comment","Write files into a folder: text, bytes, or an object as JSON. null removes one.",[],[]],
+
+["comment",[
+"GIT_ENV with a `git` first on the PATH that runs the shell lines `before`, then",
+"the real one, which they can call as \"$GIT\": a command that fails, or another",
+"writer who lands a commit just as the script pushes.",
+"  gitWith('case \" $* \" in *\" archive \"*) echo \"fatal: no answer\" >&2; exit 128;; esac')"
+],[],[]],
 
 ["comment",[
 "A repository with these files is built once and copied for each case after the",
@@ -147703,7 +147744,11 @@
 
 ["comment","A transcript shorter than what was read is a different file: start over.",[],[]],
 
-["comment","A folder that is a number, which main() cannot read past.",[],[]]
+["comment","A folder that is a number, which main() cannot read past.",[],[]],
+
+["comment","The session's first call, and its first wording in a proposition with old decisions.",[],[]],
+
+["comment","Its own decision under a grant is no news; the owner's beside it is.",[],[]]
 ]],
 ["node/test/session-dispatch.test.mjs",[
 ["header",[
@@ -153516,6 +153561,8 @@
 
 ["comment","The earlier holder takes the role back only with the override: the log keeps both tenures.",[],[]],
 
+["comment","With no list of roles to read, it does not say that no role has the title.",[],[]],
+
 ["comment","While the take holds the text it read, another writer adds a key to main.",[],[]],
 
 ["comment",[
@@ -158489,6 +158536,8 @@
 
 ["comment","Reports in the shapes the critic has returned them (a tend pass, 2026-11-19).",[],[]],
 
+["comment","Cut off after the heading, or saying it could not read: nothing was checked.",[],[]],
+
 ["comment","A store whose main holds `held` in doc-releases/.",[],[]],
 
 ["comment","An active held release on the same document, and a closed one, which holds nothing.",[],[]],
@@ -158547,7 +158596,20 @@
 ["comment",[
 "The main checkout sits beside the store; its worktrees sit in a scratch",
 "folder elsewhere, so a worktree's siblings are only other worktrees."
-],[],[]]
+],[],[]],
+
+["comment",[
+"A git under which another writer lands `files` on the store's main at the",
+"script's first push, so that push loses."
+],[],[]],
+
+["comment","Closed again, with the answer read, it moves with the call.",[],[]],
+
+["comment","The same for a call that `add --replaces` closes.",[],[]],
+
+["comment","A folder that is not there yet is empty, and the first call makes it.",[],[]],
+
+["comment","Filed again from its own closed JSON, it is an open call under its own id.",[],[]]
 ]],
 ["node/test/user-call-tree.test.mjs",[
 ["header",[
@@ -184619,7 +184681,10 @@
 "      (acts on the owner's decision in the Props view, a decision under a",
 "      grant, or every edit on the owner's quoted words; refuses otherwise.",
 "      A document docs/doc-versions.csv lists gets its next version there)",
-"    doc-hold.py close <id> <decision> [note] [--by AGENT] [--store D]",
+"    doc-hold.py close <id> <decision> [note] [--by AGENT] [--all] [--store D]",
+"      (a decision is released, applied or approved, or discarded, withdrawn,",
+"      replaced, closed or dropped. --all closes a release of which the owner",
+"      left an edit undecided)",
 "      (a released proposition's landing can change lines beside other held",
 "      edits: those are moved onto main's new text in the same commit)",
 "    doc-hold.py refit <id> [--store D]",
@@ -184675,6 +184740,8 @@
 
 ["docstring","Return (repo, ref, path) from `owner/repo[@ref]:path[#item]`, or None.",[],[]],
 
+["docstring","(repo, path) of the document a record is on, whatever branch it names, or None.",[],[]],
+
 ["docstring","Ids of other active (`held`) releases targeting the same `(repo, path)`.",[],[]],
 
 ["docstring",[
@@ -184727,22 +184794,16 @@
 
 ["docstring","Prefer `origin/<ref>` when present so base comparisons reflect main.",[],[]],
 
-["docstring","Validate a doc hold (`doc-release/1` or `doc-hold/1`); return a list of error strings.",[],[]],
-
-["docstring","`{name: (mode, type, sha)}` of one tree object, read without its blobs.",[],[]],
-
 ["docstring",[
-"A new tree: `tree` with each `{path: blob_sha}` in `files` set, and each",
-"path whose blob is None removed (a folder left empty goes with it).",
-"It reads and writes tree objects only, along the paths it changes, so a",
-"`--filter=blob:none` clone fetches no blob (write-tree on a full index",
-"would check, and lazily fetch, every blob in the tree)."
+"Bring a checkout's origin/main up to date before a document is read from",
+"it, or say on stderr that it is read as last fetched."
 ],[],[]],
 
+["docstring","Validate a doc hold (`doc-release/1` or `doc-hold/1`); return a list of error strings.",[],[]],
+
 ["docstring",[
-"`{name: text}` for files directly in `folder` at `ref`. It archives the",
-"folder's own tree object (`ref:folder`), so only that folder's blobs are",
-"fetched on a partial clone. `{}` when the folder is absent."
+"`{name: text}` for files directly in `folder` at `ref`, `{}` when the",
+"folder is absent; exits when it could not be read (UC.read_at)."
 ],[],[]],
 
 ["docstring",[
@@ -184754,7 +184815,9 @@
 
 ["docstring",[
 "({n: record}, ids, {n: decision rows}) of the store's propositions, or",
-"None before the conversion, which is when ids.json is not there."
+"None before the conversion, which is when ids.json is not there. A file",
+"that is not JSON exits, named; with `broken`, a dict, it is left out and",
+"put there with the reason, for a command that only lists."
 ],[],[]],
 
 ["docstring",[
@@ -184764,8 +184827,6 @@
 "first, in the same shapes, and the old folders hold only closed records."
 ],[],[]],
 
-["comment","what reads see; transact pins it to one commit",[],[]],
-
 ["comment",[
 "The matter store (matters.py): .web-tools.json \"matters\" on main,",
 "else matters/ beside the hold folder."
@@ -184773,7 +184834,11 @@
 
 ["docstring","Where drafts under review are committed: doc-drafts/ beside the store.",[],[]],
 
-["docstring","(props, ids, logs) at `ref`, or None before the conversion.",[],[]],
+["docstring",[
+"(props, ids, logs) at `ref`, or None before the conversion. A file",
+"that is not JSON is named on stderr and left out, so it hides no other;",
+"nothing is written until it is put right (prop_files)."
+],[],[]],
 
 ["docstring",[
 "The hold records `ref` names, any status: a proposition's documents",
@@ -184789,15 +184854,8 @@
 
 ["docstring",[
 "{repo path: text} for propositions, and ids.json, to write; exits",
-"on a record that does not validate."
-],[],[]],
-
-["docstring",[
-"Commit and push what `build()` returns, (files, message, result),",
-"and return the result. Each attempt pins `ref` to one commit, builds",
-"from it and pushes onto it, so a rejected push is built again from",
-"what the other session wrote: a new number is counted again, and a",
-"change to the same proposition is kept."
+"on a record that does not validate, and where one on main could not be",
+"read: a new number could be that one's."
 ],[],[]],
 
 ["docstring",[
@@ -184807,8 +184865,6 @@
 "proposition with this one changed, returns others to write with it.",
 "Returns (path, the record)."
 ],[],[]],
-
-["comment","rev-parse resolves the path through tree objects alone: no blob fetch.",[],[]],
 
 ["docstring","The folder holding `<rid>.json`, else the folder new holds go to.",[],[]],
 
@@ -184831,12 +184887,9 @@
 
 ["docstring","Commit `{repo path: text}` onto origin/main and push it.",[],[]],
 
-["docstring",[
-"Commit `{repo path: text}` (None removes) onto `tip` and push it to",
-"main; whether the push was taken."
-],[],[]],
-
 ["comment","the old name, for callers that load the script by it",[],[]],
+
+["comment","The verdicts that settle an edit: the rest, `open` among them, leave it held.",[],[]],
 
 ["docstring","Words for a trailer's quotation: one line, no double quotes.",[],[]],
 
@@ -184851,7 +184904,8 @@
 "owner wrote in the Props view (an `answer` and no `decision`; its `by` is",
 "the owner's GitHub login), or one a delegate wrote under a grant that covers it. Returns the per-edit",
 "decisions (None: every edit) and the words for the commit trailer; exits",
-"when neither exists."
+"when neither exists. The note the owner typed beside a decision is printed",
+"and left out of the trailer: a commit is as public as its repository."
 ],[],[]],
 
 ["docstring","Exact substring spans, else whitespace-normalized spans (matching CallAnswer.spans).",[],[]],
@@ -184868,6 +184922,28 @@
 ],[],[]],
 
 ["docstring",[
+"(text, None) of a document at `ref`, fetched first, or (None, \"new\"), to",
+"work a draft's edits out against. Stops where `ref` changed the document",
+"since this branch was cut and `text` has not taken the change in: the draft",
+"would hold an edit that puts the older wording back."
+],[],[]],
+
+["docstring",[
+"The edits `found` between two copies of a document where they can be put",
+"back on `old`, else the same change as edits that can. UC.edits anchors an",
+"added block on its neighbour alone, which may stand twice in the document",
+"or anchor another edit; here each change takes in unchanged blocks until it",
+"has one place, and two that meet become one."
+],[],[]],
+
+["comment","it grows into the change before it",[],[]],
+
+["docstring",[
+"What differs between two copies of a list beside its entries' text and",
+"note, which are all an edit to a list holds."
+],[],[]],
+
+["docstring",[
 "The version a critic run read: the file's repository and path, the",
 "checkout's HEAD, the git blob id of the text read, and whether the file",
 "differed from HEAD. The blob id names the revision whatever is committed",
@@ -184875,9 +184951,31 @@
 ],[],[]],
 
 ["docstring",[
+"What a session wrote on a draft's critic runs: {place: words}, for each",
+"fault answered, change that answers one, and note."
+],[],[]],
+
+["docstring",[
+"What the draft `there` holds that `have` does not: a run, or what a",
+"session wrote on one."
+],[],[]],
+
+["docstring",[
 "Commit the draft to doc-drafts/<id>.json on the store's main. Refuses,",
-"writing nothing, when the committed draft holds runs this one lacks: a",
-"second session recorded since this draft was pulled."
+"writing nothing, when the committed draft is another document's, or holds",
+"what `before`, the draft as this command read it, lacks: a second session",
+"wrote on it since it was pulled. With `recorded` false the command only",
+"answered a run, and a draft that was never committed stays local."
+],[],[]],
+
+["comment",[
+"The report comes on standard input. It is kept beside the draft until",
+"it is recorded, so a refusal or a failed push does not lose it."
+],[],[]],
+
+["comment",[
+"A run goes to main first, so a refusal leaves the draft as it was pulled;",
+"an answer to one is kept here first, since nothing else holds it."
 ],[],[]],
 
 ["docstring","The commit message trailer naming what a hold is about, or \"\".",[],[]],
@@ -184920,6 +185018,12 @@
 ],[],[]],
 
 ["docstring",[
+"The held documents already under the name `rid`, which holding `r` again",
+"replaces, beside those in `gone`. Exits where one is of another file: the",
+"session used the name before, and that document would be closed by this."
+],[],[]],
+
+["docstring",[
 "`hold` on a converted store: each edit goes to one proposition. A",
 "document --replaces names keeps its number and its entry, with the next",
 "draft; the same <session>-<slug> held again replaces its own."
@@ -184956,6 +185060,17 @@
 "commit is one version: a row HEAD lacks takes the id, not a second row."
 ],["docs/doc-versions.csv"],[]],
 
+["docstring",[
+"Why the file standing where the new document `r` goes, reading `cur`, is",
+"not to be written over: main has it, or its text is in no commit. \"\" where",
+"this branch committed it or an earlier draft of `r` put it there."
+],[],[]],
+
+["docstring",[
+"The {text, note} of a list entry the owner reworded, which the Props view",
+"shows as one text (UC.entry_text); None where it is no longer in that form."
+],[],[]],
+
 ["comment","what --owner-words means",[],[]],
 
 ["comment",[
@@ -184984,6 +185099,13 @@
 ["comment",[
 "A text the owner wrote for an edit was written on the old `from`:",
 "apply moves the two together."
+],[],[]],
+
+["docstring","Exits where the hold `rid` was decided already, saying how.",[],[]],
+
+["docstring",[
+"{edit: decision} of the last Props view line that decides `rid`'s edits",
+"one by one; {} where none does."
 ],[],[]],
 
 ["comment",[
@@ -185032,10 +185154,17 @@
 ],[],[]],
 
 ["docstring",[
+"What keeps the edits of `r` from being applied to its document as main",
+"has it, by the rule `apply` goes by, with the same refit from the",
+"document's history in `checkout`; [] where nothing does."
+],[],[]],
+
+["docstring",[
 "What a reviewer should know about a held release before reading it:",
 "its critic verdict, matter coverage, whether it still applies to main,",
 "and whether it removes headings or much of the document. `main_text` is",
-"the document on main, None when unread, or \"\" when absent."
+"the document on main, None when unread, or \"\" when absent; `checkout`",
+"holds its history."
 ],[],[]],
 
 ["docstring",[
@@ -185045,8 +185174,9 @@
 ],[],[]],
 
 ["docstring",[
-"The held document's text on main from a local checkout: None when no",
-"checkout is found, \"\" when the document is absent."
+"The held document's text on main from a local checkout, fetched once and",
+"kept in `cache` by repository: None when no checkout is found or git could",
+"not read it, which is said on stderr, \"\" when the document is absent."
 ],[],[]],
 
 ["docstring",[
@@ -185069,9 +185199,13 @@
 
 ["docstring",[
 "Open matters that may be orphaned: every covered hold decided, no",
-"hold at all after --days N (default 7), or held wording already on main. Reads each document from",
-"a local checkout's origin/main, as check does."
+"hold at all after --days N (default 7), or held wording already on main; and",
+"the drafts in doc-drafts/ last reviewed that long ago, or that main has",
+"overtaken. Reads each document from a local checkout's origin/main, as",
+"check does."
 ],[],[]],
+
+["comment","A draft the critic read and nobody held: no list shows it.",[],[]],
 
 ["docstring",[
 "matter assign HOLD (--matter ID[,ID] | --new-matter TITLE --matter-why WHY):",
@@ -185113,7 +185247,9 @@
 ["comment",[
 "The commands and flags by the record's present name, and the names the code",
 "keeps from before 2026-12-24, when a proposition was called a matter. Both work."
-],[],[]]
+],[],[]],
+
+["comment","Each command with its flags, by their present names.",[],[]]
 ]],
 ["skills/documentation/doc-release.py",[
 ["header",[
@@ -186019,8 +186155,8 @@
 "                                               for a pull request whose head is B",
 "    doc-route.py --pushed BEFORE AFTER         a push to the default branch: documents changed",
 "                                               outside a pull request without approval (report only)",
-"    doc-route.py --fetch                       fetch staging refs and the user-call store",
-"                                               in the background (the one networked mode)",
+"    doc-route.py --fetch                       fetch main and the staging refs of this",
+"                                               checkout in the background",
 "",
 "WHAT IT PRINTS for PATH, inside the checkout that holds it:",
 "  - whether PATH is documentation, by governing-docs.py beside this file (the",
@@ -186028,8 +186164,8 @@
 "  - the program whose `watches` list in a .web-tools.json (this checkout's or",
 "    one beside it, skills/programs/watches.py) names it, with that program's",
 "    reviewers;",
-"  - the branch to edit it on: the staging branch that already holds it, else its",
-"    folder's branch, FOLDER_PREFIX plus the folder with \"/\" written as \".\";",
+"  - where to put the change: the branch that already holds it, else the store of",
+"    held wording (doc-hold.py);",
 "  - the steps in force, each linking the rule that owns it (STEPS).",
 "",
 "WHERE \"HOLDS\" COMES FROM. A branch holds PATH when a held doc-release record",
@@ -186046,10 +186182,9 @@
 "",
 "VERDICTS, and the exit status each gives:",
 "  not-doc    0  not documentation",
-"  ok         0  the branch holds PATH, or is PATH's folder branch",
-"  new        1  PATH is not on the default branch and no other branch holds it; add",
-"                it on its folder branch",
-"  unstaged   1  no branch holds PATH; stage it on its folder branch",
+"  ok         0  the branch holds PATH",
+"  hold-in-store",
+"             1  no branch holds PATH; hold its wording with doc-hold.py",
 "  main       1  the branch is the default branch, or HEAD is detached",
 "  elsewhere  1  another branch holds PATH",
 "  double     1  more than one other branch holds PATH, or this branch and another",
@@ -186058,6 +186193,10 @@
 "`programs` beside an existing docs/programs/...) is why the folder is",
 "flattened rather than nested."
 ],[],[]],
+
+["comment","and this long after one that failed",[],[]],
+
+["comment","Runs the fetch given after the mark's path, and sets the mark back if it fails.",[],[]],
 
 ["comment",[
 "The steps in force. Each line names the rule that owns it; this script states",
@@ -186083,7 +186222,8 @@
 "doc-releases/, read from origin/main without touching the working tree.",
 "Each folder's own tree is archived, so a blobless clone fetches only the",
 "store's blobs. A converted store's propositions (documentation/propositions.py)",
-"come first, each held document as a hold. None if no store checkout found."
+"come first, each held document as a hold. None if no store checkout found.",
+"A folder git could not read is left out, and why is added to `unread`."
 ],[],[]],
 
 ["comment",[
@@ -186145,6 +186285,11 @@
 ["comment","the router failing must never block an edit",[],[]],
 
 ["docstring",[
+"The paths the `key` trailers of a message name after their arrows, one",
+"or several, set apart by a comma or a semicolon."
+],[],[]],
+
+["docstring",[
 "Each documentation file the pull request changes: fail on a wrong branch",
 "without the escape trailer; report a modified document with no approval",
 "trailer, which may still be approved by a doc release CI cannot read."
@@ -186156,11 +186301,15 @@
 "request's merge commit is skipped, since the pull request was checked."
 ],[],[]],
 
+["comment","A document moved with its words changed reads R and how much is the same.",[],[]],
+
 ["docstring",[
 "Detached, so a session start does not wait on it, and at most once per",
 "FETCH_EVERY seconds, since a cloud session resumes on every wake. It can",
 "collide with the session's own fetch on the shallow file or a ref lock; that",
-"fetch then fails once, and the next one succeeds."
+"fetch then fails once, and the next one succeeds. The mark is put as it",
+"starts, so two starts do not fetch at once, and put back to ask again after",
+"FETCH_AGAIN where the fetch failed."
 ],[],[]],
 
 ["comment",[
@@ -186552,7 +186701,15 @@
 
 ["docstring","The message a session sends itself, under the id `stamp`.",[],[]],
 
-["docstring","Whether a submitted prompt is one the owner typed, not a wake.",[],[]],
+["docstring",[
+"session-detail-caption.py, loaded once: its clock, its standing(), and",
+"its list of the openings that are not the owner's."
+],[],[]],
+
+["docstring",[
+"Whether a submitted prompt is one the owner typed, not a wake, an outside",
+"event or another session's message."
+],[],[]],
 
 ["docstring",[
 "Whether an environment is a cloud session's, the one kind that has a",
@@ -187184,17 +187341,19 @@
 "by proposition, whatever grouping the browser last used, so its heads are the",
 "count. Both are read from the archive's last fetched origin/main, never its",
 "working tree, which is as old as its last pull; heard() below fetches it in the",
-"background. Without the archive there is neither.",
+"background. Without the archive there is neither. Where git could not answer in",
+"time, the mark reads 🗳️? in place of a number, and 🎫? for a program, since a",
+"mark left off says that nothing waits.",
 "",
 "THE PROGRAM SESSION. A program's standing session, the one whose cloud id a",
-"program declaration in web-tools' .web-tools.json names as its `session`,",
+"program declaration in the archive's .web-tools.json names as its `session`,",
 "closes on that program's emoji, linking that program's page rather than the",
 "Sessions program's; the line carries no program name. The cloud id is",
 "CLAUDE_CODE_REMOTE_SESSION_ID, as `cse_<id>`, matched against a declared",
 "`session_<id>` by the part after the first underscore; it is the id a claude.ai",
 "link carries, which a /clear does not change. The declarations are read from",
-"the plugin marketplace's clone of web-tools, which tracks main, so a declaration",
-"reaches every session without a pull; WEB_TOOLS_PROGRAMS names another file, for",
+"the archive, by the copy standing-sessions.py last saved there from GitHub's",
+"main, else by the checkout's own file; WEB_TOOLS_PROGRAMS names another file, for",
 "the tests. standing() below is the lookup, and idle-prod.py loads it to arm no",
 "idle prod in such a session.",
 "",
@@ -187336,7 +187495,7 @@
 ],[],[]],
 
 ["docstring",[
-"Bring the owner-message count and the first message's time up to the",
+"Bring the owner-message count and the last message's time up to the",
 "transcript's last whole line, reading only what the state does not cover."
 ],[],[]],
 
@@ -187386,12 +187545,20 @@
 ["docstring","A key of a Markdown record's frontmatter, unquoted, or \"\".",[],[]],
 
 ["docstring",[
+"{name: text} from what `git cat-file --batch` printed for the names",
+"`want`, one that is not there left out; None where the output ends early."
+],[],[]],
+
+["docstring",[
 "What waits, as ([proposition numbers], [inquiry ids]), on the archive's",
 "fetched origin/main: for `role` where one is given, its open inquiries too",
 "where it is a `program`, else for the session `short`. One git grep names",
 "the files that hold the role or the session, and one cat-file reads those",
-"alone. ([], []) where git cannot answer."
+"alone. ([], []) where the archive has no origin/main, and None where git",
+"could not answer, which is no count of nothing."
 ],[],[]],
+
+["comment","1 is that no file has it",[],[]],
 
 ["comment","the view leaves out a record it cannot read, too",[],[]],
 
@@ -187410,13 +187577,20 @@
 ],[],[]],
 
 ["docstring",[
-"One line naming this session's calls or doc-releases that gained an answer,",
-"decision, or comment since the last prompt, or \"\"."
+"One line naming this session's calls or propositions that gained an answer,",
+"decision, or comment since the last prompt, or \"\". What a session wrote",
+"itself is no news to it. A call or proposition met for the first time counts",
+"what came after the last prompt, so one filed and answered in between is",
+"named, and the old decisions on a proposition joined late are not. Where git",
+"could not read them all, nothing is said or saved, and the next prompt asks",
+"again from the same place."
 ],[],[]],
 
 ["comment","A doc hold lies in doc-holds/ or doc-releases/; doc-holds/ wins on a shared id.",[],[]],
 
 ["comment","The propositions holding this session's documents, by number.",[],[]],
+
+["docstring","[(when it was written, whether another than this session wrote it)]",[],[]],
 
 ["docstring","The branch page of the current checkout, or \"\" when none can be named.",[],[]],
 
@@ -188115,9 +188289,13 @@
 ["skills/in-flight/in-flight.py",[
 ["comment","A claim's mark in the report: a tracker task's ticket, an inquiry's compass.",[],[]],
 
+["docstring","A git command whose answer the report rests on failed; why, in git's words.",[],[]],
+
+["docstring","Run a git command, returning stdout, and raise Unread where it fails.",[],[]],
+
 ["docstring",[
-"Run a git command, returning stdout. Failure yields '' rather than raising:",
-"every call site here treats absence as a legitimate answer."
+"Run a git command, returning stdout. Failure yields '' rather than raising,",
+"for the calls that treat absence as a legitimate answer; must() is the other."
 ],[],[]],
 
 ["docstring","True when the command succeeds. For existence probes.",[],[]],
@@ -188154,6 +188332,13 @@
 "stale refs is a reading of the past, so the age is part of the finding."
 ],[],[]],
 
+["comment","A fetch that failed leaves the file empty, with the time it failed.",[],[]],
+
+["docstring",[
+"The branches this clone fetches where it does not fetch every one, else",
+"[]: in a clone of main alone, no other branch is there to be found."
+],[],[]],
+
 ["docstring",[
 "Every remote branch, sorted into landed / unrelated / unknown / live.",
 "",
@@ -188170,17 +188355,10 @@
 "forced the distinction. Reporting the ambiguous case as `unrelated` states",
 "a conclusion the object store cannot support.",
 "",
-"Ordered so the expensive per-branch calls run over the smallest set that",
-"still needs them. `--merged` settles the landed group in one invocation;",
-"merge-base then runs only over the remainder, and the ahead-count only over",
-"what survives that. The merge-base probes run on a thread pool because they",
-"are independent and spend their time in a subprocess, not in Python.",
-"",
-"The remainder is probed one branch at a time on purpose. Deciding it in bulk",
-"with `for-each-ref --contains <roots>` is tempting and wrong: a base branch",
-"with several root commits (this repo has three) makes that filter",
-"misclassify, and it was measured dropping a genuinely related branch. An",
-"exact answer over a few hundred refs is worth more than a fast wrong one."
+"One for-each-ref gives every branch's commits ahead of and behind the base.",
+"A branch behind by every commit the base has shares none with it, which is",
+"the case of no merge-base. Git before 2.41 has no such field, so there each",
+"branch is asked by itself, for the same two numbers."
 ],[],[]],
 
 ["comment",[
@@ -188283,6 +188461,8 @@
 "and a claim must not be retired on an answer the clone cannot give."
 ],[],[]],
 
+["comment","A file whose change is on base already is no longer worked on there.",[],[]],
+
 ["comment",[
 "The commit trailer is preferred: it is attached to the work and",
 "survives the PR being merged or closed. The PR body is the fallback."
@@ -188306,6 +188486,11 @@
 ["comment",[
 "A PR-sourced link describes the PR's author, which need not be the author",
 "of the branch's latest commits. Mark it rather than implying equivalence."
+],[],[]],
+
+["docstring",[
+"What the scan did not see, one line each: where there is any, that no",
+"live branch was found does not say that none is there."
 ],[],[]],
 
 ["comment","Claims first: the declared answer, and the one that decays.",[],[]],
@@ -188356,6 +188541,7 @@
 "  goal       no \"Goal:\" in the text above the first section",
 "  next       the last Progress log entry has no \"Next:\"",
 "  stale      the last Progress log entry is older than --days (default 3)",
+"  date       a log entry's date is no day of the calendar",
 "  heading    a section heading outside the skill's list, or out of its order",
 "  pr         a Landing line whose stated state for a web-tools PR (open,",
 "             draft, merged, closed) disagrees with GitHub",
@@ -188366,7 +188552,8 @@
 "  call       an open user call whose inquiry_record names this record, in",
 "             user-calls/ beside inquiries/, that its Decisions section does not",
 "             list by id",
-"--offline skips the pr and branch checks. After the open records, `state`",
+"--offline skips the pr and branch checks. Where GitHub cannot be read, `state`",
+"says so, with the reason, and goes on without them. After the open records, `state`",
 "lists each draft record with its program and the date and age of its last log",
 "entry, then each seed, an idea logged before it is a question for an inquiry,",
 "with the same two. A seed is checked for nothing and names no next step, so",
@@ -188377,8 +188564,11 @@
 "as `session_<id>`, `cse_<id>` or the bare `<id>`, and prints one line per draft",
 "record whose program's standing session is that session, then one per open",
 "record whose current Next: names it: by id, or as \"the <Program> standing",
-"session\" for the program whose `session` it is. The inquiry-pending SessionStart",
-"hook prints the same set. Exit status is 0 whatever it finds.",
+"session\" for the program whose `session` it is. A named role, an entry of that",
+"file's `standing` list, is named by a step that opens with its label or name,",
+"accents aside. The inquiry-pending SessionStart hook prints the same set. Exit",
+"status is 0 whatever it finds, and 2 where there is no folder of records to",
+"look in.",
 "",
 "Every command reads the working tree, so a record being edited is read as it",
 "stands. A long-lived session's checkout can be days behind, and its records",
@@ -188390,6 +188580,8 @@
 ],["skills/inquiries/SKILL.md"],[]],
 
 ["comment","seconds main_records() may take in all; the hooks that call it are stopped at 5",[],[]],
+
+["comment","seconds one question to GitHub may take",[],[]],
 
 ["comment","of those, the seconds the fetch leaves for reading the records",[],[]],
 
@@ -188412,6 +188604,18 @@
 ],[],[]],
 
 ["docstring",[
+"A front matter value: without the quotes around it or a comment after it,",
+"and with a # that is part of a word or of a quoted text."
+],[],[]],
+
+["docstring",[
+"(the date a log entry opens with, as written; that day, or None where it",
+"is none, as 2026-02-30 is), or (None, None) for an entry with no date."
+],[],[]],
+
+["comment","An entry runs on over the lines under it, and its Next: may be on any.",[],[]],
+
+["docstring",[
 "The open user calls in the checkout's user-calls/ folder that name an",
 "inquiry record, as {record id: [call id, ...]}."
 ],[],[]],
@@ -188428,6 +188632,13 @@
 ["comment","One commit for both reads, as a fetch may still be moving the ref.",[],[]],
 
 ["docstring","PR numbers a text names in mehrlander/web-tools, by link or as #n, web-tools#n, PR n.",[],[]],
+
+["docstring","GitHub could not be read; why.",[],[]],
+
+["docstring",[
+"What GitHub has at `path`, or None where it says there is nothing. Any",
+"other failure raises NoAnswer: a branch nobody could look up is not gone."
+],[],[]],
 
 ["docstring",[
 "(PR number, stated state) for each web-tools PR a Landing line states a",
@@ -188452,6 +188663,14 @@
 
 ["docstring","The record's current Next: text, following \"unchanged\" back to the step it repeats.",[],[]],
 
+["docstring","Text without its accents, as names are compared here.",[],[]],
+
+["docstring",[
+"The declared program or role a step opens with, by its label or name, as",
+"in \"Fénéon cuts it\" and \"the DRS budget standing session\", or None. Before",
+"\"standing session\" or \"worker\" in any case; by itself with a capital."
+],[],[]],
+
 ["docstring","[(actor, step)] for each step a Next: text names, the actor read from the step's start.",[],[]],
 
 ["docstring","{actor: [(record id, step)]} for open records, one row per step their Next: names.",[],[]],
@@ -188459,7 +188678,8 @@
 ["comment","skills/hooks/standing-sessions.py, THE SAVED DECLARATIONS",[],[]],
 
 ["docstring",[
-"The first available program declarations, or [] where none can be read.",
+"The first available program declarations, or [] where none can be read,",
+"then the named roles of the same file's `standing` list, each marked `role`.",
 "WEB_TOOLS_PROGRAMS is authoritative; otherwise prefer the canonical private",
 "store, with record-root, public and plugin copies as legacy fallbacks. Beside",
 "each, the copy standing-sessions.py saved from GitHub's main comes first: the",
@@ -188472,11 +188692,12 @@
 "the current standing session with its older declaration."
 ],[],[]],
 
-["docstring","The name of the program whose standing session is this session, or None.",[],[]],
+["docstring","The programs and roles whose standing session is this session.",[],[]],
 
 ["docstring",[
 "Whether a Next: text names the session: by id (session_, cse_, or a claude.ai/code",
-"link), or as \"the <Program> standing session\" where the program is the session's."
+"link), as \"the <Program> standing session\" where the program is the session's, or",
+"in a step that opens with the role it holds."
 ],[],[]],
 
 ["docstring","Open records whose current Next: names the session, with each record's Goal and Next.",[],[]],
@@ -189213,6 +189434,7 @@
 "",
 "    user-call.py add < call.json [--store D]              write (validates, stamps)",
 "          [--replaces ID[,ID]]                            and close those open calls as Replaced, in one commit",
+"          [--keep-answers]                                a call filed again that was answered: the answers still hold",
 "    user-call.py close <id> <answer> [note] [--by WHO] [--store D]",
 "                                                          mark it decided; closed.by is WHO, else this session",
 "    user-call.py answers <id> [--store D]                 what the owner answered, and notes on the call",
@@ -189242,7 +189464,7 @@
 "                                                          call id or a draft's path",
 "",
 "`add` refuses a documentation call: a documentation change is held as a",
-"doc release (skills/documentation/doc-release.py), which imports this script",
+"doc hold (skills/documentation/doc-hold.py), which imports this script",
 "for the edits, review, needs and matters functions below. `review` is the",
 "peeves critic's runs on a draft's document, in order; the contract's Review",
 "section states what a run and a trip hold. `review` refreshes the draft's edits",
@@ -189312,12 +189534,6 @@
 ],[],[]],
 
 ["comment","A file or folder at a ref, the form a chain names its design and theme in.",[],[]],
-
-["comment",[
-"The kind of a shipped change, and the detail each one carries: Keep a",
-"Changelog's verbs (Deprecated and Security dropped as unused here) plus",
-"`recorded`, for work that writes something down and alters no behaviour."
-],[],[]],
 
 ["comment","A peeves-critic run's verdict, and how the session answered each trip in it.",[],[]],
 
@@ -189435,6 +189651,8 @@
 "heads that section the same way."
 ],[],[]],
 
+["comment","A report that opens with the one word has stated its verdict too.",[],[]],
+
 ["docstring",[
 "`P<id> · E<n> · <where> · \"<quote>\" · <one clause>`, the critic's own",
 "form, or the same without the edit tag; None for any other line."
@@ -189488,8 +189706,9 @@
 ],[],[]],
 
 ["comment",[
-"Trips the critic wrote in some other shape read as no trips here, so",
-"a section naming peeves without saying None is not taken as a pass."
+"Trips the critic wrote in some other shape read as no trips here, and",
+"a report cut off after the heading has none to read, so a section",
+"that does not say None passes only on a stated PASS and no peeve."
 ],[],[]],
 
 ["docstring","A trip in a list's form, on the entry `entry`, or None.",[],[]],
@@ -189643,7 +189862,7 @@
 ],[],[]],
 
 ["docstring",[
-"Before `add` files a call: each trip's misquote mark settled against the",
+"Before doc-hold.py holds a draft: each trip's misquote mark settled against the",
 "text its run read, each run's spans mapped onto the call's edits, and the",
 "kept texts dropped. The last run's spans are the call's edits worked out",
 "from the same text, so they map by the text they replace. An earlier run's",
@@ -189704,6 +189923,49 @@
 ],[],[]],
 
 ["docstring",[
+"Whether the tree at `ref` holds `path`, asked of tree objects alone, so a",
+"clone without its file contents fetches none. Exits when git cannot say."
+],[],[]],
+
+["docstring",[
+"What `git <cmd>` prints of `path` at `ref`, by default the file itself,",
+"or None where the tree holds no such path. A read that failed for another",
+"reason exits with git's words: taken for an empty store, it would be",
+"reported as nothing waiting, or saved over what could not be read."
+],[],[]],
+
+["docstring",[
+"`{name: text}` for files directly in `folder` at `ref`, `{}` when the",
+"folder is absent. It archives the folder's own tree object, so only that",
+"folder's blobs are fetched on a partial clone."
+],[],[]],
+
+["docstring","`{name: (mode, type, sha)}` of one tree object, read without its blobs.",[],[]],
+
+["docstring",[
+"A new tree: `tree` with each `{path: blob_sha}` in `files` set, and each",
+"path whose blob is None removed (a folder left empty goes with it).",
+"It reads and writes tree objects only, along the paths it changes, so a",
+"`--filter=blob:none` clone fetches no blob (write-tree on a full index",
+"would check, and lazily fetch, every blob in the tree)."
+],[],[]],
+
+["docstring",[
+"The JSON in `text`, read from the file `name`; exits naming the file",
+"where it is not JSON, as after a merge that left its marks."
+],[],[]],
+
+["docstring",[
+"The records in `{name: text}`, to list; one that is not JSON is named on",
+"stderr and left out, so it hides no other."
+],[],[]],
+
+["comment",[
+"A push that lost to another writer's commit, which is worth building again.",
+"standing-pass.py has the same pattern; the last two are git's newer words."
+],[],[]],
+
+["docstring",[
 "The numbers of an inquiry record's questions, sorted: the numbered items at the",
 "left margin of its `## Questions` section."
 ],[],[]],
@@ -189740,7 +190002,12 @@
 "`titles` maps a record id to its title; `page(id)` is a call's page."
 ],[],[]],
 
-["docstring","The calls folder: `path` inside the checkout `repo`, read and written on origin/main.",[],[]],
+["docstring",[
+"The calls folder: `path` inside the checkout `repo`, read and written on",
+"origin/main. doc-hold.py's store extends it."
+],[],[]],
+
+["comment","what reads see; transact pins it to one commit",[],[]],
 
 ["comment","the folder may not exist before the first call",[],[]],
 
@@ -189750,6 +190017,11 @@
 "A linked worktree's siblings may be only other worktrees, so after the",
 "candidates above, also search its main checkout, found from the common",
 "git directory, with that checkout's children and its parent's children."
+],[],[]],
+
+["docstring",[
+"A file's text at `ref` by its path in the checkout, or None where",
+"there is none; exits when it could not be read (read_at)."
 ],[],[]],
 
 ["docstring",[
@@ -189764,9 +190036,14 @@
 ],[],[]],
 
 ["docstring",[
-"The files and removals that close call `cid` with `text`: the call",
-"and its answers move to CLOSED/, one commit with whatever else is",
-"written (write_many's `files` and `remove`)."
+"Every answer line on call `cid`: those moved to CLOSED/ with it, then",
+"those in the live folder, where one given just after a close lands."
+],[],[]],
+
+["docstring",[
+"The files that put call `cid`, reading `text`, and its answers in the",
+"live folder, or with `live` false in CLOSED/, and take them out of the",
+"other; None removes a file."
 ],[],[]],
 
 ["docstring","An inquiry record's text on main, from the store's own repo, or None.",[],[]],
@@ -189776,8 +190053,6 @@
 "Do not fall back to a public checkout or the working branch."
 ],[],[]],
 
-["comment","Beside the call: a closed call's answers moved with it.",[],[]],
-
 ["docstring",[
 "Every note on main in this checkout's notes store, the folder its",
 ".web-tools.json declares as \"notes\" (skills/notes/note.py reads it the same way)."
@@ -189786,16 +190061,28 @@
 ["docstring",[
 "Every live call on main whose id starts with prefix, as {id: text},",
 "from one archive; with suffix \".answers.jsonl\", every answers file",
-"instead. With closed, the closed calls in CLOSED/ too, which the",
-"archive reads only then."
+"instead. With closed, the closed calls in CLOSED/ too."
 ],[],[]],
 
-["docstring","Commit one file onto origin/main without touching the working tree.",[],[]],
+["docstring",[
+"Commit and push what `build()` returns, ({repo path: text, None to",
+"remove}, message, result), and return the result, without touching the",
+"working tree. Each attempt pins `ref` to one commit, builds from it and",
+"pushes onto it, so a push that another writer's commit came before is",
+"built again from what that writer wrote, and never put over it."
+],[],[]],
+
+["comment","Once more, for a connection that dropped; then git's reason.",[],[]],
 
 ["docstring",[
-"Commit {name: text} onto origin/main as one commit, without touching",
-"the working tree, taking the names in `remove` out in the same commit;",
-"the paths written, in order."
+"Commit `{repo path: text}` (None removes) onto `tip` and push it to",
+"main; what git answered to the push."
+],[],[]],
+
+["docstring",[
+"Exits, printing it, when call `cid` has an answer it did not have when",
+"this command first read it: the owner answered while it was being closed.",
+"`seen` holds what that first read found."
 ],[],[]],
 
 ["docstring",[
@@ -189861,6 +190148,14 @@
 "call's page (lib/alpineComponents/fab.js) is the owner's usual answer."
 ],[],[]],
 
+["comment","What each command takes: the words it cannot do without, and its flags.",[],[]],
+
+["docstring",[
+"Exits on a flag the command does not have, which was read as its next",
+"word (`close ID Take --note TEXT` stored the note \"--note\"), and on too few",
+"words. Text that only opens with two dashes is no flag."
+],[],[]],
+
 ["comment",[
 "A list call: the critic reads the call's entries as text, and an",
 "edit's span is its entry, by id."
@@ -189868,10 +190163,8 @@
 
 ["comment",[
 "A closed call filed again comes back to the live folder, its",
-"answers with it."
-],[],[]],
-
-["comment","Closing moves the call, and its answers, to closed/ (Store.closing).",[],[]]
+"answers with it. It is open again, whatever the JSON given says."
+],[],[]]
 ]],
 ["userscripts/lib/launcher.js",[
 ["header",[
