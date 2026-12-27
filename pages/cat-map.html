@@ -12,10 +12,10 @@
   the question, a grid of the two characteristics that decide the word with
   the estate's own files in each cell, the words that add to it, the names it
   changes, and the calls left open. The answers and how they were reached are
-  in research/category-mapping/README.md.
+  in pages/cat-map/README.md.
 
   Address: #src=<path on this host>, #gh=owner/repo[@ref]:path or
-  #gz=<gzipped JSON>; with none, research/category-mapping/collections.json.
+  #gz=<gzipped JSON>; with none, cat-map/collections.json beside this page.
   poster=1 drops the header and the reasons, for rendering to an image:
     npm run shot -- pages/cat-map.html --hash 'src=../<answer>.json&poster=1' \
       --width 720 --scale 2 --full --out poster.png
@@ -27,15 +27,20 @@ if (/(^|[#&])poster=1(&|$)/.test(location.hash)) document.documentElement.setAtt
 </script>
 <script type="module">
   const q = new URLSearchParams(location.search);
-  const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-  if (ref) {
-    if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
-    const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
-    if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
-    const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
-    try { await import(url); } finally { URL.revokeObjectURL(url); }
-  } else {
-    await import('../dist/web-tools.js');
+  const ref = q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean) || q.get('use');
+  try {
+    if (ref) {
+      if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
+      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
+      if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
+      const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
+      try { await import(url); } finally { URL.revokeObjectURL(url); }
+    } else {
+      await import('../dist/web-tools.js');
+    }
+  } catch (e) {
+    document.body.textContent = 'This page could not start: ' + (e?.message || e);
+    throw e;
   }
   try { await gh.load('kits/gz-payload.js'); } finally { window.__depsDone(); }
 </script>
@@ -48,11 +53,20 @@ document.addEventListener('alpine:init', () => {
   const ANSWERS = [['Collections', DIR + 'collections.json'], ['Timing', DIR + 'timing.json']];
 
   Alpine.data('catMap', () => ({
-    A: null, err: '', src: '', answers: ANSWERS, poster: param('poster') === '1',
+    A: null, err: '', src: '', answers: ANSWERS, poster: false, asked: 0,
 
     async init() {
       await window.__depsReady;
-      try { this.A = await this.read(); } catch (e) { this.err = e.message; }
+      // Another answer in the address, which a link or a pill puts there, loads nothing by itself.
+      addEventListener('hashchange', () => this.load('tap'));
+      await this.load('arrival');
+    },
+    async load(cause) {
+      const mine = ++this.asked;
+      Object.assign(this, { A: null, err: '', src: '', on: null, poster: param('poster') === '1' });
+      let A = null, err = '';
+      try { A = await window.GH.job('Category map: the answer', cause, () => this.read()); } catch (e) { err = e.message; }
+      if (mine === this.asked) Object.assign(this, { A, err });
     },
     async read() {
       const gz = param('gz'), spec = param('gh');
@@ -70,7 +84,7 @@ document.addEventListener('alpine:init', () => {
       if (!res.ok) throw new Error(`No answer at ${this.src}. Address one with #src=path, #gh=owner/repo@ref:path or #gz=…`);
       return res.json();
     },
-    show(src) { location.hash = 'src=' + src; location.reload(); },
+    show(src) { location.hash = 'src=' + src; },
     names(things) { const n = things || []; return n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n.at(-1) : n[0] || ''; },
     // The rename an example is waiting for, if any, and the example or rename being pointed at.
     fix(e) { return (this.A.renames || []).find(n => (n.things || []).includes(e)); },

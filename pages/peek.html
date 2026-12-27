@@ -17,9 +17,20 @@
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 <script type="module">
-  await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+  try { await import('https://mehrlander.github.io/web-tools/lib/entry.js'); }
+  catch (e) {
+    if (!window.ghAuth) document.body.textContent = 'Web Tools did not load. ' + (e?.message || e);
+    throw e;
+  }
   await gh.load('kits/peek.js');
-  window.armPeek = () => window.Peek.enabled ? window.Peek.disable() : window.Peek.enable();
+  // Escape and the floor end Peek too, so the button says Arm again from onOff.
+  const arm = document.getElementById('arm'), says = (on) => { arm.textContent = on ? 'Disarm' : 'Arm'; };
+  arm.onclick = () => {
+    if (window.Peek.enabled) return window.Peek.disable();
+    window.Peek.enable({ onOff: () => says(false) });
+    says(true);
+  };
+  arm.disabled = false;
   ghAuth.bootDone();   // no Alpine here to say the page has started
 </script>
 </head>
@@ -30,7 +41,7 @@
     <i class="ph ph-crosshair text-2xl text-primary"></i>
     <h1 class="text-lg font-bold">Peek</h1>
     <span class="text-sm opacity-60">tap · tap again for the parent</span>
-    <button onclick="armPeek()" class="btn btn-primary btn-sm ml-auto">Arm</button>
+    <button id="arm" disabled class="btn btn-primary btn-sm ml-auto">Arm</button>
   </div>
 </header>
 
