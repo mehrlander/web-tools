@@ -36,3 +36,28 @@ test('a deck of one shows no count', () => {
   assert.ok(count().classList.contains('hidden'));
   d.drop();
 });
+
+test('the pager is dots where they fit the footer and a bar where they do not, measured again as it changes width', () => {
+  let width = 238;
+  const seen = [], saved = Object.getOwnPropertyDescriptor(window.Element.prototype, 'clientWidth'), RO = window.ResizeObserver;
+  window.ResizeObserver = class { constructor(cb) { this.cb = cb; seen.push(this); } observe() {} disconnect() {} };
+  Object.defineProperty(window.Element.prototype, 'clientWidth', { configurable: true, get() { return this.classList.contains('min-w-0') ? width : 0; } });
+  const shows = (d) => { const f = [...d.deck.track.closest('.sd-overlay').querySelectorAll('[data-deck-dots]')][0];
+    return f && !f.classList.contains('hidden') ? 'dots' : 'bar'; };
+  const deck = (n, group) => sd.open({ count: n, index: (i) => ({ title: String(i), group: group && String(i >> 2) }), render: () => {} });
+  try {
+    for (const [n, group, want] of [[16, false, 'dots'], [16, true, 'bar'], [17, false, 'bar'], [24, false, 'bar'], [35, false, 'bar']]) {
+      const d = deck(n, group);
+      assert.equal(shows(d), want, n + (group ? ' in groups' : ''));
+      d.drop();
+    }
+    const d = deck(24, true);
+    width = 700;
+    seen.forEach((o) => o.cb([{ target: d.deck.track }]));
+    assert.equal(shows(d), 'dots', 'a wider footer has room');
+    d.drop();
+  } finally {
+    window.ResizeObserver = RO;
+    if (saved) Object.defineProperty(window.Element.prototype, 'clientWidth', saved);
+  }
+});

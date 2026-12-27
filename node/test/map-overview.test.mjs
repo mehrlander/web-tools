@@ -155,6 +155,11 @@ test('a tile of the tree says how its tab meets a diagram, opens the tab, and br
   await tap('estate', /^\S+ No diagram .*Open \S+$/);
   tile('group:docs').click();
   assert.deepEqual(went, ['kits', 'context documents']);
+  // Under a finger a head opens the tip its tiles open.
+  const media = window.matchMedia;
+  window.matchMedia = () => ({ matches: true });
+  try { await tap('group:docs', /Open \S+$/); } finally { window.matchMedia = media; }
+  assert.equal(went.length, 2);
   // A view outside the Map has a tile too, so the tiles add to the gallery.
   const others = m.part.diagramsTree.tree.children.at(-1);
   assert.equal(others.title + ': ' + others.children.map((l) => l.key + ' ' + l.count).join(), 'Other views: view:sessions 1');

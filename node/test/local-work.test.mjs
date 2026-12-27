@@ -116,6 +116,9 @@ test('a loaded observation mounts checkout rows and survives a failed refresh', 
   const host = browser.document.getElementById('local'), data = Alpine.$data(host);
   assert.equal(host.querySelectorAll('article').length, 1);
   assert.equal(data.stateOf(data.visible[0]).key, 'changes', 'working-file changes set the row\'s state');
+  const name = host.querySelector('a.link');
+  assert.equal(name.getAttribute('aria-label'), 'fixture/project');
+  assert.deepEqual([...name.children].map((s) => [s.textContent, s.className]), [['fixture/', 'max-sm:hidden'], ['project', '']], 'a phone drops the owner, not the name');
   assert.ok(host.querySelector('[role=img][aria-label=Changes]'), 'the row draws its state glyph');
   assert.equal(host.querySelector('[data-part=changes]').textContent, '1 uncommitted change', 'only the counts that are not zero are said');
   assert.doesNotMatch(host.textContent, /Committed content/, 'a checkout that is as it should be is not described');
