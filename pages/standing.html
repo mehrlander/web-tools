@@ -99,7 +99,7 @@
 
   <div x-show="err" role="alert" class="m-4 alert alert-warning text-base">
     <span x-text="err"></span>
-    <a x-show="noToken" class="link" href="https://mehrlander.github.io/web-tools/app/?view=here">Save a token</a>
+    <a x-show="noToken" class="link whitespace-nowrap" href="https://mehrlander.github.io/web-tools/app/?view=here">Save a token</a>
     <button x-show="!noToken" class="btn btn-sm" @click="load(true)">Read again</button>
   </div>
   <div x-show="left && !busy" role="alert" class="m-4 alert alert-warning text-base">

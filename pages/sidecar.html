@@ -306,7 +306,7 @@
   <main class="overflow-y-auto p-4 space-y-5">
     <div x-show="noToken" role="alert" class="alert alert-warning text-base">
       <span>The session store is private; this browser has no GitHub token saved.</span>
-      <a class="link" href="https://mehrlander.github.io/web-tools/app/?view=here">Save a token</a>
+      <a class="link whitespace-nowrap" href="https://mehrlander.github.io/web-tools/app/?view=here">Save a token</a>
     </div>
     <div x-show="left && !busy" role="alert" class="alert alert-warning text-base">
       <span x-text="left?.text" :data-title-tip="left?.tip"></span>
