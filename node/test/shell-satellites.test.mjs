@@ -152,7 +152,6 @@ test('the cache\'s repo names reach the shell with its configs', async () => {
   made.win.GH = fakeGH({ files: { 'state/configs.json': cache } }).GH;
   made.shell.hasToken = () => true;
   made.shell.enrichSidebarPrivacy = async () => {};
-  made.shell.loadRail = () => {};
   await made.shell.loadEstateSidebar();
   assert.deepEqual(plain(made.shell.accountRepoNames), [WA, 'me/budget-wa-tables']);
   assert.equal(made.shell.satelliteParent('me/budget-wa-tables')?.host, WA, 'a satellite with no config is found by name');
