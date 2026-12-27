@@ -15111,6 +15111,10 @@ window.copy.text = (text) => {\n\
   const HUB = 'mehrlander/web-tools', SITE = 'https://mehrlander.github.io/web-tools/';\n\
   const running = () => { const at = window.GH?.refFor?.(HUB); return at && at !== 'main' ? at : ''; };\n\
   const page = (name, tail = '') => SITE + 'pages/' + (running() ? 'toss-render.html#gh=' + HUB + '@' + running() + ':pages/' : '') + name + tail;\n\
+  // The page itself, for a control that opens it on its own: a form page opened\n\
+  // without the mark goes to the app (kits/page-forward.js). The renderer frames\n\
+  // the page, so a preview's link needs none.\n\
+  const ownPage = (name, tail = '') => page(name + (running() ? '' : '?standalone=1'), tail);\n\
   // A page of any repository, drawn by toss-render, which reads it with the saved token:\n\
   // from this site as it is served, for the app to frame or link to.\n\
   const toss = (addr, query = '') => '../pages/toss-render.html#gh=' + fmt(addr) + (query ? '?' + query.replace(/^\\?/, '') : '');\n\
@@ -15137,7 +15141,7 @@ window.copy.text = (text) => {\n\
   // A repo-relative path: no scheme, drive, query or climb.\n\
   const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
 \n\
-  window.RepoAddress = { page, app, toss, from, declared, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
+  window.RepoAddress = { page, ownPage, app, toss, from, declared, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/doc-kinds.js": "// What kind of document a path names, in one place.\n\

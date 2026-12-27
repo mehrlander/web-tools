@@ -63,7 +63,7 @@ test('Matters.page names the app address, standalone the page; one and some read
   for (const f of ['lib/kits/matters.js', 'lib/kits/doc-releases.js']) new Function('window', readFileSync(path.join(repoRoot, f), 'utf8'))(win);
   const M = win.Matters, R = win.DocReleases;
   assert.equal(M.page({ id: 'm1' }), 'https://mehrlander.github.io/web-tools/app/?view=inquiries&floor=matters&floor.matter=m1');
-  assert.equal(M.standalone({ id: 'm1' }), 'https://mehrlander.github.io/web-tools/pages/matter.html#id=m1');
+  assert.equal(M.standalone({ id: 'm1' }), 'https://mehrlander.github.io/web-tools/pages/matter.html?standalone=1#id=m1');
   const m = await M.one('m1', { token: 't' });
   assert.equal(m?.title, 'One');
   assert.deepEqual(reads.splice(0), ['matters/m1.json'], 'its own file and no other');
