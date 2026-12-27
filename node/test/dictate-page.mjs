@@ -1074,7 +1074,7 @@ try {
     await page.evaluate(() => {
       const b = document.querySelector('button:has(i.ph-backspace)');
       if (!b) return false;
-      const shift = [...document.querySelectorAll('button')].find(x => /^(·!¶|abc)$/.test(x.textContent.trim()));
+      const shift = document.querySelector('button[aria-label="The other three marks"]');
       if (!shift || b.parentElement !== shift.parentElement) return false;
       const kids = [...b.parentElement.children];
       const rule = kids.find(e => e.tagName === 'DIV' && e.className.includes('w-px'));
