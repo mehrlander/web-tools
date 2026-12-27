@@ -74,6 +74,8 @@ test('propositions.py and the kit accept a valid record and refuse each fault wi
   fine.forEach((_, i) => assert.deepEqual(py[i], []));
   bad.forEach(([name, , rx], i) => assert.match(py[i + fine.length].join('; '), rx, name));
   assert.match(pyErrors([{ ...GOOD, documents: [{ ...GOOD.documents[0], edits: [{ from: 'x', to: 'x' }] }] }])[0].join(), /changes nothing/, 'and Python checks the wording');
+  assert.match(pyErrors([{ ...GOOD, documents: [{ ...GOOD.documents[0], edits: 5 }] }])[0].join(), /documents\[1\]\.edits is a list of edits/);
+  for (const [i, errs] of pyErrors([[5], 5, { proposition: 2 }].map((needs) => ({ ...GOOD, needs }))).entries()) assert.match(errs.join(), /needs is a list/, 'needs ' + i);
 });
 
 // The old store the converter and the commands start from. guide is split
