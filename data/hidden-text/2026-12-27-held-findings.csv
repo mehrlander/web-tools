@@ -1,0 +1,29 @@
+finding,view,width,kind,tree,result
+budget-drs-view-data-lineage#2,budget-drs-view-data-lineage,phone,off,before-repairs,flagged
+budget-drs-view-data-lineage#6,budget-drs-view-data-lineage,desk,cut,before-repairs,rest elsewhere
+budget-drs-view-data-schema#6,budget-drs-view-data-schema,desk,cut,before-repairs,flagged
+budget-drs-view-data-sources#3,budget-drs-view-data-sources,desk,off,before-repairs,flagged
+budget-drs-view-data-sources#11,budget-drs-view-data-sources,phone,off,before-repairs,flagged
+budget-drs-view-law-sessions#7,budget-drs-view-law-sessions,desk,cut,before-repairs,flagged
+budget-drs-view-submittal-general#7,budget-drs-view-submittal-general,phone,covered,before-repairs,missed
+budget-drs-view-submittal-overview#11,budget-drs-view-submittal-overview,phone,off,before-repairs,flagged
+budget-drs-view-allotments-core-gates#3,budget-drs-view-allotments-core-gates,phone,off,before-repairs,flagged
+web-tools-map-lenovo#9,web-tools-map-lenovo,desk,cut,before-repairs,rest elsewhere
+web-tools-map-names#6,web-tools-map-names,phone,cut,before-repairs,rest elsewhere
+web-tools-view-branches-table#7,web-tools-view-branches-table,phone,off,before-repairs,flagged
+web-tools-view-branches-table#8,web-tools-view-branches-table,phone,off,before-repairs,flagged
+web-tools-view-config#10,web-tools-view-config,desk,cut,before-repairs,rest elsewhere
+web-tools-view-program-measures#2,web-tools-view-program-measures,phone,over,before-repairs,not showing
+web-tools-view-sessions-repos#6,web-tools-view-sessions-repos,desk,over,before-repairs,missed
+f8.10,web-tools-pages-annotate-html,desk,covered,main,missed
+f8.14,web-tools-pages-audit-render-html,phone,cut,main,rest elsewhere
+f12.0,web-tools-pages-news-news-html,desk,covered,main,missed
+f13.20,web-tools-pages-shortcuts-html,phone,covered,main,flagged
+f18.3,web-tools-view-public,phone,off,main,flagged
+f18.4,web-tools-view-public,desk,cut,main,rest elsewhere
+f18.19,web-tools-view-research,phone,cut,main,flagged
+f18.20,web-tools-view-research,phone,cut,main,rest elsewhere
+f18.21,web-tools-view-research,phone,cut,main,rest elsewhere
+f18.22,web-tools-view-research,phone,off,main,flagged
+f18.24,web-tools-view-research,phone,off,main,not showing
+f20.10,web-tools-view-token-usage,phone,off,main,not showing

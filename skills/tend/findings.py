@@ -15,6 +15,7 @@ Usage:
 """
 
 import argparse
+import collections
 import json
 import os
 import re
@@ -26,7 +27,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import note  # noqa: E402  (skills/notes/note.py, the store's one writer)
 
 KINDS = ("answer", "unreached", "overlap", "superseded")
-LEGACY_KINDS = ("settled",)          # the first records' word for superseded
 FIELDS = ("kind", "subjects", "why", "next", "choice", "evidence")
 CLOSED = {"settled", "resolved"}
 DONE_STATES = {"merged", "clean"}  # 🟣 and ⚫; ⚪ (standby) claims no finished work
@@ -124,15 +124,17 @@ def validate(f):
     return errs
 
 
-def add(repo, store, f, author):
-    errs = validate(f)
-    if errs:
-        raise SystemExit("findings.py: " + f.get("title", "?") + "\n  " + "\n  ".join(errs))
-    body = {k: f[k] for k in FIELDS if f.get(k) not in (None, "", [])}
-    n = {"id": note.new_id(), "at": now(), "author": author, "about": f["subjects"][0],
-         "text": f["title"].strip(), "finding": body}
-    note.append(repo, store, n)
-    return n["id"]
+def add(repo, store, fs, author):
+    """Write the findings in one save, once every one of them is sound: a note is
+    never deleted, so a list half written would be written twice by its mend."""
+    wrong = [f.get("title", "?") + "\n  " + "\n  ".join(errs) for f in fs if (errs := validate(f))]
+    if wrong:
+        raise SystemExit("findings.py: " + "\n".join(wrong))
+    ns = [{"id": note.new_id(), "at": now(), "author": author, "about": f["subjects"][0], "text": f["title"].strip(),
+           "finding": {k: f[k] for k in FIELDS if f.get(k) not in (None, "", [])}} for f in fs]
+    if ns:
+        note.append(repo, store, *ns)
+    return [n["id"] for n in ns]
 
 
 def update(repo, store, fid, u, author):
@@ -209,30 +211,37 @@ def checkouts(store_repo):
     return out
 
 
-_activity, _fetched = {}, set()
+_fetched = {}
+
+
+def state(store_repo, name):
+    """A file the crawl keeps in the store's state/ folder, or None where main has
+    none or it does not parse."""
+    text = note.main_of(store_repo, "findings.py").read(f"state/{name}")
+    try:
+        return None if text is None else json.loads(text)
+    except ValueError:
+        return None
 
 
 def activity(store_repo):
-    """The crawl's cache, owner/repo -> its entry, read once from the store."""
-    if store_repo not in _activity:
-        r = note.git(store_repo, "show", "origin/main:state/activity.json", check=False)
-        try:
-            _activity[store_repo] = (json.loads(r.stdout).get("repos") or {}) if r.returncode == 0 else {}
-        except ValueError:
-            _activity[store_repo] = {}
-    return _activity[store_repo]
+    """The crawl's cache, owner/repo -> its entry; None where it cannot be read."""
+    held = state(store_repo, "activity.json")
+    return None if held is None else held.get("repos") or {}
 
 
 def fetch(co, at):
+    """Fetch a ref once a run; whether it came."""
     if (co, at) not in _fetched:
-        note.git(co, "fetch", "-q", "origin", at, check=False)
-        _fetched.add((co, at))
+        _fetched[(co, at)] = note.git(co, "fetch", "-q", "origin", at, check=False).returncode == 0
+    return _fetched[(co, at)]
 
 
 # ── Candidates: the mechanical half ──────────────────────────────────────────
 def candidates(store_repo):
-    act = json.loads(note.git(store_repo, "show", "origin/main:state/activity.json").stdout).get("repos") or {}
-    ses = json.loads(note.git(store_repo, "show", "origin/main:state/sessions.json").stdout)
+    act, ses = activity(store_repo), state(store_repo, "sessions.json")
+    if act is None or ses is None:
+        raise SystemExit("findings.py: state/activity.json or state/sessions.json could not be read from the store's main")
     rows = ses if isinstance(ses, list) else ses.get("rows") or []
     t = datetime.now(timezone.utc)
     age = lambda s: (t - datetime.fromisoformat(s.replace("Z", "+00:00"))).days if s else None
@@ -292,28 +301,36 @@ def candidates(store_repo):
     return out, act
 
 
+SHALLOW = "files in shallow clones"
+
+
 def subject_moved(s, since, act, local):
-    """When subject `s` last changed after `since`, else ''. A pull request by
-    its update time and a branch by its last commit, from the crawl's cache; a
-    file, a user call or a session record by the last commit touching it, from
-    a checkout beside the store. Anything else, or out of reach, reads ''. None
-    means a shallow checkout cannot tell: its oldest commit seems to touch
-    every file."""
+    """(when subject `s` last changed after `since` or "", why that could not be
+    told or ""). A pull request by its update time and a branch by its last
+    commit, from the crawl's cache; a file, a user call or a session record by
+    the last commit touching it, from a checkout beside the store. A shallow
+    checkout cannot tell: its oldest commit seems to touch every file."""
     kind, repo, at, path = parse_ref(s)
-    e, t = act.get(repo) or {}, ""
+    e, t, why = (act or {}).get(repo) or {}, "", ""
     if kind == "pr":
         p = next((p for p in (e.get("openPRs") or []) + (e.get("branchPRs") or []) if p.get("number") == at), None)
-        t = (p or {}).get("updatedAt", "")
+        t, why = (p or {}).get("updatedAt", ""), "" if p else "pull requests the crawl's list does not hold"
     elif kind == "branch":
         b = next((b for b in (e.get("scan") or {}).get("branches") or [] if b.get("name") == at), None)
-        t = (b or {}).get("date", "")
-    elif kind == "path" and local.get(repo):
-        if note.git(local[repo], "rev-parse", "--is-shallow-repository", check=False).stdout.strip() == "true":
-            return None
-        fetch(local[repo], at)
-        t = note.git(local[repo], "log", "-1", "--format=%cI", f"--since={since}", f"origin/{at}", "--", path,
-                     check=False).stdout.strip()
-    return t if t and stamp(t) > stamp(since) else ""
+        t, why = (b or {}).get("date", ""), "" if b else "branches the last scan does not hold"
+    elif kind != "path":
+        why = "subjects of another kind"
+    elif not local.get(repo):
+        why = "files with no checkout here"
+    elif note.git(local[repo], "rev-parse", "--is-shallow-repository", check=False).stdout.strip() == "true":
+        why = SHALLOW
+    else:
+        came = fetch(local[repo], at)
+        log = note.git(local[repo], "log", "-1", "--format=%cI", f"--since={since}", f"origin/{at}", "--", path, check=False)
+        t = log.stdout.strip()
+        if not came or log.returncode:
+            why = "files whose branch could not be fetched"
+    return (t, "") if t and stamp(t) > stamp(since) else ("", why)
 
 
 def main(argv):
@@ -343,7 +360,7 @@ def main(argv):
                 hit = [s for s in mine if s in f["subjects"]]
                 if hit:
                     x["covered"] = f["id"]
-                    x["moved"] = next((m for s in hit for m in [subject_moved(s, f["assessedAt"], act, {})] if m), "")
+                    x["moved"] = next((m for s in hit for m, _ in [subject_moved(s, f["assessedAt"], act, {})] if m), "")
                     break
         if args.json:
             print(json.dumps(cs, indent=1, ensure_ascii=False))
@@ -357,19 +374,25 @@ def main(argv):
     elif args.cmd == "add":
         author = args.author or note.default_author()
         data = load_json(args.file)
-        for f in data if isinstance(data, list) else [data]:
-            print(add(repo, store, f, author), f["title"])
+        fs = data if isinstance(data, list) else [data]
+        for fid, f in zip(add(repo, store, fs, author), fs):
+            print(fid, f["title"])
     elif args.cmd == "update":
         print(update(repo, store, args.id, load_json(args.file), args.author or note.default_author()))
     else:
         found = fold(note.read_notes(repo, store))
         fs = [f for f in found if args.all or f["open"]] if args.cmd == "list" else [f for f in found if f["open"]]
+        blind = {}
         if args.cmd == "check":
             act, local = activity(repo), checkouts(repo)
+            if act is None:
+                print("findings.py: state/activity.json could not be read, so no pull request or branch was looked at",
+                      file=sys.stderr)
             for f in fs:
                 seen = {s: subject_moved(s, f["assessedAt"], act, local) for s in f["subjects"]}
-                f["moved"] = [{"subject": s, "at": t} for s, t in seen.items() if t]
-                f["unread"] = [s for s, t in seen.items() if t is None]
+                f["moved"] = [{"subject": s, "at": t} for s, (t, _) in seen.items() if t]
+                f["unread"] = [s for s, (_, why) in seen.items() if why]
+                blind.update({s: why for s, (_, why) in seen.items() if why})
         if args.json:
             print(json.dumps(fs, indent=1, ensure_ascii=False))
             return
@@ -378,7 +401,11 @@ def main(argv):
             print(f"{f['id']}  {f['status']:8} {f.get('kind', ''):10}{due}  {f['title']}")
             for m in f.get("moved", []):
                 print(f"    {m['at'][:16]}  {m['subject']}")
-        shallow = sorted({parse_ref(s)[1] for f in fs for s in f.get("unread", [])})
+        shallow = sorted({parse_ref(s)[1] for s, why in blind.items() if why == SHALLOW})
+        rest = collections.Counter(why for why in blind.values() if why != SHALLOW)
+        if rest:
+            print("not looked at, so not known to be unchanged: "
+                  + ", ".join(f"{n} {why}" for why, n in rest.most_common()))
         if shallow:
             print("unread: file subjects in shallow clones of " + ", ".join(shallow)
                   + "; run git fetch --unshallow origin there and check again")

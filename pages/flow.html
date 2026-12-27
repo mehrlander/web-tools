@@ -69,7 +69,7 @@
     else await import('../dist/web-tools.js');
   } catch (e) {
     // The library says what else did not load (lib/gh-auth.js), once it is here.
-    document.body.innerHTML = '<p role="alert" style="margin:2rem 1rem;font:16px/1.5 system-ui,sans-serif"> <button onclick="location.reload()">Reload</button></p>';
+    document.body.innerHTML = '<p role="alert" class="mx-4 my-8 font-sans text-base"> <button onclick="location.reload()">Reload</button></p>';
     document.body.firstChild.prepend('This page could not start: ' + (e?.message || e));
     throw e;
   }
@@ -788,7 +788,8 @@ document.addEventListener('alpine:init', () => {
       <button type="button" class="btn btn-xs join-item" :class="o === 'v' ? 'btn-neutral' : 'btn-ghost'" @click="setO('v')" aria-label="Lanes down"><i class="ph ph-columns text-sm"></i></button>
     </nav>
         <span x-show="passes" class="badge badge-ghost gap-1 min-w-[4ch]"><i class="ph ph-arrow-u-up-left"></i><span x-text="passes"></span></span>
-        <span class="min-w-[7ch] text-right" x-text="(cur + 1) + ' / ' + n"></span>
+        <!-- Not over both versions, merged or compared: the cards then number each version's steps, and this counts the merged list. -->
+        <span x-show="!both && !cmp" class="min-w-[7ch] text-right" x-text="(cur + 1) + ' / ' + n"></span>
       </span>
     </div>
     <nav x-show="variants.length > 1" aria-label="Version" class="flex flex-wrap items-center gap-x-1 sm:gap-x-2 gap-y-1 text-xs min-w-0">

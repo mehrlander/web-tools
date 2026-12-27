@@ -55,7 +55,7 @@
     else await import('../dist/web-tools.js');
   } catch (e) {
     // The library says what else did not load (lib/gh-auth.js), once it is here.
-    document.body.innerHTML = '<p role="alert" style="margin:2rem 1rem;font:16px/1.5 system-ui,sans-serif"> <button onclick="location.reload()">Reload</button></p>';
+    document.body.innerHTML = '<p role="alert" class="mx-4 my-8 font-sans text-base"> <button onclick="location.reload()">Reload</button></p>';
     document.body.firstChild.prepend('This page could not start: ' + (e?.message || e));
     throw e;
   }
@@ -609,7 +609,7 @@ document.addEventListener('alpine:init', () => {
     // only leaves it out carries the gap's raised question mark.
     appears(k, n) {
       const where = [...(this.X.where[k] || [])].sort((a, b) => a - b);
-      return where.length ? `<span class="flex flex-wrap items-center gap-1 pt-0.5 text-sm text-base-content/60">Mentioned in ${where.map(w => this.num(w, this.side(w, n), `Sentence ${w}`) + (this.X.by[w].mentions.filter(m => m.e === k).every(m => m.form === 'ellipsis') ? `<span class="${GAP.base} ${GAP.idle}" aria-label="left out" data-title-tip="Left out of sentence ${w}, for the reader to supply">?</span>` : '')).join('')}</span>` : '';
+      return where.length ? `<span class="flex flex-wrap items-center gap-1 pt-0.5 text-sm text-base-content/60">Mentioned in ${where.map(w => `<span class="inline-flex items-start">${this.num(w, this.side(w, n), `Sentence ${w}`)}${this.X.by[w].mentions.filter(m => m.e === k).every(m => m.form === 'ellipsis') ? `<span class="${GAP.base} ${GAP.idle}" aria-label="left out" data-title-tip="Left out of sentence ${w}, for the reader to supply">?</span>` : ''}</span>`).join('')}</span>` : '';
     },
     // An entity's tip: its label as the lead, its gloss, and any further lines.
     entityTip(k, more = []) {

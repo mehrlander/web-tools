@@ -22,6 +22,9 @@ Held wording is a proposal, not adopted: main does not carry it, and the owner
 may still revise or refuse it. It is worth reading before editing or relying on
 the same document.
 
+A store that is there and does not read is said, by hand and once a session by
+the hook; a repository with no store beside it gets no word from the hook.
+
 Exit status: 0, also when nothing is held or no store is found.
 """
 import csv
@@ -32,7 +35,6 @@ import json
 import os
 import posixpath
 import re
-import subprocess
 import sys
 import tempfile
 import urllib.parse
@@ -49,19 +51,91 @@ def load(name, path):
 
 
 route = load("doc_route", os.path.join(HERE, "doc-route.py"))
+KEEP = os.path.join(tempfile.gettempdir(), "held-edits")   # what this script remembers between runs
+
+
+class Unread(Exception):
+    """The store is there and could not be read."""
+
+
+def store_beside(root):
+    """(doc-hold.py, the store's checkout, the store's path in it), or None where
+    no store is beside `root`."""
+    dr = load("doc_hold", os.path.join(os.path.dirname(HERE), "documentation", "doc-hold.py"))
+    old = os.getcwd()
+    os.chdir(root)
+    try:
+        return (dr, *dr.HoldStore.find(None))
+    except SystemExit:
+        return None
+    finally:
+        os.chdir(old)
+
+
+def releases_in(store):
+    """What doc-route.py reads from the store checkout itself, with no search for it."""
+    old = os.environ.get("CLAUDE_PROJECT_DIR")
+    os.environ["CLAUDE_PROJECT_DIR"] = store
+    try:
+        return route.store_releases(store)
+    finally:
+        os.environ.pop("CLAUDE_PROJECT_DIR")
+        if old is not None:
+            os.environ["CLAUDE_PROJECT_DIR"] = old
+
+
+def held_anywhere(root):
+    """Every held release in the store beside `root`, or None where there is no
+    store. Finding and reading the store takes about a second and a session reads
+    documents all day, so what was read is kept until one of the store's
+    folders changes on its main."""
+    key = hashlib.sha1(f"{os.path.realpath(root)}\0{os.environ.get('CLAUDE_PROJECT_DIR')}".encode()).hexdigest()[:16]
+    kept = os.path.join(KEEP, f"store-{key}.json")
+    stamp = lambda k: route.git(k["store"], "ls-tree", "-z", "origin/main", "--", *k["folders"]) if k.get("store") else None
+    try:
+        with open(kept, encoding="utf-8") as fh:
+            k = json.load(fh)
+    except (OSError, ValueError):
+        k = {}
+    now = stamp(k)
+    if now and now == k.get("stamp"):
+        return k["releases"]
+    if not now:
+        found = store_beside(root)
+        if not found:
+            return None
+        dr, store, path = found
+        k = {"store": os.path.abspath(os.path.join(root, store)),
+             "folders": [*dr.read_folders(path), dr.propositions_folder(path)]}
+        now = stamp(k)
+    rels = releases_in(k["store"])
+    if rels is None:
+        try:
+            dr, store, path = store_beside(root)
+            dr.read_propositions(store, dr.propositions_folder(path))
+            why = "a folder of it did not read"
+        except (SystemExit, Exception) as e:
+            why = str(e) or type(e).__name__
+        raise Unread(f"the store in {k['store']} could not be read: {why}")
+    k.update(stamp=now, releases=[r for r in rels if r.get("status") == "held" and route.call_file(r)])
+    os.makedirs(KEEP, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=KEEP, delete=False) as fh:
+        json.dump(k, fh)
+    os.replace(fh.name, kept)
+    return k["releases"]
 
 
 def held(root):
     """(co, {path: [release]}) for the checkout at `root`: held doc-releases
     by target path. None when no store."""
     co = route.Checkout(root)
-    rels = route.store_releases(root)
+    rels = held_anywhere(root)
     if rels is None:
         return co, None
     out = {}
     for rel_obj in rels:
         f = route.call_file(rel_obj)
-        if rel_obj.get("status") == "held" and f and f[0] == co.repo:
+        if f[0] == co.repo:
             rel_obj["_branch"] = f[1]
             rel_obj["_source"] = "doc-release"
             out.setdefault(f[2], []).append(rel_obj)
@@ -89,7 +163,11 @@ def links(repo, c, rel):
 
 
 def report(root, rels, as_json=False):
-    co, calls = held(root)
+    try:
+        co, calls = held(root)
+    except Unread as e:
+        print(f"Held edits could not be read: {e}")
+        return 0
     if calls is None:
         print("No doc-release store checkout was found beside this checkout, so held edits could not be read.")
         return 0
@@ -231,14 +309,23 @@ def word_diff(old, new):
     return "".join(out).strip()
 
 
+def propositions():
+    return load("propositions", os.path.join(os.path.dirname(HERE), "documentation", "propositions.py"))
+
+
 def inline_change(found):
     """The held change of each release in `found`, as word diffs of its edits
-    (or a new document's content), or None when the total exceeds INLINE_CAP."""
+    (or a new document's content), or None when the total exceeds INLINE_CAP.
+    Text too long to come under it is not compared: 2,000 words take 14 s."""
+    text_of = propositions().side_text
     parts = []
     for c in found:
         edits = [e for e in c.get("edits") or [] if isinstance(e, dict)]
         if edits:
-            body = "\n".join(word_diff(str(e.get("from") or ""), str(e.get("to") or "")) for e in edits)
+            sides = [(text_of(e.get("from")), text_of(e.get("to"))) for e in edits]
+            if sum(len(a) + len(b) for a, b in sides) > 10 * INLINE_CAP:
+                return None
+            body = "\n".join(word_diff(a, b) for a, b in sides)
         elif isinstance(c.get("content"), str):
             body = "{+" + c["content"].strip() + "+}"
         else:
@@ -248,52 +335,70 @@ def inline_change(found):
     return text if text and len(text) <= INLINE_CAP else None
 
 
+def note_on(path, session):
+    """The note on the document at `path`, and the mark that says it was given;
+    ("", "") when there is nothing to say or it was said."""
+    nothing = "", ""
+    mapped = plugin_source(path)
+    root, rel = mapped or route.checkout_of(path)
+    if not root:
+        return nothing
+    source = vendored_source(root, rel)
+    copy = bool(mapped) or source != rel
+    rel = source
+    if copy:
+        root = workspace_checkout(route.Checkout(root).repo, root)
+    co, calls = held(root)
+    found = [c for c in (calls or {}).get(rel, []) if not c["_branch"] or c["_branch"] != co.branch()]
+    if not found:
+        return nothing
+    key = hashlib.sha1(f"{co.repo or root}\0{rel}".encode()).hexdigest()[:16]
+    mark = os.path.join(KEEP, f"{session}-{key}")
+    if os.path.exists(mark):
+        return nothing
+    place = lambda c: (f"Proposition {c['proposition']['n']}, {c['proposition']['title']} ({c.get('id')})" if c.get("proposition")
+                       else f"{c.get('_dir') or 'doc-releases'}/ ({c.get('id')})")
+    where = ", ".join((place(c) if not c["_branch"] else f"{c['_branch']} (release {c.get('id')})") for c in found)
+    prefix = "in " if all(not c["_branch"] for c in found) else "on "
+    command = f"python3 {os.path.abspath(__file__)} {os.path.join(root, rel)}"
+    msg = (f"Held edits: {rel} has wording pending the owner's sign-off {prefix}{where}; it is a proposal, not "
+           f"adopted on main.")
+    if copy:
+        msg += f" The file read is a plugin copy of {co.repo or root} {rel}."
+    diff = inline_change(found)
+    if diff:
+        msg += (f" The held change, in word-diff notation ([-removed-]{{+added+}}, … for unchanged text):\n{diff}\n"
+                f"Full listing: {command}")
+    else:
+        msg += f" Before editing or relying on this document, list them: {command}"
+    return msg, mark
+
+
 def hook():
     """PreToolUse on Read: name the branches that hold edits to the document
     being read, once per document per session, unless the only holder is the
     session's own branch. A plugin copy of a document (plugin cache, the
     marketplace clone, or a vendored copy under skills/) counts as the document
-    it was copied from. Silent on any failure; a read is never blocked."""
+    it was copied from. A failure is said once a session, and a read is never
+    blocked. The mark is made last, so a hook stopped on the way speaks at the
+    next read."""
     try:
         data = json.load(sys.stdin)
         path = (data.get("tool_input") or {}).get("file_path") or ""
         if not path.endswith((".md", ".json")):
             return 0
-        mapped = plugin_source(path)
-        root, rel = mapped or route.checkout_of(path)
-        if not root:
-            return 0
-        source = vendored_source(root, rel)
-        copy = bool(mapped) or source != rel
-        rel = source
-        if copy:
-            root = workspace_checkout(route.Checkout(root).repo, root)
-        co, calls = held(root)
-        found = [c for c in (calls or {}).get(rel, []) if not c["_branch"] or c["_branch"] != co.branch()]
-        if not found:
-            return 0
         session = str(data.get("session_id") or "nosession").replace(os.sep, "_")
-        key = hashlib.sha1(f"{co.repo or root}\0{rel}".encode()).hexdigest()[:16]
-        mark = os.path.join(tempfile.gettempdir(), "held-edits", f"{session}-{key}")
-        if os.path.exists(mark):
+        try:
+            msg, mark = note_on(path, session)
+        except Exception as e:
+            mark = os.path.join(KEEP, f"{session}-unread")
+            msg = "" if os.path.exists(mark) else (
+                "Held edits could not be read, so wording that waits on the owner is not named when a document is "
+                f"read in this session: {e if isinstance(e, Unread) else type(e).__name__ + ': ' + str(e)}")
+        if not msg:
             return 0
-        os.makedirs(os.path.dirname(mark), exist_ok=True)
+        os.makedirs(KEEP, exist_ok=True)
         open(mark, "w").close()
-        place = lambda c: (f"Proposition {c['proposition']['n']}, {c['proposition']['title']} ({c.get('id')})" if c.get("proposition")
-                           else f"{c.get('_dir') or 'doc-releases'}/ ({c.get('id')})")
-        where = ", ".join((place(c) if not c["_branch"] else f"{c['_branch']} (release {c.get('id')})") for c in found)
-        prefix = "in " if all(not c["_branch"] for c in found) else "on "
-        command = f"python3 {os.path.abspath(__file__)} {os.path.join(root, rel)}"
-        msg = (f"Held edits: {rel} has wording pending the owner's sign-off {prefix}{where}; it is a proposal, not "
-               f"adopted on main.")
-        if copy:
-            msg += f" The file read is a plugin copy of {co.repo or root} {rel}."
-        diff = inline_change(found)
-        if diff:
-            msg += (f" The held change, in word-diff notation ([-removed-]{{+added+}}, … for unchanged text):\n{diff}\n"
-                    f"Full listing: {command}")
-        else:
-            msg += f" Before editing or relying on this document, list them: {command}"
     except Exception:
         return 0
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": msg}}))

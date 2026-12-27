@@ -23,7 +23,9 @@ get_session and hands it to `standing-pass.py check`, which takes a role when
 the title is a role's. That check saves its result (TITLE CHECK below), and a
 session it found to have a parent, one another session created, is not asked
 again. The added line is printed only from GitHub's main: a checkout made
-before a pass names an earlier holder.
+before a pass names an earlier holder. Where GitHub does not answer in time, a
+session the checkout names as a holder or an earlier one is told that its role
+was not checked.
 
 STANDING CONTEXT. An entry of `standing` may name a role page, `page`, a path
 in web-tools-private that says what the role is; a program has its charter for
@@ -64,7 +66,8 @@ compares session_name with the title exactly, so standing-pass.py has a new
 holder set its own title to the role's exact one.
 
 Both read main on GitHub through `gh api`, since a checkout can hold an id from
-before a hand-off, and fall back to the checkout. A name is the
+before a hand-off, and fall back to the checkout, which stderr then says with
+the copy's time. An answer from main is final. A name is the
 entry's `name` or `label`, in any case and without its accents. Exit 2 when no
 standing session has it. python/cite.py loads this file for the same rows.
 """
@@ -98,6 +101,8 @@ HANDED = ("This session has retired from the standing role {title} and gave the 
           "tasks ask until the new holder has recreated them. If the owner asks for "
           "the prompt, give it again. If the owner keeps the role here, set this session's title back to \"{title}\" "
           "and run: python3 {script} take {name} --title \"{title}\"")
+UNCHECKED = ("GitHub did not answer, so whether this session holds the standing role {title}, as the copy on this "
+             "machine says it {did}, was not checked. Before work for the role, run: python3 {script}")
 CONTEXT = ("As the holder of {title}, read its standing context whole now, before other work, unless this "
            "conversation still holds the full text: {names}.")
 WIND_DOWN = ("This session held the standing role {title} until {to}; {holder} holds it now. Wind down: "
@@ -272,19 +277,35 @@ def read(checkout):
     return []
 
 
-def live(timeout=15, keep=""):
-    """The rows on GitHub's main, or [] where gh cannot read them. `keep` is
+def copy_time(checkout):
+    """What a checkout's own answer is read from, for a reader who asked for main's."""
+    try:
+        with open(saved_path(checkout), encoding="utf-8") as fh:
+            return f"the copy saved at {json.load(fh)['read_at']}"
+    except (OSError, ValueError, KeyError, TypeError):
+        return "the checkout's manifest, as old as its last pull"
+
+
+def answered(timeout=15, keep=""):
+    """The rows on GitHub's main, or None where gh cannot read them. `keep` is
     the checkout that saves what was read."""
     try:
         got = subprocess.run(["gh", "api", REMOTE, "-H", "Accept: application/vnd.github.raw"],
                              capture_output=True, encoding="utf-8", timeout=timeout)
         config = json.loads(got.stdout) if got.returncode == 0 else None
     except (OSError, ValueError, subprocess.SubprocessError):
-        return []
+        return None
+    if not isinstance(config, dict):
+        return None
     found = rows(config)
     if found and keep:
         save(keep, config)
     return found
+
+
+def live(timeout=15, keep=""):
+    """answered(), with [] where gh cannot read them."""
+    return answered(timeout, keep) or []
 
 
 def title_path(environ, session):
@@ -375,19 +396,23 @@ def main(argv):
         with_title = "--title" in argv
         name = " ".join(a for a in argv if a != "--title")
         local = archive(os.environ)
-        for found in (live, lambda: read(local) if local else []):
-            row = find(found(), name)
-            if row:
-                print(row["session"])
-                if with_title:
-                    print(title(row))
-                return 0
+        found = answered()
+        old = found is None and local
+        row = find(read(local) if old else found or [], name)
+        if row:
+            if old:
+                print(f"standing-sessions: GitHub did not answer; read from {copy_time(local)}", file=sys.stderr)
+            print(row["session"])
+            if with_title:
+                print(title(row))
+            return 0
         print(f"standing-sessions: no standing session is named {name!r}", file=sys.stderr)
         return 2
     try:
         source = started_by()
         local = archive(os.environ)
-        current = live(HOOK_WAIT, local) if local else []
+        got = answered(HOOK_WAIT, local) if local else []
+        current = got or []
         script = os.path.abspath(__file__)
         text = line(current or read(local), script) if local else ""
         if text:
@@ -395,15 +420,18 @@ def main(argv):
             # Only from GitHub's main: a checkout made before a pass names an earlier holder.
             session = os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID")
             checked = title_check(os.environ, session)
-            more = added(current, session, script, checked)
+            kind, row, _ = role(read(local), session) if got is None else (None, None, None)
+            more = (UNCHECKED.format(title=title(row), did="does" if kind == "holder" else "did", script=script) if kind
+                    else added(current, session, script, checked))
             if more:
                 print(more)
             held = holding(current, session, checked)
             context = context_line(held) if held and source != "compact" else ""
             if context:
                 print(context)
-    except Exception:  # a hook never fails into the session
-        pass
+    except Exception as e:  # a hook never fails into the session
+        import hook_log
+        hook_log.note("standing-sessions", e)
     return 0
 
 

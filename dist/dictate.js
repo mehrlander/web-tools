@@ -436,8 +436,10 @@ class GH {
   static ETAG_CAP = 200;
   // A read pinned to a commit sha never changes, so a validator for it is never worth
   // sending. Status, check, and PR reads on a sha still change, and a compare is
-  // immutable only when both sides are commit shas (not a branch name).
+  // immutable only when both sides are commit shas (not a branch name). A list of
+  // commits that ends at a set time (`until`) is as good as fixed, and is large.
   static _immutable(path) {
+    if (/^commits\?.*\buntil=/.test(path)) return true;
     const compare = /(?:^|\/)compare\/([^/?]+?)\.{2,3}([^?]+)/.exec(path);
     if (compare) return /^[0-9a-f]{40}$/.test(compare[1]) && /^[0-9a-f]{40}$/.test(compare[2]);
     return /(^|[/=.])[0-9a-f]{40}(?![0-9a-f])/.test(path)
@@ -13589,6 +13591,61 @@ return (async () => {\n\
         })\n\
     }\n\
 \n\
+    // class=\"scroll-strip\"  marks a row of tabs or chips that scrolls sideways.\n\
+    // Each end with more past it fades out, and the open tab is kept in view\n\
+    // with PEEK of the next one showing: when it changes, and when the row or\n\
+    // what it holds changes width, unless the reader has scrolled it away. The\n\
+    // row alone is scrolled. A class, so a shared class string can carry it.\n\
+    const scrollStrip = (() => {\n\
+        const L = '[mask-image:linear-gradient(to_right,transparent,black_1.5rem)]',\n\
+            R = '[mask-image:linear-gradient(to_left,transparent,black_1.5rem)]',\n\
+            LR = '[mask-image:linear-gradient(to_right,transparent,black_1.5rem,black_calc(100%-1.5rem),transparent)]'\n\
+        const PEEK = 36, OPEN = '[role=tab][aria-selected=true],[role=radio][aria-checked=true],[aria-current=page]'\n\
+        const seen = new WeakSet()\n\
+        const fade = (el) => {\n\
+            const far = el.scrollWidth - el.clientWidth\n\
+            const left = far > 1 && el.scrollLeft > 1, right = far > 1 && el.scrollLeft < far - 1\n\
+            el.classList.toggle(L, left && !right)\n\
+            el.classList.toggle(R, right && !left)\n\
+            el.classList.toggle(LR, left && right)\n\
+        }\n\
+        const watch = (el) => {\n\
+            if (seen.has(el)) return\n\
+            seen.add(el)\n\
+            el.addEventListener('scroll', () => fade(el), { passive: true })\n\
+            if (!window.ResizeObserver || !window.requestAnimationFrame) return\n\
+            // The reader's own scroll, by the input that makes it: a row that\n\
+            // changes width can move its scrollLeft with no reader at all.\n\
+            let moved = false, was = null, due = 0\n\
+            for (const type of ['wheel', 'touchmove', 'keydown']) el.addEventListener(type, () => { moved = true }, { passive: true })\n\
+            el.addEventListener('pointerdown', (e) => { if (e.target === el) moved = true }, { passive: true })\n\
+            const settle = () => {\n\
+                due = 0\n\
+                if (!el.clientWidth) return\n\
+                const tab = el.querySelector(OPEN)\n\
+                if (tab !== was) moved = false\n\
+                if (tab && !moved) {\n\
+                    const t = tab.getBoundingClientRect(), r = el.getBoundingClientRect()\n\
+                    const left = t.left - r.left - PEEK, right = t.right - r.right + PEEK\n\
+                    if (t.width) {\n\
+                        if (left < 0) el.scrollLeft += left\n\
+                        else if (right > 0) el.scrollLeft += Math.min(left, right)\n\
+                        was = tab\n\
+                    }\n\
+                }\n\
+                fade(el)\n\
+            }\n\
+            const soon = () => { due ||= requestAnimationFrame(settle) }\n\
+            const sizes = new ResizeObserver(soon)\n\
+            const inside = () => { for (const c of [el, ...el.children, ...el.querySelectorAll('[role=tablist],[role=radiogroup]')]) sizes.observe(c) }\n\
+            new MutationObserver((ms) => { if (ms.some(m => m.type === 'childList')) inside(); soon() })\n\
+                .observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-selected', 'aria-checked', 'aria-current'] })\n\
+            inside()\n\
+        }\n\
+        return { fade, watch }\n\
+    })()\n\
+    window.ScrollStrip = scrollStrip\n\
+\n\
     // Small Alpine directives. Five tiers: class shortcuts (x-lines,\n\
     // x-btn, x-toolbar), reactive renderers (x-save-indicator, x-metric),\n\
     // behavior wrappers (x-action), address binding (x-blob), and registration\n\
@@ -13605,6 +13662,8 @@ return (async () => {\n\
             'primary','secondary','accent','info','success','warning','error',\n\
             'ghost','outline','soft','wide','block','circle','square'\n\
         ])\n\
+\n\
+        Alpine.interceptInit?.(el => el.classList?.contains('scroll-strip') && scrollStrip.watch(el))\n\
 \n\
         // x-lines.<gap-N>  — flex column container; default gap-0.\n\
         Alpine.directive('lines', (el, { modifiers }) => {\n\
@@ -16056,6 +16115,7 @@ window.copy.text = (text) => {\n\
   const OLD_VIEWS = { context: 'docs', content: 'tools', usage: 'token-usage', looks: 'rendered', waiting: 'calls' };\n\
   const viewKey = (v) => OLD_VIEWS[v] || v || '';\n\
   const cap = (s) => String(s || '').replace(/^./, c => c.toUpperCase());\n\
+  const viewName = (v) => VIEW_NAMES[viewKey(v)] || cap(viewKey(v).replace(/-/g, ' '));\n\
   // { where, view } for an app address: the view it opens and its subject,\n\
   // read from the address's own keys. A framed page is named for its file\n\
   // (pages/branch.html, 'Branch page'); an address no key names is the\n\
@@ -16160,7 +16220,7 @@ window.copy.text = (text) => {\n\
     return a.openLinkRoute(r);\n\
   }\n\
 \n\
-  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch, viewKey };\n\
+  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch, viewKey, viewName };\n\
 })();\n\
 ",
   "lib/kits/source-peek.js": "// source-peek.js — the hover card behind an exact-file GitHub jump-over.\n\
@@ -22585,8 +22645,10 @@ export default class GH {\n\
   static ETAG_CAP = 200;\n\
   // A read pinned to a commit sha never changes, so a validator for it is never worth\n\
   // sending. Status, check, and PR reads on a sha still change, and a compare is\n\
-  // immutable only when both sides are commit shas (not a branch name).\n\
+  // immutable only when both sides are commit shas (not a branch name). A list of\n\
+  // commits that ends at a set time (`until`) is as good as fixed, and is large.\n\
   static _immutable(path) {\n\
+    if (/^commits\\?.*\\buntil=/.test(path)) return true;\n\
     const compare = /(?:^|\\/)compare\\/([^/?]+?)\\.{2,3}([^?]+)/.exec(path);\n\
     if (compare) return /^[0-9a-f]{40}$/.test(compare[1]) && /^[0-9a-f]{40}$/.test(compare[2]);\n\
     return /(^|[/=.])[0-9a-f]{40}(?![0-9a-f])/.test(path)\n\

@@ -24,7 +24,7 @@ function cache({ conversation = 'rules v2', craft = 'craft v1', drop = false } =
   const copy = (sha, conv, crafts) => {
     const d = path.join(portable, sha, 'default');
     mkdirSync(d, { recursive: true });
-    writeFileSync(path.join(d, 'SKILL.md'), '# The default session context\n');
+    writeFileSync(path.join(d, 'SKILL.md'), ['# The default session context', ...['CONVERSATION.md', 'QUALIFIED-WRITING.md', '../documentation/SKILL.md'].map(f => '- `${CLAUDE_SKILL_DIR}/' + f + '` is read')].join('\n') + '\n');
     writeFileSync(path.join(d, 'CONVERSATION.md'), `# Conversation\n${conv}\n`);
     writeFileSync(path.join(d, 'QUALIFIED-WRITING.md'), '# Qualified writing\n');
     mkdirSync(path.join(portable, sha, 'documentation'), { recursive: true });
@@ -86,8 +86,8 @@ test('it names each changed file\'s version, now and as read', () => {
     table(OLD, 2, 5);
     assert.equal(said(), 'You last read the default skill files at commit aaaaaaa. The plugin now carries bbbbbbb. Changed since: '
       + 'CONVERSATION.md (now version 3; you read version 2), documentation/SKILL.md (changed, still version 5). Invoke /portable:default and review them before your next response.');
-    put(NEW, 'default/SKILL.md', 'changed\n'); put(NEW, 'default/cite_kinds.py', 'x = 1\n');
-    assert.match(said(), /, SKILL\.md \(changed, still version 1\), cite_kinds\.py, documentation/, 'a file with no version is its name alone');
+    put(NEW, 'default/SKILL.md', '- `${CLAUDE_SKILL_DIR}/MANDATE.md` is new\n'); put(NEW, 'default/MANDATE.md', 'x\n');
+    assert.match(said(), /: CONVERSATION\.md [^:]+, MANDATE\.md, SKILL\.md \(changed, still version 1\), documentation/, 'a file with no version is its name alone');
   } finally { rmSync(c.dir, { recursive: true, force: true }); }
 });
 
@@ -138,21 +138,22 @@ test('a plugin that moved without touching the default skill files says nothing'
   } finally { rmSync(c.dir, { recursive: true, force: true }); }
 });
 
-test('a bytecode cache beside the files is not a default file', () => {
+test('code and data the hooks keep beside the documents are no default files', () => {
   const c = cache({ conversation: 'rules v1' });
   try {
-    // Python writes default/__pycache__/ when a hook imports cite_kinds.py. Its
-    // bytes differ between two copies of one source, and one copy may lack it.
-    const pyc = (sha, bytes) => {
-      const d = path.join(c.portable, sha, 'default', '__pycache__');
-      mkdirSync(d, { recursive: true });
-      writeFileSync(path.join(d, 'cite_kinds.cpython-313.pyc'), bytes);
-    };
-    pyc(NEW, 'compiled at one time');
-    assert.equal(run(c, [load(c.portable, OLD)]), '', 'a cache in the new copy alone');
-    pyc(OLD, 'compiled at another time');
-    assert.equal(run(c, [load(c.portable, OLD)]), '', 'caches whose bytes differ');
+    for (const [sha, bytes] of [[OLD, 'one'], [NEW, 'two']]) {
+      const d = path.join(c.portable, sha, 'default');
+      mkdirSync(path.join(d, '__pycache__'));
+      for (const f of ['cite-kinds.csv', 'cite_kinds.py', '__pycache__/cite_kinds.cpython-313.pyc']) writeFileSync(path.join(d, f), bytes);
+    }
+    assert.equal(run(c, [load(c.portable, OLD)]), '');
   } finally { rmSync(c.dir, { recursive: true, force: true }); }
+});
+
+test('the skill names each document it has a session read in the form the hook looks for', () => {
+  const skill = readFileSync(path.join(repoRoot, 'skills/default/SKILL.md'), 'utf8');
+  const listed = [...skill.matchAll(/\$\{CLAUDE_SKILL_DIR\}\/([^\s`]+\.md)/g)].map(m => m[1]);
+  assert.deepEqual(listed.sort(), ['../documentation/SKILL.md', 'CONVERSATION.md', 'QUALIFIED-WRITING.md', 'WORKING-MANDATE.md']);
 });
 
 test('only the harness\'s own loads count, not the same phrase in tool output', () => {
@@ -188,7 +189,7 @@ test('anything it was not aimed at passes silently, and it never fails a turn', 
       'a plugin root with no default/ folder');
     // The JSON array is no payload at all, so the hook raises on it.
     for (const input of ['not json', '{}', '[1]', JSON.stringify({ transcript_path: path.join(c.dir, 'missing.jsonl') })]) {
-      assert.equal(execFileSync('python3', [HOOK], { input, env: { ...process.env, CLAUDE_PLUGIN_ROOT: c.root },
+      assert.equal(execFileSync('python3', [HOOK], { input, env: { ...process.env, CLAUDE_PLUGIN_ROOT: c.root, TMPDIR: c.dir },
         encoding: 'utf8' }).trim(), '', `silent on ${input.slice(0, 40)}`);
     }
   } finally { rmSync(c.dir, { recursive: true, force: true }); }

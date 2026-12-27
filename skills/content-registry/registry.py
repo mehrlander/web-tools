@@ -21,7 +21,7 @@ default, both from estate practice:
   `#heading=<slug>` (Markdown section), `#column=<name>` (CSV column),
   `#html-id=<id>` (HTML element). A fragment row refines its file row.
 
-Controlled vocabularies (validated hard; controlling fields):
+Controlled vocabularies (`verify` reports any other word, and does not stop on it):
   creation_mode: supplied | mechanical | human-authored | model-authored
                  | hybrid-authored | mixed
   analysis_use:  concept-vocabulary | prose-review | semantic-search
@@ -120,9 +120,13 @@ class Registry:
             return None
         kind, val = m.groups()
         if kind == "heading":
-            out, level, active = [], None, False
+            out, level, active, fence = [], None, False, ""
             for line in text.splitlines():
-                h = re.match(r"^(#{1,6})\s+(.*)$", line)
+                mark = re.match(r"\s*(`{3,}|~{3,})", line)
+                if mark and (not fence or mark.group(1).startswith(fence)):
+                    fence = "" if fence else mark.group(1)
+                # A # line inside a code block is a comment, not a heading.
+                h = None if fence else re.match(r"^(#{1,6})\s+(.*)$", line)
                 if h:
                     if active and len(h.group(1)) <= level:
                         break
@@ -142,8 +146,13 @@ class Registry:
                 return None
             return "\n".join(r[val] for r in recs if r.get(val))
         if kind == "html-id":
-            m2 = re.search(rf'<[^>]+id="{re.escape(val)}"[^>]*>(.*?)</', text, re.S)
-            return m2.group(1) if m2 else None
+            m2 = re.search(rf'<([\w-]+)(?:\s[^>]*)?\sid="{re.escape(val)}"[^>]*>', text)
+            depth = 1
+            for tag in re.finditer(rf"<(/?){m2.group(1)}\b[^>]*>", text[m2.end():]) if m2 else ():
+                depth += -1 if tag.group(1) else 1
+                if not depth:
+                    return text[m2.end():m2.end() + tag.start()]
+            return None
         return None
 
     def verify(self):
@@ -253,9 +262,9 @@ def main():
             if args.list:
                 print(f"{rel}  [{row.creation_mode}] {row.description}")
             else:
-                print(f"\n===== {rel} [{row.creation_mode}]\n{text[:400]}")
-        if args.list:
-            print(f"{len(items)} items")
+                cut = f" (400 of {len(text)} characters)" if len(text) > 400 else ""
+                print(f"\n===== {rel} [{row.creation_mode}]{cut}\n{text[:400]}")
+        print(("" if args.list else "\n") + f"{len(items)} items")
 
 
 if __name__ == "__main__":

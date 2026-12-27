@@ -134,7 +134,7 @@ test('the New list says where each row opens, expands a walkthrough into stops, 
     assert.equal(dest(7).dataset.dest, 'app'); assert.equal(dest(7).textContent.trim(), 'Web Tools');
     assert.equal(dest(9).dataset.dest, 'app'); assert.equal(dest(9).textContent.trim(), 'Web Tools');
     assert.equal(dest(6).dataset.dest, 'reload'); assert.equal(dest(6).textContent.trim(), 'Reloads');
-    assert.match(row(6).querySelector('button').className, /border-dashed/, 'a reload is drawn as leaving');
+    assert.notEqual(row(6).querySelector('[data-fab-recent-leaves]').style.display, 'none', 'a reload is drawn as leaving');
     assert.equal(row(9).querySelector('button').dataset.titleTip, 'Opens in the page area above: the diff of budget-drs#9');
     assert.notEqual(row(9).querySelector('[data-fab-page-diff]').style.display, 'none', 'a row with no walkthrough is marked as opening its diff');
     assert.equal(row(7).querySelector('[data-fab-page-diff]').style.display, 'none', 'a walkthrough row is not');

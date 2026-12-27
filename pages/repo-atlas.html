@@ -152,7 +152,7 @@
     <span id="upBtn" class="chip cursor-pointer hover:border-black/20 hidden" data-title-tip="Up one level (Backspace)">
       <i class="ph ph-arrow-elbow-left-up"></i> up
     </span>
-    <button type="button" id="railBtn" class="chip cursor-pointer hover:border-black/20 md:hidden inline-flex items-center gap-1" aria-expanded="false" aria-controls="rail" data-title-tip="This view, file types and the largest files">
+    <button type="button" id="railBtn" class="max-md:hidden chip cursor-pointer hover:border-black/20 md:hidden inline-flex items-center gap-1" aria-expanded="false" aria-controls="rail" data-title-tip="This view, file types and the largest files">
       <i class="ph ph-sidebar-simple"></i> details
     </button>
   </div>
@@ -743,9 +743,14 @@ function renderMatchChip() {
   } else { chip.classList.add('hidden'); overlay(''); }
 }
 
+// No headings over an empty rail, and no phone button for a rail that is not drawn.
+function showRail(on) {
+  $('rail').classList.toggle('invisible', !on);
+  $('railBtn').classList.toggle('max-md:hidden', !on);
+}
 function refresh() {
   if (!VIEW) return;   // what was tapped is in S, and start() draws it
-  $('rail').classList.toggle('invisible', !S.root);   // no headings over an empty rail
+  showRail(!!S.root);
   S.matchCount = (S.search || S.catFilter) && S.viewRoot ? countMatches(S.viewRoot) : 0;
   buildScene();
   renderCrumbs();
@@ -1097,6 +1102,7 @@ function readFailed(e, address, what, again) {
   const why = e?.status === 404 ? `${what} is not there, or ${hasToken() ? 'this token cannot see it' : 'it is private and needs your token'} (404)`
     : window.GH.why(e) + (e?.detail ? ': ' + e.detail : '');
   drawn('failed');
+  showRail(false);
   const row = say('ph-warning', why, again)?.lastElementChild;
   if (!row) return why;
   row.insertAdjacentHTML('beforeend', hasToken() ? `<a class="${BTN}" target="_blank" rel="noopener" href="${esc(address)}"><i class="ph ph-github-logo"></i>${esc(what)}</a>`

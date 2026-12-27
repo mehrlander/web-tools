@@ -2,11 +2,12 @@
 // the watched files since a date, a commit once for each watched entry it
 // touched, a folder entry covering the files under it, and leaves out the
 // commits that touch nothing watched. A watched registry whose every column
-// is computed is left out and named, and a shallow checkout is deepened to
-// the window, without blobs, before the count.
+// is computed is left out and named, and a shallow checkout is left as it is
+// while its main is read elsewhere, back to the window, without blobs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { renameSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { GIT_ENV, git, scratch, scratchRepo } from './scratch-git.mjs';
@@ -53,14 +54,15 @@ test('the report counts watched commits per entry and lists the latest', () => {
   inWork('push', '-q', 'origin', 'HEAD:main');
   assert.match(report(home, work), /\| `docs\/forms\/` \| 2 \|/, 'a commit touching two files under one folder entry counts once for it');
 
-  // A clone cut at its newest commit is deepened to the window, blobless.
+  // A clone cut at its newest commit has the whole window counted, and is left as it was.
   git(origin, 'config', 'uploadpack.allowFilter', 'true');
   const shallow = join(base, 'shallow');
   git(base, 'clone', '-q', '--depth', '1', 'file://' + origin, shallow);
   const deepened = report(home, shallow);
   assert.doesNotMatch(deepened, /history is shallow/);
-  assert.match(deepened, /4 commits\./, 'the deepened clone counts the whole window');
-  assert.equal(git(shallow, 'config', 'remote.origin.promisor'), 'true', 'the deepening fetch is blobless');
+  assert.match(deepened, /4 commits\./, 'the whole window is counted');
+  assert.equal(git(shallow, 'rev-list', '--count', 'origin/main'), '1');
+  assert.equal(git(shallow, 'config', '--default', 'none', 'remote.origin.promisor'), 'none', 'the checkout still fetches whole files');
 });
 
 test('the report renders tabular and flat-object measures and lists the open inquiries of the program and its former name', () => {
@@ -167,4 +169,42 @@ test('a program declared in one checkout reports the commits to the files it wat
   assert.match(out, /acme\/tools \w+ \d{4}-\d{2}-\d{2} touch tools a/);
   assert.doesNotMatch(out, /touch tools b/);
   assert.match(program('acme/private', priv, 'list'), /^demo\tDemo\tprograms\/demo\t2 paths$/m);
+});
+
+test('in a shallow checkout the commits of the last note\'s own day are counted, and a branch keeps its place on main', () => {
+  const base = scratch('program-report-shallow-'), home = basename(base) + '/work';
+  const note = (at, i = 0) => JSON.stringify({ id: 'n' + i, at, author: 'me', about: `${home}:programs/demo/README.md`, text: 'Run ' + i });
+  const iso = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString().replace(/\.\d+/, '');
+  const { origin, commit, git: inWork } = scratchRepo({ at: join(base, 'work'), origin: true, files: { ...TABLES, 'docs/a.md': 'a\n',
+    '.web-tools.json': { notes: 'notes', programs: [{ name: 'demo', label: 'Demo', path: 'programs/demo', watches: ['docs/a.md'] }] },
+    'programs/demo/README.md': '# Demo' } });
+  git(origin, 'config', 'uploadpack.allowFilter', 'true');
+  commit('long before', { 'docs/a.md': '1' }, iso(300));
+  commit('before', { 'docs/a.md': '2', 'notes/notes.jsonl': Array.from({ length: 12 }, (_, i) => note(iso(30 - i / 10), i)).join('\n') + '\n' }, iso(29));
+  commit('soon after', { 'docs/a.md': '3' }, iso(28));
+  commit('and today', { 'docs/a.md': '4' }, iso(1));
+  inWork('push', '-q', 'origin', 'HEAD:main');
+  const shallow = join(base, 'clone/work');
+  git(base, 'clone', '-q', '--depth', '3', 'file://' + origin, shallow);
+  git(shallow, 'checkout', '-q', '-b', 'mine', 'HEAD~2');
+  const out = program(home, shallow, 'report', 'demo');
+  assert.match(out, /^2 commits\./m, 'both commits after the last note, 28.9 hours ago');
+  assert.equal(git(shallow, 'merge-base', 'mine', 'origin/main'), git(shallow, 'rev-parse', 'mine'));
+  assert.match(out, /## Notes\n\nLast 10 of 12:\n\n- /);
+});
+
+test('a main that could not be fetched is counted as it was last read, and the report says so', () => {
+  const base = scratch('program-report-stale-'), home = basename(base) + '/work';
+  const { dir, origin, commit, git: inWork } = scratchRepo({ at: join(base, 'work'), origin: true, files: { ...TABLES, 'docs/a.md': 'a\n',
+    '.web-tools.json': { programs: [{ name: 'demo', label: 'Demo', path: 'programs/demo', watches: ['docs/a.md'] }] }, 'programs/demo/README.md': '# Demo' } });
+  commit('one', { 'docs/a.md': '1' });
+  inWork('push', '-q', 'origin', 'HEAD:main');
+  const at = inWork('rev-parse', '--short', 'origin/main');
+  renameSync(origin, origin + '.gone');
+  const out = report(home, dir);
+  assert.match(out, new RegExp(`^Not up to date: ${home} \\([^\\n]+\\); read at ${at}, \\d{4}-\\d\\d-\\d\\d\\.\\n\\n2 commits\\.`, 'm'));
+  inWork('update-ref', '-d', 'refs/remotes/origin/main');
+  const none = report(home, dir);
+  assert.match(none, /\nUnavailable: `[^`]+` \([^\n]+\)\.\n\nNone in the repositories that were read\./);
+  assert.match(none, /## Open inquiries\n\nUnavailable\./);
 });

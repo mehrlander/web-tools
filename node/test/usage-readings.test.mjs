@@ -201,6 +201,27 @@ test('compactions: the totals, and the break-even of the typical one at any cont
   assert.equal(R.breakEven(800000, { fixed: 1, after: 0, read: 0 }), null);
 });
 
+test('a period: a turn counts whole while it ran in it, its re-loads go with it, and nothing is dropped unsaid', () => {
+  const M = 'claude-opus-5-5', t = Date.parse('2026-12-20T12:00:00Z');
+  const prompt = (at, output, reload = 0) => ({ at, steps: 1, reloads: reload ? 1 : 0, models: { [M]: { output, cache_write_1h: reload, reload_write_1h: reload } } });
+  const reload = (at, n) => ({ at, gap_ms: 4e6, ender: 'owner', model: M, write_1h: n, write_5m: 0 });
+  const long = { day: '2026-12-19', short: 'long0001', last_step_at: '2026-12-21T00:00:00Z', unowned: null, compactions: [],
+    prompts: [prompt('2026-12-19T08:00:00Z', 1e6), prompt('2026-12-19T09:00:00Z', 1e6, 2e5), prompt('2026-12-20T13:00:00Z', 1e6)],
+    idle_reloads: [reload('2026-12-20T12:30:00Z', 2e5)] };
+  const worker = { day: '2026-12-18', short: 'work0002', last_step_at: '2026-12-20T18:00:00Z', prompts: [], compactions: [], idle_reloads: [],
+    unowned: { steps: 5, reloads: 0, models: { [M]: { output: 2e6 } } } };
+  const over = { ...worker, short: 'over0003', last_step_at: '2026-12-20T11:59:00Z' };
+  const all = R.fold([long, worker, over], { now: t }), cut = R.fold([long, worker, over], { now: t, since: t });
+  close(all.spend.parts.reload, all.reloads.cost, 'All: Spend and Re-loads');
+  close(cut.spend.parts.reload, cut.reloads.cost, 'the period: Spend and Re-loads');
+  assert.equal(cut.reloads.n, 1);
+  assert.deepEqual(cut.sessions.map((s) => [s.short, s.steps.length]), [['long0001', 2], ['work0002', 0]], 'the first prompt had ended');
+  assert.equal(cut.spend.rows.length, cut.spend.sessions, 'every session counted has its row');
+  close(cut.spend.total, 20 * 2 + 1.6 + 40, 'the total');
+  close(cut.spend.earlier, 20 + 1.6 + 40, 'what the turns begun before it hold');
+  assert.equal(all.spend.earlier, 0);
+});
+
 test('nothing in, nothing out: empty readings rather than a throw', () => {
   for (const input of [[], null, [null, 'x', 3]]) {
     const e = R.fold(input, { now: NOW });

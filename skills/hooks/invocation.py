@@ -80,7 +80,9 @@ def entries(raw):
             continue
         exact = (it.get("case") or ("exact" if CAPS.match(name) else "any")) == "exact"
         flags = 0 if exact else re.IGNORECASE
-        sources = it.get("match") or [rf"(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])"]
+        match = it.get("match")
+        sources = [match] if isinstance(match, str) and match else match or [
+            rf"(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])"]
         try:
             patterns = [re.compile(s, flags) for s in sources]
         except (re.error, TypeError):
@@ -158,5 +160,6 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
-        pass
+    except Exception as e:
+        import hook_log
+        hook_log.note("invocation", e)

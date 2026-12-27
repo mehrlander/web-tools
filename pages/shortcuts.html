@@ -68,7 +68,7 @@
     </div>
   </header>
 
-  <main class="overflow-auto min-w-0">
+  <main class="overflow-auto min-w-0 bg-base-100">
     <div id="list">
       <!-- data-pattern and data-part declare this a List and name its parts
            (data/ui-units/codebook.md, "Declaring a pattern in markup"); nothing
@@ -476,10 +476,12 @@ function paint() {
                           row.name || row.file.replace(/\.json$/, ''))), 'title'));
     first.append(part(node('div', 'text-xs text-base-content/70', gist(row)), 'summary'));
     if (row.targets.length) {
-      const to = part(node('div', 'flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-base-content/70'), 'meta');
-      if (row.targets.some(t => !ADDRESS.test(t))) to.append(node('i', 'ph ph-arrow-right'));
+      const to = part(node('div', 'flex items-start gap-x-3 text-xs text-base-content/70'), 'meta');
+      const names = node('div', 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1');
+      if (row.targets.some(t => !ADDRESS.test(t))) to.append(node('i', 'ph ph-arrow-right shrink-0 mt-0.5 max-sm:mt-1.5'));
       // Shortcuts first, so the arrow, which means "calls", never points at an address.
-      for (const t of [...row.targets].sort((a, b) => ADDRESS.test(a) - ADDRESS.test(b))) to.append(target(t, 'max-sm:py-1'));
+      for (const t of [...row.targets].sort((a, b) => ADDRESS.test(a) - ADDRESS.test(b))) names.append(target(t, 'max-sm:py-1'));
+      to.append(names);
       first.append(to);
     }
     // A phone has no room for a column per figure, so the two that are only

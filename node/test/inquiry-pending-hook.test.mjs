@@ -234,7 +234,7 @@ test('silent and exit 0 when a record cannot be parsed or the programs file is u
   mkdirSync(path.join(bad, 'tracker', 'inquiries'), { recursive: true });
   writeFileSync(path.join(bad, 'tracker', 'inquiries', 'broken-aaaaaa.md'), Buffer.from([0xff, 0xfe, 0x00]));
   const out = execFileSync('python3', [HOOK], {
-    env: { ...process.env, CLAUDE_PROJECT_DIR: bad, CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01Lead', WEB_TOOLS_PROGRAMS: path.join(bad, 'missing.json') },
+    env: { ...process.env, TMPDIR: bad, CLAUDE_PROJECT_DIR: bad, CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01Lead', WEB_TOOLS_PROGRAMS: path.join(bad, 'missing.json') },
     encoding: 'utf8', input: '',
   });
   assert.equal(out, '');

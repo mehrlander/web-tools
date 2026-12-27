@@ -44,10 +44,6 @@ GOAL_CHARS = 240
 NEXT_CHARS = 400
 
 
-def checkouts(root):
-    return checker().tracker_checkouts(root)
-
-
 def checker():
     path = Path(__file__).resolve().parent.parent / "inquiries" / "inquiry_check.py"
     spec = importlib.util.spec_from_file_location("inquiry_check", path)
@@ -115,8 +111,9 @@ def main():
         today = date.fromisoformat(os.environ["INQUIRY_PENDING_TODAY"]) if os.environ.get("INQUIRY_PENDING_TODAY") else None
         for line in lines(os.environ, today):
             print(line)
-    except Exception:
-        pass
+    except Exception as e:
+        import hook_log
+        hook_log.note("inquiry-pending", e)
 
 
 if __name__ == "__main__":
