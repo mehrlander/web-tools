@@ -13610,19 +13610,23 @@ return (async () => {\n\
             seen.add(el)\n\
             el.addEventListener('scroll', () => fade(el), { passive: true })\n\
             if (!window.ResizeObserver || !window.requestAnimationFrame) return\n\
-            let at = 0, was = null, due = 0\n\
+            // The reader's own scroll, by the input that makes it: a row that\n\
+            // changes width can move its scrollLeft with no reader at all.\n\
+            let moved = false, was = null, due = 0\n\
+            for (const type of ['wheel', 'touchmove', 'keydown']) el.addEventListener(type, () => { moved = true }, { passive: true })\n\
+            el.addEventListener('pointerdown', (e) => { if (e.target === el) moved = true }, { passive: true })\n\
             const settle = () => {\n\
                 due = 0\n\
                 if (!el.clientWidth) return\n\
                 const tab = el.querySelector(OPEN)\n\
-                if (tab && (tab !== was || Math.abs(el.scrollLeft - at) < 2)) {\n\
+                if (tab !== was) moved = false\n\
+                if (tab && !moved) {\n\
                     const t = tab.getBoundingClientRect(), r = el.getBoundingClientRect()\n\
                     const left = t.left - r.left - PEEK, right = t.right - r.right + PEEK\n\
                     if (t.width) {\n\
                         if (left < 0) el.scrollLeft += left\n\
                         else if (right > 0) el.scrollLeft += Math.min(left, right)\n\
                         was = tab\n\
-                        at = el.scrollLeft\n\
                     }\n\
                 }\n\
                 fade(el)\n\

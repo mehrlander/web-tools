@@ -6926,6 +6926,11 @@
 ],[],[]],
 
 ["comment",[
+"The reader's own scroll, by the input that makes it: a row that",
+"changes width can move its scrollLeft with no reader at all."
+],[],[]],
+
+["comment",[
 "Small Alpine directives. Five tiers: class shortcuts (x-lines,",
 "x-btn, x-toolbar), reactive renderers (x-save-indicator, x-metric),",
 "behavior wrappers (x-action), address binding (x-blob), and registration",
