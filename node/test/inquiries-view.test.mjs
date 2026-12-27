@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeLayout, makeWindow, mount, readerSees, startAlpine, tick, until } from './bootstrap.mjs';
 import { blobSha, fakeGH } from './fake-gh.mjs';
+import { later } from './lists-github.mjs';
 
 const record = (id, { status = 'open', program = 'content', body = '' } = {}) =>
   `---\nid: ${id}\ntitle: Title of ${id}\nstatus: ${status}\nprogram: ${program}\nopened: 2026-12-01\n---\n\n## Goal\n\nKnow about ${id}.\n${body}`;
@@ -20,14 +21,16 @@ window.__app = { hasToken: () => true, inquiriesItem: 'maps', inquiriesPicks: {}
   setInquiriesItem(id) { this.inquiriesItem = id; said.push(id); }, setInquiriesPicks(p) { said.push(JSON.stringify(p)); } };
 window.document.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
 let down = null;
+const calls = later();   // the store of calls, read after the records
 const { GH, files } = fakeGH({ files: {
   'inquiries/maps.md': record('maps', { body: '\n## Questions\n\n1. **Which tiles?** The open one.\n2. **Which colors?** Settled.\n\nSee [the closed one](old.md) and [a call](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/c1-tiles.json).\n' }),
   'inquiries/speed.md': record('speed', { program: 'domain', body: '\n## Questions\n\n1. **How fast?** The open one.\n' }),
   'inquiries/old.md': record('old', { status: 'closed' }),
   'user-calls/c1-tiles.json': call('c1-tiles', { inquiry_record: { id: 'maps', questions: [1] } }),
-}, answers: { '/graphql': 404, 'git/trees/main:*': (r) => {
+}, answers: { '/graphql': 404, 'git/trees/main:*': async (r) => {
   if (down != null) return down;
-  const dir = r.path.slice('git/trees/main:'.length) + '/', at = Object.keys(files).filter((f) => f.startsWith(dir));
+  const dir = r.path.slice('git/trees/main:'.length) + '/'; if (dir === 'user-calls/') await calls.wait;
+  const at = Object.keys(files).filter((f) => f.startsWith(dir));
   return at.length ? { tree: at.map((f) => ({ path: f.slice(dir.length), type: 'blob', sha: blobSha(files[f]) })) } : 404;
 } } });
 window.GH = GH;
@@ -35,13 +38,21 @@ const shown = [];
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js', 'lib/kits/panel-tip.js',
   'lib/kits/swipe-deck.js', 'lib/kits/notes.js', 'lib/kits/findings.js', 'lib/kits/last-write.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/inquiry-records.js', 'lib/kits/title-tip.js', 'lib/kits/drag-splitter.js', 'lib/kits/lists.js', 'lib/kits/linked-swiper.js', 'lib/alpineComponents/inquiries.js']);
 // The record's own page has its own suite (inquiry-page.test.mjs); here it shows what it was handed.
-Alpine.data('inquiryBrief', (o) => ({ o, init() { shown.push(o.id); this.$el.innerHTML = o.headHtml + '<div class="text"></div>'; this.$el.querySelector('.text').innerHTML = o.text.replace(/\[([^\]]*)\]\(([^)]*)\)/g, '<a href="$2">$1</a>'); } }));
+Alpine.data('inquiryBrief', (o) => ({ opts: o, init() { shown.push(o.id); this.$el.innerHTML = '<div class="head" x-html="opts.headHtml"></div><div class="text"></div>'; this.$el.querySelector('.text').innerHTML = o.text.replace(/\[([^\]]*)\]\(([^)]*)\)/g, '<a href="$2">$1</a>'); } }));
 const { el, data } = await mount(window, 'inquiries()');
 const row = (id) => el.querySelector('[data-inq="' + id + '"]');
 const listed = () => [...el.querySelectorAll('[data-inq]')].map((n) => n.dataset.inq);
 const lists = (...ids) => until(() => listed().sort().join() === ids.join(), 'the list to hold ' + (ids.join() || 'nothing'));
 const card = () => [...el.querySelectorAll('[data-calls-for]')].map((n) => n.dataset.callsFor);
 await until(() => listed().length && !data.loading, 'the rows');
+
+test('a card drawn before the calls are read has their count in its head once they are', async () => {
+  const head = await until(() => el.querySelector('[data-calls-for="maps"] + div .head'), 'the card the address names');
+  calls.go();
+  const badge = await until(() => head.querySelector('.badge-warning'), 'the count');
+  assert.equal(badge.textContent.trim(), '1');
+  assert.match(badge.href, /user-calls\/c1-tiles\.json$/);
+});
 
 test('each row shows how its questions stand once its record is read, though nobody opens it', async () => {
   const said = (id) => row(id).querySelector('[data-row-card="questions"]')?.getAttribute('aria-label') || '';

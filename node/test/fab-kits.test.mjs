@@ -17,9 +17,9 @@ import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { repoRoot } from '../repo-root.mjs';
 import { FAB_KITS, FLOOR_PARTS, FRAME, FabParts, KIT_FILES, PART_FILES } from './fab-source.mjs';
-import { makeWindow, runLib, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, readerSees, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
-import { facts, holdParts, property, walk } from './part-facts.mjs';
+import { PAGE, facts, holdParts, property, walk } from './part-facts.mjs';
 
 // Traffic is a component of its own already (traffic-view.js), which fab-floor.js
 // mounts; Console and Peek are kits (console.js, peek.js) given a place here.
@@ -29,7 +29,10 @@ const read = f => readFileSync(path.join(repoRoot, f), 'utf8');
 const frame = read(FRAME);
 const keysOf = (name) => [...frame.slice(frame.indexOf('const ' + name + ' = ['), frame.indexOf('\n];', frame.indexOf('const ' + name + ' = ['))).matchAll(/^  \{ key: '([\w-]+)'/gm)].map(m => m[1]);
 
-const { core, parts: kitFacts, owner, stubs, reach } = holdParts(test, { component: FRAME, table: FAB_KITS,
+// Any page mounts the launcher. The Stage tab has rows only where the page has a
+// stage, which brings its own kits (stageHere).
+const { core, parts: kitFacts, owner, stubs, reach } = holdParts(test, { component: FRAME, table: FAB_KITS, more: PART_FILES,
+  ready: [...PAGE, 'lib/kits/stage-intake.js', 'lib/kits/stage-link.js'],
   kits: readdirSync(path.join(repoRoot, 'lib/kits')).filter(f => /^fab-.*\.js$/.test(f)).map(f => 'lib/kits/' + f) });
 
 const kitOf = new Function('return ' + /const FLOOR_KIT = (\{[^}]*\});/.exec(frame)[1])();
@@ -184,6 +187,23 @@ test('each floor panel tab a kit draws is drawn when it is opened', async (t) =>
       assert.ok(mark.split(', ').some(m => html.includes(m.slice(1, -1))), `FLOOR_KIT gives ${tab} ${kit.path}, which draws none of it`);
     }
   } finally { d.closeFloor(); await gone(); }
+});
+
+test('Notes and Standing draw what they read on a page that holds none of their kits', async (t) => {
+  const was = window.GH;
+  t.after(() => { window.GH = was; });
+  window.GH = fakeGH({ files: {
+    'notes/notes.jsonl': JSON.stringify({ id: 'n1', at: '2026-12-20T10:00:00Z', author: 'me', about: 'mehrlander/web-tools:pages/index.html', text: 'A note' }) + '\n',
+    'state/sessions.json': { rows: [{ id: 'aaaaaaaa', spawned: [['session_1', '🎼 Bach', ['program-session'], '2026-12-01']] }] }, 'state/activity.json': { repos: {} } } }).GH;
+  for (const [open, sel, text] of [[d => d.openNotes(), '[data-fab-notes-count]', /^1$/], [d => d.openFloor('standing'), '[data-fab-front-session]', /Bach/]]) {
+    for (const k of ['Notes', 'KeptFiles', 'StateFiles', 'WatchFeed', 'RecentRenders']) delete window[k];
+    const { host, d, gone } = await mount();
+    try {
+      d._savedToken = () => 'token';
+      open(d);
+      await until(() => text.test(readerSees(host.querySelector(sel))), `${text} in ${sel}`);
+    } finally { d.closeFloor(); await gone(); }
+  }
 });
 
 test('the floor panel is up on the tap, asks for its own file and the tab\'s together, and is drawn when they are in', async (t) => {
