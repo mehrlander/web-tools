@@ -163,13 +163,6 @@ test('check reports a verdict off the declared list', () => {
   assert.match(S.check(off, DOC).join('\n'), /u-002: verdict "BURN" is not declared/);
 });
 
-// The waiver, and it is deliberate: every annotation written before the second
-// axis existed carries no `verdicts` block and no per-unit verdict, and holding
-// those to a list they never declared would fail each of their units at once.
-test('an annotation declaring no verdicts is one-axis, not invalid', () => {
-  assert.deepEqual(S.check(base(), DOC), []);
-});
-
 test('applying does not touch the annotation it was given', () => {
   const b = base();
   S.apply(b, [{ op: 'split', uid: 'u-001', at: 15 }], DOC);

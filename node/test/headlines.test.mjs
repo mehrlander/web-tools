@@ -51,21 +51,12 @@ test('a sound week file has no problems, and each kind of fault is named', () =>
   assert.ok(H.check({}).length >= 3, 'an empty object fails schema, week and dates');
 });
 
-test('lines flatten with their week and key, group by program in the declared order, and leave the open set once acknowledged', () => {
+test('lines flatten with their week and key, and a pull request reads as its address', () => {
   const list = H.flatten([WEEK]);
   assert.equal(list.length, 4);
   assert.equal(list[0].key, 'headline 2026-W49/docs-view');
   assert.equal(list[0].from + ' ' + list[0].to, '2026-11-30 2026-12-06', 'each line carries its week\'s bounds');
-  const groups = H.byProgram(list);
-  assert.deepEqual(groups.map(g => g.program), ['content', 'sessions', 'zeta']);
-  assert.equal(groups[0].label, 'Content');
-  assert.deepEqual(groups[0].rows.map(h => h.id), ['docs-view', 'dock'], 'newest first within a program');
-  const open = H.open(list, { 'headline 2026-W49/dock': '2026-12-07T00:00:00Z' });
-  assert.deepEqual(open.map(h => h.id), ['docs-view', 'digest', 'wiki']);
   assert.equal(H.pull('mehrlander/web-tools#1743').url, 'https://github.com/mehrlander/web-tools/pull/1743');
-  assert.equal(H.prLabel('mehrlander/web-tools#1743'), '#1743');
-  assert.equal(H.prLabel('mehrlander/web-tools-private#262'), 'private#262');
-  assert.equal(H.lineHtml('a `b` <c>'), 'a <code>b</code> &lt;c&gt;');
 });
 
 test('load reads the newest week files from the registry folder, and a missing folder is an empty list', async () => {

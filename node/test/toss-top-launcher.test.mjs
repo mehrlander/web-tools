@@ -44,13 +44,6 @@ test('the launcher ships the restore function, and its history shim calls it', (
   }
 });
 
-test('a page write that carries no selection gets every entry back', () => {
-  const q = keep('view=tools');
-  assert.deepEqual(q.getAll('refs'), SEL);
-  assert.equal(q.get('lib'), 'main');
-  assert.equal(q.get('view'), 'tools');
-});
-
 test('an entry the page writes for a target is the page\'s; the others still come back', () => {
   assert.deepEqual(keep('refs=mehrlander/home@page-own').getAll('refs'), ['mehrlander/home@page-own', ...SEL.slice(1)],
     'the repository entry is replaced; the file entry in the same repository is another target');

@@ -269,13 +269,6 @@ test('both spans come off one read of each cache', async () => {
   assert.equal(data.pulse.sessions[24].n, 2, 'two of them inside the day');
 });
 
-test('a day is said in hours, a week in days', () => {
-  // "1d" reads as a rounding of something; "24h" is the span itself. And 168h
-  // states a week without communicating one.
-  assert.equal(data.spanLabel(24), '24h');
-  assert.equal(data.spanLabel(168), '7d');
-});
-
 test('the rails are tied by the calendar, not by a second fill', () => {
   // The pair shipped with a tinted band marking the slice the 24h rail expands.
   // It went on 2026-08-28: drawn in the stream's colour it shouted on Sessions

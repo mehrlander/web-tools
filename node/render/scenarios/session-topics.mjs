@@ -33,18 +33,17 @@ export default async (page) => {
   const topics = process.env.TOPICS
     ? JSON.parse(readFileSync(path.resolve(process.env.TOPICS), 'utf8'))
     : read('state/session-topics.json');
-  await page.evaluate(({ cache, topics, scope, mode, tab }) => {
+  await page.evaluate(({ cache, topics, scope, tab }) => {
     const st = window.Alpine.$data(document.querySelector('[x-data^="estate"]'));
     st.authed = true;
     st.loading = false;
     st.sessionsLoading = false;
     if (scope) st.sessionScope = scope;
-    if (mode) st._topicSizeMode = mode;
     st.takeSessions(cache);
     st.sessionTopicsDoc = topics;
     st.sessionRows_ = st.joinSessionTopics(st.sessionRows_);
     if (tab) st.setSessionTab(tab);
-  }, { cache, topics, scope: process.env.SCOPE || 'all', mode: process.env.MODE || '', tab: process.env.TAB || 'list' });
+  }, { cache, topics, scope: process.env.SCOPE || 'all', tab: process.env.TAB || 'list' });
   await page.waitForTimeout(1200);
   // ROWTAP=<n> taps the n-th topic line on the first listed row, which opens
   // that session at the topic.

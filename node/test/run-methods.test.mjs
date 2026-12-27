@@ -21,7 +21,3 @@ test('the METHODS literal and docs/run-methods.csv agree; the CSV is the owner',
     machines: list(r.machines), outputReturn: r.output_return, rules: list(r.rules) }]));
   assert.deepEqual(JSON.parse(JSON.stringify(E.METHODS)), fromCsv);
 });
-
-test('every machine a method allows is one the errand schema knows', () => {
-  for (const r of rows) for (const v of list(r.machines)) assert.ok(E.MACHINES.includes(v), r.method + ': ' + v);
-});

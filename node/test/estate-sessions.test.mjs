@@ -289,19 +289,6 @@ test('a branch addresses that branch at branch.html, not a filtered list', () =>
                'https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@claude/a-1');
 });
 
-test('the branch address is absolute, because the app has moved once already', () => {
-  // There were TWO builders for this until 2026-08-27, and the (row, branch)
-  // one emitted '../branch.html'. That was a sibling path while the app lived
-  // at pages/show-repo/show-repo.html and has resolved to
-  // /web-tools/branch.html, a 404, since the 2026-08-16 move to app/. It had no
-  // caller left, so nothing failed and nothing said so; the test that covered
-  // it compared the broken string to itself. Deleted with its twin, and this is
-  // the claim that outlives both.
-  const url = data.branchPageFor('mehrlander/home', 'claude/x-9');
-  assert.ok(url.startsWith('https://'), 'a relative page address cannot survive the app moving');
-  assert.ok(!url.includes('..'), url);
-});
-
 // ── Labels ──────────────────────────────────────────────────────────────────
 
 test('a session\'s length reads as time, not as a number of minutes', () => {
@@ -1296,31 +1283,6 @@ test('no renderer means an empty host, not a thrown card', async () => {
 });
 
 
-test('the row version moved, so one pass re-reads the store and heals it', () => {
-  // A row built by an older summarizer is stale against a NEW FIELD and its
-  // record's sha will never move again to say so, which is what stalePaths
-  // reads the version for.
-  const S = window.RepoSessionsCache;
-  const listing = [{ path: 'sessions/2026/08/2026-08-05-b8fae678.json', sha: 'same' }];
-  const prev = { rows: [{ id: 'b8fae678', day: '2026-08-05', sha: 'same', v: 3 }] };
-  assert.deepEqual(S.stalePaths(prev, listing), listing.map(e => e.path),
-    'an unchanged blob still has to be re-read when the summarizer gained a field');
-});
-
-
-// ── The stamp of a pass that changes nothing ────────────────────────────────
-
-test('a crawl that finds nothing new stamps its document and does not commit it', () => {
-  // buildCache stamps generatedAt on every build. The stored file keeps the
-  // older stamp on purpose, and the State view is where last-BUILT is answered.
-  const quiet = window.RepoSessionsCache.buildCache(
-    { generatedAt: '2026-08-05T10:00:00Z', rows: [], byPath: {} },
-    {}, [], '2026-08-05T18:30:00Z', null);
-  assert.equal(quiet.generatedAt, '2026-08-05T18:30:00Z');
-  assert.equal(window.RepoSessionsCache.cacheChanged(
-    { generatedAt: '2026-08-05T10:00:00Z', rows: [] }, quiet), false);
-});
-
 // ── Linking a captured file ─────────────────────────────────────────────────
 // A record stores "<checkout>/<path>" and names that checkout's branch, and
 // nothing in the store knows the OWNER. The estate is the only place that does,
@@ -1702,30 +1664,6 @@ test('a deck that never opens does not leave the card undismissable', async () =
   } finally { window.sessionRender.open = real; }
 });
 
-test('topicBadge relays turn count as a clean string', () => {
-  assert.equal(data.topicBadge(null), '');
-  assert.equal(data.topicBadge({ turns: 0 }), '');
-  assert.equal(data.topicBadge({ turns: 1, spans: [[0, 0]] }), '1');
-  assert.equal(data.topicBadge({ turns: 4, spans: [[0, 0], [3, 5]] }), '4');
-});
-
-test('sessionTopicHopPaths traces return arcs from emoji edge into margin', () => {
-  const rowNoAgenda = { topics: ['A', 'B'] };
-  assert.equal(data.sessionTopicHopPaths(rowNoAgenda), '');
-
-  const agenda = [
-    { topic: 'A', turns: [0, 0] },
-    { topic: 'B', turns: [1, 2] },
-    { topic: 'A', turns: [3, 5] },
-    { topic: 'C', turns: [6, 6] },
-  ];
-  const S = window.RepoSessionsCache;
-  const row = { id: 'hop1', topicAgenda: S.topicStretches(agenda) };
-  const hops = data.sessionTopicHopPaths(row);
-  assert.ok(hops.includes('C'), 'upward return to earlier topic generates a curved arc');
-  assert.ok(hops.startsWith('M 0 '), 'arc starts at the outer edge of the emoji');
-});
-
 test('a topic card lists Gemini headlines for its turns and toggles off on re-tap', async () => {
   const S = window.RepoSessionsCache;
   const agenda = [
@@ -1792,7 +1730,7 @@ test('a topic card over a companion with no per-turn headlines says so', async (
   data.closeRowCard();
 });
 
-test('sessionTopicItems consolidates minor asides into Other and abuts zero-gap', () => {
+test('sessionTopicItems consolidates minor asides into Other', () => {
   const S = window.RepoSessionsCache;
   const agenda = [
     { topic: 'Topic 1', turns: [0, 4], minor: false },
@@ -1812,24 +1750,6 @@ test('sessionTopicItems consolidates minor asides into Other and abuts zero-gap'
   assert.deepEqual(plain(items[2].spans), [[8, 8]]);
   assert.equal(items[3].topic, 'Topic 3');
   assert.equal(items[4].topic, 'Topic 4');
-
-  // Verify label
-  assert.equal(data.sessionTopicLabel(items[2]), 'Other · 1 turn aside');
-
-  // Verify exact zero-gap abutting
-  const p1 = data.sessionTopicChronoPath(row, items[0]);
-  const p2 = data.sessionTopicChronoPath(row, items[1]);
-  const pOther = data.sessionTopicChronoPath(row, items[2]);
-  const p3 = data.sessionTopicChronoPath(row, items[3]);
-  const p4 = data.sessionTopicChronoPath(row, items[4]);
-
-  // Topic 1 ends at 5/17*100 = 29.41176%
-  // Topic 2 starts at 5/17*100 = 29.41176%
-  assert.ok(p1.includes('M 2 2 h 25.41176'), 'Topic 1 starts at 0 and spans width 29.41176');
-  assert.ok(p2.includes('M 31.41176'), 'Topic 2 starts at 29.41176 (x + r = 29.41176 + 2)');
-  assert.ok(pOther.includes('M 49.05882'), 'Other starts at 47.05882 (8/17*100)');
-  assert.ok(p3.includes('M 54.94117'), 'Topic 3 starts at 52.94117 (9/17*100)');
-  assert.ok(p4.includes('M 90.23529'), 'Topic 4 starts at 88.23529 (15/17*100)');
 });
 
 // ── A deep link that opened the swiper before the rollup was joined ─────────

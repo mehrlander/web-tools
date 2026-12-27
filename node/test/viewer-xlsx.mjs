@@ -676,7 +676,8 @@ try {
     v.meta = '3 sheets\u00a0\u00b7 1 hidden\u00a0\u00b7 1 pivot\u00a0\u00b7 48.0 KB';
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     const row = document.querySelector('[data-sd-chrome]');
-    const stats = row?.querySelector('[x-text="stats"]');
+    // The viewer has a line for the figures in each of two places and shows one.
+    const stats = [...(row?.querySelectorAll('[x-text="stats"]') || [])].find((el) => el.getClientRects().length);
     const btns = row?.querySelector('[data-view-controls]')?.parentElement;
     if (!stats || !btns) return null;
     const a = stats.getBoundingClientRect(), b = btns.getBoundingClientRect();

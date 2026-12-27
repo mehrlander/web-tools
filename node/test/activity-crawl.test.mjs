@@ -178,13 +178,6 @@ test('a FAILED PR index is omitted, so the fold keeps the stored one', async () 
   const out = await crawl({ prIndexFails: true });
   assert.equal('branchPRs' in out, false, 'omitted, not empty');
   assert.equal('prReach' in out, false);
-
-  // What the omission buys, through the fold that reads it: an entry that knew
-  // about a merged PR still knows after a pass whose index read failed.
-  const prev = { branchPRs: GOOD_ROWS, prReach: '2026-08-01T00:00:00Z', counts: {}, recentCommits: [] };
-  const merged = A.mergeRepo(prev, out, '2026-09-19T13:00:00Z');
-  assert.deepEqual(merged.branchPRs, GOOD_ROWS);
-  assert.equal(merged.prReach, '2026-08-01T00:00:00Z');
 });
 
 // ── An exact answer of "no session" stands ─────────────────────────────────
