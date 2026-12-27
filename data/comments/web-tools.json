@@ -10381,7 +10381,6 @@
 ["comment","the list as last read, once it is drawn",[],[]],
 
 ["comment",[
-"wordDelta",
 "The held list shows at once as this device last read it.",
 "The groups it is drawn in are the matters, kept beside it."
 ],[],[]],
@@ -10450,6 +10449,11 @@
 "The host scrolls its list to its picked row as the rows arrive, so the",
 "head is brought to the top of the list a few times over the first",
 "seconds, until the reader scrolls or taps the list themselves."
+],[],[]],
+
+["comment",[
+"The detail under the list shows one of its documents, not whichever",
+"the host had open."
 ],[],[]],
 
 ["comment",[
@@ -26180,10 +26184,24 @@
 "private matters/<id>.json (kits/matters.js) holds it, doc-holds/ and",
 "doc-releases/ the edits (kits/doc-releases.js).",
 "",
-"One scrolling view, in the order a reader approving the matter needs:",
-"the matter, its edits by document with words removed, added and net",
-"(kits/word-counts.js, doc-hold.py stats's rule), what landing needs with",
-"the approve control, where it came from, and its history.",
+"The documents are the page: a list over, or beside, a strip of cards",
+"(kits/linked-swiper.js), one card a document, a swipe or a tap moving both.",
+"One document alone fills the page without a list. A card shows the",
+"document's edits (kits/word-counts.js counts them, by doc-hold.py stats's",
+"rule), and an edit whose passage another open proposition rewrites says so",
+"under itself and shows that wording on a tap.",
+"",
+"The rest are flairs in the head, an icon and a count each, opening a panel",
+"of the records behind it (owner, 2026-12-26: \"make use of the icon flare",
+"more\"): what it needs, other propositions on the same documents, inquiries,",
+"user calls, work threads, pull requests, mentions, sessions and history.",
+"",
+"The foot holds Approve, and names what is outstanding or overlaps.",
+"",
+"WHAT IS RELATED comes from the record's own links, the store, the connected",
+"web's index of what links to a proposition (python/connected-web.py,",
+"state/connected-web/backlinks/proposition.json, refreshed on a schedule) and",
+"the work threads on the registry's background branch.",
 "",
 "Approve writes through the Props view's own path, CallAnswer.releaseCall,",
 "once per hold: the matter's edits confirmed, the release's other",
@@ -26202,7 +26220,8 @@
 "          Close shows while the matter is still being read",
 "",
 "Reads, signed in: the matter store, the doc holds, each pull request or",
-"branch a covered edit needs, and the linked inquiry's Decisions. The kits",
+"branch a covered edit needs, the linked inquiry's Decisions, and the related",
+"records above. The kits",
 "it reads through load on first mount where the host has not loaded them.",
 "Registered at once when Alpine is already running (the floor panel loads",
 "this file on demand), on alpine:init otherwise."
@@ -26214,6 +26233,15 @@
 ],[],[]],
 
 ["comment","The kits the view reads through, where the host has not loaded them.",[],[]],
+
+["comment","Where a related thing stands, as its row draws it.",[],[]],
+
+["comment","Two wordings of one passage: either old text holds the other.",[],[]],
+
+["comment",[
+"A document by the name a reader knows it by: a skill by its folder, any",
+"other file by its own name, a README with its folder."
+],[],[]],
 
 ["comment","when what is drawn was last known current, while it may not be",[],[]],
 
@@ -26246,11 +26274,28 @@
 "cannot, the edit's words inline (diffHtml)."
 ],[],[]],
 
-["comment","2. THE EDITS, BY DOCUMENT",[],[]],
+["comment",[
+"Its categories as the words its caption in a reply carries (doc-hold's",
+"propositions.py, tags)."
+],[],[]],
 
-["comment","3. WHAT LANDING NEEDS, AND THE APPROVE CONTROL",[],[]],
+["comment","The tool its size makes it (WordCounts.tool), while it is held.",[],[]],
 
-["comment","4. WHERE IT CAME FROM",[],[]],
+["comment",[
+"What is outstanding, in the foot's words and naming it: what it needs",
+"that is not on main, else an open proposition rewriting one of its",
+"passages. Nothing outstanding says nothing."
+],[],[]],
+
+["comment","The document and the edit where the overlap is, its other wording shown.",[],[]],
+
+["comment","1. THE MATTER: one line of facts at any width, then its title and why",[],[]],
+
+["comment","The panel a flair opens, over the documents",[],[]],
+
+["comment","2. THE DOCUMENTS (syncList)",[],[]],
+
+["comment","3. WHERE LANDING STANDS, AND APPROVE",[],[]],
 
 ["comment",[
 "Drawn first as this device last read it (kits/kept-files.js), and else",
@@ -26276,6 +26321,43 @@
 "The holds a proposition was made from: those still in the old store",
 "are closed, and are its history; the rest are its documents."
 ],[],[]],
+
+["comment",[
+"── The list ──────────────────────────────────────────────────────────",
+"Other propositions with wording for one of this one's documents: the",
+"open ones, then the last few landed. `same`: a passage both rewrite, so",
+"the second to land will not find its text."
+],[],[]],
+
+["comment",[
+"Its documents, then every record the flairs open: { id, kindKey, title,",
+"kind, state, tip, href, sub }, `sub` the line under a record's title."
+],[],[]],
+
+["comment","Pull requests its reason or its edits' reasons name, past those it needs.",[],[]],
+
+["comment","Other open propositions' edits to the passage edit `e` rewrites.",[],[]],
+
+["comment","One document needs no list: its card is the page.",[],[]],
+
+["comment",[
+"The records behind a flair, each a link with where it stands and one",
+"line about it; history as dated lines, after the owner's words."
+],[],[]],
+
+["comment",[
+"Another proposition's wording for the passage above, under it: who, and",
+"on a tap its own edit, drawn the same way."
+],[],[]],
+
+["comment","A document's edits, each as the Props view reads it (drawEdit).",[],[]],
+
+["comment",[
+"The records past the store. Each part that does not read is left out and",
+"noted; the page stands without it."
+],[],[]],
+
+["comment","A record that names many propositions is a list of them, not about this one.",[],[]],
 
 ["comment",[
 "doc-hold.py closure's walk: each covered edit's needs, followed into",
@@ -96885,6 +96967,12 @@
 ["comment",[
 "SequenceMatcher.get_matching_blocks with no junk: the longest common run,",
 "then the same search either side of it."
+],[],[]],
+
+["comment",[
+"The kind of work an edit to existing text is, by its size: a cut, a tweak",
+"or a rebuild; null for a new document or mostly added text. As",
+"skills/documentation/propositions.py tool() reads it."
 ],[],[]]
 ]],
 ["lib/kits/work-declarations.js",[
@@ -143489,6 +143577,13 @@
 
 ["comment","cite.py from a copy of the files it reads, with a stand-in for `gh`.",[],[]]
 ]],
+["node/test/proposition-page.test.mjs",[
+["header",[
+"The proposition page (alpineComponents/matter-brief.js, rows, flairs and",
+"standing): which records its flairs count, in what state, and what the foot",
+"says is outstanding. Fixtures only."
+],[],[]]
+]],
 ["node/test/propositions.test.mjs",[
 ["header",[
 "The proposition store (inquiry matters-gz4meg): one numbered record per",
@@ -178350,7 +178445,8 @@
 "          session and hits, the web-tools code map, the budget-drs lineage pipeline, and the",
 "          path columns of the registries in web-tools docs/registries.csv",
 "  tier 2  hand-written links: Markdown links in files no generator writes, an inquiry's and",
-"          a task's prose links, and home's thread manifests",
+"          a task's prose links, a proposition an inquiry names by its number or older id,",
+"          and home's thread manifests",
 "  tier 4  a file's place, which nobody wrote: the nearest folder README.md above a file no",
 "          other edge reaches, so the record that describes a folder also reaches its files.",
 "          A repository's root README.md is not used, since it would reach every file",
@@ -178372,6 +178468,7 @@
 "                       reason, clause; one row per occurrence, sorted",
 "  backlinks/inquiry.json  per inquiry id, the records and files that link to it, one entry",
 "                       per source and field with its count, label, clause and address",
+"  backlinks/proposition.json  the same per proposition number",
 "  unresolved.csv       every missing target, with its field, edge count and first sources",
 "  summary.json         the commit each repository was read at, and counts per tier and field",
 "",
@@ -178384,6 +178481,8 @@
 
 ["comment","tier 4, derived in Estate.contained",[],[]],
 
+["comment","'proposition 40', or an older id such as e39dc56a-lenovo-checks.",[],[]],
+
 ["comment","name -> checkout path",[],[]],
 
 ["comment","node id -> label",[],[]],
@@ -178391,6 +178490,11 @@
 ["docstring",[
 "A path named in one repository: that repository's file, else the one other estate",
 "repository holding it, else the file a folder move names, else missing."
+],[],[]],
+
+["docstring",[
+"A proposition by its number, one of its documents (40-2), or the id an older",
+"record had (propositions/ids.json), else None."
 ],[],[]],
 
 ["docstring","(target id, target kind, resolution) for a link, or None to skip it.",[],[]],
@@ -178402,6 +178506,11 @@
 ["comment",[
 "A short introduction belongs to its thread. Do not infer",
 "subject memberships from words in the introduction."
+],[],[]],
+
+["comment",[
+"A record names a proposition by its number, or by the id its wording had",
+"before propositions were numbered, more often than it links one."
 ],[],[]],
 
 ["comment","an image embeds; it is not a link",[],[]],
@@ -183576,8 +183685,13 @@
 ],[],[]],
 
 ["comment",[
-"The net words, over a proposition's documents, from which it is tagged `cut`",
-"and `bulk`. Not yet confirmed by the owner (2026-12-24)."
+"The net words, over a proposition's documents, from which it is a cut (tool)",
+"and is tagged `bulk`. Not yet confirmed by the owner (2026-12-24)."
+],[],[]],
+
+["comment",[
+"The words added and removed up to which it is a tweak, and the share of the",
+"added words under which removed ones leave it mostly added text."
 ],[],[]],
 
 ["comment","The verdicts that settle an edit, as kits/doc-releases.js's DECIDED has them.",[],[]],
@@ -183637,16 +183751,22 @@
 ],[],[]],
 
 ["docstring",[
+"The kind of work its edits to existing text are, by their size: 🪓 a cut,",
+"🪛 a tweak, ⚒️ a rebuild; \"\" for a new document or mostly added text. As",
+"lib/kits/word-counts.js tool() reads it."
+],[],[]],
+
+["docstring",[
 "The words that say what kind of change it is, in order: `rule` where",
 "a category is prescriptive, `new` and `fix` for the actions new and",
-"correct, then `cut` or `bulk` by its net words. `new` already says that",
+"correct, then `bulk` by its net words. `new` already says that",
 "words are added, so a proposition tagged `new` is not tagged `bulk`."
 ],[],[]],
 
 ["docstring",[
 "The one Markdown caption for a proposition: its animal (`mark` where it",
 "has none) and its title in italics as the link to it, its document count as",
-"a link, and its tags."
+"a link, its tool and its tags."
 ],[],[]],
 
 ["docstring",[
