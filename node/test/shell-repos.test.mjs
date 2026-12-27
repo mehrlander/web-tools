@@ -258,10 +258,10 @@ test('the repo masthead and every tab can be pressed, and draw what they name', 
   assert.deepEqual({ ...args.fileBrowser }, { repo: 'mehrlander/home', ref: 'claude/x', dir: '' });
 
   // 4. The README reads as a project's does, at the column's width and the same size.
-  // own way: a size and a width are styles, and nothing else says them
   const project = $('article').ownerDocument.createElement('div');
   project.innerHTML = viewTemplates().projectView;
   assert.equal($('article').className, project.querySelector('article').className);
+  // own way: the reading column is a style, and nothing else says it
   assert.match($('article').className, /!max-w-none/);
 });
 
