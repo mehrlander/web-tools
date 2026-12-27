@@ -236,8 +236,8 @@
    "path": "pages/dictate.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 5674,
-   "bytes": 348898,
+   "lines": 5680,
+   "bytes": 349259,
    "tests": 15,
    "boot": "standalone",
    "reads": [
@@ -663,7 +663,7 @@
    "family": "pages:loader",
    "lines": 2333,
    "bytes": 129192,
-   "tests": 65,
+   "tests": 64,
    "boot": "loader",
    "routes": [
     "app"
@@ -2910,7 +2910,7 @@
    "family": "alpineComponents/tools",
    "lines": 422,
    "bytes": 27676,
-   "tests": 131,
+   "tests": 132,
    "bundle": {
     "app": {
      "raw": 22512,
@@ -3016,17 +3016,17 @@
    "path": "lib/alpineComponents/waiting.js",
    "layer": "component",
    "family": "alpineComponents/waiting",
-   "lines": 2090,
-   "bytes": 151083,
+   "lines": 2097,
+   "bytes": 151372,
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 121498,
-     "gz": 29807
+     "raw": 121736,
+     "gz": 29902
     },
     "lib": {
-     "raw": 121498,
-     "gz": 29807
+     "raw": 121736,
+     "gz": 29902
     }
    },
    "reads": [
@@ -3401,17 +3401,17 @@
    "path": "lib/kits/call-answer.js",
    "layer": "kit",
    "family": "kits/call-*",
-   "lines": 475,
-   "bytes": 30338,
+   "lines": 482,
+   "bytes": 30634,
    "tests": 25,
    "bundle": {
     "app": {
-     "raw": 18944,
-     "gz": 6222
+     "raw": 19189,
+     "gz": 6307
     },
     "lib": {
-     "raw": 18944,
-     "gz": 6222
+     "raw": 19189,
+     "gz": 6307
     }
    }
   },
@@ -3859,13 +3859,13 @@
    "path": "lib/kits/dictate-record.js",
    "layer": "kit",
    "family": "kits/dictate-*",
-   "lines": 330,
-   "bytes": 17059,
+   "lines": 335,
+   "bytes": 17363,
    "tests": 2,
    "bundle": {
     "lib": {
-     "raw": 11588,
-     "gz": 3665
+     "raw": 11835,
+     "gz": 3790
     }
    }
   },
@@ -4726,17 +4726,17 @@
    "path": "lib/kits/fab-take.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 606,
-   "bytes": 33497,
+   "lines": 615,
+   "bytes": 33837,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 27755,
-     "gz": 7440
+     "raw": 28058,
+     "gz": 7549
     },
     "lib": {
-     "raw": 27755,
-     "gz": 7440
+     "raw": 28058,
+     "gz": 7549
     }
    }
   },
@@ -5357,17 +5357,17 @@
    "path": "lib/kits/look.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 3028,
-   "bytes": 163323,
+   "lines": 3034,
+   "bytes": 163560,
    "tests": 23,
    "bundle": {
     "app": {
-     "raw": 109572,
-     "gz": 30355
+     "raw": 109753,
+     "gz": 30439
     },
     "lib": {
-     "raw": 109572,
-     "gz": 30355
+     "raw": 109753,
+     "gz": 30439
     }
    },
    "reads": [
@@ -5538,17 +5538,17 @@
    "path": "lib/kits/md-diff.js",
    "layer": "kit",
    "family": "kits/md-*",
-   "lines": 2234,
-   "bytes": 123027,
+   "lines": 2240,
+   "bytes": 123250,
    "tests": 12,
    "bundle": {
     "app": {
-     "raw": 67598,
-     "gz": 18686
+     "raw": 67765,
+     "gz": 18770
     },
     "lib": {
-     "raw": 67598,
-     "gz": 18686
+     "raw": 67765,
+     "gz": 18770
     }
    }
   },
@@ -5610,17 +5610,17 @@
    "path": "lib/kits/md-edit.js",
    "layer": "kit",
    "family": "kits/md-*",
-   "lines": 990,
-   "bytes": 54806,
+   "lines": 994,
+   "bytes": 54995,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 44456,
-     "gz": 13099
+     "raw": 44583,
+     "gz": 13167
     },
     "lib": {
-     "raw": 44456,
-     "gz": 13099
+     "raw": 44583,
+     "gz": 13167
     }
    },
    "reads": [
@@ -5667,17 +5667,17 @@
    "path": "lib/kits/md-track.js",
    "layer": "kit",
    "family": "alpineComponents/viewer",
-   "lines": 675,
-   "bytes": 36406,
+   "lines": 680,
+   "bytes": 36634,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 29890,
-     "gz": 8710
+     "raw": 30059,
+     "gz": 8807
     },
     "lib": {
-     "raw": 29890,
-     "gz": 8710
+     "raw": 30059,
+     "gz": 8807
     }
    }
   },
@@ -6214,17 +6214,17 @@
    "path": "lib/kits/program-talk.js",
    "layer": "kit",
    "family": "alpineComponents/program",
-   "lines": 165,
-   "bytes": 13533,
+   "lines": 176,
+   "bytes": 14054,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 12637,
-     "gz": 3471
+     "raw": 13134,
+     "gz": 3636
     },
     "lib": {
-     "raw": 12637,
-     "gz": 3471
+     "raw": 13134,
+     "gz": 3636
     }
    }
   },
@@ -7085,17 +7085,17 @@
    "path": "lib/kits/stage-compare.js",
    "layer": "kit",
    "family": "alpineComponents/stage",
-   "lines": 663,
-   "bytes": 36733,
+   "lines": 674,
+   "bytes": 37161,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 23492,
-     "gz": 6175
+     "raw": 23893,
+     "gz": 6287
     },
     "lib": {
-     "raw": 23492,
-     "gz": 6175
+     "raw": 23893,
+     "gz": 6287
     }
    }
   },
@@ -7657,17 +7657,17 @@
    "path": "lib/kits/user-calls.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 372,
-   "bytes": 22177,
+   "lines": 377,
+   "bytes": 22404,
    "tests": 54,
    "bundle": {
     "app": {
-     "raw": 13905,
-     "gz": 4520
+     "raw": 14073,
+     "gz": 4613
     },
     "lib": {
-     "raw": 13905,
-     "gz": 4520
+     "raw": 14073,
+     "gz": 4613
     }
    }
   },
@@ -8358,6 +8358,15 @@
    "invocation": "npm:action-icons"
   },
   {
+   "path": "node/build/agent-prompts.mjs",
+   "layer": "script",
+   "family": "scripts:node/build",
+   "lines": 59,
+   "bytes": 3021,
+   "tests": 3,
+   "invocation": "npm:agent-prompts"
+  },
+  {
    "path": "node/build/bake.mjs",
    "layer": "script",
    "family": "scripts:node/build",
@@ -8370,8 +8379,8 @@
    "path": "node/build/build-app-css.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 243,
-   "bytes": 14616,
+   "lines": 244,
+   "bytes": 14617,
    "tests": 2,
    "invocation": "npm:build:app-css"
   },
@@ -8379,8 +8388,8 @@
    "path": "node/build/build-app.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 173,
-   "bytes": 8856,
+   "lines": 174,
+   "bytes": 8853,
    "tests": 5,
    "invocation": "npm:build:app"
   },
@@ -8388,8 +8397,8 @@
    "path": "node/build/build-lib.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 130,
-   "bytes": 6324,
+   "lines": 131,
+   "bytes": 6328,
    "tests": 3,
    "invocation": "npm:build:lib"
   },
@@ -8397,8 +8406,8 @@
    "path": "node/build/build-pages-css.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 79,
-   "bytes": 4526,
+   "lines": 80,
+   "bytes": 4539,
    "tests": 1,
    "invocation": "npm:build:pages-css"
   },
@@ -8406,8 +8415,8 @@
    "path": "node/build/build.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 106,
-   "bytes": 4759,
+   "lines": 107,
+   "bytes": 4823,
    "tests": 4,
    "invocation": "npm:build:page"
   },
@@ -8442,8 +8451,8 @@
    "path": "node/build/commit-rules.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 281,
-   "bytes": 14810,
+   "lines": 294,
+   "bytes": 15870,
    "tests": 8,
    "invocation": "npm:artifacts:refresh"
   },
@@ -8506,7 +8515,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 110,
-   "bytes": 5780,
+   "bytes": 5781,
    "tests": 2,
    "invocation": "npm:doc-versions"
   },
@@ -8541,8 +8550,8 @@
    "path": "node/build/floor-anatomy.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 100,
-   "bytes": 5215,
+   "lines": 101,
+   "bytes": 5213,
    "tests": 6,
    "invocation": "npm:floor-anatomy"
   },
@@ -8559,8 +8568,8 @@
    "path": "node/build/graphql-schema.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 228,
-   "bytes": 10294,
+   "lines": 229,
+   "bytes": 10368,
    "tests": 0,
    "invocation": "npm:graphql-schema"
   },
@@ -8586,8 +8595,8 @@
    "path": "node/build/lists-md.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 68,
-   "bytes": 2915,
+   "lines": 69,
+   "bytes": 2872,
    "tests": 1,
    "invocation": "npm:lists-md"
   },
@@ -8604,8 +8613,8 @@
    "path": "node/build/pages-index.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 539,
-   "bytes": 27666,
+   "lines": 540,
+   "bytes": 27664,
    "tests": 3,
    "invocation": "npm:pages-index"
   },
@@ -8622,8 +8631,8 @@
    "path": "node/build/peeves-csv.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 58,
-   "bytes": 2607,
+   "lines": 59,
+   "bytes": 2587,
    "tests": 1,
    "invocation": "npm:peeves-csv"
   },
@@ -8631,8 +8640,8 @@
    "path": "node/build/policy-skills.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 110,
-   "bytes": 4462,
+   "lines": 108,
+   "bytes": 4315,
    "tests": 2,
    "invocation": "npm:policy-skills"
   },
@@ -8677,7 +8686,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 437,
-   "bytes": 21964,
+   "bytes": 21981,
    "tests": 2,
    "invocation": "npm:sample-workbook"
   },
@@ -8694,8 +8703,8 @@
    "path": "node/build/skill-flows.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 207,
-   "bytes": 9809,
+   "lines": 208,
+   "bytes": 9745,
    "tests": 2,
    "invocation": "npm:skill-flows"
   },
@@ -8721,9 +8730,9 @@
    "path": "node/build/toss-inline.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 150,
-   "bytes": 6562,
-   "tests": 10,
+   "lines": 151,
+   "bytes": 6516,
+   "tests": 9,
    "invocation": "npm:toss-inline"
   },
   {
@@ -8758,7 +8767,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 71,
-   "bytes": 3418,
+   "bytes": 3361,
    "tests": 5,
    "invocation": "npm:vendor-docs"
   },
@@ -8775,8 +8784,8 @@
    "path": "node/build/view-models.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 202,
-   "bytes": 11417,
+   "lines": 203,
+   "bytes": 11404,
    "tests": 2,
    "invocation": "npm:view-models"
   },
@@ -9486,8 +9495,8 @@
    "path": "python/build-tooltips.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 343,
-   "bytes": 14193,
+   "lines": 340,
+   "bytes": 14158,
    "tests": 1,
    "invocation": "imported"
   },
@@ -9873,9 +9882,9 @@
    "path": "python/swarm/dome.py",
    "layer": "script",
    "family": "scripts:python/swarm",
-   "lines": 528,
-   "bytes": 24640,
-   "tests": 1,
+   "lines": 529,
+   "bytes": 24231,
+   "tests": 2,
    "invocation": "argv"
   },
   {
@@ -9891,9 +9900,9 @@
    "path": "python/swarm/swarm.py",
    "layer": "script",
    "family": "scripts:python/swarm",
-   "lines": 307,
-   "bytes": 14498,
-   "tests": 1,
+   "lines": 313,
+   "bytes": 14693,
+   "tests": 2,
    "invocation": "argv"
   },
   {
@@ -10057,24 +10066,6 @@
    "bytes": 2399,
    "tests": 0,
    "invocation": "imported"
-  },
-  {
-   "path": "skills/hooks/hook_strings.py",
-   "layer": "script",
-   "family": "scripts:skills/hooks",
-   "lines": 71,
-   "bytes": 2927,
-   "tests": 3,
-   "invocation": "imported"
-  },
-  {
-   "path": "skills/hooks/hook_strings.sh",
-   "layer": "script",
-   "family": "scripts:skills/hooks",
-   "lines": 14,
-   "bytes": 720,
-   "tests": 1,
-   "invocation": "none found"
   },
   {
    "path": "skills/hooks/idle-prod.py",
@@ -10327,6 +10318,24 @@
    "bytes": 3092,
    "tests": 1,
    "invocation": "npm:stat-cards"
+  },
+  {
+   "path": "skills/hooks/strings_file.py",
+   "layer": "script",
+   "family": "scripts:skills/hooks",
+   "lines": 71,
+   "bytes": 2928,
+   "tests": 3,
+   "invocation": "imported"
+  },
+  {
+   "path": "skills/hooks/strings_file.sh",
+   "layer": "script",
+   "family": "scripts:skills/hooks",
+   "lines": 14,
+   "bytes": 720,
+   "tests": 1,
+   "invocation": "none found"
   },
   {
    "path": "skills/hooks/topic-context.py",
@@ -12240,6 +12249,7 @@
    "head": "",
    "files": [
     "node/build/action-icons.mjs",
+    "node/build/agent-prompts.mjs",
     "node/build/bake.mjs",
     "node/build/build-app-css.mjs",
     "node/build/build-app.mjs",
@@ -12469,8 +12479,6 @@
     "skills/hooks/governing-docs.py",
     "skills/hooks/held-edits.py",
     "skills/hooks/hook_log.py",
-    "skills/hooks/hook_strings.py",
-    "skills/hooks/hook_strings.sh",
     "skills/hooks/idle-prod.py",
     "skills/hooks/inquiry-pending.py",
     "skills/hooks/invocation.py",
@@ -12499,6 +12507,8 @@
     "skills/hooks/standing-sessions.py",
     "skills/hooks/stat-cards-guard.sh",
     "skills/hooks/stat-cards.py",
+    "skills/hooks/strings_file.py",
+    "skills/hooks/strings_file.sh",
     "skills/hooks/topic-context.py",
     "skills/hooks/wake-quiet-hint.sh",
     "skills/hooks/warn-governing-docs.sh",
@@ -18483,6 +18493,16 @@
    "kind": "calls"
   },
   {
+   "from": "node/build/agent-prompts.mjs",
+   "to": "node/build/commit-rules.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/agent-prompts.mjs",
+   "to": "node/build/registries-load.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/build/bake.mjs",
    "to": "node/build/graph.mjs",
    "kind": "calls"
@@ -18498,8 +18518,18 @@
    "kind": "calls"
   },
   {
+   "from": "node/build/build-app-css.mjs",
+   "to": "node/build/commit-rules.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/build/build-app.mjs",
    "to": "node/build/bundle-text.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/build-app.mjs",
+   "to": "node/build/commit-rules.mjs",
    "kind": "calls"
   },
   {
@@ -18515,6 +18545,11 @@
   {
    "from": "node/build/build-lib.mjs",
    "to": "node/build/bundle-text.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/build-lib.mjs",
+   "to": "node/build/commit-rules.mjs",
    "kind": "calls"
   },
   {
@@ -18530,6 +18565,11 @@
   {
    "from": "node/build/build.mjs",
    "to": "node/build/bundle-text.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/build.mjs",
+   "to": "node/build/commit-rules.mjs",
    "kind": "calls"
   },
   {
@@ -18575,6 +18615,11 @@
   {
    "from": "node/build/code-map.mjs",
    "to": "node/build/view-models.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/commit-rules.mjs",
+   "to": "node/build/agent-prompts.mjs",
    "kind": "calls"
   },
   {
@@ -18819,7 +18864,27 @@
   },
   {
    "from": "node/build/floor-anatomy.mjs",
+   "to": "node/build/commit-rules.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/floor-anatomy.mjs",
    "to": "node/build/registries-load.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/graphql-schema.mjs",
+   "to": "node/build/commit-rules.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/lists-md.mjs",
+   "to": "node/build/commit-rules.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/pages-index.mjs",
+   "to": "node/build/commit-rules.mjs",
    "kind": "calls"
   },
   {
@@ -18849,7 +18914,17 @@
   },
   {
    "from": "node/build/peeves-csv.mjs",
+   "to": "node/build/commit-rules.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/peeves-csv.mjs",
    "to": "node/build/registries-load.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/policy-skills.mjs",
+   "to": "node/build/commit-rules.mjs",
    "kind": "calls"
   },
   {
@@ -18898,6 +18973,11 @@
    "kind": "calls"
   },
   {
+   "from": "node/build/sample-workbook.mjs",
+   "to": "node/build/commit-rules.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/build/shot-store.mjs",
    "to": "node/build/kit-shim.mjs",
    "kind": "calls"
@@ -18920,6 +19000,11 @@
   {
    "from": "node/build/tools-index.mjs",
    "to": "node/build/registries-load.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/toss-inline.mjs",
+   "to": "node/build/commit-rules.mjs",
    "kind": "calls"
   },
   {
@@ -18979,12 +19064,22 @@
   },
   {
    "from": "node/build/vendor-docs.mjs",
+   "to": "node/build/commit-rules.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/vendor-docs.mjs",
    "to": "node/build/registries-load.mjs",
    "kind": "calls"
   },
   {
    "from": "node/build/verify-build.mjs",
    "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/view-models.mjs",
+   "to": "node/build/commit-rules.mjs",
    "kind": "calls"
   },
   {
@@ -19699,7 +19794,7 @@
   },
   {
    "from": "skills/hooks/account-skills.py",
-   "to": "skills/hooks/hook_strings.py",
+   "to": "skills/hooks/strings_file.py",
    "kind": "calls"
   },
   {
@@ -19719,7 +19814,7 @@
   },
   {
    "from": "skills/hooks/context-size-hint.py",
-   "to": "skills/hooks/hook_strings.py",
+   "to": "skills/hooks/strings_file.py",
    "kind": "calls"
   },
   {
@@ -19729,7 +19824,7 @@
   },
   {
    "from": "skills/hooks/default-files-hint.py",
-   "to": "skills/hooks/hook_strings.py",
+   "to": "skills/hooks/strings_file.py",
    "kind": "calls"
   },
   {
@@ -19749,12 +19844,7 @@
   },
   {
    "from": "skills/hooks/held-edits.py",
-   "to": "skills/hooks/hook_strings.py",
-   "kind": "calls"
-  },
-  {
-   "from": "skills/hooks/idle-prod.py",
-   "to": "skills/hooks/hook_strings.py",
+   "to": "skills/hooks/strings_file.py",
    "kind": "calls"
   },
   {
@@ -19768,13 +19858,18 @@
    "kind": "calls"
   },
   {
+   "from": "skills/hooks/idle-prod.py",
+   "to": "skills/hooks/strings_file.py",
+   "kind": "calls"
+  },
+  {
    "from": "skills/hooks/inquiry-pending.py",
    "to": "skills/hooks/hook_log.py",
    "kind": "calls"
   },
   {
    "from": "skills/hooks/inquiry-pending.py",
-   "to": "skills/hooks/hook_strings.py",
+   "to": "skills/hooks/strings_file.py",
    "kind": "calls"
   },
   {
@@ -19784,7 +19879,7 @@
   },
   {
    "from": "skills/hooks/invocation.py",
-   "to": "skills/hooks/hook_strings.py",
+   "to": "skills/hooks/strings_file.py",
    "kind": "calls"
   },
   {
@@ -19809,12 +19904,12 @@
   },
   {
    "from": "skills/hooks/pr-conflict-hint.py",
-   "to": "skills/hooks/hook_strings.py",
+   "to": "skills/hooks/pr_cache.py",
    "kind": "calls"
   },
   {
    "from": "skills/hooks/pr-conflict-hint.py",
-   "to": "skills/hooks/pr_cache.py",
+   "to": "skills/hooks/strings_file.py",
    "kind": "calls"
   },
   {
@@ -19824,7 +19919,7 @@
   },
   {
    "from": "skills/hooks/reading-column.py",
-   "to": "skills/hooks/hook_strings.py",
+   "to": "skills/hooks/strings_file.py",
    "kind": "calls"
   },
   {
@@ -19834,7 +19929,7 @@
   },
   {
    "from": "skills/hooks/session-detail-caption.py",
-   "to": "skills/hooks/hook_strings.py",
+   "to": "skills/hooks/strings_file.py",
    "kind": "calls"
   },
   {
@@ -19849,22 +19944,22 @@
   },
   {
    "from": "skills/hooks/standing-context.py",
-   "to": "skills/hooks/hook_strings.py",
+   "to": "skills/hooks/standing-sessions.py",
    "kind": "calls"
   },
   {
    "from": "skills/hooks/standing-context.py",
-   "to": "skills/hooks/standing-sessions.py",
-   "kind": "calls"
-  },
-  {
-   "from": "skills/hooks/standing-pass.py",
-   "to": "skills/hooks/hook_strings.py",
+   "to": "skills/hooks/strings_file.py",
    "kind": "calls"
   },
   {
    "from": "skills/hooks/standing-pass.py",
    "to": "skills/hooks/standing-sessions.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/standing-pass.py",
+   "to": "skills/hooks/strings_file.py",
    "kind": "calls"
   },
   {
@@ -19874,12 +19969,12 @@
   },
   {
    "from": "skills/hooks/standing-sessions.py",
-   "to": "skills/hooks/hook_strings.py",
+   "to": "skills/hooks/session-detail-caption.py",
    "kind": "calls"
   },
   {
    "from": "skills/hooks/standing-sessions.py",
-   "to": "skills/hooks/session-detail-caption.py",
+   "to": "skills/hooks/strings_file.py",
    "kind": "calls"
   },
   {
@@ -19899,12 +19994,12 @@
   },
   {
    "from": "skills/hooks/topic-context.py",
-   "to": "skills/hooks/hook_strings.py",
+   "to": "skills/hooks/session-detail-caption.py",
    "kind": "calls"
   },
   {
    "from": "skills/hooks/topic-context.py",
-   "to": "skills/hooks/session-detail-caption.py",
+   "to": "skills/hooks/strings_file.py",
    "kind": "calls"
   }
  ],
