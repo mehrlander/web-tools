@@ -63,8 +63,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 5424,
-   "bytes": 314160,
+   "lines": 5507,
+   "bytes": 319428,
    "tests": 137,
    "reads": [
     "state/activity.json",
@@ -99,6 +99,7 @@
     "web-tools:config-saved",
     "web-tools:configs-refreshed",
     "web-tools:open-session",
+    "web-tools:token-changed",
     "wt:bridge-synced"
    ]
   },
@@ -132,7 +133,7 @@
    "family": "pages:loader",
    "lines": 2718,
    "bytes": 148102,
-   "tests": 4,
+   "tests": 5,
    "boot": "loader",
    "reads": [
     "docs/CONVENTIONS.md"
@@ -235,8 +236,8 @@
    "path": "pages/dictate.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 5651,
-   "bytes": 347102,
+   "lines": 5674,
+   "bytes": 348898,
    "tests": 15,
    "boot": "standalone",
    "reads": [
@@ -312,8 +313,8 @@
    "path": "pages/image-board.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 428,
-   "bytes": 28516,
+   "lines": 437,
+   "bytes": 29122,
    "tests": 3,
    "boot": "prebuild"
   },
@@ -359,7 +360,7 @@
    "family": "pages:loader",
    "lines": 613,
    "bytes": 36280,
-   "tests": 7,
+   "tests": 8,
    "boot": "loader"
   },
   {
@@ -528,12 +529,15 @@
    "path": "pages/session.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 479,
-   "bytes": 29312,
+   "lines": 490,
+   "bytes": 29937,
    "tests": 36,
    "boot": "prebuild",
    "reads": [
     "state/session-menu.json"
+   ],
+   "hears": [
+    "web-tools:token-changed"
    ]
   },
   {
@@ -657,8 +661,8 @@
    "path": "pages/toss-render.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 2328,
-   "bytes": 129307,
+   "lines": 2336,
+   "bytes": 129748,
    "tests": 65,
    "boot": "loader",
    "routes": [
@@ -686,12 +690,15 @@
    "path": "pages/turn.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 402,
-   "bytes": 24720,
-   "tests": 17,
+   "lines": 414,
+   "bytes": 25373,
+   "tests": 18,
    "boot": "prebuild",
    "reads": [
     "state/session-menu.json"
+   ],
+   "hears": [
+    "web-tools:token-changed"
    ]
   },
   {
@@ -1448,19 +1455,22 @@
    "path": "lib/alpineComponents/here-view.js",
    "layer": "component",
    "family": "alpineComponents/here-view",
-   "lines": 1043,
-   "bytes": 62739,
+   "lines": 1053,
+   "bytes": 63243,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 51169,
-     "gz": 13101
+     "raw": 51710,
+     "gz": 13271
     },
     "lib": {
-     "raw": 51169,
-     "gz": 13101
+     "raw": 51710,
+     "gz": 13271
     }
-   }
+   },
+   "hears": [
+    "web-tools:token-changed"
+   ]
   },
   {
    "path": "lib/alpineComponents/idb-importer.js",
@@ -2325,16 +2335,16 @@
    "layer": "component",
    "family": "alpineComponents/map",
    "lines": 1608,
-   "bytes": 99993,
+   "bytes": 100009,
    "tests": 43,
    "bundle": {
     "app": {
-     "raw": 70621,
-     "gz": 19049
+     "raw": 70637,
+     "gz": 19058
     },
     "lib": {
-     "raw": 70621,
-     "gz": 19049
+     "raw": 70637,
+     "gz": 19058
     }
    },
    "reads": [
@@ -2685,16 +2695,16 @@
    "layer": "component",
    "family": "alpineComponents/repo",
    "lines": 608,
-   "bytes": 37340,
+   "bytes": 37410,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 34327,
-     "gz": 7704
+     "raw": 34346,
+     "gz": 7707
     },
     "lib": {
-     "raw": 34327,
-     "gz": 7704
+     "raw": 34346,
+     "gz": 7707
     }
    },
    "reads": [
@@ -3082,17 +3092,17 @@
    "path": "lib/gh-auth.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 381,
-   "bytes": 20988,
-   "tests": 14,
+   "lines": 387,
+   "bytes": 21312,
+   "tests": 16,
    "bundle": {
     "app": {
-     "raw": 13848,
-     "gz": 4718
+     "raw": 14017,
+     "gz": 4765
     },
     "lib": {
-     "raw": 13848,
-     "gz": 4718
+     "raw": 14017,
+     "gz": 4765
     }
    }
   },
@@ -4589,16 +4599,16 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 581,
-   "bytes": 41213,
+   "bytes": 41232,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 27738,
-     "gz": 7102
+     "raw": 27757,
+     "gz": 7111
     },
     "lib": {
-     "raw": 27738,
-     "gz": 7102
+     "raw": 27757,
+     "gz": 7111
     }
    }
   },
@@ -4756,17 +4766,17 @@
    "path": "lib/kits/fab-token.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 269,
-   "bytes": 15090,
+   "lines": 268,
+   "bytes": 15081,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 7475,
-     "gz": 2426
+     "raw": 7488,
+     "gz": 2429
     },
     "lib": {
-     "raw": 7475,
-     "gz": 2426
+     "raw": 7488,
+     "gz": 2429
     }
    }
   },
@@ -5637,17 +5647,17 @@
    "path": "lib/kits/md-surface.js",
    "layer": "kit",
    "family": "kits/md-*",
-   "lines": 1122,
-   "bytes": 61072,
+   "lines": 1212,
+   "bytes": 66824,
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 38303,
-     "gz": 10856
+     "raw": 42336,
+     "gz": 12061
     },
     "lib": {
-     "raw": 38303,
-     "gz": 10856
+     "raw": 42336,
+     "gz": 12061
     }
    }
   },
@@ -6782,17 +6792,17 @@
    "path": "lib/kits/session-record.js",
    "layer": "kit",
    "family": "kits/session-*",
-   "lines": 295,
-   "bytes": 15721,
+   "lines": 334,
+   "bytes": 17831,
    "tests": 17,
    "bundle": {
     "app": {
-     "raw": 10683,
-     "gz": 3598
+     "raw": 12651,
+     "gz": 4165
     },
     "lib": {
-     "raw": 10683,
-     "gz": 3598
+     "raw": 12651,
+     "gz": 4165
     }
    }
   },
@@ -7677,17 +7687,17 @@
    "path": "lib/kits/view-declarations.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 439,
-   "bytes": 24706,
+   "lines": 441,
+   "bytes": 24884,
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 15148,
-     "gz": 4776
+     "raw": 15157,
+     "gz": 4774
     },
     "lib": {
-     "raw": 15148,
-     "gz": 4776
+     "raw": 15157,
+     "gz": 4774
     }
    }
   },
@@ -9645,8 +9655,8 @@
    "path": "python/doc-reads.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 598,
-   "bytes": 27728,
+   "lines": 636,
+   "bytes": 29243,
    "tests": 3,
    "invocation": "argv"
   },

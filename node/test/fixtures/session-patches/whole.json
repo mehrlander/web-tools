@@ -1,0 +1,181 @@
+{
+  "schema": 18,
+  "session_id": "fedcba98-0000-0000-0000-000000000000",
+  "short": "fedcba98",
+  "day": "2026-12-12",
+  "started": "2026-12-12T00:00:00.000Z",
+  "ended": "2026-12-12T00:00:04.000Z",
+  "prompts": [
+    {
+      "at": "2026-12-12T00:00:00.000Z",
+      "text": "ask 0"
+    },
+    {
+      "at": "2026-12-12T00:00:01.000Z",
+      "text": "ask 1"
+    },
+    {
+      "at": "2026-12-12T00:00:02.000Z",
+      "text": "ask 2"
+    },
+    {
+      "at": "2026-12-12T00:00:03.000Z",
+      "text": "ask 3"
+    }
+  ],
+  "agents": [
+    {
+      "id": "n",
+      "type": "general",
+      "ended": "2026-12-12T00:00:01.000Z",
+      "tokens": {
+        "out": 1
+      },
+      "calls": [
+        {
+          "at": "2026-12-12T00:00:00.000Z",
+          "name": "Read",
+          "arg": "/repo/n-0.md",
+          "ok": true
+        }
+      ],
+      "thinking": [
+        {
+          "at": "2026-12-12T00:00:00.000Z",
+          "text": "thought 0 café 👁️‍🗨️ zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+        }
+      ]
+    },
+    {
+      "id": "a",
+      "returned": "done",
+      "ended": "2026-12-12T00:00:07.000Z",
+      "tokens": {
+        "out": 7
+      },
+      "calls": [
+        {
+          "at": "2026-12-12T00:00:00.000Z",
+          "name": "Read",
+          "arg": "/repo/a-0.md",
+          "ok": true
+        },
+        {
+          "at": "2026-12-12T00:00:01.000Z",
+          "name": "Read",
+          "arg": "/repo/a-1.md",
+          "ok": true
+        },
+        {
+          "at": "2026-12-12T00:00:02.000Z",
+          "name": "Read",
+          "arg": "/repo/a-2.md",
+          "ok": false
+        },
+        {
+          "at": "2026-12-12T00:00:03.000Z",
+          "name": "Read",
+          "arg": "/repo/a-3.md",
+          "ok": true
+        },
+        {
+          "at": "2026-12-12T00:00:04.000Z",
+          "name": "Read",
+          "arg": "/repo/a-4.md",
+          "ok": true
+        },
+        {
+          "at": "2026-12-12T00:00:05.000Z",
+          "name": "Read",
+          "arg": "/repo/a-5.md",
+          "ok": true
+        },
+        {
+          "at": "2026-12-12T00:00:06.000Z",
+          "name": "Read",
+          "arg": "/repo/a-6.md",
+          "ok": true
+        }
+      ],
+      "thinking": [
+        {
+          "at": "2026-12-12T00:00:00.000Z",
+          "text": "thought 0 café 👁️‍🗨️ zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+        },
+        {
+          "at": "2026-12-12T00:00:01.000Z",
+          "text": "thought 1 café 👁️‍🗨️ zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+        },
+        {
+          "at": "2026-12-12T00:00:02.000Z",
+          "text": "thought 2 café 👁️‍🗨️ zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+        },
+        {
+          "at": "2026-12-12T00:00:03.000Z",
+          "text": "thought 3 café 👁️‍🗨️ zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+        },
+        {
+          "at": "2026-12-12T00:00:04.000Z",
+          "text": "thought 4 café 👁️‍🗨️ zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+        },
+        {
+          "at": "2026-12-12T00:00:05.000Z",
+          "text": "thought 5 café 👁️‍🗨️ zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+        },
+        {
+          "at": "2026-12-12T00:00:06.000Z",
+          "text": "thought 6 café 👁️‍🗨️ zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+        }
+      ],
+      "events": [
+        {
+          "at": "2026-12-12T00:00:08.000Z",
+          "type": "end"
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "type": "general",
+      "ended": "2026-12-12T00:00:03.000Z",
+      "tokens": {
+        "out": 3
+      },
+      "calls": [
+        {
+          "at": "2026-12-12T00:00:00.000Z",
+          "name": "Read",
+          "arg": "/repo/b-0.md",
+          "ok": true
+        },
+        {
+          "at": "2026-12-12T00:00:01.000Z",
+          "name": "Read",
+          "arg": "/repo/b-1.md",
+          "ok": true
+        },
+        {
+          "at": "2026-12-12T00:00:02.000Z",
+          "name": "Read",
+          "arg": "/repo/b-2.md",
+          "ok": true
+        }
+      ],
+      "thinking": [
+        {
+          "at": "2026-12-12T00:00:00.000Z",
+          "text": "thought 0 café 👁️‍🗨️ zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+        },
+        {
+          "at": "2026-12-12T00:00:01.000Z",
+          "text": "thought 1 café 👁️‍🗨️ zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+        },
+        {
+          "at": "2026-12-12T00:00:02.000Z",
+          "text": "thought 2 café 👁️‍🗨️ zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+        }
+      ]
+    }
+  ],
+  "not_kept": {}
+}

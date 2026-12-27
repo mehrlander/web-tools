@@ -3204,7 +3204,7 @@ window.copy.text = (text) => {\n\
  \n\
  \n\
  \n\
-  const DRAFTS = /^(dictate:(draft$|aside$|file:)|diffTool\\.v2$|mdEdit:.+@|map:call-answer:|sidecar-draft-|inspection:draft:|turn-notes:|shortcut-errand:)/;\n\
+  const DRAFTS = /^(dictate:(draft$|aside$|file:)|diffTool\\.v2$|mdEdit:.+@|map:call-answer:|sidecar-draft-|inspection:draft:|turn-notes:|shortcut-errand:|links:|audit:edits)/;\n\
   const signOut = () => {\n\
     let drafts = [];\n\
     try { drafts = Object.keys(localStorage).filter((k) => DRAFTS.test(k)); } catch {}\n\
@@ -3296,9 +3296,12 @@ window.copy.text = (text) => {\n\
       const by = e.submitter?.name;\n\
       if (by === 'close') { closed = true; close(); return; }\n\
       const t = by === 'clear' ? '' : f.querySelector('[name=t]').value.trim();\n\
-      if (touched) heldFrames(t);\n\
+      if (touched && !t && readSaved()) heldFrames();\n\
       if (!writeSaved(t) && t) { says.textContent = NOT_SAVED; return; }\n\
       if (!touched) { location.reload(); return; }\n\
+      form.changed(t);\n\
+    };\n\
+    form.changed = (t) => {\n\
       f.innerHTML = `\n\
         <h2 class=\"font-semibold text-lg mb-2\">${t ? 'Token saved' : 'Token removed'}</h2>\n\
         <p class=\"text-base mb-4\">The page is as you left it. Save or open again what was refused. Reloading loses what is not saved yet.</p>\n\
@@ -3316,8 +3319,8 @@ window.copy.text = (text) => {\n\
   };\n\
  \n\
  \n\
-  const heldFrames = (token) => {\n\
-    try { for (let w = window; w !== w.parent;) { w = w.parent; w.__tokenFromFrame = token; } } catch {   }\n\
+  const heldFrames = () => {\n\
+    try { for (let w = window; w !== w.parent;) { w = w.parent; w.__signedOutInFrame = true; } } catch {   }\n\
   };\n\
 \n\
 \n\
@@ -3387,18 +3390,21 @@ window.copy.text = (text) => {\n\
 \n\
  \n\
 \n\
+\n\
+\n\
  \n\
 \n\
  \n\
 \n\
   window.addEventListener('storage', (e) => {\n\
     if (e.key !== null && e.key !== 'ghToken') return;\n\
-    const token = readSaved(), held = window.__tokenFromFrame === token;\n\
-    delete window.__tokenFromFrame;\n\
+    const token = readSaved(), held = window.__signedOutInFrame;\n\
+    delete window.__signedOutInFrame;\n\
     if (e.oldValue && e.oldValue.trim() !== token.trim()) replaced.add(e.oldValue.trim());\n\
     replaced.delete(token.trim());\n\
     announceToken(token);\n\
-    if (!held) location.reload();\n\
+    if (token) { closed = false; form?.changed(token); }\n\
+    else if (!held) location.reload();\n\
   });\n\
 \n\
   window.ghAuth = {\n\
@@ -7353,21 +7359,15 @@ window.copy.text = (text) => {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
  \n\
 \n\
  \n\
-\n\
+ \n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
@@ -7376,11 +7376,9 @@ window.copy.text = (text) => {\n\
 \n\
 \n\
 \n\
-\n\
- \n\
- \n\
  \n\
 \n\
+ \n\
 \n\
 \n\
 \n\
@@ -7389,6 +7387,14 @@ window.copy.text = (text) => {\n\
  \n\
  \n\
 \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
  \n\
 \n\
 \n\
@@ -7413,6 +7419,8 @@ window.copy.text = (text) => {\n\
  \n\
  \n\
  \n\
+\n\
+\n\
 \n\
  \n\
 \n\

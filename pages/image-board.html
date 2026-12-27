@@ -40,7 +40,7 @@
     sets: (P.get('sets') || '').split(',').map(s => s.trim()).filter(Boolean),
     group: ['off', 'tight', 'medium', 'loose'].includes(P.get('group')) ? P.get('group') : 'medium',
     results: {}, full: {}, limit: {}, more: {}, shapes: {}, open: {}, level: {}, picks: [], copied: '',
-    call: null, at: null, err: '', sent: null, seen: undefined, sending: false, note: '', post: true,
+    call: null, at: null, err: '', sent: null, seen: undefined, sending: false, note: '', post: true, isPublic: false,
   };
 
   const asked = P.get('user-call');
@@ -74,6 +74,14 @@
       noted(e, 'The answers already given are not shown');
     }
     S.picks = (S.sent?.picks || []).map(x => ({ id: x.id, href: x.href, img: '' })); S.note = S.sent?.note || '';
+  }
+  // What is posted on a public repository's pull request, anyone can read.
+  async function readPublic() {
+    const pr = window.CallAnswer.prOf(S.call.pr);
+    if (!pr || closed()) return;
+    try { S.isPublic = !(await new window.GH({ token: window.TOKEN }).req('/repos/' + pr.slug, { quiet: true })).private; }
+    catch (e) { return noted(e, 'Whether ' + pr.slug + ' is public is not shown'); }
+    render();
   }
   const CUT = { off: 0, tight: 0.12, medium: 0.22, loose: 0.32 };
   // Fewer dots, broader groups: nine for every icon, one for the loosest fold.
@@ -352,7 +360,7 @@
     put('say', `
       ${S.call ? `<div class="flex flex-wrap items-center gap-x-3 gap-y-1 pb-2.5 px-4">
         <input id="note" placeholder="Note" class="input input-sm min-w-0 flex-1 max-sm:text-base" ${closed() ? 'disabled' : ''}>
-        ${pr && !closed() ? `<label class="flex items-center gap-1 text-sm"><input type="checkbox" id="post" class="checkbox checkbox-xs" ${S.post ? 'checked' : ''}>Post on #${esc(pr.n)}</label>` : ''}
+        ${pr && !closed() ? `<label class="flex items-center gap-1 text-sm"><input type="checkbox" id="post" class="checkbox checkbox-xs" ${S.post ? 'checked' : ''}>Post on #${esc(pr.n)}${S.isPublic ? ' <span class="text-base-content/60">public</span>' : ''}</label>` : ''}
         <span class="text-sm text-base-content/60">${closed() ? 'Closed' : S.sent ? `Sent ${(S.sent.picks || []).length} · ${window.GH.ago(S.sent.at)}` : S.seen === undefined ? '' : 'Not sent'}</span>
         ${S.err ? `<span role="alert" class="w-full text-base text-error">${esc(S.err)}</span>` : ''}
       </div>` : ''}
@@ -405,6 +413,7 @@
     if (asked) await window.GH.job('Image board: read the call', 'arrival', readCall);
     restore(); render();
     if (!asked || S.call) loadAll();
+    if (S.call?.pr) window.GH.job('Image board: is the repository public', 'arrival', readPublic);
   }
   // Another board in the same tab. The picks and the note are kept, so nothing goes.
   const address = () => ['user-call', 'q', 'src', 'sets', 'title'].map(k => new URLSearchParams(location.hash.slice(1) || location.search.slice(1)).get(k)).join(), opened = address();

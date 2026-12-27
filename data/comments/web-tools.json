@@ -668,6 +668,12 @@
 ],[],[]],
 
 ["comment",[
+"A view that a token was saved after, and that only a new mount reads again",
+"(tokenSaved): the reader's to do, since what is typed there goes with it. It stands",
+"at the foot, since the header's open find box covers the top."
+],[],[]],
+
+["comment",[
 "The shared repo menu (lib/kits/shell-menu.js), mounted out here past <aside>, because",
 "the rows' own column scrolls and would clip it."
 ],[],[]],
@@ -1339,6 +1345,40 @@
 "drawn once the browser has painted the frame after it. What is in it comes",
 "later, and is timed apart (gh-boot.js, __loadPlace)."
 ],[],[]],
+
+["comment",[
+"── A token saved ─────────────────────────────────────────────────────────",
+"In This browser, in gh-auth's form or in another tab, which all say so",
+"(`web-tools:token-changed`). What was read without it, or refused with the last",
+"one, is read again, and the app is not reloaded: the edits on it would go.",
+"A view out of sight is taken down, so its next visit mounts it anew and reads as",
+"a reload would. One with words typed in it stays, as do the one on screen where the",
+"last token was good, and those that are mounted for good (Chats, the Stage). They",
+"run the re-reads they declare (kits/view-declarations.js) when next on screen, and",
+"what no such re-read covers is offered in a line over the view (`readOffer`).",
+"moves with the saved token, so that what asks hasToken() asks again",
+"the views the line stands over",
+"the views with words typed in them",
+"the views to read again when next on screen"
+],[],[]],
+
+["comment",[
+"The flags that say a view has been mounted (`mapSeen`), with the view of each. The",
+"estate's hosts views of its own, This browser checks the token itself, and Public",
+"browse uses none."
+],[],[]],
+
+["comment",[
+"Who is signed in, asked at the start and again for a new token. It passes through",
+"'public', so that what waits for 'auth' hears of the new token where the last one",
+"was good too."
+],[],[]],
+
+["comment","`stay`: the view is not to be mounted anew unasked, nor is one with a deck over it.",[],[]],
+
+["comment","Lists and Research hear of the sign-in themselves.",[],[]],
+
+["comment","The view mounted anew, where it stands.",[],[]],
 
 ["comment","What this repository's commit hook writes is not recent work.",[],[]],
 
@@ -17608,6 +17648,11 @@
 ["comment","Token, where a refused read lands, does not wait on the inventory.",[],[]],
 
 ["comment",[
+"Saved here or in another tab, it comes without a reload (lib/gh-auth.js). The",
+"shell has the views read again, and drops the failure of the last one."
+],[],[]],
+
+["comment",[
 "An item the address moves to (Back, a link) is shown by moving the",
 "strip; a swipe moves the address the other way, in place."
 ],[],[]],
@@ -17615,6 +17660,11 @@
 ["comment","A page that speaks after this view mounted on its tab is read then.",[],[]],
 
 ["comment","── Where the reader came from ─────────────────────────────────────────",[],[]],
+
+["comment",[
+"A view of this app is opened in place, since the edits on the others would go",
+"with a page load."
+],[],[]],
 
 ["comment",[
 "The way back named as the bar at the foot names a place: a view and its",
@@ -17653,12 +17703,8 @@
 ],[],[]],
 
 ["comment",[
-"Saving reloads, as repo.js and fab.js do: a token is an account",
-"boundary, and half a page painted without one is not worth reconciling.",
-"The reload stays on this view, where the new token is checked, and",
-"Back turns green once GitHub accepts it and no read has failed since.",
-"The tail left in sessionStorage is how the reloaded view knows a save",
-"just happened."
+"The new token is checked here, and Back turns green once GitHub accepts it and",
+"no read has failed since."
 ],[],[]],
 
 ["comment",[
@@ -30861,6 +30907,8 @@
 
 ["comment","another was asked for during the read",[],[]],
 
+["comment","the app has its views read again (tokenSaved)",[],[]],
+
 ["comment",[
 "The store owns the actual switch (gh instance, persistence, toast);",
 "this component just mirrors it for its own template state."
@@ -41388,7 +41436,7 @@
 
 ["comment",[
 "A page in a frame keeps its edits only while the pages around it stay: each",
-"hears the change of token (`storage`, below), and is told that it came from here."
+"hears that the token went (`storage`, below), and is told that it was from here."
 ],[],[]],
 
 ["comment","another site's page",[],[]],
@@ -41419,9 +41467,11 @@
 ["comment","the page said so itself",[],[]],
 
 ["comment",[
-"A token changed in another same-origin tab is the same account boundary.",
-"Reload atomically rather than trying to enumerate every mounted private",
-"component and every in-flight request that could repaint from the old one.",
+"The token changed in another same-origin tab. One saved there does not reload",
+"this page, whose edits would go: it goes on with the new token (`replaced`), and",
+"a form standing here says that it is saved. One removed there is a sign-out, and",
+"the page reloads rather than trying to enumerate every mounted private component",
+"and every in-flight request that could repaint from the old one.",
 "key === null is another tab calling localStorage.clear(), which takes the",
 "saved token with it. Reading the value back covers both shapes without",
 "trusting the event to carry it."
@@ -64992,10 +65042,9 @@
 
 ["comment",[
 "Saving is where the shape is checked, whichever route filled the field.",
-"gh-auth owns the write and the announcement; the reload is what",
-"repo.js's own account control does, and for the same reason: a token",
-"is an account boundary and half a page painted without one is not",
-"worth reconciling."
+"gh-auth owns the write and the announcement. The app has its views read",
+"again (tokenSaved, app/index.html); a page is loaded again, since half of",
+"it painted without a token is not worth reconciling."
 ],[],[]],
 
 ["comment",[
@@ -74231,21 +74280,23 @@
 "the caret rather than words in the flow: splicing it into the rendered tree",
 "would re-render on every partial result.",
 "",
-"WHAT A CHANGE COSTS, measured 2026-09-24 in headless Chromium on a desktop",
-"CPU: 12ms on docs/CONVERSATION.md (6k characters), about 80ms on docs/loader.md",
-"(37k) and 210ms on docs/SNAGS.md (160k), mostly layout of the whole document.",
-"A phone is slower by a factor not measured. The next step, if it is needed,",
-"is re-rendering only the blocks that changed; content-visibility:auto was",
-"tried and measured the caret a line off (see pages/dictate.html ensureMd).",
+"AND THEN ONLY THE BLOCKS THAT CHANGED, where it is drawn block by block",
+"(`track`; see renderTracked). A text drawn whole is redrawn whole: with marks",
+"off, or without jsdiff. node/render/scenarios/dictate-typing.mjs times a key on",
+"pages/dictate.html, and compares the page with a full drawing after random",
+"edits. content-visibility:auto was tried and measured the caret a line off",
+"(see pages/dictate.html ensureMd).",
 "",
 "Reads window.mdDoc (the render), window.Standoff (the map), window.Dictate",
 "(the pins), window.marked and window.esc (raw blocks), all loaded by the caller."
-],["docs/CONVERSATION.md","docs/loader.md"],["docs/SNAGS.md"]],
+],[],[]],
 
 ["comment",[
 "A fence's language tag is text the source does not hold in that place.",
 "Mapped, its search would run ahead to a later match and every node after",
-"it would go unstamped, so it is set aside for the mapping and put back."
+"it would go unstamped, so it is set aside for the mapping and put back.",
+"A block drawn alone is looked for in its own source (`to` is its end): a word",
+"the source writes another way must not take a later block's copy of it."
 ],[],[]],
 
 ["comment",[
@@ -74257,6 +74308,8 @@
 "items above it in the whole text. `whole` and `at` are that text and",
 "where the item starts in it; without them it draws at the outer level."
 ],[],[]],
+
+["comment","The whole lines above an offset, nearest first, read only as far as asked.",[],[]],
 
 ["comment",[
 "And spaced as its list spaced it. Each item is its own <ul>, and the",
@@ -74273,7 +74326,12 @@
 "never sees that line, so the link drew as literal brackets. Each block is",
 "drawn with the document's definitions after it; marked draws a definition",
 "as nothing, so the map, which stamps rendered text, is untouched. Held",
-"for one text at a time, since every block of a paint shares it."
+"for the two texts of a paint, since every block of it shares them."
+],[],[]],
+
+["comment",[
+"An address and at most a title, or it is text: a footnote (`[^1]: As said`)",
+"or a line of code (`[Net.Dns]::Resolve(\"x\")`) was drawn after every block."
 ],[],[]],
 
 ["comment",[
@@ -74289,6 +74347,21 @@
 ["comment",[
 "What a block reads as, for comparing old and new: its rendered words, or",
 "under RAW the source itself."
+],[],[]],
+
+["comment",[
+"WHAT A BLOCK TAKES FROM THE TEXT AROUND IT, as the classes it is drawn in:",
+"an item's depth and its neighbours in the list, or in Raw the blank line",
+"after it. A block is drawn from this, its source and the document's",
+"definitions, and from nothing else (renderTracked keeps one by these)."
+],[],[]],
+
+["comment",[
+"A FENCE'S LANGUAGE COMES OFF THE CODE (the label reads it from the <pre>).",
+"Prism colours every `language-` element on the page once, as it arrives, and",
+"writes the code anew without the offsets: a tap in a file just opened put the",
+"caret at the end of the paragraph above. Drawn by a later edit the code was",
+"plain, so it is plain from the start."
 ],[],[]],
 
 ["comment",[
@@ -74429,8 +74502,20 @@
 ],[],[]],
 
 ["comment",[
-"An unchanged block says so, so a host can find the one under a",
-"point or the caret the way it finds a card."
+"What the drawing of one run reads, as a string: where two are the same, so",
+"are the drawings, but for the offsets and the numbers in them."
+],[],[]],
+
+["comment","A drawn run told its number and its card's, wherever it says them.",[],[]],
+
+["comment",[
+"AN EDIT REDRAWS THE BLOCKS IT CHANGED AND KEEPS THE REST. The two texts are",
+"cut into blocks and lined up whole at every edit, which is a small part of",
+"the cost, so a letter that opens a fence, joins a list or parts a paragraph",
+"needs no rule of its own: the blocks it changed come out different. A run",
+"whose drawing would read what it read last time (drawnFrom) keeps its",
+"element, with its offsets moved and its numbers set. node/test/md-surface.test.mjs",
+"compares the result with a drawing made from nothing, over random edits."
 ],[],[]],
 
 ["comment",[
@@ -74542,6 +74627,15 @@
 
 ["comment","A finger landing mid-glide takes the track back where it is.",[],[]],
 
+["comment",[
+"What every run's drawing reads beside its own. Where it changed, or the",
+"host was drawn whole or emptied, nothing on screen is kept."
+],[],[]],
+
+["comment","until this is done, there is no telling",[],[]],
+
+["comment","From both ends, then what stands between, in order.",[],[]],
+
 ["comment","Which two texts they were taken from, so a host can tell them current.",[],[]],
 
 ["comment",[
@@ -74587,11 +74681,15 @@
 ["comment","an edit ends every look back",[],[]],
 
 ["comment",[
-"THE HEIGHT IS HELD WHILE THE BLOCKS ARE REBUILT. The rebuild empties",
-"the host first, and anything that reads layout mid-rebuild (a card's",
-"track measuring its width) lays out a document one screen tall, so",
-"the scroller holding it clamps its scroll to the top and stays there.",
-"Settling a card's swipe rebuilds, and sent the reader to the top."
+"THE PLATFORM'S SELECTION IS LET GO, wherever it stands: its ends name",
+"words by element, and elements that stay while the text moves would name",
+"other offsets than the host set. The host writes its own again."
+],[],[]],
+
+["comment",[
+"NOTHING MEASURES UNTIL THE WHOLE DOCUMENT IS IN (`placed` above). A",
+"card's track measured its width with the host half filled, the page laid",
+"out one screen tall, and the scroller holding it went to the top."
 ],[],[]],
 
 ["comment","The caret pulses as the Source face's does; the rule lives with it.",[],[]],
@@ -85613,8 +85711,15 @@
 ],[],[]],
 
 ["comment",[
+"A new row: `row` with its patch applied, in the order shards.py states:",
+"the keys dropped, the values set, the splices on its nested lists, then the",
+"order of the keys."
+],[],[]],
+
+["comment",[
 "A field's ops in the order listed, each against the list as the previous",
-"op left it. Mutates `state`."
+"op left it: a splice of rows, or a patch of the one row it names. Any other",
+"op is refused. Mutates `state`."
 ],[],[]],
 
 ["comment",[
@@ -95945,7 +96050,7 @@
 "  declare(id, {     (a view's route key, or page/<name> for pages/<name>.html)",
 "    search:  { kind: 'filter'|'find'|'query'|'none', prefix: [...], inline,",
 "               title, icon, sub, go(S) },",
-"    refresh: [{ label, kind, run, last?, default? }],",
+"    refresh: [{ label, kind, run, last?, default?, remounts? }],",
 "    model:   { shape, row, key, sources: [{ source, kind, role, on?, cache?, note? }] }",
 "             or { default?, tabs: [{ tab, label?, shape, row, key, sources }] },",
 "  })",
@@ -96004,7 +96109,9 @@
 "'recompute' and 'retry' stay with the view. The shortcut takes the first",
 "re-read (or the one marked `default`); a view with none leaves the key to",
 "the browser. A second press within RELOAD_MS, or Shift with it, is also left",
-"to the browser, so a real reload is always one more press away.",
+"to the browser, so a real reload is always one more press away. One marked",
+"`remounts` mounts its view anew, and what is typed there goes. The app runs the",
+"others by itself after a token is saved (tokenSaved, app/index.html).",
 "",
 "A page outside the app registers the same way. A page that declares before",
 "this file has loaded can push [id, entry] pairs onto",
@@ -111336,6 +111443,49 @@
 
 ["comment","The card's own confirm shows only under the caret, so call what it calls.",[],[]]
 ]],
+["node/render/scenarios/dictate-typing.mjs",[
+["header",[
+"How long a typed letter takes to reach the screen in pages/dictate.html's",
+"Rendered view, for comparing two trees or a long file with a short one.",
+"",
+"  node node/render/scenarios/dictate-typing.mjs [file ...]",
+"  ROOT=<other checkout> node node/render/scenarios/dictate-typing.mjs docs/loader.md",
+"  RATES=4 KEYS=12 AT=middle node node/render/scenarios/dictate-typing.mjs docs/APP.md",
+"  WHERE=1 ...         what the keys spent their time on, from Chromium's profile",
+"  EDITED=1 ...        a file already much changed: a word put into every third block first",
+"  FACE=rendered-after ...   the text with no change marked, which is one drawing",
+"  ENGINE=webkit ...   Safari's engine, at the machine's own speed only",
+"  CHECK=300 SEED=7 ...   no times: that many random edits, each compared with a full drawing",
+"",
+"Each file (default: docs/loader.md and docs/APP.md) opens at phone size from",
+"this checkout, and real key presses type letters into a paragraph in the",
+"middle and at the end of the text, at the machine's own speed and with the",
+"processor slowed four times. The time runs from the key event to the frame",
+"that shows the letter; a frame without it fails the run. The first key is",
+"printed apart: it turns the block into a card, which the others do not.",
+"",
+"CHECK types, deletes, pastes, joins, splits, taps, undoes and redoes with real",
+"keys, and after each edit draws the text again from nothing beside the page's own",
+"drawing: the same words at the same offsets, each block and the caret at the",
+"same place, each card on the same reading. Every tenth edit the page itself is",
+"drawn again whole, which has to leave its marks, badges and outline as they were.",
+"node/test/md-surface.test.mjs holds the drawing alone, without a browser.",
+"A browser harness: not part of npm test."
+],["docs/loader.md","docs/APP.md"],[]],
+
+["comment","The image's WebKit is newer than the pinned client looks for, as its Chromium is.",[],[]],
+
+["comment","Self time by function, and the browser's own work, over a run of keys.",[],[]],
+
+["comment","The end of the first word at or past the place, in a plain paragraph.",[],[]],
+
+["comment",[
+"In the page: what is on screen against a second host drawn from nothing at the",
+"same width. Returns the first difference in words, or ''."
+],[],[]],
+
+["comment","A block once outlined keeps two classes that show nothing (markBlock).",[],[]]
+]],
 ["node/render/scenarios/diff-tool-at.mjs",[
 ["header",[
 "The address field driving the browse panel, end to end: real keystrokes, and",
@@ -116440,6 +116590,25 @@
 "The session grep answers from a fixture: the renderer reaches no",
 "registry, and the shot is of the finder, not of the index."
 ],[],[]]
+]],
+["node/render/scenarios/views-read-after-token.mjs",[
+["header",[
+"Signed out, the app's views say that they need a token; once one is saved, in This",
+"browser and without a reload, none of them still does (tokenSaved, app/index.html).",
+"Every view and Map tab is opened, a token is saved, and every one is opened again.",
+"Words typed in a view outlive the next token, with an offer to read the view again.",
+"",
+"The registry is stood in for, so that no checkout of it is needed: with a token",
+"each of its files is there and empty, and without one GitHub has none of them.",
+"",
+"test:browser: app/index.html --width 1280 --height 844"
+],[],[]],
+
+["comment","A wait that names itself, since a timeout says only that one ran out.",[],[]],
+
+["comment","Typed in the header's find box, once that has found the view's, which it writes to.",[],[]],
+
+["comment","the first key opens the box, and the rest go into it",[],[]]
 ]],
 ["node/render/scenarios/xlsx-picker-load.mjs",[
 ["header",[
@@ -124341,6 +124510,8 @@
 
 ["comment","Jot and Drop, with the save held while something else happens on the page.",[],[]],
 
+["comment","The next arrival brings the words on the page along, so they are not set aside too.",[],[]],
+
 ["comment","Half past six in the evening, where the UTC day is already the next one.",[],[]],
 
 ["comment","The Send sheet, and what each of its buttons hands over.",[],[]],
@@ -124349,7 +124520,21 @@
 
 ["comment","The autocorrect list, a file of the registry that others write too.",[],[]],
 
-["comment","as it is once the page has been hidden",[],[]]
+["comment","as it is once the page has been hidden",[],[]],
+
+["comment",[
+"Typing into the Rendered view. jsdom lays nothing out, so every element answers",
+"one box and the page draws. A key does to the sink what a browser does to it."
+],[],[]],
+
+["comment",[
+"What a reader of the document counts on: each word drawn is the text's at its own",
+"offset, the caret is before `next`, the marks are these, and each note is on its words."
+],[],[]],
+
+["comment","Back through every step and forward again: each text with the caret it had.",[],[]],
+
+["comment","The shape only, since nothing here lays out: node/render/scenarios/dictate-typing.mjs times it.",[],[]]
 ]],
 ["node/test/dictate-offer.test.mjs",[
 ["header",[
@@ -135075,6 +135260,8 @@
 
 ["comment","the token itself",[],[]],
 
+["comment","What another tab, or a page in a frame here, does to the saved token.",[],[]],
+
 ["comment","as the frame's form leaves it",[],[]],
 
 ["comment","── A page that did not start ───────────────────────────────────────────────",[],[]],
@@ -135955,7 +136142,9 @@
 "Measured on github.com on 2026-10-15: its policy refuses the reader, and the",
 "list beneath the reason still said \"localStorage none\", a claim about storage",
 "nobody had read."
-],[],[]]
+],[],[]],
+
+["comment","lib/gh-auth.js, for either",[],[]]
 ]],
 ["node/test/here-stored-size.test.mjs",[
 ["header",[
@@ -140593,6 +140782,8 @@
 
 ["comment","Inside the `**` that closes the bold: the caret belongs to the words it ends.",[],[]],
 
+["comment","Prism, once on the page, writes such an element anew, and the offsets in it go.",[],[]],
+
 ["comment","The typing rules, as pure functions over the markdown and a caret.",[],[]],
 
 ["comment","own way: one line box for the words, which the hit test reads",[],[]],
@@ -140651,7 +140842,18 @@
 ["comment",[
 "Drawn block by block (`blocks`, which pages/dictate.html asks for even with",
 "nothing changed), a reference link has its definition in another block."
-],[],[]]
+],[],[]],
+
+["comment","── An edit redraws what it changed, and nothing else ──────────────────────",[],[]],
+
+["comment","The elements an edit put in: every other one is the one that was there.",[],[]],
+
+["comment",[
+"jsdom's selector engine puts its listeners on the window again for each document",
+"DOMPurify parses, thousands here, and each addition looks through them all."
+],[],[]],
+
+["comment","a new text would end each look back",[],[]]
 ]],
 ["node/test/md-track.test.mjs",[
 ["header",[
@@ -150147,7 +150349,13 @@
 
 ["comment","A link that changes the fragment alone: Back's popstate closes an open deck first.",[],[]],
 
-["comment","the page's own search writes the address",[],[]]
+["comment","as another tab does",[],[]],
+
+["comment","the page's own search writes the address",[],[]],
+
+["comment","pages/turn.html lists the same sessions, and is run whole.",[],[]],
+
+["comment","as gh-auth.js tells of one saved in another tab",[],[]]
 ]],
 ["node/test/session-place.test.mjs",[
 ["header",[
@@ -150249,6 +150457,13 @@
 "(web-tools-private sessions/tools/shards.py, prepare over three Stops, the",
 "third of which edits a middle row of `calls`), and the readers that use it:",
 "the sessions crawl and python/doc-reads.py."
+],[],[]],
+
+["comment",[
+"── A changed agent as a patch of its row ──────────────────────────────────",
+"fixtures/session-patches is prepare over four Stops, the last two with",
+"patches on: a longer list, then an agent inserted before a patched one, with",
+"keys dropped, added and reordered."
 ],[],[]],
 
 ["comment","── The crawl reads a head by its blob and its shards by the listing's shas ──",[],[]],
@@ -151144,6 +151359,11 @@
 ["comment",[
 "The confirm itself: one listing of state/, and the file where it moved, drawn by",
 "whatever shows it. The copy on screen and its age stand where that fails."
+],[],[]],
+
+["comment",[
+"── A token saved ───────────────────────────────────────────────────────────",
+"What each view shows after one is views-read-after-token.mjs's, in a browser."
 ],[],[]]
 ]],
 ["node/test/shell-full-app.test.mjs",[
@@ -166942,9 +167162,8 @@
 ],[],[]],
 
 ["comment",[
-"What a handoff displaced, kept so replacing is not discarding. One slot,",
-"overwritten by the next arrival and spent by restoring it: a queue here",
-"would be a second draft store nobody asked for."
+"What handoffs displaced, kept so replacing is not discarding: each draft in",
+"turn, the oldest first, a form feed between two. Bringing them back spends it."
 ],[],[]],
 
 ["comment",[
@@ -167035,11 +167254,11 @@
 ],[],[]],
 
 ["comment",[
-"The draft a handoff displaced, offered back in the band. Empty is the",
+"The drafts handoffs displaced, offered back in the band. Empty is the",
 "ordinary case: nothing was here, or it has already been brought back."
 ],[],[]],
 
-["comment","The offer to bring it back, made again on the page a filing left blank.",[],[]],
+["comment","The offer to bring them back, made again on the page a filing left blank.",[],[]],
 
 ["comment",[
 "── File mode ───────────────────────────────────────────────────────",
@@ -167295,10 +167514,7 @@
 "untaken stays in its slot for the next blank page."
 ],[],[]],
 
-["comment",[
-"The newest set-aside wins: an older one the reader has walked past",
-"twice is not what \"bring back what was here\" means to them."
-],[],[]],
+["comment","Not where the arrival opens with the very same words, whole.",[],[]],
 
 ["comment",[
 "A TARGET THE SHEET NO LONGER HAS falls back rather than stranding it.",
@@ -167417,7 +167633,7 @@
 "file: fresh blocks lay out at their placeholder height for a frame,",
 "so the caret and the selection were measured a line off, and blocks",
 "above the fold kept the placeholder and moved the text under the",
-"reader. Correct first; kits/md-surface.js notes the cost."
+"reader. Correct first."
 ],[],[]],
 
 ["comment",[
@@ -168230,6 +168446,12 @@
 ],[],[]],
 
 ["comment",[
+"ONE DRAWING A KEY. The buffer reports each step of an edit (the words, the",
+"markers that go with them, the caret), and drawing at each cost a key up to",
+"a quarter of its time."
+],[],[]],
+
+["comment",[
 "`retry` is not a caller's parameter: it is how this defers itself once.",
 "EVERY POSITION HERE IS MEASURED, off `getClientRects` on the painted",
 "spans, and a hidden element measures zero, so a paint that runs while",
@@ -168455,6 +168677,13 @@
 ["comment",[
 "The sink holds one line, so a forward delete at its end has nothing",
 "to take there; the next character of the document is taken here."
+],[],[]],
+
+["comment",[
+"The sink's caret stands where the edit ended, so what follows it is",
+"matched first. Matched from the front, a space typed before a space or",
+"a letter before its double read as the one after it, and the caret went",
+"past it: a word typed between two others joined the second."
 ],[],[]],
 
 ["comment",[
@@ -169011,7 +169240,7 @@
 ],[],[]],
 
 ["comment",[
-"A card's source, both sides: { s, a, line } for GitHub's copy (O) and",
+"A card's source, both sides: { s, a } for GitHub's copy (O) and",
 "the text now (N), each the span from its first entry to its last."
 ],[],[]],
 
@@ -169370,8 +169599,8 @@
 ],[],[]],
 
 ["comment",[
-"Blank again, and the draft an arrival set aside is still nobody's to",
-"drop: it is offered once more."
+"Blank again, and the drafts arrivals set aside are still nobody's to",
+"drop: they are offered once more."
 ],[],[]],
 
 ["comment",[
@@ -169496,7 +169725,12 @@
 "rows: 8.5rem, and the footer's 1.875rem more while it stands, important",
 "because the FAB then writes its own value on the launcher itself. With a",
 "sheet or the menu open the launcher goes behind it, except in a",
-"walkthrough, whose dock it stands in."
+"walkthrough, whose dock it stands in.",
+"",
+"NO CLASS HERE ASKS `:has()` OF THE BODY TO STYLE SOMETHING INSIDE IT. A",
+"browser answers one by styling every element of the page again whenever any",
+"node comes or goes: 2,700 of them in a long file, several times for each",
+"letter typed. So the launcher is asked what stands beside it."
 ],[],[]],
 
 ["comment",[
@@ -169764,6 +169998,12 @@
 "fix. `break-words` went the other way, onto the read pane, so a URL",
 "too long for the measure breaks in both rather than scrolling in",
 "one."
+],[],[]],
+
+["comment",[
+"Last, so that the caret and the pins, which come and go after the",
+"document, do not make it the last child and no longer the last by turns:",
+"a `:last-child` rule had all of it styled again each time."
 ],[],[]],
 
 ["comment",[
@@ -171377,6 +171617,8 @@
 ],[],[]],
 
 ["comment","The latest answer already sent, and how many the log holds.",[],[]],
+
+["comment","What is posted on a public repository's pull request, anyone can read.",[],[]],
 
 ["comment","Fewer dots, broader groups: nine for every icon, one for the loosest fold.",[],[]],
 
@@ -175145,6 +175387,8 @@
 "this the page kept showing the last session (2026-11-27)."
 ],[],[]],
 
+["comment","A token saved in another tab comes without a reload (lib/gh-auth.js).",[],[]],
+
 ["comment",[
 "What names the session on screen, so a new address can be told apart",
 "from the page's own rewrites (find=, card=, a walkthrough's stop=)."
@@ -178176,7 +178420,12 @@
 "this can protect: a re-render from the drawer must not pull the caret out",
 "of the address input the reader is typing in. The empty panel's own field",
 "is a different case and needs no guard, since the reveal hides the panel",
-"and the browser blurs it a moment before this runs."
+"and the browser blurs it a moment before this runs.",
+"",
+"NOR FROM THE PAGE AROUND THIS ONE. A renderer in a frame, such as a preview on",
+"the app's Pages view, would pull the keyboard out of whatever the reader is",
+"typing in, seen or not. It waits (`owed`) until the keyboard comes to it, by a",
+"click or by an outer renderer, and hands it on then."
 ],[],[]],
 
 ["comment",[
@@ -179182,6 +179431,8 @@
 "The turn arrows and a reader's edit change the hash alone; the",
 "page reads its address once, so a new one is a fresh load."
 ],[],[]],
+
+["comment","A token saved in another tab comes without a reload (lib/gh-auth.js).",[],[]],
 
 ["comment",[
 "Read through URLSearchParams: inside a toss, the renderer's shim",
@@ -182577,11 +182828,13 @@
 "walk of the filesystem stands in for a loader nothing observes."
 ],[],[]],
 
+["docstring","A new row: `row` with a patch op's `patch` applied.",[],[]],
+
 ["docstring",[
 "The full record of a sharded head (format \"sharded/1\"), its shards read",
 "through `read(path)` -> bytes or None; any other record as read. Mirrors",
 "web-tools-private sessions/tools/shards.py (assemble_state, apply_ops,",
-"full_record), which owns the format."
+"patched, full_record), which owns the format."
 ],[],[]],
 
 ["docstring",[
