@@ -63,8 +63,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 5433,
-   "bytes": 314137,
+   "lines": 5436,
+   "bytes": 314370,
    "tests": 127,
    "reads": [
     "state/activity.json",
@@ -1403,17 +1403,17 @@
    "path": "lib/alpineComponents/gallery.js",
    "layer": "component",
    "family": "alpineComponents/gallery",
-   "lines": 336,
-   "bytes": 19145,
+   "lines": 338,
+   "bytes": 19332,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 15894,
-     "gz": 4848
+     "raw": 15910,
+     "gz": 4854
     },
     "lib": {
-     "raw": 15894,
-     "gz": 4848
+     "raw": 15910,
+     "gz": 4854
     }
    }
   },
@@ -2528,17 +2528,17 @@
    "path": "lib/alpineComponents/quick-find.js",
    "layer": "component",
    "family": "alpineComponents/quick-find",
-   "lines": 1409,
-   "bytes": 86201,
+   "lines": 1417,
+   "bytes": 87048,
    "tests": 7,
    "bundle": {
     "app": {
-     "raw": 59981,
-     "gz": 15717
+     "raw": 60568,
+     "gz": 15915
     },
     "lib": {
-     "raw": 59981,
-     "gz": 15717
+     "raw": 60568,
+     "gz": 15915
     }
    },
    "reads": [
@@ -4665,17 +4665,17 @@
    "path": "lib/kits/fab-search.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 823,
-   "bytes": 59928,
+   "lines": 827,
+   "bytes": 60435,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 46900,
-     "gz": 11418
+     "raw": 47283,
+     "gz": 11519
     },
     "lib": {
-     "raw": 46900,
-     "gz": 11418
+     "raw": 47283,
+     "gz": 11519
     }
    }
   },
@@ -5250,17 +5250,17 @@
    "path": "lib/kits/lists.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 437,
-   "bytes": 24607,
+   "lines": 446,
+   "bytes": 25443,
    "tests": 33,
    "bundle": {
     "app": {
-     "raw": 15423,
-     "gz": 4851
+     "raw": 15852,
+     "gz": 4986
     },
     "lib": {
-     "raw": 15423,
-     "gz": 4851
+     "raw": 15852,
+     "gz": 4986
     }
    },
    "reads": [
@@ -6655,16 +6655,16 @@
    "layer": "kit",
    "family": "shared:app",
    "lines": 178,
-   "bytes": 9211,
+   "bytes": 9250,
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 6215,
-     "gz": 1986
+     "raw": 6254,
+     "gz": 2012
     },
     "lib": {
-     "raw": 6215,
-     "gz": 1986
+     "raw": 6254,
+     "gz": 2012
     }
    }
   },

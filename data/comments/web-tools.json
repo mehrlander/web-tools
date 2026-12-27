@@ -1260,6 +1260,11 @@
 ],[],[]],
 
 ["comment",[
+"The sidebar's list waits for them, unless the reader opens the sidebar, which may",
+"be before the first read has answered."
+],[],[]],
+
+["comment",[
 "An app link routes after the estate crawl that resolves its slug. Until then the",
 "app view has the screen, empty, and the frame a remembered full app hides stays",
 "hidden (fullAppPending). A view this browser has resolved before is seated at",
@@ -1329,6 +1334,8 @@
 ],[],[]],
 
 ["comment","A framed full app's route writes, relayed the same way (onSubjectRoute).",[],[]],
+
+["comment","Ahead of the first touch, which brings the file where it comes sooner.",[],[]],
 
 ["comment",[
 "The view on screen, stamped on every call the traffic ledger records",
@@ -16804,6 +16811,11 @@
 ],["data/ui-units/codebook.md"],[]],
 
 ["comment",[
+"No src until there is one: an empty one is an error to a browser,",
+"which would say that a screenshot still on its way had failed."
+],[],[]],
+
+["comment",[
 "Tinted, so the footer reads as the card's own rather",
 "than as page under the shot."
 ],[],[]],
@@ -28367,8 +28379,10 @@
 "                  holds the query first, then the items whose text does,",
 "                  from every list the Lists view draws (kits/lists.js: the",
 "                  built-in four and the titled files in the registry's and",
-"                  the hub's lists/), read once on first focus. A row opens",
-"                  the list's tab in the Lists view.",
+"                  the hub's lists/) and the owner's prompts and questions,",
+"                  read once on first focus. A row opens the list's tab in",
+"                  the Lists view; Prompts and Questions open in the floor",
+"                  panel, and one of theirs at its turn in its session.",
 "                  RECOGNIZED KINDS get their own heading instead of",
 "                  sitting among Files. Policies are matched on name and",
 "                  title, from the hub's docs/house-policies.md headings",
@@ -28632,10 +28646,10 @@
 ],[],[]],
 
 ["comment",[
-"The lists the Lists view draws, read once per page through the kit",
-"that view reads them with (kits/lists.js, all): the built-in four in",
-"the registry, then every titled list in the registry's and the hub's",
-"lists/. What did not read is named in `listsLeft_` and asked for again",
+"The lists, read once per page through the kit the Lists view reads",
+"them with (kits/lists.js, all): the built-in four in the registry,",
+"then every titled list in the registry's and the hub's lists/, the",
+"owner's prompts and questions too. What did not read is named in `listsLeft_` and asked for again",
 "a minute on, at the next focus or key."
 ],[],[]],
 
@@ -28946,6 +28960,8 @@
 "A folder the index holds as a count: the floor panel lists it, one",
 "level, which is where a folder of thousands is readable at all."
 ],[],[]],
+
+["comment","The build the app runs rides along, or the address would load another one.",[],[]],
 
 ["comment",[
 "A file opens in the house reader: the shared viewer (viewer.js) in a",
@@ -62509,7 +62525,8 @@
 ["comment",[
 "Lists: the Lists view's lists (kits/lists.js, all), read once per page,",
 "or again a minute on where one did not read; a title match first, then",
-"the items whose text holds the query."
+"the items whose text holds the query. Prompts and Questions, which that view",
+"does not draw, open here in the panel, and one of theirs at its turn."
 ],[],[]],
 
 ["comment","Pull requests: the open ones of the activity cache New has read, by title.",[],[]],
@@ -62522,7 +62539,7 @@
 ["comment",[
 "A hit opens in the page area above, the list staying: a file as a",
 "New row does (openRecentRow); a session in the Sessions view; a",
-"policy in the Docs view; a list in the Lists view; a pull request's",
+"policy in the Docs view; a list in the Lists view, or where it is read; a pull request's",
 "branch in the Activity takeover; a chat on its provider's site."
 ],[],[]],
 
@@ -67291,7 +67308,15 @@
 "LISTS THAT LIVE IN THE FOLDER BUT ARE READ ELSEWHERE. Each is a list by",
 "shape (a title and items) that a script writes and the floor panel draws,",
 "so the Lists view leaves it out of the created lists rather than reading",
-"and drawing it a second time. The value names the page that draws it."
+"and drawing it a second time. The value names the page that draws it.",
+"SEARCHED are the ones a search over the lists (all, below) holds all the same:",
+"the owner's own prompts and questions, found by their words."
+],[],[]],
+
+["comment",[
+"Where a row of a search opens, for one the Lists view does not draw: the list on",
+"its page of the floor panel, and an item, which names its session and its time, at",
+"that turn (the app's address keys)."
 ],[],[]],
 
 ["comment",[
@@ -67438,7 +67463,8 @@
 ["comment",[
 "The created lists of one repository, title order. A file that fails to read",
 "or parse is left out rather than failing the folder, and the array then",
-"carries `unread`, [{ id, error }], for GH.leftOut to say."
+"carries `unread`, [{ id, error }], for GH.leftOut to say. `also` names the lists",
+"read elsewhere that the caller wants with them."
 ],[],[]],
 
 ["comment",[
@@ -67447,9 +67473,8 @@
 ],[],[]],
 
 ["comment",[
-"Every list the Lists view draws, for a search over them, each with its",
-"`repo`: the built-in ones, then the created ones of the registry and the",
-"hub. `gh(repo)` makes a client. `unread` is as above."
+"Every list a search over them holds, each with its `repo`: the built-in ones,",
+"then the created ones of the registry and the hub, with SEARCHED among them. `gh(repo)` makes a client. `unread` is as above."
 ],[],[]],
 
 ["comment","A list's file is named from its title, here and on every rename (move).",[],[]],
@@ -138605,7 +138630,9 @@
 "(find-pill.js), which a reader of the catalog uses together. app/index.html's own",
 "places for them are taken from the page: folder chips, the filter typed in the header,",
 "the address they keep, the recent terms and a card's faces."
-],[],[]]
+],[],[]],
+
+["comment","A browser reports an empty address as a picture that failed.",[],[]]
 ]],
 ["node/test/panel-tip-kit.test.mjs",[
 ["header",[
@@ -148061,6 +148088,8 @@
 
 ["comment","The branch being read is the open repository's; another one's links open it at its own.",[],[]],
 
+["comment","The file comes while the finger is down.",[],[]],
+
 ["comment","The view it stepped to stands in the same pane, and takes a swipe of its own once still.",[],[]]
 ]],
 ["node/test/shell-powershell-intake.test.mjs",[
@@ -148527,7 +148556,7 @@
 ["comment",[
 "Run the boot itself, with everything it calls answering at once and the",
 "address opening on `view`. `watch` holds what each watcher runs, and how the",
-"sidebar stood when it was set."
+"sidebar stood when it was set; `reading` runs while the repository's first read is out."
 ],[],[]],
 
 ["comment",[
