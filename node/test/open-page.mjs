@@ -61,11 +61,14 @@ export async function openPage(window, name, { gh, search = '', hash = '', token
     runLib(window, 'lib/' + file);
   } });
 
-  // Each script in the page's order; the one that brings the library in finds it here.
-  for (const [, attrs, code] of src.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+  // Its scripts, a module after the others as in a browser; the one that brings
+  // the library in finds it here.
+  const module = (attrs) => /type="module"/.test(attrs);
+  const scripts = [...src.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].sort((a, b) => module(a[1]) - module(b[1]));
+  for (const [, attrs, code] of scripts) {
     if (/\bsrc=/.test(attrs) || !code.trim() || /type="(?!module|text\/javascript)/.test(attrs)) continue;
     const run = code.replace(/await import\((?:'https:\/\/mehrlander[^']*entry\.js'|'\.\.\/dist\/web-tools\.js')\)/g, 'await null');
-    if (/type="module"/.test(attrs)) await new window.Function('return (async () => {' + run + '\n})()')();
+    if (module(attrs)) await new window.Function('return (async () => {' + run + '\n})()')();
     else runs(window, run);
   }
   if (!document.body.contains(document.body.firstElementChild)) await start();
@@ -88,8 +91,10 @@ export async function openPage(window, name, { gh, search = '', hash = '', token
     },
   };
 }
-// A classic script, whose functions and constants are the window's.
+// A classic script, whose functions are the window's, and the test's too, since
+// Alpine reads x-data="shorter()" there.
 function runs(window, code) {
   const names = [...code.matchAll(/^\s{0,2}(?:async\s+)?function\s+(\w+)/gm)].map((m) => m[1]);
   new window.Function(code + '\n' + names.map((n) => `window.${n} = ${n};`).join(''))();
+  for (const n of names) globalThis[n] = window[n];
 }

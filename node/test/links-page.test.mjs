@@ -32,7 +32,7 @@ test('a word typed while a save is under way stays, and is saved by the next one
     d.editing = true;
     edit('Sent');
     const go = held(gh), saving = d.commit();
-    await tick(3);
+    await tick();
     edit('Typed during the save');
     go();
     await saving;
@@ -74,7 +74,7 @@ test('notes changed on GitHub meanwhile are not written over, and the words stay
   d.dossiers['links/a.md'].text = 'My notes.';
   gh.files[NOTES] = 'Written elsewhere.';
   await d.commit();
-  await tick(3);
+  await tick();
   assert.equal(gh.files[NOTES], 'Written elsewhere.');
   assert.equal(d.dossiers['links/a.md'].text, 'My notes.');
   await p.says('was changed on GitHub after it was read here');
@@ -87,13 +87,13 @@ test('edits not committed are there again after a reload, over the board as it i
   await d.toggleDossier(d.board.areas[0]);
   d.board.areas[0].items[0].title = 'Edited';
   d.dossiers['links/a.md'].text = 'Edited notes.';
-  await tick(3);
+  await tick();
   gh.files[AT] = board('One', 'Two', 'Theirs');
   const again = (await open(gh)).data();
   assert.equal(shown(again), 'Edited,Two,Theirs');
   assert.deepEqual([again.dirty, again.dossiers['links/a.md'].text], [true, 'Edited notes.']);
   await again.commit();
-  await tick(3);
+  await tick();
   assert.deepEqual([titles(gh), gh.files[NOTES]], [['Edited', 'Two', 'Theirs'], 'Edited notes.']);
   assert.equal((await open(gh)).data().dirty, false, 'and nothing is kept once it is saved');
 });
@@ -102,7 +102,7 @@ test('Discard asks first, and then goes back to the board as it is on GitHub', a
   fresh();
   const gh = store(), p = await open(gh), d = p.data();
   d.board.areas[0].items[0].title = 'Edited';
-  await tick(3);
+  await tick();
   await p.tap('discard');
   assert.equal(d.board.areas[0].items[0].title, 'Edited');
   await p.tap('discard all edits?');
@@ -119,7 +119,7 @@ test('a board and notes that could not be read say so, are recorded, and are rea
   await p.tap('Try again');
   await p.says('One');
   await d.toggleDossier(d.board.areas[0]);
-  await tick(3);
+  await tick();
   await p.says('could not be read: GitHub had a fault of its own (503)');
   gh.files[NOTES] = 'The notes.';
   await p.tap('Try again');
