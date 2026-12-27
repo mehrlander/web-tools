@@ -68,7 +68,7 @@
   makes comparing two documents (rather than two source files) readable. It
   descends from pages/drop/diff-tool.html, the legislative version-comparison
   tool this page absorbs: strip HTML to text, then an ordered list of regex
-  rules. The `Prose` preset breaks on sentence ends so two drafts diff sentence
+  rules. The `One sentence per line` preset breaks on sentence ends so two drafts diff sentence
   by sentence instead of showing one enormous changed paragraph. When either
   side looks like HTML the tags found in it appear as chips, and clicking one
   adds a rule that strips it.
@@ -234,28 +234,29 @@
 
 <!-- ── App bar ──────────────────────────────────────────────────────────── -->
 <header class="shrink-0 h-11 px-2 flex items-center gap-1.5 bg-base-100 border-b border-base-300">
-  <i class="ph ph-git-diff text-primary text-xl shrink-0"></i>
+  <i class="ph ph-git-diff text-primary text-xl shrink-0 hidden sm:inline"></i>
   <span class="font-semibold text-sm shrink-0 hidden sm:inline">Diff</span>
 
   <div class="join shrink-0 ml-0.5">
     <template x-for="t in TABS" :key="t.id">
       <button class="btn btn-xs join-item gap-1"
               :class="tab === t.id ? 'btn-primary' : 'btn-ghost border border-base-300'"
-              @click="tab = t.id" :data-title-tip="t.label">
-        <i class="ph" :class="t.icon"></i>
-        <span class="hidden md:inline" x-text="t.label"></span>
+              @click="tab = t.id">
+        <i class="ph hidden sm:inline" :class="t.icon"></i>
+        <span x-text="t.label"></span>
       </button>
     </template>
   </div>
 
   <!-- Where the two sides came from. Truncates rather than pushing anything off
        the bar, which is what keeps the header intact at 390px. -->
-  <div class="grow min-w-0 hidden sm:flex items-baseline gap-1.5 font-mono text-xs opacity-70 px-1">
+  <div class="grow min-w-0 hidden items-baseline gap-1.5 font-mono text-xs opacity-70 px-1"
+       :class="tab !== 'sources' && (slots.A.name || slots.B.name) && 'sm:flex'">
     <span class="truncate" x-text="slots.A.name || 'A'"></span>
     <i class="ph ph-arrow-right text-xs shrink-0"></i>
     <span class="truncate" x-text="slots.B.name || 'B'"></span>
   </div>
-  <div class="grow sm:hidden"></div>
+  <div class="grow" :class="tab !== 'sources' && (slots.A.name || slots.B.name) && 'sm:hidden'"></div>
 
   <button class="btn btn-ghost btn-xs btn-square shrink-0" @click="swap()" data-title-tip="Swap A and B">
     <i class="ph ph-arrows-left-right"></i>
@@ -356,18 +357,21 @@
         <button class="btn btn-xs btn-ghost border border-base-300" @click="downloadPatch()">
           <i class="ph ph-download-simple"></i><span class="hidden sm:inline ml-1">.patch</span></button>
         <span class="text-xs opacity-60 font-mono whitespace-nowrap"
-              x-text="patchLines.length + ' lines · ' + patch.length + ' bytes'"></span>
+              x-text="patchLines.length + ' lines · ' + new Blob([patch]).size.toLocaleString() + ' bytes'"></span>
       </div>
     </template>
 
-    <!-- The normalization strip belongs to the input tabs. -->
-    <template x-if="tab === 'sources' || tab === 'apply'">
+    <!-- On every tab, since a diff, its match and its patch read the two texts
+         after these rules; on Diff and Patch only once one is on. -->
+    <template x-if="tab === 'sources' || tab === 'apply' || normActive">
       <div class="flex items-center gap-1.5">
+        <span class="vrule" x-show="tab === 'diff' || tab === 'patch'"></span>
         <button class="btn btn-xs" :class="normActive ? 'btn-primary' : 'btn-ghost border border-base-300'"
                 @click="normOpen = !normOpen">
           <i class="ph" :class="normOpen ? 'ph-caret-down' : 'ph-caret-right'"></i>
           <i class="ph ph-funnel"></i><span class="ml-1">Normalize</span>
           <span class="badge badge-xs badge-neutral" x-show="activeRuleCount" x-text="activeRuleCount"></span>
+          <span x-show="stripHtml" class="ml-1">HTML stripped</span>
         </button>
         <span class="text-xs opacity-60 font-mono whitespace-nowrap" x-text="normSummary"></span>
       </div>
@@ -388,7 +392,7 @@
 
 <!-- ── Normalization strip ──────────────────────────────────────────────── -->
 <div class="shrink-0 bg-base-200 border-b border-base-300 px-2 py-2 flex flex-col gap-2 max-h-[45vh] overflow-y-auto"
-     x-show="normOpen && (tab === 'sources' || tab === 'apply')" x-cloak>
+     x-show="normOpen && (tab === 'sources' || tab === 'apply' || normActive)" x-cloak>
   <div class="flex items-center gap-2 flex-wrap">
     <label class="flex items-center gap-2 cursor-pointer">
       <input type="checkbox" class="checkbox checkbox-xs checkbox-primary" x-model="stripHtml" @change="recompute()">
@@ -426,6 +430,7 @@
         <span class="btn btn-xs join-item no-animation pointer-events-none border border-base-300 border-x-0 px-1">
           <i class="ph ph-arrow-right"></i></span>
         <input x-model="r.replace" @input.debounce.400="onRules()" placeholder="replace"
+               data-title-tip="$1 is a capture group; \n and \t are a new line and a tab"
                class="input input-xs input-bordered join-item w-20 sm:w-28 font-mono text-xs">
         <button class="btn btn-xs btn-ghost border border-base-300 join-item text-error px-1.5"
                 @click="rules.splice(i, 1); onRules()"><i class="ph ph-x"></i></button>
@@ -436,12 +441,6 @@
       <i class="ph ph-plus"></i>Rule</button>
   </div>
 
-  <p class="text-sm opacity-55 leading-snug">
-    Rules run in order on both sides before the diff. In the replacement,
-    <code>\n</code> and <code>\t</code> become a real newline and tab, and <code>$1</code> refers to a capture group.
-    Breaking on sentence ends is what makes two prose drafts diff sentence by sentence rather than as one
-    changed paragraph.
-  </p>
 </div>
 
 <!-- ── Body: the only thing that scrolls ────────────────────────────────── -->
@@ -453,8 +452,8 @@
       <div class="grow basis-0 min-h-0 md:min-w-0 flex flex-col bg-base-100">
 
         <div class="shrink-0 flex items-center gap-1.5 px-2 py-1.5 border-b border-base-300">
-          <span class="badge badge-sm font-mono shrink-0"
-                :class="id === 'A' ? 'badge-error badge-soft' : 'badge-success badge-soft'" x-text="id"></span>
+          <span class="grid place-items-center size-6 rounded text-sm font-bold shrink-0 text-base-content"
+                :class="id === 'A' ? 'bg-error/25' : 'bg-success/25'" x-text="id"></span>
           <input x-model="slots[id].name" :placeholder="id === 'A' ? 'original' : 'modified'"
                  class="input input-xs input-ghost grow min-w-0 font-mono text-xs">
           <span class="text-xs opacity-55 font-mono shrink-0 whitespace-nowrap" x-text="lineCount(id)"></span>
@@ -465,9 +464,7 @@
                button at all (reported 2026-08-19). It is an intake action ON
                the slot, the same class of thing as clearing it, so it belongs
                beside the clear button where it cannot move; pasteInto writes
-               the content directly and does not care which source is selected.
-               The select keeps its Paste option, which is the mode where the
-               textarea below is the input. -->
+               the content directly and does not care which source is selected. -->
           <button class="btn btn-ghost btn-xs btn-square shrink-0" @click="pasteInto(id)"
                   data-title-tip="Paste the clipboard into this side">
             <i class="ph ph-clipboard-text"></i></button>
@@ -477,10 +474,9 @@
 
         <div class="shrink-0 flex items-center gap-1 px-2 py-1.5 border-b border-base-300 bg-base-200/60">
           <select x-model="slots[id].src" class="select select-xs select-bordered lctl shrink-0 w-[5.5rem] font-mono text-xs">
-            <option value="url">URL</option>
             <option value="gh">GitHub</option>
+            <option value="url">URL</option>
             <option value="file">File</option>
-            <option value="paste">Paste</option>
           </select>
 
           <template x-if="slots[id].src === 'url' || slots[id].src === 'gh'">
@@ -498,11 +494,6 @@
           <template x-if="slots[id].src === 'file'">
             <button class="btn btn-xs btn-ghost border border-base-300 lctl grow" @click="pickFile(id)">
               <i class="ph ph-upload-simple"></i>Choose a file</button>
-          </template>
-
-          <template x-if="slots[id].src === 'paste'">
-            <button class="btn btn-xs btn-ghost border border-base-300 lctl grow" @click="pasteInto(id)">
-              <i class="ph ph-clipboard-text"></i>Paste from clipboard</button>
           </template>
         </div>
 
@@ -541,8 +532,7 @@
 
         <textarea class="slot grow basis-0 min-h-0 w-full resize-none p-3 bg-base-100 border-0 outline-none focus:outline-none"
                   x-model="slots[id].content" @input.debounce.300="onEdit()" spellcheck="false"
-                  :placeholder="'Paste ' + (id === 'A' ? 'the original' : 'the modified version')
-                                + ' here, or load it from the row above.'"></textarea>
+                  placeholder="Paste or type"></textarea>
       </div>
     </template>
   </section>
@@ -552,7 +542,7 @@
     <template x-if="!rows.length">
       <div class="h-full flex flex-col items-center justify-center gap-3 opacity-50 px-6 text-center">
         <i class="ph ph-git-diff text-6xl"></i>
-        <p class="text-sm" x-text="bothLoaded ? 'The two sides are identical.' : 'Load A and B in Sources to compare.'"></p>
+        <p class="text-sm" x-text="bothLoaded ? normActive ? 'Nothing is left of either side after Normalize.' : 'The two sides are identical.' : 'Load A and B in Sources to compare.'"></p>
         <button class="btn btn-sm btn-primary" x-show="!bothLoaded" @click="tab = 'sources'">
           <i class="ph ph-textbox"></i>Open Sources</button>
       </div>
@@ -676,7 +666,7 @@ function diffApp() {
     ],
     PRESETS: [
       { id: 'clear',    label: 'None',            hint: 'Remove every rule' },
-      { id: 'prose',    label: 'Prose',           hint: 'One sentence per line, so drafts diff sentence by sentence' },
+      { id: 'prose',    label: 'One sentence per line', hint: 'So two prose drafts diff sentence by sentence' },
       { id: 'tags',     label: 'Drop tags',       hint: 'Replace every < > tag with a space' },
       { id: 'collapse', label: 'Collapse spaces', hint: 'Runs of spaces and tabs become one space' },
     ],
@@ -697,8 +687,8 @@ function diffApp() {
     normSummary: '',
 
     slots: {
-      A: { src: 'url', value: '', name: '', content: '', loading: false, error: '' },
-      B: { src: 'url', value: '', name: '', content: '', loading: false, error: '' },
+      A: { src: 'gh', value: '', name: '', content: '', loading: false, error: '' },
+      B: { src: 'gh', value: '', name: '', content: '', loading: false, error: '' },
     },
 
     // Promise for the token's repo listing, shared by both slots' pickers.
@@ -1251,7 +1241,7 @@ function diffApp() {
             text: r.line,
             cls: r.t === 'ctx' ? '' : r.t,
           }))
-        : [{ text: '(the two sides are identical)', cls: '' }];
+        : [{ text: this.normActive ? '(the two sides are identical after Normalize)' : '(the two sides are identical)', cls: '' }];
     },
 
     // Inside a hunk's counts `--- ` is a removed line that began with `-- `,
@@ -1448,7 +1438,7 @@ function diffApp() {
       for (const id of ['A', 'B']) {
         const s = saved.slots && saved.slots[id];
         if (s) Object.assign(this.slots[id], {
-          src: s.src || 'url', value: s.value || '', name: s.name || '', content: s.content || '',
+          src: s.src === 'paste' ? 'gh' : s.src || 'url', value: s.value || '', name: s.name || '', content: s.content || '',
         });
       }
       this.validateRules();
