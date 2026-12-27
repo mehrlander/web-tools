@@ -9,6 +9,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { lift } from './lift.mjs';
 
 const SKILL = path.join(repoRoot, 'skills', 'passage-reading');
 const CHECK = path.join(SKILL, 'scripts', 'check.py');
@@ -76,4 +77,35 @@ test('a link says on stderr that it holds the whole passage', () => {
   const r = spawnSync('python3', ['-I', CHECK, EXAMPLE, '--no-context', '--link'], { encoding: 'utf8' });
   assert.match(r.stdout.trim().split('\n').at(-1), /^https:\/\/\S+#gz=/);
   assert.match(r.stderr, /This link holds the whole passage from mehrlander\/web-tools:skills\/skill-prefs\/SKILL\.md\. Anyone who has it can read it/);
+});
+
+// check.py prints the cards before the page draws them, so what each sentence
+// carries in is worked out twice, here and in index() of the page.
+test('check.py and the page agree on what each sentence carries in and holds within it', () => {
+  const page = readFileSync(path.join(repoRoot, 'pages/passage-reader.html'), 'utf8');
+  const index = new Function(lift(page, 'locate', 'index') + 'return index;')();
+  const atom = (quote) => [{ id: 'a', type: 'assertion', claim: 'c', quote }];
+  const made = { schema: 'passage-reading/1', title: 't', made: '2026-12-27', source: {}, gist: 'g', topic: 'cache',
+    entities: { cache: { label: 'the cache', basis: 'passage' }, page: { label: 'a page', basis: 'passage' }, clock: { label: 'the clock', basis: 'passage' } },
+    sentences: [
+      { n: 1, text: 'The cache keeps a page.', links: [], atoms: atom('The cache keeps a page'), mentions: [{ e: 'cache', quote: 'The cache' }, { e: 'page', quote: 'a page' }] },
+      { n: 2, text: 'It drops it after a day, says so, and by then.', atoms: atom('It drops it after a day'),
+        mentions: [{ e: 'cache', quote: 'It', form: 'anaphor' }, { e: 'page', quote: 'it', form: 'anaphor' },
+          { e: 'cache', quote: 'says so', form: 'ellipsis', slot: 'subject', fill: 'the cache' }, { e: 'clock', quote: 'by then', form: 'anaphor' }],
+        links: [{ kind: 'narrows', to: 1, here: 'It drops it after a day', there: 'The cache keeps a page', gloss: 'g' }] },
+      { n: 3, text: 'A second page replaces that one, and its text is new.', links: [], atoms: atom('A second page replaces that one'),
+        mentions: [{ e: 'page', quote: 'A second page' }, { e: 'page', quote: 'that one', form: 'anaphor', ante: 1 }, { e: 'page', quote: 'its', form: 'anaphor', ante: 3 }] }] };
+  const file = path.join(mkdtempSync(path.join(tmpdir(), 'passage-reading-')), 'reading.json');
+  for (const reading of [JSON.parse(readFileSync(EXAMPLE, 'utf8')), made]) {
+    writeFileSync(file, JSON.stringify(reading));
+    const cards = check(file).stdout.split(/^### /m).slice(1);
+    assert.equal(cards.length, reading.sentences.length);
+    const X = index(structuredClone(reading));
+    for (const [i, card] of cards.entries()) {
+      const n = i + 1, pairs = (list) => list.map((c) => `“${c.here}” ← “${c.there}”`).sort();
+      const printed = (rx) => [...card.matchAll(rx)].map((m) => m[1]);
+      assert.deepEqual(printed(/^  - from \d+ \([^)]*\): (.+)$/gm).sort(), pairs(X.inn[n]), `sentence ${n} of ${reading.title}`);
+      assert.deepEqual((printed(/^- \*\*Within:\*\* (.+)$/gm)[0]?.split('; ') || []).sort(), pairs(X.own[n]), `within sentence ${n} of ${reading.title}`);
+    }
+  }
 });
