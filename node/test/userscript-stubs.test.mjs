@@ -24,7 +24,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
 import { repoRoot as ROOT } from '../repo-root.mjs';
-import { until } from './bootstrap.mjs';
+import { fakeLayout, tick, until } from './bootstrap.mjs';
 import { makeShell } from './shell.mjs';
 
 const stubs = fs.readdirSync(path.join(ROOT, 'userscripts'))
@@ -249,9 +249,7 @@ function launcherPage(html, { url, fetch, autoCheck }) {
   const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
   const { window } = dom;
   window.CSSStyleSheet = class { replaceSync() {} };
-  window.HTMLElement.prototype.setPointerCapture = () => {};
-  window.Element.prototype.scrollTo = () => {};
-  window.HTMLElement.prototype.scrollTo = () => {};
+  fakeLayout(window);
   window.requestAnimationFrame = () => 0;
   window.visualViewport = { width: 390, height: 844, offsetLeft: 0, offsetTop: 0, addEventListener() {} };
   window.fetch = fetch || (async () => ({ ok: false, status: 404, text: async () => '' }));
@@ -796,9 +794,10 @@ test('sidebar update banner prompts one-tap wrapper reinstall when real GM bridg
   }
 });
 
+const stubSrc = fs.readFileSync(path.join(ROOT, 'userscripts', 'launcher.user.js'), 'utf8');
+const stubExpr = stubSrc.slice(stubSrc.indexOf('(async () =>')).replace(/;\s*$/, '');
+
 async function runRealStubInJsdom(html, { url = 'https://example.test/article', gmStore = new Map(), cspEvalBlock = false, fetch = null, autoCheck = false } = {}) {
-  const stubSrc = fs.readFileSync(path.join(ROOT, 'userscripts', 'launcher.user.js'), 'utf8');
-  const stubExpr = stubSrc.slice(stubSrc.indexOf('(async () =>')).replace(/;\s*$/, '');
   const dom = launcherPage(html, { url, fetch, autoCheck });
   const { window } = dom;
   const ctx = dom.getInternalVMContext();
@@ -808,7 +807,7 @@ async function runRealStubInJsdom(html, { url = 'https://example.test/article', 
   const closureGm = {
     getValue: async k => (gmStore.has(k) ? gmStore.get(k) : null),
     setValue: async (k, v) => { gmStore.set(k, v); },
-    xmlHttpRequest: req => fetch?.().then(async r => req.onload({ status: r.status, responseText: await r.text() })),
+    xmlHttpRequest: req => fetch?.(req.url).then(async r => req.onload({ status: r.status, responseText: await r.text() })),
   };
   const fnCtor = cspEvalBlock
     ? function BlockedFunction() {
@@ -885,4 +884,123 @@ test('real generated launcher.user.js stub passes closure GM across fresh instal
   } finally {
     cspMount.dom.window.close();
   }
+});
+
+const ARTICLE = '<!doctype html><html><head><title>Article</title></head><body><p>Article</p></body></html>';
+const FAR = '2099-01-01T00:00:00Z';
+const bodyOf = (build, text = LAUNCHER) => text.replace(STAMP, `const BUILD = '${build}';`);
+// GitHub, with one build published: `body` is what its launcher.js holds.
+const publishes = (build, body) => {
+  const asked = [];
+  const fetch = async url => {
+    asked.push(String(url));
+    return { ok: true, status: 200, text: async () => /builds\.json/.test(url) ? JSON.stringify({ launcher: { build, built: FAR } }) : body };
+  };
+  return Object.assign(fetch, { bodies: () => asked.filter(u => /lib\/launcher\.js/.test(u)).length, asked });
+};
+
+test('a stored build that throws as it mounts leaves the installed launcher, and its repair still arrives', async () => {
+  const gmStore = new Map([['wt_launcher_code', 'window.wtLauncher = () => { throw new Error("broken at mount"); };'],
+    ['wt_launcher_build', 'badbad1'], ['wt_launcher_built', '2098-01-01T00:00:00Z']]);
+  const repaired = bodyOf('eeeeeee');
+  const { dom, root } = await runRealStubInJsdom(ARTICLE, { gmStore, fetch: publishes('eeeeeee', repaired) });
+  try {
+    assert.ok(root, 'the copy the stub came with is on the page');
+    await until(() => gmStore.get('wt_launcher_build') === 'eeeeeee', 'the repaired build');
+    assert.equal(gmStore.get('wt_launcher_code'), repaired);
+  } finally { dom.window.close(); }
+});
+
+// A stub installed before 2026-12-27 calls the body with nothing round it, so
+// the body answers for its own mistakes.
+test('the body lets no throw out, and starts the copy it replaced', async () => {
+  const dom = launcherPage(ARTICLE, { url: 'https://example.test/article' });
+  const { window } = dom;
+  const ctx = dom.getInternalVMContext();
+  const gmStore = new Map();
+  const gm = { getValue: async k => gmStore.get(k) ?? null, setValue: async (k, v) => { gmStore.set(k, v); } };
+  try {
+    LAUNCHER_SCRIPT.runInContext(ctx);
+    window.Function(bodyOf('badbad1').replace("const ID = 'wt-launcher';", "throw new Error('broken at https://box.fixture.ts.net/now');"))();
+    window.wtLauncher({ gm });
+    assert.ok(window.document.getElementById('wt-launcher'), 'the older copy is on the page');
+    const [kept] = await until(() => JSON.parse(gmStore.get('wt_launcher_failures') || 'null'), 'the failure to be kept');
+    assert.equal(kept.build, 'badbad1');
+    assert.equal(kept.why, 'broken at (address)', 'no address goes into the record');
+  } finally { window.close(); }
+});
+
+test('the stub stores a body only under its own build, and does nothing in a frame', async () => {
+  const gmStore = new Map();
+  const fetch = publishes('eeeeeee', LAUNCHER);
+  const { dom } = await runRealStubInJsdom(ARTICLE, { gmStore, fetch });
+  try {
+    await until(() => fetch.bodies() === 1, 'the file to be read');
+    await tick();
+    assert.equal(gmStore.has('wt_launcher_code'), false, 'an old body is not kept under the new name');
+  } finally { dom.window.close(); }
+
+  const calls = [];
+  const gm = { getValue: async k => { calls.push(k); }, setValue: async k => { calls.push(k); }, xmlHttpRequest: q => { calls.push(q.url); } };
+  await vm.runInNewContext(`(GM, window) => (${stubExpr})`)(gm, { top: 1, self: 2, wtLauncher: () => { calls.push('mounted'); } });
+  assert.deepEqual(calls, []);
+});
+
+test('the update check says how it ended, and asks for a build once', async () => {
+  const mountWith = (store, xhr) => mountLauncherInJsdom(ARTICLE, { passGmArg: true, gmStore: store, xhr });
+  const answer = (fetch) => req => { fetch(req.url).then(async r => req.onload({ status: r.status, responseText: await r.text() })); };
+  const check = async root => {
+    root.querySelector('[data-menu-update]').click();
+    await until(() => !root.querySelector('[data-menu-update]').disabled, 'the check to end');
+    return [root.querySelector('.head-sub-host').textContent, root.querySelector('[data-menu-update]').textContent];
+  };
+
+  let store = new Map(), m = mountWith(store, req => req.onload({ status: 500, responseText: '' }));
+  try {
+    assert.deepEqual(await check(m.root), ['Check failed (HTTP 500)', 'Check failed (HTTP 500)']);
+    await until(() => store.has('wt_launcher_failures'), 'the failure to be kept');
+  } finally { m.dom.window.close(); }
+
+  m = mountWith(new Map(), req => req.onload({ status: 200, responseText: '{"other":{"build":"1234567"}}' }));
+  try { assert.match((await check(m.root))[0], /^Check failed \(the list of builds has no launcher row\)$/); } finally { m.dom.window.close(); }
+
+  // A newer build is read once, then waits for a reload.
+  store = new Map();
+  let fetch = publishes('eeeeeee', bodyOf('eeeeeee'));
+  m = mountWith(store, answer(fetch));
+  try {
+    for (let i = 0; i < 3; i++) assert.match((await check(m.root))[0], /Build eeeeeee ready/);
+    assert.equal(fetch.bodies(), 1);
+  } finally { m.dom.window.close(); }
+
+  // An old body that an earlier updater kept under the new name is replaced.
+  store = new Map([['wt_launcher_code', LAUNCHER], ['wt_launcher_build', 'eeeeeee']]);
+  fetch = publishes('eeeeeee', bodyOf('eeeeeee'));
+  m = mountWith(store, answer(fetch));
+  try {
+    assert.match((await check(m.root))[0], /ready/);
+    assert.equal(store.get('wt_launcher_code'), bodyOf('eeeeeee'));
+  } finally { m.dom.window.close(); }
+
+  // The build was in the store before this page and did not run: a reload will not help.
+  store = new Map([['wt_launcher_code', bodyOf('eeeeeee')], ['wt_launcher_build', 'eeeeeee']]);
+  fetch = publishes('eeeeeee', bodyOf('eeeeeee'));
+  m = mountWith(store, answer(fetch));
+  try {
+    await check(m.root);
+    assert.match(m.root.querySelector('.stale').textContent, /installed build · Reinstall for build eeeeeee/);
+    assert.equal(fetch.bodies(), 0);
+  } finally { m.dom.window.close(); }
+});
+
+test('the bookmarklet is not told to update a wrapper it does not have', async () => {
+  const currentBuild = LAUNCHER.match(STAMP)[1];
+  const { dom, root } = mountLauncherInJsdom(ARTICLE.replace('</body>', '<script src="https://mehrlander.github.io/web-tools/userscripts/lib/launcher.js"></script></body>'), {
+    fetch: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ launcher: { build: currentBuild } }) }),
+  });
+  try {
+    root.querySelector('[data-menu-update]').click();
+    await until(() => /is current/.test(root.querySelector('.stale').textContent), 'the check');
+    assert.equal(root.querySelector('.stale a'), null);
+  } finally { dom.window.close(); }
 });

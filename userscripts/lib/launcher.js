@@ -44,8 +44,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = 'bf8c9cc';
-const BUILT = '2026-12-20T16:06:10Z';
+const BUILD = 'f7c6e86';
+const BUILT = '2026-12-27T04:11:55Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -66,7 +66,20 @@ const SHORTCUT_LINKS_CACHE_KEY = 'wt_shortcut_links';
 const STAGE = 'https://mehrlander.github.io/web-tools/app/';
 const GZ_MAX = 24 * 1024;
 
-window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm = null } = {}) => {
+// The launcher's own failures, the last twenty, for the Details slide. They go in
+// the extension's storage, which no site can read. What went wrong and why, and
+// never an address: the page's, the Bridge's or a token could be in one.
+const FAILURES = 'wt_launcher_failures';
+const keepFailure = async (gm, what, err) => {
+  try {
+    const kept = JSON.parse(await gm.getValue(FAILURES) || '[]');
+    const why = String(err?.message || err || 'no reason given').replace(/\S*:\/\/\S*/g, '(address)').slice(0, 120);
+    await gm.setValue(FAILURES, JSON.stringify([...kept, { at: new Date().toISOString(), build: BUILD, what, why }].slice(-20)));
+  } catch {}
+};
+
+// `stored` is true for a copy the stub fetched after it was installed.
+const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm = null } = {}, stored = false) => {
   if (typeof window === 'undefined' || window.top !== window.self) return;
 
   const ID = 'wt-launcher';
@@ -84,6 +97,13 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
     : ((typeof GM !== 'undefined' && typeof GM.xmlHttpRequest === 'function') ? GM.xmlHttpRequest.bind(GM)
       : (typeof GM_xmlhttpRequest === 'function' ? GM_xmlhttpRequest : null));
   const hasRealGm = !!(gmGetFn && gmSetFn);
+
+  // Kept in memory too, for the bookmarklet and for the slide.
+  let failures = [];
+  const noteFailure = (what, err) => {
+    failures = [...failures, { at: new Date().toISOString(), build: BUILD, what, why: String(err?.message || err || 'no reason given') }].slice(-20);
+    if (hasRealGm) keepFailure({ getValue: gmGetFn, setValue: gmSetFn }, what, err);
+  };
 
   const readGm = key => {
     if (gmGetFn) return Promise.resolve(gmGetFn(key));
@@ -2823,6 +2843,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
                   <span class="k">GM STORAGE</span>
                   <span class="meta-pref-btn ${hasRealGm ? 'on' : 'off'}" data-gm-status>${hasRealGm ? `Active · ${BUILD}` : `Unavailable · ${BUILD}`}</span>
                 </div>
+                <p class="meta-log-wrap" hidden><span class="k">UPDATE CHECKS AND FAILURES</span><span class="meta-log"></span></p>
               </div>
             </div>
           </div>
@@ -3102,20 +3123,29 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
     return '';
   };
 
-  const fetchText = async (url, headers = { Accept: 'application/vnd.github.raw' }) => {
-    const xhr = gmXhrFn;
-    if (xhr) {
-      return new Promise((resolve, reject) => {
-        xhr({
+  // Seconds are for a small file; a long one on a slow line needs LONG_READ.
+  const LONG_READ = 60;
+  const fetchText = async (url, headers = { Accept: 'application/vnd.github.raw' }, seconds = 15) => {
+    const ask = async () => {
+      const res = await fetch(url, { headers, cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.text();
+    };
+    let timer = 0;
+    try {
+      return await new Promise((resolve, reject) => {
+        const late = () => reject(new Error(`no answer in ${seconds} s`));
+        timer = setTimeout(late, seconds * 1000);
+        if (!gmXhrFn) { ask().then(resolve, reject); return; }
+        gmXhrFn({
           method: 'GET', url, headers,
           onload: r => (r.status >= 200 && r.status < 300) ? resolve(r.responseText) : reject(new Error('HTTP ' + r.status)),
-          onerror: reject,
+          onerror: () => reject(new Error('no connection')),
+          ontimeout: late,
+          onabort: () => reject(new Error('stopped')),
         });
       });
-    }
-    const res = await fetch(url, { headers, cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    return res.text();
+    } finally { clearTimeout(timer); }
   };
 
   const getActiveLinks = () => state.links;
@@ -3501,6 +3531,8 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
       scopesEl.innerHTML = itemsHtml;
     }
 
+    showLog();
+
     const shadowEl = q('.meta-shadow');
     if (shadowEl) {
       const roots = state.shadowRoots || [];
@@ -3514,6 +3546,23 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
         shadowEl.className = 'meta-shadow none';
       }
     }
+  };
+
+  const showLog = async () => {
+    let checked = '', kept = failures;
+    if (hasRealGm) {
+      try {
+        checked = await gmGetFn('wt_launcher_checked') || '';
+        kept = JSON.parse(await gmGetFn(FAILURES) || '[]');
+      } catch {}
+    }
+    const wrapEl = q('.meta-log-wrap');
+    if (!wrapEl) return;
+    wrapEl.hidden = !checked && !kept.length;
+    q('.meta-log').innerHTML = [
+      checked && `Last good update check ${age(checked)}`,
+      ...kept.slice().reverse().map(f => `${age(f.at)} · ${f.what}: ${f.why} · ${f.build}`),
+    ].filter(Boolean).map(esc).join('<br>');
   };
 
   const toggleFullscreen = on => {
@@ -5024,9 +5073,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
     await checkBuild(true);
     if (headSubSpan) {
       setTimeout(() => {
-        if (headSubSpan.textContent.includes('Checking') || headSubSpan.textContent.includes('current')) {
-          setHeadSub();
-        }
+        if (/Checking|current|failed/.test(headSubSpan.textContent)) setHeadSub();
       }, 3500);
     }
   });
@@ -5922,15 +5969,22 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
       menuUpdate.innerHTML = `${svg(ICON.refresh)}<span>Checking…</span>`;
       const s = menuUpdate.querySelector('svg');
       let anim = null;
-      if (s) anim = s.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 600, iterations: Infinity });
+      if (s) anim = s.animate?.([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 600, iterations: Infinity });
 
-      const res = await checkBuild(true);
-      if (anim) anim.cancel();
-      menuUpdate.disabled = false;
+      let res;
+      try { res = await checkBuild(true); }
+      finally {
+        anim?.cancel();
+        menuUpdate.disabled = false;
+      }
 
       if (res?.type === 'downloaded') {
         menuUpdate.innerHTML = `${svg(ICON.refresh)}<span style="color:var(--wt-p);font-weight:600">Build ${res.build} downloaded · Tap to reload</span>`;
         menuUpdate.onclick = ev => { ev.stopPropagation(); location.reload(); };
+      } else if (res?.type === 'installed') {
+        menuUpdate.innerHTML = `${svg(ICON.out)}<a href="${res.url}" target="_blank" rel="noopener" style="color:inherit">Reinstall for build ${res.build}</a>`;
+      } else if (res?.type === 'bookmarklet') {
+        menuUpdate.innerHTML = `${svg(ICON.refresh)}<span>Build ${res.build}: reload, tap bookmark</span>`;
       } else if (res?.type === 'available') {
         menuUpdate.innerHTML = `${svg(ICON.out)}<a href="${res.url}" target="_blank" rel="noopener" style="color:inherit">Build ${res.build} available</a>`;
       } else if (res?.type === 'current') {
@@ -6012,9 +6066,18 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
   if (headTitle) headTitle.textContent = page.title;
   setHeadSub();
 
-  // Asked on drawer open (if autoCheck) and on refresh, and never allowed to fail loudly.
+  // Asked on drawer open (if autoCheck) and on refresh, and never allowed to fail
+  // loudly: a check nobody asked for leaves its failure on the Details slide.
   let lastBuildCheck = 0;
   const CHECK_COOLDOWN = 30 * 1000;
+  // The bookmarklet runs from a script tag and has no storage to keep a build in.
+  const asBookmarklet = !hasRealGm && !!document.querySelector('script[src$="/userscripts/lib/launcher.js"]');
+  // What the store held when this page loaded. The installed copy reads it: the
+  // build it finds there is one the stub could not start on this page.
+  const buildAtStart = (!stored && gmGetFn)
+    ? Promise.resolve(gmGetFn('wt_launcher_build')).catch(() => '') : Promise.resolve('');
+  const holdsBuild = (code, build) => String(code || '').includes('window.wtLauncher') &&
+    String(code).includes(`const BUILD = '${build}';`);
   const checkBuild = async (force = false) => {
     const now = Date.now();
     if (!force && (now - lastBuildCheck < CHECK_COOLDOWN)) return { type: 'cooldown' };
@@ -6025,7 +6088,9 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
       const info = JSON.parse(raw)?.launcher;
       const current = info?.build;
       const currentBuilt = info?.built || '';
-      if (!current || (current === BUILD && hasRealGm)) {
+      if (!current) throw new Error('the list of builds has no launcher row');
+      if (gmSetFn) Promise.resolve(gmSetFn('wt_launcher_checked', new Date().toISOString())).catch(() => {});
+      if (current === BUILD && (hasRealGm || asBookmarklet)) {
         if (el) {
           if (force) {
             const sCount = (state.shadowRoots && state.shadowRoots.length) || 0;
@@ -6046,44 +6111,51 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
         return { type: 'current', build: BUILD };
       }
 
-      const setVal = gmSetFn;
+      const updateUrl = `https://raw.githubusercontent.com/mehrlander/web-tools/${REF}/userscripts/launcher.user.js?_=${Date.now()}`;
+      const say = (html, color = '') => {
+        if (!el) return;
+        el.innerHTML = html;
+        el.style.color = color;
+        el.hidden = false;
+      };
 
-      if (setVal && current !== BUILD) {
-        if (el) {
-          el.textContent = `Downloading build ${current}…`;
-          el.style.color = 'var(--wt-p)';
-          el.hidden = false;
-        }
-        setHeadSub(`Downloading build ${current}…`);
+      if (gmSetFn && current !== BUILD) {
         try {
-          const freshCode = await fetchText(`https://raw.githubusercontent.com/mehrlander/web-tools/${REF}/userscripts/lib/launcher.js?_=${Date.now()}`);
-          if (freshCode && freshCode.includes('window.wtLauncher')) {
-            await setVal('wt_launcher_code', freshCode);
-            await setVal('wt_launcher_build', current);
-            if (currentBuilt) await setVal('wt_launcher_built', currentBuilt);
-            if (el) {
-              el.innerHTML = `Build ${current} downloaded · <a href="#" style="color:inherit;text-decoration:underline">Reload page to apply</a>`;
-              el.style.color = 'oklch(60% .18 140)';
-              el.querySelector('a')?.addEventListener('click', e => { e.preventDefault(); location.reload(); });
-            }
-            setHeadSub(`Build ${current} ready · Tap to reload`);
-            return { type: 'downloaded', build: current };
+          // The stored text itself is read, not the name beside it, which an
+          // older updater could put on another build.
+          if (!holdsBuild(gmGetFn && await gmGetFn('wt_launcher_code'), current)) {
+            say(`Downloading build ${current}…`, 'var(--wt-p)');
+            setHeadSub(`Downloading build ${current}…`);
+            const freshCode = await fetchText(`https://raw.githubusercontent.com/mehrlander/web-tools/${REF}/userscripts/lib/launcher.js?_=${Date.now()}`, undefined, LONG_READ);
+            if (!holdsBuild(freshCode, current)) throw new Error(`the file is not build ${current} yet`);
+            await gmSetFn('wt_launcher_code', freshCode);
+            await gmSetFn('wt_launcher_build', current);
+            if (currentBuilt) await gmSetFn('wt_launcher_built', currentBuilt);
+          } else if (await buildAtStart === current) {
+            say(`This site runs the installed build · <a href="${updateUrl}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Reinstall for build ${current}</a>`);
+            setHeadSub('Runs the installed build');
+            return { type: 'installed', build: current, url: updateUrl };
           }
-        } catch { /* if background fetch fails, fall through to link */ }
+          say(`Build ${current} downloaded · <a href="#" style="color:inherit;text-decoration:underline">Reload page to apply</a>`, 'oklch(60% .18 140)');
+          el?.querySelector('a')?.addEventListener('click', e => { e.preventDefault(); location.reload(); });
+          setHeadSub(`Build ${current} ready · Tap to reload`);
+          return { type: 'downloaded', build: current };
+        } catch (err) { noteFailure('download of a new build', err); /* and fall through to the link */ }
       }
 
-      const updateUrl = `https://raw.githubusercontent.com/mehrlander/web-tools/${REF}/userscripts/launcher.user.js?_=${Date.now()}`;
-      const label = (current && current !== BUILD)
+      if (asBookmarklet) {
+        say(`Build ${current} is out · Reload the page and tap the bookmark again`);
+        setHeadSub(`Build ${current} is out`);
+        return { type: 'bookmarklet', build: current };
+      }
+      const label = (current !== BUILD)
         ? `Build ${current} available · Tap to update`
         : 'Wrapper update available · Tap to update';
-      if (el) {
-        el.innerHTML = `<a href="${updateUrl}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">${label}</a>`;
-        el.style.color = '';
-        el.hidden = false;
-      }
-      if (headSubSpan) headSubSpan.textContent = (current && current !== BUILD) ? `Build ${current} available` : 'Wrapper update available';
-      return { type: 'available', build: current || BUILD, url: updateUrl };
+      say(`<a href="${updateUrl}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">${label}</a>`);
+      setHeadSub(current !== BUILD ? `Build ${current} available` : 'Wrapper update available');
+      return { type: 'available', build: current, url: updateUrl };
     } catch (err) {
+      noteFailure('update check', err);
       if (force) {
         if (el) {
           el.textContent = `Check failed: ${err.message || 'network error'}`;
@@ -6091,9 +6163,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
           el.hidden = false;
           setTimeout(() => { if (el.textContent.includes('Check failed')) el.hidden = true; }, 3500);
         }
-        if (headSubSpan) {
-          headSubSpan.textContent = `Check failed (${err.message || 'offline'})`;
-        }
+        setHeadSub(`Check failed (${err.message || 'offline'})`);
       }
       return { type: 'error', error: err.message };
     }
@@ -6127,3 +6197,20 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
   watch.observe(document.documentElement, { childList: true, subtree: true });
   setTimeout(() => watch.disconnect(), 10000);
 };
+
+// A mistake in this file must not end the stub that calls it. The stub asks for a
+// newer build after this returns, and stubs installed before 2026-12-27 catch
+// nothing, so a throw would keep the broken build on the phone until someone
+// reinstalled. The copy the stub came with starts in its place.
+window.wtLauncher = (installed => (opts = {}) => {
+  for (const mount of [mountLauncher, installed]) {
+    if (typeof mount !== 'function') continue;
+    try { return mount(opts, !!installed); }
+    catch (err) {
+      console.warn('[wt launcher] a build threw as it mounted, called from build ' + BUILD + ':', err);
+      if (opts?.gm) keepFailure(opts.gm, 'start', err);
+      document.getElementById('wt-launcher')?.remove();
+      window.__wtLauncherMounting = window.__wtLauncherMounted = false;
+    }
+  }
+})(window.wtLauncher);
