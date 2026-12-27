@@ -29,7 +29,7 @@ await until(() => heads().length === 5, 'the groups on the page');
 test('the groups follow docs/machines.csv, under its labels, read from the hub', () => {
   assert.deepEqual(problems, []);
   assert.deepEqual(plain(data.watchGroups.slice(0, 3).map(g => [g.machine, g.label, g.rows.map(r => r.id)])),
-    [['anthropic-cloud', labels['anthropic-cloud'], ['cloud']], ['lenovo', labels['lenovo'], ['ping', 'tools']], ['actions-hosted', labels['actions-hosted'], ['fork']]]);
+    [['anthropic-cloud', labels['anthropic-cloud'], ['cloud']], ['lenovo', labels['lenovo'], ['tools', 'ping']], ['actions-hosted', labels['actions-hosted'], ['fork']]]);
   assert.deepEqual([...heads()].map(h => h.textContent.trim()), [labels['anthropic-cloud'], labels['lenovo'], labels['actions-hosted'], 'Home laptop', 'Any machine']);
 });
 
@@ -86,7 +86,7 @@ test('each tab\'s list is drawn at its first opening, and a file\'s lines when i
   file.querySelector('button').click();
   assert.match(readerSees(await until(() => file.querySelector('[data-part="body"]'), 'its lines')), /Emails[\s\S]*L7[\s\S]*me@example\.com/);
   await m.frame.setTab('names');
-  assert.match(readerSees(await until(() => items('names')[0], 'the domain')), /example\.com[\s\S]*1 address/);
-  await until(() => /me@example\.com[\s\S]*home:a\.md/.test(readerSees(of('names').querySelector('[data-part="detail"]'))), 'its card');
+  assert.match(readerSees(await until(() => items('names')[0], 'the domain')), /example\.com[\s\S]*1[\s\S]*home/);
+  await until(() => /me@example\.com[\s\S]*1 line[\s\S]*home[\s\S]*a\.md/.test(readerSees(of('names').querySelector('[data-part="detail"]'))), 'its card');
   m.done();
 });

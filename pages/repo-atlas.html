@@ -13,6 +13,7 @@
 <script type="module">
   // ?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.
   await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+  await gh.load('kits/git-attributes.js');
   await gh.load('kits/treemap.js');
   ghAuth.bootDone();   // no Alpine here to say the page has started
 </script>
@@ -139,6 +140,7 @@
       <button type="button" id="wBytes" class="chip cursor-pointer text-[var(--ink-2)] bg-[var(--surface)] hover:border-black/25 hover:text-[var(--ink)] aria-pressed:bg-blue-600/10 aria-pressed:text-[var(--cat-code)] aria-pressed:border-blue-600/35 aria-pressed:font-semibold max-md:min-h-9" aria-pressed="true">Bytes</button>
       <button type="button" id="wFiles" class="chip cursor-pointer text-[var(--ink-2)] bg-[var(--surface)] hover:border-black/25 hover:text-[var(--ink)] aria-pressed:bg-blue-600/10 aria-pressed:text-[var(--cat-code)] aria-pressed:border-blue-600/35 aria-pressed:font-semibold max-md:min-h-9" aria-pressed="false">Files</button>
     </span>
+    <button type="button" id="genBtn" class="chip cursor-pointer hover:border-black/20 hidden num whitespace-nowrap text-[var(--ink-3)] aria-pressed:text-[var(--ink)]" aria-pressed="true"></button>
     <span id="exportBtn" class="chip cursor-pointer hover:border-black/20" data-title-tip="Download the map as PNG">
       <i class="ph ph-download-simple"></i>
     </span>
@@ -262,6 +264,9 @@ const S = {
   catFilter: null,   // category key or null
   weightMode: 'bytes', // 'bytes' | 'files' — what tile area encodes
   matchCount: 0,
+  entries: [],       // the repo's tree as GitHub lists it
+  generated: null,   // { paths, bytes } its .gitattributes marks as generated
+  noGenerated: false, // whether those files are left off the map
   catHover: null,    // category key under the pointer in the sidebar (paint-level preview)
 };
 
@@ -468,7 +473,7 @@ async function snapshotDate() {
       .req(`commits?sha=${CONSTELLATION_REF}&path=${encodeURIComponent(CONSTELLATION_PATH)}&per_page=1`, { quiet: true });
     S.snapshotAt = c?.commit?.committer?.date || '';
     if (S.source === 'constellation') renderStats();
-  } catch (e) { window.__note?.(e, { where: 'pages/repo-atlas.html', why: 'The snapshot shows no date' }); }
+  } catch (e) { window.__note?.(e, { where: 'pages/repo-atlas.html', why: 'The snapshot chip links its file with no date' }); }
 }
 
 function renderStats() {
@@ -741,6 +746,7 @@ function refresh() {
   renderCrumbs();
   renderViewStats();
   renderTypes();
+  renderGenerated();
   renderBigFiles();
   renderSelection();
   renderMatchChip();
@@ -807,6 +813,39 @@ function setWeightMode(m) {
 }
 $('wBytes').onclick = () => setWeightMode('bytes');
 $('wFiles').onclick = () => setWeightMode('files');
+// The files a repo's .gitattributes marks as generated (edit=regenerated, the
+// estate's mark, or GitHub's linguist-generated).
+async function readGenerated(gh, entries) {
+  const at = entries.filter(e => e.type === 'blob' && /(^|\/)\.gitattributes$/.test(e.path));
+  if (!at.length || !window.GitAttributes) return null;
+  const files = {};
+  await Promise.all(at.map(async e => { files[e.path.split('/').slice(0, -1).join('/')] = (await gh.get(e.path)).text; }));
+  const rules = window.GitAttributes.compile(files);
+  const hits = entries.filter(e => {
+    if (e.type !== 'blob') return false;
+    const a = rules.of(e.path), g = a['linguist-generated'];
+    return a.edit === 'regenerated' || g === true || g === 'true';
+  });
+  return hits.length ? { paths: new Set(hits.map(e => e.path)), bytes: hits.reduce((n, e) => n + (e.size || 0), 0) } : null;
+}
+// The tree with or without the generated files, at the folder now in view.
+function buildRepoTree(path) {
+  const off = S.noGenerated && S.generated?.paths;
+  S.root = window.treemap.buildTree(off ? S.entries.filter(e => !off.has(e.path)) : S.entries, S.repo.split('/')[1]);
+  S.viewRoot = path ? dirByPath(path) || S.root : S.root;
+}
+function renderGenerated() {
+  const g = S.source === 'github' && S.generated;
+  $('genBtn').classList.toggle('hidden', !g);
+  if (!g) return;
+  $('genBtn').setAttribute('aria-pressed', String(!S.noGenerated));
+  $('genBtn').innerHTML = `<i class="ph ${S.noGenerated ? 'ph-square' : 'ph-check-square'}"></i> generated files ${fmtBytes(g.bytes)}`;
+}
+$('genBtn').onclick = () => {
+  S.noGenerated = !S.noGenerated; S.selected = null;
+  buildRepoTree(S.viewRoot?.path);
+  renderStats(); refresh();
+};
 $('helpBtn').onclick = ev => { ev.stopPropagation(); $('helpPop').classList.toggle('hidden'); };
 document.addEventListener('click', ev => {
   if (!$('helpPop').classList.contains('hidden') && !$('helpPop').contains(ev.target)) {
@@ -876,6 +915,7 @@ function updateUrl() {
     }
     set('q', S.search);
     set('cat', S.catFilter);
+    set('generated', S.source === 'github' && S.noGenerated ? 'off' : '');
     set('area', S.weightMode === 'files' ? 'files' : '');
     if (location.protocol !== 'blob:') {
       history.replaceState(null, '', location.pathname + '?' + p.toString() + location.hash);
@@ -1021,10 +1061,15 @@ async function loadRepo(repo, ref, deepPath) {
     S.ref = ref || S.defaultRef;
     const tree = await gh.req(`git/trees/${encodeURIComponent(S.ref)}?recursive=1`);
     $('truncBadge').classList.toggle('hidden', !tree.truncated);
-    S.root = window.treemap.buildTree(tree.tree, repo.split('/')[1]);
-    S.viewRoot = S.root;
+    S.entries = tree.tree;
+    S.generated = null;
+    const marks = readGenerated(new window.GH({ token: window.TOKEN, repo, ref: S.ref }), S.entries)
+      .catch(e => { window.__note?.(e, { where: 'pages/repo-atlas.html', why: 'Generated files are not marked' }); return null; });
+    // The map waits for the marks only where they decide what it draws.
+    if (S.noGenerated) S.generated = await marks;
+    else marks.then(g => { if (S.entries === tree.tree) { S.generated = g; renderGenerated(); } });
     // deep link (?path=) applies only at boot; manual loads start at the root
-    if (deepPath) S.viewRoot = dirByPath(deepPath);
+    buildRepoTree(deepPath);
     $('repoInput').value = repo;
     $('refInput').value = S.ref === S.defaultRef ? '' : S.ref;
     overlay('');
@@ -1293,6 +1338,7 @@ window.__atlas = {
   const q = param('q');
   const cat = CATS[param('cat')] ? param('cat') : null;
   if (q) { $('searchInput').value = q; S.search = q.toLowerCase(); }
+  S.noGenerated = param('generated') === 'off';
   if (param('area') === 'files') setWeightMode('files');
   const mode = param('mode');
   const repoParam = param('repo');

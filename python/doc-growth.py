@@ -28,10 +28,11 @@ def words(text):
     return len(text.split())
 
 
-# Markdown the hub's and home's commit hooks write. Their edit counts measure the
+# Markdown the hub's and home's commit hooks write (docs/commit-rules.csv). Their edit counts measure the
 # hook, so the chart leaves them out.
 GENERATED = [r'(^|/)tracker/board\.md$', r'^trackers\.md$', r'^full-picture\.md$',
              r'^chron/(blog/)?index\.md$', r'^pages/README\.md$', r'^docs/README\.md$',
+             r'^docs/house-policies\.md$', r'^plugins/h/skills/',
              r'^skills/default/(CONVERSATION|QUALIFIED-WRITING|WORKING-MANDATE)\.md$']
 
 
