@@ -76,9 +76,11 @@ export function browserChecks(root = repoRoot) {
 
 /** The line that says what went wrong: a failed check first, else the error. */
 export function firstFailure(output) {
-  const lines = output.split('\n').map((l) => l.trim()).filter((l) => l && !/^\[pid=/.test(l));
+  const lines = output.split('\n').map((l) => l.trim()).filter((l) => l && !/^\[pid=|^name: '/.test(l));
   return lines.find((l) => /^(FAIL|not ok|✗|✖)|\bFLAG: /.test(l))
     || lines.find((l) => /^(\S+: )?(\w*Error\b|\S+: Timeout \d+ms exceeded)/.test(l))
+    // Playwright names the call that failed: "browserType.launch: ...".
+    || lines.find((l) => /^[a-z]\w*\.(?!(?:[cm]?js|json|html|csv|md):)[a-z]\w*: /i.test(l))
     || lines.find((l) => /\berror\b/i.test(l)) || lines.at(-1) || 'no output';
 }
 
@@ -157,7 +159,8 @@ async function main(argv) {
     if (argv[i] === '--list') list = true;
     else if (argv[i] === '--jobs' || argv[i] === '--timeout') {
       const n = Number(argv[++i]);
-      if (!(n > 0)) { console.error(`${argv[i - 1]} takes a positive number`); return 2; }
+      const whole = argv[i - 1] === '--jobs';
+      if (!(n > 0) || (whole && !Number.isInteger(n))) { console.error(`${argv[i - 1]} takes a ${whole ? 'whole' : 'positive'} number`); return 2; }
       opt[argv[i - 1].slice(2)] = n;
     } else if (argv[i].startsWith('--')) { console.error(`unknown option ${argv[i]}`); return 2; }
     else names.push(argv[i]);

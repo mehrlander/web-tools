@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawnSync } from 'node:child_process';
+import net from 'node:net';
+import { once } from 'node:events';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as nodeModule from 'node:module';
 import { collectObservations, buildRunRecord, bundleSizes, dependencyFingerprint, gitSource, writeRecord, relativePath, repositoryName } from '../testing/records.mjs';
+import { dailySample } from '../testing/daily.mjs';
 import { boundSelection, childProfile, createOwnedTemp, removeOwnedTemp, verifyModuleMisses } from '../testing/run.mjs';
 
 const cli = fileURLToPath(new URL('../testing/run.mjs', import.meta.url));
@@ -420,6 +423,46 @@ test('observed ${name}', () => fs.readFileSync(new URL('../../lib/${name}.js', i
   assert.equal(fs.readFileSync(baselinePath, 'utf8'), baselineBytes, 'selected observations do not replace the full baseline');
   assert.equal(fs.readFileSync(publicSnapshot, 'utf8'), publicBytes);
   assert.equal(fs.readdirSync(path.join(f.root, 'node/.test-observations/runs')).length, 2);
+});
+
+test('a local baseline from a branch since left gives way to the committed one', t => {
+  const f = fixture(t), committed = path.join(f.root, 'data/tests/reach.json');
+  const baseline = source => record({ source, runtime: { node: process.versions.node, platform: process.platform,
+    arch: process.arch, concurrency: 1, dependency_fingerprint: dependencyFingerprint(f.root) },
+    expectedTests: [workerPath, 'node/test/b.test.mjs'],
+    observations: [observation(), observation({ path: 'node/test/b.test.mjs', files: ['lib/b.js'] })] });
+  const source = gitSource(f.root);
+  writeRecord(path.join(f.root, 'node/.test-observations/baseline.json'), baseline({ ...source, checkout_sha: 'c'.repeat(40) }));
+  const alone = invoke(f.root, ['--list']);
+  assert.match(alone.stdout, /Tests: 2\/2, full: .*not an available|Tests: 2\/2, full: unusable baseline/);
+  writeRecord(committed, baseline(source));
+  fs.writeFileSync(path.join(f.root, 'lib/a.js'), 'changed');
+  const listed = invoke(f.root, ['--list']);
+  assert.equal(listed.status, 0, listed.stderr);
+  assert.match(listed.stdout, /Tests: 1\/2, selected/);
+  assert.match(listed.stdout, new RegExp(`Baseline: ${source.checkout_sha}`));
+});
+
+test('a run stopped on its way is recorded as stopped, not as a failed suite', { skip: process.platform === 'win32' && 'Windows ends a process without a signal to forward' }, async t => {
+  const f = fixture(t), output = path.join(f.directory, 'run.json'), server = net.createServer();
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  // The worker holds a connection open, which says it runs and keeps it from ending.
+  fs.writeFileSync(path.join(f.root, workerPath), `import net from 'node:net'; import test from 'node:test';
+test('never ends', () => new Promise(() => { net.connect(${server.address().port}, '127.0.0.1').on('error', () => process.exit(1)); }));`);
+  const env = { ...process.env, GITHUB_RUN_ID: '7', GITHUB_RUN_ATTEMPT: '1' };
+  delete env.NODE_TEST_CONTEXT;
+  const child = spawn(process.execPath, [cli, '--root', f.root, '--all', '--observe', '--concurrency', '1', '--out', output], { env, stdio: 'ignore' });
+  const ended = once(child, 'exit');
+  const [socket] = await once(server, 'connection');
+  socket.on('error', () => {}).resume();
+  child.kill('SIGTERM');
+  await ended;
+  const captured = JSON.parse(fs.readFileSync(output));
+  assert.equal(captured.signal, 'SIGTERM');
+  assert.equal(dailySample(captured), null);
+  assert.ok(dailySample({ ...captured, signal: null }), 'only the signal keeps it out');
 });
 
 test('bundle sizes read each dist/*.js raw and gzipped, in name order', t => {
