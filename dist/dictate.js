@@ -582,15 +582,17 @@ class GH {
     F.set(url, { at: [...(was?.at || []).filter(t => now - t < GH.BRAKE.ms), now], error: error || was?.error, said: was?.said });
     if (F.size > 500) F.delete(F.keys().next().value);
   }
-  static async _held(url) {
+  // Undefined for an address that may be asked, so that no wait comes between a call and
+  // the job whose stack names it (gh-boot.js, __jobOf); else a promise that fails.
+  static _held(url) {
     const { fails, ms, pause } = GH.BRAKE, now = Date.now(), f = GH._failing.get(url);
     if (!f?.error || f.at.filter(t => now - t < ms).length < fails) return;
     const last = f.at.at(-1);
     if (GH._tapped() && now - last >= pause) return;
     if (!f.said) { f.said = true; try { window.__note?.(f.error, { where: 'gh-api.js', why: 'Not asked again for a minute, after ' + fails + ' failures: ' + url.replace(/^https:\/\/api\.github\.com\/(repos\/)?/, '').replace(/\?.*$/, '') }); } catch {} }
-    await new Promise(r => setTimeout(r, pause));
     const e = new Error(f.error.message + `. It failed ${fails} times within a minute, so it was not asked again`);
-    throw Object.assign(e, { status: f.error.status, detail: f.error.detail, rateRemaining: f.error.rateRemaining, cause: f.error.cause, again: true, at: last });
+    Object.assign(e, { status: f.error.status, detail: f.error.detail, rateRemaining: f.error.rateRemaining, cause: f.error.cause, again: true, at: last });
+    return new Promise((_, no) => setTimeout(() => no(e), pause));
   }
 
   // One fetch, retried once on a dropped connection when the call is a read.
@@ -607,7 +609,8 @@ class GH {
       window.__ghCaller = caller;
       try { return fetch(url, { headers: this.headers, ...init }); } finally { window.__ghCaller = was; }
     };
-    if (method === 'GET') await GH._held(url);
+    const held = method === 'GET' && GH._held(url);
+    if (held) await held;
     for (let attempt = 1; ; attempt++) {
       try {
         const res = await send();
@@ -22666,15 +22669,17 @@ export default class GH {\n\
     F.set(url, { at: [...(was?.at || []).filter(t => now - t < GH.BRAKE.ms), now], error: error || was?.error, said: was?.said });\n\
     if (F.size > 500) F.delete(F.keys().next().value);\n\
   }\n\
-  static async _held(url) {\n\
+  // Undefined for an address that may be asked, so that no wait comes between a call and\n\
+  // the job whose stack names it (gh-boot.js, __jobOf); else a promise that fails.\n\
+  static _held(url) {\n\
     const { fails, ms, pause } = GH.BRAKE, now = Date.now(), f = GH._failing.get(url);\n\
     if (!f?.error || f.at.filter(t => now - t < ms).length < fails) return;\n\
     const last = f.at.at(-1);\n\
     if (GH._tapped() && now - last >= pause) return;\n\
     if (!f.said) { f.said = true; try { window.__note?.(f.error, { where: 'gh-api.js', why: 'Not asked again for a minute, after ' + fails + ' failures: ' + url.replace(/^https:\\/\\/api\\.github\\.com\\/(repos\\/)?/, '').replace(/\\?.*$/, '') }); } catch {} }\n\
-    await new Promise(r => setTimeout(r, pause));\n\
     const e = new Error(f.error.message + `. It failed ${fails} times within a minute, so it was not asked again`);\n\
-    throw Object.assign(e, { status: f.error.status, detail: f.error.detail, rateRemaining: f.error.rateRemaining, cause: f.error.cause, again: true, at: last });\n\
+    Object.assign(e, { status: f.error.status, detail: f.error.detail, rateRemaining: f.error.rateRemaining, cause: f.error.cause, again: true, at: last });\n\
+    return new Promise((_, no) => setTimeout(() => no(e), pause));\n\
   }\n\
 \n\
   // One fetch, retried once on a dropped connection when the call is a read.\n\
@@ -22691,7 +22696,8 @@ export default class GH {\n\
       window.__ghCaller = caller;\n\
       try { return fetch(url, { headers: this.headers, ...init }); } finally { window.__ghCaller = was; }\n\
     };\n\
-    if (method === 'GET') await GH._held(url);\n\
+    const held = method === 'GET' && GH._held(url);\n\
+    if (held) await held;\n\
     for (let attempt = 1; ; attempt++) {\n\
       try {\n\
         const res = await send();\n\
