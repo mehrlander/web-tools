@@ -77,7 +77,7 @@ test('SHOT_LIVE_API changes no answer a local rule gives, and no other host', as
 test('net-harness refuses by default, and hands an allowed read to the caller\'s live hook or the network', async () => {
   const run = async (live) => {
     let handler; const reqs = [], did = [];
-    await guardAndRecord({ route: async (_, h) => { handler = h; }, on() {} },
+    await guardAndRecord({ route: async (_, h) => { handler = (x) => h({ ...x, request: () => ({ headers: () => ({}), ...x.request() }) }); }, on() {} },
       { origin: 'http://127.0.0.1:9', root: repoRoot, reqs, live });
     await handler({ request: () => ({ url: () => USER, method: () => 'GET', resourceType: () => 'fetch', frame: () => null }),
       fulfill: (f) => did.push('fulfill ' + f.status), continue: () => did.push('continue') });
