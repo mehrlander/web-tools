@@ -243,3 +243,44 @@ test('page initialization and navigation produce no Alpine expression errors', a
   await tick(4);
   assert.deepEqual(problems, []);
 });
+
+test('a slow comparison does not fill the one opened after it, nor the empty form', async () => {
+  const answers = gh.answers['compare/*'], waiting = [];
+  const listing = (...names) => ({ status: 'ahead', ahead_by: 1, behind_by: 0, commits: [], files: names.map(changed) });
+  gh.answers = Object.assign(gh.answers, { 'compare/*': (r) => /slow/.test(r.path) ? new Promise((go) => waiting.push(() => go(listing('slow.js')))) : listing('quick.js') });
+  try {
+    app().setHash({ repo: 'acme/tools', ref: 'slow', base: 'main' });
+    await until(() => waiting.length, 'the first comparison to be asked for');
+    app().setHash({ repo: 'acme/tools', ref: 'quick', base: 'main' });
+    await until(() => app().head === 'quick' && app().files.length, 'the second');
+    for (const go of waiting.splice(0)) go();
+    await tick(4);
+    assert.deepEqual([app().head, [...app().files].map(f => f.path), app().loading], ['quick', ['quick.js'], false]);
+    app().setHash({ repo: 'acme/tools', ref: 'slow', base: 'main' });
+    await until(() => waiting.length, 'the comparison to be asked for');
+    app().reset();
+    await until(() => app().mode === 'empty', 'the form');
+    for (const go of waiting.splice(0)) go();
+    await tick(4);
+    assert.deepEqual([app().mode, app().files.length], ['empty', 0]);
+  } finally { gh.answers['compare/*'] = answers; }
+});
+
+test('a comparison GitHub refused says why, is recorded, and is read again at a tap', async () => {
+  const answers = gh.answers['compare/*'], noted = [], was = window.__note;
+  window.__note = (e, about) => noted.push(about.why);
+  gh.answers['compare/*'] = 503;
+  try {
+    app().setHash({ repo: 'acme/tools', ref: 'refused', base: 'main' });
+    await until(() => app().error, 'the refusal');
+    assert.equal(app().error, 'This could not be read: GitHub had a fault of its own (503)');
+    assert.deepEqual(noted, ['A comparison is not shown']);
+    gh.answers['compare/*'] = { ...answers, files: Array.from({ length: 300 }, (_, i) => changed('f' + i + '.js')), commits: [{ sha: 'a'.repeat(40) }], total_commits: 900 };
+    await app().boot();
+    await until(() => app().files.length === 300, 'the list');
+    assert.equal(app().cut, true, 'and a list GitHub cut short is said to be one');
+    await tick(2);
+    assert.match(window.document.body.textContent, /300\+ files/);
+    assert.match(window.document.body.textContent, /The first 1 of 900/);
+  } finally { gh.answers['compare/*'] = answers; window.__note = was; }
+});

@@ -40,9 +40,8 @@
   private repo or un-deployed branch renders only in a browser holding the
   viewer's ghToken (gh-auth.js resolves it from localStorage and raises the
   token prompt on 401/403). Public repos read anonymously. Compare API limits
-  apply: at most 300 files listed, per-file patch text absent for large or
-  binary files; the contents API caps a fetched side at ~1 MB (the card then
-  falls back to its links).
+  apply: at most 300 files and 250 commits listed, which the page says, and
+  per-file patch text absent for large or binary files.
 
   The "Copy dump" action serializes the changeset (commits, file list,
   patches, capped) for pasting into an LLM session — the return path from a
@@ -65,16 +64,23 @@
   window.__depsReady = new Promise(r => { window.__depsDone = r; });
 </script>
 <script type="module">
-  const q = new URLSearchParams(location.search);
-  const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-  if (ref) {
-    if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
-    const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
-    if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
-    const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
-    try { await import(url); } finally { URL.revokeObjectURL(url); }
-  } else {
-    await import('../dist/web-tools.js');
+  try {
+    const q = new URLSearchParams(location.search);
+    const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
+    if (ref) {
+      if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
+      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
+      if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
+      const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
+      try { await import(url); } finally { URL.revokeObjectURL(url); }
+    } else {
+      await import('../dist/web-tools.js');
+    }
+  } catch (e) {
+    document.body.removeAttribute('x-cloak');
+    document.body.innerHTML = '<p role="alert" class="m-4 text-base text-error"></p>';
+    document.body.firstChild.textContent = 'This page could not start: ' + (e?.message || e);
+    throw e;
   }
   try {
     await gh.load('kits/review-target.js');
@@ -114,9 +120,9 @@
       </summary>
       <ul class="dropdown-content menu menu-sm z-30 mt-1 w-72 max-w-[calc(100vw-1rem)] rounded-box border border-base-300 bg-base-100 p-1 shadow-lg max-sm:left-2 max-sm:top-full">
         <li class="menu-title"><span class="font-mono text-xs break-all" x-text="repo + '@' + head + ':' + path"></span></li>
-        <li><button type="button" @click="copyLink()" :aria-label="linkCopied ? 'Link copied' : 'Copy review link'">
-          <i class="ph text-base" :class="linkCopied ? 'ph-check' : 'ph-link'" aria-hidden="true"></i>
-          <span role="status" x-text="linkCopied ? 'Link copied' : 'Copy review link'"></span>
+        <li><button type="button" @click="copyLink()" :aria-label="copyWords(linkCopied, 'Copy review link')">
+          <i class="ph text-base" :class="copyIcon(linkCopied, 'ph-link')" aria-hidden="true"></i>
+          <span role="status" x-text="copyWords(linkCopied, 'Copy review link')"></span>
         </button></li>
         <li><button type="button" @click="$refs.fileActions.open = false; ghAuth.prompt('Paste a GitHub token for private repos and branches.')">
           <i class="ph ph-key text-base" aria-hidden="true"></i><span>GitHub access</span>
@@ -163,7 +169,7 @@
     </div>
     <div x-show="mode !== 'file'" class="grow"></div>
     <button x-show="mode === 'changeset'" @click="copyLink()" class="btn btn-ghost btn-xs gap-1">
-      <i class="ph text-base" :class="linkCopied ? 'ph-check' : 'ph-link'" aria-hidden="true"></i><span x-text="linkCopied ? 'Link copied' : 'Copy link'"></span>
+      <i class="ph text-base" :class="copyIcon(linkCopied, 'ph-link')" aria-hidden="true"></i><span x-text="copyWords(linkCopied, 'Copy link')"></span>
     </button>
     <a x-show="githubUrl && mode !== 'file'" :href="githubUrl" target="_blank" class="btn btn-ghost btn-xs gap-1" aria-label="Open on GitHub">
       <i class="ph ph-github-logo text-base"></i><span class="hidden sm:inline">GitHub</span>
@@ -185,8 +191,9 @@
   '[&_.md-diff-nav_.tabular-nums]:opacity-80'
 ] : 'px-4 py-4'">
 
-  <div x-show="error" class="alert alert-error py-2 px-3 text-sm">
+  <div x-show="error" role="alert" class="alert alert-error py-2 px-3 text-base">
     <i class="ph ph-warning"></i><span x-text="error"></span>
+    <button x-show="unread" @click="boot()" class="btn btn-sm">Try again</button>
   </div>
 
   <div x-show="loading" class="flex justify-center py-16">
@@ -251,6 +258,7 @@
           <i class="ph ph-caret-down text-xs" aria-hidden="true"></i>
         </summary>
         <div class="dropdown-content z-10 mt-1 flex max-h-[60vh] w-[min(44rem,calc(100vw-2rem))] flex-col gap-1 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-3 text-sm shadow-lg">
+          <span x-show="data?.total_commits > data?.commits?.length" class="text-base-content/70" x-text="`The first ${data?.commits?.length} of ${data?.total_commits}`"></span>
           <template x-for="c in (data?.commits || [])" :key="c.sha">
             <a :href="window.RepoAddress.github.commit(repo, c.sha)" target="_blank" class="flex cursor-pointer items-baseline gap-2 hover:text-primary">
               <span class="shrink-0 font-mono text-xs" x-text="c.sha.slice(0,7)"></span>
@@ -259,10 +267,10 @@
         </div>
       </details>
       <span x-show="data?.behind_by" class="tabular-nums text-sm" x-text="data?.behind_by + ' behind ' + base"></span>
-      <span class="font-mono text-sm tabular-nums"><span class="text-success" x-text="'+' + totalAdd"></span> <span class="text-error" x-text="'−' + totalDel"></span> <span class="font-sans">lines</span></span>
+      <span class="font-mono text-sm tabular-nums"><span class="text-success" x-text="'+' + totalAdd"></span> <span class="text-error" x-text="'−' + totalDel"></span> <span class="font-sans" x-text="cut ? `lines in the first ${files.length} files` : 'lines'"></span></span>
       <span class="grow"></span>
       <button @click="copyDump()" class="btn btn-ghost btn-xs gap-1" data-title-tip="Serialized changeset for an LLM session">
-        <i class="ph" :class="dumpCopied ? 'ph-check' : 'ph-copy'"></i>dump
+        <i class="ph" :class="copyIcon(dumpCopied, 'ph-copy')"></i><span x-text="dumpCopied === 'no' ? 'not copied' : 'dump'"></span>
       </button>
     </div>
 
@@ -276,7 +284,7 @@
        a card each, with a gap between, spent vertical space on borders that
        carried nothing and made a long changeset harder to scan, not easier. -->
   <div x-show="files.length > 1" class="flex items-end justify-between pb-1.5">
-    <span class="text-sm font-semibold tabular-nums" x-text="files.length + ' files'"></span>
+    <span class="text-sm font-semibold tabular-nums" x-text="files.length + (cut ? '+' : '') + ' files'"></span>
     <button @click="openFileDeck(files[0] && files[0].path)"
             class="btn btn-sm btn-square btn-soft btn-primary max-sm:h-11 max-sm:w-11"
             :data-title-tip="'Read ' + files.length + ' files one at a time'">
@@ -291,6 +299,8 @@
 </main>
 
 <script>
+const noted = (e, why) => window.__note?.(e, { where: 'pages/review.html', why });
+const LISTED = 300;   // the files GitHub lists of a comparison, at most
 const CANONICAL = 'https://mehrlander.github.io/web-tools/pages/review.html';
 
 function reviewApp() { return {
@@ -303,8 +313,9 @@ function reviewApp() { return {
   files: [],                // fileReview opts, one per card
   loading: false,
   error: '',
-  linkCopied: false,
-  dumpCopied: false,
+  unread: false,            // GitHub refused, so asking again can help
+  linkCopied: '',           // 'yes' or 'no' for a moment after a copy
+  dumpCopied: '',
   _chromeTick: 0,
   fPaste: '', fRepo: '', fHead: '', fBase: '', fPath: '',
 
@@ -337,6 +348,8 @@ function reviewApp() { return {
       ],
     } /* /view-model */ });
     window.addEventListener('hashchange', () => { if (this.address() !== this.booted) this.boot(); });
+    window.__loadAsk?.('page/review', 0);
+    window.__loadPlace?.('page/review', () => this.$refs.fileCards, { asked: true, rows: '[x-data="fileReview(f)"]' });
     await this.boot();
   },
 
@@ -358,6 +371,9 @@ function reviewApp() { return {
     return '';
   },
   shortRef(r) { return /^[0-9a-f]{8,40}$/.test(r || '') ? r.slice(0, 7) : r || ''; },
+  get cut() { return (this.data?.files || []).length >= LISTED; },
+  copyIcon(done, icon) { return { yes: 'ph-check', no: 'ph-warning' }[done] || icon; },
+  copyWords(done, words) { return { yes: 'Link copied', no: 'Not copied' }[done] || words; },
   get totalAdd() { return (this.data?.files || []).reduce((a, f) => a + (f.additions || 0), 0); },
   get totalDel() { return (this.data?.files || []).reduce((a, f) => a + (f.deletions || 0), 0); },
 
@@ -371,8 +387,11 @@ function reviewApp() { return {
     return h && !looks ? location.hash : (location.search.includes('gh=') ? location.search : '');
   },
 
+  // Each start has its number, and an answer for an earlier address is dropped.
+  runs: 0,
   async boot() {
-    this.error = '';
+    const n = ++this.runs;
+    this.error = ''; this.unread = false; this.loading = false;
     this.data = null;
     this.files = [];
     this.mode = 'empty';
@@ -385,14 +404,19 @@ function reviewApp() { return {
 
     this.loading = true;
     try {
-      if (t.kind === 'pull') t = await this.resolvePull(t);
-      await this.open(t);
+      await window.GH.job('Review: read the comparison', 'arrival', async () => {
+        if (t.kind === 'pull') t = await this.resolvePull(t);
+        if (n === this.runs) await this.open(t, n);
+      });
     } catch (e) {
+      noted(e, 'A comparison is not shown');
+      if (n !== this.runs) return;
+      this.unread = e?.status != null;
       this.error = (e.status === 404)
         ? 'Not found. For a private repository, set a token using GitHub access.'
-        : 'Load failed: ' + (e.message || e);
+        : 'This could not be read: ' + window.GH.why(e);
     }
-    this.loading = false;
+    if (n === this.runs) this.loading = false;
   },
 
   async resolvePull(t) {
@@ -411,12 +435,13 @@ function reviewApp() { return {
     return { kind: 'ref', repo: t.repo, ref: pr.head.ref, base: pr.base.ref };
   },
 
-  async open(t) {
+  async open(t, n) {
     this.repo = t.repo;
     const gh = new GH({ repo: t.repo });
     let base = t.base;
     if (!base || (!t.ref && !t.path)) {
       const info = await gh.req('/repos/' + t.repo);
+      if (n !== this.runs) return;
       base = base || info.default_branch || 'main';
       if (!t.ref && !t.path) {
         // Bare repo: prefill the form rather than guessing a head.
@@ -447,6 +472,7 @@ function reviewApp() { return {
     if (this.head === this.base) throw new Error('Head and base are the same ref (' + this.base + '); nothing to compare.');
     this.mode = 'changeset';
     const d = await gh.compare(this.base, this.head);
+    if (n !== this.runs) return;
     this.data = d;
     const mergeBase = d.merge_base_commit?.sha || this.base;
     this.files = (d.files || []).map(f => ({
@@ -480,7 +506,7 @@ function reviewApp() { return {
         subtitle: this.head,
         parent: window.swipeDeck.top(),
       });
-    } catch (e) { this.error = 'Could not open the file deck: ' + (e?.message || e); }
+    } catch (e) { this.error = 'Could not open the file deck: ' + (e?.message || e); noted(e, 'The file deck does not open'); }
   },
 
   goPaste() {
@@ -492,7 +518,7 @@ function reviewApp() { return {
       this.loading = true;
       this.resolvePull(t)
         .then(r => this.setHash(r))
-        .catch(e => { this.error = 'PR lookup failed: ' + (e.message || e); })
+        .catch(e => { this.error = 'The pull request could not be read: ' + window.GH.why(e); noted(e, 'A pull request is not opened'); })
         .finally(() => { this.loading = false; });
       return;
     }
@@ -525,9 +551,8 @@ function reviewApp() { return {
     const t = this.mode === 'file'
       ? { repo: this.repo, ref: this.head, path: this.path, base: this.base }
       : { repo: this.repo, ref: this.head, base: this.base };
-    await this.$clip(CANONICAL + '#' + reviewTarget.mint(t));
-    this.linkCopied = true;
-    setTimeout(() => { this.linkCopied = false; }, 1500);
+    this.linkCopied = await window.copy.text(CANONICAL + '#' + reviewTarget.mint(t)) ? 'yes' : 'no';
+    setTimeout(() => { this.linkCopied = ''; }, 1500);
   },
 
   async copyDump() {
@@ -540,11 +565,11 @@ function reviewApp() { return {
     lines.push('url: ' + this.githubUrl);
     lines.push('');
     if ((d.commits || []).length) {
-      lines.push('## Commits (' + d.commits.length + ')');
+      lines.push('## Commits (' + (d.total_commits > d.commits.length ? 'the first ' + d.commits.length + ' of ' + d.total_commits : d.commits.length) + ')');
       for (const c of d.commits) lines.push('- ' + c.sha.slice(0, 7) + ' ' + (c.commit?.message || '').split('\n')[0]);
       lines.push('');
     }
-    lines.push('## Files (' + (d.files || []).length + ')');
+    lines.push('## Files (' + (this.cut ? 'the first ' : '') + (d.files || []).length + ')');
     for (const f of (d.files || [])) lines.push('- [' + f.status[0].toUpperCase() + '] ' + f.filename + '  +' + (f.additions || 0) + '/-' + (f.deletions || 0));
     lines.push('');
     lines.push('## Patches');
@@ -556,9 +581,8 @@ function reviewApp() { return {
       else lines.push(p);
       lines.push('');
     }
-    await this.$clip(lines.join('\n').trim() + '\n');
-    this.dumpCopied = true;
-    setTimeout(() => { this.dumpCopied = false; }, 1500);
+    this.dumpCopied = await window.copy.text(lines.join('\n').trim() + '\n') ? 'yes' : 'no';
+    setTimeout(() => { this.dumpCopied = ''; }, 1500);
   },
 }; }
 </script>

@@ -11,7 +11,6 @@ landing,atlas,"pages/atlas.html draws it in a frame of its own, and marks nothin
 page/branch,*,"Opened as a page or in a deck over a list, and neither asks for it (window.__loadPlace)."
 page/inquiry,*,"A page of its own: timed to its first paint and to Alpine, and not to what it reads."
 page/matter,*,"A page of its own: timed to its first paint and to Alpine, and not to what it reads."
-page/review,*,"A page of its own: timed to its first paint and to Alpine, and not to what it reads."
 page/session,*,"Opened as a page or in a deck over a list, and neither asks for it (window.__loadPlace)."
 page/turn,*,"A page of its own: timed to its first paint and to Alpine, and not to what it reads."
 page/user-call,*,"A page of its own: timed to its first paint and to Alpine, and not to what it reads."
