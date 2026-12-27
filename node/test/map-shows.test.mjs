@@ -385,7 +385,7 @@ test('Policies stand under their groups with what backs each, and a group recoun
 test('Showing answers its three questions from the made-up rows, and a form or a page opens its card', async () => {
   const m = await see('showing', SHOWING);
   await m.reads(`Send a link Open a file Paste ... Toss it Use it when A branch changed Shows Private pages Can't show Old browsers Unmerged work No token needed: no
-    Address #gh= or ?src= #<route>= #<route>=<owner/repo> Reader pages #memo= #call= ... Live page Use it when It has merged Shows Everyone Can't show A branch Unmerged work: no No token needed`);
+    Address #gh= #<route>= #<route>=<owner/repo> Reader pages #memo= #call= ?src= ... Live page Use it when It has merged Shows Everyone Can't show A branch Unmerged work: no No token needed`);
   assert.equal(m.about(), 'Three ways to show a change.');
   assert.ok(m.frame.mapSources.some((s) => s.path === 'pages/show.html' && s.role === 'Renderer'));
   await m.button('Open a file');
@@ -393,7 +393,7 @@ test('Showing answers its three questions from the made-up rows, and a form or a
   await m.button('Paste');
   await m.reads('Stage Files Picks up any file Turns into A held file A link Picks up a link Turns into Its page A place that reads a paste The search box Picks up words Turns into A search');
   await m.button('Send a link');
-  for (const [form, card] of [['#gh= or ?src=', '4 / 13 #gh=<owner/repo>'], ['#<route>=<owner/repo>', '3 / 13 #<route>=<owner/repo>'], ['#call=', '8 / 13 #call=']]) {
+  for (const [form, card] of [['#gh=', '4 / 13 #gh=<owner/repo>'], ['#<route>=<owner/repo>', '3 / 13 #<route>=<owner/repo>'], ['#call=', '8 / 13 #call=']]) {
     await m.button(form);
     await deckReads(card);
     await deckShut();
@@ -403,10 +403,10 @@ test('Showing answers its three questions from the made-up rows, and a form or a
 
 test('FAB groups its signals by the part they change, a glyph in the order it is tried, and what is planned last', async () => {
   const m = await see('fab', FAB);
-  await m.reads(`Colour Home branch ... Glyph, the first that applies Pad Drawer [Badge] Badge Newer copy [Planned] Planned Late job
-    ... Colour Home branch ... 1/5 ... The live copy Appears when On main`);
+  await m.reads(`Colour Home branch ... Glyph Drawer Pad Drawer [Badge] Badge Newer copy [Planned] Planned Late job
+    ... Colour Home branch ... 1/5 ... The live copy When on main`);
   await m.tap('[data-fab-signal="glyph-pad-aim"]');
-  await m.reads('Pad ... 2/5 ... Aims it Appears when The pad is out Letting go A note');
+  await m.reads('Pad ... 2/5 ... Aims it When the pad is out Letting go A note');
   await m.done();
 });
 
@@ -966,7 +966,7 @@ often|k|w|daemon|x|30 0,12 * * *||observe||none|on
 ready|k|w|session-start|x|||observe||none|on`), [REGISTRY + ':data/design/scheduled-task-stages.csv']: 'task,order,stage\n', [REGISTRY + ':state/scheduled-tasks.json']: { tasks: {} },
     [REGISTRY + '@background:state/scheduled-daemon.json']: {}, ...committed('.github/workflows/test.yml', 'docs/harness.csv', 'docs/commit-rules.csv') }, { token: true });
   const chart = 'map-scheduled-day', task = (id) => m.el.querySelector(`[data-diagram="${chart}"] [data-node="task:${id}"]`);
-  await m.reads('on 3 ... off 1 every day some days ... GitHub Actions 2 [dawn] [weekly] Lenovo 1 [often] ... ready · when a session starts, if due');
+  await m.reads('on 3 ... off 1 every day some days ... GitHub Actions 2 due times, each started within the hour [dawn] [weekly] Lenovo 1 [often] often ... Claude Code SessionStart hook 1 ready');
   // This reader's hours are three behind UTC: 6 there is 3 here, 18 is 15.
   const hour = (el) => { const [six, noon] = ['6 AM', '12 PM'].map((h) => +[...m.el.querySelectorAll(`[data-diagram="${chart}"] text`)].find((t) => t.textContent === h).getAttribute('x') - 3); return Math.round(6 + (el - six) / (noon - six) * 6); };
   assert.equal(hour(across(task('dawn'))), 3);

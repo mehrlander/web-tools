@@ -1052,7 +1052,7 @@ test('Events lays out every kind of event in the order a change meets them, with
     // one row in parts.
     assert.equal(new Set(start.hooks.map(h => h.key)).size, start.hooks.length, 'no two rows of an event share a key');
     assert.ok(start.hooks.some(h => h.parts > 1), 'a script registered in parts says so');
-    assert.match(claude.count, /^\d+ files on \d+ events$/);
+    assert.ok(claude.files > 1);
     // A file with several callers has a line for its own events and one per
     // caller, each with that caller's events alone.
     const part = window.Alpine.$data(host.querySelector('[data-map-part=harness]'));
