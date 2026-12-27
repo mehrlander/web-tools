@@ -315,8 +315,13 @@
     return location.origin + location.pathname + location.search + frag;
   };
 
+  // The way back names the file and no more. A fragment stays in the browser and a
+  // query is sent to the server, so what a fragment may hold besides an address
+  // stays out of this one: text in #gz=, #html= or #data=inline, and the shown
+  // page's own query and fragment.
   function tokenHref() {
-    const next = 'pages/toss-render.html' + (location.search || '') + (location.hash || '');
+    const at = (location.hash || '').replace(/%(23|3F|26)/gi, '#').match(/^#[\w-]+=[\w.-]+\/[\w.-]+(@[^:?#&]+)?:[^?#&]+/);
+    const next = 'pages/toss-render.html' + (location.search || '') + (at ? at[0] : '');
     return '../app/?view=here&next=' + encodeURIComponent(next);
   }
 
@@ -333,8 +338,8 @@
     document.body.style.overflow = '';
     msg.textContent = error || '';
     // Only token-shaped failures surface the token link, which sends the viewer
-    // to This browser (?view=here) with ?next= carrying this toss address so
-    // the Back button returns here once the token is updated.
+    // to This browser (?view=here) with ?next= carrying the file's address so
+    // the Back button returns to it once the token is updated.
     const tokLink = document.getElementById('empty-token');
     if (tokLink) {
       tokLink.href = tokenHref();

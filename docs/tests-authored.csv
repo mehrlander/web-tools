@@ -44,6 +44,7 @@ node/test/branch-brief-look.test.mjs,behavior,"The Look row above the branch vie
 node/test/branch-brief-notes.test.mjs,behavior,"The branch page shows notes about the branch, its files and its PRs and no neighbour's, only to a signed-in reader, and appends a note addressed to the branch."
 node/test/branch-brief-subject.test.mjs,behavior,"The sidebar naming the page rather than the document the reader is on, and its compare bar staying hidden for want of an announced base while the strip's reading cards each subscribe to the pair it would publish."
 node/test/branch-brief.test.mjs,behavior,"Branch state classification: ahead, behind, merged, and stranded."
+node/test/branch-page.test.mjs,behavior,"Whether the branch page says that a pull request, a default branch or an address could not be read, in place of its empty form or a comparison told as fact."
 node/test/branch-status.test.mjs,behavior,"Landed-versus-stranded is judged on blob content, since squashes make ref-level merge status meaningless."
 node/test/branch-strip-markup.test.mjs,behavior,"Toss render page strip alignment and title-tip tooltips across estate branch rows, branch-brief, and session-brief."
 node/test/branches-dated-sessions.test.mjs,behavior,"One GraphQL walk answers both the dated branch list and the authoring session per branch, pagination included."

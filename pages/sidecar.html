@@ -77,7 +77,7 @@
       short: '', sessions: [], names: {}, sig: null, agent: '', prompts: [], topicAsks: [], calls: [],
       draft: '', busy: false, listing: false, noToken: false, now: Date.now(), copied: '',
       unread: {}, unlisted: {},   // what could not be read of the session, and of the list -> why
-      topicsAt: '', CALLS_SHOWN,
+      topicsAt: '', _path: null, CALLS_SHOWN,
 
       async init() {
         await window.__depsReady;
@@ -267,7 +267,11 @@
       callUrl(c) { return `${PAGES}user-call.html#src=${STORE}:${c._path}`; },
       get chatUrl() { return window.RepoAddress.session(this.sig?.agent || this.agent); },
       get sessionUrl() { return window.RepoAddress.session(this.short); },
-      get turnUrl() { return this.prompts[0] ? `${PAGES}turn.html#id=${this.short}&at=${this.prompts[0].at}` : this.sessionUrl; },
+      // With its day where the record is known, which spares the turn page a listing of the store.
+      get turnUrl() {
+        const name = this._path?.[0] === this.short ? this._path[1].split('/').pop().replace('.json', '') : this.short;
+        return this.prompts[0] ? `${PAGES}turn.html#id=${name}&at=${this.prompts[0].at}` : this.sessionUrl;
+      },
 
       saveDraft() {
         try { localStorage.setItem('sidecar-draft-' + this.short, this.draft); }
@@ -293,7 +297,7 @@
     </select>
     <span class="badge badge-sm tabular-nums shrink-0" :class="sig?.state === 'idle' ? 'badge-ghost' : 'badge-success'"
           x-show="sig" x-text="(sig?.state || '') + ' ' + window.GH.agoShort(sig?.updatedAt, now)"></span>
-    <button class="btn btn-ghost btn-sm cursor-pointer hover:text-primary" @click="open(short)" :disabled="busy || listing" aria-label="Read again">
+    <button class="btn btn-ghost btn-sm cursor-pointer hover:text-primary" @click="open(short)" :disabled="!!(busy || listing)" aria-label="Read again">
       <i class="ph ph-arrows-clockwise text-lg" :class="(busy || listing) && 'animate-spin'"></i>
     </button>
   </header>
