@@ -42,6 +42,15 @@ function writeOnce(paths) {
   return found;
 }
 
+// The tracked files under docs/ the registry leaves out, as their extensions.
+function unlisted(paths) {
+  const have = new Set([...paths, 'docs/README.md']), exts = new Set();
+  for (const p of spawnSync('git', ['ls-files', '-z', 'docs'], { cwd: repoRoot }).stdout.toString().split('\0')) {
+    if (p && !have.has(p)) exts.add(path.extname(p) || path.basename(p));
+  }
+  return [...exts].sort();
+}
+
 function render(reg) {
   const lines = [];
   lines.push('# docs');
@@ -56,9 +65,12 @@ function render(reg) {
   const reach = {};
   for (const d of reg.documents) reach[d.reach] = (reach[d.reach] || 0) + 1;
   lines.push('**Reach** (derived by `node/build/docs-reach.mjs`):');
-  lines.push(`${reach.injected || 0} arrive in every session's context, ${reach.project || 0} are named by CLAUDE.md,`);
+  lines.push(`${reg.documents.length} files, each counted once, under the strongest channel that reaches it:`);
+  lines.push(`${reach.injected || 0} arrive in every session's context, ${reach.project || 0} are named by a document sessions load,`);
   lines.push(`${reach.skill || 0} by a skill, ${reach.app || 0} by a page or component. The remaining ${reach.orphan || 0} are`);
-  lines.push('marked *(orphan)* below: nothing points at them except this index.');
+  lines.push('marked *(orphan)* below: none of those names them. Other documents here may.');
+  const left = unlisted(reg.documents.map(d => d.path));
+  if (left.length) lines.push(`Files of these types are not listed: ${left.join(', ')}.`);
   lines.push('');
   const records = writeOnce(reg.documents.map(d => d.path));
   for (const [dir, docs] of groups(reg.documents)) {
