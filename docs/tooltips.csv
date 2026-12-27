@@ -1612,8 +1612,6 @@ kits/md-track/st-editing-done-typing-esc-the-changes-stay-keep,lib/kits/md-track
 kits/md-track/ticket-open-it-on-the-stage,lib/kits/md-track.js,408,title-tip,template,Ticket {…}: open it on the Stage,'Ticket ' + st.ticket + ': open it on the Stage',,
 kits/md-variants/proposal-basis,lib/kits/md-variants.js,224,title-tip,expression,,proposal.basis,,
 kits/md-variants/alt-author-alt-purpose-proposalhere-alt-file-pro,lib/kits/md-variants.js,249,title-tip,expression,,"`${alt.author || ''} · ${alt.purpose || ''}${proposalHere(alt, file) ? ' · proposed here' : ''}`.trim()",,
-kits/panel-tip/el,lib/kits/panel-tip.js,14,panel-tip,expression,,el,,
-kits/panel-tip/popel,lib/kits/panel-tip.js,45,panel-tip,expression,,popEl,,
 kits/pdf/zoom-fit-follows-the-pane-a-percent-is-of-the-pa,lib/kits/pdf.js,1060,title-tip,literal,"Zoom: Fit follows the pane, a percent is of the page's actual size",,13,
 kits/peek/esc-atom-n,lib/kits/peek.js,618,title-tip,expression,,${esc(atom(n))},,
 kits/peek/step-toward-the-tapped-node,lib/kits/peek.js,639,title-tip,literal,Step toward the tapped node,,5,
