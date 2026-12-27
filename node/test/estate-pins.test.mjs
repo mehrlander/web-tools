@@ -39,7 +39,6 @@ window.__app = {
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
-  'lib/kits/surface.js',
   // openPin and pinGroups speak the estate's one addressing grammar through
   // the shared parser, so the suite loads it the way the pre-build does; the
   // add form's tap route mounts the shared path-picker lazily, so this suite

@@ -56,7 +56,6 @@ window.document.addEventListener('alpine:init', () => { window.__app = window.Al
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js',
   'lib/alpine-bundle.js',
-  'lib/kits/surface.js',
   'lib/kits/repo-address.js',
   'lib/kits/notes.js',
   'lib/kits/findings.js',

@@ -25,7 +25,6 @@ window.readAloud = {};
 window.TitleTip = {};
 window.marked = { parse: (t) => '<p>' + t + '</p>' };
 window.DOMPurify = { sanitize: (h) => h };
-window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
 fakeLayout(window);
 // The Markdown reads, and each file's last commit, by path.
 const DATED = { 'pages/session.html': '2026-10-03', 'docs/README.md': '2026-10-02', 'projects/mail/README.md': '2026-10-01' };

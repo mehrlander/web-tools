@@ -46,7 +46,6 @@ const Alpine = await startAlpine(window, [
   'lib/kits/url-params.js',
   'lib/kits/repo-address.js',
   'lib/kits/errands.js',
-  'lib/kits/surface.js',
   'lib/kits/text-diff.js',
   'lib/kits/git-change.js',
   'lib/kits/swipe-deck.js',

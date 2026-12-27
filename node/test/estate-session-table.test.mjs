@@ -72,7 +72,6 @@ const Alpine = await startAlpine(window, [
   // every value they place into markup: window.esc is the repo's one escape.
   'lib/vanilla-bundle.js',
   'lib/alpine-bundle.js',
-  'lib/kits/surface.js',
   // The list pane renders these fixture rows too, and it reaches BranchStatus
   // for each row's lifespan. Without it the mount logs an expression error that
   // has nothing to do with the tab under test.

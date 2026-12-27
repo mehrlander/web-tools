@@ -95,7 +95,7 @@ test('the New list says where each row opens, expands a walkthrough into stops, 
   FakeGH.FRESH = { cache: 'no-store' };
   window.GH = FakeGH;
   await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js',
-    'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
+    'lib/kits/new-material.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
   window.GH = FakeGH;
   new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/link-route.js'), 'utf8'))();
   const opened = [], went = [];

@@ -1061,37 +1061,6 @@ const __CACHE = {
  \n\
  \n\
             stageOffers: [],\n\
-            branches: [], branchesLoading: false, branchesLoaded: false,\n\
-\n\
-\n\
- \n\
-            setRef(ref) {\n\
-                if (!ref || ref === this.ref) return\n\
-                this.ref = ref\n\
-                if (this.gh) this.gh.ref = ref\n\
-                const toast = Alpine.store('toast')\n\
-                if (toast) toast('git-branch', 'ref: ' + ref, 'alert-info', 2000)\n\
-            },\n\
-            async ensureBranches() {\n\
-                if (this.branchesLoaded || this.branchesLoading || !this.gh) return\n\
-                this.branchesLoading = true\n\
-                try {\n\
-\n\
- \n\
-                    const list = await this.gh.branches()\n\
-                    this.branches = list.map(b => ({ name: b.name, sha: b.commit?.sha }))\n\
-                    this.branchesLoaded = true\n\
-                } catch (e) {\n\
-                    const toast = Alpine.store('toast')\n\
-                    if (toast) toast('warning', 'Could not load branches: ' + (e.message || e), 'alert-error', 4000)\n\
-                }\n\
-                this.branchesLoading = false\n\
-            },\n\
-            resetBranches() {\n\
-                this.branches = []\n\
-                this.branchesLoading = false\n\
-                this.branchesLoaded = false\n\
-            }\n\
         })\n\
         const toasts = Alpine.reactive([])\n\
         Alpine.store('toasts', toasts)\n\
@@ -1120,49 +1089,12 @@ const __CACHE = {
             setTimeout(() => dropToast(id), ms)\n\
         }\n\
         Alpine.store('toast', toast)\n\
-        Alpine.magic('toast', () => toast)\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-        Alpine.magic('attrs', (el) => {\n\
-            let host = el\n\
-            while (host && !host._defineAttrs) host = host.parentElement\n\
-            return host?._defineAttrs ?? {}\n\
-        })\n\
-\n\
-        const ta = (el, fn, readOnly = true) => {\n\
-            const t = Object.assign(document.createElement('textarea'), { readOnly })\n\
-            t.className = 'absolute w-0 h-0 opacity-0'\n\
-            el.appendChild(t)\n\
-            fn(t)\n\
-        }\n\
 \n\
 \n\
         Alpine.magic('clip', (el) => async (text) => {\n\
             const ok = await window.copy.text(text)\n\
             if (ok) toast('clipboard', 'Copied', 'alert-success')\n\
             else toast('warning', 'The browser refused the copy', 'alert-warning')\n\
-        })\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-        Alpine.magic('paste', (el) => async (cb) => {\n\
-            if (navigator.clipboard?.readText) {\n\
-                try {\n\
-                    const text = await navigator.clipboard.readText()\n\
-                    cb(text)\n\
-                    return\n\
-                } catch {   }\n\
-            }\n\
-            ta(el, t => {\n\
-                t.addEventListener('paste', () => setTimeout(() => cb(t.value), 0))\n\
-                t.addEventListener('focusout', () => t.remove(), { once: true })\n\
-                t.focus()\n\
-            }, false)\n\
         })\n\
 \n\
 \n\
@@ -1179,41 +1111,7 @@ const __CACHE = {
         })\n\
     }\n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
     const registerDirectives = () => {\n\
-\n\
-        const BTN_VARIANTS = new Set([\n\
-            'xs','sm','md','lg','xl',\n\
-            'primary','secondary','accent','info','success','warning','error',\n\
-            'ghost','outline','soft','wide','block','circle','square'\n\
-        ])\n\
-\n\
-\n\
-        Alpine.directive('lines', (el, { modifiers }) => {\n\
-            el.classList.add('flex', 'flex-col')\n\
-            el.classList.add(modifiers.find(m => /^gap-\\d$/.test(m)) || 'gap-0')\n\
-        })\n\
-\n\
-\n\
- \n\
- \n\
-        Alpine.directive('btn', (el, { expression, modifiers }, { evaluateLater }) => {\n\
-            el.classList.add('btn')\n\
-            modifiers.forEach(m => el.classList.add(BTN_VARIANTS.has(m) ? `btn-${m}` : m))\n\
-            if (expression) {\n\
-                const exec = evaluateLater(expression)\n\
-                el.addEventListener('click', () => exec())\n\
-            }\n\
-        })\n\
-\n\
  \n\
 \n\
  \n\
@@ -1248,129 +1146,6 @@ const __CACHE = {
                 el.setAttribute('target', '_blank')\n\
                 el.setAttribute('rel', 'noopener')\n\
             }))\n\
-        })\n\
-\n\
-\n\
-        Alpine.directive('toolbar', (el) => {\n\
-            el.classList.add('flex', 'gap-2', 'items-center', 'justify-between', 'mb-2')\n\
-        })\n\
-\n\
-\n\
-        Alpine.directive('save-indicator', (el, _attrs, { effect, evaluateLater }) => {\n\
-            el.classList.add('loading', 'loading-spinner', 'loading-xs')\n\
-            const read = evaluateLater('saving')\n\
-            effect(() => read(v => { el.style.display = v ? '' : 'none' }))\n\
-        })\n\
-\n\
-\n\
-\n\
-\n\
-        Alpine.directive('metric', (el, { expression, modifiers }, { evaluateLater, effect }) => {\n\
-            el.classList.add('p-3','border','border-base-300','bg-base-200','flex','flex-col','min-w-[160px]','shadow-sm','rounded')\n\
-            const read = evaluateLater(expression)\n\
-            const fmtCurrency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact' })\n\
-            const fmtPercent  = new Intl.NumberFormat('en-US', { style: 'percent' })\n\
-            const fmtPct1     = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })\n\
-            effect(() => read(data => {\n\
-                const { label, val, prev } = data || {}\n\
-                const disp = modifiers.includes('currency') ? fmtCurrency.format(val)\n\
-                          : modifiers.includes('percent')  ? fmtPercent.format(val)\n\
-                          : val\n\
-                let trend = ''\n\
-                if (modifiers.includes('trend') && prev !== undefined && prev !== 0) {\n\
-                    const diff = val - prev\n\
-                    const fav  = modifiers.includes('invert') ? diff <= 0 : diff >= 0\n\
-                    const pct  = fmtPct1.format(Math.abs(diff / prev))\n\
-                    trend = `<span class=\"text-xs ml-auto font-bold ${fav ? 'text-success' : 'text-error'}\">${diff > 0 ? '▲' : '▼'} ${pct}</span>`\n\
-                }\n\
-                el.innerHTML = `\n\
-                    <div class=\"text-[10px] font-bold uppercase opacity-50 tracking-wider mb-1\">${label ?? ''}</div>\n\
-                    <div class=\"flex items-baseline font-mono text-lg\">${disp ?? ''}${trend}</div>`\n\
-            }))\n\
-        })\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-        const defineFromTemplate = (el, expression) => {\n\
-            if (el.tagName !== 'TEMPLATE') {\n\
-                console.warn(`x-define on <${el.tagName.toLowerCase()}>: expected <template>`)\n\
-                return\n\
-            }\n\
-            const name = String(expression).toLowerCase()\n\
-            if (!name.includes('-')) {\n\
-                console.warn(`x-define=\"${name}\": tag name needs a hyphen`)\n\
-                return\n\
-            }\n\
-            if (customElements.get(name)) return\n\
-            if (el.closest('[x-data]')) {\n\
-                console.warn(`x-define=\"${name}\": <template x-define> nested inside x-data; the registration is global, so the apparent scope is misleading. Move to top level.`)\n\
-            }\n\
-            const html = el.innerHTML\n\
-\n\
-            customElements.define(name, class extends HTMLElement {\n\
-                connectedCallback() {\n\
-                    if (this._defined) return\n\
-                    this._defined = true\n\
-                    const attrs = Alpine.reactive({})\n\
-                    for (const a of this.attributes) attrs[a.name] = a.value\n\
-                    this._defineAttrs = attrs\n\
-                    new MutationObserver(() => {\n\
-                        for (const a of this.attributes) attrs[a.name] = a.value\n\
-                    }).observe(this, { attributes: true })\n\
-                    this.innerHTML = html\n\
-                    Alpine.initTree(this)\n\
-                }\n\
-            })\n\
-        }\n\
-\n\
-        Alpine.directive('define', (el, { expression }) => defineFromTemplate(el, expression))\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-        document.querySelectorAll('template[x-define]').forEach(el => {\n\
-            defineFromTemplate(el, el.getAttribute('x-define'))\n\
-        })\n\
-\n\
- \n\
- \n\
-\n\
-        Alpine.directive('action', (el, { expression, modifiers }, { evaluateLater }) => {\n\
-            const exec = evaluateLater(expression)\n\
-            if (!modifiers.includes('confirm')) {\n\
-                el.addEventListener('click', () => exec())\n\
-                return\n\
-            }\n\
-            let armed = false, timer, orig = el.innerHTML\n\
-            el.addEventListener('click', () => {\n\
-                if (armed) {\n\
-                    exec()\n\
-                    armed = false\n\
-                    el.innerHTML = orig\n\
-                    el.classList.remove('btn-error')\n\
-                    clearTimeout(timer)\n\
-                } else {\n\
-                    armed = true\n\
-                    el.innerHTML = 'Are you sure?'\n\
-                    el.classList.add('btn-error')\n\
-                    timer = setTimeout(() => {\n\
-                        armed = false\n\
-                        el.innerHTML = orig\n\
-                        el.classList.remove('btn-error')\n\
-                    }, 3000)\n\
-                }\n\
-            })\n\
         })\n\
     }\n\
 \n\
@@ -10684,9 +10459,9 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       holds: (v, rows, row) => {\n\
         const ask = v._openCard, q = v.activityQuery.trim();\n\
-        const compact = !ask?.pane && !ask?.at && !Number.isInteger(ask?.start) && v.sessionDiscussion && !!q;\n\
-        const find = String(ask?.find ?? (compact ? q : '')).trim();\n\
-        return { find, compact, finds: { ...(compact ? Object.fromEntries(rows.map(r => [r.id, q])) : {}), ...(compact || find ? { [row.id]: find } : {}) } };\n\
+        const searched = !ask?.pane && !ask?.at && !Number.isInteger(ask?.start) && v.sessionDiscussion && !!q;\n\
+        const find = String(ask?.find ?? (searched ? q : '')).trim();\n\
+        return { find, finds: { ...(searched ? Object.fromEntries(rows.map(r => [r.id, q])) : {}), ...(searched || find ? { [row.id]: find } : {}) } };\n\
       },\n\
     },\n\
   };\n\
@@ -12813,8 +12588,6 @@ document.addEventListener('alpine:init', function() {\n\
             await gh.load('kits/swipe-deck.js');\n\
             await gh.load('kits/chat-render.js');\n\
             await gh.load('kits/session-render.js');\n\
- \n\
-            await gh.load('kits/session-export.js');\n\
           }\n\
           const SR = window.sessionRender;\n\
           const start = o.at && SR.turns && SR.groups\n\
@@ -14082,84 +13855,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 const TAPPABLE = 'button, a';\n\
 \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-const DROP_BUTTONS_ASK = 'web-tools:drop-buttons?';\n\
-const DROP_BUTTONS = 'web-tools:drop-buttons';\n\
-const DROP_BUTTON = 'web-tools:drop-button';\n\
-const DROP_BUILTIN = ['info', 'go', 'open', 'stage'];\n\
-const cleanDropButtons = (list) => {\n\
-  const seen = new Set(DROP_BUILTIN);\n\
-  return (Array.isArray(list) ? list : []).map(b => ({\n\
-    id: String(b?.id ?? '').trim(),\n\
-    label: String(b?.label ?? '').trim().slice(0, 80),\n\
-    icon: /^ph-[a-z0-9-]+$/.test(String(b?.icon ?? '')) ? b.icon : 'ph-lightning',\n\
-  })).filter(b => /^[\\w.-]{1,40}$/.test(b.id) && b.label && !seen.has(b.id) && seen.add(b.id));\n\
-};\n\
-\n\
-const dropButtonsIn = (win) => {\n\
-  const out = [];\n\
-  try {\n\
-    win.document.querySelectorAll('[data-drop-button]').forEach(el => {\n\
-      try { out.push(JSON.parse(el.getAttribute('data-drop-button'))); } catch (e) {   }\n\
-    });\n\
-  } catch (e) {}\n\
-  try {\n\
-    const detail = { buttons: [] };\n\
-    win.dispatchEvent(new win.CustomEvent(DROP_BUTTONS, { detail }));\n\
-    out.push(...detail.buttons);\n\
-  } catch (e) {}\n\
-  return cleanDropButtons(out);\n\
-};\n\
- \n\
- \n\
-\n\
-const wireDropButtonFrame = (win) => {\n\
-  let asker = null;\n\
-  try { if (win.top === win || win.__dropButtonsWired) return; } catch (e) { return; }\n\
-  win.__dropButtonsWired = true;\n\
-  win.addEventListener('message', (e) => {\n\
-    const d = e.data;\n\
-    if (!d || typeof d !== 'object' || !e.source) return;\n\
-    if (d.type === DROP_BUTTONS_ASK) {\n\
-      asker = { win: e.source, origin: e.origin };\n\
-      const buttons = dropButtonsIn(win);\n\
-      if (buttons.length) try { e.source.postMessage({ type: DROP_BUTTONS, buttons }, e.origin === 'null' ? '*' : e.origin); } catch (err) {}\n\
-      return;\n\
-    }\n\
-    if (d.type === DROP_BUTTON && asker && e.source === asker.win && e.origin === asker.origin)\n\
-      win.dispatchEvent(new win.CustomEvent(DROP_BUTTON, { detail: { id: String(d.id || ''), uri: String(d.uri || ''), text: String(d.text || '') } }));\n\
-  });\n\
-};\n\
-wireDropButtonFrame(window);\n\
-\n\
-window.FabDropButtons = { cleanDropButtons, dropButtonsIn, wireDropButtonFrame, DROP_BUTTONS_ASK, DROP_BUTTONS, DROP_BUTTON };\n\
  \n\
 \n\
 \n\
@@ -14354,10 +14049,9 @@ const FAB_KITS = {\n\
     opens: { openRadial: 'over', startWalk: 'over' } },\n\
   drop: { path: 'kits/fab-drop.js', ns: 'FabDrop', needs: ['ring'],\n\
     doors: [\n\
-      '_askDropButtons', 'readDropDir', 'openDropWheel', 'deliverDrop',\n\
-      'dropCardDo', 'riseFloor', 'floorCaught',\n\
+      'readDropDir', 'openDropWheel', 'dropCardDo', 'riseFloor', 'floorCaught',\n\
     ],\n\
-    rests: ['_dropButtonsHeard', 'dropLeave', 'floorSink', 'floorRelease'],\n\
+    rests: ['dropLeave', 'floorSink', 'floorRelease'],\n\
     opens: { takeLinkDrop: '', receiveDrop: '' } },\n\
   stage: { path: 'kits/fab-stage.js', ns: 'FabStage', needs: ['drop', 'links'],\n\
     doors: ['stageOpenView'],\n\
@@ -14793,9 +14487,6 @@ const registerFab = function() {\n\
  \n\
 \n\
       opened: false,\n\
- \n\
-\n\
-      pageMenu: [],\n\
 \n\
 \n\
       walkChoice: false,\n\
@@ -15053,7 +14744,7 @@ const registerFab = function() {\n\
  \n\
         on(window, 'web-tools:link-drag', (e) => {\n\
           const was = this.linkDrop, centred = this.dropCentred, aim = this.dropAim;\n\
-          if (e.detail?.active && !was) { this._radialRecede(); if (e.detail?.stay) this.dropShift = null; else this._readDropShift(); this._askDropButtons(); }\n\
+          if (e.detail?.active && !was) { this._radialRecede(); if (e.detail?.stay) this.dropShift = null; else this._readDropShift(); }\n\
           this.linkDrop = !!e.detail?.active;\n\
           this.linkQuiet = !!e.detail?.quiet;\n\
           if (this.linkDrop && !was) this.readDropDir();\n\
@@ -15061,7 +14752,6 @@ const registerFab = function() {\n\
           if (!this.linkDrop && was) this._radialReturn(!!aim);\n\
           if (centred !== this.dropCentred) this._glideDrop();\n\
         });\n\
-        on(window, 'message', (e) => this._dropButtonsHeard(e));\n\
         this._linkAwait(window);\n\
         document.querySelectorAll('iframe').forEach(f => this._linkAwait(f.contentWindow));\n\
 \n\
@@ -15236,36 +14926,6 @@ const registerFab = function() {\n\
  \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-      _TOSS_MODES: ['gh', 'gz', 'html', 'url', 'u'],\n\
-\n\
-\n\
- \n\
- \n\
-      _routedFromAddress(stamped) {\n\
-        let hash = '';\n\
-        try { hash = String(location.hash || ''); } catch (e) { return null; }\n\
- \n\
- \n\
-        const m = hash.replace(/^#/, '').match(/^([A-Za-z][\\w-]*)=([\\s\\S]*)$/);\n\
-        if (!m || this._TOSS_MODES.includes(m[1])) return null;\n\
-        let raw = m[2];\n\
-        try { raw = decodeURIComponent(raw); } catch (e) {}\n\
-\n\
-        const a = this._addrParts(raw.split('#')[0]);\n\
-        if (!a) return null;\n\
-        const path = a.path.split('?')[0];\n\
-\n\
-\n\
-        if (path === stamped.path) return null;\n\
-        return { repo: a.repo, ref: a.ref, path, route: m[1],\n\
-                 via: { repo: stamped.repo, ref: stamped.ref || 'main', path: stamped.path } };\n\
-      },\n\
-\n\
       adoptSubject() {\n\
  \n\
 \n\
@@ -15293,10 +14953,7 @@ const registerFab = function() {\n\
         this._layerPick = null;\n\
  \n\
         this.payloadHtml = window.__tossPayload || '';\n\
-        const s0 = window.__tossSubject;\n\
-\n\
- \n\
-        const s = this._resolveSubject(s0);\n\
+        const s = window.__tossSubject;\n\
  \n\
  \n\
         if (s && (s.repo || s.local)) {\n\
@@ -16382,10 +16039,6 @@ const registerFab = function() {\n\
  \n\
  \n\
 \n\
-      _resolveSubject(s0) {\n\
-        return (s0 && s0.repo && !s0.route && this._routedFromAddress(s0)) || s0;\n\
-      },\n\
-\n\
 \n\
       _fromPagesUrl(loc) {\n\
         let host = '', path = '';\n\
@@ -16465,7 +16118,7 @@ const registerFab = function() {\n\
         for (let depth = 0; depth < 6; depth++) {\n\
           const surface = w.__tossSurface;\n\
           if (surface?.root?.isConnected) {\n\
-            const s = this._resolveSubject(w.__tossSubject);\n\
+            const s = w.__tossSubject;\n\
             if (s && (s.repo || s.local)) {\n\
               out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || 'main',\n\
                 local: !!s.local, label: s.label || '', route: s.route || '', via: s.via || null,\n\
@@ -16493,7 +16146,7 @@ const registerFab = function() {\n\
           } else {\n\
  \n\
             let s = null;\n\
-            try { s = this._resolveSubject(w.__tossSubject); } catch (e) {}\n\
+            try { s = w.__tossSubject; } catch (e) {}\n\
             if (!s || !(s.repo || s.local)) break;\n\
             out.push({ repo: s.repo || '', path: s.path || '', ref: s.ref || 'main',\n\
                        local: !!s.local, label: s.label || '', route: s.route || '',\n\
@@ -16508,7 +16161,7 @@ const registerFab = function() {\n\
  \n\
 \n\
         let own = null;\n\
-        try { own = this._resolveSubject((root || window).__tossSubject); } catch (e) {}\n\
+        try { own = (root || window).__tossSubject; } catch (e) {}\n\
         if (own && (own.repo || own.local)) {\n\
           const same = out.some(L => !L.sealed && L.repo === (own.repo || '')\n\
                                      && (L.path || '') === (own.path || ''));\n\
@@ -49688,7 +49341,7 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
  \n\
  \n\
  \n\
@@ -52476,9 +52129,6 @@ document.addEventListener('alpine:init', function() {\n\
   const HUB = 'mehrlander/web-tools', { HOME, dayKey } = window.Programs;\n\
  \n\
   const WHERE = 'alpineComponents/program.js';\n\
- \n\
-\n\
-  const PROGRAM_PUBLIC_PATHS = 8;\n\
 \n\
 \n\
  \n\
@@ -52732,7 +52382,7 @@ document.addEventListener('alpine:init', function() {\n\
                 ${TAB_SEAT('measures')}\n\
                 <section x-show=\"tabOf(p) === 'changes'\" role=\"tabpanel\" class=\"flex flex-col gap-2 min-w-0 pb-8\" data-at=\"program-changes\" data-program-commits>\n\
                   <span x-show=\"commitsOf(p).read < p.watches.length\" class=\"text-xs tabular-nums text-base-content/40\"\n\
-                        :data-title-tip=\"commitsOf(p).left?.tip || 'Signed in, every watched path is read'\"\n\
+                        :data-title-tip=\"commitsOf(p).left?.tip || ''\"\n\
                         x-text=\"'From ' + commitsOf(p).read + ' of ' + p.watches.length + ' paths'\"></span>\n\
                   <p x-show=\"!p.watches.length\" class=\"text-base text-base-content/50\">Watches no paths yet.</p>\n\
                   <p x-show=\"railState(p) === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
@@ -53187,12 +52837,11 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
-\n\
-\n\
+ \n\
       commitsOf(p){ return this.commits[p.key] || { state: 'loading', rows: [], read: p.watches.length }; },\n\
       loadCommits(p){\n\
         if (!p.watches.length) return;\n\
-        const paths = this.hasToken() ? p.watches : p.watches.slice(0, PROGRAM_PUBLIC_PATHS);\n\
+        const paths = p.watches;\n\
         return keep(this.commits, p.key, 'path history', 'The list of changes of ' + p.label, async () => {\n\
           const bySha = new Map(), by = new Map();\n\
           for (const w of paths) by.set(w.repo, [...(by.get(w.repo) || []), w.path]);\n\
@@ -53238,15 +52887,13 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
- \n\
 \n\
       activityOf(p){ return this.activity[p.key] || { state: 'loading', commits: [], read: [], total: 0 }; },\n\
       loadActivity(p){\n\
         const c = this.charterOf(p);\n\
         if (c.state !== 'ok') return;\n\
-        const all = [...new Set(c.areas.flatMap(a => a.docs.map(d => d.path)))];\n\
-        const paths = this.hasToken() ? all : all.slice(0, PROGRAM_PUBLIC_PATHS), none = { commits: [], read: paths, total: all.length };\n\
-        if (!all.length) { this.activity[p.key] ||= { ...none, state: 'ok' }; return; }\n\
+        const paths = [...new Set(c.areas.flatMap(a => a.docs.map(d => d.path)))], none = { commits: [], read: paths, total: paths.length };\n\
+        if (!paths.length) { this.activity[p.key] ||= { ...none, state: 'ok' }; return; }\n\
         const since = window.Programs.heatStart(Date.now(), PROGRAM_HEAT_WEEKS).toISOString();\n\
         return keep(this.activity, p.key, 'area activity', 'The activity of the plots of ' + p.label, async () => {\n\
           const bySha = new Map(), unread = await this.pathCommits(bySha, 'heat', p.repo, p.ref || 'main', paths, '&since=' + encodeURIComponent(since) + '&per_page=100');\n\
@@ -57116,58 +56763,7 @@ document.addEventListener('alpine:init', function () {\n\
 });\n\
 ",
   "lib/alpineComponents/repo.js": "document.addEventListener('alpine:init', function() {\n\
-  Alpine.data('repo', function(opts) {\n\
-    opts = opts || {};\n\
-    const inline = !!opts.inline;\n\
-    const refDropdown = `\n\
-              <div class=\"dropdown-content z-10 p-3 shadow-lg bg-base-200 rounded-box w-80 mt-1 border border-base-300\">\n\
-                <div class=\"text-sm font-bold mb-1.5 opacity-70\">Switch ref (branch / tag / SHA)</div>\n\
-                <div class=\"flex gap-1.5 mb-2\">\n\
-                  <input type=\"text\" x-model=\"refInput\" placeholder=\"branch-name or sha or full URL\"\n\
-                    class=\"input input-xs input-bordered flex-1 font-mono text-sm\"\n\
-                    @keyup.enter=\"applyRefInput(); $el.closest('details').open = false\">\n\
-                  <button @click=\"applyRefInput(); $el.closest('details').open = false\" :disabled=\"!refInput.trim()\" class=\"btn btn-xs btn-primary\">Go</button>\n\
-                </div>\n\
-                <div x-show=\"defaultRef && ref !== defaultRef\" class=\"mb-2\">\n\
-                  <button @click=\"setRef(defaultRef); $el.closest('details').open = false\" class=\"btn btn-xs btn-ghost gap-1 w-full\">\n\
-                    <i class=\"ph ph-arrow-counter-clockwise\"></i>\n\
-                    Back to <span class=\"font-mono\" x-text=\"defaultRef\"></span>\n\
-                  </button>\n\
-                </div>\n\
-                <div class=\"text-sm font-bold mb-1 opacity-70\">Branches</div>\n\
-                <div x-show=\"$store.browser.branchesLoading\" class=\"flex justify-center py-2\">\n\
-                  <span class=\"loading loading-dots loading-xs opacity-50\"></span>\n\
-                </div>\n\
-                <div x-show=\"!$store.browser.branchesLoading\" class=\"max-h-48 overflow-y-auto\">\n\
-                  <template x-for=\"b in $store.browser.branches\" :key=\"b.name\">\n\
-                    <a @click=\"setRef(b.name); $el.closest('details').open = false\" class=\"flex items-center gap-1 p-1 hover:bg-base-300 rounded cursor-pointer text-sm font-mono\"\n\
-                      :class=\"b.name === ref ? 'bg-primary/10 text-primary font-bold' : ''\">\n\
-                      <i class=\"ph ph-git-branch text-sm opacity-50\"></i>\n\
-                      <span class=\"truncate\" x-text=\"b.name\"></span>\n\
-                    </a>\n\
-                  </template>\n\
-                  <div x-show=\"!$store.browser.branchesLoading && !$store.browser.branches.length\" class=\"text-sm opacity-50 py-1\">No branches loaded.</div>\n\
-                </div>\n\
-              </div>`;\n\
-    const repoDropdown = `\n\
-              <div class=\"dropdown-content z-10 py-2 shadow-lg bg-base-200 rounded-box w-80 max-h-[32rem] overflow-y-auto mt-1 border border-base-300\">\n\
-                <div class=\"text-[12px] font-bold uppercase tracking-wider opacity-40 px-3 mb-1\" x-text=\"owner\"></div>\n\
-                <template x-for=\"r in repos\" :key=\"r.name\">\n\
-                  <a @click=\"pick(r)\" class=\"flex items-start gap-2.5 px-3 py-2 cursor-pointer hover:bg-base-300 transition-colors\"\n\
-                    :class=\"r.name === name ? 'bg-primary/10' : ''\">\n\
-                    <i class=\"ph text-base shrink-0 mt-0.5\" :class=\"r.private ? 'ph-lock-simple opacity-40' : 'ph-globe-simple opacity-25'\"></i>\n\
-                    <div class=\"min-w-0 flex-1\">\n\
-                      <div class=\"font-mono text-base truncate\" :class=\"r.name === name ? 'text-primary font-semibold' : ''\" x-text=\"r.name\"></div>\n\
-                      <div class=\"flex items-center gap-2 mt-0.5 text-[12px] text-base-content/40 leading-tight\">\n\
-                        <span x-show=\"r.language\" x-text=\"r.language\"></span>\n\
-                        <span x-show=\"r.stargazers_count\" class=\"flex items-center gap-0.5\"><i class=\"ph ph-star text-[11px]\"></i><span x-text=\"r.stargazers_count\"></span></span>\n\
-                        <span x-show=\"r.pushed_at\" x-text=\"gh.ago(r.pushed_at)\"></span>\n\
-                      </div>\n\
-                    </div>\n\
-                  </a>\n\
-                </template>\n\
-                <div x-show=\"!repos.length\" class=\"text-sm opacity-40 px-3 py-2\">No repositories loaded.</div>\n\
-              </div>`;\n\
+  Alpine.data('repo', function() {\n\
  \n\
  \n\
 \n\
@@ -57407,56 +57003,14 @@ document.addEventListener('alpine:init', function () {\n\
           </template>\n\
         </dialog>`;\n\
     return {\n\
-      description: 'Repo picker with branch/tag/SHA switching for the GitHub browser store',\n\
-\n\
-      template: (inline ? `\n\
-        <!-- Headless in the app's header: the component is the repo/auth\n\
-             controller and hosts the token dialog (appended below), but renders\n\
-             no visible readout of its own. The open repo is shown at the top of\n\
-             the app's sidebar, so a header copy was redundant; callers on the\n\
-             page open the dialog via __repo.openDialog() (the Repos dashboard's\n\
-             account control, Config in a repository's menu). -->`\n\
-      : `\n\
-        <div class=\"mb-4 border-b border-base-200 pb-3\">\n\
-          <div class=\"flex items-center justify-between\">\n\
-            <div class=\"flex items-baseline gap-2 text-xl font-bold font-mono flex-wrap\">\n\
-              <span class=\"text-base-content/70\" x-text=\"owner||'Select'\"></span>\n\
-              <span class=\"text-base-content/30\">/</span>\n\
-              <details class=\"dropdown dropdown-bottom\" data-auto-close>\n\
-                <summary class=\"hover:text-primary cursor-pointer flex items-center gap-1\">\n\
-                  <span x-text=\"name||'Repository...'\"></span>\n\
-                  <i class=\"ph ph-caret-down text-sm opacity-50\" style=\"text-decoration:none\"></i>\n\
-                </summary>\n\
-                ${repoDropdown}\n\
-              </details>\n\
-              <span class=\"text-base-content/30 text-base\" x-show=\"repo\">@</span>\n\
-              <details class=\"dropdown dropdown-bottom\" x-show=\"repo\" @toggle=\"if($event.target.open) $store.browser.ensureBranches()\">\n\
-                <summary class=\"cursor-pointer flex items-center gap-1 text-base\"\n\
-                  :class=\"offMain ? 'text-warning' : 'text-base-content/70'\">\n\
-                  <i class=\"ph\" :class=\"offMain ? 'ph-git-branch' : 'ph-git-commit'\" style=\"text-decoration:none\"></i>\n\
-                  <span x-text=\"ref||'main'\"></span>\n\
-                  <i class=\"ph ph-caret-down text-sm opacity-50\" style=\"text-decoration:none\"></i>\n\
-                </summary>\n\
-                ${refDropdown}\n\
-              </details>\n\
-            </div>\n\
+      description: 'Opens a repository and holds the token dialog, for the GitHub browser store',\n\
 \n\
 \n\
+ \n\
+ \n\
 \n\
 \n\
-\n\
-            <button @click=\"openDialog()\" class=\"flex items-center gap-1 btn btn-ghost\"\n\
-                    :aria-label=\"auth?'Authenticated as '+user:(tokenExpired?'Token expired':'Public access only')\"\n\
-                    :data-title-tip=\"auth?'Authenticated: '+user:(tokenExpired?'Token expired':'Public only')\">\n\
-              <i class=\"ph text-xl\" :class=\"auth?'ph-shield-check text-success':(tokenExpired?'ph-warning text-warning':'ph-globe text-base-content/50')\"></i>\n\
-              <span x-show=\"auth\" class=\"text-sm text-base-content/50 hidden sm:inline\" x-text=\"user\"></span>\n\
-            </button>\n\
-          </div>\n\
-          <div x-show=\"offMain\" class=\"mt-2 alert alert-warning py-1.5 px-3 text-sm flex items-center gap-2\">\n\
-            <i class=\"ph ph-warning\"></i>\n\
-            <span>On <span class=\"font-mono font-bold\" x-text=\"ref\"></span>, not <span class=\"font-mono\" x-text=\"defaultRef\"></span>.</span>\n\
-          </div>\n\
-        </div>`) + dialogHtml,\n\
+      template: dialogHtml,\n\
 \n\
       repos: [],\n\
       owner: '',\n\
@@ -57471,7 +57025,6 @@ document.addEventListener('alpine:init', function () {\n\
       reposErr: '',\n\
       ref: '',\n\
       defaultRef: '',\n\
-      refInput: '',\n\
       tab: 'info',\n\
       dlgSeen: false,\n\
  \n\
@@ -57590,9 +57143,6 @@ document.addEventListener('alpine:init', function () {\n\
           dlg.saving = false;\n\
         }\n\
       },\n\
-      get offMain() {\n\
-        return !!(this.ref && this.defaultRef && this.ref !== this.defaultRef);\n\
-      },\n\
 \n\
  \n\
 \n\
@@ -57693,34 +57243,7 @@ document.addEventListener('alpine:init', function () {\n\
         Alpine.store('browser').activeFile = null;\n\
         Alpine.store('browser').ref = this.ref;\n\
         Alpine.store('browser').defaultRef = this.defaultRef;\n\
-        Alpine.store('browser').resetBranches();\n\
       },\n\
-\n\
-      setRef(ref) {\n\
-        if (!ref || ref === this.ref) return;\n\
-        this.ref = ref;\n\
- \n\
- \n\
-        Alpine.store('browser').setRef(ref);\n\
-      },\n\
-\n\
-      applyRefInput() {\n\
-        const v = this.refInput.trim();\n\
-        if (!v) return;\n\
-        if (v.startsWith('http')) {\n\
-          const gh = Alpine.store('browser').gh;\n\
-          const parsed = gh && gh.parseUrl ? gh.parseUrl(v) : null;\n\
-          if (parsed && parsed.repo === this.repo) {\n\
-            this.setRef(parsed.ref || this.defaultRef);\n\
-          } else if (parsed) {\n\
-            Alpine.store('toast')('warning',\n\
-              'URL points to ' + parsed.repo + ', current repo is ' + this.repo, 'alert-warning', 4000);\n\
-          }\n\
-        } else {\n\
-          this.setRef(v);\n\
-        }\n\
-        this.refInput = '';\n\
-      }\n\
     };\n\
   });\n\
 });\n\
@@ -58996,7 +58519,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
-\n\
  \n\
 \n\
  \n\
@@ -59024,7 +58546,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
  \n\
-\n\
+ \n\
 \n\
  \n\
 (function () {\n\
@@ -59080,12 +58602,12 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
   const readTopics = async (repo, path) => JSON.parse((await aside(repo,\n\
     window.RepoSessionsCache?.TOPICS_REF || 'background').get(path.replace(/^sessions\\//, 'sessions/topics/'))).text);\n\
- \n\
+\n\
  \n\
  \n\
 \n\
 \n\
-\n\
+ \n\
   const TOPICS_WAIT_MS = 1500;\n\
 \n\
 \n\
@@ -59178,7 +58700,7 @@ document.addEventListener('alpine:init', function() {\n\
     const o = opts || {};\n\
 \n\
     const view = {\n\
-      description: 'One captured session as a page: its facts, its outline, and the deck that reads it',\n\
+      description: 'One captured session as a page: its facts, its turns, and the deck that reads it',\n\
 \n\
       id: o.id || '',\n\
       day: o.day || '',\n\
@@ -59197,7 +58719,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
       boxHeight: '100dvh',\n\
-      compact: !!o.compact,\n\
       facts: o.facts || null,\n\
  \n\
 \n\
@@ -59218,7 +58739,7 @@ document.addEventListener('alpine:init', function() {\n\
       err: '',\n\
 \n\
 \n\
-      asked: o.compact ? '' : (Number.isInteger(o.turn) ? 'turns' : paneOf(o.pane) || (o.at ? 'turns' : '')),\n\
+      asked: Number.isInteger(o.turn) ? 'turns' : paneOf(o.pane) || (o.at ? 'turns' : ''),\n\
  \n\
       _turnFile: Number.isInteger(o.turn) && o.file >= 1 ? { k: o.turn - 1, j: o.file } : null,\n\
  \n\
@@ -59234,15 +58755,12 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       copied: false,\n\
       rawBuilt: false,\n\
-      outlineBuilt: false,\n\
       deckOpening: false,\n\
       findText: String(o.find || ''),\n\
       findOpen: !!String(o.find || '').trim(),\n\
       findQuery: '',\n\
       findResult: { terms: [], hits: [], total: 0, occurrenceTotal: 0, matchedTerms: [], allTerms: false },\n\
       findAt: 0,\n\
-      findCopied: -1,\n\
-      findCopyError: '',\n\
  \n\
  \n\
       work: { loading: false, loaded: false, branches: [], views: [], viewsLeft: 0, viewsRead: false, asks: [], last: null, unread: [] },\n\
@@ -59321,7 +58839,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <template x-if=\"!compact && !hosted\">\n\
+          <template x-if=\"!hosted\">\n\
           <div class=\"shrink-0 flex items-center gap-1 min-w-0\" data-session-head>\n\
 \n\
 \n\
@@ -59344,7 +58862,6 @@ document.addEventListener('alpine:init', function() {\n\
           </div>\n\
           </template>\n\
 \n\
-          <template x-if=\"!compact\">\n\
 \n\
 \n\
 \n\
@@ -59449,9 +58966,6 @@ document.addEventListener('alpine:init', function() {\n\
                 </div>\n\
               </div>\n\
             </template>\n\
-\n\
-\n\
-\n\
 \n\
 \n\
             <template x-if=\"factTip && factTip.kind === 'time'\">\n\
@@ -59574,7 +59088,6 @@ document.addEventListener('alpine:init', function() {\n\
               </div>\n\
             </template>\n\
           </div>\n\
-          </template>\n\
 \n\
 \n\
 \n\
@@ -59587,7 +59100,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
           <div data-session-body class=\"flex flex-col gap-2 min-h-0 grow\">\n\
           <div class=\"flex flex-wrap items-center gap-x-1 gap-y-2 shrink-0 min-w-0\">\n\
-            <template x-if=\"!compact\">\n\
             <div role=\"tablist\" data-at=\"tabs\" class=\"tabs tabs-box tabs-xs flex-nowrap bg-base-200 p-0.5 min-w-0 max-w-full\n\
                                        overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
               <a role=\"tab\" class=\"tab gap-1 flex-nowrap whitespace-nowrap\" x-show=\"calls.length\" data-at=\"calls\" data-session-calls-tab\n\
@@ -59605,8 +59117,6 @@ document.addEventListener('alpine:init', function() {\n\
               <a role=\"tab\" class=\"tab flex-nowrap whitespace-nowrap\" data-at=\"record\"\n\
                  :class=\"pane === 'record' && 'tab-active'\" @click=\"show('record')\">Record</a>\n\
             </div>\n\
-            </template>\n\
-            <template x-if=\"!compact\">\n\
             <div class=\"ml-auto flex shrink-0 items-center\">\n\
 \n\
 \n\
@@ -59625,39 +59135,6 @@ document.addEventListener('alpine:init', function() {\n\
                 <i x-show=\"!deckOpening && !(loading && !record)\"\n\
                    class=\"ph ph-cards-three text-lg max-sm:text-xl\"></i></button>\n\
             </div>\n\
-            </template>\n\
-            <template x-if=\"compact\">\n\
-              <div class=\"flex w-full items-center gap-2 min-w-0\">\n\
-                <span class=\"text-sm font-semibold\">Discussion</span>\n\
-                <button type=\"button\" @click=\"openMatchedSession()\" :disabled=\"!!(!record || deckOpening)\"\n\
-                        class=\"btn btn-sm btn-ghost ml-auto\">\n\
-                  <span x-show=\"deckOpening\" class=\"loading loading-spinner loading-xs\"></span>\n\
-                  Open session<i class=\"ph ph-arrow-up-right\" aria-hidden=\"true\"></i>\n\
-                </button>\n\
-              </div>\n\
-            </template>\n\
-            <template x-if=\"compact\">\n\
-            <form @submit.prevent=\"submitFind()\"\n\
-                  class=\"w-full min-w-0 flex items-center gap-1\" role=\"search\" aria-label=\"Find in conversation\">\n\
-              <label class=\"input input-sm flex items-center gap-2 min-w-0 grow\">\n\
-                <i class=\"ph ph-magnifying-glass shrink-0\" aria-hidden=\"true\"></i>\n\
-                <input type=\"search\" x-model=\"findText\" @input.debounce.200ms=\"runFind()\"\n\
-                       @keydown.escape.stop.prevent=\"clearFind()\"\n\
-                       @keydown.enter.shift.stop.prevent=\"stepFind(-1)\"\n\
-                       placeholder=\"Find in conversation\" aria-label=\"Find in conversation\"\n\
-                       :disabled=\"!record\" class=\"min-w-0 w-full\" autocomplete=\"off\">\n\
-              </label>\n\
-              <button type=\"button\" @click=\"stepFind(-1)\" :disabled=\"!findResult.hits.length\"\n\
-                      class=\"btn btn-sm btn-square btn-ghost\" aria-label=\"Previous matching exchange\"\n\
-                      data-title-tip=\"Previous matching exchange\"><i class=\"ph ph-caret-up\"></i></button>\n\
-              <button type=\"button\" @click=\"stepFind(1)\" :disabled=\"!findResult.hits.length\"\n\
-                      class=\"btn btn-sm btn-square btn-ghost\" aria-label=\"Next matching exchange\"\n\
-                      data-title-tip=\"Next matching exchange\"><i class=\"ph ph-caret-down\"></i></button>\n\
-              <button type=\"button\" x-show=\"findText || findQuery\" @click=\"clearFind()\"\n\
-                      class=\"btn btn-sm btn-square btn-ghost\" aria-label=\"Clear conversation search\"\n\
-                      data-title-tip=\"Clear conversation search\"><i class=\"ph ph-x\"></i></button>\n\
-            </form>\n\
-            </template>\n\
           </div>\n\
 \n\
           <div x-show=\"loading && !record\" class=\"flex flex-col items-center gap-2 py-10 shrink-0\">\n\
@@ -59674,7 +59151,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <template x-if=\"!compact\">\n\
           <div x-show=\"pane === 'overview'\" x-cloak data-session-overview data-at-open=\"overview\"\n\
                class=\"min-h-0 grow overflow-y-auto overscroll-contain pb-3 flex flex-col gap-3\">\n\
 \n\
@@ -59966,7 +59442,6 @@ document.addEventListener('alpine:init', function() {\n\
             </template>\n\
           </div>\n\
           </div>\n\
-          </template>\n\
 \n\
 \n\
 \n\
@@ -59981,7 +59456,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <template x-if=\"!compact\">\n\
           <div x-show=\"pane === 'turns'\" x-cloak data-session-turns class=\"flex flex-col pb-3 min-h-0 grow\">\n\
             <p x-show=\"findQuery && !findResult.hits.length\" class=\"py-2 text-base text-base-content/65\" role=\"status\">No matching turns</p>\n\
             <div x-ref=\"turnRoot\" x-show=\"!findQuery || findResult.hits.length\" class=\"min-h-0 grow\">\n\
@@ -59989,60 +59463,6 @@ document.addEventListener('alpine:init', function() {\n\
               <div x-ref=\"turnCard\" data-turn-strip></div>\n\
             </div>\n\
           </div>\n\
-          </template>\n\
-\n\
-\n\
-\n\
-          <template x-if=\"compact\">\n\
-          <div x-ref=\"outline\" x-show=\"pane === 'outline' && !findQuery\" class=\"flex flex-col min-h-0 grow\"></div>\n\
-          </template>\n\
-          <template x-if=\"compact\">\n\
-          <div x-show=\"pane === 'outline' && findQuery\" x-cloak data-session-find\n\
-               class=\"min-w-0 pb-3 min-h-0 grow overflow-y-auto overscroll-contain\">\n\
-            <div class=\"flex items-center gap-2 py-2 text-sm text-base-content/65\" role=\"status\" aria-live=\"polite\">\n\
-              <span x-text=\"findResult.hits.length ? window.plural(findResult.occurrenceTotal, 'occurrence') + ' · ' + window.plural(findResult.total, 'passage') + ' · ' + window.plural(findResult.hits.length, 'exchange') : 'No matching discussion'\"></span>\n\
-              <span x-show=\"findResult.hits.length\" class=\"ml-auto shrink-0 whitespace-nowrap font-mono tabular-nums\"\n\
-                    x-text=\"findResult.hits.length ? (findAt + 1) + ' / ' + findResult.hits.length : ''\"></span>\n\
-            </div>\n\
-            <p x-show=\"findCopyError\" x-text=\"findCopyError\" class=\"text-sm text-error\" role=\"alert\"></p>\n\
-            <template x-for=\"(hit, hitIndex) in findResult.hits\" :key=\"hit.card\">\n\
-              <article :data-session-match=\"hit.card\" class=\"border-b border-base-300 py-3 min-w-0\"\n\
-                       :class=\"hitIndex === findAt && 'bg-base-200/50'\">\n\
-                <div class=\"flex items-center gap-2 px-2\">\n\
-                  <button type=\"button\" @click=\"findAt = hitIndex; openDeck(hit.card)\"\n\
-                          class=\"btn btn-sm btn-ghost min-w-0 justify-start font-semibold\"\n\
-                          :aria-label=\"'Read exchange ' + hit.exchange\">\n\
-                    <i class=\"ph ph-chats-circle\" aria-hidden=\"true\"></i>\n\
-                    <span x-text=\"hit.exchange ? 'Exchange ' + hit.exchange : 'Opening notes'\"></span>\n\
-                    <i class=\"ph ph-arrow-up-right text-base\" aria-hidden=\"true\"></i>\n\
-                  </button>\n\
-                  <span class=\"text-xs font-mono text-base-content/60\" x-text=\"findTime(hit.at)\"></span>\n\
-                  <button type=\"button\" @click=\"copyExchange(hit.card)\" :disabled=\"!exchangeUrl(hit.card)\"\n\
-                          class=\"btn btn-sm btn-square btn-ghost ml-auto shrink-0\"\n\
-                          :aria-label=\"findCopied === hit.card ? 'Exchange link copied' : 'Copy link to exchange ' + hit.exchange\"\n\
-                          :data-title-tip=\"findCopied === hit.card ? 'Link copied' : 'Copy exchange link'\">\n\
-                    <i class=\"ph\" :class=\"findCopied === hit.card ? 'ph-check' : 'ph-link'\"></i>\n\
-                  </button>\n\
-                </div>\n\
-                <div x-show=\"findResult.terms.length > 1 && !hit.allTerms\" class=\"px-3 pt-1 text-xs text-base-content/60\">\n\
-                  <span>Matches: </span><span x-text=\"hit.matchedTerms.join(', ')\"></span>\n\
-                </div>\n\
-                <template x-for=\"(passage, passageIndex) in hit.passages\" :key=\"passageIndex\">\n\
-                  <div class=\"px-3 pt-2 min-w-0\">\n\
-                    <div class=\"text-xs text-base-content/60 mb-1\" x-text=\"passage.label\"></div>\n\
-                    <button type=\"button\" @click=\"findAt = hitIndex; openDeck(hit.card)\"\n\
-                            class=\"block w-full text-left text-base leading-7 [overflow-wrap:anywhere]\"\n\
-                            :aria-label=\"'Read ' + ({ You: 'your prompt', Assistant: 'assistant reply' }[passage.label] || 'prompt') + ' in exchange ' + hit.exchange\">\n\
-                      <template x-for=\"(part, partIndex) in findParts(passage.text)\" :key=\"partIndex\"><span :class=\"part.match && 'bg-warning/25 text-base-content'\" x-text=\"part.text\"></span></template>\n\
-                    </button>\n\
-                  </div>\n\
-                </template>\n\
-                <button type=\"button\" x-show=\"hit.total > hit.passages.length\" @click=\"findAt = hitIndex; openDeck(hit.card)\"\n\
-                        class=\"btn btn-sm btn-ghost mx-2 mt-1\" x-text=\"'Read ' + window.plural(hit.total, 'matching passage')\"></button>\n\
-              </article>\n\
-            </template>\n\
-          </div>\n\
-          </template>\n\
 \n\
 \n\
 \n\
@@ -60051,7 +59471,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <template x-if=\"!compact\">\n\
           <div x-show=\"pane === 'record'\" x-cloak data-session-record data-at-open=\"record\" class=\"flex flex-col gap-2 min-h-0 grow pb-3\">\n\
             <div class=\"shrink-0 flex items-center gap-2\">\n\
               <div role=\"tablist\" class=\"join\" data-at=\"record-view\" aria-label=\"Show the record as\">\n\
@@ -60070,7 +59489,6 @@ document.addEventListener('alpine:init', function() {\n\
             </div>\n\
             <div x-ref=\"raw\" class=\"flex flex-col min-h-0 grow\"></div>\n\
           </div>\n\
-          </template>\n\
 \n\
 \n\
 \n\
@@ -60084,7 +59502,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <template x-if=\"!compact\">\n\
           <div x-show=\"pane === 'files'\" x-cloak data-session-files class=\"flex flex-col pb-3 min-h-0 grow\">\n\
             <div x-show=\"!fileRows.length\" class=\"text-sm opacity-60 py-3\" x-text=\"filesNote\"></div>\n\
             <div x-ref=\"fileRoot\" x-show=\"fileRows.length > 0\" class=\"min-h-0 grow\">\n\
@@ -60092,7 +59509,6 @@ document.addEventListener('alpine:init', function() {\n\
               <div x-ref=\"fileCard\" data-file-strip></div>\n\
             </div>\n\
           </div>\n\
-          </template>\n\
 \n\
 \n\
 \n\
@@ -60106,7 +59522,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <template x-if=\"!compact\">\n\
           <div x-show=\"pane === 'views' && work.views.length\" x-cloak data-session-views class=\"flex flex-col pb-3 min-h-0 grow\">\n\
             <div x-show=\"!work.viewsRead\" class=\"py-3\"><span class=\"loading loading-dots loading-sm opacity-40\"></span></div>\n\
             <p x-show=\"work.viewsLeft\" class=\"shrink-0 pb-2 text-sm text-base-content/60\" data-views-left\n\
@@ -60116,7 +59531,6 @@ document.addEventListener('alpine:init', function() {\n\
               <div x-ref=\"viewCard\" data-views></div>\n\
             </div>\n\
           </div>\n\
-          </template>\n\
 \n\
 \n\
 \n\
@@ -60125,7 +59539,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <template x-if=\"!compact\">\n\
           <div x-show=\"pane === 'calls'\" x-cloak data-session-calls class=\"flex flex-col pb-3 min-h-0 grow\">\n\
             <div x-show=\"callsLoading && !calls.length\" class=\"flex py-3\"><span class=\"loading loading-dots loading-sm opacity-40\"></span></div>\n\
 \n\
@@ -60135,7 +59548,6 @@ document.addEventListener('alpine:init', function() {\n\
                  @click=\"callHeadTap($event)\" @mouseover=\"callHeadOver($event)\" @mouseout=\"callHeadOut($event)\"\n\
                  @scroll.passive=\"factTip?.kind === 'topic' && closeFactTip()\"></div>\n\
           </div>\n\
-          </template>\n\
           </div>\n\
         </div>\n\
       `,\n\
@@ -60143,15 +59555,15 @@ document.addEventListener('alpine:init', function() {\n\
       init() {\n\
         window.mountTemplate(this, this.template, () => {\n\
           this.fitBox();\n\
-          if (!this.compact) this.wireHead();\n\
+          this.wireHead();\n\
         });\n\
-        if (!this.compact) window.addEventListener('keydown', (e) => this.findKey(e), { signal: this._ends.signal });\n\
+        window.addEventListener('keydown', (e) => this.findKey(e), { signal: this._ends.signal });\n\
  \n\
 \n\
         this.loadMarks(false);\n\
         this.load();\n\
  \n\
-        if (!this.compact && typeof o.onPlace === 'function') {\n\
+        if (typeof o.onPlace === 'function') {\n\
           const report = () => {\n\
             const tab = this.asked;\n\
             try { o.onPlace({ tab, at: tab === 'turns' ? this.turnAtOf(this.tSel) : '' }); }\n\
@@ -60176,16 +59588,10 @@ document.addEventListener('alpine:init', function() {\n\
         this._viewSwiper?.destroy(); this._viewSwiper = null;\n\
         this._turnSwiper?.destroy(); this._turnSwiper = null;\n\
         this._fileSwiper?.destroy(); this._fileSwiper = null;\n\
- \n\
- \n\
-\n\
-\n\
-        this.outlineOff?.(); this.outlineOff = null;\n\
         this._rawExplorer?.destroy?.(); this._rawExplorer = null;\n\
         this._costObs?.disconnect();\n\
         this._costObs = this._costHost = null;\n\
       },\n\
-      outlineOff: null,\n\
 \n\
 \n\
 \n\
@@ -60373,7 +59779,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -60424,7 +59830,6 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
       get tabs() {\n\
-        if (this.compact) return [];\n\
         return PANES.filter((t) => (t !== 'calls' || this.calls.length)\n\
           && (t !== 'views' || this.work.views.length) && (t !== 'files' || this.fileRows.length));\n\
       },\n\
@@ -60434,7 +59839,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
       get pane() {\n\
-        if (this.compact) return 'outline';\n\
         const a = this.asked;\n\
         if (a && this.tabs.includes(a)) return a;\n\
         return this.openCallCount ? 'calls' : 'overview';\n\
@@ -60937,17 +60341,12 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
  \n\
-        if (query && !this.compact) this.asked = 'turns';\n\
+        if (query) this.asked = 'turns';\n\
         this.findAt = 0;\n\
-        this.findCopied = -1;\n\
-        this.findCopyError = '';\n\
         this.findResult = window.sessionRender?.find?.(this.record, query)\n\
           || { terms: [], hits: [], total: 0, occurrenceTotal: 0, matchedTerms: [], allTerms: false };\n\
         if (notify && typeof o.onFind === 'function') o.onFind(query);\n\
-        if (!this.compact && this.pane === 'turns') this.$nextTick(() => this.mountTurns());\n\
-      },\n\
-      openMatchedSession() {\n\
-        return this.openDeck(this.findResult.hits[this.findAt]?.card ?? 0);\n\
+        if (this.pane === 'turns') this.$nextTick(() => this.mountTurns());\n\
       },\n\
       submitFind() {\n\
         if (this.findText.trim() === this.findQuery) this.stepFind(1);\n\
@@ -60957,7 +60356,6 @@ document.addEventListener('alpine:init', function() {\n\
         this.findText = '';\n\
         this.findOpen = false;\n\
         this.runFind();\n\
-        if (this.compact) this.$nextTick(() => this.mountOutline());\n\
       },\n\
       get findShown() { return this.findOpen || !!this.findText || !!this.findQuery; },\n\
 \n\
@@ -60968,7 +60366,7 @@ document.addEventListener('alpine:init', function() {\n\
         this.openFind();\n\
       },\n\
       openFind() {\n\
-        if (this.compact || !this.record) return;\n\
+        if (!this.record) return;\n\
         this.findOpen = true;\n\
         if (this.pane !== 'turns') this.show('turns');\n\
         this.$nextTick(() => requestAnimationFrame(() => {\n\
@@ -60983,7 +60381,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       findKey(e) {\n\
         if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== 'f') return;\n\
-        if (this.compact || !this.record || !this._head) return;\n\
+        if (!this.record || !this._head) return;\n\
         const top = window.swipeDeck?.top?.() || null;\n\
         const facts = this._head.facts;\n\
         const front = this.hosted ? facts.isConnected && (!top || !!top.el?.contains(facts))\n\
@@ -60997,53 +60395,10 @@ document.addEventListener('alpine:init', function() {\n\
         if (!n) return;\n\
 \n\
 \n\
-        if (!this.compact) {\n\
-          const at = this.turnIds.indexOf(this.tSel);\n\
-          this.findAt = ((at < 0 ? this.findAt : at) + delta + n) % n;\n\
-          this.selectTurn(this.findResult.hits[this.findAt].card);\n\
-          return;\n\
-        }\n\
-        this.findAt = (this.findAt + delta + n) % n;\n\
-        this.$nextTick(() => {\n\
-          this.$root.querySelectorAll('[data-session-match]')[this.findAt]\n\
-            ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });\n\
-        });\n\
+        const at = this.turnIds.indexOf(this.tSel);\n\
+        this.findAt = ((at < 0 ? this.findAt : at) + delta + n) % n;\n\
+        this.selectTurn(this.findResult.hits[this.findAt].card);\n\
       },\n\
-      findTime(at) {\n\
-        const date = new Date(at);\n\
-        return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });\n\
-      },\n\
-      findParts(text) {\n\
-        return window.sessionRender?.findParts?.(text, this.findResult.terms)\n\
-          || [{ text: String(text || ''), match: false }];\n\
-      },\n\
-      exchangeUrl(card) {\n\
-        if (!Number.isInteger(card) || card < 0) return '';\n\
- \n\
-\n\
- \n\
-        const identity = !this.framed && ['gz', 'gh', 'id'].find(param);\n\
-        const at = new URLSearchParams();\n\
-        if (identity !== 'gz' && this.path) at.set('gh', this.repo + ':' + this.path);\n\
-        else if (identity) at.set(identity, param(identity));\n\
-        else if (this.shortId && this.repo === STORE) at.set('id', this.shortId);\n\
-        else return '';\n\
-        at.set('card', String(card));\n\
-        if (this.findQuery) at.set('find', this.findQuery);\n\
-        if (param('now')) at.set('now', param('now'));\n\
-        const url = new URL(siteUrl('pages/session.html'));\n\
-        for (const ref of new URLSearchParams(location.search).getAll('refs')) url.searchParams.append('refs', ref);\n\
-        url.hash = at.toString();\n\
-        return url.href;\n\
-      },\n\
-      async copyExchange(card) {\n\
-        const url = this.exchangeUrl(card);\n\
-        if (!url) return;\n\
-        this.findCopyError = '';\n\
-        if (await window.copy.text(url)) this.findCopied = card;\n\
-        else this.findCopyError = 'The exchange link could not be copied. Try again with clipboard access enabled.';\n\
-      },\n\
-\n\
 \n\
       async load() {\n\
         this.loading = true; this.err = ''; this.archiving = '';\n\
@@ -61084,15 +60439,14 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
+\n\
 \n\
       async ready() {\n\
-        if (window.sessionRender && window.sessionExport && window.readAloud\n\
+        if (window.sessionRender && window.readAloud\n\
             && window.TitleTip && window.ClosingState) return;\n\
         if (!window.gh?.load) return;\n\
         for (const k of ['kits/swipe-deck.js', 'kits/chat-render.js',\n\
-                         'kits/session-render.js', 'kits/session-export.js', 'kits/read-aloud.js',\n\
+                         'kits/session-render.js', 'kits/read-aloud.js',\n\
                          'kits/title-tip.js', 'kits/closing-state.js']) {\n\
           await window.gh.load(k);\n\
         }\n\
@@ -61326,7 +60680,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
           if (this.pane === 'calls') this.$nextTick(() => this.mountCalls());\n\
         } catch (e) { this.topicsState = e?.status === 404 ? 'none' : 'unread'; return; }\n\
-        if (this.outlineBuilt) this.remountOutline();\n\
         if (this.pane === 'turns') this.$nextTick(() => this.mountTurns());\n\
       },\n\
 \n\
@@ -61411,7 +60764,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
 \n\
-        if (this.lent || this.compact) return;\n\
+        if (this.lent) return;\n\
         const want = param('user-call') || param('call');\n\
         if (!want) return;\n\
         const id = want.startsWith(sid + '-') ? want : sid + '-' + want;\n\
@@ -62403,7 +61756,6 @@ document.addEventListener('alpine:init', function() {\n\
           if (this.measured) this.mountCost();\n\
           if (this.pane === 'record') return this.openRecord();\n\
           await Promise.race([topicsRead, new Promise(r => setTimeout(r, TOPICS_WAIT_MS))]);\n\
-          this.mountOutline();\n\
           if (this.pane === 'turns') this.mountTurns();\n\
           if (this.pane === 'files') this.mountFiles();\n\
 \n\
@@ -62415,12 +61767,10 @@ document.addEventListener('alpine:init', function() {\n\
             if (t) requestAnimationFrame(() => this.goTopic(t));\n\
           }\n\
         });\n\
-        if (!this.compact) {\n\
-          this.warm();\n\
+        this.warm();\n\
  \n\
 \n\
-          if (!this.lent) this.loadWork(); else this.loadCalls();\n\
-        }\n\
+        if (!this.lent) this.loadWork(); else this.loadCalls();\n\
       },\n\
 \n\
 \n\
@@ -62435,44 +61785,6 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
  \n\
- \n\
- \n\
- \n\
-      mountOutline() {\n\
- \n\
-        if (!this.compact) return;\n\
-        const box = this.$refs.outline;\n\
-        if (!box || !this.record || !window.sessionExport || this.findQuery) return;\n\
-        if (this.outlineBuilt) return;\n\
-        try {\n\
-\n\
- \n\
-\n\
-          this.outlineOff?.();\n\
- \n\
- \n\
-          const built = window.sessionExport.index(this.record,\n\
-            { onOpen: (i) => this.openDeck(i),\n\
-              agenda: this.gist.agenda.map(x => ({ ...x, state: x.state ? { ...x.state } : null })),\n\
-              notes: this.turnNotes() });\n\
-          this.outlineOff = built.destroy || null;\n\
-          box.replaceChildren(built.el);\n\
-          this.outlineBuilt = true;\n\
-        } catch (e) { this.err = e?.message || String(e); }\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
-      remountOutline() {\n\
-        if (!this.outlineBuilt || this.findQuery) return;\n\
-        const box = this.$refs.outline;\n\
-        const at = box?.querySelector('.overflow-y-auto')?.scrollTop || 0;\n\
-        this.outlineBuilt = false;\n\
-        this.mountOutline();\n\
-        const now = box?.querySelector('.overflow-y-auto');\n\
-        if (now) now.scrollTop = at;\n\
-      },\n\
 \n\
 \n\
 \n\
@@ -62498,7 +61810,7 @@ document.addEventListener('alpine:init', function() {\n\
         }\n\
  \n\
  \n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -62574,7 +61886,7 @@ document.addEventListener('alpine:init', function() {\n\
         } catch (e) { this.err = e?.message || String(e); }\n\
       },\n\
 \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -62624,7 +61936,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -64682,8 +63994,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
  \n\
- \n\
- \n\
       get addQuery() { return this.addQ.replace(/^@+/, '').trim().toLowerCase(); },\n\
 \n\
       addRoots() { return this.pickerRoots(); },\n\
@@ -65878,11 +65188,6 @@ document.addEventListener('alpine:init', function() {\n\
       callsBusy: '',\n\
       callsErr: '',\n\
       callsRun: null,\n\
-      graphQLRepo: 'all',\n\
-      graphQLLoading: false,\n\
-      graphQLErr: '',\n\
-      graphQLTab: 'response',\n\
-      graphQLCopied: false,\n\
 \n\
       template: `\n\
         <div class=\"w-full\">\n\
@@ -65893,8 +65198,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
           ${STRIP}\n\
 \n\
-\n\
-          <div x-show=\"!stripOpen\" class=\"grid gap-6 @3xl:grid-cols-2 @3xl:items-start\">\n\
+          <div x-show=\"!stripOpen\">\n\
             <div class=\"min-w-0 flex flex-col\" data-pattern=\"list\" data-part=\"list\">\n\
 \n\
 \n\
@@ -65992,157 +65296,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
             </div>\n\
 \n\
-\n\
-            <div class=\"min-w-0 flex flex-col\">\n\
-              <h3 class=\"text-base font-mono uppercase tracking-widest text-base-content/40 mb-2 flex items-center gap-2\">\n\
-                <span>Discovery</span>\n\
-                <span class=\"badge badge-sm badge-ghost font-mono text-xs normal-case\">GraphQL</span>\n\
-                <div class=\"grow\"></div>\n\
-                <button @click=\"fetchActivityGraphQL(graphQLRepo, true)\" :disabled=\"graphQLLoading\"\n\
-                        class=\"btn btn-ghost btn-sm gap-1.5 text-primary\" data-title-tip=\"Send live GraphQL query to GitHub\">\n\
-                  <i class=\"ph\" :class=\"graphQLLoading ? 'ph-circle-notch animate-spin' : 'ph-arrows-clockwise'\"></i>\n\
-                  <span class=\"hidden sm:inline\" x-text=\"graphQLLoading ? 'Querying…' : (graphQLRepo === 'all' ? 'Fetch all live' : 'Fetch live')\"></span>\n\
-                </button>\n\
-              </h3>\n\
-\n\
-              <div class=\"rounded-box border border-base-300 bg-base-100 p-3 shadow-sm flex flex-col gap-3\">\n\
-\n\
-                <div class=\"flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-base-200\">\n\
-                  <div class=\"flex items-center gap-2\">\n\
-                    <i class=\"ph ph-brackets-curly text-primary text-lg\"></i>\n\
-                    <span class=\"font-semibold text-base\">BranchesDatedSessions</span>\n\
-                  </div>\n\
-                  <div class=\"flex items-center gap-2\">\n\
-                    <label class=\"text-xs text-base-content/60\">Repo:</label>\n\
-                    <select x-model=\"graphQLRepo\" @change=\"fetchActivityGraphQL(graphQLRepo, false)\"\n\
-                            class=\"select select-bordered select-xs font-mono\">\n\
-                      <template x-for=\"r in graphQLReposList\" :key=\"r\">\n\
-                        <option :value=\"r\" x-text=\"r === 'all' ? 'All Repositories (' + (graphQLReposList.length - 1) + ')' : (r.split('/')[1] || r)\"></option>\n\
-                      </template>\n\
-                    </select>\n\
-                  </div>\n\
-                </div>\n\
-\n\
-\n\
-                <div class=\"text-xs text-base-content/70 bg-base-200/50 rounded-lg p-2.5 flex items-start gap-2 leading-relaxed\">\n\
-                  <i class=\"ph ph-lightbulb text-warning text-base shrink-0 mt-0.5\"></i>\n\
-                  <span>\n\
-                    GitHub's GraphQL schema scopes queries to a single repository (<code>repository(owner, name)</code>). To discover activity across the entire estate without N+1 REST calls, the crawler executes <code>BranchesDatedSessions</code> for each active repo in parallel. Each query inspects commit dates (<code>TAG_COMMIT_DATE</code>) and recent history (<code>depth: 8</code>) for <code>Claude-Session: &lt;url&gt;</code> git trailers.\n\
-                  </span>\n\
-                </div>\n\
-\n\
-\n\
-                <div x-show=\"graphQLErr\" class=\"rounded-lg bg-error/10 border border-error/30 text-error p-2.5 text-xs font-mono whitespace-pre-line\"\n\
-                     x-text=\"graphQLErr\"></div>\n\
-\n\
-\n\
-                <div x-show=\"currentGraphQL\" class=\"flex items-center flex-wrap gap-x-4 gap-y-1 text-xs text-base-content/60 font-mono py-1 border-b border-base-200\">\n\
-                  <span>Queried: <span class=\"text-base-content font-medium\" x-text=\"currentGraphQL?.at ? (new Date(currentGraphQL.at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'})) : 'live'\"></span></span>\n\
-                  <span x-show=\"currentGraphQL?.duration != null\">Duration: <span class=\"text-base-content font-medium\" x-text=\"(currentGraphQL?.duration ?? 0) + 'ms' + (currentGraphQL?.isAll ? ' (' + (currentGraphQL?.repoCount ?? 0) + ' repos)' : '')\"></span></span>\n\
-                  <span>Branches: <span class=\"text-base-content font-semibold\" x-text=\"currentGraphQL?.branches?.length ?? currentGraphQL?.branchesCount ?? 0\"></span></span>\n\
-                  <span>Sessions linked: <span class=\"text-primary font-semibold\" x-text=\"currentGraphQL?.sessions ? Object.keys(currentGraphQL.sessions).length : (currentGraphQL?.sessionsCount ?? 0)\"></span></span>\n\
-                  <span x-show=\"currentGraphQL?.isAll\">Scope: <span class=\"text-primary font-semibold\" x-text=\"(currentGraphQL?.repoCount ?? 0) + ' repos'\"></span></span>\n\
-                  <span>Order: <span class=\"text-success\">TAG_COMMIT_DATE</span></span>\n\
-                </div>\n\
-\n\
-\n\
-                <div class=\"flex items-center justify-between border-b border-base-200 pb-1\">\n\
-                  <div class=\"flex items-center gap-1\">\n\
-                    <button @click=\"graphQLTab = 'response'\"\n\
-                            class=\"px-2.5 py-1 text-xs font-medium rounded-md transition-colors\"\n\
-                            :class=\"graphQLTab === 'response' ? 'bg-primary/10 text-primary font-semibold' : 'text-base-content/60 hover:text-base-content'\">\n\
-                      Response JSON\n\
-                    </button>\n\
-                    <button @click=\"graphQLTab = 'extracted'\"\n\
-                            class=\"px-2.5 py-1 text-xs font-medium rounded-md transition-colors\"\n\
-                            :class=\"graphQLTab === 'extracted' ? 'bg-primary/10 text-primary font-semibold' : 'text-base-content/60 hover:text-base-content'\">\n\
-                      Extracted Data (<span x-text=\"currentGraphQL?.branches?.length ?? currentGraphQL?.branchesCount ?? 0\"></span>)\n\
-                    </button>\n\
-                    <button @click=\"graphQLTab = 'query'\"\n\
-                            class=\"px-2.5 py-1 text-xs font-medium rounded-md transition-colors\"\n\
-                            :class=\"graphQLTab === 'query' ? 'bg-primary/10 text-primary font-semibold' : 'text-base-content/60 hover:text-base-content'\">\n\
-                      Query & Variables\n\
-                    </button>\n\
-                  </div>\n\
-                  <button @click=\"copyGraphQLText(graphQLTab === 'query' ? currentGraphQL?.query : (graphQLTab === 'extracted' ? currentGraphQL?.branches : currentGraphQL?.raw))\"\n\
-                          class=\"btn btn-ghost btn-xs gap-1 text-xs text-base-content/60 hover:text-base-content\"\n\
-                          data-title-tip=\"Copy current tab contents\">\n\
-                    <i class=\"ph\" :class=\"graphQLCopied ? 'ph-check text-success' : 'ph-copy'\"></i>\n\
-                    <span x-text=\"graphQLCopied ? 'Copied!' : 'Copy'\"></span>\n\
-                  </button>\n\
-                </div>\n\
-\n\
-\n\
-                <div x-show=\"graphQLTab === 'response'\">\n\
-                  <div x-show=\"!currentGraphQL && !graphQLLoading\" class=\"text-xs text-base-content/50 py-6 text-center\">\n\
-                    <span x-text=\"graphQLRepo === 'all' ? 'No GraphQL response recorded yet. Click &quot;Fetch all live&quot; above to run the query across the estate.' : 'No GraphQL response recorded yet for this repo. Click &quot;Fetch live&quot; above to query GitHub.'\"></span>\n\
-                  </div>\n\
-                  <div x-show=\"graphQLLoading\" class=\"flex justify-center py-8\">\n\
-                    <span class=\"loading loading-dots loading-sm opacity-40\"></span>\n\
-                  </div>\n\
-                  <pre x-show=\"currentGraphQL && !graphQLLoading\"\n\
-                       class=\"bg-base-200/80 rounded-lg p-3 text-xs font-mono max-h-[30rem] overflow-y-auto overflow-x-auto text-base-content/80 select-all leading-relaxed\"\n\
-                       x-text=\"currentGraphQL?.raw ? JSON.stringify(currentGraphQL.raw, null, 2) : 'No raw response available'\"></pre>\n\
-                </div>\n\
-\n\
-\n\
-                <div x-show=\"graphQLTab === 'extracted'\" class=\"overflow-x-auto max-h-[30rem] overflow-y-auto border border-base-200 rounded-lg\">\n\
-                  <table class=\"table table-xs w-full\">\n\
-                    <thead>\n\
-                      <tr class=\"text-base-content/60 bg-base-200/60 border-b border-base-200\">\n\
-                        <th x-show=\"currentGraphQL?.isAll\">Repo</th>\n\
-                        <th>Branch</th>\n\
-                        <th>Committed</th>\n\
-                        <th>Headline</th>\n\
-                        <th>Session Trailer</th>\n\
-                      </tr>\n\
-                    </thead>\n\
-                    <tbody>\n\
-                      <template x-for=\"b in (currentGraphQL?.branches || [])\" :key=\"(b.repo || '') + '@' + b.name\">\n\
-                        <tr class=\"border-b border-base-200/40 hover:bg-base-200/30 font-mono text-xs\">\n\
-                          <td x-show=\"currentGraphQL?.isAll\" class=\"text-base-content/60 font-sans font-medium\" x-text=\"b.repo ? b.repo.split('/').pop() : ''\"></td>\n\
-                          <td class=\"font-semibold text-primary\" x-text=\"b.name\"></td>\n\
-                          <td class=\"whitespace-nowrap text-base-content/60\" x-text=\"b.ago || (stamp(b.committedDate) || b.date)\"></td>\n\
-                          <td class=\"truncate max-w-xs text-base-content/80 font-sans\" :data-title-tip=\"b.subject || b.headline\" x-text=\"b.subject || b.headline\"></td>\n\
-                          <td class=\"whitespace-nowrap\">\n\
-                            <template x-if=\"b.sessionUrl\">\n\
-                              <a :href=\"b.sessionUrl\" target=\"_blank\" rel=\"noopener\"\n\
-                                 class=\"badge badge-xs badge-primary badge-outline gap-1 font-mono hover:badge-primary\"\n\
-                                 :data-title-tip=\"b.sessionUrl\">\n\
-                                <i class=\"ph ph-arrow-square-out text-[10px]\"></i>\n\
-                                <span x-text=\"b.sessionUrl.split('/').pop().slice(0, 15) + '…'\"></span>\n\
-                              </a>\n\
-                            </template>\n\
-                            <template x-if=\"!b.sessionUrl\">\n\
-                              <span class=\"text-base-content/30 italic font-sans text-xs\">none</span>\n\
-                            </template>\n\
-                          </td>\n\
-                        </tr>\n\
-                      </template>\n\
-                    </tbody>\n\
-                  </table>\n\
-                </div>\n\
-\n\
-\n\
-                <div x-show=\"graphQLTab === 'query'\" class=\"space-y-2\">\n\
-                  <div x-show=\"currentGraphQL?.isAll\" class=\"text-xs text-base-content/60 italic\">\n\
-                    GitHub's GraphQL schema requires querying a single repository at a time. The query below is dispatched per repository:\n\
-                  </div>\n\
-                  <div>\n\
-                    <div class=\"text-xs font-semibold text-base-content/70 mb-1\">Query Document</div>\n\
-                    <pre class=\"bg-base-200/80 rounded-lg p-3 text-xs font-mono max-h-56 overflow-y-auto overflow-x-auto text-base-content/80 select-all leading-relaxed\"\n\
-                         x-text=\"currentGraphQL?.query || (window.GH?.queries?.branchesDatedSessions || 'query BranchesDatedSessions...')\"></pre>\n\
-                  </div>\n\
-                  <div>\n\
-                    <div class=\"text-xs font-semibold text-base-content/70 mb-1\">Variables</div>\n\
-                    <pre class=\"bg-base-200/80 rounded-lg p-3 text-xs font-mono max-h-32 overflow-y-auto overflow-x-auto text-base-content/80 select-all\"\n\
-                         x-text=\"currentGraphQL?.isAll ? JSON.stringify((currentGraphQL.repos || []).map(r => ({ owner: r.split('/')[0], name: r.split('/')[1] })), null, 2) : (currentGraphQL?.variables ? JSON.stringify(currentGraphQL.variables, null, 2) : '{}')\"></pre>\n\
-                  </div>\n\
-                </div>\n\
-\n\
-              </div>\n\
-            </div>\n\
-\n\
           </div>\n\
         </div>\n\
       `,\n\
@@ -66155,16 +65308,14 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
         window.ViewDeclarations?.declare?.('state', { model: {}\n\
 \n\
-\n\
-\n\
- \n\
  \n\
 \n\
  \n\
  \n\
- \n\
- \n\
 \n\
+ \n\
+ \n\
+ \n\
  \n\
 \n\
  \n\
@@ -66557,108 +65708,6 @@ document.addEventListener('alpine:init', function() {\n\
         }\n\
       },\n\
 \n\
-\n\
-      get allGraphQL() {\n\
-        const byRepo = (typeof window !== 'undefined' && window.__graphQLByRepo) || {};\n\
-        const repos = Object.keys(byRepo);\n\
-        const totalBranches = [];\n\
-        const totalSessions = {};\n\
-        let totalDuration = 0;\n\
-        const rawAll = {};\n\
-        let newestAt = null;\n\
-\n\
-        for (const r of repos) {\n\
-          const snap = byRepo[r];\n\
-          if (!snap) continue;\n\
-          if (snap.duration) totalDuration += snap.duration;\n\
-          if (snap.at && (!newestAt || snap.at > newestAt)) newestAt = snap.at;\n\
-          if (Array.isArray(snap.branches)) {\n\
-            for (const b of snap.branches) {\n\
-              totalBranches.push({\n\
-                ...b,\n\
-                repo: r,\n\
-                sessionUrl: snap.sessions?.[b.name] || b.sessionUrl,\n\
-              });\n\
-            }\n\
-          }\n\
-          if (snap.sessions) {\n\
-            for (const [k, v] of Object.entries(snap.sessions)) {\n\
-              totalSessions[`${r}@${k}`] = v;\n\
-            }\n\
-          }\n\
-          rawAll[r] = snap.raw || snap;\n\
-        }\n\
-\n\
-        totalBranches.sort((a, b) => {\n\
-          const ta = Date.parse(a.committedDate || a.date || 0) || 0;\n\
-          const tb = Date.parse(b.committedDate || b.date || 0) || 0;\n\
-          return tb - ta;\n\
-        });\n\
-\n\
-        return {\n\
-          isAll: true,\n\
-          repoCount: repos.length,\n\
-          repos,\n\
-          at: newestAt,\n\
-          duration: totalDuration,\n\
-          branches: totalBranches,\n\
-          branchesCount: totalBranches.length,\n\
-          sessions: totalSessions,\n\
-          sessionsCount: Object.keys(totalSessions).length,\n\
-          raw: rawAll,\n\
-          query: (typeof window !== 'undefined' && window.GH?.queries?.branchesDatedSessions) || 'query BranchesDatedSessions...',\n\
-        };\n\
-      },\n\
-      get currentGraphQL() {\n\
-        void this.graphQLLoading;\n\
-        if (this.graphQLRepo === 'all' || !this.graphQLRepo) {\n\
-          const all = this.allGraphQL;\n\
-          return (all && all.repoCount > 0) ? all : null;\n\
-        }\n\
-        const r = this.graphQLRepo;\n\
-        if (typeof window !== 'undefined') {\n\
-          return window.__graphQLByRepo?.[r] || null;\n\
-        }\n\
-        return null;\n\
-      },\n\
-      get graphQLReposList() {\n\
-        const set = new Set();\n\
-        if (window.__app?.estateRepos) {\n\
-          for (const r of window.__app.estateRepos) {\n\
-            const name = r?.repo || (typeof r === 'string' ? r : '');\n\
-            if (name && name.includes('/')) set.add(name);\n\
-          }\n\
-        }\n\
-        if (window.__app?.estateConfigs) {\n\
-          for (const k of Object.keys(window.__app.estateConfigs)) {\n\
-            if (k && k.includes('/')) set.add(k);\n\
-          }\n\
-        }\n\
-        const reg = REGISTRY();\n\
-        if (reg && reg.includes('/')) set.add(reg);\n\
-        set.add('mehrlander/web-tools');\n\
-        if (typeof window !== 'undefined' && window.__graphQLByRepo) {\n\
-          for (const r of Object.keys(window.__graphQLByRepo)) {\n\
-            if (r && r.includes('/')) set.add(r);\n\
-          }\n\
-        }\n\
-        return ['all', ...set];\n\
-      },\n\
-      async fetchActivityGraphQL(repo, force = false) {\n\
-        const target = repo || this.graphQLRepo || 'all';\n\
-        this.graphQLRepo = target;\n\
-        this.graphQLErr = !this.authed() ? 'Signed out: Please set a GitHub token in the account control to query GraphQL.' : '';\n\
-        if (this.graphQLErr) return;\n\
-        const repos = (target === 'all' ? this.graphQLReposList.slice(1) : [target]).filter(r => force || !window.__graphQLByRepo?.[r]);\n\
-        this.graphQLLoading = true;\n\
-        const { unread } = await window.GH.job('State: discovery', 'tap', () => window.GH.readEach(repos,\n\
-          (repo) => new window.GH({ token: window.TOKEN, repo }).branchesDatedSessions(25, 25, 8), { where: WHERE, what: 'branches of' }));\n\
-        this.graphQLErr = window.GH.leftOut(unread, 'repo')?.tip || '';\n\
-        this.graphQLLoading = false;\n\
-      },\n\
-      copyGraphQLText(text) {\n\
-        if (text) return this.copy(typeof text === 'string' ? text : JSON.stringify(text, null, 2), 'graphQLCopied');\n\
-      },\n\
 \n\
  \n\
       SPANS,\n\
@@ -88640,7 +87689,6 @@ return (async () => {\n\
   const CAP = 20;\n\
 \n\
  \n\
- \n\
 \n\
  \n\
 \n\
@@ -89487,7 +88535,6 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
 (() => {\n\
  \n\
@@ -89549,10 +88596,8 @@ return (async () => {\n\
     return Math.ceil(PAD * 2 + f.title.length * T * LEAD + (f.sub.length + f.lines.length) * S * LEAD);\n\
   };\n\
 \n\
- \n\
- \n\
   const box = (node, x, y, w, o = {}) => {\n\
-    const f = faces(node, w), h = Math.max(boxHeight(node, w), o.h || 0), tone = TONES[node.tone] || TONES.neutral;\n\
+    const f = faces(node, w), h = boxHeight(node, w), tone = TONES[node.tone] || TONES.neutral;\n\
     let ty = y + PAD + T, out = '';\n\
     for (const l of f.title) { out += `<text x=\"${x + PAD}\" y=\"${ty}\" font-size=\"${T}\" font-weight=\"600\" class=\"${tone.title}\">${esc(l)}</text>`; ty += T * LEAD; }\n\
     ty += S - T;\n\
@@ -89732,16 +88777,8 @@ return (async () => {\n\
  \n\
  \n\
  \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
   const flow = (nodes, edges, opts = {}) => {\n\
     const o = { width: 1200, gap: 12, colGap: 44, indent: 20, pad: 4, columns: true, sel: '', ...opts };\n\
-    if (Array.isArray(o.bands) && o.bands.length) return banded(nodes, edges, o);\n\
     const byKey = new Map(nodes.map(n => [n.key, n]));\n\
     const live = edges.filter(e => byKey.has(e.from) && byKey.has(e.to) && e.from !== e.to);\n\
     const { cols } = layers(nodes, live);\n\
@@ -89813,101 +88850,6 @@ return (async () => {\n\
       h = y - o.gap + o.pad;\n\
     }\n\
     return { svg, w: o.width, h: Math.ceil(h) };\n\
-  };\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-  const BAND_WASH = 'fill-[color-mix(in_oklab,var(--color-base-content)_4%,transparent)]';\n\
-  const BAND_TITLE = 'fill-[var(--color-base-content)]';\n\
-  const BAND_NOTE = 'fill-[color-mix(in_oklab,var(--color-base-content)_60%,transparent)]';\n\
-  const banded = (nodes, edges, o) => {\n\
-    const byKey = new Map(nodes.map(n => [n.key, n]));\n\
-    const host = n => n.within && byKey.has(n.within) && n.within !== n.key ? host(byKey.get(n.within)) : n;\n\
-    const top = nodes.filter(n => host(n) === n);\n\
-    const inner = new Map(top.map(n => [n.key, nodes.filter(m => m !== n && host(m) === n)]));\n\
- \n\
-    const seen = new Set(), live = [];\n\
-    for (const e of edges) {\n\
-      if (!byKey.has(e.from) || !byKey.has(e.to)) continue;\n\
-      const from = host(byKey.get(e.from)).key, to = host(byKey.get(e.to)).key, k = from + '>' + to;\n\
-      if (from === to || seen.has(k)) continue;\n\
-      seen.add(k); live.push({ ...e, from, to });\n\
-    }\n\
-    const bands = o.bands.map(b => ({ key: b.key, label: b.label || b.key, note: b.note || '' }));\n\
-    if (top.some(n => !bands.some(b => b.key === n.band))) bands.push({ key: undefined, label: 'Other', note: '' });\n\
-    const bandOf = n => { const i = bands.findIndex(b => b.key === n.band); return i < 0 ? bands.length - 1 : i; };\n\
-    const { cols } = layers(top, live), colOf = new Map();\n\
-    cols.forEach((c, i) => c.forEach(n => colOf.set(n.key, i)));\n\
-    const rowGap = 8, cellPad = 10;\n\
- \n\
-    const cellH = (n, w) => boxHeight(n, w) + inner.get(n.key).reduce((s, m) => s + boxHeight(m, w - 2 * PAD) + PAD, 0);\n\
-    const cell = (n, x, y, w, extra = []) => {\n\
-      const own = { ...n, lines: [...(n.lines || []), ...extra] }, h = cellH(own, w);\n\
-      let svg = box(own, x, y, w, { ...o, h }).svg, iy = y + boxHeight(own, w);\n\
-      for (const m of inner.get(n.key)) { svg += box(m, x + PAD, iy, w - 2 * PAD, o).svg; iy += boxHeight(m, w - 2 * PAD) + PAD; }\n\
-      return { svg, h };\n\
-    };\n\
-    const label = (b, x, y, w) => {\n\
-      let svg = '', ty = y + T;\n\
-      for (const l of wrap(b.label, w, 13)) { svg += `<text x=\"${x}\" y=\"${ty}\" font-size=\"13\" font-weight=\"700\" class=\"${BAND_TITLE}\">${esc(l)}</text>`; ty += 13 * LEAD; }\n\
-      ty += S - T + 2;\n\
-      for (const l of b.note ? wrap(b.note, w, S) : []) { svg += `<text x=\"${x}\" y=\"${ty}\" font-size=\"${S}\" class=\"${BAND_NOTE}\">${esc(l)}</text>`; ty += S * LEAD; }\n\
-      return { svg, h: ty - y - S * LEAD + 6 };\n\
-    };\n\
-    const inner_w = o.width - 2 * o.pad;\n\
-    let svg = '', y = o.pad;\n\
-    if (o.columns) {\n\
-      const gutter = Math.round(Math.min(160, Math.max(96, inner_w * 0.13))), n = Math.max(1, cols.length);\n\
-      const cw = (inner_w - gutter - o.colGap * (n - 1)) / n, x0 = o.pad + gutter, pos = new Map();\n\
-      bands.forEach((b, bi) => {\n\
-        const members = top.filter(m => bandOf(m) === bi);\n\
-        if (!members.length) return;\n\
-        const lab = label(b, o.pad + 8, y + cellPad, gutter - 16);\n\
-        let body = '', rowH = lab.h;\n\
-        for (let c = 0; c < n; c++) {\n\
-          let cy = y + cellPad;\n\
-          for (const m of cols[c].filter(k => bandOf(k) === bi)) {\n\
-            const x = x0 + c * (cw + o.colGap), d = cell(m, x, cy, cw);\n\
-            body += d.svg; pos.set(m.key, { x, y: cy, h: d.h, col: c }); cy += d.h + o.gap;\n\
-          }\n\
-          rowH = Math.max(rowH, cy - o.gap - y - cellPad);\n\
-        }\n\
-        const h = rowH + 2 * cellPad;\n\
-        svg += `<rect x=\"${o.pad}\" y=\"${y}\" width=\"${inner_w}\" height=\"${h}\" rx=\"8\" class=\"${bi % 2 ? 'fill-transparent' : BAND_WASH}\"/>` + lab.svg + body;\n\
-        y += h + rowGap;\n\
-      });\n\
-      const sources = cols.map(col => col.filter(m => live.some(e => e.from === m.key)));\n\
-      for (const e of live) {\n\
-        const a = pos.get(e.from), b = pos.get(e.to), list = sources[a.col];\n\
-        const y1 = a.y + Math.min(a.h / 2, 16), y2 = b.y + Math.min(b.h / 2, 16), x1 = a.x + cw;\n\
-        if (b.col > a.col) {\n\
-          const gx = x1 + o.colGap * (list.findIndex(m => m.key === e.from) + 1) / (list.length + 1);\n\
-          const cx = b.col - a.col > 1 ? b.x - o.colGap / 2 : gx;\n\
-          svg += edge(`M${x1} ${y1}H${cx}V${y2}H${b.x - 1}`, e, head(b.x, y2, 1));\n\
-        } else {\n\
-          const rx = x1 + o.colGap / 3;\n\
-          svg += edge(`M${x1} ${y1}H${rx}V${y2}H${b.x + cw + 1}`, e, head(b.x + cw, y2, -1));\n\
-        }\n\
-      }\n\
-      y -= rowGap;\n\
-    } else {\n\
-      bands.forEach((b, bi) => {\n\
-        const members = cols.flat().filter(m => bandOf(m) === bi);\n\
-        if (!members.length) return;\n\
-        const lab = label(b, o.pad + 2, y, inner_w - 4);\n\
-        svg += lab.svg; y += lab.h + 4;\n\
-        for (const m of members) {\n\
-          const from = live.filter(e => e.to === m.key).map(e => byKey.get(e.from).title + (e.dashed ? ' (unconfirmed)' : ''));\n\
-          const d = cell(m, o.pad, y, inner_w, from.length ? ['From ' + from.join(', ')] : []);\n\
-          svg += d.svg; y += d.h + o.gap;\n\
-        }\n\
-        y += 10;\n\
-      });\n\
-      y -= o.gap + 10;\n\
-    }\n\
-    return { svg, w: o.width, h: Math.ceil(y + o.pad) };\n\
   };\n\
 \n\
  \n\
@@ -91255,11 +90197,6 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
-\n\
  \n\
  \n\
  \n\
@@ -91268,14 +90205,12 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
  \n\
  \n\
 \n\
  \n\
 (() => {\n\
   const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';\n\
-  const W14 = 'http://schemas.microsoft.com/office/word/2010/wordml';\n\
 \n\
   const loadZip = async () => window.JSZip ?? (await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm')).default;\n\
 \n\
@@ -91295,7 +90230,6 @@ return (async () => {\n\
   const kidsNamed = (node, name) => [...(node?.children || [])].filter(c => tag(c) === name);\n\
   const kidNamed = (node, name) => kidsNamed(node, name)[0];\n\
   const attrW = (node, name) => node?.getAttributeNS?.(W, name) ?? node?.getAttribute?.('w:' + name) ?? null;\n\
-  const attrW14 = (node, name) => node?.getAttributeNS?.(W14, name) ?? node?.getAttribute?.('w14:' + name) ?? null;\n\
   const byNs = (root, name) => [...root.getElementsByTagNameNS(W, name)];\n\
 \n\
  \n\
@@ -91303,63 +90237,6 @@ return (async () => {\n\
   const NUMBERING_PART = 'word/numbering.xml';\n\
 \n\
  \n\
- \n\
-  const textOf = (node) => {\n\
-    let s = '';\n\
-    const walk = (n) => {\n\
-      for (const c of n.children || []) {\n\
-        const t = tag(c);\n\
-        if (t === 't') s += c.textContent;\n\
-        else if (t === 'tab') s += '\\t';\n\
-        else if (t === 'br' || t === 'cr') s += '\\n';\n\
-        else walk(c);\n\
-      }\n\
-    };\n\
-    walk(node);\n\
-    return s;\n\
-  };\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-  const CONTROL_KINDS = ['checkbox', 'dropDownList', 'comboBox', 'date', 'picture',\n\
-                         'docPartList', 'docPartObj', 'group', 'repeatingSection',\n\
-                         'repeatingSectionItem', 'citation', 'bibliography', 'equation', 'text'];\n\
-  function controlKind(sdtPr) {\n\
-    if (!sdtPr) return 'richText';\n\
-    const present = [...sdtPr.children].map(tag);\n\
-    return CONTROL_KINDS.find(k => present.includes(k)) || 'richText';\n\
-  }\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-  function listControls(doc) {\n\
-    return byNs(doc, 'sdt').map(sdt => {\n\
-      const pr = kidNamed(sdt, 'sdtPr');\n\
-      const content = kidNamed(sdt, 'sdtContent');\n\
-      const kind = controlKind(pr);\n\
-      const parent = tag(sdt.parentNode);\n\
-      const wraps = content ? [...content.children].map(tag) : [];\n\
-      const level = wraps.includes('tr') ? 'row'\n\
-                  : (wraps.includes('tc') || parent === 'tc') ? 'cell'\n\
-                  : (wraps.includes('p') || wraps.includes('tbl')) ? 'block' : 'run';\n\
-      const box = kind === 'checkbox' ? kidNamed(pr, 'checkbox') : null;\n\
-      const checked = box ? attrW14(kidNamed(box, 'checked'), 'val') : null;\n\
-      return {\n\
-        kind, level, parent,\n\
-        alias: attrW(kidNamed(pr, 'alias'), 'val') || null,\n\
-        tag: attrW(kidNamed(pr, 'tag'), 'val') || null,\n\
-        placeholder: !!kidNamed(pr, 'showingPlcHdr'),\n\
-        checked: box ? (checked === '1' || checked === 'true') : null,\n\
-        text: content ? textOf(content) : '',\n\
-      };\n\
-    });\n\
-  }\n\
 \n\
  \n\
  \n\
@@ -91600,39 +90477,17 @@ return (async () => {\n\
 \n\
  \n\
 \n\
-\n\
- \n\
-  function survey(doc) {\n\
-    const paras = byNs(doc, 'p');\n\
-    const headings = [];\n\
-    for (const p of paras) {\n\
-      const style = attrW(kidNamed(kidNamed(p, 'pPr'), 'pStyle'), 'val') || '';\n\
-      if (!/^(Heading\\d|Title|Subtitle)$/i.test(style)) continue;\n\
-      const text = textOf(p).trim();\n\
-      if (!text) continue;\n\
-      headings.push({ id: attrW14(p, 'paraId') || null, style, text });\n\
-    }\n\
-    return {\n\
-      paragraphs: paras.length,\n\
-      tables: byNs(doc, 'tbl').length,\n\
-      headings,\n\
-      controls: listControls(doc),\n\
-    };\n\
-  }\n\
-\n\
- \n\
-\n\
  \n\
 \n\
 \n\
- \n\
 \n\
+ \n\
 \n\
   function normalize(parts) {\n\
     const entries = Array.isArray(parts) ? parts : Object.entries(parts || {});\n\
     const settingsXml = entries.find(([path]) => path === SETTINGS_PART)?.[1] ?? null;\n\
     const changed = {};\n\
-    const report = { controls: 0, bullets: 0, breaks: 0, headerRefs: 0, simpleFields: 0, fields: 0, byPart: {}, skipped: [], survey: null };\n\
+    const report = { controls: 0, bullets: 0, breaks: 0, headerRefs: 0, simpleFields: 0, fields: 0, form: 0, byPart: {}, skipped: [] };\n\
     for (const [path, xml] of entries) {\n\
       const isContent = CONTENT_PART.test(path);\n\
       if (!isContent && path !== NUMBERING_PART) continue;\n\
@@ -91644,7 +90499,7 @@ return (async () => {\n\
         report.skipped.push(path);\n\
         continue;\n\
       }\n\
-      if (path === 'word/document.xml') report.survey = survey(doc);\n\
+      if (path === 'word/document.xml') report.form = byNs(doc, 'sdt').length;\n\
       let n = isContent ? unwrapControls(doc) : mapBullets(doc);\n\
       if (isContent) report.controls += n; else report.bullets += n;\n\
       if (isContent) {\n\
@@ -91687,7 +90542,7 @@ return (async () => {\n\
   }\n\
 \n\
   window.docxKit = {\n\
-    normalize, prepare, survey, listControls, unwrapControls, mapBullets, markPageBreaks, fixHeaderRefs,\n\
+    normalize, prepare, unwrapControls, mapBullets, markPageBreaks, fixHeaderRefs,\n\
     expandSimpleFields, markPageFields, BULLET_GLYPHS, CONTENT_PART, PAGE_FIELD, NUMPAGES_FIELD,\n\
   };\n\
 })();\n\
@@ -96028,7 +94883,6 @@ window.EstateDecks = {\n\
             const live = () => v.items.sessions?.rows === rows, active = () => v.items.sessions.i === i;\n\
             return {\n\
               id: r.id, day: r.day, repo: store,\n\
-              compact: !!v.items.sessions?.compact,\n\
 \n\
 \n\
 \n\
@@ -103003,7 +101857,6 @@ window.FabDrawer = {\n\
 ",
   "lib/kits/fab-drop.js": " \n\
  \n\
-\n\
  \n\
  \n\
 \n\
@@ -103012,23 +101865,9 @@ window.FabDrawer = {\n\
 \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-const framesUnder = (win, out = []) => {\n\
-  try {\n\
-    for (let i = 0; i < win.frames.length; i++) { const f = win.frames[i]; out.push(f); framesUnder(f, out); }\n\
-  } catch (e) {}\n\
-  return out;\n\
-};\n\
- \n\
- \n\
-const DROP_SOURCES = new Map();\n\
 \n\
 window.FabDrop = {\n\
   seats: () => ({ ears: `\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -103136,7 +101975,6 @@ window.FabDrop = {\n\
   },\n\
   left() { this.receptionUnwire(); },\n\
   members() {\n\
-    const { DROP_BUTTONS_ASK, DROP_BUTTONS, DROP_BUTTON, cleanDropButtons, dropButtonsIn } = window.FabDropButtons;\n\
     const radialOffset = window.FabRing.radialOffset;\n\
     return {\n\
       _floorRiseT: 0, _floorCaught: false,\n\
@@ -103171,26 +102009,13 @@ window.FabDrop = {\n\
       },\n\
 \n\
 \n\
-\n\
  \n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
-      DROP_R: 104, DROP_HALF: 40, DROP_STEP: 56, DROP_CHORD: 96,\n\
-      get dropSpread() {\n\
-        const n = 2 + this.dropExtras.length;\n\
-        const step = Math.min(this.DROP_STEP, this.dropCentred ? 360 / n : 90 / (n - 1));\n\
-        return { step, r: Math.max(this.DROP_R, Math.ceil(this.DROP_CHORD / 2 / Math.sin(step * Math.PI / 360))) };\n\
-      },\n\
+      DROP_R: 104, DROP_HALF: 40, DROP_STEP: 56,\n\
 \n\
  \n\
       dropDir: { x: -1, y: -1 },\n\
-\n\
-\n\
-      dropExtras: [],\n\
 \n\
 \n\
 \n\
@@ -103233,11 +102058,9 @@ window.FabDrop = {\n\
         const ears = [\n\
           { key: 'go', label: 'Go', title: 'Go: a Web Tools link opens in the app, any other link stages', icon: 'ph-arrow-square-in' },\n\
           { key: 'open', label: 'Open', title: 'Open: leave the app for the link itself', icon: 'ph-arrow-square-out' },\n\
-          ...this.dropExtras.map(b => ({ key: 'page:' + b.id, label: b.label, title: b.label, icon: b.icon })),\n\
         ];\n\
-        const { step, r } = this.dropSpread;\n\
         return ears.map((g, i) => {\n\
-          const at = radialOffset(axis + (i - (ears.length - 1) / 2) * step, r);\n\
+          const at = radialOffset(axis + (i - (ears.length - 1) / 2) * this.DROP_STEP, this.DROP_R);\n\
  \n\
  \n\
 \n\
@@ -103256,32 +102079,11 @@ window.FabDrop = {\n\
 \n\
 \n\
       get dropBackdropStyle() {\n\
-        const r = this.dropSpread.r + this.DROP_HALF * 1.1 + 12, k = this.dropKeep;\n\
+        const r = this.DROP_R + this.DROP_HALF * 1.1 + 12, k = this.dropKeep;\n\
         const at = (v) => Math.max(0, Math.round(v)) + 'px';\n\
         return { left: -r + 'px', top: -r + 'px', width: 2 * r + 'px', height: 2 * r + 'px',\n\
           clipPath: `inset(${at(r + k.t)} ${at(r - k.r)} ${at(r - k.b)} ${at(r + k.l)})` };\n\
       },\n\
- \n\
-\n\
- \n\
- \n\
-      _askDropButtons() {\n\
-        DROP_SOURCES.clear();\n\
-        this.dropExtras = [];\n\
-        this._addDropButtons(dropButtonsIn(window), { win: window, origin: '' });\n\
-        for (const f of framesUnder(window)) try { f.postMessage({ type: DROP_BUTTONS_ASK }, '*'); } catch (e) {}\n\
-      },\n\
-      _addDropButtons(list, src) {\n\
-        const add = cleanDropButtons(list).filter(b => !DROP_SOURCES.has(b.id)).slice(0, Math.max(0, 4 - this.dropExtras.length));\n\
-        add.forEach(b => DROP_SOURCES.set(b.id, src));\n\
-        if (add.length) this.dropExtras = [...this.dropExtras, ...add];\n\
-      },\n\
-      _dropButtonsHeard(e) {\n\
-        const d = e.data;\n\
-        if (!this.linkDrop || !d || d.type !== DROP_BUTTONS || !e.source) return;\n\
-        if (!framesUnder(window).includes(e.source)) return;\n\
-        this._addDropButtons(d.buttons, { win: e.source, origin: e.origin });\n\
-      },\n\
 \n\
  \n\
 \n\
@@ -103293,7 +102095,6 @@ window.FabDrop = {\n\
 \n\
 \n\
 \n\
- \n\
  \n\
  \n\
 \n\
@@ -103307,7 +102108,7 @@ window.FabDrop = {\n\
         const r = { kind: 'other', repo: '', ref: '', path: '', pr: '', opens: 'the Stage', ...(reading || {}) };\n\
         const pending = !!lookup && typeof lookup.then === 'function';\n\
         const refPending = !!referent && typeof referent.then === 'function';\n\
-        this.dropCard = { uri: String(uri), text: String(text), reading: r, buttons: this.dropExtras.map(b => ({ ...b })),\n\
+        this.dropCard = { uri: String(uri), text: String(text), reading: r,\n\
           lookup: pending ? { state: 'pending' } : (lookup || { state: 'none' }),\n\
           ref: (!refPending && referent) || this.dropSketch(String(uri || text), r), refPending, imgFailed: false };\n\
         const card = this.dropCard;\n\
@@ -103431,26 +102232,10 @@ window.FabDrop = {\n\
         const card = this.dropCard;\n\
         if (!card) return;\n\
         this.dropCardClose();\n\
-        if (how.startsWith('page:')) {\n\
-          if (!this.deliverDrop(how.slice(5), card)) Alpine.store('toast')?.('warning', 'That page is no longer listening for drops', 'alert-warning', 4000);\n\
-          return;\n\
-        }\n\
         if (typeof window.__app?.takeDropped === 'function') await window.__app.takeDropped(card, how);\n\
         else await this.takeLinkDrop(card, how);\n\
       },\n\
       dropCardClose() { this.dropCard = null; },\n\
- \n\
-\n\
-      deliverDrop(id, drop = {}) {\n\
-        const src = DROP_SOURCES.get(id);\n\
-        if (!src) return false;\n\
-        const detail = { id, uri: String(drop.uri || ''), text: String(drop.text || '') };\n\
-        try {\n\
-          if (src.win === window) window.dispatchEvent(new CustomEvent(DROP_BUTTON, { detail }));\n\
-          else src.win.postMessage({ type: DROP_BUTTON, ...detail }, src.origin && src.origin !== 'null' ? src.origin : '*');\n\
-          return true;\n\
-        } catch (e) { return false; }\n\
-      },\n\
  \n\
  \n\
  \n\
@@ -103520,10 +102305,6 @@ window.FabDrop = {\n\
  \n\
       async takeLinkDrop({ uri = '', text = '' } = {}, how = 'go') {\n\
         const toast = Alpine.store('toast');\n\
-        if (how.startsWith('page:')) {\n\
-          if (!this.deliverDrop(how.slice(5), { uri, text })) toast?.('warning', 'That page is no longer listening for drops', 'alert-warning', 4000);\n\
-          return;\n\
-        }\n\
         const link = uri || text;\n\
         if (!link) return;\n\
         if (how === 'open') {\n\
@@ -106615,7 +105396,7 @@ window.FabLinks = {\n\
         const p = this.recentPlans[r.key];\n\
         if (!p) return app ? { mark: 'app', name: 'Web Tools', icon: 'ph-toolbox', stays: true } : { mark: 'here', name: 'Here', icon: 'ph-browser', stays: true };\n\
         if (p.open === 'route') return this._destOfRoute(p.route);\n\
-        if (p.open === 'file' || p.open === 'docs') return { mark: 'app', name: 'Web Tools', icon: 'ph-toolbox', stays: true };\n\
+        if (p.open === 'file') return { mark: 'app', name: 'Web Tools', icon: 'ph-toolbox', stays: true };\n\
         if (p.open === 'leave') return this._destOfRoute({ kind: 'app', here: false, href: p.href });\n\
         if (p.open === 'none') return { mark: 'none', name: 'Nowhere', icon: 'ph-prohibit', stays: false };\n\
         return p.stays ? { mark: 'here', name: 'Here', icon: 'ph-browser', stays: true } : off;\n\
@@ -106735,80 +105516,12 @@ window.FabLinks = {\n\
         if (!app || !rel) return null;\n\
         try { return app.linkRoute(this._hubLink(rel), 'drop'); } catch (e) { return null; }\n\
       },\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-      _docsIdx: null,\n\
-      _docsIdxAt: 0,\n\
-      isMarkdown(path) { return /\\.(md|markdown)$/i.test(path || ''); },\n\
-      async _docsRouteLoad(token, force) {\n\
-        if (!force && this._docsIdx && Date.now() - this._docsIdxAt < 300000) return this._docsIdx;\n\
-        const HUB = this.HUB, held = new Map(), listed = new Set();\n\
-        let hubRead = false;\n\
-        try {\n\
-          if (!window.DocReleases) await this._selfLoad('kits/doc-releases.js', () => !!window.DocReleases);\n\
-          for (const c of await window.DocReleases.list({ token })) {\n\
-            if (!c || !c.open || c.kind !== 'documentation') continue;\n\
-            const a = window.RepoAddress?.parse(c.file);\n\
-            const k = a && a.repo + ':' + a.path.split('#')[0];\n\
-            if (k && !held.has(k)) held.set(k, c.id);\n\
-          }\n\
-        } catch (e) {   }\n\
-        try {\n\
-          if (!window.Csv) await this._selfLoad('kits/csv.js', () => !!window.Csv);\n\
-          const text = (await new window.GH({ repo: HUB, token, ref: 'main' }).get('docs/docs.csv')).text;\n\
-          for (const r of window.Csv.rows(text)) if (r.path) listed.add(HUB + ':' + r.path);\n\
-          hubRead = true;\n\
-        } catch (e) {}\n\
-        try {\n\
-          const reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
-          const j = JSON.parse((await reg.get('state/docs.json')).text);\n\
-          for (const [repo, e] of Object.entries(j.repos || {})) {\n\
-            if (repo === HUB && hubRead) continue;\n\
-            for (const [dir, files] of Object.entries((e && e.dirs) || {})) {\n\
-              if (!files || typeof files !== 'object' || Array.isArray(files)) continue;\n\
-              for (const name of Object.keys(files)) listed.add(repo + ':' + (dir ? dir + '/' + name : name));\n\
-            }\n\
-          }\n\
-        } catch (e) {}\n\
-        this._docsIdx = { held, listed };\n\
-        this._docsIdxAt = Date.now();\n\
-        return this._docsIdx;\n\
-      },\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-      _docsItemOf(repo, path, onMain = true) {\n\
-        const x = this._docsIdx;\n\
-        if (!x || !repo || !path) return null;\n\
-        const k = repo + ':' + path;\n\
-        if (!this.isMarkdown(path) && !x.listed.has(k)) return null;\n\
-        if (x.held.has(k)) return { item: x.held.get(k), held: true };\n\
-        if (onMain && x.listed.has(k)) return { item: 'doc:' + k, held: false };\n\
-        return null;\n\
-      },\n\
  \n\
 \n\
  \n\
       async _planOf(r) {\n\
         const t = await this.recentTarget(r);\n\
         const app = this._appRouter();\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-        const doc = app && this._docsItemOf(r.repo, r.path, r.branch === 'main');\n\
-        if (doc) return { stays: true, t, open: 'docs', item: doc.item, held: doc.held,\n\
-                          where: doc.held ? \"Activity's Props, main's text with the held edits\" : 'the Docs view, read only' };\n\
         if (!t) return { stays: false, t: null, open: 'none', where: 'nowhere: no renderer takes this file' };\n\
 \n\
         const home = floorHomeOf(r.path);\n\
@@ -106870,18 +105583,6 @@ window.FabLinks = {\n\
           return;\n\
         }\n\
         if (app && plan.open === 'route') { await app.openLinkRoute(plan.route); return; }\n\
-\n\
- \n\
- \n\
-        if (app && plan.open === 'docs') {\n\
-          const q = new URLSearchParams({ view: plan.held ? 'props' : 'docs', item: plan.item });\n\
-          const use = new URLSearchParams(location.search).get('use');\n\
-          if (use) q.set('use', use);\n\
-          app.floorParams?.(q);\n\
-          history.pushState(null, '', location.pathname + '?' + q.toString().replace(/%2F/gi, '/').replace(/%3A/gi, ':'));\n\
-          app.restoreFromUrl();\n\
-          return;\n\
-        }\n\
         if (plan.open === 'leave') { location.assign(app ? this._floorCarry(plan.href, r) : plan.href); return; }\n\
         this.goTarget(t);\n\
       },\n\
@@ -106944,7 +105645,6 @@ window.FabLinks = {\n\
 \n\
 \n\
 \n\
-\n\
  \n\
 \n\
  \n\
@@ -106962,7 +105662,6 @@ window.FabLinks = {\n\
 \n\
 \n\
  \n\
-\n\
  \n\
  \n\
 \n\
@@ -107061,7 +105760,7 @@ const PAGES_BODY = `\n\
                       :data-fab-stays=\"r.to?.stays ? 'yes' : 'no'\">\n\
                 <span class=\"flex items-center gap-2 min-w-0 w-full\" :class=\"r.seen ? 'opacity-60' : ''\">\n\
                   <span class=\"min-w-0 flex-1 truncate text-sm text-base-content/90\" data-fab-page-headline\n\
-                        :data-fab-page-line=\"r.summary ? 'summary' : r.headline ? 'headline' : 'title'\" x-text=\"pageLabel(r)\"></span>\n\
+                        :data-fab-page-line=\"r.summary ? 'summary' : 'title'\" x-text=\"pageLabel(r)\"></span>\n\
                   <i x-show=\"!r.to?.stays\" class=\"ph ph-arrow-up-right text-sm shrink-0\" data-fab-recent-leaves></i>\n\
                   <i x-show=\"r.walk &amp;&amp; !walkShapeOf(r)?.stops?.length\" class=\"ph ph-footprints text-sm shrink-0 text-primary\" data-fab-page-walk=\"yes\"\n\
                      aria-label=\"Opens its walkthrough\" :data-title-tip=\"'Opens its walkthrough' + (walkWords(r) ? ': ' + walkWords(r) : '')\"></i>\n\
@@ -107315,12 +106014,7 @@ window.FabNew = {\n\
         const repos = this._recentRepos, files = this._recentFiles, seen = this._recentSeenAt, landed = this.landedNow.rows;\n\
         const R = window.RecentRenders;\n\
         if (!R || !R.changes) return { rows: [], noKit: true };\n\
-        const cite = this.newsCite;\n\
-        const merged = landed.map(m => {\n\
-          const h = cite.get(m.pr);\n\
-          return { ...m, line: h ? String(h.line || '').replace(/`/g, '') : '', hkey: h ? h.key : '' };\n\
-        });\n\
-        const out = R.changes(repos || {}, { files, seen, merged, renderable: true, session: this.pagesSession });\n\
+        const out = R.changes(repos || {}, { files, seen, merged: landed, renderable: true, session: this.pagesSession });\n\
         const tones = this.repoTones;\n\
         for (const r of out.rows) for (const t of r.items) if (t.kind === 'app' && !t.tone && tones[t.repo]) t.tone = tones[t.repo];\n\
         return out;\n\
@@ -107365,7 +106059,7 @@ window.FabNew = {\n\
       },\n\
 \n\
 \n\
-\n\
+ \n\
       async loadPages(force) {\n\
         const news = this.loadNews(force);\n\
         await this.loadRecent(force);\n\
@@ -107498,8 +106192,8 @@ window.FabNew = {\n\
 \n\
       pageLabel(r) {\n\
 \n\
- \n\
-        if (r.kind === 'change') return r.summary || r.headline || r.title || this.pagePr(r);\n\
+\n\
+        if (r.kind === 'change') return r.summary || r.title || this.pagePr(r);\n\
         if (r.kind === 'view') return r.label || '';\n\
         const hub = r.repo === this.HUB;\n\
         const title = hub ? (this._hubTitles || {})[r.path] : (this.repoTitles[r.repo] || {})[r.path];\n\
@@ -107521,33 +106215,21 @@ window.FabNew = {\n\
         const keep = Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, 200);\n\
         try { localStorage.setItem('wt:recentSeen', JSON.stringify(Object.fromEntries(keep))); } catch (e) {}\n\
       },\n\
-\n\
-\n\
  \n\
-\n\
-\n\
-\n\
-      newsList: [], newsReviewed: {}, newsLoading: false, newsError: '', newsAt: 0, newsKind: '', newsBusy: false, _newsStore: null,\n\
+ \n\
+ \n\
+      newsReviewed: {}, newsLoading: false, newsError: '', newsAt: 0, newsKind: '', newsBusy: false, _newsStore: null,\n\
       async loadNews(force) {\n\
         if (!this._savedToken() && !this._newsStore) await this._reviewsRead({}).catch(e => window.__note?.(e, { where: 'kits/fab-new.js', why: 'No row is marked reviewed' }));\n\
-        return this._readList(this, 'news', { what: 'the headlines', force,\n\
-          unsigned: 'Save a GitHub token to read what is new: the headlines are in a private repository.' }, async (token) => {\n\
+        return this._readList(this, 'news', { what: 'the review marks', force, unsigned: 'Save a GitHub token to read what is new.' }, async (token) => {\n\
           const gh = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
-          const [list] = await Promise.all([this._need('kits/headlines.js', 'Headlines').then(H => H.load({ gh, weeks: 2 })), this._reviewsRead({ gh })]);\n\
-          this.newsList = list;\n\
+          await this._reviewsRead({ gh });\n\
         });\n\
       },\n\
       async _reviewsRead(where) {\n\
         this._newsStore = (await this._need('kits/new-material.js', 'NewMaterial')).reviews(where);\n\
         this.newsKind = this._newsStore.kind;\n\
         this.newsReviewed = await this._newsStore.load() || {};\n\
-      },\n\
-\n\
-      get newsCite() {\n\
-        const cite = new Map();\n\
-        for (const h of [...this.newsList].sort((a, b) => String(b.date).localeCompare(String(a.date))))\n\
-          for (const pr of h.prs || []) if (!cite.has(pr)) cite.set(pr, h);\n\
-        return cite;\n\
       },\n\
  \n\
  \n\
@@ -107681,7 +106363,6 @@ window.FabNew = {\n\
 \n\
  \n\
  \n\
- \n\
 \n\
 \n\
       pageReviewKey(r) { return 'change ' + r.id + ' ' + (r.at || ''); },\n\
@@ -107692,9 +106373,8 @@ window.FabNew = {\n\
       },\n\
  \n\
       get pagesUnreviewed() { return this.pageRows.filter(r => !this.pageReviewed(r)); },\n\
-\n\
       pagesReview(rows) {\n\
-        const keys = rows.flatMap(r => [this.pageReviewKey(r), ...(r.hkey && !this.newsReviewed[r.hkey] ? [r.hkey] : [])]);\n\
+        const keys = rows.map(r => this.pageReviewKey(r));\n\
         return this.newsAck(keys.map(key => ({ key })));\n\
       },\n\
  \n\
@@ -110822,7 +109502,6 @@ window.FabRefs = {\n\
 \n\
 \n\
 \n\
-\n\
  \n\
 \n\
  \n\
@@ -111004,7 +109683,7 @@ window.FabRing = {\n\
  \n\
  \n\
 \n\
- \n\
+\n\
 \n\
       toggleHeader() {\n\
         const t = this._headerToggle();\n\
@@ -111052,51 +109731,6 @@ window.FabRing = {\n\
         }\n\
         scan(document, Alpine, 'shell');\n\
       },\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-      readPageMenu() {\n\
-        const rows = [];\n\
-        this._scanPage((data, side) => {\n\
-          const list = Array.isArray(data?.menu) ? data.menu : [];\n\
-          for (const m of list) if (m && m.label) rows.push({ ...m, side });\n\
-        });\n\
-        this.pageMenu = rows;\n\
-      },\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      runMenuRow(m) {\n\
-        if (!m || typeof m.run !== 'function') return;\n\
-        try {\n\
-          const r = m.run();\n\
-          if (r && typeof r.catch === 'function') r.catch(e => { this.outError = (e && e.message) || String(e); });\n\
-        } catch (e) {\n\
-          this.outError = (e && e.message) || String(e);\n\
-        }\n\
-      },\n\
-\n\
 \n\
 \n\
 \n\
@@ -111130,9 +109764,7 @@ window.FabRing = {\n\
 \n\
  \n\
       pasteToStage() {\n\
-\n\
-\n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -111268,16 +109900,10 @@ window.FabRing = {\n\
           label: this.pageWalks.length > 1 ? 'Walkthroughs' : 'Walkthrough: ' + this.pageWalks[0],\n\
           icon: 'ph-footprints', key: 'walk', run: () => this.runWalkCircle(),\n\
         });\n\
-        for (const m of this.pageMenu) {\n\
-          if (m.place !== 'radial') continue;\n\
-          extra.push(...(m.buttons && m.buttons.length ? m.buttons : [m]));\n\
-        }\n\
  \n\
 \n\
         extra.forEach((b, i) => out.push({\n\
-          key: b.key || 'page:' + b.label, label: b.title || b.label, icon: b.icon || 'ph-dot-outline',\n\
-          deg: this.radialArc.from - this.radialArc.step * (i + 1), pressed: !!b.pressed,\n\
-          ...(b.key === 'walk' || b.key === 'header' ? { run: b.run } : { row: b }),\n\
+          ...b, deg: this.radialArc.from - this.radialArc.step * (i + 1), pressed: false,\n\
         }));\n\
         const { stage, half } = this.ringNow, d = 2 * half;\n\
         if (stage) {\n\
@@ -111331,7 +109957,6 @@ window.FabRing = {\n\
       openRadial() {\n\
         this._radialHeld = null;\n\
         this.walkChoice = false;\n\
-        this.readPageMenu();\n\
         this.readPageWalks();\n\
 \n\
  \n\
@@ -111473,7 +110098,6 @@ window.FabRing = {\n\
  \n\
  \n\
         this.closeRadial();\n\
-        if (r.row) return this.runMenuRow(r.row);\n\
         r.run();\n\
       },\n\
       runWalkCircle() {\n\
@@ -112451,7 +111075,7 @@ window.FabStage = {\n\
                         <i x-show=\"!dropRef.img || dropCard.imgFailed\" class=\"ph text-2xl\" :class=\"dropRef.icon\"></i>\n\
                       </div>\n\
                       <div class=\"min-w-0 flex-1\">\n\
-                        <div class=\"flex items-center gap-1.5 min-w-0 text-xs text-base-content/60\" :style=\"{ paddingRight: (1 + dropCardMore.length + dropCard.buttons.length) * 1.75 + 'rem' }\">\n\
+                        <div class=\"flex items-center gap-1.5 min-w-0 text-xs text-base-content/60\" :style=\"{ paddingRight: (1 + dropCardMore.length) * 1.75 + 'rem' }\">\n\
                           <span class=\"uppercase tracking-wide font-medium truncate\" x-text=\"dropRef.noun\" data-fab-drop-noun></span>\n\
                           <span x-show=\"dropRef.state\" class=\"badge badge-xs shrink-0 normal-case tracking-normal\"\n\
                                 :class=\"{ primary: 'badge-primary', secondary: 'badge-secondary', accent: 'badge-accent', info: 'badge-info', success: 'badge-success', warning: 'badge-warning', error: 'badge-error' }[dropRef.state?.tone] || 'badge-neutral'\" x-text=\"dropRef.state?.label\" data-fab-drop-state></span>\n\
@@ -112485,12 +111109,6 @@ window.FabStage = {\n\
                          :aria-label=\"a.label\" :data-title-tip=\"a.tip\">\n\
                         <i class=\"ph text-base\" :class=\"a.icon\"></i>\n\
                       </a>\n\
-                    </template>\n\
-                    <template x-for=\"b in dropCard.buttons\" :key=\"b.id\">\n\
-                      <button type=\"button\" @click=\"dropCardDo('page:' + b.id)\" class=\"btn btn-ghost btn-xs btn-square cursor-pointer hover:text-primary\" :data-fab-drop-do=\"'page:' + b.id\"\n\
-                              :aria-label=\"b.label\" :data-title-tip=\"b.label\">\n\
-                        <i class=\"ph text-base\" :class=\"b.icon\"></i>\n\
-                      </button>\n\
                     </template>\n\
                     <button type=\"button\" @click=\"dropCardClose()\" class=\"btn btn-ghost btn-xs btn-square cursor-pointer hover:text-error\" aria-label=\"Put the card away, staging nothing\" data-title-tip=\"Put the card away, staging nothing\" data-fab-drop-close>\n\
                       <i class=\"ph ph-x text-base\"></i>\n\
@@ -115863,7 +114481,6 @@ window.FabTuck = {\n\
  \n\
  \n\
 (() => {\n\
-  const ROOT = 'wpsCorrespondence';\n\
   const POWERSHELL = /\\.(?:ps1|psm1|psd1|ps1xml)$/i;\n\
   const COMPARABLE = /\\.(?:ps1|psm1|psd1|ps1xml|xaml)$/i;\n\
   const validPath = (path, types = POWERSHELL) => !!path && !/^(?:\\/|\\\\|[a-z]+:)/i.test(path)\n\
@@ -115917,28 +114534,6 @@ window.FabTuck = {\n\
         + '. Choose its encoding and try again. ' + (e?.message || e));\n\
     }\n\
   };\n\
-  const collection = kind => {\n\
-    if (!window.persistence) throw new Error('Browser-local correspondence storage is unavailable.');\n\
-    return window.persistence.collection(ROOT + '.' + kind);\n\
-  };\n\
-  const history = async target => (await collection('checks').find(r => r.repo === target.repo && r.path === target.path))\n\
-    .sort((a, b) => b.checkedAt.localeCompare(a.checkedAt));\n\
-  const pending = async repo => (await collection('pending').find(r => r.repo === repo))\n\
-    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));\n\
-\n\
- \n\
-  const checksUnder = async (repo, prefix) => (await collection('checks').find(r => r.repo === repo && r.path.startsWith(prefix)))\n\
-    .sort((a, b) => b.checkedAt.localeCompare(a.checkedAt));\n\
-  const stageLocal = (text, name, previous) => {\n\
-    const store = window.Alpine.store('browser');\n\
-    let local = previous && (store.stage || []).find(it => it.local\n\
-      && it.correspondencePendingId === previous.id && it.text === text);\n\
-    if (!local) {\n\
-      local = window.StageIntake.textItem(name, text);\n\
-      store.stage = [...(store.stage || []), local];\n\
-    }\n\
-    return local;\n\
-  };\n\
   const stagePair = (target, sha, file, local) => {\n\
     const store = window.Alpine.store('browser');\n\
     const candidate = { repo: target.repo, ref: sha, path: target.path,\n\
@@ -115957,86 +114552,33 @@ window.FabTuck = {\n\
     store.stageFocus = '';\n\
     return refItem;\n\
   };\n\
-  const retainedError = (error, pendingSaved) => {\n\
-    const e = new Error(error?.message || String(error));\n\
-    e.retained = true;\n\
-    e.pendingSaved = pendingSaved;\n\
-    return e;\n\
-  };\n\
   const open = (opts) => window.GH.job('file comparison', 'tap', () => compare(opts));\n\
-  const compare = async ({ target, text, name = '', source = 'paste', record = true,\n\
-    revision = '', pendingRecord = null }) => {\n\
+\n\
+ \n\
+  const compare = async ({ target, text, name = '' }) => {\n\
     if (!applies(target)) throw new Error('Choose a repository PowerShell or XAML file first.');\n\
     if (typeof text !== 'string' || !text.length) throw new Error('No text was supplied for comparison.');\n\
-    const incomingName = name || target.path.split('/').pop();\n\
-    let local, unfinished;\n\
-    if (record) {\n\
-      local = stageLocal(text, incomingName, pendingRecord);\n\
-      try {\n\
-        unfinished = await collection('pending').put({ ...pendingRecord,\n\
-          submittedAt: pendingRecord?.submittedAt || new Date().toISOString(),\n\
-          repo: target.repo, branch: target.ref || '', path: target.path,\n\
-          originalPath: pendingRecord?.originalPath || target.path,\n\
-          incomingName, source, content: text,\n\
-          attempts: (pendingRecord?.attempts || 0) + 1, lastError: '' });\n\
-        local.correspondencePendingId = unfinished.id;\n\
-      } catch (e) {\n\
-        window.Alpine.store('browser').stageFocus = window.StageIntake.keyOf(local);\n\
-        throw retainedError(e, false);\n\
-      }\n\
-    }\n\
+    const store = window.Alpine.store('browser');\n\
+    const local = window.StageIntake.textItem(name || target.path.split('/').pop(), text);\n\
+    store.stage = [...(store.stage || []), local];\n\
     let sha, file;\n\
     try {\n\
       const gh = new window.GH({ token: window.TOKEN, repo: target.repo });\n\
-      const ref = revision || target.ref || '';\n\
-      const commits = await gh.req('commits?' + (ref ? 'sha=' + encodeURIComponent(ref) + '&' : '') + 'per_page=1');\n\
+      const commits = await gh.req('commits?' + (target.ref ? 'sha=' + encodeURIComponent(target.ref) + '&' : '') + 'per_page=1');\n\
       sha = commits?.[0]?.sha;\n\
       if (!sha) throw new Error('Could not resolve the repository revision.');\n\
       gh.ref = sha;\n\
       file = await gh.get(target.path);\n\
     } catch (e) {\n\
-      if (unfinished) {\n\
-        try { await collection('pending').put({ ...unfinished, lastError: e?.message || String(e) }); }\n\
-        catch {   }\n\
-        window.Alpine.store('browser').stageFocus = window.StageIntake.keyOf(local);\n\
-        throw retainedError(e, true);\n\
-      }\n\
-      throw e;\n\
+      store.stageFocus = window.StageIntake.keyOf(local);\n\
+      throw Object.assign(new Error(e?.message || String(e)), { staged: true });\n\
     }\n\
-    if (!local) local = stageLocal(text, incomingName);\n\
-    const exact = text === file.text;\n\
-    const lineEndingsOnly = !exact && normalizedLines(text) === normalizedLines(file.text);\n\
-    const recordValue = {\n\
-      checkedAt: new Date().toISOString(), repo: target.repo, branch: target.ref || '',\n\
-      revision: sha, path: target.path, blobSha: file.sha,\n\
-      incomingName, source, incomingSha256: await window.GH.sha256(text), content: text, exact, lineEndingsOnly,\n\
-      observation: exact ? 'Submitted text matched this repository revision exactly.'\n\
-        : lineEndingsOnly ? 'Submitted text differed only in line endings from this repository revision.'\n\
-                          : 'Submitted text differed from this repository revision.',\n\
-      outpost: 'The saved work-computer file was not inspected.',\n\
-    };\n\
-    let saved = false;\n\
-    if (record) {\n\
-      try { await collection('checks').put(recordValue); saved = true; }\n\
-      catch (e) { window.Alpine?.store('toast')?.('warning', 'Comparison opened, but its check was not saved: ' + (e?.message || e), 'alert-warning', 6000); }\n\
-    }\n\
-    const refItem = stagePair(target, sha, file, local);\n\
-    if (saved && unfinished) {\n\
-      try { await collection('pending').delete(unfinished.id); }\n\
-      catch (e) { window.Alpine?.store('toast')?.('warning', 'Comparison saved, but its pending copy could not be removed: ' + (e?.message || e), 'alert-warning', 6000); }\n\
-    }\n\
-    return { record: recordValue, saved, refItem, local };\n\
+    const observation = text === file.text ? 'Submitted text matched this repository revision exactly.'\n\
+      : normalizedLines(text) === normalizedLines(file.text) ? 'Submitted text differed only in line endings from this repository revision.'\n\
+        : 'Submitted text differed from this repository revision.';\n\
+    return { observation, refItem: stagePair(target, sha, file, local), local };\n\
   };\n\
-  const retry = (submission, target = null) => open({\n\
-    target: target || { repo: submission.repo, ref: submission.branch, path: submission.path },\n\
-    text: submission.content, name: submission.incomingName, source: submission.source,\n\
-    pendingRecord: submission,\n\
-  });\n\
-  const reopen = record => open({ target: { repo: record.repo, ref: record.branch, path: record.path },\n\
-    text: record.content, name: record.incomingName, source: record.source,\n\
-    record: false, revision: record.revision });\n\
-  window.FileCorrespondence = { declaration, validPath, applies, same, decodeBytes, windows1252,\n\
-    history, pending, checksUnder, open, retry, reopen };\n\
+  window.FileCorrespondence = { declaration, validPath, applies, same, decodeBytes, windows1252, open };\n\
 })();\n\
 ",
   "lib/kits/file-deck.js": "\n\
@@ -118239,95 +116781,6 @@ window.FabTuck = {\n\
   const decodeJson = async (s) => JSON.parse(await decode(s));\n\
 \n\
   window.GzPayload = { encode, decode, encodeJson, decodeJson, gzip, gunzip, gunzipBytes, toB64url, fromB64url };\n\
-})();\n\
-",
-  "lib/kits/headlines.js": "\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-(() => {\n\
-  const DIR = 'progress/headlines';\n\
-  const SCHEMA = 'progress-headlines/1';\n\
-\n\
-  const keyOf = h => 'headline ' + h.week + '/' + h.id;\n\
-\n\
-  function flatten(docs) {\n\
-    const out = [];\n\
-    for (const d of docs || []) for (const h of (d && d.headlines) || []) {\n\
-      const row = { ...h, week: d.week, from: d.from, to: d.to, prs: h.prs || [] };\n\
-      row.key = keyOf(row);\n\
-      out.push(row);\n\
-    }\n\
-    return out;\n\
-  }\n\
-\n\
-\n\
-  function pull(pr) {\n\
-    const m = String(pr || '').match(/^([\\w.-]+\\/[\\w.-]+)#(\\d+)$/);\n\
-    return m ? { repo: m[1], n: +m[2], url: window.RepoAddress ? window.RepoAddress.github.pull(m[1], m[2]) : '' } : null;\n\
-  }\n\
-\n\
-  function check(doc) {\n\
-    const bad = [];\n\
-    if (!doc || doc.schema !== SCHEMA) bad.push('schema is not ' + SCHEMA);\n\
-    if (!/^\\d{4}-W\\d{2}$/.test(doc?.week || '')) bad.push('week is not YYYY-Www');\n\
-    for (const k of ['from', 'to']) if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(doc?.[k] || '')) bad.push(k + ' is not a date');\n\
-    if (!Array.isArray(doc?.headlines)) { bad.push('headlines is not a list'); return bad; }\n\
-    const seen = new Set();\n\
-    for (const h of doc.headlines) {\n\
-      const id = h?.id || '(no id)';\n\
-      if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(h?.id || '')) bad.push(id + ': id is not a slug');\n\
-      if (seen.has(id)) bad.push(id + ': duplicate id');\n\
-      seen.add(id);\n\
-      if (!/^[a-z][a-z0-9-]*$/.test(h?.program || '')) bad.push(id + ': program is not a key');\n\
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(h?.date || '')) bad.push(id + ': date is not a date');\n\
-      else if (doc.from && doc.to && (h.date < doc.from || h.date > doc.to)) bad.push(id + ': date is outside the week');\n\
-      if (!String(h?.line || '').trim().endsWith('.')) bad.push(id + ': line is not one sentence ending in a period');\n\
-      if (/—/.test(h?.line || '')) bad.push(id + ': line has an em dash');\n\
-      if (!Array.isArray(h?.prs) || !h.prs.length) bad.push(id + ': no pull request');\n\
-      else for (const pr of h.prs) if (!pull(pr)) bad.push(id + ': ' + pr + ' is not owner/repo#n');\n\
-      if (h?.look && !/^https:\\/\\//.test(h.look)) bad.push(id + ': look is not an address');\n\
-    }\n\
-    return bad;\n\
-  }\n\
-\n\
-\n\
- \n\
-  async function load({ gh, weeks = 2 } = {}) {\n\
-    if (!gh) return [];\n\
-    let names;\n\
-    try {\n\
-      const ls = await gh.req('contents/' + DIR + '?ref=main', window.GH.FRESH);\n\
-      names = (Array.isArray(ls) ? ls : []).map(f => f.name).filter(n => /^\\d{4}-W\\d{2}\\.json$/.test(n));\n\
-    } catch (e) { if (e && e.status === 404) return []; throw e; }\n\
-    names.sort().reverse();\n\
-    const docs = await Promise.all(names.slice(0, weeks).map(async n => {\n\
-      try { return JSON.parse((await gh.get(DIR + '/' + n, window.GH.FRESH)).text); }\n\
-      catch (e) { window.__note?.(e, { where: 'kits/headlines.js', why: n + ' is left out of the headlines' }); return null; }\n\
-    }));\n\
-    return flatten(docs.filter(Boolean));\n\
-  }\n\
-\n\
-  window.Headlines = { DIR, SCHEMA, keyOf, flatten, pull, check, load };\n\
 })();\n\
 ",
   "lib/kits/held-edits.js": " \n\
@@ -132560,615 +131013,6 @@ window.FabTuck = {\n\
                    linkRepoFiles, linkInRepo, repoPath, chain, headOf, _slugify: slugify };\n\
 })();\n\
 ",
-  "lib/kits/md-edit-studio.js": " \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-(() => {\n\
-  window.mdEditVariants = window.mdEditVariants || {};\n\
-  const VARIANTS = window.mdEditVariants;\n\
-  if (VARIANTS.studio) return;\n\
-\n\
-\n\
-  const el = (tag, attrs = {}, ...kids) => {\n\
-    const n = document.createElement(tag);\n\
-    for (const [k, v] of Object.entries(attrs)) {\n\
-      if (v == null || v === false) continue;\n\
-      if (k === 'text') n.textContent = v;\n\
-      else if (k === 'class') n.className = v;\n\
-      else n.setAttribute(k, v === true ? '' : v);\n\
-    }\n\
-    for (const k of kids.flat()) if (k != null && k !== false) n.append(k);\n\
-    return n;\n\
-  };\n\
-  const icon = (name, cls = '') => el('i', { class: ('ph ' + name + ' ' + cls).trim(), 'aria-hidden': 'true' });\n\
-  const spin = () => el('span', { class: 'loading loading-spinner loading-xs mt-0.5 shrink-0' });\n\
-\n\
-  const MAC = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '');\n\
-  const keyName = (k) => (MAC ? '⌘' : 'Ctrl+') + k;\n\
-  const isMod = (e) => (MAC ? e.metaKey : e.ctrlKey) && !e.altKey;\n\
-\n\
-  const BY_KEY = { b: 'bold', i: 'italic', k: 'link' };\n\
-\n\
-  const LEVEL = {\n\
-    warn: ['ph-warning', 'text-warning'], ok: ['ph-check-circle', 'text-success'],\n\
-    info: ['ph-info', 'text-base-content/60'], bad: ['ph-x-circle', 'text-error'],\n\
-  };\n\
-\n\
-  const RENDER_MS = 300;\n\
-  const ASYNC_MS = 800;\n\
-  const KEYBOARD = 120;\n\
-  const PREF = 'mdEdit:studio';\n\
-\n\
-  const TA = 'absolute inset-0 block size-full resize-none appearance-none rounded-none border-0 bg-transparent '\n\
-           + 'font-mono text-base text-base-content outline-none caret-[var(--color-primary)]';\n\
-  const NUM = 'absolute left-0 top-0 w-12 select-none pr-4 text-right font-mono text-xs tabular-nums';\n\
-\n\
-  function mount(api) {\n\
-    let alive = true;\n\
-    const off = [];\n\
-    const on = (t, ev, fn, o) => { if (!t) return; t.addEventListener(ev, fn, o); off.push(() => t.removeEventListener(ev, fn, o)); };\n\
-    const later = (fn, ms) => { const id = setTimeout(() => { if (alive) fn(); }, ms); off.push(() => clearTimeout(id)); return id; };\n\
-\n\
-\n\
-    const prefs = (() => { try { return JSON.parse(localStorage.getItem(PREF) || '{}') || {}; } catch { return {}; } })();\n\
-    let view = prefs.view === 'clean' ? 'clean' : 'changes';\n\
-    let split = Number.isFinite(prefs.split) ? Math.min(80, Math.max(20, prefs.split)) : 42;\n\
-    let userOpen = prefs.open !== false;\n\
-    const savePrefs = () => { try { localStorage.setItem(PREF, JSON.stringify({ view, split, open: userOpen })); } catch {   } };\n\
-\n\
-    const addr = api.addr || {};\n\
-    const base = String(addr.path || '').split('/').pop();\n\
-    const de = document.documentElement, bd = document.body;\n\
-\n\
-\n\
-\n\
-\n\
-    const cancel = el('button', {\n\
-      type: 'button', class: 'btn btn-ghost btn-sm pointer-coarse:btn-md min-w-9 shrink-0 px-2 pointer-coarse:min-w-10',\n\
-      'data-md-edit-cancel': '',\n\
-    }, icon('ph-x', 'text-lg'), el('span', { class: 'sr-only', text: 'Close' }));\n\
-\n\
-    const title = el('div', { class: 'truncate text-sm font-semibold leading-5', text: api.title });\n\
-    const sub = el('div', { class: 'flex h-4 min-w-0 items-center gap-1.5 font-mono text-xs leading-4 text-base-content/60' });\n\
-    const titleBox = el('div', { class: 'min-w-0 flex-1 pl-1' }, title, sub);\n\
-    const where = el('span', { class: 'truncate' });\n\
-    const restoredEl = el('span', { class: 'flex items-center gap-1 font-sans' },\n\
-      icon('ph-clock-counter-clockwise'), el('span', { text: 'Draft restored' }));\n\
-\n\
-    const plus = el('span', { class: 'text-success' }), minus = el('span', { class: 'text-error' });\n\
-    const delta = el('span', { class: 'flex shrink-0 items-center gap-1.5 font-mono text-xs tabular-nums', hidden: true }, plus, minus);\n\
-\n\
-    const chipIcon = icon('ph-check-circle', 'text-lg');\n\
-    const chipN = el('span', { class: 'font-mono text-xs tabular-nums', hidden: true });\n\
-    const chip = el('button', {\n\
-      type: 'button', class: 'btn btn-ghost btn-sm pointer-coarse:btn-md shrink-0 gap-1 px-2',\n\
-      'aria-label': 'Checks', 'aria-expanded': 'false', 'data-title-tip': 'Checks', hidden: true,\n\
-    }, chipIcon, chipN);\n\
-\n\
-    const publish = el('button', {\n\
-      type: 'button', class: 'btn btn-primary btn-sm pointer-coarse:btn-md shrink-0 px-4',\n\
-      'data-md-edit-publish': '', 'data-title-tip': 'Publish ' + keyName(MAC ? '↵' : 'Enter'),\n\
-    }, 'Publish');\n\
-\n\
-    const sw = api.compareSwitch();\n\
-    const right = el('div', { class: 'flex shrink-0 items-center gap-1 sm:gap-2' });\n\
-    const head = el('header', {\n\
-      class: 'relative z-20 flex h-14 shrink-0 items-center gap-1 border-b border-base-300 px-1.5 sm:gap-2 sm:px-3',\n\
-    }, cancel, titleBox, right);\n\
-    const swRow = el('div', { class: 'flex shrink-0 justify-center border-b border-base-300 px-2 py-1.5', hidden: true });\n\
-\n\
- \n\
-    const lines = el('div', { class: 'absolute inset-x-0 top-0' });\n\
-    const back = el('div', { class: 'pointer-events-none absolute inset-0 overflow-hidden', 'aria-hidden': 'true' }, lines);\n\
-    const ta = el('textarea', {\n\
-      class: TA, 'data-md-edit-source': '', 'aria-label': 'Markdown of § ' + api.title,\n\
-      spellcheck: 'true', autocapitalize: 'sentences', wrap: 'soft',\n\
-    });\n\
-    const mirror = el('div', {\n\
-      class: 'invisible pointer-events-none absolute left-0 top-0 h-0 overflow-hidden whitespace-pre-wrap break-words font-mono text-base',\n\
-      'aria-hidden': 'true',\n\
-    });\n\
-    const srcCol = el('section', { class: 'relative flex min-h-0 min-w-0 flex-1 flex-col', 'aria-label': 'Markdown' },\n\
-      el('div', { class: 'relative min-h-0 flex-1' }, back, ta, mirror));\n\
-\n\
- \n\
-    const grip = el('span', { class: 'pointer-events-none absolute left-1/2 top-1.5 h-1 w-9 -translate-x-1/2 rounded-full bg-base-content/20', 'aria-hidden': 'true' });\n\
-    const tab = (id, glyph, label) => el('button', { type: 'button', role: 'tab', class: 'tab gap-1.5', 'data-md-edit-tab': id },\n\
-      icon(glyph), el('span', { text: label }));\n\
-    const tChanges = tab('changes', 'ph-git-diff', 'Changes'), tClean = tab('clean', 'ph-eye', 'Clean');\n\
-    const tabs = el('div', { class: 'tabs tabs-box tabs-xs pointer-coarse:tabs-sm', role: 'tablist', 'aria-label': 'Reading' }, tChanges, tClean);\n\
-    const fold = el('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-square pointer-coarse:btn-md' }, icon('ph-caret-down', 'text-lg'));\n\
-    const bar = el('div', {}, grip, tabs, el('div', { class: 'flex-1' }), fold);\n\
-    const host = el('div', { class: 'min-w-0' }, el('span', { class: 'loading loading-spinner loading-sm opacity-40' }));\n\
-    const pane = el('div', { class: 'min-h-0 flex-1 overflow-y-auto overscroll-contain' }, host);\n\
-    const readCol = el('section', { 'aria-label': 'Reading' }, bar, pane);\n\
-\n\
-    const body = el('div', { class: 'relative flex min-h-0 flex-1' }, srcCol, readCol);\n\
-\n\
- \n\
-    const list = el('ul', { class: 'grid gap-0.5 text-sm' });\n\
-    const closeX = el('button', { type: 'button', class: 'btn btn-ghost btn-xs btn-square pointer-coarse:btn-sm', 'aria-label': 'Close checks' }, icon('ph-x'));\n\
-    const sheet = el('div', { role: 'dialog', 'aria-label': 'Checks', hidden: true },\n\
-      el('div', { class: 'flex items-center justify-between pb-1 pl-2' },\n\
-        el('span', { class: 'text-xs font-medium text-base-content/60', text: 'Checks' }), closeX),\n\
-      list);\n\
-    const scrim = el('div', { class: 'absolute inset-0 z-30 bg-black/30', hidden: true });\n\
-\n\
-    const root = el('div', {\n\
-      class: 'fixed inset-x-0 top-0 z-[90] flex h-dvh touch-manipulation flex-col overflow-hidden overscroll-none bg-base-100 text-base-content',\n\
-      'data-md-edit-variant': 'studio', 'data-annotate-ui': '',\n\
-      role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Edit § ' + api.title,\n\
-    }, head, swRow, body, scrim);\n\
-\n\
- \n\
-    let wide = null, kb = false, peek = false;\n\
- \n\
- \n\
- \n\
-    const vv = window.visualViewport;\n\
-    let baseH = Math.max(vv ? vv.height : 0, innerHeight), baseW = innerWidth;\n\
-    const isWide = () => innerWidth >= 768 && Math.max(baseH, innerHeight) >= 480;\n\
-    const shown = () => wide || (kb ? peek : userOpen);\n\
-\n\
-    const applySplit = () => {\n\
-      if (wide) { readCol.style.height = ''; pane.hidden = false; return; }\n\
-      const s = shown();\n\
-      readCol.style.height = s ? split + '%' : '';\n\
-      pane.hidden = !s;\n\
-      const label = s ? 'Fold the reading' : 'Open the reading';\n\
-      fold.setAttribute('aria-label', label);\n\
-      fold.setAttribute('data-title-tip', label);\n\
-      fold.setAttribute('aria-expanded', String(s));\n\
-      fold.firstElementChild.className = 'ph ' + (s ? 'ph-caret-down' : 'ph-caret-up') + ' text-lg';\n\
-    };\n\
-    const setShown = (v) => {\n\
-      if (kb) peek = v; else { userOpen = v; savePrefs(); }\n\
-      applySplit();\n\
-      measureSoon();\n\
-    };\n\
-\n\
-    const layout = () => {\n\
-      const w = isWide();\n\
-      if (w === wide) return false;\n\
-      wide = w;\n\
-      root.dataset.layout = w ? 'wide' : 'stacked';\n\
-      body.classList.toggle('flex-col', !w);\n\
-      ta.className = TA + ' ' + (w ? 'pl-14 pr-6 py-5 leading-7' : 'px-4 py-3 leading-relaxed');\n\
-      readCol.className = 'relative flex min-h-0 min-w-0 flex-col '\n\
-        + (w ? 'flex-1 border-l border-base-300' : 'shrink-0 border-t border-base-300');\n\
-      bar.className = 'relative flex shrink-0 items-center gap-2 px-2 '\n\
-        + (w ? 'h-10 border-b border-base-300' : 'h-12 pt-1.5 cursor-row-resize touch-none select-none');\n\
-      grip.hidden = fold.hidden = w;\n\
-      host.className = 'min-w-0 ' + (w ? 'px-6 py-5' : 'px-4 pt-1 pb-3');\n\
-      if (w) right.replaceChildren(...[delta, chip, sw && el('span', { class: 'mx-1 h-5 w-px bg-base-300', 'aria-hidden': 'true' }), sw, publish].filter(Boolean));\n\
-      else { right.replaceChildren(chip, publish); if (sw) swRow.append(sw); }\n\
-      swRow.hidden = w || !sw || kb;\n\
-      if (checksOpen) closeChecks();\n\
-      paintSub();\n\
-      applySplit();\n\
-      measureSoon();\n\
-      return true;\n\
-    };\n\
-\n\
-\n\
-    const fit = () => {\n\
-      if (!alive) return;\n\
-      if (innerWidth !== baseW) { baseW = innerWidth; baseH = Math.max(vv ? vv.height : 0, innerHeight); }\n\
-      layout();\n\
-      if (vv) {\n\
-        const zoomed = Math.abs((vv.scale || 1) - 1) > 0.01;\n\
-        root.style.top = zoomed ? '' : vv.offsetTop + 'px';\n\
-        root.style.height = zoomed ? '' : vv.height + 'px';\n\
-        if (!zoomed) baseH = Math.max(baseH, vv.height);\n\
-        const up = !zoomed && api.narrow() && document.activeElement === ta && vv.height < baseH - KEYBOARD;\n\
-        if (up !== kb) { kb = up; if (!kb) peek = false; applySplit(); }\n\
-      }\n\
- \n\
-      swRow.hidden = wide || !sw || kb;\n\
-      measureSoon();\n\
-    };\n\
-\n\
-\n\
-    let rows = [], warnAt = new Set(), curLine = -1, lineH = '', raf = 0;\n\
-    const lineEl = () => el('div', { class: 'absolute inset-x-0' },\n\
-      el('div', { class: 'absolute inset-0 bg-warning/10' }),\n\
-      el('div', { class: 'absolute bottom-0 left-0 top-0 w-[3px] rounded-r-sm bg-warning' }),\n\
-      el('span', { class: NUM }));\n\
-    const scrollPaint = () => { lines.style.transform = 'translateY(' + (-ta.scrollTop) + 'px)'; };\n\
-    const paint = () => {\n\
-      while (lines.childElementCount < rows.length) lines.append(lineEl());\n\
-      while (lines.childElementCount > rows.length) lines.lastElementChild.remove();\n\
-      rows.forEach((r, i) => {\n\
-        const d = lines.children[i], [band, mark, num] = d.children;\n\
-        d.style.top = r.top + 'px';\n\
-        d.style.height = r.h + 'px';\n\
-        const warn = warnAt.has(i);\n\
-        band.hidden = mark.hidden = !warn;\n\
-        num.hidden = !wide;\n\
-        if (!wide) return;\n\
-        num.textContent = String((api.fileLine || 1) + i);\n\
-        num.style.lineHeight = lineH;\n\
-        num.className = NUM + (warn ? ' font-semibold text-warning' : i === curLine ? ' text-base-content/70' : ' text-base-content/30');\n\
-      });\n\
-      scrollPaint();\n\
-    };\n\
-    const measure = () => {\n\
-      if (!alive) return;\n\
-      const cs = getComputedStyle(ta);\n\
-      const pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0, pt = parseFloat(cs.paddingTop) || 0;\n\
-      const w = ta.clientWidth - pl - pr;\n\
-      if (w <= 0) return;\n\
-      lineH = cs.lineHeight;\n\
-      mirror.style.width = w + 'px';\n\
-      mirror.style.lineHeight = lineH;\n\
-      const src = ta.value.split('\\n');\n\
-      while (mirror.childElementCount < src.length) mirror.append(el('div'));\n\
-      while (mirror.childElementCount > src.length) mirror.lastElementChild.remove();\n\
-      src.forEach((l, i) => { const d = mirror.children[i], t = l || '\\u200b'; if (d.textContent !== t) d.textContent = t; });\n\
-      let y = pt;\n\
-      rows = src.map((_, i) => { const h = mirror.children[i].offsetHeight; const r = { top: y, h }; y += h; return r; });\n\
-      paint();\n\
-      fabLift();\n\
-    };\n\
- \n\
- \n\
-\n\
- \n\
-    const fabWas = bd.style.getPropertyValue('--fab-bottom');\n\
-    const fabSet = (px) => {\n\
-      if (px) bd.style.setProperty('--fab-bottom', 'calc(' + Math.round(px) + 'px + 0.75rem)');\n\
-      else if (fabWas) bd.style.setProperty('--fab-bottom', fabWas);\n\
-      else bd.style.removeProperty('--fab-bottom');\n\
-    };\n\
-    const fabLift = () => {\n\
-      if (!alive || wide) return fabSet(0);\n\
-      if (checksOpen) return fabSet(sheet.offsetHeight);\n\
-      fabSet(shown() ? 0 : readCol.offsetHeight);\n\
-    };\n\
-    off.push(() => fabSet(0));\n\
-    const measureSoon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; measure(); }); };\n\
-    const caretLine = () => {\n\
-      const c = document.activeElement === ta ? ta.value.slice(0, ta.selectionStart).split('\\n').length - 1 : -1;\n\
-      if (c !== curLine) { curLine = c; if (wide) paint(); }\n\
-    };\n\
-\n\
- \n\
-    let found = [], restoredOn = !!api.restored;\n\
-    let asyncText = null, asyncRows = null, asyncSeq = 0, asyncT = 0, checksOpen = false;\n\
-    const paintSub = () => {\n\
-      where.textContent = (wide ? addr.path : base) + ' · ' + addr.ref;\n\
-      if (restoredOn) sub.replaceChildren(restoredEl);\n\
-      else if (!wide && !delta.hidden) sub.replaceChildren(delta);\n\
-      else sub.replaceChildren(where);\n\
-      if (wide && delta.parentNode !== right) right.prepend(delta);\n\
-    };\n\
-    const update = () => {\n\
-      const text = ta.value;\n\
-      const d = api.changed(text);\n\
-      found = d.any ? api.check(text) : [];\n\
-      warnAt = new Set(found.filter(c => c.level === 'warn' && c.at).flatMap(c => c.at));\n\
-      plus.textContent = '+' + d.added;\n\
-      minus.textContent = '−' + d.removed;\n\
-      delta.hidden = !d.any;\n\
-      const settled = asyncText === text && asyncRows ? asyncRows : [];\n\
-      const n = [...found, ...settled].filter(c => c.level === 'warn').length;\n\
-      chip.hidden = !d.any;\n\
-      chipIcon.className = 'ph text-lg ' + (n ? 'ph-warning text-warning' : 'ph-check-circle text-base-content/50');\n\
-      chipN.textContent = String(n);\n\
-      chipN.hidden = !n;\n\
-      chip.setAttribute('aria-label', n ? 'Checks: ' + window.plural(n, 'warning') : 'Checks');\n\
-      publish.disabled = !d.any;\n\
-      paintSub();\n\
-      if (checksOpen) paintChecks();\n\
-    };\n\
-\n\
- \n\
-    let seq = 0, renderT = 0, driver = 'src';\n\
-    const follow = (a, b) => {\n\
-      const ma = a.scrollHeight - a.clientHeight, mb = b.scrollHeight - b.clientHeight;\n\
-      if (mb > 0) b.scrollTop = ma > 0 ? (a.scrollTop / ma) * mb : 0;\n\
-    };\n\
- \n\
- \n\
-    const render = async () => {\n\
-      clearTimeout(renderT);\n\
-      const my = ++seq, text = ta.value, scratch = el('div');\n\
-      try {\n\
-        if (view === 'clean') api.preview(scratch, text);\n\
-        else await api.changes(scratch, text);\n\
-      } catch {\n\
-        scratch.replaceChildren(el('pre', { class: 'whitespace-pre-wrap font-mono text-sm', text }));\n\
-      }\n\
-      if (!alive || my !== seq) return;\n\
-      host.replaceChildren(...scratch.childNodes);\n\
-      if (driver === 'src') follow(ta, pane);\n\
-    };\n\
-    const setView = (v) => {\n\
-      view = v;\n\
-      savePrefs();\n\
-      for (const [b, id] of [[tChanges, 'changes'], [tClean, 'clean']]) {\n\
-        b.classList.toggle('tab-active', id === v);\n\
-        b.setAttribute('aria-selected', String(id === v));\n\
-      }\n\
-      if (!shown()) setShown(true);\n\
-      render();\n\
-    };\n\
-\n\
- \n\
- \n\
- \n\
-    const pendingRows = (text) => {\n\
-      const out = [];\n\
-      const n = window.mdEdit && window.mdEdit.newLinks ? window.mdEdit.newLinks(api.original, text).length : 0;\n\
-      if (n) out.push({ level: 'wait', text: 'Checking ' + window.plural(n, 'new link') });\n\
-      const a = found.find(r => r.id === 'anchor');\n\
-      if (a) out.push({ level: 'wait', text: 'Looking for links to #' + a.slug + ' in other files' });\n\
-      return out;\n\
-    };\n\
-    const lineStart = (v, i) => { let at = 0; for (let k = 0; k < i; k++) { const nl = v.indexOf('\\n', at); if (nl < 0) return v.length; at = nl + 1; } return at; };\n\
-    const select = (a, b) => {\n\
-      ta.focus({ preventScroll: true });\n\
-      ta.setSelectionRange(a, b);\n\
-      driver = 'src';\n\
-      const r = rows[ta.value.slice(0, a).split('\\n').length - 1];\n\
-      if (r) ta.scrollTop = Math.max(0, r.top - ta.clientHeight / 3);\n\
-      caretLine();\n\
-    };\n\
- \n\
-\n\
-    const jump = (c, btn) => {\n\
-      const v = ta.value;\n\
-      if (c.at && c.at.length) {\n\
-        const k = (+btn.dataset.step || 0) % c.at.length;\n\
-        btn.dataset.step = String(k + 1);\n\
-        const a = lineStart(v, c.at[k]), nl = v.indexOf('\\n', a);\n\
-        if (!wide) closeChecks();\n\
-        select(a, nl < 0 ? v.length : nl);\n\
-      } else if (c.targets && c.targets.length) {\n\
-        const a = v.indexOf(c.targets[0]);\n\
-        if (a < 0) return;\n\
-        if (!wide) closeChecks();\n\
-        select(a, a + c.targets[0].length);\n\
-      }\n\
-    };\n\
-    const checkRow = (c) => {\n\
-      const [glyph, tone] = LEVEL[c.level] || LEVEL.info;\n\
-      const mark = c.level === 'wait' ? spin() : icon(glyph, tone + ' mt-0.5 shrink-0');\n\
-      const text = el('span', { class: 'min-w-0 flex-1', text: c.text });\n\
-      const goes = (c.at && c.at.length) || (c.targets && c.targets.length);\n\
-      if (!goes) return el('li', { class: 'flex items-start gap-2 px-2 py-1.5' }, mark, text);\n\
-      const tail = c.at && c.at.length\n\
-        ? el('span', { class: 'mt-0.5 shrink-0 font-mono text-xs text-base-content/50', text: 'L' + ((api.fileLine || 1) + c.at[0]) })\n\
-        : icon('ph-caret-right', 'mt-1 shrink-0 text-base-content/40');\n\
-      const b = el('button', {\n\
-        type: 'button', class: 'flex w-full items-start gap-2 rounded-field px-2 py-1.5 text-left hover:bg-base-200 pointer-coarse:py-2.5',\n\
-      }, mark, text, tail);\n\
-      b.addEventListener('click', () => jump(c, b));\n\
-      return el('li', {}, b);\n\
-    };\n\
-    const paintChecks = () => {\n\
-      const text = ta.value;\n\
-      const rowsOut = found.length ? [...found] : [{ level: 'ok', text: 'Heading and level kept' }];\n\
-      if (asyncText === text && asyncRows) rowsOut.push(...asyncRows);\n\
-      else rowsOut.push(...pendingRows(text));\n\
-      list.replaceChildren(...rowsOut.map(checkRow));\n\
-    };\n\
-    const runAsync = (ms = ASYNC_MS) => {\n\
-      clearTimeout(asyncT);\n\
-      const text = ta.value;\n\
-      if (asyncText === text || !api.changed(text).any) return;\n\
-      asyncT = setTimeout(async () => {\n\
-        if (!alive) return;\n\
-        const my = ++asyncSeq;\n\
-        let got;\n\
-        try { got = await api.checkAsync(text); }\n\
-        catch { got = [{ level: 'info', text: 'Could not run the network checks' }]; }\n\
-        if (!alive || my !== asyncSeq) return;\n\
-        asyncText = text;\n\
-        asyncRows = got || [];\n\
-        update();\n\
-      }, ms);\n\
-    };\n\
-    const openChecks = () => {\n\
-      checksOpen = true;\n\
-      sheet.className = wide\n\
-        ? 'absolute right-2 top-full z-30 mt-1 max-h-[60vh] w-[22rem] overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1.5 shadow-xl'\n\
-        : 'absolute inset-x-0 bottom-0 z-40 max-h-[70%] overflow-y-auto rounded-t-box border-t border-base-300 bg-base-100 px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl';\n\
-      (wide ? head : root).append(sheet);\n\
-      sheet.hidden = false;\n\
-      scrim.hidden = wide;\n\
-      chip.setAttribute('aria-expanded', 'true');\n\
-      paintChecks();\n\
-      runAsync(0);\n\
-      measureSoon();\n\
-    };\n\
-    const closeChecks = () => {\n\
-      if (!checksOpen) return;\n\
-      checksOpen = false;\n\
-      sheet.hidden = scrim.hidden = true;\n\
-      chip.setAttribute('aria-expanded', 'false');\n\
-      clearTimeout(asyncT);\n\
-      measureSoon();\n\
-    };\n\
-\n\
-    const doPublish = () => {\n\
-      closeChecks();\n\
-      if (api.narrow()) ta.blur();\n\
-      api.publish();\n\
-    };\n\
-\n\
- \n\
-    on(cancel, 'click', () => api.confirmCancel(cancel));\n\
-    on(publish, 'click', doPublish);\n\
-    on(chip, 'click', () => (checksOpen ? closeChecks() : openChecks()));\n\
-    on(closeX, 'click', closeChecks);\n\
-    on(scrim, 'click', closeChecks);\n\
-    on(document, 'pointerdown', (e) => {\n\
-      if (checksOpen && wide && !sheet.contains(e.target) && !chip.contains(e.target)) closeChecks();\n\
-    }, true);\n\
-    on(tChanges, 'click', () => setView('changes'));\n\
-    on(tClean, 'click', () => setView('clean'));\n\
-    on(fold, 'click', () => setShown(!shown()));\n\
-\n\
-    on(ta, 'input', () => {\n\
-      api.saveDraft(ta.value);\n\
-      if (restoredOn) restoredOn = false;\n\
-      update();\n\
-      measureSoon();\n\
-      caretLine();\n\
-      clearTimeout(renderT);\n\
-      renderT = setTimeout(render, RENDER_MS);\n\
-      if (checksOpen) runAsync();\n\
-    });\n\
-    on(ta, 'scroll', () => { scrollPaint(); if (driver === 'src') follow(ta, pane); });\n\
-    on(pane, 'scroll', () => { if (driver === 'pane') follow(pane, ta); });\n\
-    for (const ev of ['pointerdown', 'wheel', 'touchstart', 'keydown', 'focus']) on(ta, ev, () => { driver = 'src'; }, { passive: true });\n\
-    for (const ev of ['pointerdown', 'wheel', 'touchstart']) on(pane, ev, () => { driver = 'pane'; }, { passive: true });\n\
-    on(document, 'selectionchange', caretLine);\n\
-    on(ta, 'focus', fit);\n\
-    on(ta, 'blur', () => { caretLine(); later(fit, 0); });\n\
-\n\
- \n\
-\n\
-\n\
-    on(bar, 'pointerdown', (e) => {\n\
-      if (wide || (e.button != null && e.button > 0) || e.target.closest('button')) return;\n\
-      const box = body.getBoundingClientRect(), top0 = readCol.getBoundingClientRect().top, y0 = e.clientY;\n\
-      const least = bar.offsetHeight + 1;\n\
-      let moved = false, h = 0;\n\
-      try { bar.setPointerCapture(e.pointerId); } catch {   }\n\
-      const move = (ev) => {\n\
-        if (!alive) return;\n\
-        if (!moved && Math.abs(ev.clientY - y0) < 6) return;\n\
-        if (!moved) { moved = true; pane.hidden = false; }\n\
-        h = Math.max(least, Math.min(box.height * 0.85, box.bottom - (top0 + ev.clientY - y0)));\n\
-        readCol.style.height = h + 'px';\n\
-      };\n\
-      const up = () => {\n\
-        window.removeEventListener('pointermove', move);\n\
-        window.removeEventListener('pointerup', up);\n\
-        window.removeEventListener('pointercancel', up);\n\
-        if (!alive) return;\n\
-        if (!moved) { setShown(!shown()); return; }\n\
-        if (h < least + 56) { setShown(false); return; }\n\
-        split = Math.min(80, Math.max(20, Math.round((h / box.height) * 100)));\n\
-        setShown(true);\n\
-      };\n\
-      window.addEventListener('pointermove', move);\n\
-      window.addEventListener('pointerup', up);\n\
-      window.addEventListener('pointercancel', up);\n\
-    });\n\
-\n\
-    on(document, 'keydown', (e) => {\n\
-      if (!alive || e.isComposing || document.querySelector('dialog[open]')) return;\n\
-      if (e.key === 'Escape') {\n\
-        e.preventDefault();\n\
-        if (checksOpen) { closeChecks(); return; }\n\
-        if (ta.value === api.original) { api.confirmCancel(cancel); return; }\n\
-        if (!cancel.dataset.armed) { api.confirmCancel(cancel); cancel.focus(); }\n\
-        return;\n\
-      }\n\
-      if (isMod(e) && e.key === 'Enter') {\n\
-        e.preventDefault();\n\
-        if (!publish.disabled) doPublish();\n\
-        return;\n\
-      }\n\
-      if (isMod(e) && !e.shiftKey && document.activeElement === ta) {\n\
-        const kind = BY_KEY[String(e.key).toLowerCase()];\n\
-        if (kind) { e.preventDefault(); api.format(ta, kind); }\n\
-      }\n\
-    });\n\
-\n\
-    on(vv, 'resize', fit);\n\
-    on(vv, 'scroll', fit);\n\
-    on(window, 'resize', fit);\n\
-    if (typeof ResizeObserver === 'function') {\n\
-      const ro = new ResizeObserver(() => measureSoon());\n\
-      ro.observe(ta);\n\
-      off.push(() => ro.disconnect());\n\
-    }\n\
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (alive) measureSoon(); });\n\
-\n\
- \n\
-    const was = [de.style.overflow, bd.style.overflow];\n\
-    de.style.overflow = 'hidden';\n\
-    bd.style.overflow = 'hidden';\n\
-    off.push(() => { de.style.overflow = was[0]; bd.style.overflow = was[1]; });\n\
-\n\
-\n\
-    ta.value = api.initial;\n\
-    api.content.replaceChildren(el('div', { class: 'flex items-center gap-2 text-sm text-base-content/60' },\n\
-      icon('ph-pencil-simple-line'), el('span', { class: 'truncate', text: api.title })));\n\
-    document.body.append(root);\n\
-    fit();\n\
-    update();\n\
-    setView(view);\n\
-    if (restoredOn) later(() => { restoredOn = false; paintSub(); }, 6000);\n\
-    ta.focus({ preventScroll: true });\n\
-    ta.setSelectionRange(0, 0);\n\
-    ta.scrollTop = 0;\n\
- \n\
- \n\
-    later(measureSoon, 120);\n\
-    later(measureSoon, 600);\n\
-\n\
-    const unmount = () => {\n\
-      if (!alive) return;\n\
-      alive = false;\n\
-      clearTimeout(renderT);\n\
-      clearTimeout(asyncT);\n\
-      if (raf) cancelAnimationFrame(raf);\n\
-      for (const f of off.splice(0)) { try { f(); } catch {   } }\n\
-      root.remove();\n\
-    };\n\
-    return { text: () => ta.value, unmount };\n\
-  }\n\
-\n\
-  VARIANTS.studio = { mount };\n\
-})();\n\
-",
   "lib/kits/md-edit-tabs.js": " \n\
 \n\
  \n\
@@ -133217,8 +131061,7 @@ window.FabTuck = {\n\
 \n\
 \n\
 (() => {\n\
-  window.mdEditVariants = window.mdEditVariants || {};\n\
-  if (window.mdEditVariants.tabs) return;\n\
+  if (window.mdEditTabs) return;\n\
 \n\
   const el = (tag, attrs = {}, ...kids) => {\n\
     const n = document.createElement(tag);\n\
@@ -133315,7 +131158,6 @@ window.FabTuck = {\n\
     }, icon('ph-warning', 'text-base text-warning'), chipCount);\n\
     chip.addEventListener('mousedown', (e) => e.preventDefault());\n\
     chip.addEventListener('click', () => nextWarning());\n\
-    const sw = api.compareSwitch();\n\
 \n\
     const go = () => { if (api.changed(ta.value).any) api.publish(); };\n\
 \n\
@@ -133333,7 +131175,7 @@ window.FabTuck = {\n\
       publishBtn = el('button', { type: 'button', class: 'btn btn-primary btn-sm', 'data-md-edit-publish': '',\n\
                                   'data-title-tip': KEY(MAC ? '↵' : 'Enter') }, 'Publish changes');\n\
       const bar = el('div', { class: 'sticky top-0 z-10 flex min-h-11 items-center gap-1 border-b border-base-300 bg-base-200 pl-2 pr-1.5' },\n\
-        el('div', { class: 'flex self-end' }, tablist), el('div', { class: 'grow' }), sw);\n\
+        el('div', { class: 'flex self-end' }, tablist), el('div', { class: 'grow' }));\n\
       const foot = el('div', { class: 'flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-base-300 px-3 py-2' },\n\
         delta, chip, restoredNote, el('div', { class: 'grow' }),\n\
         el('div', { class: 'flex items-center gap-2' }, cancelBtn, publishBtn));\n\
@@ -133358,14 +131200,11 @@ window.FabTuck = {\n\
       const strip = el('div', { class: 'flex shrink-0 items-end gap-2 border-b border-base-300 pl-1 pr-2' },\n\
         tablist, el('div', { class: 'grow' }),\n\
         el('div', { class: 'flex shrink-0 items-center gap-2 self-center' }, chip, delta));\n\
-\n\
-\n\
-      const swRow = sw ? el('div', { class: 'flex shrink-0 justify-center border-b border-base-300 px-2 py-1.5' }, sw) : null;\n\
       scroller = el('div', { class: 'relative min-h-0 flex-1 overflow-y-auto overscroll-contain' }, write, preview, changes);\n\
  \n\
 \n\
 \n\
-      const sheet = el('div', { class: 'absolute inset-x-0 top-0 flex h-full flex-col' }, head, swRow, strip, scroller);\n\
+      const sheet = el('div', { class: 'absolute inset-x-0 top-0 flex h-full flex-col' }, head, strip, scroller);\n\
       const root = el('div', {\n\
         class: 'fixed inset-0 z-[90] touch-manipulation bg-base-100 text-base-content',\n\
         role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Edit § ' + api.title,\n\
@@ -133724,7 +131563,7 @@ window.FabTuck = {\n\
     };\n\
   }\n\
 \n\
-  window.mdEditVariants.tabs = { mount };\n\
+  window.mdEditTabs = { mount };\n\
 })();\n\
 ",
   "lib/kits/md-edit.js": " \n\
@@ -133733,7 +131572,7 @@ window.FabTuck = {\n\
 \n\
  \n\
 \n\
- \n\
+\n\
 \n\
 \n\
 \n\
@@ -134103,7 +131942,7 @@ window.FabTuck = {\n\
       if (gen) { letGo(); refuse('Generated file. ' + gen.why); return; }\n\
       const write = () => {\n\
         content.replaceChildren(spin());\n\
-        mount({ sec, addr, full, at, body, rules, meta, panel, content, close, edit, rerender }, pickVariant());\n\
+        mount({ sec, addr, full, at, body, rules, meta, panel, content, close, edit, rerender });\n\
       };\n\
 \n\
  \n\
@@ -134153,31 +131992,10 @@ window.FabTuck = {\n\
  \n\
  \n\
 \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
 \n\
 \n\
-  const VARIANTS = ['tabs', 'studio'];\n\
-  const query = (k) => { try { return new URLSearchParams(location.search).get(k); } catch { return null; } };\n\
-  const pickVariant = () => {\n\
-    const q = query('editor');\n\
-    if (VARIANTS.includes(q)) return q;\n\
-    try { const v = localStorage.getItem('mdEdit:editor'); if (VARIANTS.includes(v)) return v; } catch {   }\n\
-    return 'tabs';\n\
-  };\n\
- \n\
-  const needVariant = (name) => {\n\
-    const have = (window.mdEditVariants || {})[name];\n\
-    if (have) return Promise.resolve(have);\n\
-    const load = name === 'studio' ? ghRef.load('kits/md-edit-studio.js') : ghRef.load('kits/md-edit-tabs.js');\n\
-    return load.then(() => (window.mdEditVariants || {})[name] || null).catch(() => null);\n\
-  };\n\
+  const needEditor = () => window.mdEditTabs ? Promise.resolve(window.mdEditTabs)\n\
+    : ghRef.load('kits/md-edit-tabs.js').then(() => window.mdEditTabs || null).catch(() => null);\n\
   const needMdDiff = () => window.mdDiff ? Promise.resolve() : ghRef.load('kits/md-diff.js');\n\
 \n\
  \n\
@@ -134202,7 +132020,6 @@ window.FabTuck = {\n\
  \n\
 \n\
  \n\
-\n\
 \n\
  \n\
  \n\
@@ -134235,18 +132052,6 @@ window.FabTuck = {\n\
     if (kind === 'bold') return wrap('**', '**', 'bold text');\n\
     if (kind === 'italic') return wrap('_', '_', 'italic text');\n\
     if (kind === 'link') { const t = sel || 'link text'; return put('[' + t + '](url)', a, b, t.length + 3, t.length + 6); }\n\
-  }\n\
-\n\
- \n\
-  function switcher(current, go) {\n\
-    const wrap = el('div', { class: 'join', 'data-md-edit-switch': '' });\n\
-    for (const [id, label] of [['tabs', 'Wikipedia'], ['studio', 'Studio']]) {\n\
-      const b = el('button', { type: 'button', class: 'btn btn-xs join-item' + (id === current ? ' btn-active' : ''),\n\
-                               'data-md-edit-switch-to': id, text: label });\n\
-      if (id !== current) b.addEventListener('click', () => go(id));\n\
-      wrap.append(b);\n\
-    }\n\
-    return wrap;\n\
   }\n\
 \n\
 \n\
@@ -134296,22 +132101,18 @@ window.FabTuck = {\n\
     };\n\
   }\n\
 \n\
-  async function mount(s, name, carried) {\n\
+  async function mount(s) {\n\
     const { sec, addr, panel, content, close } = s;\n\
     const key = s.key || (s.key = draftKey(addr, sec));\n\
-    let initial = carried, restored = false;\n\
-    if (initial == null) {\n\
-      const saved = drafts.get(key);\n\
-      restored = !!(saved && saved.base === sec.raw && saved.raw !== sec.raw);\n\
-      initial = restored ? saved.raw : sec.raw;\n\
-    }\n\
-    const V = (await needVariant(name)) || BASIC;\n\
+    const saved = drafts.get(key);\n\
+    const restored = !!(saved && saved.base === sec.raw && saved.raw !== sec.raw);\n\
+    const initial = restored ? saved.raw : sec.raw;\n\
+    const V = (await needEditor()) || BASIC;\n\
     if (!panel.isConnected) return;\n\
     let handle = null, t = null;\n\
     const bodyAfter = (text) => place(s.body, 0, sec, text);\n\
     const api = {\n\
-      name: V === BASIC ? 'basic' : name,\n\
-      sec, addr, title: sec.title, depth: sec.depth, fileLine: sec.startLine,\n\
+      sec, addr, title: sec.title, depth: sec.depth,\n\
       original: sec.raw, initial, restored, panel, content,\n\
  \n\
  \n\
@@ -134324,8 +132125,6 @@ window.FabTuck = {\n\
         }, 400);\n\
       },\n\
       check: (text) => checks(sec, text, { body: bodyAfter(text), line: sec.startLine }),\n\
-\n\
-      checkAsync: (text) => Promise.all(asyncJobs(s, text, bodyAfter(text), api.check(text)).map(j => j.done)),\n\
       changed: (text) => changedLines(sec.raw, text),\n\
       preview: (host, text) => preview(host, text),\n\
       changes: (host, text) => changesInto(host, sec.raw, text),\n\
@@ -134343,13 +132142,6 @@ window.FabTuck = {\n\
         setTimeout(() => { delete button.dataset.armed; button.innerHTML = label; button.classList.remove('text-error'); }, 3000);\n\
       },\n\
       cancel: () => { clearTimeout(t); if (handle) handle.unmount(); drafts.drop(key); close(); },\n\
-      compareSwitch: () => query('editor') == null ? null : switcher(api.name, async (to) => {\n\
-        const text = handle.text();\n\
-        handle.unmount();\n\
-        content.replaceChildren(spin());\n\
-        try { localStorage.setItem('mdEdit:editor', to); } catch {   }\n\
-        await mount(s, to, text);\n\
-      }),\n\
     };\n\
     content.replaceChildren();\n\
     const free = capZoom();\n\
@@ -134713,7 +132505,7 @@ window.FabTuck = {\n\
 \n\
     offsetOf, splice, place, rebase, heading, checks, addedLines, newLinks,\n\
     matches, generated, rulesFor, outputsOf, reviewText, summarize, editableRef,\n\
-    REVIEW, changedLines, format, pickVariant,\n\
+    REVIEW, changedLines, format,\n\
     _commit: commit, _asyncJobs: asyncJobs,\n\
   };\n\
 })();\n\
@@ -142454,7 +140246,6 @@ window.ProgramMeasures = {\n\
                             <span x-html=\"measureMeans(p, m)\"></span></p>\n\
                         </div>\n\
                         <p x-show=\"measureState(m) === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
-                        <p x-show=\"measureState(m) === 'locked'\" class=\"text-base text-base-content/50\">Sign in to read it.</p>\n\
                         <p x-show=\"measureState(m) === 'missing'\" class=\"text-base text-base-content/50\">\n\
                           Not written yet at <span class=\"font-mono text-sm\" x-text=\"m\"></span></p>\n\
                         <p x-show=\"measureState(m) === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"measureData[m]?.err\"></p>\n\
@@ -142604,7 +140395,7 @@ window.ProgramMeasures = {\n\
                 </template>`,\n\
     };\n\
   },\n\
-  members({ HUB, keep }) {\n\
+  members({ keep }) {\n\
     const { weekOf, weekRange, weekParts, weekLabel } = window.MapUi;\n\
 \n\
  \n\
@@ -142673,7 +140464,6 @@ window.ProgramMeasures = {\n\
         for (const m of p.measures) {\n\
           const at = window.RepoAddress.parse(m);\n\
           if (!at) this.measureData[m] ||= { state: 'error', err: 'Not an owner/repo@ref:path address' };\n\
-          else if (!this.hasToken() && at.repo !== HUB) this.measureData[m] ||= { state: 'locked' };\n\
           else keep(this.measureData, m, 'measures', 'The measure ' + this.measureName(m),\n\
             async () => ({ data: JSON.parse((await this.ghAt(at.repo, at.ref).get(at.path, window.GH.FRESH)).text) }), { absent: 'missing' });\n\
         }\n\
@@ -142968,7 +140758,6 @@ window.ProgramPlots = {\n\
 \n\
     const panelState = expr => `\n\
                                   <p x-show=\"${expr} === 'loading'\" class=\"text-sm text-base-content/40\">Loading…</p>\n\
-                                  <p x-show=\"${expr} === 'locked'\" class=\"text-sm text-base-content/50\">Sign in to read it.</p>\n\
                                   <p x-show=\"${expr} === 'missing'\" class=\"text-sm text-base-content/50\">Not there at this revision.</p>\n\
                                   <p x-show=\"${expr} === 'error'\" class=\"text-sm text-error\">Could not read it.</p>`;\n\
  \n\
@@ -143000,7 +140789,7 @@ window.ProgramPlots = {\n\
 \n\
 \n\
                     <span x-show=\"activityOf(p).total && activityOf(p).read.length < activityOf(p).total\"\n\
-                          class=\"self-end px-1 text-xs tabular-nums text-base-content/45\" :data-title-tip=\"activityOf(p).left?.tip || 'Signed in, every linked path is read'\" data-program-areas-read\n\
+                          class=\"self-end px-1 text-xs tabular-nums text-base-content/45\" :data-title-tip=\"activityOf(p).left?.tip || ''\" data-program-areas-read\n\
                           x-text=\"'From ' + activityOf(p).read.length + ' of ' + activityOf(p).total + ' paths'\"></span>\n\
 \n\
 \n\
@@ -143378,7 +141167,7 @@ window.ProgramPlots = {\n\
                 </div>`,\n\
     };\n\
   },\n\
-  members({ HUB, PROGRAM_HEAT_WEEKS, RAIL_STEP, keep, memoPanel, dayWords, textOf }) {\n\
+  members({ PROGRAM_HEAT_WEEKS, RAIL_STEP, keep, memoPanel, dayWords, textOf }) {\n\
  \n\
  \n\
     const TILE_WEEKS = 26;\n\
@@ -143419,9 +141208,8 @@ window.ProgramPlots = {\n\
       briefMd(p){ return window.Programs.briefMd(p.label, this.briefOf(p).brief, this.briefNames(p), r => this.briefUrl(p, r)); },\n\
       copyBrief(p){ this.copy(this.briefMd(p), 'brief'); },\n\
 \n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
       areaState(p, a){\n\
         const act = this.activityOf(p);\n\
         if (!a.docs.length) return 'none';\n\
@@ -143582,7 +141370,6 @@ window.ProgramPlots = {\n\
       openRepoOf(repo){ if (repo) window.__app?.openPinned?.(repo); },\n\
 \n\
  \n\
- \n\
 \n\
       regTarget(p, path, repo = ''){\n\
         const targetRepo = repo || p.repo;\n\
@@ -143606,13 +141393,8 @@ window.ProgramPlots = {\n\
       },\n\
       readRegistry(p, path, repo = ''){\n\
         const t = this.regTarget(p, path, repo), key = t.repo + '@' + t.ref + ':' + path;\n\
-        if (!this.hasToken() && t.repo !== HUB) { this.registries[key] ||= { state: 'locked', rows: [] }; return; }\n\
-        return keep(this.registries, key, 'registry ' + path.split('/').pop(), 'The registry ' + key, async () => {\n\
-          if (this.hasToken()) return { rows: window.Csv.rows((await this.ghAt(t.repo, t.ref).get(path)).text) };\n\
-          const res = await window.fetch(rawUrl(t, path));\n\
-          if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { status: res.status });\n\
-          return { rows: window.Csv.rows(await res.text()) };\n\
-        }, { none: { rows: [] }, absent: 'missing' });\n\
+        return keep(this.registries, key, 'registry ' + path.split('/').pop(), 'The registry ' + key, async () =>\n\
+          ({ rows: window.Csv.rows((await this.ghAt(t.repo, t.ref).get(path)).text) }), { none: { rows: [] }, absent: 'missing' });\n\
       },\n\
 \n\
 \n\
@@ -143677,7 +141459,6 @@ window.ProgramPlots = {\n\
         const none = state => ({ state, icon, layout: '', items: [], total: 0, of: 0 });\n\
         if (pn.source === 'repos') {\n\
           const shell = window.__app;\n\
-          if (!this.hasToken()) return none('locked');\n\
           const repos = shell?.estateRepos || [];\n\
           return shape('icons', repos.map(r => ({ key: r.repo, label: r.repo.split('/').pop(),\n\
             markHtml: shell.repoMarkHtml?.(r, { cls: 'text-base' }) || '<i class=\"ph-duotone ph-github-logo\"></i>', repo: r.repo })), repos.length);\n\
@@ -143685,7 +141466,7 @@ window.ProgramPlots = {\n\
         if (pn.source === 'research') {\n\
  \n\
           const repo = pn.repo || p.repo, src = this.sources.find(x => x.repo === repo);\n\
-          if (!src) return none(!this.hasToken() ? 'locked' : Object.keys(window.__app?.estateConfigs || {}).length ? 'missing' : 'loading');\n\
+          if (!src) return none(Object.keys(window.__app?.estateConfigs || {}).length ? 'missing' : 'loading');\n\
           const at = { repo, ref: src.ref || 'main' }, all = (Array.isArray(src.config?.research) ? src.config.research : [])\n\
             .filter(e => e && typeof e.path === 'string');\n\
           const items = window.Programs.pick(all, pn.where).map(e => ({ key: e.path, label: e.label || e.path, peek: this.peek(at, e.path),\n\
@@ -146149,7 +143930,6 @@ window.ProgramTalk = {\n\
  \n\
  \n\
  \n\
- \n\
 \n\
 \n\
 \n\
@@ -146219,7 +143999,7 @@ window.ProgramTalk = {\n\
 \n\
       const pr = m.number ? m.repo + '#' + m.number : m.pr;\n\
       put({ ...base, id: pr, key: 'main:' + pr, kind: 'change', title: m.title || '',\n\
-            headline: m.line || '', hkey: m.hkey || '', summary: m.summary || '', walk: m.walk || '',\n\
+            summary: m.summary || '', walk: m.walk || '',\n\
             sha: m.number ? '' : m.sha || '', diff: m.number ? diffHref(m.repo, m.number) : '', items,\n\
             was: items.length ? items.map(i => i.key) : ['main:walk:' + pr] });\n\
     }\n\
@@ -147664,13 +145444,11 @@ window.ProgramTalk = {\n\
   };\n\
 })();\n\
 ",
-  "lib/kits/repo-config-cache.js": " \n\
- \n\
-\n\
-\n\
+  "lib/kits/repo-config-cache.js": "\n\
  \n\
 \n\
  \n\
+\n\
 \n\
 \n\
  \n\
@@ -147678,10 +145456,9 @@ window.ProgramTalk = {\n\
 \n\
 (() => {\n\
   const CACHE_PATH = 'state/configs.json';\n\
-  const HISTORY_CAP = 20;\n\
 \n\
 \n\
-\n\
+ \n\
 \n\
   function hashConfig(config) {\n\
     const s = config == null ? '\\0null' : JSON.stringify(config);\n\
@@ -147692,9 +145469,6 @@ window.ProgramTalk = {\n\
 \n\
  \n\
 \n\
-\n\
- \n\
-\n\
  \n\
  \n\
 \n\
@@ -147702,25 +145476,14 @@ window.ProgramTalk = {\n\
 \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-  function mergeRepo(prev, fetched, nowISO, cap = HISTORY_CAP) {\n\
+  function mergeRepo(prev, fetched, nowISO) {\n\
     const config = fetched?.config ?? null;\n\
     const configName = fetched?.configName ?? null;\n\
     const hash = hashConfig(config);\n\
-    const history = Array.isArray(prev?.history) ? prev.history.slice() : [];\n\
-    const last = history[history.length - 1];\n\
-    if (!last || last.hash !== hash) {\n\
-      history.push({ at: nowISO, hash, config, configName });\n\
-      while (history.length > cap) history.shift();\n\
-    }\n\
 \n\
 \n\
     const align = fetched?.align ?? prev?.align ?? null;\n\
-    return { config, configName, hash, fetchedAt: nowISO, history,\n\
+    return { config, configName, hash, fetchedAt: nowISO,\n\
              ...(align ? { align, alignHash: hashConfig(align) } : {}) };\n\
   }\n\
 \n\
@@ -147744,15 +145507,19 @@ window.ProgramTalk = {\n\
  \n\
 \n\
 \n\
-  function buildCache(prev, fetched, nowISO, cap = HISTORY_CAP, carry = null) {\n\
+  function buildCache(prev, fetched, nowISO, carry = null) {\n\
     const repos = {};\n\
     for (const [repo, f] of Object.entries(fetched || {})) {\n\
-      repos[repo] = mergeRepo(prev?.repos?.[repo], f, nowISO, cap);\n\
+      repos[repo] = mergeRepo(prev?.repos?.[repo], f, nowISO);\n\
     }\n\
     for (const repo of (carry || [])) {\n\
       if (repo in repos) continue;\n\
       const was = prev?.repos?.[repo];\n\
-      if (was) repos[repo] = was;\n\
+      if (!was) continue;\n\
+ \n\
+\n\
+      const { history, ...kept } = was;\n\
+      repos[repo] = kept;\n\
     }\n\
     return { generatedAt: nowISO, repos };\n\
   }\n\
@@ -147774,7 +145541,7 @@ window.ProgramTalk = {\n\
       || pr[k]?.hash !== nr[k]?.hash || pr[k]?.alignHash !== nr[k]?.alignHash);\n\
   }\n\
 \n\
-  window.RepoConfigCache = { CACHE_PATH, HISTORY_CAP, hashConfig, mergeRepo, buildCache, changedRepos };\n\
+  window.RepoConfigCache = { CACHE_PATH, hashConfig, mergeRepo, buildCache, changedRepos };\n\
 })();\n\
 ",
   "lib/kits/repo-config.js": " \n\
@@ -150360,23 +148127,12 @@ window.ProgramTalk = {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-  const DEFAULT_AT_WEEK = 7 * 864e5;\n\
-  function stalePaths(prev, listing, now = Date.now()) {\n\
+  function stalePaths(prev, listing) {\n\
     const have = Object.fromEntries(priorRows(prev));\n\
     const capped = prev?.cappedV === ROW_V ? (prev?.capped || {}) : {};\n\
-    const lacksDefaultAt = (row) => !!row && !('defaultAt' in row)\n\
-      && now - Date.parse(lastAt(row)) < DEFAULT_AT_WEEK;\n\
     return (listing || [])\n\
       .filter(e => e && e.path && capped[e.path] !== e.sha\n\
-                && (have[e.path]?.sha !== e.sha || have[e.path]?.v !== ROW_V\n\
-                    || lacksDefaultAt(have[e.path])))\n\
+                && (have[e.path]?.sha !== e.sha || have[e.path]?.v !== ROW_V))\n\
       .map(e => e.path);\n\
   }\n\
 \n\
@@ -152158,948 +149914,6 @@ window.ProgramTalk = {\n\
   window.SessionEvidence = { FORMAT, decode, chunkLoader };\n\
 })();\n\
 ",
-  "lib/kits/session-export.js": " \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-(() => {\n\
-  const SR = () => {\n\
-    if (!window.sessionRender) throw new Error('session-export: load session-render.js first');\n\
-    return window.sessionRender;\n\
-  };\n\
-  const h = (...a) => {\n\
-    if (!window.swipeDeck) throw new Error('session-export: load swipe-deck.js first');\n\
-    return window.swipeDeck.h(...a);\n\
-  };\n\
-\n\
-  const ROLE = {\n\
-    user: { label: 'You', cls: 'text-primary' },\n\
-    assistant: { label: 'Claude', cls: 'text-secondary' },\n\
-    tool: { label: 'Tool', cls: 'text-base-content/60' },\n\
-    meta: { label: 'Note', cls: 'text-warning' },\n\
-  };\n\
-\n\
- \n\
- \n\
-\n\
-  const DEFAULTS = { asks: true, replies: true, args: true,\n\
-                     bodies: false, stamps: true, head: true, caveats: true };\n\
-\n\
- \n\
- \n\
- \n\
-  function model(record) {\n\
-    if (record && Object.hasOwn(record, 'evidence_encoding'))\n\
-      throw new Error('Open the complete session record before exporting its detailed activity.');\n\
-    const sr = SR();\n\
-    const cards = sr.groups(sr.turns(record));\n\
-    const flat = [], cardOf = [], cardStart = [];\n\
-    cards.forEach((c, ci) => {\n\
-      cardStart.push(flat.length);\n\
-      c.forEach(t => { cardOf.push(ci); flat.push(t); });\n\
-    });\n\
-    return { cards, flat, cardOf, cardStart };\n\
-  }\n\
-\n\
-  const asSet = sel => sel == null ? null : (sel instanceof Set ? sel : new Set(sel));\n\
-\n\
-\n\
-\n\
-  const heading = t => t.label || ROLE[t.role]?.label || t.role;\n\
-\n\
-  function emit(t, o) {\n\
-    const parts = ['**' + heading(t) + '**' + (o.stamps && t.ts ? '  ·  ' + t.ts : '')];\n\
-    if (t.role === 'tool') {\n\
-      if (o.args && t.parts?.arg) parts.push(t.parts.arg);\n\
-      if (o.bodies && t.parts?.body) parts.push(t.parts.body);\n\
-      if (!o.args && !o.bodies) parts.push('*(call only)*');\n\
-    } else if (t.md) {\n\
-      parts.push(t.md);\n\
-    }\n\
-    return parts.join('\\n\\n');\n\
-  }\n\
-\n\
- \n\
- \n\
- \n\
-  const gapsOf = m =>\n\
-    m.flat.find(t => t.role === 'meta' && (t.capture || /does not hold/i.test(t.label || '')))?.md || '';\n\
-\n\
-  function headBlock(record, m, chosen, o) {\n\
-    const sr = SR();\n\
-    const d = sr.describe(record);\n\
-    const cards = new Set(chosen.map(i => m.cardOf[i]));\n\
-    const whole = chosen.length === m.flat.length;\n\
-    const local = /^local-conversation\\/\\d+$/.test(record.format || '');\n\
-    const lines = ['# ' + d.title];\n\
-    if (d.subtitle) lines.push('_' + d.subtitle + '_');\n\
-\n\
-    const scope = whole\n\
-      ? `${local ? 'All rendered turns' : 'The whole record'}: ${m.flat.length} turns across ${m.cards.length} cards.`\n\
-      : `Excerpt: ${chosen.length} of ${m.flat.length} turns, from ${cards.size} of ${m.cards.length} cards`\n\
-        + (cards.size <= 6 ? ' (' + [...cards].sort((a, b) => a - b).map(i => i + 1).join(', ') + ').' : '.');\n\
-\n\
- \n\
-\n\
-    const hasCalls = chosen.some(i => m.flat[i].role === 'tool');\n\
-    const bound = (local\n\
-      ? 'This text export contains the rendered conversation and tool projections. See the record\\'s capture coverage for source limitations.'\n\
-      : (record.schema || 1) >= 16\n\
-        ? 'This excerpt reads a captured session record. Media bytes and redundant harness copies are omitted from the record.'\n\
-        : 'This is a captured session record, not a full transcript: prompts, prose and '\n\
-          + 'result bodies are stored under caps, and some results are dropped by policy.')\n\
-      + (hasCalls && !o.bodies ? ' Tool result bodies are omitted from this excerpt.' : '');\n\
-    lines.push(scope + ' ' + bound);\n\
-    if (record.agent_session) lines.push('Session: ' + record.agent_session);\n\
-\n\
-    if (o.caveats) {\n\
-      const g = gapsOf(m);\n\
-      if (g) lines.push((/^local-conversation\\/\\d+$/.test(record.format || '')\n\
-        ? '**Capture coverage**' : '**What this record does not hold**') + '\\n\\n' + g);\n\
-    }\n\
-    return lines.join('\\n\\n');\n\
-  }\n\
-\n\
- \n\
- \n\
-  function markdown(record, sel, opts = {}) {\n\
-    const o = { ...DEFAULTS, ...opts };\n\
-    const m = opts.model || model(record);\n\
-    const set = asSet(sel);\n\
-    const chosen = m.flat.map((_, i) => i).filter(i => !set || set.has(i));\n\
-    if (!chosen.length) return '';\n\
-\n\
-    const out = [];\n\
-    if (o.head) out.push(headBlock(record, m, chosen, o));\n\
- \n\
-\n\
-    let prev = -1;\n\
-    for (const i of chosen) {\n\
-      if (prev !== -1 && i !== prev + 1) out.push('---');\n\
-      else if (prev === -1 && o.head) out.push('---');\n\
-      out.push(emit(m.flat[i], o));\n\
-      prev = i;\n\
-    }\n\
-    return out.join('\\n\\n') + '\\n';\n\
-  }\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-  const TITLE_CLS = {\n\
-    'lead-sentence': 'text-base-content',\n\
-    'tool-calls': 'text-base-content/50 italic',\n\
-    'lead-short': 'text-base-content/50 italic',\n\
-    none: 'text-base-content/40 italic',\n\
-  };\n\
-\n\
- \n\
- \n\
-  const ROLE_WORD = { user: 'You', assistant: 'Claude', tool: 'Tool', meta: 'Note' };\n\
-\n\
-  const ROLE_CLS = {\n\
-    user: 'text-primary', assistant: '',\n\
-    tool: 'text-base-content/40', meta: 'text-warning',\n\
-  };\n\
-\n\
- \n\
-\n\
-  const roleOf = (role) => window.chatRender.ROLES[role] || window.chatRender.ROLES.meta;\n\
-\n\
- \n\
- \n\
-  function leadIcon(role, mt) {\n\
-    const { icon, tint } = roleOf(role);\n\
-    const el = h('i', { class: 'ph ' + icon + ' text-[11px] leading-none ' + mt + (tint ? ' opacity-80' : ' opacity-40') });\n\
-    if (tint) el.style.color = tint;\n\
-    return el;\n\
-  }\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-  function richLine(md, cls) {\n\
-    const el = h('span', { class: cls });\n\
-    const reduce = (t) => (window.readAloud?.speechText?.(t) || t || '').replace(/\\s+/g, ' ').trim();\n\
-    const src = String(md || '');\n\
-    const runs = [];\n\
-    const re = /\\*\\*(.+?)\\*\\*/g;\n\
-    let last = 0, m;\n\
-    while ((m = re.exec(src))) {\n\
-      if (m.index > last) runs.push({ raw: src.slice(last, m.index), bold: false });\n\
-      runs.push({ raw: m[1], bold: true });\n\
-      last = m.index + m[0].length;\n\
-    }\n\
-    if (last < src.length) runs.push({ raw: src.slice(last), bold: false });\n\
-    let prev = '';\n\
-    for (const r of runs) {\n\
-      const t = reduce(r.raw);\n\
-      if (!t) continue;\n\
- \n\
- \n\
- \n\
-      if (el.childNodes.length && (/^\\s/.test(r.raw) || /\\s$/.test(prev))) el.append(' ');\n\
-      el.append(r.bold ? h('span', { class: 'font-semibold text-base-content/80' }, t) : t);\n\
-      prev = r.raw;\n\
-    }\n\
-    return el;\n\
-  }\n\
-\n\
-\n\
-\n\
-  function roleTag(role, size = 'text-[13px]') {\n\
-    const el = h('span', { class: size + ' font-medium ' + (ROLE_CLS[role] ?? ROLE_CLS.tool) },\n\
-      ROLE_WORD[role] || ROLE_WORD.meta);\n\
-    if (role === 'assistant') el.style.color = roleOf(role).tint;\n\
-    return el;\n\
-  }\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-  function cardStretches(agenda, cards, record) {\n\
-    if (!Array.isArray(agenda) || !agenda.length) return (cards || []).map(() => -1);\n\
-    const ms = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : 0; };\n\
-    const prompts = record?.prompts || [];\n\
-    const starts = agenda.map(s => ms(s.at) || ms(prompts[s.start]?.at));\n\
-    let k = 0, asks = 0;\n\
-    return cards.map(turns => {\n\
-      const ask = (turns || []).find(t => t.role === 'user');\n\
-      if (!ask) return k;\n\
-      const at = ms(ask.at), u = asks++;\n\
-      for (let i = k; i < agenda.length; i++) {\n\
-        const begun = starts[i] && at ? starts[i] <= at : agenda[i].start <= u;\n\
-        if (begun) k = i;\n\
-      }\n\
-      return k;\n\
-    });\n\
-  }\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-  function index(record, opts = {}) {\n\
-    const m = model(record);\n\
-    const line = SR().cardOutline(m.cards);\n\
-    const o = { ...DEFAULTS, ...opts };\n\
-\n\
-    const el = h('div', { class: 'flex h-full flex-col min-h-0' });\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-    const peekBody = h('div', {});\n\
-    const peekTitle = h('span', { class: 'text-[11px] uppercase tracking-wide text-base-content/50' });\n\
-    const peekShut = h('button', {\n\
-      class: 'btn btn-ghost btn-xs btn-circle -mr-1 text-base-content/40',\n\
-      'aria-label': 'Close', 'data-title-tip': 'Close',\n\
-    }, h('i', { class: 'ph ph-x text-sm' }));\n\
-    const peek = h('div', {\n\
-\n\
- \n\
-      class: 'hidden absolute left-2 right-2 z-30 max-w-[34rem] max-h-[min(60vh,26rem)] overflow-y-auto '\n\
-        + 'overscroll-contain scrollbar-thin rounded-xl border border-base-300 bg-base-100 '\n\
-        + 'px-3 pb-3 pt-2 shadow-xl',\n\
-      role: 'group',\n\
-    },\n\
-      h('div', { class: 'mb-1 flex items-center justify-between gap-2' }, peekTitle, peekShut),\n\
-      peekBody);\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-    const HOVER_MS = 140, LEAVE_MS = 220;\n\
-    let hoverT = null, leaveT = null;\n\
-    const canHover = () => !window.matchMedia || window.matchMedia('(hover: hover)').matches;\n\
-    let peekAt = null;\n\
-    const shutPeek = () => {\n\
-      clearTimeout(hoverT);\n\
-      peek.classList.add('hidden');\n\
-      if (peekAt) {\n\
-        peekAt.trigger.setAttribute('aria-expanded', 'false');\n\
-        const rule = peek.parentElement?.querySelector(':scope > .pointer-events-none');\n\
-        if (rule) rule.style.opacity = '';\n\
-      }\n\
-      peek.remove();\n\
-      peekAt = null;\n\
-    };\n\
-\n\
-\n\
-    const showPeek = (key, trigger, host, label, fill) => {\n\
-      clearTimeout(leaveT);\n\
-      clearTimeout(hoverT);\n\
-      if (peekAt && peekAt.key === key) return shutPeek();\n\
-      shutPeek();\n\
-      peekTitle.textContent = label;\n\
-      peekAt = { key, trigger };\n\
-\n\
- \n\
-      const body = h('div', {});\n\
-      (async () => fill(body))().catch((e) => {\n\
-        window.__note?.(e, { where: 'the session outline', why: 'A line did not open' });\n\
-        body.textContent = 'This line did not open: ' + (e?.message || e);\n\
-      });\n\
-      peekBody.replaceChildren(body);\n\
-      host.append(peek);\n\
-      peek.style.top = (trigger.offsetTop + trigger.offsetHeight + 6) + 'px';\n\
-      peek.classList.remove('hidden');\n\
-      peek.scrollTop = 0;\n\
-      trigger.setAttribute('aria-expanded', 'true');\n\
-      const rule = host.querySelector(':scope > .pointer-events-none');\n\
-      if (rule) rule.style.opacity = '1';\n\
-    };\n\
-    peekShut.addEventListener('click', (e) => { e.stopPropagation(); shutPeek(); });\n\
-    const armLeave = () => { clearTimeout(leaveT); leaveT = setTimeout(shutPeek, LEAVE_MS); };\n\
-\n\
- \n\
-    peek.addEventListener('pointerover', () => { if (canHover()) clearTimeout(leaveT); });\n\
-    peek.addEventListener('pointerout', (e) => {\n\
-      if (!canHover()) return;\n\
-      if (!peek.contains(e.relatedTarget)) armLeave();\n\
-    });\n\
- \n\
- \n\
-\n\
-\n\
-    el.addEventListener('pointerdown', (e) => {\n\
-      if (peekAt && !peek.contains(e.target) && !peekAt.trigger.contains(e.target)) shutPeek();\n\
-    }, true);\n\
-    el.addEventListener('keydown', (e) => {\n\
-\n\
-      if (e.key === 'Escape' && peekAt) { e.preventDefault(); shutPeek(); }\n\
-    });\n\
-\n\
-\n\
-\n\
-    const asTrigger = (el, key, host, label, fill) => {\n\
-      el.setAttribute('role', 'button');\n\
-      el.setAttribute('tabindex', '0');\n\
-      el.setAttribute('aria-expanded', 'false');\n\
-      el.classList.add('cursor-pointer');\n\
-      const go = (e) => { e.stopPropagation(); showPeek(key, el, host, label, fill); };\n\
-      el.addEventListener('click', go);\n\
-      el.addEventListener('keydown', (e) => {\n\
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); }\n\
-      });\n\
-      el.addEventListener('pointerover', () => {\n\
-        if (!canHover()) return;\n\
-        clearTimeout(leaveT);\n\
-        if (peekAt && peekAt.key === key) return;\n\
-        clearTimeout(hoverT);\n\
-        hoverT = setTimeout(() => showPeek(key, el, host, label, fill), HOVER_MS);\n\
-      });\n\
-      el.addEventListener('pointerout', (e) => {\n\
-        if (!canHover()) return;\n\
-        clearTimeout(hoverT);\n\
-        if (!el.contains(e.relatedTarget)) armLeave();\n\
-      });\n\
-\n\
-\n\
-      return el;\n\
-    };\n\
-\n\
- \n\
-    const list = h('div', { class: 'flex flex-col' });\n\
-\n\
- \n\
-    const chips = [];\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-    const withChip = (el) => {\n\
-      const chip = window.chatRender.moreChip(0, false, 'Read the rest of this line');\n\
-      chip.hidden = true;\n\
-      chip.classList.add('not-prose');\n\
-      chips.push({ el, chip, orig: [...el.childNodes].map(n => n.cloneNode(true)) });\n\
-      return el;\n\
-    };\n\
-\n\
-\n\
-    const boxes = [];\n\
-\n\
-\n\
- \n\
-\n\
-    const agenda = Array.isArray(o.agenda) ? o.agenda.filter(x => x && x.topic) : [];\n\
-    const stretchOf = cardStretches(agenda, m.cards, record);\n\
-    const STICK = 'var(--chrome-h,0px)';\n\
-    const sections = [];\n\
-    let into = list;\n\
-    const seenTopics = new Set();\n\
-    const topicHead = (st) => {\n\
-      const again = seenTopics.has(st.topic.toLowerCase());\n\
-      seenTopics.add(st.topic.toLowerCase());\n\
-      const range = st.end > st.start ? 'turns ' + (st.start + 1) + '\\u2013' + (st.end + 1) : 'turn ' + (st.start + 1);\n\
-      const tip = [st.kind && ({ new: 'New work', improve: 'Improving something that existed',\n\
-                                 fix: 'A fix', explore: 'A question or investigation' })[st.kind],\n\
-                   again && 'The session comes back to this topic here',\n\
-                   st.state && 'Ended on: ' + st.state.line].filter(Boolean).join('. ');\n\
-      return h('div', {\n\
-        class: 'sticky z-10 flex items-baseline gap-2 border-b border-base-300 bg-base-100 px-3 '\n\
-          + (st.minor ? 'py-1 text-[12px] text-base-content/50' : 'py-1.5 text-[13px] font-semibold text-base-content/85'),\n\
-        style: 'top:' + STICK,\n\
-        'data-topic-head': '1',\n\
-        ...(tip ? { 'data-title-tip': tip } : {}),\n\
-      },\n\
-        again ? h('span', { class: 'shrink-0 font-normal text-base-content/45' }, '\\u21a9') : null,\n\
-        h('span', { class: 'min-w-0 grow line-clamp-2' }, st.topic),\n\
-        h('span', { class: 'shrink-0 font-mono text-[10px] font-normal tabular-nums text-base-content/40' }, range),\n\
-        st.state ? h('span', { class: 'shrink-0 text-[11px] font-normal' }, st.state.glyph) : null);\n\
-    };\n\
-\n\
-    const notesSeen = {};\n\
-    line.forEach((card, ci) => {\n\
-      const turns = m.cards[ci];\n\
-      const k = stretchOf[ci];\n\
-      if (k >= 0 && (!sections.length || sections[sections.length - 1].k !== k)) {\n\
-        into = h('section', { style: 'scroll-margin-top:' + STICK, 'data-stretch': String(k) },\n\
-          topicHead(agenda[k]));\n\
-        sections.push({ k, el: into, ci });\n\
-        list.append(into);\n\
-      }\n\
-\n\
- \n\
- \n\
-      const ask = turns.find(t => t.role === 'user');\n\
-      const lead = (ask?.md || '').trim() || card.title;\n\
-\n\
-      const title = h('div', {\n\
-\n\
- \n\
-\n\
-\n\
-        class: (ask ? 'w-fit max-w-full ' : 'w-full ') + 'text-left leading-snug line-clamp-2 '\n\
-          + (ask ? 'text-[13px] font-normal '\n\
-                 : 'text-[15px] font-medium sm:text-sm ')\n\
-          + (ask ? '' : (TITLE_CLS[card.source] || '')),\n\
-      }, lead);\n\
-\n\
- \n\
- \n\
-\n\
-      if (ask) {\n\
-        title.style.background = 'color-mix(in oklch, var(--color-primary, currentColor) 11%, transparent)';\n\
-        title.style.padding = '3px 5px';\n\
-        title.style.borderRadius = '3px';\n\
-        title.style.color = 'color-mix(in oklch, var(--color-primary, currentColor) 78%, black)';\n\
-      }\n\
-\n\
-      const leadMark = leadIcon(ask ? 'user' : card.role, ask ? 'mt-[7px]' : 'mt-[5px]');\n\
-\n\
-      const replies = turns.filter(t => t.role === 'assistant');\n\
-\n\
-\n\
-\n\
-      const last = replies[replies.length - 1];\n\
-      const answer = last && (window.readAloud?.speechText?.(last.md) || last.md || '')\n\
-        .replace(/\\s+/g, ' ').trim();\n\
-      const turnsWord = window.plural(card.turns, 'turn');\n\
-\n\
-\n\
-      const expand = h('span', {\n\
-        class: 'inline-flex shrink-0 items-center font-mono text-xs text-base-content/50',\n\
-      }, turnsWord);\n\
-\n\
- \n\
-\n\
-      const replyMark = answer ? h('i', { class: 'ph ph-sparkle mt-[9px] text-[11px] leading-none',\n\
-                                          style: 'color:' + roleOf('assistant').tint }) : null;\n\
-      const replyText = answer\n\
-        ? richLine(last.md, 'mt-1.5 line-clamp-1 text-[13px] leading-snug text-base-content/70')\n\
-        : null;\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-      const closings = [];\n\
-      for (const c of (card.states || [])) {\n\
-        const at = closings.findIndex(x => x.key === c.key);\n\
-        if (at === -1) closings.push(c); else closings[at] = c;\n\
-      }\n\
-      const CS = window.ClosingState;\n\
-      const stateEls = [];\n\
-      for (const c of closings) {\n\
-\n\
-\n\
-        const mark = h('span', {\n\
-          class: 'mt-[10px] block size-[6px] shrink-0 justify-self-center rounded-full',\n\
-          'aria-hidden': 'true' });\n\
-        mark.style.background = CS?.HUE?.[c.key] || 'transparent';\n\
-\n\
-\n\
- \n\
-        const line = richLine(c.text, 'mt-1 line-clamp-1 text-[13px] leading-snug text-base-content/70');\n\
-        stateEls.push(h('div', {\n\
-          class: 'col-start-2 grid min-w-0 gap-x-1.5',\n\
-          style: 'grid-template-columns:11px minmax(0,1fr)',\n\
-        }, mark, line));\n\
-      }\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      let note = ask && o.notes ? o.notes[ask.at] : null;\n\
-      if (Array.isArray(note)) note = note[(notesSeen[ask.at] = (notesSeen[ask.at] || 0) + 1) - 1] || null;\n\
-      const noteMark = note ? (window.assistantMark?.el?.('gemini', {\n\
-        cls: 'mt-[7px] block size-[11px] text-base-content/45', color: 'currentColor' })\n\
-        || h('i', { class: 'ph ph-sparkle mt-[7px] text-[11px] leading-none text-base-content/45' })) : null;\n\
-      const noteLine = note\n\
-        ? h('span', { class: 'mt-1 line-clamp-2 text-[13px] leading-snug text-base-content/60',\n\
-                      'data-turn-note': '1' }, note.summary)\n\
-        : null;\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-      const comps = turns.filter(t => t.role === 'compaction').map((c) => ({\n\
-        c,\n\
-        mark: h('i', { class: 'ph ph-arrows-in-line-vertical mt-[7px] text-[11px] leading-none text-base-content/40' }),\n\
-        line: h('span', { class: 'mt-1 w-fit max-w-full truncate font-mono text-xs text-base-content/50',\n\
-                          'data-compaction': c.at || '' }, SR().compactionLabel(c)),\n\
-      }));\n\
-      const compEls = (before) => comps\n\
-        .filter(x => (!last || x.c.at < last.at) === before)\n\
-        .flatMap(x => [x.mark, x.line]);\n\
-\n\
-\n\
- \n\
-      const row = h('div', {\n\
-\n\
-\n\
-        'data-card': String(ci + 1),\n\
-        class: 'grid min-w-0 grow gap-x-1.5 text-left',\n\
- \n\
-        style: 'grid-template-columns:11px minmax(0,1fr)',\n\
-      },\n\
-        leadMark,\n\
-        withChip(title),\n\
-        ...compEls(true),\n\
-        replyMark || '',\n\
-        replyText ? withChip(replyText) : '',\n\
-        ...stateEls,\n\
-        ...compEls(false),\n\
- \n\
-\n\
-        noteMark || '',\n\
-        noteLine ? withChip(noteLine) : '',\n\
- \n\
- \n\
-        h('div', { class: 'col-start-2 mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5' },\n\
-          ask ? '' : roleTag(card.role),\n\
-          card.ts ? h('span', { class: 'font-mono text-xs text-base-content/50' }, [card.day, card.ts].filter(Boolean).join(' ')) : '',\n\
-          expand,\n\
-          card.ran ? h('span', { class: 'font-mono text-xs text-base-content/50 truncate' }, card.ran) : ''));\n\
-\n\
-\n\
-      const go = opts.onOpen ? h('button', {\n\
-        class: 'btn btn-ghost btn-sm btn-circle shrink-0 -mr-1 text-base-content/30 hover:text-primary',\n\
-        'data-title-tip': 'Read card ' + (ci + 1) + ' in the deck',\n\
-        'aria-label': 'Read card ' + (ci + 1) + ' in the deck',\n\
-      }, h('i', { class: 'ph ph-cards-three text-lg' })) : '';\n\
-      if (opts.onOpen) go.addEventListener('click', () => opts.onOpen(ci));\n\
-\n\
-      const rail = h('div', { class: 'flex shrink-0 items-start' }, go);\n\
-\n\
- \n\
-      const head = h('div', {\n\
-        class: 'grid items-start gap-2.5',\n\
-        style: 'grid-template-columns:minmax(0,1fr) auto',\n\
-      }, row, rail);\n\
- \n\
-\n\
- \n\
-      const scope = h('div', {\n\
-        class: 'pointer-events-none absolute inset-y-1 left-0 w-[3px] rounded-full '\n\
-          + 'bg-base-content/40 opacity-0 transition-opacity group-hover:opacity-100' });\n\
-      const box = h('div', {\n\
-\n\
- \n\
-        class: 'group relative mb-0.5 border-b border-base-200 py-1 pl-3 pr-2.5 last:border-b-0 '\n\
-          + 'scroll-mt-[calc(var(--chrome-h,0px)+2rem)]',\n\
-      }, scope, head);\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-      const fillTurn = (t) => async (node) => {\n\
- \n\
- \n\
-        await SR().card([t], node, { dense: true, collapse: 0 });\n\
-        for (const pre of node.querySelectorAll('pre')) {\n\
-          pre.style.fontSize = '13px';\n\
-          pre.style.lineHeight = '1.5';\n\
-          pre.textContent = pre.textContent.replace(/(\\S)[ \\t]{2,}/g, '$1 ');\n\
-        }\n\
-      };\n\
-\n\
-\n\
-      const back = noteLine ? 1 : 0;\n\
-      const askChip = ask ? chips[chips.length - back - (answer ? 2 : 1)] : null;\n\
-      const repChip = answer ? chips[chips.length - back - 1] : null;\n\
-      const noteChip = noteLine ? chips[chips.length - 1] : null;\n\
-      if (askChip) asTrigger(askChip.chip, ci + ':a', box, ask.ts || card.ts || '', fillTurn(ask));\n\
-      if (repChip) asTrigger(repChip.chip, ci + ':r', box, last.ts || '', fillTurn(last));\n\
-\n\
- \n\
-      comps.forEach(({ c, line: trigger }, k) =>\n\
-        asTrigger(trigger, ci + ':c' + k, box, c.ts || '',\n\
-          (node) => node.append(SR().compactionBody(c.md, { dense: true }))));\n\
-\n\
-\n\
-      if (noteChip) asTrigger(noteChip.chip, ci + ':g', box, 'Gemini', (node) => {\n\
-        node.append(h('div', { class: 'flex flex-col gap-1 text-[13px] leading-snug' },\n\
-          note.headline ? h('div', { class: 'font-medium text-base-content/85' }, note.headline) : '',\n\
-          h('div', { class: 'text-base-content/70' }, note.summary)));\n\
-      });\n\
-\n\
-\n\
- \n\
-\n\
-      if (k >= 0) box.style.scrollMarginTop = 'calc(var(--chrome-h,0px) + 3.25rem)';\n\
-      into.append(box);\n\
-      boxes.push(box);\n\
-    });\n\
-\n\
-\n\
-\n\
-\n\
-    const scroll = h('div', { class: 'min-h-0 grow overflow-y-auto overscroll-contain' }, list);\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-    const railTicks = h('div', { class: 'absolute inset-0' });\n\
-\n\
-    const tickEls = [];\n\
-    const railHere = h('div', {\n\
- \n\
- \n\
-      class: 'absolute top-1/2 hidden w-[3px] h-3 -translate-y-1/2 -translate-x-px rounded-full bg-primary',\n\
-    });\n\
-    const railStrip = h('div', {\n\
- \n\
-      class: 'relative h-4 flex-1 cursor-pointer touch-none',\n\
-      'data-title-tip': 'The session, start to end. Tap or drag to move through it.',\n\
-    },\n\
-      h('div', { class: 'absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-base-content/20' }),\n\
-      railTicks, railHere);\n\
-    const railA = h('span', { class: 'shrink-0 font-mono text-[9px] tabular-nums text-base-content/30' });\n\
-    const railB = h('span', { class: 'shrink-0 font-mono text-[9px] tabular-nums text-base-content/30' });\n\
-    const rail = h('div', {\n\
- \n\
- \n\
-      class: 'sticky top-[var(--chrome-h,0px)] z-20 hidden shrink-0 items-center gap-1.5 '\n\
-        + 'border-b border-base-200 bg-base-100 px-3 py-1.5',\n\
-    }, railA, railStrip, railB);\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-    const ms = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : 0; };\n\
-    const cardAt = line.map(c => ms(c.at));\n\
-    const spanA = ms(record?.started) || cardAt.find(Boolean) || 0;\n\
-    const spanB = ms(record?.ended) || [...cardAt].reverse().find(Boolean) || 0;\n\
-    const spanMs = spanB > spanA ? spanB - spanA : 0;\n\
-    const pctOf = (i) => (spanMs && cardAt[i]\n\
-      ? Math.max(0, Math.min(100, ((cardAt[i] - spanA) / spanMs) * 100))\n\
-      : (line.length > 1 ? (i / (line.length - 1)) * 100 : 0));\n\
-    const pcts = line.map((_, i) => pctOf(i));\n\
- \n\
- \n\
-\n\
-    const oneDay = spanA && spanB && new Date(spanA).toDateString() === new Date(spanB).toDateString();\n\
-    const clock = (at) => oneDay\n\
-      ? new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })\n\
-      : new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' });\n\
-\n\
-    if (line.length > 1) {\n\
-      rail.classList.remove('hidden');\n\
-      rail.classList.add('flex');\n\
-      tickEls.push(...pcts.map(pct => h('div', {\n\
-        class: 'absolute top-1/2 w-px h-2 -translate-y-1/2 bg-base-content/30',\n\
-        style: 'left:' + pct + '%',\n\
-      })));\n\
-      railTicks.append(...tickEls);\n\
-      if (spanMs) { railA.textContent = clock(spanA); railB.textContent = clock(spanB); }\n\
-\n\
- \n\
-\n\
-      railTicks.append(...sections.slice(1).map(sec => h('div', {\n\
-        class: 'absolute inset-y-0 w-px bg-base-content/45',\n\
-        style: 'left:' + pcts[sec.ci] + '%',\n\
-        'data-title-tip': agenda[sec.k].topic,\n\
-      })));\n\
-    }\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-    let hereFrame = 0;\n\
-    const readHere = () => {\n\
-      hereFrame = 0;\n\
-      if (!rail.isConnected || line.length < 2) return;\n\
-      const y = rail.getBoundingClientRect().bottom + 1;\n\
-      let cur = boxes.length - 1;\n\
-      for (let i = 0; i < boxes.length; i++) {\n\
-        if (boxes[i].getBoundingClientRect().bottom > y) { cur = i; break; }\n\
-      }\n\
-      railHere.classList.remove('hidden');\n\
-      railHere.style.left = pcts[cur] + '%';\n\
-    };\n\
- \n\
- \n\
-    const onScroll = () => {\n\
-      if (hereFrame) return;\n\
-      hereFrame = requestAnimationFrame(readHere);\n\
-    };\n\
- \n\
-\n\
-    window.addEventListener('scroll', onScroll, true);\n\
-    requestAnimationFrame(readHere);\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-    const CHIP_ROOM = 16;\n\
-    const overflows = (el) => el.scrollHeight > el.clientHeight + 1;\n\
-    const textNodes = (el) => {\n\
-      const out = [];\n\
-      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);\n\
-      for (let n = walk.nextNode(); n; n = walk.nextNode()) out.push(n);\n\
-      return out;\n\
-    };\n\
-\n\
-    const visibleTo = (el) => {\n\
-      if (!el.getClientRects) return -1;\n\
-      const bottom = el.getBoundingClientRect().bottom;\n\
-      const nodes = textNodes(el);\n\
-      if (!nodes.length) return -1;\n\
-      const full = nodes.reduce((n, x) => n + x.length, 0);\n\
-      const at = (k) => {\n\
-        let left = k;\n\
-        for (const nd of nodes) { if (left <= nd.length) return [nd, left]; left -= nd.length; }\n\
-        const end = nodes[nodes.length - 1];\n\
-        return [end, end.length];\n\
-      };\n\
-      const r = document.createRange();\n\
-      let lo = 0, hi = full;\n\
-      while (lo < hi) {\n\
-        const mid = (lo + hi + 1) >> 1;\n\
-        const [nd, off] = at(mid);\n\
-        r.setStart(nodes[0], 0);\n\
-        r.setEnd(nd, off);\n\
-\n\
- \n\
-\n\
-        const rects = r.getClientRects();\n\
-        const bot = rects.length ? rects[rects.length - 1].bottom : 0;\n\
-        if (bot <= bottom + 0.5) lo = mid; else hi = mid - 1;\n\
-      }\n\
-      return lo;\n\
-    };\n\
- \n\
-\n\
-\n\
-    const cutTo = (el, keep) => {\n\
-      let left = keep;\n\
-      for (const n of textNodes(el)) {\n\
-        if (left >= n.length) { left -= n.length; continue; }\n\
-        n.data = n.data.slice(0, left);\n\
-        left = 0;\n\
-      }\n\
-      for (const n of textNodes(el)) if (!n.data) n.remove();\n\
-      for (const kid of [...el.querySelectorAll('*')]) if (!kid.textContent) kid.remove();\n\
-    };\n\
-\n\
-\n\
-    const wordCut = (text, to) => {\n\
-      const at = Math.max(0, to);\n\
-      const space = text.lastIndexOf(' ', at);\n\
-      return space > at - 24 ? space + 1 : at;\n\
-    };\n\
- \n\
-\n\
-    const place = (m) => {\n\
-      m.c.chip.remove();\n\
-      m.c.cut = true;\n\
-      cutTo(m.c.el, m.keep);\n\
-      m.c.chip.textContent = '+' + (m.full - m.keep).toLocaleString() + ' chars';\n\
-      m.c.chip.hidden = false;\n\
-      m.c.el.append(document.createTextNode('\\u2026 '), m.c.chip);\n\
-    };\n\
-    const measureChips = () => {\n\
-      if (!el.isConnected || !chips.length) return;\n\
-\n\
- \n\
-      for (const c of chips) {\n\
-        if (!c.cut) continue;\n\
-        c.el.replaceChildren(...c.orig.map(n => n.cloneNode(true)));\n\
-        c.chip.hidden = true;\n\
-        c.cut = false;\n\
-      }\n\
-      const over = chips.filter(c => overflows(c.el));\n\
-      if (!over.length) return;\n\
-\n\
-      const marks = over.map(c => ({ c, full: c.el.textContent.length, to: visibleTo(c.el) }));\n\
-      const placed = [];\n\
-      for (const m of marks) {\n\
-\n\
-        if (m.to <= CHIP_ROOM) continue;\n\
-        m.keep = wordCut(m.c.el.textContent, m.to - CHIP_ROOM);\n\
-        if (m.full - m.keep <= 0) continue;\n\
-        place(m);\n\
-        placed.push(m);\n\
-      }\n\
- \n\
- \n\
-      for (let round = 0; round < 2 && placed.length; round++) {\n\
-        const still = placed.filter(m => overflows(m.c.el));\n\
-        if (!still.length) break;\n\
-        for (const m of still) {\n\
-          m.keep = wordCut(m.c.el.textContent, m.keep - CHIP_ROOM);\n\
-          place(m);\n\
-        }\n\
-      }\n\
-    };\n\
- \n\
- \n\
-\n\
-    let measureFrame = 0;\n\
-    const remeasure = () => {\n\
-      if (measureFrame) return;\n\
-      measureFrame = requestAnimationFrame(() => { measureFrame = 0; measureChips(); });\n\
-    };\n\
-    requestAnimationFrame(remeasure);\n\
-\n\
-\n\
- \n\
-    const sizeObs = typeof ResizeObserver === 'function'\n\
-      ? new ResizeObserver(remeasure) : null;\n\
-    sizeObs?.observe(scroll);\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-    const lightTick = (i, on) => {\n\
-      const t = tickEls[i];\n\
-      if (!t) return;\n\
-      t.style.background = on ? 'var(--color-base-content, currentColor)' : '';\n\
-      t.style.height = on ? '12px' : '';\n\
-      t.style.width = on ? '2px' : '';\n\
-    };\n\
-    boxes.forEach((box, i) => {\n\
-      box.addEventListener('pointerenter', () => lightTick(i, true));\n\
-      box.addEventListener('pointerleave', () => lightTick(i, false));\n\
-\n\
-\n\
-\n\
-      box.addEventListener('focusin', () => lightTick(i, true));\n\
-      box.addEventListener('focusout', () => lightTick(i, false));\n\
-    });\n\
-\n\
-    const jump = (ev) => {\n\
-      const b = ev.currentTarget?.getBoundingClientRect();\n\
-      if (!b?.width || !boxes.length) return;\n\
-      const pct = ((ev.clientX - b.left) / b.width) * 100;\n\
-      let best = 0;\n\
-      pcts.forEach((p, i) => { if (Math.abs(p - pct) < Math.abs(pcts[best] - pct)) best = i; });\n\
-      boxes[best]?.scrollIntoView({ block: 'start', behavior: 'auto' });\n\
-    };\n\
-    let railHeld = false;\n\
-    railStrip.addEventListener('pointerdown', (ev) => {\n\
-      railHeld = true;\n\
-      railStrip.setPointerCapture?.(ev.pointerId);\n\
-      jump(ev);\n\
-    });\n\
-    railStrip.addEventListener('pointermove', (ev) => { if (railHeld) jump(ev); });\n\
-    const railRelease = (ev) => {\n\
-      railHeld = false;\n\
-      railStrip.releasePointerCapture?.(ev.pointerId);\n\
-    };\n\
-    railStrip.addEventListener('pointerup', railRelease);\n\
-    railStrip.addEventListener('pointercancel', railRelease);\n\
-\n\
-\n\
-    el.append(rail, scroll);\n\
-    return {\n\
-      el,\n\
-\n\
-\n\
-      measure: measureChips,\n\
-      destroy: () => {\n\
-        window.removeEventListener('scroll', onScroll, true);\n\
-        sizeObs?.disconnect();\n\
-        if (measureFrame) cancelAnimationFrame(measureFrame);\n\
-      },\n\
-    };\n\
-  }\n\
-\n\
-\n\
-  window.sessionExport = { model, markdown, index, cardStretches, DEFAULTS };\n\
-})();\n\
-",
   "lib/kits/session-index.js": " \n\
 \n\
 \n\
@@ -154194,7 +151008,6 @@ window.ProgramTalk = {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
 \n\
 \n\
@@ -156397,7 +153210,7 @@ window.ShellCrawls = {\n\
 \n\
         let changed;\n\
         const fold = (prev) => {\n\
-          const next = R.buildCache(prev, Object.fromEntries(got), new Date().toISOString(), R.HISTORY_CAP, Object.keys(prev?.repos || {}));\n\
+          const next = R.buildCache(prev, Object.fromEntries(got), new Date().toISOString(), Object.keys(prev?.repos || {}));\n\
           changed = R.changedRepos(prev, next).length;\n\
           if (!changed) return null;\n\
           next.runs = this.runRecord(prev, t0, { checked: repos.length, changed, skipped: repos.length - due.length, failed: unread.length });\n\
@@ -157052,26 +153865,19 @@ window.ShellIntake = {\n\
         try {\n\
 \n\
 \n\
- \n\
           if (this.view === 'project' && this.projectPane === 'outpost') {\n\
             const host = document.querySelector('[x-data^=\"powershellOutpostView\"]');\n\
             const view = host && Alpine.$data?.(host);\n\
             if (view?.takeCopy && await view.takeCopy(target, text, name, source)) return;\n\
           }\n\
-          const result = await window.FileCorrespondence.open({ target, text, name, source });\n\
+          const result = await window.FileCorrespondence.open({ target, text, name });\n\
           this.goStage();\n\
-          Alpine.store('toast')('git-diff', result.record.observation + (result.saved ? ' Check saved in this browser.' : ''),\n\
-                                result.saved ? 'alert-info' : 'alert-warning', 5000);\n\
+          Alpine.store('toast')('git-diff', result.observation, 'alert-info', 5000);\n\
         } catch (e) { this.correspondenceFailure(e); }\n\
       },\n\
       correspondenceFailure(e){\n\
-        if (e?.retained) this.goStage();\n\
-        const detail = e?.retained\n\
-          ? e.pendingSaved\n\
-            ? 'The text is on the Stage. '\n\
-            : 'The text is on the Stage, but this browser did not store it. '\n\
-          : '';\n\
-        Alpine.store('toast')('warning', 'Compare: ' + detail + (e?.message || e), 'alert-error', 8000);\n\
+        if (e?.staged) this.goStage();\n\
+        Alpine.store('toast')('warning', 'Compare: ' + (e?.staged ? 'The text is on the Stage. ' : '') + (e?.message || e), 'alert-error', 8000);\n\
       },\n\
       async takeCorrespondenceFile(file, source = 'drop', encoding = 'auto', intake = this.captureCorrespondence()){\n\
         if (!file) return false;\n\
@@ -157121,16 +153927,13 @@ window.ShellIntake = {\n\
  \n\
 \n\
 \n\
- \n\
- \n\
+\n\
 \n\
  \n\
       async takeAppDrop(dt, how = 'go', { floor = false } = {}){\n\
         if (how === 'open') { this.navigateAway(this.dropRead(dt).uri); return; }\n\
-        if (how === 'info' || how.startsWith('page:')) {\n\
+        if (how === 'info') {\n\
           const drop = this.dropRead(dt), fab = this._fabData();\n\
-\n\
-          if (how.startsWith('page:')) { if (!fab?.deliverDrop?.(how.slice(5), drop)) await this.pageLinkDrop(dt); return; }\n\
           if (fab?.receiveDrop) {\n\
             const route = this.linkRoute(drop.uri, 'drop');\n\
             const reading = window.LinkRoute?.describe(drop.uri, route, this.linkContext('drop')) || null;\n\
@@ -174488,8 +171291,7 @@ window.ViewerDocx = (ViewRegistry) => ({\n\
           pane.addEventListener('touchcancel', endPinch);\n\
 \n\
           const pages = body.querySelectorAll(`section.${uid}`).length;\n\
-          const survey = prepared.report.survey;\n\
-          const controls = survey?.controls?.length || 0;\n\
+          const controls = prepared.report.form;\n\
           host?.report([\n\
             window.plural(pages, 'page'),\n\
             controls ? window.plural(controls, 'control') : null,\n\
@@ -174516,7 +171318,7 @@ window.ViewerDocx = (ViewRegistry) => ({\n\
             const at = [...body.querySelectorAll(`section.${uid}`)].findIndex(s => s.contains(el));\n\
             return { text, page: at < 0 ? null : at + 1 };\n\
           };\n\
-          host.root.__doc = { pages, survey, locate, zoom: () => z, setZoom: (nz) => applyZoom(nz) };\n\
+          host.root.__doc = { pages, controls, locate, zoom: () => z, setZoom: (nz) => applyZoom(nz) };\n\
         } catch (e) {\n\
           fail(e?.reader ? e.message : 'Could not read the document: ' + ((e && e.message) || String(e)));\n\
         }\n\
@@ -181929,8 +178731,6 @@ window.html = markup => {\n\
  \n\
  \n\
 \n\
-\n\
-\n\
  \n\
 const sz  = mods => ['xs', 'sm', 'md', 'lg', 'xl'].find(s => mods.includes(s))\n\
 const pos = mods => ['top', 'bottom', 'left', 'right'].find(p => mods.includes(p)) || 'bottom'\n\
@@ -182219,6 +179019,7 @@ const __DEFER = {
   "lib/kits/deck-find.js": [["DeckFind"],[]],
   "lib/kits/list-filter.js": [["ListFilter"],[]],
   "lib/kits/persistence.js": [["persistence"],[]],
+  "lib/kits/file-correspondence.js": [["FileCorrespondence"],[]],
   "lib/kits/powershell-outpost.js": [["PowerShellOutpost"],[]],
   "lib/kits/sync-status.js": [["SyncStatus"],[]],
   "lib/kits/powershell-workspace.js": [["PowerShellWorkspace"],[]],

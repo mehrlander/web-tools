@@ -26,7 +26,6 @@ window.readAloud = {};
 window.TitleTip = {};
 window.ClosingState = {};
 window.chatRender = { ready: async () => {}, message: (t) => { const d = window.document.createElement('div'); d.textContent = t.md; return d; } };
-window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
 fakeLayout(window);
 const places = [];
 // The ask of the second turn, a few seconds early, as a caption hook stamps it.

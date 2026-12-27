@@ -46,7 +46,6 @@ window.GH = fakeGH().GH;
 window.chatRender = {};
 window.readAloud = {};
 window.TitleTip = {};
-window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
 // No deck is open over the page; the hosted mount's "header" is a host of the
 // test's own, which is what setChrome hands it.
 let top = null;

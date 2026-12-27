@@ -45,7 +45,7 @@ window.__app = { REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: 
 window.document.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js', ...STATE_FILES, 'lib/kits/repo-sessions-cache.js', 'lib/kits/branch-status.js', 'lib/kits/write-kinds.js',
-  'lib/kits/surface.js', 'lib/kits/dated-store.js', 'lib/alpineComponents/compactions.js', ...ESTATE_FILES,
+  'lib/kits/dated-store.js', 'lib/alpineComponents/compactions.js', ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
 await openEstateParts(data);

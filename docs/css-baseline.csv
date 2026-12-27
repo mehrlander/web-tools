@@ -14,7 +14,6 @@ lib/alpineComponents/map-tests.js,2
 lib/alpineComponents/map-units.js,3
 lib/alpineComponents/public-browse.js,2
 lib/alpineComponents/repo.js,3
-lib/alpineComponents/sheet-modal.js,2
 lib/alpineComponents/stage.js,9
 lib/alpineComponents/transform-workbench.js,3
 lib/alpineComponents/viewer.js,4
@@ -41,7 +40,6 @@ pages/compression-helper.html,9
 pages/console-playground.html,228
 pages/delivery.html,15
 pages/demos/cross-repo-read-demo.html,1
-pages/demos/mention-demo.html,1
 pages/dictate.html,23
 pages/diff-tool.html,108
 pages/doc-growth.html,2
@@ -63,7 +61,6 @@ pages/pivot-table.html,51
 pages/repo-atlas.html,106
 pages/review.html,3
 pages/scratch/base64-render-engine.html,18
-pages/scratch/define-test.html,8
 pages/scratch/fab-sidebar-test.html,1
 pages/scratch/review-proto.html,4
 pages/scratch/web-tools-icon-preview.html,147

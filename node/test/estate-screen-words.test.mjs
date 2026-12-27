@@ -26,7 +26,7 @@ window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLi
 window.document.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', ...STATE_FILES, 'lib/alpine-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js',
-  'lib/kits/branch-status.js', 'lib/kits/write-kinds.js', 'lib/kits/surface.js', ...ESTATE_FILES,
+  'lib/kits/branch-status.js', 'lib/kits/write-kinds.js', ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
 await openEstateParts(data);

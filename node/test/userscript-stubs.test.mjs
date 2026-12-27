@@ -25,7 +25,6 @@ import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
 import { repoRoot as ROOT } from '../repo-root.mjs';
 import { until } from './bootstrap.mjs';
-import { makeShell } from './shell.mjs';
 
 const stubs = fs.readdirSync(path.join(ROOT, 'userscripts'))
   .filter(f => f.endsWith('.user.js'));
@@ -199,32 +198,6 @@ test('stubs include @version, versioned @require, and auto-update storage loader
     assert.match(src, new RegExp(`wt_${lib}_built`), `${stub}: must guard cached code with build timestamp`);
     assert.match(src, /@inject-into\s+content/, `${stub}: must declare @inject-into content so Safari Userscripts exposes GM.* APIs`);
   }
-});
-
-test('app/index.html wires Bridge registration status and sends missing registrations to Bridge', () => {
-  const { shell, doc, fire } = makeShell();
-  const root = doc.documentElement = new JSDOM('').window.document.documentElement;
-  const page = JSDOM.fragment(fs.readFileSync(path.join(ROOT, 'app', 'index.html'), 'utf8'));
-  const find = (at, sel) => at.querySelector(sel) || [...at.querySelectorAll('template')].map((t) => find(t.content, sel)).find(Boolean);
-  const badge = (state) => find(page, `[data-bridge-gm-status="${state}"]`);
-  const it = { isBridge: true, url: 'https://lenovo.fixture.ts.net/' };
-  const read = (el, name) => new Function('it', 'bridgeGmSync', 'return ' + el.getAttribute(name))(it, shell.bridgeGmSync);
-  const shown = () => ['missing', 'synced'].filter((s) => read(badge(s), 'x-show'));
-
-  shell.publishBridgeForUserscript(it.url);
-  assert.equal(root.getAttribute('data-wt-bridge-url'), it.url, 'the userscript reads the address here');
-  root.setAttribute('data-wt-bridge-synced', 'https://other.fixture.ts.net/');
-  fire('window', 'wt:bridge-synced');
-  assert.deepEqual(shown(), ['missing'], 'another address is not this one');
-  assert.equal(badge('missing').tagName, 'A');
-  assert.equal(read(badge('missing'), ':href'), it.url, 'registration starts with a visit to the declared Bridge');
-  assert.match(badge('missing').dataset.titleTip, /^Open Bridge with Userscripts enabled/, 'registration guidance names the browser userscript');
-  root.setAttribute('data-wt-bridge-synced', it.url);
-  fire('window', 'wt:bridge-synced');
-  assert.deepEqual(shown(), ['synced']);
-  shell.publishBridgeForUserscript('');
-  assert.equal(root.hasAttribute('data-wt-bridge-url'), false);
-  assert.deepEqual(shown(), []);
 });
 
 test('each stub pins the same ref as its body and both of its auto-update fetches', () => {

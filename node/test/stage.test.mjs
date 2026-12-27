@@ -104,7 +104,6 @@ const Alpine = await startAlpine(window, [
   // The app loads every kit before any component, so this mirrors the
   // page's own order rather than adding a dependency the page lacks.
   'lib/kits/errands.js',
-  'lib/kits/surface.js',
   'lib/kits/text-diff.js',
   'lib/kits/git-change.js',
   // The reader's shell, and the channel it tells the sidebar what it is
@@ -1947,8 +1946,7 @@ test('a leading @ is eaten, not matched', () => {
   data.trees = { 'me/open': { paths: ['lib/alpha.js'], truncated: false } };
   store.repo = 'me/open';
   store.config = null;
-  // '@' is the sigil mention.js needs mid-prose; this field is already a path
-  // finder, so matching it literally only ever produced an empty list.
+  // This field is already a path finder, so matching it literally only ever produced an empty list.
   data.addQ = '@alpha';
   assert.equal(data.addQuery, 'alpha');
   assert.deepEqual(plain_(data.addRows()).map(r => r.path), ['lib/alpha.js']);

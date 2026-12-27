@@ -35,7 +35,6 @@ window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/branch-status.js',
-  'lib/kits/surface.js',
   ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));

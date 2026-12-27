@@ -273,24 +273,10 @@ async function activityScenario(viewport) {
   await hit(page, 'a0000001').locator('button').first().click();
   await readyRecord(page, 'a0000001');
   await page.waitForFunction(() => new URLSearchParams(location.search).get('find') === 'cobalt');
-  const passage = page.locator('[data-session-match="1"]').filter({ visible: true });
-  await passage.waitFor({ timeout: 15000 });
-  // On a phone the panel covers the passages, so it is put away to read them.
-  if (viewport.width < 640) await page.getByRole('button', { name: 'Put the floor panel away', exact: true }).click();
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-turn-list] [data-turn]')].filter(e => e.checkVisibility()).length === 1, null, { timeout: 15000 });
   const matched = await reader(page, 'a0000001');
-  check('a result opens its session on the passages the query matched', matched.query === 'cobalt'
-    && JSON.stringify(matched.hits) === '[1]' && /The cobalt discussion is in the second/.test(await passage.innerText()));
-  await passage.getByRole('button', { name: 'Copy link to exchange 2', exact: true }).click();
-  await passage.getByRole('button', { name: 'Exchange link copied', exact: true }).waitFor();
-  const copied = new URLSearchParams(new URL(await page.evaluate(() => navigator.clipboard.readText())).hash.slice(1));
-  check('the copied link names the record, the exchange and the query', copied.get('card') === '1'
-    && copied.get('find') === 'cobalt' && copied.get('gh')?.endsWith('-a0000001.json'));
-  await passage.getByRole('button', { name: 'Read exchange 2', exact: true }).click();
-  await page.waitForFunction(() => window.swipeDeck.stack.length === 1);
-  check('a passage opens its actual exchange', await page.evaluate(() => window.swipeDeck.top().deck.active()) === 1);
-  await page.goBack();
-  await page.waitForFunction(() => window.swipeDeck.stack.length === 0);
-  check('Back from the exchange returns to the same session', params(page).get('item') === 'a0000001');
+  check('a result opens its session on the turns the query matched', matched.query === 'cobalt' && matched.pane === 'turns'
+    && JSON.stringify(matched.hits) === '[1]');
   await context.close();
 }
 

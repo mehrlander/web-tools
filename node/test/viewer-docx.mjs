@@ -327,12 +327,12 @@ try {
       const at = await api.locate({ text: 'What is the problem, opportunity' });
       const landed = document.querySelector('[data-page="root"] .landed');
       return { at, landed: landed ? landed.textContent.trim().slice(0, 40) : null, pages: api.pages,
-               controls: api.survey?.controls?.length };
+               controls: api.controls };
     });
     ok('locate found the phrase and marked its paragraph',
        hit.landed?.startsWith('What is the problem'), JSON.stringify(hit));
     ok('and reported the page it is on', hit.at?.page === 1, JSON.stringify(hit.at));
-    ok('the survey counts the body\'s three controls (the header\'s is not the body\'s)', hit.controls === 3, JSON.stringify(hit));
+    ok('the count is of the body\'s three controls (the header\'s is not the body\'s)', hit.controls === 3, JSON.stringify(hit));
 
     // Claim 6: the reader can zoom. A pinch is two touch pointers moving
     // apart; a ctrl-wheel is the desktop chord and the trackpad pinch. Both

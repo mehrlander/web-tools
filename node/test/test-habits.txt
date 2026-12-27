@@ -273,6 +273,7 @@ fab-link-drop.test.mjs
 fab-look-loops.test.mjs
 fab-menu.test.mjs
   alpine 1, github 1, source 4, style 3, wait 13
+fab-new-page.test.mjs
 fab-newer.test.mjs
   github 1, wait 2
 fab-pad.test.mjs
@@ -375,7 +376,6 @@ guide-render.test.mjs
   load 1
 harness-features.test.mjs
   load 1
-headlines.test.mjs
   alpine 1, github 1, load 2, style 1, wait 4
 held-doc.test.mjs
   alpine 1, github 1, wait 2
@@ -510,8 +510,6 @@ md-unwrap.test.mjs
   load 1
 md-variants.test.mjs
   style 1
-mention.test.mjs
-  github 1, wait 1
 merge-gate.test.mjs
 new-material.test.mjs
 notes-kit.test.mjs
@@ -586,7 +584,6 @@ quick-find.test.mjs
   github 4
 range-notes-kit.test.mjs
   load 1
-reach-figures.test.mjs
 read-aloud-deck.test.mjs
   wait 1
 read-aloud.test.mjs
@@ -652,10 +649,6 @@ session-dispatch.test.mjs
   temp 1
 session-evidence.test.mjs
   load 1
-session-export-open.test.mjs
-  layout 1, style 19
-session-export.test.mjs
-  load 1
 session-files.test.mjs
   wait 3
 session-find.test.mjs
@@ -692,8 +685,6 @@ sessions-crawl.test.mjs
   github 2, load 1
 sessions-refresh-and-graphql.test.mjs
   github 1
-sheet-modal.test.mjs
-  load 1, style 2
 shell-app-view-identity.test.mjs
 shell-app-view-mark.test.mjs
   source 1
@@ -762,8 +753,6 @@ stranded-titles.test.mjs
 stranded-triage.test.mjs
 subject-channel.test.mjs
   load 1
-surface.test.mjs
-  load 2
 swipe-deck-count.test.mjs
 swipe-deck-download.test.mjs
 swipe-deck-immersive-taps.test.mjs

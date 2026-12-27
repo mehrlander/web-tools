@@ -29,7 +29,6 @@ window.__app = {
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
-  'lib/kits/surface.js',
   'lib/kits/errands.js', 'lib/kits/repo-sessions-cache.js',
   'lib/kits/user-calls.js',
   'lib/alpineComponents/lists-view.js',

@@ -347,9 +347,7 @@ test('a turn with no tap carries none of it, so a read-only card stays flat', ()
 });
 
 test('the more-chip is exported, so a second surface draws the same mark', () => {
-  // session-export's outline rows clamp with CSS rather than cutting the text,
-  // so their count is measured rather than carried; what must not differ is the
-  // mark, since a reader meets both within two taps.
+  // A surface that clamps with CSS measures its own count; the mark is one.
   assert.equal(typeof cr.moreChip, 'function');
   const chip = cr.moreChip(1234, false);
   assert.equal(chip.textContent, '+1,234 chars');

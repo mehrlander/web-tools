@@ -1,13 +1,12 @@
 // Compaction summaries on the session page: lib/kits/session-render.js places
-// each one among the turns by its `at`, and kits/session-export.js marks it on
-// the outline row of the exchange it fell in.
+// each one among the turns by its `at`.
 //
 // A record keeps them under `injected`, kind `compaction` (record schema 14,
 // web-tools-private sessions/README.md). Before this nothing read them, so the
 // summary a session continued from could not be found on any page.
 //
 // The pure half runs against a stub window, as session-render.test.mjs does;
-// the DOM half loads the kits into jsdom, as session-export-open.test.mjs does.
+// the DOM half loads the kits into jsdom.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -149,7 +148,7 @@ window.marked = globalThis.marked = {
   parser: (toks) => mdHtml(toks.map(t => t.raw).join('\n\n')),
   parse: mdHtml,
 };
-runLib(window, 'lib/vanilla-bundle.js', 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js', 'lib/kits/session-render.js', 'lib/kits/session-export.js');
+runLib(window, 'lib/vanilla-bundle.js', 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js', 'lib/kits/session-render.js');
 
 test('the deck draws a closed fold where the compaction fell, and builds its body on open', async () => {
   const host = window.document.createElement('div');
@@ -172,24 +171,6 @@ test('the deck draws a closed fold where the compaction fell, and builds its bod
   fold.open = true;
   fold.dispatchEvent(new window.Event('toggle'));
   assert.equal(fold.querySelectorAll('[data-compaction-body]').length, 1, 'opened again, it is not built twice');
-});
-
-test('the outline row of that exchange carries one quiet line, and its panel holds the summary', async () => {
-  const view = window.sessionExport.index(REC, {});
-  window.document.body.replaceChildren(view.el);
-  const rows = [...window.document.querySelectorAll('[data-card]')];
-  assert.equal(rows.length, 2);
-  const line = rows[0].querySelector('[data-compaction]');
-  assert.ok(line, 'the first row marks it');
-  assert.equal(rows[1].querySelector('[data-compaction]'), null, 'the second does not');
-  assert.equal(line.textContent, LABEL);
-  const kids = [...rows[0].children];
-  assert.ok(kids.indexOf(line) < kids.indexOf(rows[0].querySelector('.ph-sparkle')),
-    'it sits above the reply it came before');
-  line.click();
-  const body = window.document.querySelector('[data-compaction-body]');
-  assert.ok(body, 'the panel opened on the summary');
-  assert.match(body.textContent, /Primary Request and Intent:\n {3}- Initial/);
 });
 
 test('summaries GitHub refuses to list are said to be unread, not absent', async (t) => {

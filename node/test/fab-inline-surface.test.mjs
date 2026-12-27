@@ -43,7 +43,7 @@ test('Render orders repository above version and keeps the file inside its selec
 
 test('inline subjects scope Inspect, Text and Take captures to content while retaining the pin', async () => {
   const root = doc.getElementById('content');
-  Alpine.data('inlineFile', () => ({ description: 'The rendered file', menu: [{ label: 'File action', run() {} }] }));
+  Alpine.data('inlineFile', () => ({ description: 'The rendered file' }));
   root.innerHTML = '<article x-data="inlineFile()"><h1>File content</h1></article>';
   Alpine.initTree(root);
   const gh = { repo: 'mehrlander/web-tools', ref: 'feature-viewer', loadBase: 'lib/' };
@@ -72,9 +72,6 @@ test('inline subjects scope Inspect, Text and Take captures to content while ret
     assert.equal(capture.mode, 'toss (in-document subject read)');
     assert.equal(capture.scripts.filter(s => s.path === 'alpineComponents/viewer.js').length, 1);
     assert.ok(capture.components.some(g => g.name === 'inlineFile' && g.side === 'page'));
-    fab.readPageMenu();
-    assert.equal(fab.pageMenu.filter(m => m.label === 'File action').length, 1);
-    assert.equal(fab.pageMenu.find(m => m.label === 'File action').side, 'subject');
 
     const previousLook = window.Look, previousLink = window.__tossDataLink;
     const previousClipboard = Object.getOwnPropertyDescriptor(window.navigator, 'clipboard');

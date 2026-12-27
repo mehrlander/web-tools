@@ -1200,56 +1200,40 @@ test('signed in, the estate repositories add no programs, and a hidden one and a
   await settled();
 });
 
-test("signed out, a program's page reads fewer paths and leaves out the notes", async () => {
-  // A registry signed out comes from raw.githubusercontent, which spends none
-  // of the anonymous API calls the commit reads need.
-  const fetched = [];
-  window.fetch = async u => { fetched.push(u); const f = Object.keys(csvs).find(k => u.endsWith('/' + k));
-    return f ? { ok: true, status: 200, text: async () => csvs[f] } : { ok: false, status: 404, text: async () => '' }; };
+test("signed out, the view says to sign in and reads nothing", async () => {
+  const p = data.page;
+  await data.loadCommits(p);
+  assert.equal(data.commitsOf(p).state, 'ok');
   window.TOKEN = ''; window.__app._authState = 'public';
   try {
+    const from = asked.length;
     await settled();
     assert.equal(data.page, null, 'signed out, web-tools-private\'s declarations are not read');
-    // The page's reads, driven on the row web-tools-private declares.
-    const p = window.Programs.rows([{ repo: hub, ref: 'codex/program-preview', config: manifests[hub] }])[0];
+    assert.ok(shown('[data-program-locked]'));
+    assert.equal(el.querySelector('[data-program-page]'), null);
+    assert.equal(asked.length, from, 'and nothing is asked of GitHub');
     assert.equal(data.commitsOf(p).state, 'loading', 'a sign-out lets go of what was read signed in');
-    const from = asked.length;
-    await data.loadCommits(p);
-    assert.equal(data.commitsOf(p).state, 'ok');
-    assert.ok(asked.slice(from).every(q => !q.token), 'and reads the changes again unauthenticated');
     assert.equal(data.tabs(p).some(t => t.k === 'talk'), false, 'signed out, no Talk tab');
     assert.equal(data.tabCount(p, 'talk'), 0, 'nor a count of threads');
-    const big = { ...p, key: 'x:big', watches: Array.from({ length: 12 }, (_, i) => ({ repo: p.repo, path: 'docs/f' + i + '.md' })) };
-    await data.loadCommits(big);
-    assert.equal(data.commitsOf(big).read, 8, 'signed out, the first eight watched paths');
-    data.loadMeasures(p);
-    assert.equal(data.measureState(p.measures[0]), 'locked', 'another repository\'s measure needs a token');
-    // The areas read their linked paths to the same limit, in the charter's
-    // order, and an area past it reads as unread rather than quiet.
-    const wide = { ...p, key: hub + ':wide', name: 'wide', charter: 'programs/wide/README.md', measures: [] };
-    await data.loadCharter(wide);
-    await data.loadActivity(wide);
-    const act = data.activityOf(wide), areas = data.charterOf(wide).areas;
-    assert.equal(act.total, 10);
-    assert.equal(act.read.length, 8, 'signed out, the first eight linked paths');
-    assert.ok(data.areaDays(wide, areas[3]), 'an area whose links were read');
-    assert.equal(data.areaDays(wide, areas[0]).count, 130, 'a busy file read past its first page');
-    assert.ok(asked.some(a => a.file.includes('path=docs%2Fa0.md') && a.file.includes('&page=2')));
-    assert.equal(data.areaDays(wide, areas[4]), null, 'one whose links were not is unread, not quiet');
-    // A registry in web-tools-private is locked signed out; one in web-tools
-    // comes from raw.githubusercontent.
-    await data.readRegistry(p, 'docs/portable.csv');
-    assert.equal(data.regOf(p, 'docs/portable.csv').state, 'locked', 'a private registry needs a token');
-    await data.readRegistry(p, 'docs/portable.csv', site);
-    assert.ok(fetched.includes('https://raw.githubusercontent.com/' + site + '/main/docs/portable.csv'));
-    assert.equal(data.regOf(p, 'docs/portable.csv', site).state, 'ok');
-    assert.equal(data.galleryOf(p, { source: 'repos' }).state, 'locked', 'the estate\'s repositories need a token');
-    assert.equal(data.galleryOf(p, { source: 'research', repo: 'owner/unread' }).state, 'locked', 'another repository\'s research needs a token');
   } finally {
-    delete window.fetch;
     window.TOKEN = 'fixture-token'; window.__app._authState = 'auth';
     await settled();
   }
+  assert.deepEqual(unexpected(), []);
+});
+
+test("an area's activity reads every linked path past its first page, and one left unread is not quiet", async () => {
+  const wide = { ...data.page, key: hub + ':wide', name: 'wide', charter: 'programs/wide/README.md', measures: [] };
+  await data.loadCharter(wide);
+  await data.loadActivity(wide);
+  const act = data.activityOf(wide), areas = data.charterOf(wide).areas;
+  assert.equal(act.total, 10);
+  assert.equal(act.read.length, 10);
+  assert.equal(data.areaDays(wide, areas[0]).count, 130, 'a busy file read past its first page');
+  assert.ok(asked.some(a => a.file.includes('path=docs%2Fa0.md') && a.file.includes('&page=2')));
+  assert.ok(data.areaDays(wide, areas[4]), 'an area whose links were read');
+  data.activity[wide.key] = { ...act, read: act.read.filter(f => f !== areas[4].docs[0].path) };
+  assert.equal(data.areaDays(wide, areas[4]), null, 'one whose link was not read is unread, not quiet');
   assert.deepEqual(unexpected(), []);
 });
 

@@ -163,7 +163,6 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/branch-status.js',
   'lib/kits/guide-render.js',
-  'lib/kits/surface.js',
   ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));

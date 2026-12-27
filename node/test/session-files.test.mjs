@@ -27,7 +27,6 @@ window.claudeMark = { svg: () => '<svg></svg>' };
 window.gh = { load: async () => {} };
 window.readAloud = {}; window.TitleTip = {}; window.ClosingState = {};
 window.chatRender = { ready: async () => {} };
-window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
 fakeLayout(window);
 window.GH = fakeGH().GH;window.TOKEN = 't';
 // The branch's change against main: a.js changed, c.js written but not in it.

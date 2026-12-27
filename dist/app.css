@@ -3798,9 +3798,6 @@
   .inset-y-0 {
     inset-block: 0px;
   }
-  .inset-y-1 {
-    inset-block: var(--spacing);
-  }
   .inset-y-\[2px\] {
     inset-block: 2px;
   }
@@ -4001,9 +3998,6 @@
   }
   .top-\[calc\(var\(--cmp-pad\,0px\)\*-1\)\] {
     top: calc(var(--cmp-pad,0px) * -1);
-  }
-  .top-\[var\(--chrome-h\,0px\)\] {
-    top: var(--chrome-h,0px);
   }
   .top-\[var\(--deck-top\,0px\)\] {
     top: var(--deck-top,0px);
@@ -4943,18 +4937,6 @@
   .mt-\[0\.05em\] {
     margin-top: 0.05em;
   }
-  .mt-\[5px\] {
-    margin-top: 5px;
-  }
-  .mt-\[7px\] {
-    margin-top: 7px;
-  }
-  .mt-\[9px\] {
-    margin-top: 9px;
-  }
-  .mt-\[10px\] {
-    margin-top: 10px;
-  }
   .mt-auto {
     margin-top: auto;
   }
@@ -5621,17 +5603,9 @@
     width: 5px;
     height: 5px;
   }
-  .size-\[6px\] {
-    width: 6px;
-    height: 6px;
-  }
   .size-\[7px\] {
     width: 7px;
     height: 7px;
-  }
-  .size-\[11px\] {
-    width: 11px;
-    height: 11px;
   }
   .size-\[22px\] {
     width: 22px;
@@ -5891,14 +5865,8 @@
   .max-h-\[26dvh\] {
     max-height: 26dvh;
   }
-  .max-h-\[30rem\] {
-    max-height: 30rem;
-  }
   .max-h-\[32\%\] {
     max-height: 32%;
-  }
-  .max-h-\[32rem\] {
-    max-height: 32rem;
   }
   .max-h-\[34dvh\] {
     max-height: 34dvh;
@@ -5950,9 +5918,6 @@
   }
   .max-h-\[62\%\] {
     max-height: 62%;
-  }
-  .max-h-\[70\%\] {
-    max-height: 70%;
   }
   .max-h-\[70vh\] {
     max-height: 70vh;
@@ -6250,9 +6215,6 @@
   .w-\[11px\] {
     width: 11px;
   }
-  .w-\[22rem\] {
-    width: 22rem;
-  }
   .w-\[30\%\] {
     width: 30%;
   }
@@ -6403,9 +6365,6 @@
   .max-w-\[30rem\] {
     max-width: 30rem;
   }
-  .max-w-\[34rem\] {
-    max-width: 34rem;
-  }
   .max-w-\[40\%\] {
     max-width: 40%;
   }
@@ -6517,9 +6476,6 @@
   .min-w-8 {
     min-width: calc(var(--spacing) * 8);
   }
-  .min-w-9 {
-    min-width: calc(var(--spacing) * 9);
-  }
   .min-w-12 {
     min-width: calc(var(--spacing) * 12);
   }
@@ -6603,9 +6559,6 @@
   }
   .min-w-\[20rem\] {
     min-width: 20rem;
-  }
-  .min-w-\[160px\] {
-    min-width: 160px;
   }
   .min-w-\[900px\] {
     min-width: 900px;
@@ -6867,9 +6820,6 @@
   .cursor-pointer {
     cursor: pointer;
   }
-  .cursor-row-resize {
-    cursor: row-resize;
-  }
   .cursor-zoom-in {
     cursor: zoom-in;
   }
@@ -6921,9 +6871,6 @@
   }
   .scroll-mt-28 {
     scroll-margin-top: calc(var(--spacing) * 28);
-  }
-  .scroll-mt-\[calc\(var\(--chrome-h\,0px\)\+2rem\)\] {
-    scroll-margin-top: calc(var(--chrome-h,0px) + 2rem);
   }
   .scroll-mb-4 {
     scroll-margin-bottom: calc(var(--spacing) * 4);
@@ -7533,9 +7480,6 @@
   .overscroll-contain {
     overscroll-behavior: contain;
   }
-  .overscroll-none {
-    overscroll-behavior: none;
-  }
   .overscroll-x-contain {
     overscroll-behavior-x: contain;
   }
@@ -7670,10 +7614,6 @@
   .rounded-r-md {
     border-top-right-radius: var(--radius-md);
     border-bottom-right-radius: var(--radius-md);
-  }
-  .rounded-r-sm {
-    border-top-right-radius: var(--radius-sm);
-    border-bottom-right-radius: var(--radius-sm);
   }
   .rounded-b-\[4px\] {
     border-bottom-right-radius: 4px;
@@ -8022,12 +7962,6 @@
   }
   .border-base-200 {
     border-color: var(--color-base-200);
-  }
-  .border-base-200\/40 {
-    border-color: var(--color-base-200);
-    @supports (color: color-mix(in lab, red, red)) {
-      border-color: color-mix(in oklab, var(--color-base-200) 40%, transparent);
-    }
   }
   .border-base-200\/60 {
     border-color: var(--color-base-200);
@@ -9696,12 +9630,6 @@
       fill: color-mix(in oklab,var(--color-accent) 10%,transparent);
     }
   }
-  .fill-\[color-mix\(in_oklab\,var\(--color-base-content\)_4\%\,transparent\)\] {
-    fill: var(--color-base-content);
-    @supports (color: color-mix(in lab, red, red)) {
-      fill: color-mix(in oklab,var(--color-base-content) 4%,transparent);
-    }
-  }
   .fill-\[color-mix\(in_oklab\,var\(--color-base-content\)_12\%\,var\(--color-base-100\)\)\] {
     fill: var(--color-base-content);
     @supports (color: color-mix(in lab, red, red)) {
@@ -9718,12 +9646,6 @@
     fill: var(--color-base-content);
     @supports (color: color-mix(in lab, red, red)) {
       fill: color-mix(in oklab,var(--color-base-content) 45%,transparent);
-    }
-  }
-  .fill-\[color-mix\(in_oklab\,var\(--color-base-content\)_60\%\,transparent\)\] {
-    fill: var(--color-base-content);
-    @supports (color: color-mix(in lab, red, red)) {
-      fill: color-mix(in oklab,var(--color-base-content) 60%,transparent);
     }
   }
   .fill-\[color-mix\(in_oklab\,var\(--color-base-content\)_70\%\,transparent\)\] {
@@ -10355,9 +10277,6 @@
   }
   .pb-\[max\(0\.32rem\,env\(safe-area-inset-bottom\,0px\)\)\] {
     padding-bottom: max(0.32rem, env(safe-area-inset-bottom,0px));
-  }
-  .pb-\[max\(0\.75rem\,env\(safe-area-inset-bottom\)\)\] {
-    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
   }
   .pl-0\.5 {
     padding-left: calc(var(--spacing) * 0.5);
@@ -11496,9 +11415,6 @@
   .underline-offset-4 {
     text-underline-offset: 4px;
   }
-  .caret-\[var\(--color-primary\)\] {
-    caret-color: var(--color-primary);
-  }
   .\!opacity-100 {
     opacity: 100% !important;
   }
@@ -11829,10 +11745,6 @@
   }
   .grayscale {
     --tw-grayscale: grayscale(100%);
-    filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
-  }
-  .invert {
-    --tw-invert: invert(100%);
     filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
   }
   .\!filter {
@@ -12176,10 +12088,6 @@
   .outline-none {
     --tw-outline-style: none;
     outline-style: none;
-  }
-  .select-all {
-    -webkit-user-select: all;
-    user-select: all;
   }
   .select-none {
     -webkit-user-select: none;
@@ -12915,14 +12823,6 @@
     .hover\:bg-base-200:hover {
       background-color: var(--color-base-200);
     }
-    .hover\:bg-base-200\/30:hover {
-      background-color: var(--color-base-200);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-base-200\/30:hover {
-        background-color: color-mix(in oklab, var(--color-base-200) 30%, transparent);
-      }
-    }
     .hover\:bg-base-200\/40:hover {
       background-color: var(--color-base-200);
     }
@@ -13120,14 +13020,6 @@
     @supports (color: color-mix(in lab, red, red)) {
       .hover\:bg-warning\/20:hover {
         background-color: color-mix(in oklab, var(--color-warning) 20%, transparent);
-      }
-    }
-    .hover\:bg-warning\/25:hover {
-      background-color: var(--color-warning);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-warning\/25:hover {
-        background-color: color-mix(in oklab, var(--color-warning) 25%, transparent);
       }
     }
     .hover\:bg-warning\/35:hover {
@@ -14220,10 +14112,6 @@
       font-size: var(--text-lg);
       line-height: var(--tw-leading, var(--text-lg--line-height));
     }
-    .sm\:text-sm {
-      font-size: var(--text-sm);
-      line-height: var(--tw-leading, var(--text-sm--line-height));
-    }
     .sm\:text-xl {
       font-size: var(--text-xl);
       line-height: var(--tw-leading, var(--text-xl--line-height));
@@ -14332,9 +14220,6 @@
     }
     .lg\:ml-auto {
       margin-left: auto;
-    }
-    .lg\:block {
-      display: block;
     }
     .lg\:flex {
       display: flex;
@@ -16083,9 +15968,6 @@
     .pointer-coarse\:min-h-\[42px\] {
       min-height: 42px;
     }
-    .pointer-coarse\:min-w-10 {
-      min-width: calc(var(--spacing) * 10);
-    }
     .pointer-coarse\:translate-y-\[calc\(100\%-1\.875rem-env\(safe-area-inset-bottom\)\)\] {
       --tw-translate-y: calc(100% - 1.875rem - env(safe-area-inset-bottom));
       translate: var(--tw-translate-x) var(--tw-translate-y);
@@ -16099,30 +15981,8 @@
     .pointer-coarse\:py-2\.5 {
       padding-block: calc(var(--spacing) * 2.5);
     }
-    @layer daisyui.l1.l2 {
-      .pointer-coarse\:tabs-sm {
-        --tab-height: calc(var(--size-field, 0.25rem) * 8);
-      }
-      .pointer-coarse\:tabs-sm > .tab {
-        font-size: 0.875rem;
-        --tab-p: 0.5rem;
-        --tab-radius-min: calc(0.5rem - var(--border));
-      }
-    }
     .pointer-coarse\:opacity-60 {
       opacity: 60%;
-    }
-    @layer daisyui.l1.l2 {
-      .pointer-coarse\:btn-md {
-        --fontsize: 0.875rem;
-        --btn-p: 1rem;
-        --size: calc(var(--size-field, 0.25rem) * 10);
-      }
-      .pointer-coarse\:btn-sm {
-        --fontsize: 0.75rem;
-        --btn-p: 0.75rem;
-        --size: calc(var(--size-field, 0.25rem) * 8);
-      }
     }
     .pointer-coarse\:before\:-inset-2\.5::before {
       content: var(--tw-content);

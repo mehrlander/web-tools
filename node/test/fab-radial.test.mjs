@@ -166,17 +166,17 @@ test('the circles point where their surfaces appear', async () => {
 
 test('a page\'s circles, one or two, keep clear of the built-in ones', async () => {
   const { d, host } = await mountFab();
-  const row = (labels) => ({ label: 'Dock', place: 'radial', run() {}, buttons: labels.map(label => ({ label, run() {} })) });
   try {
-    for (const labels of [['Dock below'], ['Dock beside', 'Dock below']]) {
-      d.pageMenu = [row(labels)];
+    for (const [header, walks] of [[true, []], [null, ['tour']], [true, ['tour']]]) {
+      d.radialHeader = header; d.pageWalks = walks;
+      const own = (header === null ? 0 : 1) + walks.length;
       const all = d.radialItems;
-      assert.equal(all.filter(r => r.row).length, labels.length);
+      assert.equal(all.length, 4 + own);
       for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++)
         assert.ok(Math.hypot(all[i].dx - all[j].dx, all[i].dy - all[j].dy) >= 2 * d.RADIAL_HALF,
-          `${labels.length} page circle(s): ${all[i].key} and ${all[j].key} overlap`);
+          `${own} page circle(s): ${all[i].key} and ${all[j].key} overlap`);
     }
-  } finally { d.pageMenu = []; host.remove(); }
+  } finally { host.remove(); }
 });
 
 test('at home the ring fits with no slide; dragged against the corner, the launcher steps in and back', async () => {
@@ -338,29 +338,6 @@ test('the keyboard reaches both: Enter or Space is the tap, Shift+F10 the ring, 
     await tick(2);
     assert.equal(d.radial, false, 'which puts it away again, as a second right-click does');
   } finally { d.closeRadial(); host.remove(); }
-});
-
-test('a row the page places on the ring becomes circles, and a row without the place shows nowhere', async () => {
-  let docked = '';
-  window.__ringMenu = [
-    { label: 'Header', icon: 'ph-layout', run() {} },
-    { label: 'Dock', place: 'radial', run: () => { docked = 'front'; },
-      buttons: [{ label: 'Dock below', icon: 'ph-square-split-vertical', run: () => { docked = 'below'; } }] },
-  ];
-  const page = doc.createElement('div');
-  page.innerHTML = '<div x-data="{ get menu() { return window.__ringMenu; } }"></div>';
-  doc.body.appendChild(page);
-  Alpine.initTree(page);
-  await tick(2);
-  const { d, host } = await mountFab();
-  try {
-    d.openRadial(); await tick(2);
-    assert.equal(item(host, 'page:Header'), null, 'a row with no place has no circle');
-    const c = item(host, 'page:Dock below');
-    assert.ok(c, 'the Dock row\'s button is a circle');
-    c.click(); await tick(2);
-    assert.equal(docked, 'below');
-  } finally { host.remove(); page.remove(); }
 });
 
 test('a drag along the bottom and right edges opens nothing: the doink is retired', async () => {

@@ -44,7 +44,7 @@ test('a clock tick rebuilds no New list row and changes nothing in the list', as
   FakeGH.FRESH = { cache: 'no-store' };
   window.GH = FakeGH;
   const Alpine = await startAlpine(window, [...STATE_FILES, 'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js',
-    'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
+    'lib/kits/new-material.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
   window.GH = FakeGH;
   window.RecentRenders = counted;
   const host = window.document.createElement('div');

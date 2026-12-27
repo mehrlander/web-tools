@@ -60,15 +60,6 @@ test('a kit copies inside the click, and fetches nothing for it', () => {
   assert.deepEqual(copied, ['held text'], 'the write starts before anything is awaited');
 });
 
-test('a kit that does not copy carries no clipboard machinery', () => {
-  // The list above is a membership claim in one direction only. This is the
-  // other: session-export draws the session outline and has no copy control, so
-  // an io.js fetch sitting in it would be a load nothing spends.
-  const src = readFileSync(join(repoRoot, KITS, 'session-export.js'), 'utf8');
-  assert.doesNotMatch(src, /window\.io\.copy/, 'no clipboard delegate');
-  assert.doesNotMatch(src, /kits\/io\.js/, 'and nothing fetches io.js for it');
-});
-
 const SOURCES = [HOME, 'lib/kits/io.js'].map((f) => readFileSync(join(repoRoot, f), 'utf8'));
 
 function clipboardPage({ focused = false, secure = true, clipboard = {}, copyResult = true,

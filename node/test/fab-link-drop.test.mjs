@@ -134,16 +134,6 @@ test('the ears stand symmetrically above a centred launcher, and into the page f
     assert.deepEqual([...c.dropEars.map(deg)], [-118, -62], 'Go up-left, Open up-right, 56 degrees apart');
     assert.equal(c.dropEars[0].dy, c.dropEars[1].dy, 'Go and Open level');
     assert.equal(c.dropEars[0].dx, -c.dropEars[1].dx, 'mirrored about the vertical axis');
-    // A page's buttons join after the built-ins, and the arc stays centred on the axis.
-    c.dropExtras = [{ id: 'pin', label: 'Pin', icon: 'ph-push-pin' }];
-    assert.deepEqual([...c.dropEars.map(g => g.key)], ['go', 'open', 'page:pin']);
-    assert.deepEqual([...c.dropEars.map(deg)], [-146, -90, -34]);
-    // Six ears, the most there can be, keep the step and radius and wrap
-    // down around the disc.
-    c.dropExtras = ['a', 'b', 'c', 'd'].map(id => ({ id, label: id, icon: 'ph-push-pin' }));
-    assert.deepEqual([...c.dropEars.map(deg)], [130, -174, -118, -62, -6, 50]);
-    assert.equal(c.dropSpread.r, 104);
-    c.dropExtras = [];
     // At rest in a corner, the arc points along the diagonal into the page.
     c.dropShift = null;
     const signs = (dir) => { c.dropDir = dir; return JSON.parse(JSON.stringify(c.dropEars.map(g => [Math.sign(g.dx), Math.sign(g.dy)]))); };
@@ -151,95 +141,6 @@ test('the ears stand symmetrically above a centred launcher, and into the page f
     assert.deepEqual(signs({ x: -1, y: -1 }), [[-1, -1], [-1, -1]], 'from bottom right: up and left');
     assert.deepEqual(signs({ x: 1, y: 1 }), [[1, 1], [1, 1]], 'from top left: down and right');
     assert.deepEqual(signs({ x: 1, y: -1 }), [[1, -1], [1, -1]], 'from bottom left: up and right');
-    // At a corner more ears stay within a quarter turn: the step narrows and
-    // the radius grows so neighbours still clear each other.
-    c.dropDir = { x: -1, y: -1 };
-    c.dropExtras = [{ id: 'pin', label: 'Pin', icon: 'ph-push-pin' }];
-    assert.deepEqual([...c.dropEars.map(deg)], [180, -135, -90]);
-    const [a, b] = c.dropEars;
-    assert.ok(Math.hypot(a.dx - b.dx, a.dy - b.dy) >= c.DROP_CHORD - 1, 'neighbours a lit ear\'s width and 8px apart');
-    c.dropExtras = [];
-  } finally { host.remove(); }
-});
-
-// A page's own drop buttons (inquiries/drop-reception-ty6mwn.md,
-// question 4 (C)): one shape, { id, label, icon }, declared on an element or
-// from a 'web-tools:drop-buttons' listener, read at the drag's start, and
-// handed the drop as a 'web-tools:drop-button' event.
-test('a page declares drop buttons by attribute or event, and receives the drop', async () => {
-  const { host } = await mountFab({ beside: '<div hidden data-drop-button=\'{"id":"pin","label":"Pin to the board","icon":"ph-push-pin"}\'></div>'
-    + '<div hidden data-drop-button=\'{"id":"bad id","label":"Rejected"}\'></div>'
-    + '<div hidden data-drop-button="not json"></div>' });
-  const declare = (e) => e.detail.buttons.push({ id: 'note', label: 'Note it', icon: 'javascript:x' }, { id: 'open', label: 'Shadows a built-in' }, { id: 'pin', label: 'A second pin' });
-  window.addEventListener('web-tools:drop-buttons', declare);
-  const got = [];
-  const take = (e) => got.push(e.detail);
-  window.addEventListener('web-tools:drop-button', take);
-  const ear = (k) => host.querySelector(`[data-fab-drop-wheel] [data-fab-drop="${k}"]`);
-  try {
-    const c = Alpine.$data(host.querySelector('[data-fab-wrap]'));
-    window.dispatchEvent(new window.CustomEvent('web-tools:link-drag', { detail: { active: true } }));
-    await until(() => c.dropExtras.length === 2);
-    assert.deepEqual(JSON.parse(JSON.stringify(c.dropExtras)), [
-      { id: 'pin', label: 'Pin to the board', icon: 'ph-push-pin' },
-      { id: 'note', label: 'Note it', icon: 'ph-lightning' },
-    ], 'malformed ids, built-in ids and repeats are dropped; an unknown icon gets the default');
-    await until(() => !!ear('page:pin'));
-    assert.equal(ear('page:pin').getAttribute('aria-label'), 'Pin to the board');
-    assert.ok(ear('page:pin').querySelector('i.ph-push-pin'));
-    assert.equal(c.deliverDrop('pin', { uri: 'https://example.com/a', text: 'A' }), true);
-    assert.deepEqual(JSON.parse(JSON.stringify(got)), [{ id: 'pin', uri: 'https://example.com/a', text: 'A' }]);
-    assert.equal(c.deliverDrop('nobody', {}), false, 'an undeclared id reaches no page');
-    window.dispatchEvent(new window.CustomEvent('web-tools:link-drag', { detail: { active: false } }));
-  } finally {
-    window.removeEventListener('web-tools:drop-buttons', declare);
-    window.removeEventListener('web-tools:drop-button', take);
-    host.remove();
-  }
-});
-
-// Framed in the app, a page's declarations travel by postMessage: the launcher
-// asks every frame at the drag's start, a frame that loads fab.js answers with
-// its page's declarations, and a drop goes back to that frame, which hands it
-// to its page as the same window event. The frame half runs on a stub window;
-// the launcher half on a real jsdom frame.
-test('a framed page answers the launcher by postMessage and receives the drop', async () => {
-  const sent = [], events = [], on = {};
-  const parentWin = { postMessage: (m, o) => sent.push([m, o]) };
-  const frame = { top: parentWin, document: { querySelectorAll: () => [] }, CustomEvent: window.CustomEvent,
-    addEventListener: (t, fn) => { on[t] = fn; },
-    dispatchEvent: (e) => { if (e.type === 'web-tools:drop-buttons') e.detail.buttons.push({ id: 'pin', label: 'Pin', icon: 'ph-push-pin' }); else events.push(e.detail); return true; } };
-  window.FabDropButtons.wireDropButtonFrame(frame);
-  const stranger = { postMessage() {} };
-  on.message({ data: { type: 'web-tools:drop-button', id: 'pin', uri: 'u' }, source: parentWin, origin: 'https://a.test' });
-  assert.equal(events.length, 0, 'no drop is taken before the launcher has asked');
-  on.message({ data: { type: 'web-tools:drop-buttons?' }, source: parentWin, origin: 'https://a.test' });
-  assert.deepEqual(JSON.parse(JSON.stringify(sent)), [[{ type: 'web-tools:drop-buttons', buttons: [{ id: 'pin', label: 'Pin', icon: 'ph-push-pin' }] }, 'https://a.test']]);
-  on.message({ data: { type: 'web-tools:drop-button', id: 'pin', uri: 'u' }, source: stranger, origin: 'https://a.test' });
-  on.message({ data: { type: 'web-tools:drop-button', id: 'pin', uri: 'u' }, source: parentWin, origin: 'https://b.test' });
-  assert.equal(events.length, 0, 'only the asker, at its origin, hands over a drop');
-  on.message({ data: { type: 'web-tools:drop-button', id: 'pin', uri: 'u', text: 't' }, source: parentWin, origin: 'https://a.test' });
-  assert.deepEqual(JSON.parse(JSON.stringify(events)), [{ id: 'pin', uri: 'u', text: 't' }]);
-
-  const { host } = await mountFab({ beside: '<iframe></iframe>' });
-  try {
-    const c = Alpine.$data(host.querySelector('[data-fab-wrap]'));
-    const fw = host.querySelector('iframe').contentWindow;
-    const asked = [];
-    fw.postMessage = (m) => asked.push(m);
-    window.dispatchEvent(new window.CustomEvent('web-tools:link-drag', { detail: { active: true } }));
-    await tick(2);
-    assert.ok(asked.some(m => m?.type === 'web-tools:drop-buttons?'), 'the launcher asks each frame');
-    const answer = (source) => c._dropButtonsHeard({ data: { type: 'web-tools:drop-buttons', buttons: [{ id: 'pin', label: 'Pin', icon: 'ph-push-pin' }] }, source, origin: 'https://a.test' });
-    answer({ postMessage() {} });
-    assert.equal(c.dropExtras.length, 0, 'an answer from a window that is not a frame here is ignored');
-    answer(fw);
-    assert.deepEqual(JSON.parse(JSON.stringify(c.dropExtras)), [{ id: 'pin', label: 'Pin', icon: 'ph-push-pin' }]);
-    const delivered = [];
-    fw.postMessage = (m, o) => delivered.push([m, o]);
-    assert.equal(c.deliverDrop('pin', { uri: 'https://example.com/a', text: 'A' }), true);
-    assert.deepEqual(JSON.parse(JSON.stringify(delivered)), [[{ type: 'web-tools:drop-button', id: 'pin', uri: 'https://example.com/a', text: 'A' }, 'https://a.test']]);
-    window.dispatchEvent(new window.CustomEvent('web-tools:link-drag', { detail: { active: false } }));
   } finally { host.remove(); }
 });
 
@@ -267,7 +168,6 @@ test('a drop on the disc opens a card about what the link names, on the floor pa
   const card = () => host.querySelector('[data-fab-floor-drop]');
   try {
     const c = Alpine.$data(host.querySelector('[data-fab-wrap]'));
-    c.dropExtras = [{ id: 'pin', label: 'Pin to the board', icon: 'ph-push-pin' }];
     let answer;
     c.receiveDrop({ uri: 'https://github.com/mehrlander/web-tools/pull/12', text: '', reading: pullReading,
       referent: new Promise(r => { answer = r; }) });
@@ -291,7 +191,6 @@ test('a drop on the disc opens a card about what the link names, on the floor pa
     assert.equal(card().querySelector('[data-fab-drop-more], [data-fab-drop-menu], .ph-dots-three'), null, 'no ⋯ menu');
     assert.deepEqual(p.icons, ['stage', 'link:https://github.com/mehrlander/web-tools/pull/12']);
     assert.deepEqual(p.iconLabels, ['Stage', 'Open on GitHub']);
-    assert.deepEqual([...card().querySelectorAll('[data-fab-drop-choices] > button[data-fab-drop-do^="page:"]')].map(b => b.getAttribute('data-fab-drop-do')), ['page:pin'], 'a page\'s own button stays beside them');
     card().querySelector('[data-fab-drop-choices] [data-fab-drop-do="stage"]').click();
     await until(() => taken.length === 1);
     assert.deepEqual(taken, [['https://github.com/mehrlander/web-tools/pull/12', 'stage']]);

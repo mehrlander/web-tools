@@ -445,23 +445,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       <div id="repo" x-data="repo({ inline: true })" class="min-w-0"></div>
       <div class="grow"></div>
 
-      <!-- The rail (loadRail): the `rail: true` items of the links board. They leave
-           the app or open a repo in it, so they sit at the far end from the nav, as
-           icons. Below lg they are in the sidebar. -->
-      <!-- No rule on this side: the flexible gap after the nav is already the
-           separation, and a border with nothing after it reads as a stray line
-           against the window edge. -->
-      <div x-show="rail.length" class="hidden lg:flex items-center gap-0.5 shrink-0">
-        <template x-for="it in rail" :key="it.key">
-          <a :href="it.url || null" :target="it.url ? '_blank' : null" :rel="it.url ? 'noopener' : null"
-             @click="it.repo && (openPinned(it.repo), $event.preventDefault())"
-             :data-title-tip="it.title + (it.note ? ' — ' + it.note : '')"
-             class="shrink-0 p-1.5 rounded-lg text-base-content/40 hover:text-primary hover:bg-base-200 transition-colors">
-            <i class="ph text-lg leading-none" :class="it.icon"></i>
-          </a>
-        </template>
-      </div>
-
       <!-- The floor panel's New page: how many of its rows are not yet marked reviewed.
            The slot is held while there are none, so the nav keeps one width. -->
       <button type="button" @click="newOpen()" data-at="new-list"
@@ -477,12 +460,11 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            view's box again as what is open changes. Its bar opens in #find-bar. -->
       <div x-data="findPill()" x-effect="view; mapTab; projectTab; listsTab; programTab; waitingTab; docsTab; hereTab; stageTab; resolve()" x-show="has" class="contents"></div>
 
-      <!-- Which ref THIS PAGE is running at (ref-switch.js), last in the row behind a
-           hairline. Not the Files view's ref picker, which chooses the ref of the
+      <!-- Which ref THIS PAGE is running at (ref-switch.js), last in the row.
+           Not the Files view's ref picker, which chooses the ref of the
            browsed repo. It navigates to the toss renderer, since ?use= alone re-pins
            only the lib a page loads and would leave the shell at the deployed version.
            Below sm it is a single glyph. -->
-      <div x-show="rail.length" class="hidden lg:block mx-1.5 h-5 w-px bg-base-300"></div>
       <div class="flex shrink-0"
            x-data="refSwitch({ repo: 'mehrlander/web-tools',
                                path: 'app/index.html',
@@ -710,60 +692,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         </template>
       </div>
 
-      <div class="border-t border-base-200"
-           x-show="estateCtx && sidebarAppViews.length && rail.length"></div>
-
-      <!-- The rail with its labels: a phone's route to it. -->
-      <div class="flex flex-col gap-0.5" x-show="estateCtx && rail.length">
-        <!-- One icon opens the whole board, the other its editor (?edit=1 through the
-             toss address), where the rail's flags, order and labels live. -->
-        <div class="flex items-center gap-1.5 px-2 pb-0.5">
-          <span class="text-base font-mono uppercase tracking-widest text-base-content/40">Links</span>
-          <div class="grow"></div>
-          <button x-show="railView" @click="goAppView(railView)" data-title-tip="Open the links board"
-                  class="text-base-content/30 hover:text-primary transition-colors">
-            <i class="ph ph-bookmark-simple text-base leading-none"></i></button>
-          <button x-show="railView" @click="goAppView({ ...railView, query: 'edit=1' })"
-                  data-title-tip="Edit the board: which items ride the rail, their order, labels, and doors"
-                  class="text-base-content/30 hover:text-primary transition-colors">
-            <i class="ph ph-pencil-simple text-base leading-none"></i></button>
-        </div>
-        <!-- flex-wrap, not truncate: an item with several doors (GitHub's
-             notifications / PRs / agents) should spill onto a second line here
-             rather than losing them off the right edge. The sidebar is the wide
-             reading of the rail; that is the whole reason it renders twice. -->
-        <template x-for="it in rail" :key="it.key">
-          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2 py-1.5 rounded-lg hover:bg-base-200 transition-colors">
-            <a :href="it.url || null" :target="it.url ? '_blank' : null" :rel="it.url ? 'noopener' : null"
-               @click="it.repo && (openPinned(it.repo), $event.preventDefault())"
-               :data-title-tip="it.note || it.title"
-               class="flex items-center gap-2 min-w-0 text-base text-base-content/80 hover:text-primary transition-colors">
-              <i class="ph text-base shrink-0" :class="it.icon"></i><span class="truncate" x-text="it.title"></span>
-            </a>
-            <a x-show="it.isBridge && bridgeGmSync === 'missing'"
-               :href="it.url || null"
-               target="_blank" rel="noopener"
-               data-bridge-gm-status="missing"
-               data-title-tip="Open Bridge with Userscripts enabled to save its address in this browser."
-               class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-warning/15 text-warning hover:bg-warning/25 transition-colors shrink-0">Register Bridge</a>
-            <span x-show="it.isBridge && bridgeGmSync === 'synced'"
-                  data-bridge-gm-status="synced"
-                  data-title-tip="This browser's userscript has the same Bridge address saved."
-                  class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-success/15 text-success shrink-0">Registered ✓</span>
-            <!-- Doors: further ways into the SAME destination, the board's own
-                 idiom. They fit here and they do not fit in an icon cluster,
-                 which is the other half of why the rail renders twice. -->
-            <template x-for="(d, di) in it.doors" :key="d.url">
-              <span class="flex items-baseline text-sm shrink-0">
-                <span x-show="di > 0" class="text-base-content/20 mr-1">·</span>
-                <a :href="d.url" target="_blank" rel="noopener"
-                   class="text-base-content/40 hover:text-primary transition-colors" x-text="d.label"></a>
-              </span>
-            </template>
-          </div>
-        </template>
-      </div>
-
       <!-- The open repo's own views: what only this repository can answer. Its branches
            are in Activity, beside every other repo's. -->
       <div class="flex flex-col gap-0.5" x-show="!estateCtx">
@@ -776,16 +704,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                 class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-base hover:bg-base-200 transition-colors"
                 :class="view==='pages' ? 'bg-primary/10 text-primary font-semibold' : 'text-base-content/80'">
           <i class="ph ph-squares-four text-base"></i><span>Pages</span>
-        </button>
-        <!-- A repo's own declared front page, when it names one. It renders
-             through the app view rather than a landing kind of its own, since
-             this shell already knows how to show a repo's page as an
-             addressable view. -->
-        <button x-show="repoLandingView" @click="goAppView(repoLandingView)"
-                class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-base hover:bg-base-200 transition-colors"
-                :class="view==='app' && appView && repoLandingView && appView.key===repoLandingView.key
-                          ? 'bg-primary/10 text-primary font-semibold' : 'text-base-content/80'">
-          <i class="ph ph-planet text-base"></i><span>Landing</span>
         </button>
         <button @click="goAtlas()"
                 class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-base hover:bg-base-200 transition-colors"
@@ -1263,11 +1181,6 @@ const afterShown = (key, fn) => {
 // handler returns: a menu that opens later takes the element first.
 const triggerOf = ev => ev?.nodeType === 1 ? ev : ev?.currentTarget || ev?.target;
 
-// The icon of each kind of links board item. `snippet` is absent on purpose: a
-// javascript: or data: URL is something to copy, not somewhere to go, so the rail drops
-// it.
-const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph-folder-simple' };
-
 // The Map's tabs, in the order drawn, and the subviews an address may name. Here rather
 // than in map(), since the shell reads ?tab= before that mounts. A tab shares its key
 // with the subview it lands on.
@@ -1605,12 +1518,6 @@ function app(){
   // "carry location.hash through", which is every other caller.
   _nextHash: undefined,
   appView: null,    // the selected app view when view==='app'
-  // The rail: `rail: true` items from the links board a repo declares with
-  // `links` in its own config (loadRail). Outbound destinations, not views, so
-  // they sit at the far end of the header rather than in the nav.
-  rail: [],         // resolved [{key, title, icon, url|repo, doors, note}]
-  bridgeUrl: '',    // Bridge URL discovered from the private links board
-  bridgeGmSync: '', // 'synced' | 'missing' | '' (whether Safari Userscripts confirmed GM storage)
   _bridgeSyncBound: false,
   // Estate members for the sidebar Repos index: every repo declaring
   // estate:true in its own config, grouped/ordered like the Repos grid. Read
@@ -2198,7 +2105,6 @@ function app(){
     // Each its own job: started and not awaited, its calls are off the
     // await chain of the sidebar's.
     window.GH.job('Sidebar: repo privacy', 'boot', () => this.enrichSidebarPrivacy());   // independent; the list renders without it
-    window.GH.job('Sidebar: rail', 'boot', () => this.loadRail(configs));                 // likewise: one extra GET, off the render path
   },
 
   // The one resolver of who is hidden, for the sidebar and the Repos grid: the stored
@@ -2215,82 +2121,6 @@ function app(){
     return new Set(list);
   },
   isRepoHidden(repo){ return this.estateHidden.includes(repo); },
-
-  // The rail: the items flagged `rail: true` on the links board a repository names in
-  // its manifest (`links`), the file pages/links.html draws. Read here since that page,
-  // in a frame, cannot draw into this one. A board declared and not yet written (404)
-  // is not an error.
-  async loadRail(configs){
-    const decls = [];
-    for (const [repo, cfg] of Object.entries(configs || {})) {
-      if (cfg && cfg.links) decls.push(window.RepoAddress.from(cfg.links, repo, ''));
-    }
-    if (!decls.length) { this.rail = []; return; }
-    const out = [];
-    for (const d of decls) {
-      try {
-        // A board names its ref when it means one; otherwise the read follows
-        // the page's selection for that repository, then main.
-        const gh = new window.GH({ token: window.TOKEN, repo: d.repo, ...(d.ref ? { ref: d.ref } : {}) });
-        const board = JSON.parse((await gh.get(d.path)).text);
-        for (const a of (board.areas || [])) {
-          for (const it of (a.items || [])) {
-            if (!it.rail || !it.url || it.kind === 'snippet') continue;
-            out.push({
-              key: d.repo + ':' + (it.id || it.title),
-              id: it.id || '',
-              title: it.title, note: it.note || '',
-              accent: a.accent || '',
-              // Same fallback links.html uses: an item's own icon wins, a plain
-              // link borrows its area's glyph, so only the exceptions spend one.
-              icon: it.icon || (it.kind === 'link' ? (a.icon || 'ph-arrow-up-right') : RAIL_KIND[it.kind] || 'ph-arrow-up-right'),
-              // A repo item is a destination in THIS shell, not an outbound
-              // link, so it routes internally rather than reloading the page.
-              repo: it.kind === 'repo' ? it.url : '',
-              url: it.kind === 'repo' ? '' : it.url,
-              isBridge: (it.id === 'bridge') || (it.kind !== 'repo' && /^https:\/\/[^/]+\.ts\.net(\/|$)/i.test(it.url || '')),
-              doors: (it.doors || []).filter(x => x && x.url),
-            });
-          }
-        }
-      } catch {}
-    }
-    this.rail = out;
-    const bridgeItem = out.find(x => x.isBridge && x.url);
-    this.publishBridgeForUserscript(bridgeItem ? bridgeItem.url : '');
-  },
-
-  publishBridgeForUserscript(url){
-    const clean = String(url || '').trim().replace(/\/+$/, '');
-    this.bridgeUrl = clean;
-    const root = document.documentElement;
-    if (!clean) {
-      this.bridgeGmSync = '';
-      root.removeAttribute('data-wt-bridge-url');
-      try { localStorage.removeItem('wt_bridge_url'); } catch {}
-      return;
-    }
-    let target = clean;
-    try {
-      const parsed = new URL(clean);
-      target = parsed.origin + (parsed.pathname === '/' ? '/' : parsed.pathname);
-    } catch {}
-    try { localStorage.setItem('wt_bridge_url', target); } catch {}
-    const checkAck = () => {
-      const synced = String(root.getAttribute('data-wt-bridge-synced') || '').trim().replace(/\/+$/, '');
-      this.bridgeGmSync = (synced && synced === clean) ? 'synced' : 'missing';
-    };
-    if (!this._bridgeSyncBound) {
-      this._bridgeSyncBound = true;
-      window.addEventListener('wt:bridge-synced', checkAck);
-      if (typeof MutationObserver === 'function') {
-        new MutationObserver(checkAck).observe(root, { attributes: true, attributeFilter: ['data-wt-bridge-synced'] });
-      }
-    }
-    root.setAttribute('data-wt-bridge-url', target);
-    window.dispatchEvent(new Event('wt:bridge-url'));
-    checkAck();
-  },
 
   // The config cache carries no visibility, so the sidebar Repos rows get their
   // public/private marker from the account repos list, one call matched by name.
@@ -2388,15 +2218,6 @@ function app(){
     if (s.repo === this.DEFAULT_REPO) return true;   // the hub's catalog is pages.json, not the manifest
     return Array.isArray(s.config?.pages) && s.config.pages.length > 0;
   },
-  // The repo's declared landing page as an app view, null where it names none.
-  get repoLandingView(){
-    const s = Alpine.store('browser');
-    if (!s.config?.landing) return null;
-    return { repo: s.repo, ref: '', path: s.config.landing,
-             label: 'Landing', icon: 'ph-planet',
-             key: s.repo + ':' + s.config.landing };
-  },
-
   // What the Files view has open, as a bare path, so that a pin or a recent row can
   // light.
   get openFilePath(){ return this.view === 'files' ? this.filesFile || '' : ''; },
@@ -3718,11 +3539,6 @@ function app(){
     return (v.baseLabel || v.label) + ' — ' + (v.declaredBy || v.repo)
       + (v.ref ? ' · rendered at ' + v.ref : '') + (v.fullApp ? ' · opens full screen' : '');
   },
-  // The board behind the rail, if some repo also promotes it as an app view:
-  // the Links section's header icon then opens the full board, the way the
-  // Repos section's icon opens the full grid. Matched on the page rather than
-  // on a second declaration, since a repo that publishes both means one thing.
-  get railView(){ return this.appViews.find(v => /links\.html$/.test(v.path)) || null; },
   // An app-view entry is active on its own key, not on the bare view string:
   // every sponsored view shares view==='app'.
   navActive(v){
@@ -4502,13 +4318,13 @@ function app(){
   },
   // WHICH FAB TARGET A LINK WAS DROPPED ON: the launcher's disc carries
   // `data-fab-drop` 'info', the floor panel (open, risen, or its rise strip)
-  // 'stage', the ears 'go' and 'open', and a page's own ear 'page:<id>'; the
+  // 'stage', and the ears 'go' and 'open'; the
   // hit area between the ears carries it empty. Null off the FAB, and the
   // empty hit area, are the page's (pageLinkDrop).
   fabDropChoice(t){
     const el = t?.closest?.('[data-fab-drop]');
     const how = el?.getAttribute?.('data-fab-drop') || '';
-    return ['info', 'go', 'open', 'stage'].includes(how) || /^page:[\w.-]{1,40}$/.test(how) ? how : null;
+    return ['info', 'go', 'open', 'stage'].includes(how) ? how : null;
   },
   // A dragged link announces itself by type (text/uri-list), but its URL is
   // unreadable until release: a drag in flight exposes `types` and nothing

@@ -30,7 +30,7 @@ test('a New page row, one per pull request, is marked reviewed in the store, cou
   FakeGH.FRESH = { cache: 'no-store' };
   window.GH = FakeGH;
   await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js',
-    'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
+    'lib/kits/new-material.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
   window.GH = FakeGH;
   window.__app = { DEFAULT_REPO: HUB, restoreFromUrl() {} };
   const { el: host, data: d } = await mount(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');

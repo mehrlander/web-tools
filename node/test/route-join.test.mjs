@@ -130,7 +130,6 @@ window.__app = Object.defineProperties({
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/csv.js',
-  'lib/kits/surface.js',
   'lib/kits/route-activity.js',
   'lib/kits/branch-status.js',
   'lib/kits/pulls.js',

@@ -12,8 +12,7 @@ const VANILLA = 'lib/vanilla-bundle.js';
 const PATHS = 'a path or a branch is matched as it is typed';
 const HELPERS = [
   { call: 'window.mountTemplate(this)', home: VANILLA, shape: /nextTick\(.*isConnected\b.*initTree\(/,
-    seen: ['this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });'], not: ['Alpine.initTree(slide);'],
-    others: { 'lib/alpineComponents/sheet-modal.js': 'keeps the nodes its host wrote, which a template would replace' } },
+    seen: ['this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });'], not: ['Alpine.initTree(slide);'] },
   { call: "window.GH.job(name, cause, fn)", home: 'lib/gh-api.js', shape: /window\.__job \?/,
     seen: ['const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();'], not: ["return window.__job('Tending: findings', { cause }, () => this.read());"],
     others: { 'lib/kits/app-css-probe.js': 'a page loads it by a script tag, ahead of GH', 'lib/kits/look.js': 'the Lenovo\'s phone pages load it with no GH' } },

@@ -148,14 +148,12 @@
       await import('../dist/web-tools.js');
     }
     // swipe-deck owns the track and the takeover; chat-render renders a turn;
-    // session-render sits on both, and session-export reads session-render, so
-    // the chain is strictly ordered from the bottom up.
+    // session-render sits on both, so the chain is strictly ordered from the bottom up.
     try {
       await gh.load('kits/gz-payload.js');   // the #gz= codec
       await gh.load('kits/swipe-deck.js');
       await gh.load('kits/chat-render.js');
       await gh.load('kits/session-render.js');
-      await gh.load('kits/session-export.js');
     } finally { window.__depsDone(); }
   } catch (e) {
     bootFailed(e);

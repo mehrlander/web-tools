@@ -48,7 +48,7 @@ function fixture({ active = A, busy = false } = {}) {
   Alpine.mutateDom(() => { window.document.body.appendChild(el); Alpine.initTree(el); });
   mounted = el;
   window.FileCorrespondence = { ...correspondence, open: async opts => {
-    comparisons.push(opts); return { record: { observation: 'Compared' }, saved: true };
+    comparisons.push(opts); return { observation: 'Compared' };
   } };
   window.RepoAddress = address;
   window.StageIntake = { capture,

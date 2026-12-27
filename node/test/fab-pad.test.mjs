@@ -264,8 +264,9 @@ test('in a walkthrough\'s dock the long press opens a fan above the launcher, wi
     // More circles widen the fan rather than crowd it; near a side it shifts.
     doc.body.append(slot); walk.at = { left: 4, top: 700 };
     root.setAttribute('data-look-open', ''); await tick(2); await frames(3);
-    d.pageMenu = [{ label: 'One', place: 'radial', run() {} }, { label: 'Two', place: 'radial', run() {} }];
-    d.readPageMenu = () => {};
+    const { _headerToggle, readPageWalks } = d;
+    d._headerToggle = () => ({ on: true, set() {} });
+    d.readPageWalks = () => { d.pageWalks = ['tour']; };
     d.openRadial(); await tick(2);
     const wide = d.radialItems;
     assert.equal(wide.length, 6);
@@ -293,7 +294,7 @@ test('in a walkthrough\'s dock the long press opens a fan above the launcher, wi
     d.closeRadial();
     // Dragged near the top, the fan opens downward.
     walk.at = { left: 180, top: 10 }; await frames(3);
-    d.pageMenu = [];
+    Object.assign(d, { _headerToggle, readPageWalks });
     d.openRadial(); await tick(2);
     assert.equal(d.radialFanDown, true);
     for (const r of d.radialItems) assert.ok(r.dy > 0, r.key + ' opens below a dock at the top');

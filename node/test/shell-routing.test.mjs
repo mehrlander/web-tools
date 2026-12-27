@@ -719,7 +719,6 @@ test('the landing is the overview, and the gallery is its own view', () => {
   const hub = makeShell({ browserStore: {
     repo: 'mehrlander/web-tools', ref: '', defaultRef: 'main', config: {} } });
   assert.equal(hub.shell.showPagesNav, true, "the hub's catalog gets the Pages row");
-  assert.equal(hub.shell.repoLandingView, null);
 
   const plain = makeShell({ browserStore: {
     repo: 'mehrlander/other', ref: '', defaultRef: 'main', config: {} } });
@@ -729,17 +728,6 @@ test('the landing is the overview, and the gallery is its own view', () => {
     repo: 'mehrlander/other', ref: '', defaultRef: 'main',
     config: { pages: [{ path: 'a.html' }] } } });
   assert.equal(withPages.shell.showPagesNav, true);
-
-  // A declared landing is a row of its own, routed through the app view, so
-  // there is one mechanism for "render this repo's page as a view".
-  const withLanding = makeShell({ browserStore: {
-    repo: 'mehrlander/other', ref: '', defaultRef: 'main',
-    config: { landing: 'site/index.html' } } });
-  const lv = withLanding.shell.repoLandingView;
-  assert.equal(lv.repo, 'mehrlander/other');
-  assert.equal(lv.path, 'site/index.html');
-  assert.equal(withLanding.shell.showPagesNav, false,
-    'a landing no longer displaces anything, so it turns nothing else on either');
 });
 
 // A row to land on rides with the file it names: ?col=<header>&row=<value>,

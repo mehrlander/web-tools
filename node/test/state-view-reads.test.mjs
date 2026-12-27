@@ -181,28 +181,6 @@ test('clearing the search caches is said on their card', async () => {
   } finally { window.EstateSearch.stats = real; v.done(); }
 });
 
-test('a live query draws its answer, and asks only the repositories not read yet', async () => {
-  const asked = [], P = gh.GH.prototype, own = P.branchesDatedSessions;
-  P.branchesDatedSessions = async function () {
-    asked.push(this.repo);
-    if (this.repo === 'me/b') throw Object.assign(new Error('refused'), { status: 403 });
-    (window.__graphQLByRepo ||= {})[this.repo] = { repo: this.repo, at: ago(0), duration: 5, branches: [{ name: 'claude/x', date: ago(1) }], sessions: {}, ordered: true, raw: { ok: 1 } };
-  };
-  const v = await open();
-  try {
-    assert.equal(v.data.currentGraphQL, null);
-    await v.data.fetchActivityGraphQL('all');
-    await tick();
-    assert.ok(asked.includes('me/a') && asked.includes('me/b'));
-    assert.match(/Branches: (\d+)/.exec(text(v.el))[1], /^[1-9]/, 'drawn without another choice in the menu');
-    assert.match(v.data.graphQLErr, /me\/b: GitHub refused the read \(403\)/);
-    asked.length = 0;
-    await v.data.fetchActivityGraphQL('all');
-    assert.deepEqual(asked, ['me/b']);
-    await v.data.fetchActivityGraphQL('all', true);
-    assert.ok(asked.includes('me/a'));
-  } finally { P.branchesDatedSessions = own; delete window.__graphQLByRepo; v.done(); }
-});
 
 test('a length of time is rounded before it is split', async () => {
   const v = await open(), s = v.data;

@@ -19,7 +19,7 @@ import { ESTATE, ESTATE_PARTS } from './estate-source.mjs';
 
 holdParts(test, { component: ESTATE, table: ESTATE_PARTS,
   kits: readdirSync(path.join(repoRoot, 'lib/kits')).filter((f) => /^estate-.*\.js$/.test(f) && f !== 'estate-search.js').map((f) => 'lib/kits/' + f),
-  loads: ['kits/panel-tip.js', 'kits/title-tip.js', 'kits/state-files.js', 'kits/session-record.js', 'kits/swipe-deck.js', 'kits/chat-render.js', 'kits/session-render.js', 'kits/session-export.js', 'kits/notes.js'],
+  loads: ['kits/panel-tip.js', 'kits/title-tip.js', 'kits/state-files.js', 'kits/session-record.js', 'kits/swipe-deck.js', 'kits/chat-render.js', 'kits/session-render.js', 'kits/notes.js'],
   uncalled: ['scopedSessions'] });
 
 test('a pane, a panel and a deck are drawn by a part, not by estate.js', () => {
@@ -50,7 +50,7 @@ window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLi
   refreshConfigCache() {}, refreshActivity() {}, refreshSessions() {}, loadRouteJoin: async () => {}, anchorMenu: (ev) => { const el = ev?.nodeType === 1 ? ev : ev?.currentTarget; return el ? { x: 1, y: 1, el } : null; },
   menuStyle: (at) => (at ? 'left:1px' : 'left:-9999px'), goActivity() { this.view = 'branches'; } };
 doc.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
-const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/branch-status.js', 'lib/kits/write-kinds.js', 'lib/kits/surface.js', ESTATE]);
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/branch-status.js', 'lib/kits/write-kinds.js', ESTATE]);
 Alpine.data('branchBrief', (o) => ({ o, init() { this.$el.textContent = o.branch; } }));
 Alpine.store('toast', (icon, text) => { said.push(text); });
 const partsAsked = () => asked.map(([p]) => p).filter((p) => /kits\/estate-/.test(p)).map((p) => /estate-([\w-]+)/.exec(p)[1]);
