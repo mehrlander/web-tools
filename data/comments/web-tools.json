@@ -9409,6 +9409,8 @@
 
 ["comment","read now: the control tapped may be gone by then, and with it the way to the root",[],[]],
 
+["comment","A role's name with no groupby is an address from before Program came first.",[],[]],
+
 ["comment","Program and Most linked are lists of records. The others split the linked items into groups.",[],[]],
 
 ["comment",[
@@ -23250,12 +23252,6 @@
 ["comment","The programs an agent's file is matched to, by their watched paths.",[],[]],
 
 ["comment",[
-"A program's icon, read at the revision its declaration came from, so a",
-"branch that adds or moves a mark shows it; the shell's project icons",
-"read at the browsed revision, which a render of a branch leaves at main."
-],[],[]],
-
-["comment",[
 "── Skills by week ───────────────────────────────────────────────────",
 "Per Monday week, the recorded sessions that started in it and, per",
 "skill, how many of them invoked it, counted from the sessions cache.",
@@ -23448,7 +23444,10 @@
 
 ["comment","A link to a skill's own card in the Skills tab.",[],[]],
 
-["comment","The card is drawn once, often before the program's own icon is read, so the picture is bound.",[],[]],
+["comment",[
+"The card is drawn once, often before the program's own icon is read, so the picture is bound,",
+"and to the kit itself, since a card full screen stands outside this part."
+],[],[]],
 
 ["comment",[
 "── A skill's process ─────────────────────────────────────────────────",
@@ -23487,6 +23486,8 @@
 ],[],[]],
 
 ["comment","A run with no manifest is named by its files.",[],[]],
+
+["comment","A run that did not read stands under its folder's name, with why.",[],[]],
 
 ["comment",[
 "The files in a skill's folder beside SKILL.md, two folders deep, read",
@@ -24937,7 +24938,7 @@
 ],[],[]],
 
 ["comment",[
-"One view: what it shows, the pull requests and files it stands on with",
+"One view: what it shows, the note kept for it, the pull requests and files it stands on with",
 "their dates, its tabs, and its address in full."
 ],[],[]],
 
@@ -25676,6 +25677,8 @@
 "section is open."
 ],[],[]],
 
+["comment","Alpine would start what the old page left here before init() replaces it.",[],[]],
+
 ["comment",[
 "Measure the pinned navigation so the group heading holds just below",
 "it, without adding a nested scroller. A wrapping strip or a late",
@@ -25770,8 +25773,11 @@
 ["comment",[
 "A caught failure, kept where the Traffic page lists them and said on the",
 "tab: `why` says what the page goes without. Under the tab '' it is the",
-"Map's own, which About says, and Overview."
+"Map's own, which About says, and Overview. `member` is as saidOrLeftOut has",
+"it, and a read that can be asked again names one."
 ],[],[]],
+
+["comment","The read behind a member is asked again, so what it left out is no longer so.",[],[]],
 
 ["comment",[
 "A failure a member holds: said above the tab unless the tab shows that",
@@ -25832,6 +25838,8 @@
 "  picked(id, via)  after a pick, for the address",
 "  deck             { title, icon } for the cards full screen, or a function",
 "                   that opens them its own way; none, and there is no door",
+"  later            true while the rows are up and their order is still to come:",
+"                   a tap is kept and nothing is built",
 "  noun, splitter, listMax, head, floor   as kits/linked-swiper.js has them;",
 "                   `splitter` is dragSplitter, `floor` the least height",
 "  upTo             for a long list, the member that holds how many rows are",
@@ -25843,6 +25851,8 @@
 "                   when rows() gives another list. A browser that cannot",
 "                   say what is in view gets every row."
 ],[],[]],
+
+["comment","The rows are up before the kits that hear a tap on them, so one made meanwhile waits here.",[],[]],
 
 ["comment","Draws row i and the one after it, which an arrow key goes to next.",[],[]],
 
@@ -135802,6 +135812,8 @@
 ["comment","The inventory's four files, one a browser check without a count, and what explains two of them.",[],[]],
 
 ["comment","A row's name also says which file it opens.",[],[]],
+
+["comment","own way: jsdom lays nothing out, and without this class the row's text runs past a phone's edge",[],[]],
 
 ["comment","A branch the reader names in the address, its file opened on that branch.",[],[]],
 
