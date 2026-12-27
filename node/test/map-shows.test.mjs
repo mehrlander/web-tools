@@ -984,8 +984,8 @@ claude-code|Read|built-in|Reads a file||2025-03-09|first-use|https://x.test/s||
 claude-code|Fetch|connector|Gets a page|2.0|2026-01-05|changelog-mention|https://x.test/log||
 claude-code|Lost|built-in|Has no date||||||
 codex|shell|built-in|Runs one there||2025-06-01|first-use|https://x.test/s||`) }) });
-  await h.reads('Tools a month Released First called in a session');
-  assert.deepEqual(names(h, 'map-tools-arrivals').map((n) => n.replace(/ tools?/, '')), ['Claude Code, Mar 2025: 2, 1 by release date, 1 by first call', 'Claude Code, Jan 2026: 1, 1 by release date', 'Codex, Jun 2025: 1, 1 by first call']);
+  await h.reads('Tools a month Released, or first mentioned No release date, first called');
+  assert.deepEqual(names(h, 'map-tools-arrivals').map((n) => n.replace(/ tools?/, '')), ['Claude Code, Mar 2025: 2, 1 by release or first mention, 1 by first call', 'Claude Code, Jan 2026: 1, 1 by release or first mention', 'Codex, Jun 2025: 1, 1 by first call']);
   await h.reads('1 undated');
   await mark(h, 'map-tools-arrivals', 'claude-code|2025-03');
   await markTip(h, 'Claude Code · Mar 2025 2 tools Read, Bash Show in the list');
@@ -1005,7 +1005,7 @@ test('a chart of the harness counts each file and session once, and a tap goes t
   // One file on two tools of an event, beside a command of its own.
   const greet = { type: 'command', command: 'python3 ${ROOT}/hooks/greet.py' };
   const m = await see('events', { ...HARNESS, ...hub({ 'skills/hooks/hooks.json': { hooks: { SessionStart: [{ hooks: [greet] }], PreToolUse: [{ matcher: 'Bash', hooks: [greet, { type: 'command', command: 'echo hi' }] }, { matcher: 'Read', hooks: [greet] }] } } }) });
-  await m.reads('Environment build 1 file on 1 event build · 1 ... Claude Code 2 files on 2 events SessionStart · 1 PreToolUse · 2 ... Git');
+  await m.reads('Environment build 1 file build · 1 ... Claude Code 2 files SessionStart · 1 PreToolUse · 2 ... Git');
   assert.match(await scrollsTo(() => mark(m, 'map-events-chain', 'git')), /^Git .*pre-commit/);
   await m.done();
 
