@@ -91,7 +91,7 @@
 
   <div x-show="!want || err" class="shrink-0 border-b border-base-300 px-4 py-2 flex items-center gap-2">
     <i class="ph ph-chat-circle-text text-xl text-primary"></i><span class="font-semibold">Turn</span>
-    <input x-model="input" @keydown.enter="go()" placeholder="a session's words, id and turn, or a turn link"
+    <input x-model="input" @input="retype()" @keydown.enter="go()" placeholder="a session's words, id and turn, or a turn link"
            class="input input-sm input-bordered flex-1 min-w-0">
     <button @click="go()" class="btn btn-sm btn-primary">Open</button>
   </div>
@@ -169,7 +169,7 @@
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('turnPage', () => ({
-      input: '', recent: [], want: null, busy: false, archiving: '', err: '', askOpen: false,
+      input: '', typed: false, recent: [], want: null, busy: false, archiving: '', err: '', askOpen: false,
       record: null, turn: null, pending: false, path: '', card: 0, turnAt: 0,
       framed: (() => { try { return window.self !== window.top; } catch { return true; } })(),
 
@@ -222,16 +222,20 @@
         const v = String(this.input || '').trim(), link = /[#?](.*\bid=.*)$/.exec(v);
         const [id, n] = v.split(/\s+/), named = /^(\d{4}-\d{2}-\d{2}-)?[0-9a-f]{4,16}$/i.test(id);
         const to = link ? link[1] : named ? 'id=' + id + (parseInt(n, 10) >= 1 ? '&turn=' + parseInt(n, 10) : '')
-          : this.listed.length ? 'id=' + this.listed[0].id : '';
-        if (!to) { this.err = v ? 'No session here matches ' + v : ''; return; }
+          : this.matches(v)[0] ? 'id=' + this.matches(v)[0].id : '';
+        if (!to) { this.typed = !!v; this.err = v ? 'No session here matches ' + v : ''; return; }
         if (location.hash === '#' + to) location.reload(); else location.hash = to;
       },
-      // The newest sessions, those that hold the words in the box.
-      get listed() {
-        if (this.err || !this.input) return this.recent;
-        const has = window.hasWords(this.input);
+      // Typing starts a new search: the message about the last one, and the
+      // address that did not open, go.
+      retype() { this.typed = true; if (this.err) { this.want = null; this.err = ''; } },
+      matches(words) {
+        if (!String(words || '').trim()) return [];
+        const has = window.hasWords(words);
         return this.recent.filter((s) => has(s.id, s.name));
       },
+      // The newest sessions; once the box is typed in, those that hold its words.
+      get listed() { return this.typed && this.input.trim() ? this.matches(this.input) : this.recent; },
 
       // A caption link is often tapped in the seconds between the reply and
       // the Stop that publishes its turn: no record yet, or one whose last
