@@ -94,9 +94,10 @@ const cF = (ref, f, v, st) => `<c r="${ref}"${st == null ? '' : ` s="${st}"`}><f
 // ---- Ledger --------------------------------------------------------------
 //
 // Style 1 is the banded header, 2 the date column, 3 currency, 4 the bold
-// total. Every one of them is a real appearance a reader can check against the
+// total, 5 a percentage. Every one of them is a real appearance a reader can check against the
 // Styles extract.
 const HEAD = ['Doc', 'Fund', 'Object', 'Program', 'Opened', 'Amount', 'Share'];
+const TOTAL = ledger.reduce((a, r) => a + r.amount, 0);
 const ledgerRows = [
   `<row r="1" ht="22" customHeight="1">${HEAD.map((h, i) =>
     cS(String.fromCharCode(65 + i) + '1', h, 1)).join('')}</row>`,
@@ -111,7 +112,7 @@ const ledgerRows = [
       cN(`F${n}`, r.amount, 3),
       // A formula on every data row, so the Formulas extract has something to
       // show and profileColumns marks the column Computed.
-      cF(`G${n}`, `F${n}/SUM($F$2:$F$${LEDGER_ROWS + 1})`, (r.amount / 1e6).toFixed(6), 3),
+      cF(`G${n}`, `F${n}/SUM($F$2:$F$${LEDGER_ROWS + 1})`, (r.amount / TOTAL).toFixed(6), 5),
     ].join('')}</row>`;
   }),
   // The total row, which is also the case profileColumns' majority rule exists
@@ -119,7 +120,7 @@ const ledgerRows = [
   `<row r="${LEDGER_ROWS + 2}">${[
     cS(`A${LEDGER_ROWS + 2}`, 'Total', 4),
     cF(`F${LEDGER_ROWS + 2}`, `SUM(F2:F${LEDGER_ROWS + 1})`,
-       ledger.reduce((a, r) => a + r.amount, 0).toFixed(2), 4),
+       TOTAL.toFixed(2), 4),
   ].join('')}</row>`,
 ];
 
@@ -255,12 +256,13 @@ const STYLES = `<?xml version="1.0"?>
     <border><left/><right/><top/><bottom/></border>
     <border><left/><right/><top/><bottom style="thin"><color rgb="FF1F4E79"/></bottom></border>
   </borders>
-  <cellXfs count="5">
+  <cellXfs count="6">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
     <xf numFmtId="0" fontId="1" fillId="2" borderId="0" applyFill="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="164" fontId="0" fillId="0" borderId="0"/>
     <xf numFmtId="165" fontId="0" fillId="0" borderId="0"/>
     <xf numFmtId="165" fontId="2" fillId="0" borderId="1" applyBorder="1"/>
+    <xf numFmtId="10" fontId="0" fillId="0" borderId="0"/>
   </cellXfs>
   <dxfs count="2">
     <dxf><font><color rgb="FF9C0006"/></font><fill><patternFill><bgColor rgb="FFFFC7CE"/></patternFill></fill></dxf>

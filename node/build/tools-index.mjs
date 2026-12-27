@@ -75,16 +75,15 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { parseCsv, writeCsv } from './registries-load.mjs';
+import { parseCsv, readToRewrite, writeCsv } from './registries-load.mjs';
 import { matcher } from './needles.mjs';
-import { keepCount } from './counts.mjs';
+import { countLines, keepCount } from './counts.mjs';
 
 const MANY_CALLERS = 40;
 
 // Fixed here so a restamp cannot reorder the file.
 const HARNESS_COLS = ['path', 'role', 'layer', 'lines', 'invocation', 'callers', 'emits', 'named', 'tested'];
-import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
 
 const CODE_EXT = ['.mjs', '.js', '.cjs', '.py', '.sh'];
 
@@ -338,7 +337,7 @@ export function deriveTools(repoRoot) {
     else invocation = 'none found';
     out.set(rel, {
       layer: path.posix.dirname(rel),
-      lines: src ? src.split('\n').length : 0,
+      lines: countLines(src),
       invocation,
       callers: (callers.get(rel) || []).join(';'),
       // yes/no rather than a raw boolean, which is the estate's CSV spelling
@@ -371,9 +370,13 @@ export function deriveTools(repoRoot) {
  * @param {Map<string, {role?: string}>} byPath  registry rows by path, mutated
  * @param {string[]} added  paths new to the registry this run
  * @param {string[]} gone   paths no longer on disk
+ * A file whose own name changed shares no basename, so git's reading of the
+ * staged rename (renamesIn) answers for it.
+ * @param {string[]} [cells]  the columns a person wrote
+ * @param {Map<string, string>} [renames]  new path -> old path
  * @returns {string[]} one "from -> to" line per carried role
  */
-export function carryMovedRoles(byPath, added, gone) {
+export function carryMovedRoles(byPath, added, gone, cells = ['role'], renames = new Map()) {
   const byBase = (list) => {
     const m = new Map();
     for (const p of list) {
@@ -384,28 +387,37 @@ export function carryMovedRoles(byPath, added, gone) {
   };
   const goneByBase = byBase(gone), addedByBase = byBase(added);
   const carried = [];
-  for (const [b, to] of addedByBase) {
-    const from = goneByBase.get(b);
-    if (!to || !from || !byPath.get(from)?.role) continue;
-    byPath.get(to).role = byPath.get(from).role;
+  const pairs = new Map([...addedByBase].filter(([b, to]) => to && goneByBase.get(b)).map(([b, to]) => [to, goneByBase.get(b)]));
+  for (const to of added) if (gone.includes(renames.get(to))) pairs.set(to, renames.get(to));
+  for (const [to, from] of pairs) {
+    const held = byPath.get(from);
+    if (!cells.some(c => held?.[c])) continue;
+    for (const c of cells) byPath.get(to)[c] = held[c];
     carried.push(`${from} -> ${to}`);
   }
   return carried;
 }
 
+/** The renames staged in this checkout, new path -> old path. At 90% alike,
+ *  since two short scripts can look like one another. */
+export function renamesIn(repoRoot) {
+  const out = execFileSync('git', ['diff', '--cached', '-M90%', '--diff-filter=R', '--name-status', '-z', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }).split('\0');
+  const map = new Map();
+  for (let i = 0; i + 2 < out.length; i += 3) map.set(out[i + 2], out[i + 1]);
+  return map;
+}
+
 // ── CLI: restamp docs/harness.csv, or with --rows only keep its rows in step ─
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   const file = path.join(repoRoot, 'docs', 'harness.csv');
   const rowsOnly = process.argv.includes('--rows');
-  let registry;
-  try { registry = { tools: parseCsv(readFileSync(file, 'utf8')) }; }
-  catch { registry = { tools: [] }; }
+  const registry = { tools: readToRewrite(file, HARNESS_COLS) };
   // The folder is in the path itself, so --rows writes it too.
   const derived = rowsOnly ? new Map(subjectsOf(tracked(repoRoot)).map(p => [p, { layer: path.posix.dirname(p) }]))
     : deriveTools(repoRoot);
 
-  const byPath = new Map((registry.tools || []).map(t => [t.path, t]));
+  const byPath = new Map(registry.tools.map(t => [t.path, t]));
   const added = [];
   for (const [p] of derived) {
     if (!byPath.has(p)) {
@@ -416,7 +428,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   }
   const gone = [...byPath.keys()].filter(p => !derived.has(p));
 
-  const carried = carryMovedRoles(byPath, added, gone);
+  const carried = carryMovedRoles(byPath, added, gone, ['role'], added.length && gone.length ? renamesIn(repoRoot) : undefined);
 
   const rows = [...byPath.values()].filter(t => derived.has(t.path));
 

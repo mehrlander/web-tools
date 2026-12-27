@@ -7,7 +7,7 @@
 // carry no comments; lib/ has them, on the same line numbers.
 //
 // GENERATED — do not edit. Rebuild: npm run build:lib  (auto-refreshed by the
-// commit-time hook in .claude/settings.json whenever lib/ changes).
+// commit hook, .githooks/pre-commit, by the rules in docs/commit-rules.csv).
 
 if (typeof window !== 'undefined' && !window.__consoleLogs) {
  
