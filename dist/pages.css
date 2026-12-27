@@ -6145,9 +6145,6 @@
   .h-\[calc\(100dvh-13rem\)\] {
     height: calc(100dvh - 13rem);
   }
-  .h-\[calc\(100dvh-var\(--bar\,0px\)\)\] {
-    height: calc(100dvh - var(--bar,0px));
-  }
   .h-\[calc\(100dvh-var\(--deck-bottom\,0px\)\)\] {
     height: calc(100dvh - var(--deck-bottom,0px));
   }
@@ -19192,6 +19189,9 @@
   }
   .\[\&_\[data-doc-words-total\]\>span\:first-child\]\:hidden [data-doc-words-total] > span:first-child {
     display: none;
+  }
+  .has-\[\[data-fab-standing-footer\]\]\:\[\&_\[data-fab-wrap\]\]\:\[--fab-bottom\:calc\(env\(safe-area-inset-bottom\)\+6rem\)\]\!:has(:is([data-fab-standing-footer])) [data-fab-wrap] {
+    --fab-bottom: calc(env(safe-area-inset-bottom) + 6rem) !important;
   }
   .has-\[\[data-fab-standing-footer\]\]\:\[\&_\[data-fab-wrap\]\]\:\[--fab-bottom\:calc\(env\(safe-area-inset-bottom\)\+10\.375rem\)\]\!:has(:is([data-fab-standing-footer])) [data-fab-wrap] {
     --fab-bottom: calc(env(safe-area-inset-bottom) + 10.375rem) !important;
