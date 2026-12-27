@@ -12349,6 +12349,12 @@
   .text-error-content {
     color: var(--color-error-content);
   }
+  .text-error\/60 {
+    color: var(--color-error);
+    @supports (color: color-mix(in lab, red, red)) {
+      color: color-mix(in oklab, var(--color-error) 60%, transparent);
+    }
+  }
   .text-error\/70 {
     color: var(--color-error);
     @supports (color: color-mix(in lab, red, red)) {
@@ -16666,8 +16672,8 @@
     .lg\:inline-flex {
       display: inline-flex;
     }
-    .lg\:h-\[calc\(100vh-2rem\)\] {
-      height: calc(100vh - 2rem);
+    .lg\:h-dvh {
+      height: 100dvh;
     }
     .lg\:h-full {
       height: 100%;
@@ -16836,6 +16842,9 @@
     }
     .lg\:pr-3 {
       padding-right: calc(var(--spacing) * 3);
+    }
+    .lg\:pb-0 {
+      padding-bottom: 0px;
     }
     .lg\:pl-6 {
       padding-left: calc(var(--spacing) * 6);

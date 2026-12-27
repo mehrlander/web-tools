@@ -459,8 +459,8 @@ test('bringing the header back keeps the sidebar start the link asked for', () =
 
 // Run the boot itself, with everything it calls answering at once and the
 // address opening on `view`. `watch` holds what each watcher runs, and how the
-// sidebar stood when it was set.
-async function booted(view, set = {}) {
+// sidebar stood when it was set; `reading` runs while the repository's first read is out.
+async function booted(view, set = {}, reading = () => {}) {
   const { shell: s, win } = makeShell({ browserStore: bareStore() });
   for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(s)))
     if (typeof d.value === 'function' && name !== 'init') s[name] = async () => {};
@@ -469,6 +469,7 @@ async function booted(view, set = {}) {
   s.sidebarOpen = true;
   Object.assign(s, set);
   s.goLink = () => ({});
+  s.ensureBrowser = async () => reading(s, watch);
   s.parseUrl = () => ({ view });
   s.routeFromUrl = async () => { s.view = view; };
   s.syncDeckFrame = () => synced.push(s.sidebarOpen);
@@ -490,14 +491,18 @@ test('boot re-derives the sidebar after routing, since the watcher is not wired 
 test('the sidebar\'s lists are drawn with the page where it starts open, else after the view\'s rows or as it is opened', async () => {
   let rows;
   const _awaitRows = () => new Promise((up) => { rows = up; });
+  const shut = { _awaitRows, sidebarOpen: false, sidebarStart: '0' };
   assert.equal((await booted('sessions', { _awaitRows, sidebarStart: '1' })).s.sidebarDrawn, true, 'open from the start');
-  const after = await booted('sessions', { _awaitRows, sidebarStart: '0' });
+  const after = await booted('sessions', shut);
   assert.equal(after.s.sidebarDrawn, false);
   rows(); await after.s.rowsUp;
   assert.equal(after.s.sidebarDrawn, true, 'the rows are up');
-  const opened = await booted('sessions', { _awaitRows, sidebarStart: '0' });
+  const opened = await booted('sessions', shut);
   opened.watch.sidebarOpen.run(true);
   assert.equal(opened.s.sidebarDrawn, true, 'the reader opened it');
+  let early;
+  await booted('sessions', shut, (s, watch) => { watch.sidebarOpen?.run(true); early = s.sidebarDrawn; });
+  assert.equal(early, true, 'and before the first read has answered');
 });
 
 test('the sidebar re-derives when its start changes, or it outlives the header', async () => {

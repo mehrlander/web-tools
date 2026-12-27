@@ -693,9 +693,8 @@
       <div data-sheet class="mt-2 border-t border-base-200 pt-2 text-sm"><span class="loading loading-dots loading-md text-base-content/40"></span></div>`;
     voiceTip.classList.remove('hidden');
     voiceTip.scrollTop = 0;
-    // Under the whole roster, not the pill, so the other pills stay in reach;
-    // the edge clears the FAB's bar along the foot of the page.
-    const fit = () => PanelTip.place((({ left, right }, { top, bottom }) => ({ left, right, top, bottom }))(btn.getBoundingClientRect(), btn.parentElement.getBoundingClientRect()), voiceTip, { width: 360, maxHeight: innerHeight * 0.6, gutter: 8, edge: 36, apply: true });
+    // Under the whole roster, not the pill, so the other pills stay in reach.
+    const fit = () => PanelTip.place((({ left, right }, { top, bottom }) => ({ left, right, top, bottom }))(btn.getBoundingClientRect(), btn.parentElement.getBoundingClientRect()), voiceTip, { width: 360, maxHeight: innerHeight * 0.6, gutter: 8, apply: true });
     const fill = html => { if (voiceOf !== r.id) return; voiceTip.querySelector('[data-sheet]').innerHTML = html; fit(); };
     fit();
     sheetText(r.sheet).then(t => fill(mdHTML(t.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^\s*# .*\n/, ''))), e => fill(sheetErr(r, e)));
@@ -834,7 +833,7 @@
   // whose tips name them, and its note; one row once there is room.
   function footHTML(r, o, inline) {
     const s = stateOf(keyOf(r.id, o.id)), flair = flairHTML(o);
-    return `<div data-item="${esc(keyOf(r.id, o.id))}" data-out="${esc(o.id)}" class="@container flex-none ${inline ? 'pt-1 pb-2' : 'border-t border-base-200 px-3 pt-1.5 pb-6'}">
+    return `<div data-item="${esc(keyOf(r.id, o.id))}" data-out="${esc(o.id)}" class="@container flex-none ${inline ? 'pt-1 pb-2' : 'border-t border-base-200 px-3 py-1.5'}">
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
       ${r.sheet && !inline ? `<button type="button" data-voice="${esc(r.id)}" aria-label="Voice sheet" data-title-tip="The voice sheet ${esc(r.title)}'s agent read"
         class="btn btn-ghost btn-xs pointer-coarse:btn-sm btn-square shrink-0"><i class="ph ph-identification-card text-base"></i></button>` : ''}
