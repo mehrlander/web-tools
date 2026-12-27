@@ -112,6 +112,9 @@ test('current: the later of the index\'s state and the companion\'s closing line
     { key: 'pending', lead: 'Pending', line: '', at: '' });
   // The same state: the line is the session's own sentence for it.
   assert.equal(W.current(row, last('🟡', 'Pending', '2026-12-24T22:59:00Z')).line, 'see the draft.');
+  // A short answer's name is its question, which goes with the answer, whole.
+  assert.deepEqual(W.current(row, { glyph: '🔵', name: 'Did it land?', at: '2026-12-25T01:00:00Z', line: '🔵 Did it land? Yes: both parts did.' }),
+    { key: 'short', lead: 'Short answer', line: 'Did it land? Yes: both parts did.', at: '2026-12-25T01:00:00Z' });
   assert.deepEqual(W.current(null, null), { key: '', lead: '', line: '', at: '' });
 });
 

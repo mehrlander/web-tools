@@ -382,6 +382,32 @@ test('a filed note leaves the page blank, and offers the draft an arrival had se
   assert.ok(await until(() => button(later.el, 'Bring back'), 'the offer on the next blank page'));
   later.done();
 });
+test('drafts that arrivals set aside are all kept, and all offered', async () => {
+  const sent = (text) => ({ 'wt:dictate-handoff': { text, at: '/pages/x.html', sentAt: Date.now() } });
+  let at = await open('', { held: { 'dictate:aside': 'The first draft.', 'dictate:draft': 'The second draft.', ...sent('Carried here.') } });
+  assert.equal(at.page.text, 'Carried here.');
+  at.done();
+  const aside = store.getItem('dictate:aside');
+  // The next arrival brings the words on the page along, so they are not set aside too.
+  at = await open('', { held: { 'dictate:aside': aside, 'dictate:draft': 'Carried here.', ...sent('Carried here. And more.') } });
+  (await until(() => button(at.el, 'Bring back both'), 'the offer of both')).click();
+  assert.equal(at.page.text, 'The first draft.\n\nThe second draft.\n\nCarried here. And more.');
+  assert.equal(store.getItem('dictate:aside'), null);
+  at.done();
+  at = await open('', { held: { 'dictate:draft': 'ok', ...sent('okay, it looks ok') } });
+  assert.equal(store.getItem('dictate:aside'), 'ok', 'a short draft that is only part of a word there');
+  at.done();
+});
+test('an address that names where notes go is said on the page', async () => {
+  const at = await open('dest=me/notes@next:in/box');
+  assert.equal((await line(at.el, 'dest')).trim(), '\u201cTo box\u201d writes to me/notes@next:in/box.');
+  assert.ok(button(at.el, 'To box'));
+  at.done();
+  const plain = await open('');
+  assert.equal(plain.el.querySelector('[data-standing=dest]'), null);
+  assert.ok(button(plain.el, 'To dump'));
+  plain.done();
+});
 test('two notes of one minute with one opening are two files, dated by this device', async (t) => {
   const { page, github, done } = await open('dest=me/home:chron/dump', { files: {} });
   // Half past six in the evening, where the UTC day is already the next one.

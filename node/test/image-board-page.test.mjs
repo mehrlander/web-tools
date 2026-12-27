@@ -116,3 +116,15 @@ test('icon sets that could not be read are counted, not called an empty search',
   assert.ok(!p.shows('Nothing found.'));
   assert.equal(p.notes.length, 2);
 });
+
+test('the box that posts on a pull request says when its repository is public', async () => {
+  const label = () => document.getElementById('post')?.closest('label').textContent.trim().replace(/\s+/g, ' ');
+  for (const [repo, says] of [[{ private: false }, 'Post on #12 public'], [{ private: true }, 'Post on #12']]) {
+    let read = 0;
+    await open(fakeGH({ files: { [CALL]: { id: 'a', question: 'Which?', pr: 'me/shown#12', board: { q: ['gem'], src: 'icons' } } },
+      answers: { '/user': { login: 'me' }, '/repos/me/shown': () => { read++; return repo; } } }), { hash: HASH });
+    await until(() => read, 'the repository to have been read');
+    await tile('iconify a:one');
+    await until(() => label() === says, says);
+  }
+});

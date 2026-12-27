@@ -120,9 +120,10 @@ test('a tab opened while the other is still being read keeps its own list, and a
 });
 
 test('every database web-tools names has its line in the list of owners', () => {
-  const lib = path.join(repoRoot, 'lib'), files = readdirSync(lib, { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => path.join(lib, f));
+  const lib = path.join(repoRoot, 'lib'), pages = path.join(repoRoot, 'pages');
+  const files = [...readdirSync(lib, { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => path.join(lib, f)), ...readdirSync(pages).filter((f) => f.endsWith('.html')).map((f) => path.join(pages, f))];
   const text = (f) => readFileSync(f, 'utf8'), all = [...files, path.join(repoRoot, 'app/index.html')].map(text).join('\n');
-  const named = new Set([...all.matchAll(/(?:DB\w*|CACHE)\s*=\s*'(web-tools-[a-z-]+)'|(?:shaStore|open)\('(web-tools-[a-z-]+)'/g)].map((m) => m[1] || m[2]));
+  const named = new Set([...all.matchAll(/(?:DB\w*|CACHE)\s*=\s*'(web-tools-[a-z-]+)'|(?:shaStore|open)\('(web-tools-[a-z-]+)'|'(web-tools-[a-z-]+)\.\w+\.'/g)].map((m) => m[1] || m[2] || m[3]));
   assert.ok(named.size > 5, [...named].join());
   const owned = text(path.join(lib, 'alpineComponents/here-view.js')).split('const IDB_OWNERS')[1].split('};')[0];
   // own way: a table of names, held against the code that opens the databases
@@ -136,8 +137,8 @@ test('a key heads under the file that writes it, not the one that reads it', () 
   const text = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
   for (const [re, , f] of owners) assert.match(text(f), /localStorage\??\.setItem\(|dragSplitter\(/, f + ' writes no key, for ' + re);
   const writes = (key) => owners.find(([re]) => re.test(key))[2];
-  assert.deepEqual(['wt:defaultFilesAt:4', 'findPill:map', 'wt:recentSeen', 'wt-user-call-list-h', 'fab:ring', 'wt:fab-bottom-height:wide', 'wt:configWatermarks'].map(writes),
-    ['lib/kits/estate-sessions.js', 'lib/alpineComponents/find-pill.js', 'lib/kits/fab-new.js', 'lib/alpineComponents/user-call-form.js', 'lib/kits/fab-ring.js', 'lib/kits/fab-floor.js', 'lib/kits/shell-crawls.js']);
+  assert.deepEqual(['wt:defaultFilesAt:4', 'findPill:map', 'wt:recentSeen', 'wt-user-call-list-h', 'fab:ring', 'wt:fab-bottom-height:wide', 'wt:configWatermarks', 'links:o/r@main data/a.json', 'audit:edits'].map(writes),
+    ['lib/kits/estate-sessions.js', 'lib/alpineComponents/find-pill.js', 'lib/kits/fab-new.js', 'lib/alpineComponents/user-call-form.js', 'lib/kits/fab-ring.js', 'lib/kits/fab-floor.js', 'lib/kits/shell-crawls.js', 'pages/links.html', 'pages/audit-render.html']);
 });
 
 test('with no page on the line the tab says how to get one, and lists nothing', async () => {
@@ -190,6 +191,18 @@ test('a classic token accepted with no repo scope warns that private repos will 
   assert.equal(data.scopesLine, 'repo');
   assert.equal(data.statusIcon, 'ph-shield-check text-success');
   assert.equal(data.cause, '');
+});
+
+test('a token saved in another tab is checked here, and the failure of the old one goes', async () => {
+  const was = { fetch: window.fetch, ghAuth: window.ghAuth }, asked = [];
+  window.ghAuth = { resolve: () => 'ghp_' + 'n'.repeat(36), meta: () => null };
+  window.fetch = async (url, { headers }) => { asked.push(headers.Authorization); return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ login: 'someone' }) }; };
+  window.__app.authFail = { status: 401, hadToken: true };
+  try {
+    window.dispatchEvent(Object.assign(new window.Event('storage'), { key: 'ghToken', newValue: 'ghp_' + 'n'.repeat(36) }));
+    await until(() => data.check.state === 'ok', 'the check of the new token');
+    assert.deepEqual([asked, window.__app.authFail, data.justSaved], [['Bearer ghp_' + 'n'.repeat(36)], null, true]);
+  } finally { Object.assign(window, was); window.__app.authFail = null; }
 });
 
 test('mounts with no warnings or errors', () => {

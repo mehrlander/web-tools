@@ -472,9 +472,8 @@
   const JOT = 'lists/jot.json';
   const AUTOCORRECT = 'lists/autocorrect.json';
   const DRAFT = 'dictate:draft';
-  // What a handoff displaced, kept so replacing is not discarding. One slot,
-  // overwritten by the next arrival and spent by restoring it: a queue here
-  // would be a second draft store nobody asked for.
+  // What handoffs displaced, kept so replacing is not discarding: each draft in
+  // turn, the oldest first, a form feed between two. Bringing them back spends it.
   const ASIDE = 'dictate:aside';
   const GRANT = 'dictate:granted';
   const VIEW = 'dictate:view';
@@ -590,14 +589,15 @@
       // that page was. Reported rather than merged silently: a buffer that
       // gained words the reader did not speak here has to say so.
       arrived: 0, arrivedFrom: '',
-      // The draft a handoff displaced, offered back in the band. Empty is the
+      // The drafts handoffs displaced, offered back in the band. Empty is the
       // ordinary case: nothing was here, or it has already been brought back.
-      aside: '',
-      // The offer to bring it back, made again on the page a filing left blank.
+      aside: [],
+      // The offer to bring them back, made again on the page a filing left blank.
       offer: false,
       saving: '',
       canShare: typeof navigator !== 'undefined' && !!navigator.share,
-      destName: DEST.repo + (DEST.dir && ':' + DEST.dir),
+      destName: DEST.repo + (DEST.ref && '@' + DEST.ref) + (DEST.dir && ':' + DEST.dir),
+      dropLabel: 'To ' + (DEST.dir || DEST.repo).split('/').pop(),
       _wake: null,
       // ── File mode ───────────────────────────────────────────────────────
       // `fileBase` is the text GitHub holds at `fileSha`, as far as this page
@@ -617,6 +617,7 @@
       // toast is gone in seconds, and the page behind it then looks sound.
       get standing() {
         const out = [];
+        if (q.get('dest') && !FILE) out.push({ key: 'dest', say: '\u201c' + this.dropLabel + '\u201d writes to ' + this.destName + '.' });
         if (this.unkept) out.push({ key: 'unkept', say: 'These words are not kept on this device: the browser refused to store them. Copy or send them before you leave.' });
         if (this.refusedToken) out.push({ key: 'token', say: 'GitHub refused this browser\u2019s token. Your words are kept here, and Copy and Share need none.' });
         const changed = 'The file changed on GitHub after you began this edit';
@@ -950,14 +951,13 @@
         // untaken stays in its slot for the next blank page.
         const sent = FILE ? null : (window.dictateHandoff?.take?.() || null);
         const held = FILE ? '' : (ls.get(DRAFT) || '').replace(/\s+$/, '');
-        this.aside = FILE ? '' : (ls.get(ASIDE) || '').replace(/\s+$/, '');
+        this.aside = FILE ? [] : (ls.get(ASIDE) || '').split('\f').filter((t) => t.trim());
         if (FILE) {
           this.loadFile();
         } else if (sent) {
           this.openOn(sent.text.replace(/\s+$/, ''));
-          // The newest set-aside wins: an older one the reader has walked past
-          // twice is not what "bring back what was here" means to them.
-          if (held) this.keep(ASIDE, this.aside = held);
+          // Not where the arrival opens with the very same words, whole.
+          if (held && !(this.d.text.startsWith(held) && !(this.d.text[held.length] || '').trim())) this.keep(ASIDE, (this.aside = [...this.aside, held]).join('\f'));
           this.restored = this.d.text.length;
           this.started = true;
           this.arrived = sent.text.length;
@@ -966,7 +966,7 @@
           this.openOn(held);
           this.restored = this.d.text.length;
           this.started = true;
-        } else this.offer = !!this.aside;
+        } else this.offer = this.aside.length > 0;
 
         // A TARGET THE SHEET NO LONGER HAS falls back rather than stranding it.
         // `?target=share` was valid until 2026-09-06 and is a link somebody may
@@ -4509,9 +4509,9 @@
           this.restored = this.arrived = 0;
         }
         if (!rest && !this.interim) {
-          // Blank again, and the draft an arrival set aside is still nobody's to
-          // drop: it is offered once more.
-          this.offer = !!this.aside; this._heard = false;
+          // Blank again, and the drafts arrivals set aside are still nobody's to
+          // drop: they are offered once more.
+          this.offer = this.aside.length > 0; this._heard = false;
           this.elapsed = 0; this.since = Date.now();
         }
         this.save(); this.paint();
@@ -4700,10 +4700,10 @@
       // is the whole point: asked for rather than guessed. Spent on use, so
       // the band stops offering something that is already in the buffer.
       restoreAside() {
-        if (!this.aside) return;
+        if (!this.aside.length) return;
         const now = this.d.text.replace(/\s+$/, '');
-        this.d.text = now ? this.aside + '\n\n' + now : this.aside;
-        this.aside = ''; this.offer = false;
+        this.d.text = [...this.aside, ...(now ? [now] : [])].join('\n\n');
+        this.aside = []; this.offer = false;
         if (!this.unkept) ls.del(ASIDE);
         this.paint();
       },
@@ -4717,7 +4717,7 @@
         this.breaks = false; this.restored = 0;
         // Starting fresh means the set-aside too: a reader clearing the page
         // is not asking to be offered an older draft on the next line.
-        this.aside = ''; this.offer = false;
+        this.aside = []; this.offer = false;
         ls.del(DRAFT);
         ls.del(ASIDE);
         this.elapsed = 0; this.since = Date.now();
@@ -4940,12 +4940,13 @@
        words on screen are an edit, and tapping it clears them. -->
   <div x-show="(restored || offer) && !file" data-came-back class="shrink-0 px-4 py-1.5 text-sm bg-warning/10 flex items-center gap-2">
     <i class="ph" :class="arrived ? 'ph-arrows-out' : 'ph-clock-counter-clockwise'"></i>
-    <span x-show="!arrived" x-text="offer ? 'The draft from before is kept.' : 'Picked up where you left off.'"></span>
+    <span x-show="!arrived" x-text="offer ? (aside.length > 1 ? 'The ' + aside.length + ' drafts from before are kept.' : 'The draft from before is kept.') : 'Picked up where you left off.'"></span>
     <span x-show="arrived" class="min-w-0 truncate"
           :data-title-tip="arrivedFrom ? 'Sent from ' + arrivedFrom : 'Sent from a composer on another page'"
           x-text="'Carried over from ' + (arrivedFrom ? arrivedFrom.split('/').pop() : 'another page') + '.'"></span>
-    <button x-show="aside" @click="restoreAside()" class="link link-hover font-medium shrink-0"
-            data-title-tip="Put the draft this page was holding back above these words">Bring back</button>
+    <button x-show="aside.length" @click="restoreAside()" class="link link-hover font-medium shrink-0"
+            :data-title-tip="aside.length > 1 ? 'Put the drafts this page was holding back above these words, the oldest first' : 'Put the draft this page was holding back above these words'"
+            x-text="'Bring back' + (aside.length > 2 ? ' all ' + aside.length : aside.length > 1 ? ' both' : '')"></button>
     <button @click="clear()" class="link link-hover font-medium shrink-0">Start fresh</button>
   </div>
   <div x-show="fileErr" data-file-err class="shrink-0 px-4 py-1.5 text-sm bg-error/10 text-error"><span x-text="fileErr"></span>
@@ -5437,7 +5438,7 @@
     <button x-show="!file" @click="drop()" :disabled="blank || !!saving"
             class="btn h-12 min-h-0 grow basis-0 px-0 gap-1.5 text-sm disabled:text-base-content/70"
             :class="lead('drop')" :data-title-tip="'Write a dated markdown file into ' + destName + ', for the next drain'">
-      <i class="ph ph-tray-arrow-down text-lg"></i><span x-text="'To ' + destName.split(/[/:]/).pop()">To dump</span>
+      <i class="ph ph-tray-arrow-down text-lg"></i><span x-text="dropLabel">To dump</span>
     </button>
   </div>
 

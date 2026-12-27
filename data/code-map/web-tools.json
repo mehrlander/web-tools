@@ -132,7 +132,7 @@
    "family": "pages:loader",
    "lines": 2718,
    "bytes": 148102,
-   "tests": 4,
+   "tests": 5,
    "boot": "loader",
    "reads": [
     "docs/CONVENTIONS.md"
@@ -235,8 +235,8 @@
    "path": "pages/dictate.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 5651,
-   "bytes": 347102,
+   "lines": 5652,
+   "bytes": 347646,
    "tests": 15,
    "boot": "standalone",
    "reads": [
@@ -312,8 +312,8 @@
    "path": "pages/image-board.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 428,
-   "bytes": 28516,
+   "lines": 437,
+   "bytes": 29122,
    "tests": 3,
    "boot": "prebuild"
   },
@@ -359,7 +359,7 @@
    "family": "pages:loader",
    "lines": 613,
    "bytes": 36280,
-   "tests": 7,
+   "tests": 8,
    "boot": "loader"
   },
   {
@@ -528,12 +528,15 @@
    "path": "pages/session.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 479,
-   "bytes": 29312,
+   "lines": 490,
+   "bytes": 29937,
    "tests": 36,
    "boot": "prebuild",
    "reads": [
     "state/session-menu.json"
+   ],
+   "hears": [
+    "web-tools:token-changed"
    ]
   },
   {
@@ -686,12 +689,15 @@
    "path": "pages/turn.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 402,
-   "bytes": 24720,
-   "tests": 17,
+   "lines": 414,
+   "bytes": 25373,
+   "tests": 18,
    "boot": "prebuild",
    "reads": [
     "state/session-menu.json"
+   ],
+   "hears": [
+    "web-tools:token-changed"
    ]
   },
   {
@@ -1448,17 +1454,17 @@
    "path": "lib/alpineComponents/here-view.js",
    "layer": "component",
    "family": "alpineComponents/here-view",
-   "lines": 1043,
-   "bytes": 62739,
+   "lines": 1055,
+   "bytes": 63496,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 51169,
-     "gz": 13101
+     "raw": 51830,
+     "gz": 13287
     },
     "lib": {
-     "raw": 51169,
-     "gz": 13101
+     "raw": 51830,
+     "gz": 13287
     }
    }
   },
@@ -3082,17 +3088,17 @@
    "path": "lib/gh-auth.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 381,
-   "bytes": 20988,
-   "tests": 14,
+   "lines": 387,
+   "bytes": 21312,
+   "tests": 15,
    "bundle": {
     "app": {
-     "raw": 13848,
-     "gz": 4718
+     "raw": 14017,
+     "gz": 4765
     },
     "lib": {
-     "raw": 13848,
-     "gz": 4718
+     "raw": 14017,
+     "gz": 4765
     }
    }
   },
@@ -7875,17 +7881,17 @@
    "path": "lib/kits/watch-feed.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 188,
-   "bytes": 11256,
+   "lines": 190,
+   "bytes": 11454,
    "tests": 15,
    "bundle": {
     "app": {
-     "raw": 7371,
-     "gz": 2657
+     "raw": 7433,
+     "gz": 2677
     },
     "lib": {
-     "raw": 7371,
-     "gz": 2657
+     "raw": 7433,
+     "gz": 2677
     }
    }
   },
@@ -8727,8 +8733,8 @@
    "path": "node/build/ui-recipes.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 403,
-   "bytes": 23600,
+   "lines": 405,
+   "bytes": 23777,
    "tests": 3,
    "invocation": "imported"
   },
@@ -8962,7 +8968,7 @@
    "layer": "script",
    "family": "scripts:node/render",
    "lines": 1069,
-   "bytes": 60936,
+   "bytes": 60998,
    "tests": 12,
    "invocation": "imported"
   },

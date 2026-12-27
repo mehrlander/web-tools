@@ -104,6 +104,8 @@ export function derive(u) {
     // A unit reached at two addresses (a route that lands on a tab) is shot at
     // its first, which is its own.
     let q = String(u.address || '').split(' | ')[0].replace(/^\?/, '');
+    // A program's tab with no program named draws the list of programs.
+    if (u.view === 'program') q = q.replace(/^view=program&tab=/, 'view=program&program=content&tab=');
     if (u.group === 'repo') q = q.replace(/^repo=owner\/name/, 'repo=mehrlander/web-tools');
     if (u.group === 'repo' && !/^repo=/.test(q)) q = 'repo=mehrlander/web-tools' + (q ? '&' + q : '');
     return { tool: 'wt', page: 'app/index.html', query: q };

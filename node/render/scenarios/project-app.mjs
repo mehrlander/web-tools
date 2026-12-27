@@ -20,6 +20,7 @@ export default async function (page) {
     const ICON = 'lib/favicon.svg';
     const MANIFEST = { projects: [{ path: 'site', label: 'site', landing: 'pages/doc-growth.html', icon: ICON }] };
     store.gh = {
+      async recentFiles() { return []; },   // the sidebar's Recent list
       repo: 'mehrlander/web-tools', ref: 'main',
       async get(p) {
         if (p === '.web-tools.json') return { text: JSON.stringify(MANIFEST) };
