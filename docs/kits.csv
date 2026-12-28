@@ -66,7 +66,7 @@ lib/kits/export.js,exporter,"export a page to a portable, self-resolving copy: "
 lib/kits/fab-crash.js,FabCrash,the report on a tap whose opening never finished (window.FabCrash).,52,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-data.js,FabData,"the sidebar's Data tab, the declared data model of the view or page on screen (window.FabData).",153,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-dock.js,FabDock,the launcher standing in a walkthrough's dock (window.FabDock).,273,no,no,1,lib/alpineComponents/fab.js,yes
-lib/kits/fab-drawer.js,FabDrawer,the sidebar a tap on the launcher opens (window.FabDrawer).,475,no,no,1,lib/alpineComponents/fab.js,yes
+lib/kits/fab-drawer.js,FabDrawer,the sidebar a tap on the launcher opens (window.FabDrawer).,478,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-drop.js,FabDrop,what a link dropped on the launcher meets (window.FabDrop).,698,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-finds.js,FabFinds,what the lists of the floor panel's tabs share (window.FabFinds).,479,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-floor.js,FabFloor,the floor panel once it is reached for (window.FabFloor).,710,no,no,1,lib/alpineComponents/fab.js,yes

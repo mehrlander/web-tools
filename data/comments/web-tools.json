@@ -14875,6 +14875,8 @@
 "than 48px from the slot ends it and leaves the launcher where it was dropped."
 ],[],[]],
 
+["comment","Keep the parked disc in the link gutter, below the allowance buttons.",[],[]],
+
 ["comment","The page's own --fab-bottom is inherited, and a lift set here would hide it.",[],[]],
 
 ["comment",[
@@ -193128,10 +193130,29 @@
 ],[],[]],
 
 ["comment",[
+"One strip for both drawers. Only the installed launcher reads Bridge. Keep",
+"Now's activity out of page storage, events and the host's light DOM."
+],[],[]],
+
+["comment",[
+"Prefer a current weekly allowance, then the shortest active window.",
+"Within that period prefer an account total, otherwise the fullest model."
+],[],[]],
+
+["comment","A login page or an incomplete snapshot has no readings.",[],[]],
+
+["comment",[
+"Never fetch an app-provided address, a bookmarklet preference or an",
+"arbitrary link entered for the Bridge shortcut."
+],[],[]],
+
+["comment",[
 "Registration comes from real GM storage. A bookmarklet's origin-local",
 "fallback, and the app's cached or private-board address, cannot supply it.",
 "Bind before yielding the UI so the normal FAB can request the address later."
 ],[],[]],
+
+["comment","The app builds its drawer on first open, sometimes after registration.",[],[]],
 
 ["comment",[
 "Older app rails can still report a matching registration. Reading an",

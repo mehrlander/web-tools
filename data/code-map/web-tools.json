@@ -1183,17 +1183,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 2731,
-   "bytes": 161807,
+   "lines": 2735,
+   "bytes": 162132,
    "tests": 76,
    "bundle": {
     "app": {
-     "raw": 101840,
-     "gz": 26853
+     "raw": 102098,
+     "gz": 26931
     },
     "lib": {
-     "raw": 101840,
-     "gz": 26853
+     "raw": 102098,
+     "gz": 26931
     }
    },
    "hears": [
@@ -4383,17 +4383,17 @@
    "path": "lib/kits/fab-drawer.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 475,
-   "bytes": 31066,
+   "lines": 478,
+   "bytes": 31342,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 19566,
-     "gz": 5493
+     "raw": 19857,
+     "gz": 5609
     },
     "lib": {
-     "raw": 19566,
-     "gz": 5493
+     "raw": 19857,
+     "gz": 5609
     }
    }
   },
