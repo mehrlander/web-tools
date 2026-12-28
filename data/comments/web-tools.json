@@ -27338,8 +27338,9 @@
 "The documents are the page: a list over, or beside, a strip of cards",
 "(kits/linked-swiper.js), one card a document, a swipe or a tap moving both.",
 "One document alone fills the page without a list. A card shows the",
-"document's edits (kits/word-counts.js counts them, by doc-hold.py stats's",
-"rule). Another proposition's edit to the same passage is not a conflict and is",
+"whole document with the proposition's edits marked where they fall",
+"(drawWhole), and its passages alone where the document cannot be placed",
+"(kits/word-counts.js counts the edits, by doc-hold.py stats's rule). Another proposition's edit to the same passage is not a conflict and is",
 "not marked: doc-hold.py refuses a hold that changes a line an open one",
 "changes (touching), and moves the rest onto the landed text (refit).",
 "",
@@ -27523,7 +27524,35 @@
 "line about it; history as dated lines, after the owner's words."
 ],[],[]],
 
-["comment","A document's edits, each as the Props view reads it (drawEdit).",[],[]],
+["comment",[
+"A document's card: the document with its edits marked in place, or, for a",
+"new document, one no reader can place and a file that is not Markdown,",
+"the edits alone."
+],[],[]],
+
+["comment",[
+"The document's text without and with this proposition's edits, { was, now }.",
+"An open hold is placed on main as it reads today, else on the version it",
+"was written against. A closed one is placed on that version, else its",
+"edits are taken back out of main, which holds them once it has landed."
+],[],[]],
+
+["comment",[
+"The whole document, opened at its first change (mdDiff.redline). The head",
+"row steps between the changes."
+],[],[]],
+
+["comment",[
+"Scrolled by the card's own body: scrollIntoView would also carry the",
+"strip across to a card that is not the one shown."
+],[],[]],
+
+["comment","\"2 of 5\" between a previous and a next button.",[],[]],
+
+["comment",[
+"A document's edits alone, each as the Props view reads it (drawEdit),",
+"under a line saying why where the document was wanted."
+],[],[]],
 
 ["comment",[
 "The records past the store. Each part that does not read is left out and",
@@ -145841,6 +145870,12 @@
 "The proposition page (alpineComponents/matter-brief.js, rows, flairs and",
 "standing): which records its flairs count, in what state, and what the foot",
 "says is outstanding. Fixtures only."
+],[],[]],
+
+["comment",[
+"The card shows the document whole, so each edit is placed in the document's",
+"text (texts): main's for an open hold, the version it was written against",
+"where main no longer fits, and main with the edits taken out once landed."
 ],[],[]]
 ]],
 ["node/test/propositions.test.mjs",[

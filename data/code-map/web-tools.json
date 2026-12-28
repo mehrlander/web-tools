@@ -2374,17 +2374,17 @@
    "path": "lib/alpineComponents/matter-brief.js",
    "layer": "component",
    "family": "alpineComponents/matter-brief",
-   "lines": 787,
-   "bytes": 57111,
+   "lines": 885,
+   "bytes": 63301,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 51159,
-     "gz": 14744
+     "raw": 56673,
+     "gz": 16252
     },
     "lib": {
-     "raw": 51159,
-     "gz": 14744
+     "raw": 56673,
+     "gz": 16252
     }
    },
    "reads": [
@@ -3403,7 +3403,7 @@
    "family": "kits/call-*",
    "lines": 482,
    "bytes": 30634,
-   "tests": 25,
+   "tests": 26,
    "bundle": {
     "app": {
      "raw": 19189,
@@ -14585,6 +14585,11 @@
   {
    "from": "lib/alpineComponents/matter-brief.js",
    "to": "lib/kits/doc-releases.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/matter-brief.js",
+   "to": "lib/kits/guide-render.js",
    "kind": "loads"
   },
   {
