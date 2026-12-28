@@ -385,7 +385,6 @@
           class="btn btn-sm join-item gap-1 ${P.versions ? 'px-1.5' : 'px-2.5'} ${on ? tone(v.verdict).btn : 'border-base-300 bg-base-100 font-normal'}">${v.icon ? `<i class="ph ${esc(v.icon)}"></i>` : ''}${esc(v.label || v.verdict)}</button>`;
       }).join('')}</div>` : ''}
       <input data-note value="${esc(s.note)}" placeholder="Note" aria-label="Note" class="input input-sm min-w-0 flex-1 basis-40 max-sm:text-base">
-      ${under ? '<span class="w-16 flex-none" aria-hidden="true"></span>' : ''}
     </div>`;
   }
 

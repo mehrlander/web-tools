@@ -35,7 +35,7 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { launch } from '../render/chromium.mjs';
+import { launch, NO_FAB } from '../render/chromium.mjs';
 import { resolveCdn, typeFor } from '../render/cdn.mjs';
 import { endRender, watchPage } from '../render/api-tally.mjs';
 import { loadKit } from './kit-shim.mjs';
@@ -165,7 +165,7 @@ for (const t of targets) {
   try {
     await page.goto(target, { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(WAIT);
-    await page.screenshot({ path: out, fullPage: false });
+    await page.screenshot({ path: out, fullPage: false, style: NO_FAB });
     ok = true;
   } catch (e) {
     errorLines.push(`[fatal] ${e.message}`);
