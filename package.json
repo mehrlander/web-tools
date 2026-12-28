@@ -11,6 +11,7 @@
     "test": "node node/testing/suite.mjs",
     "test:observe": "node node/testing/run.mjs --all --observe",
     "test:diff": "node node/testing/run.mjs",
+    "test:quick": "node node/testing/quick.mjs",
     "test:browser": "node node/testing/browser.mjs",
     "test:break": "node node/testing/breaks.mjs",
     "test:slow-frames": "node --require ./node/testing/slow-frames.cjs --require ./node/test/runtime-command.cjs --test",
