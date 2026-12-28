@@ -7440,7 +7440,7 @@ window.copy.text = (text) => {\n\
   const MODEL_ROLES = ['base', 'joined'];\n\
   const MODELS = 'dist/view-models.json';\n\
   const RELOAD_MS = 1500;\n\
-  const views = new Map(), fills = new Map();\n\
+  const views = new Map(), fills = new Map(), records = new Map();\n\
  \n\
  \n\
   let built = null, loading = null, failed = false;\n\
@@ -7623,6 +7623,10 @@ window.copy.text = (text) => {\n\
       emit();\n\
       return held;\n\
     },\n\
+\n\
+\n\
+    showRecord(id, model) { if (model) records.set(String(id), model); else records.delete(String(id)); emit(); },\n\
+    record(id = api.modelId()) { return records.get(String(id)) || null; },\n\
  \n\
     forget(id, label) {\n\
       const held = views.get(String(id));\n\

@@ -26790,7 +26790,17 @@ document.addEventListener('alpine:init', function () {\n\
       this.look();\n\
       if (this.pane === 'record') this.renderRecord();\n\
  \n\
+      this.sayModel();\n\
       await Promise.all([this.loadSessions(), this.loadPrs(), this.loadCalls(), this.loadRelated(), this.loadBacklinks()]);\n\
+      this.sayModel();\n\
+    },\n\
+ \n\
+\n\
+    async sayModel() {\n\
+      const D = window.ViewDeclarations;\n\
+      if (D?.modelId?.() !== 'page/inquiry') return;\n\
+      if (!window.RecordModels) await window.gh.load('kits/record-models.js');\n\
+      D.showRecord?.('page/inquiry', window.RecordModels.of('inquiry', this.rec, this.backlinks));\n\
     },\n\
  \n\
  \n\
@@ -115794,8 +115804,8 @@ window.FabData = {\n\
                    x-data=\"{ tick: 0 }\" x-init=\"document.addEventListener('web-tools:views-declared', () => { if (open && activeTab === 'data') tick++; })\" @pointerenter=\"tick++\">\n\
                 <template x-if=\"open && activeTab === 'data'\">\n\
                   <div data-fab-data data-at=\"fab-data\" class=\"p-3\" x-data=\"{ id: null, at: '', tabs: [], pick: null, m: null, f: null, wait: false, fresh: true, failed: false,\n\
-                      bare: false, load() { if (typeof location === 'undefined') return; const { D, id, own, live } = this.dataSubject();\n\
-                        const q = new URLSearchParams(own ? location.search : ''), at = q.get('tab') || (id === 'program' && !q.get('program') ? 'all' : own && id === 'map' ? window.__app?.mapTab || '' : '');\n\
+                      bare: false, load() { if (typeof location === 'undefined') return; const { D, id, own: mine, live } = this.dataSubject();\n\
+                        const q = new URLSearchParams(mine ? location.search : ''), at = q.get('tab') || (id === 'program' && !q.get('program') ? 'all' : mine && id === 'map' ? window.__app?.mapTab || '' : '');\n\
                         if (id !== this.id || at !== this.at) { this.id = id; this.at = at; this.pick = null; }\n\
                         this.page = String(id || '').startsWith('page/');\n\
                         this.name = (this.page ? id.slice(5) + '.html' : q.get('view') || id || '') + (at ? ' / ' + at : '');\n\
@@ -115805,8 +115815,8 @@ window.FabData = {\n\
                         this.failed = !!D && !this.tabs.length && D.modelsFailed(); this.bare = !D || !this.tabs.length && D.modelsLoaded();\n\
                         const m = D ? D.modelFor(id, this.pick ?? at) : null;\n\
                         this.m = m; this.f = !m ? null : live ? D.fetched(m, undefined, id) : { sources: m.sources };\n\
-                        this.file = D && m ? D.modelFile(id, m.tab) : ''; },\n\
-                      name: '', page: false, file: '',\n\
+                        this.file = D && m ? D.modelFile(id, m.tab) : ''; this.own = D?.record?.(id) || null; },\n\
+                      name: '', page: false, file: '', own: null, files: false,\n\
                       read(retry) { const { D } = this.dataSubject(); this.wait = true; this.failed = false;\n\
                         D.loadModels(null, { retry }).then(() => { this.wait = false; this.failed = D.modelsFailed(); }); },\n\
                       seen(a) { return a && Reflect.ownKeys(a).filter(k => /^(view|programName)$|Tab$/.test(String(k))).map(k => a[k]); },\n\
@@ -115843,8 +115853,49 @@ window.FabData = {\n\
                                 @click=\"pick = t.tab\" x-text=\"label(t)\"></button>\n\
                       </template>\n\
                     </div>\n\
+                    <template x-if=\"own\">\n\
+                      <div class=\"space-y-2 pb-2\" data-fab-data-record>\n\
+                        <div>\n\
+                          <div class=\"text-[13px] font-medium flex items-center gap-1.5\"><i class=\"ph ph-article text-base text-base-content/60\" aria-hidden=\"true\"></i><span x-text=\"own.name\"></span></div>\n\
+                          <div class=\"text-[12px] text-base-content/55 flex items-baseline gap-1\"><i class=\"ph ph-key\" data-title-tip=\"What identifies it\" aria-label=\"What identifies it\"></i><span class=\"font-mono break-all\" x-text=\"own.id\"></span></div>\n\
+                        </div>\n\
+                          <div x-show=\"own.parts.length\" class=\"border-t border-base-200 pt-2\" data-fab-data-holds>\n\
+                            <div class=\"text-[13px] font-medium\">It holds</div>\n\
+                            <template x-for=\"p in own.parts\" :key=\"p.name || p.to || p.of\">\n\
+                              <div class=\"flex items-start gap-1.5 py-1 min-w-0\">\n\
+                                <i class=\"ph ph-dot-outline text-base shrink-0 mt-0.5 text-base-content/50\" aria-hidden=\"true\"></i>\n\
+                                <div class=\"grow min-w-0\"><div class=\"text-[13px]\" x-text=\"p.name || p.to || p.of\"></div><div class=\"text-[12px] text-base-content/55\" x-text=\"p.has\"></div></div>\n\
+                                <span x-show=\"p.n != null\" class=\"shrink-0 text-[13px] tabular-nums\" x-text=\"p.n\"></span>\n\
+                              </div>\n\
+                            </template>\n\
+                          </div>\n\
+                          <div x-show=\"own.links.filter(l => l.n).length\" class=\"border-t border-base-200 pt-2\" data-fab-data-links>\n\
+                            <div class=\"text-[13px] font-medium\">It points to</div>\n\
+                            <template x-for=\"p in own.links.filter(l => l.n)\" :key=\"p.name || p.to || p.of\">\n\
+                              <div class=\"flex items-start gap-1.5 py-1 min-w-0\">\n\
+                                <i class=\"ph ph-arrow-up-right text-base shrink-0 mt-0.5 text-base-content/50\" aria-hidden=\"true\"></i>\n\
+                                <div class=\"grow min-w-0\"><div class=\"text-[13px]\" x-text=\"p.name || p.to || p.of\"></div><div class=\"text-[12px] text-base-content/55\" x-text=\"'by ' + p.by + (p.kept === 'text' ? ', found in its text' : '')\"></div></div>\n\
+                                <span x-show=\"p.n != null\" class=\"shrink-0 text-[13px] tabular-nums\" x-text=\"p.n\"></span>\n\
+                              </div>\n\
+                            </template>\n\
+                          </div>\n\
+                          <div x-show=\"(own.from || []).length\" class=\"border-t border-base-200 pt-2\" data-fab-data-from>\n\
+                            <div class=\"text-[13px] font-medium\">Points to it</div>\n\
+                            <template x-for=\"p in (own.from || [])\" :key=\"p.name || p.to || p.of\">\n\
+                              <div class=\"flex items-start gap-1.5 py-1 min-w-0\">\n\
+                                <i class=\"ph ph-arrow-down-left text-base shrink-0 mt-0.5 text-base-content/50\" aria-hidden=\"true\"></i>\n\
+                                <div class=\"grow min-w-0\"><div class=\"text-[13px]\" x-text=\"p.name || p.to || p.of\"></div></div>\n\
+                                <span x-show=\"p.n != null\" class=\"shrink-0 text-[13px] tabular-nums\" x-text=\"p.n\"></span>\n\
+                              </div>\n\
+                            </template>\n\
+                          </div>\n\
+                        <button type=\"button\" class=\"flex w-full cursor-pointer items-center gap-1.5 border-t border-base-200 py-2 max-sm:h-11 text-[13px] font-medium hover:text-primary\" :aria-expanded=\"files\" @click=\"files = !files\" data-fab-data-files>\n\
+                          <i class=\"ph text-base\" :class=\"files ? 'ph-caret-down' : 'ph-caret-right'\" aria-hidden=\"true\"></i><span>Files this page reads</span>\n\
+                        </button>\n\
+                      </div>\n\
+                    </template>\n\
                     <template x-if=\"m\">\n\
-                      <div class=\"space-y-2\" data-shown=\"content\">\n\
+                      <div x-show=\"!own || files\" class=\"space-y-2\" data-shown=\"content\">\n\
                         <div data-fab-data-row :data-shape=\"m.shape\">\n\
                           <div class=\"text-[13px] font-medium flex items-center gap-1.5\"><i class=\"ph text-base text-base-content/60\" :class=\"shape().icon\" aria-hidden=\"true\"></i><span data-fab-data-shape x-text=\"shape().says\"></span></div>\n\
                           <div class=\"text-[13px] leading-5\" x-text=\"m.row\"></div>\n\
@@ -165019,6 +165070,57 @@ window.ProgramTalk = {\n\
   window.recordDeck = { open, fromGrid, deriveColumns };\n\
 })();\n\
 ",
+  "lib/kits/record-models.js": "\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+(() => {\n\
+  const KINDS = {\n\
+    inquiry: {\n\
+      name: 'An inquiry', key: 'id',\n\
+      parts: [\n\
+        { name: 'Goal and background', has: 'goal, introduction, prior discussion', n: () => null },\n\
+        { name: 'Questions', has: 'title, text, options, how it gets answered', n: (r) => r.questions.length },\n\
+        { name: 'Positions', has: 'author, date, an answer for each question it takes up', n: (r) => r.positions.length },\n\
+        { name: 'Decisions', has: 'date, text, the questions it settles', n: (r) => r.decisions.length },\n\
+        { name: 'Landing', has: 'what was built, the questions it carries out', n: (r) => r.landing.length },\n\
+        { name: 'Log', has: 'date, author, text, the next step and who takes it', n: (r) => r.log.length },\n\
+      ],\n\
+      links: [\n\
+        { to: 'Program', by: 'name', kept: 'field', n: (r) => (r.front.program ? 1 : 0) },\n\
+        { to: 'Related inquiries', by: 'inquiry id', kept: 'field', n: (r) => r.related.filter((x) => x.id).length },\n\
+        { to: 'Sessions', by: 'session id', kept: 'text', n: (r) => r.sessions.length },\n\
+        { to: 'Pull requests', by: 'repository and number', kept: 'text', n: (r) => r.prs.length },\n\
+        { to: 'User calls', by: 'call id', kept: 'text', n: (r) => r.calls.length },\n\
+        { to: 'Research files', by: 'repository and path', kept: 'text', n: (r) => r.research.length },\n\
+      ],\n\
+    },\n\
+  };\n\
+  const FROM = { inquiry: 'Inquiries', 'user-call': 'User calls', find: 'Finds', note: 'Notes', 'file:md': 'Documents' };\n\
+  function of(kind, rec, back = null) {\n\
+    const m = KINDS[kind];\n\
+    if (!m || !rec) return null;\n\
+    const from = new Map();\n\
+    for (const b of back || []) { const k = FROM[b.k] || 'Other records'; from.set(k, (from.get(k) || new Set()).add(b.s)); }\n\
+    const count = (xs) => xs.map(({ n, ...x }) => ({ ...x, n: n(rec) }));\n\
+    return { name: m.name, key: m.key, id: rec.id, parts: count(m.parts), links: count(m.links),\n\
+             from: back && [...from].map(([of, s]) => ({ of, n: s.size })).sort((a, b) => b.n - a.n) };\n\
+  }\n\
+  window.RecordModels = { KINDS, of };\n\
+})();\n\
+",
   "lib/kits/redact.js": " \n\
 \n\
  \n\
@@ -194506,7 +194608,7 @@ window.StageTransform = {\n\
   const MODEL_ROLES = ['base', 'joined'];\n\
   const MODELS = 'dist/view-models.json';\n\
   const RELOAD_MS = 1500;\n\
-  const views = new Map(), fills = new Map();\n\
+  const views = new Map(), fills = new Map(), records = new Map();\n\
  \n\
  \n\
   let built = null, loading = null, failed = false;\n\
@@ -194689,6 +194791,10 @@ window.StageTransform = {\n\
       emit();\n\
       return held;\n\
     },\n\
+\n\
+\n\
+    showRecord(id, model) { if (model) records.set(String(id), model); else records.delete(String(id)); emit(); },\n\
+    record(id = api.modelId()) { return records.get(String(id)) || null; },\n\
  \n\
     forget(id, label) {\n\
       const held = views.get(String(id));\n\
