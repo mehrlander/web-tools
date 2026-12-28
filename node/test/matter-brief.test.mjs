@@ -67,6 +67,45 @@ test('the second matter on a shared release keeps its Approve after the first is
   assert.equal(forA.button, null);
 });
 
+test('a matter filed after the list in memory was read is read again, not called missing', async () => {
+  const files = shared(), entries = Object.keys(files).map((p) => ({ path: p, type: 'blob', sha: p }));
+  const rels = await window.DocReleases.fromTree(entries, { text: (p) => files[p], store: null });
+  const asked = [];
+  // The list a page left open still holds, and the store as it is now.
+  window.Matters.list = async ({ fresh } = {}) => { asked.push(!!fresh); return fresh ? [A] : []; };
+  window.DocReleases.list = async () => rels;
+  const host = window.document.createElement('div');
+  window.__opts = { id: A.id };
+  host.setAttribute('x-data', 'matterBrief(window.__opts)');
+  window.document.body.appendChild(host);
+  Alpine.initTree(host);
+  const d = Alpine.$data(host);
+  await until(() => !d.loading && (d.m || d.err), 'the read to settle');
+  await tick(3);
+  const out = JSON.parse(JSON.stringify({ id: d.m?.id || null, err: d.err, asked }));
+  Alpine.destroyTree(host); host.remove(); await tick(2);
+  assert.deepEqual(out, { id: A.id, err: '', asked: [false, true] });
+});
+
+test('a matter the store does not hold is called missing after one fresh read', async () => {
+  const asked = [];
+  window.Matters.list = async ({ fresh } = {}) => { asked.push(!!fresh); return []; };
+  window.DocReleases.list = async () => [];
+  const host = window.document.createElement('div');
+  window.__opts = { id: A.id };
+  host.setAttribute('x-data', 'matterBrief(window.__opts)');
+  window.document.body.appendChild(host);
+  Alpine.initTree(host);
+  const d = Alpine.$data(host);
+  await until(() => !d.loading && (d.m || d.err), 'the read to settle');
+  await tick(3);
+  const out = JSON.parse(JSON.stringify({ id: d.m?.id || null, err: d.err, asked }));
+  Alpine.destroyTree(host); host.remove(); await tick(2);
+  assert.equal(out.id, null);
+  assert.match(out.err, /^No proposition a-matter-aaaaaa in mehrlander\/web-tools-private\./);
+  assert.deepEqual(out.asked, [false, true]);
+});
+
 test('the matter names what of its own did not read, and nothing of another matter', async () => {
   const needing = { ...B, needs: ['a-matter-aaaaaa'] }, unread = [{ id: 'a-matter-aaaaaa', error: 'x' }, { id: 'c-matter-cccccc', error: 'x' }];
   assert.equal((await view(B.id, [A, needing], shared(''))).left, '');
