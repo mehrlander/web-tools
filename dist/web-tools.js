@@ -118722,24 +118722,37 @@ window.FabGuide = {\n\
 \n\
 \n\
 \n\
+\n\
+\n\
                         <template x-if=\"logged\">\n\
-                          <section data-page-log class=\"flex flex-col gap-2\">\n\
-                            <h3 class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold\">Versions</h3>\n\
+                          <section data-page-log class=\"flex flex-col gap-3 text-[14px]\">\n\
                             <span x-show=\"!pageLog\" class=\"loading loading-dots loading-sm text-base-content/40\"></span>\n\
-                            <ul x-show=\"pageLog\" class=\"flex flex-col text-[14px]\">\n\
-                              <template x-for=\"v in pageLog || []\" :key=\"v.at\">\n\
-                                <li>\n\
-                                  <a :href=\"versionUrl(v.at)\" @click.prevent=\"openVersion(v.at)\" data-page-log-version\n\
-                                     :aria-current=\"atVersion(v.at) ? 'true' : null\"\n\
-                                     class=\"flex min-h-9 max-sm:min-h-10 items-center gap-2 rounded px-1.5\"\n\
-                                     :class=\"!atVersion(v.at) ? 'hover:bg-base-content/10' : (v.at ? 'bg-warning/25' : 'bg-base-content/10') + ' font-semibold cursor-default'\">\n\
-                                    <i class=\"ph shrink-0 text-base text-base-content/80\" :class=\"LOG_KINDS[v.kind]\" role=\"img\" :aria-label=\"v.kind\" :data-title-tip=\"v.kind\"></i>\n\
-                                    <span class=\"min-w-0 flex-1 truncate\" x-text=\"v.what\"></span>\n\
-                                    <time class=\"shrink-0 text-[12px] tabular-nums text-base-content/55\" :datetime=\"v.on\" x-text=\"logDay(v.on)\"></time>\n\
-                                  </a>\n\
-                                </li>\n\
-                              </template>\n\
-                            </ul>\n\
+                            <p x-show=\"pageLog\" data-page-log-job class=\"font-semibold leading-snug\" x-text=\"pageLog?.job\"></p>\n\
+                            <div x-show=\"pageLog && fillingNow\" data-page-log-showing class=\"flex flex-col gap-0.5\">\n\
+                              <h3 class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold\">Showing</h3>\n\
+                              <p class=\"leading-snug\" x-text=\"fillingNow\"></p>\n\
+                            </div>\n\
+                            <div x-show=\"pageLog\" class=\"flex flex-col gap-0.5\">\n\
+                              <h3 class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold\">Lately</h3>\n\
+                              <p data-page-log-lately class=\"leading-snug\" x-text=\"pageLog?.lately\"></p>\n\
+                            </div>\n\
+                            <div x-show=\"pageLog\" class=\"flex flex-col gap-0.5\">\n\
+                              <h3 class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold\">Changes</h3>\n\
+                              <ul class=\"flex flex-col\">\n\
+                                <template x-for=\"v in pageLog?.versions || []\" :key=\"v.at\">\n\
+                                  <li>\n\
+                                    <a :href=\"versionUrl(v.at)\" @click.prevent=\"openVersion(v.at)\" data-page-log-version\n\
+                                       :aria-current=\"atVersion(v.at) ? 'true' : null\"\n\
+                                       class=\"flex min-h-9 max-sm:min-h-10 items-center gap-2 rounded px-1.5\"\n\
+                                       :class=\"!atVersion(v.at) ? 'hover:bg-base-content/10' : (v.at ? 'bg-warning/25' : 'bg-base-content/10') + ' font-semibold cursor-default'\">\n\
+                                      <span class=\"w-14 shrink-0 text-[12px] font-normal text-base-content/60\" x-text=\"v.kind\"></span>\n\
+                                      <span class=\"min-w-0 flex-1 truncate\" x-text=\"v.what\"></span>\n\
+                                      <time class=\"shrink-0 text-[12px] tabular-nums text-base-content/55\" :datetime=\"v.on\" x-text=\"logDay(v.on)\"></time>\n\
+                                    </a>\n\
+                                  </li>\n\
+                                </template>\n\
+                              </ul>\n\
+                            </div>\n\
                           </section>\n\
                         </template>\n\
                         <p x-show=\"logNote\" data-shown=\"failed\" class=\"text-[12px] text-error/70\" x-text=\"logNote\"></p>\n\
@@ -119050,7 +119063,7 @@ window.FabGuide = {\n\
                                 <p class=\"text-base-content/70 leading-5 mt-0.5\" x-text=\"g.description\"></p>\n\
                               </div>\n\
                             </template>\n\
-                            <p x-show=\"aboutComponentGroups.length === 0\" class=\"text-[13px] text-base-content/50\">No description declared.</p>\n\
+                            <p x-show=\"aboutComponentGroups.length === 0 && !pageLog\" class=\"text-[13px] text-base-content/50\">No description declared.</p>\n\
                           </div>\n\
                         </template>\n\
                         <div class=\"border-t border-base-300 pt-2\" data-fab-note-list>\n\
@@ -119144,7 +119157,7 @@ window.FabGuide = {\n\
       pageLog: null, logNote: '', _logFor: '',\n\
 \n\
 \n\
-      fillings: [], fillingsAll: false, fillingsNote: '', _fillingsFor: '',\n\
+      fillings: [], fillingNow: '', fillingsAll: false, fillingsNote: '', _fillingsFor: '',\n\
 \n\
  \n\
  \n\
@@ -119356,10 +119369,10 @@ window.FabGuide = {\n\
 \n\
  \n\
  \n\
+ \n\
 \n\
  \n\
-      LOG_KINDS: { today: 'ph-house', added: 'ph-plus-circle', changed: 'ph-tilde',\n\
-        fixed: 'ph-wrench', removed: 'ph-minus-circle' },\n\
+      LOG_KINDS: ['new', 'changed', 'fixed', 'removed'],\n\
       logDay: on => on && new Date(on + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric',\n\
         ...(+on.slice(0, 4) !== new Date().getFullYear() && { year: 'numeric' }) }),\n\
       PAGE_LOGS: ['dictate', 'inquiry', 'inspection'],\n\
@@ -119377,14 +119390,15 @@ window.FabGuide = {\n\
           const file = this.path.replace(/^pages\\/(.+)\\.html$/, 'pages/logs/$1.json');\n\
           const { text } = await new window.GH({ repo: this.HUB, ref: line, token: this._savedToken() }).get(file);\n\
           if (this._logFor !== key) return;\n\
-          this.pageLog = [{ at: '', kind: 'today', what: 'Today' }, ...JSON.parse(text).versions];\n\
+          const log = JSON.parse(text);\n\
+          this.pageLog = { ...log, versions: [{ at: '', kind: 'now', what: 'Today' }, ...log.versions] };\n\
 \n\
 \n\
-          if (this.refPinned) setTimeout(() => document.querySelector('[data-page-log-version][aria-current]')?.scrollIntoView?.({ block: 'center' }), 400);\n\
+          if (this.refPinned) setTimeout(() => document.querySelector('[data-page-log-version][aria-current]')?.scrollIntoView?.({ block: 'nearest' }), 400);\n\
         } catch (e) {\n\
           if (this._logFor !== key) return;\n\
           this._logFor = ''; this.pageLog = null;\n\
-          this.logNote = 'The versions could not be read: ' + (e?.why || window.GH.why(e));\n\
+          this.logNote = 'The page\\'s changes could not be read: ' + (e?.why || window.GH.why(e));\n\
           this.loadPageChanges();\n\
         }\n\
       },\n\
@@ -119475,7 +119489,7 @@ window.FabGuide = {\n\
         try { const { search, hash } = this._subjectWin().location; here = decodeURIComponent(search + '&' + hash); } catch (e) {}\n\
         const key = page + ' ' + here;\n\
         if (this._fillingsFor === key) return;\n\
-        this._fillingsFor = key; this.fillings = []; this.fillingsAll = false; this.fillingsNote = '';\n\
+        this._fillingsFor = key; this.fillings = []; this.fillingNow = ''; this.fillingsAll = false; this.fillingsNote = '';\n\
         if (!page || !this.hasToken || !window.GH) return;\n\
         try {\n\
           const S = await this._need('kits/state-files.js', 'StateFiles');\n\
@@ -119483,7 +119497,9 @@ window.FabGuide = {\n\
           if (this._fillingsFor !== key) return;\n\
 \n\
           const shown = (open) => here.split(/[?#&]/).includes(decodeURIComponent(open.split(/[?#]/)[1]));\n\
-          this.fillings = (doc?.pages?.[page] || []).filter(f => !shown(f.open)).map(f => ({\n\
+          const all = doc?.pages?.[page] || [];\n\
+          this.fillingNow = all.find(f => shown(f.open))?.title || '';\n\
+          this.fillings = all.filter(f => !shown(f.open)).map(f => ({\n\
             id: f.repo + ':' + f.path, title: f.title, name: f.path.split('/').pop(), added: f.added, href: this.SITE + f.open,\n\
           }));\n\
         } catch (e) {\n\

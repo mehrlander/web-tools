@@ -30,14 +30,15 @@ test('each list names a page that exists, is complete, and gives each line its d
     assert.equal(d.schema, 'page-log/1');
     assert.equal(d.page, `pages/${n}.html`);
     assert.ok(existsSync(path.join(repoRoot, d.page)));
+    for (const k of ['job', 'lately']) assert.ok(d[k] && d[k].length <= 90 && !d[k].includes('\n'), `${n}: ${k} is a line or two on a phone, 90 characters`);
     assert.ok(d.versions.length, n);
     for (const v of d.versions) {
       assert.match(v.on, /^\d{4}-\d\d-\d\d$/);
-      assert.ok(v.kind !== 'today' && data.LOG_KINDS[v.kind], `${n}: ${v.kind}`);
+      assert.ok(data.LOG_KINDS.includes(v.kind), `${n}: ${v.kind}`);
       assert.ok(v.what.length <= 30 && !/[.;]$/.test(v.what), `${n}: a line fits a phone, 30 characters with no full stop: ${v.what}`);
       assert.match(v.at, /^[0-9a-f]{12}$/);
     }
-    assert.equal(new Set(d.versions.map(v => v.what)).size, d.versions.length, n + ': the words tell the lines apart without the icon');
+    assert.equal(new Set(d.versions.map(v => v.what)).size, d.versions.length, n + ': the words tell the lines apart without the kind');
     const days = d.versions.map(v => v.on);
     assert.deepEqual(days, [...days].sort().reverse(), n + ' is newest first');
   }
@@ -51,7 +52,7 @@ test('the list is read at main while an older commit is on screen, and that comm
   await d.loadPageLog(true);
   assert.deepEqual(gh.reads, ['mehrlander/web-tools@main:pages/logs/inspection.json']);
   assert.equal(d.atVersion(sha), true);
-  assert.deepEqual([...d.pageLog.filter(v => d.atVersion(v.at)).map(v => v.at)], [sha]);
+  assert.deepEqual([...d.pageLog.versions.filter(v => d.atVersion(v.at)).map(v => v.at)], [sha]);
 });
 
 test('a version opens on the same content, in place inside the renderer', async () => {
@@ -70,7 +71,7 @@ test('a list that cannot be read says so and gives the merged changes back', asy
   window.GH = fakeGH({ files: { 'pages/logs/inspection.json': 500 } }).GH;
   let changes = 0; d.loadPageChanges = () => { changes++; };
   await d.loadPageLog(true);
-  assert.match(d.logNote, /^The versions could not be read: ./);
+  assert.match(d.logNote, /^The page's changes could not be read: ./);
   assert.equal(d.logged, false);
   assert.equal(changes, 1);
 });

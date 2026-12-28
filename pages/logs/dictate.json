@@ -1,22 +1,24 @@
 {
   "schema": "page-log/1",
   "page": "pages/dictate.html",
+  "job": "Turns talk into text you can fix, send or save to a file.",
+  "lately": "Mostly repairs. It grew from a voice pad into a file editor in September.",
   "versions": [
     {"on": "2026-12-27", "kind": "fixed", "what": "Long files type without lag", "at": "ce20c45cc8e1"},
     {"on": "2026-12-26", "kind": "fixed", "what": "Words kept as typed", "at": "267c0df43e66"},
     {"on": "2026-12-26", "kind": "fixed", "what": "Edits follow a changed file", "at": "e87fac92b854"},
     {"on": "2026-12-24", "kind": "fixed", "what": "Buttons clear of the footer", "at": "82ff931c1397"},
     {"on": "2026-12-15", "kind": "removed", "what": "Documentation calls dropped", "at": "734d12d19cfc"},
-    {"on": "2026-10-03", "kind": "added", "what": "Answering documentation calls", "at": "1cc295fd44e0"},
+    {"on": "2026-10-03", "kind": "new", "what": "Answering documentation calls", "at": "1cc295fd44e0"},
     {"on": "2026-10-01", "kind": "changed", "what": "The phone's own text selection", "at": "f3030a1a3eac"},
-    {"on": "2026-10-01", "kind": "added", "what": "Notes on any paragraph", "at": "2d22e69bdd34"},
+    {"on": "2026-10-01", "kind": "new", "what": "Notes on any paragraph", "at": "2d22e69bdd34"},
     {"on": "2026-09-30", "kind": "changed", "what": "One control for all views", "at": "e2f375015cb7"},
-    {"on": "2026-09-29", "kind": "added", "what": "Confirm a card, then Apply", "at": "bc8022ba4f6e"},
-    {"on": "2026-09-26", "kind": "added", "what": "Join, split, move paragraphs", "at": "172b736badb7"},
-    {"on": "2026-09-24", "kind": "added", "what": "Changes tracked as cards", "at": "6049c27ead21"},
-    {"on": "2026-09-23", "kind": "added", "what": "Typing in the Rendered view", "at": "6d8ce3ab57db"},
-    {"on": "2026-09-23", "kind": "added", "what": "Open a file, save it back", "at": "d6d337f21e61"},
-    {"on": "2026-08-27", "kind": "added", "what": "Four places to send words", "at": "834eb019491f"},
-    {"on": "2026-08-25", "kind": "added", "what": "First version", "at": "7e1c7bf1f8a8"}
+    {"on": "2026-09-29", "kind": "new", "what": "Confirm a card, then Apply", "at": "bc8022ba4f6e"},
+    {"on": "2026-09-26", "kind": "new", "what": "Join, split, move paragraphs", "at": "172b736badb7"},
+    {"on": "2026-09-24", "kind": "new", "what": "Changes tracked as cards", "at": "6049c27ead21"},
+    {"on": "2026-09-23", "kind": "new", "what": "Typing in the Rendered view", "at": "6d8ce3ab57db"},
+    {"on": "2026-09-23", "kind": "new", "what": "Open a file, save it back", "at": "d6d337f21e61"},
+    {"on": "2026-08-27", "kind": "new", "what": "Four places to send words", "at": "834eb019491f"},
+    {"on": "2026-08-25", "kind": "new", "what": "First version", "at": "7e1c7bf1f8a8"}
   ]
 }

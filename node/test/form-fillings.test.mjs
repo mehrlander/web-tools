@@ -76,6 +76,7 @@ test('a form page lists its other fillings, five at first, without the one on sc
   const doc = { pages: { 'pages/inspection.html': [7, 6, 5, 4, 3, 2, 1].map(filling), 'pages/flow.html': [filling(9)] } };
   const { data, asked } = await sidebar({ read: () => ({ doc }), search: '?src=' + encodeURIComponent(`${REG}:p/6.json`) });
   assert.deepEqual(asked, [REG + ':state/form-fillings.json']);
+  assert.equal(data.fillingNow, 'Filling 6', 'the one on screen is named');
   assert.equal(data.fillings.map(f => f.name).join(), '7.json,5.json,4.json,3.json,2.json,1.json');
   assert.equal(data.fillingsShown.length, 5);
   data.fillingsAll = true;
