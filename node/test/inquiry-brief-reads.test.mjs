@@ -5,7 +5,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, mount, readerSees, runLib, startAlpine, until } from './bootstrap.mjs';
+import { deckGeometry, makeWindow, mount, readerSees, runLib, startAlpine, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const REG = 'mehrlander/web-tools-private', AT = REG + ':';
@@ -62,6 +62,7 @@ const gh = fakeGH({
   answers: { 'pulls/12': { number: 12, state: 'open', title: 'Build it', created_at: '2026-12-02T00:00:00Z' } },
 });
 const { window } = makeWindow({ url: 'https://localhost/web-tools/app/' });
+deckGeometry(window);
 window.TOKEN = 't';
 window.GH = gh.GH;
 const sized = [];   // [element, what hears that its size changed]
@@ -205,7 +206,7 @@ test('a record with no questions keeps its Next in one line at the frame\'s foot
   const m = await card({ id: 'seed-def456' });
   assert.ok(m.data.solo());
   const line = part(m, 'next-line');
-  assert.match(line.textContent, /Next\s+.*Owner[\s\S]*Answers/);
+  assert.match(line.textContent, /Next\s+.*Owner[\s\S]*the owner answers\./);
   assert.equal(line.nextElementSibling, part(m, 'next'), 'the whole of it follows, and covers the line');
   assert.match(part(m, 'parts').textContent, /12\/01/);
   const frame = part(m, 'frame'); let to = null;
