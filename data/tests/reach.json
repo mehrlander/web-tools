@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "0f7242782a197ada93017ea94f17339b436dd695",
-    "head_sha": "0f7242782a197ada93017ea94f17339b436dd695",
+    "checkout_sha": "3dfb70f5ae13f1585629f6bea6e4ce57f319b44c",
+    "head_sha": "3dfb70f5ae13f1585629f6bea6e4ce57f319b44c",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-28T00:51:06.624Z",
+  "finished_at": "2026-12-28T02:02:24.053Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -50289,7 +50289,6 @@
         "lib/f000.js",
         "lib/f001.js",
         "lib/f003.js",
-        "lib/f077.js",
         "lib/f078.js",
         "lib/f079.js",
         "lib/f080.js",
@@ -50343,7 +50342,6 @@
         "lib/f000.js",
         "lib/f001.js",
         "lib/f003.js",
-        "lib/f077.js",
         "lib/f078.js",
         "lib/f079.js",
         "lib/f080.js",
@@ -63293,6 +63291,7 @@
         "lib/gh-fetch.js",
         "lib/gh-store.js",
         "lib/kits/authored-tip.js",
+        "lib/kits/call-answer.js",
         "lib/kits/matters.js",
         "lib/kits/repo-address.js",
         "lib/kits/repo-mark.js",
@@ -63304,6 +63303,7 @@
         "node/test/bootstrap.mjs",
         "node/test/fab-source.mjs",
         "node/test/fake-browser.mjs",
+        "node/test/fake-gh.mjs",
         "node/test/proposition-page.test.mjs"
       ],
       "directories": [],
